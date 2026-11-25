@@ -206,7 +206,13 @@ class Facts(Base):
 
     def test_no_page_with_the_app_mode_off(self):
         saved = {k: os.environ.pop(k) for k in list(os.environ) if k.startswith("PARSEH_APP")}
-        self.addCleanup(lambda: (os.environ.update(saved), appmode.reload()))
+        def put_back():
+            # the mode switched on below must not outlive this test: every suite after it would be in the app mode
+            for k in [k for k in os.environ if k.startswith("PARSEH_APP")]:
+                del os.environ[k]
+            os.environ.update(saved)
+            appmode.reload()
+        self.addCleanup(put_back)
         appmode.reload()
         self.assertFalse(appmode.on())
         for path in appadd.PAGES:
