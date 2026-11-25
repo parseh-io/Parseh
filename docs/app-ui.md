@@ -743,7 +743,7 @@ shows those days; whether it also reminds is question 5.
 
 ### The page
 
-`/m/settings/`, one mobile page (added to `appframe.PAGES` and `MOBILE_PAGES`), built on `Devkit.panes`: **pane a
+`/m/settings/`, one mobile page (added to `appframe.PAGES`, `lib/appbridge.js`'s `PAGES` and `MOBILE_PAGES`: without the second, the frame hides the hub's door to it, as the prototype found), built on `Devkit.panes`: **pane a
 is the list of sections, pane b the open one.** Each row of the list says the section's name and one line of its
 state (*Desk computer · synced 4 min ago*, *Last backup of everything 23 days ago*), so the list is itself the state
 of the device. A section has its own address, `/m/settings/<section>/` (the same page, opened on it), so a link from
