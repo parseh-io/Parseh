@@ -60,7 +60,12 @@ def serve_tree(tmp, port):
         "p-desk": {
         "id": "p-desk", "name": "desk", "cert": "", "fingerprint": "cd" * 32, "protocol": 1,
         "addresses": ["127.0.0.1:9"], "last_ok": None, "paired": time.time() - 86400, "last_seen": None,
-        "removed_you": {"at": time.time() - 3600, "by": "desk"}}}}
+        "removed_you": {"at": time.time() - 3600, "by": "desk"}},
+        # a device that only calls (a0.7.1, 1D), last heard two hours ago: "away", never "does not answer"
+        "p-phone": {
+        "id": "p-phone", "name": "phone", "cert": "", "fingerprint": "ef" * 32, "protocol": 2,
+        "addresses": [], "last_ok": None, "paired": time.time() - 86400, "last_seen": time.time() - 7200,
+        "device": {"send_only": True, "holds_little": True, "calls_only": True}}}}
     # THIS INSTALL'S IDENTITY WAS MADE ON ANOTHER MACHINE ("oldbox"), as a copied folder's is: the page says so
     (tmp / "config" / "sync").mkdir(parents=True, exist_ok=True)
     (tmp / "config" / "sync" / "identity.json").write_text(json.dumps({

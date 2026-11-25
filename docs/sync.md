@@ -287,8 +287,10 @@ reset()                    # a new id and key pair (an install copied to another
 machine() -> (fingerprint, host)   # this computer: its machine id, else its hardware address, else its name
 copied() -> None | {"made_on", "here"}   # the identity was made on another machine than this one
 same_computer()            # "it is not a copy": this machine noted as the identity's own
-device() -> {"send_only", "holds_little"}; set_device(send_only=…, holds_little=…)
-PROTOCOL                   # the version of the sync protocol; lane A says it at pairing
+device() -> {"send_only", "holds_little", "calls_only"}; set_device(send_only=…, holds_little=…, calls_only=…)
+calls_only()               # this device never listens (always True in app mode, lib/appmode.py)
+PROTOCOL                   # the version of the sync protocol (2 since a0.7.1); lane A says it at pairing
+OLDEST, SENDS              # the oldest still spoken (1, a0.7.0's), the first with the send direction (2)
 MINTER                     # function(key_path, cert_path, common_name), for a platform with neither way
 ```
 
@@ -310,8 +312,9 @@ certificate, which the copy no longer shows, and would refuse every call. They a
 **not told**: they were not removed, since the original still syncs with them under
 the old id. The change log's history stays.
 
-**What a device says of itself** (`identity.json` `device`): "send only" and
-"holds little", both false on a computer; a phone's build sets them. Lane A carries
+**What a device says of itself** (`identity.json` `device`): "send only",
+"holds little" and "calls only" (a0.7.1), all false on a computer; a phone's
+build sets them, and in app mode "calls only" is always true. Lane A carries
 them at pairing and in `hello` (see "For the phones").
 
 ### `lib/synclock.py`: one lock per unit
@@ -396,7 +399,7 @@ is, so a harness that points prefs at a temporary tree points this there too:
 ```
 {"format": 1, "partners": {"<install id>": {"id", "name", "cert", "fingerprint",
   "protocol", "addresses": ["host:port", …], "last_ok", "paired", "last_seen",
-  "device": {"send_only", "holds_little"}, "removed_you": {"at", "by"} (only when it did)}}}
+  "device": {"send_only", "holds_little", "calls_only"}, "removed_you": {"at", "by"} (only when it did)}}}
 ```
 
 **Removing a partner tells it.** `remove_telling(id)` first calls the partner's op
@@ -489,9 +492,10 @@ answers the handshake. It is reported unreachable after `timeout`, and
 # lib/syncpeer.py
 call(partner_id, op, payload: dict, *, body: bytes | None = None, timeout: float)
     -> (dict, bytes | None)          # Unreachable (silence), Refused(reason) (said no)
-partners() -> [{"id", "name", "last_seen", "reachable", "fingerprint", "addresses",
+partners() -> [{"id", "name", "last_seen", "reachable", "away", "fingerprint", "addresses",
                 "last_ok", "paired", "protocol", "device", "removed_you"}]
-                                     # reachable: True / False / None (not tried this run)
+                                     # reachable: True / False / None (not tried this run, or it only calls)
+                                     # away: it only calls and has not called for AWAY_AFTER (90 min)
 partner(id) -> dict | None, remove(id) -> bool, has_partners()
 remove_telling(id) -> {"removed", "told", "why"}   # the page's "Remove": the partner told first
 hello(id, timeout) -> its answer     # what it says of itself is kept (note_device)
@@ -1133,3 +1137,164 @@ script writing a real PDF), `tests/test_sync_jobs.py` `LaneG` (the aligner
 lent, a send-only device, a runner's `True`), `tests/test_sync_jobs_stt.py`
 (the graphics card's choice passed on, and the partner's fallback).
 <!-- end lane G -->
+
+<!-- a0.7.1, lane 1D -->
+## A partner that only calls (a0.7.1, lane 1D)
+
+A device never listens: the app's server answers on `127.0.0.1` only, and a
+phone moves between networks. As a0.7.0 was built, both partners had to
+listen: "both directions" was a pull and a nudge that made the partner pull
+back, and a job's taker called its asker for the input, to hold the unit at
+the asker's version and to bring the result home. a0.7.1 adds a way for a
+partner that only calls, **with the rules unchanged**.
+
+### "Calls only"
+
+A third flag in `syncid.device()`, `calls_only`, carried exactly like "send
+only" and "holds little": in the pairing exchange both ways, in every `hello`
+and in `X-Parseh-Device` on every call and answer, kept in `peers.json`
+`device`. It is its own flag, **never inferred from "send only"** (a device
+that only calls could one day take jobs in its own call, and a computer could
+send only). In app mode (`lib/appmode.py`, lane 1A) it is always true.
+
+- **A computer never tries to reach such a partner.** `syncpeer.call` raises
+  `Away` (a subclass of `Unreachable`) before any connection is opened, and
+  leaves `reachable` and `last_seen` untouched; above it, nothing asks: the
+  exchange never pulls from it nor nudges it (`_partners`, `request`,
+  `sync_from`, `op_nudge`), the rules never call it (`syncrules._call`
+  returns None, so what it must hear waits in the outbox), the jobs never
+  offer it anything nor ask it for an input (`syncjobs._partners`), and
+  removing it does not call it (`remove_telling`: `told` False, "it learns it
+  at its next call", which the handshake then refuses).
+- **Its silence is never "unreachable".** `partners()` gives it `reachable:
+  None` and `away`: true once it has not called for `syncpeer.AWAY_AFTER` (90
+  minutes; its calls refresh `last_seen`). Settings → Devices says "it called
+  <when> · it only calls: it syncs when it calls this computer", or **"away:
+  it last called <when>"**, and draws no "Sync now" or "make identical" for it
+  (both would ask it first).
+- **It gives no address.** At pairing a device that only calls sends port 0
+  and no names, never opens the paired computers' door, and never makes the
+  server listen beyond `127.0.0.1` for partners (`wants_network`).
+
+### The send direction: a pull whose transport is the caller's upload
+
+A device that only calls syncs both ways **in its own call**:
+`sync_with(partner)` is its pull (as always), then `push(partner)` in place
+of the nudge. The receiving computer runs **an ordinary `Pull`** whose
+transport (`syncexchange._Upload`) answers `sync.have`, `sync.unit` and
+`sync.blob` from what the caller sent, so every rule is the pull's own code:
+`decide()`, `RULES` (the choice and deletions asked, additions and progress
+combined), `Pull.take` (the version replaced kept for a day, the journal,
+`synclog.adopt`), the open-editor rule (`synclock.sync_write`: a unit an
+editor holds waits, listed as "editing"), `ON_TAKEN`, the builds' step, the
+pending list, under **the same per-partner lock** (`_plock`). The ops:
+
+```
+sync.offer  {"rows": [{"unit","kind","hash","vv","deleted"}], "only"?}
+                                   -> {"ok", "units": [uid]}   (what decide() would take or weigh here)
+sync.need   {"infos": {uid: sync.unit's answer}}
+                                   -> {"ok", "blobs": [{"sha", "have"}]}   (files it has nowhere; have = bytes already here)
+sync.put    {"sha", "offset", "size", "chunk": sha256 of the bytes}, the bytes
+                                   -> {"ok", "have", "done"}   (a piece at another offset is not written: go on from "have")
+sync.apply  {"rows", "infos", "only"?}
+                                   -> {"ok", "summary": a pull's summary}   (sync_upload: the Pull run here)
+rules.outbox {"upto": n}           -> {"ok", "rows": [{"n", "op", "payload"}]}
+                                   (what this computer could not tell the caller; rows up to n were applied there and go)
+```
+
+- **Files by content, in pieces, resumable.** A file the computer has
+  anywhere (its shelf, `incoming/`) is never sent. The others go in `CHUNK`
+  pieces into `config/sync/uploads/<partner>/<sha>.part`, each piece and the
+  whole checked by sha256; a send cut off is continued by the next from
+  `have`. The Pull moves a finished upload into `incoming/` after checking it
+  again; a complete apply sweeps the partner's uploads (a partial one is kept
+  `PART_DAYS`).
+- **Stateless.** Each step carries what it needs (`sync.apply` carries the rows
+  and descriptions again), so a computer restarted between two steps loses
+  nothing but the step.
+- **Questions both ways.** A question the computer meets while applying is
+  sent with `rules.ask` as always, which for a caller that only calls waits in
+  the outbox; so do answers given on the computer (`rules.answer`). The device
+  collects the outbox before every pull (`BEFORE_PULL`) and right after every
+  send (`AFTER_PUSH`) and applies each message with its own op, as if it had
+  been told. An answer given on the computer that keeps the device's version
+  waits, in words ("<device> only calls: taken when it next calls"); one given
+  on the device is followed by a sync of its own (`request`) instead of a nudge.
+- **Hooks:** `syncexchange.AFTER_PUSH` (callbacks(partner, summary)), and the
+  test seam `SEND_CUT` (fn(sha, offset)).
+
+```python
+push(partner, only=None, why="") -> {"partner", "offered", "sent" [uids], "blobs" {"chunks","bytes","files"},
+                                     "theirs" (the computer's pull summary), "complete", "error", "at"}
+sync_upload(partner, rows, infos, only=None) -> a pull's summary      # the receiving side (op sync.apply)
+calls_only(partner), calls_only_here()
+```
+
+`sync_with` on a device that only calls answers `{…the pull…, "sent": push()}`;
+on a computer, `sync_from`/`sync_with` with such a partner answer at once
+`{"complete": false, "calls_only": true, "error": "<name> only calls: it syncs
+when it calls this computer"}`, calling nothing.
+
+### Jobs whose asker does not listen
+
+- **The input travels with the offer.** The asker's offer says `"pushed":
+  true`; a computer that would take the job answers `{"taken": false, "need":
+  [{"inner", "have"}]}` until every input file is there whole. The asker puts
+  them (`jobs.put`, in `CHUNK` pieces, each piece and the whole checked by
+  sha256, continued from `have` after a cut: a film of a few hundred MB is
+  sent like any blob, `MAX_INPUT` 8 GiB) and offers again in the same step.
+  The files land where the taker's runner looks for them
+  (`config/sync/jobs/<id>/in/<inner>`), so `jobs.input` is never called.
+  Files put for a job never offered again go after `KEEP_DONE`.
+- **The unit at the asker's version.** A computer that lacks it answers
+  `{"taken": false, "retry": true, "send": true}` instead of pulling it from
+  the asker; the asker sends the unit's owner at once (`push(pid, only=owner)`)
+  and offers again at its next step.
+- **Followed by asking.** The asker follows with `jobs.state` as before; the
+  deadline give-back stays. **The result comes home on the asker's pull**
+  (`jobs.blob`, and `sync_from(taker, only=owner)`), never pushed: the taker's
+  `syncexchange.request(asker)` at the end of a job does nothing for such an
+  asker.
+
+```
+jobs.offer  {"job": {…, "inputs": [{inner, sha, size}], "pushed"?: true}}
+                                   -> {"ok", "taken", "name"?, "why"?, "retry"?, "send"?, "need"?: [{inner, have}]}
+jobs.put    {"id", "inner", "sha", "size", "offset", "chunk"}, the bytes
+                                   -> {"ok", "have", "done"}
+```
+
+Test seam: `syncjobs.PUT_CUT` (fn(inner, offset)).
+
+### The protocol
+
+`syncid.PROTOCOL` is **2**. A Parseh speaks every protocol from
+`syncid.OLDEST` (1) to its own, and with a partner the older of the two
+(`syncpeer.spoken`, sent as `X-Parseh-Protocol`; the partner's record is
+updated from the protocol its answers carry, so a partner updated since
+pairing is spoken to in its newer one).
+
+- **A newer computer still speaks to a0.7.0 computers** for everything that
+  already worked. Pairing with one: the a0.7.0 side refuses protocol 2 before
+  it looks at the code (409 with `"protocol": 1`), and the a0.7.1 side pairs
+  again in protocol 1. An a0.7.0 computer typing an a0.7.1 computer's code is
+  answered in its own protocol.
+- **An older computer cannot serve a device that only calls**: the device is
+  told, in words, "The computer at <address> runs an older Parseh (version 1
+  of the sync protocol), which cannot sync with a device that only calls:
+  update Parseh on <it> first, then pair them again." The code is not spent.
+  A device already paired with a computer whose answers say protocol 1 still
+  pulls from it, and its send says the same words.
+
+The QR payload carries the protocol: `parseh-pair:2?…`.
+
+Tests: `tests/test_sync_calls_only.py` (in one process, `tests/syncfake.py`,
+whose transport refuses and counts every call to a partner that only calls:
+the flag, both ways under every rule, a send cut and resumed, jobs with their
+input sent and resumed, a unit sent first, the result pulled home),
+`tests/test_sync_calls_only_end_to_end.py` (three real installs over TLS:
+the device's address in the computer's record is a socket that counts every
+connection, which stays at 0 through a document both ways, the computer's
+"Sync now", a lent book build and its scheduler; "away"; the protocol with
+an a0.7.0 computer, `SYNC_PROTOCOL=1`), `tests/devices_page.mjs` (the row of a
+partner that only calls, away).
+<!-- end a0.7.1, lane 1D -->

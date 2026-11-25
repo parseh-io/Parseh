@@ -79,7 +79,7 @@ class Units(SyncTree):
         new = syncid.reset()
         self.assertNotEqual(new["install"], old)
         self.assertEqual(new["name"], "Desk")
-        self.assertEqual(syncid.device(), {"send_only": False, "holds_little": True})
+        self.assertEqual(syncid.device(), {"send_only": False, "holds_little": True, "calls_only": False})
         self.assertEqual(new["machine"], {"id": "e" * 64, "host": "laptop"})
         self.assertIsNone(syncid.copied())
 
@@ -93,26 +93,26 @@ class Units(SyncTree):
         self.assertEqual(syncid.identity()["machine"]["id"], syncid.machine()[0])
 
     def test_what_a_device_says_of_itself(self):
-        self.assertEqual(syncid.device(), {"send_only": False, "holds_little": False})
-        self.assertEqual(syncid.set_device(send_only=True), {"send_only": True, "holds_little": False})
+        self.assertEqual(syncid.device(), {"send_only": False, "holds_little": False, "calls_only": False})
+        self.assertEqual(syncid.set_device(send_only=True), {"send_only": True, "holds_little": False, "calls_only": False})
         with self.assertRaises(ValueError):
             syncid.set_device(tiny=True)
-        self.assertEqual(syncpeer._me()["device"], {"send_only": True, "holds_little": False})
+        self.assertEqual(syncpeer._me()["device"], {"send_only": True, "holds_little": False, "calls_only": False})
         fake_partner("a" * 32, "phone")
-        self.assertEqual(syncpeer.partners()[0]["device"], {"send_only": False, "holds_little": False})
+        self.assertEqual(syncpeer.partners()[0]["device"], {"send_only": False, "holds_little": False, "calls_only": False})
         syncpeer.note_device("a" * 32, {"holds_little": True, "send_only": "yes"})
-        self.assertEqual(syncpeer.partners()[0]["device"], {"send_only": False, "holds_little": True},
+        self.assertEqual(syncpeer.partners()[0]["device"], {"send_only": False, "holds_little": True, "calls_only": False},
                          "only a true True counts")
         # a header heard; nonsense in it is let go
         syncpeer.heard_device("a" * 32, '{"send_only":false,"holds_little":false}')
-        self.assertEqual(syncpeer.partners()[0]["device"], {"send_only": False, "holds_little": False})
+        self.assertEqual(syncpeer.partners()[0]["device"], {"send_only": False, "holds_little": False, "calls_only": False})
         syncpeer.heard_device("a" * 32, "not json")
         syncpeer.heard_device("a" * 32, None)
-        self.assertEqual(syncpeer.device_header(), '{"send_only":true,"holds_little":false}')
+        self.assertEqual(syncpeer.device_header(), '{"send_only":true,"holds_little":false,"calls_only":false}')
         # the hello op answers it, and keeps what the caller says
         out, _ = syncroutes._hello("a" * 32, {"device": {"send_only": True}}, None)
-        self.assertEqual(out["device"], {"send_only": True, "holds_little": False})
-        self.assertEqual(syncpeer.partners()[0]["device"], {"send_only": True, "holds_little": False})
+        self.assertEqual(out["device"], {"send_only": True, "holds_little": False, "calls_only": False})
+        self.assertEqual(syncpeer.partners()[0]["device"], {"send_only": True, "holds_little": False, "calls_only": False})
 
     def test_removing_an_unreachable_partner_says_it_was_not_told(self):
         fake_partner("b" * 32, "laptop")
@@ -207,14 +207,14 @@ class Installs(unittest.TestCase):
     def test_1_what_a_device_says_of_itself_reaches_its_partner(self):
         st, out = self.pair(self.A, self.B)
         self.assertEqual(st, 200, out)
-        self.assertEqual(out["partner"]["device"], {"send_only": False, "holds_little": False})
+        self.assertEqual(out["partner"]["device"], {"send_only": False, "holds_little": False, "calls_only": False})
         pa = self.A.dev("state")[1]["partners"]
-        self.assertEqual(pa[0]["device"], {"send_only": True, "holds_little": True}, "B said it at pairing")
+        self.assertEqual(pa[0]["device"], {"send_only": True, "holds_little": True, "calls_only": False}, "B said it at pairing")
         self.assertIsNone(self.A.dev("state")[1]["this"]["copied"])
         # and in hello, both ways: A asks B, from A's own tree
         self.be(self.A.tree)
         out = syncpeer.hello(self.b["install"], timeout=10)
-        self.assertEqual(out["device"], {"send_only": True, "holds_little": True})
+        self.assertEqual(out["device"], {"send_only": True, "holds_little": True, "calls_only": False})
         # the header of any call: A's record of B loses it, and an echo brings it back
         doc = syncpeer._read()
         doc["partners"][self.b["install"]].pop("device")
@@ -222,13 +222,14 @@ class Installs(unittest.TestCase):
         syncpeer._DEV.clear()
         syncpeer.call(self.b["install"], "echo", {}, timeout=10)
         self.assertEqual(syncpeer.partner(self.b["install"])["device"],
-                         {"send_only": True, "holds_little": True}, "heard in the answer's header")
+                         {"send_only": True, "holds_little": True, "calls_only": False},
+                         "heard in the answer's header")
         # A changes its mind after pairing (as a phone may): B hears it at A's next call
         syncid.set_device(holds_little=True)
         try:
             syncpeer.call(self.b["install"], "echo", {}, timeout=10)
             pb = self.B.dev("state")[1]["partners"]
-            self.assertEqual(pb[0]["device"], {"send_only": False, "holds_little": True})
+            self.assertEqual(pb[0]["device"], {"send_only": False, "holds_little": True, "calls_only": False})
         finally:
             syncid.set_device(holds_little=False)
 

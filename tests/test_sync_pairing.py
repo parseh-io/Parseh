@@ -153,7 +153,7 @@ class Pairing(unittest.TestCase):
         st, offer = self.A.dev("pair-start")
         self.assertEqual(st, 200, offer)
         self.assertEqual(len(offer["code"]), 6)
-        self.assertIn("parseh-pair:1?code=%s&fp=%s" % (offer["code"], self.a["fingerprint"]), offer["qr"])
+        self.assertIn("parseh-pair:2?code=%s&fp=%s" % (offer["code"], self.a["fingerprint"]), offer["qr"])
         wrong = "ZZZZZZ" if offer["code"] != "ZZZZZZ" else "YYYYYY"
         for n in range(1, 8):
             st, out = self.B.dev("pair-enter", {"code": wrong, "address": self.at(self.A)})
@@ -180,12 +180,16 @@ class Pairing(unittest.TestCase):
         self.be(c)
         syncid.ensure()
         st, offer = self.A.dev("pair-start")
-        syncpeer._PROTOCOL_TEST = 2
-        with self.assertRaises(syncpeer.Refused) as cm:
-            syncpeer.pair_with(self.at(self.A), offer["code"], timeout=10)
+        # a Parseh that speaks protocols 3-4 only (a0.7.1 speaks 1-2): no common one
+        syncpeer._PROTOCOL_TEST, syncid.OLDEST = 4, 3
+        try:
+            with self.assertRaises(syncpeer.Refused) as cm:
+                syncpeer.pair_with(self.at(self.A), offer["code"], timeout=10)
+        finally:
+            syncid.OLDEST = 1
         said = cm.exception.reason
-        self.assertIn("version 1 of the sync protocol", said)
-        self.assertIn("version 2", said)
+        self.assertIn("version 2 of the sync protocol", said)
+        self.assertIn("version 4", said)
         self.assertIn("Update", said)
         syncpeer._PROTOCOL_TEST = None
         self.assertEqual(syncpeer.partners(), [])
@@ -238,10 +242,13 @@ class Pairing(unittest.TestCase):
         self.assertEqual((out["payload"], body), ({"back": True}, b"abc"))
         # a protocol spoken by nobody here, on an op: refused, in words
         self.be(self.B.tree)
-        syncpeer._PROTOCOL_TEST = 2
-        with self.assertRaises(syncpeer.Refused) as cm:
-            syncpeer.call(self.a["install"], "hello", {}, timeout=10)
-        self.assertIn("version 2 of the sync protocol", cm.exception.reason)
+        syncpeer._PROTOCOL_TEST, syncid.OLDEST = 4, 3      # speaks 3-4 only: nothing A speaks
+        try:
+            with self.assertRaises(syncpeer.Refused) as cm:
+                syncpeer.call(self.a["install"], "hello", {}, timeout=10)
+        finally:
+            syncid.OLDEST = 1
+        self.assertIn("version 4 of the sync protocol", cm.exception.reason)
 
     def test_6_a_stranger_is_refused_before_any_handler(self):
         # C: a whole identity of its own, which pinned A by hand -- A never paired it

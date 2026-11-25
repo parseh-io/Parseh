@@ -15,8 +15,10 @@ served there.  On any other connection a path under /sync/ is refused, whatever
 the Wi-Fi and VPN doors let browsers do.
 
 THE WIRE.  POST, body = JSON then the raw bytes, `X-Parseh-Json` saying how long
-the JSON is, `X-Parseh-Protocol` saying syncid.PROTOCOL, `X-Parseh-Device` what
-this device says of itself (syncid.device()); the answer the same way.
+the JSON is, `X-Parseh-Protocol` saying the protocol spoken (syncid.PROTOCOL, or
+the partner's older one: syncid.OLDEST is still answered), `X-Parseh-Device`
+what this device says of itself (syncid.device()); the answer the same way,
+its X-Parseh-Protocol this Parseh's own.
 """
 import os
 import re
@@ -161,8 +163,9 @@ def answer(h, method):
         theirs = int(h.headers.get("X-Parseh-Protocol") or 0)
     except ValueError:
         theirs = 0
-    if theirs != syncpeer.protocol():
-        # said from the CALLER's side, since the caller is who shows it
+    if not syncpeer.speaks(theirs):
+        # said from the CALLER's side, since the caller is who shows it (an older
+        # protocol than this Parseh's own is spoken: a0.7.0's computers, protocol 1)
         return _no(h, 409, read=False, why=syncpeer.protocol_said(theirs, syncpeer.protocol(), syncid.name()))
     syncpeer.heard_device(pid, h.headers.get("X-Parseh-Device"))
     op = path[len(syncpeer.API):]

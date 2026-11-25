@@ -13,7 +13,9 @@ fifteen minutes, so that a test can watch one run out.
 
 SYNC_MACHINE=<fingerprint>:<host> stands for the computer it runs on (a copied
 install is told by it); SYNC_DEVICE=<json> is what the install says of itself,
-e.g. {"holds_little": true} (lib/syncid.py set_device).
+e.g. {"holds_little": true} or {"calls_only": true} (lib/syncid.py set_device).
+SYNC_PROTOCOL=<n> makes the install speak protocol n and nothing older or
+newer -- SYNC_PROTOCOL=1 answers as an a0.7.0 computer does (a0.7.1, lane 1D).
 
 SYNC_JOBS_FAKE=<json> (lane D, tests/test_sync_jobs_end_to_end.py) sets this
 install's capabilities ("caps", over what it really has), the jobs' deadline
@@ -79,6 +81,9 @@ def serve_tree(tmp, port):
         fp, _, host = os.environ["SYNC_MACHINE"].partition(":")
         syncid.MACHINE = lambda: (fp, host or "elsewhere")
     device = json.loads(os.environ.get("SYNC_DEVICE") or "null")
+    if os.environ.get("SYNC_PROTOCOL"):
+        syncpeer._PROTOCOL_TEST = int(os.environ["SYNC_PROTOCOL"])
+        syncid.OLDEST = syncpeer._PROTOCOL_TEST
 
     def main():
         if device:

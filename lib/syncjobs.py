@@ -578,9 +578,10 @@ def _names():
 def _partners():
     try:
         import syncpeer
-        # never a partner that removed this computer (lane H): no offer, no question, until paired again
+        # never a partner that removed this computer (lane H): no offer, no question, until paired again;
+        # never one that only calls (a0.7.1): it takes no job, and nothing here ever calls it
         return [p for p in syncpeer.partners() if isinstance(p, dict) and p.get("id")
-                and not p.get("removed_you")]
+                and not p.get("removed_you") and (p.get("device") or {}).get("calls_only") is not True]
     except Exception:                                 # noqa: BLE001
         return []
 
@@ -797,19 +798,32 @@ def op_offer(partner, payload, body):
             syncunits.locate(uid)
         except KeyError:
             return {"ok": True, "taken": False, "why": "not a unit that syncs"}, None
+        if _unit_hash(uid) != job.get("unit_hash") and _asker_calls_only(partner):
+            # an asker that only calls is never pulled from: it sends its version, then offers again
+            return {"ok": True, "taken": False, "retry": True, "send": True,
+                    "why": "%s waits for the asker's version, which it sends first" % syncid.name()}, None
         if _unit_hash(uid) != job.get("unit_hash") and INLINE:
             _fetch_quietly(uid, partner)
         if _unit_hash(uid) != job.get("unit_hash"):
             threading.Thread(target=_fetch_quietly, args=(uid, partner), daemon=True).start()
             return {"ok": True, "taken": False, "why": "%s is bringing in the asker's version first"
                     % syncid.name(), "retry": True}, None
+    inputs = [f for f in (job.get("inputs") or []) if isinstance(f, dict)
+              and _safe_inner(str(f.get("inner") or ""))]
+    if job.get("pushed") or _asker_calls_only(partner):
+        # THE INPUT TRAVELS WITH THE OFFER (a0.7.1): an asker that only calls is never
+        # asked for it (jobs.input); it puts it here first (jobs.put), and the job is
+        # taken only once every file is here, whole and checked
+        need = _inputs_needed(jid, inputs)
+        if need:
+            return {"ok": True, "taken": False, "need": need,
+                    "why": "%s waits for the job's files" % syncid.name()}, None
     rec = {"id": jid, "kind": kind, "title": job.get("title") or KINDS[kind]["title"],
            "args": job.get("args") or {}, "unit": uid, "asked_by": partner,
            "asked_by_name": job.get("asked_by_name") or _caller_name(partner),
            "taken_by": syncid.install_id(), "taken_by_name": syncid.name(), "state": "taken",
            "say": "starting…", "reason": "", "at": time.time(), "result": None, "outputs": {},
-           "inputs": [f for f in (job.get("inputs") or []) if isinstance(f, dict)
-                      and _safe_inner(str(f.get("inner") or ""))]}
+           "inputs": inputs}
     with _LOCK:
         _doc()["doing"][jid] = rec
         _save()
@@ -818,6 +832,114 @@ def op_offer(partner, payload, body):
     else:
         threading.Thread(target=_work, args=(jid,), name="job-%s" % jid, daemon=True).start()
     return {"ok": True, "taken": True, "name": syncid.name()}, None
+
+
+def _asker_calls_only(partner):
+    try:
+        import syncexchange
+        return syncexchange.calls_only(partner)
+    except Exception:                                 # noqa: BLE001
+        return False
+
+
+def _input_path(jid, inner):
+    return os.path.join(_files_dir(jid), "in", *inner.split("/"))
+
+
+def _inputs_needed(jid, inputs):
+    """The job's files not yet here whole -> [{"inner", "have"}] (have: the
+    bytes already here, from a send cut off earlier)."""
+    need = []
+    for f in inputs:
+        dst = _input_path(jid, f["inner"])
+        if os.path.isfile(dst) and os.path.getsize(dst) == int(f.get("size") or 0):
+            continue
+        part = dst + ".up"
+        need.append({"inner": f["inner"], "have": os.path.getsize(part) if os.path.isfile(part) else 0})
+    return need
+
+
+MAX_INPUT = 8 << 30     # the most one input file put by an asker may weigh
+
+
+def op_put(partner, payload, body):
+    """A piece of a job's input file, PUT by an asker that only calls before
+    it offers the job again (a0.7.1) -> {"ok", "have", "done"}.  Kept beside
+    the files a taker would have fetched (jobs.input), so the runner finds it."""
+    jid, inner = payload.get("id"), str(payload.get("inner") or "")
+    sha = str(payload.get("sha") or "")
+    if not isinstance(jid, str) or not jid.isalnum() or len(jid) > 40 or not _safe_inner(inner) \
+            or len(sha) != 64:
+        return {"ok": False, "error": "not a job's file"}, None
+    if not switches()["accept"] or syncid.device().get("send_only"):
+        return {"ok": False, "error": "%s does not accept jobs" % syncid.name()}, None
+    try:
+        offset, size = int(payload.get("offset") or 0), int(payload.get("size") or 0)
+    except (TypeError, ValueError):
+        return {"ok": False, "error": "bad request"}, None
+    if size < 0 or size > MAX_INPUT:
+        return {"ok": False, "error": "a file too large for a job"}, None
+    with _LOCK:
+        held = _doc()["doing"].get(jid)
+        if held is not None and held.get("asked_by") != partner:
+            return {"ok": False, "error": "no such job here"}, None
+    dst = _input_path(jid, inner)
+    part = dst + ".up"
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    data = body or b""
+    with _PUTLOCK:
+        if os.path.isfile(dst) and os.path.getsize(dst) == size:
+            return {"ok": True, "have": size, "done": True}, None
+        have = os.path.getsize(part) if os.path.isfile(part) else 0
+        if offset != have:
+            return {"ok": True, "have": have, "done": False}, None
+        if hashlib.sha256(data).hexdigest() != payload.get("chunk"):
+            return {"ok": False, "error": "a piece of %s arrived damaged" % inner}, None
+        if have + len(data) > size:
+            return {"ok": False, "error": "more of %s than its size" % inner}, None
+        with open(part, "ab") as fh:
+            fh.write(data)
+        have += len(data)
+        if have < size:
+            return {"ok": True, "have": have, "done": False}, None
+        if _sha(part) != sha:
+            os.remove(part)
+            return {"ok": False, "error": "%s arrived damaged" % inner}, None
+        os.replace(part, dst)
+    return {"ok": True, "have": have, "done": True}, None
+
+
+_PUTLOCK = threading.Lock()
+PUT_CUT = None          # a test's seam: fn(inner, offset) may raise, as a link cut mid-send does
+
+
+def _put_inputs(rec, pid, need):
+    """The asker's side (a device that only calls): the job's files put to
+    `pid` in pieces, from where its copy there stopped."""
+    files = rec.get("inputs") or {}
+    for n in need:
+        f = files.get(n.get("inner"))
+        if f is None:
+            raise JobFailed("%s asked for a file this job does not have" % pid)
+        if not os.path.isfile(f["path"]):
+            raise JobFailed("the file %s is no longer here" % n["inner"])
+        off = max(0, int(n.get("have") or 0))
+        with open(f["path"], "rb") as fh:
+            while True:
+                if PUT_CUT is not None:
+                    PUT_CUT(n["inner"], off)
+                fh.seek(off)
+                data = fh.read(CHUNK)
+                ans, _ = _call(pid, "jobs.put", {"id": rec["id"], "inner": n["inner"], "sha": f["sha"],
+                                                 "size": f["size"], "offset": off,
+                                                 "chunk": hashlib.sha256(data).hexdigest()}, body=data)
+                if not ans.get("ok"):
+                    raise _transport_errors()[1](ans.get("error") or "the file was refused")
+                if ans.get("done"):
+                    break
+                if int(ans.get("have") or 0) == off and data:
+                    raise _transport_errors()[1]("%s took none of %s" % (pid, n["inner"]))
+                off = int(ans.get("have") or 0)
 
 
 _FETCHING = set()
@@ -995,7 +1117,7 @@ def _pull_inputs(rec, say):
     return files
 
 
-OPS = {"jobs.caps": op_caps, "jobs.offer": op_offer, "jobs.state": op_state,
+OPS = {"jobs.caps": op_caps, "jobs.offer": op_offer, "jobs.state": op_state, "jobs.put": op_put,
        "jobs.blob": op_blob, "jobs.drop": op_drop, "jobs.input": op_input}
 
 
@@ -1091,8 +1213,16 @@ def _place(rec):
         offer = {k: rec.get(k) for k in ("id", "kind", "title", "args", "unit", "unit_hash", "asked_by_name")}
         offer["inputs"] = [{"inner": k, "sha": v["sha"], "size": v["size"]}
                            for k, v in sorted((rec.get("inputs") or {}).items())]
+        pushed = _calls_only_here()
+        if pushed:
+            offer["pushed"] = True                    # the files travel with the offer (a0.7.1)
         try:
             ans, _ = _call(pid, "jobs.offer", {"job": offer})
+            if pushed and ans.get("need") and not ans.get("taken"):
+                with _LOCK:
+                    rec["say"] = "sending the job's files to %s…" % names.get(pid, pid)
+                _put_inputs(rec, pid, ans["need"])
+                ans, _ = _call(pid, "jobs.offer", {"job": offer})
         except Unreachable:
             return                                    # asked about at the next look
         except Refused as e:
@@ -1104,10 +1234,18 @@ def _place(rec):
                  at=time.time(), say="on %s" % name, note="")
             return
         _set(rec, asked_of=None, note=ans.get("why") or "")
+        if ans.get("send") and pushed and rec.get("unit"):
+            # this device's version of the unit is sent first (it is never pulled from)
+            import syncexchange
+            syncexchange.push(pid, only=syncexchange.owner_of(rec["unit"]), why="a job's unit")
         if ans.get("retry"):
             return
     with _LOCK:
         rec["say"] = "waiting for a computer" + (": " + rec["note"] if rec.get("note") else "")
+
+
+def _calls_only_here():
+    return bool(syncid.device().get("calls_only"))
 
 
 def _give_back(rec, why):
@@ -1239,6 +1377,20 @@ def _prune():
             d["doing"].pop(j)
         if gone or gone_doing:
             _save()
+        known = set(d["asked"]) | set(d["doing"])
+    # the files an asker that only calls put here for a job it never offered again
+    top = os.path.join(synclog.home(), "jobs")
+    try:
+        left = [j for j in os.listdir(top) if j not in known]
+    except OSError:
+        left = []
+    for j in left:
+        p = os.path.join(top, j)
+        try:
+            if now - os.path.getmtime(p) > KEEP_DONE:
+                shutil.rmtree(p, ignore_errors=True)
+        except OSError:
+            continue
 
 
 def start(tick=None):

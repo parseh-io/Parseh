@@ -757,12 +757,19 @@ SCRIPT = r"""
     list($('[data-partners]'), st.partners, 'No partner yet: pair a computer below.', function (p, li) {
       li.setAttribute('data-partner', p.id);
       var s = status[p.id] || {};
+      var dv = p.device || {};
       var reach = p.reachable === true ? 'answers now' : p.reachable === false ? 'does not answer now' : 'not tried yet';
+      if (dv.calls_only) {
+        // a partner that only calls is never called: its silence is "away", never "does not answer"
+        li.setAttribute('data-calls-only', '');
+        if (p.away) li.setAttribute('data-away', '');
+        reach = (p.away ? 'away: it last called ' : 'it called ') + when(p.last_seen) +
+                ' · it only calls: it syncs when it calls this computer';
+      }
       var bits = [reach, 'last synced ' + when(s.last_ok || p.last_ok)];
       if (s.state === 'running') bits.push('syncing now');
       if (held[p.id]) bits.push('holds ' + held[p.id] + ' thing' + (held[p.id] === 1 ? '' : 's') + ' this computer leaves out');
       if (s.last_error) bits.push('last error: ' + s.last_error);
-      var dv = p.device || {};
       if (dv.send_only) bits.push('send only: it never takes jobs');
       if (dv.holds_little) bits.push('holds little: it leaves things out unless asked');
       if (p.removed_you) {
@@ -778,6 +785,16 @@ SCRIPT = r"""
           post('remove', {id: p.id}).then(function () { say(p.name + ' was removed here too.'); load(); })
             .catch(function (e) { say(e.message, true); b.disabled = !may; });
         }, ['data-remove-too', p.id]));
+        return;
+      }
+      if (dv.calls_only) {
+        // nothing here calls it: no "Sync now", no "make identical" (both ask it first)
+        a.appendChild(btn('Remove', 'danger', function () {
+          if (!confirm('Remove ' + p.name + '? It can no longer sync with this computer until you pair them again. ' +
+                       'It only calls, so it learns it at its next call.')) return;
+          post('remove', {id: p.id}).then(function () { say(p.name + ' was removed; it learns it at its next call.'); load(); })
+            .catch(function (e) { say(e.message, true); });
+        }, ['data-remove', p.id]));
         return;
       }
       a.appendChild(btn('Sync now', 'plain', function (b) {
