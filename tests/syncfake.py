@@ -111,6 +111,8 @@ class World:
         self.fail = None           # fail(caller, target, op, payload) may raise Unreachable
         self.calls = []            # (caller name, target name, op)
         self.reachable = {}
+        self.devices = {}          # install id -> what it says of itself (a0.7.1: {"calls_only": True})
+        self.to_calls_only = []    # (caller, target, op): a call to a partner that only calls -- never allowed
         self._stack = []
         self._lock = threading.RLock()
 
@@ -191,6 +193,10 @@ class World:
     def call(self, partner_id, op, payload, *, body=None, timeout=30.0):
         caller = self._stack[-1]
         target = self.by_id(partner_id)
+        if (self.devices.get(partner_id) or {}).get("calls_only"):
+            # it never listens: a call to it is a fault of the caller's, counted, and refused like a closed socket
+            self.to_calls_only.append((caller.name, target.name, op))
+            raise Unreachable("nothing listens there: it only calls")
         if not self.reachable.get(partner_id, True):
             raise Unreachable("nothing answered")
         if self.fail is not None:
@@ -206,5 +212,12 @@ class World:
 
     def partners(self):
         me = self._stack[-1]
-        return [{"id": i.id, "name": i.name, "last_seen": None, "reachable": self.reachable.get(i.id, True)}
+        return [{"id": i.id, "name": i.name, "last_seen": None, "reachable": self.reachable.get(i.id, True),
+                 "device": dict(self.devices.get(i.id) or {})}
                 for i in self.installs if i is not me]
+
+    def device(self, inst, **flags):
+        """What `inst` says of itself (syncid.set_device in its tree), as its partners hear it."""
+        import syncid
+        with self.on(inst):
+            self.devices[inst.id] = syncid.set_device(**flags)
