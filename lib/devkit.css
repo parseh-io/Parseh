@@ -174,3 +174,8 @@ html[data-form=short].dk-folded [data-dk-fold]{transform:translateY(-110%)}
 .dk-progress progress{width:100%;height:12px;accent-color:var(--dk-accent)}
 .dk-progress .dk-progress-line{font-size:14px}
 .dk-progress .dk-progress-note{font-size:13px;color:var(--dk-dim)}
+
+/* on short the steps' rail is there only while the steps are on the screen, and gone with the keyboard up (the
+   field and its bar only, section 3.2; Enter is Next) */
+html[data-form=short] .dk-steps.dk-one:not(.dk-inview) .dk-steps-nav,
+html[data-form=short][data-keyboard=up] .dk-steps.dk-one .dk-steps-nav{visibility:hidden}

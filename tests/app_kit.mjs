@@ -71,7 +71,16 @@ async function longPress(p, sel, ms = 650) {
 async function touchScroll(p, dy) {
   // a finger drawn up the screen (dy > 0 scrolls down), in small moves, as Android sends them
   const [w, h] = await p.evaluate(() => [innerWidth, innerHeight]);
-  const x = Math.round(w * 0.3), y0 = dy > 0 ? Math.round(h * 0.8) : Math.round(h * 0.2), n = 12;
+  // the finger lands on the page itself, not inside a pane or a field that scrolls on its own
+  const x = Math.round(w * 0.3), n = 12;
+  const y0 = await p.evaluate(([x, h, down]) => {
+    const ys = [];
+    for (let f = 0.8; f >= 0.2; f -= 0.05) ys.push(Math.round(h * (down ? f : 1 - f)));
+    for (const y of ys) { const e = document.elementFromPoint(x, y); if (e && !e.closest('[data-pane],textarea,.dk-sheet,.dk-actionbar')) return y; }
+    return ys[0];
+  }, [x, h, dy > 0]);
+  dy = Math.max(-(h - 20), Math.min(dy, y0 - 10));
+  if (dy < 0) dy = Math.max(dy, -(h - y0 - 10));
   await p.cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x, y: y0}]});
   for (let k = 1; k <= n; k++) {
     await p.cdp.send('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: [{x, y: Math.round(y0 - dy * k / n)}]});
@@ -79,7 +88,14 @@ async function touchScroll(p, dy) {
   }
   await sleep(120);
   await p.cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
-  await sleep(250);
+  // a fling goes on after the finger lifts: wait until the page is still, or the next tap lands on what moved there
+  let last = await p.evaluate(() => scrollY);
+  for (let k = 0; k < 30; k++) {
+    await sleep(120);
+    const now = await p.evaluate(() => scrollY);
+    if (Math.abs(now - last) < 0.5) break;
+    last = now;
+  }
 }
 // a finger scrolls the page until the element is near the top of the screen (under the bar)
 async function bring(p, sel, at = 0.22) {
@@ -271,11 +287,16 @@ async function perForm(form) {
     if (EXPECT[form] === 'wide') check(`${form}: two panes side by side`, pn.two && pn.a.width > 0 && pn.b.width > 0 && pn.a.right <= pn.b.left, JSON.stringify(pn));
     else {
       check(`${form}: one pane at a time`, !pn.two && pn.a.width > 0 && pn.b.width === 0, JSON.stringify(pn));
+      await bring(p, '#chapters li:nth-child(3)', 0.45);
+      const under = await p.evaluate(() => { const r = document.querySelector('#chapters li:nth-child(3)').getBoundingClientRect();
+        const e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return [Math.round(r.top), e && e.outerHTML.slice(0, 80), scrollY]; });
       await tap(p, '#chapters li:nth-child(3)');
-      const nowB = await p.evaluate(() => __kit.panes.shown() === 'b' && /Chapter 3/.test(document.querySelector('#preview').textContent));
-      await dev.back();
+      const nowB = await p.evaluate(() => ({shown: __kit.panes.shown(), text: document.querySelector('#preview h3').textContent,
+        li: document.querySelector('#chapters li:nth-child(3)').getBoundingClientRect().toJSON(), h: innerHeight}));
+      check(`${form}: an item opens the second pane`, nowB.shown === "b" && nowB.text === "Chapter 3", JSON.stringify([under, nowB]));
+      const said = await dev.back();
       await sleep(350);
-      check(`${form}: an item opens the second pane, back returns to the list`, nowB && (await p.evaluate(() => __kit.panes.shown())) === 'a');
+      check(`${form}: back returns to the list`, (await p.evaluate(() => __kit.panes.shown())) === 'a', said);
     }
 
     // the keyboard, its bar, the selection
@@ -447,7 +468,7 @@ async function mouse() {
   check('mouse: a hover adds no control', (await visible()) === before);
   await p.evaluate(() => document.querySelector('#panes').scrollIntoView());
   const s0 = await p.evaluate(() => __kit.panes.split());
-  const d = await p.evaluate(() => { const r = document.querySelector('.dk-divider').getBoundingClientRect(); return {x: r.x + r.width / 2, y: r.y + 12}; });
+  const d = await p.evaluate(() => { const r = document.querySelector('.dk-divider').getBoundingClientRect(); return {x: r.x + r.width / 2, y: r.y + r.height * 0.3}; });   // below the sticky bar, above the buttons
   await p.mouse.move(d.x, d.y);
   await p.mouse.down();
   await p.mouse.move(d.x + 150, d.y, {steps: 5});
@@ -551,12 +572,16 @@ figure{margin:0}img{height:420px;border:1px solid #ccc;background:#fff}figcaptio
 }
 
 try {
-  for (const form of Object.keys(FORMS)) await perForm(form);
-  await turns();
-  await lasting();
-  await mouse();
-  await hooks();
-  await broken();
+  // KIT_ONLY=<form>: that form's pass alone (while mending one check); the release runs everything
+  const only = Deno.env.get('KIT_ONLY');
+  for (const form of Object.keys(FORMS)) if (!only || only === form) await perForm(form);
+  if (!only) {
+    await turns();
+    await lasting();
+    await mouse();
+    await hooks();
+    await broken();
+  }
   if (Deno.env.get('KIT_SHOTS')) await shots(Deno.env.get('KIT_SHOTS'));
 } catch (e) {
   check('the suite ran to its end', false, e.stack || e.message);
