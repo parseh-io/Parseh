@@ -27,13 +27,77 @@ work as in a0.7.0. The server's side of the switch is described in `docs/network
 
 ## The bridge
 
-<!-- lane 2B: window.ParsehApp, the page's side (ParsehPage.onBack, onResume, ...), and what each call answers. -->
+The app and the page meet in three places: the **switch** (the environment above, read by `lib/appmode.py`), the
+**key** (the cookie `parseh_app_key`, without which nothing is answered) and the **identity** (`PARSEH_APP_DEVICE`,
+which the page reads back as `ParsehApp.deviceId()` and sync fingerprints as `app:<id>`, `lib/syncid.py`). Beyond
+those, two objects: `window.ParsehApp`, which the app puts into its WebView, and `window.ParsehPage`, which the page
+offers the app. The launcher's stand-in for the first (`tests/app_bridge.js`) follows this text and nothing else.
 
-To be written by 2B. Until then, the launcher's stand-in (`tests/app_bridge.js`) is the working definition:
-`scanCode()`, `pickFile(accept, multiple)`, `save(name, mime, bytes)`, `share(name, mime, bytes, text)`,
-`notify(title, text, link)`, `backgroundSync()`, `setBackgroundSync("hourly-wifi" | "hourly-any" | "open-only")`,
-`deviceId()` and `version()`; and, the other way, the app calls `ParsehPage.onBack()` (true when the page took it)
-and `ParsehPage.onResume()` when the page has them.
+### `window.ParsehApp`: what the page may ask of the app
+
+Optional. **A page uses it only when it is there**; without it (a browser, the phone's browser on a computer, the
+launcher's door to a real phone) the page does what it does in a browser. Pages do not call it directly: they call
+`window.ParsehBridge` (`lib/appbridge.js`), which calls `ParsehApp` when it is there and falls back when it is not.
+
+| call | answers | what it does | without `ParsehApp` (`ParsehBridge`'s fallback) |
+|---|---|---|---|
+| `scanCode()` | `Promise<string \| null>` | the camera reads a QR code: the pairing payload (3A); `null` when cancelled | `null` |
+| `pickFile(accept, multiple)` | `Promise<File[]>` | the device's own chooser; `accept` a string or an array of types/extensions as `<input accept>` takes them; `[]` when cancelled | an `<input type=file>` (call it from a tap) |
+| `save(name, mime, bytes)` | `Promise<{saved: boolean, path?: string}>` | what a page makes or downloads, kept where the person chooses (a backup above all) | a `blob:` download |
+| `share(name, mime, bytes, text)` | `Promise<{shared: boolean, path?: string}>` | the same, handed to Android's share sheet, with `text` beside it | `navigator.share` with the file where it can, else `save` |
+| `notify(title, text, link)` | `Promise<{shown: boolean}>` | a notification (a job's end, 4B); tapping it opens `link`, a path of this server | `{shown: false}` |
+| `deviceId()` | `string`, **at once** | `PARSEH_APP_DEVICE` | `""` |
+| `version()` | `string`, **at once** | the app's own version (Parseh's is the server's) | `""` |
+| `backgroundSync()` | `Promise<"hourly-wifi" \| "hourly-any" \| "open-only">` | the person's choice (3A); the app always syncs at once when opened | `null` |
+| `setBackgroundSync(choice)` | `Promise<choice>` | stores the choice and schedules by it; anything else rejects | rejects: only the app syncs in the background |
+
+`bytes` is a `Blob`, an `ArrayBuffer`, a typed array or a string (UTF-8 text). Every call but `deviceId()` and
+`version()` answers a Promise, because on Android each crosses to Kotlin and back (`@JavascriptInterface` plus a
+callback); the two that answer at once are values the app has before the page loads.
+
+**Every download goes through `save`** in the app: a WebView has no download bar. `ParsehBridge.save` is what a page
+calls for bytes it made (the studio's exports, `markdown/app/static/app.js`, `madeSave`); and in the app mode
+`lib/appbridge.js` catches every `<a download>` in the capture phase — a `blob:` a page made or a file of the
+server's (a backup, a narration's export, a video's `.zip`, `lib/devicespage.py`'s diffs) — fetches its bytes and
+hands them to `ParsehApp.save`, with the name from `download`, `Content-Disposition` or the path. Other `blob:`
+URLs in Parseh (`lib/cardkit.js`, `youtube/lib/tabcapture.js`, `markdown/app/static/export.js`,
+`lib/tex2html.py`) play or run something and are not downloads.
+
+### `window.ParsehPage`: what the app may ask of the page
+
+Defined on every page by `lib/appbridge.js` (loaded by `lib/parseh.js`, and named in the head of the studio's and
+the exercises' templates, which do not load `parseh.js`). It fires `parseh:bridge` on `document` once it is there.
+
+| call | answers | when the app calls it |
+|---|---|---|
+| `onBack()` | `boolean`, at once | Android's back (gesture or button): `true` when the page used it (a sheet closed, a step went back), `false` and the app goes back in the WebView's history, or closes at its start |
+| `onResume()` | — | the app came back from the background: the page re-reads what sync or a job changed meanwhile (it fires `parseh:resume` on `window`) |
+| `setInsets({top, right, bottom, left})` | — | only where the WebView does not give the safe-area insets to CSS: they land on `<html>` as `--app-inset-top`, `-right`, `-bottom`, `-left` (CSS px) |
+| `setKeyboard(height)` | — | only where the WebView does not resize for the on-screen keyboard: its height in CSS px (0: down), on `<html>` as `--app-keyboard`, and `parseh:keyboard` on `window` with `{detail: {height}}` |
+
+And the registry the device kit (2C) and every sheet or flow uses for back:
+
+* `ParsehPage.pushBack(fn) → fn`: when a sheet opens or a flow moves on a step. **One-shot**: the next back calls the
+  newest `fn`; when it takes the back (returns anything but `false`) it is taken off, so `fn` closes its sheet and
+  nothing else needs undoing. Returning `false` passes the back to the one pushed before.
+* `ParsehPage.popBack(fn)`: the sheet closed by its own × or by Escape takes its `fn` off; with no `fn`, the newest.
+* `ParsehPage.backs()`: how many are waiting.
+* A page that set its own `ParsehPage.onBack` before `appbridge.js` loaded keeps it, asked last and never taken off.
+
+### `window.ParsehBridge`: the page's side, in one place
+
+`lib/appbridge.js` also carries the app mode's words and its frame, so that no page writes its own:
+
+* `on()`, `app()`: the app mode, and `ParsehApp` or `null`.
+* `words`: the far end named (docs/app-ui.md, decision 8). `partner()` is the paired computer's name, *a paired
+  computer* when there are several, `""` with none (the server says it in the cookie `parseh_app_far`);
+  `cannot(what)` is what the device cannot do, with no computer promised (`latex`, `build`, `pdf`, `whisper`,
+  `ffmpeg`, `record`); `elsewhere(what, verb)` is "made on <partner>" or that; `offline()` is "no paired computer
+  can be reached"; `touch(text)` says a mouse's hint for a finger ("click" → "tap", "hover" → "hold"; a Shift-click
+  sentence goes). The server's twin is `lib/appframe.py` (`partner()`, `cannot()`, `elsewhere()`, `offline()`).
+* `allowed(url)`: whether a link may be drawn in the app (`docs/mobile.md`, *In the app mode*).
+
+With the app mode off `lib/appbridge.js` defines these three objects and does nothing else.
 
 ## How to run the launcher
 
@@ -155,6 +219,10 @@ await dev.keyboard(true);
 // dev.page, dev.calls, dev.limitsLog(), dev.queueFiles([...]) for pickFile, dev.paste(payload) for scanCode, ...
 await dev.close();
 ```
+
+`tests/app_frame.mjs` holds the app mode's frame (lane 2B) in the four forms: no switch, no install door, no worker,
+no keep layer, no Anki, the walk over every link of every mobile page, the words with and without a partner, back
+through `ParsehPage`, `save()` through the stand-in.
 
 `tests/app_launcher.mjs` is the launcher's own test: a device in each form, the hub, a screenshot, the bridge's
 stand-in, a turn without a reload, the keyboard, the insets, and the limits refusing a Python subprocess on a real

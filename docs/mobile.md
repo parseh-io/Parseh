@@ -1754,3 +1754,38 @@ them the moment a note is opened — the install page, and — the server stoppe
 the page that says so. Its part *kept on this phone* waits for the worker's own
 *that list is done* before it stops the computer, since the way in is warmed
 now rather than installed.
+
+## In the app mode (a0.7.1)
+
+Everything above describes the mobile pages **outside** the app mode: the phone's browser on a computer, and the
+web app installed from it. There the rule *show nothing that edits* holds, and keeps holding. Inside the app mode
+(`docs/app.md`: Parseh started by the Android app on the device itself) the same mobile pages make a frame of their
+own, and from phase 3 on they **gain adding and editing** (Settings, adding books, videos, documents and exercises,
+the exercise form, the studio editor, editing inside a video and a book, `docs/app-ui.md` part two). That editing
+belongs to the app mode only; the phone's browser on a computer stays a reader.
+
+The frame (lane 2B; `lib/appbridge.js` on the page, `lib/appframe.py` on the server):
+
+* **The mobile pages only.** The mode is fixed to mobile: `parseh_mode` is not read (by `parseh.js`, the studio's
+  head script `deckroutes.MODE_SCRIPT`, `decks.js`, `mode.js`, `pagesettings.js`, a note's frame), no
+  Browser | Mobile switch is drawn in any bar, and the ⚙ sheet has no *Interface* group and no link to Parseh's
+  browser Settings.
+* **No way into a browser page.** A link whose target has no mobile version is not drawn: hidden when it stands
+  alone, its words kept when it sits in a sentence. The one list of where a page may be is `appframe.PAGES` and its
+  twin in `appbridge.js` (`MOBILE_PAGES`' pages, the mobile pages' own, the guide; files are not pages). An address
+  opened as a page all the same (a notification, the history) is sent to its mobile version (`/books/` →
+  `/m/books/`, `/youtube/` → `/m/videos/`), or answered by a short mobile page *Not on this device* (404) with the
+  way back to the hub.
+* **No install door and no keep layer.** The hub's *As an app* door is not drawn; `/m/install/`, `/m/kept/` and
+  `/m/offline/` go to the hub; `/sw.js` and the manifest are 404. No service worker is registered and one found is
+  unregistered (its caches emptied). `lib/keep.js` draws nothing: no keep button or sheet, no offline chip, no deck
+  check-out (*Take it out*). What a device holds is the server's business (`docs/sync.md`, 2D and 4A).
+* **The far end named.** No "the computer", "built in the browser interface", "click", "hover" or "press L": the
+  words name the paired computer (`appframe.partner()`, the cookie `parseh_app_far`, `ParsehBridge.words`), or,
+  with none, say what the device cannot do ("a book is built with LaTeX, which this device does not have"). Titles
+  and labels, which `lib/explain.js` shows one tap away, are said for a finger (`ParsehBridge.words.touch`).
+  "Offline" means no partner reachable, and is said only where it matters (a fetch, a job, Settings → Devices).
+* **No Anki**: no card, `.apkg` or card kit control is drawn.
+
+`tests/app_frame.mjs` drives all of it through the launcher in the four forms; `tests/test_appframe.py` holds the
+lists together.

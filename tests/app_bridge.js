@@ -2,7 +2,10 @@
 /* THE LAUNCHER'S STAND-IN FOR THE APP'S BRIDGE, window.ParsehApp (docs/app.md, "The bridge").  Internal: under
    tests/, which no release carries.  tests/applaunch.mjs injects it into every page before the page's own scripts
    (context.addInitScript), after a line that sets window.__parsehLauncherConfig = {deviceId, version, headless}.
-   Lane 2B defines the real bridge; this file is kept in step with it, and is the only file that has to be.
+   The bridge is defined in docs/app.md ("The bridge", lane 2B); this file follows it and is the only file that has
+   to.  Pages never call ParsehApp directly: lib/appbridge.js (window.ParsehBridge) does, with a fallback for each
+   call when it is absent, and defines window.ParsehPage (onBack, onResume, pushBack/popBack, setInsets,
+   setKeyboard) -- which the launcher's Back and Resume below call as the app will.
 
    Every call goes to the launcher through one binding, window.__parsehLauncher(method, args) (context.exposeBinding),
    which answers a Promise and writes the call down (the panel's log).  What answers synchronously on Android

@@ -84,6 +84,7 @@ import books as booklib                                      # noqa: E402
 # book costs its own text and nothing more.
 SHARED = (
     "/lib/parseh.css", "/lib/langs.css", "/lib/mobile.css", "/lib/parseh.js",
+    "/lib/appbridge.js",    # loaded by parseh.js and the studio's templates (a0.7.1; does nothing outside the app)
     "/lib/narrctl.js", "/lib/mobilereader.js", "/lib/mobileplayer.js",
     "/lib/wordtouch.js", "/lib/explain.js", "/lib/prefs.js", "/lib/activity.js",
     "/lib/guidelink.js", "/lib/syncpage.js", "/lib/jobs.js",
