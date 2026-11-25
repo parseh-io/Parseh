@@ -612,7 +612,7 @@ Each section is written and agreed just before its surface is built.
 * **The hub and the shelves** (2B, 3B, 4A) — below, agreed 2026-11-25.
 * **Settings** (3A) — below, agreed 2026-11-25.
 * **Every add flow** (3B) — below, agreed 2026-11-25.
-* **The exercise form and the deck pages** (3C) — to be written.
+* **The exercise form and the deck pages** (3C) — below, for the owner's agreement.
 * **The editor** (3D) — to be written.
 * **Editing inside a video and a book** (3E) — to be written.
 * **The recordings list** of a book held without them (4A) — to be written.
@@ -1313,3 +1313,301 @@ Asked one by one.
   an address in the app; a backup of everything or of the settings is recognised and sent to `/m/settings/` (3A).
 * **Tests:** `tests/app_add.mjs` (through the launcher, by touch, every flow with real files from
   `tests/app_add_fixtures.py`; `ADD_SHOTS=<dir>` photographs them), `tests/test_appadd.py`.
+
+## The exercise form and the deck pages (3C)
+
+*Design for the owner's agreement (2026-11-25); nothing of it is built.* How a person with only a phone or a tablet
+keeps a deck: renames it, sets its options, deletes it; lists, opens, edits, moves, copies and deletes its exercises;
+and writes a new exercise of any type in the form, with pictures, recordings made with the microphone, and
+pictograms. App mode only: with it off the deck page is a0.7.0's (a reader that crams, in the phone's browser on a
+computer). Studying and cramming (`/study`, `/cram`) are already mobile and **stay as they are**; the deck page only
+leads to them. 3D's editor reuses the form drawn here.
+
+A static prototype on the kit is in `.claude/a071-build/proto-3c/` (not a product path): `deck.html` with
+`proto.js` (the deck page) and `form.js` (the picker, the form and its sheets). It was served in the launcher's
+device (`tests/applaunch.mjs`, seeded tree, limits on) at `/exercises/__proto3c/<folder>/<slug>/` through
+`page.route`, showing **the seeded deck's real exercises** (its own API) and **the server's real previews**, driven
+by touch and photographed in the five forms, with today's deck page and form on a computer and today's deck page on
+the device beside them: `.claude/a071-build/design-3c/index.html` (`shoot.mjs`, `today.mjs`, `sheet.py`).
+
+### What it is today
+
+**The deck page** (`markdown/app/templates/deck.html`, `static/decks.js`, `initDeck` at 1091), every control, and
+what becomes of it on the device:
+
+| today on the computer | on the device | why |
+|---|---|---|
+| hub, *← All decks*, *Stop server*, ◐, *guide*, *⚙ page* in the bar | the app frame's bar (2B): ←, the deck's name, ⋯, then its ◐ ⚙ ? | *Stop server* is the app's; the rest as every page |
+| the name and ✎ (rename) | **moved**: *Rename…* in the deck's ⋯ sheet | one ✎ of 20 px beside a title is a poor target; the ⋯ sheet holds everything done to the deck |
+| the language badge; *written in* (a language's varieties, Arabic) | kept: the badge under the name; *Written in* **moved** into the ⋯ sheet | a setting of the deck, changed rarely |
+| the counts; the *To study now* line | kept | |
+| the checkout banner (a deck out on a phone), *Take it out*, *Give it back*, the keep slot | **gone in the app mode** (2B already) | the device is a Parseh of its own: it holds the deck, nothing is lent out |
+| *Study now*, *Cram all* (mobile layout) | kept, the head's two large buttons | they lead to the pages that stay as they are |
+| *Add exercise…* | **moved**: the *+ Exercise* button low at the right (rule 3.8), opening the type picker | the main way to grow a deck on the device |
+| *Export ▾* With / Without scheduling | **moved**: *Export…* in the ⋯ sheet: the two choices, then *Save to the device* or *Share…* (`ParsehBridge.save`, `share`) | a download link means nothing in a WebView |
+| *Options…* (seven numbers) | **moved**: *Options…* in the ⋯ sheet, a sheet with the same seven, number keyboards, the sync lease held while open as today (`decks.js` 2027) | |
+| *Delete deck…* | **moved**: last in the ⋯ sheet, in red, asked in a dialog; "goes to the bin on this device" | |
+| the text filter | kept, the list's search field | |
+| *All types*, *Any state*, *All tags*, *Sources ▾* | **moved** into one *Filters* sheet; a filter that is on shows as a chip with × above the list | four selects in a row do not fit a phone (the mobile layout today needs three rows of them) |
+| the count of exercises shown | kept, in the *Filters* button's sheet and the list's head | |
+| *Select all*, *Deselect all*, *Select shown*, *Deselect shown*, *Select by tag* | **moved**: in select mode, the bar's *More* sheet | the kit's select mode (2C) replaces the row of small buttons |
+| **Shift-click** on a checkbox or a row: a range (`decks.js` 1583, 1624) | **moved**: *Select between the first and the last ticked* in the bar's *More* sheet (question 2) | no Shift on a touch screen; a hardware keyboard's Shift+tap still works |
+| *n selected*, *Copy to deck…*, *Move to deck…*, *Add tag…*, *Remove tag…*, *Set to new*, *Make a follow-up chain of these…*, *Delete*, *Cram exercises* | kept, in the select bar: *Cram* (primary), *Move…*, *Delete*, *More* (the rest) | the bar holds three and *More*; Cram first since it is what the mobile list is for today |
+| *Export selected to HTML* (browser layout only) | kept: *A web page that crams them…* in the bar's *More*, saved or shared | pure page and server work (`/export-html`), no reason to lose it |
+| the tip "Shift-click…" | gone | |
+| a row: checkbox, the type and the excerpt, *↔ linked*, *needs attention*, state, due, reviews and lapses, origin link, tags | kept, a 72 px row; the checkbox only in select mode (the kit's 48 px box); reviews and lapses move to the exercise | a phone row holds two lines of meta |
+| a tap on a row: the solved exercise opens inside the list | **moved**: the exercise opens **beside the list on a tablet sideways, in its place on narrower forms** (back returns to the list), with its facts and *Edit* | decision 5: a deck and its exercise are the two-pane case |
+| a row's *Edit*, *Duplicate*, *Copy to deck…*, *Move to deck…*, *Delete* | kept on the open exercise: *Edit* (primary) and *More* (the other four) | five buttons a row is 25 small targets on a phone |
+| the linked-card questions (delete or edit one side of a pair) | kept, as kit dialogs | |
+| the empty deck's text | kept, its words for the device: "*+ Exercise* below, or *Add all exercises* on a document" | |
+
+**The exercise form** (`static/exform.js`, `openExerciseForm` at 1152; the picker `openExercisePicker` at 2072),
+every control:
+
+| today on the computer | on the device | why |
+|---|---|---|
+| the picker: sixteen tiles in one grid (`app.js` 2827: the 14 types of `mdparser.py`'s `EXERCISE_TYPES`, 188, with the flashcard as three cards: vocabulary, opposites, Jolly), *Paste markdown…*, Ctrl+V on the grid | kept, **grouped** under five heads (Cards; Choose; Put in order; Match; A chain), *Paste an exercise as markdown* first; Ctrl+V kept for a hardware keyboard | sixteen names in one list are hard to scan on a phone |
+| the head: title, the type's description, ✕ | kept, in the kit's sheet head, with *Preview* beside the × on a phone | |
+| the action bar: *LaTeX drawing…*, *∑ Maths…*, *Pictogram…*, *Cancel*, *Insert / Add to deck / Save* | the save button stays low, alone (*Add to deck*, *Save*, *Add to the chain*); *∑*, *Pictogram* **moved** into the bar above the keyboard (they act on the field being typed in); *LaTeX drawing…* into that bar's *More*; *Cancel* gone (× and back) | the inserts belong where the caret is (rule 3.9); one primary action low |
+| ⇤ RTL beside every field | **moved**: every field takes `dir=auto` and `unicode-bidi: plaintext` per line (rule 3.10); a whole-field *⇄ Right to left* stays in the keyboard bar's *More* | twenty small buttons on a flashcard |
+| a field's *Text appearance* (size %, colour treatment, custom colour; on context, notes and source *Show on the side shown first*) | kept, behind a 48 px *Aa* on the field's label, opening a sheet | |
+| a picture field: the path, *Upload…*, *Pictogram…* | **a picture slot**: *Take a photo*, *Choose a picture*, *Pictogram*; once filled, its thumbnail, the path in small, *Change*, *Remove* | a path is typed on a computer, never on a phone |
+| a recording field: the path, *Upload…*, ▶ | **a recording slot**: *● Record*, *Choose a file*; once filled, ▶, the length, *Change*, *Remove* | the owner's decision: the person records their own voice |
+| a Jolly field's *Image…*, *Recording…*, *Pictogram…* (inserted at the caret) | kept, in the keyboard bar while that field is focused (*Picture*, *Record*, *Pictogram*) | |
+| *Which side appears first* (a select of four, narrowed for a deck, fixed for a linked pair) | kept, as four tiles (two by two) | a select is a small target and hides the choices |
+| the type's rows: a field each, ↑ ↓ *Delete*, *+ Add …*, *Reverse order*, *Correct* boxes, distractors | kept: each row a card with 48 px ↑ ↓ 🗑; the right-answer box a 56 px line | |
+| the instructions' prompt, *Writing direction of the activity* | kept | |
+| *Pictures (optional)* and *Recordings (optional)* of the other types, with *Size and position* and *Play from / to* | kept, as slots; their size, position and clip behind the slot's *Aa* | |
+| *Explanation after checking* | kept, folded | |
+| a follow-up's steps: tick boxes, *Select all / none*, *Move up / down / Delete* the ticked, **the grip** (drag; ↑ ↓ keys), **the place number**, ↑ ↓ *✎ Edit*, ⋯ (*Duplicate*, *⤴ Put back*, *Delete*), the six-second *Undo*, *+ A new step*, *+ From this deck…*, *remove the originals* | ↑ ↓ (48 px) and ⋯ per step; ⋯ holds *Edit the step*, *Move to place…* (a dialog with a number), *Duplicate*, *Put back in the deck*, *Delete the step*; the ticks and their bulk moves **moved** to the kit's select mode on the steps (hold a step); the grip **gone on touch** (kept for a mouse); *Undo* kept | the brief: reordered by buttons, not the grip |
+| *Preview*, the last section of the form, drawn by the server 180 ms after a change | **moved**: a *Preview* button in the head on a phone (the form and the preview swap); above the form on a tablet upright; beside it on a tablet sideways | see "The layout" |
+| Escape closes the form, **losing what was typed, unasked** | back and × close it and **keep the draft** (question 4) | rule 3.6: never lose work |
+| "Already in this deck — *Add again*", the validation messages | kept, a kit dialog; a refused field is scrolled to and said | |
+| the sync lease while an exercise is open (`decks.js` 698) | kept | |
+
+Nothing is lost silently: every row above is kept or moved, and what goes (*Stop server*, the keep layer, *Cancel*,
+the Shift-click tip, the per-field ⇤ RTL, the grip on touch) has its reason.
+
+### Where it is reached from
+
+* **The exercises shelf** (`/exercises/`, 3A's hub): a deck's card opens its page; *Add* opens 3B's flow
+  (`/m/decks/add/`), whose *A new deck* ends on this page.
+* **This page's *+ Exercise***: the type picker over the page. *Paste an exercise as markdown* is in the picker, so a
+  chatbot's exercise comes in the same way as one typed.
+* **This page's ⋯ → *Copy exercises from a document…***: 3B's flow at its second step with this deck chosen
+  (`/m/decks/add/?way=doc&deck=<path>`), so the two kinds of adding meet.
+* **A document** (3D) opens the same form for its own exercises, and *+ Deck* and *Add all exercises* stay 3B's.
+* *Study now*, *Cram all*, and the select bar's *Cram* go to today's `/study` and `/cram` pages, unchanged.
+
+### The deck page
+
+**Its address** stays `/exercises/deck/<folder>/<slug>/` (already in `lib/appframe.py`'s pages); the app mode draws
+its device layout. From top to bottom:
+
+* The frame's bar: ←, the deck's name, **⋯** (the deck's sheet: *Rename…*, *Options…*, *Written in* where the
+  language has varieties, *Export…*, *Copy exercises from a document…*, *Delete the deck…*), then the frame's own.
+* The head: the language, the counts, **Study now** and **Cram all**, side by side.
+* A **half-written card** when the form was left with a draft: "An exercise you were writing · Match translations ·
+  kept 3 minutes ago", *Continue*, *Discard* (3B's half-way card, `Devkit.halfway`).
+* The list's bar, sticky: the search field, *Filters*, *Select*. Filters that are on stand as chips with × under it.
+* The rows, 72 px and more.
+* **+ Exercise**, a 56 px button at the bottom right, hidden in select mode.
+
+**Select mode** is `Devkit.select` on the rows: *Select* or a long press on a row enters it; a tap ticks; the bar at
+the bottom says "2 selected" with *Cram*, *Move…*, *Delete*, *More*, *Done*. *More* is a sheet: *Select all*,
+*Select every one the filter shows*, *Deselect every one shown*, *Select by tag…*, *Select between the first and the
+last ticked*, *Copy to another deck…*, *Add a tag…*, *Take a tag away…*, *Set to new*, *Make a follow-up chain of
+these…*, *A web page that crams them…*. Back leaves the mode. A move or a copy asks the deck in a sheet of the
+decks of that language (tiles), with *A new deck…* last (today it refuses with "create another deck first").
+
+**An exercise** opens as the second pane (`Devkit.panes`): its kind, the solved exercise drawn as today
+(`GET …/items/<id>`), its state, reviews and lapses, where it came from (a link to the document, the book or the
+video at its moment), its tags; *Edit* and *More* (*Duplicate*, *Copy to another deck…*, *Move to another deck…*,
+*Delete…*).
+
+| | phone upright | phone sideways | tablet upright (and split) | tablet sideways |
+|---|---|---|---|---|
+| the list | one column of rows | one column, the bar folds while scrolling down | one column, wider rows | the left pane (45 %) |
+| an exercise | takes the screen; back returns | takes the screen | takes the screen | the right pane, the list beside it with the open row marked |
+| sheets (⋯, filters, options, move) | bottom sheets | side sheets, full height | side sheets | side sheets |
+| the select bar | at the bottom | a rail at the right | a floating bar | a floating bar under the list |
+| + Exercise | bottom right | bottom right, clear of the rail | bottom right | at the foot of the list pane |
+
+### The form
+
+**A big sheet.** The kit's sheet, grown (question 1): **full screen** on a phone upright, a phone sideways and a
+tablet upright (and the split); on a tablet sideways a **large side sheet**, about 1140 px of 1280, form and preview
+side by side, a strip of the deck still showing at the left. Its head: × (back), "New: Vocabulary flashcard" or
+"Edit: …", and on a phone **Preview**. Its foot: the one primary button, low.
+
+**The type picker** is the same sheet: *Paste an exercise as markdown* first (dashed), then the five groups, a tile
+each with its name and a line saying what it is: one column on a phone upright, two on a phone sideways and a tablet
+upright, three on a tablet sideways. Inside a follow-up (a step), the chain group is left out, as today.
+
+**The fields.** Grouped as the card is: a vocabulary card in *The word* (word, reading, transliteration), *The
+meaning* (meaning, example, notes, source), *Pictures and recordings* (four slots), *Which side the card shows
+first* (four tiles), and *Custom sides* folded. A Jolly card in *Front* and *Back*. The other types as today, a card
+per row. Every field is 48 px high at least, grows with its text, and has its *Aa* on its label where today it has
+*Text appearance*.
+
+**The preview, one tap away.** The server draws it as today (`POST …/preview`, a short pause after a change):
+
+| | where the preview is | with the keyboard up |
+|---|---|---|
+| phone upright | *Preview* in the head swaps the form for the preview (*Fields* swaps back); the field and its scroll are kept | the field and the keyboard bar only (as the kit's sheet) |
+| phone sideways | the same swap | the field and the keyboard bar only; the head and the foot fold |
+| tablet upright (and split) | **above the form**, at most a third of the height, sticky, scrolling on its own (question 3) | the preview folds to its title line; tap it to open |
+| tablet sideways | **beside the form**, the right half of the big sheet, sticky | beside, unchanged (440 px high) |
+
+**The bar above the keyboard** (`Devkit.keybar`) while a field of the form has the focus: *∑* (a formula, the
+sheet that exists, MathJax in the page), *Pictogram* (at the caret), `[ ]{tl}`, `==`, ZWNJ for Persian; in a Jolly
+field also *Picture* and *Record*; *More*: *LaTeX drawing…*, *⇄ Right to left*, `**bold**`.
+
+**Pictures.** A slot offers *Take a photo* (`ParsehBridge.pickFile('image/*', {capture})`: the camera in the app, a
+file in the launcher), *Choose a picture* (`pickFile`) and *Pictogram*. The picture goes into the deck's `images/`
+by today's door (`POST …/images?name=`) the moment it is chosen, as on a computer; HEIC is taken as today. A photo
+of 4000 px is kept as the camera made it (no resizing on the device in a0.7.1).
+
+**Recordings by the microphone.** *● Record* opens the recorder sheet:
+
+1. **Ready**: a 96 px *Record*, and the line "The first time, Android asks whether Parseh may use the microphone."
+   The first tap asks the permission (`getUserMedia` in the page; the app grants the WebView's request when the
+   system allows it).
+2. **Recording**: the time, a level meter, a 96 px *Stop*. "Leaving Parseh stops it and keeps what was recorded."
+3. **Recorded**: ▶ *Listen*, *Record again*, and *Use it* (the primary, low).
+
+`MediaRecorder` in the page, **kept as the device records it**: WebM/Opus on Android's WebView, MP4/AAC where that is
+what it makes; both are kinds `lib/audiofile.py` already takes (`HUMAN`: "MP3, M4A, AAC, Ogg, Opus, WAV, FLAC and
+WebM"), so `POST …/audio?name=` stores it unchanged and no ffmpeg is needed. Refused: "The microphone is off for
+Parseh. You can allow it in Android's settings, or choose a recording file." and *Choose a file* stays. The
+launcher's Chromium records from a fake device (`--use-fake-device-for-media-stream`), so the build can test the
+whole path.
+
+**Pictograms** on either side of a card, in a picture slot or at the caret in a Jolly field: the ARASAAC picker that
+exists (a0.5.3), in the big sheet; it needs the internet and says so when there is none; a pick is stored by the
+form's uploader as any picture.
+
+**A follow-up's steps.** Each step a card: "Step 2 · Choose one answer", its excerpt, **↑ ↓** (48 px) and **⋯**
+(*Edit the step*, *Move to place…*, *Duplicate*, *Put back in the deck*, *Delete the step*). A move is said by the
+live region ("Step moved to place 1"). A long press on a step enters select mode on the steps for moving or deleting
+several. Below: *+ A new step* (the picker, without the chain group) and *From this deck…* (a select list in a
+sheet), and *Take the exercises made steps out of the deck when the chain is saved*. Editing a step opens a second
+big sheet over the first; back closes it first.
+
+**Paste markdown.** A sheet with a big field, *Paste* above it (the clipboard; long-press paste where the WebView
+refuses, as 3B), and *Open in the form*. A block the form cannot show opens as its markdown, as today.
+
+**LaTeX.** A field holding a `::::latex` block (a Jolly field, a prompt) says so under it: "This field holds a LaTeX
+drawing. A device cannot draw it. A paired computer draws it when it is next reached; until then the card shows the
+drawing's text in a frame." The preview shows the frame the server already draws when no compiler is there
+(`latex-fail`), and where *send heavy jobs* is on, a0.7.0's lend button (`static/latexlend.js`) sends it to a
+partner; 4B owns how that job is announced. With no partner it is left undrawn: studied, the card shows the frame.
+*LaTeX drawing…* (in the keyboard bar's *More*) opens today's sheet with its source and theme, and no live picture
+(question 6).
+
+**The draft.** `Devkit.draft('exercise:<deck path>:<new | item id>')` keeps the type, every field, the picture and
+recording paths already stored, the open steps' sheets and the scroll, as typed and on hidden. After the app is sent
+away and killed, the deck page opens the form again as it was. Closed by back or ×, the draft stays and the deck
+shows the half-written card (question 4). Cleared on *Add to deck* / *Save* and on *Discard*.
+
+### The keyboard, back, the background
+
+* **The keyboard.** The form's field and the keyboard bar stay above the keyboard on every form; on a phone sideways
+  nothing else. Enter in a one-line field goes to the next field (never while composing); in a big field it is a
+  new line. A hardware keyboard: Ctrl+S saves and stays (decision 6), Ctrl+Enter saves and closes, Escape is back,
+  `/` is the list's search on the deck page.
+* **Back, in order:** the open small sheet (a field's *Aa*, a step's ⋯, the recorder, the pictograms) → a step's
+  form → the form (draft kept) → the picker → select mode → the open exercise (narrower forms) → the shelf.
+* **The background.** Mid-edit: the draft is saved on hidden; a resume finds the form as it was; a kill reopens it.
+  Mid-recording: the recorder stops on hidden and keeps what was recorded, the sheet showing *Recorded* when the
+  person comes back (killed before the stop, it is lost, and the sheet says the recording did not finish). Mid-upload
+  of a large picture: `Devkit.upload`'s "choose it again" line (3B). A sync that changed the open exercise
+  meanwhile: today's lease keeps sync off it while the form is open; on a resume after a kill, "This exercise was
+  changed on <partner>: yours is kept as a draft" with *Look at theirs*.
+
+### What the kit must add
+
+Found while building the prototype (`proto-3c/` does each by hand):
+
+1. **A big sheet** (`Devkit.sheet({size: 'full'})`): full screen on `narrow`, `short` and `medium`, a large side sheet
+   on `wide`; with the keyboard up on `narrow` it spans from the top to the keyboard (the prototype's first try let
+   it shrink to nothing above the keyboard).
+2. **A head button** in a sheet (the *Preview* switch) beside the ×.
+3. **`Devkit.panes` stacked** on `medium` (the preview above the form, folding with the keyboard), besides its two
+   and its one.
+4. **A select bar with a *More* sheet** whose items are given (the bar takes three actions and *More*).
+5. **`Devkit.record({onState})`**: the recorder sheet, its permission line, stop on hidden, the blob uploaded by
+   `Devkit.upload`.
+6. **A media slot** (`Devkit.slot(kind, {take, pick, pictogram, record})`): empty, filling, filled, with *Change* and
+   *Remove*.
+7. **`Devkit.keepInView` inside a sheet**: the focused field scrolled into view within the sheet's own scrolling body,
+   above the keyboard bar.
+
+### What the prototype showed
+
+154 screenshots, by touch, in the five forms (`design-3c/index.html`):
+
+* **No tap target under 48 px and no sideways scroll on any prototype screen.** The nine screens flagged are all
+  today's real deck page in the app mode: its 20 px box and its 36 px row toggles (`today-*`), part one's finding.
+* **With the keyboard up, the focused field was not kept in view inside the big sheet**: on a phone upright the form
+  stayed at its top with *Meaning* out of sight, on a phone sideways the field sat under the keyboard bar
+  (`form-04-keyboard-up-phone*`). `Devkit.keepInView` scrolls the window; inside a sheet it must scroll the sheet's
+  body (kit item 7 below).
+* **The full sheet first shrank to nothing above the keyboard on a phone**: the launcher shrinks the window *and* the
+  kit's sheet adds `bottom: var(--dk-kb)`. A sheet that reaches the top must span top to bottom of the window that is
+  left (kit item 1).
+* **The server's LaTeX frame says "which this computer does not have"** on a device (`other-01-jolly-latex-*`): its
+  words come from `Devkit.words` in the app mode ("this device").
+* On a tablet sideways the open exercise is a pane, not a step: back from the deck page goes to the shelf, as the
+  design says (the prototype's script first expected one more back).
+* The preview above the form on a tablet upright (`form-02-flashcard-tablet`, `-split`) leaves room for four fields
+  under it and folds with the keyboard as planned; beside the form on a tablet sideways the two halves are each
+  about 540 px, enough for a card.
+* The rendered card's own *Enlarge* chip stays about 20 px in the preview (the exercise's HTML is today's).
+
+### Still open
+
+* `MediaRecorder`'s kind on each WebView and whether a WebM made by one plays in another phone's WebView (Opus in
+  WebM plays in every Chromium; Safari on an iPad as a guest would not, which the guest entrance never asked of it).
+* `capture` for *Take a photo* through `ParsehBridge.pickFile`: the app's side (the camera intent) is the Android
+  brief's.
+* Whether the follow-up step's second big sheet over the first is clear enough on a phone sideways (a crumb "Step 2
+  of the chain" in its head is the prototype's answer).
+* The rendered exercise's *Enlarge* and *Hide transliterations* chips (about 20 px) in the form's preview and in
+  studying: studying stays as it is (the owner's decision), so they are mended, if at all, in the exercise's own CSS
+  for every page at once.
+* A photo kept at full size makes a deck heavy on a phone; resizing in the page (canvas) is possible later.
+
+### Questions for the owner
+
+1. **The form's sheet on a tablet sideways.** (a) A large side sheet (about nine tenths of the width), the form and
+   the preview side by side, a strip of the deck visible. (b) A centred dialog of the same size. (c) Full screen as
+   on a phone. **I recommend (a):** it is the kit's side sheet grown, the deck stays in sight, and it turns into the
+   full-screen sheet on a turn without changing its kind.
+2. **Shift-click's range on touch.** (a) *Select between the first and the last ticked* in the select bar's *More*.
+   (b) In select mode, a long press on a second row ticks everything between it and the last one tapped (Android's
+   Files does this). (c) Both. **I recommend (c):** the hold is quick for those who know it, the menu item says it
+   exists for those who do not; both are small.
+3. **The preview on a tablet upright (and the split).** (a) Above the form, a third of the height at most, folding
+   to its title while typing. (b) The phone's *Preview* switch. (c) Beside the form, as on a tablet sideways (400 px
+   each on 800, 300 on the split). **I recommend (a):** the brief wants it beside, and on a tall screen above is
+   beside; (c) is too narrow for both, (b) hides it.
+4. **Leaving a form with changes.** (a) Back and × close it at once and keep the draft; the deck page shows "An
+   exercise you were writing" with *Continue* and *Discard* (3B's half-way card). (b) Ask first: *Keep it for later* /
+   *Discard* / *Go on*. (c) Today's: closed and lost. **I recommend (a):** the chatbot round trip makes leaving
+   normal, it matches 3B's decision 1, and a draft on the server is not lost work (rule 3.6).
+5. **Exercises at a glance on a tablet sideways.** (a) Two panes: the list, and the open exercise beside it with
+   *Edit* (decision 5). (b) One column with the solved exercise opening inside the list, as on a computer.
+   **I recommend (a):** it is decision 5's case, and on a phone the same exercise view takes the screen, so there is
+   one design.
+6. **The LaTeX drawing sheet on the device.** (a) Offered (in the keyboard bar's *More*): the source and the theme
+   are written, no picture is drawn; a partner draws it (4B) or it stays a frame. (b) Not offered: a drawing already
+   in a field is kept and shown as a frame, a new one is written by a computer only. **I recommend (a):** a person who
+   knows LaTeX can write a drawing on a tablet with a keyboard, and the frame says plainly that it is not drawn yet.
+7. **Grouping the type picker.** (a) Five groups (Cards; Choose; Put in order; Match; A chain), *Paste* first.
+   (b) Today's single list of sixteen in today's order. **I recommend (a):** sixteen tiles take three screens on a
+   phone; heads make them scannable, and the words of each tile do not change.
+8. **A deck's delete on the device.** Today a deleted deck goes to `exercises/.trash/` and is put back by moving a
+   folder. (a) The same bin, and *Put back* for 30 days in Settings → What this device holds (4A's page). (b) The
+   same bin, said, with no way back from the pages. **I recommend (a):** on a device nobody can move a folder, so a
+   bin without a *Put back* is a delete.
