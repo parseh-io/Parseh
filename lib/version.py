@@ -244,6 +244,8 @@ FORMATS = {
                           "a backup of everything -- every shelf, the settings, the cards and the clips -- as one zip"),
     "parseh-backups": ("lib/backupdays.py", "STORE_FORMAT",
                        "the day of each shelf's last backup (config/backups.json)"),
+    "parseh-drafts": ("lib/drafts.py", "STORE_FORMAT",
+                      "what is being typed in the app, kept as it is typed; never synced (config/drafts.json)"),
     "parseh-network": ("lib/network.py", "STORE_FORMAT",
                        "who may reach Parseh, and the devices let in (config/network.json)"),
     "parseh-languages": ("lib/languages.py", "STORE_FORMAT",
