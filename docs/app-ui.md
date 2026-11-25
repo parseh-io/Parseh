@@ -485,6 +485,126 @@ All ten were put to the owner with the recommendation below; he took every recom
 
 ---
 
+## 6. The kit, as built
+
+2C, a0.7.1. Two shared files, `lib/devkit.js` (the whole API, `window.Devkit`) and `lib/devkit.css`, and a store,
+`lib/drafts.py`. Phase 3 builds every surface on these and on nothing of its own for the same job.
+
+### Where it loads
+
+* **In the app mode only.** `lib/parseh.js` writes the two tags into the head of every page that loads it when
+  `<html data-app>` is set (as it writes the zoom's), and `markdown/app/deckroutes.MODE_SCRIPT` does the same for
+  the studio's and the exercises' pages, which do not load `parseh.js`. Written where the parser is, so
+  `data-form` is on `<html>` **before the first paint**. With the mode off neither file is asked for.
+* Inert until used: every rule of `devkit.css` hangs off a `dk-` class the kit itself draws, or off
+  `data-form` / `data-keyboard`. A page that calls nothing looks as it did.
+
+### The marks on `<html>`
+
+| mark | values | set |
+|---|---|---|
+| `data-form` | `short` (under 500 px high), `narrow` (under 600 wide), `medium` (600–959), `wide` (960 and more) — section 2's names | in the head, and on every resize, turn and focus change; event `devkit:form` `{form, was}` |
+| `data-keyboard` | `up`, or absent | the window shrunk while a field has the focus, `visualViewport` shrunk, or `Devkit.setKeyboard(px)` from the bridge; `--dk-kb` holds its height; event `devkit:keyboard` `{up, height}` |
+| `data-hwkb` | present once a key came from a hardware keyboard | shows `.dk-kbhint` (decision 8) |
+| `dk-folded` (class) | on `short`, while reading down | folds every `[data-dk-fold]` bar; with the keyboard up on `short` they are gone |
+
+**The keyboard never changes the form**: the height that decides is the window's height with the keyboard down,
+remembered per width; a turn while typing guesses it from the screen.
+
+### The API
+
+```js
+Devkit.form()                         // 'narrow' | 'short' | 'medium' | 'wide'
+Devkit.keyboard()                     // the keyboard's height in px, 0 when down
+Devkit.setKeyboard(px | null)         // for the bridge, when the WebView gives the height itself
+Devkit.composing(event?)              // true while an IME composes: every kit handler asks it first
+Devkit.pushBack(fn) -> entry; Devkit.popBack(entry); Devkit.back()
+                                      // the back order (3.6): ParsehPage.pushBack/popBack when 2B's bridge is
+                                      // there, else one history entry each (popstate); Escape = back
+
+Devkit.sheet({title, content, actions: [{label, primary, run(sheet)}], dialog, dir, onClose(why), initialFocus})
+  -> {el, body, foot, open, close(why), setTitle(t)}
+                                      // narrow: bottom sheet (≤ 86 %); short: side sheet, full height, ≤ half;
+                                      // medium/wide: side sheet 400–480 px at the right (decision 4); wide: no
+                                      // scrim, the page usable beside it. role=dialog + name, the focus in and
+                                      // back, a 48 px ×, drag down by the grip on narrow; back closes it first
+Devkit.dialog({title, text, field: {label, value, dir}, ok, cancel}) -> Promise<value | true | null>
+                                      // bottom sheet on narrow, centred elsewhere; Enter confirms (never while
+                                      // composing); Escape and back cancel (null)
+Devkit.steps(box, {draft, next, done, back, onDone, onStep}) -> {go(i), next(), back(), index(), mode()}
+                                      // box's [data-step data-title] children; 'one' per screen on narrow/short
+                                      // (Next sticky at the bottom; a rail at the right on short), 'all' on
+                                      // medium/wide when it fits the height; back = a step; Enter in a field =
+                                      // Next (not composing); `draft` keeps the step reached on the server
+Devkit.select(list, {item, actions: [{label, primary, run(items)}], button, done, label(item), countText(n),
+                     onChange}) -> {enter(item?), leave(), selected(), active()}
+                                      // hold 500 ms or the Select button; 48 px boxes; a tap toggles; the bar
+                                      // low (a floating bar on tablets, a rail at the right on short); back leaves
+Devkit.keybar(fields, {buttons: [{label, title, text | wrap: [before, after] | run(field, range)}], more: [...]})
+  -> {el, show(), hide(), wrap(field, before, after), insert(field, text)}
+                                      // shown while one of the fields has the focus, on the keyboard's edge
+                                      // (visualViewport); the field kept in view above it; pointerdown stopped and
+                                      // the range kept, so a tap keeps the selection AND the focus; More = a sheet
+Devkit.panes(box, {labels: [a, b], show, split, step, backToA}) -> {show('a'|'b'), shown(), two(), split()}
+                                      // [data-pane=a] + [data-pane=b]; wide: side by side, the divider moved by
+                                      // two 48 px buttons or dragged by a mouse or pen; else one pane with a
+                                      // switch, back from b to a; each pane keeps its words in view on a turn
+Devkit.anchor(scroller, {blocks}) -> {save(), restore(), kept()}
+                                      // the first block on the screen by its words, restored after a change of
+                                      // form (opt-in for a page: Devkit.anchor(document.scrollingElement))
+Devkit.draft(key, field | {get(), set(v)}, {delay, onRestore}) -> {ready, save(), flush(), clear(), reload()}
+                                      // saved 600 ms after the last key (never > 1 s, never mid-composition), at
+                                      // once on hidden and pagehide (keepalive); restored on load, on a resume
+                                      // (visibilitychange: what the server holds, unless something new was typed),
+                                      // after a server restart. A field's value is {text, sel}. clear() on save
+                                      // or discard. Devkit.draft.list() = every draft kept
+Devkit.progress(box, {key, poll(id) -> {state: 'running'|'done'|'failed', done, total, line}, every, note, onEnd})
+  -> {track(id), stop(), id(), ready}
+                                      // the task's id kept as a draft under `key`: after the background, a kill
+                                      // or a reopened page the same call finds it and polls on; a resume polls at
+                                      // once; a live region says the end
+Devkit.say(text)                      // a polite live region (TalkBack)
+Devkit.button(label, cls, title)      // a 48 px button, pressed the moment a finger lands
+Devkit.insert(field, text, range?) / Devkit.wrap(field, before, after, range?) / Devkit.keepInView(field, barH)
+Devkit.words                          // tap, hold, partnerName(), cannot(what, why)
+```
+
+### Drafts on the server
+
+* **Where:** `config/drafts.json` (`lib/drafts.py`, `STORE`), one JSON file. Not `.tmp/`: that is swept of
+  anything older than a day at every start (`lib/scratch.py`), and a draft left over a weekend must still be there.
+  At most 200 drafts and 2 MB each; one untouched for 60 days goes at the next write.
+* **Never synced:** `lib/syncunits.py`'s `config_files()` lists the config stores that sync and this is not one,
+  so `lib/synclog.py` never sees it; `tests/test_drafts.py` holds it (no unit, `units_for` empty,
+  `is_synced_path` false). Not in a bundle or a shelf backup either (they walk the shelves).
+* **The door:** `GET /__drafts` (every key), `GET | PUT {"value": …} | DELETE /__drafts/<key>`, in the app mode
+  only (404 with it off), behind the launch key like every request. `GET` answers the server's clock (`now`) too.
+* Every harness that serves points `drafts.STORE` at its tree (`tests/test_harness_stores.py`).
+
+### The page of samples
+
+`/m/__kit/`, served from `tests/devkit_samples.html`: **in the app mode only and only where the file is** — under
+`tests/`, which no release carries, so no released Parseh has it, and nothing links to it. Chosen over a fixture the
+launcher serves itself because the launcher has no server of its own: the page must come from the device's server
+to reach `/__drafts/` under the launch key. It shows every piece in Persian and English; open it with the launcher
+(`tests/applauncher/launch.mjs`, then `/m/__kit/`).
+
+### Its tests
+
+`tests/app_kit.mjs` (through `tests/applaunch.mjs`, headless, by touch, in the five forms) and
+`tests/test_drafts.py`. The suite proves itself on a deliberately broken kit (served through `page.route`): the
+keyboard changing the form, and back leaving the sheet open, are each caught. `KIT_SHOTS=<dir>` writes the
+samples page in every form.
+
+### Not in the kit (left to the surfaces or to 2B)
+
+* The hardware-keyboard shortcuts of decision 6 other than Escape (Ctrl+S and the rest are each surface's).
+* The deck page's own selection is not yet moved onto `Devkit.select` (3C does that).
+* `ParsehPage.onBack` / `onResume` themselves are 2B's; the kit pushes into them and listens to
+  `visibilitychange`.
+
+---
+
 # Part two — the surfaces
 
 Each section is written and agreed just before its surface is built.
