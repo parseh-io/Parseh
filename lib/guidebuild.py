@@ -135,6 +135,14 @@ def command(guide=None):
     return [sys.executable, os.path.join(guide or GUIDE, "build.py")]
 
 
+def _app_mode():
+    try:
+        import appmode
+        return appmode.on()
+    except ImportError:
+        return False
+
+
 def _run(cmd, runner):
     def say(line):
         line = line.rstrip()
@@ -145,6 +153,13 @@ def _run(cmd, runner):
     try:
         if runner is not None:
             code = runner(cmd, say)
+        elif _app_mode():
+            # one process (lib/inproc.py): an app's Python cannot start a second one
+            import inproc
+            r = inproc.run_main(cmd[1], cmd[2:], cwd=ROOT)
+            for line in (r.stdout + r.stderr).splitlines():
+                say(line)
+            code = r.returncode
         else:
             p = subprocess.Popen(cmd, cwd=ROOT, stdin=subprocess.DEVNULL,
                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT,

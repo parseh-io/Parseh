@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""One whole Parseh in a temporary tree, started the way an app starts it
+(lib/appmode.py), for tests/test_appmode.py: the REAL serve.main, with every
+store pointed into the tree by tests/cardkit_harness.py's serve_it.
+
+    python3 tests/appmode_harness.py serve <tmp> <port>
+
+The app mode itself comes from the environment the test sets (PARSEH_APP,
+PARSEH_APP_KEY, ...), exactly as the app sets it.  Unlike serve_it, the
+arguments are only the port: no --http, no --local -- what the server binds
+and speaks is the app mode's to decide, or config/network.json's.
+
+APPTEST_NO_SECOND_PYTHON=1 makes every subprocess whose program is this very
+Python raise, and writes it down in <tmp>/second-python.log: an app's
+embedded Python cannot start another one.
+
+APPTEST_ARGS="--http --local" adds serve.py's own arguments (the mode off, as
+every other suite boots it).
+
+The books' shelf is the tree's own (root/books), the library page is written
+there, and YouTube is never asked about a video.
+"""
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+for folder in ("markdown/exlex", "markdown/app", "youtube/lib", "lib", "tests", "."):
+    sys.path.insert(0, str(REPO / folder))
+
+
+def no_second_python(tmp):
+    real = subprocess.Popen
+    log = tmp / "second-python.log"
+
+    class Guarded(real):
+        def __init__(self, args, *a, **kw):
+            argv = [args] if isinstance(args, (str, bytes, os.PathLike)) else list(args)
+            prog = str(argv[0]) if argv else ""
+            if prog and os.path.realpath(prog) == os.path.realpath(sys.executable):
+                with open(log, "a", encoding="utf-8") as fh:
+                    fh.write(" ".join(map(str, argv)) + "\n")
+                raise OSError("an app's Python cannot start a second Python: %s" % argv[1:2])
+            super().__init__(args, *a, **kw)
+    subprocess.Popen = Guarded
+
+
+def serve_tree(tmp, port):
+    tmp = Path(tmp)
+    for d in ("config", "root/books", "root/youtube/videos", "library", "exercises", "anki", "tray"):
+        (tmp / d).mkdir(parents=True, exist_ok=True)
+    if os.environ.get("APPTEST_NO_SECOND_PYTHON") == "1":
+        no_second_python(tmp)
+    import books
+    shelf = str(tmp / "root" / "books")
+    books.BOOKS_DIR = shelf
+    real_all = books.all_books
+    books.all_books = lambda root=None, language=None: real_all(root or shelf, language)
+    # the tree's lib/ is the checkout's, as a reader built in the tree climbs to it
+    if not (tmp / "root" / "lib").exists():
+        os.symlink(str(REPO / "lib"), str(tmp / "root" / "lib"))
+    import serve
+    serve.TLS_DIR = str(tmp / "tls")            # never the checkout's certificate
+    import ytpages
+    ytpages.oembed = lambda vid: {}
+    real_main = serve.main
+
+    def main():
+        sys.argv = ["serve.py"] + (os.environ.get("APPTEST_ARGS") or "").split() + [str(port)]
+        real_main()
+    serve.main = main
+    import cardkit_harness
+    cardkit_harness.serve_it(tmp, port, True, "tray")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 4 or sys.argv[1] != "serve":
+        sys.exit(__doc__)
+    serve_tree(sys.argv[2], int(sys.argv[3]))

@@ -1944,6 +1944,10 @@ def api_latex_make(h):
     ids = body.get("ids")
     if not isinstance(ids, list) or not ids or not all(isinstance(i, str) and store.ID_RE.match(i) for i in ids):
         return h.send_json({"error": "Say which documents."}, 400)
+    import appmode
+    if appmode.on():
+        # a device has no TeX, and its Python cannot start the helper (lib/appmode.py, a0.7.1)
+        return h.send_json({"error": "The LaTeX drawings are made on a computer, not inside the app."}, 409)
     import languages
     import latexthemes
     import texpackages
