@@ -92,6 +92,12 @@ def default_name():
 
 def _machine_raw():
     """Something this computer keeps whoever runs Parseh on it, or ""."""
+    # THE APP MODE (a0.7.1, lib/appmode.py): on a device the host name is
+    # "localhost" and the hardware address is made up afresh, so the identity
+    # the app gives (ParsehApp.deviceId()) is the device's fingerprint
+    import appmode
+    if appmode.on() and appmode.device_id():
+        return "app:" + appmode.device_id()
     for p in ("/etc/machine-id", "/var/lib/dbus/machine-id"):
         try:
             with open(p, encoding="ascii") as fh:
@@ -294,7 +300,9 @@ def _minters():
         out.append(_mint_cryptography)
     except ImportError:
         pass
-    out.append(_mint_openssl)
+    import appmode
+    if not appmode.on():            # a device has no openssl: the app's Python carries cryptography
+        out.append(_mint_openssl)
     return out
 
 

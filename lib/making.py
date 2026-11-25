@@ -764,8 +764,8 @@ def _library_again():
     """The library page written again, so that a card says what the book is now; it catches up at the
     next build where this cannot be done."""
     try:
-        subprocess.run([sys.executable, os.path.join(LIB, "make_index.py")], cwd=booklib.ROOT,
-                       capture_output=True, timeout=300)
+        import inproc               # one process in the app mode (a0.7.1)
+        inproc.run_python(os.path.join(LIB, "make_index.py"), cwd=booklib.ROOT, timeout=300)
     except (OSError, subprocess.SubprocessError):
         pass
 

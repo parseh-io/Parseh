@@ -116,7 +116,11 @@ MODE_SCRIPT = (
     "if(m!=='browser'&&m!=='mobile'){"
     "var c=/(?:^|;\\s*)parseh_mode=(browser|mobile)(?:;|$)/.exec(document.cookie||'');"
     "m=c?c[1]:'browser'}"
-    "document.documentElement.setAttribute('data-mode',m)})();</script>")
+    "document.documentElement.setAttribute('data-mode',m);"
+    # the app mode (lib/appmode.py, a0.7.1): the cookie the server sets on
+    # every answer, on <html data-app> -- as lib/parseh.js puts it there
+    "var a=/(?:^|;\\s*)parseh_app=([a-z0-9][a-z0-9_-]*)(?:;|$)/.exec(document.cookie||'');"
+    "if(a)document.documentElement.setAttribute('data-app',a[1])})();</script>")
 
 # The switch between the two, for the mobile layout's bar: the hub's own two
 # buttons (lib/mobile.py's mode_switch writes the same markup, and

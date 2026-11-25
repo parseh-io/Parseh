@@ -125,8 +125,10 @@ for _p in (LIB, YT_LIB):
 # version and half another.  The helper copy the update left carries it on,
 # or undoes it from its backup; lib/updater.py imports nothing of Parseh's.
 import localhttp            # noqa: E402  this computer on plain http://localhost (a0.7.0)
+import appmode              # noqa: E402  started inside an app on a device (a0.7.1)
+import inproc               # noqa: E402  and so every Python tool in this one process
 import updater              # noqa: E402  updating in place, from Settings (§13.16)
-if __name__ == "__main__":
+if __name__ == "__main__" and not appmode.on():     # an app is updated by its store, never in place
     updater.finish_first(ROOT, os.path.realpath(__file__))
 import books as booklib     # noqa: E402  where the books are
 import lookup              # noqa: E402  the dictionary behind an unglossed chunk
@@ -2877,8 +2879,7 @@ def builds_arrived(uids):
 def lent_applied(job):
     """A lent book build's PDF and reader written here: the library page too."""
     if job.get("kind") in ("book-build", "narration-align"):
-        subprocess.run([sys.executable, os.path.join(LIB, "make_index.py")], cwd=ROOT,
-                       capture_output=True, timeout=600)
+        inproc.run_python(os.path.join(LIB, "make_index.py"), cwd=ROOT, timeout=600)
 
 
 def activity_now():
@@ -3059,6 +3060,17 @@ class Handler(SimpleHTTPRequestHandler):
         super().send_header(key, value)
 
     def end_headers(self):
+        # THE APP MODE (lib/appmode.py): every answer says so, for the pages'
+        # head scripts (<html data-app>); with the mode off, a browser that
+        # still carries the cookie from an app mode on another port of this
+        # host (cookies ignore the port) has it taken away
+        try:
+            if appmode.on():
+                self.send_header("Set-Cookie", appmode.cookie_header())
+            elif self.headers is not None and self._cookie(appmode.APP_COOKIE):
+                self.send_header("Set-Cookie", appmode.cookie_clear())
+        except Exception:                               # noqa: BLE001 -- a request line that never parsed
+            pass
         if not self._cc:
             # no path at all when the request line itself was refused (a
             # TLS hello sent to --http, say): the 400 still goes out
@@ -3331,6 +3343,32 @@ class Handler(SimpleHTTPRequestHandler):
             network.WHERE_SAID[network.LAN]), 403)
         return False
 
+    def _app_refused(self, method):
+        """The app mode's gate -> True when this request was answered here:
+        no launch key (403), or a route the app mode has not got (404) --
+        the stop buttons, since the app ends the server, and updating in
+        place, since an app is updated by its store."""
+        if not appmode.key_ok(self._cookie(appmode.KEY_COOKIE)):
+            self.close_connection = True        # the body, if any, is never read
+            self._text_line(403, "Forbidden: this Parseh answers only the app that started it.")
+            return True
+        path = urllib.parse.urlsplit(self.path).path
+        if path == "/__shutdown" or path.endswith("/api/shutdown") or path in UPDATE_ROUTES \
+                or path.startswith("/settings/update"):
+            self.close_connection = method in BODY_METHODS
+            self._text_line(404, "Not in the app: %s" % path[:80])
+            return True
+        return False
+
+    def _text_line(self, code, line):
+        body = (line + "\n").encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
     def _this_computer(self, method, path):
         """THIS COMPUTER ON PLAIN HTTP, AND THE MOVE FROM HTTPS (lib/localhttp.py).
         -> True when the request was answered here.
@@ -3433,6 +3471,12 @@ class Handler(SimpleHTTPRequestHandler):
         `finally`, after the last byte of the answer has been written, so a
         download is on it while it is packed and while it is sent."""
         self._act, self._after, self._status, self._failed = None, None, 0, False
+        # THE LAUNCH KEY (a0.7.1, lib/appmode.py, docs/network.md "The app
+        # mode"): in the app mode every request -- a page, a file, the API,
+        # the sync door -- carries the key the app was started with, as a
+        # cookie; without it nothing is read and nothing is said but one line
+        if appmode.on() and self._app_refused(method):
+            return
         # SYNC (a0.7.0, lib/syncroutes.py): a partner's pinned connection is
         # answered there and nowhere else, and /sync/ on any other connection
         # is refused -- before the doors, the cookie and the cross-site check,
@@ -4288,8 +4332,7 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json({"ok": False, "error":
                                    "the book could not be moved to the trash "
                                    "(%s); nothing was changed" % e}, 500)
-        r = subprocess.run([sys.executable, os.path.join(LIB, "make_index.py")],
-                           cwd=ROOT, capture_output=True, text=True)
+        r = inproc.run_python(os.path.join(LIB, "make_index.py"), cwd=ROOT, text=True)
         out = {"ok": True, "dir": os.path.relpath(book, ROOT),
                "trash": os.path.relpath(gone, ROOT),
                "index": r.returncode == 0,
@@ -6015,9 +6058,8 @@ class Handler(SimpleHTTPRequestHandler):
         file on disk is never behind what the reader is showing.
         """
         try:
-            r = subprocess.run([sys.executable, os.path.join(LIB, "tex2html.py"),
-                                "--book", book],
-                               capture_output=True, text=True, timeout=120)
+            r = inproc.run_python(os.path.join(LIB, "tex2html.py"), ["--book", book],
+                                  text=True, timeout=120)
         except (OSError, subprocess.SubprocessError) as e:
             return {"ok": False, "error": "%s: %s" % (type(e).__name__, e)}
         return {"ok": r.returncode == 0,
@@ -6035,8 +6077,8 @@ class Handler(SimpleHTTPRequestHandler):
         fails this one step and not the request.
         """
         try:
-            r = subprocess.run([sys.executable, os.path.join(LIB, "make_index.py")],
-                               cwd=ROOT, capture_output=True, text=True, timeout=300)
+            r = inproc.run_python(os.path.join(LIB, "make_index.py"), cwd=ROOT, text=True,
+                                  timeout=300)
         except (OSError, subprocess.SubprocessError) as e:
             return {"ok": False, "error": "%s: %s" % (type(e).__name__, e)}
         return {"ok": r.returncode == 0,
@@ -6923,8 +6965,7 @@ class Handler(SimpleHTTPRequestHandler):
         for cmd in ([os.path.join(LIB, "timestamp.py"), "--from-sidecar"],
                     [os.path.join(LIB, "tex2html.py")]):
             try:
-                r = subprocess.run([sys.executable] + cmd, cwd=book,
-                                   capture_output=True, text=True, timeout=300)
+                r = inproc.run_python(cmd[0], cmd[1:], cwd=book, text=True, timeout=300)
                 if r.returncode:
                     err = ("%s: %s" % (os.path.basename(cmd[0]), r.stderr or ""))[-300:]
                     break
@@ -7331,8 +7372,7 @@ class Handler(SimpleHTTPRequestHandler):
         for what, c, cwd in steps:
             log.append("== " + what)
             try:
-                r = subprocess.run([sys.executable] + c, cwd=cwd, capture_output=True,
-                                   text=True, timeout=3600)
+                r = inproc.run_python(c[0], c[1:], cwd=cwd, text=True, timeout=3600)
             except Exception as e:
                 log.append("%s: %s" % (os.path.basename(c[0]), e))
                 return False, "\n".join(log), "%s did not run" % what
@@ -9062,6 +9102,8 @@ def _rebind_soon(httpd, doc, after=0.7):
 
     Nothing here binds or closes anything: main is the only place that does,
     which is what keeps a re-bind from racing a shutdown."""
+    if appmode.on():
+        return              # the app mode stays on 127.0.0.1 at the port the app gave
     def go():
         time.sleep(after)
         RUN["port"] = doc["port"]
@@ -9076,6 +9118,10 @@ def _announce(ctx, first):
     hub's foot shows.  Printed again after a re-bind, because the lines above
     it in the log are about an address that has stopped existing."""
     host, port, scheme = RUN["host"], RUN["port"], RUN["scheme"]
+    if appmode.on():
+        # inside an app nobody reads a console, and there is one address
+        ADDRESSES[:] = [localhttp.address_for(scheme, host, port)]
+        return
     if host == "0.0.0.0":
         found = addresses()
         ADDRESSES[:] = [localhttp.address_for(scheme, ip, port) for ip, _ in found]
@@ -9126,22 +9172,33 @@ def main():
     ap.add_argument("--cert", action="store_true",
                     help="make a fresh certificate in .tls/ and exit")
     args = ap.parse_args()
+    # THE APP MODE (a0.7.1, lib/appmode.py): read once, here, from what the app
+    # put in the environment; asked for without a launch key, nothing starts
+    app = appmode.reload()
+    if app and (appmode.problem() or args.cert):
+        raise SystemExit("%s cannot start in the app mode: %s" % (
+            NAME, appmode.problem() or "it makes no certificate"))
     if args.cert:
         make_cert(force=True)
         return
     # WHO DECIDES WHAT.  The Settings page decides the port and the doors
     # (lib/network.py); an argument here overrules it for this one run, which
     # is what the tests and `--local` are for, and says so on the page.
-    RUN["port"] = args.port_opt or args.port or network.port()
-    RUN["forced_host"] = "127.0.0.1" if args.local else (args.host or "")
+    RUN["port"] = (app and appmode.port()) or args.port_opt or args.port or network.port()
+    RUN["forced_host"] = "127.0.0.1" if (args.local or app) else (args.host or "")
     RUN["host"] = RUN["forced_host"] or network.bind_host()
-    RUN["scheme"] = "http" if args.http else "https"
+    # in the app mode: plain http on 127.0.0.1, whatever config/network.json
+    # or the arguments say -- a device has no openssl to make a certificate,
+    # and nothing but the app that started it may reach it
+    RUN["scheme"] = "http" if (args.http or app) else "https"
 
     all_bks = booklib.all_books()
-    if all_bks:
+    if all_bks and not app:
         print("books:")
     for b in all_bks:
         b.check_placement()                # a book filed under the wrong language folder
+        if app:
+            continue                       # no console in the app: the pages say it
         print("  %-36s %s%s" % (b.rel_from_books(), b.lang.name,
                                 "" if b.has_audio else "  (no narration)"))
         if b.audio and not b.has_audio:    # a declared narration that is not there
@@ -9184,7 +9241,9 @@ def main():
         languages.write_css()
     except OSError as e:
         print("!! could not write lib/langs.css: %s (the route still answers)" % e)
-    studio.ensure_build_env_async()
+    if not app:
+        # kpsewhich and the fonts TeX wants: a device has no TeX (lib/appmode.py)
+        studio.ensure_build_env_async()
     # THE CHANGE LOG OF SYNC (a0.7.0, docs/sync.md): this install's identity
     # made if it has none, the versions kept for a day cleaned, the whole shelf
     # compared with the log -- all on a thread of its own, so the start never
@@ -9230,7 +9289,8 @@ def main():
         print("!! sync: the change log could not start: %s" % e)
     # the daily look for a new version, which does nothing until somebody
     # ticks it on Settings > Updating Parseh (config/updates.json)
-    threading.Thread(target=update_daily, daemon=True).start()
+    if not app:                                 # an app is updated by its store
+        threading.Thread(target=update_daily, daemon=True).start()
 
     os.chdir(ROOT)
     # ONE LOOP, BECAUSE THE SERVER MAY MOVE.  Saving the Network page binds a
@@ -9301,7 +9361,7 @@ def main():
     first = True
     while True:
         try:
-            ctx = None if args.http else tls_context()
+            ctx = None if (args.http or app) else tls_context()
             httpd = Server((RUN["host"], RUN["port"]), Handler, ctx)
         except (OSError, ssl.SSLError) as e:
             why = (network.free_port(RUN["port"], RUN["host"]) if isinstance(e, OSError)
@@ -9348,7 +9408,8 @@ def main():
             # starts the new version there (lib/updater.py, WHY A HELPER)
             sys.exit(updater.LAUNCHER_EXIT)
         return
-    print("stopped.")
+    if not app:
+        print("stopped.")
 
 
 if __name__ == "__main__":

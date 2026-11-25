@@ -231,7 +231,14 @@ def bind_host(doc=None):
     the browsers' two doors shut, and a partner gets past
     Server.verify_request only to be told apart by its TLS ClientHello and
     its pinned certificate.  Shut, it counts for nothing here: with all three
-    doors shut the socket is 127.0.0.1 again, partners or not."""
+    doors shut the socket is 127.0.0.1 again, partners or not.
+
+    THE APP MODE (a0.7.1, lib/appmode.py): 127.0.0.1, whatever the doors
+    say -- nothing but the app that started it may reach a device's Parseh,
+    and a device's sync only calls."""
+    import appmode
+    if appmode.on():
+        return "127.0.0.1"
     doc = doc or _read()
     if doc["vpn"] or doc["lan"]:
         return "0.0.0.0"

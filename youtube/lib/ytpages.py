@@ -67,6 +67,7 @@ import anki_store   # noqa: E402  the deck store, shared with the book reader
 import import_apkg  # noqa: E402  bootstrap a deck the store has never held
 import sync_apkg    # noqa: E402  pull Anki-side edits home before exporting
 import check_annotations as CA  # noqa: E402  the transcript parser and the checks
+import inproc       # noqa: E402  a Python tool run without a second Python in the app mode (a0.7.1)
 import tidy as tidier          # noqa: E402  an automatic transcript, cut into sentences
 import synctouch     # noqa: E402  the change log's hint (docs/sync.md)
 import pathlock      # noqa: E402  one writer at a time per video, a temporary name of each write's own
@@ -1904,8 +1905,8 @@ def api_prepare(h):
 
 
 def _run(cmd):
-    r = subprocess.run([sys.executable] + cmd, cwd=HERE, capture_output=True,
-                       text=True, timeout=120)
+    # in this same process in the app mode (lib/inproc.py), a second Python otherwise
+    r = inproc.run_python(cmd[0], cmd[1:], cwd=HERE, text=True, timeout=120)
     return r.returncode, (r.stdout or "") + (r.stderr or "")
 
 

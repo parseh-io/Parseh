@@ -39,6 +39,8 @@ ROOT = os.path.realpath(os.path.join(LIB, ".."))
 if LIB not in sys.path:
     sys.path.insert(0, LIB)
 import runtime  # noqa: E402
+import appmode  # noqa: E402  inside an app: no sh, no TeX, no second Python (a0.7.1)
+import inproc   # noqa: E402
 
 WAYS = {"pdf": "the PDF and the reader", "html": "the reader",
         # a book being made by an agent, looked at while it grows (lib/making.py):
@@ -47,6 +49,12 @@ WAYS = {"pdf": "the PDF and the reader", "html": "the reader",
 KEEP = 400                      # lines of a build's output a job keeps
 JOBS = {}                       # the book's directory -> its job
 LOCK = threading.Lock()
+
+
+def _sh():
+    """Whether build.sh may be run here: a machine with sh, and never the app
+    mode -- Android has a /system/bin/sh, but nothing build.sh calls."""
+    return not runtime.WIN and not appmode.on() and bool(shutil.which("sh"))
 
 
 def book_arg(book_dir):
@@ -62,7 +70,7 @@ def available(what):
     --draft, and build.sh is a shell script.  Where there is no sh -- Windows
     above all -- the reader can still be built (the Python build below does it),
     the PDF of a few chapters cannot, and the page says so plainly."""
-    if what == "draft" and (runtime.WIN or not shutil.which("sh")):
+    if what == "draft" and not _sh():
         return False, ("the PDF of these chapters is not available on this computer, which has no shell "
                        "to make it. The reader is available: look at it now")
     return True, ""
@@ -72,7 +80,7 @@ def command(book_dir, what, chapters=()):
     """The command that builds this book this way on this machine."""
     if what == "draft":
         return ["sh", os.path.join(ROOT, "build.sh"), book_arg(book_dir), "--draft"] + list(chapters)
-    if not runtime.WIN and shutil.which("sh"):
+    if _sh():
         return (["sh", os.path.join(ROOT, "build.sh")] + (["--html"] if what == "html" else [])
                 + [book_arg(book_dir)])
     python = runtime.find_env()[1] or sys.executable
@@ -173,6 +181,11 @@ def _run(job, cmd, runner, book_dir=None):
     try:
         if runner is not None:
             code = runner(cmd, lambda line: _say(job, line))
+        elif appmode.on():
+            # one process (lib/inproc.py): the Python build below, run here,
+            # rather than this file run as a second Python
+            code = 0 if build(book_dir or cmd[2], html_only="--html" in cmd,
+                              say=lambda line: _say(job, line)) else 1
         else:
             env = runtime.environ_for(runtime.find_env()[0])
             env["PYTHONUNBUFFERED"] = "1"
@@ -307,13 +320,12 @@ def build(book_dir, html_only=False, say=print, index=True):
     if not os.path.isfile(b.main):
         say("no %s yet: nothing to build" % os.path.basename(b.main))
         return False
-    python = sys.executable
     if os.path.isfile(os.path.join(book_dir, "timings.json")):
-        subprocess.run([python, os.path.join(LIB, "timestamp.py"), "--from-sidecar"],
-                       cwd=book_dir, capture_output=True)
+        inproc.run_python(os.path.join(LIB, "timestamp.py"), ["--from-sidecar"], cwd=book_dir)
     ok = True
     if not html_only:
-        lualatex = shutil.which("lualatex")
+        # no TeX inside an app, even when the machine that emulates one has it
+        lualatex = None if appmode.on() else shutil.which("lualatex")
         if not lualatex:
             say("no lualatex on this machine: the PDF needs TeX Live (or MiKTeX); "
                 "building the reader alone")
@@ -345,8 +357,8 @@ def build(book_dir, html_only=False, say=print, index=True):
                 pages = re.findall(r"%s\.pdf \((\d+) pages" % re.escape(base), text)
                 say("   pdf: %s pages" % (pages[-1] if pages else "?"))
     say("the reader")
-    r = subprocess.run([python, os.path.join(LIB, "tex2html.py")], cwd=book_dir,
-                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    r = inproc.run_python(os.path.join(LIB, "tex2html.py"), cwd=book_dir,
+                          text=True, encoding="utf-8", errors="replace")
     for line in (r.stdout + r.stderr).splitlines():
         say("   " + line)
     if r.returncode != 0:
@@ -354,8 +366,8 @@ def build(book_dir, html_only=False, say=print, index=True):
         ok = False
     if not index:
         return ok
-    r = subprocess.run([python, os.path.join(LIB, "make_index.py")], cwd=ROOT,
-                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    r = inproc.run_python(os.path.join(LIB, "make_index.py"), cwd=ROOT,
+                          text=True, encoding="utf-8", errors="replace")
     if r.returncode != 0:
         say("the library page could not be rewritten: " + (r.stderr.strip().splitlines() or [""])[-1])
         ok = False

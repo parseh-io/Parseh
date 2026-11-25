@@ -99,6 +99,18 @@ SYSTEM_TOOLS = (
 
 
 # ------------------------------------------------------------------ the list
+def _app_mode():
+    """Whether this runs in the app mode (lib/appmode.py, a0.7.1), where
+    `sh build.sh` is never the way, though Android has an sh."""
+    try:
+        if LIB not in sys.path:
+            sys.path.insert(0, LIB)
+        import appmode
+        return appmode.on()
+    except ImportError:
+        return False
+
+
 def env_spec(path=ENV_FILE):
     """environment.yml's dependencies -> {"conda": [(name, spec)], "pip": [(name, spec)]}.
 
@@ -437,7 +449,7 @@ def build_readers(python, prefix, report):
     there is no sh the launcher's own copy of it."""
     title = "the readers"
     report.step("readers", title, "running")
-    if WIN or not shutil.which("sh"):
+    if WIN or _app_mode() or not shutil.which("sh"):
         rc = run([python, os.path.join(LIB, "launcher.py"), "readers"], report,
                  env=environ_for(prefix))
     else:

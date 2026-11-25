@@ -279,6 +279,56 @@ server at all. The studio run on its own (`markdown/app/server.py`) asks the
 same. The updater's routes also insist on their own kind of body
 (`Handler._cross_site`).
 
+## The app mode: one app, one key (a0.7.1)
+
+Inside an app on a device (Android first), Parseh's server runs in the app's
+own process and is reached only by the app's WebView. On Android **every app**
+can open `127.0.0.1:<port>`, and everything above treats loopback as the person
+— always served, never asked, the only place settings are saved, let through by
+the cross-site check when a request carries no browser headers. So the app mode
+adds one rule above all of them. It is on when the app starts the server with
+these in its environment (`lib/appmode.py` is the only reader; nothing is
+written to disk, so nothing outlives a start):
+
+| variable | meaning |
+|---|---|
+| `PARSEH_APP` | the platform, e.g. `android`; set = the app mode, unset = everything as before |
+| `PARSEH_APP_KEY` | the launch key, at least 32 characters, a cookie value; without it the server refuses to start |
+| `PARSEH_APP_DEVICE` | the device's identity the app gives, used as `lib/syncid.py`'s machine fingerprint (a device's host name is `localhost` and its hardware address is random) |
+| `PARSEH_APP_PORT` | the port, optionally |
+
+- **The launch key.** The app makes a secret at each start, hands it to the
+  server, and puts it into its WebView as the cookie `parseh_app_key` before the
+  first page. **Every request** — a page, a static file, the API, the sync door —
+  must carry it; without it, or with another, the answer is `403` and one line
+  of text, the body is never read and the connection is closed. It is asked
+  first in `Handler._dispatch`, before the sync door and the cross-site check,
+  and compared in constant time (`hmac.compare_digest`). The `Host` check above
+  stays. The calls a device makes to its partners are outgoing and do not
+  carry it.
+- **Only loopback, plain HTTP.** The server binds `127.0.0.1` whatever
+  `config/network.json` says (`network.bind_host` answers `127.0.0.1`), a save
+  on the Network page never re-binds it (`_rebind_soon` does nothing), it speaks
+  plain HTTP only and makes no certificate (a device has no `openssl`;
+  `--cert` is refused). A device's sync only calls (docs/sync.md).
+- **What is not started.** No daily look for an update and no route that
+  updates (an app is updated by its store), no TeX set-up
+  (`ensure_build_env_async`), no stop route (`/__shutdown`, the studio's
+  `/api/shutdown`: the app ends the server), no lines on a console.
+- **The pages know.** Every answer carries the cookie `parseh_app=<platform>`
+  (not `HttpOnly`); `lib/parseh.js` and the studio's head script
+  (`deckroutes.MODE_SCRIPT`) put it on `<html data-app="android">` before the
+  first paint, readers built long ago included. With the mode off a browser
+  still carrying it (cookies ignore the port) is told to drop it.
+- **One process.** An embedded Python cannot start another: Parseh's Python
+  tools (`tex2html.py`, `make_index.py`, `timestamp.py`, `merge_parts.py`,
+  `check_annotations.py`, the Python book build) run in the server's own process
+  through `lib/inproc.py`, and `sh build.sh` is never chosen.
+- **A writable tree.** The app runs Parseh from a copy it can write: start-up
+  writes `lib/langs.css`, the studio's fonts under `markdown/app/static/`, and
+  `config/` (sync's identity and log among them), and the shelves are folders of
+  that tree.
+
 ## What this is not
 
 It is not authentication *between* the people using one Parseh: there is one
@@ -297,3 +347,4 @@ check the `Host` header against DNS rebinding (TO-DO §3.2).
 | only Parseh's own pages may write | `lib/crosssite.py`, asked in `serve.py` `Handler._dispatch` and `markdown/app/server.py` `Handler._dispatch` |
 | the door without a server | `tests/test_network.py` |
 | the cross-site check, through the real server | `tests/test_cross_site.py` |
+| the app mode: the switch, the key, one process | `lib/appmode.py`, `lib/inproc.py`, `serve.py` (`Handler._app_refused`, `main`); `tests/test_appmode.py` |

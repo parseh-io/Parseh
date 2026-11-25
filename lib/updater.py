@@ -432,6 +432,18 @@ def _alive(pid):
 
 
 # ------------------------------------------------------------------ versions
+def _app_mode(root):
+    """Whether this runs in the app mode (lib/appmode.py, a0.7.1): never sh
+    there.  The routes that update are not served in the app mode at all
+    (serve.py _app_refused); this is the second lock."""
+    _lib(root)
+    try:
+        import appmode
+        return appmode.on()
+    except ImportError:                                  # a version from before a0.7.1
+        return False
+
+
 def _lib(root):
     lib = os.path.join(root, "lib")
     if lib not in sys.path:
@@ -1737,7 +1749,7 @@ class Apply:
         guide = _abs(self.root, "html-guide/build.py")
         if os.path.isfile(guide):
             steps.append(("guide", [py, guide]))
-        if WIN or not shutil.which("sh"):
+        if WIN or _app_mode(self.root) or not shutil.which("sh"):
             steps.append(("readers", [py, _abs(self.root, "lib/launcher.py"), "readers"]))
         else:
             steps.append(("readers", ["sh", _abs(self.root, "build.sh"), "--html"]))
