@@ -17,6 +17,8 @@
 <link rel="stylesheet" href="{{STUDIO}}/static/langs.css">
 <!-- the mobile interface's layout of this page (docs/mobile.md): which of the two is drawn, <html data-mode> says -->
 <link rel="stylesheet" href="{{STUDIO}}/static/mobile.css">
+<!-- the app mode's deck page (a0.7.1, 3C; static/appdeck.css): asked for only when <html data-app> is set -->
+<script>if(document.documentElement.getAttribute('data-app'))document.write('<link rel="stylesheet" href="{{STUDIO}}/static/appdeck.css">')</script>
 <!-- THE GEAR (a0.5.0): this page's settings in one panel, ⚙ in its bar
      (static/gear.js says what is in it, the last script below).  The toolkit
      is in the head so that its sheet is on its way while the page draws;
@@ -198,6 +200,8 @@
      (static/exform.js, TO-DO §4.8) -->
 <script src="{{STUDIO}}/static/exform.js"></script>
 <script src="{{STUDIO}}/static/decks.js"></script>
+<!-- and its script (static/appdeck.js), in the app mode only; with it off nothing is asked for -->
+<script>if(document.documentElement.getAttribute('data-app'))document.write('<script src="{{STUDIO}}/static/appdeck.js"><\/script>')</script>
 <!-- the gear's rows, after the scripts that hold what they move -->
 <script src="{{STUDIO}}/static/gear.js"></script>
 <!-- sync between computers (a0.7.0): a question waiting on this page, a build out of date, the editor's lease -->

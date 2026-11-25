@@ -71,10 +71,13 @@
 <script>
 (function () {
   var AF = AddFlow, $ = AF.$, $$ = AF.$$, K = Devkit;
-  var from = new URLSearchParams(location.search).get('from');
+  var q = new URLSearchParams(location.search);
+  var from = q.get('from');
+  // a deck page's "Copy exercises from a document…" (3C): ?way=doc&deck=<folder>/<slug>, that deck already chosen
+  var toDeck = q.get('way') === 'doc' && /^[a-z]+\/[a-z0-9][a-z0-9-]*$/.test(q.get('deck') || '') ? q.get('deck') : '';
   var look = null, exs = null, deckList = null;
   var F = AF.flow({kind: 'deck', title: 'Add exercises', shelf: '/exercises/', done: 'To the exercises',
-    state: from ? {fixed: '1', way: 'doc'} : {},
+    state: from ? {fixed: '1', way: 'doc'} : toDeck ? {way: 'doc'} : {},
     ready: function (i, el) {
       switch (el.id) {
         case 's-ways': return F.state.way && F.state.way !== 'new' ? true : 'Choose a way';
@@ -99,6 +102,7 @@
   });
   AF.tiles($('#dup'), 'dup', F);
   if (from) { F.data.doc = F.data.doc || from; }
+  if (toDeck && !F.data.deck) F.data.deck = toDeck;
 
   function newDeck() {
     var sh = K.sheet({title: 'A new deck', content: '<label class="af-field"><span>Name</span><input id="nd-name" type="text" dir="auto"></label>' +

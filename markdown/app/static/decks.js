@@ -3396,7 +3396,15 @@ function bindScrollStrip() {
 applyTypo(loadTypo(null));
 bindMode();
 bindStop();
+// the app mode (a0.7.1, 3C): what the device's deck page (static/appdeck.js) uses of this file, which keeps its names
+// to itself (see above); with the app mode off nothing is handed out
+if (PAGE === "deck" && inApp()) window.ParsehDecks = {readScript, call, deckApi, deckPage, seg, plural, cap, STUDIO, rolloverOf,
+  dueDay, dayNumber, whenDue, sideOf, LINKED_HINT, savedToast, applyChainExtras, editDirections, formPreview, uploads,
+  deckFromPage, initDeck};
 if (PAGE === "decks") initDecks();
+// the app mode (a0.7.1, 3C): the device's deck page (static/appdeck.js, loaded after this file by the page's own loader)
+else if (PAGE === "deck" && inApp() && window.Devkit)
+  document.addEventListener("DOMContentLoaded", () => (window.AppDeck ? window.AppDeck.init() : initDeck()));
 else if (PAGE === "deck") initDeck();
 else if (PAGE === "study") initStudy();
 else initCram();

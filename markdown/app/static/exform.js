@@ -818,6 +818,7 @@ function buildChainSteps(area, model, ctx) {
     if (ctx.putBackWhere) more.append(btn("putback", "⤴ Put back", `Take this step out of the chain and put it back ${ctx.putBackWhere} as an exercise of its own`, () => putBack(i)));
     more.append(btn("delete", "Delete", "Delete this step", () => remove([i])));
     const toggle = btn("toggle", "⋯", "More for this step", () => {
+      if (exApp()) return stepMenu(i);
       const open = li.classList.toggle("more-open");
       toggle.setAttribute("aria-expanded", String(open));
     });
@@ -827,6 +828,41 @@ function buildChainSteps(area, model, ctx) {
     return li;
   }
 
+  /* THE APP MODE (3C): a step's ⋯ is a sheet -- Edit the step, Move to place…, Duplicate, Put back, Delete the step */
+  function stepMenu(i) {
+    const K = window.Devkit;
+    const ul = mk("ul", "dk-menu");
+    const sh = K.sheet({title: `Step ${i + 1} · ${about(steps[i]).label}`, content: ul});
+    sh.el.classList.add("exa-stepmenu");
+    const item = (label, id, fn, danger) => {
+      const li = mk("li"); const b = K.button(label, danger ? "dk-danger" : "", label);
+      b.id = id; b.addEventListener("click", () => { sh.close("used"); fn(); }); li.appendChild(b); ul.appendChild(li);
+    };
+    item("Edit the step", "exa-step-edit", () => editStep(i));
+    item("Move to place…", "exa-step-place", () => K.dialog({title: "Move step " + (i + 1) + " to place…",
+      field: {label: `A place from 1 to ${steps.length}`, value: String(i + 1)}, ok: "Move"}).then(v => {
+        if (v == null) return;
+        const to = Math.max(1, Math.min(steps.length, Math.round(+v) || i + 1)) - 1;
+        move(i, to, "up"); K.say(`Step moved to place ${to + 1}`);
+      }));
+    item("Duplicate", "exa-step-dup", () => duplicate(i));
+    if (ctx.putBackWhere) item("Put back in the deck", "exa-step-putback", () => putBack(i));
+    item("Delete the step", "exa-step-delete", () => remove([i]), true);
+  }
+  // a hold on a step: the kit's select mode on the steps, to move or delete several
+  let stepSel = null;
+  if (exApp()) {
+    stepSel = window.Devkit.select(list, {item: ".ex-step-row", barLabel: "Steps",
+      countText: n => `${n} ${n === 1 ? "step" : "steps"} selected`,
+      actions: [
+        {label: "Move up", run: rows => { pickRows(rows); stepSel.leave(); shift(-1); }},
+        {label: "Move down", run: rows => { pickRows(rows); stepSel.leave(); shift(1); }},
+        {label: "Delete", run: rows => { const at = rows.map(r => +r.dataset.i); stepSel.leave(); remove(at); }}]});
+  }
+  function pickRows(rows) {
+    const at = rows.map(r => +r.dataset.i);
+    steps.forEach((s, k) => { s.picked = at.includes(k); });
+  }
   function counts() {
     const n = steps.filter(s => s.picked).length;
     picked.textContent = n ? `${n} ticked` : "";
@@ -1237,6 +1273,7 @@ function openExerciseForm({model, def, mode = "add", onSave, preview, title, sav
   // when the hand was last in it (path, then the pick, which says the word)
   const pictureTakers = new WeakMap();
   const lineTakers = new WeakMap();    // and a jolly card's blocks: a figure on a line of its own
+  const jollyPut = new WeakMap();      // a jolly field -> its put(path, text): the app mode's keyboard bar (3C)
   const canPictogram = () => typeof uploaders.image === "function";
   // a pictogram is chosen in the frame, and stored by the form's own uploader as any picture is
   const keepPictogram = async pick => {
@@ -1288,12 +1325,59 @@ function openExerciseForm({model, def, mode = "add", onSave, preview, title, sav
     });
     return [button, pick];
   };
+  /* THE APP MODE'S SLOT (3C): the path field stays (hidden: the model and the form read it), Devkit.slot in its place.
+     `set(path)` stores a chosen file's path, `pictogram(path, pick)` a pictogram's (its width and side, as today). */
+  const appSlot = (input, kind, label, set, pictogram) => {
+    const lab = input.closest("label") || input.parentElement;
+    lab.classList.add("exa-pathfield");
+    const putIn = (path, pick) => {
+      input.value = path;
+      if (pick && pictogram) pictogram(path, pick); else set(path);
+      scheduleExercisePreview();
+    };
+    const slot = window.Devkit.slot(kind, {
+      label, value: input.value.trim(), url: urls[input.value.trim()] || "",
+      key: "exform-" + kind,
+      upload: async file => {
+        const got = await uploaders[kind](file);
+        const path = typeof got === "string" ? got : got && got.path;
+        if (!path) throw new Error("the upload named no file");
+        if (got && got.url) urls[path] = got.url;
+        return {path, url: got && got.url};
+      },
+      pictogram: kind === "image" && canPictogram() ? () => new Promise((resolve, reject) => {
+        openPictograms({
+          title: "A pictogram for this picture",
+          note: `A copy goes into ${pictureHome}'s pictures.`, addLabel: "Use this pictogram",
+          onPick: async pick => {
+            try { const path = await keepPictogram(pick); input.value = path; if (pictogram) pictogram(path, pick); resolve({path, url: urls[path]}); }
+            catch (e) { reject(e); }
+          },
+        });
+      }) : null,
+      onChange: (path, url) => { if (url) urls[path] = url; putIn(path); },
+    });
+    slot.el.classList.add("exa-slot");
+    lab.after(slot.el);
+    return slot;
+  };
   // a path field with its Upload… beside it, when the caller can store one
   const mediaField = (box, key, label, kind, help, part) => {
     const change = part ? part.change : (v => model.fields[key] = v);
     const input = field(box, label, part ? part.value : model.fields[key], change,
       {single: true, spellcheck: false, placeholder: MEDIA[kind].placeholder, help});
     if (typeof uploaders[kind] !== "function") return input;
+    // THE APP MODE (3C): a slot -- Take a photo, Choose a picture, Pictogram; Record, Choose a file -- never a path
+    if (exApp()) {
+      input.dataset.media = kind;
+      appSlot(input, kind, label, path => {
+        if (part) part.uploaded(path); else model.fields[key] = path;
+      }, (path, pick) => {
+        if (part && part.pictogram) part.pictogram(path, pick);
+        else if (part) part.uploaded(path); else model.fields[key] = path;
+      });
+      return input;
+    }
     const row = document.createElement("div"); row.className = "ex-upload-row";
     input.dataset.media = kind;
     input.replaceWith(row); row.append(input);
@@ -1503,6 +1587,11 @@ function openExerciseForm({model, def, mode = "add", onSave, preview, title, sav
         {single: !!kind, spellcheck: !kind, placeholder: kind ? MEDIA[kind].placeholder : "",
          help: jolly ? "Any studio markdown: paragraphs, lists, tables, > boxes, images, recordings" : ""});
       const lab = input.parentElement;
+      if ((kind === "image" || kind === "audio") && exApp() && typeof uploaders[kind] === "function") {
+        input.dataset.media = kind;
+        appSlot(input, kind, label, path => { model.fields[key] = path; });
+        return;
+      }
       if (kind === "image" || kind === "audio") {
         const canUpload = typeof uploaders[kind] === "function";
         if (canUpload || kind === "audio") {
@@ -1543,6 +1632,7 @@ function openExerciseForm({model, def, mode = "add", onSave, preview, title, sav
           input.setSelectionRange(end, end);
           input.dispatchEvent(new Event("input"));
         };
+        jollyPut.set(input, put);
         const inserts = document.createElement("div"); inserts.className = "ex-insert-row";
         for (const kind2 of ["image", "audio"]) {
           if (typeof uploaders[kind2] !== "function") continue;
@@ -1723,6 +1813,7 @@ function openExerciseForm({model, def, mode = "add", onSave, preview, title, sav
       const exercise = $(".exercise", previewStage);
       if (exercise) previewStage.replaceChildren(exercise);
       $$(".ex-edit,.ex-to-deck", previewStage).forEach(x => x.remove());
+      if (exApp()) exAppWords(previewStage);
       bindExercises(previewStage, {preview: true});
       // a follow-up is looked over whole: every step unfolded, as Show every step does
       const all = def.editor === "chain" ? $(".ex-showall", previewStage) : null;
@@ -1740,12 +1831,14 @@ function openExerciseForm({model, def, mode = "add", onSave, preview, title, sav
     previewTimer = setTimeout(renderExercisePreview, 180);
   };
 
+  let appCloseHook = null;
   const close = () => {
     previewClosed = true;
     stopPlayer();
     clearTimeout(previewTimer);
     previewRequest++;
     if (ov.parentNode) root.removeChild(ov);
+    if (appCloseHook) appCloseHook();
   };
   $$('[data-x="cancel"]', ov).forEach(x => x.addEventListener("click", close));
   ov.addEventListener("click", e => { if (e.target === ov) close(); });
@@ -1774,11 +1867,12 @@ function openExerciseForm({model, def, mode = "add", onSave, preview, title, sav
      box's own `input` event, which is what makes the form's preview
      redraw -- the same seam the jolly field's `put` uses. */
   let lastField = null;
-  ov.addEventListener("focusin", e => {
+  const rememberField = e => {
     const t = e.target;
     if (t && (t.tagName === "TEXTAREA" || (t.tagName === "INPUT" && t.type === "text")))
       lastField = t;
-  });
+  };
+  ov.addEventListener("focusin", rememberField);
   const latexBtn = $('[data-x="latex"]', ov);
   if (latexBtn) latexBtn.addEventListener("click", () => {
     const into = lastField || $("textarea,input", body);
@@ -1858,6 +1952,16 @@ function openExerciseForm({model, def, mode = "add", onSave, preview, title, sav
     });
   }
 
+  if (exApp()) {
+    scheduleExercisePreview();            // the first drawing is not a change: before the draft listens
+    exAppMount({ov, body, def, model, title, host, adding, previewSection, saveButton, close, rememberField,
+                latexBtn, mathBtn, pictoBtn, canPictogram, jollyPut, uploaders, urls,
+                draftKey: arguments[0].draftKey, draftExtra: arguments[0].draftExtra, onClosed: arguments[0].onClosed,
+                schedule: () => scheduleExercisePreview(),
+                setSchedule: f => { const was = scheduleExercisePreview; scheduleExercisePreview = () => { was(); f(); }; },
+                setCloseHook: f => { appCloseHook = f; }});
+    return;
+  }
   root.appendChild(ov);
   scheduleExercisePreview();
   $("textarea,input", body)?.focus();
@@ -2070,6 +2174,7 @@ function pastedExercise(text) {
    what was pasted before the form opens (the editor brings the clips it
    names in from the clip tray, so the form's preview plays them). */
 function openExercisePicker(opts = {}) {
+  if (exApp()) return exAppPicker(opts);
   const root = $("#modal-root");
   if (!opts.host) root.innerHTML = "";               // a step's grid opens over the chain's form
   const ov = document.createElement("div"); ov.className = "modal-overlay";
@@ -2335,4 +2440,286 @@ function openLatexOverlay(opts) {
   });
   root.appendChild(ov);
   ta.focus();
+}
+
+
+/* ===========================================================================
+   THE APP MODE (a0.7.1, 3C; docs/app-ui.md, "The exercise form and the deck pages").  With <html data-app> and the
+   device kit loaded, the picker and the form are drawn in the kit's big sheet: the picker grouped under five heads
+   with Paste first (decision 7); the form's fields in pane a, the server's preview in pane b -- swapped by Preview in
+   the head on a phone, above the fields on a tablet upright (folding while typing, decision 3), beside them on a
+   tablet sideways (decision 1); one primary button low; × and back close at once and keep the draft (decision 4);
+   ∑, Pictogram, [ ]{tl} and the rest in the bar above the keyboard, LaTeX drawing… in its More (decision 6).  With
+   the app mode off none of this runs: the form is a0.7.0's exactly.
+   =========================================================================== */
+function exApp() { return !!(window.Devkit && document.documentElement.getAttribute("data-app")); }
+
+const EX_GROUPS = [
+  ["Cards", def => def.subtype === "flashcard"],
+  ["Choose", def => ["single-choice", "choose-all", "multiple-choice", "odd-one-out", "incorrect-part", "yes-no", "true-false"].includes(def.subtype)],
+  ["Put in order", def => ["fill-blanks", "order-sentences", "construct-sentence"].includes(def.subtype)],
+  ["Match", def => /^match-/.test(def.subtype)],
+  ["A chain", def => def.editor === "chain"],
+];
+function exGroupOf(def) {
+  const g = EX_GROUPS.find(([, test]) => test(def));
+  return g ? g[0] : "Choose";
+}
+
+/* the server's words for a device: a LaTeX frame says "this device", not "this computer" */
+function exAppWords(box) {
+  const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode())
+    if (/this computer/.test(n.nodeValue)) n.nodeValue = n.nodeValue.replace(/this computer/g, "this device");
+}
+
+/* THE TYPE PICKER (decision 7): Paste first, then the five groups, a tile each with its name and its line */
+function exAppPicker(opts = {}) {
+  const K = window.Devkit;
+  const c = document.createElement("div");
+  c.className = "exa-picker";
+  let sh = null;
+  if (!opts.host) {
+    const paste = document.createElement("button");
+    paste.type = "button"; paste.className = "exa-tile exa-paste"; paste.id = "exa-paste";
+    paste.innerHTML = "<b>Paste an exercise as markdown</b><span>One :::exercise block, from a chatbot or a card sheet</span>";
+    paste.addEventListener("click", () => { sh.close("paste"); exAppPaste(opts); });
+    c.appendChild(paste);
+  }
+  EX_GROUPS.forEach(([name]) => {
+    const defs = EXERCISE_DEFINITIONS.filter(d => exGroupOf(d) === name && !(opts.host && d.editor === "chain"));
+    if (!defs.length) return;
+    const box = document.createElement("section"); box.className = "exa-group";
+    const h = document.createElement("h3"); h.textContent = name; box.appendChild(h);
+    const tiles = document.createElement("div"); tiles.className = "exa-tiles";
+    defs.forEach(def => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "exa-tile";
+      b.dataset.type = def.subtype + (def.cardType ? ":" + def.cardType : "");
+      const strong = document.createElement("b"); strong.textContent = def.label;
+      const small = document.createElement("span"); small.textContent = def.description;
+      b.append(strong, small);
+      b.addEventListener("click", () => {
+        sh.close("picked");
+        openExerciseForm(Object.assign({}, opts, {model: newExerciseModel(def), def, mode: "add"}));
+      });
+      tiles.appendChild(b);
+    });
+    box.appendChild(tiles);
+    c.appendChild(box);
+  });
+  sh = K.sheet({title: opts.host ? `Step ${opts.host.step}: choose its kind` : "Add an exercise", size: "full", content: c});
+  sh.el.classList.add("exa-pickersheet");
+  // Ctrl+V on the picker (a hardware keyboard): as on a computer
+  const onKeyPaste = e => {
+    if (!sh.open) { document.removeEventListener("paste", onKeyPaste); return; }
+    const text = e.clipboardData && e.clipboardData.getData("text/plain");
+    if (!text || !/:::exercise/.test(text) || e.target.closest && e.target.closest("textarea,input")) return;
+    e.preventDefault(); sh.close("paste"); exAppPaste(opts, text);
+  };
+  document.addEventListener("paste", onKeyPaste);
+  return sh;
+}
+
+/* PASTE MARKDOWN: a big field, Paste above it (the clipboard; a long press where the WebView refuses), Open in the form */
+function exAppPaste(opts = {}, text = "") {
+  const K = window.Devkit;
+  const c = document.createElement("div");
+  c.className = "exa-pastebox dk-bigfield";
+  c.innerHTML = '<p class="exa-hint">One :::exercise block, as a chatbot or “copy markdown” on a card sheet gives it. ' +
+    'It opens in the form, to look over before it goes in.</p><div class="dk-tools"><span class="dk-label">The exercise’s markdown</span></div>' +
+    '<textarea class="dk-field exa-paste-area" id="exa-paste-area" rows="10" spellcheck="false" dir="auto" ' +
+    'aria-label="The exercise’s markdown" placeholder=":::exercise flashcard&#10;card-type: jolly&#10;front-primary: …&#10;back-primary: …&#10;:::"></textarea>' +
+    '<p class="exa-said" role="status"></p>';
+  const area = c.querySelector("textarea"), said = c.querySelector(".exa-said");
+  area.value = text;
+  const pb = K.button("Paste", "", "Paste from the clipboard"); pb.id = "exa-paste-btn";
+  pb.addEventListener("click", async () => {
+    try { area.value = await navigator.clipboard.readText(); area.dispatchEvent(new Event("input", {bubbles: true})); said.textContent = ""; }
+    catch (e) { said.textContent = "Parseh may not read the clipboard here: hold the field and choose Paste."; area.focus(); }
+  });
+  c.querySelector(".dk-tools").appendChild(pb);
+  const sh = K.sheet({title: "Paste an exercise", size: "full", content: c, actions: [{label: "Open in the form", primary: true, run: () => {
+    let block;
+    try { block = pastedExercise(area.value); } catch (e) { said.textContent = e.message; K.say(e.message); return; }
+    Promise.resolve(opts.onPaste ? opts.onPaste(block) : null).catch(() => {}).then(() => {
+      sh.close("open");
+      if (!openExerciseMarkdown(block, Object.assign({}, opts, {mode: "add"}))) exAppPaste(opts, area.value);
+    });
+  }}]});
+  sh.el.classList.add("exa-pastesheet");
+  return sh;
+}
+
+/* a select of a few choices, as tiles (a select is a small target and hides its choices): "Which side appears first"
+   four tiles two by two, and the form's other short selects alike */
+function exAppTiles(sel) {
+  if (sel.dataset.exaTiles || sel.options.length > 5 || sel.closest(".exa-pathfield")) return;
+  sel.dataset.exaTiles = "1";
+  const box = document.createElement("div");
+  box.className = "exa-choices" + (sel.options.length === 4 ? " exa-two" : "");
+  box.setAttribute("role", "radiogroup");
+  const lab = sel.closest("label");
+  if (lab && lab.firstElementChild) box.setAttribute("aria-label", lab.firstElementChild.textContent);
+  const draw = () => [...box.children].forEach(b => b.setAttribute("aria-checked", String(b.dataset.v === sel.value)));
+  [...sel.options].forEach(o => {
+    const b = window.Devkit.button(o.textContent, "exa-choice", o.textContent);
+    b.dataset.v = o.value; b.setAttribute("role", "radio");
+    b.disabled = sel.disabled;
+    b.addEventListener("click", e => { e.preventDefault(); if (sel.disabled) return; sel.value = o.value; sel.dispatchEvent(new Event("change", {bubbles: true})); draw(); });
+    box.appendChild(b);
+  });
+  sel.classList.add("exa-hiddenselect");
+  sel.after(box);
+  draw();
+  new MutationObserver(() => [...box.children].forEach(b => { b.disabled = sel.disabled; })).observe(sel, {attributes: true, attributeFilter: ["disabled"]});
+}
+
+/* the form's fields, dressed for a finger (run again whenever rows are drawn again): Aa for a field's appearance,
+   tiles for a short select, the LaTeX note, dir=auto */
+function exAppDress(scope) {
+  const K = window.Devkit;
+  $$("select", scope).forEach(exAppTiles);
+  $$("textarea, input[type=text]", scope).forEach(f => { if (!f.getAttribute("dir")) f.dir = "auto"; exAppLatexNote(f); });
+  $$("details.ex-field-style", scope).forEach(d => {
+    if (d.dataset.exaAa) return;
+    d.dataset.exaAa = "1";
+    const lab = d.closest("label") || d.parentElement;
+    const name = lab.querySelector(":scope > span");
+    const aa = K.button("Aa", "exa-aa", "How “" + (name ? name.textContent : "this field") + "” looks");
+    aa.addEventListener("click", e => {
+      e.preventDefault(); e.stopPropagation();
+      const inner = d.querySelector(".ex-field-cols") ? [...d.childNodes].filter(n => n.nodeName !== "SUMMARY") : [];
+      const box = document.createElement("div"); box.className = "exa-look";
+      inner.forEach(n => box.appendChild(n));
+      $$("select", box).forEach(exAppTiles);
+      K.sheet({title: aa.title, content: box, onClose: () => inner.forEach(n => d.appendChild(n))});
+    });
+    if (name) { name.classList.add("exa-labelrow"); const t = document.createElement("span"); t.className = "exa-labeltext";
+      while (name.firstChild) t.appendChild(name.firstChild); name.append(t, aa); } else lab.prepend(aa);
+  });
+}
+function exAppLatexNote(f) {
+  const holds = /^\s*:{4,}latex\b/im.test(f.value || "");
+  let note = f.parentElement && f.parentElement.querySelector(":scope > .exa-latexnote");
+  if (holds && !note) {
+    note = document.createElement("p"); note.className = "exa-latexnote";
+    note.innerHTML = "<b>This field holds a LaTeX drawing.</b> A device cannot draw it. A paired computer draws it when it " +
+      "is next reached; until then the card shows the drawing’s text in a frame.";
+    f.after(note);
+  } else if (!holds && note) note.remove();
+}
+
+/* THE FORM IN THE BIG SHEET.  `o` carries what openExerciseForm built and its closures. */
+function exAppMount(o) {
+  const K = window.Devkit;
+  const {ov, body, def, model, previewSection, saveButton} = o;
+  const panesBox = document.createElement("div"); panesBox.className = "exa-panes";
+  const a = document.createElement("div"); a.dataset.pane = "a"; a.className = "exa-fields";
+  const b = document.createElement("div"); b.dataset.pane = "b"; b.className = "exa-preview";
+  const pvTitle = document.createElement("div"); pvTitle.setAttribute("data-pane-title", ""); pvTitle.className = "exa-pvtitle";
+  pvTitle.textContent = "Preview";
+  const h4 = previewSection.querySelector(":scope > h4"); if (h4) h4.remove();
+  previewSection.remove();
+  b.append(pvTitle, previewSection);
+  const about = document.createElement("p"); about.className = "exa-about"; about.textContent = def.description || "";
+  a.append(about, body);
+  panesBox.append(a, b);
+  saveButton.className = "dk-btn dk-primary exa-save";
+  const title = o.title || (o.host ? `Step ${o.host.step} · ${def.label}` : (o.adding ? "New: " : "Edit: ") + def.label);
+  let pvBtn = null;
+  const sheet = K.sheet({title, size: "full", content: panesBox, closeLabel: "Close (what you typed is kept)",
+    head: [{label: "Preview", id: "exa-preview-btn", cls: "exa-pvbtn", title: "Preview: the exercise as the learner sees it",
+            run: (s, btn) => { pvBtn = btn; panes.show(panes.shown() === "b" ? "a" : "b"); }}],
+    onClose: why => {
+      if (why !== "saved") {
+        // closed at once, the draft kept (decision 4)
+        if (draft && touched) { open = false; draft.save(); draft.flush(); }
+        o.close();
+      } else if (draft) draft.clear();
+      bar.remove();
+      if (o.onClosed) o.onClosed(why);
+    }});
+  sheet.el.classList.add("exa-sheet");
+  if (o.host) sheet.el.classList.add("exa-stepsheet");
+  sheet.el.dataset.lang = lang().code;
+  sheet.el.dataset.type = model.subtype + (model.cardType ? ":" + model.cardType : "");
+  sheet.foot.appendChild(saveButton);
+  const panes = K.panes(panesBox, {labels: ["Fields", "Preview"], stacked: true, tabs: false});
+  const syncPv = () => { const btn = sheet.heads[0]; if (btn) btn.setAttribute("aria-pressed", String(panes.shown() === "b" && !panes.two() && !panes.stacked())); };
+  new MutationObserver(syncPv).observe(b, {attributes: true, attributeFilter: ["class"]});
+  o.setCloseHook(() => { if (sheet.open) sheet.close("saved"); });
+  sheet.el.addEventListener("focusin", o.rememberField);
+
+  // THE BAR ABOVE THE KEYBOARD, for every text field of the form (rows drawn again are added as they take the focus)
+  const isText = t => t && (t.tagName === "TEXTAREA" || (t.tagName === "INPUT" && t.type === "text")) && !t.closest(".exa-pathfield");
+  const persian = String(lang().code || "") === "fa";
+  const buttons = [
+    {label: "∑", title: "A formula, at the cursor", run: () => o.mathBtn && o.mathBtn.click()},
+  ];
+  if (o.canPictogram()) buttons.push({label: "Pictogram", title: "An ARASAAC pictogram, at the cursor", run: () => o.pictoBtn.click()});
+  buttons.push({label: "[ ]{tl}", title: "Mark the words as the language being learnt", wrap: ["[", "]{tl}"]},
+               {label: "==", title: "Highlight", wrap: ["==", "=="]});
+  if (persian) buttons.push({label: "ZWNJ", title: "A zero-width non-joiner", text: "‌"});
+  const jollyMedia = (kind, f) => {
+    const put = o.jollyPut.get(f);
+    if (!put) return;
+    const go = file => {
+      if (!file) return;
+      Promise.resolve(o.uploaders[kind](file)).then(got => {
+        const path = typeof got === "string" ? got : got && got.path;
+        if (got && got.url) o.urls[path] = got.url;
+        put(path, kind === "audio" ? `[▶](${path})` : "");
+      }).catch(e => toast(e.message, true));
+    };
+    if (kind === "audio") K.record({title: "Record", key: "exform-jolly"}).then(go);
+    else K.pickFile("image/*").then(go);
+  };
+  buttons.push({label: "Picture", title: "A picture on a line of its own", run: f => jollyMedia("image", f)},
+               {label: "Record", title: "A recording on a line of its own", run: f => jollyMedia("audio", f)});
+  const bar = K.keybar([], {label: "Insert", buttons,
+    more: [{label: "LaTeX drawing…", title: "A drawing written in LaTeX: its source and theme", run: () => o.latexBtn && o.latexBtn.click()},
+           {label: "⇄ Right to left", title: "Write this field right to left (or back)", run: f => {
+             f.dir = getComputedStyle(f).direction === "rtl" ? "ltr" : "rtl"; f.focus(); }},
+           {label: "**bold**", title: "Bold", wrap: ["**", "**"]}],
+    onFocus: (f, api) => {
+      const j = o.jollyPut.has(f);
+      [...api.el.children].forEach(btn => { if (btn.textContent === "Picture" || btn.textContent === "Record") btn.hidden = !j; });
+    }});
+  bar.el.classList.add("exa-keybar");
+  sheet.el.addEventListener("focusin", e => { if (isText(e.target)) bar.add(e.target); });
+  // Enter in a one-line field goes to the next field (never while composing); Ctrl+Enter saves and closes
+  sheet.el.addEventListener("keydown", e => {
+    if (K.composing(e)) return;
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveButton.click(); return; }
+    if (e.key === "Enter" && e.target.tagName === "INPUT" && e.target.type === "text") {
+      e.preventDefault();
+      const all = $$("textarea, input[type=text]", a).filter(f => f.offsetParent !== null && !f.closest(".exa-pathfield"));
+      const next = all[all.indexOf(e.target) + 1];
+      if (next) next.focus();
+    }
+  });
+  exAppDress(a);
+  new MutationObserver(() => exAppDress(a)).observe(a, {childList: true, subtree: true});
+  a.addEventListener("input", e => { if (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT") exAppLatexNote(e.target); });
+
+  // THE DRAFT (Devkit.draft: across a reload, the background, a kill, a server restart).  `open` says the form was
+  // still open: the deck page opens it again by itself; closed by × or back it shows the half-written card.
+  let draft = null, open = true, touched = !!o.draftExtra && !!o.draftExtra.resumed;
+  if (o.draftKey) {
+    const snapshot = () => {
+      let source = "";
+      try { source = exerciseSource(model, def); } catch (e) { source = ""; }
+      return Object.assign({subtype: model.subtype, cardType: model.cardType || "", label: def.label, source,
+                            mode: o.adding ? "add" : "edit", open, scroll: Math.round(a.scrollTop),
+                            steps: (model.steps || []).length, item: (o.draftExtra || {}).item || null});
+    };
+    draft = K.draft(o.draftKey, {get: snapshot, set: () => {}}, {delay: 600});
+    o.setSchedule(() => { touched = true; draft.save(); });
+    a.addEventListener("scroll", () => { if (touched) draft.save(); }, {passive: true});
+    if (o.draftExtra && o.draftExtra.scroll) setTimeout(() => { a.scrollTop = o.draftExtra.scroll; }, 120);
+  }
+  sheet.form = {panes, bar, draft, sheet};
+  window.__exaForm = sheet.form;          // what a suite asks of the open form (tests/app_exercises.mjs)
+  return sheet;
 }
