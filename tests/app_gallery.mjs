@@ -30,9 +30,8 @@ const S = dev.seeded;
 const EN = S.decks.en, FA = S.decks.fa;
 const [docFa, docEn] = S.docs;
 // [name, address, what it shows, what is done before the screenshot]
-const PAGES = [
+const ALL = [
   ['hub', '/', 'the hub, in the mobile mode'],
-  ['hub-gear', '/', 'the hub with its ⚙ sheet open', gear],
   ['shelf', '/m/books/', 'the book shelf'],
   ['reader-fa', S.readers.fa, 'a Persian book\'s reader (right to left)'],
   ['reader-en', S.readers.en, 'an English book\'s reader, narrated'],
@@ -55,7 +54,8 @@ const PAGES = [
   ['settings', '/settings/', 'Settings (a browser page: the mobile pages have no door to it)'],
   ['settings-devices', '/settings/devices/', 'Settings → Devices (a browser page)'],
   ['licences', '/licences/', 'the licences'],
-].filter(p => !ONLY.length || ONLY.includes(p[0]));
+];
+const PAGES = ALL.filter(p => !ONLY.length || ONLY.includes(p[0]));
 const forms = Object.keys(FORMS).filter(f => !ONLY_FORMS.length || ONLY_FORMS.includes(f));
 
 await Deno.mkdir(OUT + '/full', {recursive: true});
@@ -63,6 +63,8 @@ await Deno.mkdir(OUT + '/full', {recursive: true});
 let results = {};
 if (ONLY.length || ONLY_FORMS.length) {
   try { results = JSON.parse(await Deno.readTextFile(OUT + '/results.json')).pages || {}; } catch (_) {}
+  // in the order of the list, and only what is still on it
+  results = Object.fromEntries(ALL.filter(p => results[p[0]]).map(p => [p[0], results[p[0]]]));
 }
 try {
   for (const form of forms) {
