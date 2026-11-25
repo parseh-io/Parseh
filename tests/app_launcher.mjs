@@ -85,14 +85,20 @@ try {
   console.log('  (safe-area insets: ' + dev.insetsHow + ', env() reads ' + inset.join(' ') + ')');
   eq(dev.insetsHow === 'cdp' ? inset : ['32px', '24px'], ['32px', '24px'], 'the notch and the gesture bar reach env(safe-area-inset-*)');
 
-  // the limits: deleting a book runs `python3 lib/make_index.py`, which a device cannot
+  // the limits: deleting a book rebuilds the library page (lib/make_index.py). Before 1C that was a
+  // second Python, refused here; with the app mode in (1C) it runs in the server's own process.
   const before = (await dev.limitsLog()).filter(l => l.refused).length;
   const del = await dev.devicePost('/books/italian/mini-it/__delete');
   const refused = (await dev.limitsLog()).filter(l => l.refused);
   console.log('  (the delete answered ' + del.status + ')');
-  eq(refused.length - before, 1, 'the server was refused one Python subprocess');
-  assert(/serve\.py:\d+ in _book_delete\(\)/.test((refused.at(-1) || {}).caller || ''),
-         'the refusal names its caller: ' + (refused.at(-1) || {}).caller);
+  if (appmodeIn) {
+    eq(refused.length - before, 0, 'deleting a book starts no second Python (1C: in-process)');
+    eq(del.status, 200, 'the delete succeeds under the device limits');
+  } else {
+    eq(refused.length - before, 1, 'the server was refused one Python subprocess');
+    assert(/serve\.py:\d+ in _book_delete\(\)/.test((refused.at(-1) || {}).caller || ''),
+           'the refusal names its caller: ' + (refused.at(-1) || {}).caller);
+  }
 } finally {
   await dev.close();
 }
