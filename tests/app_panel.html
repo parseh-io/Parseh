@@ -1,0 +1,96 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The app launcher's panel (tests/applauncher.mjs serves it on 127.0.0.1): what Android does to the device's page.
+     Internal; never a Parseh page. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>App launcher</title>
+<style>
+:root{--ink:#1d1d1b;--paper:#fbfaf7;--line:#d9d6cf;--accent:#b8264a;--soft:#6b6862}
+@media (prefers-color-scheme: dark){:root{--ink:#ecebe6;--paper:#1b1b1a;--line:#3a3936;--accent:#ff7d9a;--soft:#a5a29b}}
+body{margin:0;padding:12px 16px;font:14px/1.4 system-ui,sans-serif;color:var(--ink);background:var(--paper)}
+h1{font-size:17px;margin:0 0 4px}h2{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--soft);margin:14px 0 6px}
+button{font:inherit;padding:6px 10px;margin:0 4px 4px 0;border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--ink);cursor:pointer}
+button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+input,textarea,select{font:inherit;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:6px;padding:5px}
+.small{font-size:12px;color:var(--soft)}code{font-size:12px;word-break:break-all}
+.log{font:12px/1.35 ui-monospace,monospace;white-space:pre-wrap;max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:6px}
+.notice{border-left:3px solid var(--accent);padding:2px 8px;margin:4px 0}.bad{color:var(--accent)}
+#qr svg{width:180px;height:180px;background:#fff}
+</style></head><body>
+<h1>App launcher</h1>
+<div class="small" id="where"></div>
+
+<h2>Form (turned without reloading)</h2><div id="forms"></div>
+<h2>Android</h2>
+<button data-do="back">◀ Back</button><button data-do="background">To the background</button><button data-do="resume">Back to the foreground</button>
+<button data-do="killed">Stopped by the system</button><button data-do="reload">Reload</button>
+<div><button id="kb" data-do="keyboard">Keyboard up</button><button id="ins" data-do="insets">Notch and gesture bar</button>
+Font scale <select id="font"><option>0.85</option><option selected>1</option><option>1.15</option><option>1.3</option><option>1.5</option><option>2</option></select></div>
+<div><button data-do="shots">Screenshot this page in every form</button></div>
+<div><input id="path" placeholder="/m/books/" size="28"><button id="go">Open</button></div>
+
+<h2>Partner and scanning</h2>
+<div id="partner"></div>
+<div id="scan"><textarea id="payload" rows="2" cols="44" placeholder="parseh-pair:… (a payload for scanCode())"></textarea><br>
+<button id="paste">Give it to scanCode()</button><button data-do="cancelscan">Cancel a waiting scan</button> <span id="scanstate" class="small"></span></div>
+
+<h2>A real device</h2><div id="door"></div>
+
+<h2>Notifications and saved files</h2><div id="notices" class="small">none yet</div>
+<h2>Bridge calls (ParsehApp)</h2><div id="calls" class="log"></div>
+<h2>Limits</h2><div id="limits" class="small"></div>
+<h2>Launcher</h2><div id="said" class="log"></div>
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+async function act(what, arg) {
+  const r = await (await fetch('/act', {method: 'POST', body: JSON.stringify({do: what, arg})})).json();
+  if (!r.ok) alert(r.error || 'failed');
+  refresh();
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-do]');
+  if (b) act(b.dataset.do, b.dataset.arg);
+});
+$('#font').onchange = () => act('font', $('#font').value);
+$('#go').onclick = () => act('open', $('#path').value || '/');
+$('#paste').onclick = () => act('paste', $('#payload').value.trim());
+let last = '';
+async function refresh() {
+  let s;
+  try { s = await (await fetch('/state')).json(); } catch (e) { $('#where').textContent = 'the launcher has stopped'; return; }
+  $('#where').innerHTML = 'device <code>' + esc(s.base) + '</code> · id <code>' + esc(s.deviceId) + '</code> · now on <code>' +
+    esc(s.url) + '</code><br>run folder <code>' + esc(s.run) + '</code> · background sync: ' + esc(s.sync);
+  $('#forms').innerHTML = Object.entries(s.forms).map(([k, l]) =>
+    `<button data-do="form" data-arg="${k}" class="${k === s.form ? 'on' : ''}">${esc(l)}</button>`).join('');
+  $('#kb').classList.toggle('on', s.keyboard);
+  $('#ins').classList.toggle('on', s.insets);
+  $('#ins').title = s.insetsHow;
+  $('#partner').innerHTML = s.partner
+    ? `a computer on <code>https://127.0.0.1:${s.partner.port}</code> <button data-do="pair">Pair by its payload</button>` +
+      `<button data-do="away">Away (SIGSTOP)</button><button data-do="back_partner">Back (SIGCONT)</button>`
+    : '<span class="small">no partner (start with --partner)</span>';
+  $('#scanstate').textContent = s.scanWaiting ? 'a page is waiting on scanCode()' : '';
+  $('#door').innerHTML = s.door
+    ? `<div id="qr">${s.door.qr}</div><code>${esc(s.door.link)}</code><br>` +
+      `<span class="small">${s.door.spent ? 'the link has been used' : 'one use'} · ${s.door.served} served · ${s.door.refused} refused</span><br>` +
+      '<button data-do="door">Shut the door</button>'
+    : '<button data-do="door">Open the door (Wi-Fi or VPN, this run only)</button>';
+  $('#notices').innerHTML = s.notices.length ? s.notices.slice().reverse().map(n =>
+    `<div class="notice"><b>${esc(n.title)}</b> ${esc(n.text)}` +
+    (n.link ? ` <button data-do="open" data-arg="${esc(n.link)}">open</button>` : '') + '</div>').join('') : 'none yet';
+  const calls = s.calls.map(c => new Date(c.at).toTimeString().slice(0, 8) + ' ' + c.method + '(' + c.args + ')' +
+    (c.error ? ' ✗ ' + c.error : c.answer !== undefined ? ' → ' + c.answer : ' …')).join('\n');
+  if ($('#calls').textContent !== calls) { $('#calls').textContent = calls; $('#calls').scrollTop = 1e9; }
+  $('#limits').innerHTML = s.limits
+    ? `on: no openssl, TeX, ffmpeg, Whisper, pdftotext on the PATH; no Python subprocess. ${s.ran} command(s) run, ` +
+      `${s.refused.length} refused` + s.refused.map(l => `<div class="bad"><code>${esc(l.caller)}</code>: ${esc((l.argv || []).join(' '))}</div>`).join('')
+    : '<span class="bad">OFF (--no-limits)</span>';
+  const said = s.log.join('\n');
+  if (said !== last) { last = said; $('#said').textContent = said; $('#said').scrollTop = 1e9; }
+}
+refresh();
+setInterval(refresh, 1000);
+</script>
+</body></html>
