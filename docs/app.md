@@ -44,6 +44,8 @@ launcher's door to a real phone) the page does what it does in a browser. Pages 
 | `scanCode()` | `Promise<string \| null>` | the camera reads a QR code: the pairing payload (3A); `null` when cancelled | `null` |
 | `pickFile(accept, multiple)` | `Promise<File[]>` | the device's own chooser; `accept` a string or an array of types/extensions as `<input accept>` takes them; `[]` when cancelled | an `<input type=file>` (call it from a tap) |
 | `save(name, mime, bytes)` | `Promise<{saved: boolean, path?: string}>` | what a page makes or downloads, kept where the person chooses (a backup above all) | a `blob:` download |
+| `saveUrl(path, name)` | `Promise<{saved: boolean, path?: string, name?: string}>` | a **big** file of this server's (a backup of everything, 1.3 GB and more): the app reads `path` from its own server, with the launch key, and writes it where the person chooses, streamed; it **never crosses the bridge as text**. `name` `""`: the server's own (`Content-Disposition`). Settings → Backups' *Save…* (3A) | an app without it: the bytes through `save`; a browser: its own download of the address |
+| `freeSpace()` | `Promise<number>` | the bytes free on the device, so a download that will not fit is refused **before** it starts (docs/app-ui.md, Settings, decision 6) | what the server finds free on its own disk (`GET /m/settings/api/free`), else `null` (nothing refused) |
 | `share(name, mime, bytes, text)` | `Promise<{shared: boolean, path?: string}>` | the same, handed to Android's share sheet, with `text` beside it | `navigator.share` with the file where it can, else `save` |
 | `notify(title, text, link)` | `Promise<{shown: boolean}>` | a notification (a job's end, 4B); tapping it opens `link`, a path of this server | `{shown: false}` |
 | `deviceId()` | `string`, **at once** | `PARSEH_APP_DEVICE` | `""` |
@@ -54,6 +56,11 @@ launcher's door to a real phone) the page does what it does in a browser. Pages 
 `bytes` is a `Blob`, an `ArrayBuffer`, a typed array or a string (UTF-8 text). Every call but `deviceId()` and
 `version()` answers a Promise, because on Android each crosses to Kotlin and back (`@JavascriptInterface` plus a
 callback); the two that answer at once are values the app has before the page loads.
+
+**A file the server already has goes through `saveUrl`, not `save`**, when it may be large (a backup, 3A): `save`
+carries the bytes through the page, which a WebView's bridge cannot do for a gigabyte. A file picked to come in
+(`pickFile`) is sent by the page to the server as the body of one request (`/m/settings/api/backup-look` for a
+backup), never read into a string.
 
 **Every download goes through `save`** in the app: a WebView has no download bar. `ParsehBridge.save` is what a page
 calls for bytes it made (the studio's exports, `markdown/app/static/app.js`, `madeSave`); and in the app mode

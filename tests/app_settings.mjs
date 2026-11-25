@@ -1,0 +1,434 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/* SETTINGS IN THE APP, THE HUB'S DOOR AND THE SHELVES' ADD (a0.7.1, lane 3A; docs/app-ui.md "The hub and the
+   shelves" and "Settings (3A)"), driven through the launcher's harness (tests/applaunch.mjs), headless, with the
+   seeded tree, the device's limits on and a computer beside it as the partner, BY TOUCH, in the five forms:
+
+     * the hub draws the Settings door (first of the lower doors, the backup reminder in amber on it) and a tap on it
+       opens /m/settings/; each shelf has its Add, floating low at the right on a phone, beside the title on a
+       tablet, leading to lane 3B's address; on a tablet sideways the books' language groups sit side by side;
+     * every tap area at least 48 px and no sideways scroll, on the list and in every section, in every form;
+       back from a section returns to the list where the two are not side by side (a phone, a 600 px split);
+     * the keyboard up in the "Type its code" sheet leaves the form as it was and the field in view;
+     * PAIRING BY A PASTED PAYLOAD REALLY PAIRS: the partner's own payload pasted, the question answered, and the
+       device's server then lists the partner;
+     * A BACKUP OUT THEN IN ROUND-TRIPS: "Save…" on Everything goes through ParsehApp.saveUrl (never as bytes
+       through the page) into downloads/; a document is deleted; the zip is picked (ParsehApp.pickFile), the sheet
+       says what it holds, Load, the server's task ends, and the document is back;
+     * Reading help says a download's size before, and REFUSES one that will not fit (ParsehApp.freeSpace small):
+       no Get button, and nothing asked of the server; with room, Get asks for it;
+     * Your prompts: Share hands the prompt's file to ParsehApp.share; Delete asks first; "Bring one in" through
+       ParsehApp.pickFile brings it back;
+   and last the suite's own proof: the bridge without freeSpace, and the kit's back that does not return to the
+   list, each make a check above fail.  SHOTS=<dir> writes every section in the five forms, with an index.html.
+
+     CHROME_BIN=… PARSEH_PYTHON=… deno run --allow-all tests/app_settings.mjs */
+import { startDevice, FORMS } from './applaunch.mjs';
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const FIVE = ['phone', 'phone-sideways', 'tablet', 'tablet-sideways', 'split'];
+const SECTIONS = ['devices', 'jobs', 'holds', 'backups', 'reading', 'languages', 'prompts', 'about'];
+const SHOTS = Deno.env.get('SHOTS') || '';
+const results = [];
+function check(name, ok, detail = '') {
+  results.push({name, ok: !!ok, detail});
+  console.log((ok ? '  ok   ' : '  FAIL ') + name + (detail && !ok ? ' -- ' + String(detail).slice(0, 400) : ''));
+  return !!ok;
+}
+const HOME = Deno.env.get('HOME');
+const dev = await startDevice({form: 'phone', partner: true, headless: true,
+                               run: HOME + '/.cache/parseh-tests-tmp/a071-3a/settings-run', keep: !!Deno.env.get('KEEP')});
+const shots = [];
+async function shot(name) {
+  if (!SHOTS) return;
+  await Deno.mkdir(SHOTS, {recursive: true});
+  const file = `${name}--${dev.form}.png`;
+  await dev.page.screenshot({path: SHOTS + '/' + file, fullPage: !['tablet-sideways'].includes(dev.form)});
+  await dev.touchOn(dev.page);
+  shots.push({name, form: dev.form, file});
+}
+
+/* ---------------- touch ---------------- */
+async function rect(p, sel) {
+  return await p.evaluate(s => { const e = document.querySelector(s); if (!e) return null;
+    e.scrollIntoView({block: 'center', inline: 'nearest'});
+    const r = e.getBoundingClientRect(); return {x: r.x, y: r.y, w: r.width, h: r.height}; }, sel);
+}
+async function tap(p, sel) {
+  const r = await rect(p, sel);
+  if (!r || !r.w) throw Error('nothing to tap: ' + sel);
+  await sleep(80);
+  await p.touchscreen.tap(r.x + r.w / 2, r.y + r.h / 2);
+  await sleep(200);
+}
+async function tapText(p, scope, text) {
+  await sleep(450);                             // a sheet that has just opened is still sliding in
+  const sel = await p.evaluate(([scope, text]) => {
+    const b = [...document.querySelectorAll(scope + ' button, ' + scope + ' a')].find(e => e.textContent.trim().startsWith(text) && e.getClientRects().length);
+    if (!b) return null;
+    b.setAttribute('data-t-tap', '1');
+    return '[data-t-tap]';
+  }, [scope, text]);
+  if (!sel) throw Error('no button "' + text + '" in ' + scope);
+  await tap(p, sel);
+  await p.evaluate(() => document.querySelectorAll('[data-t-tap]').forEach(e => e.removeAttribute('data-t-tap')));
+}
+async function waitFor(p, fn, arg, ms = 15000) {
+  try { await p.waitForFunction(fn, arg, {timeout: ms}); return true; } catch (_) { return false; }
+}
+const sheetSel = '.dk-sheet.dk-in';
+
+/* ---------------- what a page is measured by ---------------- */
+const SMALL = `(() => {
+  const sel = 'a[href],button,input,select,textarea,summary,[role=button],[tabindex]:not([tabindex="-1"])';
+  const out = [];
+  for (const el of document.querySelectorAll(sel)) {
+    const cs = getComputedStyle(el);
+    if (!el.getClientRects().length || cs.visibility === 'hidden') continue;
+    if (el.closest('[data-pane]') && el.closest('[data-pane]').offsetParent === null) continue;
+    if (el.tagName === 'A' && el.parentElement.closest('p,li') &&
+        el.parentElement.textContent.trim().length > el.textContent.trim().length + 20) continue;   // running text
+    if (el.tagName === 'INPUT' && (el.type === 'radio' || el.type === 'checkbox') && el.closest('label')) {
+      const b = el.closest('label').getBoundingClientRect();
+      if (b.width >= 47.5 && b.height >= 47.5) continue;                                          // its label is the target
+    }
+    const box = el.getBoundingClientRect();
+    if (box.width < 47.5 || box.height < 47.5)
+      out.push((el.getAttribute('data-go') || el.className || el.tagName) + ' "' + el.textContent.trim().slice(0, 24) + '" ' +
+               Math.round(box.width) + 'x' + Math.round(box.height));
+  }
+  return out;
+})()`;
+const SIDEWAYS = '(() => Math.round(document.scrollingElement.scrollWidth - innerWidth))()';
+async function api(path, body) {
+  const r = await fetch(dev.base + path, body === undefined ? {headers: {Cookie: 'parseh_app_key=' + dev.key}} :
+    {method: 'POST', body: JSON.stringify(body), headers: {'Content-Type': 'application/json', Cookie: 'parseh_app_key=' + dev.key}});
+  const t = await r.text();
+  try { return {status: r.status, body: JSON.parse(t)}; } catch (_) { return {status: r.status, body: t}; }
+}
+async function openSection(id) {
+  await dev.open('/m/settings/' + id + '/');
+  await waitFor(dev.page, id => { const s = document.querySelector('#as-' + id + '.as-open .as-body');
+    return s && s.children.length > 0; }, id);
+  await sleep(700);
+}
+
+/* ================================================================ the hub, the shelves */
+async function hubAndShelves() {
+  await dev.turn('phone');
+  await dev.open('/');
+  await sleep(800);
+  const hub = await dev.page.evaluate(() => {
+    const more = document.querySelector('.hub-mobile .m-more-doors');
+    const d = document.querySelector('a.app-settings-door');
+    return {first: more && more.firstElementChild === d, href: d && d.getAttribute('href'),
+            warn: d && d.querySelector('.tag.app-warn') ? d.querySelector('.tag.app-warn').textContent : '',
+            visible: !!(d && d.getClientRects().length)};
+  });
+  check('the hub: the Settings door is the first of the lower doors', hub.first && hub.visible && hub.href === '/m/settings/', JSON.stringify(hub));
+  check('the hub: the backup reminder (decision 5) is on the door, in amber', /backup/i.test(hub.warn), JSON.stringify(hub));
+  await shot('hub');
+  await tap(dev.page, 'a.app-settings-door');
+  await waitFor(dev.page, () => location.pathname === '/m/settings/' && document.querySelector('.as-row'));
+  check('the hub: a tap on the door opens Settings', new URL(dev.page.url()).pathname === '/m/settings/', dev.page.url());
+
+  const want = {'/m/books/': '/m/books/add/', '/m/videos/': '/m/videos/add/', '/studio/': '/m/docs/add/', '/exercises/': '/m/decks/add/'};
+  for (const form of ['phone', 'tablet']) {
+    await dev.turn(form);
+    for (const [shelf, to] of Object.entries(want)) {
+      await dev.open(shelf);
+      await waitFor(dev.page, () => document.querySelector('[data-app-add]'));
+      await sleep(400);
+      const m = await dev.page.evaluate(() => {
+        const vis = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none';
+        const fab = document.querySelector('.app-add-fab'), side = document.querySelector('.app-add-side');
+        const r = fab && vis(fab) ? fab.getBoundingClientRect() : null;
+        return {fab: vis(fab), side: vis(side), href: (vis(fab) ? fab : side || {}).getAttribute?.('href'),
+                low: r ? r.bottom > innerHeight * 0.85 && r.right > innerWidth * 0.6 : null, h: r ? r.height : null,
+                w: innerWidth, sideways: Math.round(document.scrollingElement.scrollWidth - innerWidth)};
+      });
+      if (form === 'phone')
+        check(`${form} ${shelf}: "+ Add" floats low at the right, 56 px, to ${to}`, m.fab && !m.side && m.low && m.h >= 55 && m.href === to, JSON.stringify(m));
+      else
+        check(`${form} ${shelf}: Add beside the title, no floating button, to ${to}`, m.side && !m.fab && m.href === to, JSON.stringify(m));
+      check(`${form} ${shelf}: no sideways scroll`, m.sideways <= 1, JSON.stringify(m));
+      if (shelf === '/m/books/') await shot('books');
+    }
+  }
+  await dev.turn('tablet-sideways');
+  await dev.open('/m/books/');
+  await sleep(800);
+  const rows = await dev.page.evaluate(() => {
+    const tops = new Set([...document.querySelectorAll('.app-group')].filter(g => !g.hidden).map(g => Math.round(g.getBoundingClientRect().top)));
+    return {groups: document.querySelectorAll('.app-group').length, rows: tops.size};
+  });
+  check('tablet sideways /m/books/: the language groups sit side by side as blocks', rows.groups > 3 && rows.rows < rows.groups, JSON.stringify(rows));
+  await shot('books');
+}
+
+/* ================================================================ pairing by a pasted payload */
+async function pairing() {
+  await dev.turn('phone');
+  await openSection('devices');
+  const before = (await api('/settings/api/devices/state', {})).body.partners.length;
+  const offer = await dev.partnerPost('/settings/api/devices/pair-start');
+  // what the computer shows names its own addresses; in this test the computer listens on 127.0.0.1 only, so that
+  // address goes first, as the person's computer's reachable one would be (the page tries each in turn)
+  const payload = offer.body.qr.replace(/&at=/, '&at=127.0.0.1:' + dev.partnerPort + ',');
+  await tap(dev.page, '[data-paste]');
+  await dev.page.waitForSelector(sheetSel + ' input', {timeout: 5000});
+  await shot('settings-devices-paste');
+  await dev.page.fill(sheetSel + ' input', payload);
+  await tapText(dev.page, sheetSel, 'Next');
+  await waitFor(dev.page, () => /Pair with the computer at/.test((document.querySelector('.dk-sheet.dk-in') || {}).textContent || ''));
+  await tapText(dev.page, sheetSel, 'Pair');
+  const paired = await waitFor(dev.page, () => /Paired with/.test(document.querySelector('#as-devices .as-said').textContent) &&
+                                              document.querySelector('[data-partner]'), null, 40000);
+  const after = (await api('/settings/api/devices/state', {})).body.partners;
+  check('pairing by a pasted payload really pairs: the partner is listed by the server and drawn',
+        paired && before === 0 && after.length === 1,
+        JSON.stringify({before, after: after.length, said: await dev.page.evaluate(() => document.querySelector('#as-devices .as-said').textContent)}));
+  const bg = await dev.page.evaluate(() => !!document.querySelector('[data-background] input[value="hourly-wifi"]'));
+  check('Syncing in the background is drawn once a computer is paired (the bridge offers it)', bg);
+}
+
+/* ================================================================ every form */
+async function forms(broken = false) {
+  for (const form of FIVE) {
+    await dev.turn(form);
+    await dev.open('/m/settings/');
+    await waitFor(dev.page, () => window.__appSettings && window.__appSettings.ready);
+    await sleep(900);
+    const two = await dev.page.evaluate(() => document.querySelector('#as-panes').classList.contains('dk-two'));
+    const expectTwo = form === 'tablet' || form === 'tablet-sideways';
+    if (!broken) {
+      check(`${form}: the list beside the section only on a tablet (720 px and more)`, two === expectTwo, String(two));
+      const small = await dev.page.evaluate(SMALL);
+      check(`${form}: every tap area on the list at least 48 px`, small.length === 0, small.join(', '));
+      check(`${form}: no sideways scroll on the list`, (await dev.page.evaluate(SIDEWAYS)) <= 1);
+      await shot('settings');
+    }
+    for (const id of broken ? ['backups'] : SECTIONS) {
+      if (two) await openSection(id);
+      else {
+        await dev.open('/m/settings/');
+        await waitFor(dev.page, () => window.__appSettings && window.__appSettings.ready);
+        await tap(dev.page, `.as-row[data-go="${id}"]`);
+        await waitFor(dev.page, id => { const s = document.querySelector('#as-' + id + '.as-open .as-body');
+          return s && s.children.length > 0; }, id);
+        await sleep(700);
+      }
+      if (!broken) {
+        const small = await dev.page.evaluate(SMALL);
+        check(`${form} ${id}: every tap area at least 48 px`, small.length === 0, small.join(', '));
+        check(`${form} ${id}: no sideways scroll`, (await dev.page.evaluate(SIDEWAYS)) <= 1, String(await dev.page.evaluate(SIDEWAYS)));
+        await shot('settings-' + id);
+      }
+      if (!two) {
+        const res = await dev.back();
+        await sleep(400);
+        const st = await dev.page.evaluate(() => ({list: !!document.querySelector('[data-pane=a]').offsetParent,
+          sec: !!document.querySelector('[data-pane=b]').offsetParent, path: location.pathname}));
+        const ok = check(`${broken ? 'BROKEN ' : ''}${form} ${id}: back returns from the section to the list`,
+                         st.list && !st.sec && st.path === '/m/settings/', JSON.stringify(st) + ' ' + res);
+        if (broken) return ok;
+      }
+    }
+  }
+}
+
+/* ================================================================ the keyboard */
+async function keyboard() {
+  for (const form of ['phone', 'phone-sideways', 'tablet-sideways']) {
+    await dev.turn(form);
+    await openSection('devices');
+    await tap(dev.page, '[data-type]');
+    await dev.page.waitForSelector(sheetSel + ' [data-code]', {timeout: 5000});
+    await tap(dev.page, sheetSel + ' [data-code]');
+    const before = await dev.page.evaluate(() => document.documentElement.getAttribute('data-form'));
+    await dev.keyboard(true);
+    await sleep(500);
+    const m = await dev.page.evaluate(() => {
+      const f = document.querySelector('.dk-sheet.dk-in [data-code]'), r = f.getBoundingClientRect(), vv = visualViewport;
+      return {form: document.documentElement.getAttribute('data-form'), kb: document.documentElement.getAttribute('data-keyboard'),
+              focus: document.activeElement === f, top: r.top, bottom: r.bottom, edge: vv.offsetTop + vv.height};
+    });
+    check(`${form}: the keyboard up in "Type its code" leaves the form ${before}, the field in view`,
+          m.form === before && m.kb === 'up' && m.focus && m.top >= -1 && m.bottom <= m.edge + 1, JSON.stringify(m));
+    if (form === 'phone') await shot('settings-devices-type-keyboard');
+    await dev.keyboard(false);
+    await sleep(300);
+    await dev.back();
+    await sleep(300);
+  }
+}
+
+/* ================================================================ a backup out, then in */
+async function backups() {
+  await dev.turn('phone');
+  const doc = dev.seeded.docs[1].id;
+  check('the studio document is here before', (await api('/studio/api/docs/' + doc)).status === 200);
+  await openSection('backups');
+  const n0 = dev.calls.length;
+  await tap(dev.page, '[data-save="everything"]');
+  const saved = await waitFor(dev.page, () => /saved/.test(document.querySelector('#as-backups .as-said').textContent), null, 60000);
+  const calls = dev.calls.slice(n0).map(c => c.method);
+  const call = dev.calls.slice(n0).find(c => c.method === 'saveUrl');
+  const zipPath = call && JSON.parse(call.answer || '{}').path;
+  check('Save… on Everything goes out through ParsehApp.saveUrl, never save() with the bytes',
+        saved && calls.includes('saveUrl') && !calls.includes('save') && !!zipPath, JSON.stringify({calls, zipPath}));
+  let names = '';
+  try {
+    names = await new Deno.Command('unzip', {args: ['-l', zipPath], stdout: 'piped'}).output().then(o => new TextDecoder().decode(o.stdout));
+  } catch (_) {}
+  check('the file saved is the backup of everything', /parseh-everything\.json/.test(names) && /studio\.zip/.test(names), names.slice(0, 300));
+  const days = (await api('/settings/api/backups/state')).body.days;
+  check('the day of the backup is written down (Settings → Backups says it)', days.everything && days.everything.at, JSON.stringify(days.everything));
+
+  const del = await fetch(dev.base + '/studio/api/docs/' + doc, {method: 'DELETE', headers: {Cookie: 'parseh_app_key=' + dev.key}});
+  await del.body?.cancel();
+  check('a document deleted', (await api('/studio/api/docs/' + doc)).status === 404, String(del.status));
+
+  await dev.open('/m/settings/backups/');
+  await waitFor(dev.page, () => document.querySelector('[data-load="everything"]'));
+  dev.queueFiles([zipPath]);
+  await tap(dev.page, '[data-load="everything"]');
+  const looked = await waitFor(dev.page, () => /It holds/.test((document.querySelector('.dk-sheet.dk-in') || {}).textContent || ''), null, 60000);
+  const holds = await dev.page.evaluate(() => (document.querySelector('.dk-sheet.dk-in [data-holds]') || {}).textContent || '');
+  check('the load sheet says what the backup holds before anything is loaded', looked && /2 documents/.test(holds) && /book/.test(holds), holds);
+  await shot('settings-backups-load-sheet');
+  await tapText(dev.page, sheetSel, 'Load ·');
+  const done = await waitFor(dev.page, () => /The backup is loaded/.test(document.querySelector('#as-backups .as-said').textContent), null, 120000);
+  check('the load runs as the server\'s task and ends', done, await dev.page.evaluate(() =>
+    document.querySelector('#as-backups .as-said').textContent + ' | ' + (document.querySelector('[data-load-progress]') || {}).textContent));
+  check('A BACKUP OUT THEN IN ROUND-TRIPS: the deleted document is back', (await api('/studio/api/docs/' + doc)).status === 200);
+}
+
+/* ================================================================ reading help: sizes, the room */
+async function reading(broken = false) {
+  await dev.turn('phone');
+  let asked = 0;
+  await dev.page.route('**/lookup/api/getdict', r => { asked++; return r.fulfill({status: 200, contentType: 'application/json', body: '{"ok":true}'}); });
+  try {
+    dev.setFree(5e6);
+    await openSection('reading');
+    await tap(dev.page, '[data-item="dict:fa"] [data-get]');
+    await waitFor(dev.page, () => document.querySelector('.dk-sheet.dk-in [data-room]'), null, 5000);
+    const m = await dev.page.evaluate(() => {
+      const s = document.querySelector('.dk-sheet.dk-in');
+      return s ? {size: (s.querySelector('[data-dl]') || {}).textContent, refused: !!s.querySelector('[data-refused]'),
+                  room: (s.querySelector('[data-room]') || {}).textContent,
+                  get: [...s.querySelectorAll('button')].some(b => /^Get/.test(b.textContent))} : null;
+    });
+    const ok = check(`${broken ? 'BROKEN ' : ''}Reading help refuses a dictionary that will not fit (freeSpace 5 MB): no Get, the room said`,
+                     m && m.refused && !m.get && /5 MB free/.test(m.room), JSON.stringify(m));
+    if (broken) return ok;
+    check('the size is said before (the Persian dictionary, in MB)', m && /MB/.test(m.size), JSON.stringify(m));
+    await shot('settings-reading-refused');
+    await dev.back();
+    await sleep(300);
+    dev.setFree(16e9);
+    await tap(dev.page, '[data-item="dict:fa"] [data-get]');
+    await waitFor(dev.page, () => document.querySelector('.dk-sheet.dk-in [data-room]'), null, 5000);
+    await shot('settings-reading-get-sheet');
+    await tapText(dev.page, sheetSel, 'Get');
+    await sleep(800);
+    check('with room, Get asks the server for it (and nothing was asked while refused)', asked === 1, String(asked));
+  } finally {
+    await dev.page.unroute('**/lookup/api/getdict');
+  }
+}
+
+/* ================================================================ your prompts */
+async function prompts() {
+  await dev.turn('phone');
+  const made = await api('/settings/api/prompts/save', {surface: 'studio-doc', name: 'My lesson prompt', kind: 'added',
+                                                         text: 'Write a short lesson with five new words.'});
+  check('a prompt of mine made (the API)', made.status === 200, JSON.stringify(made.body).slice(0, 200));
+  const id = made.body.prompt.id;
+  await openSection('prompts');
+  const n0 = dev.calls.length;
+  await tap(dev.page, `[data-prompt="${id}"] [data-share]`);
+  await waitFor(dev.page, () => /share sheet/.test(document.querySelector('#as-prompts .as-said').textContent));
+  const share = dev.calls.slice(n0).find(c => c.method === 'share');
+  const file = share && JSON.parse(share.answer || '{}').path;
+  let json = null;
+  try { json = JSON.parse(await Deno.readTextFile(file)); } catch (_) {}
+  check('Share hands the prompt\'s file to ParsehApp.share', !!json && JSON.stringify(json).includes('five new words'), String(file));
+  await tap(dev.page, `[data-prompt="${id}"] [data-delete]`);
+  await dev.page.waitForSelector(sheetSel, {timeout: 5000});
+  await tapText(dev.page, sheetSel, 'Delete');
+  await waitFor(dev.page, id => !document.querySelector(`[data-prompt="${id}"]`), id);
+  const gone = (await api('/settings/api/prompts/state', {})).body.prompts.every(p => p.name !== 'My lesson prompt');
+  check('Delete asks, then the prompt is gone', gone);
+  dev.queueFiles([file]);
+  await tap(dev.page, '[data-import]');
+  await waitFor(dev.page, () => /is here/.test(document.querySelector('#as-prompts .as-said').textContent));
+  const back = (await api('/settings/api/prompts/state', {})).body.prompts.some(p => p.name === 'My lesson prompt');
+  check('"Bring one in" through ParsehApp.pickFile brings it back', back);
+}
+
+/* ================================================================ the suite's own proof */
+async function brokenRuns() {
+  // the bridge without freeSpace: the refusal must not happen
+  const bridge = await Deno.readTextFile(new URL('../lib/appbridge.js', import.meta.url));
+  const noFree = bridge.replace('freeSpace: function () {', 'freeSpaceGone: function () {');
+  await dev.page.route('**/lib/appbridge.js', r => r.fulfill({status: 200, contentType: 'application/javascript', body: noFree}));
+  const before = results.length, errs = dev.page.errors.length;
+  const caught1 = !(await reading(true));
+  await dev.page.unroute('**/lib/appbridge.js');
+  // the kit's back that does not return from the section to the list
+  const kit = await Deno.readTextFile(new URL('../lib/devkit.js', import.meta.url));
+  const noBack = kit.replace("o.backToA !== false", 'false');
+  await dev.page.route('**/lib/devkit.js', r => r.fulfill({status: 200, contentType: 'application/javascript', body: noBack}));
+  let caught2 = false;
+  try {
+    const save = FIVE.slice();
+    FIVE.length = 0; FIVE.push('phone');
+    caught2 = !(await forms(true));
+    FIVE.length = 0; FIVE.push(...save);
+  } finally { await dev.page.unroute('**/lib/devkit.js'); }
+  results.splice(before);                       // the broken runs' own lines are not the suite's
+  dev.page.errors.splice(errs);                 // nor the errors the broken files throw
+  check('the suite catches a bridge without freeSpace (the refusal check fails)', noFree !== bridge && caught1);
+  check('the suite catches a kit whose back does not return to the list', noBack !== kit && caught2);
+}
+
+async function index() {
+  if (!SHOTS) return;
+  const names = [...new Set(shots.map(s => s.name))];
+  const html = `<!doctype html><meta charset="utf-8"><title>a0.7.1 3A built</title>
+<style>body{font:14px system-ui;margin:16px;background:#f3eff1}h2{margin:24px 0 6px}figure{display:inline-block;vertical-align:top;margin:6px}
+img{max-width:300px;max-height:640px;border:1px solid #ccc;background:#fff}figcaption{font-size:12px;color:#555}</style>
+<h1>a0.7.1 lane 3A, as built: Settings in the app, the hub's door, Add on the shelves</h1>
+<p>Made by tests/app_settings.mjs (SHOTS=…) through the launcher, the seeded tree, the device's limits on, a computer paired.
+${results.filter(r => r.ok).length} checks passed, ${results.filter(r => !r.ok).length} failed.</p>
+${names.map(n => `<h2>${n}</h2>` + shots.filter(s => s.name === n).map(s =>
+  `<figure><a href="${s.file}"><img src="${s.file}" loading="lazy"></a><figcaption>${FORMS[s.form].label}</figcaption></figure>`).join('')).join('\n')}`;
+  await Deno.writeTextFile(SHOTS + '/index.html', html);
+}
+
+let crashed = null;
+// ONLY=pairing,backups runs just those steps (while working on one); the full suite runs them all
+const ONLY = (Deno.env.get('ONLY') || '').split(',').filter(Boolean);
+const step = async (name, fn) => { if (!ONLY.length || ONLY.includes(name)) await fn(); };
+try {
+  await step('hub', hubAndShelves);
+  await step('pairing', pairing);
+  await step('forms', () => forms());
+  await step('keyboard', keyboard);
+  await step('backups', backups);
+  await step('reading', () => reading());
+  await step('prompts', prompts);
+  await step('broken', brokenRuns);
+  await index();
+} catch (e) {
+  crashed = e;
+  console.log('CRASHED', e.stack || e);
+} finally {
+  const errs = dev.page.errors || [];
+  check('no error on any page', errs.length === 0, errs.join(' | '));
+  await dev.close();
+}
+const bad = results.filter(r => !r.ok);
+console.log(`\napp_settings: ${results.length - bad.length} passed, ${bad.length} failed${crashed ? ', CRASHED' : ''}`);
+Deno.exit(bad.length || crashed ? 1 : 0);

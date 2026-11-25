@@ -1,0 +1,256 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Settings in the app, the server's side (a0.7.1, lane 3A; lib/appsettings.py).
+
+    python3 -m unittest tests/test_appsettings.py
+
+  * the backup reminder (decision 5): amber only once something MADE HERE is newer than its shelf's last backup and
+    that backup is over 14 days old or was never taken; the backup of everything counts for every shelf;
+  * a backup brought in is told apart (everything, settings, a shelf, the studio, the decks) and said with what it
+    holds; anything else is refused in words; `look` keeps it under a token and `load` runs it as a task through the
+    doors it is given, the file thrown away after;
+  * the sizes before (the sum of the files), the levels with their defaults, the hub's door only in the app mode;
+  * through the real server: /m/settings/, a section's address and the API answer in the app mode only (404 with it
+    off, and no door on the hub); the page's own files are served.
+  (The page itself, driven by touch in the five forms: tests/app_settings.mjs.)
+"""
+import io
+import json
+import os
+import sys
+import tempfile
+import time
+import unittest
+import zipfile
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+for p in ("markdown/exlex", "markdown/app", "lib", "youtube/lib", "."):
+    sys.path.insert(0, str(ROOT / p))
+
+import appmode                                                 # noqa: E402
+import appsettings                                             # noqa: E402
+import scratch                                                 # noqa: E402
+
+DAY = 86400.0
+TMP = Path(os.environ.get("HOME", "/tmp")) / ".cache" / "parseh-tests-tmp"
+
+
+def _zip(path, files):
+    with zipfile.ZipFile(path, "w") as zf:
+        for name, data in files.items():
+            zf.writestr(name, data if isinstance(data, (bytes, str)) else json.dumps(data))
+    return path
+
+
+def _inner(files):
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w", zipfile.ZIP_STORED) as zf:
+        for name, data in files.items():
+            zf.writestr(name, data if isinstance(data, (bytes, str)) else json.dumps(data))
+    return b.getvalue()
+
+
+class Reminder(unittest.TestCase):
+    NOW = 1_800_000_000.0
+
+    def r(self, made, days):
+        full = {k: None for k in ("book", "video", "studio", "decks", "settings", "everything")}
+        full.update(days)
+        return appsettings.reminder(now=self.NOW, made=made, days=full)
+
+    def test_nothing_made_here_nothing_said_in_amber(self):
+        self.assertFalse(self.r({}, {})["warn"])
+
+    def test_never_backed_up(self):
+        got = self.r({"studio": self.NOW - 60}, {})
+        self.assertTrue(got["warn"])
+        self.assertEqual(got["shelves"], ["studio"])
+        self.assertIn("No backup yet", got["said"])
+
+    def test_a_backup_newer_than_what_was_made(self):
+        self.assertFalse(self.r({"studio": self.NOW - 40 * DAY}, {"studio": self.NOW - 30 * DAY})["warn"])
+
+    def test_made_since_but_the_backup_is_recent(self):
+        self.assertFalse(self.r({"studio": self.NOW - DAY}, {"studio": self.NOW - 10 * DAY})["warn"])
+
+    def test_made_since_and_the_backup_is_old(self):
+        got = self.r({"studio": self.NOW - DAY, "book": self.NOW - 50 * DAY},
+                     {"studio": self.NOW - 23 * DAY, "book": self.NOW - 23 * DAY})
+        self.assertTrue(got["warn"])
+        self.assertEqual(got["shelves"], ["studio"])
+        self.assertIn("Last backup", got["said"])
+
+    def test_the_whole_backup_marks_every_shelf(self):
+        import backupdays
+        with tempfile.TemporaryDirectory(dir=str(TMP)) as d, \
+                mock.patch.object(backupdays, "store", lambda: os.path.join(d, "backups.json")):
+            backupdays.mark("everything", at=self.NOW - 2 * DAY)
+            got = appsettings.reminder(now=self.NOW, made={"decks": self.NOW - DAY})
+            self.assertFalse(got["warn"], got)
+
+
+class BackupIn(unittest.TestCase):
+    def setUp(self):
+        TMP.mkdir(parents=True, exist_ok=True)
+        self.d = tempfile.mkdtemp(prefix="appsettings-", dir=str(TMP))
+        self.old_root = scratch.ROOT
+        scratch.ROOT = self.d
+
+    def tearDown(self):
+        import shutil
+        scratch.ROOT = self.old_root
+        shutil.rmtree(self.d, ignore_errors=True)
+
+    def p(self, name):
+        return os.path.join(self.d, name)
+
+    def test_everything_said_with_what_it_holds(self):
+        z = _zip(self.p("e.zip"), {
+            "parseh-everything.json": {"format": "parseh-everything/1", "files": {
+                "books.zip": {}, "studio.zip": {}, "decks.zip": {}, "settings.zip": {}, "cards/x.json": {}}},
+            "books.zip": _inner({"parseh-shelf.json": {"kind": "book", "items": [{"a": 1}, {"b": 2}]}}),
+            "studio.zip": _inner({"fa/doc-1/meta.json": "{}", "en/doc-2/meta.json": "{}", "en/doc-3/meta.json": "{}"}),
+            "decks.zip": _inner({"english/x/deck.json": "{}"}),
+            "settings.zip": b"x", "cards/x.json": "{}"})
+        got = appsettings.identify(z)
+        self.assertEqual(got["kind"], "everything")
+        self.assertEqual(got["holds"], "2 books, 3 documents, 1 deck and your settings")
+        self.assertEqual(got["left_out"], ["the Anki card store"])
+
+    def test_each_kind_told_apart(self):
+        cases = {"settings": {"parseh-config.json": "{}"},
+                 "video": {"parseh-shelf.json": {"kind": "video", "items": [1]}},
+                 "book": {"parseh-shelf.json": {"kind": "book", "items": []}},
+                 "decks": {"a/b/deck.json": "{}"}, "studio": {"a/b/meta.json": "{}"}}
+        for kind, files in cases.items():
+            self.assertEqual(appsettings.identify(_zip(self.p(kind + ".zip"), files))["kind"], kind)
+
+    def test_refused_in_words(self):
+        with open(self.p("n.zip"), "wb") as f:
+            f.write(b"not a zip")
+        with self.assertRaisesRegex(ValueError, "not a zip"):
+            appsettings.identify(self.p("n.zip"))
+        with self.assertRaisesRegex(ValueError, "not a backup Parseh makes"):
+            appsettings.identify(_zip(self.p("o.zip"), {"hello.txt": "x"}))
+
+    def test_look_then_load_through_the_doors_given(self):
+        z = _zip(self.p("d.zip"), {"x/y/deck.json": "{}"})
+        got = appsettings.look(z, "my-decks.zip")
+        self.assertFalse(os.path.exists(z), "the spooled file is taken, not copied")
+        self.assertEqual((got["kind"], got["name"], got["holds"]), ("decks", "my-decks.zip", "1 deck"))
+        seen = []
+
+        class Env:
+            restore = {"decks": lambda path, replace: seen.append((os.path.exists(path), replace)) or {"restored": ["x"]}}
+        after = []
+        tid = appsettings.load(got["token"], True, Env(), after.append)
+        for _ in range(100):
+            t = appsettings.task(tid)
+            if t["state"] != "running":
+                break
+            time.sleep(0.05)
+        self.assertEqual(t["state"], "done", t)
+        self.assertEqual(seen, [(True, True)])
+        self.assertEqual(after, ["decks"])
+        with self.assertRaises(KeyError):
+            appsettings.load(got["token"], False, Env())             # a token is used once
+
+    def test_a_failed_load_is_said(self):
+        got = appsettings.look(_zip(self.p("s.zip"), {"a/b/meta.json": "{}"}), "s.zip")
+
+        class Env:
+            restore = {"studio": lambda path, replace: (_ for _ in ()).throw(ValueError("names clash"))}
+        tid = appsettings.load(got["token"], False, Env())
+        for _ in range(100):
+            if appsettings.task(tid)["state"] != "running":
+                break
+            time.sleep(0.05)
+        t = appsettings.task(tid)
+        self.assertEqual(t["state"], "failed")
+        self.assertIn("names clash", t["line"])
+
+
+class Small(unittest.TestCase):
+    def test_sizes_are_the_sum_of_the_files(self):
+        TMP.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=str(TMP)) as d:
+            for k, n in (("books", 1000), ("library", 300)):
+                os.makedirs(os.path.join(d, k, "x"))
+                with open(os.path.join(d, k, "x", "f"), "wb") as f:
+                    f.write(b"a" * n)
+            with mock.patch.object(appsettings, "_shelves", lambda: {"books": os.path.join(d, "books"),
+                                                                     "library": os.path.join(d, "library")}), \
+                    mock.patch.object(appsettings, "_config_size", lambda: 7):
+                s = appsettings.backup_sizes()
+        self.assertEqual((s["book"], s["studio"], s["settings"], s["everything"]), (1000, 300, 7, 1307))
+
+    def test_levels_carry_their_defaults(self):
+        got = appsettings.levels()
+        fa = next(L for L in got["languages"] if L["code"] == "fa")
+        self.assertTrue(fa["levels"] and all(x["key"].startswith("bk_lvl:fa:") and x["default"] for x in fa["levels"]))
+        self.assertEqual(got["max"], 12)
+
+    def test_the_hub_door_is_the_app_modes_only(self):
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("PARSEH_APP", None)
+            appmode.reload()
+            self.assertEqual(appsettings.hub_door(), "")
+        with mock.patch.dict(os.environ, {"PARSEH_APP": "android", "PARSEH_APP_KEY": "k" * 40}):
+            appmode.reload()
+            try:
+                with mock.patch.object(appsettings, "reminder", lambda: {"warn": True, "said": "Last backup 23 days ago"}), \
+                        mock.patch.object(appsettings, "sync_line", lambda: ""):
+                    door = appsettings.hub_door()
+            finally:
+                pass
+        appmode.reload()
+        self.assertIn('href="/m/settings/"', door)
+        self.assertIn("app-warn", door)
+        self.assertIn("Last backup 23 days ago", door)
+
+
+class TheRoutes(unittest.TestCase):
+    """Through the real server in the app mode (tests/appmode_harness.py), and with it off."""
+
+    @classmethod
+    def setUpClass(cls):
+        from test_appmode import Booted, APP_ENV, KEY
+        cls.KEY = KEY
+        cls.app = Booted(APP_ENV, network={"lan": False, "vpn": False})
+        cls.off = Booted({"APPTEST_ARGS": "--http --local"}, network={"lan": False, "vpn": False})
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.app.stop()
+        cls.off.stop()
+
+    def test_the_app_mode_only(self):
+        for path in ("/m/settings/", "/m/settings/backups/", "/m/settings/api/summary", "/m/settings/api/free"):
+            self.assertEqual(self.app.ask("GET", path, key=self.KEY)[0], 200, path)
+            self.assertEqual(self.off.ask("GET", path)[0], 404, path)
+        self.assertEqual(self.app.ask("GET", "/m/settings/nowhere/", key=self.KEY)[0], 404)
+        self.assertNotIn(b"app-settings-door", self.off.ask("GET", "/")[1])
+        self.assertIn(b"app-settings-door", self.app.ask("GET", "/", key=self.KEY)[1])
+        for f in ("/lib/appsettings.js", "/lib/appsettings.css", "/lib/appshelf.js", "/lib/appshelf.css"):
+            self.assertEqual(self.app.ask("GET", f, key=self.KEY)[0], 200, f)
+
+    def test_free_and_summary(self):
+        code, data, _r = self.app.ask("GET", "/m/settings/api/free", key=self.KEY)
+        self.assertGreater(json.loads(data)["free"], 0)
+        code, data, _r = self.app.ask("GET", "/m/settings/api/summary", key=self.KEY)
+        got = json.loads(data)
+        self.assertTrue(got["ok"])
+        self.assertIn("warn", got["backup"])
+
+    def test_a_backup_looked_at_through_the_door(self):
+        b = _inner({"a/b/deck.json": "{}"})
+        code, data, _r = self.app.ask("POST", "/m/settings/api/backup-look?name=d.zip", b, key=self.KEY)
+        got = json.loads(data)
+        self.assertEqual((code, got["kind"], got["holds"]), (200, "decks", "1 deck"), got)
+        code, data, _r = self.app.ask("POST", "/m/settings/api/backup-look", b"no zip", key=self.KEY)
+        self.assertEqual(code, 400)
+
+
+if __name__ == "__main__":
+    unittest.main()

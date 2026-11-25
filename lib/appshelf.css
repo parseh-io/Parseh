@@ -15,7 +15,7 @@ html[data-app][data-theme=dark] .m-tags .tag.app-warn{color:#e8b25e}
 .app-add-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .app-add-head>h1{flex:1;margin-bottom:0}
 .app-add-head .app-add-side{display:none}
-html[data-form=medium] .app-add-head .app-add-side,html[data-form=wide] .app-add-head .app-add-side{display:inline-flex}
+html[data-form=medium] .app-add-head a.dk-btn.app-add-side,html[data-form=wide] .app-add-head a.dk-btn.app-add-side{display:inline-flex}
 .app-add-head.app-add-only{justify-content:flex-end;margin:8px 0}
 html[data-form=narrow] .app-add-head.app-add-only,html[data-form=short] .app-add-head.app-add-only{display:none}
 a.dk-btn.app-add-fab{position:fixed;z-index:60;right:calc(16px + env(safe-area-inset-right,0px) + var(--app-inset-right,0px));
@@ -23,7 +23,9 @@ a.dk-btn.app-add-fab{position:fixed;z-index:60;right:calc(16px + env(safe-area-i
   border-radius:16px;box-shadow:0 4px 16px rgba(0,0,0,.25);font-size:16px;font-weight:600;display:inline-flex;
   align-items:center;text-decoration:none}
 html[data-form=medium] .app-add-fab,html[data-form=wide] .app-add-fab,html[data-keyboard=up] .app-add-fab{display:none!important}
-a.dk-btn.app-add-side,a.dk-btn.app-add-empty{text-decoration:none;display:inline-flex;align-items:center}
+a.dk-btn.app-add-side,a.dk-btn.app-add-empty{text-decoration:none;align-items:center}
+a.dk-btn.app-add-empty{display:inline-flex}
+html[data-form=narrow] a.dk-btn.app-add-side,html[data-form=short] a.dk-btn.app-add-side{display:none}
 html.app-shelf[data-form=narrow] main,html.app-shelf[data-form=short] main{padding-bottom:110px}
 
 /* the groups as blocks (decision 3): a language with fewer things than columns takes only their width */
