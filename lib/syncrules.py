@@ -121,7 +121,11 @@ def _my_name():
 
 
 def _call(partner, op, payload, timeout=CALL_TIMEOUT):
-    """-> the answer dict, or None when the partner was not heard / said no."""
+    """-> the answer dict, or None when the partner was not heard / said no
+    (never called at all when it only calls: what it must hear waits in the
+    outbox, which it collects when it calls, rules.outbox)."""
+    if syncexchange.calls_only(partner):
+        return None
     try:
         import syncpeer
         got, _ = syncpeer.call(partner, op, payload, timeout=timeout)
@@ -616,8 +620,46 @@ def op_drop(partner, payload, body):
     return {"ok": True}, None
 
 
+OUTBOX_MAX = 200
+
+
+def op_outbox(partner, payload, body):
+    """A partner that only calls collects what this computer had to tell it
+    (a0.7.1): the messages up to `upto` were applied there and go; the rest
+    come back, oldest first -> {"ok", "rows": [{"n", "op", "payload"}]}."""
+    try:
+        upto = int(payload.get("upto") or 0)
+    except (TypeError, ValueError):
+        upto = 0
+    with _LOCK:
+        if upto:
+            _db().execute("DELETE FROM outbox WHERE partner=? AND n<=?", (partner, upto))
+        rows = _db().execute("SELECT n, op, payload FROM outbox WHERE partner=? ORDER BY n LIMIT ?",
+                             (partner, OUTBOX_MAX)).fetchall()
+    return {"ok": True, "rows": [{"n": n, "op": op, "payload": json.loads(p)} for n, op, p in rows]}, None
+
+
+def collect_outbox(partner):
+    """A device that only calls: what `partner` could not tell it, applied
+    here as if it had been told (each message by this computer's own op),
+    then acknowledged -> how many."""
+    got, last, done = _call(partner, "rules.outbox", {"upto": 0}), 0, 0
+    while got and got.get("rows"):
+        for row in got["rows"]:
+            fn = OPS.get(row.get("op"))
+            if fn is not None and row.get("op") != "rules.outbox":
+                try:
+                    fn(partner, row.get("payload") or {}, None)
+                    done += 1
+                except Exception as e:                # noqa: BLE001 -- one message never stops the others
+                    print("!! sync: a message from %s failed: %s" % (partner, e), flush=True)
+            last = max(last, int(row.get("n") or 0))
+        got = _call(partner, "rules.outbox", {"upto": last})
+    return done
+
+
 OPS = {"rules.when": op_when, "rules.decided": op_decided, "rules.ask": op_ask,
-       "rules.answer": op_answer, "rules.drop": op_drop}
+       "rules.answer": op_answer, "rules.drop": op_drop, "rules.outbox": op_outbox}
 
 
 def _send(partner, op, payload):
@@ -645,6 +687,15 @@ def flush_outbox(partner):
 # ------------------------------------------------------------------ hooks into the exchange
 def _before_pull(partner):
     flush_outbox(partner)
+    if syncexchange.calls_only_here():
+        collect_outbox(partner)
+
+
+def _after_push(partner, out):
+    """A device that only calls has sent: the questions its changes raised
+    there are collected at once."""
+    if out.get("complete"):
+        collect_outbox(partner)
 
 
 def _after_pull(partner, theirs, out):
@@ -691,7 +742,7 @@ def install():
     syncexchange.RULES.update({"both": on_question, "deletion": on_question, "setting": on_setting,
                                "latest": on_setting, "progress": on_progress, "additions": on_additions})
     for lst, fn in ((syncexchange.ON_TAKEN, _on_taken), (syncexchange.BEFORE_PULL, _before_pull),
-                    (syncexchange.AFTER_PULL, _after_pull)):
+                    (syncexchange.AFTER_PULL, _after_pull), (syncexchange.AFTER_PUSH, _after_push)):
         if fn not in lst:
             lst.append(fn)
     import syncroutes
@@ -769,7 +820,9 @@ def _answer(q, entries, choice, me, partner, why, told, texts, failed, pull, nea
         else:
             texts.append(prev.get("mine", ""))
             if pull is None:
-                failed[uid] = ("%s cannot be reached now: taken at the next sync" % partner_name(partner)
+                failed[uid] = ("%s only calls: taken when it next calls" % partner_name(partner)
+                               if syncexchange.calls_only(partner) else
+                               "%s cannot be reached now: taken at the next sync" % partner_name(partner)
                                if not near else "a sync with %s is running: it takes it" % partner_name(partner))
             else:
                 try:
@@ -787,7 +840,11 @@ def _answer(q, entries, choice, me, partner, why, told, texts, failed, pull, nea
         name_uid = entries[0]["unit"] if len(entries) == 1 else "sync-%d-units" % len(entries)
         diff_id = _write_diff(name_uid, text, ", ".join(u.get("title") or u["unit"] for u in entries))
     _send(partner, "rules.answer", {"units": told, "choice": choice, "diff": text})
-    _call(partner, "sync.nudge", {})
+    if syncexchange.calls_only_here():
+        # a device that only calls is never pulled from: it sends, in a sync of its own
+        syncexchange.request(partner, "a question answered here")
+    else:
+        _call(partner, "sync.nudge", {})
     out = {"ok": True, "diff_id": diff_id}
     if failed:
         out["waiting"] = failed                   # settled by the next sync with the partner

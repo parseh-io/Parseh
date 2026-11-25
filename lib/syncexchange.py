@@ -48,6 +48,18 @@ CHANGE_DEBOUNCE seconds after the change log recorded a change made here
 (synclog's own flush already waits for the writes to settle), and on
 sync_now().  Never two syncs with the same partner at once.
 
+THE SEND DIRECTION (a0.7.1, lane 1D; docs/sync.md "A partner that only
+calls").  A device that only calls (syncid.device()["calls_only"]) is never
+pulled from or nudged.  After its pull it SENDS, in its own call (push()):
+sync.offer (its rows) -> the units this computer would take or weigh;
+sync.need (their descriptions) -> the files it lacks; sync.put (each file in
+pieces, every piece and the whole checked by sha256, continued after a cut
+from where it stopped: config/sync/uploads/<partner>/); sync.apply -> the
+receiving computer runs an ordinary Pull whose TRANSPORT is the caller's
+upload (_Upload): the same decide(), RULES, takes, keeping for a day,
+editors' locks, journal and pending list as a pull, under the same
+per-partner lock.  Nothing here ever calls a partner that only calls.
+
 The transport is lane A's: lib/syncpeer.py `call(partner_id, op, payload,
 body=, timeout=)` and `partners()`, lib/syncroutes.py `register(op, handler)`.
 This module only uses those names.
@@ -76,6 +88,7 @@ import syncunits                                               # noqa: E402
 CHUNK = 1 << 20              # bytes per chunk of a file in transit
 CHUNK_MAX = 8 << 20          # the most one sync.blob answers with
 TIMEOUT = 30.0               # seconds for one call (lane A's deadline per call)
+APPLY_TIMEOUT = 300.0        # seconds the caller of sync.apply waits for the units to be written there
 CHANGE_DEBOUNCE = 5.0        # seconds after a change made here before partners are synced
 TICK = 2.0                   # how often the scheduler looks at partners and the log
 PART_DAYS = 7                # a partial file not continued for this long is dropped
@@ -137,6 +150,9 @@ ON_TAKEN = []
 BEFORE_PULL = []
 AFTER_PULL = []
 # --- end lane C
+# --- a0.7.1, 1D: callbacks(partner, summary) after this device SENT to a partner (push()):
+# the rules collect what the partner could not tell a device that only calls
+AFTER_PUSH = []
 
 
 # ------------------------------------------------------------------ this device's own state
@@ -460,7 +476,10 @@ def op_blob(partner, payload, body):
 
 
 def op_nudge(partner, payload, body):
-    """The partner has just pulled from here: pull from it in turn."""
+    """The partner has just pulled from here: pull from it in turn (never
+    from a partner that only calls: it sends in its own call instead)."""
+    if calls_only(partner):
+        return {"ok": True, "queued": False, "calls_only": True}, None
     if _SCHED["thread"] is not None and _SCHED["thread"].is_alive():
         request(partner, "nudge")
         return {"ok": True, "queued": True}, None
@@ -468,7 +487,151 @@ def op_nudge(partner, payload, body):
     return {"ok": True, "queued": False, "complete": got.get("complete")}, None
 
 
-OPS = {"sync.have": op_have, "sync.unit": op_unit, "sync.blob": op_blob, "sync.nudge": op_nudge}
+# ------------------------------------------------------------------ the send direction: the receiving side
+def _is_sha(sha):
+    return isinstance(sha, str) and len(sha) == 64 and all(c in "0123456789abcdef" for c in sha)
+
+
+def _uploads(partner):
+    """config/sync/uploads/<partner>/: the files a partner that only calls sent, by sha256."""
+    if not isinstance(partner, str) or not partner.isalnum():
+        raise Failed("not a partner's id")
+    d = os.path.join(_home(), "uploads", partner)
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def _rows_in(payload):
+    rows = payload.get("rows") if isinstance(payload.get("rows"), list) else []
+    return {r["unit"]: {"unit": r["unit"], "kind": r.get("kind"), "hash": r.get("hash"),
+                        "vv": r.get("vv") if isinstance(r.get("vv"), dict) else {},
+                        "deleted": bool(r.get("deleted"))}
+            for r in rows if isinstance(r, dict) and isinstance(r.get("unit"), str)}
+
+
+def op_offer(partner, payload, body):
+    """A partner that only calls offers its rows -> {"units"}: those this
+    computer would take or weigh (decide() as a pull decides), whose
+    descriptions and files it then needs."""
+    theirs = _rows_in(payload)
+    only = payload.get("only") or None
+    recover()
+    synclog.flush()
+    synclog.scan()
+    mine = {r["unit"]: r for r in synclog.rows()}
+    holds = holder()
+    want = []
+    for uid, t in theirs.items():
+        if only and owner_of(uid) != only:
+            continue
+        try:
+            syncunits.locate(uid)
+        except KeyError:
+            continue
+        if holds(uid) and decide(mine.get(uid), t) not in (None, "adopt"):
+            want.append(uid)
+    return {"ok": True, "units": sorted(want)}, None
+
+
+def op_need(partner, payload, body):
+    """The descriptions of the units offered -> {"blobs": [{"sha", "have"}]}:
+    the files this computer has nowhere (have = the bytes of it already here,
+    from a send cut off earlier)."""
+    infos = payload.get("infos") if isinstance(payload.get("infos"), dict) else {}
+    d = _uploads(partner)
+    seen, out = set(), []
+    for info in infos.values():
+        if not isinstance(info, dict) or not info.get("ok"):
+            continue
+        for sha in _all_files(info).values():
+            if not _is_sha(sha) or sha in seen:
+                continue
+            seen.add(sha)
+            if os.path.isfile(os.path.join(d, sha)) or os.path.isfile(os.path.join(_incoming(), sha)) \
+                    or local_file(sha) is not None:
+                continue
+            part = os.path.join(d, sha + ".part")
+            out.append({"sha": sha, "have": os.path.getsize(part) if os.path.isfile(part) else 0})
+    return {"ok": True, "blobs": out}, None
+
+
+_UPLOCK = threading.Lock()
+
+
+def op_put(partner, payload, body):
+    """One piece of a file a partner that only calls sends -> {"ok", "have",
+    "done"}.  A piece at another offset than what is here is not written: the
+    answer's "have" says where to go on from."""
+    sha = payload.get("sha")
+    if not _is_sha(sha):
+        return {"ok": False, "error": "a file name that is not a sha256"}, None
+    try:
+        offset, size = int(payload.get("offset") or 0), int(payload.get("size") or 0)
+    except (TypeError, ValueError):
+        return {"ok": False, "error": "bad request"}, None
+    d = _uploads(partner)
+    final = os.path.join(d, sha)
+    part = final + ".part"
+    data = body or b""
+    with _UPLOCK:
+        if os.path.isfile(final):
+            return {"ok": True, "have": size, "done": True}, None
+        have = os.path.getsize(part) if os.path.isfile(part) else 0
+        if offset != have:
+            return {"ok": True, "have": have, "done": False}, None
+        if hashlib.sha256(data).hexdigest() != payload.get("chunk"):
+            return {"ok": False, "error": "a piece of %s… arrived damaged" % sha[:12]}, None
+        if have + len(data) > size:
+            return {"ok": False, "error": "more of %s… than its size" % sha[:12]}, None
+        with open(part, "ab") as fh:
+            fh.write(data)
+            fh.flush()
+            os.fsync(fh.fileno())
+        have += len(data)
+        if have < size:
+            return {"ok": True, "have": have, "done": False}, None
+        if syncunits.sha256_file(part) != sha:
+            os.unlink(part)                            # begun again next time
+            return {"ok": False, "error": "file %s…: its content does not match its name" % sha[:12]}, None
+        os.replace(part, final)
+    return {"ok": True, "have": have, "done": True}, None
+
+
+class _Upload:
+    """The transport of a pull whose partner only calls: what the partner
+    sent in its own call (its rows, the descriptions of the units asked, the
+    files it put) answers the Pull's own questions."""
+
+    def __init__(self, partner, rows, infos):
+        self.partner, self.rows, self.infos = partner, rows, infos
+
+    def __call__(self, op, payload, timeout=None, body=None):
+        if op == "sync.have":
+            return {"ok": True, "install": self.partner, "rows": list(self.rows.values())}, None
+        if op == "sync.unit":
+            info = self.infos.get(str(payload.get("unit") or ""))
+            if not isinstance(info, dict) or not info.get("ok"):
+                return {"ok": False, "error": "it was not sent in this call; next time"}, None
+            return info, None
+        if op == "sync.blob":
+            return {"ok": False, "error": "that file was not sent in this call; next time"}, None
+        raise Failed("%s is not asked of a partner that only calls" % op)
+
+    def uploaded(self, sha):
+        p = os.path.join(_uploads(self.partner), sha)
+        return p if os.path.isfile(p) else None
+
+
+def op_apply(partner, payload, body):
+    """The units sent: written here by a Pull whose transport is the upload
+    -> {"ok", "summary"} (a pull's summary)."""
+    infos = payload.get("infos") if isinstance(payload.get("infos"), dict) else {}
+    out = sync_upload(partner, _rows_in(payload), infos, only=payload.get("only") or None)
+    return {"ok": True, "summary": out}, None
+
+
+OPS = {"sync.have": op_have, "sync.unit": op_unit, "sync.blob": op_blob, "sync.nudge": op_nudge,
+       "sync.offer": op_offer, "sync.need": op_need, "sync.put": op_put, "sync.apply": op_apply}
 
 
 def register():
@@ -488,10 +651,44 @@ class Failed(Exception):
         self.transport = transport
 
 
-def _call(partner, op, payload, timeout=None):
-    import syncpeer
+def calls_only(partner):
+    """Partner `partner` only calls (a device, a0.7.1): never pulled from, nudged or asked."""
     try:
-        got, body = syncpeer.call(partner, op, payload, timeout=timeout or TIMEOUT)
+        import syncpeer
+        for p in syncpeer.partners():
+            if isinstance(p, dict) and p.get("id") == partner:
+                return ((p.get("device") or {}).get("calls_only")) is True
+    except Exception:                                 # noqa: BLE001 -- no transport yet
+        return False
+    return False
+
+
+def calls_only_here():
+    """This device only calls: it sends in its own call (push), after its pull."""
+    try:
+        import syncid
+        return bool(syncid.device().get("calls_only"))
+    except Exception:                                 # noqa: BLE001
+        return False
+
+
+def _name(partner):
+    try:
+        import syncpeer
+        for p in syncpeer.partners():
+            if isinstance(p, dict) and p.get("id") == partner:
+                return p.get("name") or partner[:8]
+    except Exception:                                 # noqa: BLE001
+        pass
+    return partner[:8]
+
+
+def _call(partner, op, payload, timeout=None, body=None):
+    import syncpeer
+    if calls_only(partner):
+        raise Failed("%s only calls: it syncs when it calls this computer" % _name(partner), transport=True)
+    try:
+        got, body = syncpeer.call(partner, op, payload, body=body, timeout=timeout or TIMEOUT)
     except (syncpeer.Unreachable, syncpeer.Refused) as e:
         raise Failed("%s: %s" % (type(e).__name__, e), transport=True) from e
     if not isinstance(got, dict):
@@ -518,18 +715,26 @@ class _Moved(Exception):
 
 
 class Pull:
-    def __init__(self, partner):
+    def __init__(self, partner, transport=None):
+        """transport: None (call the partner), or a callable (op, payload) ->
+        (answer, bytes) standing for it -- _Upload, the send direction."""
         self.partner = partner
+        self.transport = transport
         self.infos = {}
         self.staged = {}
         self.out = {"partner": partner, "taken": [], "adopted": [], "held": [], "waiting": [],
                     "elsewhere": [], "failed": {}, "complete": False, "error": None,
                     "blobs": {"chunks": 0, "bytes": 0, "local": 0}}
 
+    def _call(self, op, payload):
+        if self.transport is not None:
+            return self.transport(op, payload)
+        return _call(self.partner, op, payload)
+
     # -- the partner's version of a unit
     def info(self, uid):
         if uid not in self.infos:
-            got, _ = _call(self.partner, "sync.unit", {"unit": uid})
+            got, _ = self._call("sync.unit", {"unit": uid})
             if not got.get("ok"):
                 raise Failed("%s: %s" % (uid, got.get("error") or "refused"))
             self.infos[uid] = got
@@ -563,13 +768,19 @@ class Pull:
                 self.staged[sha] = final
                 return final
             os.unlink(tmp)
+        up = self.transport.uploaded(sha) if hasattr(self.transport, "uploaded") else None
+        if up is not None:                         # sent by a partner that only calls: checked, moved in
+            if syncunits.sha256_file(up) == sha:
+                os.replace(up, final)
+                self.staged[sha] = final
+                return final
+            os.unlink(up)
         part = final + ".part"
         offset = os.path.getsize(part) if os.path.isfile(part) else 0
         size = None
         with open(part, "ab") as fh:
             while size is None or offset < size:
-                meta, data = _call(self.partner, "sync.blob",
-                                   {"sha": sha, "offset": offset, "length": CHUNK})
+                meta, data = self._call("sync.blob", {"sha": sha, "offset": offset, "length": CHUNK})
                 if not meta.get("ok"):
                     raise Failed("file %s…: %s" % (sha[:12], meta.get("error") or "refused"))
                 size = int(meta.get("size") or 0)
@@ -636,7 +847,7 @@ class Pull:
         synclog.flush()
         synclog.scan()
         _hooks(BEFORE_PULL, self.partner)          # lane C
-        got, _ = _call(self.partner, "sync.have", {})
+        got, _ = self._call("sync.have", {})
         if not got.get("ok"):
             raise Failed(got.get("error") or "refused")
         theirs = {r["unit"]: r for r in got.get("rows") or [] if isinstance(r, dict) and r.get("unit")}
@@ -923,10 +1134,45 @@ def sync_from(partner, only=None, why="", wait=True):
         # lane H: that partner removed this computer -- no call until paired again
         return {"partner": partner, "complete": False, "removed_you": True,
                 "error": "this partner removed this computer"}
+    if calls_only(partner):
+        # a0.7.1: a partner that only calls is never pulled from -- it sends in its own call
+        return {"partner": partner, "complete": False, "calls_only": True,
+                "error": "%s only calls: it syncs when it calls this computer" % _name(partner)}
     lock = _plock(partner)
     if not lock.acquire(blocking=wait):
         return {"partner": partner, "busy": True, "complete": False}
-    p = Pull(partner)
+    return _run(partner, Pull(partner), only, why, lock)
+
+
+def sync_upload(partner, rows, infos, only=None, why="it sent its changes"):
+    """The send direction's last step, on the receiving computer: a pull whose
+    transport is what `partner` sent (its rows, descriptions and files) ->
+    a pull's summary.  The same rules, keeping and locks as sync_from."""
+    lock = _plock(partner)
+    if not lock.acquire(timeout=APPLY_TIMEOUT / 2):
+        return {"partner": partner, "busy": True, "complete": False}
+    out = _run(partner, Pull(partner, transport=_Upload(partner, rows, infos)), only, why, lock)
+    if out.get("complete") and not out.get("failed"):
+        _sweep_uploads(partner)
+    return out
+
+
+def _sweep_uploads(partner):
+    """After a complete apply: what is left of the partner's files is no longer
+    needed; a partial one is kept PART_DAYS for its next send to continue."""
+    d = _uploads(partner)
+    now = time.time()
+    for n in os.listdir(d):
+        p = os.path.join(d, n)
+        try:
+            if not n.endswith(".part") or now - os.path.getmtime(p) > PART_DAYS * 86400:
+                os.unlink(p)
+        except OSError:
+            continue
+
+
+def _run(partner, p, only, why, lock):
+    """One Pull run under the partner's lock (taken by the caller), noted for the pages."""
     try:
         _note(partner, state="running", why=why or None, started=time.time())
         try:
@@ -947,15 +1193,117 @@ def sync_from(partner, only=None, why="", wait=True):
 
 
 def sync_with(partner, why=""):
-    """Both directions: pull from the partner, then nudge it to pull from here."""
+    """Both directions: pull from the partner, then nudge it to pull from here
+    -- or, on a device that only calls, send to it in this device's own call."""
     got = sync_from(partner, why=why)
-    if got.get("complete") and not got.get("removed_you"):
+    if got.get("complete") and not got.get("removed_you") and calls_only_here():
+        got["sent"] = push(partner, why=why)
+    elif got.get("complete") and not got.get("removed_you"):
         try:
             ans, _ = _call(partner, "sync.nudge", {})
             got["nudged"] = ans
         except Failed as e:
             got["nudged"] = {"ok": False, "error": str(e)}
     return got
+
+
+# ------------------------------------------------------------------ the send direction: the caller's side
+def _sends(partner):
+    """A partner that knows the send direction -> None, else the words why not."""
+    try:
+        import syncid
+        import syncpeer
+        for p in syncpeer.partners():
+            if isinstance(p, dict) and p.get("id") == partner:
+                theirs = p.get("protocol")
+                if theirs is not None and int(theirs) < syncid.SENDS:
+                    return syncpeer.older_said(p.get("name") or partner[:8], theirs)
+    except (Exception,):                              # noqa: BLE001 -- a test's transport says nothing
+        return None
+    return None
+
+
+def push(partner, only=None, why=""):
+    """Send this device's changes to `partner` in this device's own call (a
+    device that only calls, a0.7.1) -> {"partner", "offered", "sent" [uids],
+    "blobs" {"chunks", "bytes", "files"}, "theirs" (the partner's pull
+    summary), "complete", "error"}.  The partner decides, by its own rules,
+    what it takes; a cut send is continued by the next from where it stopped."""
+    out = {"partner": partner, "offered": 0, "sent": [], "complete": False, "error": None,
+           "theirs": None, "blobs": {"chunks": 0, "bytes": 0, "files": 0}}
+    if _removed_us(partner):
+        out["error"] = "this partner removed this computer"
+        return out
+    lock = _plock(partner)
+    lock.acquire()
+    try:
+        why_not = _sends(partner)
+        if why_not:
+            raise Failed(why_not)
+        recover()
+        synclog.flush()
+        synclog.scan()
+        rows = [_row_out(r) for r in synclog.rows() if not only or owner_of(r["unit"]) == only]
+        out["offered"] = len(rows)
+        got, _ = _call(partner, "sync.offer", {"rows": rows, "only": only})
+        if not got.get("ok"):
+            raise Failed(got.get("error") or "refused")
+        infos = {}
+        for uid in got.get("units") or []:
+            info = describe(str(uid))
+            if info.get("ok"):
+                infos[uid] = info
+        need, _ = _call(partner, "sync.need", {"infos": infos})
+        for b in need.get("blobs") or []:
+            _send_blob(partner, b, out)
+        done, _ = _call(partner, "sync.apply", {"rows": rows, "infos": infos, "only": only},
+                        timeout=APPLY_TIMEOUT)
+        theirs = done.get("summary") or {}
+        out.update(sent=sorted(infos), theirs=theirs, complete=bool(theirs.get("complete")),
+                   error=theirs.get("error"))
+    except Failed as e:
+        out["error"] = str(e)
+    finally:
+        out["at"] = time.time()
+        lock.release()
+    _hooks(AFTER_PUSH, partner, out)
+    _note(partner, sent=out)
+    return out
+
+
+SEND_CUT = None    # a test's seam: fn(sha, offset) may raise Failed, as a link cut mid-send does
+
+
+def _send_blob(partner, b, out):
+    """One file put to the partner in pieces, from where its copy there stopped."""
+    sha = b.get("sha")
+    if not _is_sha(sha):
+        return
+    p = local_file(sha)
+    if p is None:                                  # changed here meanwhile: that unit waits for next time
+        return
+    with open(p, "rb") as fh:
+        size = os.fstat(fh.fileno()).st_size
+        off = max(0, int(b.get("have") or 0))
+        while True:
+            if SEND_CUT is not None:
+                SEND_CUT(sha, off)
+            fh.seek(off)
+            data = fh.read(CHUNK)
+            ans, _ = _call(partner, "sync.put", {"sha": sha, "offset": off, "size": size,
+                                                 "chunk": hashlib.sha256(data).hexdigest()}, body=data)
+            if not ans.get("ok"):
+                raise Failed("file %s…: %s" % (sha[:12], ans.get("error") or "refused"))
+            sent = int(ans.get("have") or 0) - off
+            if sent > 0:
+                out["blobs"]["chunks"] += 1
+                out["blobs"]["bytes"] += sent
+            if ans.get("done"):
+                out["blobs"]["files"] += 1
+                return
+            if int(ans.get("have") or 0) == off and data:
+                raise Failed("file %s…: the partner took none of it" % sha[:12])
+            off = int(ans.get("have") or 0)
 
 
 def status():
@@ -984,8 +1332,9 @@ def _partners():
     H's "removed you"), until it is paired again."""
     try:
         import syncpeer
+        # nor one that only calls (a0.7.1): it is never pulled from nor nudged
         return [p for p in syncpeer.partners() if isinstance(p, dict) and p.get("id")
-                and not p.get("removed_you")]
+                and not p.get("removed_you") and (p.get("device") or {}).get("calls_only") is not True]
     except Exception:                                 # noqa: BLE001 -- no transport yet: no partner
         return []
 
@@ -1004,6 +1353,8 @@ def request(partner=None, why=""):
     with _LOCK:
         ids = [partner] if partner else [p["id"] for p in _partners()]
         for pid in ids:
+            if partner and calls_only(pid):
+                continue                               # never called: it syncs when it calls
             _SCHED["wanted"].setdefault(pid, why)
     _SCHED["wake"].set()
 
