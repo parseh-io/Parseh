@@ -816,7 +816,9 @@ class DeckTests(unittest.TestCase):
         self.assertIn('html[data-mode=mobile] [data-layout=browser],\n'
                       'html:not([data-mode=mobile]) [data-layout=mobile]{display:none!important}', css)
         for part in top_level(css):
-            self.assertTrue(re.search(r'html\[data-mode=mobile\]|\.m-|\[data-layout=', part), part)
+            # (the app mode's own rules, a0.7.1, hang off <html data-app>, never a browser page's)
+            self.assertTrue(re.search(r'html\[data-mode=mobile\]|\.m-|\[data-layout=|^html\[data-app\]|'
+                                      r'\.app-(only|not)\b', part), part)
 
     def test_the_pages_are_wired(self):
         js = (ROOT / 'markdown' / 'app' / 'static' / 'decks.js').read_text(encoding='utf-8')
@@ -1153,7 +1155,8 @@ class AppTests(unittest.TestCase):
         self.assertIn(head, test_mobile_mode.hub()[0])
         # and a page built without them -- a book's reader -- is given them
         js = (ROOT / 'lib' / 'parseh.js').read_text(encoding='utf-8')
-        self.assertIn("if (location.protocol === 'file:' || document.querySelector('link[rel=manifest]')) return;", js)
+        # (not in the app mode, a0.7.1: the app is installed already)
+        self.assertIn("if (location.protocol === 'file:' || inApp() || document.querySelector('link[rel=manifest]')) return;", js)
         self.assertIn("['link', {rel: 'manifest', href: '/manifest.webmanifest'}]", js)
 
     def test_a_refresh_never_takes_up_what_the_page_before_found(self):

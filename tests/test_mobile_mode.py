@@ -228,7 +228,9 @@ class SharedFilesTests(unittest.TestCase):
         for part in selectors(css):
             if part.startswith('@') or part == ':root':
                 continue
-            self.assertTrue(re.search(r'\bm-|\[data-layout=|main\.hub|'
+            # (and the app mode's own, a0.7.1: only where <html data-app> is, which is never a browser page,
+            # and the .app-only/.app-not words that name themselves)
+            self.assertTrue(re.search(r'\bm-|\[data-layout=|main\.hub|^html\[data-app\]|\.app-(only|not)\b|'
                                       r'^html\[data-mode=mobile\] main\.notices$', part), part)
             if 'm-reader' in part:
                 # the dock at the foot of the screen is worn by a book's
