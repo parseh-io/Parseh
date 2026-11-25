@@ -1,0 +1,176 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Parseh — the device kit's sheet (a0.7.1, docs/app-ui.md, "6. The kit, as
+   built").  Loaded with lib/devkit.js IN THE APP MODE ONLY: lib/parseh.js
+   writes both tags into the head of every page that loads it when <html
+   data-app> is there, and markdown/app/deckroutes.MODE_SCRIPT does the same
+   for the studio's and the exercises' pages.  With the app mode off neither
+   file is asked for.
+
+   Every rule hangs off a dk- class the kit itself puts on what it draws, or
+   off <html data-form> / <html data-keyboard>: a page that uses no piece of
+   the kit is drawn exactly as it was.  The colours are the page's own tokens
+   (lib/parseh.css; the studio's --chrome-* where those are missing), so the
+   three palettes carry over.
+
+   THE FORMS (docs/app-ui.md section 2): data-form on <html>
+     short   phone sideways      under 500 px high (the keyboard never counts)
+     narrow  phone upright       under 600 px wide
+     medium  tablet upright      600-959 px wide (a split screen of 600 x 900 too)
+     wide    tablet sideways     960 px wide and more
+   data-keyboard="up" while the on-screen keyboard is up: a state of its own,
+   never a change of form. */
+
+:root{
+  --dk-bg:var(--card,var(--chrome-panel,#fff));
+  --dk-ink:var(--ink,var(--chrome-ink,#241e21));
+  --dk-dim:var(--dim,var(--chrome-dim,#635358));
+  --dk-rule:var(--rule,var(--chrome-rule,#e3d9dd));
+  --dk-accent:var(--accent,#be3455);
+  --dk-accent-fg:var(--accent-fg,#fff);
+  --dk-page:var(--bg,var(--chrome-bg,#f3eff1));
+  --dk-hl:var(--hl,#f7dde5);
+  --dk-target:48px;          /* every tap area (section 3.1, decision 7) */
+  --dk-gap:8px;              /* between two tap areas */
+  --dk-kb:0px;               /* the keyboard's height, set by devkit.js */
+  --dk-side:min(480px,max(400px,40vw));
+  --dk-safe-t:env(safe-area-inset-top,0px);
+  --dk-safe-b:env(safe-area-inset-bottom,0px);
+  --dk-safe-l:env(safe-area-inset-left,0px);
+  --dk-safe-r:env(safe-area-inset-right,0px);
+}
+
+/* ---------------- a button of the kit: 48 px, pressed the moment a finger lands */
+.dk-btn{min-height:var(--dk-target);min-width:var(--dk-target);box-sizing:border-box;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  padding:0 14px;border:1px solid var(--dk-rule);border-radius:10px;
+  background:var(--dk-bg);color:var(--dk-ink);font:inherit;font-size:15px;line-height:1.2;
+  cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none}
+.dk-btn.dk-primary{background:var(--dk-accent);border-color:var(--dk-accent);color:var(--dk-accent-fg)}
+.dk-btn:active,.dk-btn.dk-pressed{filter:brightness(.88);transform:translateY(1px)}
+.dk-btn[disabled]{opacity:.45;cursor:default}
+.dk-btn:focus-visible{outline:3px solid var(--dk-accent);outline-offset:2px}
+@media (hover:hover){.dk-btn:hover{border-color:var(--dk-accent)}}  /* a highlight, never a control */
+.dk-row{display:flex;flex-wrap:wrap;gap:var(--dk-gap);align-items:center}
+.dk-live{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* a hint about keys, shown only once a hardware keyboard has been used (decision 8) */
+.dk-kbhint{display:none}
+html[data-hwkb] .dk-kbhint{display:inline}
+
+/* ---------------- sheets and dialogs ----------------
+   narrow: a bottom sheet up to 86 % high; short: a side sheet at the right, full
+   height, up to half the width; medium and wide: a side sheet 400-480 px, at the
+   right also in a right-to-left book (decision 4); wide: no scrim, the page stays
+   usable beside it.  A dialog is a bottom sheet on narrow and centred elsewhere. */
+.dk-scrim{position:fixed;inset:0;z-index:1000;background:rgba(20,10,14,.38);opacity:0;transition:opacity .18s}
+.dk-scrim.dk-in{opacity:1}
+html[data-form=wide] .dk-scrim.dk-for-sheet{display:none}
+.dk-sheet{position:fixed;z-index:1001;box-sizing:border-box;display:flex;flex-direction:column;
+  background:var(--dk-bg);color:var(--dk-ink);box-shadow:0 8px 32px rgba(0,0,0,.28);
+  transition:transform .2s ease;overscroll-behavior:contain;direction:ltr}
+.dk-sheet[dir=rtl]{direction:rtl}
+.dk-sheet-head{display:flex;align-items:center;gap:var(--dk-gap);padding:4px 4px 4px 16px;
+  border-bottom:1px solid var(--dk-rule);flex:none}
+.dk-sheet-head h2{flex:1;margin:0;font-size:17px;font-weight:600;overflow-wrap:anywhere}
+.dk-x{border:none;background:transparent;font-size:26px;line-height:1;flex:none}
+.dk-grip{flex:none;height:20px;display:flex;align-items:center;justify-content:center;touch-action:none}
+.dk-grip::before{content:"";width:40px;height:5px;border-radius:3px;background:var(--dk-rule)}
+.dk-sheet-body{flex:1 1 auto;overflow:auto;padding:12px 16px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.dk-sheet-foot{flex:none;display:flex;flex-wrap:wrap;gap:var(--dk-gap);justify-content:flex-end;
+  padding:8px 16px calc(8px + var(--dk-safe-b));border-top:1px solid var(--dk-rule)}
+.dk-sheet-foot:empty{display:none}
+/* narrow: from the bottom */
+html[data-form=narrow] .dk-sheet{left:0;right:0;bottom:0;max-height:86vh;max-height:86dvh;
+  border-radius:16px 16px 0 0;transform:translateY(100%)}
+html[data-form=narrow] .dk-sheet.dk-in{transform:translateY(var(--dk-drag,0px))}
+html[data-form=narrow][data-keyboard=up] .dk-sheet{bottom:var(--dk-kb);max-height:calc(100dvh - var(--dk-kb))}
+/* everywhere else: at the right, the whole height */
+html:not([data-form=narrow]) .dk-sheet{top:0;bottom:0;right:0;width:var(--dk-side);max-width:100vw;
+  padding-top:var(--dk-safe-t);padding-right:var(--dk-safe-r);transform:translateX(100%)}
+html[data-form=short] .dk-sheet{width:min(50vw,480px);min-width:min(340px,100vw)}
+html:not([data-form=narrow]) .dk-sheet.dk-in{transform:none}
+html:not([data-form=narrow]) .dk-grip{display:none}
+html[data-form=short][data-keyboard=up] .dk-sheet-head,
+html[data-form=short][data-keyboard=up] .dk-sheet-foot{display:none}
+/* a dialog: centred, as small as it can be, except on narrow */
+html:not([data-form=narrow]) .dk-sheet.dk-dialog{top:50%;bottom:auto;left:50%;right:auto;width:min(440px,92vw);
+  max-height:90vh;border-radius:14px;transform:translate(-50%,-50%) scale(.96);opacity:0;transition:opacity .15s,transform .15s}
+html:not([data-form=narrow]) .dk-sheet.dk-dialog.dk-in{transform:translate(-50%,-50%);opacity:1}
+.dk-field{display:block;width:100%;box-sizing:border-box;min-height:var(--dk-target);padding:10px 12px;
+  border:1px solid var(--dk-rule);border-radius:8px;background:var(--dk-page);color:var(--dk-ink);
+  font:inherit;font-size:16px;unicode-bidi:plaintext}
+textarea.dk-field{min-height:120px;resize:vertical;line-height:1.6}
+
+/* ---------------- steps: one per screen on narrow and short, one page on medium and wide when it fits */
+.dk-steps{display:flex;flex-direction:column;gap:16px}
+.dk-steps>[data-step]{box-sizing:border-box}
+.dk-steps.dk-one>[data-step]:not(.dk-current){display:none}
+.dk-steps.dk-one{min-height:calc(100dvh - 160px)}
+.dk-steps-head{font-size:13px;color:var(--dk-dim)}
+.dk-steps.dk-all .dk-steps-head{display:none}
+.dk-steps-nav{display:flex;gap:var(--dk-gap);justify-content:space-between;align-items:center;
+  padding:8px 0 calc(8px + var(--dk-safe-b));background:var(--dk-page)}
+.dk-steps.dk-one .dk-steps-nav{position:sticky;bottom:0;margin-top:auto;z-index:5}
+.dk-steps.dk-all .dk-steps-nav [data-dk=back]{display:none}
+.dk-steps-nav [data-dk=next]{margin-left:auto}
+/* short: Next in a rail at the right, low */
+html[data-form=short] .dk-steps.dk-one{min-height:0;padding-right:calc(var(--dk-target) + 112px)}
+html[data-form=short] .dk-steps.dk-one .dk-steps-nav{position:fixed;right:calc(8px + var(--dk-safe-r));bottom:calc(8px + var(--dk-safe-b));
+  top:auto;flex-direction:column-reverse;align-items:stretch;padding:8px;border-radius:12px;
+  box-shadow:0 2px 12px rgba(0,0,0,.18);width:120px}
+html[data-form=short] .dk-steps.dk-one .dk-steps-nav [data-dk=next]{margin-left:0}
+
+/* ---------------- the select mode and its bar */
+.dk-select-box{display:none;flex:none;width:var(--dk-target);height:var(--dk-target);margin:0;
+  align-items:center;justify-content:center;cursor:pointer}
+.dk-select-box input{width:24px;height:24px;margin:0;accent-color:var(--dk-accent);pointer-events:none}
+.dk-selecting .dk-select-box{display:inline-flex}
+.dk-selecting .dk-item{user-select:none;-webkit-user-select:none}
+.dk-item.dk-chosen{background:var(--dk-hl)}
+.dk-item{-webkit-touch-callout:none}
+.dk-actionbar{position:fixed;left:0;right:0;bottom:0;z-index:900;box-sizing:border-box;display:flex;flex-wrap:wrap;
+  align-items:center;gap:var(--dk-gap);padding:8px calc(12px + var(--dk-safe-r)) calc(8px + var(--dk-safe-b)) calc(12px + var(--dk-safe-l));
+  background:var(--dk-bg);border-top:1px solid var(--dk-rule);box-shadow:0 -4px 16px rgba(0,0,0,.12)}
+.dk-actionbar[hidden]{display:none}
+.dk-actionbar .dk-count{flex:1 1 auto;font-weight:600;min-width:6em}
+html[data-form=short] .dk-actionbar{left:auto;top:0;width:150px;flex-direction:column;flex-wrap:nowrap;align-items:stretch;
+  border-top:none;border-left:1px solid var(--dk-rule);padding-top:calc(8px + var(--dk-safe-t));overflow:auto}
+html[data-form=short] .dk-actionbar .dk-count{flex:none}
+html[data-form=medium] .dk-actionbar,html[data-form=wide] .dk-actionbar{left:50%;right:auto;transform:translateX(-50%);
+  bottom:calc(16px + var(--dk-safe-b));border-radius:14px;border:1px solid var(--dk-rule);max-width:calc(100vw - 32px)}
+
+/* ---------------- the bar above the keyboard */
+.dk-keybar{position:fixed;left:0;right:0;top:0;z-index:1100;box-sizing:border-box;display:flex;gap:var(--dk-gap);
+  align-items:center;padding:4px calc(8px + var(--dk-safe-r)) 4px calc(8px + var(--dk-safe-l));
+  overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none;
+  background:var(--dk-bg);border-top:1px solid var(--dk-rule);box-shadow:0 -2px 10px rgba(0,0,0,.12);
+  touch-action:pan-x}
+.dk-keybar[hidden]{display:none}
+.dk-keybar::-webkit-scrollbar{display:none}
+.dk-keybar .dk-btn{flex:none}
+.dk-keybar [data-dk=more]{margin-left:auto}
+
+/* ---------------- two panes: side by side on wide, one at a time elsewhere */
+.dk-panes{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.dk-panes-tabs{display:flex;gap:var(--dk-gap);padding:4px 0;flex:none}
+.dk-panes-tabs .dk-btn{flex:1}
+.dk-panes-tabs .dk-btn[aria-selected=true]{background:var(--dk-accent);color:var(--dk-accent-fg);border-color:var(--dk-accent)}
+.dk-panes-row{display:flex;flex:1 1 auto;min-height:0}
+.dk-panes-row>[data-pane]{flex:1 1 0;min-width:0;overflow:auto;-webkit-overflow-scrolling:touch;box-sizing:border-box}
+.dk-panes:not(.dk-two) .dk-panes-row>[data-pane]:not(.dk-shown){display:none}
+.dk-panes:not(.dk-two) .dk-divider{display:none}
+.dk-panes.dk-two .dk-panes-tabs{display:none}
+.dk-panes.dk-two .dk-panes-row>[data-pane=a]{flex:0 0 var(--dk-split,45%)}
+.dk-divider{flex:none;display:flex;flex-direction:column;justify-content:center;gap:var(--dk-gap);
+  width:var(--dk-target);background:var(--dk-page);border-inline:1px solid var(--dk-rule);cursor:col-resize;touch-action:none}
+.dk-divider .dk-btn{padding:0;border-radius:8px;cursor:pointer}
+
+/* ---------------- bars that fold: on short, while typing or reading down */
+html[data-form=short] [data-dk-fold]{transition:transform .18s ease}
+html[data-form=short][data-keyboard=up] [data-dk-fold]{display:none!important}
+html[data-form=short].dk-folded [data-dk-fold]{transform:translateY(-110%)}
+
+/* ---------------- progress drawn from the server's state */
+.dk-progress{display:flex;flex-direction:column;gap:4px}
+.dk-progress progress{width:100%;height:12px;accent-color:var(--dk-accent)}
+.dk-progress .dk-progress-line{font-size:14px}
+.dk-progress .dk-progress-note{font-size:13px;color:var(--dk-dim)}

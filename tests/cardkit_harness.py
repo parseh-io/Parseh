@@ -141,6 +141,8 @@ def serve_it(tmp, port, no_ffmpeg, tray):
     import analysisconfig                                          # noqa: E402
     import prefs
     prefs.STORE = str(tmp / "config" / "prefs.json")
+    import drafts  # the app mode's drafts kept on the server (lib/drafts.py, a0.7.1)
+    drafts.STORE = str(tmp / "config" / "drafts.json")
     analysisconfig.STORE = str(tmp / "config" / "analysis.json")
     # and the door that says who may reach Parseh (lib/network.py): into
     # the temporary tree too, so a suite can neither read the owner's own

@@ -171,6 +171,7 @@ import pathlock             # noqa: E402  one writer at a time per book and per 
 import storeguard           # noqa: E402  a damaged store is set aside, never written over (§2.29)
 import prefs                # noqa: E402  the reading place and the settings that follow a person
 import later                # noqa: E402  the chunks a person flagged to review later: the same file, its own door (a0.5.0)
+import drafts               # noqa: E402  drafts kept on the server as they are typed, in the app mode (a0.7.1, the device kit)
 import laterpage            # noqa: E402  /later/, the flags across every book and video
 import network              # noqa: E402  who may reach this Parseh, and on which port (§1.1, §3.3)
 import crosssite            # noqa: E402  and that only its own pages may write to it (§3.1)
@@ -556,6 +557,10 @@ STATIC_FILES = {"/lib/lmlikelihoodsettings.js", "/youtube/lib/asrreview.js", "/y
                 # keeping a thing on the phone, and saying when the computer
                 # cannot be reached (lib/keep.js, TO-DO §19.2, §19.5)
                 "/lib/keep.js",
+                # the device kit (a0.7.1, docs/app-ui.md "6. The kit, as built"): its
+                # sheet and script, which parseh.js and the studio's MODE_SCRIPT
+                # load in the app mode only
+                "/lib/devkit.css", "/lib/devkit.js",
                 # the mobile interface installed as an app: its icons
                 # (lib/icons/make.mjs drew them; /manifest.webmanifest names them)
                 "/lib/icons/parseh-192.png", "/lib/icons/parseh-512.png",
@@ -3756,6 +3761,47 @@ class Handler(SimpleHTTPRequestHandler):
             except (ValueError, OSError) as e:
                 return self.send_json({"ok": False, "error": str(e)}, 400)
             return self.send_json(out)
+        if path == "/__drafts" or path.startswith("/__drafts/"):
+            # DRAFTS KEPT ON THE SERVER AS THEY ARE TYPED (lib/drafts.py, the
+            # device kit's Devkit.draft): the app mode's only -- a device is
+            # left for a chatbot app and may be stopped meanwhile.  Every
+            # request here already carried the launch key (_app_refused).
+            # With the mode off there is no such door.
+            if not appmode.on():
+                return self._not_found()
+            key = urllib.parse.unquote(path[len("/__drafts/"):]) if path.startswith("/__drafts/") else ""
+            try:
+                if not key:
+                    if method != "GET":
+                        return self._method_not_allowed()
+                    return self.send_json({"ok": True, "now": time.time(), "drafts": drafts.keys()})
+                if method == "GET":
+                    return self.send_json({"ok": True, "now": time.time(), "draft": drafts.get(key)})
+                if method == "PUT":
+                    body = self._json_body()
+                    if "value" not in body:
+                        return self.send_json({"ok": False, "error": "what draft? {\"value\": ...}"}, 400)
+                    return self.send_json({"ok": True, "at": drafts.put(key, body["value"])})
+                if method == "DELETE":
+                    return self.send_json({"ok": True, "removed": drafts.drop(key)})
+            except ValueError as e:
+                return self.send_json({"ok": False, "error": str(e)}, 400)
+            except OSError as e:
+                return self.send_json({"ok": False, "error": str(e)}, 500)
+            return self._method_not_allowed()
+        if path in ("/m/__kit", "/m/__kit/"):
+            # THE DEVICE KIT'S PAGE OF SAMPLES (a0.7.1): internal, linked from no
+            # page, served in the app mode only and only where the file is --
+            # under tests/, which no release carries; the launcher opens it
+            sample = os.path.join(HERE, "tests", "devkit_samples.html")
+            if not appmode.on() or not os.path.isfile(sample):
+                return self._not_found()
+            if method != "GET":
+                return self._method_not_allowed()
+            if path != "/m/__kit/":
+                return self._redirect("/m/__kit/")
+            with open(sample, encoding="utf-8") as fh:
+                return self.send_html(fh.read())
         if path == "/__damaged/seen":
             # the hub's "I have read this" under a store that was set aside
             # (TO-DO §2.29): the names go into damaged-seen.json beside them;

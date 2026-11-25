@@ -5933,6 +5933,8 @@ sys.path.insert(0, os.path.join(os.getcwd(), "lib"))
 import network, offline, prefs
 config = sys.argv[1]
 prefs.STORE = os.path.join(config, "prefs.json")
+import drafts  # the app mode's drafts kept on the server (lib/drafts.py, a0.7.1)
+drafts.STORE = os.path.join(config, "drafts.json")
 import analysisconfig
 analysisconfig.STORE = os.path.join(config, "analysis.json")
 network.STORE = os.path.join(config, "network.json")

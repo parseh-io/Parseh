@@ -42,6 +42,8 @@ REAL = sys.argv[sys.argv.index("--real") + 1] if "--real" in sys.argv[1:] else "
 tmp = Path(tempfile.mkdtemp(prefix="parseh-analysis-door-test-"))
 network.STORE = str(tmp / "config" / "network.json")
 prefs.STORE = str(tmp / "config" / "prefs.json")
+import drafts  # the app mode's drafts kept on the server (lib/drafts.py, a0.7.1)
+drafts.STORE = str(tmp / "config" / "drafts.json")
 offline.DIGESTS = str(tmp / "config" / "digests.json")
 offline.WHERES = str(tmp / "config" / "wheres.json")
 prompts.STORE = str(tmp / "config" / "prompts.json")
