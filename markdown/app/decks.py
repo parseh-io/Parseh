@@ -1040,6 +1040,71 @@ def delete_deck(folder, slug):
         _to_trash(d)
 
 
+# ---------------------------------------------------------------- the bin (a0.7.1, 3C)
+# A deck deleted goes to DIR/.trash/<folder>--<slug>--<stamp>[-n]/ (_to_trash).  On a computer it is put back by
+# moving the folder; on a device nobody can, so the app mode's Settings offers "Put back" for TRASH_DAYS (the owner's
+# decision 8, docs/app-ui.md).  Nothing here erases: a deck older than that is merely no longer offered.
+TRASH_DAYS = 30
+TRASH_RE = re.compile(r"^([a-z]+)--([a-z0-9][a-z0-9-]*)--(\d{8}-\d{6})(?:-\d+)?$")
+
+
+def list_trash(days=TRASH_DAYS, now=None):
+    """The decks in the bin deleted within `days`, newest first:
+    [{name (the bin's folder), deck, folder, slug, lang, deleted (ISO), exercises, taken (the place is taken now)}]."""
+    now = now or datetime.now()
+    trash = DIR / ".trash"
+    out = []
+    try:
+        names = os.listdir(trash)
+    except OSError:
+        return out
+    for n in names:
+        m = TRASH_RE.match(n)
+        if not m or not (trash / n).is_dir():
+            continue
+        try:
+            when = datetime.strptime(m.group(3), "%Y%m%d-%H%M%S")
+        except ValueError:
+            continue
+        if now - when > timedelta(days=days):
+            continue
+        meta = _read_deck(trash / n)
+        if meta is None:
+            continue
+        L = languages.by_folder(m.group(1))
+        out.append({"name": n, "deck": meta["name"], "folder": m.group(1), "slug": m.group(2),
+                    "lang": L.code if L else "", "language": L.name if L else m.group(1),
+                    "deleted": when.isoformat(timespec="seconds"), "exercises": len(_item_ids(trash / n)),
+                    "taken": (DIR / m.group(1) / m.group(2)).exists()})
+    out.sort(key=lambda t: t["deleted"], reverse=True)
+    return out
+
+
+def restore_trash(name, days=TRASH_DAYS, now=None):
+    """Put a deck of the bin back where it was -> its summary.  Where its place is taken now (a deck made since with
+    the same name), it comes back under the next free slug (<slug>-2, -3 ...); its id is its own, so nothing that
+    points at it by id is lost.  NotFound for a name that is not one list_trash offers."""
+    offered = {t["name"]: t for t in list_trash(days, now)}
+    t = offered.get(name) if isinstance(name, str) else None
+    if t is None:
+        raise NotFound("that deck is not in the bin, or was deleted more than %d days ago" % days)
+    src = DIR / ".trash" / name
+    L = languages.by_folder(t["folder"])
+    if L is None:
+        raise DeckError("its language is not on this Parseh")
+    parent = DIR / L.folder
+    parent.mkdir(parents=True, exist_ok=True)
+    slug, n = t["slug"], 1
+    while (parent / slug).exists():
+        n += 1
+        slug = "%s-%d" % (t["slug"], n)
+    dest = parent / slug
+    shutil.move(str(src), str(dest))
+    synctouch.touch(dest)
+    meta = _read_deck(dest)
+    return _deck_summary(dest, meta, _clock())
+
+
 # ---------------------------------------------------------------- exercises
 
 def list_items(folder, slug):

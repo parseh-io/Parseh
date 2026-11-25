@@ -460,6 +460,21 @@ def api_deck_delete(h, folder, slug):
     h.send_json({"ok": True})
 
 
+def api_trash_list(h):
+    """The decks in the bin of the last 30 days (a0.7.1, 3C; the owner's decision 8): the app mode's Settings
+    offers Put back.  App mode only: with it off, 404 as before (a computer moves the folder)."""
+    if not _app():
+        return h.send_json({"ok": False, "error": "no such endpoint"}, 404)
+    h.send_json({"ok": True, "days": decks.TRASH_DAYS, "decks": decks.list_trash()})
+
+
+def api_trash_restore(h, name):
+    if not _app():
+        return h.send_json({"ok": False, "error": "no such endpoint"}, 404)
+    deck = decks.restore_trash(name)
+    h.send_json({"ok": True, "deck": deck})
+
+
 # ---------------------------------------------------------------- exercises
 
 def api_item_add(h, folder, slug):
@@ -892,6 +907,8 @@ ROUTES = [
     ("GET",    r"^/media/%s/%s/images/([A-Za-z0-9._-]+)$" % (F, S), serve_image),
     ("GET",    r"^/media/%s/%s/audio/([A-Za-z0-9._-]+)$" % (F, S), serve_audio),
     ("GET",    r"^/api/decks$",                               api_decks_list),
+    ("GET",    r"^/api/trash$",                               api_trash_list),
+    ("POST",   r"^/api/trash/([a-z]+--[a-z0-9][a-z0-9-]*--\d{8}-\d{6}(?:-\d+)?)/restore$", api_trash_restore),
     ("POST",   r"^/api/decks$",                               api_decks_create),
     ("GET",    r"^/api/decks/%s/%s$" % (F, S),                 api_deck_get),
     ("PATCH",  r"^/api/decks/%s/%s$" % (F, S),                 api_deck_update),
