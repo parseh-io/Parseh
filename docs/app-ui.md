@@ -1611,3 +1611,22 @@ Found while building the prototype (`proto-3c/` does each by hand):
    folder. (a) The same bin, and *Put back* for 30 days in Settings → What this device holds (4A's page). (b) The
    same bin, said, with no way back from the pages. **I recommend (a):** on a device nobody can move a folder, so a
    bin without a *Put back* is a delete.
+
+### Decided with the owner (2026-11-25)
+
+All eight were put to the owner with the recommendation above; he took every recommendation. They are rules now.
+
+1. **The form on a tablet sideways** is a large side sheet (about nine tenths of the width), the form and the
+   preview side by side, a strip of the deck visible; on a turn it becomes the full-screen sheet.
+2. **A range on touch** is both *Select between the first and the last ticked* in the select bar's *More* and a long
+   press on a second row in select mode, ticking everything between it and the last one tapped.
+3. **The preview on a tablet upright and the split** sits above the form, a third of the height at most, folding to
+   its title while typing.
+4. **Leaving a changed form**: back and × close it at once and keep the draft; the deck page shows "An exercise you
+   were writing" with *Continue* and *Discard*.
+5. **A deck on a tablet sideways** is two panes: the list, and the open exercise beside it with *Edit*.
+6. **The LaTeX drawing sheet** is offered on the device (keyboard bar's *More*): source and theme written, no picture
+   drawn; a partner draws it (4B) or it stays a frame that says it is not drawn yet.
+7. **The type picker** is grouped under five heads (Cards; Choose; Put in order; Match; A chain), *Paste* first.
+8. **A deck deleted on the device** goes to the same bin, and Settings → What this device holds offers *Put back* for
+   30 days.
