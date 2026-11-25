@@ -501,6 +501,12 @@ function madeReason(why) {
   }[why] || "the connection to Parseh failed before it arrived";
 }
 function madeSave(blob, name) {
+  // in the app, through the app's own save (lib/appbridge.js, ParsehApp.save): a WebView has no download bar
+  if (window.ParsehBridge && window.ParsehBridge.on() && window.ParsehBridge.app()) {
+    window.ParsehBridge.save(name, blob.type || "application/octet-stream", blob)
+      .catch(err => console.warn("save through the app failed:", err));
+    return;
+  }
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -4212,7 +4218,8 @@ function initIndex() {
   }
   function buildBadge(b) {
     if (!b || b.status === "none")
-      return `<span class="badge">no PDF yet</span>`;
+      // the app mode (a0.7.1): a device makes no PDF, so "not yet" would promise one
+      return document.documentElement.getAttribute("data-app") ? "" : `<span class="badge">no PDF yet</span>`;
     if (b.status === "error")
       return `<span class="badge err">build failed</span>`;
     const stale = b.stale ? `<span class="badge warn">source changed</span>` : "";
@@ -4534,6 +4541,11 @@ function initIndex() {
   });
 
   api("/api/status").then(s => {
+    // the app mode (a0.7.1): the server's own state (TeX, a path on the device) is not a reader's business
+    if (document.documentElement.getAttribute("data-app")) {
+      $("#statusline").textContent = `${s.docs} document${s.docs === 1 ? "" : "s"}`;
+      return;
+    }
     $("#statusline").textContent =
       `${s.docs} document${s.docs === 1 ? "" : "s"} · ` +
       `XeLaTeX ${s.xelatex ? "✓" : "✗ missing"} · Italian hyphenation ` +

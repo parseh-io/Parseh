@@ -32,7 +32,10 @@
 
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function put(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  // the app mode (a0.7.1, docs/app.md): the mobile pages only, parseh_mode not read
+  function inApp() { return !!document.documentElement.getAttribute('data-app'); }
   function now() {
+    if (inApp()) return 'mobile';
     var m = get(KEY);
     if (m !== 'browser' && m !== 'mobile') {
       var c = /(?:^|;\s*)parseh_mode=(browser|mobile)(?:;|$)/.exec(document.cookie || '');
@@ -44,7 +47,7 @@
   function apply() {
     var m = now();
     document.documentElement.setAttribute('data-mode', m);
-    if (!new RegExp('(?:^|;\\s*)' + KEY + '=' + m + '(?:;|$)').test(document.cookie || ''))
+    if (!inApp() && !new RegExp('(?:^|;\\s*)' + KEY + '=' + m + '(?:;|$)').test(document.cookie || ''))
       document.cookie = KEY + '=' + m + '; Path=/; SameSite=Lax; Max-Age=31536000';
     Array.prototype.forEach.call(document.querySelectorAll('[data-parseh-mode]'), function (b) {
       b.setAttribute('aria-pressed', String(b.dataset.parsehMode === m));
@@ -52,13 +55,13 @@
     if (m === 'mobile') appRegister();
   }
   function set(m) {
-    if (m !== 'browser' && m !== 'mobile') return;
+    if ((m !== 'browser' && m !== 'mobile') || inApp()) return;
     put(KEY, m);
     document.cookie = KEY + '=' + m + '; Path=/; SameSite=Lax; Max-Age=31536000';
     apply();
   }
   function appRegister() {
-    if (!('serviceWorker' in navigator) || !window.isSecureContext) return;
+    if (inApp() || !('serviceWorker' in navigator) || !window.isSecureContext) return;
     navigator.serviceWorker.register('/sw.js').catch(function () {});
   }
   /* the bar goes on the way down and comes back on the way up */

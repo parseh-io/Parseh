@@ -6,6 +6,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- the page zoom (lib/pagezoom.js): first of the scripts, which all ask the window its size -->
 <script src="/lib/pagezoom.js"></script>
+<!-- the app mode's page side: ParsehBridge, ParsehPage (lib/appbridge.js, a0.7.1) -->
+<script src="/lib/appbridge.js"></script>
 <script src="/lib/backupday.js" defer></script>
 {{MODE_SCRIPT}}
 <!-- the mobile interface installed as an app (docs/mobile.md): the manifest, the bars' colour -->
@@ -60,8 +62,9 @@
     exercise to copy it into a deck; or open a deck and use <b>Add exercise…</b>, the
     same form the studio editor uses.</p>
     <p data-layout="browser"><button type="button" class="btn primary" data-x="new-deck">+ New deck</button></p>
-    <p data-layout="mobile">A deck is made and filled in the browser interface &mdash; the switch
+    <p data-layout="mobile" class="app-not">A deck is made and filled in the browser interface &mdash; the switch
     is at the top of this page &mdash; and studied here.</p>
+    <p data-layout="mobile" class="app-only">No deck is here yet.</p>
   </div>
   <div id="decks-empty-lang" class="empty dk-empty" hidden>
     <p>No <span class="lang-name"></span> decks here.</p>

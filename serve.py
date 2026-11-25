@@ -126,6 +126,7 @@ for _p in (LIB, YT_LIB):
 # or undoes it from its backup; lib/updater.py imports nothing of Parseh's.
 import localhttp            # noqa: E402  this computer on plain http://localhost (a0.7.0)
 import appmode              # noqa: E402  started inside an app on a device (a0.7.1)
+import appframe             # noqa: E402  and the frame of its pages: mobile only, the far end named
 import inproc               # noqa: E402  and so every Python tool in this one process
 import updater              # noqa: E402  updating in place, from Settings (§13.16)
 if __name__ == "__main__" and not appmode.on():     # an app is updated by its store, never in place
@@ -556,6 +557,7 @@ STATIC_FILES = {"/lib/lmlikelihoodsettings.js", "/youtube/lib/asrreview.js", "/y
                 # keeping a thing on the phone, and saying when the computer
                 # cannot be reached (lib/keep.js, TO-DO §19.2, §19.5)
                 "/lib/keep.js",
+                "/lib/appbridge.js",   # the app mode's page side (a0.7.1): ParsehBridge, ParsehPage
                 # the mobile interface installed as an app: its icons
                 # (lib/icons/make.mjs drew them; /manifest.webmanifest names them)
                 "/lib/icons/parseh-192.png", "/lib/icons/parseh-512.png",
@@ -3067,6 +3069,9 @@ class Handler(SimpleHTTPRequestHandler):
         try:
             if appmode.on():
                 self.send_header("Set-Cookie", appmode.cookie_header())
+                # the paired computer's name, for the pages' words (lib/appframe.py)
+                for c in appframe.cookie_headers():
+                    self.send_header("Set-Cookie", c)
             elif self.headers is not None and self._cookie(appmode.APP_COOKIE):
                 self.send_header("Set-Cookie", appmode.cookie_clear())
         except Exception:                               # noqa: BLE001 -- a request line that never parsed
@@ -3446,6 +3451,23 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_json({"ok": False, "error": "method not allowed"}, 405)
 
     # ---- dispatch
+    def _app_frame(self):
+        """The app mode's gate (lib/appframe.py) -> True when it answered."""
+        path = urllib.parse.urlsplit(self.path).path
+        if path in ("/sw.js", "/manifest.webmanifest"):
+            # no service worker and no install in the app: a worker a WebView
+            # still has finds its script gone, and the browser drops it
+            self._not_found("not in the app")
+            return True
+        said = appframe.gate(path, self.headers.get("Sec-Fetch-Dest"))
+        if not said:
+            return False
+        if said[0] == "redirect":
+            self._redirect(said[1])
+        else:
+            self.send_html(appframe.absent_page(path), code=404)
+        return True
+
     def do_GET(self):
         self._dispatch("GET")
 
@@ -3522,6 +3544,13 @@ class Handler(SimpleHTTPRequestHandler):
                 traceback.print_exc()
                 self._act = None
         try:
+            # THE APP MODE'S FRAME (a0.7.1, lib/appframe.py): a page opened by
+            # address in the WebView is a mobile page or the guide; a browser
+            # page is sent to its mobile version, or answered "not on this
+            # device"; the keep layer's pages and the install door go to the
+            # hub.  Mode off: never anything.
+            if method in ("GET", "HEAD") and appmode.on() and self._app_frame():
+                return
             self._dispatch_request(method)
         finally:
             if self._act:

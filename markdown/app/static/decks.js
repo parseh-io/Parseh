@@ -505,7 +505,10 @@ function bindStop() {
    kept here the way parseh.js keeps it on every other page: stored,
    mirrored, drawn, and followed when another tab changes it. */
 const MODE_KEY = "parseh_mode";
+// the app mode (a0.7.1, docs/app.md): the mobile pages only, parseh_mode not read
+const inApp = () => !!document.documentElement.getAttribute("data-app");
 function modeNow() {
+  if (inApp()) return "mobile";
   let m = null;
   try { m = localStorage.getItem(MODE_KEY); } catch (e) { /* blocked */ }
   if (m !== "browser" && m !== "mobile") {
@@ -515,11 +518,13 @@ function modeNow() {
   return m;
 }
 const isMobile = () => document.documentElement.getAttribute("data-mode") === "mobile";
+// the app mode's words (lib/appbridge.js, ParsehBridge.words): null outside it
+const appWords = () => (window.ParsehBridge && window.ParsehBridge.on() ? window.ParsehBridge.words : null);
 function modeApply() {
   const m = modeNow();
   document.documentElement.setAttribute("data-mode", m);
   // the server's copy follows what this page found, as parseh.js has it
-  if (!new RegExp(`(?:^|;\\s*)${MODE_KEY}=${m}(?:;|$)`).test(document.cookie || ""))
+  if (!inApp() && !new RegExp(`(?:^|;\\s*)${MODE_KEY}=${m}(?:;|$)`).test(document.cookie || ""))
     document.cookie = `${MODE_KEY}=${m}; Path=/; SameSite=Lax; Max-Age=31536000`;
   $$("[data-parseh-mode]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.parsehMode === m)));
   if (m === "mobile") appRegister();
@@ -530,11 +535,11 @@ function modeApply() {
    these load it not, so it is registered here the same way.  Refused where
    the phone does not trust the certificate; the install page says so. */
 function appRegister() {
-  if (!("serviceWorker" in navigator) || !window.isSecureContext) return;
+  if (inApp() || !("serviceWorker" in navigator) || !window.isSecureContext) return;
   navigator.serviceWorker.register("/sw.js").catch(() => { /* see above */ });
 }
 function modeSet(m) {
-  if (m !== "browser" && m !== "mobile") return;
+  if ((m !== "browser" && m !== "mobile") || inApp()) return;
   try { localStorage.setItem(MODE_KEY, m); } catch (e) { /* the cookie still says it */ }
   document.cookie = `${MODE_KEY}=${m}; Path=/; SameSite=Lax; Max-Age=31536000`;
   modeApply();
@@ -832,7 +837,8 @@ function initDecks() {
     if (!total) {
       // said in each layout's terms: a phone has no page to add from
       const here = el("span", "", "Empty: add exercises from its page, or from a studio document.");
-      const phone = el("span", "", "Empty: exercises are added in the browser interface.");
+      const phone = el("span", "", appWords() ? "Empty: no exercises yet."
+                                              : "Empty: exercises are added in the browser interface.");
       here.dataset.layout = "browser";
       phone.dataset.layout = "mobile";
       study.append(here, phone);
@@ -1169,7 +1175,8 @@ function initDeck() {
     if (practise) practise.disabled = !items.length;
     const note = $("#deck-mobile-note");
     if (note) {
-      note.textContent = !c.total ? "This deck has no exercises yet: they are added in the browser interface."
+      note.textContent = !c.total ? (appWords() ? "This deck has no exercises yet."
+                                                : "This deck has no exercises yet: they are added in the browser interface.")
         : due ? "" : "Nothing is due now. Cramming leaves the scheduling as it is.";
       note.hidden = !note.textContent;
     }
@@ -1192,7 +1199,8 @@ function initDeck() {
     const mine = !!(out && checkout && checkout.out && checkout.id === out.id);
     const takeout = $("#btn-takeout"), giveback = $("#btn-giveback");
     if (takeout) {
-      takeout.hidden = !isMobile() || !!(checkout && checkout.out);
+      // the app mode (a0.7.1): no check-out -- the deck is on the device already
+      takeout.hidden = !isMobile() || !!appWords() || !!(checkout && checkout.out);
       takeout.disabled = false;
     }
     if (giveback) {
@@ -3043,7 +3051,7 @@ function initCram() {
     // the copy answered and holds nothing: an empty deck, not a short one
     if (!held) {
       sayInstead(stage, cannot, "This deck has no exercises.",
-        ["Exercises are added on the computer, in the browser interface."],
+        [appWords() ? "It has no exercises yet." : "Exercises are added on the computer, in the browser interface."],
         [["Back to the deck", back, true]]);
       return;
     }

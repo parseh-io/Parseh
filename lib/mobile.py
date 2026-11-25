@@ -54,6 +54,22 @@ import project                                               # noqa: E402  where
 APP_NAME = "Parseh"
 
 
+def _app():
+    """The app mode (lib/appmode.py, a0.7.1), asked guarded: no module, no app mode."""
+    try:
+        import appmode
+        return appmode.on()
+    except Exception:                                   # noqa: BLE001
+        return False
+
+
+def _arrive(what):
+    """In the app mode, an empty shelf says where its things come from: the partner, when there is one."""
+    import appframe
+    p = appframe.partner()
+    return "<p>%s on %s arrive here when the two sync.</p>" % (what, esc(p)) if p else ""
+
+
 def esc(s):
     return html.escape(s or "", quote=True)
 
@@ -886,7 +902,10 @@ def mode_switch():
     """The switch between the browser and the mobile interface, for a page's
     top bar: two buttons parseh.js wires (Parseh.mode), the one in force
     filled in.  Which one that is, the page learns from <html data-mode>
-    before it paints; aria-pressed here is only where it starts."""
+    before it paints; aria-pressed here is only where it starts.  Not in
+    the app mode (a0.7.1): a device shows the mobile pages only."""
+    if _app():
+        return ""
     return ('<span class="parseh-mode" role="group" aria-label="interface">'
             '<button type="button" data-parseh-mode="browser" aria-pressed="true" '
             'title="the browser interface: every page, with everything that edits">'
@@ -953,10 +972,16 @@ def book_card(b):
         "".join(tags))
     if not st.get("built"):
         # nothing to open: a phone does not build a book (docs/mobile.md)
+        note = ("Its reader has not been built yet: that is done in the browser interface, "
+                "from the book&rsquo;s card in the library.")
+        if _app():                                      # the far end named (lib/appframe.py)
+            import appframe
+            p = appframe.partner()
+            note = ("Its reader has not been built yet: a book is built on %s." % esc(p) if p else
+                    "Its reader has not been built yet: %s." % esc(appframe.cannot("build")))
         return ('<div class="m-book m-off" data-lang="%s">\n%s\n'
-                '  <div class="m-bnote">Its reader has not been built yet: that is done in '
-                'the browser interface, from the book&rsquo;s card in the library.</div>\n'
-                '</div>' % (esc(L.code), inner))
+                '  <div class="m-bnote">%s</div>\n'
+                '</div>' % (esc(L.code), inner, note))
     # data-subs: how many subparagraphs the reader has, which is what the
     # reading place it keeps (a subparagraph's index) is counted against.
     # data-place: how far the TOOLBOX says this book has been read (§4.9,
@@ -1225,9 +1250,8 @@ def _video_card(m):
   <div class="m-tags">%s</div>""" % (title, esc(m.get("channel") or ""), latin, "".join(tags))
     if not m["_segments"]:
         return ('<div class="m-book m-off" data-lang="%s">\n%s\n'
-                '  <div class="m-bnote">Nothing has been glossed in this video yet: '
-                'that is done in the browser interface.</div>\n</div>'
-                % (esc(L.code), inner))
+                '  <div class="m-bnote">Nothing has been glossed in this video yet%s.</div>\n</div>'
+                % (esc(L.code), inner, "" if _app() else ": that is done in the browser interface"))
     return ('<a class="m-book" href="/youtube/v/%s/" data-lang="%s">\n%s\n</a>'
             % (esc(vid), esc(L.code), inner))
 
@@ -1424,9 +1448,10 @@ def videos_page():
     chips = languages.chips_html(counts, cls="parseh-langs m-langs",
                                  selector=".m-book[data-lang], .m-lhead")
     if not chans:
-        out.append('<div class="m-empty"><p>No video is here yet.</p>'
-                   '<p>Videos are added in the browser interface &mdash; the switch is at '
-                   'the top of this page.</p></div>')
+        out.append('<div class="m-empty"><p>No video is here yet.</p>%s</div>' % (
+            _arrive("Videos") if _app() else
+            '<p>Videos are added in the browser interface &mdash; the switch is at '
+            'the top of this page.</p>'))
     return _videos_frame("Videos", "", "\n".join(out), "Videos", "/youtube/", chips, js=CHANNELS_JS)
 
 
@@ -1471,9 +1496,10 @@ def books_page():
     chips = languages.chips_html(counts, cls="parseh-langs m-langs",
                                  selector=".m-book[data-lang], .m-lhead")
     empty = "" if bs else (
-        '<div class="m-empty"><p>No book is on the shelf yet.</p>'
-        '<p>Books are added and built in the browser interface &mdash; the switch '
-        'is at the top of this page.</p></div>')
+        '<div class="m-empty"><p>No book is on the shelf yet.</p>%s</div>' % (
+            _arrive("Books") if _app() else
+            '<p>Books are added and built in the browser interface &mdash; the switch '
+            'is at the top of this page.</p>'))
     return """<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">

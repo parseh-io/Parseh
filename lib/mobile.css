@@ -966,3 +966,12 @@ html.m-player.pg-sheet[data-mode=mobile] body main{padding-bottom:calc(max(240px
 html.m-player[data-mode=mobile] .m-vfull{font-size:19px;line-height:1}
 html.m-player[data-mode=mobile] .m-vfull[aria-pressed=true]{background:var(--hl);
   border-color:var(--accent);color:var(--accent)}
+
+/* THE APP MODE (a0.7.1, docs/app.md, lib/appbridge.js): the mobile pages only, so no Browser | Mobile switch in
+   any bar; the app is installed already, so no install door; and no keep layer (lib/keep.js draws nothing there) */
+html[data-app] .parseh-mode,
+html[data-app] .m-appdoor,
+html[data-app] [data-parseh-install],
+html[data-app] :is(.kp-btn,.kp-pair,.kp-said){display:none!important}
+/* words for one side of the app mode (a0.7.1): .app-only in the app alone, .app-not everywhere else */
+html[data-app] .app-not,html:not([data-app]) .app-only{display:none!important}

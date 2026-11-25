@@ -1,0 +1,265 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/* THE APP MODE'S FRAME (a0.7.1, lane 2B; docs/app.md "The bridge", docs/mobile.md "In the app mode"), driven through
+   the launcher's harness (tests/applaunch.mjs), headless, with the seeded tree, in the four forms:
+
+     * the mode is fixed to mobile: a page told `parseh_mode=browser` (storage and cookie) still draws its mobile
+       layout, and no Browser | Mobile switch is drawn in any bar or in the ⚙ sheet (no Interface group);
+     * no install door, no service worker (one found is unregistered), no keep layer, no Anki;
+     * THE LINK WALK: every link drawn on every mobile page (and in its ⚙ sheet) is followed as the WebView would
+       open it; none may land on a browser layout -- a page that is not a mobile one, or the "not on this device"
+       page -- other than the guide's;
+     * no "the computer", "click", "hover", "browser interface", "press L" in what a page shows (its text, and the
+       titles and labels lib/explain.js puts one tap away), with no partner and with one;
+     * the server's gate: a browser page by address -> its mobile version, or "not on this device"; /m/install/,
+       /m/kept/, /m/offline/ -> the hub; /sw.js and the manifest absent;
+     * the bridge: back through ParsehPage reaches a pushed handler first; save() and an <a download> go through
+       the bridge's stand-in into the run's downloads/.
+
+     CHROME_BIN=… PARSEH_PYTHON=… deno run --allow-all tests/app_frame.mjs [--forms phone,tablet] [--no-partner] */
+import { startDevice } from './applaunch.mjs';
+
+const arg = (k, d) => { const i = Deno.args.indexOf(k); return i >= 0 ? Deno.args[i + 1] : d; };
+const FORMS4 = (arg('--forms', '') || 'phone,phone-sideways,tablet,tablet-sideways').split(',');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let passed = 0;
+const fails = [];
+const assert = (v, m) => { if (!v) { fails.push(m); console.log('  FAIL', m); } else { passed++; console.log('  ok', m); } };
+
+// the words a mobile page in the app mode never shows (decision 8, and "the far end named")
+const BAD = /\b(the computer|on a computer|needs the computer|browser interface|click(?:ed|ing|s)?|hover(?:ing|s)?|mouse|press [A-Z])\b/i;
+const ANKI = /\b(anki|\.?apkg)\b/i;
+
+function pagesOf(S) {
+  const EN = S.decks.en, FA = S.decks.fa;
+  const [docFa, docEn] = S.docs;
+  return ['/', '/m/books/', S.readers.fa, S.readers.en, '/m/videos/', `/youtube/v/${S.video}/`, '/exercises/',
+    `/exercises/deck/${EN.folder}/${EN.slug}/`, `/exercises/deck/${EN.folder}/${EN.slug}/study`,
+    `/exercises/deck/${FA.folder}/${FA.slug}/study`, '/studio/', `/studio/doc/${docFa.id}`,
+    `/studio/doc/${docEn.id}`, '/later/', '/licences/'];
+}
+
+/* What a page shows: the visible links (as the page would route them), the words in its text and in the titles,
+   labels and placeholders of what is drawn, and the marks of the frame. */
+async function look(page) {
+  return await page.evaluate(() => {
+    const vis = e => !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length) &&
+                     getComputedStyle(e).visibility !== 'hidden';
+    const links = [...document.querySelectorAll('a[href]')].filter(vis).map(a => {
+      const h = a.getAttribute('href');
+      let to = h;
+      try { if (window.Parseh && Parseh.mode) to = Parseh.mode.route(h); } catch (_) {}
+      return {text: (a.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 40), href: new URL(to, location.href).href};
+    });
+    const said = [];
+    for (const e of document.querySelectorAll('[title],[aria-label],[placeholder]')) {
+      if (!vis(e)) continue;
+      for (const k of ['title', 'aria-label', 'placeholder']) if (e.getAttribute(k)) said.push(e.getAttribute(k));
+    }
+    let regs = null;
+    return {
+      mode: document.documentElement.dataset.mode, app: document.documentElement.dataset.app,
+      switches: [...document.querySelectorAll('[data-parseh-mode]')].filter(vis).length,
+      install: [...document.querySelectorAll('.m-appdoor,[data-parseh-install],a[href^="/m/install"]')].filter(vis).length,
+      keep: [...document.querySelectorAll('.kp-btn,.kp-pair,.kp-sheet,[class*="kp-chip"],.m-takeout,.m-giveback')]
+        .filter(vis).map(e => e.className + ':' + e.textContent.trim().slice(0, 30)),
+      keepApp: !!(window.ParsehKeep && window.ParsehKeep.app),
+      interfaceRow: [...document.querySelectorAll('.pg-panel *, .pg-sheet *')].filter(vis)
+        .some(e => /^\s*Interface\s*$/.test(e.textContent) || /Browser or mobile/i.test(e.textContent)),
+      bridge: !!window.ParsehBridge && !!window.ParsehPage,
+      text: document.body.innerText, said, links, regs,
+    };
+  });
+}
+async function workers(page) {
+  return await page.evaluate(() => navigator.serviceWorker ? navigator.serviceWorker.getRegistrations().then(r => r.length) : -1);
+}
+async function openGear(page) {
+  const g = page.locator('[data-parseh-gear]').filter({visible: true}).first();
+  if (!(await g.count())) return false;
+  try { await g.tap({timeout: 4000}); await sleep(700); return true; } catch (_) { return false; }
+}
+function badLines(r) {
+  const out = [];
+  for (const line of r.text.split('\n')) if (BAD.test(line) || ANKI.test(line)) out.push(line.trim().slice(0, 140));
+  for (const s of r.said) if (BAD.test(s) || ANKI.test(s)) out.push('[title/label] ' + s.slice(0, 140));
+  return [...new Set(out)];
+}
+
+/* A LINK'S TARGET, as the WebView opens it (Sec-Fetch-Dest: document): where it lands, and whether that is a
+   browser layout.  A mobile page is one MOBILE_PAGES (lib/parseh.js) routes to itself, or a page of the mobile
+   interface's own (/m/...), or the guide; a file (not text/html) is not a layout at all. */
+async function landing(dev, page, url, mobilePaths) {
+  const r = await page.request.get(url, {headers: {'Sec-Fetch-Dest': 'document'}, maxRedirects: 5, timeout: 30000});
+  const type = r.headers()['content-type'] || '';
+  const final = new URL(r.url());
+  const body = type.includes('text/html') ? await r.text() : '';
+  if (!type.includes('text/html')) return {ok: true, why: 'a file (' + type.split(';')[0] + ')', final: final.pathname};
+  if (/data-app-absent/.test(body)) return {ok: false, why: '"not on this device"', final: final.pathname};
+  if (/^\/guide(\/|$)/.test(final.pathname)) return {ok: true, why: 'the guide', final: final.pathname};
+  if (r.status() >= 400) return {ok: false, why: 'HTTP ' + r.status(), final: final.pathname};
+  const mobile = mobilePaths.some(rx => new RegExp(rx).test(final.pathname)) || /^\/m\/(books|videos)\//.test(final.pathname);
+  return {ok: mobile, why: mobile ? 'a mobile page' : 'a browser layout', final: final.pathname};
+}
+
+const dev = await startDevice({tree: 'seeded', headless: true, limits: true, log: l => console.log('  · ' + l)});
+const S = dev.seeded;
+const PAGES = pagesOf(S);
+try {
+  // MOBILE_PAGES' own list, from the page: a path it routes to itself is a mobile page
+  await dev.open('/');
+  const mobilePaths = await dev.page.evaluate(() => Parseh.mode.pages
+    .filter(p => typeof p.to === 'string' && !/^\/m\/kept/.test(p.to)).map(p => p.match.source));
+
+  console.log('\n== the server\'s gate');
+  const get = (path, dest = 'document') => dev.page.request.get(dev.base + path,
+    {headers: dest ? {'Sec-Fetch-Dest': dest} : {}, maxRedirects: 0});
+  for (const [p, to] of [['/m/install/', '/'], ['/m/kept/', '/'], ['/m/offline/', '/'], ['/books/', '/m/books/'],
+                         ['/youtube/', '/m/videos/']]) {
+    const r = await get(p);
+    assert(r.status() === 302 && r.headers()['location'] === to, `${p} opened in the app goes to ${to} (${r.status()} ${r.headers()['location'] || ''})`);
+  }
+  for (const p of ['/settings/', '/settings/devices/', `${S.unbuilt}/`]) {
+    const r = await get(p);
+    const b = await r.text();
+    assert(r.status() === 404 && /data-app-absent/.test(b) && /Not on this device/.test(b),
+           `${p} opened in the app is the "not on this device" page (${r.status()})`);
+  }
+  const asFetch = await get('/settings/', 'empty');
+  assert(asFetch.status() === 200, '…but the same address fetched by a page (not opened as a page) is left alone');
+  for (const p of ['/sw.js', '/manifest.webmanifest']) assert((await get(p, '')).status() === 404, `${p} is absent in the app`);
+
+  for (const form of FORMS4) {
+    console.log(`\n== ${form}: every mobile page`);
+    const page = await dev.newPage(form);
+    // a page told the browser mode, both ways it can be told
+    await page.context().addCookies([{name: 'parseh_mode', value: 'browser', url: dev.base}]);
+    await page.addInitScript(() => { try { localStorage.setItem('parseh_mode', 'browser'); } catch (_) {} });
+    const allLinks = new Map();
+    for (const p of PAGES) {
+      await page.goto(dev.base + p, {timeout: 60000});
+      await page.waitForLoadState('load');
+      await sleep(1200);
+      let r = await look(page);
+      const where = `${form} ${p}`;
+      assert(r.app === 'android' && r.mode === 'mobile', `${where}: data-app, and the mobile layout though parseh_mode says browser (${r.mode})`);
+      assert(r.switches === 0, `${where}: no Browser | Mobile switch drawn (${r.switches})`);
+      assert(r.install === 0, `${where}: no install door`);
+      assert(r.keep.length === 0 && r.keepApp, `${where}: no keep layer (${r.keep.join(', ')})`);
+      assert(r.bridge, `${where}: ParsehBridge and ParsehPage are there`);
+      let bad = badLines(r);
+      const links = [...r.links];
+      if (await openGear(page)) {
+        const g = await look(page);
+        assert(!g.interfaceRow && g.switches === 0, `${where}: its ⚙ sheet has no Interface group and no switch`);
+        bad = [...new Set([...bad, ...badLines(g)])];
+        links.push(...g.links);
+      }
+      assert(bad.length === 0, `${where}: no computer, click, hover or Anki words` + (bad.length ? ':\n      ' + bad.join('\n      ') : ''));
+      for (const l of links) {
+        const u = new URL(l.href);
+        if (u.origin !== new URL(dev.base).origin) continue;
+        const key = u.pathname + u.search;
+        if (!allLinks.has(key)) allLinks.set(key, `${p} «${l.text}»`);
+      }
+    }
+    assert(await workers(page) === 0, `${form}: no service worker registered after ${PAGES.length} pages`);
+    console.log(`  -- the link walk: ${allLinks.size} distinct targets`);
+    const wrong = [];
+    for (const [key, from] of allLinks) {
+      const L = await landing(dev, page, dev.base + key, mobilePaths);
+      if (!L.ok) wrong.push(`${key} -> ${L.final}: ${L.why}  (from ${from})`);
+    }
+    assert(wrong.length === 0, `${form}: no link leads to a browser layout other than the guide` +
+           (wrong.length ? ':\n      ' + wrong.join('\n      ') : ''));
+    await page.context().close();
+  }
+
+  console.log('\n== a worker found is unregistered');
+  {
+    // a WebView that once ran the web app may carry a registration; in the app mode its script is absent (/sw.js
+    // 404 above), so one cannot be made here: the page is shown a registration it already has, and must drop it
+    const page = await dev.newPage('phone');
+    await page.addInitScript(() => {
+      window.__unregistered = 0;
+      const fake = {scope: location.origin + '/', unregister() { window.__unregistered++; return Promise.resolve(true); }};
+      navigator.serviceWorker.getRegistrations = () => Promise.resolve([fake]);
+    });
+    await page.goto(dev.base + '/m/books/');
+    await sleep(1500);
+    const n = await page.evaluate(() => window.__unregistered);
+    assert(n >= 1, `a registration found when an app page opens is unregistered (${n})`);
+    await page.context().close();
+  }
+
+  console.log('\n== the bridge: back, and save');
+  {
+    await dev.open('/exercises/');
+    await dev.open('/later/');
+    const took = await dev.page.evaluate(() => {
+      window.__took = [];
+      ParsehPage.pushBack(() => { window.__took.push('first'); return true; });
+      ParsehPage.pushBack(() => { window.__took.push('passes'); return false; });
+      return ParsehPage.backs();
+    });
+    const r1 = await dev.back();
+    const t1 = await dev.page.evaluate(() => window.__took.slice());
+    assert(took === 2 && /took it/.test(r1) && JSON.stringify(t1) === '["passes","first"]',
+           `back reaches the pushed handlers first, newest first, one passing it on (${r1}; ${t1})`);
+    const left = await dev.page.evaluate(() => ParsehPage.backs());
+    assert(left === 1, `the handler that took it is taken off; the one that passed stays (${left})`);
+    await dev.page.evaluate(() => ParsehPage.popBack());
+    const r2 = await dev.back();
+    await dev.page.waitForURL(u => new URL(u).pathname === '/exercises/', {timeout: 15000}).catch(() => {});
+    await dev.page.waitForLoadState('load');
+    assert(/history\.back/.test(r2) && new URL(dev.page.url()).pathname === '/exercises/',
+           `with nothing pushed the app goes back a page (${r2}, now ${new URL(dev.page.url()).pathname})`);
+
+    const before = dev.calls.length;
+    const res = await dev.page.evaluate(() => ParsehBridge.save('frame-test.txt', 'text/plain', 'hello from 2B'));
+    const saved = await Deno.readTextFile(dev.downloads + '/frame-test.txt').catch(() => '');
+    assert(res.how === 'app' && saved === 'hello from 2B' && dev.calls.slice(before).some(c => c.method === 'save'),
+           `ParsehBridge.save goes through ParsehApp.save into downloads/ (${JSON.stringify(res)})`);
+    await dev.page.evaluate(() => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(['a blob a page made'], {type: 'text/plain'}));
+      a.download = 'made-by-page.txt';
+      document.body.appendChild(a);
+      a.click();
+    });
+    let blob = '';
+    for (let i = 0; i < 20 && !blob; i++) { await sleep(250); blob = await Deno.readTextFile(dev.downloads + '/made-by-page.txt').catch(() => ''); }
+    assert(blob === 'a blob a page made', 'an <a download> of a blob: is caught and saved through the bridge');
+    const id = await dev.page.evaluate(() => [ParsehBridge.deviceId(), ParsehBridge.version()]);
+    assert(id[0] === dev.deviceId && id[1] === 'launcher', `deviceId() and version() are the app's (${id})`);
+  }
+} finally {
+  await dev.close();
+}
+
+if (!Deno.args.includes('--no-partner')) {
+  console.log('\n== with a paired computer: the far end named');
+  const dp = await startDevice({tree: 'seeded', headless: true, limits: true, partner: true, log: () => {}});
+  try {
+    await dp.pair();
+    const page = await dp.newPage('phone');
+    await page.goto(dp.base + '/');
+    const far = await page.evaluate(() => ParsehBridge.words.partner());
+    assert(far.length > 0, `the pages know the partner's name (${far})`);
+    for (const p of pagesOf(dp.seeded)) {
+      await page.goto(dp.base + p, {timeout: 60000});
+      await sleep(1000);
+      let r = await look(page);
+      let bad = badLines(r);
+      if (await openGear(page)) bad = [...new Set([...bad, ...badLines(await look(page))])];
+      assert(bad.length === 0, `with a partner, ${p}: no computer, click, hover or Anki words` + (bad.length ? ':\n      ' + bad.join('\n      ') : ''));
+    }
+    await page.goto(dp.base + '/m/books/');
+    const note = await page.evaluate(() => (document.querySelector('.m-off .m-bnote') || {}).textContent || '');
+    assert(note.includes(far), `an unbuilt book names the partner: "${note}"`);
+  } finally {
+    await dp.close();
+  }
+}
+
+console.log(`\n${passed} passed, ${fails.length} failed`);
+if (fails.length) Deno.exit(1);

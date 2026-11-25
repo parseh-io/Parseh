@@ -505,6 +505,17 @@ def build_pdf(doc_id, scale, size=texgen.DEFAULT_PRINT_SIZE, mono=False):
 # templating (deliberately tiny)
 # ----------------------------------------------------------------------
 
+def _mode_switch():
+    """The Browser | Mobile switch, or nothing in the app mode (a0.7.1: the mobile pages only)."""
+    try:
+        import appmode
+        if appmode.on():
+            return ""
+    except ImportError:
+        pass
+    return deckroutes.MODE_SWITCH
+
+
 def render_template(name, mapping):
     tpl = (TEMPLATES / name).read_text(encoding="utf-8")
     # THE MOBILE INTERFACE (docs/mobile.md, TO-DO §4.3).  The library and a
@@ -523,7 +534,7 @@ def render_template(name, mapping):
     # separate cache entry, per book; written under the studio's they are
     # fetched once for the whole shelf.
     mapping = dict(mapping, BASE=base(), MODE_SCRIPT=deckroutes.MODE_SCRIPT,
-                   MODE_SWITCH=deckroutes.MODE_SWITCH, APP_HEAD=deckroutes.APP_HEAD,
+                   MODE_SWITCH=_mode_switch(), APP_HEAD=deckroutes.APP_HEAD,
                    STUDIO=BASE)
     if name in ("doc.html", "edit.html"):
         mapping["SYNC_UNIT"] = "" if current_session() is not None else _sync_unit(mapping.get("DOC_ID"))

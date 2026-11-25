@@ -112,14 +112,16 @@ def notes_source_ok(prefix):
 # layouts and static/mobile.css shows one; decks.js keeps the switch.
 MODE_SCRIPT = (
     "<script>(function(){var m=null;"
+    # the app mode first (a0.7.1): the mobile pages only, parseh_mode not read
+    "var a=/(?:^|;\\s*)parseh_app=([a-z0-9][a-z0-9_-]*)(?:;|$)/.exec(document.cookie||'');"
+    "if(a)m='mobile';else{"
     "try{m=localStorage.getItem('parseh_mode')}catch(e){}"
     "if(m!=='browser'&&m!=='mobile'){"
     "var c=/(?:^|;\\s*)parseh_mode=(browser|mobile)(?:;|$)/.exec(document.cookie||'');"
-    "m=c?c[1]:'browser'}"
+    "m=c?c[1]:'browser'}}"
     "document.documentElement.setAttribute('data-mode',m);"
     # the app mode (lib/appmode.py, a0.7.1): the cookie the server sets on
     # every answer, on <html data-app> -- as lib/parseh.js puts it there
-    "var a=/(?:^|;\\s*)parseh_app=([a-z0-9][a-z0-9_-]*)(?:;|$)/.exec(document.cookie||'');"
     "if(a)document.documentElement.setAttribute('data-app',a[1])})();</script>")
 
 # The switch between the two, for the mobile layout's bar: the hub's own two
@@ -162,6 +164,15 @@ APP_HEAD = (
     '<meta name="apple-mobile-web-app-status-bar-style" content="default">')
 
 
+def _app():
+    """The app mode (lib/appmode.py, a0.7.1): no Browser | Mobile switch drawn."""
+    try:
+        import appmode
+        return appmode.on()
+    except ImportError:
+        return False
+
+
 def render_template(name, mapping):
     """templates/<name> with {{BASE}}, {{STUDIO}}, {{MODE_SCRIPT}},
     {{MODE_SWITCH}}, {{APP_HEAD}} and the mapping filled in.
@@ -171,7 +182,7 @@ def render_template(name, mapping):
     typed.  Values arrive escaped by the caller."""
     tpl = (TEMPLATES / name).read_text(encoding="utf-8")
     values = {"BASE": BASE, "STUDIO": STUDIO, "MODE_SCRIPT": MODE_SCRIPT,
-              "MODE_SWITCH": MODE_SWITCH, "APP_HEAD": APP_HEAD}
+              "MODE_SWITCH": "" if _app() else MODE_SWITCH, "APP_HEAD": APP_HEAD}
     values.update(mapping)
     return _PLACEHOLDER_RE.sub(lambda m: values.get(m.group(1), m.group(0)), tpl)
 

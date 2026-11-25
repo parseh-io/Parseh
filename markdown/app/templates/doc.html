@@ -6,6 +6,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- the page zoom (lib/pagezoom.js): first of the scripts, which all ask the window its size -->
 <script src="/lib/pagezoom.js"></script>
+<!-- the app mode's page side: ParsehBridge, ParsehPage (lib/appbridge.js, a0.7.1) -->
+<script src="/lib/appbridge.js"></script>
 {{MODE_SCRIPT}}
 <!-- the mobile interface installed as an app (docs/mobile.md) -->
 {{APP_HEAD}}
@@ -162,7 +164,9 @@
   <button class="btn ghost typo-toggle" id="btn-typo" type="button" aria-expanded="false"
           title="The text: sizes, width, spacing — in this page's settings">Aa</button>
   <button class="btn ghost" id="btn-print" title="Print the web rendering">Print</button>
-  <span class="typo-hint">click the target text to copy · hover it for its pronunciation · click an image, or ⚙ on a player, to lay it out</span>
+  <span class="typo-hint app-not">click the target text to copy · hover it for its pronunciation · click an image, or ⚙ on a player, to lay it out</span>
+  <!-- the app mode (a0.7.1): touch words (docs/app-ui.md, decision 8) -->
+  <span class="typo-hint app-only">tap the target text to copy · tap an image, or ⚙ on a player, to lay it out</span>
   <button class="btn ghost bars-toggle" id="btn-bars" type="button" aria-expanded="true"
           title="Put the bars away and give the whole window to the text">⌃ hide bars</button>
 </div>

@@ -445,3 +445,10 @@ html[data-mode=mobile] body[data-page=doc] article.sheet{padding:14px 16px 16vh;
 html[data-mode=mobile] body[data-page=doc] :is(.ex-option,.ex-item,.ex-blank,.ex-match-drop){
   min-height:48px}
 html[data-mode=mobile] body[data-page=doc] .ex-move{min-width:48px;min-height:48px}
+
+/* THE APP MODE (a0.7.1, docs/app.md, lib/appbridge.js): no Browser | Mobile switch, no install door, no keep layer */
+html[data-app] .parseh-mode,
+html[data-app] [data-parseh-install],
+html[data-app] :is(.kp-btn,.kp-pair,.kp-said,.m-takeout,.m-giveback){display:none!important}
+/* words for one side of the app mode (a0.7.1): .app-only in the app alone, .app-not everywhere else */
+html[data-app] .app-not,html:not([data-app]) .app-only{display:none!important}
