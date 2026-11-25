@@ -55,6 +55,8 @@ tmp = Path(tempfile.mkdtemp(prefix="parseh-backups-door-test-"))
 CFG = tmp / "config"
 network.STORE = str(CFG / "network.json")
 prefs.STORE = str(CFG / "prefs.json")
+import drafts  # the app mode's drafts kept on the server (lib/drafts.py, a0.7.1)
+drafts.STORE = str(CFG / "drafts.json")
 offline.DIGESTS = str(CFG / "digests.json")
 offline.WHERES = str(CFG / "wheres.json")
 prompts.STORE = str(CFG / "prompts.json")

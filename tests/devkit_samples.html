@@ -1,0 +1,250 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- THE DEVICE KIT'S PAGE OF SAMPLES (a0.7.1, docs/app-ui.md "6. The kit, as built").  Internal: under tests/, which
+     no release carries; served by serve.py at /m/__kit/ in the app mode only, and linked from no page.  The launcher
+     opens it (tests/applauncher/launch.mjs --open /m/__kit/), and tests/app_kit.mjs measures every piece on it. -->
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Device kit</title>
+<script>
+  // the theme as every page has it (lib/parseh.js does this on the real pages)
+  try { var t = localStorage.getItem('parseh_theme'); if (t && t !== 'auto') document.documentElement.setAttribute('data-theme', t); } catch (e) {}
+</script>
+<link rel="stylesheet" href="/lib/parseh.css">
+<link rel="stylesheet" href="/lib/devkit.css">
+<script src="/lib/devkit.js"></script>
+<style>
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;overflow-wrap:anywhere}
+  .top{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:8px;min-height:56px;box-sizing:border-box;
+    padding:4px calc(12px + env(safe-area-inset-right,0px)) 4px calc(16px + env(safe-area-inset-left,0px));
+    padding-top:calc(4px + env(safe-area-inset-top,0px));background:var(--card);border-bottom:1px solid var(--rule)}
+  html[data-form=short] .top{min-height:48px}
+  .top h1{flex:1;margin:0;font-size:18px}
+  .chip{font:13px/1.2 ui-monospace,monospace;padding:4px 8px;border-radius:8px;background:var(--hl)}
+  main{box-sizing:border-box;max-width:1100px;margin:0 auto;padding:8px calc(16px + env(safe-area-inset-right,0px)) 120px calc(16px + env(safe-area-inset-left,0px))}
+  section{background:var(--card);border:1px solid var(--rule);border-radius:12px;padding:12px 16px;margin:12px 0}
+  section h2{margin:0 0 4px;font-size:17px}
+  .fa{font-family:'Vazirmatn','Noto Naskh Arabic',system-ui,sans-serif}
+  p.note{margin:4px 0 10px;color:var(--dim);font-size:14px}
+  ul.list{list-style:none;margin:0;padding:0}
+  ul.list li{display:flex;align-items:center;gap:8px;min-height:56px;padding:0 8px;border-bottom:1px solid var(--rule)}
+  ul.list li:last-child{border-bottom:none}
+  ul.list li .name{flex:1}
+  .panes{height:min(60vh,520px);border:1px solid var(--rule);border-radius:10px}
+  .panes [data-pane]{padding:8px 12px}
+  .panes [data-pane] li{cursor:pointer}
+  .preview p{margin:0 0 10px}
+  #log{font:13px/1.4 ui-monospace,monospace;color:var(--dim);min-height:1.4em}
+  @media (min-width:960px){ .grid{display:grid;grid-template-columns:1fr 1fr;gap:0 16px} }
+</style>
+</head>
+<body>
+<header class="top" data-dk-fold>
+  <h1>Device kit <span class="fa" lang="fa" dir="rtl">· کیت دستگاه</span></h1>
+  <span class="chip" id="formchip" aria-live="polite"></span>
+</header>
+<main>
+  <div class="grid">
+  <section id="s-sheets">
+    <h2>Sheets and dialogs <span class="fa" lang="fa" dir="rtl">برگه‌ها و پرسش‌ها</span></h2>
+    <p class="note">One call: from the bottom on a phone upright, at the right everywhere else. Back closes it first.</p>
+    <div class="dk-row">
+      <button type="button" class="dk-btn dk-primary" id="open-sheet">Open a sheet</button>
+      <button type="button" class="dk-btn" id="ask-name">Ask a name</button>
+      <button type="button" class="dk-btn" id="ask-yes">Ask a question</button>
+    </div>
+  </section>
+
+  <section id="s-select">
+    <h2>Select <span class="fa" lang="fa" dir="rtl">گزینش</span></h2>
+    <p class="note">Hold an item, or tap Select. Then a tap adds or takes away; the bar says how many.</p>
+    <div class="dk-row"><button type="button" class="dk-btn" id="select-btn" aria-pressed="false">Select</button></div>
+    <ul class="list" id="decks">
+      <li data-item><span class="name">Greetings · Persian</span></li>
+      <li data-item><span class="name fa" lang="fa" dir="rtl">واژه‌های خانه</span></li>
+      <li data-item><span class="name">The past tense</span></li>
+      <li data-item><span class="name fa" lang="fa" dir="rtl">شعرهای حافظ، غزل یکم تا دهم</span></li>
+      <li data-item><span class="name">Numbers to a hundred</span></li>
+      <li data-item><span class="name">Kana, the first forty-six</span></li>
+    </ul>
+  </section>
+  </div>
+
+  <section id="s-steps">
+    <h2>Steps <span class="fa" lang="fa" dir="rtl">گام‌ها</span></h2>
+    <p class="note">One thing per screen on a phone; one page on a tablet when it fits. Next sits low.</p>
+    <div id="steps">
+      <div data-step data-title="A name">
+        <label>The document's name <input class="dk-field" id="step-name" dir="auto" placeholder="نام نوشته / a name"></label>
+      </div>
+      <div data-step data-title="Its language">
+        <p>Which language is it in?</p>
+        <div class="dk-row" role="radiogroup" aria-label="language">
+          <button type="button" class="dk-btn" role="radio" aria-checked="true">Persian · فارسی</button>
+          <button type="button" class="dk-btn" role="radio" aria-checked="false">Arabic · العربية</button>
+          <button type="button" class="dk-btn" role="radio" aria-checked="false">Japanese · 日本語</button>
+        </div>
+      </div>
+      <div data-step data-title="Check">
+        <p>Everything is ready. <span class="fa" lang="fa" dir="rtl">همه چیز آماده است.</span></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="s-keybar">
+    <h2>The bar above the keyboard <span class="fa" lang="fa" dir="rtl">نوار بالای صفحه‌کلید</span></h2>
+    <p class="note">Select some words, then tap a button: the selection is kept and wrapped.</p>
+    <textarea class="dk-field" id="kb" dir="auto" lang="fa" rows="5">[سلام]{tl} دوست من، امروز هوا خوب است.
+The weather is fine today.</textarea>
+    <p class="note" style="margin-top:10px">Enter here acts only when no IME is composing:</p>
+    <input class="dk-field" id="ime" lang="ja" placeholder="にほんご — type, then Enter">
+    <div id="log" aria-live="polite"></div>
+  </section>
+
+  <section id="s-panes">
+    <h2>Two panes <span class="fa" lang="fa" dir="rtl">دو پنجره</span></h2>
+    <p class="note">Side by side on a tablet held sideways; one at a time on anything narrower.</p>
+    <div class="panes" id="panes">
+      <div data-pane="a">
+        <ul class="list" id="chapters">
+          <li data-item>Chapter 1 · <span class="fa" lang="fa" dir="rtl">آغاز</span></li>
+          <li data-item>Chapter 2 · <span class="fa" lang="fa" dir="rtl">در بازار</span></li>
+          <li data-item>Chapter 3 · <span class="fa" lang="fa" dir="rtl">نامه‌ای از تهران</span></li>
+          <li data-item>Chapter 4 · <span class="fa" lang="fa" dir="rtl">سفر به شیراز</span></li>
+          <li data-item>Chapter 5 · <span class="fa" lang="fa" dir="rtl">باغ ارم</span></li>
+          <li data-item>Chapter 6 · <span class="fa" lang="fa" dir="rtl">بازگشت</span></li>
+        </ul>
+      </div>
+      <div data-pane="b" class="preview" id="preview"></div>
+    </div>
+  </section>
+
+  <div class="grid">
+  <section id="s-draft">
+    <h2>A draft kept on the server <span class="fa" lang="fa" dir="rtl">پیش‌نویس</span></h2>
+    <p class="note">Type, leave Parseh, come back: it is here, even if the system stopped Parseh meanwhile.</p>
+    <textarea class="dk-field" id="draft" dir="auto" placeholder="بنویسید… / write…"></textarea>
+    <div class="dk-row" style="margin-top:8px"><button type="button" class="dk-btn" id="draft-clear">Throw the draft away</button></div>
+  </section>
+
+  <section id="s-progress">
+    <h2>Long work <span class="fa" lang="fa" dir="rtl">کار بلند</span></h2>
+    <p class="note">The progress is the server's: it survives the background and a stop.</p>
+    <div class="dk-row"><button type="button" class="dk-btn dk-primary" id="task-start">Start a long task</button></div>
+    <div id="task"></div>
+  </section>
+  </div>
+</main>
+<script>
+(function () {
+  'use strict';
+  var K = window.Devkit, $ = function (s) { return document.querySelector(s); };
+  var kit = window.__kit = {};
+  function chip() { $('#formchip').textContent = K.form() + (K.keyboard() ? ' · keyboard ' + K.keyboard() : ''); }
+  chip();
+  document.addEventListener('devkit:form', chip);
+  document.addEventListener('devkit:keyboard', chip);
+  function log(t) { $('#log').textContent = t; }
+
+  // sheets and dialogs
+  $('#open-sheet').addEventListener('click', function () {
+    var c = document.createElement('div');
+    c.innerHTML = '<p class="fa" lang="fa" dir="rtl">این یک برگه است. با دکمهٔ بازگشت بسته می‌شود.</p>' +
+      '<p>This is a sheet. Back, the ×, or a tap outside closes it.</p>' +
+      '<label>A note <input class="dk-field" id="sheet-field" dir="auto"></label>' +
+      '<p style="height:40px"></p><ul class="list">' +
+      ['Ordinary', 'Bold', 'With a gloss', 'As a heading'].map(function (x) { return '<li><button type="button" class="dk-btn" style="width:100%">' + x + '</button></li>'; }).join('') + '</ul>';
+    kit.sheet = K.sheet({title: 'A sheet · برگه', content: c,
+      actions: [{label: 'Cancel', run: function (s) { s.close('cancel'); }}, {label: 'Save', primary: true, run: function (s) { s.close('save'); }}],
+      onClose: function (why) { log('sheet closed: ' + why); }});
+  });
+  $('#ask-name').addEventListener('click', function () {
+    K.dialog({title: 'A name · نام', field: {label: 'The new name', value: 'نامه‌ای از تهران', dir: 'auto'}, ok: 'Rename'})
+      .then(function (v) { log('dialog: ' + JSON.stringify(v)); });
+  });
+  $('#ask-yes').addEventListener('click', function () {
+    K.dialog({title: 'Delete two decks?', text: 'They go to the bin on this device.', ok: 'Delete'})
+      .then(function (v) { log('dialog: ' + JSON.stringify(v)); });
+  });
+
+  // select
+  kit.select = K.select($('#decks'), {button: $('#select-btn'),
+    actions: [{label: 'Move', run: function (items) { log('move ' + items.length); }},
+              {label: 'Delete', primary: true, run: function (items) { log('delete ' + items.length); }}]});
+
+  // steps, with the step reached kept as a draft
+  kit.steps = K.steps($('#steps'), {draft: 'kit:steps', onDone: function () { log('steps: done'); kit.steps.go(0); }});
+  K.draft('kit:steps-name', $('#step-name'));
+  $('#steps').addEventListener('click', function (e) {
+    var r = e.target.closest('[role=radio]');
+    if (!r) return;
+    r.parentNode.querySelectorAll('[role=radio]').forEach(function (b) { b.setAttribute('aria-checked', String(b === r)); });
+  });
+
+  // the bar above the keyboard
+  kit.keybar = K.keybar([$('#kb'), $('#draft'), $('#ime')], {
+    buttons: [{label: 'ZWNJ', title: 'a zero-width non-joiner', text: '‌'},
+              {label: '[ ]{tl}', title: 'wrap in a gloss', wrap: ['[', ']{tl}']},
+              {label: '==', title: 'mark the words', wrap: ['==', '==']},
+              {label: '«»', title: 'Persian quotes', wrap: ['«', '»']}],
+    more: [{label: '—', text: '—'}, {label: '…', text: '…'}, {label: '**bold**', wrap: ['**', '**']}, {label: '(  )', wrap: ['(', ')']}]});
+  $('#ime').addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter') return;
+    if (K.composing(e)) { log('Enter held back: an IME is composing'); return; }
+    e.preventDefault();
+    log('Enter acted on: ' + $('#ime').value);
+  });
+
+  // two panes: a list and its item
+  var texts = {
+    1: ['آغاز داستان در روستایی کوچک است.', 'The story begins in a small village.'],
+    2: ['در بازار همه چیز پیدا می‌شود.', 'In the bazaar everything can be found.'],
+    3: ['نامه‌ای از تهران رسید.', 'A letter arrived from Tehran.'],
+    4: ['سفر به شیراز سه روز طول کشید.', 'The journey to Shiraz took three days.'],
+    5: ['باغ ارم پر از گل سرخ بود.', 'The Eram garden was full of roses.'],
+    6: ['بازگشت آسان نبود.', 'The way back was not easy.']};
+  function showChapter(n) {
+    var t = texts[n], out = '';
+    for (var k = 0; k < 12; k++) out += '<p class="fa" lang="fa" dir="rtl">' + (k + 1) + '. ' + t[0] + '</p><p>' + (k + 1) + '. ' + t[1] + '</p>';
+    $('#preview').innerHTML = '<h3>Chapter ' + n + '</h3>' + out;
+  }
+  showChapter(1);
+  kit.panes = K.panes($('#panes'), {labels: ['Chapters', 'The chapter']});
+  $('#chapters').addEventListener('click', function (e) {
+    var li = e.target.closest('li'); if (!li) return;
+    showChapter(Array.prototype.indexOf.call(li.parentNode.children, li) + 1);
+    kit.panes.show('b');
+  });
+
+  // a draft kept on the server
+  kit.draft = K.draft('kit:draft', $('#draft'));
+  $('#draft-clear').addEventListener('click', function () { $('#draft').value = ''; kit.draft.clear(); });
+
+  // long work: a task whose state is the server's -- its start, on the server's clock, kept in the drafts' store
+  var LEN = 40;
+  function serverTask() {
+    return fetch('/__drafts/' + encodeURIComponent('kit:task-state'), {cache: 'no-store'}).then(function (r) { return r.json(); });
+  }
+  kit.progress = K.progress($('#task'), {key: 'kit:task', every: 1000, poll: function () {
+    return serverTask().then(function (j) {
+      if (!j.draft) return {state: 'failed', line: 'The task is gone.'};
+      var done = Math.min(LEN, j.now - j.draft.value.started);
+      return {state: done >= LEN ? 'done' : 'running', done: done, total: LEN,
+              line: done >= LEN ? 'Done.' : Math.round(done) + ' of ' + LEN + ' s'};
+    });
+  }});
+  $('#task-start').addEventListener('click', function () {
+    fetch('/__drafts', {cache: 'no-store'}).then(function (r) { return r.json(); }).then(function (j) {
+      return fetch('/__drafts/' + encodeURIComponent('kit:task-state'), {method: 'PUT', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({value: {started: j.now}})});
+    }).then(function () { kit.progress.track('kit:task-state'); });
+  });
+
+  // the page's own words stay in view across a turn
+  kit.anchor = K.anchor(document.scrollingElement);
+})();
+</script>
+</body>
+</html>

@@ -188,7 +188,7 @@ class TheStoresAreFound(unittest.TestCase):
         found = stores_of()
         for pair in [("prefs", "STORE"), ("network", "STORE"), ("prompts", "STORE"), ("offline", "DIGESTS"),
                      ("offline", "WHERES"), ("latexthemes", "STORE"), ("speechconfig", "CONFIG"),
-                     ("languages", "PERSONAL"), ("newlang", "PERSONAL")]:
+                     ("languages", "PERSONAL"), ("newlang", "PERSONAL"), ("drafts", "STORE")]:
             self.assertIn(pair, found, "%s.%s is a store the product keeps under config/ and the search did not find it" % pair)
 
 

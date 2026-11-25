@@ -309,6 +309,7 @@ class DataFormats(unittest.TestCase):
         import asrpending
         import speechconfig
         import backupdays
+        import drafts
         import configbackup
         import wholebackup
         got = version.formats()
@@ -340,7 +341,7 @@ class DataFormats(unittest.TestCase):
                 "parseh-analysis": analysisconfig.STORE_FORMAT,
                 "parseh-annot": making.ANNOT_FORMAT,
                 "parseh-config": configbackup.FORMAT, "parseh-everything": wholebackup.FORMAT,
-                "parseh-backups": backupdays.STORE_FORMAT}
+                "parseh-backups": backupdays.STORE_FORMAT, "parseh-drafts": drafts.STORE_FORMAT}
         self.assertEqual(set(held) - set(got), set(), "held here, with no row")
         self.assertEqual(set(got) - set(held), set(), "a row this test does not hold")
         for fmt, value in held.items():
@@ -396,7 +397,7 @@ class DataFormats(unittest.TestCase):
             "youtube/anki/": ("parseh-anki",),
             "config/": ("parseh-analysis", "parseh-prefs", "parseh-network", "parseh-languages", "parseh-digests",
                         "parseh-wheres", "parseh-updates", "parseh-latex", "parseh-prompts", "parseh-llm", "parseh-lm-likelihood", "parseh-speech",
-                        "parseh-backups"),
+                        "parseh-backups", "parseh-drafts"),
             "texmf/": ("parseh-texmf",),
             "dict/": ("parseh-dictionary",),
             "corpus/": ("parseh-corpus",),

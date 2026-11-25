@@ -122,7 +122,12 @@ MODE_SCRIPT = (
     "document.documentElement.setAttribute('data-mode',m);"
     # the app mode (lib/appmode.py, a0.7.1): the cookie the server sets on
     # every answer, on <html data-app> -- as lib/parseh.js puts it there
-    "if(a)document.documentElement.setAttribute('data-app',a[1])})();</script>")
+    # and in the app mode the device kit (lib/devkit.js, docs/app-ui.md "6. The
+    # kit, as built"), written where the parser is so the form is on <html
+    # data-form> before the first paint; with the mode off nothing is asked for
+    "if(a){document.documentElement.setAttribute('data-app',a[1]);"
+    "if(document.readyState==='loading')document.write('<link rel=\"stylesheet\" href=\"/lib/devkit.css\">"
+    "<script src=\"/lib/devkit.js\"><\\/script>')}})();</script>")
 
 # The switch between the two, for the mobile layout's bar: the hub's own two
 # buttons (lib/mobile.py's mode_switch writes the same markup, and

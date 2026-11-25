@@ -63,6 +63,8 @@ offline.WHERES = str(tmp / "config" / "wheres.json")
 import analysisconfig                                          # noqa: E402
 import prefs    # and the owner's preferences (lib/prefs.py): a page a suite
 prefs.STORE = str(tmp / "config" / "prefs.json")   # drives may save one
+import drafts  # the app mode's drafts kept on the server (lib/drafts.py, a0.7.1)
+drafts.STORE = str(tmp / "config" / "drafts.json")
 analysisconfig.STORE = str(tmp / "config" / "analysis.json")   # drives may save one
 import languages, newlang, speechconfig    # the languages added on this machine (newlang keeps a copy of the
 languages.PERSONAL = newlang.PERSONAL = str(tmp / "config" / "languages.json")   # path) and the speech settings

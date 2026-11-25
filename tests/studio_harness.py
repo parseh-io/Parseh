@@ -82,6 +82,8 @@ if PICTOGRAMS:
                             pictures=None if PICTOGRAMS != "partial" else 12)
 network.STORE = str(tmp / "config" / "network.json")
 prefs.STORE = str(tmp / "config" / "prefs.json")
+import drafts  # the app mode's drafts kept on the server (lib/drafts.py, a0.7.1)
+drafts.STORE = str(tmp / "config" / "drafts.json")
 analysisconfig.STORE = str(tmp / "config" / "analysis.json")
 # and the LaTeX drawings' themes, their drawings and their packages
 import latexthemes, latexdraw, texpackages
