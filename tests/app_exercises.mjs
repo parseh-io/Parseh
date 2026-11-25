@@ -458,9 +458,9 @@ async function bin() {
 async function everyType() {
   console.log('\nevery type opens in the form');
   await openDeck();
-  const types = await p.evaluate(() => { document.querySelector('#ad-add').click(); return new Promise(r => setTimeout(() => {
-    const t = [...document.querySelectorAll('.exa-tile[data-type]')].map(b => b.dataset.type); history.back(); r(t); }, 500)); });
-  await sleep(400);
+  await tap('#ad-add'); await waitFor(() => document.querySelector('.exa-pickersheet.dk-in'));
+  const types = await p.evaluate(() => [...document.querySelectorAll('.exa-tile[data-type]')].map(b => b.dataset.type));
+  await dev.back(); await sleep(400);
   while (await p.$('.dk-sheet.dk-in')) { await dev.back(); await sleep(250); }
   const bad = [];
   for (const t of types) {

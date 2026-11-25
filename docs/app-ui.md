@@ -1316,7 +1316,7 @@ Asked one by one.
 
 ## The exercise form and the deck pages (3C)
 
-*Design for the owner's agreement (2026-11-25); nothing of it is built.* How a person with only a phone or a tablet
+*Designed and agreed with the owner (2026-11-25); built in a0.7.1 (see "As built" at the end of this section).* How a person with only a phone or a tablet
 keeps a deck: renames it, sets its options, deletes it; lists, opens, edits, moves, copies and deletes its exercises;
 and writes a new exercise of any type in the form, with pictures, recordings made with the microphone, and
 pictograms. App mode only: with it off the deck page is a0.7.0's (a reader that crams, in the phone's browser on a
@@ -1630,3 +1630,48 @@ All eight were put to the owner with the recommendation above; he took every rec
 7. **The type picker** is grouped under five heads (Cards; Choose; Put in order; Match; A chain), *Paste* first.
 8. **A deck deleted on the device** goes to the same bin, and Settings → What this device holds offers *Put back* for
    30 days.
+
+### As built (a0.7.1, 3C)
+
+* **Files.** The deck page on the device: `markdown/app/static/appdeck.js` and `appdeck.css`, asked for by
+  `templates/deck.html`'s own loader only when `<html data-app>` is set; `static/decks.js` hands its helpers out as
+  `window.ParsehDecks` in the app mode only (it keeps its names inside its own function) and starts `AppDeck`
+  instead of `initDeck`. The form: `static/exform.js`'s app mode (`exApp()`, `exAppPicker`, `exAppPaste`,
+  `exAppMount`, `exAppDress`, `exAppTiles`, `exAppLatexNote`, `exAppWords`), hooks in `openExerciseForm`
+  (`appSlot`, the close hook, the field remembered) and in `buildChainSteps` (⋯ as a sheet, select mode on the
+  steps). With the app mode off none of it runs: the computer's page and form are a0.7.0's.
+* **The kit** (`lib/devkit.js`, `.css`): `sheet({size: 'full', head: [...]})` (the full sheet; nine tenths of the
+  width on `wide`; the keyboard taken off once, `--dk-kb-over` being only the share lying over the window);
+  `panes(…, {stacked: true, tabs: false})` (b above a on `medium`, a third of the height, folded to its
+  `[data-pane-title]` while typing); `select(…, {more, range})` with `range()`, `tick(keep, off)`, `more()`, and a
+  hold on a second row in the mode ticking the range; `Devkit.record({title, key, onState})`; `Devkit.slot(kind, …)`;
+  `Devkit.pickFile(accept, {capture})` (`ParsehBridge.pickFile` gained a third argument, `{capture}`, passed on to
+  the app); `keepInView` scrolls a sheet's own body; `keybar(…).add(field)`, `onFocus`, `remove()`. Two fixes found
+  on the way: only the newest sheet holds the focus (two full sheets took it from each other without end), and the
+  bar above the keyboard never covers a sheet's foot when no on-screen keyboard is up (a hardware keyboard).
+  `tests/applaunch.mjs` starts Chromium with `--use-fake-device-for-media-stream`.
+* **The bin** (decision 8): `GET /exercises/api/trash` (the decks deleted in the last 30 days) and
+  `POST /exercises/api/trash/<name>/restore` (back where it was, or beside a deck that took its place,
+  `<slug>-2`), app mode only (404 off); `decks.list_trash`, `decks.restore_trash`. **4A's "What this device holds"
+  page is not built yet**, so *Recently deleted decks* with *Put back* is a card in 3A's existing *What this device
+  holds* section of Settings (`lib/appsettings.js`, `drawBin`); 4A takes it over.
+* **3B's flow** takes `?way=doc&deck=<folder>/<slug>` (the deck's ⋯ → *Copy exercises from a document…*).
+* **Tests.** `tests/app_exercises.mjs` (by touch in the five forms; `EX_SHOTS=<dir>` photographs the screens with an
+  index; a broken draft and a missing range are caught), `tests/test_decktrash.py`; `tests/app_kit.mjs` gained 3C's
+  additions (`KIT_3C=only`), with three broken kits caught (the keyboard counted twice, the field kept in view by
+  the window only, no range). The built screens: `.claude/a071-build/built-3c/index.html`.
+* **Moved against the design.** The form's fields are the computer form's own, dressed for a finger (a select of up
+  to five choices becomes tiles, *Text appearance* an *Aa* sheet, the ⇤ RTL buttons gone, every button 48 px), not
+  regrouped into *The word* / *The meaning* / *Pictures and recordings*: the flashcard keeps today's order. A
+  follow-up's ticks and bulk moves are the kit's select mode on the steps (*Move up*, *Move down*, *Delete*); the
+  grip shows only for a mouse. *Ctrl+S saves and stays* is not built (a new exercise saved and left open would be
+  added twice); Ctrl+Enter saves and closes, Escape is back, `/` is the search. The deck page's top bar does not fold
+  while reading down on a phone sideways (the list scrolls in its pane, not the window). The LaTeX, maths and
+  pictogram sheets are today's overlays over the big sheet; each takes its place in the back order while open.
+  Editing one side of a linked pair asks in a kit sheet; a step's edit opens a second big sheet whose head says
+  "Step n · …".
+* **Open.** The drafts of a step's own form are the chain's (a step being edited when the app is killed comes back
+  as the chain's draft, without that step's last changes); a sync that changed an exercise during a kill is not yet
+  said on reopening ("yours is kept as a draft"); the photo is kept at full size; *Take a photo* passes `capture`
+  to `ParsehApp.pickFile` for the Android brief to honour; the rendered exercise's own chips stay ~20 px (studying
+  is as it was).
