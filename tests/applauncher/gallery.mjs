@@ -3,13 +3,13 @@
    per form, under a device's limits, over the launcher's seeded sample shelf -- what every design of a0.7.1 is
    measured against.  Internal: under tests/, never shipped.
 
-     CHROME_BIN=… PARSEH_PYTHON=… deno run --allow-all tests/app_gallery.mjs [--out <dir>] [--only a,b] [--forms f,g]
+     CHROME_BIN=… PARSEH_PYTHON=… deno run --allow-all tests/applauncher/gallery.mjs [--out <dir>] [--only a,b] [--forms f,g]
 
    Writes <dir>/<page>--<form>.png (what the screen shows), <dir>/full/<page>--<form>.png (the whole page), and
    <dir>/index.html, a grid to look at (a row per page, a column per form) with what was measured of each: the
    address it ended on, its title, a page error, a sideways scroll, a target under 48 px.  The default <dir> is
    .claude/a071-build/gallery-before/ under the checkout. */
-import { startDevice, FORMS, settle, ROOT } from './applaunch.mjs';
+import { startDevice, FORMS, settle, ROOT } from '../applaunch.mjs';
 
 const arg = (name, dflt) => { const i = Deno.args.indexOf(name); return i >= 0 ? Deno.args[i + 1] : dflt; };
 const OUT = arg('--out', ROOT + '/.claude/a071-build/gallery-before');
@@ -147,7 +147,7 @@ thead th{position:sticky;top:0;background:var(--paper);z-index:1}
 img{display:block;border:1px solid var(--line)}.n{font-size:12px;max-width:400px}.bad{color:var(--bad)}
 </style></head><body>
 <h1>Before: today's mobile pages on a device</h1>
-<p>Made ${esc(new Date().toISOString())} by <code>tests/app_gallery.mjs</code>: the launcher's seeded shelf, a device's
+<p>Made ${esc(new Date().toISOString())} by <code>tests/applauncher/gallery.mjs</code>: the launcher's seeded shelf, a device's
 limits on, touch emulated (an Android WebView's user agent), the app-mode switch set (ignored until lane 1A is merged).
 A picture is what the screen shows; a click opens the whole page. "Targets under 48 px" counts links, buttons and fields
 drawn on the first screen that are less than 48 px wide or high.</p>

@@ -249,7 +249,28 @@ def post(scheme, port, route, body="{}", key=""):
         c.close()
 
 
+def orphan_watch():
+    """APPDEV_PARENT=<pid>: this server ends when the launcher that started it is gone, however it went (a launcher
+    killed outright cannot stop its children)."""
+    parent = os.environ.get("APPDEV_PARENT")
+    if not parent:
+        return
+    import threading
+    import time
+
+    def watch():
+        while True:
+            try:
+                os.kill(int(parent), 0)
+            except (OSError, ValueError):
+                os._exit(0)
+            time.sleep(1)
+    threading.Thread(target=watch, daemon=True).start()
+
+
 if __name__ == "__main__":
+    if sys.argv[1:2] in (["serve"], ["partner"]):
+        orphan_watch()
     if len(sys.argv) == 4 and sys.argv[1] == "build":
         os.chdir(str(REPO))
         build(sys.argv[2], sys.argv[3])

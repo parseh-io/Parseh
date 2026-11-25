@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* THE APP LAUNCHER'S HARNESS (docs/app.md, "How to run the launcher"): a device -- Parseh as the Android app will
    start it -- in a tree of its own, and a Chromium page emulating the device in front of it.  Internal: under tests/,
-   which no release carries, and reachable from no Parseh page.  tests/applauncher.mjs is the owner's window onto it
+   which no release carries, and reachable from no Parseh page.  tests/applauncher/launch.mjs is the owner's window onto it
    (headed, with a panel); the suites import this module and use it headless, so what the owner looks at and what
    the tests measure are one setup.
 
@@ -82,7 +82,7 @@ class Server {
   }
   async start() {
     this.log = await Deno.open(this.logPath, {write: true, create: true, append: true});
-    this.proc = new Deno.Command(PY, {args: this.args, cwd: ROOT, env: this.env, stdout: 'piped', stderr: 'piped'})
+    this.proc = new Deno.Command(PY, {args: this.args, cwd: ROOT, env: {...this.env, APPDEV_PARENT: String(Deno.pid)}, stdout: 'piped', stderr: 'piped'})
       .spawn();
     for (const s of [this.proc.stdout, this.proc.stderr])
       (async () => { for await (const c of s) { try { await this.log.write(c); } catch (_) {} } })();
@@ -201,7 +201,9 @@ export async function startDevice(opts = {}) {
   // the browser
   dev.ownBrowser = !o.browser;
   dev.browser = o.browser || await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'),
-    headless: o.headless, args: o.headless ? [] : ['--window-position=40,40']});
+    headless: o.headless, args: o.headless ? [] : ['--window-position=40,40'],
+    // the launcher stops everything itself on Ctrl-C (Playwright's own handler would exit at once, leaving the servers)
+    handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false});
   const bridge = await Deno.readTextFile(ROOT + '/tests/app_bridge.js');
 
   /* A CONTEXT EMULATING ONE FORM, the key cookie in before the first page, as the app puts it into its WebView. */

@@ -41,13 +41,16 @@ The launcher is internal: it lives under `tests/`, which no release carries, and
 for whoever works on the app mode, to see what a device shows, check that it works, and judge it as an interface,
 before the app exists.
 
+The launcher and the gallery live in `tests/applauncher/`, out of the loop that runs every `tests/*.mjs` at a
+release (neither is a suite: one waits for a person, the other takes an hour); `tests/app_launcher.mjs` is the suite.
+
 It needs what the browser suites need: Deno, a Chromium (`CHROME_BIN`) and the Python that runs Parseh
 (`PARSEH_PYTHON`), from the root of a checkout:
 
 ```bash
 export CHROME_BIN=/path/to/chromium
 export PARSEH_PYTHON=/path/to/python3
-deno run --allow-all tests/applauncher.mjs
+deno run --allow-all tests/applauncher/launch.mjs
 ```
 
 That starts a **device**: Parseh's server in the app mode (the four variables above, a random key, an identity the
@@ -72,9 +75,9 @@ The choices:
 | `--headless` | no window: the panel's address is printed, to open in any browser |
 
 ```bash
-deno run --allow-all tests/applauncher.mjs --form tablet-sideways --tree empty
-deno run --allow-all tests/applauncher.mjs --partner --pair
-deno run --allow-all tests/applauncher.mjs --tree copy:/path/to/a/parseh --keep --run ~/.cache/parseh-tests-tmp/applauncher/mine
+deno run --allow-all tests/applauncher/launch.mjs --form tablet-sideways --tree empty
+deno run --allow-all tests/applauncher/launch.mjs --partner --pair
+deno run --allow-all tests/applauncher/launch.mjs --tree copy:/path/to/a/parseh --keep --run ~/.cache/parseh-tests-tmp/applauncher/mine
 ```
 
 ### A device's limits
@@ -131,7 +134,7 @@ On the phone the pages come over plain HTTP from another address, so its browser
 ### The before gallery
 
 ```bash
-deno run --allow-all tests/app_gallery.mjs --out .claude/a071-build/gallery-before
+deno run --allow-all tests/applauncher/gallery.mjs --out .claude/a071-build/gallery-before
 ```
 
 Today's mobile pages (the hub, the shelf, readers, the videos, the player, the decks, studying, the studio's library,

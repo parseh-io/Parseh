@@ -4,7 +4,7 @@
    beside it that does what Android does to a page.  Internal: under tests/, which no release carries, and reachable
    from no Parseh page.  The machinery is tests/applaunch.mjs, which the suites use headless.
 
-     deno run --allow-all tests/applauncher.mjs [options]
+     deno run --allow-all tests/applauncher/launch.mjs [options]
 
      --form F        phone | phone-sideways | tablet | tablet-sideways | split        (phone)
      --tree T        empty | seeded | copy:<path>  (a copy, always)                    (seeded)
@@ -18,7 +18,7 @@
      --headless      no window (a quick look: the panel's address is printed)
 
    Ctrl-C (or closing the device's window) stops everything; the run's folder is removed unless --keep. */
-import { startDevice, FORMS, PY, ROOT, freePort } from './applaunch.mjs';
+import { startDevice, FORMS, PY, ROOT, freePort } from '../applaunch.mjs';
 
 const A = Deno.args;
 const has = n => A.includes(n);
