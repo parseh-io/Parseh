@@ -37,7 +37,7 @@ const PAGES = [
   ['reader-fa', S.readers.fa, 'a Persian book\'s reader (right to left)'],
   ['reader-en', S.readers.en, 'an English book\'s reader, narrated'],
   ['reader-gear', S.readers.fa, 'the reader with its ⚙ sheet open', gear],
-  ['reader-contents', S.readers.en, 'the reader\'s contents open', p => tap(p, '#m-toc, [data-m-toc], .m-toc-btn, button[aria-label*="ontents"]')],
+  ['reader-contents', S.readers.en, 'the reader\'s contents open', p => tap(p, '#toc')],
   ['videos', '/m/videos/', 'the videos'],
   ['player', `/youtube/v/${S.video}/`, 'a video\'s player'],
   ['player-gear', `/youtube/v/${S.video}/`, 'the player with its ⚙ sheet open', gear],
@@ -59,7 +59,11 @@ const PAGES = [
 const forms = Object.keys(FORMS).filter(f => !ONLY_FORMS.length || ONLY_FORMS.includes(f));
 
 await Deno.mkdir(OUT + '/full', {recursive: true});
-const results = {};
+// a run narrowed by --only or --forms adds to the gallery already there rather than replacing it
+let results = {};
+if (ONLY.length || ONLY_FORMS.length) {
+  try { results = JSON.parse(await Deno.readTextFile(OUT + '/results.json')).pages || {}; } catch (_) {}
+}
 try {
   for (const form of forms) {
     console.log('\n== ' + FORMS[form].label);
@@ -108,6 +112,7 @@ try {
 
 function esc(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c])); }
 function indexHtml(results, limits) {
+  const forms = Object.keys(FORMS);
   const head = forms.map(f => `<th>${esc(FORMS[f].label)}<br><small>${FORMS[f].w}×${FORMS[f].h} @${FORMS[f].dsf}</small></th>`).join('');
   const rows = Object.entries(results).map(([name, byForm]) => {
     const first = Object.values(byForm)[0] || {};
