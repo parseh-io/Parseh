@@ -1838,8 +1838,12 @@ def _unpack(z, files, dirs, tree):
                 out.write(chunk)
 
 
-def install(data, replace=False, root=ROOT):
+def install(data, replace=False, root=ROOT, as_name=None):
     """Put a bundle into the toolbox, or refuse.
+
+    `as_name` (a0.7.1, the app's "Keep both"): install the bundle under that
+    name instead of its own -- a book of its own beside the one already here,
+    never a replace; refused when that name is taken too.
 
     -> {ok, kind, language, gloss, audio, name, folder, dir, files, bytes,
         dropped, replaced, kept, notes}
@@ -1862,6 +1866,14 @@ def install(data, replace=False, root=ROOT):
         raise BundleError(what["problems"][0])
     kind, name, folder, mode = (what["kind"], what["name"], what["folder"],
                                 what["audio"])
+    own = name                      # the name the bundle's own entries are under
+    if as_name is not None:
+        if not LEAF.match(as_name or ""):
+            raise BundleError("%r is not a name a directory can be called" % as_name)
+        name, replace = as_name, False
+        taken = _already(kind, name, root)
+        what = dict(what, name=name, dir=_rel(_destination(kind, folder, name, root), root),
+                    at=_rel(taken, root) if taken else None)
     dest = _destination(kind, folder, name, root)
     here = what["at"]
     # A copy under some OTHER folder than this bundle's is checked FIRST, and
@@ -1898,7 +1910,7 @@ def install(data, replace=False, root=ROOT):
     tree = os.path.join(stage, name)
     try:
         with _open(data) as z:
-            files, dirs, _dropped, _total = _entries(z, kind, name, mode)
+            files, dirs, _dropped, _total = _entries(z, kind, own, mode)
             _unpack(z, files, dirs, tree)
         notes = (_check_book(tree, name, what["language"], what["gloss"], mode)
                  if kind == "book"

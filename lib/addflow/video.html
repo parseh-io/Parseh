@@ -1,0 +1,418 @@
+<!-- /m/videos/add/ (lib/appadd.py): a video, its steps as on a computer but only these: the transcript pasted
+     or a subtitle file, a film or a sound from the device (copied in as soon as it is chosen), the glosses by a
+     chatbot's answer or none yet; and a video zip someone made.  Not: the tab recording, the transcript's review,
+     its line and timing editing (a computer's, or 4B's job). -->
+<main class="af-main">
+<div id="flow">
+  <section data-step data-title="Where from" id="s-src">
+    <h2>Where is the video?</h2>
+    <ul class="af-ways" id="src">
+      <li><button type="button" class="af-way" data-v="youtube"><span class="ic">&#9654;</span><div><b>On YouTube</b><span class="sub">It plays from YouTube, and needs the network.</span></div></button></li>
+      <li><button type="button" class="af-way" data-v="file"><span class="ic">&#127902;</span><div><b>A film or a sound on this device</b><span class="sub">Copied into Parseh; it plays with no network.</span></div></button></li>
+      <li><button type="button" class="af-way" data-v="zip"><span class="ic">&#128230;</span><div><b>A video someone made</b><span class="sub">A .zip of a video, glossed already.</span></div></button></li>
+    </ul>
+  </section>
+
+  <section data-step data-title="The address" data-when="src=youtube" id="s-url">
+    <h2>The address</h2>
+    <label class="af-field"><span>The video’s address (in YouTube: Share → Copy link)</span>
+      <input id="v-url" data-keep type="url" inputmode="url" autocomplete="off" placeholder="https://youtu.be/…"></label>
+    <div class="af-row"><button type="button" class="dk-btn" id="paste-url">Paste</button></div>
+    <div class="af-say" id="url-ok" hidden></div>
+  </section>
+
+  <section data-step data-title="The film" data-when="src=file" id="s-film">
+    <h2>The film or the sound</h2>
+    <div class="af-pick">
+      <button type="button" class="dk-btn dk-primary" id="choose-film">Choose a film or a sound</button>
+      <span class="hint" id="film-picked">It is copied into Parseh at once, while you go on.</span>
+      <div class="af-send" id="film-send" hidden><progress></progress><div class="af-sendline"></div></div>
+    </div>
+    <div class="af-say" id="film-plays" hidden></div>
+  </section>
+
+  <section data-step data-title="The video's file" data-when="src=zip" id="s-zip">
+    <h2>A video someone made</h2>
+    <div class="af-pick">
+      <button type="button" class="dk-btn dk-primary" id="choose-zip">Choose a .zip</button>
+      <span class="hint" id="zip-picked">From Downloads, Files, or a chat app’s attachments.</span>
+      <div class="af-send" id="zip-send" hidden><progress></progress><div class="af-sendline"></div></div>
+    </div>
+    <div class="af-facts" id="zip-facts" hidden></div>
+    <div class="af-say" id="zip-else" hidden></div>
+    <div class="af-say af-warn" id="zip-exists" hidden>
+      <b id="zip-exists-what"></b>
+      <ul class="af-ways" id="zip-dup" style="margin-top:10px">
+        <li><button type="button" class="af-way" data-v="replace"><span class="ic">&#8634;</span><div><b>Replace it</b><span class="sub">The old one goes to the bin.</span></div></button></li>
+        <li><button type="button" class="af-way" data-v="skip"><span class="ic">&#10005;</span><div><b>Don't add it</b><span class="sub">Yours stays as it is.</span></div></button></li>
+      </ul>
+    </div>
+  </section>
+
+  <section data-step data-title="Languages" data-when="src!=zip" id="s-lang">
+    <h2>Its languages</h2>
+    <div class="af-two">
+      <label class="af-field"><span>What the video teaches</span><select id="v-lang" data-keep data-default="en"></select></label>
+      <label class="af-field"><span>The glosses are written in</span><select id="v-gloss" data-keep data-default="en"></select></label>
+    </div>
+    <div class="af-row"><button type="button" class="dk-btn" id="details">Title, level, blurb… (optional)</button></div>
+    <input type="hidden" id="v-title" data-keep><input type="hidden" id="v-level" data-keep><input type="hidden" id="v-blurb" data-keep>
+  </section>
+
+  <section data-step data-title="The transcript" data-when="src!=zip" id="s-tr">
+    <div class="dk-bigfield af-bigfield">
+      <div class="dk-tools">
+        <label for="v-tr" class="dk-label">The transcript: YouTube’s panel with its times, or a .srt or .vtt</label>
+        <button type="button" class="dk-btn" id="paste-tr">Paste</button>
+        <button type="button" class="dk-btn" id="choose-srt">Choose a .srt or .vtt</button>
+        <button type="button" class="dk-btn" id="tr-more">More…</button>
+      </div>
+      <textarea id="v-tr" data-keep dir="auto" spellcheck="false"></textarea>
+    </div>
+    <p class="hint" id="tr-count">&nbsp;</p>
+    <p class="hint">On a phone YouTube’s own transcript is hard to copy: a .srt or .vtt file is the easier way.</p>
+    <ul class="af-ways" id="job-place" hidden>
+      <!-- 4B's place: "Have <partner> make it" -- the job a device sends (a0.7.1 phase 4); drawn only with a computer paired -->
+      <li><button type="button" class="af-way af-later" id="job" disabled><span class="ic">&#128187;</span><div><b id="job-b">Have a paired computer make it</b><span class="sub">It records or transcribes the video and sends the transcript back. Comes with the jobs a device sends.</span></div></button></li>
+    </ul>
+  </section>
+
+  <section data-step data-title="The glosses" data-when="src!=zip" id="s-gl">
+    <h2>Who glosses it?</h2>
+    <ul class="af-ways" id="gl">
+      <li><button type="button" class="af-way" data-v="chatbot"><span class="ic">&#128172;</span><div><b>A chatbot</b><span class="sub">Copy a prompt into your chatbot app, paste its answer back here.</span></div></button></li>
+      <li><button type="button" class="af-way" data-v="none"><span class="ic">&#9634;</span><div><b>Nobody yet</b><span class="sub">The captions cut into chunks, every gloss blank, to fill in the player.</span></div></button></li>
+    </ul>
+  </section>
+
+  <section data-step data-title="The prompt" data-when="gl=chatbot" data-next="I have its answer" id="s-prompt">
+    <h2>The prompt</h2>
+    <p class="af-lead">Paste it into your chatbot app; when it has answered, come back: this page waits here.</p>
+    <div class="af-say" id="prompt-wait" hidden></div>
+    <div id="prompt-copy"></div>
+  </section>
+
+  <section data-step data-title="The answer" data-when="gl=chatbot" data-next="Check and add" id="s-ans">
+    <div class="dk-bigfield af-bigfield">
+      <div class="dk-tools">
+        <label for="v-ans" class="dk-label">The chatbot’s answer</label>
+        <button type="button" class="dk-btn" id="paste-ans">Paste</button>
+      </div>
+      <textarea id="v-ans" data-keep dir="auto" spellcheck="false"></textarea>
+    </div>
+    <p class="hint" id="ans-count">&nbsp;</p>
+  </section>
+
+  <section data-step data-title="Start it empty" data-when="gl=none" data-next="Start it" id="s-empty">
+    <h2>Start it empty</h2>
+    <p class="af-lead">Each caption becomes a line of chunks, every gloss blank; you gloss them in the player, or ask a
+      chatbot there for one stretch at a time.</p>
+  </section>
+
+  <section data-step data-title="Adding" data-outcome data-nonav id="s-adding">
+    <h2 id="a-title">Adding the video</h2>
+    <div class="af-say" id="a-line">Starting…</div>
+    <div id="task"></div>
+  </section>
+
+  <section data-step data-title="Ready" data-outcome data-next="Back to the shelf" id="s-ready">
+    <div class="af-big" aria-hidden="true">&#10003;</div>
+    <h2 class="af-center" id="r-title">On your shelf</h2>
+    <div class="af-say" id="r-say"></div>
+    <ul class="af-ways" id="r-ways"></ul>
+  </section>
+</div>
+</main>
+<script>
+(function () {
+  var AF = AddFlow, $ = AF.$, K = Devkit;
+  var zipLook = null, prepared = null;
+  var partner = (/(?:^|;\s*)parseh_app_far=([^;]*)/.exec(document.cookie) || [])[1];
+  partner = partner ? decodeURIComponent(partner) : '';
+  function vid(u) { var m = /(?:youtu\.be\/|v=|\/shorts\/|\/embed\/|\/live\/)([A-Za-z0-9_-]{11})/.exec(u || '') || /^([A-Za-z0-9_-]{11})$/.exec((u || '').trim()); return m ? m[1] : ''; }
+  function captions(t) { return (t.match(/^\s*(\d{1,2}:)?\d{1,2}:\d{2}(?:[.,]\d+)?\s*(-->.*)?$/mg) || []).length; }
+  var F = AF.flow({kind: 'video', title: 'Add a video', shelf: '/m/videos/', done: 'Back to the shelf', fit: false,
+    ready: function (i, el) {
+      switch (el.id) {
+        case 's-src': return F.state.src ? true : 'Choose where the video is';
+        case 's-url': return vid($('#v-url').value) ? true : 'Paste the video’s address';
+        case 's-film': return F.data.film || F.data.filmSending ? true : 'Choose the film or the sound';
+        case 's-zip': return !zipLook || !zipLook.ok || !zipLook.fits ? 'Choose the video’s .zip' :
+                             (zipLook.at && !F.state.dup ? 'Choose what to do with the one already here' : true);
+        case 's-tr': return $('#v-tr').value.trim() ? true : 'Paste the transcript, or choose a .srt or .vtt';
+        case 's-gl': return F.state.gl ? true : 'Choose who glosses it';
+        case 's-prompt': return prepared ? true : 'The prompt is being made';
+        case 's-ans': return $('#v-ans').value.trim() ? true : 'Paste the chatbot’s answer';
+      }
+      return true;
+    },
+    onStep: function (i, el, restoring) {
+      if (el.id === 's-prompt') prepare();
+      if (el.id === 's-adding') start();
+      if (el.id === 's-ready') ready();
+    }});
+  AF.tiles($('#src'), 'src', F, function () { F.st.refresh(); if (F.st.mode() === 'one') F.st.next(); });
+  AF.tiles($('#gl'), 'gl', F, function () { F.st.refresh(); if (F.st.mode() === 'one') F.st.next(); });
+  AF.tiles($('#zip-dup'), 'dup', F);
+  AF.fillLangs($('#v-lang'), 'lang'); AF.fillLangs($('#v-gloss'), 'gloss');
+  AF.paste($('#paste-url'), $('#v-url'));
+  AF.paste($('#paste-tr'), $('#v-tr'));
+  AF.paste($('#paste-ans'), $('#v-ans'));
+  if (partner) { $('#job-place').hidden = false; $('#job-b').textContent = 'Have ' + partner + ' make it'; }
+  $('#v-url').addEventListener('input', function () {
+    var id = vid(this.value), ok = $('#url-ok');
+    ok.hidden = !id; ok.textContent = id ? 'A YouTube video: ' + id + '.' : '';
+    if (id) F.title('the video ' + id);
+  });
+  $('#v-tr').addEventListener('input', function () {
+    var n = captions(this.value);
+    $('#tr-count').textContent = this.value.trim() ? (n ? n + ' captions found.' : 'No times found yet.') : ' ';
+    prepared = null;
+  });
+  $('#v-ans').addEventListener('input', function () {
+    var n = (this.value.match(/```/g) || []).length / 2, c = (this.value.match(/"chunks"\s*:/g) || []).length;
+    $('#ans-count').textContent = this.value.trim() ? Math.max(1, Math.floor(n)) + ' block(s) found, ' + c + ' captions glossed.' : ' ';
+  });
+  $('#choose-srt').addEventListener('click', function () {
+    AF.pick('.srt,.vtt,.txt,text/plain,text/vtt', false).then(function (fs) {
+      if (!fs.length) return;
+      fs[0].text().then(function (t) { var f = $('#v-tr'); f.value = t; f.dispatchEvent(new Event('input', {bubbles: true})); });
+    });
+  });
+  $('#tr-more').addEventListener('click', function () {
+    K.sheet({title: 'The transcript', content: '<p>Drop a line repeated at every caption (a channel’s name, a ' +
+      'subscribe line): type it and tap <b>Drop it</b>.</p><label class="af-field"><span>The repeated line</span>' +
+      '<input id="stray" type="text"></label>', actions: [{label: 'Drop it', primary: true, run: function (sh) {
+        var s = sh.el.querySelector('#stray').value.trim(), f = $('#v-tr');
+        if (s) { f.value = f.value.split('\n').filter(function (l) { return l.trim() !== s; }).join('\n'); f.dispatchEvent(new Event('input', {bubbles: true})); }
+        sh.close('done');
+      }}]}).open();
+  });
+  $('#details').addEventListener('click', function () {
+    var sh = K.sheet({title: 'Title, level, blurb', content: '<label class="af-field"><span>Title</span><input id="d-title" type="text"></label>' +
+      '<label class="af-field"><span>Level</span><select id="d-level"><option value="">as the chatbot says</option><option>beginner</option><option>intermediate</option><option>advanced</option></select></label>' +
+      '<label class="af-field"><span>Blurb</span><textarea id="d-blurb" rows="3"></textarea></label>',
+      actions: [{label: 'Keep these', primary: true, run: function (s) {
+        ['title', 'level', 'blurb'].forEach(function (k) { $('#v-' + k).value = s.el.querySelector('#d-' + k).value; });
+        F.save(); s.close('done');
+      }}]});
+    ['title', 'level', 'blurb'].forEach(function (k) { sh.el.querySelector('#d-' + k).value = $('#v-' + k).value; });
+    sh.open();
+  });
+
+  /* the film: copied in at once (the owner's decision 6), played here to say whether it plays */
+  var filmUp = null;
+  $('#choose-film').addEventListener('click', function () {
+    AF.pick('video/*,audio/*,.mp4,.webm,.mkv,.mov,.mp3,.m4a,.ogg,.opus,.wav', false).then(function (fs) {
+      if (!fs.length) return;
+      var file = fs[0];
+      F.data.film = null; prepared = null;
+      $('#film-picked').textContent = file.name + ' · ' + AF.size(file.size);
+      F.title(file.name.replace(/\.[^.]*$/, ''));
+      var plays = $('#film-plays'); plays.hidden = false; plays.textContent = 'Trying it here…';
+      var m = document.createElement(/^audio\//.test(file.type) || /\.(mp3|m4a|ogg|opus|wav|flac)$/i.test(file.name) ? 'audio' : 'video');
+      var url = URL.createObjectURL(file);
+      m.preload = 'metadata';
+      m.onloadedmetadata = function () { plays.textContent = 'It plays here (' + AF.fmtTime(m.duration) + ').'; URL.revokeObjectURL(url); };
+      m.onerror = function () { plays.textContent = 'This device cannot play ' + file.name + ': it can be added, and played on a computer.'; URL.revokeObjectURL(url); };
+      m.src = url;
+      var box = $('#film-send'), bar = $('progress', box), line = $('.af-sendline', box);
+      box.hidden = false; bar.max = file.size || 1;
+      F.data.filmSending = {name: file.name, bytes: file.size};
+      F.save();
+      if (F.st.mode() === 'one') F.st.next();          // the person goes on while it copies in
+      filmUp = K.upload(file, '/youtube/api/film', {key: 'addup:video', onProgress: function (d, t) {
+        bar.value = d; line.textContent = 'Copying in ' + file.name + ': ' + AF.size(d) + ' of ' + AF.size(t);
+      }}).then(function (a) {
+        F.data.film = {path: a.path, name: a.name, bytes: a.bytes, kind: a.kind};
+        F.data.filmSending = null;
+        bar.value = bar.max; line.textContent = file.name + ' is in.';
+        F.changed();
+        return a;
+      }, function (e) { F.data.filmSending = null; line.textContent = e.message; F.changed(); throw e; });
+      filmUp.catch(function () {});
+      F.changed();
+    });
+  });
+  function filmReady() {
+    if (F.data.film) return Promise.resolve(F.data.film);
+    if (filmUp) return filmUp.then(function () { return F.data.film; });
+    return Promise.reject(new Error(K.upload.lostLine(F.data.filmSending && F.data.filmSending.name)));
+  }
+
+  /* a video zip: copied in, looked at */
+  $('#choose-zip').addEventListener('click', function () {
+    AF.pick('.zip,application/zip', false).then(function (fs) {
+      if (!fs.length) return;
+      zipLook = null; F.state.dup = '';
+      $('#zip-picked').textContent = fs[0].name + ' · ' + AF.size(fs[0].size);
+      AF.send(fs[0], F, 'zip', $('#zip-send')).then(function (a) { return AF.look(a.token, 'video'); }).then(describeZip,
+        function (e) { AF.refuse($('#s-zip'), e.message); });
+    });
+  });
+  function fact(k, v) { return '<div><span class="k">' + AF.esc(k) + '</span><span class="v">' + AF.esc(v) + '</span></div>'; }
+  function describeZip(d) {
+    zipLook = d;
+    var facts = $('#zip-facts'), el = $('#zip-else');
+    facts.hidden = true; el.hidden = true; $('#zip-exists').hidden = true;
+    if (!d) return;
+    if (!d.ok) { AF.refuse($('#s-zip'), d.error); F.changed(); return; }
+    AF.refuse($('#s-zip'), '');
+    if (!d.fits) {
+      el.hidden = false;
+      el.innerHTML = 'This is ' + AF.esc(d.called) + ', not a video. ' + (d.goes ? '<a class="dk-btn" href="' + AF.esc(d.goes) +
+        (d.goes.indexOf('/m/settings/') === 0 ? '' : '?token=' + d.token) + '">Add it there</a>' : '');
+      F.changed(); return;
+    }
+    F.title(d.title || d.slug);
+    facts.hidden = false;
+    facts.innerHTML = d.kind === 'shelf' ? fact('A backup of', d.count + ' videos') + fact('Already here', String(d.here)) :
+      fact('Title', d.title) + fact('Language', d.language_name + ' · glossed in ' + d.gloss_name) +
+      fact('The film', d.film ? 'in it' : 'not in it (it plays from YouTube)') + fact('Size', d.size);
+    if (d.at || d.here) { $('#zip-exists').hidden = false; $('#zip-exists-what').textContent = (d.title_here || d.title || 'Some of them') + ' is already on your shelf.'; }
+    F.changed();
+    if (F.st.mode() === 'one' && !d.at && !d.here) F.st.next();
+  }
+  F.onRestore(function () {
+    if (F.data.zip) AF.resumeSend(F, 'zip', $('#zip-send')).then(function (v) {
+      if (v && v.token) { $('#zip-picked').textContent = v.name + ' · ' + AF.size(v.bytes); AF.look(v.token, 'video').then(describeZip); }
+    });
+    if (F.data.filmSending && !F.data.film) K.upload.check('addup:video').then(function (c) {
+      if (c.state === 'in') { F.data.film = {path: c.answer.path, name: c.answer.name, bytes: c.answer.bytes}; F.data.filmSending = null; F.changed(); return; }
+      var box = $('#film-send'); box.hidden = false;
+      $('.af-sendline', box).textContent = K.upload.lostLine(F.data.filmSending.name);
+      $('.af-sendline', box).classList.add('af-lost');
+      F.data.filmSending = null; F.changed();
+    });
+    if (F.data.film) { $('#film-picked').textContent = F.data.film.name + ' · ' + AF.size(F.data.film.bytes) + ' — in.'; }
+    $('#v-tr').dispatchEvent(new Event('input'));
+  });
+  var given = new URLSearchParams(location.search).get('token');
+  F.ready.then(function () {
+    if (given && !(F.data.zip && F.data.zip.token === given)) AF.json('/__add/file/' + given).then(function (r) {
+      if (r.body.state !== 'in') return;
+      F.state.src = 'zip'; F.data.zip = {token: given, name: r.body.name, bytes: r.body.bytes}; F.save();
+      F.st.refresh(); F.st.go(3);
+      AF.look(given, 'video').then(describeZip);
+    });
+  });
+
+  function source() {
+    return F.state.src === 'file' ? {path: F.data.film && F.data.film.path} : {url: $('#v-url').value.trim()};
+  }
+  function body(extra) {
+    var b = Object.assign(source(), {lang: $('#v-lang').value, gloss: $('#v-gloss').value, transcript: $('#v-tr').value});
+    var ov = {};
+    ['title', 'level', 'blurb'].forEach(function (k) { if ($('#v-' + k).value) ov[k] = $('#v-' + k).value; });
+    if (Object.keys(ov).length) b.overrides = ov;
+    return Object.assign(b, ov.title ? {title: ov.title} : {}, extra || {});
+  }
+  function prepare() {
+    var wait = $('#prompt-wait');
+    if (prepared) return;
+    $('#prompt-copy').innerHTML = '';
+    var go = function () {
+      wait.hidden = false; wait.textContent = 'Making the prompt…';
+      AF.json('/youtube/api/prepare', body()).then(function (r) {
+        if (r.status !== 200 || !r.body.ok) { wait.hidden = true; AF.refuse($('#s-prompt'), r.body.error || 'The prompt could not be made.'); return; }
+        AF.refuse($('#s-prompt'), '');
+        prepared = r.body; F.data.vid = r.body.id; F.save();
+        wait.textContent = r.body.want + ' of ' + r.body.captions + ' captions to gloss' + (r.body.exists ? '; this video is already on your shelf.' : '.');
+        AF.copyParts($('#prompt-copy'), r.body.prompt, 'parseh-video-prompt.txt');
+        F.st.refresh();
+      });
+    };
+    if (F.state.src === 'file' && !F.data.film) {
+      wait.hidden = false; wait.textContent = 'Waiting for the film to be copied in…';
+      filmReady().then(go, function (e) { wait.textContent = e.message; });
+    } else go();
+  }
+
+  /* the work: the request is the server's; after a kill the page asks whether the video is on the shelf */
+  var pr = AF.task($('#task'), F, function (t) {
+    if (t.state === 'done') { F.data.result = Object.assign({kind: 'zip'}, t.result || {}); F.save(); F.st.next(); }
+    else { F.data.task = null; F.save(); F.st.go(F.st.index() - 1); AF.refuse($('#s-zip'), t.error || t.line); }
+  });
+  function onShelf(id) {
+    return id ? fetch('/youtube/v/' + encodeURIComponent(id) + '/video.json', {credentials: 'same-origin', cache: 'no-store'})
+      .then(function (r) { return r.ok; }, function () { return false; }) : Promise.resolve(false);
+  }
+  function back(to, text, problems) {
+    F.data.sent = false; F.save();
+    var el = $('#' + to);
+    var k = Array.prototype.indexOf.call(F.st.el.querySelectorAll(':scope > [data-step]'), el);
+    F.st.go(k);
+    AF.refuse(el, text, problems);
+  }
+  function start() {
+    var line = $('#a-line');
+    $('#a-title').textContent = 'Adding ' + (F.name || 'the video');
+    if (F.data.result) { F.st.next(); return; }
+    if (F.state.src === 'zip') {
+      line.hidden = true;
+      pr.ready.then(function () {
+        if (pr.id()) return;
+        AF.json('/__add/install', {token: F.data.zip.token, choice: zipLook && (zipLook.at || zipLook.here) ? F.state.dup : ''}).then(function (r) {
+          if (r.status !== 200) return back('s-zip', r.body.error);
+          if (r.body.skipped) { F.data.result = {skipped: true}; F.save(); F.st.next(); return; }
+          pr.track(r.body.task);
+        });
+      });
+      return;
+    }
+    if (F.data.sent) {                      // the page was closed while the server worked: is it on the shelf?
+      line.textContent = 'Looking whether it was added…';
+      onShelf(F.data.vid).then(function (yes) {
+        if (yes) { F.data.result = {id: F.data.vid, recovered: true}; F.save(); F.st.next(); }
+        else back(F.state.gl === 'chatbot' ? 's-ans' : 's-empty', 'It did not finish; nothing was added. Start it again.');
+      });
+      return;
+    }
+    line.textContent = F.state.src === 'file' && !F.data.film ? 'Waiting for the film to be copied in…' : 'Reading, checking and writing…';
+    filmReady().catch(function (e) { return F.state.src === 'file' ? Promise.reject(e) : null; }).then(function () {
+      var door, b;
+      if (F.state.gl === 'chatbot') { door = '/youtube/api/add'; b = body({answer: $('#v-ans').value}); }
+      else if (F.state.src === 'file') { door = '/youtube/api/local'; b = body(); }
+      else { door = '/youtube/api/empty'; b = body(); }
+      if (!F.data.vid && F.state.src === 'youtube') F.data.vid = vid($('#v-url').value);
+      F.data.sent = true; F.save();
+      line.textContent = 'Reading, checking and writing…';
+      var send = function (extra) {
+        return AF.json(door, Object.assign({}, b, extra || {})).then(function (r) {
+          if (r.status === 409 && r.body.exists) {
+            return K.dialog({title: 'This video is already on your shelf', text: 'Replace it (the old one goes to the bin), or do not add it?',
+                             ok: 'Replace it', cancel: "Don't add it"}).then(function (yes) {
+              if (yes) return send({replace: true});
+              F.data.result = {skipped: true}; F.save(); F.st.next();
+            });
+          }
+          if (r.status !== 200 || r.body.ok === false) {
+            var where = door === '/youtube/api/add' ? 's-ans' : 's-tr';
+            return back(where, r.body.error || 'It could not be added.', r.body.problems);
+          }
+          var a = r.body;
+          var id = (a.video && a.video.id) || a.id || (a.dir ? a.dir.split('/').pop() : F.data.vid);
+          F.data.result = {id: id, glossed: a.glossed, blank: a.blank, captions: a.captions,
+                           notes: (a.problems || []).filter(function (p) { return /^note:/.test(p); })};
+          F.save();
+          F.st.next();
+        });
+      };
+      return send();
+    }).catch(function (e) { back('s-film', e.message); });
+  }
+  function ready() {
+    var r = F.data.result || {}, ways = $('#r-ways'), say = $('#r-say');
+    ways.innerHTML = '';
+    if (r.skipped) { $('#r-title').textContent = 'Nothing was added'; say.textContent = 'Yours stays as it is.'; return; }
+    $('#r-title').textContent = (F.name || 'The video') + ' is on your shelf';
+    say.textContent = r.captions != null ? (r.glossed != null ? r.glossed + ' captions glossed' : r.captions + ' captions') +
+      (r.blank ? ', ' + r.blank + ' chunks left blank to gloss in the player.' : '.') :
+      (r.kind === 'zip' ? 'Added from the zip.' : 'Every gloss is blank: fill them in the player.');
+    var href = r.href || '/youtube/v/' + encodeURIComponent(r.id || r.name || '') + '/';
+    ways.insertAdjacentHTML('beforeend', '<li><a class="af-way" id="r-open" href="' + AF.esc(href) +
+      '"><span class="ic">&#9654;</span><div><b>Open it in the player</b><span class="sub">' + AF.esc(F.name || '') + '</span></div></a></li>');
+    ways.querySelectorAll('a').forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); F.done(a.getAttribute('href')); }); });
+  }
+})();
+</script>

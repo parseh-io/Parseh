@@ -1,0 +1,326 @@
+<!-- /m/decks/add/ (lib/appadd.py): exercises -- a new deck, a deck's .zip from the device (looked at first, its
+     study history kept or not, a deck already here replaced or kept beside), or a document's exercises copied into
+     a deck (?from=<doc id> opens at the exercises, as "Add all exercises" on a document does). -->
+<main class="af-main">
+<div id="flow">
+  <section data-step data-title="How" data-when="fixed!=1" id="s-ways">
+    <h2>Exercises</h2>
+    <ul class="af-ways" id="ways">
+      <li><button type="button" class="af-way" data-v="new"><span class="ic">&#10010;</span><div><b>A new deck</b><span class="sub">Its name and language, then the deck.</span></div></button></li>
+      <li><button type="button" class="af-way" data-v="zip"><span class="ic">&#128230;</span><div><b>A deck’s .zip from this device</b><span class="sub">One somebody exported.</span></div></button></li>
+      <li><button type="button" class="af-way" data-v="doc"><span class="ic">&#128196;</span><div><b>A document’s exercises</b><span class="sub">Copied into a deck, to study.</span></div></button></li>
+    </ul>
+  </section>
+
+  <section data-step data-title="The file" data-when="way=zip" id="s-file">
+    <h2>A deck’s .zip</h2>
+    <div class="af-pick">
+      <button type="button" class="dk-btn dk-primary" id="choose">Choose a .zip</button>
+      <span class="hint" id="picked">From Downloads, Files, or a chat app’s attachments.</span>
+      <div class="af-send" id="send" hidden><progress></progress><div class="af-sendline"></div></div>
+    </div>
+    <div class="af-say" id="elsewhere" hidden></div>
+  </section>
+
+  <section data-step data-title="What it is" data-when="way=zip" data-next="Add it" id="s-what">
+    <h2 id="w-title">The deck</h2>
+    <div class="af-facts" id="facts"></div>
+    <label class="af-check"><input type="checkbox" id="k-sched" data-keep checked> <span>Keep the study history it carries</span></label>
+    <div class="af-say af-warn" id="exists" hidden>
+      <b id="exists-what"></b>
+      <ul class="af-ways" id="dup" style="margin-top:10px">
+        <li><button type="button" class="af-way" data-v="replace"><span class="ic">&#8634;</span><div><b>Replace it</b><span class="sub">The old one goes to the bin.</span></div></button></li>
+        <li><button type="button" class="af-way" data-v="both"><span class="ic">&#10697;</span><div><b>Keep both</b><span class="sub">This one beside it, “(copy)” after its name.</span></div></button></li>
+      </ul>
+    </div>
+  </section>
+
+  <section data-step data-title="The document" data-when="way=doc" id="s-doc">
+    <h2>Which document?</h2>
+    <label class="af-field"><span>Find</span><input id="q" type="search" autocomplete="off"></label>
+    <ul class="af-list" id="docs"></ul>
+  </section>
+
+  <section data-step data-title="The exercises" data-when="way=doc" id="s-ex">
+    <h2 id="ex-title">The exercises</h2>
+    <div class="af-row"><button type="button" class="dk-btn" id="all">All</button><button type="button" class="dk-btn" id="none">None</button></div>
+    <ul class="af-list" id="exs"></ul>
+  </section>
+
+  <section data-step data-title="The deck" data-when="way=doc" data-next="Copy them" id="s-deck">
+    <h2>Into which deck?</h2>
+    <ul class="af-list" id="decks"></ul>
+    <label class="af-field" id="new-deck-f" hidden><span>The new deck’s name</span><input id="new-deck" data-keep type="text" dir="auto"></label>
+  </section>
+
+  <section data-step data-title="Adding" data-outcome data-nonav id="s-adding">
+    <h2 id="a-title">Adding</h2>
+    <div class="af-say" id="a-line" hidden></div>
+    <div id="task"></div>
+  </section>
+
+  <section data-step data-title="Ready" data-outcome data-next="To the exercises" id="s-ready">
+    <div class="af-big" aria-hidden="true">&#10003;</div>
+    <h2 class="af-center" id="r-title">Ready</h2>
+    <div class="af-say" id="r-say" hidden></div>
+    <ul class="af-ways" id="r-ways"></ul>
+  </section>
+</div>
+</main>
+<script>
+(function () {
+  var AF = AddFlow, $ = AF.$, $$ = AF.$$, K = Devkit;
+  var from = new URLSearchParams(location.search).get('from');
+  var look = null, exs = null, deckList = null;
+  var F = AF.flow({kind: 'deck', title: 'Add exercises', shelf: '/exercises/', done: 'To the exercises',
+    state: from ? {fixed: '1', way: 'doc'} : {},
+    ready: function (i, el) {
+      switch (el.id) {
+        case 's-ways': return F.state.way && F.state.way !== 'new' ? true : 'Choose a way';
+        case 's-file': return look && look.ok && look.fits ? true : 'Choose the deck’s .zip';
+        case 's-what': return !look || !look.at || F.state.dup ? true : 'Choose what to do with the deck already here';
+        case 's-doc': return F.data.doc ? true : 'Choose a document';
+        case 's-ex': return (F.data.picked || []).length ? true : 'Tick at least one exercise';
+        case 's-deck': return F.data.deck && (F.data.deck !== 'new' || $('#new-deck').value.trim()) ? true : 'Choose a deck';
+      }
+      return true;
+    },
+    onStep: function (i, el, restoring) {
+      if (el.id === 's-doc') docs();
+      if (el.id === 's-ex') exercises();
+      if (el.id === 's-deck') decksOf();
+      if (el.id === 's-adding') start();
+      if (el.id === 's-ready') ready();
+    }});
+  AF.tiles($('#ways'), 'way', F, function (v) {
+    if (v === 'new') return newDeck();
+    F.st.refresh(); if (F.st.mode() === 'one') F.st.next();
+  });
+  AF.tiles($('#dup'), 'dup', F);
+  if (from) { F.data.doc = F.data.doc || from; }
+
+  function newDeck() {
+    var sh = K.sheet({title: 'A new deck', content: '<label class="af-field"><span>Name</span><input id="nd-name" type="text" dir="auto"></label>' +
+      '<label class="af-field"><span>Language</span><select id="nd-lang"></select></label>', initialFocus: '#nd-name',
+      actions: [{label: 'Make the deck', primary: true, run: function (s) {
+        var name = s.el.querySelector('#nd-name').value.trim();
+        if (!name) return s.el.querySelector('#nd-name').focus();
+        AF.json('/exercises/api/decks', {name: name, lang: s.el.querySelector('#nd-lang').value}).then(function (r) {
+          if (r.status !== 201) { var p = s.body.querySelector('.af-error') || s.body.appendChild(Object.assign(document.createElement('p'), {className: 'af-error'})); p.textContent = r.body.error || 'It could not be made.'; return; }
+          s.close('done');
+          F.done('/exercises/deck/' + r.body.deck.folder + '/' + r.body.deck.slug + '/');
+        });
+      }}]});
+    AF.fillLangs(sh.el.querySelector('#nd-lang'), 'lang', 'en');
+    sh.open();
+  }
+
+  /* a deck's zip: copied in, looked at */
+  function fact(k, v) { return '<div><span class="k">' + AF.esc(k) + '</span><span class="v">' + AF.esc(v) + '</span></div>'; }
+  function describe(d) {
+    look = d;
+    $('#elsewhere').hidden = true;
+    if (!d.ok) { AF.refuse($('#s-file'), d.error); F.changed(); return; }
+    AF.refuse($('#s-file'), '');
+    if (!d.fits) {
+      $('#elsewhere').hidden = false;
+      $('#elsewhere').innerHTML = 'This is ' + AF.esc(d.called) + ', not a deck. ' + (d.goes ? '<a class="dk-btn" href="' + AF.esc(d.goes) +
+        (d.goes.indexOf('/m/settings/') === 0 ? '' : '?token=' + d.token) + '">' + (/settings/.test(d.goes) ? 'Put it back in Settings' : 'Add it there') + '</a>' : '');
+      F.changed(); return;
+    }
+    if (d.kind === 'decks-backup') {
+      F.title('a backup of the exercises');
+      $('#w-title').textContent = 'A backup of the exercises';
+      $('#facts').innerHTML = fact('Decks', String(d.count));
+      $('#exists').hidden = true;
+    } else {
+      F.title(d.title);
+      $('#w-title').innerHTML = AF.esc(d.title) + ' <span class="af-badge">a deck</span>';
+      $('#facts').innerHTML = fact('Language', d.language_name) + fact('Exercises', String(d.exercises)) +
+        fact('Pictures and recordings', String(d.media)) + fact('Study history', d.scheduling ? 'in it' : 'none') + fact('Size', d.size);
+      $('#k-sched').disabled = !d.scheduling;
+      $('#exists').hidden = !d.at;
+      $('#exists-what').textContent = d.at ? '“' + d.title_here + '” is already here.' : '';
+    }
+    F.changed();
+    if (F.st.mode() === 'one') F.st.next();
+  }
+  $('#choose').addEventListener('click', function () {
+    AF.pick('.zip,application/zip', false).then(function (fs) {
+      if (!fs.length) return;
+      look = null; F.state.dup = '';
+      $('#picked').textContent = fs[0].name + ' · ' + AF.size(fs[0].size);
+      AF.send(fs[0], F, 'file', $('#send')).then(function (a) { return AF.look(a.token, 'deck'); }).then(describe,
+        function (e) { AF.refuse($('#s-file'), e.message); });
+    });
+  });
+  var given = new URLSearchParams(location.search).get('token');
+  F.onRestore(function () {
+    AF.resumeSend(F, 'file', $('#send')).then(function (v) { if (v && v.token) { $('#picked').textContent = v.name; AF.json('/__add/look/' + v.token + '?for=deck').then(function (r) { look = r.body; describeQuiet(r.body); }); } });
+  });
+  function describeQuiet(d) { var m = F.st.mode; describe(d); }
+  F.ready.then(function () {
+    if (given && !(F.data.file && F.data.file.token === given)) AF.json('/__add/file/' + given).then(function (r) {
+      if (r.body.state !== 'in') return;
+      F.state.way = 'zip'; F.data.file = {token: given, name: r.body.name, bytes: r.body.bytes}; F.save(); F.st.refresh();
+      AF.look(given, 'deck').then(describe);
+    });
+    if (from) { F.st.refresh(); if (F.st.index() === 0 || !F.data.doc) { F.data.doc = from; } exercises(); }
+  });
+
+  /* a document's exercises */
+  function docs() {
+    AF.json('/studio/api/docs').then(function (r) {
+      var all = r.body.docs || [];
+      var draw = function () {
+        var q = $('#q').value.trim().toLowerCase(), ul = $('#docs');
+        ul.innerHTML = '';
+        all.filter(function (d) { return !q || (d.title || '').toLowerCase().indexOf(q) >= 0; }).slice(0, 80).forEach(function (d) {
+          var li = document.createElement('li');
+          li.innerHTML = '<label><input type="radio" name="doc" value="' + AF.esc(d.id) + '"' + (F.data.doc === d.id ? ' checked' : '') +
+            '><span>' + AF.esc(d.title || d.id) + '<small>' + AF.esc(d.target || d.lang || '') + '</small></span></label>';
+          li.querySelector('input').addEventListener('change', function () {
+            F.data.doc = d.id; F.data.picked = null; exs = null; F.title('the exercises of ' + (d.title || d.id)); F.changed();
+            if (F.st.mode() === 'one') F.st.next();
+          });
+          ul.appendChild(li);
+        });
+      };
+      $('#q').oninput = draw;
+      draw();
+    });
+  }
+  function exercises() {
+    if (!F.data.doc) return;
+    AF.json('/__add/exercises?doc=' + encodeURIComponent(F.data.doc)).then(function (r) {
+      if (r.status !== 200) return AF.refuse($('#s-ex'), r.body.error);
+      exs = r.body;
+      F.title('the exercises of ' + exs.title);
+      $('#ex-title').textContent = exs.exercises.length ? 'The exercises of ' + exs.title : exs.title + ' has no exercises';
+      if (!F.data.picked) F.data.picked = exs.exercises.filter(function (x) { return !x.errors.length; }).map(function (x) { return x.ordinal; });
+      var ul = $('#exs'); ul.innerHTML = '';
+      exs.exercises.forEach(function (x) {
+        var li = document.createElement('li');
+        var off = x.errors.length > 0;
+        li.className = off ? 'af-off' : '';
+        li.innerHTML = '<label><input type="checkbox" value="' + x.ordinal + '"' + (off ? ' disabled' : '') +
+          (F.data.picked.indexOf(x.ordinal) >= 0 ? ' checked' : '') + '><span>' + AF.esc(x.text || x.subtype) +
+          '<small>' + AF.esc(off ? 'needs attention: ' + x.errors.join('; ') : x.subtype) + '</small></span></label>';
+        li.querySelector('input').addEventListener('change', pickedNow);
+        ul.appendChild(li);
+      });
+      F.changed();
+    });
+  }
+  function pickedNow() {
+    F.data.picked = $$('#exs input:checked').map(function (c) { return +c.value; });
+    F.changed();
+  }
+  $('#all').addEventListener('click', function () { $$('#exs input:not(:disabled)').forEach(function (c) { c.checked = true; }); pickedNow(); });
+  $('#none').addEventListener('click', function () { $$('#exs input').forEach(function (c) { c.checked = false; }); pickedNow(); });
+  function decksOf() {
+    var lang = exs && exs.target;
+    AF.json('/exercises/api/decks' + (lang ? '?lang=' + encodeURIComponent(lang) : '')).then(function (r) {
+      deckList = r.body.decks || [];
+      var ul = $('#decks'); ul.innerHTML = '';
+      var add = function (v, label, sub) {
+        var li = document.createElement('li');
+        li.innerHTML = '<label><input type="radio" name="deck" value="' + AF.esc(v) + '"' + (F.data.deck === v ? ' checked' : '') +
+          '><span>' + AF.esc(label) + '<small>' + AF.esc(sub || '') + '</small></span></label>';
+        li.querySelector('input').addEventListener('change', function () {
+          F.data.deck = v; $('#new-deck-f').hidden = v !== 'new'; F.changed();
+          if (v === 'new') $('#new-deck').focus();
+        });
+        ul.appendChild(li);
+      };
+      deckList.forEach(function (d) { add(d.folder + '/' + d.slug, d.name, (d.count != null ? d.count + ' exercises' : '')); });
+      add('new', 'A new deck', 'named below');
+      $('#new-deck-f').hidden = F.data.deck !== 'new';
+      if (!$('#new-deck').value && exs) $('#new-deck').value = exs.title;
+    });
+  }
+
+  /* the work */
+  var pr = AF.task($('#task'), F, function (t) {
+    if (t.state === 'done') { F.data.result = t.result || {}; F.save(); F.st.next(); }
+    else { var s = $$(':scope > [data-step]', F.st.el); F.st.go(s.indexOf($('#s-what'))); AF.refuse($('#s-what'), t.error || t.line); }
+  });
+  function start() {
+    $('#a-title').textContent = 'Adding ' + (F.name || '');
+    if (F.data.result) { F.st.next(); return; }
+    if (F.state.way === 'zip') {
+      pr.ready.then(function () {
+        if (pr.id()) return;
+        AF.json('/__add/install', {token: F.data.file.token, choice: look && look.at ? F.state.dup : '',
+                                   scheduling: $('#k-sched').checked}).then(function (r) {
+          if (r.status !== 200) { var s = $$(':scope > [data-step]', F.st.el); F.st.go(s.indexOf($('#s-what'))); return AF.refuse($('#s-what'), r.body.error); }
+          pr.track(r.body.task);
+        });
+      });
+      return;
+    }
+    copyAll();
+  }
+  /* copying a document's exercises, one by one; each is whole or not at all, and the ones done are kept in the
+     draft, so a page opened again after a kill goes on with the rest */
+  function copyAll() {
+    var line = $('#a-line'); line.hidden = false;
+    var bar = $('#task'); bar.hidden = false; bar.innerHTML = '<progress></progress>';
+    var p = $('progress', bar);
+    var target = F.data.deck;
+    var made = Promise.resolve(target);
+    if (target === 'new') {
+      made = AF.json('/exercises/api/decks', {name: $('#new-deck').value.trim(), lang: exs.target}).then(function (r) {
+        if (r.status !== 201) throw new Error(r.body.error || 'The deck could not be made.');
+        F.data.deck = r.body.deck.folder + '/' + r.body.deck.slug; F.save();
+        return F.data.deck;
+      });
+    }
+    var todo = (F.data.picked || []).slice(), done = F.data.copied = F.data.copied || {ok: [], dup: [], bad: []};
+    p.max = todo.length;
+    made.then(function (deck) {
+      var chain = Promise.resolve();
+      todo.forEach(function (n, k) {
+        if (done.ok.concat(done.dup, done.bad).indexOf(n) >= 0) return;
+        chain = chain.then(function () {
+          line.textContent = 'Copying ' + (k + 1) + ' of ' + todo.length;
+          p.value = k;
+          var x = exs.exercises.filter(function (e) { return e.ordinal === n; })[0] || {};
+          return AF.json('/exercises/api/decks/' + deck + '/copy', {doc_id: F.data.doc, ordinal: n, subtype: x.subtype, updated: exs.updated})
+            .then(function (r) {
+              if (r.status === 200) done.ok.push(n);
+              else if (/already in/.test(r.body.error || '')) done.dup.push(n);
+              else done.bad.push(n);
+              F.save();
+            });
+        });
+      });
+      return chain.then(function () {
+        p.value = todo.length;
+        F.data.result = {kind: 'copied', deck: deck, ok: done.ok.length, dup: done.dup.length, bad: done.bad.length,
+                         name: F.data.deck === 'new' ? $('#new-deck').value : ((deckList || []).filter(function (d) { return d.folder + '/' + d.slug === deck; })[0] || {}).name};
+        F.save(); F.st.next();
+      });
+    }).catch(function (e) { var s = $$(':scope > [data-step]', F.st.el); F.st.go(s.indexOf($('#s-deck'))); AF.refuse($('#s-deck'), e.message); });
+  }
+  function ready() {
+    var r = F.data.result || {}, ways = $('#r-ways'), say = $('#r-say');
+    ways.innerHTML = ''; say.hidden = true;
+    var deck = r.deck && r.deck.folder ? r.deck.folder + '/' + r.deck.slug : r.deck;
+    if (r.kind === 'copied') {
+      $('#r-title').textContent = r.ok + ' exercise' + (r.ok === 1 ? '' : 's') + ' in ' + (r.name || 'the deck');
+      if (r.dup || r.bad) { say.hidden = false; say.textContent = (r.dup ? r.dup + ' were in it already and were left out. ' : '') + (r.bad ? r.bad + ' could not be copied.' : ''); }
+    } else if (r.kind === 'decks-backup') {
+      $('#r-title').textContent = (r.restored || []).length + ' decks put back';
+      deck = null;
+    } else {
+      $('#r-title').textContent = ((r.deck && r.deck.name) || F.name) + ' is with your exercises';
+      say.hidden = false; say.textContent = (r.imported != null ? r.imported + ' exercises' : '') + (r.scheduling ? ', with their study history.' : '.');
+    }
+    if (deck) ways.insertAdjacentHTML('beforeend', '<li><a class="af-way" id="r-study" href="/exercises/deck/' + deck +
+      '/study"><span class="ic">&#9654;</span><div><b>Study it</b></div></a></li><li><a class="af-way" id="r-open" href="/exercises/deck/' +
+      deck + '/"><span class="ic">&#128218;</span><div><b>Open the deck</b></div></a></li>');
+    ways.querySelectorAll('a').forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); F.done(a.getAttribute('href')); }); });
+  }
+})();
+</script>

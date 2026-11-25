@@ -41,6 +41,8 @@ PAGES = [
     r'^/m/videos/(?:[^/]+/)?$',
     r'^/youtube/v/[^/]+/(index\.html)?$',
     r'^/studio/(doc/[^/]+/?)?$',
+    r'^/studio/prompt$',
+    r'^/m/(?:(?:books|videos|docs|decks)/add|books/add/recording)/$',
     r'^/licences/$',
     r'^/later/$',
     r'^/guide(/.*)?$',

@@ -906,6 +906,12 @@ def api_doc_offline(h, doc_id):
 
 
 def page_prompt(h):
+    # ON A DEVICE (a0.7.1 3B, lib/appadd.py): the prompt page is the document's add flow, "Have a chatbot write
+    # it" -- language, what it may use, the question, Copy / Share, the answer -- under the same address
+    import appmode
+    if appmode.on():
+        import appadd
+        return h.send_html(appadd.page_of("doc", "Have a chatbot write it"))
     h.send_html(render_template("prompt.html", _lang_mapping(None)))
 
 

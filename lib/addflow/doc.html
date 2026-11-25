@@ -1,0 +1,463 @@
+<!-- /m/docs/add/ and /studio/prompt (lib/appadd.py): a markdown document -- written here, made by a chatbot
+     (the prompt in parts, Copy and Share to an app…, its answer pasted), a .md or a .zip from the device (the
+     header and the name asked where they are missing or taken), or a backup of the studio's library put back.
+     "Open a file in place" is not offered: on a device it would browse the app's own sandbox. -->
+<main class="af-main">
+<div id="flow">
+  <section data-step data-title="How" data-when="fixed!=1" id="s-ways">
+    <h2>A document</h2>
+    <ul class="af-ways" id="ways">
+      <li><button type="button" class="af-way" data-v="write"><span class="ic">&#9998;</span><div><b>Write it yourself</b><span class="sub">Its title and languages first, then the text.</span></div></button></li>
+      <li><button type="button" class="af-way" data-v="chatbot"><span class="ic">&#128172;</span><div><b>Have a chatbot write it</b><span class="sub">Copy a prompt into your chatbot app, paste its answer back.</span></div></button></li>
+      <li><button type="button" class="af-way" data-v="paste"><span class="ic">&#128203;</span><div><b>Paste a chatbot’s answer</b><span class="sub">You have the answer already.</span></div></button></li>
+      <li><button type="button" class="af-way" data-v="file"><span class="ic">&#128196;</span><div><b>A .md or .zip from this device</b><span class="sub">One file or several.</span></div></button></li>
+      <li><button type="button" class="af-way" data-v="backup"><span class="ic">&#8634;</span><div><b>Put back a library backup</b><span class="sub">The studio’s backup zip.</span></div></button></li>
+    </ul>
+  </section>
+
+  <section data-step data-title="The language" data-when="way=chatbot" id="s-lang">
+    <h2>The language</h2>
+    <div class="af-two">
+      <label class="af-field"><span>The language it is about</span><select id="d-target" data-keep data-default="en"></select></label>
+      <label class="af-field"><span>The language it is written in</span><select id="d-lang" data-keep data-default="en"></select></label>
+    </div>
+  </section>
+
+  <section data-step data-title="What it may use" data-when="way=chatbot" id="s-use">
+    <h2>What it may use</h2>
+    <p class="af-lead">What the chatbot is taught to write: a preset, or Parseh’s choice for the language.</p>
+    <div class="af-chips" id="presets"></div>
+    <input type="hidden" id="d-preset" data-keep>
+  </section>
+
+  <section data-step data-title="Your question" data-when="way=chatbot" id="s-q">
+    <label class="af-field"><span>Your question: what the document should teach</span>
+      <textarea id="d-q" data-keep rows="4" dir="auto" placeholder="e.g. how to order at a café, with ten useful phrases"></textarea></label>
+    <div class="af-two">
+      <label class="af-field"><span>Level</span><select id="d-level" data-keep></select></label>
+      <label class="af-field"><span>Length</span><select id="d-length" data-keep></select></label>
+    </div>
+  </section>
+
+  <section data-step data-title="Copy" data-when="way=chatbot" data-next="I have its answer" id="s-copy">
+    <h2>Copy it to your chatbot</h2>
+    <p class="af-lead">The prompt and your question after it. When the chatbot has answered, come back: this page waits here.</p>
+    <div id="copy"></div>
+    <div class="af-row"><button type="button" class="dk-btn" id="see">See the prompt</button></div>
+  </section>
+
+  <section data-step data-title="The answer" data-when="way=chatbot|paste" data-next="Make the document" id="s-ans">
+    <div class="dk-bigfield af-bigfield">
+      <div class="dk-tools">
+        <label for="d-ans" class="dk-label">The chatbot’s answer</label>
+        <button type="button" class="dk-btn" id="paste-ans">Paste</button>
+      </div>
+      <textarea id="d-ans" data-keep dir="auto" spellcheck="false"></textarea>
+    </div>
+    <p class="hint" id="found">&nbsp;</p>
+  </section>
+
+  <section data-step data-title="Its header" data-when="need=header" data-next="Make the document" id="s-head">
+    <h2>Its header</h2>
+    <p class="af-lead">The answer does not say all a document is filed by.</p>
+    <label class="af-field"><span>Title</span><input id="h-title" data-keep type="text" dir="auto"></label>
+    <div class="af-two">
+      <label class="af-field"><span>The language it is about</span><select id="h-target" data-keep></select></label>
+      <label class="af-field"><span>Written in</span><select id="h-lang" data-keep></select></label>
+    </div>
+  </section>
+
+  <section data-step data-title="Its name" data-when="need=name" data-next="Make the document" id="s-name">
+    <h2>Its name</h2>
+    <p class="af-lead" id="name-why">A document of your library has this title already.</p>
+    <label class="af-field"><span>A name for the new one</span><input id="n-name" data-keep type="text" dir="auto"></label>
+  </section>
+
+  <section data-step data-title="The files" data-when="way=file" data-next="Done" id="s-files">
+    <h2>.md or .zip files</h2>
+    <div class="af-pick">
+      <button type="button" class="dk-btn dk-primary" id="choose-files">Choose .md or .zip files</button>
+      <span class="hint">Several at once, if you like.</span>
+    </div>
+    <ul class="af-list af-files" id="files"></ul>
+  </section>
+
+  <section data-step data-title="The backup" data-when="way=backup" data-next="Put it back" id="s-backup">
+    <h2>A library backup</h2>
+    <div class="af-pick">
+      <button type="button" class="dk-btn dk-primary" id="choose-backup">Choose the backup .zip</button>
+      <span class="hint" id="b-picked">The zip the studio’s Backup made.</span>
+      <div class="af-send" id="b-send" hidden><progress></progress><div class="af-sendline"></div></div>
+    </div>
+    <div class="af-facts" id="b-facts" hidden></div>
+    <div class="af-say" id="b-else" hidden></div>
+    <ul class="af-ways" id="b-dup" hidden>
+      <li><button type="button" class="af-way" data-v="skip-same"><span class="ic">&#10003;</span><div><b>Keep mine</b><span class="sub">A document already here stays as it is.</span></div></button></li>
+      <li><button type="button" class="af-way" data-v="replace"><span class="ic">&#8634;</span><div><b>Take the backup’s</b><span class="sub">The backup’s copy takes the place of yours.</span></div></button></li>
+    </ul>
+  </section>
+
+  <section data-step data-title="Putting back" data-when="way=backup" data-outcome data-nonav id="s-restoring">
+    <h2>Putting the documents back</h2>
+    <div id="task"></div>
+  </section>
+
+  <section data-step data-title="Ready" data-outcome data-next="To the library" id="s-ready">
+    <div class="af-big" aria-hidden="true">&#10003;</div>
+    <h2 class="af-center" id="r-title">Ready</h2>
+    <div class="af-say" id="r-say" hidden></div>
+    <ul class="af-ways" id="r-ways"></ul>
+  </section>
+</div>
+</main>
+<script>
+(function () {
+  var AF = AddFlow, $ = AF.$, $$ = AF.$$, K = Devkit;
+  var onPrompt = location.pathname === '/studio/prompt';
+  var prompt = null, backupLook = null;
+  var F = AF.flow({kind: 'doc', title: onPrompt ? 'Have a chatbot write it' : 'Add a document', shelf: '/studio/',
+    state: onPrompt ? {fixed: '1', way: 'chatbot'} : {}, done: 'To the library', fit: false,
+    ready: function (i, el) {
+      switch (el.id) {
+        case 's-ways': return F.state.way && F.state.way !== 'write' ? true : 'Choose a way';
+        case 's-q': return $('#d-q').value.trim() ? true : 'Ask your question';
+        case 's-copy': return prompt ? true : 'The prompt is being made';
+        case 's-ans': return $('#d-ans').value.trim() ? true : 'Paste the chatbot’s answer';
+        case 's-head': return $('#h-title').value.trim() ? true : 'It needs a title';
+        case 's-name': return $('#n-name').value.trim() ? true : 'Give it a name';
+        case 's-files': return F.data.files && F.data.files.length && !F.data.files.some(function (f) { return f.state === 'needs'; }) ? true :
+                               (F.data.files && F.data.files.length ? 'A file still needs something' : 'Choose a file');
+        case 's-backup': return backupLook && backupLook.ok && backupLook.fits && backupLook.kind === 'library' &&
+                                (!backupLook.here || F.state.dup) ? true : 'Choose the backup';
+      }
+      return true;
+    },
+    onStep: function (i, el, restoring) {
+      if (el.id === 's-use') presets();
+      if (el.id === 's-q') levels();
+      if (el.id === 's-copy') makePrompt();
+      if (el.id === 's-restoring') restore();
+      if (el.id === 's-ready') ready();
+      if ((el.id === 's-head' || el.id === 's-name') && !restoring) {}
+    }});
+  var answerStep = $('#s-ans'), nameStep = $('#s-name'), headStep = $('#s-head');
+  AF.tiles($('#ways'), 'way', F, function (v) {
+    if (v === 'write') return writeSheet();
+    F.st.refresh(); if (F.st.mode() === 'one') F.st.next();
+  });
+  AF.tiles($('#b-dup'), 'dup', F);
+  ['#d-target', '#h-target'].forEach(function (s) { AF.fillLangs($(s), 'lang'); });
+  ['#d-lang', '#h-lang'].forEach(function (s) { AF.fillLangs($(s), 'gloss'); });
+  AF.paste($('#paste-ans'), $('#d-ans'));
+  $('#d-target').addEventListener('change', function () { prompt = null; });
+  $('#d-ans').addEventListener('input', function () {
+    var m = /^\s*title:\s*(.+)$/m.exec(this.value) || /^#\s+(.+)$/m.exec(this.value);
+    $('#found').textContent = this.value.trim() ? (m ? 'A document found: ' + m[1].trim() : 'No title found: you will be asked for one.') : ' ';
+    if (m) F.title(m[1].trim());
+    delete F.state.need; F.st.refresh();
+  });
+
+  /* write it yourself: a sheet asks the title and the two languages, then the document opens (the owner's decision 7) */
+  function writeSheet() {
+    var sh = K.sheet({title: 'A new document', content:
+      '<label class="af-field"><span>Title</span><input id="w-title" type="text" dir="auto"></label>' +
+      '<label class="af-field"><span>The language it is about</span><select id="w-target"></select></label>' +
+      '<label class="af-field"><span>The language it is written in</span><select id="w-lang"></select></label>',
+      initialFocus: '#w-title',
+      actions: [{label: 'Write it', primary: true, run: function (s) {
+        var t = s.el.querySelector('#w-title').value.trim();
+        if (!t) { s.el.querySelector('#w-title').focus(); return; }
+        var md = '---\ntitle: ' + t + '\nlang: ' + s.el.querySelector('#w-lang').value + '\ntarget: ' +
+                 s.el.querySelector('#w-target').value + '\n---\n\n# ' + t + '\n\n';
+        create({markdown: md, name: t}, function (meta) { s.close('done'); }, function (why) {
+          var p = s.el.querySelector('.af-error') || s.body.appendChild(Object.assign(document.createElement('p'), {className: 'af-error'}));
+          p.textContent = why;
+        });
+      }}]});
+    AF.fillLangs(sh.el.querySelector('#w-target'), 'lang', $('#d-target').value);
+    AF.fillLangs(sh.el.querySelector('#w-lang'), 'gloss', 'en');
+    sh.open();
+  }
+  /* POST /studio/api/docs, the header and the name answered where asked -> the document opens */
+  function create(b, ok, refuse) {
+    AF.json('/studio/api/docs', b).then(function (r) {
+      if (r.status === 201) { if (ok) ok(r.body.meta); return finish(r.body.meta); }
+      if (r.status === 422 && r.body.header_needed) return refuse('header', r.body);
+      if (r.status === 409) return refuse('name', r.body);
+      refuse(r.body.error || 'The document could not be made.');
+    });
+  }
+  function finish(meta) {
+    F.data.made = {id: meta.id, title: meta.title};
+    F.state.need = '';
+    F.save();
+    var k = $$(':scope > [data-step]', F.st.el).indexOf($('#s-ready'));
+    F.st.go(k);
+  }
+
+  /* the chatbot's way: presets, level and length from the studio's prompt door */
+  function promptUrl() {
+    var q = 'target=' + encodeURIComponent($('#d-target').value);
+    if ($('#d-preset').value && prompt0 && prompt0.presets) {
+      var p = prompt0.presets.filter(function (x) { return x.id === $('#d-preset').value; })[0];
+      if (p) q += '&boxes=' + encodeURIComponent(p.boxes.join(','));
+    }
+    if ($('#d-level').value) q += '&level=' + encodeURIComponent($('#d-level').value);
+    if ($('#d-length').value) q += '&length=' + encodeURIComponent($('#d-length').value);
+    return '/studio/api/prompt?' + q;
+  }
+  var prompt0 = null;
+  function base() {
+    return AF.json('/studio/api/prompt?target=' + encodeURIComponent($('#d-target').value)).then(function (r) { prompt0 = r.body; return r.body; });
+  }
+  function opt(x) { return typeof x === 'string' ? {v: x, n: x} : {v: x.id || x.key || x.value || '', n: x.name || x.label || x.id || ''}; }
+  function presets() {
+    base().then(function (a) {
+      var box = $('#presets'); box.innerHTML = '';
+      var mk = function (id, name) {
+        var b = K.button(name, '', name);
+        b.setAttribute('aria-pressed', String(($('#d-preset').value || '') === id));
+        b.addEventListener('click', function () { $('#d-preset').value = id; prompt = null; F.save(); presets(); });
+        box.appendChild(b);
+      };
+      mk('', 'Parseh’s choice');
+      (a.presets || []).forEach(function (p) { mk(p.id, p.name); });
+    });
+  }
+  function levels() {
+    (prompt0 ? Promise.resolve(prompt0) : base()).then(function (a) {
+      [['#d-level', a.levels], ['#d-length', a.lengths]].forEach(function (x) {
+        var sel = $(x[0]), keep = sel.value;
+        sel.innerHTML = '<option value="">as it comes</option>';
+        (x[1] || []).forEach(function (l) { var o = opt(l), op = document.createElement('option'); op.value = o.v; op.textContent = o.n; sel.appendChild(op); });
+        sel.value = keep;
+      });
+    });
+  }
+  function makePrompt() {
+    prompt = null;
+    $('#copy').innerHTML = '<p class="hint">Making the prompt…</p>';
+    (prompt0 ? Promise.resolve() : base()).then(function () { return AF.json(promptUrl()); }).then(function (r) {
+      if (r.status !== 200 || !r.body.prompt) { $('#copy').innerHTML = ''; AF.refuse($('#s-copy'), r.body.error || r.body.prompt_error || 'The prompt could not be made.'); return; }
+      AF.refuse($('#s-copy'), '');
+      prompt = r.body.prompt + '\n\n' + $('#d-q').value.trim();
+      AF.copyParts($('#copy'), prompt, 'parseh-prompt.txt');
+      F.title(($('#d-q').value.trim() || 'a document').slice(0, 60));
+      F.st.refresh();
+    });
+  }
+  $('#see').addEventListener('click', function () {
+    var pre = document.createElement('pre'); pre.className = 'af-prompt'; pre.style.whiteSpace = 'pre-wrap'; pre.textContent = prompt || '';
+    K.sheet({title: 'The prompt', content: pre}).open();
+  });
+
+  /* the answer made into a document: Next of "The answer", "Its header", "Its name" */
+  function makeFromAnswer() {
+    var b = {markdown: $('#d-ans').value, check_header: true, name: ''};
+    if (F.state.need === 'header' || F.data.header) {
+      b.header = {title: $('#h-title').value.trim(), lang: $('#h-lang').value, target: $('#h-target').value};
+      delete b.check_header; F.data.header = true;
+    }
+    if (F.data.conflict && $('#n-name').value.trim()) {
+      var inc = {}; inc[F.data.conflict] = $('#n-name').value.trim();
+      b.renames = {incoming: inc};
+    }
+    create(b, null, function (why, a) {
+      var steps = $$(':scope > [data-step]', F.st.el);
+      if (why === 'header') {
+        var d = a.defaults || {};
+        $('#h-title').value = $('#h-title').value || d.title || '';
+        if (d.target) $('#h-target').value = d.target;
+        if (d.lang) $('#h-lang').value = d.lang;
+        F.state.need = 'header'; F.st.refresh(); F.save();
+        return F.st.go(steps.indexOf(headStep));
+      }
+      if (why === 'name') {
+        var c = (a.name_conflicts || [])[0] || {};
+        var inc = c.incoming || c;
+        F.data.conflict = inc.ref || inc.id || 'new';
+        $('#name-why').textContent = 'A document of your library is called “' + ((c.existing && c.existing.title) || inc.title || '') + '” already.';
+        $('#n-name').value = $('#n-name').value || ((inc.title || '') + ' (2)');
+        F.state.need = 'name'; F.st.refresh(); F.save();
+        return F.st.go(steps.indexOf(nameStep));
+      }
+      AF.refuse(answerStep, why);
+      F.st.go(steps.indexOf(answerStep));
+    });
+  }
+  // Next on these three steps makes the document instead of moving on
+  F.st.el.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-dk=next]');
+    if (!b) return;
+    var cur = $$(':scope > [data-step]', F.st.el)[F.st.index()];
+    if ([answerStep, headStep, nameStep].indexOf(cur) < 0) return;
+    if (b.getAttribute('aria-disabled') === 'true') return;
+    e.stopImmediatePropagation();
+    makeFromAnswer();
+  }, true);
+
+  /* .md and .zip files: each sent to the studio's own doors, one at a time; one that needs something asks */
+  function drawFiles() {
+    var ul = $('#files'); ul.innerHTML = '';
+    (F.data.files || []).forEach(function (f, n) {
+      var li = document.createElement('li');
+      li.innerHTML = '<span><b>' + AF.esc(f.name) + '</b><small>' + AF.esc(f.say || '') + '</small></span>';
+      if (f.state === 'needs') {
+        var fix = K.button(f.need === 'header' ? 'Its header…' : 'Its name…', 'dk-primary', 'Answer for ' + f.name);
+        fix.addEventListener('click', function () { answerFile(n); });
+        var skip = K.button('Skip this file', '', 'Skip ' + f.name);
+        skip.addEventListener('click', function () { f.state = 'skipped'; f.say = 'skipped'; drawFiles(); F.changed(); });
+        var row = document.createElement('span'); row.className = 'af-row'; row.appendChild(fix); row.appendChild(skip);
+        li.appendChild(row);
+      }
+      ul.appendChild(li);
+    });
+    F.st.refresh();
+  }
+  var held = {};                                     // the files chosen, kept in this page while it is open
+  function sendFile(n, extra) {
+    var f = F.data.files[n], file = held[n];
+    if (!file) { f.state = 'needs'; f.need = 'again'; f.say = 'choose it again'; return Promise.resolve(); }
+    extra = extra || {};
+    var done = function (r) {
+      if (r.status === 201) { f.state = 'added'; f.say = 'added'; f.ids = (r.body.meta ? [r.body.meta.id] : (r.body.made || r.body.docs || []).map(function (m) { return m.id || m; })); }
+      else if (r.status === 422) { f.state = 'needs'; f.need = 'header'; f.say = 'needs its header'; f.defaults = r.body.defaults || (r.body.files && r.body.files[0]) || {}; f.files = r.body.files; }
+      else if (r.status === 409) { var c = (r.body.name_conflicts || [])[0] || {}; f.state = 'needs'; f.need = 'name'; f.say = 'a title taken'; f.conflict = c; }
+      else { f.state = 'failed'; f.say = r.body.error || 'could not be added'; }
+      drawFiles(); F.changed();
+    };
+    if (/\.zip$/i.test(f.name)) {
+      var q = '?name=' + encodeURIComponent(f.name) + (extra.headers ? '&headers=' + encodeURIComponent(JSON.stringify(extra.headers)) : '') +
+              (extra.renames ? '&renames=' + encodeURIComponent(JSON.stringify(extra.renames)) : '');
+      return fetch('/studio/api/docs/zip' + q, {method: 'POST', body: file, credentials: 'same-origin',
+                                                 headers: {'Content-Type': 'application/zip'}})
+        .then(function (r) { return r.text().then(function (t) { var j; try { j = JSON.parse(t); } catch (e) { j = {error: t}; } return {status: r.status, body: j}; }); })
+        .then(done);
+    }
+    return file.text().then(function (text) {
+      return AF.json('/studio/api/docs', Object.assign({markdown: text, check_header: !extra.header, name: f.name}, extra)).then(done);
+    });
+  }
+  function answerFile(n) {
+    var f = F.data.files[n];
+    if (f.need === 'header') {
+      var d = f.defaults || {};
+      var sh = K.sheet({title: 'The header of ' + f.name, content:
+        '<label class="af-field"><span>Title</span><input id="fh-title" type="text" dir="auto"></label>' +
+        '<label class="af-field"><span>The language it is about</span><select id="fh-target"></select></label>' +
+        '<label class="af-field"><span>Written in</span><select id="fh-lang"></select></label>',
+        actions: [{label: 'Add it', primary: true, run: function (s) {
+          var h = {title: s.el.querySelector('#fh-title').value.trim(), target: s.el.querySelector('#fh-target').value,
+                   lang: s.el.querySelector('#fh-lang').value};
+          if (!h.title) return;
+          s.close('done');
+          if (/\.zip$/i.test(f.name)) {
+            var hs = {}; (f.files || [{name: ''}]).forEach(function (x) { hs[x.name || x.file || x] = h; });
+            sendFile(n, {headers: hs});
+          } else sendFile(n, {header: h});
+        }}]});
+      sh.el.querySelector('#fh-title').value = d.title || '';
+      AF.fillLangs(sh.el.querySelector('#fh-target'), 'lang', d.target);
+      AF.fillLangs(sh.el.querySelector('#fh-lang'), 'gloss', d.lang || 'en');
+      sh.open();
+    } else if (f.need === 'name') {
+      var inc = (f.conflict && (f.conflict.incoming || f.conflict)) || {};
+      K.dialog({title: 'A new name for ' + f.name, text: 'Your library has a document with this title already.',
+                field: {label: 'Name', value: (inc.title || f.name.replace(/\.[^.]*$/, '')) + ' (2)'}, ok: 'Add it', cancel: 'Back'})
+        .then(function (v) {
+          if (!v) return;
+          var r = {incoming: {}}; r.incoming[inc.ref || 'new'] = v;
+          sendFile(n, {renames: r});
+        });
+    }
+  }
+  $('#choose-files').addEventListener('click', function () {
+    AF.pick('.md,.markdown,.zip,text/markdown,application/zip', true).then(function (fs) {
+      if (!fs.length) return;
+      F.data.files = F.data.files || [];
+      var start = F.data.files.length;
+      fs.forEach(function (file, k) { held[start + k] = file; F.data.files.push({name: file.name, state: 'sending', say: 'adding…'}); });
+      drawFiles();
+      var chain = Promise.resolve();
+      fs.forEach(function (_f, k) { chain = chain.then(function () { return sendFile(start + k); }); });
+      chain.then(function () {
+        var c = F.data.files.filter(function (f) { return f.state === 'added'; }).length;
+        F.title(c + ' document' + (c === 1 ? '' : 's'));
+      });
+    });
+  });
+  F.onRestore(function () {
+    (F.data.files || []).forEach(function (f, n) { if (f.state === 'sending' || (f.state === 'needs' && !held[n])) { f.state = 'needs'; f.need = f.need || 'again'; f.say = f.state === 'sending' ? 'did not finish; choose it again' : f.say; } });
+    drawFiles();
+    if (F.data.backup) AF.resumeSend(F, 'backup', $('#b-send')).then(function (v) { if (v && v.token) AF.look(v.token, 'doc').then(describeBackup); });
+    $('#d-ans').dispatchEvent(new Event('input'));
+  });
+
+  /* a library backup: copied in, looked at, put back by its token */
+  $('#choose-backup').addEventListener('click', function () {
+    AF.pick('.zip,application/zip', false).then(function (fs) {
+      if (!fs.length) return;
+      backupLook = null; F.state.dup = '';
+      $('#b-picked').textContent = fs[0].name + ' · ' + AF.size(fs[0].size);
+      AF.send(fs[0], F, 'backup', $('#b-send')).then(function (a) { return AF.look(a.token, 'doc'); }).then(describeBackup,
+        function (e) { AF.refuse($('#s-backup'), e.message); });
+    });
+  });
+  function describeBackup(d) {
+    backupLook = d;
+    $('#b-facts').hidden = true; $('#b-else').hidden = true; $('#b-dup').hidden = true;
+    if (!d.ok) { AF.refuse($('#s-backup'), d.error); F.changed(); return; }
+    AF.refuse($('#s-backup'), '');
+    if (d.kind !== 'library') {
+      $('#b-else').hidden = false;
+      $('#b-else').innerHTML = 'This is ' + AF.esc(d.called) + ', not a backup of the studio. ' +
+        (d.kind === 'docs-zip' || d.kind === 'md' ? 'Add it as <b>a .md or .zip from this device</b>.' :
+         d.goes ? '<a class="dk-btn" href="' + AF.esc(d.goes) + (d.goes.indexOf('/m/settings/') === 0 ? '' : '?token=' + d.token) + '">Add it there</a>' : '');
+      F.changed(); return;
+    }
+    F.title('a library backup');
+    $('#b-facts').hidden = false;
+    $('#b-facts').innerHTML = '<div><span class="k">Documents</span><span class="v">' + d.count + '</span></div>' +
+      '<div><span class="k">Already here</span><span class="v">' + d.here + '</span></div>' +
+      '<div><span class="k">New</span><span class="v">' + (d.count - d.here) + '</span></div>';
+    $('#b-dup').hidden = !d.here;
+    F.changed();
+  }
+  var pr = AF.task($('#task'), F, function (t) {
+    if (t.state === 'done') { F.data.restored = t.result || {}; F.save(); F.st.next(); }
+    else { F.data.task = null; F.save(); var s = $$(':scope > [data-step]', F.st.el); F.st.go(s.indexOf($('#s-backup'))); AF.refuse($('#s-backup'), t.error || t.line); }
+  });
+  function restore() {
+    if (F.data.restored) { F.st.next(); return; }
+    pr.ready.then(function () {
+      if (pr.id()) return;
+      AF.json('/__add/install', {token: F.data.backup.token, choice: F.state.dup === 'replace' ? 'replace' : ''}).then(function (r) {
+        if (r.status !== 200) { var s = $$(':scope > [data-step]', F.st.el); F.st.go(s.indexOf($('#s-backup'))); return AF.refuse($('#s-backup'), r.body.error); }
+        pr.track(r.body.task);
+      });
+    });
+  }
+  function ready() {
+    var ways = $('#r-ways'), say = $('#r-say');
+    ways.innerHTML = ''; say.hidden = true;
+    if (F.data.made) {
+      $('#r-title').textContent = (F.data.made.title || 'The document') + ' is in your library';
+      ways.insertAdjacentHTML('beforeend', '<li><a class="af-way" id="r-open" href="/studio/doc/' + encodeURIComponent(F.data.made.id) +
+        '"><span class="ic">&#128196;</span><div><b>Open it</b><span class="sub">' + AF.esc(F.data.made.title || '') + '</span></div></a></li>');
+    } else if (F.data.restored) {
+      var r = F.data.restored;
+      $('#r-title').textContent = (r.restored || []).length + ' document' + ((r.restored || []).length === 1 ? '' : 's') + ' put back';
+      say.hidden = false; say.textContent = (r.kept || []).length ? (r.kept || []).length + ' already here kept as they were.' : 'Nothing already here was touched.';
+    } else if (F.data.files) {
+      var c = F.data.files.filter(function (f) { return f.state === 'added'; }).length;
+      $('#r-title').textContent = c + ' document' + (c === 1 ? '' : 's') + ' added';
+      var ids = [].concat.apply([], F.data.files.map(function (f) { return f.ids || []; }));
+      if (ids.length === 1) ways.insertAdjacentHTML('beforeend', '<li><a class="af-way" id="r-open" href="/studio/doc/' +
+        encodeURIComponent(ids[0]) + '"><span class="ic">&#128196;</span><div><b>Open it</b></div></a></li>');
+    }
+    ways.querySelectorAll('a').forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); F.done(a.getAttribute('href')); }); });
+  }
+  // the files' step: Done goes to Ready (it is the last asking step of its way)
+  if (onPrompt) document.title = 'Have a chatbot write it — Parseh';
+})();
+</script>

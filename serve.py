@@ -173,6 +173,7 @@ import storeguard           # noqa: E402  a damaged store is set aside, never wr
 import prefs                # noqa: E402  the reading place and the settings that follow a person
 import later                # noqa: E402  the chunks a person flagged to review later: the same file, its own door (a0.5.0)
 import drafts               # noqa: E402  drafts kept on the server as they are typed, in the app mode (a0.7.1, the device kit)
+import appadd               # noqa: E402  adding on the device: a file copied in, looked at, installed by its token (a0.7.1, 3B)
 import laterpage            # noqa: E402  /later/, the flags across every book and video
 import network              # noqa: E402  who may reach this Parseh, and on which port (§1.1, §3.3)
 import crosssite            # noqa: E402  and that only its own pages may write to it (§3.1)
@@ -306,6 +307,11 @@ def notes_library(prefix):
 
 # the studio alone has no books or videos: only this server can say
 studio.deckroutes.set_notes_resolver(notes_library)
+# the add flows' work that is the server's (lib/appadd.py): resolved when called, so defined anywhere below
+appadd.HOOKS.update(studio=studio,
+                    notes=lambda d: notes_came_back(d),
+                    reader=lambda d: Handler._rebuild_reader(None, d),
+                    root=lambda: ROOT)
 
 
 # WHAT A NOTE RENDERED TO, LAST TIME ANYBODY ASKED: (library, id) -> (stamp,
@@ -563,6 +569,8 @@ STATIC_FILES = {"/lib/lmlikelihoodsettings.js", "/youtube/lib/asrreview.js", "/y
                 # sheet and script, which parseh.js and the studio's MODE_SCRIPT
                 # load in the app mode only
                 "/lib/devkit.css", "/lib/devkit.js",
+                # adding on the device (a0.7.1 3B, lib/appadd.py): what every add page shares
+                "/lib/addflow.js", "/lib/addflow.css",
                 # the mobile interface installed as an app: its icons
                 # (lib/icons/make.mjs drew them; /manifest.webmanifest names them)
                 "/lib/icons/parseh-192.png", "/lib/icons/parseh-512.png",
@@ -2733,6 +2741,8 @@ def long_work(method, path, query, length=0):
         return None
     if path == "/books/__upload":
         return "upload", "Uploading " + file, "installing"
+    if path == "/__add/file":
+        return "upload", "Copying in " + file, "looking at it"
     if path == "/books/__restore":
         return "restore", "Restoring books from " + file, "putting them back"
     if path == "/settings/api/backups/everything/load":
@@ -3634,6 +3644,20 @@ class Handler(SimpleHTTPRequestHandler):
                 # beside where it will live, never held and never capped
                 self._raw = b""
                 return filmdoor.receive(self, n)
+            if method == "POST" and path == "/__add/file" and appmode.on():
+                # A FILE FROM THE DEVICE, COPIED IN (lib/appadd.py, a0.7.1 3B): streamed
+                # to a waiting copy and looked at before anything is installed
+                self._raw = b""
+                try:
+                    code, out = appadd.receive(self, n)
+                except Exception as e:
+                    self.close_connection = True
+                    return self.send_json({"ok": False, "error": str(e)}, 400)
+                if code == 200:
+                    self._received()
+                else:
+                    self.close_connection = True
+                return self.send_json(out, code)
             # A BUNDLE MAY BE THE WHOLE OF A FILM.  The two bundle doors used
             # to take the Anki wizard's 400 MB cap and read the body into a
             # bytearray, which meant the download button here handed somebody
@@ -3993,6 +4017,9 @@ class Handler(SimpleHTTPRequestHandler):
             return self._redirect("/books/")
         # the mobile interface's book shelf (docs/mobile.md): written from the
         # shelf on every request, where the library page is a file on disk
+        if path.startswith("/__add/") or path.rstrip("/") + "/" in appadd.PAGES:
+            # ADDING ON THE DEVICE (lib/appadd.py, a0.7.1 3B): the app mode's only
+            return self._add_door(method, path)
         if path in ("/m/books", "/m/books/", "/m/books/index.html"):
             if method != "GET":
                 return self._method_not_allowed()
@@ -6029,6 +6056,48 @@ class Handler(SimpleHTTPRequestHandler):
         if kind == "book" and out["restored"]:
             out["library"] = self._write_library()
         self.send_json(dict(out, ok=True), 201)
+
+    def _add_door(self, method, path):
+        """The add flows' pages and doors (lib/appadd.py): 404 with the app mode off."""
+        if not appmode.on():
+            return self._not_found()
+        q = lambda k: (self.query.get(k) or [""])[0]
+        if not path.startswith("/__add/"):
+            if method != "GET":
+                return self._method_not_allowed()
+            if not path.endswith("/"):
+                return self._redirect(path + "/")
+            return self.send_html(appadd.page(path))
+        sub = path[len("/__add/"):]
+        try:
+            if sub.startswith("file/"):
+                token = sub[len("file/"):]
+                if method == "GET":
+                    return self.send_json(dict(appadd.held(token), ok=True))
+                if method == "DELETE":
+                    return self.send_json({"ok": True, "removed": appadd.drop(token)})
+                return self._method_not_allowed()
+            if sub.startswith("look/") and method == "GET":
+                return self.send_json(appadd.look(sub[len("look/"):], q("for")))
+            if sub == "install" and method == "POST":
+                body = self._json_body()
+                return self.send_json(dict(appadd.install(str(body.get("token") or ""),
+                                                          str(body.get("choice") or ""),
+                                                          body.get("scheduling", True) is not False), ok=True))
+            if sub.startswith("task/") and method == "GET":
+                t = appadd.task(sub[len("task/"):])
+                if t is None:
+                    return self.send_json({"ok": False, "state": "gone", "error": "no such work"}, 404)
+                return self.send_json(dict(t, ok=True))
+            if sub == "book" and method == "GET":
+                return self.send_json(appadd.book_facts(q("book")))
+            if sub == "languages" and method == "GET":
+                return self.send_json(appadd.languages_list())
+            if sub == "exercises" and method == "GET":
+                return self.send_json(appadd.exercises_of(q("doc")))
+        except ValueError as e:
+            return self.send_json({"ok": False, "error": str(e)}, 400)
+        return self._not_found()
 
     def _bundle_upload(self, want):
         """A bundle posted back, for the door that asked for it.
