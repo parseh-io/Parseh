@@ -611,7 +611,7 @@ Each section is written and agreed just before its surface is built.
 
 * **The hub and the shelves** (2B, 3B, 4A) — below, for the owner to agree.
 * **Settings** (3A) — below, for the owner to agree.
-* **Every add flow** (3B) — to be written.
+* **Every add flow** (3B) — below, proposed 2026-11-25, waiting for the owner.
 * **The exercise form and the deck pages** (3C) — to be written.
 * **The editor** (3D) — to be written.
 * **Editing inside a video and a book** (3E) — to be written.
@@ -914,3 +914,315 @@ question 7. Reached by address, each answers *not on this device* (`appframe.abs
    app mostly cannot install.
 8. **Where a backup is loaded.** (a) Every load in Settings → Backups; the shelves have no backup buttons. (b) Also
    on each shelf, as on a computer. *I recommend (a):* one place, and the shelves stay for reading.
+
+---
+
+## Every add flow (3B)
+
+*Proposed 2026-11-25; not yet agreed with the owner.* How a person with only a phone or a tablet brings in a book,
+a video, a document and exercises. App mode only: with it off, none of these pages exists (`lib/appframe.py`
+answers "not on this device") and the phone's browser on a computer stays a reader.
+
+A static prototype of every flow, on the kit, is in `.claude/a071-build/proto-3b/` (not a product path); it was
+shown in the launcher (`tests/applaunch.mjs`, seeded tree, limits on) at the addresses below through
+`page.route`, driven by touch, and photographed in the five forms: `.claude/a071-build/design-3b/index.html`.
+
+### What every flow shares
+
+**Addresses.** One page per kind, each a mobile page in the app mode only, added to `lib/appframe.py`'s `PAGES`
+(and its twins in `lib/appbridge.js` and `lib/parseh.js`):
+
+| flow | address | fills |
+|---|---|---|
+| a book, a shelf zip | `/m/books/add/` | the books shelf (`/m/books/`) |
+| a linked bundle's recording | `/m/books/add/recording/?book=<id>` | that book |
+| a video | `/m/videos/add/` | the videos shelf (`/m/videos/`) |
+| a markdown document | `/m/docs/add/` | the studio's library (`/studio/`) |
+| a document made by a chatbot | `/studio/prompt`, its device layout | the studio's library |
+| exercises | `/m/decks/add/` | the exercises shelf (`/exercises/`) |
+
+`/studio/prompt` keeps its address because it is a studio page with a browser layout already; the other five are
+new, under `/m/`, so they can never meet a deck folder or a studio route.
+
+**Where each is reached from.** Each shelf's *Add* door opens its flow's address. 3A places the door; what this
+design needs from it:
+
+* an *Add* on the books shelf, the videos shelf, the studio's library and the exercises shelf;
+* where a flow has several ways in (a video, a document, exercises), the flow's first screen is the list of ways.
+  The shelf may open that screen, or show the same tiles in a sheet and open the flow at `?way=<name>`: 3A's call,
+  either works;
+* a card for an add left half-way (question 1);
+* elsewhere: *Attach the recording* on a linked book's card and in its reader; *Make a copy* in a document's ⋯
+  sheet; *Add all exercises* and *+ Deck* on a document (3C and 3D own those pages).
+
+**The shape.** A flow is the kit's steps (`Devkit.steps`) in two parts: the steps that **ask** (a file, an
+address, the languages, a paste), and the steps that **report** (the work running, then *Ready* with what to do
+next). On a phone upright one step per screen, the Next button low and named by what it does ("Add it", "Check and
+add", "Make the document"), never just "Done". On a phone sideways the same, Next in the rail at the right. On a
+tablet the asking steps make one page when they fit the height, with Done at the foot; the reporting steps then
+take the page's place. On a tablet sideways a list of the steps stands at the left, the one open marked. Every
+choice is a large tile (72 px and more) with a line under its name saying what follows from it.
+
+**A file from the device.** Always `ParsehBridge.pickFile(accept, multiple)` (the system's picker in the app, an
+`<input type=file>` in the launcher), never a typed path. The file is **copied in**: streamed as the body of the
+door's POST, like the film door's send today. *Open a file in place* (`markdown/app/openfile.py`) is not offered in
+the app mode: on a device it would browse the app's own sandbox. Files go back out through `save` and `share`.
+
+**Copy and paste.** The way a device makes things is: copy a prompt, go to the chatbot app, come back and paste.
+So every field that takes a paste has a *Paste* button beside it (the clipboard read; when the WebView refuses,
+the button says "hold the field and choose Paste" and the field still takes a long-press paste). Every prompt is a
+large *Copy* button, one per part when the prompt comes in parts, each ticked once copied. The prompt page also
+has *Share to an app…* (`ParsehBridge.share` with the text), which opens the chatbot app straight away.
+
+**Long work.** Copying a file in, unpacking, making a book's reader, checking a chatbot's answer: each is drawn by
+`Devkit.progress` from the server's own state, the request's entry in `/__activity` (`lib/activity.py`: bytes
+done and total, then the stage), so it is right after the background or a reopened page. While it runs, the person
+may leave the flow; the shelf shows it in the card of question 1.
+
+**Kept, and what survives the app being killed.**
+
+| what | where it is kept | after the app is killed |
+|---|---|---|
+| the way chosen, every field typed or pasted, the step reached | `Devkit.draft`, key `add:<kind>` | all back, the same step |
+| a file already copied in | the server's waiting copy (as the film door's `.incoming/` today), its token in the draft | kept; the step says the file is in |
+| a file half copied in | nothing: the `.part` is thrown away | the step says "lesson-03.mp4 did not finish copying in; choose it again" |
+| work that was running (an install, a reader being made, an answer being checked) | nothing half-done: each installs into a staging folder and moves into place at the end, as today | the page asks the server whether the thing is on its shelf: *Ready* if so, otherwise "It did not finish; nothing was added" and the step that starts it again |
+
+The draft is cleared when the flow ends or when the person chooses *Discard* (in the top bar's ⋯). A waiting copy
+nobody comes back to is removed after seven days.
+
+**Back.** As 3.6: it closes an open sheet, then goes back a step, then from the first step to the ways, then to the
+shelf. It never throws anything away: the draft stays. Back while work runs leaves the work running.
+
+**The keyboard.** Enter in a one-line field is Next (never while composing); in a big paste field it is a new line.
+With the keyboard up on a phone upright, the field and the Next bar stay above it; on a phone sideways, only the
+field and the keyboard bar, whose last button is Next; on a tablet, everything stays. A hardware keyboard's
+Ctrl+Enter is the step's Next (decision 6's Ctrl+Enter, in a flow).
+
+**A refusal** from the server is its own sentence, shown in the step it concerns, which stays open with what was
+typed.
+
+**What the kit must add** (found while building the prototype; `proto-3b/proto.js` does each by hand on top of
+`Devkit.steps`):
+
+1. a step skipped by the way chosen (`data-when`), and the count "2 / 4" leaving skipped steps out;
+2. a step's own name for Next (`data-next`);
+3. reporting steps (`data-outcome`) kept off a tablet's one page and shown in its place after Done;
+4. the list of steps at the left on a tablet sideways;
+5. Next held back until the step has what it needs (a `ready(i)` option), with a line saying what is missing;
+6. `Devkit.upload(file, door)`: the streamed POST, its progress read from `/__activity`, and the "choose it again"
+   line after a kill.
+
+**What the prototype showed** (the screenshots, driven by touch; no tap target under 48 px on any of the 188
+screens):
+
+* **The tools under a big field are hidden by the Next bar when the keyboard is up** on a phone upright (*Paste*,
+  *Choose a .srt*, *More…* under the transcript: `video-08-transcript-keyboard-phone`). So the tools of a big
+  field sit **above** it, beside its label, and the field takes the rest.
+* On a tablet the Next bar sits at the foot of the screen, far from a short step (`video-10-prompt-tablet-sideways`):
+  against rule 3.8 ("beside what they act on"). On `medium` and `wide`, Next follows the step's content.
+* `lib/appbridge.js` **hides every link to a page not in its list**: the prototype's *Have a chatbot write it*
+  (`/studio/prompt`) and *Attach the recording* vanished until they were made buttons. The six addresses above go
+  into the three lists before any flow links to them.
+
+**What the server must add** for the build:
+
+* **look before installing**: a bundle, a shelf zip, a deck zip or a studio backup is copied in and *described*
+  (kind, title, language, size, shape, what is already here) under a token, then installed from that token.
+  Today `/books/__upload` inspects and installs in one request, and a deck import asks only after a 409; on a
+  device the file is large and the person should see what it is before anything changes;
+* the add work (`/youtube/api/add`, a bundle install, a reader made in process by 1C) registered in
+  `/__activity` with a stage, so `Devkit.progress` has something to read.
+
+### A book
+
+**On a computer today.** A bundle is dropped on the books shelf's add page and goes to `/books/__upload`
+(`lib/bundle.py` `install`); a book already here is refused with "exists" and the page offers *replace*. A shelf
+backup goes back through `/books/__restore`, keeping what is newer unless *replace*. A book arrives grey and its
+card's *build* makes the reader and the PDF. A **linked** bundle carries the timings and not the recording;
+`book.json`'s `audio` names the file, which the reader's narration panel takes through `__narration/audio`.
+
+**What goes.** Making a book from a text; the PDF (a device cannot run LaTeX); the *build* button (the reader is
+made on arrival, in process); the narration panel's alignment, regions, import and export.
+
+**The steps** (`/m/books/add/`):
+
+1. **The file.** One button, *Choose a .zip*. Parseh looks inside and tells which it is, so the person never has
+   to know the difference between a bundle and a shelf backup. A video bundle chosen here is named as one, with
+   the way to the videos shelf.
+2. **What it is.** A book: title, language and gloss language, chapters, its recording (in it / its times only /
+   none), size. A linked bundle says it can take the recording file (named) after adding. A shelf zip: how many
+   books, how many already here. A book already on the shelf: two tiles, *Replace it* or *Don't add it* (today's
+   choice; question 3 asks about a third). Next: *Add it*.
+3. **Adding.** Copying in (bytes), unpacking, making the reader chapter by chapter.
+4. **Ready.** *Open it*; *Attach the recording* for a linked book. One line: "Its PDF is not made on this device",
+   and, with a partner paired, 4B's *Have <partner> make it*.
+
+**The recording of a linked book** (`/m/books/add/recording/?book=<id>`): one screen, not steps. It says the
+file the book expects (`book.json`'s `audio`) and how far its times go (the last time in `timings.json`). *Choose
+the recording* (audio files). The page reads the file's length with an `<audio>` element (no ffprobe on a device)
+and says whether it plays here and whether it is long enough for the book's times; then *Attach it*, copied in
+through `__narration/audio` under the name the book expects. Nothing is re-aligned: the times came with the book.
+With a partner that has the recording, 4A's *Fetch it from <partner>* stands beside *Choose*.
+
+**The forms.** Phone upright: four screens. Phone sideways: the same, Next at the right. Tablet upright (and
+split): the file and what it is fit one page. Tablet sideways: in the prototype the two asking steps did not fit
+800 px with the duplicate's tiles, so it goes one per screen with the steps' list at the left — acceptable, and
+the kit measures it, not the page.
+
+**Open.** Whether a recording whose length is clearly wrong (shorter than the book's last time) is refused or
+attached with a warning; the prototype warns.
+
+### A video
+
+**On a computer today** (`/youtube/add/`, `youtube/lib/ytpages.py`). Two questions first (from YouTube or a file
+on this machine; an LLM or nobody), then: the video (an address, or a path, or a file sent through `/api/film`,
+which writes it into `.incoming/` and hands back a path), the languages and optional details, the transcript
+(pasted from YouTube's panel, an `.srt` or `.vtt`, or speech to text; *Edit the transcript…*; a tool that drops a
+repeated stray line), then either the prompt (`/youtube/api/prepare`, a word list, the prompt menu, copied by
+`/lib/llmrow.js`, in parts when long) and the answer (`/youtube/api/add`, checked, *replace* to put the old one in
+the bin), or *Start it empty* (`/youtube/api/empty`, cut into chunks by a chosen way). The form is kept in
+`localStorage`.
+
+**What goes.** A path typed, hard links, ffprobe's look, a playable copy, the waveform, speech to text on the
+device, the tab recording, the transcript's review, editing its lines and times, *Continue pending
+transcription*.
+
+**The steps** (`/m/videos/add/`):
+
+1. **Where from.** *On YouTube* (plays from YouTube, needs the network) or *A film or a sound on this device*
+   (copied in, plays with no network).
+2. **The address** (YouTube): a field and *Paste* ("In YouTube: Share → Copy link"); once it reads as an address,
+   the title, channel and length fetched are shown, so the person sees it is the right video. —
+   **The film** (a file): *Choose a film or a sound*; the size and the room left (`/api/film/look`); whether it
+   plays here (the WebView tries it: no ffprobe, no playable copy). **Copying in starts at once and runs while the
+   person goes on** (question 6).
+3. **Languages.** What the video teaches (and the variety, where the language has them) and the gloss language,
+   remembered. *Title, level, blurb… (optional)* opens a sheet.
+4. **The transcript.** A large field, *Paste*, *Choose a .srt or .vtt*, and *More…* (a sheet: the stray-line tool,
+   and which caption track to take for a variety). Under it, **the place left for 4B**: a tile *Have <partner>
+   make it*, drawn only with a computer paired, which sends the job and leaves the flow waiting at this step.
+5. **The glosses.** *A chatbot* or *Nobody yet*.
+6. **The prompt** (a chatbot): prepared as the step opens, no *Prepare* button; the word list and the prompt
+   (Parseh's or the person's own) above; one *Copy* per part. "Paste it into your chatbot app; when it has
+   answered, come back: this page waits here."
+7. **The answer**: the field, *Paste*, a line counting the blocks found as it is pasted. Next: *Check and add*.
+   What the check refuses is shown here, with *Copy what was wrong* (question 8). A video already here: a dialog,
+   *Replace it* (the old one to the bin) or *Don't add it*. —
+   **Start it empty** (nobody): how to cut the captions. Next: *Start it*.
+8. **Adding**: reading the answer, merging, checking (in process), writing; for a film, it waits for the copy in.
+9. **Ready**: the chunks glossed and those left blank; *Open it in the player*.
+
+**The forms.** Every form goes one step per screen: the transcript and the answer are big fields and nothing fits
+on one page beside them. The tablet sideways gets the steps' list at the left. Phone upright with the keyboard up
+in the transcript: the field and Next above the keyboard (screenshot `video-…-transcript-keyboard`).
+
+**Open.** Copying YouTube's transcript on a phone is hard: the YouTube app does not let its transcript be selected,
+and the mobile site does only with patience. The `.srt`/`.vtt` file and 4B's job are the realistic ways; the
+transcript step's help says so. A video bundle (a video zip someone made) is not in the brief: question 4.
+
+### A markdown document
+
+**On a computer today** (the studio's bar). *+ New* (`/new`, the editor on an unsaved document); *With an LLM ▾*:
+the prompt page (`/prompt`) and *Paste LLM answer* (a dialog; `/api/docs`, and the name dialog when the title is
+taken); *Open / import ▾*: *Upload .md / .zip* (`/api/docs`, `/api/docs/zip`, the header dialog for a file
+without its header lines, the name dialog) and *Open a file…* in place; *Backup ▾*: the backup and *Load from
+backup* (`/api/library/zip`); a document's *Duplicate* (`/api/docs/<id>/duplicate`).
+
+**What goes.** *Open a file…* in place. The *Stop server* button.
+
+**The ways** (`/m/docs/add/`, first screen):
+
+* **Write it yourself**: a sheet asks the title, the language it is written in and the language it is about,
+  then opens the editor (3D) on the new document. On a computer the header is typed in the source; on a phone the
+  first screen of the editor should be the text (question 7).
+* **Have a chatbot write it**: the prompt page, below.
+* **Paste a chatbot's answer**: steps *The answer* (field, *Paste*, "A document found: <title>" as it is pasted;
+  Next *Make the document*) and, only when the title is taken, *Its name*. Then the document opens.
+* **A .md or .zip from this device**: *Choose .md or .zip files* (several at once); a list with each file's state
+  (ready / needs its header / a title taken); one step for each file that needs something (its header's fields,
+  *Skip this file*); *Ready* with the count and the way to the library.
+* **Put back a library backup**: choose; what it holds (how many documents, the same, changed since, new);
+  *Keep mine* or *Take the backup's*; putting back; ready (question 2).
+
+**Make a copy** (today's *Duplicate*) is not an add way: it is in the document's ⋯ sheet, one tap, and a line
+"A copy, <title> (2)" with *Open it*.
+
+**The prompt page's device layout** (`/studio/prompt`; `templates/prompt.html`, `static/promptpick.js`,
+`/lib/llmrow.js`). It is how documents are made on a device, so it is a flow:
+
+1. **The language**: the language it is about (and the variety), the language it is written in.
+2. **What it may use**: the presets as chips; *Choose each thing…* opens a sheet with promptpick's boxes.
+3. **Your question**: the field and the line of options (level, length, the transliteration's scheme).
+4. **Copy**: one large button (or one per part), the size; *See the prompt* (a sheet); *Share to an app…*. Next:
+   *I have its answer*.
+5. **The answer**: as *Paste a chatbot's answer*, which it is. Next: *Make the document*.
+
+The whole round trip is one draft: leaving for the chatbot app and coming back finds step 4 or 5 as it was. The
+computer's long workflow hint goes; each step says its own one line. On a tablet the first three steps fit one
+page.
+
+### Exercises
+
+**On a computer today** (`/exercises/`, `static/decks.js`; the studio's `static/app.js`). *+ New deck* (a dialog:
+name and language, then the deck page); *Import deck…* (a zip; keep the scheduling it carries; an existing deck is
+a 409, then *replace* or *keep both*); *Backup* and *Load from backup*. On a document: *+ Deck* on one exercise (a
+dialog with the decks of its language, the last used chosen, *+ New deck…*) and *+ Add all exercises* (a dialog:
+every exercise that can be copied, ticked, those with errors left out, *again*, the glosses' toggle).
+
+**What goes.** Nothing; Anki stays out (the owner's decision).
+
+**The ways** (`/m/decks/add/`, first screen):
+
+* **A new deck**: a sheet, the name and the language; *Make the deck* opens it (3C).
+* **A deck's .zip from this device**: choose; *What it is* (name, language, exercises, pictures and recordings,
+  *Keep the study history it carries*, and the same deck already here: *Replace it* or *Keep both*, today's two);
+  adding; *Ready* with *Study it*.
+* **A document's exercises**: *The document* (search and a list of the documents with exercises); *The
+  exercises* (a select list, all ticked, those with errors shown greyed with why; *None* / *All*); *The deck* (the
+  last used first, then the others of that language, then *A new deck*, named in a field that appears); copying;
+  *Ready* ("13 exercises in <deck>; 2 were in it already and were left out").
+
+From a document page, *Add all exercises* opens this flow at its second step (`?from=<doc id>`); *+ Deck* on one
+exercise stays a sheet with only the deck list. The decks' backup is question 2's.
+
+**The forms.** The ways: one column on a phone upright and on a tablet upright, two on a phone sideways and on a
+tablet sideways. The exercises' list keeps 56 px rows on every form.
+
+### Still open
+
+* `navigator.clipboard.readText` in Android's WebView: it may need the app to grant the permission or a
+  `ParsehApp.pasteText()` in the bridge; the *Paste* buttons fall back to a long-press paste either way.
+* A chatbot's answer of 100 KB and more in a textarea on a low phone: to be measured when built.
+* Which film kinds a WebView plays differs by phone; the flow tries and says, but cannot promise a kind before.
+* Where 4B's waiting state shows inside the video flow (at the transcript step, with the flow kept) is 4B's to
+  confirm.
+
+### Questions for the owner
+
+1. **An add left half-way.** If someone leaves an add (to fetch a file, or the app is killed), how do they get
+   back to it? (a) A card on the shelf, "Adding: At the bakery — step 6 of 9", with *Continue* and *Discard*.
+   (b) Nothing on the shelf; tapping *Add* again asks "Continue where you left off?". **I recommend (a):** the
+   chatbot round trip makes leaving the normal case, and a person should see that something is waiting.
+2. **Library and deck backups.** Where are they put back on a device? (a) In Settings' backups only (3A).
+   (b) In the Add flows only. (c) Both: a backup chosen in Add is recognised and put back there, and Settings has
+   it too. **I recommend (c):** Parseh looks inside every zip anyway, so a backup chosen in Add needs no detour,
+   and Settings keeps all backups in one place.
+3. **A book already on the shelf.** Today the choice is *Replace it* or *Don't add it*. Add a third, *Keep both*
+   (the new one as "Momotaro (2)")? (a) No, the two of today. (b) Yes. **I recommend (a):** two copies of one
+   book confuse sync and the reading positions, and replacing keeps the notes.
+4. **A video someone made, as a zip.** The brief lists only YouTube and a film. Add a third way, *A video zip from
+   this device* (the same install as a book bundle)? (a) Yes, in a0.7.1. (b) Not now. **I recommend (a):** it is
+   how a person with no computer gets a glossed video from a friend, and the code is there.
+5. **Sending the prompt to the chatbot.** (a) *Copy* buttons and also *Share to an app…*, which opens the chatbot
+   app with the prompt in it. (b) *Copy* only. **I recommend (a):** sharing saves a switch of apps; copy stays for
+   chatbots that take no share, and for a prompt in parts.
+6. **A film from the device.** When does it copy in? (a) As soon as it is chosen, while the person goes on through
+   the steps. (b) At the end, when *Check and add* is tapped. **I recommend (a):** a 300 MB film takes minutes,
+   and by the time the answer is pasted it is in.
+7. **Write it yourself.** (a) A sheet asks the title and the two languages first, then the editor opens on the
+   text. (b) The editor opens at once with the header in the source, as on a computer. **I recommend (a):**
+   typing a header's syntax on a phone is the hardest thing to start with.
+8. **When the check refuses a chatbot's answer.** (a) Show what was wrong and offer *Copy what was wrong*, to paste
+   back into the chatbot so it fixes its answer. (b) Show it only. **I recommend (a):** on a phone, that copy is
+   the only easy way to tell the chatbot what to fix.
