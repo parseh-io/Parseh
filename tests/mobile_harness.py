@@ -198,6 +198,13 @@ def serve_it(tmp, port):
     books.all_books = lambda root=None, language=None: whole(root or here, language)
     books.BOOKS_DIR = here                  # what a book's address is relative to
     make_index.all_books = lambda: whole(here)
+    # A SHELF'S BACKUP LOADED INTO THE TREE, never into the checkout (a0.7.1, 3A's round trip through Settings ->
+    # Backups): lib/shelf.py's restore installs each bundle at lib/bundle.py's ROOT unless told a root, and ROOT is
+    # the checkout's own folder
+    import bundle
+    install = bundle.install
+    bundle.install = lambda data, replace=False, root=None: install(data, replace=replace,
+                                                                    root=root or str(tmp / "root"))
     # A COMPUTER SLOW TO MAKE A DOCUMENT'S HTML PAGE (tests/mobile_pages.mjs,
     # partExport): the seconds <tmp>/export-delay holds, slept before the page
     # is made, for as long as the file is there; and the page it made, in
