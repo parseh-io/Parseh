@@ -1298,3 +1298,432 @@ connection, which stays at 0 through a document both ways, the computer's
 an a0.7.0 computer, `SYNC_PROTOCOL=1`), `tests/devices_page.mjs` (the row of a
 partner that only calls, away).
 <!-- end a0.7.1, lane 1D -->
+
+<!-- a0.7.1, lane 2D -->
+## What a device holds (a0.7.1, design)
+
+A design for the owner to read and agree before lane 4A builds it. It changes
+what the exchange counts as present, so every place where that matters is
+named below. Nothing here changes a computer's behaviour: a computer holds
+everything whole, as in a0.7.0, unless someone chooses otherwise.
+
+### What the person sees, and what is promised
+
+- **What this device made, it keeps whole.** A book or a video added on the
+  device, a document written there, a note written in a seam, an exercise made
+  there: all its files stay on the device, recordings and films included.
+  Nothing on these pages can take a byte of it away.
+- **What came from a computer may come without its heavy files.** On a device
+  that holds little, a book arrives with its text, pictures, reader and timings
+  but not its narration; a video with its transcript and glosses but not its
+  film; a note without its recordings. The book is on the shelf and readable.
+  Each missing recording is listed in the reader's gear (the player's, for a
+  film) with its chapter and section, its size and a **Fetch** button. It is
+  fetched alone, one at a time, and several ticked are fetched one after
+  another. A fetched recording stays until the person frees it again.
+- **A missing heavy file is never a change.** It is not an edit, not a
+  deletion, and never a reason to send anything. The computer never learns that
+  the device lacks the narration, and nothing the device does without it can
+  remove the narration on the computer.
+- **Remove from this device.** On a book's, a video's, a deck's or a document's
+  own page: the device's copy goes, and the thing stays on the computers. The
+  shelf shows it as "on <partner>" with **Fetch**. Nobody is asked anything and
+  no computer hears of it. This is offered only when a partner is known to hold
+  exactly this version. Otherwise the page says so ("this is the only copy:
+  removing it here would delete it") and offers the ordinary deletion, which is
+  asked on every computer as every deletion is.
+- **Getting it back** is *Fetch* on its "on <partner>" card. It comes as it
+  came the first time: without its heavy files if the device holds little.
+
+### The heavy files, per kind
+
+A file is heavy when its unit is a book, a video, a note or a studio document
+and its name ends in one of `offline.SOUNDS + offline.FILMS` (`.mp3 .m4a .ogg
+.opus .wav .flac .mp4 .webm .mkv .mov`). This is the split of
+`lib/offline.py`, whose `media` lists are exactly those files, said as one
+predicate over the inner name. It is therefore the same on every install and
+needs no file to be read:
+
+| kind | heavy | stays whole |
+|---|---|---|
+| `book` | the narrations: `audio/*` and any narration `book.json` names at the top (`offline._narrations`), that is, every sound or film file in the source | the `.tex`, `book.json`, `timings.json`, `original/`, `source/`, `annot/`, pictures |
+| `video` | the film `media.<ext>`, `media-orig.<ext>`, and any recording beside them | `video.json`, `annotations.json`, `transcript.txt`, `wordtimes.json`, pictures |
+| `note` | `audio/*` (the notes' recordings, offline.py's decision 6) | `source.md`, `meta.json`, `images/` |
+| `doc` | `audio/*` | `source.md`, `meta.json`, `images/` |
+| `deck`, `item`, `deckfile`, everything else | nothing | all |
+
+**A deck's recordings are not heavy.** `offline.py` treats them as media; sync
+does not. An exercise's recording is part of answering it, a study session goes
+from exercise to exercise with no network, and the recordings are seconds long.
+Pictures are never heavy anywhere. Builds (a reader, a PDF) are never heavy:
+they are not files of the source unit, and they travel as lane G says.
+
+`syncheavy.heavy(uid, inner) -> bool` is the predicate (a new module,
+`lib/syncheavy.py`, standard library only).
+
+### Made here
+
+`synclog.made_here(uid) -> bool` is true when the **first change of the
+unit's current life** was made by this install. The change log already holds
+it: take the earliest row of `changes` for the unit after its last deletion
+(the last change whose `hash` is NULL). The unit was made here when that row's
+`op` is `put` or `add` and its `install` is this install's id. A unit that
+first came from a partner starts with `adopt`, whose `install` is the partner
+(`synclog.adopt`, `by`). No new store is needed, so there is nothing to keep in
+step.
+
+Why not the version vector: it has no order. `{A: 3, D: 1}` does not say who
+began, and a unit made on two installs from one zip holds `{A: 1}` and
+`{D: 1}`, merged. Why not a mark written when a page creates something: there
+are dozens of writers (the inventory above), and a mark that one of them forgot
+would let the device drop the only copy. The change log sees every unit,
+whoever wrote it.
+
+- Added on the device from a bundle or a shelf zip (3B): its first change is
+  this install's `put`, so it was made here and is kept whole. That is right:
+  it was added whole, and the device may hold the only copy.
+- Made here, then edited on a computer: it is still made here, because the
+  origin does not move. The computer's version is taken **whole**, its heavy
+  files included.
+- Made on a computer, then edited here: not made here. It may stay without its
+  heavy files, and the edit travels as any edit does (below).
+- A note written in the seam of a book that came from a computer is made here,
+  since it is its own unit. Its recordings stay; the book's narration may not.
+- Removed and fetched again, or deleted and made again: a new life, judged
+  again by its first change.
+
+"Kept whole" governs what the exchange and the free and remove buttons may do.
+It never invents files. A unit made here and restored from a backup made
+without its recordings (below) lists them with *Fetch*, like any other.
+
+### A unit held without its heavy files
+
+**The policy.** `holding.json` gains `"light"`:
+
+```json
+{"leave_out": {"languages": [], "units": []},
+ "light": {"kinds": {"book": true, "video": true, "doc": true}, "units": {"<owner id>": false}}}
+```
+
+`kinds` defaults to all true when `syncid.device()["holds_little"]` is true,
+and to all false otherwise (a computer). `units` overrides it per owner: a book
+and its notes, or a video and its notes. `syncheavy.light(uid) -> bool` is
+`not synclog.made_here(uid)` and the policy for `owner_of(uid)`.
+`set_holding(..., light=…)` writes it. 3A's *What this device holds* shows the
+kinds; a unit's own page has "keep its recordings on this device" (`units`).
+
+**The record.** Each unit held without some of its heavy files has
+`<unit folder>/.held-without.json`:
+
+```json
+{"format": 1, "files": {"audio/ch1.mp3": {"sha": "…", "size": 41234567}}}
+```
+
+It is a **hidden name in the unit's own folder**, deliberately:
+
+- `syncunits._skip` already leaves every name beginning with a dot out of a
+  unit's files (`lib/syncunits.py` 157, `_files_under` 173), and the exchange
+  refuses to write one (`_safe_inner`). The record never travels and is never
+  part of a hash, so it is this device's by construction.
+- It lives and dies with the folder: *Remove* deletes it with the unit.
+- `syncunits.snapshot` can read it with no database and no import of the
+  exchange (synclog imports syncunits, and the exchange imports synclog). No
+  seam is left for a harness or a script to forget to install.
+
+**The unit's hash is over the description, not over the files present.**
+`syncunits.snapshot(u)` (`lib/syncunits.py` 571) becomes:
+
+1. `files_of(u)`, hashed as now: the files **present**.
+2. If none is present: `None` (the unit is not here). A record alone never
+   keeps a unit alive.
+3. For each entry of `absent_of(u)` whose inner name is **not** present:
+   `shas[inner] = entry["sha"]`. `syncunits.absent_of` reads the record and
+   gives `{}` for a unit with none. A present file always wins over an entry.
+4. The hash over the sorted `inner\0sha` lines, as now. `"files"` includes the
+   absent ones.
+
+So a unit without its narration has **exactly the hash it has on the
+computer**. Its log row lists every file (`files`), and `describe()`
+(`lib/syncexchange.py` 386) describes it whole, because it answers from the
+row. This was checked against the code as it is, with a scratch run of
+`synclog.scan` on a temporary tree. Today, a video whose `media.mp4`
+disappears is recorded as a `put` with this install's counter moved on
+(`{D:1}` → `{D:2}`), which a partner would take, deleting its own film. Its
+folder removed is a `delete`, a tombstone asked about everywhere. A hidden file
+in the folder is not among the row's files.
+
+**Where the invariant must hold, place by place.**
+
+| place | what must be true |
+|---|---|
+| `syncunits.snapshot` | as above: present ∪ absent, present wins; `None` only when nothing is present |
+| `synclog._record` (212) and `scan` (324, the loop at 346 over rows not walked) | they follow from the snapshot: a recorded missing heavy file gives the same hash, so no `put`; a unit whose folder *Remove* deleted has no row any more (below), so no `delete` |
+| `synclog.flush` / `_known_under` | the same snapshot; a touch at an absent file's path finds the same hash |
+| `decide()` (955) | unchanged: it compares hashes and vectors, which are the full unit's |
+| `describe()` (386), `sync.unit` | unchanged, since it answers from the row; it **adds** `"sizes": {inner: bytes}` for the heavy files (optional; an older partner ignores it, and a missing one reads "size not known") |
+| `local_file()` (440), `op_blob` | unchanged: `local_file` already checks `os.path.isfile` and the file's hash, so an absent file is never served, and `sync.blob` for it answers "no such file" |
+| `op_have`, `op_offer` (512), `push` (1226) | unchanged rows: a unit held without its film is offered with the hash the computer has, `decide()` there says `None`, and nothing is sent |
+| `push` → `sync.need` | when the computer asks for a file that is absent here, the unit is left out of `sync.apply`'s `infos`, and the summary says why in words ("<computer> does not have its film, and this device does not either: fetch it here first"). Today `_send_blob` (1277) returns silently when `local_file(sha)` is None, and the unit then fails on the computer with "that file was not sent in this call" at every sync |
+| `Pull.take` (806), `_write_files` (1026), `_apply` (1043) | the light take (next) |
+| `syncbuilds.after_pull` | unchanged: a build's `source` is the unit hash, which is the full unit's, so the computer's reader matches and is taken |
+
+**Taking a partner's version without its heavy files** (`Pull.take` when
+`syncheavy.light(uid)`). Of the partner's files (`_all_files(info)`):
+
+- heavy files **present here** (with any sha) are wanted. The person fetched
+  them, so a newer version of a fetched recording is fetched in the same take;
+- heavy files that are absent here or in the record are **not staged**. They
+  become the new record's entries, `{sha: info's sha, size: info's "sizes" or
+  null}`;
+- everything else is taken as now.
+
+`_write_files(u, want, …)` gets `want` without the absent files. It therefore
+removes any older present copy of an inner name that is now absent, which is
+right, since that copy is an older version. `_apply` writes the record
+(temporary file and `os.replace`) **after** the files and **before** its hash
+check, so the check (`snap["hash"] != info["hash"]`) sees the full description
+and passes. The journal (`applying.json`) carries `"absent"`, and `recover()`
+writes the record again, so a crash leaves the unit either as it was or as the
+partner's, as now. A unit made here, or held whole, is taken as in a0.7.0.
+
+**Fetching one heavy file.** `syncheavy.fetch_file(uid, inner, partner=None)`
+queues it. One fetch runs at a time per device; the others wait in order.
+
+1. The partners to ask: first those whose last sync agreed with this version
+   (the `agreed` table, under *Remove*), then the others.
+2. The bytes come through the **existing `sync.blob`** (by sha, offset and
+   length). The device makes the call, so it works for a device that only
+   calls, and no new op is needed. They come in `CHUNK` pieces, each checked,
+   into `config/sync/heavy/<sha>.part`, and then the whole file is checked. A
+   cut fetch continues from the part's size. The fetch uses its own folder,
+   not `incoming/`, and does **not take the partner's sync lock**: a film of
+   300 MB must not stop syncing for minutes, and `_sweep_incoming` after a
+   complete pull must not sweep it. Parts not continued for `PART_DAYS` go.
+3. Placing it, inside `synclock.sync_write(uid)`: the record is read again. If
+   it still lists `inner` with that sha, the file is placed at its inner path
+   (temporary file, `os.replace`), the entry is removed, and the snapshot's
+   hash is checked against the log row's. The hash cannot have moved; a
+   mismatch puts things back and says so. Nothing is written to `synclog`.
+4. If the unit changed meanwhile (the record now names another sha for
+   `inner`), the fetched file is dropped and the same inner is fetched again in
+   its new version, since the person asked for that recording. If the inner
+   name is gone from the new version, the fetch ends with "this recording is
+   no longer part of the book".
+5. If an editor holds the unit (`synclock.Busy`), the file waits, whole, in
+   `heavy/` and is placed when the editor closes (`synclock.on_close`).
+6. If no partner has it (every `sync.blob` answers "no such file", or none is
+   reachable), the page says "on <partner>, who is away" or "<partner> no
+   longer has this recording: sync, then fetch again".
+
+`syncheavy.fetching()` gives `[{"unit", "inner", "have", "size", "partner",
+"state", "error"}]` for the page and for the app's notification.
+`syncheavy.listing(uid)` gives each heavy file as `{"inner", "sha", "size",
+"here", "state", "where"}`, where `where` is the chapter and section that
+`offline.py` already writes for a narration.
+
+**Freeing one.** `syncheavy.drop_file(uid, inner)` is refused when
+`made_here(uid)`, or when no partner's agreed version holds that sha. Inside
+`sync_write(uid)`, the entry is written to the record **first** and the file
+unlinked after. No change is recorded (the hash is the same), and nothing is
+kept for a day (the partner has it).
+
+**The device edits a unit whose heavy file is missing** (a chunk's gloss, a
+chapter name, a note's text). The small file changes and the absent entries do
+not, so the new hash is the full unit with that one change. It is recorded as
+this install's `put` and sent like any change. The computer's `sync.need` asks
+only for files it has nowhere (`op_need`). It has the narration, so only the
+changed file travels.
+
+- An edit that **removes** a heavy file (deleting a note's recording on the
+  device): every Parseh writer that deletes a heavy file also drops its entry
+  (`syncheavy.forget(path)`). Otherwise the hash would keep naming the file and
+  the deletion would never travel. Today's writers are `markdown/app/store.py`
+  `delete_audio` (2019; documents and notes), the book's narration routes in
+  `serve.py`, and the video's film replacement (`filmdoor.receive`,
+  `filmkind`). 4A lists them again by grepping for `unlink` and `remove` under
+  those units.
+- An edit that **replaces** a heavy file (a linked bundle's recording attached,
+  3B): the new file is present, so it wins over the entry, and the entry is
+  dropped at the next `syncheavy` write of that unit.
+- A file deleted **by hand**, outside Parseh, with no entry: a real change, as
+  today. Only Parseh's own freeing writes an entry.
+
+**The unit changes on the partner while a heavy file is missing here.** The
+pull takes it as above: the small files are replaced and the record's entries
+are set to the new version's shas. A narration the partner recorded again
+becomes the new sha in the record. Nothing is fetched unless the person had
+fetched the old one. If it changed on both sides, the ordinary question is
+asked; its discard preview covers the small files, which are what differ.
+
+### Remove from this device
+
+`syncexchange.remove_here(owner)` answers `{"ok", "partners"}` or `{"ok":
+False, "why", "would_delete": bool}`. `can_remove(owner)` makes the same check
+for the page and does nothing.
+
+**When it is allowed.** Every live unit of the owner here must be held by **one
+paired partner at this very hash**. The owner's units are the `synclog.rows()`
+whose `owner_of` is `owner`: a book and its notes, or a deck with its
+exercises, its progress and its files. That is known from a new table in
+`exchange.sqlite`, `agreed(unit, partner, hash, at)`, written:
+
+- by `Pull.run`, on every full pull, for each of the partner's rows. Equal live
+  hashes (`decide` → `None` or `adopt`) upsert the row; a taken unit records
+  its new hash; the partner's tombstone or a different hash deletes the row;
+- by `push`, from the computer's summary (`theirs["taken"]`, `["adopted"]`),
+  with the hashes sent;
+- emptied for a partner that is forgotten.
+
+The `elsewhere` table cannot tell this, because it lists only what this device
+leaves out.
+
+**When the partner is away**, the record of the last sync is enough, provided
+the units have not changed here since (their hash is the one agreed). The page
+says "on <partner>, as of its sync <when>". When the partner is reachable,
+*Remove* first runs `sync_with(partner)` and checks after it.
+
+**It is refused**, in words, when:
+
+- a unit has a change here the partner does not have yet ("sync first"; the
+  button syncs and checks again);
+- no partner holds a unit at all ("this is the only copy: removing it here
+  would delete it"), with the ordinary *Delete*, asked everywhere as every
+  deletion is;
+- a question about one of its units is waiting;
+- an editor holds one (`synclock.Busy`).
+
+**What it does**, under every unit's `synclock.sync_write` (taken in id order):
+
+1. The owner is put in `leave_out.units` and taken out of the `fetched` table.
+   (`fetch()` puts it there, and `holder()` (309) lets `fetched` win over
+   `leave_out`.)
+2. Its folder is removed (for a deck, its files), with its builds and its
+   record.
+3. Its log rows are dropped by **`synclog.drop(uid)`**, which is new and
+   written for this alone: it deletes a live row with no tombstone and no
+   change. `forget()` (425) drops only tombstones.
+4. `elsewhere` rows are written at once for the partners that agreed, with
+   their hashes, so the card says "on <partner>" before the next sync.
+5. Nothing is kept for a day (the partner holds it, and *Fetch* is the way
+   back). No call is made and no question asked.
+
+The rows are gone before the lock is released, so no `scan` meets a row without
+its unit, and none writes a tombstone. (`_record(…, None, …)` at `synclog.py`
+347 is reached only for the rows the scan walks.)
+
+**What a computer sees: nothing.** The device's `sync.offer` lists its log rows
+(`push`), and the removed units have none, so `op_offer` never weighs them.
+`sync.have` is never asked of a device. There is no tombstone, no question and
+no call.
+
+**The partner deletes it later.** On the computer that deletion is asked
+there, as always. On the device, the next full pull meets the tombstone of a
+unit the device does not hold (`if not holds(uid)` at 868 does not list a
+tombstone), and the `elsewhere` rows for that partner are rewritten (894), so
+the "on <partner>" card goes. Nothing is asked on the device, which had nothing
+to keep. Its `leave_out` entry stays: a book made again later under the same
+name is shown "on <partner>", which is true.
+
+**Fetching it again.** `fetch(uid, partner)` takes the owner out of
+`leave_out.units` and puts it in `fetched` (as now, for something left out by
+language), then runs `sync_from(partner, only=owner)`. The units arrive as from
+any pull: `decide(None, theirs)` gives `take`, recorded by `adopt` with the
+partner's vector, and on a light device without their heavy files.
+
+### With the rest of sync
+
+- **1D's push.** A unit held without its heavy files is offered with the full
+  unit's hash and costs the computer nothing. One edited here sends only its
+  changed files. A removed unit is not offered at all. The only new case is a
+  file that the computer lacks and the device lacks too (a film the computer's
+  partner had from a third Parseh). That unit waits, said in words, instead of
+  failing at every sync.
+- **Jobs.** A job whose input is a heavy file absent here (a film's transcript
+  on a video held without its film) names the input by the sha and size in the
+  record. Before answering `need`, the taker takes any input it already has by
+  content (`syncexchange.local_file(sha)`, copied into `jobs/<id>/in/`), so a
+  computer that holds the film transcribes it without a byte uploaded. Only
+  when the taker lacks it too does the asker say, in words, "fetch the film
+  first". Today `syncjobs._inputs_needed` (848) asks for every input not yet
+  put, and `_put_inputs` (916) refuses one whose file is not here. The device
+  may ask only a partner that holds the unit (`agreed`), so the job's
+  `unit_hash` is that partner's.
+- **Backups.** A backup made on a device holds what the device holds. The shelf
+  zips (`lib/shelf.py` `pack`, which packs each book `full`) pack a book held
+  without its narration as a `linked` bundle (`bundle.MODES`: everything except
+  the recording), and a video without its film. Each manifest gains
+  `"held_without": {uid: {inner: {sha, size}}}`. Restoring writes the record
+  back for every listed file that is not in the bundle, so the restored unit
+  has the full unit's hash and agrees with the computer at the next sync,
+  without a question. The page says before saving: "not in this backup: 12
+  recordings, 1.4 GB, on <partner>". `wholebackup._walk` (102) skips hidden
+  names, so the record travels in the manifest, never as a file.
+- **Make identical** (from the device). The partner's versions are taken by the
+  light take, so units stay without their heavy files, and recordings already
+  fetched are fetched in their new versions. Removed units stay removed: they
+  are left out, and `identical_summary` counts only units held here. A unit
+  held light against the same version is "same", never "lost".
+- **The one-day store.** `synckeep.keep` (61) copies the files present and
+  records `"absent"` (the record as it was) in `entry.json`. `put_back` (168)
+  writes the record back as it was, minus the names it puts back, so the
+  version put back has its own hash. A kept version never holds heavy files the
+  device did not have, so keeping a light unit costs only its small files.
+  *Remove* and freeing keep nothing, since the partner holds it.
+
+### The tests 4A writes
+
+`tests/test_sync_holding.py`, through `tests/syncfake.py` (a computer and a
+device that only calls), plus one end-to-end case against 1B's partner install:
+
+1. `test_missing_heavy_file_never_changes_hash`: freeing a narration leaves the unit's hash, row and vector unchanged across `flush` and `scan`.
+2. `test_light_take_matches_partner_hash`: a book taken without its narration has the computer's hash, is `adopt`ed, and has no `put`.
+3. `test_partner_keeps_film_when_device_lacks_it`: after many syncs both ways the computer's film is still there and its log has no change from the device.
+4. `test_computer_never_hears_of_removal_as_deletion`: after *Remove*, a push and a pull, the computer has no tombstone, no question and no `put`, and no call to the device was counted.
+5. `test_remove_refused_when_only_copy`: no partner agreed → `would_delete`, nothing removed, and the ordinary deletion is still asked.
+6. `test_remove_refused_with_unsent_change`: an edit not yet pushed → refused; after a sync → allowed.
+7. `test_remove_with_partner_away`: the last sync's `agreed` is enough, and the card says "as of".
+8. `test_removed_then_partner_deletes`: the card goes at the next pull, and nothing is asked on the device.
+9. `test_fetch_again_after_remove`: *Fetch* brings it back light, with `leave_out` and `fetched` right and equal hashes.
+10. `test_made_here_kept_whole`: a unit added on the device is taken whole after a computer edits it, including a changed recording; freeing is refused.
+11. `test_note_made_here_in_light_book`: the note's recording stays, and the book's narration does not.
+12. `test_fetch_one_file_resumes`: a fetch cut at half continues from the part; the file is placed and no change is recorded.
+13. `test_fetch_after_partner_changed_it`: a new sha in the record queues the same inner again; an inner that is gone ends in words.
+14. `test_fetch_waits_for_editor`: the file is placed when the editor closes.
+15. `test_edit_light_unit_sends_only_small_files`: a gloss edited on a video without its film travels, and `sync.put` carries no byte of the film.
+16. `test_delete_absent_recording_travels`: a note's absent recording deleted on the device is deleted on the computer.
+17. `test_push_withholds_unit_with_missing_blob`: the computer lacks a file the device also lacks; that unit waits, said in words, and the others go.
+18. `test_job_input_taken_by_content`: a transcription of a film absent here uploads no byte of the film.
+19. `test_backup_of_light_device_restores_same_hash`: a shelf backup restored on a fresh tree has its record rebuilt; the next sync adopts and asks nothing.
+20. `test_put_back_light_unit`: the one-day store puts a light version back with its own hash.
+21. `test_crash_mid_light_take`: with `applying.json` left behind, `recover()` writes the files and the record again, and the hash is equal.
+22. `test_computer_unchanged`: with `holds_little` false nothing is held light, and the a0.7.0 exchange suites stay green.
+
+Where today's code is wrong (1–4, 15, 16 and 19: today the missing film is a
+`put` that deletes the film on the computer), each test is first shown failing
+on it.
+
+### Open questions for the owner
+
+1. **Are a deck's recordings and a document's recordings heavy?** Recommended:
+   a deck's never (exercises are studied offline one after another, and the
+   recordings are seconds long); a document's and a note's yes, as in
+   `offline.py`.
+2. **On a device, do books, videos and documents arrive without their heavy
+   files by default?** Recommended: yes for all three kinds, since films and
+   narrations are what fill a phone, with "keep its recordings on this device"
+   per book or video and the kinds switchable in Settings.
+3. **May something made on the device be removed once a computer holds it?**
+   "Kept whole, always", read strictly, forbids it. Recommended: yes, *Remove*
+   is allowed when a partner holds that exact version; only freeing its heavy
+   files stays forbidden.
+4. **Remove while the computer is away: trust its last sync?** Recommended:
+   yes, saying "as of its sync <when>", with a sync first whenever the computer
+   is reachable.
+5. **A backup made on a device that lacks recordings.** Recommended: say what
+   is missing and its size, and save without it. No "fetch everything first",
+   since a phone may not have the room.
+6. **A recording the person fetched, then changed on the computer: fetched
+   again in its new version in the same sync, whatever the network?**
+   Recommended: yes when the background-sync choice allows the network in use,
+   otherwise at the next sync on Wi-Fi.
+<!-- end a0.7.1, lane 2D -->
