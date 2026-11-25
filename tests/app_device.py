@@ -1,0 +1,265 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The app launcher's two installs (tests/applaunch.mjs, docs/app.md): a DEVICE
+-- Parseh as the Android app will start it -- and a COMPUTER beside it to pair
+with.  Internal: under tests/, which no release carries, and reachable from no
+Parseh page.  Every store points into the tree (tests/mobile_harness.py ->
+tests/cardkit_harness.py serve_it), never the checkout's config/.
+
+    python3 tests/app_device.py build <tmp> empty|seeded|copy:<path>
+        makes the device's tree in <tmp>:
+          empty    a fresh install: nothing on the shelf
+          seeded   tests/mobile_harness.py's shelf (built readers in English --
+                   narrated --, Persian, Arabic, Japanese, Hindi, Chinese, an
+                   unbuilt Italian; a video; three exercise decks) and two
+                   studio documents, one Persian (right to left) and one English
+                   with an exercise
+          copy:P   a COPY of the tree at P: a launcher/harness tree (it has
+                   root/) is copied whole; a Parseh checkout or install is
+                   mapped (books/, youtube/videos/, markdown/library/,
+                   exercises/, anki/, config/ -- copied, never linked)
+        and prints one line of JSON: what is where (seeded.json, the same, is
+        kept in <tmp> for the gallery).
+    python3 tests/app_device.py serve <tmp> <port>
+        the DEVICE's server: plain HTTP on 127.0.0.1:<port>, over the tree.
+        The app mode is the environment's (PARSEH_APP, PARSEH_APP_KEY,
+        PARSEH_APP_DEVICE: lib/appmode.py, lane 1A; until it is merged the
+        server ignores them).  APPDEV_LIMITS=1 puts a device's limits in
+        (tests/app_limits.py; the caller gives the shim PATH), written down in
+        <tmp>/limits.log.  The device says of itself "send only, holds little"
+        (syncid.set_device) and its job switches are send on, accept off.
+    python3 tests/app_device.py partner <tmp> <port>
+        the COMPUTER beside it: tests/sync_harness.py's whole install over TLS
+        on 127.0.0.1:<port>, both job switches on (send and accept), Whisper
+        and LaTeX as this machine has them.
+    python3 tests/app_device.py post <scheme> <port> <route> [<json>] [<key>]
+        one POST to an install on 127.0.0.1 (https: its certificate is not
+        checked -- it is the partner the launcher started), with the launch key
+        as the cookie when given; prints {"status", "body"}.
+"""
+import contextlib
+import io
+import json
+import os
+import shutil
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+for folder in ("markdown/exlex", "markdown/app", "youtube/lib", "lib", "tests", "."):
+    sys.path.insert(0, str(REPO / folder))
+
+DOC_FA = """---
+title: سلام و احوالپرسی
+lang: fa
+---
+
+# سلام و احوالپرسی
+
+[سلام! حال شما چطور است؟]{tl} — Hello! How are you?
+
+[خوبم، ممنون. شما چطورید؟]{tl} — I am well, thank you. And you?
+
+:::exercise single-choice
+prompt: What does [ممنون]{tl} mean?
+- [x] thank you
+- [ ] hello
+- [ ] goodbye
+:::
+"""
+DOC_EN = """---
+title: A phone lesson
+lang: en
+---
+
+# A phone lesson
+
+Some plain text to read on a device, long enough to need a second line on a phone held upright.
+
+:::exercise single-choice
+prompt: Which article goes before [apple]{tl}?
+- [ ] [a]{tl}
+- [x] [an]{tl}
+explanation-correct: [an]{tl} comes before a vowel sound.
+:::
+"""
+
+
+def bare(tmp):
+    """The folders every install has, and the shared scripts served off the root, as in a checkout."""
+    for d in ("config", "tls", "root/books", "root/youtube/videos", "library", "exercises", "anki", "tray"):
+        (tmp / d).mkdir(parents=True, exist_ok=True)
+    for link, to in (("root/lib", "lib"), ("root/youtube/lib", "youtube/lib")):
+        if not os.path.lexists(tmp / link):
+            os.symlink(str(REPO / to), str(tmp / link))
+
+
+def documents(tmp, texts):
+    import store
+    store.LIB = tmp / "library"
+    out = []
+    for text in texts:
+        meta = store.create(text)
+        out.append({"id": meta["id"], "title": meta.get("title"), "lang": meta.get("lang")})
+    return out
+
+
+def copy_tree(src, tmp):
+    src = Path(src).expanduser().resolve()
+    if not src.is_dir():
+        raise SystemExit("no such tree: %s" % src)
+    if (src / "root").is_dir():
+        # a launcher's or a suite's tree: copied whole, its links kept as links
+        shutil.copytree(src, tmp, symlinks=True, dirs_exist_ok=True,
+                        ignore=shutil.ignore_patterns("downloads", "*.log", "launcher-state.json"))
+        return
+    # a Parseh checkout or install: its data mapped into the tree, copied
+    pairs = (("books", "root/books"), ("youtube/videos", "root/youtube/videos"), ("markdown/library", "library"),
+             ("exercises", "exercises"), ("anki", "anki"), ("clips", "tray"), ("config", "config"))
+    for frm, to in pairs:
+        if (src / frm).is_dir():
+            shutil.copytree(src / frm, tmp / to, symlinks=False, dirs_exist_ok=True,
+                            ignore=shutil.ignore_patterns("*.part", "__pycache__"))
+    # the library page of a copied shelf is the copy's own, written into the tree
+    if any((tmp / "root/books").iterdir()):
+        import mobile_harness
+        mobile_harness.library_page(tmp / "root")
+
+
+def build(tmp, kind):
+    tmp = Path(tmp)
+    tmp.mkdir(parents=True, exist_ok=True)
+    made = {"kind": kind}
+    if kind == "seeded":
+        import mobile_harness
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            mobile_harness.build(tmp)
+        made.update(json.loads(said.getvalue().strip().splitlines()[-1]))
+        bare(tmp)
+        made["docs"] = documents(tmp, [DOC_FA, DOC_EN])
+    elif kind == "empty":
+        bare(tmp)
+    elif kind.startswith("copy:"):
+        copy_tree(kind[5:], tmp)
+        bare(tmp)
+    else:
+        raise SystemExit("the tree is empty, seeded or copy:<path>")
+    (tmp / "seeded.json").write_text(json.dumps(made, ensure_ascii=False), encoding="utf-8")
+    print(json.dumps(made, ensure_ascii=False))
+
+
+def stand_in_minter():
+    """The device's sync key pair.  The app's Python carries the `cryptography`
+    wheel (lib/syncid.py says the phones' builds will); this computer's Python
+    may not, and a device has no openssl.  Where `cryptography` is missing, the
+    key pair is made by this computer's openssl at its full path (APPDEV_OPENSSL),
+    standing in for the wheel -- written down in limits.log as such."""
+    try:
+        import cryptography  # noqa: F401
+        return
+    except ImportError:
+        pass
+    openssl = os.environ.get("APPDEV_OPENSSL")
+    if not openssl:
+        return
+    import syncid
+    import app_limits
+
+    def mint(key_path, cert_path, cn):
+        app_limits._note({"stand_in": "cryptography wheel", "by": openssl})
+        path = os.environ["PATH"]
+        os.environ["PATH"] = os.path.dirname(openssl) + os.pathsep + path
+        try:
+            syncid._mint_openssl(key_path, cert_path, cn)
+        finally:
+            os.environ["PATH"] = path
+    syncid.MINTER = mint
+
+
+def serve_device(tmp, port):
+    tmp = Path(tmp)
+    bare(tmp)
+    if os.environ.get("APPDEV_LIMITS") == "1":
+        import app_limits
+        app_limits.install(str(tmp / "limits.log"))
+        stand_in_minter()
+    import serve
+    serve.TLS_DIR = str(tmp / "tls")
+    import syncid
+    try:
+        import appmode  # noqa: F401  lane 1A: the device's identity comes from PARSEH_APP_DEVICE there
+    except ImportError:
+        # before 1A: the fingerprint a copy is told by, from the identity the app gives
+        dev = os.environ.get("PARSEH_APP_DEVICE")
+        if dev:
+            syncid.MACHINE = lambda: (dev, "android")
+    real_main = serve.main
+
+    def main():
+        import syncjobs
+        try:
+            syncid.set_device(send_only=True, holds_little=True)
+            syncjobs.set_switches(send=True, accept=False)
+        except Exception as e:     # noqa: BLE001  a device that cannot make its identity says why, and serves
+            print("app_device: the device's identity: %s" % e, file=sys.stderr, flush=True)
+        real_main()
+    serve.main = main
+    import mobile_harness
+    mobile_harness.serve_it(tmp, port)
+
+
+def serve_partner(tmp, port):
+    tmp = Path(tmp)
+    bare(tmp)
+    import serve
+    import sync_harness
+    real_main = serve.main
+
+    def main():
+        import syncjobs
+        syncjobs.set_switches(send=True, accept=True)
+        real_main()
+    serve.main = main
+    sync_harness.serve_tree(tmp, port)
+
+
+def post(scheme, port, route, body="{}", key=""):
+    import http.client
+    import ssl
+    if scheme == "https":
+        ctx = ssl.create_default_context()
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+        c = http.client.HTTPSConnection("127.0.0.1", int(port), timeout=60, context=ctx)
+    else:
+        c = http.client.HTTPConnection("127.0.0.1", int(port), timeout=60)
+    headers = {"Content-Type": "application/json"}
+    if key:
+        headers["Cookie"] = "parseh_app_key=" + key
+    try:
+        c.request("POST", route, body=(body or "{}").encode("utf-8"), headers=headers)
+        r = c.getresponse()
+        raw = r.read()
+        try:
+            got = json.loads(raw or b"{}")
+        except ValueError:
+            got = raw.decode("utf-8", "replace")[:2000]
+        print(json.dumps({"status": r.status, "body": got}, ensure_ascii=False))
+    finally:
+        c.close()
+
+
+if __name__ == "__main__":
+    if len(sys.argv) == 4 and sys.argv[1] == "build":
+        os.chdir(str(REPO))
+        build(sys.argv[2], sys.argv[3])
+    elif len(sys.argv) == 4 and sys.argv[1] == "serve":
+        os.chdir(str(REPO))
+        serve_device(sys.argv[2], int(sys.argv[3]))
+    elif len(sys.argv) == 4 and sys.argv[1] == "partner":
+        os.chdir(str(REPO))
+        serve_partner(sys.argv[2], int(sys.argv[3]))
+    elif len(sys.argv) >= 5 and sys.argv[1] == "post":
+        post(*sys.argv[2:7])
+    else:
+        sys.exit(__doc__)

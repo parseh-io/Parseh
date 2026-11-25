@@ -1,0 +1,139 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/* THE LAUNCHER'S STAND-IN FOR THE APP'S BRIDGE, window.ParsehApp (docs/app.md, "The bridge").  Internal: under
+   tests/, which no release carries.  tests/applaunch.mjs injects it into every page before the page's own scripts
+   (context.addInitScript), after a line that sets window.__parsehLauncherConfig = {deviceId, version, headless}.
+   Lane 2B defines the real bridge; this file is kept in step with it, and is the only file that has to be.
+
+   Every call goes to the launcher through one binding, window.__parsehLauncher(method, args) (context.exposeBinding),
+   which answers a Promise and writes the call down (the panel's log).  What answers synchronously on Android
+   (deviceId, version) answers synchronously here too; everything else answers a Promise.
+
+     ParsehApp.scanCode()                       -> Promise<string|null>   a pasted payload, or the partner's own
+                                                                          pairing payload (read off its page), or
+                                                                          null when cancelled
+     ParsehApp.pickFile(accept, multiple)       -> Promise<File[]>        the computer's file chooser (a window),
+                                                                          or the files a suite queued (headless)
+     ParsehApp.save(name, mime, bytes)          -> Promise<{saved, path}> written into downloads/ beside the tree
+     ParsehApp.share(name, mime, bytes, text)   -> Promise<{shared, path}> the same, marked as shared
+     ParsehApp.notify(title, text, link)        -> Promise<{shown}>       shown in the launcher's panel
+     ParsehApp.backgroundSync()                 -> Promise<"hourly-wifi"|"hourly-any"|"open-only">
+     ParsehApp.setBackgroundSync(choice)        -> Promise<choice>        refused (rejects) for anything else
+     ParsehApp.deviceId()                       -> string                 PARSEH_APP_DEVICE
+     ParsehApp.version()                        -> "launcher"
+
+   `bytes` may be a Blob, an ArrayBuffer, a typed array, or a string (UTF-8 text). */
+(function () {
+  'use strict';
+  if (window.ParsehApp) return;
+  var cfg = window.__parsehLauncherConfig || {};
+  function call(method, args) {
+    if (typeof window.__parsehLauncher !== 'function')
+      return Promise.reject(new Error('the launcher is not listening (no binding)'));
+    return window.__parsehLauncher(method, args || []);
+  }
+  function b64(buf) {
+    var u = new Uint8Array(buf), s = '', step = 0x8000;
+    for (var i = 0; i < u.length; i += step) s += String.fromCharCode.apply(null, u.subarray(i, i + step));
+    return btoa(s);
+  }
+  function toB64(bytes) {
+    if (bytes == null) return Promise.resolve('');
+    if (typeof bytes === 'string') return Promise.resolve(b64(new TextEncoder().encode(bytes)));
+    if (bytes instanceof Blob) return bytes.arrayBuffer().then(b64);
+    if (bytes instanceof ArrayBuffer) return Promise.resolve(b64(bytes));
+    if (ArrayBuffer.isView(bytes)) return Promise.resolve(b64(bytes.buffer.slice(bytes.byteOffset,
+                                                                                bytes.byteOffset + bytes.byteLength)));
+    return Promise.reject(new Error('save/share take a Blob, an ArrayBuffer, a typed array or a string'));
+  }
+  function fromB64(name, type, data) {
+    var s = atob(data), u = new Uint8Array(s.length);
+    for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+    return new File([u], name, {type: type || ''});
+  }
+  // the computer's own chooser, in a window: an <input type=file> clicked (the call comes from a tap, so the page
+  // has the activation it needs); cancelled -> []
+  function chooser(accept, multiple) {
+    return new Promise(function (resolve) {
+      var inp = document.createElement('input');
+      inp.type = 'file';
+      if (accept) inp.accept = Array.isArray(accept) ? accept.join(',') : String(accept);
+      inp.multiple = !!multiple;
+      inp.style.cssText = 'position:fixed;left:-9999px;top:0';
+      var done = false;
+      function finish(list) {
+        if (done) return;
+        done = true;
+        inp.remove();
+        resolve(list);
+      }
+      inp.addEventListener('change', function () { finish(Array.prototype.slice.call(inp.files || [])); });
+      inp.addEventListener('cancel', function () { finish([]); });
+      (document.body || document.documentElement).appendChild(inp);
+      inp.click();
+    });
+  }
+  var CHOICES = ['hourly-wifi', 'hourly-any', 'open-only'];
+  window.ParsehApp = Object.freeze({
+    scanCode: function () { return call('scanCode', []); },
+    pickFile: function (accept, multiple) {
+      return call('pickFile', [accept || '', !!multiple]).then(function (got) {
+        if (got && got.queued) return got.files.map(function (f) { return fromB64(f.name, f.type, f.data); });
+        return chooser(accept, multiple).then(function (list) {
+          call('pickFile:chosen', [list.map(function (f) { return {name: f.name, size: f.size, type: f.type}; })]);
+          return list;
+        });
+      });
+    },
+    save: function (name, mime, bytes) {
+      return toB64(bytes).then(function (d) { return call('save', [String(name || 'file'), String(mime || ''), d]); });
+    },
+    share: function (name, mime, bytes, text) {
+      return toB64(bytes).then(function (d) {
+        return call('share', [String(name || 'file'), String(mime || ''), d, text == null ? '' : String(text)]);
+      });
+    },
+    notify: function (title, text, link) {
+      return call('notify', [String(title || ''), String(text || ''), link == null ? '' : String(link)]);
+    },
+    backgroundSync: function () { return call('backgroundSync', []); },
+    setBackgroundSync: function (choice) {
+      if (CHOICES.indexOf(choice) < 0)
+        return Promise.reject(new Error('background sync is one of ' + CHOICES.join(', ')));
+      return call('setBackgroundSync', [choice]);
+    },
+    deviceId: function () { call('deviceId', []); return String(cfg.deviceId || ''); },
+    version: function () { call('version', []); return String(cfg.version || 'launcher'); }
+  });
+
+  /* WHAT ANDROID DOES TO A PAGE THAT THE PANEL STANDS IN FOR (tests/applaunch.mjs drives these): the app sent to the
+     background and back -- document.visibilityState and visibilitychange as a WebView paused and resumed shows them,
+     then ParsehPage.onResume() -- and the safe-area insets, where the browser cannot be told them. */
+  var hidden = false;
+  try {
+    Object.defineProperty(document, 'visibilityState', {configurable: true,
+      get: function () { return hidden ? 'hidden' : 'visible'; }});
+    Object.defineProperty(document, 'hidden', {configurable: true, get: function () { return hidden; }});
+  } catch (e) {}
+  window.__parsehLauncherPage = {
+    setHidden: function (h) {
+      if (hidden === !!h) return 'unchanged';
+      hidden = !!h;
+      document.dispatchEvent(new Event('visibilitychange'));
+      if (!hidden && window.ParsehPage && typeof window.ParsehPage.onResume === 'function') {
+        try { window.ParsehPage.onResume(); return 'resumed: ParsehPage.onResume() called'; }
+        catch (e) { return 'resumed: ParsehPage.onResume() threw ' + e.message; }
+      }
+      return hidden ? 'hidden' : 'resumed: no ParsehPage.onResume on this page';
+    },
+    back: function () {
+      if (window.ParsehPage && typeof window.ParsehPage.onBack === 'function') {
+        var took;
+        try { took = window.ParsehPage.onBack(); } catch (e) { return 'ParsehPage.onBack() threw ' + e.message; }
+        if (took) return 'ParsehPage.onBack() took it';
+      }
+      var can = window.navigation ? window.navigation.canGoBack : history.length > 1;
+      if (can) { history.back(); return 'history.back()'; }
+      return 'nothing to go back to: Android would close the app here';
+    }
+  };
+})();

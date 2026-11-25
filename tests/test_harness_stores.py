@@ -69,6 +69,8 @@ HARNESSES = {
     "outline_harness.py": "mobile_harness.py",
     "vocab_harness.py": "later_harness.py",
     "making_agent.py": "scratch copy",
+    # a0.7.1: the app launcher's device (mobile_harness) and its partner (sync_harness), each in its own tree
+    "app_device.py": "mobile_harness.py",
 }
 
 
