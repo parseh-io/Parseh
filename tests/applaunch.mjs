@@ -18,6 +18,7 @@
      await dev.killBySystem()    the server killed (SIGKILL) and started again, the same page reopened
      await dev.shots(dir, name)  the page as it is now, in every form, one PNG each
      await dev.pair()            paired with the partner by its payload (needs partner: true)
+     dev.setFree(bytes)          what ParsehApp.freeSpace() answers (16 GB by default)
      dev.partnerAway() / dev.partnerBack()  SIGSTOP / SIGCONT
      dev.limitsLog()             what the device's server ran or was refused (tests/app_limits.py)
      dev.calls                   every call made to the bridge stand-in, in order
@@ -126,7 +127,8 @@ export async function startDevice(opts = {}) {
   await Deno.mkdir(run + '/downloads', {recursive: true});
   const tree = run + '/device';
   const dev = {run, tree, downloads: run + '/downloads', calls: [], notices: [], said: [], form: o.form,
-               keyboardUp: false, insetsOn: false, scale: 1, sync: 'open-only', queued: [], scans: []};
+               keyboardUp: false, insetsOn: false, scale: 1, sync: 'open-only', queued: [], scans: [],
+               free: 16 * 1024 ** 3};
   const say = line => { dev.said.push({at: Date.now(), line}); o.log(line); };
 
   // the run's state: the device's identity and key and the background-sync choice survive a restart
@@ -297,6 +299,27 @@ export async function startDevice(opts = {}) {
         }
         return {queued: false};
       case 'pickFile:chosen': return true;
+      case 'saveUrl': {
+        // the app reads the server's own file with the key and writes it where the person chooses: streamed,
+        // never through the page (a 1.3 GB backup cannot cross a WebView's bridge as text)
+        const path = String(args[0] || '');
+        if (!path.startsWith('/')) throw Error('saveUrl takes a path of this server: ' + path);
+        const r = await fetch(dev.base + path, {headers: {Cookie: 'parseh_app_key=' + dev.key}});
+        if (!r.ok) { await r.body?.cancel(); throw Error('HTTP ' + r.status + ' for ' + path); }
+        const cd = r.headers.get('Content-Disposition') || '';
+        const m = /filename\*=UTF-8''([^;]+)/i.exec(cd) || /filename="?([^";]+)"?/i.exec(cd);
+        let name = String(args[1] || '') || (m ? decodeURIComponent(m[1]) : path.split('/').filter(Boolean).pop() || 'file');
+        name = name.replace(/[\/\\\0]/g, '_').replace(/^\.+/, '_') || 'file';
+        let out = dev.downloads + '/' + name;
+        for (let n = 2; await exists(out); n++) out = dev.downloads + '/' + name.replace(/(\.[^.]*)?$/, ` (${n})$1`);
+        const f = await Deno.open(out, {write: true, create: true, truncate: true});
+        let size = 0;
+        for await (const c of r.body) { size += c.length; await f.write(c); }
+        f.close();
+        dev.notices.push({at: Date.now(), title: 'Saved', text: `${name} (${size} bytes, streamed from ${path}) written to ${out}`});
+        return {saved: true, path: out, name, size};
+      }
+      case 'freeSpace': return dev.free;
       case 'scanCode': {
         // a payload pasted in the panel (or given by a suite: dev.scans), else the partner's own, as its page shows it
         if (dev.scans.length) return dev.scans.shift();
@@ -311,6 +334,7 @@ export async function startDevice(opts = {}) {
     }
   }
   dev.queueFiles = paths => { dev.queued.push(...paths); };
+  dev.setFree = bytes => { dev.free = bytes; };
   dev.paste = text => {
     if (dev.scanWaiting) { const r = dev.scanWaiting; dev.scanWaiting = null; r(text || null); return true; }
     dev.scans.push(text);

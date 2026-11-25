@@ -1,0 +1,602 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""SETTINGS IN THE APP (a0.7.1, lane 3A; docs/app-ui.md "Settings (3A)", agreed with the owner 2026-11-25).
+
+`/m/settings/` and `/m/settings/<section>/`: one mobile page, a section per subject, in the app mode ONLY (with it
+off the page and its API answer 404, and the hub draws no door to it).  The page is drawn here; its script is
+lib/appsettings.js and its look lib/appsettings.css, both on the device kit (lib/devkit.js).
+
+WHAT IT DOES ITSELF, AND WHAT IT ASKS THE COMPUTER'S DOORS FOR.  Every section works through the routes the
+computer's Settings pages already use (the devices', the backups', the reading help's, the pictograms', the prompts',
+/__prefs), so there is one way to pair, to back up, to get a dictionary.  What this module adds is what a device
+needs and a computer never asked for:
+
+  * the state of the whole device in one answer (`summary`): the list's lines, and the hub door's two tags;
+  * the backup reminder of decision 5 (`reminder`): amber once something MADE ON THIS DEVICE is newer than the last
+    backup of its shelf and that backup is over 14 days old (or there is none);
+  * the size of each backup BEFORE it is packed (`backup_sizes`): the sum of the files' sizes, quick;
+  * the room left on the device's disk (`free`), the bridge's fallback for ParsehApp.freeSpace();
+  * a backup brought IN as a file: `look` (what it is, its size, what it holds, kept under a token) and then `load`
+    (a task on the server, so its progress is found again after the background or a kill of the page);
+  * the levels' names per language, with their defaults (`levels`), and the fault report as text (`fault`).
+
+The room each kind takes (`holds`) is the place 4A fills with the choices of what comes from a partner.
+"""
+import html
+import json
+import os
+import shutil
+import sys
+import threading
+import time
+import uuid
+import zipfile
+
+LIB = os.path.dirname(os.path.realpath(__file__))
+ROOT = os.path.dirname(LIB)
+if LIB not in sys.path:
+    sys.path.insert(0, LIB)
+
+import appmode                                              # noqa: E402
+
+PAGE = "/m/settings/"
+API = "/m/settings/api/"
+# the sections, in the order the list shows them (docs/app-ui.md "The page"): what syncs and what could be lost
+# first, what is set once last.  The id is the section's address: /m/settings/<id>/
+SECTIONS = (("devices", "Devices"), ("jobs", "Jobs"), ("holds", "What this device holds"), ("backups", "Backups"),
+            ("reading", "Reading help"), ("languages", "Languages and look"), ("prompts", "Your prompts"),
+            ("about", "About"))
+SECTION_IDS = tuple(s for s, _ in SECTIONS)
+REMIND_AFTER = 14 * 86400          # decision 5
+# the backups a device takes, each: its key in lib/backupdays.py, its name, the address it downloads from, and the
+# shelf folders (lib/syncunits.py SHELVES) its size is the sum of
+BACKUPS = (("everything", "Everything", "/settings/api/backups/everything",
+            ("books", "videos", "library", "exercises", "anki", "clips")),
+           ("settings", "Your settings", "/settings/api/backups/settings", ()),
+           ("book", "Books", "/books/__backup", ("books",)),
+           ("video", "Videos", "/youtube/api/backup", ("videos",)),
+           ("studio", "Studio documents", "/studio/api/export", ("library",)),
+           ("decks", "Exercise decks", "/exercises/api/backup", ("exercises",)))
+# which backup holds a unit of each kind made here (lib/syncunits.py KINDS -> lib/backupdays.py SHELVES); what is
+# not here (a reading place, the progress of an exercise, a flag) is not "made" in the reminder's sense
+MADE = {"book": "book", "video": "video", "doc": "studio", "deck": "decks", "item": "decks", "deckfile": "decks",
+        "prompt": "settings", "language": "settings", "latextheme": "settings"}
+KEEP_LOOKED = 3600                 # a backup looked at and not loaded is thrown away after an hour
+
+
+def esc(s):
+    return html.escape(str(s if s is not None else ""), quote=True)
+
+
+# ------------------------------------------------------------------------------------------------ sizes
+def _tree_size(folder):
+    total = 0
+    for dirpath, dirnames, filenames in os.walk(folder):
+        dirnames[:] = [d for d in dirnames if not d.startswith(".")]
+        for n in filenames:
+            try:
+                total += os.path.getsize(os.path.join(dirpath, n))
+            except OSError:
+                pass
+    return total
+
+
+def _shelves():
+    try:
+        import syncunits
+        return dict(syncunits.SHELVES)
+    except Exception:                                   # noqa: BLE001
+        return {}
+
+
+def _config_size():
+    try:
+        import syncunits
+        files = syncunits.config_files()
+    except Exception:                                   # noqa: BLE001
+        files = {}
+    total = 0
+    for p in files.values():
+        try:
+            total += os.path.getsize(p)
+        except OSError:
+            pass
+    return total
+
+
+def backup_sizes():
+    """{backup key: bytes} -- the size of each backup before it is packed: the sum of its files' sizes.  A zip is
+    a little smaller than this (most of a shelf is recordings and films, stored as they are), so it is said
+    "about"."""
+    shelves = _shelves()
+    sizes = {k: _tree_size(v) for k, v in shelves.items() if v and os.path.isdir(v)}
+    cfg = _config_size()
+    out = {}
+    for key, _name, _url, parts in BACKUPS:
+        out[key] = sum(sizes.get(p, 0) for p in parts) + (cfg if key in ("everything", "settings") else 0)
+    return out
+
+
+def free():
+    """Bytes free on the disk Parseh's folder is on; None when it cannot be asked."""
+    try:
+        return int(shutil.disk_usage(ROOT).free)
+    except OSError:
+        return None
+
+
+def holds():
+    """What Parseh takes on this device, per kind and in all, and what is free (4A adds the choices)."""
+    shelves = _shelves()
+    kinds = (("books", "Books"), ("videos", "Videos"), ("library", "Studio documents"), ("exercises", "Exercise decks"))
+    rows = [{"kind": k, "name": n, "bytes": _tree_size(shelves[k]) if k in shelves and os.path.isdir(shelves[k]) else 0}
+            for k, n in kinds]
+    try:
+        import lookuppage
+        reading = int(lookuppage.view().get("kept") or 0)
+    except Exception:                                   # noqa: BLE001
+        reading = 0
+    rows.append({"kind": "reading", "name": "Reading help", "bytes": reading})
+    return {"rows": rows, "total": sum(r["bytes"] for r in rows), "free": free()}
+
+
+# ------------------------------------------------------------------------------------------------ the reminder
+def _made_since():
+    """{backup key: seconds} -- when something of each was last made or changed ON THIS DEVICE (sync's log: a
+    change written by this install, not one adopted from a partner)."""
+    try:
+        import synclog
+        import syncid
+        me = syncid.install_id()
+        with synclog._LOCK:
+            cur = synclog._db().execute(
+                "SELECT unit, MAX(at) FROM changes WHERE install=? AND op != 'delete' GROUP BY unit", (me,))
+            got = cur.fetchall()
+    except Exception:                                   # noqa: BLE001 -- no log: nothing to remind of
+        return {}
+    out = {}
+    for unit, at in got:
+        shelf = MADE.get(str(unit).split(":", 1)[0])
+        if shelf and at:
+            out[shelf] = max(out.get(shelf, 0), float(at))
+    return out
+
+
+def reminder(now=None, made=None, days=None):
+    """Decision 5: {"warn": bool, "said": words, "shelves": [keys], "last": seconds or None}.  Amber once something
+    made here is newer than the last backup of its shelf (the backup of everything counts for every shelf) and that
+    backup is over 14 days old, or was never taken."""
+    import backupdays
+    now = time.time() if now is None else now
+    made = _made_since() if made is None else made
+    days = backupdays.days() if days is None else days
+    late, lasts = [], []
+    for shelf, at in sorted(made.items()):
+        last = days.get(shelf)
+        if last and at <= last:
+            continue
+        if last and now - last <= REMIND_AFTER:
+            continue
+        late.append(shelf)
+        lasts.append(last)
+    if not late:
+        every = days.get("everything")
+        return {"warn": False, "shelves": [], "last": every,
+                "said": ("Last backup of everything %s" % backupdays.said(every, now)) if every else ""}
+    oldest = None if any(v is None for v in lasts) else min(lasts)
+    said = ("No backup yet of what you made here" if oldest is None
+            else "Last backup %s" % backupdays.said(oldest, now))
+    return {"warn": True, "shelves": late, "last": oldest, "said": said}
+
+
+# ------------------------------------------------------------------------------------------------ the summary
+def _partners():
+    try:
+        import syncpeer
+        return [p for p in syncpeer.partners() if not p.get("removed_you")]
+    except Exception:                                   # noqa: BLE001
+        return []
+
+
+def _ago(at, now):
+    if not at:
+        return ""
+    s = max(0, now - float(at))
+    if s < 90:
+        return "just now"
+    if s < 3600:
+        return "%d min ago" % round(s / 60)
+    if s < 86400 * 2:
+        return "%d h ago" % round(s / 3600)
+    return "%d days ago" % round(s / 86400)
+
+
+def sync_line(now=None):
+    """One line of the sync's state: "Desk computer · synced 4 min ago", "Desk computer cannot be reached",
+    "" with no partner."""
+    now = time.time() if now is None else now
+    ps = _partners()
+    if not ps:
+        return ""
+    try:
+        import syncexchange
+        st = syncexchange.status().get("partners", {})
+    except Exception:                                   # noqa: BLE001
+        st = {}
+    p = ps[0]
+    name = p.get("name") if len(ps) == 1 else "%d computers" % len(ps)
+    def num(v):
+        return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else 0.0
+    # the exchange's last whole sync (syncpeer's own last_ok is the ADDRESS that last answered, not a time)
+    last = max([num((st.get(q["id"]) or {}).get("last_ok")) for q in ps] or [0])
+    if any(q.get("reachable") is False for q in ps) and not last:
+        return "%s cannot be reached" % name
+    if (st.get(p["id"]) or {}).get("state") == "running":
+        return "%s · syncing now" % name
+    return "%s · synced %s" % (name, _ago(last, now)) if last else "%s · not synced yet" % name
+
+
+def summary(now=None):
+    """The device in one answer: the list's line for each section, and the hub door's tags."""
+    now = time.time() if now is None else now
+    import settingspage
+    rem = reminder(now)
+    ps = _partners()
+    send = False
+    try:
+        import syncjobs
+        send = bool(syncjobs.switches().get("send"))
+    except Exception:                                   # noqa: BLE001
+        pass
+    return {"ok": True, "version": settingspage.parseh_version(), "sync": sync_line(now),
+            "partners": [{"id": p["id"], "name": p.get("name") or ""} for p in ps],
+            "backup": rem, "send": send, "free": free()}
+
+
+# ------------------------------------------------------------------------------------------------ the levels
+def levels():
+    """Every language, its levels (pass keys) with the default name and the person's, and how much of it is here."""
+    import languages
+    import prefs
+    have = {}
+    try:
+        settings = prefs.all_of().get("settings") or {}
+    except Exception:                                   # noqa: BLE001
+        settings = {}
+    for k, v in settings.items():
+        have[k] = v.get("v") if isinstance(v, dict) else v
+    counts = _shelf_counts()
+    out = []
+    for L in languages.LANGS.values():
+        rows = []
+        for p in L.passes:
+            key = "bk_lvl:%s:%s" % (L.code, p["key"])
+            rows.append({"key": key, "pass": p["key"], "default": p.get("name") or p["key"],
+                         "name": str(have.get(key) or "").strip(), "title": p.get("title") or ""})
+        out.append({"code": L.code, "name": L.name, "native": L.native, "dir": L.dir,
+                    "levels": rows, "here": counts.get(L.code, {})})
+    return {"ok": True, "languages": out, "max": languages.LEVEL_NAME_MAX}
+
+
+def _shelf_counts():
+    """{code: {"books": n, "videos": n}} of what is on this device."""
+    out = {}
+    try:
+        import booklib
+        for b in booklib.all_books():
+            out.setdefault(b.language, {}).setdefault("books", 0)
+            out[b.language]["books"] += 1
+    except Exception:                                   # noqa: BLE001
+        pass
+    try:
+        import ytpages
+        for c in ytpages.list_channels():
+            out.setdefault(c["lang"], {}).setdefault("videos", 0)
+            out[c["lang"]]["videos"] += len(c.get("videos") or [])
+    except Exception:                                   # noqa: BLE001
+        pass
+    return out
+
+
+def fault():
+    """The fault report, as text (lib/faultlog.py: redacted before it leaves)."""
+    import faultlog
+    import settingspage
+    try:
+        return faultlog.report(ROOT, settingspage.parseh_version())
+    except Exception as e:                              # noqa: BLE001
+        return "The fault report could not be made: %s" % e
+
+
+# ------------------------------------------------------------------------------------------------ a backup in
+_LOOKED = {}          # token -> {"path", "name", "size", "kind", "at"}
+_TASKS = {}           # id -> {"state", "done", "total", "line", "result", "error", "at"}
+_LOCK = threading.Lock()
+KINDS_SAID = {"everything": "a backup of everything", "settings": "a backup of your settings",
+              "book": "a backup of the books", "video": "a backup of the videos",
+              "studio": "a backup of the studio's documents", "decks": "a backup of the exercise decks"}
+
+
+def _plural(n, one, many=None):
+    return "%d %s" % (n, one if n == 1 else (many or one + "s"))
+
+
+def _shelf_manifest(zf):
+    try:
+        return json.loads(zf.read("parseh-shelf.json").decode("utf-8"))
+    except (KeyError, ValueError, UnicodeDecodeError, zipfile.BadZipFile, OSError):
+        return None
+
+
+def _count_shelf(man):
+    items = man.get("items") if isinstance(man, dict) else None
+    return len(items) if isinstance(items, (list, dict)) else 0
+
+
+def _studio_count(zf):
+    return sum(1 for n in zf.namelist() if n.endswith("meta.json"))
+
+
+def _decks_count(zf):
+    return sum(1 for n in zf.namelist() if n.endswith("deck.json"))
+
+
+def identify(path):
+    """What a zip is -> {"kind", "said", "holds": words, "parts": {..}}; ValueError in words when it is none of the
+    backups Parseh makes."""
+    try:
+        zf = zipfile.ZipFile(path)
+    except (zipfile.BadZipFile, OSError, ValueError, EOFError):
+        raise ValueError("that is not a zip file")
+    with zf:
+        names = set(zf.namelist())
+        if "parseh-everything.json" in names:
+            try:
+                man = json.loads(zf.read("parseh-everything.json").decode("utf-8"))
+            except (ValueError, UnicodeDecodeError):
+                raise ValueError("that backup's list cannot be read: the zip is damaged")
+            files = man.get("files") or {}
+            holds, parts = [], {}
+            for part, one, many in (("books", "book", None), ("videos", "video", None)):
+                if part + ".zip" in files:
+                    try:
+                        with zf.open(part + ".zip") as f, zipfile.ZipFile(f) as inner:
+                            parts[part] = _count_shelf(_shelf_manifest(inner))
+                    except (zipfile.BadZipFile, OSError, ValueError):
+                        parts[part] = 0
+                    holds.append(_plural(parts[part], one, many))
+            for part, one, count in (("studio", "document", _studio_count), ("decks", "deck", _decks_count)):
+                if part + ".zip" in files:
+                    try:
+                        with zf.open(part + ".zip") as f, zipfile.ZipFile(f) as inner:
+                            parts[part] = count(inner)
+                    except (zipfile.BadZipFile, OSError, ValueError):
+                        parts[part] = 0
+                    holds.append(_plural(parts[part], one))
+            if "settings.zip" in files:
+                holds.append("your settings")
+            left = []
+            if any(n.startswith("cards/") for n in files):
+                left.append("the Anki card store")
+            if any(n.startswith("clips/") for n in files):
+                left.append("the clip tray")
+            return {"kind": "everything", "said": KINDS_SAID["everything"], "holds": _join(holds) or "nothing",
+                    "parts": parts, "made": man.get("exported", ""), "left_out": left}
+        if "parseh-config.json" in names:
+            return {"kind": "settings", "said": KINDS_SAID["settings"], "holds": "your settings", "parts": {},
+                    "made": "", "left_out": []}
+        man = _shelf_manifest(zf) if "parseh-shelf.json" in names else None
+        if man is not None:
+            kind = "book" if man.get("kind") == "book" else "video" if man.get("kind") == "video" else None
+            if kind is None:
+                raise ValueError("that shelf backup is of a kind this Parseh does not know")
+            n = _count_shelf(man)
+            return {"kind": kind, "said": KINDS_SAID[kind], "holds": _plural(n, kind), "parts": {kind: n},
+                    "made": man.get("exported", ""), "left_out": []}
+        if any(n.endswith("deck.json") for n in names):
+            n = _decks_count(zf)
+            return {"kind": "decks", "said": KINDS_SAID["decks"], "holds": _plural(n, "deck"), "parts": {"decks": n},
+                    "made": "", "left_out": []}
+        if any(n.endswith("meta.json") for n in names):
+            n = _studio_count(zf)
+            return {"kind": "studio", "said": KINDS_SAID["studio"], "holds": _plural(n, "document"),
+                    "parts": {"studio": n}, "made": "", "left_out": []}
+    raise ValueError("that zip is not a backup Parseh makes")
+
+
+def _join(words):
+    if len(words) <= 1:
+        return "".join(words)
+    return ", ".join(words[:-1]) + " and " + words[-1]
+
+
+def _sweep(now=None):
+    now = time.time() if now is None else now
+    for t, v in list(_LOOKED.items()):
+        if now - v["at"] > KEEP_LOOKED:
+            _LOOKED.pop(t, None)
+            try:
+                os.unlink(v["path"])
+            except OSError:
+                pass
+
+
+def look(source, name=""):
+    """A backup that came in (`source`: a spooled file's path, which is TAKEN -- moved under Parseh's .tmp/ -- or
+    bytes) -> {"token", "name", "size", "kind", "said", "holds", ...}; ValueError in words."""
+    import scratch
+    fd, path = scratch.mkstemp(prefix="parseh-app-backup-", suffix=".zip")
+    os.close(fd)
+    try:
+        if isinstance(source, (bytes, bytearray)):
+            with open(path, "wb") as f:
+                f.write(source)
+        else:
+            shutil.move(source, path)
+        what = identify(path)
+    except BaseException:
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+        raise
+    token = uuid.uuid4().hex
+    with _LOCK:
+        _sweep()
+        _LOOKED[token] = {"path": path, "name": os.path.basename(str(name or "")) or "backup.zip",
+                          "size": os.path.getsize(path), "kind": what["kind"], "at": time.time()}
+    return dict(what, token=token, name=_LOOKED[token]["name"], size=_LOOKED[token]["size"])
+
+
+def task(tid):
+    with _LOCK:
+        t = _TASKS.get(str(tid))
+        return dict(t) if t else None
+
+
+def load(token, replace, env, after=None):
+    """Load a backup looked at, as a task -> its id; the work runs in a thread.  `env` is lib/wholebackup.py's Env
+    (serve.py's _whole_env): the backup of everything goes through wholebackup.load, a shelf's through its own
+    restore, the settings through lib/configbackup.py (merged, as a computer's Load does with no choice made)."""
+    with _LOCK:
+        got = _LOOKED.pop(str(token or ""), None)
+    if got is None:
+        raise KeyError("that backup is no longer held here (an hour has passed, or Parseh started again): "
+                       "choose it again")
+    tid = uuid.uuid4().hex[:16]
+    with _LOCK:
+        _TASKS[tid] = {"state": "running", "done": 0, "total": 1, "line": "Loading %s…" % got["name"],
+                       "kind": got["kind"], "result": None, "error": "", "at": time.time()}
+
+    def run():
+        import wholebackup
+        import configbackup
+        try:
+            kind = got["kind"]
+            if kind == "everything":
+                out = wholebackup.load(got["path"], env, replace=bool(replace))
+            elif kind == "settings":
+                with open(got["path"], "rb") as f:
+                    read = configbackup.read(f.read())
+                out = configbackup.apply(read, {})
+            else:
+                part = {"book": "books", "video": "videos", "studio": "studio", "decks": "decks"}[kind]
+                out = env.restore[part](got["path"], bool(replace))
+            line = "Loaded."
+            with _LOCK:
+                _TASKS[tid].update(state="done", done=1, line=line, result=_slim(out))
+            if after:
+                after(kind)
+        except Exception as e:                          # noqa: BLE001 -- said on the page, in words
+            with _LOCK:
+                _TASKS[tid].update(state="failed", line="Not loaded: %s" % e, error=str(e))
+        finally:
+            try:
+                os.unlink(got["path"])
+            except OSError:
+                pass
+    threading.Thread(target=run, name="app-backup-load", daemon=True).start()
+    return tid
+
+
+def _slim(out):
+    try:
+        json.dumps(out)
+        return out
+    except (TypeError, ValueError):
+        return {"said": str(out)[:400]}
+
+
+# ------------------------------------------------------------------------------------------------ the routes
+def api(method, path, query, body):
+    """GET/POST /m/settings/api/<what> -> (status, answer).  The upload (backup-look) is handled in serve.py, which
+    has the spooled body; everything else is here."""
+    what = path[len(API):]
+    if what == "summary" and method == "GET":
+        return 200, summary()
+    if what == "free" and method == "GET":
+        return 200, {"ok": True, "free": free()}
+    if what == "sizes" and method == "GET":
+        return 200, {"ok": True, "sizes": backup_sizes(), "free": free()}
+    if what == "holds" and method == "GET":
+        return 200, dict(holds(), ok=True)
+    if what == "levels" and method == "GET":
+        return 200, levels()
+    if what == "fault" and method == "GET":
+        return 200, {"ok": True, "text": fault()}
+    if what == "task" and method == "GET":
+        t = task((query.get("id") or [""])[0])
+        if t is None:
+            return 404, {"ok": False, "error": "no such task"}
+        return 200, dict(t, ok=True)
+    return 404, {"ok": False, "error": "no such request"}
+
+
+# ------------------------------------------------------------------------------------------------ the hub's door
+def hub_door():
+    """The Settings door on the mobile hub, first of the lower doors; "" with the app mode off."""
+    if not appmode.on():
+        return ""
+    tags = []
+    try:
+        line = sync_line()
+    except Exception:                                   # noqa: BLE001
+        line = ""
+    if line:
+        ok = "synced" in line or "syncing" in line
+        tags.append('<span class="tag%s" data-settings-sync>%s</span>'
+                    % (" on" if ok else "", esc(line.split(" · ", 1)[-1] if ok else line)))
+    try:
+        rem = reminder()
+    except Exception:                                   # noqa: BLE001
+        rem = {"warn": False}
+    if rem.get("warn"):
+        tags.append('<span class="tag app-warn" data-settings-backup>%s</span>' % esc(rem["said"]))
+    return ('<a class="m-door app-settings-door" href="/m/settings/">\n'
+            '      <div class="m-dtext">\n'
+            '        <div class="m-dname">Settings</div>\n'
+            '        <div class="m-dwhat">Computers to sync with, backups, reading help</div>\n'
+            '        <div class="m-tags">%s</div>\n'
+            '      </div>\n'
+            '      <div class="m-dfa" lang="fa" data-lang="fa">&#x62A;&#x646;&#x638;&#x6CC;&#x645;&#x627;&#x62A;</div>\n'
+            '    </a>\n    ' % "".join(tags))
+
+
+# ------------------------------------------------------------------------------------------------ the page
+def page(section=""):
+    """/m/settings/ (the list; on a tablet the list beside Devices) or /m/settings/<section>/."""
+    import mobile
+    rows = []
+    for sid, name in SECTIONS:
+        rows.append('<li><a class="as-row" href="/m/settings/%s/" data-go="%s"><span class="as-rname">%s</span>'
+                    '<span class="as-rsaid" data-said="%s"></span></a></li>' % (sid, sid, esc(name), sid))
+    return TEMPLATE % {"head": mobile.app_head(), "rows": "\n    ".join(rows), "open": esc(section or ""),
+                       "bar": mobile.bar("Settings")}
+
+
+TEMPLATE = """<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Settings &mdash; Parseh</title>
+%(head)s
+<link rel="stylesheet" href="/lib/parseh.css">
+<link rel="stylesheet" href="/lib/langs.css">
+<link rel="stylesheet" href="/lib/mobile.css">
+<script src="/lib/parseh.js"></script>
+<link rel="stylesheet" href="/lib/appsettings.css">
+</head><body class="m-page as-page" data-mobile-page data-open="%(open)s">
+%(bar)s
+<main class="as-main">
+<div id="as-panes">
+<div data-pane="a">
+  <h1 class="as-title">Settings</h1>
+  <ul class="as-nav" aria-label="the sections of Settings">
+    %(rows)s
+  </ul>
+</div>
+<div data-pane="b"><div class="as-inner" id="as-sections" aria-live="polite"></div></div>
+</div>
+</main>
+<script src="/lib/appsettings.js"></script>
+</body></html>
+"""

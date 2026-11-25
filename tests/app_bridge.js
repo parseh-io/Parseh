@@ -18,6 +18,12 @@
                                                                           or the files a suite queued (headless)
      ParsehApp.save(name, mime, bytes)          -> Promise<{saved, path}> written into downloads/ beside the tree
      ParsehApp.share(name, mime, bytes, text)   -> Promise<{shared, path}> the same, marked as shared
+     ParsehApp.saveUrl(path, name)              -> Promise<{saved, path, name}> the server's own file at `path`,
+                                                                          read by the launcher with the key and
+                                                                          streamed into downloads/ (never as text);
+                                                                          `name` '' = the server's own name
+     ParsehApp.freeSpace()                      -> Promise<number>        bytes free on the device: what a suite
+                                                                          set (dev.setFree), else 16 GB
      ParsehApp.notify(title, text, link)        -> Promise<{shown}>       shown in the launcher's panel
      ParsehApp.backgroundSync()                 -> Promise<"hourly-wifi"|"hourly-any"|"open-only">
      ParsehApp.setBackgroundSync(choice)        -> Promise<choice>        refused (rejects) for anything else
@@ -95,6 +101,10 @@
         return call('share', [String(name || 'file'), String(mime || ''), d, text == null ? '' : String(text)]);
       });
     },
+    saveUrl: function (path, name) {
+      return call('saveUrl', [String(path || ''), name == null ? '' : String(name)]);
+    },
+    freeSpace: function () { return call('freeSpace', []); },
     notify: function (title, text, link) {
       return call('notify', [String(title || ''), String(text || ''), link == null ? '' : String(link)]);
     },

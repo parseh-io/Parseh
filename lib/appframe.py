@@ -43,6 +43,7 @@ PAGES = [
     r'^/studio/(doc/[^/]+/?)?$',
     r'^/licences/$',
     r'^/later/$',
+    r'^/m/settings/(?:[a-z-]+/)?$',
     r'^/guide(/.*)?$',
 ]
 _PAGES = [re.compile(p) for p in PAGES]

@@ -127,6 +127,7 @@ for _p in (LIB, YT_LIB):
 import localhttp            # noqa: E402  this computer on plain http://localhost (a0.7.0)
 import appmode              # noqa: E402  started inside an app on a device (a0.7.1)
 import appframe             # noqa: E402  and the frame of its pages: mobile only, the far end named
+import appsettings          # noqa: E402  and its Settings, /m/settings/ (a0.7.1, lane 3A)
 import inproc               # noqa: E402  and so every Python tool in this one process
 import updater              # noqa: E402  updating in place, from Settings (§13.16)
 if __name__ == "__main__" and not appmode.on():     # an app is updated by its store, never in place
@@ -563,6 +564,9 @@ STATIC_FILES = {"/lib/lmlikelihoodsettings.js", "/youtube/lib/asrreview.js", "/y
                 # sheet and script, which parseh.js and the studio's MODE_SCRIPT
                 # load in the app mode only
                 "/lib/devkit.css", "/lib/devkit.js",
+                # Settings in the app and its hub and shelves (a0.7.1, lane 3A:
+                # lib/appsettings.py draws the page; appbridge.js loads appshelf)
+                "/lib/appsettings.css", "/lib/appsettings.js", "/lib/appshelf.css", "/lib/appshelf.js",
                 # the mobile interface installed as an app: its icons
                 # (lib/icons/make.mjs drew them; /manifest.webmanifest names them)
                 "/lib/icons/parseh-192.png", "/lib/icons/parseh-512.png",
@@ -619,6 +623,9 @@ MAX_BODY = 32 * 1024 * 1024             # a JSON body: an edit, a chunk, an answ
 # for the ordinary JSON routes, where a body of that size is a mistake and
 # not a film.
 UPLOAD_ROUTES = ("/anki/sync/upload", "/books/__upload", "/exercises/api/import",
+                 # a backup brought into the app's Settings (a0.7.1, lib/appsettings.py):
+                 # everything, a gigabyte and more, looked at before it is loaded
+                 "/m/settings/api/backup-look",
                  # the original of a book an agent will make: a PDF of a whole
                  # book, chosen with a file picker and sent as the body
                  "/books/__make",
@@ -1504,7 +1511,7 @@ def hub_page():
       </a>
     </nav>
     <div class="m-more-doors">
-    <a class="m-door m-guide" href="/guide/">
+    %(msettings)s<a class="m-door m-guide" href="/guide/">
       <div class="m-dtext">
         <div class="m-dname">Guide</div>
         <div class="m-dwhat">How the toolbox works</div>
@@ -1561,6 +1568,8 @@ def hub_page():
        # the chunks flagged to review later: one count, whatever the chips say
        # until one is picked (a0.5.0)
        "nlater": later_tag(),
+       # Settings in the app (a0.7.1, lib/appsettings.py): the app mode's only
+       "msettings": appsettings.hub_door(),
        # the card store underneath is one store, not one per language
        "ncards": n(int(yt.get("cards") or 0), "card"),
        "ndecks": n(int(yt.get("decks") or 0), "deck"), "addrs": addrs,
@@ -3818,6 +3827,12 @@ class Handler(SimpleHTTPRequestHandler):
             except OSError as e:
                 return self.send_json({"ok": False, "error": str(e)}, 500)
             return self._method_not_allowed()
+        if path == "/m/settings" or path.startswith("/m/settings/"):
+            # SETTINGS IN THE APP (a0.7.1, lane 3A; lib/appsettings.py): the
+            # app mode's only -- with it off there is no such page
+            if not appmode.on():
+                return self._not_found()
+            return self._app_settings(method, path)
         if path in ("/m/__kit", "/m/__kit/"):
             # THE DEVICE KIT'S PAGE OF SAMPLES (a0.7.1): internal, linked from no
             # page, served in the app mode only and only where the file is --
@@ -8327,6 +8342,53 @@ class Handler(SimpleHTTPRequestHandler):
             if not self._spool:
                 os.unlink(source)
         return self.send_json(dict(out, ok=True), 201)
+
+    def _app_settings(self, method, path):
+        """/m/settings/, a section's address, and its API (lib/appsettings.py), in the app mode only."""
+        if path.startswith(appsettings.API):
+            if path == appsettings.API + "backup-look":
+                if method != "POST":
+                    return self._method_not_allowed()
+                source = self._spool or self._raw
+                if not source:
+                    return self.send_json({"ok": False, "error": "nothing came: choose a backup zip"}, 400)
+                try:
+                    out = appsettings.look(source, (self.query.get("name") or [""])[0])
+                except ValueError as e:
+                    return self.send_json({"ok": False, "error": str(e)}, 400)
+                if self._spool:
+                    self._spool = None              # taken: moved under .tmp/ and kept for the load
+                return self.send_json(dict(out, ok=True))
+            if path == appsettings.API + "backup-load":
+                if method != "POST":
+                    return self._method_not_allowed()
+                body = self._json_body()
+
+                def after(kind):
+                    if kind in ("everything", "book"):
+                        try:
+                            self._write_library()
+                        except Exception:           # noqa: BLE001 -- the library page is made again at the next start
+                            traceback.print_exc()
+                try:
+                    tid = appsettings.load(body.get("token"), bool(body.get("replace")), self._whole_env(), after)
+                except KeyError as e:
+                    return self.send_json({"ok": False, "error": str(e).strip("'\"")}, 410)
+                return self.send_json({"ok": True, "task": tid}, 202)
+            if method not in ("GET", "HEAD"):
+                return self._method_not_allowed()
+            code, out = appsettings.api("GET", path, self.query, {})
+            return self.send_json(out, code)
+        if method not in ("GET", "HEAD"):
+            return self._method_not_allowed()
+        m = re.fullmatch(r"/m/settings/(?:([a-z-]+)/)?", path)
+        if not m:
+            if re.fullmatch(r"/m/settings(?:/[a-z-]+)?", path):
+                return self._redirect(path + "/")
+            return self._not_found()
+        if m.group(1) and m.group(1) not in appsettings.SECTION_IDS:
+            return self._not_found("no such section of Settings")
+        return self.send_html(appsettings.page(m.group(1) or ""))
 
     def _whole_env(self):
         """The doors the backup of everything goes through (lib/wholebackup.py): each shelf's own packer and its own

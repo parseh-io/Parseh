@@ -1,0 +1,36 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* THE HUB AND THE SHELVES IN THE APP (a0.7.1, lane 3A; lib/appshelf.js; docs/app-ui.md "The hub and the shelves").
+   Loaded by lib/appbridge.js in the app mode only.  The column widens with the form (760 px on a tablet upright,
+   1180 px sideways) and the hub's doors go 1, 2, 2, 3 like the shelves; the Settings door is a solid card. */
+html[data-app][data-form=medium]{--m-col:760px}
+html[data-app][data-form=wide]{--m-col:1180px}
+html[data-app][data-form=wide] .m-doors,html[data-app][data-form=wide] .m-more-doors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+html[data-app][data-form=short] .m-doors,html[data-app][data-form=short] .m-more-doors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+html[data-app] a.m-door.app-settings-door{border-style:solid;background:var(--card)}
+html[data-app] .m-tags .tag.app-warn{border-color:#b7791f;color:#8a5a12}
+html[data-app][data-theme=dark] .m-tags .tag.app-warn{color:#e8b25e}
+@media (prefers-color-scheme:dark){html[data-app]:not([data-theme]) .m-tags .tag.app-warn{color:#e8b25e}}
+
+/* Add: beside the title on a tablet, floating low at the right on a phone (decision 4) */
+.app-add-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.app-add-head>h1{flex:1;margin-bottom:0}
+.app-add-head .app-add-side{display:none}
+html[data-form=medium] .app-add-head .app-add-side,html[data-form=wide] .app-add-head .app-add-side{display:inline-flex}
+.app-add-head.app-add-only{justify-content:flex-end;margin:8px 0}
+html[data-form=narrow] .app-add-head.app-add-only,html[data-form=short] .app-add-head.app-add-only{display:none}
+a.dk-btn.app-add-fab{position:fixed;z-index:60;right:calc(16px + env(safe-area-inset-right,0px) + var(--app-inset-right,0px));
+  bottom:calc(16px + env(safe-area-inset-bottom,0px) + var(--app-inset-bottom,0px));min-height:56px;padding:0 20px;
+  border-radius:16px;box-shadow:0 4px 16px rgba(0,0,0,.25);font-size:16px;font-weight:600;display:inline-flex;
+  align-items:center;text-decoration:none}
+html[data-form=medium] .app-add-fab,html[data-form=wide] .app-add-fab,html[data-keyboard=up] .app-add-fab{display:none!important}
+a.dk-btn.app-add-side,a.dk-btn.app-add-empty{text-decoration:none;display:inline-flex;align-items:center}
+html.app-shelf[data-form=narrow] main,html.app-shelf[data-form=short] main{padding-bottom:110px}
+
+/* the groups as blocks (decision 3): a language with fewer things than columns takes only their width */
+.m-shelf.app-blocks{display:grid;grid-template-columns:repeat(var(--app-cols,1),minmax(0,1fr));gap:0 10px;
+  grid-auto-flow:row dense;align-items:start}
+.app-group{display:grid;grid-template-columns:repeat(var(--n,1),minmax(0,1fr));grid-column:span var(--n,1);
+  gap:10px;align-content:start;margin-bottom:6px}
+.app-group[hidden]{display:none}
+.app-group .m-lhead{grid-column:1 / -1;margin-bottom:0}
+.app-group .m-book{margin:0}

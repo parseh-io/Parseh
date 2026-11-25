@@ -59,7 +59,8 @@ class Lists(unittest.TestCase):
         # a path each entry matches, written out, so the test sees what a person would follow
         samples = ["/", "/index.html", "/books/", "/books/persian/mini-fa/reader/", "/books/a/b/c/reader/index.html",
                    "/exercises/", "/exercises/deck/english/x/study", "/youtube/", "/youtube/c/chan/",
-                   "/youtube/v/abc/", "/studio/", "/studio/doc/doc-1", "/licences/", "/later/"]
+                   "/youtube/v/abc/", "/studio/", "/studio/doc/doc-1", "/licences/", "/later/",
+                   "/m/settings/", "/m/settings/backups/"]
         rxs = [re.compile(m.replace("\\/", "/")) for m in matches]
         for m, rx in zip(matches, rxs):
             if "kept" in m:
@@ -68,7 +69,8 @@ class Lists(unittest.TestCase):
             self.assertTrue(hit, "no sample for MOBILE_PAGES " + m)
             for s in hit:
                 self.assertTrue(appframe.allowed(s), s + " (MOBILE_PAGES " + m + ") is a page of the app")
-        for s in ("/m/books/", "/m/videos/", "/m/videos/chan/", "/guide/", "/guide/site/x.html",
+        for s in ("/m/books/", "/m/videos/", "/m/videos/chan/", "/m/settings/", "/m/settings/devices/",
+                  "/guide/", "/guide/site/x.html",
                   "/lib/parseh.js", "/licences/LICENSE", "/books/persian/x/book.pdf", "/studio/api/docs"):
             self.assertTrue(appframe.allowed(s), s)
         for s in ("/settings/", "/settings/devices/", "/clips/", "/anki/sync/", "/studio/new",
