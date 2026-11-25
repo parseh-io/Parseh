@@ -498,7 +498,7 @@ const BREAKS = {
   // the form read from the height the keyboard leaves (decision 2 broken): caught by the keyboard check
   'the keyboard changes the form': ['set(formOf(w, fh), kb', 'set(formOf(w, h), kb'],
   // back that forgets to close what is open (section 3.6 broken): caught by the sheet's back check
-  'back leaves the sheet open': ['    if (top) top.fn();\n', '    void top;\n'],
+  'back leaves the sheet open': ['      return fn();\n', '      return void fn;\n'],
 };
 async function broken() {
   console.log('\na deliberately broken kit (tablet held sideways): the checks must fail');
