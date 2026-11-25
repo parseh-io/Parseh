@@ -97,6 +97,7 @@ HELLO_WAIT = 3.0                # the most a ClientHello may take to arrive whol
 MAX_BODY = 64 << 20             # one call's body (lane B moves files in chunks below this)
 SEEN_EVERY = 60                 # last_seen is written at most once a minute per partner
 TELL_WAIT = 5.0                 # the most removing a partner waits to tell it so
+AWAY_AFTER = 90 * 60            # a partner that only calls and has not called for this long is "away"
 QR_SCHEME = "parseh-pair"
 
 WHERE = None     # serve.py: function() -> {"port": int, "names": [host or address, ...]}
@@ -113,6 +114,11 @@ class Unreachable(Exception):
     """The partner answered nothing (or nothing that is it) within the deadline."""
 
 
+class Away(Unreachable):
+    """The partner only calls (a device, a0.7.1): it is never called, so it is
+    neither reached nor unreachable -- it syncs when it calls."""
+
+
 class Refused(Exception):
     """The partner answered, and said no -- `reason` says why, in words."""
 
@@ -123,6 +129,35 @@ class Refused(Exception):
 
 def protocol():
     return _PROTOCOL_TEST if _PROTOCOL_TEST is not None else syncid.PROTOCOL
+
+
+def speaks(theirs):
+    """A protocol this Parseh can speak with a partner (syncid.OLDEST up to its own)."""
+    try:
+        return syncid.OLDEST <= int(theirs) <= protocol()
+    except (TypeError, ValueError):
+        return False
+
+
+def spoken(pid=None, rec=None):
+    """The protocol spoken with partner `pid`: the older of the two (a0.7.0's
+    computers speak 1, and are spoken to in 1, for everything that worked)."""
+    p = rec if rec is not None else (partner(pid) if pid else None)
+    theirs = (p or {}).get("protocol")
+    return min(protocol(), int(theirs)) if speaks(theirs) else protocol()
+
+
+def calls_only(pid=None, rec=None):
+    """Partner `pid` only calls: it is never called, by anything here."""
+    p = rec if rec is not None else (partner(pid) if pid else None)
+    return ((p or {}).get("device") or {}).get("calls_only") is True
+
+
+def older_said(name, theirs):
+    """A computer too old for a device that only calls, in words the device shows."""
+    return ("%s runs an older Parseh (version %s of the sync protocol), which cannot sync with a "
+            "device that only calls: update Parseh on %s first, then pair them again."
+            % (name, theirs, name))
 
 
 def protocol_said(mine, theirs, them="the other computer"):
@@ -170,17 +205,23 @@ def partner(pid):
 
 
 def partners():
-    """[{"id", "name", "last_seen", "reachable", "fingerprint", "addresses",
+    """[{"id", "name", "last_seen", "reachable", "away", "fingerprint", "addresses",
     "last_ok", "paired", "protocol", "device", "removed_you"}] -- reachable:
-    True / False / None (not tried in this run); device: what it says of
-    itself; removed_you: {"at", "by"} when it removed this computer, else None."""
+    True / False / None (not tried in this run, or a partner that only calls);
+    away: a partner that only calls has not called for AWAY_AFTER; device:
+    what it says of itself; removed_you: {"at", "by"} when it removed this
+    computer, else None."""
     with _LOCK:
         out = []
+        now = time.time()
         for pid, p in sorted(_read()["partners"].items(), key=lambda kv: kv[1].get("name", "")):
             seen = _SEEN.get(pid)
+            only = calls_only(rec=p)
             out.append({"id": pid, "name": p.get("name") or pid[:8],
                         "last_seen": p.get("last_seen"),
-                        "reachable": seen[1] if seen else None,
+                        # a partner that only calls is never tried: never "does not answer"
+                        "reachable": None if only else (seen[1] if seen else None),
+                        "away": bool(only and now - (p.get("last_seen") or 0) > AWAY_AFTER),
                         "fingerprint": p.get("fingerprint"),
                         "addresses": list(p.get("addresses") or []),
                         "last_ok": p.get("last_ok"), "paired": p.get("paired"),
@@ -252,6 +293,24 @@ def heard_device(pid, value):
         pass
 
 
+def heard_protocol(pid, value):
+    """The X-Parseh-Protocol a partner answered with: an install updated since
+    pairing is spoken to in its newer protocol from then on (and an older one
+    in its older one)."""
+    try:
+        theirs = int(value)
+    except (TypeError, ValueError):
+        return
+    if not speaks(theirs):
+        return
+    with _LOCK:
+        doc = _read()
+        p = doc["partners"].get(pid)
+        if p and p.get("protocol") != theirs:
+            p["protocol"] = theirs
+            _write(doc)
+
+
 def hello(pid, timeout=10.0):
     """Ask partner `pid` who it is -> its answer; what it says of itself is kept."""
     out, _ = call(pid, "hello", {"device": syncid.device()}, timeout=timeout)
@@ -283,7 +342,10 @@ def remove_telling(pid, timeout=None):
     if p is None:
         return {"removed": False, "told": None, "why": ""}
     told, why = None, ""
-    if not p.get("removed_you"):
+    if calls_only(rec=p):
+        # never called: it learns it at its next call, which the handshake refuses
+        told, why = False, "%s only calls: it learns it at its next call" % (p.get("name") or pid[:8])
+    elif not p.get("removed_you"):
         try:
             call(pid, "removed", {"name": syncid.name()},
                  timeout=TELL_WAIT if timeout is None else timeout)
@@ -615,7 +677,10 @@ def may_knock(ip):
 
 def wants_network():
     """network.BIND_WANTED: listen beyond 127.0.0.1 while there is a partner
-    or a pairing code, whatever the browsers' doors say (docs/sync.md)."""
+    or a pairing code, whatever the browsers' doors say (docs/sync.md).  A
+    device that only calls never listens for its partners."""
+    if syncid.calls_only():
+        return False
     return code_live() or has_partners()
 
 
@@ -671,9 +736,11 @@ class _Conn(http.client.HTTPConnection):
         self.sock = self._ctx.wrap_socket(self.sock, server_hostname=SNI)
 
 
-def _exchange(host, port, ctx, path, doc, body, deadline, connect_for, heard=None):
+def _exchange(host, port, ctx, path, doc, body, deadline, connect_for, heard=None, proto=None):
     """One request to one address.  -> (status, doc, body, peer DER); `heard`,
-    a dict, gets the answer's X-Parseh-Device as "device".
+    a dict, gets the answer's X-Parseh-Device as "device" and its
+    X-Parseh-Protocol as "protocol"; `proto` is the protocol said (this
+    Parseh's own unless the partner speaks an older one).
     socket.timeout / OSError: the address is silent or closed;
     ssl.SSLCertVerificationError: something else answers there;
     other ssl.SSLError: the partner refused us."""
@@ -688,12 +755,13 @@ def _exchange(host, port, ctx, path, doc, body, deadline, connect_for, heard=Non
         c.putheader("Content-Type", "application/x-parseh-sync")
         c.putheader("Content-Length", str(len(data)))
         c.putheader("X-Parseh-Json", str(jlen))
-        c.putheader("X-Parseh-Protocol", str(protocol()))
+        c.putheader("X-Parseh-Protocol", str(proto or protocol()))
         c.putheader("X-Parseh-Device", dev)
         c.endheaders(data)
         r = c.getresponse()
         if heard is not None:
             heard["device"] = r.getheader("X-Parseh-Device")
+            heard["protocol"] = r.getheader("X-Parseh-Protocol")
         raw = r.read(MAX_BODY + (1 << 20))
         try:
             rj = int(r.getheader("X-Parseh-Json") or len(raw))
@@ -736,6 +804,11 @@ def call(partner_id, op, payload, *, body=None, timeout):
     if p is None:
         raise Refused("that computer is not paired with this one")
     who = p.get("name") or partner_id[:8]
+    if calls_only(rec=p):
+        # A PARTNER THAT ONLY CALLS IS NEVER CALLED (a0.7.1): no connection is
+        # opened, and its silence is never read as "unreachable" (_saw untouched)
+        raise Away("%s only calls: it syncs when it calls this computer" % who)
+    proto = spoken(rec=p)
     deadline = time.monotonic() + float(timeout)
     ctx = _client_context(p.get("cert"))
     tried = []
@@ -749,7 +822,7 @@ def call(partner_id, op, payload, *, body=None, timeout):
         heard = {}
         try:
             st, out, rest, _der = _exchange(host, port, ctx, API + op, payload, body,
-                                            deadline, TRY_EACH, heard)
+                                            deadline, TRY_EACH, heard, proto)
         except ssl.SSLCertVerificationError:
             tried.append("%s answers, but it is not %s" % (a, who))
             continue
@@ -763,6 +836,7 @@ def call(partner_id, op, payload, *, body=None, timeout):
                                      if isinstance(e, OSError) else e.__class__.__name__))
             continue
         heard_device(partner_id, heard.get("device"))
+        heard_protocol(partner_id, heard.get("protocol"))
         if st == 200 and out.get("ok", True) is not False:
             _saw(partner_id, True, a)
             return out, rest
@@ -779,14 +853,19 @@ def _me():
     w = _where()
     with open(syncid.paths()["cert"], encoding="ascii") as fh:
         pem = fh.read()
+    dev = syncid.device()
+    if dev["calls_only"]:
+        # it never listens: it gives no address to be called at (a0.7.1)
+        return {"install": ident["install"], "name": ident["name"], "protocol": protocol(),
+                "cert": pem, "port": 0, "names": [], "device": dev}
     return {"install": ident["install"], "name": ident["name"], "protocol": protocol(),
-            "cert": pem, "port": w["port"], "names": w["names"], "device": syncid.device()}
+            "cert": pem, "port": w["port"], "names": w["names"], "device": dev}
 
 
 def accept(payload, ip):
     """The side that shows the code, answering POST /sync/pair -> (status, doc)."""
     theirs = payload.get("protocol")
-    if theirs != protocol():
+    if not speaks(theirs):
         return 409, {"ok": False, "protocol": protocol(),
                      "error": protocol_said(protocol(), theirs, "the computer typing the code")}
     try:
@@ -827,6 +906,7 @@ def accept(payload, ip):
     _SEEN[install] = (now, True)
     me = _me()
     me.pop("port", None)          # the caller knows it: it is the address it typed
+    me["protocol"] = min(protocol(), int(theirs))   # an older caller hears its own: they speak it
     me["ok"] = True
     return 200, me
 
@@ -840,6 +920,28 @@ def pair_with(address, given_code, fingerprint=None, timeout=15.0):
     me = _me()
     me["code"] = given_code
     deadline = time.monotonic() + timeout
+    st, out, der = _pair_call(host, port, me, deadline, timeout)
+    older = out.get("protocol") if st == 409 and not out.get("ok") else None
+    if speaks(older) and int(older) < protocol():
+        # AN OLDER COMPUTER (a0.7.0) refused the newer protocol before it looked at the code
+        if me["device"]["calls_only"] and int(older) < syncid.SENDS:
+            raise Refused(older_said("The computer at %s" % _addr(host, port), older))
+        me["protocol"] = int(older)                 # spoken in its own, for all that worked
+        st, out, der = _pair_call(host, port, me, deadline, timeout)
+    if fingerprint and not hmac.compare_digest(_fp_der(der or b""), str(fingerprint).lower()):
+        raise Refused("the computer at %s is not the one whose code was scanned" % _addr(host, port))
+    if st != 200 or not out.get("ok"):
+        raise Refused(str(out.get("error") or "the other computer answered %d" % st))
+    theirs = out.get("protocol")
+    if not speaks(theirs):
+        raise Refused(protocol_said(protocol(), theirs, out.get("name") or "the other computer"))
+    if me["device"]["calls_only"] and int(theirs) < syncid.SENDS:
+        raise Refused(older_said(out.get("name") or "the other computer", theirs))
+    return _paired(host, port, out, der)
+
+
+def _pair_call(host, port, me, deadline, timeout):
+    """One POST /sync/pair -> (status, answer, the certificate the handshake showed)."""
     try:
         st, out, _rest, der = _exchange(host, port, _client_context(None), PAIR_PATH, me, None,
                                         deadline, min(TRY_EACH * 2, timeout))
@@ -851,12 +953,11 @@ def pair_with(address, given_code, fingerprint=None, timeout=15.0):
                           "running there" % (_addr(host, port),
                                              "no answer" if isinstance(e, (socket.timeout, TimeoutError))
                                              else getattr(e, "strerror", None) or e.__class__.__name__))
-    if fingerprint and not hmac.compare_digest(_fp_der(der or b""), str(fingerprint).lower()):
-        raise Refused("the computer at %s is not the one whose code was scanned" % _addr(host, port))
-    if st != 200 or not out.get("ok"):
-        raise Refused(str(out.get("error") or "the other computer answered %d" % st))
-    if out.get("protocol") != protocol():
-        raise Refused(protocol_said(protocol(), out.get("protocol"), out.get("name") or "the other computer"))
+    return st, out, der
+
+
+def _paired(host, port, out, der):
+    """The answer of a pairing that worked: the partner pinned and kept."""
     try:
         pder = _pem_der(out.get("cert"))
     except ValueError:
@@ -879,7 +980,8 @@ def pair_with(address, given_code, fingerprint=None, timeout=15.0):
            "paired": now, "last_seen": now, "device": _device(out.get("device"))}
     _keep(rec)
     _SEEN[install] = (now, True)
-    open_door()                   # a partner that cannot reach back syncs one way only
+    if not syncid.calls_only():
+        open_door()               # a partner that cannot reach back syncs one way only
     return next(p for p in partners() if p["id"] == install)
 
 

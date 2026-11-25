@@ -15,15 +15,19 @@ At its first start every install gets:
     or its hardware address, or its name) and the host name, so that a copy of
     the install found on another computer can be told (`copied()`); and
   * what this DEVICE says of itself to its partners: "send only" (never
-    accepts jobs) and "holds little" (leaves things out by default), both
-    false on a computer; a phone's build sets them (`device`, `set_device`).
+    accepts jobs), "holds little" (leaves things out by default) and "calls
+    only" (never listens: partners never call it, it calls them and sends its
+    changes in its own call, a0.7.1), all false on a computer; a phone's build
+    sets them (`device`, `set_device`), and in app mode "calls only" is always
+    true (lib/appmode.py).
 
     config/sync/identity.json   {"format": 1, "install": "9f…", "name": "desk",
                                  "created": 1763900000.0,
                                  "key": {"fingerprint": "sha256 hex of the DER",
                                          "made": 1763900000.0} | null,
                                  "machine": {"id": "sha256 hex", "host": "desk"},
-                                 "device": {"send_only": false, "holds_little": false}}
+                                 "device": {"send_only": false, "holds_little": false,
+                                            "calls_only": false}}
     config/sync/identity.key    the private key, readable by this user only
     config/sync/identity.crt    the certificate
 
@@ -60,12 +64,14 @@ if LIB not in sys.path:
 import storeguard                                              # noqa: E402
 
 FORMAT = 1
-PROTOCOL = 1          # the version of the sync protocol this Parseh speaks (lane A says it at pairing)
+PROTOCOL = 2          # the version of the sync protocol this Parseh speaks (lane A says it at pairing)
+OLDEST = 1            # the oldest it still speaks to (a0.7.0's): everything but the send direction
+SENDS = 2             # the first that knows the send direction (a partner that only calls, a0.7.1)
 MAX_NAME = 60
 _LOCK = threading.RLock()
 MINTER = None
 MACHINE = None        # tests: function() -> (fingerprint, host) in place of this computer's
-DEVICE_FLAGS = ("send_only", "holds_little")
+DEVICE_FLAGS = ("send_only", "holds_little", "calls_only")
 _MACHINE = {}
 
 
@@ -162,17 +168,36 @@ def same_computer():
         _write(doc)
 
 
+def _app_mode():
+    """lib/appmode.py's switch (a0.7.1, lane 1A), read guarded: no module, no app mode."""
+    try:
+        import appmode
+        return bool(appmode.on())
+    except Exception:                                  # noqa: BLE001 -- ImportError, or not set up
+        return False
+
+
 def device():
-    """{"send_only": bool, "holds_little": bool}: what this device says of itself."""
+    """{"send_only", "holds_little", "calls_only"}: what this device says of
+    itself.  In app mode "calls only" is always true, whatever was stored."""
     d = (identity(make=False) or {}).get("device") or {}
-    return {k: bool(d.get(k)) for k in DEVICE_FLAGS}
+    out = {k: bool(d.get(k)) for k in DEVICE_FLAGS}
+    if _app_mode():
+        out["calls_only"] = True
+    return out
+
+
+def calls_only():
+    """This device never listens to its partners: it calls them, and sends in its own call."""
+    return device()["calls_only"]
 
 
 def set_device(**flags):
-    """set_device(send_only=…, holds_little=…) -> device().  A phone's build calls it."""
+    """set_device(send_only=…, holds_little=…, calls_only=…) -> device().  A
+    phone's build calls it; each flag is its own, never inferred from another."""
     for k in flags:
         if k not in DEVICE_FLAGS:
-            raise ValueError("a device says send_only or holds_little")
+            raise ValueError("a device says send_only, holds_little or calls_only")
     with _LOCK:
         doc = identity()
         doc.pop("protocol", None)
