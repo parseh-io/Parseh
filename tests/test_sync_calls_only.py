@@ -61,17 +61,17 @@ class CallsOnly(unittest.TestCase):
         R.install()
         J.forget()
         J.register()
-        self._jobs = (dict(J.RUNNERS), dict(J.CAPS_FORCE), J.INLINE)
+        self._was_jobs = (dict(J.RUNNERS), dict(J.CAPS_FORCE), J.INLINE)
 
     def tearDown(self):
         X.SEND_CUT = None
         J.PUT_CUT = None
         X.CHUNK, J.CHUNK = self._chunk
         J.RUNNERS.clear()
-        J.RUNNERS.update(self._jobs[0])
+        J.RUNNERS.update(self._was_jobs[0])
         J.CAPS_FORCE.clear()
-        J.CAPS_FORCE.update(self._jobs[1])
-        J.INLINE = self._jobs[2]
+        J.CAPS_FORCE.update(self._was_jobs[1])
+        J.INLINE = self._was_jobs[2]
         J.forget()
         X.RULES.clear()
         X.RULES.update(self._rules)
@@ -317,10 +317,13 @@ class CallsOnly(unittest.TestCase):
         n = len(self.w.calls)
         got = self.dsync()
         self.assertEqual(got["sent"]["sent"], [uid], got)
-        self.assertEqual(got["sent"]["blobs"]["bytes"] - len(self.D.read(rel)), 25 * 1024,
-                         "only the 25 KB left were sent again (and the small source)")
+        folder = self.D.p("markdown/library/" + uid[4:])
+        small = [os.path.join(r, f) for r, _, fs in os.walk(folder) for f in fs if f != "big.bin"]
+        self.assertTrue(all(os.path.getsize(f) < 1024 for f in small), small)
+        self.assertEqual(got["sent"]["blobs"]["bytes"] - sum(os.path.getsize(f) for f in small), 25 * 1024,
+                         "only the 25 KB left of the big file were sent again (and the small ones)")
         puts = [c for c in self.w.calls[n:] if c[2] == "sync.put"]
-        self.assertEqual(len(puts), 25 + 1, puts)
+        self.assertEqual(len(puts), 25 + len(small), puts)
         self.assertEqual(self.C.read("markdown/library/" + uid[4:] + "/images/big.bin"), big)
         self.assertEqual(self.units(self.C), self.units(self.D))
         with self.w.on(self.C):

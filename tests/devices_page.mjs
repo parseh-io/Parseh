@@ -263,13 +263,13 @@ try {
   eq(await p.locator('[data-copied] [data-same-computer]').count(), 1, 'or "it is the same computer"');
   has(await p.locator('[data-partner="p-laptop"]').textContent(), 'holds little', 'a partner that holds little says so');
   // a0.7.1 (1D): a device that only calls and has not called lately is "away", in those words
-  const phone = p.locator('[data-partner="p-phone"]');
-  has(await phone.textContent(), 'away: it last called', 'a partner that only calls, silent, is away');
-  has(await phone.textContent(), 'it only calls: it syncs when it calls this computer', 'and says why');
-  assert(!/does not answer|not tried yet/.test(await phone.textContent()), 'never "does not answer"');
-  eq(await phone.locator('[data-sync]').count(), 0, 'no sync button: nothing here calls it');
-  eq(await phone.locator('[data-identical-ask]').count(), 0, 'nor "make identical"');
-  eq(await phone.locator('[data-remove="p-phone"]').count(), 1, 'it can be removed');
+  const callsOnly = p.locator('[data-partner="p-phone"]');
+  has(await callsOnly.textContent(), 'away: it last called', 'a partner that only calls, silent, is away');
+  has(await callsOnly.textContent(), 'it only calls: it syncs when it calls this computer', 'and says why');
+  assert(!/does not answer|not tried yet/.test(await callsOnly.textContent()), 'never "does not answer"');
+  eq(await callsOnly.locator('[data-sync]').count(), 0, 'no sync button: nothing here calls it');
+  eq(await callsOnly.locator('[data-identical-ask]').count(), 0, 'nor "make identical"');
+  eq(await callsOnly.locator('[data-remove="p-phone"]').count(), 1, 'it can be removed');
   const gone = await api('remove', {id: 'p-phone'});
   eq([gone.removed, gone.told], [true, false], 'removed here, never called to be told');
   has(gone.why, 'it learns it at its next call', 'saying when it learns it');
