@@ -273,6 +273,7 @@
     var bar = $('#task'); bar.hidden = false; bar.innerHTML = '<progress></progress>';
     var p = $('progress', bar);
     var target = F.data.deck;
+    if (target === 'new') F.data.newName = $('#new-deck').value.trim();
     var made = Promise.resolve(target);
     if (target === 'new') {
       made = AF.json('/exercises/api/decks', {name: $('#new-deck').value.trim(), lang: exs.target}).then(function (r) {
@@ -303,7 +304,7 @@
       return chain.then(function () {
         p.value = todo.length;
         F.data.result = {kind: 'copied', deck: deck, ok: done.ok.length, dup: done.dup.length, bad: done.bad.length, why: done.why,
-                         name: F.data.deck === 'new' ? $('#new-deck').value : ((deckList || []).filter(function (d) { return d.folder + '/' + d.slug === deck; })[0] || {}).name};
+                         name: F.data.newName || ((deckList || []).filter(function (d) { return d.folder + '/' + d.slug === deck; })[0] || {}).name};
         F.save(); F.st.next();
       });
     }).catch(function (e) { var s = $$(':scope > [data-step]', F.st.el); F.st.go(s.indexOf($('#s-deck'))); AF.refuse($('#s-deck'), e.message); });
