@@ -205,7 +205,7 @@ html[data-form=medium] .dk-steps.dk-one .dk-steps-nav,html[data-form=wide] .dk-s
 .dk-steps-outline li.dk-done::before{content:'\2713';color:var(--dk-accent)}
 /* a big field's tools sit ABOVE it, beside its label: below it they would be under the Next bar with the
    keyboard up on a phone upright */
-.dk-bigfield{display:flex;flex-direction:column;gap:8px}
+.dk-bigfield{display:flex;flex-direction:column;gap:8px;scroll-margin-top:64px}
 .dk-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .dk-tools>label,.dk-tools>.dk-label{flex:1 1 auto;min-width:8em;font-size:14px;color:var(--dk-dim)}
 html[data-form=narrow][data-keyboard=up] .dk-bigfield textarea{max-height:calc(100dvh - 210px)}

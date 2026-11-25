@@ -75,9 +75,9 @@
     if (d.kind === 'book') {
       F.title(d.title || d.slug);
       $('#w-title').innerHTML = AF.esc(d.title || d.slug) + ' <span class="af-badge">a book</span>';
-      var rec = {full: 'in it', linked: 'its times only', text: 'none'}[d.audio] || d.audio;
+      var rec = d.audio === 'full' ? 'in it' : d.audio === 'linked' && d.audio_file ? 'its times only' : 'none';
       $('#facts').innerHTML = fact('Language', d.language_name + ' · glossed in ' + d.gloss_name) +
-        fact('Chapters', String(d.chapters)) + fact('Recording', rec + (d.audio === 'linked' ? ' (a linked bundle)' : '')) +
+        fact('Chapters', String(d.chapters)) + fact('Recording', rec + (d.audio === 'linked' && d.audio_file ? ' (a linked bundle)' : '')) +
         fact('Size', d.size);
       var ln = $('#linked');
       ln.hidden = d.audio !== 'linked' || !d.audio_file;
@@ -171,7 +171,7 @@
     if (r.kind === 'shelf') {
       $('#r-title').textContent = (r.restored || []).length + ' put back';
       say.textContent = (r.kept && r.kept.length ? r.kept.length + ' already here kept as they were. ' : '') +
-        'Their readers are made when each is opened on a computer; on this device their PDFs are not made.';
+        'Their readers were made on this device; their PDFs are not made here.';
       return;
     }
     $('#r-title').textContent = (r.title || F.name) + ' is on your shelf';

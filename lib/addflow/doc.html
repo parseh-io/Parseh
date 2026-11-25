@@ -169,19 +169,19 @@
         if (!t) { s.el.querySelector('#w-title').focus(); return; }
         var md = '---\ntitle: ' + t + '\nlang: ' + s.el.querySelector('#w-lang').value + '\ntarget: ' +
                  s.el.querySelector('#w-target').value + '\n---\n\n# ' + t + '\n\n';
-        create({markdown: md, name: t}, function (meta) { s.close('done'); }, function (why) {
+        create({markdown: md, name: t}, function (meta) { s.close('done'); F.done('/studio/doc/' + encodeURIComponent(meta.id)); }, function (why) {
           var p = s.el.querySelector('.af-error') || s.body.appendChild(Object.assign(document.createElement('p'), {className: 'af-error'}));
           p.textContent = why;
         });
       }}]});
     AF.fillLangs(sh.el.querySelector('#w-target'), 'lang', $('#d-target').value);
     AF.fillLangs(sh.el.querySelector('#w-lang'), 'gloss', 'en');
-    sh.open();
+
   }
   /* POST /studio/api/docs, the header and the name answered where asked -> the document opens */
   function create(b, ok, refuse) {
     AF.json('/studio/api/docs', b).then(function (r) {
-      if (r.status === 201) { if (ok) ok(r.body.meta); return finish(r.body.meta); }
+      if (r.status === 201) { if (ok) return ok(r.body.meta); return finish(r.body.meta); }
       if (r.status === 422 && r.body.header_needed) return refuse('header', r.body);
       if (r.status === 409) return refuse('name', r.body);
       refuse(r.body.error || 'The document could not be made.');
@@ -248,7 +248,7 @@
   }
   $('#see').addEventListener('click', function () {
     var pre = document.createElement('pre'); pre.className = 'af-prompt'; pre.style.whiteSpace = 'pre-wrap'; pre.textContent = prompt || '';
-    K.sheet({title: 'The prompt', content: pre}).open();
+    K.sheet({title: 'The prompt', content: pre});
   });
 
   /* the answer made into a document: Next of "The answer", "Its header", "Its name" */
@@ -266,6 +266,13 @@
       var steps = $$(':scope > [data-step]', F.st.el);
       if (why === 'header') {
         var d = a.defaults || {};
+        // only a subtitle or a note line missing: they may be blank, so nothing is asked
+        if ((a.missing || []).every(function (k) { return k === 'subtitle' || k === 'note'; }) && d.title && !F.data.header) {
+          $('#h-title').value = d.title;
+          AF.fillLangs($('#h-target'), 'lang', d.target).then(function () { return AF.fillLangs($('#h-lang'), 'gloss', d.lang || 'en'); })
+            .then(function () { F.state.need = 'header'; makeFromAnswer(); });
+          return;
+        }
         $('#h-title').value = $('#h-title').value || d.title || '';
         if (d.target) $('#h-target').value = d.target;
         if (d.lang) $('#h-lang').value = d.lang;
@@ -315,12 +322,24 @@
     F.st.refresh();
   }
   var held = {};                                     // the files chosen, kept in this page while it is open
+  function blankOnly(b) {
+    var miss = b.files ? [].concat.apply([], b.files.map(function (x) { return x.missing || []; })) : (b.missing || []);
+    var titled = b.files ? b.files.every(function (x) { return x.defaults && x.defaults.title; }) : !!(b.defaults && b.defaults.title);
+    return miss.length && titled && miss.every(function (k) { return k === 'subtitle' || k === 'note'; });
+  }
   function sendFile(n, extra) {
     var f = F.data.files[n], file = held[n];
     if (!file) { f.state = 'needs'; f.need = 'again'; f.say = 'choose it again'; return Promise.resolve(); }
     extra = extra || {};
     var done = function (r) {
       if (r.status === 201) { f.state = 'added'; f.say = 'added'; f.ids = (r.body.meta ? [r.body.meta.id] : (r.body.made || r.body.docs || []).map(function (m) { return m.id || m; })); }
+      else if (r.status === 422 && !extra.auto && blankOnly(r.body)) {
+        // only a subtitle or a note line missing (they may be blank): answered with what the file says, unasked
+        var auto = {auto: true};
+        if (r.body.files) { auto.headers = {}; r.body.files.forEach(function (x) { auto.headers[x.name] = x.defaults || {}; }); }
+        else auto.header = r.body.defaults || {};
+        return sendFile(n, auto);
+      }
       else if (r.status === 422) { f.state = 'needs'; f.need = 'header'; f.say = 'needs its header'; f.defaults = r.body.defaults || (r.body.files && r.body.files[0]) || {}; f.files = r.body.files; }
       else if (r.status === 409) { var c = (r.body.name_conflicts || [])[0] || {}; f.state = 'needs'; f.need = 'name'; f.say = 'a title taken'; f.conflict = c; }
       else { f.state = 'failed'; f.say = r.body.error || 'could not be added'; }
@@ -359,7 +378,7 @@
       sh.el.querySelector('#fh-title').value = d.title || '';
       AF.fillLangs(sh.el.querySelector('#fh-target'), 'lang', d.target);
       AF.fillLangs(sh.el.querySelector('#fh-lang'), 'gloss', d.lang || 'en');
-      sh.open();
+
     } else if (f.need === 'name') {
       var inc = (f.conflict && (f.conflict.incoming || f.conflict)) || {};
       K.dialog({title: 'A new name for ' + f.name, text: 'Your library has a document with this title already.',

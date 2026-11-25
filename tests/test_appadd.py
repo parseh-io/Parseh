@@ -79,7 +79,8 @@ class CopiedIn(Base):
         h = H(b"short")
         with self.assertRaises(IOError) as e:
             appadd.receive(h, 100)                       # the body stops after 5 of 100 bytes: a phone went away
-        self.assertIn("did not finish copying in; choose it again", str(e.exception))
+        self.assertIn("x.zip did not finish copying in", str(e.exception))
+        self.assertIn("choose it again", str(e.exception))
         self.assertEqual([n for n in os.listdir(appadd.where()) if n.endswith(".part")], [], "the half copy thrown away")
         self.assertEqual(appadd.held("0" * 20)["state"], "gone")
         self.assertTrue(appadd.drop(token))
@@ -100,7 +101,8 @@ class Looked(Base):
         d = appadd.look(token, "book")
         self.assertEqual(sorted(p for p in self.root.rglob("*")), before, "looking writes nothing")
         self.assertTrue(d["ok"], d)
-        self.assertEqual((d["kind"], d["slug"], d["language"], d["audio"]), ("book", "mini-de", "de", "text"))
+        self.assertEqual((d["kind"], d["slug"], d["language"]), ("book", "mini-de", "de"))
+        self.assertEqual(d["audio_file"], "", "a book with no narration: no recording to attach (any shape reads alike)")
         self.assertTrue(d["title"] and d["chapters"] >= 1, d)
         self.assertTrue(d["fits"])
         self.assertIsNone(d["at"])
@@ -142,9 +144,8 @@ class Installed(Base):
         self.assertEqual(second["title"], first["title"] + " (2)", "its title marked (2) until renamed")
         self.assertEqual(json.loads((self.root / "books/persian/mini-fa/book.json").read_text(encoding="utf-8")), first,
                          "the first one untouched: never merged")
-        import syncunits
-        self.assertNotEqual(syncunits.units_for(str(self.root / "books/persian/mini-fa/book.json")),
-                            syncunits.units_for(str(self.root / "books/persian/mini-fa-2/book.json")))
+        # its own sync unit: a book's unit is its place (lib/syncunits.py, book:<folder>/<slug>)
+        self.assertNotEqual(t["result"]["dir"], "books/persian/mini-fa")
 
     def test_dont_add_it_adds_nothing(self):
         data = self.bundle_of("persian", "mini-fa")

@@ -112,7 +112,7 @@
         });
       }}]});
     AF.fillLangs(sh.el.querySelector('#nd-lang'), 'lang', 'en');
-    sh.open();
+
   }
 
   /* a deck's zip: copied in, looked at */
@@ -165,7 +165,12 @@
       F.state.way = 'zip'; F.data.file = {token: given, name: r.body.name, bytes: r.body.bytes}; F.save(); F.st.refresh();
       AF.look(given, 'deck').then(describe);
     });
-    if (from) { F.st.refresh(); if (F.st.index() === 0 || !F.data.doc) { F.data.doc = from; } exercises(); }
+    if (from) {
+      // "Add all exercises" on a document: the flow opens at its exercises (unless a draft has it further on)
+      var steps = AF.$$(':scope > [data-step]', F.st.el), at = steps.indexOf(AF.$('#s-ex'));
+      if (!F.data.doc || F.data.doc !== from) { F.data.doc = from; F.data.picked = null; }
+      if (F.st.index() < at) F.st.go(at); else exercises();
+    }
   });
 
   /* a document's exercises */
@@ -288,16 +293,16 @@
           var x = exs.exercises.filter(function (e) { return e.ordinal === n; })[0] || {};
           return AF.json('/exercises/api/decks/' + deck + '/copy', {doc_id: F.data.doc, ordinal: n, subtype: x.subtype, updated: exs.updated})
             .then(function (r) {
-              if (r.status === 200) done.ok.push(n);
+              if (r.status >= 200 && r.status < 300) done.ok.push(n);
               else if (/already in/.test(r.body.error || '')) done.dup.push(n);
-              else done.bad.push(n);
+              else { done.bad.push(n); done.why = r.body.error || ('refused, ' + r.status); }
               F.save();
             });
         });
       });
       return chain.then(function () {
         p.value = todo.length;
-        F.data.result = {kind: 'copied', deck: deck, ok: done.ok.length, dup: done.dup.length, bad: done.bad.length,
+        F.data.result = {kind: 'copied', deck: deck, ok: done.ok.length, dup: done.dup.length, bad: done.bad.length, why: done.why,
                          name: F.data.deck === 'new' ? $('#new-deck').value : ((deckList || []).filter(function (d) { return d.folder + '/' + d.slug === deck; })[0] || {}).name};
         F.save(); F.st.next();
       });
@@ -309,7 +314,7 @@
     var deck = r.deck && r.deck.folder ? r.deck.folder + '/' + r.deck.slug : r.deck;
     if (r.kind === 'copied') {
       $('#r-title').textContent = r.ok + ' exercise' + (r.ok === 1 ? '' : 's') + ' in ' + (r.name || 'the deck');
-      if (r.dup || r.bad) { say.hidden = false; say.textContent = (r.dup ? r.dup + ' were in it already and were left out. ' : '') + (r.bad ? r.bad + ' could not be copied.' : ''); }
+      if (r.dup || r.bad) { say.hidden = false; say.textContent = (r.dup ? r.dup + ' were in it already and were left out. ' : '') + (r.bad ? r.bad + ' could not be copied: ' + (r.why || '') : ''); }
     } else if (r.kind === 'decks-backup') {
       $('#r-title').textContent = (r.restored || []).length + ' decks put back';
       deck = null;

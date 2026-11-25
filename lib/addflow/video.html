@@ -43,7 +43,7 @@
     <div class="af-say af-warn" id="zip-exists" hidden>
       <b id="zip-exists-what"></b>
       <ul class="af-ways" id="zip-dup" style="margin-top:10px">
-        <li><button type="button" class="af-way" data-v="replace"><span class="ic">&#8634;</span><div><b>Replace it</b><span class="sub">The old one goes to the bin.</span></div></button></li>
+        <li><button type="button" class="af-way" data-v="replace"><span class="ic">&#8634;</span><div><b>Replace it</b><span class="sub">Its text and glosses become this file’s; your notes in it are kept.</span></div></button></li>
         <li><button type="button" class="af-way" data-v="skip"><span class="ic">&#10005;</span><div><b>Don't add it</b><span class="sub">Yours stays as it is.</span></div></button></li>
       </ul>
     </div>
@@ -186,7 +186,7 @@
         var s = sh.el.querySelector('#stray').value.trim(), f = $('#v-tr');
         if (s) { f.value = f.value.split('\n').filter(function (l) { return l.trim() !== s; }).join('\n'); f.dispatchEvent(new Event('input', {bubbles: true})); }
         sh.close('done');
-      }}]}).open();
+      }}]});
   });
   $('#details').addEventListener('click', function () {
     var sh = K.sheet({title: 'Title, level, blurb', content: '<label class="af-field"><span>Title</span><input id="d-title" type="text"></label>' +
@@ -197,7 +197,7 @@
         F.save(); s.close('done');
       }}]});
     ['title', 'level', 'blurb'].forEach(function (k) { sh.el.querySelector('#d-' + k).value = $('#v-' + k).value; });
-    sh.open();
+
   });
 
   /* the film: copied in at once (the owner's decision 6), played here to say whether it plays */

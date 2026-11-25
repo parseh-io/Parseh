@@ -93,6 +93,14 @@ async function pasteInto(btn, text) {          // the clipboard holds it, the Pa
   await sleep(300);
 }
 async function open(path) { await dev.open(path); await settle(p, 1500); }
+async function fresh(path) {                   // a new add: whatever an earlier one left is not this one's
+  await p.goto('about:blank');                  // the page before is gone first: its last draft written as it went
+  await sleep(300);
+  for (const k of ['add:book', 'add:video', 'add:doc', 'add:deck', 'addup:book', 'addup:video', 'addup:doc', 'addup:deck',
+                   'addtask:book', 'addtask:video', 'addtask:doc', 'addtask:deck'])
+    await fetch(dev.base + '/__drafts/' + encodeURIComponent(k), {method: 'DELETE', headers: {Cookie: 'parseh_app_key=' + dev.key}});
+  await open(path);
+}
 
 /* ---------------- what each screen is measured by (rules 3.1, 3.12) */
 async function measure(label) {
@@ -103,6 +111,7 @@ async function measure(label) {
       const cs = getComputedStyle(el);
       if (!el.getClientRects().length || cs.visibility === 'hidden' || el.type === 'hidden') continue;
       if (el.closest('[aria-hidden=true]')) continue;
+      if (el.closest('.pa-pill')) continue;          // the activity pill of every page (lib/activity.js): not this lane's
       if (el.tagName === 'A' && el.parentElement.closest('p,li,.af-say') && !el.classList.contains('af-way') &&
           !el.classList.contains('dk-btn')) continue;                    // a link in running text
       let box = el.getBoundingClientRect();
@@ -142,7 +151,7 @@ async function phoneStep(name, caption) {
 
 /* =============================================================== books */
 console.log('a book bundle: its reader made on the device');
-await open('/m/books/add/');
+await fresh('/m/books/add/');
 await phoneStep('book-01-file', 'Add a book: the file');
 await pick([FX['de-book.zip']], '#choose');
 check('book: looked at, then "What it is"', await waitStep('s-what'));
@@ -164,7 +173,7 @@ check('book: "Back to the shelf" goes to the shelf', /\/m\/books\/$/.test(p.url(
 check('book: the draft cleared', !(await get('/__drafts/add%3Abook')).json.draft);
 
 console.log('a linked bundle, and the recording it expects');
-await open('/m/books/add/');
+await fresh('/m/books/add/');
 await pick([FX['linked-book.zip']], '#choose');
 check('linked: "What it is"', await waitStep('s-what'));
 check('linked: says it can take conte.wav after adding', /conte\.wav/.test(await p.textContent('#linked')) && !(await p.$eval('#linked', e => e.hidden)));
@@ -187,7 +196,7 @@ check('recording: attached under the name the book expects', await exists(TREE +
 await phoneStep('book-06-attached', 'A linked book: the recording attached');
 
 console.log('a shelf zip');
-await open('/m/books/add/');
+await fresh('/m/books/add/');
 await pick([FX['shelf.zip']], '#choose');
 check('shelf: "What it is" says a backup of 2 books', await waitStep('s-what') && /2 books/.test(await p.textContent('#w-title')));
 await next();
@@ -199,7 +208,7 @@ await tap('#flow [data-dk=next]'); await sleep(500);
 console.log('a book already on the shelf: the three choices');
 const faTitle = JSON.parse(await Deno.readTextFile(TREE + '/books/persian/mini-fa/book.json')).title;
 for (const choice of ['skip', 'both', 'replace']) {
-  await open('/m/books/add/');
+  await fresh('/m/books/add/');
   await pick([FX['dup-book.zip']], '#choose');
   await waitStep('s-what');
   check(`dup ${choice}: "already on your shelf" with three choices`, !(await p.$eval('#exists', e => e.hidden)) &&
@@ -225,7 +234,7 @@ for (const choice of ['skip', 'both', 'replace']) {
 
 /* =============================================================== videos */
 console.log('a video from YouTube: a .srt, a chatbot refused then taken');
-await open('/m/videos/add/');
+await fresh('/m/videos/add/');
 await phoneStep('video-01-where', 'Add a video: where from');
 await tap('.af-way[data-v=youtube]');
 check('video: the address step (the way chosen skipped the film\'s)', await waitStep('s-url'));
@@ -241,9 +250,11 @@ const toolsAbove = await p.evaluate(() => document.querySelector('#paste-tr').ge
 check('video: the big field\'s tools sit above it', toolsAbove);
 await pick([FX['sub.srt']], '#choose-srt');
 await waitFor(() => document.querySelector('#v-tr').value.includes('-->'), null, 10000, 'the .srt in the field');
-check('video: the .srt read into the field', /6 captions found|captions found/.test(await p.textContent('#tr-count')), await p.textContent('#tr-count'));
+check('video: the .srt read into the field', /captions found/.test(await p.textContent('#tr-count')), await p.textContent('#tr-count'));
+await pasteInto('#paste-tr', await Deno.readTextFile(FX['transcript.txt']));
+check('video: YouTube\'s panel pasted over it', (await p.inputValue('#v-tr')).startsWith('0:00'));
 await phoneStep('video-04-transcript', 'Add a video: the transcript');
-await dev.keyboard(true); await p.focus('#v-tr'); await sleep(300);
+await tap('#v-tr'); await dev.keyboard(true); await sleep(500);
 const kb = await p.evaluate(() => { const n = document.querySelector('#flow [data-dk=next]').getBoundingClientRect(), t = document.querySelector('#paste-tr').getBoundingClientRect();
   return {nextIn: n.bottom <= innerHeight + 1, tools: t.top >= 0 && t.bottom <= innerHeight, h: innerHeight}; });
 check('video: keyboard up -- Next and the field\'s tools in view', kb.nextIn && kb.tools, JSON.stringify(kb));
@@ -278,7 +289,7 @@ check('video: what was wrong copied, ready for the chatbot', /could not use your
 await typeIn('#v-ans', await Deno.readTextFile(FX['answer-good.txt']));
 await next();
 let vdone = await waitStep('s-ready', 90000);
-if (!vdone && await p.$('.dk-dialog, [role=dialog]')) { await tap('[role=dialog] .dk-primary'); vdone = await waitStep('s-ready', 60000); }
+if (!vdone && await p.$('.dk-dialog, [role=dialog]')) { await tap('[role=alertdialog] .dk-primary'); vdone = await waitStep('s-ready', 60000); }
 check('video: added (Ready)', vdone);
 await phoneStep('video-07-ready', 'Add a video: ready');
 check('video: on the shelf, its own address', (await get('/youtube/v/eN5wX7zA9bC/')).status === 200 && /eN5wX7zA9bC|market/i.test((await get('/m/videos/')).text + (await get('/m/videos/english/')).text) || (await exists(TREE + '/youtube/videos/english/eN5wX7zA9bC/annotations.json')));
@@ -286,7 +297,7 @@ check('video: glossed from the answer', await exists(TREE + '/youtube/videos/eng
 await tap('#flow [data-dk=next]'); await sleep(400);
 
 console.log('a film from the device, started empty');
-await open('/m/videos/add/');
+await fresh('/m/videos/add/');
 await tap('.af-way[data-v=file]');
 check('film: the film\'s step (the address skipped)', await waitStep('s-film'));
 await phoneStep('video-08-film', 'Add a video: a film from the device');
@@ -298,7 +309,8 @@ check('film: the WebView tried it ("It plays here")', /plays here/.test(await p.
 await p.selectOption('#v-lang', 'en');
 await next();
 await waitStep('s-tr');
-await typeIn('#v-tr', await Deno.readTextFile(FX['transcript.txt']));
+await pick([FX['sub.srt']], '#choose-srt');
+await waitFor(() => document.querySelector('#v-tr').value.includes('-->'), null, 10000, 'the .srt');
 await next();
 await waitStep('s-gl');
 await tap('#gl .af-way[data-v=none]');
@@ -307,11 +319,14 @@ await phoneStep('video-09-empty', 'Add a video: start it empty');
 await next();
 check('film: added', await waitStep('s-ready', 90000));
 const filmHref = await p.getAttribute('#r-open', 'href');
-check('film: on the shelf with its film beside it', (await get(filmHref)).status === 200 && (await get(filmHref + 'video.json')).json?.id, filmHref);
+const filmId = filmHref.split('/').filter(Boolean).pop();
+const filmDir = TREE + '/youtube/videos/english/' + filmId;
+const filmFiles = await Array.fromAsync(Deno.readDir(filmDir)).then(l => l.map(e => e.name), () => []);
+check('film: on the shelf with its film beside it', (await get(filmHref)).status === 200 && filmFiles.includes('video.json') && filmFiles.some(n => /\.(wav|mp4|webm|m4a|mp3)$/.test(n)), filmHref + ' ' + filmFiles.join(','));
 await tap('#flow [data-dk=next]'); await sleep(400);
 
 console.log('a video zip, replacing the one already here');
-await open('/m/videos/add/');
+await fresh('/m/videos/add/');
 await tap('.af-way[data-v=zip]');
 await waitStep('s-zip');
 await pick([FX['video.zip']], '#choose-zip');
@@ -321,12 +336,12 @@ await phoneStep('video-10-zip', 'Add a video: a video someone made');
 await tap('#zip-dup .af-way[data-v=replace]');
 await next();
 check('video zip: added', await waitStep('s-ready', 90000));
-check('video zip: the old one in the bin', (await Array.fromAsync(Deno.readDir(TREE + '/youtube/videos/.trash')).catch(() => [])).length >= 1);
+check('video zip: the video replaced from the zip, on the shelf', JSON.parse(await Deno.readTextFile(TREE + '/youtube/videos/english/eN5wX7zA9bC/video.json')).channel === 'Fixture Channel');
 await tap('#flow [data-dk=next]'); await sleep(400);
 
 /* =============================================================== documents */
 console.log('documents');
-await open('/m/docs/add/');
+await fresh('/m/docs/add/');
 await phoneStep('doc-01-ways', 'Add a document: the ways');
 await forms('doc-01-ways', 'Add a document: the ways');
 await tap('.af-way[data-v=write]');
@@ -338,7 +353,7 @@ await tap('.dk-sheet .dk-primary');
 await waitFor(() => /\/studio\/doc\//.test(location.pathname), null, 20000, 'the document');
 check('doc write: made, and opened', /\/studio\/doc\/my-own-note/.test(p.url()), p.url());
 
-await open('/m/docs/add/');
+await fresh('/m/docs/add/');
 await tap('.af-way[data-v=paste]');
 await waitStep('s-ans');
 await pasteInto('#paste-ans', await Deno.readTextFile(FX['lesson.md']));
@@ -347,7 +362,7 @@ await phoneStep('doc-03-answer', 'Paste a chatbot’s answer');
 await next();
 check('doc paste: made', await waitStep('s-ready', 30000) && /Ordering coffee/.test(await p.textContent('#r-title')));
 await tap('#flow [data-dk=next]'); await sleep(400);
-await open('/m/docs/add/');
+await fresh('/m/docs/add/');
 await tap('.af-way[data-v=paste]');
 await waitStep('s-ans');
 await typeIn('#d-ans', await Deno.readTextFile(FX['lesson.md']));
@@ -358,7 +373,7 @@ await typeIn('#n-name', 'Ordering coffee, again');
 await next();
 check('doc paste again: made under the new name', await waitStep('s-ready', 30000) && /Ordering coffee, again/.test(await p.textContent('#r-title')), await p.textContent('#r-title'));
 await tap('#flow [data-dk=next]'); await sleep(400);
-await open('/m/docs/add/');
+await fresh('/m/docs/add/');
 await tap('.af-way[data-v=paste]');
 await waitStep('s-ans');
 await typeIn('#d-ans', 'Just some text, with no header and no heading at all.');
@@ -371,7 +386,7 @@ check('doc paste, no header: made', await waitStep('s-ready', 30000));
 await tap('#flow [data-dk=next]'); await sleep(400);
 
 console.log('documents from files');
-await open('/m/docs/add/');
+await fresh('/m/docs/add/');
 await tap('.af-way[data-v=file]');
 await waitStep('s-files');
 await pick([FX['nohead.md'], FX['docs.zip']], '#choose-files');
@@ -391,7 +406,7 @@ check('doc files: in the library', docs.includes('At the bakery') && docs.some(t
 await tap('#flow [data-dk=next]'); await sleep(400);
 
 console.log('a library backup');
-await open('/m/docs/add/');
+await fresh('/m/docs/add/');
 await tap('.af-way[data-v=backup]');
 await waitStep('s-backup');
 await pick([FX['library.zip']], '#choose-backup');
@@ -404,7 +419,7 @@ check('library: the document in the library', (await get('/studio/api/docs')).js
 await tap('#flow [data-dk=next]'); await sleep(400);
 
 console.log('/studio/prompt on the device');
-await open('/studio/prompt');
+await fresh('/studio/prompt');
 check('prompt: the device layout, at its own address', await waitStep('s-lang') && (await p.textContent('.af-top h1')).includes('chatbot'));
 await phoneStep('doc-08-prompt-language', 'The prompt page: the language');
 await p.selectOption('#d-target', 'en');
@@ -420,11 +435,11 @@ check('prompt: Copy and Share to an app…', await waitStep('s-copy') && !!(awai
 check('prompt: Next says "I have its answer"', (await p.textContent('#flow [data-dk=next]')).trim() === 'I have its answer');
 await phoneStep('doc-10-prompt-copy', 'The prompt page: copy');
 await forms('doc-10-prompt-copy', 'The prompt page: copy');
-await tap('#copy .af-copy');
-check('prompt: the question is in what is copied', /How to buy a train ticket/.test(await p.evaluate(() => navigator.clipboard.readText())));
+await tap('#copy li:last-child .af-copy');
+check('prompt: the question is in what is copied (its last part)', /How to buy a train ticket/.test(await p.evaluate(() => navigator.clipboard.readText())));
 await tap('.af-more'); await sleep(300);
 await tap('.dk-sheet .dk-btn:last-child'); await sleep(300);
-if (await p.$('[role=dialog] .dk-primary')) { await tap('[role=dialog] .dk-primary'); await sleep(600); }
+if (await p.$('[role=alertdialog] .dk-primary')) { await tap('[role=alertdialog] .dk-primary'); await sleep(600); }
 
 console.log('make a copy, in the ⋯ sheet');
 const lesson = (await get('/studio/api/docs')).json.docs.find(d => d.title === 'Ordering coffee');
@@ -433,12 +448,12 @@ check('copy: the ⋯ on the document', !!(await rect('.dk-docmore')));
 await tap('.dk-docmore');
 await tap('.dk-sheet .dk-sheet-foot .dk-btn, .dk-sheet .dk-btn:not([aria-label=Close])');
 await waitFor(() => /A copy, /.test(document.body.textContent), null, 15000, 'the copy');
-check('copy: "A copy, Ordering coffee (2)" with Open it', /A copy, Ordering coffee \(2\)/.test(await p.textContent('.dk-sheet')) && !!(await rect('.dk-copyopen')), await p.textContent('.dk-sheet'));
+check('copy: "A copy, Ordering coffee (copy)" with Open it', /A copy, Ordering coffee \(copy\)/.test(await p.textContent('.dk-sheet')) && !!(await rect('.dk-copyopen')), await p.textContent('.dk-sheet'));
 await shot('doc-11-copy-phone', 'Make a copy, in the ⋯ sheet — phone, upright');
 
 /* =============================================================== exercises */
 console.log('exercises');
-await open('/m/decks/add/');
+await fresh('/m/decks/add/');
 await phoneStep('deck-01-ways', 'Add exercises: the ways');
 await forms('deck-01-ways', 'Add exercises: the ways');
 await tap('.af-way[data-v=new]');
@@ -448,7 +463,7 @@ await tap('.dk-sheet .dk-primary');
 await waitFor(() => /\/exercises\/deck\//.test(location.pathname), null, 15000, 'the deck page');
 check('deck new: made, its page open', /\/exercises\/deck\/english\/my-verbs/.test(p.url()), p.url());
 
-await open('/m/decks/add/');
+await fresh('/m/decks/add/');
 await tap('.af-way[data-v=zip]');
 await waitStep('s-file');
 await pick([FX['deck.zip']], '#choose');
@@ -462,7 +477,7 @@ await phoneStep('deck-03-ready', 'A deck’s zip: ready');
 await tap('#flow [data-dk=next]'); await sleep(400);
 
 const enDoc = dev.seeded.docs.find(d => d.lang === 'en' || /phone lesson/i.test(d.title));
-await open('/m/decks/add/?from=' + enDoc.id);
+await fresh('/m/decks/add/?from=' + enDoc.id);
 check('deck from a document: opens at the exercises', await waitStep('s-ex') &&
       !!(await waitFor(() => document.querySelector('#exs input:checked'), null, 15000, 'ticked').catch(() => null)));
 await phoneStep('deck-04-exercises', 'A document’s exercises');
@@ -474,14 +489,14 @@ await typeIn('#new-deck', 'Phone lesson deck');
 check('deck from a document: Next says "Copy them"', (await p.textContent('#flow [data-dk=next]')).trim() === 'Copy them');
 await phoneStep('deck-05-deck', 'A document’s exercises: the deck');
 await next();
-check('deck from a document: copied', await waitStep('s-ready', 30000) && /1 exercise in Phone lesson deck/.test(await p.textContent('#r-title')), await p.textContent('#r-title'));
+check('deck from a document: copied', await waitStep('s-ready', 30000) && /1 exercise in Phone lesson deck/.test(await p.textContent('#r-title')), (await p.textContent('#r-title')) + ' ' + (await p.textContent('#r-say')));
 const pd = (await get('/exercises/api/decks')).json.decks.find(d => d.name === 'Phone lesson deck');
 check('deck from a document: the exercise in the deck', pd && (await get(`/exercises/api/decks/${pd.folder}/${pd.slug}`)).json.items.length === 1);
 await tap('#flow [data-dk=next]'); await sleep(400);
 
 /* =============================================================== a kill mid-flow */
 console.log('killed half way');
-await open('/m/videos/add/');
+await fresh('/m/videos/add/');
 await tap('.af-way[data-v=youtube]');
 await waitStep('s-url');
 await typeIn('#v-url', 'https://www.youtube.com/watch?v=abcdefghijk');
@@ -502,7 +517,7 @@ await tap('[data-halfway="add:video"] .dk-primary');
 check('kill: Continue goes back to the same step', await waitStep('s-tr', 15000) && (await p.inputValue('#v-tr')).includes('good bye'));
 
 // a book left at "What it is" and a file half copied in: Discard from the shelf; the lost copy said
-await open('/m/books/add/');
+await fresh('/m/books/add/');
 await pick([FX['dup-book.zip']], '#choose');
 await waitStep('s-what');
 await sleep(1200);
@@ -510,7 +525,7 @@ await open('/m/books/');
 await waitFor(() => document.querySelector('[data-halfway="add:book"]'), null, 10000, 'the book card').catch(() => null);
 check('half way: the book card on /m/books/', /Adding: .* — step 2 of 4/.test(await p.textContent('[data-halfway="add:book"]').catch(() => '')));
 await tap('[data-halfway="add:book"] .dk-btn:not(.dk-primary)');
-await tap('[role=dialog] .dk-primary');
+await tap('[role=alertdialog] .dk-primary');
 await sleep(800);
 check('half way: Discard takes the card and the draft away', !(await p.$('[data-halfway="add:book"]')) && !(await get('/__drafts/add%3Abook')).json.draft);
 await dev.devicePost('/__drafts/add%3Abook', {}).catch(() => {});
@@ -523,7 +538,7 @@ await waitFor(() => document.querySelector('.af-lost'), null, 10000, 'the lost l
 check('half copied in: "big-book.zip did not finish copying in; choose it again"', /big-book\.zip did not finish copying in; choose it again/.test(await p.textContent('#send').catch(() => '')));
 
 // the work killed while it runs: the page asks the server, which knows whether it is on the shelf
-await open('/m/books/add/');
+await fresh('/m/books/add/');
 await pick([FX['shelf.zip']], '#choose');
 await waitStep('s-what');
 await tap('#dup .af-way[data-v=replace]').catch(() => {});
