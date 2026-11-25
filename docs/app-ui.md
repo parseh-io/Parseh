@@ -451,34 +451,36 @@ the launcher opens.
 
 ---
 
-## 5. Questions for the owner
+## 5. Decided with the owner (2026-11-25)
+
+All ten were put to the owner with the recommendation below; he took every recommendation. They are rules now.
 
 1. **The forms by width and height.** A page decides its form by the window's width and height (under 500 px high
    = phone sideways; under 600 px wide = phone upright; 600–959 = tablet upright; 960 and more = tablet sideways),
-   never by mouse or touch. *Recommended: yes.*
+   never by mouse or touch. *Decided: yes.*
 2. **The keyboard does not change the form.** A tablet sideways with its keyboard up stays a tablet sideways (440 px
-   high), with the keyboard as its own state. *Recommended: yes*, or every keyboard would turn a tablet into a
+   high), with the keyboard as its own state. *Decided: yes*, or every keyboard would turn a tablet into a
    phone in the middle of an edit.
 3. **Editing on a phone sideways.** Offered everywhere, with the keyboard up showing only the field and its bar;
-   never "turn your phone". *Recommended: yes* (a turn must lose nothing anyway). The video's own case is 3E's.
+   never "turn your phone". *Decided: yes* (a turn must lose nothing anyway). The video's own case is 3E's.
 4. **Side sheets on the right**, also in a Persian or Arabic book, since the interface around it is in the
-   interface language. *Recommended: yes.* (The other way: on the left whenever the interface language is right to
+   interface language. *Decided: yes.* (The other way: on the left whenever the interface language is right to
    left.)
 5. **A tablet's shelves: more columns, not two panes.** Three columns on a tablet sideways, two upright. Two panes
    only where there is a list and an item worked on together (Settings, a deck and its exercise, the editor, the
-   video and its editing). *Recommended: yes.*
+   video and its editing). *Decided: yes.*
 6. **The hardware-keyboard shortcuts.** A small set: Escape = back; Ctrl+S = save; Ctrl+Enter = save and close a
    sheet; in the reader and the player, Space = play/pause, ← and → = 10 s; in studying, Space = show the answer
    and 1–4 = the grades; `/` = the filter on a list. The computer's other letter keys (`E` and the rest) stay off.
-   *Recommended: this set.*
+   *Decided: this set.*
 7. **One size for every target: 48 px**, no smaller exceptions for dense lists (the contents, the chips), only
-   links inside running text exempt. *Recommended: yes*; the contents gets taller rows rather than smaller ones.
+   links inside running text exempt. *Decided: yes*; the contents gets taller rows rather than smaller ones.
 8. **Touch words in the app mode.** Every hint says "tap" and "hold"; a keyboard hint ("press L") shows only when a
-   hardware keyboard has been used. *Recommended: yes.*
+   hardware keyboard has been used. *Decided: yes.*
 9. **Font scale and zoom together.** Parseh's zoom stacks on Android's font scale, with no cap; the pages must hold
-   at both set to 200 %. *Recommended: stack, no cap*, tested at that extreme.
+   at both set to 200 %. *Decided: stack, no cap*, tested at that extreme.
 10. **The two drags of the player** (the grip under the video, the handle between the panes) get buttons: a video
-    *smaller* / *larger* in the ⚙ sheet or beside the grip. *Recommended: yes*, keeping the drag for those who
+    *smaller* / *larger* in the ⚙ sheet or beside the grip. *Decided: yes*, keeping the drag for those who
     like it.
 
 ---

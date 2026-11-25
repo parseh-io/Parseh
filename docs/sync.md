@@ -1702,28 +1702,31 @@ Where today's code is wrong (1–4, 15, 16 and 19: today the missing film is a
 `put` that deletes the film on the computer), each test is first shown failing
 on it.
 
-### Open questions for the owner
+### Decided with the owner (2026-11-25)
 
-1. **Are a deck's recordings and a document's recordings heavy?** Recommended:
+All six were put to the owner with the recommendation below; he took every
+recommendation. 4A builds them as written.
+
+1. **Are a deck's recordings and a document's recordings heavy?** Decided:
    a deck's never (exercises are studied offline one after another, and the
    recordings are seconds long); a document's and a note's yes, as in
    `offline.py`.
 2. **On a device, do books, videos and documents arrive without their heavy
-   files by default?** Recommended: yes for all three kinds, since films and
+   files by default?** Decided: yes for all three kinds, since films and
    narrations are what fill a phone, with "keep its recordings on this device"
    per book or video and the kinds switchable in Settings.
 3. **May something made on the device be removed once a computer holds it?**
-   "Kept whole, always", read strictly, forbids it. Recommended: yes, *Remove*
+   "Kept whole, always", read strictly, forbids it. Decided: yes, *Remove*
    is allowed when a partner holds that exact version; only freeing its heavy
    files stays forbidden.
-4. **Remove while the computer is away: trust its last sync?** Recommended:
+4. **Remove while the computer is away: trust its last sync?** Decided:
    yes, saying "as of its sync <when>", with a sync first whenever the computer
    is reachable.
-5. **A backup made on a device that lacks recordings.** Recommended: say what
+5. **A backup made on a device that lacks recordings.** Decided: say what
    is missing and its size, and save without it. No "fetch everything first",
    since a phone may not have the room.
 6. **A recording the person fetched, then changed on the computer: fetched
    again in its new version in the same sync, whatever the network?**
-   Recommended: yes when the background-sync choice allows the network in use,
+   Decided: yes when the background-sync choice allows the network in use,
    otherwise at the next sync on Wi-Fi.
 <!-- end a0.7.1, lane 2D -->
