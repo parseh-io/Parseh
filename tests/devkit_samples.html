@@ -39,6 +39,8 @@
   .preview p{margin:0 0 10px}
   #log{font:13px/1.4 ui-monospace,monospace;color:var(--dim);min-height:1.4em}
   @media (min-width:960px){ .grid{display:grid;grid-template-columns:1fr 1fr;gap:0 16px} }
+.kit-f{display:block;margin:0 0 10px}.kit-f span{display:block;font-size:14px}.kit-pv{padding:8px;font-size:22px}
+#slots{display:flex;flex-direction:column;gap:10px;margin-top:10px}
 </style>
 </head>
 <body>
@@ -137,6 +139,16 @@ The weather is fine today.</textarea>
     <div id="task"></div>
   </section>
   </div>
+  <section id="s-3c">
+    <h2>The form's pieces (3C) <span class="fa" lang="fa" dir="rtl">فرم</span></h2>
+    <p class="note">A full sheet with Preview in its head and a preview above the fields on a tablet upright; a recorder;
+      a picture slot and a recording slot (copied into the page only).</p>
+    <div class="dk-row">
+      <button type="button" class="dk-btn dk-primary" id="open-full">Open the big sheet</button>
+      <button type="button" class="dk-btn" id="open-rec">Record</button>
+    </div>
+    <div id="slots"></div>
+  </section>
 </main>
 <script>
 (function () {
@@ -173,7 +185,9 @@ The weather is fine today.</textarea>
   // select
   kit.select = K.select($('#decks'), {button: $('#select-btn'),
     actions: [{label: 'Move', run: function (items) { log('move ' + items.length); }},
-              {label: 'Delete', primary: true, run: function (items) { log('delete ' + items.length); }}]});
+              {label: 'Delete', primary: true, run: function (items) { log('delete ' + items.length); }}],
+    // 3C: the bar's More, with the range Shift-click gives on a computer
+    range: true, more: [{label: 'Copy to another deck…', run: function (items) { log('copy ' + items.length); }}]});
 
   // steps, with the step reached kept as a draft
   kit.steps = K.steps($('#steps'), {draft: 'kit:steps', onDone: function () { log('steps: done'); kit.steps.go(0); }});
@@ -242,6 +256,33 @@ The weather is fine today.</textarea>
         body: JSON.stringify({value: {started: j.now}})});
     }).then(function () { kit.progress.track('kit:task-state'); });
   });
+
+  // 3C: the big sheet -- fields and a preview as two panes: swapped by the head's Preview on a phone, the preview
+  // above on a tablet upright (stacked), beside on a tablet sideways
+  $('#open-full').addEventListener('click', function () {
+    var box = document.createElement('div');
+    box.className = 'kit-fullpanes';
+    var fields = '';
+    ['Word', 'Reading', 'Meaning', 'Example', 'Notes', 'Source'].forEach(function (n, i) {
+      fields += '<label class="kit-f"><span>' + n + '</span><textarea class="dk-field" id="ff-' + i + '" rows="2" dir="auto"></textarea></label>';
+    });
+    box.innerHTML = '<div data-pane="a">' + fields + '</div><div data-pane="b"><div data-pane-title>Preview</div>' +
+      '<div class="kit-pv"><p class="fa" lang="fa" dir="rtl">خانه</p><p>house</p></div></div>';
+    var sh = kit.full = K.sheet({title: 'New: Vocabulary flashcard', size: 'full', content: box,
+      head: [{label: 'Preview', id: 'full-preview', cls: 'kit-pvbtn', run: function (s, b) {
+        var on = kit.fullPanes.shown() !== 'b'; kit.fullPanes.show(on ? 'b' : 'a'); b.setAttribute('aria-pressed', String(on)); }}],
+      actions: [{label: 'Add to deck', primary: true, run: function (s) { s.close('saved'); }}]});
+    kit.fullPanes = K.panes(box, {labels: ['Fields', 'Preview'], stacked: true, tabs: false});
+    kit.fullBar = K.keybar(box.querySelectorAll('textarea'), {buttons: [{label: '∑', text: '[x]{math}'}]});
+  });
+  $('#open-rec').addEventListener('click', function () {
+    K.record({title: 'Record a word', key: 'kit'}).then(function (f) { kit.recorded = f ? {name: f.name, type: f.type, size: f.size} : null; log('recorded: ' + (f ? f.name : 'nothing')); });
+  });
+  function fakeUpload(file) { return Promise.resolve({path: (/^audio/.test(file.type) || /\.(webm|m4a|ogg|mp3|wav)$/.test(file.name) ? 'audio/' : 'images/') + file.name, url: URL.createObjectURL(file)}); }
+  kit.slotImage = K.slot('image', {label: 'Picture on the front', upload: fakeUpload,
+    pictogram: function () { return Promise.resolve({path: 'images/arasaac-2349.png', url: ''}); }, onChange: function (p) { log('picture: ' + p); }});
+  kit.slotAudio = K.slot('audio', {label: 'Recording on the back', upload: fakeUpload, key: 'kit-slot', onChange: function (p) { log('recording: ' + p); }});
+  $('#slots').appendChild(kit.slotImage.el); $('#slots').appendChild(kit.slotAudio.el);
 
   // the page's own words stay in view across a turn
   kit.anchor = K.anchor(document.scrollingElement);

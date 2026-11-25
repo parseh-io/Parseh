@@ -203,7 +203,9 @@ export async function startDevice(opts = {}) {
   // the browser
   dev.ownBrowser = !o.browser;
   dev.browser = o.browser || await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'),
-    headless: o.headless, args: o.headless ? [] : ['--window-position=40,40'],
+    // a fake microphone (3C's recorder: the whole path, MediaRecorder and all, without a real one); the
+    // permission itself is the suite's to grant (context.grantPermissions(['microphone'])) or to refuse
+    headless: o.headless, args: ['--use-fake-device-for-media-stream'].concat(o.headless ? [] : ['--window-position=40,40']),
     // the launcher stops everything itself on Ctrl-C (Playwright's own handler would exit at once, leaving the servers)
     handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false});
   const bridge = await Deno.readTextFile(ROOT + '/tests/app_bridge.js');

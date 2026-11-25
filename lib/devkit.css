@@ -82,7 +82,9 @@ html[data-form=wide] .dk-scrim.dk-for-sheet{display:none}
 html[data-form=narrow] .dk-sheet{left:0;right:0;bottom:0;max-height:86vh;max-height:86dvh;
   border-radius:16px 16px 0 0;transform:translateY(100%)}
 html[data-form=narrow] .dk-sheet.dk-in{transform:translateY(var(--dk-drag,0px))}
-html[data-form=narrow][data-keyboard=up] .dk-sheet{bottom:var(--dk-kb);max-height:calc(100dvh - var(--dk-kb))}
+/* the keyboard: only the share of it that lies OVER the window (--dk-kb-over); what the window already lost to it
+   is not taken off a second time (3C, kit item 1) */
+html[data-form=narrow][data-keyboard=up] .dk-sheet{bottom:var(--dk-kb-over,0px);max-height:calc(100dvh - var(--dk-kb-over,0px))}
 /* everywhere else: at the right, the whole height */
 html:not([data-form=narrow]) .dk-sheet{top:0;bottom:0;right:0;width:var(--dk-side);max-width:100vw;
   padding-top:var(--dk-safe-t);padding-right:var(--dk-safe-r);transform:translateX(100%)}
@@ -215,3 +217,63 @@ html[data-form=short][data-keyboard=up] .dk-bigfield .dk-tools{display:none}
   background:var(--dk-bg)}
 .dk-halfway-what{font-weight:600;margin-bottom:8px;overflow-wrap:anywhere}
 .dk-halfway-row{display:flex;gap:var(--dk-gap);flex-wrap:wrap}
+
+/* ---------------- 3C: the kit's additions (docs/app-ui.md, "What the kit must add") */
+/* 1. THE FULL SHEET: the whole window on narrow, short and medium; a large side sheet on wide (decision 1), a strip
+   of the page still showing at the left.  With the keyboard up it spans the window that is left, top to bottom. */
+html[data-form] .dk-sheet.dk-full{top:0;left:0;right:0;bottom:var(--dk-kb-over,0px);width:auto;max-width:none;max-height:none;
+  border-radius:0;padding-top:var(--dk-safe-t)}
+html[data-form=narrow] .dk-sheet.dk-full{transform:translateY(100%)}
+html[data-form=narrow] .dk-sheet.dk-full.dk-in{transform:none}
+html[data-form=narrow][data-keyboard=up] .dk-sheet.dk-full{max-height:none}
+html[data-form=narrow] .dk-sheet.dk-full .dk-grip{display:none}
+html[data-form=wide] .dk-sheet.dk-full{left:auto;width:min(1140px,90vw);border-radius:16px 0 0 16px}
+.dk-scrim.dk-for-full{display:block}
+/* with the keyboard up: the field and the bar above the keyboard -- the foot folds on a phone, the head too sideways */
+html[data-form=narrow][data-keyboard=up] .dk-sheet.dk-full .dk-sheet-foot{display:none}
+html[data-keyboard=up] .dk-sheet .dk-sheet-body{padding-bottom:72px}
+/* 2. A BUTTON IN THE HEAD, beside the × */
+.dk-headbtn{flex:none}
+.dk-headbtn[aria-pressed=true]{background:var(--dk-accent);border-color:var(--dk-accent);color:var(--dk-accent-fg)}
+/* 3. STACKED PANES on medium: b above a, a third of the height at most, scrolling on its own; folded to its title
+   while the keyboard is up (a tap unfolds it) */
+.dk-panes .dk-panes-tabs.dk-notabs{display:none}
+.dk-panes.dk-stacked .dk-panes-tabs,.dk-panes.dk-stacked .dk-divider{display:none}
+.dk-panes.dk-stacked .dk-panes-row{flex-direction:column}
+.dk-panes.dk-stacked .dk-panes-row>[data-pane]{flex:1 1 auto}
+.dk-panes.dk-stacked .dk-panes-row>[data-pane=b]{order:-1;flex:0 0 auto;max-height:33vh;max-height:33dvh;overflow:auto;
+  border-bottom:1px solid var(--dk-rule);position:sticky;top:0;z-index:2;background:var(--dk-bg)}
+html[data-keyboard=up] .dk-panes.dk-stacked .dk-panes-row>[data-pane=b]:not(.dk-unfold){max-height:var(--dk-target);overflow:hidden}
+[data-pane-title]{min-height:var(--dk-target);display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer}
+/* 4. THE SELECT BAR'S MORE, and a menu of rows in a sheet */
+.dk-menu{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.dk-menu .dk-btn{width:100%;justify-content:flex-start;text-align:start;flex-direction:column;align-items:flex-start;
+  padding:8px 14px;border-color:transparent}
+.dk-menu .dk-btn small{font-size:13px;color:var(--dk-dim);font-weight:400}
+.dk-menu .dk-btn.dk-danger,.dk-btn.dk-danger{color:#b3261e}
+/* 5. THE RECORDER */
+.dk-rec{display:flex;flex-direction:column;align-items:center;gap:14px;padding:8px 0;text-align:center}
+.dk-rec [hidden]{display:none!important}
+.dk-rec-time{font-size:32px;font-variant-numeric:tabular-nums}
+.dk-rec-meter{width:min(320px,80%);height:10px;border-radius:5px;background:var(--dk-rule);overflow:hidden}
+.dk-rec-meter span{display:block;height:100%;width:0;background:var(--dk-accent);transition:width .08s}
+.dk-btn.dk-rec-big{min-width:96px;min-height:96px;border-radius:48px;font-size:18px;padding:0 22px}
+.dk-rec-audio{width:min(360px,100%)}
+.dk-rec-line,.dk-rec-note{margin:0;color:var(--dk-dim);font-size:14px}
+.dk-sheet[data-rec] .dk-sheet-foot [hidden]{display:none}
+/* 6. A MEDIA SLOT */
+.dk-slot{border:1px dashed var(--dk-rule);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:6px}
+.dk-slot[data-state=filled]{border-style:solid}
+.dk-slot-label{font-size:14px;color:var(--dk-dim)}
+.dk-slot-row{display:flex;flex-wrap:wrap;gap:var(--dk-gap);align-items:center}
+.dk-slot-thumb{width:72px;height:72px;object-fit:contain;border-radius:8px;background:var(--dk-page)}
+.dk-slot-path{flex:1 1 8em;min-width:0;font-size:12px;color:var(--dk-dim);overflow-wrap:anywhere}
+.dk-slot-say{margin:0;font-size:13px;color:var(--dk-dim)}
+.dk-slot-say:empty{display:none}
+/* two panes inside a sheet: the body is theirs, each pane scrolls on its own (the field kept in view in its pane) */
+.dk-sheet .dk-sheet-body:has(> .dk-panes){display:flex;flex-direction:column;overflow:hidden;padding:0}
+.dk-sheet .dk-sheet-body>.dk-panes{flex:1 1 auto;min-height:0}
+.dk-sheet .dk-sheet-body>.dk-panes>.dk-panes-row>[data-pane]{padding:12px 16px}
+.dk-sheet .dk-sheet-body>.dk-panes.dk-stacked>.dk-panes-row>[data-pane=a]{flex:1 1 0;min-height:0;overflow:auto}
+.dk-sheet .dk-sheet-body>.dk-panes.dk-stacked>.dk-panes-row>[data-pane=b]{position:static;padding-top:4px}
+html[data-keyboard=up] .dk-sheet .dk-sheet-body>.dk-panes [data-pane=a]{padding-bottom:72px}

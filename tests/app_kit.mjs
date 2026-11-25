@@ -526,6 +526,205 @@ async function broken() {
   }
 }
 
+
+/* ======================= 3C's additions (docs/app-ui.md, "What the kit must add"), in the five forms ======================= */
+const PNG = new URL('../lib/icons/apple-touch-icon.png', import.meta.url).pathname;
+async function fullSheet(p, form, tag = '') {
+  await bring(p, '#s-3c', 0.1);
+  await tap(p, '#open-full');
+  await p.waitForSelector('.dk-sheet.dk-full.dk-in', {timeout: 5000});
+  await sleep(350);
+  const r = await p.evaluate(() => { const s = document.querySelector('.dk-sheet.dk-full.dk-in').getBoundingClientRect();
+    return {l: s.left, r: s.right, t: s.top, b: s.bottom, w: innerWidth, h: innerHeight}; });
+  let ok;
+  if (EXPECT[form] === 'wide') ok = Math.abs(r.r - r.w) < 1 && r.t < 1 && Math.abs(r.b - r.h) < 2 && r.l > 0 && Math.abs((r.r - r.l) - Math.min(1140, r.w * 0.9)) < 2;
+  else ok = r.l < 1 && r.t < 1 && Math.abs(r.r - r.w) < 1 && Math.abs(r.b - r.h) < 2;
+  check(`${tag}${form}: the big sheet is ${EXPECT[form] === 'wide' ? 'a large side sheet (nine tenths)' : 'the whole window'}`, ok, JSON.stringify(r));
+  return r;
+}
+async function fieldInSheet(p) {
+  return await p.evaluate(() => {
+    const s = document.querySelector('.dk-sheet.dk-full.dk-in'), f = document.activeElement;
+    const sr = s.getBoundingClientRect(), fr = f.getBoundingClientRect();
+    const bar = [...document.querySelectorAll('.dk-keybar')].find(k => !k.hidden);
+    const barTop = bar ? bar.getBoundingClientRect().top : innerHeight;
+    return {sTop: sr.top, sBottom: sr.bottom, sH: sr.height, h: innerHeight, fTop: fr.top, fBottom: fr.bottom, barTop, id: f.id,
+            kb: document.documentElement.getAttribute('data-keyboard')};
+  });
+}
+async function additions(form) {
+  console.log('\n3C additions, ' + FORMS[form].label);
+  await clearDrafts();
+  const p = dev.page = await dev.newPage(form);
+  dev.form = form;
+  await p.context().grantPermissions(['microphone'], {origin: dev.base});
+  try {
+    await openKit(p);
+    // 1, 2, 3: the big sheet, the head button, stacked panes
+    await fullSheet(p, form);
+    const inSheet = await p.evaluate(smallTargets('.dk-sheet.dk-in'));
+    check(`${form}: every tap area in the big sheet at least 48 px`, inSheet.length === 0, inSheet.join(', '));
+    const pv = await p.evaluate(() => { const a = document.querySelector('.kit-fullpanes [data-pane=a]').getBoundingClientRect(),
+      b = document.querySelector('.kit-fullpanes [data-pane=b]').getBoundingClientRect();
+      return {a: {t: a.top, b: a.bottom, l: a.left, r: a.right, h: a.height}, b: {t: b.top, b: b.bottom, l: b.left, r: b.right, h: b.height},
+              h: innerHeight, stacked: __kit.fullPanes.stacked(), two: __kit.fullPanes.two(),
+              btn: !!document.querySelector('#full-preview').getClientRects().length}; });
+    if (EXPECT[form] === 'medium')
+      check(`${form}: the preview stands above the fields, a third of the height at most`, pv.stacked && pv.b.b <= pv.a.t + 1 && pv.b.h <= pv.h / 3 + 2 && pv.b.h > 40, JSON.stringify(pv));
+    else if (EXPECT[form] === 'wide')
+      check(`${form}: the preview beside the fields`, pv.two && pv.a.r <= pv.b.l && pv.b.h > 200, JSON.stringify(pv));
+    else {
+      check(`${form}: one of fields and preview at a time`, !pv.stacked && !pv.two && pv.b.h === 0, JSON.stringify(pv));
+      await tap(p, '#full-preview');
+      await sleep(250);
+      check(`${form}: Preview in the head swaps the fields for the preview`, (await p.evaluate(() => __kit.fullPanes.shown())) === 'b' &&
+            await p.evaluate(() => document.querySelector('#full-preview').getAttribute('aria-pressed') === 'true'));
+      await dev.back(); await sleep(300);
+      check(`${form}: back from the preview returns to the fields, the sheet still open`,
+            (await p.evaluate(() => __kit.fullPanes.shown())) === 'a' && !!(await p.$('.dk-sheet.dk-full.dk-in')));
+      await p.evaluate(() => document.querySelector('#full-preview').setAttribute('aria-pressed', 'false'));
+    }
+    // 1 + 7: the keyboard up on the last field: the sheet spans the window that is left, the field in view in it
+    await p.evaluate(() => { const a = document.querySelector('.kit-fullpanes [data-pane=a]'); a.scrollTop = 0; });
+    const last = await p.evaluate(() => { const f = document.querySelector('#ff-5'); f.scrollIntoView({block: 'nearest'}); return true; });
+    await tap(p, '#ff-5');
+    await p.evaluate(() => { document.querySelector('.kit-fullpanes [data-pane=a]').scrollTop = 0; });
+    await dev.keyboard(true); await sleep(600);
+    const k = await fieldInSheet(p);
+    const fullOk = check(`${form}: with the keyboard up the big sheet spans the window that is left (not counted twice)`,
+      k.kb === 'up' && k.sTop < 1 && Math.abs(k.sBottom - k.h) < 2 && k.sH > k.h * 0.9, JSON.stringify(k));
+    const viewOk = check(`${form}: the focused field is kept in view inside the sheet, above the bar`,
+      // a field taller than the room left (a phone sideways): its top -- the caret's line -- is what is brought in
+      k.id === 'ff-5' && k.fTop >= k.sTop - 1 && (k.fBottom <= k.barTop + 1 || (k.fTop <= k.barTop - 40 && k.fBottom - k.fTop > k.barTop - k.sTop - 40)),
+      JSON.stringify(k));
+    if (EXPECT[form] === 'medium') {
+      const bh = await p.evaluate(() => document.querySelector('.kit-fullpanes [data-pane=b]').getBoundingClientRect().height);
+      check(`${form}: the preview folds to its title while typing`, bh <= 49, String(bh));
+    }
+    await dev.keyboard(false); await sleep(400);
+    await dev.back(); await sleep(400);
+    check(`${form}: back closes the big sheet`, !(await p.$('.dk-sheet.dk-full')));
+    // 4: the select bar's More, the range, and the hold on a second row
+    await bring(p, '#decks');
+    await longPress(p, '#decks li:nth-child(1)');
+    await tap(p, '#decks li:nth-child(4)');
+    const mr = await rect(p, '[data-dk=selmore]');
+    check(`${form}: the select bar has More (48 px)`, mr && mr.w >= 47.5 && mr.h >= 47.5, JSON.stringify(mr));
+    await tap(p, '[data-dk=selmore]');
+    await p.waitForSelector('.dk-selmore-sheet.dk-in', {timeout: 4000}); await sleep(250);
+    await tap(p, '#dk-sel-range'); await sleep(350);
+    const rangeOk = check(`${form}: "Select between the first and the last ticked" ticks the four`,
+      (await p.evaluate(() => document.querySelectorAll('#decks .dk-chosen').length)) === 4);
+    await dev.back(); await sleep(300);
+    await longPress(p, '#decks li:nth-child(2)');
+    await longPress(p, '#decks li:nth-child(5)');
+    check(`${form}: a hold on a second row ticks everything between (decision 2)`,
+      (await p.evaluate(() => [...document.querySelectorAll('#decks li')].map(l => l.classList.contains('dk-chosen') ? 1 : 0).join(''))) === '011110');
+    await dev.back(); await sleep(300);
+    // 6: the picture slot, by the bridge's chooser
+    await bring(p, '#slots', 0.2);
+    dev.queueFiles([PNG]);
+    await tap(p, '#slots .dk-slot[data-kind=image] .dk-slot-pick');
+    await p.waitForSelector('#slots .dk-slot[data-kind=image][data-state=filled]', {timeout: 8000}).catch(() => {});
+    const im = await p.evaluate(() => { const s = document.querySelector('#slots .dk-slot[data-kind=image]');
+      return {state: s.getAttribute('data-state'), img: !!s.querySelector('img.dk-slot-thumb'), path: __kit.slotImage.value()}; });
+    check(`${form}: a picture chosen fills the slot (thumbnail, path)`, im.state === 'filled' && im.img && im.path === 'images/apple-touch-icon.png', JSON.stringify(im));
+    const slotSmall = await p.evaluate(smallTargets('#slots'));
+    check(`${form}: the slots' targets at least 48 px`, slotSmall.length === 0, slotSmall.join(', '));
+    await tap(p, '#slots .dk-slot[data-kind=image] .dk-slot-remove');
+    check(`${form}: Remove empties the slot`, (await p.evaluate(() => __kit.slotImage.value())) === '');
+    check(`${form}: no sideways scroll, no error (3C)`, (await p.evaluate(sideways)) <= 0 && p.errors.length === 0, p.errors.join(' | '));
+    return {fullOk, viewOk, rangeOk};
+  } finally {
+    await p.context().close();
+  }
+}
+/* 5: the recorder, on the launcher's fake microphone: recorded, kept as recorded, sent to the background mid-way,
+   refused; a recording slot filled by it */
+async function recorder() {
+  console.log('\n3C: the recorder (phone)');
+  const p = dev.page = await dev.newPage('phone');
+  dev.form = 'phone';
+  await p.context().grantPermissions(['microphone'], {origin: dev.base});
+  try {
+    await openKit(p);
+    await bring(p, '#s-3c', 0.1);
+    await tap(p, '#open-rec');
+    await p.waitForSelector('.dk-recorder.dk-in', {timeout: 4000}); await sleep(250);
+    const ready = await p.evaluate(() => ({st: document.querySelector('.dk-recorder').getAttribute('data-rec'),
+      line: document.querySelector('.dk-rec-line').textContent, big: document.querySelector('[data-dk=rec]').getBoundingClientRect().height}));
+    check('recorder: Ready says the permission, a 96 px Record', ready.st === 'ready' && /asks whether Parseh may use the microphone/.test(ready.line) && ready.big >= 95, JSON.stringify(ready));
+    await tap(p, '[data-dk=rec]');
+    await p.waitForFunction(() => document.querySelector('.dk-recorder').getAttribute('data-rec') === 'recording', null, {timeout: 6000}).catch(() => {});
+    await sleep(1500);
+    check('recorder: recording shows the time', /^0:0[1-9]$/.test(await p.evaluate(() => document.querySelector('.dk-rec-time').textContent)));
+    await tap(p, '[data-dk=rec]');
+    await p.waitForFunction(() => document.querySelector('.dk-recorder').getAttribute('data-rec') === 'recorded', null, {timeout: 6000}).catch(() => {});
+    await sleep(200);
+    await tap(p, '[data-dk=use]'); await sleep(400);
+    const got = await p.evaluate(() => __kit.recorded);
+    check('recorder: Use it hands the recording over as the device made it (WebM/Opus, no conversion)',
+      got && got.size > 1000 && /^audio\/webm$/.test(got.type) && /^recording-\d{8}-\d{6}\.webm$/.test(got.name), JSON.stringify(got));
+    // sent to the background mid-recording: stopped, kept
+    await tap(p, '#open-rec');
+    await p.waitForSelector('.dk-recorder.dk-in', {timeout: 4000}); await sleep(200);
+    await tap(p, '[data-dk=rec]'); await sleep(1300);
+    await dev.background(); await sleep(500); await dev.resume(); await sleep(500);
+    const bg = await p.evaluate(() => ({st: document.querySelector('.dk-recorder').getAttribute('data-rec'), note: document.querySelector('.dk-rec-note').textContent}));
+    check('recorder: sent to the background mid-recording, it stops and keeps what was recorded', bg.st === 'recorded' && /stopped the recording/.test(bg.note), JSON.stringify(bg));
+    await dev.back(); await sleep(300);
+    check('recorder: back closes the recorder', !(await p.$('.dk-recorder')));
+    // refused
+    await p.evaluate(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('denied', 'NotAllowedError')); });
+    await tap(p, '#open-rec'); await p.waitForSelector('.dk-recorder.dk-in'); await sleep(200);
+    await tap(p, '[data-dk=rec]'); await sleep(400);
+    const rf = await p.evaluate(() => ({st: document.querySelector('.dk-recorder').getAttribute('data-rec'), line: document.querySelector('.dk-rec-line').textContent,
+      file: !!document.querySelector('[data-dk=recfile]').getClientRects().length}));
+    check('recorder: refused, it says how to allow it and offers Choose a file', rf.st === 'refused' && /Android.s settings/.test(rf.line) && rf.file, JSON.stringify(rf));
+    await dev.back(); await sleep(300);
+    // a recording slot, filled by a recording
+    await p.reload(); await settle(p, 600);
+    await bring(p, '#slots', 0.3);
+    await tap(p, '#slots .dk-slot[data-kind=audio] .dk-slot-rec');
+    await p.waitForSelector('.dk-recorder.dk-in'); await sleep(200);
+    await tap(p, '[data-dk=rec]'); await sleep(1200); await tap(p, '[data-dk=rec]');
+    await p.waitForFunction(() => document.querySelector('.dk-recorder').getAttribute('data-rec') === 'recorded', null, {timeout: 6000}).catch(() => {});
+    await tap(p, '[data-dk=use]');
+    await p.waitForSelector('#slots .dk-slot[data-kind=audio][data-state=filled]', {timeout: 6000}).catch(() => {});
+    const au = await p.evaluate(() => ({v: __kit.slotAudio.value(), play: !!document.querySelector('#slots .dk-slot[data-kind=audio] .dk-slot-play')}));
+    check('a recording slot is filled by a recording (▶, the path)', /^audio\/recording-\d{8}-\d{6}\.webm$/.test(au.v) && au.play, JSON.stringify(au));
+    check('recorder: no error on the page', p.errors.length === 0, p.errors.join(' | '));
+  } finally {
+    await p.context().close();
+  }
+}
+/* the suite's own check for 3C: a broken kit must make these checks fail */
+async function broken3c() {
+  console.log('\n3C: a deliberately broken kit (phone upright): the checks must fail');
+  const realJs = await Deno.readTextFile(new URL('../lib/devkit.js', import.meta.url));
+  const realCss = await Deno.readTextFile(new URL('../lib/devkit.css', import.meta.url));
+  const B = {
+    'the keyboard counted twice': ['css', 'bottom:var(--dk-kb-over,0px);width:auto', 'bottom:var(--dk-kb);width:auto', 'fullOk'],
+    'the field kept in view by the window only': ['js', 'var sc = scrollerOf(f);', 'var sc = null;', 'viewOk'],
+    'no range': ['js', 'var n = rangeTo(ch[0], ch[ch.length - 1]);', 'var n = 0;', 'rangeOk'],
+  };
+  for (const [name, [kind, from, to, key]] of Object.entries(B)) {
+    const real = kind === 'js' ? realJs : realCss;
+    if (!real.includes(from)) { check(`broken kit "${name}": the line to break is there`, false, from); continue; }
+    const n = results.length;
+    const saved = dev.newPage;
+    dev.newPage = async form => { const pg = await saved(form);
+      await pg.route(new RegExp('/lib/devkit\\.' + kind + '(\\?|$)'), r => r.fulfill({status: 200, contentType: kind === 'js' ? 'text/javascript' : 'text/css', body: real.replace(from, to)}));
+      return pg; };
+    console.log('  (what follows is the broken kit: its FAIL lines are expected)');
+    let out = {};
+    try { out = await additions('phone'); } catch (e) { console.log('  (the broken pass stopped: ' + e.message + ')'); out = {}; }
+    dev.newPage = saved;
+    results.splice(n);
+    check(`broken kit "${name}" is caught by the suite`, out[key] === false);
+  }
+}
+
 /* ======================= the owner's screenshots ======================= */
 async function shots(dir) {
   console.log('\nscreenshots into ' + dir);
@@ -574,13 +773,20 @@ figure{margin:0}img{height:420px;border:1px solid #ccc;background:#fff}figcaptio
 try {
   // KIT_ONLY=<form>: that form's pass alone (while mending one check); the release runs everything
   const only = Deno.env.get('KIT_ONLY');
-  for (const form of Object.keys(FORMS)) if (!only || only === form) await perForm(form);
-  if (!only) {
+  const only3c = Deno.env.get('KIT_3C') === 'only';
+  for (const form of Object.keys(FORMS)) if (!only3c && (!only || only === form)) await perForm(form);
+  if (!only && !only3c) {
     await turns();
     await lasting();
     await mouse();
     await hooks();
     await broken();
+  }
+  // 3C (KIT_3C=only: these alone)
+  if (!only || Deno.env.get('KIT_3C')) {
+    for (const form of Object.keys(FORMS)) await additions(form);
+    await recorder();
+    await broken3c();
   }
   if (Deno.env.get('KIT_SHOTS')) await shots(Deno.env.get('KIT_SHOTS'));
 } catch (e) {
