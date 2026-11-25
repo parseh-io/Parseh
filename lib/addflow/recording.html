@@ -1,0 +1,83 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- /m/books/add/recording/?book=<folder>/<slug> (lib/appadd.py): the recording a linked book expects, attached
+     from the device; one screen, not steps.  Its length is read by the WebView (no ffprobe on a device), and
+     nothing is aligned: the times came with the book. -->
+<main class="af-main" id="rec">
+  <h2 id="t">The recording</h2>
+  <p class="af-lead" id="lead">&nbsp;</p>
+  <div class="af-facts" id="facts"></div>
+  <div class="af-pick">
+    <button type="button" class="dk-btn dk-primary" id="choose">Choose the recording</button>
+    <span class="hint" id="picked">An audio file: mp3, m4a, ogg, opus, wav…</span>
+  </div>
+  <div class="af-say" id="verdict" hidden></div>
+  <div class="af-send" id="send" hidden><progress></progress><div class="af-sendline"></div></div>
+  <div class="af-row"><button type="button" class="dk-btn dk-primary" id="attach" hidden>Attach it</button></div>
+  <div class="af-say af-ok" id="done" hidden></div>
+</main>
+<script>
+(function () {
+  var AF = AddFlow, $ = AF.$, K = Devkit;
+  var book = new URLSearchParams(location.search).get('book') || '';
+  var facts = null, chosen = null, length = 0;
+  var key = 'addup:recording';
+  function fact(k, v) { return '<div><span class="k">' + AF.esc(k) + '</span><span class="v">' + AF.esc(v) + '</span></div>'; }
+  $('.af-back').addEventListener('click', function () { if (history.length > 1) history.back(); else location.href = '/m/books/'; });
+  $('.af-more').hidden = true;
+  AF.json('/__add/book?book=' + encodeURIComponent(book)).then(function (r) {
+    if (r.status !== 200) { AF.refuse($('#rec'), r.body.error || 'No such book.'); $('#choose').disabled = true; return; }
+    facts = r.body;
+    $('#t').textContent = 'The recording of ' + facts.title;
+    $('#lead').textContent = facts.audio_file ? 'This book expects ' + facts.audio_file + '. Its times are already in it: ' +
+      'nothing is aligned on this device.' : 'This book names no recording file.';
+    $('#facts').innerHTML = fact('The file it expects', facts.audio_file || '—') +
+      fact('Its times go to', AF.fmtTime(facts.last_time)) + fact('Here now', facts.audio_here ? 'yes' : 'not yet');
+    // a copy cut short by a kill is said, and chosen again
+    K.upload.check(key).then(function (c) {
+      if (c.state === 'lost') { $('#send').hidden = false; $('.af-sendline', $('#send')).textContent = c.line; }
+      if (c.state === 'in') said(c.answer);
+    });
+  });
+  $('#choose').addEventListener('click', function () {
+    AF.pick('audio/*,.mp3,.m4a,.ogg,.opus,.wav,.webm,.flac', false).then(function (files) {
+      if (!files.length) return;
+      chosen = files[0]; length = 0;
+      $('#picked').textContent = chosen.name + ' · ' + AF.size(chosen.size);
+      var v = $('#verdict'); v.hidden = false; v.className = 'af-say'; v.textContent = 'Trying it here…';
+      var a = document.createElement('audio');
+      a.preload = 'metadata';
+      var url = URL.createObjectURL(chosen);
+      var settle = function (ok) {
+        URL.revokeObjectURL(url);
+        length = ok ? a.duration : 0;
+        var short = ok && facts && facts.last_time && length + 1 < facts.last_time;
+        v.className = 'af-say ' + (ok && !short ? 'af-ok' : 'af-warn');
+        v.textContent = !ok ? 'This device cannot play ' + chosen.name + '; it can be attached all the same, and played on a computer.' :
+          'It plays here, ' + AF.fmtTime(length) + ' long. ' + (short ? 'That is shorter than the book’s times (' +
+          AF.fmtTime(facts.last_time) + '): the end of the book will have no sound. It may be the wrong file.' :
+          'Long enough for the book’s times.');
+        $('#attach').hidden = false;
+        $('#attach').setAttribute('data-length', String(length));
+      };
+      a.addEventListener('loadedmetadata', function () { settle(isFinite(a.duration) && a.duration > 0); });
+      a.addEventListener('error', function () { settle(false); });
+      a.src = url;
+    });
+  });
+  function said(ans) {
+    $('#done').hidden = false;
+    $('#done').innerHTML = 'Attached. <a class="dk-btn" id="open" href="' + AF.esc(facts ? facts.reader : '/m/books/') + '">Open the book</a>';
+    fetch('/__drafts/' + encodeURIComponent(key), {method: 'DELETE', credentials: 'same-origin'});
+  }
+  $('#attach').addEventListener('click', function () {
+    if (!chosen || !facts) return;
+    $('#attach').disabled = true;
+    var box = $('#send'), bar = $('progress', box), line = $('.af-sendline', box);
+    box.hidden = false; bar.max = chosen.size || 1;
+    K.upload(chosen, facts.door, {key: key, name: facts.audio_file || chosen.name, onProgress: function (d, t) {
+      bar.value = d; line.textContent = 'Copying in ' + chosen.name + ': ' + AF.size(d) + ' of ' + AF.size(t);
+    }}).then(function (ans) { line.textContent = chosen.name + ' is in.'; said(ans); },
+             function (e) { line.textContent = e.message; $('#attach').disabled = false; });
+  });
+})();
+</script>

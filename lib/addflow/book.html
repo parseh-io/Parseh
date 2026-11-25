@@ -1,0 +1,195 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- /m/books/add/ (lib/appadd.py): a book someone else made (a bundle), or a backup of a shelf -->
+<main class="af-main">
+<div id="flow">
+  <section data-step data-title="The file" id="s-file">
+    <h2>A book from a file</h2>
+    <p class="af-lead">A book someone made and sent you (a <b>.zip</b>), or a backup of a whole shelf. Parseh looks
+      inside and says which it is.</p>
+    <div class="af-pick">
+      <button type="button" class="dk-btn dk-primary" id="choose">Choose a .zip</button>
+      <span class="hint" id="picked">From Downloads, Files, or a chat app's attachments.</span>
+      <div class="af-send" id="send" hidden><progress></progress><div class="af-sendline"></div></div>
+    </div>
+    <div class="af-say" id="elsewhere" hidden></div>
+    <p class="hint">Making a book from a text stays a computer's work.</p>
+  </section>
+
+  <section data-step data-title="What it is" data-next="Add it" id="s-what">
+    <h2 id="w-title">The book</h2>
+    <div class="af-facts" id="facts"></div>
+    <div class="af-say" id="linked" hidden></div>
+    <div class="af-say af-warn" id="exists" hidden>
+      <b id="exists-what"></b>
+      <ul class="af-ways" id="dup" style="margin-top:10px">
+        <li><button type="button" class="af-way" data-v="replace"><span class="ic">&#8634;</span><div><b>Replace it</b><span class="sub" id="dup-replace">Your notes in it are kept; the old copy is overwritten.</span></div></button></li>
+        <li id="dup-both-li"><button type="button" class="af-way" data-v="both"><span class="ic">&#10697;</span><div><b>Keep both</b><span class="sub" id="dup-both">The new one is added as a book of its own, “(2)” until you rename it.</span></div></button></li>
+        <li><button type="button" class="af-way" data-v="skip"><span class="ic">&#10005;</span><div><b id="dup-skip-b">Don't add it</b><span class="sub" id="dup-skip">Your copy stays as it is.</span></div></button></li>
+      </ul>
+    </div>
+  </section>
+
+  <section data-step data-title="Adding" data-outcome data-nonav id="s-adding">
+    <h2 id="a-title">Adding</h2>
+    <div id="task"></div>
+  </section>
+
+  <section data-step data-title="Ready" data-outcome data-next="Back to the shelf" id="s-ready">
+    <div class="af-big" aria-hidden="true">&#10003;</div>
+    <h2 class="af-center" id="r-title">On your shelf</h2>
+    <div class="af-say" id="r-say"></div>
+    <ul class="af-ways" id="r-ways"></ul>
+  </section>
+</div>
+</main>
+<script>
+(function () {
+  var AF = AddFlow, $ = AF.$, K = Devkit;
+  var look = null;
+  var F = AF.flow({kind: 'book', title: 'Add a book', shelf: '/m/books/', done: 'Back to the shelf',
+    ready: function (i, el) {
+      if (el.id === 's-file') return look && look.ok && look.fits ? true : (AF.$('#send').hidden ? 'Choose the .zip first' : 'Not a book this flow adds');
+      if (el.id === 's-what') return !look || !look.at && !look.here || F.state.dup ? true : 'Choose what to do with the one already here';
+      return true;
+    },
+    onStep: function (i, el, restoring) {
+      if (el.id === 's-adding') start();
+      if (el.id === 's-ready') ready();
+    }});
+  AF.tiles($('#dup'), 'dup', F);
+
+  function fact(k, v) { return '<div><span class="k">' + AF.esc(k) + '</span><span class="v">' + AF.esc(v) + '</span></div>'; }
+  function describe(d) {
+    look = d;
+    var el = $('#elsewhere');
+    el.hidden = true;
+    if (!d) return;
+    if (!d.ok) { AF.refuse($('#s-file'), d.error || 'That file cannot be added.'); F.changed(); return; }
+    AF.refuse($('#s-file'), '');
+    if (!d.fits) {
+      el.hidden = false;
+      el.innerHTML = 'This is ' + AF.esc(d.called) + ', not a book. ' + (d.goes ?
+        '<a class="dk-btn" href="' + AF.esc(d.goes) + (d.goes.indexOf('/m/settings/') === 0 ? '' : '?token=' + d.token) + '">' +
+        (d.kind === 'everything' || d.kind === 'settings' ? 'Put it back in Settings' : 'Add it there') + '</a>' : '');
+      F.changed(); return;
+    }
+    if (d.kind === 'book') {
+      F.title(d.title || d.slug);
+      $('#w-title').innerHTML = AF.esc(d.title || d.slug) + ' <span class="af-badge">a book</span>';
+      var rec = d.audio === 'full' ? 'in it' : d.audio === 'linked' && d.audio_file ? 'its times only' : 'none';
+      $('#facts').innerHTML = fact('Language', d.language_name + ' · glossed in ' + d.gloss_name) +
+        fact('Chapters', String(d.chapters)) + fact('Recording', rec + (d.audio === 'linked' && d.audio_file ? ' (a linked bundle)' : '')) +
+        fact('Size', d.size);
+      var ln = $('#linked');
+      ln.hidden = d.audio !== 'linked' || !d.audio_file;
+      ln.innerHTML = 'This book carries the recording’s times but not the recording. After adding, you can attach ' +
+        'the recording file (<b>' + AF.esc(d.audio_file) + '</b>) from this device.';
+      $('#exists').hidden = !d.at;
+      $('#exists-what').textContent = d.at ? (d.title_here || d.title) + ' is already on your shelf.' : '';
+      $('#dup-both-li').hidden = false;
+      $('#dup-skip-b').textContent = "Don't add it";
+      $('#dup-replace').textContent = 'Your notes in it are kept; its text and its times become this file’s.';
+    } else {                       // a backup of a shelf
+      F.title('a backup of ' + d.count + ' ' + d.of + 's');
+      $('#w-title').innerHTML = 'A backup of a shelf <span class="af-badge">' + d.count + ' ' + d.of + 's</span>';
+      $('#facts').innerHTML = fact('Holds', d.count + ' ' + d.of + (d.count === 1 ? '' : 's')) +
+        fact('Already here', String(d.here)) + fact('Size', d.size);
+      $('#linked').hidden = true;
+      $('#exists').hidden = !d.here;
+      $('#exists-what').textContent = d.here + ' of them ' + (d.here === 1 ? 'is' : 'are') + ' already on your shelf.';
+      $('#dup-both-li').hidden = true;
+      $('#dup-replace').textContent = 'The backup’s copies take the place of yours.';
+      $('#dup-skip-b').textContent = 'Keep mine';
+      $('#dup-skip').textContent = 'Only the ones not here are put back.';
+    }
+    F.changed();
+  }
+  function lookAgain() {
+    var f = F.data.file;
+    if (!f || !f.token) return Promise.resolve();
+    $('#picked').textContent = f.name + ' · ' + AF.size(f.bytes);
+    return AF.look(f.token, 'book').then(describe);
+  }
+  F.onRestore(function () {
+    AF.resumeSend(F, 'file', $('#send')).then(lookAgain);
+  });
+  // a file handed over by another flow (a book zip chosen in the videos' flow): ?token=
+  var given = new URLSearchParams(location.search).get('token');
+  F.ready.then(function () {
+    if (given && !(F.data.file && F.data.file.token === given)) {
+      AF.json('/__add/file/' + given).then(function (r) {
+        if (r.body.state === 'in') { F.data.file = {token: given, name: r.body.name, bytes: r.body.bytes}; F.save(); lookAgain(); }
+      });
+    }
+  });
+
+  $('#choose').addEventListener('click', function () {
+    AF.pick('.zip,application/zip', false).then(function (files) {
+      if (!files.length) return;
+      var file = files[0];
+      if (F.data.file && F.data.file.token) fetch('/__add/file/' + F.data.file.token, {method: 'DELETE', credentials: 'same-origin'});
+      look = null; F.state.dup = ''; F.data.task = null;
+      $('#picked').textContent = file.name + ' · ' + AF.size(file.size);
+      AF.send(file, F, 'file', $('#send')).then(function (a) {
+        return AF.look(a.token, 'book');
+      }).then(function (d) {
+        describe(d);
+        if (d && d.ok && d.fits && F.st.mode() === 'one') F.st.next();
+      }, function (e) { AF.refuse($('#s-file'), e.message); });
+    });
+  });
+
+  var pr = AF.task($('#task'), F, function (t) {
+    if (t.state === 'done') { F.data.result = t.result || {}; F.save(); F.st.next(); }
+    else {
+      F.data.task = null; F.save();
+      F.st.go(1);
+      AF.refuse($('#s-what'), t.stopped ? 'It did not finish; nothing was added. Add it again.' : (t.error || t.line || 'It could not be added.'));
+    }
+  });
+  function start() {
+    $('#a-title').textContent = 'Adding ' + (F.name || 'the book');
+    if (F.data.result) { F.st.next(); return; }
+    pr.ready.then(function () {
+      if (pr.id()) return;                     // already running: the kit polls it
+      var choice = look && (look.at || look.here) ? F.state.dup : '';
+      AF.json('/__add/install', {token: F.data.file.token, choice: choice}).then(function (r) {
+        if (r.status !== 200) { F.st.go(1); AF.refuse($('#s-what'), r.body.error || 'It could not be added.'); return; }
+        if (r.body.skipped) { F.data.result = {skipped: true}; F.save(); F.st.next(); return; }
+        F.data.task = r.body.task; F.save();
+        pr.track(r.body.task);
+      });
+    });
+  }
+  function ready() {
+    var r = F.data.result || {}, ways = $('#r-ways'), say = $('#r-say');
+    ways.innerHTML = '';
+    if (r.skipped) {
+      $('#r-title').textContent = 'Nothing was added';
+      say.textContent = 'Your copy stays as it is.';
+      return;
+    }
+    if (r.kind === 'shelf') {
+      $('#r-title').textContent = (r.restored || []).length + ' put back';
+      say.textContent = (r.kept && r.kept.length ? r.kept.length + ' already here kept as they were. ' : '') +
+        'Their readers were made on this device; their PDFs are not made here.';
+      return;
+    }
+    $('#r-title').textContent = (r.title || F.name) + ' is on your shelf';
+    var reader = r.reader && r.reader.ok;
+    var p = K.words.partner;
+    say.textContent = (reader ? 'Its reader was made on this device. ' : 'Its reader could not be made here' +
+      (r.reader && r.reader.error ? ' (' + r.reader.error + ')' : '') + '. ') +
+      'Its PDF is not made on this device' + (p ? '; ' + p + ' can make it.' : ': a PDF needs LaTeX, which this device does not have.');
+    if (reader) ways.insertAdjacentHTML('beforeend', '<li><a class="af-way" id="r-open" href="' + AF.esc(r.href) +
+      '"><span class="ic">&#128214;</span><div><b>Open it</b><span class="sub">Read from chapter 1.</span></div></a></li>');
+    if (r.audio === 'linked' && r.audio_file && !r.audio_here)
+      ways.insertAdjacentHTML('beforeend', '<li><a class="af-way" id="r-rec" href="/m/books/add/recording/?book=' +
+        encodeURIComponent(r.book) + '"><span class="ic">&#127911;</span><div><b>Attach the recording</b><span class="sub">' +
+        AF.esc(r.audio_file) + ', from this device.</span></div></a></li>');
+    ways.querySelectorAll('a').forEach(function (a) {
+      a.addEventListener('click', function (e) { e.preventDefault(); F.done(a.getAttribute('href')); });
+    });
+  }
+})();
+</script>

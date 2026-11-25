@@ -1,0 +1,78 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Parseh — the add flows' look (a0.7.1, lane 3B; docs/app-ui.md, "Every add flow").  The add pages only, in the
+   app mode only; on the device kit (lib/devkit.css), whose tokens it uses. */
+.af-page{margin:0;background:var(--dk-page);color:var(--dk-ink);overflow-wrap:anywhere}
+.af-top{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:8px;min-height:56px;box-sizing:border-box;
+  padding:calc(4px + env(safe-area-inset-top,0px)) calc(8px + env(safe-area-inset-right,0px)) 4px calc(8px + env(safe-area-inset-left,0px));
+  background:var(--dk-bg);border-bottom:1px solid var(--dk-rule)}
+html[data-form=short] .af-top{min-height:48px}
+.af-top h1{flex:1;margin:0;font-size:18px;line-height:1.25}
+.af-top .dk-btn{border:none;background:none;font-size:22px;color:inherit}
+.af-main{box-sizing:border-box;max-width:680px;margin:0 auto;
+  padding:12px calc(16px + env(safe-area-inset-right,0px)) 24px calc(16px + env(safe-area-inset-left,0px))}
+html[data-form=medium] .af-main{max-width:720px}
+html[data-form=wide] .af-main{max-width:1080px}
+.af-main h2{font-size:20px;margin:4px 0 6px;line-height:1.3}
+.af-lead,.hint{color:var(--dk-dim)}
+.af-lead{margin:0 0 14px}
+.hint{font-size:14px}
+.af-ways{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+html[data-form=wide] .af-ways,html[data-form=short] .af-ways{grid-template-columns:1fr 1fr}
+.af-way{display:flex;gap:14px;align-items:flex-start;min-height:72px;box-sizing:border-box;width:100%;text-align:start;
+  padding:14px 16px;border:1px solid var(--dk-rule);border-radius:14px;background:var(--dk-bg);color:var(--dk-ink);
+  font:inherit;text-decoration:none;cursor:pointer}
+.af-way:active{filter:brightness(.92)}
+.af-way .ic{font-size:26px;line-height:1;width:32px;flex:none;text-align:center}
+.af-way b{display:block;font-size:17px}
+.af-way span.sub{display:block;color:var(--dk-dim);font-size:14px;margin-top:2px}
+.af-way[aria-checked=true]{border:2px solid var(--dk-accent);background:var(--dk-hl)}
+.af-way.af-later{border-style:dashed}
+.af-way[hidden]{display:none}
+.af-pick{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:150px;
+  border:2px dashed var(--dk-rule);border-radius:16px;padding:16px;text-align:center}
+.af-pick .dk-btn{min-width:220px}
+.af-send{width:100%}
+.af-send progress,.dk-progress progress{width:100%;height:12px}
+.af-send[hidden]{display:none}
+.af-sendline{font-size:14px;color:var(--dk-dim)}
+.af-lost{color:var(--dk-ink);font-weight:600}
+.af-facts{border:1px solid var(--dk-rule);border-radius:12px;background:var(--dk-bg);padding:2px 14px;margin:8px 0}
+.af-facts div{display:flex;justify-content:space-between;gap:12px;min-height:44px;align-items:center;border-bottom:1px solid var(--dk-rule)}
+.af-facts div:last-child{border-bottom:none}
+.af-facts .k{color:var(--dk-dim)}
+.af-facts .v{text-align:end}
+.af-say{border-radius:12px;padding:10px 14px;margin:10px 0;background:var(--dk-hl)}
+.af-say[hidden],.af-error[hidden]{display:none}
+.af-warn{background:color-mix(in srgb,#d08a1a 18%,transparent)}
+.af-ok{background:color-mix(in srgb,#2f8a4a 16%,transparent)}
+.af-error{border-radius:12px;padding:10px 14px;margin:10px 0;border:2px solid var(--dk-accent);background:var(--dk-bg)}
+.af-error p{margin:0 0 6px;font-weight:600}
+.af-error ul{margin:0 0 8px;padding-left:20px;font-size:14px;max-height:40vh;overflow:auto}
+.af-field{display:block;margin:12px 0}
+.af-field>span{display:block;font-size:14px;color:var(--dk-dim);margin-bottom:4px}
+.af-field input,.af-field select,.af-field textarea,.af-bigfield textarea{box-sizing:border-box;width:100%;min-height:48px;
+  font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--dk-rule);border-radius:10px;background:var(--dk-bg);
+  color:var(--dk-ink);unicode-bidi:plaintext}
+.af-bigfield textarea{min-height:34vh;line-height:1.5}
+html[data-form=short] .af-bigfield textarea{min-height:60vh}
+.af-two{display:grid;grid-template-columns:minmax(0,1fr);gap:0 16px}
+html:not([data-form=narrow]) .af-two{grid-template-columns:1fr 1fr}
+.af-copyparts{list-style:none;margin:8px 0;padding:0;display:grid;gap:8px}
+.af-copyparts .dk-btn{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.af-copyparts small{opacity:.85;font-size:13px}
+.af-copy.af-copied::after{content:'\2713 copied';font-size:13px;margin-left:8px}
+.af-chips{display:flex;flex-wrap:wrap;gap:8px}
+.af-chips .dk-btn[aria-pressed=true]{background:var(--dk-hl);border-color:var(--dk-accent);font-weight:600}
+.af-list{list-style:none;margin:0;padding:0}
+.af-list li{border-bottom:1px solid var(--dk-rule)}
+.af-list label{display:flex;gap:6px;align-items:center;width:100%;min-height:56px;cursor:pointer}
+.af-list input[type=checkbox],.af-list input[type=radio]{width:24px;height:24px;flex:none;margin:12px}
+.af-list small{color:var(--dk-dim);display:block}
+.af-list li.af-off{opacity:.6}
+.af-files li{display:flex;justify-content:space-between;gap:10px;align-items:center;min-height:56px}
+.af-big{font-size:44px;text-align:center;margin:8px 0}
+.af-center{text-align:center}
+.af-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.af-badge{font-size:12px;color:var(--dk-dim);border:1px solid var(--dk-rule);border-radius:999px;padding:1px 8px;font-weight:400}
+.af-check{display:flex;gap:10px;align-items:center;min-height:48px}
+.af-check input{width:24px;height:24px}

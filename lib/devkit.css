@@ -179,3 +179,39 @@ html[data-form=short].dk-folded [data-dk-fold]{transform:translateY(-110%)}
    field and its bar only, section 3.2; Enter is Next) */
 html[data-form=short] .dk-steps.dk-one:not(.dk-inview) .dk-steps-nav,
 html[data-form=short][data-keyboard=up] .dk-steps.dk-one .dk-steps-nav{visibility:hidden}
+
+/* ---------------- steps, as the add flows need them (3B) */
+.dk-steps>[data-step][hidden]{display:none}
+.dk-steps.dk-all:not(.dk-reporting)>[data-outcome]{display:none}
+.dk-steps.dk-reporting>[data-step]:not(.dk-current){display:none}
+.dk-steps.dk-reporting .dk-steps-head{display:none}
+.dk-steps.dk-reporting .dk-steps-nav [data-dk=back]{display:none}
+.dk-steps-nav[hidden]{display:none}
+.dk-steps-nav [data-dk=back][hidden]{display:none}
+.dk-steps-nav [data-dk=next].dk-held{opacity:.55}
+.dk-steps-why{font-size:14px;color:var(--dk-dim);text-align:end}
+.dk-steps-why[hidden]{display:none}
+/* on a tablet Next follows the step's content, never the far foot of the screen (rule 3.8) */
+html[data-form=medium] .dk-steps.dk-one,html[data-form=wide] .dk-steps.dk-one{min-height:0}
+html[data-form=medium] .dk-steps.dk-one .dk-steps-nav,html[data-form=wide] .dk-steps.dk-one .dk-steps-nav{position:static;margin-top:8px}
+/* the list of the steps at the left, on a tablet sideways */
+.dk-steps-outline{display:none;list-style:none;margin:0;padding:0}
+.dk-steps.dk-outlined{display:grid;grid-template-columns:220px minmax(0,1fr);column-gap:28px;align-items:start}
+.dk-steps.dk-outlined>*{grid-column:2}
+.dk-steps.dk-outlined>.dk-steps-outline{display:block;grid-column:1;grid-row:1 / span 40;position:sticky;top:72px}
+.dk-steps-outline li{min-height:48px;display:flex;align-items:center;gap:10px;color:var(--dk-dim);
+  border-left:3px solid var(--dk-rule,rgba(127,127,127,.35));padding-left:12px}
+.dk-steps-outline li.dk-now{color:inherit;font-weight:600;border-left-color:var(--dk-accent)}
+.dk-steps-outline li.dk-done::before{content:'\2713';color:var(--dk-accent)}
+/* a big field's tools sit ABOVE it, beside its label: below it they would be under the Next bar with the
+   keyboard up on a phone upright */
+.dk-bigfield{display:flex;flex-direction:column;gap:8px;scroll-margin-top:64px}
+.dk-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.dk-tools>label,.dk-tools>.dk-label{flex:1 1 auto;min-width:8em;font-size:14px;color:var(--dk-dim)}
+html[data-form=narrow][data-keyboard=up] .dk-bigfield textarea{max-height:calc(100dvh - 210px)}
+html[data-form=short][data-keyboard=up] .dk-bigfield .dk-tools{display:none}
+/* an add left half way, on its shelf */
+.dk-halfway{border:2px dashed var(--dk-accent);border-radius:14px;padding:12px 14px;margin:10px 0 14px;
+  background:var(--dk-bg)}
+.dk-halfway-what{font-weight:600;margin-bottom:8px;overflow-wrap:anywhere}
+.dk-halfway-row{display:flex;gap:var(--dk-gap);flex-wrap:wrap}

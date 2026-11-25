@@ -1286,3 +1286,30 @@ Asked one by one.
 6. **A film from the device:** copied in as soon as it is chosen, while the person goes on.
 7. **Write it yourself:** a sheet asks the title and the two languages first, then the editor opens.
 8. **An answer the check refuses:** shown, with *Copy what was wrong*.
+
+### As built (a0.7.1, 3B)
+
+* **Pages:** `lib/appadd.py` writes `/m/books/add/`, `/m/books/add/recording/`, `/m/videos/add/`, `/m/docs/add/` and
+  `/m/decks/add/` (and `/studio/prompt` in the app mode: the document flow's "Have a chatbot write it") from
+  `lib/addflow/<kind>.html` on `lib/addflow.js` and `lib/addflow.css`; 404 with the app mode off. In the three
+  lists (`lib/appframe.py`, `lib/appbridge.js`, `lib/parseh.js` MOBILE_PAGES).
+* **Doors** (app mode only, behind the launch key): `POST /__add/file?name=` (the file copied in, whole or not at
+  all, on `/__activity`), `GET|DELETE /__add/file/<token>`, `GET /__add/look/<token>?for=<flow>` (what it is, written
+  nothing), `POST /__add/install {token, choice, scheduling}` (a task, on `/__activity`), `GET /__add/task/<id>`,
+  `GET /__add/book?book=` (a linked book's expected recording and the end of its times), `GET /__add/languages`,
+  `GET /__add/exercises?doc=`. Waiting copies and task records live beside the drafts (`config/adding/`), so every
+  harness that points `drafts.STORE` already keeps them out of the owner's `config/`; seven days, then swept.
+* **Keep both:** `bundle.install(..., as_name=)`; `<slug>-2` (-3 …), every title field marked `(2)`, `slug` written.
+* **Kit (lib/devkit.js):** `Devkit.steps` gained `state` + `data-when`, `data-next`, `data-outcome`, `data-nonav`,
+  `ready(i, el)`, `fit: false`, the outline on `wide`, `refresh()`; on `medium`/`wide` Next follows the content;
+  `Devkit.upload(file, door, {key, name, onProgress})` and `Devkit.upload.check(key)`; the half-way card drawn on
+  the four shelves (`Devkit.halfway`); `.dk-bigfield`/`.dk-tools` (a big field's tools above it); and, until 3D's
+  page has its own ⋯, a ⋯ on a studio document with *Make a copy* (`Devkit.copyDoc`).
+* **Moved from the design:** the video and document flows go one step per screen on every form (`fit: false`; the
+  design wanted the prompt's first three steps on one page on a tablet); a `.md`/`.zip` needing its header or a new
+  name is answered in a sheet on its row, not a step per file; a document's exercises are copied one request each
+  (the draft keeps which are done, so a kill resumes); a YouTube address is checked by its form, its title is not
+  fetched before the answer; *Write it yourself* opens the document page (`/studio/doc/<id>`) until 3D's editor has
+  an address in the app; a backup of everything or of the settings is recognised and sent to `/m/settings/` (3A).
+* **Tests:** `tests/app_add.mjs` (through the launcher, by touch, every flow with real files from
+  `tests/app_add_fixtures.py`; `ADD_SHOTS=<dir>` photographs them), `tests/test_appadd.py`.
