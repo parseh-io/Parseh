@@ -940,6 +940,25 @@ Asked one by one; every recommendation taken.
 The owner added, the same day: **a video's film or sound on the partner can be watched streamed** instead of copied
 in (see "on <partner>" cards above and `docs/sync.md` decision 7); books' narrations are not streamed.
 
+### As built (3A, a0.7.1)
+
+* **Files.** `lib/appsettings.py` (the page, `/m/settings/api/…`: `summary`, `free`, `sizes`, `holds`, `levels`,
+  `fault`, `task`, and `backup-look` / `backup-load`), `lib/appsettings.js`, `lib/appsettings.css`;
+  `lib/appshelf.js` / `.css` (Add, the groups as blocks, the hub's columns), loaded by `lib/appbridge.js` in the app
+  mode only. The hub's door is `appsettings.hub_door()`. Tests: `tests/app_settings.mjs`, `tests/test_appsettings.py`.
+* **Every action goes through the computer's own routes** (devices, backups, the reading help, the pictograms, the
+  prompts, `/__prefs`); what is new is the device's: the reminder, the sizes before, the free room, a backup brought
+  in (looked at under a token, then loaded as a task found again after a kill).
+* **The reminder** (decision 5) counts what sync's log says THIS install changed (books, videos, documents, decks,
+  prompts, languages, LaTeX themes), per shelf against that shelf's last backup (everything counts for all).
+  Never backed up and something made here: *No backup yet of what you made here*.
+* **Moved against the design:** *Your prompts* is a section of its own (decision 7), before About. Share is drawn
+  only for a backup under 64 MB (a share sheet takes bytes); above, Save only. Saving a backup asks for room for two
+  copies (packed in `.tmp/`, then written out). Loading always merges the settings as a computer's Load does with no
+  choice made. The question waiting opens a sheet with its choices only: the two versions side by side still need
+  a mobile version of the computer's question page. *Holds* shows the room per kind; the choices are 4A's.
+* **The kit:** `Devkit.panes(…, {twoFrom: 720})`, two side by side on a tablet upright from 720 px (decision 1).
+
 ---
 
 ## Every add flow (3B)

@@ -25,7 +25,7 @@ from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
-for p in ("markdown/exlex", "markdown/app", "lib", "youtube/lib", "."):
+for p in ("markdown/exlex", "markdown/app", "lib", "youtube/lib", "tests", "."):
     sys.path.insert(0, str(ROOT / p))
 
 import appmode                                                 # noqa: E402
