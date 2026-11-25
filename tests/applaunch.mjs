@@ -450,10 +450,10 @@ export async function startDevice(opts = {}) {
 }
 
 /* A PAGE SETTLED: loaded, its fonts in, the network quiet for a moment (a page that never goes quiet is taken as
-   it is after 8 s). */
-export async function settle(page) {
+   it is after `quiet` ms: a mobile page's worker filling its caches keeps it busy for minutes). */
+export async function settle(page, quiet = 3000) {
   await page.waitForLoadState('load').catch(() => {});
-  await page.waitForLoadState('networkidle', {timeout: 8000}).catch(() => {});
+  await page.waitForLoadState('networkidle', {timeout: quiet}).catch(() => {});
   await page.evaluate(() => document.fonts && document.fonts.ready).catch(() => {});
   await sleep(250);
 }
