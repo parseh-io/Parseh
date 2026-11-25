@@ -48,6 +48,7 @@ LIB = ROOT / "lib"
 # the harness named, which does; or it serves a scratch copy of the toolbox (the
 # copy's own lib/ is imported, so the copy's own config/ is the one written).
 HARNESSES = {
+    "appmode_harness.py": "cardkit_harness.py",
     "analysis_harness.py": "redirects",
     "arasaac_harness.py": "redirects",
     "backups_harness.py": "redirects",
