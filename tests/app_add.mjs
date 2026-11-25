@@ -32,7 +32,7 @@ function check(name, ok, detail = '') {
   return !!ok;
 }
 const HOME = Deno.env.get('HOME');
-const RUN = HOME + '/.cache/parseh-tests-tmp/a071-3b/add-run';
+const RUN = HOME + '/.cache/parseh-tests-tmp/app-add-run';
 const SHOTS = Deno.env.get('ADD_SHOTS') || '';
 try { await Deno.remove(RUN, {recursive: true}); } catch (_) {}
 await Deno.mkdir(RUN + '/fx', {recursive: true});

@@ -203,8 +203,9 @@ def serve_it(tmp, port):
     # the checkout's own folder
     import bundle
     install = bundle.install
-    bundle.install = lambda data, replace=False, root=None: install(data, replace=replace,
-                                                                    root=root or str(tmp / "root"))
+    # (every other argument passed through: 3B's as_name, "Keep both")
+    bundle.install = lambda data, replace=False, root=None, **kw: install(data, replace=replace,
+                                                                          root=root or str(tmp / "root"), **kw)
     # A COMPUTER SLOW TO MAKE A DOCUMENT'S HTML PAGE (tests/mobile_pages.mjs,
     # partExport): the seconds <tmp>/export-delay holds, slept before the page
     # is made, for as long as the file is there; and the page it made, in
