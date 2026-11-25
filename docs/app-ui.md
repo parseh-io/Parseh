@@ -609,9 +609,9 @@ samples page in every form.
 
 Each section is written and agreed just before its surface is built.
 
-* **The hub and the shelves** (2B, 3B, 4A) — below, for the owner to agree.
-* **Settings** (3A) — below, for the owner to agree.
-* **Every add flow** (3B) — below, proposed 2026-11-25, waiting for the owner.
+* **The hub and the shelves** (2B, 3B, 4A) — below, agreed 2026-11-25.
+* **Settings** (3A) — below, agreed 2026-11-25.
+* **Every add flow** (3B) — below, agreed 2026-11-25.
 * **The exercise form and the deck pages** (3C) — to be written.
 * **The editor** (3D) — to be written.
 * **Editing inside a video and a book** (3E) — to be written.
@@ -685,6 +685,10 @@ always there for an action used now and then takes a tenth of a phone's height (
 * **The partner away:** the cards stay; Fetch is greyed and says *Desk computer cannot be reached*
   (`appframe.offline()`), here because here is where it matters.
 * **No partner:** no such cards.
+* **Videos: Watch from <partner>** (owner, 2026-11-25; `docs/sync.md` decision 7): a video card on the partner
+  offers *Watch from Desk computer* beside *Fetch*: the light parts come in, the film plays streamed through the
+  device's own server, nothing of it is written here. The same choice is in the player of a video held without its
+  film. Away, it is greyed like Fetch. Books' narrations are not streamed: fetched per recording, as before.
 * **Videos:** a channel with no video on the device is a dashed channel card; on a channel's page each video not
   here is a dashed video card. The studio's library and the decks use the same card in their lists.
 * **Counts:** a language's heading says what is here and what is elsewhere (*1 · 2 on Desk computer*); the chips
@@ -915,11 +919,32 @@ question 7. Reached by address, each answers *not on this device* (`appframe.abs
 8. **Where a backup is loaded.** (a) Every load in Settings → Backups; the shelves have no backup buttons. (b) Also
    on each shelf, as on a computer. *I recommend (a):* one place, and the shelves stay for reading.
 
+### Decided with the owner (2026-11-25)
+
+Asked one by one; every recommendation taken.
+
+1. **Settings on a tablet upright:** the list beside the open section from 720 px wide; one at a time below.
+2. **Things only on the partner:** in their language's group, after what is here, dashed, with *Fetch*.
+3. **A tablet's shelf with small groups:** the groups as blocks side by side, each heading over its own cards.
+4. **Add on a phone:** a floating *+ Add* low at the right; beside the title on a tablet.
+5. **A reminder to back up:** amber *last backup N days ago* on the Backups row and the hub's Settings door, once
+   something made here is newer than a backup over 14 days old. No notification.
+6. **The free room:** a new bridge call `ParsehApp.freeSpace()`; a download that will not fit is refused before it
+   starts.
+7. **Prompts and Skills:** your prompts in Settings (export through Share, import through the file chooser, delete);
+   Skills stay on a computer.
+8. **Where a backup is loaded** (this question and 3B's question 2, put as one): Settings → Backups is the one place
+   with backup buttons, the shelves get none; a backup zip picked in an Add flow anyway is recognised and offered for
+   restoring.
+
+The owner added, the same day: **a video's film or sound on the partner can be watched streamed** instead of copied
+in (see "on <partner>" cards above and `docs/sync.md` decision 7); books' narrations are not streamed.
+
 ---
 
 ## Every add flow (3B)
 
-*Proposed 2026-11-25; not yet agreed with the owner.* How a person with only a phone or a tablet brings in a book,
+*Agreed with the owner 2026-11-25 (see "Decided" at the end).* How a person with only a phone or a tablet brings in a book,
 a video, a document and exercises. App mode only: with it off, none of these pages exists (`lib/appframe.py`
 answers "not on this device") and the phone's browser on a computer stays a reader.
 
@@ -1226,3 +1251,19 @@ tablet sideways. The exercises' list keeps 56 px rows on every form.
 8. **When the check refuses a chatbot's answer.** (a) Show what was wrong and offer *Copy what was wrong*, to paste
    back into the chatbot so it fixes its answer. (b) Show it only. **I recommend (a):** on a phone, that copy is
    the only easy way to tell the chatbot what to fix.
+
+### Decided with the owner (2026-11-25)
+
+Asked one by one.
+
+1. **An add left half way:** a card on the shelf (*Adding: … — step 6 of 9*, *Continue*, *Discard*).
+2. **Library and deck backups:** decided with 3A's question 8: loaded in Settings → Backups; a backup zip picked in
+   an Add flow is recognised and offered for restoring.
+3. **A book already on the shelf:** **three choices, *Replace it*, *Keep both*, *Don't add it*** (the owner's choice,
+   against the recommendation). *Keep both* adds the new one as a book of its own: a new id, its title marked
+   *(2)* until renamed, its own reading position and its own sync unit. The two never merge.
+4. **A video someone made, as a zip:** a third way to add a video, in a0.7.1.
+5. **Sending a prompt:** *Copy* buttons and *Share to an app…*.
+6. **A film from the device:** copied in as soon as it is chosen, while the person goes on.
+7. **Write it yourself:** a sheet asks the title and the two languages first, then the editor opens.
+8. **An answer the check refuses:** shown, with *Copy what was wrong*.

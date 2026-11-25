@@ -1729,4 +1729,24 @@ recommendation. 4A builds them as written.
    again in its new version in the same sync, whatever the network?**
    Decided: yes when the background-sync choice allows the network in use,
    otherwise at the next sync on Wi-Fi.
+7. **A video's film or sound that is on the partner: copy it in, or play it
+   from there?** Added by the owner the same day: **both**. Beside *Fetch*,
+   a video whose film (or sound, for a video that is only sound) is on the
+   partner offers **Watch from <partner>**: it plays streamed, nothing of the
+   film is written to the device, and the device keeps holding it without.
+   * The page plays an address of the device's own server, which passes each
+     range request on to the partner over the pairing's channel (the device
+     calls, as for every sync op; the launch key and the pairing's secret are
+     never in the page). Seeking works because the ranges are passed through.
+   * Only while the partner can be reached. Away, the player says *Desk
+     computer cannot be reached* and offers *Fetch* for later.
+   * The light parts (transcript, glosses, chunks) still come in first, as for
+     Fetch's light choice: they are small, and the player needs them to show
+     the lines.
+   * A video linked to YouTube is unchanged: it plays from YouTube.
+   * Only the device streams from the computer; a computer never calls a
+     device (1D), so the other way does not exist.
+   * **Books' narrations are not streamed.** They stay as decided in 2 above:
+     a book may hold none, some or all of its recordings, chosen per recording,
+     and a recording is fetched before it is heard.
 <!-- end a0.7.1, lane 2D -->
