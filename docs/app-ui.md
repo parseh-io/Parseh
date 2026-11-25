@@ -609,11 +609,308 @@ samples page in every form.
 
 Each section is written and agreed just before its surface is built.
 
-* **The hub and the shelves** (2B, 3B, 4A) — to be written.
-* **Settings** (3A) — to be written.
+* **The hub and the shelves** (2B, 3B, 4A) — below, for the owner to agree.
+* **Settings** (3A) — below, for the owner to agree.
 * **Every add flow** (3B) — to be written.
 * **The exercise form and the deck pages** (3C) — to be written.
 * **The editor** (3D) — to be written.
 * **Editing inside a video and a book** (3E) — to be written.
 * **The recordings list** of a book held without them (4A) — to be written.
 * **The jobs** (4B) — to be written.
+
+---
+
+## The hub and the shelves (2B, 3B, 4A)
+
+Lane 3A design, a0.7.1. Seen through the launcher: `.claude/a071-build/design-3a/index.html` (the prototypes are in
+`.claude/a071-build/proto-3a/`, served at their future addresses by `page.route`; nothing in Parseh changed).
+
+### What it is today
+
+* **The hub** (`serve.py`, the `hub-mobile` block): the brand, the language chips, five doors (Books, Videos,
+  Studio, Exercises, Review later), then the Guide and *As an app* (gone in the app mode, 2B), then the licence, the
+  version and the author's links. **No Settings door**: the browser hub's door to `/settings/` is drawn in the
+  browser layout only, because the mobile hub "administers nothing".
+* **The shelves**: `/m/books/` (`lib/mobile.py`, `books_page`), `/m/videos/` and a channel's page
+  (`videos_page`, `channel_page`), the studio's library `/studio/` and the decks `/exercises/` (the studio's
+  templates, which load the kit through `MODE_SCRIPT`). They only read. One column under 600 px, two from 600 px, in
+  a column of at most 880 px; a language's heading always takes the whole width.
+
+### What goes, what comes
+
+* Goes: *As an app* (2B, done); every "added in the browser interface" sentence (2B, done: an empty shelf names the
+  partner, `_arrive`).
+* Comes: a **Settings** door on the hub; an **Add** on each shelf (3B fills what it opens); **"on <partner>"
+  cards** with **Fetch** (4A fills them); a **wider column and more columns** on a tablet.
+
+### The Settings door
+
+* **First of the lower doors**, before the Guide: below the five doors that are what Parseh is for, since Settings
+  is visited now and then. A solid card (the Guide's is dashed: it leads out of the app's own pages).
+* It says *Computers to sync with, backups, reading help*, and carries up to two tags: the sync state (*synced
+  4 min ago*, *Desk computer cannot be reached*, nothing with no partner) and the backup warning of question 5.
+* **Not a ⚙ in the top bar.** The ⚙ is the settings sheet of the page in front (the brief); a second gear meaning
+  something else would be one button with two meanings.
+
+### Add on each shelf
+
+| shelf | the button | what it opens (3B, 3C, 3D) |
+|---|---|---|
+| `/m/books/` | + Add a book | a bundle or a shelf zip from the device (`pickFile`); never "make a book" |
+| `/m/videos/`, a channel's page | + Add a video | 3B's video flow; on a channel's page the channel is filled in |
+| `/studio/` | + New document | a new document, or a `.md` from the device (3B, 3D) |
+| `/exercises/` | + New deck | a new deck, or a deck file (3B, 3C) |
+
+Review later and the hub have no Add: a flag is made in the reader and the player, and each shelf has its own.
+
+| form | where Add is |
+|---|---|
+| phone upright (`narrow`) | a floating button low at the right, 56 px high, *+ Add* (TalkBack: *Add a book*), above the gesture bar; the shelf keeps 110 px free at its foot so the last card is never under it |
+| phone sideways (`short`) | the same button, low at the right: the right rail of rule 3.8 with one action in it |
+| tablet upright and sideways | a button beside the shelf's title, *+ Add a book*; no floating button |
+| an empty shelf, any form | the same button also inside the empty shelf's words: one tap from nothing |
+
+It hides while the on-screen keyboard is up. Why not a bar across the bottom: a shelf is for reading, and a bar
+always there for an action used now and then takes a tenth of a phone's height (question 4).
+
+### "on <partner>" cards and Fetch (4A fills them)
+
+* **Where:** in the group of their language, after what is on the device (question 2). A dashed card, the title
+  dimmed, a line *on Desk computer · 6 MB* and a **Fetch** button (48 px). A tap anywhere on the card opens the
+  same sheet as Fetch: a bigger target, and a card that opens nothing reads as broken.
+* **Fetch's sheet:** what comes and its size first (the text, pictures and reader; the narration or the film stays,
+  each fetched later from the reader's or the player's ⚙), the room left on the device (question 6), then *Fetch ·
+  6 MB* and *With everything · 218 MB*. The card then shows its progress (`Devkit.progress`, kept on the server, so
+  it survives the background and a kill) and becomes an ordinary card in place when it is in.
+* **The partner away:** the cards stay; Fetch is greyed and says *Desk computer cannot be reached*
+  (`appframe.offline()`), here because here is where it matters.
+* **No partner:** no such cards.
+* **Videos:** a channel with no video on the device is a dashed channel card; on a channel's page each video not
+  here is a dashed video card. The studio's library and the decks use the same card in their lists.
+* **Counts:** a language's heading says what is here and what is elsewhere (*1 · 2 on Desk computer*); the chips
+  and the hub's doors count what is here.
+
+### Columns on a tablet
+
+Decision 5 holds (1, 2, 2, 3). Two things are added:
+
+* **The column widens with the form:** 760 px on a tablet upright, 1180 px on a tablet sideways (today 880 px in
+  both: 200 px empty on each side sideways). The hub's doors go 1, 2, 2, 3 like the shelves.
+* **A language's group is a block** (question 3). A language with fewer things than there are columns takes only
+  their width, and the next language starts beside it; its heading stays above its own cards. Today the seeded
+  shelf on a tablet sideways (seven languages, one book each) is seven rows of one card, two thirds of each row
+  empty; as blocks it is three rows. The chips hide whole groups, so filtering still works.
+
+### The keyboard, back, the background
+
+* **Keyboard:** the shelves have no field (the `/` filter of decision 6 would be one; Add hides while it is up).
+* **Back:** an open Add or Fetch sheet closes first; then the page goes back; on the hub, back leaves the app.
+* **Background:** a fetch goes on in the server; its progress is read again on the way back (`Devkit.progress` by
+  the unit's id). `onResume` re-reads the shelf, because a sync may have brought or removed things meanwhile: the
+  cards are drawn again in place, the scroll kept on the same card (`Devkit.anchor`), never a reload.
+* **Turning:** the columns follow the form at once (`devkit:form`); an open sheet stays open.
+
+### Still open
+
+* The studio's library and the decks: their top bars wrap on a phone (part one). 3B and 3C put Add there and mend
+  the bar in the same change.
+* Whether an "on <partner>" card says its light or its whole size (4A).
+* A tablet upright's hub still ends two thirds of the way down (seven doors in two columns). Left as it is.
+
+---
+
+## Settings (3A)
+
+### What it is today
+
+* **On a computer**, `/settings/` is thirteen doors, each a page of its own (`lib/settingspage.py`, `DOORS`):
+  Reading help, Network, Devices, Updating Parseh, LaTeX drawings, Speech to text, LM likelihood, Your prompts,
+  Pictograms (ARASAAC), Linguistic analysis, Languages, Skills for your chatbot, Backups, About. Each page opens with
+  the list of all the doors, and most carry a lock line *changed on the computer only*.
+* **Devices** (`lib/devicespage.py`, `lib/syncpage.js`): this computer (its name; *a copy of another computer: give
+  it its own identity*), the partners (state, *Sync now*), pairing (*Show a code*, or type a code, an address and a
+  fingerprint), the questions waiting, the jobs (*send* and *accept*), what this computer holds, *Kept for a day*,
+  the diff files, *Out of date*.
+* **Backups** (`lib/backupspage.py`): everything (`lib/wholebackup.py`), your settings (`lib/configbackup.py`) and
+  each shelf, each with the day of its last backup (`lib/backupdays.py`); loading a shelf's backup is done on that
+  shelf's page.
+* **In the app mode today** `/settings/` answers *not on this device* (`lib/appframe.py`, `PAGES`), and the hub has
+  no door to it.
+
+**What moved against the brief:** the brief speaks of "the day's automatic backups (`backupdays.py`)". There are
+none, on a computer either: `backupdays.py` writes down **the day each backup was last downloaded**. The device
+shows those days; whether it also reminds is question 5.
+
+### The page
+
+`/m/settings/`, one mobile page (added to `appframe.PAGES` and `MOBILE_PAGES`), built on `Devkit.panes`: **pane a
+is the list of sections, pane b the open one.** Each row of the list says the section's name and one line of its
+state (*Desk computer · synced 4 min ago*, *Last backup of everything 23 days ago*), so the list is itself the state
+of the device. A section has its own address, `/m/settings/<section>/` (the same page, opened on it), so a link from
+a notification or from the hub door's tags lands on it.
+
+The sections, in this order: **Devices**, **Jobs**, **What this device holds**, **Backups**, **Reading help**,
+**Languages and look**, **About**. What syncs and what could be lost first; what is set once last.
+
+| form | layout |
+|---|---|
+| phone upright | the list alone; a tap opens the section on the whole screen, with *‹ Settings* at its top; back returns to the list. The section scrolls with the page, not inside a box |
+| phone sideways | the same, one pane; the top bar folds while reading down; sheets are side sheets |
+| tablet upright | the list beside the open section from 720 px wide (an 800 px tablet); one at a time below that (a 600 px split screen). Question 1 |
+| tablet sideways | the list (about a third) beside the open section, each scrolling on its own; Devices open at first |
+
+Sheets and dialogs are the kit's. The QR scanner is **the app's own screen**, full screen in every form (below).
+
+### Devices
+
+* **This device**: its name, which partners see, with *Rename*. *Give it its own identity* is absent: the app gives
+  the identity (`PARSEH_APP_DEVICE`).
+* **Each partner**: a card with its state (*reachable*, *cannot be reached*, *away since …*), when it last synced,
+  what it holds that this device leaves out; *Sync now*, and *Forget…* (a dialog: nothing is deleted on either).
+  *Sync now with every computer* when there are several.
+* **Syncing in the background**: drawn **only when `ParsehApp.backgroundSync` is there and a partner is paired**.
+  Three rows of 56 px: *Every hour, on Wi-Fi only*; *Every hour, on any network* (saying it may use mobile data);
+  *Only while Parseh is open*; and the line *Parseh always syncs as soon as it is opened*. Read with
+  `backgroundSync()`, written with `setBackgroundSync()`; Parseh stores nothing of it (the app is its store).
+* **Pair a computer.** A line first: *On the computer: Settings → Devices → Show a code.* Then three buttons:
+  * **Scan its code** (primary), drawn only when `ParsehApp.scanCode` is there (not through the launcher's door to
+    a real phone). `scanCode()` opens the app's camera on the whole screen; the page draws nothing meanwhile. The
+    camera screen (the Android app's to build) shows a frame, *Point the camera at the code on the computer*, where
+    the code is on the computer, and *Cancel*; its back is *Cancel*. `null` comes back and the page does nothing. A
+    payload (`parseh-pair:2?code=…&fp=…&at=…`) comes back and the page asks once: *Pair with Desk computer? At
+    192.168.1.20:7654, fingerprint 4F:2A:…:9C.* Then the pairing runs with its progress, and the partner's card
+    appears.
+  * **Paste what it shows**: a dialog with one field, for a payload copied from the computer.
+  * **Type its code**: a sheet with the code (capitals), the address (`inputmode=url`) and the fingerprint
+    (optional), as the computer's Devices page asks them. Kept as a draft (`Devkit.draft`), since the person looks
+    away at the computer and may switch apps.
+
+  *Show a code* is absent: a device never listens, so nobody can pair with it from the other side.
+* **Questions waiting**: a row each; a tap opens it in a sheet (the two versions and the choice, as the computer's
+  question page has them); a diff goes out through `save`.
+* **History**: *Kept for a day* and the diff files, folded under one row.
+* Absent: *Out of date* (rebuilding is a job sent from the thing's own page, 4B), the notice *the Paired computers
+  door is shut* (a device has no doors), the lock lines.
+
+### Jobs
+
+* **One switch: *Send heavy jobs to Desk computer***, with the line *each job is asked for on its own page; nothing
+  is sent by itself*. The *accept* switch is absent; one sentence says the device never runs another's jobs.
+* **The jobs sent** (4B fills it): the kind, the thing, its state in words (*waiting for Desk computer*, *recording
+  on Desk computer*, *waiting for the review on Desk computer*, *done*, *failed: …*), and *Open* on the thing.
+* No partner: *No computer is paired*, and a button to Devices. No switch.
+
+### What this device holds (4A fills it)
+
+What Parseh takes on the device and what is free, per kind and in all; the choices of `holding.json`'s `light`
+(books without their narration, videos without their film, documents without their recordings, for what comes from
+partners); the languages left out, as chips. The line *What this device made stays whole, always*.
+
+### Backups
+
+A device used alone is the only copy of what was made on it; the section opens by saying so in one sentence.
+
+* **Everything** (the four shelves and the settings), **Your settings**, and **each shelf** (books, videos, studio
+  documents, exercise decks): each with its **size said first** (*about 1.3 GB*), the day of its last backup, and
+  *Save…* (`ParsehBridge.save`), *Share…* (`ParsehBridge.share`) and *Load…*.
+* **Loading** starts with `pickFile`; then a sheet says the file's name, its size and what it holds (*7 books,
+  3 channels, 12 documents, 4 decks and your settings*), the *Replace* switch as on a computer, then *Load · 1.3 GB*.
+  Progress by `Devkit.progress`, so it is there again after the background or a kill. **Every load is here**
+  (question 8): the mobile shelves have no backup buttons.
+* What a device cannot hold is said, not failed on: a computer's backup carries the Anki card store and the clip
+  tray, which a device has not; the load sheet says they are left out.
+
+### Reading help
+
+As the computer's page (`lib/lookuppage.py`) orders it: **your languages first** (those with books or videos), each
+with its dictionary, translated sentences, translation model (run in the page, `lib/mt.js`) and, for Japanese and
+Chinese, character parts; **other languages** folded under one row; **shared by every language** (English synonyms,
+character components); and **Pictograms (ARASAAC)**, with its two sizes and its licence.
+
+* Every *Get* opens a sheet first: the size (*61 MB*), the room left on the device, and *on mobile data it counts
+  against your plan*; then *Get · 61 MB*. The row then shows its progress, which goes on in the background.
+* *Remove* asks first: what is removed is large to fetch again.
+* Absent: Linguistic analysis (the analyzers), Speech to text, LM likelihood, and the speech part of the reading
+  help's status.
+
+### Languages and look
+
+* **Theme**: *As the device*, *Light*, *Dark*, *Sepia*, as four chips (the ◐ in the bar still turns through them).
+* **The levels' names**, per language (`prefs`, twelve characters at most): a tap on a level opens a dialog.
+* **Languages**: the eleven, read only, with what each has on this device. One line: *a new language is added on a
+  computer*.
+* Page zoom stays in the ⚙ sheet of each page.
+
+### About
+
+Parseh's version and the app's (`ParsehBridge.version()`); *When something goes wrong*: the fault report, *Share the
+report…* (`share`, as text) and *See it* (a sheet); the guide and the licences. Absent: the installation paths and
+the server's log path, which mean nothing on a device.
+
+### Absent, not merely shut
+
+Network (who may reach Parseh, the code shown, the port, the certificate), Updating Parseh, the stop button, LaTeX
+drawings, Speech to text, LM likelihood, Linguistic analysis, adding a language and writing its prose, *Show a
+code*, *accept jobs*, a new identity, *Out of date*, the list of all doors at the top of every page (pane a replaces
+it), and every lock line *changed on the computer only* (a device administers itself). Your prompts and Skills:
+question 7. Reached by address, each answers *not on this device* (`appframe.absent_page`), as it does today.
+
+### The keyboard, back, the background
+
+* **Keyboard.** The fields: the device's name, the code sheet, the paste dialog, a level's name. With the keyboard
+  up on a phone sideways only the field and the sheet's foot stay (the kit). In the code sheet Enter goes to the
+  address, and in the address Enter pairs; never while an IME composes. On a hardware keyboard Escape is back.
+* **Back**: a sheet or a dialog closes first; then the section returns to the list (where the two are not side by
+  side); then the hub. Where the list is beside the section, back goes to the hub: choosing another section is not
+  a step.
+* **Background.** The person leaves to read a code on the computer, to find a backup file, or while a dictionary
+  downloads. The code typed and the open section are kept (`Devkit.draft`, the address); a download, a backup being
+  packed or loaded, and a pairing are the server's tasks, shown with `Devkit.progress` and found again after a
+  kill. `onResume` re-reads the partners' states, the time of the last sync and the jobs.
+* **Turning**: the section stays open; from tablet sideways to phone upright the open section stays the one shown,
+  and back leads to the list.
+
+### Still open
+
+* **Big files and the bridge.** `save(name, mime, bytes)` and `pickFile` carry the bytes through the page. A 1.3 GB
+  backup cannot cross a WebView's bridge as text. Proposal for `docs/app.md`: `ParsehApp.saveUrl(path, name)` (the
+  app reads the server's own file, with the key, and writes it where the person chooses) and a `pickFile` that hands
+  the file to the server and gives the page a token. Small files keep today's calls.
+* **The size before packing**: a new answer in the backups API, the sum of the files' sizes, quick, before the zip
+  is made.
+* **The kit**: two panes on a tablet upright need an option of `Devkit.panes` (two from a width, not only on
+  `wide`), if question 1 is yes.
+* A question waiting, drawn in a sheet: the computer's question page is a browser page; its content needs a mobile
+  version.
+* Where a job's notification lands (4B).
+
+### Questions for the owner
+
+1. **Settings on a tablet held upright.** (a) The list beside the open section, from 720 px wide: an 800 px tablet
+   gets both; a 600 px split screen gets one at a time. (b) One at a time, as on a phone; two only sideways (the
+   kit's default). *I recommend (a):* at 800 px a 300 px list beside a 500 px section is comfortable, and part one
+   found a tablet upright half empty.
+2. **Where things on a computer appear on a shelf.** (a) In their language's group, after what is on the device,
+   dashed, with Fetch. (b) In a section of their own at the foot, *On Desk computer*. (c) Hidden until a chip *also
+   on Desk computer* is on. *I recommend (a):* a person looks for "my Persian books", the chips already sort by
+   language, and the dashed card and Fetch make the difference plain.
+3. **A tablet's shelf when a language has one or two things.** (a) The groups as blocks side by side, each heading
+   over its own cards. (b) A heading across the whole width, as today: one card and empty columns. (c) No headings
+   on a tablet, the language a tag on each card. *I recommend (a):* the seeded shelf goes from seven rows to three,
+   and the headings stay.
+4. **Add on a phone.** (a) A floating *+ Add* low at the right. (b) A bar across the bottom. (c) A button beside the
+   title, as on a tablet. *I recommend (a):* low for the thumb, and it costs no height; (c) is out of the thumb's
+   reach, and (b) takes a tenth of the screen for something used now and then.
+5. **A reminder to back up.** (a) The Backups row and the hub's Settings door say *last backup 23 days ago* in
+   amber, once something made on the device is newer than the last backup and that backup is more than 14 days
+   old. (b) As (a), and a notification once a week then. (c) Only the date, no colour. *I recommend (a):* a device
+   alone is the only copy, but a notification about housekeeping is soon turned off.
+6. **The free room on the device.** (a) A new bridge call, `ParsehApp.freeSpace()`, so every size said before a
+   download also says what is left. (b) Say only the size. *I recommend (a):* a 342 MB dictionary or a 1.3 GB
+   backup on a full phone should be refused before it starts, not half way.
+7. **Your prompts and Skills on the device.** (a) Your prompts in Settings (export through Share, import through the
+   file chooser, delete); Skills absent. (b) Both. (c) Neither: both stay on a computer. *I recommend (a):* copying
+   a prompt into a chatbot app is the device's main way to make things, while a skill is a file a chatbot's phone
+   app mostly cannot install.
+8. **Where a backup is loaded.** (a) Every load in Settings → Backups; the shelves have no backup buttons. (b) Also
+   on each shelf, as on a computer. *I recommend (a):* one place, and the shelves stay for reading.
