@@ -277,3 +277,5 @@ html[data-keyboard=up] .dk-panes.dk-stacked .dk-panes-row>[data-pane=b]:not(.dk-
 .dk-sheet .dk-sheet-body>.dk-panes.dk-stacked>.dk-panes-row>[data-pane=a]{flex:1 1 0;min-height:0;overflow:auto}
 .dk-sheet .dk-sheet-body>.dk-panes.dk-stacked>.dk-panes-row>[data-pane=b]{position:static;padding-top:4px}
 html[data-keyboard=up] .dk-sheet .dk-sheet-body>.dk-panes [data-pane=a]{padding-bottom:72px}
+/* the bar above the keyboard up while the keyboard is not (a hardware keyboard, the launcher): a sheet's foot above it */
+html.dk-keybar-on:not([data-keyboard=up]) .dk-sheet .dk-sheet-foot{margin-bottom:var(--dk-keybar-h,56px)}

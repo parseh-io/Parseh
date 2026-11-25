@@ -2723,3 +2723,24 @@ function exAppMount(o) {
   window.__exaForm = sheet.form;          // what a suite asks of the open form (tests/app_exercises.mjs)
   return sheet;
 }
+
+/* THE FORM'S OWN OVERLAYS ON A DEVICE (3C): the LaTeX drawing sheet, the maths sheet, the pictogram picker and a step's
+   computer dialogs are today's overlays, opened over the big sheet.  Each one takes a place in the back order the
+   moment it appears (back closes it first, by its own Cancel, never the form under it), and gives it up when it goes. */
+(function () {
+  if (!exApp()) return;
+  const SEL = ".latex-overlay, .pg-overlay, #modal-root > .modal-overlay";
+  const held = new Map();
+  const shut = node => {
+    const c = node.querySelector('[data-x="cancel"], .pg-close, [data-x="close"], button[aria-label="Close"]');
+    if (c) c.click(); else node.remove();
+  };
+  const look = () => {
+    document.querySelectorAll(SEL).forEach(n => {
+      if (!held.has(n)) held.set(n, window.Devkit.pushBack(() => { held.delete(n); shut(n); }));
+    });
+    for (const [n, entry] of held) if (!n.isConnected) { held.delete(n); window.Devkit.popBack(entry); }
+  };
+  const start = () => new MutationObserver(look).observe(document.body, {childList: true, subtree: true});
+  if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
+})();

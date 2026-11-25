@@ -79,7 +79,7 @@ html[data-form=medium] .exa-pvbtn,html[data-form=wide] .exa-pvbtn{display:none}
 .exa-fields .ex-form-body{display:flex;flex-direction:column;gap:14px;overflow:visible;max-height:none;padding:0}
 .exa-fields .ex-form-section{margin:0;padding:12px;border:1px solid var(--dk-rule);border-radius:12px}
 .exa-fields .ex-form-section>h4{margin:0 0 8px;font-size:15px}
-.exa-fields .ex-author-field{display:flex;flex-direction:column;gap:4px;margin:0 0 10px}
+.exa-fields .ex-author-field{display:flex;flex-direction:column;align-items:stretch;text-align:start;gap:4px;margin:0 0 10px}
 .exa-fields .ex-author-field>span{font-size:14px}
 .exa-fields :is(textarea,input[type=text],input[type=number],input:not([type]),select){min-height:48px;font-size:16px;box-sizing:border-box;width:100%;
   padding:10px 12px;border:1px solid var(--dk-rule);border-radius:8px;background:var(--dk-page);color:var(--dk-ink);unicode-bidi:plaintext}

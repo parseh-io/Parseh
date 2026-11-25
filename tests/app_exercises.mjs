@@ -1,0 +1,553 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/* A DECK AND ITS EXERCISES, ON THE DEVICE (a0.7.1, lane 3C; docs/app-ui.md, "The exercise form and the deck pages"):
+
+     deno run --allow-all tests/app_exercises.mjs           (CHROME_BIN, PARSEH_PYTHON as for every launcher suite)
+     EX_SHOTS=<dir> deno run --allow-all tests/app_exercises.mjs   also photographs the built screens in the five
+                                                                   forms, with an index.html contact sheet
+
+   Through the launcher's harness (tests/applaunch.mjs): the device in a seeded tree, the device's limits on, headless,
+   BY TOUCH (CDP taps, a long press, touch scrolls); the keyboard by a shrunken viewport.  What is made, moved, copied,
+   deleted and put back is looked for in the deck's own files and API, never taken from the page's word:
+     * the deck page in the five forms: no sideways scroll, every target >= 48 px, rows >= 72 px, + Exercise 56 px;
+     * the grouped picker, Paste first (decision 7); a vocabulary card typed in, a picture by the chooser, a recording
+       by the fake microphone, the preview swapped in on a phone, saved -> in the deck's file with its two files;
+     * the keyboard up: the field in view in the big sheet, above the bar, the sheet the window's height;
+     * the draft: across a reload (the form opens again by itself), a server restart; back and × close at once and
+       keep it, the half-written card, Continue, Discard (decision 4);
+     * select mode: More's range and the hold on a second row (decision 2), Move to A new deck… for real;
+     * an exercise beside the list on a tablet sideways (decision 5), in its place on a phone, back to the list;
+     * the form beside its preview in a large side sheet on a tablet sideways (decision 1), the preview above and
+       folding while typing on a tablet upright (decision 3);
+     * a follow-up made of selected exercises, its steps moved by ⋯ → Move to place…, saved;
+     * a Jolly card holding a LaTeX drawing: the note, LaTeX drawing… in the bar's More (decision 6);
+     * the deck deleted to the bin and put back from Settings (decision 8);
+   and last the suite's own check: deliberately broken code (served through page.route) must make its checks fail. */
+import { startDevice, settle, FORMS } from './applaunch.mjs';
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const results = [];
+function check(name, ok, detail = '') {
+  results.push({name, ok: !!ok, detail});
+  console.log((ok ? '  ok   ' : '  FAIL ') + name + (detail && !ok ? ' -- ' + detail : ''));
+  return !!ok;
+}
+const HOME = Deno.env.get('HOME');
+const RUN = HOME + '/.cache/parseh-tests-tmp/app-exercises-run';
+const SHOTS = Deno.env.get('EX_SHOTS') || '';
+const PNG = new URL('../lib/icons/apple-touch-icon.png', import.meta.url).pathname;
+try { await Deno.remove(RUN, {recursive: true}); } catch (_) {}
+const dev = await startDevice({form: 'phone', headless: true, tree: 'seeded', limits: true, run: RUN + '/dev'});
+let p = dev.page;
+const flags = {};
+p.on('pageerror', e => { if (!flags.stack) { flags.stack = e.stack; console.log('  PAGEERROR ' + String(e.stack).slice(0, 900)); } });
+await p.context().grantPermissions(['microphone', 'clipboard-read', 'clipboard-write'], {origin: dev.base});
+const DECK = 'english/everyday-english';
+const DECKDIR = dev.tree + '/exercises/' + DECK;
+async function get(path) {
+  const r = await fetch(dev.base + path, {headers: {Cookie: 'parseh_app_key=' + dev.key}});
+  const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch (_) {}
+  return {status: r.status, json: j, text: t};
+}
+async function send(method, path, body) {
+  const r = await fetch(dev.base + path, {method, headers: {Cookie: 'parseh_app_key=' + dev.key, 'Content-Type': 'application/json'},
+    body: body === undefined ? undefined : JSON.stringify(body)});
+  return r.status;
+}
+async function itemsOf(path) { return ((await get('/exercises/api/decks/' + path)).json || {}).items || []; }
+async function exists(path) { try { await Deno.stat(path); return true; } catch (_) { return false; } }
+async function filesSaying(dir, text) {
+  const out = [];
+  try { for await (const e of Deno.readDir(dir + '/items')) { const t = await Deno.readTextFile(dir + '/items/' + e.name); if (t.includes(text)) out.push(JSON.parse(t)); } } catch (_) {}
+  return out;
+}
+async function dropDrafts() {
+  const j = (await get('/__drafts')).json || {};
+  for (const d of j.drafts || []) if (/^(exercise|rec):/.test(d.key)) await send('DELETE', '/__drafts/' + encodeURIComponent(d.key));
+}
+
+/* ---------------- touch */
+async function rect(sel) {
+  return await p.evaluate(s => { const e = document.querySelector(s); if (!e || !e.getClientRects().length) return null;
+    const r = e.getBoundingClientRect(); return {x: r.x, y: r.y, w: r.width, h: r.height, top: r.top, bottom: r.bottom, left: r.left, right: r.right}; }, sel);
+}
+async function tap(sel, {scroll = true} = {}) {
+  if (scroll) await p.evaluate(s => { const e = document.querySelector(s); if (e) e.scrollIntoView({block: 'center'}); }, sel);
+  await sleep(80);
+  const r = await rect(sel);
+  if (!r || !r.w) throw Error('nothing to tap: ' + sel + ' on ' + p.url());
+  await p.touchscreen.tap(r.x + r.w / 2, r.y + r.h / 2);
+  await sleep(180);
+}
+async function longPress(sel, ms = 650) {
+  await p.evaluate(s => document.querySelector(s).scrollIntoView({block: 'center'}), sel);
+  const r = await rect(sel);
+  const x = r.x + r.w / 2, y = r.y + r.h / 2;
+  const cdp = await p.context().newCDPSession(p);
+  await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x, y}]});
+  await sleep(ms);
+  await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+  await cdp.detach();
+  await sleep(200);
+}
+async function touchScroll(sel, dy) {
+  const r = await rect(sel);
+  const cdp = await p.context().newCDPSession(p);
+  const x = r.x + r.w / 2, y0 = r.y + r.h * 0.7;
+  await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x, y: y0}]});
+  for (let i = 1; i <= 10; i++) { await cdp.send('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: [{x, y: y0 - dy * i / 10}]}); await sleep(16); }
+  await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+  await cdp.detach();
+  await sleep(300);
+}
+async function waitFor(fn, arg, ms = 15000, what = '') {
+  const t = Date.now();
+  for (;;) {
+    let v = false; try { v = await p.evaluate(fn, arg); } catch (_) {}
+    if (v) return v;
+    if (Date.now() - t > ms) throw Error('waited ' + ms + ' ms for ' + (what || String(fn)) + ' on ' + p.url());
+    await sleep(150);
+  }
+}
+const sheetOpen = sel => p.evaluate(s => !!document.querySelector(s + '.dk-in'), sel);
+async function openDeck(path = DECK) { await dev.open('/exercises/deck/' + path + '/'); await settle(p, 1200); await waitFor(() => document.querySelectorAll('#ad-rows').length, null, 15000, 'the deck page'); await sleep(400); }
+// a field of the open form by its label
+async function field(label) {
+  const id = await p.evaluate(l => {
+    const sheets = [...document.querySelectorAll('.exa-sheet.dk-in')]; const sh = sheets[sheets.length - 1];
+    const lab = [...sh.querySelectorAll('.ex-author-field')].find(x => {
+      const t = x.querySelector('.exa-labeltext') || x.querySelector(':scope > span'); return t && t.textContent.trim() === l; });
+    const f = lab && lab.querySelector('textarea, input[type=text]');
+    if (!f) return '';
+    f.id = f.id || 'exf-' + Math.random().toString(36).slice(2, 8); return f.id;
+  }, label);
+  if (!id) throw Error('no field ' + label);
+  return '#' + id;
+}
+async function typeInto(sel, text) { await tap(sel); await p.keyboard.insertText(text); await sleep(150); }
+
+/* ---------------- measured on every screen: rules 3.1, 3.12 */
+async function measure(label) {
+  const m = await p.evaluate(() => {
+    const small = [];
+    for (const el of document.querySelectorAll('a[href],button,input,select,textarea,[role=button],[role=radio]')) {
+      const cs = getComputedStyle(el);
+      if (!el.getClientRects().length || cs.visibility === 'hidden' || el.type === 'hidden' || cs.display === 'none') continue;
+      if (el.closest('[aria-hidden=true], .pa-pill, .dk-keybar[hidden], .exa-preview .exercise, .ad-pv .exercise')) continue;  // the rendered exercise is today's (studying stays as it is)
+      if (el.tagName === 'A' && el.parentElement.closest('p') && !el.classList.contains('dk-btn')) continue;
+      const r = (el.closest('label.dk-select-box') || el).getBoundingClientRect();
+      if (r.bottom < 0 || r.top > innerHeight) continue;          // off the screen in a scroller: measured where it is seen
+      if (r.width < 47.5 || r.height < 47.5) small.push((el.id || el.className || el.tagName) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height));
+    }
+    return {small, sideways: document.documentElement.scrollWidth - innerWidth};
+  });
+  check(label + ': no sideways scroll', m.sideways <= 1, String(m.sideways));
+  check(label + ': every tap target >= 48 px', !m.small.length, m.small.slice(0, 8).join(', '));
+}
+const SHOTLIST = [];
+async function shot(name, caption) {
+  if (!SHOTS) return;
+  await Deno.mkdir(SHOTS, {recursive: true});
+  await p.screenshot({path: `${SHOTS}/${name}.png`});
+  SHOTLIST.push({name, caption});
+}
+const ORDER = ['phone', 'phone-sideways', 'split', 'tablet', 'tablet-sideways'];
+
+/* ======================= 1. the deck page and the picker in the five forms ======================= */
+async function forms() {
+  console.log('\nthe five forms');
+  for (const f of ORDER) {
+    await dev.turn(f); await sleep(300);
+    await openDeck();
+    const r = await p.evaluate(() => ({rows: [...document.querySelectorAll('#ad-rows > li')].map(li => li.getBoundingClientRect().height),
+      fab: document.querySelector('#ad-add').getBoundingClientRect().height, form: document.documentElement.getAttribute('data-form')}));
+    check(`${f}: rows at least 72 px, + Exercise 56 px`, r.rows.length && r.rows.every(h => h >= 71.5) && r.fab >= 55.5, JSON.stringify(r));
+    await measure(`${f}: the deck page`);
+    await shot(`${f}--01-deck`, 'the deck page');
+    await tap('#ad-deckmore'); await waitFor(() => document.querySelector('.ad-decksheet.dk-in'));
+    await measure(`${f}: the deck's ⋯ sheet`);
+    await shot(`${f}--02-deckmore`, "the deck's ⋯ sheet");
+    await dev.back(); await sleep(300);
+    await tap('#ad-add'); await waitFor(() => document.querySelector('.exa-pickersheet.dk-in')); await sleep(250);
+    await measure(`${f}: the picker`);
+    await shot(`${f}--03-picker`, 'the type picker, grouped, Paste first');
+    await tap('.exa-tile[data-type="flashcard:vocab"]'); await waitFor(() => document.querySelector('.exa-sheet.dk-in')); await sleep(700);
+    await measure(`${f}: the form`);
+    const lay = await p.evaluate(() => {
+      const s = document.querySelector('.exa-sheet.dk-in').getBoundingClientRect(), f = __exaForm;
+      const a = document.querySelector('.exa-sheet [data-pane=a]').getBoundingClientRect(), b = document.querySelector('.exa-sheet [data-pane=b]').getBoundingClientRect();
+      return {w: innerWidth, h: innerHeight, s: {l: s.left, r: s.right, t: s.top, b: s.bottom}, two: f.panes.two(), stacked: f.panes.stacked(),
+              a: {t: a.top, l: a.left, r: a.right}, b: {t: b.top, b: b.bottom, l: b.left, h: b.height}};
+    });
+    if (f === 'tablet-sideways')
+      check('decision 1: on a tablet sideways the form is a large side sheet, its preview beside it, a strip of the deck left',
+        lay.two && lay.s.l > 40 && Math.abs((lay.s.r - lay.s.l) - Math.min(1140, lay.w * 0.9)) < 2 && lay.b.l >= lay.a.r, JSON.stringify(lay));
+    else if (f === 'tablet' || f === 'split')
+      check(`decision 3 (${f}): the preview above the form, a third of the height at most`, lay.stacked && lay.b.b <= lay.a.t + 1 && lay.b.h <= lay.h / 3 + 2, JSON.stringify(lay));
+    else check(`${f}: the form takes the whole window, one pane at a time`, !lay.two && !lay.stacked && lay.s.l < 1 && lay.s.t < 1 && Math.abs(lay.s.b - lay.h) < 2, JSON.stringify(lay));
+    await shot(`${f}--04-form`, 'the form (a vocabulary card, empty)');
+    // the keyboard up on the meaning: in view, above the bar; the sheet the height of what is left
+    const m = await field('Meaning');
+    await tap(m);
+    await dev.keyboard(true); await sleep(700);
+    const k = await p.evaluate(sel => {
+      const fr = document.querySelector(sel).getBoundingClientRect(), s = document.querySelector('.exa-sheet.dk-in').getBoundingClientRect();
+      const bar = [...document.querySelectorAll('.dk-keybar')].find(x => !x.hidden);
+      const pv = document.querySelector('.exa-sheet [data-pane=b]').getBoundingClientRect();
+      return {fTop: fr.top, fBottom: fr.bottom, barTop: bar ? bar.getBoundingClientRect().top : -1, sTop: s.top, sBottom: s.bottom, h: innerHeight,
+              focus: document.activeElement === document.querySelector(sel), pvH: pv.height, stacked: __exaForm.panes.stacked()};
+    }, m);
+    check(`${f}: keyboard up -- the field in view above the bar, the sheet the window's height`,
+      k.focus && k.barTop > 0 && k.fTop >= k.sTop - 1 && k.fTop < k.barTop - 20 && Math.abs(k.sBottom - k.h) < 2, JSON.stringify(k));
+    if (k.stacked) check(`decision 3 (${f}): the preview folds to its title while typing`, k.pvH <= 49, String(k.pvH));
+    await shot(`${f}--05-keyboard`, 'the keyboard up (its share cut off), the bar above it');
+    await dev.keyboard(false); await sleep(400);
+    await p.evaluate(() => document.activeElement && document.activeElement.blur());
+    await dev.back(); await sleep(400);
+    check(`${f}: back closes the form`, !(await p.$('.exa-sheet')));
+  }
+  await dev.turn('phone'); await sleep(300);
+}
+
+/* ======================= 2. a vocabulary card, made on the device ======================= */
+async function makeCard() {
+  console.log('\na vocabulary card, by touch');
+  await dropDrafts();
+  await openDeck();
+  const before = (await itemsOf(DECK)).length;
+  await tap('#ad-add'); await waitFor(() => document.querySelector('.exa-pickersheet.dk-in')); await sleep(300);
+  const pk = await p.evaluate(() => ({first: document.querySelector('.exa-picker > :first-child').id,
+    heads: [...document.querySelectorAll('.exa-group h3')].map(h => h.textContent)}));
+  check('decision 7: the picker has Paste first, then five groups in order', pk.first === 'exa-paste' &&
+    pk.heads.join('|') === 'Cards|Choose|Put in order|Match|A chain', JSON.stringify(pk));
+  await tap('.exa-tile[data-type="flashcard:vocab"]'); await waitFor(() => document.querySelector('.exa-sheet.dk-in')); await sleep(600);
+  await typeInto(await field('Word or expression'), 'lantern');
+  await typeInto(await field('Meaning'), 'a light in a case');
+  await p.evaluate(() => document.activeElement.blur());
+  // a picture, by the device's chooser (the bridge)
+  dev.queueFiles([PNG]);
+  await tap('.exa-sheet .exa-slot[data-kind=image] .dk-slot-pick');
+  await waitFor(() => document.querySelector('.exa-sheet .exa-slot[data-kind=image][data-state=filled]'), null, 10000, 'the picture in its slot');
+  check('a picture chosen fills its slot', true);
+  // a recording, by the microphone
+  await tap('.exa-sheet .exa-slot[data-kind=audio] .dk-slot-rec');
+  await waitFor(() => document.querySelector('.dk-recorder.dk-in'));
+  await shot('phone--06-recorder', 'the recorder, ready');
+  await tap('[data-dk=rec]'); await sleep(1500);
+  await shot('phone--07-recording', 'recording');
+  await tap('[data-dk=rec]');
+  await waitFor(() => document.querySelector('.dk-recorder[data-rec=recorded]'));
+  await tap('[data-dk=use]');
+  await waitFor(() => document.querySelector('.exa-sheet .exa-slot[data-kind=audio][data-state=filled]'), null, 10000, 'the recording in its slot');
+  await measure('phone: the form with its slots filled');
+  await shot('phone--08-filled', 'a card with a picture and a recording');
+  // the preview, swapped in on a phone; back to the fields
+  await tap('#exa-preview-btn', {scroll: false});
+  await waitFor(() => /lantern/.test(document.querySelector('.exa-preview .ex-form-preview').textContent), null, 8000, 'the preview');
+  check('a phone: Preview in the head swaps the form for the server\'s preview', await p.evaluate(() => __exaForm.panes.shown() === 'b'));
+  await shot('phone--09-preview', 'the preview, swapped in');
+  await dev.back(); await sleep(300);
+  check('back from the preview returns to the fields, the form open', await p.evaluate(() => __exaForm.panes.shown() === 'a' && !!document.querySelector('.exa-sheet.dk-in')));
+  await tap('.exa-sheet .exa-save', {scroll: false});
+  await waitFor(() => !document.querySelector('.exa-sheet'), null, 10000, 'the form closed');
+  await sleep(600);
+  const made = await filesSaying(DECKDIR, 'lantern');
+  const md = made.length ? made[0].markdown : '';
+  const img = (/(images\/[^\s)]+)/.exec(md) || [])[1], aud = (/(audio\/[^\s)]+)/.exec(md) || [])[1];
+  check('the card is in the deck\'s file, with its picture and its recording', made.length === 1 && img && aud, md);
+  check('the picture and the recording are in the deck, the recording as the device made it (WebM)', img && aud &&
+    await exists(DECKDIR + '/' + img) && await exists(DECKDIR + '/' + aud) && /\.webm$/.test(aud), img + ' ' + aud);
+  check('the list has one more exercise', (await itemsOf(DECK)).length === before + 1);
+  check('no draft is left once it is added', !((await get('/__drafts')).json.drafts || []).some(d => d.key === 'exercise:' + DECK + ':new'));
+}
+
+/* ======================= 3. the draft (decision 4) ======================= */
+async function drafts() {
+  console.log('\nthe draft');
+  await dropDrafts();
+  await openDeck();
+  await tap('#ad-add'); await waitFor(() => document.querySelector('.exa-pickersheet.dk-in'));
+  await tap('.exa-tile[data-type="match-translations"]'); await waitFor(() => document.querySelector('.exa-sheet.dk-in')); await sleep(500);
+  const left = await p.evaluate(() => { const f = document.querySelector('.exa-sheet .ex-form-list textarea'); f.id = 'pair-left'; return '#pair-left'; });
+  await typeInto(left, 'house');
+  await sleep(1400);
+  const key = 'exercise:' + DECK + ':new';
+  const kept = (await get('/__drafts/' + encodeURIComponent(key))).json;
+  const draftOk = flags.draftOk = check('a draft is on the server a moment after typing', kept && kept.draft && /house/.test(kept.draft.value.source) && kept.draft.value.open === true, JSON.stringify(kept));
+  await p.reload(); await settle(p, 1500);
+  const back1 = await waitFor(() => { const f = document.querySelector('.exa-sheet.dk-in .ex-form-list textarea'); return f && f.value; }, null, 15000, 'the form again').catch(() => '');
+  const reloadOk = check('after a reload the form opens again by itself, as it was', back1 === 'house', back1);
+  await dev.restartServer(); await p.reload(); await settle(p, 1500);
+  const back2 = await waitFor(() => { const f = document.querySelector('.exa-sheet.dk-in .ex-form-list textarea'); return f && f.value; }, null, 15000, 'the form after a restart').catch(() => '');
+  check('after a server restart too', back2 === 'house', back2);
+  await dev.back(); await sleep(500);
+  const card = await p.evaluate(() => { const c = document.querySelector('.ad-halfway'); return c ? c.textContent : ''; });
+  check('back closes the form at once (no question) and the deck shows the half-written card', !(await p.$('.exa-sheet')) && !(await p.$('.dk-dialog')) &&
+    /An exercise you were writing/.test(card) && /Match translations/.test(card), card);
+  await shot('phone--10-halfway', 'the half-written card');
+  const v = (await get('/__drafts/' + encodeURIComponent(key))).json;
+  check('the draft is kept, marked closed', v.draft && v.draft.value.open === false && /house/.test(v.draft.value.source));
+  await tap('.ad-hw-go');
+  const back3 = await waitFor(() => { const f = document.querySelector('.exa-sheet.dk-in .ex-form-list textarea'); return f && f.value; }, null, 8000, 'Continue').catch(() => '');
+  check('Continue opens the form with what was typed', back3 === 'house', back3);
+  await tap('.exa-sheet.dk-in .dk-x', {scroll: false}); await sleep(500);
+  check('× closes it too, the card back', !(await p.$('.exa-sheet')) && !!(await p.$('.ad-halfway')));
+  await tap('.ad-hw-drop'); await waitFor(() => document.querySelector('.dk-dialog.dk-in'));
+  await tap('.dk-dialog.dk-in .dk-primary', {scroll: false}); await sleep(600);
+  check('Discard, asked, takes the card and the draft away', !(await p.$('.ad-halfway')) && !((await get('/__drafts/' + encodeURIComponent(key))).json || {}).draft);
+  // back closes the picker first
+  await tap('#ad-add'); await waitFor(() => document.querySelector('.exa-pickersheet.dk-in'));
+  await dev.back(); await sleep(400);
+  check('back closes the picker, the deck page stays', !(await p.$('.exa-pickersheet')) && /\/exercises\/deck\//.test(p.url()));
+  return {draftOk, reloadOk};
+}
+
+/* ======================= 4. select mode, move, an exercise, a follow-up ======================= */
+async function selecting() {
+  console.log('\nselect mode, moving, an exercise');
+  await openDeck();
+  const n0 = (await itemsOf(DECK)).length;
+  await tap('#ad-select');
+  await tap('#ad-rows > li:nth-child(1)'); await tap('#ad-rows > li:nth-child(4)');
+  await tap('[data-dk=selmore]'); await waitFor(() => document.querySelector('.dk-selmore-sheet.dk-in'));
+  await shot('phone--11-selmore', "the select bar's More");
+  await tap('#dk-sel-range'); await sleep(300);
+  const rangeOk = check('decision 2: More → Select between the first and the last ticked ticks the four',
+    (await p.evaluate(() => document.querySelectorAll('#ad-rows .dk-chosen').length)) === 4);
+  await shot('phone--12-select', 'select mode, four selected');
+  await measure('phone: select mode');
+  await dev.back(); await sleep(300);
+  check('back leaves the select mode', await p.evaluate(() => !document.querySelector('#ad-rows').classList.contains('dk-selecting')));
+  await longPress('#ad-rows > li:nth-child(2)');
+  await longPress('#ad-rows > li:nth-child(3)');
+  await longPress('#ad-rows > li:nth-child(5)');
+  check('decision 2: in select mode a hold on another row ticks everything between',
+    (await p.evaluate(() => [...document.querySelectorAll('#ad-rows > li')].map(l => l.classList.contains('dk-chosen') ? 1 : 0).join(''))).startsWith('01111'));
+  const ids = await p.evaluate(() => [...document.querySelectorAll('#ad-rows .dk-chosen')].map(l => l.dataset.id));
+  // Move… → A new deck…
+  await tap('.dk-actionbar:not([hidden]) .dk-btn:nth-of-type(2)', {scroll: false});
+  await waitFor(() => document.querySelector('.ad-todeck.dk-in'));
+  await shot('phone--13-move', 'Move to…: the decks of the language, A new deck… last');
+  await tap('#ad-newdeck'); await waitFor(() => document.querySelector('.dk-dialog.dk-in input'));
+  await p.keyboard.insertText('Moved here');
+  await tap('.dk-dialog.dk-in .dk-primary', {scroll: false});
+  await waitFor(() => !document.querySelector('.dk-sheet'), null, 10000, 'the move');
+  await sleep(800);
+  const there = await itemsOf('english/moved-here');
+  check('moved for real into A new deck', there.length === ids.length && ids.length === 4 && (await itemsOf(DECK)).length === n0 - 4, JSON.stringify([there.length, ids.length]));
+  // an exercise: in its place on a phone, back to the list
+  await tap('#ad-rows > li:nth-child(1)');
+  await waitFor(() => document.querySelector('#ad-edit') && document.querySelector('#ad-edit').getClientRects().length);
+  await waitFor(() => document.querySelector('.ad-pv .exercise'), null, 8000, 'the solved exercise').catch(() => {});
+  check('a phone: the exercise takes the screen, with Edit', await p.evaluate(() => !document.querySelector('#ad-rows').getClientRects().length || document.querySelector('[data-pane=a].dk-shown') === null));
+  await measure('phone: one exercise');
+  await shot('phone--14-exercise', 'one exercise, its facts, Edit and More');
+  // Copy to another deck (the one made above), from the exercise's More
+  await tap('#ad-onemore'); await waitFor(() => document.querySelector('.ad-onemore-sheet.dk-in'));
+  await tap('#ad-onecopy'); await waitFor(() => document.querySelector('.ad-todeck.dk-in'));
+  await tap('.ad-todeck.dk-in [data-path="english/moved-here"]'); await sleep(900);
+  check('copied for real', (await itemsOf('english/moved-here')).length === 5);
+  await dev.back(); await sleep(400);
+  check('back returns to the list', await p.evaluate(() => !!document.querySelector('#ad-rows').getClientRects().length));
+  // decision 5: a tablet sideways, the exercise beside the list
+  await dev.turn('tablet-sideways'); await sleep(400);
+  await tap('#ad-rows > li:nth-child(2)'); await sleep(800);
+  const two = await p.evaluate(() => { const a = document.querySelector('#ad-panes [data-pane=a]').getBoundingClientRect(), b = document.querySelector('#ad-panes [data-pane=b]').getBoundingClientRect();
+    return {a: a.width, b: b.width, side: a.right <= b.left + 1, now: !!document.querySelector('#ad-rows > li:nth-child(2).ad-now'), edit: !!document.querySelector('#ad-edit')}; });
+  check('decision 5: a tablet sideways, the exercise beside the list with Edit, its row marked', two.a > 300 && two.b > 300 && two.side && two.now && two.edit, JSON.stringify(two));
+  await shot('tablet-sideways--15-twopanes', 'decision 5: the list and the exercise');
+  await dev.turn('phone'); await sleep(400);
+  if (await p.evaluate(() => !document.querySelector('#ad-rows').getClientRects().length)) { await dev.back(); await sleep(300); }
+  // edit the card made above: the meaning changed, saved, in the file
+  await openDeck();
+  const lantern = (await itemsOf(DECK)).find(it => /lantern/.test(it.markdown));
+  if (lantern) {
+    await tap(`#ad-rows > li[data-id="${lantern.id}"]`);
+    await tap('#ad-edit'); await waitFor(() => document.querySelector('.exa-sheet.dk-in')); await sleep(500);
+    const m = await field('Meaning');
+    await p.evaluate(s => { const f = document.querySelector(s); f.value = ''; }, m);
+    await typeInto(m, 'a lamp with a cover');
+    await tap('.exa-sheet .exa-save', {scroll: false});
+    await waitFor(() => !document.querySelector('.exa-sheet'), null, 10000, 'saved');
+    await sleep(500);
+    check('an edit made on the device is in the deck\'s file', (await filesSaying(DECKDIR, 'a lamp with a cover')).length === 1);
+  } else check('the card made above is in the list to edit', false);
+  return {rangeOk};
+}
+
+async function followUp() {
+  console.log('\na follow-up of selected exercises, its steps by ⋯');
+  await openDeck();
+  const items = await itemsOf(DECK);
+  const ok = items.filter(it => !it.steps && !(it.mates || []).length && !(it.errors || []).length).slice(0, 2);
+  await tap('#ad-select');
+  for (const it of ok) await tap(`#ad-rows > li[data-id="${it.id}"]`);
+  await tap('[data-dk=selmore]'); await waitFor(() => document.querySelector('.dk-selmore-sheet.dk-in'));
+  await tap('#ad-sel-chain'); await waitFor(() => document.querySelector('.exa-sheet.dk-in .ex-step-row')); await sleep(500);
+  const first = await p.evaluate(() => document.querySelector('.ex-step-row .ex-step-words').textContent);
+  const steps = await p.evaluate(() => { const r = document.querySelector('.ex-step-row:nth-child(2)');
+    const up = r.querySelector('.ex-step-up').getBoundingClientRect(), more = r.querySelector('.ex-step-toggle').getBoundingClientRect();
+    return {up: [up.width, up.height], more: [more.width, more.height], grip: !!r.querySelector('.ex-step-grip').getClientRects().length,
+            ticks: !!r.querySelector('.ex-step-pick').getClientRects().length}; });
+  check('a step: ↑ ↓ and ⋯ of 48 px, no grip and no ticks on touch', steps.up[0] >= 47.5 && steps.up[1] >= 47.5 && steps.more[0] >= 47.5 && !steps.grip && !steps.ticks, JSON.stringify(steps));
+  await shot('phone--16-steps', "a follow-up's steps");
+  await tap('.ex-step-row:nth-child(2) .ex-step-toggle');
+  await waitFor(() => document.querySelector('.exa-stepmenu.dk-in'));
+  await shot('phone--17-stepmenu', "a step's ⋯");
+  await tap('#exa-step-place'); await waitFor(() => document.querySelector('.dk-dialog.dk-in input'));
+  await p.evaluate(() => { document.querySelector('.dk-dialog.dk-in input').value = ''; });
+  await p.keyboard.insertText('1');
+  await tap('.dk-dialog.dk-in .dk-primary', {scroll: false}); await sleep(500);
+  const now = await p.evaluate(() => document.querySelector('.ex-step-row .ex-step-words').textContent);
+  check('⋯ → Move to place… 1 moves the second step first', now !== first && now.length > 0, first + ' / ' + now);
+  await tap('.exa-sheet .exa-save', {scroll: false});
+  await waitFor(() => !document.querySelector('.exa-sheet'), null, 10000, 'the chain saved');
+  await sleep(600);
+  check('the follow-up is in the deck, its steps in the new order', (await itemsOf(DECK)).some(it => it.steps === 2 && it.markdown.indexOf(now.slice(0, 12)) < it.markdown.indexOf(first.slice(0, 12))));
+}
+
+async function latex() {
+  console.log('\na Jolly card holding a LaTeX drawing');
+  await openDeck();
+  await tap('#ad-add'); await waitFor(() => document.querySelector('.exa-pickersheet.dk-in'));
+  await tap('.exa-tile[data-type="flashcard:jolly"]'); await waitFor(() => document.querySelector('.exa-sheet.dk-in')); await sleep(500);
+  const f = await p.evaluate(() => { const t = document.querySelector('.exa-sheet textarea.ex-jolly-text'); t.id = 'jolly1'; return '#jolly1'; });
+  await tap(f);
+  await p.keyboard.insertText(':::::latex\n\\tikz \\draw (0,0) circle (1);\n:::::');
+  await sleep(1500);
+  const note = await p.evaluate(() => (document.querySelector('.exa-latexnote') || {}).textContent || '');
+  check('decision 6: a field holding a LaTeX drawing says a device cannot draw it', /A device cannot draw it/.test(note), note);
+  const pv = await p.evaluate(() => document.querySelector('.exa-preview').textContent);
+  check('the preview never says "this computer" on a device', !/this computer/.test(pv), pv.slice(0, 200));
+  const bar = await p.evaluate(() => { const b = [...document.querySelectorAll('.dk-keybar')].find(x => !x.hidden); return b ? [...b.children].filter(c => !c.hidden).map(c => c.textContent) : []; });
+  check('the bar above the keyboard: ∑, [ ]{tl}, Picture and Record in a Jolly field, More', ['∑', '[ ]{tl}', 'Picture', 'Record', 'More'].every(x => bar.includes(x)), bar.join(' '));
+  await shot('phone--18-latex', 'a Jolly field holding a LaTeX drawing, the bar above the keyboard');
+  await p.evaluate(() => document.querySelector('.dk-keybar:not([hidden]) [data-dk=more]').scrollIntoView({inline: 'end', block: 'nearest'}));
+  await tap('.dk-keybar:not([hidden]) [data-dk=more]', {scroll: false});
+  await waitFor(() => [...document.querySelectorAll('.dk-sheet.dk-in .dk-btn')].some(b => b.textContent === 'LaTeX drawing…'));
+  await p.evaluate(() => [...document.querySelectorAll('.dk-sheet.dk-in .dk-btn')].find(b => b.textContent === 'LaTeX drawing…').id = 'kb-latex');
+  await tap('#kb-latex', {scroll: false}); await sleep(600);
+  check('decision 6: LaTeX drawing… in the bar\'s More opens the source and theme sheet', await p.evaluate(() => !!document.querySelector('.latex-overlay')));
+  await shot('phone--19-latexsheet', 'the LaTeX drawing sheet: source and theme');
+  await dev.back(); await sleep(400);
+  check('back closes the LaTeX sheet first, the form stays', await p.evaluate(() => !document.querySelector('.latex-overlay') && !!document.querySelector('.exa-sheet.dk-in')));
+  await tap('.exa-sheet.dk-in .dk-x', {scroll: false}); await sleep(400);
+  await dropDrafts();
+}
+
+/* ======================= 5. the deck deleted and put back (decision 8) ======================= */
+async function bin() {
+  console.log('\nthe bin');
+  await openDeck('english/moved-here');
+  const n = (await itemsOf('english/moved-here')).length;
+  await tap('#ad-deckmore'); await waitFor(() => document.querySelector('.ad-decksheet.dk-in'));
+  await tap('#ad-deldeck'); await waitFor(() => document.querySelector('.dk-dialog.dk-in'));
+  await shot('phone--20-delete', 'deleting a deck: to the bin, put back from Settings');
+  await tap('.dk-dialog.dk-in .dk-primary', {scroll: false});
+  await waitFor(() => !/\/deck\//.test(location.pathname), null, 10000, 'the shelf');
+  check('the deck is gone from its place, into the bin', (await get('/exercises/api/decks/english/moved-here')).status === 404);
+  await dev.open('/m/settings/holds/'); await settle(p, 1500);
+  await waitFor(() => document.querySelector('[data-putback]'), null, 15000, 'Put back');
+  await measure('phone: Settings, Recently deleted decks');
+  await shot('phone--21-bin', 'Settings: Recently deleted decks, Put back');
+  await tap('[data-putback]');
+  await waitFor(() => !document.querySelector('[data-putback]'), null, 10000, 'put back');
+  check('decision 8: Put back brings the deck back whole', (await itemsOf('english/moved-here')).length === n, String(n));
+}
+
+/* ======================= 6. the suite's own check ======================= */
+async function everyType() {
+  console.log('\nevery type opens in the form');
+  await openDeck();
+  const types = await p.evaluate(() => { document.querySelector('#ad-add').click(); return new Promise(r => setTimeout(() => {
+    const t = [...document.querySelectorAll('.exa-tile[data-type]')].map(b => b.dataset.type); history.back(); r(t); }, 500)); });
+  await sleep(400);
+  while (await p.$('.dk-sheet.dk-in')) { await dev.back(); await sleep(250); }
+  const bad = [];
+  for (const t of types) {
+    await tap('#ad-add'); await waitFor(() => document.querySelector('.exa-pickersheet.dk-in'));
+    await tap(`.exa-tile[data-type="${t}"]`);
+    try { await waitFor(() => document.querySelector('.exa-sheet.dk-in .ex-form-body') && document.querySelector('.exa-sheet.dk-in .exa-save'), null, 6000); }
+    catch (_) { bad.push(t); }
+    const small = await p.evaluate(() => [...document.querySelectorAll('.exa-sheet.dk-in button, .exa-sheet.dk-in [role=radio]')].filter(b => {
+      const r = b.getBoundingClientRect(); return b.getClientRects().length && r.top < innerHeight && (r.width < 47.5 || r.height < 47.5); }).map(b => b.textContent));
+    if (small.length) bad.push(t + ': small ' + small.join(','));
+    await dev.back(); await sleep(350);
+  }
+  check(`all ${types.length} types open in the big sheet, every button 48 px`, types.length >= 15 && !bad.length, bad.join(' | '));
+  await dropDrafts();
+}
+async function rangeOnly() {
+  await openDeck();
+  await tap('#ad-select');
+  await tap('#ad-rows > li:nth-child(1)'); await tap('#ad-rows > li:nth-child(3)');
+  await tap('[data-dk=selmore]'); await waitFor(() => document.querySelector('.dk-selmore-sheet.dk-in'));
+  if (await p.$('#dk-sel-range')) { await tap('#dk-sel-range'); await sleep(300); }
+  const ok = check('More → the range ticks the three', (await p.evaluate(() => document.querySelectorAll('#ad-rows .dk-chosen').length)) === 3);
+  while (await p.$('.dk-sheet.dk-in')) { await dev.back(); await sleep(250); }
+  await dev.back(); await sleep(250);
+  return {rangeOk: ok};
+}
+async function broken() {
+  console.log('\ndeliberately broken code: the checks must fail');
+  const ex = await Deno.readTextFile(new URL('../markdown/app/static/exform.js', import.meta.url));
+  const ad = await Deno.readTextFile(new URL('../markdown/app/static/appdeck.js', import.meta.url));
+  const B = [
+    ['the draft never saved', 'exform.js', ex, 'o.setSchedule(() => { touched = true; draft.save(); });', 'o.setSchedule(() => { touched = true; });', () => { flags.draftOk = undefined; return drafts(); }, 'draftOk'],
+    ['no range in the select bar', 'appdeck.js', ad, "button: $1('#ad-select'), range: true,", "button: $1('#ad-select'), range: false,", () => rangeOnly(), 'rangeOk'],
+  ];
+  for (const [name, file, real, from, to, run, key] of B) {
+    if (!real.includes(from)) { check(`broken "${name}": the line is there`, false, from); continue; }
+    await dropDrafts();
+    await p.route(new RegExp('/static/' + file.replace('.', '\\.') + '(\\?|$)'), r => r.fulfill({status: 200, contentType: 'text/javascript', body: real.replace(from, to)}));
+    const n = results.length;
+    console.log('  (what follows is the broken code: its FAIL lines are expected)');
+    let out = {};
+    try { out = await run(); } catch (e) { console.log('  (stopped: ' + e.message + ')'); out = {draftOk: flags.draftOk}; }
+    results.splice(n);
+    await p.unroute(new RegExp('/static/' + file.replace('.', '\\.') + '(\\?|$)'));
+    check(`broken "${name}" is caught by the suite`, out[key] === false);
+    await p.goto('about:blank');
+  }
+}
+
+async function contactSheet() {
+  if (!SHOTS) return;
+  const rows = {};
+  for (const s of SHOTLIST) { const k = s.name.split('--')[1]; (rows[k] = rows[k] || {caption: s.caption, forms: []}).forms.push(s.name); }
+  let body = '';
+  for (const [k, r] of Object.entries(rows).sort()) {
+    body += `<h2>${k.replace(/^\d+-/, '')}: ${r.caption}</h2><div class="row">` + r.forms.map(n => {
+      const f = n.split('--')[0];
+      return `<figure><img src="${n}.png" alt="${FORMS[f].label}: ${r.caption}"><figcaption>${FORMS[f].label} ${FORMS[f].w}×${FORMS[f].h}</figcaption></figure>`;
+    }).join('') + '</div>';
+  }
+  await Deno.writeTextFile(SHOTS + '/index.html', `<!doctype html><meta charset="utf-8"><title>3C as built</title>
+<style>body{font:15px system-ui,sans-serif;margin:16px;background:#f3eff1;color:#241e21}.row{display:flex;gap:16px;align-items:flex-start;overflow-x:auto}
+figure{margin:0}img{height:440px;border:1px solid #ccc;background:#fff}figcaption{font-size:13px;color:#635358}h2{font-size:16px;margin-top:28px}</style>
+<h1>a0.7.1 3C as built: a deck and its exercises on the device</h1>
+<p>Made by tests/app_exercises.mjs (EX_SHOTS) through the launcher, by touch, the device's limits on, in a seeded tree.
+The keyboard shots are the page as the keyboard leaves it (the keyboard itself is not drawn).</p>${body}`);
+}
+
+try {
+  await forms();
+  await makeCard();
+  await drafts();
+  await selecting();
+  await everyType();
+  await followUp();
+  await latex();
+  await bin();
+  check('the range on its own (the broken pass runs it too)', (await rangeOnly()).rangeOk);
+  check('no error on the page', p.errors.length === 0, p.errors.join(' | '));
+  if (!Deno.env.get('EX_QUICK')) await broken();
+  await contactSheet();
+} catch (e) {
+  check('the suite ran to its end', false, e.stack || e.message);
+  try { await p.screenshot({path: RUN + '-failure.png'}); console.log('  (the page as it stood: ' + RUN + '-failure.png)'); } catch (_) {}
+} finally {
+  await dev.close();
+}
+const failed = results.filter(r => !r.ok);
+console.log(`\n${results.length - failed.length} of ${results.length} checks passed`);
+Deno.exit(failed.length ? 1 : 0);
