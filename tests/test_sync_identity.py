@@ -222,13 +222,14 @@ class Installs(unittest.TestCase):
         syncpeer._DEV.clear()
         syncpeer.call(self.b["install"], "echo", {}, timeout=10)
         self.assertEqual(syncpeer.partner(self.b["install"])["device"],
-                         {"send_only": True, "holds_little": True}, "heard in the answer's header")
+                         {"send_only": True, "holds_little": True, "calls_only": False},
+                         "heard in the answer's header")
         # A changes its mind after pairing (as a phone may): B hears it at A's next call
         syncid.set_device(holds_little=True)
         try:
             syncpeer.call(self.b["install"], "echo", {}, timeout=10)
             pb = self.B.dev("state")[1]["partners"]
-            self.assertEqual(pb[0]["device"], {"send_only": False, "holds_little": True})
+            self.assertEqual(pb[0]["device"], {"send_only": False, "holds_little": True, "calls_only": False})
         finally:
             syncid.set_device(holds_little=False)
 
