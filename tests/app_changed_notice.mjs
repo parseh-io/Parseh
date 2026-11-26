@@ -91,7 +91,9 @@ async function syncNow() {
   await dev.devicePost('/settings/api/devices/sync-now', {});
   return await until(async () => {
     const s = (await dev.devicePost('/settings/api/devices/overview')).body.status.partners[pid] || {};
-    return s.sent && s.sent.at > t0 && s.state === 'idle' ? s : null;
+    // a run that STARTED after the ask: a run already going (a change here) is answered by a second one, queued,
+    // and the first's pull may have read the partner before what this ask is for
+    return s.sent && s.sent.at > t0 && s.started >= t0 && s.state === 'idle' ? s : null;
   }, 180000, 700);
 }
 
