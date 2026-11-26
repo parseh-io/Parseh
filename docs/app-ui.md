@@ -580,6 +580,17 @@ Devkit.keybar(…, {buttons: [{id, room, …}], more, moreLabel, moreTitle, more
                                       // (3D) More pinned at the row's end; on short with the keyboard up a second
                                       // row in place of the first (back or ‹ returns); `room`: the keyboard down first
 Devkit.words                          // tap, hold, partnerName(), cannot(what, why)
+Devkit.sheet({…, below: el, belowForms}) // (3E) on narrow and medium, keyboard down: its top at el's foot, the whole
+                                      // width, the scrim only under it; the kit's own sheet otherwise. The head is a
+                                      // <div role=group>, never a <header> (a page's `header > …` rules folded it)
+Devkit.blockTap(…, {exclusive, when}) // (3E) exclusive: the page's own pointer/touch/click/contextmenu on a block never
+                                      // run, the tap taken on its pointerup; when(): only while it says so. The ✎ acts
+                                      // on its pointerup too (no click after a cancelled touchend)
+Devkit.band({title, cover, actions, done, onClose}) -> {el, close(), setTitle(), buttons}
+                                      // (3E) a bar for a mode over the page's top bar, as tall, ✓ Done first, in the
+                                      // back order; on wide it ends at a side sheet's edge
+Devkit.pickBar({text, actions, onClose}) -> {el, setText(), close()}
+                                      // (3E) a bar at the foot while something is picked on the page; back drops it
 ```
 
 ### Drafts on the server
@@ -2434,3 +2445,86 @@ answer. They are rules now.
    video to the bin, with *Put back* for 30 days in Settings (as decks, 3C's decision 8).
 9. **A book after a cut, a join, a stretch filled, its details or a chapter's name reloads itself** at once, at the
    same chunk, back in the edit mode, saying for a moment what was done; a chunk's own save repaints without a reload.
+
+### As built (a0.7.1, 3E)
+
+* **Files.** The surface is one file pair, `lib/appmedia.js` and `lib/appmedia.css`, which `lib/parseh.js` loads **in
+  the app mode only** on three addresses: a video's player (`/youtube/v/<id>/`), a book's reader
+  (`/books/…/reader/`) and a channel's videos (`/m/videos/<channel>/`); `serve.py` serves them (its static list). With
+  the app mode off nothing is asked for, and every rule of the CSS hangs off `html[data-app]` and the script's own
+  `am-` classes. Rather than spreading the edit mode through `lib/mobileplayer.js` and `lib/mobilereader.js` (whose
+  refusals of the computer's gestures stay as they were), the one layer serves both pages: it reads the reader's own
+  globals (`srcOf`, `chTake`, `repaintChunks`, `paraOfChunk`, `FREESET`, `META`, `MINE`, `needChapters`) and, on the
+  player, a handle `youtube/lib/player.js` now gives, `ParsehPlayer.edit` (`segs`, `lang`, `took` = a chunk replaced
+  in place and repainted as `post()` does, `chunks` = a caption's list after a cut or a join and the transcript drawn
+  again, `captions` = whole captions after a stretch filled, `close`); nothing calls it with the mode off.
+* **The kit** (the seven items, all in `lib/devkit.js`/`.css`, API above): the sheet's head a `<div role=group>`
+  (item 1); `blockTap({exclusive, when})`, the tap taken on its **pointerup** (item 2: the reader cancels its
+  touchend, so a click never came; a click of the marking tap itself landing on the ✎ that came up under the finger is
+  ignored); the ✎ acting on its pointerup (item 3); `sheet({below})` (item 4); `Devkit.band` (item 5, its right edge
+  at a side sheet's on wide); `Devkit.pickBar` (item 6); item 7 was the kit's rule already (`short` + keyboard up
+  hides the head and the foot) and only the prototype's inline `!important` had beaten it: now measured.
+  `tests/devkit_samples.html` has a section of its own (`#s-3e`), with a page rule for `header > *` to fold a head by.
+* **The edit mode** (decision 1): ✎ before ⚙ in the top bar, then the band (✓ Done, "Editing · tap a phrase", on the
+  player ✱ n, ⋯); every phrase or chunk dashed; the page's own taps on the text are held (a caption's time, a
+  paragraph's number too, and a tap there clears the mark). It pauses the video or the narration and leaves it paused
+  (decision 2); the sheet's ▶ plays the caption once and stops at the next one's start. The lease
+  (`ParsehLease.hold({path}, 'edit')`) is taken with the mode and let go on Done, on `pagehide`, before a reload and
+  before a delete.
+* **The chunk's sheet**: the words as a field with the computer's box (*This phrase need not reproduce the
+  transcript* → the chunk's `free`; *This paragraph need not reproduce its source* → `__reading/free`, sent first, as
+  the computer does), so a changed word is refused in the checker's words until the box is ticked (decision 4); the
+  colour as five 48 px buttons; reading (where the language has one), transliteration, vocabulary with the four
+  inserts (`ParsehVocButtons.insert`) and *reads as* (`ParsehVocline.render`), meaning, note (videos); a plain book
+  chunk (`\chp`) gets its words and colour only. Only what changed is sent. On the player it repaints in place, on
+  the reader `chTake` + `repaintChunks` (no reload, the place and the mode kept). Its place in the five forms is the
+  design's (under the video on a phone and a tablet upright and the split, the side sheet sideways, the panel beside
+  the video on a tablet sideways, no scrim).
+* **More**: ✂ *Cut in two…* (the preview's pieces with a 48 px ✂ between, the first chosen, the two halves' fields
+  with the vocabulary split by the preview's sides), *Join it to the next…*, *Join the previous to it…*, *Gloss from
+  here with an LLM…*, *Delete the gloss* (the four gloss fields emptied through the save's door, *Undo* for six seconds
+  in a pick bar). The band's ⋯: *Information and level…* / *The book's details…*, *Gloss a stretch with an LLM…*, a
+  book's *Name the chapters…* (opens the contents, where each chapter has a 48 px ✎ in the mode only; a kit dialog;
+  sections stay hidden), a video's *Delete this video…*.
+* **A stretch**: the chunk's sheet folds away, a pick bar says "From caption 2 · tap the last one" (a book's unit is a
+  sentence, `.sub`, as the computer's region sheet); *Next* opens the full sheet: the two switches as 48 px toggles,
+  *Copy the prompt*, *Share to an app…* (`ParsehBridge.share`, else copied), the server's summary, *Its answer* with
+  *Paste*, *Fill from the answer*; a replace the server wants confirmed is asked in a kit dialog; the report (written,
+  dropped with the server's reason, not answered) in the sheet. The answer is a draft (`llm:chunk:<page address>`).
+* **Decision 9**: a book after a cut, a join, a stretch filled, its details or a chapter's name reloads itself, the
+  computer's `MINE('at')` mark set for the chunk and a mark of its own (`am-edit:<page>` in `sessionStorage`) that
+  brings the page back in the edit mode with "Cut in two" / "Joined" / "Filled from the answer" / "Saved" said. A
+  video's information reloads it too (as on a computer), back in the edit mode; a cut, a join or a stretch on the
+  player draws the captions again without a reload.
+* **Decision 6, 7**: the seams' + is hidden in the app mode outside the edit mode (`lib/mobile.css`, so no flash
+  before the layer loads) and 48 px in it; ✱ n in the band only, lighting the phrases with a note and walking them
+  (‹ 1 of 2 ›), each marked with its ✎.
+* **Decision 8**: *Delete this video…* in the band's ⋯ (a kit dialog; then the videos' shelf), and on a channel's page
+  a hold on a card enters the kit's select mode with *Delete* (the cards carry `data-video` in the app mode only,
+  `lib/mobile.py`). Both use the computer's `/youtube/api/delete` → `videos/.trash/`; `ytpages.trash_video` now
+  writes where the video stood (`.trashed-from`). New doors, app mode only (404 off): `GET /youtube/api/trash` and
+  `POST /youtube/api/trash/<name>/restore` (`ytpages.list_trash`, `restore_trash`; a video whose id is on the shelf
+  again is refused in words). Settings → *What this device holds* has *Recently deleted videos* with *Put back*
+  beside 3C's decks (`lib/appsettings.js`, `drawVideoBin`).
+* **The draft** (`chunk:<page address>`: which chunk, every field, the colour, the box) through one `Devkit.draft` per
+  page, saved 600 ms after a change and at once on hidden; a reload, a kill or a server restart brings the page back
+  in the edit mode with the sheet open ("Your changes not yet saved are back"). × throws it away; back keeps it;
+  another chunk opened while one is unsaved asks *Throw them away* / *Go back to them* first.
+* **Tests.** `tests/app_media_edit.mjs` (the five forms by touch, limits on; every part listed in its head; 3 broken
+  versions caught: the page's tap under the mark, the sheet not under the video, the draft not saved),
+  `tests/app_kit.mjs` (`KIT_3E=only`: the seven items in the five forms, three broken kits caught),
+  `tests/test_videotrash.py`; `tests/app_editor.mjs`'s note now enters the edit mode before the seam's + (decision 6).
+  The built screens: `.claude/a071-build/built-3e/index.html` (`E3_SHOTS=<dir>`). The suite relinks the reader as it is
+  served (a context route), since a save rebuilds it in a tree outside the checkout.
+* **Moved against the design.**
+  * The words are a field (the owner's decision 4), not "shown, not edited"; the sheet's note says what is checked.
+  * The edit layer is a file of its own, not code in `mobileplayer.js` / `mobilereader.js`.
+  * Back from the LLM sheet returns to the chunk's sheet with the stretch dropped, not to the stretch bar.
+  * The book's stretch is picked by sentence (the computer's unit), not by chunk.
+  * *Delete the gloss*'s undo is a pick bar with *Undo* for six seconds.
+* **Open.** *Look it up…* in More is not built (the reader's mobile dictionary button stays in its gloss sheet); the
+  word line of Japanese and Chinese is not drawn in the sheet (a worded chunk whose words change is refused by the
+  server in its words, as on a computer without its strip); the *kanbun order* switch of either information sheet is
+  not offered; an LLM sheet open when the app was killed comes back only when the same stretch is opened again; "This
+  video was changed on <partner>" on reopening is not said yet (3D's open item too); the computer's sources column is
+  not offered.
