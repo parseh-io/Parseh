@@ -40,12 +40,7 @@ function check(name, ok, detail = '') {
 }
 
 /* WHAT IS OWED BY ANOTHER LANE: [rule, a regex on the page's name, a regex on the finding, who mends it]. */
-const OWED = [
-  ['3.13', /the exercise form/, /^textbox textarea$/,
-   "markdown/app/static/exform.js: a textarea of the exercise form with no label (the form's lane)"],
-  ['3.7', /^the exercise form$/, /^textarea /,
-   "markdown/app/static/exform.js/.css: the exercise form's sheet ignores a side inset (the form's lane)"],
-];
+const OWED = [];
 function sift(rule, page, list) {
   const left = [];
   for (const f of list) {
