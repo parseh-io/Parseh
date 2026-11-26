@@ -493,13 +493,15 @@ def about(uid, row=None, rows=None):
     and heavy files (its notes' included).  `rows`: the owner's log rows, when the caller has them grouped."""
     import syncheavy
     u = syncunits.locate(uid)
-    title, latin = "", ""
+    title, latin, channel = "", "", ""
     meta_name = {"book": "book.json", "video": "video.json", "doc": "meta.json", "deck": "deck.json"}.get(u.kind)
     try:
         with open(os.path.join(u.where, meta_name), encoding="utf-8") as fh:
             meta = json.load(fh)
         title = str(meta.get("title") or meta.get("name") or "")
         latin = str(meta.get("title_latin") or meta.get("channel") or "")
+        if u.kind == "video":           # a channel's page shows only its own (a0.7.1, fix A)
+            channel = str(meta.get("channel") or "Unknown channel")
     except (OSError, ValueError, TypeError, AttributeError):
         pass
     light = heavy = n = 0
@@ -521,7 +523,10 @@ def about(uid, row=None, rows=None):
                 n += 1
             else:
                 light += size
-    return {"title": title or uid.split("/")[-1], "latin": latin, "light": light, "heavy": heavy, "heavy_n": n}
+    out = {"title": title or uid.split("/")[-1], "latin": latin, "light": light, "heavy": heavy, "heavy_n": n}
+    if channel:
+        out["channel"] = channel
+    return out
 
 
 def _filehashes(files):
