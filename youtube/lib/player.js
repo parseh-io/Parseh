@@ -8423,6 +8423,40 @@
       return true;
     },
     ungloss: function () { closeCloud(); },
+    /* EDITING ON A DEVICE (a0.7.1 3E, lib/appmedia.js, the app mode only): what the device's sheets need of this
+       page -- the phrases as the page holds them, and the page's own ways of drawing them again after a write the
+       device made through the same doors (/youtube/api/edit, divide, region/apply).  Nothing calls it with the app
+       mode off. */
+    edit: {
+      segs: function () { return segs; },
+      lang: function () { return L; },
+      // a chunk's record replaced IN PLACE by what the server read back (as post() does), and its caption's text
+      took: function (si, ci, now, text) {
+        var sg = segs[si], ch = sg && sg.chunks && sg.chunks[ci];
+        if (!ch) return false;
+        Object.keys(ch).forEach(function (k) { delete ch[k]; });
+        Object.keys(now || {}).forEach(function (k) { ch[k] = now[k]; });
+        if (typeof text === 'string') sg.text = text;
+        rgForget();
+        repaintChunk(si, ci, ch, null);
+        pnPaint();
+        return true;
+      },
+      // a caption's whole chunk list (a cut, a join) or whole captions (a stretch filled): the transcript drawn again
+      chunks: function (si, list) {
+        if (!segs[si]) return false;
+        segs[si].chunks = list; rgForget(); closeCloud(); render(); active = -1; loadNotes(); pnPaint();
+        return true;
+      },
+      captions: function (map) {
+        Object.keys(map || {}).forEach(function (k) {
+          var i = +k;
+          if (!isNaN(i) && segs[i] && map[k] && typeof map[k] === 'object') { segs[i] = map[k]; redrawSeg(i); }
+        });
+        rgForget(); pnPaint();
+      },
+      close: function () { closeCloud(); }
+    },
     // the mouse gone off a phrase: the cloud goes after the transcript's own
     // grace, which the pointer travelling into the cloud cancels
     unglossSoon: function () { scheduleClose(); }

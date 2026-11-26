@@ -298,3 +298,24 @@ html.dk-keybar-on:not([data-keyboard=up]) .dk-sheet .dk-sheet-foot{margin-bottom
 html[data-form=narrow] .dk-docedit-word{display:none}
 /* the document page's Aa on a device: a target of 48 px like every other (it was 42, part one's finding) */
 html[data-app] #btn-typo{min-width:48px;min-height:48px}
+
+/* ---------------- 3E: a sheet under an element, a band for a mode, a bar for picking on the page */
+/* below an element (the video): its top at the element's foot while the keyboard is down; the scrim only under it */
+html[data-form] .dk-sheet.dk-below:not(.dk-dialog):not(.dk-full){top:var(--dk-below)!important;bottom:0!important;left:0!important;
+  right:0!important;width:auto!important;max-width:none!important;max-height:none!important;border-radius:14px 14px 0 0;transform:none}
+.dk-scrim.dk-below{top:var(--dk-below)!important;display:block}
+html[data-form=narrow] .dk-sheet.dk-below .dk-grip{display:none}
+/* the band: over the top bar, as tall as it, Done at the start */
+.dk-band{position:fixed;left:0;right:0;top:0;z-index:990;box-sizing:border-box;display:flex;align-items:center;
+  gap:var(--dk-gap);padding:4px calc(8px + var(--dk-safe-r,0px)) 4px calc(8px + var(--dk-safe-l,0px));
+  background:color-mix(in srgb,var(--dk-accent) 12%,var(--dk-bg));color:var(--dk-ink);
+  border-bottom:2px solid var(--dk-accent);font-size:15px}
+.dk-band .dk-band-title{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dk-band .dk-btn{flex:none}
+.dk-band .dk-btn[aria-pressed=true]{background:var(--dk-accent);border-color:var(--dk-accent);color:var(--dk-accent-fg)}
+/* the bar for picking on the page: at the foot, over the page, under the sheets */
+.dk-pickbar{position:fixed;z-index:995;left:8px;right:8px;bottom:calc(8px + var(--dk-safe-b,0px));display:flex;
+  flex-wrap:wrap;gap:var(--dk-gap);align-items:center;background:var(--dk-bg);color:var(--dk-ink);
+  border:2px solid var(--dk-accent);border-radius:14px;padding:6px 8px;box-shadow:0 6px 20px rgba(0,0,0,.22)}
+.dk-pickbar .dk-pickbar-text{flex:1 1 12em;font-size:15px;min-width:0}
+html[data-form=short] .dk-pickbar{left:auto;width:min(60vw,520px)}

@@ -1926,8 +1926,104 @@ def trash_video(path):
         n += 1
         dest = "%s-%d" % (base, n)
     shutil.move(path, dest)
+    # where it stood, for Put back (a0.7.1 3E): the bin's folder is named by the id alone
+    try:
+        with open(os.path.join(dest, ".trashed-from"), "w", encoding="utf-8") as f:
+            f.write(os.path.relpath(os.path.normpath(path), VIDEOS).replace(os.sep, "/"))
+    except OSError:
+        pass
     synctouch.touch(path)        # the change log's hint: the unit went (docs/sync.md)
     return dest
+
+
+# THE BIN, ON A DEVICE (a0.7.1 3E, the owner's decision 8): the videos deleted in the last TRASH_DAYS days, each with
+# Put back in Settings (as decks, 3C).  Read from videos/.trash/, where trash_video puts every deleted or replaced video.
+TRASH_DAYS = 30
+TRASH_RE = re.compile(r"^(.+)-(\d{8}-\d{6})(?:-\d+)?$")
+
+
+class TrashError(Exception):
+    """A video that cannot be put back, in words a person reads."""
+
+
+def list_trash(days=TRASH_DAYS, now=None):
+    """[{name (the bin's folder), id, title, folder, lang, language, deleted (ISO), taken}], newest first."""
+    now = now or datetime.datetime.now()
+    trash = os.path.join(VIDEOS, ".trash")
+    out = []
+    try:
+        names = os.listdir(trash)
+    except OSError:
+        return out
+    for n in names:
+        m = TRASH_RE.match(n)
+        p = os.path.join(trash, n)
+        if not m or not os.path.isfile(os.path.join(p, "video.json")):
+            continue
+        try:
+            when = datetime.datetime.strptime(m.group(2), "%Y%m%d-%H%M%S")
+        except ValueError:
+            continue
+        if now - when > datetime.timedelta(days=days):
+            continue
+        try:
+            meta = json.load(open(os.path.join(p, "video.json"), encoding="utf-8"))
+        except (OSError, ValueError):
+            meta = {}
+        rel = _trashed_from(p, m.group(1), meta)
+        L = languages.get(meta.get("language") or "") if meta.get("language") else None
+        out.append({"name": n, "id": m.group(1), "title": meta.get("title_native") or meta.get("title") or m.group(1),
+                    "folder": rel.split("/")[0] if "/" in rel else "", "lang": L.code if L else "",
+                    "language": L.name if L else "", "deleted": when.isoformat(timespec="seconds"),
+                    "taken": video_dir_by_id(m.group(1)) is not None})
+    out.sort(key=lambda t: t["deleted"], reverse=True)
+    return out
+
+
+def _trashed_from(path, vid, meta):
+    """Where a video of the bin stood: its own note, else its language's folder."""
+    try:
+        rel = open(os.path.join(path, ".trashed-from"), encoding="utf-8").read().strip()
+        if rel and ".." not in rel.split("/") and not rel.startswith("/"):
+            return rel
+    except OSError:
+        pass
+    L = languages.get(meta.get("language") or "") if meta.get("language") else None
+    return (L.folder + "/" + vid) if L else vid
+
+
+def video_dir_by_id(vid):
+    for _folder, name, p in video_dirs():
+        if name == vid:
+            return p
+    return None
+
+
+def restore_trash(name, days=TRASH_DAYS, now=None):
+    """Put a video of the bin back where it stood -> {id, title, dir}.  TrashError when it is not one list_trash
+    offers, or a video with its id is on the shelf again."""
+    offered = {t["name"]: t for t in list_trash(days, now)}
+    t = offered.get(name) if isinstance(name, str) else None
+    if t is None:
+        raise TrashError("that video is not in the bin, or was deleted more than %d days ago" % days)
+    if t["taken"]:
+        raise TrashError("a video with the same id is on the shelf again: delete that one first")
+    src = os.path.join(VIDEOS, ".trash", name)
+    try:
+        meta = json.load(open(os.path.join(src, "video.json"), encoding="utf-8"))
+    except (OSError, ValueError):
+        meta = {}
+    dest = os.path.join(VIDEOS, *_trashed_from(src, t["id"], meta).split("/"))
+    if os.path.exists(dest):
+        raise TrashError("its place on the shelf is taken")
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    shutil.move(src, dest)
+    try:
+        os.unlink(os.path.join(dest, ".trashed-from"))
+    except OSError:
+        pass
+    synctouch.touch(dest)
+    return {"id": t["id"], "title": t["title"], "dir": os.path.relpath(dest, VIDEOS).replace(os.sep, "/")}
 
 
 # every field the player's book-info-style sheet may change, in the order

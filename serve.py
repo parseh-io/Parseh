@@ -575,6 +575,8 @@ STATIC_FILES = {"/lib/lmlikelihoodsettings.js", "/youtube/lib/asrreview.js", "/y
                 "/lib/appsettings.css", "/lib/appsettings.js", "/lib/appshelf.css", "/lib/appshelf.js",
                 # adding on the device (a0.7.1 3B, lib/appadd.py): what every add page shares
                 "/lib/addflow.js", "/lib/addflow.css",
+                # editing inside a video and a book on the device (a0.7.1 3E): parseh.js loads them in the app mode only
+                "/lib/appmedia.js", "/lib/appmedia.css",
                 # the mobile interface installed as an app: its icons
                 # (lib/icons/make.mjs drew them; /manifest.webmanifest names them)
                 "/lib/icons/parseh-192.png", "/lib/icons/parseh-512.png",
@@ -4683,6 +4685,26 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_json({"ok": True, "part": entry, "making": True,
                         "more_coming": making.describe(book)["more_coming"]})
 
+    def _video_trash(self, method, sub):
+        if not appmode.on():
+            return self.send_json({"ok": False, "error": "not found"}, 404)
+        if sub == "/api/trash":
+            if method != "GET":
+                return self.send_json({"ok": False, "error": "GET only"}, 405)
+            return self.send_json({"ok": True, "days": ytpages.TRASH_DAYS, "videos": ytpages.list_trash()})
+        if method != "POST":
+            return self.send_json({"ok": False, "error": "POST only"}, 405)
+        name = urllib.parse.unquote(sub[len("/api/trash/"):-len("/restore")])
+        if not re.match(r"^[A-Za-z0-9_.-]+-\d{8}-\d{6}(?:-\d+)?$", name):
+            return self.send_json({"ok": False, "error": "not a video of the bin"}, 404)
+        try:
+            got = ytpages.restore_trash(name)
+        except ytpages.TrashError as e:
+            return self.send_json({"ok": False, "error": str(e)}, 409)
+        except OSError as e:
+            return self.send_json({"ok": False, "error": "it could not be put back (%s)" % e}, 500)
+        return self.send_json({"ok": True, "video": got})
+
     def _video_delete(self):
         """Take one video off the shelf, into videos/.trash/ -- the very
         directory a replaced video already goes to (ytpages.trash_video), so
@@ -5227,6 +5249,10 @@ class Handler(SimpleHTTPRequestHandler):
             return self._notes(method, d,
                                ytpages.BASE + "/v/%s/notes" % m.group(1),
                                m.group(2) or "/")
+        # THE BIN ON A DEVICE (a0.7.1 3E, the owner's decision 8): the videos deleted in the last 30 days, and Put
+        # back, for Settings.  The app mode only: a computer has the folder itself (404 with it off).
+        if sub == "/api/trash" or (sub.startswith("/api/trash/") and sub.endswith("/restore")):
+            return self._video_trash(method, sub)
         if method == "POST" and sub in VIDEO_WRITES and not getattr(self, "_video_held", False):
             # ONE WRITER AT A TIME FOR EACH VIDEO (TO-DO §3.10), as for a book:
             # the doors that change a video's files hold its lock for the whole

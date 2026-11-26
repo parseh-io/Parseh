@@ -1248,12 +1248,14 @@ def _video_card(m):
   <div class="m-bby">%s</div>
   <div class="m-blat">%s</div>
   <div class="m-tags">%s</div>""" % (title, esc(m.get("channel") or ""), latin, "".join(tags))
+    # in the app mode a card says which video it is, for the select mode's Delete (a0.7.1 3E, decision 8)
+    dv = (' data-video="%s"' % esc(vid)) if _app() else ""
     if not m["_segments"]:
-        return ('<div class="m-book m-off" data-lang="%s">\n%s\n'
+        return ('<div class="m-book m-off" data-lang="%s"%s>\n%s\n'
                 '  <div class="m-bnote">Nothing has been glossed in this video yet%s.</div>\n</div>'
-                % (esc(L.code), inner, "" if _app() else ": that is done in the browser interface"))
-    return ('<a class="m-book" href="/youtube/v/%s/" data-lang="%s">\n%s\n</a>'
-            % (esc(vid), esc(L.code), inner))
+                % (esc(L.code), dv, inner, "" if _app() else ": that is done in the browser interface"))
+    return ('<a class="m-book" href="/youtube/v/%s/" data-lang="%s"%s>\n%s\n</a>'
+            % (esc(vid), esc(L.code), dv, inner))
 
 
 def _channel_card(c):

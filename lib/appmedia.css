@@ -1,0 +1,72 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Parseh — editing inside a video and a book, on a device (a0.7.1 3E; lib/appmedia.js).  Loaded with it, IN THE APP
+   MODE ONLY, on a video's player, a book's reader and a channel's videos.  Every rule hangs off html[data-app] and
+   the script's own am- classes. */
+
+/* the switch in the top bar, beside ⚙: the pages' mobile rules hide every header button they do not name */
+html[data-app][data-mode=mobile] header #am-edit.am-edit.dk-btn,
+html[data-app] header #am-edit.am-edit.dk-btn{display:inline-flex!important;align-items:center;justify-content:center;
+  min-width:48px;min-height:48px;font-size:20px;flex:none;padding:0 10px}
+html[data-app].am-on header #am-edit.am-edit{visibility:hidden}
+
+/* what a tap now does: every phrase or chunk faintly outlined */
+html[data-app].am-on #segs .seg .w,
+html[data-app].am-on main .sub [data-c],
+html[data-app].am-on main .para [data-c]{outline:1px dashed color-mix(in srgb,var(--accent,#be3455) 45%,transparent);outline-offset:2px;border-radius:3px}
+html[data-app].am-on .dk-picked{outline:2px solid var(--accent,#be3455)!important;background:color-mix(in srgb,var(--accent,#be3455) 10%,transparent)}
+html[data-app].am-stretch .am-in{background:color-mix(in srgb,var(--accent,#be3455) 16%,transparent)}
+
+/* THE SEAMS' + only in the edit mode, at 48 px (decision 6); a note already written keeps its mark */
+html[data-app]:not(.am-on) .gap .plus{display:none!important}
+html[data-app].am-on .gap .plus{display:inline-flex!important;align-items:center;justify-content:center;
+  min-width:48px!important;min-height:48px!important;font-size:22px!important;opacity:1!important;visibility:visible!important}
+
+/* A CHAPTER'S ✎ in the contents, in the edit mode only, 48 px (sections stay a computer's) */
+html.m-reader[data-mode=mobile][data-app].am-on #tocwrap .tocedit[data-kind=chapter],
+html[data-app].am-on #tocwrap .tocedit[data-kind=chapter]{display:inline-flex!important;align-items:center;justify-content:center;
+  min-width:48px;min-height:48px;font-size:18px}
+
+/* ✱: the phrases with a note lit, and the walk */
+html[data-app].am-notes #segs .w.am-hasnote{box-shadow:inset 0 -3px 0 #d08a00;background:#fff3cf}
+.am-walk{position:fixed;z-index:985;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom,0px));
+  display:flex;gap:8px;align-items:center;background:var(--card,#fff);color:var(--ink,#222);border:1px solid var(--rule,#ccc);
+  border-radius:28px;padding:4px;box-shadow:0 4px 16px rgba(0,0,0,.18)}
+.am-walk[hidden]{display:none}
+.am-walk .am-walkn{padding:0 6px;font-size:15px;white-space:nowrap}
+
+/* the sheets */
+.am-sheet .am-phrase{font-size:21px;line-height:1.5;padding:6px 10px;border-radius:8px;background:var(--panel,#f4f1ee);margin:0 0 10px}
+.am-sheet label.am-f{display:block;margin:0 0 12px}
+.am-sheet .am-flab{display:block;font-size:13px;color:var(--dim,#666);margin:0 0 4px}
+.am-sheet .am-in{display:block;width:100%;box-sizing:border-box;font:inherit;font-size:16px;color:var(--ink,#222);min-height:48px;
+  padding:10px;border:1px solid var(--rule,#ccc);border-radius:8px;background:var(--card,#fff);resize:vertical}
+.am-sheet textarea.am-in[data-k=fa]{font-size:20px;line-height:1.5}
+.am-sheet .am-free{display:flex;align-items:center;gap:10px;min-height:48px;font-size:15px;margin:0 0 2px}
+.am-sheet .am-free input{width:24px;height:24px;flex:none}
+.am-sheet .am-note{font-size:13px;color:var(--dim,#666);margin:0 0 12px;white-space:pre-line}
+.am-sheet .am-said{font-size:14px;margin:4px 0;white-space:pre-line}
+.am-sheet .am-said.bad,.am-sheet .am-report.bad{color:#b00020}
+.am-sheet .am-report{font-size:14px;white-space:pre-line}
+.am-sheet .am-row{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.am-sheet .am-col{display:inline-flex;align-items:center;gap:6px}
+.am-sheet .am-col[aria-pressed=true]{outline:3px solid var(--accent,#be3455);outline-offset:1px}
+.am-sheet .am-col i{display:inline-block;width:16px;height:16px;border-radius:50%;border:1px solid #999}
+.am-sheet .am-col i.am-nocol{background:transparent}
+.am-sheet .am-col i.hl-red{background:#d33}.am-sheet .am-col i.hl-blue{background:#36c}
+.am-sheet .am-col i.hl-orange{background:#e80}.am-sheet .am-col i.hl-green{background:#3a3}
+.am-sheet .am-reads{font-size:15px;margin:-4px 0 12px;color:var(--dim,#666)}
+.am-sheet .am-menu .dk-btn{display:flex;width:100%;text-align:start;align-items:center;justify-content:flex-start;margin:0 0 8px}
+.am-sheet .am-danger{color:#b00020}
+.am-sheet .am-toggle[aria-pressed=true]{background:var(--accent,#be3455);border-color:var(--accent,#be3455);color:#fff}
+.am-sheet .am-cuts{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:21px;line-height:1.4;margin:6px 0 12px}
+.am-sheet .am-cut{border-style:dashed;color:var(--accent,#be3455);font-size:18px}
+.am-sheet .am-cut[aria-pressed=true]{background:var(--accent,#be3455);color:#fff}
+.am-sheet .am-halves{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+html[data-form=narrow] .am-sheet .am-halves{grid-template-columns:1fr}
+.am-sheet .am-half h3{font-size:14px;margin:0 0 6px}
+/* a sheet folded away while a stretch is picked on the page (it comes back after) */
+.dk-sheet.am-folded{display:none!important}
+html.am-sheetfolded .dk-scrim{display:none!important}
+
+.am-toast{position:fixed;z-index:1003;left:50%;transform:translateX(-50%);top:72px;background:#222;color:#fff;
+  padding:10px 16px;border-radius:10px;font-size:15px;max-width:90vw;pointer-events:none}

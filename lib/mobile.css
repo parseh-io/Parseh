@@ -786,6 +786,10 @@ html.m-player[data-mode=mobile] .seg .rows.flow .row .rfa .w::after{content:"";p
 html.m-player[data-mode=mobile] :is(#anki,#ankiback,#dvbox,#dvback,#ntread,
   #vmbox,#vmback,#cloud .mkcard,#cloud .mkedit,#cloud .colrow,#cloud .cstat,#subedit){display:none!important}
 html.m-player[data-mode=mobile]:not([data-app]) :is(#ntedit,#segs .gap .plus){display:none!important}
+/* and in the app mode the seams' + only while the page is in its edit mode (a0.7.1 3E, decision 6: lib/appmedia.css
+   makes it 48 px there); a note already written keeps its mark and opens as before */
+html[data-app]:not(.am-on) :is(.m-player,.m-reader) .gap .plus,
+html[data-app].m-player:not(.am-on) .gap .plus,html[data-app].m-reader:not(.am-on) .gap .plus{display:none!important}
 /* and the box that sends a film or a sound again, which writes the video's folder */
 html.m-player[data-mode=mobile] #novid .novid-send{display:none!important}
 /* A SOUND ON THE WHOLE SCREEN has no 16:9 picture to be as large as the screen holds:

@@ -545,11 +545,14 @@ async function note() {
     .find(r => /english|mini-en/.test(r)) || '';
   if (!check('a built reader in the seeded tree', !!reader, JSON.stringify(readers).slice(0, 300))) return;
   await dev.open(reader); await settle(p, 1500);
+  // 3E's decision 6: the seams' + shows only in the page's edit mode (lib/appmedia.js), entered by the ✎ in its bar
+  await waitFor(() => window.ParsehAppMedia && ParsehAppMedia.ready && document.querySelector('#am-edit'), null, 20000, 'the edit switch');
+  await tap('#am-edit'); await sleep(400);
   await waitFor(() => document.querySelectorAll('.gap .plus').length > 2, null, 20000, 'the seams');
   const plus = await p.evaluate(() => { const g = [...document.querySelectorAll('.gap .plus')][2]; g.id = 'ed-plus'; g.scrollIntoView({block: 'center'});
     const r = g.getBoundingClientRect(); return {w: r.width, h: r.height, display: getComputedStyle(g).display}; });
   await sleep(400);
-  check("the seam's + is there in the app mode", plus.w > 0 && plus.display !== 'none', JSON.stringify(plus));
+  check("the seam's + is there in the edit mode", plus.w > 0 && plus.display !== 'none', JSON.stringify(plus));
   const seamTop = (await rect('#ed-plus')).top;
   const scrollWas = await p.evaluate(() => scrollY);
   await shot('phone--20-reader-seam', "a book's seam with its + (app mode)");
