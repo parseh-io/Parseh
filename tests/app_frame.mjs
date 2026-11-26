@@ -329,9 +329,9 @@ if (!Deno.args.includes('--no-partner')) {
     await page.goto(dp.base + '/');
     const far = await page.evaluate(() => ParsehBridge.words.partner());
     assert(far.length > 0, `the pages know the partner's name (${far})`);
-    const sections = await settingsSections(dp, page);
-    const note = await makeNote(dp, page);
-    for (const e of pagesOf(dp.seeded, {sections, note})) {
+    const sections2 = await settingsSections(dp, page);
+    const note2 = await makeNote(dp, page);
+    for (const e of pagesOf(dp.seeded, {sections: sections2, note: note2})) {
       const p = pathOf(e);
       await page.goto(dp.base + p, {timeout: 60000});
       await sleep(1000);
