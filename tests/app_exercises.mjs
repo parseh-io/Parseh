@@ -418,7 +418,7 @@ async function latex() {
   check('decision 6: a field holding a LaTeX drawing says a device cannot draw it', /A device cannot draw it/.test(note), note);
   const pv = await p.evaluate(() => document.querySelector('.exa-preview').textContent);
   check('the preview never says "this computer" on a device', !/this computer/.test(pv), pv.slice(0, 200));
-  const bar = await p.evaluate(() => { const b = [...document.querySelectorAll('.dk-keybar')].find(x => !x.hidden); return b ? [...b.children].filter(c => !c.hidden).map(c => c.textContent) : []; });
+  const bar = await p.evaluate(() => { const b = [...document.querySelectorAll('.dk-keybar')].find(x => !x.hidden); return b ? [...b.querySelectorAll(':scope > .dk-keybar-row:not([hidden]) > button, :scope > button')].filter(c => !c.hidden).map(c => c.textContent) : []; });
   check('the bar above the keyboard: ∑, [ ]{tl}, Picture and Record in a Jolly field, More', ['∑', '[ ]{tl}', 'Picture', 'Record', 'More'].every(x => bar.includes(x)), bar.join(' '));
   await shot('phone--18-latex', 'a Jolly field holding a LaTeX drawing, the bar above the keyboard');
   await p.evaluate(() => document.querySelector('.dk-keybar:not([hidden]) [data-dk=more]').scrollIntoView({inline: 'end', block: 'nearest'}));
