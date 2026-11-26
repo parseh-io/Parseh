@@ -983,6 +983,18 @@ in (see "on <partner>" cards above and `docs/sync.md` decision 7); books' narrat
   a mobile version of the computer's question page. *Holds* shows the room per kind; the choices are 4A's.
 * **The kit:** `Devkit.panes(…, {twoFrom: 720})`, two side by side on a tablet upright from 720 px (decision 1).
 
+### As built (a0.7.1, fixes A)
+
+* **A question waiting** is drawn as the computer's choice page is (`lib/devicespage.py`): a full sheet with the two
+  versions, *This device* and the partner by name, each with its summary, its *Keep …* and the diff of what keeping
+  it throws away; stacked on a phone (`narrow`, `short`), side by side from `medium` (a tablet, a 600 px split). A
+  deletion says what happened, with its two answers. The list names each by its things' titles and what happened.
+* **Words**: no sentence says *the computer* as if there were one: the partner by name, else *a paired computer*;
+  pairing speaks of *your computer* (the one being paired) and *the Parseh at <address>*.
+* **The device's name** is the app's (`PARSEH_APP_NAME`, else *Android device*; docs/app.md), never `localhost`.
+* Tests in `tests/app_settings.mjs`: the question by touch in a phone and a tablet, answered; the typed code's draft
+  back after a reload and after the server is killed and started again; the name seen on both sides.
+
 ---
 
 ## Every add flow (3B)
@@ -2883,6 +2895,32 @@ the gallery is `.claude/a071-build/built-4a/`).
   harness (the suite opens the gear by its handle in the five-form loop, by touch elsewhere).
 * A channel's page shows every video "on <partner>", not only that channel's (`sync.have`'s `about` does not carry
   the channel's folder yet).
+
+### As built (a0.7.1, fixes A)
+
+What was open above, done:
+
+* **Test 18**: `syncjobs.input_of(uid, inner)` names a heavy file held without by its record's sha and size; `ask`
+  takes `{inner: {"sha", "size"}}`; the taker copies such an input from its own shelf (`_take_by_content`, through
+  `syncexchange.local_file`) before it asks for the files, so nothing is sent; when neither side has it the job
+  waits, saying *neither this device nor <partner> has it: fetch it to this device first*.
+* **Test 19**: `bundle.held_without()` and the manifest's `"held_without"` `{inner: {sha, size}}` (every heavy file
+  of a unit with a record that the bundle does not carry, fetched ones by their content); `bundle.install` writes
+  the record back; `shelf.pack` packs a light book `linked` and its manifest says `"held_without"` by unit
+  (`shelf.held_without(path)` reads it). A unit with no record packs exactly as before.
+* **Forget a partner**: `syncpeer.remove` and `new_identity` call `syncexchange.forget_partner` (its agreed, elsewhere,
+  last run and half-sent uploads) and `syncbuilds.forget_partner` (now written to disk). A conflict waiting stays.
+* **A deck's ⋯** has *Remove from this device…*; on the decks' shelf and in the studio's library a hold selects,
+  with *Remove from this device* (`appholds.js` `libSelect`; a deck card's own ⋯ menu is not drawn in the app mode),
+  the same dialog and rules (the only copy, not yet sent).
+* **A channel's page** shows only that channel's "on <partner>" videos: `about` carries a video's channel, the card
+  its slug; a card from a computer that does not say it (a0.7.0) is shown on `/m/videos/` only.
+* **The device never accepts a job** (`syncjobs.switches()`: accept is false in the app mode).
+* **Found while driving it**: `can_remove` failed with a NameError for any thing of several units (a deck, a book
+  with notes); and a document made a moment ago (before a scan) was neither selectable nor weighed: `here()` lists
+  the library's documents the log has not seen yet, and `can_remove` records such an owner first (only copy).
+* **Devices** is drawn from `state` at once and again when `overview` comes (it waits for the exchange during the
+  first sync after pairing, which used to leave the section empty for a minute or more).
 
 ---
 ## The jobs a device sends (4B)

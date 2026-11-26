@@ -4648,6 +4648,8 @@ class Handler(SimpleHTTPRequestHandler):
             except ValueError as e:
                 return self.send_json({"ok": False, "error": str(e)}, 409)
         if what == "open":
+            if appmode.on():            # no file manager to start inside an app (docs/app.md "What a device runs")
+                return self.send_json({"ok": False, "error": "a folder cannot be opened in the app", "path": book}, 404)
             if not here:
                 return self.send_json({"ok": False, "error": making.OPEN_SAID, "path": book}, 403)
             err = making.open_folder(book)
@@ -9023,6 +9025,11 @@ def cert_names():
         if ip and "." in ip and ":" not in ip and ip not in ips:
             ips.append(ip)
 
+    if appmode.on():
+        # THE APP MODE (a0.7.1, docs/app.md "What a device runs"): it binds
+        # 127.0.0.1, makes no certificate and is never called by a partner, so
+        # it asks no `hostname -I` and no `tailscale` (neither is on a device)
+        return ["localhost"], ips
     try:
         for info in socket.getaddrinfo(host, None, socket.AF_INET):
             add_ip(info[4][0])
@@ -9275,6 +9282,8 @@ def _sync_where():
     (cert_names: the host name, the tailnet's .ts.net name, the addresses),
     with the host's .local name added (mDNS answers it on most networks;
     Parseh itself publishes nothing over mDNS, docs/sync.md says why)."""
+    if appmode.on():                    # a device only calls: it has no address to give (docs/app.md)
+        return {"port": RUN["port"] or network.port(), "names": []}
     names, ips = cert_names()
     out = []
     host = (socket.gethostname() or "").split(".")[0]
@@ -9291,6 +9300,8 @@ syncpeer.WHERE = _sync_where
 def addresses():
     """Every address this machine can be reached on, Tailscale first."""
     out = []
+    if appmode.on():                    # 127.0.0.1 only, and no `tailscale` to ask (docs/app.md)
+        return [("localhost", "this machine")]
     try:
         ts = subprocess.run(["tailscale", "ip", "-4"], capture_output=True,
                             text=True, timeout=4).stdout.split()

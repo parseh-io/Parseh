@@ -9,8 +9,8 @@ to run the launcher.
 ## The switch
 
 The app mode is a state the server is started in; nothing else turns it on. The app sets four environment variables
-before it starts the server, and `lib/appmode.py` reads them once, at start (`on()`, `platform()`, `key()`,
-`device_id()`; nothing else reads them). Nothing is written to disk, so nothing stale survives.
+(and a fifth, optional) before it starts the server, and `lib/appmode.py` reads them once, at start (`on()`,
+`platform()`, `key()`, `device_id()`, `name()`; nothing else reads them). Nothing is written to disk, so nothing stale survives.
 
 | variable | meaning |
 |---|---|
@@ -18,6 +18,7 @@ before it starts the server, and `lib/appmode.py` reads them once, at start (`on
 | `PARSEH_APP_KEY` | the launch key, 32 characters at the least. Required when `PARSEH_APP` is set: the server refuses to start without it. |
 | `PARSEH_APP_DEVICE` | the device's identity, as the app gives it (`ParsehApp.deviceId()`), for the fingerprint by which sync tells a copied install. |
 | `PARSEH_APP_PORT` | the port, if the app chooses one; otherwise serve.py's usual port argument. |
+| `PARSEH_APP_NAME` | optional: the device's name as the person knows it (Android's *device name*, `Settings.Global.DEVICE_NAME`, else `Build.MODEL`). Sync calls the device by it the first time (`syncid.default_name()`; the person can rename it in Settings). Unset, empty or `localhost`: *Android device*. Never the host name, which is `localhost` on a device. |
 
 In the app mode the server sets the cookie `parseh_app=<platform>` on every answer, and the pages carry
 `<html data-app="android">` before the first paint. The launch key travels as the cookie `parseh_app_key=<key>`,
@@ -114,6 +115,53 @@ And the registry the device kit (2C) and every sheet or flow uses for back:
 
 With the app mode off `lib/appbridge.js` defines these three objects and does nothing else.
 
+## What a device runs
+
+An embedded Python cannot start another program the way a computer does, and a device carries none of the tools a
+computer may have (no TeX, `ffmpeg`, `ffprobe`, Whisper, `openssl`, `git`, `tailscale`, a file manager or a second
+Python). This is the inventory of every `subprocess`, `Popen`, `os.system` and `shutil.which` in `serve.py`, `lib/`,
+`markdown/` and `youtube/` (a0.7.1), sorted by what the app mode does with it. The launcher's limits
+(`tests/app_limits.py`) write down every command a device's server ran or was refused in `limits.log`, so a new one
+shows the day it is reached.
+
+**Run in this process instead** (1C, `lib/inproc.py`): `tex2html.py` and `make_index.py` (a unit arriving by sync,
+a book added, the shelf's index), `bookbuild`'s Python fallback and its `timestamp.py --from-sidecar`
+(`lib/bookbuild.py`: never `sh build.sh`, never `lualatex` in the app mode), the video add's `merge_parts` and
+`check_annotations` (`youtube/lib/ytpages.py`), `runtime.build_readers` (no `sh`).
+
+**Not run in the app mode** (guarded by `appmode.on()`):
+
+| where | what | why |
+|---|---|---|
+| `serve.py` `cert_names()`, `addresses()`, `_sync_where()` | `hostname -I`, `tailscale ip -4`, `tailscale status --json` | the device binds 127.0.0.1, makes no certificate and is never called: it has no address to give (fix A) |
+| `lib/syncpeer.py` `_me()` | (the same, through `WHERE`) | a side that only calls gives no address when it pairs, so it no longer asks where it is (fix A) |
+| `serve.py` `/books/<book>/__making/open` → `making.open_folder` | `xdg-open` / `open` | no file manager in an app: answered 404 (fix A) |
+| `lib/syncjobs.py` `switches()` | a partner's jobs: `ctcalign.py`, the aligner (`_run_align`, `_run_words`), Whisper (`lib/sttjobs.py`), LaTeX (`lib/latexbatch.py`, `lib/latexdraw.py`), `bookbuild` | the device never accepts a job: `accept` is always false in the app mode (fix A), so nothing a partner asks is run here |
+| `serve.py` `make_cert()`, `_openssl`, `_made_here`, `_ends_soon` | `openssl` | plain http only: no certificate is made (1A) |
+| `lib/syncid.py` `_mint_openssl` | `openssl req` | the key pair is made by the `cryptography` wheel the app carries; `openssl` is only the launcher's stand-in where the computer's Python lacks it |
+| `lib/updater.py` | `git`, `sh`, the installer | updating in place is refused (an app is updated by its store) |
+
+**Reachable, and nothing is found** (`shutil.which` answers `None` on a device; the path says the tool is missing,
+or the device's words say where it was made, docs/app-ui.md decision 8): `lib/audiofile.py` (`ffmpeg`, `ffprobe`: a
+recording's length, a playable copy, the envelope for "by the sound"), `youtube/lib/filmkind.py` (`ffprobe`,
+`ffmpeg`: a film or a sound added), `lib/timestamp.py` (`ffprobe`, `ffmpeg`'s silences), `lib/clips.py` (`ffmpeg`),
+`serve.py` `have_ffmpeg()`, `lib/latexdraw.py` `compiler()` (TeX: a LaTeX block's drawing is shown, never made, on
+the device), `markdown/app/server.py` (`xelatex` for a document's PDF; `kpsewhich` in `ensure_web_fonts()` at
+start, after the shipped fonts are copied), `lib/latexpage.py` (`fc-list`), `lib/faultlog.py` (which TeX there is,
+for a fault report), `lib/jobsrecord.py` `find_chrome()` (no Chromium among its candidates: the device never records).
+
+**Only a computer** (no mobile page leads there; the app's frame draws no link to them, `docs/mobile.md` *In the
+app mode*): `lib/launcher.py` (the Windows launcher), `lib/release.py` and `lib/guidebuild.py` (a release, the
+guide), `lib/newlang.py` (Settings → Languages: `deno`, `fc-list`), `lib/getstt.py`, `lib/sttprobe.py`,
+`lib/sttjobs.py` (Whisper's install, probe and runs: `pip`, `nvidia-smi`, `sysctl`, `taskkill`),
+`lib/getanalysis.py` (the analyzers' worker and `pip`), `lib/lmlikelihood.py` and `lib/lmlikelihoodconfig.py`
+(the language model's Python), `lib/texpackages.py` (TeX's packages: `tlmgr`, `mpm`, `kpsewhich`),
+`lib/runtime.py` (the reading environment: `conda`, `pip`, a probe of another Python), `lib/jobsrecord.py`
+`headless()` (a Chromium recording a tab), `lib/latexbatch.py`, `lib/extract_pdf.py` (`pdftotext`: a book made
+from a PDF), `lib/making.py` `_finish` (a book's Finish), `markdown/exlex/exlex.py` and `markdown/exlex/envsetup.py`
+(`xelatex`, a deck's PDF), `markdown/app/server.py` `main()` (`webbrowser`: the studio started on its own),
+`youtube/lib/import_old_video.py` (a command-line tool), `lib/syncid.py`'s `ioreg` (macOS only).
+
 ## How to run the launcher
 
 The launcher is internal: it lives under `tests/`, which no release carries, and no Parseh page links to it. It is
@@ -132,7 +180,7 @@ export PARSEH_PYTHON=/path/to/python3
 deno run --allow-all tests/applauncher/launch.mjs
 ```
 
-That starts a **device**: Parseh's server in the app mode (the four variables above, a random key, an identity the
+That starts a **device**: Parseh's server in the app mode (the variables above, a random key, an identity the
 way the app gives one), in a tree of its own under `~/.cache/parseh-tests-tmp/applauncher/run-…/`, on plain HTTP
 `127.0.0.1`, under a device's limits; then a Chromium window emulating a phone held upright (touch on, an Android
 WebView's user agent, its size and density), with the key put in as a cookie before the first page and the bridge's

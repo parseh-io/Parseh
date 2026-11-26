@@ -23,7 +23,7 @@ tests/cardkit_harness.py serve_it), never the checkout's config/.
     python3 tests/app_device.py serve <tmp> <port>
         the DEVICE's server: plain HTTP on 127.0.0.1:<port>, over the tree.
         The app mode is the environment's (PARSEH_APP, PARSEH_APP_KEY,
-        PARSEH_APP_DEVICE: lib/appmode.py, lane 1A; until it is merged the
+        PARSEH_APP_DEVICE, PARSEH_APP_NAME: lib/appmode.py, lane 1A; until it is merged the
         server ignores them).  APPDEV_LIMITS=1 puts a device's limits in
         (tests/app_limits.py; the caller gives the shim PATH), written down in
         <tmp>/limits.log.  The device says of itself "send only, holds little"

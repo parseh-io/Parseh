@@ -25,7 +25,7 @@
      await dev.close()           everything stopped, and the run's folder removed unless keep: true
 
    The app mode is the environment's (the charter's contract, lib/appmode.py, lane 1A): PARSEH_APP=android,
-   PARSEH_APP_KEY (a random key, 43 characters), PARSEH_APP_DEVICE, PARSEH_APP_PORT.  Until 1A is merged the server
+   PARSEH_APP_KEY (a random key, 43 characters), PARSEH_APP_DEVICE, PARSEH_APP_NAME, PARSEH_APP_PORT.  Until 1A is merged the server
    ignores them, and the pages are today's mobile pages. */
 import { chromium } from 'npm:playwright-core@1.52.0';
 
@@ -153,7 +153,9 @@ export async function startDevice(opts = {}) {
   const env = {...Deno.env.toObject()};
   for (const k of Object.keys(env)) if (/^(PARSEH_APP|APPDEV_)/.test(k)) delete env[k];
   delete env.PARSEH_LAUNCHER;               // the Windows launcher's (the updater): never this one
-  Object.assign(env, {PARSEH_APP: 'android', PARSEH_APP_KEY: dev.key, PARSEH_APP_DEVICE: dev.deviceId});
+  Object.assign(env, {PARSEH_APP: 'android', PARSEH_APP_KEY: dev.key, PARSEH_APP_DEVICE: dev.deviceId,
+    // the device's name, as the app gives Android's own (docs/app.md, the switch): never "localhost"
+    PARSEH_APP_NAME: /^tablet/.test(o.form || '') ? 'Launcher tablet' : 'Launcher phone'});
   if (o.limits) {
     const shims = run + '/shims';
     await py(['tests/app_limits.py', 'shims', shims]);

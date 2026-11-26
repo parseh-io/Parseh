@@ -1658,6 +1658,10 @@ partner's vector, and on a light device without their heavy files.
   without a question. The page says before saving: "not in this backup: 12
   recordings, 1.4 GB, on <partner>". `wholebackup._walk` (102) skips hidden
   names, so the record travels in the manifest, never as a file.
+  *As built (a0.7.1, fix A):* jobs: `syncjobs.input_of`, `_take_by_content`; backups: `bundle.held_without`,
+  the bundle's and the shelf's `"held_without"`, `bundle.install` writing the record back; tests 18 and 19 in
+  `tests/test_sync_holding.py`. A partner removed (`syncpeer.remove`, `new_identity`) takes its `agreed`,
+  `elsewhere`, `elsewhere_info`, `runs` and `uploads/<partner>/` with it (`syncexchange.forget_partner`).
 - **Make identical** (from the device). The partner's versions are taken by the
   light take, so units stay without their heavy files, and recordings already
   fetched are fetched in their new versions. Removed units stay removed: they

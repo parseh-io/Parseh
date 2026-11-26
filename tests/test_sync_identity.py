@@ -92,6 +92,28 @@ class Units(SyncTree):
         syncid.ensure()
         self.assertEqual(syncid.identity()["machine"]["id"], syncid.machine()[0])
 
+    def test_a_device_is_named_by_the_app_never_localhost(self):
+        """a0.7.1 fix A: a device's host name is "localhost": its sync name comes from the app."""
+        import socket
+        import appmode
+        was_host = socket.gethostname
+        socket.gethostname = lambda: "localhost"
+        try:
+            appmode.reload({})
+            self.assertEqual(syncid.default_name(), "localhost", "with the mode off, nothing changes")
+            appmode.reload({"PARSEH_APP": "android", "PARSEH_APP_KEY": "k" * 40,
+                            "PARSEH_APP_NAME": "  Bruno's\tPixel 8  "})
+            self.assertEqual(syncid.default_name(), "Bruno's Pixel 8")
+            self.assertEqual(syncid.name(), "Bruno's Pixel 8", "a new identity takes it")
+            for given in ("", "localhost", "\x00\x07"):
+                appmode.reload({"PARSEH_APP": "android", "PARSEH_APP_KEY": "k" * 40, "PARSEH_APP_NAME": given})
+                self.assertEqual(syncid.default_name(), "Android device", repr(given))
+            appmode.reload({"PARSEH_APP": "android", "PARSEH_APP_KEY": "k" * 40, "PARSEH_APP_NAME": "x" * 200})
+            self.assertEqual(len(syncid.default_name()), syncid.MAX_NAME)
+        finally:
+            socket.gethostname = was_host
+            appmode.reload()
+
     def test_what_a_device_says_of_itself(self):
         self.assertEqual(syncid.device(), {"send_only": False, "holds_little": False, "calls_only": False})
         self.assertEqual(syncid.set_device(send_only=True), {"send_only": True, "holds_little": False, "calls_only": False})

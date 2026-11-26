@@ -47,7 +47,9 @@ const SQL = 'import json,sqlite3,sys\nc=sqlite3.connect(sys.argv[1])\nprint(json
 const sql = (db, q) => pyRun(SQL, db, q);
 async function until(fn, ms = 30000, every = 300) {
   const t = Date.now();
-  for (;;) { const v = await fn(); if (v) return v; if (Date.now() - t > ms) return v; await sleep(every); }
+  // a page that navigates while it is asked (a reload after Remove) answers nothing this round: asked again
+  for (;;) { let v; try { v = await fn(); } catch (e) { if (!/context was destroyed|navigation/i.test(String(e))) throw e; }
+    if (v) return v; if (Date.now() - t > ms) return v; await sleep(every); }
 }
 
 const dev = await startDevice({form: 'phone', tree: 'seeded', partner: true, limits: true, headless: true});
@@ -61,7 +63,9 @@ try {
       rm -f ${Pt}/root/books/english/mini-far/audio/slow.wav
       for i in 2 3 4 5 6; do cp ${Pt}/root/books/english/mini-far/audio/part1.mp3 ${Pt}/root/books/english/mini-far/audio/far$i.mp3; printf "%0${'$'}{i}d" 0 >> ${Pt}/root/books/english/mini-far/audio/far$i.mp3; done
       V=$(ls -d ${D}/root/youtube/videos/english/*/ | head -1); cp -r "$V" ${Pt}/root/youtube/videos/english/far-market-c0ffee
-      rm -f ${Pt}/root/youtube/videos/english/far-market-c0ffee/media.*`);
+      rm -f ${Pt}/root/youtube/videos/english/far-market-c0ffee/media.*
+      cp -r "$V" ${Pt}/root/youtube/videos/english/far-other-c0ffee
+      rm -f ${Pt}/root/youtube/videos/english/far-other-c0ffee/media.*`);
   pyRun(`import json,sys,wave,math,struct
 b=sys.argv[1]+'/root/books/english/mini-far/book.json'; m=json.load(open(b))
 m.update(title='A Book Far Away', title_latin='A Book Far Away', slug='mini-far', audio='audio/part1.mp3')
@@ -70,6 +74,8 @@ m['narrations']=[{'id':'n%d'%(i+1),'audio':'audio/part1.mp3' if i==0 else 'audio
 json.dump(m,open(b,'w'))
 v=sys.argv[1]+'/root/youtube/videos/english/far-market-c0ffee/video.json'; m=json.load(open(v))
 m.update(id='far-market-c0ffee', title='Far market', kind='audio'); json.dump(m,open(v,'w'))
+o=sys.argv[1]+'/root/youtube/videos/english/far-other-c0ffee/video.json'; m=json.load(open(o))
+m.update(id='far-other-c0ffee', title='Far other', channel='Another channel far away'); json.dump(m,open(o,'w'))
 w=wave.open(sys.argv[1]+'/root/youtube/videos/english/far-market-c0ffee/media.wav','wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000)
 one=b''.join(struct.pack('<h',int(8000*math.sin(2*math.pi*440*i/16000))) for i in range(16000))
 for s in range(1250): w.writeframes(one)
@@ -299,6 +305,97 @@ w.close(); print('1')`, Pt);
   await sleep(1500);
   eq(await page.evaluate(() => [...document.querySelectorAll('.app-add-fab')].filter(e => e.getBoundingClientRect().height).length), 0,
      '/m/videos/add/: no floating "+ Add" over Next');
+
+  console.log('\n== a channel\'s page shows only its own "on <partner>" videos');
+  {
+    const seeded = pyRun(`import json,sys,glob,re
+v=[p for p in glob.glob(sys.argv[1]+'/root/youtube/videos/english/*/video.json') if '/far-' not in p][0]
+n=json.load(open(v)).get('channel') or 'Unknown channel'
+print(json.dumps(re.sub(r'[^a-z0-9]+','-',n.lower()).strip('-')[:60]))`, D);
+    const OTHER = 'video:english/far-other-c0ffee';
+    const rm = await page.evaluate(owners => fetch('/m/holds/api/remove', {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({owners, sync: true})}).then(r => r.json()), [VID, OTHER]);
+    assert(rm.answers && rm.answers[VID].ok && rm.answers[OTHER].ok, 'both partner videos removed from this device: ' + JSON.stringify(rm).slice(0, 200));
+    const cards = async url => { await dev.open(url); await until(() => page.evaluate(() => document.querySelectorAll('.app-else').length), 8000);
+      await sleep(600); return await page.evaluate(() => [...document.querySelectorAll('.app-else')].map(c => c.getAttribute('data-owner')).sort()); };
+    eq(await cards('/m/videos/'), [VID, OTHER].sort(), '/m/videos/: every video on the partner is shown');
+    eq(await cards('/m/videos/' + seeded + '/'), [VID], 'the seeded channel\'s page: only its own channel\'s video, not "Another channel far away"\'s');
+    await shot('channel-elsewhere');
+  }
+
+  console.log('\n== Remove from this device on the decks, a deck\'s ⋯ and the studio\'s library (fix A)');
+  {
+    const DECK = 'english/everyday-english', DOC = dev.seeded.docs[1].id;
+    // decks and documents live beside root/ in a launcher's tree (exercises/, library/<folder>/<id>/)
+    const at = (tree, rel) => { try { Deno.statSync(tree + '/' + rel); return true; } catch (_) { return false; } };
+    const onDevice = rel => at(D, rel), onPartner = rel => at(Pt, rel);
+    const docAt = tree => sh(`find ${tree}/library -maxdepth 2 -type d -name '${DOC}' | head -1`).trim();
+    const docRel = docAt(D).slice(D.length + 1);
+    assert(onPartner('exercises/' + DECK + '/deck.json') && docRel && onPartner(docRel),
+           'the partner holds the seeded deck and document (the first sync sent them)');
+    async function hold(sel) {
+      const r = await page.evaluate(s => { const e = document.querySelector(s); e.scrollIntoView({block: 'center'}); const b = e.getBoundingClientRect();
+        return {x: b.x + b.width / 2, y: b.y + 20}; }, sel);
+      await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [r]});
+      await sleep(800);
+      await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+      await sleep(500);
+    }
+    // the decks' shelf: a hold on a card, then Remove from this device (a card's ⋯ menu is not drawn in the app)
+    await dev.open('/exercises/');
+    await until(() => page.evaluate(d => !!document.querySelector(`article[data-path="${d}"][data-ah-item]`), DECK), 10000);
+    await hold(`article[data-path="${DECK}"] .badges`);
+    const dbar = await page.evaluate(() => [...document.querySelectorAll('.dk-actionbar')].filter(b => !b.hidden).map(b => b.textContent).join('|'));
+    assert(/1 selected/.test(dbar) && /Remove from this device/.test(dbar), 'the decks\' shelf: a hold selects, with Remove from this device: ' + dbar);
+    await tap('.dk-actionbar:not([hidden]) button:has-text("Remove from this device")');
+    const sheetText = () => until(() => page.evaluate(() => ([...document.querySelectorAll('.dk-sheet.dk-in')].pop() || {}).textContent || ''), 90000, 300);
+    const said = () => page.evaluate(() => [...document.querySelectorAll('[aria-live]')].map(s => s.textContent).filter(Boolean).join(' | '));
+    const dd = await sheetText();       // can-remove looks at every row of the deck first: it may take a moment
+    assert(/Remove “Everyday English” from this device\?/.test(dd) && /It stays on/.test(dd), 'the decks\' shelf: 4A\'s dialog, named: ' + dd.slice(0, 120) + (dd ? '' : ' / said: ' + await said()));
+    await shot('decks-remove');
+    await tap('.dk-sheet button:has-text("Remove")');
+    assert(await until(() => !onDevice('exercises/' + DECK + '/deck.json'), 15000), 'the deck left the device');
+    assert(onPartner('exercises/' + DECK + '/deck.json'), 'and stays on the partner');
+    await dev.open('/exercises/');
+    const dcard = await until(() => page.evaluate(() => document.querySelector('.app-else[data-owner="deck:english/everyday-english"]')?.textContent || ''), 10000);
+    assert(/on /.test(dcard || ''), 'the decks\' shelf shows it "on <partner>": ' + (dcard || '').replace(/\s+/g, ' ').slice(0, 80));
+    // a deck's own ⋯
+    await dev.open('/exercises/deck/persian/persian-words/');
+    await sleep(1500);
+    await tap('#ad-deckmore');
+    await tap('#ad-rmdeck');
+    await until(async () => /from this device\?/.test(await page.evaluate(() => ([...document.querySelectorAll('.dk-sheet.dk-in')].pop() || {}).textContent || '')), 20000, 300);
+    const pd = await page.evaluate(() => ([...document.querySelectorAll('.dk-sheet.dk-in')].pop() || {}).textContent || '');
+    assert(/Remove “Persian words” from this device\?/.test(pd), 'a deck\'s ⋯ has Remove from this device…, the same dialog: ' + pd.slice(0, 100));
+    await tap('.dk-sheet button:has-text("Keep it")');
+    assert(onDevice('exercises/persian/persian-words/deck.json'), 'Keep it keeps it');
+    // the studio's library: a hold, then Remove from this device
+    await dev.open('/studio/');
+    await until(() => page.evaluate(d => !!document.querySelector(`#cards a.card[data-id="${d}"][data-ah-item]`), DOC), 10000);
+    await hold(`#cards a.card[data-id="${DOC}"]`);
+    const bar = await page.evaluate(() => [...document.querySelectorAll('.dk-actionbar')].filter(b => !b.hidden).map(b => b.textContent).join('|'));
+    assert(/1 selected/.test(bar) && /Remove from this device/.test(bar) && new URL(page.url()).pathname === '/studio/',
+           'the studio\'s library: a hold selects, with Remove from this device: ' + bar);
+    await shot('studio-select');
+    await tap('.dk-actionbar:not([hidden]) button:has-text("Remove from this device")');
+    await sheetText();
+    await tap('.dk-sheet button:has-text("Remove")');
+    assert(await until(() => !onDevice(docRel), 15000), 'the document left the device');
+    assert(onPartner(docRel), 'and stays on the partner');
+    // the only copy: a document made here a moment ago is refused, never deleted
+    const made = await page.evaluate(() => fetch('/studio/api/docs', {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({markdown: '---\nlang: en\ntitle: Only here\n---\n# Only here\n\nA line.\n'})}).then(r => r.json()));
+    const newId = (made.meta || made.doc || made).id;
+    await dev.open('/studio/');
+    await until(() => page.evaluate(d => !!document.querySelector(`#cards a.card[data-id="${d}"][data-ah-item]`), newId), 10000);
+    await hold(`#cards a.card[data-id="${newId}"]`);
+    await tap('.dk-actionbar:not([hidden]) button:has-text("Remove from this device")');
+    const only = await sheetText();
+    assert(/This is the only copy|Not yet on/.test(only) && !/Frees/.test(only), 'a document no computer has yet is refused (only copy / not yet sent): ' + only.slice(0, 100));
+    await shot('studio-only-copy');
+    await dev.back();
+    assert(sh(`find ${D}/library -maxdepth 2 -type d -name '${newId}'`).trim() !== '', 'and it is still here');
+  }
 
   console.log('\n== the five forms: the shelf card, the recordings sheet');
   for (const form of Object.keys(FORMS)) {

@@ -166,6 +166,16 @@ async function forms() {
     await tap('#ad-deckmore'); await waitFor(() => document.querySelector('.ad-decksheet.dk-in'));
     await measure(`${f}: the deck's ⋯ sheet`);
     await shot(`${f}--02-deckmore`, "the deck's ⋯ sheet");
+    check(`${f}: the deck's ⋯ has Remove from this device… (4A's, fix A)`,
+          await p.evaluate(() => !!document.querySelector('.ad-decksheet.dk-in #ad-rmdeck')));
+    if (!globalThis.__noAnkiSeen) {
+      globalThis.__noAnkiSeen = true;
+      await tap('#ad-options'); await waitFor(() => document.querySelector('.ad-options')); await sleep(300);
+      const said = await p.evaluate(() => document.querySelector('.ad-options').textContent);
+      check('the deck\'s Options say nothing of Anki (no Anki in the app mode)', !/Anki/.test(said) && /schedules/.test(said), said.slice(0, 120));
+      await dev.back(); await sleep(300);
+      await tap('#ad-deckmore'); await waitFor(() => document.querySelector('.ad-decksheet.dk-in'));
+    }
     await dev.back(); await sleep(300);
     await tap('#ad-add'); await waitFor(() => document.querySelector('.exa-pickersheet.dk-in')); await sleep(250);
     await measure(`${f}: the picker`);

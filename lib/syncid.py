@@ -87,7 +87,12 @@ def paths():
 
 
 def default_name():
-    """This computer's name, as the person would recognise it."""
+    """This computer's name, as the person would recognise it.  In the app mode
+    the app's (appmode.name(): PARSEH_APP_NAME, else "Android device"), since a
+    device's host name is "localhost"."""
+    if _app_mode():
+        import appmode
+        return appmode.name()[:MAX_NAME]
     try:
         n = socket.gethostname() or ""
     except OSError:

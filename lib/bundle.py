@@ -186,6 +186,7 @@ Standard library only: the server imports this.
 """
 import argparse
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -774,6 +775,74 @@ def _manifest_for(kind, name, language, gloss, shape):
     return man
 
 
+# WHAT A DEVICE HOLDS (a0.7.1, docs/sync.md "What a device holds", Backups).  A
+# unit a device holds without its heavy files has a record beside it, lib/
+# syncunits.py's HELD_WITHOUT: {"files": {inner: {"sha", "size"}}}.  A bundle
+# carries no hidden file, so the record travels in the manifest as
+# "held_without" -- every heavy file of the unit the bundle does not carry, by
+# its content -- and install writes it back, so the unit put back has the full
+# unit's hash and agrees with its partner at the next sync without a question.
+# A unit with no record (every unit on a computer) packs exactly as before.
+HELD_WITHOUT = ".held-without.json"
+
+
+def held_without(directory, carried=()):
+    """{inner: {"sha", "size"}} of the heavy files of the unit at `directory`
+    that a bundle carrying `carried` leaves out, when the unit is held without
+    some of them (it has a record) -> {} otherwise."""
+    try:
+        with open(os.path.join(directory, HELD_WITHOUT), encoding="utf-8") as fh:
+            doc = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    files = doc.get("files") if isinstance(doc, dict) else None
+    if not isinstance(files, dict):
+        return {}
+    carried = set(carried)
+    out = {}
+    for inner, e in files.items():
+        if _held_ok(inner, e) and inner not in carried \
+                and not os.path.isfile(os.path.join(directory, *inner.split("/"))):
+            out[inner] = {"sha": e["sha"], "size": e.get("size") if isinstance(e.get("size"), int) else None}
+    # a heavy file that IS here (a recording fetched) but that this shape leaves out goes by its content too
+    for rootdir, dirs, names in os.walk(directory):
+        dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+        for fn in sorted(names):
+            rel = os.path.relpath(os.path.join(rootdir, fn), directory).replace(os.sep, "/")
+            if rel in carried or rel in out or not _is_media(rel):
+                continue
+            h = hashlib.sha256()
+            with open(os.path.join(rootdir, fn), "rb") as fh:
+                for chunk in iter(lambda: fh.read(1 << 20), b""):
+                    h.update(chunk)
+            out[rel] = {"sha": h.hexdigest(), "size": os.path.getsize(os.path.join(rootdir, fn))}
+    return out
+
+
+def _held_ok(inner, e):
+    return (isinstance(inner, str) and inner and not inner.startswith(("/", ".")) and "\\" not in inner
+            and ".." not in inner.split("/") and isinstance(e, dict) and isinstance(e.get("sha"), str)
+            and len(e["sha"]) == 64 and all(c in "0123456789abcdef" for c in e["sha"]))
+
+
+def _write_held(dest, man):
+    """install's side: the record written back for every file the manifest says
+    the unit was held without and that is not at `dest` -> how many."""
+    held = man.get("held_without") if isinstance(man, dict) else None
+    if not isinstance(held, dict):
+        return 0
+    files = {k: {"sha": v["sha"], "size": v.get("size") if isinstance(v.get("size"), int) else None}
+             for k, v in held.items() if _held_ok(k, v)
+             and not os.path.isfile(os.path.join(dest, *k.split("/")))}
+    if not files:
+        return 0
+    p = os.path.join(dest, HELD_WITHOUT)
+    with open(p + ".tmp", "w", encoding="utf-8") as fh:
+        json.dump({"format": 1, "files": files}, fh, ensure_ascii=False, sort_keys=True, indent=1)
+    os.replace(p + ".tmp", p)
+    return len(files)
+
+
 def _pack(kind, directory, name, language, gloss, mode, shaped, to=None):
     """-> (the bytes of the zip, the filename to offer it under); or, given
     `to`, a path, the zip written to that file and (`to`, the filename) --
@@ -795,12 +864,13 @@ def _pack(kind, directory, name, language, gloss, mode, shaped, to=None):
     """
     take, _left = _carried(kind, directory, mode)
     clean = kind == "book" and mode == "text"
+    man = _manifest_for(kind, name, language, gloss, mode if shaped else None)
+    held = held_without(directory, take)
+    if held:
+        man["held_without"] = held
     buf = to if to else io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED, allowZip64=True) as z:
-        z.writestr(MANIFEST,
-                   json.dumps(_manifest_for(kind, name, language, gloss,
-                                            mode if shaped else None),
-                              ensure_ascii=False, indent=1) + "\n")
+        z.writestr(MANIFEST, json.dumps(man, ensure_ascii=False, indent=1) + "\n")
         for rel in take:
             arc = name + "/" + rel
             if rel.endswith("/"):
@@ -1916,6 +1986,8 @@ def install(data, replace=False, root=ROOT, as_name=None):
                  if kind == "book"
                  else _check_video(tree, name, what["language"], what["gloss"]))
         kept, more = _put(tree, dest, kind, mode)
+        with _open(data) as z:
+            _write_held(dest, _manifest(z)[0])
     finally:
         # whatever happened, the staging directory goes: a refusal leaves the
         # toolbox exactly as it was, which is the whole point of unpacking

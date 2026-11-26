@@ -94,6 +94,10 @@ FINISH = {}             # kind -> fn(args, result) -> what the page that asked i
 DOC_BUILD = None        # fn(doc folder, args) -> the studio's build answer (serve.py: the studio's build_pdf, lane J)
 
 
+class _LacksInput(Exception):
+    """An input named by its content that neither the asker nor the taker has."""
+
+
 class JobFailed(Exception):
     """A job that ran and could not be done; the message is said to the person."""
 
@@ -160,14 +164,15 @@ def switches():
     except (OSError, ValueError):
         sw = {}
     sw = sw if isinstance(sw, dict) else {}
-    send = sw.get("send") is True
+    send, accept = sw.get("send") is True, sw.get("accept") is True
     with contextlib.suppress(Exception):
         import appmode
         if appmode.on():
             # A DEVICE HAS NO "SEND" SWITCH (a0.7.1 4B, the owner's decision 5): every job is asked by a
-            # tap on the thing's own page, so a paired computer is enough for the buttons
-            send = True
-    return {"send": send, "accept": sw.get("accept") is True}
+            # tap on the thing's own page, so a paired computer is enough for the buttons.  AND IT NEVER
+            # ACCEPTS ONE (fix A): it only calls, so nobody could hand it a job, and it could run none
+            send, accept = True, False
+    return {"send": send, "accept": accept}
 
 
 def set_switches(send=None, accept=None):
@@ -950,7 +955,10 @@ def ask(kind, args, title, unit=None, prefer=None, inputs=None, deliver=None, me
     takes it; `prefer` is offered it first (the page's "send to <partner>").
 
     `inputs` {inner: path}: files on THIS computer the partner needs (a tab's
-    recording), which it fetches with jobs.input, by sha256, in pieces.
+    recording), which it fetches with jobs.input, by sha256, in pieces.  Or
+    {inner: {"sha", "size"}} (input_of): a heavy file this device holds its unit
+    WITHOUT, named by its content -- a taker that has it takes it from its own
+    shelf and nothing is sent (docs/sync.md "What a device holds", Jobs).
     `deliver` (a folder here): where the output files of a job on no unit are
     put once they have arrived, for the code that asked to take them.
     `meta` (a0.7.1 4B) {"link", "thing"}: where the end's notification lands
@@ -961,6 +969,13 @@ def ask(kind, args, title, unit=None, prefer=None, inputs=None, deliver=None, me
     for inner, path in (inputs or {}).items():
         if not _safe_inner(inner):
             raise ValueError("not a file's name: %s" % inner)
+        if isinstance(path, dict):
+            sha = str(path.get("sha") or "")
+            if len(sha) != 64 or any(c not in "0123456789abcdef" for c in sha):
+                raise ValueError("not a file's content: %s" % inner)
+            files[inner] = {"path": None, "sha": sha, "size": int(path.get("size") or 0),
+                            "name": str(path.get("name") or inner)}
+            continue
         files[inner] = {"path": os.path.abspath(path), "sha": _sha(path), "size": os.path.getsize(path)}
     now = time.time()
     rec = {"id": secrets.token_hex(8), "kind": kind, "title": title or KINDS[kind]["title"],
@@ -975,6 +990,22 @@ def ask(kind, args, title, unit=None, prefer=None, inputs=None, deliver=None, me
         _save()
     wake()
     return dict(rec)
+
+
+def input_of(uid, inner):
+    """A file of unit `uid` as a job's input -> its path here, or, for a heavy
+    file this device holds the unit without (its record, .held-without.json),
+    {"sha", "size", "name"}: the input named by its content, taken by a taker
+    that has it (_take_by_content) without a byte sent.  ValueError when it is
+    neither here nor recorded."""
+    u = syncunits.locate(uid)
+    p = syncunits.path_of(u, inner)
+    if os.path.isfile(p):
+        return p
+    rec = syncunits.absent_of(u).get(inner) or {}
+    if rec.get("sha"):
+        return {"sha": rec["sha"], "size": int(rec.get("size") or 0), "name": inner.rsplit("/", 1)[-1]}
+    raise ValueError("%s is not on this device" % inner)
 
 
 def _clean_meta(meta):
@@ -1141,6 +1172,7 @@ def op_offer(partner, payload, body):
         # THE INPUT TRAVELS WITH THE OFFER (a0.7.1): an asker that only calls is never
         # asked for it (jobs.input); it puts it here first (jobs.put), and the job is
         # taken only once every file is here, whole and checked
+        _take_by_content(jid, inputs)
         need = _inputs_needed(jid, inputs)
         if need:
             return {"ok": True, "taken": False, "need": need,
@@ -1171,6 +1203,34 @@ def _asker_calls_only(partner):
 
 def _input_path(jid, inner):
     return os.path.join(_files_dir(jid), "in", *inner.split("/"))
+
+
+def _take_by_content(jid, inputs):
+    """The taker's side: an input it already has on its own shelf, by its
+    sha256 (syncexchange.local_file), is copied into jobs/<id>/in/ -- a film the
+    asking device holds its video without costs no upload (docs/sync.md "What a
+    device holds", Jobs).  Never fails: what is not found is asked for as before."""
+    for f in inputs:
+        sha, inner = str(f.get("sha") or ""), str(f.get("inner") or "")
+        dst = _input_path(jid, inner)
+        if len(sha) != 64 or (os.path.isfile(dst) and os.path.getsize(dst) == int(f.get("size") or 0)):
+            continue
+        try:
+            import syncexchange
+            src = syncexchange.local_file(sha)
+            if not src:
+                continue
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            tmp = dst + ".bycontent"
+            shutil.copyfile(src, tmp)
+            if _sha(tmp) != sha:
+                os.remove(tmp)
+                continue
+            os.replace(tmp, dst)
+            with contextlib.suppress(OSError):
+                os.remove(dst + ".up")
+        except Exception:                             # noqa: BLE001 -- asked for as before
+            continue
 
 
 def _inputs_needed(jid, inputs):
@@ -1248,6 +1308,10 @@ def _put_inputs(rec, pid, need):
         f = files.get(n.get("inner"))
         if f is None:
             raise JobFailed("%s asked for a file this job does not have" % pid)
+        if not f.get("path"):
+            # named by its content, absent here, and the taker has it neither
+            raise _LacksInput("neither this device nor %s has %s: fetch it to this device first"
+                              % (_names().get(pid, pid), f.get("name") or n["inner"]))
         if not os.path.isfile(f["path"]):
             raise JobFailed("the file %s is no longer here" % n["inner"])
         off = max(0, int(n.get("have") or 0))
@@ -1392,7 +1456,7 @@ def op_input(partner, payload, body):
                 or rec["state"] not in OPEN:
             return {"ok": False, "error": "no such job here"}, None
         f = (rec.get("inputs") or {}).get(payload.get("inner"))
-    if f is None or not os.path.isfile(f["path"]):
+    if f is None or not f.get("path") or not os.path.isfile(f["path"]):
         return {"ok": False, "error": "no such file in this job"}, None
     off, n = int(payload.get("offset") or 0), min(int(payload.get("length") or CHUNK), 8 * CHUNK)
     with open(f["path"], "rb") as fh:
@@ -1436,6 +1500,7 @@ def _pull_inputs(rec, say):
     folder = os.path.join(_files_dir(rec["id"]), "in")
     files = {}
     who = rec.get("asked_by_name") or rec["asked_by"]
+    _take_by_content(rec["id"], rec.get("inputs") or [])
     for f in rec.get("inputs") or []:
         inner = f["inner"]
         say("receiving the recording from %s…" % who)
@@ -1554,6 +1619,9 @@ def _place(rec):
                     rec["stage"] = "sending"
                 _put_inputs(rec, pid, ans["need"])
                 ans, _ = _call(pid, "jobs.offer", {"job": offer})
+        except _LacksInput as e:
+            _set(rec, asked_of=None, note=str(e))     # another partner may have it; said in words
+            continue
         except Unreachable:
             return                                    # asked about at the next look
         except Refused as e:

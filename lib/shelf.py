@@ -33,7 +33,12 @@ written to a file in Parseh's own `.tmp/` (lib/scratch.py, never the
 system's temp folder, which can be a small tmpfs), copied into the outer zip
 from there and deleted; and the outer zip is built in such a file too and
 streamed from it.  A restore takes each bundle out to such a file in the
-same way before bundle.install reads it.  So nothing is ever held whole in
+same way before bundle.install reads it.
+
+A DEVICE'S BACKUP HOLDS WHAT THE DEVICE HOLDS (a0.7.1): a book held without its
+narration packs `linked`, a video without its film without it, and each
+bundle's manifest (and this one, by unit) says "held_without" what it left out,
+by content; bundle.install writes the record back.  So nothing is ever held whole in
 memory: what is on the disk at once is the backup and one bundle.
 """
 import io
@@ -100,13 +105,17 @@ def pack(kind, mode=None, root=None):
         raise ShelfError("this shelf holds more than %d %ss" % (MAX_ITEMS, kind))
     if kind == "book":
         def pack_one(d, to):
-            return bundle.pack_book(d, mode or "full", to=to)
+            # A BOOK A DEVICE HOLDS WITHOUT ITS NARRATION (a0.7.1, docs/sync.md "What a device holds",
+            # Backups) packs `linked`, everything but the recordings; its manifest's held_without names
+            # them by their content, and the restore writes the record back
+            light = os.path.isfile(os.path.join(d, bundle.HELD_WITHOUT))
+            return bundle.pack_book(d, mode or ("linked" if light else "full"), to=to)
     else:
         def pack_one(d, to):
             return bundle.pack_video(d, mode, to=to)
     fd, path = scratch.mkstemp(prefix="parseh-shelf-", suffix=".zip", at=root)
     os.close(fd)
-    listed, notes = [], []
+    listed, notes, held = [], [], {}
     try:
         with zipfile.ZipFile(path, "w", zipfile.ZIP_STORED, allowZip64=True) as zf:
             for d in found:
@@ -123,6 +132,10 @@ def pack(kind, mode=None, root=None):
                     # STORED, not deflated: a bundle is a zip already, and
                     # deflating a zip costs the whole file's work for nothing
                     zf.write(one, name, zipfile.ZIP_STORED)
+                    with zipfile.ZipFile(one) as bz:
+                        h = json.loads(bz.read(bundle.MANIFEST).decode("utf-8")).get("held_without")
+                    if h:
+                        held[_uid(kind, d, root)] = h
                 finally:
                     _unlink(one)
                 listed.append({"file": name, "name": os.path.basename(d)})
@@ -130,11 +143,35 @@ def pack(kind, mode=None, root=None):
                 "format": FORMAT, "software": "Parseh", "kind": kind,
                 "exported": datetime.now().isoformat(timespec="seconds"),
                 "shape": mode or ("full" if kind == "book" else ""), "items": listed, "notes": notes,
+                # only when something is: a computer's backup is what it always was
+                **({"held_without": held} if held else {}),
             }, ensure_ascii=False, indent=1).encode("utf-8"))
     except BaseException:
         _unlink(path)
         raise
     return path, "%ss-backup-%s.zip" % (kind, _stamp())
+
+
+def _uid(kind, d, root):
+    """The sync unit of a book or a video directory (lib/syncunits.py): its path under its shelf."""
+    if kind == "book":
+        top = os.path.join(root, "books") if root else booklib.BOOKS_DIR
+    else:
+        import ytpages
+        top = ytpages.VIDEOS
+    return "%s:%s" % (kind, os.path.relpath(d, top).replace(os.sep, "/"))
+
+
+def held_without(source):
+    """What a shelf backup says it was made without -> {uid: {inner: {"sha", "size"}}}: the heavy files of a
+    device that held them on a partner (a0.7.1), for the page to say before saving or loading."""
+    try:
+        with zipfile.ZipFile(source) as zf:
+            doc = json.loads(zf.read(MANIFEST).decode("utf-8"))
+    except (OSError, KeyError, ValueError, zipfile.BadZipFile):
+        return {}
+    h = doc.get("held_without") if isinstance(doc, dict) else None
+    return h if isinstance(h, dict) else {}
 
 
 def restore(kind, source, replace=False, root=None):

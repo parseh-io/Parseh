@@ -69,6 +69,18 @@ def href_of(owner):
 
 
 # ------------------------------------------------------------------ the shelves
+def _channel_slug(name):
+    """The slug of a video's channel, as /m/videos/<slug>/ spells it (ytpages.channel_slug); "" when the partner
+    did not say (an a0.7.0 computer): such a card is shown on /m/videos/ only."""
+    if not isinstance(name, str) or not name:
+        return ""
+    try:
+        import ytpages
+        return ytpages.channel_slug(name)
+    except Exception:                                   # noqa: BLE001
+        return ""
+
+
 def elsewhere():
     """The "on <partner>" cards -> {"partners": [{"id", "name", "reachable"}], "cards": [...]} (owner kinds only,
     one card per thing, the partner that agreed last first)."""
@@ -83,6 +95,7 @@ def elsewhere():
         cards.append({"owner": e["unit"], "kind": e["kind"], "lang": X.language_of(e["unit"]) or "",
                       "title": about.get("title") or e["unit"].split("/")[-1], "latin": about.get("latin") or "",
                       "light": about.get("light"), "heavy": about.get("heavy"), "heavy_n": about.get("heavy_n"),
+                      "channel": _channel_slug(about.get("channel")) if e["kind"] == "video" else "",
                       "partners": [{"id": p, "name": names.get(p, p[:8]), "reachable": reach.get(p, False)}
                                    for p in ps],
                       "as_of": max((e["about"].get(p, {}).get("at") or 0) for p in ps) if ps else None})
@@ -97,6 +110,14 @@ def here():
     for r in synclog.rows(deleted=False):
         if r["kind"] in OWNER_KINDS:
             out.append({"owner": r["unit"], "kind": r["kind"], "href": href_of(r["unit"])})
+    # a document made here a moment ago, before the log has seen it (fix A): the studio's library selects it too,
+    # and Remove then says it is the only copy
+    try:
+        import syncunits
+        known = {t["owner"] for t in out}
+        out += [{"owner": u.id, "kind": "doc", "href": href_of(u.id)} for u in syncunits._library() if u.id not in known]
+    except Exception:                                   # noqa: BLE001
+        pass
     return out
 
 

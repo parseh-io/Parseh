@@ -413,10 +413,16 @@ def _agree(uid, partner, hsh):
 
 
 def forget_partner(partner):
-    """A partner forgotten: what it agreed to and holds is no longer known."""
+    """A partner forgotten (syncpeer.remove, new_identity): what it agreed to and
+    holds, its last run and the files it had begun to send are no longer known.
+    A conflict waiting with it stays (pending): its two versions are here and the
+    person can still choose one."""
     with _LOCK:
-        for t in ("agreed", "elsewhere", "elsewhere_info"):
+        for t in ("agreed", "elsewhere", "elsewhere_info", "runs"):
             _db().execute("DELETE FROM %s WHERE partner=?" % t, (partner,))
+        _STATUS.pop((_home(), partner), None)
+    if isinstance(partner, str) and partner.isalnum():
+        shutil.rmtree(os.path.join(_home(), "uploads", partner), ignore_errors=True)
 
 
 def fetch(uid, partner, whole=None):
@@ -487,13 +493,15 @@ def about(uid, row=None, rows=None):
     and heavy files (its notes' included).  `rows`: the owner's log rows, when the caller has them grouped."""
     import syncheavy
     u = syncunits.locate(uid)
-    title, latin = "", ""
+    title, latin, channel = "", "", ""
     meta_name = {"book": "book.json", "video": "video.json", "doc": "meta.json", "deck": "deck.json"}.get(u.kind)
     try:
         with open(os.path.join(u.where, meta_name), encoding="utf-8") as fh:
             meta = json.load(fh)
         title = str(meta.get("title") or meta.get("name") or "")
         latin = str(meta.get("title_latin") or meta.get("channel") or "")
+        if u.kind == "video":           # a channel's page shows only its own (a0.7.1, fix A)
+            channel = str(meta.get("channel") or "Unknown channel")
     except (OSError, ValueError, TypeError, AttributeError):
         pass
     light = heavy = n = 0
@@ -515,7 +523,10 @@ def about(uid, row=None, rows=None):
                 n += 1
             else:
                 light += size
-    return {"title": title or uid.split("/")[-1], "latin": latin, "light": light, "heavy": heavy, "heavy_n": n}
+    out = {"title": title or uid.split("/")[-1], "latin": latin, "light": light, "heavy": heavy, "heavy_n": n}
+    if channel:
+        out["channel"] = channel
+    return out
 
 
 def _filehashes(files):
@@ -1704,6 +1715,13 @@ def can_remove(owner):
     for r in _owner_rows(owner):                    # what was edited here a moment ago counts
         if not synclock.writing(r["unit"]):
             synclog.refresh(r["unit"])
+    if not _owner_rows(owner):                      # made here a moment ago, before any scan (fix A)
+        try:
+            syncunits.locate(owner)
+            if not synclock.writing(owner):
+                synclog.refresh(owner)
+        except (KeyError, ValueError):
+            pass
     rows = _owner_rows(owner)
     if not rows:
         return {"ok": False, "why": "it is not on this device", "would_delete": False, "reason": "not-here"}
@@ -1717,7 +1735,7 @@ def can_remove(owner):
     for r in rows:
         got = {p: at for p, at in agreed(r["unit"], r["hash"])}
         any_agreed = any_agreed or bool(agreed(r["unit"]))
-        holders = got if holders is None else {p: min(at, holders[p]) for p in holders if p in got}
+        holders = got if holders is None else {p: min(got[p], holders[p]) for p in holders if p in got}
     if holders:
         size = 0
         for r in rows:
