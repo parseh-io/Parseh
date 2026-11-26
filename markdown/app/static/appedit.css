@@ -45,6 +45,11 @@ body.ae .split.dk-panes:not(.dk-two):not(.dk-stacked) .dk-panes-row > [data-pane
 body.ae #src{flex:1 1 auto;width:100%;height:auto;min-height:0;box-sizing:border-box;border:none;resize:none;margin:0;
   padding:12px 14px 40px;font:15px/1.6 ui-monospace,Menlo,Consolas,monospace;background:var(--dk-bg);color:var(--dk-ink);
   outline:none;border-radius:0}
+/* the source's face (fix B): a letter the monospace has not got (Persian, Arabic, …) falls to the language's own face
+   (static/appedit.js names it in --ae-script-face); written right to left, the face is the whole field's, as on a
+   computer (editor.js rtlFace) -- the rule above had taken its place */
+body.ae #src{font-family:ui-monospace,Menlo,Consolas,monospace,var(--ae-script-face,monospace)}
+body.ae #src[data-face]{font-family:var(--src-face);font-size:16px}
 /* the text ends above the insert row: its last line can be scrolled clear of the row (the design's end-of-text fix) */
 html.dk-keybar-on body.ae #src{padding-bottom:calc(var(--dk-keybar-h,56px) + 24px)}
 body.ae .preview-head{flex:none;display:none;align-items:center;gap:8px;font-size:12.5px;color:var(--dk-dim);
@@ -92,3 +97,5 @@ html[data-form=short][data-keyboard=up] body.ae .split .dk-panes-row{flex-direct
 .dk-keybar .dk-btn{padding:0 6px;min-width:48px;font-size:15px}
 /* the guide's link (lib/guidelink.js) is the app frame's ? on a device: not a second one in the editor's bar */
 .ae-bar .px-guide{display:none!important}
+/* the PDF without a paired computer: a sentence, no button (4B) */
+.ae-nopdf{margin-top:10px}

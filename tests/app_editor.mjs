@@ -4,7 +4,7 @@
      deno run --allow-all tests/app_editor.mjs            (CHROME_BIN, PARSEH_PYTHON as for every launcher suite)
      ED_SHOTS=<dir> deno run --allow-all tests/app_editor.mjs   also photographs the built screens in the five forms
                                                                 (and each layout), with an index.html contact sheet
-     ED_ONLY=forms,trip,draft,back,note,broken            runs only those parts
+     ED_ONLY=forms,trip,draft,back,note,fixb,broken       runs only those parts
 
    Through the launcher's harness (tests/applaunch.mjs): the device in a seeded tree, the device's limits on, headless,
    BY TOUCH (CDP taps, touch scrolls); the keyboard by a shrunken viewport.  A real studio document
@@ -454,6 +454,9 @@ async function draft() {
   await caretAt(-1);
   await p.keyboard.insertText('\nKept as a draft.');
   await sleep(1500);
+  // AS TYPED: on the server before the page is left at all (a kill has no pagehide to send it then)
+  const typed = ((await get('/__drafts/' + encodeURIComponent('editor:/studio/doc/' + DOC))).json || {}).draft;
+  check('the draft is on the server as it is typed, before any leaving', !!typed && /Kept as a draft\./.test(typed.value.text), JSON.stringify(typed).slice(0, 200));
   await p.reload(); await settle(p, 800);
   await waitFor(() => window.__appEdit, null, 15000);
   const back1 = await waitFor(() => /Kept as a draft\./.test(document.querySelector('#src').value) && document.querySelector('#ae-state').textContent, null, 10000, 'the draft back').catch(() => '');
@@ -580,6 +583,87 @@ async function note() {
   void seamTop; void noteAdd;
 }
 
+/* ======================= 5b. fix B: the PDF and drawings with no partner, a long draft, undo, the face ======================= */
+async function fixB() {
+  console.log('\nfix B: no partner, a draft over 2 MB, undo across a kill, the face, spelling');
+  await dev.turn('phone'); await sleep(200);
+  await dropDrafts();
+  // NO COMPUTER PAIRED: no PDF button, a sentence; a drawing's frame with no button (4B's rule)
+  const drawn = await newDoc('---\ntitle: Undrawn here\nlang: en\n---\n# Undrawn here\n\nOne.\n\nTwo.\n\nThree.\n\n::::latex\n\\fbox{fix B, no partner}\n::::\n');
+  await openEditor(drawn);
+  await tap('#ae-more'); await waitFor(() => document.querySelector('.ae-moresheet.dk-in'));
+  const more = await p.evaluate(() => ({pdf: !!document.querySelector('#ae-m-pdf'), said: (document.querySelector('.ae-nopdf') || {}).textContent || ''}));
+  check('no computer paired: ⋯ has no PDF button, and says why in words', !more.pdf && /PDF needs LaTeX, and no computer is paired/.test(more.said), JSON.stringify(more));
+  await dev.back(); await sleep(300);
+  await tap('#ae-switch');
+  await waitFor(() => document.querySelector('#sheet .latex-fail'), null, 15000, 'the frame').catch(() => {});
+  await sleep(1500);
+  check('… and the preview\'s drawing frame has no button to send it', await p.evaluate(() => !!document.querySelector('#sheet .latex-fail') && !document.querySelector('#sheet [data-latex-lend]')));
+  await tap('#ae-switch');
+
+  // UNDO ACROSS A KILL: two steps typed, the app killed, ↺ takes the last one back
+  await dropDrafts();
+  await openEditor(DOC);
+  await caretAt(-1); await p.keyboard.insertText(' UNDOA'); await sleep(1300);
+  await caretAt(-1); await p.keyboard.insertText(' UNDOB'); await sleep(2000);
+  await dev.killBySystem(); await settle(p, 1200);
+  await waitFor(() => window.__appEdit && /UNDOB/.test(document.querySelector('#src').value), null, 20000, 'the draft back').catch(() => {});
+  await sleep(500);
+  await p.evaluate(() => window.ParsehEditor.undo());
+  const undone = await p.evaluate(() => document.querySelector('#src').value);
+  check('after a kill, undo takes back the last step typed before it (the history kept with the draft)', /UNDOA/.test(undone) && !/UNDOB/.test(undone), undone.slice(-60));
+  await p.evaluate(() => window.ParsehEditor.redo());
+  check('… and redo puts it back', await p.evaluate(() => /UNDOB/.test(document.querySelector('#src').value)));
+  await dropDrafts();
+
+  // A DRAFT OVER 2 MB: what changed is kept (it was refused without a word); when even that is too long, it is said
+  const line = 'A long line of a book-length note, written out to make the document longer than a draft holds. ';
+  const big = '---\ntitle: A very long note\nlang: en\n---\n# Long\n\n' + (line.repeat(12) + '\n\n').repeat(2300);
+  const bigId = await newDoc(big);
+  check('a document of ' + (big.length / 1e6).toFixed(1) + ' MB is made', !!bigId);
+  await dev.open('/studio/doc/' + bigId + '/edit'); await settle(p, 1500);
+  await waitFor(() => window.__appEdit && document.querySelector('#src').value.length > 2e6, null, 40000, 'the long text');
+  await caretAt(-1); await p.keyboard.insertText(' LONGEND');
+  let lv = {};
+  for (let t = 0; t < 60 && !(lv.patch || lv.text); t++) {          // a long text: its draft is made a little later
+    await sleep(500);
+    lv = (((await get('/__drafts/' + encodeURIComponent('editor:/studio/doc/' + bigId))).json || {}).draft || {}).value || {};
+  }
+  check('a text over 2 MB: its draft is kept as what changed (' + JSON.stringify(lv.patch ? {mid: lv.patch.mid} : Object.keys(lv)).slice(0, 80) + ')',
+        !!lv.patch && /LONGEND/.test(lv.patch.mid) && lv.text === undefined);
+  await dev.killBySystem(); await settle(p, 1500);
+  const lb = await waitFor(() => window.__appEdit && /LONGEND\s*$/.test(document.querySelector('#src').value) && document.querySelector('#ae-state').textContent, null, 40000, 'the long draft back').catch(() => '');
+  check('… and after a kill the long text comes back with the change, said so', /back/.test(lb), lb);
+  await p.evaluate(t => window.ParsehEditor.setSource(t), big.replace(/A long line/g, 'Another long line') + 'x');
+  const said = await waitFor(() => /too long/.test(document.querySelector('#ae-state').textContent) && document.querySelector('#ae-state').textContent, null, 20000, 'too long said')
+    .catch(() => p.evaluate(() => document.querySelector('#ae-state').textContent));
+  check('changes too long to keep: the page says so (save to keep it)', /too long to keep as you type/.test(said), said);
+  await p.evaluate(() => { window.__appEdit.saved && 0; });
+  await dropDrafts();
+
+  // THE FACE: a source written right to left takes the language's face (the field's monospace had taken its place)
+  const fa = await newDoc('---\ntitle: Persian face\nlang: fa\ntarget: fa\n---\n\nسلام دنیا، این یک متن است.\n\nدو.\n\nسه.\n\nچهار.\n');
+  await openEditor(fa);
+  const face = await p.evaluate(() => {
+    const s = document.querySelector('#src');
+    const w = font => { const c = document.createElement('canvas').getContext('2d'); c.font = font; return c.measureText('سلام دنیا، این یک متن است').width; };
+    const cs = getComputedStyle(s);
+    const own = getComputedStyle(document.documentElement).getPropertyValue('--tl-font-fa').trim();
+    return {dir: s.dir, face: s.dataset.face || '', used: w(cs.fontSize + ' ' + cs.fontFamily), want: w(cs.fontSize + ' ' + own), family: cs.fontFamily};
+  });
+  check('a right-to-left source is drawn in the language\'s face (as measured: ' + Math.round(face.used) + ' = ' + Math.round(face.want) + ' px)',
+        face.dir === 'rtl' && face.face === 'fa' && Math.abs(face.used - face.want) < 0.5, JSON.stringify(face));
+  // SPELLING: off for the markup; a switch in ⋯ turns it on, remembered on this device
+  check('spelling suggestions are off at first', await p.evaluate(() => document.querySelector('#src').spellcheck === false));
+  await tap('#ae-more'); await waitFor(() => document.querySelector('.ae-moresheet.dk-in'));
+  await tap('#ae-m-spell'); await sleep(300);
+  await p.reload(); await settle(p, 800); await waitFor(() => window.__appEdit, null, 15000);
+  check('⋯ Spelling suggestions: on, and kept after a reload', await p.evaluate(() => document.querySelector('#src').spellcheck === true &&
+        document.querySelector('#src').getAttribute('autocorrect') === 'on'));
+  await p.evaluate(() => window.__appEdit.spelling(false));
+  await dropDrafts();
+}
+
 /* ======================= 6. the suite's own check: broken code must fail ======================= */
 async function broken() {
   console.log('\nbroken code is caught');
@@ -590,10 +674,13 @@ async function broken() {
     ['the caret not kept above the row (a textarea\'s own lines not scrolled)', u => /devkit\.js/.test(u), t => t.replace("if (f.tagName === 'TEXTAREA' && f.scrollHeight > f.clientHeight + 1 && !scrollerOf(f)) {", 'if (false) {'),
      async () => { await caretAt(-1); await dev.keyboard(true); await sleep(600);
        await p.evaluate(() => { document.querySelector('#src').scrollTop = 0; }); await p.keyboard.insertText('x'); await sleep(300); return caretOk(await caret()); }],
+    // read from the server WITHOUT leaving the page: a reload's pagehide sends the text by another way (appedit's
+    // flush), which a busy machine let through now and then -- the check then passed with the draft never kept as
+    // typed (a0.7.1 fix B: found by tests/repeat.py --stress 2, 1 red of 5)
     ['the draft not kept as typed', u => /appedit\.js/.test(u), t => t.split('else draft.save();').join('else {}'),
-     async () => { await caretAt(-1); await p.keyboard.insertText('\nlost?'); await sleep(1500); await p.reload(); await settle(p, 800);
-       await waitFor(() => window.__appEdit, null, 15000).catch(() => {}); await sleep(1500);
-       return p.evaluate(() => /lost\?/.test(document.querySelector('#src').value)); }],
+     async () => { await caretAt(-1); await p.keyboard.insertText('\nlost?'); await sleep(1500);
+       const d = ((await get('/__drafts/' + encodeURIComponent('editor:/studio/doc/' + DOC))).json || {}).draft;
+       return !!d && /lost\?/.test(d.value.text); }],
   ];
   for (const [name, match, mangle, probe] of cases) {
     await dropDrafts();
@@ -620,6 +707,7 @@ try {
   if (want('draft')) await draft();
   if (want('back')) await backOrder();
   if (want('note')) await note();
+  if (want('fixb')) await fixB();
   if (want('broken')) await broken();
   check('no page error', !flags.stack, flags.stack || '');
 } catch (e) {

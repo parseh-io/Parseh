@@ -116,17 +116,100 @@
   let savedText = src.value;
   const say = t => { state.textContent = t; };
   let backSaid = false;               // "your changes are back" stays until the next key
-  function drawState() { if (!backSaid) say(src.value === savedText ? '' : 'Not saved yet · kept on this device as you type'); }
+  let tooLong = false;                 // even the changes alone are more than a draft holds (said, fix B)
+  function drawState() {
+    if (backSaid) return;
+    if (src.value === savedText) { say(''); return; }
+    say(tooLong ? 'Not saved yet · too long to keep as you type: save to keep it' : 'Not saved yet · kept on this device as you type');
+  }
+
+  /* A DRAFT OF MORE THAN 2 MB (a0.7.1 fix B; lib/drafts.py MAX_VALUE) was refused by the store without a word.  What can
+     be kept is kept: a long text's draft holds only what changed against the saved text (the part between what is the
+     same at its start and at its end); the undo history goes with it while there is room (as changes, one after
+     another).  When even the changes are too long, the page says so, in the state line and aloud, once. */
+  const LIMIT = 2 * 1024 * 1024 - 32 * 1024, UNDO_ROOM = 256 * 1024;
+  const enc = new TextEncoder();
+  const bytes = v => enc.encode(JSON.stringify(v)).length;
+  const sum = t => { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return (h >>> 0).toString(36); };
+  function diff(a, b) {
+    const n = Math.min(a.length, b.length);
+    let p = 0; while (p < n && a.charCodeAt(p) === b.charCodeAt(p)) p++;
+    let q = 0; while (q < n - p && a.charCodeAt(a.length - 1 - q) === b.charCodeAt(b.length - 1 - q)) q++;
+    return [p, q, b.slice(p, b.length - q)];
+  }
+  const undiff = (a, d) => a.slice(0, d[0]) + d[2] + a.slice(a.length - d[1]);
+  const steps = new WeakMap();         // an entry of the history -> its change against the one before it
+  function packUndo() {
+    const h = E.history && E.history();
+    if (!h || !h.stack || h.stack.length < 2) return null;
+    for (let start = Math.max(0, h.stack.length - 100); start <= h.idx; start++) {
+      let prev = savedText, size = 0;
+      const out = [];
+      for (let i = start; i < h.stack.length; i++) {
+        const st = h.stack[i];
+        const was = steps.get(st);
+        const d = was && was.from === prev ? was.d : diff(prev, st.v);
+        steps.set(st, {from: prev, d});
+        size += d[2].length;
+        out.push([d[0], d[1], d[2], st.s, st.e]);
+        prev = st.v;
+      }
+      if (size <= UNDO_ROOM) return {idx: h.idx - start, steps: out, sum: sum(savedText)};
+    }
+    return null;
+  }
+  function unpackUndo(u) {
+    if (!u || !Array.isArray(u.steps) || u.sum !== sum(savedText) || !E.setHistory) return false;
+    let prev = savedText;
+    const stack = u.steps.map(x => { const v = undiff(prev, x); prev = v; return {v, s: x[3], e: x[4]}; });
+    return E.setHistory(stack, u.idx);
+  }
+  let lastGood = null;
+  function snapshot() {
+    const v = {sel: [src.selectionStart, src.selectionEnd], pane: P.shown(), scroll: src.scrollTop, llm: !!llmOpen};
+    const text = src.value;
+    // a short text needs no measuring: three bytes a letter at most, six for an escaped one
+    if (text.length * 6 < LIMIT) v.text = text;
+    else if (bytes(text) <= LIMIT) v.text = text;
+    else {
+      const d = diff(savedText, text);
+      if (bytes(d[2]) > LIMIT) {
+        if (!tooLong) { tooLong = true; backSaid = false; drawState(); K.say('This text is too long to keep as you type: save it to keep it.'); }
+        return lastGood || v;
+      }
+      v.patch = {p: d[0], q: d[1], mid: d[2], base: savedText.length, sum: sum(savedText)};
+    }
+    if (tooLong) { tooLong = false; drawState(); }
+    const u = packUndo();
+    if (u && bytes(u) + (v.text !== undefined ? (v.text.length * 6 < LIMIT ? v.text.length * 3 : bytes(v.text)) : bytes(v.patch)) <= LIMIT) v.undo = u;
+    lastGood = v;
+    return v;
+  }
+  function textOf(v) {
+    if (!v) return null;
+    if (typeof v.text === 'string') return v.text;
+    const t = v.patch;
+    if (!t || typeof t.mid !== 'string') return null;
+    if (t.base !== savedText.length || t.sum !== sum(savedText)) return false;     // the saved text changed since
+    return savedText.slice(0, t.p) + t.mid + savedText.slice(savedText.length - t.q);
+  }
   const draft = K.draft(KEY, {
-    get: () => ({text: src.value, sel: [src.selectionStart, src.selectionEnd], pane: P.shown(), scroll: src.scrollTop,
-                 llm: !!llmOpen}),
+    get: snapshot,
     set: v => {
-      if (!v || typeof v.text !== 'string') return;
-      if (v.text !== src.value) E.setSource(v.text, v.sel ? v.sel[0] : undefined, v.sel ? v.sel[1] : undefined);
+      const text = textOf(v);
+      if (text === false) {
+        backSaid = true;
+        say('Your earlier changes could not be put back: the document was changed and saved since.');
+        return;
+      }
+      if (typeof text !== 'string') return;
+      if (text !== src.value) E.setSource(text, v.sel ? v.sel[0] : undefined, v.sel ? v.sel[1] : undefined);
+      unpackUndo(v.undo);
       if (v.pane === 'b' && P.mode() === 'one') P.show('b');
       if (typeof v.scroll === 'number') setTimeout(() => { src.scrollTop = v.scroll; }, 60);
       drawState();
     }}, {onRestore: v => {
+      if (typeof textOf(v) !== 'string') return;
       backSaid = true; lastSeen = src.value;
       say('Your changes not yet saved are back, as you left them.');
       K.say('Your changes not yet saved are back.');
@@ -485,13 +568,78 @@
                          ['Save and read it', then(() => E.saveAndView()), 'ae-m-saveview']]
         .concat(NOTE ? [] : [['Make a copy', then(() => K.copyDoc(DOC).then(m => say('A copy: ' + (m.title || '') + '.'),
                                                                              e => say(e.message))), 'ae-m-copy']])
+        .concat(NOTE || !partner ? [] : [['PDF…', then(pdfSheet), 'ae-m-pdf']])
         .concat([['Throw away the changes…', then(throwAway), 'ae-m-discard']])],
       ['The text', [['⇄ Written right to left', then(() => click('#btn-editor-dir')), 'ae-m-dir'],
                     ['Layout…', then(layoutSheet), 'ae-m-layout'],
+                    [spelling() ? 'Spelling suggestions: on' : 'Spelling suggestions: off', then(() => spelling(!spelling())), 'ae-m-spell'],
                     ['Undo', then(() => E.undo()), 'ae-m-undo'], ['Redo', then(() => E.redo()), 'ae-m-redo']]]]);
+    // no computer paired: no PDF button, a sentence (4B's rule; a0.7.1 fix B)
+    if (!NOTE && !partner) {
+      const n = document.createElement('p'); n.className = 'ae-say ae-nopdf';
+      n.textContent = 'Its PDF is not made on this device: a PDF needs LaTeX, and no computer is paired to make it.';
+      c.querySelector('.ae-grid').after(n);
+    }
     sh = K.sheet({title: 'More', content: c});
     sh.el.classList.add('ae-moresheet');
   });
+
+  /* ================= the document's PDF and its drawings, made on a paired computer (4B, from the editor; fix B) ====
+     The PDF: the document page's own sheet (Devkit.pdfSheet), of the SAVED document -- unsaved changes are saved first,
+     when the person says so.  The drawings: every frame of the preview that a device cannot draw carries "Have
+     <partner> draw it" (static/latexlend.js), sending the text as it is in the editor (nothing needs saving: the
+     drawings come back filed by their content, and the preview is drawn again with them). */
+  const partner = K.partnerSays ? K.partnerSays() : '';
+  const docTitle = () => header().title || titleBtn.textContent || DOC;
+  function pdfSheet() {
+    const go = () => K.pdfSheet({kind: 'doc', page: DOC_URL, thing: docTitle()});
+    if (src.value === savedText) { go(); return; }
+    K.dialog({title: 'Save the changes first?', text: 'The PDF is made from the saved document. Save what you typed, ' +
+              'then send it?', ok: 'Save, then go on', cancel: 'Not now'}).then(yes => {
+      if (!yes) return;
+      const on = () => { document.removeEventListener('parseh:saved', on); if (src.value === savedText) go(); };
+      document.addEventListener('parseh:saved', on);
+      E.save();
+    });
+  }
+  let lend = null;
+  if (partner) {
+    const me = document.querySelector('script[src*="/static/appedit.js"]');
+    const s2 = document.createElement('script');
+    s2.src = me ? me.src.replace(/appedit\.js.*$/, 'latexlend.js') : (BASE_URL.replace(/\/notes$/, '') + '/static/latexlend.js');
+    s2.onload = () => {
+      if (!window.ParsehLatexLend) return;
+      lend = ParsehLatexLend.attachText(sheetEl, {markdown: () => src.value, link: location.pathname, thing: docTitle(),
+                                                  onDone: () => { E.preview(); K.say('The drawings are here.'); }});
+    };
+    document.body.appendChild(s2);
+  }
+
+  /* ================= the source's face and spelling (3D's open items; fix B) =================
+     A right-to-left source is written in the language's own face (the computer's rule, editor.js rtlFace: on a device
+     the field's monospace had taken its place); left to right, a letter the monospace has not got falls to that face.
+     Spelling suggestions are off for the markup ("]{tl}" corrected to "] {tl}"), and a switch in ⋯ turns them on for
+     prose, remembered on this device. */
+  (function face() {
+    const L = E.lang();
+    const code = L && L.dir === 'rtl' ? L.code : (/^lang:\s*(\S+)/m.exec(src.value.slice(0, 600)) || [])[1];
+    if (code && getComputedStyle(html).getPropertyValue('--tl-font-' + code).trim())
+      src.style.setProperty('--ae-script-face', 'var(--tl-font-' + code + ')');
+  })();
+  const SPELL_KEY = 'parseh_editor_spelling';
+  function spelling(on) {
+    if (on === undefined) { try { return localStorage.getItem(SPELL_KEY) === '1'; } catch (e) { return false; } }
+    try { localStorage.setItem(SPELL_KEY, on ? '1' : '0'); } catch (e) { /* private */ }
+    applySpelling();
+    K.say(on ? 'Spelling suggestions on.' : 'Spelling suggestions off.');
+    return on;
+  }
+  function applySpelling() {
+    const on = spelling();
+    src.spellcheck = on;
+    ['autocorrect', 'autocapitalize', 'autocomplete'].forEach(a => src.setAttribute(a, on && a !== 'autocomplete' ? (a === 'autocapitalize' ? 'sentences' : 'on') : 'off'));
+  }
+  applySpelling();
   function throwAway() {
     K.dialog({title: 'Throw away the changes?', text: 'What was typed since the last save goes; the document stays as it ' +
               'was saved.', ok: 'Throw them away', cancel: 'Keep them'}).then(yes => {
@@ -584,5 +732,6 @@
   // a sheet the LLM's answer was being written in when the app went away: back at its part (its own draft)
   if (!q.has('line')) fetch('/__drafts/' + encodeURIComponent('llm:' + KEY), {credentials: 'same-origin', cache: 'no-store'})
     .then(r => r.ok ? r.json() : null).then(j => { if (j && j.draft && !llmOpen) llmSheet(); }).catch(() => {});
-  window.__appEdit = {P, L, KB, draft, T, key: KEY, layoutSheet, addSheet, llmSheet, titleSheet, goToLine, saved: () => savedText};
+  window.__appEdit = {P, L, KB, draft, T, key: KEY, layoutSheet, addSheet, llmSheet, titleSheet, goToLine, saved: () => savedText,
+                      lend: () => lend, pdfSheet, spelling};
 })();
