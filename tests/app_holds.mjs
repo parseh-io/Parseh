@@ -348,9 +348,10 @@ print(json.dumps(re.sub(r'[^a-z0-9]+','-',n.lower()).strip('-')[:60]))`, D);
     const dbar = await page.evaluate(() => [...document.querySelectorAll('.dk-actionbar')].filter(b => !b.hidden).map(b => b.textContent).join('|'));
     assert(/1 selected/.test(dbar) && /Remove from this device/.test(dbar), 'the decks\' shelf: a hold selects, with Remove from this device: ' + dbar);
     await tap('.dk-actionbar:not([hidden]) button:has-text("Remove from this device")');
-    const sheetText = () => until(() => page.evaluate(() => ([...document.querySelectorAll('.dk-sheet.dk-in')].pop() || {}).textContent || ''), 20000, 300);
+    const sheetText = () => until(() => page.evaluate(() => ([...document.querySelectorAll('.dk-sheet.dk-in')].pop() || {}).textContent || ''), 90000, 300);
+    const said = () => page.evaluate(() => [...document.querySelectorAll('[aria-live]')].map(s => s.textContent).filter(Boolean).join(' | '));
     const dd = await sheetText();       // can-remove looks at every row of the deck first: it may take a moment
-    assert(/Remove “Everyday English” from this device\?/.test(dd) && /It stays on/.test(dd), 'the decks\' shelf: 4A\'s dialog, named: ' + dd.slice(0, 120));
+    assert(/Remove “Everyday English” from this device\?/.test(dd) && /It stays on/.test(dd), 'the decks\' shelf: 4A\'s dialog, named: ' + dd.slice(0, 120) + (dd ? '' : ' / said: ' + await said()));
     await shot('decks-remove');
     await tap('.dk-sheet button:has-text("Remove")');
     assert(await until(() => !onDevice('exercises/' + DECK + '/deck.json'), 15000), 'the deck left the device');

@@ -13,7 +13,7 @@ html[data-app] body[data-page=deck] .m-topbar .m-sp{display:none}
 html[data-app] body[data-page=deck] .m-topbar .m-home{display:none}
 html[data-app] body[data-page=deck] .m-topbar :is(a,button){min-height:48px;min-width:48px;display:inline-flex;align-items:center;justify-content:center}
 html[data-app] body[data-page=deck] main.dk-container{flex:1 1 auto;min-height:0;padding:0;margin:0;max-width:none;width:100%;display:flex}
-.ad-title{flex:1 1 auto;min-width:0;margin:0;font-size:18px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ad-title{flex:1 1 auto;min-width:0;margin:0;font-size:18px;font-weight:600;white-space:normal;overflow-wrap:anywhere;line-height:1.25}
 .ad-deckmore{border:none;background:transparent;font-size:22px}
 .ad{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;width:100%}
 #ad-panes{flex:1 1 auto;min-height:0}
@@ -25,7 +25,9 @@ html[data-app] body[data-page=deck] main.dk-container{flex:1 1 auto;min-height:0
 .ad-acts{display:flex;gap:8px;margin-top:10px}
 .ad-acts .dk-btn{flex:1 1 0;min-height:52px;text-decoration:none}
 .ad-acts .ad-quiet{opacity:.8}
-.ad-listbar{position:sticky;top:0;z-index:3;display:flex;gap:8px;align-items:center;padding:8px 0;background:var(--bg,var(--chrome-bg,#f3eff1))}
+.ad-listbar{position:sticky;top:0;z-index:3;display:flex;gap:8px;align-items:center;padding:8px 0;background:var(--bg,var(--chrome-bg,#f3eff1));
+  /* the filter row keeps out of a side inset (a notch held sideways), as lib/devkit.css's bars do (fix A) */
+  padding-left:max(env(safe-area-inset-left,0px),var(--app-inset-left,0px));padding-right:max(env(safe-area-inset-right,0px),var(--app-inset-right,0px))}
 .ad-listbar input{flex:1 1 auto;min-width:0}
 .ad-listbar .dk-btn{flex:none}
 .ad-listbar #ad-select[aria-pressed=true]{background:var(--accent,#be3455);color:#fff;border-color:var(--accent,#be3455)}
@@ -42,8 +44,8 @@ html[data-app] body[data-page=deck] main.dk-container{flex:1 1 auto;min-height:0
 .ad-row.ad-now{border-color:var(--accent,#be3455);box-shadow:inset 4px 0 0 var(--accent,#be3455)}
 .ad-rowmain{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
 .ad-kick{font-size:13px;color:var(--dim,#635358);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.ad-exc{font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;unicode-bidi:plaintext}
-.ad-meta{font-size:13px;color:var(--dim,#635358);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ad-exc{font-size:16px;white-space:normal;overflow-wrap:anywhere;unicode-bidi:plaintext}
+.ad-meta{font-size:13px;color:var(--dim,#635358);white-space:normal;overflow-wrap:anywhere}
 .ad-empty{color:var(--dim,#635358)}
 /* + Exercise: low at the right of the list, 56 px, hidden in the select mode */
 .ad-fab{position:sticky;bottom:calc(16px + var(--dk-safe-b,0px));display:flex;margin:16px 0 0 auto;min-height:56px;padding:0 22px;
