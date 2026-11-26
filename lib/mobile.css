@@ -415,6 +415,10 @@ html:is(.m-reader,.m-player)[data-mode=mobile] .nc-dock{position:fixed;z-index:6
   bottom:calc(10px + max(env(safe-area-inset-bottom,0px),var(--app-inset-bottom,0px)));display:flex;align-items:flex-end;
   justify-content:space-between;padding:0 12px;pointer-events:none;direction:ltr;
   transition:opacity .35s ease}
+/* the app mode (docs/app-ui.md 3.7): the dock's buttons keep out of a side notch on a phone held sideways */
+html:is(.m-reader,.m-player)[data-app][data-mode=mobile] .nc-dock{
+  padding:0 calc(12px + max(env(safe-area-inset-right,0px),var(--app-inset-right,0px))) 0
+          calc(12px + max(env(safe-area-inset-left,0px),var(--app-inset-left,0px)))}
 html:is(.m-reader,.m-player)[data-mode=mobile] .nc-dock > *{pointer-events:auto}
 html:is(.m-reader,.m-player)[data-mode=mobile] .nc-dock.nc-idle{opacity:.33}
 /* Under whatever opens over the page -- a gloss cloud (80), a note, a sheet

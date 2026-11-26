@@ -45,6 +45,10 @@ const OWED = [
    "markdown/app/static/exform.js: a textarea of the exercise form with no label (the form's lane)"],
   ['3.12', /^(a deck|the exercise form)$/, /^h1#ad-title|^div\.ad-exc/,
    "markdown/app/static/appdeck.css: the deck's title and each exercise's first line cut by an ellipsis at font scale 2 (lane A)"],
+  ['3.7', /^(a deck|the exercise form)$/, /^input#ad-q/,
+   "markdown/app/static/appdeck.css: the deck's sticky filter row ignores a side inset (a phone held sideways) (lane A)"],
+  ['3.7', /^the exercise form$/, /^textarea /,
+   "markdown/app/static/exform.js/.css: the exercise form's sheet ignores a side inset (the form's lane)"],
   ['3.1', /^the documents$/, /^input#intext /,
    'markdown/app/templates/index.html, static/mobile.css: "search in text too", its label under 48 px high (the studio shelf)'],
   ['3.1', /^the (reader|player), editing$/, /^button\.lab /,
@@ -163,9 +167,16 @@ function insetsWalk(ins) {
           s = s.parentElement;
         }
         if (clipped) continue;
+        // a row of a list that scrolls (a sheet's body) is brought clear of an edge by scrolling it: only its sides count
+        let sc = c.parentElement, scrolls = false;
+        while (sc && sc !== f.parentElement) {
+          const o = getComputedStyle(sc);
+          if (/(auto|scroll)/.test(o.overflowY) && sc.scrollHeight > sc.clientHeight + 1) { scrolls = true; break; }
+          sc = sc.parentElement;
+        }
         const bad = [];
-        if (r.top < ins.top - 0.5) bad.push('top ' + Math.round(r.top));
-        if (r.bottom > H - ins.bottom + 0.5) bad.push('bottom ' + Math.round(H - r.bottom));
+        if (!scrolls && r.top < ins.top - 0.5) bad.push('top ' + Math.round(r.top));
+        if (!scrolls && r.bottom > H - ins.bottom + 0.5) bad.push('bottom ' + Math.round(H - r.bottom));
         if (r.left < ins.left - 0.5) bad.push('left ' + Math.round(r.left));
         if (r.right > W - ins.right + 0.5) bad.push('right ' + Math.round(W - r.right));
         if (bad.length) out.push(d(c) + ' [' + bad.join(', ') + ']');

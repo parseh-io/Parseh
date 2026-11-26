@@ -45,7 +45,8 @@
    height: the bar's background runs up under it (edge to edge), its controls sit below it.  This file loads in the
    app mode only, so a browser page is untouched. */
 html[data-app] :is(.parseh-bar.m-bar,.m-topbar),
-html[data-app]:is(.m-reader,.m-player) body > header{border-top:var(--dk-safe-t) solid transparent}
+html[data-app]:is(.m-reader,.m-player) body > header{border-top:var(--dk-safe-t) solid transparent;
+  border-left:var(--dk-safe-l) solid transparent;border-right:var(--dk-safe-r) solid transparent}
 html[data-app] .dk-band{border-top:var(--dk-safe-t) solid transparent}
 /* VERTICAL TEXT (section 3.10): a page that sets Japanese or Chinese in columns (the reader's Vertical level, a studio
    block marked vertical) never turns what the kit draws -- its sheets, bars and buttons are the interface's, read
