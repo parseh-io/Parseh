@@ -61,7 +61,9 @@ class Lists(unittest.TestCase):
                    "/exercises/", "/exercises/deck/english/x/study", "/youtube/", "/youtube/c/chan/",
                    "/youtube/v/abc/", "/studio/", "/studio/doc/doc-1", "/licences/", "/later/",
                    "/m/settings/", "/m/settings/backups/",
-                   "/m/books/add/", "/m/books/add/recording/", "/m/docs/add/", "/m/decks/add/"]
+                   "/m/books/add/", "/m/books/add/recording/", "/m/docs/add/", "/m/decks/add/",
+                   "/studio/doc/doc-1/edit", "/books/persian/mini-fa/notes/doc/n-1/edit",
+                   "/youtube/v/abc/notes/doc/n-1/edit"]
         rxs = [re.compile(m.replace("\\/", "/")) for m in matches]
         for m, rx in zip(matches, rxs):
             if "kept" in m:
@@ -74,10 +76,13 @@ class Lists(unittest.TestCase):
                   "/guide/", "/guide/site/x.html",
                   "/lib/parseh.js", "/licences/LICENSE", "/books/persian/x/book.pdf", "/studio/api/docs",
                   "/m/books/add/", "/m/books/add/recording/", "/m/videos/add/", "/m/docs/add/", "/m/decks/add/",
-                  "/studio/prompt"):
+                  "/studio/prompt",
+                  # the editor in the app mode (3D): a document's, a note's in a book's or a video's seams
+                  "/studio/doc/x/edit", "/books/persian/x/notes/doc/n1/edit", "/books/x/notes/doc/n1/edit",
+                  "/youtube/v/abc/notes/doc/n1/edit"):
             self.assertTrue(appframe.allowed(s), s)
         for s in ("/settings/", "/settings/devices/", "/clips/", "/anki/sync/", "/studio/new",
-                  "/studio/doc/x/edit", "/m/kept/", "/m/install/", "/books/persian/x/",
+                  "/studio/doc/x/edit/", "/studio/doc/x/y/edit", "/books/a/b/c/notes/doc/n/edit", "/m/kept/", "/m/install/", "/books/persian/x/",
                   "/m/docs/add/x/", "/m/videos/add/recording/", "/studio/prompt/x"):
             self.assertFalse(appframe.allowed(s), s)
 

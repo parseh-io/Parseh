@@ -538,6 +538,13 @@ def render_template(name, mapping):
                    STUDIO=BASE)
     if name in ("doc.html", "edit.html"):
         mapping["SYNC_UNIT"] = "" if current_session() is not None else _sync_unit(mapping.get("DOC_ID"))
+    if name == "edit.html":
+        # THE EDITOR ON A DEVICE (a0.7.1, 3D; static/appedit.js, docs/app-ui.md "The editor (3D)"): in the app mode
+        # the page carries the kit and its own device layout; with the mode off both are empty, the page a0.7.0's
+        app = deckroutes._app() and current_session() is None
+        mapping["APP_EDIT_HEAD"] = (deckroutes.MODE_SCRIPT + '\n<link rel="stylesheet" href="%s/static/appedit.css">'
+                                    % BASE) if app else ""
+        mapping["APP_EDIT_FOOT"] = ('<script src="%s/static/appedit.js"></script>' % BASE) if app else ""
     if current_session() is not None and name in ("doc.html", "edit.html"):
         tpl = _in_a_file(tpl, name, current_session())
     for k, v in mapping.items():

@@ -170,7 +170,8 @@
         if (!t) { s.el.querySelector('#w-title').focus(); return; }
         var md = '---\ntitle: ' + t + '\nlang: ' + s.el.querySelector('#w-lang').value + '\ntarget: ' +
                  s.el.querySelector('#w-target').value + '\n---\n\n# ' + t + '\n\n';
-        create({markdown: md, name: t}, function (meta) { s.close('done'); F.done('/studio/doc/' + encodeURIComponent(meta.id)); }, function (why) {
+        // the editor opens on it (3D), the caret on the empty line under its header
+        create({markdown: md, name: t}, function (meta) { s.close('done'); F.done('/studio/doc/' + encodeURIComponent(meta.id) + '/edit?at=end'); }, function (why) {
           var p = s.el.querySelector('.af-error') || s.body.appendChild(Object.assign(document.createElement('p'), {className: 'af-error'}));
           p.textContent = why;
         });

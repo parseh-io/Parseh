@@ -351,7 +351,8 @@ await phoneStep('doc-02-write', 'Write it yourself: the sheet');
 await typeIn('#w-title', 'My own note');
 await tap('.dk-sheet .dk-primary');
 await waitFor(() => /\/studio\/doc\//.test(location.pathname), null, 20000, 'the document');
-check('doc write: made, and opened', /\/studio\/doc\/my-own-note/.test(p.url()), p.url());
+check('doc write: made, and opened in the editor (3D), the caret under the header',
+  /\/studio\/doc\/my-own-note\/edit\?at=end$/.test(p.url()), p.url());
 
 await fresh('/m/docs/add/');
 await tap('.af-way[data-v=paste]');

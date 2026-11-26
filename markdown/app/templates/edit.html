@@ -8,6 +8,9 @@
 <script src="/lib/pagezoom.js"></script>
 <!-- the app mode's page side: ParsehBridge, ParsehPage (lib/appbridge.js, a0.7.1) -->
 <script src="/lib/appbridge.js"></script>
+<!-- the app mode only (a0.7.1, 3D): <html data-app>, the device kit and the editor's device layout (static/appedit.css,
+     appedit.js); with the mode off the server writes nothing here -->
+{{APP_EDIT_HEAD}}
 <!-- a link to the guide's page for this one in the bar (lib/guidelink.js, TO-DO §15.10) -->
 <script src="/lib/guidelink.js" defer></script>
 <title>Edit: {{TITLE}} — Parseh studio</title>
@@ -148,5 +151,6 @@
 <script src="{{STUDIO}}/static/gear.js"></script>
 <!-- sync between computers (a0.7.0): a question waiting on this page, a build out of date, the editor's lease -->
 <script src="/lib/syncpage.js" defer></script>
+{{APP_EDIT_FOOT}}
 </body>
 </html>

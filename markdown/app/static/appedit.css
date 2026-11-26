@@ -1,0 +1,92 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Parseh — THE STUDIO EDITOR ON A DEVICE (a0.7.1, 3D; docs/app-ui.md "The editor (3D)").  Asked for by
+   templates/edit.html in the app mode only (the server writes its tag there then, and nothing with the mode off);
+   every rule hangs off body.ae, which static/appedit.js sets.  The computer's editor is the same page: its bar is
+   hidden here and a device's bar, panes and insert row (lib/devkit.js) work the same editor. */
+
+html:has(body.ae){height:100%;overflow:hidden}
+body.ae{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;
+  padding:var(--dk-safe-t,0) var(--dk-safe-r,0) 0 var(--dk-safe-l,0);background:var(--dk-page)}
+/* what a device does not have: the computer's bar (its buttons are worked from the device's), the preview's own tab,
+   the hover pencils (a tap marks a block instead), the layout panels */
+body.ae > header.topbar,body.ae #editor-livebar,body.ae .pv-own-tab,body.ae .rtl-edit-btn,
+body.ae .img-panel,body.ae .la-panel{display:none!important}
+
+/* ---------------- the bar: ← the title Save, then the switch, the layout, ＋, ⋯ and the state */
+.ae-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:4px 8px;background:var(--dk-bg);
+  border-bottom:1px solid var(--dk-rule);flex:none;box-sizing:border-box;max-width:100%}
+.ae-main{display:contents}
+.ae-bar .dk-btn{flex:none;padding:0 10px}
+#ae-back{order:1}
+.ae-title{order:2;flex:1 1 0;min-width:0;min-height:48px;border:none;background:none;text-align:start;cursor:pointer;
+  font:600 16px/1.2 system-ui,sans-serif;color:var(--dk-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
+.ae-tools{order:3;display:flex;align-items:center;gap:6px;min-width:0}
+#ae-save{order:4}
+.ae-state{font-size:12.5px;color:var(--dk-dim);min-width:0;flex:1 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ae-state:empty{display:none}
+#ae-switch[hidden]{display:none}
+/* a phone upright: the title and Save on the first row, the tools and the state on the second */
+html[data-form=narrow] .ae-tools{order:5;flex:1 0 100%}
+/* the keyboard up: the switch is no use while typing; on a phone upright the second row goes (＋ and ⋯ are in the
+   insert row's More); on a phone sideways the text and the insert row are all there is (2A, decision 2) */
+html[data-keyboard=up] #ae-switch{display:none}
+html[data-form=narrow][data-keyboard=up] .ae-tools{display:none}
+html[data-form=short][data-keyboard=up] .ae-bar{display:none}
+
+/* ---------------- the panes (Devkit.panes on .split: the text = a, the preview = b) */
+body.ae .split{flex:1 1 auto;min-height:0;height:auto;display:flex;flex-direction:column;margin:0;padding:0;gap:0;
+  border:none;overflow:hidden}
+body.ae .split .dk-panes-row{flex:1 1 auto;min-height:0}
+body.ae .split .dk-panes-row > .editor-pane{display:flex;flex-direction:column;overflow:hidden;padding:0;border:none;min-width:0}
+body.ae .split .dk-panes-row > .preview-pane{display:flex;flex-direction:column;overflow:hidden;padding:0;min-width:0;
+  background:var(--dk-page)}
+body.ae .split .dk-panes:not(.dk-two) .dk-panes-row > [data-pane]:not(.dk-shown),
+body.ae .split.dk-panes:not(.dk-two):not(.dk-stacked) .dk-panes-row > [data-pane]:not(.dk-shown){display:none}
+body.ae #src{flex:1 1 auto;width:100%;height:auto;min-height:0;box-sizing:border-box;border:none;resize:none;margin:0;
+  padding:12px 14px 40px;font:15px/1.6 ui-monospace,Menlo,Consolas,monospace;background:var(--dk-bg);color:var(--dk-ink);
+  outline:none;border-radius:0}
+/* the text ends above the insert row: its last line can be scrolled clear of the row (the design's end-of-text fix) */
+html.dk-keybar-on body.ae #src{padding-bottom:calc(var(--dk-keybar-h,56px) + 24px)}
+body.ae .preview-head{flex:none;display:none;align-items:center;gap:8px;font-size:12.5px;color:var(--dk-dim);
+  padding:0 12px;min-height:var(--dk-target,48px);background:var(--dk-page);border-bottom:1px solid var(--dk-rule)}
+body.ae .split.dk-two .preview-head,body.ae .split.dk-stacked .preview-head{display:flex}
+body.ae .preview-scroll{flex:1 1 auto;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;padding:0}
+body.ae .preview-scroll .sheet{margin:0 auto;padding:12px 16px 96px;max-width:720px;box-shadow:none;box-sizing:border-box}
+/* stacked: the preview above the text, a third of the height, folded to its head while typing (the kit's rule) */
+body.ae .split.dk-stacked .dk-panes-row > .preview-pane{max-height:33vh;max-height:33dvh}
+html[data-keyboard=up] body.ae .split.dk-stacked .dk-panes-row > .preview-pane:not(.dk-unfold){max-height:var(--dk-target,48px)}
+/* side by side on a phone (the person's choice, decision 2): the divider's buttons stay 48 px, the panes share the rest */
+body.ae .split.dk-two .dk-divider{width:auto}
+/* a phone sideways with the keyboard up: only the text and the insert row, whatever the layout (decision 2) */
+html[data-form=short][data-keyboard=up] body.ae .split .dk-panes-row > .preview-pane,
+html[data-form=short][data-keyboard=up] body.ae .split .dk-divider{display:none!important}
+html[data-form=short][data-keyboard=up] body.ae .split .dk-panes-row > .editor-pane{display:flex!important;flex:1 1 auto!important}
+html[data-form=short][data-keyboard=up] body.ae .split .dk-panes-row{flex-direction:row}
+
+/* ---------------- the sheets of the editor */
+.ae-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.ae-grid .dk-btn{justify-content:flex-start;text-align:start;padding:6px 12px;min-height:56px;white-space:normal}
+.ae-sec{font:600 13px system-ui,sans-serif;color:var(--dk-dim);margin:14px 2px 6px}
+.ae-sec:first-child{margin-top:0}
+.ae-field{display:block;margin:0 0 12px}
+.ae-field > span{display:block;font-size:13px;color:var(--dk-dim);margin-bottom:4px}
+.ae-field input,.ae-field select,.ae-field textarea{width:100%;box-sizing:border-box;min-height:48px;font:16px system-ui,sans-serif;
+  padding:8px 10px;border:1px solid var(--dk-rule);border-radius:8px;background:var(--dk-bg);color:var(--dk-ink)}
+.ae-field textarea{min-height:160px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px}
+.ae-say{font-size:14px;color:var(--dk-dim);margin:4px 0 10px}
+.ae-err{color:var(--danger,#b00020)}
+.ae-colours{display:flex;flex-wrap:wrap;gap:8px}
+.ae-colours .dk-btn{min-width:110px;justify-content:flex-start}
+.ae-colours input[type=color]{width:48px;height:48px;padding:0;border:1px solid var(--dk-rule);border-radius:8px;background:none}
+.ae-chip{display:inline-block;width:16px;height:16px;border-radius:8px;margin-inline-end:8px;vertical-align:-3px}
+.ae-layouts .dk-btn{width:100%;justify-content:flex-start;text-align:start;flex-direction:column;align-items:flex-start;
+  min-height:64px;padding:8px 14px;margin:0 0 8px}
+.ae-layouts .dk-btn small{font-weight:400;color:var(--dk-dim);font-size:13px}
+.ae-layouts .dk-btn[aria-pressed=true]{border-color:var(--dk-accent);box-shadow:inset 0 0 0 2px var(--dk-accent)}
+.ae-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0 12px}
+.ae-part{margin:0 0 18px}
+.ae-part > h3{font:600 15px system-ui,sans-serif;margin:0 0 8px}
+/* the editor's half-written work on its document page and shelf: lib/devkit.js draws the card (.dk-halfway) */
+
+/* the insert row's buttons: short labels, 48 px */
+.dk-keybar .dk-btn{padding:0 6px;min-width:48px;font-size:15px}

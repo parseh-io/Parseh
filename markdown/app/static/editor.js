@@ -15,6 +15,10 @@ function initEdit() {
   const sheet = $("#sheet");
   const status = $("#pv-status");
   let dirty = false;
+  /* THE APP MODE (a0.7.1, 3D; static/appedit.js): the same editor, dressed for a device by appedit.js.  The few
+     things the computer's page does that a device must not (the layout panels, a figure pasted or dropped, the
+     leave-the-page question) are skipped here, and nothing else changes; with the mode off APP is false. */
+  const APP = !!(window.Devkit && document.documentElement.getAttribute("data-app"));
   bindPersianCopy(sheet);
   bindFootnoteClouds(sheet);
   bindStopServer();
@@ -482,9 +486,17 @@ function initEdit() {
 
   function alignPanes() {
     if (!scroller) return;
+    // ON A DEVICE the text's lines are fitted to the preview only while the two stand side by side (decision 2)
+    if (APP && !(window.ParsehEditorApp && ParsehEditorApp.sideBySide())) {
+      src.style.lineHeight = ""; src.style.paddingTop = ""; sheet.style.marginTop = "";
+      alignState.srcYs = []; alignState.prevYs = []; alignState.lh = null; alignState.off = null;
+      return;
+    }
     // a collapsed pane (tiny window, hidden panel) produces degenerate
     // geometry — leave the defaults alone until there is room to fit
-    if (src.clientWidth < 200 || scroller.clientWidth < 200) return;
+    // (a device side by side, the person's choice on a phone too: panes of 150 px are still aligned)
+    const least = APP ? 120 : 200;
+    if (src.clientWidth < least || scroller.clientWidth < least) return;
     const els = $$("[data-src-line]", sheet);
     if (els.length < 2) {
       src.style.lineHeight = "";
@@ -926,7 +938,7 @@ function initEdit() {
       const since = namesMark;
       let a = await send(path, {method, json: {markdown: sent, since}});
       if (nameClash(a)) {
-        a = await askNames(a.data, renames =>
+        a = await ((APP && window.ParsehEditorApp && ParsehEditorApp.askName) || askNames)(a.data, renames =>
           send(path, {method, json: {markdown: sent, since, renames}}), {verb: "saved"});
         if (!a) {
           toast("Not saved: that name is taken — nothing was written", true);
@@ -938,6 +950,7 @@ function initEdit() {
       if (id) {
         if (takeBack(sent, a.data.markdown) && a.data.names_mark) namesMark = a.data.names_mark;
         $(".doc-title").textContent = a.data.meta.title;
+        if (APP) document.dispatchEvent(new CustomEvent("parseh:saved", {detail: {sent, meta: a.data.meta}}));
         if (!toFile) return true;
         // a file opened from the computer (static/openfile.js) is written to as well, and asks what it must
         // and says what it did; if the person called that off, the page stays: it holds what the file does not
@@ -969,6 +982,28 @@ function initEdit() {
      typing that not even the working copy holds, to save it (without the file, which the bar writes), and to forget
      it when the person throws it away -- so that leaving the page does not ask twice. */
   window.ParsehEditor = {dirty: () => dirty, save: opts => save(false, opts), forget: () => { dirty = false; }};
+  // what the app mode's page (static/appedit.js) works the editor with: the editor's own functions, nothing new
+  if (APP) Object.assign(window.ParsehEditor, {
+    saveAndView: () => save(true), undo: () => undo(), redo: () => redo(),
+    setSource: (v, a, b) => setSource(v, a, b), insert: (t, back2) => insertAtCursor(t, back2),
+    preview: () => preview(), align: () => alignPanes(), lang: () => lang(),
+    editExercise: (line, end) => editExerciseAt(line, end),
+    chooseExercise: () => chooseExercise(),
+    loadFromDeck: () => loadFromDeck(),
+    images: files => handleImageFiles(files), audio: files => handleAudioFiles(files),
+    standalone: line => insertStandaloneLine(line),
+    footnote: (body, name) => {
+      const taken = new Set(footnoteDefs(src.value.split("\n")).map(d => d.id));
+      let auto = 1;
+      while (taken.has("n" + auto)) auto++;
+      let id = (name || "").trim().replace(/\s+/g, "-").replace(/[\[\]^:]/g, "") || "n" + auto;
+      if (taken.has(id)) throw new Error(`there is already a note called “${id}”`);
+      const a = src.selectionStart, b = src.selectionEnd, ref = `[^${id}]`;
+      setSource(placeFootnoteDef(src.value.slice(0, a) + ref + src.value.slice(b), id, body.trim()), a + ref.length);
+      return id;
+    },
+    colour: c => applyEditorColour(c),
+  });
   document.addEventListener("keydown", e => {
     const mod = e.metaKey || e.ctrlKey;
     if (!mod) return;
@@ -982,7 +1017,8 @@ function initEdit() {
       e.preventDefault(); redo();      // ⇧⌘Z, Ctrl+Shift+Z, Ctrl+Y
     }
   });
-  window.addEventListener("beforeunload", e => {
+  // a device keeps the text as a draft on the server instead (decision 6): a WebView has no such question
+  if (!APP) window.addEventListener("beforeunload", e => {
     if (dirty) { e.preventDefault(); e.returnValue = ""; }
   });
 
@@ -1473,6 +1509,7 @@ function initEdit() {
       btn.style.top = Math.max(4, r.top + 4) + "px";
       btn.style.left = Math.max(4, r.right - btn.offsetWidth - 4) + "px";
     }
+    if (APP) window.ParsehEditor.editDrawing = reopen;
     const drawing = e => e.target.closest && e.target.closest("[data-latex-src][data-src-line]");
     sheet.addEventListener("mouseover", e => { const el = drawing(e); if (el) show(el); });
     sheet.addEventListener("mouseout", e => { if (drawing(e)) scheduleHide(); });
@@ -1533,6 +1570,7 @@ function initEdit() {
       if (e.target.closest("[data-tl-src]")) scheduleHide();
     });
     window.addEventListener("scroll", hide, {passive: true});
+    if (APP) window.ParsehEditor.editTl = el => openFor(el);
 
     function openFor(el) {
       const kind = el.dataset.tlKind, content = el.dataset.tlSrc;
@@ -1583,7 +1621,7 @@ function initEdit() {
     pushHistory(true);
     histButtons();
   }
-  panelClosers.push(bindImageLayout(sheet, {save: async payload => {
+  if (!APP) panelClosers.push(bindImageLayout(sheet, {save: async payload => {
     const data = await api("/api/image-layout",
                            {method: "POST",
                             json: Object.assign({markdown: src.value},
@@ -1591,7 +1629,7 @@ function initEdit() {
     setSourceQuiet(data.markdown);
     setTimeout(alignPanes, 0);
   }}).close);
-  panelClosers.push(bindLaLayout(sheet, {save: async payload => {
+  if (!APP) panelClosers.push(bindLaLayout(sheet, {save: async payload => {
     const data = await api("/api/la-layout",
                            {method: "POST",
                             json: Object.assign({markdown: src.value},
@@ -1719,7 +1757,7 @@ function initEdit() {
 
   src.addEventListener("paste", e => {
     const cd = e.clipboardData;
-    if (!cd) return;
+    if (!cd || APP) return;           // a device pastes text only (3D, "Not offered")
     let file = clipboardFigure(cd);
     let svgText = null;
     if (!file) {
@@ -1949,7 +1987,7 @@ function initEdit() {
     if (draggingFiles(e)) e.preventDefault();
   });
   const editorPane = $(".editor-pane");
-  if (editorPane) {
+  if (editorPane && !APP) {
     editorPane.addEventListener("dragover", e => {
       if (draggingFiles(e)) {
         e.preventDefault();

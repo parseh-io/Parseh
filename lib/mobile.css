@@ -458,7 +458,10 @@ html.m-reader[data-mode=mobile] body:not(.noaudio){
    lib/mobilereader.js. */
 html.m-reader[data-mode=mobile] :is(#chpen,#anki,#ankiback,#bmbox,#bmback,#chbox,#chback,#dvbox,
   #dvback,#fdbox,#fdback,#rgbox,#rgback,#narrbox,#narrback,#naskbox,#naskback,#secbox,#secback,.dlback,.dlsheet,
-  #ntedit,#ntread,.gap .plus,.tocedit,#tocsecs,#cloud .mkcard,#cloud .mkedit){display:none!important}
+  #ntread,.tocedit,#tocsecs,#cloud .mkcard,#cloud .mkedit){display:none!important}
+/* a note in a seam is written on the device in the app mode (a0.7.1 3D, decision 8): its + and the viewer's ✎ stay
+   there, and the editor opens as a page of its own (lib/devkit.js, notesAsPages); a phone's browser stays a reader */
+html.m-reader[data-mode=mobile]:not([data-app]) :is(#ntedit,.gap .plus){display:none!important}
 /* and the word under the pointer no longer lights up for a card while a
    modifier is held: there is no card to make */
 html.m-reader[data-mode=mobile] body.altdown .wd:hover{background:none;box-shadow:none}
@@ -780,9 +783,9 @@ html.m-player[data-mode=mobile] .seg .rows.flow .row .rfa .w::after{content:"";p
    -- and the + between two captions, "write a note here" (paintNotes),
    which the book's reader has hidden on a phone from the first (.gap .plus,
    above): a mobile page never writes */
-html.m-player[data-mode=mobile] :is(#anki,#ankiback,#dvbox,#dvback,#ntedit,#ntread,
-  #vmbox,#vmback,#cloud .mkcard,#cloud .mkedit,#cloud .colrow,#cloud .cstat,#subedit,
-  #segs .gap .plus){display:none!important}
+html.m-player[data-mode=mobile] :is(#anki,#ankiback,#dvbox,#dvback,#ntread,
+  #vmbox,#vmback,#cloud .mkcard,#cloud .mkedit,#cloud .colrow,#cloud .cstat,#subedit){display:none!important}
+html.m-player[data-mode=mobile]:not([data-app]) :is(#ntedit,#segs .gap .plus){display:none!important}
 /* and the box that sends a film or a sound again, which writes the video's folder */
 html.m-player[data-mode=mobile] #novid .novid-send{display:none!important}
 /* A SOUND ON THE WHOLE SCREEN has no 16:9 picture to be as large as the screen holds:
