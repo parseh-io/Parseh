@@ -17,6 +17,9 @@
 <script src="/lib/appbridge.js"></script>
 <script src="/lib/devkit.js"></script>
 <style>
+  /* 3E, kit item 1: a page's own rule for `header > …` (the player's and the reader's mobile rules) */
+  html.k3e header > *{display:none!important}
+
   body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;overflow-wrap:anywhere}
   .top{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:8px;min-height:56px;box-sizing:border-box;
     padding:4px calc(12px + env(safe-area-inset-right,0px)) 4px calc(16px + env(safe-area-inset-left,0px));
@@ -165,6 +168,24 @@ The weather is fine today.</textarea>
       <div data-pane="b" id="pv3d" style="overflow:auto"></div>
     </div>
   </section>
+  <section id="s-3e">
+    <h2>Editing inside a video and a book (3E) <span class="fa" lang="fa" dir="rtl">ویرایش درون ویدیو و کتاب</span></h2>
+    <p class="note">A bar for a mode over the page's own top bar; a sheet under a picture; a bar at the foot while
+      something is picked on the page; blocks whose own taps the kit takes while a mode is on.</p>
+    <div id="top3e" style="height:56px;display:flex;align-items:center;gap:8px;padding:0 8px;background:#eee">
+      <span>The page's top bar</span>
+      <button type="button" class="dk-btn" id="band3e">✎ Edit</button>
+    </div>
+    <div id="vid3e" style="height:160px;background:#222;color:#fff;display:flex;align-items:center;justify-content:center">a picture</div>
+    <div class="dk-row">
+      <button type="button" class="dk-btn" id="below3e">A sheet under the picture</button>
+      <button type="button" class="dk-btn" id="pick3e">Pick on the page</button>
+    </div>
+    <p id="blk3e" dir="rtl" lang="fa" style="font-size:22px;line-height:2">
+      <span data-b="1">سلام،</span> <span data-b="2">ببخشید</span> <span data-b="3">سیب چند است</span>
+      <span data-b="4">کیلویی سی هزار تومان</span>
+    </p>
+  </section>
 </main>
 <script>
 (function () {
@@ -302,6 +323,30 @@ The weather is fine today.</textarea>
 
   // the page's own words stay in view across a turn
   kit.anchor = K.anchor(document.scrollingElement);
+  /* 3E: a band, a sheet below, a pick bar, an exclusive blockTap */
+  (function () {
+    kit.e3 = {on: false, pageTaps: 0, picked: null, cancelTouch: false};
+    // the page's own handlers on its blocks (a player's hold menu, a reader's play-from-here)
+    ['pointerup', 'click', 'contextmenu'].forEach(function (t) {
+      $('#blk3e').addEventListener(t, function (e) { if (e.target.closest('[data-b]')) kit.e3.pageTaps++; });
+    });
+    document.addEventListener('touchend', function (e) { if (kit.e3.cancelTouch) e.preventDefault(); }, {passive: false});
+    kit.t3e = K.blockTap($('#blk3e'), {blocks: '[data-b]', exclusive: true, when: function () { return kit.e3.on; },
+      onPick: function (b) { kit.e3.picked = b.getAttribute('data-b'); }});
+    $('#band3e').addEventListener('click', function () {
+      kit.e3.on = true;
+      kit.band3e = K.band({title: 'Editing · tap a phrase', cover: $('#top3e'),
+        actions: [{label: '⋯', title: 'More', run: function () {}}], onClose: function () { kit.e3.on = false; kit.band3e = null; }});
+    });
+    $('#below3e').addEventListener('click', function () {
+      kit.below3e = K.sheet({title: 'Phrase 2 of caption 1', below: $('#vid3e'), content: '<label>Meaning <input class="dk-field" id="f3e"></label><p>Under the picture, the picture in sight.</p>',
+        actions: [{label: 'Save', primary: true}]});
+    });
+    $('#pick3e').addEventListener('click', function () {
+      kit.pick3e = K.pickBar({text: 'From caption 2 · tap the last one', actions: [{label: 'Cancel'}, {label: 'Next', primary: true}],
+        onClose: function () { kit.pick3e = null; }});
+    });
+  })();
   /* 3D: the editor's pieces */
   (function () {
     var lines = [];

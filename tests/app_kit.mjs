@@ -30,9 +30,10 @@ import { startDevice, settle, FORMS } from './applaunch.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const EXPECT = {'phone': 'narrow', 'phone-sideways': 'short', 'tablet': 'medium', 'tablet-sideways': 'wide', 'split': 'medium'};
 const results = [];
+let UNDER_BROKEN = false;     // a broken kit's checks are expected to fail: said as such, then counted as one
 function check(name, ok, detail = '') {
   results.push({name, ok: !!ok, detail});
-  console.log((ok ? '  ok   ' : '  FAIL ') + name + (detail && !ok ? ' -- ' + detail : ''));
+  console.log((ok ? '  ok   ' : UNDER_BROKEN ? '  (fails, as it must) ' : '  FAIL ') + name + (detail && !ok ? ' -- ' + detail : ''));
   return !!ok;
 }
 
@@ -781,6 +782,105 @@ async function additions3d(form) {
   await p.evaluate(() => __kit.p3d.show('a'));
 }
 
+
+/* ======================= 3E's additions (docs/app-ui.md "Editing inside a video and a book (3E)", kit items 1-7) */
+async function additions3e(form) {
+  console.log('\n3E additions, ' + FORMS[form].label);
+  const p = dev.page = await dev.newPage(form);
+  dev.form = form;
+  await openKit(p);
+  // item 1: a sheet's head is no <header>: a page's rule for `header > …` leaves its title and × drawn
+  await p.evaluate(() => document.documentElement.classList.add('k3e'));
+  await p.evaluate(() => { window.__h3e = Devkit.sheet({title: 'A head the page cannot fold'}); });
+  await sleep(300);
+  const h = await p.evaluate(() => { const s = __h3e.el, t = s.querySelector('.dk-sheet-head h2').getBoundingClientRect(), x = s.querySelector('.dk-x').getBoundingClientRect();
+    return {tag: s.querySelector('.dk-sheet-head').tagName, t: Math.round(t.height), xw: Math.round(x.width), xh: Math.round(x.height)}; });
+  check(`${form}: a sheet's head is drawn under a page's header rules (item 1)`, h.tag !== 'HEADER' && h.t >= 16 && h.xw >= 47.5 && h.xh >= 47.5, JSON.stringify(h));
+  await dev.back(); await sleep(250);
+  await p.evaluate(() => document.documentElement.classList.remove('k3e'));
+  // item 5: the band over the page's top bar, as tall, Done at its start, in the back order
+  await bring(p, '#top3e', 0.1);
+  await p.evaluate(() => document.querySelector('#band3e').click()); await sleep(250);
+  const b = await p.evaluate(() => { const t = document.querySelector('#top3e').getBoundingClientRect(), b = document.querySelector('.dk-band').getBoundingClientRect();
+    const d = document.querySelector('.dk-band .dk-band-done').getBoundingClientRect();
+    return {tt: Math.round(t.top), th: Math.round(t.height), bt: Math.round(b.top), bh: Math.round(b.height), dl: Math.round(d.left), dw: Math.round(d.width), dh: Math.round(d.height)}; });
+  check(`${form}: the band covers the bar, as tall, ✓ Done at its start, 48 px (item 5)`, Math.abs(b.bt - b.tt) <= 2 && b.bh >= b.th - 1 && b.dl <= 40 && b.dw >= 47.5 && b.dh >= 47.5, JSON.stringify(b));
+  // item 2: while the mode is on, the block's own handlers do not run; the kit marks it
+  await p.evaluate(() => { __kit.e3.pageTaps = 0; document.querySelector('#blk3e').scrollIntoView({block: 'center'}); });
+  await sleep(300);
+  const pt = await p.evaluate(() => { const r = document.querySelector('#blk3e [data-b="3"]').getClientRects()[0]; return {x: r.x + r.width / 2, y: r.y + r.height / 2}; });
+  await p.touchscreen.tap(pt.x, pt.y); await sleep(250);
+  const m = await p.evaluate(() => ({taps: __kit.e3.pageTaps, pen: !document.querySelector('.dk-pencil').hidden && [...document.querySelectorAll('.dk-pencil')].some(x => !x.hidden)}));
+  check(`${form}: exclusive: the page's own taps on the block do not run, the ✎ comes (item 2)`, m.taps === 0 && m.pen, JSON.stringify(m));
+  // item 3: the ✎ acts on its pointerup when the page cancels its touchend (no click follows)
+  await p.evaluate(() => { __kit.e3.cancelTouch = true; __kit.e3.picked = null; });
+  const pen = await p.evaluate(() => { const e = [...document.querySelectorAll('.dk-pencil')].find(x => !x.hidden); const r = e.getBoundingClientRect(); return {x: r.x + r.width / 2, y: r.y + r.height / 2}; });
+  await sleep(400);
+  await p.touchscreen.tap(pen.x, pen.y); await sleep(300);
+  check(`${form}: the ✎ acts with no click after the tap (item 3)`, await p.evaluate(() => __kit.e3.picked) === '3');
+  await p.evaluate(() => { __kit.e3.cancelTouch = false; });
+  await dev.back(); await sleep(250);
+  check(`${form}: back closes the band (the mode off)`, await p.evaluate(() => !document.querySelector('.dk-band') && !__kit.e3.on));
+  await p.evaluate(() => { __kit.e3.pageTaps = 0; }); await p.touchscreen.tap(pt.x, pt.y); await sleep(250);
+  check(`${form}: out of the mode the page's own tap is the page's`, await p.evaluate(() => __kit.e3.pageTaps > 0 && [...document.querySelectorAll('.dk-pencil')].every(x => x.hidden)));
+  // item 4: a sheet under the picture on narrow and medium, keyboard down; the kit's own sheet elsewhere
+  await bring(p, '#vid3e', 0.1);
+  await p.evaluate(() => document.querySelector('#below3e').click()); await sleep(350);
+  const s4 = await p.evaluate(() => { const s = __kit.below3e.el.getBoundingClientRect(), v = document.querySelector('#vid3e').getBoundingClientRect();
+    return {top: Math.round(s.top), vb: Math.round(v.bottom), w: Math.round(s.width), iw: innerWidth, below: __kit.below3e.el.classList.contains('dk-below')}; });
+  if (EXPECT[form] === 'narrow' || EXPECT[form] === 'medium')
+    check(`${form}: the sheet's top at the picture's foot, the whole width (item 4)`, s4.below && Math.abs(s4.top - s4.vb) <= 2 && s4.w === s4.iw, JSON.stringify(s4));
+  else check(`${form}: the kit's own side sheet here (item 4)`, !s4.below, JSON.stringify(s4));
+  // item 7: on short, the keyboard up: the head and the foot fold away, the field alone
+  await p.evaluate(() => document.querySelector('#f3e').focus());
+  await dev.keyboard(true); await sleep(500);
+  const k = await p.evaluate(() => { const s = __kit.below3e.el, f = document.querySelector('#f3e').getBoundingClientRect(), vv = visualViewport;
+    return {head: s.querySelector('.dk-sheet-head').getClientRects().length, foot: s.querySelector('.dk-sheet-foot').getClientRects().length, fb: Math.round(f.bottom), vis: Math.round(vv.height + vv.offsetTop), below: s.classList.contains('dk-below')}; });
+  check(`${form}: the keyboard up: the field above it, the kit's own rules (item 4)`, k.fb <= k.vis && !k.below, JSON.stringify(k));
+  if (EXPECT[form] === 'short') check(`${form}: on short with the keyboard up the head and the foot fold away (item 7)`, !k.head && !k.foot, JSON.stringify(k));
+  await p.evaluate(() => document.activeElement.blur());
+  await dev.keyboard(false); await sleep(300);
+  await dev.back(); await sleep(250);
+  // item 6: the bar for picking on the page, low, its buttons 48 px; back drops it
+  await p.evaluate(() => document.querySelector('#pick3e').click()); await sleep(250);
+  const pb = await p.evaluate(() => { const b = document.querySelector('.dk-pickbar').getBoundingClientRect();
+    return {bottom: Math.round(b.bottom), ih: innerHeight, l: Math.round(b.left), r: Math.round(b.right), iw: innerWidth,
+            small: [...document.querySelectorAll('.dk-pickbar button')].filter(x => x.getBoundingClientRect().height < 47.5).length}; });
+  check(`${form}: the pick bar at the foot, on the screen, 48 px buttons (item 6)`, pb.bottom <= pb.ih && pb.bottom >= pb.ih - 60 && pb.l >= 0 && pb.r <= pb.iw && !pb.small, JSON.stringify(pb));
+  await dev.back(); await sleep(250);
+  check(`${form}: back drops the pick bar`, await p.evaluate(() => !document.querySelector('.dk-pickbar')));
+  // item 5 on wide: the band ends at a side sheet's edge (no scrim there, the page usable beside it)
+  if (EXPECT[form] === 'wide') {
+    await p.evaluate(() => document.querySelector('#band3e').click()); await sleep(200);
+    await p.evaluate(() => { window.__w3e = Devkit.sheet({title: 'A side panel'}); }); await sleep(600);
+    const w = await p.evaluate(() => ({band: Math.round(document.querySelector('.dk-band').getBoundingClientRect().right), left: Math.round(__w3e.el.getBoundingClientRect().left)}));
+    check(`${form}: the band ends at the side panel's edge (item 5)`, w.band <= w.left + 1, JSON.stringify(w));
+    await dev.back(); await sleep(200); await dev.back(); await sleep(200);
+  }
+}
+const BREAKS3E = {
+  'the sheet head a <header> again': t => t.replace("var head = el('div', 'dk-sheet-head');", "var head = el('header', 'dk-sheet-head');"),
+  'blockTap not exclusive': t => t.replace('if (o.exclusive) {', 'if (false) {'),
+  'the ✎ waits for a click': t => t.replace("pen.addEventListener('pointerup', function () { setTimeout(function () { if (!pen.hidden && picked) act(); }, 80); });", ''),
+};
+async function broken3e() {
+  console.log('\n3E: broken kits are caught');
+  for (const [name, mangle] of Object.entries(BREAKS3E)) {
+    const before = results.length;
+    const handler = async route => { const r = await route.fetch(); const t = await r.text(); await route.fulfill({response: r, body: mangle(t)}); };
+    // the page of additions3e under the broken kit: its checks must fail
+    const keep = dev.newPage;
+    dev.newPage = async form => { const pg = await keep(form); await pg.context().route(u => /\/lib\/devkit\.js$/.test(u.pathname), handler); return pg; };
+    UNDER_BROKEN = true;
+    try { await additions3e('phone'); } catch (e) { check('(broken kit) ran', false, e.message); }
+    UNDER_BROKEN = false;
+    dev.newPage = keep;
+    const these = results.splice(before);
+    const failed = these.filter(r => !r.ok).length;
+    check('3E broken kit: ' + name + ' — caught (' + failed + ' of its checks failed)', failed > 0);
+  }
+}
+
 async function shots(dir) {
   console.log('\nscreenshots into ' + dir);
   await Deno.mkdir(dir, {recursive: true});
@@ -828,15 +928,18 @@ figure{margin:0}img{height:420px;border:1px solid #ccc;background:#fff}figcaptio
 try {
   // KIT_ONLY=<form>: that form's pass alone (while mending one check); the release runs everything
   const only = Deno.env.get('KIT_ONLY');
-  const only3c = Deno.env.get('KIT_3C') === 'only', only3d = Deno.env.get('KIT_3D') === 'only';
-  for (const form of Object.keys(FORMS)) if (!only3c && !only3d && (!only || only === form)) await perForm(form);
-  if (!only && !only3c && !only3d) {
+  const only3c = Deno.env.get('KIT_3C') === 'only', only3d = Deno.env.get('KIT_3D') === 'only', only3e = Deno.env.get('KIT_3E') === 'only';
+  for (const form of Object.keys(FORMS)) if (!only3c && !only3d && !only3e && (!only || only === form)) await perForm(form);
+  if (!only && !only3c && !only3d && !only3e) {
     await turns();
     await lasting();
     await mouse();
     await hooks();
     await broken();
   }
+  // 3E (KIT_3E=only: these alone)
+  if ((!only || Deno.env.get('KIT_3E')) && !only3c && !only3d) { for (const form of Object.keys(FORMS)) await additions3e(form); await broken3e(); }
+  if (Deno.env.get('KIT_3E') === 'only') throw 'only';
   // 3D, before 3C's broken kit (which leaves the page closed) (KIT_3D=only: these alone)
   if (!only || Deno.env.get('KIT_3D')) for (const form of Object.keys(FORMS)) await additions3d(form);
   // 3C (KIT_3C=only: these alone)
@@ -847,7 +950,7 @@ try {
   }
   if (Deno.env.get('KIT_SHOTS')) await shots(Deno.env.get('KIT_SHOTS'));
 } catch (e) {
-  check('the suite ran to its end', false, e.stack || e.message);
+  if (e !== 'only') check('the suite ran to its end', false, e.stack || e.message);
 } finally {
   await dev.close();
 }

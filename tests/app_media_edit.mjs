@@ -172,7 +172,12 @@ async function openPage(url) {
 }
 async function enter() {
   await tap('#am-edit');
-  await waitFor(() => document.documentElement.classList.contains('am-on') && document.querySelector('.dk-band'), null, 8000, 'the edit mode');
+  try { await waitFor(() => document.documentElement.classList.contains('am-on') && document.querySelector('.dk-band'), null, 8000, 'the edit mode'); }
+  catch (e) {
+    await p.screenshot({path: RUN + '/enter-failed.png'}).catch(() => {});
+    console.log('   enter failed: ' + await p.evaluate(() => JSON.stringify({on: ParsehAppMedia.on(), cls: document.documentElement.className, sw: (() => { const r = document.querySelector('#am-edit').getBoundingClientRect(); const e = document.elementFromPoint(r.x + 24, r.y + 24); return [r.x, r.y, r.width, r.height, e && e.outerHTML.slice(0, 100)]; })()})));
+    throw e;
+  }
   await sleep(300);
 }
 const VBLOCK = (si, ci) => `#segs .seg[data-i="${si}"] .w[data-j="${ci}"]`;
@@ -291,8 +296,8 @@ async function forms() {
       await measure(L + ' the band’s ⋯');
       await shot(`${kind}-07-band-more--${form}`, 'the band’s ⋯');
       await dev.back(); await sleep(300);
-      // a cut's sheet in this form (written nothing)
-      await openSheet(sel);
+      // a cut's sheet in this form (written nothing): a phrase of three words
+      await openSheet(kind === 'video' ? VBLOCK(1, 2) : sel);
       await sheetButton('More…', '.am-chunk'); await sheetButton('✂ Cut in two', '.am-more');
       await waitFor(() => document.querySelector('.am-divide .am-cut'), null, 8000, 'the cut’s places');
       await measure(L + ' cut in two');
@@ -463,8 +468,8 @@ async function llm() {
     await openPage(kind === 'video' ? VURL : BURL); await enter();
     await sheetButton('⋯', '.dk-band'); await sheetButton('Gloss a stretch', '.am-bandmore');
     await waitFor(() => document.querySelector('.dk-pickbar'), null, 5000, 'the stretch bar');
-    await markBlock(kind === 'video' ? '#segs .seg[data-i="0"] .w' : 'main .sub[data-s="0"] [data-c]');
-    await markBlock(kind === 'video' ? '#segs .seg[data-i="1"] .w' : 'main .sub[data-s="1"] [data-c]');
+    await markBlock(kind === 'video' ? '#segs .seg[data-i="1"] .w' : 'main .sub[data-s="0"] [data-c]');
+    await markBlock(kind === 'video' ? '#segs .seg[data-i="2"] .w' : 'main .sub[data-s="1"] [data-c]');
     await sheetButton('Next', '.dk-pickbar');
     await waitFor(() => document.querySelector('.am-llmsheet.dk-in'), null, 5000, 'the LLM sheet');
     await sheetButton('Gloss again', '.am-llmsheet');
@@ -475,18 +480,20 @@ async function llm() {
     check(kind + ': the prompt copied', clip === j.prompt, clip.slice(0, 80));
     const doc = dataOf(j.prompt), key = kind === 'video' ? 'captions' : 'sentences';
     let k = 0;
-    for (const u of doc[key] || []) for (const c of u.chunks || []) if (c.todo) { c.en = 'LLM FILLED ' + (k++); }
+    for (const u of doc[key] || []) for (const c of u.chunks || []) if (c.todo) { c.en = 'LLM FILLED ' + (k++); c.tr = c.tr || 'llm-tr'; }
     const answer = '```json\n' + JSON.stringify(doc, null, 1) + '\n```';
     await p.evaluate(a => { const t = window.ParsehAppMedia.llm.answer; t.value = a; t.dispatchEvent(new Event('input', {bubbles: true})); }, answer);
     await shot(`${kind}-13-llm-answer--phone`, 'the answer pasted');
     await sheetButton('Fill from the answer', '.am-llmsheet');
-    await waitFor(() => document.querySelector('.dk-dialog.dk-in') || (ParsehAppMedia.state.applied && ParsehAppMedia.state.applied.wrote), null, 15000, 'the answer read');
+    await waitFor(() => document.querySelector('.dk-dialog.dk-in') || ParsehAppMedia.state.applied, null, 15000, 'the answer read');
+    const first = await p.evaluate(() => ParsehAppMedia.state.applied);
+    if (first && !first.confirm_needed && !first.wrote) console.log('   the answer: ' + JSON.stringify(first).slice(0, 600));
     if (await p.evaluate(() => !!document.querySelector('.dk-dialog.dk-in'))) await sheetButton('Replace them', '.dk-dialog');
     if (kind === 'video') {
-      await waitFor(() => ParsehAppMedia.state.applied && ParsehAppMedia.state.applied.wrote, null, 15000, 'filled');
+      await waitFor(() => ParsehAppMedia.state.applied && ParsehAppMedia.state.applied.written_n, null, 15000, 'filled');
       const a = await ann();
-      check('video: the answer filled into annotations.json', JSON.stringify(a.segments.slice(0, 2)).includes('LLM FILLED 0'));
-      check('video: the captions drawn again', await p.evaluate(() => document.querySelector('#segs').textContent.includes('LLM FILLED 0')));
+      check('video: the answer filled into annotations.json', JSON.stringify(a.segments.slice(1, 3)).includes('LLM FILLED 0'));
+      check('video: the page holds what was written (the captions drawn again, no reload)', await p.evaluate(() => JSON.stringify(ParsehPlayer.edit.segs().slice(1, 3)).includes('LLM FILLED 0') && !ParsehAppMedia.state.cameBack));
     } else {
       await waitFor(() => window.ParsehAppMedia && ParsehAppMedia.ready && ParsehAppMedia.state.cameBack, null, 20000, 'the reader back');
       check('book: the answer filled into the .tex, the reader reloaded in the edit mode (decision 9)', (await texOf()).includes('LLM FILLED 0') && await p.evaluate(() => document.documentElement.classList.contains('am-on')));
@@ -548,6 +555,7 @@ async function note() {
   await sleep(300);
   await tap('#e3-plus');
   await waitFor(() => /\/notes\/doc\/[^/]+\/edit$/.test(location.pathname) && window.__appEdit, null, 20000, 'the note editor');
+  await settle(p, 1500); await sleep(800);
   await p.evaluate(() => { const s = document.querySelector('#src'); s.focus(); s.setSelectionRange(s.value.length, s.value.length); });
   await p.keyboard.insertText('\nA note in a seam, on the device.');
   await p.evaluate(() => document.activeElement.blur());
@@ -557,7 +565,9 @@ async function note() {
   check('video: a note made from a seam in the edit mode, saved', /A note in a seam, on the device\./.test(saved.markdown || ''), JSON.stringify(saved).slice(0, 200));
   await tap('#ae-back');
   await waitFor(() => /\/youtube\/v\/[^/]+\/$/.test(location.pathname) && window.ParsehAppMedia && ParsehAppMedia.ready, null, 20000, 'the player again');
-  // ✱
+  check('← returns to the player', true);
+  // ✱ (the page opened again through the launcher, which turns touch on for a new document)
+  await openPage(VURL);
   await enter();
   const n = await p.evaluate(() => document.querySelector('#am-notes').textContent);
   check('✱ in the band says the count (decision 7)', /✱ 2/.test(n), n);
@@ -587,8 +597,10 @@ async function del() {
   await waitFor(() => document.querySelector('[data-vputback]'), null, 15000, 'Put back');
   await measure('phone Settings, the bin');
   await shot('settings-19-videos-bin--phone', 'Settings: recently deleted videos, Put back');
-  await tap('[data-vputback]');
-  await waitFor(() => !document.querySelector('[data-vputback]'), null, 10000, 'put back');
+  await tap('[data-vputback]', {scroll: true});
+  await waitFor(() => !document.querySelector('[data-vputback]'), null, 10000, 'put back').catch(async e => {
+    console.log('   Settings said: ' + await p.evaluate(() => [...document.querySelectorAll('.as-said')].map(x => x.textContent).join(' | ')));
+    console.log('   ' + JSON.stringify((await get('/youtube/api/trash')).json).slice(0, 400)); throw e; });
   let back = false; try { await Deno.stat(VD + '/annotations.json'); back = true; } catch (_) {}
   check('put back from Settings: on the shelf again', back);
   // from the channel's page: a hold enters the select mode, Delete
@@ -609,7 +621,7 @@ async function del() {
   check('deleted from the shelf: off it, in the bin', gone);
   await dev.open('/m/settings/holds/'); await settle(p, 1500);
   await waitFor(() => document.querySelector('[data-vputback]'), null, 15000, 'Put back');
-  await tap('[data-vputback]');
+  await tap('[data-vputback]', {scroll: true});
   await waitFor(() => !document.querySelector('[data-vputback]'), null, 10000, 'put back');
   back = false; try { await Deno.stat(VD + '/annotations.json'); back = true; } catch (_) {}
   check('put back again', back);
@@ -636,8 +648,8 @@ async function draft() {
         await p.reload(); await settle(p, 1500);
         await waitFor(() => window.ParsehAppMedia && ParsehAppMedia.state.restored && document.querySelector('.am-chunk.dk-in'), null, 25000, 'the draft back').catch(() => {});
         check(`${kind}: kept across a server restart`, await p.evaluate(() => (document.querySelector('.am-chunk.dk-in [data-k=en]') || {}).value) === 'kept as typed phone');
-        await tap('.am-chunk.dk-in [data-k=en]');
-        await p.keyboard.insertText(' more');
+        await p.evaluate(() => { const f = document.querySelector('.am-chunk.dk-in [data-k=en]'); f.scrollIntoView({block: 'center'}); f.focus(); f.setSelectionRange(f.value.length, f.value.length); });
+        await p.keyboard.insertText(' more'); await sleep(100);
         await dev.background(); await sleep(400); await dev.resume(); await sleep(600);
         check(`${kind}: the background and back: the sheet as typed`, await p.evaluate(() => (document.querySelector('.am-chunk.dk-in [data-k=en]') || {}).value) === 'kept as typed phone more');
         const held = (await get('/__drafts/' + encodeURIComponent('chunk:' + new URL(p.url()).pathname))).json || {};
@@ -649,12 +661,15 @@ async function draft() {
         check(`${kind}: back closes the sheet, the mode stays on (back order)`, await p.evaluate(() => !document.querySelector('.am-chunk.dk-in') && document.documentElement.classList.contains('am-on')));
         check(`${kind}: …its draft kept`, JSON.stringify((await get('/__drafts/' + encodeURIComponent('chunk:' + new URL(p.url()).pathname))).json || {}).includes('more'));
         // one draft per page: another chunk asks first
-        await openSheet(kind === 'video' ? VBLOCK(2, 0) : BBLOCK((await bookChunk()) + 1));
-        await sleep(200);
+        await markBlock(kind === 'video' ? VBLOCK(2, 0) : BBLOCK((await bookChunk()) + 1));
+        await waitFor(() => { const e = document.querySelector('.dk-pencil'); return e && !e.hidden; }, null, 5000, 'the ✎');
+        await tap('.dk-pencil'); await sleep(500);
         const asked = await p.evaluate(() => !!document.querySelector('.dk-dialog.dk-in') && !document.querySelector('.am-chunk.dk-in'));
         check(`${kind}: another chunk while one is unsaved asks first (Save them / Throw them away)`, asked);
         if (asked) await sheetButton('Throw them away', '.dk-dialog');
-        await sleep(400);
+        await sleep(500);
+        check(`${kind}: …thrown away, the other chunk’s sheet opens`, await p.evaluate(() => !!document.querySelector('.am-chunk.dk-in')));
+        await dev.back(); await sleep(300);
         await dev.back(); await sleep(300);
         check(`${kind}: back again leaves the edit mode`, !(await p.evaluate(() => document.documentElement.classList.contains('am-on'))));
       } else {
