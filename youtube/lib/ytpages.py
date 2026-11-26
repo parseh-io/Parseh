@@ -1966,10 +1966,7 @@ def list_trash(days=TRASH_DAYS, now=None):
             continue
         if now - when > datetime.timedelta(days=days):
             continue
-        try:
-            meta = json.load(open(os.path.join(p, "video.json"), encoding="utf-8"))
-        except (OSError, ValueError):
-            meta = {}
+        meta = _json_or_empty(os.path.join(p, "video.json"))
         rel = _trashed_from(p, m.group(1), meta)
         L = languages.get(meta.get("language") or "") if meta.get("language") else None
         out.append({"name": n, "id": m.group(1), "title": meta.get("title_native") or meta.get("title") or m.group(1),
@@ -1983,13 +1980,22 @@ def list_trash(days=TRASH_DAYS, now=None):
 def _trashed_from(path, vid, meta):
     """Where a video of the bin stood: its own note, else its language's folder."""
     try:
-        rel = open(os.path.join(path, ".trashed-from"), encoding="utf-8").read().strip()
+        with open(os.path.join(path, ".trashed-from"), encoding="utf-8") as f:
+            rel = f.read().strip()
         if rel and ".." not in rel.split("/") and not rel.startswith("/"):
             return rel
     except OSError:
         pass
     L = languages.get(meta.get("language") or "") if meta.get("language") else None
     return (L.folder + "/" + vid) if L else vid
+
+
+def _json_or_empty(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
 
 
 def video_dir_by_id(vid):
@@ -2009,10 +2015,7 @@ def restore_trash(name, days=TRASH_DAYS, now=None):
     if t["taken"]:
         raise TrashError("a video with the same id is on the shelf again: delete that one first")
     src = os.path.join(VIDEOS, ".trash", name)
-    try:
-        meta = json.load(open(os.path.join(src, "video.json"), encoding="utf-8"))
-    except (OSError, ValueError):
-        meta = {}
+    meta = _json_or_empty(os.path.join(src, "video.json"))
     dest = os.path.join(VIDEOS, *_trashed_from(src, t["id"], meta).split("/"))
     if os.path.exists(dest):
         raise TrashError("its place on the shelf is taken")
