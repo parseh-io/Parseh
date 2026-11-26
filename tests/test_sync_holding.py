@@ -8,8 +8,8 @@ D takes books, videos and documents WITHOUT their heavy files (their narrations,
 one by one, frees them, removes whole things while they stay on C -- and C never hears of any of it as a change or a
 deletion.  Every test ends by checking that nothing ever called D.
 
-Numbers are the design's (sync.md); 18 (a job's input taken by content) is syncjobs' (lane 4B's), and 19 (a shelf
-backup of a light device) is the backups' -- both said open in docs/app-ui.md "As built (a0.7.1, 4A)".
+Numbers are the design's (sync.md); 18 (a job's input taken by content, syncjobs.input_of) and 19 (a shelf
+backup of a light device, the manifests' held_without, HoldingBackup) were built by fix A (a0.7.1).
 """
 import json
 import os
@@ -48,7 +48,7 @@ def put_video(inst):
     inst.w("youtube/videos/en/v1/media.mp4", FILM)
 
 
-class Holding(unittest.TestCase):
+class _Base(unittest.TestCase):
     def setUp(self):
         self.w = World("C", "D").__enter__()
         self.C, self.D = self.w.C, self.w.D
@@ -96,6 +96,8 @@ class Holding(unittest.TestCase):
         self.assertTrue(os.path.isfile(self.D.p("books/en/b1/book.json")))
         return self.row(self.D, BOOK)
 
+
+class Holding(_Base):
     # ---------------------------------------------------------------- 1, 2, 3: absence is never a change
     def test_01_missing_heavy_file_never_changes_hash(self):
         r0 = self.light_book()
@@ -341,6 +343,69 @@ class Holding(unittest.TestCase):
         self.assertNotIn(b"edited", self.C.read("youtube/videos/en/v1/annotations.json"))
         self.assertEqual(got["sent"]["theirs"]["failed"], {}, "nothing failed on the computer")
 
+    # ---------------------------------------------------------------- 18: a job's input taken by content
+    def test_18_job_input_taken_by_content(self):
+        import syncjobs as J
+        from test_sync_jobs import fake_words
+        was = (dict(J.RUNNERS), dict(J.CAPS_FORCE), J.INLINE, J.CHUNK)
+
+        def undo():
+            J.RUNNERS.clear()
+            J.RUNNERS.update(was[0])
+            J.CAPS_FORCE.clear()
+            J.CAPS_FORCE.update(was[1])
+            J.INLINE, J.CHUNK = was[2], was[3]
+            J.forget()
+        self.addCleanup(undo)
+        J.forget()
+        J.register()
+        self.light_book()                                  # D holds the book without audio/ch1.mp3
+        self.on(self.D, J.set_switches, send=True)
+        self.on(self.C, J.set_switches, accept=True)
+        J.INLINE, J.CHUNK = True, 1024
+        J.CAPS_FORCE[self.C.id] = {"aligners": ["it"]}
+        J.CAPS_FORCE[self.D.id] = {"aligners": []}
+        J.RUNNERS["word-align"] = fake_words
+        segs = self.D.w("tmp/segs.json", json.dumps([{"start": 0.0, "end": 1.5, "text": " uno due tre"}]))
+        sound = self.on(self.D, J.input_of, BOOK, "audio/ch1.mp3")
+        self.assertEqual(sound["size"], len(SND1), "named by its content: the record's sha and size")
+        with self.w.on(self.D):
+            jid = J.ask("word-align", {"lang": "it", "audio": "audio.pcm"}, "Exact word times", prefer=self.C.id,
+                        inputs={"audio.pcm": sound, "segments.json": segs}, deliver=self.D.p("tmp/out"))["id"]
+        n = len(self.w.calls)
+        taken = []
+        real = X.local_file
+
+        def local_file(sha):
+            got = real(sha)
+            taken.append((sha, bool(got) and __import__("pathlib").Path(got).read_bytes() == SND1))
+            return got
+        X.local_file = local_file
+        try:
+            for _ in range(4):
+                self.on(self.D, J.step)
+        finally:
+            X.local_file = real
+        st = self.on(self.D, J.view, jid)
+        self.assertEqual(st["state"], "done", st)
+        self.assertIn((sound["sha"], True), taken, "C took the sound from its own shelf, by its content")
+        puts = [c for c in self.w.calls[n:] if c[2] == "jobs.put"]
+        self.assertEqual(len(puts), 1, "only segments.json is sent: the sound is taken from C's own shelf")
+        self.assertFalse(os.path.exists(self.D.p("books/en/b1/audio/ch1.mp3")), "and never fetched to D")
+        # neither has it: the job waits, saying so in words, and nothing is sent
+        self.C.w("books/en/b1/audio/ch2.mp3", b"changed on the computer")
+        self.on(self.C, synclog.scan)
+        gone = self.on(self.D, J.input_of, BOOK, "audio/ch2.mp3")
+        with self.w.on(self.D):
+            jid2 = J.ask("word-align", {"lang": "it", "audio": "audio.pcm"}, "Exact word times", prefer=self.C.id,
+                         inputs={"audio.pcm": gone}, deliver=self.D.p("tmp/out2"))["id"]
+        n = len(self.w.calls)
+        self.on(self.D, J.step)
+        st = self.on(self.D, J.view, jid2)
+        self.assertEqual(st["state"], "waiting", st)
+        self.assertIn("fetch it to this device first", st["say"] + " " + str(st.get("note")), st)
+        self.assertEqual([c for c in self.w.calls[n:] if c[2] == "jobs.put"], [])
+
     # ---------------------------------------------------------------- 20 - 22
     def test_20_put_back_light_unit(self):
         self.light_book()
@@ -463,6 +528,82 @@ class Holding(unittest.TestCase):
         self.assertTrue(H.heavy(BOOK, "audio/x.MP3"))
         self.assertFalse(H.heavy("deck:en/d", "audio/x.mp3"), "a deck's recordings are never heavy")
         self.assertFalse(H.heavy(BOOK, "images/x.png"))
+
+
+class HoldingBackup(_Base):
+    """19: a shelf backup made on a device that holds light, restored on a fresh tree (E, a device too)."""
+    def setUp(self):
+        self.w = World("C", "D", "E").__enter__()
+        self.C, self.D, self.E = self.w.C, self.w.D, self.w.E
+        for inst, name in ((self.C, "Desk computer"), (self.D, "Phone"), (self.E, "New phone")):
+            with self.w.on(inst):
+                syncid.set_name(name)
+        self.w.device(self.D, calls_only=True, holds_little=True)
+        self.w.device(self.E, calls_only=True, holds_little=True)
+        self._was = (H.INLINE, H.FETCH_CUT, list(H._Q))
+        H.INLINE = True
+        H._Q[:] = []
+        H._WAITING.clear()
+
+    def test_19_backup_of_light_device_restores_same_hash(self):
+        import zipfile
+        import shelf
+        uid = "book:english/b9"
+        self.C.w("books/english/b9/book.json", json.dumps({"title": "Three Men", "title_latin": "Jerome",
+                                                           "language": "en", "main": "main.tex"}))
+        self.C.w("books/english/b9/main.tex", "\\chapter{One}\nHello.\n")
+        self.C.w("books/english/b9/audio/ch1.mp3", SND1)
+        self.C.w("books/english/b9/audio/ch2.mp3", SND2)
+        self.dsync()
+        j = self.on(self.D, H.fetch_file, uid, "audio/ch1.mp3")   # one recording fetched, one not
+        self.assertEqual(j["state"], "done", j)
+        c_hash = self.row(self.C, uid)["hash"]
+        self.assertEqual(self.row(self.D, uid)["hash"], c_hash)
+        with self.w.on(self.D):
+            path, _name = shelf.pack("book", root=self.D.root)
+        with zipfile.ZipFile(path) as zf:
+            man = json.loads(zf.read(shelf.MANIFEST))
+            inner = [n for n in zf.namelist() if n != shelf.MANIFEST]
+            self.assertEqual(len(inner), 1)
+            bundle_bytes = zf.read(inner[0])
+        self.assertEqual(sorted(man["held_without"][uid]), ["audio/ch1.mp3", "audio/ch2.mp3"],
+                         "the shelf's manifest says what it was made without, by unit")
+        self.assertEqual(man["held_without"][uid]["audio/ch2.mp3"]["size"], len(SND2))
+        self.assertNotIn(SND1[:64], bundle_bytes, "no recording travels in a device's backup")
+        self.assertEqual(sorted(shelf.held_without(path)), [uid])
+        with self.w.on(self.E):
+            got = shelf.restore("book", path, root=self.E.root)
+        self.assertEqual((got["restored"], got["warnings"]), (["b9"], []), got)
+        rec = json.loads(self.E.read("books/english/b9/" + syncunits.HELD_WITHOUT))
+        self.assertEqual(sorted(rec["files"]), ["audio/ch1.mp3", "audio/ch2.mp3"], "the record is rebuilt")
+        self.assertFalse(os.path.exists(self.E.p("books/english/b9/audio/ch1.mp3")))
+        self.assertEqual(self.row(self.E, uid)["hash"], c_hash, "the full unit's hash, before any sync")
+        got = self.on(self.E, X.sync_with, self.C.id)
+        self.assertTrue(got.get("complete"), got)
+        with self.w.on(self.E):
+            self.assertEqual(X.pending(), [], "nothing is asked")
+        self.assertEqual(self.row(self.E, uid)["hash"], c_hash)
+        theirs = self.changes(self.C, uid, self.E.id)
+        self.assertTrue(all(c["op"] == "adopt" and c["hash"] == c_hash for c in theirs),
+                        "the computer took no change of content from the device: %r" % theirs)
+        self.assertEqual(self.row(self.C, uid)["hash"], c_hash)
+        self.assertEqual(self.C.read("books/english/b9/audio/ch2.mp3"), SND2)
+        self.assertNotEqual([c["op"] for c in self.changes(self.E, uid)], [], "E's log knows the unit")
+
+    def test_19b_a_computer_backup_is_what_it_always_was(self):
+        import zipfile
+        import shelf
+        self.C.w("books/english/b9/book.json", json.dumps({"title": "T", "language": "en", "main": "main.tex"}))
+        self.C.w("books/english/b9/main.tex", "\\chapter{One}\nHello.\n")
+        self.C.w("books/english/b9/audio/ch1.mp3", SND1)
+        with self.w.on(self.C):
+            path, _name = shelf.pack("book", root=self.C.root)
+        with zipfile.ZipFile(path) as zf:
+            man = json.loads(zf.read(shelf.MANIFEST))
+            b = zf.read([n for n in zf.namelist() if n != shelf.MANIFEST][0])
+        self.assertNotIn("held_without", man)
+        self.assertEqual(man["shape"], "full")
+        self.assertIn(SND1[:64], b, "a computer's backup carries its recordings")
 
 
 if __name__ == "__main__":
