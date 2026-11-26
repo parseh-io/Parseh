@@ -24,8 +24,18 @@ for p in ("markdown/exlex", "markdown/app", "lib", "youtube/lib", "."):
 
 import appmode   # noqa: E402
 import appframe  # noqa: E402
-import server    # noqa: E402
 import store     # noqa: E402
+
+# The studio's server is imported while this module's tests run, never when the tests are collected, and forgotten
+# after them: importing it mounts the decks (deckroutes' base, its shutdown), which test_deckroutes and
+# test_openfile_server expect to be done by their own import of it.
+_HAD_SERVER = "server" in sys.modules
+
+
+def tearDownModule():
+    if not _HAD_SERVER:
+        sys.modules.pop("server", None)
+
 
 APP_ENV = {"PARSEH_APP": "android", "PARSEH_APP_KEY": "k" * 40, "PARSEH_APP_DEVICE": "test-device-1"}
 
@@ -49,6 +59,7 @@ class EditPage(unittest.TestCase):
 
     def page(self):
         h = Fake()
+        import server
         server.page_edit(h, self.id)
         self.assertEqual(h.sent[0], 200)
         return h.sent[1]
