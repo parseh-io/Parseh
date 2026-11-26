@@ -18,11 +18,11 @@ body.ae .img-panel,body.ae .la-panel{display:none!important}
 .ae-main{display:contents}
 .ae-bar .dk-btn{flex:none;padding:0 10px}
 #ae-back{order:1}
-.ae-title{order:2;flex:1 1 0;min-width:0;min-height:48px;border:none;background:none;text-align:start;cursor:pointer;
+.ae-title{order:2;flex:1 1 120px;min-width:96px;min-height:48px;border:none;background:none;text-align:start;cursor:pointer;
   font:600 16px/1.2 system-ui,sans-serif;color:var(--dk-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
 .ae-tools{order:3;display:flex;align-items:center;gap:6px;min-width:0}
 #ae-save{order:4}
-.ae-state{font-size:12.5px;color:var(--dk-dim);min-width:0;flex:1 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ae-state{font-size:12.5px;color:var(--dk-dim);min-width:0;flex:0 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ae-state:empty{display:none}
 #ae-switch[hidden]{display:none}
 /* a phone upright: the title and Save on the first row, the tools and the state on the second */
@@ -90,3 +90,5 @@ html[data-form=short][data-keyboard=up] body.ae .split .dk-panes-row{flex-direct
 
 /* the insert row's buttons: short labels, 48 px */
 .dk-keybar .dk-btn{padding:0 6px;min-width:48px;font-size:15px}
+/* the guide's link (lib/guidelink.js) is the app frame's ? on a device: not a second one in the editor's bar */
+.ae-bar .px-guide{display:none!important}

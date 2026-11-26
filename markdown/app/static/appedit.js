@@ -115,7 +115,8 @@
   /* ================= saved, not saved, the draft (decision 6) ================= */
   let savedText = src.value;
   const say = t => { state.textContent = t; };
-  function drawState() { say(src.value === savedText ? '' : 'Not saved yet · kept on this device as you type'); }
+  let backSaid = false;               // "your changes are back" stays until the next key
+  function drawState() { if (!backSaid) say(src.value === savedText ? '' : 'Not saved yet · kept on this device as you type'); }
   const draft = K.draft(KEY, {
     get: () => ({text: src.value, sel: [src.selectionStart, src.selectionEnd], pane: P.shown(), scroll: src.scrollTop,
                  llm: !!llmOpen}),
@@ -126,11 +127,13 @@
       if (typeof v.scroll === 'number') setTimeout(() => { src.scrollTop = v.scroll; }, 60);
       drawState();
     }}, {onRestore: v => {
+      backSaid = true; lastSeen = src.value;
       say('Your changes not yet saved are back, as you left them.');
       K.say('Your changes not yet saved are back.');
       if (v && v.llm) setTimeout(llmSheet, 300);
     }});
   src.addEventListener('input', () => {
+    backSaid = false;
     drawState();
     if (src.value === savedText) draft.clear(); else draft.save();
   });

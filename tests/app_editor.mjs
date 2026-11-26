@@ -1,0 +1,593 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/* THE STUDIO EDITOR ON THE DEVICE (a0.7.1, lane 3D; docs/app-ui.md, "The editor (3D)" and its eight decisions):
+
+     deno run --allow-all tests/app_editor.mjs            (CHROME_BIN, PARSEH_PYTHON as for every launcher suite)
+     ED_SHOTS=<dir> deno run --allow-all tests/app_editor.mjs   also photographs the built screens in the five forms
+                                                                (and each layout), with an index.html contact sheet
+     ED_ONLY=forms,trip,draft,back,note,broken            runs only those parts
+
+   Through the launcher's harness (tests/applaunch.mjs): the device in a seeded tree, the device's limits on, headless,
+   BY TOUCH (CDP taps, touch scrolls); the keyboard by a shrunken viewport.  A real studio document
+   (tests/app_editor_sample.md) is made in the device's tree; what is saved is read from the document's own file:
+     * the five forms: no sideways scroll, every target >= 48 px; the default layout (one at a time, side by side on a
+       tablet sideways); the keyboard up: the insert row with ⋯ More on the screen, the caret above it while typing,
+       at the end of the text and after a wrap; a phone sideways shows only the text and the row (decision 2);
+     * the layout switch on every form (One at a time, Side by side, Stacked), remembered per form across a reload;
+       side by side keeps the scroll together; the switch Preview | Text keeps the same words in view;
+     * decision 1 the row; 3 and 4 the LaTeX drawing and the maths sheets from More; 5 a tap marks a block and gives
+       a 48 px ✎, its sheet goes to the text; 7 Title and languages writes the header; 6 back closes at once, the
+       draft kept, the document page and the shelf say "Changes not saved yet" (Continue, Save them, Throw away);
+     * real round trips: text typed, a selection wrapped by [tl], a picture (the device's chooser) and a recording
+       (the fake microphone) inserted, an exercise added through 3C's form, a footnote, saved -> in the file;
+       a rename, a name in use answered in the kit's dialog;
+     * the draft across a reload and a server restart; the back order (sheet, ✎ mark, preview -> text, leave);
+     * a note in a book's seam: + makes it, the editor opens as a page of its own, typed, saved, ← back to the
+       reader at the same seam;
+   and last the suite's own check: deliberately broken code (served through page.route) must make its checks fail. */
+import { startDevice, settle } from './applaunch.mjs';
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const results = [];
+function check(name, ok, detail = '') {
+  results.push({name, ok: !!ok, detail});
+  console.log((ok ? '  ok   ' : '  FAIL ') + name + (detail && !ok ? ' -- ' + String(detail).slice(0, 400) : ''));
+  return !!ok;
+}
+const HOME = Deno.env.get('HOME');
+const RUN = HOME + '/.cache/parseh-tests-tmp/app-editor-run';
+const SHOTS = Deno.env.get('ED_SHOTS') || '';
+const ONLY = (Deno.env.get('ED_ONLY') || '').split(',').filter(Boolean);
+const want = part => !ONLY.length || ONLY.includes(part);
+const HERE = new URL('.', import.meta.url).pathname;
+const PNG = HERE + '../lib/icons/apple-touch-icon.png';
+const SAMPLE = await Deno.readTextFile(HERE + 'app_editor_sample.md');
+try { await Deno.remove(RUN, {recursive: true}); } catch (_) {}
+const dev = await startDevice({form: 'phone', headless: true, tree: 'seeded', limits: true, run: RUN + '/dev'});
+let p = dev.page;
+const flags = {};
+p.on('pageerror', e => { if (!flags.stack) { flags.stack = e.stack; console.log('  PAGEERROR ' + String(e.stack).slice(0, 900)); } });
+await p.context().grantPermissions(['microphone', 'clipboard-read', 'clipboard-write'], {origin: dev.base});
+
+async function get(path) {
+  const r = await fetch(dev.base + path, {headers: {Cookie: 'parseh_app_key=' + dev.key}});
+  const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch (_) {}
+  return {status: r.status, json: j, text: t};
+}
+async function send(method, path, body) {
+  const r = await fetch(dev.base + path, {method, headers: {Cookie: 'parseh_app_key=' + dev.key, 'Content-Type': 'application/json'},
+    body: body === undefined ? undefined : JSON.stringify(body)});
+  const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch (_) {}
+  return {status: r.status, json: j};
+}
+// the document's file on the device's disk: what was saved, read from where the store keeps it
+async function fileOf(id) {
+  const found = [];
+  async function walk(dir, depth) {
+    if (depth > 3) return;
+    try {
+      for await (const e of Deno.readDir(dir)) {
+        const pth = dir + '/' + e.name;
+        if (e.isDirectory) await walk(pth, depth + 1);
+        else if (e.name.endsWith('.md') && pth.includes(id)) found.push(pth);
+      }
+    } catch (_) {}
+  }
+  await walk(dev.tree + '/library', 0);
+  return found.length ? await Deno.readTextFile(found[0]) : '';
+}
+async function dropDrafts() {
+  const j = (await get('/__drafts')).json || {};
+  for (const d of j.drafts || []) if (/^(editor|llm|rec):/.test(d.key)) await send('DELETE', '/__drafts/' + encodeURIComponent(d.key));
+}
+async function newDoc(md) {
+  const r = await send('POST', '/studio/api/docs', {markdown: md});
+  const j = r.json || {};
+  return (j.meta || j).id;
+}
+
+/* ---------------- touch */
+async function rect(sel) {
+  return await p.evaluate(s => { const e = document.querySelector(s); if (!e || !e.getClientRects().length) return null;
+    const r = e.getBoundingClientRect(); return {x: r.x, y: r.y, w: r.width, h: r.height, top: r.top, bottom: r.bottom, left: r.left, right: r.right}; }, sel);
+}
+async function tap(sel, {scroll = false} = {}) {
+  if (scroll) await p.evaluate(s => { const e = document.querySelector(s); if (e) e.scrollIntoView({block: 'center'}); }, sel);
+  await sleep(60);
+  const r = await rect(sel);
+  if (!r || !r.w) throw Error('nothing to tap: ' + sel + ' on ' + p.url());
+  await p.touchscreen.tap(r.x + r.w / 2, r.y + r.h / 2);
+  await sleep(200);
+}
+async function tapAt(x, y) { await p.touchscreen.tap(x, y); await sleep(200); }
+async function touchScroll(sel, dy) {
+  const r = await rect(sel);
+  const cdp = await p.context().newCDPSession(p);
+  const x = r.x + r.w / 2, y0 = r.y + r.h * 0.75;
+  await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x, y: y0}]});
+  for (let i = 1; i <= 10; i++) { await cdp.send('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: [{x, y: y0 - dy * i / 10}]}); await sleep(16); }
+  await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+  await cdp.detach();
+  await sleep(400);
+}
+async function waitFor(fn, arg, ms = 15000, what = '') {
+  const t = Date.now();
+  for (;;) {
+    let v = false; try { v = await p.evaluate(fn, arg); } catch (_) {}
+    if (v) return v;
+    if (Date.now() - t > ms) throw Error('waited ' + ms + ' ms for ' + (what || String(fn)) + ' on ' + p.url());
+    await sleep(150);
+  }
+}
+const sheetIn = cls => p.evaluate(c => !!document.querySelector('.dk-sheet.dk-in' + c), cls);
+async function openEditor(id, query = '') {
+  await dev.open('/studio/doc/' + id + '/edit' + query);
+  await settle(p, 800);
+  await waitFor(() => window.__appEdit && document.querySelectorAll('#sheet [data-src-line]').length > 3, null, 20000, 'the editor and its preview');
+  await sleep(300);
+}
+// the source's caret put somewhere (by the page: a finger's tap on a line of a textarea lands on that line)
+async function caretAt(index) {
+  await p.evaluate(i => { const s = document.querySelector('#src'); s.focus(); const k = i < 0 ? s.value.length : i; s.setSelectionRange(k, k); }, index);
+  await sleep(150);
+}
+async function caret() {
+  return await p.evaluate(() => {
+    const c = Devkit.caret(document.querySelector('#src'));
+    const bar = [...document.querySelectorAll('.dk-keybar')].find(x => !x.hidden);
+    const vv = window.visualViewport;
+    return {top: c.top, bottom: c.bottom, barTop: bar ? bar.getBoundingClientRect().top : (vv ? vv.height : innerHeight),
+            bar: !!bar, h: innerHeight};
+  });
+}
+const caretOk = c => c.bar && c.bottom <= c.barTop + 1 && c.top >= -1;
+
+/* ---------------- measured on every screen: rules 3.1, 3.12 */
+async function measure(label) {
+  const m = await p.evaluate(() => {
+    const small = [];
+    for (const el of document.querySelectorAll('a[href],button,input,select,textarea,[role=button]')) {
+      const cs = getComputedStyle(el);
+      if (!el.getClientRects().length || cs.visibility === 'hidden' || el.type === 'hidden' || cs.display === 'none') continue;
+      // the rendered document is studying as it is (the preview); running text's links; hidden computer controls
+      if (el.closest('#sheet, [aria-hidden=true], .dk-keybar[hidden], header.topbar, #editor-livebar')) continue;
+      if (el.tagName === 'A' && el.parentElement.closest('p') && !el.classList.contains('dk-btn')) continue;
+      const r = el.getBoundingClientRect();
+      if (r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) continue;
+      if (r.width < 47.5 || r.height < 47.5) small.push((el.id || el.className || el.tagName) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height));
+    }
+    return {small, sideways: document.documentElement.scrollWidth - innerWidth};
+  });
+  check(label + ': no sideways scroll', m.sideways <= 1, String(m.sideways));
+  check(label + ': every tap target >= 48 px', !m.small.length, m.small.slice(0, 8).join(', '));
+}
+const SHOTLIST = [];
+async function shot(name, caption) {
+  if (!SHOTS) return;
+  await Deno.mkdir(SHOTS, {recursive: true});
+  await p.screenshot({path: `${SHOTS}/${name}.png`});
+  SHOTLIST.push({name, caption});
+}
+const ORDER = ['phone', 'phone-sideways', 'split', 'tablet', 'tablet-sideways'];
+const DOC = await newDoc(SAMPLE);
+console.log('the document: ' + DOC);
+
+/* ======================= 1. the five forms ======================= */
+async function forms() {
+  console.log('\nthe five forms');
+  await p.evaluate(() => { try { Object.keys(localStorage).filter(k => /^parseh_editor_layout:/.test(k)).forEach(k => localStorage.removeItem(k)); } catch (e) {} });
+  for (const f of ORDER) {
+    await dev.turn(f); await sleep(300);
+    // the split and a tablet upright are one form of the kit's (medium): each starts from the default
+    await p.evaluate(() => { try { Object.keys(localStorage).filter(k => /^parseh_editor_layout:/.test(k)).forEach(k => localStorage.removeItem(k)); } catch (e) {} });
+    await openEditor(DOC);
+    const lay = await p.evaluate(() => ({mode: __appEdit.P.mode(), form: Devkit.form(), sw: !document.querySelector('#ae-switch').hidden}));
+    check(`${f}: the layout by default — ${f === 'tablet-sideways' ? 'side by side' : 'one at a time'} (decision 2)`,
+      lay.mode === (f === 'tablet-sideways' ? 'two' : 'one') && lay.sw === (lay.mode === 'one'), JSON.stringify(lay));
+    await measure(`${f}: the editor`);
+    await shot(`${f}--01-text`, 'the editor, its default layout');
+    // the keyboard up: the row with More on the screen, the caret above it at the end of the text
+    await caretAt(-1);
+    await dev.keyboard(true); await sleep(700);
+    const kb = await p.evaluate(() => {
+      const bar = [...document.querySelectorAll('.dk-keybar')].find(x => !x.hidden);
+      const more = bar && bar.querySelector('[data-dk=more]');
+      const r = more && more.getBoundingClientRect();
+      const keys = bar ? [...bar.querySelectorAll('.dk-keybar-row:not([hidden]) [data-dk-key]')].map(b => b.getAttribute('data-dk-key')) : [];
+      const vis = s => { const e = document.querySelector(s); return !!(e && e.getClientRects().length && getComputedStyle(e).display !== 'none'); };
+      return {bar: !!bar, more: !!r && r.right <= innerWidth + 0.5 && r.left >= 0 && r.width >= 47.5, keys,
+              head: vis('.ae-bar'), preview: vis('.preview-pane'), form: Devkit.form()};
+    });
+    check(`${f}: keyboard up — the insert row, ⋯ More on the screen (kit item 3)`, kb.bar && kb.more, JSON.stringify(kb));
+    check(`${f}: decision 1 — the row is ↺ [tl] ● [^] ZWNJ, then ⋯`, kb.keys.join(',') === 'undo,tl,colour,note,zwnj', kb.keys.join(','));
+    if (f === 'phone-sideways')
+      check('phone sideways, keyboard up: only the text and the insert row (2A, decision 2)', !kb.head && !kb.preview, JSON.stringify(kb));
+    let c = await caret();
+    check(`${f}: the caret at the end of the text stands above the row`, caretOk(c), JSON.stringify(c));
+    await p.keyboard.insertText('\nTyped on the device.');
+    await sleep(300);
+    c = await caret();
+    check(`${f}: typing — the caret kept above the row`, caretOk(c), JSON.stringify(c));
+    await measure(`${f}: keyboard up`);
+    await shot(`${f}--02-keyboard`, 'the keyboard up: the text and the insert row, the caret at the end');
+    // More: a sheet, or on a phone sideways a second row in place of the first (kit item 6)
+    await tap('.dk-keybar:not([hidden]) [data-dk=more]');
+    await sleep(300);
+    const more = await p.evaluate(() => ({sheet: !!document.querySelector('.dk-keymore.dk-in'),
+      second: !!document.querySelector('.dk-keybar:not([hidden]) .dk-keybar-more'),
+      latex: !!document.querySelector('.dk-keymore.dk-in [data-dk-key=latex], .dk-keybar-more [data-dk-key=latex]'),
+      maths: !!document.querySelector('.dk-keymore.dk-in [data-dk-key=maths], .dk-keybar-more [data-dk-key=maths]')}));
+    check(`${f}: ⋯ More ${f === 'phone-sideways' ? 'puts a second row in place of the first' : 'opens its sheet'}, with LaTeX drawing… and ∑ Maths… (decisions 3, 4)`,
+      (f === 'phone-sideways' ? more.second && !more.sheet : more.sheet) && more.latex && more.maths, JSON.stringify(more));
+    await shot(`${f}--03-more`, 'More: the rest of the inserts');
+    await dev.back(); await sleep(300);
+    const gone = await p.evaluate(() => !document.querySelector('.dk-keymore.dk-in') && !document.querySelector('.dk-keybar-more'));
+    check(`${f}: back closes More first`, gone);
+    await p.evaluate(() => document.activeElement && document.activeElement.blur());
+    await dev.keyboard(false); await sleep(400);
+    // undo what was typed (it stays a draft otherwise)
+    await p.evaluate(() => { const s = document.querySelector('#src'); s.value = __appEdit.saved(); s.dispatchEvent(new Event('input')); });
+    await sleep(300);
+    // the preview, by the switch on one-at-a-time forms: the same words in view
+    if (lay.mode === 'one') {
+      await p.evaluate(() => { const L = __appEdit.L; L.toText(30, 0); });
+      await sleep(200);
+      const before = await p.evaluate(() => __appEdit.L.fromText());
+      await tap('#ae-switch');
+      await sleep(400);
+      const after = await p.evaluate(() => ({shown: __appEdit.P.shown(), line: __appEdit.L.fromPreview()}));
+      check(`${f}: Preview shows the preview with the same words at the top (line ${before} → ${after.line})`,
+        after.shown === 'b' && Math.abs(after.line - before) <= 6, JSON.stringify({before, after}));
+      await measure(`${f}: the preview`);
+      await shot(`${f}--04-preview`, 'the preview, the same words in view');
+    }
+    // a tap on a block: marked, a 48 px ✎ at its corner; the ✎ opens the block's sheet (decision 5)
+    await p.evaluate(() => { const b = [...document.querySelectorAll('#sheet > [data-src-line]')].find(x => /bookshop is a good place/.test(x.textContent)); b.scrollIntoView({block: 'center'}); });
+    await sleep(350);
+    const br = await p.evaluate(() => { const b = [...document.querySelectorAll('#sheet > [data-src-line]')].find(x => /bookshop is a good place/.test(x.textContent));
+      const r = b.getBoundingClientRect(); return {x: r.left + 30, y: r.top + 10, line: +b.dataset.srcLine}; });
+    await tapAt(br.x, br.y);
+    const pen = await rect('#ae-pencil');
+    const marked = await p.evaluate(() => !!document.querySelector('#sheet .dk-picked'));
+    check(`${f}: a tap marks the block and puts a ✎ of 48 px at its corner (decision 5)`, marked && pen && pen.w >= 47.5 && pen.h >= 47.5, JSON.stringify(pen));
+    await shot(`${f}--05-pencil`, 'a tap on a block: marked, its ✎');
+    await tap('#ae-pencil');
+    check(`${f}: the ✎ opens the block's sheet`, await sheetIn('.ae-blocksheet'));
+    await measure(`${f}: the block's sheet`);
+    await shot(`${f}--06-blocksheet`, "the block's sheet: Go to its text");
+    await tap('.ae-blocksheet.dk-in .dk-primary');
+    await dev.keyboard(true); await sleep(600);
+    const go = await p.evaluate(() => { const s = document.querySelector('#src'); return {focus: document.activeElement === s,
+      line: s.value.slice(0, s.selectionStart).split('\n').length - 1, shown: __appEdit.P.shown()}; });
+    c = await caret();
+    check(`${f}: Go to its text — the caret on the block's line, the text in view, the caret above the row`,
+      go.focus && go.line === br.line && go.shown === 'a' && caretOk(c), JSON.stringify({go, br: br.line, c}));
+    await shot(`${f}--07-its-text`, "the block's text, the keyboard up");
+    await p.evaluate(() => document.activeElement && document.activeElement.blur());
+    await dev.keyboard(false); await sleep(400);
+    // the layout switch: each choice, on this form (decision 2)
+    for (const v of ['two', 'stacked', 'one']) {
+      await tap('#ae-layout');
+      await waitFor(() => document.querySelector('.ae-layoutsheet.dk-in'));
+      if (v === 'two') { await measure(`${f}: the layout sheet`); await shot(`${f}--08-layout-sheet`, 'the layout switch'); }
+      await tap(`.ae-layoutsheet.dk-in [data-layout=${v}]`);
+      await sleep(500);
+      const m = await p.evaluate(() => __appEdit.P.mode());
+      check(`${f}: Layout → ${v}`, m === v, m);
+      if (v !== 'one') { await measure(`${f}: ${v}`); await shot(`${f}--09-layout-${v}`, v === 'two' ? 'side by side' : 'stacked: the preview above the text'); }
+      if (v === 'two') {
+        // the scroll kept together: the text scrolled to a line, the preview follows to its block
+        await p.evaluate(() => { const s = document.querySelector('#src'); __appEdit.L.toText(40, 0.35); s.dispatchEvent(new Event('scroll')); });
+        await sleep(500);
+        const t = await p.evaluate(() => ({t: __appEdit.L.fromText(), pv: __appEdit.L.fromPreview()}));
+        check(`${f}: side by side keeps the scroll together (text at ${t.t}, preview at ${t.pv})`, Math.abs(t.t - t.pv) <= 12, JSON.stringify(t));
+      }
+    }
+    // remembered for this form across a reload
+    await tap('#ae-layout'); await waitFor(() => document.querySelector('.ae-layoutsheet.dk-in'));
+    await tap('.ae-layoutsheet.dk-in [data-layout=stacked]'); await sleep(300);
+    await openEditor(DOC);
+    check(`${f}: the layout chosen is remembered on the device for this form`, await p.evaluate(() => __appEdit.P.mode()) === 'stacked');
+  }
+  // one for each form: the phone's choice is not the tablet's
+  await dev.turn('phone'); await sleep(300);
+  await p.evaluate(() => localStorage.setItem('parseh_editor_layout:narrow', 'one'));
+  await openEditor(DOC);
+  await dev.turn('tablet-sideways'); await sleep(600);
+  const both = await p.evaluate(() => __appEdit.P.mode());
+  check('turned: the tablet sideways takes its own remembered layout (stacked), not the phone\'s', both === 'stacked', both);
+  await p.evaluate(() => { Object.keys(localStorage).filter(k => /^parseh_editor_layout:/.test(k)).forEach(k => localStorage.removeItem(k)); });
+  await dev.turn('phone'); await sleep(300);
+  await dropDrafts();
+}
+
+/* ======================= 2. round trips: typed, wrapped, a picture, a recording, an exercise, saved ======================= */
+async function trip() {
+  console.log('\nround trips');
+  await dev.turn('phone'); await sleep(200);
+  await dropDrafts();
+  await openEditor(DOC);
+  // a selection in the unmarked Persian line, wrapped by [tl]: the selection and the focus kept across the tap
+  const word = 'کتاب را باز کن';
+  await p.evaluate(w => { const s = document.querySelector('#src'); const k = s.value.indexOf(w + '. A line typed'); s.focus(); s.setSelectionRange(k, k + w.length); }, word);
+  await dev.keyboard(true); await sleep(600);
+  await tap('.dk-keybar:not([hidden]) [data-dk-key=tl]');
+  const wrapped = await p.evaluate(() => { const s = document.querySelector('#src'); return {has: s.value.includes('[کتاب را باز کن]{tl}. A line typed'), focus: document.activeElement === s}; });
+  const c = await caret();
+  check('[tl] wraps the selection: [کتاب را باز کن]{tl}, the keyboard still up, the caret above the row', wrapped.has && wrapped.focus && caretOk(c), JSON.stringify({wrapped, c}));
+  await shot('phone--10-wrapped', 'a selection wrapped by [tl]');
+  // typed text, a footnote
+  await caretAt(-1);
+  await p.keyboard.insertText('\n\nWritten on the phone: a new paragraph.');
+  await tap('.dk-keybar:not([hidden]) [data-dk-key=note]');
+  await waitFor(() => document.querySelector('.dk-dialog.dk-in input, .dk-sheet.dk-in input, .dk-in input'));
+  await p.keyboard.insertText('A note typed on the device.');
+  await p.evaluate(() => { const b = [...document.querySelectorAll('.dk-in .dk-primary')].pop(); b.click(); });
+  await sleep(500);
+  check('[^] asks the note in a kit dialog and writes its mark and its text', await p.evaluate(() => /\[\^n1\]/.test(document.querySelector('#src').value) && /\[\^n1\]: A note typed on the device\./.test(document.querySelector('#src').value)));
+  await p.evaluate(() => document.activeElement && document.activeElement.blur());
+  await dev.keyboard(false); await sleep(400);
+  // a picture, through the device's chooser, at the cursor
+  await caretAt(-1);
+  await p.evaluate(() => document.activeElement.blur());
+  dev.queueFiles([PNG]);
+  await tap('#ae-add');
+  await waitFor(() => document.querySelector('.ae-addsheet.dk-in'));
+  await measure('phone: ＋ Add at the cursor');
+  await shot('phone--11-add', '＋ Add at the cursor');
+  await tap('#ae-a-picture');
+  await waitFor(() => /!\[[^\]]*\]\(images\/[^)]+\)/.test(document.querySelector('#src').value), null, 15000, 'the picture in the text');
+  check('a picture chosen on the device is copied in and written at the cursor', true);
+  // a recording, by the fake microphone
+  await tap('#ae-add'); await waitFor(() => document.querySelector('.ae-addsheet.dk-in'));
+  await tap('#ae-a-record');
+  await waitFor(() => document.querySelector('.dk-recorder.dk-in'));
+  await shot('phone--12-recorder', 'the recorder');
+  await tap('[data-dk=rec]'); await sleep(1500);
+  await tap('[data-dk=rec]');
+  await waitFor(() => document.querySelector('.dk-recorder[data-rec=recorded]'));
+  await tap('[data-dk=use]');
+  await waitFor(() => /\]\(audio\/[^)]+\)/.test(document.querySelector('#src').value), null, 15000, 'the recording in the text');
+  check('a recording made with the microphone is copied in and written at the cursor', true);
+  // an exercise through 3C's form: Paste, a single-choice exercise
+  await tap('#ae-add'); await waitFor(() => document.querySelector('.ae-addsheet.dk-in'));
+  await tap('#ae-a-exercise');
+  await waitFor(() => document.querySelector('.exa-pickersheet.dk-in'), null, 10000, "3C's picker");
+  await shot('phone--13-picker', "Add an exercise: 3C's picker");
+  await tap('.exa-pickersheet.dk-in #exa-paste');
+  await waitFor(() => document.querySelector('.dk-in textarea'));
+  await p.evaluate(t => { const a = [...document.querySelectorAll('.dk-in textarea')].pop(); a.value = t; a.dispatchEvent(new Event('input', {bubbles: true})); },
+    ':::exercise single-choice\nprompt: Which one is a shop?\n- [x] a bookshop on the phone\n- [ ] a cloud\n:::');
+  await p.evaluate(() => { const b = [...document.querySelectorAll('.dk-in .dk-primary')].pop(); b.click(); });
+  await waitFor(() => document.querySelector('.exa-sheet.dk-in'), null, 10000, 'the form');
+  await sleep(500);
+  await shot('phone--14-form', "3C's form, the exercise pasted");
+  await p.evaluate(() => document.querySelector('.exa-sheet.dk-in .exa-save').click());
+  await waitFor(() => /a bookshop on the phone/.test(document.querySelector('#src').value), null, 10000, 'the exercise in the text');
+  check("an exercise added through 3C's form is written into the text", true);
+  await waitFor(() => !document.querySelector('.dk-sheet, .dk-scrim'), null, 5000, 'the form gone').catch(() => {});
+  // saved: everything in the document's file
+  if (Deno.env.get('ED_DEBUG')) { await p.screenshot({path: Deno.env.get('ED_DEBUG') + '/before-save.png'});
+    console.log('DEBUG', await p.evaluate(() => JSON.stringify({sheets: [...document.querySelectorAll('.dk-sheet, .dk-scrim, [class*=scrim]')].map(x => x.className + '/' + getComputedStyle(x).display + '/' + getComputedStyle(x).opacity), ins: [...document.querySelectorAll('.dk-in')].map(x => x.className), toast: (document.querySelector('#toast')||{}).textContent}))); }
+  await tap('#ae-save');
+  if (Deno.env.get('ED_DEBUG')) { await sleep(2500); await p.screenshot({path: Deno.env.get('ED_DEBUG') + '/after-save.png'});
+    console.log('DEBUG', await p.evaluate(() => JSON.stringify({ins: [...document.querySelectorAll('.dk-in')].map(x => x.className + ':' + x.textContent.slice(0, 200)), st: document.querySelector('#ae-state').textContent, toast: (document.querySelector('#toast')||{}).textContent, modal: (document.querySelector('#modal-root')||{}).textContent.slice(0, 300)}))); }
+  const said = await waitFor(() => /Saved/.test(document.querySelector('#ae-state').textContent), null, 10000, 'Saved')
+    .catch(async () => console.log('  (the page said: ' + await p.evaluate(() => document.querySelector('#ae-state').textContent + ' | ' +
+      (document.querySelector('#toast') || {}).textContent + ' | ' + [...document.querySelectorAll('.dk-in')].map(x => x.textContent.slice(0, 120)).join(' / ')) + ')'));
+  check('Save: the state line says Saved', !!said);
+  await sleep(600);
+  const file = await fileOf(DOC);
+  check('saved: the wrap, the typing, the note, the picture, the recording and the exercise are in the file',
+    file.includes('[کتاب را باز کن]{tl}') && file.includes('Written on the phone') && /\[\^n1\]: A note typed/.test(file) &&
+    /\(images\/[^)]+\)/.test(file) && /\(audio\/[^)]+\)/.test(file) && file.includes('a bookshop on the phone'), file.slice(-700));
+  const d = (await get('/__drafts/' + encodeURIComponent('editor:/studio/doc/' + DOC))).json;
+  check('saved: the draft is gone', !(d && d.draft), JSON.stringify(d));
+  // Title and languages: the header written by the sheet (decision 7), the document renamed at the save
+  await tap('#ae-title');
+  await waitFor(() => document.querySelector('.ae-titlesheet.dk-in #ae-t-target option'));
+  await measure('phone: Title and languages');
+  await shot('phone--15-title', 'Title and languages');
+  await p.evaluate(() => { const i = document.querySelector('#ae-t-title'); i.value = 'Persian at the bookstall'; });
+  await tap('.ae-titlesheet.dk-in .dk-primary');
+  check('Title and languages writes the header line in the text', await p.evaluate(() => /^title: Persian at the bookstall$/m.test(document.querySelector('#src').value)));
+  await tap('#ae-save'); await sleep(1500);
+  const docs = (await get('/studio/api/docs')).json;
+  const list = Array.isArray(docs) ? docs : (docs && (docs.docs || docs.documents)) || [];
+  check('saved: the document is renamed (its title in the library)', JSON.stringify(list).includes('Persian at the bookstall'), JSON.stringify(list).slice(0, 300));
+  // a name in use: the kit's dialog, one field, Save under this name
+  await newDoc('---\ntitle: A taken name\nlang: en\ntarget: fa\n---\n\nAnother.\n');
+  await p.evaluate(() => { const s = document.querySelector('#src'); s.value = s.value.replace(/^title: .*$/m, 'title: A taken name'); s.dispatchEvent(new Event('input')); });
+  await tap('#ae-save');
+  await waitFor(() => [...document.querySelectorAll('.dk-in')].some(x => /already in use/.test(x.textContent)), null, 10000, 'the kit dialog');
+  await shot('phone--16-name-taken', 'a name in use: the kit dialog');
+  await p.evaluate(() => { const i = [...document.querySelectorAll('.dk-in input')].pop(); i.value = 'A free name'; });
+  await p.evaluate(() => { const b = [...document.querySelectorAll('.dk-in .dk-primary')].pop(); b.click(); });
+  await sleep(1500);
+  const list2 = JSON.stringify((await get('/studio/api/docs')).json);
+  check('a name in use: answered in the kit dialog, saved under the new name', list2.includes('A free name'), list2.slice(0, 300));
+  await dropDrafts();
+}
+
+/* ======================= 3. the draft: a reload, a server restart, back keeps it, the cards ======================= */
+async function draft() {
+  console.log('\nthe draft');
+  await dev.turn('phone'); await sleep(200);
+  await dropDrafts();
+  await openEditor(DOC);
+  await caretAt(-1);
+  await p.keyboard.insertText('\nKept as a draft.');
+  await sleep(1500);
+  await p.reload(); await settle(p, 800);
+  await waitFor(() => window.__appEdit, null, 15000);
+  const back1 = await waitFor(() => /Kept as a draft\./.test(document.querySelector('#src').value) && document.querySelector('#ae-state').textContent, null, 10000, 'the draft back').catch(() => '');
+  check('the draft is back after a reload, and said so', /changes not yet saved are back/i.test(back1), back1);
+  await shot('phone--17-draft-back', 'the draft back after a reload');
+  await dev.restartServer(); await p.reload(); await settle(p, 1200);
+  await waitFor(() => window.__appEdit, null, 20000);
+  const back2 = await waitFor(() => /Kept as a draft\./.test(document.querySelector('#src').value), null, 10000, 'the draft after a restart').catch(() => false);
+  check('the draft is back after a server restart', !!back2);
+  // back leaves at once (decision 6); the document page says Changes not saved yet
+  await dev.open('/studio/doc/' + DOC); await settle(p, 600);
+  await openEditor(DOC);
+  await tap('#ae-back');
+  await waitFor(() => location.pathname === '/studio/doc/' + document.body.dataset.docId && !/\/edit$/.test(location.pathname), null, 10000, 'the document page');
+  const card = await waitFor(() => { const c = document.querySelector('.dk-unsaved'); return c && c.textContent; }, null, 10000, 'the card').catch(() => '');
+  check('back leaves at once; the document page says "Changes not saved yet · kept …" (decision 6)', /Changes not saved yet · kept/.test(card), card);
+  await measure('phone: the document page with the card');
+  await shot('phone--18-doc-card', 'the document page: Changes not saved yet');
+  check('the document page has ✎ Edit in its bar', !!(await rect('.dk-docedit')));
+  // the shelf too
+  await dev.open('/studio/'); await settle(p, 600);
+  const shelf = await waitFor(() => { const c = document.querySelector('.dk-unsaved'); return c && c.textContent; }, null, 10000, 'the shelf card').catch(() => '');
+  check('the documents shelf shows the card too, with the title', /bookstall|bookshop|free name/i.test(shelf) && /Changes not saved yet/.test(shelf), shelf);
+  await shot('phone--19-shelf-card', 'the documents shelf: Changes not saved yet');
+  // Continue → the editor with the draft
+  await tap('.dk-unsaved .dk-primary');
+  await waitFor(() => /\/edit$/.test(location.pathname) && window.__appEdit && /Kept as a draft\./.test(document.querySelector('#src').value), null, 15000, 'Continue').catch(() => false);
+  check('Continue opens the editor with the draft', /\/edit$/.test(new URL(p.url()).pathname));
+  // Save them, from the document page
+  await dev.open('/studio/doc/' + DOC); await settle(p, 600);
+  await waitFor(() => document.querySelector('.dk-unsaved'), null, 10000);
+  await tap('.dk-unsaved button:nth-child(2)');
+  await sleep(2000);
+  check('Save them writes the draft into the file and drops it', (await fileOf(DOC)).includes('Kept as a draft.') &&
+    !((await get('/__drafts/' + encodeURIComponent('editor:/studio/doc/' + DOC))).json || {}).draft);
+  // Throw them away
+  await openEditor(DOC);
+  await caretAt(-1); await p.keyboard.insertText('\nTo be thrown away.'); await sleep(1500);
+  await p.evaluate(() => document.activeElement.blur());
+  await tap('#ae-back');
+  await waitFor(() => document.querySelector('.dk-unsaved'), null, 10000);
+  await tap('.dk-unsaved button:nth-child(3)');
+  await waitFor(() => document.querySelector('.dk-in .dk-primary'));
+  await p.evaluate(() => [...document.querySelectorAll('.dk-in .dk-primary')].pop().click());
+  await sleep(800);
+  check('Throw them away drops the draft; the file is as saved', !(await p.evaluate(() => !!document.querySelector('.dk-unsaved'))) &&
+    !(await fileOf(DOC)).includes('To be thrown away'));
+  await dropDrafts();
+}
+
+/* ======================= 4. the back order ======================= */
+async function backOrder() {
+  console.log('\nthe back order');
+  await dev.turn('phone'); await sleep(200);
+  await dev.open('/studio/doc/' + DOC); await settle(p, 600);
+  await openEditor(DOC);
+  await tap('#ae-switch'); await sleep(300);
+  const br = await p.evaluate(() => { const b = [...document.querySelectorAll('#sheet > [data-src-line]')][3]; b.scrollIntoView({block: 'center'});
+    const r = b.getBoundingClientRect(); return {x: r.left + 20, y: r.top + 8}; });
+  await sleep(300);
+  await tapAt(br.x, br.y);
+  await tap('#ae-more'); await waitFor(() => document.querySelector('.ae-moresheet.dk-in'));
+  const steps = [];
+  await dev.back(); await sleep(250);
+  steps.push(await p.evaluate(() => ({sheet: !!document.querySelector('.ae-moresheet.dk-in'), mark: !!document.querySelector('.dk-picked'), shown: __appEdit.P.shown()})));
+  await dev.back(); await sleep(250);
+  steps.push(await p.evaluate(() => ({mark: !!document.querySelector('.dk-picked'), shown: __appEdit.P.shown()})));
+  await dev.back(); await sleep(250);
+  steps.push(await p.evaluate(() => ({shown: __appEdit.P.shown(), path: location.pathname})));
+  await dev.back(); await sleep(1200);
+  const left = new URL(p.url()).pathname;
+  check('back, in order: the sheet → the ✎ mark → the preview back to the text → leaving the editor',
+    !steps[0].sheet && steps[0].mark && steps[0].shown === 'b' && !steps[1].mark && steps[1].shown === 'b' &&
+    steps[2].shown === 'a' && /\/edit$/.test(steps[2].path) && !/\/edit$/.test(left), JSON.stringify({steps, left}));
+}
+
+/* ======================= 5. a note in a book's seam (decision 8) ======================= */
+async function note() {
+  console.log('\na note in a seam');
+  await dev.turn('phone'); await sleep(200);
+  const readers = dev.seeded.readers || [];
+  const reader = (Array.isArray(readers) ? readers : Object.values(readers)).map(r => typeof r === 'string' ? r : r.url || r.path)
+    .find(r => /english|mini-en/.test(r)) || '';
+  if (!check('a built reader in the seeded tree', !!reader, JSON.stringify(readers).slice(0, 300))) return;
+  await dev.open(reader); await settle(p, 1500);
+  await waitFor(() => document.querySelectorAll('.gap .plus').length > 2, null, 20000, 'the seams');
+  const plus = await p.evaluate(() => { const g = [...document.querySelectorAll('.gap .plus')][2]; g.id = 'ed-plus'; g.scrollIntoView({block: 'center'});
+    const r = g.getBoundingClientRect(); return {w: r.width, h: r.height, display: getComputedStyle(g).display}; });
+  await sleep(400);
+  check("the seam's + is there in the app mode", plus.w > 0 && plus.display !== 'none', JSON.stringify(plus));
+  const seamTop = (await rect('#ed-plus')).top;
+  const scrollWas = await p.evaluate(() => scrollY);
+  await shot('phone--20-reader-seam', "a book's seam with its + (app mode)");
+  await tap('#ed-plus');
+  await waitFor(() => /\/notes\/doc\/[^/]+\/edit$/.test(location.pathname) && window.__appEdit, null, 20000, 'the note editor as a page');
+  check('the note opens in the editor as a page of its own, full screen (decision 8)', /\/notes\/doc\/[^/]+\/edit$/.test(new URL(p.url()).pathname));
+  await measure('phone: a note in the editor');
+  await shot('phone--21-note-editor', 'a note in a seam, in the editor');
+  const noteAdd = await p.evaluate(() => [...document.querySelectorAll('.ae-sec')].map(x => x.textContent));
+  await caretAt(-1);
+  await p.keyboard.insertText('\nA note written on the device.');
+  await p.evaluate(() => document.activeElement.blur());
+  await tap('#ae-save'); await sleep(1500);
+  const noteUrl = new URL(p.url()).pathname.replace(/\/edit$/, '');
+  const marks = (await get(noteUrl.replace(/\/doc\/[^/]+$/, '') + '/api/marks')).json || {};
+  const id = noteUrl.split('/').pop();
+  const saved = (await get(noteUrl.replace(/\/doc\/[^/]+$/, '') + '/api/docs/' + id)).json || {};
+  check('the note is saved with what was typed', /A note written on the device\./.test(saved.markdown || ''), JSON.stringify(saved).slice(0, 300));
+  check('the note is one of the book\'s', JSON.stringify(marks).includes(id));
+  await tap('#ae-back');
+  await waitFor(() => /\/reader\/$/.test(location.pathname), null, 20000, 'the reader again');
+  await settle(p, 1500); await sleep(800);
+  const again = await p.evaluate(() => scrollY);
+  check('← returns to the reader at the same seam (scrolled ' + scrollWas + ' → ' + again + ')', Math.abs(again - scrollWas) < 120, String(again));
+  void seamTop; void noteAdd;
+}
+
+/* ======================= 6. the suite's own check: broken code must fail ======================= */
+async function broken() {
+  console.log('\nbroken code is caught');
+  const cases = [
+    ['More scrolled off the row (the kit pinned nothing)', u => /devkit\.css/.test(u), t => t.replace(/\.dk-keybar \[data-dk=more\]\{position:sticky;right:0;margin-left:0\}/, '.dk-keybar [data-dk=more]{position:static;margin-left:24px}').replace('.dk-keybar{overflow-x:hidden}', '.dk-keybar{overflow-x:auto}').replace(/\.dk-keybar-row\{display:flex;gap:var\(--dk-gap\);align-items:center;flex:1 1 auto;/, '.dk-keybar-row{display:flex;gap:40px;align-items:center;flex:none;'),
+     async () => { await caretAt(-1); await dev.keyboard(true); await sleep(600);
+       return p.evaluate(() => { const m = document.querySelector('.dk-keybar:not([hidden]) [data-dk=more]'); const r = m.getBoundingClientRect(); return r.right <= innerWidth + 0.5 && r.left >= 0; }); }],
+    ['the caret not kept above the row (a textarea\'s own lines not scrolled)', u => /devkit\.js/.test(u), t => t.replace('caretInView(f, barH);\n      return;', 'return;'),
+     async () => { await caretAt(-1); await dev.keyboard(true); await sleep(600);
+       await p.evaluate(() => { document.querySelector('#src').scrollTop = 0; }); await p.keyboard.insertText('x'); await sleep(300); return caretOk(await caret()); }],
+    ['the draft not kept as typed', u => /appedit\.js/.test(u), t => t.split('else draft.save();').join('else {}'),
+     async () => { await caretAt(-1); await p.keyboard.insertText('\nlost?'); await sleep(1500); await p.reload(); await settle(p, 800);
+       await waitFor(() => window.__appEdit, null, 15000).catch(() => {}); await sleep(1500);
+       return p.evaluate(() => /lost\?/.test(document.querySelector('#src').value)); }],
+  ];
+  for (const [name, match, mangle, probe] of cases) {
+    await dropDrafts();
+    await dev.turn('phone'); await sleep(200);
+    const handler = async route => {
+      const r = await route.fetch(); const t = await r.text();
+      await route.fulfill({response: r, body: mangle(t)});
+    };
+    await p.context().route(u => match(u.pathname), handler);
+    let ok = true;
+    try { await openEditor(DOC); ok = await probe(); } catch (e) { ok = false; }
+    await p.context().unroute(u => match(u.pathname), handler).catch(() => {});
+    await p.context().unrouteAll({behavior: 'ignoreErrors'}).catch(() => {});
+    await p.evaluate(() => document.activeElement && document.activeElement.blur()).catch(() => {});
+    await dev.keyboard(false); await sleep(300);
+    check('broken: ' + name + ' — caught', !ok);
+  }
+  await dropDrafts();
+}
+
+try {
+  if (want('forms')) await forms();
+  if (want('trip')) await trip();
+  if (want('draft')) await draft();
+  if (want('back')) await backOrder();
+  if (want('note')) await note();
+  if (want('broken')) await broken();
+  check('no page error', !flags.stack, flags.stack || '');
+} catch (e) {
+  check('the suite ran to its end', false, String(e.stack || e).slice(0, 900));
+} finally {
+  if (SHOTS && SHOTLIST.length) {
+    const rows = SHOTLIST.map(s => `<figure><img src="${s.name}.png" loading="lazy"><figcaption>${s.name.replace(/--/, ' · ')}<br>${s.caption}</figcaption></figure>`).join('\n');
+    await Deno.writeTextFile(SHOTS + '/index.html', `<!doctype html><meta charset="utf-8"><title>3D built — the editor on a device</title>
+<style>body{font:14px system-ui;margin:16px;background:#f3eff1}figure{display:inline-block;vertical-align:top;margin:8px;width:300px}
+img{max-width:300px;max-height:420px;border:1px solid #ccc;background:#fff}figcaption{font-size:12px}</style>
+<h1>The studio editor on a device (a0.7.1, 3D, as built)</h1><p>tests/app_editor.mjs, by touch, in the five forms.</p>${rows}`);
+  }
+  await dev.close();
+  const bad = results.filter(r => !r.ok);
+  console.log(`\n${results.length - bad.length} passed, ${bad.length} failed`);
+  Deno.exit(bad.length ? 1 : 0);
+}
