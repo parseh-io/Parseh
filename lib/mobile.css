@@ -412,7 +412,7 @@ html.m-reader[data-mode=mobile] #barsback{min-height:44px;min-width:56px;font-si
    (lib/narrctl.js, which builds it), and every rule below written from left
    and right rather than from start and end. */
 html:is(.m-reader,.m-player)[data-mode=mobile] .nc-dock{position:fixed;z-index:60;left:0;right:0;
-  bottom:calc(10px + env(safe-area-inset-bottom));display:flex;align-items:flex-end;
+  bottom:calc(10px + max(env(safe-area-inset-bottom,0px),var(--app-inset-bottom,0px)));display:flex;align-items:flex-end;
   justify-content:space-between;padding:0 12px;pointer-events:none;direction:ltr;
   transition:opacity .35s ease}
 html:is(.m-reader,.m-player)[data-mode=mobile] .nc-dock > *{pointer-events:auto}
@@ -443,9 +443,11 @@ html:is(.m-reader,.m-player)[data-mode=mobile] .nc-dock .nc-play{font-size:19px;
   border-color:var(--accentlt)}
 html:is(.m-reader,.m-player)[data-mode=mobile] .nc-dock .nc-chip{min-height:36px;font-size:14px;
   box-shadow:0 2px 10px rgba(0,0,0,.14)}
+/* in the app mode every target is 48 px, the speed chip too (docs/app-ui.md decision 7; tests/app_rules.mjs) */
+html:is(.m-reader,.m-player)[data-app][data-mode=mobile] .nc-dock .nc-chip{min-height:48px;min-width:48px}
 /* the last line of a book is not read through the dock */
 html.m-reader[data-mode=mobile] body:not(.noaudio){
-  padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  padding-bottom:calc(84px + max(env(safe-area-inset-bottom,0px),var(--app-inset-bottom,0px)))}
 
 /* THE PAGE'S WRITING DOORS, SHUT.  The pencil over a chunk and the gloss
    cloud's edit and card buttons; the plus that writes a note into a seam,
@@ -518,7 +520,7 @@ html:is(.m-reader,.m-player)[data-mode=mobile] body:has(.m-dback) :is(.pf-bar,.k
 html:is(.m-reader,.m-player)[data-mode=mobile] .m-dsheet{position:relative;box-sizing:border-box;
   width:min(560px,100%);max-height:86vh;max-height:86dvh;display:flex;flex-direction:column;
   background:var(--card);color:var(--ink);border-radius:16px 16px 0 0;
-  box-shadow:0 -6px 28px rgba(0,0,0,.22);padding-bottom:env(safe-area-inset-bottom);
+  box-shadow:0 -6px 28px rgba(0,0,0,.22);padding-bottom:max(env(safe-area-inset-bottom,0px),var(--app-inset-bottom,0px));
   font-size:15px;line-height:1.5;font-style:normal;font-weight:400;letter-spacing:normal;
   outline:none;transition:transform .16s ease-out}
 html:is(.m-reader,.m-player)[data-mode=mobile] .m-dsheet.m-dsdrag{transition:none}
@@ -692,6 +694,11 @@ html.m-player[data-mode=mobile] header a.home:not(.glyph){order:2}
 html.m-player[data-mode=mobile] header .ttl{order:3;flex:1 1 0;min-width:0;font-size:14px;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 html.m-player[data-mode=mobile] header .ttl .lat{display:none}
+/* the app mode, Android's font scale and the zoom at once (3.12): the title is never squeezed to a sliver and cut;
+   it takes a line of its own if it must, and wraps */
+html.m-player[data-app][data-mode=mobile] header .ttl{min-width:min(8em,100%)}
+html.m-player[data-app][data-mode=mobile] header .ttl .fa-ttl{white-space:normal;overflow:visible;text-overflow:clip;
+  max-width:none;overflow-wrap:anywhere;line-height:1.3}
 @media (max-width:340px){html.m-player[data-mode=mobile] header .ttl{display:none}}
 html.m-player[data-mode=mobile] header #typo{order:4}
 html.m-player[data-mode=mobile] header .m-vfull{order:4}
@@ -752,7 +759,7 @@ html.m-player[data-mode=mobile] header.m-more{max-height:100vh;max-height:100dvh
 /* the page's long explanation of the mouse's gestures is not for a phone:
    the held finger's menu says what a finger can do (lib/wordtouch.js) */
 html.m-player[data-mode=mobile] main > .hint{display:none!important}
-html.m-player[data-mode=mobile] main{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+html.m-player[data-mode=mobile] main{padding-bottom:calc(84px + max(env(safe-area-inset-bottom,0px),var(--app-inset-bottom,0px)))}
 /* the transcript at a size to read, its captions a finger's targets */
 html.m-player[data-mode=mobile] #segs .seg{padding:10px 8px}
 /* THE GLOSSES BELOW THE LINE (the gear's «Glosses below the line», youtube/lib/style.css draws them) on a phone:
@@ -819,7 +826,7 @@ html.m-player.m-vfullon[data-kind=audio][data-mode=mobile] body #vid{width:min(9
     transform:translate(-50%,-50%);width:4px;height:30px;
     background:radial-gradient(circle,var(--dim) 1.6px,transparent 2.1px) 50% 0 / 4px 10px repeat-y}
   html.m-player[data-mode=mobile] body.sbs main{margin-left:var(--sidew,46%);max-width:none;
-    padding:10px 14px calc(84px + env(safe-area-inset-bottom))}
+    padding:10px 14px calc(84px + max(env(safe-area-inset-bottom,0px),var(--app-inset-bottom,0px)))}
   html.m-player[data-mode=mobile] body.sbs main #segs{max-width:none}
 }
 /* THE WHOLE SCREEN, sideways: the video fills it and the line being said lies
@@ -853,7 +860,7 @@ html.m-player.m-vfullon[data-mode=mobile] body #grip{display:none}
 /* the way out, in the corner the dock does not own; it fades with the dock
    and is whole again at the first touch (lib/narrctl.js keeps the clock) */
 html.m-player[data-mode=mobile] .m-vout{position:absolute;z-index:6;
-  top:calc(10px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));
+  top:calc(10px + max(env(safe-area-inset-top,0px),var(--app-inset-top,0px)));right:calc(10px + max(env(safe-area-inset-right,0px),var(--app-inset-right,0px)));
   min-width:48px;min-height:48px;font-size:19px;line-height:1;border-radius:12px;
   background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.4);color:#fff;
   -webkit-tap-highlight-color:transparent;display:inline-flex;align-items:center;
@@ -863,7 +870,7 @@ html.m-player[data-mode=mobile] .m-vout.nc-idle{opacity:.33}
    button, drawn as what it shows -- three bars, the middle one bright, the
    two beside it faint while they are off and nearly white while they show */
 html.m-player[data-mode=mobile] .m-vctx{position:absolute;z-index:6;
-  top:calc(10px + env(safe-area-inset-top));right:calc(66px + env(safe-area-inset-right));
+  top:calc(10px + max(env(safe-area-inset-top,0px),var(--app-inset-top,0px)));right:calc(66px + max(env(safe-area-inset-right,0px),var(--app-inset-right,0px)));
   width:82px;min-width:48px;min-height:48px;padding:0 4px;border-radius:12px;
   background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.4);color:#fff;
   -webkit-tap-highlight-color:transparent;display:inline-flex;flex-direction:column;
@@ -876,7 +883,7 @@ html.m-player[data-mode=mobile] .m-vctx[aria-pressed=true]{background:rgba(255,2
 /* and beside that, the size of the subtitles: Aa, the header's own word for
    the text size, opening the same panel over the picture */
 html.m-player[data-mode=mobile] .m-vtxt{position:absolute;z-index:6;
-  top:calc(10px + env(safe-area-inset-top));right:calc(156px + env(safe-area-inset-right));
+  top:calc(10px + max(env(safe-area-inset-top,0px),var(--app-inset-top,0px)));right:calc(156px + max(env(safe-area-inset-right,0px),var(--app-inset-right,0px)));
   min-width:48px;min-height:48px;padding:0;border-radius:12px;font-size:17px;line-height:1;
   background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.4);color:#fff;
   -webkit-tap-highlight-color:transparent;display:inline-flex;align-items:center;
@@ -908,7 +915,7 @@ html:is(.m-reader,.m-player)[data-mode=mobile] .parseh-typo button{min-width:40p
    screen, so the line keeps to the middle and clear of both columns: 56px of
    button, the pair of them on the right, and the dock's own padding. */
 html.m-player[data-mode=mobile] .m-subs{position:absolute;left:0;right:0;
-  bottom:calc(12px + env(safe-area-inset-bottom));z-index:5;display:flex;justify-content:center;
+  bottom:calc(12px + max(env(safe-area-inset-bottom,0px),var(--app-inset-bottom,0px)));z-index:5;display:flex;justify-content:center;
   padding:0 152px;pointer-events:none}
 html.m-player[data-mode=mobile] .m-subs .m-subline{pointer-events:auto;max-width:min(900px,94vw);
   padding:10px 14px;border-radius:12px;background:rgba(0,0,0,.62);color:#fff;
@@ -921,7 +928,7 @@ html.m-player[data-mode=mobile] .m-subs .m-subline{pointer-events:auto;max-width
    the video's own framing.  A long line at a large size scrolls in its own
    box, under the corner's buttons, as the three lines around it do */
 html.m-player[data-mode=mobile] .m-subs > .m-subline{max-height:calc(100vh - 88px);
-  max-height:calc(100dvh - 88px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  max-height:calc(100dvh - 88px - max(env(safe-area-inset-top,0px),var(--app-inset-top,0px)) - max(env(safe-area-inset-bottom,0px),var(--app-inset-bottom,0px)));
   overflow-y:auto;overscroll-behavior:contain}
 html.m-player[data-mode=mobile] .m-subs .m-subline .fa{font-size:var(--yt-sub,20px)}
 html.m-player[data-mode=mobile] .m-subs .m-subline .fa .bare:not(.tl){font-size:calc(var(--yt-sub,20px) * .8)}
@@ -943,7 +950,7 @@ html.m-player[data-mode=mobile] .m-subs .m-subline :is(.fa,.en-line){text-align:
    phrases, and each phrase answers a tap with its gloss. */
 html.m-player[data-mode=mobile] .m-subs .m-subctx{pointer-events:auto;max-width:min(900px,94vw);
   max-height:calc(100vh - 88px);
-  max-height:calc(100dvh - 88px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  max-height:calc(100dvh - 88px - max(env(safe-area-inset-top,0px),var(--app-inset-top,0px)) - max(env(safe-area-inset-bottom,0px),var(--app-inset-bottom,0px)));
   overflow-y:auto;overscroll-behavior:contain;padding:10px 16px;border-radius:14px;
   background:rgba(0,0,0,.66);backdrop-filter:blur(2px);display:flex;flex-direction:column;gap:6px}
 html.m-player[data-mode=mobile] .m-subs .m-subctx .m-subline{padding:0;border-radius:0;

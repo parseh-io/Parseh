@@ -585,7 +585,9 @@ Devkit.draft(key, field | {get(), set(v)}, {delay, onRestore}) -> {ready, save()
                                       // once on hidden and pagehide (keepalive); restored on load, on a resume
                                       // (visibilitychange: what the server holds, unless something new was typed),
                                       // after a server restart. A field's value is {text, sel}. clear() on save
-                                      // or discard. Devkit.draft.list() = every draft kept
+                                      // or discard. Devkit.draft.list() = every draft kept. A read of the server's
+                                      // copy never puts an older copy over the page: it waits for a write in flight,
+                                      // and one answered after something was typed is not applied
 Devkit.progress(box, {key, poll(id) -> {state: 'running'|'done'|'failed', done, total, line}, every, note, onEnd})
   -> {track(id), stop(), id(), ready}
                                       // the task's id kept as a draft under `key`: after the background, a kill
@@ -644,7 +646,11 @@ to reach `/__drafts/` under the launch key. It shows every piece in Persian and 
 ### Its tests
 
 `tests/app_kit.mjs` (through `tests/applaunch.mjs`, headless, by touch, in the five forms) and
-`tests/test_drafts.py`. The suite proves itself on a deliberately broken kit (served through `page.route`): the
+`tests/test_drafts.py`; and `tests/app_rules.mjs`, which holds every app page (the hub, the shelves, Settings, the
+add flows, a deck, the exercise form, the editor, a note's edit, `/studio/prompt`, the reader and the player in their
+edit mode) to the checks of 3.1 (nothing only on hover), 3.7 (the edges), 3.12 (font scale 2 with zoom 200 % in
+light, dark and sepia) and 3.13 (the accessibility tree), in the five forms; a finding in a file of another lane is
+listed there as owed, said on every run, until that lane mends it. The suite proves itself on a deliberately broken kit (served through `page.route`): the
 keyboard changing the form, and back leaving the sheet open, are each caught. `KIT_SHOTS=<dir>` writes the
 samples page in every form.
 

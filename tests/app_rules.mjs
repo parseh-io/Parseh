@@ -1,0 +1,399 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/* THE RULES OF docs/app-ui.md PART ONE, CHECKED ON EVERY APP PAGE (a0.7.1, fix C).
+
+     deno run --allow-all tests/app_rules.mjs        (CHROME_BIN, PARSEH_PYTHON as for every launcher suite)
+     RULES_FORMS=phone,tablet   RULES_ONLY=<regex on a page's name>   RULES_SHOTS=<dir>
+
+   Through the launcher's harness (tests/applaunch.mjs), the seeded tree, headless, by touch, in the five forms, on
+   every page the app mode draws: the hub, the four shelves, Settings, the four add flows, a deck, the exercise form,
+   the editor, a note's edit, the studio's prompt page, and the reader and the player in their edit mode.  Section 3
+   says how each rule is checked; this suite is that check:
+
+     3.7  the edges: with a notch and a gesture bar (dev.insets, CDP's safe-area override), every control a fixed or
+          sticky element draws lies inside the insets.  A bar's own background may run under an inset (Android's
+          edge to edge); what can be tapped or read may not.
+     3.1  nothing only on hover: every element of the page is sent pointerover / mouseover / -enter (what a script
+          answers), and a real pointer is moved over every control (what :hover answers); no control that was not
+          to be seen before may be seen after.
+     3.13 TalkBack: the accessibility tree (CDP Accessibility.getFullAXTree): no control without a name and a role;
+          every dialog named; the ⚙ sheet, opened, is a named dialog with the focus inside.
+     3.12 size of things: Android's font scale 2 and Parseh's zoom 200 % (as much as the 320 rule lets a form have)
+          at once, in light, dark and sepia: no sideways scroll, no text cut by a hidden overflow (a line clamp of
+          two lines or more, a blurb's preview, is not a cut; a word kept for a screen reader is not text on the
+          screen), every tap area 48 px (the walk of 3.1).
+
+   A finding in a file this suite's lane does not own, not yet mended by its lane, is listed in OWED below with the
+   file and the lane: it is said on every run and does not fail it; an OWED entry nothing matches any more is said
+   too, to be dropped. */
+import { startDevice, settle, FORMS } from './applaunch.mjs';
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const env = k => Deno.env.get(k) || '';
+const FORM_LIST = (env('RULES_FORMS') || Object.keys(FORMS).join(',')).split(',');
+const ONLY = env('RULES_ONLY') ? new RegExp(env('RULES_ONLY')) : null;
+const results = [];
+const owedHits = new Map();
+function check(name, ok, detail = '') {
+  results.push({name, ok: !!ok, detail});
+  console.log((ok ? '  ok   ' : '  FAIL ') + name + (detail && !ok ? ' -- ' + detail : ''));
+  return !!ok;
+}
+
+/* WHAT IS OWED BY ANOTHER LANE: [rule, a regex on the page's name, a regex on the finding, who mends it]. */
+const OWED = [
+  ['3.13', /the exercise form/, /^textbox textarea$/,
+   "markdown/app/static/exform.js: a textarea of the exercise form with no label (the form's lane)"],
+  ['3.12', /^(a deck|the exercise form)$/, /^h1#ad-title|^div\.ad-exc/,
+   "markdown/app/static/appdeck.css: the deck's title and each exercise's first line cut by an ellipsis at font scale 2 (lane A)"],
+  ['3.1', /^the documents$/, /^input#intext /,
+   'markdown/app/templates/index.html, static/mobile.css: "search in text too", its label under 48 px high (the studio shelf)'],
+  ['3.1', /^the (reader|player), editing$/, /^button\.lab /,
+   "lib/tex2html.py (the reader), youtube/lib/style.css (the player): a chunk's or a phrase's label, a button under 48 px (3E)"],
+];
+function sift(rule, page, list) {
+  const left = [];
+  for (const f of list) {
+    const o = OWED.find(([r, pg, fx]) => r === rule && pg.test(page) && fx.test(f));
+    if (o) { const k = o.join(' · '); owedHits.set(k, (owedHits.get(k) || 0) + 1); }
+    else left.push(f);
+  }
+  return left;
+}
+
+const dev = await startDevice({tree: 'seeded', headless: true,
+                               run: Deno.env.get('HOME') + '/.cache/parseh-tests-tmp/a071-fixc/rules-run'});
+const S = dev.seeded;
+
+/* ---------------- the pages, and how each is brought to the state measured ---------------- */
+async function waitFor(p, fn, arg, ms = 20000) { await p.waitForFunction(fn, arg, {timeout: ms}); }
+async function editMode(p) {
+  await waitFor(p, () => window.ParsehAppMedia && ParsehAppMedia.ready && document.querySelector('#am-edit'), null, 30000);
+  await p.evaluate(() => document.querySelector('#am-edit').click());
+  await sleep(700);
+}
+async function exerciseForm(p) {
+  await waitFor(p, () => document.querySelector('#ad-add'));
+  await p.evaluate(() => document.querySelector('#ad-add').click());
+  await waitFor(p, () => document.querySelector('.exa-pickersheet.dk-in'));
+  await sleep(300);
+  await p.evaluate(() => document.querySelector('.exa-tile[data-type="flashcard:vocab"]').click());
+  await waitFor(p, () => document.querySelector('.exa-sheet.dk-in'));
+  await sleep(700);
+}
+async function makeNote(p) {
+  await p.goto(dev.base + S.readers.en, {timeout: 60000});
+  await editMode(p);
+  await waitFor(p, () => document.querySelectorAll('.gap .plus').length > 2);
+  await p.evaluate(() => [...document.querySelectorAll('.gap .plus')][2].click());
+  await waitFor(p, () => /\/notes\/doc\/[^/]+\/edit$/.test(location.pathname), null, 30000);
+  await sleep(800);
+  return new URL(p.url()).pathname;
+}
+const EN = S.decks.en, [, docEn] = S.docs;
+const deck = `/exercises/deck/${EN.folder}/${EN.slug}/`;
+let STATES = [
+  {name: 'the hub', path: '/'},
+  {name: 'the books', path: '/m/books/'},
+  {name: 'the videos', path: '/m/videos/'},
+  {name: 'the decks', path: '/exercises/'},
+  {name: 'the documents', path: '/studio/'},
+  {name: 'Settings', path: '/m/settings/'},
+  {name: 'add a book', path: '/m/books/add/'},
+  {name: 'add a video', path: '/m/videos/add/'},
+  {name: 'add a document', path: '/m/docs/add/'},
+  {name: 'add exercises', path: '/m/decks/add/'},
+  {name: 'a deck', path: deck},
+  {name: 'the exercise form', path: deck, prep: exerciseForm, sheet: '.exa-sheet.dk-in'},
+  {name: 'the editor', path: `/studio/doc/${docEn.id}/edit`},
+  {name: "a note's edit", path: null},
+  {name: 'the prompt page', path: '/studio/prompt'},
+  {name: 'the reader, editing', path: S.readers.en, prep: editMode},
+  {name: 'the player, editing', path: `/youtube/v/${S.video}/`, prep: editMode},
+];
+if (ONLY) STATES = STATES.filter(s => ONLY.test(s.name));
+
+/* ---------------- what is measured, in the page ---------------- */
+const CONTROLS = 'a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button],[role=link],[role=checkbox],' +
+                 '[role=switch],[role=tab],[role=menuitem],[role=radio],[tabindex]:not([tabindex="-1"])';
+// every control to be seen now, each given a number the first time (so "new" can be told from "moved")
+const seenControls = `(() => {
+  const sel = ${JSON.stringify(CONTROLS)};
+  window.__rulesN = window.__rulesN || 0;
+  const out = [];
+  for (const el of document.querySelectorAll(sel)) {
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) continue;
+    const cs = getComputedStyle(el);
+    if (cs.visibility === 'hidden' || +cs.opacity === 0) continue;
+    if (r.bottom <= 0 || r.right <= 0 || r.top >= innerHeight || r.left >= innerWidth) continue;
+    if (!el.dataset.rulesN) el.dataset.rulesN = String(++window.__rulesN);
+    out.push(el.dataset.rulesN);
+  }
+  return out;
+})()`;
+const describe = `function (el) {
+  const t = (el.getAttribute('aria-label') || el.textContent || el.getAttribute('title') || '').trim().replace(/\\s+/g, ' ').slice(0, 30);
+  return el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') +
+         (typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\\s+/).slice(0, 2).join('.') : '') +
+         (t ? ' «' + t + '»' : '');
+}`;
+function insetsWalk(ins) {
+  return `(() => {
+    const ins = ${JSON.stringify(ins)}, W = innerWidth, H = innerHeight, d = ${describe};
+    const out = [];
+    const fixed = [...document.querySelectorAll('body *')].filter(e => { const p = getComputedStyle(e).position; return p === 'fixed' || p === 'sticky'; });
+    const done = new Set();
+    for (const f of fixed) {
+      for (const c of [f, ...f.querySelectorAll(${JSON.stringify(CONTROLS)})]) {
+        if (done.has(c) || !c.matches(${JSON.stringify(CONTROLS)})) continue;
+        done.add(c);
+        const r = c.getBoundingClientRect();
+        if (!r.width || !r.height) continue;
+        const cs = getComputedStyle(c);
+        if (cs.visibility === 'hidden' || +cs.opacity === 0) continue;
+        if (r.bottom <= 0 || r.right <= 0 || r.top >= H || r.left >= W) continue;            // out of sight (a drawer shut)
+        // inside a box that scrolls: what is seen of it
+        let s = c.parentElement, clipped = false;
+        while (s && s !== document.body) {
+          const o = getComputedStyle(s);
+          if (/(auto|scroll|hidden|clip)/.test(o.overflowX + o.overflowY)) {
+            const b = s.getBoundingClientRect();
+            if (r.bottom <= b.top + 1 || r.top >= b.bottom - 1 || r.right <= b.left + 1 || r.left >= b.right - 1) { clipped = true; break; }
+          }
+          s = s.parentElement;
+        }
+        if (clipped) continue;
+        const bad = [];
+        if (r.top < ins.top - 0.5) bad.push('top ' + Math.round(r.top));
+        if (r.bottom > H - ins.bottom + 0.5) bad.push('bottom ' + Math.round(H - r.bottom));
+        if (r.left < ins.left - 0.5) bad.push('left ' + Math.round(r.left));
+        if (r.right > W - ins.right + 0.5) bad.push('right ' + Math.round(W - r.right));
+        if (bad.length) out.push(d(c) + ' [' + bad.join(', ') + ']');
+      }
+    }
+    return out;
+  })()`;
+}
+function hoverScript(phase) {
+  // phase 'in': every element of the page told a pointer came over it; 'out': told it went away again
+  return `(() => {
+    const els = [...document.querySelectorAll('body *')];
+    const opt = {bubbles: false, cancelable: true, composed: true, pointerType: 'mouse', isPrimary: true};
+    for (const e of els) {
+      try {
+        if (${JSON.stringify(phase)} === 'in') {
+          e.dispatchEvent(new PointerEvent('pointerover', Object.assign({}, opt, {bubbles: true})));
+          e.dispatchEvent(new PointerEvent('pointerenter', opt));
+          e.dispatchEvent(new MouseEvent('mouseover', {bubbles: true, cancelable: true}));
+          e.dispatchEvent(new MouseEvent('mouseenter', {bubbles: false}));
+        } else {
+          e.dispatchEvent(new PointerEvent('pointerout', Object.assign({}, opt, {bubbles: true})));
+          e.dispatchEvent(new PointerEvent('pointerleave', opt));
+          e.dispatchEvent(new MouseEvent('mouseout', {bubbles: true, cancelable: true}));
+          e.dispatchEvent(new MouseEvent('mouseleave', {bubbles: false}));
+        }
+      } catch (_) {}
+    }
+    return els.length;
+  })()`;
+}
+const nameOfNew = ids => `(() => { const d = ${describe}; return ${JSON.stringify(ids)}.map(n => { const e = document.querySelector('[data-rules-n="' + n + '"]'); return e ? d(e) : n; }); })()`;
+function smallTargets() {
+  return `(() => {
+    const d = ${describe};
+    const out = [];
+    for (const el of document.querySelectorAll(${JSON.stringify(CONTROLS)})) {
+      const cs = getComputedStyle(el);
+      if (!el.getClientRects().length || cs.visibility === 'hidden') continue;
+      let box = el.getBoundingClientRect();
+      if (box.bottom <= 0 || box.right <= 0 || box.top >= innerHeight || box.left >= innerWidth) continue;
+      // links inside running text are exempt (3.1)
+      if (el.tagName === 'A' && el.parentElement.closest('p,li,dd,td,.sheet') &&
+          el.parentElement.textContent.trim().length > el.textContent.trim().length + 20) continue;
+      // a control inside a label: the label's box is its tap area
+      const lab = el.closest('label');
+      if (lab && (el.type === 'checkbox' || el.type === 'radio')) box = lab.getBoundingClientRect();
+      if (box.width < 47.5 || box.height < 47.5) out.push(d(el) + ' ' + Math.round(box.width) + 'x' + Math.round(box.height));
+    }
+    return out;
+  })()`;
+}
+const cutText = `(() => {
+  const d = ${describe};
+  const out = [];
+  for (const el of document.querySelectorAll('body *')) {
+    if (!el.getClientRects().length) continue;
+    const cs = getComputedStyle(el);
+    if (!/(hidden|clip)/.test(cs.overflowX) && cs.textOverflow !== 'ellipsis' && !(+cs.webkitLineClamp > 0)) continue;
+    // text of its own, not only in children
+    const own = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) ||
+                (el.children.length === 1 && el.children[0].children.length === 0 && el.textContent.trim());
+    if (!own) continue;
+    const r = el.getBoundingClientRect();
+    if (r.bottom <= 0 || r.top >= innerHeight || !r.width) continue;
+    // a word kept for a screen reader only (1 px, clipped) is not text on the screen
+    if (el.clientWidth <= 2 || el.clientHeight <= 2) continue;
+    // a teaser held to a few lines (a blurb under a title, a line clamp of 2 or more) is a preview, not a cut title
+    if (+cs.webkitLineClamp >= 2) continue;
+    if (el.scrollWidth > el.clientWidth + 1)
+      out.push(d(el) + ' ' + el.scrollWidth + '>' + el.clientWidth);
+  }
+  return out;
+})()`;
+const sideways = () => document.scrollingElement.scrollWidth - innerWidth;
+
+/* ---------------- TalkBack: the accessibility tree ---------------- */
+const NAMED = new Set(['button', 'link', 'checkbox', 'radio', 'switch', 'tab', 'menuitem', 'menuitemcheckbox', 'menuitemradio',
+                       'textbox', 'searchbox', 'combobox', 'slider', 'spinbutton', 'listbox', 'option', 'dialog', 'alertdialog']);
+async function axWalk(p) {
+  const {nodes} = await p.cdp.send('Accessibility.getFullAXTree');
+  const out = [];
+  for (const n of nodes) {
+    if (n.ignored) continue;
+    const role = n.role && n.role.value;
+    if (!NAMED.has(role)) continue;
+    const name = (n.name && n.name.value || '').trim();
+    if (name) continue;
+    const hidden = (n.properties || []).some(x => x.name === 'hidden' && x.value && x.value.value);
+    if (hidden) continue;
+    let what = role;
+    try {
+      const {node} = await p.cdp.send('DOM.describeNode', {backendNodeId: n.backendDOMNodeId});
+      const a = {}; for (let i = 0; i < (node.attributes || []).length; i += 2) a[node.attributes[i]] = node.attributes[i + 1];
+      what = role + ' ' + node.localName + (a.id ? '#' + a.id : '') + (a.class ? '.' + a.class.split(/\s+/).slice(0, 2).join('.') : '');
+    } catch (_) {}
+    out.push(what);
+  }
+  return [...new Set(out)];
+}
+async function openGear(p) {
+  const g = p.locator('[data-parseh-gear]').filter({visible: true}).first();
+  if (!(await g.count())) return false;
+  try { await g.tap({timeout: 4000}); await sleep(700); return true; } catch (_) { return false; }
+}
+const openDialog = `(() => {
+  const d = [...document.querySelectorAll('[role=dialog],[role=alertdialog],dialog[open]')].filter(e => {
+    const r = e.getBoundingClientRect(); return r.width && r.height && getComputedStyle(e).visibility !== 'hidden' &&
+      r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight; });
+  const top = d[d.length - 1];
+  if (!top) return null;
+  const lab = top.getAttribute('aria-label') || (document.getElementById(top.getAttribute('aria-labelledby') || '') || {}).textContent || '';
+  return {n: d.length, name: lab.trim(), focusIn: top.contains(document.activeElement), cls: top.className};
+})()`;
+
+/* ---------------- one page in one form ---------------- */
+const INSETS = {upright: {top: 32, bottom: 24, left: 0, right: 0}, sideways: {top: 0, bottom: 24, left: 32, right: 0}};
+async function load(p, st) {
+  await p.goto(dev.base + st.path, {timeout: 60000});
+  await settle(p, 1500);
+  if (st.prep) await st.prep(p);
+  await sleep(300);
+}
+async function onePage(p, form, st) {
+  const where = `${form} · ${st.name}`;
+  const ins = INSETS[FORMS[form].w > FORMS[form].h ? 'sideways' : 'upright'];
+  // ---- at its own size, insets on
+  await p.evaluate(() => { try { localStorage.removeItem('parseh_zoom'); localStorage.removeItem('parseh_theme'); } catch (_) {} });
+  await dev.fontScale(1);
+  await load(p, st);
+  const out37 = sift('3.7', st.name, await p.evaluate(insetsWalk(ins)));
+  check(`${where}: 3.7 every control of a fixed or sticky bar inside the insets`, out37.length === 0, out37.join(' | '));
+  // ---- 3.13
+  const ax = sift('3.13', st.name, await axWalk(p));
+  check(`${where}: 3.13 every control has a role and a name`, ax.length === 0, ax.join(' | '));
+  if (st.sheet) {
+    const dlg = await p.evaluate(openDialog);
+    check(`${where}: 3.13 the open sheet is a named dialog with the focus inside`, dlg && dlg.name && dlg.focusIn, JSON.stringify(dlg));
+  }
+  // ---- 3.1, hover
+  await sleep(600);
+  const before = new Set(await p.evaluate(seenControls));
+  const again = new Set(await p.evaluate(seenControls));            // what comes and goes by itself is not hover's
+  await p.evaluate(hoverScript('in'));
+  await sleep(250);
+  const ids = await p.evaluate(seenControls);
+  const vp = await p.evaluate(() => [innerWidth, innerHeight]);
+  // a real pointer over every control to be seen (what :hover shows): a mouse on a tablet
+  const pts = await p.evaluate(sel => [...document.querySelectorAll(sel)].map(e => e.getBoundingClientRect())
+    .filter(r => r.width && r.height && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth)
+    .slice(0, 160).map(r => [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]), CONTROLS);
+  const viaPointer = new Set();
+  for (const [x, y] of pts) {
+    await p.cdp.send('Input.dispatchMouseEvent', {type: 'mouseMoved', x: Math.min(x, vp[0] - 1), y: Math.min(y, vp[1] - 1)});
+    for (const n of await p.evaluate(seenControls)) viaPointer.add(n);
+  }
+  await p.cdp.send('Input.dispatchMouseEvent', {type: 'mouseMoved', x: 1, y: vp[1] - 1});
+  const fresh = [...new Set([...ids, ...viaPointer])].filter(n => !before.has(n) && !again.has(n));
+  const hov = sift('3.1', st.name, fresh.length ? await p.evaluate(nameOfNew(fresh)) : []);
+  check(`${where}: 3.1 a hover shows no control a finger would not see`, hov.length === 0, hov.join(' | '));
+  await p.evaluate(hoverScript('out'));
+  // ---- the ⚙ sheet: a named dialog, the focus inside, its own controls named
+  if (!st.sheet && await openGear(p)) {
+    const dlg = await p.evaluate(openDialog);
+    check(`${where}: 3.13 the ⚙ sheet is a named dialog with the focus inside`, dlg && dlg.name && dlg.focusIn, JSON.stringify(dlg));
+    const ax2 = sift('3.13', st.name, await axWalk(p));
+    check(`${where}: 3.13 with the ⚙ sheet open every control has a name`, ax2.length === 0, ax2.join(' | '));
+    const o2 = sift('3.7', st.name, await p.evaluate(insetsWalk(ins)));
+    check(`${where}: 3.7 the ⚙ sheet's controls inside the insets`, o2.length === 0, o2.join(' | '));
+  }
+  // ---- 3.12: font scale 2 and zoom 200 % at once, in the three themes
+  await p.evaluate(() => { try { localStorage.setItem('parseh_zoom', '200'); } catch (_) {} });
+  await dev.fontScale(2);
+  await load(p, st);
+  const zoom = await p.evaluate(() => window.ParsehZoom && ParsehZoom.shown ? ParsehZoom.shown() : (getComputedStyle(document.documentElement).zoom || '1'));
+  for (const theme of ['light', 'dark', 'sepia']) {
+    await p.evaluate(t => { try { localStorage.setItem('parseh_theme', t); } catch (_) {}
+      document.documentElement.setAttribute('data-theme', t); }, theme);
+    await sleep(200);
+    const W = `${where} [font 2, zoom ${zoom}, ${theme}]`;
+    const side = await p.evaluate(sideways);
+    check(`${W}: 3.12 no sideways scroll`, side <= 1, side + ' px');
+    const cut = sift('3.12', st.name, await p.evaluate(cutText));
+    check(`${W}: 3.12 no text cut by a hidden overflow`, cut.length === 0, cut.join(' | '));
+    const small = sift('3.1', st.name, await p.evaluate(smallTargets()));
+    check(`${W}: 3.12 every tap area still 48 px`, small.length === 0, small.join(' | '));
+    if (theme === 'light' && env('RULES_SHOTS')) {
+      await Deno.mkdir(env('RULES_SHOTS'), {recursive: true});
+      await p.screenshot({path: `${env('RULES_SHOTS')}/${form}--${st.name.replace(/[^a-z0-9]+/gi, '-')}--big.png`});
+    }
+  }
+  await p.evaluate(() => { try { localStorage.removeItem('parseh_zoom'); localStorage.removeItem('parseh_theme'); } catch (_) {} });
+  await dev.fontScale(1);
+}
+
+try {
+  {
+    const p = await dev.newPage('phone');
+    const note = await makeNote(p);
+    const n = STATES.find(s => s.name === "a note's edit");
+    if (n) n.path = note;
+    await p.context().close();
+  }
+  for (const form of FORM_LIST) {
+    console.log('\n' + FORMS[form].label + ' (' + FORMS[form].w + 'x' + FORMS[form].h + ')');
+    const p = dev.page = await dev.newPage(form);
+    dev.form = form;
+    await dev.insets(true);
+    check(`${form}: the insets are given to the page (CDP)`, dev.insetsHow === 'cdp', dev.insetsHow);
+    for (const st of STATES) {
+      try { await onePage(p, form, st); }
+      catch (e) { check(`${form} · ${st.name}: measured`, false, e.message.split('\n')[0]); }
+    }
+    check(`${form}: no error on the pages`, p.errors.length === 0, [...new Set(p.errors)].join(' | '));
+    await p.context().close();
+  }
+} catch (e) {
+  check('the suite ran to its end', false, e.stack || e.message);
+} finally {
+  await dev.close();
+}
+if (OWED.length) {
+  console.log('\nowed by other lanes (said, not failed):');
+  for (const o of OWED) {
+    const k = o.join(' · ');
+    console.log(`  ${owedHits.get(k) ? owedHits.get(k) + ' x' : 'NOT SEEN (drop it)'}  ${o[0]} ${o[1]} ${o[2]} -- ${o[3]}`);
+  }
+}
+const failed = results.filter(r => !r.ok);
+console.log(`\n${results.length - failed.length} of ${results.length} checks passed`);
+Deno.exit(failed.length ? 1 : 0);

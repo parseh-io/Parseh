@@ -40,6 +40,13 @@
   --dk-safe-l:max(env(safe-area-inset-left,0px),var(--app-inset-left,0px));
   --dk-safe-r:max(env(safe-area-inset-right,0px),var(--app-inset-right,0px));
 }
+/* THE EDGES FOR THE PAGES' OWN TOP BARS (section 3.7; found by tests/app_rules.mjs): the hub's and the shelves' bar,
+   the studio's, the reader's and the player's header keep out of the notch.  A transparent border of the inset's
+   height: the bar's background runs up under it (edge to edge), its controls sit below it.  This file loads in the
+   app mode only, so a browser page is untouched. */
+html[data-app] :is(.parseh-bar.m-bar,.m-topbar),
+html[data-app]:is(.m-reader,.m-player) body > header{border-top:var(--dk-safe-t) solid transparent}
+html[data-app] .dk-band{border-top:var(--dk-safe-t) solid transparent}
 /* VERTICAL TEXT (section 3.10): a page that sets Japanese or Chinese in columns (the reader's Vertical level, a studio
    block marked vertical) never turns what the kit draws -- its sheets, bars and buttons are the interface's, read
    across, wherever they were opened from */
@@ -375,7 +382,7 @@ html[data-form=narrow] .dk-sheet.dk-below .dk-grip{display:none}
   gap:var(--dk-gap);padding:4px calc(8px + var(--dk-safe-r,0px)) 4px calc(8px + var(--dk-safe-l,0px));
   background:color-mix(in srgb,var(--dk-accent) 12%,var(--dk-bg));color:var(--dk-ink);
   border-bottom:2px solid var(--dk-accent);font-size:15px}
-.dk-band .dk-band-title{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dk-band .dk-band-title{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;line-height:1.25}  /* wraps, never cut (3.12) */
 .dk-band .dk-btn{flex:none}
 .dk-band .dk-btn[aria-pressed=true]{background:var(--dk-accent);border-color:var(--dk-accent);color:var(--dk-accent-fg)}
 /* the bar for picking on the page: at the foot, over the page, under the sheets */
