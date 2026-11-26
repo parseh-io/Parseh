@@ -1,0 +1,478 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/* THE JOBS A DEVICE SENDS (a0.7.1, lane 4B; docs/app-ui.md "The jobs a device sends (4B)" and its eight decisions):
+
+     deno run --allow-all tests/app_jobs.mjs              (CHROME_BIN, PARSEH_PYTHON as for every launcher suite)
+     JOBS_PART=A|B   one half only;   JOBS_SHOTS=<dir>  photographs the screens, with an index.html
+
+   Through the launcher's harness (tests/applaunch.mjs): the device in a seeded tree, its limits on, headless, BY
+   TOUCH, PAIRED WITH A REAL PARTNER INSTALL (a computer, over TLS) -- the real job protocol both ways (1D: a device
+   that only calls; it follows by jobs.state and brings results home by pulling).  Whisper on the partner is
+   tests/addstt_fakes.py's (the real job and worker, the faster-whisper stand-in); its YouTube is a tone this server
+   plays (PARSEH_JOBREC_FAKE: lib/jobsdoors.py), recorded through youtube/lib/tabcapture.js as the real take is.
+     A  the partner records BY ITSELF (a headless Chromium it starts, 1E's recipe): a YouTube transcript asked with
+        "Review it on <partner> first" -- the computer's hub lists the review first, amber; the person there edits and
+        says Done; the REVIEWED text arrives in the add flow's field; the review choice remembered (decision 1);
+        the send sheet and the card in the five forms (>= 48 px, no sideways scroll, Send in view); back closes the
+        cancel dialog and leaves the card; a cancel.
+     B  the partner has no recorder: the job waits for a person -- "Record it now" from the computer's Activity, the
+        recording page, Whisper; the device is elsewhere, so the end is NOTIFIED (ParsehBridge.notify) and its tap
+        lands on the add flow, filled; "Not this one" fails a job in words (Send it again, Paste a transcript
+        instead); Settings → Jobs (no send switch, Under way, The last day, a job's sheet, Remove); a document's LaTeX
+        drawing drawn there and back in its frame; a document's PDF and a book's PDF made there (the PDF sheet, the
+        shelf's chip); a film's transcript, the film sent in pieces.
+   Last, the suite's own check: a broken kit (the review choice never remembered, served through page.route) must
+   make its check fail. */
+import { startDevice, settle, FORMS, PY } from './applaunch.mjs';
+import { chromium } from 'npm:playwright-core@1.52.0';
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const results = [];
+function check(name, ok, detail = '') {
+  results.push({name, ok: !!ok, detail});
+  console.log((ok ? '  ok   ' : '  FAIL ') + name + (detail && !ok ? ' -- ' + String(detail).slice(0, 400) : ''));
+  return !!ok;
+}
+const HOME = Deno.env.get('HOME');
+const TMP = HOME + '/.cache/parseh-tests-tmp/a071-4b';
+const PART = Deno.env.get('JOBS_PART') || 'all';
+const SHOTS = Deno.env.get('JOBS_SHOTS') || '';
+const SHOTLIST = [];
+const URL1 = 'https://youtu.be/Xk3p9aQ2mTs';
+await Deno.mkdir(TMP, {recursive: true});
+
+let dev, p, desk, partnerName = 'Desk computer';
+
+async function rect(sel) {
+  return await p.evaluate(s => { const e = [...document.querySelectorAll(s)].find(x => x.getClientRects().length && !x.closest('[hidden]'));
+    if (!e) return null; e.scrollIntoView({block: 'center'}); const r = e.getBoundingClientRect(); return {x: r.x, y: r.y, w: r.width, h: r.height}; }, sel);
+}
+async function tap(sel) {
+  const r = await rect(sel);
+  if (!r || !r.w) throw Error('nothing to tap: ' + sel + ' on ' + p.url());
+  await sleep(60);
+  const r2 = await rect(sel);
+  await p.touchscreen.tap(r2.x + r2.w / 2, r2.y + r2.h / 2);
+  await sleep(200);
+}
+async function tapText(sel, text) {
+  const ok = await p.evaluate(([s, t]) => { const e = [...document.querySelectorAll(s)].find(x => x.getClientRects().length && x.textContent.includes(t));
+    if (!e) return false; e.setAttribute('data-t', '1'); return true; }, [sel, text]);
+  if (!ok) throw Error('nothing to tap: ' + sel + ' "' + text + '" on ' + p.url());
+  await tap('[data-t="1"]');
+  await p.evaluate(() => document.querySelectorAll('[data-t]').forEach(e => e.removeAttribute('data-t')));
+}
+async function waitFor(fn, arg, ms = 30000, what = '') {
+  const t = Date.now();
+  for (;;) {
+    let v = false;
+    try { v = await p.evaluate(fn, arg); } catch (_) {}
+    if (v) return v;
+    if (Date.now() - t > ms) throw Error('waited ' + ms + ' ms for ' + (what || String(fn)) + ' on ' + p.url());
+    await sleep(200);
+  }
+}
+async function get(path) {
+  const r = await fetch(dev.base + path, {headers: {Cookie: 'parseh_app_key=' + dev.key}});
+  const t = await r.text();
+  let j = null; try { j = JSON.parse(t); } catch (_) {}
+  return {status: r.status, text: t, json: j};
+}
+async function open(path) { await dev.open(path); await settle(p, 1200); }
+async function fresh(path) {
+  await p.goto('about:blank');
+  await sleep(300);
+  for (const k of ['add:video', 'addup:video', 'addtask:video'])
+    await fetch(dev.base + '/__drafts/' + encodeURIComponent(k), {method: 'DELETE', headers: {Cookie: 'parseh_app_key=' + dev.key}});
+  await open(path);
+}
+async function measure(label, opts = {}) {
+  const m = await p.evaluate(o => {
+    const sel = 'a[href],button,input,select,textarea,[role=button],[role=radio],summary';
+    const small = [];
+    const scope = o.scope ? document.querySelector(o.scope) : document;
+    for (const el of (scope ? scope.querySelectorAll(sel) : [])) {
+      const cs = getComputedStyle(el);
+      if (!el.getClientRects().length || cs.visibility === 'hidden' || el.type === 'hidden' || el.closest('[hidden]')) continue;
+      if (el.closest('[aria-hidden=true],.pa-pill,#parseh-activity')) continue;
+      if (el.tagName === 'A' && el.parentElement.closest('p,li,.af-say') && !el.classList.contains('af-way') && !el.classList.contains('dk-btn')) continue;
+      let box = el.getBoundingClientRect();
+      if ((el.type === 'checkbox' || el.type === 'radio') && el.closest('label')) box = el.closest('label').getBoundingClientRect();
+      if (box.bottom < 0 || box.top > innerHeight) continue;
+      if (box.width < 47.5 || box.height < 47.5) small.push((el.id || el.className || el.tagName) + ' ' + Math.round(box.width) + 'x' + Math.round(box.height));
+    }
+    const send = document.querySelector('.dk-send-sheet .dk-sheet-foot .dk-primary');
+    const sr = send ? send.getBoundingClientRect() : null;
+    return {small, sideways: document.documentElement.scrollWidth - innerWidth,
+            sendIn: !sr || (sr.bottom <= innerHeight + 1 && sr.top >= 0 && sr.width > 0)};
+  }, opts);
+  check(label + ': no sideways scroll', m.sideways <= 1, String(m.sideways));
+  check(label + ': every tap target >= 48 px', !m.small.length, m.small.join(', '));
+  if (opts.send) check(label + ': Send in view without a scroll', m.sendIn);
+  return m;
+}
+async function shot(name, caption) {
+  if (!SHOTS) return;
+  await Deno.mkdir(SHOTS, {recursive: true});
+  await p.screenshot({path: `${SHOTS}/${name}.png`});
+  SHOTLIST.push({name, caption});
+}
+async function deskShot(page, name, caption) {
+  if (!SHOTS) return;
+  await page.screenshot({path: `${SHOTS}/${name}.png`});
+  SHOTLIST.push({name, caption, desk: true});
+}
+
+/* the add flow up to its transcript step, a YouTube address and Persian */
+async function toTranscript(url = URL1) {
+  await fresh('/m/videos/add/');
+  await waitFor(() => !!document.querySelector('#src [data-v=youtube]'), null, 15000, 'the add flow');
+  await tap('#src [data-v=youtube]');
+  await sleep(400);
+  await p.evaluate(u => { const f = document.querySelector('#v-url'); f.value = u; f.dispatchEvent(new Event('input', {bubbles: true})); }, url);
+  await tap('#flow [data-dk=next]');
+  await sleep(400);
+  await p.evaluate(() => { const s = document.querySelector('#v-lang'); s.value = [...s.options].some(o => o.value === 'fa') ? 'fa' : s.options[0].value;
+    s.dispatchEvent(new Event('change', {bubbles: true})); });
+  await tap('#flow [data-dk=next]');
+  await waitFor(() => { const s = document.querySelector('#flow > [data-step].dk-current'); return s && s.id === 's-tr'; }, null, 15000, 'the transcript step');
+}
+const cardState = () => p.evaluate(() => { const c = document.querySelector('#job-card .dk-job, .dk-job');
+  return c ? {state: c.dataset.state, stage: c.dataset.stage, title: c.querySelector('.dk-job-title').textContent,
+              line: c.querySelector('.dk-job-line').textContent} : null; });
+async function waitCard(fn, ms, what) {
+  const t = Date.now();
+  for (;;) {
+    const c = await cardState();
+    if (c && fn(c)) return c;
+    if (Date.now() - t > ms) throw Error('the card never ' + what + ': ' + JSON.stringify(c));
+    await sleep(300);
+  }
+}
+async function deskPage() {
+  if (!desk) {
+    desk = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true,
+      args: ['--auto-accept-this-tab-capture', '--autoplay-policy=no-user-gesture-required', '--disable-audio-output'],
+      ignoreDefaultArgs: ['--mute-audio']});
+  }
+  const ctx = await desk.newContext({ignoreHTTPSErrors: true, viewport: {width: 1280, height: 860}});
+  return await ctx.newPage();
+}
+const deskBase = () => 'https://127.0.0.1:' + dev.partnerPort;
+
+async function boot(name, fake) {
+  Deno.env.set('SYNC_JOBS_FAKE', JSON.stringify(fake));
+  Deno.env.set('PARSEH_JOBREC_FAKE', '4');
+  dev = await startDevice({form: 'phone', tree: 'seeded', partner: true, limits: true, headless: true, run: TMP + '/run-' + name});
+  p = dev.page;
+  p.on('pageerror', e => console.log('    pageerror', e.message.slice(0, 200)));
+  await p.context().grantPermissions(['clipboard-read', 'clipboard-write'], {origin: dev.base});
+  await dev.partnerPost('/settings/api/devices/rename', {name: partnerName});
+  await dev.pair();
+  await sleep(1500);
+}
+
+/* ============================================================ A: by itself, reviewed there */
+async function partA() {
+  console.log('A: the partner records by itself; reviewed there');
+  await boot('a', {caps: {recorder: true, aligners: ['fa']}, stt: {runtime: true, models: ['large-v3-turbo'],
+    segments: [[0.0, 1.5, ' salam donya'], [1.5, 3.0, ' khodahafez']]}});
+  await toTranscript();
+  check('the transcript step offers the job by the partner\'s name',
+        (await p.textContent('#job-b')) === 'Have ' + partnerName + ' make it');
+  await measure('the transcript step');
+  await shot('a01-transcript-step', 'The transcript step: "Have Desk computer make it", the tile the job is sent from.');
+  console.log('    who:', JSON.stringify((await get('/__jobs/who?kind=record-transcribe&lang=fa')).json).slice(0, 600));
+  await tap('#job');
+  await waitFor(() => !!document.querySelector('.dk-send-sheet .dk-send-line'), null, 15000, 'the send sheet');
+  const sheet = await p.evaluate(() => ({line: document.querySelector('.dk-send-line').textContent,
+    asis: document.querySelector('.dk-send-review [data-v=asis]').getAttribute('aria-checked'),
+    send: document.querySelector('.dk-send-sheet .dk-sheet-foot .dk-primary').textContent,
+    models: [...document.querySelectorAll('.dk-send-more .dk-tile')].map(t => t.dataset.v),
+    ownMarked: document.querySelector('.dk-send-more .dk-tile[data-v=""]').getAttribute('aria-checked'),
+    exact: document.querySelector('.dk-send-exact input').checked}));
+  check('the sheet says how before sending: recorded by itself there', sheet.line === 'Recorded by itself on ' + partnerName + '.', sheet.line);
+  check('the review choice: "Receive it as it is" marked the very first time (decision 1)', sheet.asis === 'true');
+  check('the primary button names the computer', sheet.send === 'Send to ' + partnerName, sheet.send);
+  check('the More fold lists the computer\'s Whisper models, its own choice marked (decision 7)',
+        sheet.models.join(',') === ',large-v3-turbo' && sheet.ownMarked === 'true', JSON.stringify(sheet));
+  check('exact word times on where the computer has the aligner', sheet.exact === true);
+  for (const f of Object.keys(FORMS)) {
+    await dev.turn(f);
+    await sleep(500);
+    await measure('the send sheet (' + f + ')', {send: true, scope: '.dk-send-sheet'});
+    await shot('a02-send-sheet-' + f, 'The send sheet, ' + FORMS[f].label + '.');
+  }
+  await dev.turn('phone');
+  await sleep(400);
+  await tap('.dk-send-review [data-v=review]');
+  await shot('a03-review-chosen', 'Review it on Desk computer first, chosen.');
+  await tap('.dk-send-sheet .dk-sheet-foot .dk-primary');
+  await waitFor(() => !!document.querySelector('#job-card .dk-job'), null, 10000, 'the card');
+  const held = await p.evaluate(() => ({next: document.querySelector('#flow [data-dk=next]').textContent,
+    held: document.querySelector('#flow [data-dk=next]').getAttribute('aria-disabled'),
+    field: !!document.querySelector('#v-tr').getClientRects().length}));
+  check('sent: the step waits ("Waits for the transcript", Next shut, the field hidden; decision 6)',
+        held.next === 'Waits for the transcript' && held.held === 'true' && !held.field, JSON.stringify(held));
+  await shot('a04-sent', 'Sent: the job\'s card at the top of the step.');
+  const rec = await waitCard(c => c.stage === 'recording' || c.stage === 'transcribing' || c.stage === 'review', 60000, 'recorded');
+  check('the device is told it is recorded by itself there', /^(Recording|Transcribing|Waiting for the review) on /.test(rec.title), rec.title);
+  if (rec.stage === 'recording') await shot('a05-recording', 'Recording on Desk computer, by itself.');
+  const rv = await waitCard(c => c.stage === 'review', 90000, 'reached the review');
+  check('Whisper done: "Waiting for the review on <partner>"', rv.title === 'Waiting for the review on ' + partnerName, rv.title);
+  await shot('a06-waiting-for-the-review', 'Waiting for the review on Desk computer.');
+  await measure('the waiting card');
+
+  // the computer: its hub lists the review first, amber; the review page; Done
+  const d = await deskPage();
+  await d.goto(deskBase() + '/');
+  await d.waitForSelector('.pa-hub:not([hidden]) .pa-row.pa-waits', {timeout: 20000});
+  const hub = await d.evaluate(() => ({first: document.querySelector('.pa-hub .pa-row .pa-lbl').textContent,
+    amber: document.querySelector('.pa-hub .pa-row').classList.contains('pa-waits'),
+    acts: [...document.querySelectorAll('.pa-hub .pa-row .pa-act')].map(a => a.textContent),
+    ttl: document.querySelector('.pa-hub .pa-hubttl').textContent}));
+  check('the computer\'s hub lists "A transcript from <device> to review" first, amber, with Review it (decision 8)',
+        /^A transcript from .+ to review$/.test(hub.first) && hub.amber && hub.acts.join() === 'Review it', JSON.stringify(hub));
+  check('the hub says "Waiting for you"', /^Waiting for you: 1/.test(hub.ttl), hub.ttl);
+  await deskShot(d, 'desk-01-hub-review-first', 'The computer\'s hub: the review waiting for a person, first, amber.');
+  await d.click('.pa-hub .pa-row .pa-act');
+  await d.waitForSelector('#text');
+  const was = await d.inputValue('#text');
+  check('the review page holds Whisper\'s transcript', /salam donya/.test(was), was.slice(0, 120));
+  const bar = await d.textContent('.jb-bar');
+  check('the review\'s bar: "For <device> … not added here" and "Done: send it to <device>"',
+        /For .+ · .*it is not added here/.test(bar) && /Done: send it to/.test(bar), bar);
+  await d.fill('#text', was.replace('salam donya', 'salam jahan (reviewed)'));
+  await deskShot(d, 'desk-02-review-page', 'The review on the computer, for the device.');
+  await d.click('#done');
+  await d.waitForFunction(() => /^Sent/.test(document.querySelector('#say').textContent), null, {timeout: 10000});
+  await d.context().close();
+
+  // the device: the reviewed text in the field
+  await waitFor(() => /reviewed/.test(document.querySelector('#v-tr').value), null, 60000, 'the reviewed transcript');
+  const took = await p.evaluate(() => ({line: document.querySelector('#job-took').textContent,
+    next: document.querySelector('#flow [data-dk=next]').getAttribute('aria-disabled'),
+    field: document.querySelector('#v-tr').value}));
+  check('the REVIEWED transcript arrives in the field', /salam jahan \(reviewed\)/.test(took.field), took.field.slice(0, 200));
+  check('the green line says where and how it was made', took.line.startsWith('Made on ' + partnerName + ' by Whisper') && /reviewed there/.test(took.line), took.line);
+  check('Next opens', took.next === 'false');
+  check('no notification while the job\'s own page is in front (decision 2)', !dev.notices.length, JSON.stringify(dev.notices));
+  check('… and its end marked seen', ((await get('/__jobs/news')).json.news || []).length === 0);
+  await shot('a07-done', 'Back: the reviewed transcript in the field, the green line.');
+
+  // the review choice remembered; back closes the dialog first; a cancel
+  dev.partnerAway();
+  await tap('#job');
+  await waitFor(() => !!document.querySelector('.dk-send-review'), null, 15000, 'the send sheet again');
+  check('the review choice last made is marked (decision 1)',
+        await p.getAttribute('.dk-send-review [data-v=review]', 'aria-checked') === 'true');
+  await tap('.dk-send-sheet .dk-sheet-foot .dk-primary');
+  await waitFor(() => !!document.querySelector('#job-card .dk-job'), null, 10000, 'the second card');
+  await tap('.dk-job-cancel');
+  await waitFor(() => !!document.querySelector('.dk-sheet.dk-dialog'), null, 5000, 'the cancel dialog');
+  await shot('a08-cancel-asked', 'Cancel the transcript? asked once.');
+  await dev.back();
+  await sleep(500);
+  check('back closes the dialog and leaves the job', await p.evaluate(() => !document.querySelector('.dk-sheet.dk-dialog.dk-in') &&
+        !!document.querySelector('#job-card .dk-job')));
+  await tap('.dk-job-cancel');
+  await waitFor(() => !!document.querySelector('.dk-sheet.dk-dialog'), null, 5000, 'the cancel dialog');
+  await tapText('.dk-sheet.dk-dialog button', 'Cancel the job');
+  await waitFor(() => !document.querySelector('#job-card .dk-job') && !!document.querySelector('#v-tr').getClientRects().length, null, 15000, 'the field back');
+  const jl = (await get('/__jobs/list')).json.jobs;
+  check('cancelled: the job taken back, the field and its tools back', jl[0].state === 'cancelled', JSON.stringify(jl[0]));
+  dev.partnerBack();
+  await dev.close();
+}
+
+/* ============================================================ B: by a person, notified, the other kinds */
+async function partB() {
+  console.log('B: nobody records by itself: a person; the notification; Settings; the PDFs and drawings');
+  await boot('b', {caps: {recorder: false}, run_seconds: 1, stt: {runtime: true, models: ['large-v3-turbo'],
+    segments: [[0.0, 2.0, ' yek do se']]}});
+  await toTranscript();
+  await tap('#job');
+  await waitFor(() => !!document.querySelector('.dk-send-sheet .dk-send-line'), null, 15000, 'the send sheet');
+  const line = await p.evaluate(() => ({t: document.querySelector('.dk-send-line').textContent,
+    warn: document.querySelector('.dk-send-line').classList.contains('dk-warn-line')}));
+  check('no recorder there: the sheet says in amber that somebody must record it (decision 4)',
+        line.t === 'Somebody at ' + partnerName + ' records it.' && line.warn, JSON.stringify(line));
+  await shot('b01-send-sheet-by-a-person', 'The send sheet: somebody at the computer records it (amber).');
+  await tap('.dk-send-sheet .dk-sheet-foot .dk-primary');
+  const w = await waitCard(c => c.stage === 'person', 40000, 'waited for a person');
+  check('the card: "Waiting for somebody at <partner>"', w.title === 'Waiting for somebody at ' + partnerName, w.title);
+  await shot('b02-waiting-for-a-person', 'Waiting for somebody at Desk computer.');
+  // the device goes elsewhere: the shelf's half-way card carries the job's line
+  await open('/m/videos/');
+  await waitFor(() => !!document.querySelector('.dk-halfway-job'), null, 10000, 'the half-way card\'s job line');
+  const hw = await p.textContent('.dk-halfway-job');
+  check('the half-way card carries the job: "Transcript: waiting for somebody at …"', /^Transcript: waiting for somebody at /.test(hw), hw);
+  await shot('b03-shelf-half-way', 'The videos shelf: the half-way card with the job\'s line.');
+
+  // the computer: the pill amber, Record it now
+  const d = await deskPage();
+  await d.goto(deskBase() + '/');
+  await d.waitForSelector('.pa-hub:not([hidden]) .pa-row.pa-waits', {timeout: 20000});
+  const row = await d.evaluate(() => ({lbl: document.querySelector('.pa-hub .pa-row .pa-lbl').textContent,
+    acts: [...document.querySelectorAll('.pa-hub .pa-row .pa-act')].map(a => a.textContent),
+    pill: document.querySelector('#parseh-activity').classList.contains('pa-waiting')}));
+  check('Activity: "Record a YouTube video for <device>" with Record it now and Not this one',
+        /^Record a YouTube video for /.test(row.lbl) && row.acts.join() === 'Record it now,Not this one', JSON.stringify(row));
+  check('the pill turns amber', row.pill);
+  await d.evaluate(() => scrollTo(0, 99999));
+  await deskShot(d, 'desk-03-record-it-now', 'The computer: a recording waiting for a person, Record it now.');
+  await d.click('.pa-hub .pa-row a.pa-act');
+  await d.waitForSelector('#go');
+  await d.waitForTimeout(1200);
+  await d.click('#go');
+  await d.waitForFunction(() => /^Recorded/.test(document.querySelector('#say').textContent), null, {timeout: 40000});
+  check('the person\'s recording page recorded the tab', true);
+  await deskShot(d, 'desk-04-recorded', 'Recorded by a person; Whisper next.');
+  await d.context().close();
+  // the device is on the shelf, not the job's page: the end is NOTIFIED, its tap lands on the add flow
+  const t0 = Date.now();
+  while (!dev.notices.length && Date.now() - t0 < 90000) await sleep(500);
+  const n = dev.notices[0] || {};
+  check('the end is notified (ParsehBridge.notify) while elsewhere (decision 2)', n.title === 'Transcript ready', JSON.stringify(dev.notices));
+  check('… its text names the computer, its link is the add flow (decision 3)', /made on Desk computer/.test(n.text || '') && n.link === '/m/videos/add/', JSON.stringify(n));
+  await sleep(16000);
+  check('… once only', dev.notices.length === 1, JSON.stringify(dev.notices));
+  await open(n.link || '/m/videos/add/');
+  await waitFor(() => /yek do se/.test((document.querySelector('#v-tr') || {}).value || ''), null, 20000, 'the transcript filled');
+  check('the tap lands on the transcript step, filled', await p.evaluate(() => document.querySelector('#flow > [data-step].dk-current').id) === 's-tr');
+  await shot('b04-back-from-the-notification', 'The notification\'s tap: the add flow at its transcript step, filled.');
+
+  // "Not this one": the job fails, in words
+  await p.evaluate(() => { const f = document.querySelector('#v-tr'); f.value = ''; f.dispatchEvent(new Event('input', {bubbles: true})); });
+  await tap('#job');
+  await waitFor(() => !!document.querySelector('.dk-send-sheet .dk-send-line'), null, 15000, 'the send sheet');
+  await tap('.dk-send-sheet .dk-sheet-foot .dk-primary');
+  await waitCard(c => c.stage === 'person', 40000, 'waited for a person');
+  const jid = (await get('/__jobs/list')).json.jobs.find(j => j.state === 'taken').id;
+  await dev.partnerPost('/__jobs/decline', {id: jid});
+  const f = await waitCard(c => c.state === 'failed', 30000, 'failed');
+  check('failed: "Not made" with the computer\'s reason', f.title === 'Not made' && /Nobody at Desk computer recorded it/.test(f.line), JSON.stringify(f));
+  const ways = await p.evaluate(() => [...document.querySelectorAll('.dk-job-row button')].map(b => b.textContent));
+  check('… and the ways on: Send it again, Paste a transcript instead', ways.join() === 'Send it again,Paste a transcript instead', ways.join());
+  await shot('b05-failed', 'Not made: Desk computer said why; Send it again, Paste a transcript instead.');
+  await measure('the failed card');
+  await tapText('.dk-job-row button', 'Paste a transcript instead');
+  check('Paste a transcript instead: the field is back', await p.evaluate(() => !!document.querySelector('#v-tr').getClientRects().length && !document.querySelector('#job-card .dk-job')));
+
+  // Settings → Jobs
+  await open('/m/settings/jobs/');
+  await waitFor(() => !!document.querySelector('[data-jobs-done] .as-jobrow'), null, 15000, 'the jobs list');
+  const sj = await p.evaluate(() => ({send: !!document.querySelector('[data-send]'),
+    open: [...document.querySelectorAll('[data-jobs-open] .as-jobrow')].length,
+    ended: [...document.querySelectorAll('[data-jobs-done] .as-jobrow')].map(r => r.dataset.state)}));
+  check('Settings → Jobs: no send switch on a device (decision 5)', !sj.send);
+  check('… The last day lists the ended ones, done and failed', sj.ended.includes('done') && sj.ended.includes('failed'), JSON.stringify(sj));
+  await measure('Settings → Jobs');
+  await shot('b06-settings-jobs', 'Settings → Jobs: Under way, The last day.');
+  await tap('[data-jobs-done] .as-jobrow[data-state=failed]');
+  await waitFor(() => !!document.querySelector('.dk-sheet .dk-job'), null, 8000, 'the job\'s sheet');
+  await shot('b07-job-sheet', 'A job\'s sheet in Settings.');
+  await tapText('.dk-sheet-foot button', 'Remove from the list');
+  await sleep(1200);
+  check('Remove from the list', await p.evaluate(() => !document.querySelector('[data-jobs-done] .as-jobrow[data-state=failed]')));
+
+  // a document's LaTeX drawing, drawn there
+  const made = await dev.devicePost('/studio/api/docs', {markdown: '---\ntitle: Drawn there\nlang: en\n---\n# Drawn there\n\n::::latex\n\\begin{tikzpicture}\\draw (0,0) circle (1);\\end{tikzpicture}\n::::\n'});
+  const docId = made.body && (made.body.id || (made.body.doc || {}).id);
+  check('a document with a drawing written on the device', !!docId, JSON.stringify(made).slice(0, 300));
+  if (docId) {
+    await open('/studio/doc/' + docId);
+    let framed = true;
+    try { await waitFor(() => !!document.querySelector('.latex-fail [data-latex-lend]'), null, 20000, 'the frame\'s button'); }
+    catch (e) { framed = false; }
+    if (check('the frame not drawn says who draws it', framed && /^Have Desk computer draw it$/.test(await p.textContent('.latex-fail [data-latex-lend]')))) {
+      await shot('b08-drawing-frame', 'A drawing not drawn on the device: Have Desk computer draw it.');
+      await tap('.latex-fail [data-latex-lend]');
+      await waitFor(() => !!document.querySelector('.dk-send-sheet .dk-sheet-foot .dk-primary'), null, 15000, 'the drawing\'s send sheet');
+      await tap('.dk-send-sheet .dk-sheet-foot .dk-primary');
+      await waitFor(() => !!document.querySelector('.latex-fail .dk-job'), null, 10000, 'the card in the frame');
+      await shot('b09-drawing-sent', 'Being drawn on Desk computer: the card in its frame.');
+      let drawn = true;
+      try { await waitFor(() => !document.querySelector('.latex-fail') && !!document.querySelector('.latex-block svg, .latex-block img, figure img, img[src*="latex"], object'), null, 120000, 'the drawing'); }
+      catch (e) { drawn = false; console.log('    ' + e.message); }
+      check('the drawing came back into its place', drawn);
+      await shot('b10-drawn', 'Drawn: the picture in its place.');
+    }
+    // the document's PDF
+    await open('/studio/doc/' + docId + '?pdf=1');
+    await waitFor(() => !!document.querySelector('.dk-pdf-sheet .dk-pdf-none, .dk-pdf-sheet .dk-pdf-here'), null, 15000, 'the PDF sheet');
+    check('a document\'s PDF sheet: not made here, a tile to have it made', await p.evaluate(() => !!document.querySelector('.dk-pdf-sheet .dk-pdf-none') && !!document.querySelector('.dk-pdf-sheet .dk-tile')));
+    await shot('b11-doc-pdf-sheet', 'A document\'s PDF: not made on this device; Have Desk computer make it.');
+    await tap('.dk-pdf-sheet .dk-tile');
+    await waitFor(() => !!document.querySelector('.dk-send-sheet .dk-sheet-foot .dk-primary'), null, 15000, 'the PDF send sheet');
+    await tap('.dk-send-sheet .dk-sheet-foot .dk-primary');
+    let here = true;
+    try { await waitFor(() => !!document.querySelector('.dk-pdf-sheet .dk-pdf-here'), null, 240000, 'the PDF here'); } catch (e) { here = false; console.log('    ' + e.message); }
+    check('the document\'s PDF made there and back here', here);
+    if (here) {
+      const u = await p.evaluate(() => (document.querySelector('.dk-pdf-sheet .dk-send-sub') || {}).textContent);
+      check('… "Made on Desk computer today at …"', /^Made on Desk computer today at /.test(u || ''), u);
+      const pdfr = await get('/studio/pdf/' + docId);
+      check('… and the device serves it', pdfr.status === 200 && pdfr.text.startsWith('%PDF'), String(pdfr.status));
+      await shot('b12-doc-pdf-here', 'Its PDF is here.');
+    }
+  }
+  // a book's PDF (the partner's book build is the harness's stand-in)
+  const book = '/books/persian/mini-fa/reader/';
+  await open(book + '?pdf=1');
+  await waitFor(() => !!document.querySelector('.dk-pdf-sheet .dk-tile'), null, 15000, 'the book\'s PDF sheet');
+  await tap('.dk-pdf-sheet .dk-tile');
+  await waitFor(() => !!document.querySelector('.dk-send-sheet .dk-sheet-foot .dk-primary'), null, 15000, 'the book\'s send sheet');
+  check('the book\'s sheet: "<partner> makes its PDF with LaTeX"', /makes its PDF with LaTeX/.test(await p.textContent('.dk-send-line')));
+  await tap('.dk-send-sheet .dk-sheet-foot .dk-primary');
+  let bh = true;
+  try { await waitFor(() => !!document.querySelector('.dk-pdf-sheet .dk-pdf-here'), null, 120000, 'the book\'s PDF here'); } catch (e) { bh = false; console.log('    ' + e.message); }
+  check('the book\'s PDF made there and kept with the book here', bh);
+  await shot('b13-book-pdf-here', 'The book\'s PDF is here.');
+  await open('/m/books/');
+  let chip = '';
+  try { chip = await waitFor(() => (document.querySelector('.dk-chip') || {}).textContent, null, 8000, 'the chip'); } catch (_) {}
+  check('the books shelf: a chip "✓ PDF made on <partner>"', chip === '✓ PDF made on ' + partnerName, chip);
+  await shot('b14-books-chip', 'The books shelf: the chip on the book\'s card.');
+  await dev.close();
+}
+
+/* ============================================================ the suite's own check: a broken kit */
+async function broken() {
+  console.log('the suite\'s own check: the review choice never remembered (a broken kit)');
+  await boot('c', {caps: {recorder: false}, stt: {runtime: true, models: ['large-v3-turbo']}});
+  await fetch(dev.base + '/__jobs/prefs', {method: 'POST', headers: {Cookie: 'parseh_app_key=' + dev.key, 'Content-Type': 'application/json'},
+    body: JSON.stringify({review: true})});
+  await p.route('**/lib/devkit.js*', async r => {
+    const res = await r.fetch();
+    const body = (await res.text()).replace("value: lastReview ? 'review' : 'asis'", "value: 'asis'");
+    await r.fulfill({response: res, body});
+  });
+  await toTranscript();
+  await tap('#job');
+  await waitFor(() => !!document.querySelector('.dk-send-review'), null, 15000, 'the send sheet');
+  const kept = await p.getAttribute('.dk-send-review [data-v=review]', 'aria-checked');
+  check('THE CHECK CATCHES IT: with the broken kit the last choice is not marked', kept !== 'true', kept);
+  await dev.close();
+}
+
+try {
+  if (PART === 'all' || PART === 'A') await partA();
+  if (PART === 'all' || PART === 'B') await partB();
+  if (PART === 'all' || PART === 'C') await broken();
+} catch (e) {
+  check('the suite ran to its end', false, e.stack || e.message);
+  try { if (p) await p.screenshot({path: TMP + '/failed.png'}); } catch (_) {}
+  try { if (dev) await dev.close(); } catch (_) {}
+}
+if (desk) await desk.close();
+if (SHOTS && SHOTLIST.length) {
+  const rows = SHOTLIST.map(s => `<figure><img src="${s.name}.png" alt=""${s.desk ? ' class="desk"' : ''}><figcaption><b>${s.name}</b> ${s.caption}</figcaption></figure>`).join('\n');
+  await Deno.writeTextFile(SHOTS + '/index.html', `<!doctype html><meta charset="utf-8"><title>4B built: the jobs a device sends</title>
+<style>body{font:15px system-ui;margin:20px;background:#f3eff1}figure{display:inline-block;vertical-align:top;margin:8px;max-width:320px}
+img{max-width:320px;border:1px solid #ccc}img.desk{max-width:640px}figure:has(img.desk){max-width:640px}</style>
+<h1>a0.7.1 4B, as built: the jobs a device sends</h1><p>tests/app_jobs.mjs, the launcher's device paired with a real partner install, by touch.</p>
+${rows}`);
+}
+const bad = results.filter(r => !r.ok);
+console.log(`\n${results.length - bad.length} of ${results.length} checks passed`);
+Deno.exit(bad.length ? 1 : 0);

@@ -591,6 +591,26 @@ def _stage(rec, stage, words=None, progress=None, waits=None):
         rec["touched"] = time.time()
 
 
+def _best_model(lang):
+    """"<computer>'s own choice" (the device's More fold folded, decision 7): its best installed model that
+    suits the language -- a model made for it first, then the standard ones in their order."""
+    import speechmodels
+    have = list(capabilities().get("whisper") or [])
+    ok = [m for m in have if speechmodels.compatible(m, lang)] if lang else have
+    own = [m for m in ok if m not in speechmodels.STANDARD_MODELS]
+    std = [m for m in speechmodels.STANDARD_MODELS if m in ok]
+    pick = (own + std + have)
+    return pick[0] if pick else speechmodels.DEFAULT_MODEL
+
+
+def _with_model(rec):
+    """The record itself, its args given the model (in place: the runner's `stopped` reads this record)."""
+    a = rec.setdefault("args", {})
+    if not a.get("model"):
+        a["model"] = _best_model(a.get("lang"))
+    return rec
+
+
 def _stopped(rec):
     return rec.get("state") != "taken"
 
@@ -649,7 +669,7 @@ def _run_record(rec, say):
         marks = _json.loads(jobsrecord.marks_json(rec["id"]))
         if marks:
             a["marks"] = marks
-    sub = dict(rec, args=a)
+    sub = _with_model(dict(rec, args=a))
     out = os.path.join(_files_dir(rec["id"]), "out")
     os.makedirs(out, exist_ok=True)
     _stage(rec, "transcribing", "transcribing", waits=None)
@@ -666,7 +686,7 @@ def _say_into(rec, stage):
 
 def _run_stt_reviewed(rec, say):
     _stage(rec, "transcribing", "transcribing", waits=None)
-    got = _run_stt(rec, _say_into(rec, "transcribing"))
+    got = _run_stt(_with_model(rec), _say_into(rec, "transcribing"))
     return _reviewed(rec, got)
 
 
