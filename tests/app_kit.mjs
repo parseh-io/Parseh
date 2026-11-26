@@ -927,8 +927,9 @@ figure{margin:0}img{height:420px;border:1px solid #ccc;background:#fff}figcaptio
 
 /* ======================= 4B: the jobs' pieces (KIT_4B=only: these alone) ======================= */
 async function additions4b(form) {
-  await dev.turn(form);
-  const p = dev.page;
+  console.log('\n4B additions, ' + FORMS[form].label);
+  const p = dev.page = await dev.newPage(form);      // a page of its own, as 3C's and 3D's take
+  dev.form = form;
   await openKit(p);
   await p.evaluate(() => {
     const box = document.createElement('div'); box.id = 'k4b'; document.body.prepend(box);
@@ -967,6 +968,9 @@ try {
   const only3c = Deno.env.get('KIT_3C') === 'only', only3d = Deno.env.get('KIT_3D') === 'only', only3e = Deno.env.get('KIT_3E') === 'only';
   const only4b = Deno.env.get('KIT_4B') === 'only';
   for (const form of Object.keys(FORMS)) if (!only3c && !only3d && !only3e && !only4b && (!only || only === form)) await perForm(form);
+  // 4B, before the broken kit (which leaves the page closed) (KIT_4B=only: these alone)
+  if (!only || Deno.env.get('KIT_4B')) for (const form of Object.keys(FORMS)) await additions4b(form);
+  if (Deno.env.get('KIT_4B') === 'only') throw 'only';
   if (!only && !only3c && !only3d && !only3e && !only4b) {
     await turns();
     await lasting();
@@ -974,9 +978,6 @@ try {
     await hooks();
     await broken();
   }
-  // 4B (KIT_4B=only: these alone)
-  if (!only || Deno.env.get('KIT_4B')) for (const form of Object.keys(FORMS)) await additions4b(form);
-  if (Deno.env.get('KIT_4B') === 'only') throw 'only';
   // 3E (KIT_3E=only: these alone)
   if ((!only || Deno.env.get('KIT_3E')) && !only3c && !only3d) { for (const form of Object.keys(FORMS)) await additions3e(form); await broken3e(); }
   if (Deno.env.get('KIT_3E') === 'only') throw 'only';
