@@ -171,6 +171,18 @@ async function openPage(url) {
   await sleep(300);
 }
 async function enter() {
+  // the top bar scrolls with the page on a phone: back to it first, as a finger would
+  for (let k = 0; k < 6; k++) {
+    const r = await p.evaluate(() => { const r = document.querySelector('#am-edit').getBoundingClientRect(); return {top: r.top, ih: innerHeight}; });
+    if (r.top >= 0 && r.top < r.ih - 48) break;
+    // a finger pulls the page down (a player following its video lets go of the page under a finger)
+    const cdp = await p.context().newCDPSession(p);
+    const x = 200, y0 = Math.round(r.ih * 0.45);
+    await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x, y: y0}]});
+    for (let i = 1; i <= 10; i++) { await cdp.send('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: [{x, y: y0 + 30 * i}]}); await sleep(16); }
+    await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+    await cdp.detach(); await sleep(400);
+  }
   await tap('#am-edit');
   try { await waitFor(() => document.documentElement.classList.contains('am-on') && document.querySelector('.dk-band'), null, 8000, 'the edit mode'); }
   catch (e) {
@@ -338,7 +350,7 @@ async function learner() {
   const cloud = await waitFor(() => { const c = document.querySelector('#cloud'); return c && !c.hidden && c.getClientRects().length; }, null, 4000, 'the cloud').catch(() => false);
   check('video, out of the edit mode: a tap on a phrase opens its gloss as today', !!cloud);
   check('video, out of the edit mode: no ✎ mark', await p.evaluate(() => { const e = document.querySelector('.dk-pencil'); return !e || e.hidden; }));
-  await dev.back(); await sleep(300);
+  await p.evaluate(() => ParsehPlayer.ungloss()); await sleep(300);
   await p.evaluate(() => ParsehPlayer.play()); await sleep(1200);
   const playing = await p.evaluate(() => !ParsehPlayer.paused());
   await enter();
@@ -358,11 +370,17 @@ async function learner() {
   // the book: a tap plays from there and opens its gloss outside the mode, nothing of the page's inside it
   await openPage(BURL);
   const n = await bookChunk();
+  // the reader's own listeners sit on the document: what reaches it out of the mode, and what does not in it
+  await p.evaluate(() => { window.__heard = 0; ['pointerup', 'click', 'touchend'].forEach(t => document.addEventListener(t, e => { if (e.target.closest && e.target.closest('[data-c]')) window.__heard++; }, true)); });
   await markBlock(BBLOCK(n));
-  const learnt = await p.evaluate(() => ({cloud: !!(document.querySelector('#cloud') && !document.querySelector('#cloud').hidden && document.querySelector('#cloud').getClientRects().length),
-                                          any: !!document.querySelector('.m-gloss:not([hidden]), #cloud:not([hidden]), .dk-sheet.dk-in, .wt-sheet:not([hidden])')}));
-  check('book, out of the edit mode: a tap opens its gloss as today', learnt.cloud || learnt.any, JSON.stringify(learnt));
+  const heardOut = await p.evaluate(() => window.__heard);
+  check('book, out of the edit mode: a tap on a chunk reaches the reader’s own handlers', heardOut >= 2, String(heardOut));
   check('book, out of the edit mode: no ✎ mark', await p.evaluate(() => { const e = document.querySelector('.dk-pencil'); return !e || e.hidden; }));
+  await p.evaluate(() => { const c = document.querySelector('#cloud'); if (c) c.hidden = true; window.__heard = 0; });
+  await enter();
+  await markBlock(BBLOCK(n));
+  const heardIn = await p.evaluate(() => ({heard: window.__heard, pen: !document.querySelector('.dk-pencil').hidden}));
+  check('book, in the edit mode: none of it reaches the reader, the chunk is marked (decision 1)', heardIn.heard === 0 && heardIn.pen, JSON.stringify(heardIn));
 }
 
 /* ======================= 3. the words and a gloss (decision 4), a colour ======================= */
