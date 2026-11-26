@@ -405,6 +405,41 @@ async function trip() {
   await sleep(1500);
   const list2 = JSON.stringify((await get('/studio/api/docs')).json);
   check('a name in use: answered in the kit dialog, saved under the new name', list2.includes('A free name'), list2.slice(0, 300));
+  // decisions 3 and 4: the LaTeX drawing sheet and the maths sheet from the row's More
+  for (const [key, sel, name] of [['latex', '.latex-overlay', 'the LaTeX drawing sheet (decision 3)'], ['maths', '.math-overlay', 'the maths sheet (decision 4)']]) {
+    await caretAt(-1); await dev.keyboard(true); await sleep(500);
+    await tap('.dk-keybar:not([hidden]) [data-dk=more]');
+    await waitFor(() => document.querySelector('.dk-keymore.dk-in'));
+    await tap(`.dk-keymore.dk-in [data-dk-key=${key}]`);
+    const open = await waitFor(s2 => !!document.querySelector(s2), sel, 8000, name).catch(() => false);
+    await dev.keyboard(false); await sleep(300);
+    check('More → ' + name + ' opens', !!open);
+    await shot(`phone--17-${key}`, name);
+    await dev.back(); await sleep(400);
+    check('back closes ' + name, await p.evaluate(s2 => !document.querySelector(s2), sel));
+  }
+  // the word cloud by a tap on a word of the language being learnt
+  await tap('#ae-switch'); await sleep(300);
+  await p.evaluate(() => { const w = document.querySelector('#sheet .fa[data-fa]'); w.id = 'ed-word'; w.scrollIntoView({block: 'center'}); });
+  await sleep(300);
+  await tap('#ed-word');
+  const cloud = await p.evaluate(() => { const c = document.querySelector('.fapal'); return !!c && getComputedStyle(c).display !== 'none'; });
+  check('a tap on a word opens its cloud (the computer\'s hover), and marks its block', cloud && await p.evaluate(() => !!document.querySelector('#sheet .dk-picked')));
+  await shot('phone--18-cloud', 'a tap on a word: its cloud');
+  await dev.back(); await sleep(200); await dev.back(); await sleep(300);
+  // Generate with an LLM: the answer pasted, checked by the server's parser, put at the cursor; a wrong one refused
+  await caretAt(-1); await p.evaluate(() => document.activeElement.blur());
+  await tap('#ae-add'); await waitFor(() => document.querySelector('.ae-addsheet.dk-in'));
+  await tap('#ae-a-llm');
+  await waitFor(() => document.querySelector('.ae-llmsheet.dk-in #ae-llm-answer'));
+  await shot('phone--19-llm', 'Exercises by an LLM: the prompt copied, the answer pasted');
+  await p.evaluate(() => { const a = document.querySelector('#ae-llm-answer'); a.value = 'Here are no exercises at all.'; a.dispatchEvent(new Event('input')); });
+  await tap('.ae-llmsheet.dk-in .dk-primary'); await sleep(1200);
+  check('a chatbot answer with no exercise is refused, with Copy what was wrong', await p.evaluate(() => !document.querySelector('#ae-llm-wrong').hidden &&
+    /Copy what was wrong/.test(document.querySelector('#ae-llm-wrong').textContent)));
+  await p.evaluate(() => { const a = document.querySelector('#ae-llm-answer'); a.value = ':::exercise single-choice\nprompt: A bookshop sells books.\n- [x] yes\n- [ ] no\n:::'; a.dispatchEvent(new Event('input')); });
+  await tap('.ae-llmsheet.dk-in .dk-primary'); await sleep(1500);
+  check('the chatbot\'s exercises go in at the cursor', await p.evaluate(() => /A bookshop sells books\./.test(document.querySelector('#src').value)));
   await dropDrafts();
 }
 
@@ -426,6 +461,12 @@ async function draft() {
   await waitFor(() => window.__appEdit, null, 20000);
   const back2 = await waitFor(() => /Kept as a draft\./.test(document.querySelector('#src').value), null, 10000, 'the draft after a restart').catch(() => false);
   check('the draft is back after a server restart', !!back2);
+  // sent to the background mid-typing: the draft goes up at once
+  await caretAt(-1); await p.keyboard.insertText(' And more.');
+  await dev.background(); await sleep(400);
+  const bg = ((await get('/__drafts/' + encodeURIComponent('editor:/studio/doc/' + DOC))).json || {}).draft;
+  check('sent to the background mid-typing: what was typed is on the server at once', !!bg && /And more\./.test(bg.value.text), JSON.stringify(bg).slice(0, 200));
+  await dev.resume(); await sleep(300);
   // back leaves at once (decision 6); the document page says Changes not saved yet
   await dev.open('/studio/doc/' + DOC); await settle(p, 600);
   await openEditor(DOC);

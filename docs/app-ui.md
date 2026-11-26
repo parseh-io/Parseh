@@ -566,6 +566,19 @@ Devkit.progress(box, {key, poll(id) -> {state: 'running'|'done'|'failed', done, 
 Devkit.say(text)                      // a polite live region (TalkBack)
 Devkit.button(label, cls, title)      // a 48 px button, pressed the moment a finger lands
 Devkit.insert(field, text, range?) / Devkit.wrap(field, before, after, range?) / Devkit.keepInView(field, barH)
+Devkit.caret(textarea) -> {top, bottom, line}; Devkit.caretInView(textarea, barH)
+                                      // (3D) a textarea's caret line in the window, measured in a mirror; keepInView
+                                      // keeps a text that scrolls itself by its caret, then the page the rest
+Devkit.lines(textarea, scroller) -> {fromText(), fromPreview(), toText(line, at), toPreview(line, at), save(), restore()}
+                                      // (3D) a text and its preview by data-src-line; restore() by the block's words
+Devkit.blockTap(container, {blocks, skip, onPick(block), scroller}) -> {clear(), picked(), mark(b), el}
+                                      // (3D) a tap marks a block, a 48 px ✎ at its corner; back, a scroll, a tap
+                                      // elsewhere clear it; what takes a tap inside the block keeps it
+Devkit.panes(…, {layout: 'auto'|'one'|'two'|'stacked', onChange}) .layout(l) .mode() .toggle()
+                                      // (3D) the layout the person chose, on every form
+Devkit.keybar(…, {buttons: [{id, room, …}], more, moreLabel, moreTitle, moreSheetTitle})
+                                      // (3D) More pinned at the row's end; on short with the keyboard up a second
+                                      // row in place of the first (back or ‹ returns); `room`: the keyboard down first
 Devkit.words                          // tap, hold, partnerName(), cannot(what, why)
 ```
 
@@ -2039,3 +2052,58 @@ his own answer. They are rules now.
 7. **The header lines stay in the text**, and a *Title and languages* sheet writes them.
 8. **A note in a seam is edited on a page of its own**, full screen; ← returns to the reader or player at the same
    seam.
+
+### As built (a0.7.1, 3D)
+
+* **Files.** The page on a device: `markdown/app/static/appedit.js` and `appedit.css`, written into
+  `templates/edit.html` by the server (`server.render_template`: `{{APP_EDIT_HEAD}}` = `deckroutes.MODE_SCRIPT` and the
+  stylesheet, `{{APP_EDIT_FOOT}}` = the script) **in the app mode only**; with it off both are empty and the page is
+  a0.7.0's (`tests/test_appedit.py`). `static/editor.js` gained one app-mode branch (`APP`, false with the mode off):
+  its own functions handed out on `window.ParsehEditor` (undo, setSource, footnote, colour, images, audio,
+  editExercise, editDrawing, editTl, …), the leave-the-page question, the layout panels and a pasted or dropped
+  figure skipped, the alignment run only side by side (down to 120 px panes), the name in use asked through
+  `ParsehEditorApp.askName`, and a `parseh:saved` event. The address in the three lists (`lib/appframe.py`,
+  `lib/appbridge.js`, `lib/parseh.js`): `/studio/doc/<id>/edit` and `<book or video>/notes/doc/<id>/edit`.
+* **The kit** (section 6, the API above): `Devkit.caret` / `caretInView` and `keepInView` for a text that scrolls
+  itself (item 2); `keybar` with More pinned and the second row on `short` (items 3, 6), `room` for an entry that
+  needs the keyboard down; `Devkit.lines` (item 4); `Devkit.blockTap` (item 5); `panes({layout})` (item 1, the switch
+  is the page's own); `lib/syncpage.js` renews the lease at once on a resume and says a lease it cannot take in the
+  device's words, and a question answered elsewhere says "Answered in Settings on <partner>" (item 7).
+* **The document page and the shelf** (`lib/devkit.js`, `docEdit`, `unsaved`): ✎ Edit in the mobile bar (the ✎ alone
+  on a phone upright, "✎ Edit" from medium up) and in the ⋯ sheet, opening the editor at the line at the top of the
+  page (`?line=`); the card "Changes not saved yet · kept N minutes ago" with *Continue*, *Save them* (PUT with the
+  library's names mark) and *Throw them away*, on the document page and on `/studio/`. The page's *Aa* is 48 px now.
+* **Notes** (decision 8): `lib/mobile.css` hides the seam's + and the viewer's ✎ only outside the app mode; in it
+  `lib/devkit.js` (`notesAsPages`) watches the note viewer's frame and opens an `/edit` address as the page itself;
+  ← goes back in history to the reader or the player, which keeps its place. A note's editor has no *An exercise*.
+* **3B's *Write it yourself*** lands on `/studio/doc/<id>/edit?at=end`, the caret on the empty line under the header.
+* **The draft**: `editor:<the document's address>` holds {text, selection, pane, scroll, llm}; the LLM's answer has
+  its own (`llm:…`), and an open LLM sheet comes back after a kill. *Throw away the changes…* in ⋯ drops it and
+  reloads the saved text.
+* **Tests.** `tests/app_editor.mjs` (by touch in the five forms, keyboard by a shrunken viewport, limits on; round
+  trips read from the document's file; the draft across a reload, a server restart and the background; back order;
+  a note made from a book's seam and back at the same scroll; three broken versions caught: More not pinned, the
+  caret not kept, the draft not saved). `ED_SHOTS=<dir>` photographs it: `.claude/a071-build/built-3d/index.html`.
+  `tests/app_kit.mjs` gained the 3D pieces (`KIT_3D=only`) on the samples page's new section; `tests/test_appedit.py`;
+  `tests/app_add.mjs` expects the editor after *Write it yourself*; `tests/test_appframe.py` the new addresses.
+* **Moved against the design.**
+  * The bar is **two rows on a phone upright** (← title Save; Preview, Layout, ＋, ⋯ and the state), one row from a
+    phone sideways up: the layout switch (decision 2) did not fit one row of 390 px with a readable title.
+  * The layout is remembered **per kit form** (narrow, short, medium, wide): the split (600 × 900) and a tablet
+    upright are both *medium* and share one choice.
+  * The insert row's buttons work the computer's own handlers (the hidden bar's `#ins-tl`, `#ins-link`, …), so a
+    device writes exactly what a computer writes; the colour is a kit sheet (five colours, *No colour*, a colour of
+    one's own), the footnote a kit dialog (its name is always `n<N>`).
+  * The word cloud on a tap is the computer's cloud placed by the word (not the reader's bottom sheet).
+  * *Edit the formula…* rewrites the first `[tex]{math}` of the block's lines (or its `:::math` fence).
+  * *⇄ Written right to left* is the computer's switch, remembered in the browser's storage, not prefs or the draft.
+  * The LaTeX drawing, maths, text-box, pictogram, doc-link, YouTube and the pictures' and recordings' managers are
+    today's overlays, each in the back order (3C's rule); *Load from a deck…* is today's dialog.
+  * *Generate with an LLM* checks the answer with `/api/preview` (an answer with no exercise is refused); its types
+    are `ParsehPromptPick.boxes`, no Anki box.
+* **Open.** The source font for Persian; spell-checking (autocorrect/autocapitalize are off on the field); a draft
+  over 2 MB is refused by the store without a word; the undo history across a kill; "changed on <partner> while
+  away" on reopening is not said yet; the 409 dialog renames only this document; the hover ✎s of the computer
+  are hidden by CSS, not unbound; the layout sheet's choice is device storage (`localStorage`), as the owner's
+  "on the device" asks.
+
