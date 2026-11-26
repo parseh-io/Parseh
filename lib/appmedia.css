@@ -85,3 +85,7 @@ html[data-app] .am-editfloat[hidden],html[data-app].am-on .am-editfloat{display:
 .am-sheet .am-lhead{font-size:19px;line-height:1.4}
 .am-sheet .am-lsense{font-size:15px;color:var(--dim,#555);margin:2px 0 6px}
 .am-sheet .am-lrow .am-row{margin:0}
+/* a chunk's or a phrase's label (its number, its time) is a button: 48 px to a finger while editing (docs/app-ui.md
+   §3.1; found by tests/app_rules.mjs) */
+html[data-app].am-on .lab{min-width:48px;min-height:48px;display:inline-flex;align-items:center;justify-content:center;
+  box-sizing:border-box}

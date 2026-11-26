@@ -43,16 +43,8 @@ function check(name, ok, detail = '') {
 const OWED = [
   ['3.13', /the exercise form/, /^textbox textarea$/,
    "markdown/app/static/exform.js: a textarea of the exercise form with no label (the form's lane)"],
-  ['3.12', /^(a deck|the exercise form)$/, /^h1#ad-title|^div\.ad-exc/,
-   "markdown/app/static/appdeck.css: the deck's title and each exercise's first line cut by an ellipsis at font scale 2 (lane A)"],
-  ['3.7', /^(a deck|the exercise form)$/, /^input#ad-q/,
-   "markdown/app/static/appdeck.css: the deck's sticky filter row ignores a side inset (a phone held sideways) (lane A)"],
   ['3.7', /^the exercise form$/, /^textarea /,
    "markdown/app/static/exform.js/.css: the exercise form's sheet ignores a side inset (the form's lane)"],
-  ['3.1', /^the documents$/, /^input#intext /,
-   'markdown/app/templates/index.html, static/mobile.css: "search in text too", its label under 48 px high (the studio shelf)'],
-  ['3.1', /^the (reader|player), editing$/, /^button\.lab /,
-   "lib/tex2html.py (the reader), youtube/lib/style.css (the player): a chunk's or a phrase's label, a button under 48 px (3E)"],
 ];
 function sift(rule, page, list) {
   const left = [];

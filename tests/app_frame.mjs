@@ -58,13 +58,7 @@ async function deckOptions(page) {
 /* WORDING OWED BY ANOTHER LANE: found by the walk, mended in a file this suite's lane does not own.  Each is said,
    and does not fail the walk, until that lane's work is merged; the source check below then holds the file to it
    (the line gone from the source = the entry to be dropped from this list). */
-const OWED = [
-  {re: /as in Anki/, file: 'markdown/app/static/appdeck.js', who: 'lane A (appdeck.js:580, the deck options sheet)'},
-  {re: /changed here and on the computer since they last agreed/, file: 'lib/appsettings.js',
-   who: 'lane A (appsettings.js:264, Settings → Devices, "Questions waiting")'},
-  {re: /language is added on a computer/, file: 'lib/appsettings.js',
-   who: 'lane A (appsettings.js:772, Settings → Languages: "A new language is added on a computer.")'},
-];
+const OWED = [];
 function owed(line) { return OWED.find(o => o.re.test(line)); }
 
 /* A NOTE IN A BOOK'S SEAM, made as a person makes one (the reader's edit mode, a seam's +): its editor's address */

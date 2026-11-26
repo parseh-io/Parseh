@@ -452,3 +452,6 @@ html[data-app] [data-parseh-install],
 html[data-app] :is(.kp-btn,.kp-pair,.kp-said,.m-takeout,.m-giveback){display:none!important}
 /* words for one side of the app mode (a0.7.1): .app-only in the app alone, .app-not everywhere else */
 html[data-app] .app-not,html:not([data-app]) .app-only{display:none!important}
+/* the shelf's "search in text too": its label is the tap area, 48 px high in the app mode (docs/app-ui.md §3.1;
+   found by tests/app_rules.mjs) */
+html[data-app] label.check{min-height:48px;box-sizing:border-box}

@@ -2612,6 +2612,14 @@ function initStudy() {
       rate(RATINGS[+e.key - 1]);
       return;
     }
+    // Space shows a flashcard's answer too, in the app mode (docs/app-ui.md, decision 6: a tablet's keyboard), never
+    // on a control, where Space presses that control
+    if (e.key === " " && document.documentElement.hasAttribute("data-app")
+        && card.kind === "flashcard" && !card.revealed && !(t.closest && t.closest(CONTROL))) {
+      e.preventDefault();
+      reveal();
+      return;
+    }
     if (e.key !== "Enter") return;
     // a button of the page itself (Check, Skip, Edit, a rating) does what it
     // says; so does a control of the exercise reached from the keyboard

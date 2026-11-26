@@ -752,14 +752,8 @@ async function realShortcuts() {
     await p.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur());
     await p.keyboard.press('Space');
     await sleep(250);
-    let shown = await p.evaluate(() => !document.querySelector('#rating-bar').hidden);
-    if (!shown) {
-      owedKeys.push('Space shows the answer in studying (decision 6): markdown/app/static/decks.js answers Enter only');
-      await p.keyboard.press('Enter');
-      await sleep(250);
-      shown = await p.evaluate(() => !document.querySelector('#rating-bar').hidden);
-    }
-    check('real keys: studying, the answer shown from the keyboard', shown);
+    const shown = await p.evaluate(() => !document.querySelector('#rating-bar').hidden);
+    check('real keys: studying, Space shows the answer (decision 6)', shown);
     const c0 = await p.evaluate(() => document.querySelector('#study-counts').textContent + '|' + document.querySelector('#study-stage').textContent.slice(0, 80));
     await p.keyboard.press('3');
     await sleep(800);
