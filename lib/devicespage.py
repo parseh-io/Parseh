@@ -307,7 +307,18 @@ def _api(what, body, where):
         return {"result": D.cancel(str(body["id"]))}
     if what == "unit":
         uid = resolve(body)
-        out = {"unit": uid, "question": None, "out_of_date": False, "what": ""}
+        # a0.7.1 fix D: the version the page shows and the newest one a partner's sync brought (lib/unitchanges.py),
+        # for the "changed on <partner>" notice; {"only": "version"} is the page's light ask, every 20 s
+        version = None
+        if uid:
+            try:
+                import unitchanges
+                version = unitchanges.of(uid, _names())
+            except Exception:               # noqa: BLE001 -- a page never fails over its notice
+                version = None
+        if body.get("only") == "version":
+            return {"unit": uid, "version": version}
+        out = {"unit": uid, "question": None, "out_of_date": False, "what": "", "version": version}
         C = rules()
         if uid and C:
             q = C.question_for(uid)
