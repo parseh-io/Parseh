@@ -2528,3 +2528,278 @@ answer. They are rules now.
   not offered; an LLM sheet open when the app was killed comes back only when the same stretch is opened again; "This
   video was changed on <partner>" on reopening is not said yet (3D's open item too); the computer's sources column is
   not offered.
+
+---
+
+## What a device holds (4A)
+
+Lane 4A design, a0.7.1. The mechanics are agreed in `docs/sync.md`, "What a device holds (a0.7.1, design)", with its
+"Decided with the owner (2026-11-25)" (decisions 1–7, streaming included); this section designs **only what a person
+sees and touches**. Seen through the launcher: `.claude/a071-build/design-4a/index.html` (the prototype is
+`.claude/a071-build/proto-4a/`, laid over the real pages; nothing in Parseh changed). The device was really paired with
+1B's partner; **what the partner holds, the recordings' list and the stream are faked** in the prototype, because
+`syncheavy` is not built and a sync from the seeded device moved nothing to write `elsewhere()` rows from (taken [],
+held [], `elsewhere` []).
+
+### What it is today
+
+| piece | where | in the app mode | 4A |
+|---|---|---|---|
+| *Keep on this phone* / *Change what is kept* / *Remove from this phone* | `lib/keep.js`, drawn in the reader's and the player's header or the gear's last group, a deck's and a document's page | **absent**: keep.js stands down in `data-app` (no worker, no keep sheet, "nothing kept") | **kept** for the phone's browser (still a reader, the owner's decision); **its sheet's design moves** into the app's recordings sheet below: two-line rows (chapter · section, then the paragraphs dim), rows four fifths wide with the clear strip that scrolls, 48 px+, *Select all* and *Clear all* as two buttons, the finger drawn down the boxes (`dragging`), what is broken said in its own row, the notes as one row |
+| the reader gear's row *Away from the computer* | `lib/gear-reader.js` 773, borrows `.kp-btn` | an empty slot (the button is never drawn) | **replaced** by the group *On this device* |
+| `lib/offline.py` (`small` / `media` / `notes`, `where`, sizes) | the doors `<thing>/__offline` | still served, read by nobody in the app mode | **kept**: its split *is* the heavy predicate (`syncheavy.heavy`), and its `where` gives each recording's chapter and section (`syncheavy.listing`) |
+| `lib/sw.js` (the worker's caches) | browser mode | absent (2B) | unchanged |
+| a deck's *Keep on this phone* / *Take it out* | deck page | removed (2B) | **gone**: a deck has no heavy files (decision 1); *Remove from this device* takes its place in the deck's ⋯ |
+| the document's *Keep on this phone* | document page | removed (2B) | *Remove from this device* in its ⚙; a recording not here is drawn in place of its player (below) |
+| *What this computer holds* (leave out a language or a thing, *on <partner>* list) | `lib/devicespage.py` (browser) | absent (3A: Devices is the app's own section) | **moved** into Settings → *What this device holds*: the languages left out as chips |
+| Settings → *What this device holds* | `lib/appsettings.js` `drawHolds` (3A) | the room per kind with a meter; the card *What comes from your computers* says "chosen here once fetching is in place"; then 3C's *Recently deleted decks* and 3E's *Recently deleted videos* with *Put back* | **kept and filled**: the meter stays, each kind opens its things; the placeholder card becomes the three choices; the two bins **stay here under one heading** *Recently deleted, for 30 days* (now that this is 4A's page, they are where they belong, not a lodger) |
+| the shelves | `/m/books/`, `/m/videos/`, a channel's page, `/studio/`, `/exercises/` (3A's groups as blocks) | only what is here | the "on <partner>" cards (3A's decision 2) |
+| 3B's *Fetch it from <partner>* for a linked bundle's recording | the book add flow | not built | the same fetch as a recording's here |
+
+### The shelves: "on <partner>" cards
+
+3A agreed the place (in their language's group, after what is here, dashed, *Fetch*) and the counts. 4A draws it:
+
+* **The card**: the title and the latin line dimmed; one line *⇣ on Desk computer · 6 MB, 24 recordings 212 MB*
+  (question 1); then, low at the right, **Fetch** (48 px, the accent) and, for a video, **▶ Watch** before it. A tap
+  anywhere else on the card opens Fetch's sheet. TalkBack reads *Shahnameh for beginners, on Desk computer*.
+* **Fetch's sheet** (the kit's sheet: bottom on a phone upright, side elsewhere): the title, what comes with its size,
+  what stays on the partner with its size (*the 24 recordings, each fetched later from the ⚙*; *the film, stays on
+  Desk computer unless you take it*), the room free; then **Fetch · 6 MB** (primary) and **With everything · 218 MB**.
+  A fetch that will not fit is refused before it starts (3A's decision 6), saying how much is missing.
+* **While it comes**: the card's buttons give way to a line and a bar, *Fetching · 2 of 6 MB*, and **Stop**
+  (`Devkit.progress`, kept by the server: found again after the background or a kill). When the light parts are in,
+  the card becomes an ordinary card **in place** (the scroll kept on it). *With everything* opens as soon as the light
+  parts are in; its card then says *recordings 4 of 24* until the rest is in.
+* **Stopped**: *Stopped at 41 %: Desk computer could not be reached. It goes on from there by itself when Desk
+  computer is back* and **Try now**. Other failures in words, from `syncheavy`/`fetch`: *Desk computer no longer has
+  this book: sync, then look again*; *Not enough room: 120 MB more are needed*.
+* **The partner away**: the cards stay; Fetch and Watch are greyed and the card says *Desk computer cannot be reached*
+  (3A). The verdict is the frame's (`appframe.offline()`), never one slow answer.
+* **Several partners**: the line names the one that agreed last (*on Desk computer*; *on Desk computer and Laptop*
+  when both hold it); Fetch asks them in `syncheavy`'s order with no choice to make.
+* **Where else**: a channel with no video here is a dashed channel card; on a channel's page each video not here is a
+  dashed video card with **▶ Watch** and **Fetch**; the studio's library and the decks use the same card in their lists
+  (no Watch: nothing there streams).
+
+| form | the card |
+|---|---|
+| phone upright | one column; the buttons at the card's right foot, in the thumb's reach |
+| phone sideways | two columns (3A); the same card |
+| split (600) and tablet upright | two columns; the sheet is a side sheet |
+| tablet sideways | three columns; side sheet without scrim, the shelf usable beside it |
+
+### Watch from <partner>: the streamed player
+
+Decision 7: the light parts come first, then the film plays through the device's own server; nothing of it is kept.
+
+* **From the card**: *▶ Watch* turns the card into *Getting the transcript and the glosses · 180 kB · then it plays from
+  Desk computer* with a bar; then the player opens, already playing (a tap asked for it).
+* **The player of a video held without its film** shows, where the film would be, a cover: *The film is on Desk
+  computer · 84 MB*, **▶ Watch from Desk computer** (primary) and **Fetch the film · 84 MB**, and under them *The lines,
+  the glosses and the notes are here.* The transcript below works as ever (reading, glosses, notes, the edit mode).
+* **Playing streamed**: a small chip at the film's top left, *⇄ from Desk computer · nothing kept here*, which fades
+  after 4 s and comes back with the controls. Seeking is the film's own (the ranges are passed through). On mobile data
+  the chip adds *on mobile data, about 300 MB an hour* the first time in a film (question 3; needs the bridge's
+  network kind, kit gap 4).
+* **The partner gone mid-film**: playback stalls; after the frame's verdict (silence, not one slow range) the film is
+  covered: ***Desk computer* cannot be reached · Stopped at 0:12. It tries again by itself; the lines stay here.**
+  **Try now** and **Fetch the film when it is back** (queued: it starts at the next reach). The lines and the glosses
+  stay usable under the cover; the time stays where it was.
+* **It comes back** (the frame sees it, or `onResume`): the cover says ***Desk computer* is back** with **▶ Go on from
+  0:12**, and does not play by itself (question 2).
+* **Background**: the WebView pauses the film as it pauses any; on the way back it is paused at its time, the stream
+  opened again on ▶. A kill: the player reopens on the cover with the time remembered (the player's own place).
+* **A video linked to YouTube**: unchanged, plays from YouTube; no cover, no Watch.
+
+| form | the cover and the chip |
+|---|---|
+| phone upright | over the film's box at the top; the buttons wrap to two lines under 360 px |
+| phone sideways | the film's box is the left half; the cover in it, the lines at the right |
+| tablet, split | as phone upright, larger |
+| tablet sideways | over the film beside the transcript |
+
+### The gear: *On this device*
+
+In the reader's and the player's ⚙ (and the document's), a group **On this device** before *The guide to this page*,
+where *Away from the computer* stood. Shown only with a partner paired, or for a thing with heavy files absent.
+
+* **A book**: *Recordings · 3 of 12 here · 11 MB* with the line *fetching 1, 2 waiting · 37 MB more on Desk computer*,
+  and **Choose…**, which opens the recordings sheet. A book made here: *made on this device: its recordings stay*, no
+  button (sync.md: freeing is refused).
+* **A video**: *The film · on Desk computer · 84 MB* with **▶ Watch from Desk computer** and **Fetch · 84 MB**; with
+  the film here: *The film · here · 84 MB* and **Free 84 MB** (not for one made here). Its notes' recordings, if any, as
+  one more row *The notes' recordings · 5 · 2 MB* with Fetch / Free.
+* **A document**: *Recordings · 2 of 3 here*, the same sheet; and in the text, a recording not here is drawn in place
+  of its player as one 48 px button *⇣ Fetch this recording · 0.4 MB*, which becomes the player when in.
+* **Remove from this device…** on every thing's ⚙ (book, video, document) and in a deck's ⋯, with the line *it
+  stays on Desk computer; Fetch brings it back*.
+
+### The recordings sheet (the keep sheet, in the app)
+
+The design the owner gave keep.js in 2026-09, kept: what is ticked **is on this device** (checked by `syncheavy`, not
+believed); a tick fetches, an untick frees.
+
+* **Head**: *Recordings on this device*. First row a switch: *Keep all of this book's recordings here, new ones too*
+  (`holding.json` `light.units`, sync.md); on, every row is ticked and new recordings come with syncs.
+* **The lead**: *Ticked is on this device. Tick to fetch from Desk computer, untick to give the room back. A finger
+  drawn down the boxes takes every one it crosses; the strip at the right scrolls.* Then **Select all** and **Clear
+  all**, two 48 px buttons.
+* **The rows**: **four fifths of the sheet's width**, at least 56 px (two lines), the box 24 px inside a row that is
+  the target; the chapter and section on top (*2 · Kingston · Montmorency*), the paragraphs dim under them, the size at
+  the right. A row being fetched has a thin bar and *fetching 61 %*; others *waiting*; a stopped one is edged in amber
+  with *stopped: Desk computer cannot be reached*. The notes' recordings are one row at the foot.
+* **The strip**: the last fifth, right of the rows, scrolls the sheet (nothing there takes the drag); in a right-to-left
+  book the sheet stays in the interface's direction, so the strip stays at the right.
+* **The foot**: one button that says what it will do: *Fetch 4 · 15 MB*, *Free 2 · 7 MB*, *Fetch 4 · 15 MB, free 2*,
+  *Nothing to change* (greyed). Freeing asks nothing (the partner holds it); a fetch that will not fit is refused in the
+  sheet. Closing the sheet keeps the queue running; the gear's row says *fetching 2 of 4*.
+* **One at a time**: the queue is `syncheavy.fetching()`'s order; reordering is not offered (the order ticked).
+
+| form | the sheet | list · row · strip (measured, px) |
+|---|---|---|
+| phone upright | bottom sheet, ≤ 86 % of the height | 358 · 286 · 72 |
+| phone sideways | side sheet, full height, half the width | 390 · 312 · 78 |
+| split 600 | side sheet 400–480 px | 368 · 294 · 74 |
+| tablet upright | side sheet 400–480 px at the right, scrim | 368 · 294 · 74 |
+| tablet sideways | side sheet 480 px, no scrim, the book readable beside it | 448 · 358 · 90 |
+
+* **Opening it closes the ⚙** (the prototype left the page's own bottom tray under the side sheet on a tablet: two
+  sheets at once); back from the recordings sheet returns to the ⚙.
+* **The chapter as a heading, the section in the row**: at 286 px the line *1 · Getting ready · Harris has a list*
+  is cut after 25 characters, losing the section, which is what tells two recordings apart. In the build the chapter
+  is a small heading between its rows (the stroke passes over it), and the row says the section alone.
+
+Question 4 asks whether a tablet keeps the kit's side sheet. The measures are in the gallery's *Measured*.
+
+### The narration meets a recording not here
+
+Playing on, the reader reaches a paragraph whose recording is on the partner. It stops at the end of the last one here
+and a bar at the foot (`Devkit.pickBar`) says *The next recording, 3 · The maze, is on Desk computer · 4 MB* with
+**Fetch and go on** (question 5). Tapping ▶ on such a paragraph says the same. With the partner away: *… is on Desk
+computer, which cannot be reached*, no button.
+
+### Remove from this device
+
+A kit dialog (bottom on a phone upright, centred elsewhere), the words from `syncexchange.can_remove`:
+
+* **Allowed**: *Remove "Three Men in a Boat" from this device?* — *It stays on Desk computer (as of its sync 4 min
+  ago) and is shown there on the shelf; Fetch brings it back. Frees 48 MB here. Nobody is asked anything.*
+  **Remove** / **Keep it**. Then the shelf, with the thing as a dashed card where it stood.
+* **Partner away, last sync agreed**: the same, *Desk computer cannot be reached now, but had exactly this version at
+  its sync yesterday at 21:40* (decision 4).
+* **A change not yet there**: *Not yet on Desk computer* — *A change made here (a chunk's meaning, 2 min ago) has not
+  reached Desk computer.* **Sync now, then remove** / **Not now**.
+* **The only copy**: *This is the only copy* — *No paired computer has it, so removing it here would delete it.
+  Deleting is asked on every computer, as every deletion is.* **Delete…** (the ordinary deletion) / **Keep it**.
+* **A question waiting** / **open in the editor**: the dialog says so with **Open the question** / **Close the editor
+  first**.
+* **From the shelves** too (question 6): a hold enters the kit's select mode (as 3E's channel page), the bar has
+  **Remove from this device**; one dialog for all, listing what cannot be removed and why.
+
+### Settings → What this device holds
+
+The section keeps 3A's head (Parseh's room and the free room, the meter by kind) and becomes:
+
+1. **By kind**: *Books · 7 here · 2 on Desk computer · 1.2 GB*, *Videos*, *Documents*, *Exercise decks*, *Reading
+   help*; each a 52 px row that opens its things **biggest first** (question 7), each with its state (*12 of 12
+   recordings*, *without its recordings*, *made on this device: kept whole*) and **Free 388 MB** (its heavy files) and
+   **Remove…** where allowed. Reading help opens nothing (its own section has Remove).
+2. **What comes from your computers**: *What this device made stays whole, always.* Three switches, 56 px rows:
+   *Books without their recordings*, *Videos without their film*, *Documents without their recordings* (on by default,
+   decision 2); then *Languages left on Desk computer* as chips with × and **+ Leave a language there…** (a list).
+   Turning a switch off asks nothing and fetches nothing at once: what is already here stays as it is; new things come
+   whole.
+3. **Fetching now**: the queue, each with its state and **Stop** / **Try now**; absent when empty.
+4. **Recently deleted, for 30 days**: 3C's decks and 3E's videos, as built (`drawBin`, `drawVideoBin`), under one
+   heading. Documents are not in it (the studio has no bin on a device yet: still open).
+
+Phone: one column, the section on the whole screen. Tablet: the section beside the list (3A).
+
+### Fetch: progress, failure, the background
+
+* Every fetch is a server task (`syncheavy`, `syncexchange.fetch`), drawn with `Devkit.progress` keyed by the thing's
+  id: after the background, a kill or a server restart it is found again. A cut fetch continues from its part.
+* Failures are said where the fetch was asked (the card, the row, the gear) and in *Fetching now*; never a toast alone.
+* **The background**: fetches go on while the app is in the background as far as the app keeps its server alive (the
+  app's side, `docs/app.md`); on the way back `onResume` re-reads the cards and rows in place. Whether a fetch's end is
+  a notification: question 8.
+* **The network**: a fetch the person asks starts on any network, saying *on mobile data* in the sheet when it is
+  (kit gap 4). A recording fetched again because it changed on the computer follows the background-sync choice
+  (decision 6).
+
+### The keyboard, back, the background
+
+* **Keyboard**: no field, except *Leave a language there…*'s list filter, if any. Nothing here moves with it.
+* **Back**: the sheet or the dialog closes first; then the gear; the player's cover is not a step. The select mode
+  leaves on back.
+* **Turning**: an open sheet stays open; the recordings sheet keeps its scroll on the same row.
+
+### What the kit must add
+
+1. **`Devkit.sweep(list, {row})`**: keep.js's `dragging`, lifted: rows with `touch-action:none`, a stroke sets every
+   box it crosses to what the first became, the click after it swallowed, the strip left free.
+2. **`Devkit.progress` in a card or a row**: a compact form (one line, a 6 px bar, Stop) inside another element.
+3. **A dashed "elsewhere" card** in `appshelf.css`, for the four shelves alike.
+4. **The network's kind from the bridge**: `ParsehApp.network()` → `wifi` | `metered` | `none` (docs/app.md), for
+   *on mobile data* in the fetch sheet and the stream's chip.
+5. **A cover over a media box** (`Devkit.cover(box, {title, text, actions})`): the film not here, the stream lost, it
+   is back; above the native controls, out of the transcript's way.
+6. **The gear's group from outside**: `ParsehGear.addGroup({id, label, rows})` for the reader's, the player's and the
+   document's ⚙, so 4A does not reach into `.pg-group`s (the prototype had to).
+
+### What the prototype showed
+
+* Measured in the five forms (gallery, *Measured*): every row 56 px, the strip 72–90 px (≥ 48); a finger drawn
+  (CDP touch events) down rows 7 to 10 changed exactly those four boxes in every form; the same stroke in the strip
+  ticked nothing and scrolled the sheet by 118–260 px on a phone, the split and a tablet sideways. On a tablet upright
+  the twelve rows fit the 1280 px sheet whole, so there was nothing to scroll: not a failure, but the strip is only
+  ever needed where the list is taller than the sheet.
+* No new target under 48 px and no sideways scroll on any prototype screen; the screens flagged are today's (the
+  player's caption times 37 × 22, the reader's paragraph numbers 30 × 18, the player's 1× chip 41 × 36), seen under
+  the sheets.
+* The reader's ⚙ on a phone is a list of rows that open pages; *On this device* fits as one more group before the
+  guide's link, without a page of its own.
+* The phone's browser today (`browser-*`, app mode off): the harness's served reader drew no *Keep on this phone*
+  (keep.js offers it only where it can keep), so the old keep sheet is described from `lib/keep.js` and
+  `lib/parseh.css` (`.kp-row`, 80 %, the strip), not shot.
+* Today's shots (`today-*`) show the app mode's gear with nothing where *Away from the computer* stood, and the
+  holds section's placeholder.
+
+### Still open
+
+* `elsewhere()` gives ids and partners only: the card needs a title, a latin line and the two sizes, i.e. the
+  partner's description (`describe()`'s `sizes`, sync.md) kept with the `elsewhere` row.
+* A studio document's bin on the device (*Recently deleted documents*): not in 3D's or 3E's scope, nor here.
+* How long the app keeps its server alive in the background for a big fetch (the app's repository).
+* The index of part two still says "to be written" for this section: updated at the merge (4B edits the next line).
+
+### Questions for the owner
+
+1. **What an "on <partner>" card says of its size.** (a) Both, in one line: *6 MB, 24 recordings 212 MB*. (b) Only
+   what Fetch brings (*6 MB*). (c) Only the whole (*218 MB*). *I recommend (a):* the light size is what a tap costs,
+   the heavy one is why the book is not here; both fit one line on a phone.
+2. **A streamed film whose partner comes back.** (a) The cover says *Desk computer is back* with *▶ Go on from 0:12*;
+   nothing plays by itself. (b) It goes on playing by itself. (c) Nothing is said; the person presses ▶. *I recommend
+   (a):* the person may have walked off or be reading the lines; a film starting by itself is a surprise.
+3. **Streaming on mobile data.** (a) Allowed; the chip says *on mobile data, about 300 MB an hour* the first time in
+   a film. (b) Follows the background-sync choice: refused on mobile data when that says Wi-Fi only. (c) Allowed,
+   nothing said. *I recommend (a):* Watch is a tap the person made now; a warning is enough, and (b) would refuse
+   what was just asked. Needs the bridge's network kind.
+4. **The recordings sheet on a tablet.** (a) The kit's side sheet (400–480 px), rows four fifths of it, the strip at
+   its right. (b) A wide dialog (about 720 px) in the middle, rows four fifths of that. (c) The side sheet, with rows
+   in two columns. *I recommend (a):* the same sheet as every other on a tablet, the book visible beside it, and
+   two columns would make the finger's stroke ambiguous.
+5. **The narration reaches a recording not here.** (a) It stops after the last one here, and a bar offers *Fetch
+   and go on*. (b) It skips to the next recording that is here. (c) It fetches by itself when the partner is
+   reachable and goes on. *I recommend (a):* a skip loses the place silently, and (c) spends room and data unasked,
+   against the owner's "nobody wants it by surprise" (2026-09-22).
+6. **Remove from this device, from the shelves too.** (a) Also from a shelf: hold → select → *Remove from this
+   device*, one dialog for all. (b) Only on a thing's own page and in Settings. *I recommend (a):* freeing room is
+   usually several things at once, and 3E already put select-and-delete on the channel page.
+7. **Settings' kinds: the things inside.** (a) Each kind opens its things biggest first, with *Free* and *Remove* on
+   each. (b) Only the totals per kind; freeing is done on each thing's page. *I recommend (a):* a full phone is
+   answered by "what is biggest", which no single page can show.
+8. **A notification when a fetch ends.** (a) Only when the fetch ran while the app was in the background. (b) For
+   every fetch. (c) Never. *I recommend (a):* in front, the card already says it; in the background, a 300 MB film
+   is worth one line, as a job's end is.
