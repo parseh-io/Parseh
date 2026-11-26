@@ -634,12 +634,13 @@ samples page in every form.
 Each section is written and agreed just before its surface is built.
 
 * **The hub and the shelves** (2B, 3B, 4A) — below, agreed 2026-11-25.
-* **Settings** (3A) — below, agreed 2026-11-25.
-* **Every add flow** (3B) — below, agreed 2026-11-25.
-* **The exercise form and the deck pages** (3C) — below, for the owner's agreement.
-* **The editor** (3D) — below, for the owner's agreement.
-* **Editing inside a video and a book** (3E) — below, for the owner's agreement.
-* **What a device holds** (4A), with the recordings list of a book held without them — below, for the owner's agreement.
+* **Settings** (3A) — below: agreed (2026-11-25) and built (its "As built").
+* **Every add flow** (3B) — below: agreed (2026-11-25) and built (its "As built").
+* **The exercise form and the deck pages** (3C) — below: agreed (2026-11-25) and built (its "As built").
+* **The editor** (3D) — below: agreed (2026-11-26) and built (its "As built").
+* **Editing inside a video and a book** (3E) — below: agreed (2026-11-26) and built (its "As built").
+* **What a device holds** (4A), with the recordings list of a book held without them — below: agreed (2026-11-26)
+  and built (its "As built").
 * **The jobs a device sends** (4B) — below: designed, agreed (2026-11-26) and built (its "As built").
 
 ---
