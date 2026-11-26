@@ -181,7 +181,6 @@ async function partA() {
         (await p.textContent('#job-b')) === 'Have ' + partnerName + ' make it');
   await measure('the transcript step');
   await shot('a01-transcript-step', 'The transcript step: "Have Desk computer make it", the tile the job is sent from.');
-  console.log('    who:', JSON.stringify((await get('/__jobs/who?kind=record-transcribe&lang=fa')).json).slice(0, 600));
   await tap('#job');
   await waitFor(() => !!document.querySelector('.dk-send-sheet .dk-send-line'), null, 15000, 'the send sheet');
   const sheet = await p.evaluate(() => ({line: document.querySelector('.dk-send-line').textContent,
