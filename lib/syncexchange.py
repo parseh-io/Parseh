@@ -444,7 +444,12 @@ def op_have(partner, payload, body):
     recover()
     synclog.flush()
     synclog.scan()
-    out = {"ok": True, "install": _me(), "rows": [_with_about(_row_out(r), r) for r in synclog.rows()]}
+    rows = synclog.rows()
+    by_owner = collections.defaultdict(list)
+    for r in rows:
+        if not r["deleted"]:
+            by_owner[owner_of(r["unit"])].append(r)
+    out = {"ok": True, "install": _me(), "rows": [_with_about(_row_out(r), r, by_owner) for r in rows]}
     try:                                       # lane G: the builds and drawings here, by their source
         import syncbuilds
         out.update(syncbuilds.rows())
@@ -456,15 +461,17 @@ def op_have(partner, payload, body):
 _ABOUT = {}
 
 
-def _with_about(out, r):
+def _with_about(out, r, by_owner=None):
     """a0.7.1, 4A: a whole thing's row says its title and its sizes, so a device that leaves it out can show it as
     an "on <partner>" card with both sizes.  Optional: an older partner neither sends nor reads it."""
     if r["deleted"] or r["kind"] not in ("book", "video", "doc", "deck"):
         return out
     key = (r["unit"], r["hash"])
+    if len(_ABOUT) > 20000:
+        _ABOUT.clear()
     if key not in _ABOUT:
         try:
-            _ABOUT[key] = about(r["unit"], r)
+            _ABOUT[key] = about(r["unit"], r, (by_owner or {}).get(r["unit"]))
         except Exception:                       # noqa: BLE001 -- a card without its words, never a failed sync
             _ABOUT[key] = None
     if _ABOUT[key]:
@@ -472,9 +479,9 @@ def _with_about(out, r):
     return out
 
 
-def about(uid, row=None):
+def about(uid, row=None, rows=None):
     """{"title", "latin", "light", "heavy", "heavy_n"} of a whole thing here: its name and the bytes of its light
-    and heavy files (its notes' included)."""
+    and heavy files (its notes' included).  `rows`: the owner's log rows, when the caller has them grouped."""
     import syncheavy
     u = syncunits.locate(uid)
     title, latin = "", ""
@@ -487,7 +494,7 @@ def about(uid, row=None):
     except (OSError, ValueError, TypeError, AttributeError):
         pass
     light = heavy = n = 0
-    for r in synclog.rows():
+    for r in rows if rows is not None else synclog.rows(deleted=False):
         if r["deleted"] or owner_of(r["unit"]) != uid or not r["files"]:
             continue
         try:

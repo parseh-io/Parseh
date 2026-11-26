@@ -239,7 +239,11 @@ def kinds():
     for c in elsewhere()["cards"]:
         els.setdefault(c["kind"], 0)
         els[c["kind"]] += 1
-    for r in synclog.rows(deleted=False):
+    rows = synclog.rows(deleted=False)
+    grouped = {}
+    for r in rows:
+        grouped.setdefault(X.owner_of(r["unit"]), []).append(r)
+    for r in rows:
         if r["kind"] not in by:
             continue
         try:
@@ -249,7 +253,7 @@ def kinds():
         size = _tree(u.where)
         title = ""
         try:
-            title = X.about(r["unit"], r)["title"]
+            title = X.about(r["unit"], r, grouped.get(r["unit"]))["title"]
         except Exception:                               # noqa: BLE001
             title = r["unit"].split("/")[-1]
         heavy = [f for f in H.listing(r["unit"])]
