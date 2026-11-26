@@ -47,7 +47,9 @@ const SQL = 'import json,sqlite3,sys\nc=sqlite3.connect(sys.argv[1])\nprint(json
 const sql = (db, q) => pyRun(SQL, db, q);
 async function until(fn, ms = 30000, every = 300) {
   const t = Date.now();
-  for (;;) { const v = await fn(); if (v) return v; if (Date.now() - t > ms) return v; await sleep(every); }
+  // a page that navigates while it is asked (a reload after Remove) answers nothing this round: asked again
+  for (;;) { let v; try { v = await fn(); } catch (e) { if (!/context was destroyed|navigation/i.test(String(e))) throw e; }
+    if (v) return v; if (Date.now() - t > ms) return v; await sleep(every); }
 }
 
 const dev = await startDevice({form: 'phone', tree: 'seeded', partner: true, limits: true, headless: true});
