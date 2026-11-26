@@ -6,8 +6,8 @@
    and does everything through the deck's own API and decks.js's helpers (call, deckApi, formPreview, uploads,
    deckFromPage, applyChainExtras, editDirections, savedToast):
 
-     the bar: ←, the deck's name, ⋯ (Rename…, Options…, Written in, Export…, Copy exercises from a document…, Delete
-       the deck…), then the page's own ◐ ⚙
+     the bar: ←, the deck's name, ⋯ (Rename…, Options…, Written in, Export…, Copy exercises from a document…, Remove
+       from this device… (4A's dialog, AppHolds.removeFlow), Delete the deck…), then the page's own ◐ ⚙
      the head: the language, the counts, Study now and Cram all (today's /study and /cram, unchanged)
      a half-written card: an exercise the form was left with ("An exercise you were writing"), Continue, Discard
      the list's bar, sticky: the search, Filters, Select; a filter that is on is a chip with ×
@@ -561,6 +561,9 @@
       {label: 'Export…', id: 'ad-export', note: 'A .zip another Parseh can import', run: exportSheet},
       {label: 'Copy exercises from a document…', id: 'ad-fromdoc', note: 'The add flow, with this deck chosen', run: function () {
         location.href = '/m/decks/add/?way=doc&deck=' + encodeURIComponent(deck.path); }},
+      window.AppHolds ? {label: 'Remove from this device…', id: 'ad-rmdeck', note: 'It stays on your computers; Fetch brings it back',
+        run: function () { var t = {}; t['deck:' + deck.path] = deck.name;
+          AppHolds.removeFlow(['deck:' + deck.path], function (gone) { if (gone && gone.length) location.href = '/exercises/'; }, t); }} : null,
       {label: 'Delete the deck…', id: 'ad-deldeck', danger: true, run: deleteDeck}], 'ad-decksheet');
   }
   function rename() {
@@ -577,7 +580,7 @@
       ['learning_steps', 'Learning steps (minutes)', 'steps'], ['relearning_steps', 'Relearning steps (minutes)', 'steps'],
       ['graduating_interval', 'Graduating interval (days)', 'whole'], ['easy_interval', 'Easy interval (days)', 'whole'],
       ['maximum_interval', 'Maximum interval (days)', 'whole']];
-    var c = mk('div', 'ad-options'); c.appendChild(mk('p', 'ad-dim', 'How this deck schedules its exercises, as in Anki.'));
+    var c = mk('div', 'ad-options'); c.appendChild(mk('p', 'ad-dim', 'How this deck schedules its exercises.'));
     var inputs = {};
     specs.forEach(function (sp) {
       var lab = mk('label', 'ad-field'); lab.appendChild(mk('span', '', sp[1]));

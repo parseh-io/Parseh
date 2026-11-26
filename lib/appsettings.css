@@ -82,3 +82,11 @@ details.as-more>summary{min-height:48px;display:flex;align-items:center;cursor:p
 a.m-door.app-settings-door{border-style:solid;background:var(--card)}
 .m-tags .tag.app-warn{border-color:#b7791f;color:#8a5a12}
 html[data-theme=dark] .m-tags .tag.app-warn{color:#e8b25e}
+/* a sync question (fix A): the two versions as on Settings -> Devices, stacked on a phone, side by side on a tablet */
+.as-sides{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:8px}
+html[data-form="medium"] .as-sides,html[data-form="wide"] .as-sides{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.as-side{border:1px solid var(--rule);border-radius:12px;padding:12px;min-width:0}
+.as-side h4{margin:0 0 4px;font-size:16px}
+.as-side .dk-btn{width:100%;margin:8px 0}
+.as-diff{font:13px/1.45 ui-monospace,monospace;white-space:pre-wrap;word-break:break-word;margin:4px 0 0;max-height:40vh;overflow:auto;background:var(--card);border-radius:8px;padding:8px}
+.as-diff .as-add{color:#1d7a3a}.as-diff .as-del{color:#b3261e}.as-diff .as-hunk{color:var(--dim)}

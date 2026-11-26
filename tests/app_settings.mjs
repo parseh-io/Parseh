@@ -179,7 +179,7 @@ async function pairing() {
   await shot('settings-devices-paste');
   await dev.page.fill(sheetSel + ' input', payload);
   await tapText(dev.page, sheetSel, 'Next');
-  await waitFor(dev.page, () => /Pair with the computer at/.test((document.querySelector('.dk-sheet.dk-in') || {}).textContent || ''));
+  await waitFor(dev.page, () => /Pair with the Parseh at/.test((document.querySelector('.dk-sheet.dk-in') || {}).textContent || ''));
   await tapText(dev.page, sheetSel, 'Pair');
   const paired = await waitFor(dev.page, () => /Paired with/.test(document.querySelector('#as-devices .as-said').textContent) &&
                                               document.querySelector('[data-partner]'), null, 40000);
@@ -196,6 +196,85 @@ async function pairing() {
   // the section is redrawn when the first sync after pairing ends: wait for it rather than catch it half drawn
   const bg = await waitFor(dev.page, () => !!document.querySelector('[data-background] input[value="hourly-wifi"]'), null, 20000);
   check('Syncing in the background is drawn once a computer is paired (the bridge offers it)', bg);
+}
+
+/* ================================================================ a sync question, as on Settings -> Devices */
+async function questions() {
+  const doc = dev.seeded.docs[0].id;
+  const P = dev.run + '/partner/root/markdown/library/' + doc + '/source.md', Dv = dev.run + '/device/root/markdown/library/' + doc + '/source.md';
+  const exists = f => { try { Deno.statSync(f); return true; } catch (_) { return false; } };
+  const until = async (fn, ms) => { const t = Date.now(); for (;;) { const v = await fn(); if (v || Date.now() - t > ms) return v; await sleep(700); } };
+  await api('/settings/api/devices/sync-now', {});
+  check('the document reached the computer by the first sync', await until(() => exists(P), 60000), P);
+  const text = await Deno.readTextFile(Dv);
+  const lines = text.split('\n'), at = lines.findIndex((l, i) => i > 4 && l.trim() && !l.startsWith('#') && !l.startsWith('---'));
+  const edit = (t, word) => { const ls = t.split('\n'); ls[at] = ls[at] + ' ' + word; return ls.join('\n'); };
+  await Deno.writeTextFile(Dv, edit(text, 'edited on the phone'));
+  await Deno.writeTextFile(P, edit(await Deno.readTextFile(P), 'edited on the computer'));
+  await sleep(1200);
+  await api('/settings/api/devices/sync-now', {});
+  const qs = await until(async () => ((await api('/settings/api/devices/overview', {})).body.questions || []).length, 60000);
+  check('the same line edited on both sides is a question waiting', qs === 1, String(qs));
+  if (!qs) return;
+  for (const form of ['phone', 'tablet']) {
+    await dev.turn(form);
+    await openSection('devices');
+    await waitFor(dev.page, () => document.querySelector('#as-devices [data-q]'));
+    await tap(dev.page, '#as-devices [data-q]');
+    await waitFor(dev.page, () => document.querySelectorAll('.dk-sheet.dk-in .as-side').length === 2, null, 8000);
+    const m = await dev.page.evaluate(() => {
+      const sides = [...document.querySelectorAll('.dk-sheet.dk-in .as-side')];
+      const r = sides.map(s => s.getBoundingClientRect());
+      return {n: sides.length, heads: sides.map(s => s.querySelector('h4').textContent),
+              answers: sides.map(s => (s.querySelector('[data-answer]') || {}).textContent),
+              diffs: sides.map(s => (s.querySelector('.as-diff') || {}).textContent || ''),
+              beside: r.length === 2 && Math.abs(r[0].top - r[1].top) < 2 && r[1].left > r[0].right - 1,
+              stacked: r.length === 2 && r[1].top >= r[0].bottom - 1,
+              sideways: Math.round(document.scrollingElement.scrollWidth - innerWidth)};
+    });
+    check(`${form}: the question shows the two versions, each with its Keep and what it throws away`,
+          m.n === 2 && m.heads[0] === 'This device' && /^Keep this device/.test(m.answers[0]) && /^Keep /.test(m.answers[1]) &&
+          m.diffs.join(' ').includes('edited on the'), JSON.stringify(m).slice(0, 400));
+    check(`${form}: ${form === 'phone' ? 'stacked on a phone' : 'side by side on a tablet'}`,
+          form === 'phone' ? m.stacked && !m.beside : m.beside, JSON.stringify({beside: m.beside, stacked: m.stacked}));
+    check(`${form}: the question sheet has no sideways scroll`, m.sideways <= 1, String(m.sideways));
+    await shot('settings-devices-question');
+    if (form === 'tablet') {
+      await tap(dev.page, '.dk-sheet.dk-in [data-answer="mine"]');
+      const gone = await until(async () => ((await api('/settings/api/devices/overview', {})).body.questions || []).length === 0, 20000);
+      check('Keep this device\'s answers it: no question left', gone);
+    } else { await dev.back(); await sleep(400); }
+  }
+  await dev.turn('phone');
+}
+
+/* ================================================================ the typed code's draft survives a reload and a restart */
+async function pairDraft() {
+  await dev.turn('phone');
+  const open = async () => {
+    await openSection('devices');
+    await tap(dev.page, '[data-type]');
+    await dev.page.waitForSelector(sheetSel + ' [data-code]', {timeout: 5000});
+    await sleep(900);                                   // the draft is asked of the server as the sheet opens
+  };
+  const read = () => dev.page.evaluate(() => { const s = document.querySelector('.dk-sheet.dk-in');
+    return {code: s.querySelector('[data-code]').value, address: s.querySelector('[data-address]').value, fp: s.querySelector('[data-fp]').value}; });
+  const typed = {code: 'K7QM2X', address: '192.168.1.40:7654', fp: 'ab12'};
+  await open();
+  await dev.page.fill(sheetSel + ' [data-code]', typed.code);
+  await dev.page.fill(sheetSel + ' [data-address]', typed.address);
+  await dev.page.fill(sheetSel + ' [data-fp]', typed.fp);
+  await sleep(1500);                                    // the kit sends a draft 600 ms after the last key
+  await dev.page.reload();
+  await open();
+  const r1 = await read();
+  check('the typed code, address and fingerprint come back after a reload', JSON.stringify(r1) === JSON.stringify(typed), JSON.stringify(r1));
+  await dev.killBySystem();
+  await open();
+  const r2 = await read();
+  check('and after the server is killed and started again (stopped by the system)', JSON.stringify(r2) === JSON.stringify(typed), JSON.stringify(r2));
+  await tapText(dev.page, sheetSel, 'Cancel');
+  await sleep(300);
 }
 
 /* ================================================================ every form */
@@ -421,6 +500,8 @@ const step = async (name, fn) => { if (!ONLY.length || ONLY.includes(name)) awai
 try {
   await step('hub', hubAndShelves);
   await step('pairing', pairing);
+  await step('questions', questions);
+  await step('draft', pairDraft);
   await step('forms', () => forms());
   await step('keyboard', keyboard);
   await step('backups', backups);
