@@ -627,7 +627,7 @@ Each section is written and agreed just before its surface is built.
 * **Every add flow** (3B) — below, agreed 2026-11-25.
 * **The exercise form and the deck pages** (3C) — below, for the owner's agreement.
 * **The editor** (3D) — below, for the owner's agreement.
-* **Editing inside a video and a book** (3E) — to be written.
+* **Editing inside a video and a book** (3E) — below, for the owner's agreement.
 * **The recordings list** of a book held without them (4A) — to be written.
 * **The jobs** (4B) — to be written.
 
@@ -2107,3 +2107,307 @@ his own answer. They are rules now.
   are hidden by CSS, not unbound; the layout sheet's choice is device storage (`localStorage`), as the owner's
   "on the device" asks.
 
+## Editing inside a video and a book (3E)
+
+*Lane 3E design, a0.7.1: for the owner's agreement.* What a person with only a device can correct in a video or a
+book they already have: what is written **under** the words (a phrase's or a chunk's transliteration, vocabulary,
+meaning, a video phrase's note, the colour marks), where a phrase or a chunk ends, a stretch glossed by an LLM, the
+video's or the book's information, a book's chapter names, the notes in the seams, and deleting a video. **Never the
+words themselves** (the transcript, the book's text), never a time. App mode only: with it off the player and the
+reader are a0.7.0's, and the phone's browser on a computer stays a reader. Built on the kit (section 6) and on what
+3C and 3D added to it (`Devkit.blockTap`, made for 3E too; the sheets; the draft; the lease's device words; notes as
+pages of their own).
+
+A prototype (`.claude/a071-build/proto-3e/`, not a product path: `proto.js`, `proto.css`) is **laid over the real
+player and the real reader** in the launcher's device (`tests/applaunch.mjs`, seeded tree, limits on): the Persian
+fixture video (`tests/fixtures/videos/persian/fA6bK2mQ8sT`, given the seeded film `media.mp4` as its picture and a
+model's note on two phrases) and the Persian fixture book (`mini-fa`). It reads the real annotations and the reader's own
+`srcOf()`, asks the real server only what writes nothing (`/youtube/api/divide` and `__divide/chunk` with `preview`,
+`/youtube/api/region/prompt` and `__region/prompt`), makes one real save into the book (`__edit/chunk`, the reader
+rebuilt in-process), and is driven by touch and photographed in the five forms (`shoot.mjs`), with today's editing on a
+computer beside it (`today.mjs`): `.claude/a071-build/design-3e/index.html` (`sheet.py`).
+
+### What it is today
+
+**On a computer**, the player (`youtube/lib/player.html`, `player.js`) and the reader (`lib/tex2html.py`, the page it
+builds) write through these doors, each held one at a time per video or book (`serve.py`, `VIDEO_WRITES`,
+`BOOK_WRITES`):
+
+| door | the player | the reader |
+|---|---|---|
+| a chunk's fields and colour | `/youtube/api/edit` (cloud ✎ → `openEditor`, 1909; colours `colourRow`, 915) | `__edit/chunk` (`#chpen` → `openChunk`, 7968; `saveChunk`, 8366) |
+| where a chunk ends | `/youtube/api/divide` (`dvStart`, 3692; preview / split / merge) | `__divide/chunk` (`#dvbox`; the page asks "reload the reader", 9853) |
+| a stretch glossed by an LLM | `/youtube/api/region/prompt\|apply` (`#rgpanel`, `rgOpen`, 6708) | `__region/prompt\|apply` (`#rgbox`, 8675) |
+| the information | `/youtube/api/editmeta` (`#vmbox`: title, native title, channel, level, blurb, kanbun order) | `__edit/meta` (`#bmbox`: title, its translit and English, author and translit, year, blurb, order) |
+| chapter and section names | — | `__struct/chapter`, `__struct/section` (`#secbox`, `.tocedit` in the contents; "reload to see it", 4336) |
+| the ✱ notes highlighter | `#notesbtn` ‹ › (writes nothing) | — (books have no `note`) |
+| the notes in the seams | `.gap .plus`, `#ntedit` (3D: a page of its own) | the same |
+| deleting the video | the shelf card's × (`ytpages.py` 407, `/youtube/api/delete` → `videos/.trash/`) | (a book is deleted from the shelf; not 3E) |
+| not 3E (the brief) | `/api/times` (the timings), `/api/reflow` (move text), estimate, the sound, clips, the Anki card, `#subedit`, *send again* | the narration doors, `__reading/*` (folding), sections, the variety, clips, the Anki card, the PDF |
+
+**On the device today** all of it is shut:
+
+* the reader: `lib/mobile.css` **459–461** hides `#chpen`, `#anki`, `#bmbox`, `#chbox`, `#dvbox`, `#fdbox`, `#rgbox`,
+  `#narrbox`, `#naskbox`, `#secbox`, the download sheet, `#ntread`, `.tocedit`, `#tocsecs`, the cloud's *card* and *✎
+  edit*; **464** keeps `#ntedit` and the seam's + in the app mode (3D); the header rule at **302** hides every header
+  button the reader's editing starts from (*book info*, *gloss with an LLM*, …);
+* the player: `lib/mobile.css` **785–787** hides `#anki`, `#dvbox`, `#ntread`, `#vmbox`, the cloud's *card*, *✎ edit*,
+  colours (`.colrow`, `.cstat`) and `#subedit`; **788** keeps the notes' + and ✎ in the app mode (3D); **790** the *send
+  again* box; the mobile header keeps only the hub, the channel, *Aa*, ⚙ and ?, so *video info*, *the timings*, *move
+  text*, *gloss with an LLM* and *✱ notes* are gone with it (`today-01-player-today-*`);
+* the gestures: `lib/mobileplayer.js` **583–597** and `lib/mobilereader.js` **57–79** refuse a modifier-click on a
+  phrase (a card) and the E key (the chunk's editor).
+
+(The brief's 783–785 and 581–595 have moved by two to four lines; 459–461 is where it said.)
+
+**A tap is taken already on both pages**: on the player a tap on a phrase opens its gloss, a hold its menu (*Copy*,
+*Copy the caption*, *Review later*), a tap on a time plays from there; on the reader a tap on a chunk plays the
+narration from it and opens its gloss or the dictionary's sheet (`today-02/04-*`). Editing cannot simply take the tap
+over (question 1).
+
+Every control, and what becomes of it on the device:
+
+| today on the computer | on the device | why |
+|---|---|---|
+| the cloud's **✎ edit**, `#chpen` (hover), E | **moved**: the *✎ Edit* switch puts the page in its edit mode; a tap on a phrase or chunk marks it and shows a 48 px ✎ (`Devkit.blockTap`); the ✎ opens its sheet (question 1) | nothing behind hover (3.1); a learner's tap stays a learner's |
+| the phrase's or chunk's **text** (`fa`), *this phrase / paragraph need not reproduce* | **shown, not edited** (question 4): the words at the top of the sheet; the box gone | the brief: not the transcript's editing; a book's text is not the device's either |
+| reading (kana), transliteration, vocabulary (+ its four insert buttons, *reads as*), meaning, note (video) | **kept**, one field each in the sheet; the vocabulary's inserts as four 48 px buttons; *reads as* under it | the brief |
+| the word line (Japanese, Chinese: `Parseh.wordstrip`) and *Propose* | **kept** as it is drawn (a strip of buttons), *Propose* only where the analyzers answer (never on a device: the venv) | it is page code |
+| the colours (four dots and *none*, `colourRow` / `#chcol`) | **kept**: a row of five 48 px buttons with their names | each dot is 14 px today |
+| *⊕ sources* (dictionary, a machine's reading, sentences, external chatbot) | **moved** to *More → Look it up…*, a sheet of its own over the chunk's | the side column has no room on a phone; all four run on a device (lookup, WASM MT, the corpus, a prompt) |
+| *save* Ctrl+↵, *revert*, *delete gloss* / *undo delete* | *Save* (the sheet's primary), *Delete the gloss* in *More*, with an *Undo* for a few seconds (as 3C's steps); *revert* = × (the draft dropped) | |
+| *✂ cut in two*, *join next*, *join previous* (`#dvbox`, the server's preview) | **kept** in *More*: a sheet with the words and a 48 px ✂ between each two (the preview's places), the halves' fields under them; *Join…* shows the joined fields | the server's preview is the same door |
+| *gloss with an LLM* (`#rgpanel`: click a caption for *from*, another for *to*; two switches; copy; paste; fill) | **kept**: from the edit band's ⋯ or a chunk's *More*: the stretch picked **by tapping** on the text (a bar at the foot says "From caption 2 to caption 4", *Next*), then the big sheet: two switches, *Copy the prompt*, *Share to an app…*, *Its answer* with *Paste*, *Fill from the answer* | 3B's and 3D's LLM sheet; the round trip is one draft |
+| *video info* (`#vmbox`) / *book info* (`#bmbox`) | **kept** in the band's ⋯: *Information and level…* / *The book's details…*, the same fields, the level a native select | |
+| the contents' ✎ on a chapter (`.tocedit[data-kind=chapter]`) | **kept, in the edit mode only**, 48 px; a kit dialog with one field (*Save*; empty = by its number) | the brief: the chapter names |
+| the contents' ✎ on a section, *sections…* (`#tocsecs`) | **gone** | the brief: not section names |
+| *✱ notes* ‹ › | **kept**, in the edit band as *✱ 2* (the count); on: the phrases with a note lit, and a floating ‹ *1 of 2* › that walks them, marking each (its ✎ one tap away) (question 7) | it is how a model's doubts are found |
+| the seam's **+** and the note viewer's **✎** | **kept** (3D, a page of its own); the + **only in the edit mode**, at 48 px (question 6) | it is 23 × 16 px today, and a learner's page carries six of them on one screen |
+| the shelf card's × (delete a video) | **moved** into the video's band ⋯: *Delete this video…*, a kit dialog; to the bin, *Put back* for 30 days in Settings (3C's decision 8) | a × on a card is a mistap on a phone |
+| *the timings*, *move text*, estimate, the sound, clips, *send again*, `#subedit`; the narration, folding, sections, the variety, the PDF | **not offered** (the brief) | |
+| the Anki card (*card*, `#anki`) | **gone** (no Anki on the device) | the owner's decision |
+| Escape, Ctrl+↵ | kept for a hardware keyboard (decision 6); E stays off | |
+
+Nothing is lost silently: every row is kept, moved, or gone with its reason.
+
+### Where it is reached from, and the edit mode
+
+* **✎ in the page's top bar** (a 48 px button beside ⚙, on the player and the reader, in the app mode only) turns
+  the **edit mode** on. The top bar is replaced by **the edit band**, a contextual bar of the same height: **✓ Done**
+  (primary, at the start), "Editing · tap a phrase" (or *a chunk*), on the player **✱ n**, and **⋯** (*Information and
+  level…* or *The book's details…*, *Gloss a stretch with an LLM…*, a book's *Name the chapters…* which opens the
+  contents, a video's *Delete this video…*). Every phrase or chunk gets a faint dashed outline, so the person sees what
+  a tap now does.
+* **In the edit mode a tap on a phrase or chunk marks it** and puts the 48 px ✎ at its corner (`Devkit.blockTap`);
+  the page's own tap (play from here, the gloss, the hold menu, the seek) does not happen. A tap elsewhere or back
+  clears the mark. The ✎ opens **the chunk's sheet**.
+* **Out of it**, the page is a reader exactly as today. The gear's sheet says nothing of editing; the switch is the
+  one way in.
+* The mode is per page, not remembered: a page opens reading. A draft found on load (below) is the one exception: the
+  page comes back in the edit mode with the sheet open.
+
+### The layout in the five forms
+
+**The video stays in sight while a phrase is edited** in every form (the brief), and paused (question 2).
+
+| | the player | the reader |
+|---|---|---|
+| **phone upright** (390 × 844) | the video on top; **the sheet under it, over the transcript** (its top at the video's foot, `video-03-*`); keyboard up: the sheet rises over the video (the field and its row, 3.2), the video is paused anyway | the kit's bottom sheet (≤ 86 %) |
+| **phone sideways** (844 × 390) | the player's own sideways layout (video left, transcript right); **the sheet is the kit's side sheet over the transcript**, the video at the left (question 3); keyboard up: the field alone, ~156 px | the kit's side sheet, full height, half the width |
+| **tablet upright** (800 × 1280) and **split** (600 × 900) | **the sheet under the video, over the transcript**, as on a phone upright (question 5), the whole width | the kit's side sheet (400–480 px) |
+| **tablet sideways** (1280 × 800) | **the side panel beside the playing video** (the kit's wide side sheet, no scrim): the video and the panel both in view | the kit's side sheet, no scrim, the text usable beside it |
+
+* **The chunk's sheet**, top to bottom: the head (the phrase's name, "Phrase 3 of caption 2" or "1.1 · chunk 4", a
+  ▶ on the player that plays this caption once and stops at its end, ×); **the words**, large, in their direction, with
+  "The words are the transcript's and stay as they are; what is written under them is yours"; **Colour** (five 48 px
+  buttons with names); **Reading** (where the language has one); **Transliteration**; **Vocabulary** (a field, *reads
+  as* under it, the four inserts the computer has: *word*, *verb*, *compound*, *word in a meaning*, 48 px each); **Meaning**;
+  **Note** (videos); the foot: *More…* and **Save**. *More…* is a sheet: *✂ Cut in two…*, *Join it to the next…*,
+  *Join the previous to it…*, *Gloss from here with an LLM…*, *Look it up…*, *Delete the gloss*.
+* **Cut in two**: the words with a 48 px ✂ between each two (the server's preview says where a cut may fall: a space,
+  or between any two characters for Japanese); the first ✂ chosen; under them the two halves' fields as the preview
+  splits them (vocabulary entries go to the half holding their headword), each editable; *Cut it here*. **Join**: the
+  joined fields to correct; *Join them*. Nothing is written before the button.
+* **A stretch with an LLM**: the sheet folds to a bar at the foot ("From caption 2 · tap the last one", *Cancel*,
+  *Next*); a tap on a caption or chunk sets the end (a third tap starts again); the stretch is tinted. *Next* opens
+  the big sheet (3C's full sheet): the two switches as 48 px toggles, *Copy the prompt* and *Share to an app…*, the
+  size and what it asks for (the server's own words: "Nothing here needs glossing" when all is glossed), *Its answer*
+  with *Paste*, *Fill from the answer*; the report of what was kept and dropped (the server's) in the same sheet.
+* **Information and level / The book's details**: a sheet with the computer's fields; *Save*.
+* **A chapter's name**: the contents (the reader's own panel) shows a 48 px ✎ beside each chapter in the edit mode; a
+  kit dialog, one field in the book's direction, *Save*; empty takes the name away.
+* **✱**: on, the phrases with a note are lit (a yellow underline) and a floating ‹ *1 of 2* › walks them, each one
+  marked with its ✎ (`video-09-notes-lit-*`).
+* **Delete this video…**: a kit dialog, "It goes to the bin on this device; Settings → What this device holds puts it
+  back for 30 days", *Delete* / *Keep it*; after it, the videos shelf.
+
+### Saving, and the book rebuilt in place
+
+* **A chunk's save** goes through the same door as a computer's (`/youtube/api/edit`, `__edit/chunk`), whose checker's
+  refusals are shown in the sheet in its own words, the sheet left open. On the player the page repaints the phrase
+  (as today); on the reader the server **rebuilds the reader in-process** (1C: `_rebuild_reader`, `inproc.run_python`
+  of `tex2html.py`) and the page repaints the chunk's rows (`repaintChunks`, 8295) without a reload: the place, the
+  narration's position and the edit mode stay. **Measured on the device** (limits on, the Persian fixture book): a
+  chunk saved and saved back, both rebuilds included, in **about 120 ms** (118–123 ms in three runs), `reader.ok` true.
+* **A cut, a join, a stretch filled, the details or a chapter's name** renumber or retitle what the page drew at build
+  time. A computer then says "reload the reader" and waits for a click (9853, 4336); **on the device the page reloads
+  itself** at once, at the same chunk (the computer's own `sessionStorage` mark, `MINE('at')`, which it sets for that
+  reload), **back in the edit mode**, with "Cut in two" (or "Saved") said for a moment. A reload that fails to rebuild
+  (`reader.ok` false) is said in the sheet, which stays open.
+* **The PDF** is stale after any of these, as on a computer; a device never builds it (4B sends it).
+* **The lease**: the page takes its unit's lease (`ParsehLease.hold({path}, …)`, as the player's editor does today at
+  3073) **when the edit mode is turned on**, not per sheet, and lets go on *Done* and on `pagehide`; a resume renews it
+  (3D's kit item 7, in the device's words). A sync waiting on the video or the book while the mode is on waits; one
+  that touched it while the app was away is said on reopening: "This video was changed on <partner>: your changes are
+  kept", *Look at theirs*.
+
+### The keyboard, back, the background, the draft
+
+* **The keyboard.** A field of the sheet with the focus is kept above the keyboard by the kit
+  (`sheetFieldInView`); on a phone upright the sheet then rises over the video; on a phone sideways the field alone
+  shows. Measured below. Enter in a one-line field (transliteration, a chapter's name) saves; in the vocabulary, the
+  meaning and the note it is a new line. Ctrl+↵ saves, Escape is back.
+* **Back, in order**: an open small sheet or dialog (*More*, a chapter's name, delete) → the big LLM sheet (its draft
+  kept) → the stretch bar (the stretch dropped) → the chunk's sheet (its draft kept, 3D's decision 6) → the
+  ✎ mark → **the edit mode** (as *Done*) → the page. Measured: from the phrase's sheet, back closed it (the mode on),
+  a second back left the mode.
+* **The background.** Mid-typing: the sheet's fields are a draft on the server (`chunk:<page address>`, which chunk,
+  every field, the colour), saved 600 ms after a key and at once on hidden; a resume finds them; a reload or a kill
+  reopens the page **in the edit mode with the sheet open** and the fields as typed ("Your changes not yet saved are
+  back"), proved by a reload in every form. *Save* and × drop it. The LLM sheet keeps its part and the pasted answer
+  (3D's `llm:` draft). The video is paused, so nothing runs on while away.
+* **One draft per page**: a second chunk opened while one is unsaved asks *Save* / *Throw them away* first.
+
+### What the kit must add
+
+Found while building the prototype (`proto-3e/` does each by hand):
+
+1. **A sheet's head is a `<header>`, and the player's and the reader's mobile rules for `header > …`
+   (`lib/mobile.css` 302 and the player's twin) fold it to 13 px and hide its title and ×**; with the reader's
+   `header` positioned, the head also lay over the first row of the sheet's body and took its taps. The kit's head
+   should be a `<div role=group>` (or the page rules scoped to the page's own header). The prototype undoes it inline.
+2. **`Devkit.blockTap` with `exclusive: true`**: while it is on, the page's own handlers for that tap (pointerdown,
+   pointerup, touchend, click, contextmenu) do not run; today the player's hold menu and the reader's play-from-here
+   fire under the mark (`video-02-*` before the fix).
+3. **The ✎ must act without a synthesized click**: the reader cancels a touchend of its own, and the browser then
+   makes no click from the tap on the ✎ (seen in the launcher on the reader, not on the player). The ✎ acts on its
+   pointerup when no click follows within 80 ms.
+4. **A sheet placed under an element** (`Devkit.sheet({below: el})`): its top at the element's foot while the
+   keyboard is down, the scrim only over what it covers; the kit's own rules when the keyboard is up.
+5. **A contextual bar** (`Devkit.band({done, title, actions})`) that takes the top bar's place for a mode, in the
+   back order, as tall as the bar it covers; 3E's edit mode and the select mode share the idea.
+6. **A pick-on-the-page bar** (`Devkit.pickBar`): a sheet folds to a bar at the foot while the person taps on the
+   page, and comes back (the LLM stretch; 3C's range in select mode would use it too).
+7. **On `short` with the keyboard up, a sheet's head and foot fold away** (the field alone, 3.2): the phone sideways
+   sheet keeps its 56 px head and foot today, a third of the 156 px left (`*-keyboard-phone-sideways`).
+
+### What the prototype showed
+
+145 screenshots of the device by touch in the five forms (0 runs failed, 47 measures all as promised) and 12 of
+today's editing on a computer,
+`design-3e/index.html`:
+
+* **The video stayed in sight and paused.** Playing when *✎* was tapped, it was paused in every form (`paused-on-edit`);
+  the sheet sat under the video on a phone upright, a tablet upright and the split, beside it sideways
+  (`video-03-*`).
+* **No tap target under 48 px and no sideways scroll on any prototype screen.** Every screen flagged is flagged for
+  today's controls of the reading pages (the caption times 37 × 22, the reader's paragraph numbers 30 × 18, the dock's
+  speed chip 41 × 36, the contents' controls 22–41 px; and `today-*`, the seams' + at 23 × 16).
+* **The field above the keyboard**, the meaning and the note of a phrase and the meaning of a chunk, kept in every
+  form by the kit alone: field bottom / visible height 417 / 490 (phone upright), 148 / 156 (phone sideways),
+  716 / 858 (tablet upright), 367 / 440 (tablet sideways), 446 / 558 (split). On a phone sideways the sheet's head
+  and foot still take a third of the 156 px (kit item 7).
+* **Back**: from the phrase's sheet, the first back closed it with the mode still on, the second left the mode, in
+  every form.
+* **The draft**: a meaning typed, the page reloaded: the page came back in the edit mode with the sheet open and
+  "excuse me (polite)" in the field, in every form.
+* **The server's doors answer on the device** under the limits: the division's preview (the ✂ places) and a stretch's
+  prompt ("Parseh prompt · video-region · fa → en", 3 captions, 7 chunks, "nothing here needs glossing" since the
+  fixture is glossed), for the video and the book.
+* **A real save into the book**: a chunk's meaning saved and saved back through `__edit/chunk`, the reader rebuilt
+  in-process each time: **118–123 ms** for both (three runs), `reader.ok` true.
+* **Three faults of the pages under a kit sheet** (kit items 1–3): the sheet's head folded by the pages' `header`
+  rules; the player's hold menu opening under the mark; the reader's ✎ getting no click.
+* **On a tablet sideways the edit band runs under the side panel** (no scrim there), so *✱* and *⋯* are hidden while
+  the panel is open (`video-03-*-tablet-sideways`): the band must end at the panel's edge (kit item 5).
+* **The book's vocabulary is LaTeX** in the field (`\dw{…}{…}`, `\nobreak`), as on a computer (`book-04-*`).
+* Today on a computer at a phone's width (`today-12-*`) the player's header wraps into three rows of buttons over the video,
+  part one's finding for this page.
+
+### Still open
+
+* **The chunk's name** in the sheet's head: the reader numbers chunks from 0 across the book (`data-c`); a person
+  reads "1.1 · chunk 4" (the paragraph and the place in it), which the page can derive (`paraOfChunk`).
+* **The vocabulary is LaTeX in a book** (`\dw{…}{…}`, `\nobreak`): the field shows it raw (`book-04-*`), as on a
+  computer, with *reads as* under it. A friendlier editor of entries (a row per entry) is a later piece; the four
+  insert buttons are what a device gets now.
+* **Japanese and Chinese word lines** on a phone: the strip's buttons are drawn by `Parseh.wordstrip`; their size on
+  touch is not yet measured (no such fixture in the shots).
+* **Today's small targets on these pages, outside editing**: the caption times (`.lab`, 37 × 22), the reader's
+  paragraph numbers (30 × 18), the dock's speed chip (41 × 36), the contents' ×, *fold all*, *open all* and fold
+  arrows (22–41 px). Part one's decision 7 wants them 48 px; they belong to the reading pages' own pass.
+* **Several notes on one phrase's line** and long notes in the walk bar: the bar shows the count, not the note; the
+  note is read in the sheet.
+* **The build lane's tests**: a reader rebuilt by a save in a tree outside the checkout (every harness's) loses its
+  relative climb to `lib/` and loads with no `parseh.js`, no kit and no mobile layer ("Parseh is not defined"):
+  `tests/mobile_harness.py`'s `built_reader` relinks it at build time only. An installed Parseh keeps its books under
+  its own folder, so the climb holds; the suite must relink after each save (or the harness serve `lib/` at the
+  climb). Seen here: the prototype's book flows broke in every form after the real save until it ran last.
+* **A book's sections** stay a computer's (the brief); a section heading drawn in the text is not tappable in the edit
+  mode.
+
+### Questions for the owner
+
+1. **How editing is entered.** A tap on a phrase or a chunk is a learner's today (the gloss, play from here, the
+   hold menu). (a) **An explicit *✎ Edit* switch** in the top bar: the page enters an edit mode (a band with *✓ Done*
+   in place of the bar), where a tap marks a phrase and its ✎ opens the sheet; out of it the page is a reader exactly
+   as today. (b) **No mode**: a *✎ Edit* button inside every gloss sheet and the dictionary's sheet (as the computer's
+   cloud has *✎ edit*); the tap stays the learner's and editing is one button further. (c) **Both**: the switch, and
+   *✎ Edit* in the gloss sheet as a shortcut. (d) A **long press** on a phrase opens its sheet. **I recommend (a):** a
+   learner never meets editing by a stray tap; cutting, joining and picking a stretch need taps on the text to mean
+   something else, which a mode makes plain; the pause, the lease and the seams' + all hang on one switch. (b) leaves
+   chunks with no gloss sheet (a glossed pass-2 row, a plain chunk) without a way in; (d) hides it behind a hold (3.1).
+2. **The video while a phrase is edited.** (a) **It pauses when the edit mode is turned on and stays paused**; the
+   sheet's ▶ plays this caption once and stops at its end; *Done* leaves it paused. (b) **As on a computer**: it pauses
+   while a sheet is open and plays on when the sheet closes, if it was playing (`editWasPlaying`, `player.js` 1919; the reader's `chWasPlaying`, 8007).
+   (c) It keeps playing; the transcript stops following while a sheet is open. **I recommend (a):** one edit after
+   another is how glossing goes, and (b) would run the video on between every two phrases; ▶ in the sheet is the
+   listening a correction needs. The book's narration follows the same rule.
+3. **A phone sideways.** (a) **Editing is offered**: the sheet is the kit's side sheet over the transcript, the video
+   at the left, paused; with the keyboard up the field alone (part one's decision 3). (b) **Ask to turn the phone**:
+   the ✎ says "Turn the phone upright to edit" and nothing opens. (c) Offered, but the video hidden while the sheet is
+   open (the sheet the whole width). **I recommend (a):** part one decided "never turn your phone" for every other
+   surface; the side sheet has 420 px of the 844 and shows every field (`video-03-*-phone-sideways`), and the
+   keyboard's 156 px is the editor's case too (3D).
+4. **The words themselves in the sheet.** (a) **Shown, never edited**: the phrase's or chunk's words at the top of the
+   sheet, read only; the *need not reproduce* box gone. (b) **Editable within the check**: an edit is kept only when
+   the caption (or the paragraph) still reproduces the transcript (or the source), as on a computer; the box gone, so
+   nothing departs from it. (c) **As on a computer**: editable, with the box. **I recommend (a):** you said the
+   transcript's editing is not for the device, and the brief lists the gloss, the vocabulary, the transliteration and
+   the note; a typo in the words is a computer's job, where the transcript editor and the fidelity report are.
+5. **A tablet upright (800 × 1280) and the split: where the video's sheet goes.** (a) **Under the video, the whole
+   width, over the transcript**, as on a phone upright. (b) The kit's **side sheet** (400–480 px) at the right, over
+   half the video and the transcript. (c) The video **beside** the sheet: the player's side-by-side layout while
+   editing (video left, the sheet right, the transcript hidden). **I recommend (a):** the video stays whole and in
+   view, the sheet gets the width its fields want, and it is the phone's layout, one less to learn; (c) moves the
+   video under the person's eyes as the mode turns on.
+6. **The seams' + (a note between two captions or paragraphs).** 3D left it shown in the app mode at its size today,
+   23 × 16 px, six to a screen. (a) **Only in the edit mode, at 48 px**; a note already written still shows its mark
+   and opens in the viewer as today. (b) **Always** in the app mode, made 48 px. (c) Always, as built. **I recommend
+   (a):** writing a note is editing; a reader's page keeps its text close, and a 48 px + between every two lines would
+   double the transcript's length on a phone.
+7. **✱ notes (the phrases a model or a hand left a note under).** It writes nothing. (a) **In the edit band only**
+   (*✱ 2*, then ‹ *1 of 2* › walking them). (b) **In the ⚙ page sheet for everyone**, and in the band. (c) In the ⚙ page
+   sheet only. **I recommend (a):** it is how a person finds what to correct, and each note it lands on is one tap from
+   its sheet; a learner reads a note in the gloss already.
+8. **Deleting a video on the device.** (a) **In the video's edit ⋯** (*Delete this video…*), asked in a dialog, to the
+   bin with *Put back* for 30 days in Settings (3C's decision 8 for decks). (b) As (a), and also **from the shelf**: a
+   hold on a card enters the select mode with *Delete* (the shelves' own pass, 3A's). (c) From the shelf only. **I
+   recommend (a):** the brief puts deleting in the video's editing; the shelf's select mode is 3A's to design, and can
+   add it later without changing this.
+9. **A book after a cut, a join, a stretch filled, its details or a chapter's name.** The page drew those at build
+   time. (a) **The page reloads itself at once**, at the same chunk, back in the edit mode, saying what was done for a
+   moment. (b) **As on a computer**: the sheet says "reload the reader" and waits for a tap. **I recommend (a):** the
+   rebuild is in-process and quick (about 120 ms for two chunk saves with their rebuilds on the device), and a button whose
+   only job is to make the page right is a step a person should not have to take; a chunk's own save needs no reload
+   at all (it repaints).
