@@ -316,7 +316,14 @@ A tablet sideways often has one. When a key arrives with no field focused, the p
 open question 6. In a field, the system's own keys (copy, paste, undo, select all) always work, and **Escape is the
 back of section 3.6**. Shortcuts never fire while an IME composes (section 3.10).
 
-Checked by: `dev.page.keyboard.press(…)` with no field focused, and the effect read from the page.
+The kit holds them in one place (`Devkit.shortcut`, `data-dk-shortcut`, section 6): a plain key never acts from a
+field (it types there); a Ctrl chord may (Ctrl+S saves the text being typed); while an IME composes no key that would
+act (Enter, Space, a digit, `/`, an arrow, a Ctrl chord) reaches any handler of the page at all; with a kit sheet open
+only that sheet's shortcuts act, and Ctrl+Enter is its primary action.
+
+Checked by: `dev.page.keyboard.press(…)` with no field focused, and the effect read from the page
+(`tests/app_kit.mjs`, "a hardware keyboard's shortcuts"); then the same key in a field and mid-composition, and
+nothing.
 
 ### 3.4 Turning and windows
 
@@ -357,7 +364,13 @@ the page goes back; with an unsaved change and no draft, the page asks first.
   sheet and floating control. The launcher's insets: 32 px at the camera's edge, 24 px at the gesture bar.
 * **No swipe starts within 24 px of the left or right edge** (Android's back gesture lives there).
 
-Checked by: `dev.insets(true)`, then every fixed or sticky element's box lies inside the insets.
+Where the WebView does not give `env()` the insets, the app gives them through the bridge
+(`ParsehPage.setInsets`, `--app-inset-*`): the kit's `--dk-safe-*` and `lib/mobile.css` take the larger of the two.
+
+Checked by: `dev.insets(true)`, then every control a fixed or sticky element draws lies inside the insets (the bar's
+own background may run under an inset, edge to edge; what can be tapped may not) -- `tests/app_rules.mjs` on every
+app page; and the same with the bridge's insets and keyboard on a page whose window does not shrink
+(`tests/app_kit.mjs`, "the bridge's keyboard and insets").
 
 ### 3.8 Thumbs and reach
 
@@ -388,10 +401,17 @@ field: the markup wraps exactly that range.
   no shortcut, no Enter acting as *Next* — until `compositionend`. Today only `lib/pagesettings.js` checks
   `isComposing`.
 * Long words and long titles **wrap**, never cut (the Persian title of section 1).
+* **Vertical text.** Japanese and Chinese may be set in columns (the reader's *Vertical* level, `.p4.vert` with
+  `writing-mode: vertical-rl`; a studio block marked `vertical`). The columns scroll sideways **inside their own
+  box**, never the page. What the kit draws -- sheets, dialogs, the keyboard bar, the select bar, a band, a pick bar,
+  the ✎ -- is the interface's and is always read across (`writing-mode: horizontal-tb` in `devkit.css`), whatever
+  it was opened from and even on a page whose body is set vertical; a sheet still comes from the bottom on a phone
+  and from the right on a tablet. A field inside vertical text types across, as Android's own keyboards do.
 
 Checked by: a field gets a composition by CDP (`Input.imeSetComposition`), then Enter: nothing is sent until the
 composition ends. A Persian title at phone width: its `scrollWidth` equals its `clientWidth`, and the overflow is
-not hidden.
+not hidden. The Japanese fixture book in the reader with its vertical passage: a sheet and the keyboard bar are
+across and in their places, and the page does not scroll sideways (`tests/app_kit.mjs`, "vertical text").
 
 ### 3.11 Long work
 
@@ -504,7 +524,7 @@ All ten were put to the owner with the recommendation below; he took every recom
 | mark | values | set |
 |---|---|---|
 | `data-form` | `short` (under 500 px high), `narrow` (under 600 wide), `medium` (600–959), `wide` (960 and more) — section 2's names | in the head, and on every resize, turn and focus change; event `devkit:form` `{form, was}` |
-| `data-keyboard` | `up`, or absent | the window shrunk while a field has the focus, `visualViewport` shrunk, or `Devkit.setKeyboard(px)` from the bridge; `--dk-kb` holds its height; event `devkit:keyboard` `{up, height}` |
+| `data-keyboard` | `up`, or absent | the window shrunk while a field has the focus, `visualViewport` shrunk, or the bridge's height (`ParsehPage.setKeyboard(px)` fires `parseh:keyboard`, which the kit takes; `Devkit.setKeyboard(px)` is the same by hand); `--dk-kb` holds its height, `--dk-kb-over` the share lying over the window (all of it, from the bridge); event `devkit:keyboard` `{up, height}` |
 | `data-hwkb` | present once a key came from a hardware keyboard | shows `.dk-kbhint` (decision 8) |
 | `dk-folded` (class) | on `short`, while reading down | folds every `[data-dk-fold]` bar; with the keyboard up on `short` they are gone |
 
@@ -518,6 +538,14 @@ Devkit.form()                         // 'narrow' | 'short' | 'medium' | 'wide'
 Devkit.keyboard()                     // the keyboard's height in px, 0 when down
 Devkit.setKeyboard(px | null)         // for the bridge, when the WebView gives the height itself
 Devkit.composing(event?)              // true while an IME composes: every kit handler asks it first
+Devkit.shortcut(keys, fn, {field, sheet, when}) -> off()
+                                      // decision 6's keys ('ctrl+s', '/', ['1','2','3','4'], 'space', 'arrowleft'):
+                                      // fn(e) for the key, newest first (false passes it on); a plain key never from
+                                      // a field, a Ctrl chord only with `field`; not while a kit sheet is open unless
+                                      // `sheet`. In markup: data-dk-shortcut="ctrl+s" on a button clicks it while it
+                                      // can be seen (with a sheet open, only the sheet's own). Ctrl+Enter in a sheet =
+                                      // its primary action. Mid-composition the keys that act are stopped at the
+                                      // window, before any page's own handler
 Devkit.pushBack(fn) -> entry; Devkit.popBack(entry); Devkit.back()
                                       // the back order (3.6): ParsehPage.pushBack/popBack when 2B's bridge is
                                       // there, else one history entry each (popstate); Escape = back
@@ -622,7 +650,9 @@ samples page in every form.
 
 ### Not in the kit (left to the surfaces or to 2B)
 
-* The hardware-keyboard shortcuts of decision 6 other than Escape (Ctrl+S and the rest are each surface's).
+* What each hardware-keyboard shortcut does on a page (the deck's `/`, the editor's Ctrl+S, the study page's grades,
+  the reader's and the player's arrows) stays the page's: the kit gives the shared guard and `Devkit.shortcut` /
+  `data-dk-shortcut` for a page that has none of its own yet.
 * The deck page's own selection is not yet moved onto `Devkit.select` (3C does that).
 * `ParsehPage.onBack` / `onResume` themselves are 2B's; the kit pushes into them and listens to
   `visibilitychange`.
