@@ -639,8 +639,8 @@ Each section is written and agreed just before its surface is built.
 * **The exercise form and the deck pages** (3C) — below, for the owner's agreement.
 * **The editor** (3D) — below, for the owner's agreement.
 * **Editing inside a video and a book** (3E) — below, for the owner's agreement.
-* **The recordings list** of a book held without them (4A) — to be written.
-* **The jobs** (4B) — to be written.
+* **What a device holds** (4A), with the recordings list of a book held without them — below, for the owner's agreement.
+* **The jobs a device sends** (4B) — below, for the owner's agreement.
 
 ---
 
@@ -2803,3 +2803,361 @@ Phone: one column, the section on the whole screen. Tablet: the section beside t
 8. **A notification when a fetch ends.** (a) Only when the fetch ran while the app was in the background. (b) For
    every fetch. (c) Never. *I recommend (a):* in front, the card already says it; in the background, a 300 MB film
    is worth one line, as a job's end is.
+
+
+---
+## The jobs a device sends (4B)
+
+<!-- a0.7.1, lane 4B (design) -->
+
+What a device cannot do — a transcript, a PDF, a LaTeX drawing — it asks a paired computer to do, as a **job**
+(`docs/sync.md`, "Jobs" and "Jobs whose asker does not listen"). This section is the jobs' **surfaces**: the button
+that asks, the sheet that sends, the waiting state on the thing's own card and page, the end (a notification and
+where its tap lands), Settings → Jobs, failure and cancel; and, on the computer, the two things a person there may
+have to do: *Record it now* and *a transcript from <device> to review*. The mechanics are 1D's, as built; what this
+design needs from the backend is listed under "What the backend must add" below.
+
+Prototype: `.claude/a071-build/proto-4b/` (a layer over the real pages of the launcher's device **paired with a real
+partner install**; the job states are faked and say so); screenshots in the five forms with a contact sheet at
+`.claude/a071-build/design-4b/index.html`.
+
+### What it is today
+
+**The job kinds** (`lib/syncjobs.py`), and which a device sends:
+
+| kind | what | from a device |
+|---|---|---|
+| `transcribe` | Whisper on a recording or a film sent as the input | **a film's transcript** (the film goes as the input, `jobs.put`, resumable) |
+| — (new) | record a YouTube video's sound on the computer, then Whisper | **a YouTube transcript**: the new kind of the brief, here called `record-transcribe` |
+| `book-build` | a book's reader and/or PDF | **the PDF** (the reader is made on the device itself, in process, 1C) |
+| `doc-build` | a studio document's PDF | **a document's PDF** |
+| `latex-draw` | every missing drawing of one page, ONE job | **the drawings** of a document, an editor preview (3D), an exercise's LaTeX field (3C) |
+| `estimate`, `narration-align`, `word-align` | | not sent from a device: the features that ask them are not on the device (3E: no estimate by the sound; no narration alignment; exact word times ride inside `transcribe`) |
+
+**On a computer** the pages lend work through `lib/jobs.js`: a door that cannot do the work answers 409 with the
+partners, a small panel at the bottom left says why and offers *Send to <partner>*, then follows the job ("waiting
+for a computer", "on <partner>", "done") and hands the page the result. It is a **fallback after a refusal**, drawn
+in a fixed 26 rem panel with 25 px buttons; nothing about it fits a phone.
+
+**The computer's Activity** (`lib/activity.js`): a pill in the bottom corner of every page ("Working: …", "+N
+more") that opens into the list, and on the hub a panel under the brand; each row has a label, a time, a bar where
+bytes are counted, and *open the page* when it was started elsewhere. A job is a row of kind `job`
+(`syncjobs.activity_entries`): "<title>, for <device>" on the taker. **A row can carry no button of its own, and a row
+that waits on a person looks the same as one that runs**: both are gaps for this design (below). The videos library
+shows *Continue pending transcription* cards (`asrpending`), which open the add page's review.
+
+**Settings → Devices on a computer** lists the jobs both ways (`lib/devicespage.py` `#jobs`), with *send* and
+*accept*.
+
+**The hooks the device's surfaces left for 4B** (all checked in the code at `8c6d76a`):
+
+* **3A, Settings → Jobs** (`lib/appsettings.js` `drawJobs`): the *send* switch ("Send heavy jobs to <partner>") and a
+  *Sent* list that today prints `kind`, `title` and `state` raw from `/settings/api/devices/overview` (screenshot
+  `today-02-settings-jobs-paired-*`). "None yet." when empty; with no partner, *No computer is paired* and a button
+  to Devices.
+* **3B, a video's transcript step** (`lib/addflow/video.html` `#job-place`): a tile *Have <partner> make it*,
+  **disabled**, drawn only when the cookie `parseh_app_far` names a partner (`today-01-transcript-step-*`).
+* **3B, a book's Ready step** (`lib/addflow/book.html`): the sentence "Its PDF is not made on this device; <partner>
+  can make it." — words, no button.
+* **3C, the exercise form**: a field holding `::::latex` says a partner draws it; the preview's frame
+  (`latex-fail`) and a0.7.0's `static/latexlend.js` button where *send* is on.
+* **3D, the editor**: drawings written in the source, "drawn by a partner (4B) or shown as a frame not yet drawn";
+  the document's PDF absent.
+* **3E**: "The PDF is stale after any of these … a device never builds it (4B sends it)."
+
+### The rules for every job a device sends
+
+* **Asked by a tap, on the thing's own page.** Nothing is ever sent by itself (a device's server never lends on a
+  refusal as a computer's pages do). The button says who and what: *Have Desk computer make it*, *Have Desk
+  computer draw them*. With several computers: *Have a computer make it*, and the sheet asks which.
+* **No partner paired → no button**, anywhere. Where a thing's absence needs saying, a sentence says it in words
+  ("Its PDF is not made on this device: a PDF needs LaTeX."), with no link and no button (screenshot
+  `today-01-transcript-step-no-partner-*`).
+* **One sheet sends** (`Devkit.sheet`): what is sent, how it will be made on the computer (said **before** sending,
+  from the partner's capabilities), the review choice where there is one, which computer when there are several;
+  *Send to <partner>* (primary) and *Not now*.
+* **The state is the thing's own**: it is drawn where the thing is — the add flow's step, the shelf's card, the
+  reader's or the document's PDF row, the drawing's frame — never in a floating panel. Settings → Jobs lists them
+  all.
+* **The device learns only when it calls.** A device never listens (1D): every state it shows is what the computer
+  said at the last `jobs.state`; while Parseh is open it asks every few seconds, in the background only when the app
+  syncs. So a state older than a minute says when it was heard ("last heard 25 min ago").
+* **Words, not codes.** Every state is a sentence that names the computer; a failure is the computer's reason in
+  words, and what to do next.
+
+### The send sheet, per kind
+
+Every form gets the kit's sheet: a bottom sheet up to 86 % on a phone upright, a side sheet full height on a phone
+sideways, a 400–480 px side sheet on a tablet (`wide`: no scrim). Its foot keeps *Send* in reach without a scroll in
+all five forms (measured: `send-sheet-open`, `several-sheet`).
+
+* **A YouTube transcript** (`video-01-send-sheet-youtube-*`). Head: *Have Desk computer make the transcript*. The
+  address (the add flow knows no title yet: 3B fetches none), the language from step 3. Then **how**, told before
+  sending, from the partner's last capabilities:
+  * *Recorded by itself on Desk computer.* "A hidden, silent Chrome plays the video there: it takes as long as the
+    video. Then Whisper writes the transcript, with its word times." — when the partner found a Chromium (1E's
+    recipe; a new capability, `recorder`).
+  * *Somebody at Desk computer records it.* (amber, `variants-01-send-sheet-by-a-person-*`) "Desk computer cannot
+    play YouTube by itself (no Chrome found there), so the job waits there until a person taps *Record it now*." —
+    when it found none. Sending is still allowed (question 4).
+  * Then **the review choice** (below), then "You can leave Parseh meanwhile: a notification says when it is back.
+    Follow it in Settings → Jobs."
+* **A film's transcript** (`variants-03-send-sheet-film-*`). The same, with the film's name and size, and *how*:
+  "The film goes first: 312 MB. Keep Parseh open while it is sent (about 2 min on this Wi-Fi); if it stops, it goes
+  on from where it was." (1D's resumable `jobs.put`.) A film still being copied in (3B decision 6) is sent once it is
+  in; the sheet says so.
+* **A book's PDF** (`book-02-send-sheet-pdf-*`). *Have Desk computer make its PDF*; no review choice; "it comes back
+  and is kept with the book". If the book's reader could not be made on the device (1C failed on it), the same job
+  carries `what: html` too and the sheet says "its reader too".
+* **A document's PDF.** The document's own PDF options (scale, size) as a line, not editable here.
+* **LaTeX drawings** (`doc-02-send-sheet-drawings-*`). *Have Desk computer draw them*: "All the page's missing
+  drawings go as one job; each comes back into its frame." (`latex-draw`, as built.)
+* **Several computers** (`variants-02-send-sheet-several-computers-*`). A *Which computer* group at the top: each
+  partner a 64 px radio row with what decides — "Can reach it now · records YouTube by itself", "Away: last called
+  3 h ago · it takes the job when it is on and this device syncs", "Cannot: it has no Whisper model for Persian"
+  (dimmed, not choosable; `who_can`). The first that can and was heard from most recently is chosen; the primary
+  button follows the choice (*Send to Laptop*).
+
+**The review choice** (transcripts only), two 64 px radio tiles:
+
+* **Receive it as it is** — "Whisper's transcript comes straight back, with its word times; you go on adding here."
+* **Review it on Desk computer first** — "Somebody there listens and corrects it; it comes back when they say it is
+  done."
+
+The last choice is remembered (a pref of the device), *as it is* the first time (question 1). The device never shows
+the review itself.
+
+### The waiting state, where the thing is
+
+**In the add flow** (the transcript step). Sent, the step's field and its tools give way to **the job's card** at
+the top of the step (`video-03-sent-*` … `video-07-*`): a title line with a spinner or ⏳, one sentence, a bar
+where something is counted, the job's steps as a short list (✓ past, ● now, ○ to come: *Sent · Recorded ·
+Transcribed · Reviewed there · Back here*, the review step only when chosen; a film's *Film sent* first), a line
+"The transcript · Persian · reviewed there first · sent 14:02", and *Cancel the job*. *Next* reads *Waits for the
+transcript* and is shut; *Back* works (the address and languages may still change: changing them after sending asks
+to cancel first). The states, in the device's words:
+
+| state | the card says |
+|---|---|
+| the film being sent | *Sending the film to Desk computer* · "120 of 312 MB · about 1 min left. Keep Parseh open until it is sent; if it stops, it goes on from where it was." (bar) |
+| offered, not yet started | *Sent to Desk computer* · "Waiting for it to start." |
+| the partner away | *Waiting for Desk computer* · "Desk computer is away: last heard 25 min ago. It starts when the computer is on and this device syncs with it; nothing is lost meanwhile." (never a failure for silence) |
+| recording by itself | *Recording on Desk computer* · "1:40 of 3:12 · it takes as long as the video. Nothing plays here." (bar) |
+| waiting for a person | *Waiting for somebody at Desk computer* · "It cannot record YouTube by itself: the job waits in its Activity with *Record it now*. The recording then takes as long as the video." |
+| transcribing | *Transcribing on Desk computer* · "Whisper, 2:05 of 3:12 written." (bar) |
+| waiting for the review | *Waiting for the review on Desk computer* · "Whisper is done; somebody there is to listen and correct it. It comes back when they say it is done." |
+| made, coming home | *Made on Desk computer* · "Bringing it here…" (the result rides the next pull) |
+| done | the field comes back **filled**, with a green line: "Made on Desk computer by Whisper (large-v3), reviewed there; 48 lines, with word times. Check it above, then go on." *Next* opens (`video-10-*`) |
+| failed | *Not made* · "Desk computer said: *YouTube will not play this video outside its own site* (error 150). Tried by itself and by a person." *Send it again* · *Paste a transcript instead* (`video-09-failed-*`) |
+| cancelled | *Cancelled* · "The job was taken back; Desk computer was told." The field and its tools return |
+
+The card is the flow's: the add flow's draft (`Devkit.draft`, 3B) keeps the job's id, so a kill, the background or a
+reopened page finds the card again and goes on following (`Devkit.progress` with the job's state as its poll).
+
+**On the shelf.** A video being added has no card of its own yet: its **half-way card** (3B decision 1, `Devkit.
+halfway`) carries the job's line under "Adding: … — step 4 of 9": "Transcript: recording on Desk computer · 1:40 of
+3:12" (`shelf-01-videos-shelf-half-way-card-*`). A book or a document that has a job gets a **chip** on its card
+("⏳ PDF: on Desk computer · started 14:02"; then "✓ PDF made on Desk computer" for a day)
+(`shelf-02-books-shelf-pdf-chip-*`).
+
+**On the item's page.**
+
+* **A book**: the reader's ⋯ gains a row **PDF** whose sheet says the state: no PDF ("a PDF needs LaTeX") with the
+  tile *Have Desk computer make it* (`book-01-pdf-row-offer-*`); *Making the PDF on Desk computer* with the
+  computer's last line ("XeLaTeX, the second of two runs") and *Cancel the job* (`book-03-*`); *Its PDF is here*
+  "Made on Desk computer today at 14:06 · 2.1 MB" with *Open the PDF* and *Make it again on Desk computer*
+  (`book-04-*`). Out of date (an edit made after it, 3E): *Its PDF is older than your last edit* and *Make it again
+  on Desk computer*. 3B's Ready step gets the same tile under its sentence.
+* **A document**: the document page's ⋯ (3D) gains **PDF**, the same three states (`doc-03-pdf-sheet-*`); the
+  editor's preview has no PDF.
+* **A drawing**: the frame that says "not drawn yet" (the server's `latex-fail`, on a document page, in the editor's
+  preview and in the exercise form's preview) carries *Have Desk computer draw them* and "3 drawings on this page
+  wait for it" (`doc-01-drawing-frame-*`); sent, every frame on that page says "Being drawn on Desk computer, with
+  the page's two other drawings · sent 14:02" and *Cancel the job*; drawn, the picture takes its place. An exercise's
+  LaTeX field (3C) sends from its preview's frame, the same way, and the form's draft keeps the job.
+
+### Cancel and failure
+
+* **Cancel** is on the card and in the job's sheet in Settings; it asks once (`Devkit.dialog`, `video-08-cancel-asked-*`):
+  "Cancel the transcript? Desk computer stops recording and drops what it has. The address and the languages stay
+  here; you can send it again or paste a transcript." *Cancel the job* / *Keep it going*. Back closes the dialog and
+  leaves the job (measured). A film half sent: what was sent is dropped on the computer at the next call.
+* **Failure** is the computer's reason, quoted, and the ways on: *Send it again* (to the same or, with several,
+  another — the sheet opens again with the failed one marked), and for a transcript *Paste a transcript instead*
+  (the field returns). Nothing is retried automatically, except the recorder's own one retry for a stalled take (1E).
+* **Silence is never a failure** (1D): a partner that stays away leaves the job *waiting*, with when it was last
+  heard; the deadline give-back stays the computer's business and is not shown.
+
+### The end: the notification and where its tap lands
+
+When a job ends (done, failed — not cancelled, which the person did), the device posts **one notification**
+(`ParsehApp.notify(title, text, link)`, `end-01-*`, `end-02-*`):
+
+| end | title | text | `link` (where the tap lands) |
+|---|---|---|---|
+| a transcript, as it is | Transcript ready | "youtu.be/Xk3p… — made on Desk computer. Tap to go on adding the video." | the add flow at its transcript step, filled (`/m/videos/add/` with its draft) |
+| a transcript, reviewed | Transcript ready | "… made on Desk computer (reviewed there). …" | the same |
+| a book's PDF | PDF ready | "<title> — made on Desk computer. Tap to open the book." | the reader, its PDF sheet open (`<reader>?job=<id>`) |
+| a document's PDF | PDF ready | "<title> — made on Desk computer." | the document page, its PDF sheet open |
+| drawings | Drawings ready | "3 drawings of <title> — drawn on Desk computer." | the page they are on, scrolled to the first |
+| failed | <kind> not made | "<thing> — Desk computer: <its reason>. Tap to choose another way." | the same page as when done, its failed card in view |
+
+The thing's own page, never Settings (question 3); a link whose thing is gone (deleted meanwhile) lands on Settings →
+Jobs, `/m/settings/jobs/`. The page it lands on says, for a moment, what came back (`video-10-back-here-…`).
+
+**Who posts it.** The device's server learns the end only when it calls the computer. So the server keeps, per job
+it asked, whether its end was announced, and offers it (`GET /__jobs/news` → `[{id, title, text, link}]`, `POST
+/__jobs/news/seen`). **The app** reads that door after every background sync and posts the notifications itself;
+**a page** that is open reads it with its activity poll and calls `ParsehBridge.notify` — except when the page in
+front is the job's own, which shows the end in place and marks it seen (question 2). So a background sync must also
+ask `jobs.state` of the jobs under way and pull their results: a `docs/app.md` line for 1B.
+
+### Settings → Jobs (3A's section, filled)
+
+(`settings-01-jobs-list-*`, `settings-02-job-sheet-*`.) Under the *send* switch (question 5), **Sent**, in two groups:
+
+* **Under way** — every open job, newest first;
+* **The last day** — ended ones (`KEEP_DONE`), done in green, failed in red.
+
+Each row is 64 px, a button: the kind's icon, the thing's name (`dir=auto`), one line "<what> · <state in the card's
+words>". A tap opens **the job's sheet**: the thing, the state, the steps list, "Asked 14:02 on this device · to Desk
+computer · received as Whisper gives it"; *Open <the thing>* (primary: the same landing as the notification), and
+*Cancel the job* or, ended, *Send it again* / *Remove from the list*. The section's row on the Settings list says
+"2 under way" when there are.
+
+### Several partners
+
+* The tile and the buttons say *Have a computer make it*; the sheet asks which (above).
+* A partner that **removed** this device or is on the old protocol is not listed; one that **cannot** is listed,
+  dimmed, with why.
+* Every state names the computer that has the job; *Send it again* after a failure opens the sheet with the other
+  computers first.
+
+### On the computer: *Record it now* and *a transcript from <device> to review*
+
+These are the only two jobs that wait on a person there. Both are rows of the computer's **Activity**
+(`computer-activity-open-record-it-now.png`), which gains two things:
+
+* **Rows that wait for a person**: no spinner, an amber dot, kept until done (not the 8 s `KEEP`); and the **pill**
+  shows them even when nothing runs: "● Waiting for you: 2 · Working: 1", amber
+  (`computer-activity-pill-waiting-for-you.png`). The hub's panel lists them first.
+* **A row's own buttons** (an entry's `act: [{label, href}]`), in place of *open the page*.
+
+The rows:
+
+* **Record a YouTube video for Pixel 8** — "youtu.be/Xk3p… · 3:12 · Persian · asked 14:02. This computer cannot
+  record it by itself (no Chrome found)." *Record it now* opens the add page (`/youtube/add/?job=<id>`) at its
+  recording step with the address and the language filled and the review choice carried; the person shares the tab
+  as today, and the job goes on (Whisper, then the review or straight back). *Not this one* gives the job back
+  (failed for the device: "Nobody at Desk computer recorded it").
+* **Recording youtu.be/… for Pixel 8** — "by itself, silent · 1:40 of 3:12", a bar, *Stop* (the automatic recording,
+  1E; stopping hands it to a person: the row becomes *Record it now*).
+* **A transcript from Pixel 8 to review** — "bazaar-walk.mp4 · Persian · Whisper done 14:20; Pixel 8 waits for it."
+  *Review it* opens the add page's review (`/youtube/add/?pending=<token>`), which gains a bar at its foot
+  (`computer-add-page-review-for-the-device.png`): "**For Pixel 8** · bazaar-walk.mp4 · the transcript comes back to
+  it when you are done; it is not added here." *Leave it for later* and **Done: send it to Pixel 8**. The review's
+  own steps after the transcript (languages, glosses, add) are not shown for such a review.
+* The **videos library** shows the same as a card beside *Continue pending transcription*, dashed amber: "A
+  transcript from Pixel 8 to review" (`computer-videos-library-to-review.png`).
+
+The computer's Settings → Devices job list already shows "<title>, for Pixel 8"; it gains the same words.
+
+### The five forms
+
+| form | the send sheet | the waiting card | Settings → Jobs |
+|---|---|---|---|
+| phone upright (390×844) | bottom sheet, *Send* in the foot | at the top of the step, the field hidden | pane b alone |
+| phone sideways (844×390) | side sheet, full height, the foot pinned | the same; the steps list folds to one line under 400 px high | one pane, the bar folding |
+| tablet upright (800×1280) | right side sheet, 480 px | the step's page; the card under the step's title | list beside the section (3A, from 720 px) |
+| split screen (600×900) | right side sheet over the page | as the phone | one at a time |
+| tablet sideways (1280×800) | side sheet, no scrim, the page usable | the step's page beside the outline | list beside the section |
+
+Measured in the prototype by touch: every target of the new pieces ≥ 48 px (rows 64 px, tiles 64 px, the sheet's
+buttons 48 px), no horizontal scroll in any form, the send button in view without scrolling, back closing the
+dialog first and leaving the card. The contact sheet lists the screens with a smaller target: all of them are of
+today's pages beneath (see "Found on the way").
+
+### The keyboard, back, the background
+
+* The sheet has no typed field; the keyboard does not apply. Back closes the sheet, then the dialog, as the kit does.
+* **The background**: a job goes on without the device. The one thing that needs Parseh open is **a film being
+  sent**; the card says so, and a send cut by the background or a kill goes on from `have` at the next open or sync.
+* A kill: the add flow's draft keeps the job's id; the reader's and the document's state is the server's
+  (`latest_for(kind, unit)`).
+
+### What the kit must add
+
+* **`Devkit.job(box, {id, words})`**: the card (title, sentence, bar, the steps list, *Cancel*), following a job by
+  `/__jobs/state` and kept as a draft like `Devkit.progress` — one piece for the add flow, the PDF sheets, the frames.
+* **`Devkit.sendJob({kind, args, unit, title, review})`**: the send sheet (the partners from `who_can`, the *how*
+  line from the capabilities, the review choice remembered).
+* **`Devkit.halfway`** carries a job line from the draft (`v.job`).
+* **A radio group of tiles** (`role=radiogroup`, 64 px, arrow keys): the kit has buttons and switches, no choice
+  of one among several; the prototype made its own (`.p4b-choice`).
+* **A chip** on a shelf card (`lib/appshelf.js`).
+
+### What the backend must add (for the build)
+
+* The new kind (`record-transcribe`, args `url`, `lang`, `variety`, `review`) and the capability `recorder`
+  (a Chromium found, by 1E's list); the taker's recorder runs 1E's recipe, falling to *Record it now* on 1E's list of
+  hand-overs.
+* `review: true` on `transcribe` and the new kind: the taker keeps the finished transcript as a pending review
+  instead of handing it back, with an Activity row; *Done: send it to <device>* ends the job with the reviewed one.
+* `say` richer from the taker (recording 1:40 of 3:12; transcribing; waiting for a person; waiting for the review),
+  and the asker's record keeps `heard_at`.
+* `GET /__jobs/news`, `POST /__jobs/news/seen` (above); a background sync that follows the jobs under way.
+* Activity: entries with `act` and `waits: "person"`, kept until done.
+
+### Found on the way
+
+* **The shelf's *+ Add* is drawn on the add flow's own page** (`/m/videos/add/`, every form; `today-01-*`), at the
+  foot's right, and covers *Next* where the foot is long (*Waits for the transcript*, `video-03-sent-phone`). A 3B
+  fault, outside 4B: reported, not mended here.
+* `lib/jobs.js`'s panel (26 rem, 25 px buttons) is a computer's; nothing of the device uses it.
+
+### Still open
+
+* Whether the YouTube length is known before the recording starts (3B fetches no title or length): the card says
+  "it takes as long as the video" until the computer reports the length.
+* A recording that YouTube interrupts with an ad: 1E saw none; the computer then hands over to a person.
+* The notification's text in the device's own language when the interface is not English: the words come from the
+  server, which already has them per language where the pages do.
+
+### Questions for the owner
+
+1. **The review choice, the first time.** When sending a transcript, which choice is already marked? (a) The last
+   one chosen, and *Receive it as it is* the very first time. (b) Always *Receive it as it is*. (c) Always *Review it
+   on <partner> first*. (d) Neither: the person must tap one before *Send*. *I recommend (a):* most people settle on
+   one way, and the first time the quicker way is the one that needs nobody at the computer.
+2. **Who posts the notification.** (a) The app itself, after every background sync and while open, from a list the
+   server keeps; while the job's own page is in front, no notification, the page shows it. (b) Only while Parseh is
+   open (the page calls `notify`); in the background nothing, until it is opened. *I recommend (a):* a recording
+   takes as long as the video, a review may take a day; the person is rarely in Parseh when it ends.
+3. **Where a notification's tap lands.** (a) On the thing's own page, the result in view: the add flow at its
+   transcript step, filled; the book or the document with its PDF sheet open. (b) On Settings → Jobs, the job's
+   row. (c) On the hub. *I recommend (a):* the next thing to do is on that page; Settings is one tap further for a
+   person who wants the list.
+4. **A YouTube video the computer cannot record by itself** (no Chrome there). (a) Send it anyway; the sheet says in
+   amber that somebody at the computer must tap *Record it now*. (b) Do not offer the job; say the computer cannot
+   record and suggest a `.srt`. (c) Send it, and give up by itself after a day with nobody. *I recommend (a):* the
+   person often is the one who sits at that computer later, and the sheet says plainly that it waits for them.
+5. **The *send* switch on a device.** 3A drew it ("Send heavy jobs to <partner>"); on a device every job is asked by
+   a tap anyway. (a) Remove it from the device: a paired computer is enough for the buttons. (b) Keep it; with it
+   off the buttons are not drawn. (c) Keep it; with it off the buttons are drawn and the sheet offers *Turn it on and
+   send*. *I recommend (a):* on a computer it guards against work leaving by itself after a refusal, which never
+   happens on a device; a switch that only hides buttons is one more thing to find.
+6. **While a transcript is being made, the add flow** (a) waits at the transcript step: the person can leave, the
+   half-way card on the shelf carries the job, and the flow goes on when it is back. (b) lets the person go on to
+   choose the glosses (a chatbot or nobody) and finishes by itself when the transcript is back, with nobody glossing.
+   *I recommend (a):* the prompt for a chatbot needs the transcript, and an add that finishes by itself is a video
+   the person did not see being made.
+7. **The Whisper model and exact word times.** (a) The computer chooses: its best model for the language, exact
+   word times where it has the aligner; nothing asked on the device. (b) A *More* fold in the sheet with the
+   computer's models and the exact-times switch. *I recommend (a):* the device cannot judge the computer's models
+   or speed, and fewer choices on a phone.
+8. **A computer that waits on a person.** (a) Activity's pill turns amber, "Waiting for you", and the hub lists the
+   row first, with its button. (b) As (a), and a browser notification on the computer (asked once). (c) Only
+   Settings → Devices lists it. *I recommend (a):* the pill is on every page the person opens there; Parseh's
+   computer pages have never sent a notification, and a review is not urgent.
+
+<!-- end a0.7.1, lane 4B (design) -->
