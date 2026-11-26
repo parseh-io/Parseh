@@ -105,6 +105,7 @@
       return call('saveUrl', [String(path || ''), name == null ? '' : String(name)]);
     },
     freeSpace: function () { return call('freeSpace', []); },
+    network: function () { return call('network', []); },
     notify: function (title, text, link) {
       return call('notify', [String(title || ''), String(text || ''), link == null ? '' : String(link)]);
     },

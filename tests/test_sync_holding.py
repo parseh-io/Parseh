@@ -387,6 +387,75 @@ class Holding(unittest.TestCase):
         with self.w.on(self.D):
             self.assertEqual(X.holding()["light"]["kinds"], {"book": True, "video": True, "doc": True})
 
+    # ---------------------------------------------------------------- streaming (decision 7)
+    def test_stream_by_range_writes_nothing(self):
+        put_video(self.C)
+        self.dsync()
+        got = []
+        with self.w.on(self.D):
+            n = H.stream(VIDEO, "media.mp4", 100, 2099, got.append)
+            heavy_dir = H._home()
+        self.assertEqual((n, b"".join(got)), (2000, FILM[100:2100]))
+        self.assertEqual(os.listdir(heavy_dir), [], "nothing of the film was written on the device")
+        self.assertFalse(os.path.exists(self.D.p("youtube/videos/en/v1/media.mp4")))
+        self.w.reachable[self.C.id] = False
+        with self.w.on(self.D):
+            with self.assertRaises(X.Failed) as cm:
+                H.stream(VIDEO, "media.mp4", 0, 99, got.append)
+            self.assertTrue(cm.exception.transport)
+            self.assertFalse(H.reach(VIDEO)["reachable"])
+        self.w.reachable[self.C.id] = True
+        with self.w.on(self.D):
+            self.assertTrue(H.reach(VIDEO)["reachable"], "a refusal ('no such file') is an answer: it is there")
+
+    def test_stream_door_passes_ranges(self):
+        """The door itself (lib/appholds.py serve_stream), imported here and dropped after (a module-level import of
+        a page module once broke other suites)."""
+        put_video(self.C)
+        self.dsync()
+        import importlib
+        appholds = importlib.import_module("appholds")
+        try:
+            class Hd:
+                def __init__(self, rng):
+                    self.headers = {"Range": rng} if rng else {}
+                    self.out, self.status, self.head, self.json = [], None, {}, None
+                    self.wfile = self
+                    self.close_connection = False
+
+                def write(self, b):
+                    self.out.append(b)
+
+                def send_response(self, code):
+                    self.status = code
+
+                def send_header(self, k, v):
+                    self.head[k] = v
+
+                def end_headers(self):
+                    pass
+
+                def send_json(self, obj, code=200):
+                    self.status, self.json = code, obj
+            uid, inner = appholds.parse_stream(appholds.stream_url(VIDEO, "media.mp4"))
+            self.assertEqual((uid, inner), (VIDEO, "media.mp4"))
+            h = Hd("bytes=10-19")
+            with self.w.on(self.D):
+                appholds.serve_stream(h, uid, inner)
+            self.assertEqual((h.status, h.head["Content-Range"], b"".join(h.out)), (206, "bytes 10-19/%d" % len(FILM), FILM[10:20]))
+            h = Hd("bytes=-5")
+            with self.w.on(self.D):
+                appholds.serve_stream(h, uid, inner)
+            self.assertEqual(b"".join(h.out), FILM[-5:])
+            self.w.reachable[self.C.id] = False
+            h = Hd("bytes=0-")
+            with self.w.on(self.D):
+                appholds.serve_stream(h, uid, inner)
+            self.assertEqual((h.status, h.json["away"]), (503, True), "away: said, never a half answer")
+            self.assertIsNone(appholds.parse_stream("/m/holds/stream/video%3Aen%2Fv1/../x"))
+        finally:
+            sys.modules.pop("appholds", None)
+
     def test_heavy_is_offline_split(self):
         import offline
         self.assertEqual((H.SOUNDS, H.FILMS), (offline.SOUNDS, offline.FILMS))

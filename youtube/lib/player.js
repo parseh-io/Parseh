@@ -7294,7 +7294,9 @@
     var film = document.createElement(SOUND ? 'audio' : 'video');
     film.id = 'film';
     film.controls = true;
-    film.preload = 'metadata';
+    // a0.7.1, 4A: a film held elsewhere and played from there (CFG.streamed) is asked for only when the person
+    // asks (lib/appholds.js's cover): nothing is fetched by opening the page
+    film.preload = CFG.streamed ? 'none' : 'metadata';
     if (!SOUND) film.playsInline = true;
     film.src = CFG.media;
     var slot = $('#yt');

@@ -621,6 +621,8 @@ STATIC_FILES = {"/lib/lmlikelihoodsettings.js", "/youtube/lib/asrreview.js", "/y
                 "/youtube/lib/addstt.js", "/youtube/lib/addstt.css",
                 # and the way a film or a sound is SENT when it is not named by a path
                 "/youtube/lib/addfilm.js", "/youtube/lib/addfilm.css"}
+# what a device holds (a0.7.1, 4A: lib/appholds.py's page side; appbridge.js loads it in the app mode only)
+STATIC_FILES |= {"/lib/appholds.js", "/lib/appholds.css"}
 BODY_METHODS = ("POST", "PUT", "PATCH", "DELETE")
 MAX_BODY = 32 * 1024 * 1024             # a JSON body: an edit, a chunk, an answer
 
@@ -3853,6 +3855,11 @@ class Handler(SimpleHTTPRequestHandler):
             except OSError as e:
                 return self.send_json({"ok": False, "error": str(e)}, 500)
             return self._method_not_allowed()
+        if path.startswith(("/m/holds/api/", "/m/holds/stream/")):
+            # WHAT A DEVICE HOLDS (a0.7.1, lane 4A; lib/appholds.py): the app mode's only
+            if not appmode.on():
+                return self._not_found()
+            return self._app_holds(method, path)
         if path == "/m/settings" or path.startswith("/m/settings/"):
             # SETTINGS IN THE APP (a0.7.1, lane 3A; lib/appsettings.py): the
             # app mode's only -- with it off there is no such page
@@ -8437,6 +8444,22 @@ class Handler(SimpleHTTPRequestHandler):
             if not self._spool:
                 os.unlink(source)
         return self.send_json(dict(out, ok=True), 201)
+
+    def _app_holds(self, method, path):
+        """/m/holds/api/<what> and /m/holds/stream/<unit>/<inner> (lib/appholds.py), in the app mode only."""
+        import appholds
+        if path.startswith(appholds.STREAM):
+            if method not in ("GET", "HEAD"):
+                return self._method_not_allowed()
+            got = appholds.parse_stream(path)
+            if got is None:
+                return self._not_found()
+            return appholds.serve_stream(self, got[0], got[1])
+        if method not in ("GET", "HEAD", "POST"):
+            return self._method_not_allowed()
+        body = self._json_body() if method == "POST" else {}
+        code, out = appholds.api("GET" if method == "HEAD" else method, path, self.query, body or {})
+        return self.send_json(out, code)
 
     def _app_settings(self, method, path):
         """/m/settings/, a section's address, and its API (lib/appsettings.py), in the app mode only."""

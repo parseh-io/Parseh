@@ -2822,6 +2822,64 @@ All eight were put to the owner with the recommendation above; he took every rec
 7. **Settings' kinds** each open their things biggest first, with *Free* and *Remove* on each.
 8. **A fetch's end** is notified only when the fetch ran while the app was in the background.
 
+### As built (a0.7.1, 4A)
+
+**The exchange** (docs/sync.md "What a device holds", built as written): `lib/syncheavy.py` (new: `heavy`, `light`,
+`listing`, `fetch_file` and its one-at-a-time queue, `fetching`, `drop_file`, `forget`, `forget_films`, `stream`,
+`reach`); `syncunits.absent_of` and `snapshot` counting the record `<unit>/.held-without.json`; `synclog.made_here`
+and `synclog.drop` (a marker row with no hash and no install, so a later fetch is a new life); in
+`lib/syncexchange.py` the `agreed` and `elsewhere_info` tables, `holding()["light"]` and `set_holding(light=…)`,
+the light take (`_absent_for`, `_apply(…, absent)`, the journal's `"absent"`, `recover`), `describe()`'s
+`"sizes"`, `sync.have`'s optional `"about"` per whole thing (title, latin line, light and heavy bytes, the count),
+`elsewhere()` carrying it, `fetch(…, whole)`, `can_remove` / `remove_here`, `agreed`, `forget_partner`, and the
+push withholding a unit whose file neither side has (`"withheld"`, said in words). `synckeep` keeps and puts back
+the record; `store.delete_audio` and the film door forget their entries.
+
+**The doors**: `lib/appholds.py` under `/m/holds/api/` (elsewhere, here, unit, kinds, fetching, task, reach; fetch,
+fetch-files, free-files, free-all, fetch-notes, stop, can-remove, remove, keep-all, light, languages) and
+`/m/holds/stream/<unit>/<inner>`, the range pass-through: each range asked of the device's own server is passed to
+the partner as `sync.blob` pieces of 1 MB and written straight to the answer; a partner silent for 8 s ends the
+answer (before any byte: 503 with `"away"`). `youtube/lib/ytpages.py` gives a video held without its film the
+stream's address as its `media`, with `streamed`; `player.js` then opens it with `preload="none"`, so opening the page
+fetches nothing.
+
+**The page side**: `lib/appholds.js` + `.css`, loaded by `appbridge.js` on every page in the app mode; the shelves'
+dashed card in `appshelf.css`; the kit's `Devkit.sweep`, `Devkit.mini`, `Devkit.cover` (a "4A:" block in
+`devkit.js`/`.css`); `ParsehBridge.network()` (and the launcher's stand-in); `ParsehGear.addGroup` and
+`window.ParsehGearGroups` in `pagesettings.js`, which `appbridge.js` fills with *On this device* before any gear
+mounts. Settings' `drawHolds` hands its section to `AppHolds.settings` and keeps 3C's and 3E's bins after it, under
+*Recently deleted, for 30 days*. 3B's fault is mended: `appshelf.js` draws no floating "+ Add" on an add page (the
+channel pattern took `/m/videos/add/` for a channel).
+
+**What moved against the design**
+
+* The gear's group is registered by `appbridge.js` as a stub reading `#ah-gear` (so it is there before the gear
+  mounts), drawn by `appholds.js` in a hidden holder the gear borrows; `addGroup` re-mounts a gear already up.
+* The narration meets a missing recording at the **tap**: the reader's ▶ (or a paragraph's number) on an element
+  in error never asks it to play (its seek waits for metadata), so a tap is looked at 350 ms later; `play()` of a
+  missing recording is caught too. *Fetch and go on* fetches it, loads it and plays.
+* A whole thing's Fetch has no *Stop* (it is a pull of that owner; a cut pull goes on from its parts at the next
+  try): *Try now* after a failure. The card's progress is the bytes arriving in `incoming/`.
+* Fetched cards become ordinary by reloading the shelf at the same scroll, not by a swap in place.
+* The *only copy* dialog offers *Keep it* and says to delete from the thing's own page (the ordinary deletions are
+  per kind and have their own flows), rather than a *Delete…* that would run one of them.
+* Select → *Remove from this device* is on `/m/books/` and `/m/videos/`; a channel's page keeps 3E's select and
+  delete, the studio's library and the decks their own; a deck's ⋯ has no *Remove* yet (Settings has it).
+* The whole-thing progress, the recordings' queue and the stream use the exchange's own `sync.blob`; nothing new
+  is asked of a computer, so an a0.7.0 computer serves a device as it is (only its cards lack the sizes).
+
+**Tests**: `tests/test_sync_holding.py` (22 of the design's 24 cases plus the stream, the door and the predicate;
+18 and 19 are open below) and `tests/app_holds.mjs` (the launcher's device paired with a real partner, by touch;
+the gallery is `.claude/a071-build/built-4a/`).
+
+**Still open**
+
+* Test 18, a job's input taken by content (`syncjobs`, lane 4B's) and test 19, a shelf backup of a light device
+  (`lib/shelf.py` / `bundle` manifests' `held_without`): not built here; the exchange side they need is in.
+* `syncpeer`'s *forget a partner* should call `syncexchange.forget_partner` (the integrator's: `syncpeer` is 1D's).
+* A deck's ⋯ *Remove from this device*; the studio's library and the decks in the shelves' select mode.
+* The app keeping its server alive in the background for a long fetch (the app's repository).
+
 ---
 ## The jobs a device sends (4B)
 

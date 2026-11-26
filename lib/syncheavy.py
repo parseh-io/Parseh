@@ -573,14 +573,15 @@ def stream(uid, inner, start, end, write, partners=None):
 def reach(uid):
     """Can a partner that holds `uid` be reached now?  A cheap ask (one sync.blob for a name no file has), with a
     short deadline -> {"reachable", "partner"}."""
-    X = _x()
+    import syncpeer
     for pid in _partner_order(uid)[:2]:
         try:
-            import syncpeer
             syncpeer.call(pid, "sync.blob", {"sha": "0" * 64, "offset": 0, "length": 1}, timeout=4.0)
-            return {"reachable": True, "partner": pid, "name": _say_partner(pid)}
-        except Exception:                               # noqa: BLE001
+        except syncpeer.Refused:
+            pass                                        # "no such file": it answered, so it is there
+        except Exception:                               # noqa: BLE001 -- silence, or no address
             continue
+        return {"reachable": True, "partner": pid, "name": _say_partner(pid)}
     order = _partner_order(uid)
     return {"reachable": False, "partner": order[0] if order else None,
             "name": _say_partner(order[0]) if order else ""}

@@ -322,6 +322,7 @@ export async function startDevice(opts = {}) {
         return {saved: true, path: out, name, size};
       }
       case 'freeSpace': return dev.free;
+      case 'network': return dev.network;       // a0.7.1 4A: 'wifi' | 'metered' | 'none' (dev.setNetwork)
       case 'scanCode': {
         // a payload pasted in the panel (or given by a suite: dev.scans), else the partner's own, as its page shows it
         if (dev.scans.length) return dev.scans.shift();
@@ -337,6 +338,8 @@ export async function startDevice(opts = {}) {
   }
   dev.queueFiles = paths => { dev.queued.push(...paths); };
   dev.setFree = bytes => { dev.free = bytes; };
+  dev.network = 'wifi';
+  dev.setNetwork = kind => { dev.network = kind; };
   dev.paste = text => {
     if (dev.scanWaiting) { const r = dev.scanWaiting; dev.scanWaiting = null; r(text || null); return true; }
     dev.scans.push(text);
