@@ -62,8 +62,8 @@ const OWED = [
   {re: /as in Anki/, file: 'markdown/app/static/appdeck.js', who: 'lane A (appdeck.js:580, the deck options sheet)'},
   {re: /changed here and on the computer since they last agreed/, file: 'lib/appsettings.js',
    who: 'lane A (appsettings.js:264, Settings → Devices, "Questions waiting")'},
-  {re: /A new language is added on a computer/, file: 'lib/appsettings.js',
-   who: 'lane A (appsettings.js, Settings → Languages: "A new language is added on a computer.")'},
+  {re: /language is added on a computer/, file: 'lib/appsettings.js',
+   who: 'lane A (appsettings.js:772, Settings → Languages: "A new language is added on a computer.")'},
 ];
 function owed(line) { return OWED.find(o => o.re.test(line)); }
 
