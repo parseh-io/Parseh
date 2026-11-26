@@ -488,6 +488,9 @@ class RegistryTests(unittest.TestCase):
         m = re.search(r"html\.m-player\[data-mode=mobile\] :is\(([^)]*)\)\{display:none!important\}", css)
         self.assertIsNotNone(m)
         shut = {s.strip() for s in m.group(1).split(',')}
+        notes = re.search(r"html\.m-player\[data-mode=mobile\]:not\(\[data-app\]\) :is\(([^)]*)\)\{display:none!important\}", css)
+        self.assertIsNotNone(notes)       # outside the app mode only (a0.7.1 3D, decision 8)
+        shut |= {s.strip() for s in notes.group(1).split(',')}
         for door in ('#segs .gap .plus', '#ntedit', '#cloud .mkedit', '#cloud .colrow', '#subedit'):
             self.assertIn(door, shut)
 
@@ -583,6 +586,10 @@ class RegistryTests(unittest.TestCase):
         m = re.search(r"html\.m-reader\[data-mode=mobile\] :is\(([^)]*)\)\{display:none!important\}", css)
         self.assertIsNotNone(m)
         shut = {s.strip() for s in m.group(1).split(',')}
+        # a note's two doors are shut outside the app mode only (a0.7.1 3D, decision 8: notes are written on a device)
+        notes = re.search(r"html\.m-reader\[data-mode=mobile\]:not\(\[data-app\]\) :is\(([^)]*)\)\{display:none!important\}", css)
+        self.assertIsNotNone(notes)
+        shut |= {s.strip() for s in notes.group(1).split(',')}
         for door in ('#chpen', '#anki', '#bmbox', '#chbox', '#dvbox', '#fdbox', '#narrbox', '#naskbox',
                      '#secbox', '.dlsheet', '#ntedit', '.gap .plus', '.tocedit', '#tocsecs',
                      '#cloud .mkcard', '#cloud .mkedit'):

@@ -497,6 +497,8 @@
               'was saved.', ok: 'Throw them away', cancel: 'Keep them'}).then(yes => {
       if (!yes) return;
       E.forget();
+      // the saved text back in the field first, so that leaving the page sends no draft again
+      src.value = savedText; lastSeen = savedText;
       draft.clear().then(() => { location.replace(location.pathname); });
     });
   }

@@ -729,9 +729,9 @@ async function broken3c() {
 /* 3D: the editor's pieces (docs/app-ui.md "The editor (3D)", "What the kit must add") */
 async function additions3d(form) {
   console.log('\n3D additions, ' + FORMS[form].label);
+  // a page of its own, as 3C's additions take (the broken kits before leave theirs closed)
+  const p = dev.page = await dev.newPage(form);
   dev.form = form;
-  await dev.turn(form);
-  const p = dev.page;
   await openKit(p);
   await bring(p, '#ed3d', 0.05);
   // the layout chosen by the person, on every form (item 1, decision 2)
