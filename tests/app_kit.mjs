@@ -674,6 +674,140 @@ async function verticalText() {
   }
 }
 
+/* ======================= a draft's read answered late (the cause of app_add's batch-only red) =======================
+   A busy device answers out of order: the page's first read of its draft, set out before the person did anything,
+   comes back after the page moved on; a resume's read is answered before the hide's write has landed.  Neither may
+   put the older copy over what is on the page.  Made deterministic with page.route: the answer held back, or the
+   write held back. */
+async function lateReads() {
+  console.log('\na draft read answered late');
+  const p = dev.page = await dev.newPage('phone');
+  dev.form = 'phone';
+  // KIT_LATE_KIT=<file>: that kit served instead (an older devkit.js, to see these checks fail without the fix)
+  const other = Deno.env.get('KIT_LATE_KIT');
+  if (other) await p.context().route(u => u.pathname === '/lib/devkit.js', r => r.fulfill({path: other, contentType: 'text/javascript'}));
+  try {
+    await clearDrafts();
+    await api('PUT', 'kit:draft', {value: {text: 'an older copy'}});
+    // 1. the first read: answered with the older copy at once, delivered 2.5 s later
+    let held = true;
+    await p.route(u => /\/__drafts\/kit%3Adraft$/.test(u.pathname), async route => {
+      if (route.request().method() !== 'GET' || !held) return route.continue();
+      held = false;
+      const res = await route.fetch();
+      await sleep(2500);
+      await route.fulfill({response: res});
+    });
+    await p.goto(dev.base + '/m/__kit/', {timeout: 60000});
+    await p.waitForFunction(() => window.__kit && document.querySelector('#draft'));
+    await p.evaluate(() => { const f = document.querySelector('#draft'); f.focus(); f.value = 'typed while the read was out';
+      f.dispatchEvent(new Event('input', {bubbles: true})); });
+    await sleep(1300);                                   // saved: the page is no longer "dirty"
+    await sleep(2500);                                   // the late answer has come
+    let v = await p.evaluate(() => document.querySelector('#draft').value);
+    check('late read: an answer set out before the typing does not put the older copy back', v === 'typed while the read was out', v);
+    check('late read: the server holds what was typed', (await api('GET', 'kit:draft')).draft.value.text === 'typed while the read was out');
+    await p.unrouteAll({behavior: 'ignoreErrors'}).catch(() => {});
+    // 2. a resume right after a hide: the hide's write held back 1.5 s, the resume's read must wait for it
+    await p.route(u => /\/__drafts\/kit%3Adraft$/.test(u.pathname), async route => {
+      if (route.request().method() === 'PUT') { await sleep(1500); }
+      return route.continue();
+    });
+    await p.evaluate(() => { const f = document.querySelector('#draft'); f.value = 'typed just before leaving';
+      f.dispatchEvent(new Event('input', {bubbles: true})); });
+    await dev.background();
+    await sleep(50);
+    await dev.resume();
+    await sleep(2600);
+    v = await p.evaluate(() => document.querySelector('#draft').value);
+    check('late read: a resume right after a hide keeps what was typed (its read waits for the write)', v === 'typed just before leaving', v);
+    check('late read: no error on the page', p.errors.length === 0, p.errors.join(' | '));
+  } finally { await p.context().close(); }
+}
+
+/* ======================= decision 6's keys on the real pages (a tablet sideways, a hardware keyboard) =======================
+   The pages keep their own handlers; in the app mode they must still answer, and the kit's guard must keep every one
+   of them quiet in a field and mid-composition.  A key the decision names that a page does not answer yet is said
+   as owed (its page's lane), not failed. */
+async function realShortcuts() {
+  console.log('\ndecision 6\'s keys on the real pages, a tablet sideways');
+  const S = dev.seeded, EN = S.decks.en, FA = S.decks.fa;
+  const p = dev.page = await dev.newPage('tablet-sideways');
+  dev.form = 'tablet-sideways';
+  const owedKeys = [];
+  try {
+    // the deck: / is its filter; typed in the filter it is a /
+    await p.goto(dev.base + `/exercises/deck/${EN.folder}/${EN.slug}/`, {timeout: 60000});
+    await settle(p, 1000);
+    await p.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur());
+    await p.keyboard.press('/');
+    await sleep(150);
+    check('real keys: / on a deck goes to its filter', await p.evaluate(() => document.activeElement && document.activeElement.id === 'ad-q'));
+    await p.keyboard.press('/');
+    check('real keys: / typed in the filter is a /', (await p.evaluate(() => document.querySelector('#ad-q').value)) === '/');
+    // studying: Enter (and Space, decision 6) shows the answer; 1-4 grade it -- never mid-composition
+    await p.goto(dev.base + `/exercises/deck/${FA.folder}/${FA.slug}/study`, {timeout: 60000});
+    await settle(p, 1000);
+    await p.waitForFunction(() => !document.querySelector('#btn-show').hidden || !document.querySelector('#btn-check').hidden, null, {timeout: 15000}).catch(() => {});
+    await p.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur());
+    await p.keyboard.press('Space');
+    await sleep(250);
+    let shown = await p.evaluate(() => !document.querySelector('#rating-bar').hidden);
+    if (!shown) {
+      owedKeys.push('Space shows the answer in studying (decision 6): markdown/app/static/decks.js answers Enter only');
+      await p.keyboard.press('Enter');
+      await sleep(250);
+      shown = await p.evaluate(() => !document.querySelector('#rating-bar').hidden);
+    }
+    check('real keys: studying, the answer shown from the keyboard', shown);
+    const c0 = await p.evaluate(() => document.querySelector('#study-counts').textContent + '|' + document.querySelector('#study-stage').textContent.slice(0, 80));
+    await p.keyboard.press('3');
+    await sleep(800);
+    const c1 = await p.evaluate(() => document.querySelector('#study-counts').textContent + '|' + document.querySelector('#study-stage').textContent.slice(0, 80));
+    check('real keys: studying, 3 grades it (the next card, the counts moved)', c1 !== c0, c0 + ' -> ' + c1);
+    // the editor: Ctrl+S saves; mid-composition it does not
+    const doc = S.docs[1];
+    await p.goto(dev.base + `/studio/doc/${doc.id}/edit`, {timeout: 60000});
+    await settle(p, 1500);
+    await p.waitForFunction(() => document.querySelector('#src'), null, {timeout: 20000});
+    const mark = 'Saved by Ctrl+S ' + Date.now();
+    await p.evaluate(m => { const s = document.querySelector('#src'); s.focus(); s.setSelectionRange(s.value.length, s.value.length); }, mark);
+    await p.keyboard.insertText('\n\n' + mark + '\n');
+    await p.cdp.send('Input.imeSetComposition', {text: 'にほ', selectionStart: 2, selectionEnd: 2});
+    await p.keyboard.press('Control+s');
+    await sleep(1200);
+    const mid = await (await fetch(dev.base + `/studio/api/docs/${doc.id}`, {headers: {Cookie: 'parseh_app_key=' + dev.key}})).json();
+    check('real keys: the editor, Ctrl+S mid-composition saves nothing', !(mid.markdown || '').includes(mark), (mid.markdown || '').slice(-80));
+    await p.cdp.send('Input.insertText', {text: '日本'});
+    await sleep(100);
+    await p.keyboard.press('Control+s');
+    let saved = '';
+    for (let k = 0; k < 20 && !saved.includes(mark); k++) {
+      await sleep(250);
+      saved = ((await (await fetch(dev.base + `/studio/api/docs/${doc.id}`, {headers: {Cookie: 'parseh_app_key=' + dev.key}})).json()).markdown) || '';
+    }
+    check('real keys: the editor, Ctrl+S saves what is typed', saved.includes(mark), saved.slice(-80));
+    // the reader: → moves the recording on; in a field it does not
+    await p.goto(dev.base + S.readers.en, {timeout: 60000});
+    await settle(p, 1500);
+    await p.waitForFunction(() => { const a = document.querySelector('audio'); return a && a.readyState >= 1; }, null, {timeout: 20000}).catch(() => {});
+    await p.evaluate(() => { const a = document.querySelector('audio'); if (a) a.currentTime = 1; document.activeElement && document.activeElement.blur && document.activeElement.blur(); });
+    const t0 = await p.evaluate(() => (document.querySelector('audio') || {}).currentTime);
+    await p.keyboard.press('ArrowRight');
+    await sleep(300);
+    const t1 = await p.evaluate(() => (document.querySelector('audio') || {}).currentTime);
+    check('real keys: the reader, → moves the recording on', t1 > t0 + 1, t0 + ' -> ' + t1);
+    await p.evaluate(() => { const f = document.createElement('input'); f.id = 'probe-field'; f.style.cssText = 'position:fixed;top:60px;left:10px;z-index:9999';
+      document.body.appendChild(f); f.focus(); });
+    await p.keyboard.press('ArrowRight');
+    await sleep(300);
+    const t2 = await p.evaluate(() => (document.querySelector('audio') || {}).currentTime);
+    check('real keys: the reader, → in a field moves the caret, not the recording', Math.abs(t2 - t1) < 0.5, t1 + ' -> ' + t2);
+    for (const o of owedKeys) console.log('  OWED (said, not failed): ' + o);
+    check('real keys: no error on the pages', p.errors.length === 0, p.errors.join(' | '));
+  } finally { await p.context().close(); }
+}
+
 /* ======================= a tablet with a mouse ======================= */
 async function mouse() {
   console.log('\na tablet held sideways, with a mouse (no touch)');
@@ -1207,9 +1341,13 @@ try {
   const only3c = Deno.env.get('KIT_3C') === 'only', only3d = Deno.env.get('KIT_3D') === 'only', only3e = Deno.env.get('KIT_3E') === 'only';
   const only4b = Deno.env.get('KIT_4B') === 'only';
   // KIT_C=only: drafts/progress/IME in every form, the bridge's hooks, the shortcuts and vertical text alone
+  if (Deno.env.get('KIT_LATE') === 'only') { await lateReads(); throw 'only'; }
+  if (Deno.env.get('KIT_REAL') === 'only') { await realShortcuts(); throw 'only'; }
   if (Deno.env.get('KIT_C') === 'only') {
+    await lateReads();
     for (const form of Object.keys(FORMS)) await bridgeHooks(form);
     await shortcutsKit();
+    await realShortcuts();
     await verticalText();
     if (!Deno.env.get('KIT_C_FAST')) for (const form of Object.keys(FORMS)) await lasting(form);
     throw 'only';
@@ -1221,8 +1359,10 @@ try {
   if (!only && !only3c && !only3d && !only3e && !only4b) {
     await turns();
     for (const form of Object.keys(FORMS)) await lasting(form);
+    await lateReads();
     for (const form of Object.keys(FORMS)) await bridgeHooks(form);
     await shortcutsKit();
+    await realShortcuts();
     await verticalText();
     await mouse();
     await hooks();
