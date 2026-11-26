@@ -1,0 +1,453 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""WHAT A DEVICE HOLDS, its doors (a0.7.1, lane 4A; docs/app-ui.md "What a device holds (4A)").
+
+The app mode's only: `/m/holds/api/<what>` for lib/appholds.js (the shelves' "on <partner>" cards, the gear's group
+*On this device*, the recordings sheet, Remove from this device, Settings -> What this device holds) and
+`/m/holds/stream/<unit>/<inner>`, the device's own server passing each range of a film on to the partner (decision
+7: nothing of it is written here).  The mechanics are lib/syncexchange.py's and lib/syncheavy.py's.
+"""
+import json
+import os
+import re
+import threading
+import time
+import urllib.parse
+import uuid
+
+API = "/m/holds/api/"
+STREAM = "/m/holds/stream/"
+_TASKS = {}
+_TLOCK = threading.Lock()
+OWNER_KINDS = ("book", "video", "doc", "deck")
+TYPES = {".mp4": "video/mp4", ".webm": "video/webm", ".mkv": "video/x-matroska", ".mov": "video/quicktime",
+         ".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".ogg": "audio/ogg", ".opus": "audio/ogg", ".wav": "audio/wav",
+         ".flac": "audio/flac"}
+
+
+def _X():
+    import syncexchange
+    return syncexchange
+
+
+def _H():
+    import syncheavy
+    return syncheavy
+
+
+def _partners():
+    try:
+        import syncpeer
+        return [p for p in syncpeer.partners() if not p.get("removed_you")]
+    except Exception:                                   # noqa: BLE001
+        return []
+
+
+def _names():
+    return {p["id"]: p.get("name") or p["id"][:8] for p in _partners()}
+
+
+def _reach_known():
+    return {p["id"]: bool(p.get("reachable", True)) and not p.get("away") for p in _partners()}
+
+
+def href_of(owner):
+    """Where a whole thing here opens, as the shelves link it."""
+    kind, _, name = owner.partition(":")
+    if kind == "book":
+        return "/books/%s/reader/" % name
+    if kind == "doc":
+        return "/studio/doc/%s" % name.split("/")[-1]
+    if kind == "video":
+        try:
+            import syncunits
+            with open(os.path.join(syncunits.locate(owner).where, "video.json"), encoding="utf-8") as fh:
+                vid = json.load(fh).get("id")
+            return "/youtube/v/%s/" % vid if vid else ""
+        except (OSError, ValueError, KeyError, AttributeError):
+            return ""
+    return ""
+
+
+# ------------------------------------------------------------------ the shelves
+def elsewhere():
+    """The "on <partner>" cards -> {"partners": [{"id", "name", "reachable"}], "cards": [...]} (owner kinds only,
+    one card per thing, the partner that agreed last first)."""
+    X = _X()
+    names, reach = _names(), _reach_known()
+    cards = []
+    for e in X.elsewhere():
+        if e["kind"] not in OWNER_KINDS:
+            continue
+        ps = sorted(e["partners"], key=lambda p: -(e["about"].get(p, {}).get("at") or 0))
+        about = next((e["about"][p] for p in ps if e["about"].get(p, {}).get("title")), {})
+        cards.append({"owner": e["unit"], "kind": e["kind"], "lang": X.language_of(e["unit"]) or "",
+                      "title": about.get("title") or e["unit"].split("/")[-1], "latin": about.get("latin") or "",
+                      "light": about.get("light"), "heavy": about.get("heavy"), "heavy_n": about.get("heavy_n"),
+                      "partners": [{"id": p, "name": names.get(p, p[:8]), "reachable": reach.get(p, False)}
+                                   for p in ps],
+                      "as_of": max((e["about"].get(p, {}).get("at") or 0) for p in ps) if ps else None})
+    return {"partners": [{"id": p, "name": n, "reachable": reach.get(p, False)} for p, n in names.items()],
+            "cards": cards}
+
+
+def here():
+    """The whole things held here -> [{"owner", "kind", "href", "title"}] (the shelves' select mode)."""
+    import synclog
+    out = []
+    for r in synclog.rows(deleted=False):
+        if r["kind"] in OWNER_KINDS:
+            out.append({"owner": r["unit"], "kind": r["kind"], "href": href_of(r["unit"])})
+    return out
+
+
+# ------------------------------------------------------------------ a thing's own page: the gear's group
+def _owner_of_page(owner):
+    X = _X()
+    if not re.match(r"^(book|video|doc|deck):[^\s]{1,300}$", owner or ""):
+        raise ValueError("not a thing of this device: %r" % owner)
+    return X.owner_of(owner)
+
+
+def unit(owner):
+    """For the gear's *On this device* -> {"owner", "kind", "made_here", "keep_all", "files" (the owner's heavy
+    files, syncheavy.listing), "notes" ({"n", "here", "bytes", "away_bytes", "units"}), "partner", "remove"}."""
+    import synclog
+    X, H = _X(), _H()
+    owner = _owner_of_page(owner)
+    row = synclog.get(owner)
+    if row is None or row["deleted"]:
+        return {"owner": owner, "here": False}
+    names, reach = _names(), _reach_known()
+    files = H.listing(owner)
+    notes = {"n": 0, "here": 0, "bytes": 0, "away_bytes": 0, "units": []}
+    for r in synclog.rows(deleted=False):
+        if r["kind"] == "note" and X.owner_of(r["unit"]) == owner:
+            for f in H.listing(r["unit"]):
+                notes["n"] += 1
+                notes["here"] += 1 if f["here"] else 0
+                notes["bytes" if f["here"] else "away_bytes"] += f["size"] or 0
+                if r["unit"] not in notes["units"]:
+                    notes["units"].append(r["unit"])
+    ag = H.agreed_partners(owner)
+    pid = ag[0][0] if ag else (next(iter(names)) if names else None)
+    pol = X.holding()["light"]
+    try:
+        title = X.about(owner, row)["title"]
+    except Exception:                                   # noqa: BLE001
+        title = owner.split("/")[-1]
+    return {"owner": owner, "here": True, "kind": row["kind"], "made_here": H.made_here(owner), "title": title,
+            "keep_all": not pol["units"].get(owner, pol["kinds"].get(row["kind"], False)),
+            "files": files, "notes": notes,
+            "partner": {"id": pid, "name": names.get(pid, ""), "reachable": reach.get(pid, False),
+                        "as_of": ag[0][1] if ag else None} if pid else None,
+            "free_refused": H.can_free(owner), "remove": X.can_remove(owner)}
+
+
+# ------------------------------------------------------------------ tasks: a whole thing fetched
+def _task_set(tid, **kw):
+    with _TLOCK:
+        _TASKS[tid].update(kw)
+
+
+def task(tid):
+    with _TLOCK:
+        t = _TASKS.get(tid)
+        return dict(t) if t else None
+
+
+def tasks():
+    with _TLOCK:
+        now = time.time()
+        return [dict(t) for t in _TASKS.values()
+                if t["state"] in ("running", "failed") or now - t["at"] < 600]
+
+
+def _incoming_bytes():
+    X = _X()
+    total = 0
+    for d in (X._incoming(),):
+        for n in os.listdir(d):
+            try:
+                total += os.path.getsize(os.path.join(d, n))
+            except OSError:
+                continue
+    return total
+
+
+def fetch(owner, partner=None, whole=False):
+    """Fetch a whole thing that is "on <partner>" -> the task's id (its progress: task(id))."""
+    X = _X()
+    owner = _owner_of_page(owner)
+    card = next((c for c in elsewhere()["cards"] if c["owner"] == owner), None)
+    if card is None and partner is None:
+        raise ValueError("no paired computer is known to have it")
+    pid = partner or card["partners"][0]["id"]
+    total = (card or {}).get("light") or 0
+    if whole:
+        total += (card or {}).get("heavy") or 0
+    for t in tasks():
+        if t["owner"] == owner and t["state"] == "running":
+            return t["id"]
+    tid = uuid.uuid4().hex[:12]
+    with _TLOCK:
+        _TASKS[tid] = {"id": tid, "owner": owner, "partner": pid, "whole": bool(whole), "state": "running",
+                       "done": 0, "total": total, "line": "", "error": None, "at": time.time(),
+                       "title": (card or {}).get("title") or owner}
+    base = _incoming_bytes()
+
+    def run():
+        stop = threading.Event()
+
+        def watch():
+            while not stop.wait(0.4):
+                _task_set(tid, done=min(total or 1 << 62, max(0, _incoming_bytes() - base)))
+        w = threading.Thread(target=watch, daemon=True)
+        w.start()
+        try:
+            got = X.fetch(owner, pid, whole=bool(whole))
+            _task_set(tid, summary={k: got.get(k) for k in ("taken", "failed", "error", "complete", "busy")})
+            if got.get("error") or not got.get("complete"):
+                err = got.get("error") or "it did not finish"
+                if "Unreachable" in err or "nothing answered" in err or "cannot be reached" in err:
+                    err = "%s could not be reached" % _names().get(pid, "the computer")
+                _task_set(tid, state="failed", error=err)
+            elif owner in (got.get("failed") or {}):
+                _task_set(tid, state="failed", error=got["failed"][owner])
+            else:
+                _task_set(tid, state="done", done=total)
+        except Exception as e:                          # noqa: BLE001
+            _task_set(tid, state="failed", error=str(e))
+        finally:
+            stop.set()
+    threading.Thread(target=run, name="parseh-holds-fetch", daemon=True).start()
+    return tid
+
+
+# ------------------------------------------------------------------ Settings: by kind, biggest first
+def _tree(folder):
+    n = 0
+    for root, _d, fs in os.walk(folder):
+        for f in fs:
+            try:
+                n += os.path.getsize(os.path.join(root, f))
+            except OSError:
+                pass
+    return n
+
+
+def kinds():
+    """Settings -> What this device holds: per kind, its things biggest first, each with its state."""
+    import synclog
+    import syncunits
+    X, H = _X(), _H()
+    names = _names()
+    by = {"book": [], "video": [], "doc": [], "deck": []}
+    els = {}
+    for c in elsewhere()["cards"]:
+        els.setdefault(c["kind"], 0)
+        els[c["kind"]] += 1
+    rows = synclog.rows(deleted=False)
+    grouped = {}
+    for r in rows:
+        grouped.setdefault(X.owner_of(r["unit"]), []).append(r)
+    for r in rows:
+        if r["kind"] not in by:
+            continue
+        try:
+            u = syncunits.locate(r["unit"])
+        except KeyError:
+            continue
+        size = _tree(u.where)
+        title = ""
+        try:
+            title = X.about(r["unit"], r, grouped.get(r["unit"]))["title"]
+        except Exception:                               # noqa: BLE001
+            title = r["unit"].split("/")[-1]
+        heavy = [f for f in H.listing(r["unit"])]
+        here_n = sum(1 for f in heavy if f["here"])
+        heavy_bytes = sum((f["size"] or 0) for f in heavy if f["here"])
+        made = H.made_here(r["unit"])
+        if made:
+            state = "made on this device: kept whole"
+        elif not heavy:
+            state = ""
+        elif here_n == len(heavy):
+            state = "%d of %d recordings" % (here_n, len(heavy)) if r["kind"] != "video" else "with its film"
+        elif here_n == 0:
+            state = "without its recordings" if r["kind"] != "video" else "without its film"
+        else:
+            state = "%d of %d recordings" % (here_n, len(heavy))
+        ag = H.agreed_partners(r["unit"])
+        by[r["kind"]].append({"owner": r["unit"], "title": title, "bytes": size, "heavy_here": heavy_bytes,
+                              "heavy_n": len(heavy), "heavy_here_n": here_n, "state": state, "made_here": made,
+                              "can_free": (not made) and bool(ag) and heavy_bytes > 0,
+                              "partner": names.get(ag[0][0], "") if ag else ""})
+    out = []
+    for k, label in (("book", "Books"), ("video", "Videos"), ("doc", "Documents"), ("deck", "Exercise decks")):
+        things = sorted(by[k], key=lambda t: -t["bytes"])
+        out.append({"kind": k, "label": label, "n": len(things), "elsewhere": els.get(k, 0),
+                    "bytes": sum(t["bytes"] for t in things), "things": things})
+    h = X.holding()
+    return {"kinds": out, "light": h["light"]["kinds"], "languages": h["leave_out"]["languages"],
+            "partners": [{"id": p, "name": n} for p, n in names.items()],
+            "fetching": [dict(j, title=_title(j["unit"])) for j in H.fetching() if j["state"] != "done"],
+            "tasks": tasks()}
+
+
+def _title(uid):
+    X = _X()
+    try:
+        return X.about(X.owner_of(uid))["title"]
+    except Exception:                                   # noqa: BLE001
+        return uid.split("/")[-1]
+
+
+# ------------------------------------------------------------------ the routes
+def api(method, path, query, body):
+    """GET/POST /m/holds/api/<what> -> (status, answer)."""
+    X, H = _X(), _H()
+    what = path[len(API):]
+    q = lambda k: (query.get(k) or [""])[0]            # noqa: E731
+    try:
+        if method == "GET":
+            if what == "elsewhere":
+                return 200, dict(elsewhere(), ok=True)
+            if what == "here":
+                return 200, {"ok": True, "things": here()}
+            if what == "unit":
+                return 200, dict(unit(q("owner")), ok=True)
+            if what == "kinds":
+                return 200, dict(kinds(), ok=True)
+            if what == "fetching":
+                return 200, {"ok": True, "fetching": H.fetching(), "tasks": tasks()}
+            if what == "task":
+                t = task(q("id"))
+                return (200, dict(t, ok=True)) if t else (404, {"ok": False, "error": "no such task"})
+            if what == "reach":
+                return 200, dict(H.reach(_owner_of_page(q("owner"))), ok=True)
+            return 404, {"ok": False, "error": "no such request"}
+        if method != "POST":
+            return 405, {"ok": False, "error": "a POST"}
+        if what == "fetch":
+            return 202, {"ok": True, "task": fetch(str(body.get("owner") or ""), body.get("partner") or None,
+                                                   bool(body.get("whole")))}
+        if what == "fetch-files":
+            uid = str(body.get("unit") or "")
+            jobs = [H.fetch_file(uid, str(i)) for i in body.get("inners") or []]
+            return 200, {"ok": True, "jobs": jobs}
+        if what == "free-files":
+            uid = str(body.get("unit") or "")
+            freed, refused = 0, []
+            for i in body.get("inners") or []:
+                try:
+                    freed += H.drop_file(uid, str(i))
+                except H.Refused as e:
+                    refused.append({"inner": i, "why": str(e)})
+            return 200, {"ok": True, "freed": freed, "refused": refused}
+        if what == "free-all":
+            owner = _owner_of_page(str(body.get("owner") or ""))
+            freed = 0
+            for f in H.listing(owner):
+                if f["here"]:
+                    freed += H.drop_file(owner, f["inner"])
+            return 200, {"ok": True, "freed": freed}
+        if what == "fetch-notes":
+            import synclog
+            owner = _owner_of_page(str(body.get("owner") or ""))
+            jobs = []
+            for r in synclog.rows("note:", deleted=False):
+                if X.owner_of(r["unit"]) == owner:
+                    jobs += [H.fetch_file(r["unit"], f["inner"]) for f in H.listing(r["unit"]) if not f["here"]]
+            return 200, {"ok": True, "jobs": jobs}
+        if what == "stop":
+            return 200, {"ok": H.stop(str(body.get("unit") or ""), str(body.get("inner") or ""))}
+        if what == "can-remove":
+            return 200, {"ok": True, "answers": {o: X.can_remove(_owner_of_page(o)) for o in body.get("owners") or []}}
+        if what == "remove":
+            out = {}
+            for o in body.get("owners") or []:
+                out[o] = X.remove_here(_owner_of_page(o), sync_first=body.get("sync", True) is not False)
+            return 200, {"ok": True, "answers": out}
+        if what == "keep-all":
+            owner = _owner_of_page(str(body.get("owner") or ""))
+            on = bool(body.get("on"))
+            X.set_holding(light={"units": {owner: not on}})
+            jobs = [H.fetch_file(owner, f["inner"]) for f in H.listing(owner) if on and not f["here"]]
+            return 200, {"ok": True, "jobs": jobs}
+        if what == "light":
+            kinds_ = {k: bool(v) for k, v in (body.get("kinds") or {}).items()}
+            return 200, {"ok": True, "holding": X.set_holding(light={"kinds": kinds_})}
+        if what == "languages":
+            langs = body.get("languages")
+            return 200, {"ok": True, "holding": X.set_holding(languages=langs if isinstance(langs, list) else None)}
+        return 404, {"ok": False, "error": "no such request"}
+    except H.Refused as e:
+        return 409, {"ok": False, "error": str(e)}
+    except (ValueError, KeyError) as e:
+        return 400, {"ok": False, "error": str(e).strip("'\"")}
+
+
+# ------------------------------------------------------------------ the stream
+def parse_stream(path):
+    """/m/holds/stream/<unit, quoted>/<inner> -> (unit, inner) or None."""
+    rest = path[len(STREAM):]
+    unit_q, _, inner = rest.partition("/")
+    uid = urllib.parse.unquote(unit_q)
+    inner = urllib.parse.unquote(inner)
+    if not re.match(r"^(video|book|note|doc):[^\s]{1,300}$", uid) or not inner or ".." in inner.split("/"):
+        return None
+    return uid, inner
+
+
+def stream_url(uid, inner):
+    return STREAM + urllib.parse.quote(uid, safe="") + "/" + urllib.parse.quote(inner)
+
+
+def serve_stream(h, uid, inner):
+    """Answer a GET of a film this device holds without: the asked range, passed on from a partner as it comes.
+    Nothing is written to the device."""
+    X, H = _X(), _H()
+    src = H.stream_source(uid, inner)
+    if src is None or not src.get("size"):
+        return h.send_json({"ok": False, "error": "that film is not on a paired computer"}, 404)
+    size = int(src["size"])
+    start, end = 0, size - 1
+    rng = h.headers.get("Range") or ""
+    m = re.match(r"^bytes=(\d*)-(\d*)$", rng.strip())
+    partial = bool(m)
+    if m:
+        a, b = m.group(1), m.group(2)
+        if a:
+            start = int(a)
+            end = int(b) if b else size - 1
+        elif b:
+            start = max(0, size - int(b))
+        end = min(end, size - 1)
+        if start > end:
+            h.send_response(416)
+            h.send_header("Content-Range", "bytes */%d" % size)
+            h.end_headers()
+            return None
+    sent = {"head": False}
+
+    def write(data):
+        if not sent["head"]:
+            h.send_response(206 if partial else 200)
+            h.send_header("Content-Type", TYPES.get(os.path.splitext(inner)[1].lower(), "application/octet-stream"))
+            h.send_header("Accept-Ranges", "bytes")
+            h.send_header("Content-Length", str(end - start + 1))
+            if partial:
+                h.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, size))
+            h.send_header("Cache-Control", "no-store")
+            h.end_headers()
+            sent["head"] = True
+        h.wfile.write(data)
+    try:
+        H.stream(uid, inner, start, end, write)
+    except (X.Failed, KeyError) as e:
+        if not sent["head"]:
+            return h.send_json({"ok": False, "error": str(e), "away": True}, 503)
+        h.close_connection = True                       # cut mid-answer: the player stalls and says so
+    except (BrokenPipeError, ConnectionResetError):
+        h.close_connection = True
+    return None

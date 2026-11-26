@@ -2017,7 +2017,19 @@ def audio_path(doc_id, name):
 
 
 def delete_audio(doc_id, name):
-    audio_path(doc_id, name).unlink()
+    p = audio_path(doc_id, name)
+    # a0.7.1, 4A: a recording this device holds the document or note WITHOUT (docs/sync.md "What a device holds")
+    # is named in the unit's record; its entry goes too, so the deletion travels like any edit
+    try:
+        import syncheavy
+        forgot = syncheavy.forget(p)
+    except Exception:                                   # noqa: BLE001 -- no sync here: an ordinary delete
+        forgot = False
+    try:
+        p.unlink()
+    except FileNotFoundError:
+        if not forgot:
+            raise
 
 
 # ---- the clip tray --------------------------------------------------------

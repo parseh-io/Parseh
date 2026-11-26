@@ -1,0 +1,55 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* WHAT A DEVICE HOLDS, its look (a0.7.1, 4A; lib/appholds.js).  The app mode only. */
+
+/* the gear's group "On this device" */
+.ah-gear{display:flex;flex-direction:column;gap:8px}
+.ah-grow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-height:48px}
+.ah-gtext{flex:1 1 12em;min-width:0}
+.ah-glabel{font-weight:600}
+.ah-glabel:empty{display:none}
+.ah-gline{font-size:14px;color:var(--dk-dim,#635358)}
+.ah-gbtns{display:flex;flex-wrap:wrap;gap:8px}
+
+/* the recordings sheet: rows four fifths wide, the strip (the last fifth) free to scroll */
+.ah-recsheet .dk-sheet-body{overscroll-behavior:contain}
+.ah-switch,.ah-switchrow{display:flex;align-items:center;gap:12px;min-height:56px;cursor:pointer}
+.ah-switch input,.ah-switchrow input{width:24px;height:24px;flex:none;accent-color:var(--dk-accent,#be3455)}
+.ah-switchrow .as-grow{flex:1}
+.ah-lead{font-size:14px;color:var(--dk-dim,#635358);margin:4px 0 8px}
+.ah-two{display:flex;gap:8px;margin-bottom:8px}
+.ah-two .dk-btn{flex:1}
+.ah-list{position:relative;background:linear-gradient(to right,transparent 80%,color-mix(in srgb,var(--dk-rule,#e3d9dd) 45%,transparent) 80%);
+  border-radius:8px}
+.ah-chap{width:80%;box-sizing:border-box;padding:10px 8px 2px;font-size:13px;font-weight:700;color:var(--dk-dim,#635358);
+  text-transform:none}
+.ah-row{display:flex;align-items:center;gap:10px;width:80%;box-sizing:border-box;min-height:56px;padding:6px 8px;
+  border-bottom:1px solid var(--dk-rule,#e3d9dd);cursor:pointer;user-select:none;-webkit-user-select:none}
+.ah-row input{width:24px;height:24px;flex:none;accent-color:var(--dk-accent,#be3455)}
+.ah-rtext{flex:1;min-width:0;display:flex;flex-direction:column}
+.ah-rsec{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ah-rdim{font-size:13px;color:var(--dk-dim,#635358);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ah-rdim:empty{display:none}
+.ah-rbar{height:4px;width:100%}
+.ah-size{font-size:13px;color:var(--dk-dim,#635358);white-space:nowrap}
+.ah-row[data-state=failed]{border-left:4px solid #b7791f}
+.ah-notesrow{cursor:default}
+
+/* Fetch's sheet */
+.ah-what{list-style:none;margin:0;padding:0}
+.ah-what li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--dk-rule,#e3d9dd)}
+.ah-room{font-size:14px;color:var(--dk-dim,#635358)}
+.ah-room.ah-warn{color:#8a5a12;font-weight:600}
+
+/* the streamed film's chip */
+.ah-chip{position:absolute;z-index:31;background:rgba(0,0,0,.66);color:#fff;font-size:13px;padding:4px 10px;border-radius:12px;
+  pointer-events:none;max-width:calc(100% - 16px)}
+.ah-chip[hidden]{display:none}
+
+/* Settings */
+.ah-kind{display:flex;width:100%;justify-content:flex-start;text-align:left;min-height:52px;margin:4px 0}
+.ah-things[hidden]{display:none}
+.ah-thing{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ah-chips{display:flex;flex-wrap:wrap;gap:8px}
+.ah-sub{margin-top:12px}
+.ah-binhead{font-size:18px;margin:20px 0 4px}
+.ah-remove p{margin:0 0 10px}

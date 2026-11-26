@@ -1,0 +1,340 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/* WHAT A DEVICE HOLDS, driven on the launcher's device PAIRED WITH A REAL PARTNER (a0.7.1, lane 4A; docs/app-ui.md
+   "What a device holds (4A)", docs/sync.md "What a device holds").  By touch (taps, a finger drawn with CDP touch
+   events), under the device's limits, in the five forms.
+
+   The partner (a computer, tests/app_device.py partner) is given a narrated book with six recordings and a video
+   whose "film" is a 40 MB sound (WAV: Chromium decodes it; a test Chromium has no H.264).  The device syncs and
+   takes both WITHOUT their heavy files.  Then, for real:
+     * the light take: the recordings and the film are absent, named in the record, and the hashes are the partner's;
+     * the reader's ⚙ -> On this device -> Choose…: the recordings sheet, rows four fifths wide, a finger drawn down
+       rows 2-5 ticks exactly those, a stroke in the strip ticks nothing; Fetch 4 -> they are on the device;
+     * the narration reaching a recording not here stops with "Fetch and go on", which fetches it and plays;
+     * the player: the cover, ▶ Watch from <partner>: the film plays by range through the device's own server and
+       NOTHING of it is written on the device; the partner SIGSTOPped mid-film -> "cannot be reached" -> SIGCONT ->
+       "is back" -> ▶ Go on from;
+     * Remove from this device: the shelf's dashed card says both sizes; the partner still has the book and its log
+       never hears of a deletion or of any change from the device; Fetch brings it back;
+     * Settings -> What this device holds: kinds biggest first, the three switches, the bins under one heading,
+       a deleted deck put back;
+     * the shelf's floating "+ Add" is not drawn on an add page (3B's fault).
+   Every screen: targets >= 48 px, no sideways scroll; back closes a sheet first.
+
+     CHROME_BIN=… PARSEH_PYTHON=… flock ~/.cache/parseh-suite.lock deno run --allow-all tests/app_holds.mjs [gallery dir] */
+import { startDevice, FORMS, PY, settle } from './applaunch.mjs';
+
+let passed = 0;
+const fails = [];
+const assert = (v, m) => { if (!v) { fails.push(m); console.log('  FAIL', m); return false; } passed++; console.log('  ok', m); return true; };
+const eq = (got, want, m) => assert(JSON.stringify(got) === JSON.stringify(want),
+  m + (JSON.stringify(got) === JSON.stringify(want) ? '' : ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const GALLERY = Deno.args[0] || '';
+if (GALLERY) await Deno.mkdir(GALLERY, {recursive: true});
+const shots = [];
+const dec = new TextDecoder();
+function sh(cmd) {
+  const o = new Deno.Command('bash', {args: ['-c', cmd]}).outputSync();
+  if (!o.success) throw Error(cmd + ': ' + dec.decode(o.stderr));
+  return dec.decode(o.stdout);
+}
+function pyRun(code, ...args) {
+  const o = new Deno.Command(PY, {args: ['-c', code, ...args]}).outputSync();
+  if (!o.success) throw Error('python: ' + dec.decode(o.stderr));
+  return JSON.parse(dec.decode(o.stdout));
+}
+const SQL = 'import json,sqlite3,sys\nc=sqlite3.connect(sys.argv[1])\nprint(json.dumps(c.execute(sys.argv[2]).fetchall()))';
+const sql = (db, q) => pyRun(SQL, db, q);
+async function until(fn, ms = 30000, every = 300) {
+  const t = Date.now();
+  for (;;) { const v = await fn(); if (v) return v; if (Date.now() - t > ms) return v; await sleep(every); }
+}
+
+const dev = await startDevice({form: 'phone', tree: 'seeded', partner: true, limits: true, headless: true});
+const D = dev.run + '/device', Pt = dev.run + '/partner';
+const BOOK = 'book:english/mini-far', VID = 'video:english/far-market-c0ffee';
+try {
+  console.log('\n== the partner holds a narrated book and a video; the device syncs');
+  // the partner's things: copies of the device's seeded book (its reader built) and video, under names of their own
+  sh(`mkdir -p ${Pt}/root/books/english ${Pt}/root/youtube/videos/english
+      cp -r ${D}/root/books/english/mini-en ${Pt}/root/books/english/mini-far
+      rm -f ${Pt}/root/books/english/mini-far/audio/slow.wav
+      for i in 2 3 4 5 6; do cp ${Pt}/root/books/english/mini-far/audio/part1.mp3 ${Pt}/root/books/english/mini-far/audio/far$i.mp3; printf "%0${'$'}{i}d" 0 >> ${Pt}/root/books/english/mini-far/audio/far$i.mp3; done
+      V=$(ls -d ${D}/root/youtube/videos/english/*/ | head -1); cp -r "$V" ${Pt}/root/youtube/videos/english/far-market-c0ffee
+      rm -f ${Pt}/root/youtube/videos/english/far-market-c0ffee/media.*`);
+  pyRun(`import json,sys,wave,math,struct
+b=sys.argv[1]+'/root/books/english/mini-far/book.json'; m=json.load(open(b))
+m.update(title='A Book Far Away', title_latin='A Book Far Away', slug='mini-far', audio='audio/part1.mp3')
+subs=['1.1','1.2','2.1','2.2','2.2','2.2']
+m['narrations']=[{'id':'n%d'%(i+1),'audio':'audio/part1.mp3' if i==0 else 'audio/far%d.mp3'%(i+1),'transcript':'','from':subs[i],'to':''} for i in range(6)]
+json.dump(m,open(b,'w'))
+v=sys.argv[1]+'/root/youtube/videos/english/far-market-c0ffee/video.json'; m=json.load(open(v))
+m.update(id='far-market-c0ffee', title='Far market', kind='audio'); json.dump(m,open(v,'w'))
+w=wave.open(sys.argv[1]+'/root/youtube/videos/english/far-market-c0ffee/media.wav','wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000)
+one=b''.join(struct.pack('<h',int(8000*math.sin(2*math.pi*440*i/16000))) for i in range(16000))
+for s in range(1250): w.writeframes(one)
+w.close(); print('1')`, Pt);
+  const paired = await dev.pair();
+  eq(paired.status, 200, 'paired with the real partner');
+  const pid = (await dev.devicePost('/settings/api/devices/state')).body.partners[0].id;
+  const pname = (await dev.devicePost('/settings/api/devices/state')).body.partners[0].name;
+  async function syncNow() {
+    const t0 = Date.now() / 1000;
+    await dev.devicePost('/settings/api/devices/sync-now', {});
+    return await until(async () => {
+      const s = (await dev.devicePost('/settings/api/devices/overview')).body.status.partners[pid] || {};
+      return s.sent && s.sent.at > t0 && s.state === 'idle' ? s : null;
+    }, 120000, 700);
+  }
+  const s1 = await syncNow();
+  assert(s1 && s1.last && s1.last.complete, 'the device synced with the partner: pulled and sent');
+  // lane G lends a computer's reader to the device; this partner never ran a build, so its reader is copied in (a
+  // stand-in for the lent build; a reader is a build, never a unit's file: it changes no hash)
+  sh(`cp -r ${Pt}/root/books/english/mini-far/reader ${D}/root/books/english/mini-far/`);
+
+  // -- the light take
+  const has = rel => { try { Deno.statSync(D + '/root/' + rel); return true; } catch (_) { return false; } };
+  eq([has('books/english/mini-far/book.json'), has('books/english/mini-far/audio/part1.mp3'), has('books/english/mini-far/audio/far3.mp3'),
+      has('youtube/videos/english/far-market-c0ffee/annotations.json'), has('youtube/videos/english/far-market-c0ffee/media.wav')],
+     [true, false, false, true, false], 'the book and the video came WITHOUT their recordings and film (decision 2)');
+  const rec = JSON.parse(Deno.readTextFileSync(D + '/root/books/english/mini-far/.held-without.json'));
+  eq(Object.keys(rec.files).sort(), ['audio/far2.mp3', 'audio/far3.mp3', 'audio/far4.mp3', 'audio/far5.mp3', 'audio/far6.mp3', 'audio/part1.mp3'],
+     'each absent recording is named in the unit\'s record, by sha and size');
+  const hashOf = (root, uid) => (sql(root + '/config/sync/log.sqlite', `SELECT hash FROM units WHERE unit='${uid}'`)[0] || [null])[0];
+  eq(hashOf(D, BOOK), hashOf(Pt, BOOK), 'the book held light has exactly the partner\'s hash');
+  eq(hashOf(D, VID), hashOf(Pt, VID), 'the video held without its film has exactly the partner\'s hash');
+  const devId = (await dev.devicePost('/settings/api/devices/state')).body.me?.id ||
+                sql(D + '/config/sync/log.sqlite', "SELECT install FROM changes WHERE op='put' LIMIT 1")[0][0];
+
+  const page = dev.page;
+  const errors = [];
+  page.on('pageerror', e => { errors.push(e.message); console.log('  pageerror:', e.message.slice(0, 300), (e.stack || '').split('\n').slice(0, 3).join(' / ')); });
+  const cdp = await page.context().newCDPSession(page);
+  const vis = sel => page.locator(sel).filter({visible: true}).first();
+  async function tap(sel) { const l = vis(sel); await l.evaluate(e => e.scrollIntoView({block: 'center'})); await sleep(200); await l.tap(); await sleep(500); }
+  const smallTargets = () => page.evaluate(() => {
+    const out = [];
+    for (const e of document.querySelectorAll('.dk-sheet button, .dk-sheet .ah-row, .app-else button, .dk-cover button, .ah-gear button, .ah-settings button, .ah-settings .ah-switchrow, .dk-pickbar button')) {
+      const r = e.getBoundingClientRect();
+      if (!r.width || !r.height || r.bottom < 0 || r.top > innerHeight) continue;
+      if (r.height < 47.5 || r.width < 47.5) out.push((e.className || e.tagName) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height));
+    }
+    return out;
+  });
+  const hscroll = () => page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
+  async function shot(name, form) {
+    form = form || dev.form;
+    if (GALLERY) { const f = `${name}--${form}.png`; await page.screenshot({path: GALLERY + '/' + f}); shots.push({f, name, form}); }
+    const s = await smallTargets();
+    assert(!s.length, name + ' (' + form + '): every target of 4A at least 48 px' + (s.length ? ': ' + s.join(', ') : ''));
+    assert(!(await hscroll()), name + ' (' + form + '): no sideways scroll');
+  }
+  async function draw(x0, y0, x1, y1, steps = 14) {
+    await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x: x0, y: y0}]});
+    for (let i = 1; i <= steps; i++) { await cdp.send('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: [{x: x0 + (x1 - x0) * i / steps, y: y0 + (y1 - y0) * i / steps}]}); await sleep(25); }
+    await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+    await sleep(400);
+  }
+  async function openGroup() {
+    await tap('.pg-gear');
+    await sleep(500);
+    const idx = page.locator('[data-pg-index=ondevice]').filter({visible: true});
+    if (await idx.count()) await idx.first().tap();
+    await sleep(600);
+  }
+
+  console.log('\n== the reader: ⚙ -> On this device -> the recordings sheet');
+  await dev.open('/books/english/mini-far/reader/');
+  await sleep(1500);
+  await openGroup();
+  const line = await page.evaluate(() => document.getElementById('ah-gear')?.textContent || '');
+  assert(/Recordings · 0 of 6 here/.test(line) && line.includes('more on ' + (pname || '')), 'the gear\'s group says "Recordings · 0 of 6 here" and what is on the partner: ' + line.slice(0, 120));
+  await shot('gear-on-this-device');
+  await tap('#ah-gear button:has-text("Choose")');
+  await sleep(600);
+  const sheet = await page.evaluate(() => {
+    const s = document.querySelector('.ah-recsheet'), l = s && s.querySelector('.ah-list'), r = s && s.querySelector('.ah-row');
+    return s && {rows: s.querySelectorAll('.ah-row[data-sweep]').length, list: Math.round(l.getBoundingClientRect().width),
+      row: Math.round(r.getBoundingClientRect().width), rowH: Math.round(r.getBoundingClientRect().height),
+      gearOpen: !!(window.ParsehGear && ParsehGear.mounted() && ParsehGear.mounted().isOpen()),
+      foot: s.querySelector('.dk-sheet-foot .dk-primary').textContent};
+  });
+  assert(sheet && sheet.rows === 6, 'the sheet lists the six recordings');
+  assert(sheet && Math.abs(sheet.row - sheet.list * 0.8) <= 2 && sheet.rowH >= 56, 'rows are four fifths of the list (' + (sheet && sheet.row + ' of ' + sheet.list) + '), each at least 56 px');
+  assert(sheet && !sheet.gearOpen, 'opening the sheet closed the ⚙ (no two sheets at once)');
+  eq(sheet && sheet.foot, 'Nothing to change', 'the foot says what it will do: nothing yet');
+  await shot('recordings-sheet');
+  // the finger drawn down rows 2..5
+  const boxes = await page.evaluate(() => [...document.querySelectorAll('.ah-recsheet .ah-row[data-sweep]')].map(r => { const b = r.getBoundingClientRect(); return {x: b.x, y: b.y, w: b.width, h: b.height}; }));
+  const before = await page.evaluate(() => [...document.querySelectorAll('.ah-recsheet .ah-row input')].map(i => i.checked));
+  await draw(boxes[1].x + 30, boxes[1].y + boxes[1].h / 2, boxes[4].x + 30, boxes[4].y + boxes[4].h / 2);
+  const after = await page.evaluate(() => [...document.querySelectorAll('.ah-recsheet .ah-row input')].map(i => i.checked));
+  eq(after.map((v, i) => v !== before[i]), [false, true, true, true, true, false], 'a finger drawn down rows 2-5 ticked exactly those four');
+  // a stroke in the strip ticks nothing
+  const stripX = boxes[0].x + boxes[0].w + (sheet.list - sheet.row) / 2;
+  await draw(stripX, boxes[0].y + 10, stripX, boxes[5].y + 10);
+  const after2 = await page.evaluate(() => [...document.querySelectorAll('.ah-recsheet .ah-row input')].map(i => i.checked));
+  eq(after2, after, 'the same stroke in the strip ticked nothing');
+  const foot = await page.evaluate(() => document.querySelector('.ah-recsheet .dk-sheet-foot .dk-primary').textContent);
+  assert(/^Fetch 4 · /.test(foot), 'the foot says "Fetch 4 · …": ' + foot);
+  await shot('recordings-ticked');
+  await tap('.ah-recsheet .dk-sheet-foot .dk-primary');
+  const fetched = await until(() => ['far2', 'far3', 'far4', 'far5'].every(n => has('books/english/mini-far/audio/' + n + '.mp3')), 40000);
+  assert(fetched, 'the four ticked recordings were fetched, one after another, onto the device');
+  eq([has('books/english/mini-far/audio/part1.mp3'), has('books/english/mini-far/audio/far6.mp3')], [false, false], 'the others stayed on the partner');
+  eq(hashOf(D, BOOK), hashOf(Pt, BOOK), 'the hash did not move: fetching is never a change');
+  await sleep(2000);
+  const rows = await page.evaluate(() => [...document.querySelectorAll('.ah-recsheet .ah-row input')].map(i => i.checked));
+  eq(rows, [false, true, true, true, true, false], 'the sheet, read again, shows what is ON the device (checked by syncheavy)');
+  await dev.back();
+  await sleep(400);
+  eq(await page.evaluate(() => !!document.querySelector('.ah-recsheet')), false, 'back closed the recordings sheet first');
+
+  console.log('\n== the narration meets a recording not here (decision 5)');
+  await dev.open('/books/english/mini-far/reader/');
+  await sleep(1500);
+  await tap('.nc-play');
+  const bar = await until(() => page.evaluate(() => document.querySelector('.dk-pickbar')?.textContent || ''), 10000);
+  if (!assert(/is on .* · /.test(bar || '') && /Fetch and go on/.test(bar || ''), 'it stopped; the bar says the next recording is on the partner, with Fetch and go on: ' + (bar || '').slice(0, 100)))
+    console.log(await page.evaluate(() => JSON.stringify({a: [...document.querySelectorAll('audio')].map(a => [a.currentSrc, a.src, a.paused, a.error && a.error.code]),
+      u: window.AppHolds && AppHolds.unit() && AppHolds.unit().files.map(f => [f.inner, f.here])})));
+  await shot('narration-bar');
+  await tap('.dk-pickbar button:has-text("Fetch and go on")');
+  const playing = await until(() => page.evaluate(() => [...document.querySelectorAll('audio')].some(a => !a.paused && a.currentTime > 0.05)), 30000);
+  assert(has('books/english/mini-far/audio/part1.mp3') && playing, 'Fetch and go on fetched the recording and the narration went on');
+
+  console.log('\n== the player: a film on the partner, watched streamed (decision 7)');
+  const ranges = [];
+  page.on('response', r => { if (r.url().includes('/m/holds/stream/')) ranges.push(r.status()); });
+  await dev.open('/youtube/v/far-market-c0ffee/');
+  await sleep(2000);
+  const cov = await page.evaluate(() => { const c = document.querySelector('.dk-cover'); return c && !c.hidden ? c.textContent : ''; });
+  assert(/The film is on .* · 40 MB/.test(cov) && /Watch from/.test(cov), 'the cover says the film is on the partner, with its size: ' + cov.slice(0, 90));
+  await shot('player-cover');
+  await tap('.dk-cover button:has-text("Watch from")');
+  const t1 = await until(() => page.evaluate(() => { const f = document.getElementById('film'); return f && f.currentTime > 1 ? f.currentTime : 0; }), 30000);
+  assert(t1 > 1, 'it plays from the partner (' + t1 + ' s)');
+  assert(ranges.length && ranges.every(s => s === 206 || s === 200) && ranges.includes(206), 'by range through the device\'s own server: ' + ranges.join(','));
+  const chip = await page.evaluate(() => document.querySelector('.ah-chip')?.textContent || '');
+  assert(/from .* · nothing kept here/.test(chip), 'the chip: ' + chip);
+  await shot('player-streamed');
+  const big = sh(`find ${D} -type f -size +1M -newer ${D}/seeded.json | grep -v -E '\\.sqlite|/reader/' || true`).trim();
+  eq([has('youtube/videos/english/far-market-c0ffee/media.wav'), big], [false, ''], 'NOTHING of the film was written on the device');
+  // the partner gone mid-film: seek past what came, so a range must be asked
+  dev.partnerAway();
+  await page.evaluate(() => { const f = document.getElementById('film'); f.currentTime = 1000; f.play().catch(() => {}); });
+  const lostSaid = await until(() => page.evaluate(() => { const c = document.querySelector('.dk-cover'); return c && !c.hidden && /cannot be reached/.test(c.textContent) ? c.textContent : ''; }), 60000, 500);
+  assert(/cannot be reached.*Stopped at/.test(lostSaid), 'the partner SIGSTOPped mid-film: the cover says it cannot be reached and where it stopped: ' + lostSaid.slice(0, 100));
+  await shot('player-lost');
+  dev.partnerBack();
+  const back = await until(() => page.evaluate(() => { const c = document.querySelector('.dk-cover'); return c && !c.hidden && / is back$/.test(c.querySelector('.dk-cover-title').textContent) ? c.textContent : ''; }), 40000, 500);
+  if (!/is back/.test(back)) console.log('reach now:', JSON.stringify(await page.evaluate(() => fetch('/m/holds/api/reach?owner=' + encodeURIComponent('video:english/far-market-c0ffee')).then(r => r.text()))));
+  assert(/is back.*Go on from/.test(back), 'SIGCONT: the cover says it is back, with Go on from, and nothing plays by itself: ' + back.slice(0, 80));
+  eq(await page.evaluate(() => document.getElementById('film').paused), true, 'it did not play by itself (decision 2)');
+  await shot('player-back');
+  await tap('.dk-cover button:has-text("Go on from")');
+  const t2 = await until(() => page.evaluate(() => { const f = document.getElementById('film'); return f && !f.paused && f.currentTime > 999 ? f.currentTime : 0; }), 30000);
+  assert(t2 > 999, 'Go on from played on from where it stopped (' + t2 + ')');
+
+  console.log('\n== Remove from this device, and the computer never hears of it');
+  await dev.open('/books/english/mini-far/reader/');
+  await sleep(1500);
+  await openGroup();
+  await tap('#ah-gear button:has-text("Remove from this device")');
+  await sleep(1200);
+  const dlg = await page.evaluate(() => ([...document.querySelectorAll('.dk-sheet')].pop() || {}).textContent || '');
+  assert(/Remove “A Book Far Away” from this device\?/.test(dlg) && /It stays on .* \(as of its sync/.test(dlg) && /Nobody is asked anything/.test(dlg),
+         'the dialog says it stays on the partner, as of its sync, and that nobody is asked: ' + dlg.slice(0, 140));
+  await shot('remove-dialog');
+  const partnerBefore = sql(Pt + '/config/sync/log.sqlite', `SELECT hash, vv, deleted FROM units WHERE unit='${BOOK}'`);
+  await tap('.dk-sheet button:has-text("Remove")');
+  await until(() => page.evaluate(() => location.pathname === '/m/books/'), 20000);
+  await sleep(1500);
+  assert(!has('books/english/mini-far'), 'the device\'s copy went');
+  const cardTxt = await until(() => page.evaluate(() => document.querySelector('.app-else[data-owner="book:english/mini-far"]')?.textContent || ''), 10000);
+  assert(/on .* · \d+ (kB|MB), 6 recordings \d+ (kB|MB)/.test(cardTxt), 'the shelf shows it as a dashed "on <partner>" card with both sizes (decision 1): ' + cardTxt.replace(/\s+/g, ' ').slice(0, 120));
+  await shot('shelf-elsewhere');
+  await syncNow();
+  await syncNow();
+  const partnerAfter = sql(Pt + '/config/sync/log.sqlite', `SELECT hash, vv, deleted FROM units WHERE unit='${BOOK}'`);
+  eq(partnerAfter, partnerBefore, 'after two syncs the partner\'s row is unchanged: no tombstone, no put');
+  eq(sql(Pt + '/config/sync/log.sqlite', `SELECT count(*) FROM changes WHERE unit LIKE '%mini-far%' AND op!='adopt' AND install!=(SELECT install FROM changes WHERE unit='${BOOK}' ORDER BY seq LIMIT 1)`)[0][0], 0,
+     'the partner\'s log has no change of the book from anyone else');
+  assert(Deno.statSync(Pt + '/root/books/english/mini-far/audio/far6.mp3').isFile, 'the partner still has the book, recordings and all');
+  const qs = (await dev.partnerPost('/settings/api/devices/overview')).body.questions || [];
+  eq(qs.length, 0, 'nothing is asked on the partner');
+
+  console.log('\n== Fetch from the card');
+  await tap('.app-else[data-owner="book:english/mini-far"] .ah-fetch');
+  await sleep(800);
+  const fsheet = await page.evaluate(() => ([...document.querySelectorAll('.dk-sheet')].pop() || {}).textContent || '');
+  assert(/With everything/.test(fsheet) && /Fetch · /.test(fsheet) && /free on this device/.test(fsheet), 'Fetch\'s sheet: what comes, what stays, the room free: ' + fsheet.slice(0, 120));
+  await shot('fetch-sheet');
+  await tap('.dk-sheet .dk-sheet-foot .dk-primary');
+  const back2 = await until(() => has('books/english/mini-far/book.json'), 90000);
+  if (!back2) console.log('fetch state:', await page.evaluate(() => fetch('/m/holds/api/fetching').then(r => r.text())),
+                          await page.evaluate(() => document.querySelector('.app-else')?.textContent || 'no card'));
+  assert(back2 && !has('books/english/mini-far/audio/far2.mp3'), 'Fetch brought it back, light as the first time');
+  await sleep(2500);
+  if (!eq(await page.evaluate(() => !!document.querySelector('.app-else[data-owner="book:english/mini-far"]')), false, 'its card became an ordinary card'))
+    console.log('elsewhere now:', JSON.stringify(await page.evaluate(() => fetch('/m/holds/api/elsewhere').then(r => r.text()))).slice(0, 600));
+  sh(`cp -r ${Pt}/root/books/english/mini-far/reader ${D}/root/books/english/mini-far/`);   // lane G's lent build, again
+
+  console.log('\n== Settings -> What this device holds');
+  await dev.open('/m/settings/holds/');
+  await sleep(2500);
+  const st = await page.evaluate(() => ({kinds: [...document.querySelectorAll('.ah-kind')].map(b => b.textContent),
+    sw: [...document.querySelectorAll('[data-light]')].map(i => [i.getAttribute('data-light'), i.checked]),
+    bins: !!document.querySelector('.ah-binhead') && document.querySelector('.ah-binhead').compareDocumentPosition(document.querySelector('[data-bin]')) === 4}));
+  assert(st.kinds.length === 4 && /^Books · \d+ here/.test(st.kinds[0]), 'by kind: ' + st.kinds.join(' | '));
+  eq(st.sw, [['book', true], ['video', true], ['doc', true]], 'the three switches, on by default on a device (decision 2)');
+  assert(st.bins, 'the bins come under "Recently deleted, for 30 days"');
+  await tap('.ah-kind:has-text("Books")');
+  const order = await page.evaluate(() => [...document.querySelectorAll('.ah-things:not([hidden]) .ah-thing .as-dim')].map(x => x.textContent));
+  assert(order.length >= 2, 'the books open, each with its size and state: ' + order.join(' | '));
+  await shot('settings-holds');
+
+  console.log('\n== the floating + Add is not drawn on an add page');
+  await dev.open('/m/videos/add/');
+  await sleep(1500);
+  eq(await page.evaluate(() => [...document.querySelectorAll('.app-add-fab')].filter(e => e.getBoundingClientRect().height).length), 0,
+     '/m/videos/add/: no floating "+ Add" over Next');
+
+  console.log('\n== the five forms: the shelf card, the recordings sheet');
+  for (const form of Object.keys(FORMS)) {
+    await dev.turn(form);
+    await dev.open('/m/books/');
+    await sleep(1200);
+    // the book is held again: Remove it once more is not wanted here; the gear sheet in each form instead
+    await dev.open('/books/english/mini-far/reader/');
+    await sleep(1200);
+    // the ⚙ is opened by its handle in each form (on a phone turned sideways the reader's header button sits outside
+    // the viewport in the harness: the reader's layout, not 4A's -- noted for the integrator); then by touch again
+    await page.evaluate(() => ParsehGear.mounted().open('ondevice'));
+    await sleep(600);
+    await tap('#ah-gear button:has-text("Choose")');
+    await sleep(500);
+    const m = await page.evaluate(() => { const s = document.querySelector('.ah-recsheet'); const l = s.querySelector('.ah-list'), r = s.querySelector('.ah-row');
+      return {list: Math.round(l.getBoundingClientRect().width), row: Math.round(r.getBoundingClientRect().width), sheet: Math.round(s.getBoundingClientRect().width)}; });
+    assert(Math.abs(m.row - m.list * 0.8) <= 2, form + ': rows four fifths (' + m.row + ' of ' + m.list + ', sheet ' + m.sheet + ')');
+    await shot('recordings-sheet', form);
+    await dev.back();
+    await sleep(300);
+  }
+  await dev.turn('phone');
+  eq(errors.filter(e => /appholds|devkit|AppHolds/.test(e)), [], 'no page error from 4A\'s scripts');
+} catch (e) {
+  fails.push('the suite stopped: ' + (e.stack || e));
+  console.log(e);
+} finally {
+  await dev.close();
+}
+if (GALLERY) {
+  const rows = shots.map(s => `<figure><img src="${s.f}" loading="lazy" alt="${s.name} ${s.form}"><figcaption>${s.name} · ${s.form}</figcaption></figure>`).join('\n');
+  await Deno.writeTextFile(GALLERY + '/index.html', `<!doctype html><meta charset="utf-8"><title>4A as built</title>
+<style>body{font:15px system-ui;margin:16px;background:#f3eff1}figure{display:inline-block;margin:8px;vertical-align:top}img{max-width:300px;max-height:600px;border:1px solid #ccc}figcaption{font-size:13px}</style>
+<h1>What a device holds (a0.7.1, 4A) — as built</h1><p>tests/app_holds.mjs, the launcher's device paired with a real partner, by touch. ${passed} checks passed, ${fails.length} failed.</p>
+${rows}`);
+}
+console.log(`\napp_holds: ${passed} passed, ${fails.length} failed`);
+if (fails.length) { console.log(fails.join('\n')); Deno.exit(1); }

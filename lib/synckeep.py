@@ -86,6 +86,11 @@ def keep(uid, why, partner=None, now=None):
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             shutil.copy2(p, dst)
         entry["files"] = sorted(files)
+        # a0.7.1, 4A: the heavy files this device held the unit without, as its record named them -- a kept
+        # version never holds bytes the device did not have, and is put back with its own hash
+        absent = {k: v for k, v in syncunits.absent_of(u).items() if k not in files}
+        if absent:
+            entry["absent"] = absent
     storeguard.write_json(os.path.join(d, "entry.json"), entry)
     return entry
 
@@ -194,6 +199,9 @@ def put_back(entry_id):
                     os.unlink(p)
                 except OSError:
                     pass
+        if u.kind in syncunits._FOLDER_KINDS:           # a0.7.1, 4A: the record as it was, minus what is back
+            import syncheavy
+            syncheavy.write_record(u, {k: v for k, v in (e.get("absent") or {}).items() if k not in keep_names})
         synclog.touch(u.where)
     synclog.refresh(u.id)
     return u.id

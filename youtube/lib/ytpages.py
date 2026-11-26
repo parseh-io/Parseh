@@ -620,6 +620,8 @@ def player_page(vid):
                        "blurb": meta.get("blurb", ""),
                        "reorders": bool(meta.get("reorders"))}}
     # inside a <script>, the one sequence that could end it early
+    if not film:
+        _streamed(cfg, meta)
     cfg_js = json.dumps(cfg, ensure_ascii=False).replace("</", "<\\/")
     for key, val in (("__ID__", meta.get("id", vid)),
                      ("__DIR__", meta["_dir"]),
@@ -637,6 +639,32 @@ def player_page(vid):
     return (page.replace("__YTFRANK__", cfg_js)
                 .replace("__BASE__", BASE).replace("__APP__", APP_NAME))
 
+
+
+def _streamed(cfg, meta):
+    """A0.7.1, 4A (decision 7): on a device holding this video WITHOUT its film, the film is played from the
+    partner through the device's own server (lib/appholds.py), which passes each range on; nothing of it is
+    written here.  `media` becomes that address and `streamed` says from where and how big; the player opens it
+    only when the person asks (lib/appholds.js draws the cover)."""
+    try:
+        import appmode
+        if not appmode.on():
+            return
+        import appholds
+        import syncheavy
+        uid = "video:" + meta["_dir"]
+        miss = syncheavy.missing(uid)
+        inner = next((k for k in sorted(miss) if "/" not in k and k.lower().endswith(syncheavy.FILMS + syncheavy.SOUNDS)),
+                     None)
+        if not inner:
+            return
+        cfg["media"] = appholds.stream_url(uid, inner)
+        cfg["local"] = True
+        if inner.lower().endswith(syncheavy.SOUNDS):
+            cfg["kind"] = "audio"
+        cfg["streamed"] = {"unit": uid, "inner": inner, "size": miss[inner].get("size")}
+    except Exception:                                   # noqa: BLE001 -- a page drawn as before
+        return
 
 def sync_page():
     with open(os.path.join(LIB, "sync.html"), encoding="utf-8") as f:

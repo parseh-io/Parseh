@@ -371,3 +371,23 @@ html[data-form=narrow] .dk-sheet.dk-below .dk-grip{display:none}
   border:2px solid var(--dk-accent);border-radius:14px;padding:6px 8px;box-shadow:0 6px 20px rgba(0,0,0,.22)}
 .dk-pickbar .dk-pickbar-text{flex:1 1 12em;font-size:15px;min-width:0}
 html[data-form=short] .dk-pickbar{left:auto;width:min(60vw,520px)}
+
+/* ================= 4A: what a device holds -- the finger drawn down boxes, a compact progress, a cover ======== */
+.dk-sweep [data-sweep],.dk-sweep .ah-row{touch-action:none}
+.dk-mini{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;width:100%}
+.dk-mini-line{flex:1 1 10em;min-width:0;font-size:14px;color:var(--dk-ink)}
+.dk-mini-bar{flex:1 1 100%;width:100%;height:6px;-webkit-appearance:none;appearance:none;border:0;border-radius:3px;
+  background:var(--dk-rule);overflow:hidden}
+.dk-mini-bar::-webkit-progress-bar{background:var(--dk-rule);border-radius:3px}
+.dk-mini-bar::-webkit-progress-value{background:var(--dk-accent);border-radius:3px}
+.dk-mini-bar::-moz-progress-bar{background:var(--dk-accent)}
+.dk-mini[data-state=failed] .dk-mini-bar::-webkit-progress-value{background:#b7791f}
+.dk-mini .dk-mini-stop{min-height:var(--dk-target);min-width:var(--dk-target)}
+.dk-cover{position:absolute;z-index:30;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;
+  gap:10px;padding:16px;background:color-mix(in srgb,var(--dk-page) 94%,transparent);color:var(--dk-ink);
+  border:1px solid var(--dk-rule);border-radius:10px;text-align:center}
+.dk-cover[hidden]{display:none}
+.dk-cover-title{font-weight:700;font-size:17px}
+.dk-cover-text,.dk-cover-note{font-size:14px;color:var(--dk-dim)}
+.dk-cover-acts{display:flex;flex-wrap:wrap;gap:var(--dk-gap);justify-content:center}
+.dk-cover-acts .dk-btn{min-height:var(--dk-target)}

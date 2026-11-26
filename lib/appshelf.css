@@ -36,3 +36,17 @@ html.app-shelf[data-form=narrow] main,html.app-shelf[data-form=short] main{paddi
 .app-group[hidden]{display:none}
 .app-group .m-lhead{grid-column:1 / -1;margin-bottom:0}
 .app-group .m-book{margin:0}
+
+/* 4A: a thing a paired computer holds and this device does not -- the dashed "on <partner>" card, the same on the
+   four shelves (docs/app-ui.md "What a device holds (4A)": the shelves) */
+.app-else{border:2px dashed var(--dk-rule,#d9cdd2)!important;background:transparent!important;box-shadow:none!important;
+  cursor:pointer;display:flex;flex-direction:column;gap:4px}
+.app-else .m-btitle,.app-else .m-blat{opacity:.72}
+.app-else .ah-where{font-size:14px;color:var(--dk-ink,inherit)}
+.app-else .ah-cardrow{display:flex;gap:8px;justify-content:flex-end;margin-top:auto;padding-top:6px}
+.app-else .ah-cardrow[hidden]{display:none}
+.app-else .ah-state{font-size:14px;color:var(--dk-dim,#635358)}
+.app-else .ah-state:empty{display:none}
+.app-else .ah-fail{display:block;color:#8a5a12}
+.app-else.ah-away{opacity:.8}
+.ah-elsewhere{display:contents}
