@@ -110,6 +110,14 @@ def here():
     for r in synclog.rows(deleted=False):
         if r["kind"] in OWNER_KINDS:
             out.append({"owner": r["unit"], "kind": r["kind"], "href": href_of(r["unit"])})
+    # a document made here a moment ago, before the log has seen it (fix A): the studio's library selects it too,
+    # and Remove then says it is the only copy
+    try:
+        import syncunits
+        known = {t["owner"] for t in out}
+        out += [{"owner": u.id, "kind": "doc", "href": href_of(u.id)} for u in syncunits._library() if u.id not in known]
+    except Exception:                                   # noqa: BLE001
+        pass
     return out
 
 

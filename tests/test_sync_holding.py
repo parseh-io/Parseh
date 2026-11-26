@@ -343,6 +343,13 @@ class Holding(_Base):
         self.assertNotIn(b"edited", self.C.read("youtube/videos/en/v1/annotations.json"))
         self.assertEqual(got["sent"]["theirs"]["failed"], {}, "nothing failed on the computer")
 
+    def test_05c_a_document_made_a_moment_ago_is_the_only_copy(self):
+        with self.w.on(self.D):
+            meta = store.create(DOC)
+        uid = next(u for u in self.on(self.D, lambda: [x.id for x in syncunits._library()]) if u.endswith(meta["id"]))
+        got = self.on(self.D, X.can_remove, uid)
+        self.assertEqual((got["ok"], got.get("reason")), (False, "only-copy"), got)
+
     def test_05b_remove_a_thing_of_many_units(self):
         """fix A: a deck (its items), a book with notes -- an owner of several rows -- is weighed whole; can_remove
         used to fail with a NameError at its second row."""

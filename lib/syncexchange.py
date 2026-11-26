@@ -1715,6 +1715,13 @@ def can_remove(owner):
     for r in _owner_rows(owner):                    # what was edited here a moment ago counts
         if not synclock.writing(r["unit"]):
             synclog.refresh(r["unit"])
+    if not _owner_rows(owner):                      # made here a moment ago, before any scan (fix A)
+        try:
+            syncunits.locate(owner)
+            if not synclock.writing(owner):
+                synclog.refresh(owner)
+        except (KeyError, ValueError):
+            pass
     rows = _owner_rows(owner)
     if not rows:
         return {"ok": False, "why": "it is not on this device", "would_delete": False, "reason": "not-here"}
