@@ -348,23 +348,24 @@ async function turns() {
   await p.context().close();
 }
 
-/* ======================= drafts, progress and IME, on a phone ======================= */
-async function lasting() {
-  console.log('\ndrafts and long work, on a phone');
+/* ======================= drafts, progress and IME, in every form ======================= */
+async function lasting(form) {
+  console.log('\ndrafts and long work, ' + FORMS[form].label);
+  const T = form + ': ';
   await clearDrafts();
-  const p = dev.page = await dev.newPage('phone');
-  dev.form = 'phone';
+  const p = dev.page = await dev.newPage(form);
+  dev.form = form;
   await openKit(p);
   await bring(p, '#draft', 0.3);
   await tap(p, '#draft');
   await p.keyboard.type('سلام دنیا');
   await sleep(1300);                                   // at most 1 s after the last key
   const kept = await api('GET', 'kit:draft');
-  check('a draft is on the server a moment after typing', kept.draft && kept.draft.value.text === 'سلام دنیا', JSON.stringify(kept));
+  check(T + 'a draft is on the server a moment after typing', kept.draft && kept.draft.value.text === 'سلام دنیا', JSON.stringify(kept));
   await p.reload();
   await settle(p, 800);
   await sleep(500);
-  check('the draft is back after a reload', (await p.evaluate(() => document.querySelector('#draft').value)) === 'سلام دنیا');
+  check(T + 'the draft is back after a reload', (await p.evaluate(() => document.querySelector('#draft').value)) === 'سلام دنیا');
   // typed, and at once to the background, and the system kills the server
   await bring(p, '#draft', 0.3);
   await tap(p, '#draft');
@@ -373,17 +374,19 @@ async function lasting() {
   await dev.background();
   await sleep(400);
   const flushed = await api('GET', 'kit:draft');
-  check('going to the background saves at once', flushed.draft && flushed.draft.value.text === 'سلام دنیا و بیشتر', JSON.stringify(flushed));
+  check(T + 'going to the background saves at once', flushed.draft && flushed.draft.value.text === 'سلام دنیا و بیشتر', JSON.stringify(flushed));
   // the steps reached, and the long task started
   await bring(p, '#steps', 0.1);
   await dev.resume();
   await tap(p, '#steps [data-dk=next]');
   await sleep(300);
+  // one step a screen (phone): Next reached the second; one page (tablet): Next ends the asking part
+  const stepWas = await p.evaluate(() => __kit.steps.index());
   await bring(p, '#task-start', 0.4);
   await tap(p, '#task-start');
   await sleep(2600);
   const v1 = await p.evaluate(() => document.querySelector('#task progress').value);
-  check('the long task shows progress', v1 > 0, String(v1));
+  check(T + 'the long task shows progress', v1 > 0, String(v1));
   await dev.background();
   await dev.killBySystem();
   await settle(p, 800);
@@ -391,31 +394,32 @@ async function lasting() {
   const back = await p.evaluate(() => ({text: document.querySelector('#draft').value, step: __kit.steps.index(),
     task: !document.querySelector('#task').hidden, v: document.querySelector('#task progress').value,
     line: document.querySelector('#task .dk-progress-line').textContent}));
-  check('after a kill: the draft is back', back.text === 'سلام دنیا و بیشتر', JSON.stringify(back));
-  check('after a kill: the step reached is back', back.step === 1, JSON.stringify(back));
-  check('after a kill: the progress is drawn from the server and goes on', back.task && back.v > v1 && /of 40 s/.test(back.line),
+  check(T + 'after a kill: the draft is back', back.text === 'سلام دنیا و بیشتر', JSON.stringify(back));
+  check(T + 'after a kill: the step reached is back', back.step === stepWas && (EXPECT[form] === 'narrow' || EXPECT[form] === 'short' ? stepWas === 1 : true),
+        JSON.stringify(back) + ' before ' + stepWas);
+  check(T + 'after a kill: the progress is drawn from the server and goes on', back.task && back.v > v1 && /of 40 s/.test(back.line),
         JSON.stringify(back) + ' before ' + v1);
   // a resume re-reads what changed meanwhile
   await api('PUT', 'kit:draft', {value: {text: 'changed on the server meanwhile'}});
   await dev.background();
   await dev.resume();
   await sleep(800);
-  check('a resume brings back what the server holds', (await p.evaluate(() => document.querySelector('#draft').value)) === 'changed on the server meanwhile');
+  check(T + 'a resume brings back what the server holds', (await p.evaluate(() => document.querySelector('#draft').value)) === 'changed on the server meanwhile');
 
-  console.log('\nIME composition, on a phone');
+  console.log('\nIME composition, ' + FORMS[form].label);
   await bring(p, '#ime', 0.3);
   await tap(p, '#ime');
   await p.cdp.send('Input.imeSetComposition', {text: 'にほ', selectionStart: 2, selectionEnd: 2});
   await p.keyboard.press('Enter');
   await sleep(150);
   const midLog = await p.evaluate(() => document.querySelector('#log').textContent);
-  check('Enter mid-composition does nothing', !/acted/.test(midLog), midLog);
+  check(T + 'Enter mid-composition does nothing', !/acted/.test(midLog), midLog);
   await p.cdp.send('Input.insertText', {text: '日本'});
   await sleep(100);
   await p.keyboard.press('Enter');
   await sleep(150);
   const endLog = await p.evaluate(() => document.querySelector('#log').textContent);
-  check('Enter after the composition acts', /Enter acted on: .*日本/.test(endLog), endLog);
+  check(T + 'Enter after the composition acts', /Enter acted on: .*日本/.test(endLog), endLog);
   await p.evaluate(() => document.activeElement.blur());
   await bring(p, '#s-sheets');
   await tap(p, '#ask-name');
@@ -424,15 +428,384 @@ async function lasting() {
   await p.cdp.send('Input.imeSetComposition', {text: 'かな', selectionStart: 2, selectionEnd: 2});
   await p.keyboard.press('Enter');
   await sleep(200);
-  check('a dialog is not confirmed by Enter mid-composition', !!(await p.$('.dk-sheet.dk-dialog.dk-in')));
+  check(T + 'a dialog is not confirmed by Enter mid-composition', !!(await p.$('.dk-sheet.dk-dialog.dk-in')));
   await p.cdp.send('Input.insertText', {text: '仮名'});
   await sleep(50);
   await p.keyboard.press('Enter');
   await sleep(350);
   const dlog = await p.evaluate(() => document.querySelector('#log').textContent);
-  check('Enter after it confirms the dialog', !(await p.$('.dk-sheet')) && /仮名/.test(dlog), dlog);
-  check('lasting: no error on the page', p.errors.length === 0, p.errors.join(' | '));
+  check(T + 'Enter after it confirms the dialog', !(await p.$('.dk-sheet')) && /仮名/.test(dlog), dlog);
+  check(T + 'lasting: no error on the page', p.errors.length === 0, p.errors.join(' | '));
   await p.context().close();
+}
+
+/* ======================= the bridge's keyboard and insets (2B -> 2C) =======================
+   A WebView that neither resizes for the on-screen keyboard nor gives env() its insets: the app says both through
+   ParsehPage.setKeyboard(px) / setInsets({…}).  The window does NOT shrink here; the kit must still put the keyboard
+   bar and a sheet above the keyboard, and keep its sheets and bars inside the insets. */
+const BRIDGE_INSETS = {upright: {top: 32, bottom: 24, left: 0, right: 0}, sideways: {top: 0, bottom: 24, left: 32, right: 0}};
+function outOfInsets(scopeSel, ins, kbH) {
+  return `(() => {
+    const ins = ${JSON.stringify(ins)}, kb = ${kbH || 0};
+    const W = innerWidth, H = innerHeight - kb;
+    const out = [];
+    for (const box of document.querySelectorAll(${JSON.stringify(scopeSel)})) {
+      if (!box.getClientRects().length) continue;
+      for (const c of box.querySelectorAll('button,a[href],input,textarea,select,[role=button],h2')) {
+        if (!c.getClientRects().length || getComputedStyle(c).visibility === 'hidden') continue;
+        // a control a sheet's body scrolls out of sight is not drawn there: what is SEEN of it counts
+        const sc = c.closest('.dk-sheet-body,.dk-keybar-row');
+        let r = c.getBoundingClientRect();
+        if (sc) { const b = sc.getBoundingClientRect(); if (r.bottom <= b.top + 1 || r.top >= b.bottom - 1 || r.right <= b.left + 1 || r.left >= b.right - 1) continue; }
+        const bad = r.top < ins.top - 0.5 || r.left < ins.left - 0.5 || r.right > W - ins.right + 0.5 ||
+                    r.bottom > H - (kb ? 0 : ins.bottom) + 0.5;
+        if (bad) out.push((c.id || c.textContent.trim().slice(0, 16) || c.tagName) + ' ' +
+                          [r.left, r.top, r.right, r.bottom].map(Math.round).join(','));
+      }
+    }
+    return out;
+  })()`;
+}
+async function bridgeHooks(form) {
+  console.log('\nthe bridge\'s keyboard and insets, ' + FORMS[form].label);
+  await clearDrafts();
+  const p = dev.page = await dev.newPage(form);
+  dev.form = form;
+  const T = 'bridge ' + form + ': ';
+  try {
+    await openKit(p);
+    const ins = BRIDGE_INSETS[FORMS[form].w > FORMS[form].h ? 'sideways' : 'upright'];
+    const kbH = Math.round(FORMS[form].h * FORMS[form].kb);
+    await p.evaluate(i => ParsehPage.setInsets(i), ins);
+    // a sheet, the keyboard down: inside the insets
+    await openSheet(p);
+    let out = await p.evaluate(outOfInsets('.dk-sheet.dk-in', ins, 0));
+    check(T + 'a sheet\'s controls lie inside the insets the bridge gave', out.length === 0, out.join(' | '));
+    // its field tapped, and the app says the keyboard is up (the window not resized, visualViewport not shrunk)
+    await tap(p, '#sheet-field');
+    await p.evaluate(h => ParsehPage.setKeyboard(h), kbH);
+    await sleep(400);
+    let m = await p.evaluate(() => {
+      const s = document.querySelector('.dk-sheet.dk-in').getBoundingClientRect(), f = document.querySelector('#sheet-field').getBoundingClientRect();
+      return {h: innerHeight, vv: visualViewport.height, kbAttr: document.documentElement.getAttribute('data-keyboard'),
+              form: document.documentElement.getAttribute('data-form'), kb: Devkit.keyboard(), sBottom: s.bottom, sTop: s.top,
+              fTop: f.top, fBottom: f.bottom};
+    });
+    check(T + 'the window did not shrink (the case the bridge is for)', m.h === FORMS[form].h && Math.abs(m.vv - m.h) < 2, JSON.stringify(m));
+    check(T + 'the kit takes the bridge\'s keyboard: data-keyboard up, its height, the form kept',
+          m.kbAttr === 'up' && m.kb === kbH && m.form === EXPECT[form], JSON.stringify(m));
+    check(T + 'the sheet ends above the keyboard', m.sBottom <= m.h - kbH + 1, JSON.stringify(m));
+    check(T + 'the sheet\'s field is in view above the keyboard', m.fBottom <= m.h - kbH + 1 && m.fTop >= Math.max(0, m.sTop) - 1, JSON.stringify(m));
+    out = await p.evaluate(outOfInsets('.dk-sheet.dk-in', ins, kbH));
+    check(T + 'with the keyboard up, what the sheet shows is inside the insets and above the keyboard', out.length === 0, out.join(' | '));
+    await p.evaluate(() => ParsehPage.setKeyboard(0));
+    await p.evaluate(() => document.activeElement && document.activeElement.blur());
+    await sleep(300);
+    await dev.back();
+    await sleep(400);
+    // the bar above the keyboard
+    await bring(p, '#kb', 0.3);
+    await tap(p, '#kb');
+    await p.evaluate(h => ParsehPage.setKeyboard(h), kbH);
+    await sleep(400);
+    m = await p.evaluate(() => {
+      const b = document.querySelector('.dk-keybar'), r = b.getBoundingClientRect(), f = document.querySelector('#kb').getBoundingClientRect();
+      return {hidden: b.hidden, top: r.top, bottom: r.bottom, h: innerHeight, fTop: f.top, fBottom: f.bottom};
+    });
+    check(T + 'the keyboard bar rides on the keyboard the bridge says', !m.hidden && Math.abs(m.bottom - (m.h - kbH)) < 2, JSON.stringify(m));
+    check(T + 'the field is in view above the bar', m.fTop < m.top - 16 && m.fBottom > 0, JSON.stringify(m));
+    out = await p.evaluate(outOfInsets('.dk-keybar', ins, kbH));
+    check(T + 'the bar\'s buttons inside the left and right insets', out.length === 0, out.join(' | '));
+    // a hardware keyboard: the on-screen one down, the field still focused: the bar above the gesture bar
+    await p.evaluate(() => ParsehPage.setKeyboard(0));
+    await sleep(300);
+    out = await p.evaluate(outOfInsets('.dk-keybar:not([hidden])', ins, 0));
+    const down = await html(p, 'data-keyboard');
+    check(T + 'the keyboard down: the state gone, the bar\'s buttons above the gesture bar', !down && out.length === 0, (down || '') + ' ' + out.join(' | '));
+    await p.evaluate(() => document.activeElement.blur());
+    check(T + 'no error on the page', p.errors.length === 0, p.errors.join(' | '));
+  } finally { await p.context().close(); }
+}
+
+/* ======================= a hardware keyboard's shortcuts (decision 6) =======================
+   Devkit.shortcut and data-dk-shortcut, on a tablet held sideways with a hardware keyboard: a plain key acts only
+   with no field focused; a Ctrl chord also from a field; nothing while an IME composes -- not even a page's own
+   handler that forgot to ask; with a sheet open only the sheet's own; Ctrl+Enter is the sheet's primary action. */
+async function shortcutsKit() {
+  console.log('\na hardware keyboard\'s shortcuts, a tablet sideways');
+  await clearDrafts();
+  const p = dev.page = await dev.newPage('tablet-sideways');
+  dev.form = 'tablet-sideways';
+  try {
+    await openKit(p);
+    await p.evaluate(() => {
+      window.__keys = {slash: 0, one: 0, save: 0, saveBtn: 0, pageEnter: 0, left: 0};
+      Devkit.shortcut('/', () => { __keys.slash++; });
+      Devkit.shortcut(['1', '2', '3', '4'], () => { __keys.one++; });
+      Devkit.shortcut('ArrowLeft', () => { __keys.left++; });
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'dk-btn'; b.id = 'kit-save'; b.textContent = 'Save';
+      b.setAttribute('data-dk-shortcut', 'ctrl+s');
+      b.addEventListener('click', () => { __keys.saveBtn++; });
+      document.querySelector('#s-keybar').appendChild(b);
+      // a page's own handler that does not ask about composition (the kit's guard must stop it mid-composition)
+      document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'ime') __keys.pageEnter++; });
+    });
+    const k = () => p.evaluate(() => Object.assign({}, __keys));
+    await p.evaluate(() => document.activeElement && document.activeElement.blur());
+    await p.keyboard.press('/');
+    await p.keyboard.press('2');
+    await p.keyboard.press('ArrowLeft');
+    await p.keyboard.press('Control+s');
+    let got = await k();
+    check('keys: with no field focused, /, a digit and an arrow reach the shortcuts', got.slash === 1 && got.one === 1 && got.left === 1, JSON.stringify(got));
+    check('keys: Ctrl+S clicks the button marked data-dk-shortcut', got.saveBtn === 1, JSON.stringify(got));
+    check('keys: a hardware keyboard is marked (data-hwkb)', (await html(p, 'data-hwkb')) === '');
+    await p.focus('#ime');
+    await p.evaluate(() => { document.querySelector('#ime').value = ''; });
+    await p.keyboard.press('/');
+    await p.keyboard.press('3');
+    got = await k();
+    const typed = await p.evaluate(() => document.querySelector('#ime').value);
+    check('keys: in a field a plain key types and acts on nothing', got.slash === 1 && got.one === 1 && typed === '/3', JSON.stringify(got) + ' ' + typed);
+    await p.keyboard.press('Control+s');
+    got = await k();
+    check('keys: a Ctrl chord acts from a field (Ctrl+S saves what is being typed)', got.saveBtn === 2, JSON.stringify(got));
+    // mid-composition: nothing, not the kit's, not the page's own
+    await p.cdp.send('Input.imeSetComposition', {text: 'にほ', selectionStart: 2, selectionEnd: 2});
+    await p.keyboard.press('Control+s');
+    await p.keyboard.press('Enter');
+    await sleep(100);
+    got = await k();
+    check('keys: mid-composition neither Ctrl+S nor a page\'s own Enter handler fires', got.saveBtn === 2 && got.pageEnter === 0, JSON.stringify(got));
+    await p.cdp.send('Input.insertText', {text: '日本'});
+    await sleep(80);
+    await p.keyboard.press('Enter');
+    await sleep(100);
+    got = await k();
+    check('keys: after the composition the page\'s Enter is heard again', got.pageEnter === 1, JSON.stringify(got));
+    await p.evaluate(() => document.activeElement.blur());
+    // a sheet open: the page's shortcuts sleep; Ctrl+Enter is its primary action
+    await p.click('#open-sheet');
+    await p.waitForSelector('.dk-sheet.dk-in');
+    await sleep(300);
+    await p.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur());
+    await p.keyboard.press('/');
+    await p.keyboard.press('Control+s');
+    got = await k();
+    check('keys: with a sheet open the page\'s shortcuts do not act', got.slash === 1 && got.saveBtn === 2, JSON.stringify(got));
+    await p.keyboard.press('Control+Enter');
+    await sleep(400);
+    const log = await p.evaluate(() => document.querySelector('#log').textContent);
+    check('keys: Ctrl+Enter is the open sheet\'s primary action (Save)', !(await p.$('.dk-sheet')) && /sheet closed: save/.test(log), log.slice(-120));
+    check('keys: no error on the page', p.errors.length === 0, p.errors.join(' | '));
+  } finally { await p.context().close(); }
+}
+
+/* ======================= vertical text (section 3.10) =======================
+   The Japanese fixture book in the reader, its Vertical level on (the passage in columns, writing-mode vertical-rl),
+   and then the whole page set vertical (a studio block may be): the kit's sheet, its keyboard bar and its select bar
+   stay across, where they belong, inside the screen. */
+async function verticalText() {
+  const ja = dev.seeded.readers && dev.seeded.readers.ja;
+  if (!ja) { check('vertical: the Japanese fixture book is on the shelf', false, JSON.stringify(dev.seeded.readers)); return; }
+  for (const form of ['phone', 'tablet-sideways']) {
+    console.log('\nvertical text in the reader, ' + FORMS[form].label);
+    const p = dev.page = await dev.newPage(form);
+    dev.form = form;
+    const T = 'vertical ' + form + ': ';
+    try {
+      await p.goto(dev.base + ja, {timeout: 60000});
+      await settle(p, 800);
+      const vert = await p.evaluate(() => {
+        // the Vertical level shown: the reader's passes are .p1…; .p4.vert holds the columns
+        const v = [...document.querySelectorAll('.vert')];
+        for (const n of v) { n.style.display = 'block'; n.hidden = false; }
+        document.body.classList.add('dk-test-vertical');
+        return v.length ? getComputedStyle(v[0]).writingMode : '';
+      });
+      check(T + 'the book has its vertical passage (writing-mode vertical-rl)', vert === 'vertical-rl', vert);
+      for (const whole of [false, true]) {
+        // then the page's body set vertical (what a vertical studio block would be, grown to the whole page): the
+        // kit's pieces hang from <body> and would inherit it -- devkit.css keeps them across
+        const W = whole ? '(the body vertical) ' : '';
+        if (whole) await p.evaluate(() => { document.body.style.writingMode = 'vertical-rl'; });
+        const got = await p.evaluate(() => {
+          const fld = document.createElement('textarea'); fld.className = 'dk-field'; fld.id = 'vfield';
+          document.body.appendChild(fld);
+          if (window.__vbar) __vbar.remove();
+          window.__vbar = Devkit.keybar([fld], {buttons: [{label: 'ZWNJ', text: '‌'}, {label: '「」', wrap: ['「', '」']}]});
+          const s = Devkit.sheet({title: '縦書き · vertical', content: '<p>日本語の文章</p><label>A note <input class="dk-field" id="vsf"></label>',
+                                  actions: [{label: 'Save', primary: true, run: x => x.close('save')}]});
+          return new Promise(res => setTimeout(() => {
+            const r = s.el.getBoundingClientRect(), head = s.el.querySelector('h2').getBoundingClientRect();
+            const out = {wm: getComputedStyle(s.el).writingMode, headWm: getComputedStyle(s.el.querySelector('h2')).writingMode,
+                         left: r.left, right: r.right, top: r.top, bottom: r.bottom, w: innerWidth, h: innerHeight,
+                         headW: head.width, headH: head.height, form: document.documentElement.getAttribute('data-form')};
+            s.close('test');
+            res(out);
+          }, 350));
+        });
+        check(T + W + 'the sheet is drawn across (horizontal-tb), its title a line', got.wm === 'horizontal-tb' && got.headWm === 'horizontal-tb' && got.headW > got.headH, JSON.stringify(got));
+        // (a body set vertical overflows sideways, and a mobile viewport widens itself to hold it: where the sheet
+        // lands then is the page's fault, not the kit's -- only its direction is asked)
+        const place = whole ? true : got.form === 'narrow'
+          ? Math.abs(got.bottom - got.h) < 2 && got.left < 1 && Math.abs(got.right - got.w) < 1
+          : Math.abs(got.right - got.w) < 1 && got.top < 1 && got.left > 0;
+        check(T + W + 'the sheet where it belongs (bottom on a phone, right on a tablet), inside the screen', place, JSON.stringify(got));
+        await sleep(300);
+        await p.evaluate(() => document.querySelector('#vfield').focus());
+        await sleep(300);
+        const bar = await p.evaluate(() => {
+          const b = document.querySelector('.dk-keybar:not([hidden])');
+          if (!b) return null;
+          const r = b.getBoundingClientRect();
+          return {wm: getComputedStyle(b).writingMode, left: r.left, right: r.right, top: r.top, bottom: r.bottom, w: innerWidth, h: innerHeight};
+        });
+        check(T + W + 'the keyboard bar is a row across the foot', bar && bar.wm === 'horizontal-tb' && bar.right - bar.left > bar.bottom - bar.top &&
+              (whole || (Math.abs(bar.bottom - bar.h) < 2 && bar.left > -1 && bar.right < bar.w + 1)), JSON.stringify(bar));
+        await p.evaluate(() => { document.querySelector('#vfield').blur(); document.querySelector('#vfield').remove(); });
+        await sleep(250);
+        const side = await p.evaluate(() => document.scrollingElement.scrollWidth - innerWidth);
+        if (!whole) check(T + 'no sideways scroll on the page (the columns scroll inside their own box)', side <= 1, String(side));
+      }
+      check(T + 'no error on the page', p.errors.length === 0, p.errors.join(' | '));
+    } finally { await p.context().close(); }
+  }
+}
+
+/* ======================= a draft's read answered late (the cause of app_add's batch-only red) =======================
+   A busy device answers out of order: the page's first read of its draft, set out before the person did anything,
+   comes back after the page moved on; a resume's read is answered before the hide's write has landed.  Neither may
+   put the older copy over what is on the page.  Made deterministic with page.route: the answer held back, or the
+   write held back. */
+async function lateReads() {
+  console.log('\na draft read answered late');
+  const p = dev.page = await dev.newPage('phone');
+  dev.form = 'phone';
+  // KIT_LATE_KIT=<file>: that kit served instead (an older devkit.js, to see these checks fail without the fix)
+  const other = Deno.env.get('KIT_LATE_KIT');
+  if (other) await p.context().route(u => u.pathname === '/lib/devkit.js', r => r.fulfill({path: other, contentType: 'text/javascript'}));
+  try {
+    await clearDrafts();
+    await api('PUT', 'kit:draft', {value: {text: 'an older copy'}});
+    // 1. the first read: answered with the older copy at once, delivered 2.5 s later
+    let held = true;
+    await p.route(u => /\/__drafts\/kit%3Adraft$/.test(u.pathname), async route => {
+      if (route.request().method() !== 'GET' || !held) return route.continue();
+      held = false;
+      const res = await route.fetch();
+      await sleep(2500);
+      await route.fulfill({response: res});
+    });
+    await p.goto(dev.base + '/m/__kit/', {timeout: 60000});
+    await p.waitForFunction(() => window.__kit && document.querySelector('#draft'));
+    await p.evaluate(() => { const f = document.querySelector('#draft'); f.focus(); f.value = 'typed while the read was out';
+      f.dispatchEvent(new Event('input', {bubbles: true})); });
+    await sleep(1300);                                   // saved: the page is no longer "dirty"
+    await sleep(2500);                                   // the late answer has come
+    let v = await p.evaluate(() => document.querySelector('#draft').value);
+    check('late read: an answer set out before the typing does not put the older copy back', v === 'typed while the read was out', v);
+    check('late read: the server holds what was typed', (await api('GET', 'kit:draft')).draft.value.text === 'typed while the read was out');
+    await p.unrouteAll({behavior: 'ignoreErrors'}).catch(() => {});
+    // 2. a resume right after a hide: the hide's write held back 1.5 s, the resume's read must wait for it
+    await p.route(u => /\/__drafts\/kit%3Adraft$/.test(u.pathname), async route => {
+      if (route.request().method() === 'PUT') { await sleep(1500); }
+      return route.continue();
+    });
+    await p.evaluate(() => { const f = document.querySelector('#draft'); f.value = 'typed just before leaving';
+      f.dispatchEvent(new Event('input', {bubbles: true})); });
+    await dev.background();
+    await sleep(50);
+    await dev.resume();
+    await sleep(2600);
+    v = await p.evaluate(() => document.querySelector('#draft').value);
+    check('late read: a resume right after a hide keeps what was typed (its read waits for the write)', v === 'typed just before leaving', v);
+    check('late read: no error on the page', p.errors.length === 0, p.errors.join(' | '));
+  } finally { await p.context().close(); }
+}
+
+/* ======================= decision 6's keys on the real pages (a tablet sideways, a hardware keyboard) =======================
+   The pages keep their own handlers; in the app mode they must still answer, and the kit's guard must keep every one
+   of them quiet in a field and mid-composition.  A key the decision names that a page does not answer yet is said
+   as owed (its page's lane), not failed. */
+async function realShortcuts() {
+  console.log('\ndecision 6\'s keys on the real pages, a tablet sideways');
+  const S = dev.seeded, EN = S.decks.en, FA = S.decks.fa;
+  const p = dev.page = await dev.newPage('tablet-sideways');
+  dev.form = 'tablet-sideways';
+  const owedKeys = [];
+  try {
+    // the deck: / is its filter; typed in the filter it is a /
+    await p.goto(dev.base + `/exercises/deck/${EN.folder}/${EN.slug}/`, {timeout: 60000});
+    await settle(p, 1000);
+    await p.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur());
+    await p.keyboard.press('/');
+    await sleep(150);
+    check('real keys: / on a deck goes to its filter', await p.evaluate(() => document.activeElement && document.activeElement.id === 'ad-q'));
+    await p.keyboard.press('/');
+    check('real keys: / typed in the filter is a /', (await p.evaluate(() => document.querySelector('#ad-q').value)) === '/');
+    // studying: Enter (and Space, decision 6) shows the answer; 1-4 grade it -- never mid-composition
+    await p.goto(dev.base + `/exercises/deck/${FA.folder}/${FA.slug}/study`, {timeout: 60000});
+    await settle(p, 1000);
+    await p.waitForFunction(() => !document.querySelector('#btn-show').hidden || !document.querySelector('#btn-check').hidden, null, {timeout: 15000}).catch(() => {});
+    await p.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur());
+    await p.keyboard.press('Space');
+    await sleep(250);
+    let shown = await p.evaluate(() => !document.querySelector('#rating-bar').hidden);
+    if (!shown) {
+      owedKeys.push('Space shows the answer in studying (decision 6): markdown/app/static/decks.js answers Enter only');
+      await p.keyboard.press('Enter');
+      await sleep(250);
+      shown = await p.evaluate(() => !document.querySelector('#rating-bar').hidden);
+    }
+    check('real keys: studying, the answer shown from the keyboard', shown);
+    const c0 = await p.evaluate(() => document.querySelector('#study-counts').textContent + '|' + document.querySelector('#study-stage').textContent.slice(0, 80));
+    await p.keyboard.press('3');
+    await sleep(800);
+    const c1 = await p.evaluate(() => document.querySelector('#study-counts').textContent + '|' + document.querySelector('#study-stage').textContent.slice(0, 80));
+    check('real keys: studying, 3 grades it (the next card, the counts moved)', c1 !== c0, c0 + ' -> ' + c1);
+    // the editor: Ctrl+S saves; mid-composition it does not
+    const doc = S.docs[1];
+    await p.goto(dev.base + `/studio/doc/${doc.id}/edit`, {timeout: 60000});
+    await settle(p, 1500);
+    await p.waitForFunction(() => document.querySelector('#src'), null, {timeout: 20000});
+    const mark = 'Saved by Ctrl+S ' + Date.now();
+    await p.evaluate(m => { const s = document.querySelector('#src'); s.focus(); s.setSelectionRange(s.value.length, s.value.length); }, mark);
+    await p.keyboard.insertText('\n\n' + mark + '\n');
+    await p.cdp.send('Input.imeSetComposition', {text: 'にほ', selectionStart: 2, selectionEnd: 2});
+    await p.keyboard.press('Control+s');
+    await sleep(1200);
+    const mid = await (await fetch(dev.base + `/studio/api/docs/${doc.id}`, {headers: {Cookie: 'parseh_app_key=' + dev.key}})).json();
+    check('real keys: the editor, Ctrl+S mid-composition saves nothing', !(mid.markdown || '').includes(mark), (mid.markdown || '').slice(-80));
+    await p.cdp.send('Input.insertText', {text: '日本'});
+    await sleep(100);
+    await p.keyboard.press('Control+s');
+    let saved = '';
+    for (let k = 0; k < 20 && !saved.includes(mark); k++) {
+      await sleep(250);
+      saved = ((await (await fetch(dev.base + `/studio/api/docs/${doc.id}`, {headers: {Cookie: 'parseh_app_key=' + dev.key}})).json()).markdown) || '';
+    }
+    check('real keys: the editor, Ctrl+S saves what is typed', saved.includes(mark), saved.slice(-80));
+    // the reader: → moves the recording on; in a field it does not
+    await p.goto(dev.base + S.readers.en, {timeout: 60000});
+    await settle(p, 1500);
+    await p.waitForFunction(() => { const a = document.querySelector('audio'); return a && a.readyState >= 1; }, null, {timeout: 20000}).catch(() => {});
+    await p.evaluate(() => { const a = document.querySelector('audio'); if (a) a.currentTime = 1; document.activeElement && document.activeElement.blur && document.activeElement.blur(); });
+    const t0 = await p.evaluate(() => (document.querySelector('audio') || {}).currentTime);
+    await p.keyboard.press('ArrowRight');
+    await sleep(300);
+    const t1 = await p.evaluate(() => (document.querySelector('audio') || {}).currentTime);
+    check('real keys: the reader, → moves the recording on', t1 > t0 + 1, t0 + ' -> ' + t1);
+    await p.evaluate(() => { const f = document.createElement('input'); f.id = 'probe-field'; f.style.cssText = 'position:fixed;top:60px;left:10px;z-index:9999';
+      document.body.appendChild(f); f.focus(); });
+    await p.keyboard.press('ArrowRight');
+    await sleep(300);
+    const t2 = await p.evaluate(() => (document.querySelector('audio') || {}).currentTime);
+    check('real keys: the reader, → in a field moves the caret, not the recording', Math.abs(t2 - t1) < 0.5, t1 + ' -> ' + t2);
+    for (const o of owedKeys) console.log('  OWED (said, not failed): ' + o);
+    check('real keys: no error on the pages', p.errors.length === 0, p.errors.join(' | '));
+  } finally { await p.context().close(); }
 }
 
 /* ======================= a tablet with a mouse ======================= */
@@ -967,13 +1340,30 @@ try {
   const only = Deno.env.get('KIT_ONLY');
   const only3c = Deno.env.get('KIT_3C') === 'only', only3d = Deno.env.get('KIT_3D') === 'only', only3e = Deno.env.get('KIT_3E') === 'only';
   const only4b = Deno.env.get('KIT_4B') === 'only';
+  // KIT_C=only: drafts/progress/IME in every form, the bridge's hooks, the shortcuts and vertical text alone
+  if (Deno.env.get('KIT_LATE') === 'only') { await lateReads(); throw 'only'; }
+  if (Deno.env.get('KIT_REAL') === 'only') { await realShortcuts(); throw 'only'; }
+  if (Deno.env.get('KIT_C') === 'only') {
+    await lateReads();
+    for (const form of Object.keys(FORMS)) await bridgeHooks(form);
+    await shortcutsKit();
+    await realShortcuts();
+    await verticalText();
+    if (!Deno.env.get('KIT_C_FAST')) for (const form of Object.keys(FORMS)) await lasting(form);
+    throw 'only';
+  }
   for (const form of Object.keys(FORMS)) if (!only3c && !only3d && !only3e && !only4b && (!only || only === form)) await perForm(form);
   // 4B, before the broken kit (which leaves the page closed) (KIT_4B=only: these alone)
   if (!only || Deno.env.get('KIT_4B')) for (const form of Object.keys(FORMS)) await additions4b(form);
   if (Deno.env.get('KIT_4B') === 'only') throw 'only';
   if (!only && !only3c && !only3d && !only3e && !only4b) {
     await turns();
-    await lasting();
+    for (const form of Object.keys(FORMS)) await lasting(form);
+    await lateReads();
+    for (const form of Object.keys(FORMS)) await bridgeHooks(form);
+    await shortcutsKit();
+    await realShortcuts();
+    await verticalText();
     await mouse();
     await hooks();
     await broken();

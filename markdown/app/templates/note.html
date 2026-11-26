@@ -36,6 +36,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{TITLE}} — note</title>
+<!-- THE APP MODE (a0.7.1), before the first paint as on the studio's other pages (deckroutes.MODE_SCRIPT): the
+     cookie the server sets puts data-app and the mobile layout on <html>, and the device kit is written where the
+     parser is, so data-form is there before anything is drawn.  Only that half of the mode script: with the mode
+     off this writes nothing (a note's page has always read the browser | mobile mode from its host, at its foot). -->
+<script>(function(){var a=/(?:^|;\s*)parseh_app=([a-z0-9][a-z0-9_-]*)(?:;|$)/.exec(document.cookie||'');if(!a)return;
+var h=document.documentElement;h.setAttribute('data-app',a[1]);h.setAttribute('data-mode','mobile');
+if(document.readyState==='loading')document.write('<link rel="stylesheet" href="/lib/devkit.css"><script src="/lib/devkit.js"><\/script>')})();</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%3E%3Ccircle%20cx='50'%20cy='50'%20r='48'%20fill='%23be3455'/%3E%3Ctext%20x='50'%20y='70'%20font-size='52'%20text-anchor='middle'%20fill='white'%3E%D9%81%3C/text%3E%3C/svg%3E">
 <!-- THE STUDIO'S OWN ADDRESS for both, not this mount's.  A note lives under
      its book's prefix (/books/<slug>/notes/…), and a sheet linked from there

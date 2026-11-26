@@ -33,11 +33,26 @@
   --dk-gap:8px;              /* between two tap areas */
   --dk-kb:0px;               /* the keyboard's height, set by devkit.js */
   --dk-side:min(480px,max(400px,40vw));
-  --dk-safe-t:env(safe-area-inset-top,0px);
-  --dk-safe-b:env(safe-area-inset-bottom,0px);
-  --dk-safe-l:env(safe-area-inset-left,0px);
-  --dk-safe-r:env(safe-area-inset-right,0px);
+  /* the edges (section 3.7): the WebView's env(), or the insets 2B's bridge gives where it does not
+     (ParsehPage.setInsets -> --app-inset-*), whichever is larger */
+  --dk-safe-t:max(env(safe-area-inset-top,0px),var(--app-inset-top,0px));
+  --dk-safe-b:max(env(safe-area-inset-bottom,0px),var(--app-inset-bottom,0px));
+  --dk-safe-l:max(env(safe-area-inset-left,0px),var(--app-inset-left,0px));
+  --dk-safe-r:max(env(safe-area-inset-right,0px),var(--app-inset-right,0px));
 }
+/* THE EDGES FOR THE PAGES' OWN TOP BARS (section 3.7; found by tests/app_rules.mjs): the hub's and the shelves' bar,
+   the studio's, the reader's and the player's header keep out of the notch.  A transparent border of the inset's
+   height: the bar's background runs up under it (edge to edge), its controls sit below it.  This file loads in the
+   app mode only, so a browser page is untouched. */
+html[data-app] :is(.parseh-bar.m-bar,.m-topbar),
+html[data-app]:is(.m-reader,.m-player) body > header{border-top:var(--dk-safe-t) solid transparent;
+  border-left:var(--dk-safe-l) solid transparent;border-right:var(--dk-safe-r) solid transparent}
+html[data-app] .dk-band{border-top:var(--dk-safe-t) solid transparent}
+/* VERTICAL TEXT (section 3.10): a page that sets Japanese or Chinese in columns (the reader's Vertical level, a studio
+   block marked vertical) never turns what the kit draws -- its sheets, bars and buttons are the interface's, read
+   across, wherever they were opened from */
+.dk-scrim,.dk-sheet,.dk-keybar,.dk-actionbar,.dk-band,.dk-pickbar,.dk-pencil,.dk-steps-nav,.dk-live{
+  writing-mode:horizontal-tb;text-orientation:mixed}
 
 /* ---------------- 4B: the jobs a device sends -- the tiles (a choice of one), the job's card, the send sheet, a chip.
    (Placed here, not at the end of the file, so that 4A's additions at the end merge without a conflict.) */
@@ -130,19 +145,23 @@ html[data-form=wide] .dk-scrim.dk-for-sheet{display:none}
 .dk-sheet-foot{flex:none;display:flex;flex-wrap:wrap;gap:var(--dk-gap);justify-content:flex-end;
   padding:8px 16px calc(8px + var(--dk-safe-b));border-top:1px solid var(--dk-rule)}
 .dk-sheet-foot:empty{display:none}
+.dk-sheet-body:has(+ .dk-sheet-foot:empty),.dk-sheet-body:last-child{padding-bottom:calc(12px + var(--dk-safe-b))}
 /* narrow: from the bottom */
 html[data-form=narrow] .dk-sheet{left:0;right:0;bottom:0;max-height:86vh;max-height:86dvh;
+  padding-left:var(--dk-safe-l);padding-right:var(--dk-safe-r);
   border-radius:16px 16px 0 0;transform:translateY(100%)}
 html[data-form=narrow] .dk-sheet.dk-in{transform:translateY(var(--dk-drag,0px))}
 /* the keyboard: only the share of it that lies OVER the window (--dk-kb-over); what the window already lost to it
    is not taken off a second time (3C, kit item 1) */
-html[data-form=narrow][data-keyboard=up] .dk-sheet{bottom:var(--dk-kb-over,0px);max-height:calc(100dvh - var(--dk-kb-over,0px))}
+html[data-form=narrow][data-keyboard=up] .dk-sheet{bottom:var(--dk-kb-over,0px);max-height:calc(100dvh - var(--dk-kb-over,0px) - var(--dk-safe-t))}
 /* everywhere else: at the right, the whole height */
 html:not([data-form=narrow]) .dk-sheet{top:0;bottom:0;right:0;width:var(--dk-side);max-width:100vw;
   padding-top:var(--dk-safe-t);padding-right:var(--dk-safe-r);transform:translateX(100%)}
 html[data-form=short] .dk-sheet{width:min(50vw,480px);min-width:min(340px,100vw)}
 html:not([data-form=narrow]) .dk-sheet.dk-in{transform:none}
 html:not([data-form=narrow]) .dk-grip{display:none}
+/* a keyboard OVER the window (visualViewport, or the bridge's height): a side sheet ends at its top edge */
+html[data-keyboard=up]:not([data-form=narrow]) .dk-sheet:not(.dk-dialog){bottom:var(--dk-kb-over,0px)}
 html[data-form=short][data-keyboard=up] .dk-sheet-head,
 html[data-form=short][data-keyboard=up] .dk-sheet-foot{display:none}
 /* a dialog: centred, as small as it can be, except on narrow */
@@ -199,6 +218,8 @@ html[data-form=medium] .dk-actionbar,html[data-form=wide] .dk-actionbar{left:50%
   background:var(--dk-bg);border-top:1px solid var(--dk-rule);box-shadow:0 -2px 10px rgba(0,0,0,.12);
   touch-action:pan-x}
 .dk-keybar[hidden]{display:none}
+/* a hardware keyboard, the on-screen one down: the bar sits at the window's foot, its buttons above the gesture bar */
+html:not([data-keyboard]) .dk-keybar{padding-bottom:calc(4px + var(--dk-safe-b))}
 .dk-keybar::-webkit-scrollbar{display:none}
 .dk-keybar .dk-btn{flex:none}
 .dk-keybar [data-dk=more]{margin-left:auto}
@@ -362,7 +383,7 @@ html[data-form=narrow] .dk-sheet.dk-below .dk-grip{display:none}
   gap:var(--dk-gap);padding:4px calc(8px + var(--dk-safe-r,0px)) 4px calc(8px + var(--dk-safe-l,0px));
   background:color-mix(in srgb,var(--dk-accent) 12%,var(--dk-bg));color:var(--dk-ink);
   border-bottom:2px solid var(--dk-accent);font-size:15px}
-.dk-band .dk-band-title{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dk-band .dk-band-title{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;line-height:1.25}  /* wraps, never cut (3.12) */
 .dk-band .dk-btn{flex:none}
 .dk-band .dk-btn[aria-pressed=true]{background:var(--dk-accent);border-color:var(--dk-accent);color:var(--dk-accent-fg)}
 /* the bar for picking on the page: at the foot, over the page, under the sheets */
