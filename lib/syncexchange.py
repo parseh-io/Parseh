@@ -177,6 +177,8 @@ CREATE TABLE IF NOT EXISTS elsewhere (unit TEXT, partner TEXT, hash TEXT, at REA
   PRIMARY KEY (unit, partner));
 CREATE TABLE IF NOT EXISTS fetched (unit TEXT PRIMARY KEY, at REAL);
 CREATE TABLE IF NOT EXISTS runs (partner TEXT PRIMARY KEY, doc TEXT);
+CREATE TABLE IF NOT EXISTS agreed (unit TEXT, partner TEXT, hash TEXT, at REAL, PRIMARY KEY (unit, partner));
+CREATE TABLE IF NOT EXISTS elsewhere_info (unit TEXT, partner TEXT, doc TEXT, PRIMARY KEY (unit, partner));
 """)
         _CONN.update(path=path, conn=conn)
     return _CONN["conn"]
@@ -249,9 +251,23 @@ def _holding_path():
     return os.path.join(_home(), "holding.json")
 
 
+_LIGHT_KINDS = ("book", "video", "doc")
+
+
+def _holds_little():
+    try:
+        import syncid
+        return bool(syncid.device().get("holds_little"))
+    except Exception:                               # noqa: BLE001
+        return False
+
+
 def holding():
     """This device's choice of what it holds -> {"leave_out": {"languages":
-    [language folders], "units": [book/video/deck/doc/ankideck ids]}}."""
+    [language folders], "units": [book/video/deck/doc/ankideck ids]},
+    "light": {"kinds": {"book", "video", "doc": bool}, "units": {owner: bool}}}
+    (a0.7.1, 4A: what comes without its heavy files; kinds default to all true
+    on a device that holds little, all false on a computer)."""
     try:
         with open(_holding_path(), encoding="utf-8") as fh:
             doc = json.load(fh)
@@ -259,14 +275,24 @@ def holding():
         doc = {}
     lo = doc.get("leave_out") if isinstance(doc, dict) else None
     lo = lo if isinstance(lo, dict) else {}
+    li = doc.get("light") if isinstance(doc, dict) else None
+    li = li if isinstance(li, dict) else {}
+    dflt = _holds_little()
+    kinds = li.get("kinds") if isinstance(li.get("kinds"), dict) else {}
+    units = li.get("units") if isinstance(li.get("units"), dict) else {}
     return {"leave_out": {"languages": sorted(set(lo.get("languages") or [])),
-                          "units": sorted(set(lo.get("units") or []))}}
+                          "units": sorted(set(lo.get("units") or []))},
+            "light": {"kinds": {k: bool(kinds.get(k, dflt)) for k in _LIGHT_KINDS},
+                      "units": {str(k): bool(v) for k, v in sorted(units.items())}}}
 
 
-def set_holding(languages=None, units=None):
+def set_holding(languages=None, units=None, light=None):
     """Leave out these language folders and these whole things (None keeps
-    what is set) -> holding().  Leaving something out deletes nothing here."""
-    cur = holding()["leave_out"]
+    what is set) -> holding().  Leaving something out deletes nothing here.
+    light: {"kinds": {kind: bool}, "units": {owner: bool or None (None: the kind's)}},
+    merged into what is set."""
+    h = holding()
+    cur, li = h["leave_out"], h["light"]
     if languages is not None:
         cur["languages"] = sorted({str(x) for x in languages if x})
     if units is not None:
@@ -275,7 +301,19 @@ def set_holding(languages=None, units=None):
             raise ValueError("only a whole book, video, deck, document or Anki deck can be left out: %s"
                              % ", ".join(bad))
         cur["units"] = sorted(set(units))
-    storeguard.write_json(_holding_path(), {"leave_out": cur})
+    if light is not None:
+        for k, v in (light.get("kinds") or {}).items():
+            if k not in _LIGHT_KINDS:
+                raise ValueError("only books, videos and documents come without their recordings: %s" % k)
+            li["kinds"][k] = bool(v)
+        for k, v in (light.get("units") or {}).items():
+            if syncunits.kind_of(k) not in _LIGHT_KINDS:
+                raise ValueError("only a book, a video or a document keeps its recordings: %s" % k)
+            if v is None:
+                li["units"].pop(k, None)
+            else:
+                li["units"][k] = bool(v)
+    storeguard.write_json(_holding_path(), {"leave_out": cur, "light": li})
     return holding()
 
 
@@ -328,26 +366,68 @@ def holds(uid):
 
 def elsewhere(partner=None):
     """What this device leaves out and a partner holds -> [{"unit", "kind",
-    "owner", "partners": [ids]}]: shown as "on <partner>"."""
-    q, args = "SELECT unit, partner FROM elsewhere", []
+    "owner", "partners": [ids], "about": {partner id: {"title", "latin",
+    "light", "heavy", "heavy_n", "hash", "at"}}}]: shown as "on <partner>".
+    `about` (a0.7.1, 4A) is what the partner said of the thing at the last
+    sync, so a card can say both sizes; an older partner says nothing."""
+    q, args = ("SELECT e.unit, e.partner, e.hash, e.at, i.doc FROM elsewhere e LEFT JOIN elsewhere_info i "
+               "ON i.unit=e.unit AND i.partner=e.partner"), []
     if partner:
-        q += " WHERE partner=?"
+        q += " WHERE e.partner=?"
         args.append(partner)
     with _LOCK:
-        got = _db().execute(q + " ORDER BY unit, partner", args).fetchall()
+        got = _db().execute(q + " ORDER BY e.unit, e.at DESC", args).fetchall()
     out = collections.OrderedDict()
-    for uid, p in got:
+    for uid, p, h, at, doc in got:
         e = out.setdefault(uid, {"unit": uid, "kind": syncunits.kind_of(uid), "owner": owner_of(uid),
-                                 "partners": []})
+                                 "partners": [], "about": {}})
         e["partners"].append(p)
+        try:
+            about = json.loads(doc) if doc else {}
+        except ValueError:
+            about = {}
+        e["about"][p] = dict(about if isinstance(about, dict) else {}, hash=h, at=at)
     return list(out.values())
 
 
-def fetch(uid, partner):
+def agreed(uid, hsh=None):
+    """The partners whose last sync agreed with unit `uid` (at hash `hsh`, when given) -> [(partner, at)], newest
+    first (a0.7.1, 4A: what Remove from this device and freeing a recording rely on)."""
+    q, args = "SELECT partner, at FROM agreed WHERE unit=?", [uid]
+    if hsh is not None:
+        q += " AND hash=?"
+        args.append(hsh)
+    with _LOCK:
+        return [(r[0], r[1]) for r in _db().execute(q + " ORDER BY at DESC", args).fetchall()]
+
+
+def _agree(uid, partner, hsh):
+    with _LOCK:
+        if hsh:
+            _db().execute("INSERT OR REPLACE INTO agreed VALUES (?,?,?,?)", (uid, partner, hsh, time.time()))
+        else:
+            _db().execute("DELETE FROM agreed WHERE unit=? AND partner=?", (uid, partner))
+
+
+def forget_partner(partner):
+    """A partner forgotten: what it agreed to and holds is no longer known."""
+    with _LOCK:
+        for t in ("agreed", "elsewhere", "elsewhere_info"):
+            _db().execute("DELETE FROM %s WHERE partner=?" % t, (partner,))
+
+
+def fetch(uid, partner, whole=None):
     """Bring a left-out unit, or a whole book/video/deck/document and all its
     units, from a partner now; it is held from then on -> the summary of
-    the pull (see sync_from)."""
+    the pull (see sync_from).  whole: True keeps its heavy files on this
+    device (holding's light.units), False takes it without them, None: the
+    kind's choice."""
     owner = owner_of(uid)
+    lo = holding()["leave_out"]
+    if owner in lo["units"]:
+        set_holding(units=[u for u in lo["units"] if u != owner])
+    if whole is not None and syncunits.kind_of(owner) in _LIGHT_KINDS:
+        set_holding(light={"units": {owner: not whole}})
     with _LOCK:
         _db().execute("INSERT OR REPLACE INTO fetched VALUES (?,?)", (owner, time.time()))
     return sync_from(partner, only=owner)
@@ -364,13 +444,68 @@ def op_have(partner, payload, body):
     recover()
     synclog.flush()
     synclog.scan()
-    out = {"ok": True, "install": _me(), "rows": [_row_out(r) for r in synclog.rows()]}
+    out = {"ok": True, "install": _me(), "rows": [_with_about(_row_out(r), r) for r in synclog.rows()]}
     try:                                       # lane G: the builds and drawings here, by their source
         import syncbuilds
         out.update(syncbuilds.rows())
     except Exception as e:                     # noqa: BLE001 -- the rows travel anyway
         print("!! sync: the builds could not be listed: %s" % e, flush=True)
     return out, None
+
+
+_ABOUT = {}
+
+
+def _with_about(out, r):
+    """a0.7.1, 4A: a whole thing's row says its title and its sizes, so a device that leaves it out can show it as
+    an "on <partner>" card with both sizes.  Optional: an older partner neither sends nor reads it."""
+    if r["deleted"] or r["kind"] not in ("book", "video", "doc", "deck"):
+        return out
+    key = (r["unit"], r["hash"])
+    if key not in _ABOUT:
+        try:
+            _ABOUT[key] = about(r["unit"], r)
+        except Exception:                       # noqa: BLE001 -- a card without its words, never a failed sync
+            _ABOUT[key] = None
+    if _ABOUT[key]:
+        out["about"] = _ABOUT[key]
+    return out
+
+
+def about(uid, row=None):
+    """{"title", "latin", "light", "heavy", "heavy_n"} of a whole thing here: its name and the bytes of its light
+    and heavy files (its notes' included)."""
+    import syncheavy
+    u = syncunits.locate(uid)
+    title, latin = "", ""
+    meta_name = {"book": "book.json", "video": "video.json", "doc": "meta.json", "deck": "deck.json"}.get(u.kind)
+    try:
+        with open(os.path.join(u.where, meta_name), encoding="utf-8") as fh:
+            meta = json.load(fh)
+        title = str(meta.get("title") or meta.get("name") or "")
+        latin = str(meta.get("title_latin") or meta.get("channel") or "")
+    except (OSError, ValueError, TypeError, AttributeError):
+        pass
+    light = heavy = n = 0
+    for r in synclog.rows():
+        if r["deleted"] or owner_of(r["unit"]) != uid or not r["files"]:
+            continue
+        try:
+            ru = syncunits.locate(r["unit"])
+        except KeyError:
+            continue
+        absent = syncunits.absent_of(ru)
+        for inner in r["files"]:
+            try:
+                size = os.path.getsize(syncunits.path_of(ru, inner))
+            except (OSError, KeyError, ValueError):
+                size = (absent.get(inner) or {}).get("size") or 0
+            if syncheavy.heavy(r["unit"], inner):
+                heavy += size
+                n += 1
+            else:
+                light += size
+    return {"title": title or uid.split("/")[-1], "latin": latin, "light": light, "heavy": heavy, "heavy_n": n}
 
 
 def _filehashes(files):
@@ -406,6 +541,24 @@ def describe(uid):
             out["lang_files"] = _filehashes(syncunits.files_of(u))
     else:
         out["files"] = row["files"] or {}
+        sizes = _heavy_sizes(u, out["files"])       # a0.7.1, 4A: optional; an older partner ignores it
+        if sizes:
+            out["sizes"] = sizes
+    return out
+
+
+def _heavy_sizes(u, files):
+    import syncheavy
+    absent = syncunits.absent_of(u)
+    out = {}
+    for inner in files:
+        if not syncheavy.heavy(u.id, inner):
+            continue
+        try:
+            out[inner] = os.path.getsize(syncunits.path_of(u, inner))
+        except (OSError, KeyError, ValueError):
+            if (absent.get(inner) or {}).get("size") is not None:
+                out[inner] = absent[inner]["size"]
     return out
 
 
@@ -815,7 +968,10 @@ class Pull:
         for inner in files:
             if not _safe_inner(inner[5:] if inner.startswith("lang:") else inner):
                 raise Failed("%s: a file name that climbs out: %s" % (uid, inner))
-        staged = self.stage(files)
+        # a0.7.1, 4A: on a device that holds this unit light, its heavy files absent here are not staged; they
+        # become the record's entries (docs/sync.md "Taking a partner's version without its heavy files")
+        absent = _absent_for(u, info) if not info.get("deleted") else {}
+        staged = self.stage({k: v for k, v in files.items() if k not in absent})
         try:
             with synclock.sync_write(uid):
                 snap = syncunits.snapshot(u, synclog.filehash)
@@ -825,9 +981,9 @@ class Pull:
                 if snap is not None:
                     synckeep.keep(uid, "deletion" if info["deleted"] else why, self.partner)
                 job = {"unit": uid, "partner": self.partner, "info": info,
-                       "staged": {s: p for s, p in staged.items()}, "at": time.time()}
+                       "staged": {s: p for s, p in staged.items()}, "absent": absent, "at": time.time()}
                 storeguard.write_json(_journal(), job)
-                _apply(u, info, staged, self.partner)
+                _apply(u, info, staged, self.partner, absent)
                 os.unlink(_journal())
         except synclock.Busy:
             return "waiting"
@@ -892,9 +1048,13 @@ class Pull:
             conn = _db()
             if only is None:
                 conn.execute("DELETE FROM elsewhere WHERE partner=?", (self.partner,))
+                conn.execute("DELETE FROM elsewhere_info WHERE partner=?", (self.partner,))
             for uid, h in there.items():
                 conn.execute("INSERT OR REPLACE INTO elsewhere VALUES (?,?,?,?)",
                              (uid, self.partner, h, time.time()))
+                if isinstance(theirs[uid].get("about"), dict):
+                    conn.execute("INSERT OR REPLACE INTO elsewhere_info VALUES (?,?,?)",
+                                 (uid, self.partner, json.dumps(theirs[uid]["about"], ensure_ascii=False)))
             for uid in theirs:
                 if holds(uid) and uid in mine:
                     conn.execute("DELETE FROM elsewhere WHERE unit=?", (uid,))
@@ -929,6 +1089,8 @@ class Pull:
             self.out["failed"]["builds"] = str(e)
         except Exception as e:                      # noqa: BLE001 -- builds never stop sync
             self.out["failed"]["builds"] = "%s" % e
+        # a0.7.1, 4A: which units the partner holds at the very hash held here (Remove from this device, freeing)
+        self._agreed(theirs, only)
         if only is None:
             with _LOCK:
                 conn = _db()
@@ -941,6 +1103,18 @@ class Pull:
         self.out["complete"] = True
         _hooks(AFTER_PULL, self.partner, theirs, self.out)   # lane C
         return self.out
+
+
+def _pull_agreed(self, theirs, only):
+    for uid, t in theirs.items():
+        if only and owner_of(uid) != only:
+            continue
+        m = synclog.get(uid)
+        same = (m is not None and not m["deleted"] and not t.get("deleted") and m["hash"] == t.get("hash"))
+        _agree(uid, self.partner, m["hash"] if same else None)
+
+
+Pull._agreed = _pull_agreed
 
 
 def _hooks(lst, *args):
@@ -1040,10 +1214,33 @@ def _write_files(u, want, staged, top):
                 _prune(os.path.dirname(p), top)
 
 
-def _apply(u, info, staged, partner):
+def _absent_for(u, info):
+    """{inner: {"sha", "size"}} of the partner's heavy files this device does not take now: the unit is held light
+    here and the file is not present (one present was fetched by the person, so its new version comes too)."""
+    import syncheavy
+    if u.key is not None or not syncheavy.light(u.id):
+        return {}
+    sizes = info.get("sizes") if isinstance(info.get("sizes"), dict) else {}
+    out = {}
+    for inner, sha in (info.get("files") or {}).items():
+        if not syncheavy.heavy(u.id, inner):
+            continue
+        try:
+            here = os.path.isfile(syncunits.path_of(u, inner))
+        except (KeyError, ValueError):
+            here = False
+        if not here:
+            size = sizes.get(inner)
+            out[inner] = {"sha": sha, "size": size if isinstance(size, int) else None}
+    return out
+
+
+def _apply(u, info, staged, partner, absent=None):
     """Make unit u here what `info` says, from the staged files, and record
     it as the partner's version.  Idempotent: recover() runs it again after
-    a crash.  Inside synclock.sync_write(u.id)."""
+    a crash.  Inside synclock.sync_write(u.id).  `absent` (a0.7.1, 4A): the
+    heavy files not taken, written as the unit's record after the files and
+    before the hash check."""
     gone = bool(info.get("deleted"))
     files = None
     if u.key is not None:
@@ -1055,7 +1252,11 @@ def _apply(u, info, staged, partner):
             _write_files(u, {} if gone else (info.get("lang_files") or {}), staged, None)
     else:
         files = {} if gone else (info.get("files") or {})
-        _write_files(u, files, staged, _shelf_of(u))
+        absent = absent or {}
+        _write_files(u, {k: v for k, v in files.items() if k not in absent}, staged, _shelf_of(u))
+        if not gone and u.kind in syncunits._FOLDER_KINDS:
+            import syncheavy
+            syncheavy.write_record(u, absent)
     snap = syncunits.snapshot(u, synclog.filehash)
     if (snap["hash"] if snap else None) != (None if gone else info["hash"]):
         raise Failed("%s: written, but it does not match the partner's version" % u.id)
@@ -1098,7 +1299,7 @@ def recover():
         u = syncunits.locate(uid)
         if all(os.path.isfile(p) for p in staged.values()):
             with synclock.sync_write(uid):
-                _apply(u, info, staged, job.get("partner"))
+                _apply(u, info, staged, job.get("partner"), job.get("absent") or {})
             os.unlink(j)
             return uid
     except (OSError, ValueError, KeyError, Failed, synclock.Busy) as e:
@@ -1254,13 +1455,29 @@ def push(partner, only=None, why=""):
             if info.get("ok"):
                 infos[uid] = info
         need, _ = _call(partner, "sync.need", {"infos": infos})
+        # a0.7.1, 4A: a file the computer lacks and this device lacks too (held without it): that unit waits,
+        # said in words, instead of failing on the computer at every sync; the others go
+        lacking = {b.get("sha") for b in need.get("blobs") or [] if _is_sha(b.get("sha")) and local_file(b["sha"]) is None}
+        out["withheld"] = {}
+        for uid in sorted(infos):
+            if lacking & set(_all_files(infos[uid]).values()):
+                out["withheld"][uid] = ("%s does not have its film or recording, and this device does not either: "
+                                        "fetch it here first" % _name(partner))
+        for uid in out["withheld"]:
+            infos.pop(uid)
+        rows = [r for r in rows if r["unit"] not in out["withheld"]]
         for b in need.get("blobs") or []:
-            _send_blob(partner, b, out)
+            if b.get("sha") not in lacking:
+                _send_blob(partner, b, out)
         done, _ = _call(partner, "sync.apply", {"rows": rows, "infos": infos, "only": only},
                         timeout=APPLY_TIMEOUT)
         theirs = done.get("summary") or {}
         out.update(sent=sorted(infos), theirs=theirs, complete=bool(theirs.get("complete")),
                    error=theirs.get("error"))
+        for uid in list(theirs.get("taken") or []) + list(theirs.get("adopted") or []):
+            info = infos.get(uid) or {}
+            if info.get("hash") and not info.get("deleted"):
+                _agree(uid, partner, info["hash"])
     except Failed as e:
         out["error"] = str(e)
     finally:
@@ -1413,7 +1630,7 @@ def start(tick=None, change_debounce=None):
                 reach[p["id"]] = r
             last = synclog.last_seq()
             if last > seen:
-                if any(c["op"] != "adopt" for c in synclog.changes_since(seen, limit=10000)):
+                if any(c["op"] not in ("adopt", "drop") for c in synclog.changes_since(seen, limit=10000)):
                     changed_at = time.time()
                 seen = last
             if changed_at is not None and time.time() - changed_at >= debounce:
@@ -1451,3 +1668,119 @@ def stop(timeout=10):
         _SCHED.update(thread=None, stop=None, workers={}, wanted={})
     with contextlib.suppress(ValueError):
         synclock._CLOSED.remove(_on_close)
+
+
+# ------------------------------------------------------------------ remove from this device (a0.7.1, 4A)
+def _owner_rows(owner):
+    return [r for r in synclog.rows(deleted=False) if owner_of(r["unit"]) == owner]
+
+
+def _reachable(partner):
+    try:
+        import syncpeer
+        for p in syncpeer.partners():
+            if p.get("id") == partner:
+                return bool(p.get("reachable", True)) and not p.get("away")
+    except Exception:                               # noqa: BLE001
+        pass
+    return False
+
+
+def can_remove(owner):
+    """May this device drop its copy of `owner` (a book and its notes, a video and its notes, a deck and its
+    exercises, a document) while it stays on a partner?  Nothing is done -> {"ok": True, "partners": [{"id",
+    "name", "at", "reachable"}], "bytes"} or {"ok": False, "why": words, "would_delete": bool, "reason": one of
+    "not-here", "only-copy", "unsent", "question", "editor"}."""
+    for r in _owner_rows(owner):                    # what was edited here a moment ago counts
+        if not synclock.writing(r["unit"]):
+            synclog.refresh(r["unit"])
+    rows = _owner_rows(owner)
+    if not rows:
+        return {"ok": False, "why": "it is not on this device", "would_delete": False, "reason": "not-here"}
+    for r in rows:
+        if any(p["unit"] == r["unit"] for p in pending()):
+            return {"ok": False, "why": "a question about it is waiting", "would_delete": False, "reason": "question"}
+        if synclock.editing(r["unit"]):
+            return {"ok": False, "why": "it is open in an editor: close it first", "would_delete": False,
+                    "reason": "editor"}
+    holders, any_agreed = None, False
+    for r in rows:
+        got = {p: at for p, at in agreed(r["unit"], r["hash"])}
+        any_agreed = any_agreed or bool(agreed(r["unit"]))
+        holders = got if holders is None else {p: min(at, holders[p]) for p in holders if p in got}
+    if holders:
+        size = 0
+        for r in rows:
+            try:
+                u = syncunits.locate(r["unit"])
+                for p in syncunits.files_of(u).values():
+                    size += os.path.getsize(p)
+            except (KeyError, OSError):
+                continue
+        return {"ok": True, "bytes": size,
+                "partners": [{"id": p, "name": _name(p), "at": at, "reachable": _reachable(p)}
+                             for p, at in sorted(holders.items(), key=lambda kv: -kv[1])]}
+    if any_agreed:
+        names = sorted({_name(p) for r in rows for p, _ in agreed(r["unit"])})
+        return {"ok": False, "would_delete": False, "reason": "unsent", "partners": names,
+                "why": "a change made here has not reached %s yet: sync first" % " or ".join(names)}
+    return {"ok": False, "would_delete": True, "reason": "only-copy",
+            "why": "this is the only copy: removing it here would delete it"}
+
+
+def remove_here(owner, sync_first=True):
+    """Drop this device's copy of `owner`; it stays on the partners that agreed with it.  No tombstone, no change,
+    no call, no question: the owner is left out (holding's leave_out.units), its folder goes, its log rows are
+    dropped (synclog.drop), and it is shown "on <partner>" at once.  A reachable partner is synced with first.
+    -> {"ok": True, "partners": [...]} or can_remove's refusal."""
+    if sync_first:
+        for p in {x["id"] for x in (can_remove(owner).get("partners") or []) if isinstance(x, dict)} | \
+                {p for r in _owner_rows(owner) for p, _ in agreed(r["unit"])}:
+            if _reachable(p):
+                try:
+                    sync_with(p, why="before removing a thing from this device")
+                except Exception as e:              # noqa: BLE001 -- the last sync's word is enough (decision 4)
+                    print("!! sync: before removing %s: %s" % (owner, e), flush=True)
+    ok = can_remove(owner)
+    if not ok.get("ok"):
+        return ok
+    rows = sorted(_owner_rows(owner), key=lambda r: r["unit"])
+    infos = {}
+    for r in rows:
+        if r["kind"] in ("book", "video", "doc", "deck"):
+            try:
+                infos[r["unit"]] = about(r["unit"], r)
+            except Exception:                       # noqa: BLE001
+                infos[r["unit"]] = None
+    with contextlib.ExitStack() as stack:
+        try:
+            for r in rows:
+                stack.enter_context(synclock.sync_write(r["unit"]))
+        except synclock.Busy:
+            return {"ok": False, "why": "it is open in an editor: close it first", "would_delete": False,
+                    "reason": "editor"}
+        lo = holding()["leave_out"]
+        set_holding(units=sorted(set(lo["units"]) | {owner}))
+        with _LOCK:
+            _db().execute("DELETE FROM fetched WHERE unit=?", (owner,))
+        u = syncunits.locate(owner)
+        if u.kind == "deck":
+            folder = u.where
+        else:
+            folder = u.where
+        shutil.rmtree(folder, ignore_errors=True)
+        top = _shelf_of(u)
+        if top:
+            _prune(os.path.dirname(folder), top)
+        now = time.time()
+        with _LOCK:
+            conn = _db()
+            for r in rows:
+                synclog.drop(r["unit"])
+                for p in ok["partners"]:
+                    conn.execute("INSERT OR REPLACE INTO elsewhere VALUES (?,?,?,?)", (r["unit"], p["id"], r["hash"], now))
+                    if infos.get(r["unit"]):
+                        conn.execute("INSERT OR REPLACE INTO elsewhere_info VALUES (?,?,?)",
+                                     (r["unit"], p["id"], json.dumps(infos[r["unit"]], ensure_ascii=False)))
+        _INDEX.update(key=None, map=None)
+    return {"ok": True, "partners": ok["partners"], "bytes": ok.get("bytes", 0)}

@@ -430,6 +430,32 @@ def forget(uid):
         return cur.rowcount > 0
 
 
+def made_here(uid):
+    """True when the first change of the unit's current life was made by this install (a0.7.1, 4A; docs/sync.md
+    "Made here"): the earliest change after its last deletion is a put or an add of this install's.  A unit that
+    came from a partner starts with an adopt, whose install is the partner."""
+    with _LOCK:
+        conn = _db()
+        r = conn.execute("SELECT MAX(seq) FROM changes WHERE unit=? AND hash IS NULL", (uid,)).fetchone()
+        first = conn.execute("SELECT op, install FROM changes WHERE unit=? AND seq>? ORDER BY seq LIMIT 1",
+                             (uid, (r[0] if r else None) or 0)).fetchone()
+    return bool(first) and first[0] in ("put", "add") and first[1] == _me()
+
+
+def drop(uid):
+    """Remove from this device (a0.7.1, 4A): the live row goes with NO tombstone and no change of this install's
+    -- the unit stays on the partners, and nobody is told.  A marker with no hash ends the unit's life here, so
+    made_here() judges a later fetch by its own first change; its install is empty, so it is no one's change.
+    -> True when there was a row."""
+    with _LOCK:
+        conn = _db()
+        cur = conn.execute("DELETE FROM units WHERE unit=? AND deleted=0", (uid,))
+        if cur.rowcount:
+            conn.execute("INSERT INTO changes (unit, op, hash, added, install, vv, at) VALUES (?,?,?,?,?,?,?)",
+                         (uid, "drop", None, None, "", "{}", time.time()))
+        return cur.rowcount > 0
+
+
 # ------------------------------------------------------------------ running in the server
 _RUN = {"thread": None, "stop": None}
 

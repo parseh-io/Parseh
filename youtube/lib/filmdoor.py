@@ -210,6 +210,11 @@ def receive(h, n):
             raise ValueError("that is not a video or a sound ffmpeg can read: it may be "
                              "damaged, or not what its name says")
         if d:
+            try:                       # a0.7.1, 4A: a film this device held the video without is replaced
+                import syncheavy
+                syncheavy.forget_films(d)
+            except Exception:          # noqa: BLE001 -- no sync here: nothing to forget
+                pass
             done = filmkind.settle(d, held)
             return _say(h, True, dict(done, video=meta["id"],
                                       where="%s/v/%s/" % (ytpages.BASE, meta["id"])))

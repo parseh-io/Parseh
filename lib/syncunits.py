@@ -568,6 +568,34 @@ def sha256_file(path, _bufsize=1 << 20):
     return h.hexdigest()
 
 
+# ------------------------------------------------------------------ a unit held without its heavy files (a0.7.1, 4A)
+# docs/sync.md "What a device holds": <unit folder>/.held-without.json names each heavy file this device holds the
+# unit without, by its sha and size.  A hidden name, so it is never one of the unit's files (_skip), never travels,
+# and lives and dies with the folder.  snapshot() counts its entries as if they were present, so a unit without its
+# narration has exactly the hash it has on the computer.
+HELD_WITHOUT = ".held-without.json"
+_FOLDER_KINDS = ("book", "video", "note", "doc")
+
+
+def absent_of(u):
+    """{inner: {"sha", "size"}} of the heavy files this unit is held without here; {} for none (or another kind)."""
+    if u.kind not in _FOLDER_KINDS or u.key is not None:
+        return {}
+    try:
+        with open(os.path.join(u.where, HELD_WITHOUT), encoding="utf-8") as fh:
+            doc = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    files = doc.get("files") if isinstance(doc, dict) else None
+    out = {}
+    for inner, e in (files or {}).items() if isinstance(files, dict) else ():
+        sha = e.get("sha") if isinstance(e, dict) else None
+        if isinstance(inner, str) and isinstance(sha, str) and len(sha) == 64:
+            size = e.get("size")
+            out[inner] = {"sha": sha, "size": size if isinstance(size, int) and size >= 0 else None}
+    return out
+
+
 def snapshot(u, filehash=sha256_file):
     """What a unit is NOW -> None when it is not there, else
     {"hash", "files": {inner: sha256}} for a file-made unit or
@@ -589,6 +617,9 @@ def snapshot(u, filehash=sha256_file):
             continue
     if not shas:
         return None
+    for inner, e in absent_of(u).items():          # held without it here: counted as the computer has it
+        if inner not in files:
+            shas[inner] = e["sha"]
     h = hashlib.sha256()
     for inner in sorted(shas):
         h.update(("%s\0%s\n" % (inner, shas[inner])).encode("utf-8"))
