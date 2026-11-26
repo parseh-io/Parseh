@@ -2411,3 +2411,26 @@ today's editing on a computer,
    rebuild is in-process and quick (about 120 ms for two chunk saves with their rebuilds on the device), and a button whose
    only job is to make the page right is a step a person should not have to take; a chunk's own save needs no reload
    at all (it repaints).
+
+### Decided with the owner (2026-11-26)
+
+All nine were put to the owner with the recommendation above. He took seven; on questions 4 and 8 he chose another
+answer. They are rules now.
+
+1. **Editing is entered by a *✎ Edit* switch** in the top bar: an edit mode with a band and *✓ Done*; in it a tap
+   marks a phrase or a chunk and its ✎ opens the sheet; out of it the page is a reader exactly as today.
+2. **The video (and a book's narration) pauses when the edit mode turns on and stays paused**; the sheet's ▶ plays
+   that caption once; *Done* leaves it paused.
+3. **A phone sideways offers editing**: the kit's side sheet over the transcript, the video paused at the left; with
+   the keyboard up, the field alone.
+4. **The words themselves are editable as on a computer** (the owner's choice, wider than the brief's "does not touch
+   the transcript"): the phrase's or chunk's words are a field in the sheet, with the computer's *need not reproduce*
+   box and the same checks against the transcript (or the book's source) that the computer makes.
+5. **A tablet upright and the split**: the video's sheet sits under the video, the whole width, over the transcript.
+6. **The seams' +** shows only in the edit mode, at 48 px; a note already written keeps its mark and opens as today.
+7. **✱ notes** live in the edit band only (*✱ 2*, then ‹ *1 of 2* ›).
+8. **Deleting a video** (the owner's choice: both places): *Delete this video…* in the edit mode's ⋯, AND from the
+   videos' shelf, where a hold on a card enters the select mode with *Delete*. Either asks in a dialog and sends the
+   video to the bin, with *Put back* for 30 days in Settings (as decks, 3C's decision 8).
+9. **A book after a cut, a join, a stretch filled, its details or a chapter's name reloads itself** at once, at the
+   same chunk, back in the edit mode, saying for a moment what was done; a chunk's own save repaints without a reload.
