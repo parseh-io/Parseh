@@ -613,7 +613,7 @@ Each section is written and agreed just before its surface is built.
 * **Settings** (3A) — below, agreed 2026-11-25.
 * **Every add flow** (3B) — below, agreed 2026-11-25.
 * **The exercise form and the deck pages** (3C) — below, for the owner's agreement.
-* **The editor** (3D) — to be written.
+* **The editor** (3D) — below, for the owner's agreement.
 * **Editing inside a video and a book** (3E) — to be written.
 * **The recordings list** of a book held without them (4A) — to be written.
 * **The jobs** (4B) — to be written.
@@ -1675,3 +1675,344 @@ All eight were put to the owner with the recommendation above; he took every rec
   said on reopening ("yours is kept as a draft"); the photo is kept at full size; *Take a photo* passes `capture`
   to `ParsehApp.pickFile` for the Android brief to honour; the rendered exercise's own chips stay ~20 px (studying
   is as it was).
+
+---
+
+## The editor (3D)
+
+*Lane 3D design, a0.7.1: for the owner's agreement.* A **minimal** studio editor for a phone and a tablet, not the
+computer's editor made smaller: a person with only a device writes and corrects a markdown document, a note in a
+book's or a video's seam, and the exercises inside a document. App mode only: with it off the editor is a0.7.0's
+(the computer's page, unchanged; the phone's browser on a computer stays a reader). It is built on the kit (section
+6) and on 3C's pieces (the big sheet, `Devkit.keybar`, `Devkit.record`, `Devkit.slot`, the draft), and opens 3C's
+exercise form for its exercises.
+
+A static prototype on the kit is in `.claude/a071-build/proto-3d/` (not a product path): `editor.html`, `proto.js`,
+`proto.css`. It was served in the launcher's device (`tests/applaunch.mjs`, seeded tree, limits on) at
+`/studio/doc/<id>/__proto3d` through `page.route`, on **a real studio document** (`sample.md`: English prose about
+Persian, `[…]{tl}` lines, a colour run, a footnote, a `::::latex` drawing, `{math}`, an exercise; made in the
+device's tree through `POST /studio/api/docs`), its text fetched from the real editor page and its preview drawn by
+the server (`POST /studio/api/preview`), driven by touch and photographed in the five forms (`shoot.mjs`), with
+today's editor on a computer (`today.mjs`) and today's pages on the device beside them:
+`.claude/a071-build/design-3d/index.html` (`sheet.py`).
+
+### What it is today
+
+**The page** (`markdown/app/templates/edit.html`, `static/editor.js`, `initEdit` at 13; `static/live.js` for the
+double-click and the preview tab; `lib/syncpage.js` for the lease), at `/studio/doc/<id>/edit` (`server.py`
+`page_edit`, 1101) and `/studio/new`; a note in a seam at `<book or video>/notes/doc/<id>/edit` (serve.py's notes
+mounts, `_notes`). **In the app mode today this address is refused**: `lib/appframe.py`'s `PAGES` holds
+`/studio/(doc/<id>/)?` but not `/edit`, so a document's editor is "Not on this device" (`today-01-…`); the document
+page on the device shows the mobile bar with no *Edit* (the browser bar's *Edit* link, `doc.html` 63, is in the
+`data-layout="browser"` header), and 3B's *Write it yourself* therefore lands on the document page (3B "As built").
+
+Every control, and what becomes of it on the device:
+
+| today on the computer | on the device | why |
+|---|---|---|
+| *Parseh* (hub), *← Back* | the app frame's ← (back order below) | the frame's |
+| the title (`.doc-title`, read only) | **kept and made a button**: tap → *Title and languages* sheet | the only place a device names the document (no header typed by a person who does not know it) |
+| ↺ ↻ (*History*) | ↺ **in the insert row** (question 1), ↻ in its *More* | Android's keyboards have no undo, and the editor's own history (`pushHistory`, 828) is what undoes an insert |
+| *⇤ RTL editor* (`setEditorDir`, 668; remembered per document in the browser) | **moved**: *⇄ Written right to left* in the ⋯ sheet, remembered per document in prefs or the draft, not `localStorage` | changed once per document; the prototype showed `unicode-bidi: plaintext` per line (3C's rule 3.10 for fields) garbles a source line that mixes Persian and markup (`{tl}[کتاب]`): the source keeps the computer's one direction for the whole text |
+| *ZWNJ*, *→*, *✗*, *✅*, *«»*, *=*, *note*, *link*, *colour* + ▾ palette, *tl*, *kana* (Japanese only), *block* (`{la}`), *math* (`{math}`), *⏎* | **moved** into the insert row above the keyboard (the owner's pick, question 1) and its *More* sheet; *colour* opens a sheet of the five colours, *No colour* and the custom colour; *note* a dialog for the note's text | the inserts belong where the caret is (rule 3.9); fifteen buttons do not fit a row |
+| *Image* (upload, several, HEIC as JPEG), *Images…* (browse, re-insert, delete) | **moved**: *＋* → *A picture*: *Take a photo*, *Choose a picture*, *Pictogram…*; *Already in this document → Its pictures…* | 3C's slot words; a path is never typed on a device |
+| *Pictograms…* | kept, the ARASAAC picker in a big sheet (as 3C) | |
+| *Audio* (upload), *Recordings…* (play, re-insert, delete, add clips cut from books and videos) | **moved**: *＋* → *A recording*: *● Record with the microphone* (`Devkit.record`), *Choose a recording file*; *Its recordings…* keeps re-insert and delete; **the clip tray's clips stay** (they are files the device holds) | the owner's microphone decision |
+| *Video* (a YouTube embed) | kept, *＋* → *A YouTube video…* (an address field) | it is a line of text; playing it needs the network, as the reader already says |
+| *Doc link…* | kept, *＋* → *To another document…* (the library as a list) | pure page and server work |
+| *✎ Text* (the `tl` text box, `openTlOverlay`, 1297) | kept, from the ✎ on a preview block and the insert row's *More* | a Persian paragraph is easier to write in a box in its own direction |
+| *LaTeX drawing* (`openLatexOverlay`) | **question 3**: the brief says not offered, 3C's decision 6 offers it in the form | |
+| *∑ Maths* (`openMathOverlay`, 1395) | **question 4** (3C offers it in the form's bar) | |
+| *Exercises ▾*: *Add exercise…*, *Generate with LLM…*, *Load from a deck…* | kept, *＋* → *An exercise*: the three | the brief |
+| *Save* (⌘S), *Save & view* | *Save* kept, the bar's primary button, low on the right; *Save and read it* in ⋯ | |
+| *Stop server* | gone | the app's |
+| ◐, ⚙ (the gear, `gear.js`) | the frame's own ◐ ⚙ ? | as every page |
+| the *preview in its own tab* bar (`#editor-livebar`), *Own tab ↗* (`#pv-own-tab`), the double-click that lands on the text (`live.js` 288, `editor.js` 768), `BroadcastChannel` | **gone** (the brief: never the live-preview tab, one window only); the double-click's job is done by the ✎ on a preview block | |
+| *Live preview* head, `#pv-status` | kept: the status in the preview's head (render errors said there) | |
+| the panes side by side (`.split`), the panes' alignment (`alignPanes` 483, `syncFrom` 572: the source's line height fitted to the preview's blocks by `data-src-line`, then piecewise-mapped scrolling) | kept **on a tablet sideways** (and upright, question 2), the same alignment code; **one at a time** on a phone | 2A |
+| **✎ on a hovered drawing** (`bindLatexPencil`, `mouseover` at **1477**) and **on a hovered `tl` block** (`bindTlEditCloud`, `mouseover` at **1528**) | **moved to a tap**: a tap on any block of the preview marks it and shows a 48 px ✎ at its corner (question 5) | nothing may hide behind hover (3.1). Verified: the two hover handlers are where the brief says (no formula has a ✎ today: `openMathOverlay`, `exform.js` 1985, is reached from the bar only) |
+| **the word cloud on a hovered target-language run** (`bindWordCloud(sheet, …)`, `editor.js` 1605; `app.js` 2072: the run's lookup, and its transliteration and kana written back into the text) | **moved to a tap on the run**, the cloud as the mobile reader's bottom sheet with the same two fields | the third hover of the preview, missing from the brief |
+| an exercise's *✎ Edit* in the preview (`bindExercises(sheet, {onEdit: editExerciseAt})`, 422) | kept: the block's ✎ offers *Edit the exercise…* → 3C's form | |
+| a click on a figure (image knobs, `bindImageLayout`, `app.js` 2433), on a player's ⚙ (layout, clip), on a `{la}` block (`bindLaLayout`, 2623) | **not offered** (the brief): a tap on those blocks gives the ✎, whose sheet has *Go to its text*; a layout already written is kept and drawn | a panel of sliders over a phone's preview is the computer's |
+| paste of an image (`clipboardFigure`, 1712), drop of files (1948, 1962) | **gone** (the brief: no paste or drop of images, no drag); pasting text stays | |
+| the rename dialog on a name in use (`askNames`, `app.js` 283, on a 409 from the save) | kept, as a kit dialog (`Devkit.dialog`, one field, *Save under this name*) | |
+| `beforeunload`'s "leave the page?" (985) | **gone**, replaced by the draft on the server (question 6) | a WebView has no such dialog |
+| the lease (`lib/syncpage.js`: `ParsehLease.hold` on `data-sync-unit`, renewed each minute, let go on `pagehide`; a sync question shown on the page) | **kept**, unchanged: the page holds its unit's lease while open; the sync question is a kit dialog | the device syncs like any Parseh (decision) |
+| Ctrl+S, Ctrl+Z, Ctrl+Shift+Z, Tab in the source | kept for a hardware keyboard (decision 6) | |
+| the computer's *Generate with LLM* dialog's **Anki decks** box (`exercisePrompt`, 305: vocabulary from the person's Anki decks) | **gone** (no Anki on the device) | the owner's decision |
+
+Nothing is lost silently: every row is kept, moved, or gone with its reason.
+
+### Its address, and where it is reached from
+
+**The address is the computer's: `/studio/doc/<id>/edit`**, added to `lib/appframe.py`'s `PAGES` (and its twins,
+`lib/appbridge.js` and `lib/parseh.js`'s `MOBILE_PAGES`), with the app mode drawing the device layout (as the deck
+page does: `templates/edit.html`'s loader asks for an `appedit.js` / `.css` only when `<html data-app>` is set). A
+note in a seam keeps its own address, `<book>/notes/doc/<id>/edit` and `/youtube/v/<id>/notes/doc/<id>/edit`, added
+the same way. `/studio/new` (an unsaved document) is **not** a device address: on a device a document is made first
+(3B's *Write it yourself* sheet asks the title and the two languages and creates it through `POST /studio/api/docs`),
+then this page opens on it, so a draft always has a document id to belong to.
+
+* **3B's *Write it yourself*** lands here, on the text, the caret on the first empty line under the header (3B's
+  decision 7), instead of on the document page as built.
+* **The document page on the device** (`/studio/doc/<id>`) gets an **✎ Edit** in its mobile bar, and its ⋯ sheet
+  (`Devkit.docMore`) gains *Edit*; the editor opens at the words that were at the top of the reading page.
+* **A half-written card** on the document page and on the documents shelf: "Changes not saved yet · kept 3 minutes
+  ago", *Continue*, *Save them*, *Throw them away* (3B's `Devkit.halfway`, question 6).
+* **A note in a seam** — see below.
+
+### The layout in the five forms
+
+From top to bottom: **the bar** (←, the title as a button, the *Preview / Text* switch where one pane shows at a time,
+**＋**, **⋯**, **Save**); a one-line state under it ("Not saved yet · kept on this device as you type", "Saved");
+**the panes** (the text, a plain `<textarea>` in the computer's monospace, the preview drawn by the server 400 ms
+after the last key); **the insert row** above the keyboard while the text has the focus.
+
+| | the text and the preview | keyboard down | keyboard up |
+|---|---|---|---|
+| **phone upright** (390 × 844) | one at a time: *Preview* in the bar swaps them, the same words in view (the first block on the screen, by its source line) | the bar, the text, nothing else | the bar, the text, the insert row; the switch hides (`edit-05`): the caret kept above the row |
+| **phone sideways** (844 × 390) | one at a time, as upright | the bar folds while scrolling down (`data-dk-fold`) | **the text and the insert row only** (2A): the bar and the state line gone, about 100 px of text above the row (launcher) |
+| **tablet upright** (800 × 1280) | **question 2**: side by side, 400 px each (recommended), the scroll kept together | | side by side, unchanged (858 px high) |
+| **split screen** (600 × 900) | one at a time, as a phone (under 760 px side by side is too narrow for either) | | as a phone |
+| **tablet sideways** (1280 × 800) | **side by side**, the divider moved by its two 48 px buttons (`Devkit.panes`), **the scroll kept together** | | side by side, unchanged (440 px high) |
+
+**The scroll kept together** is the computer editor's own pane alignment (`editor.js` 433–590: every top-level
+block of the preview carries `data-src-line`; the source's line positions are measured in a mirror of the
+textarea; scrolling either side maps through those anchors piecewise, aligned at 35 % of the height), reused as it is.
+The prototype does the same with a mirror of its own (`proto.js`, `align`), and it holds on a real document
+(`scroll-01-…-tablet-sideways`). **The live preview's anchor by a block's words** (`live.js` 172, `topAnchor` and
+`restore`: the block found again by its first 80 characters, then the nearest line) is what keeps the place on a
+**switch** between the two on a phone, on a turn and after a preview is redrawn; it moves into the kit's
+`Devkit.anchor` (which already finds a block by its words) with `data-src-line` as its blocks.
+
+**Sheets**: bottom sheets on a phone upright, side sheets full height on a phone sideways, side sheets on a tablet
+(the kit's); the big sheet (3C) for the exercise form, the pictograms, the LaTeX drawing and the LLM's exercises.
+
+### The ✎ on a preview block, by tap
+
+A tap on a block of the preview (a paragraph, a heading, a list, a drawing, an exercise, a figure) **marks it** (an
+outline) and puts a **48 px ✎** at its top corner; a tap elsewhere or a scroll takes it away. What inside a block
+acts on a tap already (a link, a ▶, a flashcard's turn, a footnote's mark, a choice of an exercise) keeps its tap and
+gives no ✎; **a tap on a target-language run opens its word cloud** (its lookup, its transliteration and kana,
+as the computer's hover does) and also marks its block. A tap on the ✎ opens a small sheet named for the block (*This paragraph*, *This drawing*, *This
+exercise*) with:
+
+* **Go to its text** (primary): the text shown (on a phone), the caret at the block's first line, that line at a
+  third of the height; the keyboard comes up because the field has the focus.
+* **Edit in the text box…** on a `[…]{tl}` block (the `tl` box, its own direction and face).
+* **Edit the exercise…** on an exercise (3C's form on that block, as `editExerciseAt` does).
+* **Edit the drawing…** on a `::::latex` drawing (question 3) and **Edit the formula…** on a `[…]{math}` or `:::math`
+  one (question 4; new: the computer has no ✎ on a formula).
+
+On a tablet sideways the ✎ is the same; *Go to its text* puts the caret in the left pane and the scroll follows.
+
+### The insert row
+
+`Devkit.keybar([textarea], …)` while the text has the focus, on the keyboard's edge; **the selection and the focus
+kept across a tap** (the kit stops `pointerdown`; proved in the prototype: a word selected in a Persian line and *tl*
+tapped gave `[کتاب]{tl}`, on every form). **Six 48 px buttons and *⋯ More***, which fit 390 px with the kit's gaps
+(the prototype's first row of seven with words — *● Colour*, *Note* — ran off the screen and took *More* with it;
+the row scrolls sideways in the kit, so nothing said it was cut):
+
+* **Proposed row (question 1):** **↺** undo · **[tl]** · **●** colour (a sheet of the colours) · **[^]** a footnote ·
+  **ZWNJ** (only where the prose or the target is Persian, else **«»**) · **⋯ More**.
+* **More** (a sheet, the kit's): ↻ redo, *Link*, «», =, →, ✗, ✅, ⏎, *[la]* block, *[math]*, *kana* (Japanese
+  documents), **B**old, then *Picture…*, *Record…*, *Pictogram…*, *Exercise…* (the same as ＋, so a phone sideways
+  with the bar gone reaches them), *Edit in the text box…*, *∑ Maths…* and *LaTeX drawing…* (questions 3, 4).
+* Nothing fires while an IME composes (`Devkit.composing`); a Japanese document's row trades ZWNJ for *kana*.
+
+### Media at the cursor
+
+**＋** (the bar) and *More* (the row) open **Add at the cursor**, a sheet in groups: *A picture* (*Take a photo*,
+*Choose a picture*, *Pictogram…*), *A recording* (*● Record with the microphone*, *Choose a recording file*), *An
+exercise* (*Add an exercise…*, *Generate with an LLM…*, *Load from a deck…*), *A link* (*To another document…*, *A
+YouTube video…*), *Already in this document* (*Its pictures…*, *Its recordings…*, with the clip tray's clips). A
+picture goes through `Devkit.pickFile('image/*', {capture})` and the document's door as today (`POST
+/api/docs/<id>/images?name=`, HEIC to JPEG); a recording through `Devkit.record` and `POST /api/docs/<id>/audio`
+(kept as the device records it, as 3C); a pictogram through the ARASAAC picker with its credit
+(`ensureArasaacCredit`). Each is inserted at the caret kept from before the sheet opened (the line the computer
+writes: `![](images/…)`, the audio figure, the pictogram's figure). A large picture uploading when the app goes away:
+`Devkit.upload`'s line, as 3B.
+
+### Exercises in a document
+
+* ***Add an exercise…***: 3C's type picker and form in the big sheet, **as built**, with *Insert* as its primary
+  (the form's document mode, `openExerciseForm`'s insert path); the block is written at the caret.
+* ***Generate with an LLM…***: a big sheet in three parts — *what to ask for* (the exercise types as tiles, the
+  page itself always in it; the Anki box gone), ***Copy the prompt*** and ***Share to an app…*** (3B decision 5),
+  and ***Its answer***: a big field with *Paste*, and *Put them at the cursor* (the answer checked by the server's
+  parser first; a refused answer shown with *Copy what was wrong*, 3B decision 8). Today the computer only copies the
+  prompt and the person pastes the answer into the source; on a device the paste step is part of the sheet. **The
+  round trip is one draft**: leaving for the chatbot app and coming back finds the sheet at its part, the answer
+  field as it was.
+* ***Load from a deck…***: the decks of the document's language, then an exercise; copied in with its media as
+  today (`loadFromDeck`, 207).
+* *+ Deck* and *Add all exercises* stay the document page's (3B).
+
+### The draft, save, the name, the lease
+
+* **The draft on the server as typed**: `Devkit.draft('editor:<doc id>', textarea)` — the text and the selection,
+  600 ms after the last key, at once on hidden; plus the pane shown and the scroll, and an open LLM sheet's part.
+  Restored on load ("Your changes not yet saved are back", proved after a reload in every form, `doc-04-…`), on a
+  resume, after a kill. Cleared on *Save* and *Throw away*. The computer's in-page history (↺ ↻) is not in the draft:
+  after a kill, undo starts from the restored text.
+* **Save**: `PUT /api/docs/<id>` as today (`save`, 915, with `since` and the names mark); the state line says
+  "Saved". A name in use (409) → the kit dialog, one field, *Save under this name*; the computer's two-sided form
+  (rename the other one) is offered only when the other is also being saved, which never happens on the device.
+  A saved document syncs as today.
+* **The name**: *Title and languages* (the title button, or ⋯): *Title*, *Written in*, *About* — written into the
+  header lines of the text (`title:`, `lang:`, `target:`) and seen there too; a new title renames the document at
+  the next save, every link following (store.save). The header stays in the text (question 7).
+* **The lease**: held while the page is open, as today; let go on `pagehide`. A sync that touched the document
+  while the app was killed: on reopening, the draft is kept and the page says "This document was changed on
+  <partner>: your changes are kept" with *Look at theirs* (3C's open item, the same words).
+
+### Notes in a book's or a video's seams
+
+They **are** studio documents under the book's or the video's notes mount, and the same editor edits them (the brief).
+On the device today the mobile pages hide both ways in: the seam's **+** (`.gap .plus`) and the note viewer's
+**✎** (`#ntedit`) (`lib/mobile.css` 451–461, 775–785). In the app mode **both come back** (3E brings the rest of the
+player's and the reader's editing):
+
+* a tap on a seam's **+** makes the note (as on a computer) and opens this editor on it; the note viewer's **✎**
+  opens it on an existing note;
+* **the editor opens as a page of its own** at the note's `/notes/doc/<id>/edit` (question 8), full screen, not
+  inside the note viewer's frame; ← returns to the reader or the player at the same seam (its position is kept
+  already), which reloads the note (`ntShut` → `loadNotes`).
+* A note's editor offers the same row and ＋ except *An exercise* (a note never had decks: `NOTES_SOURCE` with no
+  deck routes) — as on a computer, where `decks_here` decides.
+
+### Not offered
+
+* **The live-preview tab** (`BroadcastChannel`, `live.js`): one window only.
+* **The layout panels**: the image knobs, a player's ⚙ (layout and clip window), the `{la}` block's panel. What is
+  written is kept and drawn; a person who wants a width types it in the source.
+* **Paste or drop of a picture**, any drag.
+* **The math editor and the LaTeX drawing sheet**: questions 3 and 4 (the brief says not; 3C offers both in the form).
+* **`/studio/new`** (an unsaved document): a document is made first (above).
+* **Stop server**, the *Own tab ↗*, `beforeunload`.
+
+### The keyboard, back, the background
+
+* **The keyboard.** The text and the row above it on every form; on a phone sideways nothing else. **The caret kept
+  above the row**: the textarea scrolls its own lines so the caret's line stays above the row (measured in the
+  prototype on every form: going to a block's text, typing, wrapping, and the end of the text). Enter is a new line,
+  never an action. A hardware keyboard: Ctrl+S saves, Ctrl+Z / Ctrl+Shift+Z undo and redo, Escape is back,
+  Ctrl+Enter *Save and read it*; the insert row stays off while no on-screen keyboard is up, and ＋ and ⋯ are in the
+  bar (decision 6).
+* **Back, in order:** an open small sheet (the colours, the note's dialog, a block's ✎ sheet, the recorder, More) →
+  a big sheet (the exercise form keeps its own draft, 3C decision 4; the LLM's sheet keeps its part) → the ✎ mark on
+  a block → **the preview back to the text on a phone** (the text is the editor's home) → leaving the editor (the
+  draft kept, question 6) → the document page, the shelf, or the reader / player at its seam.
+* **The background.** Mid-typing: the draft is saved on hidden; a resume finds the text, the selection and the scroll;
+  a kill reopens the editor as it was (the app reopens the last page; the half-written card on the document page
+  catches the rest). Mid-recording or mid-upload: as 3C. The lease lapses after two minutes away and is taken again on
+  the resume (`lib/syncpage.js` already re-opens it).
+
+### What the kit must add
+
+Found while building the prototype (`proto-3d/` does each by hand):
+
+1. **`Devkit.panes` with its switch placed elsewhere** (`{tabs: false}` and `show()` from the page's own bar
+   button): the kit's tab row costs 56 px a phone sideways does not have.
+2. **`keepInView` for a textarea's own lines**: today it scrolls a sheet's body or the window; a long textarea
+   scrolls itself, and the caret's line must stay above the row (`proto.js`, `caretInView`, a mirror of the text).
+3. **`keybar` that never pushes *More* off the screen**: the row scrolls sideways silently; *More* should stay pinned
+   at the end and the row hold only what fits (the prototype pins it with `position: sticky`).
+4. **`Devkit.anchor` keyed by `data-src-line`** for a textarea and a preview at once (the switch's same-words, a
+   turn, a redraw), sharing `live.js`'s rule (the block's first 80 characters, then the nearest line).
+5. **A tap-to-mark on rendered blocks** (`Devkit.blockTap(container, {skip, onPick})`): the 48 px ✎ at a block's
+   corner, kept clear of what inside the block takes a tap; 3E's chunk editing wants the same.
+6. **A sheet opened from the row while the keyboard is up** (*More*, the colours): the keyboard stays up (the row
+   keeps the focus in the field, by design), so on a phone sideways the side sheet gets the ~150 px left and shows
+   one row of its buttons (`edit-07-more-inserts-phone-sideways`). On `short` with the keyboard up, *More* should
+   **replace the row by a second scrolling row** (the 2A rule: one row of inserts, nothing else), and a sheet that
+   needs room (the colours with their names, the note's field) takes the keyboard down first.
+7. **`ParsehLease` re-taken on a resume** said in the kit's words when it fails (today `syncpage.js` speaks the
+   computer's).
+
+### What the prototype showed
+
+109 screenshots of the device, by touch, in the five forms, and 5 of today's editor on a computer
+(`design-3d/index.html`):
+
+* **No tap target under 48 px and no sideways scroll on any prototype screen.** The ten screens flagged are today's
+  real pages on the device: the "Not on this device" page's 24 px brand link and the document page's 42 px *Aa*.
+* **The caret above the row, measured on every form** in four places (a block's text reached by its ✎, typing, a
+  selection wrapped, the end of the text): kept everywhere, **after one fix**: at first the end of the text sat
+  17 px under the row on every form, because the textarea runs under the row and cannot scroll its last line clear
+  of it. The text's bottom padding grows by the row's height while the row is up (`--dk-keybar-h`).
+* **The selection survives the tap**: a word selected in an unmarked Persian line and *[tl]* tapped gave
+  `[کتاب]{tl}` on every form, the keyboard still up.
+* **The row of seven with words did not fit 390 px** and the kit let it scroll, carrying *More* out of sight: six
+  short labels and a pinned *⋯* fit every form (kit item 3).
+* **Per-line `unicode-bidi: plaintext` in the source garbles markup** in a Persian line (`{tl}[کتاب]` drawn
+  backwards): the source keeps one direction for the whole text, as on a computer.
+* **On a phone sideways with the keyboard up**, the text and the row are all there is (~100 px of text above the row
+  in the launcher's 390 px with 60 % keyboard); *More* opened as a side sheet squeezed into that height (kit item 6).
+* **The scroll kept together** holds on a real document side by side: the drawing's frame, the exercise and the
+  footnote line up across the panes on a tablet sideways and upright (`scroll-01-*`).
+* **The draft** came back after a reload in every form ("Your changes not yet saved are back").
+* **Today on a computer at a phone's width**, the editor's bar wraps into seven rows and takes the top third of the
+  screen (`today-05-editor-phone-width`), part one's finding for this page.
+* The server's LaTeX frame in the preview says "which this computer does not have" on the device (3C's finding,
+  `Devkit.words` in the app mode), and `{math}` stays as its LaTeX in the prototype only because it does not load
+  MathJax.
+
+### Still open
+
+* The **source font** on a device: the computer's monospace is narrow for Persian; the `tl` box is the comfortable
+  way to write a long Persian passage. Whether the source switches to the prose language's face when it is right to
+  left (the computer does: `rtlFace`, 634) is kept as is.
+* **Spell-checking and the keyboard's suggestions** in the source: off today (`spellcheck=false`); Android's
+  keyboard still suggests and auto-corrects markup (`]{tl}` → `] {tl}`). `autocorrect="off"` and
+  `autocapitalize="off"` on the textarea; the WebView honours them per keyboard.
+* **A document of 2 MB** (a book-length note): the draft is capped at 2 MB (section 6); a longer text is saved
+  directly without a draft, and the page says so.
+* The undo history across a kill (not in the draft).
+* How a **Japanese IME** behaves with the row's wrap while a phrase is being converted (no wrap fires mid-composition
+  by the kit's rule; the converted text is wrapped on the next tap).
+
+### Questions for the owner
+
+1. **The insert row.** Which six go in the row (the rest in *⋯ More*)? (a) **↺ undo · [tl] · ● colour · [^] note ·
+   ZWNJ (Persian documents; «» otherwise) · ⋯ More**. (b) As (a) with **＋ media** in place of ↺ (undo in More).
+   (c) As (a) with **link** in place of the footnote. (d) Your own six from the computer's bar. **I recommend (a):**
+   [tl], the colour and ZWNJ are what the computer's bar is used for in a Persian lesson; undo has no other home on
+   an Android keyboard; the footnote is the dialect's one insert that needs two places in the text.
+2. **The tablet upright (800 × 1280).** (a) **Side by side**, 400 px each, the scroll kept together, as on a tablet
+   sideways (one pane at a time on the split, under 760 px). (b) **Stacked**: the preview above the text, a third of
+   the height, folding to its title while typing (3C's decision 3 for the form). (c) One at a time with the switch,
+   as on a phone. **I recommend (a):** the preview at 400 px is the width a phone reads it at, so it is a true
+   picture; the scroll kept together only works side by side; with the keyboard up 858 px are left, room for both.
+   (b) folds the preview away exactly while typing; (c) wastes the screen.
+3. **The LaTeX drawing sheet: one rule for the form and the editor.** 3C decided (decision 6) the sheet **is**
+   offered in the exercise form (source and theme written, drawn by a partner or shown as a frame); the brief says
+   the editor does **not** offer it. (a) **Offered in both**: in the row's *More* and from a drawing's ✎ in the
+   preview. (b) Offered in **neither** (3C's decision 6 reversed): a drawing is typed in the source as text. (c) As
+   the brief: the form yes, the editor no. **I recommend (a):** the sheet is built and works over the big sheet
+   (3C), the frame says plainly that it is not drawn yet, and one rule is easier to say than two.
+4. **The math editor (∑) in the editor.** The brief offers it "if it fits"; 3C offers it in the form's row. (a)
+   **Offered**, in *More* and from a formula's ✎ (the sheet as 3C shows it: the LaTeX field, MathJax's picture under
+   it). (b) Not offered: `[…]{math}` and `:::math` typed in the source still render. **I recommend (a):** it fits a
+   side sheet on every form (`add-07-maths-*`), MathJax is in the page, and 3C already offers the same sheet.
+5. **The ✎ on a preview block.** (a) **A tap on a block** marks it and shows a 48 px ✎ at its corner; what inside
+   the block already takes a tap keeps it, and a tap on a target-language word opens its cloud as well. (b) A **long press** on a block opens its sheet at once (no ✎). (c) An
+   *Edit marks* switch in the preview that puts a ✎ on every block. **I recommend (a):** a tap is what a finger
+   tries first, the ✎ says what will happen, nothing is hidden behind a hold, and it leaves taps on links, ▶ and
+   cards alone.
+6. **Leaving the editor with unsaved changes.** (a) **Back closes at once and keeps the draft**; the document page
+   (and the shelf) show "Changes not saved yet" with *Continue*, *Save them*, *Throw them away* (as 3C's decision 4
+   and 3B's decision 1). (b) Ask first: *Save* / *Keep for later* / *Throw away*. (c) Save automatically on leaving.
+   **I recommend (a):** leaving for the chatbot app is the normal way of working, the draft on the server is not lost
+   work, and it is the rule every other device surface follows. (c) would put half-written text into a synced
+   document.
+7. **The header lines in the text.** (a) **Kept in the text**, and *Title and languages* (the title button, ⋯)
+   writes them for a person who does not know the syntax. (b) **Hidden** on a device: the text starts under the
+   header, the sheet is the only way to change it. **I recommend (a):** what is written is what is saved, the
+   preview's lines stay those of the text, and the sheet is there for those who never type a header; 3B already
+   asks them in its sheet before the first screen.
+8. **Where a note in a seam is edited.** (a) **A page of its own**, full screen, ← back to the reader or player at
+   the same seam. (b) Inside the note viewer's frame over the reader or the player (as a computer does today,
+   `ntShow(id, …, 'edit')`). **I recommend (a):** a frame inside a frame has no room for the keyboard and the row on
+   a phone, its back order is the frame's, and the reader already keeps its place.
