@@ -1728,7 +1728,7 @@ def can_remove(owner):
     for r in rows:
         got = {p: at for p, at in agreed(r["unit"], r["hash"])}
         any_agreed = any_agreed or bool(agreed(r["unit"]))
-        holders = got if holders is None else {p: min(at, holders[p]) for p in holders if p in got}
+        holders = got if holders is None else {p: min(got[p], holders[p]) for p in holders if p in got}
     if holders:
         size = 0
         for r in rows:

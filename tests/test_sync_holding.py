@@ -343,6 +343,20 @@ class Holding(_Base):
         self.assertNotIn(b"edited", self.C.read("youtube/videos/en/v1/annotations.json"))
         self.assertEqual(got["sent"]["theirs"]["failed"], {}, "nothing failed on the computer")
 
+    def test_05b_remove_a_thing_of_many_units(self):
+        """fix A: a deck (its items), a book with notes -- an owner of several rows -- is weighed whole; can_remove
+        used to fail with a NameError at its second row."""
+        real = (X._owner_rows, X.agreed)
+        rows = [{"unit": "deck:english/d", "hash": "h1"}, {"unit": "item:english/d/1", "hash": "h2"}]
+        X._owner_rows = lambda owner: rows
+        X.agreed = lambda uid, hsh=None: [(self.C.id, 100.0 if uid.startswith("deck") else 50.0)]
+        try:
+            got = self.on(self.D, X.can_remove, "deck:english/d")
+        finally:
+            X._owner_rows, X.agreed = real
+        self.assertTrue(got["ok"], got)
+        self.assertEqual([(p["id"], p["at"]) for p in got["partners"]], [(self.C.id, 50.0)], "as of its oldest unit")
+
     # ---------------------------------------------------------------- 18: a job's input taken by content
     def test_18_job_input_taken_by_content(self):
         import syncjobs as J
