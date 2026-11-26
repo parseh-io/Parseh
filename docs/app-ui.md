@@ -2805,6 +2805,23 @@ Phone: one column, the section on the whole screen. Tablet: the section beside t
    is worth one line, as a job's end is.
 
 
+### Decided with the owner (2026-11-26)
+
+All eight were put to the owner with the recommendation above; he took every recommendation. They are rules now.
+
+1. **An "on <partner>" card** says both sizes in one line: *6 MB, 24 recordings 212 MB*.
+2. **A streamed film whose partner comes back**: the cover says *<partner> is back* with *▶ Go on from 0:12*; nothing
+   plays by itself.
+3. **Streaming on mobile data** is allowed; the chip says *on mobile data, about 300 MB an hour* the first time in a
+   film (needs the bridge's network kind).
+4. **The recordings sheet on a tablet** is the kit's side sheet (400–480 px), rows four fifths of it, the strip at its
+   right.
+5. **The narration reaching a recording not here** stops after the last one here, and a bar offers *Fetch and go on*.
+6. **Remove from this device** is offered on the shelves too: hold → select → *Remove from this device*, one dialog
+   for all; and on a thing's own page and in Settings.
+7. **Settings' kinds** each open their things biggest first, with *Free* and *Remove* on each.
+8. **A fetch's end** is notified only when the fetch ran while the app was in the background.
+
 ---
 ## The jobs a device sends (4B)
 
@@ -3159,5 +3176,26 @@ today's pages beneath (see "Found on the way").
    row first, with its button. (b) As (a), and a browser notification on the computer (asked once). (c) Only
    Settings → Devices lists it. *I recommend (a):* the pill is on every page the person opens there; Parseh's
    computer pages have never sent a notification, and a review is not urgent.
+
+### Decided with the owner (2026-11-26)
+
+All eight were put to the owner with the recommendation above. He took seven; on question 7 he chose the other
+answer. They are rules now.
+
+1. **The review choice** already marked is the last one chosen; *Receive it as it is* the very first time.
+2. **The notification** is posted by the app itself, after every background sync and while open, from the list the
+   server keeps; none while the job's own page is in front.
+3. **A notification's tap** lands on the thing's own page with the result in view (the add flow at its transcript
+   step, filled; the book or the document with its PDF sheet open).
+4. **A YouTube video the computer cannot record by itself** is sent anyway; the sheet says in amber that somebody at
+   the computer must tap *Record it now*.
+5. **The *send* switch is removed from the device**: a paired computer is enough for the job buttons.
+6. **While a transcript is being made**, the add flow waits at the transcript step; the shelf's half-way card carries
+   the job, and the flow goes on when it is back.
+7. **The Whisper model and exact word times** (the owner's choice): the send sheet has a *More* fold with the
+   computer's Whisper models and the exact-word-times switch, as the computer reports them; folded, the computer's
+   own choice is marked (its best model for the language, exact times where it has the aligner).
+8. **A computer waiting on a person**: Activity's pill turns amber, "Waiting for you", and the hub lists the row
+   first, with its button.
 
 <!-- end a0.7.1, lane 4B (design) -->
