@@ -410,8 +410,10 @@ async function trip() {
     await caretAt(-1); await dev.keyboard(true); await sleep(500);
     await tap('.dk-keybar:not([hidden]) [data-dk=more]');
     await waitFor(() => document.querySelector('.dk-keymore.dk-in'));
-    await tap(`.dk-keymore.dk-in [data-dk-key=${key}]`);
+    await tap(`.dk-keymore.dk-in [data-dk-key=${key}]`, {scroll: true});
     const open = await waitFor(s2 => !!document.querySelector(s2), sel, 8000, name).catch(() => false);
+    if (!open && Deno.env.get('ED_DEBUG')) console.log('DEBUG', await p.evaluate(() => JSON.stringify({ins: [...document.querySelectorAll('.dk-in')].map(x => x.className),
+      modal: document.querySelector('#modal-root').innerHTML.slice(0, 200), ovs: [...document.querySelectorAll('[class*=overlay]')].map(x => x.className), toast: (document.querySelector('#toast') || {}).textContent})));
     await dev.keyboard(false); await sleep(300);
     check('More → ' + name + ' opens', !!open);
     await shot(`phone--17-${key}`, name);
@@ -434,11 +436,11 @@ async function trip() {
   await waitFor(() => document.querySelector('.ae-llmsheet.dk-in #ae-llm-answer'));
   await shot('phone--19-llm', 'Exercises by an LLM: the prompt copied, the answer pasted');
   await p.evaluate(() => { const a = document.querySelector('#ae-llm-answer'); a.value = 'Here are no exercises at all.'; a.dispatchEvent(new Event('input')); });
-  await tap('.ae-llmsheet.dk-in .dk-primary'); await sleep(1200);
+  await tap('.ae-llmsheet.dk-in .dk-sheet-foot .dk-primary'); await sleep(1200);
   check('a chatbot answer with no exercise is refused, with Copy what was wrong', await p.evaluate(() => !document.querySelector('#ae-llm-wrong').hidden &&
     /Copy what was wrong/.test(document.querySelector('#ae-llm-wrong').textContent)));
   await p.evaluate(() => { const a = document.querySelector('#ae-llm-answer'); a.value = ':::exercise single-choice\nprompt: A bookshop sells books.\n- [x] yes\n- [ ] no\n:::'; a.dispatchEvent(new Event('input')); });
-  await tap('.ae-llmsheet.dk-in .dk-primary'); await sleep(1500);
+  await tap('.ae-llmsheet.dk-in .dk-sheet-foot .dk-primary'); await sleep(1500);
   check('the chatbot\'s exercises go in at the cursor', await p.evaluate(() => /A bookshop sells books\./.test(document.querySelector('#src').value)));
   await dropDrafts();
 }
@@ -582,7 +584,7 @@ async function broken() {
     ['More scrolled off the row (the kit pinned nothing)', u => /devkit\.css/.test(u), t => t.replace(/\.dk-keybar \[data-dk=more\]\{position:sticky;right:0;margin-left:0\}/, '.dk-keybar [data-dk=more]{position:static;margin-left:24px}').replace('.dk-keybar{overflow-x:hidden}', '.dk-keybar{overflow-x:auto}').replace(/\.dk-keybar-row\{display:flex;gap:var\(--dk-gap\);align-items:center;flex:1 1 auto;/, '.dk-keybar-row{display:flex;gap:40px;align-items:center;flex:none;'),
      async () => { await caretAt(-1); await dev.keyboard(true); await sleep(600);
        return p.evaluate(() => { const m = document.querySelector('.dk-keybar:not([hidden]) [data-dk=more]'); const r = m.getBoundingClientRect(); return r.right <= innerWidth + 0.5 && r.left >= 0; }); }],
-    ['the caret not kept above the row (a textarea\'s own lines not scrolled)', u => /devkit\.js/.test(u), t => t.replace('caretInView(f, barH);\n      return;', 'return;'),
+    ['the caret not kept above the row (a textarea\'s own lines not scrolled)', u => /devkit\.js/.test(u), t => t.replace("if (f.tagName === 'TEXTAREA' && f.scrollHeight > f.clientHeight + 1 && !scrollerOf(f)) {", 'if (false) {'),
      async () => { await caretAt(-1); await dev.keyboard(true); await sleep(600);
        await p.evaluate(() => { document.querySelector('#src').scrollTop = 0; }); await p.keyboard.insertText('x'); await sleep(300); return caretOk(await caret()); }],
     ['the draft not kept as typed', u => /appedit\.js/.test(u), t => t.split('else draft.save();').join('else {}'),

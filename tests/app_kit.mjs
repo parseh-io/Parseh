@@ -837,14 +837,14 @@ try {
     await hooks();
     await broken();
   }
+  // 3D, before 3C's broken kit (which leaves the page closed) (KIT_3D=only: these alone)
+  if (!only || Deno.env.get('KIT_3D')) for (const form of Object.keys(FORMS)) await additions3d(form);
   // 3C (KIT_3C=only: these alone)
   if ((!only || Deno.env.get('KIT_3C')) && !only3d) {
     for (const form of Object.keys(FORMS)) await additions(form);
     await recorder();
     await broken3c();
   }
-  // 3D (KIT_3D=only: these alone)
-  if (!only || Deno.env.get('KIT_3D')) for (const form of Object.keys(FORMS)) await additions3d(form);
   if (Deno.env.get('KIT_SHOTS')) await shots(Deno.env.get('KIT_SHOTS'));
 } catch (e) {
   check('the suite ran to its end', false, e.stack || e.message);
