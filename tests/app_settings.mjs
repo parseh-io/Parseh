@@ -193,16 +193,22 @@ async function pairing() {
   check('the device is named by the app ("Launcher phone"), here and on the computer it paired with',
         (me.this || {}).name === 'Launcher phone' && seen.includes('Launcher phone'),
         JSON.stringify({me: (me.this || {}).name, seen}));
-  // the section is redrawn when the first sync after pairing ends: wait for it rather than catch it half drawn
-  const bg = await waitFor(dev.page, () => !!document.querySelector('[data-background] input[value="hourly-wifi"]'), null, 20000);
-  check('Syncing in the background is drawn once a computer is paired (the bridge offers it)', bg);
+  // the section is redrawn as the first sync after pairing goes on (its overview waits for the exchange while the
+  // seeded shelf is sent): wait for it rather than catch it half drawn
+  const bg = await waitFor(dev.page, () => !!document.querySelector('[data-background] input[value="hourly-wifi"]'), null, 90000);
+  check('Syncing in the background is drawn once a computer is paired (the bridge offers it)', bg,
+        await dev.page.evaluate(() => (document.querySelector('#as-devices .as-said') || {}).textContent + ' | partners drawn: ' +
+                                      document.querySelectorAll('[data-partner]').length));
 }
 
 /* ================================================================ a sync question, as on Settings -> Devices */
 async function questions() {
   const doc = dev.seeded.docs[0].id;
-  const P = dev.run + '/partner/root/markdown/library/' + doc + '/source.md', Dv = dev.run + '/device/root/markdown/library/' + doc + '/source.md';
+  // a launcher's documents live beside root/: library/<folder>/<id>/source.md
   const exists = f => { try { Deno.statSync(f); return true; } catch (_) { return false; } };
+  const folderOf = tree => { for (const e of Deno.readDirSync(tree + '/library')) if (e.isDirectory && exists(tree + '/library/' + e.name + '/' + doc)) return e.name; return ''; };
+  const Dv = dev.run + '/device/library/' + folderOf(dev.run + '/device') + '/' + doc + '/source.md';
+  const P = dev.run + '/partner/library/' + folderOf(dev.run + '/device') + '/' + doc + '/source.md';
   const until = async (fn, ms) => { const t = Date.now(); for (;;) { const v = await fn(); if (v || Date.now() - t > ms) return v; await sleep(700); } };
   await api('/settings/api/devices/sync-now', {});
   check('the document reached the computer by the first sync', await until(() => exists(P), 60000), P);

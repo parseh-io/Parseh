@@ -2910,9 +2910,9 @@ What was open above, done:
   (`shelf.held_without(path)` reads it). A unit with no record packs exactly as before.
 * **Forget a partner**: `syncpeer.remove` and `new_identity` call `syncexchange.forget_partner` (its agreed, elsewhere,
   last run and half-sent uploads) and `syncbuilds.forget_partner` (now written to disk). A conflict waiting stays.
-* **A deck's ⋯** and each deck card's ⋯ on `/exercises/` have *Remove from this device…*; on the decks' shelf and
-  in the studio's library a hold selects, with *Remove from this device* (`appholds.js` `libSelect`), the same dialog
-  and rules (the only copy, not yet sent).
+* **A deck's ⋯** has *Remove from this device…*; on the decks' shelf and in the studio's library a hold selects,
+  with *Remove from this device* (`appholds.js` `libSelect`; a deck card's own ⋯ menu is not drawn in the app mode),
+  the same dialog and rules (the only copy, not yet sent).
 * **A channel's page** shows only that channel's "on <partner>" videos: `about` carries a video's channel, the card
   its slug; a card from a computer that does not say it (a0.7.0) is shown on `/m/videos/` only.
 * **The device never accepts a job** (`syncjobs.switches()`: accept is false in the app mode).

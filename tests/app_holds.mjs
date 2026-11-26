@@ -331,15 +331,25 @@ print(json.dumps(re.sub(r'[^a-z0-9]+','-',n.lower()).strip('-')[:60]))`, D);
     const docRel = docAt(D).slice(D.length + 1);
     assert(onPartner('exercises/' + DECK + '/deck.json') && docRel && onPartner(docRel),
            'the partner holds the seeded deck and document (the first sync sent them)');
-    // the decks' shelf: a card's ⋯ -> Remove from this device…
+    async function hold(sel) {
+      const r = await page.evaluate(s => { const e = document.querySelector(s); e.scrollIntoView({block: 'center'}); const b = e.getBoundingClientRect();
+        return {x: b.x + b.width / 2, y: b.y + 20}; }, sel);
+      await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [r]});
+      await sleep(800);
+      await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+      await sleep(500);
+    }
+    // the decks' shelf: a hold on a card, then Remove from this device (a card's ⋯ menu is not drawn in the app)
     await dev.open('/exercises/');
-    await until(() => page.evaluate(d => !!document.querySelector(`article[data-path="${d}"] .ah-rm`), DECK), 10000);
-    await tap(`article[data-path="${DECK}"] summary`);
-    await tap(`article[data-path="${DECK}"] .ah-rm`);
+    await until(() => page.evaluate(d => !!document.querySelector(`article[data-path="${d}"][data-ah-item]`), DECK), 10000);
+    await hold(`article[data-path="${DECK}"] .badges`);
+    const dbar = await page.evaluate(() => [...document.querySelectorAll('.dk-actionbar')].filter(b => !b.hidden).map(b => b.textContent).join('|'));
+    assert(/1 selected/.test(dbar) && /Remove from this device/.test(dbar), 'the decks\' shelf: a hold selects, with Remove from this device: ' + dbar);
+    await tap('.dk-actionbar:not([hidden]) button:has-text("Remove from this device")');
     await sleep(800);
     const dd = await page.evaluate(() => ([...document.querySelectorAll('.dk-sheet')].pop() || {}).textContent || '');
-    assert(/Remove “Everyday English” from this device\?/.test(dd) && /It stays on/.test(dd), 'a deck card\'s ⋯: 4A\'s dialog, named: ' + dd.slice(0, 120));
-    await shot('deck-card-remove');
+    assert(/Remove “Everyday English” from this device\?/.test(dd) && /It stays on/.test(dd), 'the decks\' shelf: 4A\'s dialog, named: ' + dd.slice(0, 120));
+    await shot('decks-remove');
     await tap('.dk-sheet button:has-text("Remove")');
     assert(await until(() => !onDevice('exercises/' + DECK + '/deck.json'), 15000), 'the deck left the device');
     assert(onPartner('exercises/' + DECK + '/deck.json'), 'and stays on the partner');
@@ -357,14 +367,6 @@ print(json.dumps(re.sub(r'[^a-z0-9]+','-',n.lower()).strip('-')[:60]))`, D);
     await tap('.dk-sheet button:has-text("Keep it")');
     assert(onDevice('exercises/persian/persian-words/deck.json'), 'Keep it keeps it');
     // the studio's library: a hold, then Remove from this device
-    async function hold(sel) {
-      const r = await page.evaluate(s => { const e = document.querySelector(s); e.scrollIntoView({block: 'center'}); const b = e.getBoundingClientRect();
-        return {x: b.x + b.width / 2, y: b.y + 20}; }, sel);
-      await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [r]});
-      await sleep(800);
-      await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
-      await sleep(500);
-    }
     await dev.open('/studio/');
     await until(() => page.evaluate(d => !!document.querySelector(`#cards a.card[data-id="${d}"][data-ah-item]`), DOC), 10000);
     await hold(`#cards a.card[data-id="${DOC}"]`);
