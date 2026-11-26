@@ -726,6 +726,61 @@ async function broken3c() {
 }
 
 /* ======================= the owner's screenshots ======================= */
+/* 3D: the editor's pieces (docs/app-ui.md "The editor (3D)", "What the kit must add") */
+async function additions3d(form) {
+  console.log('\n3D additions, ' + FORMS[form].label);
+  dev.form = form;
+  await dev.turn(form);
+  const p = dev.page;
+  await openKit(p);
+  await bring(p, '#ed3d', 0.05);
+  // the layout chosen by the person, on every form (item 1, decision 2)
+  for (const v of ['two', 'stacked', 'one']) {
+    await p.evaluate(l => __kit.p3d.layout(l), v);
+    check(`${form}: panes layout ${v} on this form`, await p.evaluate(() => __kit.p3d.mode()) === v);
+  }
+  await p.evaluate(() => __kit.p3d.layout('auto'));
+  await p.evaluate(() => __kit.p3d.show('a'));
+  // a long text's caret at its end, the keyboard up: above the row, by the text's own scroll (item 2)
+  await p.evaluate(() => { const t = document.querySelector('#src3d'); t.focus(); t.setSelectionRange(t.value.length, t.value.length); t.scrollTop = 0; });
+  await dev.keyboard(true); await sleep(500);
+  await p.evaluate(() => { const t = document.querySelector('#src3d'); document.dispatchEvent(new Event('selectionchange')); Devkit.keepInView(t, document.querySelector('.dk-keybar:not([hidden])').offsetHeight); });
+  await sleep(200);
+  const c = await p.evaluate(() => { const c = Devkit.caret(document.querySelector('#src3d')); const bar = [...document.querySelectorAll('.dk-keybar')].find(b => !b.hidden);
+    const m = bar.querySelector('[data-dk=more]').getBoundingClientRect(); return {bottom: c.bottom, top: c.top, barTop: bar.getBoundingClientRect().top, mr: m.right, ml: m.left, w: innerWidth}; });
+  check(`${form}: a long text's caret at its end stands above the row (item 2)`, c.bottom <= c.barTop + 1 && c.top >= 0, JSON.stringify(c));
+  check(`${form}: More stays on the screen at the row's end (item 3)`, c.mr <= c.w + 0.5 && c.ml >= 0, JSON.stringify(c));
+  await tap(p, '.dk-keybar:not([hidden]) [data-dk=more]');
+  await sleep(300);
+  const m = await p.evaluate(() => ({second: !!document.querySelector('.dk-keybar:not([hidden]) .dk-keybar-more'), sheet: !!document.querySelector('.dk-keymore.dk-in'),
+    focus: document.activeElement === document.querySelector('#src3d')}));
+  if (EXPECT[form] === 'short')
+    check(`${form}: More with the keyboard up is a second row in place of the first, the keyboard kept (item 6)`, m.second && !m.sheet && m.focus, JSON.stringify(m));
+  else check(`${form}: More opens its sheet`, m.sheet && !m.second, JSON.stringify(m));
+  await dev.back(); await sleep(250);
+  check(`${form}: back closes More (the first row again)`, await p.evaluate(() => !document.querySelector('.dk-keybar-more') && !document.querySelector('.dk-keymore.dk-in')));
+  await p.evaluate(() => document.activeElement.blur());
+  await dev.keyboard(false); await sleep(300);
+  // the text and its blocks by their source line (item 4)
+  if (await p.evaluate(() => __kit.p3d.mode()) === 'one') await p.evaluate(() => __kit.p3d.show('b'));
+  await sleep(150);
+  await p.evaluate(() => __kit.l3d.toPreview(31, 0));
+  await sleep(150);
+  const ln = await p.evaluate(() => __kit.l3d.fromPreview());
+  check(`${form}: Devkit.lines brings the preview to a source line and reads it back (item 4)`, ln === 31, String(ln));
+  // a tap marks a block: its ✎ of 48 px; the ✎ gives the block (item 5)
+  await p.evaluate(() => document.querySelector('#pv3d [data-src-line="31"]').scrollIntoView({block: 'center'}));
+  await sleep(300);
+  const b = await p.evaluate(() => { const e = document.querySelector('#pv3d [data-src-line="31"]'); const r = e.getBoundingClientRect(); return {x: r.left + 20, y: r.top + r.height / 2}; });
+  await p.touchscreen.tap(b.x, b.y); await sleep(200);
+  const pen = await rect(p, '.dk-pencil:not([hidden])');
+  check(`${form}: a tap marks the block and puts a 48 px ✎ at its corner (item 5)`, pen && pen.w >= 47.5 && pen.h >= 47.5 &&
+    await p.evaluate(() => !!document.querySelector('#pv3d .dk-picked')), JSON.stringify(pen));
+  await tap(p, '.dk-pencil:not([hidden])');
+  check(`${form}: the ✎ hands the block over`, await p.evaluate(() => __kit.picked3d) === 31);
+  await p.evaluate(() => __kit.p3d.show('a'));
+}
+
 async function shots(dir) {
   console.log('\nscreenshots into ' + dir);
   await Deno.mkdir(dir, {recursive: true});
@@ -773,9 +828,9 @@ figure{margin:0}img{height:420px;border:1px solid #ccc;background:#fff}figcaptio
 try {
   // KIT_ONLY=<form>: that form's pass alone (while mending one check); the release runs everything
   const only = Deno.env.get('KIT_ONLY');
-  const only3c = Deno.env.get('KIT_3C') === 'only';
-  for (const form of Object.keys(FORMS)) if (!only3c && (!only || only === form)) await perForm(form);
-  if (!only && !only3c) {
+  const only3c = Deno.env.get('KIT_3C') === 'only', only3d = Deno.env.get('KIT_3D') === 'only';
+  for (const form of Object.keys(FORMS)) if (!only3c && !only3d && (!only || only === form)) await perForm(form);
+  if (!only && !only3c && !only3d) {
     await turns();
     await lasting();
     await mouse();
@@ -783,11 +838,13 @@ try {
     await broken();
   }
   // 3C (KIT_3C=only: these alone)
-  if (!only || Deno.env.get('KIT_3C')) {
+  if ((!only || Deno.env.get('KIT_3C')) && !only3d) {
     for (const form of Object.keys(FORMS)) await additions(form);
     await recorder();
     await broken3c();
   }
+  // 3D (KIT_3D=only: these alone)
+  if (!only || Deno.env.get('KIT_3D')) for (const form of Object.keys(FORMS)) await additions3d(form);
   if (Deno.env.get('KIT_SHOTS')) await shots(Deno.env.get('KIT_SHOTS'));
 } catch (e) {
   check('the suite ran to its end', false, e.stack || e.message);

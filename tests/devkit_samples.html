@@ -149,6 +149,22 @@ The weather is fine today.</textarea>
     </div>
     <div id="slots"></div>
   </section>
+
+  <section id="s-3d">
+    <h2>The editor's pieces (3D) <span class="fa" lang="fa" dir="rtl">ویرایشگر</span></h2>
+    <p class="note">A long text that scrolls itself, its caret kept above the row; a row whose More stays on the screen
+      (a second row on a phone sideways with the keyboard up); blocks marked by a tap, with a ✎; the text and its
+      blocks by their source line; the layout chosen: one, two, stacked.</p>
+    <div class="dk-row" id="l3d">
+      <button type="button" class="dk-btn" data-layout="one">One at a time</button>
+      <button type="button" class="dk-btn" data-layout="two">Side by side</button>
+      <button type="button" class="dk-btn" data-layout="stacked">Stacked</button>
+    </div>
+    <div id="ed3d" style="height:360px;display:flex;flex-direction:column">
+      <div data-pane="a" style="display:flex"><textarea id="src3d" class="dk-field" style="flex:1;min-height:300px;resize:none" dir="ltr"></textarea></div>
+      <div data-pane="b" id="pv3d" style="overflow:auto"></div>
+    </div>
+  </section>
 </main>
 <script>
 (function () {
@@ -286,6 +302,24 @@ The weather is fine today.</textarea>
 
   // the page's own words stay in view across a turn
   kit.anchor = K.anchor(document.scrollingElement);
+  /* 3D: the editor's pieces */
+  (function () {
+    var lines = [];
+    for (var i = 0; i < 60; i++) lines.push(i % 6 ? 'Line ' + i + ' of a long text, long enough to wrap on a phone held upright.' : '## Part ' + i / 6);
+    $('#src3d').value = lines.join('\n');
+    $('#pv3d').innerHTML = lines.map(function (l, i) { return i % 6 ? '<p data-src-line="' + i + '">' + l + '</p>' : '<h3 data-src-line="' + i + '">' + l.slice(3) + '</h3>'; }).join('');
+    kit.p3d = K.panes($('#ed3d'), {labels: ['Text', 'Preview'], tabs: false});
+    kit.l3d = K.lines($('#src3d'), $('#pv3d'));
+    kit.t3d = K.blockTap($('#pv3d'), {onPick: function (b) { kit.picked3d = +b.getAttribute('data-src-line'); }});
+    var more = [];
+    ['redo', 'link', 'gloss', 'arrow', 'ungram', 'ok', 'br', 'la', 'math', 'bold'].forEach(function (k) { more.push({id: k, label: k, text: '(' + k + ')'}); });
+    kit.b3d = K.keybar([$('#src3d')], {buttons: [{id: 'undo', label: '↺', text: ''}, {id: 'tl', label: '[tl]', wrap: ['[', ']{tl}']},
+      {id: 'colour', label: '●', text: ''}, {id: 'note', label: '[^]', text: '[^1]'}, {id: 'zwnj', label: 'ZWNJ', text: '\u200c'}],
+      more: more, moreLabel: '⋯'});
+    [].forEach.call(document.querySelectorAll('#l3d [data-layout]'), function (b) {
+      b.addEventListener('click', function () { kit.p3d.layout(b.getAttribute('data-layout')); });
+    });
+  })();
 })();
 </script>
 </body>
