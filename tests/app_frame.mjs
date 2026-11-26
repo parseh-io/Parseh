@@ -62,6 +62,8 @@ const OWED = [
   {re: /as in Anki/, file: 'markdown/app/static/appdeck.js', who: 'lane A (appdeck.js:580, the deck options sheet)'},
   {re: /changed here and on the computer since they last agreed/, file: 'lib/appsettings.js',
    who: 'lane A (appsettings.js:264, Settings → Devices, "Questions waiting")'},
+  {re: /A new language is added on a computer/, file: 'lib/appsettings.js',
+   who: 'lane A (appsettings.js, Settings → Languages: "A new language is added on a computer.")'},
 ];
 function owed(line) { return OWED.find(o => o.re.test(line)); }
 
@@ -107,7 +109,8 @@ async function look(page) {
       install: [...document.querySelectorAll('.m-appdoor,[data-parseh-install],a[href^="/m/install"]')].filter(vis).length,
       keep: [...document.querySelectorAll('.kp-btn,.kp-pair,.kp-sheet,[class*="kp-chip"],.m-takeout,.m-giveback')]
         .filter(vis).map(e => e.className + ':' + e.textContent.trim().slice(0, 30)),
-      keepApp: !!(window.ParsehKeep && window.ParsehKeep.app),
+      // a page that loads the keep layer at all (lib/keep.js) has it in its app form; the studio's editor loads none
+      keepApp: window.ParsehKeep ? !!window.ParsehKeep.app : true,
       interfaceRow: [...document.querySelectorAll('.pg-panel *, .pg-sheet *')].filter(vis)
         .some(e => /^\s*Interface\s*$/.test(e.textContent) || /Browser or mobile/i.test(e.textContent)),
       bridge: !!window.ParsehBridge && !!window.ParsehPage,
