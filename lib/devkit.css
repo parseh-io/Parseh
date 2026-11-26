@@ -150,6 +150,20 @@ html[data-form=medium] .dk-actionbar,html[data-form=wide] .dk-actionbar{left:50%
 .dk-keybar::-webkit-scrollbar{display:none}
 .dk-keybar .dk-btn{flex:none}
 .dk-keybar [data-dk=more]{margin-left:auto}
+/* the row of inserts scrolls inside the bar; More stays pinned at its end, never scrolled out of sight (3D, item 3) */
+.dk-keybar{overflow-x:hidden}
+.dk-keybar-row{display:flex;gap:var(--dk-gap);align-items:center;flex:1 1 auto;min-width:0;overflow-x:auto;overflow-y:hidden;
+  scrollbar-width:none;overscroll-behavior-x:contain}
+.dk-keybar-row[hidden]{display:none}
+.dk-keybar-row::-webkit-scrollbar{display:none}
+.dk-keybar [data-dk=more]{position:sticky;right:0;margin-left:0}
+.dk-keybar.dk-keybar-second [data-dk=more]{display:none}
+.dk-keybar [data-dk=less]{position:sticky;left:0;z-index:1;background:var(--dk-bg)}
+/* a block of a preview marked by a tap, and its ✎ (3D, item 5) */
+.dk-picked{outline:2px solid var(--dk-accent);outline-offset:4px;border-radius:4px}
+.dk-pencil{position:fixed;z-index:950;border-radius:24px;background:var(--dk-accent);color:var(--dk-accent-fg);
+  border-color:var(--dk-accent);box-shadow:0 2px 8px rgba(0,0,0,.25);font-size:20px}
+.dk-pencil[hidden]{display:none}
 
 /* ---------------- two panes: side by side on wide, one at a time elsewhere */
 .dk-panes{display:flex;flex-direction:column;min-height:0;overflow:hidden}
