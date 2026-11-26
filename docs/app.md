@@ -9,8 +9,8 @@ to run the launcher.
 ## The switch
 
 The app mode is a state the server is started in; nothing else turns it on. The app sets four environment variables
-before it starts the server, and `lib/appmode.py` reads them once, at start (`on()`, `platform()`, `key()`,
-`device_id()`; nothing else reads them). Nothing is written to disk, so nothing stale survives.
+(and a fifth, optional) before it starts the server, and `lib/appmode.py` reads them once, at start (`on()`,
+`platform()`, `key()`, `device_id()`, `name()`; nothing else reads them). Nothing is written to disk, so nothing stale survives.
 
 | variable | meaning |
 |---|---|
@@ -18,6 +18,7 @@ before it starts the server, and `lib/appmode.py` reads them once, at start (`on
 | `PARSEH_APP_KEY` | the launch key, 32 characters at the least. Required when `PARSEH_APP` is set: the server refuses to start without it. |
 | `PARSEH_APP_DEVICE` | the device's identity, as the app gives it (`ParsehApp.deviceId()`), for the fingerprint by which sync tells a copied install. |
 | `PARSEH_APP_PORT` | the port, if the app chooses one; otherwise serve.py's usual port argument. |
+| `PARSEH_APP_NAME` | optional: the device's name as the person knows it (Android's *device name*, `Settings.Global.DEVICE_NAME`, else `Build.MODEL`). Sync calls the device by it the first time (`syncid.default_name()`; the person can rename it in Settings). Unset, empty or `localhost`: *Android device*. Never the host name, which is `localhost` on a device. |
 
 In the app mode the server sets the cookie `parseh_app=<platform>` on every answer, and the pages carry
 `<html data-app="android">` before the first paint. The launch key travels as the cookie `parseh_app_key=<key>`,
@@ -132,7 +133,7 @@ export PARSEH_PYTHON=/path/to/python3
 deno run --allow-all tests/applauncher/launch.mjs
 ```
 
-That starts a **device**: Parseh's server in the app mode (the four variables above, a random key, an identity the
+That starts a **device**: Parseh's server in the app mode (the variables above, a random key, an identity the
 way the app gives one), in a tree of its own under `~/.cache/parseh-tests-tmp/applauncher/run-…/`, on plain HTTP
 `127.0.0.1`, under a device's limits; then a Chromium window emulating a phone held upright (touch on, an Android
 WebView's user agent, its size and density), with the key put in as a cookie before the first page and the bridge's

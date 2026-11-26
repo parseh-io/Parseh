@@ -12,8 +12,11 @@ it.  Unset, everything is exactly as in a0.7.0.
     PARSEH_APP_DEVICE  the device's identity the app gives (ParsehApp.deviceId()),
                        which lib/syncid.py fingerprints instead of the machine
     PARSEH_APP_PORT    the port, optionally; else serve.py's usual argument
+    PARSEH_APP_NAME    the device's name as the person knows it (Android's
+                       device name, else its model), optionally: what sync
+                       calls this device (lib/syncid.py default_name)
 
-Nothing else in Parseh reads these four variables: every module asks here.
+Nothing else in Parseh reads these variables: every module asks here.
 
 What the server does with it (serve.py, docs/network.md "The app mode"):
 plain http only, bound to 127.0.0.1 whatever config/network.json says, no
@@ -46,6 +49,7 @@ def reload(environ=None):
     _STATE.update(platform=(env.get("PARSEH_APP") or "").strip(),
                   key=env.get("PARSEH_APP_KEY") or "",
                   device=(env.get("PARSEH_APP_DEVICE") or "").strip(),
+                  name=" ".join((env.get("PARSEH_APP_NAME") or "").split()),
                   port=int(port) if port.isdigit() else None)
     return on()
 
@@ -68,6 +72,19 @@ def key():
 def device_id():
     """The device's identity as the app gives it, or "" (off, or not given)."""
     return _STATE.get("device") or "" if on() else ""
+
+
+def name():
+    """The device's name for sync: PARSEH_APP_NAME, else "Android device" (by
+    the platform) -- never the host name, which is "localhost" on a device.
+    "" when the mode is off."""
+    if not on():
+        return ""
+    n = "".join(c for c in (_STATE.get("name") or "") if c.isprintable())[:60].strip()
+    if n and n.lower() not in ("localhost", "localhost.localdomain"):
+        return n
+    p = platform()
+    return {"android": "Android device", "ios": "iPhone or iPad"}.get(p, (p[:1].upper() + p[1:]) + " device")
 
 
 def port():

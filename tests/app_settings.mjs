@@ -187,7 +187,14 @@ async function pairing() {
   check('pairing by a pasted payload really pairs: the partner is listed by the server and drawn',
         paired && before === 0 && after.length === 1,
         JSON.stringify({before, after: after.length, said: await dev.page.evaluate(() => document.querySelector('#as-devices .as-said').textContent)}));
-  const bg = await dev.page.evaluate(() => !!document.querySelector('[data-background] input[value="hourly-wifi"]'));
+  // the device's name comes from the app (PARSEH_APP_NAME, which the launcher gives), never the host's "localhost"
+  const me = (await api('/settings/api/devices/state', {})).body;
+  const seen = ((await dev.partnerPost('/settings/api/devices/state')).body.partners || []).map(p => p.name);
+  check('the device is named by the app ("Launcher phone"), here and on the computer it paired with',
+        (me.this || {}).name === 'Launcher phone' && seen.includes('Launcher phone'),
+        JSON.stringify({me: (me.this || {}).name, seen}));
+  // the section is redrawn when the first sync after pairing ends: wait for it rather than catch it half drawn
+  const bg = await waitFor(dev.page, () => !!document.querySelector('[data-background] input[value="hourly-wifi"]'), null, 20000);
   check('Syncing in the background is drawn once a computer is paired (the bridge offers it)', bg);
 }
 
