@@ -2916,6 +2916,11 @@ What was open above, done:
 * **A channel's page** shows only that channel's "on <partner>" videos: `about` carries a video's channel, the card
   its slug; a card from a computer that does not say it (a0.7.0) is shown on `/m/videos/` only.
 * **The device never accepts a job** (`syncjobs.switches()`: accept is false in the app mode).
+* **Found while driving it**: `can_remove` failed with a NameError for any thing of several units (a deck, a book
+  with notes); and a document made a moment ago (before a scan) was neither selectable nor weighed: `here()` lists
+  the library's documents the log has not seen yet, and `can_remove` records such an owner first (only copy).
+* **Devices** is drawn from `state` at once and again when `overview` comes (it waits for the exchange during the
+  first sync after pairing, which used to leave the section empty for a minute or more).
 
 ---
 ## The jobs a device sends (4B)
