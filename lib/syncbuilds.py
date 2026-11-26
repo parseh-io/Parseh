@@ -304,19 +304,26 @@ def _note_seen(partner, builds, complete):
             s[partner] = small
         else:
             s.setdefault(partner, {}).update(small)
-        try:
-            os.makedirs(os.path.dirname(_seen_path()), exist_ok=True)
-            tmp = _seen_path() + ".%s.tmp" % secrets.token_hex(4)
-            with open(tmp, "w", encoding="utf-8") as fh:
-                json.dump(s, fh)
-            os.replace(tmp, _seen_path())
-        except OSError:
-            pass
+        _write_seen(s)
+
+
+def _write_seen(s):
+    try:
+        os.makedirs(os.path.dirname(_seen_path()), exist_ok=True)
+        tmp = _seen_path() + ".%s.tmp" % secrets.token_hex(4)
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(s, fh)
+        os.replace(tmp, _seen_path())
+    except OSError:
+        pass
 
 
 def forget_partner(partner):
+    """A partner forgotten (syncpeer.remove): what it built is no longer known, on disk too."""
     with _LOCK:
-        _seen().pop(partner, None)
+        s = _seen()
+        if s.pop(partner, None) is not None:
+            _write_seen(s)
 
 
 # ------------------------------------------------------------------ taking a partner's builds

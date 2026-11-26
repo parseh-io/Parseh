@@ -413,10 +413,16 @@ def _agree(uid, partner, hsh):
 
 
 def forget_partner(partner):
-    """A partner forgotten: what it agreed to and holds is no longer known."""
+    """A partner forgotten (syncpeer.remove, new_identity): what it agreed to and
+    holds, its last run and the files it had begun to send are no longer known.
+    A conflict waiting with it stays (pending): its two versions are here and the
+    person can still choose one."""
     with _LOCK:
-        for t in ("agreed", "elsewhere", "elsewhere_info"):
+        for t in ("agreed", "elsewhere", "elsewhere_info", "runs"):
             _db().execute("DELETE FROM %s WHERE partner=?" % t, (partner,))
+        _STATUS.pop((_home(), partner), None)
+    if isinstance(partner, str) and partner.isalnum():
+        shutil.rmtree(os.path.join(_home(), "uploads", partner), ignore_errors=True)
 
 
 def fetch(uid, partner, whole=None):

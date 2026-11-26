@@ -250,7 +250,22 @@ def remove(pid):
         _SEEN.pop(pid, None)
         _DEV.pop(pid, None)
         _CTX["key"] = None
-        return True
+    _forget_elsewhere([str(pid)])
+    return True
+
+
+def _forget_elsewhere(pids):
+    """A partner gone: the exchange's tables (what it agreed to, holds, its last
+    run, its unfinished uploads) and the builds' memory of it go with it.  Best
+    effort, outside the lock: a failure here never keeps a partner."""
+    import syncbuilds                                       # noqa: E402 -- lazily: they import us
+    import syncexchange                                     # noqa: E402
+    for pid in pids:
+        for forget in (syncexchange.forget_partner, syncbuilds.forget_partner):
+            try:
+                forget(pid)
+            except Exception:                               # noqa: BLE001
+                pass
 
 
 def _device(d):
@@ -370,12 +385,14 @@ def new_identity():
         ident = syncid.reset()
         doc = _read()
         n = len(doc["partners"])
+        gone = list(doc["partners"])
         doc["partners"] = {}
         _write(doc)
         _SEEN.clear()
         _DEV.clear()
         _CTX["key"] = None
         _CODE.update(code="", made=0.0, wrong=0)
+    _forget_elsewhere(gone)
     return {"install": ident["install"], "forgot": n}
 
 
