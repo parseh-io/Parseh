@@ -57,6 +57,13 @@ launcher's door to a real phone) the page does what it does in a browser. Pages 
 `version()` answers a Promise, because on Android each crosses to Kotlin and back (`@JavascriptInterface` plus a
 callback); the two that answer at once are values the app has before the page loads.
 
+**A background sync also follows the jobs** (4B, docs/app-ui.md "The jobs a device sends"): while the app is in the
+background no page polls, so after each background sync the app lets the device's server run its jobs' loop (it
+asks `jobs.state` of every job under way and pulls the results home, `lib/syncjobs.py` `step()`), then reads
+`GET /__jobs/news` (`[{id, title, text, link}]`), posts one notification per entry (`link` is where its tap lands:
+open it in the WebView) and answers `POST /__jobs/news/seen {ids}`. While a page is open it does this itself
+(`lib/jobs.js`), skipping a job whose own page is in front.
+
 **A file the server already has goes through `saveUrl`, not `save`**, when it may be large (a backup, 3A): `save`
 carries the bytes through the page, which a WebView's bridge cannot do for a gigabyte. A file picked to come in
 (`pickFile`) is sent by the page to the server as the body of one request (`/m/settings/api/backup-look` for a

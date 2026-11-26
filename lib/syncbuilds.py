@@ -343,6 +343,10 @@ def _write_part(u, part, files, staged):
     place in one rename, so a page never reads half of one."""
     w = u.where
     if u.kind == "book" and part == "reader":
+        if not files:
+            # NOTHING OF THE READER CAME (a device that holds little is offered none of its files, a0.7.1 4B):
+            # the reader here stays -- moved aside with nothing to put in its place, it was deleted
+            return
         tok = secrets.token_hex(4)
         new, old = os.path.join(w, ".reader-in-" + tok), os.path.join(w, ".reader-old-" + tok)
         try:
@@ -351,6 +355,8 @@ def _write_part(u, part, files, staged):
                 os.makedirs(os.path.dirname(dst), exist_ok=True)
                 shutil.copyfile(staged[sha], dst)
             cur = os.path.join(w, "reader")
+            if not os.path.isdir(new):
+                return
             if os.path.isdir(cur):
                 os.replace(cur, old)
             os.replace(new, cur)

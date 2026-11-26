@@ -162,7 +162,7 @@ const deskBase = () => 'https://127.0.0.1:' + dev.partnerPort;
 async function boot(name, fake) {
   Deno.env.set('SYNC_JOBS_FAKE', JSON.stringify(fake));
   Deno.env.set('PARSEH_JOBREC_FAKE', '4');
-  dev = await startDevice({form: 'phone', tree: 'seeded', partner: true, limits: true, headless: true, run: TMP + '/run-' + name});
+  dev = await startDevice({form: 'phone', tree: 'seeded', partner: true, limits: true, headless: true, run: TMP + '/run-' + name, keep: !!Deno.env.get('JOBS_KEEP')});
   p = dev.page;
   p.on('pageerror', e => console.log('    pageerror', e.message.slice(0, 200)));
   await p.context().grantPermissions(['clipboard-read', 'clipboard-write'], {origin: dev.base});
@@ -376,8 +376,8 @@ async function partB() {
   check('Remove from the list', await p.evaluate(() => !document.querySelector('[data-jobs-done] .as-jobrow[data-state=failed]')));
 
   // a document's LaTeX drawing, drawn there
-  const made = await dev.devicePost('/studio/api/docs', {markdown: '---\ntitle: Drawn there\nlang: en\n---\n# Drawn there\n\n::::latex\n\\begin{tikzpicture}\\draw (0,0) circle (1);\\end{tikzpicture}\n::::\n'});
-  const docId = made.body && (made.body.id || (made.body.doc || {}).id);
+  const made = await dev.devicePost('/studio/api/docs', {markdown: '---\ntitle: Drawn there\nlang: en\n---\n# Drawn there\n\n::::latex\n\\fbox{\\Large drawn there: $x^2+y^2=1$}\n::::\n'});
+  const docId = made.body && (made.body.id || (made.body.meta || {}).id || (made.body.doc || {}).id);
   check('a document with a drawing written on the device', !!docId, JSON.stringify(made).slice(0, 300));
   if (docId) {
     await open('/studio/doc/' + docId);
@@ -414,9 +414,18 @@ async function partB() {
       const pdfr = await get('/studio/pdf/' + docId);
       check('… and the device serves it', pdfr.status === 200 && pdfr.text.startsWith('%PDF'), String(pdfr.status));
       await shot('b12-doc-pdf-here', 'Its PDF is here.');
+      await open('/studio/');
+      let chip = '';
+      try { chip = await waitFor(() => (document.querySelector('.dk-chip') || {}).textContent, null, 8000, 'the chip'); } catch (_) {}
+      check('the documents shelf: a chip "✓ PDF made on <partner>" on its card', chip === '✓ PDF made on ' + partnerName, chip);
+      await shot('b12b-studio-chip', 'The documents shelf: the chip on the document\'s card.');
     }
   }
   // a book's PDF (the partner's book build is the harness's stand-in)
+  await bookPdf();
+  await dev.close();
+}
+async function bookPdf() {
   const book = '/books/persian/mini-fa/reader/';
   await open(book + '?pdf=1');
   await waitFor(() => !!document.querySelector('.dk-pdf-sheet .dk-tile'), null, 15000, 'the book\'s PDF sheet');
@@ -428,12 +437,8 @@ async function partB() {
   try { await waitFor(() => !!document.querySelector('.dk-pdf-sheet .dk-pdf-here'), null, 120000, 'the book\'s PDF here'); } catch (e) { bh = false; console.log('    ' + e.message); }
   check('the book\'s PDF made there and kept with the book here', bh);
   await shot('b13-book-pdf-here', 'The book\'s PDF is here.');
-  await open('/m/books/');
-  let chip = '';
-  try { chip = await waitFor(() => (document.querySelector('.dk-chip') || {}).textContent, null, 8000, 'the chip'); } catch (_) {}
-  check('the books shelf: a chip "✓ PDF made on <partner>"', chip === '✓ PDF made on ' + partnerName, chip);
-  await shot('b14-books-chip', 'The books shelf: the chip on the book\'s card.');
-  await dev.close();
+  const rd = await get('/books/persian/mini-fa/reader/');
+  check('the book keeps a reader after its PDF came back (a device that holds little lost it: lib/syncbuilds.py)', rd.status === 200, String(rd.status));
 }
 
 /* ============================================================ the suite's own check: a broken kit */
@@ -459,6 +464,7 @@ try {
   if (PART === 'all' || PART === 'A') await partA();
   if (PART === 'all' || PART === 'B') await partB();
   if (PART === 'all' || PART === 'C') await broken();
+  if (PART === 'D') { await boot('d', {caps: {recorder: false}, run_seconds: 1}); await bookPdf(); await dev.close(); }
 } catch (e) {
   check('the suite ran to its end', false, e.stack || e.message);
   try { if (p) await p.screenshot({path: TMP + '/failed.png'}); } catch (_) {}

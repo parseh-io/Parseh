@@ -103,6 +103,10 @@ def who(kind, args):
         for p in syncpeer.partners():
             if isinstance(p, dict) and p.get("id"):
                 heard[p["id"]] = p.get("last_seen")
+    if kind == "latex-draw" and not args.get("blocks"):
+        # the sheet does not know the page's drawings: a computer with any TeX compiler is offered (the job
+        # itself names the compilers, and a computer without the right one refuses the offer in words)
+        args = dict(args, blocks=[{"compiler": c} for c in ("xelatex", "lualatex", "pdflatex")])
     for p in sj.who_can(kind, args):
         caps = sj.capabilities(p["id"]) if p.get("can") is not None else {}
         why = ""

@@ -925,18 +925,58 @@ figure{margin:0}img{height:420px;border:1px solid #ccc;background:#fff}figcaptio
 <p>Made by tests/app_kit.mjs (KIT_SHOTS) through the launcher, by touch. The keyboard shots are the page as the keyboard leaves it (the keyboard itself is not drawn).</p>${body}`);
 }
 
+/* ======================= 4B: the jobs' pieces (KIT_4B=only: these alone) ======================= */
+async function additions4b(form) {
+  await dev.turn(form);
+  const p = dev.page;
+  await openKit(p);
+  await p.evaluate(() => {
+    const box = document.createElement('div'); box.id = 'k4b'; document.body.prepend(box);
+    window.__k4b = Devkit.tiles(box, {label: 'Pick', value: 'a', items: [{v: 'a', title: 'One', sub: 'the first'},
+      {v: 'b', title: 'Two', sub: 'the second'}, {v: 'c', title: 'Three', off: true}]});
+  });
+  const t = await rect(p, '#k4b .dk-tile[data-v=b]');
+  check(`4B ${form}: a tile is 64 px high and as wide as its place`, t && t.h >= 63.5 && t.w >= 200, JSON.stringify(t));
+  await tap(p, '#k4b .dk-tile[data-v=b]');
+  check(`4B ${form}: a tap chooses it (role=radio, aria-checked)`, await p.evaluate(() => __k4b.value() === 'b' &&
+    document.querySelector('#k4b [data-v=b]').getAttribute('aria-checked') === 'true' &&
+    document.querySelector('#k4b [data-v=a]').getAttribute('aria-checked') === 'false'));
+  await tap(p, '#k4b .dk-tile[data-v=c]');
+  check(`4B ${form}: a tile that cannot be chosen is not`, await p.evaluate(() => __k4b.value() === 'b'));
+  await p.focus('#k4b [data-v=b]');
+  await p.keyboard.press('ArrowDown');
+  check(`4B ${form}: the arrow keys move the choice, past the one that cannot be chosen`, await p.evaluate(() => __k4b.value() === 'a'));
+  const w = await p.evaluate(() => {
+    const now = 1000;
+    return [Devkit.jobWords({state: 'taken', stage: 'person', taken_by_name: 'Desk', args: {}, heard: 990}, now).title,
+            Devkit.jobWords({state: 'taken', stage: 'recording', progress: [100, 192], taken_by_name: 'Desk', args: {}, heard: 990}, now).line,
+            Devkit.jobWords({state: 'taken', stage: 'transcribing', taken_by_name: 'Desk', args: {}, heard: 100}, now).line,
+            Devkit.jobWords({state: 'failed', reason: 'it broke', taken_by_name: 'Desk', args: {}}, now).line,
+            Devkit.jobWords({kind: 'record-transcribe', state: 'taken', stage: 'review', taken_by_name: 'Desk', args: {review: true}}, now)
+              .steps.map(s => s.t + ':' + s.s).join(',')];
+  });
+  check(`4B ${form}: the card's words name the computer`, w[0] === 'Waiting for somebody at Desk' && /^1:40 of 3:12 · /.test(w[1]) &&
+        w[3] === 'Desk said: it broke.', JSON.stringify(w));
+  check(`4B ${form}: a state heard long ago says when`, /last heard 15 min ago/.test(w[2]), w[2]);
+  check(`4B ${form}: the steps of a reviewed transcript`, w[4] === 'Sent:past,Recorded:past,Transcribed:past,Reviewed there:now,Back here:next', w[4]);
+}
+
 try {
   // KIT_ONLY=<form>: that form's pass alone (while mending one check); the release runs everything
   const only = Deno.env.get('KIT_ONLY');
   const only3c = Deno.env.get('KIT_3C') === 'only', only3d = Deno.env.get('KIT_3D') === 'only', only3e = Deno.env.get('KIT_3E') === 'only';
-  for (const form of Object.keys(FORMS)) if (!only3c && !only3d && !only3e && (!only || only === form)) await perForm(form);
-  if (!only && !only3c && !only3d && !only3e) {
+  const only4b = Deno.env.get('KIT_4B') === 'only';
+  for (const form of Object.keys(FORMS)) if (!only3c && !only3d && !only3e && !only4b && (!only || only === form)) await perForm(form);
+  if (!only && !only3c && !only3d && !only3e && !only4b) {
     await turns();
     await lasting();
     await mouse();
     await hooks();
     await broken();
   }
+  // 4B (KIT_4B=only: these alone)
+  if (!only || Deno.env.get('KIT_4B')) for (const form of Object.keys(FORMS)) await additions4b(form);
+  if (Deno.env.get('KIT_4B') === 'only') throw 'only';
   // 3E (KIT_3E=only: these alone)
   if ((!only || Deno.env.get('KIT_3E')) && !only3c && !only3d) { for (const form of Object.keys(FORMS)) await additions3e(form); await broken3e(); }
   if (Deno.env.get('KIT_3E') === 'only') throw 'only';

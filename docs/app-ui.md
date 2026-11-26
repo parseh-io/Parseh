@@ -640,7 +640,7 @@ Each section is written and agreed just before its surface is built.
 * **The editor** (3D) — below, for the owner's agreement.
 * **Editing inside a video and a book** (3E) — below, for the owner's agreement.
 * **What a device holds** (4A), with the recordings list of a book held without them — below, for the owner's agreement.
-* **The jobs a device sends** (4B) — below, for the owner's agreement.
+* **The jobs a device sends** (4B) — below: designed, agreed (2026-11-26) and built (its "As built").
 
 ---
 
@@ -3197,5 +3197,60 @@ answer. They are rules now.
    own choice is marked (its best model for the language, exact times where it has the aligner).
 8. **A computer waiting on a person**: Activity's pill turns amber, "Waiting for you", and the hub lists the row
    first, with its button.
+
+### As built (a0.7.1, 4B)
+
+* **The backend.** `lib/syncjobs.py`: the kind `record-transcribe` (args `url`, `id`, `lang`, `review`, `model`,
+  `exact`), `review` on it and on `transcribe` (the finished transcript waits on the taker, `stage: "review"`,
+  `waits: "person"`; `review_done(id, text)` ends the job with the reviewed text in the outputs' `transcript.json`),
+  the capability `recorder`, the records' `stage` / `progress` / `waits` said by the taker (`jobs.state`) and kept by
+  the asker with `heard`, `meta` `{link, thing}` given by the asking page, the news (`news()`, `news_seen(ids)`),
+  `remove(id)`, `hand_to_person`, `decline`, and Activity rows for the jobs that wait for a person
+  (`activity_entries`: `waits`, `act`). A job that waits for a person does not make the computer busy for others.
+  The computer's own choice of model, when none is chosen, is its first installed model that suits the language,
+  one made for it before the standard ones (`_best_model`). In the app mode `switches()["send"]` is always on
+  (decision 5): a paired computer is enough for the buttons.
+* **The recorder.** `lib/jobsrecord.py`: Chrome found by 1E's list (`PARSEH_CHROME`, `CHROME_BIN`, the usual paths per
+  system; never a snap or the headless shell), started headless with 1E's recipe **without CDP**: it opens this
+  server's own recorder page `/__jobs/record/<id>?auto=1` (plain http on 127.0.0.1), which starts by itself; the sound
+  comes back in 2-second pieces (`/__jobs/recording`), checked by offset; a minute without a piece, the page's own
+  end reason, Stop, or no Chrome hands the job to a person. The same page without `?auto` is *Record it now*.
+* **The doors.** `lib/jobsdoors.py`, one line in `serve.py` (`/__jobs/…`); their list is in the module's head.
+  The book's and the document's PDF and the drawings go through their existing doors (`__build`, the studio's
+  build, `drawings/lend`) with `send_to` and `job_meta`.
+* **The kit** (`lib/devkit.js`, the "4B" block; CSS near the top of `lib/devkit.css`): `Devkit.tiles`, `chip`,
+  `jobWords`, `job` (the card), `sendJob` (the sheet), `pdfSheet` / `pdfSend`, `partnerSays`; the half-way card's job
+  line (one line in `halfway`); the shelf's chips and the `?pdf=1` landing run from the kit, so `lib/appshelf.js` is
+  untouched.
+* **The surfaces.** The add flow's transcript step (`lib/addflow/video.html`: the card, *Waits for the transcript*,
+  the field filled with a green line, the word times named to the add as `wordtimes`); the book's Ready step tile
+  (`lib/addflow/book.html`); *PDF…* in the book's edit band ⋯ (`lib/appmedia.js`) and in the document's ⋯; the
+  drawings' frames (`markdown/app/static/latexlend.js`, app-mode branch); Settings → Jobs (`lib/appsettings.js`,
+  the switch gone); the notifications (`lib/jobs.js`, app mode); the computer's Activity (`lib/activity.js`: amber
+  rows, their buttons, the amber pill, the hub lists them first); the review page `/__jobs/review/<id>`.
+* **Tests.** `tests/test_jobs_device.py` (two installs in a process, the device calling only); `tests/app_jobs.mjs`
+  (the launcher's device paired with a real partner install, by touch, limits on: part A the automatic recording
+  through a real headless Chromium and a review on the computer; part B *Record it now*, the notification, *Not this
+  one*, Settings → Jobs, a drawing, a document's and a book's PDF; part C a broken kit caught). Screenshots:
+  `.claude/a071-build/built-4b/index.html`.
+* **Moved against the design.**
+  * *Record it now* and *Review it* open **pages of their own** (`/__jobs/record/<id>`, `/__jobs/review/<id>`),
+    not the add page's recording and review: the recording is the same `tabcapture.js` call; the review is the
+    transcript's text in one field with the bar *For <device> … Done: send it to <device>*, without the add page's
+    correction tools. A review that changes the text drops the word times (they are kept only for Whisper's text).
+  * The book's PDF row is in the **edit band's ⋯** (the reader has no ⋯ outside the edit mode) and on the landing
+    `?pdf=1` (the notification's link), not `?job=<id>`.
+  * The videos library's dashed card *A transcript from <device> to review* is not built: the hub and the pill
+    carry it. The exercise form's LaTeX field (3C) sends from the document page's frames only where
+    `latexlend.js` is loaded; its own preview is not wired.
+  * *Its PDF is older than your last edit* is not said (the sheet offers *Make it again* whenever a PDF is here).
+* **Found on the way, mended.** `lib/syncbuilds.py` `_write_part`: a book's reader offered with no files (a device
+  that holds little) was moved aside with nothing to put in its place, and deleted: the device lost its reader the
+  moment a lent PDF came back. Now nothing is touched when nothing came (`tests/app_jobs.mjs` checks the reader).
+* **Open.** The books shelf's chip is drawn by the same code as the documents shelf's (verified there); with the
+  harness's stand-in build (a reader of one file) the book's card leaves the shelf, so the book's chip is not
+  measured. A link whose thing was deleted does not fall back to Settings → Jobs yet; the `jobs-back/` folders of
+  delivered transcripts are not pruned; the film's own transcript (`transcribe` from the add flow) is driven by the
+  unit tests' doors, not end to end in the browser; macOS and Windows Chrome paths are from 1E's knowledge, unrun.
 
 <!-- end a0.7.1, lane 4B (design) -->
