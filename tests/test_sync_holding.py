@@ -205,6 +205,7 @@ class Holding(unittest.TestCase):
         self.assertEqual(self.row(self.D, BOOK)["hash"], self.row(self.C, BOOK)["hash"])
         self.assertFalse(os.path.exists(self.D.p("books/en/b1/audio/ch1.mp3")), "it comes light, as the first time")
         self.assertFalse(self.on(self.D, synclog.made_here, BOOK), "a new life, judged by its own first change")
+        self.assertNotIn(BOOK, [e["unit"] for e in self.on(self.D, X.elsewhere)], "its card goes")
 
     # ---------------------------------------------------------------- 10, 11: made here, kept whole
     def test_10_made_here_kept_whole(self):

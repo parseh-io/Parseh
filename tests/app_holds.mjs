@@ -227,7 +227,8 @@ w.close(); print('1')`, Pt);
   assert(/cannot be reached.*Stopped at/.test(lostSaid), 'the partner SIGSTOPped mid-film: the cover says it cannot be reached and where it stopped: ' + lostSaid.slice(0, 100));
   await shot('player-lost');
   dev.partnerBack();
-  const back = await until(() => page.evaluate(() => { const c = document.querySelector('.dk-cover'); return c && !c.hidden && /is back/.test(c.textContent) ? c.textContent : ''; }), 30000, 500);
+  const back = await until(() => page.evaluate(() => { const c = document.querySelector('.dk-cover'); return c && !c.hidden && / is back$/.test(c.querySelector('.dk-cover-title').textContent) ? c.textContent : ''; }), 40000, 500);
+  if (!/is back/.test(back)) console.log('reach now:', JSON.stringify(await page.evaluate(() => fetch('/m/holds/api/reach?owner=' + encodeURIComponent('video:english/far-market-c0ffee')).then(r => r.text()))));
   assert(/is back.*Go on from/.test(back), 'SIGCONT: the cover says it is back, with Go on from, and nothing plays by itself: ' + back.slice(0, 80));
   eq(await page.evaluate(() => document.getElementById('film').paused), true, 'it did not play by itself (decision 2)');
   await shot('player-back');
@@ -241,7 +242,7 @@ w.close(); print('1')`, Pt);
   await openGroup();
   await tap('#ah-gear button:has-text("Remove from this device")');
   await sleep(1200);
-  const dlg = await page.evaluate(() => document.querySelector('.dk-sheet:last-of-type')?.textContent || '');
+  const dlg = await page.evaluate(() => ([...document.querySelectorAll('.dk-sheet')].pop() || {}).textContent || '');
   assert(/Remove “A Book Far Away” from this device\?/.test(dlg) && /It stays on .* \(as of its sync/.test(dlg) && /Nobody is asked anything/.test(dlg),
          'the dialog says it stays on the partner, as of its sync, and that nobody is asked: ' + dlg.slice(0, 140));
   await shot('remove-dialog');
@@ -266,14 +267,16 @@ w.close(); print('1')`, Pt);
   console.log('\n== Fetch from the card');
   await tap('.app-else[data-owner="book:english/mini-far"] .ah-fetch');
   await sleep(800);
-  const fsheet = await page.evaluate(() => document.querySelector('.dk-sheet:last-of-type')?.textContent || '');
+  const fsheet = await page.evaluate(() => ([...document.querySelectorAll('.dk-sheet')].pop() || {}).textContent || '');
   assert(/With everything/.test(fsheet) && /Fetch · /.test(fsheet) && /free on this device/.test(fsheet), 'Fetch\'s sheet: what comes, what stays, the room free: ' + fsheet.slice(0, 120));
   await shot('fetch-sheet');
   await tap('.dk-sheet .dk-sheet-foot .dk-primary');
   const back2 = await until(() => has('books/english/mini-far/book.json'), 40000);
   assert(back2 && !has('books/english/mini-far/audio/far2.mp3'), 'Fetch brought it back, light as the first time');
   await sleep(2500);
-  eq(await page.evaluate(() => !!document.querySelector('.app-else[data-owner="book:english/mini-far"]')), false, 'its card became an ordinary card');
+  if (!eq(await page.evaluate(() => !!document.querySelector('.app-else[data-owner="book:english/mini-far"]')), false, 'its card became an ordinary card'))
+    console.log('elsewhere now:', JSON.stringify(await page.evaluate(() => fetch('/m/holds/api/elsewhere').then(r => r.text()))).slice(0, 600));
+  sh(`cp -r ${Pt}/root/books/english/mini-far/reader ${D}/root/books/english/mini-far/`);   // lane G's lent build, again
 
   console.log('\n== Settings -> What this device holds');
   await dev.open('/m/settings/holds/');

@@ -378,7 +378,10 @@ def elsewhere(partner=None):
     with _LOCK:
         got = _db().execute(q + " ORDER BY e.unit, e.at DESC", args).fetchall()
     out = collections.OrderedDict()
+    live = {r["unit"] for r in synclog.rows(deleted=False)}
     for uid, p, h, at, doc in got:
+        if uid in live:                 # held here now (a fetch raced a pull that still counted it left out)
+            continue
         e = out.setdefault(uid, {"unit": uid, "kind": syncunits.kind_of(uid), "owner": owner_of(uid),
                                  "partners": [], "about": {}})
         e["partners"].append(p)

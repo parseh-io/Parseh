@@ -131,7 +131,11 @@ def unit(owner):
     ag = H.agreed_partners(owner)
     pid = ag[0][0] if ag else (next(iter(names)) if names else None)
     pol = X.holding()["light"]
-    return {"owner": owner, "here": True, "kind": row["kind"], "made_here": H.made_here(owner),
+    try:
+        title = X.about(owner, row)["title"]
+    except Exception:                                   # noqa: BLE001
+        title = owner.split("/")[-1]
+    return {"owner": owner, "here": True, "kind": row["kind"], "made_here": H.made_here(owner), "title": title,
             "keep_all": not pol["units"].get(owner, pol["kinds"].get(row["kind"], False)),
             "files": files, "notes": notes,
             "partner": {"id": pid, "name": names.get(pid, ""), "reachable": reach.get(pid, False),
