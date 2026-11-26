@@ -20,6 +20,11 @@
   var url = base + "/lend";
   var SEL = '.latex-fail[data-latex-kind="compiler"], .latex-inline-fail[data-latex-kind="compiler"]';
   var looked = null, busy = false, bar = null, timer = null;
+  // A DEVICE (a0.7.1 4B; docs/app-ui.md "The jobs a device sends", a drawing): the frame says who draws them, the
+  // kit's send sheet sends them (Devkit.sendJob), and every frame of the page follows the one job (Devkit.job)
+  var K = document.documentElement.getAttribute("data-app") && window.Devkit && window.Devkit.sendJob ? window.Devkit : null;
+  var partner = K ? K.partnerSays() : "";
+  var here = location.pathname + location.search;
 
   function post(body) {
     return fetch(url, {method: "POST", credentials: "same-origin", cache: "no-store",
@@ -33,6 +38,7 @@
     });
   }
   function label(n) {
+    if (K) return "Have " + (partner || "a computer") + " draw " + (n === 1 ? "it" : "them");
     return n === 1 ? "Have a paired computer draw it" : "Have a paired computer draw these " + n;
   }
   function button(n) {
@@ -50,6 +56,13 @@
     s.style.marginInlineStart = ".6em";
     p.appendChild(b);
     p.appendChild(s);
+    if (K) {
+      b.className = "dk-btn dk-primary";
+      s.textContent = n === 1 ? "The drawing on this page waits for it." : n + " drawings on this page wait for it.";
+      s.className = "latex-lend-say dk-jobnote";
+      s.style.display = "block";
+      s.style.marginInlineStart = "0";
+    }
     return p;
   }
   function place(n) {
@@ -78,9 +91,46 @@
       looked = post({look: true}).then(function (r) { return r.json(); })
         .catch(function () { looked = null; return null; });
     }
-    looked.then(function (j) { if (j && j.send && j.missing) place(j.missing); });
+    looked.then(function (j) {
+      if (!(j && j.send && j.missing)) return;
+      if (K && !partner) return;      // no partner paired: no button (the frame says why in words)
+      place(j.missing);
+      if (K && !resume.done) { resume.done = true; resume(); }
+    });
+  }
+  function follow(j) {
+    // every frame says it is being drawn with the others; the first carries the job's card
+    var frames = Array.prototype.slice.call(sheet.querySelectorAll(SEL)).filter(function (f) { return f.classList.contains("latex-fail"); });
+    var who = j.taken_by_name || j.prefer_name || partner || "a computer";
+    var n = frames.length;
+    frames.forEach(function (f, i) {
+      var old = f.querySelector(".latex-lend"); if (old) old.remove();
+      var box = document.createElement("div");
+      box.className = "latex-lend latex-lend-job";
+      f.insertBefore(box, f.querySelector(".latex-code") || null);
+      if (i === 0) K.job(box, {id: j.id, what: "The drawings", onDone: function () { setTimeout(function () { location.reload(); }, 400); },
+                              onCancelled: function () { location.reload(); }, again: function () { busy = false; send(); }});
+      else box.appendChild(Object.assign(document.createElement("p"), {className: "dk-jobnote",
+        textContent: "Being drawn on " + who + ", with the page’s " + (n - 1 === 1 ? "other drawing" : (n - 1) + " other drawings") + "."}));
+    });
+  }
+  function resume() {
+    // a job already sent from this page (a reload, a kill): its card again
+    fetch("/__jobs/list", {credentials: "same-origin", cache: "no-store"}).then(function (r) { return r.json(); }).then(function (L) {
+      var j = (L.jobs || []).filter(function (x) { return x.kind === "latex-draw" && x.meta && x.meta.link === here &&
+        (x.state === "waiting" || x.state === "taken"); })[0];
+      if (j) { busy = true; follow(j); }
+    }).catch(function () {});
+  }
+  function sendApp() {
+    busy = true;
+    K.sendJob({kind: "latex-draw", thing: (document.title || "").replace(/\s*[—|-]\s*Parseh.*$/, ""), link: here,
+      send: function (to, extra) {
+        return post({send_to: to, job_meta: extra.meta}).then(function (r) { return r.json(); });
+      }}).then(function (j) { if (j) follow(j); else busy = false; }, function () { busy = false; });
   }
   function send() {
+    if (K && !busy) return sendApp();
     if (busy) return;
     busy = true;
     buttons().forEach(function (b) { b.disabled = true; });

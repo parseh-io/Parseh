@@ -39,6 +39,58 @@
   --dk-safe-r:env(safe-area-inset-right,0px);
 }
 
+/* ---------------- 4B: the jobs a device sends -- the tiles (a choice of one), the job's card, the send sheet, a chip.
+   (Placed here, not at the end of the file, so that 4A's additions at the end merge without a conflict.) */
+.dk-tiles{display:flex;flex-direction:column;gap:var(--dk-gap);margin:6px 0 12px}
+.dk-tile{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:64px;
+  box-sizing:border-box;padding:10px 14px 10px 44px;border:1.5px solid var(--dk-rule);border-radius:12px;position:relative;
+  background:var(--dk-bg);color:var(--dk-ink);font:inherit;text-align:start;cursor:pointer;width:100%}
+.dk-tile::before{content:"";position:absolute;left:14px;top:50%;width:18px;height:18px;margin-top:-9px;border-radius:50%;
+  border:2px solid var(--dk-dim);box-sizing:border-box}
+.dk-tile[aria-checked=true]{border-color:var(--dk-accent);box-shadow:0 0 0 1px var(--dk-accent) inset}
+.dk-tile[aria-checked=true]::before{border:6px solid var(--dk-accent)}
+.dk-tile.dk-off{opacity:.55;cursor:default}
+.dk-tile.dk-warn{border-color:#c98a00}
+.dk-tile-sub{font-size:14px;color:var(--dk-dim);line-height:1.35}
+.dk-chip{display:inline-block;font-size:13px;line-height:1.3;padding:3px 9px;border-radius:999px;border:1px solid #c98a00;
+  color:var(--dk-ink);background:color-mix(in srgb,#c98a00 12%,var(--dk-bg));margin:4px 0;overflow-wrap:anywhere}
+.dk-chip.dk-chip-ok{border-color:#2e7d32;background:color-mix(in srgb,#2e7d32 12%,var(--dk-bg))}
+.dk-job{border:1.5px solid var(--dk-rule);border-left:5px solid var(--dk-accent);border-radius:12px;padding:12px 14px;
+  margin:8px 0 14px;background:var(--dk-bg);color:var(--dk-ink)}
+.dk-job[data-state=done]{border-left-color:#2e7d32}
+.dk-job.dk-job-bad{border-left-color:#b00020}
+.dk-job[data-stage=person],.dk-job[data-stage=review]{border-left-color:#c98a00}
+.dk-job-head{display:flex;gap:10px;align-items:center;font-size:17px}
+.dk-job-spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--dk-rule);border-top-color:var(--dk-accent);
+  animation:dk-job-spin 1s linear infinite;flex:none}
+@keyframes dk-job-spin{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){.dk-job-spin{animation:none}}
+.dk-job-line{margin:6px 0;line-height:1.4}
+.dk-job progress{width:100%;height:8px;margin:4px 0}
+.dk-job-steps{list-style:none;padding:0;margin:6px 0;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:var(--dk-dim)}
+.dk-job-steps .dk-step-now{color:var(--dk-ink);font-weight:600}
+.dk-job-sent{font-size:13px;color:var(--dk-dim);margin:4px 0 8px}
+.dk-job-row{display:flex;flex-wrap:wrap;gap:var(--dk-gap)}
+html[data-form=short] .dk-job-steps{display:none}
+.dk-send-h{font-size:15px;margin:10px 0 2px}
+.dk-send-what{font-weight:600;overflow-wrap:anywhere;margin:4px 0}
+.dk-send-line{font-weight:600;margin-top:6px}
+.dk-send-line.dk-warn-line{color:#8a5d00;border-left:4px solid #c98a00;padding-left:8px}
+.dk-send-sub,.dk-send-note{color:var(--dk-dim);font-size:14px;line-height:1.4;margin:4px 0}
+.dk-send-more{margin:6px 0;border-top:1px solid var(--dk-rule)}
+.dk-send-moreh{min-height:var(--dk-target);display:flex;align-items:center;cursor:pointer;font-weight:600}
+.dk-send-exact{display:flex;gap:10px;align-items:center;min-height:var(--dk-target)}
+.dk-send-exact input{width:48px;height:48px;margin:0;flex:none;accent-color:var(--dk-accent)}
+.dk-send-bad{color:#b00020}
+.dk-jobnote{color:var(--dk-dim);font-size:14px}
+/* Settings → Jobs (lib/appsettings.js, 4B's part): a row a job, 64 px, a button */
+.as-jobs>li{list-style:none}
+.as-jobrow{display:flex;gap:12px;align-items:center;min-height:64px;width:100%;box-sizing:border-box;padding:8px 10px;
+  border:0;border-bottom:1px solid var(--dk-rule);background:transparent;color:inherit;font:inherit;text-align:start;cursor:pointer}
+.as-jobrow[data-state=done] .as-dim{color:#2e7d32}
+.as-jobrow[data-state=failed] .as-dim{color:#b00020}
+.as-jobic{font-size:22px;width:28px;text-align:center;flex:none}
+
 /* ---------------- a button of the kit: 48 px, pressed the moment a finger lands */
 .dk-btn{min-height:var(--dk-target);min-width:var(--dk-target);box-sizing:border-box;
   display:inline-flex;align-items:center;justify-content:center;gap:6px;

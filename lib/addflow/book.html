@@ -183,6 +183,18 @@
       'Its PDF is not made on this device' + (p ? '; ' + p + ' can make it.' : ': a PDF needs LaTeX, which this device does not have.');
     if (reader) ways.insertAdjacentHTML('beforeend', '<li><a class="af-way" id="r-open" href="' + AF.esc(r.href) +
       '"><span class="ic">&#128214;</span><div><b>Open it</b><span class="sub">Read from chapter 1.</span></div></a></li>');
+    if (p && r.href && K.pdfSend) {
+      // 4B: the tile under the sentence -- the PDF made on the paired computer (its reader too, if it failed here)
+      ways.insertAdjacentHTML('beforeend', '<li><button type="button" class="af-way" id="r-pdf"><span class="ic">&#128196;</span><div><b>Have ' +
+        AF.esc(p) + ' make its PDF</b><span class="sub">' + (reader ? 'It comes back and is kept with the book.' : 'Its reader too; they come back and are kept with the book.') + '</span></div></button></li>');
+      $('#r-pdf').addEventListener('click', function () {
+        K.pdfSend({kind: 'book', page: r.href, thing: r.title || F.name, reader: !reader}).then(function (j) {
+          if (!j) return;
+          var li = $('#r-pdf').parentNode; li.innerHTML = '';
+          K.job(li, {id: j.id, what: 'The PDF'});
+        });
+      });
+    }
     if (r.audio === 'linked' && r.audio_file && !r.audio_here)
       ways.insertAdjacentHTML('beforeend', '<li><a class="af-way" id="r-rec" href="/m/books/add/recording/?book=' +
         encodeURIComponent(r.book) + '"><span class="ic">&#127911;</span><div><b>Attach the recording</b><span class="sub">' +

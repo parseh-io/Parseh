@@ -197,13 +197,20 @@ def transcript(jid):
     words = {"token": None, "count": 0}
     timings = record.get("timings")
     if isinstance(timings, dict) and not record.get("reviewed"):
-        with contextlib.suppress(Exception):
+        # THE WORD TIMES, held here under a token of this device's (as lib/sttjobs.py _adopt holds a lent
+        # transcription's): the add flow names it, and the video made from this very text takes them in
+        # (wordtimes.adopt checks the text is the one they were made for: a review that changed it drops them)
+        try:
             import wordtimes
-            token = (job.get("id") or "") if re.match(r"^[A-Za-z0-9_-]{6,64}$", job.get("id") or "") else ""
-            token = token or secrets.token_hex(12)
+            token = secrets.token_urlsafe(12)
+            other = job.get("id") or ""
+            if isinstance(other, str) and re.match(r"^[A-Za-z0-9_-]{16}$", other):
+                timings = json.loads(json.dumps(timings, ensure_ascii=False).replace(other, token))
             timings["job"] = token
             wordtimes.hold(token, timings)
             words = {"token": token, "count": len(timings.get("atoms") or timings.get("words") or [])}
+        except Exception as e:                        # noqa: BLE001 -- never the transcript
+            words = {"token": None, "count": 0, "why": str(e)[:200]}
     lines = sum(1 for ln in text.splitlines() if ln.strip() and not re.match(r"^\s*(\d+:)?\d+:\d\d", ln))
     return {"ok": True, "text": text, "words": words, "lines": lines, "reviewed": bool(record.get("reviewed")),
             "model": (job.get("whisper_source") or {}).get("model") if isinstance(job.get("whisper_source"), dict)
@@ -236,18 +243,25 @@ def unit_of_page(page):
     return None, None, None
 
 
-def pdf_here(kind, folder):
-    """The PDF this thing has here -> {"name", "size", "at"} or None."""
+def pdf_here(kind, folder, page=""):
+    """The PDF this thing has here -> {"name", "size", "at", "url"} or None."""
     if not folder or not os.path.isdir(folder):
         return None
-    names = [os.path.basename(folder) + ".pdf", "main.pdf"] if kind == "book" else []
-    names += sorted(n for n in os.listdir(folder) if n.lower().endswith(".pdf"))
-    for n in names:
-        p = os.path.join(folder, n)
-        if os.path.isfile(p):
-            st = os.stat(p)
-            return {"name": n, "size": st.st_size, "at": st.st_mtime}
-    return None
+    page = (page or "").split("?")[0]
+    if kind == "doc":
+        p = os.path.join(folder, "build", "main.pdf")
+        m = re.match(r"^/studio/doc/([a-z0-9\-]+)", page)
+        found = [(p, "/studio/pdf/%s" % m.group(1) if m else None)] if os.path.isfile(p) else []
+    else:
+        base = re.sub(r"reader/.*$", "", page)
+        names = [os.path.basename(folder) + ".pdf", "main.pdf"]
+        names += sorted(n for n in os.listdir(folder) if n.lower().endswith(".pdf"))
+        found = [(os.path.join(folder, n), base + n) for n in names if os.path.isfile(os.path.join(folder, n))]
+    if not found:
+        return None
+    path, url = found[0]
+    st = os.stat(path)
+    return {"name": os.path.basename(path), "size": st.st_size, "at": st.st_mtime, "url": url}
 
 
 # ------------------------------------------------------------------ the test's tone (the recorder's stand-in)
@@ -439,7 +453,8 @@ def handle(h, method, path):
     if path == "/__jobs/latest" and method == "GET":
         kind, unit, folder = unit_of_page(_q(h, "page"))
         job = sj.latest_for(_q(h, "kind"), unit) if unit else None
-        return h.send_json({"ok": True, "unit": unit, "job": job, "pdf": pdf_here(kind, folder), "now": time.time()})
+        return h.send_json({"ok": True, "unit": unit, "job": job, "pdf": pdf_here(kind, folder, _q(h, "page")),
+                            "now": time.time()})
     if path == "/__jobs/transcript" and method == "GET":
         got = transcript(_q(h, "id"))
         if got is None:

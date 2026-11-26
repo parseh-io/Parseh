@@ -73,9 +73,12 @@
     <p class="hint" id="tr-count">&nbsp;</p>
     <p class="hint">On a phone YouTube’s own transcript is hard to copy: a .srt or .vtt file is the easier way.</p>
     <ul class="af-ways" id="job-place" hidden>
-      <!-- 4B's place: "Have <partner> make it" -- the job a device sends (a0.7.1 phase 4); drawn only with a computer paired -->
-      <li><button type="button" class="af-way af-later" id="job" disabled><span class="ic">&#128187;</span><div><b id="job-b">Have a paired computer make it</b><span class="sub">It records or transcribes the video and sends the transcript back. Comes with the jobs a device sends.</span></div></button></li>
+      <!-- 4B: "Have <partner> make it" -- the job a device sends (docs/app-ui.md "The jobs a device sends (4B)");
+           drawn only with a computer paired -->
+      <li><button type="button" class="af-way" id="job"><span class="ic">&#128187;</span><div><b id="job-b">Have a paired computer make it</b><span class="sub" id="job-sub">It records or transcribes the video with Whisper and sends the transcript back.</span></div></button></li>
     </ul>
+    <p class="hint" id="job-none" hidden>No computer is paired: a transcript is pasted here, or a .srt or .vtt file is chosen.</p>
+    <div class="af-say af-ok" id="job-took" hidden></div>
   </section>
 
   <section data-step data-title="The glosses" data-when="src!=zip" id="s-gl">
@@ -140,7 +143,8 @@
         case 's-film': return F.data.film || F.data.filmSending ? true : 'Choose the film or the sound';
         case 's-zip': return !zipLook || !zipLook.ok || !zipLook.fits ? 'Choose the video’s .zip' :
                              (zipLook.at && !F.state.dup ? 'Choose what to do with the one already here' : true);
-        case 's-tr': return $('#v-tr').value.trim() ? true : 'Paste the transcript, or choose a .srt or .vtt';
+        case 's-tr': return F.data.job ? 'The transcript is being made on ' + (F.data.job.who || 'the computer') :
+                             $('#v-tr').value.trim() ? true : 'Paste the transcript, or choose a .srt or .vtt';
         case 's-gl': return F.state.gl ? true : 'Choose who glosses it';
         case 's-prompt': return prepared ? true : 'The prompt is being made';
         case 's-ans': return $('#v-ans').value.trim() ? true : 'Paste the chatbot’s answer';
@@ -160,6 +164,79 @@
   AF.paste($('#paste-tr'), $('#v-tr'));
   AF.paste($('#paste-ans'), $('#v-ans'));
   if (partner) { $('#job-place').hidden = false; $('#job-b').textContent = 'Have ' + partner + ' make it'; }
+  else $('#job-none').hidden = false;
+
+  /* ---- 4B: THE TRANSCRIPT MADE ON A PAIRED COMPUTER.  The job's id is in the flow's draft (F.data.job), so a kill,
+     the background or a reopened page finds the card again; while it runs the step waits (decision 6) ---- */
+  var jobCard = null;
+  function trTools(on) {
+    ['.af-bigfield', '#tr-count', '#job-place'].forEach(function (s) { var n = $(s, $('#s-tr')) || $(s); if (n) n.hidden = !on; });
+    $('#s-tr').querySelectorAll(':scope > p.hint').forEach(function (n) { n.hidden = !on || (n.id === 'job-none' && !!partner); });
+  }
+  function followJob() {
+    var j = F.data.job;
+    if (!j || jobCard) return;
+    var place = $('#job-card');
+    if (!place) { place = document.createElement('div'); place.id = 'job-card'; $('#s-tr').insertBefore(place, $('#s-tr').firstChild); }
+    trTools(false);
+    $('#job-took').hidden = true;
+    $('#s-tr').dataset.next = 'Waits for the transcript';
+    F.st.refresh();
+    jobCard = K.job(place, {id: j.id, what: 'The transcript', onDone: tookJob,
+      onCancelled: function () { endJob(); },
+      again: function (jj) { endJob(); askJob(jj.taken_by || null); },
+      paste: function () { endJob(); $('#v-tr').focus(); }});
+  }
+  function endJob() {
+    if (jobCard) { jobCard.stop(); jobCard = null; }
+    F.data.job = null; F.save();
+    delete $('#s-tr').dataset.next;
+    trTools(true);
+    F.st.refresh();
+  }
+  function tookJob(jj) {
+    var id = F.data.job && F.data.job.id;
+    AF.json('/__jobs/transcript?id=' + encodeURIComponent(id)).then(function (r) {
+      endJob();
+      if (r.status !== 200 || !r.body.ok) { AF.refuse($('#s-tr'), r.body.error || 'The transcript did not arrive.'); return; }
+      var t = r.body, f = $('#v-tr');
+      f.value = t.text; f.dispatchEvent(new Event('input', {bubbles: true}));
+      F.data.jobWords = t.words && t.words.token || null;
+      var took = $('#job-took');
+      took.hidden = false;
+      took.textContent = 'Made on ' + (t.by || jj.taken_by_name || 'the computer') + ' by Whisper' + (t.model ? ' (' + t.model + ')' : '') +
+        (t.reviewed ? ', reviewed there' : '') + '; ' + t.lines + ' lines' + (t.words && t.words.count ? ', with word times' : '') +
+        '. Check it above, then go on.';
+      F.save(); F.st.refresh();
+      fetch('/__jobs/news/seen', {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'},
+                                   body: JSON.stringify({ids: [id]})}).catch(function () {});
+      K.say('The transcript is here.');
+    });
+  }
+  function askJob(failedOn) {
+    var yt = F.state.src !== 'file';
+    var url = $('#v-url').value.trim();
+    var o = {kind: yt ? 'record-transcribe' : 'transcribe', failedOn: failedOn,
+             args: {url: yt ? url : '', lang: $('#v-lang').value}, link: '/m/videos/add/',
+             thing: yt ? url.replace(/^https?:\/\/(www\.)?/, '') : (F.data.film && F.data.film.name) || 'the film'};
+    var go = function () {
+      if (!yt) o.film = {path: F.data.film.path, name: F.data.film.name, size: F.data.film.bytes};
+      K.sendJob(o).then(function (j) {
+        if (!j) return;
+        F.data.job = {id: j.id, kind: o.kind, who: j.prefer_name || j.taken_by_name || partner || 'the computer',
+                      line: 'Transcript: sent to ' + (j.prefer_name || partner || 'a computer')};
+        F.data.jobWords = null;
+        F.save();
+        followJob();
+      });
+    };
+    if (!yt && !F.data.film) {
+      // a film still being copied in is sent once it is in (3B decision 6)
+      $('#job-took').hidden = false; $('#job-took').textContent = 'The film is sent once it is copied in…';
+      filmReady().then(function () { $('#job-took').hidden = true; go(); }, function (e) { $('#job-took').textContent = e.message; });
+    } else go();
+  }
+  $('#job').addEventListener('click', function () { askJob(null); });
   $('#v-url').addEventListener('input', function () {
     var id = vid(this.value), ok = $('#url-ok');
     ok.hidden = !id; ok.textContent = id ? 'A YouTube video: ' + id + '.' : '';
@@ -287,6 +364,7 @@
     });
     if (F.data.film) { $('#film-picked').textContent = F.data.film.name + ' · ' + AF.size(F.data.film.bytes) + ' — in.'; }
     $('#v-tr').dispatchEvent(new Event('input'));
+    if (F.data.job) followJob();
   });
   var given = new URLSearchParams(location.search).get('token');
   F.ready.then(function () {
@@ -306,6 +384,7 @@
     var ov = {};
     ['title', 'level', 'blurb'].forEach(function (k) { if ($('#v-' + k).value) ov[k] = $('#v-' + k).value; });
     if (Object.keys(ov).length) b.overrides = ov;
+    if (F.data.jobWords) b.wordtimes = F.data.jobWords;      // 4B: the word times the job brought back
     return Object.assign(b, ov.title ? {title: ov.title} : {}, extra || {});
   }
   function prepare() {
