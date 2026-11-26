@@ -2522,12 +2522,35 @@ answer. They are rules now.
   * Back from the LLM sheet returns to the chunk's sheet with the stretch dropped, not to the stretch bar.
   * The book's stretch is picked by sentence (the computer's unit), not by chunk.
   * *Delete the gloss*'s undo is a pick bar with *Undo* for six seconds.
-* **Open.** *Look it up…* in More is not built (the reader's mobile dictionary button stays in its gloss sheet); the
-  word line of Japanese and Chinese is not drawn in the sheet (a worded chunk whose words change is refused by the
-  server in its words, as on a computer without its strip); the *kanbun order* switch of either information sheet is
-  not offered; an LLM sheet open when the app was killed comes back only when the same stretch is opened again; "This
-  video was changed on <partner>" on reopening is not said yet (3D's open item too); the computer's sources column is
-  not offered.
+* **Fix D (a0.7.1), the open items closed.**
+  * *Look it up…* in More: a sheet over the chunk's with what the computer's sources column shows from the same doors
+    (`/youtube/api/lookup`, the reader's `__lookup`): the dictionary's entries and the sentences somebody translated,
+    each with the computer's buttons (*romanisation →*, *→ vocabulary*, *meaning →*, *its meaning →*) that put into the
+    chunk's sheet; nothing is written before its *Save*. The design was silent on the machine's reading and the
+    external chatbot: they are left out (the stretch's LLM sheet is the device's chatbot path).
+  * The word line of a language divided into words (Japanese, Chinese): the computer's strip (`Parseh.wordstrip`) under
+    the reading, made again when the words or the reading change, its targets 48 px; saved with the chunk as the
+    computer sends it (with any changed text of a chunk that has a line). *Propose* where the server says it can.
+  * The *kanbun order* switch: a 48 px toggle in both information sheets, only where chunks have words (`reorders`).
+  * An LLM sheet whose prompt was copied or shared, or whose answer was pasted, comes back after a kill or a reload:
+    the page opens in the edit mode with the sheet on the same stretch and the answer as it was (`llm:chunk:` draft,
+    now also saying the prompt went out).
+  * The ✎ within reach: on a phone the top bar scrolls away while the video plays; while the bar's ✎ is out of sight a
+    56 px ✎ floats at the foot, at the right (`#am-edit-float`), gone in the edit mode and when the bar is back.
+  * "This video (book) was changed on <partner>": `lib/syncpage.js` draws it by itself (below, under the editor's
+    and the deck's notice); `appmedia.js` hears `parseh:unit-reload` first (its sheet's draft sent, the lease let go,
+    the edit mode to come back to).
+* **The "changed on <partner>" notice (3C, 3D, 3E; fix D).** In the app mode only, `lib/syncpage.js` on every page whose
+  unit the server knows. The `unit` answer carries the unit's version (`lib/unitchanges.py`: the newest change in the
+  change log, and the newest *adopt*, with the partner's name; a deck counts its exercises); the page notes the
+  version it drew and asks again every 20 s and on a resume (`{"only": "version"}`). Beside the page's drafts it keeps
+  `sync-seen:<unit>` (the version they were typed on; never synced), so a page opened again after a kill says it too.
+  The bar, at the top, 48 px: "This document was changed on <partner>. Your changes not yet saved are kept." with
+  *Reload* (the drafts come back with it), *Look at theirs* (the drafts put aside under `sync-aside:<unit>`, the page on
+  the partner's version, then *Bring mine back* / *Throw mine away*) and ×; with no draft, "Reload to see it". The
+  page's drafts are the store's keys naming its address or its unit. Tests: `tests/app_changed_notice.mjs` (the editor,
+  the deck), `tests/app_media_edit.mjs` (`changed`: the video, the book).
+* **Open.** The computer's sources column's machine reading and external chatbot are not in *Look it up*.
 
 ---
 

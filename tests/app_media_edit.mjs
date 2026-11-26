@@ -5,7 +5,8 @@
      deno run --allow-all tests/app_media_edit.mjs           (CHROME_BIN, PARSEH_PYTHON as for every launcher suite)
      E3_SHOTS=<dir> deno run --allow-all tests/app_media_edit.mjs    also photographs the built screens in the five
                                                                      forms, with an index.html contact sheet
-     E3_ONLY=forms,learner,words,divide,llm,info,chapter,note,notes,delete,draft,back,broken   only those parts
+     E3_ONLY=forms,learner,words,divide,llm,info,chapter,note,notes,delete,draft,back,look,wordline,kanbun,llmkill,float,
+             changed,broken   only those parts (changed starts a partner: tests/app_device.py partner)
 
    Through the launcher's harness (tests/applaunch.mjs): the device in a seeded tree, its limits on, headless, BY TOUCH
    (CDP taps), the keyboard by a shrunken viewport.  The Persian fixture video (tests/fixtures/videos/persian, given
@@ -21,6 +22,14 @@
        a note in a seam; a video deleted from its ⋯ and from the shelf, and put back from Settings);
      * the draft across a reload, a server restart and the background; the back order; the learner's taps unchanged
        outside the edit mode;
+   fix D (the 3E open items, and the "changed on <partner>" notice):
+     * Look it up… in More: the computer's lookup (dictionary, sentences) in a sheet, its buttons put into the sheet;
+     * the Japanese word line (Parseh.wordstrip) in the chunk's sheet, saved with it; the kanbun switch in the
+       information sheet of a worded language only, saved;
+     * the LLM sheet with its copied prompt and pasted answer back after the server was killed and the page reopened;
+     * on a phone the top bar scrolled away while the video plays: a 48 px ✎ floats within reach and turns the mode on;
+     * paired with a partner that changes the video and the book: "This video/book was changed on <partner>", Reload,
+       the partner's version on the page and the unsaved draft back;
    and last the suite's own check: deliberately broken code (served through a route) must make its checks fail.
 
    A BOOK REBUILT BY A SAVE inside a tree outside the checkout (every harness's) loses its relative climb to lib/
@@ -41,7 +50,7 @@ const ONLY = (Deno.env.get('E3_ONLY') || '').split(',').filter(Boolean);
 const want = part => !ONLY.length || ONLY.includes(part);
 const FORMS = ['phone', 'phone-sideways', 'split', 'tablet', 'tablet-sideways'];
 try { await Deno.remove(RUN, {recursive: true}); } catch (_) {}
-const dev = await startDevice({form: 'phone', headless: true, tree: 'seeded', limits: true, run: RUN + '/dev'});
+const dev = await startDevice({form: 'phone', headless: true, tree: 'seeded', limits: true, run: RUN + '/dev', partner: want('changed')});
 let p = dev.page;
 const flags = {};
 p.on('pageerror', e => { if (!flags.stack) { flags.stack = e.stack; console.log('  PAGEERROR ' + String(e.stack).slice(0, 900)); } });
@@ -701,6 +710,243 @@ async function draft() {
   await dev.turn('phone');
 }
 
+
+/* ======================= fix D: Look it up (3E's More) ======================= */
+async function look() {
+  console.log('\nLook it up… in More');
+  for (const kind of ['video', 'book']) {
+    await dev.turn('phone'); await dropDrafts();
+    await openPage(kind === 'video' ? VURL : BURL); await enter();
+    await openSheet(kind === 'video' ? VBLOCK(1, 1) : BBLOCK(await bookChunk()));
+    const en0 = await p.evaluate(() => document.querySelector('.am-chunk [data-k=en]').value);
+    await sheetButton('More…', '.am-chunk'); await sheetButton('Look it up', '.am-more');
+    const j = await waitFor(() => window.ParsehAppMedia.state.lookup && document.querySelector('.am-lookup.dk-in') && ParsehAppMedia.state.lookup, null, 20000, 'the lookup');
+    check(kind + ': Look it up asks the computer’s lookup door and answers in a sheet', j && j.ok !== false, JSON.stringify(j).slice(0, 300));
+    const rows = await p.evaluate(() => ({dict: document.querySelectorAll('.am-lookup .am-ldict .am-lrow').length, pairs: document.querySelectorAll('.am-lookup .am-lpairs .am-lrow').length,
+      said: document.querySelector('.am-lookup').textContent.slice(0, 200)}));
+    check(kind + ': the dictionary and the sentences, each said (rows or "nothing")', (rows.dict > 0 || /dictionary has nothing/.test(rows.said)) && (rows.pairs > 0 || /Nothing in the corpus/.test(rows.said)), JSON.stringify(rows));
+    await measure(kind + ' Look it up');
+    await shot(`${kind}-22-look--phone`, 'More → Look it up: the dictionary, the sentences');
+    const put = await p.evaluate(() => { const b = [...document.querySelectorAll('.am-lookup.dk-in button')].find(x => /meaning →$/.test(x.textContent.trim())); if (!b) return null; b.id = 'e3-put'; return b.textContent.trim(); });
+    if (put) {
+      await tap('#e3-put', {scroll: true});
+      await dev.back(); await sleep(400);
+      const en1 = await p.evaluate(() => { const f = document.querySelector('.am-chunk.dk-in [data-k=en]'); return f ? f.value : null; });
+      check(kind + ': “' + put + '” puts it into the chunk’s sheet, back returns to it (nothing written yet)', en1 !== null && en1 !== en0 && en1.startsWith(en0), JSON.stringify({en0, en1}));
+    } else {
+      check(kind + ': (no sense or sentence on this device: the sheet says so)', /nothing|Nothing/.test(rows.said), rows.said);
+      await dev.back(); await sleep(300);
+      // the seeded device has no dictionary for this language: the door's answer is stood in for (a route, the
+      // answer's own shape) to drive the buttons that put a sense, a sentence's meaning and an entry into the sheet
+      const door = kind === 'video' ? /\/youtube\/api\/lookup$/ : /__lookup$/;
+      const fake = async route => route.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify({ok: true,
+        words: [{word: 'x', hits: [{headword: 'سلام', translit: 'salām', senses: ['A SENSE FROM THE DICTIONARY']}]}],
+        pairs: [{src: 'سلام دوست من', dst: 'A SENTENCE’S MEANING'}]})});
+      await p.context().route(u => door.test(u.pathname), fake);
+      await sheetButton('More…', '.am-chunk'); await sheetButton('Look it up', '.am-more');
+      await waitFor(() => document.querySelectorAll('.am-lookup.dk-in .am-lrow').length >= 2, null, 10000, 'the stand-in rows');
+      await sheetButton('meaning →', '.am-lookup'); await sheetButton('→ vocabulary', '.am-lookup'); await sheetButton('romanisation →', '.am-lookup');
+      await measure(kind + ' Look it up with rows');
+      await dev.back(); await sleep(400);
+      await p.context().unroute(u => door.test(u.pathname), fake);
+      const f = await p.evaluate(() => { const g = k => (document.querySelector('.am-chunk.dk-in [data-k=' + k + ']') || {}).value || ''; return {en: g('en'), voc: g('voc'), tr: g('tr')}; });
+      check(kind + ': meaning →, → vocabulary, romanisation → put into the chunk’s sheet (a stand-in answer), nothing written yet',
+            f.en.endsWith('A SENSE FROM THE DICTIONARY') && /\\dw\{سلام\}\{salām\} A SENSE/.test(f.voc) && f.tr.endsWith('salām') && !(await ann()).segments.some(sg => JSON.stringify(sg).includes('A SENSE FROM')), JSON.stringify(f));
+    }
+    while (await p.evaluate(() => document.querySelectorAll('.dk-sheet.dk-in').length)) { await tap('.dk-sheet.dk-in .dk-x').catch(() => dev.back()); await sleep(300); }
+    await dropDrafts();
+  }
+}
+
+/* ======================= fix D: the Japanese word line, the kanbun switch ======================= */
+const JV = 'aB3dE5fG7hI', JD = dev.tree + '/root/youtube/videos/japanese/' + JV, JURL = '/youtube/v/' + JV + '/';
+async function japanese() {
+  try { await Deno.stat(JD + '/annotations.json'); return; } catch (_) {}
+  const JF = ROOT + '/tests/fixtures/videos/japanese/' + JV;
+  await Deno.mkdir(JD, {recursive: true});
+  for (const f of ['transcript.txt', 'video.json', 'annotations.json']) await Deno.copyFile(JF + '/' + f, JD + '/' + f);
+  const meta = JSON.parse(await Deno.readTextFile(JD + '/video.json')); meta.url = '';
+  await Deno.writeTextFile(JD + '/video.json', JSON.stringify(meta, null, 1));
+  await Deno.copyFile(dev.tree + '/root/youtube/videos/english/street-market-a1b2c3/media.mp4', JD + '/media.mp4');
+}
+const jann = async () => JSON.parse(await Deno.readTextFile(JD + '/annotations.json'));
+async function wordline() {
+  console.log('\nthe Japanese word line in the chunk’s sheet');
+  await japanese(); await dev.turn('phone'); await dropDrafts();
+  await openPage(JURL); await enter();
+  await openSheet(VBLOCK(2, 0));
+  const strip = await p.evaluate(() => { const w = document.querySelector('.am-chunk.dk-in .wordstrip'); return w ? {chips: w.querySelectorAll('.ws-chips > *').length} : null; });
+  check('Japanese: the word line’s strip is drawn in the sheet (Parseh.wordstrip)', !!strip, JSON.stringify(strip));
+  await measure('phone Japanese the strip');
+  await shot('video-23-wordline--phone', 'Japanese: the word line in the phrase’s sheet');
+  await p.evaluate(() => { const b = document.querySelector('.am-chunk.dk-in .ws-astext'); b.id = 'e3-astext'; });
+  await tap('#e3-astext', {scroll: true});
+  await p.evaluate(() => { const t = document.querySelector('.am-chunk.dk-in .ws-text'); t.id = 'e3-wstext'; });
+  await tap('#e3-wstext', {scroll: true});
+  await p.evaluate(() => document.querySelector('#e3-wstext').select());
+  await p.keyboard.insertText('今日(きょう) は');
+  await sleep(300);
+  await p.evaluate(() => document.activeElement.blur());
+  await sheetButton('Save', '.am-chunk');
+  await waitFor(() => !document.querySelector('.am-chunk.dk-in') || document.querySelector('.am-chunk .am-said.bad'), null, 10000, 'saved');
+  const c = (await jann()).segments[2].chunks[0];
+  const said = await p.evaluate(() => { const e = document.querySelector('.am-chunk .am-said'); return e ? e.textContent : ''; });
+  check('Japanese: the word line saved with the phrase, as the computer saves it', c.words === '今日(きょう) は', JSON.stringify(c) + ' ' + said);
+}
+async function kanbun() {
+  console.log('\nthe kanbun switch');
+  await japanese(); await dev.turn('phone'); await dropDrafts();
+  await openPage(JURL); await enter();
+  await sheetButton('⋯', '.dk-band'); await sheetButton('Information and level', '.am-bandmore');
+  await waitFor(() => document.querySelector('.am-info.dk-in'), null, 5000, 'the information');
+  check('Japanese: the information sheet has the kanbun switch, off', await p.evaluate(() => { const b = document.querySelector('.am-info.dk-in .am-reorders'); return b && b.getAttribute('aria-pressed') === 'false'; }));
+  await measure('phone Japanese information');
+  await sheetButton('Read out of its written order', '.am-info');
+  await sheetButton('Save', '.am-info');
+  await waitFor(() => window.ParsehAppMedia && ParsehAppMedia.ready && ParsehAppMedia.state.cameBack, null, 20000, 'the player back');
+  const meta = JSON.parse(await Deno.readTextFile(JD + '/video.json'));
+  check('Japanese: “reorders” saved into video.json, back in the edit mode', meta.reorders === true && await p.evaluate(() => document.documentElement.classList.contains('am-on')), JSON.stringify(meta.reorders));
+  await p.evaluate(() => ParsehAppMedia.info());
+  check('…and the switch says so when opened again', await waitFor(() => { const b = document.querySelector('.am-info.dk-in .am-reorders'); return b && b.getAttribute('aria-pressed') === 'true'; }, null, 5000, 'the switch on').catch(() => false));
+  await dev.back(); await sleep(300);
+  await openPage(VURL); await enter();
+  await sheetButton('⋯', '.dk-band'); await sheetButton('Information and level', '.am-bandmore');
+  await waitFor(() => document.querySelector('.am-info.dk-in'), null, 5000, 'the information');
+  check('Persian (no words): no kanbun switch', !(await p.$('.am-info.dk-in .am-reorders')));
+  await dev.back(); await sleep(300);
+}
+
+/* ======================= fix D: the LLM sheet across a kill ======================= */
+async function llmkill() {
+  console.log('\nthe LLM sheet after the app was stopped');
+  for (const kind of ['video', 'book']) {
+    await dev.turn('phone'); await dropDrafts();
+    await openPage(kind === 'video' ? VURL : BURL); await enter();
+    await sheetButton('⋯', '.dk-band'); await sheetButton('Gloss a stretch', '.am-bandmore');
+    await waitFor(() => document.querySelector('.dk-pickbar'), null, 5000, 'the stretch bar');
+    await markBlock(kind === 'video' ? '#segs .seg[data-i="1"] .w' : 'main .sub[data-s="0"] [data-c]');
+    await markBlock(kind === 'video' ? '#segs .seg[data-i="2"] .w' : 'main .sub[data-s="1"] [data-c]');
+    await sheetButton('Next', '.dk-pickbar');
+    await waitFor(() => document.querySelector('.am-llmsheet.dk-in'), null, 5000, 'the LLM sheet');
+    await sheetButton('Copy the prompt', '.am-llmsheet');
+    await waitFor(() => window.ParsehAppMedia.state.prompt, null, 15000, 'the prompt');
+    await p.evaluate(() => { const t = ParsehAppMedia.llm.answer; t.id = 'e3-answer'; t.scrollIntoView({block: 'center'}); });
+    await tap('#e3-answer');
+    await p.keyboard.insertText('HALF AN ANSWER ' + kind);
+    await p.evaluate(() => document.activeElement.blur());
+    await sleep(1400);
+    await dev.killBySystem(); await settle(p, 1500);
+    await waitFor(() => window.ParsehAppMedia && ParsehAppMedia.ready, null, 30000, 'the page again');
+    const back = await waitFor(() => window.ParsehAppMedia.state.llmBack && document.querySelector('.am-llmsheet.dk-in') && ParsehAppMedia.llm.answer.value, null, 20000, 'the LLM sheet back').catch(() => '');
+    const where = await p.evaluate(() => ({on: document.documentElement.classList.contains('am-on'), at: ParsehAppMedia.state.llmBack}));
+    check(kind + ': killed and reopened: in the edit mode, the LLM sheet open on the same stretch, the answer as pasted', back === 'HALF AN ANSWER ' + kind && where.on && where.at && where.at.from === (kind === 'video' ? 1 : 0), JSON.stringify({back, where}));
+    if (kind === 'video') await shot('video-24-llm-after-kill--phone', 'the app stopped and opened again: the LLM sheet as it was');
+    await tap('.am-llmsheet.dk-in .dk-x'); await sleep(400);
+    check(kind + ': × throws it away', !JSON.stringify((await get('/__drafts/' + encodeURIComponent('llm:chunk:' + new URL(p.url()).pathname))).json || {}).includes('HALF AN ANSWER'));
+  }
+}
+
+/* ======================= fix D: the ✎ within reach while the video plays ======================= */
+async function float() {
+  console.log('\nthe ✎ within reach on a phone while the video plays');
+  await dev.turn('phone'); await dropDrafts();
+  await openPage(VURL);
+  await p.evaluate(() => window.scrollTo(0, 0)); await sleep(400);
+  check('the top bar in view: no floating ✎', !(await visible('#am-edit-float')));
+  await p.evaluate(() => ParsehPlayer.play()); await sleep(600);
+  // a finger reads on down the transcript, as the page follows the video
+  const cdp = await p.context().newCDPSession(p);
+  for (let k = 0; k < 3; k++) {
+    await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x: 200, y: 700}]});
+    for (let i = 1; i <= 10; i++) { await cdp.send('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: [{x: 200, y: 700 - 40 * i}]}); await sleep(16); }
+    await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []}); await sleep(250);
+  }
+  await cdp.detach(); await sleep(600);
+  const st = await p.evaluate(() => { const r = document.querySelector('#am-edit').getBoundingClientRect(); const f = document.querySelector('#am-edit-float');
+    const fr = f && f.getBoundingClientRect(); const top = fr && document.elementFromPoint(fr.x + fr.width / 2, fr.y + fr.height / 2);
+    return {barGone: r.bottom <= 0 || r.top >= innerHeight, float: !!f && !f.hidden && !!f.getClientRects().length, w: fr && Math.round(fr.width), h: fr && Math.round(fr.height),
+            onTop: !!top && (top === f || f.contains(top)), playing: !ParsehPlayer.paused(), ih: innerHeight, bottom: fr && Math.round(fr.bottom)}; });
+  check('the top bar scrolled away while the video plays: a ✎ floats within reach, 48 px, on top, on the screen',
+        st.barGone && st.float && st.w >= 48 && st.h >= 48 && st.onTop && st.bottom <= st.ih, JSON.stringify(st));
+  await shot('video-25-float--phone', 'the top bar scrolled away: the ✎ within reach');
+  await tap('#am-edit-float', {scroll: false});
+  await waitFor(() => document.documentElement.classList.contains('am-on') && document.querySelector('.dk-band'), null, 8000, 'the edit mode');
+  check('a tap on it turns the edit mode on (the video paused), and it goes', await p.evaluate(() => ParsehPlayer.paused() && !(document.querySelector('#am-edit-float').getClientRects().length)));
+  await dev.back(); await sleep(300);
+  for (const form of ['tablet-sideways']) {
+    await dev.turn(form); await openPage(VURL); await sleep(500);
+    check(form + ': the top bar in view, no floating ✎', !(await visible('#am-edit-float')));
+  }
+  await dev.turn('phone');
+}
+
+/* ======================= fix D: changed on <partner> (the video, the book) ======================= */
+async function changed() {
+  console.log('\n“changed on <partner>”: the video and the book');
+  await dev.turn('phone'); await dropDrafts();
+  const Pt = dev.run + '/partner';
+  const paired = await dev.pair();
+  check('paired with a real partner', paired.status === 200, JSON.stringify(paired.body).slice(0, 200));
+  const st = (await dev.devicePost('/settings/api/devices/state')).body;
+  const pid = st.partners[0].id, pname = st.partners[0].name;
+  async function syncNow() {
+    const t0 = Date.now() / 1000;
+    await dev.devicePost('/settings/api/devices/sync-now', {});
+    const t = Date.now();
+    for (;;) {
+      const s = (await dev.devicePost('/settings/api/devices/overview')).body.status.partners[pid] || {};
+      if (s.sent && s.sent.at > t0 && s.state === 'idle') return s;
+      if (Date.now() - t > 240000) return null;
+      await sleep(700);
+    }
+  }
+  const s1 = await syncNow();
+  check('synced: the partner has the video and the book', !!s1 && !!(await Deno.stat(Pt + '/root/youtube/videos/persian/' + V + '/annotations.json').catch(() => null)), JSON.stringify(s1).slice(0, 200));
+  const PB = Pt + '/root' + BURL.replace(/\/reader\/$/, '');
+  for (const kind of ['video', 'book']) {
+    await openPage(kind === 'video' ? VURL : BURL); await enter();
+    const sel = kind === 'video' ? VBLOCK(1, 0) : BBLOCK(await bookChunk());
+    await openSheet(sel);
+    await typeIn('en', 'MY DRAFT, NOT SAVED ' + kind);
+    await p.evaluate(() => document.activeElement.blur()); await sleep(1300);
+    await dev.back(); await sleep(300);      // the sheet closed, its draft kept
+    await dev.back(); await sleep(500);      // Done: the lease let go
+    check(kind + ': the draft kept, the mode off', !(await p.evaluate(() => document.documentElement.classList.contains('am-on'))) &&
+          JSON.stringify((await get('/__drafts/' + encodeURIComponent('chunk:' + new URL(p.url()).pathname))).json || {}).includes('MY DRAFT'));
+    // the partner changes it on its disk
+    const mark = 'CHANGED ON THE PARTNER ' + kind;
+    if (kind === 'video') {
+      const f = Pt + '/root/youtube/videos/persian/' + V + '/annotations.json';
+      const a = JSON.parse(await Deno.readTextFile(f)); a.segments[2].chunks[0].en = mark;
+      await Deno.writeTextFile(f, JSON.stringify(a, null, 1));
+    } else {
+      const f = PB + '/book.json';
+      const m = JSON.parse(await Deno.readTextFile(f)); m.blurb = mark;
+      await Deno.writeTextFile(f, JSON.stringify(m, null, 1));
+    }
+    await sleep(3000);
+    await syncNow();
+    const reached = kind === 'video' ? (await ann()).segments[2].chunks[0].en === mark : (await Deno.readTextFile(BD + '/book.json')).includes(mark);
+    check(kind + ': the partner’s change reached the device', reached);
+    await dev.background(); await sleep(300); await dev.resume();
+    const said = await waitFor(() => { const b = document.querySelector('[data-sync-changed=changed]'); return b && b.textContent; }, null, 25000, 'the notice').catch(() => '');
+    check(kind + ': the page says “This ' + kind + ' was changed on ' + pname + '”, the changes kept', said.includes('This ' + kind + ' was changed on ' + pname) && /kept/.test(said), said);
+    const t = await p.evaluate(() => [...document.querySelectorAll('[data-sync-changed] button')].map(b => { const r = b.getBoundingClientRect(); return Math.round(Math.min(r.width, r.height)); }));
+    check(kind + ': its buttons 48 px', t.length >= 2 && t.every(x => x >= 48), JSON.stringify(t));
+    await shot(`${kind}-26-changed--phone`, 'changed on the partner: Reload, Look at theirs');
+    await tap('[data-sync-changed] [data-sc=primary]', {scroll: false});
+    await sleep(1600);
+    await waitFor(() => window.ParsehAppMedia && ParsehAppMedia.ready && ParsehAppMedia.state.restored && document.querySelector('.am-chunk.dk-in'), null, 25000, 'the page again, the draft back').catch(() => {});
+    const v = await p.evaluate(m => ({en: (document.querySelector('.am-chunk.dk-in [data-k=en]') || {}).value, theirs: window.ParsehPlayer ? JSON.stringify(ParsehPlayer.edit.segs()).includes(m) : null,
+      notice: !!document.querySelector('[data-sync-changed]')}), mark);
+    check(kind + ': Reload: the draft back in its sheet, as typed', v.en === 'MY DRAFT, NOT SAVED ' + kind, JSON.stringify(v));
+    if (kind === 'video') check('video: …the partner’s change on the page', v.theirs === true, JSON.stringify(v));
+    check(kind + ': …and the notice not said again', !v.notice, JSON.stringify(v));
+    await tap('.am-chunk.dk-in .dk-x'); await sleep(300);
+    if (await p.evaluate(() => document.documentElement.classList.contains('am-on'))) { await dev.back(); await sleep(300); }
+  }
+}
+
 /* ======================= 10. the suite's own check: broken code must fail ======================= */
 async function broken() {
   console.log('\nbroken code is caught');
@@ -741,6 +987,12 @@ try {
   if (want('note') || want('notes')) await note();
   if (want('draft') || want('back')) await draft();
   if (want('delete')) await del();
+  if (want('look')) await look();
+  if (want('wordline')) await wordline();
+  if (want('kanbun')) await kanbun();
+  if (want('llmkill')) await llmkill();
+  if (want('float')) await float();
+  if (want('changed')) await changed();
   if (want('broken')) await broken();
   check('no page error', !flags.stack, flags.stack || '');
 } catch (e) {
