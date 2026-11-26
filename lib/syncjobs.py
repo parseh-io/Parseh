@@ -160,14 +160,15 @@ def switches():
     except (OSError, ValueError):
         sw = {}
     sw = sw if isinstance(sw, dict) else {}
-    send = sw.get("send") is True
+    send, accept = sw.get("send") is True, sw.get("accept") is True
     with contextlib.suppress(Exception):
         import appmode
         if appmode.on():
             # A DEVICE HAS NO "SEND" SWITCH (a0.7.1 4B, the owner's decision 5): every job is asked by a
-            # tap on the thing's own page, so a paired computer is enough for the buttons
-            send = True
-    return {"send": send, "accept": sw.get("accept") is True}
+            # tap on the thing's own page, so a paired computer is enough for the buttons.  AND IT NEVER
+            # ACCEPTS ONE (fix A): it only calls, so nobody could hand it a job, and it could run none
+            send, accept = True, False
+    return {"send": send, "accept": accept}
 
 
 def set_switches(send=None, accept=None):

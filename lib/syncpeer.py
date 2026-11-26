@@ -867,7 +867,6 @@ def call(partner_id, op, payload, *, body=None, timeout):
 # ------------------------------------------------------------- pairing, both sides
 def _me():
     ident = syncid.ensure()
-    w = _where()
     with open(syncid.paths()["cert"], encoding="ascii") as fh:
         pem = fh.read()
     dev = syncid.device()
@@ -875,6 +874,7 @@ def _me():
         # it never listens: it gives no address to be called at (a0.7.1)
         return {"install": ident["install"], "name": ident["name"], "protocol": protocol(),
                 "cert": pem, "port": 0, "names": [], "device": dev}
+    w = _where()                  # only a side that listens asks where it can be found
     return {"install": ident["install"], "name": ident["name"], "protocol": protocol(),
             "cert": pem, "port": w["port"], "names": w["names"], "device": dev}
 
