@@ -3938,10 +3938,12 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_html(laterpage.page())
         if path == "/settings" or path.startswith("/settings/"):
             return self._settings(method, path)
-        if path in ("/__jobs/state", "/__jobs/cancel"):
+        if path.startswith("/__jobs/"):
             # A JOB LENT TO A PAIRED COMPUTER (lib/syncjobs.py, a0.7.0 lane D), followed by
-            # the page that asked (lib/jobs.js): "waiting for a computer", "on <partner>", "done"
-            return self._jobs_page(method, path)
+            # the page that asked (lib/jobs.js): "waiting for a computer", "on <partner>", "done";
+            # and the jobs a device sends, both sides of them (lib/jobsdoors.py, a0.7.1 4B)
+            import jobsdoors
+            return jobsdoors.handle(self, method, path)
         if path == "/__activity":
             # what the server is busy with, polled by lib/activity.js on
             # every page: cheap, never on the list itself, never cached
@@ -5839,7 +5841,7 @@ class Handler(SimpleHTTPRequestHandler):
         can do it from what it last said (lib/jobs.js draws the buttons)."""
         to = body.get("send_to") if isinstance(body, dict) else None
         if isinstance(to, str) and to:
-            rec = syncjobs.ask(kind, args, title, unit=unit, prefer=to)
+            rec = syncjobs.ask(kind, args, title, unit=unit, prefer=to, meta=body.get("job_meta"))
             return self.send_json({"ok": True, "lent": True, "job": syncjobs.view(rec["id"])}, 202)
         return self.send_json({"ok": False, "error": why,
                                "jobs": {"kind": kind, "send": syncjobs.who_can(kind, args)}}, 409)
@@ -9511,6 +9513,8 @@ def main():
         # --- lane G: builds travel with their source (lib/syncbuilds.py)
         import syncbuilds
         syncbuilds.ON_ARRIVED.append(lambda uids: builds_arrived(uids))
+        # a0.7.1 4B: the recorder page a headless Chromium opens is this server's own, on localhost
+        syncjobs.LOCAL_BASE = "http://127.0.0.1:%d" % (RUN["port"] or network.port())
         syncjobs.start()
         # "make this computer identical to <partner>" lists, then cancels, the jobs THIS computer asked
         # and that are still open (lib/syncrules.py JOBS / CANCEL_JOBS; integration of lanes C and D)

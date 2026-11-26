@@ -160,7 +160,14 @@ def switches():
     except (OSError, ValueError):
         sw = {}
     sw = sw if isinstance(sw, dict) else {}
-    return {"send": sw.get("send") is True, "accept": sw.get("accept") is True}
+    send = sw.get("send") is True
+    with contextlib.suppress(Exception):
+        import appmode
+        if appmode.on():
+            # A DEVICE HAS NO "SEND" SWITCH (a0.7.1 4B, the owner's decision 5): every job is asked by a
+            # tap on the thing's own page, so a paired computer is enough for the buttons
+            send = True
+    return {"send": send, "accept": sw.get("accept") is True}
 
 
 def set_switches(send=None, accept=None):
@@ -215,6 +222,11 @@ def _caps_here():
         import analysispins
         import analyzer
         caps["analyzers"] = [c for c in analysispins.UDPIPE_MODELS if analyzer.available(c)]
+    with contextlib.suppress(Exception):
+        # a0.7.1 4B: a Chromium to record a YouTube video's sound by itself (1E's list); the
+        # transcript's model and exact times as the device's send sheet shows them
+        import jobsrecord
+        caps["recorder"] = bool(jobsrecord.find_chrome())
     caps.update(CAPS_FORCE.get("*") or {})
     caps.update(CAPS_FORCE.get(syncid.install_id()) or {})
     caps["accepts"] = switches()["accept"]
@@ -542,6 +554,271 @@ def _apply_draw(rec, staged, result):
         syncbuilds.put_drawing(ck, d.get("key"), d.get("compiler") or "", files)
 
 
+
+# ------------------------------------------------------------------ a0.7.1 4B: the jobs a device sends
+# A YouTube video's transcript RECORDED HERE (record-transcribe) and a transcript REVIEWED HERE before it goes
+# back (`review` on it and on transcribe).  Both may wait on a person at this computer: the record's `waits`
+# says so ("person"), its `stage` says what it waits for, and this computer's Activity lists it with its
+# buttons (activity_entries).  docs/app-ui.md "The jobs a device sends (4B)".
+REVIEW_POLL = 0.5
+LOCAL_BASE = None       # this server's own address for its recorder page (serve.py sets it: http://127.0.0.1:<port>)
+
+
+def _yt_id(url):
+    import re
+    m = re.search(r"(?:youtu\.be/|v=|/shorts/|/embed/|/live/)([A-Za-z0-9_-]{11})", url or "") \
+        or re.match(r"^([A-Za-z0-9_-]{11})$", (url or "").strip())
+    return m.group(1) if m else ""
+
+
+def _need_record(caps, args):
+    return _need_stt(caps, args)
+
+
+def _here_record(args):
+    if not _yt_id(args.get("url") or args.get("id") or ""):
+        return False, "not a YouTube address"
+    return _here_stt(args)
+
+
+def _stage(rec, stage, words=None, progress=None, waits=None):
+    with _LOCK:
+        rec["stage"] = stage
+        rec["waits"] = waits
+        rec["progress"] = progress
+        if words is not None:
+            rec["say"] = str(words)[:300]
+        rec["touched"] = time.time()
+
+
+def _stopped(rec):
+    return rec.get("state") != "taken"
+
+
+def _record_here(rec, say):
+    """The sound of the job's YouTube video, recorded on this computer -> the
+    path of the whole recording (16 kHz mono 16-bit): by itself where a
+    Chromium is found, else (or handed over) by a person's "Record it now"."""
+    import jobsrecord
+    jid, name = rec["id"], syncid.name()
+    hand = ""
+    auto = bool(capabilities().get("recorder")) and not rec.get("hand")
+    if auto and LOCAL_BASE:
+        _stage(rec, "recording", "recording by itself", waits=None)
+        url = "%s/__jobs/record/%s?auto=1" % (LOCAL_BASE, jid)
+        ok, hand = jobsrecord.headless(jid, url, lambda: ("cancelled" if _stopped(rec)
+                                                          else "stopped" if rec.get("hand") else ""))
+        if ok:
+            return jobsrecord.pcm_path(jid)
+        if _stopped(rec):
+            raise JobFailed("taken back by %s" % (rec.get("asked_by_name") or "the asker"))
+    elif auto:
+        hand = "this computer's address is not known to its recorder"
+    with _LOCK:
+        rec["tried_auto"] = bool(auto)
+        rec["hand_why"] = hand
+    _stage(rec, "person", "waiting for somebody at %s to record it" % name, waits="person")
+    while True:
+        if _stopped(rec):
+            raise JobFailed("taken back by %s" % (rec.get("asked_by_name") or "the asker"))
+        if rec.get("declined"):
+            raise JobFailed("Nobody at %s recorded it" % name)
+        if jobsrecord.whole(jid):
+            return jobsrecord.pcm_path(jid)
+        st = jobsrecord.state(jid)
+        if st and not st.get("ended") and st.get("have"):
+            _stage(rec, "recording", "recorded by a person here", progress=[st.get("at") or 0, st.get("of")],
+                   waits=None)
+        elif st and st.get("ended"):
+            _stage(rec, "person", "the recording stopped (%s): waiting for somebody at %s to record it again"
+                   % (st.get("reason") or "?", name), waits="person")
+            jobsrecord.forget(jid)
+        time.sleep(REVIEW_POLL)
+
+
+def _run_record(rec, say):
+    import json as _json
+    import sttjobs
+    import jobsrecord
+    a = dict(rec.get("args") or {})
+    vid = _yt_id(a.get("url") or a.get("id") or "")
+    pcm = _record_here(rec, say)
+    st = jobsrecord.state(rec["id"]) or {}
+    a.update(source={"kind": "youtube", "id": vid}, duration=st.get("of") or a.get("duration"))
+    with contextlib.suppress(ValueError):
+        marks = _json.loads(jobsrecord.marks_json(rec["id"]))
+        if marks:
+            a["marks"] = marks
+    sub = dict(rec, args=a)
+    out = os.path.join(_files_dir(rec["id"]), "out")
+    os.makedirs(out, exist_ok=True)
+    _stage(rec, "transcribing", "transcribing", waits=None)
+    got = sttjobs.run_lent(sub, {"audio.pcm": pcm}, out, _say_into(rec, "transcribing"), lambda: _stopped(rec))
+    jobsrecord.forget(rec["id"])
+    return _reviewed(rec, got)
+
+
+def _say_into(rec, stage):
+    def say(words, **kw):
+        _stage(rec, kw.get("stage") or stage, words, progress=kw.get("progress"), waits=kw.get("waits"))
+    return say
+
+
+def _run_stt_reviewed(rec, say):
+    _stage(rec, "transcribing", "transcribing", waits=None)
+    got = _run_stt(rec, _say_into(rec, "transcribing"))
+    return _reviewed(rec, got)
+
+
+def _reviewed(rec, got):
+    """`review` asked: the finished transcript waits here for a person to
+    review it (this computer's Activity: "a transcript from <device> to
+    review"); the job's result is the REVIEWED text, sent once they say they
+    are done.  Not asked: Whisper's, as it is."""
+    if not (rec.get("args") or {}).get("review"):
+        return got
+    import sttjobs
+    path = (got.get("outputs") or {}).get(sttjobs.LENT_FILE)
+    if not path:
+        return got
+    with _LOCK:
+        rec["review_file"] = path
+        rec["review_at"] = time.time()
+    _stage(rec, "review", "waiting for the review on %s" % syncid.name(), waits="person")
+    while not rec.get("reviewed_text"):
+        if _stopped(rec):
+            raise JobFailed("taken back by %s" % (rec.get("asked_by_name") or "the asker"))
+        time.sleep(REVIEW_POLL)
+    with open(path, encoding="utf-8") as fh:
+        record = json.load(fh)
+    job = record.get("job") or {}
+    if job.get("text") != rec["reviewed_text"]:
+        job["text"] = rec["reviewed_text"]
+        record["reviewed"] = True
+    record["job"] = job
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(record, fh, ensure_ascii=False)
+    res = dict(got.get("result") or {}, reviewed=True)
+    return {"result": res, "outputs": got.get("outputs")}
+
+
+def review_text(jid):
+    """A transcript waiting here for its review -> {"id", "text", "lang", "device", "title", "url"} or None."""
+    with _LOCK:
+        rec = _doc()["doing"].get(jid)
+        if rec is None or rec.get("stage") != "review" or not rec.get("review_file"):
+            return None
+        path = rec["review_file"]
+        out = {"id": jid, "lang": (rec.get("args") or {}).get("lang") or "", "title": rec.get("title") or "",
+               "device": rec.get("asked_by_name") or rec.get("asked_by"),
+               "url": (rec.get("args") or {}).get("url") or "",
+               "film": ((rec.get("args") or {}).get("film_name") or "")}
+    with open(path, encoding="utf-8") as fh:
+        out["text"] = (json.load(fh).get("job") or {}).get("text") or ""
+    return out
+
+
+def review_done(jid, text):
+    """"Done: send it to <device>": the reviewed text ends the job."""
+    if not isinstance(text, str) or not text.strip():
+        return {"ok": False, "error": "The transcript is empty."}
+    with _LOCK:
+        rec = _doc()["doing"].get(jid)
+        if rec is None or rec.get("stage") != "review":
+            return {"ok": False, "error": "This transcript is not waiting for a review here."}
+        rec["reviewed_text"] = text
+    return {"ok": True}
+
+
+def hand_to_person(jid):
+    """"Stop" on an automatic recording: the job then waits for "Record it now"."""
+    with _LOCK:
+        rec = _doc()["doing"].get(jid)
+        if rec is None or rec.get("kind") != "record-transcribe" or rec["state"] != "taken":
+            return {"ok": False, "error": "no such recording here"}
+        rec["hand"] = True
+    return {"ok": True}
+
+
+def decline(jid):
+    """"Not this one": nobody here will record it; the job fails for the device, in those words."""
+    with _LOCK:
+        rec = _doc()["doing"].get(jid)
+        if rec is None or rec["state"] != "taken":
+            return {"ok": False, "error": "no such job here"}
+        rec["declined"] = True
+    return {"ok": True}
+
+
+def doing(jid):
+    with _LOCK:
+        rec = _doc()["doing"].get(jid)
+        return dict(rec) if rec else None
+
+
+# what a finished job announces on the device (the app posts it; docs/app-ui.md "The end")
+NEWS_TITLE = {"record-transcribe": "Transcript ready", "transcribe": "Transcript ready",
+              "book-build": "PDF ready", "doc-build": "PDF ready", "latex-draw": "Drawings ready"}
+NEWS_KIND = {"record-transcribe": "Transcript", "transcribe": "Transcript", "book-build": "PDF",
+             "doc-build": "PDF", "latex-draw": "Drawings"}
+
+
+def _news_of(rec):
+    meta = rec.get("meta") or {}
+    who = rec.get("taken_by_name") or "the computer"
+    thing = meta.get("thing") or rec.get("title") or ""
+    link = meta.get("link") or "/m/settings/jobs/"
+    if rec["state"] == "done":
+        title = NEWS_TITLE.get(rec["kind"], "Job done")
+        made = "drawn" if rec["kind"] == "latex-draw" else "made"
+        text = "%s — %s on %s%s." % (thing, made, who, " (reviewed there)"
+                                     if (rec.get("args") or {}).get("review") else "")
+        if rec["kind"] in ("record-transcribe", "transcribe"):
+            text += " Tap to go on adding the video."
+        elif rec["kind"] == "book-build":
+            text += " Tap to open the book."
+    else:
+        title = "%s not made" % NEWS_KIND.get(rec["kind"], "Job")
+        text = "%s — %s: %s. Tap to choose another way." % (thing, who, (rec.get("reason") or "it failed")
+                                                             .rstrip("."))
+    return {"id": rec["id"], "title": title, "text": text, "link": link, "state": rec["state"],
+            "kind": rec["kind"]}
+
+
+def news():
+    """The jobs asked here that ended (done or failed) and were not announced
+    yet -> [{"id", "title", "text", "link"}] (GET /__jobs/news)."""
+    with _LOCK:
+        return [_news_of(r) for r in sorted(_doc()["asked"].values(), key=lambda r: r.get("at") or 0)
+                if r["state"] in ("done", "failed") and r.get("news") and not r.get("seen")]
+
+
+def news_seen(ids):
+    with _LOCK:
+        n = 0
+        for jid in ids or []:
+            rec = _doc()["asked"].get(jid)
+            if rec is not None and not rec.get("seen"):
+                rec["seen"] = time.time()
+                n += 1
+        if n:
+            _save()
+    return {"ok": True, "seen": n}
+
+
+def remove(jid):
+    """"Remove from the list": an ended job asked here, gone from Settings → Jobs."""
+    with _LOCK:
+        rec = _doc()["asked"].get(jid)
+        if rec is None or rec["state"] in OPEN:
+            return {"ok": False, "error": "only an ended job can be removed"}
+        if rec.get("drops"):
+            rec["hidden"] = True
+        else:
+            _doc()["asked"].pop(jid)
+        _save()
+    return {"ok": True}
+
 APPLY = {"latex-draw": _apply_draw}   # kind -> fn(rec, staged files, result): outputs that are not a unit's
 
 
@@ -552,7 +829,9 @@ KINDS = {
                  "run": _run_estimate},
     "narration-align": {"title": "Align a narration", "need": lambda caps, a: bool(caps.get("narration")),
                         "here": lambda a: (True, ""), "run": _run_align},
-    "transcribe": {"title": "Transcribe a video", "need": _need_stt, "here": _here_stt, "run": _run_stt},
+    "transcribe": {"title": "Transcribe a video", "need": _need_stt, "here": _here_stt, "run": _run_stt_reviewed},
+    "record-transcribe": {"title": "Record and transcribe a YouTube video", "need": _need_record,
+                          "here": _here_record, "run": _run_record},
     "word-align": {"title": "Exact word times", "need": _need_words, "here": _here_words, "run": _run_words},
     "doc-build": {"title": "Build a document's PDF", "need": _need_doc, "here": _here_doc, "run": _run_doc},
     "latex-draw": {"title": "Make LaTeX drawings", "need": _need_draw, "here": _here_draw, "run": _run_draw},
@@ -646,14 +925,16 @@ def video_unit(video_dir):
     return "video:" + rel
 
 
-def ask(kind, args, title, unit=None, prefer=None, inputs=None, deliver=None):
+def ask(kind, args, title, unit=None, prefer=None, inputs=None, deliver=None, meta=None):
     """A new job, asked here -> its record.  It waits until a partner that can
     takes it; `prefer` is offered it first (the page's "send to <partner>").
 
     `inputs` {inner: path}: files on THIS computer the partner needs (a tab's
     recording), which it fetches with jobs.input, by sha256, in pieces.
     `deliver` (a folder here): where the output files of a job on no unit are
-    put once they have arrived, for the code that asked to take them."""
+    put once they have arrived, for the code that asked to take them.
+    `meta` (a0.7.1 4B) {"link", "thing"}: where the end's notification lands
+    and what it names (the page that asked says)."""
     if kind not in KINDS:
         raise ValueError("no such job: %s" % kind)
     files = {}
@@ -667,7 +948,8 @@ def ask(kind, args, title, unit=None, prefer=None, inputs=None, deliver=None):
            "asked_by": syncid.install_id(), "asked_by_name": syncid.name(), "state": "waiting",
            "taken_by": None, "taken_by_name": None, "reason": "", "say": "waiting for a computer",
            "at": now, "asked_at": now, "heard": None, "asked_of": None, "prefer": prefer,
-           "drops": [], "result": None, "note": "", "inputs": files, "deliver": deliver}
+           "drops": [], "result": None, "note": "", "inputs": files, "deliver": deliver,
+           "meta": _clean_meta(meta)}
     with _LOCK:
         _doc()["asked"][rec["id"]] = rec
         _save()
@@ -675,10 +957,35 @@ def ask(kind, args, title, unit=None, prefer=None, inputs=None, deliver=None):
     return dict(rec)
 
 
+def _clean_meta(meta):
+    if not isinstance(meta, dict):
+        return {}
+    out = {}
+    link = meta.get("link")
+    if isinstance(link, str) and link.startswith("/") and not link.startswith("//") and chr(92) not in link \
+            and len(link) < 600:
+        out["link"] = link
+    if isinstance(meta.get("thing"), str):
+        out["thing"] = meta["thing"][:200]
+    return out
+
+
+# the args a page may read back (never a path of this computer's)
+_SHOWN_ARGS = ("url", "lang", "variety", "review", "model", "exact", "what", "film_name", "film_size")
+
+
 def _public(rec, mine=True):
     out = {k: rec.get(k) for k in ("id", "kind", "title", "state", "asked_by", "asked_by_name",
                                    "taken_by", "taken_by_name", "reason", "at", "unit", "say")}
     out["mine"] = mine
+    # a0.7.1 4B: what the device's card and Settings → Jobs say (docs/app-ui.md "The waiting state")
+    for k in ("stage", "progress", "waits", "heard", "asked_at", "meta", "note", "asked_of", "prefer",
+              "seen", "hidden", "sending"):
+        out[k] = rec.get(k)
+    out["args"] = {k: v for k, v in (rec.get("args") or {}).items() if k in _SHOWN_ARGS}
+    names = _names() if mine and (rec.get("asked_of") or rec.get("prefer")) else {}
+    out["asked_of_name"] = names.get(rec.get("asked_of")) if rec.get("asked_of") else None
+    out["prefer_name"] = names.get(rec.get("prefer")) if rec.get("prefer") else None
     if not out["say"]:
         out["say"] = _say(rec)
     return out
@@ -788,7 +1095,7 @@ def op_offer(partner, payload, body):
         ok, why = can_here(kind, job.get("args") or {})
         if not ok:
             return {"ok": True, "taken": False, "why": why}, None
-        busy = sum(1 for r in d["doing"].values() if r["state"] == "taken")
+        busy = sum(1 for r in d["doing"].values() if r["state"] == "taken" and r.get("waits") != "person")
         if busy >= MAX_DOING:
             return {"ok": True, "taken": False, "why": "%s is busy with another job" % syncid.name()}, None
     uid = job.get("unit")
@@ -935,6 +1242,8 @@ def _put_inputs(rec, pid, need):
                                                  "chunk": hashlib.sha256(data).hexdigest()}, body=data)
                 if not ans.get("ok"):
                     raise _transport_errors()[1](ans.get("error") or "the file was refused")
+                with _LOCK:
+                    rec["sending"] = [int(ans.get("have") or 0), int(f["size"])]
                 if ans.get("done"):
                     break
                 if int(ans.get("have") or 0) == off and data:
@@ -1016,7 +1325,8 @@ def op_state(partner, payload, body):
         if rec is None or rec.get("asked_by") != partner:
             return {"ok": True, "state": "unknown"}, None
         out = {"ok": True, "state": {"taken": "running"}.get(rec["state"], rec["state"]),
-               "say": rec.get("say") or "", "reason": rec.get("reason") or ""}
+               "say": rec.get("say") or "", "reason": rec.get("reason") or "",
+               "stage": rec.get("stage"), "progress": rec.get("progress"), "waits": rec.get("waits")}
         if rec["state"] == "done":
             out["result"] = rec.get("result")
             out["outputs"] = [{"inner": k, "sha": v["sha"], "size": v["size"]}
@@ -1221,6 +1531,7 @@ def _place(rec):
             if pushed and ans.get("need") and not ans.get("taken"):
                 with _LOCK:
                     rec["say"] = "sending the job's files to %s…" % names.get(pid, pid)
+                    rec["stage"] = "sending"
                 _put_inputs(rec, pid, ans["need"])
                 ans, _ = _call(pid, "jobs.offer", {"job": offer})
         except Unreachable:
@@ -1275,12 +1586,14 @@ def _follow(rec):
     if st == "running":
         with _LOCK:
             rec["say"] = "on %s" % name + (": " + ans["say"] if ans.get("say") else "")
+            for k in ("stage", "progress", "waits"):
+                rec[k] = ans.get(k)
         return
     if st in ("unknown", "cancelled"):
         return _give_back(rec, "%s no longer had the job" % name)
     if st == "failed":
         _set(rec, state="failed", reason=ans.get("reason") or "it failed on %s" % name, at=time.time(),
-             say=ans.get("reason") or "failed", drops=rec["drops"] + [pid])
+             say=ans.get("reason") or "failed", drops=rec["drops"] + [pid], news=True, waits=None)
         return
     if st != "done":
         return
@@ -1328,7 +1641,7 @@ def _collect(rec, pid, ans):
             os.replace(src, dst)
     shutil.rmtree(folder, ignore_errors=True)
     _set(rec, state="done", result=ans.get("result"), say="done", at=time.time(), reason="",
-         drops=rec["drops"] + [pid])
+         drops=rec["drops"] + [pid], news=True, stage="back", waits=None, progress=None)
     for cb in list(ON_APPLIED):
         with contextlib.suppress(Exception):
             cb(dict(rec))
@@ -1453,7 +1766,63 @@ def activity_entries(entry, keep, now=None):
         else:
             label = "%s, for %s" % (j["title"], j.get("asked_by_name") or j["asked_by"])
         running = j["state"] in OPEN if j["mine"] else j["state"] == "taken"
+        if not j["mine"] and running and j["kind"] in ("record-transcribe", "transcribe"):
+            out.append(_person_entry(entry, j))
+            continue
         out.append(entry("job-%s" % j["id"], "job", label, j["at"], stage=j.get("say"),
                          page="/settings/", finished=None if running else j["at"],
                          ok=j["state"] == "done"))
     return out
+
+
+def _clock(s):
+    s = max(0, int(round(float(s or 0))))
+    return "%d:%02d" % (s // 60, s % 60)
+
+
+def _person_entry(entry, j):
+    """A job a device sent, as this computer's Activity row (a0.7.1 4B): a
+    row that WAITS FOR A PERSON here (`waits: "person"`, amber, kept until it
+    is done) with its own buttons (`act`), or the automatic recording with
+    Stop.  docs/app-ui.md "On the computer"."""
+    dev = j.get("asked_by_name") or j["asked_by"]
+    args = j.get("args") or {}
+    what = args.get("url") or args.get("film_name") or j.get("title") or ""
+    what = what.replace("https://", "").replace("http://", "").replace("www.", "")
+    lang = args.get("lang") or ""
+    rec = doing(j["id"]) or {}
+    st = j.get("stage")
+    act, waits = [], None
+    if st == "person":
+        label = "Record a YouTube video for %s" % dev
+        why = rec.get("hand_why") or ("no Chrome found" if not rec.get("tried_auto") else "")
+        stage = "%s · %s · asked %s.%s" % (what, lang, time.strftime("%H:%M", time.localtime(j.get("at") or 0)),
+                                           (" This computer cannot record it by itself (%s)." % why) if why else "")
+        act = [{"label": "Record it now", "href": "/__jobs/record/%s" % j["id"], "primary": True},
+               {"label": "Not this one", "post": "/__jobs/decline", "id": j["id"]}]
+        waits = "person"
+    elif st == "review":
+        label = "A transcript from %s to review" % dev
+        stage = "%s · %s · Whisper done %s; %s waits for it." % (
+            what, lang, time.strftime("%H:%M", time.localtime(rec.get("review_at") or j.get("at") or 0)), dev)
+        act = [{"label": "Review it", "href": "/__jobs/review/%s" % j["id"], "primary": True}]
+        waits = "person"
+    elif st == "recording":
+        p = j.get("progress") or [0, None]
+        label = "Recording %s for %s" % (what, dev)
+        stage = ("by itself, silent · " if not rec.get("hand_why") and rec.get("tried_auto") is not False
+                 else "") + _clock(p[0]) + (" of " + _clock(p[1]) if p and len(p) > 1 and p[1] else "")
+        if not rec.get("hand"):
+            act = [{"label": "Stop", "post": "/__jobs/stop", "id": j["id"]}]
+    else:
+        label = "%s, for %s" % (j["title"], dev)
+        stage = j.get("say")
+    e = entry("job-%s" % j["id"], "job", label, j["at"], stage=stage, page=None)
+    if act:
+        e["act"] = act
+    if waits:
+        e["waits"] = waits
+    p = j.get("progress")
+    if st == "recording" and p and len(p) > 1 and p[1]:
+        e.update(done=int(p[0] or 0), total=int(p[1]), unit="items")
+    return e
