@@ -2016,3 +2016,26 @@ Found while building the prototype (`proto-3d/` does each by hand):
    the same seam. (b) Inside the note viewer's frame over the reader or the player (as a computer does today,
    `ntShow(id, …, 'edit')`). **I recommend (a):** a frame inside a frame has no room for the keyboard and the row on
    a phone, its back order is the frame's, and the reader already keeps its place.
+
+### Decided with the owner (2026-11-26)
+
+All eight were put to the owner with the recommendation above. He took seven recommendations; on question 2 he chose
+his own answer. They are rules now.
+
+1. **The insert row** is ↺ undo · [tl] · ● colour · [^] footnote · ZWNJ (« » outside Persian documents) · ⋯ More.
+2. **The layout is the person's choice, on every form** (the owner's answer, wider than the question). A layout
+   switch in the editor's bar offers *One at a time*, *Side by side* and *Stacked* (preview above the text) on every
+   form, phones included. The defaults: one at a time on a phone upright, a phone sideways, the split and a tablet
+   upright; side by side on a tablet sideways. The choice is remembered on the device, one for each form, and
+   whatever it is, a phone sideways with the keyboard up still shows only the text and the insert row. Side by side
+   keeps the scroll together in every form where it is chosen.
+3. **The LaTeX drawing sheet is offered in both** the exercise form and the editor (the row's *More*, and a drawing's
+   ✎ in the preview): source and theme written, drawn by a partner (4B) or shown as a frame not yet drawn.
+4. **The math editor (∑) is offered**, in *More* and from a formula's ✎ (new: the computer has no ✎ on a formula).
+5. **The ✎ on a preview block**: a tap marks the block and shows a 48 px ✎ at its corner; what inside it already
+   takes a tap keeps it; a tap on a target-language word also opens its cloud.
+6. **Leaving with unsaved changes**: back closes at once and keeps the draft; the document page and the shelf show
+   "Changes not saved yet" with *Continue*, *Save them*, *Throw them away*.
+7. **The header lines stay in the text**, and a *Title and languages* sheet writes them.
+8. **A note in a seam is edited on a page of its own**, full screen; ← returns to the reader or player at the same
+   seam.
