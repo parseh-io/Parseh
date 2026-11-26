@@ -2879,6 +2879,10 @@ the gallery is `.claude/a071-build/built-4a/`).
 * `syncpeer`'s *forget a partner* should call `syncexchange.forget_partner` (the integrator's: `syncpeer` is 1D's).
 * A deck's ⋯ *Remove from this device*; the studio's library and the decks in the shelves' select mode.
 * The app keeping its server alive in the background for a long fetch (the app's repository).
+* Seen while testing, not 4A's: on a phone turned sideways the reader's ⚙ button lies outside the viewport in the
+  harness (the suite opens the gear by its handle in the five-form loop, by touch elsewhere).
+* A channel's page shows every video "on <partner>", not only that channel's (`sync.have`'s `about` does not carry
+  the channel's folder yet).
 
 ---
 ## The jobs a device sends (4B)
