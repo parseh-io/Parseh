@@ -1749,6 +1749,29 @@ All eight were put to the owner with the recommendation above; he took every rec
   to `ParsehApp.pickFile` for the Android brief to honour; the rendered exercise's own chips stay ~20 px (studying
   is as it was).
 
+### As built (a0.7.1, fixes B)
+
+* **A step's own draft.** A follow-up's step being edited keeps a draft of its own as it is typed
+  (`exstep:<the chain's draft>`, with its place; the `exstep:` name keeps it off the deck's half-written cards), and
+  opening a step marks the chain's own draft open. After a kill the deck page opens the chain from its draft, then the
+  step over it as it was, its last changes in it (`buildChainSteps` `stepKeep` / `resumeStep`); *Save step* or closing
+  the step ends its draft, and a chain begun afresh drops one left from before. (The open item "a step … comes back as
+  the chain's draft, without that step's last changes" is closed.)
+* **Photos at full size**, as the design said: nothing on the device or in the deck's door
+  (`store.intake_image`) makes a picture smaller; a 4000 × 3000 photo is stored byte for byte (proved by
+  `tests/app_exform_fix.mjs`). The open item's line meant this, not a reduction.
+* **The rendered exercise's own buttons are 48 px** in the form's preview, the deck's open exercise and the editor's
+  preview (a style `exform.js` adds in the app mode only, `exAppTargets`); studying and cramming keep their own pages.
+* **An exercise's LaTeX field is sent, not only said.** The field's note says what is true: with a computer paired,
+  "Have <partner> draw it", in the preview's frame, sends it (`static/latexlend.js`'s `attachText` on the form's
+  preview: the card's own text goes, nothing needs saving; drawn, the preview is drawn again with it); with none,
+  "no computer is paired to draw it" and no button.
+* **Every field has a name** the accessibility tree reads, in the form and its overlays (the maths sheet's field had
+  none: `exAppLabel`), and **the big sheet keeps clear of a side inset** on a phone sideways (the notch:
+  `max(env(safe-area-inset-*), var(--app-inset-*))` added to the sheet's own padding) — both found by lane C's rules.
+* **Tests.** `tests/app_exform_fix.mjs` (step, photo, targets, latex, rules, and a form whose step keeps no draft caught);
+  the drawing sent and back in `tests/app_jobs.mjs` part B.
+
 ---
 
 ## The editor (3D)
@@ -2166,6 +2189,32 @@ his own answer. They are rules now.
   away" on reopening is not said yet; the 409 dialog renames only this document; the hover ✎s of the computer
   are hidden by CSS, not unbound; the layout sheet's choice is device storage (`localStorage`), as the owner's
   "on the device" asks.
+
+### As built (a0.7.1, fixes B)
+
+* **The PDF and the drawings from the editor** (the brief's 4B "from … the editor (3D)", against the 4B design's "the
+  editor's preview has no PDF"). ⋯ → *PDF…* opens the document page's own PDF sheet (`Devkit.pdfSheet`) on the saved
+  document; with changes not saved it asks first, "Save the changes first?" (*Save, then go on* / *Not now*). Every
+  frame of the preview a device cannot draw carries *Have <partner> draw it*: the text as it is in the editor goes
+  (`POST /__jobs/draw`, `lib/jobsdoors.py`: the drawings of a text not saved anywhere, as one `latex-draw` job; nothing
+  is compiled on the device), and, drawn, the preview is drawn again. No computer paired: no *PDF…*, a sentence in ⋯
+  ("Its PDF is not made on this device: a PDF needs LaTeX, and no computer is paired to make it."), no button on a frame.
+* **A draft over 2 MB** (refused by the store without a word): a long text's draft holds only what changed against the
+  saved text (what lies between the same start and the same end); when even that is over 2 MB, the state line and
+  the voice say "too long to keep as you type: save it to keep it". A draft whose saved text changed since says so
+  instead of putting back a wrong text.
+* **The undo history goes with the draft**: as changes, one after another, the last hundred steps while they fit in
+  256 kB (`ParsehEditor.history` / `setHistory`, `editor.js`'s app branch); after a kill ↺ and ↻ go on from there.
+* **The source's face**: written right to left the source is in the language's face, as on a computer — the device's
+  stylesheet had put the monospace back over `#src[data-face]`; left to right, a letter the monospace has not got falls
+  to that face (`--ae-script-face`). On Android's monospace (no Arabic letters) that is the Persian face; on a computer
+  whose monospace has them (DejaVu Sans Mono) it changes nothing, so the left-to-right case is not measured.
+* **Spelling**: off for the markup (spellcheck, autocorrect, autocapitalize, autocomplete off); ⋯ → *Spelling
+  suggestions: on* turns them on for prose, remembered on the device (`localStorage`).
+* **Tests.** `tests/app_editor.mjs` part `fixb` (no partner, undo across a kill, a 2.7 MB document's draft across a
+  kill and its refusal said, the face measured, spelling); the draft's "kept as typed" read from the server before
+  the page is left (it was read after a reload, whose `pagehide` flush let a broken page pass now and then: 1 red of 5
+  under `tests/repeat.py --stress 2`); the drawing and the PDF from the editor in `tests/app_jobs.mjs` part B.
 
 ## Editing inside a video and a book (3E)
 
@@ -3412,5 +3461,28 @@ answer. They are rules now.
   measured. A link whose thing was deleted does not fall back to Settings → Jobs yet; the `jobs-back/` folders of
   delivered transcripts are not pruned; the film's own transcript (`transcribe` from the add flow) is driven by the
   unit tests' doors, not end to end in the browser; macOS and Windows Chrome paths are from 1E's knowledge, unrun.
+
+### As built (a0.7.1, fixes B)
+
+* ***Review it* opens the add page's own review** on that result, not a text field. `GET /__jobs/review/<id>` puts the
+  job's finished transcript where the add page keeps a review to continue (`lib/asrpending.py`, under a token made
+  from the job's id, marked `for_job` so no *Continue pending transcription* card lists it) and serves the add page
+  itself with two pieces (`lib/jobsdoors.py` `REVIEW_HEAD`, `REVIEW_TAIL`): its draft and its speech block's state kept
+  apart from the person's own add page, the steps after the transcript hidden, and the bar *For <device> · … Leave it
+  for later · Done: send it to <device>*. The person reviews with every tool of the add page, *Use this transcript*,
+  corrects the box if they like, then *Done* sends the box's text with the word times the page kept as it edited.
+  Without review evidence (an old job) the plain text page is still there.
+* **The word times go through the review** where the words did not change (`syncjobs._times_through`: the times the
+  review kept, else Whisper's matched to the reviewed text by `wordtimes.sync`, bound to it by its hash); the device
+  takes them in (`jobsdoors.transcript`). A review that changed one word used to drop them all.
+* **The videos library's dashed amber card** *A transcript from <device> to review* is built (`ytpages.index_page`,
+  from `jobsdoors.to_review()`), beside *Continue pending transcription*; it leaves when the review is sent.
+* **The editor and an exercise's LaTeX field send** their drawings (and the editor its PDF): see 3D's and 3C's
+  "As built (a0.7.1, fixes B)". `latexlend.js` gives the device's way to any box (`ParsehLatexLend.attach`,
+  `attachText`); the document page's frames are as they were.
+* **Tests.** `tests/test_jobs_device.py` (the word times through a review); `tests/app_jobs.mjs` part A (the library's
+  card, the add page's review, Use, a correction, Done, the times arriving), part B (the editor's drawing and PDF, the
+  form's drawing). The partner of the launcher suites now answers the add page's speech slice from its stand-in
+  (`tests/app_device.py`).
 
 <!-- end a0.7.1, lane 4B (design) -->

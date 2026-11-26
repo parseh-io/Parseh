@@ -22,7 +22,13 @@ ON THE COMPUTER (the taker), the two things a person there may have to do:
     POST /__jobs/recording/begin|end {id, reason, marks}; POST /__jobs/recording?id=&offset=&at=&of= (the sound)
     POST /__jobs/stop {id}          the automatic recording handed to a person
     POST /__jobs/decline {id}       "Not this one"
-    GET  /__jobs/review/<id>        the review page; GET .../text; POST /__jobs/review/done {id, text}
+    GET  /__jobs/review/<id>        the review: the add page's own review on that result (fix B), else a text field;
+                                    GET .../text; POST /__jobs/review/done {id, text, words}
+
+ON EITHER (a0.7.1 fix B):
+    POST /__jobs/draw {markdown, look | send_to, job_meta, title}   the drawings of a text not saved anywhere (the
+                                    editor's buffer, an exercise's form) that this Parseh cannot make, drawn by a
+                                    paired computer: {look} -> {send, missing}; with send_to 202 and the job
 """
 import contextlib
 import html
@@ -200,10 +206,10 @@ def transcript(jid):
     text = job.get("text") or ""
     words = {"token": None, "count": 0}
     timings = record.get("timings")
-    if isinstance(timings, dict) and not record.get("reviewed"):
+    if isinstance(timings, dict) and (not record.get("reviewed") or record.get("timings_kept")):
         # THE WORD TIMES, held here under a token of this device's (as lib/sttjobs.py _adopt holds a lent
         # transcription's): the add flow names it, and the video made from this very text takes them in
-        # (wordtimes.adopt checks the text is the one they were made for: a review that changed it drops them)
+        # (wordtimes.adopt checks the text is the one they were made for: a review carries them to its text, fix B)
         try:
             import wordtimes
             token = secrets.token_urlsafe(12)
@@ -394,7 +400,198 @@ RECORD_JS = r"""
 """
 
 
+# ------------------------------------------------------------------ the review, on the add page's own tools (fix B)
+# "A transcript from <device> to review" opens THE ADD PAGE'S REVIEW on that result (docs/app-ui.md 4B): the finished
+# transcript is put where the add page keeps a review to continue (lib/asrpending.py), under a token made from the
+# job's id and marked `for_job` (so no "Continue pending transcription" card shows it), and the add page itself is
+# served at /__jobs/review/<id>, with its draft kept apart from the person's own (REVIEW_HEAD) and a bar at its foot
+# (REVIEW_TAIL): "For <device> … Done: send it to <device>".  The steps after the transcript are not shown.  Done sends
+# the box's text and the word times the page kept as it was edited (the token's, youtube/lib/wordtimes.py).
+def review_token(jid):
+    import base64
+    import hashlib
+    return base64.urlsafe_b64encode(hashlib.sha256(("parseh-jobreview:" + jid).encode()).digest()).decode()[:16]
+
+
+def review_pending(jid):
+    """The job's transcript as a review the add page opens -> its token, or None (no evidence to review with: the
+    plain text page)."""
+    sj = _sj()
+    rec = sj.doing(jid)
+    if not rec or rec.get("stage") != "review" or not rec.get("review_file"):
+        return None
+    try:
+        import asrpending
+    except ImportError:
+        return None
+    token = review_token(jid)
+    with contextlib.suppress(OSError, ValueError, KeyError, TypeError):
+        if asrpending.path(token).is_file() and asrpending.load(token).get("for_job") == jid:
+            return token
+    try:
+        with open(rec["review_file"], encoding="utf-8") as fh:
+            record = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    job = dict(record.get("job") or {})
+    if not job.get("review_evidence") or job.get("kind") not in ("film", "youtube") or not isinstance(job.get("text"), str):
+        return None
+    job["id"] = token
+    out = {"format_version": asrpending.FORMAT, "job": job, "timings": record.get("timings"), "wave": None,
+           "for_job": jid}
+    p = asrpending.path(token)
+    try:
+        with asrpending.LOCK:
+            p.parent.mkdir(parents=True, exist_ok=True)
+            os.chmod(p.parent, 0o700)
+            tmp = p.with_suffix(".json.tmp")
+            with tmp.open("w", encoding="utf-8") as fh:
+                os.chmod(tmp, 0o600)
+                json.dump(out, fh, ensure_ascii=False)
+            os.replace(tmp, p)
+        asrpending.load(token)
+    except (OSError, ValueError, KeyError, TypeError):
+        with contextlib.suppress(Exception):
+            asrpending.remove(token)
+        return None
+    return token
+
+
+def review_forget(jid):
+    """The review's own copies, once the job ended or was sent: the pending review, its word times, its job here."""
+    token = review_token(jid)
+    with contextlib.suppress(Exception):
+        import asrpending
+        asrpending.remove(token)
+    with contextlib.suppress(Exception):
+        import wordtimes
+        wordtimes.drop(token)
+    with contextlib.suppress(Exception):
+        import sttjobs
+        with sttjobs.LOCK:
+            sttjobs.JOBS.pop(token, None)
+
+
+def to_review():
+    """The transcripts waiting here for a review (the videos library's dashed cards), newest first; the copies of
+    reviews whose job is gone are taken away on the way."""
+    sj = _sj()
+    with sj._LOCK:
+        # a review sent ("Done") is not waiting any more, even before the job's thread has taken it on
+        rows = [dict(r) for r in sj._doc()["doing"].values() if r.get("stage") == "review" and r.get("review_file")
+                and not r.get("reviewed_text")]
+    out = []
+    for r in rows:
+        a = r.get("args") or {}
+        out.append({"id": r["id"], "device": r.get("asked_by_name") or r.get("asked_by") or "a device",
+                    "what": (a.get("url") or "").replace("https://", "") or a.get("film_name") or r.get("title") or "",
+                    "lang": a.get("lang") or "", "at": r.get("review_at") or r.get("at") or 0})
+    with contextlib.suppress(Exception):
+        import asrpending
+        live = {review_token(r["id"]) for r in out}
+        for f in asrpending.folder().glob("*.json"):
+            if f.stem in live:
+                continue
+            with contextlib.suppress(Exception):
+                if json.loads(f.read_text(encoding="utf-8")).get("for_job"):
+                    asrpending.remove(f.stem)
+    return sorted(out, key=lambda r: -float(r["at"] or 0))
+
+
+REVIEW_HEAD = r"""<script>
+(function () {
+  /* THE ADD PAGE AS A DEVICE'S REVIEW (lib/jobsdoors.py): its draft and its speech block's state are kept apart from
+     the person's own add page, under this job's name; the review opens by the add page's own ?pending= */
+  var C = window.JOBREV = %(conf)s;
+  var P = Storage.prototype, g = P.getItem, s = P.setItem, r = P.removeItem, ns = 'parseh-jobreview-' + C.id + ':';
+  var own = {yt_add_draft: 1, yt_add_stt_state: 1};
+  function k(x) { return own[x] ? ns + x : x; }
+  P.getItem = function (x) { return g.call(this, k(x)); };
+  P.setItem = function (x, v) { return s.call(this, k(x), v); };
+  P.removeItem = function (x) { return r.call(this, k(x)); };
+  var used = false;
+  try { used = !!g.call(localStorage, ns + 'used'); } catch (e) {}
+  try {
+    var u = new URL(location.href);
+    if (used) u.searchParams.delete('pending'); else u.searchParams.set('pending', C.token);
+    history.replaceState(null, '', u);
+  } catch (e) {}
+})();
+</script>
+<style>
+#q2lab,#q2,#nopath,#step-llm-3,#step-llm-4,#step-empty-3,.stt-pending-list,#stt_continue_pending{display:none!important}
+body{padding-bottom:7rem}
+.jb-bar{position:fixed;left:0;right:0;bottom:0;background:var(--card,#fff);border-top:2px solid #c98a00;
+  padding:.7rem 1rem;display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;z-index:56;font:15px/1.4 system-ui,sans-serif}
+.jb-bar .jb-grow{flex:1 1 18rem}
+.jb-bar button{font:inherit;min-height:44px;padding:.4rem 1rem;border-radius:.45rem;border:1px solid var(--rule,#bbb);
+  background:transparent;color:inherit;cursor:pointer}
+.jb-bar button.jb-go{background:var(--accent,#be3455);border-color:var(--accent,#be3455);color:var(--accent-fg,#fff)}
+.jb-bar .jb-say{flex:1 0 100%%;margin:0;font-weight:600}.jb-bar .jb-bad{color:var(--danger,#b00020)}
+</style>
+"""
+
+REVIEW_TAIL = r"""<div class="jb-bar" id="jb-bar"><span class="jb-grow" id="jb-for"></span>
+<button type="button" id="later">Leave it for later</button><button type="button" class="jb-go" id="done"></button>
+<p class="jb-say" id="say" role="status" aria-live="polite"></p></div>
+<script>
+(function () {
+  var C = window.JOBREV, ns = 'parseh-jobreview-' + C.id + ':';
+  var box = document.getElementById('transcript'), say = document.getElementById('say');
+  var h1 = document.querySelector('h1'); if (h1) h1.textContent = 'A transcript from ' + C.device + ' to review';
+  document.title = 'Review: a transcript from ' + C.device;
+  var f = document.getElementById('jb-for');
+  f.innerHTML = '<b></b> · <span></span> · the transcript comes back to it when you are done; it is not added here.';
+  f.firstChild.textContent = 'For ' + C.device; f.children[1].textContent = C.what + (C.lang ? ' · ' + C.lang : '');
+  var done = document.getElementById('done'); done.textContent = 'Done: send it to ' + C.device;
+  // once Whisper's transcript is in the box (Use), a reload finds the box, not the review again
+  setInterval(function () { if (box && box.value.trim()) { try { localStorage.setItem(ns + 'used', '1'); } catch (e) {} } }, 500);
+  document.getElementById('later').addEventListener('click', function () { location.href = '/'; });
+  done.addEventListener('click', function () {
+    var text = box ? box.value : '';
+    if (!text.trim()) {
+      say.textContent = 'The box is empty: choose “Use this transcript” in the review above first.'; say.className = 'jb-say jb-bad'; return;
+    }
+    done.disabled = true;
+    fetch('/__jobs/review/done', {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({id: C.id, text: text, words: C.token})}).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j.ok) { say.textContent = j.error; say.className = 'jb-say jb-bad'; done.disabled = false; return; }
+      try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf(ns) === 0) localStorage.removeItem(k.slice(0)); }); } catch (e) {}
+      say.textContent = 'Sent: ' + C.device + ' receives it when it next calls.'; say.className = 'jb-say';
+      if (box) box.readOnly = true;
+    }, function () { done.disabled = false; say.textContent = 'Parseh cannot be reached.'; say.className = 'jb-say jb-bad'; });
+  });
+})();
+</script>
+"""
+
+
+def review_add_page(jid):
+    """The add page, as the review of a transcript from a device -> html, or None (the plain page then)."""
+    sj = _sj()
+    got = sj.review_text(jid)
+    token = review_pending(jid) if got else None
+    if token is None:
+        return None
+    try:
+        import ytpages
+        page = ytpages.add_page()
+    except Exception:                                   # noqa: BLE001 -- the plain page then
+        return None
+    what = got["url"].replace("https://", "") or got.get("film") or got["title"]
+    conf = json.dumps({"id": jid, "token": token, "device": got["device"] or "the device", "what": what,
+                       "lang": got["lang"]}).replace("</", "<\\/")
+    head = REVIEW_HEAD % {"conf": conf}
+    at = page.find("<script")
+    page = page[:at] + head + page[at:] if at >= 0 else head + page
+    end = page.rfind("</body>")
+    return page[:end] + REVIEW_TAIL + page[end:] if end >= 0 else page + REVIEW_TAIL
+
+
 def review_page(jid):
+    page = review_add_page(jid)
+    if page is not None:
+        return page
     sj = _sj()
     got = sj.review_text(jid)
     if got is None:
@@ -435,6 +632,57 @@ REVIEW_JS = r"""
   });
 })();
 """
+
+
+# ------------------------------------------------------------------ the drawings of a text not saved (fix B)
+def undrawable(markdown):
+    """The drawings of `markdown` this Parseh cannot make (it lacks the theme's compiler) and that no computer made
+    yet -> [{"tex", "theme", "inline", "ck", "compiler"}], one per content key (the studio's own _undrawable)."""
+    import htmlgen
+    import latexdraw
+    import latexthemes
+    out = {}
+    for tex, theme, inline in htmlgen.latex_wanted(markdown):
+        p = latexdraw.plan(tex, theme, inline=inline)
+        if p.get("ok") or p.get("kind") != "compiler":
+            continue
+        resolved = latexthemes.resolve(theme)
+        if resolved is None:
+            continue
+        ck = latexdraw.content_key(tex, resolved, inline)
+        out.setdefault(ck, {"tex": tex, "theme": theme or None, "inline": bool(inline), "ck": ck,
+                            "compiler": resolved["compiler"]})
+    return list(out.values())
+
+
+def draw(h, body):
+    """POST /__jobs/draw: the drawings of a text the page holds (the editor's buffer, the exercise form's card),
+    drawn on a paired computer as one latex-draw job.  The drawings come back filed by their content, so the page's
+    next preview shows them.  Nothing is compiled here."""
+    sj = _sj()
+    md = body.get("markdown")
+    if not isinstance(md, str) or len(md) > (4 << 20):
+        return h.send_json({"ok": False, "error": "send the text as `markdown`"}, 400)
+    try:
+        missing = undrawable(md)
+    except Exception as e:                              # noqa: BLE001 -- said, never a 500
+        return h.send_json({"ok": False, "error": "the text could not be read: %s" % e}, 400)
+    on = bool(sj.switches().get("send"))
+    if body.get("look"):
+        return h.send_json({"ok": True, "send": on, "missing": len(missing)})
+    if not missing:
+        return h.send_json({"ok": True, "missing": 0})
+    if not on:
+        return h.send_json({"ok": False, "error": "These drawings cannot be made here, and sending work to a paired "
+                            "computer is off (Settings → Devices)."}, 409)
+    args = {"blocks": missing}
+    can, why = sj.can_here("latex-draw", args)
+    if can:
+        return h.send_json({"ok": True, "missing": 0})
+    n = len(missing)
+    why = "%s: %s." % ("This drawing cannot be made here" if n == 1 else "These %d drawings cannot be made here" % n, why)
+    title = str(body.get("title") or "a text")[:200]
+    return h._lend("latex-draw", args, why, "Draw the LaTeX of “%s”" % title, None, body)
 
 
 # ------------------------------------------------------------------ the dispatch
@@ -539,5 +787,17 @@ def handle(h, method, path):
     if path == "/__jobs/decline":
         return h.send_json(sj.decline(jid) if jid else {"ok": False})
     if path == "/__jobs/review/done":
-        return h.send_json(sj.review_done(jid, body.get("text")) if jid else {"ok": False})
+        if not jid:
+            return h.send_json({"ok": False})
+        timings = None
+        if isinstance(body.get("words"), str) and body["words"] == review_token(jid):
+            with contextlib.suppress(Exception):
+                import wordtimes
+                timings = wordtimes.load(body["words"])
+        got = sj.review_done(jid, body.get("text"), timings)
+        if got.get("ok"):
+            review_forget(jid)
+        return h.send_json(got)
+    if path == "/__jobs/draw":
+        return draw(h, body)
     return h.send_json({"ok": False, "error": "no such door"}, 404)

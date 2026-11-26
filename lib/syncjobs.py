@@ -720,11 +720,35 @@ def _reviewed(rec, got):
     if job.get("text") != rec["reviewed_text"]:
         job["text"] = rec["reviewed_text"]
         record["reviewed"] = True
+        # a0.7.1 fix B: THE WORD TIMES GO THROUGH THE REVIEW where the words did not change (the add page's review
+        # keeps them as it edits, rec["reviewed_timings"]; else Whisper's own, matched to the reviewed text)
+        kept = _times_through(rec.pop("reviewed_timings", None) or record.get("timings"), rec["reviewed_text"],
+                              (rec.get("args") or {}).get("lang") or job.get("lang") or "")
+        if kept is not None:
+            record["timings"] = kept
+            record["timings_kept"] = True
     record["job"] = job
     with open(path, "w", encoding="utf-8") as fh:
         json.dump(record, fh, ensure_ascii=False)
     res = dict(got.get("result") or {}, reviewed=True)
     return {"result": res, "outputs": got.get("outputs")}
+
+
+def _times_through(doc, text, lang):
+    """Word times made for one text, carried to the reviewed one (youtube/lib/wordtimes.py, as every edit of a
+    transcript carries them): the words that did not change keep their times, new words get honest guesses.
+    None when there is nothing to carry."""
+    if not isinstance(doc, dict):
+        return None
+    try:
+        import wordtimes
+        import ytpages
+        if doc.get("panel_sha256") != wordtimes.panel_hash(text):
+            doc = wordtimes.sync(doc, ytpages.parse_transcript_text(text, lang), lang)
+            doc["panel_sha256"] = wordtimes.panel_hash(text)
+        return doc
+    except Exception:                                   # noqa: BLE001 -- never the transcript
+        return None
 
 
 def review_text(jid):
@@ -743,14 +767,16 @@ def review_text(jid):
     return out
 
 
-def review_done(jid, text):
-    """"Done: send it to <device>": the reviewed text ends the job."""
+def review_done(jid, text, timings=None):
+    """"Done: send it to <device>": the reviewed text ends the job (with the word times the review kept, if any)."""
     if not isinstance(text, str) or not text.strip():
         return {"ok": False, "error": "The transcript is empty."}
     with _LOCK:
         rec = _doc()["doing"].get(jid)
         if rec is None or rec.get("stage") != "review":
             return {"ok": False, "error": "This transcript is not waiting for a review here."}
+        if isinstance(timings, dict):
+            rec["reviewed_timings"] = timings
         rec["reviewed_text"] = text
     return {"ok": True}
 

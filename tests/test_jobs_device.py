@@ -127,6 +127,49 @@ class DeviceJobs(unittest.TestCase):
         self.assertEqual(seen["args"]["source"], {"kind": "youtube", "id": "abcdefghijk"})
         self.assertEqual(seen["args"]["marks"], [[0, 0.0]])
 
+    def test_the_word_times_go_through_the_review_where_the_words_did_not_change(self):
+        """a0.7.1 fix B: a review that changed one word drops only that word's time (it was: all of them)."""
+        yt = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "youtube", "lib")
+        if yt not in sys.path:
+            sys.path.append(yt)          # where serve.py finds them (wordtimes, ytpages)
+        import wordtimes
+        words = [{"word": "سلام", "start": 0.1, "end": 0.6}, {"word": "دنیا", "start": 0.7, "end": 1.4},
+                 {"word": "خداحافظ", "start": 2.1, "end": 2.9}]
+        doc = wordtimes.empty("tok1234567890abc", "fa", words)
+        import ytpages
+        doc = wordtimes.sync(doc, ytpages.parse_transcript_text(TEXT, "fa"), "fa")
+        doc["panel_sha256"] = wordtimes.panel_hash(TEXT)
+
+        def run_lent(rec, files, out, say, stopped):
+            path = os.path.join(out, self.stt.LENT_FILE)
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump({"job": {"id": "tok1234567890abc", "text": TEXT}, "timings": doc}, fh, ensure_ascii=False)
+            return {"result": {"captions": 2}, "outputs": {self.stt.LENT_FILE: path}}
+        self.stt.run_lent = run_lent
+        rec = {"id": "j0009", "kind": "record-transcribe", "title": "t",
+               "args": {"url": "https://youtu.be/abcdefghijk", "id": "abcdefghijk", "lang": "fa", "review": True},
+               "asked_by": self.D.id, "asked_by_name": "D", "state": "taken", "at": time.time(), "outputs": {}}
+        out = {}
+        with self.w.on(self.C):
+            J._doc()["doing"]["j0009"] = rec
+            t = threading.Thread(target=lambda: out.update(J._run_record(rec, lambda w: None)), daemon=True)
+            t.start()
+            self._row("j0009", "person")
+            self.feed("j0009")
+            self._row("j0009", "review")
+            self.assertTrue(J.review_done("j0009", TEXT.replace("دنیا", "جهان"))["ok"])
+            t.join(5)
+        with open(out["outputs"]["transcript.json"], encoding="utf-8") as fh:
+            record = json.load(fh)
+        self.assertTrue(record["reviewed"] and record["timings_kept"], "the times are kept through the review")
+        got = {a["surface"]: (a.get("start"), a.get("time_source")) for a in record["timings"]["atoms"]}
+        self.assertEqual(got["سلام"][0], 0.1, "a word that did not change keeps the time Whisper heard")
+        self.assertEqual(got["خداحافظ"][0], 2.1)
+        self.assertNotIn("دنیا", got, "the word taken out is not in the times")
+        self.assertIn(got["جهان"][1], wordtimes.HEARD, "the new word's time is a guess between its neighbours, said so")
+        self.assertEqual(record["timings"]["panel_sha256"], wordtimes.panel_hash(TEXT.replace("دنیا", "جهان")),
+                         "bound to the reviewed text, so the video made from it adopts them")
+
     def _row(self, jid, stage, wait=3.0):
         end = time.time() + wait
         while time.time() < end:

@@ -542,6 +542,10 @@ def draw(tex, theme_name, theme=None, limit=None, inline=False, preview=False, l
         if not preview and not p.get("elsewhere"):
             _alias(p.get("content"), key, p["resolved"]["compiler"])
         return _ok(key, meta, preview)
+    if preview and p.get("elsewhere") and cached(key):
+        # a drawing made elsewhere (a paired computer, filed by its content) is kept, never a preview: an editor's
+        # preview on a device shows it too (a0.7.1 fix B; it showed the frame "not drawn" for ever)
+        return _ok(key, cached(key))
     if p.get("elsewhere"):                  # filed by its content, gone since: not drawable here
         return {"ok": False, "kind": "compiler", "theme": p["resolved"]["name"],
                 "said": "This drawing is made with %s, which this computer does not have."

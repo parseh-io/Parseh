@@ -218,6 +218,11 @@ def serve_partner(tmp, port):
     def main():
         import syncjobs
         syncjobs.set_switches(send=True, accept=True)
+        # the speech stand-in (SYNC_JOBS_FAKE's stt) was put in place after serve was imported: the add page's slice
+        # asks serve's own name for it (a0.7.1 fix B: the review of a device's transcript opens on that page)
+        if getattr(sys.modules.get("getstt"), "summary", None) and sys.modules["getstt"] is not serve.getstt \
+                and (json.loads(os.environ.get("SYNC_JOBS_FAKE") or "null") or {}).get("stt") is not None:
+            serve.getstt = sys.modules["getstt"]
         real_main()
     serve.main = main
     sync_harness.serve_tree(tmp, port)

@@ -143,7 +143,10 @@ def listing():
     rows = []
     for p in folder().glob('*.json'):
         try:
-            j = load(p.stem)['job']
+            record = load(p.stem)
+            if record.get('for_job'):
+                continue        # a device's transcript to review: its own card (lib/jobsdoors.py, a0.7.1 fix B)
+            j = record['job']
             rows.append({'job': j['id'], 'title': Path(j['source']['path']).name if j['kind'] == 'film' else j['source']['id'],
                          'lang': j['lang'], 'saved': p.stat().st_mtime})
         except (OSError, ValueError, KeyError, TypeError):

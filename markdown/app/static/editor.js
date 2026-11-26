@@ -1003,6 +1003,14 @@ function initEdit() {
       return id;
     },
     colour: c => applyEditorColour(c),
+    // the undo history kept with the draft across a kill (a0.7.1 fix B; static/appedit.js packs it)
+    history: () => ({stack: hist.stack, idx: hist.idx}),
+    setHistory: (stack, idx) => {
+      if (!Array.isArray(stack) || !stack[idx] || stack[idx].v !== src.value) return false;
+      hist.stack = stack.slice(); hist.idx = idx; hist.last = 0;
+      histButtons();
+      return true;
+    },
   });
   document.addEventListener("keydown", e => {
     const mod = e.metaKey || e.ctrlKey;

@@ -505,6 +505,22 @@ def index_page():
     for row in asrpending.listing():
         pending += ('<a class="book add" data-layout="browser" href="%s/add/?pending=%s"><div class="chname">Continue pending transcription</div><div class="blurb">%s · %s</div></a>'
                     % (BASE, esc(row['job']), esc(row['title']), esc(row['lang'])))
+    # A TRANSCRIPT FROM A DEVICE TO REVIEW (a0.7.1 fix B; docs/app-ui.md 4B): dashed amber, beside the pending ones,
+    # opening the add page's review on that result (lib/jobsdoors.py).  Parseh's own server only: the videos
+    # served alone have no jobs.
+    try:
+        import jobsdoors
+        waiting = jobsdoors.to_review()
+    except Exception:                                   # noqa: BLE001
+        waiting = []
+    for row in waiting:
+        when = time.strftime("%H:%M", time.localtime(row["at"])) if row["at"] else ""
+        pending += ('<a class="book add jb-toreview" data-layout="browser" href="/__jobs/review/%s" '
+                    'style="border:2px dashed #c77700"><div class="chname">A transcript from %s to review</div>'
+                    '<div class="blurb">%s%s%s; %s waits for it.</div></a>'
+                    % (esc(row["id"]), esc(row["device"]), esc(row["what"]),
+                       (" · " + esc(row["lang"])) if row["lang"] else "",
+                       (" · Whisper done " + when) if when else "", esc(row["device"])))
     return (head + body + ADD_CARD + pending + SYNC_CARD
             + make_index.bundle_panel("video", BASE + "/api/upload")
             + make_index.shelf_panel("video", BASE + "/api/backup",

@@ -233,17 +233,42 @@ async function partA() {
         /^A transcript from .+ to review$/.test(hub.first) && hub.amber && hub.acts.join() === 'Review it', JSON.stringify(hub));
   check('the hub says "Waiting for you"', /^Waiting for you: 1/.test(hub.ttl), hub.ttl);
   await deskShot(d, 'desk-01-hub-review-first', 'The computer\'s hub: the review waiting for a person, first, amber.');
-  await d.click('.pa-hub .pa-row .pa-act');
-  await d.waitForSelector('#text');
-  const was = await d.inputValue('#text');
-  check('the review page holds Whisper\'s transcript', /salam donya/.test(was), was.slice(0, 120));
+  // fix B: the videos library's dashed amber card, beside "Continue pending transcription" (docs/app-ui.md 4B)
+  await d.goto(deskBase() + '/youtube/');
+  const libCard = await d.evaluate(() => { const a = document.querySelector('a.jb-toreview');
+    return a ? {t: a.textContent, href: a.getAttribute('href'), dashed: getComputedStyle(a).borderStyle} : null; });
+  check('the computer\'s videos library: a dashed card "A transcript from <device> to review" (fix B)',
+        !!libCard && /^A transcript from .+ to review/.test(libCard.t) && /^\/__jobs\/review\//.test(libCard.href) && /dashed/.test(libCard.dashed),
+        JSON.stringify(libCard));
+  check('… and it is not a "Continue pending transcription" card of the computer\'s own',
+        await d.evaluate(() => ![...document.querySelectorAll('a.book.add')].some(a => /Continue pending transcription/.test(a.textContent))));
+  await deskShot(d, 'desk-01b-library-to-review', 'The computer\'s videos library: the transcript from the device to review.');
+  await d.click('a.jb-toreview');
+  // THE ADD PAGE'S REVIEW on that result (fix B): its own tools, Use this transcript, the box, then Done
+  await d.waitForSelector('#jb-bar', {timeout: 20000});
   const bar = await d.textContent('.jb-bar');
   check('the review\'s bar: "For <device> … not added here" and "Done: send it to <device>"',
         /For .+ · .*it is not added here/.test(bar) && /Done: send it to/.test(bar), bar);
-  await d.fill('#text', was.replace('salam donya', 'salam jahan (reviewed)'));
-  await deskShot(d, 'desk-02-review-page', 'The review on the computer, for the device.');
+  let tools = true;
+  try { await d.waitForSelector('#stt_use:not([disabled])', {timeout: 40000}); } catch (e) { tools = false; }
+  check('the add page\'s own review opens on Whisper\'s result (Use this transcript, the words to look at)', tools &&
+        await d.evaluate(() => /salam/.test(document.querySelector('#stt').textContent) && !!document.querySelector('[data-review-word]')),
+        await d.evaluate(() => (document.querySelector('#stt') || document.body).textContent.slice(0, 300)));
+  check('… and not its steps after the transcript (no answer, no adding here)', await d.evaluate(() =>
+        !['#step-llm-4', '#step-empty-3', '#q2'].some(s => { const e = document.querySelector(s); return e && e.getClientRects().length; })));
+  check('… nor the person\'s own add page draft: it is kept apart', await d.evaluate(() =>
+        Object.keys(localStorage).every(k => k !== 'yt_add_draft')));
+  await deskShot(d, 'desk-02-review-page', 'The review on the computer, for the device: the add page\'s own tools.');
+  await d.click('#stt_use');
+  await d.waitForFunction(() => /salam donya/.test(document.querySelector('#transcript').value), null, {timeout: 15000});
+  // a correction in the box, as a person makes it after Use; the words around it keep their times
+  await d.evaluate(() => { const t = document.querySelector('#transcript'); t.value = t.value.replace('salam donya', 'salam jahan (reviewed)');
+    t.dispatchEvent(new Event('input', {bubbles: true})); });
+  await deskShot(d, 'desk-02b-review-used', 'Used: the transcript in the box, corrected; Done sends it.');
   await d.click('#done');
   await d.waitForFunction(() => /^Sent/.test(document.querySelector('#say').textContent), null, {timeout: 10000});
+  const left = await d.evaluate(() => fetch('/youtube/').then(r => r.text()).then(t => /jb-toreview/.test(t)));
+  check('sent: the library\'s card is gone', !left);
   await d.context().close();
 
   // the device: the reviewed text in the field
@@ -253,6 +278,10 @@ async function partA() {
     field: document.querySelector('#v-tr').value}));
   check('the REVIEWED transcript arrives in the field', /salam jahan \(reviewed\)/.test(took.field), took.field.slice(0, 200));
   check('the green line says where and how it was made', took.line.startsWith('Made on ' + partnerName + ' by Whisper') && /reviewed there/.test(took.line), took.line);
+  const tj = (await get('/__jobs/list')).json.jobs.find(j => j.state === 'done' && j.kind === 'record-transcribe');
+  const tr = tj ? (await get('/__jobs/transcript?id=' + tj.id)).json : null;
+  check('the reviewed transcript keeps its word times where the words did not change (fix B: a change dropped them all)',
+        !!tr && tr.reviewed && tr.words && tr.words.count > 0 && /with word times/.test(took.line), JSON.stringify(tr && tr.words) + ' ' + took.line);
   check('Next opens', took.next === 'false');
   check('no notification while the job\'s own page is in front (decision 2)', !dev.notices.length, JSON.stringify(dev.notices));
   check('… and its end marked seen', ((await get('/__jobs/news')).json.news || []).length === 0);
@@ -420,9 +449,107 @@ async function partB() {
       await shot('b12b-studio-chip', 'The documents shelf: the chip on the document\'s card.');
     }
   }
+  // fix B: the editor (3D) and an exercise's LaTeX field (3C) send theirs too
+  await editorJobs();
+  await exformDrawing();
   // a book's PDF (the partner's book build is the harness's stand-in)
   await bookPdf();
   await dev.close();
+}
+
+/* fix B: THE EDITOR sends a drawing typed in it (not saved: the text itself goes) and the document's PDF (its changes
+   saved first, when the person says so) -- the brief's "from the mobile document page, the editor (3D) and an
+   exercise's LaTeX field (3C)" */
+async function editorJobs() {
+  const made = await dev.devicePost('/studio/api/docs', {markdown: '---\ntitle: Edited here\nlang: en\n---\n# Edited here\n\nSome text.\n'});
+  const id = made.body && (made.body.id || (made.body.meta || {}).id);
+  if (!check('a document to edit on the device', !!id, JSON.stringify(made).slice(0, 200))) return;
+  await open('/studio/doc/' + id + '/edit');
+  await waitFor(() => window.__appEdit && document.querySelector('#sheet [data-src-line]'), null, 20000, 'the editor');
+  await p.evaluate(() => { const s = document.querySelector('#src'); s.focus(); s.setSelectionRange(s.value.length, s.value.length); });
+  await p.keyboard.insertText('\n::::latex\n\\fbox{drawn from the editor, fix B}\n::::\n');
+  await p.evaluate(() => document.activeElement.blur());
+  await sleep(600);
+  await tap('#ae-switch');
+  let framed = true;
+  try { await waitFor(() => !!document.querySelector('#sheet .latex-fail [data-latex-lend]'), null, 25000, 'the frame\'s button in the editor\'s preview'); }
+  catch (e) { framed = false; console.log('    ' + e.message); }
+  if (check('the editor\'s preview: a drawing typed (not saved) carries "Have <partner> draw it"', framed &&
+            /^Have Desk computer draw it$/.test(await p.textContent('#sheet .latex-fail [data-latex-lend]')))) {
+    await shot('b14-editor-drawing-frame', 'The editor\'s preview: a drawing typed on the device, Have Desk computer draw it.');
+    await tap('#sheet .latex-fail [data-latex-lend]');
+    await waitFor(() => !!document.querySelector('.dk-send-sheet.dk-in .dk-sheet-foot .dk-primary'), null, 15000, 'the send sheet');
+    await tap('.dk-send-sheet.dk-in .dk-sheet-foot .dk-primary');
+    await waitFor(() => !!document.querySelector('#sheet .latex-fail .dk-job'), null, 10000, 'the card in the frame');
+    await shot('b15-editor-drawing-sent', 'Being drawn on Desk computer: the card in the editor\'s preview.');
+    let drawn = true;
+    try { await waitFor(() => !document.querySelector('#sheet .latex-fail') && !!document.querySelector('#sheet img[src*="latex"], #sheet .latex-block img, #sheet figure img, #sheet svg'), null, 150000, 'the drawing in the preview'); }
+    catch (e) { drawn = false; console.log('    ' + e.message); }
+    check('… drawn there and back in the editor\'s preview, the text not saved for it', drawn &&
+          !/drawn from the editor/.test(((await get('/studio/api/docs/' + id)).json || {}).markdown || ''));
+    await shot('b16-editor-drawn', 'Drawn: the picture in the editor\'s preview.');
+    await tap('#ae-switch');
+  }
+  // the PDF from the editor's ⋯: the changes are saved first, when the person says so
+  await tap('#ae-more'); await waitFor(() => !!document.querySelector('.ae-moresheet.dk-in'), null, 8000, 'More');
+  check('⋯ has PDF… with a computer paired', !!(await rect('#ae-m-pdf')));
+  await tap('#ae-m-pdf');
+  await waitFor(() => !!document.querySelector('.dk-sheet.dk-dialog.dk-in'), null, 8000, 'Save first?');
+  check('unsaved changes: "Save the changes first?" is asked', /Save the changes first/.test(await p.textContent('.dk-sheet.dk-dialog.dk-in')));
+  await tapText('.dk-sheet.dk-dialog.dk-in button', 'Save, then go on');
+  await waitFor(() => !!document.querySelector('.dk-pdf-sheet .dk-tile'), null, 20000, 'the PDF sheet');
+  check('… saved, then the PDF sheet: not made here, a tile to have it made',
+        /drawn from the editor/.test(((await get('/studio/api/docs/' + id)).json || {}).markdown || '') &&
+        await p.evaluate(() => !!document.querySelector('.dk-pdf-sheet .dk-pdf-none')));
+  await shot('b17-editor-pdf-sheet', 'The editor\'s ⋯ → PDF…: Have Desk computer make it.');
+  await tap('.dk-pdf-sheet .dk-tile');
+  await waitFor(() => !!document.querySelector('.dk-send-sheet.dk-in .dk-sheet-foot .dk-primary'), null, 15000, 'the PDF send sheet');
+  await tap('.dk-send-sheet.dk-in .dk-sheet-foot .dk-primary');
+  let here = true;
+  try { await waitFor(() => !!document.querySelector('.dk-pdf-sheet .dk-pdf-here'), null, 240000, 'the PDF here'); } catch (e) { here = false; console.log('    ' + e.message); }
+  const pdfr = await get('/studio/pdf/' + id);
+  check('the document\'s PDF, asked from the editor, made there and kept here', here && pdfr.status === 200 && pdfr.text.startsWith('%PDF'), String(pdfr.status));
+  await shot('b18-editor-pdf-here', 'The editor: its PDF is here.');
+  while (await p.$('.dk-sheet.dk-in')) { await dev.back(); await sleep(300); }
+}
+
+/* fix B: AN EXERCISE'S LATEX FIELD (3C): the form's preview frame sends the card's drawing; drawn, the preview shows it */
+async function exformDrawing() {
+  await open('/exercises/deck/english/everyday-english/');
+  await waitFor(() => !!document.querySelector('#ad-rows'), null, 15000, 'the deck');
+  await tap('#ad-add'); await waitFor(() => !!document.querySelector('.exa-pickersheet.dk-in'), null, 8000, 'the picker');
+  await tap('.exa-tile[data-type="flashcard:jolly"]'); await waitFor(() => !!document.querySelector('.exa-sheet.dk-in'), null, 8000, 'the form');
+  await sleep(500);
+  await p.evaluate(() => { document.querySelector('.exa-sheet textarea.ex-jolly-text').id = 'jb-jolly'; });
+  await tap('#jb-jolly');
+  await p.keyboard.insertText('::::latex\n\\fbox{drawn for a card, fix B}\n::::');
+  // a Jolly card needs its back too
+  const n = await p.evaluate(() => { const t = [...document.querySelectorAll('.exa-sheet textarea.ex-jolly-text')]; t.forEach((x, i) => { x.id = 'jb-jolly-' + i; }); return t.length; });
+  for (let i = 1; i < n; i++) { await tap('#jb-jolly-' + i); await p.keyboard.insertText('Side ' + i + ' of the card.'); }
+  await p.evaluate(() => document.activeElement.blur());
+  await sleep(1500);
+  const note = await p.evaluate(() => (document.querySelector('.exa-latexnote') || {}).textContent || '');
+  check('the LaTeX field says how it is drawn: "Have <partner> draw it", in the preview', /Have Desk computer draw it/.test(note) && !/when it is next reached/.test(note), note);
+  await tap('#exa-preview-btn');
+  let framed = true;
+  try { await waitFor(() => !!document.querySelector('.exa-preview .latex-fail [data-latex-lend]'), null, 25000, 'the preview frame\'s button'); }
+  catch (e) { framed = false; console.log('    ' + e.message); }
+  if (!check('the form\'s preview frame carries "Have <partner> draw it"', framed, await p.evaluate(() => JSON.stringify({
+      lend: !!window.ParsehLatexLend, frames: [...document.querySelectorAll('.exa-preview .latex-fail, .exa-preview [data-latex-kind]')].map(f => f.outerHTML.slice(0, 160)),
+      pv: (document.querySelector('.exa-preview') || {}).textContent.slice(0, 200)})))) return;
+  await shot('b19-exform-drawing-frame', 'An exercise\'s preview: its drawing waits; Have Desk computer draw it.');
+  await tap('.exa-preview .latex-fail [data-latex-lend]');
+  await waitFor(() => !!document.querySelector('.dk-send-sheet.dk-in .dk-sheet-foot .dk-primary'), null, 15000, 'the send sheet');
+  await tap('.dk-send-sheet.dk-in .dk-sheet-foot .dk-primary');
+  await waitFor(() => !!document.querySelector('.exa-preview .latex-fail .dk-job'), null, 10000, 'the card in the frame');
+  let drawn = true;
+  try { await waitFor(() => !document.querySelector('.exa-preview .latex-fail') && !!document.querySelector('.exa-preview img, .exa-preview svg'), null, 150000, 'the card\'s drawing'); }
+  catch (e) { drawn = false; console.log('    ' + e.message); }
+  check('the card\'s drawing made there and shown in the form\'s preview', drawn);
+  await shot('b20-exform-drawn', 'Drawn: the card\'s drawing in the form\'s preview.');
+  while (await p.$('.dk-sheet.dk-in')) { await dev.back(); await sleep(300); }
+  for (const k of ((await get('/__drafts')).json || {}).drafts || [])
+    if (/^exercise:/.test(k.key)) await fetch(dev.base + '/__drafts/' + encodeURIComponent(k.key), {method: 'DELETE', headers: {Cookie: 'parseh_app_key=' + dev.key}});
 }
 async function bookPdf() {
   const book = '/books/persian/mini-fa/reader/';
@@ -464,6 +591,7 @@ try {
   if (PART === 'all' || PART === 'B') await partB();
   if (PART === 'all' || PART === 'C') await broken();
   if (PART === 'D') { await boot('d', {caps: {recorder: false}, run_seconds: 1}); await bookPdf(); await dev.close(); }
+  if (PART === 'E') { await boot('e', {caps: {recorder: false}, run_seconds: 1}); await editorJobs(); await exformDrawing(); await dev.close(); }
 } catch (e) {
   check('the suite ran to its end', false, e.stack || e.message);
   try { if (p) await p.screenshot({path: TMP + '/failed.png'}); } catch (_) {}

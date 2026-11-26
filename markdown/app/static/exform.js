@@ -732,19 +732,35 @@ function buildChainSteps(area, model, ctx) {
     }
   }
 
-  function editStep(i) {
+  /* A STEP'S OWN DRAFT (a0.7.1 fix B; 3C "the draft"): on a device a step being edited is kept as it is typed under
+     ctx.stepDraft ("exstep:" + the chain's draft, so the deck's half-written cards never list it), with its place; the
+     chain opened again from its draft opens the step again as it was (resumeStep), its last changes in it. */
+  const stepKeep = (at, resumed) => {
+    if (!ctx.stepDraft) return {};
+    ctx.schedule();              // the chain's own draft, open, so that a kill brings the chain back, then the step
+    return {draftKey: ctx.stepDraft, draftExtra: {stepAt: at, resumed: !!resumed}};
+  };
+  function editStep(i, source, resumed) {
     const step = steps[i];
-    openExerciseMarkdown(step.source, Object.assign({}, ctx.inherit, {
+    openExerciseMarkdown(source || step.source, Object.assign({}, ctx.inherit, {
       mode: "edit", host: {step: i + 1, of: steps.length},
       onSave: text => { step.source = text; render({i: steps.indexOf(step), x: "edit"}); },
-    }));
+    }, stepKeep(i, resumed)));
   }
   function newStep() {
     openExercisePicker(Object.assign({}, ctx.inherit, {
       host: {step: steps.length + 1, of: steps.length + 1},
       onSave: text => { steps.push({source: text}); render({i: steps.length - 1, x: "edit"}); say(`Step ${steps.length} added`); },
-    }));
+    }, stepKeep(-1)));
   }
+  ctx.resumeStep = v => {
+    if (!v || !v.source) return;
+    if (typeof v.stepAt === "number" && v.stepAt >= 0 && v.stepAt < steps.length) { editStep(v.stepAt, v.source, true); return; }
+    openExerciseMarkdown(v.source, Object.assign({}, ctx.inherit, {
+      mode: "add", host: {step: steps.length + 1, of: steps.length + 1},
+      onSave: text => { steps.push({source: text}); render({i: steps.length - 1, x: "edit"}); say(`Step ${steps.length} added`); },
+    }, stepKeep(-1, true)));
+  };
   function fromPage() {
     const from = ctx.fromPage;
     openStepsFromPage({
@@ -1533,11 +1549,24 @@ function openExerciseForm({model, def, mode = "add", onSave, preview, title, sav
     area.appendChild(miniButton(model.subtype === "incorrect-part" ? "+ Add segment" : "+ Add choice", "Add another option", () => { model.rows.push({text: "", correct: false}); render(); }));
     render();
   } else if (def.editor === "chain") {
-    buildChainSteps(section("Steps"), model, {
+    const chainKey = exApp() && !host ? arguments[0].draftKey : null;
+    const chainCtx = {
       schedule: () => scheduleExercisePreview(),
       inherit: {preview, uploadImage: upload, uploadAudio, pictureHome},
       fromPage, putBackWhere: fromPage ? fromPage.putBackWhere : "",
-    });
+      stepDraft: chainKey ? "exstep:" + chainKey : null,
+    };
+    buildChainSteps(section("Steps"), model, chainCtx);
+    if (chainCtx.stepDraft) {
+      // the chain opened again from its draft after a kill: the step that was being edited, as it was; a chain begun
+      // afresh drops a step's draft left from before (fix B)
+      const url = "/__drafts/" + encodeURIComponent(chainCtx.stepDraft);
+      if ((arguments[0].draftExtra || {}).resumed)
+        fetch(url, {credentials: "same-origin", cache: "no-store"}).then(r => r.ok ? r.json() : null)
+          .then(j => { const v = j && j.draft && j.draft.value; if (v && v.open !== false) setTimeout(() => chainCtx.resumeStep(v), 400); })
+          .catch(() => {});
+      else fetch(url, {method: "DELETE", credentials: "same-origin"}).catch(() => {});
+    }
   } else {
     const card = section("Card content");
     const textKeys = flashcardFields(model.cardType);
@@ -2577,8 +2606,26 @@ function exAppTiles(sel) {
 
 /* the form's fields, dressed for a finger (run again whenever rows are drawn again): Aa for a field's appearance,
    tiles for a short select, the LaTeX note, dir=auto */
+/* EVERY FIELD HAS A NAME (a0.7.1 fix B, lane C's rule): a field the form or one of its overlays draws without a label
+   the accessibility tree reads (a label holding buttons, a bare textarea such as the maths sheet's) is named from its
+   label's own words, else its section's heading or its placeholder. */
+function exAppLabel(scope) {
+  $$("textarea, input[type=text], input:not([type]), select", scope).forEach(f => {
+    if (f.getAttribute("aria-label") || f.getAttribute("aria-labelledby")) return;
+    if (f.id && document.querySelector('label[for="' + f.id + '"]')) return;
+    const lab = f.closest("label");
+    const own = lab && lab.querySelector(".exa-labeltext") || (lab && lab.querySelector(":scope > span"));
+    let name = own ? own.textContent.trim() : "";
+    if (!name && f.classList.contains("mathbox")) name = "The formula, in LaTeX";
+    if (!name) { const sec = f.closest("section, .modal, .ex-form-section"); const h = sec && sec.querySelector("h3, h4"); name = h ? h.textContent.trim() : ""; }
+    if (!name) name = (f.getAttribute("placeholder") || "").trim().slice(0, 60);
+    if (name) f.setAttribute("aria-label", name);
+  });
+}
+
 function exAppDress(scope) {
   const K = window.Devkit;
+  setTimeout(() => exAppLabel(scope), 0);
   $$("select", scope).forEach(exAppTiles);
   $$("textarea, input[type=text]", scope).forEach(f => { if (!f.getAttribute("dir")) f.dir = "auto"; exAppLatexNote(f); });
   $$("details.ex-field-style", scope).forEach(d => {
@@ -2603,12 +2650,72 @@ function exAppLatexNote(f) {
   const holds = /^\s*:{4,}latex\b/im.test(f.value || "");
   let note = f.parentElement && f.parentElement.querySelector(":scope > .exa-latexnote");
   if (holds && !note) {
+    // what is true (a0.7.1 fix B): a paired computer draws it when it is SENT, from the preview's frame; none paired,
+    // it stays a frame (4B: no button, a sentence)
+    const partner = window.Devkit.partnerSays ? window.Devkit.partnerSays() : "";
     note = document.createElement("p"); note.className = "exa-latexnote";
-    note.innerHTML = "<b>This field holds a LaTeX drawing.</b> A device cannot draw it. A paired computer draws it when it " +
-      "is next reached; until then the card shows the drawing’s text in a frame.";
+    note.innerHTML = "<b>This field holds a LaTeX drawing.</b> ";
+    note.appendChild(document.createTextNode(partner
+      ? "A device cannot draw it: “Have " + partner + " draw it”, in the preview’s frame, sends it there, and it comes " +
+        "back into the card. Until then the card shows the drawing’s text in a frame."
+      : "A device cannot draw it, and no computer is paired to draw it: the card shows the drawing’s text in a frame."));
     f.after(note);
   } else if (!holds && note) note.remove();
 }
+
+/* THE PREVIEW'S DRAWINGS, SENT (a0.7.1 fix B; docs/app-ui.md 4B "An exercise's LaTeX field (3C) sends from its preview's
+   frame"): static/latexlend.js on the form's preview, with the card's own text (nothing needs saving: the drawings
+   come back filed by their content, then the preview is drawn again and the card shows them).  The job is found again
+   by its link when the form is opened again from its draft. */
+function exAppLatexLend(stage, o) {
+  const K = window.Devkit;
+  if (!K.partnerSays || !K.partnerSays()) return null;
+  const handle = {lend: null, gone: false, stop() { this.gone = true; if (this.lend) this.lend.stop(); }};
+  const go = () => {
+    if (handle.gone || !window.ParsehLatexLend) return;
+    handle.lend = window.ParsehLatexLend.attachText(stage, o);
+  };
+  if (window.ParsehLatexLend) { go(); return handle; }
+  if (!window.__parsehLatexLendLoad) {
+    window.__parsehLatexLendLoad = new Promise(done => {
+      const me = document.querySelector('script[src*="/static/exform.js"]');
+      const s = document.createElement("script");
+      s.src = me ? me.src.replace(/exform\.js.*$/, "latexlend.js") : "/studio/static/latexlend.js";
+      s.onload = s.onerror = () => done();
+      document.body.appendChild(s);
+    });
+  }
+  window.__parsehLatexLendLoad.then(go);
+  return handle;
+}
+
+/* THE RENDERED EXERCISE'S OWN BUTTONS, 48 px (a0.7.1 fix B): in the form's preview, the deck's open exercise and the
+   editor's preview on a device, the chips (a word bank's, an order's, a choice's), its Check and its Show buttons
+   were ~20 px; studying and cramming have their own pages and stay as they are. */
+function exAppTargets() {
+  if (document.getElementById("exa-targets")) return;
+  const st = document.createElement("style");
+  st.id = "exa-targets";
+  const IN = [".exa-preview .exercise", ".ad-pv .exercise", "body.ae #sheet .exercise"];
+  const sel = w => IN.map(x => x + " " + w).join(",");
+  st.textContent =
+    sel("button") + "," + sel("[role=button]") + "," + sel("select") + "," + sel("input[type=text]") +
+    "{min-height:48px;min-width:48px;box-sizing:border-box}" +
+    sel("label:has(> input[type=checkbox])") + "," + sel("label:has(> input[type=radio])") +
+    "{min-height:48px;display:inline-flex;align-items:center;gap:8px}" +
+    // a phone sideways: the form's big sheet keeps clear of the notch (the side insets, as lib/devkit.css does)
+    ".exa-sheet .dk-sheet-head,.exa-sheet .dk-sheet-body,.exa-sheet .dk-sheet-foot{" +
+    "padding-left:calc(max(env(safe-area-inset-left,0px),var(--app-inset-left,0px)) + 16px)}" +
+    ".exa-sheet .dk-sheet-body,.exa-sheet .dk-sheet-foot{" +
+    "padding-right:calc(max(env(safe-area-inset-right,0px),var(--app-inset-right,0px)) + 16px)}" +
+    ".exa-sheet .dk-sheet-head{padding-right:calc(max(env(safe-area-inset-right,0px),var(--app-inset-right,0px)) + 4px)}" +
+    // the form's panes carry their own padding (the body has none then): the inset goes around them
+    ".dk-sheet.exa-sheet .dk-sheet-body:has(> .dk-panes){padding-left:max(env(safe-area-inset-left,0px),var(--app-inset-left,0px));" +
+    "padding-right:max(env(safe-area-inset-right,0px),var(--app-inset-right,0px))}";
+  document.head.appendChild(st);
+}
+// on every page that loads the form in the app mode (the deck page shows an exercise before any form is open)
+if (document.documentElement.getAttribute("data-app")) { if (document.head) exAppTargets(); else document.addEventListener("DOMContentLoaded", exAppTargets); }
 
 /* THE FORM IN THE BIG SHEET.  `o` carries what openExerciseForm built and its closures. */
 function exAppMount(o) {
@@ -2628,15 +2735,28 @@ function exAppMount(o) {
   saveButton.className = "dk-btn dk-primary exa-save";
   const title = o.title || (o.host ? `Step ${o.host.step} · ${def.label}` : (o.adding ? "New: " : "Edit: ") + def.label);
   let pvBtn = null;
+  exAppTargets();
+  const stage = previewSection.querySelector(".ex-form-preview");
+  const lend = stage ? exAppLatexLend(stage, {
+    markdown: () => {
+      let text = "";
+      try { text = exerciseSource(model, def); } catch (e) { text = ""; }
+      return "---\ntarget: " + (String(lang().code || "fa").replace(/[^a-z0-9-]/gi, "") || "fa") + "\n---\n\n" + text;
+    },
+    link: location.pathname + "#form=" + encodeURIComponent(o.draftKey || (o.host ? "step" : "new")),
+    thing: def.label, onDone: () => { o.schedule(); window.Devkit.say("The drawing is here."); }}) : null;
   const sheet = K.sheet({title, size: "full", content: panesBox, closeLabel: "Close (what you typed is kept)",
     head: [{label: "Preview", id: "exa-preview-btn", cls: "exa-pvbtn", title: "Preview: the exercise as the learner sees it",
             run: (s, btn) => { pvBtn = btn; panes.show(panes.shown() === "b" ? "a" : "b"); }}],
     onClose: why => {
+      if (lend) lend.stop();
       if (why !== "saved") {
-        // closed at once, the draft kept (decision 4)
-        if (draft && touched) { open = false; draft.save(); draft.flush(); }
+        // closed at once, the draft kept (decision 4) -- a step's own draft lives only while its sheet is open: the
+        // chain's draft holds what the step became (fix B)
+        if (draft && touched && !o.host) { open = false; draft.save(); draft.flush(); }
         o.close();
-      } else if (draft) draft.clear();
+      }
+      if (draft && (why === "saved" || o.host)) draft.clear();
       bar.remove();
       if (o.onClosed) o.onClosed(why);
     }});
@@ -2712,7 +2832,8 @@ function exAppMount(o) {
       try { source = exerciseSource(model, def); } catch (e) { source = ""; }
       return Object.assign({subtype: model.subtype, cardType: model.cardType || "", label: def.label, source,
                             mode: o.adding ? "add" : "edit", open, scroll: Math.round(a.scrollTop),
-                            steps: (model.steps || []).length, item: (o.draftExtra || {}).item || null});
+                            steps: (model.steps || []).length, item: (o.draftExtra || {}).item || null,
+                            stepAt: o.host ? ((o.draftExtra || {}).stepAt ?? null) : undefined});
     };
     draft = K.draft(o.draftKey, {get: snapshot, set: () => {}}, {delay: 600});
     o.setSchedule(() => { touched = true; draft.save(); });
@@ -2737,6 +2858,7 @@ function exAppMount(o) {
   };
   const look = () => {
     document.querySelectorAll(SEL).forEach(n => {
+      exAppLabel(n);
       if (!held.has(n)) held.set(n, window.Devkit.pushBack(() => { held.delete(n); shut(n); }));
     });
     for (const [n, entry] of held) if (!n.isConnected) { held.delete(n); window.Devkit.popBack(entry); }
