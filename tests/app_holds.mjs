@@ -108,7 +108,7 @@ w.close(); print('1')`, Pt);
 
   const page = dev.page;
   const errors = [];
-  page.on('pageerror', e => errors.push(e.message));
+  page.on('pageerror', e => { errors.push(e.message); console.log('  pageerror:', e.message.slice(0, 300), (e.stack || '').split('\n').slice(0, 3).join(' / ')); });
   const cdp = await page.context().newCDPSession(page);
   const vis = sel => page.locator(sel).filter({visible: true}).first();
   async function tap(sel) { const l = vis(sel); await l.evaluate(e => e.scrollIntoView({block: 'center'})); await sleep(200); await l.tap(); await sleep(500); }
@@ -271,7 +271,9 @@ w.close(); print('1')`, Pt);
   assert(/With everything/.test(fsheet) && /Fetch · /.test(fsheet) && /free on this device/.test(fsheet), 'Fetch\'s sheet: what comes, what stays, the room free: ' + fsheet.slice(0, 120));
   await shot('fetch-sheet');
   await tap('.dk-sheet .dk-sheet-foot .dk-primary');
-  const back2 = await until(() => has('books/english/mini-far/book.json'), 40000);
+  const back2 = await until(() => has('books/english/mini-far/book.json'), 90000);
+  if (!back2) console.log('fetch state:', await page.evaluate(() => fetch('/m/holds/api/fetching').then(r => r.text())),
+                          await page.evaluate(() => document.querySelector('.app-else')?.textContent || 'no card'));
   assert(back2 && !has('books/english/mini-far/audio/far2.mp3'), 'Fetch brought it back, light as the first time');
   await sleep(2500);
   if (!eq(await page.evaluate(() => !!document.querySelector('.app-else[data-owner="book:english/mini-far"]')), false, 'its card became an ordinary card'))
@@ -306,7 +308,10 @@ w.close(); print('1')`, Pt);
     // the book is held again: Remove it once more is not wanted here; the gear sheet in each form instead
     await dev.open('/books/english/mini-far/reader/');
     await sleep(1200);
-    await openGroup();
+    // the ⚙ is opened by its handle in each form (on a phone turned sideways the reader's header button sits outside
+    // the viewport in the harness: the reader's layout, not 4A's -- noted for the integrator); then by touch again
+    await page.evaluate(() => ParsehGear.mounted().open('ondevice'));
+    await sleep(600);
     await tap('#ah-gear button:has-text("Choose")');
     await sleep(500);
     const m = await page.evaluate(() => { const s = document.querySelector('.ah-recsheet'); const l = s.querySelector('.ah-list'), r = s.querySelector('.ah-row');

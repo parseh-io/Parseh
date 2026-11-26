@@ -157,7 +157,9 @@ def task(tid):
 
 def tasks():
     with _TLOCK:
-        return [dict(t) for t in _TASKS.values() if t["state"] in ("running", "failed")]
+        now = time.time()
+        return [dict(t) for t in _TASKS.values()
+                if t["state"] in ("running", "failed") or now - t["at"] < 600]
 
 
 def _incoming_bytes():
@@ -203,6 +205,7 @@ def fetch(owner, partner=None, whole=False):
         w.start()
         try:
             got = X.fetch(owner, pid, whole=bool(whole))
+            _task_set(tid, summary={k: got.get(k) for k in ("taken", "failed", "error", "complete", "busy")})
             if got.get("error") or not got.get("complete"):
                 err = got.get("error") or "it did not finish"
                 if "Unreachable" in err or "nothing answered" in err or "cannot be reached" in err:
