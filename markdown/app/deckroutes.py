@@ -127,7 +127,9 @@ MODE_SCRIPT = (
     # data-form> before the first paint; with the mode off nothing is asked for
     "if(a){document.documentElement.setAttribute('data-app',a[1]);"
     "if(document.readyState==='loading')document.write('<link rel=\"stylesheet\" href=\"/lib/devkit.css\">"
-    "<script src=\"/lib/devkit.js\"><\\/script>')}})();</script>")
+    "<script src=\"/lib/devkit.js\"><\\/script>"
+    # and the app bar (the review's lane C): one bar on every app page (lib/appbar.js)
+    "<link rel=\"stylesheet\" href=\"/lib/appbar.css\"><script src=\"/lib/appbar.js\"><\\/script>')}})();</script>")
 
 # The switch between the two, for the mobile layout's bar: the hub's own two
 # buttons (lib/mobile.py's mode_switch writes the same markup, and

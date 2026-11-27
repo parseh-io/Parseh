@@ -1,0 +1,52 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Parseh — one app bar on every app-mode page (a0.7.1, the review's lane C; lib/appbar.js draws it with the kit's
+   Devkit.bar).  Loaded IN THE APP MODE ONLY, in the head beside lib/devkit.css.  lib/appbar.js marks <html> with
+   `ab ab-<kind>` before the first paint, and every rule here hangs off those marks or off html[data-app]: what
+   the page drew as its own bar is put away, the bar's is drawn instead.  A computer's pages never load this file. */
+
+/* ---------------- the pages' own bars, put away: the bar's ← · title · actions · ⚙ say all of it */
+html.ab:is(.ab-hub,.ab-books,.ab-videos,.ab-channel,.ab-later,.ab-licences,.ab-settings) body > .parseh-bar.m-bar,
+html.ab:is(.ab-library,.ab-decks,.ab-doc,.ab-deck) body > header.m-topbar{display:none!important}
+/* the reader's and the player's header stays (it slides away on the way down, and the listening line is drawn in it):
+   its first line is the bar's now -- the two homes, Aa, the page's own gear and "?", the player's title */
+html.ab-reader body > header > .hrow > :is(a.home,#toc,#typo,[data-parseh-theme],.pg-gear,.later-btn),
+html.ab-player body > header > :is(a.home,#typo,.ttl,[data-parseh-theme],.pg-gear){display:none!important}
+/* the player's mobile rules put away every child of its header they do not name (lib/mobile.css): the bar is named
+   here, with an id's weight in :is() to outweigh theirs */
+html.ab-player[data-mode=mobile] body > header > .dk-bar:is(.dk-bar,#ab-weight){display:flex!important}
+html.ab:is(.ab-reader,.ab-player)[data-mode=mobile] body > header{padding:0 4px;row-gap:0}
+html.ab:is(.ab-reader,.ab-player) body > header > .dk-bar{min-height:56px}
+html.ab:is(.ab-reader,.ab-player)[data-form=short] body > header > .dk-bar{min-height:48px}
+/* studying and cramming: the way back and the gear were the head row's; its counts stay there */
+html.ab-study .dk-studyhead > :is(.dk-back,.pg-gear){display:none!important}
+html.ab-study .dk-studyhead{min-height:0}
+html.ab-study .dk-studyhead:not(:has(.dk-study-counts:not(:empty))){display:none}
+/* Settings: the "‹ Settings" inside a section is the bar's ← now */
+html.ab-settings .as-back{display:none!important}
+/* "?" (lib/explain.js) is a row at the end of the ⚙ sheet in the app (the owner's decision 1): never in a bar */
+html[data-app] .px-ask{display:none!important}
+/* the page's own gear button stays where its page put it, unshown: the bar's ⚙ presses it */
+html.ab .pg-gear{display:none!important}
+
+/* ---------------- what sticks under the bar sticks under it, not under the window's top */
+html.ab-doc #typobar{top:var(--dk-bar-h,56px)}
+
+/* ---------------- THE DOCUMENT'S ONE ROW (B4): Contents · Glosses (when it has them) · ⋯.  Linked from goes into ⋯
+   (when anything links here), Aa is the ⚙ sheet's Text, Print and the hints are a computer's */
+html.ab-doc #typobar :is(#btn-backlinks,#btn-typo,#btn-print,.typo-hint,#btn-bars){display:none!important}
+html.ab-doc.ab-noglosses #typobar #btn-glosses{display:none!important}
+html.ab-doc #typobar{display:flex;flex-wrap:nowrap;align-items:center;padding:4px calc(8px + var(--dk-safe-r,0px)) 4px calc(8px + var(--dk-safe-l,0px))}
+html.ab-doc #typobar .navstack{display:flex;flex-wrap:nowrap;gap:8px;align-items:center;width:100%;min-width:0}
+html.ab-doc #typobar .navstack > :is(button,a){min-height:48px;min-width:48px;flex:none;white-space:nowrap}
+
+/* ---------------- G1: a document's title wraps, never cut and never wider than the window (rule 3.10); a step
+   smaller on a phone upright.  The sheet keeps to the window: nothing in it may widen the page */
+html.ab-doc #sheet .titleblock h1{overflow-wrap:anywhere;word-break:normal;white-space:normal;max-width:100%;
+  min-width:0;box-sizing:border-box}
+/* the title is the language's text in an unbreakable box (sheet.css .sheet .fa, \pe): in a title it may break, as a
+   title must on a phone (part one's fault 7: 386 px of words in a 326 px box, the page laid out 418 px wide) */
+html.ab-doc #sheet .titleblock h1 .fa{white-space:normal}
+html.ab-doc[data-form=narrow] #sheet .titleblock h1{font-size:clamp(26px,8vw,34px);line-height:1.3}
+html.ab-doc #sheet{max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+/* G2: Check exercises at a finger's size */
+html.ab-doc .ex-correct-all{min-height:48px;padding-inline:18px}
