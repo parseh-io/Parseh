@@ -634,10 +634,14 @@ async function del() {
   await dev.open('/m/videos/'); await settle(p, 1200);
   const ch = await p.evaluate(() => { const a = [...document.querySelectorAll('a[href^="/m/videos/"]')].find(x => /Fixture/.test(x.textContent)); return a && a.getAttribute('href'); });
   await dev.open(ch); await settle(p, 1200);
-  await waitFor(() => window.ParsehAppMedia && ParsehAppMedia.select, null, 15000, 'the select mode');
+  await waitFor(() => window.AppHolds && AppHolds.select, null, 15000, 'the select mode');
   await hold(`.m-book[data-video="${V}"]`);
   await waitFor(() => !document.querySelector('.dk-actionbar').hidden, null, 5000, 'the select mode');
-  check('a hold on a card: the select mode, the card ticked', await p.evaluate(() => ParsehAppMedia.select.selected().length === 1));
+  check('a hold on a card: the select mode, the card ticked', await p.evaluate(() => AppHolds.select.selected().length === 1));
+  // review lane F1 (D1): the one select bar of every shelf -- Done first, Delete…, never filled red
+  check('the channel\'s select bar is the shelves\' one: Done first, Delete…, not filled', await p.evaluate(() => {
+    const b = [...document.querySelectorAll('.dk-actionbar')].find(x => !x.hidden); const d = b.querySelector('#ah-sel-delete');
+    return b.firstElementChild.getAttribute('data-dk') === 'seldone' && d && d.textContent === 'Delete…' && !d.classList.contains('dk-primary') && !d.disabled; }));
   await measure('phone the channel, select mode');
   await shot('shelf-20-select--phone', 'a channel’s videos: a hold, the select mode, Delete');
   await sheetButton('Delete', '.dk-actionbar');
