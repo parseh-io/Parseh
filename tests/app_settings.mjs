@@ -490,7 +490,8 @@ async function words(broken = '') {
     return {n: cards.length, mine, folded: cards.every(c => c.tagName === 'DETAILS' && !c.open),
             rows: shown.map(c => c.querySelector('summary').innerText.replace(/\s+/g, ' ').trim()),
             otherClosed: !document.querySelector('#as-reading [data-other]').open,
-            hidden: !document.querySelector('[data-item="dict:fa"] [data-get]') || !document.querySelector('[data-item="dict:fa"] [data-get]').getClientRects().length};
+            // a closed <details> keeps its content's boxes (content-visibility): checkVisibility says whether it shows
+            hidden: !(document.querySelector('[data-item="dict:fa"] [data-get]') || {checkVisibility: () => false}).checkVisibility()};
   });
   check('H3: every language is one folded row, the others under "Other languages", closed',
     rd.n >= 11 && rd.folded && rd.otherClosed && rd.hidden && rd.rows.length === rd.mine.length, JSON.stringify(rd));
@@ -501,7 +502,7 @@ async function words(broken = '') {
   await tap(dev.page, '[data-lang-card="fa"] > summary');
   const opened = await dev.page.evaluate(() => {
     const g = document.querySelector('[data-item="dict:fa"] [data-get]');
-    return !!g && g.getClientRects().length > 0 && document.querySelector('[data-lang-card="fa"]').open;
+    return !!g && g.checkVisibility() && document.querySelector('[data-lang-card="fa"]').open;
   });
   check('H3: a tap on the row unfolds its downloads, each with its Get', opened);
   const small = await dev.page.evaluate(SMALL);
