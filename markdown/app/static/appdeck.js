@@ -154,7 +154,7 @@
     q.addEventListener('input', function () { clearTimeout(qt); qt = setTimeout(function () { filt.q = q.value.trim().toLowerCase(); applyFilter(); }, 120); });
     // a hardware keyboard: / is the search
     document.addEventListener('keydown', function (e) {
-      if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '') && !$1('.dk-sheet')) { e.preventDefault(); q.focus(); }
+      if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '') && !$1('.dk-sheet[data-dkit]')) { e.preventDefault(); q.focus(); }
     });
     sel = K.select($1('#ad-rows'), {item: 'li[data-item]', button: $1('#ad-select'), range: true,
       label: function (li) { return 'Select ' + li.textContent.trim().slice(0, 80); },

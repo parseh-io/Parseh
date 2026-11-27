@@ -18,7 +18,23 @@
      medium  tablet upright      600-959 px wide (a split screen of 600 x 900 too)
      wide    tablet sideways     960 px wide and more
    data-keyboard="up" while the on-screen keyboard is up: a state of its own,
-   never a change of form. */
+   never a change of form.
+
+   THE KIT'S MARK (review lane A: the kit's namespace, finding A1).  The
+   studio drew its pages with dk- classes long before the kit (dk- for
+   "deck"), and nine names are both the studio's and the kit's:
+     dk-current dk-done dk-grip dk-held dk-label dk-now dk-off dk-row dk-sheet
+   The studio's study card was <article class="sheet dk-sheet">, and the kit's
+   .dk-sheet parked it below the screen.  So the kit marks what it makes with
+   data-dkit (lib/devkit.js el(), and every element it adopts), and EVERY rule
+   here that names one of the studio's classes asks for the mark, as
+   .dk-sheet:where([data-dkit]) -- :where() adds nothing to the specificity, so
+   the pages' own rules over the kit's win as before.  A kit piece written by
+   hand with one of those names carries the mark too: <div class="dk-row"
+   data-dkit>.  tests/kitmark.mjs holds the list: it reads the studio's own
+   files for the names, fails a rule here that names one without the mark, and
+   (in tests/app_rules.mjs and tests/app_exercises.mjs) walks the pages for an
+   element of the studio's that a kit rule styles. */
 
 :root{
   --dk-bg:var(--card,var(--chrome-panel,#fff));
@@ -51,7 +67,7 @@ html[data-app] .dk-band{border-top:var(--dk-safe-t) solid transparent}
 /* VERTICAL TEXT (section 3.10): a page that sets Japanese or Chinese in columns (the reader's Vertical level, a studio
    block marked vertical) never turns what the kit draws -- its sheets, bars and buttons are the interface's, read
    across, wherever they were opened from */
-.dk-scrim,.dk-sheet,.dk-keybar,.dk-actionbar,.dk-band,.dk-pickbar,.dk-pencil,.dk-steps-nav,.dk-live{
+.dk-scrim,.dk-sheet:where([data-dkit]),.dk-keybar,.dk-actionbar,.dk-band,.dk-pickbar,.dk-pencil,.dk-steps-nav,.dk-live{
   writing-mode:horizontal-tb;text-orientation:mixed}
 
 /* ---------------- 4B: the jobs a device sends -- the tiles (a choice of one), the job's card, the send sheet, a chip.
@@ -64,7 +80,7 @@ html[data-app] .dk-band{border-top:var(--dk-safe-t) solid transparent}
   border:2px solid var(--dk-dim);box-sizing:border-box}
 .dk-tile[aria-checked=true]{border-color:var(--dk-accent);box-shadow:0 0 0 1px var(--dk-accent) inset}
 .dk-tile[aria-checked=true]::before{border:6px solid var(--dk-accent)}
-.dk-tile.dk-off{opacity:.55;cursor:default}
+.dk-tile.dk-off:where([data-dkit]){opacity:.55;cursor:default}
 .dk-tile.dk-warn{border-color:#c98a00}
 .dk-tile-sub{font-size:14px;color:var(--dk-dim);line-height:1.35}
 .dk-chip{display:inline-block;font-size:13px;line-height:1.3;padding:3px 9px;border-radius:999px;border:1px solid #c98a00;
@@ -117,7 +133,7 @@ html[data-form=short] .dk-job-steps{display:none}
 .dk-btn[disabled]{opacity:.45;cursor:default}
 .dk-btn:focus-visible{outline:3px solid var(--dk-accent);outline-offset:2px}
 @media (hover:hover){.dk-btn:hover{border-color:var(--dk-accent)}}  /* a highlight, never a control */
-.dk-row{display:flex;flex-wrap:wrap;gap:var(--dk-gap);align-items:center}
+.dk-row:where([data-dkit]){display:flex;flex-wrap:wrap;gap:var(--dk-gap);align-items:center}
 .dk-live{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 /* a hint about keys, shown only once a hardware keyboard has been used (decision 8) */
 .dk-kbhint{display:none}
@@ -131,43 +147,43 @@ html[data-hwkb] .dk-kbhint{display:inline}
 .dk-scrim{position:fixed;inset:0;z-index:1000;background:rgba(20,10,14,.38);opacity:0;transition:opacity .18s}
 .dk-scrim.dk-in{opacity:1}
 html[data-form=wide] .dk-scrim.dk-for-sheet{display:none}
-.dk-sheet{position:fixed;z-index:1001;box-sizing:border-box;display:flex;flex-direction:column;
+.dk-sheet:where([data-dkit]){position:fixed;z-index:1001;box-sizing:border-box;display:flex;flex-direction:column;
   background:var(--dk-bg);color:var(--dk-ink);box-shadow:0 8px 32px rgba(0,0,0,.28);
   transition:transform .2s ease;overscroll-behavior:contain;direction:ltr}
-.dk-sheet[dir=rtl]{direction:rtl}
+.dk-sheet:where([data-dkit])[dir=rtl]{direction:rtl}
 .dk-sheet-head{display:flex;align-items:center;gap:var(--dk-gap);padding:4px 4px 4px 16px;
   border-bottom:1px solid var(--dk-rule);flex:none}
 .dk-sheet-head h2{flex:1;margin:0;font-size:17px;font-weight:600;overflow-wrap:anywhere}
 .dk-x{border:none;background:transparent;font-size:26px;line-height:1;flex:none}
-.dk-grip{flex:none;height:20px;display:flex;align-items:center;justify-content:center;touch-action:none}
-.dk-grip::before{content:"";width:40px;height:5px;border-radius:3px;background:var(--dk-rule)}
+.dk-grip:where([data-dkit]){flex:none;height:20px;display:flex;align-items:center;justify-content:center;touch-action:none}
+.dk-grip:where([data-dkit])::before{content:"";width:40px;height:5px;border-radius:3px;background:var(--dk-rule)}
 .dk-sheet-body{flex:1 1 auto;overflow:auto;padding:12px 16px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .dk-sheet-foot{flex:none;display:flex;flex-wrap:wrap;gap:var(--dk-gap);justify-content:flex-end;
   padding:8px 16px calc(8px + var(--dk-safe-b));border-top:1px solid var(--dk-rule)}
 .dk-sheet-foot:empty{display:none}
 .dk-sheet-body:has(+ .dk-sheet-foot:empty),.dk-sheet-body:last-child{padding-bottom:calc(12px + var(--dk-safe-b))}
 /* narrow: from the bottom */
-html[data-form=narrow] .dk-sheet{left:0;right:0;bottom:0;max-height:86vh;max-height:86dvh;
+html[data-form=narrow] .dk-sheet:where([data-dkit]){left:0;right:0;bottom:0;max-height:86vh;max-height:86dvh;
   padding-left:var(--dk-safe-l);padding-right:var(--dk-safe-r);
   border-radius:16px 16px 0 0;transform:translateY(100%)}
-html[data-form=narrow] .dk-sheet.dk-in{transform:translateY(var(--dk-drag,0px))}
+html[data-form=narrow] .dk-sheet:where([data-dkit]).dk-in{transform:translateY(var(--dk-drag,0px))}
 /* the keyboard: only the share of it that lies OVER the window (--dk-kb-over); what the window already lost to it
    is not taken off a second time (3C, kit item 1) */
-html[data-form=narrow][data-keyboard=up] .dk-sheet{bottom:var(--dk-kb-over,0px);max-height:calc(100dvh - var(--dk-kb-over,0px) - var(--dk-safe-t))}
+html[data-form=narrow][data-keyboard=up] .dk-sheet:where([data-dkit]){bottom:var(--dk-kb-over,0px);max-height:calc(100dvh - var(--dk-kb-over,0px) - var(--dk-safe-t))}
 /* everywhere else: at the right, the whole height */
-html:not([data-form=narrow]) .dk-sheet{top:0;bottom:0;right:0;width:var(--dk-side);max-width:100vw;
+html:not([data-form=narrow]) .dk-sheet:where([data-dkit]){top:0;bottom:0;right:0;width:var(--dk-side);max-width:100vw;
   padding-top:var(--dk-safe-t);padding-right:var(--dk-safe-r);transform:translateX(100%)}
-html[data-form=short] .dk-sheet{width:min(50vw,480px);min-width:min(340px,100vw)}
-html:not([data-form=narrow]) .dk-sheet.dk-in{transform:none}
-html:not([data-form=narrow]) .dk-grip{display:none}
+html[data-form=short] .dk-sheet:where([data-dkit]){width:min(50vw,480px);min-width:min(340px,100vw)}
+html:not([data-form=narrow]) .dk-sheet:where([data-dkit]).dk-in{transform:none}
+html:not([data-form=narrow]) .dk-grip:where([data-dkit]){display:none}
 /* a keyboard OVER the window (visualViewport, or the bridge's height): a side sheet ends at its top edge */
-html[data-keyboard=up]:not([data-form=narrow]) .dk-sheet:not(.dk-dialog){bottom:var(--dk-kb-over,0px)}
+html[data-keyboard=up]:not([data-form=narrow]) .dk-sheet:where([data-dkit]):not(.dk-dialog){bottom:var(--dk-kb-over,0px)}
 html[data-form=short][data-keyboard=up] .dk-sheet-head,
 html[data-form=short][data-keyboard=up] .dk-sheet-foot{display:none}
 /* a dialog: centred, as small as it can be, except on narrow */
-html:not([data-form=narrow]) .dk-sheet.dk-dialog{top:50%;bottom:auto;left:50%;right:auto;width:min(440px,92vw);
+html:not([data-form=narrow]) .dk-sheet:where([data-dkit]).dk-dialog{top:50%;bottom:auto;left:50%;right:auto;width:min(440px,92vw);
   max-height:90vh;border-radius:14px;transform:translate(-50%,-50%) scale(.96);opacity:0;transition:opacity .15s,transform .15s}
-html:not([data-form=narrow]) .dk-sheet.dk-dialog.dk-in{transform:translate(-50%,-50%);opacity:1}
+html:not([data-form=narrow]) .dk-sheet:where([data-dkit]).dk-dialog.dk-in{transform:translate(-50%,-50%);opacity:1}
 .dk-field{display:block;width:100%;box-sizing:border-box;min-height:var(--dk-target);padding:10px 12px;
   border:1px solid var(--dk-rule);border-radius:8px;background:var(--dk-page);color:var(--dk-ink);
   font:inherit;font-size:16px;unicode-bidi:plaintext}
@@ -176,7 +192,7 @@ textarea.dk-field{min-height:120px;resize:vertical;line-height:1.6}
 /* ---------------- steps: one per screen on narrow and short, one page on medium and wide when it fits */
 .dk-steps{display:flex;flex-direction:column;gap:16px}
 .dk-steps>[data-step]{box-sizing:border-box}
-.dk-steps.dk-one>[data-step]:not(.dk-current){display:none}
+.dk-steps.dk-one>[data-step]:not(.dk-current:where([data-dkit])){display:none}
 .dk-steps.dk-one{min-height:calc(100dvh - 160px)}
 .dk-steps-head{font-size:13px;color:var(--dk-dim)}
 .dk-steps.dk-all .dk-steps-head{display:none}
@@ -272,12 +288,12 @@ html[data-form=short][data-keyboard=up] .dk-steps.dk-one .dk-steps-nav{visibilit
 /* ---------------- steps, as the add flows need them (3B) */
 .dk-steps>[data-step][hidden]{display:none}
 .dk-steps.dk-all:not(.dk-reporting)>[data-outcome]{display:none}
-.dk-steps.dk-reporting>[data-step]:not(.dk-current){display:none}
+.dk-steps.dk-reporting>[data-step]:not(.dk-current:where([data-dkit])){display:none}
 .dk-steps.dk-reporting .dk-steps-head{display:none}
 .dk-steps.dk-reporting .dk-steps-nav [data-dk=back]{display:none}
 .dk-steps-nav[hidden]{display:none}
 .dk-steps-nav [data-dk=back][hidden]{display:none}
-.dk-steps-nav [data-dk=next].dk-held{opacity:.55}
+.dk-steps-nav [data-dk=next].dk-held:where([data-dkit]){opacity:.55}
 .dk-steps-why{font-size:14px;color:var(--dk-dim);text-align:end}
 .dk-steps-why[hidden]{display:none}
 /* on a tablet Next follows the step's content, never the far foot of the screen (rule 3.8) */
@@ -290,13 +306,13 @@ html[data-form=medium] .dk-steps.dk-one .dk-steps-nav,html[data-form=wide] .dk-s
 .dk-steps.dk-outlined>.dk-steps-outline{display:block;grid-column:1;grid-row:1 / span 40;position:sticky;top:72px}
 .dk-steps-outline li{min-height:48px;display:flex;align-items:center;gap:10px;color:var(--dk-dim);
   border-left:3px solid var(--dk-rule,rgba(127,127,127,.35));padding-left:12px}
-.dk-steps-outline li.dk-now{color:inherit;font-weight:600;border-left-color:var(--dk-accent)}
-.dk-steps-outline li.dk-done::before{content:'\2713';color:var(--dk-accent)}
+.dk-steps-outline li.dk-now:where([data-dkit]){color:inherit;font-weight:600;border-left-color:var(--dk-accent)}
+.dk-steps-outline li.dk-done:where([data-dkit])::before{content:'\2713';color:var(--dk-accent)}
 /* a big field's tools sit ABOVE it, beside its label: below it they would be under the Next bar with the
    keyboard up on a phone upright */
 .dk-bigfield{display:flex;flex-direction:column;gap:8px;scroll-margin-top:64px}
 .dk-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.dk-tools>label,.dk-tools>.dk-label{flex:1 1 auto;min-width:8em;font-size:14px;color:var(--dk-dim)}
+.dk-tools>label,.dk-tools>.dk-label:where([data-dkit]){flex:1 1 auto;min-width:8em;font-size:14px;color:var(--dk-dim)}
 html[data-form=narrow][data-keyboard=up] .dk-bigfield textarea{max-height:calc(100dvh - 210px)}
 html[data-form=short][data-keyboard=up] .dk-bigfield .dk-tools{display:none}
 /* an add left half way, on its shelf */
@@ -308,17 +324,17 @@ html[data-form=short][data-keyboard=up] .dk-bigfield .dk-tools{display:none}
 /* ---------------- 3C: the kit's additions (docs/app-ui.md, "What the kit must add") */
 /* 1. THE FULL SHEET: the whole window on narrow, short and medium; a large side sheet on wide (decision 1), a strip
    of the page still showing at the left.  With the keyboard up it spans the window that is left, top to bottom. */
-html[data-form] .dk-sheet.dk-full{top:0;left:0;right:0;bottom:var(--dk-kb-over,0px);width:auto;max-width:none;max-height:none;
+html[data-form] .dk-sheet:where([data-dkit]).dk-full{top:0;left:0;right:0;bottom:var(--dk-kb-over,0px);width:auto;max-width:none;max-height:none;
   border-radius:0;padding-top:var(--dk-safe-t)}
-html[data-form=narrow] .dk-sheet.dk-full{transform:translateY(100%)}
-html[data-form=narrow] .dk-sheet.dk-full.dk-in{transform:none}
-html[data-form=narrow][data-keyboard=up] .dk-sheet.dk-full{max-height:none}
-html[data-form=narrow] .dk-sheet.dk-full .dk-grip{display:none}
-html[data-form=wide] .dk-sheet.dk-full{left:auto;width:min(1140px,90vw);border-radius:16px 0 0 16px}
+html[data-form=narrow] .dk-sheet:where([data-dkit]).dk-full{transform:translateY(100%)}
+html[data-form=narrow] .dk-sheet:where([data-dkit]).dk-full.dk-in{transform:none}
+html[data-form=narrow][data-keyboard=up] .dk-sheet:where([data-dkit]).dk-full{max-height:none}
+html[data-form=narrow] .dk-sheet:where([data-dkit]).dk-full .dk-grip:where([data-dkit]){display:none}
+html[data-form=wide] .dk-sheet:where([data-dkit]).dk-full{left:auto;width:min(1140px,90vw);border-radius:16px 0 0 16px}
 .dk-scrim.dk-for-full{display:block}
 /* with the keyboard up: the field and the bar above the keyboard -- the foot folds on a phone, the head too sideways */
-html[data-form=narrow][data-keyboard=up] .dk-sheet.dk-full .dk-sheet-foot{display:none}
-html[data-keyboard=up] .dk-sheet .dk-sheet-body{padding-bottom:72px}
+html[data-form=narrow][data-keyboard=up] .dk-sheet:where([data-dkit]).dk-full .dk-sheet-foot{display:none}
+html[data-keyboard=up] .dk-sheet:where([data-dkit]) .dk-sheet-body{padding-bottom:72px}
 /* 2. A BUTTON IN THE HEAD, beside the × */
 .dk-headbtn{flex:none}
 .dk-headbtn[aria-pressed=true]{background:var(--dk-accent);border-color:var(--dk-accent);color:var(--dk-accent-fg)}
@@ -347,7 +363,7 @@ html[data-keyboard=up] .dk-panes.dk-stacked .dk-panes-row>[data-pane=b]:not(.dk-
 .dk-btn.dk-rec-big{min-width:96px;min-height:96px;border-radius:48px;font-size:18px;padding:0 22px}
 .dk-rec-audio{width:min(360px,100%)}
 .dk-rec-line,.dk-rec-note{margin:0;color:var(--dk-dim);font-size:14px}
-.dk-sheet[data-rec] .dk-sheet-foot [hidden]{display:none}
+.dk-sheet:where([data-dkit])[data-rec] .dk-sheet-foot [hidden]{display:none}
 /* 6. A MEDIA SLOT */
 .dk-slot{border:1px dashed var(--dk-rule);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:6px}
 .dk-slot[data-state=filled]{border-style:solid}
@@ -358,14 +374,14 @@ html[data-keyboard=up] .dk-panes.dk-stacked .dk-panes-row>[data-pane=b]:not(.dk-
 .dk-slot-say{margin:0;font-size:13px;color:var(--dk-dim)}
 .dk-slot-say:empty{display:none}
 /* two panes inside a sheet: the body is theirs, each pane scrolls on its own (the field kept in view in its pane) */
-.dk-sheet .dk-sheet-body:has(> .dk-panes){display:flex;flex-direction:column;overflow:hidden;padding:0}
-.dk-sheet .dk-sheet-body>.dk-panes{flex:1 1 auto;min-height:0}
-.dk-sheet .dk-sheet-body>.dk-panes>.dk-panes-row>[data-pane]{padding:12px 16px}
-.dk-sheet .dk-sheet-body>.dk-panes.dk-stacked>.dk-panes-row>[data-pane=a]{flex:1 1 0;min-height:0;overflow:auto}
-.dk-sheet .dk-sheet-body>.dk-panes.dk-stacked>.dk-panes-row>[data-pane=b]{position:static;padding-top:4px}
-html[data-keyboard=up] .dk-sheet .dk-sheet-body>.dk-panes [data-pane=a]{padding-bottom:72px}
+.dk-sheet:where([data-dkit]) .dk-sheet-body:has(> .dk-panes){display:flex;flex-direction:column;overflow:hidden;padding:0}
+.dk-sheet:where([data-dkit]) .dk-sheet-body>.dk-panes{flex:1 1 auto;min-height:0}
+.dk-sheet:where([data-dkit]) .dk-sheet-body>.dk-panes>.dk-panes-row>[data-pane]{padding:12px 16px}
+.dk-sheet:where([data-dkit]) .dk-sheet-body>.dk-panes.dk-stacked>.dk-panes-row>[data-pane=a]{flex:1 1 0;min-height:0;overflow:auto}
+.dk-sheet:where([data-dkit]) .dk-sheet-body>.dk-panes.dk-stacked>.dk-panes-row>[data-pane=b]{position:static;padding-top:4px}
+html[data-keyboard=up] .dk-sheet:where([data-dkit]) .dk-sheet-body>.dk-panes [data-pane=a]{padding-bottom:72px}
 /* the bar above the keyboard up while the keyboard is not (a hardware keyboard, the launcher): a sheet's foot above it */
-html.dk-keybar-on:not([data-keyboard=up]) .dk-sheet .dk-sheet-foot{margin-bottom:var(--dk-keybar-h,56px)}
+html.dk-keybar-on:not([data-keyboard=up]) .dk-sheet:where([data-dkit]) .dk-sheet-foot{margin-bottom:var(--dk-keybar-h,56px)}
 
 /* the document page's ✎ Edit (3D): the word from medium up */
 html[data-form=narrow] .dk-docedit-word{display:none}
@@ -374,10 +390,10 @@ html[data-app] #btn-typo{min-width:48px;min-height:48px}
 
 /* ---------------- 3E: a sheet under an element, a band for a mode, a bar for picking on the page */
 /* below an element (the video): its top at the element's foot while the keyboard is down; the scrim only under it */
-html[data-form] .dk-sheet.dk-below:not(.dk-dialog):not(.dk-full){top:var(--dk-below)!important;bottom:0!important;left:0!important;
+html[data-form] .dk-sheet:where([data-dkit]).dk-below:not(.dk-dialog):not(.dk-full){top:var(--dk-below)!important;bottom:0!important;left:0!important;
   right:0!important;width:auto!important;max-width:none!important;max-height:none!important;border-radius:14px 14px 0 0;transform:none}
 .dk-scrim.dk-below{top:var(--dk-below)!important;display:block}
-html[data-form=narrow] .dk-sheet.dk-below .dk-grip{display:none}
+html[data-form=narrow] .dk-sheet:where([data-dkit]).dk-below .dk-grip:where([data-dkit]){display:none}
 /* the band: over the top bar, as tall as it, Done at the start */
 .dk-band{position:fixed;left:0;right:0;top:0;z-index:990;box-sizing:border-box;display:flex;align-items:center;
   gap:var(--dk-gap);padding:4px calc(8px + var(--dk-safe-r,0px)) 4px calc(8px + var(--dk-safe-l,0px));

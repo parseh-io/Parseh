@@ -2556,7 +2556,7 @@ function exAppPaste(opts = {}, text = "") {
   const c = document.createElement("div");
   c.className = "exa-pastebox dk-bigfield";
   c.innerHTML = '<p class="exa-hint">One :::exercise block, as a chatbot or “copy markdown” on a card sheet gives it. ' +
-    'It opens in the form, to look over before it goes in.</p><div class="dk-tools"><span class="dk-label">The exercise’s markdown</span></div>' +
+    'It opens in the form, to look over before it goes in.</p><div class="dk-tools"><span class="dk-label" data-dkit>The exercise’s markdown</span></div>' +
     '<textarea class="dk-field exa-paste-area" id="exa-paste-area" rows="10" spellcheck="false" dir="auto" ' +
     'aria-label="The exercise’s markdown" placeholder=":::exercise flashcard&#10;card-type: jolly&#10;front-primary: …&#10;back-primary: …&#10;:::"></textarea>' +
     '<p class="exa-said" role="status"></p>';
