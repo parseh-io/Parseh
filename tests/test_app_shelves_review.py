@@ -91,15 +91,16 @@ class DocumentBin(unittest.TestCase):
         self.assertEqual(self.store.list_trash(), [])
 
     def test_on_a_device_it_goes_to_the_bin_and_comes_back(self):
+        folder = self.where()[0].parent.name
         with patch.object(self.store, "_app_mode", lambda: True):
             self.store.delete(self.id)
         self.assertEqual(self.where(), [])
         got = self.store.list_trash()
-        self.assertEqual([(t["id"], t["title"], t["folder"], t["taken"]) for t in got], [(self.id, "A note", "english", False)])
+        self.assertEqual([(t["id"], t["title"], t["folder"], t["taken"]) for t in got], [(self.id, "A note", folder, False)])
         self.assertNotIn(self.id, [d["id"] for d in self.store.list_docs()], "a document in the bin is off the library")
         back = self.store.restore_trash(got[0]["name"])
         self.assertEqual(back["id"], self.id)
-        self.assertEqual(len(self.where()), 1)
+        self.assertEqual([p.parent.name for p in self.where()], [folder], "back in its own language's folder")
         self.assertIn(self.id, [d["id"] for d in self.store.list_docs()])
 
 
