@@ -98,6 +98,12 @@ async function tap(sel, {scroll = false} = {}) {
   await p.touchscreen.tap(r.x + r.w / 2, r.y + r.h / 2);
   await sleep(200);
 }
+// Layout and ＋ are in ⋯ (the review's lane C, F4; the owner's decision 1 moved the layout switch there)
+async function viaMore(id) {
+  await tap('#ae-more');
+  await waitFor(() => document.querySelector('.ae-moresheet.dk-in'));
+  await tap('.ae-moresheet.dk-in #' + id, {scroll: true});
+}
 async function tapAt(x, y) { await p.touchscreen.tap(x, y); await sleep(200); }
 async function touchScroll(sel, dy) {
   const r = await rect(sel);
@@ -183,6 +189,18 @@ async function forms() {
     const lay = await p.evaluate(() => ({mode: __appEdit.P.mode(), form: Devkit.form(), sw: !document.querySelector('#ae-switch').hidden}));
     check(`${f}: the layout by default — ${f === 'tablet-sideways' ? 'side by side' : 'one at a time'} (decision 2)`,
       lay.mode === (f === 'tablet-sideways' ? 'two' : 'one') && lay.sw === (lay.mode === 'one'), JSON.stringify(lay));
+    // the one app bar (the review's lane C, F4): ← · the title · Preview/Text · Save · ⋯ in ONE row; Layout and ＋ in ⋯
+    const eb = await p.evaluate(() => {
+      const b = document.querySelector('.dk-bar.ae-bar'), vis = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none';
+      const ctl = b ? [...b.querySelectorAll('button,a[href]')].filter(vis) : [];
+      return {bar: !!b, rows: new Set(ctl.map(c => Math.round(c.getBoundingClientRect().top))).size,
+              ids: ctl.map(c => c.id || c.className.split(' ')[0]), over: ctl.some(c => c.getBoundingClientRect().right > innerWidth + 0.5),
+              layoutInBar: !!document.querySelector('.dk-bar #ae-layout, .dk-bar #ae-add')};
+    });
+    check(`${f}: F4 — the bar is ← · title · ${lay.mode === 'one' ? 'Preview · ' : ''}Save · ⋯, one row; Layout and ＋ are in ⋯`,
+      eb.bar && eb.rows === 1 && !eb.over && !eb.layoutInBar &&
+      eb.ids.join(',') === ['ae-back', 'ae-title'].concat(lay.mode === 'one' ? ['ae-switch'] : []).concat(['ae-save', 'ae-more']).join(','),
+      JSON.stringify(eb));
     await measure(`${f}: the editor`);
     await shot(`${f}--01-text`, 'the editor, its default layout');
     // the keyboard up: the row with More on the screen, the caret above it at the end of the text
@@ -266,7 +284,7 @@ async function forms() {
     await dev.keyboard(false); await sleep(400);
     // the layout switch: each choice, on this form (decision 2)
     for (const v of ['two', 'stacked', 'one']) {
-      await tap('#ae-layout');
+      await viaMore('ae-m-layout');
       await waitFor(() => document.querySelector('.ae-layoutsheet.dk-in'));
       if (v === 'two') { await measure(`${f}: the layout sheet`); await shot(`${f}--08-layout-sheet`, 'the layout switch'); }
       await tap(`.ae-layoutsheet.dk-in [data-layout=${v}]`);
@@ -283,7 +301,7 @@ async function forms() {
       }
     }
     // remembered for this form across a reload
-    await tap('#ae-layout'); await waitFor(() => document.querySelector('.ae-layoutsheet.dk-in'));
+    await viaMore('ae-m-layout'); await waitFor(() => document.querySelector('.ae-layoutsheet.dk-in'));
     await tap('.ae-layoutsheet.dk-in [data-layout=stacked]'); await sleep(300);
     await openEditor(DOC);
     check(`${f}: the layout chosen is remembered on the device for this form`, await p.evaluate(() => __appEdit.P.mode()) === 'stacked');
@@ -330,7 +348,7 @@ async function trip() {
   await caretAt(-1);
   await p.evaluate(() => document.activeElement.blur());
   dev.queueFiles([PNG]);
-  await tap('#ae-add');
+  await viaMore('ae-m-add');
   await waitFor(() => document.querySelector('.ae-addsheet.dk-in'));
   await measure('phone: ＋ Add at the cursor');
   await shot('phone--11-add', '＋ Add at the cursor');
@@ -338,7 +356,7 @@ async function trip() {
   await waitFor(() => /!\[[^\]]*\]\(images\/[^)]+\)/.test(document.querySelector('#src').value), null, 15000, 'the picture in the text');
   check('a picture chosen on the device is copied in and written at the cursor', true);
   // a recording, by the fake microphone
-  await tap('#ae-add'); await waitFor(() => document.querySelector('.ae-addsheet.dk-in'));
+  await viaMore('ae-m-add'); await waitFor(() => document.querySelector('.ae-addsheet.dk-in'));
   await tap('#ae-a-record');
   await waitFor(() => document.querySelector('.dk-recorder.dk-in'));
   await shot('phone--12-recorder', 'the recorder');
@@ -349,7 +367,7 @@ async function trip() {
   await waitFor(() => /\]\(audio\/[^)]+\)/.test(document.querySelector('#src').value), null, 15000, 'the recording in the text');
   check('a recording made with the microphone is copied in and written at the cursor', true);
   // an exercise through 3C's form: Paste, a single-choice exercise
-  await tap('#ae-add'); await waitFor(() => document.querySelector('.ae-addsheet.dk-in'));
+  await viaMore('ae-m-add'); await waitFor(() => document.querySelector('.ae-addsheet.dk-in'));
   await tap('#ae-a-exercise');
   await waitFor(() => document.querySelector('.exa-pickersheet.dk-in'), null, 10000, "3C's picker");
   await shot('phone--13-picker', "Add an exercise: 3C's picker");
@@ -431,7 +449,7 @@ async function trip() {
   await dev.back(); await sleep(200); await dev.back(); await sleep(300);
   // Generate with an LLM: the answer pasted, checked by the server's parser, put at the cursor; a wrong one refused
   await caretAt(-1); await p.evaluate(() => document.activeElement.blur());
-  await tap('#ae-add'); await waitFor(() => document.querySelector('.ae-addsheet.dk-in'));
+  await viaMore('ae-m-add'); await waitFor(() => document.querySelector('.ae-addsheet.dk-in'));
   await tap('#ae-a-llm');
   await waitFor(() => document.querySelector('.ae-llmsheet.dk-in #ae-llm-answer'));
   await shot('phone--19-llm', 'Exercises by an LLM: the prompt copied, the answer pasted');

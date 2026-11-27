@@ -162,8 +162,25 @@ class TheDoor(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertIn(b"/lib/devkit.js", data)
         self.assertEqual(self.off.ask("GET", "/m/__kit/")[0], 404)
-        for f in ("/lib/devkit.js", "/lib/devkit.css"):
+        for f in ("/lib/devkit.js", "/lib/devkit.css", "/lib/appbar.js", "/lib/appbar.css"):
             self.assertEqual(self.app.ask("GET", f, key=self.KEY)[0], 200, f)
+
+    def test_the_app_bar_is_written_in_the_app_mode_only(self):
+        """The review's lane C: lib/appbar.js and .css are written beside the kit, by parseh.js and by the studio's
+        MODE_SCRIPT, and only where the app mode is: with it off nothing is asked for."""
+        sys.path.insert(0, str(ROOT / "markdown" / "app"))
+        import deckroutes
+        ms = deckroutes.MODE_SCRIPT
+        cond = ms.index("if(a){")
+        for f in ("/lib/appbar.css", "/lib/appbar.js"):
+            self.assertGreater(ms.index(f), cond, f + ": written inside the app mode's branch only")
+        js = (ROOT / "lib" / "parseh.js").read_text(encoding="utf-8")
+        kit = js[js.index("AND THE DEVICE KIT, IN THE APP MODE ONLY"):]
+        kit = kit[:kit.index("})();")]
+        self.assertIn("hasAttribute('data-app')", kit)
+        self.assertIn("appbar.js", kit)
+        bar = (ROOT / "lib" / "appbar.js").read_text(encoding="utf-8")
+        self.assertIn("if (!root.getAttribute('data-app')", bar, "appbar.js does nothing with the mode off")
 
 
 if __name__ == "__main__":
