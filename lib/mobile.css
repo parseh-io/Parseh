@@ -993,3 +993,26 @@ html[data-app] [data-parseh-install],
 html[data-app] :is(.kp-btn,.kp-pair,.kp-said){display:none!important}
 /* words for one side of the app mode (a0.7.1): .app-only in the app alone, .app-not everywhere else */
 html[data-app] .app-not,html:not([data-app]) .app-only{display:none!important}
+
+/* ---------------- review lane D (C4): THE CONTENTS IN THE APP MODE ----------------
+   docs/app-ui.md part one, decision 7: "One size for every target: 48 px ... the contents gets taller rows rather
+   than smaller ones."  The reader's contents (#tocpanel, lib/tex2html.py, written into every built book) had a
+   filter box 41 px high, × 34 x 41, *fold all* / *open all* 58 x 28 and a chapter's ▾ 22 x 22.  Here, in the app
+   mode only, every one of them is 48 px and every row with them; the play controls at the foot (the dock,
+   lib/narrctl.js) go while the contents is open, as they did under ⋯ -- the list is the page then, and its last
+   rows are not under them.  lib/mobilereader.js gives it the back and the focus. */
+html.m-reader[data-app] #tocpanel:focus{outline:none}
+html.m-reader[data-app] #tocpanel .tocbar{align-items:center;gap:8px}
+html.m-reader[data-app] #tocpanel #tocq{min-height:48px;font-size:16px}
+html.m-reader[data-app] #tocpanel #tocx{flex:none;min-width:48px;min-height:48px;padding:0;font-size:22px;line-height:1}
+html.m-reader[data-app] #tocpanel .tocbar2{gap:8px;padding:6px 8px}
+html.m-reader[data-app] #tocpanel .tocbar2 button{min-height:48px;min-width:48px;padding:0 16px;font-size:15px}
+html.m-reader[data-app] #tocpanel .tocfold{width:48px;height:48px;font-size:15px;border-color:transparent;
+  background:transparent}
+html.m-reader[data-app] #tocpanel :is(.tocch,.tocsec){min-height:48px;box-sizing:border-box;padding-top:0;padding-bottom:0}
+html.m-reader[data-app] #tocpanel .tocch{padding-left:4px;font-size:14px}
+html.m-reader[data-app] #tocpanel .tocchn{font-size:15px}
+/* a section's row sticks under its chapter's, which is 48 px now */
+html.m-reader[data-app] #tocpanel .tocsec{top:48px;padding-left:16px;font-size:15px}
+html.m-reader[data-app] #tocpanel a.toce{min-height:48px;box-sizing:border-box;align-items:center}
+html.m-reader[data-app] body:has(#tocwrap:not([hidden])) .nc-dock{display:none!important}
