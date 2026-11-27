@@ -448,7 +448,7 @@ html:is(.m-reader,.m-player)[data-mode=mobile] .nc-dock .nc-play{font-size:19px;
 html:is(.m-reader,.m-player)[data-mode=mobile] .nc-dock .nc-chip{min-height:36px;font-size:14px;
   box-shadow:0 2px 10px rgba(0,0,0,.14)}
 /* in the app mode every target is 48 px, the speed chip too (docs/app-ui.md decision 7; tests/app_rules.mjs) */
-html:is(.m-reader,.m-player)[data-app][data-mode=mobile] .nc-dock .nc-chip{min-height:48px;min-width:48px}
+html:is(.m-reader,.m-player)[data-mode=mobile][data-app] .nc-dock .nc-chip{min-height:48px;min-width:48px}
 /* the last line of a book is not read through the dock */
 html.m-reader[data-mode=mobile] body:not(.noaudio){
   padding-bottom:calc(84px + max(env(safe-area-inset-bottom,0px),var(--app-inset-bottom,0px)))}
