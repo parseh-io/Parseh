@@ -143,3 +143,6 @@ html[data-form=wide] .exa-tiles{grid-template-columns:1fr 1fr 1fr}
 /* the form's own toasts and nested sheets sit above the big sheet */
 html[data-app] .toast{z-index:1300}
 html[data-app] #modal-root .modal-overlay{z-index:1200}
+/* review lane F1 (A2): in sepia the studio's dim (--chrome-mut #7a7057) is 4.4 : 1 on the row's card; the rows' small
+   lines take the sheet's own sepia grey (--graytx #6f6653, 5.1 : 1) */
+body[data-theme=sepia] .ad-row :is(.ad-kick,.ad-meta){color:var(--graytx,#6f6653)}
