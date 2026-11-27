@@ -5297,7 +5297,10 @@ function initDoc() {
     if (menu) menu.open = false;
     const gone = await confirmDialog({
       title: `Delete “${meta.title}”?`,
-      hint: "Its builds are deleted too. This cannot be undone.",
+      // review lane F1: on a device a document goes to the bin, as on its shelf (store.delete in the app mode)
+      hint: document.documentElement.getAttribute("data-app")
+        ? "It goes to the bin on this device; Settings → What this device holds puts it back for 30 days."
+        : "Its builds are deleted too. This cannot be undone.",
       ok: "Delete document", danger: true,
       opener: menu ? $("summary", menu) : null,
       run: async () => {
