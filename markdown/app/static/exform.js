@@ -2494,7 +2494,7 @@ const EX_GROUPS = [
    flashcard" ...) say how the card is stored, a person on a phone wants what it is.  The grouping stays (decision 7). */
 const EX_APP_NAMES = {"flashcard:vocab": "Vocabulary card", "flashcard:opposites": "Opposites card",
                       "flashcard:jolly": "Two-field card"};
-function exAppLabel(def) {
+function exAppTypeName(def) {
   return (def && EX_APP_NAMES[def.subtype + ":" + (def.cardType || "")]) || (def && def.label) || "";
 }
 function exGroupOf(def) {
@@ -2532,7 +2532,7 @@ function exAppPicker(opts = {}) {
       const b = document.createElement("button");
       b.type = "button"; b.className = "exa-tile";
       b.dataset.type = def.subtype + (def.cardType ? ":" + def.cardType : "");
-      const strong = document.createElement("b"); strong.textContent = exAppLabel(def);
+      const strong = document.createElement("b"); strong.textContent = exAppTypeName(def);
       const small = document.createElement("span"); small.textContent = def.description;
       b.append(strong, small);
       b.addEventListener("click", () => {
@@ -2740,7 +2740,7 @@ function exAppMount(o) {
   a.append(about, body);
   panesBox.append(a, b);
   saveButton.className = "dk-btn dk-primary exa-save";
-  const title = o.title || (o.host ? `Step ${o.host.step} · ${exAppLabel(def)}` : (o.adding ? "New: " : "Edit: ") + exAppLabel(def));
+  const title = o.title || (o.host ? `Step ${o.host.step} · ${exAppTypeName(def)}` : (o.adding ? "New: " : "Edit: ") + exAppTypeName(def));
   let pvBtn = null;
   exAppTargets();
   const stage = previewSection.querySelector(".ex-form-preview");
