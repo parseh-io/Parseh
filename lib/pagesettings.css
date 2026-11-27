@@ -339,21 +339,14 @@ html[data-app][data-form]:not([data-form=narrow]) .pg-sheet .pg-grip{display:non
 html[data-app][data-form]:not([data-form=narrow]) .pg-sheet .pg-head{cursor:default}
 /* ✕ (the panel's own child on the sheet; ‹ is the head's) below the inset the sheet keeps clear at its top */
 html[data-app][data-form]:not([data-form=narrow]) .pg-sheet>.pg-x{top:var(--dk-safe-t,0px);right:var(--dk-safe-r,0px)}
-/* a book's reader on a tablet: the text goes on BESIDE the sheet, not under it (owner's decision 5 of the review:
-   a right-to-left line starts at the right, where the sheet is; the reading column narrows to the space beside it).
-   The body is narrowed by the sheet's width (a percentage of <html>, which is the window); what is fixed stays. */
-html[data-app].m-reader.pg-sheet:is([data-form=medium],[data-form=wide]) body{margin-right:min(480px,max(400px,40%))}
+/* (a book's text beside the sheet on a tablet: lib/mobile.css, the reader's sheet, review lane D) */
 @keyframes pg-slide{from{transform:translateX(28px);opacity:.5}to{transform:none;opacity:1}}
 
 /* -------------------- review lane D (owner decision 1): "?" as a row at the end of the sheet */
 /* "Explain the buttons" beside "The guide to this page", in the app mode, where the bars no longer carry a "?".
    It is the kit's button (lib/devkit.js, Devkit.button), set in the foot as a row of its own. */
 .pg-panel .pg-foot .pg-explain{display:flex;width:100%;justify-content:flex-start;margin:4px 0 6px}
-/* its band (Devkit.band) stands under the page's bar, whose buttons are then explained too (the script sets the
-   bar's foot as --pg-band-top; the kit's band puts its top in an inline style, which this outranks) */
-.dk-band.pg-explain-band{top:var(--pg-band-top,0px)!important;min-height:48px!important;direction:ltr}
-/* and what a tap says (lib/explain.js's bubble) is above the band, never under it */
-body:has(.pg-explain-band) .px-tip{z-index:995}
+/* its band is the kit's (Devkit.band, `under` the page's bar: lib/devkit.js), and what a tap says is lib/explain.js's */
 
 /* ------------------------------------- motion, high contrast, and paper */
 @media (prefers-reduced-motion:reduce){

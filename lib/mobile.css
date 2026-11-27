@@ -1001,18 +1001,29 @@ html[data-app] .app-not,html:not([data-app]) .app-only{display:none!important}
    mode only, every one of them is 48 px and every row with them; the play controls at the foot (the dock,
    lib/narrctl.js) go while the contents is open, as they did under ⋯ -- the list is the page then, and its last
    rows are not under them.  lib/mobilereader.js gives it the back and the focus. */
-html.m-reader[data-app] #tocpanel:focus{outline:none}
-html.m-reader[data-app] #tocpanel .tocbar{align-items:center;gap:8px}
-html.m-reader[data-app] #tocpanel #tocq{min-height:48px;font-size:16px}
-html.m-reader[data-app] #tocpanel #tocx{flex:none;min-width:48px;min-height:48px;padding:0;font-size:22px;line-height:1}
-html.m-reader[data-app] #tocpanel .tocbar2{gap:8px;padding:6px 8px}
-html.m-reader[data-app] #tocpanel .tocbar2 button{min-height:48px;min-width:48px;padding:0 16px;font-size:15px}
-html.m-reader[data-app] #tocpanel .tocfold{width:48px;height:48px;font-size:15px;border-color:transparent;
+html.m-reader[data-mode=mobile][data-app] #tocpanel:focus{outline:none}
+html.m-reader[data-mode=mobile][data-app] #tocpanel .tocbar{align-items:center;gap:8px}
+html.m-reader[data-mode=mobile][data-app] #tocpanel #tocq{min-height:48px;font-size:16px}
+html.m-reader[data-mode=mobile][data-app] #tocpanel #tocx{flex:none;min-width:48px;min-height:48px;padding:0;font-size:22px;line-height:1}
+html.m-reader[data-mode=mobile][data-app] #tocpanel .tocbar2{gap:8px;padding:6px 8px}
+html.m-reader[data-mode=mobile][data-app] #tocpanel .tocbar2 button{min-height:48px;min-width:48px;padding:0 16px;font-size:15px}
+html.m-reader[data-mode=mobile][data-app] #tocpanel .tocfold{width:48px;height:48px;font-size:15px;border-color:transparent;
   background:transparent}
-html.m-reader[data-app] #tocpanel :is(.tocch,.tocsec){min-height:48px;box-sizing:border-box;padding-top:0;padding-bottom:0}
-html.m-reader[data-app] #tocpanel .tocch{padding-left:4px;font-size:14px}
-html.m-reader[data-app] #tocpanel .tocchn{font-size:15px}
+html.m-reader[data-mode=mobile][data-app] #tocpanel :is(.tocch,.tocsec){min-height:48px;box-sizing:border-box;padding-top:0;padding-bottom:0}
+html.m-reader[data-mode=mobile][data-app] #tocpanel .tocch{padding-left:4px;font-size:14px}
+html.m-reader[data-mode=mobile][data-app] #tocpanel .tocchn{font-size:15px}
 /* a section's row sticks under its chapter's, which is 48 px now */
-html.m-reader[data-app] #tocpanel .tocsec{top:48px;padding-left:16px;font-size:15px}
-html.m-reader[data-app] #tocpanel a.toce{min-height:48px;box-sizing:border-box;align-items:center}
-html.m-reader[data-app] body:has(#tocwrap:not([hidden])) .nc-dock{display:none!important}
+html.m-reader[data-mode=mobile][data-app] #tocpanel .tocsec{top:48px;padding-left:16px;font-size:15px}
+html.m-reader[data-mode=mobile][data-app] #tocpanel a.toce{min-height:48px;box-sizing:border-box;align-items:center}
+html.m-reader[data-mode=mobile][data-app] body:has(#tocwrap:not([hidden])) .nc-dock{display:none!important}
+/* a subparagraph's number (.lab, a button: it plays the subparagraph or puts the reading place there) is a finger's
+   48 px while reading too, as lib/appmedia.css makes it while editing (found when tests/app_rules.mjs walked the
+   reader outside its edit mode; review lane D) */
+html.m-reader[data-mode=mobile][data-app] .sub > .lab{min-width:48px;min-height:48px;display:inline-flex;align-items:center;
+  justify-content:center;box-sizing:border-box}
+/* a book's reader on a tablet: the text goes on BESIDE the ⚙ side sheet (lib/pagesettings.css, review B5), not under
+   it -- the owner's decision 5 of the review: a right-to-left line starts at the right, where the sheet is, so the
+   reading column narrows to the space beside it.  The body is narrowed by the sheet's width (a percentage of <html>,
+   which is the window); what is fixed stays where it is. */
+html.m-reader[data-mode=mobile][data-app].pg-sheet:is([data-form=medium],[data-form=wide]) body{
+  margin-right:min(480px,max(400px,40%))}
