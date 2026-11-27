@@ -32,6 +32,12 @@
           the reader's contents is walked as the kit's sheets are (a named dialog, the focus inside, every target
           48 px), with the play controls gone while it is open and back closing it.
 
+     the one app bar (the review's lane C, B1-B4, G1; the owner's decision 1): on EVERY app page (the hub, the shelves, a
+          channel, Review later, the licences, Settings and each of its sections, four readers, the player, two
+          documents, a deck, studying, cramming, the add flows, the prompt page, the editor, a note's edit): one
+          .dk-bar, its controls in ONE row, with ← (the hub: the brand); every h1 to be seen holds its words
+          (scrollWidth <= clientWidth) and the page lays out at the form's own width (innerWidth, no sideways scroll).
+
    A finding in a file this suite's lane does not own, not yet mended by its lane, is listed in OWED below with the
    file and the lane: it is said on every run and does not fail it; an OWED entry nothing matches any more is said
    too, to be dropped. */
@@ -358,6 +364,70 @@ const openDialog = `(() => {
   return {n: d.length, name: lab.trim(), focusIn: top.contains(document.activeElement), cls: top.className};
 })()`;
 
+/* ---------------- the one app bar and every page's h1 (the review's lane C) ---------------- */
+let BAR_PAGES = null;
+async function barPages(p) {
+  if (BAR_PAGES) return BAR_PAGES;
+  const [dfa, den] = S.docs;
+  await p.goto(dev.base + '/m/videos/', {timeout: 60000}); await settle(p, 800);
+  const channel = await p.evaluate(() => { const a = document.querySelector('a.m-chancard, .m-shelf a[href^="/m/videos/"]');
+    return a ? new URL(a.href).pathname : null; });
+  BAR_PAGES = [
+    ['the hub', '/'], ['the books', '/m/books/'], ['the videos', '/m/videos/'], ['a channel', channel],
+    ['the decks', '/exercises/'], ['the documents', '/studio/'], ['Review later', '/later/'], ['the licences', '/licences/'],
+    ['Settings', '/m/settings/'],
+    ...['devices', 'jobs', 'holds', 'backups', 'reading', 'languages', 'prompts', 'about'].map(x => ['Settings · ' + x, `/m/settings/${x}/`]),
+    ...['fa', 'en', 'ja', 'ar'].map(l => ['a reader (' + l + ')', S.readers[l]]),
+    ['the player', `/youtube/v/${S.video}/`], ['a Persian document', `/studio/doc/${dfa.id}`], ['a document', `/studio/doc/${den.id}`],
+    ['a deck', deck], ['studying', deck + 'study'], ['cramming', deck + 'cram'],
+    ['add a book', '/m/books/add/'], ['add a video', '/m/videos/add/'], ['add a document', '/m/docs/add/'],
+    ['add exercises', '/m/decks/add/'], ['the prompt page', '/studio/prompt'],
+    ['the Persian editor', `/studio/doc/${dfa.id}/edit`], ['the editor', `/studio/doc/${den.id}/edit`],
+    ["a note's edit", NOTE_PATH]].filter(x => x[1]);
+  return BAR_PAGES;
+}
+let NOTE_PATH = null;
+const barScript = `(() => {
+  const vis = e => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
+    return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none'; };
+  const bars = [...document.querySelectorAll('.dk-bar')].filter(vis);
+  const b = bars[0];
+  const out = {n: bars.length, iw: innerWidth, sw: document.scrollingElement.scrollWidth};
+  if (b) {
+    const ctl = [...b.querySelectorAll('a[href],button')].filter(vis);
+    const tops = ctl.map(c => Math.round(c.getBoundingClientRect().top));
+    const r = b.getBoundingClientRect();
+    out.rows = new Set(tops).size; out.h = Math.round(r.height); out.w = Math.round(r.width);
+    out.back = !!b.querySelector('.dk-bar-back') && vis(b.querySelector('.dk-bar-back'));
+    out.backName = (b.querySelector('.dk-bar-back') || {getAttribute: () => ''}).getAttribute('aria-label');
+    out.brand = !!b.querySelector('.dk-bar-brand');
+    out.over = ctl.filter(c => { const q = c.getBoundingClientRect(); return q.right > innerWidth + 0.5 || q.left < -0.5; }).length;
+    out.names = ctl.map(c => (c.getAttribute('aria-label') || c.textContent.trim()).slice(0, 24));
+  }
+  out.h1 = [...document.querySelectorAll('h1')].filter(vis).map(h => ({t: h.textContent.trim().slice(0, 30), sw: h.scrollWidth, cw: h.clientWidth}))
+    .filter(h => h.sw > h.cw + 1);
+  return out;
+})()`;
+async function barWalk(p, form) {
+  const W = FORMS[form].w;
+  for (const [name, path] of await barPages(p)) {
+    const where = `${form} · ${name}`;
+    try {
+      await p.goto(dev.base + path, {timeout: 60000});
+      await settle(p, 1200);
+      await sleep(500);
+      const m = await p.evaluate(barScript);
+      const hub = path === '/';
+      check(`${where}: the one app bar, in one row, nothing off the edge`, m.n === 1 && m.rows === 1 && m.over === 0,
+            JSON.stringify({bars: m.n, rows: m.rows, h: m.h, over: m.over, names: m.names}));
+      check(`${where}: ${hub ? 'the brand on the hub' : '← to the parent, named for TalkBack'}`,
+            hub ? m.brand && !m.back : m.back && /^Back to \S/.test(m.backName || ''), JSON.stringify({back: m.back, name: m.backName, brand: m.brand}));
+      check(`${where}: every h1 holds its words, and the page is the form's own width (${W} px)`,
+            m.h1.length === 0 && m.iw === W && m.sw <= W + 1, JSON.stringify({h1: m.h1, innerWidth: m.iw, scrollWidth: m.sw}));
+    } catch (e) { check(`${where}: the bar measured`, false, e.message.split('\n')[0]); }
+  }
+}
+
 /* ---------------- one page in one form ---------------- */
 const INSETS = {upright: {top: 32, bottom: 24, left: 0, right: 0}, sideways: {top: 0, bottom: 24, left: 32, right: 0}};
 async function load(p, st) {
@@ -460,6 +530,7 @@ try {
     const note = await makeNote(p);
     const n = STATES.find(s => s.name === "a note's edit");
     if (n) n.path = note;
+    NOTE_PATH = note;
     await p.context().close();
   }
   for (const form of FORM_LIST) {
@@ -468,6 +539,11 @@ try {
     dev.form = form;
     await dev.insets(true);
     check(`${form}: the insets are given to the page (CDP)`, dev.insetsHow === 'cdp', dev.insetsHow);
+    if (!env('RULES_NOBAR')) {
+      await dev.insets(false);
+      await barWalk(p, form);
+      await dev.insets(true);
+    }
     for (const st of STATES) {
       try { await onePage(p, form, st); }
       catch (e) { check(`${form} · ${st.name}: measured`, false, e.message.split('\n')[0]); }

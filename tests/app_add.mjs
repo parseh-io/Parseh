@@ -464,7 +464,7 @@ await tap('#flow [data-dk=next]'); await sleep(400);
 
 console.log('/studio/prompt on the device');
 await fresh('/studio/prompt');
-check('prompt: the device layout, at its own address', await waitStep('s-lang') && (await p.textContent('.af-top h1')).includes('chatbot'));
+check('prompt: the device layout, at its own address', await waitStep('s-lang') && (await p.textContent('.dk-bar h1')).includes('chatbot'));
 await phoneStep('doc-08-prompt-language', 'The prompt page: the language');
 await p.selectOption('#d-target', 'en');
 await next();

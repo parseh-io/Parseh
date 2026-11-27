@@ -570,6 +570,8 @@ STATIC_FILES = {"/lib/lmlikelihoodsettings.js", "/youtube/lib/asrreview.js", "/y
                 # sheet and script, which parseh.js and the studio's MODE_SCRIPT
                 # load in the app mode only
                 "/lib/devkit.css", "/lib/devkit.js",
+                # one app bar on every app page (a0.7.1, the review's lane C), written beside the kit
+                "/lib/appbar.css", "/lib/appbar.js",
                 # Settings in the app and its hub and shelves (a0.7.1, lane 3A:
                 # lib/appsettings.py draws the page; appbridge.js loads appshelf)
                 "/lib/appsettings.css", "/lib/appsettings.js", "/lib/appshelf.css", "/lib/appshelf.js",

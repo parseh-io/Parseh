@@ -220,6 +220,15 @@ async function bookChunk() {
 async function markBlock(sel) {
   await p.evaluate(s => { const e = document.querySelector(s); e.scrollIntoView({block: 'center'}); }, sel);
   await sleep(350);
+  // a person taps what they see: where the centred block is under the pinned video (a split screen, whose app bar is
+  // one row since the review's lane C), it is brought up from the foot instead, as a finger would scroll it
+  const hidden = await p.evaluate(s => { const e = [...document.querySelectorAll(s)].find(x => x.getClientRects().length);
+    const q = e.getClientRects()[0]; const at = document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2);
+    if (at && e.contains(at)) return false;
+    let c = at; while (c && c.parentElement && getComputedStyle(c).position !== 'sticky' && getComputedStyle(c).position !== 'fixed') c = c.parentElement;
+    const cover = c && c.getBoundingClientRect ? c.getBoundingClientRect().bottom : q.y;
+    window.scrollBy(0, -(cover + 16 - q.y)); return true; }, sel);
+  if (hidden) await sleep(350);
   // an inline phrase or chunk may wrap: its first line's box
   const r = await p.evaluate(s => { const e = [...document.querySelectorAll(s)].find(x => x.getClientRects().length); const q = e.getClientRects()[0];
     return {x: q.x, y: q.y, w: q.width, h: q.height}; }, sel);

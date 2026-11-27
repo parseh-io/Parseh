@@ -10,7 +10,8 @@
      * THE LAYOUT IS THE PERSON'S (decision 2): One at a time, Side by side, Stacked, on every form, remembered on the
        device for each form; one at a time by default, side by side on a tablet sideways; side by side keeps the
        scroll together (the computer's own alignment, editor.js alignPanes);
-     * the insert row above the keyboard (decision 1): ↺ [tl] ● [^] ZWNJ (« » outside Persian) and ⋯ More;
+     * the insert row above the keyboard (decision 1): ↺ [tl] ● [^] ZWNJ (« » outside Persian) and ⋯ More, each with
+       a small word under its glyph (the review's F3: Undo · Translit · Colour · Note · ZWNJ or Quotes · More);
      * ＋ Add at the cursor: a picture, a recording, an exercise, a link, what the document already has;
      * a tap on a block of the preview marks it and gives a ✎ (decision 5); a tap on a word opens its cloud;
      * the LaTeX drawing and the maths sheets (decisions 3, 4), Title and languages (decision 7);
@@ -36,24 +37,35 @@
   src.setAttribute('autocapitalize', 'off');
   src.setAttribute('aria-label', 'The text');
 
-  /* ================= the bar ================= */
-  const bar = document.createElement('header');
-  bar.className = 'ae-bar';
-  bar.innerHTML =
-    '<div class="ae-main">' +
-    '<button type="button" class="dk-btn" id="ae-back" aria-label="Back">←</button>' +
-    '<button type="button" class="ae-title" id="ae-title" title="Title and languages"></button>' +
-    '<button type="button" class="dk-btn dk-primary" id="ae-save">Save</button></div>' +
-    '<div class="ae-tools">' +
-    '<button type="button" class="dk-btn" id="ae-switch">Preview</button>' +
-    '<button type="button" class="dk-btn" id="ae-layout" title="The layout: one at a time, side by side, stacked">Layout</button>' +
-    '<button type="button" class="dk-btn" id="ae-add" aria-label="Add at the cursor" title="Add at the cursor">＋</button>' +
-    '<button type="button" class="dk-btn" id="ae-more" aria-label="More" title="More">⋯</button>' +
-    '<span class="ae-state" id="ae-state" role="status" aria-live="polite"></span></div>';
-  body.insertBefore(bar, split);
+  /* ================= the bar: the kit's app bar (the review's lane C, F4; the owner's decision 1) =================
+     ← · the title (a tap: Title and languages) · Preview/Text · Save · ⋯.  Layout and ＋ are in ⋯ (the owner moved the
+     layout switch there, on every form, 2026-11-27); "Not saved" and the rest of the state under the title. */
+  const mk = (tag, id, cls, text, attrs) => {
+    const n = document.createElement(tag);
+    if (id) n.id = id;
+    if (cls) n.className = cls;
+    if (text) n.textContent = text;
+    Object.keys(attrs || {}).forEach(k => n.setAttribute(k, attrs[k]));
+    return n;
+  };
+  const stateEl = mk('span', 'ae-state', 'ae-state', '', {role: 'status', 'aria-live': 'polite'});
+  const bar = K.bar({
+    back: {id: 'ae-back', to: NOTE ? (BASE_URL.indexOf('/books/') === 0 ? 'the book' : 'the video') : 'the document',
+           run: () => { if (!K.back()) leave(); }},
+    title: mk('button', 'ae-title', 'ae-title', '', {type: 'button', title: 'Title and languages'}),
+    sub: stateEl,
+    actions: [{el: mk('button', 'ae-switch', 'dk-btn', 'Preview', {type: 'button'})},
+              {el: mk('button', 'ae-save', 'dk-btn dk-primary', 'Save', {type: 'button'})}],
+    more: {el: mk('button', 'ae-more', 'dk-btn', '⋯', {type: 'button', 'aria-label': 'More', title: 'More'})},
+    gear: false, place: {before: split}});
+  bar.el.classList.add('ae-bar');
   const titleBtn = $('#ae-title'), state = $('#ae-state'), sw = $('#ae-switch');
   titleBtn.textContent = ($('.doc-title') || {}).textContent || DOC;
   $('.preview-head').setAttribute('data-pane-title', '');
+  // the review's F5: "Live preview · rendered 00:34:27" were a computer's words: "Preview", and the time only when
+  // the preview is stale (static/editor.js, appStatus)
+  $('.preview-head > span:first-child').textContent = 'Preview';
+  $('.preview-head > span:first-child').classList.add('ae-pv-name');
 
   /* ================= the panes, and the layout the person chose (decision 2) ================= */
   const LAYOUT_KEY = 'parseh_editor_layout:';
@@ -105,7 +117,34 @@
     const sh = K.sheet({title: 'Layout', content: box});
     sh.el.classList.add('ae-layoutsheet');
   }
-  $('#ae-layout').addEventListener('click', layoutSheet);
+  /* THE DIRECTION OF THE LINES (the review's F1; part one's rule 3.10).  By default each line of the text goes the way
+     its first letter goes (static/appedit.css: unicode-bidi: plaintext), so a Persian document's `title:`, its
+     `:::exercise` fences and its `- [x]` items read left to right among the Persian lines.  The override stays, for
+     the rare text that needs it: every line right to left, or every line left to right (the computer's own switch,
+     remembered for this document the same way). */
+  function dirSheet() {
+    const D = window.ParsehStudioEditorDir;
+    const box = document.createElement('div');
+    box.className = 'ae-layouts ae-dirs';
+    const now = D.chosen() || 'own';
+    [['own', 'Each line its own way', 'A line goes the way its first letter goes: Persian lines right to left, the markup and English left to right.'],
+     ['rtl', 'Every line right to left', 'The whole text written right to left, whatever a line starts with.'],
+     ['ltr', 'Every line left to right', 'The whole text written left to right, whatever a line starts with.']].forEach(([v, t, d]) => {
+      const b = K.button('', '', t);
+      b.setAttribute('data-dir', v);
+      b.setAttribute('aria-pressed', String(v === now));
+      b.innerHTML = '<span></span><small></small>';
+      b.firstChild.textContent = t; b.lastChild.textContent = d;
+      b.addEventListener('click', () => { if (v === 'own') D.own(); else D.set(v === 'rtl'); sh.close('used'); K.say(t + '.'); });
+      box.appendChild(b);
+    });
+    const note = document.createElement('p');
+    note.className = 'ae-say';
+    note.textContent = 'Only the text you write turns; the preview is drawn as it always is.';
+    box.appendChild(note);
+    const sh = K.sheet({title: 'Direction of the lines', content: box});
+    sh.el.classList.add('ae-dirsheet');
+  }
   window.ParsehEditorApp = {
     sideBySide: () => P.mode() === 'two',
     askName: askName,
@@ -273,7 +312,6 @@
     };
     if (src.value !== savedText) draft.flush().then(go, go); else go();
   }
-  $('#ae-back').addEventListener('click', () => { if (!K.back()) leave(); });
   // the app's own back with nothing open: the draft goes up first (the app then goes back itself)
   window.addEventListener('pagehide', () => { if (src.value !== savedText) draft.flush(); });
   document.addEventListener('keydown', e => {
@@ -283,13 +321,15 @@
   /* ================= the insert row (decision 1) ================= */
   const prose = () => { const m = /^lang:\s*(\S+)/m.exec(src.value.slice(0, 600)); return m ? m[1] : 'en'; };
   const persian = () => E.lang().code === 'fa' || prose() === 'fa';
+  /* each with a small word under its glyph (the review's F3, the owner's decision 8): Undo · Translit · Colour · Note ·
+     ZWNJ (Quotes for « » outside Persian documents) · More; the kit draws it (Devkit.keybar's `word`) */
   const ROW = [
-    {id: 'undo', label: '↺', title: 'Undo', run: () => E.undo()},
-    {id: 'tl', label: '[tl]', title: 'The language being learnt: [ … ]{tl}', run: () => click('#ins-tl')},
-    {id: 'colour', label: '●', title: 'Colour the selected letters', room: true, run: () => colourSheet()},
-    {id: 'note', label: '[^]', title: 'A footnote', room: true, run: () => noteDialog()},
-    persian() ? {id: 'zwnj', label: 'ZWNJ', title: 'Zero-width non-joiner (نیم‌فاصله)', run: () => click('#ins-zwnj')}
-              : {id: 'guill', label: '« »', title: 'Guillemets', wrap: ['«', '»']},
+    {id: 'undo', label: '↺', word: 'Undo', title: 'Undo', run: () => E.undo()},
+    {id: 'tl', label: '[tl]', word: 'Translit', title: 'The language being learnt: [ … ]{tl}', run: () => click('#ins-tl')},
+    {id: 'colour', label: '●', word: 'Colour', title: 'Colour the selected letters', room: true, run: () => colourSheet()},
+    {id: 'note', label: '[^]', word: 'Note', title: 'A footnote', room: true, run: () => noteDialog()},
+    persian() ? {id: 'zwnj', label: '|', word: 'ZWNJ', title: 'Zero-width non-joiner (نیم‌فاصله)', run: () => click('#ins-zwnj')}
+              : {id: 'guill', label: '« »', word: 'Quotes', title: 'Guillemets', wrap: ['«', '»']},
   ];
   const MORE = [
     {id: 'redo', label: '↻', title: 'Redo', run: () => E.redo()},
@@ -315,7 +355,7 @@
     {id: 'maths', label: '∑ Maths…', title: 'A formula, with its picture', room: true, run: () => click('#btn-math-editor')},
     {id: 'latex', label: 'LaTeX drawing…', title: 'A drawing made by LaTeX (drawn by a paired computer)', room: true, run: () => click('#btn-latex-editor')},
   ]);
-  const KB = K.keybar([src], {label: 'Insert', buttons: ROW, more: MORE, moreLabel: '⋯', moreTitle: 'More inserts',
+  const KB = K.keybar([src], {label: 'Insert', buttons: ROW, more: MORE, moreLabel: '⋯', moreWord: 'More', moreTitle: 'More inserts',
                               moreSheetTitle: 'Insert'});
   KB.el.classList.add('ae-keybar');
   // THE CARET KEPT ABOVE THE ROW while typing, wrapping, and at the end of the text (the kit's keepInView, item 2)
@@ -400,7 +440,6 @@
                   content: grid(keys.map(k => S[k]))});
     sh.el.classList.add('ae-addsheet');
   }
-  $('#ae-add').addEventListener('click', () => addSheet());
 
   /* ================= Generate with an LLM: the prompt copied, the answer pasted (3B decisions 5, 8) ============ */
   function copyText(t) {
@@ -564,13 +603,14 @@
     let sh = null;
     const then = fn => () => { sh.close('used'); fn(); };
     const c = grid([
+      ['Add', [['＋ Add at the cursor…', then(() => addSheet()), 'ae-m-add']]],
       ['This document', [['Title and languages…', then(titleSheet), 'ae-m-title'],
                          ['Save and read it', then(() => E.saveAndView()), 'ae-m-saveview']]
         .concat(NOTE ? [] : [['Make a copy', then(() => K.copyDoc(DOC).then(m => say('A copy: ' + (m.title || '') + '.'),
                                                                              e => say(e.message))), 'ae-m-copy']])
         .concat(NOTE || !partner ? [] : [['PDF…', then(pdfSheet), 'ae-m-pdf']])
         .concat([['Throw away the changes…', then(throwAway), 'ae-m-discard']])],
-      ['The text', [['⇄ Written right to left', then(() => click('#btn-editor-dir')), 'ae-m-dir'],
+      ['The text', [['⇄ Direction of the lines…', then(dirSheet), 'ae-m-dir'],
                     ['Layout…', then(layoutSheet), 'ae-m-layout'],
                     [spelling() ? 'Spelling suggestions: on' : 'Spelling suggestions: off', then(() => spelling(!spelling())), 'ae-m-spell'],
                     ['Undo', then(() => E.undo()), 'ae-m-undo'], ['Redo', then(() => E.redo()), 'ae-m-redo']]]]);
@@ -578,7 +618,7 @@
     if (!NOTE && !partner) {
       const n = document.createElement('p'); n.className = 'ae-say ae-nopdf';
       n.textContent = 'Its PDF is not made on this device: a PDF needs LaTeX, and no computer is paired to make it.';
-      c.querySelector('.ae-grid').after(n);
+      c.querySelectorAll('.ae-grid')[1].after(n);       // under This document (Add is the first)
     }
     sh = K.sheet({title: 'More', content: c});
     sh.el.classList.add('ae-moresheet');
