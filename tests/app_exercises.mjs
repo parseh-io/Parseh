@@ -478,7 +478,10 @@ const cardSeen = sel => p.evaluate(s => {
   const r = c.getBoundingClientRect(), W = innerWidth, H = innerHeight;
   const out = {top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right), W, H};
   if (!r.width || !r.height) return Object.assign(out, {why: 'no box'});
-  if (r.top < -1 || r.top > H - 40 || r.left < -1 || r.right > W + 1) return Object.assign(out, {why: 'the box off the screen'});
+  // in sight: across the width, and as much of its height as the screen holds (a card taller than the screen is
+  // seen in part, at least half the screen of it)
+  const seen = Math.min(r.bottom, H) - Math.max(r.top, 0);
+  if (r.left < -1 || r.right > W + 1 || seen < Math.min(r.height, H / 2) - 1) return Object.assign(out, {why: 'the box off the screen'});
   // the first line of text in the card: in the viewport, and what is at its middle is the card's
   const tw = document.createTreeWalker(c, NodeFilter.SHOW_TEXT, {acceptNode: n => n.textContent.trim() ? 1 : 2});
   for (let n; (n = tw.nextNode());) {
