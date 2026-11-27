@@ -339,6 +339,10 @@ html[data-app][data-form]:not([data-form=narrow]) .pg-sheet .pg-grip{display:non
 html[data-app][data-form]:not([data-form=narrow]) .pg-sheet .pg-head{cursor:default}
 /* ✕ (the panel's own child on the sheet; ‹ is the head's) below the inset the sheet keeps clear at its top */
 html[data-app][data-form]:not([data-form=narrow]) .pg-sheet>.pg-x{top:var(--dk-safe-t,0px);right:var(--dk-safe-r,0px)}
+/* a book's reader on a tablet: the text goes on BESIDE the sheet, not under it (owner's decision 5 of the review:
+   a right-to-left line starts at the right, where the sheet is; the reading column narrows to the space beside it).
+   The body is narrowed by the sheet's width (a percentage of <html>, which is the window); what is fixed stays. */
+html[data-app].m-reader.pg-sheet:is([data-form=medium],[data-form=wide]) body{margin-right:min(480px,max(400px,40%))}
 @keyframes pg-slide{from{transform:translateX(28px);opacity:.5}to{transform:none;opacity:1}}
 
 /* -------------------- review lane D (owner decision 1): "?" as a row at the end of the sheet */
