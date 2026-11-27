@@ -1172,7 +1172,7 @@ async function additions3e(form) {
     const d = document.querySelector('.dk-band .dk-band-done').getBoundingClientRect();
     const last = [...document.querySelector('.dk-band').querySelectorAll('button')].pop();
     return {tt: Math.round(t.top), th: Math.round(t.height), bt: Math.round(b.top), bh: Math.round(b.height), dr: Math.round(b.right - d.right), dw: Math.round(d.width), dh: Math.round(d.height),
-            last: last && last.classList.contains('dk-band-done'), words: d.textContent.trim()}; });
+            last: last && last.classList.contains('dk-band-done'), words: document.querySelector('.dk-band .dk-band-done').textContent.trim()}; });
   // review lane E (C3): one band, Done ✓ LAST at the thumb's side (it was at the start), in the interface's direction
   check(`${form}: the band covers the bar, as tall, Done ✓ at its end, 48 px (item 5; review C3)`, Math.abs(b.bt - b.tt) <= 2 && b.bh >= b.th - 1 && b.last && b.dr <= 40 && b.words === 'Done ✓' && b.dw >= 47.5 && b.dh >= 47.5, JSON.stringify(b));
   await p.evaluate(() => { document.documentElement.setAttribute('dir', 'rtl'); });
