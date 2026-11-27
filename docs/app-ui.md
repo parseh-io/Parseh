@@ -3486,3 +3486,46 @@ answer. They are rules now.
   (`tests/app_device.py`).
 
 <!-- end a0.7.1, lane 4B (design) -->
+
+## The independent review (a0.7.1)
+
+An outside look at every app-mode surface at the four forms, light and dark, right to left and Japanese, with the
+findings, the before-and-after map and the build lanes in `.claude/a071-build/ux-review/REVIEW.md`. It found one
+blocker (studying and cramming showed no card: the studio's old `dk-sheet` class met the kit's) and asked nine
+questions.
+
+### Decided with the owner (review, 2026-11-27)
+
+All nine were put to the owner with the recommendation first. He took every recommendation. They are rules now, and
+where one changes an earlier decision, that decision is changed by this block.
+
+1. **One app bar on every app-mode page**, a kit piece: `←` to the parent (named for TalkBack: *Back to Books*) · the
+   page's title · at most two page actions · ⚙. The brand only on the hub. On the reader and the player:
+   `←` (its shelf) · ☰ · title · ✎ · ⚙. *Aa* goes (it is the ⚙ sheet's *Text*); the theme "○" goes from the bars
+   (⚙ → *Colours*, Settings → *Languages and look*); the two homes become one `←` to the shelf. *✎ Edit* stays in
+   the top bar (3E decision 1), at the end beside ⚙. On the editor, *Layout* moves from the bar into ⋯ (**this
+   changes 3D decision 2**: the layout switch is offered on every form, one tap deeper). **"?"** (*explain the
+   buttons*) becomes a row at the end of the ⚙ sheet, beside *The guide to this page*.
+2. **One select bar on every shelf** (books, videos, documents, decks): *Done* first, then *Remove from this device*
+   (when a partner holds the thing) and *Delete…* (asks; to the bin, *Put back* for 30 days), neither filled red,
+   every action disabled at nothing selected. This adds *Delete* to three shelves (4A decision 6 and 3E decision 8
+   both hold).
+3. **The videos shelf shows the videos**, under their channel as a heading, as books are under their language. A
+   channel's own page stays for a channel's whole list.
+4. **A book's vocabulary is edited as rows** (word · transliteration · meaning, each with ✎ and ×, *＋ word* adds
+   one), written back as the same macros unchanged; the raw source stays behind *More → Edit the source*.
+5. **A right-to-left book with a side sheet on a tablet**: the sheet stays on the right (part one, decision 4,
+   unchanged); while it is open the reading column narrows to the space beside it and the marked chunk is scrolled
+   into view.
+6. **The transcript step puts the computer first** when a paired computer can make the transcript; when none can,
+   its card is greyed with the reason (as *Fetch* is when the partner is away), and the paste box is the second way.
+7. **A tap on a choice goes on**: on the add flows' choice steps a card is the answer, and the next step comes;
+   *Next* stays for steps with fields. The choice shows on the next step's head, and *Back* changes it.
+8. **Words under the insert row's glyphs**: the same buttons as 3D decision 1, each with a small word under its glyph
+   (*Undo · Translit · Colour · Note · ZWNJ · More*), 48 px kept.
+9. **The words of sync**: Settings' *Devices* is called *Your computers*, with one sentence of what it does for the
+   person ("Your books, videos, documents and decks stay the same here and on these computers. Parseh brings them up
+   to date when it opens and when you tap *Sync now*."); *Jobs* is called *Work sent to a computer*.
+
+The rest of the review mends agreed rules or plain faults and is built without a question: A1, A2, A4–A6, B5, C3,
+C4, C5, D3, D4, E3, F1, F2, F5, G1, G2, H1, H3, H4 and the small items of its section I.
