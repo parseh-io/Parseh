@@ -2,7 +2,7 @@
 /* THE JOBS A DEVICE SENDS (a0.7.1, lane 4B; docs/app-ui.md "The jobs a device sends (4B)" and its eight decisions):
 
      deno run --allow-all tests/app_jobs.mjs              (CHROME_BIN, PARSEH_PYTHON as for every launcher suite)
-     JOBS_PART=A|B   one half only;   JOBS_SHOTS=<dir>  photographs the screens, with an index.html
+     JOBS_PART=A|B|N|C   one part only (N: a computer with no speech to text, review lane G);   JOBS_SHOTS=<dir>  photographs the screens, with an index.html
 
    Through the launcher's harness (tests/applaunch.mjs): the device in a seeded tree, its limits on, headless, BY
    TOUCH, PAIRED WITH A REAL PARTNER INSTALL (a computer, over TLS) -- the real job protocol both ways (1D: a device
@@ -179,6 +179,15 @@ async function partA() {
   await toTranscript();
   check('the transcript step offers the job by the partner\'s name',
         (await p.textContent('#job-b')) === 'Have ' + partnerName + ' make it');
+  /* review lane G (E1, the owner's decision 6): a computer that can make it comes first, the paste box second */
+  await waitFor(() => document.querySelector('#job').getAttribute('aria-disabled') === 'false', null, 15000, 'the card asked about');
+  const firstA = await p.evaluate(() => {
+    const card = document.querySelector('#job-place'), box = document.querySelector('#s-tr .af-bigfield');
+    return {before: !!(card.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING), or: !document.querySelector('#tr-or').hidden,
+            sub: document.querySelector('#job-sub').textContent, text: document.querySelector('#s-tr').innerText};
+  });
+  check('E1: the computer that can make it comes first, "Or paste it yourself" second', firstA.before && firstA.or, JSON.stringify(firstA));
+  check('E1: its words say "speech to text", never "Whisper" or "phone"', /speech to text/.test(firstA.sub) && !/Whisper|phone/i.test(firstA.text), firstA.text);
   await measure('the transcript step');
   await shot('a01-transcript-step', 'The transcript step: "Have Desk computer make it", the tile the job is sent from.');
   await tap('#job');
@@ -277,7 +286,7 @@ async function partA() {
     next: document.querySelector('#flow [data-dk=next]').getAttribute('aria-disabled'),
     field: document.querySelector('#v-tr').value}));
   check('the REVIEWED transcript arrives in the field', /salam jahan \(reviewed\)/.test(took.field), took.field.slice(0, 200));
-  check('the green line says where and how it was made', took.line.startsWith('Made on ' + partnerName + ' by Whisper') && /reviewed there/.test(took.line), took.line);
+  check('the green line says where and how it was made', took.line.startsWith('Made on ' + partnerName + ' by speech to text') && /reviewed there/.test(took.line), took.line);
   const tj = (await get('/__jobs/list')).json.jobs.find(j => j.state === 'done' && j.kind === 'record-transcribe');
   const tr = tj ? (await get('/__jobs/transcript?id=' + tj.id)).json : null;
   check('the reviewed transcript keeps its word times where the words did not change (fix B: a change dropped them all)',
@@ -567,6 +576,30 @@ async function bookPdf() {
   check('the book keeps a reader after its PDF came back (a device that holds little lost it: lib/syncbuilds.py)', rd.status === 200, String(rd.status));
 }
 
+/* ============================================================ N: a computer with no speech to text (E1) */
+async function partN() {
+  console.log('N: the paired computer has no speech to text: its card greyed with the reason, the paste box first');
+  await boot('n', {caps: {recorder: true}, stt: {runtime: false, models: []}});
+  await toTranscript();
+  await waitFor(() => document.querySelector('#job').getAttribute('aria-disabled') === 'true', null, 15000, 'the card greyed').catch(() => null);
+  const n = await p.evaluate(() => {
+    const card = document.querySelector('#job-place'), box = document.querySelector('#s-tr .af-bigfield'), b = document.querySelector('#job');
+    return {shown: !!b.getClientRects().length, off: b.getAttribute('aria-disabled'), sub: document.querySelector('#job-sub').textContent,
+            after: !!(card.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_PRECEDING), or: !document.querySelector('#tr-or').hidden,
+            text: document.querySelector('#s-tr').innerText};
+  });
+  check('E1: none can: the card is there, greyed (aria-disabled), after the paste box', n.shown && n.off === 'true' && n.after && !n.or, JSON.stringify(n));
+  check('E1: it says why: "' + partnerName + ' cannot make it now: it has no speech to text installed."',
+        n.sub.startsWith(partnerName + ' cannot make it now: it has no speech to text installed.'), n.sub);
+  check('E1: no "Whisper", no "phone" on the step', !/Whisper|phone/i.test(n.text), n.text);
+  await measure('the transcript step, none can');
+  await shot('n01-transcript-none-can', 'The transcript step: the computer cannot (no speech to text), its card greyed with the reason.');
+  await tap('#job');
+  await sleep(1200);
+  check('E1: a tap on the greyed card opens no sheet that then refuses', !(await p.$('.dk-send-sheet')));
+  await dev.close();
+}
+
 /* ============================================================ the suite's own check: a broken kit */
 async function broken() {
   console.log('the suite\'s own check: the review choice never remembered (a broken kit)');
@@ -589,6 +622,7 @@ async function broken() {
 try {
   if (PART === 'all' || PART === 'A') await partA();
   if (PART === 'all' || PART === 'B') await partB();
+  if (PART === 'all' || PART === 'N') await partN();
   if (PART === 'all' || PART === 'C') await broken();
   if (PART === 'D') { await boot('d', {caps: {recorder: false}, run_seconds: 1}); await bookPdf(); await dev.close(); }
   if (PART === 'E') { await boot('e', {caps: {recorder: false}, run_seconds: 1}); await editorJobs(); await exformDrawing(); await dev.close(); }
