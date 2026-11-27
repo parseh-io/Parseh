@@ -1172,7 +1172,7 @@ async function broken() {
        await p.reload(); await settle(p, 1200); await sleep(2500);
        return p.evaluate(() => !!document.querySelector('.am-chunk.dk-in') && document.querySelector('.am-chunk.dk-in [data-k=en]').value === 'lost?'); }],
     // review lane E
-    ['the rows joined with a byte changed (C2)', u => /appmedia\.js$/.test(u), t => t.replace("join: function (ps) { return ps.map(function (p) { return p.src; }).join(';'); }", "join: function (ps) { return ps.map(function (p) { return p.src.trim(); }).join('; '); }"),
+    ['the rows joined with a byte changed (C2)', u => /appmedia\.js$/.test(u), t => t.replace("join: function (ps) { return ps.map(function (p) { return p.src; }).join(';'); }", "join: function (ps) { return ps.map(function (p) { return p.src.trim(); }).join(' ; '); }"),
      async () => { await openPage(BURL); return p.evaluate(() => { for (let n = 0; n < 400; n++) { const c = srcOf(n); if (c && c.voc && ParsehAppMedia.voc.join(ParsehAppMedia.voc.pieces(c.voc)) !== c.voc) return false; } return true; }); }],
     ['the column not narrowed beside the side sheet (C1)', u => /appmedia\.css$/.test(u), t => t.replace('padding-right:var(--dk-side-open)!important', 'padding-right:0!important'),
      async () => { await dev.turn('tablet-sideways'); await openPage(BURL); await enter(); await openSheet(BBLOCK(await bookChunk())); await sleep(600);
