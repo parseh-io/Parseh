@@ -403,6 +403,9 @@ async function reading(broken = false) {
   try {
     dev.setFree(5e6);
     await openSection('reading');
+    // Persian is folded to one row (review lane I, H3): unfolded first, if a redraw has not kept it open
+    if (!(await dev.page.evaluate(() => document.querySelector('[data-lang-card="fa"]').open)))
+      await tap(dev.page, '[data-lang-card="fa"] > summary');
     await tap(dev.page, '[data-item="dict:fa"] [data-get]');
     await waitFor(dev.page, () => document.querySelector('.dk-sheet.dk-in [data-room]'), null, 5000);
     const m = await dev.page.evaluate(() => {
@@ -428,6 +431,84 @@ async function reading(broken = false) {
   } finally {
     await dev.page.unroute('**/lookup/api/getdict');
   }
+}
+
+/* ================================================================ the review's words (lane I: H1, H2, H3) */
+async function words(broken = '') {
+  await dev.turn('phone');
+  dev.setFree(17.2e9);                            // the bridge's number, unlike the server's disk on purpose
+  const server = (await api('/m/settings/api/free')).body.free;
+  await dev.open('/m/settings/');
+  await waitFor(dev.page, () => window.__appSettings && window.__appSettings.ready);
+  await waitFor(dev.page, () => /free/.test((document.querySelector('[data-said=holds]') || {}).textContent || ''), null, 10000);
+  const list = await dev.page.evaluate(() => ({
+    names: [...document.querySelectorAll('.as-row .as-rname')].map(e => e.textContent),
+    holds: document.querySelector('[data-said=holds]').textContent,
+    about: document.querySelector('[data-said=about]').textContent}));
+  const serverSaid = server >= 1e9 ? (server / 1e9).toFixed(1) + ' GB' : Math.round(server / 1e6) + ' MB';
+  // H1: one "free" number, the bridge's, said by the list as what the section holds and what is free
+  const h1 = check(`${broken ? 'BROKEN ' : ''}H1: the list says what this device holds and the bridge's free room ("… here · 17.2 GB free"), never the server's ${serverSaid}`,
+    /^\S+ (KB|MB|GB) here · 17\.2 GB free$/.test(list.holds) && (serverSaid === '17.2 GB' || !list.holds.includes(serverSaid)),
+    JSON.stringify({holds: list.holds, serverSaid}));
+  if (broken === 'h1') return h1;
+  // H2 (decision 9): the sections' names; the launcher said in words
+  check('H2: the sections are called "Your computers" and "Work sent to a computer"; no "Devices", no "Jobs"',
+    list.names[0] === 'Your computers' && list.names[1] === 'Work sent to a computer' &&
+    !list.names.includes('Devices') && !list.names.includes('Jobs'), JSON.stringify(list.names));
+  check('H2: About\'s line says where Parseh runs, not "the app launcher"',
+    /in a test window on a computer/.test(list.about) && !/launcher/.test(list.about), list.about);
+  await shot('settings');
+  await openSection('holds');
+  const held = await dev.page.evaluate(() => document.querySelector('#as-holds .as-body').textContent);
+  check('H1: What this device holds says the same 17.2 GB free once, the server\'s number nowhere',
+    (held.match(/17\.2 GB free/g) || []).length === 1 && (serverSaid === '17.2 GB' || !held.includes(serverSaid)),
+    held.replace(/\s+/g, ' ').slice(0, 200));
+  await shot('settings-holds');
+  await openSection('devices');
+  const dv = await dev.page.evaluate(() => ({h: document.querySelector('#as-devices h2').textContent,
+    why: (document.querySelector('#as-devices [data-sync-why]') || {}).textContent || '',
+    all: document.querySelector('#as-devices').textContent}));
+  check('H2: Your computers says what sync does for the person, and no longer how it calls',
+    dv.h === 'Your computers' && /^Your books, videos, documents and decks stay the same here and on these computers\. Parseh brings them up to date when it opens and when you tap Sync now\.$/.test(dv.why) &&
+    !/never call it/.test(dv.all), JSON.stringify({h: dv.h, why: dv.why}));
+  await shot('settings-devices');
+  await openSection('jobs');
+  check('H2: the jobs section is headed "Work sent to a computer"',
+    await dev.page.evaluate(() => document.querySelector('#as-jobs h2').textContent) === 'Work sent to a computer');
+  await shot('settings-jobs');
+  await openSection('about');
+  const ab = await dev.page.evaluate(() => document.querySelector('#as-about .as-body').textContent);
+  check('H2: About says "In a test window on a computer, standing in for the Android app"',
+    /In a test window on a computer, standing in for the Android app/.test(ab) && !/\blauncher\b/.test(ab), ab.replace(/\s+/g, ' ').slice(0, 200));
+  await shot('settings-about');
+  // H3: Reading help, this device's languages first, each folded to one row
+  await openSection('reading');
+  const rd = await dev.page.evaluate(() => {
+    const cards = [...document.querySelectorAll('#as-reading [data-lang-card]')];
+    const mine = [...document.querySelectorAll('#as-reading [data-mine] [data-lang-card]')].map(c => c.dataset.langCard);
+    const shown = [...document.querySelectorAll('#as-reading [data-mine] [data-lang-card]')];
+    return {n: cards.length, mine, folded: cards.every(c => c.tagName === 'DETAILS' && !c.open),
+            rows: shown.map(c => c.querySelector('summary').innerText.replace(/\s+/g, ' ').trim()),
+            otherClosed: !document.querySelector('#as-reading [data-other]').open,
+            hidden: !document.querySelector('[data-item="dict:fa"] [data-get]') || !document.querySelector('[data-item="dict:fa"] [data-get]').getClientRects().length};
+  });
+  check('H3: every language is one folded row, the others under "Other languages", closed',
+    rd.n >= 11 && rd.folded && rd.otherClosed && rd.hidden && rd.rows.length === rd.mine.length, JSON.stringify(rd));
+  const fa = rd.rows.find(r => /Persian/.test(r)) || '';
+  check('H3: this device\'s languages first, Persian among them, its row "Persian · n of 3 · … MB" (a size where one is known)',
+    rd.mine.includes('fa') && /Persian [0-3] of 3 · .*\d+ MB/.test(fa) && !/unknown/.test(fa), fa + ' | mine ' + rd.mine.join(','));
+  await shot('settings-reading');
+  await tap(dev.page, '[data-lang-card="fa"] > summary');
+  const opened = await dev.page.evaluate(() => {
+    const g = document.querySelector('[data-item="dict:fa"] [data-get]');
+    return !!g && g.getClientRects().length > 0 && document.querySelector('[data-lang-card="fa"]').open;
+  });
+  check('H3: a tap on the row unfolds its downloads, each with its Get', opened);
+  const small = await dev.page.evaluate(SMALL);
+  check('H3: every tap area in the unfolded Reading help at least 48 px', small.length === 0, small.join(', '));
+  await shot('settings-reading-open');
+  dev.setFree(16e9);
+  return true;
 }
 
 /* ================================================================ your prompts */
@@ -479,10 +560,17 @@ async function brokenRuns() {
     caught2 = !(await forms(true));
     FIVE.length = 0; FIVE.push(...save);
   } finally { await dev.page.unroute('**/lib/devkit.js'); }
+  // the list's line from the server's free number, as before review lane I: H1 must fail
+  const js = await Deno.readTextFile(new URL('../lib/appsettings.js', import.meta.url));
+  const oldFree = js.replace("B.freeSpace()]", "getJ('/m/settings/api/free').then(function (j) { return j.free; })]");
+  await dev.page.route('**/lib/appsettings.js', r => r.fulfill({status: 200, contentType: 'application/javascript', body: oldFree}));
+  let caught3 = false;
+  try { caught3 = !(await words('h1')); } finally { await dev.page.unroute('**/lib/appsettings.js'); dev.setFree(16e9); }
   results.splice(before);                       // the broken runs' own lines are not the suite's
   dev.page.errors.splice(errs);                 // nor the errors the broken files throw
   check('the suite catches a bridge without freeSpace (the refusal check fails)', noFree !== bridge && caught1);
   check('the suite catches a kit whose back does not return to the list', noBack !== kit && caught2);
+  check('the suite catches the list\'s free number taken from the server beside the bridge\'s (H1)', oldFree !== js && caught3);
 }
 
 async function index() {
@@ -511,6 +599,7 @@ try {
   await step('forms', () => forms());
   await step('keyboard', keyboard);
   await step('backups', backups);
+  await step('words', () => words());
   await step('reading', () => reading());
   await step('prompts', prompts);
   await step('broken', brokenRuns);
