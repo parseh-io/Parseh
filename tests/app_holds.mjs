@@ -453,13 +453,13 @@ print(json.dumps(re.sub(r'[^a-z0-9]+','-',n.lower()).strip('-')[:60]))`, D);
     } else { await dev.back(); await sleep(400); }
     // the select bar: Done first, Remove, Delete…, nothing filled, all greyed at 0
     await hold(`.m-book[data-unbuilt][data-book="${UNB}"]`);
-    const bar = await page.evaluate(() => { const b = [...document.querySelectorAll('.dk-actionbar')].find(x => !x.hidden);
+    const sbar = await page.evaluate(() => { const b = [...document.querySelectorAll('.dk-actionbar')].find(x => !x.hidden);
       return {order: [...b.children].filter(c => c.getClientRects().length).map(c => c.getAttribute('data-dk') || c.className),
               text: b.textContent, filled: b.querySelectorAll('.dk-primary').length, oneRow: b.getBoundingClientRect().height < 90,
               fits: b.scrollWidth <= b.clientWidth + 1 && [...b.children].filter(c => c.getClientRects().length).every((c, i, k) => !i ||
                 (c.getBoundingClientRect().left >= k[i - 1].getBoundingClientRect().right - 0.5 && k[i - 1].scrollWidth <= k[i - 1].clientWidth + 1))}; });
-    assert(bar.order[0] === 'seldone' && /Remove from this device/.test(bar.text) && /Delete…/.test(bar.text) && bar.filled === 0 && bar.oneRow && bar.fits,
-           'the books\' select bar: Done first, Remove from this device, Delete…, neither filled, one row: ' + JSON.stringify(bar));
+    assert(sbar.order[0] === 'seldone' && /Remove from this device/.test(sbar.text) && /Delete…/.test(sbar.text) && sbar.filled === 0 && sbar.oneRow && sbar.fits,
+           'the books\' select bar: Done first, Remove from this device, Delete…, neither filled, one row: ' + JSON.stringify(sbar));
     await shot('books-select');
     eq(await page.evaluate(() => [...document.querySelectorAll('.app-add-fab')].filter(e => e.getBoundingClientRect().height).length), 0,
        'section I: the floating "+ Add" is not drawn behind the select bar');
@@ -468,8 +468,8 @@ print(json.dumps(re.sub(r'[^a-z0-9]+','-',n.lower()).strip('-')[:60]))`, D);
     assert(zero.length === 2 && zero.every(Boolean), 'nothing selected: both greyed: ' + JSON.stringify(zero));
     await tap(`.m-book[data-unbuilt][data-book="${UNB}"]`);
     await tap('#ah-sel-delete');
-    const ask = await sheetText();
-    assert(/bin on this device/.test(ask), 'Delete… asks: ' + ask.slice(0, 120));
+    const askB = await sheetText();
+    assert(/bin on this device/.test(askB), 'Delete… asks: ' + askB.slice(0, 120));
     await tap('.dk-dialog.dk-in .dk-primary');
     assert(await until(() => !hasB(UNB), 15000), 'the book left the shelf');
     assert(sh(`ls ${D}/root/books/.trash`).includes('mini-it-'), 'and is in books/.trash/');
