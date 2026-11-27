@@ -295,6 +295,10 @@ html[data-form=short][data-keyboard=up] .dk-steps.dk-one .dk-steps-nav{visibilit
 .dk-steps-nav [data-dk=back][hidden]{display:none}
 /* review lane G (decision 7): a choice step shows no Next (its card is the answer) */
 .dk-steps-nav [data-dk=next][hidden]{display:none}
+/* review lane G: on short the rail keeps its shape when Back is hidden on the first step, so Next stays where it
+   always is (the bottom of the rail is where a field's key bar sits) */
+.dk-steps-nav [data-dk=back].dk-first{display:none}
+html[data-form=short] .dk-steps.dk-one .dk-steps-nav [data-dk=back].dk-first{display:inline-flex;visibility:hidden}
 .dk-steps-nav [data-dk=next].dk-held:where([data-dkit]){opacity:.55}
 .dk-steps-why{font-size:14px;color:var(--dk-dim);text-align:end}
 .dk-steps-why[hidden]{display:none}
