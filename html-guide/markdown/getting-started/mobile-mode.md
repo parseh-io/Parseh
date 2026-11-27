@@ -208,7 +208,10 @@ works in a video's transcript too. A plain tap still plays, as it always did.
 **?** in the bar is there on a phone and on a tablet, where a mouse cannot
 rest on a button to read what it does. Press it, then tap anything: the page
 says what that button does instead of pressing it. Press **?** again, or
-*done explaining*, and everything works as usual.
+*done explaining*, and everything works as usual. In the Parseh app the bars
+have no **?**: it is the last row of the **⚙** sheet, **Explain the buttons**,
+under *The guide to this page*. A band under the bar says the page is
+explaining; **✓ Done** on it, or **back**, ends it.
 
 **Keep a book on this phone** — in the ⚙ sheet's last theme, **Interface**, under **Away from the computer**, the
 button *Keep on this phone* (a video's, **Use it without the computer**). It says

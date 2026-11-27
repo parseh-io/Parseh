@@ -63,6 +63,12 @@ Parseh's: use the browser's own zoom there.
   it, and it is not a dialog that blocks the page: change a size and the text changes where you can
   see it. **✕**, the phone's back gesture, or **Esc** with a keyboard shuts it. Every row on a phone
   is at least a finger high.
+- **In the Parseh app**, on a tablet and on a phone held sideways, it opens as a **side sheet**
+  at the right edge, the whole height of the screen and about 400 to 480 pixels wide (half the
+  width on a phone held sideways) — at the right in a Persian or Arabic book too. The page beside
+  it is still there to read and to tap; it has one height, so there is no bar to drag. Upright on a
+  phone it is the sheet from the bottom, as above. Its last row is **Explain the buttons**, which
+  does what **?** does in a browser ([Mobile pages](mobile-mode.md)).
 - **Esc** is spent on the panel first, so that whatever is under it — a gloss
   cloud, a list — does not shut as well.
 
