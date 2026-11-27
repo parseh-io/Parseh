@@ -198,6 +198,8 @@ async function partA() {
     models: [...document.querySelectorAll('.dk-send-more .dk-tile')].map(t => t.dataset.v),
     ownMarked: document.querySelector('.dk-send-more .dk-tile[data-v=""]').getAttribute('aria-checked'),
     exact: document.querySelector('.dk-send-exact input').checked}));
+  const sheetWords = await p.evaluate(() => document.querySelector('.dk-send-sheet').innerText);
+  check('E1: the send sheet says "speech to text", never "Whisper"', /speech to text/.test(sheetWords) && !/Whisper/.test(sheetWords), sheetWords);
   check('the sheet says how before sending: recorded by itself there', sheet.line === 'Recorded by itself on ' + partnerName + '.', sheet.line);
   check('the review choice: "Receive it as it is" marked the very first time (decision 1)', sheet.asis === 'true');
   check('the primary button names the computer', sheet.send === 'Send to ' + partnerName, sheet.send);
