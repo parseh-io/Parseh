@@ -3529,3 +3529,130 @@ where one changes an earlier decision, that decision is changed by this block.
 
 The rest of the review mends agreed rules or plain faults and is built without a question: A1, A2, A4–A6, B5, C3,
 C4, C5, D3, D4, E3, F1, F2, F5, G1, G2, H1, H3, H4 and the small items of its section I.
+
+### As built (a0.7.1, review)
+
+Built by nine lanes (A, C, D, E, F1, F2, G, H, I; lane B's two items went to F1 and H) and merged on `a071-ux`. Every
+change hangs off the app mode (`html[data-app]`, the kit, or a file only the app mode loads); the computer's own pages
+were shot at 1280×800 before (445382e) and after, and differ only by clocks, ports, paths and a quiz's shuffled
+choices. After shots: `.claude/a071-build/ux-review/after/<lane>/<item>--<form>.png`.
+
+**What each item became.**
+
+* **A1 (the blocker).** The kit marks all it makes with `data-dkit` (`el()`, and the steps and step boxes it adopts);
+  every `lib/devkit.css` rule that names one of the nine class names the studio also uses (`dk-current dk-done dk-grip
+  dk-held dk-label dk-now dk-off dk-row dk-sheet`) asks for the mark (`.dk-sheet:where([data-dkit])`, no added
+  specificity), and the kit's own queries ask `.dk-sheet[data-dkit]`. A kit piece written by hand with one of those
+  names carries `data-dkit`. Studying and cramming show their card in every form again.
+* **A2.** The deck's rows take the theme's card colour: the kit's `--dk-*` tokens are worked out again on `<body>`
+  (the studio puts its theme on `body[data-theme]`); the small lines use `--graytx` (≥ 4.5:1 in light, dark, sepia).
+* **A3.** Counts in words: *5 new · 0 learning · 0 due* on the decks shelf and the study bar (numbers only on a phone
+  sideways, the spoken line kept), *To study now: …* on the deck.
+* **A4 / D1 (decision 2).** One select bar from the kit on books, videos (and a channel), documents and decks: *Done*
+  first · the count · the actions in one row · *More* (what does not fit goes there; `keep: true` pins one), every
+  action greyed at 0, a primary filled only once something is selected. The shelves' actions are *Remove from this
+  device* (only with a computer paired; live when the selection holds something a computer holds) and *Delete…*
+  (asks; to the bin; *Put back* for 30 days in Settings → What this device holds, with new *Recently deleted* bins for
+  books and documents; a document deleted on a device goes to `library/.trash`), neither red. The deck's bar: *Done ·
+  count · Cram · Move…* (*Delete…* in More on a phone upright).
+* **A5.** The type picker and the form's head say *Vocabulary card*, *Opposites card*, *Two-field card*.
+* **A6.** The deck page's *+ Exercise* goes through `Devkit.addDoor`: a floating *+ Add* (named *Add an exercise*) on
+  narrow and short, the bar's first action *+ Add an exercise* on medium and wide; the same element, id and handlers.
+* **B1–B4, F4, G1, G2, H4 (decision 1).** `Devkit.bar` on every app page (lane C; `lib/appbar.js`/`.css`, the editor's
+  `appedit.js`, the add flows' `AddFlow.bar`): `←` named *Back to <parent>* (the brand on the hub only) · title (two
+  lines, then an ellipsis) · at most two actions (a third folds into ⋯) · ⚙. Reader: `← Books · ☰ · title · ✎ · ⚙`;
+  player: `← Videos · title · ✎ · ⚙`; *Aa*, ○, پ, ▤ and **?** gone from the bars; the reader's *⚑ later* is a *Review
+  later* group in the ⚙ sheet when something is flagged. The document: the bar and one row *Contents · Glosses · ⋯*
+  (⋯ starts with *↩ Linked from (n)*; *PDF…*, *Make a copy*); its h1 wraps (G1); *Check exercises* 48 px (G2). The
+  editor: `← · title (tap → Title and languages) · Preview/Text · Save · ⋯` with *＋ Add at the cursor…* and *Layout…*
+  in ⋯, *Not saved* under the title (F4). Settings' bar spans the window; a section's ← says *Back to Settings* (H4).
+* **B5.** The ⚙ sheet is a side sheet at the right on medium, wide and short (`min(480px, max(400px, 40%))`; short:
+  half the width, at least 340), full height, not modal, one height (no grab line), at the right in a right-to-left
+  book too; the bottom sheet on narrow. While it is open on a tablet, a book's reader narrows its body beside it.
+* **Decision 1's "?".** *Explain the buttons* is the ⚙ sheet's last row, under *The guide to this page*, wherever the
+  pagesettings gear is: it closes the sheet and turns `lib/explain.js`'s mode on quietly under a kit band placed below
+  the bar (`Devkit.band({under})`) — *Done ✓* or back ends it.
+* **C1 (decision 5).** While any kit side sheet is open, `<html>` carries `data-dk-side` and `--dk-side-open`; a
+  book's reader takes it as right padding, its column narrows beside the sheet, and the chunk being edited is scrolled
+  into view. With the ⚙ sheet and a chunk's sheet open at once the column narrows once, by the wider (integration).
+* **C2 (decision 4).** A book's vocabulary in the chunk sheet is `Devkit.rows`: each entry as the reader draws it, ✎
+  and × (48 px, named), *＋ word* / *＋ verb* under them; ✎ opens plain fields (word · transliteration · meaning; a
+  verb's two stems by the language's `vb_forms`). Cut at its top-level `;` and joined back byte for byte, only changed
+  parts rewritten; the raw line behind *More → Edit the source of the vocabulary…*. Entries the rows cannot show as
+  fields (11 in the six seeded books) are edited as their source in their row's sheet.
+* **C3.** One band (`Devkit.band`): title first, the actions, *Done ✓* **last**, in the interface's direction whatever
+  the page's; ✱ n only on a video with notes. **This reverses kit item 5** (✓ Done at the start).
+* **C4.** The reader's contents: every row and button 48 px, the play dock hidden while it is open, back closes it,
+  the focus on the panel; a subparagraph's number is 48 px while reading too.
+* **C5.** A book without its reader is a button opening a sheet: *Have <computer> build it* (a `book-build` job,
+  `what: html`, its waiting state on the card, followed again after a reload) and *Remove from this device*; with no
+  capable computer it says why, with none paired it says so.
+* **D2 (decision 3).** `/m/videos/` shows the videos by language, each channel a 48-px heading linking to its page
+  (*No channel* when needed); the channel page stays, its crumb *‹ all videos* in the accent (I).
+* **D3.** One shelf head (`Devkit.shelfHead`) on the four shelves: the h1 drawn alike (*Exercises*, *Documents*),
+  language chips in one sideways-scrolling row (48 px, a fade only where chips are hidden), *+ Add* floating on a
+  phone (named *Add a book / a video / a document / a deck*), *+ Add a book …* beside the title on a tablet.
+* **D4.** The library's search behind 🔍 in the head: the field (focused), *Search in the text too* as a 48-px switch
+  and *Order*, moved not copied; a dot on 🔍 when a search is on and the panel shut; one date per card in words
+  (*changed 3 h ago*, or *made …* when sorted by creation), both full dates in the tooltip.
+* **E1 (decision 6).** The transcript step asks `/__jobs/who`: *Have <name> make it* first when a computer can (or
+  has not been heard from), then *Or paste it yourself*; when none can, the card is greyed with the reason and a tap
+  only says it. "Whisper" became "speech to text" in the person's words (card, done line, send sheet, job card).
+* **E2 (decision 7).** Steps marked `data-choice` have no *Next*: a tap on a card goes on (`AddFlow.goOn`), the next
+  heads say what was chosen; the head names the step (*Step 2 · The address*), never *n / total*; no *Back* on the
+  first step (its rail place kept on short); the half-way card says *step 4 · The transcript*.
+* **E3.** Every language choice: *On this device* (from the shelves; for glosses what videos are glossed in and
+  documents written in), then *More languages*, each once (`/__add/languages` answers `here`, `gloss_here`).
+* **F1.** Each line of the source takes its own first strong letter's direction (`unicode-bidi: plaintext`); the
+  override is one ⋯ entry *⇄ Direction of the lines…* with *Each line its own way* (default) · *Every line right to
+  left* · *Every line left to right*, kept per document. **This replaces 3D's "one direction for the whole text"**;
+  a two-way toggle could not return to the default, hence the sheet.
+* **F2.** The editor follows light, dark and sepia (the kit's tokens declared again on `body.ae`; `--dk-dim` is
+  `--graytx`).
+* **F3 (decision 8).** `Devkit.keybar` buttons take a `word`: *Undo · Translit · Colour · Note · ZWNJ* (*Quotes*
+  outside Persian) *· More*, 48 px; the ZWNJ glyph is `|`.
+* **F5.** The preview head says *Preview*; the status is empty while the preview is the text, *shows the text of
+  HH:MM* only when stale (2 s) or a draw failed.
+* **H1.** One "free" number, from `ParsehBridge.freeSpace()` (the app's, else `/m/settings/api/free`): *13 MB here ·
+  17.2 GB free*.
+* **H2 (decision 9).** *Your computers* with its sentence; *Work sent to a computer* (and the send sheet's *Follow it
+  in Settings → Work sent to a computer.*); About says where Parseh runs (*in a test window* in the launcher, *The
+  Android app <version>* in the app). Ids and addresses unchanged.
+* **H3.** Reading help: one fold per language (*فارسی · Persian / 0 of 3 · 74 MB to get*), this device's languages
+  first, the others under *Other languages · N*; an open fold stays open across redraws.
+* **I.** The channel crumb in the accent, 48 px; the floating *+ Add* hidden while a select bar is up
+  (`html.dk-selecting-on`); the hub's Studio door says *Documents you read and write* in the app mode.
+
+**The kit's new pieces and their API** (`lib/devkit.js`/`.css`, each in its lane's commented block):
+`data-dkit` (the mark, above); `Devkit.bar(o)` — `back {to, href|run}`, `brand`, `title`, `titleLang/titleDir`,
+`heading`, `sub`, `big` (the page's h1 it watches), `lead` (the reader's ☰), `actions [{id, label, name, title,
+run|href|el|proxy, primary}]`, `more`, `gear`, `place {into|before}`; `Devkit.bar.current().add(a, {lead, first})`;
+event `devkit:bar`, `--dk-bar-h`; `Devkit.select` (the one select bar: `done`, actions with `keep`, More rows with
+`free`); `Devkit.band({…, under, dir})` (Done ✓ last; `under` = at an element's foot); `Devkit.sideOpen()`,
+`html[data-dk-side]`, `--dk-side-open`, event `devkit:side`; `Devkit.rows(box, {items, draw, edit, remove, editLabel,
+removeLabel, adds, empty}) → {el, set, items}`; `Devkit.keybar(…, {buttons: [{…, word}], moreWord})`;
+`Devkit.steps` (`data-choice`, *Step n · title*, `dk-first`); `Devkit.shelfHead({title, add, tools, chips, place})`,
+`Devkit.addDoor(el, {phone, wide, name})`, `Devkit.chips`; the send sheet's `book-build` `what: html` line.
+
+**Tests added.** `tests/kitmark.mjs` (the namespace, used by app_rules and app_exercises); app_rules walks every app
+page in every form for one bar in one row, a named ←, whole h1s, the ⚙ sheet's place and its *Explain the buttons*,
+the contents as a sheet; app_exercises (study and cram card on the screen, A2–A6); app_media_edit (band, side, rows,
+the ⚙ and chunk sheets at once, computer); app_kit (side sheet, rows, band order); app_add and app_jobs (E1–E3);
+app_editor (F1–F5, part `review`); app_settings (D3, D4, H1–H3); app_holds (C5, D1, D2, I); unit tests
+`test_app_shelves_review.py`, `test_appadd.py`, `test_appsettings.py`, `test_drafts.py`.
+
+**Found in the integration, mended.** The ⚙ sheet's margin (lane D) and a kit side sheet's padding (lane E) added up
+when both were open; *Explain the buttons*' band said *✓ Done* (now *Done ✓* like every band); lane D's checks tapped
+the page's `#toc`, which lane C's bar hides behind its ☰; the note page's unit tests read the app mode's kit tags
+inside an inline script as tags it loads (red before the review too); a drive script lacked its licence line;
+`tests/app_holds.mjs` opened the ⚙ after a fixed wait and, on a busy computer, before the device had answered what it
+holds, so the *On this device* group was not there yet (the red of "the five forms", already red on 445382e): it now
+waits for the group; `tests/exercises.mjs` did not fill 3D's `APP_EDIT_HEAD`/`APP_EDIT_FOOT` and `tests/words.mjs`
+answered scripts `lib/parseh.js` has learnt to load with its HTML page (both red on 445382e too).
+
+**Not done.** The shelves' bar shows no ⚙ (the bar draws one only where a page mounts a gear); the kit rules for the
+shelf title and chips outweigh the studio's own with `:root:root` and doubled classes rather than removing those
+studio rules in the app mode; a Persian line that ends in English still shows its trailing punctuation by the
+browser's own bidi; the *Reading help* row in Settings' list has no line under its name; no What's new entry (the
+app mode has none yet). Red before the review and left: `tests/studio_prompt.mjs` (the studio run alone answers 404
+for `/lib/appbridge.js`, which its templates have loaded on every page since 2B).
