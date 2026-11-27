@@ -18,6 +18,7 @@ html.ab:is(.ab-reader,.ab-player)[data-mode=mobile] body > header{padding:0 4px;
 html.ab:is(.ab-reader,.ab-player) body > header > .dk-bar{min-height:56px}
 html.ab:is(.ab-reader,.ab-player)[data-form=short] body > header > .dk-bar{min-height:48px}
 /* studying and cramming: the way back and the gear were the head row's; its counts stay there */
+html.ab-study .dk-bar{position:relative}
 html.ab-study .dk-studyhead > :is(.dk-back,.pg-gear){display:none!important}
 html.ab-study .dk-studyhead{min-height:0}
 html.ab-study .dk-studyhead:not(:has(.dk-study-counts:not(:empty))){display:none}
