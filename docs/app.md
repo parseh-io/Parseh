@@ -9,8 +9,8 @@ to run the launcher.
 ## The switch
 
 The app mode is a state the server is started in; nothing else turns it on. The app sets four environment variables
-(and a fifth, optional) before it starts the server, and `lib/appmode.py` reads them once, at start (`on()`,
-`platform()`, `key()`, `device_id()`, `name()`; nothing else reads them). Nothing is written to disk, so nothing stale survives.
+(and two more, optional) before it starts the server, and `lib/appmode.py` reads them once, at start (`on()`,
+`platform()`, `key()`, `device_id()`, `name()`, `inbox()`; nothing else reads them). Nothing is written to disk, so nothing stale survives.
 
 | variable | meaning |
 |---|---|
@@ -19,6 +19,7 @@ The app mode is a state the server is started in; nothing else turns it on. The 
 | `PARSEH_APP_DEVICE` | the device's identity, as the app gives it (`ParsehApp.deviceId()`), for the fingerprint by which sync tells a copied install. |
 | `PARSEH_APP_PORT` | the port, if the app chooses one; otherwise serve.py's usual port argument. |
 | `PARSEH_APP_NAME` | optional: the device's name as the person knows it (Android's *device name*, `Settings.Global.DEVICE_NAME`, else `Build.MODEL`). Sync calls the device by it the first time (`syncid.default_name()`; the person can rename it in Settings). Unset, empty or `localhost`: *Android device*. Never the host name, which is `localhost` on a device. |
+| `PARSEH_APP_INBOX` | optional: an absolute path of a folder the app owns, outside Parseh's tree, where its share receiver leaves Review later files (*Shared into Review later*, below). Unset, empty or relative: no inbox. Never set outside the app mode (it is ignored there). |
 
 In the app mode the server sets the cookie `parseh_app=<platform>` on every answer, and the pages carry
 `<html data-app="android">` before the first paint. The launch key travels as the cookie `parseh_app_key=<key>`,
@@ -114,6 +115,50 @@ And the registry the device kit (2C) and every sheet or flow uses for back:
 * `allowed(url)`: whether a link may be drawn in the app (`docs/mobile.md`, *In the app mode*).
 
 With the app mode off `lib/appbridge.js` defines these three objects and does nothing else.
+
+## Shared into Review later
+
+Other apps send words and sentences to Review later as a **Review later exchange file** (`.parseh-later.json`,
+`application/vnd.parseh.later+json`; the format, the id rule and what a sender does are `docs/later-exchange.md`).
+On Android they arrive through the share sheet. The person already chose Parseh there, so a received file is added
+at once, with no question, and **Parseh does not come to the front**: a toast says what happened and the person
+stays in the app they shared from.
+
+**The share-receiving activity** (in the `parseh-android` repository):
+
+* exported, with no window of its own: a translucent theme (`Theme.Translucent.NoTitleBar`), `excludeFromRecents`,
+  `noHistory`, and its own empty `taskAffinity` (`android:taskAffinity=""`), so that it never brings Parseh's task
+  forward;
+* its intent filters: `ACTION_SEND` and `ACTION_SEND_MULTIPLE` with `mimeType="application/vnd.parseh.later+json"`,
+  category `DEFAULT`; and `ACTION_VIEW` of the same type, categories `DEFAULT` and `BROWSABLE` (a `.parseh-later.json`
+  opened from a file manager). No `text/plain`;
+* it reads each `EXTRA_STREAM` (at most 20; for `ACTION_VIEW` the intent's data URI), or, with none, `EXTRA_TEXT`
+  when it starts with `{`. Anything over 2 MB (2 097 152 bytes) is refused **before** it is copied, from the
+  stream's declared size or by stopping the copy at 2 MB + 1 byte;
+* it writes each into the inbox, `PARSEH_APP_INBOX`, as `<inbox>/<any unique name>.parseh-later.json.part`, and
+  renames it to `<inbox>/<that name>.parseh-later.json` when it is whole (the server never reads a `.part`);
+* if the server is running, it pokes `POST /__later/inbox` (with the launch key) and toasts the answer, which is
+  `{"ok": true, "files": [{"name", "ok", "source": {"id", "name"}, "added", "ignored", "error"?}]}`: *Added to
+  Review later: 3 from Example Reader* (`added` and `source.name`), *Already in Review later: 3 from Example Reader*
+  when `added` is 0, or the file's `error` as it is. With no inbox the poke is 404. If the server is not running, it
+  toasts *Saved for Review later; Parseh adds it when it next opens*, and **does not start the server for it**;
+* then it finishes.
+
+Senders may address Parseh directly (`Intent.setPackage("io.parseh.app")`) or through the chooser; the filter covers
+both.
+
+**The server's side** (`lib/later.py` `take_inbox`, `receive`): it takes the inbox at start, on the poke, and when
+the Review later page or the hub is served (a `listdir`). Oldest first, at most 200 files at a time, each through the
+same `later.receive` as `POST /__later/receive` and *Import…* on `/later/`. A file taken is deleted. A file refused is
+moved to `<inbox>/refused/` with `<name>.why.txt` holding the words, and is said on Review later (*A file sent to
+Review later could not be read: <the words>.* with **Dismiss**, `GET /__later/inbox` and `POST /__later/inbox/dismiss
+{name}`) until it is dismissed or 30 days old. A file the disk could not take stays where it is, for the next time.
+The inbox is outside Parseh's tree: it never syncs, and is in no backup and no bundle.
+
+**Links back to the sender.** An entry may carry a link back into the app that sent it (`docs/later-exchange.md`,
+*Links*). In the app mode Review later also draws a custom scheme (`exreader://item/118`); the app's shell opens any
+link that leaves `127.0.0.1` outside the WebView, an `http(s):` one in the browser and a custom scheme as
+`Intent(ACTION_VIEW, uri)` (with nothing to open it, a toast says so).
 
 ## What a device runs
 
@@ -243,6 +288,10 @@ A page of the launcher's own, never a Parseh page:
   back (SIGCONT).
 * **scanCode()**: a page that asks to scan gets the payload pasted here; with a partner and nothing pasted, the
   partner's own pairing payload, as its page shows it.
+* **Share into Parseh…**: a file chosen on the panel, or the sample (`tests/fixtures/later-exchange/`), handed to
+  the device as the app's share receiver would hand it: written into `<run>/inbox/` (the device's
+  `PARSEH_APP_INBOX`) as a `.part` and renamed, then the poke, and the answer shown as the app's toast, in the
+  notifications. With the server stopped the file waits, and the toast says so.
 * The bridge's calls, in order; notifications (a link in one opens it on the device); files saved or shared, which
   are written into `<run>/downloads/`; the limits' log.
 
@@ -280,6 +329,7 @@ await dev.open('/m/books/');
 await dev.turn('phone-sideways');
 await dev.keyboard(true);
 // dev.page, dev.calls, dev.limitsLog(), dev.queueFiles([...]) for pickFile, dev.paste(payload) for scanCode, ...
+await dev.share(bytes, 'words.parseh-later.json');   // -> {toast, files, answered}: Android's share sheet, by the inbox
 await dev.close();
 ```
 

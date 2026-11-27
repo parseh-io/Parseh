@@ -190,8 +190,18 @@ def _as_dict(r):
 
 
 def _unit(row):
-    """The syncunits.Unit a row stands for, as it was last seen here."""
-    return syncunits.unit(row["unit"], row["place"], row["key"])
+    """The syncunits.Unit a row stands for, as it was last seen here.  A config
+    unit's row that an older adopt() left without its key (see there) gets it
+    back from where the unit lives, rather than being taken for files."""
+    key = row["key"]
+    if key is None and syncunits.kind_of(row["unit"]) in syncunits._KEYED:
+        try:
+            u = syncunits.locate(row["unit"])
+            if u.key is not None:
+                return syncunits.unit(row["unit"], row["place"] or u.where, u.key)
+        except KeyError:
+            pass
+    return syncunits.unit(row["unit"], row["place"], key)
 
 
 def _write(conn, uid, kind, place, op, hsh, files, vv, deleted, install, added=None, key=None):
@@ -403,9 +413,20 @@ def adopt(uid, hsh, vv, files=None, deleted=False, by=None, place=None):
         row = _row(conn, uid)
         kind = syncunits.kind_of(uid)
         merged = merge(row["vv"] if row else {}, vv)
+        # A UNIT FIRST HEARD OF FROM A PARTNER has no row here to say its key: a config unit
+        # (a setting, a place, a Review later flag) would be kept as a file-made unit at the
+        # config file's path -- which refresh() then rebuilt as one, found no files in, and
+        # recorded as DELETED, handing a deletion on to the next partner (a0.7.1, found by
+        # tests/test_later_receive.py's three installs).  Its key is where it lives here.
+        key = (row or {}).get("key")
+        if key is None:
+            try:
+                key = syncunits.locate(uid).key
+            except KeyError:
+                key = None
         return _write(conn, uid, kind, place or (row or {}).get("place"), "adopt",
                       None if deleted else hsh, None if deleted else files, merged, deleted,
-                      by or "?", key=(row or {}).get("key"))
+                      by or "?", key=key)
 
 
 def chosen(uid, other_vv):

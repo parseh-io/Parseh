@@ -1,5 +1,6 @@
 ## [a0.7.1] - unreleased
 ### Added
+- Review later takes words and sentences sent from other apps: from Android's share sheet, or a file imported on the Review later page.
 
 ## [a0.7.0] - 2026-11-25
 ### Added

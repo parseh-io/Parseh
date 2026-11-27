@@ -154,6 +154,12 @@ const ACTIONS = {
   open: path => dev.page.goto(path.startsWith('http') ? path : dev.base + path),
   door: () => door ? closeDoor() : openDoor(),
   reload: () => dev.page.reload(),
+  // Share into Parseh…: a file chosen on the panel (its bytes as base64), or the sample
+  share: async a => {
+    const bytes = a && a.data ? Uint8Array.from(atob(a.data), c => c.charCodeAt(0))
+                              : await Deno.readFile(ROOT + '/tests/fixtures/later-exchange/sample.parseh-later.json');
+    return (await dev.share(bytes, (a && a.name) || 'sample.parseh-later.json')).toast;
+  },
 };
 const panelHtml = await Deno.readTextFile(ROOT + '/tests/app_panel.html');
 const panelPort = freePort();

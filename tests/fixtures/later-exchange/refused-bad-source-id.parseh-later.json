@@ -1,0 +1,62 @@
+{
+ "format": "parseh-later",
+ "version": 1,
+ "source": {
+  "id": "Example Reader",
+  "name": "Example Reader",
+  "link": "https://example.org/reader"
+ },
+ "entries": [
+  {
+   "key": "word-118",
+   "lang": "fa",
+   "glossLang": "en",
+   "text": "لبخند زدن",
+   "tr": "labxand zadan",
+   "en": "to smile",
+   "voc": "زدن zadan · pres. زن zan · past زد zad · لبخند labxand ‘to smile’",
+   "sentence": "وقتی دیدمش لبخند زد.",
+   "sentenceEn": "When I saw her, she smiled.",
+   "group": "Tuesday's conversation",
+   "link": "exreader://item/118"
+  },
+  {
+   "key": "word-119",
+   "lang": "fa",
+   "glossLang": "en",
+   "text": "کتاب‌فروشی",
+   "tr": "ketâb-foruši",
+   "en": "bookshop",
+   "group": "Tuesday's conversation",
+   "link": "https://example.org/reader/item/119"
+  },
+  {
+   "lang": "fa",
+   "glossLang": "en",
+   "text": "دیروز به بازار رفتیم.",
+   "en": "Yesterday we went to the market.",
+   "sentence": "دیروز به بازار رفتیم.",
+   "sentenceEn": "Yesterday we went to the market."
+  },
+  {
+   "key": "it-7",
+   "lang": "it",
+   "glossLang": "en",
+   "text": "in bocca al lupo",
+   "en": "good luck (into the wolf's mouth)",
+   "sentence": "Domani hai l'esame? In bocca al lupo!",
+   "sentenceEn": "You have the exam tomorrow? Good luck!",
+   "group": "Italian idioms",
+   "link": "javascript:alert(1)",
+   "x-example-extra": {
+    "ignored": true
+   }
+  },
+  {
+   "lang": "it",
+   "text": "la biblioteca",
+   "en": "the library"
+  }
+ ],
+ "x-example-note": "unknown fields are ignored"
+}

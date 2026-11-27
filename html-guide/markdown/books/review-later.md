@@ -165,6 +165,35 @@ The page is one column on both layouts, with rows a finger high under the
 mobile one, and it opens on a phone when the computer is away: it shows what
 the phone has.
 
+## From other apps
+
+Other apps can send words and sentences to your Review later list: a word with its
+meaning from a dictionary, a sentence from a conversation app, with its translation.
+They arrive as a **Review later file**, a small file whose name ends in
+`.parseh-later.json`.
+
+- **On an Android device.** With the Parseh app, choose **Parseh** in the other app's
+  **Share** menu. The entries are added at once, a short message says how many, and
+  you stay in the app you were in. If Parseh was not open, they are added when it next
+  opens.
+- **On a computer.** Open the Review later page from the hub and press **Import…**,
+  beside **Test myself** and **Copy the list**, and choose one or more files; or drop
+  the files on the list. The page says, for each file, how many were added, or why it
+  could not be read. This is also how a file you saved on a phone reaches the computer.
+
+What another app sent is listed under **that app's name**, with *from another app*
+under it. Each entry shows its text, its reading and meaning, the sentence it comes
+from with the sentence's translation under it (a tap on the gloss opens them), where it
+was in the other app (a conversation, a list), and how long ago it arrived. It has no
+**▶**, since it is not in one of your books or videos; where the app gave a link,
+**Open in** and the app's name opens the entry there.
+
+**Test myself**, **Copy the list** and **✕** work on these entries as on the others,
+and they follow you to your other devices the same way. Sending the same entry again
+does not make a second one; if you removed it, it comes back. A file that cannot be
+read is refused whole, and nothing of it is added; on the Android app the Review later
+page says so until you press **Dismiss**.
+
 ## Where the flags are kept
 
 **They are yours, not the book's.** A flag is kept by the computer Parseh runs

@@ -391,7 +391,7 @@ class Refusals(Scratch):
         self.refused([{"op": "add"}], "a flag is an object")
         v = video(1)
         self.refused([add(dict(v, ref="../x"))], "a video's id")
-        self.refused([add(dict(v, ref=BOOK))], "neither")
+        self.refused([add(dict(v, ref=BOOK))], "none of them")
 
     def test_a_removal_that_cannot_be_one(self):
         self.refused([{"op": "remove"}], "not a flag's id")

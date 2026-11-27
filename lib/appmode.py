@@ -15,6 +15,10 @@ it.  Unset, everything is exactly as in a0.7.0.
     PARSEH_APP_NAME    the device's name as the person knows it (Android's
                        device name, else its model), optionally: what sync
                        calls this device (lib/syncid.py default_name)
+    PARSEH_APP_INBOX   an absolute path of a folder the app owns (outside
+                       Parseh's tree), optionally: where Android's share sheet
+                       leaves Review later exchange files (lib/later.py
+                       take_inbox, docs/later-exchange.md).  Unset: no inbox
 
 Nothing else in Parseh reads these variables: every module asks here.
 
@@ -50,6 +54,7 @@ def reload(environ=None):
                   key=env.get("PARSEH_APP_KEY") or "",
                   device=(env.get("PARSEH_APP_DEVICE") or "").strip(),
                   name=" ".join((env.get("PARSEH_APP_NAME") or "").split()),
+                  inbox=(env.get("PARSEH_APP_INBOX") or "").strip(),
                   port=int(port) if port.isdigit() else None)
     return on()
 
@@ -85,6 +90,14 @@ def name():
         return n
     p = platform()
     return {"android": "Android device", "ios": "iPhone or iPad"}.get(p, (p[:1].upper() + p[1:]) + " device")
+
+
+def inbox():
+    """PARSEH_APP_INBOX: the folder the app's share receiver writes into, as an
+    absolute path -- or "" (unset, relative, or the mode off: never an inbox
+    outside the app mode)."""
+    p = _STATE.get("inbox") or "" if on() else ""
+    return os.path.normpath(p) if p and os.path.isabs(p) else ""
 
 
 def port():
