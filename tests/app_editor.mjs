@@ -4,7 +4,7 @@
      deno run --allow-all tests/app_editor.mjs            (CHROME_BIN, PARSEH_PYTHON as for every launcher suite)
      ED_SHOTS=<dir> deno run --allow-all tests/app_editor.mjs   also photographs the built screens in the five forms
                                                                 (and each layout), with an index.html contact sheet
-     ED_ONLY=forms,trip,draft,back,note,fixb,broken       runs only those parts
+     ED_ONLY=forms,trip,draft,back,note,fixb,review,broken   runs only those parts
 
    Through the launcher's harness (tests/applaunch.mjs): the device in a seeded tree, the device's limits on, headless,
    BY TOUCH (CDP taps, touch scrolls); the keyboard by a shrunken viewport.  A real studio document
@@ -82,6 +82,7 @@ async function dropDrafts() {
 async function newDoc(md) {
   const r = await send('POST', '/studio/api/docs', {markdown: md});
   const j = r.json || {};
+  if (!(j.meta || j).id) throw Error('the document was not made: ' + r.status + ' ' + JSON.stringify(j).slice(0, 200));
   return (j.meta || j).id;
 }
 
@@ -682,6 +683,151 @@ async function fixB() {
   await dropDrafts();
 }
 
+/* ======================= 7. the independent review's lane H (F1, F2, F3, F5; the owner's decision 8) ======================= */
+// where a run of the source's text is drawn: a copy of the field with the field's own computed style (direction,
+// unicode-bidi, alignment, font, width), the run's box measured in it -- a textarea gives no box for a run of its text
+const runAt = needle => p.evaluate(n => {
+  const s = document.querySelector('#src'), cs = getComputedStyle(s);
+  const m = document.createElement('div');
+  for (const k of ['direction', 'unicodeBidi', 'textAlign', 'font', 'lineHeight', 'paddingLeft', 'paddingRight', 'letterSpacing'])
+    m.style[k] = cs[k];
+  Object.assign(m.style, {position: 'absolute', left: '0', top: '0', visibility: 'hidden', whiteSpace: 'pre-wrap',
+    width: s.clientWidth + 'px', boxSizing: 'border-box', overflowWrap: 'break-word'});
+  m.textContent = s.value; document.body.appendChild(m);
+  const i = s.value.indexOf(n), r = document.createRange();
+  r.setStart(m.firstChild, i); r.setEnd(m.firstChild, i + n.length);
+  const b = r.getBoundingClientRect(), w = m.getBoundingClientRect().width; m.remove();
+  return {left: Math.round(b.left), right: Math.round(w - b.right), bidi: cs.unicodeBidi, dir: s.dir};
+}, needle);
+function contrastIn() {
+  const rgb = t => t.match(/[\d.]+/g).map(Number);
+  const lum = c => { const a = c.slice(0, 3).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+    return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2]; };
+  const bgOf = e => { for (let n = e; n; n = n.parentElement) { const c = rgb(getComputedStyle(n).backgroundColor); if (c.length < 4 || c[3] > 0.5) return c; } return [255, 255, 255]; };
+  const cr = e => { const a = lum(rgb(getComputedStyle(e).color)), b = lum(bgOf(e)); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); };
+  const out = {theme: document.body.dataset.theme || 'light', page: lum(rgb(getComputedStyle(document.body).backgroundColor)),
+               field: lum(bgOf(document.querySelector('#src')))};
+  for (const [k, sel] of [['text', '#src'], ['title', '#ae-title'], ['word', '.dk-keybar:not([hidden]) .dk-key-word'],
+                          ['glyph', '.dk-keybar:not([hidden]) .dk-key-glyph'], ['key', '.dk-keybar:not([hidden]) .dk-btn']]) {
+    const e = [...document.querySelectorAll(sel)].find(x => x.getClientRects().length);
+    out[k] = e ? +cr(e).toFixed(2) : null;
+  }
+  out.keyBg = lum(bgOf(document.querySelector('.dk-keybar') || document.body));
+  return out;
+}
+async function reviewH() {
+  console.log('\nthe review, lane H: each line its own way, the theme, words under the glyphs, "Preview"');
+  await dev.turn('phone'); await sleep(200);
+  await dropDrafts();
+  const faMd = '---\ntitle: سلام، از نو\nlang: fa\n---\n\n# سلام و احوالپرسی\n\n[سلام! حال شما چطور است؟]{tl}\n\nیک.\n\nدو.\n\n' +
+               ':::exercise single-choice\nprompt: What does [ممنون]{tl} mean?\n- [x] thank you\n- [ ] hello\n:::\n';
+  const fa = await newDoc(faMd);
+  await p.evaluate(id => { try { localStorage.removeItem('parseh_editor_dir:' + id); } catch (e) {} }, fa);
+  // F1: a Persian document's markup lines read left to right from the left, its Persian lines from the right
+  for (const f of ['phone', 'tablet-sideways']) {
+    await dev.turn(f); await sleep(300);
+    await openEditor(fa);
+    const t = await runAt('title:'), x = await runAt(':::exercise single-choice'), h = await runAt('# سلام');
+    check(`${f}: F1 — each line its own way: "title:" and ":::exercise" start at the left, the Persian heading at the right`,
+      t.bidi === 'plaintext' && t.left <= 20 && x.left <= 20 && h.right <= 20 && h.left > 40, JSON.stringify({t, x, h}));
+  }
+  await dev.turn('phone'); await sleep(300);
+  await openEditor(fa);
+  // the override stays: ⋯ → Direction of the lines → every line right to left; back to each line its own way
+  await viaMore('ae-m-dir');
+  await waitFor(() => document.querySelector('.ae-dirsheet.dk-in'));
+  await measure('F1: the direction sheet');
+  const pressed = await p.evaluate(() => document.querySelector('.ae-dirsheet.dk-in [data-dir=own]').getAttribute('aria-pressed'));
+  await tap('.ae-dirsheet.dk-in [data-dir=rtl]'); await sleep(300);
+  const all = await runAt('title:');
+  await openEditor(fa);
+  const kept = await runAt('title:');
+  check('F1: ⋯ Direction of the lines → Every line right to left turns the whole text (the override), kept for the document',
+    pressed === 'true' && all.bidi !== 'plaintext' && all.dir === 'rtl' && all.left > 40 && kept.bidi !== 'plaintext', JSON.stringify({pressed, all, kept}));
+  await viaMore('ae-m-dir'); await waitFor(() => document.querySelector('.ae-dirsheet.dk-in'));
+  await tap('.ae-dirsheet.dk-in [data-dir=own]'); await sleep(300);
+  await openEditor(fa);
+  const own = await runAt('title:');
+  check('F1: … and Each line its own way brings the lines back, kept', own.bidi === 'plaintext' && own.left <= 20, JSON.stringify(own));
+
+  // F3: the insert row's words under its glyphs, 48 px, the row on the screen, in a Persian and an English document
+  for (const [id, f, last, word] of [[fa, 'phone', 'zwnj', 'ZWNJ'], [DOC, 'phone', 'zwnj', 'ZWNJ'], [DOC, 'phone-sideways', 'zwnj', 'ZWNJ']]) {
+    await dev.turn(f); await sleep(300);
+    await openEditor(id);
+    await caretAt(0); await dev.keyboard(true); await sleep(600);
+    const row = await p.evaluate(() => {
+      const bar = [...document.querySelectorAll('.dk-keybar')].find(x => !x.hidden);
+      return [...bar.querySelectorAll('.dk-keybar-row:not([hidden]) .dk-btn, [data-dk=more]')].map(b => {
+        const r = b.getBoundingClientRect(), w = b.querySelector('.dk-key-word'), g = b.querySelector('.dk-key-glyph');
+        const wr = w && w.getBoundingClientRect(), gr = g && g.getBoundingClientRect();
+        return {key: b.getAttribute('data-dk-key') || b.getAttribute('data-dk'), word: w ? w.textContent : '', name: b.getAttribute('aria-label'),
+                under: !!(wr && gr && wr.top >= gr.bottom - 1), w: r.width, h: r.height, in: r.left >= 0 && r.right <= innerWidth + 0.5,
+                fits: !!(wr && wr.left >= r.left && wr.right <= r.right + 0.5)};
+      });
+    });
+    const words = row.map(r => r.word).join(' · ');
+    check(`${f}${id === fa ? ' (Persian)' : ' (English)'}: F3 — the row says ${words}, each word under its glyph and in its 48 px button, all on the screen`,
+      words === 'Undo · Translit · Colour · Note · ' + word + ' · More' &&
+      row.every(r => r.under && r.fits && r.in && r.w >= 47.5 && r.h >= 47.5 && r.name.indexOf(r.word) === 0), JSON.stringify(row));
+    await p.evaluate(() => document.activeElement && document.activeElement.blur());
+    await dev.keyboard(false); await sleep(300);
+  }
+  // the English document: « » is its own word (the sample's prose is English but its target Persian: ZWNJ there)
+  const en = await newDoc('---\ntitle: Quotes\nlang: en\ntarget: it\n---\n\n# Quotes\n\nOne line.\n\nTwo.\n\nThree.\n\nFour.\n\nFive.\n');
+  await dev.turn('phone'); await sleep(300);
+  await openEditor(en);
+  await caretAt(-1); await dev.keyboard(true); await sleep(600);
+  const g = await p.evaluate(() => { const b = document.querySelector('.dk-keybar:not([hidden]) [data-dk-key=guill]'); return b ? b.querySelector('.dk-key-word').textContent : ''; });
+  check('F3: outside a Persian document the « » button says Quotes', g === 'Quotes', g);
+  await p.evaluate(() => document.activeElement && document.activeElement.blur());
+  await dev.keyboard(false); await sleep(300);
+
+  // F2: the editor takes the theme: the page, the field and the insert row dark (sepia), the words at 4.5:1 or more
+  for (const theme of ['dark', 'sepia', 'light']) {
+    await p.evaluate(t => { try { localStorage.setItem('parseh_theme', t); } catch (e) {} }, theme);
+    await openEditor(DOC);
+    await caretAt(-1); await dev.keyboard(true); await sleep(600);
+    const c = await p.evaluate(contrastIn);
+    const dark = theme === 'dark';
+    check(`F2 — ${theme}: the page, the field and the insert row take the theme; text ${c.text}, title ${c.title}, row ${c.glyph}/${c.word} : 1`,
+      c.theme === theme && (dark ? c.page < 0.05 && c.field < 0.05 && c.keyBg < 0.05 : c.field > 0.6 && c.keyBg > 0.6) &&
+      [c.text, c.title, c.word, c.glyph].every(v => v >= 4.5), JSON.stringify(c));
+    if (theme === 'dark') await shot('review-F2-dark', 'F2: the editor in the dark');
+    await p.evaluate(() => document.activeElement && document.activeElement.blur());
+    await dev.keyboard(false); await sleep(300);
+    if (theme !== 'light') {
+      await tap('#ae-more'); await waitFor(() => document.querySelector('.ae-moresheet.dk-in'));
+      const sh = await p.evaluate(() => { const rgb = t => t.match(/[\d.]+/g).map(Number);
+        const b = rgb(getComputedStyle(document.querySelector('.ae-moresheet.dk-in')).backgroundColor);
+        return (0.2126 * b[0] + 0.7152 * b[1] + 0.0722 * b[2]) / 255; });
+      check(`F2 — ${theme}: the ⋯ sheet too (${sh.toFixed(2)})`, theme === 'dark' ? sh < 0.2 : sh > 0.8 && sh < 0.99, String(sh));
+      await dev.back(); await sleep(300);
+    }
+  }
+  await p.evaluate(() => { try { localStorage.removeItem('parseh_theme'); } catch (e) {} });
+
+  // F5: "Preview", no clock while it is the text; the time of the text it shows only when it is stale
+  await dev.turn('tablet-sideways'); await sleep(300);
+  await openEditor(DOC);
+  const head = await p.evaluate(() => ({name: document.querySelector('.preview-head .ae-pv-name').textContent,
+    status: document.querySelector('#pv-status').textContent, shown: !!document.querySelector('.preview-head').getClientRects().length}));
+  check('F5: the preview\'s head says "Preview" and no time while the preview is the text', head.shown && head.name === 'Preview' && head.status === '', JSON.stringify(head));
+  const failing = route => route.fulfill({status: 500, contentType: 'application/json', body: '{"ok":false,"error":"no answer"}'});
+  await p.route('**/api/preview', failing);
+  await caretAt(-1); await p.keyboard.insertText(' STALE');
+  const stale = await waitFor(() => /shows the text of \d\d:\d\d/.test(document.querySelector('#pv-status').textContent)
+    && document.querySelector('#pv-status').textContent, null, 6000, 'the stale time').catch(() => p.evaluate(() => document.querySelector('#pv-status').textContent));
+  check('F5: a preview that could not follow the text says the time of the text it shows', /shows the text of \d\d:\d\d/.test(stale), stale);
+  await shot('review-F5-stale', 'F5: the preview stale, its time');
+  await p.unroute('**/api/preview', failing);
+  await p.keyboard.insertText('!');
+  const fresh = await waitFor(() => document.querySelector('#pv-status').textContent === '' && /STALE!/.test(document.querySelector('#sheet').textContent), null, 8000, 'fresh again').catch(() => false);
+  check('F5: … and drawn again, the time goes', !!fresh);
+  await p.evaluate(() => { const s = document.querySelector('#src'); s.value = __appEdit.saved(); s.dispatchEvent(new Event('input')); });
+  await dev.turn('phone'); await sleep(300);
+  await dropDrafts();
+}
+
 /* ======================= 6. the suite's own check: broken code must fail ======================= */
 async function broken() {
   console.log('\nbroken code is caught');
@@ -699,6 +845,10 @@ async function broken() {
      async () => { await caretAt(-1); await p.keyboard.insertText('\nlost?'); await sleep(1500);
        const d = ((await get('/__drafts/' + encodeURIComponent('editor:/studio/doc/' + DOC))).json || {}).draft;
        return !!d && /lost\?/.test(d.value.text); }],
+    // the review's F1: the field one direction for all its lines again (the scrambled `title:` of the review)
+    ['each line not its own way (F1)', u => /appedit\.css/.test(u), t => t.replace('body.ae #src[data-lines=own]{unicode-bidi:plaintext;text-align:start}', ''),
+     async () => { const fa = await newDoc('---\ntitle: سلام، شکسته\nlang: fa\n---\n\n# سلام\n\nیک.\n\nدو.\n\nسه.\n\nچهار.\n'); await openEditor(fa);
+       return (await runAt('title:')).left <= 20; }],
   ];
   for (const [name, match, mangle, probe] of cases) {
     await dropDrafts();
@@ -726,6 +876,7 @@ try {
   if (want('back')) await backOrder();
   if (want('note')) await note();
   if (want('fixb')) await fixB();
+  if (want('review')) await reviewH();
   if (want('broken')) await broken();
   check('no page error', !flags.stack, flags.stack || '');
 } catch (e) {
