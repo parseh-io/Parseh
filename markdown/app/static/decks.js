@@ -2393,7 +2393,8 @@ function initStudy() {
       b.setAttribute("aria-label", `${cap(r)}${ivl ? ": comes back in " + ivl : ""} (key ${i + 1})`);
       b.disabled = false;
     });
-    if (stage.getBoundingClientRect().top < 0) stage.scrollIntoView({block: "start"});
+    // under the app's sticky bar is not on the screen either (the review's lane C: html scroll-padding-top is its height)
+    if (stage.getBoundingClientRect().top < (parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0)) stage.scrollIntoView({block: "start"});
     if (kind === "chain") syncChain(card);
     const first = kind === "scored" ? btnCheck : kind === "flashcard" ? btnShow
       : kind === "chain" ? (chain.card ? btnShow : btnCheck) : btnEdit;
@@ -2780,7 +2781,8 @@ function initCram() {
     $("#cram-skip").hidden = kind === "invalid";
     // as studying does: a long exercise, or the end's lists, may have left
     // the page scrolled past where the next one starts
-    if (stage.getBoundingClientRect().top < 0) stage.scrollIntoView({block: "start"});
+    // under the app's sticky bar is not on the screen either (the review's lane C: html scroll-padding-top is its height)
+    if (stage.getBoundingClientRect().top < (parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0)) stage.scrollIntoView({block: "start"});
     if (kind === "flashcard") playSide("front");
     $("#cram-next").textContent = index === order.length - 1 ? "Finish" : "Next exercise";
   }

@@ -142,7 +142,7 @@ w.close(); print('1')`, Pt);
     await sleep(400);
   }
   async function openGroup() {
-    await tap('.pg-gear');
+    await tap('[data-parseh-gear]');            // the app bar's ⚙ (the review's lane C), which presses the gear
     await sleep(500);
     const idx = page.locator('[data-pg-index=ondevice]').filter({visible: true});
     if (await idx.count()) await idx.first().tap();

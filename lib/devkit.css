@@ -482,6 +482,8 @@ html[data-form=short] .dk-bar .dk-bar-title,.dk-bar.dk-bar-hassub .dk-bar-title{
 .dk-bar-overlist{display:flex;flex-direction:column;gap:var(--dk-gap)}
 .dk-bar-overlist .dk-btn{justify-content:flex-start;width:100%}
 @media (hover:hover){.dk-bar .dk-btn:not(.dk-primary):hover{background:color-mix(in srgb,var(--dk-ink) 8%,transparent)}}
+/* what is scrolled into view stops under a bar of its own (an anchor, a study card), not behind it */
+html.dk-bar-sticky{scroll-padding-top:var(--dk-bar-h,56px)}
 /* the bar holds its own five places only: what another layer appends to "the page's header" (a "?", a guide link,
    an offline chip) is not drawn in it */
 .dk-bar > :not([data-dkit]){display:none!important}
