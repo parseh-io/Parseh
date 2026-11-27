@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 # contact sheet: tools/sheet.py out.png w cols files...
 import sys
 from PIL import Image, ImageDraw

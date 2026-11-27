@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { device, FORMS, settle, measure, shot, SHOTS, sleep } from './common.mjs';
 const arg = (n, d) => { const i = Deno.args.indexOf(n); return i >= 0 ? Deno.args[i + 1] : d; };
 const ONLY = (arg('--only', '') || '').split(',').filter(Boolean);

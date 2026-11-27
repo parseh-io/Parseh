@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // scenes: interactions on many surfaces, in the given forms; shots into ux-review/scenes/
 import { device, settle, measure, shot, tap, tapText, sleep, SHOTS } from './common.mjs';
 const arg = (n, d) => { const i = Deno.args.indexOf(n); return i >= 0 ? Deno.args[i + 1] : d; };

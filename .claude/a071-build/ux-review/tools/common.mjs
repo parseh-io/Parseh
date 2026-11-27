@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // UX review helpers (a0.7.1 ux review). Not part of Parseh.
 export const WT = Deno.env.get('PARSEH_WT') || '/run/media/bruno/Data/allCoding/HelperSoftware/Parseh/.claude/worktrees/a071-ux';
 const L = await import(WT + '/tests/applaunch.mjs');

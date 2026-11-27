@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // the review's run: the seeded device, a partner holding a book and two videos the device has not, paired, synced
 import { device, RUN, sh, pyRun, sleep } from './common.mjs';
 try { Deno.statSync(RUN + '/device/seeded.json'); console.log('run exists'); } catch (_) {}

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // probe: open one address in a form, optionally run steps, shoot, print measure + text
 import { device, settle, measure, shot, tap, tapText, sleep, SHOTS } from './common.mjs';
 const [form, path, name, ...steps] = Deno.args;
