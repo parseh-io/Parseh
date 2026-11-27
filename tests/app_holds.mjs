@@ -329,7 +329,9 @@ print(json.dumps(re.sub(r'[^a-z0-9]+','-',n.lower()).strip('-')[:60]))`, D);
     const d2 = await page.evaluate(() => ({cards: document.querySelectorAll('.m-shelf .m-book[data-video]').length,
       chancards: document.querySelectorAll('.m-chancard').length, heads: [...document.querySelectorAll('.m-chead')].map(h => h.textContent.replace(/\s+/g, ' ').trim()),
       links: [...document.querySelectorAll('.m-chead a')].map(a => a.getAttribute('href')), text: document.body.innerText}));
-    assert(d2.cards >= 1 && d2.chancards === 0 && d2.links.length >= 1 && d2.links.every(h => /^\/m\/videos\/[^/]+\/$/.test(h)) && !/Unknown channel/.test(d2.text),
+    // (here the device's own videos name no channel, so they stand under no heading of their own: the headings are
+    // tests/test_app_shelves_review.py's and the after shots')
+    assert(d2.cards >= 1 && d2.chancards === 0 && d2.links.every(h => /^\/m\/videos\/[^/]+\/$/.test(h)) && !/Unknown channel/.test(d2.text),
            'D2: /m/videos/ shows the videos under their channel\'s heading (a link to its page), no channel cards, no "Unknown channel": ' + JSON.stringify(d2.heads));
     await shot('videos-by-channel');
     eq(await cards('/m/videos/' + seeded + '/'), [VID], 'the seeded channel\'s page: only its own channel\'s video, not "Another channel far away"\'s');
