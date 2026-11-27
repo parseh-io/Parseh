@@ -1522,7 +1522,8 @@ def channel_page(slug):
     # only the phone's own back gesture: the tagline carries the crumb the
     # browser's channel page has always carried.
     tagline = ('Every video of this channel. '
-               '<a href="/m/videos/">&lsaquo; all channels</a>')
+               # on a device the shelf is the videos themselves (review lane F1, decision 3)
+               '<a href="/m/videos/">&lsaquo; %s</a>' % ("all videos" if _app() else "all channels"))
     return _videos_frame(name, tagline, "\n".join(out), name,
                          "/youtube/c/%s/" % slug,
                          elsewhere=('This page belongs to the mobile interface, and the browser '
