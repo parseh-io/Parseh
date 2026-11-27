@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // review lane F1: the after shots, one device for all of them (copied from the review's tools; not part of Parseh)
 const T = '/run/media/bruno/Data/allCoding/HelperSoftware/Parseh/.claude/worktrees/a071-ux/.claude/a071-build/ux-review/tools/common.mjs';
 const { device, settle, measure, shot, tap, tapText, sleep } = await import(T);
