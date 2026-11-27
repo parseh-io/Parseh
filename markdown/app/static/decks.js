@@ -261,8 +261,14 @@ function studyCounts(study, current) {
                  String(s[k] || 0));
     n.title = words;
     n.setAttribute("aria-hidden", "true");
+    // review lane F1 (finding A3): on a device the numbers say what they count, "5 new · 0 learning · 0 due"
+    // (the same words as the deck page); a computer keeps its three numbers.  The words are drawn, not spoken:
+    // the line above (dk-sr) is what TalkBack reads, and on a phone sideways the study bar keeps the numbers
+    // only (app.css, .dk-w).
+    if (appWords()) n.appendChild(el("span", "dk-w", " " + (k === "review" ? "due" : words)));
     box.appendChild(n);
   });
+  if (appWords()) box.classList.add("dk-worded");
   return box;
 }
 
