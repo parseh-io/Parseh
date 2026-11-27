@@ -456,7 +456,7 @@ async function words(broken = '') {
     list.names[0] === 'Your computers' && list.names[1] === 'Work sent to a computer' &&
     !list.names.includes('Devices') && !list.names.includes('Jobs'), JSON.stringify(list.names));
   check('H2: About\'s line says where Parseh runs, not "the app launcher"',
-    /in a test window on a computer/.test(list.about) && !/launcher/.test(list.about), list.about);
+    /· in a test window$/.test(list.about) && !/launcher/.test(list.about), list.about);
   await shot('settings');
   await openSection('holds');
   const held = await dev.page.evaluate(() => document.querySelector('#as-holds .as-body').textContent);
@@ -478,8 +478,8 @@ async function words(broken = '') {
   await shot('settings-jobs');
   await openSection('about');
   const ab = await dev.page.evaluate(() => document.querySelector('#as-about .as-body').textContent);
-  check('H2: About says "In a test window on a computer, standing in for the Android app"',
-    /In a test window on a computer, standing in for the Android app/.test(ab) && !/\blauncher\b/.test(ab), ab.replace(/\s+/g, ' ').slice(0, 200));
+  check('H2: About says "In a test window that stands in for the Android app (the launcher)", never "the app launcher" bare',
+    /In a test window that stands in for the Android app \(the launcher\)/.test(ab) && !/the app launcher/.test(ab), ab.replace(/\s+/g, ' ').slice(0, 200));
   await shot('settings-about');
   // H3: Reading help, this device's languages first, each folded to one row
   await openSection('reading');
