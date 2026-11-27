@@ -43,9 +43,9 @@ html[data-app] body[data-page=deck] main.dk-container{flex:1 1 auto;min-height:0
 .ad-row[hidden]{display:none}
 .ad-row.ad-now{border-color:var(--accent,#be3455);box-shadow:inset 4px 0 0 var(--accent,#be3455)}
 .ad-rowmain{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
-.ad-kick{font-size:13px;color:var(--dk-dim);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ad-kick{font-size:13px;color:var(--graytx,var(--dk-dim));display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .ad-exc{font-size:16px;white-space:normal;overflow-wrap:anywhere;unicode-bidi:plaintext}
-.ad-meta{font-size:13px;color:var(--dk-dim);white-space:normal;overflow-wrap:anywhere}
+.ad-meta{font-size:13px;color:var(--graytx,var(--dk-dim));white-space:normal;overflow-wrap:anywhere}
 .ad-empty{color:var(--dk-dim)}
 /* + Exercise: low at the right of the list, 56 px, hidden in the select mode */
 .ad-fab{position:sticky;bottom:calc(16px + var(--dk-safe-b,0px));display:flex;margin:16px 0 0 auto;min-height:56px;padding:0 22px;
