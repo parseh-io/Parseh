@@ -300,6 +300,12 @@ w.close(); print('1')`, Pt);
   assert(order.length >= 2, 'the books open, each with its size and state: ' + order.join(' | '));
   await shot('settings-holds');
 
+  console.log('\n== the hub\'s Studio door (review lane F1, section I)');
+  await dev.open('/');
+  await sleep(800);
+  assert(/Documents you read and write/.test(await page.evaluate(() => [...document.querySelectorAll('.m-door[href="/studio/"] .m-dwhat')].map(e => e.textContent).join('|'))),
+         'the hub\'s Studio door says "Documents you read and write"');
+
   console.log('\n== the floating + Add is not drawn on an add page');
   await dev.open('/m/videos/add/');
   await sleep(1500);
@@ -319,7 +325,18 @@ print(json.dumps(re.sub(r'[^a-z0-9]+','-',n.lower()).strip('-')[:60]))`, D);
     const cards = async url => { await dev.open(url); await until(() => page.evaluate(() => document.querySelectorAll('.app-else').length), 8000);
       await sleep(600); return await page.evaluate(() => [...document.querySelectorAll('.app-else')].map(c => c.getAttribute('data-owner')).sort()); };
     eq(await cards('/m/videos/'), [VID, OTHER].sort(), '/m/videos/: every video on the partner is shown');
+    // review lane F1 (D2, decision 3): the shelf shows the videos themselves under their channel's heading
+    const d2 = await page.evaluate(() => ({cards: document.querySelectorAll('.m-shelf .m-book[data-video]').length,
+      chancards: document.querySelectorAll('.m-chancard').length, heads: [...document.querySelectorAll('.m-chead')].map(h => h.textContent.replace(/\s+/g, ' ').trim()),
+      links: [...document.querySelectorAll('.m-chead a')].map(a => a.getAttribute('href')), text: document.body.innerText}));
+    // (here the device's own videos name no channel, so they stand under no heading of their own: the headings are
+    // tests/test_app_shelves_review.py's and the after shots')
+    assert(d2.cards >= 1 && d2.chancards === 0 && d2.links.every(h => /^\/m\/videos\/[^/]+\/$/.test(h)) && !/Unknown channel/.test(d2.text),
+           'D2: /m/videos/ shows the videos under their channel\'s heading (a link to its page), no channel cards, no "Unknown channel": ' + JSON.stringify(d2.heads));
+    await shot('videos-by-channel');
     eq(await cards('/m/videos/' + seeded + '/'), [VID], 'the seeded channel\'s page: only its own channel\'s video, not "Another channel far away"\'s');
+    const crumb = await page.evaluate(() => { const a = document.querySelector('.m-tagline a'); return a && {c: getComputedStyle(a).color, h: a.getBoundingClientRect().height}; });
+    assert(crumb && crumb.c !== 'rgb(0, 0, 238)' && crumb.h >= 47.5, 'section I: the channel page\'s "‹ all channels" in the page\'s colours, 48 px: ' + JSON.stringify(crumb));
     await shot('channel-elsewhere');
   }
 
@@ -389,12 +406,82 @@ print(json.dumps(re.sub(r'[^a-z0-9]+','-',n.lower()).strip('-')[:60]))`, D);
     await dev.open('/studio/');
     await until(() => page.evaluate(d => !!document.querySelector(`#cards a.card[data-id="${d}"][data-ah-item]`), newId), 10000);
     await hold(`#cards a.card[data-id="${newId}"]`);
-    await tap('.dk-actionbar:not([hidden]) button:has-text("Remove from this device")');
-    const only = await sheetText();
-    assert(/This is the only copy|Not yet on/.test(only) && !/Frees/.test(only), 'a document no computer has yet is refused (only copy / not yet sent): ' + only.slice(0, 100));
+    // review lane F1 (decision 2): Remove from this device is live only for a thing a computer holds; a document
+    // no computer has yet greys it, and Delete… (to the bin) is the door that applies
+    const only = await page.evaluate(() => { const r = document.querySelector('#ah-sel-remove'), d = document.querySelector('#ah-sel-delete');
+      return {remove: r && r.disabled, del: d && !d.disabled, first: [...document.querySelectorAll('.dk-actionbar')].find(b => !b.hidden).firstElementChild.getAttribute('data-dk')}; });
+    eq(only, {remove: true, del: true, first: 'seldone'}, 'a document no computer has yet: Remove greyed, Delete… live, Done first');
     await shot('studio-only-copy');
-    await dev.back();
-    assert(sh(`find ${D}/library -maxdepth 2 -type d -name '${newId}'`).trim() !== '', 'and it is still here');
+    // the only-copy dialog is still what a thing's own page says (a deck's ⋯ above, Settings' Remove…)
+    const said1 = await page.evaluate(id => fetch('/m/holds/api/can-remove', {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({owners: [document.querySelector(`#cards a.card[data-id="${id}"]`).getAttribute('data-ah-item')]})}).then(r => r.json()), newId);
+    assert(Object.values(said1.answers || {}).every(a => a.ok === false && /only-copy|unsent/.test(a.reason)), 'and can-remove refuses it: ' + JSON.stringify(said1).slice(0, 160));
+    // Delete… : asked, to the bin, put back from Settings
+    await tap('#ah-sel-delete');
+    const ask = await sheetText();
+    assert(/Delete “Only here”\?/.test(ask) && /bin on this device/.test(ask) && /30 days/.test(ask), 'Delete… asks, naming the bin and the 30 days: ' + ask.slice(0, 140));
+    await tap('.dk-dialog.dk-in .dk-primary');
+    const inBin = await until(() => sh(`ls ${D}/library/.trash 2>/dev/null | grep -c -- '--${newId}--' || true`).trim() === '1', 15000);
+    assert(inBin && sh(`find ${D}/library -mindepth 2 -maxdepth 2 -type d -name '${newId}' -not -path '*/.trash/*'`).trim() === '',
+           'the document went to library/.trash/, not erased');
+    await dev.open('/m/settings/holds/');
+    await until(() => page.evaluate(() => !!document.querySelector('[data-putback-doc]')), 15000);
+    const binOrder = await page.evaluate(() => [...document.querySelectorAll('.ah-binhead ~ .as-card h3')].map(h => h.textContent));
+    assert(binOrder[0] === 'Recently deleted books' && binOrder[1] === 'Recently deleted documents', 'Settings: the books\' and the documents\' bins under the heading: ' + binOrder.join(' | '));
+    await shot('settings-doc-bin');
+    await tap('[data-putback-doc]');
+    assert(await until(() => sh(`find ${D}/library -mindepth 2 -maxdepth 2 -type d -name '${newId}' -not -path '*/.trash/*'`).trim() !== '', 10000),
+           'Put back: the document is in the library again');
+
+    console.log('\n== the one select bar on the books\' shelf, Delete… to the bin, Put back (review lane F1, decision 2)');
+    await dev.open('/m/books/');
+    await until(() => page.evaluate(() => !!document.querySelector('.m-shelf [data-ah-del]')), 10000);
+    const UNB = dev.seeded.unbuilt.replace(/^\/books\//, '');          // italian/mini-it, no reader
+    const hasB = rel => { try { Deno.statSync(D + '/root/books/' + rel + '/book.json'); return true; } catch (_) { return false; } };
+    // C5: the card of a book with no reader is a button and opens its sheet
+    await tap(`.m-book[data-unbuilt][data-book="${UNB}"]`);
+    const c5 = await until(() => page.evaluate(() => { const s = document.querySelector('.app-unbuilt-sheet.dk-in'); return s && /built yet/.test(s.textContent) && s.querySelector('#app-unbuilt-remove') ? s.textContent : ''; }), 10000);
+    assert(c5 && /Remove from this device/.test(c5) && /This device does not build a reader/.test(c5),
+           'C5: a book without its reader opens a sheet saying what this device cannot do, with Remove from this device: ' + (c5 || '').slice(0, 200));
+    const canBuild = await page.evaluate(() => !!document.querySelector('#app-build'));
+    assert(canBuild ? /Have .* build it/.test(c5) : /cannot build it either/.test(c5),
+           'C5: Have <partner> build it when the partner can, else the reason it cannot: ' + c5.slice(0, 200));
+    await shot('c5-sheet');
+    if (canBuild) {
+      await tap('#app-build');
+      const send = await until(() => page.evaluate(() => (document.querySelector('.dk-send-sheet.dk-in') || {}).textContent || ''), 10000);
+      assert(/builds its reader/.test(send), 'C5: the send sheet says the partner builds its reader: ' + send.slice(0, 160));
+      await dev.back(); await sleep(400);
+    } else { await dev.back(); await sleep(400); }
+    // the select bar: Done first, Remove, Delete…, nothing filled, all greyed at 0
+    await hold(`.m-book[data-unbuilt][data-book="${UNB}"]`);
+    const sbar = await page.evaluate(() => { const b = [...document.querySelectorAll('.dk-actionbar')].find(x => !x.hidden);
+      return {order: [...b.children].filter(c => c.getClientRects().length).map(c => c.getAttribute('data-dk') || c.className),
+              text: b.textContent, filled: b.querySelectorAll('.dk-primary').length, oneRow: b.getBoundingClientRect().height < 90,
+              fits: b.scrollWidth <= b.clientWidth + 1 && [...b.children].filter(c => c.getClientRects().length).every((c, i, k) => !i ||
+                (c.getBoundingClientRect().left >= k[i - 1].getBoundingClientRect().right - 0.5 && k[i - 1].scrollWidth <= k[i - 1].clientWidth + 1))}; });
+    assert(sbar.order[0] === 'seldone' && /Remove from this device/.test(sbar.text) && /Delete…/.test(sbar.text) && sbar.filled === 0 && sbar.oneRow && sbar.fits,
+           'the books\' select bar: Done first, Remove from this device, Delete…, neither filled, one row: ' + JSON.stringify(sbar));
+    await shot('books-select');
+    eq(await page.evaluate(() => [...document.querySelectorAll('.app-add-fab')].filter(e => e.getBoundingClientRect().height).length), 0,
+       'section I: the floating "+ Add" is not drawn behind the select bar');
+    await tap(`.m-book[data-unbuilt][data-book="${UNB}"]`);    // untick: nothing selected
+    const zero = await page.evaluate(() => [...document.querySelectorAll('.dk-actionbar:not([hidden]) [data-dk=selact]')].map(b => b.disabled));
+    assert(zero.length === 2 && zero.every(Boolean), 'nothing selected: both greyed: ' + JSON.stringify(zero));
+    await tap(`.m-book[data-unbuilt][data-book="${UNB}"]`);
+    await tap('#ah-sel-delete');
+    const askB = await sheetText();
+    assert(/bin on this device/.test(askB), 'Delete… asks: ' + askB.slice(0, 120));
+    await tap('.dk-dialog.dk-in .dk-primary');
+    assert(await until(() => !hasB(UNB), 15000), 'the book left the shelf');
+    assert(sh(`ls ${D}/root/books/.trash`).includes('mini-it-'), 'and is in books/.trash/');
+    await until(() => page.evaluate(() => location.pathname === '/m/books/' && document.readyState === 'complete'), 10000);
+    await dev.open('/m/settings/holds/');
+    await until(() => page.evaluate(() => !!document.querySelector('[data-putback-book]')), 15000);
+    await tap('[data-putback-book]');
+    assert(await until(() => hasB(UNB), 10000), 'Put back: the book is on the shelf again');
+    await dev.open('/m/books/');
+    assert(await until(() => page.evaluate(u => !!document.querySelector(`.m-book[data-book="${u}"]`), UNB), 8000), 'and its card is back');
   }
 
   console.log('\n== the five forms: the shelf card, the recordings sheet');

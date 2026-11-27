@@ -8,7 +8,7 @@
    Through the launcher's harness (tests/applaunch.mjs): the device in a seeded tree, the device's limits on, headless,
    BY TOUCH (CDP taps, a long press, touch scrolls); the keyboard by a shrunken viewport.  What is made, moved, copied,
    deleted and put back is looked for in the deck's own files and API, never taken from the page's word:
-     * the deck page in the five forms: no sideways scroll, every target >= 48 px, rows >= 72 px, + Exercise 56 px;
+     * the deck page in the five forms: no sideways scroll, every target >= 48 px, rows >= 72 px, + Add 56 px on a phone, in the bar on a tablet (review lane F2);
      * the grouped picker, Paste first (decision 7); a vocabulary card typed in, a picture by the chooser, a recording
        by the fake microphone, the preview swapped in on a phone, saved -> in the deck's file with its two files;
      * the keyboard up: the field in view in the big sheet, above the bar, the sheet the window's height;
@@ -161,9 +161,16 @@ async function forms() {
   for (const f of ORDER) {
     await dev.turn(f); await sleep(300);
     await openDeck();
-    const r = await p.evaluate(() => ({rows: [...document.querySelectorAll('#ad-rows > li')].map(li => li.getBoundingClientRect().height),
-      fab: document.querySelector('#ad-add').getBoundingClientRect().height, form: document.documentElement.getAttribute('data-form')}));
-    check(`${f}: rows at least 72 px, + Exercise 56 px`, r.rows.length && r.rows.every(h => h >= 71.5) && r.fab >= 55.5, JSON.stringify(r));
+    const r = await p.evaluate(() => { const a = document.querySelector('#ad-add'); return {rows: [...document.querySelectorAll('#ad-rows > li')].map(li => li.getBoundingClientRect().height),
+      fab: a.getBoundingClientRect().height, text: a.textContent.trim(), name: a.getAttribute('aria-label'), inBar: !!a.closest('.dk-bar'),
+      pos: getComputedStyle(a).position, afterTitle: !!a.closest('.dk-bar-acts'), form: document.documentElement.getAttribute('data-form')}; });
+    check(`${f}: rows at least 72 px`, r.rows.length && r.rows.every(h => h >= 71.5), JSON.stringify(r));
+    // review lane F2 (A6): Add as on the shelves -- floating "+ Add" (56 px) on a phone, "+ Add an exercise" in the bar
+    // beside the deck's name on a tablet, never floating there
+    if (r.form === 'medium' || r.form === 'wide')
+      check(`${f}: "+ Add an exercise" in the bar beside the title, not floating, 48 px`, r.inBar && r.afterTitle && r.text === '+ Add an exercise' && r.pos === 'static' && r.fab >= 47.5, JSON.stringify(r));
+    else
+      check(`${f}: "+ Add" floats low at the right, 56 px, named "Add an exercise"`, !r.inBar && r.text === '+ Add' && r.name === 'Add an exercise' && r.fab >= 55.5, JSON.stringify(r));
     await measure(`${f}: the deck page`);
     await shot(`${f}--01-deck`, 'the deck page');
     await tap('#ad-deckmore'); await waitFor(() => document.querySelector('.ad-decksheet.dk-in'));
@@ -232,7 +239,11 @@ async function makeCard() {
     heads: [...document.querySelectorAll('.exa-group h3')].map(h => h.textContent)}));
   check('decision 7: the picker has Paste first, then five groups in order', pk.first === 'exa-paste' &&
     pk.heads.join('|') === 'Cards|Choose|Put in order|Match|A chain', JSON.stringify(pk));
+  // review lane F1 (A5): the device's names for the three cards
+  const names = await p.evaluate(() => ['vocab', 'opposites', 'jolly'].map(k => document.querySelector(`.exa-tile[data-type="flashcard:${k}"] b`).textContent));
+  check('A5: the picker says Vocabulary card, Opposites card, Two-field card', names.join('|') === 'Vocabulary card|Opposites card|Two-field card', names.join('|'));
   await tap('.exa-tile[data-type="flashcard:vocab"]'); await waitFor(() => document.querySelector('.exa-sheet.dk-in')); await sleep(600);
+  check('A5: the form is headed by the device\'s name', await p.evaluate(() => /Vocabulary card/.test(document.querySelector('.exa-sheet.dk-in .dk-sheet-head').textContent)));
   await typeInto(await field('Word or expression'), 'lantern');
   await typeInto(await field('Meaning'), 'a light in a case');
   await p.evaluate(() => document.activeElement.blur());
@@ -314,13 +325,57 @@ async function drafts() {
   return {draftOk, reloadOk};
 }
 
+/* ======================= review lane F1: the counts in words (A3), the rows' colours in three themes (A2) ======================= */
+function contrastOf(fg, bg) {
+  const lum = c => { const [r, g, b] = c.match(/[\d.]+/g).slice(0, 3).map(Number).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const [a, b] = [lum(fg), lum(bg)].sort((x, y) => y - x);
+  return (a + 0.05) / (b + 0.05);
+}
+async function wordsAndColours() {
+  console.log('\nthe counts in words; the exercise rows in light, dark and sepia');
+  await dev.open('/exercises/'); await settle(p, 1500);
+  await waitFor(() => document.querySelector('.dk-study'), null, 15000, 'the decks');
+  const shelf = await p.evaluate(() => document.querySelector('.dk-study').textContent.replace(/\s+/g, ' ').trim());
+  check('A3: the decks\' shelf says the counts in words', /\d+ new\s*·\s*\d+ learning\s*·\s*\d+ due$/.test(shelf), shelf);
+  await openDeck();
+  const due = await p.evaluate(() => document.querySelector('#ad-due').textContent);
+  check('A3: the deck page says what is to study in words', /^To study now: \d+ new · \d+ learning · \d+ due$|^Nothing to study now$/.test(due), due);
+  for (const t of ['light', 'dark', 'sepia']) {
+    await p.evaluate(t => { localStorage.setItem('parseh_theme', t); }, t);
+    await openDeck();
+    const c = await p.evaluate(() => { const r = document.querySelector('.ad-row'), e = r.querySelector('.ad-exc'), m = r.querySelector('.ad-meta');
+      return {bg: getComputedStyle(r).backgroundColor, fg: getComputedStyle(e).color, dim: getComputedStyle(m).color, theme: document.body.dataset.theme || ''}; });
+    const k = contrastOf(c.fg, c.bg), kd = contrastOf(c.dim, c.bg);
+    check(`A2: ${t}: an exercise row's text on its card at least 4.5 : 1 (${k.toFixed(2)}; its line ${kd.toFixed(2)})`, k >= 4.5 && kd >= 4.5, JSON.stringify(c));
+    if (t === 'dark') await shot('phone--40-deck-dark', 'the deck page in the dark theme');
+  }
+  await p.evaluate(() => localStorage.setItem('parseh_theme', 'light'));
+}
+
 /* ======================= 4. select mode, move, an exercise, a follow-up ======================= */
 async function selecting() {
   console.log('\nselect mode, moving, an exercise');
   await openDeck();
   const n0 = (await itemsOf(DECK)).length;
   await tap('#ad-select');
+  // review lane F1 (A4): Done first, the actions after it in one row, every one greyed at nothing selected, Cram
+  // not filled while nothing is
+  const bar0 = await p.evaluate(() => {
+    const b = [...document.querySelectorAll('.dk-actionbar')].find(x => !x.hidden);
+    const kids = [...b.children].filter(c => !c.hidden && c.getClientRects().length);
+    const acts = [...b.querySelectorAll('[data-dk=selact]')].filter(c => !c.hidden);
+    return {first: kids[0] && kids[0].getAttribute('data-dk'), oneRow: kids.every(c => Math.abs(c.offsetTop + c.offsetHeight / 2 - (kids[0].offsetTop + kids[0].offsetHeight / 2)) < 20),
+            fits: b.scrollWidth <= b.clientWidth + 1 && kids.every((c, i) => !i || (() => { const r = c.getBoundingClientRect(), q = kids[i - 1].getBoundingClientRect();
+              // nothing laid over its neighbour: every child's own words inside its own box
+              return r.left >= q.right - 0.5 && kids[i - 1].scrollWidth <= kids[i - 1].clientWidth + 1; })()), allOff: acts.length > 0 && acts.every(c => c.disabled),
+            cramFilled: !!document.querySelector('#ad-sel-cram.dk-primary'), text: b.textContent};
+  });
+  check('A4: the select bar starts with Done', bar0.first === 'seldone', JSON.stringify(bar0));
+  check('A4: the select bar is one row on a phone, nothing cut', bar0.oneRow && bar0.fits, JSON.stringify(bar0));
+  check('A4: at nothing selected every action is greyed, Cram not filled', bar0.allOff && !bar0.cramFilled, JSON.stringify(bar0));
   await tap('#ad-rows > li:nth-child(1)'); await tap('#ad-rows > li:nth-child(4)');
+  check('A4: something selected: Cram is live and filled', await p.evaluate(() => { const c = document.querySelector('#ad-sel-cram'); return !c.disabled && c.classList.contains('dk-primary'); }));
   await tap('[data-dk=selmore]'); await waitFor(() => document.querySelector('.dk-selmore-sheet.dk-in'));
   await shot('phone--11-selmore', "the select bar's More");
   await tap('#dk-sel-range'); await sleep(300);
@@ -337,7 +392,7 @@ async function selecting() {
     (await p.evaluate(() => [...document.querySelectorAll('#ad-rows > li')].map(l => l.classList.contains('dk-chosen') ? 1 : 0).join(''))).startsWith('01111'));
   const ids = await p.evaluate(() => [...document.querySelectorAll('#ad-rows .dk-chosen')].map(l => l.dataset.id));
   // Move… → A new deck…
-  await tap('.dk-actionbar:not([hidden]) .dk-btn:nth-of-type(2)', {scroll: false});
+  await tap('#ad-sel-move', {scroll: false});
   await waitFor(() => document.querySelector('.ad-todeck.dk-in'));
   await shot('phone--13-move', 'Move to…: the decks of the language, A new deck… last');
   await tap('#ad-newdeck'); await waitFor(() => document.querySelector('.dk-dialog.dk-in input'));
@@ -654,6 +709,7 @@ try {
   await forms();
   await makeCard();
   await drafts();
+  await wordsAndColours();
   await selecting();
   await everyType();
   await followUp();

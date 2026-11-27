@@ -11,22 +11,33 @@ html[data-app] .m-tags .tag.app-warn{border-color:#b7791f;color:#8a5a12}
 html[data-app][data-theme=dark] .m-tags .tag.app-warn{color:#e8b25e}
 @media (prefers-color-scheme:dark){html[data-app]:not([data-theme]) .m-tags .tag.app-warn{color:#e8b25e}}
 
-/* Add: beside the title on a tablet, floating low at the right on a phone (decision 4) */
-.app-add-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.app-add-head>h1{flex:1;margin-bottom:0}
-.app-add-head .app-add-side{display:none}
-html[data-form=medium] .app-add-head a.dk-btn.app-add-side,html[data-form=wide] .app-add-head a.dk-btn.app-add-side{display:inline-flex}
-.app-add-head.app-add-only{justify-content:flex-end;margin:8px 0}
-html[data-form=narrow] .app-add-head.app-add-only,html[data-form=short] .app-add-head.app-add-only{display:none}
-a.dk-btn.app-add-fab{position:fixed;z-index:60;right:calc(16px + env(safe-area-inset-right,0px) + var(--app-inset-right,0px));
-  bottom:calc(16px + env(safe-area-inset-bottom,0px) + var(--app-inset-bottom,0px));min-height:56px;padding:0 20px;
-  border-radius:16px;box-shadow:0 4px 16px rgba(0,0,0,.25);font-size:16px;font-weight:600;display:inline-flex;
-  align-items:center;text-decoration:none}
-html[data-form=medium] .app-add-fab,html[data-form=wide] .app-add-fab,html[data-keyboard=up] .app-add-fab{display:none!important}
-a.dk-btn.app-add-side,a.dk-btn.app-add-empty{text-decoration:none;align-items:center}
-a.dk-btn.app-add-empty{display:inline-flex}
-html[data-form=narrow] a.dk-btn.app-add-side,html[data-form=short] a.dk-btn.app-add-side{display:none}
-html.app-shelf[data-form=narrow] main,html.app-shelf[data-form=short] main{padding-bottom:110px}
+/* Add (decision 4; review lane F2, D3): the kit's shelf head draws it (Devkit.shelfHead: "+ Add a book" beside the
+   title on a tablet, one floating "+ Add" on a phone, lib/devkit.css); here only the empty shelf's door */
+a.dk-btn.app-add-empty{display:inline-flex;text-decoration:none;align-items:center}
+
+/* review lane F2 (D4): the studio library's search, moved into the head's panel behind 🔍 (appshelf.js librarySearch) */
+html[data-app] main .searchrow.app-moved{display:none!important}
+.app-libsearch #search{width:100%;min-height:48px;font-size:16px;box-sizing:border-box}
+.app-libsearch label.dk-switch.app-libswitch{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  min-height:48px;cursor:pointer;font-size:15px;color:var(--dk-ink)}
+.app-libswitch input{appearance:none;-webkit-appearance:none;flex:none;width:56px;height:48px;margin:0;position:relative;
+  background:transparent;cursor:pointer}
+.app-libswitch input::before{content:"";position:absolute;left:2px;right:2px;top:8px;bottom:8px;border-radius:16px;
+  background:var(--dk-rule);transition:background .15s}
+.app-libswitch input::after{content:"";position:absolute;top:12px;left:6px;width:24px;height:24px;border-radius:50%;
+  background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .15s}
+.app-libswitch input:checked::before{background:var(--dk-accent)}
+.app-libswitch input:checked::after{left:26px}
+.app-libswitch input:focus-visible{outline:3px solid var(--dk-accent);outline-offset:2px;border-radius:24px}
+.app-libsort{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;font-size:15px;color:var(--dk-ink)}
+.app-libsort select{min-height:48px;font-size:15px;max-width:60%}
+.app-libsearch #btn-clear-filters{min-height:48px;align-self:flex-start}
+/* 🔍 shut while a search is on: a dot says the list is filtered */
+#app-libfind{position:relative}
+#app-libfind.app-on::after{content:"";position:absolute;top:10px;right:10px;width:9px;height:9px;border-radius:50%;
+  background:var(--dk-accent)}
+/* each card's one date ("changed 3 h ago", static/app.js in the app mode) */
+html[data-app] body[data-page=index] .card .dates{font-size:13px}
 
 /* the groups as blocks (decision 3): a language with fewer things than columns takes only their width */
 .m-shelf.app-blocks{display:grid;grid-template-columns:repeat(var(--app-cols,1),minmax(0,1fr));gap:0 10px;
@@ -50,3 +61,27 @@ html.app-shelf[data-form=narrow] main,html.app-shelf[data-form=short] main{paddi
 .app-else .ah-fail{display:block;color:#8a5a12}
 .app-else.ah-away{opacity:.8}
 .ah-elsewhere{display:contents}
+
+/* review lane F1 (D2, the owner's decision 3): the videos' shelf shows the videos, each channel a heading over its own
+   (lib/mobile.py _videos_by_channel); the heading is the way to the channel's own page, 48 px, the name wrapping */
+.m-chead{grid-column:1 / -1;margin:6px 0 0;font-size:15px;font-weight:600;color:var(--dk-ink,inherit)}
+.m-chead>a,.m-chead.m-nochan{display:flex;align-items:center;gap:8px;min-height:var(--dk-target,48px);color:inherit;text-decoration:none}
+.m-chead .m-chname{flex:0 1 auto;min-width:0;overflow-wrap:anywhere;line-height:1.25}
+.m-chead .n{font-weight:400;font-size:13px;color:var(--dk-dim,#635358)}
+.m-chead .m-chgo{margin-inline-start:auto;font-size:22px;color:var(--dk-dim,#635358)}
+.m-chead.m-nochan{color:var(--dk-dim,#635358)}
+.m-chead[hidden]{display:none}
+/* the video cards under their channel's heading need not say the channel again */
+html[data-app] .m-shelf .m-chead ~ .m-book .m-bby,html[data-app] .app-group .m-chead ~ .m-book .m-bby{display:none}
+
+/* review lane F1 (section I): the channel page's "‹ all channels" in the page's own colours, a 48-px target */
+html[data-app] .m-tagline a{color:var(--dk-accent,#be3455);display:inline-flex;align-items:center;min-height:var(--dk-target,48px);
+  text-decoration:underline;text-underline-offset:.2em}
+
+/* review lane F1 (C5): a book that arrived without its reader -- a button opening its sheet; the job's card on it */
+html[data-app] .m-book[data-unbuilt]{cursor:pointer;opacity:1}
+html[data-app] .m-book[data-unbuilt]:focus-visible{outline:3px solid var(--dk-accent,#be3455);outline-offset:2px}
+.app-buildjob .dk-job{margin:8px 0 0}
+.app-unbuilt-say{margin:0 0 12px;line-height:1.45}
+.app-way{padding-left:14px}
+.app-way::before{display:none}

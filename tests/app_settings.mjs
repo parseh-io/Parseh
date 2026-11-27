@@ -151,8 +151,76 @@ async function hubAndShelves() {
       else
         check(`${form} ${shelf}: Add beside the title, no floating button, to ${to}`, m.side && !m.fab && m.href === to, JSON.stringify(m));
       check(`${form} ${shelf}: no sideways scroll`, m.sideways <= 1, JSON.stringify(m));
+      /* review lane F2 (D3): ONE SHELF HEAD from the kit: the title drawn alike on every shelf, Add with the same
+         words ("+ Add" floating on a phone, named "Add a book"; "+ Add a book" beside the title on a tablet), the
+         chips in one row that scrolls sideways, each 48 px */
+      const hd = await dev.page.evaluate(() => {
+        const vis = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none';
+        const h = document.querySelector('.dk-shelfhead'), t = h && h.querySelector('.dk-shelfhead-title');
+        const cs = t && getComputedStyle(t), row = h && h.querySelector('.dk-chips');
+        const chips = row ? [...row.querySelectorAll('.chip')] : [];
+        const tops = new Set(chips.map(c => Math.round(c.getBoundingClientRect().top)));
+        const fab = document.querySelector('.dk-fab'), side = h && h.querySelector('.dk-shelfhead-add');
+        return {head: !!h, title: t ? t.textContent.trim() : '', tag: t && t.tagName, face: cs ? cs.fontFamily.split(',')[0] + ' ' + cs.fontWeight + ' ' + cs.fontSize : '',
+                chips: chips.length, chipMin: chips.length ? Math.min(...chips.map(c => c.getBoundingClientRect().height)) : 0,
+                oneRow: tops.size <= 1, scrolls: row ? getComputedStyle(row).overflowX : '', wrap: row ? getComputedStyle(row).flexWrap : '',
+                fab: vis(fab) ? fab.textContent.trim() : null, fabName: fab ? fab.getAttribute('aria-label') : '',
+                side: vis(side) ? side.textContent.trim() : null, sideInRow: !!(side && side.parentNode === t.parentNode)};
+      });
+      const what = {'/m/books/': 'a book', '/m/videos/': 'a video', '/studio/': 'a document', '/exercises/': 'a deck'}[shelf];
+      const title = {'/m/books/': 'Books', '/m/videos/': 'Videos', '/studio/': 'Documents', '/exercises/': 'Exercises'}[shelf];
+      check(`${form} ${shelf}: the kit's shelf head, its title "${title}" an h1`, hd.head && hd.title === title && hd.tag === 'H1', JSON.stringify(hd));
+      (globalThis.__faces = globalThis.__faces || {})[form + shelf] = hd.face;
+      check(`${form} ${shelf}: the chips in one row that scrolls sideways, each 48 px`,
+            hd.chips >= 2 && hd.oneRow && hd.scrolls === 'auto' && hd.wrap === 'nowrap' && hd.chipMin >= 47.5, JSON.stringify(hd));
+      if (form === 'phone')
+        check(`${form} ${shelf}: the floating door says "+ Add", named "Add ${what}"`, hd.fab === '+ Add' && hd.fabName === 'Add ' + what && hd.side === null, JSON.stringify(hd));
+      else
+        check(`${form} ${shelf}: "+ Add ${what}" beside the title, no floating door`, hd.side === '+ Add ' + what && hd.sideInRow && hd.fab === null, JSON.stringify(hd));
       if (shelf === '/m/books/') await shot('books');
     }
+    const faces = new Set(Object.entries(globalThis.__faces).filter(([k]) => k.startsWith(form + '/')).map(([, v]) => v));
+    check(`${form}: the four shelves' titles in one face and size`, faces.size === 1, JSON.stringify(globalThis.__faces));
+  }
+  /* review lane F2 (D4): the studio's library: its search behind 🔍 (the field, a 48-px switch, the order), and
+     each card ONE date, said as words */
+  for (const form of ['phone', 'tablet-sideways']) {
+    await dev.turn(form);
+    await dev.open('/studio/');
+    await waitFor(dev.page, () => document.querySelector('#app-libfind') && document.querySelector('#cards .card'));
+    await sleep(500);
+    const lib = await dev.page.evaluate(() => {
+      const vis = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none';
+      const dates = [...document.querySelectorAll('#cards .card .dates')].map(d => d.textContent.trim());
+      return {field: vis(document.querySelector('#search')), switchOn: vis(document.querySelector('#intext')),
+              sort: vis(document.querySelector('#sort')), first: (document.querySelector('main').innerText || '').split('\n')[0],
+              dates, top: Math.round(document.querySelector('#cards').getBoundingClientRect().top)};
+    });
+    check(`${form} /studio/: no search rows before the list until 🔍 (field, switch and order hidden)`,
+          !lib.field && !lib.switchOn && !lib.sort, JSON.stringify(lib));
+    check(`${form} /studio/: each card says one date, in words ("changed 3 h ago")`,
+          lib.dates.length > 0 && lib.dates.every(d => /^changed (just now|\d+ min ago|\d+ h ago|yesterday|\d+ days ago|on .+)$/.test(d)),
+          JSON.stringify(lib.dates));
+    await tap(dev.page, '#app-libfind');
+    await sleep(400);
+    const open = await dev.page.evaluate(() => {
+      const r = s => { const e = document.querySelector(s); if (!e || !e.getClientRects().length) return null; const b = e.getBoundingClientRect(); return {h: Math.round(b.height), top: Math.round(b.top)}; };
+      const sw = document.querySelector('#intext');
+      return {expanded: document.querySelector('#app-libfind').getAttribute('aria-expanded'), field: r('#search'),
+              label: r('label.app-libswitch'), sw: r('#intext'), role: sw && sw.getAttribute('role'), sort: r('#sort'),
+              focused: document.activeElement && document.activeElement.id, inHead: !!document.querySelector('.dk-shelfhead #search')};
+    });
+    check(`${form} /studio/: 🔍 opens the field in the head, "Search in the text too" a 48-px switch, then the order`,
+          open.expanded === 'true' && open.inHead && open.field && open.label && open.label.h >= 47.5 && open.sw && open.sw.h >= 47.5 &&
+          open.role === 'switch' && open.sort && open.sort.h >= 47.5 && open.field.top < open.label.top && open.label.top < open.sort.top,
+          JSON.stringify(open));
+    check(`${form} /studio/: the field takes the focus`, open.focused === 'search', JSON.stringify(open));
+    await dev.page.keyboard.type('phone');
+    await sleep(900);
+    const found = await dev.page.evaluate(() => [...document.querySelectorAll('#cards .card h3')].map(h => h.textContent.trim()));
+    check(`${form} /studio/: the moved field still searches (the page's own handler)`, found.length >= 1 && found.every(t => /phone/i.test(t)), JSON.stringify(found));
+    await dev.page.fill('#search', '');
+    await sleep(600);
   }
   await dev.turn('tablet-sideways');
   await dev.open('/m/books/');

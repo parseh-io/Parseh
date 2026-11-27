@@ -30,6 +30,7 @@ still read, as Persian, with a note to move it.
 """
 import json
 import os
+import re
 import shutil
 import time
 import sys
@@ -458,6 +459,68 @@ def trash_book(path):
     shutil.move(path, dest)
     synctouch.touch(path)        # the change log's hint: the unit went (docs/sync.md)
     return dest
+
+
+# THE BIN, ON A DEVICE (a0.7.1, review lane F1; the owner's decision 2 of the review): a book deleted from a device's
+# shelf went to books/.trash/ as it always has (trash_book); there Settings -> What this device holds offers Put back for
+# TRASH_DAYS, as for decks and videos.  Where it stood is read off its own book.json (its language's folder) and the
+# bin's folder name (its slug).  Nothing here erases.
+TRASH_DAYS = 30
+_TRASH_RE = re.compile(r"^(.+)-(\d{8}-\d{6})(?:-\d+)?$")
+
+
+def list_trash(days=TRASH_DAYS, now=None):
+    """[{name (the bin's folder), slug, title, folder, lang, language, deleted (ISO), taken}], newest first."""
+    import datetime
+    now = now or datetime.datetime.now()
+    trash = os.path.join(BOOKS_DIR, ".trash")
+    out = []
+    try:
+        names = os.listdir(trash)
+    except OSError:
+        return out
+    for n in names:
+        m = _TRASH_RE.match(n)
+        p = os.path.join(trash, n)
+        if not m or not os.path.isfile(os.path.join(p, "book.json")):
+            continue
+        try:
+            when = datetime.datetime.strptime(m.group(2), "%Y%m%d-%H%M%S")
+        except ValueError:
+            continue
+        if now - when > datetime.timedelta(days=days):
+            continue
+        try:
+            with open(os.path.join(p, "book.json"), encoding="utf-8") as f:
+                meta = json.load(f)
+        except (OSError, ValueError):
+            meta = {}
+        L = languages.get(meta.get("language")) if meta.get("language") else None
+        folder = L.folder if L else ""
+        out.append({"name": n, "slug": m.group(1), "title": meta.get("title_latin") or meta.get("title") or m.group(1),
+                    "folder": folder, "lang": L.code if L else "", "language": L.name if L else "",
+                    "deleted": when.isoformat(timespec="seconds"),
+                    "taken": bool(folder) and os.path.exists(os.path.join(BOOKS_DIR, folder, m.group(1)))})
+    out.sort(key=lambda t: t["deleted"], reverse=True)
+    return out
+
+
+def restore_trash(name, days=TRASH_DAYS, now=None):
+    """Put a book of the bin back on the shelf -> {slug, title, dir}.  KeyError (in words) when it is not one
+    list_trash offers, its language is not on this Parseh, or its place is taken."""
+    offered = {t["name"]: t for t in list_trash(days, now)}
+    t = offered.get(name) if isinstance(name, str) else None
+    if t is None:
+        raise KeyError("that book is not in the bin, or was deleted more than %d days ago" % days)
+    if not t["folder"]:
+        raise KeyError("its language is not on this Parseh")
+    if t["taken"]:
+        raise KeyError("a book with the same name is on the shelf again: delete that one first")
+    dest = os.path.join(BOOKS_DIR, t["folder"], t["slug"])
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    shutil.move(os.path.join(BOOKS_DIR, ".trash", name), dest)
+    synctouch.touch(dest)
+    return {"slug": t["slug"], "title": t["title"], "dir": os.path.relpath(dest, BOOKS_DIR).replace(os.sep, "/")}
 
 
 def find_book(where=None):

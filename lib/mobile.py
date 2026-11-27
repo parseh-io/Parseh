@@ -979,9 +979,14 @@ def book_card(b):
             p = appframe.partner()
             note = ("Its reader has not been built yet: a book is built on %s." % esc(p) if p else
                     "Its reader has not been built yet: %s." % esc(appframe.cannot("build")))
-        return ('<div class="m-book m-off" data-lang="%s">\n%s\n'
+        # review lane F1 (C5): in the app mode such a card is a button opening a sheet -- "Have <partner> build it"
+        # (the book-build job) and "Remove from this device" (lib/appshelf.js) -- and says which book it is
+        app = (' data-book="%s" data-unbuilt role="button" tabindex="0" aria-haspopup="dialog" aria-label="%s'
+               ', its reader not built yet"' % (esc(b.rel_from_books()), esc(b.title_latin or b.title or b.slug))
+               if _app() else "")
+        return ('<div class="m-book m-off" data-lang="%s"%s>\n%s\n'
                 '  <div class="m-bnote">%s</div>\n'
-                '</div>' % (esc(L.code), inner, note))
+                '</div>' % (esc(L.code), app, inner, note))
     # data-subs: how many subparagraphs the reader has, which is what the
     # reading place it keeps (a subparagraph's index) is counted against.
     # data-place: how far the TOOLBOX says this book has been read (§4.9,
@@ -1435,6 +1440,8 @@ def videos_page():
     one card each -- the videos are a tap inside, on the channel's own page."""
     import ytpages
     chans = ytpages.list_channels()
+    if _app():
+        return _videos_by_channel(chans)
     counts, out = {}, []
     for L in languages.LANGS.values():
         mine = [c for c in chans if c["lang"] == L.code]
@@ -1457,6 +1464,47 @@ def videos_page():
     return _videos_frame("Videos", "", "\n".join(out), "Videos", "/youtube/", chips, js=CHANNELS_JS)
 
 
+def _chan_head(c, L, alone):
+    """The heading over one channel's videos on the device's videos shelf (review lane F1, D2): the channel's name,
+    a link to its own page (its whole list), how many.  Videos that name no channel are under a plain "No channel",
+    or under none when they are the language's only group.  A heading by its role, not an <h3>: lib/parseh.js's
+    language chips take an <h*> for the heading of the cards after it, and would hide the language's own heading
+    over a channel's heading (no cards between them)."""
+    n = len(c["videos"])
+    if not any(m.get("channel") for m in c["videos"]):
+        if alone:
+            return ""
+        return ('<div class="m-chead m-nochan" role="heading" aria-level="3" data-lang="%s"><span class="m-chname">'
+                'No channel</span><span class="n">%d</span></div>' % (esc(L.code), n))
+    return ('<div class="m-chead" role="heading" aria-level="3" data-lang="%s" data-chan="%s"><a href="/m/videos/%s/" '
+            'aria-label="%s: the channel&rsquo;s page, %d video%s"><bdi class="m-chname" dir="auto">%s</bdi>'
+            '<span class="n">%d</span><span class="m-chgo" aria-hidden="true">&rsaquo;</span></a></div>'
+            % (esc(L.code), esc(c["slug"]), esc(c["slug"]), esc(c["name"]), n, "" if n == 1 else "s",
+               esc(c["name"]), n))
+
+
+def _videos_by_channel(chans):
+    """/m/videos/ in the app mode (review lane F1, the owner's decision 3 of the review): the videos themselves,
+    grouped by language as the books are, each channel a heading over its own videos (the videos with no channel
+    last); a channel's own page stays for its whole list."""
+    counts, out = {}, []
+    for L in languages.LANGS.values():
+        mine = [c for c in chans if c["lang"] == L.code]
+        if not mine:
+            continue
+        mine.sort(key=lambda c: (not any(m.get("channel") for m in c["videos"]), c["name"].lower()))
+        counts[L.code] = sum(len(c["videos"]) for c in mine)
+        out.append(lang_head(L, counts[L.code]))
+        for c in mine:
+            out.append(_chan_head(c, L, len(mine) == 1))
+            out.extend(_video_card(m) for m in c["videos"])
+    chips = languages.chips_html(counts, cls="parseh-langs m-langs",
+                                 selector=".m-book[data-lang], .m-lhead, .m-chead")
+    if not chans:
+        out.append('<div class="m-empty"><p>No video is here yet.</p>%s</div>' % _arrive("Videos"))
+    return _videos_frame("Videos", "", "\n".join(o for o in out if o), "Videos", "/youtube/", chips)
+
+
 def channel_page(slug):
     """/m/videos/<channel>/: one channel's videos, of every language it has."""
     import ytpages
@@ -1474,7 +1522,8 @@ def channel_page(slug):
     # only the phone's own back gesture: the tagline carries the crumb the
     # browser's channel page has always carried.
     tagline = ('Every video of this channel. '
-               '<a href="/m/videos/">&lsaquo; all channels</a>')
+               # on a device the shelf is the videos themselves (review lane F1, decision 3)
+               '<a href="/m/videos/">&lsaquo; %s</a>' % ("all videos" if _app() else "all channels"))
     return _videos_frame(name, tagline, "\n".join(out), name,
                          "/youtube/c/%s/" % slug,
                          elsewhere=('This page belongs to the mobile interface, and the browser '

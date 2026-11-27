@@ -824,7 +824,7 @@ async function mouse() {
   await p.click('#select-btn');
   await p.click('#decks li:nth-child(1)');
   check('mouse: Select, then a click selects', (await p.evaluate(() => document.querySelectorAll('#decks .dk-chosen').length)) === 1);
-  await p.click('.dk-actionbar button:last-child');
+  await p.click('.dk-actionbar [data-dk=seldone]');
   // hover reveals nothing: the controls that can be seen are the same before and after a pointer goes over each
   const visible = () => p.evaluate(() => [...document.querySelectorAll('button,a[href],input,[role=button]')].filter(n =>
     n.getClientRects().length && getComputedStyle(n).visibility !== 'hidden').length);

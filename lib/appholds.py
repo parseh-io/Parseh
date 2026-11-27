@@ -106,19 +106,69 @@ def elsewhere():
 def here():
     """The whole things held here -> [{"owner", "kind", "href", "title"}] (the shelves' select mode)."""
     import synclog
+    X = _X()
     out = []
     for r in synclog.rows(deleted=False):
         if r["kind"] in OWNER_KINDS:
-            out.append({"owner": r["unit"], "kind": r["kind"], "href": href_of(r["unit"])})
+            # held: a paired computer's last sync agreed with it -- the select bar's *Remove from this device* is
+            # offered for it (review lane F1, decision 2); can_remove still decides
+            try:
+                held = bool(X.agreed(r["unit"]))
+            except Exception:                           # noqa: BLE001
+                held = False
+            out.append({"owner": r["unit"], "kind": r["kind"], "href": href_of(r["unit"]), "held": held})
     # a document made here a moment ago, before the log has seen it (fix A): the studio's library selects it too,
     # and Remove then says it is the only copy
     try:
         import syncunits
         known = {t["owner"] for t in out}
-        out += [{"owner": u.id, "kind": "doc", "href": href_of(u.id)} for u in syncunits._library() if u.id not in known]
+        out += [{"owner": u.id, "kind": "doc", "href": href_of(u.id), "held": False}
+                for u in syncunits._library() if u.id not in known]
     except Exception:                                   # noqa: BLE001
         pass
     return out
+
+
+# ------------------------------------------------------------------ the bins of books and documents
+# review lane F1 (the owner's decision 2 of the review): Delete… on every shelf sends a thing to its bin; decks' and
+# videos' bins have their doors (3C, 3E); a book's (books/.trash/, lib/books.py) and a document's (library/.trash/,
+# markdown/app/store.py, the app mode's) are put back from here.
+def bins():
+    import books as booklib
+    out = {"books": [], "docs": [], "days": booklib.TRASH_DAYS}
+    try:
+        out["books"] = booklib.list_trash()
+    except Exception:                                   # noqa: BLE001
+        pass
+    try:
+        import store
+        out["docs"] = store.list_trash()
+    except Exception:                                   # noqa: BLE001
+        pass
+    return out
+
+
+def bin_restore(kind, name):
+    if kind == "book":
+        import books as booklib
+        got = booklib.restore_trash(name)
+        _rebuild_library()
+        return got
+    if kind == "doc":
+        import store
+        return store.restore_trash(name)
+    raise ValueError("not a kind of the bin: %r" % kind)
+
+
+def _rebuild_library():
+    """books/index.html again, as a deletion does (serve.py _book_delete): the shelf reads the books, the library page
+    is a file."""
+    try:
+        import inproc
+        here = os.path.dirname(os.path.realpath(__file__))
+        inproc.run_python(os.path.join(here, "make_index.py"), cwd=os.path.dirname(here), text=True)
+    except Exception:                                   # noqa: BLE001
+        pass
 
 
 # ------------------------------------------------------------------ a thing's own page: the gear's group
@@ -344,6 +394,8 @@ def api(method, path, query, body):
             if what == "task":
                 t = task(q("id"))
                 return (200, dict(t, ok=True)) if t else (404, {"ok": False, "error": "no such task"})
+            if what == "bin":
+                return 200, dict(bins(), ok=True)
             if what == "reach":
                 return 200, dict(H.reach(_owner_of_page(q("owner"))), ok=True)
             return 404, {"ok": False, "error": "no such request"}
@@ -389,6 +441,8 @@ def api(method, path, query, body):
             for o in body.get("owners") or []:
                 out[o] = X.remove_here(_owner_of_page(o), sync_first=body.get("sync", True) is not False)
             return 200, {"ok": True, "answers": out}
+        if what == "bin-restore":
+            return 200, {"ok": True, "restored": bin_restore(str(body.get("kind") or ""), str(body.get("name") or ""))}
         if what == "keep-all":
             owner = _owner_of_page(str(body.get("owner") or ""))
             on = bool(body.get("on"))

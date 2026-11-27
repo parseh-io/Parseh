@@ -12,8 +12,9 @@
      a half-written card: an exercise the form was left with ("An exercise you were writing"), Continue, Discard
      the list's bar, sticky: the search, Filters, Select; a filter that is on is a chip with ×
      rows of 72 px; a tap opens the exercise beside the list on a tablet sideways, in its place elsewhere (decision 5)
-     + Exercise low at the right: the grouped picker (exform.js, the app mode's)
-     select mode (Devkit.select): Cram, Move…, Delete, More; a range by More or by a hold on a second row (decision 2)
+     + Add low at the right on a phone, in the bar on a tablet (review lane F2, A6): the grouped picker (exform.js)
+     select mode (Devkit.select): Done, the count, Cram, Move…, Delete…, More (review lane F1: Done first, every action
+       greyed at 0, what does not fit in More); a range by More or by a hold on a second row (decision 2)
 
    A deck deleted here goes to the bin it always went to; Settings (What this device holds) puts it back for 30 days
    (decision 8, the door /exercises/api/trash). */
@@ -139,8 +140,8 @@
         '<div class="ad-chips" id="ad-chips"></div>' +
         '<p class="ad-shown" id="ad-shown"></p>' +
         '<ul class="ad-rows" id="ad-rows" aria-label="The exercises"></ul>' +
-        '<p class="ad-empty" id="ad-empty" hidden>No exercise yet: <b>+ Exercise</b> below, or <b>Add all exercises</b> on a document.</p>' +
-        '<button type="button" class="dk-btn dk-primary ad-fab" id="ad-add">+ Exercise</button>' +
+        '<p class="ad-empty" id="ad-empty" hidden>No exercise yet: <b>+ Add</b>, or <b>Add all exercises</b> on a document.</p>' +
+        '<button type="button" class="dk-btn dk-primary ad-fab" id="ad-add">+ Add</button>' +
       '</div>' +
       '<div data-pane="b" class="ad-one" id="ad-one"><p class="ad-pick">Tap an exercise to see it here.</p></div>' +
       '</div>';
@@ -149,6 +150,9 @@
     $1('#ad-study').href = deckPage(deck) + 'study';
     $1('#ad-cramall').addEventListener('click', function () { cram(items.map(function (it) { return it.id; })); });
     $1('#ad-add').addEventListener('click', addNew);
+    // review lane F2 (A6): Add as on every shelf -- floating "+ Add" on a phone, "+ Add an exercise" in the bar beside
+    // the deck's name on a tablet, never floating there (the kit's Devkit.addDoor moves this same button)
+    if (K.addDoor) K.addDoor($1('#ad-add'), {phone: '+ Add', wide: '+ Add an exercise', name: 'Add an exercise'});
     $1('#ad-filters').addEventListener('click', filterSheet);
     var q = $1('#ad-q'), qt = null;
     q.addEventListener('input', function () { clearTimeout(qt); qt = setTimeout(function () { filt.q = q.value.trim().toLowerCase(); applyFilter(); }, 120); });
@@ -161,14 +165,14 @@
       countText: function (n) { return n + ' selected'; },
       onChange: function () { document.body.classList.toggle('ad-selecting', sel && sel.active()); },
       actions: [
-        {label: 'Cram', primary: true, run: function (x) { var ids = idsOf(x); if (ids.length) { sel.leave(); cram(ids); } }},
-        {label: 'Move…', run: function (x) { var ids = idsOf(x); if (ids.length) toDeck('move', ids); }},
-        {label: 'Delete', run: function (x) { var ids = idsOf(x); if (ids.length) deleteMany(ids); }}],
+        {label: 'Cram', id: 'ad-sel-cram', primary: true, keep: true, run: function (x) { var ids = idsOf(x); if (ids.length) { sel.leave(); cram(ids); } }},
+        {label: 'Move…', id: 'ad-sel-move', keep: true, run: function (x) { var ids = idsOf(x); if (ids.length) toDeck('move', ids); }},
+        {label: 'Delete…', id: 'ad-sel-delete', run: function (x) { var ids = idsOf(x); if (ids.length) deleteMany(ids); }}],
       more: [
-        {label: 'Select all', id: 'ad-sel-all', run: function () { sel.tick(); }},
-        {label: 'Select every one the filter shows', id: 'ad-sel-shown', run: function () { sel.tick(function (li) { return !li.hidden; }); }},
-        {label: 'Deselect every one shown', id: 'ad-desel-shown', run: function () { sel.tick(function (li) { return !li.hidden; }, true); }},
-        {label: 'Select by tag…', id: 'ad-sel-tag', run: selectByTag},
+        {label: 'Select all', id: 'ad-sel-all', free: true, run: function () { sel.tick(); }},
+        {label: 'Select every one the filter shows', id: 'ad-sel-shown', free: true, run: function () { sel.tick(function (li) { return !li.hidden; }); }},
+        {label: 'Deselect every one shown', id: 'ad-desel-shown', free: true, run: function () { sel.tick(function (li) { return !li.hidden; }, true); }},
+        {label: 'Select by tag…', id: 'ad-sel-tag', free: true, run: selectByTag},
         {label: 'Copy to another deck…', id: 'ad-sel-copy', run: function (x) { var ids = idsOf(x); if (ids.length) toDeck('copy', ids); }},
         {label: 'Add a tag…', id: 'ad-sel-addtag', run: function (x) { tagMany(idsOf(x), 'add-tag'); }},
         {label: 'Take a tag away…', id: 'ad-sel-rmtag', run: function (x) { tagMany(idsOf(x), 'remove-tag'); }},
@@ -186,7 +190,9 @@
     $1('#ad-variety').textContent = deck.variety ? 'written in ' + deck.variety_name : '';
     $1('#ad-counts').textContent = plural(c.total || 0, 'exercise') + ' · ' + (c.new || 0) + ' new · ' + (c.learning || 0) + ' learning · ' + (c.review || 0) + ' review';
     var s = deck.study || {}, now = (s.new || 0) + (s.learning || 0) + (s.review || 0);
-    $1('#ad-due').textContent = now ? 'To study now: ' + now : 'Nothing to study now';
+    // review lane F1 (A3): what is to study now, in words, as the shelf and the study bar say it
+    $1('#ad-due').textContent = now ? 'To study now: ' + (s.new || 0) + ' new · ' + (s.learning || 0) + ' learning · ' +
+      (s.review || 0) + ' due' : 'Nothing to study now';
     $1('#ad-study').classList.toggle('ad-quiet', !now);
   }
 

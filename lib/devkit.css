@@ -56,6 +56,23 @@
   --dk-safe-l:max(env(safe-area-inset-left,0px),var(--app-inset-left,0px));
   --dk-safe-r:max(env(safe-area-inset-right,0px),var(--app-inset-right,0px));
 }
+/* review lane F1: THE KIT'S COLOURS ON THE STUDIO'S PAGES (finding A2).  The tokens above are worked out on :root, but
+   the studio's pages (the documents, the decks, a deck's page) put their theme on <body data-theme> (static/sheet.css:
+   body[data-theme=dark] {--chrome-panel ...}), so on <html> they are still the light ones and every kit piece kept a
+   white card under the dark theme's pale text (a deck's rows: rgb(219,205,210) on white, 1.4 : 1).  Worked out again
+   on <body>, they take the palette that is on the screen; on Parseh's own pages (lib/parseh.css's tokens sit on
+   <html>) body inherits the same values, so nothing there changes.  The studio's names come second in each chain:
+   --chrome-fg, --chrome-mut, --chrome-line. */
+body{
+  --dk-bg:var(--card,var(--chrome-panel,#fff));
+  --dk-ink:var(--ink,var(--chrome-fg,#241e21));
+  --dk-dim:var(--dim,var(--chrome-mut,#635358));
+  --dk-rule:var(--rule,var(--chrome-line,#e3d9dd));
+  --dk-accent:var(--accent,#be3455);
+  --dk-accent-fg:var(--accent-fg,#fff);
+  --dk-page:var(--bg,var(--chrome-bg,#f3eff1));
+  --dk-hl:var(--hl,color-mix(in srgb,var(--dk-accent) 16%,var(--dk-bg)));
+}
 /* THE EDGES FOR THE PAGES' OWN TOP BARS (section 3.7; found by tests/app_rules.mjs): the hub's and the shelves' bar,
    the studio's, the reader's and the player's header keep out of the notch.  A transparent border of the inset's
    height: the bar's background runs up under it (edge to edge), its controls sit below it.  This file loads in the
@@ -227,6 +244,17 @@ html[data-form=short] .dk-actionbar .dk-count{flex:none}
 html[data-form=medium] .dk-actionbar,html[data-form=wide] .dk-actionbar{left:50%;right:auto;transform:translateX(-50%);
   bottom:calc(16px + var(--dk-safe-b));border-radius:14px;border:1px solid var(--dk-rule);max-width:calc(100vw - 32px)}
 
+/* review lane F1: ONE SELECT BAR (A4, D1; lib/devkit.js select): Done first, then the count, the actions in one row
+   and More.  On a phone upright the bar is tighter (10 px inside a button, the count as narrow as its words) and a
+   long action ("Remove from this device") wraps onto two lines inside its button rather than push the bar onto a
+   second row; what still does not fit goes into More (devkit.js layoutBar).  An action disabled at 0 is greyed. */
+.dk-actionbar .dk-btn{white-space:normal;line-height:1.15;text-align:center}
+.dk-actionbar .dk-btn[hidden]{display:none}
+html[data-form=narrow] .dk-actionbar{flex-wrap:nowrap;padding-left:calc(8px + var(--dk-safe-l));padding-right:calc(8px + var(--dk-safe-r))}
+html[data-form=narrow] .dk-actionbar .dk-btn{padding:0 10px;flex:none;min-width:var(--dk-target)}
+html[data-form=narrow] .dk-actionbar .dk-btn.dk-selwrap{flex:0 1 auto;min-width:7.5em}
+html[data-form=narrow] .dk-actionbar .dk-count{min-width:min-content;flex:1 1 auto;line-height:1.2}
+html[data-form=narrow] .dk-actionbar .dk-seldone{flex:none}
 /* ---------------- the bar above the keyboard */
 .dk-keybar{position:fixed;left:0;right:0;top:0;z-index:1100;box-sizing:border-box;display:flex;gap:var(--dk-gap);
   align-items:center;padding:4px calc(8px + var(--dk-safe-r)) 4px calc(8px + var(--dk-safe-l));
@@ -518,3 +546,47 @@ html.dk-bar-sticky{scroll-padding-top:var(--dk-bar-h,56px)}
 /* the bar holds its own five places only: what another layer appends to "the page's header" (a "?", a guide link,
    an offline chip) is not drawn in it */
 .dk-bar > :not([data-dkit]){display:none!important}
+
+/* ================= review lane F2: THE SHELF HEAD AND THE ADD DOOR (Devkit.shelfHead, Devkit.addDoor; D3, D4, A6) ==
+   One head on every shelf: the title (drawn alike on each: the bar's face, not the studio's serif), its tools and,
+   on a tablet, "+ Add a book" in one row; the chips in ONE row that scrolls sideways, with a fade only at an edge
+   that hides more; on a phone one floating "+ Add".  Every rule hangs off the head's own dk- classes. */
+.dk-shelfhead{display:flex;flex-direction:column;gap:6px;margin:4px 0 10px;min-width:0}
+.dk-shelfhead-row{display:flex;align-items:center;gap:8px;min-width:0}
+:root:root .dk-shelfhead .dk-shelfhead-title.dk-shelfhead-title{flex:1 1 auto;min-width:0;margin:0;padding:0;
+  font:700 26px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:0;color:var(--dk-ink);
+  overflow-wrap:anywhere;text-align:start}
+:root:root[data-form=short] .dk-shelfhead .dk-shelfhead-title.dk-shelfhead-title{font-size:22px}
+.dk-shelfhead-tools{display:flex;align-items:center;gap:4px;flex:none}
+.dk-shelfhead-tools:empty{display:none}
+.dk-shelfhead .dk-shelfhead-tool{min-width:48px;min-height:48px;padding:0;border:0;border-radius:24px;background:transparent;
+  color:var(--dk-ink);font-size:20px}
+.dk-shelfhead .dk-shelfhead-tool[aria-expanded=true]{background:color-mix(in srgb,var(--dk-accent) 16%,transparent);color:var(--dk-accent)}
+a.dk-btn.dk-shelfhead-add{flex:none;display:none;align-items:center;min-height:48px;padding:0 18px;border-radius:10px;
+  text-decoration:none;font-weight:600;white-space:nowrap}
+html:is([data-form=medium],[data-form=wide]) a.dk-btn.dk-shelfhead-add{display:inline-flex}
+.dk-shelfhead-panel{display:flex;flex-direction:column;gap:6px;padding:4px 0}
+.dk-shelfhead-panel[hidden]{display:none}
+/* the chips: one row, (`:root:root ... [data-dkit]` outweighs the pages' own chip rules, the decks' and the library's) never wrapping (the app is a finger's), 48 px, the fade only where more is hidden */
+:root:root .dk-chips.dk-chips[data-dkit]{display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;
+  margin:0 -16px;padding:4px 16px;min-width:0;
+  --dk-fl:0px;--dk-fr:0px;
+  -webkit-mask-image:linear-gradient(to right,transparent,#000 var(--dk-fl),#000 calc(100% - var(--dk-fr)),transparent);
+  mask-image:linear-gradient(to right,transparent,#000 var(--dk-fl),#000 calc(100% - var(--dk-fr)),transparent)}
+:root:root .dk-chips.dk-chips[data-dkit].dk-chips-l{--dk-fl:32px}
+:root:root .dk-chips.dk-chips[data-dkit].dk-chips-r{--dk-fr:32px}
+:root:root .dk-chips.dk-chips[data-dkit]:not(.dk-chips-l):not(.dk-chips-r){-webkit-mask-image:none;mask-image:none}
+.dk-chips::-webkit-scrollbar{display:none}
+:root:root .dk-chips.dk-chips[data-dkit] > .chip.chip{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:48px;padding:0 16px;
+  border-radius:24px;font-size:15px;box-sizing:border-box;white-space:nowrap}
+/* the floating "+ Add" of a phone (narrow, short): low at the right, above the gesture bar; never on a tablet,
+   never over the keyboard or a select bar */
+a.dk-btn.dk-fab{position:fixed;z-index:60;right:calc(16px + var(--dk-safe-r,0px));
+  bottom:calc(16px + var(--dk-safe-b,0px));min-height:56px;padding:0 22px;
+  border-radius:16px;box-shadow:0 4px 16px rgba(0,0,0,.25);font-size:17px;font-weight:600;display:inline-flex;
+  align-items:center;text-decoration:none}
+html:is([data-form=medium],[data-form=wide]) .dk-fab,html[data-keyboard=up] .dk-fab,html.dk-selecting-on .dk-fab{display:none!important}
+html.dk-has-fab:is([data-form=narrow],[data-form=short]) main{padding-bottom:110px}
+/* Add in the bar (a deck's page on a tablet): one of the bar's actions, the page's floating look put away */
+.dk-bar .dk-btn.dk-adddoor.dk-adddoor-in{position:static;margin:0;min-height:48px;padding:0 14px;border-radius:10px;
+  box-shadow:none;font-size:15px;white-space:nowrap;display:inline-flex}
