@@ -523,7 +523,7 @@ async function studying() {
       if (await vis('#study-stage .ex-option')) await tap('#study-stage .ex-option');
       await tap('#btn-check');
     }
-    await waitFor(() => !document.querySelector('#study-solution').hidden || document.querySelector('#rating-bar:not([hidden]), #btn-next:not([hidden])'),
+    await waitFor(() => !document.querySelector('#study-solution').hidden || document.querySelector('#rating-bar:not([hidden]), #btn-next:not([hidden]), #btn-step:not([hidden])'),
                   null, 15000, 'the answer');
     await sleep(300);
     const b = await cardSeen('#study-stage');
@@ -531,7 +531,7 @@ async function studying() {
     await shot(`${f}--31-study-answer`, 'studying: the answer shown');
     const k1 = await kitWalk(`${f}: studying`);
     const before = await p.evaluate(() => document.querySelector('#study-stage').textContent);
-    const next = await p.evaluate(() => { const n = document.querySelector('#btn-next'); return n && !n.hidden && n.getClientRects().length ? '#btn-next' : '#rating-bar [data-rating=good]'; });
+    const next = await vis('#btn-step') ? '#btn-step' : await vis('#btn-next') ? '#btn-next' : '#rating-bar [data-rating=good]';
     await tap(next);
     await waitFor(t => { const s = document.querySelector('#study-stage'); const d = document.querySelector('#study-done');
                          return (d && !d.hidden) || (s && !s.querySelector('.pv-status') && s.textContent !== t); }, before, 20000, 'the next card');
@@ -547,13 +547,14 @@ async function studying() {
     const d = await cardSeen('#cram-stage');
     check(`${f}: cramming, the card is on the screen with its text`, d.ok, JSON.stringify(d));
     await shot(`${f}--32-cram`, 'cramming: the card');
-    // the order is random: a card is turned (Show answer), an exercise answered and checked (Check)
+    // the order is random: a card is turned (Show answer), an exercise answered and checked (Check), a step of a
+    // follow-up shown (Next step)
     if (await vis('#cram-show')) await tap('#cram-show');
     else {
       if (await vis('#cram-stage .ex-option')) await tap('#cram-stage .ex-option');
       await tap('#cram-check');
     }
-    await waitFor(() => document.querySelector('#cram-correct:not([hidden]), #cram-next:not([hidden]), #cram-wrong:not([hidden])'),
+    await waitFor(() => document.querySelector('#cram-correct:not([hidden]), #cram-next:not([hidden]), #cram-wrong:not([hidden]), #cram-step:not([hidden])'),
                   null, 15000, 'the answer');
     await sleep(300);
     const e = await cardSeen('#cram-stage');
