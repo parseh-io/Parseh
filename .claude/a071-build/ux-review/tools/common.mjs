@@ -1,9 +1,9 @@
 // UX review helpers (a0.7.1 ux review). Not part of Parseh.
-export const WT = '/run/media/bruno/Data/allCoding/HelperSoftware/Parseh/.claude/worktrees/a071-ux';
+export const WT = Deno.env.get('PARSEH_WT') || '/run/media/bruno/Data/allCoding/HelperSoftware/Parseh/.claude/worktrees/a071-ux';
 const L = await import(WT + '/tests/applaunch.mjs');
 export const { startDevice, FORMS, PY, settle } = L;
-export const RUN = Deno.env.get('HOME') + '/.cache/parseh-tests-tmp/a071-ux/run';
-export const SHOTS = '/run/media/bruno/Data/allCoding/HelperSoftware/Parseh/.claude/a071-build/ux-review';
+export const RUN = Deno.env.get('PARSEH_UX_RUN') || (Deno.env.get('HOME') + '/.cache/parseh-tests-tmp/a071-ux/run');
+export const SHOTS = Deno.env.get('PARSEH_UX_SHOTS') || '/run/media/bruno/Data/allCoding/HelperSoftware/Parseh/.claude/a071-build/ux-review';
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 const dec = new TextDecoder();
 export function sh(cmd) {
