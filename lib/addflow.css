@@ -76,3 +76,13 @@ html:not([data-form=narrow]) .af-two{grid-template-columns:1fr 1fr}
 .af-badge{font-size:12px;color:var(--dk-dim);border:1px solid var(--dk-rule);border-radius:999px;padding:1px 8px;font-weight:400}
 .af-check{display:flex;gap:10px;align-items:center;min-height:48px}
 .af-check input{width:24px;height:24px}
+/* review lane G (E1, E2): the choice said under the step's head; a computer's card that cannot make the transcript
+   greyed (as Fetch is when the partner is away); the paste box small until something is in it, so the computer's
+   card and the advice are not pushed off the screen by an empty 300-px box */
+.af-chosen{font-size:14px;color:var(--dk-ink);margin:2px 0 6px}
+.af-chosen[hidden],.dk-steps.dk-all .af-chosen,.dk-steps.dk-reporting .af-chosen{display:none}
+.af-way[aria-disabled=true]{opacity:.55;cursor:default;filter:none}
+.af-jobway{margin:4px 0 14px}
+.af-or{font-size:15px;margin:6px 0 4px;color:var(--dk-dim);font-weight:600}
+.af-or[hidden]{display:none}
+#s-tr .af-bigfield textarea:placeholder-shown{min-height:7.5em}

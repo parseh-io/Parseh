@@ -5,7 +5,7 @@
      its line and timing editing (a computer's, or 4B's job). -->
 <main class="af-main">
 <div id="flow">
-  <section data-step data-title="Where from" id="s-src">
+  <section data-step data-choice data-title="Where from" id="s-src">
     <h2>Where is the video?</h2>
     <ul class="af-ways" id="src">
       <li><button type="button" class="af-way" data-v="youtube"><span class="ic">&#9654;</span><div><b>On YouTube</b><span class="sub">It plays from YouTube, and needs the network.</span></div></button></li>
@@ -61,6 +61,14 @@
   </section>
 
   <section data-step data-title="The transcript" data-when="src!=zip" id="s-tr">
+    <!-- review lane G (E1, the owner's decision 6): a paired computer that can make the transcript comes first and
+         the paste box second; when none can, its card is greyed with the reason (as Fetch is when the partner is
+         away), placed after the paste box, and opens nothing.  4B: "Have <partner> make it" is the job a device
+         sends (docs/app-ui.md "The jobs a device sends (4B)"); while it runs the step waits (4B decision 6). -->
+    <ul class="af-ways af-jobway" id="job-place" hidden>
+      <li><button type="button" class="af-way" id="job"><span class="ic">&#128187;</span><div><b id="job-b">Have a paired computer make it</b><span class="sub" id="job-sub">It records or transcribes the video with speech to text and sends the transcript back.</span></div></button></li>
+    </ul>
+    <h3 class="af-or" id="tr-or" hidden>Or paste it yourself</h3>
     <div class="dk-bigfield af-bigfield">
       <div class="dk-tools">
         <label for="v-tr" class="dk-label" data-dkit>The transcript: YouTube’s panel with its times, or a .srt or .vtt</label>
@@ -68,20 +76,15 @@
         <button type="button" class="dk-btn" id="choose-srt">Choose a .srt or .vtt</button>
         <button type="button" class="dk-btn" id="tr-more">More…</button>
       </div>
-      <textarea id="v-tr" data-keep dir="auto" spellcheck="false"></textarea>
+      <textarea id="v-tr" data-keep dir="auto" spellcheck="false" placeholder="Paste it here: its lines with their times"></textarea>
     </div>
     <p class="hint" id="tr-count">&nbsp;</p>
-    <p class="hint">On a phone YouTube’s own transcript is hard to copy: a .srt or .vtt file is the easier way.</p>
-    <ul class="af-ways" id="job-place" hidden>
-      <!-- 4B: "Have <partner> make it" -- the job a device sends (docs/app-ui.md "The jobs a device sends (4B)");
-           drawn only with a computer paired -->
-      <li><button type="button" class="af-way" id="job"><span class="ic">&#128187;</span><div><b id="job-b">Have a paired computer make it</b><span class="sub" id="job-sub">It records or transcribes the video with Whisper and sends the transcript back.</span></div></button></li>
-    </ul>
+    <p class="hint" id="tr-advice" hidden>YouTube’s own transcript is hard to copy on this device: a .srt or .vtt file is the easier way.</p>
     <p class="hint" id="job-none" hidden>No computer is paired: a transcript is pasted here, or a .srt or .vtt file is chosen.</p>
     <div class="af-say af-ok" id="job-took" hidden></div>
   </section>
 
-  <section data-step data-title="The glosses" data-when="src!=zip" id="s-gl">
+  <section data-step data-choice data-title="The glosses" data-when="src!=zip" id="s-gl">
     <h2>Who glosses it?</h2>
     <ul class="af-ways" id="gl">
       <li><button type="button" class="af-way" data-v="chatbot"><span class="ic">&#128172;</span><div><b>A chatbot</b><span class="sub">Copy a prompt into your chatbot app, paste its answer back here.</span></div></button></li>
@@ -144,7 +147,8 @@
         case 's-zip': return !zipLook || !zipLook.ok || !zipLook.fits ? 'Choose the video’s .zip' :
                              (zipLook.at && !F.state.dup ? 'Choose what to do with the one already here' : true);
         case 's-tr': return F.data.job ? 'The transcript is being made on ' + (F.data.job.who || 'the computer') :
-                             $('#v-tr').value.trim() ? true : 'Paste the transcript, or choose a .srt or .vtt';
+                             $('#v-tr').value.trim() ? true : ($('#job-place').hidden || $('#job').classList.contains('af-off') ?
+                             'Paste the transcript, or choose a .srt or .vtt' : 'Have the computer make it, or paste the transcript');
         case 's-gl': return F.state.gl ? true : 'Choose who glosses it';
         case 's-prompt': return prepared ? true : 'The prompt is being made';
         case 's-ans': return $('#v-ans').value.trim() ? true : 'Paste the chatbot’s answer';
@@ -152,26 +156,67 @@
       return true;
     },
     onStep: function (i, el, restoring) {
+      if (el.id === 's-tr') askWho();
       if (el.id === 's-prompt') prepare();
       if (el.id === 's-adding') start();
       if (el.id === 's-ready') ready();
     }});
-  AF.tiles($('#src'), 'src', F, function () { F.st.refresh(); if (F.st.mode() === 'one') F.st.next(); });
-  AF.tiles($('#gl'), 'gl', F, function () { F.st.refresh(); if (F.st.mode() === 'one') F.st.next(); });
+  AF.tiles($('#src'), 'src', F, function () { AF.goOn(F); });       // decision 7: the card is the answer
+  AF.tiles($('#gl'), 'gl', F, function () { AF.goOn(F); });
   AF.tiles($('#zip-dup'), 'dup', F);
   AF.fillLangs($('#v-lang'), 'lang'); AF.fillLangs($('#v-gloss'), 'gloss');
   AF.paste($('#paste-url'), $('#v-url'));
   AF.paste($('#paste-tr'), $('#v-tr'));
   AF.paste($('#paste-ans'), $('#v-ans'));
-  if (partner) { $('#job-place').hidden = false; $('#job-b').textContent = 'Have ' + partner + ' make it'; }
-  else $('#job-none').hidden = false;
+  if (partner) $('#job-b').textContent = 'Have ' + partner + ' make it';
+
+  /* review lane G (E1, decision 6): which paired computer can make the transcript, asked as the step opens (the
+     kind and the language decide it).  can: true or null (not heard from yet: offered, its sheet says more) ->
+     the card first, the paste box second; every one false -> the card greyed with the reason, after the box. */
+  var jobWho = null, whoAsked = '';
+  function askWho() {
+    if (!partner) { drawJob(); return; }
+    var kind = F.state.src === 'file' ? 'transcribe' : 'record-transcribe', lang = $('#v-lang').value || '';
+    var q = kind + '|' + lang;
+    if (q === whoAsked && jobWho) { drawJob(); return; }
+    whoAsked = q;
+    AF.json('/__jobs/who?kind=' + encodeURIComponent(kind) + '&lang=' + encodeURIComponent(lang)).then(function (r) {
+      if (q !== whoAsked) return;
+      jobWho = r.status === 200 && r.body && r.body.partners ? r.body.partners : null;
+      drawJob();
+    }, function () { jobWho = null; drawJob(); });
+    drawJob();
+  }
+  function drawJob() {
+    var st = $('#s-tr'), place = $('#job-place'), btn = $('#job'), field = $('.af-bigfield', st);
+    if (F.data.job) return;                                  // the card of the job running stands in their place
+    $('#tr-advice').hidden = F.state.src !== 'youtube';
+    $('#job-none').hidden = !!partner;
+    if (!partner) { place.hidden = true; $('#tr-or').hidden = true; return; }
+    var ps = jobWho || [], can = ps.filter(function (p) { return p.can !== false; });
+    var off = !!jobWho && ps.length > 0 && !can.length;
+    var p = can[0] || ps[0] || {name: partner};
+    place.hidden = false;
+    $('#job-b').textContent = 'Have ' + (can.length > 1 ? 'a paired computer' : p.name) + ' make it';
+    btn.setAttribute('aria-disabled', off ? 'true' : 'false');
+    btn.classList.toggle('af-off', off);
+    btn.dataset.why = off ? p.name + ' cannot make it now: ' + (p.why || 'it cannot do this job') + '.' : '';
+    $('#job-sub').textContent = off ? btn.dataset.why + ' Paste the transcript above, or choose a .srt or .vtt.' :
+      (F.state.src === 'file' ? 'The film goes to it; speech to text there writes the transcript and sends it back.' :
+                                'It records the video, speech to text there writes the transcript, and it comes back here.');
+    // first when it can, second (after the box) when it cannot
+    if (off) st.insertBefore(place, $('#job-none'));
+    else st.insertBefore(place, st.firstChild);
+    $('#tr-or').hidden = off;
+    if (!off) st.insertBefore($('#tr-or'), field);
+  }
 
   /* ---- 4B: THE TRANSCRIPT MADE ON A PAIRED COMPUTER.  The job's id is in the flow's draft (F.data.job), so a kill,
      the background or a reopened page finds the card again; while it runs the step waits (decision 6) ---- */
   var jobCard = null;
   function trTools(on) {
-    ['.af-bigfield', '#tr-count', '#job-place'].forEach(function (s) { var n = $(s, $('#s-tr')) || $(s); if (n) n.hidden = !on; });
-    $('#s-tr').querySelectorAll(':scope > p.hint').forEach(function (n) { n.hidden = !on || (n.id === 'job-none' && !!partner); });
+    ['.af-bigfield', '#tr-count', '#job-place', '#tr-or', '#tr-advice', '#job-none'].forEach(function (s) { var n = $(s, $('#s-tr')); if (n) n.hidden = !on; });
+    if (on) drawJob();
   }
   function followJob() {
     var j = F.data.job;
@@ -204,7 +249,7 @@
       F.data.jobWords = t.words && t.words.token || null;
       var took = $('#job-took');
       took.hidden = false;
-      took.textContent = 'Made on ' + (t.by || jj.taken_by_name || 'the computer') + ' by Whisper' + (t.model ? ' (' + t.model + ')' : '') +
+      took.textContent = 'Made on ' + (t.by || jj.taken_by_name || 'the computer') + ' by speech to text' + (t.model ? ' (' + t.model + ')' : '') +
         (t.reviewed ? ', reviewed there' : '') + '; ' + t.lines + ' lines' + (t.words && t.words.count ? ', with word times' : '') +
         '. Check it above, then go on.';
       F.save(); F.st.refresh();
@@ -236,7 +281,11 @@
       filmReady().then(function () { $('#job-took').hidden = true; go(); }, function (e) { $('#job-took').textContent = e.message; });
     } else go();
   }
-  $('#job').addEventListener('click', function () { askJob(null); });
+  $('#job').addEventListener('click', function () {
+    // greyed: it says why, and opens no sheet that would then refuse (E1)
+    if (this.getAttribute('aria-disabled') === 'true') { K.say(this.dataset.why); return; }
+    askJob(null);
+  });
   $('#v-url').addEventListener('input', function () {
     var id = vid(this.value), ok = $('#url-ok');
     ok.hidden = !id; ok.textContent = id ? 'A YouTube video: ' + id + '.' : '';

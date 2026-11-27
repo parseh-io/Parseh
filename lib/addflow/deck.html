@@ -4,7 +4,7 @@
      a deck (?from=<doc id> opens at the exercises, as "Add all exercises" on a document does). -->
 <main class="af-main">
 <div id="flow">
-  <section data-step data-title="How" data-when="fixed!=1" id="s-ways">
+  <section data-step data-choice data-title="How" data-when="fixed!=1" id="s-ways">
     <h2>Exercises</h2>
     <ul class="af-ways" id="ways">
       <li><button type="button" class="af-way" data-v="new"><span class="ic">&#10010;</span><div><b>A new deck</b><span class="sub">Its name and language, then the deck.</span></div></button></li>
@@ -98,7 +98,7 @@
     }});
   AF.tiles($('#ways'), 'way', F, function (v) {
     if (v === 'new') return newDeck();
-    F.st.refresh(); if (F.st.mode() === 'one') F.st.next();
+    AF.goOn(F);                                    // decision 7: the card is the answer
   });
   AF.tiles($('#dup'), 'dup', F);
   if (from) { F.data.doc = F.data.doc || from; }
