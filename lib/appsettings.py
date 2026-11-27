@@ -14,7 +14,8 @@ needs and a computer never asked for:
   * the backup reminder of decision 5 (`reminder`): amber once something MADE ON THIS DEVICE is newer than the last
     backup of its shelf and that backup is over 14 days old (or there is none);
   * the size of each backup BEFORE it is packed (`backup_sizes`): the sum of the files' sizes, quick;
-  * the room left on the device's disk (`free`), the bridge's fallback for ParsehApp.freeSpace();
+  * the room left on the device's disk (`free`), the bridge's fallback for ParsehApp.freeSpace() -- and ONLY that:
+    the page asks the bridge (lib/appbridge.js freeSpace), so a device shows one "free" number (review H1);
   * a backup brought IN as a file: `look` (what it is, its size, what it holds, kept under a token) and then `load`
     (a task on the server, so its progress is found again after the background or a kill of the page);
   * the levels' names per language, with their defaults (`levels`), and the fault report as text (`fault`).
@@ -42,7 +43,10 @@ PAGE = "/m/settings/"
 API = "/m/settings/api/"
 # the sections, in the order the list shows them (docs/app-ui.md "The page"): what syncs and what could be lost
 # first, what is set once last.  The id is the section's address: /m/settings/<id>/
-SECTIONS = (("devices", "Devices"), ("jobs", "Jobs"), ("holds", "What this device holds"), ("backups", "Backups"),
+# review lane I (the owner's decision 9, 2026-11-27): Devices is "Your computers", Jobs is "Work sent to a computer";
+# the ids (the addresses) stay
+SECTIONS = (("devices", "Your computers"), ("jobs", "Work sent to a computer"), ("holds", "What this device holds"),
+            ("backups", "Backups"),
             ("reading", "Reading help"), ("languages", "Languages and look"), ("prompts", "Your prompts"),
             ("about", "About"))
 SECTION_IDS = tuple(s for s, _ in SECTIONS)
@@ -249,7 +253,7 @@ def summary(now=None):
         pass
     return {"ok": True, "version": settingspage.parseh_version(), "sync": sync_line(now),
             "partners": [{"id": p["id"], "name": p.get("name") or ""} for p in ps],
-            "backup": rem, "send": send, "free": free()}
+            "backup": rem, "send": send}
 
 
 # ------------------------------------------------------------------------------------------------ the levels

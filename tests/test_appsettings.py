@@ -242,6 +242,18 @@ class TheRoutes(unittest.TestCase):
         got = json.loads(data)
         self.assertTrue(got["ok"])
         self.assertIn("warn", got["backup"])
+        # review lane I, H1: the page says ONE free number, the bridge's (which asks /free when the app has none);
+        # the summary no longer carries the server's beside it
+        self.assertNotIn("free", got)
+
+    def test_the_sections_names(self):
+        # review lane I, decision 9: Devices is "Your computers", Jobs is "Work sent to a computer"; the ids stay
+        code, data, _r = self.app.ask("GET", "/m/settings/", key=self.KEY)
+        page = data.decode("utf-8")
+        self.assertIn('data-go="devices"><span class="as-rname">Your computers</span>', page)
+        self.assertIn('data-go="jobs"><span class="as-rname">Work sent to a computer</span>', page)
+        self.assertNotIn('>Devices<', page)
+        self.assertNotIn('>Jobs<', page)
 
     def test_a_backup_looked_at_through_the_door(self):
         b = _inner({"a/b/deck.json": "{}"})

@@ -90,3 +90,14 @@ html[data-form="medium"] .as-sides,html[data-form="wide"] .as-sides{grid-templat
 .as-side .dk-btn{width:100%;margin:8px 0}
 .as-diff{font:13px/1.45 ui-monospace,monospace;white-space:pre-wrap;word-break:break-word;margin:4px 0 0;max-height:40vh;overflow:auto;background:var(--card);border-radius:8px;padding:8px}
 .as-diff .as-add{color:#1d7a3a}.as-diff .as-del{color:#b3261e}.as-diff .as-hunk{color:var(--dim)}
+/* review lane I, H3: Reading help, each language folded to one row ("Persian · 3 of 3 · 73 MB"), its downloads under
+   it; the row is the 48-px (and more) target, its chevron turns as it opens; the words wrap, never cut */
+details.as-fold{padding-top:4px;padding-bottom:4px}
+details.as-fold>summary{display:flex;align-items:center;gap:12px;min-height:56px;cursor:pointer;list-style:none;
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation}
+details.as-fold>summary::-webkit-details-marker{display:none}
+details.as-fold>summary .as-grow{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+details.as-fold>summary::after{content:"\203A";flex:none;font-size:24px;color:var(--dim);transition:transform .15s}
+details.as-fold[open]>summary::after{transform:rotate(90deg)}
+details.as-fold[open]>summary{border-bottom:1px solid var(--rule);margin-bottom:4px}
+[data-others] details.as-fold{margin:8px 0}

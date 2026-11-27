@@ -17,8 +17,8 @@
      B  the partner has no recorder: the job waits for a person -- "Record it now" from the computer's Activity, the
         recording page, Whisper; the device is elsewhere, so the end is NOTIFIED (ParsehBridge.notify) and its tap
         lands on the add flow, filled; "Not this one" fails a job in words (Send it again, Paste a transcript
-        instead); Settings → Jobs (no send switch, Under way, The last day, a job's sheet, Remove); a document's LaTeX
-        drawing drawn there and back in its frame; a document's PDF and a book's PDF made there (the PDF sheet, the
+        instead); Settings → Work sent to a computer (no send switch, Under way, The last day, a job's sheet, Remove);
+        a document's LaTeX drawing drawn there and back in its frame; a document's PDF and a book's PDF made there (the PDF sheet, the
         shelf's chip); a film's transcript, the film sent in pieces.
    Last, the suite's own check: a broken kit (the review choice never remembered, served through page.route) must
    make its check fail. */
@@ -197,9 +197,12 @@ async function partA() {
     send: document.querySelector('.dk-send-sheet .dk-sheet-foot .dk-primary').textContent,
     models: [...document.querySelectorAll('.dk-send-more .dk-tile')].map(t => t.dataset.v),
     ownMarked: document.querySelector('.dk-send-more .dk-tile[data-v=""]').getAttribute('aria-checked'),
-    exact: document.querySelector('.dk-send-exact input').checked}));
+    exact: document.querySelector('.dk-send-exact input').checked,
+    note: (document.querySelector('.dk-send-sheet .dk-send-note') || {}).textContent || ''}));
   const sheetWords = await p.evaluate(() => document.querySelector('.dk-send-sheet').innerText);
   check('E1: the send sheet says "speech to text", never "Whisper"', /speech to text/.test(sheetWords) && !/Whisper/.test(sheetWords), sheetWords);
+  check('the sheet says where to follow it by the section\'s name (review lane I, decision 9): Settings → Work sent to a computer',
+        /Follow it in Settings → Work sent to a computer\.$/.test(sheet.note), sheet.note);
   check('the sheet says how before sending: recorded by itself there', sheet.line === 'Recorded by itself on ' + partnerName + '.', sheet.line);
   check('the review choice: "Receive it as it is" marked the very first time (decision 1)', sheet.asis === 'true');
   check('the primary button names the computer', sheet.send === 'Send to ' + partnerName, sheet.send);
@@ -397,16 +400,16 @@ async function partB() {
   await tapText('.dk-job-row button', 'Paste a transcript instead');
   check('Paste a transcript instead: the field is back', await p.evaluate(() => !!document.querySelector('#v-tr').getClientRects().length && !document.querySelector('#job-card .dk-job')));
 
-  // Settings → Jobs
+  // Settings → Work sent to a computer
   await open('/m/settings/jobs/');
   await waitFor(() => !!document.querySelector('[data-jobs-done] .as-jobrow'), null, 15000, 'the jobs list');
   const sj = await p.evaluate(() => ({send: !!document.querySelector('[data-send]'),
     open: [...document.querySelectorAll('[data-jobs-open] .as-jobrow')].length,
     ended: [...document.querySelectorAll('[data-jobs-done] .as-jobrow')].map(r => r.dataset.state)}));
-  check('Settings → Jobs: no send switch on a device (decision 5)', !sj.send);
+  check('Settings → Work sent to a computer: no send switch on a device (decision 5)', !sj.send);
   check('… The last day lists the ended ones, done and failed', sj.ended.includes('done') && sj.ended.includes('failed'), JSON.stringify(sj));
-  await measure('Settings → Jobs');
-  await shot('b06-settings-jobs', 'Settings → Jobs: Under way, The last day.');
+  await measure('Settings → Work sent to a computer');
+  await shot('b06-settings-jobs', 'Settings → Work sent to a computer: Under way, The last day.');
   await tap('[data-jobs-done] .as-jobrow[data-state=failed]');
   await waitFor(() => !!document.querySelector('.dk-sheet .dk-job'), null, 8000, 'the job\'s sheet');
   await shot('b07-job-sheet', 'A job\'s sheet in Settings.');
