@@ -26,6 +26,12 @@
           by a kit rule, no kit piece written by hand lacks the mark, no element the kit made is styled by the
           studio's rule for the same name.
 
+     the old sheets (the review's B5, C4, decision 1; review lane D): the ⚙ sheet is the kit's side sheet at the right
+          on medium, wide and short (400-480 px; half the width sideways), the bottom sheet on narrow, and ends with
+          *Explain the buttons* beside the guide, which turns lib/explain.js's mode on under a band that back ends;
+          the reader's contents is walked as the kit's sheets are (a named dialog, the focus inside, every target
+          48 px), with the play controls gone while it is open and back closing it.
+
    A finding in a file this suite's lane does not own, not yet mended by its lane, is listed in OWED below with the
    file and the lane: it is said on every run and does not fail it; an OWED entry nothing matches any more is said
    too, to be dropped. */
@@ -80,6 +86,68 @@ async function exerciseForm(p) {
   await waitFor(p, () => document.querySelector('.exa-sheet.dk-in'));
   await sleep(700);
 }
+// the reader's contents, opened as a finger opens it (review lane D, C4)
+async function contentsOpen(p) {
+  await waitFor(p, () => document.querySelector('#toc') && document.querySelector('#tocwrap'));
+  await p.locator('#toc').filter({visible: true}).first().tap({timeout: 6000});
+  await waitFor(p, () => !document.querySelector('#tocwrap').hidden);
+  await sleep(500);
+}
+async function contentsAfter(p, where) {
+  const st = await p.evaluate(() => {
+    const dock = document.querySelector('.nc-dock');
+    return {open: !document.querySelector('#tocwrap').hidden, dock: dock ? getComputedStyle(dock).display : 'absent'};
+  });
+  check(`${where}: C4 the play controls are hidden while the contents is open`, st.open && st.dock === 'none', JSON.stringify(st));
+  const back = await p.evaluate(() => window.ParsehPage.onBack());
+  await sleep(400);
+  const shut = await p.evaluate(() => document.querySelector('#tocwrap').hidden);
+  check(`${where}: C4 back closes the contents`, back === true && shut, JSON.stringify({back, shut}));
+}
+/* the ⚙ sheet's place (B5) and its last row (decision 1), measured with it open */
+const gearPlace = `(() => {
+  const pn = [...document.querySelectorAll('.pg-panel')].find(e => !e.hidden && e.getClientRects().length);
+  if (!pn) return null;
+  const r = pn.getBoundingClientRect();
+  const foot = pn.querySelector('.pg-foot');
+  const kids = foot ? [...foot.children].filter(e => !e.hidden) : [];
+  const last = kids[kids.length - 1];
+  return {form: document.documentElement.dataset.form, sheet: pn.classList.contains('pg-sheet'), W: innerWidth, H: innerHeight,
+          l: Math.round(r.left), r: Math.round(innerWidth - r.right), t: Math.round(r.top), b: Math.round(innerHeight - r.bottom),
+          w: Math.round(r.width), explain: !!(last && last.classList.contains('pg-explain') && last.textContent.trim() === 'Explain the buttons'),
+          guideBefore: !!(last && last.previousElementSibling && last.previousElementSibling.classList.contains('px-guide-foot')),
+          explainOn: !!window.ParsehExplain};
+})()`;
+function gearPlaceOk(g) {
+  if (!g || !g.sheet) return false;
+  if (g.form === 'narrow') return g.b <= 1 && g.l <= 1 && g.r <= 1;
+  const right = g.r <= 1 && g.t <= 1 && g.b <= 1 && g.l > 0;
+  if (g.form === 'short') return right && g.w <= Math.max(340, g.W / 2) + 1;
+  return right && g.w >= 399 && g.w <= 481;
+}
+// explain the buttons, from the sheet: the mode on under a band below the bar; a tap explains; back ends both
+async function explainAfter(p, where) {
+  if (!(await openGear(p))) { check(`${where}: decision 1 the ⚙ opens`, false); return; }
+  await p.locator('.pg-panel .pg-explain').filter({visible: true}).first().tap({timeout: 6000});
+  await sleep(600);
+  const on = await p.evaluate(() => {
+    const band = document.querySelector('.dk-band.pg-explain-band'), hdr = document.querySelector('header');
+    return {on: ParsehExplain.on(), band: !!band, gearShut: document.querySelector('.pg-panel').hidden,
+            under: band && hdr ? Math.round(band.getBoundingClientRect().top - hdr.getBoundingClientRect().bottom) : null,
+            dir: band && getComputedStyle(band).direction};
+  });
+  check(`${where}: decision 1 Explain the buttons closes the sheet and turns the mode on under a band below the bar`,
+        on.on && on.band && on.gearShut && on.under !== null && Math.abs(on.under) <= 1 && on.dir === 'ltr', JSON.stringify(on));
+  await p.locator('#toc').filter({visible: true}).first().tap({timeout: 6000});
+  await sleep(500);
+  const said = await p.evaluate(() => ({tip: (document.querySelector('.px-tip') || {}).textContent || '',
+                                        toc: document.querySelector('#tocwrap').hidden}));
+  check(`${where}: decision 1 a tap on ☰ says what it does instead of opening the contents`, !!said.tip && said.toc, JSON.stringify(said));
+  const back = await p.evaluate(() => window.ParsehPage.onBack());
+  await sleep(400);
+  const off = await p.evaluate(() => ({on: ParsehExplain.on(), band: !!document.querySelector('.dk-band.pg-explain-band')}));
+  check(`${where}: decision 1 back ends the mode and takes the band away`, back === true && !off.on && !off.band, JSON.stringify(off));
+}
 async function makeNote(p) {
   await p.goto(dev.base + S.readers.en, {timeout: 60000});
   await editMode(p);
@@ -108,6 +176,8 @@ let STATES = [
   {name: "a note's edit", path: null},
   {name: 'the prompt page', path: '/studio/prompt'},
   {name: 'the reader, editing', path: S.readers.en, prep: editMode},
+  {name: 'the reader, Persian', path: S.readers.fa, after: explainAfter},
+  {name: 'the reader, its contents', path: S.readers.en, prep: contentsOpen, sheet: '#tocpanel', after: contentsAfter},
   {name: 'the player, editing', path: `/youtube/v/${S.video}/`, prep: editMode},
 ];
 if (ONLY) STATES = STATES.filter(s => ONLY.test(s.name));
@@ -348,6 +418,16 @@ async function onePage(p, form, st) {
     check(`${where}: 3.13 with the ⚙ sheet open every control has a name`, ax2.length === 0, ax2.join(' | '));
     const o2 = sift('3.7', st.name, await p.evaluate(insetsWalk(ins)));
     check(`${where}: 3.7 the ⚙ sheet's controls inside the insets`, o2.length === 0, o2.join(' | '));
+    const g = await p.evaluate(gearPlace);
+    check(`${where}: B5 the ⚙ sheet is the side sheet at the right (medium, wide, short), the bottom sheet on narrow`,
+          gearPlaceOk(g), JSON.stringify(g));
+    if (g && g.explainOn)
+      check(`${where}: decision 1 the ⚙ sheet ends with Explain the buttons, beside the guide`, g.explain && g.guideBefore, JSON.stringify(g));
+  }
+  // ---- what this page's own state asks besides (review lane D)
+  if (st.after) {
+    if (!st.sheet) await load(p, st);
+    await st.after(p, where);
   }
   // ---- 3.12: font scale 2 and zoom 200 % at once, in the three themes
   await p.evaluate(() => { try { localStorage.setItem('parseh_zoom', '200'); } catch (_) {} });
