@@ -10,7 +10,8 @@
      * THE LAYOUT IS THE PERSON'S (decision 2): One at a time, Side by side, Stacked, on every form, remembered on the
        device for each form; one at a time by default, side by side on a tablet sideways; side by side keeps the
        scroll together (the computer's own alignment, editor.js alignPanes);
-     * the insert row above the keyboard (decision 1): ↺ [tl] ● [^] ZWNJ (« » outside Persian) and ⋯ More;
+     * the insert row above the keyboard (decision 1): ↺ [tl] ● [^] ZWNJ (« » outside Persian) and ⋯ More, each with
+       a small word under its glyph (the review's F3: Undo · Translit · Colour · Note · ZWNJ or Quotes · More);
      * ＋ Add at the cursor: a picture, a recording, an exercise, a link, what the document already has;
      * a tap on a block of the preview marks it and gives a ✎ (decision 5); a tap on a word opens its cloud;
      * the LaTeX drawing and the maths sheets (decisions 3, 4), Title and languages (decision 7);
@@ -61,6 +62,10 @@
   const titleBtn = $('#ae-title'), state = $('#ae-state'), sw = $('#ae-switch');
   titleBtn.textContent = ($('.doc-title') || {}).textContent || DOC;
   $('.preview-head').setAttribute('data-pane-title', '');
+  // the review's F5: "Live preview · rendered 00:34:27" were a computer's words: "Preview", and the time only when
+  // the preview is stale (static/editor.js, appStatus)
+  $('.preview-head > span:first-child').textContent = 'Preview';
+  $('.preview-head > span:first-child').classList.add('ae-pv-name');
 
   /* ================= the panes, and the layout the person chose (decision 2) ================= */
   const LAYOUT_KEY = 'parseh_editor_layout:';
@@ -111,6 +116,34 @@
     box.appendChild(note);
     const sh = K.sheet({title: 'Layout', content: box});
     sh.el.classList.add('ae-layoutsheet');
+  }
+  /* THE DIRECTION OF THE LINES (the review's F1; part one's rule 3.10).  By default each line of the text goes the way
+     its first letter goes (static/appedit.css: unicode-bidi: plaintext), so a Persian document's `title:`, its
+     `:::exercise` fences and its `- [x]` items read left to right among the Persian lines.  The override stays, for
+     the rare text that needs it: every line right to left, or every line left to right (the computer's own switch,
+     remembered for this document the same way). */
+  function dirSheet() {
+    const D = window.ParsehStudioEditorDir;
+    const box = document.createElement('div');
+    box.className = 'ae-layouts ae-dirs';
+    const now = D.chosen() || 'own';
+    [['own', 'Each line its own way', 'A line goes the way its first letter goes: Persian lines right to left, the markup and English left to right.'],
+     ['rtl', 'Every line right to left', 'The whole text written right to left, whatever a line starts with.'],
+     ['ltr', 'Every line left to right', 'The whole text written left to right, whatever a line starts with.']].forEach(([v, t, d]) => {
+      const b = K.button('', '', t);
+      b.setAttribute('data-dir', v);
+      b.setAttribute('aria-pressed', String(v === now));
+      b.innerHTML = '<span></span><small></small>';
+      b.firstChild.textContent = t; b.lastChild.textContent = d;
+      b.addEventListener('click', () => { if (v === 'own') D.own(); else D.set(v === 'rtl'); sh.close('used'); K.say(t + '.'); });
+      box.appendChild(b);
+    });
+    const note = document.createElement('p');
+    note.className = 'ae-say';
+    note.textContent = 'Only the text you write turns; the preview is drawn as it always is.';
+    box.appendChild(note);
+    const sh = K.sheet({title: 'Direction of the lines', content: box});
+    sh.el.classList.add('ae-dirsheet');
   }
   window.ParsehEditorApp = {
     sideBySide: () => P.mode() === 'two',
@@ -288,13 +321,15 @@
   /* ================= the insert row (decision 1) ================= */
   const prose = () => { const m = /^lang:\s*(\S+)/m.exec(src.value.slice(0, 600)); return m ? m[1] : 'en'; };
   const persian = () => E.lang().code === 'fa' || prose() === 'fa';
+  /* each with a small word under its glyph (the review's F3, the owner's decision 8): Undo · Translit · Colour · Note ·
+     ZWNJ (Quotes for « » outside Persian documents) · More; the kit draws it (Devkit.keybar's `word`) */
   const ROW = [
-    {id: 'undo', label: '↺', title: 'Undo', run: () => E.undo()},
-    {id: 'tl', label: '[tl]', title: 'The language being learnt: [ … ]{tl}', run: () => click('#ins-tl')},
-    {id: 'colour', label: '●', title: 'Colour the selected letters', room: true, run: () => colourSheet()},
-    {id: 'note', label: '[^]', title: 'A footnote', room: true, run: () => noteDialog()},
-    persian() ? {id: 'zwnj', label: 'ZWNJ', title: 'Zero-width non-joiner (نیم‌فاصله)', run: () => click('#ins-zwnj')}
-              : {id: 'guill', label: '« »', title: 'Guillemets', wrap: ['«', '»']},
+    {id: 'undo', label: '↺', word: 'Undo', title: 'Undo', run: () => E.undo()},
+    {id: 'tl', label: '[tl]', word: 'Translit', title: 'The language being learnt: [ … ]{tl}', run: () => click('#ins-tl')},
+    {id: 'colour', label: '●', word: 'Colour', title: 'Colour the selected letters', room: true, run: () => colourSheet()},
+    {id: 'note', label: '[^]', word: 'Note', title: 'A footnote', room: true, run: () => noteDialog()},
+    persian() ? {id: 'zwnj', label: '|', word: 'ZWNJ', title: 'Zero-width non-joiner (نیم‌فاصله)', run: () => click('#ins-zwnj')}
+              : {id: 'guill', label: '« »', word: 'Quotes', title: 'Guillemets', wrap: ['«', '»']},
   ];
   const MORE = [
     {id: 'redo', label: '↻', title: 'Redo', run: () => E.redo()},
@@ -320,7 +355,7 @@
     {id: 'maths', label: '∑ Maths…', title: 'A formula, with its picture', room: true, run: () => click('#btn-math-editor')},
     {id: 'latex', label: 'LaTeX drawing…', title: 'A drawing made by LaTeX (drawn by a paired computer)', room: true, run: () => click('#btn-latex-editor')},
   ]);
-  const KB = K.keybar([src], {label: 'Insert', buttons: ROW, more: MORE, moreLabel: '⋯', moreTitle: 'More inserts',
+  const KB = K.keybar([src], {label: 'Insert', buttons: ROW, more: MORE, moreLabel: '⋯', moreWord: 'More', moreTitle: 'More inserts',
                               moreSheetTitle: 'Insert'});
   KB.el.classList.add('ae-keybar');
   // THE CARET KEPT ABOVE THE ROW while typing, wrapping, and at the end of the text (the kit's keepInView, item 2)
@@ -575,7 +610,7 @@
                                                                              e => say(e.message))), 'ae-m-copy']])
         .concat(NOTE || !partner ? [] : [['PDF…', then(pdfSheet), 'ae-m-pdf']])
         .concat([['Throw away the changes…', then(throwAway), 'ae-m-discard']])],
-      ['The text', [['⇄ Written right to left', then(() => click('#btn-editor-dir')), 'ae-m-dir'],
+      ['The text', [['⇄ Direction of the lines…', then(dirSheet), 'ae-m-dir'],
                     ['Layout…', then(layoutSheet), 'ae-m-layout'],
                     [spelling() ? 'Spelling suggestions: on' : 'Spelling suggestions: off', then(() => spelling(!spelling())), 'ae-m-spell'],
                     ['Undo', then(() => E.undo()), 'ae-m-undo'], ['Redo', then(() => E.redo()), 'ae-m-redo']]]]);

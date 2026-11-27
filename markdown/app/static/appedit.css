@@ -5,6 +5,18 @@
    hidden here and a device's bar, panes and insert row (lib/devkit.js) work the same editor. */
 
 html:has(body.ae){height:100%;overflow:hidden}
+/* THE THEME (the review's F2: the editor stayed light in the dark).  The studio gives its dark and sepia tokens on
+   <body data-theme> (static/sheet.css); the kit's tokens are made on :root (lib/devkit.css), where they never see
+   them, so the field, the preview, the insert row and the sheets came out in the light palette.  Made again here, on
+   the body, they take the theme the body wears -- as lane C did for the bar (.dk-bar) */
+body.ae{--dk-bg:var(--card,var(--chrome-panel,#fff));--dk-ink:var(--ink,var(--chrome-fg,#241e21));
+  --dk-dim:var(--graytx,var(--chrome-mut,#635358));--dk-rule:var(--rule,var(--chrome-line,#e3d9dd));
+  --dk-accent:var(--accent,#be3455);--dk-accent-fg:var(--accent-fg,#fff);
+  --dk-page:var(--bg,var(--chrome-bg,#f3eff1));color:var(--dk-ink)}
+/* the secondary words (the state, the insert row's words) at 4.5:1 or more on the field in every theme: sepia's own
+   --graytx is 5.3:1 on its panel, where --chrome-mut was 4.4:1 */
+body.ae[data-theme=dark]{--dk-hl:#4a2a35}
+body.ae[data-theme=sepia]{--dk-hl:#efdcc8}
 body.ae{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;
   padding:var(--dk-safe-t,0) var(--dk-safe-r,0) 0 var(--dk-safe-l,0);background:var(--dk-page)}
 /* what a device does not have: the computer's bar (its buttons are worked from the device's), the preview's own tab,
@@ -40,6 +52,11 @@ body.ae #src{flex:1 1 auto;width:100%;height:auto;min-height:0;box-sizing:border
    computer (editor.js rtlFace) -- the rule above had taken its place */
 body.ae #src{font-family:ui-monospace,Menlo,Consolas,monospace,var(--ae-script-face,monospace)}
 body.ae #src[data-face]{font-family:var(--src-face);font-size:16px}
+/* EACH LINE ITS OWN WAY (the review's F1; part one's rule 3.10): a line takes the direction of its first strong
+   letter, so a Persian document's `title:`, `:::exercise` and `- [x]` lines read left to right and its Persian lines
+   right to left, each from its own side; ⋯ → Direction of the lines turns the whole text one way (data-lines=one,
+   static/editor.js) */
+body.ae #src[data-lines=own]{unicode-bidi:plaintext;text-align:start}
 /* the text ends above the insert row: its last line can be scrolled clear of the row (the design's end-of-text fix) */
 html.dk-keybar-on body.ae #src{padding-bottom:calc(var(--dk-keybar-h,56px) + 24px)}
 body.ae .preview-head{flex:none;display:none;align-items:center;gap:8px;font-size:12.5px;color:var(--dk-dim);

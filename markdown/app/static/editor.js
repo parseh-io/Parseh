@@ -400,9 +400,10 @@ function initEdit() {
   async function preview() {
     liveSend();           // the preview in its own tab, if there is one (below)
     try {
+      const sent = src.value;
       const data = await api("/api/preview",
                              {method: "POST",
-                              json: {markdown: src.value, doc_id: DOC_ID}});
+                              json: {markdown: sent, doc_id: DOC_ID}});
       if (!data.ok) throw new Error(data.error);
       panelClosers.forEach(c => c());
       sheet.innerHTML = data.doc.html;
@@ -424,15 +425,42 @@ function initEdit() {
       }
       armClipReplay(sheet);
       bindExercises(sheet, {preview: true, onEdit: editExerciseAt});
-      status.textContent = (data.doc.target_error ? data.doc.target_error + " · " : "")
-        + "rendered " + new Date().toTimeString().slice(0, 8);
-      status.classList.toggle("err", !!data.doc.target_error);
+      if (APP) {
+        // a device (the review's F5): no clock while the preview is the text; the time only once it is stale
+        appDrawn = {at: new Date(), text: sent, err: ""};
+        appStatus(data.doc.target_error || "");
+      } else {
+        status.textContent = (data.doc.target_error ? data.doc.target_error + " · " : "")
+          + "rendered " + new Date().toTimeString().slice(0, 8);
+        status.classList.toggle("err", !!data.doc.target_error);
+      }
       setTimeout(alignPanes, 0);   // not rAF: it stalls in a hidden pane
     } catch (e) {
+      if (APP) { appDrawn.err = e.message; appStatus(""); return; }
       status.textContent = "render error: " + e.message;
       status.classList.add("err");
     }
   }
+  /* THE PREVIEW'S STATE ON A DEVICE (a0.7.1, the review's F5: "Live preview · rendered 00:34:27" was a computer's
+     words).  The head says "Preview" (static/appedit.js); the status is empty while the preview shows the text as it
+     is, and says the time of the text it shows only when it is stale: the text changed and no new preview came for
+     two seconds, or drawing it failed. */
+  let appDrawn = {at: null, text: null, err: ""}, appStale = 0;
+  function appStatus(targetError) {
+    const hhmm = d => d.toTimeString().slice(0, 5);
+    const stale = appDrawn.err || (appDrawn.text !== null && appDrawn.text !== src.value);
+    let say = targetError || "";
+    if (stale && appDrawn.at) say = (appDrawn.err ? "Could not draw it again: " + appDrawn.err + " · " : "")
+      + "shows the text of " + hhmm(appDrawn.at);
+    else if (appDrawn.err) say = "Could not draw it: " + appDrawn.err;
+    status.textContent = say;
+    status.classList.toggle("err", !!(appDrawn.err || targetError));
+    status.classList.toggle("pv-stale", !!stale);
+  }
+  if (APP) src.addEventListener("input", () => {
+    clearTimeout(appStale);
+    appStale = setTimeout(() => { if (appDrawn.text !== src.value) appStatus(""); }, 2000);
+  });
 
   /* ---- pane alignment --------------------------------------------------
      The renderer tags every top-level block with its source line
@@ -652,6 +680,9 @@ function initEdit() {
   function applyEditorDir() {
     const rtl = (chosenDir || (prose.dir === "rtl" ? "rtl" : "ltr")) === "rtl";
     src.dir = rtl ? "rtl" : "ltr";
+    // a device (the review's F1, part one's rule 3.10): each line takes its own first letter's direction
+    // (static/appedit.css, unicode-bidi: plaintext) until the person chooses one direction for the whole text
+    if (APP) src.dataset.lines = chosenDir ? "one" : "own";
     const face = rtl ? rtlFace() : null;
     if (face) {
       src.dataset.face = face;
@@ -687,6 +718,9 @@ function initEdit() {
   window.ParsehStudioEditorDir = {
     isRtl: () => src.dir === "rtl",
     set: rtl => setEditorDir(!!rtl, false),
+    // a device only (the review's F1): the direction chosen for the whole text, or null (each line its own way)
+    ...(APP ? {chosen: () => chosenDir,
+               own: () => { chosenDir = null; storeDir(DOC_ID, ""); applyEditorDir(); }} : {}),
     subscribe: fn => { dirSubs.add(fn); return () => dirSubs.delete(fn); },
   };
   applyEditorDir();
