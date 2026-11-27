@@ -21,11 +21,16 @@
           at once, in light, dark and sepia: no sideways scroll, no text cut by a hidden overflow (a line clamp of
           two lines or more, a blurb's preview, is not a cut; a word kept for a screen reader is not text on the
           screen), every tap area 48 px (the walk of 3.1).
+     the kit's namespace (the review's A1, tests/kitmark.mjs): every rule of lib/devkit.css that names a class the
+          studio also uses asks for the kit's mark (data-dkit); on every page, no element of the studio's is styled
+          by a kit rule, no kit piece written by hand lacks the mark, no element the kit made is styled by the
+          studio's rule for the same name.
 
    A finding in a file this suite's lane does not own, not yet mended by its lane, is listed in OWED below with the
    file and the lane: it is said on every run and does not fail it; an OWED entry nothing matches any more is said
    too, to be dropped. */
 import { startDevice, settle, FORMS } from './applaunch.mjs';
+import { cssProblems, walkScript } from './kitmark.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const env = k => Deno.env.get(k) || '';
@@ -50,6 +55,10 @@ function sift(rule, page, list) {
   }
   return left;
 }
+
+const KIT = await cssProblems();
+check(`the kit's namespace: every rule of lib/devkit.css naming one of the studio's classes (${KIT.shared.join(' ')}) asks for the mark`,
+      KIT.unmarked.length === 0, KIT.unmarked.slice(0, 12).join(' | '));
 
 const dev = await startDevice({tree: 'seeded', headless: true,
                                run: Deno.env.get('HOME') + '/.cache/parseh-tests-tmp/a071-fixc/rules-run'});
@@ -296,6 +305,12 @@ async function onePage(p, form, st) {
   await load(p, st);
   const out37 = sift('3.7', st.name, await p.evaluate(insetsWalk(ins)));
   check(`${where}: 3.7 every control of a fixed or sticky bar inside the insets`, out37.length === 0, out37.join(' | '));
+  // ---- the kit's namespace (review A1)
+  const km = await p.evaluate(walkScript, {shared: KIT.shared, studio: KIT.studio});
+  check(`${where}: no element of the studio's styled by a kit rule`, km.kitRules > 0 && km.caught.length === 0,
+        km.kitRules ? km.caught.slice(0, 6).join(' | ') : 'lib/devkit.css not on the page');
+  check(`${where}: every kit piece with a name the studio uses carries the kit's mark`, km.unmarked.length === 0, km.unmarked.slice(0, 6).join(' | '));
+  check(`${where}: no element the kit made styled by the studio's rule of the same name`, km.reverse.length === 0, km.reverse.slice(0, 6).join(' | '));
   // ---- 3.13
   const ax = sift('3.13', st.name, await axWalk(p));
   check(`${where}: 3.13 every control has a role and a name`, ax.length === 0, ax.join(' | '));

@@ -21,8 +21,11 @@
      * a follow-up made of selected exercises, its steps moved by ⋯ → Move to place…, saved;
      * a Jolly card holding a LaTeX drawing: the note, LaTeX drawing… in the bar's More (decision 6);
      * the deck deleted to the bin and put back from Settings (decision 8);
+     * studying and cramming in the five forms: the card on the screen with its text, the answer shown, graded
+       (the review's A1; EX_STUDY_ONLY=1 runs this part alone);
    and last the suite's own check: deliberately broken code (served through page.route) must make its checks fail. */
 import { startDevice, settle, FORMS } from './applaunch.mjs';
+import { cssProblems, walkScript } from './kitmark.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const results = [];
@@ -464,6 +467,103 @@ async function bin() {
   check('decision 8: Put back brings the deck back whole', (await itemsOf('english/moved-here')).length === n, String(n));
 }
 
+/* ======================= studying and cramming: the card on the screen (review A1, lane A) =======================
+   The studio's card is <article class="sheet dk-sheet">, a name the kit uses for its own sheets: until the kit's
+   rules asked for its mark (data-dkit) the card was a kit sheet parked below the screen, in every form.  Measured by
+   the card's box and by what a finger would touch at its first line of text, never by a class or a style. */
+const cardSeen = sel => p.evaluate(s => {
+  const c = document.querySelector(s);
+  if (!c) return {why: 'no ' + s};
+  c.scrollIntoView({block: 'nearest'});
+  const r = c.getBoundingClientRect(), W = innerWidth, H = innerHeight;
+  const out = {top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right), W, H};
+  if (!r.width || !r.height) return Object.assign(out, {why: 'no box'});
+  if (r.top < -1 || r.top > H - 40 || r.left < -1 || r.right > W + 1) return Object.assign(out, {why: 'the box off the screen'});
+  // the first line of text in the card: in the viewport, and what is at its middle is the card's
+  const tw = document.createTreeWalker(c, NodeFilter.SHOW_TEXT, {acceptNode: n => n.textContent.trim() ? 1 : 2});
+  for (let n; (n = tw.nextNode());) {
+    const rg = document.createRange(); rg.selectNodeContents(n);
+    const b = [...rg.getClientRects()].find(q => q.width > 2 && q.height > 2);
+    if (!b) continue;
+    const x = b.left + Math.min(b.width, 40) / 2, y = b.top + b.height / 2;
+    if (y < 0 || y > H || x < 0 || x > W) return Object.assign(out, {why: 'its text off the screen at ' + Math.round(y)});
+    const at = document.elementFromPoint(x, y);
+    const cs = getComputedStyle(n.parentElement);
+    if (cs.visibility === 'hidden' || +cs.opacity === 0) return Object.assign(out, {why: 'its text hidden'});
+    if (!at || !c.contains(at)) return Object.assign(out, {why: 'its text covered by ' + (at ? at.tagName + '.' + at.className : 'nothing')});
+    return Object.assign(out, {ok: true, text: n.textContent.trim().slice(0, 40)});
+  }
+  return Object.assign(out, {why: 'no text'});
+}, sel);
+async function kitWalk(where) {
+  const km = await p.evaluate(walkScript, {shared: KIT.shared, studio: KIT.studio});
+  check(`${where}: no element of the studio's styled by a kit rule`, km.kitRules > 0 && km.caught.length === 0,
+        km.kitRules ? km.caught.slice(0, 6).join(' | ') : 'lib/devkit.css not on the page');
+  check(`${where}: no element the kit made styled by the studio's rule of the same name`, km.reverse.length === 0, km.reverse.slice(0, 6).join(' | '));
+  return km.kitRules > 0 && !km.caught.length && !km.reverse.length;
+}
+let KIT = null;
+const vis = s => p.evaluate(q => { const e = document.querySelector(q); return !!(e && !e.hidden && e.getClientRects().length); }, s);
+async function studying() {
+  console.log('\nstudying and cramming: the card on the screen');
+  KIT = KIT || await cssProblems();
+  const out = {};
+  for (const f of ORDER) {
+    await dev.turn(f); await sleep(300);
+    await dev.open('/exercises/deck/' + DECK + '/study'); await settle(p, 1200);
+    await waitFor(() => { const s = document.querySelector('#study-stage'); return s && !s.querySelector('.pv-status') && s.textContent.trim(); },
+                  null, 20000, 'a card to study');
+    await sleep(300);
+    const a = await cardSeen('#study-stage');
+    check(`${f}: studying, the card is on the screen with its text`, a.ok, JSON.stringify(a));
+    await shot(`${f}--30-study`, 'studying: the card');
+    // a card is turned (Show answer), an exercise answered and checked (Check)
+    if (await vis('#btn-show')) await tap('#btn-show');
+    else {
+      if (await vis('#study-stage .ex-option')) await tap('#study-stage .ex-option');
+      await tap('#btn-check');
+    }
+    await waitFor(() => !document.querySelector('#study-solution').hidden || document.querySelector('#rating-bar:not([hidden]), #btn-next:not([hidden])'),
+                  null, 15000, 'the answer');
+    await sleep(300);
+    const b = await cardSeen('#study-stage');
+    check(`${f}: studying, the answer shown, the card still on the screen`, b.ok, JSON.stringify(b));
+    await shot(`${f}--31-study-answer`, 'studying: the answer shown');
+    const k1 = await kitWalk(`${f}: studying`);
+    const before = await p.evaluate(() => document.querySelector('#study-stage').textContent);
+    const next = await p.evaluate(() => { const n = document.querySelector('#btn-next'); return n && !n.hidden && n.getClientRects().length ? '#btn-next' : '#rating-bar [data-rating=good]'; });
+    await tap(next);
+    await waitFor(t => { const s = document.querySelector('#study-stage'); const d = document.querySelector('#study-done');
+                         return (d && !d.hidden) || (s && !s.querySelector('.pv-status') && s.textContent !== t); }, before, 20000, 'the next card');
+    await sleep(300);
+    const doneNow = await p.evaluate(() => !document.querySelector('#study-done').hidden);
+    const c = doneNow ? {ok: true} : await cardSeen('#study-stage');
+    check(`${f}: studying, graded, the next card on the screen`, c.ok, JSON.stringify(c));
+    // cramming, the whole deck
+    await dev.open('/exercises/deck/' + DECK + '/cram#all'); await settle(p, 1200);
+    await waitFor(() => { const s = document.querySelector('#cram-stage'); return s && !s.querySelector('.pv-status') && s.textContent.trim(); },
+                  null, 20000, 'a card to cram');
+    await sleep(300);
+    const d = await cardSeen('#cram-stage');
+    check(`${f}: cramming, the card is on the screen with its text`, d.ok, JSON.stringify(d));
+    await shot(`${f}--32-cram`, 'cramming: the card');
+    // the order is random: a card is turned (Show answer), an exercise answered and checked (Check)
+    if (await vis('#cram-show')) await tap('#cram-show');
+    else {
+      if (await vis('#cram-stage .ex-option')) await tap('#cram-stage .ex-option');
+      await tap('#cram-check');
+    }
+    await waitFor(() => document.querySelector('#cram-correct:not([hidden]), #cram-next:not([hidden]), #cram-wrong:not([hidden])'),
+                  null, 15000, 'the answer');
+    await sleep(300);
+    const e = await cardSeen('#cram-stage');
+    check(`${f}: cramming, the answer shown, the card still on the screen`, e.ok, JSON.stringify(e));
+    const k2 = await kitWalk(`${f}: cramming`);
+    out[f] = a.ok && b.ok && c.ok && d.ok && e.ok && k1 && k2;
+  }
+  return {cardOk: Object.values(out).every(Boolean)};
+}
+
 /* ======================= 6. the suite's own check ======================= */
 async function everyType() {
   console.log('\nevery type opens in the form');
@@ -540,6 +640,13 @@ The keyboard shots are the page as the keyboard leaves it (the keyboard itself i
 }
 
 try {
+  if (Deno.env.get('EX_STUDY_ONLY')) {          // studying and cramming alone (the A1 check, quickly)
+    await studying();
+    await dev.close();
+    const bad = results.filter(r => !r.ok);
+    console.log(`\n${results.length - bad.length} of ${results.length} checks passed`);
+    Deno.exit(bad.length ? 1 : 0);
+  }
   await forms();
   await makeCard();
   await drafts();
@@ -548,6 +655,8 @@ try {
   await followUp();
   await latex();
   await bin();
+  await studying();
+  await dev.turn('phone'); await sleep(300);
   check('the range on its own (the broken pass runs it too)', (await rangeOnly()).rangeOk);
   check('no error on the page', p.errors.length === 0, p.errors.join(' | '));
   if (!Deno.env.get('EX_QUICK')) await broken();
