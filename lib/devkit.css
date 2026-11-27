@@ -434,6 +434,11 @@ html[data-form=short] .dk-pickbar{left:auto;width:min(60vw,520px)}
    the title takes what is left, wraps to two lines and then ellipsises.  The whole width of the window on every
    form, so on a tablet it spans Settings' two panes (H4); its controls keep out of the notch (3.7).  Every rule
    hangs off the bar's own dk-bar classes. */
+/* its colours read where it stands: the studio's pages give their dark and sepia tokens on <body>, which the kit's
+   :root tokens never see (a document's bar came out white in the dark) */
+.dk-bar{--dk-bg:var(--card,var(--chrome-panel,#fff));--dk-ink:var(--ink,var(--chrome-fg,#241e21));
+  --dk-dim:var(--dim,var(--chrome-mut,#635358));--dk-rule:var(--rule,var(--chrome-line,#e3d9dd));
+  --dk-accent:var(--accent,#be3455);--dk-accent-fg:var(--accent-fg,#fff)}
 .dk-bar{position:sticky;top:0;z-index:55;box-sizing:border-box;display:flex;align-items:center;gap:4px;
   width:100%;min-height:56px;margin:0;
   padding:calc(4px + var(--dk-safe-t)) calc(4px + var(--dk-safe-r)) 4px calc(4px + var(--dk-safe-l));
