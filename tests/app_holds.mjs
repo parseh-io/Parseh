@@ -141,7 +141,16 @@ w.close(); print('1')`, Pt);
     await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
     await sleep(400);
   }
+  // the page's own state first: the ⚙'s *On this device* group is drawn once the device has answered what it holds of
+  // this thing (lib/appholds.js loadUnit, an ask that may wait on the computer); a gear opened before that has no
+  // such row on its index and is not moved to it when the row comes (review integration: the red of "the five
+  // forms" and once of "Remove from this device", both on a busy computer)
+  async function groupDrawn() {
+    const n = await until(() => page.evaluate(() => (document.getElementById('ah-gear') || {}).childElementCount || 0), 30000, 300);
+    assert(n > 0, 'the ⚙\'s On this device group is drawn (the device answered what it holds of the book)');
+  }
   async function openGroup() {
+    await groupDrawn();
     await tap('[data-parseh-gear]');            // the app bar's ⚙ (the review's lane C), which presses the gear
     await sleep(500);
     const idx = page.locator('[data-pg-index=ondevice]').filter({visible: true});
@@ -494,6 +503,7 @@ print(json.dumps(re.sub(r'[^a-z0-9]+','-',n.lower()).strip('-')[:60]))`, D);
     await sleep(1200);
     // the ⚙ is opened by its handle in each form (on a phone turned sideways the reader's header button sits outside
     // the viewport in the harness: the reader's layout, not 4A's -- noted for the integrator); then by touch again
+    await groupDrawn();
     await page.evaluate(() => ParsehGear.mounted().open('ondevice'));
     await sleep(600);
     await tap('#ah-gear button:has-text("Choose")');
