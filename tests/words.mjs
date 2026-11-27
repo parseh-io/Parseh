@@ -24,7 +24,10 @@ const errors=[]; page.on('pageerror', e=>{errors.push(e.message);console.log('PA
 // script full of syntax errors ("Unexpected token '<'").
 const LAYERS = ['activity.js', 'prefs.js', 'keep.js', 'explain.js', 'pagezoom.js',
                 'narrctl.js', 'wordtouch.js', 'mobileplayer.js', 'guidelink.js', 'jobs.js', 'syncpage.js'];
-const isLayer = p => LAYERS.some(n => p.endsWith('/' + n));
+// and any other script it learns to load later (chunkflow.js, vocbuttons.js, later.js ... had joined the list
+// without this suite hearing of it): every .js asked of this server is not found; the two this suite tests are put
+// on the page by addScriptTag, which asks nothing of it
+const isLayer = p => LAYERS.some(n => p.endsWith('/' + n)) || p.endsWith('.js');
 await page.route(u => u.href.startsWith('http://parseh.test/') && isLayer(u.pathname),
                  route => route.fulfill({status:404, body:''}));
 await page.route(u => u.href.startsWith('http://parseh.test/') && !isLayer(u.pathname),

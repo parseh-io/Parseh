@@ -645,7 +645,9 @@ prompt: |
   const replacements={BASE:'',STUDIO:'',TITLE:'Authoring',DOC_ID:'',TARGET:'ar',MARKDOWN:initial,
     LANG_JSON:JSON.stringify(previewDoc.lang_record),LANGS_JSON:JSON.stringify([previewDoc.lang_record]),
     PROSE_JSON:JSON.stringify({code:'en',name:'English',native:'English',dir:'ltr',babel:'english',taught:true}),
-    DECKS_BASE:'',NOTES_SOURCE:'',NAMES_MARK:'',SYNC_UNIT:'',...audioKeys};
+    DECKS_BASE:'',NOTES_SOURCE:'',NAMES_MARK:'',SYNC_UNIT:'',
+    // the app mode's head and foot (a0.7.1, 3D): empty on a computer, as server.py fills them with the mode off
+    APP_EDIT_HEAD:'',APP_EDIT_FOOT:'',...audioKeys};
   for(const [key,value] of Object.entries(replacements))editHtml=editHtml.replaceAll(`{{${key}}}`,()=>value);
   // a key the template gained and this page does not fill would be served as
   // literal braces, and a script path with braces in it is a file that is never found
