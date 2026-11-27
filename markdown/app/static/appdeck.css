@@ -19,9 +19,9 @@ html[data-app] body[data-page=deck] main.dk-container{flex:1 1 auto;min-height:0
 #ad-panes{flex:1 1 auto;min-height:0}
 #ad-panes>.dk-panes-row>[data-pane]{padding:0 16px 16px;box-sizing:border-box}
 .ad-head{padding:12px 0 8px}
-.ad-langs{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px;color:var(--dim,#635358)}
+.ad-langs{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px;color:var(--dk-dim)}
 .ad-counts,.ad-due{margin:6px 0 0;font-size:14px}
-.ad-due{color:var(--dim,#635358)}
+.ad-due{color:var(--dk-dim)}
 .ad-acts{display:flex;gap:8px;margin-top:10px}
 .ad-acts .dk-btn{flex:1 1 0;min-height:52px;text-decoration:none}
 .ad-acts .ad-quiet{opacity:.8}
@@ -35,18 +35,18 @@ html[data-app] body[data-page=deck] main.dk-container{flex:1 1 auto;min-height:0
 .ad-chips:empty{display:none}
 .ad-chip{display:inline-flex;align-items:center;gap:4px;padding-left:12px;border:1px solid var(--dk-rule);border-radius:24px;font-size:14px;background:var(--dk-bg)}
 .ad-chip .dk-btn{border:none;background:transparent;font-size:20px}
-.ad-shown{margin:4px 0;font-size:13px;color:var(--dim,#635358)}
+.ad-shown{margin:4px 0;font-size:13px;color:var(--dk-dim)}
 .ad-shown:empty{display:none}
 .ad-rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
 .ad-row{display:flex;align-items:center;gap:6px;min-height:72px;box-sizing:border-box;padding:8px 12px;border:1px solid var(--dk-rule);
-  border-radius:12px;background:var(--dk-bg);cursor:pointer;-webkit-user-select:none;user-select:none}
+  border-radius:12px;background:var(--dk-bg);color:var(--dk-ink);cursor:pointer;-webkit-user-select:none;user-select:none}
 .ad-row[hidden]{display:none}
 .ad-row.ad-now{border-color:var(--accent,#be3455);box-shadow:inset 4px 0 0 var(--accent,#be3455)}
 .ad-rowmain{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
-.ad-kick{font-size:13px;color:var(--dim,#635358);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ad-kick{font-size:13px;color:var(--dk-dim);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .ad-exc{font-size:16px;white-space:normal;overflow-wrap:anywhere;unicode-bidi:plaintext}
-.ad-meta{font-size:13px;color:var(--dim,#635358);white-space:normal;overflow-wrap:anywhere}
-.ad-empty{color:var(--dim,#635358)}
+.ad-meta{font-size:13px;color:var(--dk-dim);white-space:normal;overflow-wrap:anywhere}
+.ad-empty{color:var(--dk-dim)}
 /* + Exercise: low at the right of the list, 56 px, hidden in the select mode */
 .ad-fab{position:sticky;bottom:calc(16px + var(--dk-safe-b,0px));display:flex;margin:16px 0 0 auto;min-height:56px;padding:0 22px;
   border-radius:28px;font-size:17px;box-shadow:0 4px 14px rgba(0,0,0,.22);z-index:4}
@@ -55,7 +55,7 @@ body.ad-selecting #ad-panes>.dk-panes-row>[data-pane=a]{padding-bottom:96px}
 html[data-form=short] body.ad-selecting #ad-panes>.dk-panes-row>[data-pane=a]{padding-bottom:16px;padding-right:166px}
 /* the second pane: one exercise */
 .ad-one{display:flex;flex-direction:column;gap:12px;padding-top:12px!important}
-.ad-pick,.ad-dim{color:var(--dim,#635358)}
+.ad-pick,.ad-dim{color:var(--dk-dim)}
 .ad-pv{border:1px solid var(--dk-rule);border-radius:12px;padding:12px;overflow-x:auto}
 .ad-facts{display:flex;flex-direction:column;gap:4px;font-size:14px}
 .ad-facts a{display:inline-flex;align-items:center;min-height:48px}
@@ -64,13 +64,13 @@ html[data-form=short] body.ad-selecting #ad-panes>.dk-panes-row>[data-pane=a]{pa
 .ad-oneacts .dk-btn{flex:1 1 0}
 #ad-panes.dk-two>.dk-panes-row>[data-pane=a]{padding-right:12px}
 /* the half-written card */
-.ad-halfway small{display:block;font-weight:400;color:var(--dim,#635358);font-size:13px}
+.ad-halfway small{display:block;font-weight:400;color:var(--dk-dim);font-size:13px}
 /* sheets of the page */
 .ad-field{display:block;margin:0 0 12px}
 .ad-field>span{display:block;font-size:14px;margin-bottom:4px}
 .ad-decks{display:flex;flex-direction:column;gap:8px}
 .ad-decktile,.exa-choice{flex-direction:column;align-items:flex-start;justify-content:center;text-align:start;padding:8px 14px;min-height:56px;width:100%}
-.ad-decktile small,.exa-choice small{font-size:13px;color:var(--dim,#635358);font-weight:400}
+.ad-decktile small,.exa-choice small{font-size:13px;color:var(--dk-dim);font-weight:400}
 .ad-newdeck{border-style:dashed}
 .ad-raw{min-height:50vh;font-family:ui-monospace,monospace;font-size:14px}
 

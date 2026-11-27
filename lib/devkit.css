@@ -56,6 +56,23 @@
   --dk-safe-l:max(env(safe-area-inset-left,0px),var(--app-inset-left,0px));
   --dk-safe-r:max(env(safe-area-inset-right,0px),var(--app-inset-right,0px));
 }
+/* review lane F1: THE KIT'S COLOURS ON THE STUDIO'S PAGES (finding A2).  The tokens above are worked out on :root, but
+   the studio's pages (the documents, the decks, a deck's page) put their theme on <body data-theme> (static/sheet.css:
+   body[data-theme=dark] {--chrome-panel ...}), so on <html> they are still the light ones and every kit piece kept a
+   white card under the dark theme's pale text (a deck's rows: rgb(219,205,210) on white, 1.4 : 1).  Worked out again
+   on <body>, they take the palette that is on the screen; on Parseh's own pages (lib/parseh.css's tokens sit on
+   <html>) body inherits the same values, so nothing there changes.  The studio's names come second in each chain:
+   --chrome-fg, --chrome-mut, --chrome-line. */
+body{
+  --dk-bg:var(--card,var(--chrome-panel,#fff));
+  --dk-ink:var(--ink,var(--chrome-fg,#241e21));
+  --dk-dim:var(--dim,var(--chrome-mut,#635358));
+  --dk-rule:var(--rule,var(--chrome-line,#e3d9dd));
+  --dk-accent:var(--accent,#be3455);
+  --dk-accent-fg:var(--accent-fg,#fff);
+  --dk-page:var(--bg,var(--chrome-bg,#f3eff1));
+  --dk-hl:var(--hl,color-mix(in srgb,var(--dk-accent) 16%,var(--dk-bg)));
+}
 /* THE EDGES FOR THE PAGES' OWN TOP BARS (section 3.7; found by tests/app_rules.mjs): the hub's and the shelves' bar,
    the studio's, the reader's and the player's header keep out of the notch.  A transparent border of the inset's
    height: the bar's background runs up under it (edge to edge), its controls sit below it.  This file loads in the
@@ -227,6 +244,17 @@ html[data-form=short] .dk-actionbar .dk-count{flex:none}
 html[data-form=medium] .dk-actionbar,html[data-form=wide] .dk-actionbar{left:50%;right:auto;transform:translateX(-50%);
   bottom:calc(16px + var(--dk-safe-b));border-radius:14px;border:1px solid var(--dk-rule);max-width:calc(100vw - 32px)}
 
+/* review lane F1: ONE SELECT BAR (A4, D1; lib/devkit.js select): Done first, then the count, the actions in one row
+   and More.  On a phone upright the bar is tighter (10 px inside a button, the count as narrow as its words) and a
+   long action ("Remove from this device") wraps onto two lines inside its button rather than push the bar onto a
+   second row; what still does not fit goes into More (devkit.js layoutBar).  An action disabled at 0 is greyed. */
+.dk-actionbar .dk-btn{white-space:normal;line-height:1.15;text-align:center}
+.dk-actionbar .dk-btn[hidden]{display:none}
+html[data-form=narrow] .dk-actionbar{flex-wrap:nowrap;padding-left:calc(8px + var(--dk-safe-l));padding-right:calc(8px + var(--dk-safe-r))}
+html[data-form=narrow] .dk-actionbar .dk-btn{padding:0 10px;flex:none;min-width:var(--dk-target)}
+html[data-form=narrow] .dk-actionbar .dk-btn.dk-selwrap{flex:0 1 auto;min-width:7.5em}
+html[data-form=narrow] .dk-actionbar .dk-count{min-width:min-content;flex:1 1 auto;line-height:1.2}
+html[data-form=narrow] .dk-actionbar .dk-seldone{flex:none}
 /* ---------------- the bar above the keyboard */
 .dk-keybar{position:fixed;left:0;right:0;top:0;z-index:1100;box-sizing:border-box;display:flex;gap:var(--dk-gap);
   align-items:center;padding:4px calc(8px + var(--dk-safe-r)) 4px calc(8px + var(--dk-safe-l));
