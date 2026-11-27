@@ -394,7 +394,7 @@ html[data-form] .dk-sheet:where([data-dkit]).dk-below:not(.dk-dialog):not(.dk-fu
   right:0!important;width:auto!important;max-width:none!important;max-height:none!important;border-radius:14px 14px 0 0;transform:none}
 .dk-scrim.dk-below{top:var(--dk-below)!important;display:block}
 html[data-form=narrow] .dk-sheet:where([data-dkit]).dk-below .dk-grip:where([data-dkit]){display:none}
-/* the band: over the top bar, as tall as it, Done at the start */
+/* the band: over the top bar, as tall as it, Done at the end (review lane E, below) */
 .dk-band{position:fixed;left:0;right:0;top:0;z-index:990;box-sizing:border-box;display:flex;align-items:center;
   gap:var(--dk-gap);padding:4px calc(8px + var(--dk-safe-r,0px)) 4px calc(8px + var(--dk-safe-l,0px));
   background:color-mix(in srgb,var(--dk-accent) 12%,var(--dk-bg));color:var(--dk-ink);
@@ -408,6 +408,22 @@ html[data-form=narrow] .dk-sheet:where([data-dkit]).dk-below .dk-grip:where([dat
   border:2px solid var(--dk-accent);border-radius:14px;padding:6px 8px;box-shadow:0 6px 20px rgba(0,0,0,.22)}
 .dk-pickbar .dk-pickbar-text{flex:1 1 12em;font-size:15px;min-width:0}
 html[data-form=short] .dk-pickbar{left:auto;width:min(60vw,520px)}
+
+/* ---------------- REVIEW LANE E (a0.7.1 review C1-C3): the band in the interface's direction, Done last; rows that
+   edit a list (a book's vocabulary).  The page's side of C1 (its reading column beside a side sheet) is the page's
+   own rule, by html[data-dk-side] and --dk-side-open, which the kit sets while a side sheet is open. */
+.dk-band{direction:ltr}
+.dk-band[dir=rtl]{direction:rtl}
+.dk-band .dk-band-title{unicode-bidi:plaintext}
+.dk-rows{display:flex;flex-direction:column;gap:0;margin:0 0 8px;border-top:1px solid var(--dk-rule)}
+.dk-rows-row{display:flex;align-items:center;gap:4px;min-height:var(--dk-target);border-bottom:1px solid var(--dk-rule);
+  padding:4px 0}
+.dk-rows-main{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;line-height:1.45;font-size:16px;padding:4px 0}
+.dk-rows-row .dk-btn{flex:none;min-width:var(--dk-target);min-height:var(--dk-target);font-size:18px;padding:0}
+.dk-rows-row .dk-rows-remove{font-size:24px}
+.dk-rows-empty{margin:8px 0;font-size:14px;color:var(--dk-dim)}
+.dk-rows-adds{display:flex;flex-wrap:wrap;gap:var(--dk-gap);margin:0 0 12px}
+.dk-rows-adds .dk-btn{min-height:var(--dk-target)}
 
 /* ================= 4A: what a device holds -- the finger drawn down boxes, a compact progress, a cover ======== */
 .dk-sweep [data-sweep],.dk-sweep .ah-row{touch-action:none}
