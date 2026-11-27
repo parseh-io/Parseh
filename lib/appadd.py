@@ -713,11 +713,9 @@ def page_of(kind, title):
 <script src="/lib/parseh.js"></script>
 <script src="/lib/addflow.js"></script>
 </head><body class="m-page af-page" data-mobile-page data-add="%(kind)s">
-<div class="af-top" role="banner" data-dk-fold>
-  <button type="button" class="dk-btn af-back" aria-label="Back">&#8592;</button>
-  <h1>%(title)s</h1>
-  <button type="button" class="dk-btn af-more" aria-label="More">&#8943;</button>
-</div>
+<script>AddFlow.bar(%(jtitle)s)</script>
 %(body)s
 </body></html>
-""" % {"title": _h.escape(title), "app": mobile.APP_NAME, "head": mobile.app_head(), "kind": kind, "body": body}
+""" % {"title": _h.escape(title), "app": mobile.APP_NAME, "head": mobile.app_head(), "kind": kind, "body": body,
+       # the top bar is the kit's app bar (the review's lane C): drawn by the first script, before the page's own
+       "jtitle": json.dumps(title).replace("<", "\\u003c")}

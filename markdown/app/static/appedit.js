@@ -36,21 +36,28 @@
   src.setAttribute('autocapitalize', 'off');
   src.setAttribute('aria-label', 'The text');
 
-  /* ================= the bar ================= */
-  const bar = document.createElement('header');
-  bar.className = 'ae-bar';
-  bar.innerHTML =
-    '<div class="ae-main">' +
-    '<button type="button" class="dk-btn" id="ae-back" aria-label="Back">←</button>' +
-    '<button type="button" class="ae-title" id="ae-title" title="Title and languages"></button>' +
-    '<button type="button" class="dk-btn dk-primary" id="ae-save">Save</button></div>' +
-    '<div class="ae-tools">' +
-    '<button type="button" class="dk-btn" id="ae-switch">Preview</button>' +
-    '<button type="button" class="dk-btn" id="ae-layout" title="The layout: one at a time, side by side, stacked">Layout</button>' +
-    '<button type="button" class="dk-btn" id="ae-add" aria-label="Add at the cursor" title="Add at the cursor">＋</button>' +
-    '<button type="button" class="dk-btn" id="ae-more" aria-label="More" title="More">⋯</button>' +
-    '<span class="ae-state" id="ae-state" role="status" aria-live="polite"></span></div>';
-  body.insertBefore(bar, split);
+  /* ================= the bar: the kit's app bar (the review's lane C, F4; the owner's decision 1) =================
+     ← · the title (a tap: Title and languages) · Preview/Text · Save · ⋯.  Layout and ＋ are in ⋯ (the owner moved the
+     layout switch there, on every form, 2026-11-27); "Not saved" and the rest of the state under the title. */
+  const mk = (tag, id, cls, text, attrs) => {
+    const n = document.createElement(tag);
+    if (id) n.id = id;
+    if (cls) n.className = cls;
+    if (text) n.textContent = text;
+    Object.keys(attrs || {}).forEach(k => n.setAttribute(k, attrs[k]));
+    return n;
+  };
+  const stateEl = mk('span', 'ae-state', 'ae-state', '', {role: 'status', 'aria-live': 'polite'});
+  const bar = K.bar({
+    back: {id: 'ae-back', to: NOTE ? (BASE_URL.indexOf('/books/') === 0 ? 'the book' : 'the video') : 'the document',
+           run: () => { if (!K.back()) leave(); }},
+    title: mk('button', 'ae-title', 'ae-title', '', {type: 'button', title: 'Title and languages'}),
+    sub: stateEl,
+    actions: [{el: mk('button', 'ae-switch', 'dk-btn', 'Preview', {type: 'button'})},
+              {el: mk('button', 'ae-save', 'dk-btn dk-primary', 'Save', {type: 'button'})}],
+    more: {el: mk('button', 'ae-more', 'dk-btn', '⋯', {type: 'button', 'aria-label': 'More', title: 'More'})},
+    gear: false, place: {before: split}});
+  bar.el.classList.add('ae-bar');
   const titleBtn = $('#ae-title'), state = $('#ae-state'), sw = $('#ae-switch');
   titleBtn.textContent = ($('.doc-title') || {}).textContent || DOC;
   $('.preview-head').setAttribute('data-pane-title', '');
@@ -105,7 +112,6 @@
     const sh = K.sheet({title: 'Layout', content: box});
     sh.el.classList.add('ae-layoutsheet');
   }
-  $('#ae-layout').addEventListener('click', layoutSheet);
   window.ParsehEditorApp = {
     sideBySide: () => P.mode() === 'two',
     askName: askName,
@@ -273,7 +279,6 @@
     };
     if (src.value !== savedText) draft.flush().then(go, go); else go();
   }
-  $('#ae-back').addEventListener('click', () => { if (!K.back()) leave(); });
   // the app's own back with nothing open: the draft goes up first (the app then goes back itself)
   window.addEventListener('pagehide', () => { if (src.value !== savedText) draft.flush(); });
   document.addEventListener('keydown', e => {
@@ -400,7 +405,6 @@
                   content: grid(keys.map(k => S[k]))});
     sh.el.classList.add('ae-addsheet');
   }
-  $('#ae-add').addEventListener('click', () => addSheet());
 
   /* ================= Generate with an LLM: the prompt copied, the answer pasted (3B decisions 5, 8) ============ */
   function copyText(t) {
@@ -564,6 +568,7 @@
     let sh = null;
     const then = fn => () => { sh.close('used'); fn(); };
     const c = grid([
+      ['Add', [['＋ Add at the cursor…', then(() => addSheet()), 'ae-m-add']]],
       ['This document', [['Title and languages…', then(titleSheet), 'ae-m-title'],
                          ['Save and read it', then(() => E.saveAndView()), 'ae-m-saveview']]
         .concat(NOTE ? [] : [['Make a copy', then(() => K.copyDoc(DOC).then(m => say('A copy: ' + (m.title || '') + '.'),
@@ -578,7 +583,7 @@
     if (!NOTE && !partner) {
       const n = document.createElement('p'); n.className = 'ae-say ae-nopdf';
       n.textContent = 'Its PDF is not made on this device: a PDF needs LaTeX, and no computer is paired to make it.';
-      c.querySelector('.ae-grid').after(n);
+      c.querySelectorAll('.ae-grid')[1].after(n);       // under This document (Add is the first)
     }
     sh = K.sheet({title: 'More', content: c});
     sh.el.classList.add('ae-moresheet');

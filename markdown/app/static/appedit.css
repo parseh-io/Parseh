@@ -12,26 +12,16 @@ body.ae{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;o
 body.ae > header.topbar,body.ae #editor-livebar,body.ae .pv-own-tab,body.ae .rtl-edit-btn,
 body.ae .img-panel,body.ae .la-panel{display:none!important}
 
-/* ---------------- the bar: ← the title Save, then the switch, the layout, ＋, ⋯ and the state */
-.ae-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:4px 8px;background:var(--dk-bg);
-  border-bottom:1px solid var(--dk-rule);flex:none;box-sizing:border-box;max-width:100%}
-.ae-main{display:contents}
-.ae-bar .dk-btn{flex:none;padding:0 10px}
-#ae-back{order:1}
-.ae-title{order:2;flex:1 1 120px;min-width:96px;min-height:48px;border:none;background:none;text-align:start;cursor:pointer;
-  font:600 16px/1.2 system-ui,sans-serif;color:var(--dk-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
-.ae-tools{order:3;display:flex;align-items:center;gap:6px;min-width:0}
-#ae-save{order:4}
-.ae-state{font-size:12.5px;color:var(--dk-dim);min-width:0;flex:0 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* ---------------- the bar: the kit's app bar (Devkit.bar, the review's lane C, F4): ← · the title · Preview/Text ·
+   Save · ⋯, one row on every form; Layout and ＋ are in ⋯.  The state ("Not saved") is the line under the title */
+body.ae > .dk-bar{flex:none;position:relative}
+.ae-bar .ae-title{cursor:pointer}
+.ae-state{font-size:12.5px;color:var(--dk-dim);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ae-state:empty{display:none}
 #ae-switch[hidden]{display:none}
-/* a phone upright: the title and Save on the first row, the tools and the state on the second */
-html[data-form=narrow] .ae-tools{order:5;flex:1 0 100%}
-/* the keyboard up: the switch is no use while typing; on a phone upright the second row goes (＋ and ⋯ are in the
-   insert row's More); on a phone sideways the text and the insert row are all there is (2A, decision 2) */
+/* the keyboard up: the switch is no use while typing; on a phone sideways the text and the insert row are all there
+   is (2A, decision 2: the kit folds the bar away, data-dk-fold) */
 html[data-keyboard=up] #ae-switch{display:none}
-html[data-form=narrow][data-keyboard=up] .ae-tools{display:none}
-html[data-form=short][data-keyboard=up] .ae-bar{display:none}
 
 /* ---------------- the panes (Devkit.panes on .split: the text = a, the preview = b) */
 body.ae .split{flex:1 1 auto;min-height:0;height:auto;display:flex;flex-direction:column;margin:0;padding:0;gap:0;
