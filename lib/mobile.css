@@ -1027,3 +1027,8 @@ html.m-reader[data-mode=mobile][data-app] .sub > .lab{min-width:48px;min-height:
    which is the window); what is fixed stays where it is. */
 html.m-reader[data-mode=mobile][data-app].pg-sheet:is([data-form=medium],[data-form=wide]) body{
   margin-right:min(480px,max(400px,40%))}
+/* review integration: the ⚙ side sheet (above, lane D) AND a kit side sheet (a chunk's sheet: lib/appmedia.css, lane E,
+   html[data-dk-side]) open at once lie over each other at the right edge: the column narrows ONCE, by the wider of
+   the two, never by both added up. */
+html.m-reader[data-mode=mobile][data-app].pg-sheet[data-dk-side]:is([data-form=medium],[data-form=wide]) body{
+  margin-right:0;padding-right:max(var(--dk-side-open),min(480px,max(400px,40%)))!important;box-sizing:border-box}

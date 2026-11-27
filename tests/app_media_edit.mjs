@@ -1038,6 +1038,20 @@ async function side() {
       check(`${form}: the chunk being edited in view beside the sheet`, g.chunk[0] >= 0 && g.chunk[2] <= g.left + 1 && g.chunk[1] >= g.bandBottom - 2 && g.chunk[3] <= g.ih, JSON.stringify(g));
     }
     await shot(`review-C1-sheet--${form}`, 'the chunk’s sheet at the right, the column beside it');
+    // review integration: the ⚙ side sheet (lane D, B5) opened over the chunk's sheet (lane E, C1) on a tablet: the
+    // column narrows ONCE, by the wider of the two, never by both added up
+    if (form === 'tablet' || form === 'tablet-sideways') {
+      await p.evaluate(() => ParsehGear.mounted().open()); await sleep(700);
+      const both = await p.evaluate(() => {
+        const g = [...document.querySelectorAll('.pg-panel')].find(e => !e.hidden && e.getClientRects().length);
+        const cs = getComputedStyle(document.body);
+        return {gear: g ? Math.round(g.getBoundingClientRect().width) : 0, side: Devkit.sideOpen(),
+                pad: parseFloat(cs.paddingRight), mar: parseFloat(cs.marginRight)};
+      });
+      check(`${form}: the ⚙ sheet and the chunk's sheet both open: the column narrowed once, by the wider (review integration)`,
+            both.gear > 0 && both.side > 0 && both.mar === 0 && Math.abs(both.pad - Math.max(both.gear, both.side)) <= 1, JSON.stringify(both));
+      await p.evaluate(() => ParsehGear.mounted().close()); await sleep(500);
+    }
     await tap('.am-chunk .dk-x'); await sleep(500);
     const after = await p.evaluate(() => ({side: Devkit.sideOpen(), pad: getComputedStyle(document.body).paddingRight, attr: document.documentElement.hasAttribute('data-dk-side')}));
     check(`${form}: the sheet closed, the column wide again`, after.side === 0 && after.pad === '0px' && !after.attr, JSON.stringify(after));
