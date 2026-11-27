@@ -68,6 +68,12 @@ text: The cat is [[one]].
 """
 
 
+
+def inline_bodies_out(html):
+    """The page with the bodies of its inline scripts emptied: a tag written
+    inside one as a string (escaped <\\/script>) is not one the page loads."""
+    return re.sub(r'(<script(?![^>]*\ssrc=)[^>]*>).*?(</script>)', r'\1\2', html, flags=re.S)
+
 class Fake:
     """What the studio's routes use of a handler, recording the answer."""
 
@@ -113,9 +119,12 @@ class NotePage(unittest.TestCase):
         """What the page really FETCHES: the src and href of its own tags.
         Read off the tags and not off the text, because the page explains in
         a comment which scripts it is not loading, and naming them there is
-        the point of the comment."""
-        return (re.findall(r'<script[^>]*\ssrc="([^"]+)"', html)
-                + re.findall(r'<link[^>]*\shref="([^"]+)"', html))
+        the point of the comment.  Nor off the body of an inline script: the
+        app mode's half of the mode script holds the kit's tags as a string it
+        writes only when the app's cookie is there (a0.7.1), which a computer's
+        page never fetches."""
+        return (re.findall(r'<script[^>]*\ssrc="([^"]+)"', inline_bodies_out(html))
+                + re.findall(r'<link[^>]*\shref="([^"]+)"', inline_bodies_out(html)))
 
     def test_it_loads_none_of_the_studios_machinery(self):
         """The whole point: what made a note slow was everything a document
@@ -215,8 +224,8 @@ class TheDocumentPageUnderANotesMount(unittest.TestCase):
         return meta, h.sent[1].decode("utf-8")
 
     def loads(self, html):
-        return (re.findall(r'<script[^>]*\ssrc="([^"]+)"', html)
-                + re.findall(r'<link[^>]*\shref="([^"]+)"', html))
+        return (re.findall(r'<script[^>]*\ssrc="([^"]+)"', inline_bodies_out(html))
+                + re.findall(r'<link[^>]*\shref="([^"]+)"', inline_bodies_out(html)))
 
     def test_the_studios_files_are_asked_for_at_the_studios_own_address(self):
         _meta, html = self.page(WITH_EXERCISE)

@@ -644,7 +644,10 @@ class Pages(unittest.TestCase):
         """The exemption above is a promise, not a hole: what makes it safe to
         leave the poll out is that the page loads nothing."""
         html = (ROOT / "markdown" / "app" / "templates" / "note.html").read_text(encoding="utf-8")
-        self.assertEqual(re.findall(r'<script[^>]*\ssrc="([^"]+)"', html), [],
+        self.assertEqual(re.findall(r'<script[^>]*\ssrc="([^"]+)"',
+                                    # an inline script's body is not a tag: the app mode's kit tags are a string
+                                    # it writes only under the app's cookie (a0.7.1)
+                                    re.sub(r'(<script(?![^>]*\ssrc=)[^>]*>).*?(</script>)', r'\1\2', html, flags=re.S)), [],
                          "the bare note page loads no script")
 
     def test_the_client_hooks_the_same_downloads_the_server_lists(self):
