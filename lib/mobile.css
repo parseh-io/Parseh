@@ -416,7 +416,7 @@ html:is(.m-reader,.m-player)[data-mode=mobile] .nc-dock{position:fixed;z-index:6
   justify-content:space-between;padding:0 12px;pointer-events:none;direction:ltr;
   transition:opacity .35s ease}
 /* the app mode (docs/app-ui.md 3.7): the dock's buttons keep out of a side notch on a phone held sideways */
-html:is(.m-reader,.m-player)[data-app][data-mode=mobile] .nc-dock{
+html:is(.m-reader,.m-player)[data-mode=mobile][data-app] .nc-dock{
   padding:0 calc(12px + max(env(safe-area-inset-right,0px),var(--app-inset-right,0px))) 0
           calc(12px + max(env(safe-area-inset-left,0px),var(--app-inset-left,0px)))}
 html:is(.m-reader,.m-player)[data-mode=mobile] .nc-dock > *{pointer-events:auto}
@@ -448,7 +448,7 @@ html:is(.m-reader,.m-player)[data-mode=mobile] .nc-dock .nc-play{font-size:19px;
 html:is(.m-reader,.m-player)[data-mode=mobile] .nc-dock .nc-chip{min-height:36px;font-size:14px;
   box-shadow:0 2px 10px rgba(0,0,0,.14)}
 /* in the app mode every target is 48 px, the speed chip too (docs/app-ui.md decision 7; tests/app_rules.mjs) */
-html:is(.m-reader,.m-player)[data-app][data-mode=mobile] .nc-dock .nc-chip{min-height:48px;min-width:48px}
+html:is(.m-reader,.m-player)[data-mode=mobile][data-app] .nc-dock .nc-chip{min-height:48px;min-width:48px}
 /* the last line of a book is not read through the dock */
 html.m-reader[data-mode=mobile] body:not(.noaudio){
   padding-bottom:calc(84px + max(env(safe-area-inset-bottom,0px),var(--app-inset-bottom,0px)))}
@@ -993,3 +993,37 @@ html[data-app] [data-parseh-install],
 html[data-app] :is(.kp-btn,.kp-pair,.kp-said){display:none!important}
 /* words for one side of the app mode (a0.7.1): .app-only in the app alone, .app-not everywhere else */
 html[data-app] .app-not,html:not([data-app]) .app-only{display:none!important}
+
+/* ---------------- review lane D (C4): THE CONTENTS IN THE APP MODE ----------------
+   docs/app-ui.md part one, decision 7: "One size for every target: 48 px ... the contents gets taller rows rather
+   than smaller ones."  The reader's contents (#tocpanel, lib/tex2html.py, written into every built book) had a
+   filter box 41 px high, × 34 x 41, *fold all* / *open all* 58 x 28 and a chapter's ▾ 22 x 22.  Here, in the app
+   mode only, every one of them is 48 px and every row with them; the play controls at the foot (the dock,
+   lib/narrctl.js) go while the contents is open, as they did under ⋯ -- the list is the page then, and its last
+   rows are not under them.  lib/mobilereader.js gives it the back and the focus. */
+html.m-reader[data-mode=mobile][data-app] #tocpanel:focus{outline:none}
+html.m-reader[data-mode=mobile][data-app] #tocpanel .tocbar{align-items:center;gap:8px}
+html.m-reader[data-mode=mobile][data-app] #tocpanel #tocq{min-height:48px;font-size:16px}
+html.m-reader[data-mode=mobile][data-app] #tocpanel #tocx{flex:none;min-width:48px;min-height:48px;padding:0;font-size:22px;line-height:1}
+html.m-reader[data-mode=mobile][data-app] #tocpanel .tocbar2{gap:8px;padding:6px 8px}
+html.m-reader[data-mode=mobile][data-app] #tocpanel .tocbar2 button{min-height:48px;min-width:48px;padding:0 16px;font-size:15px}
+html.m-reader[data-mode=mobile][data-app] #tocpanel .tocfold{width:48px;height:48px;font-size:15px;border-color:transparent;
+  background:transparent}
+html.m-reader[data-mode=mobile][data-app] #tocpanel :is(.tocch,.tocsec){min-height:48px;box-sizing:border-box;padding-top:0;padding-bottom:0}
+html.m-reader[data-mode=mobile][data-app] #tocpanel .tocch{padding-left:4px;font-size:14px}
+html.m-reader[data-mode=mobile][data-app] #tocpanel .tocchn{font-size:15px}
+/* a section's row sticks under its chapter's, which is 48 px now */
+html.m-reader[data-mode=mobile][data-app] #tocpanel .tocsec{top:48px;padding-left:16px;font-size:15px}
+html.m-reader[data-mode=mobile][data-app] #tocpanel a.toce{min-height:48px;box-sizing:border-box;align-items:center}
+html.m-reader[data-mode=mobile][data-app] body:has(#tocwrap:not([hidden])) .nc-dock{display:none!important}
+/* a subparagraph's number (.lab, a button: it plays the subparagraph or puts the reading place there) is a finger's
+   48 px while reading too, as lib/appmedia.css makes it while editing (found when tests/app_rules.mjs walked the
+   reader outside its edit mode; review lane D) */
+html.m-reader[data-mode=mobile][data-app] .sub > .lab{min-width:48px;min-height:48px;display:inline-flex;align-items:center;
+  justify-content:center;box-sizing:border-box}
+/* a book's reader on a tablet: the text goes on BESIDE the ⚙ side sheet (lib/pagesettings.css, review B5), not under
+   it -- the owner's decision 5 of the review: a right-to-left line starts at the right, where the sheet is, so the
+   reading column narrows to the space beside it.  The body is narrowed by the sheet's width (a percentage of <html>,
+   which is the window); what is fixed stays where it is. */
+html.m-reader[data-mode=mobile][data-app].pg-sheet:is([data-form=medium],[data-form=wide]) body{
+  margin-right:min(480px,max(400px,40%))}

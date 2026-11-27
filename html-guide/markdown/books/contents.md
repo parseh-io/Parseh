@@ -32,6 +32,10 @@ grouped under its chapter and, where the book has them, its sections.
   never left hidden inside something folded — and what it opened stays open
   when you empty the box again.
 - **×**, **Esc** or a click outside close it.
+- **In the Parseh app** every row and button of the contents is a finger high —
+  the filter, **×**, **fold all**, **open all** and each **▾** — the play
+  buttons at the foot step aside while it is open, and the phone's **back**
+  closes it.
 
 A row is an ordinary link, so the paragraph's address goes into the address
 bar — [The reader](doc:The reader) says what that is good for.

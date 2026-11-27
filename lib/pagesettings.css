@@ -321,6 +321,33 @@ body[data-theme=light] .pg-panel,body[data-theme=sepia] .pg-panel{color-scheme:l
   .pg-panel .pg-x{width:48px;height:48px}
 }
 
+/* -------------------- review lane D (B5): the app mode's SIDE sheet on a tablet and sideways */
+/* docs/app-ui.md part one, §2: "side sheet, 400-480 px, the page still usable beside it" on medium and wide, and
+   on a phone held sideways (short) the full height of one side, not the whole screen.  The kit's sheets do it
+   (lib/devkit.css, .dk-sheet); this is the same place and the same sizes for the ⚙ sheet: at the right (also in
+   a Persian or Arabic book, decision 4), the whole height, inside the insets.  Not modal, as it always was: nothing
+   dims, the page beside it is read and tapped.  One height, so no grab line and no half or tall.  It stays the
+   bottom sheet on narrow, and a computer's page (no data-app) is untouched.  No viewport units (see the head of
+   this file): a percentage of the window, which is what a fixed box's percentage is. */
+html[data-app][data-form]:not([data-form=narrow]) .pg-panel.pg-sheet{top:0;bottom:0;left:auto;right:0;margin:0;
+  width:min(480px,max(400px,40%));max-width:100%;height:auto;max-height:none;
+  padding-top:var(--dk-safe-t,0px);padding-right:var(--dk-safe-r,0px);
+  border-width:0 0 0 1px;border-radius:16px 0 0 16px;box-shadow:-6px 0 28px rgba(0,0,0,.22);
+  animation:pg-slide .16s ease-out}
+html[data-app][data-form=short] .pg-panel.pg-sheet{width:min(50%,480px);min-width:min(340px,100%)}
+html[data-app][data-form]:not([data-form=narrow]) .pg-sheet .pg-grip{display:none}
+html[data-app][data-form]:not([data-form=narrow]) .pg-sheet .pg-head{cursor:default}
+/* ✕ (the panel's own child on the sheet; ‹ is the head's) below the inset the sheet keeps clear at its top */
+html[data-app][data-form]:not([data-form=narrow]) .pg-sheet>.pg-x{top:var(--dk-safe-t,0px);right:var(--dk-safe-r,0px)}
+/* (a book's text beside the sheet on a tablet: lib/mobile.css, the reader's sheet, review lane D) */
+@keyframes pg-slide{from{transform:translateX(28px);opacity:.5}to{transform:none;opacity:1}}
+
+/* -------------------- review lane D (owner decision 1): "?" as a row at the end of the sheet */
+/* "Explain the buttons" beside "The guide to this page", in the app mode, where the bars no longer carry a "?".
+   It is the kit's button (lib/devkit.js, Devkit.button), set in the foot as a row of its own. */
+.pg-panel .pg-foot .pg-explain{display:flex;width:100%;justify-content:flex-start;margin:4px 0 6px}
+/* its band is the kit's (Devkit.band, `under` the page's bar: lib/devkit.js), and what a tap says is lib/explain.js's */
+
 /* ------------------------------------- motion, high contrast, and paper */
 @media (prefers-reduced-motion:reduce){
   .pg-panel,.pg-panel *,.pg-gear{animation:none!important;transition:none!important}
