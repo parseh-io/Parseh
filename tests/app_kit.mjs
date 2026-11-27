@@ -1170,8 +1170,15 @@ async function additions3e(form) {
   await p.evaluate(() => document.querySelector('#band3e').click()); await sleep(250);
   const b = await p.evaluate(() => { const t = document.querySelector('#top3e').getBoundingClientRect(), b = document.querySelector('.dk-band').getBoundingClientRect();
     const d = document.querySelector('.dk-band .dk-band-done').getBoundingClientRect();
-    return {tt: Math.round(t.top), th: Math.round(t.height), bt: Math.round(b.top), bh: Math.round(b.height), dl: Math.round(d.left), dw: Math.round(d.width), dh: Math.round(d.height)}; });
-  check(`${form}: the band covers the bar, as tall, ✓ Done at its start, 48 px (item 5)`, Math.abs(b.bt - b.tt) <= 2 && b.bh >= b.th - 1 && b.dl <= 40 && b.dw >= 47.5 && b.dh >= 47.5, JSON.stringify(b));
+    const last = [...document.querySelector('.dk-band').querySelectorAll('button')].pop();
+    return {tt: Math.round(t.top), th: Math.round(t.height), bt: Math.round(b.top), bh: Math.round(b.height), dr: Math.round(b.right - d.right), dw: Math.round(d.width), dh: Math.round(d.height),
+            last: last && last.classList.contains('dk-band-done'), words: document.querySelector('.dk-band .dk-band-done').textContent.trim()}; });
+  // review lane E (C3): one band, Done ✓ LAST at the thumb's side (it was at the start), in the interface's direction
+  check(`${form}: the band covers the bar, as tall, Done ✓ at its end, 48 px (item 5; review C3)`, Math.abs(b.bt - b.tt) <= 2 && b.bh >= b.th - 1 && b.last && b.dr <= 40 && b.words === 'Done ✓' && b.dw >= 47.5 && b.dh >= 47.5, JSON.stringify(b));
+  await p.evaluate(() => { document.documentElement.setAttribute('dir', 'rtl'); });
+  const rb = await p.evaluate(() => { const b = document.querySelector('.dk-band').getBoundingClientRect(), d = document.querySelector('.dk-band .dk-band-done').getBoundingClientRect(); return {dr: Math.round(b.right - d.right), dir: getComputedStyle(document.querySelector('.dk-band')).direction}; });
+  await p.evaluate(() => { document.documentElement.removeAttribute('dir'); });
+  check(`${form}: on a right-to-left page the band keeps the interface's direction, Done ✓ still at its end (review C3)`, rb.dr <= 40 && rb.dir === 'ltr', JSON.stringify(rb));
   // item 2: while the mode is on, the block's own handlers do not run; the kit marks it
   await p.evaluate(() => { __kit.e3.pageTaps = 0; document.querySelector('#blk3e').scrollIntoView({block: 'center'}); });
   await sleep(300);
@@ -1224,22 +1231,57 @@ async function additions3e(form) {
     check(`${form}: the band ends at the side panel's edge (item 5)`, w.band <= w.left + 1, JSON.stringify(w));
     await dev.back(); await sleep(200); await dev.back(); await sleep(200);
   }
+  // REVIEW LANE E (C1): while a side sheet is open <html> says so, with its width, and devkit:side is fired; a dialog
+  // and a bottom sheet (narrow) say nothing
+  await p.evaluate(() => { window.__sideEv = []; document.addEventListener('devkit:side', e => __sideEv.push(e.detail.width)); window.__se = Devkit.sheet({title: 'A side sheet'}); });
+  await sleep(500);
+  const so = await p.evaluate(() => ({attr: document.documentElement.hasAttribute('data-dk-side'), v: getComputedStyle(document.documentElement).getPropertyValue('--dk-side-open').trim(),
+    w: __se.el.offsetWidth, api: Devkit.sideOpen(), ev: __sideEv.slice()}));
+  if (EXPECT[form] === 'narrow') check(`${form}: a bottom sheet is no side sheet (no data-dk-side) (review C1)`, !so.attr && so.api === 0, JSON.stringify(so));
+  else check(`${form}: a side sheet open: data-dk-side, --dk-side-open its width, devkit:side fired (review C1)`, so.attr && so.v === so.w + 'px' && so.api === so.w && so.ev.includes(so.w), JSON.stringify(so));
+  await dev.back(); await sleep(400);
+  check(`${form}: the side sheet closed: data-dk-side gone (review C1)`, await p.evaluate(() => !document.documentElement.hasAttribute('data-dk-side') && Devkit.sideOpen() === 0));
+  await p.evaluate(() => { window.__sd = Devkit.sheet({title: 'A dialog', dialog: true, content: 'x'}); }); await sleep(400);
+  check(`${form}: a dialog is no side sheet (review C1)`, await p.evaluate(() => !document.documentElement.hasAttribute('data-dk-side')));
+  await dev.back(); await sleep(300);
+  // REVIEW LANE E (C2): rows that edit a list -- each row ✎ and ×, 48 px, named by the row; the adds under them
+  await p.evaluate(() => {
+    window.__rw = {edit: [], remove: [], add: 0};
+    const box = document.createElement('div');
+    window.__rs = Devkit.sheet({title: 'Rows', content: box});
+    window.__rows = Devkit.rows(box, {items: ['first row', 'second row'], draw: it => it,
+      editLabel: it => 'Change ' + it, removeLabel: it => 'Remove ' + it,
+      edit: i => __rw.edit.push(i), remove: i => __rw.remove.push(i), adds: [{label: '＋ word', run: () => __rw.add++}]});
+  });
+  await sleep(500);
+  const rw = await p.evaluate(() => { const bs = [...__rs.el.querySelectorAll('.dk-rows button, .dk-rows-adds button')];
+    return {n: __rs.el.querySelectorAll('.dk-rows-row').length, small: bs.filter(b => { const r = b.getBoundingClientRect(); return r.width < 47.5 || r.height < 47.5; }).length,
+            names: [...__rs.el.querySelectorAll('.dk-rows-row button')].map(b => b.getAttribute('aria-label'))}; });
+  check(`${form}: rows: each with ✎ and ×, every target 48 px, named by its row (review C2)`, rw.n === 2 && !rw.small && rw.names.join('|') === 'Change first row|Remove first row|Change second row|Remove second row', JSON.stringify(rw));
+  const tapIn = async sel => { const r = await p.evaluate(s => { const e = __rs.el.querySelector(s); e.scrollIntoView({block: 'nearest'}); const q = e.getBoundingClientRect(); return {x: q.x + q.width / 2, y: q.y + q.height / 2}; }, sel); await p.touchscreen.tap(r.x, r.y); await sleep(200); };
+  await tapIn('.dk-rows-row:nth-child(2) .dk-rows-remove'); await tapIn('.dk-rows-row:nth-child(1) .dk-rows-edit'); await tapIn('.dk-rows-adds button');
+  check(`${form}: rows: × and ✎ call the page with the row, ＋ its add (review C2)`, await p.evaluate(() => JSON.stringify(__rw) === JSON.stringify({edit: [0], remove: [1], add: 1})), await p.evaluate(() => JSON.stringify(__rw)));
+  await dev.back(); await sleep(300);
 }
 const BREAKS3E = {
   'the sheet head a <header> again': t => t.replace("var head = el('div', 'dk-sheet-head');", "var head = el('header', 'dk-sheet-head');"),
   'blockTap not exclusive': t => t.replace('if (o.exclusive) {', 'if (false) {'),
   'the ✎ waits for a click': t => t.replace("pen.addEventListener('pointerup', function () { setTimeout(function () { if (!pen.hidden && picked) act(); }, 80); });", ''),
+  // review lane E
+  'the band with Done at its start again': t => t.replace("    bar.appendChild(done);\n    document.body.appendChild(bar);", "    bar.insertBefore(done, bar.firstChild);\n    document.body.appendChild(bar);"),
+  'no word of a side sheet open': {form: 'tablet-sideways', mangle: t => t.replace("if (w) { root.setAttribute('data-dk-side', '');", "if (false) {")},
 };
 async function broken3e() {
   console.log('\n3E: broken kits are caught');
-  for (const [name, mangle] of Object.entries(BREAKS3E)) {
+  for (const [name, b] of Object.entries(BREAKS3E)) {
+    const mangle = b.mangle || b, bform = b.form || 'phone';
     const before = results.length;
     const handler = async route => { const r = await route.fetch(); const t = await r.text(); await route.fulfill({response: r, body: mangle(t)}); };
     // the page of additions3e under the broken kit: its checks must fail
     const keep = dev.newPage;
     dev.newPage = async form => { const pg = await keep(form); await pg.context().route(u => /\/lib\/devkit\.js$/.test(u.pathname), handler); return pg; };
     UNDER_BROKEN = true;
-    try { await additions3e('phone'); } catch (e) { check('(broken kit) ran', false, e.message); }
+    try { await additions3e(bform); } catch (e) { check('(broken kit) ran', false, e.message); }
     UNDER_BROKEN = false;
     dev.newPage = keep;
     const these = results.splice(before);

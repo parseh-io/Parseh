@@ -6,7 +6,7 @@
      E3_SHOTS=<dir> deno run --allow-all tests/app_media_edit.mjs    also photographs the built screens in the five
                                                                      forms, with an index.html contact sheet
      E3_ONLY=forms,learner,words,divide,llm,info,chapter,note,notes,delete,draft,back,look,wordline,kanbun,llmkill,float,
-             changed,broken   only those parts (changed starts a partner: tests/app_device.py partner)
+             changed,band,side,vocrows,computer,broken   only those parts (changed starts a partner: tests/app_device.py partner)
 
    Through the launcher's harness (tests/applaunch.mjs): the device in a seeded tree, its limits on, headless, BY TOUCH
    (CDP taps), the keyboard by a shrunken viewport.  The Persian fixture video (tests/fixtures/videos/persian, given
@@ -30,6 +30,13 @@
      * on a phone the top bar scrolled away while the video plays: a 48 px ✎ floats within reach and turns the mode on;
      * paired with a partner that changes the video and the book: "This video/book was changed on <partner>", Reload,
        the partner's version on the page and the unsaved draft back;
+   the independent review's lane E (a0.7.1 review C1-C3):
+     * band: one band on the reader and the player, Done ✓ last, ⋯ before it, the same words, ✱ only with notes;
+     * side: a Persian book's side sheet at the right, the column narrowed beside it, the chunk in view (decision 5);
+     * vocrows: a book's vocabulary as rows (✎, ×, ＋ word, ＋ verb), every line of every seeded book cut and joined
+       byte for byte, a sheet saved with no edit writes nothing, one meaning changed changes that alone, the source
+       behind More (decision 4);
+     * computer: with the app mode off none of it is on the reader or the player;
    and last the suite's own check: deliberately broken code (served through a route) must make its checks fail.
 
    A BOOK REBUILT BY A SAVE inside a tree outside the checkout (every harness's) loses its relative climb to lib/
@@ -948,6 +955,208 @@ async function changed() {
 }
 
 /* ======================= 10. the suite's own check: broken code must fail ======================= */
+/* ======================= REVIEW LANE E (a0.7.1 review C1, C2, C3; the owner's decisions 4 and 5 of the review) */
+// C3: one band on the reader and the player -- the title, ✱ (a video, only when a phrase has a note), ⋯, Done ✓ last
+async function band() {
+  console.log('\nreview C3: one band, Done ✓ at the end');
+  const read = () => p.evaluate(() => { const b = document.querySelector('.dk-band'), r = b.getBoundingClientRect();
+    const bs = [...b.querySelectorAll('button')].filter(x => x.getClientRects().length);
+    const d = b.querySelector('.dk-band-done').getBoundingClientRect();
+    return {labels: bs.map(x => x.textContent.trim()), doneRight: Math.round(r.right - d.right), dir: getComputedStyle(b).direction,
+            titleLeft: Math.round(b.querySelector('.dk-band-title').getBoundingClientRect().left - r.left), pageDir: getComputedStyle(document.body).direction}; });
+  const got = {};
+  for (const form of ['phone', 'tablet-sideways']) {
+    await dev.turn(form); await dropDrafts();
+    for (const kind of ['video', 'book']) {
+      await openPage(kind === 'video' ? VURL : BURL); await enter();
+      const b = got[kind + form] = await read();
+      check(`${form} ${kind}: Done ✓ is the band's last button, at its end; ⋯ just before it`, b.labels[b.labels.length - 1] === 'Done ✓' && b.labels[b.labels.length - 2] === '⋯' && b.doneRight <= 24, JSON.stringify(b));
+      check(`${form} ${kind}: the band in the interface's direction (the title at the start), whatever the page's`, b.dir === 'ltr' && b.titleLeft <= 24, JSON.stringify(b));
+      if (kind === 'video') check(`${form} video: ✱ with the count, the phrases having notes`, b.labels.includes('✱ 2'), JSON.stringify(b.labels));
+      else check(`${form} book: no ✱ (a book has no notes under its chunks)`, !b.labels.some(l => l.startsWith('✱')), JSON.stringify(b.labels));
+      await shot(`review-C3-${kind}-band--${form}`, 'one band: Done ✓ at the end, ⋯ before it');
+      await dev.back(); await sleep(300);
+    }
+  }
+  check('the same words on the reader and the player (a Persian book is right to left)', JSON.stringify(got.bookphone.labels) === JSON.stringify(got.videophone.labels.filter(l => !l.startsWith('✱'))) && got.bookphone.pageDir === 'rtl', JSON.stringify(got));
+  // ✱ only when there are notes: a video with none has no ✱, and a note saved in a phrase's sheet brings it
+  await dev.turn('phone');
+  const keep = await Deno.readTextFile(VD + '/annotations.json');
+  const a = JSON.parse(keep); a.segments.forEach(sg => (sg.chunks || []).forEach(c => { delete c.note; }));
+  await Deno.writeTextFile(VD + '/annotations.json', JSON.stringify(a, null, 1));
+  try {
+    await openPage(VURL); await enter();
+    const b = await read();
+    check('a video with no notes: no ✱ in the band (no button for nothing)', !b.labels.some(l => l.startsWith('✱')), JSON.stringify(b.labels));
+    await openSheet(VBLOCK(1, 1));
+    await typeIn('note', 'A NOTE FROM THE DEVICE');
+    await sheetButton('Save', '.am-chunk');
+    await waitFor(() => !document.querySelector('.am-chunk.dk-in'), null, 8000, 'saved');
+    const b2 = await read();
+    check('a note saved: ✱ 1 comes into the band', b2.labels.includes('✱ 1'), JSON.stringify(b2.labels));
+    await dev.back(); await sleep(300);
+  } finally { await Deno.writeTextFile(VD + '/annotations.json', keep); }
+}
+
+// C1: a right-to-left book's side sheet stays at the right; the column narrows beside it, the chunk in view
+async function side() {
+  console.log('\nreview C1: a Persian book beside a side sheet');
+  for (const form of ['tablet-sideways', 'tablet', 'phone-sideways', 'phone']) {
+    await dev.turn(form); await dropDrafts();
+    await openPage(BURL); await enter();
+    // the chunk at the start of its line: in a Persian book, the right-hand end, where the sheet comes
+    const n = await p.evaluate(() => { const l = [...document.querySelectorAll('main .pass .w[data-c]')].filter(e => e.getClientRects().length);
+      l.sort((a, b) => b.getBoundingClientRect().right - a.getBoundingClientRect().right); return +l[5].dataset.c; });
+    await openSheet(BBLOCK(n));
+    await sleep(700);
+    const g = await p.evaluate(n => {
+      const s = document.querySelector('.am-chunk').getBoundingClientRect(), side = Devkit.sideOpen();
+      const under = [...document.querySelectorAll('main .pass .w[data-c], main .row')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.bottom > 0 && r.top < innerHeight && r.right > s.left + 1; }).length;
+      const b = [...document.querySelectorAll('main .pass .w[data-c="' + n + '"]')].find(e => e.getClientRects().length).getBoundingClientRect();
+      const band = document.querySelector('.dk-band').getBoundingClientRect();
+      return {form: document.documentElement.dataset.form, left: Math.round(s.left), right: Math.round(s.right), iw: innerWidth, side, under,
+              chunk: [Math.round(b.left), Math.round(b.top), Math.round(b.right), Math.round(b.bottom)], bandBottom: Math.round(band.bottom), ih: innerHeight,
+              pad: getComputedStyle(document.body).paddingRight};
+    }, n);
+    if (form === 'phone') check(`${form}: a bottom sheet: the column as it was`, g.side === 0 && g.pad === '0px', JSON.stringify(g));
+    else {
+      check(`${form}: the sheet stays at the right in a right-to-left book (part one, decision 4)`, g.right >= g.iw - 1 && g.left > 0 && g.side > 0, JSON.stringify(g));
+      check(`${form}: nothing of the text under the sheet: the column narrowed beside it (review decision 5)`, g.under === 0 && g.pad === g.side + 'px', JSON.stringify(g));
+      check(`${form}: the chunk being edited in view beside the sheet`, g.chunk[0] >= 0 && g.chunk[2] <= g.left + 1 && g.chunk[1] >= g.bandBottom - 2 && g.chunk[3] <= g.ih, JSON.stringify(g));
+    }
+    await shot(`review-C1-sheet--${form}`, 'the chunk’s sheet at the right, the column beside it');
+    await tap('.am-chunk .dk-x'); await sleep(500);
+    const after = await p.evaluate(() => ({side: Devkit.sideOpen(), pad: getComputedStyle(document.body).paddingRight, attr: document.documentElement.hasAttribute('data-dk-side')}));
+    check(`${form}: the sheet closed, the column wide again`, after.side === 0 && after.pad === '0px' && !after.attr, JSON.stringify(after));
+    await dev.back(); await sleep(300);
+  }
+}
+
+// C2: a book's vocabulary as rows, written back as the same macros
+async function saveVoc() {
+  await sheetButton('Save', '.am-chunk');
+  const r = await waitFor(() => !document.querySelector('.am-chunk.dk-in') ? 'closed' : (document.querySelector('.am-chunk .am-said.bad') || {}).textContent, null, 15000, 'saved');
+  if (r !== 'closed') throw Error('the save was refused: ' + r + ' | voc: ' + await p.evaluate(() => document.querySelector('.am-chunk [data-k=voc]').value));
+}
+async function vocrows() {
+  console.log('\nreview C2: the vocabulary as rows');
+  await dev.turn('phone'); await dropDrafts();
+  // every vocabulary line of every seeded book cut into rows and joined again is the line, byte for byte
+  for (const [code, url] of Object.entries(dev.seeded.readers)) {
+    await openPage(url);
+    const r = await p.evaluate(() => { const out = {n: 0, bad: [], kinds: {}};
+      for (let n = 0; n < 5000; n++) { let c; try { c = srcOf(n); } catch (_) { break; } if (!c) continue; if (!c.voc) continue; out.n++;
+        const ps = ParsehAppMedia.voc.pieces(c.voc); ps.forEach(x => { out.kinds[x.kind] = (out.kinds[x.kind] || 0) + 1; });
+        if (ParsehAppMedia.voc.join(ps) !== c.voc) out.bad.push(n);
+        // and a row put back with every field as shown is the piece itself
+        for (const x of ps) { if (x.kind === 'blank' || x.kind === 'other') continue; const v = {}; for (const k of Object.keys(x.parts)) v[k] = ParsehAppMedia.voc.shown(x, k);
+          if (ParsehAppMedia.voc.apply(x, v) !== x.src) out.bad.push(n + ':' + x.src); } }
+      return out; });
+    check(`${code}: every vocabulary line cut into rows and put back unchanged is the same bytes (${r.n} lines, ${JSON.stringify(r.kinds)})`, r.bad.length === 0, JSON.stringify(r.bad.slice(0, 5)));
+  }
+  await openPage(BURL); await enter();
+  // a chunk with three entries or more
+  const n = await p.evaluate(() => { for (const e of document.querySelectorAll('main .pass .w[data-c]')) { const n = +e.dataset.c, c = srcOf(n);
+    if (c && c.voc && ParsehAppMedia.voc.pieces(c.voc).filter(x => x.kind === 'dw').length >= 2 && rowOf(n) && rowOf(n).querySelector('.gl')) return n; } return null; });
+  await openSheet(BBLOCK(n));
+  const voc0 = await p.evaluate(n => srcOf(n).voc, n);
+  const tex0 = await texOf();
+  const v = await p.evaluate(() => { const s = document.querySelector('.am-chunk.dk-in');
+    return {rows: s.querySelectorAll('.am-vocrows .dk-rows-row').length, raw: [...s.querySelectorAll('textarea, input')].filter(x => x.getClientRects().length && /\\[a-z]+\{/.test(x.value)).length,
+            text: s.querySelector('.am-vocrows').innerText, names: [...s.querySelectorAll('.am-vocrows .dk-rows-row button')].map(b => b.getAttribute('aria-label')).slice(0, 2),
+            adds: [...s.querySelectorAll('.dk-rows-adds button')].map(b => b.textContent.trim())}; });
+  check('book: the vocabulary is rows, each with ✎ and ×, no macro in sight', v.rows >= 2 && !v.raw && !/\\/.test(v.text) && /^Change /.test(v.names[0]) && /^Remove /.test(v.names[1]), JSON.stringify(v));
+  check('book: ＋ word and ＋ verb under the rows', v.adds.join('|') === '＋ word|＋ verb', JSON.stringify(v.adds));
+  await p.evaluate(() => document.querySelector('.am-chunk .am-vocrows').scrollIntoView({block: 'center'}));
+  await measure('phone the vocabulary rows');
+  await shot('review-C2-rows--phone', 'the vocabulary as rows');
+  // opened, its row opened and put back with nothing changed, saved: nothing written, the source byte for byte
+  await tap('.am-chunk .am-vocrows .dk-rows-row:nth-child(1) .dk-rows-edit', {scroll: true});
+  await waitFor(() => document.querySelector('.am-vocsheet.dk-in'), null, 5000, 'the row’s sheet');
+  const f = await p.evaluate(() => [...document.querySelectorAll('.am-vocsheet.dk-in [data-v]')].map(x => x.dataset.v + '=' + x.value));
+  check('book: a row’s sheet has its word, transliteration and meaning as plain fields', f.length >= 3 && f[0].startsWith('w=') && f.every(x => !/\\/.test(x)), JSON.stringify(f));
+  await measure('phone a row’s sheet');
+  await shot('review-C2-row-sheet--phone', 'a row’s sheet: word, transliteration, meaning');
+  await sheetButton('Done', '.am-vocsheet');
+  await sheetButton('Save', '.am-chunk');
+  await sleep(600);
+  const said = await p.evaluate(() => document.querySelector('.am-chunk .am-said').textContent);
+  check('book: opened and saved with no edit: nothing written, the source byte for byte', said === 'Nothing changed.' && (await texOf()) === tex0, said);
+  // one meaning changed: only that meaning changes in the source
+  const exp = await p.evaluate(() => { const f = document.querySelector('.am-chunk [data-k=voc]'); const ps = ParsehAppMedia.voc.pieces(f.value);
+    const i = ps.findIndex(x => x.kind === 'dw'), q = ps.filter(x => x.kind !== 'blank').indexOf(ps[i]);
+    return {row: q, old: f.value, want: ParsehAppMedia.voc.join(ps.map((x, k) => k === i ? Object.assign({}, x, {src: ParsehAppMedia.voc.apply(x, {m: 'A MEANING, AND MORE'})}) : x))}; });
+  await tap(`.am-chunk .am-vocrows .dk-rows-row:nth-child(${exp.row + 1}) .dk-rows-edit`, {scroll: true});
+  await waitFor(() => document.querySelector('.am-vocsheet.dk-in'), null, 5000, 'the row’s sheet');
+  await tap('.am-vocsheet.dk-in [data-v=m]'); await p.evaluate(() => document.querySelector('.am-vocsheet.dk-in [data-v=m]').select());
+  await p.keyboard.insertText('A MEANING, AND MORE'); await sleep(150);
+  await sheetButton('Done', '.am-vocsheet');
+  await saveVoc();
+  const tex1 = await texOf();
+  check('book: one meaning changed: the source changed in that meaning alone, the rest byte for byte', exp.want.includes('A MEANING, AND MORE') && tex1 === tex0.replace(voc0, exp.want) && tex1 !== tex0, JSON.stringify({want: exp.want}));
+  // ＋ word: a row added, written as \dw; × takes it away again: the source as it was
+  await openSheet(BBLOCK(n));
+  await sheetButton('＋ word', '.am-chunk');
+  await waitFor(() => document.querySelector('.am-vocsheet.dk-in'), null, 5000, 'the new row’s sheet');
+  for (const [k, t] of [['w', 'کتاب'], ['t', 'ketāb'], ['m', 'book, pl. کتب']]) { await tap(`.am-vocsheet.dk-in [data-v=${k}]`); await p.keyboard.insertText(t); }
+  await sheetButton('Done', '.am-vocsheet');
+  await saveVoc();
+  const tex2 = await texOf();
+  check('book: ＋ word wrote \\dw{…}{…} with its meaning, a word of the book in it marked \\pw', tex2.includes('; \\dw{کتاب}{ketāb} book, pl. \\pw{کتب}'), tex2.slice(tex2.indexOf('ketāb') - 200, tex2.indexOf('ketāb') + 60));
+  await openSheet(BBLOCK(n));
+  await tap('.am-chunk .am-vocrows .dk-rows-row:last-child .dk-rows-remove', {scroll: true});
+  await saveVoc();
+  check('book: × took the row away: the source as before it was added, byte for byte', (await texOf()) === tex1);
+  // a brace is the source's: refused in the row, the row's sheet stays; More → Edit the source has the macros
+  await openSheet(BBLOCK(n));
+  await tap('.am-chunk .am-vocrows .dk-rows-row:nth-child(1) .dk-rows-edit', {scroll: true});
+  await waitFor(() => document.querySelector('.am-vocsheet.dk-in'), null, 5000, 'the row’s sheet');
+  await tap('.am-vocsheet.dk-in [data-v=m]'); await p.keyboard.insertText(' {x}');
+  await sheetButton('Done', '.am-vocsheet'); await sleep(300);
+  const bad = await p.evaluate(() => { const s = document.querySelector('.am-vocsheet.dk-in'); return s ? s.querySelector('.am-said').textContent : null; });
+  check('book: a brace in a row is refused in words, pointing to Edit the source; the row’s sheet stays', bad && /Edit the source/.test(bad), String(bad));
+  await p.evaluate(() => { const f = document.querySelector('.am-vocsheet.dk-in [data-v=m]'); f.value = f.value.replace(' {x}', ' & more'); });
+  await sheetButton('Done', '.am-vocsheet'); await sleep(300);
+  const amp = await p.evaluate(() => { const s = document.querySelector('.am-vocsheet.dk-in'); return s ? s.querySelector('.am-said').textContent : null; });
+  check('book: “&” refused in the row as the book’s checks refuse it (write “and”)', amp && /“&”/.test(amp) && /and/.test(amp), String(amp));
+  await tap('.am-vocsheet.dk-in .dk-x'); await sleep(400);
+  await sheetButton('More…', '.am-chunk'); await sheetButton('Edit the source of the vocabulary', '.am-more');
+  await waitFor(() => document.querySelector('.am-vocsource-sheet.dk-in'), null, 5000, 'the source');
+  const src = await p.evaluate(() => document.querySelector('.am-vocsource-sheet.dk-in textarea').value);
+  check('book: More → Edit the source shows the macros, as the book writes them', src === await p.evaluate(n => srcOf(n).voc, n), src);
+  await measure('phone the vocabulary’s source');
+  await shot('review-C2-source--phone', 'More → Edit the source of the vocabulary');
+  await p.evaluate(() => { const t = document.querySelector('.am-vocsource-sheet.dk-in textarea'); t.value = t.value + '; \\dw{آب}{āb} water'; t.dispatchEvent(new Event('input', {bubbles: true})); });
+  await sheetButton('Done', '.am-vocsource-sheet'); await sleep(300);
+  const last = await p.evaluate(() => [...document.querySelectorAll('.am-chunk.dk-in .am-vocrows .dk-rows-row')].pop().innerText);
+  check('book: the source’s Done draws the rows again (nothing written before Save)', /آب/.test(last) && /water/.test(last) && !(await texOf()).includes('{آب}'), last);
+  await tap('.am-chunk.dk-in .dk-x'); await sleep(300);
+  await dropDrafts();
+  // the rows in the tablet sideways side sheet
+  await dev.turn('tablet-sideways'); await openPage(BURL); await enter(); await openSheet(BBLOCK(n));
+  await p.evaluate(() => document.querySelector('.am-chunk .am-vocrows').scrollIntoView({block: 'center'}));
+  await measure('tablet-sideways the vocabulary rows');
+  await shot('review-C2-rows--tablet-sideways', 'the vocabulary as rows, in the side sheet');
+  await tap('.am-chunk.dk-in .dk-x'); await sleep(300); await dev.back(); await sleep(300);
+}
+
+// with the app mode off (a computer's browser) nothing of this is on the pages
+async function computer() {
+  console.log('\nthe app mode off: the computer’s reader and player as they were');
+  const ctx = await dev.browser.newContext({viewport: {width: 1280, height: 800}});
+  await relink(ctx);
+  const q = await ctx.newPage();
+  try {
+    for (const url of [BURL, VURL]) {
+      await q.goto(dev.base + url); await settle(q, 1500);
+      const r = await q.evaluate(() => ({app: document.documentElement.getAttribute('data-app'), kit: !!window.Devkit, layer: !!window.ParsehAppMedia,
+        band: !!document.querySelector('.dk-band'), sw: !!document.querySelector('#am-edit'), side: document.documentElement.hasAttribute('data-dk-side'),
+        css: [...document.styleSheets].some(s => /appmedia|devkit/.test(s.href || '')), pad: getComputedStyle(document.body).paddingRight}));
+      check(`computer ${url}: no app mode, no kit, no edit layer, no band, no rule of it`, !r.app && !r.kit && !r.layer && !r.band && !r.sw && !r.side && !r.css, JSON.stringify(r));
+    }
+  } finally { await ctx.close(); }
+}
+
 async function broken() {
   console.log('\nbroken code is caught');
   const cases = [
@@ -962,6 +1171,13 @@ async function broken() {
      async () => { await openPage(VURL); await enter(); await openSheet(VBLOCK(1, 0)); await typeIn('en', 'lost?'); await sleep(1300);
        await p.reload(); await settle(p, 1200); await sleep(2500);
        return p.evaluate(() => !!document.querySelector('.am-chunk.dk-in') && document.querySelector('.am-chunk.dk-in [data-k=en]').value === 'lost?'); }],
+    // review lane E
+    ['the rows joined with a byte changed (C2)', u => /appmedia\.js$/.test(u), t => t.replace("join: function (ps) { return ps.map(function (p) { return p.src; }).join(';'); }", "join: function (ps) { return ps.map(function (p) { return p.src.trim(); }).join(' ; '); }"),
+     async () => { await openPage(BURL); return p.evaluate(() => { for (let n = 0; n < 400; n++) { const c = srcOf(n); if (c && c.voc && ParsehAppMedia.voc.join(ParsehAppMedia.voc.pieces(c.voc)) !== c.voc) return false; } return true; }); }],
+    ['the column not narrowed beside the side sheet (C1)', u => /appmedia\.css$/.test(u), t => t.replace('padding-right:var(--dk-side-open)!important', 'padding-right:0!important'),
+     async () => { await dev.turn('tablet-sideways'); await openPage(BURL); await enter(); await openSheet(BBLOCK(await bookChunk())); await sleep(600);
+       const ok = await p.evaluate(() => getComputedStyle(document.body).paddingRight === Devkit.sideOpen() + 'px' && Devkit.sideOpen() > 0);
+       await dev.turn('phone'); return ok; }],
   ];
   for (const [name, match, mangle, probe] of cases) {
     await dropDrafts();
@@ -993,6 +1209,10 @@ try {
   if (want('llmkill')) await llmkill();
   if (want('float')) await float();
   if (want('changed')) await changed();
+  if (want('band')) await band();
+  if (want('side')) await side();
+  if (want('vocrows')) await vocrows();
+  if (want('computer')) await computer();
   if (want('broken')) await broken();
   check('no page error', !flags.stack, flags.stack || '');
 } catch (e) {

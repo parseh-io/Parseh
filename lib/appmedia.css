@@ -89,3 +89,16 @@ html[data-app] .am-editfloat[hidden],html[data-app].am-on .am-editfloat{display:
    §3.1; found by tests/app_rules.mjs) */
 html[data-app].am-on .lab{min-width:48px;min-height:48px;display:inline-flex;align-items:center;justify-content:center;
   box-sizing:border-box}
+
+/* ---------------- REVIEW LANE E (a0.7.1 review C1-C3) */
+/* C3: ✱ only when a phrase has a note (the band's button is hidden at none) */
+html[data-app] .dk-band #am-notes[hidden]{display:none!important}
+/* C1 (the owner's decision 5): a side sheet stays at the right, also in a right-to-left book; while one is open the
+   reader's column narrows to the space beside it (the kit's html[data-dk-side], --dk-side-open), so nothing of the
+   text is under the sheet.  The column keeps its own width and centres in what is left. */
+html[data-app].am-book[data-dk-side] body{padding-right:var(--dk-side-open)!important;box-sizing:border-box}
+/* C2: a book's vocabulary as rows */
+.am-sheet .am-vocrows{margin:0 0 4px}
+.am-sheet .am-vocrow{font-size:16px;line-height:1.5}
+.am-sheet .am-vocrow bdi.v{font-size:19px}
+.am-sheet textarea.am-vocraw{min-height:120px;font-family:ui-monospace,monospace;font-size:15px}
