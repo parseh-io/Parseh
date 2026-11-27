@@ -95,7 +95,8 @@ async function exerciseForm(p) {
 // the reader's contents, opened as a finger opens it (review lane D, C4)
 async function contentsOpen(p) {
   await waitFor(p, () => document.querySelector('#toc') && document.querySelector('#tocwrap'));
-  await p.locator('#toc').filter({visible: true}).first().tap({timeout: 6000});
+  // the bar's ☰ (lane C: a proxy for the page's own #toc, which the app bar hides), or #toc where it shows
+  await p.locator('#ab-toc, #toc').filter({visible: true}).first().tap({timeout: 6000});
   await waitFor(p, () => !document.querySelector('#tocwrap').hidden);
   await sleep(500);
 }
@@ -140,11 +141,13 @@ async function explainAfter(p, where) {
     const band = document.querySelector('.dk-band.pg-explain-band'), hdr = document.querySelector('header');
     return {on: ParsehExplain.on(), band: !!band, gearShut: document.querySelector('.pg-panel').hidden,
             under: band && hdr ? Math.round(band.getBoundingClientRect().top - hdr.getBoundingClientRect().bottom) : null,
-            dir: band && getComputedStyle(band).direction};
+            dir: band && getComputedStyle(band).direction,
+            // review integration: the same band as every other (lane E, C3): Done ✓ last, in the same words
+            doneLast: !!band && band.lastElementChild.textContent.trim() === 'Done ✓'};
   });
   check(`${where}: decision 1 Explain the buttons closes the sheet and turns the mode on under a band below the bar`,
-        on.on && on.band && on.gearShut && on.under !== null && Math.abs(on.under) <= 1 && on.dir === 'ltr', JSON.stringify(on));
-  await p.locator('#toc').filter({visible: true}).first().tap({timeout: 6000});
+        on.on && on.band && on.gearShut && on.under !== null && Math.abs(on.under) <= 1 && on.dir === 'ltr' && on.doneLast, JSON.stringify(on));
+  await p.locator('#ab-toc, #toc').filter({visible: true}).first().tap({timeout: 6000});
   await sleep(500);
   const said = await p.evaluate(() => ({tip: (document.querySelector('.px-tip') || {}).textContent || '',
                                         toc: document.querySelector('#tocwrap').hidden}));
