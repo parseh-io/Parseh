@@ -5,7 +5,7 @@
      "Open a file in place" is not offered: on a device it would browse the app's own sandbox. -->
 <main class="af-main">
 <div id="flow">
-  <section data-step data-title="How" data-when="fixed!=1" id="s-ways">
+  <section data-step data-choice data-title="How" data-when="fixed!=1" id="s-ways">
     <h2>A document</h2>
     <ul class="af-ways" id="ways">
       <li><button type="button" class="af-way" data-v="write"><span class="ic">&#9998;</span><div><b>Write it yourself</b><span class="sub">Its title and languages first, then the text.</span></div></button></li>
@@ -144,7 +144,7 @@
   var answerStep = $('#s-ans'), nameStep = $('#s-name'), headStep = $('#s-head');
   AF.tiles($('#ways'), 'way', F, function (v) {
     if (v === 'write') return writeSheet();
-    F.st.refresh(); if (F.st.mode() === 'one') F.st.next();
+    AF.goOn(F);                                    // decision 7: the card is the answer
   });
   AF.tiles($('#b-dup'), 'dup', F);
   ['#d-target', '#h-target'].forEach(function (s) { AF.fillLangs($(s), 'lang'); });

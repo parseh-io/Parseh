@@ -236,16 +236,58 @@ for (const choice of ['skip', 'both', 'replace']) {
 console.log('a video from YouTube: a .srt, a chatbot refused then taken');
 await fresh('/m/videos/add/');
 await phoneStep('video-01-where', 'Add a video: where from');
+/* review lane G (E2, the owner's decision 7): a tap on a choice goes on; no Next on a choice step, no Back on the
+   first; the step named, never "2 / 6"; the choice said on the next step's head, and Back changes it */
+const navOf = () => p.evaluate(() => {
+  const vis = s => { const e = document.querySelector(s); return !!e && !!e.getClientRects().length && !e.closest('[hidden]'); };
+  return {head: document.querySelector('#flow .dk-steps-head').textContent, back: vis('#flow [data-dk=back]'), next: vis('#flow [data-dk=next]'),
+          chosen: vis('#flow .af-chosen') ? document.querySelector('#flow .af-chosen').textContent : ''};
+});
+let nv = await navOf();
+check('E2: step 1 is named ("Step 1 · Where from"), with no Back and no Next (a card is the answer)',
+      nv.head === 'Step 1 · Where from' && !nv.back && !nv.next && !nv.chosen, JSON.stringify(nv));
+await tap('.af-way[data-v=file]');
+check('E2: a tap on "A film" goes on to the film\'s step', await waitStep('s-film'));
+nv = await navOf();
+check('E2: the next step\'s head names it and says the choice; Back is there',
+      nv.head === 'Step 2 · The film' && nv.chosen === 'Where from: A film or a sound on this device' && nv.back && nv.next, JSON.stringify(nv));
+await tap('#flow [data-dk=back]');
+check('E2: Back goes to the choice, the card chosen marked', await waitStep('s-src') &&
+      await p.getAttribute('.af-way[data-v=file]', 'aria-checked') === 'true');
 await tap('.af-way[data-v=youtube]');
 check('video: the address step (the way chosen skipped the film\'s)', await waitStep('s-url'));
+nv = await navOf();
+check('E2: Back changed the choice: "Step 2 · The address", "Where from: On YouTube"',
+      nv.head === 'Step 2 · The address' && nv.chosen === 'Where from: On YouTube', JSON.stringify(nv));
 await typeIn('#v-url', 'https://youtu.be/eN5wX7zA9bC');
 await phoneStep('video-02-address', 'Add a video: the address');
 await next();
 check('video: languages', await waitStep('s-lang'));
+/* review lane G (E3): this device's languages first (its shelves: the seeded tree's books and video), the rest
+   under "More languages", each language once */
+const groups = await p.evaluate(() => ['#v-lang', '#v-gloss'].map(s => [...document.querySelectorAll(s + ' optgroup')].map(g =>
+  ({label: g.label, codes: [...g.querySelectorAll('option')].map(o => o.value)}))));
+const langsHere = await get('/__add/languages');
+const lg = groups[0];
+check('E3: the video\'s language lists "On this device" first, then "More languages"',
+      lg.length === 2 && lg[0].label === 'On this device' && lg[1].label === 'More languages', JSON.stringify(lg));
+check('E3: "On this device" holds the shelves\' languages (en, fa, ar, ja, zh, hi, it), the rest once under More',
+      lg.length === 2 && ['en', 'fa', 'ar', 'ja', 'zh', 'hi', 'it'].every(c => lg[0].codes.includes(c)) &&
+      !lg[1].codes.some(c => lg[0].codes.includes(c)) &&
+      lg[0].codes.length + lg[1].codes.length === langsHere.json.languages.length, JSON.stringify(lg));
+check('E3: the glosses\' list too: what this device\'s things are glossed in first',
+      groups[1].length === 2 && groups[1][0].codes.includes('en'), JSON.stringify(groups[1]));
 await p.selectOption('#v-lang', 'en'); await p.selectOption('#v-gloss', 'en');
 await phoneStep('video-03-languages', 'Add a video: languages');
 await next();
 check('video: the transcript', await waitStep('s-tr'));
+/* review lane G (E1): with no computer paired, no computer's card; the paste box and the line that says so; the
+   advice about YouTube's transcript says "this device", never "a phone" */
+const tr0 = await p.evaluate(() => ({card: !!document.querySelector('#job').getClientRects().length,
+  none: !document.querySelector('#job-none').hidden, advice: document.querySelector('#tr-advice').hidden ? '' : document.querySelector('#tr-advice').textContent,
+  text: document.querySelector('#s-tr').innerText}));
+check('E1: no computer paired: no "Have … make it" card, the paste box and "No computer is paired"', !tr0.card && tr0.none, JSON.stringify(tr0));
+check('E1: the advice says "this device", never "phone" or "Whisper"', /this device/.test(tr0.advice) && !/phone|Whisper/i.test(tr0.text), tr0.text);
 const toolsAbove = await p.evaluate(() => document.querySelector('#paste-tr').getBoundingClientRect().bottom <= document.querySelector('#v-tr').getBoundingClientRect().top + 1);
 check('video: the big field\'s tools sit above it', toolsAbove);
 await pick([FX['sub.srt']], '#choose-srt');
@@ -309,6 +351,7 @@ check('film: the WebView tried it ("It plays here")', /plays here/.test(await p.
 await p.selectOption('#v-lang', 'en');
 await next();
 await waitStep('s-tr');
+check('E1: a film\'s transcript step gives no advice about YouTube\'s transcript', await p.$eval('#tr-advice', e => e.hidden));
 await pick([FX['sub.srt']], '#choose-srt');
 await waitFor(() => document.querySelector('#v-tr').value.includes('-->'), null, 10000, 'the .srt');
 await next();
@@ -511,7 +554,7 @@ check('kill: the step and the field back', await waitStep('s-tr', 15000) && (awa
 await open('/m/videos/');
 await waitFor(() => document.querySelector('[data-halfway="add:video"]'), null, 10000, 'the half-way card').catch(() => null);
 const card = await p.textContent('[data-halfway="add:video"]').catch(() => '');
-check('kill: the shelf shows "Adding: … — step 4 of N"', /Adding: the video abcdefghijk — step 4 of \d+/.test(card), card);
+check('kill: the shelf shows "Adding: … — step 4 · The transcript" (the step named, E2)', /Adding: the video abcdefghijk — step 4 · The transcript/.test(card), card);
 await shot('shelf-halfway-phone', 'The half-way card on the videos shelf — phone, upright');
 await measure('the half-way card');
 await tap('[data-halfway="add:video"] .dk-primary');
@@ -524,7 +567,7 @@ await waitStep('s-what');
 await sleep(1200);
 await open('/m/books/');
 await waitFor(() => document.querySelector('[data-halfway="add:book"]'), null, 10000, 'the book card').catch(() => null);
-check('half way: the book card on /m/books/', /Adding: .* — step 2 of 4/.test(await p.textContent('[data-halfway="add:book"]').catch(() => '')));
+check('half way: the book card on /m/books/', /Adding: .* — step 2 · What it is/.test(await p.textContent('[data-halfway="add:book"]').catch(() => '')));
 await tap('[data-halfway="add:book"] .dk-btn:not(.dk-primary)');
 await tap('[role=alertdialog] .dk-primary');
 await sleep(800);

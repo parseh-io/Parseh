@@ -204,6 +204,25 @@ class Facts(Base):
         with self.assertRaises(ValueError):
             appadd.book_facts("../etc")
 
+    def test_the_languages_on_this_device_come_first(self):
+        # review lane G (E3): /__add/languages says which languages this device's shelves hold, so the pages list
+        # them first and the rest under "More languages"; a folder with nothing in it holds no language
+        (self.root / "books/persian/a-book").mkdir(parents=True)
+        (self.root / "books/persian/a-book/book.json").write_text('{"language": "fa"}', encoding="utf-8")
+        (self.root / "books/japanese").mkdir(parents=True)
+        vids = self.tmp / "videos"
+        (vids / "english/v1").mkdir(parents=True)
+        (vids / "english/v1/video.json").write_text('{"language": "en", "gloss": "it"}', encoding="utf-8")
+        import ytpages
+        was = ytpages.VIDEOS
+        ytpages.VIDEOS = str(vids)
+        self.addCleanup(setattr, ytpages, "VIDEOS", was)
+        got = appadd.languages_list()
+        self.assertEqual(got["here"], ["en", "fa"])
+        self.assertEqual(got["gloss_here"], ["it"])
+        codes = [x["code"] for x in got["languages"]]
+        self.assertTrue(set(got["here"]) <= set(codes) and "ja" in codes)
+
     def test_no_page_with_the_app_mode_off(self):
         saved = {k: os.environ.pop(k) for k in list(os.environ) if k.startswith("PARSEH_APP")}
         def put_back():
