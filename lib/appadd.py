@@ -31,6 +31,7 @@ What the server must do around the work (the reader made in process, the library
 up to names) is serve.py's: it hands those in as HOOKS.
 """
 
+import contextlib
 import json
 import os
 import re
@@ -658,7 +659,47 @@ def languages_list():
             gl.append({"code": code, "name": languages.gloss(code).name})
         except KeyError:
             pass
-    return {"ok": True, "languages": out, "gloss": gl}
+    here, gloss_here = _languages_here()
+    return {"ok": True, "languages": out, "gloss": gl, "here": here, "gloss_here": gloss_here}
+
+
+def _languages_here():
+    """review lane G (E3): the languages on this device's shelves, so a page lists them first -- what its books,
+    videos and documents are in (`here`), and what its videos and documents are glossed or written in
+    (`gloss_here`).  Read from the folders and each thing's small json; nothing is written."""
+    import languages
+    here, gloss = set(), set()
+
+    def walk(top, meta):
+        with contextlib.suppress(OSError):
+            for folder in os.listdir(top):
+                L = languages.by_folder(folder)
+                if L is None or not os.path.isdir(os.path.join(top, folder)):
+                    continue
+                for slug in os.listdir(os.path.join(top, folder)):
+                    m = os.path.join(top, folder, slug, meta)
+                    if not os.path.isfile(m):
+                        continue
+                    here.add(L.code)
+                    with contextlib.suppress(Exception):
+                        with open(m, encoding="utf-8") as fh:
+                            g = json.load(fh).get("gloss")
+                        if isinstance(g, str) and g:
+                            gloss.add(g)
+    walk(os.path.join(_root(), "books"), "book.json")
+    vids = os.path.join(_root(), "youtube", "videos")
+    with contextlib.suppress(Exception):
+        import ytpages
+        vids = ytpages.VIDEOS
+    walk(vids, "video.json")
+    st = HOOKS.get("studio")
+    with contextlib.suppress(Exception):
+        for d in st.store.list_docs():
+            if d.get("target"):
+                here.add(d["target"])
+            if d.get("lang"):
+                gloss.add(d["lang"])
+    return sorted(here), sorted(gloss)
 
 
 def exercises_of(doc_id):
