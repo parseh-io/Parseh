@@ -1217,6 +1217,9 @@ body[data-page="edit"] figure.img:hover img { outline: none; }
 .dk-n.dk-zero  { color: var(--chrome-mut); font-weight: 400; }
 .dk-n.dk-current { text-decoration: underline 2px; text-underline-offset: .22em; }
 .dk-sep { color: var(--chrome-mut); font-weight: 400; }
+/* review lane F1 (A3): the app mode's counts in words, "5 new · 0 learning · 0 due" (decks.js studyCounts) */
+html[data-app] .dk-worded .dk-w { font-weight: 400; color: var(--chrome-fg); }
+html[data-app] .dk-worded { flex-wrap: wrap; row-gap: 0; }
 .dk-label { margin-right: .4rem; color: var(--chrome-mut); font-size: .8rem; }
 .dk-next { margin-left: .55rem; color: var(--chrome-mut); font-size: .8rem; }
 

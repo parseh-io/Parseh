@@ -1502,7 +1502,7 @@ def hub_page():
       <a class="m-door" href="/studio/">
         <div class="m-dtext">
           <div class="m-dname">Studio</div>
-          <div class="m-dwhat">Notes on the language, to read</div>
+          <div class="m-dwhat">%(studiowhat)s</div>
           <div class="m-tags">%(ndocs)s</div>
         </div>
         <div class="m-dfa" lang="fa" data-lang="fa">&#x62F;&#x641;&#x62A;&#x631;</div>
@@ -1584,6 +1584,8 @@ def hub_page():
        "nlater": later_tag(),
        # Settings in the app (a0.7.1, lib/appsettings.py): the app mode's only
        "msettings": appsettings.hub_door(),
+       # the Studio door's line (review lane F1, section I): on a device the studio is where documents are written too
+       "studiowhat": ("Documents you read and write" if appmode.on() else "Notes on the language, to read"),
        # the card store underneath is one store, not one per language
        "ncards": n(int(yt.get("cards") or 0), "card"),
        "ndecks": n(int(yt.get("decks") or 0), "deck"), "addrs": addrs,

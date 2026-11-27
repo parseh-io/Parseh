@@ -53,3 +53,6 @@
 .ah-sub{margin-top:12px}
 .ah-binhead{font-size:18px;margin:20px 0 4px}
 .ah-remove p{margin:0 0 10px}
+/* review lane F1: what a deletion from a shelf said, once the shelf came back; the bins of books and documents */
+.ah-toast{position:fixed;z-index:1003;left:50%;transform:translateX(-50%);top:calc(72px + var(--dk-safe-t,0px));
+  background:#222;color:#fff;padding:10px 16px;border-radius:10px;font-size:15px;max-width:90vw;pointer-events:none}

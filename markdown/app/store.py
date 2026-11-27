@@ -3062,8 +3062,91 @@ def _tail(text, n):
 
 def delete(doc_id):
     d = _doc_dir(doc_id)
-    shutil.rmtree(d)
+    if _app_mode():
+        _to_trash(d)
+    else:
+        shutil.rmtree(d)
     synctouch.touch(d)
+
+
+# ---------------------------------------------------------------- the bin, on a device (a0.7.1, review lane F1)
+# The owner's decision 2 of the review (docs/app-ui.md, "Decided with the owner (review, 2026-11-27)"): Delete… on
+# every shelf of a device sends the thing to a bin that Settings -> What this device holds puts back for 30 days, as
+# decks (3C) and videos (3E) always went.  On a computer a document is still deleted at once (nothing changes there);
+# in the app mode it moves to library/.trash/<folder>--<id>--<stamp>[-n]/, which no walker reads (a dot folder).
+TRASH_DAYS = 30
+TRASH_RE = re.compile(r"^([a-z]+)--([a-z0-9][a-z0-9-]*)--(\d{8}-\d{6})(?:-\d+)?$")
+
+
+def _app_mode():
+    try:
+        import appmode
+        return appmode.on()
+    except Exception:                                   # noqa: BLE001 -- no module, no app mode
+        return False
+
+
+def _to_trash(d):
+    trash = lib() / ".trash"
+    trash.mkdir(parents=True, exist_ok=True)
+    folder = d.parent.name if d.parent != lib() else languages.get_or_default(None).folder
+    base = trash / ("%s--%s--%s" % (folder, d.name, time.strftime("%Y%m%d-%H%M%S")))
+    dest, n = base, 1
+    while dest.exists():
+        n += 1
+        dest = Path("%s-%d" % (base, n))
+    shutil.move(str(d), str(dest))
+    return dest
+
+
+def list_trash(days=TRASH_DAYS, now=None):
+    """The documents in the bin deleted within `days`, newest first:
+    [{name (the bin's folder), id, title, folder, lang, language, deleted (ISO), taken}]."""
+    import datetime
+    now = now or datetime.datetime.now()
+    trash = lib() / ".trash"
+    out = []
+    try:
+        names = os.listdir(trash)
+    except OSError:
+        return out
+    for n in names:
+        m = TRASH_RE.match(n)
+        p = trash / n
+        if not m or not (p / "meta.json").is_file():
+            continue
+        try:
+            when = datetime.datetime.strptime(m.group(3), "%Y%m%d-%H%M%S")
+        except ValueError:
+            continue
+        if now - when > datetime.timedelta(days=days):
+            continue
+        try:
+            meta = json.loads((p / "meta.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            meta = {}
+        L = languages.by_folder(m.group(1))
+        out.append({"name": n, "id": m.group(2), "title": meta.get("title") or m.group(2), "folder": m.group(1),
+                    "lang": L.code if L else "", "language": L.name if L else m.group(1),
+                    "deleted": when.isoformat(timespec="seconds"), "taken": (lib() / m.group(1) / m.group(2)).exists()})
+    out.sort(key=lambda t: t["deleted"], reverse=True)
+    return out
+
+
+def restore_trash(name, days=TRASH_DAYS, now=None):
+    """Put a document of the bin back where it was -> {id, title}.  KeyError (in words) when it is not one
+    list_trash offers, or a document with its id is in the library again."""
+    offered = {t["name"]: t for t in list_trash(days, now)}
+    t = offered.get(name) if isinstance(name, str) else None
+    if t is None:
+        raise KeyError("that document is not in the bin, or was deleted more than %d days ago" % days)
+    if t["taken"]:
+        raise KeyError("a document with the same name is in the library again: delete that one first")
+    dest = lib() / t["folder"] / t["id"]
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(lib() / ".trash" / name), str(dest))
+    synctouch.touch(dest)
+    return {"id": t["id"], "title": t["title"]}
 
 
 def _decorate(meta):
