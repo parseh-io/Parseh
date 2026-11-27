@@ -12,7 +12,7 @@
      a half-written card: an exercise the form was left with ("An exercise you were writing"), Continue, Discard
      the list's bar, sticky: the search, Filters, Select; a filter that is on is a chip with ×
      rows of 72 px; a tap opens the exercise beside the list on a tablet sideways, in its place elsewhere (decision 5)
-     + Exercise low at the right: the grouped picker (exform.js, the app mode's)
+     + Add low at the right on a phone, in the bar on a tablet (review lane F2, A6): the grouped picker (exform.js)
      select mode (Devkit.select): Done, the count, Cram, Move…, Delete…, More (review lane F1: Done first, every action
        greyed at 0, what does not fit in More); a range by More or by a hold on a second row (decision 2)
 
@@ -140,8 +140,8 @@
         '<div class="ad-chips" id="ad-chips"></div>' +
         '<p class="ad-shown" id="ad-shown"></p>' +
         '<ul class="ad-rows" id="ad-rows" aria-label="The exercises"></ul>' +
-        '<p class="ad-empty" id="ad-empty" hidden>No exercise yet: <b>+ Exercise</b> below, or <b>Add all exercises</b> on a document.</p>' +
-        '<button type="button" class="dk-btn dk-primary ad-fab" id="ad-add">+ Exercise</button>' +
+        '<p class="ad-empty" id="ad-empty" hidden>No exercise yet: <b>+ Add</b>, or <b>Add all exercises</b> on a document.</p>' +
+        '<button type="button" class="dk-btn dk-primary ad-fab" id="ad-add">+ Add</button>' +
       '</div>' +
       '<div data-pane="b" class="ad-one" id="ad-one"><p class="ad-pick">Tap an exercise to see it here.</p></div>' +
       '</div>';
@@ -150,6 +150,9 @@
     $1('#ad-study').href = deckPage(deck) + 'study';
     $1('#ad-cramall').addEventListener('click', function () { cram(items.map(function (it) { return it.id; })); });
     $1('#ad-add').addEventListener('click', addNew);
+    // review lane F2 (A6): Add as on every shelf -- floating "+ Add" on a phone, "+ Add an exercise" in the bar beside
+    // the deck's name on a tablet, never floating there (the kit's Devkit.addDoor moves this same button)
+    if (K.addDoor) K.addDoor($1('#ad-add'), {phone: '+ Add', wide: '+ Add an exercise', name: 'Add an exercise'});
     $1('#ad-filters').addEventListener('click', filterSheet);
     var q = $1('#ad-q'), qt = null;
     q.addEventListener('input', function () { clearTimeout(qt); qt = setTimeout(function () { filt.q = q.value.trim().toLowerCase(); applyFilter(); }, 120); });

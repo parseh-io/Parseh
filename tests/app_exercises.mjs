@@ -8,7 +8,7 @@
    Through the launcher's harness (tests/applaunch.mjs): the device in a seeded tree, the device's limits on, headless,
    BY TOUCH (CDP taps, a long press, touch scrolls); the keyboard by a shrunken viewport.  What is made, moved, copied,
    deleted and put back is looked for in the deck's own files and API, never taken from the page's word:
-     * the deck page in the five forms: no sideways scroll, every target >= 48 px, rows >= 72 px, + Exercise 56 px;
+     * the deck page in the five forms: no sideways scroll, every target >= 48 px, rows >= 72 px, + Add 56 px on a phone, in the bar on a tablet (review lane F2);
      * the grouped picker, Paste first (decision 7); a vocabulary card typed in, a picture by the chooser, a recording
        by the fake microphone, the preview swapped in on a phone, saved -> in the deck's file with its two files;
      * the keyboard up: the field in view in the big sheet, above the bar, the sheet the window's height;
@@ -161,9 +161,16 @@ async function forms() {
   for (const f of ORDER) {
     await dev.turn(f); await sleep(300);
     await openDeck();
-    const r = await p.evaluate(() => ({rows: [...document.querySelectorAll('#ad-rows > li')].map(li => li.getBoundingClientRect().height),
-      fab: document.querySelector('#ad-add').getBoundingClientRect().height, form: document.documentElement.getAttribute('data-form')}));
-    check(`${f}: rows at least 72 px, + Exercise 56 px`, r.rows.length && r.rows.every(h => h >= 71.5) && r.fab >= 55.5, JSON.stringify(r));
+    const r = await p.evaluate(() => { const a = document.querySelector('#ad-add'); return {rows: [...document.querySelectorAll('#ad-rows > li')].map(li => li.getBoundingClientRect().height),
+      fab: a.getBoundingClientRect().height, text: a.textContent.trim(), name: a.getAttribute('aria-label'), inBar: !!a.closest('.dk-bar'),
+      pos: getComputedStyle(a).position, afterTitle: !!a.closest('.dk-bar-acts'), form: document.documentElement.getAttribute('data-form')}; });
+    check(`${f}: rows at least 72 px`, r.rows.length && r.rows.every(h => h >= 71.5), JSON.stringify(r));
+    // review lane F2 (A6): Add as on the shelves -- floating "+ Add" (56 px) on a phone, "+ Add an exercise" in the bar
+    // beside the deck's name on a tablet, never floating there
+    if (r.form === 'medium' || r.form === 'wide')
+      check(`${f}: "+ Add an exercise" in the bar beside the title, not floating, 48 px`, r.inBar && r.afterTitle && r.text === '+ Add an exercise' && r.pos === 'static' && r.fab >= 47.5, JSON.stringify(r));
+    else
+      check(`${f}: "+ Add" floats low at the right, 56 px, named "Add an exercise"`, !r.inBar && r.text === '+ Add' && r.name === 'Add an exercise' && r.fab >= 55.5, JSON.stringify(r));
     await measure(`${f}: the deck page`);
     await shot(`${f}--01-deck`, 'the deck page');
     await tap('#ad-deckmore'); await waitFor(() => document.querySelector('.ad-decksheet.dk-in'));
