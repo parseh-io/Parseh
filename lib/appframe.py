@@ -166,10 +166,14 @@ def cookie_headers():
 
 
 def absent_page(path):
-    """The short mobile page for an address the app does not have (gate -> "absent")."""
+    """The short mobile page for an address the app does not have (gate -> "absent").
+
+    It has no bar of its own: lib/appbar.js draws the app's one bar on it (<- Back to the hub · Not on this device ·
+    ⚙), marked by data-app-absent on <html> (review mend P8, T9, LT9: it had the old brand link, 24 px, in the
+    browser's own blue)."""
     import html as _h
     return """<!doctype html>
-<html lang="en" data-mode="mobile" data-app="%(app)s"><head>
+<html lang="en" data-mode="mobile" data-app="%(app)s" data-app-absent><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Not on this device</title>
@@ -178,7 +182,6 @@ def absent_page(path):
 <script src="/lib/parseh.js"></script>
 </head>
 <body data-mobile-page data-app-absent="%(path)s">
-<header class="m-topbar"><a class="m-brand" href="/">Parseh</a></header>
 <main class="m-main">
 <h1 class="m-title">Not on this device</h1>
 <p class="m-tagline">This part of Parseh (<code>%(path)s</code>) is not in the app.</p>
