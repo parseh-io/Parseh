@@ -188,7 +188,9 @@
     $1('#ad-title').textContent = deck.name;
     $1('#ad-lang').textContent = deck.language || deck.lang;
     $1('#ad-variety').textContent = deck.variety ? 'written in ' + deck.variety_name : '';
-    $1('#ad-counts').textContent = plural(c.total || 0, 'exercise') + ' · ' + (c.new || 0) + ' new · ' + (c.learning || 0) + ' learning · ' + (c.review || 0) + ' review';
+    /* review mend (P6, LT10): the deck's size and what is learnt; the new, learning and due counts are said once, on
+       the next line, in A3's words -- "· 0 review" beside "· 0 due" named one count two ways */
+    $1('#ad-counts').textContent = plural(c.total || 0, 'exercise') + ' · ' + (c.review || 0) + ' learnt';
     var s = deck.study || {}, now = (s.new || 0) + (s.learning || 0) + (s.review || 0);
     // review lane F1 (A3): what is to study now, in words, as the shelf and the study bar say it
     $1('#ad-due').textContent = now ? 'To study now: ' + (s.new || 0) + ' new · ' + (s.learning || 0) + ' learning · ' +

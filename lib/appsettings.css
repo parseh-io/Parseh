@@ -69,7 +69,7 @@ html[data-theme=dark] .as-page{--as-amber:#e8b25e;--as-ok:#6fc98a}
 .as-chips{display:flex;flex-wrap:wrap;gap:8px}
 .as-chip{min-height:48px;display:inline-flex;align-items:center;gap:6px;padding:0 14px;border:1px solid var(--rule);
   border-radius:999px;background:var(--card);font:inherit;color:var(--ink);cursor:pointer}
-.as-chip[aria-checked=true]{background:var(--accent);color:#fff;border-color:var(--accent)}
+.as-chip[aria-checked=true]{background:var(--accent);color:var(--accent-fg,#fff);border-color:var(--accent)}  /* review mend LT7: the theme's ink on its accent (dark: #171214) */
 details.as-more>summary{min-height:48px;display:flex;align-items:center;cursor:pointer;font-weight:600}
 .as-langname{font-size:17px;font-weight:600}
 .as-progress{font-size:14px;color:var(--dim)}
