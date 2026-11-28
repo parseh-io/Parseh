@@ -1194,6 +1194,18 @@ def serve_picker_file(h, name):
     h.send_bytes(data, ctype + "; charset=utf-8", 200, {"Cache-Control": "no-cache"})
 
 
+def serve_bridge_file(h):
+    """The app mode's page side (lib/appbridge.js, a0.7.1): ParsehBridge and ParsehPage, which every studio
+    template links first as /lib/appbridge.js.  Outside the app mode it only sets up the stand-ins and does
+    nothing, but the page still asks for it; run on its own the studio has no /lib/, so it is answered for here,
+    as llmrow.js is, and the page stays quiet (no 404)."""
+    try:
+        data = (LIB / "appbridge.js").read_bytes()
+    except OSError:
+        return h.send_json({"error": "not found"}, 404)
+    h.send_bytes(data, "text/javascript; charset=utf-8", 200, {"Cache-Control": "no-cache"})
+
+
 def serve_prompt_options(h):
     """The choices a person makes for one prompt, which the row (lib/llmrow.js)
     draws beside the copy button: the scheme of the transliteration.  The
@@ -3121,6 +3133,7 @@ ROUTES = [
     ("GET",    r"^/lib/llmrow\.js$",                      serve_llmrow_js),
     ("GET",    r"^/lib/(pagesettings\.(?:js|css)|pagezoom\.js)$", serve_gear_file),
     ("GET",    r"^/lib/(pictograms\.(?:js|css))$",         serve_picker_file),
+    ("GET",    r"^/lib/appbridge\.js$",                   serve_bridge_file),
     ("GET",    r"^/__prompt/options$",                    serve_prompt_options),
     ("GET",    r"^/static/mathjax\.js$",                  serve_math_js),
     ("GET",    r"^/static/mathjax\.css$",                 serve_math_css),
