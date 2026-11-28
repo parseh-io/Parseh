@@ -1,6 +1,14 @@
 ## [a0.7.1] - unreleased
 ### Added
-- Review later takes words and sentences sent from other apps: from Android's share sheet, or a file imported on the Review later page.
+- An app mode for the coming Android app: Parseh on a phone or a tablet, useful with no computer at all
+- On the device: add books, videos, documents and decks; edit a document, a deck, a video and a book; study
+- A device syncs with the computers by calling them; it never has to be reachable itself
+- A device sends heavy jobs to a paired computer; Activity shows what waits for a person there, with Record it now
+- What a device holds: keep a thing on a computer only, fetch it back, watch a film from the computer
+- Review later takes words and sentences sent from other apps: from Android's share sheet, or a file imported on the Review later page
+### Fixed
+- Something a computer only received from one partner is no longer passed on to the next as deleted
+- Removing a thing from a device, and every sync, no longer waits seconds on a slow disk
 
 ## [a0.7.0] - 2026-11-25
 ### Added

@@ -17,6 +17,35 @@ guide and rebuilds the readers by itself.
 
 ## a0.7.1 — not yet released
 
+### Ready for the Android app
+
+An Android app is coming, built in its own repository from this version. It carries Parseh inside it and shows only
+the mobile pages, on phones and tablets, upright and sideways, by touch. This version is everything the app needs from
+Parseh: an **app mode** the app starts Parseh in, and nothing else does. With it off — on every computer, and in a
+phone's browser reaching a computer — nothing changes.
+
+In the app, a device is a Parseh of its own, useful with no computer at all: it adds books someone else made, videos,
+documents and exercise decks; edits a document in an editor made for a small screen, a deck and its exercises, a video
+and a book (their words, notes and vocabulary, never a narration's times); studies; and keeps its own settings. When
+there is a computer, the device pairs with it and keeps one shelf with it, calling it — a device never has to be
+reachable — and sends it the heavy work: a transcript, a book's reader, a document's PDF. A computer asked to record a
+YouTube video it cannot record by itself shows the job in **Activity**, waiting for a person, with *Record it now*. A
+device can keep a book, a video or a deck on the computer only, to save room, fetch it back, and watch a film from the
+computer.
+[Several computers, one shelf](../getting-started/several-computers.md).
+
+### Review later from other apps
+
+Another app can send words, chunks and sentences, with their meanings, to **Review later**: on Android from the share
+sheet, and on a computer as a `.parseh-later.json` file opened with **Import…** on the Review later page. They are kept,
+synced and removed like the chunks flagged in Parseh, grouped under the app that sent them.
+[From other apps](../books/review-later.md#from-other-apps).
+
+### Fixed
+
+Something a computer had only received from one partner was passed on to the next partner as deleted; it now travels
+as it is. Removing a thing from a device, and every sync, no longer waits seconds on a slow disk.
+
 ## a0.7.0 — 25 November 2026
 
 ### This computer on plain http://localhost
