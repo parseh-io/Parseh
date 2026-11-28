@@ -303,14 +303,32 @@ w.close(); print('1')`, Pt);
   const fsheet = await page.evaluate(() => ([...document.querySelectorAll('.dk-sheet')].pop() || {}).textContent || '');
   assert(/With everything/.test(fsheet) && /Fetch · /.test(fsheet) && /free on this device/.test(fsheet), 'Fetch\'s sheet: what comes, what stays, the room free: ' + fsheet.slice(0, 120));
   await shot('fetch-sheet');
+  // the card goes when the page has seen the fetch's task done (it asks every 0.7 s) and drawn the shelf again
+  // (lib/appholds.js track -> location.reload); book.json lands midway through the fetch, so that reload and the
+  // shelf's own ask for what is elsewhere are waited for, not 2.5 s after book.json (too few once, on a busy computer)
+  await markPage();
+  let navAt = 0;
+  const elseAt = [];
+  const onNav = f => { if (f === page.mainFrame()) navAt = Date.now(); };
+  const onElse = x => { if (new URL(x.url()).pathname === '/m/holds/api/elsewhere') x.finished().then(() => elseAt.push(Date.now()), () => {}); };
+  page.on('framenavigated', onNav);
+  page.on('response', onElse);
   await tap('.dk-sheet .dk-sheet-foot .dk-primary');
   const back2 = await until(() => has('books/english/mini-far/book.json'), 90000);
   if (!back2) console.log('fetch state:', await page.evaluate(() => fetch('/m/holds/api/fetching').then(r => r.text())),
                           await page.evaluate(() => document.querySelector('.app-else')?.textContent || 'no card'));
   assert(back2 && !has('books/english/mini-far/audio/far2.mp3'), 'Fetch brought it back, light as the first time');
-  await sleep(2500);
-  if (!eq(await page.evaluate(() => !!document.querySelector('.app-else[data-owner="book:english/mini-far"]')), false, 'its card became an ordinary card'))
-    console.log('elsewhere now:', JSON.stringify(await page.evaluate(() => fetch('/m/holds/api/elsewhere').then(r => r.text()))).slice(0, 600));
+  const t3 = Date.now();
+  const drawn = await reloaded(60000) && await until(() => navAt && elseAt.some(t => t > navAt), 20000);
+  page.off('framenavigated', onNav);
+  page.off('response', onElse);
+  const cardNow = () => until(() => page.evaluate(() => ({plain: !!document.querySelector('.m-shelf .m-book[data-book="english/mini-far"]'),
+    dashed: !!document.querySelector('.app-else[data-owner="book:english/mini-far"]')})).then(c => c.plain && !c.dashed ? c : null), 10000);
+  const became = drawn && await cardNow();
+  if (!assert(became, 'its card became an ordinary card (the shelf drawn again ' + ((Date.now() - t3) / 1000).toFixed(1) + ' s after its book.json came' +
+                      (drawn ? '' : '; the page never reloaded') + ')'))
+    console.log('the card now:', JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('[data-book="english/mini-far"], .app-else')].map(e => e.className + ' ' + (e.getAttribute('data-owner') || '')))),
+                'elsewhere now:', JSON.stringify(await page.evaluate(() => fetch('/m/holds/api/elsewhere').then(r => r.text()))).slice(0, 600));
   sh(`cp -r ${Pt}/root/books/english/mini-far/reader ${D}/root/books/english/mini-far/`);   // lane G's lent build, again
 
   console.log('\n== Settings -> What this device holds');
