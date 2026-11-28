@@ -177,6 +177,9 @@ async function hubAndShelves() {
         check(`${form} ${shelf}: the floating door says "+ Add", named "Add ${what}"`, hd.fab === '+ Add' && hd.fabName === 'Add ' + what && hd.side === null, JSON.stringify(hd));
       else
         check(`${form} ${shelf}: "+ Add ${what}" beside the title, no floating door`, hd.side === '+ Add ' + what && hd.sideInRow && hd.fab === null, JSON.stringify(hd));
+      // review mend T4: one h1 that says the shelf's title (the library's was drawn twice on a tablet)
+      const h1s = await dev.page.evaluate(t => [...document.querySelectorAll('main h1')].filter(h => h.getClientRects().length && h.textContent.trim() === t).length, title);
+      check(`${form} ${shelf}: T4 one h1 "${title}"`, h1s === 1, String(h1s));
       if (shelf === '/m/books/') await shot('books');
     }
     const faces = new Set(Object.entries(globalThis.__faces).filter(([k]) => k.startsWith(form + '/')).map(([, v]) => v));
@@ -566,6 +569,10 @@ async function words(broken = '') {
   const fa = rd.rows.find(r => /Persian/.test(r)) || '';
   check('H3: this device\'s languages first, Persian among them, its row "Persian · n of 3 · … MB" (a size where one is known)',
     rd.mine.includes('fa') && /Persian [0-3] of 3 · .*\d+ MB/.test(fa) && !/unknown/.test(fa), fa + ' | mine ' + rd.mine.join(','));
+  // review mend P11: a language whose own name is its English one is named once ("English", not "English · English")
+  const twice = await dev.page.evaluate(() => [...document.querySelectorAll('#as-reading .as-langname')].map(n => n.textContent.trim())
+    .filter(t => { const [a, b] = t.split(' · '); return b !== undefined && a.trim().toLowerCase() === b.trim().toLowerCase(); }));
+  check('P11: no language named twice in a row ("English · English")', twice.length === 0, twice.join(' | '));
   await shot('settings-reading');
   await tap(dev.page, '[data-lang-card="fa"] > summary');
   const opened = await dev.page.evaluate(() => {

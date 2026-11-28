@@ -490,7 +490,13 @@ const lesson = (await get('/studio/api/docs')).json.docs.find(d => d.title === '
 await open('/studio/doc/' + lesson.id);
 check('copy: the ⋯ on the document', !!(await rect('.dk-docmore')));
 await tap('.dk-docmore');
-await tap('.dk-sheet .dk-sheet-foot .dk-btn, .dk-sheet .dk-btn:not([aria-label=Close])');
+await sleep(400);
+// review mend P10: the sheet's entries are a list in its body (not buttons at the foot of an empty body)
+const dm = await p.evaluate(() => { const s = [...document.querySelectorAll('.dk-sheet.dk-in')].pop();
+  return {rows: [...s.querySelectorAll('.dk-sheet-body .dk-docmore-list li > .dk-btn')].map(b => b.textContent.trim()),
+          foot: [...s.querySelectorAll('.dk-sheet-foot .dk-btn')].filter(b => b.getClientRects().length).length}; });
+check('P10: the ⋯ sheet lists its entries in its body, Make a copy first', dm.rows[0] === 'Make a copy' && dm.foot === 0, JSON.stringify(dm));
+await tap('.dk-sheet .dk-docmore-list .dk-btn');
 await waitFor(() => /A copy, /.test(document.body.textContent), null, 15000, 'the copy');
 check('copy: "A copy, Ordering coffee (copy)" with Open it', /A copy, Ordering coffee \(copy\)/.test(await p.textContent('.dk-sheet')) && !!(await rect('.dk-copyopen')), await p.textContent('.dk-sheet'));
 await shot('doc-11-copy-phone', 'Make a copy, in the ⋯ sheet — phone, upright');

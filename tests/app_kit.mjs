@@ -257,6 +257,16 @@ async function perForm(form) {
     check(`${form}: a tap adds an item (${s})`, s === '2 selected', s);
     const barSmall = await p.evaluate(smallTargets('.dk-actionbar'));
     check(`${form}: the action bar's targets at least 48 px`, barSmall.length === 0, barSmall.join(', '));
+    // review mend T3: on medium and wide the centred bar is as wide as its one row (it shrank to half the window)
+    if (EXPECT[form] === 'medium' || EXPECT[form] === 'wide') {
+      const row = await p.evaluate(() => { const b = document.querySelector('.dk-actionbar');
+        const kids = [...b.children].filter(c => !c.hidden && c.getClientRects().length);
+        // one row: every child's middle within 20 px of the first's (the count's line is shorter than a button)
+        const mid = c => { const r = c.getBoundingClientRect(); return r.top + r.height / 2; };
+        return {rows: kids.every(c => Math.abs(mid(c) - mid(kids[0])) < 20) ? 1 : 2, kids: kids.map(c => Math.round(mid(c))),
+                w: Math.round(b.getBoundingClientRect().width), W: innerWidth}; });
+      check(`${form}: T3 the centred action bar holds its buttons in one row`, row.rows === 1, JSON.stringify(row));
+    }
     await dev.back();
     await sleep(350);
     check(`${form}: back leaves the select mode`, await p.evaluate(() => !document.querySelector('#decks').classList.contains('dk-selecting')

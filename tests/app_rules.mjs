@@ -106,10 +106,15 @@ async function contentsAfter(p, where) {
     return {open: !document.querySelector('#tocwrap').hidden, dock: dock ? getComputedStyle(dock).display : 'absent'};
   });
   check(`${where}: C4 the play controls are hidden while the contents is open`, st.open && st.dock === 'none', JSON.stringify(st));
+  // review mend LT5, T8: beside the contents (every form but narrow) the reading column narrows: no line under it
+  const side = await p.evaluate(sideBeside('#tocpanel'));
+  check(`${where}: decision 5 the column narrows beside the contents (every form but narrow)`, side.ok, JSON.stringify(side));
   const back = await p.evaluate(() => window.ParsehPage.onBack());
   await sleep(400);
-  const shut = await p.evaluate(() => document.querySelector('#tocwrap').hidden);
-  check(`${where}: C4 back closes the contents`, back === true && shut, JSON.stringify({back, shut}));
+  const shut = await p.evaluate(() => ({hidden: document.querySelector('#tocwrap').hidden, focus: (document.activeElement || {}).id || (document.activeElement || {}).tagName}));
+  check(`${where}: C4 back closes the contents`, back === true && shut.hidden, JSON.stringify({back, shut}));
+  // review mend LT1: and gives the focus back to ☰, not to <body>
+  check(`${where}: LT1 the focus goes back to ☰ when the contents closes`, shut.focus === 'ab-toc', JSON.stringify(shut));
 }
 /* the ⚙ sheet's place (B5) and its last row (decision 1), measured with it open */
 const gearPlace = `(() => {
@@ -133,8 +138,21 @@ function gearPlaceOk(g) {
   return right && g.w >= 399 && g.w <= 481;
 }
 // explain the buttons, from the sheet: the mode on under a band below the bar; a tap explains; back ends both
+/* a side sheet and the reading column (decision 5, review mend P1/LT4/LT5/T8): on every form but narrow no paragraph of
+   main reaches under the sheet; on narrow there is nothing to narrow */
+const sideBeside = sel => `(() => {
+  const s = [...document.querySelectorAll(${JSON.stringify(sel)})].find(e => e.getClientRects().length && getComputedStyle(e).position === 'fixed');
+  const form = document.documentElement.dataset.form;
+  if (!s) return {ok: false, why: 'no sheet'};
+  const left = Math.round(s.getBoundingClientRect().left);
+  const under = [...document.querySelectorAll('main p, main .pass, main h2')].filter(e => { const r = e.getBoundingClientRect();
+    return r.height && r.bottom > 0 && r.top < innerHeight && r.right > left + 1; }).length;
+  return {form, left, under, side: document.documentElement.hasAttribute('data-dk-side'), ok: form === 'narrow' || under === 0};
+})()`;
 async function explainAfter(p, where) {
   if (!(await openGear(p))) { check(`${where}: decision 1 the ⚙ opens`, false); return; }
+  const g = await p.evaluate(sideBeside('.pg-panel'));
+  check(`${where}: decision 5 the column narrows beside the ⚙ side sheet (a phone sideways too)`, g.ok, JSON.stringify(g));
   await p.locator('.pg-panel .pg-explain').filter({visible: true}).first().tap({timeout: 6000});
   await sleep(600);
   const on = await p.evaluate(() => {
@@ -147,6 +165,14 @@ async function explainAfter(p, where) {
   });
   check(`${where}: decision 1 Explain the buttons closes the sheet and turns the mode on under a band below the bar`,
         on.on && on.band && on.gearShut && on.under !== null && Math.abs(on.under) <= 1 && on.dir === 'ltr' && on.doneLast, JSON.stringify(on));
+  // review mend P2: the band makes its room -- the page's first lines move down under it, nothing lies under it
+  const room = await p.evaluate(() => {
+    window.scrollTo(0, 0);
+    const band = document.querySelector('.dk-band.pg-explain-band'), r = band.getBoundingClientRect();
+    const first = [...document.querySelectorAll('main h1, main h2, main p, main .pass')].find(e => e.getBoundingClientRect().height);
+    return {bandBottom: Math.round(r.bottom), first: first ? Math.round(first.getBoundingClientRect().top) : null};
+  });
+  check(`${where}: P2 the band does not lie over the page's first lines`, room.first !== null && room.first >= room.bandBottom - 1, JSON.stringify(room));
   await p.locator('#ab-toc, #toc').filter({visible: true}).first().tap({timeout: 6000});
   await sleep(500);
   const said = await p.evaluate(() => ({tip: (document.querySelector('.px-tip') || {}).textContent || '',
@@ -156,6 +182,13 @@ async function explainAfter(p, where) {
   await sleep(400);
   const off = await p.evaluate(() => ({on: ParsehExplain.on(), band: !!document.querySelector('.dk-band.pg-explain-band')}));
   check(`${where}: decision 1 back ends the mode and takes the band away`, back === true && !off.on && !off.band, JSON.stringify(off));
+}
+/* review mend T1: studying sideways, nothing of the answer's rail lies under the bar (every button can be tapped) */
+async function studyAfter(p, where) {
+  const hid = await p.evaluate(() => [...document.querySelectorAll('.dk-answerbar button, #cram-actions button')].filter(e => e.getClientRects().length)
+    .map(e => { const r = e.getBoundingClientRect(); const at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      return at && (at === e || e.contains(at)) ? null : e.textContent.trim() + ' under ' + (at ? at.className : 'nothing'); }).filter(Boolean));
+  check(`${where}: T1 every button of the answer can be tapped (none under the bar)`, hid.length === 0, hid.join(' | '));
 }
 async function makeNote(p) {
   await p.goto(dev.base + S.readers.en, {timeout: 60000});
@@ -188,6 +221,10 @@ let STATES = [
   {name: 'the reader, Persian', path: S.readers.fa, after: explainAfter},
   {name: 'the reader, its contents', path: S.readers.en, prep: contentsOpen, sheet: '#tocpanel', after: contentsAfter},
   {name: 'the player, editing', path: `/youtube/v/${S.video}/`, prep: editMode},
+  // review mend: the study card (LT6, T1), the player while reading (P12), the page an app does not have (P8)
+  {name: 'studying', path: deck + 'study', after: studyAfter},
+  {name: 'the player', path: `/youtube/v/${S.video}/`},
+  {name: 'Not on this device', path: S.unbuilt + '/'},
 ];
 if (ONLY) STATES = STATES.filter(s => ONLY.test(s.name));
 
@@ -386,7 +423,7 @@ async function barPages(p) {
     ['add a book', '/m/books/add/'], ['add a video', '/m/videos/add/'], ['add a document', '/m/docs/add/'],
     ['add exercises', '/m/decks/add/'], ['the prompt page', '/studio/prompt'],
     ['the Persian editor', `/studio/doc/${dfa.id}/edit`], ['the editor', `/studio/doc/${den.id}/edit`],
-    ["a note's edit", NOTE_PATH]].filter(x => x[1]);
+    ["a note's edit", NOTE_PATH], ['Not on this device', S.unbuilt + '/']].filter(x => x[1]);
   return BAR_PAGES;
 }
 let NOTE_PATH = null;
@@ -406,7 +443,16 @@ const barScript = `(() => {
     out.brand = !!b.querySelector('.dk-bar-brand');
     out.over = ctl.filter(c => { const q = c.getBoundingClientRect(); return q.right > innerWidth + 0.5 || q.left < -0.5; }).length;
     out.names = ctl.map(c => (c.getAttribute('aria-label') || c.textContent.trim()).slice(0, 24));
+    // review mend P7: the bar's title shown while the page's own heading says the same words on the screen
+    const tt = b.querySelector('.dk-bar-title');
+    const said = tt && vis(tt) && getComputedStyle(tt).visibility !== 'hidden' ? tt.textContent.trim() : '';
+    // (a preview of the document being written is its content, not the page's heading: the editor's .preview-pane)
+    out.twice = said ? [...document.querySelectorAll('h1, h2')].filter(h => !b.contains(h) && !h.closest('.preview-pane') && vis(h) && h.textContent.trim() === said)
+      .filter(h => { const q = h.getBoundingClientRect(); return q.top >= r.bottom - 1 && q.top < innerHeight; }).map(h => h.tagName + ' ' + said) : [];
+    out.gear = !!b.querySelector('.dk-bar-gear') && vis(b.querySelector('.dk-bar-gear'));
   }
+  // review mend P4, T5: no control of the page in a strip of its own under the bar (the player's ⛶)
+  out.full = [...document.querySelectorAll('.m-vfull')].filter(vis).filter(e => !e.closest('.dk-bar')).length;
   out.h1 = [...document.querySelectorAll('h1')].filter(vis).map(h => ({t: h.textContent.trim().slice(0, 30), sw: h.scrollWidth, cw: h.clientWidth}))
     .filter(h => h.sw > h.cw + 1);
   return out;
@@ -425,6 +471,11 @@ async function barWalk(p, form) {
             JSON.stringify({bars: m.n, rows: m.rows, h: m.h, over: m.over, names: m.names}));
       check(`${where}: ${hub ? 'the brand on the hub' : '← to the parent, named for TalkBack'}`,
             hub ? m.brand && !m.back : m.back && /^Back to \S/.test(m.backName || ''), JSON.stringify({back: m.back, name: m.backName, brand: m.brand}));
+      check(`${where}: P7 the bar's title is not said beside the page's own heading of the same words`,
+            !(m.twice || []).length, JSON.stringify(m.twice));
+      check(`${where}: P4 the player's ⛶ is in the bar's row, not a strip under it`, !m.full, String(m.full));
+      if (/^(the books|the videos|a channel|the decks|the documents|Review later|the licences|Not on this device)$/.test(name))
+        check(`${where}: P9 the bar ends with ⚙ (decision 1)`, m.gear, JSON.stringify(m.names));
       check(`${where}: every h1 holds its words, and the page is the form's own width (${W} px)`,
             m.h1.length === 0 && m.iw === W && m.sw <= W + 1, JSON.stringify({h1: m.h1, innerWidth: m.iw, scrollWidth: m.sw}));
     } catch (e) { check(`${where}: the bar measured`, false, e.message.split('\n')[0]); }
@@ -446,6 +497,10 @@ async function onePage(p, form, st) {
   await p.evaluate(() => { try { localStorage.removeItem('parseh_zoom'); localStorage.removeItem('parseh_theme'); } catch (_) {} });
   await dev.fontScale(1);
   await load(p, st);
+  // ---- 3.1 at the page's own size too (review mend LT6: the 48-px walk ran only at font 2 and zoom 200 %, where the
+  // study card's 21-px head buttons grew past it; a person at font 1 met them small)
+  const small1 = sift('3.1', st.name, await p.evaluate(smallTargets()));
+  check(`${where}: 3.1 every tap area 48 px at font 1, zoom 100 %`, small1.length === 0, small1.join(' | '));
   const out37 = sift('3.7', st.name, await p.evaluate(insetsWalk(ins)));
   check(`${where}: 3.7 every control of a fixed or sticky bar inside the insets`, out37.length === 0, out37.join(' | '));
   // ---- the kit's namespace (review A1)

@@ -722,6 +722,9 @@ async function draft() {
       } else {
         await tap('.am-chunk.dk-in .dk-x');
         await sleep(500);
+        // review mend LT2: the focus goes back to the chunk, not to <body> (TalkBack keeps its place)
+        const fx = await p.evaluate(() => { const a = document.activeElement; return {tag: a ? a.tagName : '', body: a === document.body, inText: !!(a && a.closest && a.closest('main, #segs'))}; });
+        check(`${form} ${kind}: LT2 × gives the focus back to the chunk, not to <body>`, !fx.body && fx.inText, JSON.stringify(fx));
         check(`${form} ${kind}: × throws the draft away`, ((await get('/__drafts/' + encodeURIComponent('chunk:' + new URL(p.url()).pathname))).status) !== 200 ||
               !JSON.stringify((await get('/__drafts/' + encodeURIComponent('chunk:' + new URL(p.url()).pathname))).json || {}).includes('kept as typed'));
       }

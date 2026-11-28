@@ -111,6 +111,9 @@ class Gate(unittest.TestCase):
             self.assertIn("data-app-absent", page)
             self.assertIn("&lt;x&gt;", page)
             self.assertNotIn("computer", page)
+            # review mend P8: no bar of its own (the brand link, 24 px): lib/appbar.js draws the app's one bar on it
+            self.assertIn("data-app-absent>", page)
+            self.assertNotIn("m-brand", page)
 
 
 class FarEnd(unittest.TestCase):
