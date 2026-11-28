@@ -404,6 +404,25 @@ def agreed(uid, hsh=None):
         return [(r[0], r[1]) for r in _db().execute(q + " ORDER BY at DESC", args).fetchall()]
 
 
+@contextlib.contextmanager
+def _one_write():
+    """Several writes to exchange.sqlite as one transaction -> the connection.  It commits each statement by itself
+    (isolation_level=None) and every commit waits for the disk: ~0.3 s on a spinning one, so a pull that noted two
+    dozen units agreed spent 5-7 s in commits, and Remove from this device, which syncs first, took 10-20 s."""
+    with _LOCK:
+        conn = _db()
+        if conn.in_transaction:
+            yield conn
+            return
+        conn.execute("BEGIN")
+        try:
+            yield conn
+        except BaseException:
+            conn.execute("ROLLBACK")
+            raise
+        conn.execute("COMMIT")
+
+
 def _agree(uid, partner, hsh):
     with _LOCK:
         if hsh:
@@ -1065,8 +1084,7 @@ class Pull:
                     self.out["held"].append(uid)
                 else:
                     clear_pending(uid, self.partner)
-        with _LOCK:
-            conn = _db()
+        with _one_write() as conn:
             if only is None:
                 conn.execute("DELETE FROM elsewhere WHERE partner=?", (self.partner,))
                 conn.execute("DELETE FROM elsewhere_info WHERE partner=?", (self.partner,))
@@ -1127,12 +1145,16 @@ class Pull:
 
 
 def _pull_agreed(self, theirs, only):
+    marks = []
     for uid, t in theirs.items():
         if only and owner_of(uid) != only:
             continue
         m = synclog.get(uid)
         same = (m is not None and not m["deleted"] and not t.get("deleted") and m["hash"] == t.get("hash"))
-        _agree(uid, self.partner, m["hash"] if same else None)
+        marks.append((uid, m["hash"] if same else None))
+    with _one_write():                              # one commit, not one per unit
+        for uid, h in marks:
+            _agree(uid, self.partner, h)
 
 
 Pull._agreed = _pull_agreed
@@ -1495,10 +1517,11 @@ def push(partner, only=None, why=""):
         theirs = done.get("summary") or {}
         out.update(sent=sorted(infos), theirs=theirs, complete=bool(theirs.get("complete")),
                    error=theirs.get("error"))
-        for uid in list(theirs.get("taken") or []) + list(theirs.get("adopted") or []):
-            info = infos.get(uid) or {}
-            if info.get("hash") and not info.get("deleted"):
-                _agree(uid, partner, info["hash"])
+        with _one_write():
+            for uid in list(theirs.get("taken") or []) + list(theirs.get("adopted") or []):
+                info = infos.get(uid) or {}
+                if info.get("hash") and not info.get("deleted"):
+                    _agree(uid, partner, info["hash"])
     except Failed as e:
         out["error"] = str(e)
     finally:
