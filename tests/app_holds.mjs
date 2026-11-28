@@ -157,6 +157,20 @@ w.close(); print('1')`, Pt);
     if (await idx.count()) await idx.first().tap();
     await sleep(600);
   }
+  // Remove's answer: the page asks /m/holds/api/remove once and goes on (a reload, another page) only when it is
+  // answered, after a sync with the partner; `act` is the tap that asks
+  async function removeAnswered(act, ms = 180000) {
+    const t = Date.now();
+    const r = page.waitForResponse(x => new URL(x.url()).pathname === '/m/holds/api/remove' && x.request().method() === 'POST', {timeout: ms});
+    r.catch(() => {});
+    await act();
+    const took = () => ((Date.now() - t) / 1000).toFixed(1);
+    try { const x = await r; return {status: x.status(), took: took()}; }
+    catch (_) { return {status: 'no answer in ' + ms / 1000 + ' s', took: took()}; }
+  }
+  // a page about to reload is marked; the mark gone and the page loaded = the reload came
+  const markPage = () => page.evaluate(() => { window.__ahBefore = 1; });
+  const reloaded = (ms = 30000) => until(() => page.evaluate(() => !window.__ahBefore && document.readyState === 'complete'), ms);
 
   console.log('\n== the reader: ⚙ -> On this device -> the recordings sheet');
   await dev.open('/books/english/mini-far/reader/');
@@ -262,10 +276,14 @@ w.close(); print('1')`, Pt);
          'the dialog says it stays on the partner, as of its sync, and that nobody is asked: ' + dlg.slice(0, 140));
   await shot('remove-dialog');
   const partnerBefore = sql(Pt + '/config/sync/log.sqlite', `SELECT hash, vv, deleted FROM units WHERE unit='${BOOK}'`);
-  await tap('.dk-sheet button:has-text("Remove")');
-  await until(() => page.evaluate(() => location.pathname === '/m/books/'), 20000);
-  await sleep(1500);
-  assert(!has('books/english/mini-far'), 'the device\'s copy went');
+  // the remove syncs with the partner first (syncexchange.remove_here): its answer, which comes after the folder is
+  // gone, is what is waited for, then the shelf the page goes to -- never a time (15-20 s were seen; the old 20 + 1.5 s lost the race)
+  const rmBook = await removeAnswered(() => tap('.dk-sheet button:has-text("Remove")'));
+  assert(rmBook.status === 200, 'the remove was answered (' + rmBook.status + ', ' + rmBook.took + ' s)');
+  assert(await until(() => page.evaluate(() => location.pathname === '/m/books/' && document.readyState === 'complete'), 30000),
+         'the page went to the books\' shelf after the answer');
+  if (!assert(!has('books/english/mini-far'), 'the device\'s copy went'))
+    console.log('left in the folder:', sh(`find ${D}/root/books/english/mini-far | head -40`));
   const cardTxt = await until(() => page.evaluate(() => document.querySelector('.app-else[data-owner="book:english/mini-far"]')?.textContent || ''), 10000);
   assert(/on .* · \d+ (kB|MB), 6 recordings \d+ (kB|MB)/.test(cardTxt), 'the shelf shows it as a dashed "on <partner>" card with both sizes (decision 1): ' + cardTxt.replace(/\s+/g, ' ').slice(0, 120));
   await shot('shelf-elsewhere');
