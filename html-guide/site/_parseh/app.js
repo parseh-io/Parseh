@@ -501,6 +501,12 @@ function madeReason(why) {
   }[why] || "the connection to Parseh failed before it arrived";
 }
 function madeSave(blob, name) {
+  // in the app, through the app's own save (lib/appbridge.js, ParsehApp.save): a WebView has no download bar
+  if (window.ParsehBridge && window.ParsehBridge.on() && window.ParsehBridge.app()) {
+    window.ParsehBridge.save(name, blob.type || "application/octet-stream", blob)
+      .catch(err => console.warn("save through the app failed:", err));
+    return;
+  }
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -1071,6 +1077,31 @@ function debounce(fn, ms) {
 }
 
 function fmtDate(s) { return (s || "").replace("T", " ").slice(0, 16); }
+
+/* review lane F2 (D4): A CARD'S ONE DATE, in the app mode only (a computer's library keeps both, as before).
+   "changed 3 h ago" -- or "made 3 h ago" when the list is in the order they were made -- in the interface's words;
+   the two full dates stay in its tooltip.  APP_MODE: <html data-app>, which the app mode's MODE_SCRIPT sets. */
+const APP_MODE = document.documentElement.hasAttribute("data-app");
+function agoWords(s, now) {
+  const t = Date.parse(s || "");
+  if (!isFinite(t)) return "";
+  const min = Math.max(0, Math.round(((now || Date.now()) - t) / 60000));
+  if (min < 1) return "just now";
+  if (min < 60) return min + " min ago";
+  const h = Math.round(min / 60);
+  if (h < 24) return h + " h ago";
+  const days = Math.round(h / 24);
+  if (days === 1) return "yesterday";
+  if (days < 30) return days + " days ago";
+  return "on " + new Date(t).toLocaleDateString("en-GB", {day: "numeric", month: "short", year: "numeric"});
+}
+function cardDate(d, sort) {
+  const made = sort === "created";
+  const w = agoWords(made ? d.created : d.updated);
+  if (!w) return "";
+  const tip = `changed ${fmtDate(d.updated)} · made ${fmtDate(d.created)}`;
+  return `<div class="dates" title="${tip}">${made ? "made" : "changed"} ${w}</div>`;
+}
 
 /* A clip time as m:ss.  A video's is whole seconds (YouTube takes no
    more); a recording's keeps hundredths when `frac` (1:05.25), which is
@@ -4212,7 +4243,8 @@ function initIndex() {
   }
   function buildBadge(b) {
     if (!b || b.status === "none")
-      return `<span class="badge">no PDF yet</span>`;
+      // the app mode (a0.7.1): a device makes no PDF, so "not yet" would promise one
+      return document.documentElement.getAttribute("data-app") ? "" : `<span class="badge">no PDF yet</span>`;
     if (b.status === "error")
       return `<span class="badge err">build failed</span>`;
     const stale = b.stale ? `<span class="badge warn">source changed</span>` : "";
@@ -4267,7 +4299,8 @@ function initIndex() {
           ${statBits.map(x => `<span class="badge">${x}</span>`).join("")}
         </div>
         <div class="tagrow"></div>
-        <div class="dates">updated ${fmtDate(d.updated)} · created ${fmtDate(d.created)}</div>
+        ${APP_MODE ? cardDate(d, state.sort)
+                   : `<div class="dates">updated ${fmtDate(d.updated)} · created ${fmtDate(d.created)}</div>`}
         <button class="card-del" title="Delete">✕</button>`;
       const tagrow = $(".tagrow", el);
       for (const t of d.tags || []) {
@@ -4534,6 +4567,11 @@ function initIndex() {
   });
 
   api("/api/status").then(s => {
+    // the app mode (a0.7.1): the server's own state (TeX, a path on the device) is not a reader's business
+    if (document.documentElement.getAttribute("data-app")) {
+      $("#statusline").textContent = `${s.docs} document${s.docs === 1 ? "" : "s"}`;
+      return;
+    }
     $("#statusline").textContent =
       `${s.docs} document${s.docs === 1 ? "" : "s"} · ` +
       `XeLaTeX ${s.xelatex ? "✓" : "✗ missing"} · Italian hyphenation ` +
@@ -5285,7 +5323,10 @@ function initDoc() {
     if (menu) menu.open = false;
     const gone = await confirmDialog({
       title: `Delete “${meta.title}”?`,
-      hint: "Its builds are deleted too. This cannot be undone.",
+      // review lane F1: on a device a document goes to the bin, as on its shelf (store.delete in the app mode)
+      hint: document.documentElement.getAttribute("data-app")
+        ? "It goes to the bin on this device; Settings → What this device holds puts it back for 30 days."
+        : "Its builds are deleted too. This cannot be undone.",
       ok: "Delete document", danger: true,
       opener: menu ? $("summary", menu) : null,
       run: async () => {

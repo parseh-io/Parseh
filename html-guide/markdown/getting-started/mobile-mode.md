@@ -211,7 +211,8 @@ says what that button does instead of pressing it. Press **?** again, or
 *done explaining*, and everything works as usual. In the Parseh app the bars
 have no **?**: it is the last row of the **⚙** sheet, **Explain the buttons**,
 under *The guide to this page*. A band under the bar says the page is
-explaining; **Done ✓** on it, or **back**, ends it.
+explaining, and the page moves down to make room for it, so every button stays
+there to be tapped; **Done ✓** on it, or **back**, ends it.
 
 **Keep a book on this phone** — in the ⚙ sheet's last theme, **Interface**, under **Away from the computer**, the
 button *Keep on this phone* (a video's, **Use it without the computer**). It says
