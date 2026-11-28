@@ -1,4 +1,4 @@
-## [a0.7.1] - unreleased
+## [a0.7.1] - 2026-11-28
 ### Added
 - An app mode for the coming Android app: Parseh on a phone or a tablet, useful with no computer at all
 - On the device: add books, videos, documents and decks; edit a document, a deck, a video and a book; study
