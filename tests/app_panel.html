@@ -34,6 +34,11 @@ Font scale <select id="font"><option>0.85</option><option selected>1</option><op
 <div id="scan"><textarea id="payload" rows="2" cols="44" placeholder="parseh-pair:… (a payload for scanCode())"></textarea><br>
 <button id="paste">Give it to scanCode()</button><button data-do="cancelscan">Cancel a waiting scan</button> <span id="scanstate" class="small"></span></div>
 
+<h2>Share into Parseh…</h2>
+<div class="small">As Android's share sheet hands a Review later file to the app: written into the inbox, then the poke; the toast is the app's.</div>
+<div><input type="file" id="sharefile" accept=".json,application/vnd.parseh.later+json"><button id="share">Share this file</button>
+<button data-do="share">Share the sample</button> <span id="shared" class="small"></span></div>
+
 <h2>A real device</h2><div id="door"></div>
 
 <h2>Notifications and saved files</h2><div id="notices" class="small">none yet</div>
@@ -56,6 +61,16 @@ document.addEventListener('click', e => {
 $('#font').onchange = () => act('font', $('#font').value);
 $('#go').onclick = () => act('open', $('#path').value || '/');
 $('#paste').onclick = () => act('paste', $('#payload').value.trim());
+$('#share').onclick = async () => {
+  const f = $('#sharefile').files[0];
+  if (!f) return;
+  const b = new Uint8Array(await f.arrayBuffer());
+  let s = '';
+  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
+  const r = await (await fetch('/act', {method: 'POST', body: JSON.stringify({do: 'share', arg: {name: f.name, data: btoa(s)}})})).json();
+  $('#shared').textContent = r.ok ? r.said : (r.error || 'failed');
+  refresh();
+};
 let last = '';
 async function refresh() {
   let s;

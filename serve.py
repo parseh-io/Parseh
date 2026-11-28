@@ -1236,6 +1236,21 @@ def count_tag(counts, key, fmt, total, on=True):
         esc(per["all"]))
 
 
+def later_inbox(by=""):
+    """THE APP'S INBOX (lib/later.py take_inbox, a0.7.1): what Android's share
+    sheet left there, taken -- at start, on the app's poke, and when the Review
+    later page or the hub is served (a listdir when there is nothing).  No inbox
+    (the app mode off, or none given): nothing, ever."""
+    box = appmode.inbox()
+    if not box:
+        return []
+    try:
+        return later.take_inbox(box, by or appmode.name())
+    except Exception:                                     # noqa: BLE001 -- a page is never lost to it
+        traceback.print_exc()
+        return []
+
+
 def later_tag():
     """What the Review later door says: how many chunks are flagged, told to
     follow the language chips like every other count on the hub -- a chip
@@ -3656,6 +3671,18 @@ class Handler(SimpleHTTPRequestHandler):
                     except Exception:
                         pass
                     return
+            if method == "POST" and path == "/__later/receive":
+                # A REVIEW LATER EXCHANGE FILE (lib/later.py receive, a0.7.1): its type
+                # and its size are judged before a byte of it is read
+                ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+                if ctype not in (later.MIME, "application/json"):
+                    self.close_connection = True
+                    return self.send_json({"ok": False, "error": "a Review later file is sent as %s "
+                                           "(or application/json)" % later.MIME}, 415)
+                if n > later.MAX_FILE:
+                    self.close_connection = True
+                    return self.send_json({"ok": False, "error": "the file is %.1f MB; a Review later "
+                                           "file is at most 2 MB" % (n / 1048576.0)}, 413)
             if method == "POST" and path == ytpages.BASE + "/api/film":
                 # a film or a sound SENT, as a narration is: straight to a file
                 # beside where it will live, never held and never capped
@@ -3781,6 +3808,7 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/":
             if method != "GET":
                 return self._method_not_allowed()
+            later_inbox()               # what was shared in meanwhile is counted on the door
             return self.send_html(hub_page())
         if path == "/index.html":
             return self._redirect("/")
@@ -3938,6 +3966,40 @@ class Handler(SimpleHTTPRequestHandler):
                 # that took it for a bad body would throw away what it holds
                 return self.send_json({"ok": False, "error": "the flags could not be kept: %s" % e}, 500)
             return self.send_json({"ok": True, **out})
+        if path == "/__later/receive":
+            # FROM ANOTHER APP (docs/later-exchange.md): one exchange file, its bytes
+            # the body, checked whole and applied all or nothing; its type and size
+            # were judged before it was read (_dispatch_request).  Whoever may write
+            # /__later may send one, behind the same gate and the same cross-site check
+            if method != "POST":
+                return self._method_not_allowed()
+            by = (self.query.get("by") or [""])[0] or appmode.name() or "this computer"
+            try:
+                return self.send_json(later.receive(self._raw, by))
+            except ValueError as e:
+                return self.send_json({"ok": False, "error": str(e)}, 400)
+            except OSError as e:
+                return self.send_json({"ok": False, "error": "the flags could not be kept: %s" % e}, 500)
+        if path in ("/__later/inbox", "/__later/inbox/dismiss"):
+            # THE APP'S INBOX (docs/app.md, PARSEH_APP_INBOX): POST is the app's poke
+            # after it wrote a file there, and answers what became of each; GET is
+            # the refused files Review later says; dismiss deletes one
+            box = appmode.inbox()
+            if not box:
+                return self._not_found()
+            if path.endswith("/dismiss"):
+                if method != "POST":
+                    return self._method_not_allowed()
+                try:
+                    gone = later.inbox_dismiss(box, self._json_body().get("name"))
+                except ValueError as e:
+                    return self.send_json({"ok": False, "error": str(e)}, 400)
+                return self.send_json({"ok": True, "dismissed": gone})
+            if method == "GET":
+                return self.send_json({"ok": True, "refused": later.inbox_refused(box)})
+            if method != "POST":
+                return self._method_not_allowed()
+            return self.send_json({"ok": True, "files": later_inbox()})
         if path in ("/later", "/later/", "/later/index.html"):
             # /later/: every flagged chunk, across every book and video, each
             # opening at its chunk (lib/laterpage.py).  Both layouts in one page,
@@ -3946,6 +4008,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._method_not_allowed()
             if path != "/later/":
                 return self._redirect("/later/")
+            later_inbox()
             return self.send_html(laterpage.page())
         if path == "/settings" or path.startswith("/settings/"):
             return self._settings(method, path)
@@ -9631,6 +9694,9 @@ def main():
         signal.signal(signal.SIGTERM, lambda *a: (_stop_drawings(), sys.exit(0)))
     except (ValueError, AttributeError, OSError):
         pass
+    # what Android's share sheet left in the app's inbox while the server was not running
+    if appmode.inbox():
+        threading.Thread(target=later_inbox, name="later-inbox", daemon=True).start()
     good = None                    # the last address that worked, to fall back on
     first = True
     while True:

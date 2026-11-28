@@ -102,6 +102,30 @@ a path on one disk, so two installs call the same thing by the same name.
 | `youtube/anki/seen.json` (the notes ever seen in Anki) | `sync_apkg.save_seen` | `ankiseen:` | additions (a union) |
 | `…/deleted/`, `youtube/anki/inbox/`, `youtube/anki/build/` | `sync_apkg`, the upload routes, `anki_export.build_deck` | — | never (a retired card travels as the card's tombstone) |
 
+**Review later's three kinds** (a0.7.1). A flag is of the kind `book`, `video` or `outside`: an entry another app
+sent (`docs/later-exchange.md`; ref `@<the sender's id>`, id `later:outside:@<id>:<hash>`). All three are the same
+unit, `later:<id>`, by the same rule, and every flag may carry `sentenceEn`. The app's inbox, where Android's share
+sheet leaves those files (`PARSEH_APP_INBOX`, `docs/app.md`), is outside the tree and never syncs: what syncs is the
+flags made from it.
+
+**What an older partner receives.** Sync writes a flag into `config/prefs.json` as its value
+(`syncexchange._apply` → `synckeep._set_key`); it never asks the receiver's `lib/later.py`, so an a0.7.0 partner,
+whose `later.clean_record` refuses the kind `outside`, never has the chance to refuse it, and nothing fails. There
+it is an entry that Parseh cannot read (`later._sound`): never shown, never counted, never dropped by its tidying,
+and kept when that Parseh writes the file for a flag of its own; the sync that brought it does not fail. So outside
+flags, and `sentenceEn` on book and video flags, are sent to every partner, whatever its protocol: left out for an
+older one, they could never reach the devices beyond it. An a0.7.1 device in the middle hands them on unchanged
+(`tests/test_later_receive.py`, `Sync`, runs that path with a0.7.0's own `lib/later.py` on the middle install); an
+a0.7.0 one does not hand on any config unit it only received (the next paragraph).
+
+**A config unit handed on (fixed in a0.7.1).** Until a0.7.1, `synclog.adopt` kept a unit first heard of from a
+partner without its key, so a setting, a place or a Review later flag that a device had only *received* was later
+rebuilt as a file-made unit at `config/prefs.json`, found empty, and recorded as deleted: the next partner took it as
+a deletion, and the deletion travelled back. `adopt` now takes the key from where the unit lives, and `synclog._unit`
+repairs a row an older `adopt` left without one. An a0.7.0 computer still has the fault: what it only received from
+one partner it hands to another as deleted, and the partner the thing came from is asked about that deletion (as every
+deletion is), not overwritten.
+
 ### Settings: `config/*.json`, key by key
 
 **Personal** settings follow the person, one key at a time, as units. **This

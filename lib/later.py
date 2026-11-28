@@ -60,17 +60,33 @@ settings in lib/prefs.py:
     clamped, so that a file made for a person's own use cannot grow without
     end.
 
+FROM OTHER APPS (a0.7.1).  A third kind, `outside`: an entry another app sent
+in a Review later exchange file (docs/later-exchange.md), by Android's share
+sheet through the app's inbox, by POST /__later/receive, or by Import... on
+/later/ -- all through receive() below.  Its ref is `@<the sender's id>`, its
+`where` is {group, link, source}, its id is made here from what it is, and it
+has no place in Parseh: nothing locates it or goes to it.  Every flag may carry
+`sentenceEn`, the sentence's translation.  An older Parseh that receives one by
+sync keeps it as an entry it cannot read (_sound: never shown, never counted,
+never dropped) and hands it on unchanged (docs/sync.md).
+
 The whole of a request is checked before any of it is applied: a body that
 is wrong is refused in words and changes nothing.  Every read-change-write
 holds prefs.LOCK, the one lock of the file.
 """
+import hashlib
+import json
 import math
+import os
 import re
+import threading
 import time
 
 import prefs
 
-KINDS = ("book", "video")
+# a book's chunk, a video's phrase, and -- a0.7.1 -- an entry another app sent
+# (the Review later exchange file, docs/later-exchange.md): no place in Parseh
+KINDS = ("book", "video", "outside")
 MAX_LIVE = 5000                    # the flags, oldest dropped past this
 MAX_TOMBS = 20000                  # and the tombstones, for a client that removes without end
 TOMB_SECONDS = 90 * 86400          # how long a removal is remembered
@@ -87,13 +103,18 @@ LIMIT = {"id": 300, "text": 600, "other": 600, "voc": 1200, "sentence": 800,
 _SEG = r"[A-Za-z0-9][A-Za-z0-9._-]{0,80}"
 BOOK_REF = re.compile(r"^/books/(?:%s/){1,2}reader/$" % _SEG)
 VIDEO_REF = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$")
+# an outside flag's place: `@` and the sender's reverse-DNS id -- one group per
+# sender, never a colon (the id below is told apart by it)
+_RDNS = r"[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+"
+OUTSIDE_REF = re.compile(r"^@%s$" % _RDNS)
 LANG = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{0,15}$")
 KEYPART = re.compile(r"^[A-Za-z0-9._:@%+=~-]*$")        # a subparagraph's key, a paragraph's number
 # an id: later:<kind>:<ref>:<where>:<k or j>:<hash>; the ref is told apart
 # from the rest by its own shape, which has no colon in it, and is the shape
 # of the kind it follows
-ID = re.compile(r"^later:(?:(book):(/books/(?:%s/){1,2}reader/)|(video):([A-Za-z0-9][A-Za-z0-9._-]{0,120})):"
-                r"[A-Za-z0-9_.:/@%%+=~-]*$" % _SEG)
+ID = re.compile(r"^later:(?:(book):(/books/(?:%s/){1,2}reader/)|(video):([A-Za-z0-9][A-Za-z0-9._-]{0,120})|"
+                r"(outside):(@%s)):"
+                r"[A-Za-z0-9_.:/@%%+=~-]*$" % (_SEG, _RDNS))
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
 
@@ -139,15 +160,17 @@ def check_ref(ref, kind=None):
         return ref
     if (kind in (None, "video")) and VIDEO_REF.match(ref):
         return ref
-    raise ValueError("a place is a book's reader path (/books/<folder>/<slug>/reader/) "
-                     "or a video's id" + ("" if kind is None else ", and this one is neither"))
+    if (kind in (None, "outside")) and len(ref) <= 1 + SOURCE_ID_MAX and OUTSIDE_REF.match(ref):
+        return ref
+    raise ValueError("a place is a book's reader path (/books/<folder>/<slug>/reader/), "
+                     "a video's id or @<another app's id>" + ("" if kind is None else ", and this one is none of them"))
 
 
 def _parts(rid):
     m = ID.match(rid) if isinstance(rid, str) and len(rid) <= LIMIT["id"] else None
     if not m:
-        raise ValueError("that is not a flag's id (later:<book or video>:<its place>:...)")
-    return (m.group(1) or m.group(3)), (m.group(2) or m.group(4))
+        raise ValueError("that is not a flag's id (later:<book, video or outside>:<its place>:...)")
+    return (m.group(1) or m.group(3) or m.group(5)), (m.group(2) or m.group(4) or m.group(6))
 
 
 def _where(kind, w):
@@ -159,6 +182,12 @@ def _where(kind, w):
                 "label": _text(w.get("label"), LIMIT["label"]),
                 "chapter": _text(w.get("chapter"), LIMIT["chapter"]),
                 "t": None if t is None else _number(t, 0.0, 1e7, None)}
+    if kind == "outside":
+        # where in the sender it belongs, and the two links (drawn only by the
+        # page's rule: lib/later.js linkable) -- plain text here
+        return {"group": _text(w.get("group"), LIMIT["chapter"]),
+                "link": _text(w.get("link"), LIMIT["other"]),
+                "source": _text(w.get("source"), LIMIT["other"])}
     return {"start": _number(w.get("start"), 0.0, 1e7, 0.0), "j": _whole(w.get("j"), 100000),
             "text": _text(w.get("text"), LIMIT["text"])}
 
@@ -171,7 +200,7 @@ def clean_record(rec, now=None):
         raise ValueError("a flag is an object")
     kind = rec.get("kind")
     if kind not in KINDS:
-        raise ValueError("a flag's kind is 'book' or 'video'")
+        raise ValueError("a flag's kind is 'book', 'video' or 'outside'")
     ref = check_ref(rec.get("ref"), kind)
     rid = rec.get("id")
     id_kind, id_ref = _parts(rid)
@@ -191,7 +220,9 @@ def clean_record(rec, now=None):
             "text": text, "kana": _text(rec.get("kana"), LIMIT["other"]),
             "tr": _text(rec.get("tr"), LIMIT["other"]), "en": _text(rec.get("en"), LIMIT["other"]),
             "voc": _text(rec.get("voc"), LIMIT["voc"], lines=True),
-            "sentence": _text(rec.get("sentence"), LIMIT["sentence"], lines=True)}
+            "sentence": _text(rec.get("sentence"), LIMIT["sentence"], lines=True),
+            # the sentence's translation (a0.7.1): every kind may carry one
+            "sentenceEn": _text(rec.get("sentenceEn"), LIMIT["sentence"], lines=True)}
 
 
 def _clean_op(op, now, by):
@@ -369,3 +400,309 @@ def by_language():
         if e["lang"]:
             per[e["lang"]] = per.get(e["lang"], 0) + 1
     return per, total
+
+
+# ================================================================ FROM OTHER APPS (a0.7.1)
+# THE REVIEW LATER EXCHANGE FILE (docs/later-exchange.md, the contract with
+# senders; do not change it without the owner): one UTF-8 JSON object,
+# `.parseh-later.json`, `application/vnd.parseh.later+json`, at most 2 MB --
+#
+#   {"format": "parseh-later", "version": 1,
+#    "source": {"id": "org.example.reader", "name": "Example Reader", "link"?},
+#    "entries": [{"key"?, "lang", "glossLang"?, "text", "kana"?, "tr"?, "en"?, "voc"?,
+#                 "sentence"?, "sentenceEn"?, "group"?, "link"?}, ...]}
+#
+# Each entry becomes a flag of kind `outside`, ref `@<source.id>`, whose id the
+# SERVER makes (never the sender): the same thing sent twice is one flag, and one
+# sender can never write over another's.  It is stamped with the moment it was
+# RECEIVED, so the ordinary rule applies: a re-send revives a removed flag, and a
+# key re-sent with a new meaning replaces it.  ALL OR NOTHING PER FILE: one bad
+# entry refuses the whole file, in words naming it, and nothing of it is applied.
+# Unknown fields are ignored at every level; what is only too long is cut; what is
+# the wrong type or shape, or a required field missing or empty, refuses.
+FORMAT = "parseh-later"
+VERSION = 1
+MIME = "application/vnd.parseh.later+json"
+SUFFIX = ".parseh-later.json"
+MAX_FILE = 2 * 1024 * 1024
+SOURCE_ID_MAX = 100
+SOURCE_NAME_MAX = 60
+SOURCE_ID = re.compile(r"^%s$" % _RDNS)
+ENTRY_KEY = re.compile(r"^[A-Za-z0-9._:@%+=~/-]{1,120}$")
+# an entry's optional texts: (field, limit, lines kept)
+_ENTRY_TEXTS = (("kana", LIMIT["other"], False), ("tr", LIMIT["other"], False), ("en", LIMIT["other"], False),
+                ("voc", LIMIT["voc"], True), ("sentence", LIMIT["sentence"], True),
+                ("sentenceEn", LIMIT["sentence"], True), ("group", LIMIT["chapter"], False),
+                ("link", LIMIT["other"], False))
+
+
+def _said(d, field, limit, lines=False, need=None):
+    """A text field of the file: absent or null -> "", a string -> cleaned, cut to
+    `limit`; anything else -> ValueError.  `need` is the words for one that is required."""
+    v = d.get(field)
+    if v is None:
+        if need:
+            raise ValueError(need)
+        return ""
+    if not isinstance(v, str):
+        raise ValueError("%s is text, and this is %s" % (field, type(v).__name__ if not isinstance(v, bool)
+                                                         else "true or false"))
+    s = _text(v, limit, lines)
+    if need and not s:
+        raise ValueError(need)
+    return s
+
+
+def outside_id(source_id, key, lang, text, en):
+    """later:outside:@<source.id>:<the first 16 hex digits of a SHA-256>, over the
+    source's id and the entry's key -- or, without one, its language, text and
+    meaning (after cleaning).  docs/later-exchange.md, "The id"."""
+    tail = ("k:" + key) if key else ("t:" + lang + "\n" + text + "\n" + en)
+    h = hashlib.sha256((source_id + "\n" + tail).encode("utf-8")).hexdigest()[:16]
+    return "later:outside:@%s:%s" % (source_id, h)
+
+
+def read_exchange(data):
+    """The bytes of a Review later exchange file -> (source {id, name, link},
+    [entry, ...] cleaned, each with its `id`); ValueError in words for a file
+    that is refused."""
+    if isinstance(data, str):
+        data = data.encode("utf-8")
+    if not isinstance(data, (bytes, bytearray)):
+        raise ValueError("not a Review later file")
+    if len(data) > MAX_FILE:
+        raise ValueError("the file is %.1f MB; a Review later file is at most 2 MB" % (len(data) / 1048576.0))
+    try:
+        doc = json.loads(bytes(data).decode("utf-8-sig"))
+    except RecursionError:
+        raise ValueError("not a Review later file: it nests too deep to be read")
+    except (UnicodeDecodeError, ValueError):
+        raise ValueError("not a Review later file: it is not JSON in UTF-8")
+    if not isinstance(doc, dict) or doc.get("format") != FORMAT:
+        raise ValueError("not a Review later file")
+    v = doc.get("version")
+    if isinstance(v, bool) or not isinstance(v, int):
+        raise ValueError("a Review later file's version is a whole number; this Parseh reads version %d" % VERSION)
+    if v > VERSION:
+        raise ValueError("made for a newer Parseh (version %d); this one reads version %d" % (v, VERSION))
+    if v < VERSION:
+        raise ValueError("version %d is not one Parseh reads; this one reads version %d" % (v, VERSION))
+    src = doc.get("source")
+    if not isinstance(src, dict):
+        raise ValueError("the file does not say which app sent it (source)")
+    sid = src.get("id")
+    if not isinstance(sid, str) or len(sid) > SOURCE_ID_MAX or not SOURCE_ID.match(sid):
+        raise ValueError("the sending app's id (source.id) is a reverse-DNS name such as org.example.reader, "
+                         "of at most %d characters" % SOURCE_ID_MAX)
+    try:
+        source = {"id": sid,
+                  "name": _said(src, "name", SOURCE_NAME_MAX, need="the sending app has a name (source.name)"),
+                  "link": _said(src, "link", LIMIT["other"])}
+    except ValueError as e:
+        raise ValueError("source: %s" % e)
+    entries = doc.get("entries")
+    if not isinstance(entries, list) or not entries:
+        raise ValueError("the file has no entries")
+    if len(entries) > MAX_OPS:
+        raise ValueError("%d entries; a Review later file holds at most %d" % (len(entries), MAX_OPS))
+    out = []
+    for i, e in enumerate(entries, 1):
+        try:
+            if not isinstance(e, dict):
+                raise ValueError("an entry is an object")
+            key = e.get("key")
+            if key is not None and (not isinstance(key, str) or not ENTRY_KEY.match(key)):
+                raise ValueError("an entry's key is 1 to 120 letters, digits and ._:@%+=~/-")
+            lang = e.get("lang")
+            if not isinstance(lang, str) or not LANG.match(lang):
+                raise ValueError("an entry says the language of its text (lang), as a code such as fa or en")
+            gloss = e.get("glossLang")
+            if gloss is None or gloss == "":
+                gloss = ""
+            elif not isinstance(gloss, str) or not LANG.match(gloss):
+                raise ValueError("an entry's glossLang is a language's code such as en, or empty")
+            ent = {"key": key or "", "lang": lang, "glossLang": gloss,
+                   "text": _said(e, "text", LIMIT["text"], need="an entry has the text to review")}
+            for field, limit, lines in _ENTRY_TEXTS:
+                ent[field] = _said(e, field, limit, lines)
+        except ValueError as err:
+            raise ValueError("entry %d: %s" % (i, err))
+        ent["id"] = outside_id(sid, ent["key"], lang, ent["text"], ent["en"])
+        out.append(ent)
+    return source, out
+
+
+def _same(a, b):
+    """Two flags that say the same thing: only when and by whom differ."""
+    return {k: v for k, v in a.items() if k not in ("at", "by")} == \
+        {k: v for k, v in b.items() if k not in ("at", "by")}
+
+
+def receive(data, by=""):
+    """A Review later exchange file received -> {"ok": True, "source": {id, name},
+    "added": n, "ignored": n, "live": n, "ids": [...]}.  ValueError in words when it
+    is refused; then nothing of it is applied.  The one function the door
+    (POST /__later/receive), the inbox and Import... all end in."""
+    source, entries = read_exchange(data)
+    now = time.time()
+    by = _text(by, LIMIT["by"])
+    ops, ids = [], []
+    for i, e in enumerate(entries):
+        rec = {"id": e["id"], "kind": "outside", "ref": "@" + source["id"],
+               "lang": e["lang"], "glossLang": e["glossLang"], "title": source["name"],
+               # the moment of receipt; the entries of one file a microsecond apart, the
+               # first the newest, so that the list shows them in the order they were sent
+               "at": now - i * 1e-6, "by": by,
+               "where": {"group": e["group"], "link": e["link"], "source": source["link"]},
+               "text": e["text"]}
+        for f in ("kana", "tr", "en", "voc", "sentence", "sentenceEn"):
+            rec[f] = e[f]
+        ops.append({"op": "add", "record": rec})
+        ids.append(e["id"])
+    # one entry sent twice in one file is one flag: the last of them says it
+    last = {op["record"]["id"]: k for k, op in enumerate(ops)}
+    ops = [op for k, op in enumerate(ops) if last[op["record"]["id"]] == k]
+    with prefs.LOCK:
+        # what is already listed, word for word, stays as it is (no new moment, nothing
+        # to sync): only what is new, changed, or was removed is applied
+        items = _items(prefs._read())
+        fresh = []
+        for op in ops:
+            was = items.get(op["record"]["id"])
+            if _sound(op["record"]["id"], was) and not _is_tomb(was) and \
+                    _same(clean_record(op["record"], now), dict(was, id=op["record"]["id"])):
+                continue
+            fresh.append(op)
+        said = apply_ops(fresh, by) if fresh else {
+            "added": 0, "removed": 0, "ignored": 0,
+            "live": sum(1 for k, x in items.items() if _sound(k, x) and not _is_tomb(x))}
+    return {"ok": True, "source": {"id": source["id"], "name": source["name"]},
+            "added": said["added"], "ignored": len(entries) - said["added"], "live": said["live"],
+            "ids": sorted(set(ids), key=ids.index)}
+
+
+# ---------------------------------------------------------------- the inbox
+# THE APP'S INBOX (docs/app.md, PARSEH_APP_INBOX): a folder the Android app
+# owns and writes each shared file into, as <any name>.parseh-later.json.part
+# renamed to <any name>.parseh-later.json when whole.  The server takes it at
+# start, on the app's poke (POST /__later/inbox), and when the Review later page
+# or the hub is served.  Taken: deleted.  Refused: moved to refused/ with
+# <name>.why.txt holding the words, said on Review later until dismissed, and
+# deleted after 30 days.  The inbox never syncs and is in no backup or bundle:
+# it is outside Parseh's tree.
+INBOX_BATCH = 200
+REFUSED_DAYS = 30
+_INBOX_LOCK = threading.Lock()          # two takes at once would read one file twice
+
+
+def _refused_dir(folder):
+    return os.path.join(folder, "refused")
+
+
+def _sweep_refused(folder, now):
+    d = _refused_dir(folder)
+    try:
+        names = os.listdir(d)
+    except OSError:
+        return
+    for n in names:
+        p = os.path.join(d, n)
+        try:
+            if os.path.isfile(p) and os.path.getmtime(p) < now - REFUSED_DAYS * 86400:
+                os.remove(p)
+        except OSError:
+            pass
+
+
+def take_inbox(folder, by=""):
+    """Every whole file waiting in the inbox, oldest first, at most 200 ->
+    [{"name", "ok", "source", "added", "ignored", "error"?}, ...]."""
+    if not folder or not os.path.isdir(folder):
+        return []
+    out = []
+    with _INBOX_LOCK:
+        now = time.time()
+        waiting = []
+        for n in os.listdir(folder):
+            p = os.path.join(folder, n)
+            if not n.endswith(SUFFIX) or n.startswith("."):
+                continue                        # a .part is still being written; anything else is not ours
+            try:
+                st = os.stat(p)
+            except OSError:
+                continue
+            if os.path.isfile(p):
+                waiting.append((st.st_mtime, n, st.st_size))
+        waiting.sort()
+        for _mt, n, size in waiting[:INBOX_BATCH]:
+            p = os.path.join(folder, n)
+            row = {"name": n, "ok": False, "source": None, "added": 0, "ignored": 0}
+            try:
+                if size > MAX_FILE:
+                    raise ValueError("the file is %.1f MB; a Review later file is at most 2 MB" % (size / 1048576.0))
+                with open(p, "rb") as fh:
+                    data = fh.read(MAX_FILE + 1)
+                got = receive(data, by)
+            except ValueError as e:
+                row["error"] = str(e)
+                try:
+                    os.makedirs(_refused_dir(folder), exist_ok=True)
+                    os.replace(p, os.path.join(_refused_dir(folder), n))
+                    with open(os.path.join(_refused_dir(folder), n + ".why.txt"), "w", encoding="utf-8") as fh:
+                        fh.write(str(e) + "\n")
+                except OSError:
+                    pass
+            except OSError as e:
+                # the disk is this device's trouble, not the file's: it stays, and is taken next time
+                row["error"] = "the flags could not be kept: %s" % e
+            else:
+                row.update(ok=True, source=got["source"], added=got["added"], ignored=got["ignored"])
+                try:
+                    os.remove(p)
+                except OSError:
+                    pass
+            out.append(row)
+        _sweep_refused(folder, now)
+    return out
+
+
+def inbox_refused(folder):
+    """The files of the inbox that were refused, newest first -> [{"name", "why", "at"}]."""
+    d = _refused_dir(folder) if folder else ""
+    try:
+        names = os.listdir(d) if d else []
+    except OSError:
+        return []
+    out = []
+    for n in names:
+        p = os.path.join(d, n)
+        if n.endswith(".why.txt") or not os.path.isfile(p):
+            continue
+        try:
+            with open(p + ".why.txt", encoding="utf-8") as fh:
+                why = fh.read().strip()
+        except OSError:
+            why = "it could not be read"
+        try:
+            at = os.path.getmtime(p)
+        except OSError:
+            at = 0.0
+        out.append({"name": n, "why": why[:1000], "at": at})
+    out.sort(key=lambda r: (-r["at"], r["name"]))
+    return out
+
+
+def inbox_dismiss(folder, name):
+    """A refused file the person dismissed: it and its words deleted -> whether it was there."""
+    if not folder or not isinstance(name, str) or not name or name != os.path.basename(name) \
+            or name.startswith(".") or name.endswith(".why.txt"):
+        raise ValueError("which refused file?")
+    d = _refused_dir(folder)
+    found = False
+    for p in (os.path.join(d, name), os.path.join(d, name + ".why.txt")):
+        try:
+            os.remove(p)
+            found = True
+        except FileNotFoundError:
+            pass
+    return found

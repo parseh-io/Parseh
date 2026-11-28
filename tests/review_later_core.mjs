@@ -363,9 +363,10 @@ await scene('a) the sidebar on a wide screen', async () => {
   await page.click('.lp-fmt:nth-child(2)');
   const table = (await page.evaluate(() => navigator.clipboard.readText())).split('\n');
   const r1 = table[1].split('\t');
-  eq(table[0].split('\t'), ['chunk', 'reading', 'transliteration', 'meaning', 'vocabulary', 'sentence', 'place', 'title', 'language', 'flagged'], 'the table has its header');
+  eq(table[0].split('\t'), ['chunk', 'reading', 'transliteration', 'meaning', 'vocabulary', 'sentence', 'place', 'title', 'language', 'flagged',
+                            'sentence translation', 'group'], 'the table has its header (a0.7.1: the sentence\'s translation and the group last)');
   eq([r1[0], r1[2], r1[3], r1[6], r1[7], r1[8]], ['wound the clock', 'wownd', 'bound the watch', '1.1 · Chapter 1', 'Mini', 'English'], 'and a row a flag, tab-separated');
-  assert(table.slice(1, 4).every(l => l.split('\t').length === 10) && /^\d{4}-\d\d-\d\d$/.test(r1[9]) && table[4] === '', 'every row has the ten columns and a date, and the table ends in a newline');
+  assert(table.slice(1, 4).every(l => l.split('\t').length === 12) && /^\d{4}-\d\d-\d\d$/.test(r1[9]) && table[4] === '', 'every row has the twelve columns and a date, and the table ends in a newline');
   eq(table[3].split('\t')[4], 'open — start early — soon', 'a vocabulary of two lines is one cell');
   await page.click('.lp-x');
 

@@ -1,0 +1,16 @@
+{
+ "format": "parseh-later",
+ "version": 1,
+ "source": {
+  "id": "org.example.notes",
+  "name": "Example Notes"
+ },
+ "entries": [
+  {
+   "lang": "fa",
+   "glossLang": "en",
+   "text": "لبخند زدن",
+   "en": "to smile"
+  }
+ ]
+}

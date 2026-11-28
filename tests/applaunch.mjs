@@ -156,6 +156,10 @@ export async function startDevice(opts = {}) {
   Object.assign(env, {PARSEH_APP: 'android', PARSEH_APP_KEY: dev.key, PARSEH_APP_DEVICE: dev.deviceId,
     // the device's name, as the app gives Android's own (docs/app.md, the switch): never "localhost"
     PARSEH_APP_NAME: /^tablet/.test(o.form || '') ? 'Launcher tablet' : 'Launcher phone'});
+  // the folder the app's share receiver writes into (docs/app.md, PARSEH_APP_INBOX): the app's own, outside the tree
+  dev.inbox = run + '/inbox';
+  await Deno.mkdir(dev.inbox, {recursive: true});
+  env.PARSEH_APP_INBOX = dev.inbox;
   if (o.limits) {
     const shims = run + '/shims';
     await py(['tests/app_limits.py', 'shims', shims]);
@@ -463,6 +467,40 @@ export async function startDevice(opts = {}) {
                                      {code: q.get('code'), address, fingerprint: q.get('fp')});
     say('paired with ' + address + ': ' + got.status + ' ' + JSON.stringify(got.body).slice(0, 200));
     return got;
+  };
+  /* SHARED INTO PARSEH, as the app's share receiver does it (docs/app.md, "Shared into Review later"): the
+     file written into the inbox as <name>.parseh-later.json.part and renamed when whole, then the poke
+     (POST /__later/inbox, with the key) and the toast the app would show -- or, with the server not
+     running, the file left for the next start.  -> {toast, files, answered} */
+  dev.share = async (bytes, name = 'shared') => {
+    if (typeof bytes === 'string') bytes = new TextEncoder().encode(bytes);
+    const base = String(name).replace(/\.parseh-later\.json$|\.json$/, '').replace(/[^A-Za-z0-9._-]+/g, '-').slice(0, 60) || 'shared';
+    const file = `${dev.inbox}/${Date.now()}-${hex(3)}-${base}.parseh-later.json`;
+    if (bytes.length > 2 * 1024 * 1024) {
+      const toast = 'That file is too big for Review later (at most 2 MB)';
+      dev.notices.push({at: Date.now(), title: 'Toast', text: toast});
+      return {toast, files: [], answered: false};
+    }
+    await Deno.writeFile(file + '.part', bytes);
+    await Deno.rename(file + '.part', file);
+    let toast, files = [], answered = false;
+    try {
+      const r = await fetch(dev.base + '/__later/inbox', {method: 'POST', body: '',
+        headers: {'Content-Type': 'application/json', Cookie: 'parseh_app_key=' + dev.key}});
+      const j = await r.json();
+      answered = r.ok;
+      files = (j && j.files) || [];
+      const mine = files.find(f => file.endsWith('/' + f.name)) || files[files.length - 1];
+      toast = !mine ? 'Saved for Review later; Parseh adds it when it next opens'
+            : mine.ok ? (mine.added ? `Added to Review later: ${mine.added} from ${mine.source.name}`
+                                    : `Already in Review later: ${mine.ignored} from ${mine.source.name}`)
+            : mine.error;
+    } catch (_) {
+      toast = 'Saved for Review later; Parseh adds it when it next opens';
+    }
+    dev.notices.push({at: Date.now(), title: 'Toast', text: toast});
+    say('shared into Parseh: ' + file.split('/').pop() + ' -- ' + toast);
+    return {toast, files, answered};
   };
   dev.partnerAway = () => { const ok = dev.partner && dev.partner.signal('SIGSTOP'); say('the partner away (SIGSTOP)'); return ok; };
   dev.partnerBack = () => { const ok = dev.partner && dev.partner.signal('SIGCONT'); say('the partner back (SIGCONT)'); return ok; };
