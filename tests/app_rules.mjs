@@ -78,6 +78,13 @@ const S = dev.seeded;
 
 /* ---------------- the pages, and how each is brought to the state measured ---------------- */
 async function waitFor(p, fn, arg, ms = 20000) { await p.waitForFunction(fn, arg, {timeout: ms}); }
+// After a load, a sheet opened by prep, or a change of theme, let the browser paint the change and
+// run its resize observers. Measure when the fonts and finite animations have finished drawing.
+async function layoutReady(p) {
+  await p.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await waitFor(p, () => document.fonts.status === 'loaded' && !document.getAnimations().some(
+    a => a.playState === 'running' && Number.isFinite(a.effect.getComputedTiming().endTime)));
+}
 async function editMode(p) {
   await waitFor(p, () => window.ParsehAppMedia && ParsehAppMedia.ready && document.querySelector('#am-edit'), null, 30000);
   await p.evaluate(() => document.querySelector('#am-edit').click());
@@ -201,6 +208,17 @@ async function makeNote(p) {
 }
 const EN = S.decks.en, [, docEn] = S.docs;
 const deck = `/exercises/deck/${EN.folder}/${EN.slug}/`;
+async function openForLayout(p, path, quiet) {
+  await p.goto(dev.base + path, {timeout: 60000});
+  await settle(p, quiet);
+  // The seeded deck, its due card and a Settings section have controls drawn only after their data arrives.
+  if (path === deck) await p.locator('#ad-rows > li[data-id]').first().waitFor({timeout: 5000});
+  if (path === deck + 'study') await p.locator('#study-stage .exercise').first().waitFor({timeout: 5000});
+  if (path.startsWith('/m/settings/')) await waitFor(p, () => {
+    const settings = window.__appSettings;
+    return settings && settings.ready && (!settings.open || document.querySelector('.as-open .as-body > *'));
+  }, null, 5000);
+}
 let STATES = [
   {name: 'the hub', path: '/'},
   {name: 'the books', path: '/m/books/'},
@@ -462,9 +480,8 @@ async function barWalk(p, form) {
   for (const [name, path] of await barPages(p)) {
     const where = `${form} · ${name}`;
     try {
-      await p.goto(dev.base + path, {timeout: 60000});
-      await settle(p, 1200);
-      await sleep(500);
+      await openForLayout(p, path, 1200);
+      await layoutReady(p);
       const m = await p.evaluate(barScript);
       const hub = path === '/';
       check(`${where}: the one app bar, in one row, nothing off the edge`, m.n === 1 && m.rows === 1 && m.over === 0,
@@ -485,10 +502,9 @@ async function barWalk(p, form) {
 /* ---------------- one page in one form ---------------- */
 const INSETS = {upright: {top: 32, bottom: 24, left: 0, right: 0}, sideways: {top: 0, bottom: 24, left: 32, right: 0}};
 async function load(p, st) {
-  await p.goto(dev.base + st.path, {timeout: 60000});
-  await settle(p, 1500);
+  await openForLayout(p, st.path, 1500);
   if (st.prep) await st.prep(p);
-  await sleep(300);
+  await layoutReady(p);
 }
 async function onePage(p, form, st) {
   const where = `${form} · ${st.name}`;
@@ -565,7 +581,7 @@ async function onePage(p, form, st) {
   for (const theme of ['light', 'dark', 'sepia']) {
     await p.evaluate(t => { try { localStorage.setItem('parseh_theme', t); } catch (_) {}
       document.documentElement.setAttribute('data-theme', t); }, theme);
-    await sleep(200);
+    await layoutReady(p);
     const W = `${where} [font 2, zoom ${zoom}, ${theme}]`;
     const side = await p.evaluate(sideways);
     check(`${W}: 3.12 no sideways scroll`, side <= 1, side + ' px');
