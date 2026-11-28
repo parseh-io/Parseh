@@ -3650,7 +3650,59 @@ holds, so the *On this device* group was not there yet (the red of "the five for
 waits for the group; `tests/exercises.mjs` did not fill 3D's `APP_EDIT_HEAD`/`APP_EDIT_FOOT` and `tests/words.mjs`
 answered scripts `lib/parseh.js` has learnt to load with its HTML page (both red on 445382e too).
 
-**Not done.** The shelves' bar shows no ⚙ (the bar draws one only where a page mounts a gear); the kit rules for the
+**Mended after four verifiers drove the build (2026-11-28).** Their 32 reports (P1–P12, T1–T10, LT1–LT10) all
+reproduced; each is mended, with a check in the suite of its surface (after shots in `after/mend/`):
+
+* **Side sheets and the column (P1, LT4, T6, T8, LT5; decision 5).** A page's own side sheet carries
+  `data-dk-side-sheet` in the app mode — the ⚙ sheet (`lib/pagesettings.js`) and a book's contents
+  (`lib/mobilereader.js`) — and the kit counts it as one of its side sheets (`html[data-dk-side]`,
+  `--dk-side-open`), so the reader's column narrows beside it on short too (a phone sideways), not only on a tablet;
+  `lib/mobile.css`'s own margin for the ⚙ sheet is gone (one rule, `lib/appmedia.css`, narrows for every sheet). The
+  ⚙ sheet on short is half the width, at least 340 (its rule had been outweighed: it was 400). The contents takes the
+  kit's side width (400–480; half on short) instead of 520. The player narrows beside a side sheet on medium and wide;
+  side by side, the video's column and the transcript share what is left (half each at most). On a phone held
+  sideways the player is **not** narrowed — half of 422 px each was a 211-px video beside a 211-px transcript — so
+  the ⚙ sheet lies over the transcript there, as before.
+* **T2.** The floating ✎ is not drawn while the ⚙ sheet, a side sheet or the contents is open.
+* **LT1, LT2.** The contents gives the focus back to ☰ when it closes (back or ✕); a chunk's sheet gives it back to
+  the chunk (the ✎ that opened it is gone with its mark).
+* **P2.** A band `under` an element makes its own room: a spacer as tall as the band, in the page's flow after that
+  element (`.dk-band-room`), so a document's *☰ Contents* and ⋯, a deck's first lines and a book's first heading move
+  down beside the band and can be tapped (and explained).
+* **P4, T5, P5.** ⛶ is the player's second page action, in the bar's row before ✎ (sideways only, as before); the
+  header is one row again and the edit band is the bar's height (58, was 97–105).
+* **P9.** The shelves, *Review later*, the licences and *Not on this device* mount a gear of their own from
+  `lib/appbar.js` (Zoom, Colours, *The guide to this page*, *Explain the buttons*), so their bar ends with ⚙. The hub
+  keeps its brand and no ⚙.
+* **P8, T9, LT9.** *Not on this device* (`lib/appframe.py`) draws no header of its own; `<html data-app-absent>`
+  gives it the app bar (← *Back to the hub* · its title · ⚙).
+* **P7.** `Devkit.bar(…).setBig(el)`: Settings' bar title is drawn once the list's h1, or a section's h2, has gone
+  under the bar.
+* **T1.** Studying sideways, the answer rail starts under the bar (its *Skip* was under the bar's title).
+* **P3, T7, LT6, P12.** A card's head buttons (*Hide transliterations*, *⤢ Enlarge*, ✎, + to a deck, the drag switch)
+  and a one-letter choice are 48 px in the app mode; a subparagraph's number and the player's time of a line take
+  `--dim` (≥ 4.5 : 1 in the three themes; they were `--faint`, 2.3–3.1) and the time is 48 px. The card's head
+  buttons reach 12 px into the card's padding above and below (`margin-block: -12px`), so the card is no taller than
+  before (a taller card pushed the next one's first line off a tablet held sideways). A note's pill in a book's seam
+  (`.gap .mark`, 66 × 21) is 48 px too, found by the new walk at font 1.
+* **T3.** The select bar on medium and wide is as wide as its one row (`width: max-content`, up to the window less
+  32): on a tablet upright the deck's bar is *Done · count · Cram · Move… · Delete… · More* in one row.
+* **T4.** The library's h1 is made once, by whichever of `lib/appshelf.js` and `lib/appbar.js` comes first.
+* **P6, LT10.** The deck page's first line is *5 exercises · 0 learnt*; new, learning and due are said once, on the
+  next line (*To study now: …*), in A3's words.
+* **P10.** The document's ⋯ sheet lists its entries (*↩ Linked from*, *Make a copy*, *✎ Edit*, *PDF…*) as rows of its
+  body (`dk-menu`), not as buttons at the foot of an empty body.
+* **P11.** A language whose own name is its English one is named once (*English*, not *English · English*).
+* **LT3.** In sepia the studio's quiet grey (`--chrome-mut` #7a7057, 3.91 : 1) is #6f6653 in the app mode (4.52),
+  and the kit's `--dk-dim` on the studio's pages prefers `--graytx`.
+* **LT7.** The checked theme chip in Settings takes the theme's ink on its accent (`--accent-fg`; 7.77 : 1 in dark).
+
+`tests/app_rules.mjs` now walks every tap area at font 1 and zoom 100 % too (it walked them only at font 2 and zoom
+200 %, where the card's buttons had grown past 48), adds the pages *studying*, *the player* and *Not on this device*,
+and checks the bar's title not said twice, ⛶ in the bar, ⚙ on the shelves, the column beside the ⚙ sheet and the
+contents, the focus back on ☰, the band's room and the study rail.
+
+**Not done.** The kit rules for the
 shelf title and chips outweigh the studio's own with `:root:root` and doubled classes rather than removing those
 studio rules in the app mode; a Persian line that ends in English still shows its trailing punctuation by the
 browser's own bidi; the *Reading help* row in Settings' list has no line under its name; no What's new entry (the
