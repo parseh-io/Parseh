@@ -1030,6 +1030,9 @@ html.m-reader[data-mode=mobile][data-app] .sub > .lab{min-width:48px;min-height:
    app mode they take the page's dim text (--dim, >= 4.5 : 1 in light, dark and sepia; they were --faint, 2.3-3.1 : 1),
    and the player's time is the same finger's 48 px as the reader's number (it was 37 x 22) */
 html:is(.m-reader,.m-player)[data-mode=mobile][data-app] .lab{color:var(--dim)}
+/* (review mend, found by the 48-px walk at font 1: a note's pill in a seam or a fold bar is a 21-px button) */
+html.m-reader[data-mode=mobile][data-app] :is(.gap,.fnotes) .mark{min-height:48px;min-width:48px;line-height:46px;
+  padding-top:0;padding-bottom:0;display:inline-block;box-sizing:border-box;vertical-align:middle}
 html.m-player[data-mode=mobile][data-app] #segs .seg .lab{min-width:48px;min-height:48px;display:inline-flex;
   align-items:center;justify-content:center;box-sizing:border-box;padding:0 4px}
 /* a book's reader beside the ⚙ side sheet (lib/pagesettings.css, review B5; the owner's decision 5 of the review):
