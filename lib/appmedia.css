@@ -102,3 +102,20 @@ html[data-app].am-book[data-dk-side] body{padding-right:var(--dk-side-open)!impo
 .am-sheet .am-vocrow{font-size:16px;line-height:1.5}
 .am-sheet .am-vocrow bdi.v{font-size:19px}
 .am-sheet textarea.am-vocraw{min-height:120px;font-family:ui-monospace,monospace;font-size:15px}
+
+/* ---------------- review mend (T2, T6): the floating ✎ (z-index 980) is not drawn over a sheet of the page -- the ⚙
+   sheet (html.pg-open), a kit side sheet or the contents -- where a tap on it began the edit mode under the open
+   sheet; and the player, like a book's reader, goes on beside a side sheet (the ⚙ sheet on a tablet or a phone held
+   sideways): its body narrows by the sheet's width (the kit's html[data-dk-side], --dk-side-open), so the video and
+   the transcript's lines are beside the sheet, not under it. */
+html[data-app]:is(.pg-open,[data-dk-side]) .am-editfloat,
+html[data-app] body:has(#tocwrap:not([hidden])) .am-editfloat{display:none!important}
+html[data-app].m-player[data-dk-side]:not([data-form=short]) body{padding-right:var(--dk-side-open)!important;box-sizing:border-box}
+/* side by side (a tablet held sideways): the video's column and the transcript share what the sheet leaves, half each
+   at most, so no line of the transcript is under the pinned video.  On a phone held sideways (short) the player is not
+   narrowed: half of what is left would be a 200-px video beside a 200-px transcript, so the sheet lies over the
+   transcript there, as it did */
+html[data-app].m-player[data-dk-side]:not([data-form=short]) body.sbs{
+  --am-colw:min(var(--sidew,46vw),calc((100vw - var(--dk-side-open)) / 2))}
+html[data-app].m-player[data-mode=mobile][data-dk-side]:not([data-form=short]) body.sbs #playerwrap{width:var(--am-colw)}
+html[data-app].m-player[data-mode=mobile][data-dk-side]:not([data-form=short]) body.sbs main{margin-left:var(--am-colw)}

@@ -66,7 +66,9 @@
 body{
   --dk-bg:var(--card,var(--chrome-panel,#fff));
   --dk-ink:var(--ink,var(--chrome-fg,#241e21));
-  --dk-dim:var(--dim,var(--chrome-mut,#635358));
+  /* review mend (LT3): the studio's dim text is --graytx (>= 4.5 : 1 in light, dark and sepia); --chrome-mut is the
+     chrome's quieter grey (3.91 : 1 in sepia), so it comes after it */
+  --dk-dim:var(--dim,var(--graytx,var(--chrome-mut,#635358)));
   --dk-rule:var(--rule,var(--chrome-line,#e3d9dd));
   --dk-accent:var(--accent,#be3455);
   --dk-accent-fg:var(--accent-fg,#fff);
@@ -590,3 +592,11 @@ html.dk-has-fab:is([data-form=narrow],[data-form=short]) main{padding-bottom:110
 /* Add in the bar (a deck's page on a tablet): one of the bar's actions, the page's floating look put away */
 .dk-bar .dk-btn.dk-adddoor.dk-adddoor-in{position:static;margin:0;min-height:48px;padding:0 14px;border-radius:10px;
   box-shadow:none;font-size:15px;white-space:nowrap;display:inline-flex}
+
+/* ================= review mend: what the verifiers of the review found in the built kit ================= */
+/* P2: the room a band under an element makes in the page's flow (lib/devkit.js band, `under`) */
+.dk-band-room:where([data-dkit]){display:block;flex:none;width:100%;pointer-events:none}
+/* T3: the select bar centred on medium and wide is as wide as its row needs, up to the window less 16 px a side; with
+   left:50% and no width it shrank to half the window (400 px of an 800-px tablet), wrapped to two rows and sent
+   Delete… and Remove from this device into More */
+html:is([data-form=medium],[data-form=wide]) .dk-actionbar:where([data-dkit]){width:max-content}

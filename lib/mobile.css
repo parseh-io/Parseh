@@ -1002,6 +1002,11 @@ html[data-app] .app-not,html:not([data-app]) .app-only{display:none!important}
    lib/narrctl.js) go while the contents is open, as they did under ⋯ -- the list is the page then, and its last
    rows are not under them.  lib/mobilereader.js gives it the back and the focus. */
 html.m-reader[data-mode=mobile][data-app] #tocpanel:focus{outline:none}
+/* review mend (LT5, T8): on every form but narrow the contents is as wide as the kit's side sheets (part one, §2:
+   400-480 px; half the width, at least 340, on a phone sideways), and the reading column narrows beside it (it
+   carries data-dk-side-sheet: lib/mobilereader.js, lib/devkit.js), so a right-to-left line's start is not under it */
+html.m-reader[data-mode=mobile][data-app]:not([data-form=narrow]) #tocpanel{width:min(480px,max(400px,40vw));max-width:100vw;left:auto}
+html.m-reader[data-mode=mobile][data-app][data-form=short] #tocpanel{width:min(50vw,480px);min-width:min(340px,100vw)}
 html.m-reader[data-mode=mobile][data-app] #tocpanel .tocbar{align-items:center;gap:8px}
 html.m-reader[data-mode=mobile][data-app] #tocpanel #tocq{min-height:48px;font-size:16px}
 html.m-reader[data-mode=mobile][data-app] #tocpanel #tocx{flex:none;min-width:48px;min-height:48px;padding:0;font-size:22px;line-height:1}
@@ -1021,14 +1026,13 @@ html.m-reader[data-mode=mobile][data-app] body:has(#tocwrap:not([hidden])) .nc-d
    reader outside its edit mode; review lane D) */
 html.m-reader[data-mode=mobile][data-app] .sub > .lab{min-width:48px;min-height:48px;display:inline-flex;align-items:center;
   justify-content:center;box-sizing:border-box}
-/* a book's reader on a tablet: the text goes on BESIDE the ⚙ side sheet (lib/pagesettings.css, review B5), not under
-   it -- the owner's decision 5 of the review: a right-to-left line starts at the right, where the sheet is, so the
-   reading column narrows to the space beside it.  The body is narrowed by the sheet's width (a percentage of <html>,
-   which is the window); what is fixed stays where it is. */
-html.m-reader[data-mode=mobile][data-app].pg-sheet:is([data-form=medium],[data-form=wide]) body{
-  margin-right:min(480px,max(400px,40%))}
-/* review integration: the ⚙ side sheet (above, lane D) AND a kit side sheet (a chunk's sheet: lib/appmedia.css, lane E,
-   html[data-dk-side]) open at once lie over each other at the right edge: the column narrows ONCE, by the wider of
-   the two, never by both added up. */
-html.m-reader[data-mode=mobile][data-app].pg-sheet[data-dk-side]:is([data-form=medium],[data-form=wide]) body{
-  margin-right:0;padding-right:max(var(--dk-side-open),min(480px,max(400px,40%)))!important;box-sizing:border-box}
+/* review mend (P12, T10, LT8): a subparagraph's number and the player's time of a line are read and tapped, so in the
+   app mode they take the page's dim text (--dim, >= 4.5 : 1 in light, dark and sepia; they were --faint, 2.3-3.1 : 1),
+   and the player's time is the same finger's 48 px as the reader's number (it was 37 x 22) */
+html:is(.m-reader,.m-player)[data-mode=mobile][data-app] .lab{color:var(--dim)}
+html.m-player[data-mode=mobile][data-app] #segs .seg .lab{min-width:48px;min-height:48px;display:inline-flex;
+  align-items:center;justify-content:center;box-sizing:border-box;padding:0 4px}
+/* a book's reader beside the ⚙ side sheet (lib/pagesettings.css, review B5; the owner's decision 5 of the review):
+   the panel carries data-dk-side-sheet in the app mode, so the kit marks <html data-dk-side> for it as for its own
+   side sheets, and lib/appmedia.css narrows the column by --dk-side-open -- once, by the wider sheet, on a tablet
+   and on a phone sideways alike (review mend P1, LT4; it was this file's margin, on medium and wide only). */

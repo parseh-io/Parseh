@@ -334,7 +334,8 @@ html[data-app][data-form]:not([data-form=narrow]) .pg-panel.pg-sheet{top:0;botto
   padding-top:var(--dk-safe-t,0px);padding-right:var(--dk-safe-r,0px);
   border-width:0 0 0 1px;border-radius:16px 0 0 16px;box-shadow:-6px 0 28px rgba(0,0,0,.22);
   animation:pg-slide .16s ease-out}
-html[data-app][data-form=short] .pg-panel.pg-sheet{width:min(50%,480px);min-width:min(340px,100%)}
+/* short: half the width, at least 340 (review mend LT4: the rule above outweighed this one, so the sheet was 400) */
+html[data-app][data-form=short]:not([data-form=narrow]) .pg-panel.pg-sheet{width:min(50%,480px);min-width:min(340px,100%)}
 html[data-app][data-form]:not([data-form=narrow]) .pg-sheet .pg-grip{display:none}
 html[data-app][data-form]:not([data-form=narrow]) .pg-sheet .pg-head{cursor:default}
 /* ✕ (the panel's own child on the sheet; ‹ is the head's) below the inset the sheet keeps clear at its top */
