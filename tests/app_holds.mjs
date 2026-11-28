@@ -415,8 +415,11 @@ print(json.dumps(re.sub(r'[^a-z0-9]+','-',n.lower()).strip('-')[:60]))`, D);
     const dd = await sheetText();       // can-remove looks at every row of the deck first: it may take a moment
     assert(/Remove “Everyday English” from this device\?/.test(dd) && /It stays on/.test(dd), 'the decks\' shelf: 4A\'s dialog, named: ' + dd.slice(0, 120) + (dd ? '' : ' / said: ' + await said()));
     await shot('decks-remove');
-    await tap('.dk-sheet button:has-text("Remove")');
-    assert(await until(() => !onDevice('exercises/' + DECK + '/deck.json'), 15000), 'the deck left the device');
+    // the select bar reloads the shelf once the remove is answered (after a sync with the partner): both waited for
+    await markPage();
+    const rmDeck = await removeAnswered(() => tap('.dk-sheet button:has-text("Remove")'));
+    assert(rmDeck.status === 200 && await reloaded(), 'the deck\'s remove was answered (' + rmDeck.status + ', ' + rmDeck.took + ' s) and the shelf drawn again');
+    assert(!onDevice('exercises/' + DECK + '/deck.json'), 'the deck left the device');
     assert(onPartner('exercises/' + DECK + '/deck.json'), 'and stays on the partner');
     await dev.open('/exercises/');
     const dcard = await until(() => page.evaluate(() => document.querySelector('.app-else[data-owner="deck:english/everyday-english"]')?.textContent || ''), 10000);
@@ -441,8 +444,12 @@ print(json.dumps(re.sub(r'[^a-z0-9]+','-',n.lower()).strip('-')[:60]))`, D);
     await shot('studio-select');
     await tap('.dk-actionbar:not([hidden]) button:has-text("Remove from this device")');
     await sheetText();
-    await tap('.dk-sheet button:has-text("Remove")');
-    assert(await until(() => !onDevice(docRel), 15000), 'the document left the device');
+    // the library reloads once the remove is answered (8-15 s, a sync with the partner first): both waited for, so
+    // that what follows is asked of the page drawn again, not of one going away
+    await markPage();
+    const rmDoc = await removeAnswered(() => tap('.dk-sheet button:has-text("Remove")'));
+    assert(rmDoc.status === 200 && await reloaded(), 'the document\'s remove was answered (' + rmDoc.status + ', ' + rmDoc.took + ' s) and the library drawn again');
+    assert(!onDevice(docRel), 'the document left the device');
     assert(onPartner(docRel), 'and stays on the partner');
     // the only copy: a document made here a moment ago is refused, never deleted
     const made = await page.evaluate(() => fetch('/studio/api/docs', {method: 'POST', headers: {'Content-Type': 'application/json'},
