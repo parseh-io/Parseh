@@ -32,13 +32,15 @@ function check(name, ok, detail = '') {
   console.log((ok ? '  ok   ' : '  FAIL ') + name + (detail && !ok ? ' -- ' + String(detail).slice(0, 400) : ''));
   return !!ok;
 }
-const HOME = Deno.env.get('HOME');
-const TMP = HOME + '/.cache/parseh-tests-tmp/a071-4b';
+const tmpRoot = Deno.env.get('TMPDIR') || Deno.env.get('HOME') + '/.cache/parseh-tests-tmp';
+await Deno.mkdir(tmpRoot, {recursive: true});
+// Each concurrent repeat needs its own paired installs, including the launcher's saved identity.
+const TMP = await Deno.makeTempDir({dir: tmpRoot, prefix: 'app-jobs-'});
 const PART = Deno.env.get('JOBS_PART') || 'all';
 const SHOTS = Deno.env.get('JOBS_SHOTS') || '';
 const SHOTLIST = [];
 const URL1 = 'https://youtu.be/Xk3p9aQ2mTs';
-await Deno.mkdir(TMP, {recursive: true});
+console.log('Job suite files: ' + TMP);
 
 let dev, p, desk, partnerName = 'Desk computer';
 
@@ -308,17 +310,21 @@ async function partA() {
   check('the review choice last made is marked (decision 1)',
         await p.getAttribute('.dk-send-review [data-v=review]', 'aria-checked') === 'true');
   await tap('.dk-send-sheet .dk-sheet-foot .dk-primary');
-  await waitFor(() => !!document.querySelector('#job-card .dk-job'), null, 10000, 'the second card');
-  await tap('.dk-job-cancel');
-  await waitFor(() => !!document.querySelector('.dk-sheet.dk-dialog'), null, 5000, 'the cancel dialog');
+  // The send sheet and its scrim still cover the newly drawn card during their closing transition.
+  const cancel = p.locator('#job-card .dk-job-cancel');
+  const question = p.getByRole('alertdialog', {name: 'Cancel the transcript?'});
+  const confirm = question.getByRole('button', {name: 'Cancel the job', exact: true});
+  await cancel.tap({timeout: 10000});
+  await question.waitFor({timeout: 5000});
+  // Photograph the whole question once its buttons have finished sliding onto the screen.
+  if (SHOTS) await confirm.tap({trial: true, timeout: 5000});
   await shot('a08-cancel-asked', 'Cancel the transcript? asked once.');
   await dev.back();
-  await sleep(500);
-  check('back closes the dialog and leaves the job', await p.evaluate(() => !document.querySelector('.dk-sheet.dk-dialog.dk-in') &&
-        !!document.querySelector('#job-card .dk-job')));
-  await tap('.dk-job-cancel');
-  await waitFor(() => !!document.querySelector('.dk-sheet.dk-dialog'), null, 5000, 'the cancel dialog');
-  await tapText('.dk-sheet.dk-dialog button', 'Cancel the job');
+  await question.waitFor({state: 'detached', timeout: 5000});
+  check('back closes the dialog and leaves the job', await cancel.isVisible());
+  await cancel.tap({timeout: 5000});
+  await question.waitFor({timeout: 5000});
+  await confirm.tap({timeout: 5000});
   await waitFor(() => !document.querySelector('#job-card .dk-job') && !!document.querySelector('#v-tr').getClientRects().length, null, 15000, 'the field back');
   const jl = (await get('/__jobs/list')).json.jobs;
   check('cancelled: the job taken back, the field and its tools back', jl[0].state === 'cancelled', JSON.stringify(jl[0]));
@@ -647,4 +653,5 @@ ${rows}`);
 }
 const bad = results.filter(r => !r.ok);
 console.log(`\n${results.length - bad.length} of ${results.length} checks passed`);
+if (!bad.length && !Deno.env.get('JOBS_KEEP')) await Deno.remove(TMP);
 Deno.exit(bad.length ? 1 : 0);
