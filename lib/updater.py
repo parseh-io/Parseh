@@ -22,7 +22,7 @@ person does is a button on Settings > Updating Parseh (lib/updatepage.py).
 WHY IT IS NOT "UNZIP OVER THE TOP".  A person's work lives inside the
 install: books/, youtube/videos/, markdown/library/, exercises/,
 youtube/anki/, clips/, dict/, corpus/, mt/, components/, stt/, arasaac/, config/, .tls/,
-.runtime/.  A release zip is, by definition, the exact list of what belongs
+.runtime/, .cache/reader-meta/.  A release zip is, by definition, the exact list of what belongs
 to Parseh at one version -- everything else in the folder is the person's.
 So an update is: write the new version's files, AND DELETE THE PATHS THE OLD
 VERSION SHIPPED THAT THE NEW ONE DOES NOT (the half everybody forgets, and
@@ -209,7 +209,7 @@ PERSONAL = ("books/", "youtube/videos/", "youtube/anki/", "markdown/library/", "
             "arasaac/")
 SCAFFOLDING = (".gitkeep", "README.md")
 NEVER = (".tls/", ".runtime/", ".git/", WORK + "/", ".claude/",
-         ".tmp/")       # where Parseh stages a temporary file (lib/scratch.py)
+         ".tmp/", ".cache/reader-meta/")  # temporary files and derived reader metadata
 NEVER_FILES = (".serve.pid", "serve.log", "serve.log.1", ".setup-done", ".git")
 
 # The content's small files, copied before an update that lowers a data

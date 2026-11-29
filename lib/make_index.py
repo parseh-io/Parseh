@@ -21,6 +21,7 @@ the video index (youtube/lib/ytpages.py) imports, so that both doors take a
 bundle back the same way and answer with the same words.
 """
 from functools import lru_cache
+import hashlib
 import html
 import json
 import os
@@ -32,6 +33,7 @@ import threading
 LIB = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, LIB)
 from books import all_books, ROOT, BOOKS_DIR                  # noqa: E402
+import scratch                                                # noqa: E402
 import languages                                              # noqa: E402
 import making                                                 # noqa: E402  a book an agent is still making says so on its card
 
@@ -437,36 +439,44 @@ def _read_meta(path):
 
 
 @lru_cache(maxsize=2048)
-def _reader_meta(path, size, modified):
-    # Beside the book, outside its build and source inventory. An old build,
-    # a read-only shelf and a missing or damaged cache all work identically.
-    cache = os.path.join(os.path.dirname(os.path.dirname(path)), ".reader-meta.json")
+def _reader_meta(path, size, modified, device, inode, changed):
+    # A small reader costs less to read than a separate file. Larger ones
+    # share the installation's cache, outside every book and exported shelf.
+    if size <= 32768:
+        return _read_meta(path)
+    try:
+        folder = os.path.join(scratch.root(), ".cache", "reader-meta")
+    except OSError:
+        return _read_meta(path)
+    key = hashlib.sha256(os.fsencode(os.path.realpath(path))).hexdigest()
+    cache = os.path.join(folder, key + ".json")
+    stamp = [size, modified, device, inode, changed]
     try:
         with open(cache, encoding="utf-8") as f:
             record = json.load(f)
-        if (isinstance(record, list) and len(record) == 3 and record[:2] == [size, modified]
-                and isinstance(record[2], dict) and isinstance(record[2].get("built"), bool)):
-            return record[2]
+        if (isinstance(record, list) and len(record) == 2 and record[0] == stamp
+                and isinstance(record[1], dict) and isinstance(record[1].get("built"), bool)):
+            return record[1]
     except (OSError, ValueError):
         pass
     meta = _read_meta(path)
     tmp = None
-    if size > 32768:                    # a tiny reader is cheaper to read directly on the next start
-        try:
-            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=os.path.dirname(cache),
-                                             prefix=".reader-meta-", delete=False) as f:
-                tmp = f.name
-                json.dump([size, modified, meta], f, ensure_ascii=False)
-            os.replace(tmp, cache)
-            tmp = None
-        except OSError:
-            pass
-        finally:
-            if tmp:
-                try:
-                    os.unlink(tmp)
-                except OSError:
-                    pass
+    try:
+        os.makedirs(folder, mode=0o700, exist_ok=True)
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=folder,
+                                         prefix=".writing-", delete=False) as f:
+            tmp = f.name
+            json.dump([stamp, meta], f, ensure_ascii=False)
+        os.replace(tmp, cache)
+        tmp = None
+    except OSError:
+        pass
+    finally:
+        if tmp:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
     return meta
 
 
@@ -475,7 +485,8 @@ def stats(book):
     try:
         st = os.stat(book.reader_html)
         with _META_LOCK:
-            return _reader_meta(book.reader_html, st.st_size, st.st_mtime_ns).copy()
+            return _reader_meta(book.reader_html, st.st_size, st.st_mtime_ns,
+                                st.st_dev, st.st_ino, st.st_ctime_ns).copy()
     except OSError:
         return {"built": False}
 
@@ -757,4 +768,6 @@ def main():
 
 
 if __name__ == "__main__":
+    if scratch.ROOT is None:
+        scratch.ROOT = ROOT
     main()

@@ -3739,9 +3739,11 @@ sepia and records the choice for sync. **Colours** still offers *Follow the syst
 The startup benchmark seeds 50 books with built readers, 50 videos, 50 documents and 50 decks.
 It drives the real computer pages and the launcher on the same host. The hub gets its counts from
 `GET /__hub/counts`, and the books’ shelf gets the reader summaries from `GET /books/__glossing`.
-Reading a large reader stops at the end of its META block. The cache key includes file size and
-modification time. Large readers also keep a disposable `.reader-meta.json` beside the reader
-directory so the cache can be reused by the next process.
+Reading a large reader stops at the end of its META block. Parseh keeps the result in memory
+and, for large readers, in the installation’s disposable `.cache/reader-meta/` directory.
+Each cache record belongs to a reader path. File identity, size and nanosecond timestamps
+invalidate it when the reader changes or is replaced. The indexer and the server reuse it
+across launches.
 
 | Surface | Start to first doors | Hub | Books | Videos |
 |---|---:|---:|---:|---:|
