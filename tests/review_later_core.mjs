@@ -660,8 +660,14 @@ await scene('d) the page and the hub\'s door', async () => {
   const ctx = await newContext(browser);
   const page = await ctx.newPage();
   watch(page, 'hub');
+  const browserHub = page.locator('.hub-browser');
+  const expectDoorCount = async (layout, expected, message) => {
+    const tag = layout.locator('a[href="/later/"] .tag[data-count-kind="later"]');
+    await tag.and(layout.getByText(expected, {exact: true})).waitFor();
+    eq(await tag.innerText(), expected, message);
+  };
   await page.goto(base + '/');
-  eq(await page.locator('.hub-browser a.door[href="/later/"] .tag').innerText(), 'nothing marked yet', 'the hub\'s door says «nothing marked yet» while nothing is flagged');
+  await expectDoorCount(browserHub, 'nothing marked yet', 'the hub\'s door says «nothing marked yet» while nothing is flagged');
   await page.goto(base + '/later/');
   await page.waitForSelector('.lp-empty');
   assert(/Point at a chunk and press L/.test(await page.locator('.lp-empty').innerText()), 'the page\'s empty state says how to flag a chunk');
@@ -688,7 +694,7 @@ await scene('d) the page and the hub\'s door', async () => {
   await mk.close();
   eq((await askDoor(base, 'counts=1')).total, 5, 'the five flags are on the computer');
   await page.goto(base + '/');
-  eq(await page.locator('.hub-browser a.door[href="/later/"] .tag').innerText(), '5 chunks', 'the hub\'s door counts them');
+  await expectDoorCount(browserHub, '5 chunks', 'the hub\'s door counts them');
   eq(await page.locator('.hub-mobile a.m-door[href="/later/"] .tag').evaluate(t => t.textContent), '5 chunks', 'in the phone layout too');
   const per = JSON.parse(await page.locator('.hub-browser a.door[href="/later/"] .tag').getAttribute('data-counts'));
   eq([per.all, per.en, per.fa, per.it], ['5 chunks', '4 chunks', '1 chunk', 'nothing marked yet'], 'the count carries each language\'s own, for the chips to say');
@@ -738,7 +744,7 @@ await scene('d) the page and the hub\'s door', async () => {
   const ph = await pctx.newPage();
   watch(ph, 'phone page');
   await ph.goto(base + '/');
-  await ph.waitForSelector('.hub-mobile [data-count-kind="later"]');
+  await expectDoorCount(ph.locator('.hub-mobile'), '5 chunks', 'the phone shows the five flagged chunks');
   const dr = await ph.evaluate(() => { const a = document.querySelector('.hub-mobile a.m-door[href="/later/"]'), r = a.getBoundingClientRect(); a.scrollIntoView({block: 'center'}); return {h: Math.round(r.height), vis: r.width > 0, tag: a.querySelector('.tag').textContent}; });
   assert(dr.vis && dr.h >= 72 && dr.tag === '5 chunks', `the phone hub has the door, ${dr.h} px high, saying ${dr.tag}`);
   await shot(ph, 'd4-hub-phone');
