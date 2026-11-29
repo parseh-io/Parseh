@@ -63,7 +63,7 @@ launcher's door to a real phone) the page does what it does in a browser. Pages 
 | `share(name, mime, bytes, text)` | `Promise<{shared: boolean, path?: string}>` | the same, handed to Android's share sheet, with `text` beside it | `navigator.share` with the file where it can, else `save` |
 | `notify(title, text, link)` | `Promise<{shown: boolean}>` | a notification (a job's end, 4B); tapping it opens `link`, a path of this server | `{shown: false}` |
 | `busy(record)` | optional signal | work started or its progress changed. The record is one entry from `GET /__work` with a displayable `line`. | no action |
-| `idle()` | optional signal | the snapshot has no active work. | no action |
+| `idle()` | optional signal | previously announced work has finished. A page reopened in the same tab can deliver this transition. Read the initial state from `GET /__work`. | no action |
 | `deviceId()` | `string`, **at once** | `PARSEH_APP_DEVICE` | `""` |
 | `version()` | `string`, **at once** | the app's own version (Parseh's is the server's) | `""` |
 | `backgroundSync()` | `Promise<"hourly-wifi" \| "hourly-any" \| "open-only">` | the person's choice (3A); the app always syncs at once when opened | `null` |

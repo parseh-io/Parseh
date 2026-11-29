@@ -54,6 +54,9 @@ try {
 
   // the bridge, called from the page: logged, saved into downloads/, the choice kept
   await dev.open('/');
+  const work = await dev.page.evaluate(async () => (await (await fetch('/__work')).json()));
+  assert(!work.busy && work.work.length === 0 && !dev.calls.some(c => c.method === 'busy' || c.method === 'idle'),
+         'a quiet launch exposes an empty work snapshot and makes no work announcement');
   const got = await dev.page.evaluate(async () => [
     await ParsehApp.save('hello.txt', 'text/plain', 'سلام'),
     await ParsehApp.setBackgroundSync('hourly-wifi'), await ParsehApp.backgroundSync(),
