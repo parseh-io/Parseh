@@ -196,7 +196,7 @@ def _processes():
 class Rules(unittest.TestCase):
     def test_what_no_manifest_may_touch(self):
         for rel in ("../evil", "/etc/passwd", "a\\b", "c:/x", "a//b", "lib/./x", ".tls/key.pem",
-                    ".runtime/env/bin/python3", ".git/config", ".parseh-update/helper.py",
+                    ".runtime/env/bin/python3", ".cache/reader-meta/a.json", ".git/config", ".parseh-update/helper.py",
                     "config/network.json", "books/english/x/book.json", "dict/fa.db",
                     "mt/fa-en/model.bin", "youtube/videos/en/v/video.json", updater.MANIFEST,
                     "stt/models/large-v3/model.bin", "stt/runtime/1-cp312/ctranslate2/_ext.so",

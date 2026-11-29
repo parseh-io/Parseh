@@ -195,7 +195,8 @@ tests/fixtures/books/*/*/frankdraft.*
 tests/fixtures/books/*/*/reader/
 tests/fixtures/books/*/*/.build-key
 tests/fixtures/books/*/*/.reader-key
-# Derived reader metadata used by large shelves, always regenerated
+# Reader metadata used by large shelves, always regenerated
+/.cache/reader-meta/
 .reader-meta.json
 tests/fixtures/videos/*/*/.trash/
 tests/fixtures/anki/build/
