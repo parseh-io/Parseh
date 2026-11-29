@@ -59,6 +59,28 @@ class Reminder(unittest.TestCase):
         full.update(days)
         return appsettings.reminder(now=self.NOW, made=made, days=full)
 
+    def test_fresh_hub_reserves_the_reminder_and_only_its_summary_waits_for_the_inventory(self):
+        import synclog
+        from concurrent.futures import Future
+        initial = Future()
+        initial.result = mock.Mock(wraps=initial.result)
+        def made_here():
+            return {"studio": self.NOW - 60} if initial.done() else {}
+        with mock.patch.object(synclog, "initial_inventory", return_value=initial), \
+                mock.patch.object(appmode, "on", return_value=True), \
+                mock.patch.object(appsettings, "_made_since", side_effect=made_here), \
+                mock.patch.object(appsettings, "_partners", return_value=[]), \
+                mock.patch("backupdays.days", return_value={}), mock.patch("syncjobs.switches", return_value={}):
+            door = appsettings.hub_door()
+            self.assertIn('href="/m/settings/"', door)
+            self.assertIn('data-settings-backup-pending data-count-placeholder=', door)
+            initial.result.assert_not_called()
+            initial.set_result([])
+            backup = appsettings.summary(self.NOW)["backup"]
+            initial.result.assert_called_once_with()
+            self.assertTrue(backup["warn"])
+            self.assertEqual(backup["said"], "No backup yet of what you made here")
+
     def test_nothing_made_here_nothing_said_in_amber(self):
         self.assertFalse(self.r({}, {})["warn"])
 

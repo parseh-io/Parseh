@@ -348,6 +348,11 @@ _SCAN = None
 _FIRST_PAGE = threading.Event()
 
 
+def initial_inventory():
+    """The scheduled startup walk, or None outside a running server. Observing it does not start a scan."""
+    return _RUN.get("initial")
+
+
 def page_served():
     """Let startup housekeeping begin shortly after a real page has arrived."""
     if not _FIRST_PAGE.is_set():

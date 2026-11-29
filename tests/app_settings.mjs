@@ -143,17 +143,44 @@ async function openSection(id) {
 /* ================================================================ the hub, the shelves */
 async function hubAndShelves() {
   await dev.turn('phone');
+  // Hold the reminder's separate response. The doors and ordinary counts
+  // must be usable even while the startup inventory is still deciding it.
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const summary = '**/m/settings/api/summary';
+  const hold = async route => { await gate; await route.continue(); };
+  await dev.page.route(summary, hold);
   await dev.open('/');
-  await sleep(800);
+  await dev.page.locator('.hub-mobile [data-count-kind="books"]').waitFor();
+  await dev.page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+  const boxes = () => dev.page.locator('.hub-mobile .m-door').evaluateAll(nodes => nodes.map(el => {
+    const box = el.getBoundingClientRect();
+    return [box.x, box.y, box.width, box.height];
+  }));
+  const before = await boxes();
+  release();
+  await dev.page.unroute(summary, hold);
+  await waitFor(dev.page, () => {
+    const badge = document.querySelector('.app-settings-door [data-settings-backup]');
+    return badge && badge.textContent === 'No backup yet of what you made here' && !badge.hasAttribute('data-settings-backup-pending');
+  });
   const hub = await dev.page.evaluate(() => {
     const more = document.querySelector('.hub-mobile .m-more-doors');
     const d = document.querySelector('a.app-settings-door');
+    const warning = d && d.querySelector('.tag.app-warn[data-settings-backup]');
     return {first: more && more.firstElementChild === d, href: d && d.getAttribute('href'),
-            warn: d && d.querySelector('.tag.app-warn') ? d.querySelector('.tag.app-warn').textContent : '',
+            warn: warning && warning.textContent, border: warning && getComputedStyle(warning).borderTopColor,
             visible: !!(d && d.getClientRects().length)};
   });
   check('the hub: the Settings door is the first of the lower doors', hub.first && hub.visible && hub.href === '/m/settings/', JSON.stringify(hub));
-  check('the hub: the backup reminder (decision 5) is on the door, in amber', /backup/i.test(hub.warn), JSON.stringify(hub));
+  check('the hub: the backup reminder (decision 5) is on the door, in amber',
+        hub.warn === 'No backup yet of what you made here' && hub.border === 'rgb(183, 121, 31)', JSON.stringify(hub));
+  const after = await boxes();
+  check('the hub: every door keeps its place and size when the backup reminder arrives',
+        JSON.stringify(before) === JSON.stringify(after), JSON.stringify({before, after}));
   await shot('hub');
   await tap(dev.page, 'a.app-settings-door');
   await waitFor(dev.page, () => location.pathname === '/m/settings/' && document.querySelector('.as-row'));
