@@ -66,10 +66,8 @@
     <label class="af-field" data-dkit hidden>Subtitle track <select data-dkit dir="auto"></select></label>
     <p class="hint" role="status" aria-live="polite"></p>
   </div>
-    <!-- review lane G (E1, the owner's decision 6): a paired computer that can make the transcript comes first and
-         the paste box second; when none can, its card is greyed with the reason (as Fetch is when the partner is
-         away), placed after the paste box, and opens nothing.  4B: "Have <partner> make it" is the job a device
-         sends (docs/app-ui.md "The jobs a device sends (4B)"); while it runs the step waits (4B decision 6). -->
+    <!-- For a film, a capable paired computer is the first transcript option. For YouTube, the published
+         tracks come first. The card explains when a partner is unavailable. -->
     <ul class="af-ways af-jobway" id="job-place" hidden>
       <li><button type="button" class="af-way" id="job"><span class="ic">&#128187;</span><div><b id="job-b">Have a paired computer make it</b><span class="sub" id="job-sub">It records or transcribes the video with speech to text and sends the transcript back.</span></div></button></li>
     </ul>
@@ -176,9 +174,8 @@
   AF.paste($('#paste-ans'), $('#v-ans'));
   if (partner) $('#job-b').textContent = 'Have ' + partner + ' make it';
 
-  /* review lane G (E1, decision 6): which paired computer can make the transcript, asked as the step opens (the
-     kind and the language decide it).  can: true or null (not heard from yet: offered, its sheet says more) ->
-     the card first, the paste box second; every one false -> the card greyed with the reason, after the box. */
+  /* Check paired computers as the step opens. A partner we have not heard from can still be selected;
+     its sheet explains the wait. */
   var jobWho = null, whoAsked = '';
   function askWho() {
     if (!partner) { drawJob(); return; }
@@ -212,7 +209,7 @@
     $('#job-sub').textContent = off ? btn.dataset.why + ' Paste the transcript above, or choose a .srt or .vtt.' :
       (F.state.src === 'file' ? 'The film goes to it; speech to text there writes the transcript and sends it back.' :
                                 'It records the video, speech to text there writes the transcript, and it comes back here.');
-    // first when it can, second (after the box) when it cannot
+    // Keep the recording fallback below the YouTube track and paste tools.
     if (off || F.state.src === 'youtube') st.insertBefore(place, $('#job-none'));
     else st.insertBefore(place, st.firstChild);
     $('#tr-or').hidden = off || F.state.src === 'youtube';

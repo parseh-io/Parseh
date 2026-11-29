@@ -112,7 +112,7 @@ class ThePage(unittest.TestCase):
         js = [s for s in scripts if s.startswith("/youtube/lib/")]
         # (addfilm.js, which looks at the path and sends a file, comes after them: it
         # reads the path box and records nothing)
-        self.assertEqual(js, ["/youtube/lib/subedit.js", "/youtube/lib/tabcapture.js",
+        self.assertEqual(js, ["/youtube/lib/subtitletracks.js", "/youtube/lib/subedit.js", "/youtube/lib/tabcapture.js",
                               "/youtube/lib/asrwalk.js", "/youtube/lib/asrreview.js", "/youtube/lib/addstt.js", "/youtube/lib/addfilm.js"],
                          "the recording is loaded before the block that uses it")
         self.assertIn('href="/youtube/lib/addstt.css"', self.page)
