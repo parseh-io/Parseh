@@ -2826,6 +2826,7 @@ async function endToEnd(browser) {
            'the other card: 6 new to study');
 
     await page.goto(url('/'));
+    await page.waitForSelector('.hub .doors > a.door [data-count-kind=due]');
     const deckTags = () => page.locator('.hub .doors > a.door').nth(3).locator('.tag').allTextContents();
     const tagsNow = await deckTags();
     assert(tagsNow.join(', ') === '3 decks, 6 due', `the hub's door counts them, and counts nothing else: ${tagsNow.join(', ')}`);

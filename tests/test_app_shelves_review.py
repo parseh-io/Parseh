@@ -144,7 +144,7 @@ class UnbuiltBook(unittest.TestCase):
         import mobile
         b = books.all_books(str(ROOT / "tests" / "fixtures" / "books"))
         b = [x for x in b if x.slug == "mini-it"][0]
-        with patch.object(mobile, "_app", lambda: app), patch.object(mobile.make_index, "stats", lambda b: {"built": False}), \
+        with patch.object(mobile, "_app", lambda: app), patch.object(mobile.make_index, "known_stats", lambda b: {"built": False}), \
                 patch.object(books, "BOOKS_DIR", str(ROOT / "tests" / "fixtures" / "books")):
             import appframe
             with patch.object(appframe, "partner", lambda: "Desk computer"):

@@ -738,6 +738,7 @@ await scene('d) the page and the hub\'s door', async () => {
   const ph = await pctx.newPage();
   watch(ph, 'phone page');
   await ph.goto(base + '/');
+  await ph.waitForSelector('.hub-mobile [data-count-kind="later"]');
   const dr = await ph.evaluate(() => { const a = document.querySelector('.hub-mobile a.m-door[href="/later/"]'), r = a.getBoundingClientRect(); a.scrollIntoView({block: 'center'}); return {h: Math.round(r.height), vis: r.width > 0, tag: a.querySelector('.tag').textContent}; });
   assert(dr.vis && dr.h >= 72 && dr.tag === '5 chunks', `the phone hub has the door, ${dr.h} px high, saying ${dr.tag}`);
   await shot(ph, 'd4-hub-phone');

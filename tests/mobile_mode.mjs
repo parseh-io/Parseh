@@ -248,7 +248,9 @@ function snapshot(page) {
   }, CLICKABLE);
 }
 // a door of the mobile hub, where it is and what a tap on it reaches
-const doors = page => page.evaluate(() => [...document.querySelectorAll('.hub-mobile a.m-door')].map(a => {
+const doors = async page => {
+  await page.locator('.hub-mobile [data-count-kind=books]').waitFor({state: 'attached'});
+  return page.evaluate(() => [...document.querySelectorAll('.hub-mobile a.m-door')].map(a => {
   const r = a.getBoundingClientRect();
   a.scrollIntoView({block: 'center'});
   const s = a.getBoundingClientRect();
@@ -258,6 +260,7 @@ const doors = page => page.evaluate(() => [...document.querySelectorAll('.hub-mo
           tags: [...a.querySelectorAll('.tag')].map(t => t.textContent),
           counted: [...a.querySelectorAll('.tag')].every(t => t.hasAttribute('data-counts'))};
 }));
+};
 // A phone: a page with touch emulation (hasTouch, isMobile), which is what
 // makes (pointer:coarse) and (hover:none) true.  Chromium's headless shell
 // drops that whenever a screenshot resizes the page to take it -- a

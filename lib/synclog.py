@@ -42,6 +42,8 @@ prefs.STORE (a harness that points prefs at a temporary tree points this there
 too), unless HOME is set.  sqlite3 is in the standard library of every Python
 Parseh runs on, phones' included; nothing here runs a subprocess.
 """
+from concurrent.futures import Future
+from itertools import islice
 import json
 import os
 import sqlite3
@@ -108,8 +110,6 @@ def _db():
         _CONN.update(path=path, conn=conn)
         _FH.clear()
         _FH_DIRTY.clear()
-        for p, size, mtime, sha in conn.execute("SELECT path, size, mtime, sha FROM filehash"):
-            _FH[p] = (size, mtime, sha)
     return _CONN["conn"]
 
 
@@ -127,11 +127,17 @@ def filehash(path):
     """sha256 of a file, read again only when its size or mtime moved."""
     st = os.stat(path)
     key = (st.st_size, st.st_mtime_ns)
-    got = _FH.get(path)
+    with _LOCK:
+        got = _FH.get(path)
+        if got is None:
+            got = _db().execute("SELECT size, mtime, sha FROM filehash WHERE path=?", (path,)).fetchone()
+            if got:
+                _FH[path] = got
     if got and (got[0], got[1]) == key:
         return got[2]
     sha = syncunits.sha256_file(path)
-    _FH[path] = _FH_DIRTY[path] = (key[0], key[1], sha)
+    with _LOCK:
+        _FH[path] = _FH_DIRTY[path] = (key[0], key[1], sha)
     return sha
 
 
@@ -331,39 +337,118 @@ def flush():
     return out
 
 
-def scan():
-    """Walk every unit and record what moved, tombstones included -> the
-    changes written.  At start, and before each sync (lane B calls it)."""
-    out = []
+_SCAN_GUARD = threading.Lock()
+_SCAN = None
+_FIRST_PAGE = threading.Event()
+
+
+def page_served():
+    """Let startup housekeeping begin shortly after a real page has arrived."""
+    _FIRST_PAGE.set()
+
+
+def wait_for_page():
+    _FIRST_PAGE.wait(timeout=3)
+    time.sleep(2)
+
+
+def _batches(rows, pause):
+    iterator = iter(rows)
+    while True:
+        group = list(islice(iterator, 8))
+        if not group:
+            return
+        yield group
+        if pause:
+            time.sleep(pause)
+
+
+def _scan(pause, stop=None):
     with _LOCK:
         conn = _db()
         me = _me()
-        conn.execute("BEGIN")
-        try:
-            seen = set()
-            for u in syncunits.walk():
-                if u.id in seen:
-                    continue
-                seen.add(u.id)
+        watermark = last_seq()
+    seen, out = set(), []
+    for group in _batches(syncunits.walk(), pause):
+        if stop and stop.is_set():
+            raise RuntimeError("the server is stopping")
+        updates = []
+        for u in group:
+            if u.id in seen:
+                continue
+            seen.add(u.id)
+            with _LOCK:
+                row = conn.execute("SELECT seq FROM units WHERE unit=?", (u.id,)).fetchone()
+                seq = row[0] if row else 0
                 if _writing(u.id):
                     continue
-                got = _record(conn, u, _snapshot(u), me)
-                if got:
-                    out.append(got)
-            for r in conn.execute("SELECT %s FROM units WHERE deleted=0" % _COLS).fetchall():
-                row = _as_dict(r)
-                if row["unit"] in seen or _writing(row["unit"]):
-                    continue
-                got = _record(conn, _unit(row), None, me)
-                if got:
-                    out.append(got)
-            conn.execute("INSERT OR REPLACE INTO meta VALUES ('scanned', ?)", (str(time.time()),))
-            _save_filehashes(conn)
-            conn.execute("COMMIT")
-        except BaseException:
-            conn.execute("ROLLBACK")
-            raise
+            # The potentially large file read is outside the log lock. Check the
+            # sequence again below: an intervening adopt/flush owns the newer row.
+            updates.append((u, seq, _snapshot(u)))
+        with _LOCK:
+            conn.execute("BEGIN")
+            try:
+                for u, seq, snap in updates:
+                    row = conn.execute("SELECT seq FROM units WHERE unit=?", (u.id,)).fetchone()
+                    if (row[0] if row else 0) == seq and not _writing(u.id):
+                        change = _record(conn, u, snap, me)
+                        if change:
+                            out.append(change)
+                _save_filehashes(conn)
+                conn.execute("COMMIT")
+            except BaseException:
+                conn.execute("ROLLBACK")
+                raise
+    # Only read a manifest for a missing unit. A big shelf's file lists
+    # need never be materialised again just to find its deleted ids.
+    after = ""
+    while True:
+        with _LOCK:
+            page = conn.execute("SELECT unit,seq FROM units WHERE deleted=0 AND seq<=? AND unit>? "
+                                "ORDER BY unit LIMIT 128", (watermark, after)).fetchall()
+        if not page:
+            break
+        after = page[-1][0]
+        for uid, seq in page:
+            if uid in seen:
+                continue
+            with _LOCK:
+                row = _row(conn, uid)
+                if row and row["seq"] == seq and not _writing(uid):
+                    change = _record(conn, _unit(row), None, me)
+                    if change:
+                        out.append(change)
+        if pause:
+            time.sleep(pause)
+    with _LOCK:
+        conn.execute("INSERT OR REPLACE INTO meta VALUES ('scanned', ?)", (str(time.time()),))
     return out
+
+
+def scan():
+    """Join an outstanding complete scan, including the delayed first scan."""
+    global _SCAN
+    with _SCAN_GUARD:
+        initial = _RUN.get("initial")
+        if initial and not initial.done():
+            current = initial
+        else:
+            current = _SCAN
+        if current is None:
+            _SCAN = Future()
+            own = _SCAN
+    if current is not None:
+        return current.result()
+    try:
+        changes = _scan(0)
+        own.set_result(changes)
+        return changes
+    except BaseException as e:
+        own.set_exception(e)
+        raise
+    finally:
+        with _SCAN_GUARD:
+            _SCAN = None
 
 
 # ------------------------------------------------------------------ what the other lanes read and say
@@ -491,6 +576,8 @@ def start(shelves=None, debounce=DEBOUNCE):
     if _RUN["thread"] is not None and _RUN["thread"].is_alive():
         return _RUN["thread"]
     stop = threading.Event()
+    initial = Future()
+    _FIRST_PAGE.clear()
 
     def run():
         import synckeep
@@ -500,9 +587,17 @@ def start(shelves=None, debounce=DEBOUNCE):
         except Exception as e:                       # noqa: BLE001 -- never stops Parseh
             print("!! sync: could not make this install's identity: %s" % e, flush=True)
         try:
+            # A headless worker still starts the scan. An immediate sync joins
+            # this same Future, so it cannot exchange a half-inventoried shelf.
+            _FIRST_PAGE.wait(timeout=3)
+            if stop.wait(2):
+                initial.set_exception(RuntimeError("the server is stopping"))
+                return
+            initial.set_result(_scan(0.005, stop))
             synckeep.clean()
-            scan()
         except Exception as e:                       # noqa: BLE001
+            if not initial.done():
+                initial.set_exception(e)
             print("!! sync: could not look through the shelf: %s" % e, flush=True)
         cleaned = time.time()
         while not stop.is_set():
@@ -529,7 +624,7 @@ def start(shelves=None, debounce=DEBOUNCE):
                     print("!! sync: could not clean the versions kept for a day: %s" % e, flush=True)
 
     t = threading.Thread(target=run, name="synclog", daemon=True)
-    _RUN.update(thread=t, stop=stop)
+    _RUN.update(thread=t, stop=stop, initial=initial)
     t.start()
     return t
 
@@ -537,7 +632,8 @@ def start(shelves=None, debounce=DEBOUNCE):
 def stop():
     if _RUN["stop"] is not None:
         _RUN["stop"].set()
+        _FIRST_PAGE.set()
         synctouch.WOKEN.set()
         if _RUN["thread"] is not None:
             _RUN["thread"].join(timeout=10)
-    _RUN.update(thread=None, stop=None)
+    _RUN.update(thread=None, stop=None, initial=None)

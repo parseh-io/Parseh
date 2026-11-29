@@ -320,9 +320,10 @@ class HubTests(unittest.TestCase):
         import serve
         bks = [{'slug': s, 'title': s, 'latin': s, 'lang': 'ja', 'href': '/books/japanese/%s/reader/' % s,
                 'built': built, 'subs': 0, 'timed': 0, 'audio': built} for s, built in (('a', True), ('b', False))]
-        with patch.object(serve, 'book_stats', lambda: bks), \
-                patch.object(serve.studio.store, 'list_docs', lambda: [{'target': 'fa'}, {'target': 'ja'}]):
-            html = serve.hub_page()
+        with patch.object(serve, 'hub_books', lambda: bks), \
+                patch.object(serve.studio.store, 'hub_docs', lambda: [{'target': 'fa'}, {'target': 'ja'}]):
+            from hubcounts import filled
+            html = filled(serve.hub_page(), serve.hub_counts())
 
         def tags(href):
             door = re.search(r'<a class="door" href="%s">.*?</a>' % re.escape(href), html, re.S).group(0)

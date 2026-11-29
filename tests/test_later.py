@@ -639,7 +639,10 @@ class Served(unittest.TestCase):
     def hub(self):
         status, html = self.ask("GET", "/")
         self.assertEqual(status, 200)
-        return html
+        status, counts = self.ask("GET", "/__hub/counts")
+        self.assertEqual(status, 200)
+        from hubcounts import filled
+        return filled(html, counts)
 
     def test_the_hub_has_the_door_in_both_layouts_and_says_nothing_marked_yet(self):
         html = self.hub()

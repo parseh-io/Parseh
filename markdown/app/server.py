@@ -348,8 +348,11 @@ def seed_example():
     """First run: copy each example into the library, once each, unless a
     document by that title is on the shelf already."""
     store.LIB.mkdir(parents=True, exist_ok=True)
+    pending = [src for src in language_examples() if not (store.LIB / (".seeded-" + src.stem)).exists()]
+    if not pending:
+        return
     titles = {m.get("title", "") for m in store.list_docs()}
-    for src in language_examples():
+    for src in pending:
         mk = store.LIB / (".seeded-" + src.stem)
         if mk.exists():
             continue

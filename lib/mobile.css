@@ -1039,3 +1039,8 @@ html.m-player[data-mode=mobile][data-app] #segs .seg .lab{min-width:48px;min-hei
    the panel carries data-dk-side-sheet in the app mode, so the kit marks <html data-dk-side> for it as for its own
    side sheets, and lib/appmedia.css narrows the column by --dk-side-open -- once, by the wider sheet, on a tablet
    and on a phone sideways alike (review mend P1, LT4; it was this file's margin, on medium and wide only). */
+
+.m-tags [data-reader-tags]{display:contents}
+.m-book .m-tags:has([data-reader-tags]){min-height:22px}
+
+.hub template[data-hub-count="mrow"]:not([data-filled]){height:56px;margin:0 -16px 16px}

@@ -564,7 +564,7 @@ STATIC_FILES = {"/lib/lmlikelihoodsettings.js", "/youtube/lib/asrreview.js", "/y
                 "/lib/vocab.js", "/lib/vocab.css", "/lib/vocab-reader.js",
                 # keeping a thing on the phone, and saying when the computer
                 # cannot be reached (lib/keep.js, TO-DO §19.2, §19.5)
-                "/lib/keep.js",
+                "/lib/keep.js", "/lib/shelfcounts.js",
                 "/lib/appbridge.js",   # the app mode's page side (a0.7.1): ParsehBridge, ParsehPage
                 # the device kit (a0.7.1, docs/app-ui.md "6. The kit, as built"): its
                 # sheet and script, which parseh.js and the studio's MODE_SCRIPT
@@ -1328,14 +1328,18 @@ def damaged_notice():
                  "n": "One" if one else str(len(rows)), "them": "it" if one else "them"}
 
 
-def hub_page():
-    bks = book_stats()
+def hub_books():
+    return [{"lang": b.language} for b in booklib.all_books()]
+
+
+def hub_counts():
+    bks = hub_books()
     try:
         yt = ytpages.stats()
     except Exception:
         yt = {"channels": 0, "videos": 0, "decks": 0, "cards": 0}
     try:
-        docs = list(studio.store.list_docs())
+        docs = studio.store.hub_docs()
     except Exception:
         docs = []
     try:
@@ -1353,6 +1357,33 @@ def hub_page():
     # the mobile layout's own row: the same chips, laid in one line that
     # scrolls sideways (lib/mobile.css reads the second class)
     mrow = languages.chips_html(totals, cls="parseh-langs m-langs", selector=None)
+    return {"row": row, "mrow": mrow,
+       # The four doors' counts are whole tags, each carrying what every
+       # language has: pick a chip and they say that language's number.
+       "nbooks": count_tag(counts, "books", lambda k: n(k, "book"), len(bks)),
+       "nvid": count_tag(counts, "videos", lambda k: n(k, "video"),
+                         int(yt.get("videos") or 0)),
+       "nchan": count_tag(counts, "channels", lambda k: n(k, "channel"),
+                          int(yt.get("channels") or 0), on=False),
+       "ndocs": count_tag(counts, "docs", lambda k: n(k, "document"), ndocs),
+       "nxdecks": count_tag(counts, "decks", lambda k: n(k, "deck"),
+                            int(dk.get("decks") or 0)),
+       "nxdue": count_tag(counts, "due", lambda k: "%d due" % k,
+                          int(dk.get("due") or 0), on=False),
+       # the chunks flagged to review later: one count, whatever the chips say
+       # until one is picked (a0.5.0)
+       "nlater": later_tag(),
+       "ncards": n(int(yt.get("cards") or 0), "card"),
+       "ndecks": n(int(yt.get("decks") or 0), "deck"),
+       "dicttags": dict_tags(), "nclips": clip_tags()}
+
+
+def hub_page():
+    # Slots occupy the usual tag and chip rows while the shelves answer. Both
+    # layouts ask once and keep their normal chip handlers and tab order.
+    slots = {key: '<template data-hub-count="%s"></template>' % key for key in
+             ("row", "mrow", "nbooks", "nvid", "nchan", "ndocs", "nxdecks", "nxdue",
+              "nlater", "ncards", "ndecks", "dicttags", "nclips")}
     addrs = "".join("<code>%s</code>" % esc(a) for a in ADDRESSES)
     # The brand and the door glyphs are the toolbox's own name and are
     # Persian whatever is being learned: they say so with data-lang, which
@@ -1386,6 +1417,7 @@ def hub_page():
      modes, as the studio's templates load it: the hub is answered from the
      phone's copy whichever interface is on, so both need the swap. -->
 <script src="/lib/keep.js" defer></script>
+<script src="/lib/shelfcounts.js" defer></script>
 </head><body class="index" data-mobile-page>
 <div class="parseh-bar" data-layout="browser">
   <a class="home" href="/"><span class="glyph" lang="fa">&#x67E;</span><span class="word">%(name)s</span></a>
@@ -1581,35 +1613,17 @@ def hub_page():
 </main>
 </body></html>
 """ % {"name": NAME, "version": version.VERSION, "damaged": damaged_notice(),
-       "row": row, "mrow": mrow, "modes": mode_switch(), "apphead": mobile.app_head(),
-       # The four doors' counts are whole tags, each carrying what every
-       # language has: pick a chip and they say that language's number.
-       "nbooks": count_tag(counts, "books", lambda k: n(k, "book"), len(bks)),
-       "nvid": count_tag(counts, "videos", lambda k: n(k, "video"),
-                         int(yt.get("videos") or 0)),
-       "nchan": count_tag(counts, "channels", lambda k: n(k, "channel"),
-                          int(yt.get("channels") or 0), on=False),
-       "ndocs": count_tag(counts, "docs", lambda k: n(k, "document"), ndocs),
-       "nxdecks": count_tag(counts, "decks", lambda k: n(k, "deck"),
-                            int(dk.get("decks") or 0)),
-       "nxdue": count_tag(counts, "due", lambda k: "%d due" % k,
-                          int(dk.get("due") or 0), on=False),
-       # the chunks flagged to review later: one count, whatever the chips say
-       # until one is picked (a0.5.0)
-       "nlater": later_tag(),
+       **slots, "modes": mode_switch(), "apphead": mobile.app_head(),
        # Settings in the app (a0.7.1, lib/appsettings.py): the app mode's only
        "msettings": appsettings.hub_door(),
        # the Studio door's line (review lane F1, section I): on a device the studio is where documents are written too
        "studiowhat": ("Documents you read and write" if appmode.on() else "Notes on the language, to read"),
-       # the card store underneath is one store, not one per language
-       "ncards": n(int(yt.get("cards") or 0), "card"),
-       "ndecks": n(int(yt.get("decks") or 0), "deck"), "addrs": addrs,
+       "addrs": addrs,
        "home": esc(localhttp.home(RUN["port"] or network.settings()["port"])),
        # who may reach this Parseh, in the words the Settings page uses: the
        # hub is where somebody looks before they wonder why their phone
        # cannot open it (lib/settingspage.py)
        "reach": esc(settingspage.doors_said(network.settings())),
-       "dicttags": dict_tags(), "nclips": clip_tags(),
        # who made it: the three links, on the browser foot's last line and,
        # each a finger's height, under the mobile hub's version -- GitHub is
        # Parseh's own repository, then Parseh's website, then his
@@ -3604,6 +3618,9 @@ class Handler(SimpleHTTPRequestHandler):
                 activity.end(self._act, ok=0 < self._status < 400 and not self._failed)
                 self._act = None
             if method == "GET" and 0 < self._status < 300 and not self._failed:
+                if self.path == "/" or self.headers.get("Sec-Fetch-Dest") == "document":
+                    import synclog
+                    synclog.page_served()
                 self._backup_taken()
 
     def _backup_taken(self):
@@ -3805,6 +3822,14 @@ class Handler(SimpleHTTPRequestHandler):
             self.rfile = orig
 
     def _route(self, method, path):
+        if path == "/__hub/counts":
+            if method != "GET":
+                return self._method_not_allowed()
+            return self.send_json(hub_counts())
+        if path == "/__ready":
+            if method != "GET":
+                return self._method_not_allowed()
+            return self.send_json({"ok": True})
         if path == "/":
             if method != "GET":
                 return self._method_not_allowed()
@@ -4266,12 +4291,17 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/books/__glossing":
             if method not in ("GET", "HEAD"):
                 return self._method_not_allowed()
-            got = {}
+            got, readers = {}, {}
             for b in booklib.all_books():
                 st = make_index.stats(b)
+                if st.get("built"):
+                    readers[b.rel_from_books()] = {"chapters": len(st.get("chapters", [])),
+                                                   "subs": st.get("subs", 0), "timed": st.get("timed", 0)}
+                elif os.path.isfile(b.reader_html):
+                    readers[b.rel_from_books()] = {"unbuilt": mobile.book_card(b, built=False)}
                 if isinstance(st.get("glossable"), int):
                     got[b.rel_from_books()] = [st.get("glossed", 0), st["glossable"]]
-            return self.send_json({"ok": True, "books": got})
+            return self.send_json({"ok": True, "books": got, "readers": readers})
         # one segment or two: a book from before languages lies directly
         # under books/, is still read and still served (lib/books.py), and its
         # seams must not offer a + with no route behind it
@@ -9527,18 +9557,17 @@ def main():
     # and nothing but the app that started it may reach it
     RUN["scheme"] = "http" if (args.http or app) else "https"
 
-    all_bks = booklib.all_books()
-    if all_bks and not app:
-        print("books:")
-    for b in all_bks:
-        b.check_placement()                # a book filed under the wrong language folder
-        if app:
-            continue                       # no console in the app: the pages say it
-        print("  %-36s %s%s" % (b.rel_from_books(), b.lang.name,
-                                "" if b.has_audio else "  (no narration)"))
-        if b.audio and not b.has_audio:    # a declared narration that is not there
-            print("!! %s declares a narration at %s, which is missing -- the reader's "
-                  "narration panel says so" % (b.slug, os.path.relpath(b.audio, ROOT)))
+    def _check_books():
+        all_bks = booklib.all_books()
+        if all_bks:
+            print("books:")
+        for b in all_bks:
+            b.check_placement()                # a book filed under the wrong language folder
+            print("  %-36s %s%s" % (b.rel_from_books(), b.lang.name,
+                                    "" if b.has_audio else "  (no narration)"))
+            if b.audio and not b.has_audio:    # a declared narration that is not there
+                print("!! %s declares a narration at %s, which is missing -- the reader's "
+                      "narration panel says so" % (b.slug, os.path.relpath(b.audio, ROOT)))
 
     # the studio's own start-up: fonts into its static/, whatever example
     # documents exlex/examples/ holds (none at present), the hyphenation
@@ -9643,7 +9672,15 @@ def main():
     def _repair_latex_cache():
         latexdraw.repair_owners(latex_used(), force=True)
         latexdraw.prune()
-    threading.Thread(target=_repair_latex_cache, daemon=True).start()
+    def _shelf_housekeeping():
+        # Let the first pages use the disk before inventory and old uploads.
+        import synclog
+        synclog.wait_for_page()
+        if not app:
+            _check_books()
+            _repair_latex_cache()
+        filmdoor.sweep()
+    threading.Thread(target=_shelf_housekeeping, daemon=True).start()
     # WHAT A SERVER THAT WAS KILLED LEFT: the temporary audio and the program
     # half installed in stt/ (getstt.sweep, which sttjobs.startup calls first),
     # and the held waveforms nobody adopted -- cleared off the way in, here,
@@ -9654,8 +9691,6 @@ def main():
         scratch.sweep()
     except OSError as e:
         print("!! could not clear old files out of %s: %s" % (os.path.join(scratch.root(), scratch.NAME), e))
-    # and the films and sounds that were sent and never made a video
-    threading.Thread(target=filmdoor.sweep, daemon=True).start()
 
     def _stop_drawings(*_a):
         latexdraw.stop_all()

@@ -20,11 +20,14 @@ It also carries the way back IN for a bundle -- bundle_panel below, which
 the video index (youtube/lib/ytpages.py) imports, so that both doors take a
 bundle back the same way and answer with the same words.
 """
+from functools import lru_cache
 import html
 import json
 import os
 import re
 import sys
+import tempfile
+import threading
 
 LIB = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, LIB)
@@ -403,20 +406,83 @@ def bundle_panel(kind, post):
                                .replace("</", "<\\/")))
 
 
-def stats(book):
-    """What the built reader says about itself, if it has been built."""
-    out = {"built": False}
-    if not os.path.exists(book.reader_html):
-        return out
-    head = open(book.reader_html, encoding="utf-8").read()
-    m = re.search(r"const META=(\{.*?\});", head, re.S)
-    if m:
+_META_LOCK = threading.Lock()
+
+
+def _read_meta(path):
+    # The CSS and scripts before META can be much bigger than the metadata.
+    # Discard them a block at a time, keeping a possible split marker.
+    marker = b"const META="
+    with open(path, "rb") as reader:
+        buf = b""
+        while marker not in buf:
+            block = reader.read(16384)
+            if not block:
+                return {"built": False}
+            buf = buf[-len(marker):] + block
+        buf = buf.split(marker, 1)[1]
+        while True:
+            if b"};" in buf:
+                try:
+                    text = buf.decode("utf-8", errors="replace")
+                    meta, end = json.JSONDecoder().raw_decode(text)
+                    if isinstance(meta, dict) and text[end:].startswith(";"):
+                        return dict(meta, built=True)
+                except ValueError:
+                    pass  # a literal }; inside an incomplete string
+            block = reader.read(16384)
+            if not block:
+                return {"built": False}
+            buf += block
+
+
+@lru_cache(maxsize=2048)
+def _reader_meta(path, size, modified):
+    # Beside the book, outside its build and source inventory. An old build,
+    # a read-only shelf and a missing or damaged cache all work identically.
+    cache = os.path.join(os.path.dirname(os.path.dirname(path)), ".reader-meta.json")
+    try:
+        with open(cache, encoding="utf-8") as f:
+            record = json.load(f)
+        if (isinstance(record, list) and len(record) == 3 and record[:2] == [size, modified]
+                and isinstance(record[2], dict) and isinstance(record[2].get("built"), bool)):
+            return record[2]
+    except (OSError, ValueError):
+        pass
+    meta = _read_meta(path)
+    tmp = None
+    if size > 32768:                    # a tiny reader is cheaper to read directly on the next start
         try:
-            out.update(json.loads(m.group(1)))
-            out["built"] = True
-        except ValueError:
+            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=os.path.dirname(cache),
+                                             prefix=".reader-meta-", delete=False) as f:
+                tmp = f.name
+                json.dump([size, modified, meta], f, ensure_ascii=False)
+            os.replace(tmp, cache)
+            tmp = None
+        except OSError:
             pass
-    return out
+        finally:
+            if tmp:
+                try:
+                    os.unlink(tmp)
+                except OSError:
+                    pass
+    return meta
+
+
+def stats(book):
+    """The reader's META, invalidated by rebuilds, edits and removal."""
+    try:
+        st = os.stat(book.reader_html)
+        with _META_LOCK:
+            return _reader_meta(book.reader_html, st.st_size, st.st_mtime_ns).copy()
+    except OSError:
+        return {"built": False}
+
+
+def known_stats(book):
+    """A card can open an existing reader while its counts are being read."""
+    return {"built": os.path.isfile(book.reader_html)}
 
 
 def gloss_tag(st, book=""):
@@ -455,7 +521,11 @@ def card(b):
         tags.append('<span class="tag">%s chapters</span>'
                     % len(st.get("chapters", [])))
         tags.append('<span class="tag">%s subparagraphs</span>' % st.get("subs", 0))
-        tags.extend(gloss_tag(st, b.rel_from_books()))
+        # Keep the last known count when opening the generated library off
+        # disk. Served pages reveal the current count when the response lands.
+        tags.extend(gloss_tag(st, b.rel_from_books()) or
+                    ['<span class="tag on" hidden data-book="%s" data-glossed=""></span>'
+                     % esc(b.rel_from_books())])
         if b.has_audio:
             n, tot = st.get("timed", 0), st.get("subs", 0)
             tags.append('<span class="tag on">audio &middot; %d/%d timed</span>'
@@ -575,6 +645,9 @@ RELIST_JS = """<script>
 GLOSSING_JS = """<script>
 (function () {
   if (location.protocol === 'file:') return;
+  function reveal() { document.documentElement.classList.remove('awaiting-glosses'); }
+  // If the connection disappears, the page still has its build-time figures.
+  setTimeout(reveal, 1500);
   function ask() {
     fetch('/books/__glossing', {cache: 'no-store'})
       .then(function (r) { return r.json(); })
@@ -582,11 +655,12 @@ GLOSSING_JS = """<script>
         if (!j || !j.ok) return;
         Array.prototype.forEach.call(document.querySelectorAll('[data-glossed][data-book]'), function (tag) {
           var c = j.books[tag.getAttribute('data-book')];
-          if (!c) return;
+          tag.hidden = !c || !c[1];
+          if (tag.hidden) return;
           tag.setAttribute('data-glossed', c[0] + '/' + c[1]);
           tag.textContent = c[0] < c[1] ? c[0] + ' of ' + c[1] + ' chunks glossed' : c[1] + ' chunks glossed';
         });
-      }).catch(function () {});
+      }).then(reveal, reveal);
   }
   ask();
   window.addEventListener('pageshow', function (e) { if (e.persisted) ask(); });
@@ -636,6 +710,7 @@ def main():
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Books &mdash; %(app)s</title>
+<script>if (location.protocol !== 'file:' && navigator.onLine) document.documentElement.classList.add('awaiting-glosses')</script>
 <link rel="stylesheet" href="%(lib)s/parseh.css">
 <link rel="stylesheet" href="%(lib)s/langs.css">
 <script src="%(lib)s/parseh.js"></script>
