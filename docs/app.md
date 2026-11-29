@@ -1,6 +1,6 @@
 # Parseh as an app: the app mode, the bridge, the launcher
 
-An Android app is coming (its own repository, built after a0.7.1). It carries its own Python, starts Parseh's
+The Android app is built from a pinned Parseh release in its own repository. It carries its own Python, starts Parseh's
 server inside the app on `127.0.0.1`, and shows the mobile pages in a WebView, on phones and tablets. Everything
 the app needs from Parseh is built in this repository and seen working here, on a computer, through an internal
 launcher. This page says how the app mode is switched on, what the bridge between the page and the app is, and how
@@ -27,6 +27,17 @@ which the app puts into its WebView before the first page: a request without the
 nothing read). With the app mode off nothing changes: the phone's browser on a computer and the installed web app
 work as in a0.7.0. The server's side of the switch is described in `docs/network.md`.
 
+### First page and palette
+
+For a0.7.2 and later, the shell’s `launch()` readiness request is **`GET /__ready`** on its loopback
+server with the new launch key cookie. HTTP 200 with `{"ok": true}` means that the server can serve the WebView.
+This request touches no shelf. The hub and the shelves can then open while their counts load. On a warm return,
+keep the WebView, its draft and the current authenticated connection. Renew the cookie when the engine restarts.
+
+The first app palette is **Sepia**. A native splash can use the hub’s sepia background, **`#ece5d4`**.
+The page records `parseh_theme` locally and in the personal settings that sync. A saved palette, including
+*Follow the system*, takes precedence. A fresh computer follows its system appearance.
+
 ## The bridge
 
 The app and the page meet in three places: the **switch** (the environment above, read by `lib/appmode.py`), the
@@ -51,13 +62,15 @@ launcher's door to a real phone) the page does what it does in a browser. Pages 
 | `network()` | `Promise<'wifi'\|'metered'\|'none'>` | the kind of network in use (a0.7.1, 4A): a fetch's sheet says *on mobile data*, and a film streamed from a computer says *on mobile data, about 300 MB an hour* the first time (docs/app-ui.md 4A, decision 3) | `navigator.connection`'s guess, else `null` (nothing said) |
 | `share(name, mime, bytes, text)` | `Promise<{shared: boolean, path?: string}>` | the same, handed to Android's share sheet, with `text` beside it | `navigator.share` with the file where it can, else `save` |
 | `notify(title, text, link)` | `Promise<{shown: boolean}>` | a notification (a job's end, 4B); tapping it opens `link`, a path of this server | `{shown: false}` |
+| `busy(record)` | optional signal | work started or its progress changed. The record is one entry from `GET /__work` with a displayable `line`. | no action |
+| `idle()` | optional signal | the snapshot has no active work. | no action |
 | `deviceId()` | `string`, **at once** | `PARSEH_APP_DEVICE` | `""` |
 | `version()` | `string`, **at once** | the app's own version (Parseh's is the server's) | `""` |
 | `backgroundSync()` | `Promise<"hourly-wifi" \| "hourly-any" \| "open-only">` | the person's choice (3A); the app always syncs at once when opened | `null` |
 | `setBackgroundSync(choice)` | `Promise<choice>` | stores the choice and schedules by it; anything else rejects | rejects: only the app syncs in the background |
 
-`bytes` is a `Blob`, an `ArrayBuffer`, a typed array or a string (UTF-8 text). Every call but `deviceId()` and
-`version()` answers a Promise, because on Android each crosses to Kotlin and back (`@JavascriptInterface` plus a
+`bytes` is a `Blob`, an `ArrayBuffer`, a typed array or a string (UTF-8 text). The request/response calls except `deviceId()` and
+`version()` answer a Promise, because on Android each crosses to Kotlin and back (`@JavascriptInterface` plus a
 callback); the two that answer at once are values the app has before the page loads.
 
 **A background sync also follows the jobs** (4B, docs/app-ui.md "The jobs a device sends"): while the app is in the
@@ -65,7 +78,36 @@ background no page polls, so after each background sync the app lets the device'
 asks `jobs.state` of every job under way and pulls the results home, `lib/syncjobs.py` `step()`), then reads
 `GET /__jobs/news` (`[{id, title, text, link}]`), posts one notification per entry (`link` is where its tap lands:
 open it in the WebView) and answers `POST /__jobs/news/seen {ids}`. While a page is open it does this itself
-(`lib/jobs.js`), skipping a job whose own page is in front.
+(`lib/jobs.js` and the device kit), skipping a job whose own page is already showing its result. A foreground
+page that gets `{shown: false}` presents a linked, dismissible notice in place, then acknowledges it. A restored
+editor keeps its focus and draft. When a submission succeeds the page dispatches **`parseh:job-sent`** on
+`window`, a `CustomEvent` with `detail: {id, kind}`. The shell can request notification permission on the first
+such event.
+
+**Work with the screen locked.** Build 1 released the final service binding after 30 seconds off screen. In the
+shell’s reproduction the engine stopped at 30.4 seconds, after receiving 11 MiB of a 24 MiB film. Build 2 keeps
+the engine in a foreground service while there is work and reconnects a live WebView without a restart splash.
+The released a0.7.1 scheduler’s `running` meant its thread existed. A partner could report idle between pulling
+and uploading, and individual fetches had a separate queue. The shell consequently observed several internal
+states at three-second intervals during work. The tagged screen-lock runs completed transfers on all four
+emulators. The shell also reported that individual fetches retain their partial file when a process dies and
+that the one-off request can be repeated. [Android screen-lock report](https://github.com/parseh-io/Parseh-android/blob/android-a0.7.1-2/docs/screen-lock.md)
+
+For a shell pinned to a0.7.2, use the optional page signals above and the **keyed `GET /__work`** from the
+headless worker. An immediate JSON snapshot looks like this.
+
+```json
+{"busy":true,"cursor":"opaque","work":[{"what":"sync","phase":"receiving","partner":"peer-id","partner_name":"Desk",
+ "kind":"book","title":"A Book Far Away","done":3,"total":12,"bytes_done":1048576,"bytes_total":8388608}],"last":{}}
+```
+
+Entries describe a sync (`sync`), an individual heavy-file fetch (`fetch`) or a sent job (`job`). Keep the
+existing service and its platform time limits. While observing the engine, pass the latest opaque cursor as
+`GET /__work?after=<cursor>`. The request returns when something changes or after 20 seconds. Concurrent
+work has one entry per operation. Update the ongoing notification with the direction, partner, shelf title and
+progress available in the record. Release foreground protection when the snapshot is idle. A new engine has a
+new cursor. For an older pinned release, keep the shell’s existing observer. The completed-job notification
+retains its own destination.
 
 **A file the server already has goes through `saveUrl`, not `save`**, when it may be large (a backup, 3A): `save`
 carries the bytes through the page, which a WebView's bridge cannot do for a gigabyte. A file picked to come in
@@ -153,7 +195,9 @@ same `later.receive` as `POST /__later/receive` and *Import…* on `/later/`. A 
 moved to `<inbox>/refused/` with `<name>.why.txt` holding the words, and is said on Review later (*A file sent to
 Review later could not be read: <the words>.* with **Dismiss**, `GET /__later/inbox` and `POST /__later/inbox/dismiss
 {name}`) until it is dismissed or 30 days old. A file the disk could not take stays where it is, for the next time.
-The inbox is outside Parseh's tree: it never syncs, and is in no backup and no bundle.
+For two minutes the server keeps a result for each unique file name in memory (up to 1,000 receipts).
+The poke includes those recent results even if a startup or page read took a file first. The receiver uses the
+receipt whose name it wrote. A refusal and a duplicate have receipts too. The inbox is outside Parseh's tree: it never syncs, and is in no backup and no bundle.
 
 **Links back to the sender.** An entry may carry a link back into the app that sent it (`docs/later-exchange.md`,
 *Links*). In the app mode Review later also draws a custom scheme (`exreader://item/118`); the app's shell opens any

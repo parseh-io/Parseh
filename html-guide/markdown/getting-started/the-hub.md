@@ -125,7 +125,9 @@ palettes:
 | dark | ● | pale ink on a dark ground |
 | sepia | ◐ | the warm paper the studio has always read on |
 
-Until you first click it, Parseh follows the computer's own setting —
+A fresh Android app opens in **Sepia**. Change it in **Settings → Languages and look** or a page’s **Colours** settings.
+
+On a computer, until you first click it, Parseh follows the computer's own setting —
 light or dark — and the button's tooltip says *following the system*. From
 the first click the choice is yours, and it holds everywhere: every page
 with the button — the books and their reader, the videos and their player,

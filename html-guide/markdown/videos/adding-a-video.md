@@ -1,7 +1,7 @@
 ---
 title: Adding a video
 weight: 4
-description: The add page's two questions, a transcript pasted or made on this computer by speech to text, the prompt for any LLM and the check of its answer, and a video started empty to gloss by hand.
+description: Get YouTube’s own subtitles, paste a transcript, open a subtitle file or use speech to text, then add glosses from a chatbot or start the video empty.
 ---
 
 The **＋ Add a video** card on the videos page opens `/youtube/add/`. It
@@ -79,7 +79,19 @@ to the videos page for a video you already have as a zip.
 
 ## Step 2: the transcript
 
-On YouTube, open the video's description, press **…more**, then
+For a YouTube video, press **Get YouTube’s subtitles**. Parseh fills the transcript with a
+person-made track in the video’s selected language when one is available, or with YouTube’s
+automatic track. If several tracks are available, use **Subtitle track** to choose another.
+Automatic tracks are marked *automatic*. If the selected language has no original track,
+Parseh asks which one you want. The list contains the tracks supplied with the video and
+excludes YouTube’s automatic translations.
+
+The same button works directly in the Android app. Word times provided with the track travel
+with the transcript. If YouTube has no captions, refuses access or changes the format it sends,
+the page explains what happened. You can still paste a panel, choose a **.srt or .vtt**
+file or have a paired computer make the transcript.
+
+To paste by hand, open the video’s description on YouTube, press **…more**, then
 **Show transcript**; select the whole panel and copy it. Paste it into
 **Transcript** as it is, timestamps included:
 
@@ -98,8 +110,7 @@ is a time starts a caption, the lines under it are what is said, a line
 like `فصل ۱: …` or `Capitolo 3: …` is a **chapter marker** that becomes a
 heading over the next caption, and the spoken-duration line some panels
 add under each time (`1 minuto e 6 secondi`, `۱ دقیقه و ۳ ثانیه`) is
-dropped. The box also takes a whole `.srt` or `.vtt` subtitle file — the
-page says so when the video is a film, and reads one on either road
+dropped. The box also takes a whole `.srt` or `.vtt` subtitle file for a film or a YouTube video
 ([A film on this machine](a-film-on-this-machine.md#its-transcript-a-panel-or-a-subtitle-file)).
 
 If there is no transcript to paste, the box can be **filled by speech to

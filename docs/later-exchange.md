@@ -133,7 +133,10 @@ startActivity(Intent.createChooser(send, "Send to Review later"))
 ```
 
 How the app hands the file to Parseh's server (an inbox folder of its own) is Parseh's own business and may change;
-senders see only the intent.
+senders see only the intent. From a0.7.2 the server keeps a short-lived receipt by the inbox file’s unique
+name. The receiver’s `POST /__later/inbox` still returns `{ok, files}` with the source and added/ignored counts
+or the refusal for that name, including when startup or a foreground page already consumed the file. The sender’s
+intent, the exchange format and the answer’s fields are unchanged.
 
 ### On a computer: Import…
 

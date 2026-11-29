@@ -3708,3 +3708,59 @@ studio rules in the app mode; a Persian line that ends in English still shows it
 browser's own bidi; the *Reading help* row in Settings' list has no line under its name; no What's new entry (the
 app mode has none yet). Red before the review and left: `tests/studio_prompt.mjs` (the studio run alone answers 404
 for `/lib/appbridge.js`, which its templates have loaded on every page since 2B).
+
+## As built (a0.7.2)
+
+**Adding a YouTube video.** In the transcript step, **Get YouTube’s subtitles** reads the tracks
+from the video’s public player on the device itself. It fills the selected language’s first
+person-made track, or an automatic one if that is what YouTube has. The track selector identifies
+automatic captions. Use the selector to choose another original track. If no track matches the
+language, the person chooses before Parseh replaces anything. Pasting, opening a subtitle file
+and sending a job to a computer remain available. A changed player response, empty track, refusal
+or timeout is reported beside the control. Edits to the fetched lines carry the surviving word
+times with them. The computer’s add page has the same controls.
+
+The public watch page for Google Developers’ *Google I/O 2011: The YouTube Caption API, Speech
+Recognition, and WebVTT captions for HTML5* listed two English tracks on 29 November 2026.
+Its signed web track URLs returned empty HTTP 200 responses. The public Android player’s signed
+`timedtext` addresses returned srv3 XML. The finished reader retrieved 1,369 manual lines
+and 1,499 automatic lines with 10,557 timed atoms. The network-free tests replay short excerpts
+and drive both pages, including the five device forms, Persian and Japanese, and the final
+`wordtimes.json` on the shelf. [Video](https://www.youtube.com/watch?v=tua3DdacgOo)
+
+**Starting and syncing.** The hub paints its doors immediately. The tags and counts fill in as
+they arrive. A reader’s summary is reused until the file changes. The scan gives the first page
+time to load, then releases the sync lock between batches. The app hub and **Your computers**
+show what sync is doing, the shelf title, item count, file bytes and resumption. The same progress
+is visible in the computer’s **Settings → Devices**. A first app install draws its pages in
+sepia and records the choice for sync. **Colours** still offers *Follow the system*.
+
+**What the Android validation found.**
+
+1. A visibility-triggered draft restore could overwrite a Markdown file while its upload was in
+   flight. The add flow records the selection as an edit when the picker returns. The same timing
+   matters for a picked subtitle that is still being read.
+2. A finished job could be acknowledged even when the bridge returned `{shown:false}`. The
+   foreground page shows the result and a link in a dismissible kit notice before acknowledging it.
+   Opening that link is the person’s choice. It leaves an active editor and its draft in place.
+3. Review later retains the per-file result of a share for two minutes, including duplicate counts
+   and refusals. Whichever page or startup pass consumed the file, the share receiver can still
+   match the receipt by the unique name it wrote.
+4. A successful submission dispatches `parseh:job-sent` with the job’s id and kind. The shell
+   can use the first event to request notification permission.
+5. A fresh Books page and a retained one now both present unseen job results. The Activity pill
+   by itself did not tell the person what had finished or where to find it.
+6. A device build that cannot read a HEIC image suggests a JPEG. If the Chinese word analyzer
+   is unavailable it offers hand division. Both messages describe actions available on the device.
+7. The Android shell recorded a foreground low-memory kill at 535 MiB RSS on a 2.5 GB emulator.
+   The full-release segmentation model alone peaked at 409,224 KiB in the host probe, versus
+   410,316 KiB through Parseh. Two requests shared one model load. The launcher engine peaked
+   at 467,152 KiB. The host RSS and the Android kill describe different processes and environments.
+   [Android embedding report](https://github.com/parseh-io/Parseh-android/blob/android-a0.7.1-2/docs/embedding.md)
+8. **About** identifies a real shell version such as `a0.7.1 (1)` as **The Android app**. Only
+   the exact bridge value `launcher` identifies a test window. An empty version identifies a browser.
+
+Build 1 was published with a waiver for the Markdown race. The same race then blocked build 2’s
+release checks. All four tagged Android screen-lock tests passed on the pinned a0.7.1 engine.
+The shell owns its foreground service and warm return. Hosted-emulator YouTube embedded playback
+also remains the Android project’s investigation. [Android validation](https://github.com/parseh-io/Parseh-android/blob/android-a0.7.1-2/docs/validation.md)
