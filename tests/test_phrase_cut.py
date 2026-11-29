@@ -154,7 +154,8 @@ class Chinese(unittest.TestCase):
     def test_device_shares_one_word_model_and_tags_only_when_requested(self):
         if not words.available('zh'):
             self.skipTest('no Chinese analyzer')
-        with patch.object(words.appmode, 'on', return_value=True), \
+        with patch.object(words.segmenter, 'model_ready', return_value=True), \
+             patch.object(words.appmode, 'on', return_value=True), \
              patch.object(words, 'tagger_available', return_value=True), \
              patch.object(words, '_pkuseg') as model, patch.object(words, '_device_tagger') as tagger:
             model.return_value.cut.return_value = ['学习', '中文']
