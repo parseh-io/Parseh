@@ -294,6 +294,28 @@ class FirstPalette(unittest.TestCase):
             self.assertEqual((got["v"], got["at"], got["by"]), ("auto", 0, "From the computer"))
             self.assertEqual(prefs.app_theme(), ("auto", 0))
 
+    @unittest.skipUnless(os.name == "posix", "open-file atomic replacements require POSIX")
+    def test_html_uses_the_committed_palette_while_a_preferences_write_is_syncing(self):
+        import prefs
+        from concurrent.futures import ThreadPoolExecutor
+        with tempfile.TemporaryDirectory() as d, ThreadPoolExecutor(max_workers=1) as reader:
+            path = Path(d, "prefs.json")
+            with mock.patch.object(prefs, "STORE", str(path)):
+                prefs.set_settings({"parseh_theme": {"v": "dark", "at": 123}})
+                self.assertEqual(prefs.app_theme(), ("dark", 123))
+                # A writer holds this lock through the file and directory fsync.
+                # The name points to the old complete file, then the new one.
+                with prefs.LOCK:
+                    self.assertEqual(reader.submit(prefs.app_theme).result(1), ("dark", 123))
+                    before = path.stat()
+                    updated = Path(d, "received.json")
+                    updated.write_bytes(path.read_bytes().replace(b'"dark"', b'"auto"'))
+                    os.utime(updated, ns=(before.st_atime_ns, before.st_mtime_ns))
+                    os.replace(updated, path)
+                    self.assertEqual(reader.submit(prefs.app_theme).result(1), ("auto", 123))
+            with mock.patch.object(prefs, "STORE", str(Path(d, "other-install.json"))):
+                self.assertEqual(prefs.app_theme(), ("sepia", 0))
+
     def test_an_immediate_edit_survives_the_first_page_and_its_preferences_request(self):
         from test_appmode import Booted, APP_ENV, KEY
         server = Booted(APP_ENV, network={"lan": False, "vpn": False})
