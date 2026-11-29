@@ -133,7 +133,7 @@ def _stamp(path):
 def _load_video(folder, name, path):
     # A shelf needs the small totals, never the full captions a second time.
     meta = _video_counts(folder, name, path, _stamp(os.path.join(path, "video.json")),
-                         _stamp(os.path.join(path, "annotations.json")), id(languages.LANGS))
+                         _stamp(os.path.join(path, "annotations.json")), tuple(languages.LANGS.values()))
     if meta is None:
         return None
     meta = copy.deepcopy(meta)

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The fast paths still see a replacement reader and an edit made during an inventory walk."""
+"""The fast paths still see a replacement reader and concurrent access during an inventory walk."""
 from pathlib import Path
 import sys
 import tempfile
