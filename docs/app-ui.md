@@ -3752,6 +3752,8 @@ Each pair gives a0.7.1’s startup path at the opening of a0.7.2 and the path wi
 a paced scan, cached summaries and deferred housekeeping. Page timings are median time to first byte across three visits.
 The startup column measures a fresh process reaching visible doors. These are host measurements
 from `tests/startup_bench.mjs`. Single startup samples include process launch and key setup.
+The first door on the hub and the first book on the shelf each moved zero pixels as the counts
+arrived, on both the computer and the launcher.
 
 The intermediate runs give milliseconds in the order **start / hub / books / videos**.
 
