@@ -39,6 +39,8 @@ if LIB not in sys.path:
 
 import appmode                                              # noqa: E402
 
+NO_BACKUP = "No backup yet of what you made here"
+
 PAGE = "/m/settings/"
 API = "/m/settings/api/"
 # the sections, in the order the list shows them (docs/app-ui.md "The page"): what syncs and what could be lost
@@ -187,7 +189,7 @@ def reminder(now=None, made=None, days=None):
         return {"warn": False, "shelves": [], "last": every,
                 "said": ("Last backup of everything %s" % backupdays.said(every, now)) if every else ""}
     oldest = None if any(v is None for v in lasts) else min(lasts)
-    said = ("No backup yet of what you made here" if oldest is None
+    said = (NO_BACKUP if oldest is None
             else "Last backup %s" % backupdays.said(oldest, now))
     return {"warn": True, "shelves": late, "last": oldest, "said": said}
 
@@ -243,6 +245,15 @@ def summary(now=None):
     """The device in one answer: the list's line for each section, and the hub door's tags."""
     now = time.time() if now is None else now
     import settingspage
+    import synclog
+    # This is an asynchronous request from the Settings list or its hub badge.
+    # Their first paint and the other hub counts are independent of the walk.
+    initial = synclog.initial_inventory()
+    if initial is not None:
+        try:
+            initial.result()
+        except Exception:                           # use the changes the log already knows
+            pass
     rem = reminder(now)
     ps = _partners()
     send = False
@@ -549,12 +560,21 @@ def hub_door():
         ok = "synced" in line or "syncing" in line
         tags.append('<span class="tag%s" data-settings-sync>%s</span>'
                     % (" on" if ok else "", esc(line.split(" · ", 1)[-1] if ok else line)))
+    import synclog
+    initial = synclog.initial_inventory()
+    pending = initial is not None and not initial.done()
     try:
         rem = reminder()
     except Exception:                                   # noqa: BLE001
         rem = {"warn": False}
-    if rem.get("warn"):
-        tags.append('<span class="tag app-warn" data-settings-backup>%s</span>' % esc(rem["said"]))
+    if pending or rem.get("warn"):
+        refresh = ' data-settings-backup-pending' if pending else ''
+        # Keep any known warning. A newly installed shelf can only know it
+        # needs one once the inventory has recorded what was made here.
+        text = rem.get("said", "") if rem.get("warn") else ""
+        slot = '' if text else ' data-count-placeholder="%s" aria-hidden="true"' % esc(NO_BACKUP)
+        tags.append('<span class="tag%s" data-settings-backup%s%s>%s</span>'
+                    % (' app-warn' if text else '', refresh, slot, esc(text)))
     return ('<a class="m-door app-settings-door" href="/m/settings/">\n'
             '      <div class="m-dtext">\n'
             '        <div class="m-dname">Settings</div>\n'
