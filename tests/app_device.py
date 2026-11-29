@@ -179,6 +179,20 @@ def stand_in_minter():
 def serve_device(tmp, port):
     tmp = Path(tmp)
     bare(tmp)
+    # Pause the existing heavy-file test seam at a committed chunk. The server and real peer
+    # exchange the actual bytes; the owner of the test marker releases the transfer.
+    if os.environ.get("TEST_FETCH_BOUNDARY"):
+        import time
+        import syncheavy
+        def hold_fetch(_sha, offset):
+            if offset != 1 << 20 or not (tmp / "hold-fetch").exists():
+                return
+            for _ in range(600):
+                if not (tmp / "hold-fetch").exists():
+                    break
+                time.sleep(.1)
+        syncheavy.FETCH_CUT = hold_fetch
+
     if os.environ.get("APPDEV_LIMITS") == "1":
         import app_limits
         app_limits.install(str(tmp / "limits.log"))

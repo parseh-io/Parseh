@@ -52,6 +52,7 @@ async function until(fn, ms = 30000, every = 300) {
     if (v) return v; if (Date.now() - t > ms) return v; await sleep(every); }
 }
 
+Deno.env.set('TEST_FETCH_BOUNDARY', '1');
 const dev = await startDevice({form: 'phone', tree: 'seeded', partner: true, limits: true, headless: true});
 const D = dev.run + '/device', Pt = dev.run + '/partner';
 const BOOK = 'book:english/mini-far', VID = 'video:english/far-market-c0ffee';
@@ -264,6 +265,35 @@ w.close(); print('1')`, Pt);
   await tap('.dk-cover button:has-text("Go on from")');
   const t2 = await until(() => page.evaluate(() => { const f = document.getElementById('film'); return f && !f.paused && f.currentTime > 999 ? f.currentTime : 0; }), 30000);
   assert(t2 > 999, 'Go on from played on from where it stopped (' + t2 + ')');
+
+  // A real fetch survives leaving the page. The headless shell reads its byte count while
+  // Chromium has no Parseh document, and a newly opened page learns when the worker went idle.
+  const work = async () => (await fetch(dev.base + '/__work', {headers: {Cookie: 'parseh_app_key=' + dev.key}})).json();
+  const marker = dev.tree + '/hold-fetch';
+  const localFilm = 'youtube/videos/english/far-market-c0ffee/media.wav';
+  const filmBytes = (await Deno.stat(Pt + '/root/' + localFilm)).size;
+  await dev.open('/youtube/v/far-market-c0ffee/');
+  await Deno.writeTextFile(marker, 'pause at 1 MiB');
+  const callsBefore = dev.calls.length;
+  try {
+    await page.getByRole('button', {name: /Fetch the film/}).tap();
+    const live = await until(async () => (await work()).work.find(w => w.what === 'fetch' && w.bytes_done === 1048576));
+    assert(live && live.title === 'Far market' && live.bytes_total === filmBytes,
+           'headless door reports the real film and first committed chunk: ' + JSON.stringify(live));
+    const busy = await until(() => dev.calls.slice(callsBefore).find(c => c.method === 'busy' && c.args.includes('Far market')));
+    assert(busy, 'visible player delivered fetch progress to the bridge: ' + busy?.args);
+    await page.goto('about:blank');
+    const offscreen = await work();
+    assert(offscreen.busy && offscreen.work.some(w => w.what === 'fetch' && w.bytes_done === 1048576),
+           'the headless worker still sees the held transfer without a page');
+  } finally { await Deno.remove(marker); }
+  const completed = await until(async () => has(localFilm) && !(await work()).busy, 60000);
+  assert(completed && (await Deno.stat(D + '/root/' + localFilm)).size === filmBytes,
+         'the complete film is local and the headless worker sees idle');
+  const beforeReopen = dev.calls.length;
+  await dev.open('/');
+  assert(await until(() => dev.calls.slice(beforeReopen).some(c => c.method === 'idle')),
+         'a reopened page delivers current idle to the shell');
 
   console.log('\n== Remove from this device, and the computer never hears of it');
   await dev.open('/books/english/mini-far/reader/');
