@@ -1717,6 +1717,20 @@ def _word_starts(doc, captions):
     return captions
 
 
+def api_subtitles(h):
+    """Get a public video's original tracks, or read the one the person chose."""
+    import ytcaptions
+    try:
+        d = _json_in(h, 4096)
+        if not isinstance(d, dict) or not isinstance(d.get("url"), str):
+            raise ValueError("Enter the video's YouTube address first.")
+        lang = posted_lang(d.get("lang")).code
+        answer = ytcaptions.subtitles(video_id(d["url"]), lang, d.get("track"))
+    except (KeyError, ValueError) as e:
+        return h.send_json({"ok": False, "error": str(e.args[0])}, 400)
+    return h.send_json(dict(answer, ok=True))
+
+
 def api_transcript(h):
     """The transcript the add page is editing, read or written.
 
@@ -2335,6 +2349,7 @@ def api_add(h):
     # video's annotation, and it is annotations.json.
     os.makedirs(VIDEOS, exist_ok=True)
     waveform = None              # what the door says of the sound's shape, if it was asked
+    times = None
     film_got = None              # what became of the film or the sound, if there is one
     stage = tempfile.mkdtemp(prefix=".staging-", dir=VIDEOS)
     sdir = os.path.join(stage, vid)
@@ -2378,10 +2393,15 @@ def api_add(h):
             # token that names nothing is no reason to refuse the video.
             if "wave" in data and not film:
                 waveform = wavefile.adopt(data.get("wave"), sdir) or {"kept": False}
+            if "wordtimes" in data:
+                import wordtimes
+                times = wordtimes.adopt(data["wordtimes"], sdir, transcript, L.code, consume=False)
             for p in olds:
                 trash_video(p)
             os.makedirs(os.path.dirname(vdir), exist_ok=True)
             shutil.move(sdir, vdir)
+            if times and times["kept"]:
+                wordtimes.drop(data["wordtimes"])
     finally:
         shutil.rmtree(stage, ignore_errors=True)
     # the tools were shown the staging path; the reader is told the real one
@@ -2397,6 +2417,8 @@ def api_add(h):
               # sends people looking for it
               "merge": out1.strip(), "check": out2.strip(),
               "problems": problems, "warnings": warnings, "video": meta}
+    if times is not None:
+        answer["wordtimes"] = times
     # said only where it was asked for, as the two other doors that make a video say it
     if waveform is not None:
         answer["waveform"] = waveform if answer["ok"] else {"kept": False}
@@ -2529,14 +2551,18 @@ ADD_PAGE_HEAD = r'''
 <section class="step" id="step-2">
   <div class="shead"><span class="num">2</span><h2>The transcript</h2></div>
   <div class="sbody">
+  <div id="youtube-subtitles" hidden>
+    <button type="button" class="wbtn">Get YouTube’s subtitles</button>
+    <label hidden>Subtitle track <select dir="auto"></select></label>
+    <p class="fieldnote" role="status" aria-live="polite"></p>
+  </div>
   <label>Transcript
     <textarea id="transcript" rows="9" dir="auto" placeholder="0:08&#10;Hello my friend &#x62F;&#x631;&#x648;&#x62F;&#10;0:32&#10;&#x646;&#x627;&#x646; &#x62A;&#x627;&#x632;&#x647; ...&#10;..."></textarea></label>
   <span class="fieldnote">On YouTube: <i>&hellip;more &rarr; Show transcript</i>, select the whole
-    panel, copy. Paste it verbatim, timestamps included.<span id="subline" hidden> <b>Or</b>
-    paste a <code>.srt</code> or <code>.vtt</code> file whole.</span></span>
+    panel, copy. Paste it with its timestamps, or choose a subtitle file.</span>
+  <label class="fieldnote">Choose a .srt or .vtt <input type="file" id="subtitle-file" accept=".srt,.vtt,text/vtt"></label>
   <!-- WHICH CAPTION TRACK, for a video in one of its language's varieties (Arabic's dialects): the page says
-       which track of YouTube's transcript panel to take -- the variety's own where the video has one -- since
-       Parseh reads what is pasted and cannot see the tracks itself (TO-DO 12.32) -->
+       which track of YouTube's transcript panel to take when the person pastes by hand (TO-DO 12.32) -->
   <p class="fieldnote tracknote" id="tracknote" role="status" hidden></p>
 
   <!-- Speech to text is OPTIONAL and is drawn by /youtube/lib/addstt.js from what
@@ -2830,9 +2856,10 @@ ADD_PAGE_JS = r'''
     if (gpref && GLOSSES[gpref]) val('gloss', gpref);
   } catch (e) {}
   // a draft survives a reload: the transcript is long and the answer longer
-  var saved = {};
+  var saved = {}, captionWords = null;
   try {
     saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+    captionWords = saved.captionWords || null;
     SAVED.forEach(function (k) { if (saved[k]) val(k, saved[k]); });
     if (saved.lang && LANGS[saved.lang]) val('lang', saved.lang);
     if (saved.gloss && GLOSSES[saved.gloss]) val('gloss', saved.gloss);
@@ -2840,7 +2867,7 @@ ADD_PAGE_JS = r'''
   function save() {
     var o = {};
     SAVED.forEach(function (k) { o[k] = val(k); });
-    o.src = SRC; o.by = BY;
+    o.src = SRC; o.by = BY; o.captionWords = captionWords;
     try { localStorage.setItem(KEY, JSON.stringify(o));
       localStorage.setItem(GKEY, val('gloss')); } catch (e) {}
   }
@@ -2887,6 +2914,32 @@ ADD_PAGE_JS = r'''
   function invalidatePrepared() { forgetPrompt(); $('pinfo').hidden = true; }
   // the speech block (youtube/lib/addstt.js), once it is mounted at the end
   var stt = null;
+  function heldWordJob() {
+    if (captionWords && SRC === 'yt' && captionWords.id === ytId(val('url')) && captionWords.lang === val('lang'))
+      return captionWords.token;
+    return stt && stt.words ? stt.words() : '';
+  }
+  var resetTracks = window.ParsehSubtitleTracks && ParsehSubtitleTracks({
+    field: $('transcript'), url: function () { return SRC === 'yt' ? val('url') : ''; }, lang: function () { return val('lang'); },
+    use: function (data) {
+      captionWords = {id: ytId(val('url')), lang: val('lang'), token: data.words};
+      val('transcript', data.text); $('transcript').dispatchEvent(new Event('input', {bubbles: true}));
+    }
+  });
+  if (resetTracks) {
+    $('url').addEventListener('input', resetTracks);
+    $('lang').addEventListener('change', resetTracks);
+  }
+  $('subtitle-file').addEventListener('change', async function () {
+    var file = this.files[0];
+    if (!file) return;
+    try {
+      var text = await file.text();
+      captionWords = null; val('transcript', text);
+      $('transcript').dispatchEvent(new Event('input', {bubbles: true}));
+    } catch (_) { Parseh.toast('The subtitle file could not be read.', true); }
+    this.value = '';
+  });
 
   /* ---------------- the two questions ---------------- */
   function choose(src, by, push, focusIt) {
@@ -2915,7 +2968,8 @@ ADD_PAGE_JS = r'''
     $('src-film').hidden = SRC !== 'film';
     $('filmhow').hidden = SRC !== 'film';
     if (SRC !== 'film') $('how-film').hidden = true;
-    $('subline').hidden = SRC !== 'film';
+    $('youtube-subtitles').hidden = SRC !== 'yt';
+    if (resetTracks) resetTracks();
     $('emptynote').hidden = !(SRC === 'film' && BY === 'empty');
     $('step-llm-3').hidden = BY !== 'llm';
     $('step-llm-4').hidden = BY !== 'llm';
@@ -3085,7 +3139,7 @@ ADD_PAGE_JS = r'''
       base: BASE, lang: val('lang'), variety: val('variety'),
       video: SRC === 'film' ? '' : ytId(val('url')),
       transcript: was,
-      wordJob: stt && stt.words ? stt.words() : ''
+      wordJob: heldWordJob()
     }).then(function (text) {
       if (text == null) { $('sestat').textContent = 'left as it was'; return; }
       val('transcript', text);
@@ -3176,7 +3230,7 @@ ADD_PAGE_JS = r'''
     // the shape of the sound a transcription held for THIS video comes with it
     var held = stt && stt.wave();
     if (held) body.wave = held;
-    var heldWords = stt && stt.words && stt.words();
+    var heldWords = heldWordJob();
     if (heldWords) body.wordtimes = heldWords;
     post(SRC === 'film' ? '/api/local' : '/api/empty', body)
       .then(function (j) {
@@ -3226,7 +3280,7 @@ ADD_PAGE_JS = r'''
                 gloss: val('gloss')}, promptOpts.options());
     var held = stt && stt.wave();
     if (held) body.wave = held;
-    var heldWords = stt && stt.words && stt.words();
+    var heldWords = heldWordJob();
     if (heldWords) body.wordtimes = heldWords;
     post('/api/add', body)
       .then(function (j) {
@@ -3306,8 +3360,9 @@ ADD_PAGE_JS = r'''
         return {code: c, name: L.name, native: L.native};
       },
       transcript: function () { return val('transcript'); },
-      setTranscript: function (text) { val('transcript', text); save(); ticks(); },
+      setTranscript: function (text) { captionWords = null; val('transcript', text); save(); ticks(); },
       restorePending: function (src, lang, text) {
+        captionWords = null;
         choose(src.kind === 'film' ? 'film' : 'yt', BY === 'llm' ? 'llm' : 'empty', false, false);
         val(src.kind === 'film' ? 'path' : 'url', src.kind === 'film' ? src.path : 'https://www.youtube.com/watch?v=' + src.id);
         val('lang', lang); val('transcript', text || ''); save(); ticks();
@@ -3381,13 +3436,14 @@ def add_page():
                      '<link rel="stylesheet" href="%s/lib/subedit.css">\n'
                      '<link rel="stylesheet" href="%s/lib/addstt.css">\n'
                      '<link rel="stylesheet" href="%s/lib/addfilm.css">\n'
+                     '<script src="%s/lib/subtitletracks.js"></script>\n'
                      '<script src="%s/lib/subedit.js"></script>\n'
                      '<script src="%s/lib/tabcapture.js"></script>\n'
                      '<script src="%s/lib/asrwalk.js"></script>\n'
                      '<script src="%s/lib/asrreview.js"></script>\n'
                      '<script src="%s/lib/addstt.js"></script>\n'
                      '<script src="%s/lib/addfilm.js"></script>\n'
-                     '<script src="/lib/llmrow.js"></script>\n' % ((BASE,) * 9))
+                     '<script src="/lib/llmrow.js"></script>\n' % ((BASE,) * 10))
     return (head + ADD_PAGE_HEAD.replace("__GLOSSARIES__", gl)
                 .replace("__HOWS__", hows).replace("__LANGS__", langs)
                                 .replace("__GLOSSES__", glosses)

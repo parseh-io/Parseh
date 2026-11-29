@@ -622,7 +622,7 @@ STATIC_FILES = {"/lib/lmlikelihoodsettings.js", "/youtube/lib/asrreview.js", "/y
                 # computer has it, and the only page that has it)
                 "/youtube/lib/addstt.js", "/youtube/lib/addstt.css",
                 # and the way a film or a sound is SENT when it is not named by a path
-                "/youtube/lib/addfilm.js", "/youtube/lib/addfilm.css"}
+                "/youtube/lib/subtitletracks.js", "/youtube/lib/addfilm.js", "/youtube/lib/addfilm.css"}
 # what a device holds (a0.7.1, 4A: lib/appholds.py's page side; appbridge.js loads it in the app mode only)
 STATIC_FILES |= {"/lib/appholds.js", "/lib/appholds.css"}
 BODY_METHODS = ("POST", "PUT", "PATCH", "DELETE")
@@ -5348,6 +5348,8 @@ class Handler(SimpleHTTPRequestHandler):
                 finally:
                     self._video_held = False
         if method == "POST":
+            if sub == "/api/subtitles":
+                return ytpages.api_subtitles(self)
             if sub == "/api/transcript":
                 return ytpages.api_transcript(self)
             if sub == "/api/prepare":

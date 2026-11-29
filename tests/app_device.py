@@ -276,6 +276,9 @@ def orphan_watch():
 if __name__ == "__main__":
     if sys.argv[1:2] in (["serve"], ["partner"]):
         orphan_watch()
+        if os.environ.get("TEST_YOUTUBE_CAPTIONS") == "1":
+            import ytcaptions_fixture
+            ytcaptions_fixture.install()
     if len(sys.argv) == 4 and sys.argv[1] == "build":
         os.chdir(str(REPO))
         build(sys.argv[2], sys.argv[3])

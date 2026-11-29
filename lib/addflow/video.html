@@ -61,6 +61,11 @@
   </section>
 
   <section data-step data-title="The transcript" data-when="src!=zip" id="s-tr">
+  <div id="youtube-subtitles" data-dkit hidden>
+    <button type="button" class="dk-btn" data-dkit>Get YouTube’s subtitles</button>
+    <label class="af-field" data-dkit hidden>Subtitle track <select data-dkit dir="auto"></select></label>
+    <p class="hint" role="status" aria-live="polite"></p>
+  </div>
     <!-- review lane G (E1, the owner's decision 6): a paired computer that can make the transcript comes first and
          the paste box second; when none can, its card is greyed with the reason (as Fetch is when the partner is
          away), placed after the paste box, and opens nothing.  4B: "Have <partner> make it" is the job a device
@@ -79,8 +84,8 @@
       <textarea id="v-tr" data-keep dir="auto" spellcheck="false" placeholder="Paste it here: its lines with their times"></textarea>
     </div>
     <p class="hint" id="tr-count">&nbsp;</p>
-    <p class="hint" id="tr-advice" hidden>YouTube’s own transcript is hard to copy on this device: a .srt or .vtt file is the easier way.</p>
-    <p class="hint" id="job-none" hidden>No computer is paired: a transcript is pasted here, or a .srt or .vtt file is chosen.</p>
+    <p class="hint" id="tr-advice" hidden>Subtitles come directly from YouTube to this device.</p>
+    <p class="hint" id="job-none" hidden>No computer is paired to make a transcript.</p>
     <div class="af-say af-ok" id="job-took" hidden></div>
   </section>
 
@@ -130,6 +135,7 @@
   </section>
 </div>
 </main>
+<script src="/youtube/lib/subtitletracks.js"></script>
 <script>
 (function () {
   var AF = AddFlow, $ = AF.$, K = Devkit;
@@ -189,6 +195,8 @@
   }
   function drawJob() {
     var st = $('#s-tr'), place = $('#job-place'), btn = $('#job'), field = $('.af-bigfield', st);
+    $('#youtube-subtitles').hidden = F.state.src !== 'youtube' || !!F.data.job;
+    if (resetTracks) resetTracks();
     if (F.data.job) return;                                  // the card of the job running stands in their place
     $('#tr-advice').hidden = F.state.src !== 'youtube';
     $('#job-none').hidden = !!partner;
@@ -205,9 +213,9 @@
       (F.state.src === 'file' ? 'The film goes to it; speech to text there writes the transcript and sends it back.' :
                                 'It records the video, speech to text there writes the transcript, and it comes back here.');
     // first when it can, second (after the box) when it cannot
-    if (off) st.insertBefore(place, $('#job-none'));
+    if (off || F.state.src === 'youtube') st.insertBefore(place, $('#job-none'));
     else st.insertBefore(place, st.firstChild);
-    $('#tr-or').hidden = off;
+    $('#tr-or').hidden = off || F.state.src === 'youtube';
     if (!off) st.insertBefore($('#tr-or'), field);
   }
 
@@ -215,7 +223,7 @@
      the background or a reopened page finds the card again; while it runs the step waits (decision 6) ---- */
   var jobCard = null;
   function trTools(on) {
-    ['.af-bigfield', '#tr-count', '#job-place', '#tr-or', '#tr-advice', '#job-none'].forEach(function (s) { var n = $(s, $('#s-tr')); if (n) n.hidden = !on; });
+    ['#youtube-subtitles', '.af-bigfield', '#tr-count', '#job-place', '#tr-or', '#tr-advice', '#job-none'].forEach(function (s) { var n = $(s, $('#s-tr')); if (n) n.hidden = !on; });
     if (on) drawJob();
   }
   function followJob() {
@@ -281,6 +289,15 @@
       filmReady().then(function () { $('#job-took').hidden = true; go(); }, function (e) { $('#job-took').textContent = e.message; });
     } else go();
   }
+  var resetTracks = ParsehSubtitleTracks({
+    field: $('#v-tr'), url: function () { return F.state.src === 'youtube' ? $('#v-url').value : ''; }, lang: function () { return $('#v-lang').value; },
+    use: function (t) {
+      F.data.jobWords = t.words; $('#v-tr').value = t.text;
+      $('#v-tr').dispatchEvent(new Event('input', {bubbles: true})); F.save();
+    }
+  });
+  $('#v-url').addEventListener('input', resetTracks);
+  $('#v-lang').addEventListener('change', resetTracks);
   $('#job').addEventListener('click', function () {
     // greyed: it says why, and opens no sheet that would then refuse (E1)
     if (this.getAttribute('aria-disabled') === 'true') { K.say(this.dataset.why); return; }
@@ -303,7 +320,8 @@
   $('#choose-srt').addEventListener('click', function () {
     AF.pick('.srt,.vtt,.txt,text/plain,text/vtt', false).then(function (fs) {
       if (!fs.length) return;
-      fs[0].text().then(function (t) { var f = $('#v-tr'); f.value = t; f.dispatchEvent(new Event('input', {bubbles: true})); });
+      F.save();  // a pending draft read must not replace the selection while the file is opened
+      fs[0].text().then(function (t) { F.data.jobWords = null; var f = $('#v-tr'); f.value = t; f.dispatchEvent(new Event('input', {bubbles: true})); });
     });
   });
   $('#tr-more').addEventListener('click', function () {

@@ -448,17 +448,28 @@ def drop(token, videos=None):
     return gone
 
 
-def adopt(token, video_dir, panel, language, videos=None):
+def adopt(token, video_dir, panel, language, videos=None, consume=True):
     """Move a matching held document beside a new video, or leave it alone."""
     doc = load(token, videos)
-    if doc is None or doc.get("language") != language or doc.get("panel_sha256") != panel_hash(panel):
+    if doc is None or doc.get("language") != language:
         return {"kept": False}
+    if doc.get("video") and doc["video"] != os.path.basename(os.path.normpath(video_dir)):
+        return {"kept": False}
+    if doc.get("panel_sha256") != panel_hash(panel):
+        if doc.get("capture", {}).get("source") != "youtube":
+            return {"kept": False}
+        # A direct edit in the add page's text box has not visited the timing
+        # editor. Carry the surviving words into the final, edited panel too.
+        import check_annotations
+        doc = sync(doc, check_annotations.parse_transcript_text(panel, language), language)
+        doc["panel_sha256"] = panel_hash(panel)
     path = os.path.join(video_dir, "wordtimes.json")
     try:
         _write(path, doc)
     except OSError:
         return {"kept": False}
-    drop(token, videos)
+    if consume:
+        drop(token, videos)
     return {"kept": True, "words": len(doc.get("atoms") or []),
             "source": (doc.get("capture") or {}).get("source", "whisper")}
 

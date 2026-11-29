@@ -181,14 +181,14 @@ async function partA() {
   await toTranscript();
   check('the transcript step offers the job by the partner\'s name',
         (await p.textContent('#job-b')) === 'Have ' + partnerName + ' make it');
-  /* review lane G (E1, the owner's decision 6): a computer that can make it comes first, the paste box second */
+  /* YouTube first, then the paste box, then the computer that can make a transcript. */
   await waitFor(() => document.querySelector('#job').getAttribute('aria-disabled') === 'false', null, 15000, 'the card asked about');
   const firstA = await p.evaluate(() => {
     const card = document.querySelector('#job-place'), box = document.querySelector('#s-tr .af-bigfield');
-    return {before: !!(card.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING), or: !document.querySelector('#tr-or').hidden,
+    return {after: !!(card.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_PRECEDING), first: !!(document.querySelector('#youtube-subtitles').compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING), or: !document.querySelector('#tr-or').hidden,
             sub: document.querySelector('#job-sub').textContent, text: document.querySelector('#s-tr').innerText};
   });
-  check('E1: the computer that can make it comes first, "Or paste it yourself" second', firstA.before && firstA.or, JSON.stringify(firstA));
+  check('YouTube subtitles, then the paste box, then the paired computer', firstA.first && firstA.after && !firstA.or, JSON.stringify(firstA));
   check('E1: its words say "speech to text", never "Whisper" or "phone"', /speech to text/.test(firstA.sub) && !/Whisper|phone/i.test(firstA.text), firstA.text);
   await measure('the transcript step');
   await shot('a01-transcript-step', 'The transcript step: "Have Desk computer make it", the tile the job is sent from.');
