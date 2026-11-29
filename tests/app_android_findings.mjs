@@ -19,7 +19,8 @@ async function holdResponse(pattern, method) {
     await resume.promise;
     await route.fulfill({response});
   });
-  return {ready: ready.promise, release: () => resume.resolve()};
+  const timeout = setTimeout(() => ready.reject(Error('No ' + method + ' response for ' + pattern)), 15000);
+  return {ready: ready.promise.finally(() => clearTimeout(timeout)), release: () => resume.resolve()};
 }
 async function picker() {
   await dev.open('/m/docs/add/');
@@ -49,6 +50,71 @@ async function picker() {
   check('a picked Markdown file survives the draft read and can supply its header', row.includes('lesson.md') &&
         after.includes('Its header') && !errors.length, {after, errors});
   await p.unrouteAll({behavior: 'wait'});
+}
+async function archivePicker(kind, path) {
+  await dev.open('/m/' + kind + 's/add/');
+  if (kind === 'deck') await p.locator('[data-v=zip]').tap();
+  await p.locator('#choose').waitFor();
+  await dev.background();
+  const draftPath = '/__drafts/add%3A' + kind;
+  const draft = await holdResponse('**' + draftPath, 'GET');
+  const upload = await holdResponse('**/__add/file?*', 'POST');
+  try {
+    await dev.resume();
+    await draft.ready;
+    dev.queueFiles([path]);
+    await p.locator('#choose').tap();
+    await upload.ready;
+    const response = p.waitForResponse(r => r.request().method() === 'GET' && r.url().endsWith(draftPath));
+    draft.release();
+    await response;
+    await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const chosen = await p.locator('#picked').innerText();
+    upload.release();
+    await p.locator('#s-what.dk-current').waitFor();
+    const title = await p.locator('#w-title').innerText();
+    check(kind + ' archive survives the older draft and reaches its preview', chosen.includes(path.split('/').pop()) &&
+          !!title.trim(), {chosen, title});
+  } finally {
+    draft.release();
+    upload.release();
+    await p.unrouteAll({behavior: 'wait'});
+  }
+}
+async function otherPickers() {
+  const result = await new Deno.Command(Deno.env.get('PARSEH_PYTHON') || 'python3',
+    {args: [ROOT + '/tests/app_add_fixtures.py', dev.run + '/picker-files']}).output();
+  const text = new TextDecoder();
+  if (!result.success) throw Error(text.decode(result.stderr));
+  const files = JSON.parse(text.decode(result.stdout).trim().split('\n').pop());
+  await archivePicker('deck', files['deck.zip']);
+  await archivePicker('book', files['linked-book.zip']);
+  await p.locator('#flow [data-dk=next]').tap();
+  await p.locator('#r-rec').waitFor({timeout: 90000});
+  // The attachment page only reads its old upload receipt on entry. Deliver it after the picker returns.
+  const receipt = await holdResponse('**/__drafts/addup%3Arecording', 'GET');
+  try {
+    await p.locator('#r-rec').tap();
+    await receipt.ready;
+    await dev.background();
+    await dev.resume();
+    dev.queueFiles([files['conte.wav']]);
+    await p.locator('#choose').tap();
+    await p.locator('#attach').waitFor();
+    const response = p.waitForResponse(r => r.url().endsWith('/__drafts/addup%3Arecording'));
+    receipt.release();
+    await response;
+    const verdict = await p.locator('#verdict').innerText();
+    await p.locator('#attach').tap();
+    await p.locator('#done').waitFor();
+    const copy = await Deno.readFile(dev.tree + '/root/books/french/mini-fr/audio/conte.wav');
+    const source = await Deno.readFile(files['conte.wav']);
+    check('recording survives the older receipt and attaches the chosen audio', verdict.includes('Long enough') &&
+          source.length === copy.length && source.every((b, i) => b === copy[i]), {verdict, bytes: copy.length});
+  } finally {
+    receipt.release();
+    await p.unrouteAll({behavior: 'wait'});
+  }
 }
 async function inbox() {
   const sample = await Deno.readFile(ROOT + '/tests/fixtures/later-exchange/sample.parseh-later.json');
@@ -136,6 +202,7 @@ async function limitedBuild() {
 }
 try {
   await picker();
+  await otherPickers();
   await inbox();
   await news('retained', '/m/books/');
   await news('fresh', '/m/books/');
