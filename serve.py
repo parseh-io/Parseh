@@ -1384,6 +1384,12 @@ def hub_page():
     slots = {key: '<template data-hub-count="%s"></template>' % key for key in
              ("row", "mrow", "nbooks", "nvid", "nchan", "ndocs", "nxdecks", "nxdue",
               "nlater", "ncards", "ndecks", "dicttags", "nclips")}
+    # The first four doors wrap their pills on narrow grids. Size an invisible
+    # pill with the same font and padding so an arriving number keeps its row.
+    for key, label in (("nbooks", "books"), ("nvid", "videos"), ("nchan", "channels"),
+                       ("ndocs", "documents"), ("nxdecks", "decks"), ("nxdue", "due"),
+                       ("nlater", "chunks")):
+        slots[key] += '<span class="tag" data-count-placeholder="00 %s" aria-hidden="true"></span>' % label
     addrs = "".join("<code>%s</code>" % esc(a) for a in ADDRESSES)
     # The brand and the door glyphs are the toolbox's own name and are
     # Persian whatever is being learned: they say so with data-lang, which

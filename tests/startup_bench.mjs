@@ -41,6 +41,9 @@ try {
         if (request) {
           const after = await door.boundingBox();
           console.log(name, 'first door before/after counts', before.y, after.y, before.height, after.height);
+          if (Math.abs(after.y - before.y) > 1 || Math.abs(after.height - before.height) > 1) {
+            throw Error(name + ' moved when its counts arrived');
+          }
           await page.unroute('**/__hub/counts', request);
         }
         times.push(await page.evaluate(() => Math.round(performance.getEntriesByType('navigation')[0].responseStart)));
