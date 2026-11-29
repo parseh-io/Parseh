@@ -346,6 +346,31 @@ class Shelf(unittest.TestCase):
         return json.loads(read(path)) if os.path.isfile(path) else None
 
 
+class TheSubtitleWordTimes(Shelf):
+    def test_glossed_video_keeps_the_published_starts_after_a_refused_answer(self):
+        import wordtimes
+        import ytcaptions
+        panel = read(os.path.join(self.src, "transcript.txt"))
+        captions = ytpages.parse_transcript_text(panel, self.CODE)
+        events = [{"tStartMs": round(c["start"] * 1000), "segs": [{"utf8": c["text"]}]} for c in captions]
+        # More than 32 untimed characters precede the only word-timed cue.
+        text = captions[1]["text"]
+        events[1]["segs"] = [{"utf8": text[0]}, {"utf8": text[1:], "tOffsetMs": 125}]
+        track = {"id": ".ja", "automatic": False}
+        with patch.object(ytcaptions, "_list", return_value=([track], None)), \
+                patch.object(ytcaptions, "_signed_track", return_value=json.dumps({"events": events}).encode()):
+            token = ytcaptions.subtitles(self.ID, self.CODE, ".ja")["words"]
+
+        self.assertEqual(self.add(wordtimes=token, answer="incomplete")[0], 400)
+        self.assertTrue(wordtimes.held(token))
+        status, result = self.add(wordtimes=token)
+        self.assertEqual((status, result["ok"], result["wordtimes"]["kept"]), (200, True, True))
+        atoms = json.loads(read(os.path.join(self.dest, "wordtimes.json")))["atoms"]
+        self.assertEqual([(a["surface"], a["start"]) for a in atoms if a["time_source"] == "youtube"],
+                         [("こ", 5), ("ん", 5.125)])
+        self.assertFalse(wordtimes.held(token))
+
+
 class TheWaveformAdopted(Shelf):
 
     def test_a_youtube_video_takes_the_waveform_its_transcription_held(self):

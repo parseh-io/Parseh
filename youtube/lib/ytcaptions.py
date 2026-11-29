@@ -133,20 +133,31 @@ def _transcript(raw, automatic=False):
         captions.append({"start": start, "text": line})
         # An ASR cue with a single word has no relative offset to write. Its
         # cue start is still that word's published timestamp.
-        if any(t is not None for _, t in segments) or (automatic and len(segments) == 1 and len(line.split()) == 1):
-            for i, (word, offset) in enumerate(segments):
-                # In timed segments the first word has implicit offset zero. Only preserve published starts.
-                if word.strip() and (offset is not None or i == 0):
-                    words.append({"text": word, "start": start + int(offset or 0) / 1000,
-                                  "end": None})
-            if words and duration:
-                words[-1]["end"] = start + duration / 1000
+        timed = any(t is not None for _, t in segments) or (automatic and len(segments) == 1 and len(line.split()) == 1)
+        if not timed:
+            # Keep untimed text in its original position. A long untimed cue can
+            # exceed the editor's local matching window and discard later starts.
+            words.append({"text": line, "start": start, "end": start + duration / 1000, "estimated": True})
+            continue
+        position = start
+        for i, (word, offset) in enumerate(segments):
+            if not word.strip():
+                continue
+            if offset is not None:
+                position = start + int(offset) / 1000
+            span = {"text": word, "start": position, "end": None}
+            # In a timed cue the first word has an implicit offset of zero.
+            if i and offset is None:
+                span["estimated"] = True
+            words.append(span)
+        if duration:
+            words[-1]["end"] = start + duration / 1000
     # The display durations of rolling captions overlap the following line.
     for word, after in zip(words, words[1:]):
         word["end"] = min(word["end"], after["start"]) if word["end"] is not None else after["start"]
     if not captions:
         raise Unavailable("YouTube returned a subtitle track with no lines.")
-    return captions, words
+    return captions, words if any(not w.get("estimated") for w in words) else []
 
 
 def subtitles(video, language, track_id=None):

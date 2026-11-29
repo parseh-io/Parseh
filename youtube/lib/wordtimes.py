@@ -152,6 +152,8 @@ def _capture_atoms(job, words, source, lang=""):
             # YouTube times segments. A segment can contain several words or
             # CJK characters; only its first piece starts at a supplied offset.
             provenance = "interpolated" if source == "youtube" and i else source
+            if source == "youtube" and row.get("estimated"):
+                provenance = "estimated"
             out.append(_atom(job, ordinal, bit, left, right, provenance, row.get("score")))
             ordinal += 1
     return out
