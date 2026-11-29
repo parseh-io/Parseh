@@ -11,7 +11,7 @@
 - The device keeps a Markdown file selected while returning from the system picker
 - A finished job shows its result and link even when Android notifications are refused
 - Review later reports each shared file’s result even when startup already read it
-- The app identifies its real version and gives device-specific guidance for HEIC and Chinese word division
+- The app identifies its real version and gives device-specific guidance for HEIC and Chinese word division. Chinese word proposals load optional part-of-speech weights only when tags are requested
 
 ## [a0.7.1] - 2026-11-28
 ### Added

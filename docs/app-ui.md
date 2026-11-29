@@ -3730,8 +3730,8 @@ and drive both pages, including the five device forms, Persian and Japanese, and
 `wordtimes.json` on the shelf. [Video](https://www.youtube.com/watch?v=tua3DdacgOo)
 
 **Starting and syncing.** The hub paints its doors immediately. The tags and counts fill in as
-they arrive. A reader’s summary is reused until the file changes. The scan gives the first page
-time to load, then releases the sync lock between batches. The app hub and **Your computers**
+they arrive. A reader’s summary is reused until the file changes. The background scan gives the first
+page time to load. Requesting a sync starts the scan immediately. It yields between batches. The app hub and **Your computers**
 show what sync is doing, the shelf title, item count, file bytes and resumption. The same progress
 is visible in the computer’s **Settings → Devices**. A first app install draws its pages in
 sepia and records the choice for sync. **Colours** still offers *Follow the system*.
@@ -3782,9 +3782,13 @@ in `tests/app_android_findings.mjs`, `tests/app_jobs.mjs` and `tests/app_setting
 6. A device build that cannot read a HEIC image suggests a JPEG. If the Chinese word analyzer
    is unavailable it offers hand division. Both messages describe actions available on the device.
 7. The Android shell recorded a foreground low-memory kill at 535 MiB RSS on a 2.5 GB emulator.
-   The full-release segmentation model alone peaked at 409,224 KiB in the host probe, versus
-   410,316 KiB through Parseh. Two requests shared one model load. The seeded launcher engine grew from
-   85,900 KiB to 467,336 KiB across two requests for 学习中文 (xuéxí zhōngwén). The host RSS and the Android kill describe different processes and environments.
+   For the release model, host peak RSS was 409,224 KiB with the segmenter and pinyin alone and
+   410,316 KiB through Parseh. The seeded launcher grew from 85,900 to 467,336 KiB across two
+   requests for 学习中文 (xuéxí zhōngwén), loading one model. Development builds also include optional
+   part-of-speech weights. Requesting word division used to load those weights and discard the tags.
+   The same direct Parseh proposal fell from 476,948 to 410,100 KiB after deferring the tagger.
+   Asking explicitly for parts of speech then reached 476,916 KiB and returned the verb and noun tags.
+   These are host process measurements. The Android report records the emulator’s own RSS and kill.
    [Android embedding report](https://github.com/parseh-io/Parseh-android/blob/android-a0.7.1-2/docs/embedding.md)
 8. **About** identifies a real shell version such as `a0.7.1 (1)` as **The Android app**. Only
    the exact bridge value `launcher` identifies a test window. An empty version identifies a browser.

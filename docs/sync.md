@@ -721,7 +721,8 @@ After an interruption the receiver uses the verified offset of a partial blob an
 It can ask for an uncommitted chunk again. The progress line says when the transfer resumes. A sync requested
 while the initial scan is running shows **Looking through this device’s shelf…** until the scan is complete.
 At start the scanner waits two seconds after the first HTML response, with a five-second fallback for a
-headless engine. It walks eight units per batch, allows five milliseconds between batches and releases the
+headless engine. Requesting a sync starts the scheduled scan immediately and waits for it to finish.
+The scan walks eight units per batch, allows five milliseconds between batches and releases the
 database lock while hashing the files.
 The shell's long-poll contract and the lifetime of its service are described in [the app contract](app.md).
 
