@@ -478,7 +478,7 @@ def op_have(partner, payload, body):
     for r in rows:
         if not r["deleted"]:
             by_owner[owner_of(r["unit"])].append(r)
-    out = {"ok": True, "install": _me(), "rows": [_with_about(_row_out(r), r, by_owner) for r in rows]}
+    out = {"ok": True, "install": _me(), "progress": True, "rows": [_with_about(_row_out(r), r, by_owner) for r in rows]}
     try:                                       # lane G: the builds and drawings here, by their source
         import syncbuilds
         out.update(syncbuilds.rows())
@@ -627,6 +627,7 @@ def _heavy_sizes(u, files):
 
 
 def op_unit(partner, payload, body):
+    workstate.remote_chunk(partner, "sending", payload.get("item"), 0, 0)
     return describe(str(payload.get("unit") or "")), None
 
 
@@ -844,12 +845,19 @@ class _Upload:
 def op_apply(partner, payload, body):
     """The units sent: written here by a Pull whose transport is the upload
     -> {"ok", "summary"} (a pull's summary)."""
+    workstate.remote_end(partner, "receiving")
     infos = payload.get("infos") if isinstance(payload.get("infos"), dict) else {}
     out = sync_upload(partner, _rows_in(payload), infos, only=payload.get("only") or None)
     return {"ok": True, "summary": out}, None
 
 
-OPS = {"sync.have": op_have, "sync.unit": op_unit, "sync.blob": op_blob, "sync.nudge": op_nudge,
+def op_end(partner, payload, body):
+    """The caller finished reading our shelf. A caller lost mid-transfer expires on its own."""
+    workstate.remote_end(partner, "sending")
+    return {"ok": True}, None
+
+
+OPS = {"sync.end": op_end, "sync.have": op_have, "sync.unit": op_unit, "sync.blob": op_blob, "sync.nudge": op_nudge,
        "sync.offer": op_offer, "sync.need": op_need, "sync.put": op_put, "sync.apply": op_apply}
 
 
@@ -940,6 +948,8 @@ class Pull:
         self.partner = partner
         self.transport = transport
         self.work = None
+        self.peer_progress = False
+        self.sent_progress = False
         self.rows = {}
         self.infos = {}
         self.staged = {}
@@ -950,6 +960,9 @@ class Pull:
     def _call(self, op, payload):
         if self.transport is not None:
             return self.transport(op, payload)
+        if self.work and self.peer_progress and op in ("sync.unit", "sync.blob") and self.work.fields["title"]:
+            payload["item"] = {k: self.work.fields[k] for k in ("kind", "title", "done", "total")}
+            self.sent_progress = True
         return _call(self.partner, op, payload)
 
     # -- the partner's version of a unit
@@ -1004,8 +1017,6 @@ class Pull:
         with open(part, "ab") as fh:
             while size is None or offset < size:
                 payload = {"sha": sha, "offset": offset, "length": CHUNK}
-                if self.work:
-                    payload["item"] = {k: self.work.fields[k] for k in ("kind", "title", "done", "total")}
                 meta, data = self._call("sync.blob", payload)
                 if not meta.get("ok"):
                     raise Failed("file %s…: %s" % (sha[:12], meta.get("error") or "refused"))
@@ -1086,6 +1097,7 @@ class Pull:
         theirs = {r["unit"]: r for r in got.get("rows") or [] if isinstance(r, dict) and r.get("unit")}
         mine = {r["unit"]: r for r in synclog.rows()}
         self.rows = theirs
+        self.peer_progress = got.get("progress") is True
         holds = holder()
         seen_pending, there = set(), {}
         todo = []
@@ -1480,6 +1492,9 @@ def _run(partner, p, only, why, lock):
             # synclog's writes from this thread are this install's; the sqlite
             # connection is shared, so the lock keeps them in one order
             p.run(only=only)
+            if p.sent_progress:
+                with contextlib.suppress(Failed):
+                    _call(partner, "sync.end", {}, timeout=3)
         except Failed as e:
             p.out["error"] = str(e)
     finally:
