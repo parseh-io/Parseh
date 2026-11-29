@@ -233,7 +233,7 @@ class ManyFiles(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, \
                 mock.patch.object(latexthemes, "STORE", os.path.join(tmp, "latex.json")), \
                 mock.patch.object(texpackages, "installed_many", side_effect=many), \
-                mock.patch.object(texpackages, "distribution", return_value={"said": "TeX Live test"}), \
+                mock.patch.object(texpackages, "distribution", return_value={"kind": "texlive", "said": "TeX Live test"}), \
                 mock.patch.object(latexpage.latexdraw, "compilers", return_value={"xelatex": None}):
             state = latexpage.view("")
         self.assertEqual(len(seen), 1, "ONE batched check, not one kpsewhich a file")
