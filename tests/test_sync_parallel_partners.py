@@ -28,7 +28,7 @@ class ParallelPartners(unittest.TestCase):
         self.addCleanup(receiver.stop)
         old = Install(tmp.name, "O", env={"SYNC_PROTOCOL": "1"})
         self.addCleanup(old.stop)
-        device = Install(tmp.name, "D", env={"SYNC_DEVICE": '{"calls_only":true}'})
+        device = Install(tmp.name, "D", env={"SYNC_DEVICE": '{"calls_only":true}', "SYNC_STAGE_GATE": "1"})
         self.addCleanup(device.stop)
         here = Path(receiver.tree)
         release = here / "release-stage"
@@ -36,10 +36,12 @@ class ParallelPartners(unittest.TestCase):
         receiver.wait()
         old.wait()
         device_id = device.wait()["this"]["install"]
+        computer = self.pair(device, receiver)
+        until("D completed its automatic sync after pairing",
+              (Path(device.tree) / ("completed-" + computer["id"])).is_file)
 
         old_doc = Path(make_doc(old, "# Old friend's document\n\nFrom the older peer.\n"))
-        device_doc = Path(make_doc(device, "# Device document\n\nFrom the device.\n"))
-        old_uid, device_uid = unit_of(old, old_doc), unit_of(device, device_doc)
+        old_uid = unit_of(old, old_doc)
         (here / "hold-sha").write_text(hashlib.sha256(old_doc.read_bytes()).hexdigest())
         old_partner = self.pair(receiver, old)
         self.assertEqual(old_partner["protocol"], 1)
@@ -48,10 +50,10 @@ class ParallelPartners(unittest.TestCase):
         staged = [Path(p) for p in json.loads(held.read_text())]
         self.assertTrue(staged and all(p.is_file() for p in staged))
 
-        # Pairing starts D's pull and its upload. C never initiates a call to D.
-        (here / "wait-unit").write_text(device_uid)
-        self.pair(device, receiver)
-        finished = here / "push-complete"
+        # This local write starts D's automatic pull and upload. C never calls D.
+        device_doc = Path(make_doc(device, "# Device document\n\nFrom the device.\n"))
+        device_uid = unit_of(device, device_doc)
+        finished = here / ("received-" + hashlib.sha256(device_uid.encode()).hexdigest())
         until("C finished applying the device's push", lambda: finished.is_file() and finished.read_text() == device_id)
         self.assertEqual([p.name for p in staged if not p.is_file()], [],
                          "finishing a device push removed files still needed for the older peer's pull")

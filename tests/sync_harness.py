@@ -101,6 +101,7 @@ def serve_tree(tmp, port):
 
 def pause_staged_document(tree):
     """Pause the first successful stage of the designated file before installation."""
+    import hashlib
     import syncexchange
     original_stage = syncexchange.Pull.stage
     held = tree / "staged.json"
@@ -120,9 +121,11 @@ def pause_staged_document(tree):
         return result
 
     def completed(partner, rows, summary):
-        watched = tree / "wait-unit"
-        if watched.is_file() and watched.read_text() in summary["taken"]:
-            (tree / "push-complete").write_text(partner)
+        (tree / ("completed-" + partner)).touch()
+        for uid in summary["taken"]:
+            if uid.startswith("doc:"):
+                name = hashlib.sha256(uid.encode()).hexdigest()
+                (tree / ("received-" + name)).write_text(partner)
 
     syncexchange.Pull.stage = stage
     syncexchange.AFTER_PULL.append(completed)
