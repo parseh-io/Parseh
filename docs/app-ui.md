@@ -3745,24 +3745,27 @@ directory so the cache can be reused by the next process.
 
 | Surface | Start to first doors | Hub | Books | Videos |
 |---|---:|---:|---:|---:|
-| Computer | 450 → 285 ms | 65 → 1 ms | 15 → 1 ms | 31 → 26 ms |
-| Launcher device | 1,931 → 1,418 ms | 74 → 2 ms | 73 → 27 ms | 41 → 31 ms |
+| Computer | 445 → 281 ms | 65 → 2 ms | 2 → 1 ms | 32 → 28 ms |
+| Launcher device | 3,829 → 2,039 ms | 72 → 27 ms | 68 → 27 ms | 31 → 31 ms |
 
-Each pair gives a0.7.1’s startup path at the opening of a0.7.2 and the path with deferred counts,
-a paced scan, cached summaries and deferred housekeeping. Page timings are median time to first byte across three visits.
-The startup column measures a fresh process reaching visible doors. These are host measurements
-from `tests/startup_bench.mjs`. Single startup samples include process launch and key setup.
+Each pair gives the baseline and final integration medians from `tests/startup_bench.mjs`.
+The two versions alternated on the same Linux host. Five cold launches per version measured the
+time from starting a process to seeing its doors. Fifteen visits per surface measured time to first
+byte. Device launch times ranged from 1,433 to 23,166 ms before and 1,507 to 2,813 ms after.
 The first door on the hub and the first book on the shelf each moved zero pixels as the counts
 arrived, on both the computer and the launcher.
 
-The intermediate runs give milliseconds in the order **start / hub / books / videos**.
+The original step-by-step measurements used one cold launch per stage and three visits per surface.
+The entries give milliseconds in the order **start / hub / books / videos**.
 
 | Last change included | Computer | Launcher device |
 |---|---:|---:|
+| Initial baseline | 450 / 65 / 15 / 31 | 1,931 / 74 / 73 / 41 |
 | Cheap readiness request | 448 / 65 / 1 / 35 | 2,592 / 72 / 68 / 38 |
 | Counts requested after the page | 317 / 2 / 1 / 30 | 1,968 / 2 / 32 / 41 |
 | Scan waits and yields | 282 / 2 / 17 / 33 | 2,459 / 24 / 26 / 29 |
 | Reader META reused | 278 / 1 / 1 / 30 | 1,420 / 2 / 16 / 28 |
+| Housekeeping deferred | 285 / 1 / 1 / 26 | 1,418 / 2 / 27 / 31 |
 
 **What the Android validation found.** The launcher reproduced the lost selection, silent completions,
 missing receipt and incorrect About text independently of Android. The page regressions are exercised
