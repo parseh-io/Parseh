@@ -3735,6 +3735,23 @@ show what sync is doing, the shelf title, item count, file bytes and resumption.
 is visible in the computer’s **Settings → Devices**. A first app install draws its pages in
 sepia and records the choice for sync. **Colours** still offers *Follow the system*.
 
+The startup benchmark seeds 50 books with built readers, 50 videos, 50 documents and 50 decks.
+It drives the real computer pages and the launcher on the same host. The hub gets its counts from
+`GET /__hub/counts`, and the books’ shelf gets the reader summaries from `GET /books/__glossing`.
+Reading a large reader stops at the end of its META block. The cache key includes file size and
+modification time. Large readers also keep a disposable `.reader-meta.json` beside the reader
+directory so the cache can be reused by the next process.
+
+| Surface | Start to first doors | Hub | Books | Videos |
+|---|---:|---:|---:|---:|
+| Computer | 450 → 278 ms | 65 → 1 ms | 15 → 1 ms | 31 → 30 ms |
+| Launcher device | 1,931 → 1,420 ms | 74 → 2 ms | 73 → 16 ms | 41 → 28 ms |
+
+Each pair gives a0.7.1’s startup path at the opening of a0.7.2 and the path with deferred counts,
+a paced scan and cached summaries. Page timings are median time to first byte across three visits.
+The startup column measures a fresh process reaching visible doors. These are host measurements
+from `tests/startup_bench.mjs`.
+
 **What the Android validation found.**
 
 1. A visibility-triggered draft restore could overwrite a Markdown file while its upload was in
@@ -3763,4 +3780,4 @@ sepia and records the choice for sync. **Colours** still offers *Follow the syst
 Build 1 was published with a waiver for the Markdown race. The same race then blocked build 2’s
 release checks. All four tagged Android screen-lock tests passed on the pinned a0.7.1 engine.
 The shell owns its foreground service and warm return. Hosted-emulator YouTube embedded playback
-also remains the Android project’s investigation. [Android validation](https://github.com/parseh-io/Parseh-android/blob/android-a0.7.1-2/docs/validation.md)
+also remains the Android project’s investigation. [Android validation](https://github.com/parseh-io/Parseh-android/blob/785a649961a796ba4bbda8192e82560e31c6c0a2/docs/validation.md) · [Tagged screen-lock checks](https://github.com/parseh-io/Parseh-android/blob/785a649961a796ba4bbda8192e82560e31c6c0a2/docs/screen-lock.md#tagged-candidate)
