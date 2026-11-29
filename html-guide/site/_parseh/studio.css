@@ -51,11 +51,11 @@
   --fa-font: var(--tl-font-fa, serif);}
 :is(.pz,.modal-overlay) [data-lang]{--fa-font: var(--tl-font);}
 :is(.pz,.modal-overlay) .sheet[data-lang]{--fa-font: var(--tl-font);}
-html[data-sheet="sepia"] :is(.pz,.modal-overlay){--sheet-bg:#f8f2e2; --ink:#3c3425; --boxbg:#efe7d1; --rulec:#d8cdb2;
+html[data-app][data-theme="sepia"] :is(.pz,.modal-overlay),html[data-sheet="sepia"] :is(.pz,.modal-overlay){--sheet-bg:#f8f2e2; --ink:#3c3425; --boxbg:#efe7d1; --rulec:#d8cdb2;
   --graytx:#6f6653;
   --chrome-bg:#ece5d4; --chrome-panel:#f8f3e6; --chrome-fg:#3c3425;
   --chrome-line:#d8cfba; --chrome-mut:#7a7057;}
-html[data-sheet="dark"] :is(.pz,.modal-overlay){--sheet-bg:#211a1d; --ink:#e6dade; --boxbg:#2a2024; --rulec:#382c31;
+html[data-app][data-theme="dark"] :is(.pz,.modal-overlay),html[data-sheet="dark"] :is(.pz,.modal-overlay){--sheet-bg:#211a1d; --ink:#e6dade; --boxbg:#2a2024; --rulec:#382c31;
   --graytx:#ac9ba1; --accent:#ee8aa3; --accentlt:#d97c93; --accent-fg:#171214;
   --danger:#e79b84; --danger-fg:#171214; --ok:#6fbf8b; --warn:#dda653;
   --chrome-bg:#171214; --chrome-panel:#211a1d; --chrome-fg:#dbcdd2;
