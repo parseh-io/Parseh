@@ -81,6 +81,56 @@ class Reminder(unittest.TestCase):
             self.assertTrue(backup["warn"])
             self.assertEqual(backup["said"], "No backup yet of what you made here")
 
+    def test_a_fresh_hub_reads_neither_a_tls_identity_nor_an_empty_change_log(self):
+        import syncid
+        import synclog
+        from concurrent.futures import Future
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(synclog, "HOME", d), \
+                mock.patch.object(synclog, "initial_inventory", return_value=Future()), \
+                mock.patch.object(appmode, "on", return_value=True), \
+                mock.patch.object(appsettings, "_partners", return_value=[]), \
+                mock.patch("backupdays.days", return_value={}), \
+                mock.patch.object(syncid, "install_id") as identity:
+            door = appsettings.hub_door()
+            self.assertIn("data-settings-backup-pending data-count-placeholder=", door)
+            self.assertEqual(list(Path(d).iterdir()), [])
+            # The scheduler can also have created the file and still hold the
+            # initial schema lock. The pending indicator must arrive meanwhile.
+            import sqlite3
+            from concurrent.futures import ThreadPoolExecutor
+            db = sqlite3.connect(os.path.join(d, synclog.DB_NAME))
+            with ThreadPoolExecutor(max_workers=1) as worker:
+                try:
+                    db.execute("BEGIN EXCLUSIVE")
+                    self.assertIn("data-settings-backup-pending", worker.submit(appsettings.hub_door).result(1))
+                finally:
+                    db.close()
+            try:
+                synclog._db()  # It can have finished opening, with no changes yet.
+                self.assertIn("data-settings-backup-pending", appsettings.hub_door())
+                identity.assert_not_called()
+            finally:
+                synclog.close()
+
+    def test_an_existing_warning_is_drawn_while_the_next_inventory_is_pending(self):
+        import syncid
+        import synclog
+        from concurrent.futures import Future
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(synclog, "HOME", d), \
+                mock.patch.object(synclog, "initial_inventory", return_value=Future()), \
+                mock.patch.object(appmode, "on", return_value=True), \
+                mock.patch.object(appsettings, "_partners", return_value=[]), \
+                mock.patch("backupdays.days", return_value={}):
+            try:
+                synclog._db().execute(
+                    "INSERT INTO changes (unit,op,install,vv,at) VALUES (?,?,?,?,?)",
+                    ("doc:mine", "add", syncid.install_id(), "{}", self.NOW))
+                door = appsettings.hub_door()
+                self.assertIn('class="tag app-warn" data-settings-backup data-settings-backup-pending>', door)
+                self.assertIn("No backup yet of what you made here", door)
+            finally:
+                synclog.close()
+
     def test_nothing_made_here_nothing_said_in_amber(self):
         self.assertFalse(self.r({}, {})["warn"])
 
@@ -230,6 +280,50 @@ class Small(unittest.TestCase):
         self.assertIn('href="/m/settings/"', door)
         self.assertIn("app-warn", door)
         self.assertIn("Last backup 23 days ago", door)
+
+
+class FirstPalette(unittest.TestCase):
+    def test_initial_html_only_reads_and_a_preference_set_before_the_seed_wins(self):
+        import prefs
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(prefs, "STORE", os.path.join(d, "prefs.json")):
+            self.assertEqual(prefs.app_theme(), ("sepia", 0))
+            self.assertFalse(os.path.exists(prefs.STORE), "HTML headers synchronously wrote a preference")
+            # An explicit imported choice can itself have the oldest timestamp.
+            prefs.set_settings({"parseh_theme": {"v": "auto", "at": 0}}, "From the computer")
+            got = prefs.all_of(seed_app_theme=True)["settings"]["parseh_theme"]
+            self.assertEqual((got["v"], got["at"], got["by"]), ("auto", 0, "From the computer"))
+            self.assertEqual(prefs.app_theme(), ("auto", 0))
+
+    def test_an_immediate_edit_survives_the_first_page_and_its_preferences_request(self):
+        from test_appmode import Booted, APP_ENV, KEY
+        server = Booted(APP_ENV, network={"lan": False, "vpn": False})
+        self.addCleanup(server.stop)
+        response = server.ask("GET", "/", key=KEY)[2]
+        self.assertIn("parseh_app_palette=sepia:0", response.getheader("Set-Cookie"))
+        edit = {"settings": {"parseh_theme": {"v": "dark", "at": 123}}, "by": "Phone"}
+        self.assertEqual(server.ask("POST", "/__prefs", edit, key=KEY)[0], 200)
+        doc = json.loads(server.ask("GET", "/__prefs", key=KEY)[1])
+        self.assertEqual(doc["settings"]["parseh_theme"], {"v": "dark", "at": 123, "by": "Phone"})
+        response = server.ask("GET", "/", key=KEY)[2]
+        self.assertIn("parseh_app_palette=dark:123", response.getheader("Set-Cookie"))
+
+    def test_a_plain_http_first_visit_seeds_sepia_without_javascript(self):
+        from test_appmode import Booted, APP_ENV, KEY
+        server = Booted(APP_ENV, network={"lan": False, "vpn": False})
+        self.addCleanup(server.stop)
+        code, _, response = server.ask("GET", "/", key=KEY)
+        self.assertEqual(code, 200)
+        self.assertIn("parseh_app_palette=sepia:0", response.getheader("Set-Cookie"))
+        path = server.tmp / "config" / "prefs.json"
+        for _ in range(100):
+            if path.is_file():
+                got = json.loads(path.read_text())["settings"].get("parseh_theme")
+                if got:
+                    break
+            time.sleep(.1)
+        else:
+            self.fail("the first HTTP visit never persisted its palette")
+        self.assertEqual((got["v"], got["at"]), ("sepia", 0))
 
 
 class TheRoutes(unittest.TestCase):

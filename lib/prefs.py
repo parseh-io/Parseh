@@ -146,12 +146,17 @@ def _write(doc):
     return doc
 
 
-def all_of():
+@_locked
+def all_of(seed_app_theme=False):
     """Everything a page asks for at load: the settings and the places.  NOT
     `later` (lib/later.py), the chunks flagged to review: they have a door of
     their own (/__later) so that they do not ride on every page load.  They
     stay in the file all the same, which every writer here writes back whole."""
     doc = _read()
+    if seed_app_theme and "parseh_theme" not in doc["settings"]:
+        # The initial choice predates every explicit change. The same lock as
+        # user and sync writes keeps a choice that arrived after first paint.
+        doc["settings"] = set_settings({"parseh_theme": {"v": "sepia", "at": 0}}, "Initial app palette")
     return {"settings": doc["settings"], "places": doc["places"]}
 
 
@@ -164,8 +169,6 @@ def _app_palette(path, stamp):
     # The preferences file can include thousands of Review later flags. Its atomic replacement
     # changes this key, including when sync or a backup supplies the new file.
     saved = settings().get("parseh_theme")
-    if saved is None:
-        saved = set_settings({"parseh_theme": {"v": "sepia", "at": 0}}, "Initial app palette")["parseh_theme"]
     if isinstance(saved, dict) and saved.get("v") in ("auto", "light", "dark", "sepia"):
         try:
             return saved["v"], float(saved.get("at") or 0)

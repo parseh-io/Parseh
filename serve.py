@@ -3875,7 +3875,7 @@ class Handler(SimpleHTTPRequestHandler):
             # -- the passes, the text size, the margins -- is not here: it
             # stays with the device showing it.
             if method == "GET":
-                return self.send_json({"ok": True, **prefs.all_of()})
+                return self.send_json({"ok": True, **prefs.all_of(seed_app_theme=appmode.on())})
             if method != "POST":
                 return self._method_not_allowed()
             body = self._json_body()
@@ -9698,7 +9698,14 @@ def main():
         # Let the first pages use the disk before inventory and old uploads.
         import synclog
         synclog.wait_for_page()
-        if not app:
+        if app:
+            # A JS-free first visit also records sepia. No preference write
+            # or disk sync needs to precede the first document's headers.
+            try:
+                prefs.all_of(seed_app_theme=True)
+            except OSError as e:
+                print("!! could not save the initial app palette: %s" % e, flush=True)
+        else:
             _check_books()
             _repair_latex_cache()
         filmdoor.sweep()
