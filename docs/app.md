@@ -91,7 +91,7 @@ The released a0.7.1 scheduler’s `running` meant its thread existed. A partner 
 and uploading, and individual fetches had a separate queue. The shell consequently observed several internal
 states at three-second intervals during work. The tagged screen-lock runs completed transfers on all four
 emulators. The shell also reported that individual fetches retain their partial file when a process dies and
-that the one-off request can be repeated. [Android screen-lock report](https://github.com/parseh-io/Parseh-android/blob/android-a0.7.1-2/docs/screen-lock.md)
+that the one-off request can be repeated. [Android screen-lock report](https://github.com/parseh-io/Parseh-android/blob/785a649961a796ba4bbda8192e82560e31c6c0a2/docs/screen-lock.md)
 
 For a shell pinned to a0.7.2, use the optional page signals above and the **keyed `GET /__work`** from the
 headless worker. An immediate JSON snapshot looks like this.
@@ -101,7 +101,10 @@ headless worker. An immediate JSON snapshot looks like this.
  "kind":"book","title":"A Book Far Away","done":3,"total":12,"bytes_done":1048576,"bytes_total":8388608}],"last":{}}
 ```
 
-Entries describe a sync (`sync`), an individual heavy-file fetch (`fetch`) or a sent job (`job`). Keep the
+Entries describe a sync (`sync`), an individual heavy-file fetch (`fetch`) or an accepted sent job (`job`).
+A heavy fetch stays busy in its `saving` phase during the final disk copy and verification. When an
+editor holds the item, saving resumes after the editor closes. A job waiting for a computer or a
+person can wait with the service idle. Keep the
 existing service and its platform time limits. While observing the engine, pass the latest opaque cursor as
 `GET /__work?after=<cursor>`. The request returns when something changes or after 20 seconds. Concurrent
 work has one entry per operation. Update the ongoing notification with the direction, partner, shelf title and

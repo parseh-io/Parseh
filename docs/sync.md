@@ -692,7 +692,7 @@ request(partner=None, why="")       # a sync soon (every partner when None)
 sync_now(partner=None, wait=False)  # "sync now"; wait=True -> {partner: summary}
 sync_from(partner, only=None, why="", wait=True) -> summary   # one pull
 sync_with(partner, why="") -> summary                           # pull, then nudge
-status() -> {"running", "partners": {id: {"state","last_ok","last_error","last","why", …}}, "pending", "elsewhere"}
+status() -> {"running", "partners": {id: {"state","last_ok","last_error","last","why", "progress"?}}, "pending", "elsewhere"}
 ```
 
 A summary is `{"partner", "taken", "adopted", "held", "waiting", "elsewhere",
@@ -720,6 +720,9 @@ Settings → **Devices** on a computer, **Your computers** in the app, and the a
 After an interruption the receiver uses the verified offset of a partial blob and reuses completed files.
 It can ask for an uncommitted chunk again. The progress line says when the transfer resumes. A sync requested
 while the initial scan is running shows **Looking through this device’s shelf…** until the scan is complete.
+At start the scanner waits two seconds after the first HTML response, with a five-second fallback for a
+headless engine. It walks eight units per batch, allows five milliseconds between batches and releases the
+database lock while hashing the files.
 The shell's long-poll contract and the lifetime of its service are described in [the app contract](app.md).
 
 The tests drive two installs in one process: `tests/syncfake.py` stands in for
