@@ -40,6 +40,11 @@
   // ------------------------------------------------------------ the theme
   function themeGet() {
     var t = store(KEY);
+    if (!t && /(?:^|;\s*)parseh_app=/.test(document.cookie || '')) {
+      var saved = /(?:^|;\s*)parseh_app_palette=(auto|light|dark|sepia):/.exec(document.cookie || '');
+      t = saved ? saved[1] : 'sepia';
+      store(KEY, t);
+    }
     return (t === 'auto' || ORDER.indexOf(t) >= 0) ? t : 'auto';
   }
   function systemDark() {

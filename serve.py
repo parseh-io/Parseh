@@ -3104,6 +3104,10 @@ class Handler(SimpleHTTPRequestHandler):
         super().send_response(code, message)
 
     def send_header(self, key, value):
+        if key.lower() == "content-type" and value.startswith("text/html") and appmode.on() and self._code == 200:
+            # Read by the synchronous device kit, including readers built by earlier versions.
+            theme, stamp = prefs.app_theme()
+            super().send_header("Set-Cookie", "parseh_app_palette=%s:%s; Path=/; SameSite=Strict" % (theme, stamp))
         if key.lower() == "cache-control":
             self._cc = True
         super().send_header(key, value)
