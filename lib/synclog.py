@@ -127,17 +127,21 @@ def filehash(path):
     """sha256 of a file, read again only when its size or mtime moved."""
     st = os.stat(path)
     key = (st.st_size, st.st_mtime_ns)
+    db_path = os.path.join(home(), DB_NAME)
     with _LOCK:
         got = _FH.get(path)
-        if got is None:
-            got = _db().execute("SELECT size, mtime, sha FROM filehash WHERE path=?", (path,)).fetchone()
+        conn = _CONN["conn"]
+        if got is None and conn is not None and _CONN["path"] == db_path:
+            got = conn.execute("SELECT size, mtime, sha FROM filehash WHERE path=?", (path,)).fetchone()
             if got:
                 _FH[path] = got
     if got and (got[0], got[1]) == key:
         return got[2]
     sha = syncunits.sha256_file(path)
     with _LOCK:
-        _FH[path] = _FH_DIRTY[path] = (key[0], key[1], sha)
+        _FH[path] = (key[0], key[1], sha)
+        if _CONN["path"] == db_path:
+            _FH_DIRTY[path] = _FH[path]
     return sha
 
 
@@ -225,9 +229,11 @@ def _write(conn, uid, kind, place, op, hsh, files, vv, deleted, install, added=N
             "added": added}
 
 
-def _record(conn, u, snap, me):
+def _record(conn, u, snap, me, expected=None):
     """Compare a unit as it is now with its row; write a change when it moved."""
     row = _row(conn, u.id)
+    if expected is not None and (row["seq"] if row else 0) != expected:
+        return None                     # an intervening flush or adopt owns the newer row
     if snap is None:
         if row is None or row["deleted"]:
             return None
@@ -372,26 +378,35 @@ def _scan(pause, stop=None):
     for group in _batches(syncunits.walk(), pause):
         if stop and stop.is_set():
             raise RuntimeError("the server is stopping")
+        ids = tuple(u.id for u in group)
+        with _LOCK:
+            rows = conn.execute("SELECT unit,seq,hash,place,deleted FROM units WHERE unit IN (%s)"
+                                % ",".join("?" for uid in ids), ids)
+            known = {uid: (seq, hsh, place, deleted) for uid, seq, hsh, place, deleted in rows}
         updates = []
         for u in group:
             if u.id in seen:
                 continue
             seen.add(u.id)
-            with _LOCK:
-                row = conn.execute("SELECT seq FROM units WHERE unit=?", (u.id,)).fetchone()
-                seq = row[0] if row else 0
-                if _writing(u.id):
-                    continue
-            # The potentially large file read is outside the log lock. Check the
-            # sequence again below: an intervening adopt/flush owns the newer row.
-            updates.append((u, seq, _snapshot(u)))
+            if _writing(u.id):
+                continue
+            # File reads happen outside the log lock. The commit below verifies
+            # the original sequence before recording anything that changed.
+            seq, hsh, place, deleted = known.get(u.id, (0, None, None, True))
+            snap = _snapshot(u)
+            if snap is None and deleted:
+                continue
+            if snap and not deleted and snap["hash"] == hsh and place == u.where:
+                continue
+            updates.append((u, seq, snap))
         with _LOCK:
+            if not updates and not _FH_DIRTY:
+                continue
             conn.execute("BEGIN")
             try:
                 for u, seq, snap in updates:
-                    row = conn.execute("SELECT seq FROM units WHERE unit=?", (u.id,)).fetchone()
-                    if (row[0] if row else 0) == seq and not _writing(u.id):
-                        change = _record(conn, u, snap, me)
+                    if not _writing(u.id):
+                        change = _record(conn, u, snap, me, expected=seq)
                         if change:
                             out.append(change)
                 _save_filehashes(conn)
@@ -409,19 +424,20 @@ def _scan(pause, stop=None):
         if not page:
             break
         after = page[-1][0]
-        for uid, seq in page:
-            if uid in seen:
-                continue
+        for missing in _batches(((uid, seq) for uid, seq in page if uid not in seen), pause):
             with _LOCK:
-                row = _row(conn, uid)
-                if row and row["seq"] == seq and not _writing(uid):
-                    change = _record(conn, _unit(row), None, me)
-                    if change:
-                        out.append(change)
-        if pause:
-            time.sleep(pause)
-    with _LOCK:
-        conn.execute("INSERT OR REPLACE INTO meta VALUES ('scanned', ?)", (str(time.time()),))
+                conn.execute("BEGIN")
+                try:
+                    for uid, seq in missing:
+                        row = _row(conn, uid)
+                        if row and row["seq"] == seq and not _writing(uid):
+                            change = _record(conn, _unit(row), None, me)
+                            if change:
+                                out.append(change)
+                    conn.execute("COMMIT")
+                except BaseException:
+                    conn.execute("ROLLBACK")
+                    raise
     return out
 
 

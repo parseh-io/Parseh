@@ -1760,7 +1760,7 @@ def _reattach(dest, old, kept):
 # ../../../lib/parseh.css, which from books/<language>/<slug>/ is one level
 # short, so every stylesheet on the page 404s and the book opens unstyled and
 # dead.  They are thrown away now, and the answer says so.
-DERIVED_NAMES = ("reader", ".reader-key", ".build-key",
+DERIVED_NAMES = ("reader", ".reader-key", ".reader-meta.json", ".build-key",
                  "main.pdf", "main.aux", "main.log", "main.toc", "main.out")
 
 
