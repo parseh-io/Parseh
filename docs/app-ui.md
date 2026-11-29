@@ -3751,34 +3751,40 @@ across launches.
 
 | Surface | Start to first doors | Hub | Books | Videos |
 |---|---:|---:|---:|---:|
-| Computer | 442 → 277 ms | 65 → 1 ms | 1 → 20 ms | 30 → 26 ms |
-| Launcher device | 2,098 → 1,110 ms | 72 → 23 ms | 68 → 31 ms | 34 → 31 ms |
+| Computer | 431 → 279 ms | 65 → 2 ms | 2 → 2 ms | 30 → 28 ms |
+| Launcher device | 2,203 → 1,419 ms | 72 → 21 ms | 68 → 28 ms | 33 → 33 ms |
 
 Each pair gives the opening revision and the final integration. The versions alternated under
 one test lock on the same Linux host. Five freshly seeded launches per version measured process
 start to the first visible door. Fifteen visits per page measured document time to first byte,
-including the first visit. The first device hub request alone fell from a median 65 to 3 ms.
-Device launches ranged from 1,836 to 2,751 ms before and 1,095 to 4,777 ms after. The median
-time to the launcher’s ready browser context, including the server’s startup and the launcher’s
-readiness poll, was 1,873 → 971 ms. In the slowest final launch, 4,584 ms elapsed before the
-first browser navigation.
+including the first visit. The first device hub request alone fell from a median 64 to 2 ms.
 
-The three consecutive device hub visits had medians of 3, 151 and 24 ms. Four immediate
-revisits took 151–861 ms during the fresh install. The computer’s books page took a median
-20 ms on the first visit after the hub, 1 ms on the next and 23 ms on the third.
-The first hub door and the first book kept their exact position
-and height while the counts arrived on both the computer and the launcher. The device measurements
-come from the real pages in the Linux host’s launcher.
+Device launches ranged from 1,454 to 3,381 ms before and 839 to 5,645 ms after. The median
+time to the launcher’s ready browser context, including server startup and the readiness poll,
+was 1,966 → 1,262 ms. In the slowest final launch, 5,485 ms elapsed before the browser
+navigated. Its first books visit took 766 ms. The other 14 device books visits took 18–33 ms.
+All 15 final device hub requests took 2–31 ms. The first hub door and the first book kept
+their exact position and height when the counts arrived on both the computer and the launcher.
 
-Two earlier five-launch cohorts show how much the host’s storage affected startup. Before
-the cache moved out of book folders, the device median was 3,829 → 2,039 ms, with ranges of
-1,433–23,166 and 1,507–2,813 ms. With the external cache and the original first-page reminder
-and preference writes, it was 2,327 → 3,170 ms, with ranges of 1,923–7,812 and 1,677–3,537 ms.
-In that second cohort, the first device hub request took a median 575 ms. A traced request
+The earlier five-launch cohorts show how sensitive the launcher was to the host and to the
+work done before the first page. Times are medians with minimum and maximum in parentheses.
+
+| Device launch cohort | Opening revision, ms | Integration at that stage, ms |
+|---|---:|---:|
+| Before moving the reader cache out of book folders | 3,829 (1,433–23,166) | 2,039 (1,507–2,813) |
+| External reader cache with the original reminder and palette reads | 2,327 (1,923–7,812) | 3,170 (1,677–3,537) |
+| Reminder and default palette persistence moved off the first page | 2,098 (1,836–2,751) | 1,110 (1,095–4,777) |
+
+The external-cache cohort’s first device hub request took a median 575 ms. A traced request
 spent 583 ms waiting for sync’s new TLS identity. A second trace found a 429 ms SQLite schema
-wait and a 178 ms write of the initial palette. The hub now reads the committed change log,
+wait and a 178 ms write of the initial palette. The hub now reads committed change history,
 shows a known backup warning immediately and refreshes it when the inventory finishes.
-The first HTML response can use the saved palette without writing preferences.
+In the third cohort,
+four immediate device hub revisits took 151–861 ms, and the computer’s books median was
+1 → 20 ms. A traced reload waited 75 ms during a 244 ms preferences write. On POSIX, HTML headers
+now read the last atomically committed preferences file. The palette cache includes its path,
+file identity and timestamps. In a repeat trace, three hub requests took 0.89, 1.52 and
+0.83 ms on the server while the default palette took 240 ms to write.
 
 The original step-by-step measurements used one cold launch per stage and three visits per surface.
 The entries give milliseconds in the order **start / hub / books / videos**.
