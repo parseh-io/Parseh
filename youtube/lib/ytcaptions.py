@@ -123,7 +123,7 @@ def _events(raw):
         yield int(row.attrib["t"]), int(row.get("d", 0)), segs or [("".join(row.itertext()), None)]
 
 
-def _transcript(raw):
+def _transcript(raw, automatic=False):
     captions, words = [], []
     for ms, duration, segments in _events(raw):
         line = " ".join("".join(s for s, _ in segments).split())
@@ -131,7 +131,9 @@ def _transcript(raw):
             continue
         start = ms / 1000
         captions.append({"start": start, "text": line})
-        if any(t is not None for _, t in segments):
+        # An ASR cue with a single word has no relative offset to write. Its
+        # cue start is still that word's published timestamp.
+        if any(t is not None for _, t in segments) or (automatic and len(segments) == 1 and len(line.split()) == 1):
             for i, (word, offset) in enumerate(segments):
                 # In timed segments the first word has implicit offset zero. Only preserve published starts.
                 if word.strip() and (offset is not None or i == 0):
@@ -172,7 +174,7 @@ def subtitles(video, language, track_id=None):
             raw = _signed_track(native, video) if native else b""
         if not raw.strip():
             raise Unavailable(REFUSED)
-        captions, words = _transcript(raw)
+        captions, words = _transcript(raw, track["automatic"])
         text = ca.transcript_text(captions)
         token = None
         if words:
