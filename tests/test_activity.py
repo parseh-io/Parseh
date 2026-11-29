@@ -31,6 +31,7 @@ import tempfile
 import threading
 import time
 import unittest
+from functools import partial
 from pathlib import Path
 from unittest import mock
 
@@ -481,21 +482,33 @@ class OverHttp(unittest.TestCase):
             self.assertEqual(self.serve.activity_now()["finished"], [])
 
     def test_the_build_route_names_its_entry(self):
-        with mock.patch.object(bookbuild, "command", lambda b, w: ["true"]), \
-                mock.patch.object(bookbuild, "_run", lambda job, cmd, runner: None):
+        release = threading.Event()
+        self.addCleanup(release.set)
+
+        def runner(cmd, say):
+            say("writing the reader")
+            release.wait()
+            return 0
+
+        with mock.patch.object(bookbuild, "start", partial(bookbuild.start, runner=runner)):
             status, _m, raw = self.http("POST", "/books/english/mini-en/__build",
                                         b'{"what": "html"}', {"Content-Type": "application/json"})
             self.assertEqual(status, 200)
             first = json.loads(raw)
             name = "build:english/mini-en@%.3f" % first["started"]
             self.assertEqual(first["activity"], name)
+            active = self.wait_for(lambda j: any(x["id"] == name and x["stage"] == "writing the reader"
+                                                 for x in j["running"]))
+            entry = next(x for x in active["running"] if x["id"] == name)
+            self.assertIn("Rebuilding the reader of", entry["label"])
             status, _m, raw = self.http("POST", "/books/english/mini-en/__build",
                                         b'{"what": "html"}', {"Content-Type": "application/json"})
         self.assertEqual(status, 409)
         self.assertEqual(json.loads(raw)["activity"], name,
                          "the build already running is the one to follow")
-        e = next(x for x in self.now()["running"] if x["id"] == name)
-        self.assertIn("Rebuilding the reader of", e["label"])
+        release.set()
+        finished = self.wait_for(lambda j: j["finished"])["finished"]
+        self.assertEqual([(x["id"], x["ok"]) for x in finished], [(name, True)])
 
     def test_the_guide_s_compile_is_merged_in_while_it_runs_and_for_a_while_after(self):
         self.addCleanup(guidebuild.JOB.clear)
