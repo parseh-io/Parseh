@@ -62,14 +62,17 @@ def remote_chunk(partner, phase, item, have, size):
     home = synclog.home()
     key = (home, partner, phase)
     with _condition:
-        if have >= size:
-            if _remote.pop(key, None) is None:
-                return
-        else:
-            fields = {k: item.get(k) for k in ("kind", "title", "done", "total")}
-            fields.update(what="sync", phase=phase, partner=partner, bytes_done=have, bytes_total=size)
-            _remote[key] = (time.monotonic() + 32, fields)
+        fields = {k: item.get(k) for k in ("kind", "title", "done", "total")}
+        fields.update(what="sync", phase=phase, partner=partner, bytes_done=have, bytes_total=size)
+        _remote[key] = (time.monotonic() + 32, fields)
         _changed()
+
+
+def remote_end(partner, phase):
+    with _condition:
+        if _remote.pop((synclog.home(), partner, phase), None):
+            _changed()
+
 
 
 def result(partner, line):
