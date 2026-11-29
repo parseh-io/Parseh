@@ -1595,9 +1595,12 @@ def push(partner, only=None, why=""):
         blobs = {b["sha"]: b for b in need.get("blobs") or [] if _is_sha(b.get("sha"))}
         owners = sorted(set(map(owner_of, infos)))
         positions = {owner: i for i, owner in enumerate(owners, 1)}
+        current = None
         for uid in sorted(infos, key=owner_of):
             owner = owner_of(uid)
-            _item(work, "sending", owner, positions[owner], len(owners), {})
+            if owner != current:
+                _item(work, "sending", owner, positions[owner], len(owners), {})
+                current = owner
             for sha in _all_files(infos[uid]).values():
                 b = blobs.pop(sha, None)
                 if b:
