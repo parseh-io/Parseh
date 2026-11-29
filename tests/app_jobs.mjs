@@ -576,6 +576,17 @@ async function exformDrawing() {
   for (const k of ((await get('/__drafts')).json || {}).drafts || [])
     if (/^exercise:/.test(k.key)) await fetch(dev.base + '/__drafts/' + encodeURIComponent(k.key), {method: 'DELETE', headers: {Cookie: 'parseh_app_key=' + dev.key}});
 }
+async function waitForWork(test) {
+  const deadline = Date.now() + 90000;
+  let current;
+  do {
+    current = (await get('/__work')).json;
+    if (current && test(current)) return current;
+    await sleep(100);
+  } while (Date.now() < deadline);
+  throw Error('The headless work door did not reach the expected state: ' + JSON.stringify(current) +
+              ', jobs: ' + (await get('/__jobs/list')).text);
+}
 async function bookPdf() {
   const book = '/books/persian/mini-fa/reader/';
   await open(book + '?pdf=1');
@@ -588,7 +599,8 @@ async function bookPdf() {
   await Deno.writeTextFile(hold, 'Wait until the book is observed while its reader is closed.');
   try {
     await tap('.dk-send-sheet .dk-sheet-foot .dk-primary');
-    await p.waitForFunction(async () => (await (await fetch('/__work')).json()).work.some(w => w.kind === 'book-build'));
+    const taken = await waitForWork(s => s.work.some(w => w.what === 'job' && w.kind === 'book-build' && w.phase === 'job'));
+    console.log('    accepted build:', JSON.stringify(taken.work));
     const bridgeBy = Date.now() + 5000;
     while (!dev.calls.slice(sentAt).some(c => c.method === 'busy' && c.args.includes('book-build')) && Date.now() < bridgeBy) await sleep(50);
     check('visible reader reports the accepted book build to the shell',
@@ -606,7 +618,7 @@ async function bookPdf() {
   let bh = true;
   try { await waitFor(() => !!document.querySelector('.dk-pdf-sheet .dk-pdf-here'), null, 120000, 'the book\'s PDF here'); } catch (e) { bh = false; console.log('    ' + e.message); }
   check('the book\'s PDF made there and kept with the book here', bh);
-  await p.waitForFunction(async () => !(await (await fetch('/__work')).json()).busy);
+  await waitForWork(s => !s.busy);
   const busyIndex = dev.calls.findIndex((c, i) => i >= sentAt && c.method === 'busy' && c.args.includes('book-build'));
   const doneBy = Date.now() + 5000;
   while (!dev.calls.slice(busyIndex + 1).some(c => c.method === 'idle') && Date.now() < doneBy) await sleep(50);
