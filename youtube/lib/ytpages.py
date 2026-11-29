@@ -2457,7 +2457,7 @@ ADD_PAGE_HEAD = r'''
   <button type="button" class="path" role="radio" aria-checked="false" tabindex="0" data-src="yt">
     <b>From YouTube</b>
     <span>An address. The title and the channel are fetched from YouTube.</span>
-    <em>needs: the URL, and the transcript panel</em>
+    <em>Use the video’s address to get its subtitles, or bring your own transcript.</em>
   </button>
   <button type="button" class="path" role="radio" aria-checked="false" tabindex="-1" data-src="film">
     <b>A video or a sound on this machine</b>

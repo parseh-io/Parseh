@@ -27,7 +27,7 @@ const dev = await startDevice({tree: 'empty', partner: true});
 try {
   const computer = await dev.browser.newContext({ignoreHTTPSErrors: true, viewport: {width: 1280, height: 860}});
   const desk = await computer.newPage();
-  await desk.route(/^https?:\/\/(?!127\.0\.0\.1:)/, route => route.abort());
+  await desk.route(/^https?:\/\/(?!127\.0\.0\.1:|localhost:)/, route => route.abort());
   await desk.goto('https://127.0.0.1:' + dev.partnerPort + '/youtube/add/');
   await desk.locator('[data-src=yt]').click();
   await desk.locator('[data-by=empty]').click();
