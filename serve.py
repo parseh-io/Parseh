@@ -1236,7 +1236,7 @@ def count_tag(counts, key, fmt, total, on=True):
         esc(per["all"]))
 
 
-def later_inbox(by=""):
+def later_inbox(by="", receipts=False):
     """THE APP'S INBOX (lib/later.py take_inbox, a0.7.1): what Android's share
     sheet left there, taken -- at start, on the app's poke, and when the Review
     later page or the hub is served (a listdir when there is nothing).  No inbox
@@ -1245,7 +1245,7 @@ def later_inbox(by=""):
     if not box:
         return []
     try:
-        return later.take_inbox(box, by or appmode.name())
+        return later.take_inbox(box, by or appmode.name(), receipts=receipts)
     except Exception:                                     # noqa: BLE001 -- a page is never lost to it
         traceback.print_exc()
         return []
@@ -3999,7 +3999,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json({"ok": True, "refused": later.inbox_refused(box)})
             if method != "POST":
                 return self._method_not_allowed()
-            return self.send_json({"ok": True, "files": later_inbox()})
+            return self.send_json({"ok": True, "files": later_inbox(receipts=True)})
         if path in ("/later", "/later/", "/later/index.html"):
             # /later/: every flagged chunk, across every book and video, each
             # opening at its chunk (lib/laterpage.py).  Both layouts in one page,

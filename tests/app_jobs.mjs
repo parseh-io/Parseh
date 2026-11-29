@@ -344,9 +344,14 @@ async function partB() {
     warn: document.querySelector('.dk-send-line').classList.contains('dk-warn-line')}));
   check('no recorder there: the sheet says in amber that somebody must record it (decision 4)',
         line.t === 'Somebody at ' + partnerName + ' records it.' && line.warn, JSON.stringify(line));
+  await p.evaluate(() => { window.sentEvents = []; window.addEventListener('parseh:job-sent', e => sentEvents.push(e.detail)); });
   await shot('b01-send-sheet-by-a-person', 'The send sheet: somebody at the computer records it (amber).');
   await tap('.dk-send-sheet .dk-sheet-foot .dk-primary');
   const w = await waitCard(c => c.stage === 'person', 40000, 'waited for a person');
+  const events = await p.evaluate(() => window.sentEvents);
+  const cardId = await p.locator('.dk-job[data-job]').first().getAttribute('data-job');
+  check('successful submission signals the shell once, with the real job id and kind',
+        events.length === 1 && events[0].id === cardId && events[0].kind === 'record-transcribe', JSON.stringify(events));
   check('the card: "Waiting for somebody at <partner>"', w.title === 'Waiting for somebody at ' + partnerName, w.title);
   await shot('b02-waiting-for-a-person', 'Waiting for somebody at Desk computer.');
   // the device goes elsewhere: the shelf's half-way card carries the job's line

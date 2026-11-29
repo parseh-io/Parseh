@@ -151,6 +151,22 @@ class Chinese(unittest.TestCase):
         got = words.parsed('我想要一杯茶。', 'zh')
         self.assertEqual([(w, p[0][1][0]) for w, p in got][:3], [('我', 'r'), ('想', 'v'), ('要', 'v')])
 
+    def test_device_shares_one_word_model_and_tags_only_when_requested(self):
+        if not words.available('zh'):
+            self.skipTest('no Chinese analyzer')
+        with patch.object(words.appmode, 'on', return_value=True), \
+             patch.object(words, 'tagger_available', return_value=True), \
+             patch.object(words, '_pkuseg') as model, patch.object(words, '_device_tagger') as tagger:
+            model.return_value.cut.return_value = ['学习', '中文']
+            tagger.return_value.tag.return_value = ['v', 'n']
+            self.assertEqual(words.propose('学习中文', 'zh'), [('学习', 'xuéxí'), ('中文', 'zhōngwén')])
+            tagger.assert_not_called()
+            parsed = words.parsed('学习中文', 'zh')
+            self.assertEqual([(s, p[0][1]) for s, p in parsed], [('学习', ('v',)), ('中文', ('n',))])
+            self.assertEqual(model.call_count, 2)
+            self.assertTrue(all(c.args == ('spacy_ontonotes', False) for c in model.call_args_list))
+            tagger.return_value.tag.assert_called_once_with(['学习', '中文'])
+
     def test_the_tagger_is_asked_only_where_its_model_is_on_disk(self):
         if not words.available('zh'):
             self.skipTest('no pkuseg in %s' % sys.executable)

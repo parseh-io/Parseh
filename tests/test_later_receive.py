@@ -304,6 +304,22 @@ class Inbox(Scratch):
             with self.assertRaises(ValueError):
                 later.inbox_dismiss(str(self.box), bad)
 
+    def test_receipt_is_scoped_to_its_inbox_and_expires(self):
+        folder = str(self.box)
+        self.put("one.parseh-later.json", SAMPLE)
+        other = self.tmp / "another-inbox"
+        other.mkdir()
+        with patch.object(later, "_RECEIPTS", later.OrderedDict()), patch.object(later.time, "monotonic") as clock:
+            clock.return_value = 100
+            [added] = later.take_inbox(folder)
+            self.assertEqual(later.take_inbox(str(other), receipts=True), [])
+            self.assertEqual(later.take_inbox(folder, receipts=True), [added])
+            self.put("one.parseh-later.json", SAMPLE)
+            [duplicate] = later.take_inbox(folder, receipts=True)
+            self.assertEqual((duplicate["added"], duplicate["ignored"]), (0, added["added"]))
+            clock.return_value += later.RECEIPT_SECONDS + 1
+            self.assertEqual(later.take_inbox(folder, receipts=True), [])
+
     def test_a_big_file_is_refused_without_being_read(self):
         self.put("big.parseh-later.json", too_big())
         [r] = later.take_inbox(str(self.box))

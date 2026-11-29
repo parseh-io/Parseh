@@ -210,6 +210,19 @@ class NoProposeSaysWhy(unittest.TestCase):
                     self.assertIn('Packages this Parseh lacks', why)
                     self.assertNotIn('pip', why, 'no command to type')
 
+    def test_device_without_word_analyzers(self):
+        import appmode
+        with patch.object(segmenter, 'available', return_value=False), patch.object(appmode, 'on', return_value=True):
+            why = segmenter.why_not('zh')
+            self.assertIn('cannot propose Chinese words', why)
+            self.assertIn('by hand', why)
+            self.assertNotIn('Settings', why)
+
+    def test_device_without_word_weights(self):
+        with patch.object(segmenter.appmode, 'on', return_value=True), patch.object(segmenter, 'model_ready', return_value=False):
+            self.assertFalse(segmenter.available('zh'))
+            self.assertIn('by hand', segmenter.why_not('zh'))
+
     def test_with_them_or_another_language(self):
         with patch.object(segmenter, 'available', lambda code: True):
             self.assertEqual(segmenter.why_not('ja'), '')
