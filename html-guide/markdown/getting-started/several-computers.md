@@ -12,7 +12,7 @@ narrated on the desktop is on the laptop. There is no server in between:
 the two talk directly, peer to peer, whenever both are on and can reach
 each other.
 
-Everything is done in **Settings → Devices**, on the computer itself.
+Use **Settings → Devices** on a computer or **Settings → Your computers** in the Android app.
 
 ## Pairing
 
@@ -53,10 +53,12 @@ only a computer paired with this one, never a browser, and it opens by
 itself when you show a code or pair a computer: you need not open the Wi-Fi
 door for sync. Shut it when you want this computer left alone; your partners
 stay paired, **Settings → Devices** says that sync from them is paused, and it
-resumes when you open the door again. The
-browser on a phone still opens a computer's pages as before
-([From a phone or another computer](other-devices.md)); pairing is for
-computers that each have Parseh installed.
+resumes when you open the door again.
+
+The installed Android app calls its paired computer to exchange changes in both
+directions. The computer needs to be reachable from the app. A browser on another
+device can also open the computer’s pages directly.
+[From a phone or another computer](other-devices.md).
 
 ## Watching a sync
 

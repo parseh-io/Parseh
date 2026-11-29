@@ -3724,7 +3724,8 @@ The public watch page for Google Developers’ *Google I/O 2011: The YouTube Cap
 Recognition, and WebVTT captions for HTML5* listed two English tracks on 29 November 2026.
 Its signed web track URLs returned empty HTTP 200 responses. The public Android player’s signed
 `timedtext` addresses returned srv3 XML. The finished reader retrieved 1,369 manual lines
-and 1,499 automatic lines with 10,557 timed atoms. The network-free tests replay short excerpts
+and 1,499 automatic lines. Its timing file has 10,545 starts from YouTube and 12 inferred
+starts inside multiword segments. The network-free tests replay short excerpts
 and drive both pages, including the five device forms, Persian and Japanese, and the final
 `wordtimes.json` on the shelf. [Video](https://www.youtube.com/watch?v=tua3DdacgOo)
 
@@ -3744,15 +3745,26 @@ directory so the cache can be reused by the next process.
 
 | Surface | Start to first doors | Hub | Books | Videos |
 |---|---:|---:|---:|---:|
-| Computer | 450 → 278 ms | 65 → 1 ms | 15 → 1 ms | 31 → 30 ms |
-| Launcher device | 1,931 → 1,420 ms | 74 → 2 ms | 73 → 16 ms | 41 → 28 ms |
+| Computer | 450 → 285 ms | 65 → 1 ms | 15 → 1 ms | 31 → 26 ms |
+| Launcher device | 1,931 → 1,418 ms | 74 → 2 ms | 73 → 27 ms | 41 → 31 ms |
 
 Each pair gives a0.7.1’s startup path at the opening of a0.7.2 and the path with deferred counts,
-a paced scan and cached summaries. Page timings are median time to first byte across three visits.
+a paced scan, cached summaries and deferred housekeeping. Page timings are median time to first byte across three visits.
 The startup column measures a fresh process reaching visible doors. These are host measurements
-from `tests/startup_bench.mjs`.
+from `tests/startup_bench.mjs`. Single startup samples include process launch and key setup.
 
-**What the Android validation found.**
+The intermediate runs give milliseconds in the order **start / hub / books / videos**.
+
+| Last change included | Computer | Launcher device |
+|---|---:|---:|
+| Cheap readiness request | 448 / 65 / 1 / 35 | 2,592 / 72 / 68 / 38 |
+| Counts requested after the page | 317 / 2 / 1 / 30 | 1,968 / 2 / 32 / 41 |
+| Scan waits and yields | 282 / 2 / 17 / 33 | 2,459 / 24 / 26 / 29 |
+| Reader META reused | 278 / 1 / 1 / 30 | 1,420 / 2 / 16 / 28 |
+
+**What the Android validation found.** The launcher reproduced the lost selection, silent completions,
+missing receipt and incorrect About text independently of Android. The page regressions are exercised
+in `tests/app_android_findings.mjs`, `tests/app_jobs.mjs` and `tests/app_settings.mjs`.
 
 1. A visibility-triggered draft restore could overwrite a Markdown file while its upload was in
    flight. The add flow records the selection as an edit when the picker returns. The same timing
@@ -3771,8 +3783,8 @@ from `tests/startup_bench.mjs`.
    is unavailable it offers hand division. Both messages describe actions available on the device.
 7. The Android shell recorded a foreground low-memory kill at 535 MiB RSS on a 2.5 GB emulator.
    The full-release segmentation model alone peaked at 409,224 KiB in the host probe, versus
-   410,316 KiB through Parseh. Two requests shared one model load. The launcher engine peaked
-   at 467,152 KiB. The host RSS and the Android kill describe different processes and environments.
+   410,316 KiB through Parseh. Two requests shared one model load. The seeded launcher engine grew from
+   85,900 KiB to 467,336 KiB across two requests for 学习中文 (xuéxí zhōngwén). The host RSS and the Android kill describe different processes and environments.
    [Android embedding report](https://github.com/parseh-io/Parseh-android/blob/android-a0.7.1-2/docs/embedding.md)
 8. **About** identifies a real shell version such as `a0.7.1 (1)` as **The Android app**. Only
    the exact bridge value `launcher` identifies a test window. An empty version identifies a browser.
