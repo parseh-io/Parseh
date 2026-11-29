@@ -2438,8 +2438,12 @@ async function endToEnd(browser) {
     assert(await xDoor.locator('.dname').textContent() === 'Exercises'
            && await xDoor.locator('.dfa').textContent() === 'تمرین‌ها',
            'the door reads تمرین‌ها / Exercises');
-    const xTags = await xDoor.locator('.tag').allTextContents();
-    assert(xTags[0] === '0 decks' && xTags[1] === '0 due', `its tags on a fresh store: ${xTags.join(', ')}`);
+    const deckTags = async () => {
+      await xDoor.locator('[data-count-kind="due"]').waitFor();
+      return xDoor.locator('.tag').allTextContents();
+    };
+    const xTags = await deckTags();
+    assert(xTags.join(', ') === '0 decks, 0 due', `its tags on a fresh store: ${xTags.join(', ')}`);
     await Promise.all([page.waitForURL(url('/exercises/')), xDoor.click()]);
     await page.waitForSelector('#decks-empty:not([hidden])');
     assert(await page.locator('.dk-card').count() === 0, 'the door opens /exercises/: no decks yet, the empty state explains');
@@ -2826,8 +2830,6 @@ async function endToEnd(browser) {
            'the other card: 6 new to study');
 
     await page.goto(url('/'));
-    await page.waitForSelector('.hub .doors > a.door [data-count-kind=due]');
-    const deckTags = () => page.locator('.hub .doors > a.door').nth(3).locator('.tag').allTextContents();
     const tagsNow = await deckTags();
     assert(tagsNow.join(', ') === '3 decks, 6 due', `the hub's door counts them, and counts nothing else: ${tagsNow.join(', ')}`);
     // the count follows the chips: one tag per door saying what the picked
