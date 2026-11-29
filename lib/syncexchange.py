@@ -868,8 +868,6 @@ class Failed(Exception):
     def __init__(self, msg, transport=False):
         super().__init__(msg)
         self.transport = transport
-        self.work = None
-        self.rows = {}
 
 
 def calls_only(partner):
@@ -941,6 +939,8 @@ class Pull:
         (answer, bytes) standing for it -- _Upload, the send direction."""
         self.partner = partner
         self.transport = transport
+        self.work = None
+        self.rows = {}
         self.infos = {}
         self.staged = {}
         self.out = {"partner": partner, "taken": [], "adopted": [], "held": [], "waiting": [],
@@ -1473,7 +1473,7 @@ def _run(partner, p, only, why, lock):
         with _LOCK:
             row = _db().execute("SELECT doc FROM runs WHERE partner=?", (partner,)).fetchone()
             last = json.loads(row[0]) if row else {}
-        first = not (last.get("first_complete") or last.get("complete"))
+        first = not last.get("first_complete", last.get("complete"))
         p.work = workstate.Work("sync", partner, phase="scanning", first=first, partner_name=_name(partner))
         _note(partner, state="running", why=why or None, started=time.time())
         try:
@@ -1483,19 +1483,21 @@ def _run(partner, p, only, why, lock):
         except Failed as e:
             p.out["error"] = str(e)
     finally:
-        p.out["at"] = time.time()
-        if p.work:
-            p.out["first_complete"] = not p.work.fields["first"] or (p.out["complete"] and only is None)
-            line = (p.out["error"] or "%d received · %d waiting · %d failed" % (
-                len(p.out["taken"]), len(p.out["held"]) + len(p.out["waiting"]), len(p.out["failed"])))
-            workstate.result(partner, line)
-            p.work.close()
-        _note(partner, state="idle", last=p.out,
-              **({"last_ok": p.out["at"]} if p.out["complete"] else {"last_error": p.out["error"]}))
-        with _LOCK:
-            _db().execute("INSERT OR REPLACE INTO runs VALUES (?,?)",
-                          (partner, json.dumps(p.out, ensure_ascii=False)))
-        lock.release()
+        try:
+            p.out["at"] = time.time()
+            if p.work:
+                p.out["first_complete"] = not p.work.fields["first"] or (p.out["complete"] and only is None)
+                line = (p.out["error"] or "%d received · %d waiting · %d failed" % (
+                    len(p.out["taken"]), len(p.out["held"]) + len(p.out["waiting"]), len(p.out["failed"])))
+                workstate.result(partner, line)
+                p.work.close()
+            _note(partner, state="idle", last=p.out,
+                  **({"last_ok": p.out["at"]} if p.out["complete"] else {"last_error": p.out["error"]}))
+            with _LOCK:
+                _db().execute("INSERT OR REPLACE INTO runs VALUES (?,?)",
+                              (partner, json.dumps(p.out, ensure_ascii=False)))
+        finally:
+            lock.release()
     return p.out
 
 
@@ -1543,6 +1545,7 @@ def push(partner, only=None, why=""):
         return out
     lock = _plock(partner)
     lock.acquire()
+    work = None
     try:
         work = workstate.Work("sync", partner, phase="scanning", partner_name=_name(partner))
         why_not = _sends(partner)
@@ -1601,7 +1604,8 @@ def push(partner, only=None, why=""):
         out["at"] = time.time()
         if out["error"] or out["sent"]:
             workstate.result(partner, out["error"] or "%d sent" % len(out["sent"]))
-        work.close()
+        if work:
+            work.close()
         lock.release()
     _hooks(AFTER_PUSH, partner, out)
     _note(partner, sent=out)
