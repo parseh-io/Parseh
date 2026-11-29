@@ -59,6 +59,8 @@ def serve_tree(tmp, port):
     if os.environ.get("SYNC_CODE_LIFE"):
         syncpeer.CODE_LIFE = float(os.environ["SYNC_CODE_LIFE"])
     real_main = serve.main
+    if os.environ.get("SYNC_STAGE_GATE"):
+        pause_staged_document(tmp)
 
     import books
     books.BOOKS_DIR = str(tmp / "root" / "books")
@@ -95,6 +97,37 @@ def serve_tree(tmp, port):
     serve.main = main
     import cardkit_harness
     cardkit_harness.serve_it(tmp, port, True, "tray")
+
+
+def pause_staged_document(tree):
+    """Pause the first successful stage of the designated file before installation."""
+    import hashlib
+    import syncexchange
+    original_stage = syncexchange.Pull.stage
+    held = tree / "staged.json"
+
+    def stage(pull, files):
+        result = original_stage(pull, files)
+        wanted = tree / "hold-sha"
+        if wanted.is_file() and wanted.read_text() in result and not held.exists():
+            ready = tree / "staged.tmp"
+            ready.write_text(json.dumps(list(result.values())))
+            ready.replace(held)
+            deadline = time.monotonic() + 120
+            while not (tree / "release-stage").exists():
+                if time.monotonic() >= deadline:
+                    raise RuntimeError("test did not release the staged document")
+                time.sleep(0.025)
+        return result
+
+    def completed(partner, rows, summary):
+        for uid in summary["taken"]:
+            if uid.startswith("doc:"):
+                name = hashlib.sha256(uid.encode()).hexdigest()
+                (tree / ("received-" + name)).write_text(partner)
+
+    syncexchange.Pull.stage = stage
+    syncexchange.AFTER_PULL.append(completed)
 
 
 def fake_builds(fake):
