@@ -148,13 +148,15 @@ class Accepting(Store):
         self.assertNotIn("bk_lvl:ja:aloud", self.kept())
 
     def test_an_empty_name_is_a_value_and_means_the_registry_s_own_again(self):
-        self.put("bk_lvl:fa:vocal", "Mine", at=time.time() - 10)
-        self.put("bk_lvl:fa:vocal", "", at=time.time())
+        cleared_at = time.time() - 10
+        self.put("bk_lvl:fa:vocal", "Mine", at=cleared_at - 10)
+        self.put("bk_lvl:fa:vocal", "", at=cleared_at)
         self.assertEqual(self.kept()["bk_lvl:fa:vocal"]["v"], "")
         # kept, so that a device that still has the old name cannot undo it
-        self.put("bk_lvl:fa:vocal", "Mine", at=time.time() - 5)
+        self.put("bk_lvl:fa:vocal", "Mine", at=cleared_at - 5)
         self.assertEqual(self.kept()["bk_lvl:fa:vocal"]["v"], "")
-        self.put("bk_lvl:fa:vocal", "   ", at=time.time() + 5)
+        self.assertEqual(self.kept()["bk_lvl:fa:vocal"]["at"], cleared_at)
+        self.put("bk_lvl:fa:vocal", "   ", at=cleared_at + 5)
         self.assertEqual(self.kept()["bk_lvl:fa:vocal"]["v"], "")
 
     def test_a_line_break_becomes_a_space_as_for_every_setting(self):
