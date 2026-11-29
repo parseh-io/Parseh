@@ -3788,7 +3788,10 @@ in `tests/app_android_findings.mjs`, `tests/app_jobs.mjs` and `tests/app_setting
    part-of-speech weights. Requesting word division used to load those weights and discard the tags.
    The same direct Parseh proposal fell from 476,948 to 410,100 KiB after deferring the tagger.
    Asking explicitly for parts of speech then reached 476,916 KiB and returned the verb and noun tags.
-   These are host process measurements. The Android report records the emulator’s own RSS and kill.
+   With the development weights installed, the launcher's peak fell from 534,204 to 467,948 KiB
+   (64.7 MiB saved). Both proposals returned the same words and pinyin, and the second request did
+   not increase the peak. These are host process measurements. The Android report records the
+   emulator’s own RSS and kill.
    [Android embedding report](https://github.com/parseh-io/Parseh-android/blob/android-a0.7.1-2/docs/embedding.md)
 8. **About** identifies a real shell version such as `a0.7.1 (1)` as **The Android app**. Only
    the exact bridge value `launcher` identifies a test window. An empty version identifies a browser.
