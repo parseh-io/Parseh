@@ -146,6 +146,10 @@ def fake_jobs(serve, fake):
         d = syncunits.locate(rec["unit"]).where
         say("building (a fake build)…")
         time.sleep(float(fake.get("run_seconds", 0)))
+        gate = fake.get("hold_build")
+        deadline = time.monotonic() + 60
+        while gate and os.path.isfile(gate) and time.monotonic() < deadline:
+            time.sleep(.05)
         os.makedirs(os.path.join(d, "reader"), exist_ok=True)
         with open(os.path.join(d, os.path.basename(d) + ".pdf"), "wb") as fh:
             fh.write(b"%PDF-1.5 built by " + syncjobs.syncid.install_id().encode() + b"\n")
