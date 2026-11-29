@@ -3675,9 +3675,8 @@ def test_corpus():
 
 
 def serve_hub():
-    """The hub page's HTML, without a server: serve.py builds it from the
-    shelves, and what matters here is only what it links to.  It lives at
-    the repository root rather than in lib/, so the path goes on first."""
+    """The initial hub HTML with its doors. test_server fetches and checks
+    their delayed counts over HTTP."""
     if ROOT not in sys.path:
         sys.path.insert(0, ROOT)
     import serve
@@ -4410,7 +4409,8 @@ def test_lookup():
     check("/lookup/api/" in page,
           "and its buttons post where the server listens")
     hub = serve_hub()
-    check('href="/settings/reading-help/"' in hub,
+    door = re.search(r'<a class="door wide" href="/settings/reading-help/">.*?</a>', hub, re.S)
+    check(door and '<template data-hub-count="dicttags"></template>' in door.group(0),
           "the hub has a door to it -- the whole difference between a "
           "feature and a feature somebody can use")
     reader = io.open(os.path.join(LIB, "tex2html.py"), encoding="utf-8").read()
@@ -5999,7 +5999,7 @@ def test_server():
         studio = load_studio()
         import languages
         doc_ids = [d["id"] for d in studio.store.list_docs()]
-        pages = ["/", "/lib/langs.css", "/lib/parseh.css", "/lib/mobile.css", "/lib/parseh.js", "/lib/llm.js", "/lib/llmrow.js", "/lib/decomposition.js", "/lib/decomposition.css",
+        pages = ["/", "/__hub/counts", "/lib/langs.css", "/lib/parseh.css", "/lib/mobile.css", "/lib/parseh.js", "/lib/llm.js", "/lib/llmrow.js", "/lib/decomposition.js", "/lib/decomposition.css",
                  "/settings/reading-help/", "/lib/fonts/NotoNaskhArabic.woff2",
                  "/books/", "/books/add/",
                  "/youtube/", "/youtube/add/",
@@ -6040,13 +6040,10 @@ def test_server():
                 body = r.read()
                 check(r.status == 200, "GET %s -> %d" % (p, r.status))
                 if p == "/":
-                    check(b"parseh-langs" in body, "the hub has the chip row")
+                    hub_shell = body.decode("utf-8")
                     check(b'href="/exercises/"' in body, "the hub has a door to the exercise decks")
-                    check(body.count(b"data-counts=") >= 4,
-                          "and each door's count carries its languages, for "
-                          "the chips to rewrite it")
-                    check(not re.search(rb'class="tag" data-lang="[a-z-]+">[A-Z][a-z]+:', body),
-                          "and no door lists a tag per language beside its count")
+                    check(b'<template data-hub-count="row"></template>' in body,
+                          "the chip row has its place before the counts arrive")
                     check(b"/guide.pdf" not in body and b'href="/guide/"' in body
                           and b"serve.sh" not in body,
                           "its guide button opens /guide/, and nothing on it asks for a terminal")
@@ -6056,6 +6053,20 @@ def test_server():
                           and b'data-layout="mobile"' in body and b"data-mobile-page" in body
                           and b'href="/lib/mobile.css"' in body,
                           "the hub has its mobile layout and the Browser | Mobile switch")
+                if p == "/__hub/counts":
+                    from hubcounts import filled
+                    counts = json.loads(body.decode("utf-8"))
+                    hub = filled(hub_shell, counts)
+                    check('class="parseh-langs"' in hub and 'class="parseh-langs m-langs"' in hub,
+                          "both hub layouts have the chip row")
+                    for kind in ("books", "videos", "docs", "decks"):
+                        check(re.search(r'data-count-kind="%s" data-counts="' % kind, hub),
+                              "the %s door carries its per-language counts" % kind)
+                    check(not re.search(r'class="tag" data-lang="[a-z-]+">[A-Z][a-z]+:', hub),
+                          "no door lists a tag per language beside its count")
+                    dictionary = re.search(r'<a class="door wide" href="/settings/reading-help/">.*?</a>', hub, re.S)
+                    check(dictionary and '<span class="tag' in counts["dicttags"] and
+                          counts["dicttags"] in dictionary.group(0), "the reading-help door shows its dictionary count")
                 if p == "/__shell":
                     j = json.loads(body.decode("utf-8"))
                     check(j.get("ok") is True and j.get("pages") and j.get("files"),
