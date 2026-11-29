@@ -74,6 +74,7 @@ The whole of a request is checked before any of it is applied: a body that
 is wrong is refused in words and changes nothing.  Every read-change-write
 holds prefs.LOCK, the one lock of the file.
 """
+from collections import OrderedDict
 import hashlib
 import json
 import math
@@ -592,6 +593,8 @@ def receive(data, by=""):
 # it is outside Parseh's tree.
 INBOX_BATCH = 200
 REFUSED_DAYS = 30
+RECEIPT_SECONDS = 120
+_RECEIPTS = OrderedDict()               # (inbox, filename) -> (monotonic time, result), oldest first
 _INBOX_LOCK = threading.Lock()          # two takes at once would read one file twice
 
 
@@ -614,7 +617,7 @@ def _sweep_refused(folder, now):
             pass
 
 
-def take_inbox(folder, by=""):
+def take_inbox(folder, by="", receipts=False):
     """Every whole file waiting in the inbox, oldest first, at most 200 ->
     [{"name", "ok", "source", "added", "ignored", "error"?}, ...]."""
     if not folder or not os.path.isdir(folder):
@@ -662,6 +665,20 @@ def take_inbox(folder, by=""):
                 except OSError:
                     pass
             out.append(row)
+        # The activity and a page may each be first to drain this inbox. Android matches its unique
+        # filenames in the response. Replaying receipts also covers two concurrent receiver requests.
+        at = time.monotonic()
+        for row in out:
+            key = (folder, row["name"])
+            _RECEIPTS[key] = (at, row)
+            _RECEIPTS.move_to_end(key)
+        while _RECEIPTS:
+            oldest = next(iter(_RECEIPTS.values()))[0]
+            if at - oldest <= RECEIPT_SECONDS and len(_RECEIPTS) <= 5 * INBOX_BATCH:
+                break
+            _RECEIPTS.popitem(last=False)
+        if receipts:
+            out = [row for (box, _name), (_at, row) in _RECEIPTS.items() if box == folder]
         _sweep_refused(folder, now)
     return out
 

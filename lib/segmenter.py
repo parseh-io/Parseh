@@ -18,6 +18,8 @@ import importlib.util
 import os
 import sys
 
+import appmode
+
 BACKENDS = {
     "ja": {"analyzer": "SudachiPy", "modules": ("sudachipy", "sudachidict_core"),
            "packages": "sudachipy SudachiDict-core"},
@@ -73,6 +75,8 @@ def available(code):
     b = BACKENDS.get(code)
     if not b:
         return False
+    if code == "zh" and appmode.on() and not model_ready(code, "spacy_ontonotes"):
+        return False                     # a limited APK may have the wheel but lack its offline model
     # find_spec remembers a miss; a package installed after startup must be
     # seen, which is the bug lib/lookup.py's connection cache once had
     importlib.invalidate_caches()
@@ -91,6 +95,10 @@ def why_not(code, name=None):
     b = BACKENDS.get(code)
     if not b or available(code):
         return ""
+    if appmode.on():
+        language = {"ja": "Japanese", "zh": "Chinese"}[code]
+        return ("This version of the app cannot propose %s words. You can divide the chunk "
+                "into words by hand." % language)
     n = name or "Parseh"
     if code == "ja":
         said = "SudachiPy, which divides Japanese into words and reads them in kana, is"

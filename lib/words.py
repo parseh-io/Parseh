@@ -36,6 +36,7 @@ import unicodedata
 HERE = os.path.dirname(os.path.realpath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+import appmode                                                # noqa: E402
 import languages                                              # noqa: E402
 import segmenter                                              # noqa: E402
 import wordline                                               # noqa: E402
@@ -149,6 +150,14 @@ def _pkuseg(model, tagged=False):
     return spacy_pkuseg.pkuseg(model_name=model, postag=tagged)
 
 
+@functools.lru_cache(maxsize=1)
+def _device_tagger(home):
+    # pkuseg's POS weights are separate from its word model. Only a request for parts of speech
+    # needs them. The default segmenter uses no custom word tags (see pkuseg.cut).
+    from spacy_pkuseg.postag import Postag
+    return Postag(os.path.join(home, "postag"))
+
+
 def tagger_available(code):
     """Can this Python name the parts of speech of `code`'s words, with
     nothing to download first?  Japanese: whenever SudachiPy is here, since it
@@ -168,10 +177,15 @@ def _chinese_words(text, R, tagged=False):
     """[(word, tag)] as pkuseg cuts `text`, the tag "" without the
     part-of-speech model.  The tagging instance cuts with the same model as
     the plain one, so a Python that has the tagger loads one instance only."""
-    seg = _pkuseg(R.get("model") or "spacy_ontonotes", tagged)
+    device = appmode.on()
+    seg = _pkuseg(R.get("model") or "spacy_ontonotes", tagged and not device)
+    tagger = _device_tagger(segmenter.pkuseg_home()) if device and tagged else None
     out = []
     for run in text.split():                    # pkuseg drops whitespace itself
-        for w in seg.cut(run):
+        parts = seg.cut(run)
+        if tagger and parts:
+            parts = zip(parts, tagger.tag(parts.copy()))
+        for w in parts:
             word, tag = (w, "") if isinstance(w, str) else (w[0], w[1])
             if word:
                 out.append((word, tag))
@@ -464,7 +478,7 @@ def propose(text, lang, reading=""):
     try:
         with _LOCK:
             pairs = (_japanese(text, R) if R.get("analyzer") == "sudachipy"
-                     else _chinese(text, R, tagger_available(L.code)))
+                     else _chinese(text, R, not appmode.on() and tagger_available(L.code)))
     except Exception as e:                      # an analyzer's own failure is a
         sys.stderr.write("words: %s: %s\n" % (L.code, e))  # proposal not made
         return []

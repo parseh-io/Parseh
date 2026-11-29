@@ -174,6 +174,9 @@ class StudioIntake(Library):
                     store.save_image(doc, "photo.heic", data)
             self.assertIn("needs the package %s" % words, str(e.exception))
             self.assertIn("update from Settings", str(e.exception))
+        with mock.patch.dict(sys.modules, {"pillow_heif": None}), mock.patch.object(store, "_app_mode", return_value=True):
+            with self.assertRaisesRegex(store.StoreError, "Save the picture as a JPEG"):
+                store.save_image(doc, "photo.heic", data)
         self.assertFalse(store.images_dir(doc).exists() and any(store.images_dir(doc).iterdir()))
 
 

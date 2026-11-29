@@ -105,6 +105,34 @@ async function api(path, body) {
   const t = await r.text();
   try { return {status: r.status, body: JSON.parse(t)}; } catch (_) { return {status: r.status, body: t}; }
 }
+async function aboutVersions() {
+  for (const [version, short, detail] of [
+    ['launcher', 'in a test window', 'In a test window that stands in for the Android app (the launcher)'],
+    ['a0.7.1 (1)', 'the Android app a0.7.1 (1)', 'a0.7.1 (1)'],
+    ['', 'in this browser', 'In this browser']
+  ]) {
+    const ctx = await dev.newContext('phone');
+    const page = await ctx.newPage();
+    try {
+      await page.addInitScript(v => {
+        let shell;
+        function install(value) { shell = v ? {...value, version: () => v} : undefined; }
+        install(window.ParsehApp);
+        Object.defineProperty(window, 'ParsehApp', {configurable: true, get: () => shell, set: install});
+      }, version);
+      await page.goto(dev.base + '/m/settings/');
+      const row = page.locator('[data-said=about]');
+      await page.waitForFunction(() => (document.querySelector('[data-said=about]')?.textContent || '').includes(' · '));
+      const line = await row.innerText();
+      await page.locator('[data-go=about]').tap();
+      const fact = page.locator('#as-about [data-appver]');
+      await fact.waitFor({state: 'visible'});
+      const long = await fact.innerText();
+      check('Settings list and About identify ' + (version || 'a browser'), line.endsWith(short) && long === detail,
+            JSON.stringify({line, long}));
+    } finally { await ctx.close(); }
+  }
+}
 async function openSection(id) {
   await dev.open('/m/settings/' + id + '/');
   await waitFor(dev.page, id => { const s = document.querySelector('#as-' + id + '.as-open .as-body');
@@ -676,6 +704,7 @@ try {
   await step('keyboard', keyboard);
   await step('backups', backups);
   await step('words', () => words());
+  await step('versions', aboutVersions);
   await step('reading', () => reading());
   await step('prompts', prompts);
   await step('broken', brokenRuns);

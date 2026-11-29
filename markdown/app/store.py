@@ -1784,6 +1784,9 @@ def heif_to_jpeg(data):
 
 
 def missing_package_words(e):
+    if _app_mode():
+        return ("This version of the app cannot open HEIC pictures. Save the picture as a JPEG "
+                "and choose the JPEG here.")
     return ("a HEIC picture is turned into a JPEG as it comes in, which needs the package %s, "
             "and the Python running Parseh does not have it. It is one of the packages Parseh's "
             "installer adds, and an update from Settings adds it too; until then, save the "

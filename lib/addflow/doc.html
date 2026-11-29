@@ -126,7 +126,7 @@
         case 's-ans': return $('#d-ans').value.trim() ? true : 'Paste the chatbot’s answer';
         case 's-head': return $('#h-title').value.trim() ? true : 'It needs a title';
         case 's-name': return $('#n-name').value.trim() ? true : 'Give it a name';
-        case 's-files': return F.data.files && F.data.files.length && !F.data.files.some(function (f) { return f.state === 'needs'; }) ? true :
+        case 's-files': return F.data.files && F.data.files.length && !F.data.files.some(function (f) { return f.state === 'needs' || f.state === 'sending'; }) ? true :
                                (F.data.files && F.data.files.length ? 'A file still needs something' : 'Choose a file');
         case 's-backup': return backupLook && backupLook.ok && backupLook.fits && backupLook.kind === 'library' &&
                                 (!backupLook.here || F.state.dup) ? true : 'Choose the backup';
@@ -398,6 +398,7 @@
       F.data.files = F.data.files || [];
       var start = F.data.files.length;
       fs.forEach(function (file, k) { held[start + k] = file; F.data.files.push({name: file.name, state: 'sending', say: 'adding…'}); });
+      F.save();                             // the picker is an edit even while the first upload is in flight
       drawFiles();
       var chain = Promise.resolve();
       fs.forEach(function (_f, k) { chain = chain.then(function () { return sendFile(start + k); }); });
