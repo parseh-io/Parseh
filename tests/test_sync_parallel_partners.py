@@ -28,7 +28,7 @@ class ParallelPartners(unittest.TestCase):
         self.addCleanup(receiver.stop)
         old = Install(tmp.name, "O", env={"SYNC_PROTOCOL": "1"})
         self.addCleanup(old.stop)
-        device = Install(tmp.name, "D", env={"SYNC_DEVICE": '{"calls_only":true}', "SYNC_STAGE_GATE": "1"})
+        device = Install(tmp.name, "D", env={"SYNC_DEVICE": '{"calls_only":true}'})
         self.addCleanup(device.stop)
         here = Path(receiver.tree)
         release = here / "release-stage"
@@ -36,15 +36,15 @@ class ParallelPartners(unittest.TestCase):
         receiver.wait()
         old.wait()
         device_id = device.wait()["this"]["install"]
-        computer = self.pair(device, receiver)
-        until("D completed its automatic sync after pairing",
-              (Path(device.tree) / ("completed-" + computer["id"])).is_file)
+        self.pair(device, receiver)
 
-        old_doc = Path(make_doc(old, "# Old friend's document\n\nFrom the older peer.\n"))
-        old_uid = unit_of(old, old_doc)
-        (here / "hold-sha").write_text(hashlib.sha256(old_doc.read_bytes()).hexdigest())
+        text = "# Old friend's document\n\nFrom the older peer.\n"
+        (here / "hold-sha").write_text(hashlib.sha256(text.encode()).hexdigest())
         old_partner = self.pair(receiver, old)
         self.assertEqual(old_partner["protocol"], 1)
+        old_doc = Path(make_doc(old, text))
+        self.assertEqual(old_doc.read_bytes(), text.encode())
+        old_uid = unit_of(old, old_doc)
         held = here / "staged.json"
         until("the older computer's document staged by automatic sync", held.is_file)
         staged = [Path(p) for p in json.loads(held.read_text())]

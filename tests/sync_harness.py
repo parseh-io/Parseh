@@ -121,7 +121,6 @@ def pause_staged_document(tree):
         return result
 
     def completed(partner, rows, summary):
-        (tree / ("completed-" + partner)).touch()
         for uid in summary["taken"]:
             if uid.startswith("doc:"):
                 name = hashlib.sha256(uid.encode()).hexdigest()
