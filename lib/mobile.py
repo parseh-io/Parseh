@@ -949,8 +949,13 @@ def book_card(b, places=None, built=None):
         tags.append('<span class="tag" data-variety="%s">%s</span>'
                     % (esc(variety), esc(L.variety_name_of(variety))))
     if st.get("built"):
-        tags.append('<span data-reader-tags="%s" data-narrated="%d"></span>'
-                    % (esc(b.rel_from_books()), b.has_audio))
+        samples = ["00 chapters", "00 chunks glossed"]
+        if b.has_audio:
+            samples.append("narrated · 00/00 timed")
+        placeholders = "".join('<span class="tag" data-count-placeholder="%s" aria-hidden="true"></span>'
+                               % text for text in samples)
+        tags.append('<span data-reader-tags="%s" data-narrated="%d">%s</span>'
+                    % (esc(b.rel_from_books()), b.has_audio, placeholders))
     else:
         tags.append('<span class="tag no">not built yet</span>')
     title = ('<div class="m-btitle"%s>%s</div>' % (attrs, esc(b.title))) if b.title else ""

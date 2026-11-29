@@ -841,9 +841,15 @@ body:not(.chunkflow) .pass.p2>.fvoc{display:none}
 
 /* The count tags occupy one line when their figures arrive. Reserve that line
    and the language bar while the shell opens, including on an empty shelf. */
-.hub [data-count-placeholder]{visibility:hidden}
-.hub [data-count-placeholder]::before{content:attr(data-count-placeholder)}
+[data-count-placeholder]{visibility:hidden}
+[data-count-placeholder]::before{content:attr(data-count-placeholder)}
 .hub .brand+.parseh-langs{min-height:30px}
+/* The four-column grid gives each door about 128px inside its padding.
+   A second pill wraps here as soon as the counts reach a few digits. */
+@media (min-width:901px){
+  .hub-browser .doors .tags:has(template[data-hub-count="nchan"],template[data-hub-count="nxdue"]){
+    min-height:51px}
+}
 .hub template[data-hub-count="row"]:not([data-filled]),.hub template[data-hub-count="mrow"]:not([data-filled]){display:block;height:30px;margin:0 0 22px}
 .hub .brand+template[data-hub-count="row"]:not([data-filled]){margin:-16px 0 30px}
 
