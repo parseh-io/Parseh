@@ -335,7 +335,7 @@ async function partA() {
 /* ============================================================ B: by a person, notified, the other kinds */
 async function partB() {
   console.log('B: nobody records by itself: a person; the notification; Settings; the PDFs and drawings');
-  await boot('b', {caps: {recorder: false}, run_seconds: 1, stt: {runtime: true, models: ['large-v3-turbo'],
+  await boot('b', {caps: {recorder: false}, run_seconds: 8, stt: {runtime: true, models: ['large-v3-turbo'],
     segments: [[0.0, 2.0, ' yek do se']]}});
   await toTranscript();
   await tap('#job');
@@ -583,10 +583,28 @@ async function bookPdf() {
   await tap('.dk-pdf-sheet .dk-tile');
   await waitFor(() => !!document.querySelector('.dk-send-sheet .dk-sheet-foot .dk-primary'), null, 15000, 'the book\'s send sheet');
   check('the book\'s sheet: "<partner> makes its PDF with LaTeX"', /makes its PDF with LaTeX/.test(await p.textContent('.dk-send-line')));
+  const sentAt = dev.calls.length;
   await tap('.dk-send-sheet .dk-sheet-foot .dk-primary');
+  await p.waitForFunction(async () => (await (await fetch('/__work')).json()).work.some(w => w.kind === 'book-build'));
+  const bridgeBy = Date.now() + 5000;
+  while (!dev.calls.slice(sentAt).some(c => c.method === 'busy' && c.args.includes('book-build')) && Date.now() < bridgeBy) await sleep(50);
+  check('visible reader reports the accepted book build to the shell',
+        dev.calls.slice(sentAt).some(c => c.method === 'busy' && c.args.includes('book-build')));
+  await p.goto('about:blank');
+  const work = (await get('/__work')).json;
+  const active = work.work.find(j => j.what === 'job' && j.kind === 'book-build');
+  check('headless worker sees the accepted build while no Parseh page is open',
+        work.busy && active && active.partner_name === partnerName && !!active.title, JSON.stringify(work));
+  await open(book + '?pdf=1');
   let bh = true;
   try { await waitFor(() => !!document.querySelector('.dk-pdf-sheet .dk-pdf-here'), null, 120000, 'the book\'s PDF here'); } catch (e) { bh = false; console.log('    ' + e.message); }
   check('the book\'s PDF made there and kept with the book here', bh);
+  await p.waitForFunction(async () => !(await (await fetch('/__work')).json()).busy);
+  const busyIndex = dev.calls.findIndex((c, i) => i >= sentAt && c.method === 'busy' && c.args.includes('book-build'));
+  const doneBy = Date.now() + 5000;
+  while (!dev.calls.slice(busyIndex + 1).some(c => c.method === 'idle') && Date.now() < doneBy) await sleep(50);
+  check('the receiver returns to idle after the finished job',
+        dev.calls.slice(busyIndex + 1).some(c => c.method === 'idle'));
   await shot('b13-book-pdf-here', 'The book\'s PDF is here.');
   const rd = await get('/books/persian/mini-fa/reader/');
   check('the book keeps a reader after its PDF came back (a device that holds little lost it: lib/syncbuilds.py)', rd.status === 200, String(rd.status));
@@ -640,7 +658,7 @@ try {
   if (PART === 'all' || PART === 'B') await partB();
   if (PART === 'all' || PART === 'N') await partN();
   if (PART === 'all' || PART === 'C') await broken();
-  if (PART === 'D') { await boot('d', {caps: {recorder: false}, run_seconds: 1}); await bookPdf(); await dev.close(); }
+  if (PART === 'D') { await boot('d', {caps: {recorder: false}, run_seconds: 8}); await bookPdf(); await dev.close(); }
   if (PART === 'E') { await boot('e', {caps: {recorder: false}, run_seconds: 1}); await editorJobs(); await exformDrawing(); await dev.close(); }
 } catch (e) {
   check('the suite ran to its end', false, e.stack || e.message);
