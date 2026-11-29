@@ -53,6 +53,25 @@ class Subtitles(unittest.TestCase):
         self.assertTrue(wordtimes.heard(adopted["atoms"][1]))
         self.assertFalse(wordtimes.heard(adopted["atoms"][0]))
 
+    def test_automatic_singletons_and_only_real_offsets_marked_as_heard(self):
+        raw = b'{"events":[{"tStartMs":250,"dDurationMs":100,"segs":[{"utf8":"Yes."}]}]}'
+        caps, words = yt._transcript(raw, automatic=True)
+        self.assertEqual(words, [{"text": "Yes.", "start": 0.25, "end": 0.35}])
+        doc = wordtimes.empty("capture", "ja", [{"text": "日本", "start": 1, "end": 2}], "youtube")
+        self.assertEqual([wordtimes.heard(atom) for atom in doc["atoms"]], [True, False])
+        self.assertEqual(doc["atoms"][0]["start"], 1)
+
+    def test_pasted_subtitle_file_can_carry_common_words_but_no_spurious_times(self):
+        result = yt.subtitles(fixture.VIDEO, "en", "a.en")
+        folder = Path(self.videos.name) / fixture.VIDEO
+        folder.mkdir()
+        token = result["words"]
+        self.assertFalse(wordtimes.adopt(token, str(folder), "0:00\nCompletely different", "en")["kept"])
+        panel = "1\n00:00:05,600 --> 00:00:07,000\nHi, my name is Naomi.\n"
+        self.assertTrue(wordtimes.adopt(token, str(folder), panel, "en")["kept"])
+        doc = json.loads((folder / "wordtimes.json").read_text())
+        self.assertEqual(doc["atoms"][1]["start"], 6)
+
     def test_language_order_translation_and_scripts(self):
         player = json.loads((fixture.FIX / "player.json").read_text())
         rows = player["captions"]["playerCaptionsTracklistRenderer"]["captionTracks"]

@@ -27,6 +27,7 @@ const dev = await startDevice({tree: 'empty', partner: true});
 try {
   const computer = await dev.browser.newContext({ignoreHTTPSErrors: true, viewport: {width: 1280, height: 860}});
   const desk = await computer.newPage();
+  await desk.route(/^https?:\/\/(?!127\.0\.0\.1:)/, route => route.abort());
   await desk.goto('https://127.0.0.1:' + dev.partnerPort + '/youtube/add/');
   await desk.locator('[data-src=yt]').click();
   await desk.locator('[data-by=empty]').click();
@@ -41,6 +42,13 @@ try {
   await desk.locator(tracks).selectOption('a.en');
   await say(desk, 'with word times');
   await desk.reload();
+  await desk.locator('#subedit').click();
+  const firstLine = desk.locator('.se-row .se-text').first();
+  await firstLine.fill((await firstLine.inputValue()).replace('Hi,', 'Hello,'));
+  await desk.locator('.se-foot .se-use').click();
+  await desk.locator('.se-box').waitFor({state: 'detached'});
+  check('the transcript editor accepts the fetched track after reload',
+        (await desk.inputValue('#transcript')).includes('Hello, my name'), await desk.inputValue('#transcript'));
   await desk.locator('#empty').click();
   await desk.waitForURL('**/v/' + vid + '/');
   await wordFile(dev.run + '/partner/root/youtube/videos/english/' + vid);

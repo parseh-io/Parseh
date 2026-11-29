@@ -149,7 +149,10 @@ def _capture_atoms(job, words, source, lang=""):
         for i, bit in enumerate(xs):
             left = a + (b - a) * i / len(xs) if a is not None and b is not None else a
             right = a + (b - a) * (i + 1) / len(xs) if a is not None and b is not None else b
-            out.append(_atom(job, ordinal, bit, left, right, source, row.get("score")))
+            # YouTube times segments. A segment can contain several words or
+            # CJK characters; only its first piece starts at a supplied offset.
+            provenance = "interpolated" if source == "youtube" and i else source
+            out.append(_atom(job, ordinal, bit, left, right, provenance, row.get("score")))
             ordinal += 1
     return out
 
@@ -460,8 +463,11 @@ def adopt(token, video_dir, panel, language, videos=None, consume=True):
             return {"kept": False}
         # A direct edit in the add page's text box has not visited the timing
         # editor. Carry the surviving words into the final, edited panel too.
-        import check_annotations
-        doc = sync(doc, check_annotations.parse_transcript_text(panel, language), language)
+        import ytpages
+        captions = ytpages.parse_transcript_text(ytpages.as_transcript(panel), language)
+        doc = sync(doc, captions, language)
+        if not any(heard(atom) for atom in doc["atoms"]):
+            return {"kept": False}
         doc["panel_sha256"] = panel_hash(panel)
     path = os.path.join(video_dir, "wordtimes.json")
     try:
