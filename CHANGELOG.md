@@ -1,3 +1,6 @@
+## [a0.7.2] - unreleased
+### Added
+
 ## [a0.7.1] - 2026-11-28
 ### Added
 - An app mode for the coming Android app: Parseh on a phone or a tablet, useful with no computer at all
