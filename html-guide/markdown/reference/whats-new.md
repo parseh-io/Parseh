@@ -26,7 +26,7 @@ guide and rebuilds the readers by itself.
 - A Markdown file chosen on the device stays selected while it is being added.
 - A finished job shows its result and a link on the page when Android notifications are refused.
 - **Review later** reports a shared file’s counts even when Parseh has already picked it up. [From other apps](../books/review-later.md#from-other-apps).
-- **About** shows the Android app’s version. Messages for HEIC pictures and Chinese word division give the steps available on the device.
+- **About** shows the Android app’s version. HEIC and Chinese word help give the steps available on the device. Chinese word proposals use less memory on builds that include part-of-speech tags.
 
 ## a0.7.1 — 28 November 2026
 
