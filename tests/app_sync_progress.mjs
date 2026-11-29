@@ -45,6 +45,8 @@ try {
   await disk(dev.tree + '/pause-' + (2 * MiB));
   await dev.page.getByText(/Resuming where it stopped.*A Book Far Away/).first().waitFor();
   console.log('restarted:', await line(dev.page).innerText());
+  await dev.open('/');
+  await line(dev.page).waitFor();
   await Deno.writeTextFile(dev.tree + '/continue', 'yes');
   const result = await disk(here + 'z-long/source.txt');
   check(result.length === file.length && result.every(b => b === 97), 'The received file is byte-for-byte identical');
@@ -56,6 +58,9 @@ try {
     'The completed book was requested exactly once across both processes');
   await dev.page.waitForFunction(async () => !(await (await fetch('/__work')).json()).busy);
   await dev.page.waitForFunction(() => !document.querySelector('[data-sync-progress]:not([hidden]) progress:not([hidden])'));
+  const summary = dev.page.locator('[data-sync-progress]:visible').filter({hasText: /received|sent/});
+  await summary.waitFor();
+  console.log('hub after completion:', await summary.innerText());
   check(dev.calls.filter(c => c.method === 'idle').length > 0, 'Shell received idle');
   await ctx.close();
 } finally { await dev.close(); }
