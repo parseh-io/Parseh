@@ -27,6 +27,7 @@ import shutil
 import threading
 import time
 
+import workstate
 import synclock
 import synclog
 import syncunits
@@ -323,7 +324,10 @@ def _fetch_one(j):
         if j.get("stopped"):
             return
         try:
-            _pull_blob(pid, sha, final, j)
+            with workstate.working("fetch", pid, phase="receiving", title=_x()._title(uid, {}),
+                                   kind=syncunits.kind_of(uid), partner_name=_say_partner(pid),
+                                   file=inner, done=1, total=1) as work:
+                _pull_blob(pid, sha, final, j, work)
             j["partner"] = pid
             break
         except _Gone:
@@ -343,13 +347,14 @@ class _Gone(Exception):
     pass
 
 
-def _pull_blob(pid, sha, final, j):
+def _pull_blob(pid, sha, final, j, work):
     if os.path.isfile(final) and syncunits.sha256_file(final) == sha:
         return
     X = _x()
     part = final + ".part"
     offset = os.path.getsize(part) if os.path.isfile(part) else 0
     size = None
+    work.update(bytes_done=offset, bytes_total=j.get("size") or 0, resumed=bool(offset))
     with open(part, "ab") as fh:
         while size is None or offset < size:
             if j.get("stopped"):
@@ -371,6 +376,7 @@ def _pull_blob(pid, sha, final, j):
             fh.flush()
             offset += len(data)
             j["have"], j["size"] = offset, size
+            work.update(bytes_done=offset, bytes_total=size)
         os.fsync(fh.fileno())
     if syncunits.sha256_file(part) != sha:
         os.unlink(part)

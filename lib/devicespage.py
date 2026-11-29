@@ -510,7 +510,7 @@ shelf</a>, in the guide &mdash; and sync is not a backup.</p>
               "door_hidden": "" if _door_shut_with_partners() else " hidden"}
     return settingspage.frame("Devices &mdash; %s settings" % settingspage.NAME,
                               '<a href="/settings/">settings</a> &middot; devices', "Devices", GUIDE, main,
-                              style=STYLE, script="<script>%s</script>" % SCRIPT.replace(
+                              style=STYLE, script='<script defer src="/lib/syncprogress.js"></script><script>%s</script>' % SCRIPT.replace(
                                   "__API__", json.dumps(API)).replace("__QUESTION__", json.dumps(QUESTION))
                               .replace("__DIFF__", json.dumps(DIFF)))
 

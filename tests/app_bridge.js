@@ -109,6 +109,8 @@
     notify: function (title, text, link) {
       return call('notify', [String(title || ''), String(text || ''), link == null ? '' : String(link)]);
     },
+    busy: function (work) { return call('busy', [work]); },
+    idle: function () { return call('idle', []); },
     backgroundSync: function () { return call('backgroundSync', []); },
     setBackgroundSync: function (choice) {
       if (CHOICES.indexOf(choice) < 0)
