@@ -2968,7 +2968,7 @@ ADD_PAGE_JS = r'''
     $('src-film').hidden = SRC !== 'film';
     $('filmhow').hidden = SRC !== 'film';
     if (SRC !== 'film') $('how-film').hidden = true;
-    $('youtube-subtitles').hidden = SRC !== 'yt';
+    $('youtube-subtitles').hidden = SRC !== 'yt' || !resetTracks;
     if (resetTracks) resetTracks();
     $('emptynote').hidden = !(SRC === 'film' && BY === 'empty');
     $('step-llm-3').hidden = BY !== 'llm';
