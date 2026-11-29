@@ -159,6 +159,32 @@ def settings():
     return _read()["settings"]
 
 
+@functools.lru_cache(maxsize=1)
+def _app_palette(path, stamp):
+    # The preferences file can include thousands of Review later flags. Its atomic replacement
+    # changes this key, including when sync or a backup supplies the new file.
+    saved = settings().get("parseh_theme")
+    if saved is None:
+        saved = set_settings({"parseh_theme": {"v": "sepia", "at": 0}}, "Initial app palette")["parseh_theme"]
+    if isinstance(saved, dict) and saved.get("v") in ("auto", "light", "dark", "sepia"):
+        try:
+            return saved["v"], float(saved.get("at") or 0)
+        except (ValueError, TypeError):
+            pass
+    return "sepia", 0
+
+
+@_locked
+def app_theme():
+    """The first paint takes the saved theme. The initial sepia predates any explicit choice."""
+    try:
+        st = os.stat(STORE)
+        stamp = (st.st_ino, st.st_size, st.st_mtime_ns)
+    except FileNotFoundError:
+        stamp = None
+    return _app_palette(STORE, stamp)
+
+
 def places():
     return _read()["places"]
 

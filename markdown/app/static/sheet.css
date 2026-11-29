@@ -94,7 +94,7 @@
 /* Sepia is a paper theme, not a palette: it restates only the warm paper
    and ink, and deliberately does NOT set --accent, so the magenta carries
    through onto the cream exactly as it does onto white. */
-body[data-theme="sepia"] {
+html[data-app][data-theme="sepia"], body[data-theme="sepia"] {
   --sheet-bg:#f8f2e2; --ink:#3c3425; --boxbg:#efe7d1; --rulec:#d8cdb2;
   --graytx:#6f6653;
   --chrome-bg:#ece5d4; --chrome-panel:#f8f3e6; --chrome-fg:#3c3425;
@@ -103,7 +103,7 @@ body[data-theme="sepia"] {
 /* Dark: the same hue lifted, not inverted.  The accent becomes a pale
    pink because a 5.5:1 magenta on near-black would be far too dark to
    read, and --accent-fg follows it down to the background colour. */
-body[data-theme="dark"] {
+html[data-app][data-theme="dark"], body[data-theme="dark"] {
   --sheet-bg:#211a1d; --ink:#e6dade; --boxbg:#2a2024; --rulec:#382c31;
   --graytx:#ac9ba1; --accent:#ee8aa3; --accentlt:#d97c93; --accent-fg:#171214;
   --danger:#e79b84; --danger-fg:#171214; --ok:#6fbf8b; --warn:#dda653;
