@@ -172,7 +172,7 @@ export async function startDevice(opts = {}) {
   env.PARSEH_APP_PORT = String(dev.port);
   dev.base = `http://127.0.0.1:${dev.port}`;
   const ready = async () => {
-    const r = await fetch(dev.base + '/', {headers: {Cookie: 'parseh_app_key=' + dev.key}});
+    const r = await fetch(dev.base + '/__ready', {headers: {Cookie: 'parseh_app_key=' + dev.key}});
     await r.body?.cancel();
     return r.ok;
   };

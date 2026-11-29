@@ -1302,11 +1302,11 @@ SHELL_PAGES = ("/", "/?mode=mobile", "/m/books/", "/m/videos/", "/m/kept/", "/m/
 # into the page, they are asked for.  The worker gives them the computer's
 # answer when it comes within the deadline and the phone's last copy when it
 # does not, so the page fills in by itself without knowing any of this.
-SHELL_APIS = ("%(decks)s/api/decks", "%(studio)s/api/docs")
+SHELL_APIS = ("/__hub/counts", "/books/__glossing", "%(decks)s/api/decks", "%(studio)s/api/docs")
 
 # What the app needs whatever is kept and is not in SHARED: its own
 # description, which a phone re-reads, and the icon the hub draws.
-SHELL_EXTRA = ("/manifest.webmanifest", "/lib/icons/parseh-192.png")
+SHELL_EXTRA = ("/lib/shelfcounts.js", "/manifest.webmanifest", "/lib/icons/parseh-192.png")
 
 
 def shell(studio_base="/studio", decks_base="/exercises"):

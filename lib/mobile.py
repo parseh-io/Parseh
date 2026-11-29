@@ -936,10 +936,10 @@ def reader_href(b):
     return "/books/%s/reader/" % b.rel_from_books()
 
 
-def book_card(b):
+def book_card(b, places=None, built=None):
     """One book on the mobile shelf: a link to its reader, or -- a book never
     built -- a card that says so and opens nothing."""
-    st = make_index.stats(b)
+    st = make_index.known_stats(b) if built is None else {"built": built}
     L = b.lang
     attrs = L.html_attrs()
     tags = []
@@ -949,13 +949,8 @@ def book_card(b):
         tags.append('<span class="tag" data-variety="%s">%s</span>'
                     % (esc(variety), esc(L.variety_name_of(variety))))
     if st.get("built"):
-        n = len(st.get("chapters", []))
-        tags.append('<span class="tag">%d chapter%s</span>' % (n, "" if n == 1 else "s"))
-        tags.extend(make_index.gloss_tag(st))      # its glossing, as the computer's card says it (6.19)
-        if b.has_audio:
-            timed, subs = st.get("timed", 0), st.get("subs", 0)
-            tags.append('<span class="tag on">narrated &middot; %d/%d timed</span>'
-                        % (timed, subs))
+        tags.append('<span data-reader-tags="%s" data-narrated="%d"></span>'
+                    % (esc(b.rel_from_books()), b.has_audio))
     else:
         tags.append('<span class="tag no">not built yet</span>')
     title = ('<div class="m-btitle"%s>%s</div>' % (attrs, esc(b.title))) if b.title else ""
@@ -995,7 +990,7 @@ def book_card(b):
     # it is further on, wins over it (READ_ON_JS).
     href = reader_href(b)
     kept = ""
-    rec = _place_for(href)
+    rec = _place_for(href, places)
     if rec:
         kept = ' data-place="%d" data-place-by="%s"' % (int(rec.get("pct") or 0),
                                                         esc(str(rec.get("by") or "")))
@@ -1003,14 +998,14 @@ def book_card(b):
             % (esc(href), esc(L.code), int(st.get("subs", 0) or 0), kept, inner))
 
 
-def _place_for(href):
+def _place_for(href, places=None):
     """What the toolbox knows of where this book was last read, by whichever
     device read it (lib/prefs.py).  The library links a reader by reader/ and
     by reader/index.html: both addresses are asked, as the page's own script
     asks localStorage for both."""
     try:
         import prefs
-        kept = prefs.places()
+        kept = prefs.places() if places is None else places
     except Exception:
         return None
     for path in (href, href + "index.html"):
@@ -1043,6 +1038,7 @@ def lang_head(L, n):
 # computer's, which know nothing of what this browser has read.
 READ_ON_JS = r"""<script>
 (function () {
+ document.addEventListener('parseh:book-counts', mark);
  function mark() {
   var cards = document.querySelectorAll('a.m-book[data-subs]:not(.m-read)');
   for (var i = 0; i < cards.length; i++) {
@@ -1060,6 +1056,7 @@ READ_ON_JS = r"""<script>
     });
     var mine = (at !== null && subs) ? Math.max(1, Math.min(100, Math.round((at + 1) * 100 / subs))) : 0;
     var theirs = +a.getAttribute('data-place') || 0;
+    if (!subs) continue;
     var pct = Math.max(mine, theirs);
     if (!pct) continue;
     var tag = document.createElement('span');
@@ -1535,6 +1532,8 @@ def books_page():
     """/m/books/: every book on the shelf, grouped by language in the
     registry's order under the chip row that filters them, as the library
     groups them."""
+    import prefs
+    places = prefs.places()
     bs = booklib.all_books()
     groups, counts = [], {}
     for L in languages.LANGS.values():
@@ -1543,7 +1542,7 @@ def books_page():
             continue
         counts[L.code] = len(mine)
         groups.append(lang_head(L, len(mine)))
-        groups.extend(book_card(b) for b in mine)
+        groups.extend(book_card(b, places) for b in mine)
     chips = languages.chips_html(counts, cls="parseh-langs m-langs",
                                  selector=".m-book[data-lang], .m-lhead")
     empty = "" if bs else (
@@ -1574,7 +1573,8 @@ def books_page():
 %(readon)s
 </body></html>
 """ % {"app": APP_NAME, "head": app_head(), "bar": bar("Books"), "chips": chips,
-       "groups": "\n".join(groups), "empty": empty, "readon": READ_ON_JS}
+       "groups": "\n".join(groups), "empty": empty,
+       "readon": READ_ON_JS + '<script src="/lib/shelfcounts.js" defer></script>'}
 
 
 if __name__ == "__main__":

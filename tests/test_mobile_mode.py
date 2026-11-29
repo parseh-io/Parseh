@@ -85,11 +85,12 @@ def hub():
     docs = [{'target': 'fa'}, {'target': 'ar'}, {'target': 'hi'}]
     yt = {'channels': 1, 'videos': 2, 'decks': 0, 'cards': 0, 'by_lang': {'it': {'videos': 2, 'channels': 1}}}
     dk = {'decks': 1, 'due': 3, 'by_lang': {'tr': {'decks': 1, 'due': 3}}}
-    with patch.object(serve, 'book_stats', lambda: bks), \
-            patch.object(serve.studio.store, 'list_docs', lambda: docs), \
+    with patch.object(serve, 'hub_books', lambda: bks), \
+            patch.object(serve.studio.store, 'hub_docs', lambda: docs), \
             patch.object(serve.ytpages, 'stats', lambda: yt), \
             patch.object(serve.studio.decks, 'hub_stats', lambda *a, **k: dk):
-        html = serve.hub_page()
+        from hubcounts import filled
+        html = filled(serve.hub_page(), serve.hub_counts())
     p = Layouts()
     p.feed(html)
     return html, p

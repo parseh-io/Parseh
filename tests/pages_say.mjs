@@ -255,6 +255,7 @@ try {
   assert(libFile.includes(`0 of ${n} chunks glossed`), 'the page file itself still says what it was written with: the count came from the server');
   const phone = await newContext({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true});
   const shelf = await open(phone, '/m/books/', 'phone-shelf');
+  await shelf.waitForSelector('[data-reader-tags] [data-glossed]');
   const ptag = await shelf.evaluate(() => [...document.querySelectorAll('.m-tags .tag')].map(t => t.textContent).filter(t => /chunks glossed/.test(t)));
   assert(ptag.includes(`1 of ${n} chunks glossed`), 'the phone\'s shelf says it too: ' + JSON.stringify(ptag));
 

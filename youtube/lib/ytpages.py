@@ -25,6 +25,8 @@ import datetime
 import hashlib
 import html
 import json
+import copy
+from functools import lru_cache
 import os
 import re
 import shutil
@@ -120,7 +122,27 @@ def video_dirs():
                 yield name, sub, p
 
 
+def _stamp(path):
+    try:
+        st = os.stat(path)
+        return (st.st_size, st.st_mtime_ns)
+    except OSError:
+        return None
+
+
 def _load_video(folder, name, path):
+    # A shelf needs the small totals, never the full captions a second time.
+    meta = _video_counts(folder, name, path, _stamp(os.path.join(path, "video.json")),
+                         _stamp(os.path.join(path, "annotations.json")), id(languages.LANGS))
+    if meta is None:
+        return None
+    meta = copy.deepcopy(meta)
+    meta["_kind"] = bundle.film_kind(path, meta)  # an older film can gain or lose the media itself
+    return meta
+
+
+@lru_cache(maxsize=2048)
+def _video_counts(folder, name, path, meta_stamp, captions_stamp, registry):
     """The meta of one directory, with the fields the pages need computed:
     "_dir" (what the player fetches: "<folder>/<id>"), "_lang" (the
     registry code), "_gloss" (the code its meanings are written in), the
@@ -168,9 +190,8 @@ def _load_video(folder, name, path):
     # hands back how many chunks are still blank and how many were ever
     # asked for a gloss (a plain caption's, a chunk marked plain and a run of
     # the video's own English are legitimately blank and are not counted).
-    meta["_blank"], meta["_glossable"] = CA.gloss_state(path)
+    meta["_blank"], meta["_glossable"] = CA.gloss_count(segs, CA.video_language(path, meta, ann))
     # "audio" for a sound with no picture, which the shelf's card says
-    meta["_kind"] = bundle.film_kind(path, meta)
     return meta
 
 

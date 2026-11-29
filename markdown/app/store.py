@@ -20,6 +20,7 @@ through every folder).
 import bisect
 import hashlib
 import io
+from functools import lru_cache
 import json
 import math
 import os
@@ -3164,6 +3165,23 @@ def _decorate(meta):
     if v:
         m["variety_name"] = v.get("name") or v["key"]
     return m
+
+
+@lru_cache(maxsize=2048)
+def _doc_language(directory, stamp):
+    return _read_meta(directory).get("target", languages.DEFAULT)
+
+
+def hub_docs():
+    """The hub needs only the target language, including for legacy documents."""
+    out = []
+    for d in _doc_dirs():
+        try:
+            st = (d / "meta.json").stat()
+            out.append({"target": _doc_language(d, (st.st_mtime_ns, st.st_size))})
+        except (OSError, ValueError, StoreError, IndexError):
+            continue
+    return out
 
 
 def list_docs(q="", tags=None, exclude_tags=None, intext=False, sort="updated"):

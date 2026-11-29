@@ -139,7 +139,7 @@ def shelf(unbuilt=("mini-it",), found=None):
     with patch.object(books, 'BOOKS_DIR', str(FIXTURES)), \
             patch.object(mobile.booklib, 'all_books',
                          found if found is not None else (lambda: whole(str(FIXTURES)))), \
-            patch.object(mobile.make_index, 'stats', stats):
+            patch.object(mobile.make_index, 'known_stats', stats):
         return mobile.books_page()
 
 

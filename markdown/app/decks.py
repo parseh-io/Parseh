@@ -25,6 +25,7 @@ without its scheduling.
 """
 import hashlib
 import io
+from functools import lru_cache
 import json
 import os
 import re
@@ -858,13 +859,40 @@ def _buried(items, scheds, now, cfg):
     return srs.buried_today(groups, {i: s["history"] for i, s in scheds.items()}, now, cfg)
 
 
-def _deck_summary(d, meta, now):
+def _schedule_stamp(directory):
+    # Atomic app writes and edits made directly on disk both invalidate a deck.
+    stamp = []
+    for sub in ("items", "schedule"):
+        try:
+            with os.scandir(directory / sub) as entries:
+                for entry in entries:
+                    if entry.name.endswith(".json") and not entry.name.startswith("."):
+                        st = entry.stat()
+                        stamp.append((sub, entry.name, st.st_size, st.st_mtime_ns))
+        except FileNotFoundError:
+            pass
+    return tuple(sorted(stamp))
+
+
+def _study_inputs(d):
+    return [(item, _read_schedule(d, item["id"])) for item in _load_items(d)]
+
+
+@lru_cache(maxsize=256)
+def _hub_inputs(d, stamp):
+    # The scheduling algorithm needs the id, creation time and linked pair.
+    # Large exercise Markdown and footnotes stay out of this cache.
+    return [({k: item[k] for k in ("id", "created", "link") if k in item}, sched)
+            for item, sched in _study_inputs(d)]
+
+
+def _deck_summary(d, meta, now, hub=False):
     L = _deck_language(d)
     cfg = _settings(meta)
     counts = {"total": 0, "new": 0, "learning": 0, "review": 0}
     entries, histories, items, scheds = [], [], [], {}
-    for item in _load_items(d):
-        sched = _read_schedule(d, item["id"])
+    pairs = _hub_inputs(d, _schedule_stamp(d)) if hub else _study_inputs(d)
+    for item, sched in pairs:
         name = _state_name(sched["state"])
         counts["total"] += 1
         counts["learning" if name == "relearning" else name] += 1
@@ -879,7 +907,7 @@ def _deck_summary(d, meta, now):
            "created": meta.get("created", ""), "updated": meta.get("updated", ""),
            "settings": cfg, "counts": counts, "study": q["counts"],
            "next_due": q["next_due"], **_variety_view(L, meta)}
-    bad = _unreadable_items(d)
+    bad = [] if hub else _unreadable_items(d)
     if bad:                 # only when there is one: the answer is otherwise as it was
         out["unreadable"] = bad
     return out
@@ -907,7 +935,7 @@ def _variety_of(L, variety):
     return v
 
 
-def list_decks(lang=None, now=None, damaged=None, stray=None):
+def list_decks(lang=None, now=None, damaged=None, stray=None, hub=False):
     """Every deck (of one language, when given), by name.  Reads only: DIR
     is never created, dot directories (.trash, an import being staged) and
     directories without a readable deck.json are skipped.
@@ -947,7 +975,7 @@ def list_decks(lang=None, now=None, damaged=None, stray=None):
                     stray.append(_stray(L, name, d))
                 continue
             try:                # one broken deck must not blind the rest
-                out.append(_deck_summary(d, meta, now))
+                out.append(_deck_summary(d, meta, now, hub=hub))
             # ArithmeticError: a time or a number at the edge of what datetime
             # and float can hold (OverflowError)
             except (OSError, ValueError, TypeError, ArithmeticError) as e:
@@ -2374,7 +2402,7 @@ def forget_refused(folder, slug):
 def hub_stats(now=None):
     """Counts for the hub's door; never creates DIR."""
     out = {"decks": 0, "due": 0, "by_lang": {}}
-    for deck in list_decks(now=now):
+    for deck in list_decks(now=now, hub=True):
         due = deck["study"]["new"] + deck["study"]["learning"] + deck["study"]["review"]
         row = out["by_lang"].setdefault(deck["lang"], {"decks": 0, "due": 0})
         row["decks"] += 1

@@ -838,3 +838,12 @@ body.chunkflow.nogloss .pass.p2>.fvoc{display:none}
 #chpen.flowtight,.later-flag.flowtight{padding-top:var(--flowpad,1px);padding-bottom:var(--flowpad,1px)}
 /* a block met while the layout is off (another tab has just turned it off) */
 body:not(.chunkflow) .pass.p2>.fvoc{display:none}
+
+/* The count tags occupy one line when their figures arrive. Reserve that line
+   and the language bar while the shell opens, including on an empty shelf. */
+.hub .tags:has(template[data-hub-count]:not([data-filled])){min-height:1.6em}
+.hub template[data-hub-count="row"]:not([data-filled]),.hub template[data-hub-count="mrow"]:not([data-filled]){display:block;height:30px;margin:0 0 22px}
+.hub .brand+template[data-hub-count="row"]:not([data-filled]){margin:-16px 0 30px}
+.hub-mobile .m-tags:has(template[data-hub-count]:not([data-filled])){min-height:22px}
+
+.awaiting-glosses a.book [data-glossed]{visibility:hidden}

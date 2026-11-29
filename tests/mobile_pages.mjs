@@ -454,6 +454,7 @@ async function partShelf() {
       const en = MADE.readers.en;
       await page.evaluate(p => localStorage.setItem('bk_pos:' + p + 'index.html', JSON.stringify({i: 2})), en);
       await page.reload();
+      await page.locator('a.m-book[data-lang=en] .m-readon').waitFor({state: 'attached'});
       const card = await page.evaluate(p => {
         const a = [...document.querySelectorAll('a.m-book')].find(x => x.getAttribute('data-lang') === 'en');
         const t = a.querySelector('.m-readon');

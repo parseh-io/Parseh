@@ -526,7 +526,10 @@ class Served(unittest.TestCase):
             status, html = self.ask("GET", "/", ctype=None)
             self.assertEqual(status, 200)
             self.assertFalse((self.box / "three.parseh-later.json").exists())
-            self.assertIn("7 chunks", html, "the hub's door counts what was just taken")
+            self.assertIn('data-hub-count="nlater"', html)
+            status, got = self.ask("GET", "/__hub/counts", ctype=None)
+            self.assertEqual(status, 200)
+            self.assertIn("7 chunks", got["nlater"], "the hub's door counts what was just taken")
 
 
 # ------------------------------------------------------------------ sync
