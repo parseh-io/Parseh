@@ -3733,8 +3733,12 @@ and drive both pages, including the five device forms, Persian and Japanese, and
 they arrive. A reader’s summary is reused until the file changes. The background scan gives the first
 page time to load. Requesting a sync starts the scan immediately. It yields between batches. The app hub and **Your computers**
 show what sync is doing, the shelf title, item count, file bytes and resumption. The same progress
-is visible in the computer’s **Settings → Devices**. A first app install draws its pages in
-sepia and records the choice for sync. **Colours** still offers *Follow the system*.
+is visible in the computer’s **Settings → Devices**. On a fresh app install, the first
+HTML response supplies sepia. An existing choice supplies its own colour on that first frame.
+The page’s preferences request records the default for sync. The server also records it after
+startup for a visit with JavaScript disabled. Both check the saved choice under the
+preferences lock, so a preference changed or received in the meantime wins. **Colours**
+still offers *Follow the system*.
 
 The startup benchmark seeds 50 books with built readers, 50 videos, 50 documents and 50 decks.
 It drives the real computer pages and the launcher on the same host. The hub gets its counts from
@@ -3747,15 +3751,34 @@ across launches.
 
 | Surface | Start to first doors | Hub | Books | Videos |
 |---|---:|---:|---:|---:|
-| Computer | 445 → 281 ms | 65 → 2 ms | 2 → 1 ms | 32 → 28 ms |
-| Launcher device | 3,829 → 2,039 ms | 72 → 27 ms | 68 → 27 ms | 31 → 31 ms |
+| Computer | 442 → 277 ms | 65 → 1 ms | 1 → 20 ms | 30 → 26 ms |
+| Launcher device | 2,098 → 1,110 ms | 72 → 23 ms | 68 → 31 ms | 34 → 31 ms |
 
-Each pair gives the baseline and final integration medians from `tests/startup_bench.mjs`.
-The two versions alternated on the same Linux host. Five cold launches per version measured the
-time from starting a process to seeing its doors. Fifteen visits per surface measured time to first
-byte. Device launch times ranged from 1,433 to 23,166 ms before and 1,507 to 2,813 ms after.
-The first door on the hub and the first book on the shelf each moved zero pixels as the counts
-arrived, on both the computer and the launcher.
+Each pair gives the opening revision and the final integration. The versions alternated under
+one test lock on the same Linux host. Five freshly seeded launches per version measured process
+start to the first visible door. Fifteen visits per page measured document time to first byte,
+including the first visit. The first device hub request alone fell from a median 65 to 3 ms.
+Device launches ranged from 1,836 to 2,751 ms before and 1,095 to 4,777 ms after. The median
+time to the launcher’s ready browser context, including the server’s startup and the launcher’s
+readiness poll, was 1,873 → 971 ms. In the slowest final launch, 4,584 ms elapsed before the
+first browser navigation.
+
+The three consecutive device hub visits had medians of 3, 151 and 24 ms. Four immediate
+revisits took 151–861 ms during the fresh install. The computer’s books page took a median
+20 ms on the first visit after the hub, 1 ms on the next and 23 ms on the third.
+The first hub door and the first book kept their exact position
+and height while the counts arrived on both the computer and the launcher. The device measurements
+come from the real pages in the Linux host’s launcher.
+
+Two earlier five-launch cohorts show how much the host’s storage affected startup. Before
+the cache moved out of book folders, the device median was 3,829 → 2,039 ms, with ranges of
+1,433–23,166 and 1,507–2,813 ms. With the external cache and the original first-page reminder
+and preference writes, it was 2,327 → 3,170 ms, with ranges of 1,923–7,812 and 1,677–3,537 ms.
+In that second cohort, the first device hub request took a median 575 ms. A traced request
+spent 583 ms waiting for sync’s new TLS identity. A second trace found a 429 ms SQLite schema
+wait and a 178 ms write of the initial palette. The hub now reads the committed change log,
+shows a known backup warning immediately and refreshes it when the inventory finishes.
+The first HTML response can use the saved palette without writing preferences.
 
 The original step-by-step measurements used one cold launch per stage and three visits per surface.
 The entries give milliseconds in the order **start / hub / books / videos**.
