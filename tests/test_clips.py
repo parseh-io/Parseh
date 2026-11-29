@@ -621,9 +621,14 @@ class HubRoutes(unittest.TestCase):
                 self.assertEqual('<a href="%s">Where</a>' % link in row, linked, row)
                 clips.delete(rec["name"])
         self.assertIn('id="empty-tray"', page)
-        hub = self.http("GET", "/")[2].decode("utf-8")
-        door = re.search(r'<a class="door wide" href="/clips/">.*?</a>', hub, re.S).group(0)
-        self.assertIn('<span class="tag on">2 clips</span>', door)
+        def tray_door():
+            hub = self.http("GET", "/")[2].decode("utf-8")
+            door = re.search(r'<a class="door wide" href="/clips/">.*?</a>', hub, re.S).group(0)
+            slot = '<template data-hub-count="nclips"></template>'
+            self.assertIn(slot, door)
+            return door.replace(slot, self.json_of("GET", "/__hub/counts")["nclips"])
+
+        self.assertIn('<span class="tag on">2 clips</span>', tray_door())
 
         self.assertEqual(self.http("GET", "/clips/api/empty")[0], 405)
         self.assertEqual(self.http("POST", "/clips/")[0], 405)
@@ -632,8 +637,7 @@ class HubRoutes(unittest.TestCase):
         self.assertEqual(self.json_of("POST", "/clips/api/empty"), {"ok": True, "deleted": 0})
         page = self.http("GET", "/clips/")[2].decode("utf-8")
         self.assertNotIn('class="crow"', page)
-        door = re.search(r'<a class="door wide" href="/clips/">.*?</a>', self.http("GET", "/")[2].decode("utf-8"), re.S).group(0)
-        self.assertIn('<span class="tag">the tray is empty</span>', door)
+        self.assertIn('<span class="tag">the tray is empty</span>', tray_door())
 
     def test_preview_renders_a_card_with_the_tray_as_its_assets(self):
         img = clips.save_image(PNG_1PX, "cat", {})
