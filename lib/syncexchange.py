@@ -853,6 +853,9 @@ def op_apply(partner, payload, body):
 
 def op_end(partner, payload, body):
     """The caller finished reading our shelf. A caller lost mid-transfer expires on its own."""
+    received = payload.get("received")
+    if isinstance(received, int) and received >= 0:
+        workstate.result(partner, "%d sent" % received)
     workstate.remote_end(partner, "sending")
     return {"ok": True}, None
 
@@ -1494,7 +1497,7 @@ def _run(partner, p, only, why, lock):
             p.run(only=only)
             if p.sent_progress:
                 with contextlib.suppress(Failed):
-                    _call(partner, "sync.end", {}, timeout=3)
+                    _call(partner, "sync.end", {"received": len(p.out["taken"])}, timeout=3)
         except Failed as e:
             p.out["error"] = str(e)
     finally:
