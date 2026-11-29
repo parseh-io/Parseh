@@ -22,15 +22,18 @@ needs and a computer never asked for:
 
 The room each kind takes (`holds`) is the place 4A fills with the choices of what comes from a partner.
 """
+import contextlib
 import html
 import json
 import os
 import shutil
+import sqlite3
 import sys
 import threading
 import time
 import uuid
 import zipfile
+from pathlib import Path
 
 LIB = os.path.dirname(os.path.realpath(__file__))
 ROOT = os.path.dirname(LIB)
@@ -152,11 +155,23 @@ def _made_since():
     try:
         import synclog
         import syncid
-        me = syncid.install_id()
-        with synclog._LOCK:
-            cur = synclog._db().execute(
-                "SELECT unit, MAX(at) FROM changes WHERE install=? AND op != 'delete' GROUP BY unit", (me,))
-            got = cur.fetchall()
+        # The hub reads committed history while the initial inventory and TLS
+        # key may still be starting. Never create an empty log for a reminder.
+        path = Path(synclog.home(), synclog.DB_NAME)
+        if not path.is_file():
+            return {}
+        initial = synclog.initial_inventory()
+        # A newly created database can already exist on disk while SQLite
+        # still holds its schema lock. The pending reminder refreshes later.
+        wait = 0 if initial is not None and not initial.done() else 5
+        db = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=wait)
+        with contextlib.closing(db):
+            if db.execute("SELECT 1 FROM changes LIMIT 1").fetchone() is None:
+                return {}
+            me = syncid.install_id()
+            got = db.execute(
+                "SELECT unit, MAX(at) FROM changes WHERE install=? AND op != 'delete' GROUP BY unit",
+                (me,)).fetchall()
     except Exception:                                   # noqa: BLE001 -- no log: nothing to remind of
         return {}
     out = {}
