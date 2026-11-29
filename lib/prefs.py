@@ -40,6 +40,7 @@ The file is this machine's, and no book's: it is not in `lib/bundle.py`'s
 allowlist, so a book downloaded and handed on carries the edition, not
 somebody's progress through it.
 """
+import contextlib
 import functools
 import json
 import os
@@ -116,15 +117,16 @@ def _locked(fn):
 
 
 def _read():
-    # under the lock so that a read never has the file open while a write
-    # moves a new one over it (a platform that will not replace an open file
-    # would refuse the write)
     with LOCK:
-        try:
-            with open(STORE, "r", encoding="utf-8") as fh:
-                doc = json.load(fh)
-        except (OSError, ValueError):
-            return {"settings": {}, "places": {}}
+        return _read_file(STORE)
+
+
+def _read_file(path):
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            doc = json.load(fh)
+    except (OSError, ValueError):
+        return {"settings": {}, "places": {}}
     if not isinstance(doc, dict):
         return {"settings": {}, "places": {}}
     for k in ("settings", "places"):
@@ -168,7 +170,13 @@ def settings():
 def _app_palette(path, stamp):
     # The preferences file can include thousands of Review later flags. Its atomic replacement
     # changes this key, including when sync or a backup supplies the new file.
-    saved = settings().get("parseh_theme")
+    if stamp is None:
+        return "sepia", 0
+    # POSIX readers retain the complete file they opened across an atomic
+    # rename. An HTML header need not wait through either side's fsync.
+    # On platforms that cannot replace an open file, protect the short read.
+    with contextlib.nullcontext() if os.name == "posix" else LOCK:
+        saved = _read_file(path)["settings"].get("parseh_theme")
     if isinstance(saved, dict) and saved.get("v") in ("auto", "light", "dark", "sepia"):
         try:
             return saved["v"], float(saved.get("at") or 0)
@@ -177,15 +185,15 @@ def _app_palette(path, stamp):
     return "sepia", 0
 
 
-@_locked
 def app_theme():
     """The first paint takes the saved theme. The initial sepia predates any explicit choice."""
+    path = STORE
     try:
-        st = os.stat(STORE)
-        stamp = (st.st_ino, st.st_size, st.st_mtime_ns)
+        st = os.stat(path)
+        stamp = (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
     except FileNotFoundError:
         stamp = None
-    return _app_palette(STORE, stamp)
+    return _app_palette(path, stamp)
 
 
 def places():
