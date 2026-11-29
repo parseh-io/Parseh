@@ -92,7 +92,7 @@ async function news(kind, path) {
   await dev.resume();
   await p.locator('.dk-notice').waitFor({timeout: 3000}).catch(() => {});
   const shown = await p.locator('.dk-notice').allInnerTexts();
-  const href = await p.locator('.dk-notice a').evaluateAll(es => es.map(e => e.getAttribute('href')));
+  const href = await p.locator('.dk-notice a').evaluateAll(es => es.map(e => e.origin === location.origin && e.pathname + e.search + e.hash));
   await ack;
   await p.unroute('**/__jobs/news/seen');
   const unread = await p.evaluate(async () => (await (await fetch('/__jobs/news')).json()).news);
