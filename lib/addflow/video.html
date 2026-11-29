@@ -195,7 +195,7 @@
   }
   function drawJob() {
     var st = $('#s-tr'), place = $('#job-place'), btn = $('#job'), field = $('.af-bigfield', st);
-    $('#youtube-subtitles').hidden = F.state.src !== 'youtube' || !!F.data.job;
+    $('#youtube-subtitles').hidden = !window.ParsehSubtitleTracks || F.state.src !== 'youtube' || !!F.data.job;
     if (resetTracks) resetTracks();
     if (F.data.job) return;                                  // the card of the job running stands in their place
     $('#tr-advice').hidden = F.state.src !== 'youtube';
@@ -289,13 +289,13 @@
       filmReady().then(function () { $('#job-took').hidden = true; go(); }, function (e) { $('#job-took').textContent = e.message; });
     } else go();
   }
-  var resetTracks = ParsehSubtitleTracks({
+  var resetTracks = window.ParsehSubtitleTracks ? ParsehSubtitleTracks({
     field: $('#v-tr'), url: function () { return F.state.src === 'youtube' ? $('#v-url').value : ''; }, lang: function () { return $('#v-lang').value; },
     use: function (t) {
       F.data.jobWords = t.words; $('#v-tr').value = t.text;
       $('#v-tr').dispatchEvent(new Event('input', {bubbles: true})); F.save();
     }
-  });
+  }) : function () {};
   $('#v-url').addEventListener('input', resetTracks);
   $('#v-lang').addEventListener('change', resetTracks);
   $('#job').addEventListener('click', function () {
