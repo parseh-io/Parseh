@@ -105,7 +105,7 @@ _CONN = {"path": None, "conn": None}
 _STAGING_GUARD = threading.Lock()
 _STAGING_USERS = weakref.WeakKeyDictionary()
 _BLOB_LOCKS = weakref.WeakValueDictionary()
-_APPLY_LOCK = threading.RLock()             # one durable applying.json per install
+_APPLY_LOCK = threading.Lock()             # one durable applying.json per install
 
 
 # ------------------------------------------------------------------ the seam for lane C
@@ -783,8 +783,16 @@ def op_need(partner, payload, body):
                 try:
                     os.link(cached, uploaded)
                     continue
-                except OSError:
-                    pass                       # already swept or no hard links: ask for the file
+                except FileExistsError:
+                    continue
+                except FileNotFoundError:
+                    pass                       # swept before we could keep it
+                except OSError:                # no hard links on this filesystem
+                    try:
+                        _place(cached, uploaded)
+                        continue
+                    except OSError:
+                        pass                   # ask the sender if we could not keep a copy
             part = os.path.join(d, sha + ".part")
             out.append({"sha": sha, "have": os.path.getsize(part) if os.path.isfile(part) else 0})
     return {"ok": True, "blobs": out}, None
@@ -1431,9 +1439,10 @@ def _writing_unit(uid):
     # Downloads proceed independently. Only final placement shares one
     # journal, acquired before the editor's unit lock, just as in recovery.
     with _APPLY_LOCK:
-        if os.path.isfile(_journal()):
-            recover()
-            if os.path.isfile(_journal()):
+        journal = _journal()
+        if os.path.isfile(journal):
+            _recover_journal(journal)
+            if os.path.isfile(journal):
                 raise Failed("the previous interrupted sync write is waiting to finish")
         with synclock.sync_write(uid):
             yield
@@ -1563,6 +1572,8 @@ def _run(partner, p, only, why, lock):
                 _db().execute("INSERT OR REPLACE INTO runs VALUES (?,?)",
                               (partner, json.dumps(p.out, ensure_ascii=False)))
         finally:
+            with _STAGING_GUARD:
+                _STAGING_USERS.pop(p, None)
             lock.release()
     return p.out
 
