@@ -276,6 +276,7 @@ export async function startDevice(opts = {}) {
         dev.sync = args[0];
         await saveState();
         return dev.sync;
+      case 'busy': case 'idle': return true;
       case 'notify':
         dev.notices.push({at: Date.now(), title: args[0], text: args[1], link: args[2]});
         return {shown: true};

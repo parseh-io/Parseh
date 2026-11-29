@@ -68,6 +68,7 @@ if LIB not in sys.path:
     sys.path.insert(0, LIB)
 
 import syncid      # noqa: E402
+import workstate
 import synclog     # noqa: E402
 import syncunits   # noqa: E402
 
@@ -132,7 +133,28 @@ def _doc():
                 r.update(state="cancelled", reason="Parseh was restarted, so the recording is gone",
                          say="cancelled")
         _DOCS[p] = doc
+        for rec in doc["asked"].values():
+            _job_work(rec)
     return _DOCS[p]
+
+
+_WORK = {}
+
+
+def _job_work(rec):
+    key = (_path(), rec["id"])
+    old = _WORK.get(key)
+    if rec.get("state") != "taken" or rec.get("waits") == "person":
+        if old:
+            _WORK.pop(key).close()
+        return
+    progress = rec.get("progress") or [0, 0]
+    fields = dict(phase="job", title=rec.get("title") or "Sent job", kind=rec["kind"],
+                  partner_name=rec.get("taken_by_name"), done=progress[0] or 0, total=progress[1] or 0)
+    if old:
+        old.update(**fields)
+    else:
+        _WORK[key] = workstate.Work("job", rec.get("taken_by"), **fields)
 
 
 def _save():
@@ -1132,6 +1154,7 @@ def cancel(job_id):
                     if p and p not in rec["drops"]:
                         rec["drops"].append(p)
                 rec.update(state="cancelled", reason="cancelled here", say="cancelled", at=time.time())
+                _job_work(rec)
                 _save()
             wake()
             return {"ok": True}
@@ -1326,7 +1349,7 @@ _PUTLOCK = threading.Lock()
 PUT_CUT = None          # a test's seam: fn(inner, offset) may raise, as a link cut mid-send does
 
 
-def _put_inputs(rec, pid, need):
+def _put_inputs(rec, pid, need, work):
     """The asker's side (a device that only calls): the job's files put to
     `pid` in pieces, from where its copy there stopped."""
     files = rec.get("inputs") or {}
@@ -1343,6 +1366,7 @@ def _put_inputs(rec, pid, need):
         off = max(0, int(n.get("have") or 0))
         with open(f["path"], "rb") as fh:
             while True:
+                work.update(bytes_done=off, bytes_total=f["size"])
                 if PUT_CUT is not None:
                     PUT_CUT(n["inner"], off)
                 fh.seek(off)
@@ -1578,6 +1602,7 @@ def step():
 def _set(rec, **kw):
     with _LOCK:
         rec.update(kw)
+        _job_work(rec)
         _save()
 
 
@@ -1643,7 +1668,9 @@ def _place(rec):
                 with _LOCK:
                     rec["say"] = "sending the job's files to %s…" % names.get(pid, pid)
                     rec["stage"] = "sending"
-                _put_inputs(rec, pid, ans["need"])
+                with workstate.working("job", pid, phase="sending", partner_name=names.get(pid, pid),
+                                       title=rec["title"], kind=rec["kind"]) as work:
+                    _put_inputs(rec, pid, ans["need"], work)
                 ans, _ = _call(pid, "jobs.offer", {"job": offer})
         except _LacksInput as e:
             _set(rec, asked_of=None, note=str(e))     # another partner may have it; said in words
@@ -1680,6 +1707,7 @@ def _give_back(rec, why):
             rec["drops"].append(pid)
         rec.update(state="waiting", taken_by=None, taken_by_name=None, heard=None, note=why,
                    say="waiting for a computer: " + why, at=time.time())
+        _job_work(rec)
         _save()
 
 
@@ -1702,6 +1730,7 @@ def _follow(rec):
             rec["say"] = "on %s" % name + (": " + ans["say"] if ans.get("say") else "")
             for k in ("stage", "progress", "waits"):
                 rec[k] = ans.get(k)
+            _job_work(rec)
         return
     if st in ("unknown", "cancelled"):
         return _give_back(rec, "%s no longer had the job" % name)
@@ -1859,6 +1888,9 @@ def stop(timeout=10):
 def forget():
     """Drop what is held in memory (a test that moves the stores)."""
     with _LOCK:
+        for work in _WORK.values():
+            work.close()
+        _WORK.clear()
         _DOCS.clear()
         _CAPS.clear()
         _HERE.clear()

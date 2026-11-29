@@ -624,7 +624,7 @@ STATIC_FILES = {"/lib/lmlikelihoodsettings.js", "/youtube/lib/asrreview.js", "/y
                 # and the way a film or a sound is SENT when it is not named by a path
                 "/youtube/lib/subtitletracks.js", "/youtube/lib/addfilm.js", "/youtube/lib/addfilm.css"}
 # what a device holds (a0.7.1, 4A: lib/appholds.py's page side; appbridge.js loads it in the app mode only)
-STATIC_FILES |= {"/lib/appholds.js", "/lib/appholds.css"}
+STATIC_FILES |= {"/lib/appholds.js", "/lib/appholds.css", "/lib/syncprogress.js"}
 BODY_METHODS = ("POST", "PUT", "PATCH", "DELETE")
 MAX_BODY = 32 * 1024 * 1024             # a JSON body: an edit, a chunk, an answer
 
@@ -4016,6 +4016,11 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_html(laterpage.page())
         if path == "/settings" or path.startswith("/settings/"):
             return self._settings(method, path)
+        if path == "/__work" and appmode.on():
+            if method != "GET":
+                return self._method_not_allowed()
+            import workstate
+            return self.send_json(workstate.snapshot((self.query.get("after") or [None])[0]))
         if path.startswith("/__jobs/"):
             # A JOB LENT TO A PAIRED COMPUTER (lib/syncjobs.py, a0.7.0 lane D), followed by
             # the page that asked (lib/jobs.js): "waiting for a computer", "on <partner>", "done";
@@ -8702,6 +8707,9 @@ class Handler(SimpleHTTPRequestHandler):
         import syncid
         what = DEVICES_ROUTES[path]
         body = self._json_body()
+        if what == "state" and body.get("progress"):
+            import workstate
+            return self.send_json(workstate.snapshot(body.get("after")))
         before = network.bind_host()
         try:
             if what == "state":
@@ -8713,6 +8721,8 @@ class Handler(SimpleHTTPRequestHandler):
                                             "copied": syncid.copied(), "device": syncid.device()},
                        "partners": syncpeer.partners(), "pairing": c["left"], "ops": syncroutes.ops(),
                        "door": syncpeer.door_open()}
+                import workstate
+                out["progress"] = workstate.snapshot()
             elif what == "pair-start":
                 out = dict(syncpeer.offer(), ok=True)
                 import qrsvg                                  # the page draws the payload as a QR code (lane E)

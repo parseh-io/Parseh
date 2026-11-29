@@ -379,7 +379,7 @@ def take(pull, theirs, holds, only=None):
     """After a pull: the partner's builds that match this computer's sources,
     taken -> ["<uid> <part>", …].  `pull` stages files (syncexchange.Pull)."""
     taken = []
-    for uid in sorted(theirs or {}):
+    for index, uid in enumerate(sorted(theirs or {}), 1):
         parts = theirs[uid]
         if not isinstance(parts, dict) or syncunits.kind_of(uid) not in PARTS:
             continue
@@ -407,6 +407,8 @@ def take(pull, theirs, holds, only=None):
             if not files or not all(isinstance(s, str) and _inner_ok(u, part, i) for i, s in files.items()):
                 continue
             try:
+                if getattr(pull, "work", None):
+                    syncexchange._item(pull.work, "building", uid, index, len(theirs), pull.rows)
                 staged = pull.stage(files)
             except Exception as e:                      # noqa: BLE001 -- next time
                 pull.out.setdefault("failed", {})["%s %s" % (uid, part)] = str(e)

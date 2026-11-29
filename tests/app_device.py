@@ -193,6 +193,29 @@ def serve_device(tmp, port):
         dev = os.environ.get("PARSEH_APP_DEVICE")
         if dev:
             syncid.MACHINE = lambda: (dev, "android")
+    if os.environ.get("TEST_SYNC_PAUSE"):
+        # Pause before a new request, after the previous bytes have been committed. The trace is of
+        # real network requests. Marker files let the launcher kill and restart between two chunks.
+        import time
+        import syncexchange
+        real_call = syncexchange._call
+
+        def traced(partner, op, payload, **kw):
+            offset = payload.get("offset", 0)
+            if op == "sync.blob" and offset in (1 << 20, 2 << 20):
+                stop = tmp / ("pause-%d" % offset)
+                if not stop.exists():
+                    stop.touch()
+                    for _ in range(1200):
+                        if (tmp / "continue").exists():
+                            break
+                        time.sleep(.1)
+            if op in ("sync.blob", "sync.unit"):
+                with (tmp / "requests.jsonl").open("a", encoding="utf-8") as trace:
+                    print(json.dumps([op, payload]), file=trace)
+            return real_call(partner, op, payload, **kw)
+
+        syncexchange._call = traced
     real_main = serve.main
 
     def main():

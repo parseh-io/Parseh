@@ -79,6 +79,7 @@ import time
 LIB = os.path.dirname(os.path.abspath(__file__))
 if LIB not in sys.path:
     sys.path.insert(0, LIB)
+import workstate
 import storeguard                                              # noqa: E402
 import synckeep                                                # noqa: E402
 import synclock                                                # noqa: E402
@@ -548,6 +549,29 @@ def about(uid, row=None, rows=None):
     return out
 
 
+def _title(uid, rows):
+    owner = owner_of(uid)
+    about_row = (rows.get(owner) or {}).get("about") or {}
+    if about_row.get("title"):
+        return about_row["title"]
+    # On a send we own the source. Read just the small shelf metadata file.
+    kind, _, tail = owner.partition(":")
+    meta = {"book": "book.json", "video": "video.json", "doc": "meta.json", "deck": "deck.json"}.get(kind)
+    if meta:
+        try:
+            with open(os.path.join(syncunits.locate(owner).where, meta), encoding="utf-8") as fh:
+                record = json.load(fh)
+            return record.get("title") or record.get("name") or tail.rsplit("/", 1)[-1]
+        except (OSError, ValueError, AttributeError, KeyError):
+            pass
+    return tail.rsplit("/", 1)[-1] or kind
+
+
+def _item(work, phase, owner, index, count, rows):
+    work.update(phase=phase, kind=syncunits.kind_of(owner), title=_title(owner, rows), done=index,
+                total=count, bytes_done=0, bytes_total=0)
+
+
 def _filehashes(files):
     out = {}
     for inner, p in files.items():
@@ -665,6 +689,7 @@ def op_blob(partner, payload, body):
         size = os.fstat(fh.fileno()).st_size
         fh.seek(offset)
         data = fh.read(length)
+    workstate.remote_chunk(partner, "sending", payload.get("item"), offset + len(data), size)
     return {"ok": True, "size": size, "chunk": hashlib.sha256(data).hexdigest()}, data
 
 
@@ -781,6 +806,7 @@ def op_put(partner, payload, body):
             fh.flush()
             os.fsync(fh.fileno())
         have += len(data)
+        workstate.remote_chunk(partner, "receiving", payload.get("item"), have, size)
         if have < size:
             return {"ok": True, "have": have, "done": False}, None
         if syncunits.sha256_file(part) != sha:
@@ -913,6 +939,8 @@ class Pull:
         (answer, bytes) standing for it -- _Upload, the send direction."""
         self.partner = partner
         self.transport = transport
+        self.work = None
+        self.rows = {}
         self.infos = {}
         self.staged = {}
         self.out = {"partner": partner, "taken": [], "adopted": [], "held": [], "waiting": [],
@@ -971,9 +999,14 @@ class Pull:
         part = final + ".part"
         offset = os.path.getsize(part) if os.path.isfile(part) else 0
         size = None
+        if offset and self.work:
+            self.work.update(resumed=True, bytes_done=offset)
         with open(part, "ab") as fh:
             while size is None or offset < size:
-                meta, data = self._call("sync.blob", {"sha": sha, "offset": offset, "length": CHUNK})
+                payload = {"sha": sha, "offset": offset, "length": CHUNK}
+                if self.work:
+                    payload["item"] = {k: self.work.fields[k] for k in ("kind", "title", "done", "total")}
+                meta, data = self._call("sync.blob", payload)
                 if not meta.get("ok"):
                     raise Failed("file %s…: %s" % (sha[:12], meta.get("error") or "refused"))
                 size = int(meta.get("size") or 0)
@@ -985,6 +1018,8 @@ class Pull:
                 fh.write(data)
                 fh.flush()
                 offset += len(data)
+                if self.work and size >= CHUNK:
+                    self.work.update(bytes_done=offset, bytes_total=size)
                 self.out["blobs"]["chunks"] += 1
                 self.out["blobs"]["bytes"] += len(data)
             os.fsync(fh.fileno())
@@ -1042,12 +1077,15 @@ class Pull:
         recover()
         synclog.flush()
         synclog.scan()
+        if self.work:
+            self.work.update(phase="asking")
         _hooks(BEFORE_PULL, self.partner)          # lane C
         got, _ = self._call("sync.have", {})
         if not got.get("ok"):
             raise Failed(got.get("error") or "refused")
         theirs = {r["unit"]: r for r in got.get("rows") or [] if isinstance(r, dict) and r.get("unit")}
         mine = {r["unit"]: r for r in synclog.rows()}
+        self.rows = theirs
         holds = holder()
         seen_pending, there = set(), {}
         todo = []
@@ -1098,7 +1136,19 @@ class Pull:
                 if holds(uid) and uid in mine:
                     conn.execute("DELETE FROM elsewhere WHERE unit=?", (uid,))
         self.out["elsewhere"] = sorted(there)
-        for uid in todo:
+        owners = sorted(set(map(owner_of, todo)))
+        positions = {owner: i for i, owner in enumerate(owners, 1)}
+        if self.work and self.work.fields.get("first"):
+            counts = collections.Counter(r["kind"] for uid, r in theirs.items() if holds(uid) and
+                                         not r.get("deleted") and r["kind"] in ("book", "video", "doc", "deck"))
+            resumed = any(self.partner in row["vv"] for row in mine.values())
+            self.work.update(counts=dict(counts), resumed=resumed)
+        current = None
+        for uid in sorted(todo, key=owner_of):
+            owner = owner_of(uid)
+            if self.work and current != owner:
+                _item(self.work, "receiving", owner, positions[owner], len(owners), theirs)
+            current = owner
             try:
                 r = self.take(uid)
             except Failed as e:
@@ -1121,6 +1171,8 @@ class Pull:
         # drawings this computer cannot make itself (lib/syncbuilds.py)
         try:
             import syncbuilds
+            if self.work:
+                self.work.update(phase="building", title="", done=0, total=0, bytes_done=0, bytes_total=0)
             self.out["builds"] = syncbuilds.after_pull(self, got, holds, only)
         except Failed as e:
             if e.transport:
@@ -1418,6 +1470,11 @@ def _sweep_uploads(partner):
 def _run(partner, p, only, why, lock):
     """One Pull run under the partner's lock (taken by the caller), noted for the pages."""
     try:
+        with _LOCK:
+            row = _db().execute("SELECT doc FROM runs WHERE partner=?", (partner,)).fetchone()
+            last = json.loads(row[0]) if row else {}
+        first = not last.get("first_complete", last.get("complete"))
+        p.work = workstate.Work("sync", partner, phase="scanning", first=first, partner_name=_name(partner))
         _note(partner, state="running", why=why or None, started=time.time())
         try:
             # synclog's writes from this thread are this install's; the sqlite
@@ -1426,13 +1483,21 @@ def _run(partner, p, only, why, lock):
         except Failed as e:
             p.out["error"] = str(e)
     finally:
-        p.out["at"] = time.time()
-        _note(partner, state="idle", last=p.out,
-              **({"last_ok": p.out["at"]} if p.out["complete"] else {"last_error": p.out["error"]}))
-        with _LOCK:
-            _db().execute("INSERT OR REPLACE INTO runs VALUES (?,?)",
-                          (partner, json.dumps(p.out, ensure_ascii=False)))
-        lock.release()
+        try:
+            p.out["at"] = time.time()
+            if p.work:
+                p.out["first_complete"] = not p.work.fields["first"] or (p.out["complete"] and only is None)
+                line = (p.out["error"] or "%d received · %d waiting · %d failed" % (
+                    len(p.out["taken"]), len(p.out["held"]) + len(p.out["waiting"]), len(p.out["failed"])))
+                workstate.result(partner, line)
+                p.work.close()
+            _note(partner, state="idle", last=p.out,
+                  **({"last_ok": p.out["at"]} if p.out["complete"] else {"last_error": p.out["error"]}))
+            with _LOCK:
+                _db().execute("INSERT OR REPLACE INTO runs VALUES (?,?)",
+                              (partner, json.dumps(p.out, ensure_ascii=False)))
+        finally:
+            lock.release()
     return p.out
 
 
@@ -1480,7 +1545,9 @@ def push(partner, only=None, why=""):
         return out
     lock = _plock(partner)
     lock.acquire()
+    work = None
     try:
+        work = workstate.Work("sync", partner, phase="scanning", partner_name=_name(partner))
         why_not = _sends(partner)
         if why_not:
             raise Failed(why_not)
@@ -1488,6 +1555,7 @@ def push(partner, only=None, why=""):
         synclog.flush()
         synclog.scan()
         rows = [_row_out(r) for r in synclog.rows() if not only or owner_of(r["unit"]) == only]
+        work.update(phase="asking")
         out["offered"] = len(rows)
         got, _ = _call(partner, "sync.offer", {"rows": rows, "only": only})
         if not got.get("ok"):
@@ -1509,9 +1577,17 @@ def push(partner, only=None, why=""):
         for uid in out["withheld"]:
             infos.pop(uid)
         rows = [r for r in rows if r["unit"] not in out["withheld"]]
-        for b in need.get("blobs") or []:
-            if b.get("sha") not in lacking:
-                _send_blob(partner, b, out)
+        blobs = {b["sha"]: b for b in need.get("blobs") or [] if _is_sha(b.get("sha"))}
+        owners = sorted(set(map(owner_of, infos)))
+        positions = {owner: i for i, owner in enumerate(owners, 1)}
+        for uid in sorted(infos, key=owner_of):
+            owner = owner_of(uid)
+            _item(work, "sending", owner, positions[owner], len(owners), {})
+            for sha in _all_files(infos[uid]).values():
+                b = blobs.pop(sha, None)
+                if b:
+                    _send_blob(partner, b, out, work)
+        work.update(phase="building", title="", total=0, done=0, bytes_total=0, bytes_done=0)
         done, _ = _call(partner, "sync.apply", {"rows": rows, "infos": infos, "only": only},
                         timeout=APPLY_TIMEOUT)
         theirs = done.get("summary") or {}
@@ -1526,6 +1602,10 @@ def push(partner, only=None, why=""):
         out["error"] = str(e)
     finally:
         out["at"] = time.time()
+        if out["error"] or out["sent"]:
+            workstate.result(partner, out["error"] or "%d sent" % len(out["sent"]))
+        if work:
+            work.close()
         lock.release()
     _hooks(AFTER_PUSH, partner, out)
     _note(partner, sent=out)
@@ -1535,7 +1615,7 @@ def push(partner, only=None, why=""):
 SEND_CUT = None    # a test's seam: fn(sha, offset) may raise Failed, as a link cut mid-send does
 
 
-def _send_blob(partner, b, out):
+def _send_blob(partner, b, out, work):
     """One file put to the partner in pieces, from where its copy there stopped."""
     sha = b.get("sha")
     if not _is_sha(sha):
@@ -1546,12 +1626,17 @@ def _send_blob(partner, b, out):
     with open(p, "rb") as fh:
         size = os.fstat(fh.fileno()).st_size
         off = max(0, int(b.get("have") or 0))
+        if off:
+            work.update(resumed=True)
         while True:
+            if size >= CHUNK:
+                work.update(bytes_done=off, bytes_total=size)
             if SEND_CUT is not None:
                 SEND_CUT(sha, off)
             fh.seek(off)
             data = fh.read(CHUNK)
             ans, _ = _call(partner, "sync.put", {"sha": sha, "offset": off, "size": size,
+                                                 "item": {k: work.fields[k] for k in ("title", "kind", "done", "total")},
                                                  "chunk": hashlib.sha256(data).hexdigest()}, body=data)
             if not ans.get("ok"):
                 raise Failed("file %s…: %s" % (sha[:12], ans.get("error") or "refused"))
@@ -1580,6 +1665,10 @@ def status():
                 parts[partner] = {"partner": partner, "state": "idle", "last": last,
                                   "last_ok": last.get("at") if last.get("complete") else None,
                                   "last_error": last.get("error"), "why": None}
+    for progress in workstate.snapshot()["work"]:
+        if progress["what"] == "sync":
+            pid = progress["partner"]
+            parts.setdefault(pid, {"partner": pid}).update(state="running", progress=progress)
     return {"running": bool(_SCHED["thread"] and _SCHED["thread"].is_alive()), "partners": parts,
             "pending": len(pending()), "elsewhere": len(elsewhere())}
 
@@ -1660,7 +1749,7 @@ def start(tick=None, change_debounce=None):
             print("!! sync with %s: %s" % (pid, e), flush=True)
 
     def run():
-        reach = {}
+        reach = {p["id"]: bool(p.get("reachable")) for p in _partners()}
         seen = synclog.last_seq()
         changed_at = None
         request(None, "start")
@@ -1669,7 +1758,9 @@ def start(tick=None, change_debounce=None):
                 break
             for p in _partners():
                 r = bool(p.get("reachable"))
-                if r and reach.get(p["id"]) is False:
+                if p["id"] not in reach:
+                    request(p["id"], "paired")
+                elif r and reach.get(p["id"]) is False:
                     request(p["id"], "reachable")
                 reach[p["id"]] = r
             last = synclog.last_seq()
