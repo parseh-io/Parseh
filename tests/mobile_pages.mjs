@@ -2991,6 +2991,13 @@ async function partOffline() {
   }), false, 'and what is written down for the next page is what the probe found, not the memory');
   await carrier.close();
 
+  const lastBookCounts = await page.evaluate(async () => {
+    const response = await fetch('/__hub/counts');
+    const markup = (await response.json()).nbooks;
+    const tag = new DOMParser().parseFromString(markup, 'text/html').querySelector('[data-count-kind="books"]');
+    return JSON.parse(tag.dataset.counts);
+  });
+
   // ---- c) THE COMPUTER GOES AWAY.  Stopped, not "offline" in the browser:
   // a browser's offline switch does not reach a worker's own fetches.
   hub.kill('SIGTERM');
@@ -3132,6 +3139,11 @@ async function partOffline() {
   await page.waitForSelector('.hub-mobile .m-doors', {timeout: 30000});
   eq(await page.evaluate(() => /cannot be reached/.test(document.title)), false,
      'the app opens on its own hub with the computer stopped, not on the offline page');
+  await page.waitForSelector('.hub-mobile [data-count-kind="books"]');
+  const offlineBookCount = await page.locator('.hub-mobile [data-count-kind="books"]').innerText();
+  const selected = await page.evaluate(() => window.Parseh.lang.get());
+  eq(offlineBookCount, lastBookCounts[selected] || lastBookCounts.all,
+     'the stopped computer’s last book count is still readable in the active language');
   // what the clock has made wrong is not shown; the doors themselves stay
   await page.waitForFunction(() => document.documentElement.hasAttribute('data-parseh-away'),
                              null, {timeout: 30000});

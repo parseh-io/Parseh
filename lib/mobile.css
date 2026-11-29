@@ -1043,4 +1043,4 @@ html.m-player[data-mode=mobile][data-app] #segs .seg .lab{min-width:48px;min-hei
 .m-tags [data-reader-tags]{display:contents}
 .m-book .m-tags:has([data-reader-tags]){min-height:22px}
 
-.hub template[data-hub-count="mrow"]:not([data-filled]){height:56px;margin:0 -16px 16px}
+main.hub template[data-hub-count="mrow"]:not([data-filled]){height:56px;margin:0 -16px 16px}
