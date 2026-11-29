@@ -116,7 +116,10 @@ class Reminder(unittest.TestCase):
         import syncid
         import synclog
         from concurrent.futures import Future
+        # Give this temporary device its own machine so the process-wide
+        # fingerprint still belongs to the real host after the fixture.
         with tempfile.TemporaryDirectory() as d, mock.patch.object(synclog, "HOME", d), \
+                mock.patch.object(syncid, "MACHINE", return_value=("a" * 64, "Test phone")), \
                 mock.patch.object(synclog, "initial_inventory", return_value=Future()), \
                 mock.patch.object(appmode, "on", return_value=True), \
                 mock.patch.object(appsettings, "_partners", return_value=[]), \
