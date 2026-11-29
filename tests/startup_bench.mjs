@@ -18,33 +18,51 @@ try {
       let first, times = [];
       for (let i = 0; i < 3; i++) {
         let release, request, before;
+        const hub = name.endsWith('hub'), books = name.endsWith('books');
+        const countRoute = hub ? '**/__hub/counts' : '**/books/__glossing';
         const door = page.locator(visible).first();
-        if (i === 0 && name.endsWith('hub')) {
+        if (i === 0 && (hub || books)) {
           const gate = new Promise(resolve => release = resolve);
           request = async route => { await gate; await route.continue(); };
-          await page.route('**/__hub/counts', request);
+          await page.route(countRoute, request);
         }
         await page.goto(base + path, {waitUntil: 'domcontentloaded'});
         await page.locator(visible).first().waitFor({state: 'visible'});
         first ??= Math.round(performance.now() - begin);
         if (release) {
-          await page.evaluate(() => document.fonts.ready);
+          // The device kit replaces the shelf heading and arranges its cards.
+          // Let that independent work settle while the counts are still held.
+          await page.waitForLoadState('load');
+          if (name === 'device books') await page.locator('html.app-shelf .m-shelf.app-blocks').waitFor();
+          await page.evaluate(async () => {
+            await document.fonts.ready;
+            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          });
           before = await door.boundingBox();
           release();
         }
-        if (name.endsWith('hub')) {
+        if (hub) {
           for (const [key, label] of [['books','books'],['videos','videos'],['docs','documents'],['decks','decks']]) {
             await page.waitForFunction(([k, text]) => [...document.querySelectorAll('[data-count-kind="' + k + '"]')]
               .some(el => el.textContent === text), [key, '50 ' + label]);
           }
         }
         if (request) {
+          if (books) {
+            await page.waitForFunction(() => document.querySelector('[data-reader-tags] .tag:not([data-count-placeholder])') ||
+              (!document.documentElement.classList.contains('awaiting-glosses') &&
+               document.querySelector('a.book[data-lang] [data-glossed]:not([hidden])')));
+          }
           const after = await door.boundingBox();
           console.log(name, 'first door before/after counts', before.y, after.y, before.height, after.height);
           if (Math.abs(after.y - before.y) > 1 || Math.abs(after.height - before.height) > 1) {
-            throw Error(name + ' moved when its counts arrived');
+            const sizes = await door.evaluate(el => [...el.parentElement.children].slice(0, 4).map(card => {
+              const tags = card.querySelector('.tags, .m-tags');
+              return tags ? [tags.innerText, tags.clientWidth, tags.clientHeight] : [];
+            }));
+            throw Error(name + ' moved when its counts arrived: ' + JSON.stringify(sizes));
           }
-          await page.unroute('**/__hub/counts', request);
+          await page.unroute(countRoute, request);
         }
         times.push(await page.evaluate(() => Math.round(performance.getEntriesByType('navigation')[0].responseStart)));
       }
