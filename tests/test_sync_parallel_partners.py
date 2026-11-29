@@ -36,7 +36,6 @@ class ParallelPartners(unittest.TestCase):
         receiver.wait()
         old.wait()
         device_id = device.wait()["this"]["install"]
-        self.pair(device, receiver)
 
         text = "# Old friend's document\n\nFrom the older peer.\n"
         (here / "hold-sha").write_text(hashlib.sha256(text.encode()).hexdigest())
@@ -50,7 +49,8 @@ class ParallelPartners(unittest.TestCase):
         staged = [Path(p) for p in json.loads(held.read_text())]
         self.assertTrue(staged and all(p.is_file() for p in staged))
 
-        # This local write starts D's automatic pull and upload. C never calls D.
+        # Only now can D contact C. Its ordinary edit and pairing start the upload.
+        self.pair(device, receiver)
         device_doc = Path(make_doc(device, "# Device document\n\nFrom the device.\n"))
         device_uid = unit_of(device, device_doc)
         finished = here / ("received-" + hashlib.sha256(device_uid.encode()).hexdigest())
@@ -64,6 +64,7 @@ class ParallelPartners(unittest.TestCase):
         until("both complete documents installed", lambda: all(p.is_file() and p.read_bytes() == data
                                                                for p, data in wanted.items()))
         self.assertEqual(set(map(Path, sources(receiver))), set(wanted))
+
         def recorded_adoptions():
             with closing(sqlite3.connect((here / "config/sync/log.sqlite").as_uri() + "?mode=ro", uri=True)) as db:
                 counts = dict(db.execute("SELECT unit, count(*) FROM changes WHERE unit IN (?,?) AND op='adopt' "
