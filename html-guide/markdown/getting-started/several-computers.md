@@ -58,6 +58,19 @@ browser on a phone still opens a computer's pages as before
 ([From a phone or another computer](other-devices.md)); pairing is for
 computers that each have Parseh installed.
 
+## Watching a sync
+
+Open **Settings → Devices** on a computer or **Settings → Your computers** in the app.
+During a sync the app’s hub shows progress too. The first sync says how many books, videos,
+documents and decks this device will keep. On a large shelf, **Looking through this device’s
+shelf…** means Parseh is checking what is here before comparing it with the partner.
+
+Once the transfer starts, the bar names the item and counts how many there are, for example
+*Receiving A Book Far Away · 3 of 12*. During a large recording or film it also shows the
+bytes transferred. After the transfer, the line reports what changed. If the connection or
+the engine stops, open Parseh again with the partner available. It keeps the files and
+verified chunks already received and tells you when it resumes.
+
 ## What syncs, and what does not
 
 Sync compares **units**, and a unit is always taken whole:

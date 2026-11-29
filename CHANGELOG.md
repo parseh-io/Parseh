@@ -1,5 +1,17 @@
 ## [a0.7.2] - unreleased
 ### Added
+- Get YouTube’s own subtitles on the computer or device, with original track choice and word times
+- Watch a sync by shelf title, item count and bytes in Devices, Your computers and the device hub
+- First sync shows what it brings and where an interrupted transfer resumes
+- The Android shell can read active transfers and jobs and ask for notifications when a job is sent
+
+### Fixed
+- The hub and shelves open before their counts arrive, and sync gives the first page time to load
+- A first app install opens in sepia and remembers the person’s later choice
+- The device keeps a Markdown file selected while returning from the system picker
+- A finished job shows its result and link even when Android notifications are refused
+- Review later reports each shared file’s result even when startup already read it
+- The app identifies its real version and gives device-specific guidance for HEIC and Chinese word division
 
 ## [a0.7.1] - 2026-11-28
 ### Added

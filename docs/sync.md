@@ -692,7 +692,7 @@ request(partner=None, why="")       # a sync soon (every partner when None)
 sync_now(partner=None, wait=False)  # "sync now"; wait=True -> {partner: summary}
 sync_from(partner, only=None, why="", wait=True) -> summary   # one pull
 sync_with(partner, why="") -> summary                           # pull, then nudge
-status() -> {"running", "partners": {id: {"state","last_ok","last_error","last","why"}}, "pending", "elsewhere"}
+status() -> {"running", "partners": {id: {"state","last_ok","last_error","last","why", …}}, "pending", "elsewhere"}
 ```
 
 A summary is `{"partner", "taken", "adopted", "held", "waiting", "elsewhere",
@@ -704,6 +704,23 @@ seconds after the log recorded a change made here (synclog's flush already
 waits for the writes to settle, and an `adopt` does not count), on `request`,
 and on a nudge. One lock per partner means never two syncs with the same
 partner at once. A request that comes while one runs is queued behind it.
+
+### Live progress and interrupted transfers (a0.7.2)
+
+`POST /settings/api/devices/state` with `{"progress": true}` returns a small in-memory snapshot. The device’s
+keyed `GET /__work` exposes the same work to the app with an optional change cursor. Neither needs a shelf walk.
+The active record names the partner, phase and current shelf item, its position among the items to move, and
+the byte counters for the current heavy file. The phases are `scanning`, `asking`, `sending`, `receiving`
+and `building`. Before a total is known the control describes the phase. The first sync includes the counts
+of books, videos, documents and decks to bring over. The most recent result per partner supplies the completion
+line. Active records live in memory and disappear when the engine stops. Durable sync state lives in the log
+and the verified partial files.
+
+Settings → **Devices** on a computer, **Your computers** in the app, and the app’s hub show the current work.
+After an interruption the receiver uses the verified offset of a partial blob and reuses completed files.
+It can ask for an uncommitted chunk again. The progress line says when the transfer resumes. A sync requested
+while the initial scan is running shows **Looking through this device’s shelf…** until the scan is complete.
+The shell's long-poll contract and the lifetime of its service are described in [the app contract](app.md).
 
 The tests drive two installs in one process: `tests/syncfake.py` stands in for
 lane A's `syncpeer` and `syncroutes`, and `tests/test_sync_exchange.py` runs them.
