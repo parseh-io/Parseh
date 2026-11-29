@@ -300,6 +300,13 @@ def _say_partner(pid):
         return (pid or "")[:8]
 
 
+def _fetch_work(j, partner, phase):
+    return workstate.working("fetch", partner, phase=phase, title=_x()._title(j["unit"], {}),
+                             kind=syncunits.kind_of(j["unit"]), partner_name=_say_partner(partner),
+                             file=j["inner"], done=1, total=1, bytes_done=j.get("have") or 0,
+                             bytes_total=j.get("size") or 0)
+
+
 def _fetch_one(j):
     uid, inner, sha = j["unit"], j["inner"], j["sha"]
     order = [j["partner"]] if j.get("partner") else _partner_order(uid)
@@ -323,24 +330,23 @@ def _fetch_one(j):
     for pid in order:
         if j.get("stopped"):
             return
-        try:
-            with workstate.working("fetch", pid, phase="receiving", title=_x()._title(uid, {}),
-                                   kind=syncunits.kind_of(uid), partner_name=_say_partner(pid),
-                                   file=inner, done=1, total=1) as work:
+        with _fetch_work(j, pid, "receiving") as work:
+            try:
                 _pull_blob(pid, sha, final, j, work)
+            except _Gone:
+                errors.append("%s no longer has this recording: sync, then fetch again" % _say_partner(pid))
+                continue
+            except Exception as e:                      # noqa: BLE001 -- the next partner, or said in words
+                if getattr(e, "transport", False):
+                    errors.append("on %s, who is away" % _say_partner(pid))
+                else:
+                    errors.append("%s: %s" % (_say_partner(pid), e))
+                continue
             j["partner"] = pid
-            break
-        except _Gone:
-            errors.append("%s no longer has this recording: sync, then fetch again" % _say_partner(pid))
-        except Exception as e:                          # noqa: BLE001 -- the next partner, or said in words
-            if getattr(e, "transport", False):
-                errors.append("on %s, who is away" % _say_partner(pid))
-            else:
-                errors.append("%s: %s" % (_say_partner(pid), e))
-    else:
-        j.update(state="failed", error=errors[0] if errors else "it could not be fetched")
-        return
-    _place_or_wait(j, final)
+            work.update(phase="saving", bytes_done=j.get("size") or j.get("have") or 0)
+            _place_or_wait(j, final)
+            return
+    j.update(state="failed", error=errors[0] if errors else "it could not be fetched")
 
 
 class _Gone(Exception):
@@ -349,6 +355,8 @@ class _Gone(Exception):
 
 def _pull_blob(pid, sha, final, j, work):
     if os.path.isfile(final) and syncunits.sha256_file(final) == sha:
+        j["have"] = j["size"] = os.path.getsize(final)
+        work.update(bytes_done=j["have"], bytes_total=j["size"])
         return
     X = _x()
     part = final + ".part"
@@ -435,7 +443,8 @@ def _on_close(uid):
     with _LOCK:
         waits = _WAITING.pop(uid, [])
     for j, final in waits:
-        _place_or_wait(j, final)
+        with _fetch_work(j, j["partner"], "saving"):
+            _place_or_wait(j, final)
         if j["state"] == "waiting":
             _kick() if not INLINE else _drain()
 

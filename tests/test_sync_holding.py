@@ -15,6 +15,7 @@ import json
 import os
 import sys
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from syncfake import World      # noqa: E402
@@ -294,6 +295,33 @@ class Holding(_Base):
             synclock.close_editor(tok)
         self.assertEqual(self.D.read("books/en/b1/audio/ch1.mp3"), SND1)
         self.assertEqual(H.fetching()[0]["state"], "done")
+
+    def test_fetched_file_stays_busy_during_placement_and_releases_an_editor_wait(self):
+        self.light_book()
+        copyfile = H.shutil.copyfile
+        snapshots = []
+
+        def observe_copy(source, target):
+            snapshots.append(H.workstate.snapshot()["work"])
+            return copyfile(source, target)
+
+        with self.w.on(self.D), patch.object(H.shutil, "copyfile", observe_copy):
+            first = H.fetch_file(BOOK, "audio/ch1.mp3")
+            self.assertEqual(first["state"], "done")
+            tok = synclock.open_editor(BOOK, "the editor")
+            try:
+                second = H.fetch_file(BOOK, "audio/ch2.mp3")
+                self.assertEqual(second["state"], "editor")
+                self.assertFalse(H.workstate.snapshot()["busy"], "an editor wait lets the engine sleep")
+            finally:
+                synclock.close_editor(tok)
+            self.assertFalse(H.workstate.snapshot()["busy"])
+        self.assertEqual(self.D.read("books/en/b1/audio/ch1.mp3"), SND1)
+        self.assertEqual(self.D.read("books/en/b1/audio/ch2.mp3"), SND2)
+        self.assertEqual([[(w["what"], w["phase"], w["partner"], w["file"], w["bytes_done"]) for w in work]
+                          for work in snapshots],
+                         [[("fetch", "saving", self.C.id, "audio/ch1.mp3", len(SND1))],
+                          [("fetch", "saving", self.C.id, "audio/ch2.mp3", len(SND2))]])
 
     # ---------------------------------------------------------------- 15 - 17: edits on a light unit
     def test_15_edit_light_unit_sends_only_small_files(self):
