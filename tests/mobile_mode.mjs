@@ -365,6 +365,7 @@ async function partHub() {
 
       // ---- a) the browser hub, as it opens
       await page.goto(B + '/');
+      await page.locator('.hub-browser .chip.on').waitFor();
       await settle(page);
       let s = await snapshot(page);
       eq(s.mode, 'browser', 'nothing chosen: the hub opens in the browser mode');
@@ -483,7 +484,21 @@ async function partHub() {
       });
       const last = await page.evaluate(() => [...document.querySelectorAll('.m-langs .chip')].pop().dataset.pick);
       await page.evaluate(l => { Parseh.lang.set(l); scrollTo(0, 0); }, last);
-      await page.reload();
+      const releaseCounts = Promise.withResolvers();
+      await page.route('**/__hub/counts', async route => {
+        const response = await route.fetch();
+        await releaseCounts.promise;
+        await route.fulfill({response});
+      }, {times: 1});
+      try {
+        await Promise.all([page.waitForRequest('**/__hub/counts'), page.reload()]);
+        assert(await page.locator('.hub-mobile a.m-door[href="/studio/"]').isVisible() &&
+               await page.locator('.m-langs').count() === 0,
+               'the Studio door is visible while the real language counts are held');
+      } finally {
+        releaseCounts.resolve();
+      }
+      await page.locator('.m-langs .chip.on').waitFor();
       await settle(page);
       let pk = await picked();
       assert(pk.on === last && pk.inside && pk.y === 0,
@@ -598,6 +613,7 @@ async function partHub() {
 
       // ---- e) Browser: the browser hub as it was
       await page.locator('.m-bar [data-parseh-mode=browser]').click();
+      await page.locator('.hub-browser .chip.on').waitFor();
       s = await snapshot(page);
       assert(s.mode === 'browser' && s.browser.every(([d]) => d) && s.mobile.every(([d]) => !d), 'Browser clicked: the browser hub');
       eq(s.clickable, before, 'with the very doors, links and buttons it had');
@@ -661,6 +677,7 @@ async function partHub() {
         return out;
       });
       await page.evaluate(() => Parseh.mode.set('mobile'));
+      await page.locator('.m-langs .chip.on').waitFor();
       for (const theme of ['light', 'dark', 'sepia']) {
         await page.evaluate(t => { Parseh.theme.set(t); scrollTo(0, 0); }, theme);
         await settle(page);
