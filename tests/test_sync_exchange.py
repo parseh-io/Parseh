@@ -198,6 +198,60 @@ class Exchange(unittest.TestCase):
         with w.on(B):
             self.assertEqual(os.listdir(os.path.join(synclog.home(), "incoming")), [])
 
+    def test_one_partner_cannot_sweep_another_partners_staged_blob(self):
+        import hashlib
+        from pathlib import Path
+        from unittest.mock import patch
+        media = b"the first partner's reader recording"
+        sha = hashlib.sha256(media).hexdigest()
+        video(self.A, "staging", media=media)
+        row(self.w, self.A, "video:persian/staging")
+        with self.w.on(self.B):
+            older = X.Pull(self.A.id)
+            paths = older.stage({"media.mp4": sha})
+            # A calls-only device finishes its own upload while the first
+            # partner's pull still needs its checked file for placement.
+            got = X.sync_upload("phone", {}, {})
+            self.assertTrue(got["complete"], got)
+            self.assertEqual(Path(paths[sha]).read_bytes(), media)
+            # If another sender was told this file is already here, its send
+            # must still be able to apply after the last pull cleans up.
+            payload = {"infos": {"video:persian/staging": {"ok": True, "files": {"media.mp4": sha}}}}
+            needed, _ = X.op_need("sender", payload, None)
+            self.assertEqual(needed["blobs"], [])
+            with patch("os.link", side_effect=OSError("no hard links")):
+                needed, _ = X.op_need("another", payload, None)
+            self.assertEqual(needed["blobs"], [])
+            self.assertEqual(Path(X._uploads("another"), sha).read_bytes(), media)
+            del older
+            X.sync_upload("phone", {}, {})
+            self.assertFalse(os.path.exists(paths[sha]))
+            sender = X.Pull("sender", X._Upload("sender", {}, {}))
+            self.assertEqual(Path(sender.stage({"media.mp4": sha})[sha]).read_bytes(), media)
+
+    def test_an_already_staged_write_recovers_an_interrupted_partner_first(self):
+        from unittest.mock import patch
+        first = video(self.A, "interrupted", media=b"first media")
+        second = video(self.A, "forwarded", media=b"second media")
+        row(self.w, self.A, first)
+        with self.w.on(self.B):
+            source = X.Pull(self.A.id)
+            # Another partner already got past its initial recovery and
+            # staged this second unit, which the source had shared with it.
+            forwarded = source.info(second)
+            source.stage(forwarded["files"])
+            other = X.Pull("phone")
+            other.infos[second] = forwarded
+            other.stage(forwarded["files"])
+            with patch.object(X, "_place", side_effect=InterruptedError("cut during placement")):
+                with self.assertRaises(InterruptedError):
+                    source.take(first)
+            self.assertTrue(os.path.isfile(X._journal()))
+            self.assertEqual(other.take(second), "taken")
+            self.assertEqual(self.B.read("youtube/videos/persian/interrupted/media.mp4"), b"first media")
+            self.assertEqual(self.B.read("youtube/videos/persian/forwarded/media.mp4"), b"second media")
+            self.assertFalse(os.path.exists(X._journal()))
+
     def test_a_write_cut_off_by_a_crash_is_finished(self):
         A, B, w = self.A, self.B, self.w
         vid = video(A, "v3")
