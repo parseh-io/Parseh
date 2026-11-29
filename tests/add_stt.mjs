@@ -249,6 +249,17 @@ async function reviewAndUse(page) {
 const live = page => page.evaluate(() => [...document.querySelectorAll('#stt button, #stt select, #stt a[href]')]
   .filter(e => e.getClientRects().length > 0 && !e.disabled).map(e => e.id || e.tagName));
 const options = (page, sel) => page.$$eval(sel + ' option', os => os.map(o => [o.value, o.textContent]));
+async function chooseSavedModel(page, model) {
+  const language = await value(page, '#lang');
+  const [response] = await Promise.all([
+    page.waitForResponse(r => new URL(r.url()).pathname === '/settings/api/speech/select-model' &&
+                              r.request().method() === 'POST'),
+    page.selectOption('#stt_model', model)
+  ]);
+  const saved = await response.json();
+  eq([response.status(), saved.preferences?.models_by_language?.[language]], [200, model],
+     'the host has saved ' + model + ' for ' + language);
+}
 async function shot(page, name) {
   if (!SHOTS) return;
   await Deno.mkdir(SHOTS, {recursive: true});
@@ -378,7 +389,7 @@ await section('b', 'installed: the models, the processor, and what is remembered
   eq((await text(page, '#stt')).match(IMPLEMENTATION), null, 'and still no implementation word');
 
   // what was chosen is this browser's memory (and nothing else's)
-  await page.selectOption('#stt_model', 'large-v3');
+  await chooseSavedModel(page, 'large-v3');
   await page.selectOption('#stt_proc', 'cuda');
   const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('yt_add_stt')));
   // (a0.4.3 also remembers the model chosen for the video's language)
@@ -628,7 +639,7 @@ await section('c3', 'never over a person\'s words unasked; the prompt made stale
   await until(async () => (await phase(page)) !== 'idle', 'started');
   await reviewAndUse(page);
   assert(await shown(page, '#stt_tied'), 'tied again');
-  await page.selectOption('#stt_model', 'large-v3');
+  await chooseSavedModel(page, 'large-v3');
   eq(await shown(page, '#stt_tied'), false, 'another model: not tied');
   assert(/the model changed/.test(await text(page, '#stt_note')), 'and says so');
   // and the video (the path) -- from a tied box again
