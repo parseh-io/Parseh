@@ -343,14 +343,17 @@ def flush():
     return out
 
 
-_SCAN_GUARD = threading.Lock()
+_SCAN_GUARD = threading.Condition()
 _SCAN = None
 _FIRST_PAGE = threading.Event()
 
 
 def page_served():
     """Let startup housekeeping begin shortly after a real page has arrived."""
-    _FIRST_PAGE.set()
+    if not _FIRST_PAGE.is_set():
+        with _SCAN_GUARD:
+            _FIRST_PAGE.set()
+            _SCAN_GUARD.notify_all()
 
 
 def wait_for_page():
@@ -447,6 +450,8 @@ def scan():
     with _SCAN_GUARD:
         initial = _RUN.get("initial")
         if initial and not initial.done():
+            _RUN["expedite"].set()
+            _SCAN_GUARD.notify_all()
             current = initial
         else:
             current = _SCAN
@@ -593,6 +598,7 @@ def start(shelves=None, debounce=DEBOUNCE):
         return _RUN["thread"]
     stop = threading.Event()
     initial = Future()
+    expedite = threading.Event()
     _FIRST_PAGE.clear()
 
     def run():
@@ -605,8 +611,10 @@ def start(shelves=None, debounce=DEBOUNCE):
         try:
             # A headless worker still starts the scan. An immediate sync joins
             # this same Future, so it cannot exchange a half-inventoried shelf.
-            _FIRST_PAGE.wait(timeout=3)
-            if stop.wait(2):
+            with _SCAN_GUARD:
+                _SCAN_GUARD.wait_for(lambda: _FIRST_PAGE.is_set() or expedite.is_set() or stop.is_set(), timeout=3)
+                _SCAN_GUARD.wait_for(lambda: expedite.is_set() or stop.is_set(), timeout=2)
+            if stop.is_set():
                 initial.set_exception(RuntimeError("the server is stopping"))
                 return
             initial.set_result(_scan(0.005, stop))
@@ -640,16 +648,18 @@ def start(shelves=None, debounce=DEBOUNCE):
                     print("!! sync: could not clean the versions kept for a day: %s" % e, flush=True)
 
     t = threading.Thread(target=run, name="synclog", daemon=True)
-    _RUN.update(thread=t, stop=stop, initial=initial)
+    _RUN.update(thread=t, stop=stop, initial=initial, expedite=expedite)
     t.start()
     return t
 
 
 def stop():
     if _RUN["stop"] is not None:
-        _RUN["stop"].set()
-        _FIRST_PAGE.set()
+        with _SCAN_GUARD:
+            _RUN["stop"].set()
+            _FIRST_PAGE.set()
+            _SCAN_GUARD.notify_all()
         synctouch.WOKEN.set()
         if _RUN["thread"] is not None:
             _RUN["thread"].join(timeout=10)
-    _RUN.update(thread=None, stop=None, initial=None)
+    _RUN.update(thread=None, stop=None, initial=None, expedite=None)

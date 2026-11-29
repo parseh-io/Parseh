@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The fast paths still see a replacement reader and concurrent access during an inventory walk."""
 from pathlib import Path
+import os
 import sys
 import tempfile
 import threading
@@ -44,13 +45,46 @@ class ReaderMetadata(unittest.TestCase):
                 make_index._reader_meta.cache_clear()
                 self.assertEqual(make_index.stats(book)["subs"], 12)
                 self.assertEqual(opened, first)
+                original_ns = path.stat().st_mtime_ns
                 write(132)
+                os.utime(path, ns=(original_ns, original_ns))
                 self.assertEqual(make_index.stats(book)["subs"], 132)
+                write(241)
+                later_ns = original_ns + 2_000_000_000
+                os.utime(path, ns=(later_ns, later_ns))
+                self.assertEqual(make_index.stats(book)["subs"], 241)
                 path.unlink()
                 self.assertEqual(make_index.stats(book), {"built": False})
 
 
 class Inventory(SyncTree):
+    def test_an_early_sync_wakes_the_first_scan_and_waits_for_its_result(self):
+        entered, release, completed = threading.Event(), threading.Event(), threading.Event()
+        result = []
+        def inventory(pause, stop):
+            entered.set()
+            release.wait(10)
+            return ["inventoried"]
+        def request():
+            result.append(synclog.scan())
+            completed.set()
+        with patch("syncid.ensure"), patch("synckeep.clean"), patch.object(synclog, "_scan", side_effect=inventory) as walk:
+            synclog.start()
+            waiter = threading.Thread(target=request)
+            waiter.start()
+            try:
+                self.assertTrue(entered.wait(1), "an explicit sync was held for the headless startup delay")
+                self.assertFalse(completed.is_set(), "sync was allowed past a partial inventory")
+                self.assertFalse(synclog._FIRST_PAGE.is_set(), "a sync is not the first visible page")
+                release.set()
+                self.assertTrue(completed.wait(5))
+                self.assertEqual(result, [["inventoried"]])
+                self.assertEqual(walk.call_count, 1)
+            finally:
+                release.set()
+                waiter.join(10)
+                synclog.stop()
+
     def test_slow_hash_does_not_hold_up_status_and_another_scan_joins_it(self):
         self.w("books/persian/b/book.json", "{}")
         hashing, finish, queried = threading.Event(), threading.Event(), threading.Event()
