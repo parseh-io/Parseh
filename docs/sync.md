@@ -604,7 +604,8 @@ by its sha256. A file whose sha this computer already has anywhere on its shelf
 is copied locally and never sent. The others come in chunks (`sync.blob`,
 `CHUNK` bytes, each chunk's own sha256 checked) into
 `config/sync/incoming/<sha>.part`, which the next sync continues from where it
-stopped. Only when every file of a unit is here and checked is the unit
+stopped. If this computer pulls the same file from two partners at once,
+both pulls use the same download. Only when every file of a unit is here and checked is the unit
 written, inside `synclock.sync_write(uid)`, in this order:
 
 1. `synckeep.keep(uid, "incoming" | "deletion", partner)`;
@@ -618,8 +619,10 @@ A crash between 2 and 5 is finished by `recover()`, which `serve.py` runs
 before the change log's first scan, and which every sync runs first. A sync cut
 off at any point therefore leaves each unit either as it was or as the
 partner's. A unit that changed here while its files were coming is left for
-the next sync. Finished files in `incoming/` are swept after a complete sync,
-and a partial one after `PART_DAYS`.
+the next sync. A complete sync can clear `incoming/` once the other exchanges
+and any interrupted write have finished using it. Unused partial files expire
+after `PART_DAYS`. Updating Parseh preserves the saved chunks and the journal,
+so it can finish an interrupted write before placing the next partner's files.
 
 The ops, registered through lane A's `syncroutes.register` and called through
 `syncpeer.call`:
