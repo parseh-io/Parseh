@@ -75,6 +75,7 @@ import sqlite3
 import sys
 import threading
 import time
+import weakref
 
 LIB = os.path.dirname(os.path.abspath(__file__))
 if LIB not in sys.path:
@@ -99,6 +100,12 @@ HELD = "held"
 
 _LOCK = threading.RLock()
 _CONN = {"path": None, "conn": None}
+# The content cache is shared so an interrupted blob can resume from any
+# partner. Its paths stay valid until every pull using that cache is done.
+_STAGING_GUARD = threading.Lock()
+_STAGING_USERS = weakref.WeakKeyDictionary()
+_BLOB_LOCKS = weakref.WeakValueDictionary()
+_APPLY_LOCK = threading.RLock()             # one durable applying.json per install
 
 
 # ------------------------------------------------------------------ the seam for lane C
@@ -766,9 +773,18 @@ def op_need(partner, payload, body):
             if not _is_sha(sha) or sha in seen:
                 continue
             seen.add(sha)
-            if os.path.isfile(os.path.join(d, sha)) or os.path.isfile(os.path.join(_incoming(), sha)) \
-                    or local_file(sha) is not None:
+            uploaded = os.path.join(d, sha)
+            if os.path.isfile(uploaded) or local_file(sha) is not None:
                 continue
+            # A checked staged file may be swept before the sender applies.
+            # Keep our own link to it before telling the sender to skip it.
+            cached = os.path.join(_incoming(), sha)
+            if os.path.isfile(cached):
+                try:
+                    os.link(cached, uploaded)
+                    continue
+                except OSError:
+                    pass                       # already swept or no hard links: ask for the file
             part = os.path.join(d, sha + ".part")
             out.append({"sha": sha, "have": os.path.getsize(part) if os.path.isfile(part) else 0})
     return {"ok": True, "blobs": out}, None
@@ -992,6 +1008,17 @@ class Pull:
             raise Failed("a file name that is not a sha256")
         d = _incoming()
         final = os.path.join(d, sha)
+        with _STAGING_GUARD:
+            _STAGING_USERS[self] = d
+            lock = _BLOB_LOCKS.get(final)
+            if lock is None:
+                lock = _BLOB_LOCKS[final] = threading.Lock()
+        # Same hash, one resumable .part writer. A second request reuses the
+        # checked result. Unrelated blobs can still arrive at the same time.
+        with lock:
+            return self._stage_file(sha, final)
+
+    def _stage_file(self, sha, final):
         if os.path.isfile(final) and syncunits.sha256_file(final) == sha:
             self.staged[sha] = final
             return final
@@ -1062,7 +1089,7 @@ class Pull:
         absent = _absent_for(u, info) if not info.get("deleted") else {}
         staged = self.stage({k: v for k, v in files.items() if k not in absent})
         try:
-            with synclock.sync_write(uid):
+            with _writing_unit(uid):
                 snap = syncunits.snapshot(u, synclog.filehash)
                 was = None if mine is None or mine["deleted"] else mine["hash"]
                 if (snap["hash"] if snap else None) != was:
@@ -1205,7 +1232,7 @@ class Pull:
                     if uid not in seen_pending:
                         conn.execute("DELETE FROM pending WHERE unit=? AND partner=?", (uid, self.partner))
             if not self.out["failed"]:
-                _sweep_incoming()
+                _sweep_incoming(self)
         self.out["complete"] = True
         _hooks(AFTER_PULL, self.partner, theirs, self.out)   # lane C
         return self.out
@@ -1381,25 +1408,46 @@ def _shelf_of(u):
     return None
 
 
-def _sweep_incoming():
-    """After a complete sync: the finished files are no longer needed; a
-    partial one is kept for PART_DAYS for the next sync to continue."""
+def _sweep_incoming(pull):
+    """A complete pull may clean the cache after its last active reader.
+    Keep resumable parts and files an interrupted placement still needs."""
     d = _incoming()
     now = time.time()
-    for n in os.listdir(d):
-        p = os.path.join(d, n)
-        try:
-            if not n.endswith(".part") or now - os.path.getmtime(p) > PART_DAYS * 86400:
-                os.unlink(p)
-        except OSError:
-            continue
+    with _STAGING_GUARD:
+        _STAGING_USERS.pop(pull, None)
+        if d in _STAGING_USERS.values() or os.path.isfile(_journal()):
+            return
+        for n in os.listdir(d):
+            p = os.path.join(d, n)
+            try:
+                if not n.endswith(".part") or now - os.path.getmtime(p) > PART_DAYS * 86400:
+                    os.unlink(p)
+            except OSError:
+                continue
+
+
+@contextlib.contextmanager
+def _writing_unit(uid):
+    # Downloads proceed independently. Only final placement shares one
+    # journal, acquired before the editor's unit lock, just as in recovery.
+    with _APPLY_LOCK:
+        if os.path.isfile(_journal()):
+            recover()
+            if os.path.isfile(_journal()):
+                raise Failed("the previous interrupted sync write is waiting to finish")
+        with synclock.sync_write(uid):
+            yield
 
 
 def recover():
     """Finish a unit whose write a crash cut off (config/sync/applying.json),
     before anything records the half-written state as this computer's own
     change.  -> the unit finished, or None."""
-    j = _journal()
+    with _APPLY_LOCK:
+        return _recover_journal(_journal())
+
+
+def _recover_journal(j):
     if not os.path.isfile(j):
         return None
     try:
