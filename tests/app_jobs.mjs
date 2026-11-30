@@ -611,6 +611,9 @@ async function bookPdf() {
     const active = work.work.find(j => j.what === 'job' && j.kind === 'book-build');
     check('headless worker sees the accepted build while no Parseh page is open',
           work.busy && active && active.partner_name === partnerName && !!active.title, JSON.stringify(work));
+    // a0.7.3 P4: the computer's stage named, so the notification says what it is doing even with no count
+    check('the followed job names its stage (what the computer said, or that it took it)',
+          active && typeof active.stage === 'string' && active.stage.length > 0, JSON.stringify(active));
   } finally {
     await Deno.remove(hold);
   }

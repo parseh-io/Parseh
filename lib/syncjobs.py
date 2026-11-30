@@ -148,13 +148,26 @@ def _job_work(rec):
         if old:
             _WORK.pop(key).close()
         return
-    progress = rec.get("progress") or [0, 0]
+    # THE PARTNER'S STAGE AND COUNT (a0.7.3 P4), as its jobs.state said them at the last look (_follow, every TICK):
+    # `stage` its words ("building the PDF…", "drawing 2 of 5…"), done/total where it counts, else 0/0 and the
+    # shell draws an indeterminate bar with the stage named
+    progress = rec.get("progress") if isinstance(rec.get("progress"), (list, tuple)) else [0, 0]
+    progress = (list(progress) + [0, 0])[:2]
+    done, total = (_whole(x) for x in progress)
     fields = dict(phase="job", title=rec.get("title") or "Sent job", kind=rec["kind"],
-                  partner_name=rec.get("taken_by_name"), done=progress[0] or 0, total=progress[1] or 0)
+                  partner_name=rec.get("taken_by_name"), done=min(done, total), total=total,
+                  stage=rec.get("their_say") or "taken by %s" % (rec.get("taken_by_name") or "a computer"))
     if old:
         old.update(**fields)
     else:
         _WORK[key] = workstate.Work("job", rec.get("taken_by"), **fields)
+
+
+def _whole(x):
+    try:
+        return max(0, int(x or 0))
+    except (TypeError, ValueError):
+        return 0
 
 
 def _save():
@@ -544,7 +557,7 @@ def _run_draw(rec, say):
         ck = str(b.get("ck") or "")
         if not latexdraw.KEY_RE.match(ck):
             continue
-        say("drawing %d of %d…" % (i, len(blocks)))
+        say("drawing %d of %d…" % (i, len(blocks)), progress=[i - 1, len(blocks)])
         tex, theme, inline = str(b.get("tex") or ""), b.get("theme") or None, bool(b.get("inline"))
         p = latexdraw.plan(tex, theme, inline=inline)
         if not p.get("ok") or p.get("elsewhere"):
@@ -1408,9 +1421,12 @@ def _work(jid):
         if rec is None:
             return
 
-    def say(words):
+    def say(words, progress=None, **_kw):
+        # `progress` [done, total] where the runner counts (drawings, a transcription's seconds); jobs.state hands
+        # both to the asker, whose /__work draws the bar (a0.7.3 P4)
         with _LOCK:
             rec["say"] = str(words)[:300]
+            rec["progress"] = list(progress) if progress else None
 
     try:
         out = RUNNERS[rec["kind"]](rec, say)
@@ -1705,7 +1721,7 @@ def _give_back(rec, why):
     with _LOCK:
         if pid and pid not in rec["drops"]:
             rec["drops"].append(pid)
-        rec.update(state="waiting", taken_by=None, taken_by_name=None, heard=None, note=why,
+        rec.update(state="waiting", taken_by=None, taken_by_name=None, heard=None, note=why, their_say="",
                    say="waiting for a computer: " + why, at=time.time())
         _job_work(rec)
         _save()
@@ -1728,6 +1744,7 @@ def _follow(rec):
     if st == "running":
         with _LOCK:
             rec["say"] = "on %s" % name + (": " + ans["say"] if ans.get("say") else "")
+            rec["their_say"] = ans.get("say") or ""
             for k in ("stage", "progress", "waits"):
                 rec[k] = ans.get(k)
             _job_work(rec)

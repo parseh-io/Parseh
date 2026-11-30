@@ -3054,6 +3054,47 @@ def activity_now():
     return dict(activity.snapshot(extra), ok=True)
 
 
+def work_here():
+    """THE APP MODE'S OWN LONG WORK, for GET /__work (lib/workstate.py LOCAL, a0.7.3 P4): what is running in
+    activity_now(), and the work only a device's notification needs to hear of -- a backup being loaded (Settings on
+    the device), the analyzers being fetched, the packages being added, the likelihood runtime being installed.
+    Running entries only, in lib/activity.py's shape.  Off the app mode: nothing (a computer has no shell to tell)."""
+    if not appmode.on():
+        return []
+    out = list(activity_now()["running"])
+    now = time.time()
+    for tid, t in appsettings.running_tasks():
+        out.append(activity.entry("import:%s" % tid, "restore", t.get("line") or "Loading a backup",
+                                  t.get("at") or now, stage=t.get("line") or None))
+    ga = sys.modules.get("getanalysis")
+    if ga is not None:
+        j = ga.job()
+        if j.get("state") == "running":
+            items = j.get("items") or []
+            out.append(activity.entry("analyzers@%.3f" % (j.get("started") or 0), "install",
+                                      "Getting the word analyzers", j.get("started") or now,
+                                      done=len(j.get("done") or []), total=len(items) or None,
+                                      stage=j.get("now") or None, unit="items"))
+    with envpackages.LOCK:
+        e = dict(envpackages.JOB)
+    if e.get("running"):
+        out.append(activity.entry("packages@%.3f" % (e.get("started") or 0), "install", "Adding packages",
+                                  e.get("started") or now, stage=e.get("say") or None))
+    with lmlikelihoodconfig.LOCK:
+        lm = dict(lmlikelihoodconfig.INSTALL)
+    if lm.get("state") == "installing":
+        out.append(activity.entry("likelihood-runtime", "install", "Installing the scoring runtime", now))
+    return out
+
+
+def _work_source():
+    import workstate
+    workstate.LOCAL = work_here
+
+
+_work_source()
+
+
 
 # the one sentence a refused body is answered with, where "bad JSON body"
 # would not say what to do (_json_body): still a JSONDecodeError, so every
@@ -9582,13 +9623,38 @@ def shelf_housekeeping(app, check_books=None):
     elif check_books:
         check_books()
     _lower_this_thread()
-    for what, job in (("the films and sounds sent and never adopted", filmdoor.sweep),
-                      ("the LaTeX drawings' cache", _repair_latex_cache),
-                      ("the counts kept for readers that are gone", make_index.prune_reader_meta)):
-        try:
-            job()
-        except Exception as e:                  # noqa: BLE001 -- housekeeping never stops Parseh
-            print("!! could not tidy %s: %s" % (what, e), flush=True)
+    # A LONG TIDYING IS WORK THE DEVICE'S NOTIFICATION SHOWS (a0.7.3 P4, GET /__work): said only once it has taken
+    # HOUSEKEEPING_LONG seconds, so a start that tidies in a moment shows nothing; the computer's pages, as before
+    steps = (("the films and sounds sent and never adopted", filmdoor.sweep),
+             ("the LaTeX drawings' cache", _repair_latex_cache),
+             ("the counts kept for readers that are gone", make_index.prune_reader_meta))
+    said = {"tok": None, "stage": None, "over": False}
+    lock = threading.Lock()
+
+    def say_it():
+        with lock:
+            if app and not said["over"] and said["tok"] is None:
+                said["tok"] = activity.begin("tidy", "Tidying this device after the start", stage=said["stage"])
+    timer = threading.Timer(HOUSEKEEPING_LONG, say_it)
+    timer.daemon = True
+    timer.start()
+    try:
+        for i, (what, job) in enumerate(steps, 1):
+            with lock:
+                said["stage"] = "%d of %d: %s" % (i, len(steps), what)
+                activity.progress(said["tok"], stage=said["stage"])
+            try:
+                job()
+            except Exception as e:                  # noqa: BLE001 -- housekeeping never stops Parseh
+                print("!! could not tidy %s: %s" % (what, e), flush=True)
+    finally:
+        timer.cancel()
+        with lock:
+            said["over"] = True
+            activity.end(said["tok"])
+
+
+HOUSEKEEPING_LONG = 3.0     # seconds the start's tidying runs before a device's notification says it
 
 
 def main():
