@@ -565,7 +565,7 @@
     var P = F.data.prompt;
     if (!P || !prepared) return;
     var full = RT.withWay(P.text, {back: F.state.back || 'file', want: P.want});
-    AF.copyParts($('#prompt-copy'), full, null, {F: F, slot: 'sent', title: F.name || P.title || P.id});
+    AF.copyParts($('#prompt-copy'), full, null, {F: F, slot: 'promptOut', title: F.name || P.title || P.id});
   }
   var langsIn = false;
   function prepare() {
@@ -590,7 +590,7 @@
         var again = !!(was && was.text);
         F.data.prompt = prepared = {sig: sig, text: r.body.prompt, want: r.body.want, captions: r.body.captions,
                                     id: r.body.id, exists: r.body.exists, title: r.body.title || ''};
-        if (again) F.data.sent = {};                       // a new prompt: what was sent was the old one
+        if (again) F.data.promptOut = {};                       // a new prompt: what was sent was the old one
         F.data.vid = r.body.id; F.save();
         wait.textContent = (again ? 'The prompt was made again: the transcript, the languages or the details changed since it was sent. ' : '') +
           r.body.want + ' of ' + r.body.captions + ' captions to gloss' + (r.body.exists ? '; this video is already on your shelf.' : '.');

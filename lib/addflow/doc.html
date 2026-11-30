@@ -265,7 +265,7 @@
       if (r.status !== 200 || !r.body.prompt) { $('#copy').innerHTML = ''; AF.refuse($('#s-copy'), r.body.error || r.body.prompt_error || 'The prompt could not be made.'); return; }
       AF.refuse($('#s-copy'), '');
       prompt = r.body.prompt + '\n\n' + $('#d-q').value.trim();
-      AF.copyParts($('#copy'), prompt, null, {F: F, slot: 'sent', title: $('#d-q').value.trim().slice(0, 40) || 'a document'});
+      AF.copyParts($('#copy'), prompt, null, {F: F, slot: 'promptOut', title: $('#d-q').value.trim().slice(0, 40) || 'a document'});
       F.title(($('#d-q').value.trim() || 'a document').slice(0, 60));
       F.st.refresh();
     });

@@ -42,7 +42,7 @@ class Stores(unittest.TestCase):
 
 class BigDrafts(Stores):
     def test_a_big_value_in_a_file_of_its_own(self):
-        answer = "```json\n" + json.dumps({"captions": [{"i": i, "chunks": [{"fa": "سلام" * 40}]} for i in range(4000)]},
+        answer = "```json\n" + json.dumps({"captions": [{"i": i, "chunks": [{"fa": "سلام" * 40}]} for i in range(7000)]},
                                           ensure_ascii=False) + "\n```"
         self.assertGreater(len(answer.encode("utf-8")), 2 * 1024 * 1024, "a whole video's answer, over the old cap")
         drafts.put("add:video", {"fields": {"v-ans": answer}, "i": 6})

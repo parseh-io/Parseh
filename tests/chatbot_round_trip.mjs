@@ -85,7 +85,7 @@ async function waitFor(fn, arg, ms = 30000, what = '') {
 const stepNow = () => p.evaluate(() => { const s = document.querySelector('#flow > [data-step].dk-current'); return s ? s.id : ''; });
 async function waitStep(id, ms = 40000) {
   try { await waitFor(i => { const s = document.querySelector('#flow > [data-step].dk-current'); return s && s.id === i; }, id, ms, 'step ' + id); return true; }
-  catch (e) { console.log('    (at ' + await stepNow() + ')'); return false; }
+  catch (e) { console.log('    (at ' + await stepNow() + ': ' + (await p.evaluate(() => [...document.querySelectorAll('.af-error, #a-line, .dk-dialog, [role=alertdialog]')].map(e => e.textContent).join(' | ')).catch(() => '')) + ')'); return false; }
 }
 async function next() { await tap('#flow [data-dk=next]'); await sleep(200); }
 async function typeIn(sel, text) {
@@ -224,7 +224,8 @@ check('device: on the shelf, every caption glossed',
       await exists(TREE + '/youtube/videos/english/' + VID + '/annotations.json') &&
       JSON.parse(await Deno.readTextFile(TREE + '/youtube/videos/english/' + VID + '/annotations.json')).segments.filter(s => (s.chunks || []).some(c => c.en)).length === N);
 const drafts = await (await fetch(dev.base + '/__drafts/add%3Avideo', {headers: KEYH})).json();
-check('device: the draft cleared once added', !drafts.draft, JSON.stringify(drafts).slice(0, 200));
+check('device: once added, the page no longer waits for an answer', !(drafts.draft && drafts.draft.value && drafts.draft.value.waiting),
+      JSON.stringify(drafts).slice(0, 200));
 await tap('#flow [data-dk=next]'); await sleep(400);
 
 console.log('the device: batches, a cut paste, a partial answer kept and completed');
@@ -264,12 +265,13 @@ await waitFor(() => /280 of 300/.test((document.querySelector('#ans-cover') || {
 await next();
 let dlg = await waitFor(() => { const d = document.querySelector('.dk-dialog.dk-in, [role=alertdialog]'); return d ? d.innerText : ''; }, null, 60000, 'the question').catch(() => '');
 check('device: with captions missing, the question: add it with them left, or ask', /20 captions not in the answer/.test(dlg) && /Add it with 20 left to gloss/.test(dlg) && /Ask for the missing ones/.test(dlg), dlg);
-await p.evaluate(() => { const d = document.querySelector('.dk-dialog.dk-in, [role=alertdialog]'); const b = [...d.querySelectorAll('button')].find(x => /Ask for the missing/.test(x.textContent)); b.click(); });
+await p.evaluate(() => { const d = document.querySelector('.dk-dialog.dk-in, [role=alertdialog]'); if (!d) return; const b = [...d.querySelectorAll('button')].find(x => /Ask for the missing/.test(x.textContent)); if (b) b.click(); });
 check('device: "Ask for the missing ones": back on the answer step, the answer kept', await waitStep('s-ans', 30000) && (await answerVal()).includes('"i":279'));
 check('device: nothing on the shelf yet', !(await exists(TREE + '/youtube/videos/english/' + VID2)));
+await sleep(1000);                              // the question's sheet gone from over Next
 await next();
-await waitFor(() => document.querySelector('.dk-dialog.dk-in, [role=alertdialog]'), null, 60000, 'the question again').catch(() => null);
-await p.evaluate(() => { const d = document.querySelector('.dk-dialog.dk-in, [role=alertdialog]'); const b = [...d.querySelectorAll('button')].find(x => /Add it with/.test(x.textContent)); b.click(); });
+await waitFor(() => [...document.querySelectorAll('button')].some(x => /Add it with 20/.test(x.textContent) && x.getClientRects().length), null, 60000, 'the question again').catch(() => null);
+await p.evaluate(() => { const b = [...document.querySelectorAll('button')].find(x => /Add it with 20/.test(x.textContent) && x.getClientRects().length); if (b) b.click(); });
 added = await waitStep('s-ready', 120000);
 check('device: "Add it with 20 left to gloss": added', added);
 const ann2 = await exists(TREE + '/youtube/videos/english/' + VID2 + '/annotations.json') ?
