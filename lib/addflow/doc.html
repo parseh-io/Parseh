@@ -312,8 +312,10 @@
       var li = document.createElement('li');
       li.innerHTML = '<span><b>' + AF.esc(f.name) + '</b><small>' + AF.esc(f.say || '') + '</small></span>';
       if (f.state === 'needs') {
-        var fix = K.button(f.need === 'header' ? 'Its header…' : 'Its name…', 'dk-primary', 'Answer for ' + f.name);
-        fix.addEventListener('click', function () { answerFile(n); });
+        // 'again': this page no longer holds the file (a reload or a kill while it was being added): it is chosen again
+        var fix = f.need === 'again' ? K.button('Choose it again', 'dk-primary', 'Choose ' + f.name + ' again') :
+                  K.button(f.need === 'header' ? 'Its header…' : 'Its name…', 'dk-primary', 'Answer for ' + f.name);
+        fix.addEventListener('click', function () { if (f.need === 'again') chooseAgain(n); else answerFile(n); });
         var skip = K.button('Skip this file', '', 'Skip ' + f.name);
         skip.addEventListener('click', function () { f.state = 'skipped'; f.say = 'skipped'; drawFiles(); F.changed(); });
         var row = document.createElement('span'); row.className = 'af-row'; row.appendChild(fix); row.appendChild(skip);
@@ -324,16 +326,24 @@
     F.st.refresh();
   }
   var held = {};                                     // the files chosen, kept in this page while it is open
+  var flying = {};                                   // ... and those on their way to the studio now
   function blankOnly(b) {
     var miss = b.files ? [].concat.apply([], b.files.map(function (x) { return x.missing || []; })) : (b.missing || []);
     var titled = b.files ? b.files.every(function (x) { return x.defaults && x.defaults.title; }) : !!(b.defaults && b.defaults.title);
     return miss.length && titled && miss.every(function (k) { return k === 'subtitle' || k === 'note'; });
   }
   function sendFile(n, extra) {
-    var f = F.data.files[n], file = held[n];
-    if (!file) { f.state = 'needs'; f.need = 'again'; f.say = 'choose it again'; return Promise.resolve(); }
+    var f = (F.data.files || [])[n], file = held[n];
+    if (!f) return Promise.resolve();                // the row is gone (a restore put back a copy without it)
+    if (!file) { f.state = 'needs'; f.need = 'again'; f.say = 'choose it again'; drawFiles(); F.changed(); return Promise.resolve(); }
     extra = extra || {};
+    flying[n] = file;
     var done = function (r) {
+      if (flying[n] === file) delete flying[n];
+      // the answer goes to the row as the page holds it now: a restore meanwhile may have put a copy in its place
+      var now = (F.data.files || [])[n];
+      if (!now || now.name !== f.name) return;
+      f = now;
       if (r.status === 201) { f.state = 'added'; f.say = 'added'; f.ids = (r.body.meta ? [r.body.meta.id] : (r.body.made || r.body.docs || []).map(function (m) { return m.id || m; })); }
       else if (r.status === 422 && !extra.auto && blankOnly(r.body)) {
         // only a subtitle or a note line missing (they may be blank): answered with what the file says, unasked
@@ -353,11 +363,27 @@
       return fetch('/studio/api/docs/zip' + q, {method: 'POST', body: file, credentials: 'same-origin',
                                                  headers: {'Content-Type': 'application/zip'}})
         .then(function (r) { return r.text().then(function (t) { var j; try { j = JSON.parse(t); } catch (e) { j = {error: t}; } return {status: r.status, body: j}; }); })
-        .then(done);
+        .then(done, failed);
     }
     return file.text().then(function (text) {
-      return AF.json('/studio/api/docs', Object.assign({markdown: text, check_header: !extra.header, name: f.name}, extra)).then(done);
+      return AF.json('/studio/api/docs', Object.assign({markdown: text, check_header: !extra.header, name: f.name}, extra));
+    }).then(done, failed);
+    function failed(e) { done({status: 0, body: {error: (e && e.message) || 'could not be added'}}); }
+  }
+  // a row whose file this page no longer holds: the picker again, for that row alone
+  function chooseAgain(n) {
+    AF.pick('.md,.markdown,.zip,text/markdown,application/zip', false).then(function (fs) {
+      if (!fs.length || !(F.data.files || [])[n]) return;
+      held[n] = fs[0];
+      F.data.files[n] = {name: fs[0].name, state: 'sending', say: 'adding…'};
+      F.save();                             // an edit, as the first pick is: an older draft read must not undo it
+      drawFiles();
+      sendFile(n).then(countAdded);
     });
+  }
+  function countAdded() {
+    var c = (F.data.files || []).filter(function (f) { return f.state === 'added'; }).length;
+    F.title(c + ' document' + (c === 1 ? '' : 's'));
   }
   function answerFile(n) {
     var f = F.data.files[n];
@@ -402,14 +428,18 @@
       drawFiles();
       var chain = Promise.resolve();
       fs.forEach(function (_f, k) { chain = chain.then(function () { return sendFile(start + k); }); });
-      chain.then(function () {
-        var c = F.data.files.filter(function (f) { return f.state === 'added'; }).length;
-        F.title(c + ' document' + (c === 1 ? '' : 's'));
-      });
+      chain.then(countAdded);
     });
   });
   F.onRestore(function () {
-    (F.data.files || []).forEach(function (f, n) { if (f.state === 'sending' || (f.state === 'needs' && !held[n])) { f.state = 'needs'; f.need = f.need || 'again'; f.say = f.state === 'sending' ? 'did not finish; choose it again' : f.say; } });
+    // a row being added when the copy was saved: still on its way if this page sends it now; otherwise it did not finish
+    // (a reload, or Android killed the page), and like a row that still needs something it is chosen again
+    (F.data.files || []).forEach(function (f, n) {
+      if (f.state === 'sending' && flying[n] && held[n] && flying[n].name === f.name) return;
+      if (f.state !== 'sending' && (f.state !== 'needs' || held[n])) return;
+      f.say = f.state === 'sending' ? 'did not finish; choose it again' : 'choose it again';
+      f.state = 'needs'; f.need = 'again';
+    });
     drawFiles();
     if (F.data.backup) AF.resumeSend(F, 'backup', $('#b-send')).then(function (v) { if (v && v.token) AF.look(v.token, 'doc').then(describeBackup); });
     $('#d-ans').dispatchEvent(new Event('input'));
