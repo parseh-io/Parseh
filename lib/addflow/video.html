@@ -95,22 +95,37 @@
     </ul>
   </section>
 
+  <!-- THE ROUND TRIP WITH A CHATBOT (a0.7.3 P3; docs/chatbot-round-trip.md): the prompt goes as a file (or in
+       parts), the answer comes back as a file (or in batches pasted one by one); everything in the draft -->
   <section data-step data-title="The prompt" data-when="gl=chatbot" data-next="I have its answer" id="s-prompt">
     <h2>The prompt</h2>
-    <p class="af-lead">Paste it into your chatbot app; when it has answered, come back: this page waits here.</p>
+    <p class="af-lead">Send it to your chatbot; when it has answered, come back: this page waits here.</p>
+    <div class="af-backway">
+      <p class="hint">How the answer comes back</p>
+      <ul class="af-ways" id="back">
+        <li><button type="button" class="af-way" data-v="file"><span class="ic">&#128196;</span><div><b>As one file</b><span class="sub">The chatbot makes parseh-answer.json: share it to Parseh, or choose it on the next step.</span></div></button></li>
+        <li><button type="button" class="af-way" data-v="batches"><span class="ic">&#9776;</span><div><b>In small batches</b><span class="sub">About 40 captions a message, each one pasted on the next step.</span></div></button></li>
+      </ul>
+    </div>
     <div class="af-say" id="prompt-wait" hidden></div>
     <div id="prompt-copy"></div>
   </section>
 
   <section data-step data-title="The answer" data-when="gl=chatbot" data-next="Check and add" id="s-ans">
+    <div class="af-row"><button type="button" class="dk-btn dk-primary" id="ans-file">Choose the answer file</button></div>
+    <p class="hint" id="ans-share" hidden>Or, in the chatbot app, share its file or its answer to Parseh: it arrives here.</p>
+    <div class="af-say af-offer" id="ans-offer" hidden></div>
     <div class="dk-bigfield af-bigfield">
       <div class="dk-tools">
         <label for="v-ans" class="dk-label" data-dkit>The chatbot’s answer</label>
-        <button type="button" class="dk-btn" id="paste-ans">Paste</button>
+        <button type="button" class="dk-btn" id="paste-ans" title="Add what the clipboard holds to the answer">Paste</button>
+        <button type="button" class="dk-btn" id="ans-clear" title="Empty the answer box">Empty</button>
       </div>
       <textarea id="v-ans" data-keep dir="auto" spellcheck="false"></textarea>
     </div>
+    <p class="hint af-cut" id="ans-cut" hidden></p>
     <p class="hint" id="ans-count">&nbsp;</p>
+    <div class="af-cover" id="ans-cover" hidden></div>
   </section>
 
   <section data-step data-title="Start it empty" data-when="gl=none" data-next="Start it" id="s-empty">
@@ -162,16 +177,37 @@
     onStep: function (i, el, restoring) {
       if (el.id === 's-tr') askWho();
       if (el.id === 's-prompt') prepare();
+      if (el.id === 's-ans') { checkSoon(0); }
       if (el.id === 's-adding') start();
       if (el.id === 's-ready') ready();
+    },
+    // a0.7.3 P3.2: on the prompt and the answer steps this page waits for a chatbot's answer shared to the app
+    waiting: function (cur) {
+      return F.state.gl === 'chatbot' && cur && (cur.id === 's-prompt' || cur.id === 's-ans') ?
+        {href: '/m/videos/add/', what: 'Add a video · the chatbot’s answer'} : null;
     }});
+  var RT = window.ParsehRoundTrip;
+  if (!F.state.back) F.state.back = 'file';
   AF.tiles($('#src'), 'src', F, function () { AF.goOn(F); });       // decision 7: the card is the answer
   AF.tiles($('#gl'), 'gl', F, function () { AF.goOn(F); });
   AF.tiles($('#zip-dup'), 'dup', F);
+  AF.tiles($('#back'), 'back', F, function () { drawPrompt(); checkSoon(0); });
   AF.fillLangs($('#v-lang'), 'lang'); AF.fillLangs($('#v-gloss'), 'gloss');
   AF.paste($('#paste-url'), $('#v-url'));
   AF.paste($('#paste-tr'), $('#v-tr'));
-  AF.paste($('#paste-ans'), $('#v-ans'));
+  // P3.4: each paste is ADDED to the answer (later wins per caption), and said when it arrived cut
+  AF.paste($('#paste-ans'), $('#v-ans'), function (t) { saidCut(t); }, {add: true});
+  AF.answerFile($('#ans-file'), $('#v-ans'), function (t) { saidCut(t); });
+  $('#ans-share').hidden = !RT.isApp();
+  $('#ans-clear').addEventListener('click', function () {
+    if (!$('#v-ans').value.trim()) return;
+    K.dialog({title: 'Empty the answer box?', text: 'Everything received so far goes; the prompt stays.', ok: 'Empty it', cancel: 'Keep it'})
+      .then(function (y) { if (y) { $('#v-ans').value = ''; $('#v-ans').dispatchEvent(new Event('input', {bubbles: true})); $('#ans-cut').hidden = true; } });
+  });
+  function saidCut(t) {
+    var c = RT.looksCut(t), el = $('#ans-cut');
+    el.hidden = !c; el.textContent = c || '';
+  }
   if (partner) $('#job-b').textContent = 'Have ' + partner + ' make it';
 
   /* Check paired computers as the step opens. A partner we have not heard from can still be selected;
@@ -319,6 +355,62 @@
     var n = (this.value.match(/```/g) || []).length / 2, c = (this.value.match(/"chunks"\s*:/g) || []).length;
     $('#ans-count').textContent = this.value.trim() ? Math.max(1, Math.floor(n)) + ' block(s) found, ' + c + ' captions glossed.' : ' ';
   });
+  /* ---- a0.7.3 P3.4, P3.5: HOW MUCH THE ANSWER COVERS, asked of the server (the add's own parser and matching):
+     the captions answered and missing, a block that arrived cut, each batch's state, and the exact message for the
+     chatbot -- "next", or the missing ones by number ---- */
+  var checkTimer = null, checkSeq = 0;
+  $('#v-ans').addEventListener('input', function () { checkSoon(); });
+  function checkSoon(ms) {
+    clearTimeout(checkTimer);
+    checkTimer = setTimeout(check, ms == null ? 700 : ms);
+  }
+  function check() {
+    var ans = $('#v-ans').value, box = $('#ans-cover');
+    if (F.state.gl !== 'chatbot') return;
+    if (!ans.trim()) { box.hidden = true; return; }
+    var seq = ++checkSeq;
+    AF.json('/youtube/api/coverage', {transcript: $('#v-tr').value, lang: $('#v-lang').value, answer: ans}).then(function (r) {
+      if (seq !== checkSeq) return;
+      if (r.status !== 200 || !r.body.ok) { box.hidden = false; box.textContent = r.body.error || 'The answer could not be read.'; return; }
+      RT.drawCover(box, r.body, {back: F.state.back || 'file', button: function (label, text, id) {
+        var b = K.button(label, 'af-copy', label);
+        b.id = id;
+        AF.copy(b, text);
+        return b;
+      }});
+    });
+  }
+
+  /* ---- a0.7.3 P3.2: AN ANSWER SHARED TO THE APP, given to this page (lib/answers.py): added to the box, on the
+     answer step; one given to nobody is offered ("Use it") ---- */
+  function toAnswerStep() {
+    var steps = Array.prototype.slice.call(F.st.el.querySelectorAll(':scope > [data-step]'));
+    var k = steps.indexOf($('#s-ans'));
+    if (F.state.gl === 'chatbot' && F.st.index() < k) { F.st.refresh(); F.st.go(k); }
+  }
+  function takeAnswer(text) {
+    var f = $('#v-ans');
+    f.value = RT.addTo(f.value, text);
+    f.dispatchEvent(new Event('input', {bubbles: true}));
+    saidCut(text);
+    F.save();
+    toAnswerStep();
+    K.say('The chatbot’s answer is here.');
+  }
+  function offer(free) {
+    var box = $('#ans-offer');
+    box.innerHTML = ''; box.hidden = !free.length;
+    free.slice(-3).forEach(function (a) {
+      var p = document.createElement('div');
+      p.textContent = 'An answer arrived ' + RT.ago(a.at) + ': ' + a.name + ' (' + AF.size(a.chars) + '). ';
+      var b = K.button('Use it', 'dk-primary af-use', 'Add ' + a.name + ' to the answer');
+      b.addEventListener('click', function () {
+        RT.useFree(a.token).then(function (r) { takeAnswer(r.text); p.remove(); box.hidden = !box.childNodes.length; },
+                                 function (e) { K.say(e.message); });
+      });
+      p.appendChild(b); box.appendChild(p);
+    });
+  }
   $('#choose-srt').addEventListener('click', function () {
     AF.pick('.srt,.vtt,.txt,text/plain,text/vtt', false).then(function (fs) {
       if (!fs.length) return;
@@ -437,6 +529,10 @@
   });
   var given = new URLSearchParams(location.search).get('token');
   F.ready.then(function () {
+    // a0.7.3 P3.2: what was shared to the app for this page, and what was shared for nobody
+    RT.waiting(F.key, takeAnswer, function (free) { if (F.state.gl === 'chatbot') offer(free); });
+  });
+  F.ready.then(function () {
     if (given && !(F.data.zip && F.data.zip.token === given)) AF.json('/__add/file/' + given).then(function (r) {
       if (r.body.state !== 'in') return;
       F.state.src = 'zip'; F.data.zip = {token: given, name: r.body.name, bytes: r.body.bytes}; F.save();
@@ -456,18 +552,49 @@
     if (F.data.jobWords) b.wordtimes = F.data.jobWords;      // 4B: the word times the job brought back
     return Object.assign(b, ov.title ? {title: ov.title} : {}, extra || {});
   }
+  /* a0.7.3 P3.6: NOTHING LOST ON A RELOAD.  The prompt made is kept in the draft with what it was made from (its
+     inputs' signature): a page back after the app was stopped shows the same prompt, the same choices and the
+     parts already copied; it is made again only when its inputs changed, and then it says so */
+  function inputsSig() {
+    var b = body(); delete b.wordtimes;
+    var s = JSON.stringify(b), h = 0;
+    for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+    return s.length + ':' + h;
+  }
+  function drawPrompt() {
+    var P = F.data.prompt;
+    if (!P || !prepared) return;
+    var full = RT.withWay(P.text, {back: F.state.back || 'file', want: P.want});
+    AF.copyParts($('#prompt-copy'), full, null, {F: F, slot: 'sent', title: F.name || P.title || P.id});
+  }
+  var langsIn = false;
   function prepare() {
     var wait = $('#prompt-wait');
     if (prepared) return;
+    // the languages' lists first: a signature read from a select not yet filled would make the prompt again
+    if (!langsIn) { AF.languages().then(function () { langsIn = true; setTimeout(prepare, 0); }); return; }
     $('#prompt-copy').innerHTML = '';
     var go = function () {
+      var sig = inputsSig(), was = F.data.prompt;
+      if (was && was.sig === sig && was.text) {           // the same inputs: the same prompt, not made again
+        prepared = was; AF.refuse($('#s-prompt'), '');
+        wait.hidden = false;
+        wait.textContent = was.want + ' of ' + was.captions + ' captions to gloss' + (was.exists ? '; this video is already on your shelf.' : '.');
+        drawPrompt(); F.st.refresh();
+        return;
+      }
       wait.hidden = false; wait.textContent = 'Making the prompt…';
       AF.json('/youtube/api/prepare', body()).then(function (r) {
         if (r.status !== 200 || !r.body.ok) { wait.hidden = true; AF.refuse($('#s-prompt'), r.body.error || 'The prompt could not be made.'); return; }
         AF.refuse($('#s-prompt'), '');
-        prepared = r.body; F.data.vid = r.body.id; F.save();
-        wait.textContent = r.body.want + ' of ' + r.body.captions + ' captions to gloss' + (r.body.exists ? '; this video is already on your shelf.' : '.');
-        AF.copyParts($('#prompt-copy'), r.body.prompt, 'parseh-video-prompt.txt');
+        var again = !!(was && was.text);
+        F.data.prompt = prepared = {sig: sig, text: r.body.prompt, want: r.body.want, captions: r.body.captions,
+                                    id: r.body.id, exists: r.body.exists, title: r.body.title || ''};
+        if (again) F.data.sent = {};                       // a new prompt: what was sent was the old one
+        F.data.vid = r.body.id; F.save();
+        wait.textContent = (again ? 'The prompt was made again: the transcript, the languages or the details changed since it was sent. ' : '') +
+          r.body.want + ' of ' + r.body.captions + ' captions to gloss' + (r.body.exists ? '; this video is already on your shelf.' : '.');
+        drawPrompt();
         F.st.refresh();
       });
     };
@@ -533,6 +660,20 @@
                              ok: 'Replace it', cancel: "Don't add it"}).then(function (yes) {
               if (yes) return send({replace: true});
               F.data.result = {skipped: true}; F.save(); F.st.next();
+            });
+          }
+          // a0.7.3 P3.5: an answer that misses captions and nothing else is KEPT (the box is in the draft) and the
+          // person chooses: add it now with those left to gloss in the player, or ask the chatbot for them
+          if (r.status === 400 && r.body.only_missing && !(extra && extra.allow_missing)) {
+            var n = (r.body.missing || []).length;
+            return K.dialog({title: n + ' caption' + (n === 1 ? '' : 's') + ' not in the answer',
+                             text: 'Missing: ' + r.body.missing_text + '. Add the video now, with ' + (n === 1 ? 'it' : 'them') +
+                                   ' left to gloss in the player, or ask the chatbot for ' + (n === 1 ? 'it' : 'them') + ' first?',
+                             ok: 'Add it with ' + n + ' left to gloss', cancel: 'Ask for the missing ones'}).then(function (yes) {
+              if (yes) return send({allow_missing: true});
+              back('s-ans', 'Not added yet: ' + n + ' caption' + (n === 1 ? ' is' : 's are') + ' missing (' + r.body.missing_text +
+                   '). Copy the message below for the chatbot; its answer pasted or chosen here is added to what is there.');
+              checkSoon(0);
             });
           }
           if (r.status !== 200 || r.body.ok === false) {

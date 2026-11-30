@@ -61,6 +61,19 @@ html:not([data-form=narrow]) .af-two{grid-template-columns:1fr 1fr}
 .af-copyparts .dk-btn{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px}
 .af-copyparts small{opacity:.85;font-size:13px}
 .af-copy.af-copied::after{content:'\2713 copied';font-size:13px;margin-left:8px}
+/* the round trip with a chatbot (a0.7.3 P3; docs/chatbot-round-trip.md): the file first, parts under it */
+.af-send{width:100%}
+.af-copy.af-copyfail{border-color:var(--dk-warn,#b45309)}
+.af-copy.af-copyfail::after{content:'not copied';font-size:13px;margin-left:8px}
+.af-partsway{margin-top:14px}
+.af-partsway>summary{min-height:48px;display:flex;align-items:center;cursor:pointer;color:var(--dk-dim,inherit)}
+.af-chatbot select,.af-chatbot input{margin-top:4px}
+.af-backway{margin:6px 0 12px}
+.af-cover{margin:8px 0}
+.af-cover.af-full{color:var(--dk-ok,#15803d)}
+.af-cover b{font-weight:600}
+.af-offer{margin:8px 0}
+.af-cut{color:var(--dk-warn,#b45309)}
 .af-chips{display:flex;flex-wrap:wrap;gap:8px}
 .af-chips .dk-btn[aria-pressed=true]{background:var(--dk-hl);border-color:var(--dk-accent);font-weight:600}
 .af-list{list-style:none;margin:0;padding:0}

@@ -8619,8 +8619,11 @@ const rgRow = window.ParsehLLMRow ? ParsehLLMRow.mount($('#rgrow'), {
   // server for this book's language, and start from what the book's own record says of them
   lang: LANG.code, book: (/^(\/books\/[^\/]+\/[^\/]+)\//.exec(location.pathname) || [])[1],
   setFact: (name, value) => rgSetFact(name, value),
-  ids: {copy: 'rgcopy', size: 'rgsize', say: 'rgcopysay', hand: 'rgout', handRow: 'rgoutrow'},
-  remind: 'paste it into a chatbot, then paste its whole answer into the box below.',
+  ids: {copy: 'rgcopy', size: 'rgsize', say: 'rgcopysay', hand: 'rgout', handRow: 'rgoutrow', send: 'rgsend'},
+  // the prompt as a file, asking for the answer as one (a0.7.3; lib/roundtrip.js, docs/chatbot-round-trip.md)
+  send: {name: () => window.ParsehRoundTrip ? ParsehRoundTrip.fileName((document.title || 'book') + ' stretch') : 'parseh-prompt.md',
+         way: {back: 'file', unit: 'sentence'}},
+  remind: 'send it to a chatbot (or copy it), then bring its answer back below: its file, or what it wrote.',
   getText: () => rgText(), onCopied: (ok, text) => rgCopied(ok, text),
   // a press: what was said of the last one is not about this one, and a
   // confirmation to replace glosses was about what was counted
@@ -8913,6 +8916,25 @@ $('#rgfill').onclick = () => rgFill();
 $('#rgregloss').addEventListener('change', rgState);
 $('#rgperfield').addEventListener('change', rgState);
 $('#rgans').addEventListener('input', rgDisarm);
+// THE ANSWER FROM A FILE (a0.7.3): chosen, or dropped on the box; either is added under what is there
+(function () {
+  const ans = $('#rgans'), fill = $('#rgfill');
+  if (!ans || !fill) return;
+  const b = document.createElement('button');
+  b.type = 'button'; b.id = 'rgfile'; b.textContent = 'choose the answer file';
+  b.title = "the chatbot's parseh-answer.json (or .txt, .md): added under what is in the box";
+  fill.parentNode.insertBefore(b, fill);
+  const add = text => {
+    const R = window.ParsehRoundTrip;
+    ans.value = R ? R.addTo(ans.value, text) : text;
+    ans.dispatchEvent(new Event('input', {bubbles: true}));
+    const cut = R && R.looksCut(text);
+    if (cut) rgSum(cut, true);
+  };
+  b.addEventListener('click', () => { if (window.ParsehRoundTrip) ParsehRoundTrip.chooseFile().then(f => { if (f) add(f.text); }); });
+  const wire = () => { if (window.ParsehRoundTrip) ParsehRoundTrip.drop(ans, add); };
+  wire(); window.addEventListener('load', wire);
+})();
 // Ctrl+Enter in the answer box fills, as it saves in the chunk sheet
 $('#rgans').addEventListener('keydown', e => {
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
