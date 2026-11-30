@@ -282,7 +282,11 @@ a.book .by{font-family:var(--tl-font,Vazirmatn,serif);direction:var(--tl-dir,rtl
 a.book .lat{color:var(--ink);font-size:15px;margin-top:8px}
 a.book .lat i{color:var(--dim);font-style:italic}
 a.book .blurb{color:var(--dim);font-size:13.5px;margin-top:7px}
-a.book .tags{margin-top:11px;display:flex;gap:6px;flex-wrap:wrap}
+a.book .tags{margin-top:11px;display:flex;gap:6px;flex-wrap:wrap;align-items:flex-start;align-content:flex-start}
+/* a row of pills never stretches one: each is as tall as its text, whatever
+   reserve the row keeps (a0.7.3, P1) -- every row of them, the computer's
+   .tags and the mobile pages' .m-tags alike */
+.tags,.m-tags{align-items:flex-start;align-content:flex-start}
 .tag{font-size:11px;color:var(--dim);border:1px solid var(--rule);
   border-radius:20px;padding:2px 9px;font-variant-numeric:tabular-nums}
 .tag.on{color:var(--accent);border-color:var(--accent)}
@@ -332,7 +336,7 @@ a.door .dfa{font-family:var(--tl-alt,'Noto Nastaliq Urdu',Vazirmatn,serif);font-
   line-height:1.9;direction:var(--tl-dir,rtl);text-align:start;color:var(--accent)}
 a.door .dname{font-size:19px;font-weight:600;margin-top:2px}
 a.door .dwhat{color:var(--dim);font-size:13.5px;margin-top:6px;line-height:1.5}
-a.door .tags{margin-top:12px;display:flex;gap:6px;flex-wrap:wrap}
+a.door .tags{margin-top:12px;display:flex;gap:6px;flex-wrap:wrap;align-items:flex-start;align-content:flex-start}
 .hub .row2{margin-top:14px;display:grid;grid-template-columns:1fr;gap:14px}
 a.door.wide{min-height:0;display:flex;gap:18px;align-items:center;flex-wrap:wrap}
 a.door.wide .dname{margin:0;font-size:16px}
@@ -845,9 +849,12 @@ body:not(.chunkflow) .pass.p2>.fvoc{display:none}
 [data-count-placeholder]::before{content:attr(data-count-placeholder)}
 .hub .brand+.parseh-langs{min-height:30px}
 /* The four-column grid gives each door about 128px inside its padding.
-   A second pill wraps here as soon as the counts reach a few digits. */
+   A second pill wraps here as soon as the counts reach a few digits.  The
+   line is kept only while a count is awaited (lib/shelfcounts.js marks its
+   slot data-filled when the figures arrive): kept for good, it stretched a
+   one-line row of pills to 51px tall (a0.7.3, P1). */
 @media (min-width:901px){
-  .hub-browser .doors .tags:has(template[data-hub-count="nchan"],template[data-hub-count="nxdue"]){
+  .hub-browser .doors .tags:has(template[data-hub-count="nchan"]:not([data-filled]),template[data-hub-count="nxdue"]:not([data-filled])){
     min-height:51px}
 }
 .hub template[data-hub-count="row"]:not([data-filled]),.hub template[data-hub-count="mrow"]:not([data-filled]){display:block;height:30px;margin:0 0 22px}

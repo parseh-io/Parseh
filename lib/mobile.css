@@ -130,7 +130,7 @@ a.m-door:active{border-color:var(--accent);transform:scale(.985)}
 a.m-door:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .m-door .m-dname{font-size:18px;font-weight:600;line-height:1.3}
 .m-door .m-dwhat{color:var(--dim);font-size:14px;line-height:1.4;margin-top:2px}
-.m-door .m-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.m-door .m-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:flex-start;align-content:flex-start}
 .m-door .m-tags .tag{font-size:12.5px;padding:2px 10px}
 /* the door's name in Persian, the brand's language whatever is being
    learned (data-lang="fa" hands it the nastaliq) */
@@ -216,7 +216,7 @@ a.m-book:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .m-book .m-blat i{color:var(--dim)}
 .m-book .m-bblurb{font-size:14px;line-height:1.45;color:var(--dim);margin-top:6px;
   display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}
-.m-book .m-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.m-book .m-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;align-items:flex-start;align-content:flex-start}
 .m-book .m-tags .tag{font-size:12.5px;padding:2px 10px}
 .m-book .m-tags .tag.no{color:var(--dim)}
 /* how far this phone has read (the reader's own reading place): a line
