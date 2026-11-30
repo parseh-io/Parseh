@@ -274,6 +274,8 @@ home()                     # config/sync (follows prefs.STORE unless HOME is set
 touch(path)                # = synctouch.touch
 flush() -> [change]        # record the units under what was touched (the server's thread does this 2 s after the last write)
 scan() -> [change]         # walk everything, compare with the log, tombstone what went: at start and BEFORE EACH SYNC
+                           # (joins the start-up scan while it runs; any other scan under way is waited for and
+                           # followed by ONE more, shared by every caller meanwhile: it may have walked past an edit)
 refresh(uid) -> change|None
 get(uid) -> {"unit","kind","rule","place","key","hash","files","vv","deleted","at","seq"} | None
 rows(prefix="", deleted=None) -> [row]
@@ -624,6 +626,18 @@ and any interrupted write have finished using it. Unused partial files expire
 after `PART_DAYS`. Updating Parseh preserves the saved chunks and the journal,
 so it can finish an interrupted write before placing the next partner's files.
 
+A journal never holds up the other units. A write that ends in a refusal (the
+written files do not match the partner's hash) removes its journal at once: that
+unit fails for this sync, as before, and the next unit is written. `recover()`
+drops a journal that can never be finished (a unit this Parseh does not know, a
+damaged journal, its staged files gone). One whose unit an editor has opened
+since is set aside in `config/sync/applying-waiting/`, one per unit: that unit
+waits ("editing") until the editor closes, then `recover()` finishes it, and the
+others go on. Only a disk error keeps `applying.json` in place, refusing new
+writes until it can be finished. With no journal, `recover()` returns without
+taking the apply lock, so another partner's `sync.have` or `sync.offer` never
+waits behind a film being placed.
+
 The ops, registered through lane A's `syncroutes.register` and called through
 `syncpeer.call`:
 
@@ -694,8 +708,10 @@ start(tick=None, change_debounce=None), stop()   # serve.py starts it; tests sto
 request(partner=None, why="")       # a sync soon (every partner when None)
 sync_now(partner=None, wait=False)  # "sync now"; wait=True -> {partner: summary}
 sync_from(partner, only=None, why="", wait=True) -> summary   # one pull
-sync_with(partner, why="") -> summary                           # pull, then nudge
-status() -> {"running", "partners": {id: {"state","last_ok","last_error","last","why", "progress"?}}, "pending", "elsewhere"}
+sync_with(partner, why="") -> summary                           # pull, then nudge (a device that only calls: pull,
+                                                                # then send, in ONE live record: never idle between)
+status() -> {"running", "partners": {id: {"state","last_ok","last_error","last","why",
+              "progress"? {"receiving"?, "sending"?}}}, "pending", "elsewhere"}
 ```
 
 A summary is `{"partner", "taken", "adopted", "held", "waiting", "elsewhere",
@@ -715,7 +731,11 @@ keyed `GET /__work` exposes the same work to the app with an optional change cur
 The active record names the partner, phase and current shelf item, its position among the items to move, and
 the byte counters for the current heavy file. The phases are `scanning`, `asking`, `sending`, `receiving`
 and `building`. Before a total is known the control describes the phase. The first sync includes the counts
-of books, videos, documents and decks to bring over. The most recent result per partner supplies the completion
+of books, videos, documents and decks to bring over; only the side that pulls says so (the computer receiving
+a device's first send does not), and an install from before a0.7.2 whose last run went through, took
+anything, or holds the partner's version of any unit is not at its first. Each record carries its
+`direction`, `receiving` or `sending`; a computer pulling from a partner while that partner pulls from it
+shows one meter each way. "Resuming where it stopped" belongs to the one item it resumed. The most recent result per partner supplies the completion
 line. Active records live in memory and disappear when the engine stops. Durable sync state lives in the log
 and the verified partial files.
 

@@ -103,11 +103,17 @@ headless worker. An immediate JSON snapshot looks like this.
 
 Entries describe a sync (`sync`), an individual heavy-file fetch (`fetch`) or an accepted sent job (`job`).
 A heavy fetch stays busy in its `saving` phase during the final disk copy and verification. When an
-editor holds the item, saving resumes after the editor closes. A job waiting for a computer or a
-person can wait with the service idle. Keep the
+editor holds the item, saving resumes after the editor closes. **A sent job keeps the device busy, and so the
+shell's foreground service, for as long as the job runs on the computer**: from the moment a computer takes it
+until its result is ready there, which for a film's transcript or a long book can be many minutes, with the
+device doing nothing but asking. A job waiting for a computer to take it, or for a person, is not busy and
+waits with the service idle. A device's sync is its pull and then its send in one record: the snapshot stays
+busy from the first to the last (its `direction` turns from `receiving` to `sending`), and its completion
+line in `last` names both, for example `3 received · 1 sent · 0 waiting · 0 failed`. Keep the
 existing service and its platform time limits. While observing the engine, pass the latest opaque cursor as
 `GET /__work?after=<cursor>`. The request returns when something changes or after 20 seconds. Concurrent
-work has one entry per operation. Update the ongoing notification with the direction, partner, shelf title and
+work has one entry per operation; a sync entry's `direction` (`receiving` or `sending`) says which way it moves
+things, and a computer pulling from a partner while that partner pulls from it has one entry each way. Update the ongoing notification with the direction, partner, shelf title and
 progress available in the record. Release foreground protection when the snapshot is idle. A new engine has a
 new cursor. For an older pinned release, keep the shell’s existing observer. The completed-job notification
 retains its own destination.
