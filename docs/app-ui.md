@@ -3740,6 +3740,22 @@ startup for a visit with JavaScript disabled. Both check the saved choice under 
 preferences lock, so a preference changed or received in the meantime wins. **Colours**
 still offers *Follow the system*.
 
+**Sync time (W2, "never slower").** The launcher's seeded device was paired with its partner computer
+(`tests/applaunch.mjs`, `tree: 'seeded'`, `partner: true`), told **Sync now**, and timed from pairing until
+the device was idle with its send's summary written; then five more syncs with nothing new were timed.
+Every launch ran alone under the test lock on the same Linux host, the versions alternating, on 30 November 2026.
+
+| Version | First sync (20–21 shelf items sent), median (range) | Nothing new, median of all |
+|---|---:|---:|
+| main `8ae258f` (a0.7.1 + "Open a0.7.2"), 6 launches | 17.5 s (16.1–20.1) | 1.1 s |
+| a0.7.2 integration `2ad3cf0`, 6 launches | 18.1 s (15.9–19.3) | 0.85 s |
+| a0.7.2 with the review's sync fixes, 12 launches | 19.1 s (17.0–22.3) | 1.0 s |
+
+The ranges overlap and the spread of one version is larger than the gap between the medians. A
+copy of the final version with the old scan joining put back took 19.3–21.4 s in the same session,
+so the follow-up scan is not the cost. A sync with nothing new is no slower than in a0.7.1. The first
+sync's median is 1.5 s (9 %) above main's; these three samples per pair cannot tell that from the host.
+
 The startup benchmark seeds 50 books with built readers, 50 videos, 50 documents and 50 decks.
 It drives the real computer pages and the launcher on the same host. The hub gets its counts from
 `GET /__hub/counts`, and the books’ shelf gets the reader summaries from `GET /books/__glossing`.
