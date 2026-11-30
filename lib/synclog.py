@@ -344,7 +344,8 @@ def flush():
 
 
 _SCAN_GUARD = threading.Condition()
-_SCAN = None
+_SCAN = None                         # the scan running now (a Future)
+_NEXT = None                         # the one follow-up scan its late callers share
 _FIRST_PAGE = threading.Event()
 
 
@@ -450,19 +451,27 @@ def _scan(pause, stop=None):
 
 
 def scan():
-    """Join an outstanding complete scan, including the delayed first scan."""
-    global _SCAN
+    """A complete scan of the shelves -> the changes it recorded.  The delayed
+    first scan is joined while it runs.  Any other scan under way may already
+    have walked past a unit edited after it began, so a caller waits for it to
+    end and then runs one follow-up scan, which every caller arriving
+    meanwhile shares."""
+    global _SCAN, _NEXT
     with _SCAN_GUARD:
         initial = _RUN.get("initial")
+        current = own = None
         if initial and not initial.done():
             _RUN["expedite"].set()
             _SCAN_GUARD.notify_all()
             current = initial
+        elif _SCAN is None:
+            _SCAN = own = Future()
+        elif _NEXT is None:
+            _NEXT = own = Future()
+            _SCAN_GUARD.wait_for(lambda: _SCAN is None)
+            _SCAN, _NEXT = own, None
         else:
-            current = _SCAN
-        if current is None:
-            _SCAN = Future()
-            own = _SCAN
+            current = _NEXT
     if current is not None:
         return current.result()
     try:
@@ -475,6 +484,7 @@ def scan():
     finally:
         with _SCAN_GUARD:
             _SCAN = None
+            _SCAN_GUARD.notify_all()
 
 
 # ------------------------------------------------------------------ what the other lanes read and say

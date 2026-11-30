@@ -62,6 +62,47 @@ class Log(SyncTree):
         self.assertTrue(synclog.forget("book:persian/b"))
         self.assertIsNone(synclog.get("book:persian/b"))
 
+    def test_a_scan_under_way_is_followed_not_joined(self):
+        """A scan that already walked past a unit edited by hand after it began
+        is not the answer for a caller who asks after that edit: the caller
+        waits for it and one follow-up scan, shared by every late caller."""
+        import threading
+        self.w("books/persian/b/book.json", "{}")
+        self.w("books/persian/b/ch.tex", "one")
+        synclog.scan()
+        synctouch.drain()
+        walked, release, calls = threading.Event(), threading.Event(), []
+        real = synclog._scan
+
+        def slow(pause, stop=None):
+            calls.append(1)
+            out = real(pause, stop)
+            if len(calls) == 1:
+                walked.set()
+                release.wait(10)
+            return out
+        synclog._scan = slow
+        try:
+            first = threading.Thread(target=synclog.scan)
+            first.start()
+            self.assertTrue(walked.wait(10))
+            self.w("books/persian/b/ch.tex", "two")                   # by hand, after the walk
+            got = {}
+            late = [threading.Thread(target=lambda i=i: got.__setitem__(i, synclog.scan())) for i in range(2)]
+            for t in late:
+                t.start()
+            time.sleep(0.3)
+            release.set()
+            first.join(10)
+            for t in late:
+                t.join(10)
+        finally:
+            synclog._scan = real
+        self.assertEqual(len(calls), 2)                                # the running scan + ONE follow-up
+        for i in range(2):
+            self.assertEqual([(c["unit"], c["op"]) for c in got[i]], [("book:persian/b", "put")])
+        self.assertEqual(synclog.get("book:persian/b")["vv"], {synclog._me(): 2})
+
     def test_hooks_feed_flush_without_a_scan(self):
         synclog.scan()
         # storeguard, through prefs' own writer
