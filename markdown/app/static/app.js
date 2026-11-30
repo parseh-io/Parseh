@@ -74,9 +74,31 @@ function setSharedLang(v) {
 
 /* The library's sort order, remembered the way the language is: coming back
    to the page and finding it sorted by something else is the page forgetting
-   what the reader chose.  Only the three the menu offers are accepted, so a
-   stale or hand-written value cannot leave the list sorted by nothing. */
-const SORTS = ["updated", "created", "title"];
+   what the reader chose.  Only the ones the menu offers are accepted, so a
+   stale or hand-written value cannot leave the list sorted by nothing.
+   "opened" (a0.7.3, P1: every shelf has Recently opened) is this device's own:
+   a document's page, opened, is written down in localStorage parseh_opened by
+   its address, as lib/parseh.js writes a reader or a video there -- so the
+   order is made here, on the newest-changed list the server sends. */
+const SORTS = ["updated", "created", "opened", "title"];
+const OPENED_KEY = "parseh_opened";
+function openedMap() {
+  try { const v = JSON.parse(localStorage.getItem(OPENED_KEY) || "{}"); return v && typeof v === "object" ? v : {}; }
+  catch (e) { return {}; }
+}
+function noteOpenedDoc(id) {
+  if (!id) return;
+  try {
+    const all = openedMap();
+    all[BASE + "/doc/" + id] = Date.now();
+    const keys = Object.keys(all);
+    if (keys.length > 400) {
+      keys.sort((a, b) => all[a] - all[b]);
+      keys.slice(0, keys.length - 400).forEach(k => { delete all[k]; });
+    }
+    localStorage.setItem(OPENED_KEY, JSON.stringify(all));
+  } catch (e) { /* private mode */ }
+}
 function savedSort() {
   let v = null;
   try { v = localStorage.getItem("parseh_studio_sort"); } catch (e) { /* private mode */ }
@@ -4271,9 +4293,14 @@ function initIndex() {
     if (state.intext) p.set("intext", "1");
     if (state.tags.size) p.set("tags", [...state.tags].join(","));
     if (state.excludedTags.size) p.set("exclude_tags", [...state.excludedTags].join(","));
-    p.set("sort", state.sort);
+    p.set("sort", state.sort === "opened" ? "updated" : state.sort);
     const data = await api("/api/docs?" + p.toString());
     if (seq !== loadSeq) return;      // a newer filter superseded this one
+    if (state.sort === "opened") {
+      // the ones opened on this device first, the latest first; the rest as the server sent them, newest-changed
+      const seen = openedMap(), at = d => +seen[BASE + "/doc/" + d.id] || 0;
+      data.docs = data.docs.map((d, i) => [d, i]).sort((a, b) => (at(b[0]) - at(a[0])) || (a[1] - b[1])).map(x => x[0]);
+    }
     cards.innerHTML = "";
     listed = data.docs.length;
     lastDocs = data.docs;             // what the tag counts are counted from
@@ -5795,6 +5822,7 @@ bindStudioLook();
 
 // every page of the studio, whichever it is: the bar behaves on a phone
 bindBarHide();
+if (PAGE === "doc" || PAGE === "edit") noteOpenedDoc(DOC_ID);
 if (PAGE === "index") { bindStopServer(); initIndex(); }
 else if (PAGE === "doc") initDoc();
 // the edit page's own script boots it: the editor is static/editor.js,

@@ -565,6 +565,8 @@ STATIC_FILES = {"/lib/lmlikelihoodsettings.js", "/youtube/lib/asrreview.js", "/y
                 # keeping a thing on the phone, and saying when the computer
                 # cannot be reached (lib/keep.js, TO-DO §19.2, §19.5)
                 "/lib/keep.js", "/lib/shelfcounts.js",
+                # finding things on a shelf: the one find bar of every shelf (a0.7.3, lib/shelffind.py)
+                "/lib/shelffind.js", "/lib/shelffind.css",
                 "/lib/appbridge.js",   # the app mode's page side (a0.7.1): ParsehBridge, ParsehPage
                 # the device kit (a0.7.1, docs/app-ui.md "6. The kit, as built"): its
                 # sheet and script, which parseh.js and the studio's MODE_SCRIPT

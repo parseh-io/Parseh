@@ -997,6 +997,43 @@ def fold(s):
     return unicodedata.normalize("NFC", s or "").translate(_FOLD).lower()
 
 
+# FINDING THINGS ON A SHELF (a0.7.3, P1): a fold more generous than `fold`,
+# for a search field and nothing else -- the shelves' find bar (lib/shelffind.js
+# carries the same function in JavaScript, and tests/test_shelffind.py holds the
+# two to each other) and the studio library's search.  Case, the accents and
+# the vowel marks go (é e, ё е, the harakat, the Hebrew points, the nukta), as
+# do the joins nobody types (tatweel, ZWNJ, the direction marks); Persian and
+# Arabic spellings of one letter meet (ي ى ئ -> ی, ك -> ک, ة ۀ ە -> ه, أ إ آ ٱ ->
+# ا, ؤ -> و), and so do a letter's joining forms (NFKD takes the presentation
+# forms home); the Persian, Arabic and Devanagari digits are Latin ones; space
+# runs are one space.  The kana's voicing marks are not diacritics: NFC puts
+# them back, so が is not found by か.
+_FIND_MARKS = re.compile("[̀-֑ͯ-ׇؐ-ًؚ-ٰٟۖ-ۭ"
+                         "࣓-़ࣿ᪰-᫿᷀-᷿⃐-⃿︠-︯]")
+_FIND_MAP = {"ي": "ی", "ى": "ی", "ك": "ک", "ة": "ه",
+             "ە": "ه", "ٱ": "ا", "ـ": "", "‌": "", "‍": "",
+             "‎": "", "‏": "", "­": "", "ı": "i", "ς": "σ"}
+for _base in (0x0660, 0x06F0, 0x0966):
+    for _d in range(10):
+        _FIND_MAP[chr(_base + _d)] = str(_d)
+_FIND = str.maketrans(_FIND_MAP)
+
+
+def find_fold(s):
+    """The search form of `s` (see above): for comparing a typed search with
+    what a shelf holds, never for anything shown or stored."""
+    s = _FIND_MARKS.sub("", unicodedata.normalize("NFKD", s or ""))
+    s = unicodedata.normalize("NFC", s).lower().translate(_FIND)
+    return " ".join(s.split())
+
+
+def find_match(query, haystack):
+    """Does every word of the search `query` occur in `haystack`, both folded
+    by find_fold?  An empty search matches everything."""
+    hay = find_fold(haystack)
+    return all(w in hay for w in find_fold(query).split(" ") if w)
+
+
 # The same fold, as JavaScript, for the pages that filter text in the
 # browser and must agree character for character with what a tool wrote
 # into them (the reading edition's contents panel).  Kept beside `fold`

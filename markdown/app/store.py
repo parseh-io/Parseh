@@ -3195,7 +3195,11 @@ def list_docs(q="", tags=None, exclude_tags=None, intext=False, sort="updated"):
     # for "iyi" missed every document whose text says "İyi", and one for
     # "isik" missed "Işık".  The stored tags keep their own spelling; only
     # the comparison is folded.
-    ql = languages.fold((q or "").strip())
+    # THE SEARCH is folded more generously than the tags (a0.7.3, P1: as every shelf's find bar folds it,
+    # languages.find_fold): case, accents and vowel marks, the Persian and Arabic spellings of one letter, the
+    # digits of every script; every word typed must be found, in the title, subtitle, note, tags or the
+    # language's names
+    words = [w for w in languages.find_fold(q or "").split(" ") if w]
     want = set(languages.fold(t) for t in (tags or []) if t)
     reject = set(languages.fold(t) for t in (exclude_tags or []) if t)
     for d in _doc_dirs():
@@ -3208,15 +3212,17 @@ def list_docs(q="", tags=None, exclude_tags=None, intext=False, sort="updated"):
                 continue
             if reject and reject.intersection(held):
                 continue
-            if ql:
-                hay = languages.fold(" ".join(
+            if words:
+                L = languages.get_or_default(meta.get("target"))
+                hay = languages.find_fold(" ".join(
                     [meta.get("title", ""), meta.get("subtitle", ""),
-                     meta.get("note", ""), " ".join(meta.get("tags", []))]))
-                hit = ql in hay
+                     meta.get("note", ""), " ".join(meta.get("tags", [])), L.name, L.native]))
+                hit = all(w in hay for w in words)
                 if not hit and intext:
                     try:
-                        hit = ql in languages.fold(flatten_colours(
+                        hay += " " + languages.find_fold(flatten_colours(
                             (d / "source.md").read_text(encoding="utf-8")))
+                        hit = all(w in hay for w in words)
                     except OSError:
                         hit = False
                 if not hit:

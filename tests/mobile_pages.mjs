@@ -396,6 +396,8 @@ async function partShelf() {
     const want = ['a:/', 'button:browser', 'button:mobile', 'button:theme',
                   ...(tag === 'desktop' ? [] : ['button:px-ask']), 'button:all',
                   'button:fa', 'button:ar', 'button:it', 'button:ja', 'button:en', 'button:hi', 'button:zh',
+                  // a0.7.3 (P1): the find bar every shelf carries -- the search and the order
+                  'input:sf-q', 'select:sf-sort',
                   'a:/books/persian/mini-fa/reader/', 'a:/books/arabic/mini-ar/reader/',
                   'a:/books/japanese/mini-ja/reader/', 'a:/books/english/mini-en/reader/',
                   'a:/books/hindi/mini-hi/reader/', 'a:/books/chinese/mini-zh/reader/',
@@ -1258,8 +1260,9 @@ async function partVideo() {
   const shelfIs = await page.evaluate(() => ({
     cards: [...document.querySelectorAll('a.m-book')].map(a => a.getAttribute('href')),
     chans: document.querySelectorAll('a.m-book.m-chancard').length,
+    // a0.7.3 (P1): a channel's videos are under its card, shut until its button opens them: none DRAWN
     players: [...document.querySelectorAll('a.m-book')]
-      .filter(a => /^\/youtube\/v\//.test(a.getAttribute('href'))).length,
+      .filter(a => /^\/youtube\/v\//.test(a.getAttribute('href')) && a.getClientRects().length).length,
     del: !!document.querySelector('.card-del'),
     stands: document.body.getAttribute('data-browser-page'),
     tags: [...document.querySelectorAll('.m-chancard .m-tags .tag')].map(t => t.textContent)}));
@@ -3241,7 +3244,7 @@ async function partOffline() {
   const chans = await page.evaluate(() => ({
     title: /cannot be reached/.test(document.title),
     cards: document.querySelectorAll('.m-chancard').length,
-    players: document.querySelectorAll('a.m-book[href^="/youtube/v/"]').length,
+    players: [...document.querySelectorAll('a.m-book[href^="/youtube/v/"]')].filter(a => a.getClientRects().length).length,
     off: [...document.querySelectorAll('.m-chancard.m-chanoff')].map(c => ({
       href: c.getAttribute('href'), kept: c.getAttribute('data-m-here'),
       says: (c.querySelector('.m-channote') || {}).textContent || ''}))}));
