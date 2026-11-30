@@ -29,6 +29,7 @@ import re
 import sys
 import tempfile
 import threading
+import time
 
 LIB = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, LIB)
@@ -445,10 +446,10 @@ def _reader_meta(path, size, modified, device, inode, changed):
     if size <= 32768:
         return _read_meta(path)
     try:
-        folder = os.path.join(scratch.root(), ".cache", "reader-meta")
+        folder = _reader_meta_folder()
     except OSError:
         return _read_meta(path)
-    key = hashlib.sha256(os.fsencode(os.path.realpath(path))).hexdigest()
+    key = _reader_meta_key(path)
     cache = os.path.join(folder, key + ".json")
     stamp = [size, modified, device, inode, changed]
     try:
@@ -478,6 +479,61 @@ def _reader_meta(path, size, modified, device, inode, changed):
             except OSError:
                 pass
     return meta
+
+
+def _reader_meta_folder():
+    return os.path.join(scratch.root(), ".cache", "reader-meta")
+
+
+def _reader_meta_key(path):
+    return hashlib.sha256(os.fsencode(os.path.realpath(path))).hexdigest()
+
+
+PRUNE_READER_META_EVERY = 86400
+
+
+def prune_reader_meta(books=None, now=None):
+    """The counts kept for readers that are no longer there, let go -> how many records went.  At most once a day
+    (the folder's .pruned says when it last ran); a record is named by its reader's path, so the shelf's readers are
+    named again and what is not among them goes, with a half-written one a stopped server left.  Cheap: one name
+    per book, one listing."""
+    now = time.time() if now is None else now
+    try:
+        folder = _reader_meta_folder()
+    except OSError:
+        return 0
+    stamp = os.path.join(folder, ".pruned")
+    try:
+        if now - os.path.getmtime(stamp) < PRUNE_READER_META_EVERY:
+            return 0
+    except OSError:
+        pass                                    # never pruned, or no folder yet
+    try:
+        names = os.listdir(folder)
+    except OSError:
+        return 0
+    keep = {_reader_meta_key(b.reader_html) + ".json" for b in (all_books() if books is None else books)}
+    gone = 0
+    for name in names:
+        record = len(name) == 69 and name.endswith(".json")
+        stale = name.startswith(".writing-")
+        if not ((record and name not in keep) or stale):
+            continue
+        p = os.path.join(folder, name)
+        try:
+            if stale and now - os.path.getmtime(p) < PRUNE_READER_META_EVERY:
+                continue                        # one being written now
+            os.unlink(p)
+            gone += 1
+        except OSError:
+            pass
+    try:
+        with open(stamp, "w"):
+            pass
+        os.utime(stamp, (now, now))
+    except OSError:
+        pass
+    return gone
 
 
 def stats(book):
