@@ -1045,12 +1045,16 @@ READ_ON_JS = r"""<script>
 (function () {
  document.addEventListener('parseh:book-counts', mark);
  function mark() {
-  var cards = document.querySelectorAll('a.m-book[data-subs]:not(.m-read)');
+  // Drawn again on every count: the computer's place (data-place) needs no
+  // count, so it shows with none -- offline, or a kept shell from before the
+  // counts -- and this browser's own joins it once data-subs has arrived.
+  var cards = document.querySelectorAll('a.m-book[data-subs]');
   for (var i = 0; i < cards.length; i++) {
-    var a = cards[i], base = a.getAttribute('href'), subs = +a.getAttribute('data-subs') || 0;
+    var a = cards[i], subs = +a.getAttribute('data-subs') || 0;
     // a card lib/keep.js has made untappable -- the book is not on this phone
     // and the computer is away -- has no address to read a place against
-    if (!base) continue;
+    if (!a.getAttribute('href')) continue;
+    var base = a.getAttribute('data-read-base') || a.getAttribute('href');
     var at = null, where = base;
     [base, base + 'index.html'].forEach(function (p) {
       if (at !== null) return;
@@ -1061,9 +1065,10 @@ READ_ON_JS = r"""<script>
     });
     var mine = (at !== null && subs) ? Math.max(1, Math.min(100, Math.round((at + 1) * 100 / subs))) : 0;
     var theirs = +a.getAttribute('data-place') || 0;
-    if (!subs) continue;
     var pct = Math.max(mine, theirs);
     if (!pct) continue;
+    var old = a.querySelector('.m-readon');
+    if (old) old.remove();
     var tag = document.createElement('span');
     tag.className = 'tag on m-readon';
     tag.textContent = 'read on · ' + pct + '%';
@@ -1073,7 +1078,7 @@ READ_ON_JS = r"""<script>
     if (tags) tags.insertBefore(tag, tags.firstChild);
     a.style.setProperty('--m-read', pct + '%');
     a.classList.add('m-read');
-    if (mine) a.setAttribute('href', where);
+    if (mine) { a.setAttribute('data-read-base', base); a.setAttribute('href', where); }
   }
  }
  mark();

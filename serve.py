@@ -9540,6 +9540,48 @@ def _announce(ctx, first):
     print("Ctrl-C, or any of the page's stop buttons, to stop.")
 
 
+def _repair_latex_cache():
+    latexdraw.repair_owners(latex_used(), force=True)
+    latexdraw.prune()
+
+
+def _lower_this_thread():
+    """What is left to tidy yields the processor to the pages: this thread alone drops to the lowest priority.  Linux
+    and Android name a thread by its own id here; elsewhere nothing changes."""
+    if sys.platform not in ("linux", "android"):
+        return
+    try:
+        os.setpriority(os.PRIO_PROCESS, threading.get_native_id(), 19)
+    except (AttributeError, OSError):
+        pass
+
+
+def shelf_housekeeping(app, check_books=None):
+    """The start's tidying, once the first page has been served (synclog.wait_for_page), in both modes: the app mode
+    only puts it off -- a device that receives LaTeX drawings through sync still lets go of the previews, the
+    batch helper's files and the expired orphans (latexdraw.prune), and of the counts kept for readers that are gone."""
+    # Let the first pages use the disk before inventory and old uploads.
+    import synclog
+    synclog.wait_for_page()
+    if app:
+        # A JS-free first visit also records sepia. No preference write
+        # or disk sync needs to precede the first document's headers.
+        try:
+            prefs.all_of(seed_app_theme=True)
+        except OSError as e:
+            print("!! could not save the initial app palette: %s" % e, flush=True)
+    elif check_books:
+        check_books()
+    _lower_this_thread()
+    for what, job in (("the films and sounds sent and never adopted", filmdoor.sweep),
+                      ("the LaTeX drawings' cache", _repair_latex_cache),
+                      ("the counts kept for readers that are gone", make_index.prune_reader_meta)):
+        try:
+            job()
+        except Exception as e:                  # noqa: BLE001 -- housekeeping never stops Parseh
+            print("!! could not tidy %s: %s" % (what, e), flush=True)
+
+
 def main():
     # A TEMPORARY FILE GOES IN .tmp/ HERE, never in the system's temp folder (lib/scratch.py): set before anything
     # can stage one; a test that boots this has set its own tree already, and keeps it
@@ -9691,25 +9733,7 @@ def main():
     # THE DRAWINGS NOTHING HAS ASKED FOR IN 30 DAYS, let go (the owner,
     # 2026-09-25) -- off the way in; and a drawing being made when the server
     # stops is stopped with it, whatever stops it
-    def _repair_latex_cache():
-        latexdraw.repair_owners(latex_used(), force=True)
-        latexdraw.prune()
-    def _shelf_housekeeping():
-        # Let the first pages use the disk before inventory and old uploads.
-        import synclog
-        synclog.wait_for_page()
-        if app:
-            # A JS-free first visit also records sepia. No preference write
-            # or disk sync needs to precede the first document's headers.
-            try:
-                prefs.all_of(seed_app_theme=True)
-            except OSError as e:
-                print("!! could not save the initial app palette: %s" % e, flush=True)
-        else:
-            _check_books()
-            _repair_latex_cache()
-        filmdoor.sweep()
-    threading.Thread(target=_shelf_housekeeping, daemon=True).start()
+    threading.Thread(target=shelf_housekeeping, args=(app, _check_books), daemon=True).start()
     # WHAT A SERVER THAT WAS KILLED LEFT: the temporary audio and the program
     # half installed in stt/ (getstt.sweep, which sttjobs.startup calls first),
     # and the held waveforms nobody adopted -- cleared off the way in, here,

@@ -12,6 +12,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from synctree import SyncTree
 import make_index
 import scratch
@@ -99,6 +100,78 @@ class ReaderMetadata(unittest.TestCase):
             files = syncunits._files_under(str(book), "book")
             self.assertIn("book.json", files)
             self.assertFalse(any("reader-meta" in n for n in files))
+
+
+    def test_records_of_readers_that_are_gone_are_pruned_at_most_once_a_day(self):
+        with tempfile.TemporaryDirectory() as d, patch.object(scratch, "ROOT", d):
+            folder = Path(d) / ".cache" / "reader-meta"
+            books = []
+            for slug in ("here", "gone"):
+                path = Path(d) / "books" / "english" / slug / "reader" / "index.html"
+                path.parent.mkdir(parents=True)
+                path.write_bytes(b'const META={"subs":3};' + b" " * 100000)
+                books.append(SimpleNamespace(reader_html=str(path)))
+                make_index.stats(books[-1])
+            self.assertEqual(len(list(folder.glob("*.json"))), 2)
+            (folder / ".writing-old").write_text("[")
+            (folder / ".writing-now").write_text("[")
+            old = 1_000_000_000
+            os.utime(folder / ".writing-old", (old, old))
+            now = (folder / ".writing-now").stat().st_mtime
+            shutil.rmtree(Path(books[1].reader_html).parent.parent)
+            self.assertEqual(make_index.prune_reader_meta(books[:1], now=now), 2,
+                             "the gone reader's record and a half-written one a stopped server left")
+            self.assertEqual(sorted(p.name for p in folder.iterdir() if not p.name.startswith(".")),
+                             [make_index._reader_meta_key(books[0].reader_html) + ".json"])
+            self.assertTrue((folder / ".writing-now").exists(), "one being written is left alone")
+            self.assertEqual(make_index.prune_reader_meta([], now=now + 3600), 0, "not again the same day")
+            self.assertEqual(make_index.prune_reader_meta([], now=now + 86400 + 1), 2,
+                             "the next day it looks again: no reader left, and the one written then is old")
+            make_index._reader_meta.cache_clear()
+
+
+class Housekeeping(unittest.TestCase):
+    """serve.shelf_housekeeping: the LaTeX cache repair runs in the app mode too, after the first page and not before."""
+    def run_mode(self, app):
+        import serve
+        ran, done = [], threading.Event()
+        synclog._FIRST_PAGE.clear()
+        with patch.object(serve, "_repair_latex_cache", lambda: ran.append("latex")), \
+             patch.object(serve.prefs, "all_of", lambda **kw: ran.append("seed")), \
+             patch.object(serve.filmdoor, "sweep", lambda: ran.append("films")), \
+             patch.object(serve.make_index, "prune_reader_meta", lambda: ran.append("reader-meta")), \
+             patch.object(serve, "_lower_this_thread", lambda: ran.append("lowered")):
+            t = threading.Thread(target=lambda: (serve.shelf_housekeeping(app, lambda: ran.append("books")),
+                                                 done.set()), daemon=True)
+            t.start()
+            try:
+                self.assertFalse(done.wait(1.5), "the housekeeping ran before the first page")
+                self.assertEqual(ran, [], "nothing at all before the first page")
+                synclog.page_served()
+                self.assertTrue(done.wait(10))
+            finally:
+                synclog._FIRST_PAGE.set()
+                t.join(10)
+        return ran
+
+    def test_app_mode_repairs_the_latex_cache_after_the_first_page(self):
+        self.assertEqual(self.run_mode(True), ["seed", "lowered", "films", "latex", "reader-meta"])
+
+    def test_computer_mode_too(self):
+        self.assertEqual(self.run_mode(False), ["books", "lowered", "films", "latex", "reader-meta"])
+
+    def test_one_failure_does_not_stop_the_rest(self):
+        import serve
+        ran = []
+        def broken():
+            raise OSError("disk")
+        with patch.object(synclog, "wait_for_page", lambda: None), \
+             patch.object(serve, "_repair_latex_cache", broken), \
+             patch.object(serve.filmdoor, "sweep", lambda: ran.append("films")), \
+             patch.object(serve.make_index, "prune_reader_meta", lambda: ran.append("reader-meta")), \
+             patch.object(serve, "_lower_this_thread", lambda: None):
+            serve.shelf_housekeeping(False)
+        self.assertEqual(ran, ["films", "reader-meta"])
 
 
 class Inventory(SyncTree):

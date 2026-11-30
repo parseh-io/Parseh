@@ -20,13 +20,14 @@ guide and rebuilds the readers by itself.
 - **Get YouTube’s subtitles** fills the transcript on a computer or device, with original track choices and word times. [Adding a video](../videos/adding-a-video.md).
 - See what sync is sending or receiving, how many items there are, and how many bytes of a large file have arrived. [Watching a sync](../getting-started/several-computers.md#watching-a-sync).
 - A first sync names what it brings, and an interrupted one picks up from its saved progress.
-- The app’s shell can follow sync, fetches and sent jobs while the screen is locked.
+- Parseh now tells the Android app what it is syncing, fetching or sending, so the app’s notification can follow along, also while the screen is locked.
 - The hub opens before its counts arrive, the shelves reuse reader summaries, and the first sync scan gives the pages time to load.
-- The first time the app opens it uses sepia. Your choice in **Colours** follows you afterwards.
+- The first time the app opens it uses sepia, also on a device updated from a0.7.1 that had never chosen a palette. Your choice in **Colours** follows you afterwards.
 - A Markdown file chosen on the device stays selected while it is being added.
 - A finished job shows its result and a link on the page when Android notifications are refused.
 - **Review later** reports a shared file’s counts even when Parseh has already picked it up. [From other apps](../books/review-later.md#from-other-apps).
-- **About** shows the Android app’s version. HEIC and Chinese word help give the steps available on the device. Chinese word proposals use less memory on builds that include part-of-speech tags.
+- **About** names the Android app’s real version, and the help for HEIC pictures and Chinese word division gives the steps available on the device.
+- Chinese word proposals load their part-of-speech weights only when tags are asked for, so they use less memory on builds that include them.
 
 ## a0.7.1 — 28 November 2026
 
