@@ -383,6 +383,60 @@ class Exchange(unittest.TestCase):
         self.assertFalse(alive, "sync.have waited for the apply lock")
         self.assertEqual(done, [True])
 
+    def _works(self, inst, fn):
+        """fn() run while every change of inst's live sync record is noted -> [fields]."""
+        import workstate
+        with self.w.on(inst):
+            home = synclog.home()
+        seen, real = [], workstate._changed
+
+        def changed():
+            real()
+            seen.extend(dict(f) for tree, f in workstate._active.values() if tree == home and f["what"] == "sync")
+        workstate._changed = changed
+        try:
+            fn()
+        finally:
+            workstate._changed = real
+        return seen
+
+    def test_an_older_install_whose_last_run_failed_is_not_at_its_first(self):
+        """An a0.7.1 run row has no first_complete; one that failed is not a
+        first sync when this side holds the partner's versions already."""
+        video(self.A, "v1")
+        self.assertTrue(self.pull(self.B, self.A)["complete"])
+        with self.w.on(self.B), X._LOCK:
+            X._db().execute("INSERT OR REPLACE INTO runs VALUES (?,?)", (self.A.id, json.dumps(
+                {"partner": self.A.id, "taken": [], "complete": False, "error": "the partner does not answer",
+                 "at": time.time()})))
+        video(self.A, "v2")
+        seen = self._works(self.B, lambda: self.pull(self.B, self.A))
+        self.assertTrue(seen)
+        self.assertEqual({f.get("first") for f in seen}, {False})
+        # a partner never synced with is at its first
+        with self.w.on(self.B), X._LOCK:
+            X._db().execute("DELETE FROM runs")
+        seen = self._works(self.B, lambda: self.pull(self.B, self.A))
+        self.assertEqual({f.get("first") for f in seen}, {True})
+
+    def test_resuming_belongs_to_the_item_it_resumed(self):
+        """A file continued from its part says "Resuming" for its own item, not
+        for every item after it."""
+        import hashlib
+        video(self.A, "a0", media=b"zero media")
+        self.pull(self.B, self.A)                              # not the first sync
+        media = b"film one" * 20
+        video(self.A, "a1", media=media)
+        video(self.A, "a2", media=b"film two" * 20)
+        with self.w.on(self.B):
+            with open(os.path.join(X._incoming(), hashlib.sha256(media).hexdigest() + ".part"), "wb") as fh:
+                fh.write(media[:10])
+        seen = self._works(self.B, lambda: self.pull(self.B, self.A))
+        got = {(f["done"], f.get("resumed")) for f in seen if f.get("phase") == "receiving"}   # a1 is 1, a2 is 2
+        self.assertIn((1, True), got)
+        self.assertIn((2, False), got)
+        self.assertNotIn((2, True), got, got)
+
     # ---------------------------------------------------------------- waits
     def test_a_unit_an_editor_holds_waits(self):
         A, B, w = self.A, self.B, self.w

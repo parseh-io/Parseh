@@ -78,6 +78,14 @@ try {
   eq(await p.locator('[data-switch="accept"]').isChecked(), false, 'accept is off');
   has(await p.locator('[data-cap]').textContent(), 'Whisper, LaTeX', 'what this computer can run');
   eq(await p.locator('[data-jobs] [data-job]').count(), 2, 'the jobs are listed');
+  // a0.7.2 review: this computer pulling from the laptop while the laptop pulls from it -- both meters, each its way
+  await Deno.writeTextFile(work + '/both-ways', 'yes');
+  const laptop = p.locator('[data-partner="p-laptop"]');
+  await until(async () => await laptop.locator('[data-sync-progress]:visible').count() === 2, 'both directions are drawn', 10000);
+  has(await laptop.locator('[data-sync-progress="receiving"]').innerText(), 'Receiving The book coming in', 'the pull from it');
+  has(await laptop.locator('[data-sync-progress="sending"]').innerText(), 'Sending The book going out', 'and its pull from here');
+  await Deno.remove(work + '/both-ways');
+  await until(async () => await laptop.locator('[data-sync-progress] progress:visible').count() === 0, 'both meters end', 10000);
   eq(await p.locator('[data-kept="k1"]').count(), 1, 'a version kept for a day');
   eq(await p.locator('[data-diffs] [data-diff]').count(), 1, 'a diff file');
   assert(await p.locator('[data-ood-section]').isVisible(), 'the out-of-date build is listed');

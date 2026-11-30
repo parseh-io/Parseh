@@ -164,6 +164,61 @@ class CallsOnly(unittest.TestCase):
         self.assertEqual(got["sent"]["sent"], [])
         self.assertEqual(got["sent"]["blobs"]["bytes"], 0)
 
+    def test_the_device_is_never_idle_between_its_pull_and_its_send(self):
+        """The app's shell keeps its foreground service while /__work says busy;
+        a device's sync is its pull and then its send, so every snapshot taken
+        from the first busy to the end must say busy -- and the line it leaves
+        names both directions."""
+        import workstate
+        uid, rel = self.doc_on(self.C)
+        self.dsync()
+        self.D.w(rel, DOC.replace("line two", "line two, written on D"))
+        with self.w.on(self.D):
+            home = synclog.home()
+        seen = []
+        real = workstate._changed
+
+        def changed():
+            real()
+            items = [f for tree, f in workstate._active.values() if tree == home]
+            seen.append((bool(items), [f.get("phase") for f in items]))
+        workstate._changed = changed
+        try:
+            got = self.dsync()
+        finally:
+            workstate._changed = real
+        self.assertEqual(got["sent"]["sent"], [uid], got)
+        busy = [b for b, _ in seen]
+        self.assertIn(True, busy)
+        first, last = busy.index(True), len(busy) - 1 - busy[::-1].index(True)
+        self.assertNotIn(False, busy[first:last + 1], seen)        # never idle in between
+        self.assertTrue(any("sending" in ph for _, ph in seen), seen)  # the send ran inside it
+        with self.w.on(self.D):
+            line = workstate.snapshot()["last"][self.C.id]
+            self.assertFalse(workstate.snapshot()["busy"])
+        self.assertRegex(line, r"^0 received · 1 sent")
+
+    def test_the_computer_receiving_a_first_send_does_not_speak_of_a_first_sync(self):
+        """"The first sync brings everything this device keeps" is the puller's
+        line; the computer applying a device's first send never says it."""
+        import workstate
+        self.doc_on(self.D)
+        with self.w.on(self.C):
+            home = synclog.home()
+        seen, real = [], workstate._changed
+
+        def changed():
+            real()
+            seen.extend(dict(f) for tree, f in workstate._active.values() if tree == home and f["what"] == "sync")
+        workstate._changed = changed
+        try:
+            got = self.dsync()
+        finally:
+            workstate._changed = real
+        self.assertEqual(len(got["sent"]["sent"]), 1, got)
+        self.assertTrue(seen)
+        self.assertFalse(any(f.get("first") for f in seen), [f for f in seen if f.get("first")])
+
     # ---------------------------------------------------------------- the choice
     def _choice(self, answer_on, choice, winner):
         uid, rel = self.doc_apart()

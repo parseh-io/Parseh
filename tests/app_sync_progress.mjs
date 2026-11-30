@@ -45,6 +45,7 @@ try {
   await disk(dev.tree + '/pause-' + (2 * MiB));
   await dev.page.getByText(/Resuming where it stopped.*A Book Far Away/).first().waitFor();
   console.log('restarted:', await line(dev.page).innerText());
+  const resumedAt = dev.calls.length;
   await dev.open('/');
   await line(dev.page).waitFor();
   await Deno.writeTextFile(dev.tree + '/continue', 'yes');
@@ -62,5 +63,10 @@ try {
   await summary.waitFor();
   console.log('hub after completion:', await summary.innerText());
   check(dev.calls.filter(c => c.method === 'idle').length > 0, 'Shell received idle');
+  // The device's sync is its pull and then its send: the shell is never told idle between the two
+  const signals = dev.calls.slice(resumedAt).filter(c => c.method === 'busy' || c.method === 'idle').map(c => c.method);
+  check(signals.lastIndexOf('idle') === signals.length - 1 && signals.indexOf('idle') === signals.length - 1,
+        'Idle came once, after the send, never between the pull and the send: ' + signals.length + ' signals');
+  check(signals.length > 0 && /received · \d+ sent/.test(await summary.innerText()), 'The completion line names both directions');
   await ctx.close();
 } finally { await dev.close(); }

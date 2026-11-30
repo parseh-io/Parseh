@@ -595,9 +595,12 @@ def _title(uid, rows):
     return tail.rsplit("/", 1)[-1] or kind
 
 
-def _item(work, phase, owner, index, count, rows):
+def _item(work, phase, owner, index, count, rows, resumed=False):
+    """The item now under way.  "Resuming where it stopped" belongs to one
+    item (a file continued from its part, or the first item of a cut first
+    sync), never to every later one."""
     work.update(phase=phase, kind=syncunits.kind_of(owner), title=_title(owner, rows), done=index,
-                total=count, bytes_done=0, bytes_total=0)
+                total=count, bytes_done=0, bytes_total=0, resumed=resumed)
 
 
 def _filehashes(files):
@@ -1220,11 +1223,14 @@ class Pull:
                                          not r.get("deleted") and r["kind"] in ("book", "video", "doc", "deck"))
             resumed = any(self.partner in row["vv"] for row in mine.values())
             self.work.update(counts=dict(counts), resumed=resumed)
+        else:
+            resumed = False
         current = None
         for uid in sorted(todo, key=owner_of):
             owner = owner_of(uid)
             if self.work and current != owner:
-                _item(self.work, "receiving", owner, positions[owner], len(owners), theirs)
+                _item(self.work, "receiving", owner, positions[owner], len(owners), theirs, resumed)
+                resumed = False
             current = owner
             try:
                 r = self.take(uid)
@@ -1551,11 +1557,13 @@ def _note(partner, **kw):
         st.update(kw)
 
 
-def sync_from(partner, only=None, why="", wait=True):
+def sync_from(partner, only=None, why="", wait=True, work=None):
     """Pull from one partner -> {"partner", "taken", "adopted", "held",
     "waiting", "elsewhere", "failed" {uid: reason}, "complete", "error",
     "blobs" {"chunks", "bytes", "local"}}.  {"busy": True} when a
-    sync with that partner is already running (and wait is False)."""
+    sync with that partner is already running (and wait is False).  `work`:
+    the live indication to report in (sync_with's, kept open past the pull);
+    without it the pull opens and closes its own."""
     if _removed_us(partner):
         # lane H: that partner removed this computer -- no call until paired again
         return {"partner": partner, "complete": False, "removed_you": True,
@@ -1567,7 +1575,7 @@ def sync_from(partner, only=None, why="", wait=True):
     lock = _plock(partner)
     if not lock.acquire(blocking=wait):
         return {"partner": partner, "busy": True, "complete": False}
-    return _run(partner, Pull(partner), only, why, lock)
+    return _run(partner, Pull(partner), only, why, lock, work)
 
 
 def sync_upload(partner, rows, infos, only=None, why="it sent its changes"):
@@ -1597,14 +1605,22 @@ def _sweep_uploads(partner):
             continue
 
 
-def _run(partner, p, only, why, lock):
+_FRESH = dict(kind="", title="", done=0, total=0, bytes_done=0, bytes_total=0, counts={}, resumed=False)
+
+
+def _run(partner, p, only, why, lock, work=None):
     """One Pull run under the partner's lock (taken by the caller), noted for the pages."""
     try:
         with _LOCK:
             row = _db().execute("SELECT doc FROM runs WHERE partner=?", (partner,)).fetchone()
             last = json.loads(row[0]) if row else {}
-        first = not last.get("first_complete", last.get("complete"))
-        p.work = workstate.Work("sync", partner, phase="scanning", first=first, partner_name=_name(partner))
+        first = _first(partner, p, last)
+        if work is not None:
+            work.update(phase="scanning", direction="receiving", first=first, partner_name=_name(partner), **_FRESH)
+            p.work = work
+        else:
+            p.work = workstate.Work("sync", partner, phase="scanning", direction="receiving", first=first,
+                                    partner_name=_name(partner))
         _note(partner, state="running", why=why or None, started=time.time())
         try:
             # synclog's writes from this thread are this install's; the sqlite
@@ -1623,7 +1639,8 @@ def _run(partner, p, only, why, lock):
                 line = (p.out["error"] or "%d received · %d waiting · %d failed" % (
                     len(p.out["taken"]), len(p.out["held"]) + len(p.out["waiting"]), len(p.out["failed"])))
                 workstate.result(partner, line)
-                p.work.close()
+                if work is None:
+                    p.work.close()
             _note(partner, state="idle", last=p.out,
                   **({"last_ok": p.out["at"]} if p.out["complete"] else {"last_error": p.out["error"]}))
             with _LOCK:
@@ -1636,10 +1653,41 @@ def _run(partner, p, only, why, lock):
     return p.out
 
 
+def _first(partner, p, last):
+    """Whether this pull is the first from `partner` (its words on the pages).
+    Only the side that pulls says so: the computer that receives a device's
+    send is not bringing everything the device keeps.  An install from before
+    a0.7.2 has no "first_complete" in its last run: one that went through or
+    took anything, or the partner's version in any unit here, says it is not
+    the first."""
+    if isinstance(p.transport, _Upload):
+        return False
+    if not last:
+        return True                                # never synced with: the first
+    if "first_complete" in last:
+        return not last["first_complete"]
+    if last.get("complete") or last.get("taken") or last.get("adopted"):
+        return False
+    return not any(partner in (r.get("vv") or {}) for r in synclog.rows())
+
+
 def sync_with(partner, why=""):
     """Both directions: pull from the partner, then nudge it to pull from here
-    -- or, on a device that only calls, send to it in this device's own call."""
-    got = sync_from(partner, why=why)
+    -- or, on a device that only calls, send to it in this device's own call.
+    On such a device one live indication covers the pull and the send: the
+    pages, and the app's shell, never see it idle between the two."""
+    work = None
+    if calls_only_here() and not calls_only(partner) and not _removed_us(partner):
+        work = workstate.Work("sync", partner, phase="scanning", direction="receiving", partner_name=_name(partner))
+    try:
+        got = sync_from(partner, why=why, work=work)
+        if work is not None and got.get("complete") and not got.get("removed_you"):
+            got["sent"] = push(partner, why=why, work=work)
+            workstate.result(partner, _both_ways(got))
+            return got
+    finally:
+        if work is not None:
+            work.close()
     if got.get("complete") and not got.get("removed_you") and calls_only_here():
         got["sent"] = push(partner, why=why)
     elif got.get("complete") and not got.get("removed_you"):
@@ -1649,6 +1697,16 @@ def sync_with(partner, why=""):
         except Failed as e:
             got["nudged"] = {"ok": False, "error": str(e)}
     return got
+
+
+def _both_ways(got):
+    """The line a device that only calls leaves when its sync is over: what it received and what it sent."""
+    sent = got.get("sent") or {}
+    line = "%d received · %d sent · %d waiting · %d failed" % (
+        len(got["taken"]), len(sent.get("sent") or []), len(got["held"]) + len(got["waiting"]), len(got["failed"]))
+    if sent.get("error"):
+        line = "%d received · not sent: %s" % (len(got["taken"]), sent["error"])
+    return line
 
 
 # ------------------------------------------------------------------ the send direction: the caller's side
@@ -1667,7 +1725,7 @@ def _sends(partner):
     return None
 
 
-def push(partner, only=None, why=""):
+def push(partner, only=None, why="", work=None):
     """Send this device's changes to `partner` in this device's own call (a
     device that only calls, a0.7.1) -> {"partner", "offered", "sent" [uids],
     "blobs" {"chunks", "bytes", "files"}, "theirs" (the partner's pull
@@ -1680,9 +1738,12 @@ def push(partner, only=None, why=""):
         return out
     lock = _plock(partner)
     lock.acquire()
-    work = None
+    own = work is None
     try:
-        work = workstate.Work("sync", partner, phase="scanning", partner_name=_name(partner))
+        if own:
+            work = workstate.Work("sync", partner, phase="scanning", direction="sending", partner_name=_name(partner))
+        else:
+            work.update(phase="scanning", direction="sending", first=False, **_FRESH)
         why_not = _sends(partner)
         if why_not:
             raise Failed(why_not)
@@ -1742,7 +1803,7 @@ def push(partner, only=None, why=""):
         out["at"] = time.time()
         if out["error"] or out["sent"]:
             workstate.result(partner, out["error"] or "%d sent" % len(out["sent"]))
-        if work:
+        if work and own:
             work.close()
         lock.release()
     _hooks(AFTER_PUSH, partner, out)
@@ -1792,7 +1853,8 @@ def _send_blob(partner, b, out, work):
 
 def status():
     """For the pages: {"running" (the scheduler), "partners": {id: {"state"
-    idle|running, "last_ok", "last_error", "last" (the last summary), "why"}},
+    idle|running, "last_ok", "last_error", "last" (the last summary), "why",
+    "progress" {"receiving"?, "sending"?} (the live work, by direction)}},
     "pending": count, "elsewhere": count}."""
     home = _home()
     with _LOCK:
@@ -1805,8 +1867,11 @@ def status():
                                   "last_error": last.get("error"), "why": None}
     for progress in workstate.snapshot()["work"]:
         if progress["what"] == "sync":
+            # both directions at once (this computer pulling from B while B pulls from it): one entry each
             pid = progress["partner"]
-            parts.setdefault(pid, {"partner": pid}).update(state="running", progress=progress)
+            entry = parts.setdefault(pid, {"partner": pid})
+            entry["state"] = "running"
+            entry.setdefault("progress", {}).setdefault(workstate.direction(progress), progress)
     return {"running": bool(_SCHED["thread"] and _SCHED["thread"].is_alive()), "partners": parts,
             "pending": len(pending()), "elsewhere": len(elsewhere())}
 

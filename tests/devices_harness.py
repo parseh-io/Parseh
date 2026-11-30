@@ -99,6 +99,28 @@ def serve_tree(tmp, port):
                     pass
             time.sleep(0.05)
     threading.Thread(target=hold, daemon=True).start()
+
+    # BOTH DIRECTIONS AT ONCE, on the test's word: while <tmp>/both-ways exists, this computer is pulling a book
+    # from the laptop (its own live record, as syncexchange._run keeps it) while the laptop pulls one from it (the
+    # record op_blob keeps for the other end) -- the page must show the two, not one over the other
+    import workstate
+
+    def both_ways():
+        flag = tmp / "both-ways"
+        while True:
+            if flag.exists():
+                work = workstate.Work("sync", "p-laptop", phase="receiving", direction="receiving", kind="book",
+                                      title="The book coming in", done=1, total=2, partner_name="laptop")
+                try:
+                    while flag.exists():
+                        workstate.remote_chunk("p-laptop", "sending", {"kind": "book", "title": "The book going out",
+                                                                       "done": 1, "total": 1}, 1 << 20, 4 << 20)
+                        time.sleep(0.5)
+                finally:
+                    work.close()
+                    workstate.remote_end("p-laptop", "sending")
+            time.sleep(0.05)
+    threading.Thread(target=both_ways, daemon=True).start()
     import cardkit_harness
     cardkit_harness.serve_it(tmp, port, True, "tray")
 
