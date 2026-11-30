@@ -2506,9 +2506,13 @@ def run_lent(rec, files, out, say, stopped):
                 raise syncjobs.JobFailed((st.get("error") or st.get("say") or "Transcription failed")
                                          .rstrip("."))
             # the seconds of the recording done of its whole, when known: the asker's bar (a0.7.3 P4)
+            # (syncjobs' `say` takes it; a caller's plain one-argument `say` is given the words alone)
             total = st.get("total") or 0
-            say(st.get("say") or "transcribing…",
-                progress=[min(st.get("done") or 0, total), total] if total else None)
+            words = st.get("say") or "transcribing…"
+            try:
+                say(words, progress=[min(st.get("done") or 0, total), total] if total else None)
+            except TypeError:
+                say(words)
             time.sleep(0.5)
         with LOCK:
             job = JOBS[token]
