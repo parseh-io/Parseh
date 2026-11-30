@@ -8201,6 +8201,13 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json({'ok': False, 'error': state['error']}, 507)
         timeout = self.connection.gettimeout()
         self.connection.settimeout(30)
+
+        def release():
+            # Let go before answering: a page that asks the moment the answer
+            # arrives must not still see this upload as running.
+            if reading_job('speech', model) is state and CANCELS.get(('speech', model)) is cancel:
+                CANCELS.pop(('speech', model), None)
+                state.update(running=False, finished=time.time())
         try:
             def progress(done, total, phase):
                 state.update(done=done, total=total, phase=phase,
@@ -8216,25 +8223,27 @@ class Handler(SimpleHTTPRequestHandler):
             download.check(cancel)
             PLANS.pop(('speech', model), None)
             answer, code = reading_start('speech', model, _import_cancel=cancel)
+            release()
             return self.send_json(answer, code)
         except download.Cancelled:
             state.update(stopped=True, say='stopped')
+            release()
             self.close_connection = True
             return self.send_json({'ok': False, 'error': 'Package import cancelled. The existing model is unchanged.'}, 409)
         except (speechpackages.PackageError, speechmodels.CatalogueError) as e:
             state['error'] = str(e)
+            release()
             self.close_connection = True
             return self.send_json({'ok': False, 'error': str(e)}, 400)
         except (OSError, EOFError):
             state['error'] = 'The package upload or disk operation did not finish. Choose the package again to retry.'
+            release()
             self.close_connection = True
             return self.send_json({'ok': False, 'error': state['error']}, 400)
         finally:
             self.connection.settimeout(timeout)
             # Once installation starts, it owns a fresh entry and event.
-            if reading_job('speech', model) is state and CANCELS.get(('speech', model)) is cancel:
-                CANCELS.pop(('speech', model), None)
-                state.update(running=False, finished=time.time())
+            release()
 
     def _likelihood_api(self, method, path):
         from lmgguf import ScoringError
