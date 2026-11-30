@@ -41,7 +41,7 @@ window.ParsehSubtitleTracks = function (options) {
         status.textContent = 'Asking YouTube for its subtitle tracks…';
         var tracks = (await ask()).tracks;
         if (!current()) return;
-        if (!tracks.length) { status.textContent = 'YouTube has no original subtitles for this video. Paste a transcript or choose a subtitle file.'; return; }
+        if (!tracks.length) { status.textContent = 'YouTube has no original subtitles for this video. ' + others(); return; }
         tracks.forEach(function (t) {
           var text = t.automatic ? t.name.replace(/\s*\(auto-generated\)$/i, '') : t.name;
           if (t.automatic && !/automatic/i.test(text)) text += ' (automatic)';

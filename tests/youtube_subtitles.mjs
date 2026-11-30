@@ -16,6 +16,19 @@ async function say(page, includes, timeout = 15000) {
   await page.locator(status).filter({hasText: includes}).waitFor({timeout});
   return await page.locator(status).innerText();
 }
+async function saidOnDevice(page, paired) {
+  for (const [answer, words] of [[{status: 502, contentType: 'application/json', body: JSON.stringify({ok: false, error: 'YouTube did not answer in time. You can try again.'})}, 'did not answer in time'],
+                                 [{status: 500, contentType: 'text/html', body: '<html>Internal error</html>'}, 'could not read (HTTP 500)']]) {
+    await page.route('**/youtube/api/subtitles', route => route.fulfill(answer));
+    await page.locator(get).tap();
+    const said = await say(page, words);
+    const ways = paired ? /You can paste a transcript, choose a subtitle file or have Desk computer make it\.$/ :
+                          /You can paste a transcript or choose a subtitle file\.$/;
+    check('the device says the ways there are (' + (paired ? 'paired' : 'alone') + ', ' + words + ')',
+          ways.test(said) && !/Unexpected token|JSON|Failed to fetch/.test(said), said);
+    await page.unroute('**/youtube/api/subtitles');
+  }
+}
 async function wordFile(location) {
   const atoms = JSON.parse(await Deno.readTextFile(location + '/wordtimes.json')).atoms;
   check('on the shelf, exact starts survive', atoms[1].surface === 'my' && atoms[1].start === 6 &&
@@ -60,18 +73,8 @@ try {
   await page.locator(next).tap();
   await page.locator('#v-lang').selectOption('en');
   await page.locator(next).tap();
-  // The device's sentence names the third way, and Parseh's own faults are said in Parseh's words.
-  const jobOn = await page.evaluate(() => !document.querySelector('#job-place').hidden &&
-    document.querySelector('#job').getAttribute('aria-disabled') !== 'true');
-  for (const [answer, words] of [[{status: 502, contentType: 'application/json', body: JSON.stringify({ok: false, error: 'YouTube did not answer in time. You can try again.'})}, 'did not answer in time'],
-                                 [{status: 500, contentType: 'text/html', body: '<html>Internal error</html>'}, 'could not read (HTTP 500)']]) {
-    await page.route('**/youtube/api/subtitles', route => route.fulfill(answer));
-    await page.locator(get).tap();
-    const said = await say(page, words);
-    check('the device names every other way (' + words + ')', jobOn && /paste a transcript, choose a subtitle file or have .+ make it\.$/.test(said) &&
-          !/Unexpected token|JSON/.test(said), said);
-    await page.unroute('**/youtube/api/subtitles');
-  }
+  // Parseh's own faults are said in Parseh's words; with no paired computer, the two ways there are.
+  await saidOnDevice(page, false);
   for (const form of Object.keys(FORMS)) {
     await dev.turn(form);
     await page.locator(get).tap();
@@ -89,6 +92,24 @@ try {
   await page.locator(next).tap();
   await page.locator('#s-ready.dk-current').waitFor({timeout: 30000});
   await wordFile(dev.tree + '/root/youtube/videos/english/' + vid);
+
+  // Paired, with a computer that can make the transcript now: the sentence names that third way.
+  await dev.pair();
+  await page.route('**/__jobs/who*', route => route.fulfill({status: 200, contentType: 'application/json',
+    body: JSON.stringify({partners: [{name: 'Desk computer', can: true}]})}));
+  await page.goto('about:blank');               // a new add: the finished one's draft is not this one's
+  for (const k of ['add:video', 'addup:video', 'addtask:video'])
+    await fetch(dev.base + '/__drafts/' + encodeURIComponent(k), {method: 'DELETE', headers: {Cookie: 'parseh_app_key=' + dev.key}});
+  await dev.open('/m/videos/add/');
+  await page.locator('[data-v=youtube]').tap();
+  await page.locator('#v-url').fill('https://youtu.be/' + vid);
+  await page.locator(next).tap();
+  await page.locator('#v-lang').selectOption('en');
+  await page.locator(next).tap();
+  await page.waitForFunction(() => !document.querySelector('#job-place').hidden &&
+    document.querySelector('#job').getAttribute('aria-disabled') === 'false', null, {timeout: 15000});
+  await saidOnDevice(page, true);
+  await page.unroute('**/__jobs/who*');
 
   await desk.goto('https://127.0.0.1:' + dev.partnerPort + '/youtube/add/');
   await desk.locator('[data-src=yt]').click();
