@@ -288,6 +288,11 @@
   }
   var resetTracks = window.ParsehSubtitleTracks ? ParsehSubtitleTracks({
     field: $('#v-tr'), url: function () { return F.state.src === 'youtube' ? $('#v-url').value : ''; }, lang: function () { return $('#v-lang').value; },
+    otherWays: function () {        // the third way, when a paired computer can take it now
+      var b = $('#job-b').textContent;
+      return $('#job-place').hidden || $('#job').getAttribute('aria-disabled') === 'true' ? '' :
+        'You can paste a transcript, choose a subtitle file or ' + b.charAt(0).toLowerCase() + b.slice(1) + '.';
+    },
     use: function (t) {
       F.data.jobWords = t.words; $('#v-tr').value = t.text;
       $('#v-tr').dispatchEvent(new Event('input', {bubbles: true})); F.save();
