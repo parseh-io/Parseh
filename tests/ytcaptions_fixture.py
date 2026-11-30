@@ -8,10 +8,26 @@ FIX = Path(__file__).resolve().parent / "fixtures" / "ytcaptions"
 VIDEO = "tua3DdacgOo"
 
 
-def read(url, video, data=None):
+CALLS = []   # (path, cookie) of every read, for the tests that count them
+
+
+def read(url, video, data=None, deadline=None, cookie=None):
     p = urllib.parse.urlsplit(url)
+    CALLS.append((p.path, cookie))
     player = json.loads((FIX / "player.json").read_text())
-    if video == "NoCaptions0":
+    consent = (FIX / "consent.html").read_bytes()
+    if video == "Consent0000" and p.path == "/watch":
+        return consent                      # still the consent page, whatever cookie is sent
+    if video in ("ConsentOnce", "AndroidNo00"):
+        if video == "ConsentOnce" and p.path == "/watch" and cookie != "CONSENT=YES+cb.20210328-17-p0.en+FX+417":
+            return consent
+        player["videoDetails"]["videoId"] = video
+        for row in player["captions"]["playerCaptionsTracklistRenderer"]["captionTracks"]:
+            row["baseUrl"] = row["baseUrl"].replace("v=" + VIDEO, "v=" + video)
+        if video == "AndroidNo00" and p.path == "/youtubei/v1/player":
+            return json.dumps({"playabilityStatus": {"status": "LOGIN_REQUIRED",
+                                                     "reason": "Sign in to confirm you’re not a bot"}}).encode()
+    elif video == "NoCaptions0":
         player.pop("captions")
         player["videoDetails"]["videoId"] = video
     elif video == "TwoScripts0":
@@ -22,7 +38,7 @@ def read(url, video, data=None):
                    for lang, label in [("fa", "فارسی"), ("ja", "日本語")]]
     elif video == "Changed0000":
         return b"<html>Different player</html>"
-    elif video != VIDEO:
+    elif video not in (VIDEO, "Consent0000"):
         raise AssertionError("unexpected fixture video: " + video)
     if p.path == "/watch":
         return ('<script>var ytInitialPlayerResponse = ' + json.dumps(player) +

@@ -125,7 +125,8 @@ def video_dirs():
 def _stamp(path):
     try:
         st = os.stat(path)
-        return (st.st_size, st.st_mtime_ns)
+        # a same-size replacement in the same coarse mtime tick still has a new inode or ctime
+        return (st.st_size, st.st_mtime_ns, st.st_dev, st.st_ino, st.st_ctime_ns)
     except OSError:
         return None
 
@@ -1747,6 +1748,9 @@ def api_subtitles(h):
             raise ValueError("Enter the video's YouTube address first.")
         lang = posted_lang(d.get("lang")).code
         answer = ytcaptions.subtitles(video_id(d["url"]), lang, d.get("track"))
+    except ytcaptions.Unavailable as e:
+        # 502 when YouTube refused, failed or changed; 400 for a request Parseh cannot use.
+        return h.send_json({"ok": False, "error": str(e.args[0])}, e.status)
     except (KeyError, ValueError) as e:
         return h.send_json({"ok": False, "error": str(e.args[0])}, 400)
     return h.send_json(dict(answer, ok=True))
@@ -2581,7 +2585,7 @@ ADD_PAGE_HEAD = r'''
     <textarea id="transcript" rows="9" dir="auto" placeholder="0:08&#10;Hello my friend &#x62F;&#x631;&#x648;&#x62F;&#10;0:32&#10;&#x646;&#x627;&#x646; &#x62A;&#x627;&#x632;&#x647; ...&#10;..."></textarea></label>
   <span class="fieldnote">On YouTube: <i>&hellip;more &rarr; Show transcript</i>, select the whole
     panel, copy. Paste it with its timestamps, or choose a subtitle file.</span>
-  <label class="fieldnote">Choose a .srt or .vtt <input type="file" id="subtitle-file" accept=".srt,.vtt,text/vtt"></label>
+  <label class="fieldnote">Choose a .srt or .vtt <input type="file" id="subtitle-file" accept=".srt,.vtt,.txt,text/plain,text/vtt"></label>
   <!-- WHICH CAPTION TRACK, for a video in one of its language's varieties (Arabic's dialects): the page says
        which track of YouTube's transcript panel to take when the person pastes by hand (TO-DO 12.32) -->
   <p class="fieldnote tracknote" id="tracknote" role="status" hidden></p>
