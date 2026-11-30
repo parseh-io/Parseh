@@ -21,6 +21,7 @@ real modules (the studio store, the decks, the clip tray, prefs):
   * the scheduler: at start, after a change here, when a partner comes
     back, never two syncs with one partner at once.
 """
+import json
 import os
 import sys
 import threading
@@ -292,6 +293,95 @@ class Exchange(unittest.TestCase):
         self.assertEqual(B.read("youtube/videos/persian/v3/video.json"), b'{"title": "V2"}')
         self.assertEqual(row(w, B, vid)["vv"], row(w, A, vid)["vv"])
         self.assertNotIn(B.id, row(w, B, vid)["vv"])
+
+    def test_a_refused_write_does_not_hold_up_the_next_units(self):
+        """An apply that ends in Failed fails its unit alone: its journal goes,
+        the good unit of the same run is taken, and the next run takes it."""
+        from unittest.mock import patch
+        bad = video(self.A, "bad", media=b"bad media")
+        good = video(self.A, "good", media=b"good media")
+        real = X._apply
+
+        def apply(u, info, *r, **k):
+            if u.id == bad:
+                raise X.Failed("%s: written, but it does not match the partner's version" % u.id)
+            return real(u, info, *r, **k)
+        with self.w.on(self.B):
+            with patch.object(X, "_apply", apply):
+                out = X.sync_from(self.A.id)
+            self.assertEqual(list(out["failed"]), [bad])
+            self.assertEqual(out["taken"], [good])
+            self.assertFalse(os.path.exists(X._journal()))
+            out = X.sync_from(self.A.id)
+            self.assertEqual((out["failed"], out["taken"]), ({}, [bad]))
+            self.assertTrue(out["complete"])
+
+    def test_a_journal_that_can_never_finish_is_dropped(self):
+        """A journal for a unit this Parseh does not know (or damaged) is not
+        kept to refuse every later write."""
+        good = video(self.A, "good2", media=b"good media")
+        with self.w.on(self.B):
+            os.makedirs(os.path.dirname(X._journal()), exist_ok=True)
+            with open(X._journal(), "w") as fh:
+                json.dump({"unit": "nosuchkind:zz", "info": {}, "staged": {}}, fh)
+            out = X.sync_from(self.A.id)
+            self.assertEqual((out["failed"], out["taken"]), ({}, [good]))
+            self.assertFalse(os.path.exists(X._journal()))
+            with open(X._journal(), "w") as fh:
+                fh.write("{not json")
+            self.assertIsNone(X.recover())
+            self.assertFalse(os.path.exists(X._journal()))
+
+    def test_a_cut_write_an_editor_holds_waits_alone(self):
+        """A cut write whose unit an editor opened since waits for that editor,
+        set aside; the other units are written meanwhile, and it is finished
+        once the editor closes."""
+        from unittest.mock import patch
+        first = video(self.A, "cut", media=b"first media")
+        with self.w.on(self.B):
+            source = X.Pull(self.A.id)
+            with patch.object(X, "_place", side_effect=InterruptedError("cut during placement")):
+                with self.assertRaises(InterruptedError):
+                    source.take(first)
+            self.assertTrue(os.path.isfile(X._journal()))
+        tok = synclock.open_editor(first, "studio")
+        try:
+            later = video(self.A, "later", media=b"later media")
+            got = self.pull(self.B, self.A)
+            self.assertIn(later, got["taken"])
+            self.assertEqual(got["waiting"], [first])
+            self.assertEqual(self.B.read("youtube/videos/persian/later/media.mp4"), b"later media")
+            with self.w.on(self.B):
+                self.assertFalse(os.path.exists(X._journal()))
+                self.assertEqual(len(X._parked()), 1)
+        finally:
+            synclock.close_editor(tok)
+        with self.w.on(self.B):
+            self.assertEqual(X.recover(), first)
+            self.assertEqual(X._parked(), [])
+        self.assertEqual(self.B.read("youtube/videos/persian/cut/media.mp4"), b"first media")
+
+    def test_a_long_write_does_not_hold_up_another_partners_have(self):
+        """With no journal, recover() and so sync.have never wait for the apply
+        lock a film's copy holds."""
+        video(self.A, "v1")
+        done = []
+        with self.w.on(self.A):
+            home = synclog.home()
+
+        def have():
+            with self.w.on(self.A):
+                done.append(X.op_have("phone", {}, b"")[0]["ok"])
+        with X._APPLY_LOCK:                        # a write placing a film for another partner
+            with self.w.on(self.A):
+                self.assertFalse(os.path.exists(os.path.join(home, "applying.json")))
+            t = threading.Thread(target=have)
+            t.start()
+            t.join(5)
+            alive = t.is_alive()
+        t.join(10)
+        self.assertFalse(alive, "sync.have waited for the apply lock")
+        self.assertEqual(done, [True])
 
     # ---------------------------------------------------------------- waits
     def test_a_unit_an_editor_holds_waits(self):

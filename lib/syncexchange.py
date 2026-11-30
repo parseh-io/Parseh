@@ -209,6 +209,27 @@ def _journal():
     return os.path.join(_home(), "applying.json")
 
 
+def _parked_dir():
+    """Journals set aside because an editor opened their unit before the cut
+    write could be finished: one per unit, so the others are not held up."""
+    return os.path.join(_home(), "applying-waiting")
+
+
+def _parked(uid=None):
+    """The set-aside journals -> [path], or the path one unit's would have."""
+    d = _parked_dir()
+    if uid is not None:
+        return os.path.join(d, hashlib.sha1(uid.encode("utf-8")).hexdigest() + ".json")
+    try:
+        return sorted(os.path.join(d, n) for n in os.listdir(d) if n.endswith(".json"))
+    except OSError:
+        return []
+
+
+def _any_journal():
+    return os.path.isfile(_journal()) or bool(_parked())
+
+
 def _me():
     import syncid
     return syncid.install_id()
@@ -1107,7 +1128,13 @@ class Pull:
                 job = {"unit": uid, "partner": self.partner, "info": info,
                        "staged": {s: p for s, p in staged.items()}, "absent": absent, "at": time.time()}
                 storeguard.write_json(_journal(), job)
-                _apply(u, info, staged, self.partner, absent)
+                try:
+                    _apply(u, info, staged, self.partner, absent)
+                except Failed:
+                    # a write that ended in a known refusal is not one to finish later: this unit
+                    # fails, and the next unit's write is not held up by its journal
+                    os.unlink(_journal())
+                    raise
                 os.unlink(_journal())
         except synclock.Busy:
             return "waiting"
@@ -1423,7 +1450,7 @@ def _sweep_incoming(pull):
     now = time.time()
     with _STAGING_GUARD:
         _STAGING_USERS.pop(pull, None)
-        if d in _STAGING_USERS.values() or os.path.isfile(_journal()):
+        if d in _STAGING_USERS.values() or _any_journal():
             return
         for n in os.listdir(d):
             p = os.path.join(d, n)
@@ -1439,26 +1466,47 @@ def _writing_unit(uid):
     # Downloads proceed independently. Only final placement shares one
     # journal, acquired before the editor's unit lock, just as in recovery.
     with _APPLY_LOCK:
-        journal = _journal()
-        if os.path.isfile(journal):
-            _recover_journal(journal)
-            if os.path.isfile(journal):
-                raise Failed("the previous interrupted sync write is waiting to finish")
+        _recover_all()
+        if os.path.isfile(_journal()):
+            raise Failed("the previous interrupted sync write is waiting to finish")
+        if os.path.isfile(_parked(uid)):
+            # its cut write waits for the editor that holds it; the other units go on
+            raise synclock.Busy(uid, ["an editor"])
         with synclock.sync_write(uid):
             yield
 
 
 def recover():
-    """Finish a unit whose write a crash cut off (config/sync/applying.json),
-    before anything records the half-written state as this computer's own
-    change.  -> the unit finished, or None."""
+    """Finish a unit whose write a crash cut off (config/sync/applying.json,
+    or one set aside in applying-waiting/ for an editor), before anything
+    records the half-written state as this computer's own change.  -> the
+    (first) unit finished, or None.  With no journal it returns at once: the
+    lock is held through a whole film's copy, and the ops that call this
+    (sync.have, sync.offer) must not wait for it past their deadline."""
+    if not _any_journal():
+        return None
     with _APPLY_LOCK:
-        return _recover_journal(_journal())
+        done = _recover_all()
+    return done[0] if done else None
+
+
+def _recover_all():
+    done = []
+    for j in [_journal()] + _parked():
+        uid = _recover_journal(j)
+        if uid:
+            done.append(uid)
+    return done
 
 
 def _recover_journal(j):
+    """One journal: finished -> its unit; dropped when it cannot ever be
+    finished (a refusal, an unknown unit, a damaged journal, its files gone);
+    kept when it may be later (a disk error), set aside per unit when an
+    editor holds its unit."""
     if not os.path.isfile(j):
         return None
+    uid = None
     try:
         with open(j, encoding="utf-8") as fh:
             job = json.load(fh)
@@ -1469,10 +1517,20 @@ def _recover_journal(j):
                 _apply(u, info, staged, job.get("partner"), job.get("absent") or {})
             os.unlink(j)
             return uid
-    except (OSError, ValueError, KeyError, Failed, synclock.Busy) as e:
+    except synclock.Busy as e:
+        if j == _journal() and isinstance(uid, str):
+            dest = _parked(uid)
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            os.replace(j, dest)
+        print("!! sync: a write cut off earlier waits for an editor: %s" % e, flush=True)
+        return None
+    except OSError as e:
         print("!! sync: could not finish a write cut off earlier: %s" % e, flush=True)
         return None
-    os.unlink(j)                                   # nothing to finish it with: the scan sees what is there
+    except (ValueError, KeyError, TypeError, Failed) as e:
+        print("!! sync: a write cut off earlier cannot be finished, dropped: %s" % e, flush=True)
+    with contextlib.suppress(OSError):
+        os.unlink(j)                               # nothing to finish it with: the scan sees what is there
     return None
 
 
