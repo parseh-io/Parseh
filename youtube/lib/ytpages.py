@@ -1658,6 +1658,19 @@ def posted_lang(value):
     return languages.get_or_default(code)
 
 
+def language_doubt(data, text, L):
+    """A0.7.3 (P2.3): the answer that stops an add whose transcript is mostly in a script that is not the chosen
+    language's -- Persian letters filed under English -- with the two choices for the page to ask
+    (lib/scriptguess.py), or None.  `lang_sure: true` in the request is the person's answer "it is <chosen>"."""
+    if data.get("lang_sure") is True:
+        return None
+    import scriptguess
+    got = scriptguess.check(text if isinstance(text, str) else "", L.code)
+    if not got:
+        return None
+    return {"ok": False, "error": got["question"], "language_check": got}
+
+
 def one_source(data):
     """A video is an address or a file, and saying both is a question.
 
@@ -1935,6 +1948,9 @@ def api_prepare(h):
         G = posted_gloss(data.get("gloss"))
     except KeyError as e:
         return h.send_json({"ok": False, "error": str(e.args[0] if e.args else e)}, 400)
+    doubt = language_doubt(data, as_transcript(data.get("transcript")), L)
+    if doubt:
+        return h.send_json(doubt, 409)
     captions = parse_transcript_text(as_transcript(data.get("transcript")), L)
     if not captions:
         return h.send_json({"ok": False, "error": "no captions found -- paste the "
@@ -2238,6 +2254,9 @@ def api_add(h):
         return h.send_json({"ok": False, "error": str(e)}, 400)
     transcript = as_transcript(data.get("transcript")) \
         .replace("\r\n", "\n").replace("\r", "\n")
+    doubt = language_doubt(data, transcript, L)
+    if doubt:
+        return h.send_json(doubt, 409)
     captions = parse_transcript_text(transcript, L)
     if not captions:
         return h.send_json({"ok": False, "error": "no captions found in the transcript"}, 400)
@@ -2872,11 +2891,14 @@ ADD_PAGE_JS = r'''
   }
   // The language select: its default is the toolbox's shared preference
   // (Parseh.lang, kept by /lib/parseh.js) when that names one language;
-  // "all" or no preference leaves the first language (the registry's
-  // order puts Persian first).  A draft's own choice wins over both.
+  // "all" or no preference: the language of the video added last (a0.7.3,
+  // the device's add page does the same), else the first language (the
+  // registry's order puts Persian first).  A draft's own choice wins over all.
+  var LAST_LANG = __LAST_LANG__;
   try {
     var pref = window.Parseh && Parseh.lang && Parseh.lang.get ? Parseh.lang.get() : '';
     if (pref && LANGS[pref]) val('lang', pref);
+    else if (LAST_LANG && LANGS[LAST_LANG]) val('lang', LAST_LANG);
     var gpref = localStorage.getItem(GKEY);
     if (gpref && GLOSSES[gpref]) val('gloss', gpref);
   } catch (e) {}
@@ -2916,7 +2938,18 @@ ADD_PAGE_JS = r'''
       headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)})
       .then(function (r) { return r.json(); })
       .then(function (j) { act.end(!!(j && j.ok)); return j; },
-            function (e) { act.end(false); throw e; });
+            function (e) { act.end(false); throw e; })
+      .then(function (j) {
+        // THE TEXT LOOKS LIKE ANOTHER LANGUAGE (a0.7.3): the server stopped the add and the person says which it
+        // is -- the one it looks like (the language select follows) or the one chosen (sent again as sure)
+        if (!j || !j.language_check || body.lang_sure || !window.ParsehVidLang) return j;
+        return ParsehVidLang.ask(j.language_check).then(function (code) {
+          if (!code) return j;
+          if (code === j.language_check.chosen) body.lang_sure = true;
+          else { val('lang', code); $('lang').dispatchEvent(new Event('change', {bubbles: true})); body.lang = code; }
+          return post(path, body);
+        });
+      });
   }
   function overrides() {
     return {title: val('ov_title'), channel: val('ov_channel'),
@@ -3468,7 +3501,10 @@ def add_page():
                      '<script src="%s/lib/asrreview.js"></script>\n'
                      '<script src="%s/lib/addstt.js"></script>\n'
                      '<script src="%s/lib/addfilm.js"></script>\n'
-                     '<script src="/lib/llmrow.js"></script>\n' % ((BASE,) * 10))
+                     '<script src="/lib/llmrow.js"></script>\n'
+                     '<script src="/lib/vidlang.js"></script>\n' % ((BASE,) * 10))
+    import vidlang
+    last_lang = vidlang.last_language()
     return (head + ADD_PAGE_HEAD.replace("__GLOSSARIES__", gl)
                 .replace("__HOWS__", hows).replace("__LANGS__", langs)
                                 .replace("__GLOSSES__", glosses)
@@ -3477,4 +3513,5 @@ def add_page():
             + ADD_PAGE_JS.replace("__BASE__", json.dumps(BASE))
                          .replace("__LANGS_JSON__", langs_json.replace("</", "<\\/"))
                          .replace("__GLOSSES_JSON__", glosses_json.replace("</", "<\\/"))
+                         .replace("__LAST_LANG__", json.dumps(last_lang))
             + (PAGE_FOOT % ADD_FOOT))

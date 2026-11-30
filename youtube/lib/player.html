@@ -33,6 +33,8 @@
 <script src="/lib/llm.js"></script>
 <script src="/lib/llmrow.js"></script>
 <script src="/lib/mt.js"></script>
+<!-- the video's language, changed afterwards: the info sheet's row and the gear's (a0.7.3, lib/vidlang.js) -->
+<script src="/lib/vidlang.js"></script>
 <link rel="stylesheet" href="/lib/decomposition.css">
 <script src="/lib/decomposition.js"></script>
 <!-- the card kit, shared with the book reader: the cut editor that gives a
@@ -439,6 +441,9 @@
     <div class="actl"><input id="vmtitle"></div></div>
   <div class="arow"><label class="alab" for="vmtitlenative" id="vmtnlab">__LANG_NAME__</label>
     <div class="actl"><input id="vmtitlenative" lang="__LANG__" dir="__LANG_DIR__"></div></div>
+  <div class="arow" id="vmlangrow"><span class="alab">language</span>
+    <div class="actl"><span id="vmlang">__LANG_NAME__</span>
+      <button type="button" id="vmlangchange" title="move this video to another language's videos">change…</button></div></div>
   <div class="arow"><label class="alab" for="vmchannel">channel</label>
     <div class="actl"><input id="vmchannel"></div></div>
   <div class="arow"><span class="alab">level</span>

@@ -660,7 +660,12 @@ def languages_list():
         except KeyError:
             pass
     here, gloss_here = _languages_here()
-    return {"ok": True, "languages": out, "gloss": gl, "here": here, "gloss_here": gloss_here}
+    # a0.7.3 (P2.2): the language of the video added last, the add page's default after the person's preference
+    last = ""
+    with contextlib.suppress(Exception):
+        import vidlang
+        last = vidlang.last_language()
+    return {"ok": True, "languages": out, "gloss": gl, "here": here, "gloss_here": gloss_here, "last_video": last}
 
 
 def _languages_here():

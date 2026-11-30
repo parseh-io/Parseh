@@ -625,6 +625,9 @@ STATIC_FILES = {"/lib/lmlikelihoodsettings.js", "/youtube/lib/asrreview.js", "/y
                 "/youtube/lib/subtitletracks.js", "/youtube/lib/addfilm.js", "/youtube/lib/addfilm.css"}
 # what a device holds (a0.7.1, 4A: lib/appholds.py's page side; appbridge.js loads it in the app mode only)
 STATIC_FILES |= {"/lib/appholds.js", "/lib/appholds.css", "/lib/syncprogress.js"}
+# a video's language: the question before it is filed and the change afterwards (a0.7.3, P2), on the add pages
+# and the player, the computer's and a device's
+STATIC_FILES |= {"/lib/vidlang.js"}
 BODY_METHODS = ("POST", "PUT", "PATCH", "DELETE")
 MAX_BODY = 32 * 1024 * 1024             # a JSON body: an edit, a chunk, an answer
 
@@ -5453,6 +5456,8 @@ class Handler(SimpleHTTPRequestHandler):
                 except (ValueError, KeyError, OSError) as e:
                     return self.send_json({"ok": False, "error": str(e)}, 400)
                 return self.send_json(variety_answer(meta.get("language") or "", got))
+            if sub == "/api/language":
+                return self._video_language("change")
             if sub == "/api/lookup":
                 body = self._json_body()
                 d = self._video_dir(body.get("video") or "")
@@ -5473,6 +5478,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json({"ok": False, "error": "nothing to POST here"}, 404)
         if method != "GET":
             return self._method_not_allowed()
+        if sub == "/api/language":
+            return self._video_language("plan")
         if sub == "/api/transcribe/media":
             # Only a job capability, never a filesystem path supplied by a page.
             # send_file streams Range requests so the review player can seek.
@@ -6775,9 +6782,25 @@ class Handler(SimpleHTTPRequestHandler):
                                    "could not all be read (%s)" % e}, 400)
         self._send_bundle(data, name)
 
+    def _language_doubt(self, body, text):
+        """a0.7.3 (P2.3): True when the answer was sent -- 409, the transcript looks like another language than the
+        one chosen, and the page asks which it is (ytpages.language_doubt).  A language that is not one is left to
+        the door's own refusal."""
+        try:
+            L = ytpages.posted_lang(body.get("lang"))
+        except KeyError:
+            return False
+        doubt = ytpages.language_doubt(body, text, L)
+        if doubt:
+            self.send_json(doubt, 409)
+            return True
+        return False
+
     def _video_empty(self):
         """A video whose captions are chunked and whose glosses are all blank."""
         body = self._json_body()
+        if self._language_doubt(body, ytpages.as_transcript(body.get("transcript") or "")):
+            return None
         # THE TITLE AND THE CHANNEL, FETCHED AS THE LLM ROAD FETCHES THEM (YouTube's oEmbed, 7.6), where the
         # person typed not both; what they typed wins.  No answer is said, and the video is made all the same.
         said = {"title": (body.get("title") or "").strip(), "channel": (body.get("channel") or "").strip()}
@@ -6846,6 +6869,8 @@ class Handler(SimpleHTTPRequestHandler):
             if not text.strip():
                 return self.send_json({"ok": False, "error": "that subtitle file "
                                        "holds no cues this could read"}, 400)
+        if self._language_doubt(body, text):
+            return None
         seed = (body.get("title") or "").strip() or \
             os.path.splitext(os.path.basename(path))[0]
         try:
@@ -7129,6 +7154,33 @@ class Handler(SimpleHTTPRequestHandler):
         text = annwrite.read(d)["segments"][seg].get("text")
         self.send_json({"ok": True, "segment": seg, "chunk": chunk, "chunk_now": r,
                         "text": text if isinstance(text, str) else ""})
+
+    def _video_language(self, what):
+        """THE VIDEO'S LANGUAGE, CHANGED AFTERWARDS (a0.7.3, P2.4; youtube/lib/vidlang.py).  GET ?video=<id>&to=<code>
+        says what the change would do (and the languages to choose from); POST {video, to} makes it: the folder
+        moved to the new language's, video.json rewritten, the old language's word lines and variety taken away,
+        recorded as a move for sync.  Not among VIDEO_WRITES: vidlang holds the video's locks itself, both
+        places', through synclock (an editor open on it refuses the change in words)."""
+        import vidlang
+        if what == "plan":
+            vid = (self.query.get("video") or [""])[0]
+            to = (self.query.get("to") or [""])[0]
+        else:
+            body = self._json_body()
+            vid, to = body.get("video") or "", body.get("to") or ""
+        d = self._video_dir(vid if isinstance(vid, str) else "")
+        if not d:
+            return self.send_json({"ok": False, "error": "no such video"}, 404)
+        try:
+            if what == "plan":
+                return self.send_json(vidlang.plan(d, to if isinstance(to, str) else ""))
+            got = vidlang.change(d, to if isinstance(to, str) else "")
+        except vidlang.Refused as e:
+            return self.send_json({"ok": False, "error": str(e)}, 409)
+        except (OSError, ValueError) as e:
+            return self.send_json({"ok": False, "error": "it could not be moved: %s" % e}, 400)
+        got["href"] = ytpages.BASE + "/v/%s/" % got["id"]
+        return self.send_json(got)
 
     def _video_edit_meta(self):
         """The video's own title, channel, level and blurb -- not a chunk,
