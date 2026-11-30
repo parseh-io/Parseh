@@ -48,13 +48,17 @@ Everything in the row above the cards narrows the list at once, as you type
 or click, and all of it can be combined.
 
 - **The search box** looks in the titles, subtitles, notes (the small line
-  under a title) and tags. The comparison is the toolbox's own: case does
-  not matter, and a Turkish *İ* is found by typing *i*.
+  under a title), tags and the document's language (by either of its names).
+  Every word typed must be found, in any order. The comparison is the one
+  every shelf of Parseh uses: case, accents and vowel marks do not matter,
+  a Turkish *İ* is found by typing *i*, and a Persian or Arabic letter by
+  either of its spellings (*کتاب* finds *كتاب*).
 - **search in text too** extends the search to the whole text of every
   document, the Markdown included.
 - **The sort menu** puts the cards in the order **Last modified** (the
-  default), **Created** or **Title A–Z**. The library remembers the one you
-  chose, in this browser.
+  default), **Recently added**, **Recently opened** (the documents whose
+  page you opened in this browser, the latest first, then the rest) or
+  **Title A–Z**. The library remembers the one you chose, in this browser.
 - **The language chips** — **all**, then one chip per language that has
   documents, each with its count — show one language's documents. They are
   the same chips every index of the toolbox has, and the choice is shared:

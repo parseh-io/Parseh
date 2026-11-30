@@ -1,5 +1,9 @@
 ## [a0.7.3] - unreleased
 ### Added
+- Find on every shelf: a search as you type, three orders, a channel list, and channels that fold
+
+### Fixed
+- The hub’s count pills are as tall as their text
 
 ## [a0.7.2] - 2026-11-30
 ### Added

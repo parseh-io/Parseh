@@ -20,6 +20,25 @@ all again. The choice is one preference for the whole toolbox, so the video
 index and the studio open on the same language, and the hub remembers it
 too.
 
+## Finding a book
+
+Under the chips is the **find bar**, the same as on the videos' page
+([Finding a video](doc:The video index and channels)) and on the phone's
+shelf:
+
+- **The search field** filters as you type, by a book's titles (in its own
+  script, in Latin letters and in English), its author, its language (by
+  either of its names) and its blurb. Every word typed must be found; case,
+  accents and vowel marks do not matter, a Turkish *kış* is found by typing
+  *kis*, and a Persian or Arabic letter by either of its spellings. Nothing
+  found says so, with **Clear the search**.
+- **The order**: **Recently added**, **Recently opened** (the readers opened
+  on this computer, the latest first) or **Title**, within each language,
+  remembered on this computer.
+
+It all happens in the page, so the library finds its books even when it is
+opened off the disk.
+
 ## A book's card
 
 Each card shows the title and the author in the book's own script, the

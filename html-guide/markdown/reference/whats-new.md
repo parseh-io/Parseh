@@ -17,6 +17,9 @@ guide and rebuilds the readers by itself.
 
 ## a0.7.3 — not yet released
 
+- **Find on every shelf**: the videos, a channel's page, the books, and their pages on a phone or tablet have a search that filters as you type — a few letters of a title, a channel, an author, a language, a word of the blurb, with accents, vowel marks and the two spellings of a Persian or Arabic letter not mattering —, an order (**Recently added**, **Recently opened**, **Title**), and for videos a list of the channels to jump to; each channel's videos open and shut under it, remembered on that device. The studio's library searches the same way and gains **Recently opened**. [Finding a video](../videos/finding-a-video.md#finding-a-video), [Finding a book](../books/library.md#finding-a-book).
+- The hub's count pills (*3 decks*, *60 due*) are as tall as their text again, instead of tall boxes on a wide window.
+
 ## a0.7.2 — 30 November 2026
 
 - **Get YouTube’s subtitles** fills the transcript on a computer or device, with original track choices and word times. [Adding a video](../videos/adding-a-video.md).

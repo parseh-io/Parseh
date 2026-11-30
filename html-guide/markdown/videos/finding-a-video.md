@@ -2,17 +2,19 @@
 title: The video index and channels
 linkTitle: The index and channels
 weight: 1
-description: The videos page, the channels, what the tags on a card say, and taking a video off the shelf.
+description: The videos page, the channels, finding a video by a few letters, what the tags on a card say, and taking a video off the shelf.
 ---
 
 ## Channels first, then videos
 
 The videos page, `/youtube/`, is a tree of two levels: first a **channel**,
-then a video of that channel. There is deliberately no page that lists every
-video flat. With a few dozen videos across several channels, the channel is
-how you actually remember which one you want — “the one from the bakery
-series” — and a flat list of forty titles in five scripts is the page
-nobody reads.
+then a video of that channel. With a few dozen videos across several
+channels, the channel is how you actually remember which one you want —
+“the one from the bakery series” — and a flat list of forty titles in five
+scripts is the page nobody reads. So the page shows the channels, each one
+shut, and a channel's videos open under its card when you ask for them; and
+when you remember a word of the title rather than the channel, a few letters
+in the search field find it (below).
 
 The channels are grouped under a heading per language, in the order of
 Parseh's language registry (Persian first). Each heading gives the
@@ -26,6 +28,43 @@ preference every page of Parseh shares: pick Japanese here and the books'
 library, the hub and the add page start on Japanese too.
 
 ![A channel's page: three videos, in Chinese, Hindi and Persian](shots/channel.png)
+
+## Finding a video
+
+Above the channels is the **find bar**, the same on every shelf of Parseh —
+the videos, the books, and on a phone or tablet too:
+
+- **The search field** filters as you type. It looks in a video's titles —
+  in its own language and in Latin letters —, its channel, its language (by
+  its English name and by its own: *persian* and *فارسی* both find every
+  Persian video) and its blurb. Every word you type must be found, in any
+  order. Case, accents and vowel marks do not matter (*cafe creme* finds
+  *Café crème*), nor do the two spellings of a Persian or Arabic letter
+  (*کتاب علی* typed on a Persian keyboard finds *كتاب علي* written with
+  Arabic letters), a missing half-space (*میخواهم* finds *می‌خواهم*), or
+  the script of a digit. A search looks through every channel, open or
+  shut: the videos it finds show under their channels, and the other
+  channels and languages step aside until it is cleared. **Clear the
+  search** (or **Escape** in the field) brings the shelf back; **/**
+  anywhere on the page puts the cursor in the field. It all happens in the
+  page, so it works with the computer away too.
+- **The order**: **Recently added** (the default), **Recently opened** (the
+  videos opened on this computer or device, the latest first) or
+  **Title**. A channel moves as one, its newest — or last opened — video
+  standing for it, and the videos inside it follow the same order; the
+  languages keep theirs. The order is remembered on this device.
+- **The channels**, a list of every channel with how many videos it has:
+  pick one and the page goes to it and opens it. On a channel's own page
+  the same list takes you to another channel's page.
+- **Each channel folds**: its card has a button — **▸ 8 videos** — that
+  shows its videos under it, and **▾ 8 videos** hides them again, without
+  leaving the page. Which channels are open is remembered on this device.
+
+The language chips go on working with the search: with Persian picked, a
+search shows only the Persian videos it finds. When the chip hides all of
+them, the page says so — *Nothing in the language picked matches “easy”;
+10 videos in other languages do* — and offers **Show every language**
+beside **Clear the search**.
 
 ## A channel is only a field
 
@@ -51,7 +90,8 @@ both cards open the same channel page.
 
 Click a channel card and its page, `/youtube/c/<channel>/`, lists its
 videos, newest first, of every language it has them in — **‹ all
-channels** goes back. Each video card shows:
+channels** goes back. Its find bar searches and orders them, and its list of
+channels goes to another one. Each video card shows:
 
 - the title in the video's own language (`title_native`), in its own script
   and direction — the Persian card above reads from the right;
