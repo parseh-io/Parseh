@@ -51,6 +51,64 @@ async function picker() {
         after.includes('Its header') && !errors.length, {after, errors});
   await p.unrouteAll({behavior: 'wait'});
 }
+async function freshAdd(kind) {
+  // a flow opened with no draft of an earlier check in it
+  await dev.open('/m/' + kind + 's/add/');
+  await p.evaluate(k => fetch('/__drafts/' + encodeURIComponent('add:' + k), {method: 'DELETE'}), kind);
+  await dev.open('/m/' + kind + 's/add/');
+}
+async function killedUpload() {
+  // Android kills the WebView while the picked file is on its way to the studio: the saved copy says "adding…", and
+  // the page opened again must offer that row a way on (choose it again, or skip it), never a dead button.
+  await freshAdd('doc');
+  await p.locator('[data-v=file]').tap();
+  await p.locator('#choose-files').waitFor({state: 'visible'});
+  const path = dev.run + '/killed.md';
+  await Deno.writeTextFile(path, 'A lesson whose upload was killed');
+  const hang = Promise.withResolvers();
+  await p.route('**/studio/api/docs', route => route.request().method() === 'POST' ? hang.promise.then(() => route.abort().catch(() => {}))
+                                                                                    : route.continue());
+  const errors = [];
+  const onError = e => errors.push(e.message);
+  try {
+    const saved = p.waitForResponse(r => r.request().method() === 'PUT' && r.url().endsWith('/__drafts/add%3Adoc') &&
+                                         (r.request().postData() || '').includes('"sending"'), {timeout: 10000});
+    dev.queueFiles([path]);
+    await p.locator('#choose-files').tap();
+    await saved;
+    await p.reload({waitUntil: 'load'});              // the page killed with the upload in flight, opened again
+    hang.resolve();
+    await p.unrouteAll({behavior: 'ignoreErrors'});
+    p.on('pageerror', onError);
+    const again = p.getByRole('button', {name: 'Choose killed.md again'});
+    await again.waitFor({timeout: 10000}).catch(() => {});
+    const row = await p.locator('#files').innerText();
+    const can = await again.count() === 1 && await p.getByRole('button', {name: 'Skip killed.md'}).count() === 1;
+    let after = '', ready = '';
+    if (can) {
+      dev.queueFiles([path]);
+      await again.tap();
+      await p.locator('#files').getByText('Its header…').waitFor({timeout: 15000}).catch(() => {});
+      after = await p.locator('#files').innerText();
+      if (after.includes('Its header')) {
+        await p.locator('#files').getByText('Its header…').tap();
+        await p.locator('#fh-title').fill('Killed lesson');
+        await p.getByRole('button', {name: 'Add it'}).tap();
+        await p.locator('#files').getByText('added').waitFor({timeout: 15000}).catch(() => {});
+        after = await p.locator('#files').innerText();
+        await p.locator('#flow [data-dk=next]').tap();
+        await p.locator('#s-ready.dk-current').waitFor({timeout: 15000}).catch(() => {});
+        ready = await p.locator('#r-title').innerText().catch(() => '');
+      }
+    }
+    check('a Markdown file whose upload was killed says so and is chosen again, then added', /did not finish; choose it again/.test(row) &&
+          can && /added/.test(after) && /1 document added/.test(ready) && !errors.length, {row, after, ready, errors});
+  } finally {
+    hang.resolve();
+    p.off('pageerror', onError);
+    await p.unrouteAll({behavior: 'ignoreErrors'});
+  }
+}
 async function archivePicker(kind, path) {
   await dev.open('/m/' + kind + 's/add/');
   if (kind === 'deck') await p.locator('[data-v=zip]').tap();
@@ -81,12 +139,74 @@ async function archivePicker(kind, path) {
     await p.unrouteAll({behavior: 'wait'});
   }
 }
-async function otherPickers() {
+let fixtures = null;
+async function pickerFiles() {
+  if (fixtures) return fixtures;
   const result = await new Deno.Command(Deno.env.get('PARSEH_PYTHON') || 'python3',
     {args: [ROOT + '/tests/app_add_fixtures.py', dev.run + '/picker-files']}).output();
   const text = new TextDecoder();
   if (!result.success) throw Error(text.decode(result.stderr));
-  const files = JSON.parse(text.decode(result.stdout).trim().split('\n').pop());
+  return fixtures = JSON.parse(text.decode(result.stdout).trim().split('\n').pop());
+}
+async function videoPickers() {
+  // The video flow's two pickers (a film, a subtitle file), each returning while the resume's draft read is held.
+  const files = await pickerFiles();
+  const draftPath = '/__drafts/add%3Avideo';
+  await freshAdd('video');
+  await p.locator('[data-v=file]').tap();
+  await p.locator('#choose-film').waitFor({state: 'visible'});
+  async function race(button, path, hold, wait) {
+    await dev.background();
+    const draft = await holdResponse('**' + draftPath, 'GET');
+    const slow = hold && await holdResponse(hold, 'POST');
+    try {
+      await dev.resume();
+      await draft.ready;
+      dev.queueFiles([path]);
+      await p.locator(button).tap();
+      if (slow) await slow.ready;
+      if (wait) await wait();
+      const response = p.waitForResponse(r => r.request().method() === 'GET' && r.url().endsWith(draftPath));
+      draft.release();
+      await response;
+      await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+    } finally {
+      draft.release();
+      if (slow) slow.release();
+      await p.unrouteAll({behavior: 'wait'});
+    }
+  }
+  await race('#choose-film', files['clip.wav'], '**/youtube/api/film?*');
+  await p.locator('#film-send .af-sendline').getByText('is in').waitFor({timeout: 15000}).catch(() => {});
+  const film = {picked: await p.locator('#film-picked').innerText(), line: await p.locator('#film-send .af-sendline').innerText(),
+                kept: await p.evaluate(async () => (await (await fetch('/__drafts/add%3Avideo')).json()).draft?.value?.data?.film?.name)};
+  check('a picked film survives the older draft and is copied in', film.picked.includes('clip.wav') && /is in/.test(film.line) &&
+        film.kept === 'clip.wav', film);
+  await p.locator('#s-lang.dk-current').waitFor({timeout: 5000});
+  await p.locator('#flow [data-dk=next]').tap();
+  await p.locator('#s-tr.dk-current').waitFor({timeout: 10000});
+  const srt = await Deno.readTextFile(files['sub.srt']);
+  const firstLine = srt.split('\n').find(l => /[A-Za-z]{3}/.test(l)).slice(0, 30);
+  // the subtitle file read slowly (a large file from a content provider): the draft read answers before its text
+  await p.evaluate(() => {
+    const read = Blob.prototype.text;
+    window.__textHeld = Promise.withResolvers();
+    Blob.prototype.text = function () { return window.__textHeld.promise.then(() => read.call(this)); };
+  });
+  await race('#choose-srt', files['sub.srt'], null, async () => {
+    await p.waitForTimeout(50);
+  });
+  await p.evaluate(() => window.__textHeld.resolve());
+  await p.waitForFunction(t => document.querySelector('#v-tr').value.includes(t), firstLine, {timeout: 5000}).catch(() => {});
+  const tr = {field: (await p.locator('#v-tr').inputValue()).slice(0, 80), step: await p.locator('#flow > .dk-current').getAttribute('id'),
+              film: await p.locator('#film-picked').innerText()};
+  await p.evaluate(() => new Promise(r => setTimeout(r, 1200)));      // its save
+  tr.kept = await p.evaluate(async () => ((await (await fetch('/__drafts/add%3Avideo')).json()).draft?.value?.fields?.['v-tr'] || '').slice(0, 80));
+  check('a picked subtitle file survives the older draft and fills the transcript', tr.field.includes(firstLine) &&
+        tr.kept.includes(firstLine) && tr.step === 's-tr' && tr.film.includes('clip.wav'), tr);
+}
+async function otherPickers() {
+  const files = await pickerFiles();
   await archivePicker('deck', files['deck.zip']);
   await archivePicker('book', files['linked-book.zip']);
   await p.locator('#flow [data-dk=next]').tap();
@@ -128,9 +248,14 @@ async function inbox() {
     check(name + ' share receipt after opening Review later', ok, result.body);
   }
 }
-async function news(kind, path) {
-  // Seed a completion old enough for the ordinary recent Activity indicator to have expired.
+async function news(kind, path, ago = 120) {
+  // Seed a completion `ago` seconds old: 120 is long past the Activity's recent ends (lib/activity.py KEEP, 8 s);
+  // 0 is a job ending while the page is open (finding 4.5's retained Books page: the pill's "Done" and the notice).
+  // A retained page has heard the Activity list before it went to the background.
+  const heard = p.waitForResponse(r => r.url().endsWith('/__activity') && r.ok(), {timeout: 15000});
   await dev.open(path);
+  await heard;
+  await p.waitForTimeout(1500);   // a job's end is kept in whole seconds: it ends after the page first heard the list
   if (kind === 'editor') {
     await p.locator('#src').fill('A draft I am still writing');
     await p.locator('#src').focus();
@@ -139,7 +264,7 @@ async function news(kind, path) {
   await dev.server.stop();
   const file = dev.tree + '/config/sync/jobs.json';
   await Deno.mkdir(dev.tree + '/config/sync', {recursive: true});
-  const id = 'e'.repeat(24), at = Math.floor(Date.now() / 1000) - 120;
+  const id = (ago ? 'e' : 'f').repeat(24), at = Math.floor(Date.now() / 1000) - ago;
   const link = '/m/settings/jobs/';
   const thing = 'Drawing for ' + kind;
   await Deno.writeTextFile(file, JSON.stringify({asked: {[id]: {id, kind: 'latex-draw', state: 'done',
@@ -154,7 +279,15 @@ async function news(kind, path) {
   const ack = p.waitForResponse(r => r.url().endsWith('/__jobs/news/seen') && r.ok(),
                                 {timeout: 5000}).then(() => true, () => false);
   if (kind === 'fresh') await dev.open(path);
-  await p.evaluate(() => { window.ParsehApp = {...ParsehApp, notify: async () => ({shown: false})}; });
+  await p.evaluate(t => {
+    window.ParsehApp = {...ParsehApp, notify: async () => ({shown: false})};
+    // the Activity pill, watched: does it say this job's end, even for a moment?
+    window.__pillSaid = false;
+    setInterval(() => {
+      const w = document.getElementById('parseh-activity');
+      if (w && !w.hidden && w.getClientRects().length && w.innerText.includes(t)) window.__pillSaid = true;
+    }, 100);
+  }, thing);
   await dev.resume();
   await p.locator('.dk-notice').waitFor({timeout: 3000}).catch(() => {});
   const shown = await p.locator('.dk-notice').allInnerTexts();
@@ -162,8 +295,15 @@ async function news(kind, path) {
   await ack;
   await p.unroute('**/__jobs/news/seen');
   const unread = await p.evaluate(async () => (await (await fetch('/__jobs/news')).json()).news);
-  check(kind + ' job result visible and linked before acknowledgment', shown.some(t => t.includes(thing)) &&
+  await p.waitForTimeout(ago ? 2000 : 500);
+  const pill = await p.evaluate(() => window.__pillSaid);
+  const label = kind + (ago ? '' : ' (ending while open)');
+  check(label + ' job result visible and linked before acknowledgment', shown.some(t => t.includes(thing)) &&
         href.includes(link) && linkedAtAck && !unread.length, {shown, href, linkedAtAck, unread});
+  // The pill's "Done" is a moment's news for an end seen while the page is open (lib/activity.js, sayDone); the
+  // notice is the result itself, the same on every page (docs/app-ui.md, "As built (a0.7.2)" item 5).
+  if (kind !== 'editor') check(label + ': the Activity pill says the end only when it happened while the page was open',
+                               pill === !ago, {pill, ago});
   if (kind === 'editor') {
     check('editor kept its draft, selection and focus', new URL(p.url()).pathname === path &&
           await p.locator('#src').evaluate(e => e.value === 'A draft I am still writing' && e === document.activeElement),
@@ -202,9 +342,12 @@ async function limitedBuild() {
 }
 try {
   await picker();
+  await killedUpload();
+  await videoPickers();
   await otherPickers();
   await inbox();
   await news('retained', '/m/books/');
+  await news('retained', '/m/books/', 0);
   await news('fresh', '/m/books/');
   await news('editor', '/studio/doc/' + dev.seeded.docs[0].id + '/edit');
   await limitedBuild();

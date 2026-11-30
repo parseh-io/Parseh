@@ -58,7 +58,7 @@ body.ae #src[data-face]{font-family:var(--src-face);font-size:16px}
    static/editor.js) */
 body.ae #src[data-lines=own]{unicode-bidi:plaintext;text-align:start}
 /* the text ends above the insert row: its last line can be scrolled clear of the row (the design's end-of-text fix) */
-html.dk-keybar-on body.ae #src{padding-bottom:calc(var(--dk-keybar-h,56px) + 24px)}
+html.dk-keybar-on body.ae #src{padding-bottom:calc(var(--dk-keybar-h,56px) + var(--dk-notices-h,0px) + 24px)}
 body.ae .preview-head{flex:none;display:none;align-items:center;gap:8px;font-size:12.5px;color:var(--dk-dim);
   padding:0 12px;min-height:var(--dk-target,48px);background:var(--dk-page);border-bottom:1px solid var(--dk-rule)}
 body.ae .split.dk-two .preview-head,body.ae .split.dk-stacked .preview-head{display:flex}
