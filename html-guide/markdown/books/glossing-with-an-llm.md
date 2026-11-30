@@ -85,6 +85,16 @@ subparagraph of the answer outside the stretch is left out, and listed.
 
 ## Copying the prompt
 
+**send to a chatbot…** comes first: it hands the prompt over as a file
+(`parseh-prompt-<title>.md`) through the system's share sheet, or saves it
+where the browser has none (**download the prompt file**), and the file asks
+the chatbot to answer with a file too, `parseh-answer.json`. **choose the
+answer file** beside **fill from the answer** takes it, and a file dropped
+on the answer box does the same; either is added under what the box holds.
+In the Parseh app the stretch's sheet has the same two buttons, and an
+answer shared to Parseh from the chatbot app lands in the sheet that asked
+for it ([the round trip](../videos/adding-a-video.md#in-the-app)).
+
 **copy the prompt** puts the prompt on the clipboard, and the sheet says
 what it holds: the stretch in words, how many chunks, how many of them are
 to gloss and how many glossed ones go as context, and how many folded

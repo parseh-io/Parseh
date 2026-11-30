@@ -1,5 +1,9 @@
 ## [a0.7.3] - unreleased
 ### Added
+- Send a prompt to a chatbot as a file, and bring its answer back from a file or shared to the app
+- Prompt parts cut between captions to fit the chatbot chosen, on the device and the computer
+- Answers in batches, pasted one by one, with what is covered and what is missing said
+- A video added with its missing captions left to gloss, and a draft that keeps the prompt and the answer
 
 ## [a0.7.2] - 2026-11-30
 ### Added
