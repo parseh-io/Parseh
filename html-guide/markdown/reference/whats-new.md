@@ -17,6 +17,10 @@ guide and rebuilds the readers by itself.
 
 ## a0.7.3 — not yet released
 
+- A video’s language can be changed afterwards, from **video info** on a computer and the player’s **⚙** on another device; sync carries it as a move, without sending the film again. [Video info](../videos/video-info-and-drafts.md#language).
+- Adding a video stops and asks when its transcript looks like another language than the one chosen — Persian letters under English, say. [Adding a video](../videos/adding-a-video.md).
+- The language chosen on another device’s **Add a video** survives a reload or the app being closed, and starts on your language, or the last video’s, never on English by default.
+
 ## a0.7.2 — 30 November 2026
 
 - **Get YouTube’s subtitles** fills the transcript on a computer or device, with original track choices and word times. [Adding a video](../videos/adding-a-video.md).

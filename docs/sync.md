@@ -62,7 +62,7 @@ a path on one disk, so two installs call the same thing by the same name.
 
 | store | written by | unit | rule |
 |---|---|---|---|
-| **the video's own edited files, together:** `video.json`, `annotations.json` (the glosses and chunks), `transcript.txt`, `wordtimes.json`, the film `media.<ext>` and `media-orig.<ext>` | `youtube/lib/ytpages.py` `edit_meta` and add, `annwrite.write`, `captimes.move`, `reflow._commit`, `wordtimes._write`, `filmdoor.receive`, `filmkind`, `serve.py` `set_variety` | `video:<folder>/<id>` | choice |
+| **the video's own edited files, together:** `video.json`, `annotations.json` (the glosses and chunks), `transcript.txt`, `wordtimes.json`, the film `media.<ext>` and `media-orig.<ext>` | `youtube/lib/ytpages.py` `edit_meta` and add, `annwrite.write`, `captimes.move`, `reflow._commit`, `wordtimes._write`, `filmdoor.receive`, `filmkind`, `serve.py` `set_variety`, `vidlang.change` (the folder renamed: a move, below) | `video:<folder>/<id>` | choice |
 | a note: `markdown/<language>/<id>/` | the studio store; `captimes._move_notes` rewrites a note's `source.md` directly | `note:video/<folder>/<id>/<language>/<id>` | choice |
 | `waveform.json`, `parts/` (an older layout) | `wavefile.write` | — | never (it is rebuilt from the media) |
 | `<folder>/.pending-transcriptions/`, `.waveforms/`, `.words/`, `.incoming/`, `.staging-*`, `.trash/` | `lib/asrpending.py`, `wavefile`, `wordtimes`, `filmkind`, `ytpages` | — | never (working files of this device) |
@@ -650,6 +650,48 @@ sync.nudge  {}                           -> {"ok", "queued"}   (the partner pull
 
 An answer with `"ok": false` carries `"error"` in words. `sync.blob` serves only
 a file of a live synced unit, found by its sha.
+
+### Moves (a0.7.3)
+
+A unit's id is its place on the shelf, so a whole thing that changes place
+changes id. The one case so far is **a video whose language changed**
+(`youtube/lib/vidlang.py`, from the video info sheet and the player's gear):
+`video:english/<id>` becomes `video:persian/<id>`, and its notes
+`note:video/english/<id>/…` become `note:video/persian/<id>/…`. Recorded as
+a deletion and a new unit, every partner would be asked about the deletion
+and would take the new unit whole. So it is recorded as a **move**:
+
+- **Here** (`synclog.moved(pairs)`, inside `sync_write` of every id named,
+  after the folder was renamed): the old id becomes a tombstone and the new
+  id a live row, both with the old vector plus one of this install's; the
+  table `moves` (in `log.sqlite`) says where the old id went, and its
+  tombstone's row in `sync.have` carries `"moved_to": <new id>` (an older
+  partner ignores the field and asks the deletion, as before). The new id's
+  row keeps the old one's origin, so `made_here()` answers for it as it did
+  for the old one; `syncexchange.rename_owner` carries what this device
+  chose for it (left out, held without its film, fetched).
+- **On a partner** (`syncexchange._carry_moves`, at the start of every pull,
+  and of the pull a device's send runs on the computer): a tombstone with
+  `moved_to`, of a kind in `MOVABLE` (`video`), whose old id is held here
+  live and *behind* the tombstone (not changed here since), with nothing at
+  the new id, is carried out **by renaming the folder** under
+  `sync_write` of both ids and of each note; `synclog.moved_in` gives the
+  new id this install's old row (the same hash and vector) and agrees the
+  old id's tombstone, keeping its `moved_to` so a third install hears of
+  the move from this one. The pull then goes on as usual: the new id is
+  *behind* the partner's, so it is taken, and `take()` stages only the
+  files whose content differs from what is in place (`_in_place`: a
+  `video.json` and an `annotations.json`, never the film); the tombstone is
+  already agreed and asks nothing. The summary lists `"moved": [[old, new]]`.
+- **Anything else** falls to the plain rules: changed on the partner too,
+  held at one id and not the other, an editor holding it. The new id is
+  taken whole (its files found on this shelf by content, copied locally and
+  never sent), and the old id's deletion is asked (`deletion-edited` where
+  it was edited), so nothing is lost without a word.
+
+A crash between the rename and the log's rows is not journalled: the next
+scan records the halves as a deletion and a new unit made here, which the
+rules then ask about.
 
 ### The seam for lane C
 

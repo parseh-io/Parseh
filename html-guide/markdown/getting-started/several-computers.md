@@ -153,6 +153,17 @@ A deletion never travels without a question.
 A deleted thing never comes back by accident from a partner that still had
 it.
 
+### A video moved to another language {#moves}
+
+A video whose language was [changed](../videos/video-info-and-drafts.md#language)
+is not a deletion and a new video: it travels as a **move**. The partner
+moves its own copy to the new language, takes only what changed (the
+video's details and glosses — never its film again) and asks nothing; on
+a third computer the move arrives the same way. Only a copy changed on the
+partner since the two last agreed is not moved silently: the video comes
+under its new language, its film found on that computer rather than sent,
+and the copy under the old language is asked about, as above.
+
 ## Making this computer identical to another
 
 Each partner in **Settings → Devices** has **Make this computer identical

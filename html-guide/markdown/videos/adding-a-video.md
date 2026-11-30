@@ -60,10 +60,23 @@ to the videos page for a video you already have as a zip.
   no path to type — and puts its path in the box; see
   [A film on this machine](a-film-on-this-machine.md#sending-the-file-instead-of-naming-it).
 - **Language** is the language the video **teaches**. It starts on the
-  language the toolbox's chips last picked. It decides which captions count
-  as *plain* — for a language with its own script, a caption with not one
-  character of it (the English opening of many lessons) is never glossed —
-  and the folder the video is filed under (`youtube/videos/japanese/…`).
+  language the toolbox's chips last picked, or, when they show every
+  language, on the language of the video you added last. It decides which
+  captions count as *plain* — for a language with its own script, a caption
+  with not one character of it (the English opening of many lessons) is
+  never glossed — and the folder the video is filed under
+  (`youtube/videos/japanese/…`). The same holds on another device's
+  **Add a video**, and the language you chose there is kept through a
+  reload, or the app being closed and opened again.
+- **When the transcript does not look like that language.** Before a video
+  is filed, Parseh looks at the letters of its transcript. When most of them
+  are in another script than the chosen language's — Persian letters with
+  **English** chosen, Latin letters with **Japanese** — the add stops and
+  asks: *This text looks like Persian, not English — which is it?* Choose
+  **Persian** and the language changes to it; choose **English** and the
+  video is filed under English all the same. Nothing is added until you
+  choose. A video filed under the wrong language can also be moved
+  afterwards: [Video info](video-info-and-drafts.md#language).
 - **Glossed in** is the language the meanings are **written** in: an
   Italian learning English wants them in Italian. It lists first the
   languages this toolbox teaches, then a few it can write in but does not

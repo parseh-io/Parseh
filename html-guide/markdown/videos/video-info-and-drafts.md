@@ -15,6 +15,7 @@ had no other way to be mended than editing the file.
 | Field | Is |
 |---|---|
 | **title** | the title in Latin letters, shown on the card and in the bar; it may not be blank |
+| **language** | the language the video teaches; **change…** moves it to another language's videos — [below](#language) |
 | the language's name (**Persian**, **Japanese**…) | the title in the video's own language and script, `title_native` |
 | **channel** | the channel it is filed under — change it and the video moves to that channel's page |
 | **level** | **unset**, **beginner**, **lower-intermediate**, **intermediate**, **upper-intermediate** or **advanced** |
@@ -32,6 +33,35 @@ What it refuses: *title may not be blank*, and a field holding a control
 character — *… carries U+0007 at character 3, which is not text* — which a
 paste from a strange source can carry. The server answer, if the server is
 not there: *the server did not answer (…) — nothing was written*.
+
+### The language {#language}
+
+A video filed under the wrong language — a Persian video under English —
+is moved from **language → change…** in the video info sheet, or, on a
+phone or another device, from the player's **⚙ → Language: … — change…**.
+Choose the language it teaches; the sheet says what will happen before
+anything does:
+
+- it moves from the old language's videos to the new one's, and its card
+  shows under the new language on every shelf;
+- its transcript, timings, glosses, notes and film are kept as they are,
+  and its address stays the same;
+- what was worked out for the old language goes: a **variety** (a dialect
+  of the old language) and the **word divisions** of its phrases, which are
+  proposed again for the new language where it divides its text into words;
+- if its text does not look like the new language, the sheet says so
+  (*Its text looks like Persian, not German*) — you may still go on.
+
+**Move it to …** does it, and the player opens again. It is refused, in
+words, when the video is already in that language, when another copy of it
+is already filed there, or while it is open in the transcript editor.
+
+**With several computers or devices**, the move travels at the next sync
+as a move, not as a deletion: the other side moves its own copy, takes
+only the few files that changed, never the film again, and asks nothing.
+Only where the other side had changed its copy meanwhile is it asked, as
+for any deletion, about the copy under the old language — nothing is lost
+without a word ([Sync between computers](../getting-started/several-computers.md#moves)).
 
 ### Kanbun
 
