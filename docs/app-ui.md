@@ -3814,7 +3814,10 @@ in `tests/app_android_findings.mjs`, `tests/app_jobs.mjs` and `tests/app_setting
 4. A successful submission dispatches `parseh:job-sent` with the job’s id and kind. The shell
    can use the first event to request notification permission.
 5. A fresh Books page and a retained one now both present unseen job results. The Activity pill
-   by itself did not tell the person what had finished or where to find it.
+   by itself did not tell the person what had finished or where to find it. The pill's brief
+   *Done* is meant to differ: it marks an end that happened while the page was open, as on the
+   computer, so a page opened later shows none. Only the notice must match on every page, and
+   the check drives both a retained page whose job ends while it is open and one opened later.
 6. A device build that cannot read a HEIC image suggests a JPEG. If the Chinese word analyzer
    is unavailable it offers hand division. Both messages describe actions available on the device.
 7. The Android shell recorded a foreground low-memory kill at 535 MiB RSS on a 2.5 GB emulator.
@@ -3827,7 +3830,9 @@ in `tests/app_android_findings.mjs`, `tests/app_jobs.mjs` and `tests/app_setting
    With the development weights installed, the launcher's peak fell from 534,204 to 467,948 KiB
    (64.7 MiB saved). Both proposals returned the same words and pinyin, and the second request did
    not increase the peak. These are host process measurements. The Android report records the
-   emulator’s own RSS and kill.
+   emulator’s own RSS and kill. In the release build Parseh loads one model once and segments one
+   chunk at a time, so the remaining ~400 MiB peak is spacy-pkuseg’s own, and running on a device
+   short of memory is the shell’s matter.
    [Android embedding report](https://github.com/parseh-io/Parseh-android/blob/android-a0.7.1-2/docs/embedding.md)
 8. **About** identifies a real shell version such as `a0.7.1 (1)` as **The Android app**. Only
    the exact bridge value `launcher` identifies a test window. An empty version identifies a browser.
