@@ -86,10 +86,12 @@ Automatic tracks are marked *automatic*. If the selected language has no origina
 Parseh asks which one you want. The list contains the tracks supplied with the video and
 excludes YouTube’s automatic translations.
 
-The same button works directly in the Android app. Word times provided with the track travel
-with the transcript. If YouTube has no captions, refuses access or changes the format it sends,
-the page explains what happened. You can still paste a panel, choose a **.srt or .vtt**
-file or have a paired computer make the transcript.
+The same button is on the add page of another device that runs Parseh itself; there the
+subtitles come from YouTube straight to that device. Word times provided with the track travel
+with the transcript. If YouTube has no captions, refuses access, sends its cookie-consent page,
+does not answer within 20 seconds or changes the format it sends, the page explains what
+happened. You can still paste a panel, choose a **.srt, .vtt or .txt** file or have a paired
+computer make the transcript.
 
 To paste by hand, open the video’s description on YouTube, press **…more**, then
 **Show transcript**; select the whole panel and copy it. Paste it into

@@ -868,7 +868,7 @@ def _schedule_stamp(directory):
                 for entry in entries:
                     if entry.name.endswith(".json") and not entry.name.startswith("."):
                         st = entry.stat()
-                        stamp.append((sub, entry.name, st.st_size, st.st_mtime_ns))
+                        stamp.append((sub, entry.name, st.st_size, st.st_mtime_ns, st.st_ino, st.st_ctime_ns))
         except FileNotFoundError:
             pass
     return tuple(sorted(stamp))

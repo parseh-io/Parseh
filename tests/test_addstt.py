@@ -357,7 +357,7 @@ class TheSubtitleWordTimes(Shelf):
         text = captions[1]["text"]
         events[1]["segs"] = [{"utf8": text[0]}, {"utf8": text[1:], "tOffsetMs": 125}]
         track = {"id": ".ja", "automatic": False}
-        with patch.object(ytcaptions, "_list", return_value=([track], None)), \
+        with patch.object(ytcaptions, "_list", return_value=[track]), \
                 patch.object(ytcaptions, "_signed_track", return_value=json.dumps({"events": events}).encode()):
             token = ytcaptions.subtitles(self.ID, self.CODE, ".ja")["words"]
 

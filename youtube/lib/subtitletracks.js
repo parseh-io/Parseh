@@ -3,7 +3,10 @@
 window.ParsehSubtitleTracks = function (options) {
   var box = document.getElementById('youtube-subtitles'), get = box.querySelector('button');
   var label = box.querySelector('label'), select = box.querySelector('select'), status = box.querySelector('[role=status]');
-  var serial = 0, context = '';
+  var serial = 0, context = '', wait = options.wait || 30000;
+  function others() {
+    return (options.otherWays && options.otherWays()) || 'You can paste a transcript or choose a subtitle file.';
+  }
   function key() { return JSON.stringify([options.url(), options.lang(), box.hidden]); }
   function reset() {
     if (context === key()) return;
@@ -15,10 +18,20 @@ window.ParsehSubtitleTracks = function (options) {
     var request = ++serial, source = context, original = options.field.value;
     var current = function () { return request === serial && key() === source; };
     async function ask(track) {
-      var r = await fetch('/youtube/api/subtitles', {method: 'POST', headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({url: options.url(), lang: options.lang(), track: track})});
-      var data = await r.json();
-      if (!r.ok || !data.ok) throw Error(data.error || 'Parseh could not read the subtitle tracks.');
+      // Parseh gives YouTube 20 seconds; the page gives Parseh 30, so a silent network is a verdict, not a wait.
+      var stop = new AbortController(), timer = setTimeout(function () { stop.abort(); }, wait), r, data = null;
+      var late = 'Parseh did not answer within ' + Math.round(wait / 1000) + ' seconds.';
+      try {
+        r = await fetch('/youtube/api/subtitles', {method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({url: options.url(), lang: options.lang(), track: track}), signal: stop.signal});
+      } catch (e) {
+        clearTimeout(timer);
+        throw Error(stop.signal.aborted ? late : 'Parseh could not be reached.');
+      }
+      try { data = await r.json(); } catch (e) { if (stop.signal.aborted) throw Error(late); }
+      finally { clearTimeout(timer); }
+      if (!data || typeof data !== 'object') throw Error('Parseh sent an answer this page could not read (HTTP ' + r.status + ').');
+      if (!r.ok || !data.ok) throw Error(data.error || 'Parseh could not read the subtitle tracks (HTTP ' + r.status + ').');
       return data;
     }
     get.disabled = true;
@@ -28,7 +41,7 @@ window.ParsehSubtitleTracks = function (options) {
         status.textContent = 'Asking YouTube for its subtitle tracks…';
         var tracks = (await ask()).tracks;
         if (!current()) return;
-        if (!tracks.length) { status.textContent = 'YouTube has no original subtitles for this video. Paste a transcript or choose a subtitle file.'; return; }
+        if (!tracks.length) { status.textContent = 'YouTube has no original subtitles for this video. ' + others(); return; }
         tracks.forEach(function (t) {
           var text = t.automatic ? t.name.replace(/\s*\(auto-generated\)$/i, '') : t.name;
           if (t.automatic && !/automatic/i.test(text)) text += ' (automatic)';
@@ -49,7 +62,7 @@ window.ParsehSubtitleTracks = function (options) {
       options.use(data);
       status.textContent = name + ' · ' + data.lines + (data.lines === 1 ? ' line' : ' lines') + (data.words ? ', with word times.' : '.');
     } catch (e) {
-      if (current()) status.textContent = e.message + ' You can paste a transcript or choose a subtitle file.';
+      if (current()) status.textContent = e.message + ' ' + others();
     } finally {
       if (request === serial) get.disabled = false;
     }

@@ -3178,7 +3178,7 @@ def hub_docs():
     for d in _doc_dirs():
         try:
             st = (d / "meta.json").stat()
-            out.append({"target": _doc_language(d, (st.st_mtime_ns, st.st_size))})
+            out.append({"target": _doc_language(d, (st.st_mtime_ns, st.st_size, st.st_ino, st.st_ctime_ns))})
         except (OSError, ValueError, StoreError, IndexError):
             continue
     return out

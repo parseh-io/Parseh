@@ -12,9 +12,22 @@ function check(label, ok, actual) {
   if (!ok) throw Error(label);
   passed++;
 }
-async function say(page, includes) {
-  await page.locator(status).filter({hasText: includes}).waitFor({timeout: 15000});
+async function say(page, includes, timeout = 15000) {
+  await page.locator(status).filter({hasText: includes}).waitFor({timeout});
   return await page.locator(status).innerText();
+}
+async function saidOnDevice(page, paired) {
+  for (const [answer, words] of [[{status: 502, contentType: 'application/json', body: JSON.stringify({ok: false, error: 'YouTube did not answer in time. You can try again.'})}, 'did not answer in time'],
+                                 [{status: 500, contentType: 'text/html', body: '<html>Internal error</html>'}, 'could not read (HTTP 500)']]) {
+    await page.route('**/youtube/api/subtitles', route => route.fulfill(answer));
+    await page.locator(get).tap();
+    const said = await say(page, words);
+    const ways = paired ? /You can paste a transcript, choose a subtitle file or have Desk computer make it\.$/ :
+                          /You can paste a transcript or choose a subtitle file\.$/;
+    check('the device says the ways there are (' + (paired ? 'paired' : 'alone') + ', ' + words + ')',
+          ways.test(said) && !/Unexpected token|JSON|Failed to fetch/.test(said), said);
+    await page.unroute('**/youtube/api/subtitles');
+  }
 }
 async function wordFile(location) {
   const atoms = JSON.parse(await Deno.readTextFile(location + '/wordtimes.json')).atoms;
@@ -60,6 +73,8 @@ try {
   await page.locator(next).tap();
   await page.locator('#v-lang').selectOption('en');
   await page.locator(next).tap();
+  // Parseh's own faults are said in Parseh's words; with no paired computer, the two ways there are.
+  await saidOnDevice(page, false);
   for (const form of Object.keys(FORMS)) {
     await dev.turn(form);
     await page.locator(get).tap();
@@ -78,10 +93,29 @@ try {
   await page.locator('#s-ready.dk-current').waitFor({timeout: 30000});
   await wordFile(dev.tree + '/root/youtube/videos/english/' + vid);
 
+  // Paired, with a computer that can make the transcript now: the sentence names that third way.
+  await dev.pair();
+  await page.route('**/__jobs/who*', route => route.fulfill({status: 200, contentType: 'application/json',
+    body: JSON.stringify({partners: [{name: 'Desk computer', can: true}]})}));
+  await page.goto('about:blank');               // a new add: the finished one's draft is not this one's
+  for (const k of ['add:video', 'addup:video', 'addtask:video'])
+    await fetch(dev.base + '/__drafts/' + encodeURIComponent(k), {method: 'DELETE', headers: {Cookie: 'parseh_app_key=' + dev.key}});
+  await dev.open('/m/videos/add/');
+  await page.locator('[data-v=youtube]').tap();
+  await page.locator('#v-url').fill('https://youtu.be/' + vid);
+  await page.locator(next).tap();
+  await page.locator('#v-lang').selectOption('en');
+  await page.locator(next).tap();
+  await page.waitForFunction(() => !document.querySelector('#job-place').hidden &&
+    document.querySelector('#job').getAttribute('aria-disabled') === 'false', null, {timeout: 15000});
+  await saidOnDevice(page, true);
+  await page.unroute('**/__jobs/who*');
+
   await desk.goto('https://127.0.0.1:' + dev.partnerPort + '/youtube/add/');
   await desk.locator('[data-src=yt]').click();
   await desk.locator('[data-by=empty]').click();
-  for (const [id, message] of [['NoCaptions0', 'no original subtitles'], ['Changed0000', 'public player data']]) {
+  for (const [id, message] of [['NoCaptions0', 'no original subtitles'], ['Changed0000', 'public player data'],
+                                ['Consent0000', 'cookie-consent page']]) {
     await desk.locator('#url').fill(id);
     await desk.locator('#transcript').fill('0:00\nKeep this draft.');
     await desk.locator(get).click();
@@ -102,6 +136,14 @@ try {
     check(lang + ' original track is first and its script intact', (await desk.inputValue('#transcript')) === '0:00.501\n' + text + '\n' &&
           (await desk.locator(tracks + ' option').first().getAttribute('value')) === '.' + lang, await desk.inputValue('#transcript'));
   }
+  // A Parseh that never answers: the page's own deadline ends the wait in its own words.
+  await desk.locator('#url').fill('https://youtu.be/' + vid);
+  await desk.route('**/youtube/api/subtitles', () => {});
+  const asked = Date.now();
+  await desk.locator(get).click();
+  const late = await say(desk, 'did not answer within 30 seconds', 45000);
+  check('a silent Parseh is a verdict at 30 s, the button free again', Date.now() - asked < 40000 &&
+        late.endsWith('You can paste a transcript or choose a subtitle file.') && await desk.locator(get).isEnabled(), late);
   await computer.close();
 } finally {
   await dev.close();
