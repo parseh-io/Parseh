@@ -104,12 +104,11 @@ try {
     await page.evaluate(() => localStorage.removeItem('yt_add_draft'));
     await page.reload();
     await page.click('[data-src=yt]');
+    await page.click('[data-by=empty]');            // both questions answered: the form opens
     await page.fill('#url', 'https://youtu.be/' + id);
     await page.selectOption('#lang', lang);
     await page.evaluate(() => { for (const [k, v] of [['ov_title', 'A test'], ['ov_channel', 'Testers']]) { const e = document.getElementById(k); if (e) e.value = v; } });
     await page.fill('#transcript', '0:00\nسلام، امروز می‌خواهیم درباره‌ی زندگی در تهران صحبت کنیم\n0:05\nاین یک ویدیوی کوتاه است و ما با هم گپ می‌زنیم\n');
-    const by = await page.$('[data-by=empty]');
-    if (by) await by.click();
     await page.click('#empty');
   }
   await startEmpty('qQ7Ab3dE9fG', 'en');

@@ -303,6 +303,14 @@
   $('#v-url').addEventListener('input', resetTracks);
   $('#v-lang').addEventListener('change', resetTracks);
   $('#v-lang').addEventListener('change', function () { prepared = null; });   // a prompt is made for one language
+  // a language kept from before that cannot be put back (a0.7.3): said beside the select, so the flow goes to it
+  // (after the restore has put the step back, which it may be doing now)
+  $('#v-lang').addEventListener('af-lost', function () {
+    setTimeout(function () {
+      var steps = F.st.el.querySelectorAll(':scope > [data-step]'), k = Array.prototype.indexOf.call(steps, $('#s-lang'));
+      if (k >= 0 && F.st.index() > k && !steps[F.st.index()].hasAttribute('data-outcome')) F.st.go(k);
+    }, 0);
+  });
   $('#job').addEventListener('click', function () {
     // greyed: it says why, and opens no sheet that would then refuse (E1)
     if (this.getAttribute('aria-disabled') === 'true') { K.say(this.dataset.why); return; }

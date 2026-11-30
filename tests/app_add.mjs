@@ -623,13 +623,17 @@ await fetch(dev.base + '/__drafts/add%3Avideo', {method: 'PUT', headers: {'Conte
   body: JSON.stringify({value: bad.value})});
 await p.goto('about:blank'); await sleep(300);
 await open('/m/videos/add/');
-await waitStep('s-empty', 20000);
 const lostLine = await waitFor(() => { const e = document.querySelector('.af-lostsel'); return e && !e.hidden && e.textContent; }, null, 20000, 'the lost line').catch(() => '');
 check('P2: a kept language that cannot be put back is said beside the select, which is left unchosen',
       /Chosen before: xx, which is not offered here any more/.test(lostLine) && await p.evaluate(() => document.querySelector('#v-lang').selectedIndex) === -1, lostLine);
+check('P2: and the flow is taken to the step where it is said (Languages), Next waiting for a choice', await waitStep('s-lang', 10000));
 await p.selectOption('#v-lang', 'fa');
 await sleep(1300);
 check('P2: choosing again takes the line away and is kept', !(await p.$('.af-lostsel:not([hidden])')) && (await draftOf()).value.fields['v-lang'] === 'fa');
+await next(); await waitStep('s-tr');
+await next(); await waitStep('s-gl');
+await tap('#gl .af-way[data-v=none]');
+await waitStep('s-empty');
 await next();
 check('P2: Start it: added under Persian', await waitStep('s-ready', 90000) && await exists(TREE + '/youtube/videos/persian/pErSiAn0001/video.json'),
       await stepNow());
