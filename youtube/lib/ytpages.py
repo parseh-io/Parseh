@@ -1533,6 +1533,94 @@ def _align_answer(caps, captions, blocks=None):
     return parts, problems, missing
 
 
+def _ranges(nums):
+    """[3, 4, 5, 9] -> "[3]–[5], [9]": the prompt's own numbering, as the page and the chatbot read it."""
+    out, nums = [], sorted(set(nums))
+    k = 0
+    while k < len(nums):
+        j = k
+        while j + 1 < len(nums) and nums[j + 1] == nums[j] + 1:
+            j += 1
+        out.append("[%d]" % nums[k] if j == k else "[%d]–[%d]" % (nums[k], nums[j]))
+        k = j + 1
+    return ", ".join(out)
+
+
+_LAST_I = re.compile(r'"i"\s*:\s*(\d+)')
+
+
+def answer_coverage(captions, answer):
+    """HOW MUCH OF A VIDEO AN ANSWER COVERS, read as the add reads it (docs/chatbot-round-trip.md section 4), for
+    the page to say before anything is written: which captions are answered, which are missing, and which block
+    arrived cut -> {want, covered, missing, missing_text, blocks, broken, problems, video}.
+
+    A ```json block left open at the end of the text (a paste cut by the clipboard or a chatbot's input box) is
+    passed over by the parser, which reads only closed fences: it is said here, with the last caption it holds."""
+    import glossregion
+    want = [c for c in captions if not c["plain"]]
+    text = answer if isinstance(answer, str) else ""
+    broken = []
+    fences = re.findall(r"^[ \t]{0,3}```", glossregion._GLUED.sub("\n", text), re.M)
+    if len(fences) % 2:
+        tail = text[text.rfind("```"):]
+        seen = _LAST_I.findall(tail)
+        broken.append({"block": "last", "error": "the last ```json block is not closed: the text ends in the "
+                       "middle of it" + (", after caption [%s]" % seen[-1] if seen else "")})
+    try:
+        docs = glossregion.json_blocks(text)
+    except ValueError as e:
+        # one block that does not parse must not hide what the others hold: each fence is read on its own
+        docs = []
+        for k, m in enumerate(glossregion._FENCE.finditer(glossregion._GLUED.sub("\n", text))):
+            try:
+                docs += glossregion.json_blocks(m.group(0))
+            except ValueError as e2:
+                seen = _LAST_I.findall(m.group(2))
+                broken.append({"block": k + 1, "error": "block %d is not valid JSON%s: %s"
+                               % (k + 1, (", after caption [%s]" % seen[-1]) if seen else "", e2)})
+        if not docs and not broken:
+            broken.append({"block": 0, "error": str(e)})
+    problems, missing, video = [], list(range(len(want))), {}
+    try:
+        video, caps, blocks = _merge_answer(docs)
+        if caps:
+            _parts, problems, missing = _align_answer(caps, captions, blocks)
+    except ValueError as e:
+        problems = [str(e)]
+    hard = [p for p in problems if not p.startswith("note:") and "missing from the answer" not in p]
+    return {"want": len(want), "covered": len(want) - len(missing), "missing": missing,
+            "missing_text": _ranges(missing), "blocks": len(docs), "broken": broken,
+            "problems": hard, "notes": [p for p in problems if p.startswith("note:")],
+            "video": bool(video)}
+
+
+def api_coverage(h):
+    """POST {transcript, lang, answer} -> answer_coverage's, for the add pages (computer and device)."""
+    try:
+        data = _json_in(h, 24 << 20)
+    except Exception as e:
+        return h.send_json({"ok": False, "error": str(e)}, 400)
+    try:
+        L = posted_lang(data.get("lang"))
+    except KeyError as e:
+        return h.send_json({"ok": False, "error": str(e.args[0])}, 400)
+    captions = parse_transcript_text(as_transcript(data.get("transcript")), L)
+    if not captions:
+        return h.send_json({"ok": False, "error": "no captions found in the transcript"}, 400)
+    return h.send_json(dict(answer_coverage(captions, data.get("answer")), ok=True))
+
+
+def _blank_parts(captions, missing, L):
+    """The captions an answer left out, cut into blank chunks as a video started empty is (lib/draft.py), for an
+    add the person chose to make with them left to gloss in the player -> [{start, chunks}]."""
+    import draft
+    want = [c for c in captions if not c["plain"]]
+    return [{"start": want[k]["start"],
+             "chunks": [draft._blank_chunk(s, L) for s in draft.sentences(want[k]["text"])] or
+                       [draft._blank_chunk(want[k]["text"], L)]}
+            for k in missing]
+
+
 def _answer_words(parts, L):
     """The word lines of an aligned answer, seen to before anything is checked
     or written.  Returns (problems, proposed).
@@ -2255,10 +2343,29 @@ def api_add(h):
     if not caps:
         return h.send_json({"ok": False, "error": "the answer holds no captions"}, 400)
     parts, problems, missing = _align_answer(caps, captions, blocks)
+    answered = len(parts)            # the captions the answer glossed, before any left blank are put in
     hard = [p for p in problems if not p.startswith("note:")]
+    # AN ANSWER THAT MISSES CAPTIONS MAY BE ADDED with them left to gloss in the player (a0.7.3, P3.5), when the
+    # person chose that on the page (`allow_missing`): each missing caption is cut into blank chunks, as a video
+    # started empty is, and counted with the other blank chunks below.  Every other problem still refuses.
+    if missing and data.get("allow_missing") is True:
+        hard = [p for p in hard if "missing from the answer" not in p]
+        if not hard:
+            # in the captions' order: the answer's parts stand in it already, the blank ones go in their places
+            given, blank_of = iter(parts), dict(zip(missing, _blank_parts(captions, missing, L)))
+            parts = [blank_of[k] if k in blank_of else next(given)
+                     for k in range(len([c for c in captions if not c["plain"]]))]
+            problems = [p for p in problems if "missing from the answer" not in p] + [
+                "note: %d caption(s) the answer did not cover were left to gloss in the player: %s"
+                % (len(missing), _ranges(missing))]
     if hard:
+        # `only_missing`: nothing is wrong but the captions left out, so the page may offer to add it with them
+        # left to gloss (it sends `allow_missing` then)
         return h.send_json({"ok": False, "error": "the answer does not cover the "
-                            "transcript", "problems": problems}, 400)
+                            "transcript", "problems": problems,
+                            "missing": missing, "missing_text": _ranges(missing),
+                            "only_missing": bool(missing) and all("missing from the answer" in p for p in hard)},
+                           400)
     # the word lines, before the checks: one that is not text is refused by
     # the answer's own caption number, and one the model left out is proposed
     # here and so checked below with everything else
@@ -2434,7 +2541,7 @@ def api_add(h):
     answer = {"ok": rc1 == 0 and rc2 == 0, "id": vid,
               "lang": L.code, "gloss": G.code, "dir": rel,
               "href": "%s/v/%s/" % (BASE, vid),
-              "captions": len(captions), "glossed": len(parts),
+              "captions": len(captions), "glossed": answered,
               "proposed": proposed, "blank": blank,
               # how many batches the answer was cut into is not
               # said any more: the batches are gone by now, and a
@@ -2633,6 +2740,13 @@ ADD_PAGE_HEAD = r'''
     videos already here. Only the prompt uses it.</span>
   <div id="pmenu"></div>
   <div id="popts"></div>
+  <!-- THE ROUND TRIP WITH A CHATBOT (a0.7.3 P3; docs/chatbot-round-trip.md): how the answer comes back is said at
+       the end of the prompt, so it is chosen with it -->
+  <div class="row" id="backway" role="radiogroup" aria-label="How the answer comes back">
+    <span class="hint">the answer comes back</span>
+    <label class="inline"><input type="radio" name="back" value="file" id="back-file" checked> as one file</label>
+    <label class="inline"><input type="radio" name="back" value="batches" id="back-batches"> in batches of 40, pasted one by one</label>
+  </div>
   <div class="row">
     <button type="button" class="wbtn" id="prepare">Prepare the prompt</button>
     <span id="pstat" class="stat"></span>
@@ -2641,6 +2755,7 @@ ADD_PAGE_HEAD = r'''
   <!-- copy the prompt and its size, which are said once it is prepared: drawn by
        /lib/llmrow.js, the one place these controls are built -->
   <div id="prow" hidden></div>
+  <div id="pparts" hidden></div>
   <details id="pshow" hidden><summary>The prompt, as it will be copied</summary>
     <textarea id="prompt" rows="14" readonly spellcheck="false"></textarea>
   </details>
@@ -2654,7 +2769,13 @@ ADD_PAGE_HEAD = r'''
     after another. Its <code>```</code> blocks are read in order, and a caption a later block
     gives again replaces the earlier one; a block that is not JSON is taken for the
     LLM&rsquo;s prose and passed over, unless it says <code>```json</code>.</span>
+  <div class="row">
+    <button type="button" class="wbtn" id="answerfile">Choose the answer file</button>
+    <span class="fieldnote">or drop the chatbot&rsquo;s <code>parseh-answer.json</code> on the box; what is chosen or
+      dropped is added under what is there</span>
+  </div>
   <textarea id="answer" rows="10" spellcheck="false" placeholder='```json&#10;{"video": {...}, "captions": [ ... ]}&#10;```'></textarea>
+  <div id="acover" class="note" aria-live="polite" hidden></div>
   <div class="row">
     <button type="button" class="wbtn go" id="add">Check &amp; add the video</button>
     <label class="inline" id="replacerow" hidden><input type="checkbox" id="replace"> replace the existing <code id="existid"></code> (the old one is kept under <code>videos/.trash/</code>)</label>
@@ -2827,10 +2948,17 @@ ADD_PAGE_JS = r'''
   // on "copy the prompt" that follows puts on the clipboard the very text the
   // box below shows.  Without its script there is nothing to copy with, and
   // the page says so.
+  var RT = window.ParsehRoundTrip || null;
+  var WANT = 0;
+  function backWay() { var b = document.querySelector('#backway input[name=back]:checked'); return b ? b.value : 'file'; }
+  // what is held, copied and sent: the prompt with its closing section on how the answer comes back (a0.7.3)
+  function withWay() { return RT && PROMPT ? RT.withWay(PROMPT, {back: backWay(), want: WANT}) : PROMPT; }
   var promptRow = window.ParsehLLMRow ? ParsehLLMRow.mount($('prow'), {
     surface: 'video-new', cls: 'wbtn', menu: false,
-    ids: {copy: 'pcopy', size: 'psize', say: 'pcopysay'},
-    remind: 'paste it into a chatbot, then paste its whole answer in step 4 below.',
+    ids: {copy: 'pcopy', size: 'psize', say: 'pcopysay', send: 'psend'},
+    // a0.7.3 P3.1: the prompt as a file first -- the share sheet, else a download
+    send: {name: function () { return RT ? RT.fileName(val('ov_title') || $('ov_title').placeholder || ytId(val('url')) || 'video') : 'parseh-prompt.md'; }},
+    remind: 'send it to a chatbot (or copy it), then bring its answer back in step 4 below: its file, or what it wrote.',
     box: function () { $('pshow').open = true; return $('prompt'); }
   }) : (function () {
     $('prow').textContent = 'the prompt helper could not be loaded';
@@ -2888,11 +3016,12 @@ ADD_PAGE_JS = r'''
     SAVED.forEach(function (k) { if (saved[k]) val(k, saved[k]); });
     if (saved.lang && LANGS[saved.lang]) val('lang', saved.lang);
     if (saved.gloss && GLOSSES[saved.gloss]) val('gloss', saved.gloss);
+    if (saved.back === 'batches') $('back-batches').checked = true;
   } catch (e) {}
   function save() {
     var o = {};
     SAVED.forEach(function (k) { o[k] = val(k); });
-    o.src = SRC; o.by = BY; o.captionWords = captionWords;
+    o.src = SRC; o.by = BY; o.captionWords = captionWords; o.back = backWay();
     try { localStorage.setItem(KEY, JSON.stringify(o));
       localStorage.setItem(GKEY, val('gloss')); } catch (e) {}
   }
@@ -2930,7 +3059,51 @@ ADD_PAGE_JS = r'''
   function forgetPrompt() {
     PROMPT = ''; $('pshow').hidden = true; $('pshow').open = false;
     $('prow').hidden = true; promptRow.forget();
+    $('pparts').hidden = true;
   }
+  /* ---- THE ROUND TRIP WITH A CHATBOT (a0.7.3 P3; lib/roundtrip.js, docs/chatbot-round-trip.md) ----
+     the prompt in parts cut to fit the chatbot chosen; the answer from a file chosen or dropped, ADDED to the box;
+     what the answer covers said as it comes, with the exact message for the chatbot */
+  var partsBox = RT ? RT.partsBox($('pparts'), function () { return PROMPT ? withWay() : ''; }, {cls: 'wbtn small quiet'}) : null;
+  Array.prototype.forEach.call(document.querySelectorAll('#backway input[name=back]'), function (r) {
+    r.addEventListener('change', function () {
+      if (PROMPT) { $('prompt').value = withWay(); promptRow.update(withWay()); if (partsBox) partsBox.redraw(); }
+      save(); coverSoon(0);
+    });
+  });
+  function addAnswer(text) {
+    var a = $('answer');
+    a.value = RT.addTo(a.value, text);
+    a.dispatchEvent(new Event('input', {bubbles: true}));
+    var cut = RT.looksCut(text);
+    if (cut) Parseh.toast(cut, true);
+  }
+  if (RT) {
+    $('answerfile').onclick = function () { RT.chooseFile().then(function (f) { if (f) addAnswer(f.text); }); };
+    RT.drop($('answer'), function (text) { addAnswer(text); });
+  } else $('answerfile').hidden = true;
+  var coverTimer = null, coverSeq = 0;
+  function coverSoon(ms) { clearTimeout(coverTimer); coverTimer = setTimeout(cover, ms == null ? 800 : ms); }
+  function cover() {
+    var box = $('acover'), ans = val('answer');
+    if (!RT || !ans.trim() || !val('transcript').trim()) { box.hidden = true; return; }
+    var seq = ++coverSeq;
+    fetch(BASE + '/api/coverage', {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({transcript: val('transcript'), lang: val('lang'), answer: ans})})
+      .then(function (r) { return r.json(); }).then(function (j) {
+        if (seq !== coverSeq) return;
+        if (!j.ok) { box.hidden = false; box.className = 'note bad'; box.textContent = j.error || 'the answer could not be read'; return; }
+        box.className = 'note ' + (j.covered === j.want && !j.broken.length && !j.problems.length ? 'good' : 'warn');
+        RT.drawCover(box, j, {back: backWay(), button: function (label, text, id) {
+          var b = document.createElement('button'); b.type = 'button'; b.className = 'wbtn small'; b.id = id;
+          b.textContent = label.charAt(0).toLowerCase() + label.slice(1);
+          b.onclick = function () { RT.copy(text).then(function (r) { b.classList.toggle('rt-copied', !!r.ok);
+            Parseh.toast(r.ok ? 'copied: paste it into the chatbot' : 'it could not be copied', !r.ok); }); };
+          return b;
+        }});
+      }, function () {});
+  }
+  $('answer').addEventListener('input', function () { coverSoon(); });
   // The prompt is built FROM the transcript, the video and the language, so
   // anything that changes one of them makes it stale -- typing in the box, an
   // edit made in the editor, a transcript made by speech to text.  What it said
@@ -3191,9 +3364,11 @@ ADD_PAGE_JS = r'''
         $('pstat').textContent = '';
         if (!j.ok) { $('pinfo').hidden = false; $('pinfo').className = 'note bad';
           $('pinfo').textContent = why(j); return; }
-        PROMPT = j.prompt;
+        PROMPT = j.prompt; WANT = j.want || 0;
         if (j.local) LOCALID = j.id;
-        $('prompt').value = PROMPT; $('pshow').hidden = false;
+        $('prompt').value = withWay(); $('pshow').hidden = false;
+        $('pparts').hidden = !RT;
+        if (partsBox) partsBox.redraw();
         if (j.title && !val('ov_title')) $('ov_title').placeholder = j.title;
         if (j.channel && !val('ov_channel')) $('ov_channel').placeholder = j.channel;
         $('replacerow').hidden = !j.exists; $('existid').textContent = 'videos/' + j.folder + '/' + j.id + '/';
@@ -3207,7 +3382,7 @@ ADD_PAGE_JS = r'''
         // press on its button copies exactly what the box shows, as it is
         // (a prompt of numbered captions and fenced JSON keeps its line breaks)
         $('prow').hidden = false;
-        promptRow.update(PROMPT);
+        promptRow.update(withWay());
         // the short request for a chat that has the skill was made with the prompt: the row holds it beside it
         if (promptRow.skillOf) promptRow.skillOf(j.skill);
       }).catch(function (e) { $('pstat').textContent = ''; Parseh.toast(String(e), true); });
@@ -3290,7 +3465,8 @@ ADD_PAGE_JS = r'''
       }).catch(function (e) { $('empty').disabled = false; $('estat').textContent = '';
         Parseh.toast(String(e), true); });
   };
-  $('add').onclick = function () {
+  $('add').onclick = function () { addVideo({}); };
+  function addVideo(extra) {
     var w = who();
     if (!w) return;
     if (!val('transcript').trim()) { Parseh.toast('the transcript is needed too', true); return; }
@@ -3302,7 +3478,7 @@ ADD_PAGE_JS = r'''
                 transcript: val('transcript'), answer: val('answer'),
                 replace: $('replace').checked,
                 overrides: overrides(), lang: val('lang'),
-                gloss: val('gloss')}, promptOpts.options());
+                gloss: val('gloss')}, promptOpts.options(), extra || {});
     var held = stt && stt.wave();
     if (held) body.wave = held;
     var heldWords = heldWordJob();
@@ -3330,6 +3506,11 @@ ADD_PAGE_JS = r'''
           if (stt) stt.videoAdded();
         } else {
           h += '<div class="note bad"><b>' + esc(why(j)) + '</b></div>';
+          // a0.7.3 P3.5: nothing wrong but captions left out -- the answer stays in the box; it may be added now
+          // with them left to gloss in the player, or the chatbot asked for them (the message is above)
+          if (j.only_missing) h += '<div class="row"><button type="button" class="wbtn" id="addmissing">add it with ' +
+            j.missing.length + ' caption' + (j.missing.length === 1 ? '' : 's') + ' left to gloss in the player</button>' +
+            '<span class="fieldnote">or ask the chatbot for ' + esc(j.missing_text) + ' and add its answer to the box</span></div>';
           if (j.exists) { $('replacerow').hidden = false;
             // the server names where the existing copy sits (it may be under
             // another language's folder); the fallback is this language's
@@ -3349,9 +3530,10 @@ ADD_PAGE_JS = r'''
         var notes = (j.problems || []).filter(function (p) { return /^note:/.test(p); }).concat(j.warnings || []);
         if (notes.length) h += '<details><summary>' + notes.length + ' note(s)</summary><pre>' + esc(notes.join('\n')) + '</pre></details>';
         res.innerHTML = h;
+        if ($('addmissing')) $('addmissing').onclick = function () { addVideo({allow_missing: true}); };
         res.scrollIntoView({behavior: 'smooth', block: 'nearest'});
       }).catch(function (e) { $('add').disabled = false; $('astat').textContent = ''; Parseh.toast(String(e), true); });
-  };
+  }
   Array.prototype.forEach.call(document.querySelectorAll('.hbtn'), function (b) {
     b.onclick = function () {
       var box = $(b.getAttribute('aria-controls'));
@@ -3361,6 +3543,7 @@ ADD_PAGE_JS = r'''
     };
   });
   langChanged();
+  coverSoon(400);          // an answer kept in the draft: what it covers, said again
   // the address wins over the draft, and an unknown value falls back to the
   // question rather than hiding everything
   var q = location.search;
@@ -3468,6 +3651,7 @@ def add_page():
                      '<script src="%s/lib/asrreview.js"></script>\n'
                      '<script src="%s/lib/addstt.js"></script>\n'
                      '<script src="%s/lib/addfilm.js"></script>\n'
+                     '<script src="/lib/roundtrip.js"></script>\n'
                      '<script src="/lib/llmrow.js"></script>\n' % ((BASE,) * 10))
     return (head + ADD_PAGE_HEAD.replace("__GLOSSARIES__", gl)
                 .replace("__HOWS__", hows).replace("__LANGS__", langs)

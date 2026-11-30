@@ -174,6 +174,7 @@ import storeguard           # noqa: E402  a damaged store is set aside, never wr
 import prefs                # noqa: E402  the reading place and the settings that follow a person
 import later                # noqa: E402  the chunks a person flagged to review later: the same file, its own door (a0.5.0)
 import drafts               # noqa: E402  drafts kept on the server as they are typed, in the app mode (a0.7.1, the device kit)
+import answers              # noqa: E402  a chatbot's answer shared to the app, given to the page waiting for it (a0.7.3)
 import appadd               # noqa: E402  adding on the device: a file copied in, looked at, installed by its token (a0.7.1, 3B)
 import laterpage            # noqa: E402  /later/, the flags across every book and video
 import network              # noqa: E402  who may reach this Parseh, and on which port (§1.1, §3.3)
@@ -509,6 +510,9 @@ STATIC_FILES = {"/lib/lmlikelihoodsettings.js", "/youtube/lib/asrreview.js", "/y
                 # the row of controls every page that hands out a prompt draws:
                 # copy, the size, the reminder (lib/llmrow.js, a0.4.2)
                 "/lib/llmrow.js",
+                # the round trip with a chatbot: the prompt as a file, the answer from a file, parts, batches
+                # (lib/roundtrip.js, a0.7.3; docs/chatbot-round-trip.md)
+                "/lib/roundtrip.js",
                 # the day of each shelf's last backup, beside its Backup button
                 # (lib/backupday.js, §13.19)
                 "/lib/backupday.js",
@@ -3518,6 +3522,49 @@ class Handler(SimpleHTTPRequestHandler):
     def _not_found(self, msg=""):
         self.send_html(not_found_page(msg), 404)
 
+    def _answers(self, method, path):
+        """/__answers/… (lib/answers.py; docs/chatbot-round-trip.md section 3): incoming (the shell's POST of a
+        shared answer, its type and size judged in _dispatch_request), choose (which waiting page), the list a
+        waiting page takes from, one answer's text, its claim, its removal."""
+        q = lambda k: (self.query.get(k) or [""])[0]
+        rest = path[len("/__answers"):].strip("/")
+        try:
+            if rest == "incoming":
+                if method != "POST":
+                    return self._method_not_allowed()
+                rec = answers.receive(self._raw or b"", q("name"))
+                return self.send_json({"ok": True, "token": rec["token"], "name": rec["name"], "chars": rec["chars"],
+                                       "waiting": len(rec["waiting"]), "open": answers.open_url(rec)})
+            if rest == "choose":
+                if method not in ("GET", "HEAD"):
+                    return self._method_not_allowed()
+                code, page, where = answers.choose_page(q("token"), q("pick") or None)
+                return self._redirect(where, 303) if where else self.send_html(page, code)
+            if rest == "":
+                if method != "GET":
+                    return self._method_not_allowed()
+                return self.send_json({"ok": True, "now": time.time(), "answers": answers.listing(q("for") or None)})
+            token, _s, act = rest.partition("/")
+            if act == "claim" and method == "POST":
+                return self.send_json({"ok": answers.claim(token)})
+            if act == "give" and method == "POST":
+                r = answers.give(token, self._json_body().get("for"))
+                return self.send_json({"ok": bool(r)}, 200 if r else 404)
+            if act:
+                return self._not_found()
+            if method == "GET":
+                r = answers.get(token)
+                if not r:
+                    return self.send_json({"ok": False, "error": "that answer is not here any more"}, 404)
+                return self.send_json(dict(r, ok=True))
+            if method == "DELETE":
+                return self.send_json({"ok": True, "removed": answers.drop(token)})
+            return self._method_not_allowed()
+        except ValueError as e:
+            return self.send_json({"ok": False, "error": str(e)}, 400)
+        except OSError as e:
+            return self.send_json({"ok": False, "error": str(e)}, 500)
+
     def _method_not_allowed(self):
         self.send_json({"ok": False, "error": "method not allowed"}, 405)
 
@@ -3698,6 +3745,17 @@ class Handler(SimpleHTTPRequestHandler):
                     except Exception:
                         pass
                     return
+            if method == "POST" and path == "/__answers/incoming" and appmode.on():
+                # A CHATBOT'S ANSWER SHARED TO THE APP (lib/answers.py, a0.7.3; docs/chatbot-round-trip.md
+                # section 3): its type and its size judged before a byte of it is read
+                if not answers.type_ok(self.headers.get("Content-Type")):
+                    self.close_connection = True
+                    return self.send_json({"ok": False, "error": "a chatbot's answer is text: share its .json, "
+                                           ".txt or .md file, or its message"}, 415)
+                if n > answers.MAX_BYTES:
+                    self.close_connection = True
+                    return self.send_json({"ok": False, "error": "the answer is %.1f MB; at most %d MB is "
+                                           "taken" % (n / 1048576.0, answers.MAX_BYTES >> 20)}, 413)
             if method == "POST" and path == "/__later/receive":
                 # A REVIEW LATER EXCHANGE FILE (lib/later.py receive, a0.7.1): its type
                 # and its size are judged before a byte of it is read
@@ -3894,6 +3952,12 @@ class Handler(SimpleHTTPRequestHandler):
             except (ValueError, OSError) as e:
                 return self.send_json({"ok": False, "error": str(e)}, 400)
             return self.send_json(out)
+        if path == "/__answers" or path.startswith("/__answers/"):
+            # A CHATBOT'S ANSWER SHARED TO THE APP (lib/answers.py, a0.7.3; docs/chatbot-round-trip.md
+            # section 3): the app mode's only, behind the launch key like the drafts beside it
+            if not appmode.on():
+                return self._not_found()
+            return self._answers(method, path)
         if path == "/__drafts" or path.startswith("/__drafts/"):
             # DRAFTS KEPT ON THE SERVER AS THEY ARE TYPED (lib/drafts.py, the
             # device kit's Devkit.draft): the app mode's only -- a device is
@@ -5401,6 +5465,9 @@ class Handler(SimpleHTTPRequestHandler):
                 return ytpages.api_prepare(self)
             if sub == "/api/add":
                 return ytpages.api_add(self)
+            if sub == "/api/coverage":
+                # how much of a video a chatbot's answer covers, before anything is written (a0.7.3, P3)
+                return ytpages.api_coverage(self)
             if sub == "/api/upload":
                 return self._bundle_upload("video")
             if sub == "/api/restore":
