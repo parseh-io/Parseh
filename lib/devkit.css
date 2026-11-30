@@ -2,6 +2,12 @@
 .dk-notices[data-dkit] { position: fixed; inset-inline: max(.5rem, env(safe-area-inset-left)) auto;
   bottom: max(.5rem, env(safe-area-inset-bottom), var(--dk-kb-over, 0px)); z-index: 2147483000;
   max-width: min(26rem, calc(100% - 1rem)); max-height: 35dvh; overflow-y: auto; }
+/* the insert row shown (the keyboard up, or a hardware one): the notices stand on the row, one slim line each, and the
+   kit keeps the line being typed above them (keepInView) */
+html.dk-keybar-on .dk-notices[data-dkit] { bottom: calc(var(--dk-kb-over, 0px) + var(--dk-keybar-h, 56px) + .25rem); }
+html.dk-keybar-on .dk-notice[data-dkit] { margin-top: 0; padding-block: 0; }
+html.dk-keybar-on .dk-notice[data-dkit] a { display: flex; flex-direction: column; justify-content: center; }
+html.dk-keybar-on .dk-notice[data-dkit] a span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dk-notice[data-dkit] { display: flex; align-items: center; gap: .5rem; margin-top: .25rem; padding: .5rem;
   border: 1px solid var(--dk-rule); border-radius: .5rem; background: var(--dk-bg); color: var(--dk-ink); }
 .dk-notice[data-dkit] a { flex: 1; min-width: 0; min-height: 48px; overflow-wrap: anywhere; color: inherit; font-weight: bold; }

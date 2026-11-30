@@ -226,6 +226,29 @@ async function forms() {
     await sleep(300);
     c = await caret();
     check(`${f}: typing — the caret kept above the row`, caretOk(c), JSON.stringify(c));
+    // a job's result announced while typing (the kit's notice, a0.7.2 W4.2): it covers neither the insert row, nor
+    // the line being typed, nor the bar's buttons, and the focus stays in the text
+    await p.evaluate(() => Devkit.notice('n'.repeat(24), 'Drawings ready', 'Drawing for the lesson — drawn on Desk computer.',
+                                         '/m/settings/jobs/'));
+    await sleep(250);
+    const nt = await p.evaluate(() => {
+      const box = e => { if (!e || !e.getClientRects().length) return null; const r = e.getBoundingClientRect();
+                         return {top: r.top, bottom: r.bottom, left: r.left, right: r.right}; };
+      const cut = (a, b) => !!a && !!b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+      const n = box(document.querySelector('.dk-notices'));
+      const bar = box([...document.querySelectorAll('.dk-keybar')].find(x => !x.hidden));
+      const c = Devkit.caret(document.querySelector('#src'));
+      const line = {top: c.top, bottom: c.bottom, left: 0, right: innerWidth};
+      const acts = [...document.querySelectorAll('.ae-bar button, .ae-bar a[href]')].filter(e => e.getClientRects().length).map(box);
+      return {n, bar, line, over: {row: cut(n, bar), caret: cut(n, line), bar: acts.some(a => cut(n, a))},
+              inView: !!n && n.top >= 0 && n.bottom <= (visualViewport ? visualViewport.height : innerHeight) + 1,
+              focus: document.activeElement === document.querySelector('#src')};
+    });
+    check(`${f}: keyboard up — a job's notice covers neither the insert row, the caret nor the bar, the focus kept`,
+      nt.n && nt.inView && !nt.over.row && !nt.over.caret && !nt.over.bar && nt.focus, JSON.stringify(nt));
+    await shot(`${f}--02b-notice`, "the keyboard up and a job's notice: the row and the caret clear of it");
+    await p.evaluate(() => document.querySelector('.dk-notice button')?.click());     // dismissed by its ×
+    await sleep(150);
     await measure(`${f}: keyboard up`);
     await shot(`${f}--02-keyboard`, 'the keyboard up: the text and the insert row, the caret at the end');
     // More: a sheet, or on a phone sideways a second row in place of the first (kit item 6)
