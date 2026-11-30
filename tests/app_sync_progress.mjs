@@ -25,6 +25,8 @@ try {
   const desk = await ctx.newPage();
   await desk.goto('http://localhost:' + dev.partnerPort + '/settings/devices/');
   await dev.open('/');
+  await dev.page.evaluate(() => { window.__wants = [];
+    window.addEventListener('parseh:wants-notifications', e => window.__wants.push(e.detail)); });
   check((await dev.pair()).body.ok, "Paired the two temporary installs");
   await dev.devicePost("/settings/api/devices/sync-now", {});
   await disk(dev.tree + '/pause-' + MiB);
@@ -32,6 +34,9 @@ try {
   const line = p => p.locator('[data-sync-progress]:visible').filter({hasText: target}).first();
   await line(dev.page).waitFor();
   console.log('hub:', await line(dev.page).innerText());
+  const wants = await dev.page.evaluate(() => window.__wants);
+  check(wants.length === 1 && wants[0].reason === 'sync' && /notification/.test(wants[0].text),
+        'The first sync tells the shell, once, that notifications start to matter: ' + JSON.stringify(wants));
   check(await line(dev.page).getByRole('progressbar').evaluate(b => b.value === 1048576 && b.max === 4194304),
         'Hub names the receiving book and measures its committed bytes');
   await desk.reload();
