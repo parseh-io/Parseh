@@ -1,4 +1,4 @@
-## [a0.7.2] - unreleased
+## [a0.7.2] - 2026-11-30
 ### Added
 - Get YouTube’s own subtitles on the computer or device, with original track choice and word times
 - Watch a sync by shelf title, item count and bytes in Devices, Your computers and the device hub
