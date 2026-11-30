@@ -566,6 +566,173 @@ await measure('the half-way card');
 await tap('[data-halfway="add:video"] .dk-primary');
 check('kill: Continue goes back to the same step', await waitStep('s-tr', 15000) && (await p.inputValue('#v-tr')).includes('good bye'));
 
+/* =============================================================== the video's language (a0.7.3, P2; the owner's point 9) */
+console.log('a video\'s language: Persian through every kill, the languages answering slowly, then the draft');
+const FA_TR = '0:00\nسلام، امروز می‌خواهیم درباره‌ی زندگی در تهران صحبت کنیم\n0:05\nاین یک ویدیوی کوتاه است و ما با هم گپ می‌زنیم\n';
+const draftOf = async () => ((await get('/__drafts/add%3Avideo')).json || {}).draft;
+const langNow = async () => {
+  await waitFor(() => document.querySelector('#v-lang option'), null, 20000, 'the languages').catch(() => null);
+  return await p.inputValue('#v-lang');
+};
+// as on a busy device: the languages door answers after the draft is back, so the draft's choice meets an empty select
+let slowLangs = 0;
+const slowL = async route => { slowLangs++; await sleep(2500); await route.continue().catch(() => {}); };
+await p.route('**/__add/languages', slowL);
+await fresh('/m/videos/add/');
+await tap('.af-way[data-v=youtube]');
+await waitStep('s-url');
+await typeIn('#v-url', 'https://youtu.be/pErSiAn0001');
+await next(); await waitStep('s-lang');
+await langNow();
+await p.selectOption('#v-lang', 'fa');
+await sleep(1300);
+async function killedAt(step) {
+  await dev.killBySystem();
+  await settle(p, 1500);
+  const at = await waitStep(step, 20000);
+  const v = await langNow();
+  await sleep(1500);                              // a draft written after the languages came would say so
+  const d = await draftOf();
+  const kept = d && d.value && d.value.fields ? d.value.fields['v-lang'] : '';
+  check(`P2: killed at ${step}: the same step, still Persian on the page and in the draft`, at && v === 'fa' && kept === 'fa',
+        `${await stepNow()} page=${v} draft=${kept}`);
+  check(`P2: killed at ${step}: no line that a choice was lost`, !(await p.$('.af-lostsel:not([hidden])')));
+}
+await killedAt('s-lang');
+await next(); await waitStep('s-tr');
+await typeIn('#v-tr', FA_TR);
+await sleep(1300);
+await killedAt('s-tr');
+await next(); await waitStep('s-gl');
+await killedAt('s-gl');
+await tap('#gl .af-way[data-v=none]');
+await waitStep('s-empty');
+await sleep(1300);
+await killedAt('s-empty');
+check('P2: the languages door answered slowly at every reload (the race was there to lose)', slowLangs >= 5, String(slowLangs));
+await p.unroute('**/__add/languages', slowL);
+// the other order: the draft slow, the languages first
+const slowD = async route => { if (route.request().method() === 'GET') await sleep(2500); await route.continue().catch(() => {}); };
+await p.route('**/__drafts/add%3Avideo', slowD);
+await killedAt('s-empty');
+await p.unroute('**/__drafts/add%3Avideo', slowD);
+// a choice that cannot be put back is said, never replaced: a draft naming a language this Parseh does not teach
+const bad = await draftOf();
+bad.value.fields['v-lang'] = 'xx';
+await fetch(dev.base + '/__drafts/add%3Avideo', {method: 'PUT', headers: {'Content-Type': 'application/json', Cookie: 'parseh_app_key=' + dev.key},
+  body: JSON.stringify({value: bad.value})});
+await p.goto('about:blank'); await sleep(300);
+await open('/m/videos/add/');
+await waitStep('s-empty', 20000);
+const lostLine = await waitFor(() => { const e = document.querySelector('.af-lostsel'); return e && !e.hidden && e.textContent; }, null, 20000, 'the lost line').catch(() => '');
+check('P2: a kept language that cannot be put back is said beside the select, which is left unchosen',
+      /Chosen before: xx, which is not offered here any more/.test(lostLine) && await p.evaluate(() => document.querySelector('#v-lang').selectedIndex) === -1, lostLine);
+await p.selectOption('#v-lang', 'fa');
+await sleep(1300);
+check('P2: choosing again takes the line away and is kept', !(await p.$('.af-lostsel:not([hidden])')) && (await draftOf()).value.fields['v-lang'] === 'fa');
+await next();
+check('P2: Start it: added under Persian', await waitStep('s-ready', 90000) && await exists(TREE + '/youtube/videos/persian/pErSiAn0001/video.json'),
+      await stepNow());
+check('P2: its video.json says Persian', JSON.parse(await Deno.readTextFile(TREE + '/youtube/videos/persian/pErSiAn0001/video.json').catch(() => '{}')).language === 'fa');
+await tap('#flow [data-dk=next]'); await sleep(400);
+
+console.log('a Persian transcript under English: asked before it is filed');
+// the default is never a hard-coded English: no language picked on the chips -> the language of the video added last
+await p.evaluate(() => { try { localStorage.removeItem('parseh_lang'); } catch (e) {} });
+await fresh('/m/videos/add/');
+await tap('.af-way[data-v=youtube]');
+await waitStep('s-url');
+await typeIn('#v-url', 'https://youtu.be/pErSiAn0002');
+await next(); await waitStep('s-lang');
+const lastLang = (await get('/__add/languages')).json.last_video;
+check('P2: the device\'s default is the language of the video added last (Persian, just added), never English by itself',
+      lastLang === 'fa' && await langNow() === 'fa', `${lastLang} ${await p.inputValue('#v-lang')}`);
+await p.evaluate(() => { try { localStorage.setItem('parseh_lang', 'it'); } catch (e) {} });
+await fresh('/m/videos/add/');
+await tap('.af-way[data-v=youtube]');
+await waitStep('s-url');
+await typeIn('#v-url', 'https://youtu.be/pErSiAn0002');
+await next(); await waitStep('s-lang');
+check('P2: the person\'s language preference (the chips: Italian) comes first', await langNow() === 'it', await p.inputValue('#v-lang'));
+await p.evaluate(() => { try { localStorage.removeItem('parseh_lang'); } catch (e) {} });
+await p.selectOption('#v-lang', 'en');
+await next(); await waitStep('s-tr');
+await typeIn('#v-tr', FA_TR);
+await next(); await waitStep('s-gl');
+await tap('#gl .af-way[data-v=none]');
+await waitStep('s-empty');
+await next();
+const askText = await waitFor(() => { const s = document.querySelector('[data-vl=ask]'); return s && s.textContent; }, null, 30000, 'the question').catch(() => '');
+check('P2: "This text looks like Persian, not English — which is it?"', /This text looks like Persian, not English — which is it\?/.test(askText), askText);
+check('P2: with the two choices, Persian first', (await p.$$eval('[data-vl=ask] .vl-way', b => b.map(x => x.dataset.v).join())) === 'fa,en');
+check('P2: nothing filed while it asks', !(await exists(TREE + '/youtube/videos/english/pErSiAn0002')) && !(await exists(TREE + '/youtube/videos/persian/pErSiAn0002')));
+await shot('video-10-which-language', 'Add a video: the transcript looks like another language');
+await measure('the language question');
+await tap('[data-vl=ask] .vl-way[data-v=fa]');
+check('P2: answered Persian: added under Persian', await waitStep('s-ready', 90000) && await exists(TREE + '/youtube/videos/persian/pErSiAn0002/video.json'), await stepNow());
+check('P2: and the select says Persian', await p.inputValue('#v-lang') === 'fa');
+await tap('#flow [data-dk=next]'); await sleep(400);
+
+console.log('answered "English" at the prompt: kept, and not asked again after a kill');
+await fresh('/m/videos/add/');
+await tap('.af-way[data-v=youtube]');
+await waitStep('s-url');
+await typeIn('#v-url', 'https://youtu.be/pErSiAn0003');
+await next(); await waitStep('s-lang');
+await langNow();
+await p.selectOption('#v-lang', 'en');
+await next(); await waitStep('s-tr');
+await typeIn('#v-tr', FA_TR);
+await next(); await waitStep('s-gl');
+await tap('#gl .af-way[data-v=chatbot]');
+await waitStep('s-prompt');
+await waitFor(() => document.querySelector('[data-vl=ask]'), null, 40000, 'the question at the prompt').catch(() => null);
+check('P2: the prompt is not made before the question is answered', !(await p.$('#prompt-copy .af-copy')));
+await tap('[data-vl=ask] .vl-way[data-v=en]');
+check('P2: answered English: the prompt is made for English',
+      !!(await waitFor(() => document.querySelector('#prompt-copy .af-copy'), null, 40000, 'the copy button').catch(() => null)) &&
+      await p.inputValue('#v-lang') === 'en');
+await sleep(1300);
+await dev.killBySystem();
+await settle(p, 1500);
+check('P2: killed at the prompt: back at it, English, the prompt made again without asking',
+      await waitStep('s-prompt', 20000) && await langNow() === 'en' &&
+      !!(await waitFor(() => document.querySelector('#prompt-copy .af-copy'), null, 40000, 'the copy button').catch(() => null)) &&
+      !(await p.$('[data-vl=ask]')));
+
+console.log('the language changed afterwards, from the player\'s ⚙ on the device');
+await p.goto('about:blank'); await sleep(300);
+await open('/youtube/v/pErSiAn0002/');
+await waitFor(() => window.ParsehGear && ParsehGear.mounted() && window.ParsehVidLang, null, 30000, 'the gear');
+await p.evaluate(() => ParsehGear.mounted().open('thisvideo'));
+await sleep(700);
+const langRow = await waitFor(() => { const b = [...document.querySelectorAll('.pg-panel [data-pg-row=language] button')].find(x => x.getClientRects().length);
+  if (!b) return ''; b.setAttribute('data-test-lang', '1'); return b.textContent; }, null, 15000, 'the language row').catch(() => '');
+check('P2: the ⚙ has "This video" with "Language: Persian — change…"', /Language: Persian — change…/.test(langRow), langRow);
+await tap('[data-test-lang]');
+await waitFor(() => document.querySelector('[data-vl=change] #vl-to option'), null, 20000, 'the change sheet');
+check('P2: the sheet says where it is filed now', /filed under Persian/.test(await p.textContent('[data-vl=change]')));
+await p.selectOption('#vl-to', 'en');
+const what = await waitFor(() => { const w = document.querySelector('[data-vl=change] .vl-what'); return w && /moves from/.test(w.textContent) && w.textContent; }, null, 20000, 'what will happen').catch(() => '');
+check('P2: what will happen, said before anything does (and that its text looks Persian)',
+      /It moves from the Persian videos to the English videos\./.test(what) && /looks like Persian, not English/.test(what), what);
+await shot('video-11-change-language', 'A video\'s language, changed from the player\'s ⚙');
+const smallInSheet = await p.evaluate(() => [...document.querySelectorAll('[data-vl=change] button, [data-vl=change] select')]
+  .filter(e => e.getClientRects().length).map(e => e.getBoundingClientRect()).filter(r => r.width < 47.5 || r.height < 47.5).length);
+check('P2: every target of the language sheet is a finger\'s (>= 48 px)', smallInSheet === 0, String(smallInSheet));
+const goBtn = await p.evaluate(() => { const b = [...document.querySelectorAll('[data-vl=change] button')].find(x => /^Move it to English/.test(x.textContent));
+  if (b) b.setAttribute('data-test-go', '1'); return !!b; });
+check('P2: "Move it to English"', goBtn);
+await tap('[data-test-go]');
+const moved = await (async () => { for (let i = 0; i < 60; i++) { if (await exists(TREE + '/youtube/videos/english/pErSiAn0002/video.json')) return true; await sleep(250); } return false; })();
+check('P2: moved: videos/english/ holds it, videos/persian/ does not', moved && !(await exists(TREE + '/youtube/videos/persian/pErSiAn0002')));
+check('P2: its video.json says English', JSON.parse(await Deno.readTextFile(TREE + '/youtube/videos/english/pErSiAn0002/video.json').catch(() => '{}')).language === 'en');
+await settle(p, 1500);
+check('P2: the player opened again, at the same address', /\/youtube\/v\/pErSiAn0002\/$/.test(p.url()));
+await open('/m/videos/');
+const under = await p.evaluate(() => { const c = document.querySelector('[data-video=pErSiAn0002]'); return c ? c.getAttribute('data-lang') : ''; });
+check('P2: on the shelf under English', under === 'en', under);
+
 // a book left at "What it is" and a file half copied in: Discard from the shelf; the lost copy said
 await fresh('/m/books/add/');
 await pick([FX['dup-book.zip']], '#choose');

@@ -392,8 +392,9 @@ async function partB() {
   const zoom = await page.evaluate(() => !!window.ParsehZoom);
   const got = await drawnGroups(page);
   eq(got.map(g => g[1]),
-     ['Watching & reading', 'Looking a word up', 'Playback', 'Text'].concat(zoom ? ['Zoom'] : [], ['Colours', 'Interface']),
-     'the groups, in the plan\'s order: watching, looking a word up, playback, text, (zoom,) colours, interface');
+     ['Watching & reading', 'Looking a word up', 'Playback', 'Text'].concat(zoom ? ['Zoom'] : [], ['Colours', 'This video', 'Interface']),
+     'the groups, in the plan\'s order: watching, looking a word up, playback, text, (zoom,) colours, this video (a0.7.3: its language), interface');
+  eq((Object.fromEntries(got.map(g => [g[0], g[2]]))).thisvideo, ['language'], 'This video: its language, changed afterwards (a0.7.3)');
   const rows = Object.fromEntries(got.map(g => [g[0], g[2]]));
   eq(rows.watching, ['follow', 'hoverpause', 'below', 'flow', 'reflow', 'sbs', 'pin', 'size'],
      'Watching & reading on a computer: keep in view, pause, glosses below the line, how its phrases are laid out, move text between lines, beside the text, keep the video, its size -- no reading, no marks, no lines');
@@ -1079,7 +1080,7 @@ async function partI() {
   await shot(page, 'i-sheet-watching');
   const groups = await drawnGroups(page);
   const zoom = await page.evaluate(() => !!window.ParsehZoom);
-  eq(groups.map(g => g[1]), ['Watching & reading', 'Looking a word up', 'Playback', 'Text'].concat(zoom ? ['Zoom'] : [], ['Colours', 'Interface']), 'the same groups, in the same order');
+  eq(groups.map(g => g[1]), ['Watching & reading', 'Looking a word up', 'Playback', 'Text'].concat(zoom ? ['Zoom'] : [], ['Colours', 'This video', 'Interface']), 'the same groups, in the same order');
   const kp = await page.evaluate(() => document.querySelectorAll('.kp-btn').length);
   const rows = Object.fromEntries(groups.map(g => [g[0], g[2]]));
   eq(rows.watching, ['follow', 'hoverpause', 'below', 'flow', 'sbs', 'pin', 'size', 'lines'], 'Watching & reading on a phone gains «show the lines around», and has the glosses below the line and how its phrases are laid out');
