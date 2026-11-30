@@ -467,6 +467,40 @@ async function partShelf() {
       assert(parseFloat(card.bar) > 0, 'with a line along its foot: ' + card.bar);
       await page.evaluate(p => localStorage.removeItem('bk_pos:' + p + 'index.html'), en);
       await page.reload();
+
+      // ---- d2) an older answer that called a built book unbuilt (a cached one) is
+      // undone by a fresher one, with no reload (lib/shelfcounts.js)
+      const stale = await newPage({...PHONE, serviceWorkers: 'block'}, 'shelf stale counts');
+      await stale.addInitScript(() => {
+        const real = window.fetch;
+        let first = true;
+        window.fetch = function (u, ...rest) {
+          if (!String(u).includes('/books/__glossing') || !first) return real.call(this, u, ...rest);
+          first = false;
+          return real.call(this, u, ...rest).then(r => r.json()).then(j => {
+            j.readers['english/mini-en'] = {unbuilt: '<div class="m-book m-off" data-lang="en" data-stale>' +
+              '<div class="m-tags"><span class="tag no">not built yet</span></div></div>'};
+            return new Response(JSON.stringify(j), {headers: {'Content-Type': 'application/json'}});
+          });
+        };
+      });
+      await stale.goto(B + '/');
+      await setMode(stale, 'mobile');
+      await stale.goto(B + '/m/books/');
+      await stale.waitForSelector('[data-stale]', {state: 'attached'});
+      assert(!(await stale.$('a.m-book[data-lang=en]')), 'an answer that says the reader is gone shows its card unbuilt');
+      await stale.evaluate(() => document.dispatchEvent(new Event('parseh:shell-filled')));
+      await stale.waitForFunction(() => {
+        const a = document.querySelector('a.m-book[data-lang=en]');
+        return a && /chapter/.test(a.textContent) && !document.querySelector('[data-stale]');
+      }, null, {timeout: 5000}).catch(() => {});
+      const back = await stale.evaluate(() => {
+        const a = document.querySelector('a.m-book[data-lang=en]');
+        return [!!a && a.getAttribute('href'), !!document.querySelector('[data-stale]'),
+                !!a && /\d+ chapters?/.test(a.textContent)];
+      });
+      eq(back, [en, false, true], 'a fresher answer that says it is built puts the card back, counted, with no reload');
+      await stale.context().close();
     }
 
     // ---- e) Browser
@@ -1153,6 +1187,30 @@ async function partPrefs() {
   assert(+tag[0] > 0 && /read on · \d+%/.test(tag[1] || ''),
          'the shelf says how far the book has been read, from the toolbox: ' + JSON.stringify(tag.slice(0, 2)));
   assert(/Android phone/.test(tag[2] || ''), 'and whose place it is: ' + JSON.stringify(tag[2]));
+  await page.context().close();
+
+  // ---- c2) and with no counts to be had -- offline, or a kept shell from before them -- the place made
+  // on another device still shows: it needs no count (lib/mobile.py, READ_ON_JS)
+  page = await newPage({...PHONE, userAgent: ANDROID, serviceWorkers: 'block'}, 'prefs shelf uncounted');
+  await page.addInitScript(() => {
+    const real = window.fetch;
+    window.fetch = function (u, ...rest) {
+      return String(u).includes('/books/__glossing') ? Promise.reject(new TypeError('Failed to fetch'))
+                                                      : real.call(this, u, ...rest);
+    };
+  });
+  await page.goto(B + '/');
+  await setMode(page, 'mobile');
+  await page.goto(B + '/m/books/');
+  await page.waitForSelector('a.m-book[data-lang=en]');
+  await sleep(500);
+  const bare = await page.evaluate(() => {
+    const a = document.querySelector('a.m-book[data-lang=en]');
+    const t = a.querySelector('.m-readon');
+    return [a.getAttribute('data-subs'), a.getAttribute('data-place'), t ? t.textContent : null];
+  });
+  assert(bare[0] === '0' && +bare[1] > 0 && bare[2] === 'read on · ' + bare[1] + '%',
+         'with no counts the shelf still says how far another device read it: ' + JSON.stringify(bare));
   await page.context().close();
 
   // ---- d) a device with no toolbox to ask is not stuck
