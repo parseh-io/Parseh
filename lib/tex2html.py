@@ -873,7 +873,7 @@ header a.home{color:var(--dim);text-decoration:none;font-size:15px;line-height:1
 header a.home:hover{color:var(--accent);border-color:var(--accent)}
 /* the hub's glyph is the toolbox's own mark (پ, Parseh), not the book's
    language: the same two faces parseh.css gives the hub's brand */
-header a.home.glyph{font-family:'Noto Nastaliq Urdu',Vazirmatn,serif;
+header a.home.glyph{font-family:'Parseh Nastaliq Words',Vazirmatn,serif;
   color:var(--accent);padding:2px 9px 6px}
 header .sp{flex:1}
 #pos{font-variant-numeric:tabular-nums;color:var(--dim);font-size:12px}

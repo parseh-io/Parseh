@@ -81,6 +81,9 @@
    with the fallbacks) */
 @font-face{font-family:'Noto Nastaliq Urdu';
   src:url(../site/_parseh/fonts/NotoNastaliqUrdu.woff2) format('woff2');font-display:swap}
+/* the guide's own Nastaliq words (its پ and پارسه), already shaped (lib/nastaliqwords.py) */
+@font-face{font-family:'Parseh Nastaliq Words';
+  src:url(../site/_parseh/fonts/ParsehNastaliqWords.woff2) format('woff2');font-display:swap}
 @font-face{font-family:"TeX Gyre Pagella";font-weight:400;font-style:normal;font-display:swap;
   src:local("TeX Gyre Pagella"),url(../site/_parseh/fonts/texgyrepagella-regular.otf) format("opentype")}
 @font-face{font-family:"TeX Gyre Pagella";font-weight:700;font-style:normal;font-display:swap;
@@ -108,7 +111,7 @@ body.guide [hidden]{display:none!important}
 .g-brand{display:inline-flex;align-items:center;gap:8px;text-decoration:none;
   color:var(--ink)!important;font-weight:600;font-size:15px;white-space:nowrap}
 .g-brand:hover{color:var(--accent)!important}
-.g-glyph{font-family:'Noto Nastaliq Urdu',Vazirmatn,serif;font-size:16px;line-height:1;width:28px;height:28px;
+.g-glyph{font-family:'Parseh Nastaliq Words',Vazirmatn,serif;font-size:16px;line-height:1;width:28px;height:28px;
   border-radius:50%;background:var(--accent);color:var(--accent-fg);display:inline-flex;
   align-items:center;justify-content:center;padding-bottom:6px;flex:none}
 .g-where{color:var(--faint);font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -358,7 +361,7 @@ html[data-side=closed] .g-side{display:none}
 /* Nastaliq hangs its dots far below the line (the registry gives it a line
    height of 2.6 where it sets whole lines): the room below the word keeps
    the three dots of its پ off the heading under it */
-.g-hero .g-hero-fa{font-family:'Noto Nastaliq Urdu',Vazirmatn,serif;font-size:46px;line-height:1.5;
+.g-hero .g-hero-fa{font-family:'Parseh Nastaliq Words',Vazirmatn,serif;font-size:46px;line-height:1.5;
   padding-bottom:.5em;color:var(--accent);display:block}
 .g-hero h1{margin:.1em 0 .2em;font-size:2em}
 .g-hero p{color:var(--dim);margin:0 auto;max-width:34em}

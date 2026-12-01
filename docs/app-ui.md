@@ -3957,3 +3957,29 @@ Build 1 was published with a waiver for the Markdown race. The same race then bl
 release checks. All four tagged Android screen-lock tests passed on the pinned a0.7.1 engine.
 The shell owns its foreground service and warm return. Hosted-emulator YouTube embedded playback
 also remains the Android project’s investigation. [Android validation](https://github.com/parseh-io/Parseh-android/blob/785a649961a796ba4bbda8192e82560e31c6c0a2/docs/validation.md) · [Tagged screen-lock checks](https://github.com/parseh-io/Parseh-android/blob/785a649961a796ba4bbda8192e82560e31c6c0a2/docs/screen-lock.md#tagged-candidate)
+
+## No Nastaliq in the app (a0.7.3)
+
+Measured on another device in the app (a0.7.2), a page that had to shape Noto Nastaliq Urdu again held its renderer
+for about 15 s: taps, back and home waited behind it. Two changes, the second the owner's decision (2026-12-01:
+"simply never render level 4 on app-mode, the setting does not appear in app-mode, it does not influence and syncs
+with the settings on the computer regarding the visualisation of level 4 on the computer"):
+
+* **The interface's own Persian words are already shaped**, everywhere, computer included: the پ of the home links,
+  the brand پارسه and the hubs' doors are one glyph each of `lib/fonts/ParsehNastaliqWords.woff2`, drawn by
+  `lib/nastaliqwords.py` from Chromium's shaping of the same font. Their look does not change (same metrics, the
+  same glyphs in the same places; `tests/nastaliq_words.mjs` part A).
+* **In the app, no Nastaliq at all** (`lib/parseh.css`, `html[data-app]`): Persian's alternate face is its main face
+  there (`--tl-alt-fa`), so a shelf's Persian titles, a document's `{tl font=nastaliq}` and a video's title are set
+  in Vazirmatn; and a Persian reader has **no fourth level**: the `.p4` lines and their button are not drawn, and the
+  gear leaves the level out (`lib/gear-reader.js`, `appDrops`: a font level whose face is `nastaliq`, or Persian's
+  for a reader built before the face was carried). Built readers follow without a rebuild: both files are live.
+* **What is kept is left alone.** The levels are layers, each shown or hidden on its own (`body.noN`, kept per
+  device in `bk_noN`), not one chosen value: a fourth level kept as shown has no effect in the app, the other levels
+  show as they are set (the third, **Plain**, as before), and `bk_no4` is never written there. The levels shown do
+  not travel in a sync (`lib/prefs.py` `KEYS`); a level's NAME does (`bk_lvl:fa:alt`), untouched. So the computer
+  keeps its own fourth level whatever the app does (`tests/nastaliq_words.mjs` part E).
+* **Nothing fetches the face in the app**: no page draws in it, and the app has no service worker (`lib/appbridge.js`
+  unregisters one), so `lib/offline.py`'s lists, which do name it for a browser on another device, are not asked
+  for. The computer is unchanged: its readers keep their fourth level and their Nastaliq.
+

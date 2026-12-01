@@ -36,6 +36,7 @@ its licence, which travels with it.
 | Vazirmatn 33.003 | `lib/fonts/` | © 2015 The Vazirmatn Project Authors | SIL Open Font License 1.1 |
 | Noto Naskh Arabic 2.004 | `lib/fonts/` | © 2019–2020 Google LLC | SIL Open Font License 1.1 |
 | Noto Nastaliq Urdu | `lib/fonts/` | © 2014 Google Inc. | SIL Open Font License 1.1 |
+| Parseh Nastaliq Words: nine words of Parseh's own pages drawn from Noto Nastaliq Urdu | `lib/fonts/ParsehNastaliqWords.woff2` | © 2014 Google Inc. | SIL Open Font License 1.1 |
 | Noto Serif Devanagari 2.001 | `lib/fonts/` | © 2019 Google Inc. | SIL Open Font License 1.1 |
 | TeX Gyre Pagella, Heros and Chorus | `lib/fonts/`; copied by the studio, and into this guide's pages (Chorus sets no document, only the name Parseh, in the bar of every page of Parseh, in the hub's title, and in the bar of the guide published on the web) | © B. Jackowski, J. M. Nowacki and the TeX users groups | GUST Font License |
 | MathJax 3.2.2 | `lib/mathjax/` | © The MathJax Consortium | Apache License 2.0 |

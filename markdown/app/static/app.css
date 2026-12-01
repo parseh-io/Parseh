@@ -40,6 +40,10 @@
    provisioned by server.py into static/fonts, and this one with them
    (WEB_FONTS); no document is set in it, so it is named here, with the chrome,
    and not in sheet.css with the faces a document is set in. */
+/* the پ of the bars, already shaped (lib/nastaliqwords.py): copied into static/fonts with the other faces
+   (server.py WEB_FONTS), and into the guide's pages beside this sheet */
+@font-face { font-family: "Parseh Nastaliq Words"; font-display: swap;
+  src: url(fonts/ParsehNastaliqWords.woff2) format("woff2"); }
 @font-face { font-family: "TeX Gyre Chorus"; font-display: swap;
   src: url(fonts/texgyrechorus-mediumitalic.otf) format("opentype"); }
 
@@ -56,7 +60,7 @@
 }
 .hublink:hover { color: var(--accent); border-color: var(--chrome-line); }
 .hublink .glyph {
-  font-family: "Noto Nastaliq Urdu", var(--fa-font); background: var(--accent); color: var(--accent-fg);
+  font-family: "Parseh Nastaliq Words", var(--fa-font); background: var(--accent); color: var(--accent-fg);
   width: 1.45rem; height: 1.45rem; border-radius: 50%; font-size: .85rem;
   display: inline-flex; align-items: center; justify-content: center; padding-bottom: .3rem;
 }

@@ -58,11 +58,14 @@ FRONT = "index.html"
 # the faces the bar names, so that the published layout carries them whatever the
 # studio's stylesheet names: copied into site/_parseh/fonts/, from lib/fonts/
 # (site.py)
-FONT_FILES = ("texgyrechorus-mediumitalic.otf",)
+FONT_FILES = ("texgyrechorus-mediumitalic.otf", "ParsehNastaliqWords.woff2")
 # the site's own rule (assets/site.css), with the address of the file as the page
 # that carries it reaches it: `%s` is the way to site/_parseh/fonts/ ("../_parseh/fonts/")
 FONT_FACE = ("@font-face{font-family:'TeX Gyre Chorus';"
-             "src:url(%stexgyrechorus-mediumitalic.otf) format('opentype');font-display:swap}\n")
+             "src:url(%stexgyrechorus-mediumitalic.otf) format('opentype');font-display:swap}\n"
+             # the bar's پ, already shaped (lib/nastaliqwords.py)
+             "@font-face{font-family:'Parseh Nastaliq Words';"
+             "src:url(%sParsehNastaliqWords.woff2) format('woff2');font-display:swap}\n")
 
 # THE BAR'S RULES (the site's, with the guide's tokens).  The bar is above
 # the guide's header; the guide's chrome measures itself from --g-top, the
@@ -78,7 +81,7 @@ HEAD_CSS = """\
   background:var(--accent,#be3455);color:var(--accent-fg,var(--on,#fff))}
 .ps-home{display:inline-flex;align-items:center;gap:10px;margin-right:auto;
   color:inherit;text-decoration:none}
-.ps-glyph{font-family:'Noto Nastaliq Urdu',serif;font-size:15px;line-height:1;
+.ps-glyph{font-family:'Parseh Nastaliq Words',Vazirmatn,serif;font-size:15px;line-height:1;
   width:34px;height:34px;border-radius:50%;background:var(--accent-fg,#fff);color:var(--accent,#be3455);
   display:inline-flex;align-items:center;justify-content:center;flex:none}
 /* a nastaliq line box is far taller than the letter: lift the ink to the middle */
@@ -143,7 +146,7 @@ def head_css(fonts):
     """What goes in <head>, after the guide's own stylesheet (the rules that
     meet the guide's are written to win by coming last).  FONTS is the way from
     the page to site/_parseh/fonts/, with its closing slash."""
-    return '<style id="ps-bar-css">\n%s%s</style>\n' % (FONT_FACE % fonts, HEAD_CSS)
+    return '<style id="ps-bar-css">\n%s%s</style>\n' % (FONT_FACE % (fonts, fonts), HEAD_CSS)
 
 
 def bar(home, up):

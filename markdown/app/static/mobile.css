@@ -52,7 +52,7 @@ html[data-mode=mobile]{--m-col:560px}
 .m-topbar .m-home{display:inline-flex;align-items:center;gap:8px;min-height:48px;
   text-decoration:none;color:var(--chrome-fg);
   font-family:"TeX Gyre Chorus","Apple Chancery",cursive;font-weight:400;font-size:21px;line-height:1}
-.m-topbar .m-home .glyph{font-family:"Noto Nastaliq Urdu",var(--fa-font);background:var(--accent);
+.m-topbar .m-home .glyph{font-family:"Parseh Nastaliq Words",var(--fa-font);background:var(--accent);
   color:var(--accent-fg);width:28px;height:28px;border-radius:50%;font-size:16px;line-height:1;
   display:inline-flex;align-items:center;justify-content:center;padding-bottom:6px}
 .m-topbar .m-where{color:var(--chrome-mut);font-size:15px}

@@ -16,6 +16,7 @@ of each family is the same font, compressed for the web.
 |---|---|---|---|---|
 | `NotoNaskhArabic-Regular.ttf`, `NotoNaskhArabic-Bold.ttf`, `NotoNaskhArabic.woff2` | Noto Naskh Arabic | 2.004 | © 2019–2020 Google LLC | OFL 1.1 |
 | `NotoNastaliqUrdu-Regular.ttf`, `NotoNastaliqUrdu.woff2` | Noto Nastaliq Urdu | 20.0d1e3 | © 2014 Google Inc. | OFL 1.1 |
+| `ParsehNastaliqWords.woff2` | Parseh Nastaliq Words: nine words of the interface drawn from Noto Nastaliq Urdu by `lib/nastaliqwords.py` | 20.0d1e3 | © 2014 Google Inc. | OFL 1.1 |
 | `NotoSerifDevanagari-Regular.ttf`, `NotoSerifDevanagari-Bold.ttf`, `NotoSerifDevanagari.woff2` | Noto Serif Devanagari | 2.001 | © 2019 Google Inc. | OFL 1.1 |
 | `Vazirmatn-Regular.ttf`, `Vazirmatn-Bold.ttf`, `Vazirmatn.woff2` | Vazirmatn | 33.003 | © 2015 The Vazirmatn Project Authors | OFL 1.1 |
 | `texgyrepagella-regular.otf`, `texgyrepagella-bold.otf`, `texgyrepagella-italic.otf`, `texgyrepagella-bolditalic.otf` | TeX Gyre Pagella | 2.501 | © B. Jackowski, J. M. Nowacki and the TeX users groups (GUST) | GUST Font License |

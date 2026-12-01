@@ -1512,9 +1512,12 @@ class AppTests(unittest.TestCase):
         # the thirteen the sheet is set in, and TeX Gyre Chorus (a0.5.0), which sets the name Parseh in the
         # studio's bar and is picked up with the rest because the directory is what is read: it is there once the
         # studio has started (server.py copies it with the others), so a tree that has not started it has thirteen
+        # -- and the پ of the studio's bars, already shaped (Parseh Nastaliq Words, a0.7.3), copied with it
         chorus = '/studio/static/fonts/texgyrechorus-mediumitalic.otf'
-        self.assertIn(len(faces), (13, 14), faces)
-        self.assertEqual(chorus in faces, len(faces) == 14, faces)
+        words = '/studio/static/fonts/ParsehNastaliqWords.woff2'
+        self.assertIn(len(faces), (13, 15), faces)
+        self.assertEqual(chorus in faces, len(faces) == 15, faces)
+        self.assertEqual(words in faces, len(faces) == 15, faces)
         # OUT of the way in, and it is the studio's own folder that goes --
         # the toolbox's own faces (/lib/fonts/) are part of the way in, since
         # a shelf with no Persian face is not a shelf anybody can read

@@ -15,6 +15,8 @@
 - A tap just after a sheet or dialog closes reaches the page instead of being lost
 - Every answer of Parseh's server comes 40 ms sooner, and a device's Settings no longer waits for its start
 - In the app, back goes to the page above, ⌂ goes home, and neither waits on the server
+- The hub’s Persian words come already shaped, so no page waits seconds on Nastaliq
+- In the app, no Nastaliq: a Persian book has no fourth level there, and the computer keeps its own
 
 ## [a0.7.2] - 2026-11-30
 ### Added

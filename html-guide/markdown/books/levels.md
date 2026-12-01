@@ -72,6 +72,12 @@ While **hover** is on, the levels it takes over rest — the chunks, the other
 face, the vertical one — and the panel says so under the row: *Hover mode
 shows the glosses in the cloud instead.* ([The reader](reader.md#hover-mode-and-the-gloss-cloud).)
 
+In the **Android app**, a Persian book has no **Nastaliq** level: no button, no
+line in the panel, and the level is never drawn, so a book opens without waiting
+for that face. A **Nastaliq** you show on a computer is kept there as you left
+it; the app neither shows it nor changes it, and the other levels are as you set
+them.
+
 ## Renaming a level
 
 The panel's **Levels** row is one line per level: the tick, a field with the

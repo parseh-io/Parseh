@@ -22,7 +22,7 @@ header a.home{color:var(--dim);text-decoration:none;font-size:15px;
 header a.home:hover{color:var(--accent);border-color:var(--accent)}
 /* the hub glyph is the toolbox's brand, a Persian letter whatever the page
    speaks: the registry's Persian alternate face, by its token */
-header a.home.glyph{font-family:var(--tl-alt-fa,serif);
+header a.home.glyph{font-family:'Parseh Nastaliq Words',Vazirmatn,serif;
   color:var(--accent);padding:2px 9px 6px}
 /* the title takes the room the buttons leave, from nothing (flex-basis 0) down to a floor of 7em: in a row that
    wraps, an item is placed by its own size before anything shrinks, so a title placed whole sent the gear down a
