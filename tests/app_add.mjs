@@ -453,7 +453,17 @@ await tap('#files .dk-primary');
 await waitFor(() => document.querySelector('#fh-title'), null, 5000, 'the header sheet');
 await sleep(300);
 await tap('.dk-sheet .dk-primary');
-await waitFor(() => !/needs/.test(document.querySelector('#files').textContent), null, 15000, 'nohead added');
+// the sheet fades away for 220 ms: meanwhile a tap on the page must reach the page (a0.7.3: a Next tapped then fell on
+// the fading scrim and did nothing, lib/devkit.js .dk-out); tap() has just waited 150 ms, so this is inside that time
+check('a sheet that is closing takes no tap: the step\'s button is what is under the finger',
+      await p.evaluate(() => { const n = document.querySelector('#flow [data-dk=next]'), r = n.getBoundingClientRect();
+        const fading = document.querySelector('.dk-scrim:not(.dk-in), .dk-sheet[data-dkit]:not(.dk-in)');
+        const e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        return !!fading && !!e && n.contains(e); }));
+// "needs" goes at once, but the row says "adding…" until the server answers, and the step will not go on meanwhile
+// (doc.html: 's-files' refuses while a file is 'sending'): wait for both rows to say added
+await waitFor(() => { const t = document.querySelector('#files').textContent;
+                      return !/needs|adding/.test(t) && (t.match(/added/g) || []).length >= 2; }, null, 15000, 'nohead added');
 await next();
 check('doc files: 2 documents added', await waitStep('s-ready', 20000) && /2 documents added/.test(await p.textContent('#r-title')), await p.textContent('#r-title'));
 const docs = (await get('/studio/api/docs')).json.docs.map(d => d.title);
