@@ -84,6 +84,17 @@ editor keeps its focus and draft. When a submission succeeds the page dispatches
 `window`, a `CustomEvent` with `detail: {id, kind}`. The shell can request notification permission on the first
 such event.
 
+**When notifications start to matter** (a0.7.3): a sync can run, and a computer can take a job, before any job was
+ever sent from the device, so the first `parseh:job-sent` comes too late. The page therefore also dispatches
+**`parseh:wants-notifications`** on `window` (`ParsehBridge.wantsNotifications`, `lib/appbridge.js`), a
+`CustomEvent` with `detail: {reason, text}`: `reason` is `pairing` (a computer was just paired, from Settings →
+Devices on the device or the desktop devices page) or `sync` (the device's first sync with a computer has started,
+`first: true` in its `/__work` record, `lib/syncprogress.js`); `text` is the sentence that says why, for the shell's
+request: *Parseh shows what it does in the background — a sync with your computer, a file it fetches, work a
+computer does for this device — in a notification with how far it has got, and tells you when a job is done.* The
+event comes only in the app mode and may come more than once (each pairing); the shell asks for
+`POST_NOTIFICATIONS` once, on the first event of either kind, and does nothing on the next ones.
+
 **Work with the screen locked.** Build 1 released the final service binding after 30 seconds off screen. In the
 shell’s reproduction the engine stopped at 30.4 seconds, after receiving 11 MiB of a 24 MiB film. Build 2 keeps
 the engine in a foreground service while there is work and reconnects a live WebView without a restart splash.
@@ -102,6 +113,27 @@ headless worker. An immediate JSON snapshot looks like this.
 ```
 
 Entries describe a sync (`sync`), an individual heavy-file fetch (`fetch`) or an accepted sent job (`job`).
+**Since a0.7.3 a `job` entry also carries `stage`**, the words of what it is doing now, and the entries cover every
+piece of background work (`lib/workstate.py`):
+
+* **A job a computer runs for the device** (`phase: "job"`): `stage` is what the computer said at the last look
+  (`jobs.state`, every two seconds while the device's server runs: "building the PDF…", "drawing 2 of 5…",
+  "transcribing…"), or "taken by <computer>" before it said anything. `done`/`total` count where the computer
+  counts (drawings made of all; a transcription's seconds of the recording done of its whole); `0`/`0` elsewhere,
+  and the notification then shows an indeterminate bar with the stage named. A job's files going out first are
+  `phase: "sending"` with `bytes_done`/`bytes_total`.
+* **Work on the device itself** (`phase: "here"`, `partner: ""`, `partner_name: "this device"`): a reader built or
+  rebuilt, a book, video or backup brought in, a speech pack, dictionary or the word analyzers being fetched,
+  packages being added, and the start's tidying when it takes more than three seconds. `kind` is the kind of
+  work (`build`, `install`, `restore`, `lookup`, `upload`, `tidy`, …), `title` a whole sentence ("Rebuilding the
+  reader of …"), `stage` what it is on, `id` stable while it runs; `done`/`total` count items where the work counts
+  them, `bytes_done`/`bytes_total` bytes. These are the running entries of the pages' own list of long work
+  (`/__activity`, `lib/activity.py`) and of the device's Settings tasks, read at the moment of asking: a waiting
+  `GET /__work?after=` looks at them every two seconds, so a change of stage or count is a new cursor.
+
+`what` stays `job` for both, with a `partner_name`, so a shell built for a0.7.2 (Parseh for Android build 3) shows
+work on the device as "Following work on this device", keeps its service while it runs and lets go when it ends.
+A newer shell tells them apart by `phase` and words the card from `title` and `stage`.
 A heavy fetch stays busy in its `saving` phase during the final disk copy and verification. When an
 editor holds the item, saving resumes after the editor closes. **A sent job keeps the device busy, and so the
 shell's foreground service, for as long as the job runs on the computer**: from the moment a computer takes it

@@ -73,6 +73,17 @@ bytes transferred. After the transfer, the line reports what changed. If the con
 the engine stops, open Parseh again with the partner available. It keeps the files and
 verified chunks already received and tells you when it resumes.
 
+### In the app's notification
+
+On a phone or tablet, the Android app shows what Parseh does in the background in a notification
+with a bar: a sync, a file it fetches, a job a computer does for the device, and the device's own
+long work — a reader being built, a book, video or backup being brought in, a speech pack,
+dictionary or the word analyzers being fetched, and the tidying after a start when it takes a
+while. A job on a computer says what the computer is doing, for example *drawing 2 of 5…* or
+*transcribing…*, with a bar where the computer counts. The app asks whether it may show
+notifications when you first pair it with a computer, and again at the first sync if you have
+not answered yet; refusing them changes nothing else.
+
 ## What syncs, and what does not
 
 Sync compares **units**, and a unit is always taken whole:

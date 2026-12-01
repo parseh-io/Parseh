@@ -306,10 +306,16 @@ async function pairing() {
   await dev.page.fill(sheetSel + ' input', payload);
   await tapText(dev.page, sheetSel, 'Next');
   await waitFor(dev.page, () => /Pair with the Parseh at/.test((document.querySelector('.dk-sheet.dk-in') || {}).textContent || ''));
+  // a0.7.3 P4: the page tells the shell that notifications start to matter, with the sentence that says why
+  await dev.page.evaluate(() => { window.__wants = [];
+    window.addEventListener('parseh:wants-notifications', e => window.__wants.push(e.detail)); });
   await tapText(dev.page, sheetSel, 'Pair');
   const paired = await waitFor(dev.page, () => /Paired with/.test(document.querySelector('#as-devices .as-said').textContent) &&
                                               document.querySelector('[data-partner]'), null, 40000);
   const after = (await api('/settings/api/devices/state', {})).body.partners;
+  const wants = await dev.page.evaluate(() => window.__wants);
+  check('pairing tells the shell that notifications start to matter (parseh:wants-notifications, with its reason)',
+        wants.length >= 1 && wants[0].reason === 'pairing' && /notification/.test(wants[0].text), JSON.stringify(wants));
   check('pairing by a pasted payload really pairs: the partner is listed by the server and drawn',
         paired && before === 0 && after.length === 1,
         JSON.stringify({before, after: after.length, said: await dev.page.evaluate(() => document.querySelector('#as-devices .as-said').textContent)}));

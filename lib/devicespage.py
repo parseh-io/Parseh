@@ -1049,7 +1049,10 @@ SCRIPT = r"""
     var b = $('[data-pair-enter]'); b.disabled = true; say('Pairing…');
     post('pair-enter', {code: $('[data-enter-code]').value.trim(), address: $('[data-enter-address]').value.trim(),
                         fingerprint: $('[data-enter-fp]').value.trim()})
-      .then(function (j) { say('Paired with ' + ((j.partner || {}).name || 'the other computer') + '.'); $('[data-enter-code]').value = ''; load(); })
+      .then(function (j) {
+        say('Paired with ' + ((j.partner || {}).name || 'the other computer') + '.'); $('[data-enter-code]').value = ''; load();
+        if (window.ParsehBridge && ParsehBridge.wantsNotifications) ParsehBridge.wantsNotifications('pairing');
+      })
       .catch(function (e) { say(e.message, true); }).then(function () { b.disabled = !may; });
   });
   load();

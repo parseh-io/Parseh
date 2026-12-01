@@ -483,6 +483,12 @@ def task(tid):
         return dict(t) if t else None
 
 
+def running_tasks():
+    """Every backup being loaded now -> [(its id, its task)]: the device's own long work (lib/workstate.py LOCAL)."""
+    with _LOCK:
+        return [(tid, dict(t)) for tid, t in _TASKS.items() if t.get("state") == "running"]
+
+
 def load(token, replace, env, after=None):
     """Load a backup looked at, as a task -> its id; the work runs in a thread.  `env` is lib/wholebackup.py's Env
     (serve.py's _whole_env): the backup of everything goes through wholebackup.load, a shelf's through its own

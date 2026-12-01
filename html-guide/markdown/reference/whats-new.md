@@ -17,6 +17,8 @@ guide and rebuilds the readers by itself.
 
 ## a0.7.3 — not yet released
 
+- The Android app’s notification follows every piece of background work: a job on a computer with what the computer is doing and how far it has got, and the device’s own long work (building readers, bringing things in, fetching speech packs, dictionaries and analyzers). The app asks for notifications at the first pairing with a computer. [In the app’s notification](../getting-started/several-computers.md#in-the-apps-notification).
+
 ## a0.7.2 — 30 November 2026
 
 - **Get YouTube’s subtitles** fills the transcript on a computer or device, with original track choices and word times. [Adding a video](../videos/adding-a-video.md).
