@@ -28,6 +28,7 @@ guide and rebuilds the readers by itself.
 - **In batches**: the chatbot answers 40 captions a message, the page says which batch arrived and gives the exact *next* and *send the missing ones* messages; **Paste** adds to the answer instead of replacing it, and an answer that arrived cut is said. [The answer](../videos/adding-a-video.md#the-answer).
 - An answer that misses captions is kept, and the video can be added with them **left to gloss in the player**. In the app, the prompt, the parts copied and every answer received come back after Android stopped Parseh, and the prompt is not made again unless what it was made from changed. [The answer](../videos/adding-a-video.md#the-answer).
 - A tap just after a sheet or a dialog closes is no longer lost: for the fifth of a second it took to fade away, it caught every tap, so a button pressed then seemed to do nothing.
+- Parseh's pages open faster everywhere: every answer of its server used to wait about 40 ms for the network to acknowledge its first half, and a page asks for a dozen. On another device, Settings and the hub's backup tag no longer wait, after a start, for Parseh to look through the whole shelf: they show what is known at once and fill in the rest when the look is over.
 
 ## a0.7.2 — 30 November 2026
 

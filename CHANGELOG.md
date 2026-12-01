@@ -13,6 +13,7 @@
 - The hub’s count pills are as tall as their text
 - A device’s Add a video keeps the chosen language through a reload instead of falling back to English
 - A tap just after a sheet or dialog closes reaches the page instead of being lost
+- Every answer of Parseh's server comes 40 ms sooner, and a device's Settings no longer waits for its start
 
 ## [a0.7.2] - 2026-11-30
 ### Added

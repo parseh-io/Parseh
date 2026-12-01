@@ -176,8 +176,23 @@ def stand_in_minter():
     syncid.MINTER = mint
 
 
+def thread_dumps():
+    """APPDEV_THREADS=<file>: every SIGUSR1 appends a stack of every thread to <file> (faulthandler: written from
+    the signal handler itself, so it shows a thread holding the GIL in a loop as it is -- tests/app_latency.mjs
+    sends it when a request is slow)."""
+    path = os.environ.get("APPDEV_THREADS")
+    if not path:
+        return
+    import faulthandler
+    import signal
+    out = open(path, "a", buffering=1)
+    thread_dumps.out = out             # kept: faulthandler holds the file's number, not the file
+    faulthandler.register(signal.SIGUSR1, file=out, all_threads=True, chain=False)
+
+
 def serve_device(tmp, port):
     tmp = Path(tmp)
+    thread_dumps()
     bare(tmp)
     # Pause the existing heavy-file test seam at a committed chunk. The server and real peer
     # exchange the actual bytes; the owner of the test marker releases the transfer.
@@ -192,6 +207,30 @@ def serve_device(tmp, port):
                     break
                 time.sleep(.1)
         syncheavy.FETCH_CUT = hold_fetch
+
+    # A BIG SHELF ON A SLOW DEVICE, for the start's walk alone (tests/app_latency.mjs): with <tmp>/walk-delay holding
+    # seconds, the walk the server makes of the shelves when it starts (synclog's initial _scan, the one with a
+    # pause) takes that long more for each thing it looks at; a sync's own scans are untouched
+    import threading
+    import time
+    import synclog
+    real_scan, real_snapshot, mine = synclog._scan, synclog._snapshot, threading.local()
+
+    def slow_snapshot(u):
+        if getattr(mine, "walking", False):
+            try:
+                time.sleep(float((tmp / "walk-delay").read_text()))
+            except (OSError, ValueError):
+                pass
+        return real_snapshot(u)
+
+    def scan_marked(pause, stop=None):
+        mine.walking = bool(pause)
+        try:
+            return real_scan(pause, stop)
+        finally:
+            mine.walking = False
+    synclog._snapshot, synclog._scan = slow_snapshot, scan_marked
 
     if os.environ.get("APPDEV_LIMITS") == "1":
         import app_limits

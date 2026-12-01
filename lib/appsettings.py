@@ -256,17 +256,27 @@ def sync_line(now=None):
     return "%s · synced %s" % (name, _ago(last, now)) if last else "%s · not synced yet" % name
 
 
-def summary(now=None):
-    """The device in one answer: the list's line for each section, and the hub door's tags."""
+# how long the summary waits for the start's walk of the shelves before it answers with what the log already holds
+# (a0.7.3: it waited for the whole walk, 1.8 s on an emulator with an empty shelf and 2.1 s for 500 things on a
+# slower processor, and the hub's backup tag and every line of Settings waited with it)
+WALK_WAIT = 0.25
+
+
+def summary(now=None, wait=None):
+    """The device in one answer: the list's line for each section, and the hub door's tags.  Never held by the
+    start's walk of the shelves: while it runs, the backup line is what the log knew before it and the answer says
+    `pending: true` -- the page asks again, and the walk's result comes in that later answer."""
     now = time.time() if now is None else now
+    import concurrent.futures
     import settingspage
     import synclog
-    # This is an asynchronous request from the Settings list or its hub badge.
-    # Their first paint and the other hub counts are independent of the walk.
     initial = synclog.initial_inventory()
-    if initial is not None:
+    pending = False
+    if initial is not None and not initial.done():
         try:
-            initial.result()
+            initial.result(timeout=WALK_WAIT if wait is None else wait)
+        except (TimeoutError, concurrent.futures.TimeoutError):     # one and the same from Python 3.11
+            pending = True
         except Exception:                           # use the changes the log already knows
             pass
     rem = reminder(now)
@@ -279,7 +289,7 @@ def summary(now=None):
         pass
     return {"ok": True, "version": settingspage.parseh_version(), "sync": sync_line(now),
             "partners": [{"id": p["id"], "name": p.get("name") or ""} for p in ps],
-            "backup": rem, "send": send}
+            "backup": rem, "send": send, "pending": pending}
 
 
 # ------------------------------------------------------------------------------------------------ the levels

@@ -157,6 +157,7 @@ export async function startDevice(opts = {}) {
     // the device's name, as the app gives Android's own (docs/app.md, the switch): never "localhost"
     PARSEH_APP_NAME: /^tablet/.test(o.form || '') ? 'Launcher tablet' : 'Launcher phone'});
   // the folder the app's share receiver writes into (docs/app.md, PARSEH_APP_INBOX): the app's own, outside the tree
+  if (o.threads) env.APPDEV_THREADS = o.threads;      // tests/app_latency.mjs: SIGUSR1 dumps every thread there
   dev.inbox = run + '/inbox';
   await Deno.mkdir(dev.inbox, {recursive: true});
   env.PARSEH_APP_INBOX = dev.inbox;

@@ -3119,6 +3119,10 @@ class Handler(SimpleHTTPRequestHandler):
     # says it (lib/bundle.py SOFTWARE), from the one VERSION file
     server_version = NAME + "/" + version.VERSION
     protocol_version = "HTTP/1.1"       # keep-alive: one TLS handshake per tab
+    # an answer goes out as two writes (its head, then its body): with Nagle's algorithm on, the body waits for the
+    # client's delayed acknowledgement of the head -- about 40 ms on EVERY answer over a kept-alive connection
+    # (a0.7.3, tests/app_latency.mjs: 41 ms for any request, idle or not; 1-4 ms without)
+    disable_nagle_algorithm = True
     timeout = 90                        # an idle keep-alive connection is reaped
 
     def __init__(self, *a, **kw):
