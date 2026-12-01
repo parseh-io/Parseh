@@ -40,10 +40,10 @@
    provisioned by server.py into static/fonts, and this one with them
    (WEB_FONTS); no document is set in it, so it is named here, with the chrome,
    and not in sheet.css with the faces a document is set in. */
-/* the پ of the bars, already shaped (lib/nastaliqwords.py): Parseh serves it; a studio running alone has its
-   Persian face instead */
+/* the پ of the bars, already shaped (lib/nastaliqwords.py): copied into static/fonts with the other faces
+   (server.py WEB_FONTS), and into the guide's pages beside this sheet */
 @font-face { font-family: "Parseh Nastaliq Words"; font-display: swap;
-  src: url(/lib/fonts/ParsehNastaliqWords.woff2) format("woff2"); }
+  src: url(fonts/ParsehNastaliqWords.woff2) format("woff2"); }
 @font-face { font-family: "TeX Gyre Chorus"; font-display: swap;
   src: url(fonts/texgyrechorus-mediumitalic.otf) format("opentype"); }
 

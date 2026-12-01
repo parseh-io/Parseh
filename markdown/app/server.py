@@ -225,6 +225,8 @@ WEB_FONTS = [
     # the face that sets the NAME Parseh in the studio's bar (app.css, mobile.css), as
     # in every other bar of Parseh and on the website: no document is set in it
     ("texgyrechorus-mediumitalic.otf", None),
+    # the پ of the studio's bars, already shaped (lib/nastaliqwords.py): one glyph, never Nastaliq shaped by a page
+    ("ParsehNastaliqWords.woff2", None),
 ] + [(f, None) for f in dict.fromkeys(
     w for L in languages.LANGS.values() for w in (L.fonts.get("web_files") or []))]
 

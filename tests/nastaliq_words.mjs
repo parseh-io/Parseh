@@ -97,7 +97,9 @@ div{position:absolute;left:20px;font-size:${size}px;line-height:1.9;color:#000;w
     // pixel of height; the one glyph keeps the shaping's own heights)
     check(worst.w < 0.05, 'every word as wide as Nastaliq makes it (the words joined in one glyph)', worst.w);
     check(worst.h === 0, 'every line as tall, its baseline where it was (Nastaliq\'s own metrics)', worst.h);
-    check(worst.ink < 0.02, 'the same ink, within 2 %', worst.ink);
+    // within 4 %: at 15-16 px the edges are most of a word's ink and fall a little differently; a dot missing or a
+    // letter misplaced changes 10-20 % of it
+    check(worst.ink < 0.04, 'the same ink, within 4 %', worst.ink);
     check(worst.dx < 0.5 && worst.dy < 1.0, 'the ink in the same place, within a device pixel', worst);
   }
 
@@ -122,15 +124,19 @@ div{position:absolute;left:20px;font-size:${size}px;line-height:1.9;color:#000;w
         if (!own || !e.getClientRects().length) continue;
         const fam = getComputedStyle(e).fontFamily.split(',')[0].trim().replace(/^["']|["']$/g, '');
         if (/Nastaliq/.test(fam)) out.push({fam, text: own, tag: e.tagName.toLowerCase(), cls: String(e.className || ''),
-                                            parent: String((e.parentElement && e.parentElement.className) || '')});
+                                            parent: String((e.parentElement && e.parentElement.className) || ''),
+                                            inP4: !!e.closest('.p4')});
       }
       return out;
     });
   }
-  const CONTENT = el => /(^| )(fa|m-btitle|p4|fa-ttl)( |$)/.test(el.cls) &&
-                        (/(^| )book( |$)|m-book|ttl/.test(el.parent) || /(^| )p4( |$)/.test(el.cls));
+  // content: a book's or a video's title in its own language (a.book .fa, .m-book .m-btitle, the player's .fa-ttl),
+  // a reader's fourth level and the words in it
+  const CONTENT = el => el.inP4 || (/(^| )(fa|m-btitle|fa-ttl)( |$)/.test(el.cls) && /(^| )book( |$)|m-book|ttl/.test(el.parent));
   async function visit(base, path, o = {}) {
     const ctx = o.page ? null : await browser.newContext({viewport: o.vp || {width: 1280, height: 900}, colorScheme: o.scheme || 'light'});
+    // another device's browser in the mobile interface (lib/mobile.py): the cookie its choice leaves
+    if (ctx && o.mobile) await ctx.addCookies([{name: 'parseh_mode', value: 'mobile', url: base}]);
     if (ctx && o.init) await ctx.addInitScript(o.init);
     const page = o.page || await ctx.newPage();
     const asked = [];
@@ -166,11 +172,14 @@ div{position:absolute;left:20px;font-size:${size}px;line-height:1.9;color:#000;w
   judge('the hub', await visit(B, '/'), {noNastaliq: true, words: 6});
   judge('the hub, dark', await visit(B, '/', {scheme: 'dark'}), {noNastaliq: true, words: 6});
   judge('the hub on a narrow window', await visit(B, '/', {vp: {width: 390, height: 844}}), {noNastaliq: true, words: 6});
-  judge('the device hub in a browser', await visit(B, '/m/', {vp: {width: 390, height: 844}}), {noNastaliq: true, words: 6});
+  judge('the device hub in a browser', await visit(B, '/', {vp: {width: 390, height: 844}, mobile: true}), {noNastaliq: true, words: 6});
   judge('the studio', await visit(B, '/studio/'), {noNastaliq: true, words: 1});
   judge('the studio on a phone', await visit(B, '/studio/', {vp: {width: 390, height: 844}}), {noNastaliq: true, words: 1});
-  judge('the videos', await visit(B, '/youtube/'), {noNastaliq: true, words: 1});
-  judge('the device videos', await visit(B, '/m/videos/', {vp: {width: 390, height: 844}}), {noNastaliq: true});
+  // the video shelves: a Persian video's title is written in its own language's face there -- content, as a book's
+  const vids = await visit(B, '/youtube/');
+  judge('the videos', vids, {words: 1});
+  check(vids.nastaliq.every(CONTENT), 'the videos: what is in Nastaliq there is a video\'s title', vids.nastaliq);
+  judge('the device videos', await visit(B, '/m/videos/', {vp: {width: 390, height: 844}, mobile: true}));
   judge('the settings', await visit(B, '/settings/'), {noNastaliq: true, words: 1});
   judge('the exercises', await visit(B, '/exercises/'), {noNastaliq: true, words: 1});
   // the shelves: a Persian book's title is written in its own language's face -- content, said so
@@ -201,7 +210,7 @@ div{position:absolute;left:20px;font-size:${size}px;line-height:1.9;color:#000;w
   let cl = null;
   const rd = await visit(B, READER, {init: SAVED4, before: async page => { cl = await levels(page); }});
   judge('the reader', rd, {words: 1});
-  check(rd.asked.includes('NotoNastaliqUrdu.woff2') && rd.nastaliq.some(e => /(^| )p4( |$)/.test(e.cls)),
+  check(rd.asked.includes('NotoNastaliqUrdu.woff2') && rd.nastaliq.some(e => e.inP4),
         'the computer\'s reader: its fourth level is drawn in Nastaliq, which it asks for', {asked: rd.asked, n: rd.nastaliq.length});
   check(cl && cl.p4 > 0 && cl.p4shown === cl.p4 && cl.button4 && cl.gear.includes('alt'),
         'the computer\'s reader: the fourth level shown, its button and its line in the gear there', cl);
@@ -220,7 +229,8 @@ div{position:absolute;left:20px;font-size:${size}px;line-height:1.9;color:#000;w
     await dev.page.addInitScript(SAVED4);
     let al = null;
     const ar = await visit(dev.base, READER, {page: dev.page, before: async page => { al = await levels(page); }});
-    judge('the app\'s reader, its fourth level kept as shown', ar, {noNastaliq: true, words: 1});
+    // (the app's reader has no home link of its own: the app's bar is the way home, its پ in the page's own face)
+    judge('the app\'s reader, its fourth level kept as shown', ar, {noNastaliq: true});
     check(al && al.p4shown === 0 && !al.button4 && !al.gear.includes('alt'),
           'the app\'s reader: no fourth level -- not drawn, no button, no line in the gear', al);
     check(al && al.gear.includes('bare') && al.p3 > 0 && al.p3shown === al.p3,
@@ -245,7 +255,9 @@ div{position:absolute;left:20px;font-size:${size}px;line-height:1.9;color:#000;w
     const [now, speeds] = await two.page.evaluate(() => [document.querySelector('#speed').value,
       [...document.querySelectorAll('#speed option')].map(o => o.value)]);
     const rate = speeds.find(v => v !== now);
-    await two.page.selectOption('#speed', rate);
+    // the app's reader sets its speed from the gear, through the page's own select (hidden there): its change
+    await two.page.evaluate(r => { const sp = document.querySelector('#speed'); sp.value = r;
+                                   sp.dispatchEvent(new Event('change', {bubbles: true})); }, rate);
     await two.page.waitForFunction(async r => ((await (await fetch('/__prefs')).json()).settings.bk_rate || {}).v === r,
                                    rate, {timeout: 30000});
     await two.devicePost('/settings/api/devices/sync-now', {});
