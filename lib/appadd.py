@@ -423,10 +423,10 @@ def _write(t):
         pass
 
 
-def _start(kind, label, work, expect=None):
+def _start(kind, label, work, expect=None, token=None):
     tid = secrets.token_hex(8)
     t = {"id": tid, "kind": kind, "state": "running", "line": label, "done": 0, "total": 0,
-         "at": time.time(), "expect": expect}
+         "at": time.time(), "expect": expect, "_token": token}
     with _LOCK:
         _TASKS[tid] = t
     _write(t)
@@ -519,6 +519,13 @@ def install(token, choice="", scheduling=True):
     """Start adding what a waiting copy holds -> {"task": id} or {"skipped": True}.  `choice` answers a thing
     already here: replace | both | skip (a book: all three; a video and a deck the two of today, a deck's "both"
     being its import's "copy"; a backup: replace | keep)."""
+    # a0.7.3's fault, mended in a0.7.4: the add page opened again while its file was still being added asked
+    # again, and each ask unpacked it once more.  One file is added once: an ask for a file whose work is still
+    # running is answered with that work.
+    with _LOCK:
+        going = [t["id"] for t in _TASKS.values() if t.get("_token") == token and t.get("state") == "running"]
+    if token and going:
+        return {"task": going[0]}
     d = look(token)
     if not d.get("ok"):
         raise ValueError(d.get("error") or "that file cannot be added")
@@ -564,7 +571,7 @@ def install(token, choice="", scheduling=True):
             drop(token)
             return out
         expect = None if d.get("at") and choice == "both" else d.get("dir")
-        return {"task": _start(kind, "Adding " + title, work, expect=expect)}
+        return {"task": _start(kind, "Adding " + title, work, expect=expect, token=token)}
     if kind == "shelf":
         import shelf
 
@@ -581,7 +588,7 @@ def install(token, choice="", scheduling=True):
                     _hook("reader", full)
             drop(token)
             return dict(r, kind="shelf", of=d["of"])
-        return {"task": _start("shelf", "Restoring %d %ss" % (d["count"], d["of"]), work)}
+        return {"task": _start("shelf", "Restoring %d %ss" % (d["count"], d["of"]), work, token=token)}
     st = HOOKS.get("studio")
     if kind == "deck":
         decks = st.deckroutes.decks
@@ -592,7 +599,7 @@ def install(token, choice="", scheduling=True):
             r = decks.import_zip(path, scheduling=bool(scheduling), mode=mode)
             drop(token)
             return dict(r, kind="deck")
-        return {"task": _start("deck", "Adding the deck " + (d.get("title") or ""), work)}
+        return {"task": _start("deck", "Adding the deck " + (d.get("title") or ""), work, token=token)}
     if kind == "decks-backup":
         decks = st.deckroutes.decks
 
@@ -601,7 +608,7 @@ def install(token, choice="", scheduling=True):
             r = decks.restore_zip(path, replace=choice == "replace")
             drop(token)
             return dict(r, kind="decks-backup")
-        return {"task": _start("decks-backup", "Restoring the exercises", work)}
+        return {"task": _start("decks-backup", "Restoring the exercises", work, token=token)}
     if kind == "library":
         store = st.store
 
@@ -610,7 +617,7 @@ def install(token, choice="", scheduling=True):
             r = store.import_library(path, replace=choice == "replace")
             drop(token)
             return dict(r, kind="library")
-        return {"task": _start("library", "Restoring the studio's documents", work)}
+        return {"task": _start("library", "Restoring the studio's documents", work, token=token)}
     raise ValueError("%s is added another way" % d.get("called", "this"))
 
 

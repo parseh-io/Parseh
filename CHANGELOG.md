@@ -1,6 +1,9 @@
 ## [a0.7.4] - unreleased
 ### Added
 
+### Fixed
+- On another device, opening the add page again while a file is being added no longer adds it again
+
 ## [a0.7.3] - 2026-12-01
 ### Added
 - The app's notification shows all background work with its stage, and is asked for at the first pairing

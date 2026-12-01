@@ -147,6 +147,42 @@ class Installed(Base):
         # its own sync unit: a book's unit is its place (lib/syncunits.py, book:<folder>/<slug>)
         self.assertNotEqual(t["result"]["dir"], "books/persian/mini-fa")
 
+    def test_a_file_asked_again_while_it_is_added_is_added_once(self):
+        # a0.7.3: the device's add page opened again while a long book was still being added asked again, and each
+        # ask unpacked it once more (seen by the Android app on a slow device: "Unpacking" 3 -> 10 in /__work)
+        import threading
+        data = self.bundle_of("persian", "mini-fa")
+        hold, held = threading.Event(), threading.Event()
+        was = appadd.HOOKS["reader"]
+        appadd.HOOKS["reader"] = lambda d: (held.set(), hold.wait(20), was(d))[2]
+        acts = []
+        real = activity.begin
+        activity.begin = lambda *a, **k: acts.append(a) or real(*a, **k)
+        self.addCleanup(setattr, activity, "begin", real)
+        token = self.copied_in(data)
+        started = []
+
+        def settle():
+            # whatever the test found, its work ends inside its own tree: run before the tree is taken away (a
+            # failed first run of this test let three held tasks finish into the checkout's books/ and config/)
+            hold.set()
+            for tid in started:
+                for _ in range(400):
+                    if (appadd.task(tid) or {}).get("state") != "running":
+                        break
+                    time.sleep(0.05)
+        self.addCleanup(settle)
+        first = appadd.install(token, "replace")["task"]
+        started.append(first)
+        self.assertTrue(held.wait(20), "the work reached its reader")
+        again = [appadd.install(token, "replace")["task"] for _ in range(3)]
+        started.extend(again)
+        hold.set()
+        self.assertEqual(again, [first] * 3, "asked again while it runs, the answer is the work already running")
+        self.assertEqual(self.wait(first)["state"], "done")
+        self.assertEqual(len([a for a in acts if a[0] == "install"]), 1, "unpacked once")
+        self.assertEqual(sorted(p.name for p in (self.root / "books/persian").iterdir()), ["mini-fa"], "one book")
+
     def test_dont_add_it_adds_nothing(self):
         data = self.bundle_of("persian", "mini-fa")
         self.wait(appadd.install(self.copied_in(data), "")["task"])
