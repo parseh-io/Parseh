@@ -351,9 +351,56 @@ the page).
 
 ### 3.6 Back
 
-* Android's back, in this order: **closes the open sheet or dialog; then goes back one step in a flow; then one
-  page.** It never throws away unsaved work without asking. A draft kept on the server is not unsaved work.
-* Escape on a hardware keyboard is the same back.
+* Android's back, in this order: **closes the open sheet or dialog; then goes back one step in a flow; then to the
+  page's parent** (below). It never throws away unsaved work without asking. A draft kept on the server is not
+  unsaved work.
+* Escape on a hardware keyboard is the same back, for what is open (a sheet, a step); it never leaves the page.
+
+#### Back is up: the tree of parents (a0.7.3)
+
+The owner, 2026-12-01: "the back button should not work like the back in a browser, it should always send to the
+previous page instead": a back that followed the WebView's history had led him from one add to another one he had
+left. **Back never follows history.** With nothing open on the page, the app's back key (`ParsehPage.onBack()`,
+`lib/appbridge.js` `up()`) presses the bar's ← (`[data-dk-bar-item=back]`), and every ← goes to the page above:
+
+| Page | Its parent |
+|---|---|
+| the hub `/` | none: back answers false and the app goes to the background |
+| Books `/m/books/`, Videos `/m/videos/`, Exercises `/exercises/`, Documents `/studio/`, Settings `/m/settings/`, Review later `/later/`, Licences, *Not on this device* | the hub |
+| a channel `/m/videos/<channel>/`, the player `/youtube/v/<id>/` | Videos |
+| a reader `/books/…/reader/` | Books |
+| a deck `/exercises/deck/…/` | Exercises |
+| studying, cramming | the deck |
+| a document `/studio/doc/<id>` | Documents |
+| the editor (a document's) | the document |
+| a note's editor | the book's reader, the video's player |
+| the prompt page `/studio/prompt` (on a device, the documents' add flow at its chatbot way) | Documents |
+| add a book, its recording | Books |
+| add a video | Videos |
+| add a document | Documents |
+| add exercises | Exercises |
+| a Settings section on a phone | the section closes (its registry entry); then the hub |
+
+A page with no bar and no `<meta name="parseh-up" content="/…">` goes to the hub. The parents are written where the
+bars are made: `lib/appbar.js` (every page but the editor and the add flows), `lib/addflow.js` (`SHELF_OF`),
+`static/appedit.js` (`leave()`).
+
+#### Leaving never waits (a0.7.3)
+
+The owner, the same day: the way back to the shelf "seems to not work for sooooo much time". The add flows' ← and
+*Back to the shelf* waited for the draft's write to be answered before they moved, and a busy server held them.
+Now every way out (the bar's ←, ⌂, *Back to the shelf*, the editor's ←, the back key) goes through `Devkit.leave(href)`:
+each draft's last change is sent with `keepalive` (the browser carries it past the page's end) and the page goes at
+once; a value too big for keepalive (over 60 KB: a video's transcript and prompt) is given 300 ms at most. What can
+be lost: the changes of the last 300 ms to a value over 60 KB, when the server has not taken the request in that
+time; every write before (each 600 ms of typing) is kept. A flow's *Done* clears its draft with keepalive and waits
+1.5 s at most.
+
+#### ⌂ Home (a0.7.3)
+
+Every app page whose ← does not already go to the hub has **⌂** beside it in the bar (`Devkit.bar`, 48 px, named
+"Home: the hub" for TalkBack): a plain way to the hub that waits for nothing the page is doing. The shelves have none:
+their ← is the way home. With the app mode off nothing is drawn.
 
 Checked by: open a sheet inside a step of a flow; `dev.back()` three times: the sheet closes, the step goes back,
 the page goes back; with an unsaved change and no draft, the page asks first.

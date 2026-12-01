@@ -32,6 +32,21 @@ On a phone the bar sheds words to stay on one row — *the hub* and the
 screen reader still hears *Parseh* and *stop*; *the hub* is dropped
 altogether, since the name under the bar says it.
 
+### In the Android app: ← and ⌂ {#back-and-home}
+
+In the Android app every page has one bar: **←**, the page's title, its
+actions and **⚙**. **←** — and the phone's own back — goes to **the page
+above** this one, never to whatever page you happened to be on before: a
+deck goes back to *Exercises*, a reader to *Books*, studying to its deck, an
+add to the shelf it adds to, a shelf to the hub. Something open on the page
+— a sheet, a step of an add — is closed first. On the hub, back puts the app
+in the background.
+
+Every page that is not a shelf has **⌂** beside **←**: the hub, in one tap.
+Neither waits for anything: a page that is still waiting on your device's
+Parseh — a list that has not come, a prompt being made — is left at once,
+and what you had typed is kept and there when you come back.
+
 ## The language chips
 
 Under the name, one chip for each language you have something in — its

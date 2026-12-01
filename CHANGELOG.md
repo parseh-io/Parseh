@@ -12,6 +12,7 @@
 ### Fixed
 - The hub’s count pills are as tall as their text
 - A device’s Add a video keeps the chosen language through a reload instead of falling back to English
+- In the app, back goes to the page above, ⌂ goes home, and neither waits on the server
 
 ## [a0.7.2] - 2026-11-30
 ### Added

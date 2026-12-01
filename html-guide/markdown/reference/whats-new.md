@@ -27,6 +27,7 @@ guide and rebuilds the readers by itself.
 - **Or copy it in parts** cuts a long prompt between captions, never inside one, to fit the chatbot you name (ChatGPT, Claude, Gemini, a browser, or a size of your own); a copy is ticked only when it reached the clipboard whole. [Sending it to a chatbot](../videos/adding-a-video.md#sending-it).
 - **In batches**: the chatbot answers 40 captions a message, the page says which batch arrived and gives the exact *next* and *send the missing ones* messages; **Paste** adds to the answer instead of replacing it, and an answer that arrived cut is said. [The answer](../videos/adding-a-video.md#the-answer).
 - An answer that misses captions is kept, and the video can be added with them **left to gloss in the player**. In the app, the prompt, the parts copied and every answer received come back after Android stopped Parseh, and the prompt is not made again unless what it was made from changed. [The answer](../videos/adding-a-video.md#the-answer).
+- In the Android app, **back goes to the page above** (a deck to Exercises, an add to its shelf, a reader to Books), never to whatever page came before; every page that is not a shelf has **⌂** beside ← to go home; and neither waits for the server: a page that is waiting on something is left at once, with what you typed kept. [← and ⌂](../getting-started/the-hub.md#back-and-home).
 
 ## a0.7.2 — 30 November 2026
 
