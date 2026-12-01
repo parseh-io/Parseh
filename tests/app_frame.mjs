@@ -289,11 +289,16 @@ try {
     const left = await dev.page.evaluate(() => ParsehPage.backs());
     assert(left === 1, `the handler that took it is taken off; the one that passed stays (${left})`);
     await dev.page.evaluate(() => ParsehPage.popBack());
+    // a0.7.3: back is up, never history -- Review later's parent is the hub, not /exercises/ opened before it
     const r2 = await dev.back();
-    await dev.page.waitForURL(u => new URL(u).pathname === '/exercises/', {timeout: 15000}).catch(() => {});
+    await dev.page.waitForURL(u => new URL(u).pathname === '/', {timeout: 15000}).catch(() => {});
     await dev.page.waitForLoadState('load');
-    assert(/history\.back/.test(r2) && new URL(dev.page.url()).pathname === '/exercises/',
-           `with nothing pushed the app goes back a page (${r2}, now ${new URL(dev.page.url()).pathname})`);
+    assert(/took it/.test(r2) && new URL(dev.page.url()).pathname === '/',
+           `with nothing pushed back goes to the page's parent (the hub), not to the page before (${r2}, now ${new URL(dev.page.url()).pathname})`);
+    // (what the shell does then -- the app to the background -- is the shell's; the launcher's stand-in goes back)
+    const onHub = await dev.page.evaluate(() => ParsehPage.onBack());
+    assert(onHub === false, `on the hub back is the app's: the page answers false (${onHub})`);
+    await dev.open('/');
 
     const before = dev.calls.length;
     const res = await dev.page.evaluate(() => ParsehBridge.save('frame-test.txt', 'text/plain', 'hello from 2B'));
