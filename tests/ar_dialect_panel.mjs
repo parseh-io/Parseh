@@ -339,6 +339,7 @@ try {
   eq((await reader.evaluate(CARDS, ['كتابا'])).map(c => c.say), ['kitāban'], 'and كتابا with its case ending, as standard Arabic writes it');
   eq(await reader.evaluate(PAIRS), {note: '', pairs: [{dst: 'STANDARD', why: 'shares هيكتب'}]},
      'read as standard Arabic, the translated sentences are standard Arabic\'s, unlabelled, and no line about a dialect');
+  await reader.locator('#cloud .ddict .dvariety select').hover();   // the pointer on the menu, as a person's
   await reader.selectOption('#cloud .ddict .dvariety select', 'egy');
   await until(() => reader.evaluate(() => /saved/.test(document.querySelector('#cloud .dvariety').textContent)), 'saved');
   eq((await readJson(B0.book.json)).variety, 'egy', 'the choice is written into book.json');
@@ -366,11 +367,13 @@ try {
   await reader.evaluate(() => { sideShow(false); closeChunk(); });
   // the variety changed back to standard and to Egyptian again: the chunk already looked up is asked again
   await hoverChunk(0);
+  await reader.locator('#cloud .ddict .dvariety select').hover();   // the pointer on the menu, as a person's
   await reader.selectOption('#cloud .ddict .dvariety select', '');
   await until(() => reader.evaluate(() => /saved/.test(document.querySelector('#cloud .dvariety').textContent)), 'saved');
   await hoverChunk(1);
   eq(await reader.evaluate(PAIRS).then(p => p.pairs.map(x => x.why)), ['shares هيكتب'],
      'a chunk looked up under Egyptian is asked again when the variety changes (the reader empties its answers)');
+  await reader.locator('#cloud .ddict .dvariety select').hover();   // the pointer on the menu, as a person's
   await reader.selectOption('#cloud .ddict .dvariety select', 'egy');
   await until(() => reader.evaluate(() => /saved/.test(document.querySelector('#cloud .dvariety').textContent)), 'saved');
 
@@ -402,8 +405,20 @@ try {
   const prow = await until(() => player.evaluate(ROW), 'the variety row in the player\'s dictionary block');
   eq(prow.value, '', 'the player\'s row says the standard language at first');
   eq(await player.evaluate(CARDS, ['دلوقتي']), [], 'and دلوقتي is not found');
+  // the pointer goes to the menu, as a person's does: left on the word, a layout shift as the cloud grows puts it over
+  // the word's suffix, which is rightly a new hover (its own card, with no variety row) -- seen in a0.7.3's full run
+  await player.locator('#cloud .ddict .dvariety select').hover();
   await player.selectOption('#cloud .ddict .dvariety select', 'egy');
-  await until(() => player.evaluate(() => /saved/.test(document.querySelector('#cloud .dvariety').textContent)), 'saved');
+  // the cloud redraws when the word under the pointer changes, and its variety row comes a moment after the block:
+  // a read in between finds no row, which is a poll to repeat, not an answer (a0.7.3: once seen in a full run)
+  await until(() => player.evaluate(() => /saved/.test((document.querySelector('#cloud .dvariety') || {}).textContent || '')),
+    'saved', 15000).catch(async e => {
+    console.log('the cloud when "saved" was not seen:', await player.evaluate(() => {
+      const c = document.querySelector('#cloud');
+      return {hidden: c.hidden, rows: c.querySelectorAll('.dvariety').length, text: c.textContent.slice(0, 200)};
+    }));
+    throw e;
+  });
   eq((await readJson(B0.video.json)).variety, 'egy', 'the choice is written into video.json');
   await hoverSeg(B0.video.segs[1]);
   const pnow = await player.evaluate(CARDS, ['دلوقتي']);
@@ -430,6 +445,7 @@ try {
   await player.click('#cloud .ecancel');
   // A DIALECT WHOSE SENTENCES ARE NOT HERE says so plainly: Levantine is offered (Tatoeba has enough), Gulf is not
   const choose = async key => {
+    await player.locator('#cloud .ddict .dvariety select').hover();   // the pointer on the menu, as a person's
     await player.selectOption('#cloud .ddict .dvariety select', key);
     await until(() => player.evaluate(() => /saved/.test(document.querySelector('#cloud .dvariety').textContent)), 'saved ' + key);
   };
@@ -458,6 +474,7 @@ try {
   assert(/^no translated sentences for Gulf Arabic yet/.test(gnote), 'and the sources column says it too: ' + gnote);
   await player.click('#cloud .ecancel');
   await hoverSeg(B0.video.segs[1]);
+  await player.locator('#cloud .ddict .dvariety select').hover();   // the pointer on the menu, as a person's
   await player.selectOption('#cloud .ddict .dvariety select', '');
   await until(() => player.evaluate(() => /saved/.test(document.querySelector('#cloud .dvariety').textContent)), 'saved again');
   assert(!('variety' in (await readJson(B0.video.json))), 'the standard language again takes `variety` out of video.json');
