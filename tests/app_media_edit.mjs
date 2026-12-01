@@ -157,6 +157,9 @@ async function shot(name, caption) {
 }
 // every target of the edit mode's own controls >= 48 px, nothing of them off the screen sideways, no sideways scroll
 async function measure(label) {
+  // a sheet still sliding in is not where it will stay: measure what is at rest (on a slow machine the slide takes longer)
+  await p.waitForFunction(() => !document.getAnimations().some(a => a.playState === 'running' &&
+    a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('.dk-sheet, .dk-scrim, .dk-band')), null, {timeout: 5000}).catch(() => {});
   const m = await p.evaluate(() => {
     const small = [], off = [];
     const sel = '#am-edit, .dk-band button, .dk-pencil, .dk-pickbar button, .am-walk button, .dk-sheet:not(.am-folded) button, ' +
