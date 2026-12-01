@@ -87,9 +87,9 @@ such event.
 **When notifications start to matter** (a0.7.3): a sync can run, and a computer can take a job, before any job was
 ever sent from the device, so the first `parseh:job-sent` comes too late. The page therefore also dispatches
 **`parseh:wants-notifications`** on `window` (`ParsehBridge.wantsNotifications`, `lib/appbridge.js`), a
-`CustomEvent` with `detail: {reason, text}`: `reason` is `pairing` (a computer was just paired, from Settings →
+`CustomEvent` with `detail: {reason, why, text}`: `reason` is `pairing` (a computer was just paired, from Settings →
 Devices on the device or the desktop devices page) or `sync` (the device's first sync with a computer has started,
-`first: true` in its `/__work` record, `lib/syncprogress.js`); `text` is the sentence that says why, for the shell's
+`first: true` in its `/__work` record, `lib/syncprogress.js`); `why` (the name the shell reads) and `text` both carry the sentence that says why, for the shell's
 request: *Parseh shows what it does in the background — a sync with your computer, a file it fetches, work a
 computer does for this device — in a notification with how far it has got, and tells you when a job is done.* The
 event comes only in the app mode and may come more than once (each pairing); the shell asks for
