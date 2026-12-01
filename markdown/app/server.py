@@ -1161,6 +1161,17 @@ def serve_llmrow_js(h):
                  {"Cache-Control": "no-cache"})
 
 
+def serve_roundtrip_js(h):
+    """The round trip with a chatbot (lib/roundtrip.js, a0.7.3): the row loads it beside itself, for its "Send to
+    a chatbot…" -- answered for here as llmrow.js is."""
+    try:
+        data = (LIB / "roundtrip.js").read_bytes()
+    except OSError:
+        return h.send_json({"error": "not found"}, 404)
+    h.send_bytes(data, "text/javascript; charset=utf-8", 200,
+                 {"Cache-Control": "no-cache"})
+
+
 def serve_gear_file(h, name):
     """The gear's two files (lib/pagesettings.js and its sheet): the panel every
     page of Parseh opens for its own settings, a0.5.0 -- and the page zoom
@@ -3134,6 +3145,7 @@ ROUTES = [
     ("GET",    r"^/static/app\.css$",                     serve_app_css),
     ("GET",    r"^/static/app\.js$",                      serve_app_js),
     ("GET",    r"^/lib/llmrow\.js$",                      serve_llmrow_js),
+    ("GET",    r"^/lib/roundtrip\.js$",                   serve_roundtrip_js),
     ("GET",    r"^/lib/(pagesettings\.(?:js|css)|pagezoom\.js)$", serve_gear_file),
     ("GET",    r"^/lib/(pictograms\.(?:js|css))$",         serve_picker_file),
     ("GET",    r"^/lib/appbridge\.js$",                   serve_bridge_file),

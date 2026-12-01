@@ -48,6 +48,9 @@
   </section>
 
   <section data-step data-title="The answer" data-when="way=chatbot|paste" data-next="Make the document" id="s-ans">
+    <!-- a0.7.3 P3.2: the chatbot's .md file chosen, or shared to the app (lib/answers.py) -->
+    <div class="af-row"><button type="button" class="dk-btn dk-primary" id="ans-file">Choose the answer file</button></div>
+    <p class="hint" id="ans-share" hidden>Or, in the chatbot app, share its .md file or its answer to Parseh: it arrives here.</p>
     <div class="dk-bigfield af-bigfield">
       <div class="dk-tools">
         <label for="d-ans" class="dk-label" data-dkit>The chatbot’s answer</label>
@@ -140,7 +143,26 @@
       if (el.id === 's-restoring') restore();
       if (el.id === 's-ready') ready();
       if ((el.id === 's-head' || el.id === 's-name') && !restoring) {}
+    },
+    // a0.7.3 P3.2: on the copy and the answer steps of the chatbot's way, this page waits for its answer
+    waiting: function (cur) {
+      return F.state.way === 'chatbot' && cur && (cur.id === 's-copy' || cur.id === 's-ans') ?
+        {href: location.pathname, what: 'A document · the chatbot’s answer'} : null;
     }});
+  var RT = window.ParsehRoundTrip;
+  $('#ans-share').hidden = !RT.isApp();
+  // a document is one answer: the file chosen or shared takes the box's place, as a paste does
+  function putAnswer(text) {
+    var f = $('#d-ans');
+    f.value = text; f.dispatchEvent(new Event('input', {bubbles: true}));
+    F.save();
+    var steps = $$(':scope > [data-step]', F.st.el), k = steps.indexOf($('#s-ans'));
+    if (F.st.index() < k) { F.st.refresh(); F.st.go(k); }
+  }
+  $('#ans-file').addEventListener('click', function () {
+    RT.chooseFile('.md,.txt,text/markdown,text/plain').then(function (f) { if (f) putAnswer(f.text); });
+  });
+  F.ready.then(function () { RT.waiting(F.key, putAnswer); });
   var answerStep = $('#s-ans'), nameStep = $('#s-name'), headStep = $('#s-head');
   AF.tiles($('#ways'), 'way', F, function (v) {
     if (v === 'write') return writeSheet();
@@ -243,7 +265,7 @@
       if (r.status !== 200 || !r.body.prompt) { $('#copy').innerHTML = ''; AF.refuse($('#s-copy'), r.body.error || r.body.prompt_error || 'The prompt could not be made.'); return; }
       AF.refuse($('#s-copy'), '');
       prompt = r.body.prompt + '\n\n' + $('#d-q').value.trim();
-      AF.copyParts($('#copy'), prompt, 'parseh-prompt.txt');
+      AF.copyParts($('#copy'), prompt, null, {F: F, slot: 'promptOut', title: $('#d-q').value.trim().slice(0, 40) || 'a document'});
       F.title(($('#d-q').value.trim() || 'a document').slice(0, 60));
       F.st.refresh();
     });

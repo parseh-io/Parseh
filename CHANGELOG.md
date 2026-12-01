@@ -4,6 +4,10 @@
 - Find on every shelf: a search as you type, three orders, a channel list, and channels that fold
 - Change a video’s language afterwards, on the computer and on a device; sync moves it
 - Adding a video asks when the transcript looks like another language than the one chosen
+- Send a prompt to a chatbot as a file, and bring its answer back from a file or shared to the app
+- Prompt parts cut between captions to fit the chatbot chosen, on the device and the computer
+- Answers in batches, pasted one by one, with what is covered and what is missing said
+- A video added with its missing captions left to gloss, and a draft that keeps the prompt and the answer
 
 ### Fixed
 - The hub’s count pills are as tall as their text

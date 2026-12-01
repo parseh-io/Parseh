@@ -5710,7 +5710,9 @@ function initPrompt() {
   // THE PROMPT MENU is the row's: it lists the prompts of the person's own for this language, and what it chooses
   // is asked of the server as `prompt=<id>` (query).  The options are the choices' own, drawn under the question
   const row = window.ParsehLLMRow ? ParsehLLMRow.mount($("#llm-row"), {
-    surface: "studio-doc", cls: "btn primary big", ids: {copy: "btn-copy-all"},
+    surface: "studio-doc", cls: "btn primary big", ids: {copy: "btn-copy-all", send: "btn-send-prompt"},
+    // the prompt as a file, with your question after it (a0.7.3; lib/roundtrip.js): the chatbot already writes a .md
+    send: {name: () => window.ParsehRoundTrip ? ParsehRoundTrip.fileName(($("#question").value || "a document").slice(0, 40)) : "parseh-prompt.md"},
     title: "Put the prompt on the clipboard, with your question after it when you have written one",
     remind: "paste it into your chatbot, then bring its answer back with Upload .md or Paste LLM answer.",
     box: () => ta,

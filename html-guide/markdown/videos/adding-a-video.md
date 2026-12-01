@@ -423,8 +423,66 @@ and how long the prompt is. **The prompt, as copied** shows it, with
 **copy again**. If the video is already in the player it says so: adding it
 again will replace it.
 
-Paste the prompt to any LLM. A long video may not fit one answer: the prompt
-tells the model to stop at a caption and go on in the next message.
+### Sending it to a chatbot {#sending-it}
+
+**The answer comes back** is chosen beside the button, and said at the end
+of the prompt:
+
+- **as one file** (the default): the chatbot is asked to put its whole
+  answer into one file to download, `parseh-answer.json`. A chatbot that
+  cannot make files answers in ```` ```json ```` blocks instead, over as many
+  messages as it needs — the page reads both;
+- **in batches of 40, pasted one by one**: the chatbot answers 40 captions
+  a message and waits for you to write *next*. The page knows every batch
+  (below).
+
+Then send the prompt, **as a file first**:
+
+- **send to a chatbot…** hands the prompt over as one file,
+  `parseh-prompt-<title>.md`, with the line *Follow the instructions in the
+  attached file*: the system's share sheet where the browser has one, else
+  the button reads **download the prompt file** and saves it, to attach in
+  the chatbot. Nothing goes through the clipboard, so nothing can be cut on
+  the way;
+- **copy the prompt** puts the whole of it on the clipboard, as before;
+- **or copy it in parts** cuts it into parts that fit the chatbot you name —
+  *ChatGPT*, *Claude*, *Gemini*, *a chatbot in a browser*, or *other* with
+  the number of characters it takes (remembered on this computer). A part
+  is cut **between captions, never inside one**: the captions' fence is
+  closed at the end of a part and opened again in the next, each part says
+  which captions it holds, and each ends with *[End of part 2 of 5]*, which
+  the prompt asks the chatbot to look for. Paste them in order; the chatbot
+  answers only after the last.
+
+The parts' sizes are cautious guesses, not measured limits: if a chatbot
+says a part was cut, choose a smaller size, or send the file.
+
+### In the Parseh app {#in-the-app}
+
+On a phone or a tablet, *Add a video* has the same steps, one a screen, and
+the round trip needs no clipboard at all:
+
+1. On **The prompt**, choose how the answer comes back (**As one file** or
+   **In small batches**) and tap **Send to a chatbot…**: Android's share
+   sheet opens with the prompt as a file; pick the ChatGPT, Claude or Gemini
+   app and send it with the line already written.
+2. In the chatbot app, when it has answered, **share its file to Parseh**
+   (or share its message, for a chatbot that answered in blocks). Parseh
+   opens on the add you left, the answer already in its box and checked.
+   With several adds or stretches waiting, a short page asks which one it is
+   for. A downloaded file is taken with **Choose the answer file**.
+3. **Check and add**. An answer that misses captions asks: **Add it with 12
+   left to gloss**, or **Ask for the missing ones** — the box keeps what
+   came, and the next answer is added to it.
+
+**Or copy it in parts** and **Paste** work as on a computer; Paste **adds**
+to the answer, it never replaces it (**Empty** clears the box, after asking).
+The app may be stopped by Android while you are in the chatbot: the page
+comes back on the same step with the same prompt — it is made again only when
+the transcript, the languages or the details changed, and then it says so —
+the parts already copied still ticked, and every answer received in its box.
+A copy that did not reach the clipboard whole is never ticked: the page says
+how much arrived.
 
 A box left empty is answered on the page itself, before anything is asked
 of the server: *paste the URL* (for a film, *name the film on this
@@ -441,6 +499,20 @@ What **Prepare** refuses, in its own words:
 | *'xx' is not a language this toolbox teaches* | a code nobody can use (only reachable by hand) |
 
 ## With an LLM: the answer {#the-answer}
+
+**Choose the answer file** takes the chatbot's `parseh-answer.json` (or a
+`.txt` or `.md` it wrote), and a file **dropped on the box** does the same.
+What is chosen or dropped is **added** under what the box holds, as a block
+of its own; so is a reply pasted under another. As the box fills, the page
+says how much of the video it covers — *268 of 300 captions answered* —
+names the captions still missing by number, and says when a block **arrived
+cut** (a ```` ```json ```` block that is not closed, or does not parse, with
+the last caption it holds). **copy "send the missing ones"** puts the exact
+message for the chatbot on the clipboard.
+
+With **batches**, the page also says where you are — *Batch 3 of 8 received
+— captions [80]–[119]* — and **copy "next"** gives the message that asks
+for the next batch by its captions. Paste each reply under the one before.
 
 Paste the model's whole reply into the answer box — or several replies, one
 under the other. The page reads the ```` ```json ```` blocks in it and
@@ -481,6 +553,12 @@ and links **Open the video →**. **What the pipeline said** holds the two
 tools' own output, and a line of **notes** lists anything worth a second
 look (a plain caption the model annotated anyway, which is ignored; a
 correction taken from a later block; the checker's warnings).
+
+**An answer that misses captions** and has nothing else wrong is not thrown
+away: it stays in the box (the page keeps it), the missing ones are named,
+and **add it with 12 captions left to gloss in the player** adds the video
+now, those captions cut into blank phrases to gloss later. Or ask the
+chatbot for them and add its answer to the box.
 
 **When it is refused** nothing is written, the reason is said at the top,
 and **To fix, then paste again:** lists every caption that needs it:

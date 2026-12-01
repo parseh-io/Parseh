@@ -32,6 +32,14 @@ The page says it in one line under the prompt:
 5. Back in the library, **Upload .md / .zip**, or **Paste LLM answer**.
 6. Read it typeset, tag it, build the verified PDF.
 
+**send to a chatbot…**, before **copy the prompt**, hands the prompt and
+your question over as one file, `parseh-prompt-<question>.md`, through the
+system's share sheet — or saves it, **download the prompt file**, where the
+browser has none — to attach in the chatbot with *Follow the instructions in
+the attached file*. In the Parseh app, *Have a chatbot write it* does the
+same, and its answer step has **Choose the answer file**; a `.md` the chatbot
+app shares to Parseh lands there.
+
 A model that cannot make a file answers in the chat instead: see
 [a file, or one fenced block](#a-file-or-one-fenced-block), and
 [Bringing documents in and out](documents-in-and-out.md).

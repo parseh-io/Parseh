@@ -1125,11 +1125,17 @@ choice is a large tile (72 px and more) with a line under its name saying what f
 door's POST, like the film door's send today. *Open a file in place* (`markdown/app/openfile.py`) is not offered in
 the app mode: on a device it would browse the app's own sandbox. Files go back out through `save` and `share`.
 
-**Copy and paste.** The way a device makes things is: copy a prompt, go to the chatbot app, come back and paste.
-So every field that takes a paste has a *Paste* button beside it (the clipboard read; when the WebView refuses,
-the button says "hold the field and choose Paste" and the field still takes a long-press paste). Every prompt is a
-large *Copy* button, one per part when the prompt comes in parts, each ticked once copied. The prompt page also
-has *Share to an app…* (`ParsehBridge.share` with the text), which opens the chatbot app straight away.
+**The round trip with a chatbot (a0.7.3; `docs/chatbot-round-trip.md`, `lib/roundtrip.js`).** A prompt goes as a
+**file** first: *Send to a chatbot…* hands `parseh-prompt-<title>.md` to Android's share sheet
+(`ParsehApp.shareFile`, else `ParsehApp.share` through the bridge, else the Web Share API, else a download) with
+"Follow the instructions in the attached file", and the prompt's closing section asks for the answer as a file
+(`parseh-answer.json`) or, chosen on the page, in batches of 40 captions. The answer comes back by *Choose the
+answer file*, or shared to Parseh from the chatbot app (`POST /__answers/incoming`, given to the page whose draft
+says it waits). Under *Or copy it in parts*, one *Copy* button per part, cut between captions to fit the chatbot
+chosen (remembered on the device), each ticked **only when the copy worked** (`ParsehApp.copyText`, read back with
+`ParsehApp.pasteText` and compared). Every field that takes a paste has a *Paste* button (the clipboard read; when
+the WebView refuses, the button says "hold the field and choose Paste"); on a chatbot's answer *Paste* **adds** to
+the box. The prompt made, the parts copied, the file sent and every answer received are in the flow's draft.
 
 **Long work.** Copying a file in, unpacking, making a book's reader, checking a chatbot's answer: each is drawn by
 `Devkit.progress` from the server's own state, the request's entry in `/__activity` (`lib/activity.py`: bytes
@@ -1236,10 +1242,12 @@ attached with a warning; the prototype warns.
 on this machine; an LLM or nobody), then: the video (an address, or a path, or a file sent through `/api/film`,
 which writes it into `.incoming/` and hands back a path), the languages and optional details, the transcript
 (pasted from YouTube's panel, an `.srt` or `.vtt`, or speech to text; *Edit the transcript…*; a tool that drops a
-repeated stray line), then either the prompt (`/youtube/api/prepare`, a word list, the prompt menu, copied by
-`/lib/llmrow.js`, in parts when long) and the answer (`/youtube/api/add`, checked, *replace* to put the old one in
-the bin), or *Start it empty* (`/youtube/api/empty`, cut into chunks by a chosen way). The form is kept in
-`localStorage`.
+repeated stray line), then either the prompt (`/youtube/api/prepare`, a word list, the prompt menu, how the answer
+comes back -- one file or batches; sent as a file or copied whole by `/lib/llmrow.js`, or copied in parts cut to the
+chatbot chosen, a0.7.3) and the answer (*Choose the answer file* or a dropped file added to the box, what it covers
+said by `/youtube/api/coverage`, `/youtube/api/add` checked, *replace* to put the old one in the bin, *add it with N
+left to gloss* when only captions are missing), or *Start it empty* (`/youtube/api/empty`, cut into chunks by a
+chosen way). The form is kept in `localStorage`.
 
 **What goes.** A path typed, hard links, ffprobe's look, a playable copy, the waveform, speech to text on the
 device, the tab recording, the transcript's review, editing its lines and times, *Continue pending

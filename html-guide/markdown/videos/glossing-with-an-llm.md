@@ -70,6 +70,17 @@ fill from the answer**.
 
 ## Copying the prompt
 
+**send to a chatbot…** comes first: it hands the prompt over as a file
+(`parseh-prompt-<title>.md`) through the system's share sheet, or saves it
+where the browser has none (**download the prompt file**), and the file asks
+the chatbot to answer with a file too, `parseh-answer.json`. **choose the
+answer file** beside **fill from the answer** takes that file, and a file
+dropped on the answer box does the same; either is added under what the box
+holds. In the Parseh app the sheet has **Send to a chatbot…** and **Choose
+the answer file** too, and an answer shared to Parseh from the chatbot app
+lands in the sheet of the stretch that asked for it
+([the round trip](adding-a-video.md#in-the-app)).
+
 **copy the prompt** puts the prompt on the clipboard, and the panel says
 what it holds: the captions and their times, how many phrases, how many of
 them are to gloss and how many glossed ones go as context. A run with

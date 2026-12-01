@@ -6607,8 +6607,11 @@
         .then(function (r) { return r.json(); })
         .then(function (j) { if (!j.ok) throw new Error(j.error || 'the edit was refused'); });
     },
-    ids: {copy: 'rgcopy', size: 'rgsize', say: 'rgcopysay', hand: 'rgprompt', handRow: 'rgpromptrow'},
-    remind: 'paste it into the LLM, then paste its answer into the box below.',
+    ids: {copy: 'rgcopy', size: 'rgsize', say: 'rgcopysay', hand: 'rgprompt', handRow: 'rgpromptrow', send: 'rgsend'},
+    // the prompt as a file, asking for the answer as one (a0.7.3; lib/roundtrip.js, docs/chatbot-round-trip.md)
+    send: {name: function () { return window.ParsehRoundTrip ? ParsehRoundTrip.fileName((CFG.title || CFG.id) + ' stretch') : 'parseh-prompt.md'; },
+           way: {back: 'file', unit: 'caption'}},
+    remind: 'send it to the LLM (or copy it), then bring its answer back below: its file, or what it wrote.',
     getText: rgText, onCopied: rgCopied,
     // a press: what was said of the last one is not about this one, and a
     // confirmation to replace glosses was about what was counted
@@ -7004,6 +7007,26 @@
     b.addEventListener('change', function () { if (rgArmed) rgDisarm(); rgForget(); });
   });
   RG.ans.addEventListener('input', function () { if (rgArmed) rgDisarm(); });
+  // THE ANSWER FROM A FILE (a0.7.3): chosen, or dropped on the box; either is added under what is there
+  (function () {
+    if (!RG.ans || !RG.fill || !RG.fill.parentNode) return;
+    var b = document.createElement('button');
+    b.type = 'button'; b.id = 'rgfile'; b.textContent = 'choose the answer file';
+    b.title = 'the chatbot\'s parseh-answer.json (or .txt, .md): added under what is in the box';
+    RG.fill.parentNode.insertBefore(b, RG.fill);
+    function add(text) {
+      var R = window.ParsehRoundTrip;
+      RG.ans.value = R ? R.addTo(RG.ans.value, text) : text;
+      RG.ans.dispatchEvent(new Event('input', {bubbles: true}));
+      var cut = R && R.looksCut(text);
+      if (cut) rgSay(RG.sum, cut, true);
+    }
+    b.addEventListener('click', function () {
+      if (window.ParsehRoundTrip) ParsehRoundTrip.chooseFile().then(function (f) { if (f) add(f.text); });
+    });
+    function wire() { if (window.ParsehRoundTrip) ParsehRoundTrip.drop(RG.ans, add); }
+    wire(); window.addEventListener('load', wire);
+  })();
   // Esc closes the panel and ends the picking -- not while a sheet is over
   // the page, nor while the ✎ form is open, which each close first on their
   // own Esc; the ✎ form gives way when the key was pressed in the panel

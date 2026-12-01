@@ -757,6 +757,7 @@ def page_of(kind, title):
 <link rel="stylesheet" href="/lib/mobile.css">
 <link rel="stylesheet" href="/lib/addflow.css">
 <script src="/lib/parseh.js"></script>
+<script src="/lib/roundtrip.js"></script>
 <script src="/lib/addflow.js"></script>
 </head><body class="m-page af-page" data-mobile-page data-add="%(kind)s">
 <script>AddFlow.bar(%(jtitle)s)</script>

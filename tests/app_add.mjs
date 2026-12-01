@@ -307,27 +307,38 @@ await next();
 check('video: the glosses', await waitStep('s-gl'));
 await tap('#gl .af-way[data-v=chatbot]');
 check('video: the prompt, prepared as the step opens', await waitStep('s-prompt') &&
-      !!(await waitFor(() => document.querySelector('#prompt-copy .af-copy'), null, 40000, 'the copy button').catch(() => null)));
+      !!(await waitFor(() => document.querySelector('#prompt-copy .af-send'), null, 40000, 'the send button').catch(() => null)));
 await phoneStep('video-05-prompt', 'Add a video: the prompt');
 await forms('video-05-prompt', 'Add a video: the prompt');
+// a0.7.3 P3: the file first ("Send to a chatbot…"), the parts under "Or copy it in parts"
+const calls0 = dev.calls.length;
+await tap('#prompt-copy .af-send');
+await sleep(600);
+check('video: "Send to a chatbot…" hands the prompt to the bridge as a file', dev.calls.slice(calls0).some(c => c.method === 'share' && /parseh-prompt-.*\.md/.test(c.args)), JSON.stringify(dev.calls.slice(calls0)));
+await p.evaluate(() => { document.querySelector('#prompt-copy .af-partsway').open = true; });
+await sleep(200);
 await tap('#prompt-copy .af-copy');
 check('video: Copy ticks itself', await p.$eval('#prompt-copy .af-copy', b => b.classList.contains('af-copied')));
-const calls0 = dev.calls.length;
-await tap('#prompt-copy .af-share');
-await sleep(600);
-check('video: "Share to an app…" hands the prompt to the bridge', dev.calls.slice(calls0).some(c => c.method === 'share'), JSON.stringify(dev.calls.slice(calls0)));
 await next();
 check('video: the answer', await waitStep('s-ans'));
 await pasteInto('#paste-ans', await Deno.readTextFile(FX['answer-bad.txt']));
 check('video: Paste puts the clipboard in the field', (await p.inputValue('#v-ans')).includes('captions'));
 check('video: Next says "Check and add"', (await p.textContent('#flow [data-dk=next]')).trim() === 'Check and add');
 await next();
-check('video: a refused answer back in its step, with what was wrong', await waitStep('s-ans', 60000) &&
-      !!(await waitFor(() => { const e = document.querySelector('#s-ans .af-error'); return e && !e.hidden && e.querySelector('li'); }, null, 30000, 'the refusal').catch(() => null)));
-check('video: "Copy what was wrong" offered', !!(await rect('#s-ans .af-copywrong')));
-await phoneStep('video-06-refused', 'Add a video: an answer the check refused');
-await tap('#s-ans .af-copywrong');
-check('video: what was wrong copied, ready for the chatbot', /could not use your answer/.test(await p.evaluate(() => navigator.clipboard.readText())));
+// a0.7.3 P3.5: an answer that misses captions and nothing else is kept, and the person is asked
+const asked = await waitFor(() => { const d = document.querySelector('[role=alertdialog], .dk-dialog'); return d && /not in the answer/.test(d.textContent) ? d.textContent : ''; }, null, 60000, 'the question').catch(() => '');
+check('video: captions missing: asked to add it with them left, or to ask for them', /Ask for the missing ones/.test(asked), asked);
+await p.evaluate(() => { const d = document.querySelector('[role=alertdialog], .dk-dialog'); [...d.querySelectorAll('button')].find(b => /Ask for the missing/.test(b.textContent)).click(); });
+check('video: the answer kept, back in its step, with the message for the chatbot', await waitStep('s-ans', 60000) &&
+      !!(await waitFor(() => { const e = document.querySelector('#s-ans .af-error'); return e && !e.hidden && /missing/.test(e.textContent); }, null, 30000, 'the refusal').catch(() => null)) &&
+      (await p.inputValue('#v-ans')).includes('captions'));
+await waitFor(() => document.querySelector('#copy-missing'), null, 30000, 'copy the missing ones').catch(() => null);
+await phoneStep('video-06-refused', 'Add a video: an answer that misses captions');
+await sleep(1500);                              // the coverage drawn again after the step came back
+await tap('#copy-missing');
+const missingCopied = await waitFor(async () => { const t = await navigator.clipboard.readText(); return /Some captions are missing/.test(t) ? t : ''; }, null, 5000, 'the message copied').catch(async () =>
+  'clipboard: ' + await p.evaluate(() => navigator.clipboard.readText()) + ' | ' + await p.evaluate(() => (document.querySelector('#ans-cover') || {}).innerText));
+check('video: "Copy send the missing ones" copied, ready for the chatbot', /^Some captions are missing/.test(missingCopied), missingCopied);
 await typeIn('#v-ans', await Deno.readTextFile(FX['answer-good.txt']));
 await next();
 let vdone = await waitStep('s-ready', 90000);
@@ -475,10 +486,12 @@ await next();
 await waitStep('s-q');
 await typeIn('#d-q', 'How to buy a train ticket');
 await next();
-check('prompt: Copy and Share to an app…', await waitStep('s-copy') && !!(await waitFor(() => document.querySelector('#copy .af-copy'), null, 20000, 'copy').catch(() => null)) && !!(await rect('#copy .af-share')));
+check('prompt: Send to a chatbot… first, Copy under it', await waitStep('s-copy') && !!(await waitFor(() => document.querySelector('#copy .af-copy'), null, 20000, 'copy').catch(() => null)) && !!(await rect('#copy .af-send')));
 check('prompt: Next says "I have its answer"', (await p.textContent('#flow [data-dk=next]')).trim() === 'I have its answer');
 await phoneStep('doc-10-prompt-copy', 'The prompt page: copy');
 await forms('doc-10-prompt-copy', 'The prompt page: copy');
+await p.evaluate(() => { document.querySelector('#copy .af-partsway').open = true; });
+await sleep(200);
 await tap('#copy li:last-child .af-copy');
 check('prompt: the question is in what is copied (its last part)', /How to buy a train ticket/.test(await p.evaluate(() => navigator.clipboard.readText())));
 await tap('.af-more'); await sleep(300);
