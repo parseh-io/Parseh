@@ -6493,6 +6493,14 @@
 
   $('#vidinfo').onclick = openVidMeta;
   $('#vmcancel').onclick = closeVidMeta;
+  /* THE VIDEO'S LANGUAGE (a0.7.3, lib/vidlang.js): moved to another language's videos -- what will happen said
+     first, then confirmed; the page opens again at the same address, its id */
+  function changeLanguage() {
+    if (!window.ParsehVidLang) { capSay('the language sheet (lib/vidlang.js) did not load: reload the page', true); return; }
+    if (vmOpen) closeVidMeta();
+    ParsehVidLang.change({video: CFG.id});
+  }
+  if ($('#vmlangchange')) $('#vmlangchange').onclick = changeLanguage;
   VM.back.addEventListener('click', closeVidMeta);
   document.addEventListener('keydown', function (e) {
     if (!vmOpen) return;
@@ -7898,11 +7906,19 @@
       help: 'Every word of the vocabulary lines of this video, once, with its meaning (V).',
       when: function () { return !!vocabPanel; },
       onClick: function () { if (vocabPanel) ParsehVocab.openAfter(vocabPanel, function () { if (gear) gear.close(); }); }});
+    // THE VIDEO ITSELF (a0.7.3): its language, on a device as on the computer -- a phone has no info sheet, so the
+    // gear is its door; a group of its own, since the app shows no Interface group
+    var thisVideo = {id: 'thisvideo', title: 'This video', caption: 'Changed for this video, on every device it syncs with.',
+      summary: function () { return L.name || L.code; },
+      rows: [{id: 'language', kind: 'action', label: 'Language: ' + (L.name || L.code) + ' — change…',
+        help: 'Move this video to another language’s videos, if it was filed under the wrong one.',
+        when: function () { return !!window.ParsehVidLang; },
+        onClick: function () { if (gear) gear.close(); changeLanguage(); }}]};
 
     var header = document.querySelector('header');
     try {
       gear = Gear.mount({page: 'video', host: {browser: header, mobile: header},
-                         groups: [watching, looking, playback, text, Gear.std.zoom(), Gear.std.colours(), iface]});
+                         groups: [watching, looking, playback, text, Gear.std.zoom(), Gear.std.colours(), thisVideo, iface]});
     } catch (e) {
       try { console.error('[gear]', e); } catch (x) {}
       document.documentElement.classList.remove('pg-player');

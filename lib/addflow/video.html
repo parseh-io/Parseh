@@ -53,7 +53,7 @@
   <section data-step data-title="Languages" data-when="src!=zip" id="s-lang">
     <h2>Its languages</h2>
     <div class="af-two">
-      <label class="af-field"><span>What the video teaches</span><select id="v-lang" data-keep data-default="en"></select></label>
+      <label class="af-field"><span>What the video teaches</span><select id="v-lang" data-keep data-default-from="video"></select></label>
       <label class="af-field"><span>The glosses are written in</span><select id="v-gloss" data-keep data-default="en"></select></label>
     </div>
     <div class="af-row"><button type="button" class="dk-btn" id="details">Title, level, blurb… (optional)</button></div>
@@ -134,6 +134,7 @@
 </div>
 </main>
 <script src="/youtube/lib/subtitletracks.js"></script>
+<script src="/lib/vidlang.js"></script>
 <script>
 (function () {
   var AF = AddFlow, $ = AF.$, K = Devkit;
@@ -153,6 +154,7 @@
         case 's-tr': return F.data.job ? 'The transcript is being made on ' + (F.data.job.who || 'the computer') :
                              $('#v-tr').value.trim() ? true : ($('#job-place').hidden || $('#job').classList.contains('af-off') ?
                              'Paste the transcript, or choose a .srt or .vtt' : 'Have the computer make it, or paste the transcript');
+        case 's-lang': return $('#v-lang').value ? true : 'Choose the language the video teaches';
         case 's-gl': return F.state.gl ? true : 'Choose who glosses it';
         case 's-prompt': return prepared ? true : 'The prompt is being made';
         case 's-ans': return $('#v-ans').value.trim() ? true : 'Paste the chatbot’s answer';
@@ -300,6 +302,15 @@
   }) : function () {};
   $('#v-url').addEventListener('input', resetTracks);
   $('#v-lang').addEventListener('change', resetTracks);
+  $('#v-lang').addEventListener('change', function () { prepared = null; });   // a prompt is made for one language
+  // a language kept from before that cannot be put back (a0.7.3): said beside the select, so the flow goes to it
+  // (after the restore has put the step back, which it may be doing now)
+  $('#v-lang').addEventListener('af-lost', function () {
+    setTimeout(function () {
+      var steps = F.st.el.querySelectorAll(':scope > [data-step]'), k = Array.prototype.indexOf.call(steps, $('#s-lang'));
+      if (k >= 0 && F.st.index() > k && !steps[F.st.index()].hasAttribute('data-outcome')) F.st.go(k);
+    }, 0);
+  });
   $('#job').addEventListener('click', function () {
     // greyed: it says why, and opens no sheet that would then refuse (E1)
     if (this.getAttribute('aria-disabled') === 'true') { K.say(this.dataset.why); return; }
@@ -450,11 +461,31 @@
   }
   function body(extra) {
     var b = Object.assign(source(), {lang: $('#v-lang').value, gloss: $('#v-gloss').value, transcript: $('#v-tr').value});
+    if (langSure()) b.lang_sure = true;                       // the person said "it is <this language>" (a0.7.3)
     var ov = {};
     ['title', 'level', 'blurb'].forEach(function (k) { if ($('#v-' + k).value) ov[k] = $('#v-' + k).value; });
     if (Object.keys(ov).length) b.overrides = ov;
     if (F.data.jobWords) b.wordtimes = F.data.jobWords;      // 4B: the word times the job brought back
     return Object.assign(b, ov.title ? {title: ov.title} : {}, extra || {});
+  }
+  /* THE TEXT LOOKS LIKE ANOTHER LANGUAGE (a0.7.3, P2.3): the server stops the add (409, language_check) and the
+     person says which it is (lib/vidlang.js): the one it looks like -- the language select follows, kept in the
+     draft -- or the one chosen, kept as "sure" for this transcript and this language, so it is not asked again */
+  function langSure() {
+    var s = F.data.langSure;
+    return !!s && s.lang === $('#v-lang').value && s.len === $('#v-tr').value.length;
+  }
+  function doubt(r, again) {
+    if (!(r.status === 409 && r.body && r.body.language_check) || !window.ParsehVidLang) return false;
+    var c = r.body.language_check;
+    ParsehVidLang.ask(c).then(function (code) {
+      if (!code) { again(null); return; }
+      if (code === c.chosen) F.data.langSure = {lang: c.chosen, len: $('#v-tr').value.length};
+      else { AF.put($('#v-lang'), code); F.data.langSure = null; }
+      F.save();
+      again(code);
+    });
+    return true;
   }
   function prepare() {
     var wait = $('#prompt-wait');
@@ -463,6 +494,11 @@
     var go = function () {
       wait.hidden = false; wait.textContent = 'Making the prompt…';
       AF.json('/youtube/api/prepare', body()).then(function (r) {
+        if (doubt(r, function (code) {
+          if (code) { go(); return; }
+          wait.hidden = true;
+          back('s-lang', r.body.error + ' Choose its language here, then go on.');
+        })) return;
         if (r.status !== 200 || !r.body.ok) { wait.hidden = true; AF.refuse($('#s-prompt'), r.body.error || 'The prompt could not be made.'); return; }
         AF.refuse($('#s-prompt'), '');
         prepared = r.body; F.data.vid = r.body.id; F.save();
@@ -520,14 +556,21 @@
     line.textContent = F.state.src === 'file' && !F.data.film ? 'Waiting for the film to be copied in…' : 'Reading, checking and writing…';
     filmReady().catch(function (e) { return F.state.src === 'file' ? Promise.reject(e) : null; }).then(function () {
       var door, b;
-      if (F.state.gl === 'chatbot') { door = '/youtube/api/add'; b = body({answer: $('#v-ans').value}); }
-      else if (F.state.src === 'file') { door = '/youtube/api/local'; b = body(); }
-      else { door = '/youtube/api/empty'; b = body(); }
+      var made = function () {
+        if (F.state.gl === 'chatbot') { door = '/youtube/api/add'; b = body({answer: $('#v-ans').value}); }
+        else if (F.state.src === 'file') { door = '/youtube/api/local'; b = body(); }
+        else { door = '/youtube/api/empty'; b = body(); }
+      };
+      made();
       if (!F.data.vid && F.state.src === 'youtube') F.data.vid = vid($('#v-url').value);
       F.data.sent = true; F.save();
       line.textContent = 'Reading, checking and writing…';
       var send = function (extra) {
         return AF.json(door, Object.assign({}, b, extra || {})).then(function (r) {
+          if (doubt(r, function (code) {
+            if (code) { made(); send(extra); return; }
+            back('s-lang', r.body.error + ' Choose its language here, then go on.');
+          })) return;
           if (r.status === 409 && r.body.exists) {
             return K.dialog({title: 'This video is already on your shelf', text: 'Replace it (the old one goes to the bin), or do not add it?',
                              ok: 'Replace it', cancel: "Don't add it"}).then(function (yes) {

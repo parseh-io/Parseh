@@ -1255,7 +1255,12 @@ transcription*.
    plays here (the WebView tries it: no ffprobe, no playable copy). **Copying in starts at once and runs while the
    person goes on** (question 6).
 3. **Languages.** What the video teaches (and the variety, where the language has them) and the gloss language,
-   remembered. *Title, level, blurb… (optional)* opens a sheet.
+   remembered. *Title, level, blurb… (optional)* opens a sheet. (a0.7.3) What it teaches starts on the person's
+   language preference, else the language of the video added last (`/__add/languages` `last_video`), never on a
+   hard-coded English; a choice restored from the draft before the languages arrive is kept pending on the select
+   and applied when they do (`AF.put` / `AF.settle`), and one that cannot be applied is said beside it. Before
+   anything is filed, a transcript mostly in another script than the chosen language's stops the add (409,
+   `language_check`) with the two choices (`lib/vidlang.js`), the answer kept in the draft.
 4. **The transcript.** A large field, *Paste*, *Choose a .srt or .vtt*, and *More…* (a sheet: the stray-line tool,
    and which caption track to take for a variety). Under it, **the place left for 4B**: a tile *Have <partner>
    make it*, drawn only with a computer paired, which sends the job and leaves the flow waiting at this step.

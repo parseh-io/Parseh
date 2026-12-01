@@ -91,6 +91,7 @@ CREATE INDEX IF NOT EXISTS changes_unit ON changes(unit);
 CREATE TABLE IF NOT EXISTS filehash (
   path TEXT PRIMARY KEY, size INTEGER, mtime INTEGER, sha TEXT);
 CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);
+CREATE TABLE IF NOT EXISTS moves (unit TEXT PRIMARY KEY, moved_to TEXT NOT NULL, at REAL NOT NULL);
 """
 
 
@@ -221,6 +222,8 @@ def _write(conn, uid, kind, place, op, hsh, files, vv, deleted, install, added=N
                        (uid, op, hsh, json.dumps(added, ensure_ascii=False, sort_keys=True)
                         if added is not None else None, install, json.dumps(vv, sort_keys=True), at))
     seq = cur.lastrowid
+    if not deleted:                     # a unit alive again at its old place was not moved away
+        conn.execute("DELETE FROM moves WHERE unit=?", (uid,))
     conn.execute("INSERT OR REPLACE INTO units (%s) VALUES (?,?,?,?,?,?,?,?,?,?)" % _COLS,
                  (uid, kind, place, hsh, json.dumps(files, sort_keys=True) if files is not None else None,
                   json.dumps(vv, sort_keys=True), 1 if deleted else 0, at, seq,
@@ -488,11 +491,22 @@ def scan():
 
 
 # ------------------------------------------------------------------ what the other lanes read and say
+def _with_move(conn, row):
+    """A tombstone left by a MOVE says where the unit went (a0.7.3: a video's language changed)."""
+    if row is not None and row["deleted"]:
+        r = conn.execute("SELECT moved_to FROM moves WHERE unit=?", (row["unit"],)).fetchone()
+        if r:
+            row["moved_to"] = r[0]
+    return row
+
+
 def get(uid):
     """The log's row of a unit -> {"unit", "kind", "rule", "place", "hash",
-    "files", "vv", "deleted", "at", "seq"} or None."""
+    "files", "vv", "deleted", "at", "seq"} or None; a tombstone a move left
+    also says "moved_to" (the unit's id now)."""
     with _LOCK:
-        return _row(_db(), uid)
+        conn = _db()
+        return _with_move(conn, _row(conn, uid))
 
 
 def rows(prefix="", deleted=None):
@@ -505,7 +519,14 @@ def rows(prefix="", deleted=None):
         if deleted is not None:
             q += " AND deleted=?"
             args.append(1 if deleted else 0)
-        return [_as_dict(r) for r in conn.execute(q + " ORDER BY unit", args)]
+        out = [_as_dict(r) for r in conn.execute(q + " ORDER BY unit", args)]
+        if deleted is False:
+            return out
+        moves = dict(conn.execute("SELECT unit, moved_to FROM moves").fetchall())
+        for r in out:
+            if r["deleted"] and r["unit"] in moves:
+                r["moved_to"] = moves[r["unit"]]
+        return out
 
 
 def changes_since(seq=0, limit=1000):
@@ -524,7 +545,7 @@ def last_seq():
         return r[0] or 0
 
 
-def adopt(uid, hsh, vv, files=None, deleted=False, by=None, place=None):
+def adopt(uid, hsh, vv, files=None, deleted=False, by=None, place=None, moved_to=None):
     """A partner's version has just been written here (or its deletion carried
     out), by the exchange, inside synclock.sync_write(uid): the row takes its
     hash and the MERGED vector, with no count of this install's -- it is not a
@@ -545,9 +566,12 @@ def adopt(uid, hsh, vv, files=None, deleted=False, by=None, place=None):
                 key = syncunits.locate(uid).key
             except KeyError:
                 key = None
-        return _write(conn, uid, kind, place or (row or {}).get("place"), "adopt",
-                      None if deleted else hsh, None if deleted else files, merged, deleted,
-                      by or "?", key=key)
+        out = _write(conn, uid, kind, place or (row or {}).get("place"), "adopt",
+                     None if deleted else hsh, None if deleted else files, merged, deleted,
+                     by or "?", key=key)
+        if deleted and moved_to:          # a partner's move: said on to the next partner too
+            conn.execute("INSERT OR REPLACE INTO moves VALUES (?,?,?)", (uid, moved_to, time.time()))
+        return out
 
 
 def chosen(uid, other_vv):
@@ -568,7 +592,10 @@ def forget(uid):
     """Drop a tombstone once its deletion was answered and every partner has
     it -> True when there was one.  A live unit is never forgotten."""
     with _LOCK:
-        cur = _db().execute("DELETE FROM units WHERE unit=? AND deleted=1", (uid,))
+        conn = _db()
+        cur = conn.execute("DELETE FROM units WHERE unit=? AND deleted=1", (uid,))
+        if cur.rowcount:
+            conn.execute("DELETE FROM moves WHERE unit=?", (uid,))
         return cur.rowcount > 0
 
 
@@ -582,6 +609,93 @@ def made_here(uid):
         first = conn.execute("SELECT op, install FROM changes WHERE unit=? AND seq>? ORDER BY seq LIMIT 1",
                              (uid, (r[0] if r else None) or 0)).fetchone()
     return bool(first) and first[0] in ("put", "add") and first[1] == _me()
+
+
+def _first_of_life(conn, uid):
+    """(op, install) of the first change of a unit's current life, or (None, None)."""
+    r = conn.execute("SELECT MAX(seq) FROM changes WHERE unit=? AND hash IS NULL", (uid,)).fetchone()
+    first = conn.execute("SELECT op, install FROM changes WHERE unit=? AND seq>? ORDER BY seq LIMIT 1",
+                         (uid, (r[0] if r else None) or 0)).fetchone()
+    return (first[0], first[1]) if first else (None, None)
+
+
+def _carry_life(conn, old, new_unit, snap, vv, install):
+    """The new id's row: the old one's content, its life's origin kept (made_here() of the new id answers as the
+    old one did) -- a move is not a new thing made here."""
+    op, by = _first_of_life(conn, old)
+    if op in ("put", "add") and by == _me():
+        op, by = "put", _me()
+    else:
+        op, by = "adopt", by or install or ""
+    return _write(conn, new_unit.id, new_unit.kind, new_unit.where, op, snap["hash"], snap.get("files"),
+                  vv, False, by, key=new_unit.key)
+
+
+def moved(pairs):
+    """A MOVE made here (a0.7.3: a video's language changed, so its folder and its unit's id changed), recorded
+    as one: [(old id, new syncunits.Unit)], the files already at the new place.  Inside synclock.sync_write of
+    every id named, so no flush or scan records the halves as a deletion and a new thing.  The old id becomes a
+    tombstone that says where the unit went (`moved_to`); the new id's row holds what is there now; both carry
+    the old vector plus one of this install's, so a partner that held the old version sees the new one as the
+    next version of the same thing and the tombstone as part of the move (syncexchange: its move is done there
+    by renaming, nothing sent twice and no deletion asked).  -> [change]."""
+    out = []
+    with _LOCK:
+        conn = _db()
+        me = _me()
+        conn.execute("BEGIN")
+        try:
+            for old, new_unit in pairs:
+                row = _row(conn, old)
+                live = row is not None and not row["deleted"]
+                vv = bump(row["vv"] if live else {}, me)
+                snap = _snapshot(new_unit)
+                if snap is not None:
+                    if live:
+                        out.append(_carry_life(conn, old, new_unit, snap, vv, me))
+                    else:                  # never recorded at its old place: a thing first seen here, now
+                        out.append(_write(conn, new_unit.id, new_unit.kind, new_unit.where, "put", snap["hash"],
+                                          snap.get("files"), vv, False, me, key=new_unit.key))
+                if live:
+                    out.append(_write(conn, old, row["kind"], row["place"], "delete", None, None, vv, True, me,
+                                      key=row["key"]))
+                    conn.execute("INSERT OR REPLACE INTO moves VALUES (?,?,?)", (old, new_unit.id, time.time()))
+            _save_filehashes(conn)
+            conn.execute("COMMIT")
+        except BaseException:
+            conn.execute("ROLLBACK")
+            raise
+    return out
+
+
+def moved_in(old, new_unit, theirs_vv=None, by=None):
+    """A PARTNER'S MOVE carried out here by renaming (syncexchange, inside sync_write of both ids): the new id's
+    row is this install's old version at its new place -- the same content, the same vector, so the partner's
+    version of it is taken or agreed as for any unit -- and the old id becomes a tombstone that says where the
+    unit went, with the partner's tombstone's vector merged in (no change of this install's: the move is the
+    partner's).  -> the new id's change, or None when the old id had no live row."""
+    with _LOCK:
+        conn = _db()
+        row = _row(conn, old)
+        if row is None or row["deleted"]:
+            return None
+        snap = _snapshot(new_unit)
+        if snap is None:
+            return None
+        conn.execute("BEGIN")
+        try:
+            # what was written here and not yet recorded travels as this install's own change
+            vv = row["vv"] if snap["hash"] == row["hash"] else bump(row["vv"], _me())
+            got = _carry_life(conn, old, new_unit, snap, vv, by)
+            _write(conn, old, row["kind"], row["place"], "adopt", None, None, merge(row["vv"], theirs_vv),
+                   True, by or "?", key=row["key"])
+            conn.execute("INSERT OR REPLACE INTO moves VALUES (?,?,?)", (old, new_unit.id, time.time()))
+            _save_filehashes(conn)
+            conn.execute("COMMIT")
+        except BaseException:
+            conn.execute("ROLLBACK")
+            raise
+    return got
 
 
 def drop(uid):

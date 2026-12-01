@@ -153,6 +153,8 @@ def hold(case):
 RULES = {s: hold for s in SITUATIONS}
 # callbacks(uid, partner) after a partner's version was written here (lane C: "out of date")
 ON_TAKEN = []
+# callbacks(old id, new id, partner) after a partner's move was carried out here by renaming (a0.7.3)
+ON_MOVED = []
 # --- lane C: callbacks(partner) before a pull asks for the partner's rows (the
 # rules' outbox), and (partner, {uid: their row}, summary) after a complete one
 BEFORE_PULL = []
@@ -492,8 +494,11 @@ def fetch(uid, partner, whole=None):
 
 # ------------------------------------------------------------------ the partner's side: the ops
 def _row_out(r):
-    return {"unit": r["unit"], "kind": r["kind"], "hash": r["hash"], "vv": r["vv"],
-            "deleted": r["deleted"]}
+    out = {"unit": r["unit"], "kind": r["kind"], "hash": r["hash"], "vv": r["vv"],
+           "deleted": r["deleted"]}
+    if r["deleted"] and r.get("moved_to"):          # a0.7.3: a tombstone a move left (an older partner ignores it)
+        out["moved_to"] = r["moved_to"]
+    return out
 
 
 def op_have(partner, payload, body):
@@ -753,10 +758,16 @@ def _uploads(partner):
 
 def _rows_in(payload):
     rows = payload.get("rows") if isinstance(payload.get("rows"), list) else []
-    return {r["unit"]: {"unit": r["unit"], "kind": r.get("kind"), "hash": r.get("hash"),
-                        "vv": r.get("vv") if isinstance(r.get("vv"), dict) else {},
-                        "deleted": bool(r.get("deleted"))}
-            for r in rows if isinstance(r, dict) and isinstance(r.get("unit"), str)}
+    out = {}
+    for r in rows:
+        if not (isinstance(r, dict) and isinstance(r.get("unit"), str)):
+            continue
+        out[r["unit"]] = {"unit": r["unit"], "kind": r.get("kind"), "hash": r.get("hash"),
+                          "vv": r.get("vv") if isinstance(r.get("vv"), dict) else {},
+                          "deleted": bool(r.get("deleted"))}
+        if out[r["unit"]]["deleted"] and isinstance(r.get("moved_to"), str):
+            out[r["unit"]]["moved_to"] = r["moved_to"]
+    return out
 
 
 def op_offer(partner, payload, body):
@@ -1004,7 +1015,7 @@ class Pull:
         self.rows = {}
         self.infos = {}
         self.staged = {}
-        self.out = {"partner": partner, "taken": [], "adopted": [], "held": [], "waiting": [],
+        self.out = {"partner": partner, "taken": [], "adopted": [], "held": [], "waiting": [], "moved": [],
                     "elsewhere": [], "failed": {}, "complete": False, "error": None,
                     "blobs": {"chunks": 0, "bytes": 0, "local": 0}}
 
@@ -1119,7 +1130,10 @@ class Pull:
         # a0.7.1, 4A: on a device that holds this unit light, its heavy files absent here are not staged; they
         # become the record's entries (docs/sync.md "Taking a partner's version without its heavy files")
         absent = _absent_for(u, info) if not info.get("deleted") else {}
-        staged = self.stage({k: v for k, v in files.items() if k not in absent})
+        # a0.7.3: a file already in its place with this content is not staged (_write_files leaves it as it is,
+        # and the write below first checks that nothing here changed): a unit moved here by renaming (a video
+        # whose language changed) takes only the files that differ, never a second copy of its film
+        staged = self.stage({k: v for k, v in files.items() if k not in absent and not _in_place(u, k, v)})
         try:
             with _writing_unit(uid):
                 snap = syncunits.snapshot(u, synclog.filehash)
@@ -1167,6 +1181,13 @@ class Pull:
         self.rows = theirs
         self.peer_progress = got.get("progress") is True
         holds = holder()
+        # a0.7.3: the partner's MOVES first (a video whose language changed there), carried out here by renaming
+        # the folder, so that what follows sees the new id as the next version of what is here and the old id's
+        # tombstone as agreed -- no deletion asked, no file sent again
+        self.out["moved"] = _carry_moves(self, theirs, mine, holds, only)
+        if self.out["moved"]:
+            mine = {r["unit"]: r for r in synclog.rows()}
+            holds = holder()
         seen_pending, there = set(), {}
         todo = []
         for uid in sorted(theirs):
@@ -1480,6 +1501,118 @@ def _writing_unit(uid):
             raise synclock.Busy(uid, ["an editor"])
         with synclock.sync_write(uid):
             yield
+
+
+def _in_place(u, inner, sha):
+    """Is the file `inner` of unit u here already, with this content?"""
+    if u.key is not None or inner.startswith("lang:"):
+        return False
+    try:
+        p = syncunits.path_of(u, inner)
+        return os.path.isfile(p) and synclog.filehash(p) == sha
+    except (KeyError, ValueError, OSError):
+        return False
+
+
+# ------------------------------------------------------------------ moves (a0.7.3)
+MOVABLE = ("video",)        # the whole things whose id may change: a video's language folder (youtube/lib/vidlang.py)
+
+
+def note_prefix(owner):
+    """The id prefix of the notes kept inside a book or a video: video:english/x -> note:video/english/x/."""
+    kind, _, name = owner.partition(":")
+    return "note:%s/%s/" % (kind, name)
+
+
+def rename_owner(old, new):
+    """A whole thing's id changed here (a move): what this device chose for it follows it -- left out, held
+    without its heavy files, fetched -- and what a partner was known to hold of it is forgotten."""
+    h = holding()
+    lo, li = h["leave_out"], h["light"]
+    changed = False
+    if old in lo["units"]:
+        lo["units"] = sorted((set(lo["units"]) - {old}) | {new})
+        changed = True
+    if old in li["units"]:
+        li["units"][new] = li["units"].pop(old)
+        changed = True
+    if changed:
+        storeguard.write_json(_holding_path(), {"leave_out": lo, "light": li})
+    with _one_write() as conn:
+        if conn.execute("DELETE FROM fetched WHERE unit=?", (old,)).rowcount:
+            conn.execute("INSERT OR REPLACE INTO fetched VALUES (?,?)", (new, time.time()))
+        for t in ("elsewhere", "elsewhere_info", "agreed"):
+            conn.execute("DELETE FROM %s WHERE unit=? OR unit LIKE ?" % t, (old, note_prefix(old) + "%"))
+
+
+def _carry_moves(pull, theirs, mine, holds, only=None):
+    """The partner's moves, carried out here -> [[old id, new id]].  A whole thing whose tombstone says where it
+    went (`moved_to`), held here at its old id and NOT changed here since the partner last had it (this side is
+    behind the tombstone), with nothing yet at the new id: its folder is renamed to the new place and the change
+    log told (synclog.moved_in), its notes with it.  What the partner changed besides then comes as the next
+    version of the new id (only the files that differ, _in_place); the old id's tombstone is agreed.  Anything
+    else -- changed here too, held at one id and not the other, an editor holding it -- is left to the plain
+    rules: the new id is taken whole (its files found on this shelf, never sent) and the old one's deletion is
+    asked, so nothing is lost without a word."""
+    done = []
+    for uid in sorted(theirs):
+        t = theirs[uid]
+        new = t.get("moved_to")
+        if not (t.get("deleted") and isinstance(new, str) and syncunits.kind_of(uid) in MOVABLE):
+            continue
+        if syncunits.kind_of(new) != syncunits.kind_of(uid) or new == uid:
+            continue
+        if only and only not in (uid, new):
+            continue
+        tn, m = theirs.get(new), mine.get(uid)
+        if not tn or tn.get("deleted") or not m or m["deleted"]:
+            continue
+        if (mine.get(new) and not mine[new]["deleted"]) or not holds(uid) or not holds(new):
+            continue
+        if synclog.compare(m["vv"], t.get("vv")) != "behind":
+            continue
+        try:
+            old_u, new_u = syncunits.locate(uid), syncunits.locate(new)
+        except KeyError:
+            continue
+        if os.path.exists(new_u.where) or not os.path.isdir(old_u.where):
+            continue
+        olds, news = note_prefix(uid), note_prefix(new)
+        notes = sorted(r for r in mine if r.startswith(olds) and not mine[r]["deleted"])
+        try:
+            with _APPLY_LOCK, contextlib.ExitStack() as held:
+                _recover_all()
+                if os.path.isfile(_journal()):
+                    break                          # a cut write waits to be finished first: next time
+                for one in [uid, new] + notes + [news + n[len(olds):] for n in notes]:
+                    held.enter_context(synclock.sync_write(one))
+                snap = syncunits.snapshot(old_u, synclog.filehash)
+                if snap is None or snap["hash"] != m["hash"]:
+                    continue                       # it changed here meanwhile: the plain rules, next time
+                os.makedirs(os.path.dirname(new_u.where), exist_ok=True)
+                os.rename(old_u.where, new_u.where)
+                synclog.moved_in(uid, new_u, t.get("vv"), by=pull.partner)
+                for n in notes:
+                    nn = news + n[len(olds):]
+                    try:
+                        nu = syncunits.locate(nn)
+                    except KeyError:
+                        continue
+                    tnote = theirs.get(n) or {}
+                    synclog.moved_in(n, nu, tnote.get("vv") if tnote.get("deleted") else None, by=pull.partner)
+                rename_owner(uid, new)
+        except synclock.Busy:
+            continue                               # an editor holds it: the plain rules, once it closes
+        except OSError as e:
+            pull.out["failed"][uid] = "it could not be moved to its new place here: %s" % e
+            continue
+        done.append([uid, new])
+        for cb in list(ON_MOVED):
+            try:
+                cb(uid, new, pull.partner)
+            except Exception as e:                 # noqa: BLE001 -- a listener never stops sync
+                print("!! sync: a listener failed on the move of %s: %s" % (uid, e), flush=True)
+    return done
 
 
 def recover():

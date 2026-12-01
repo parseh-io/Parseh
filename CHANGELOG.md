@@ -2,9 +2,12 @@
 ### Added
 - The app's notification shows all background work with its stage, and is asked for at the first pairing
 - Find on every shelf: a search as you type, three orders, a channel list, and channels that fold
+- Change a video’s language afterwards, on the computer and on a device; sync moves it
+- Adding a video asks when the transcript looks like another language than the one chosen
 
 ### Fixed
 - The hub’s count pills are as tall as their text
+- A device’s Add a video keeps the chosen language through a reload instead of falling back to English
 
 ## [a0.7.2] - 2026-11-30
 ### Added
