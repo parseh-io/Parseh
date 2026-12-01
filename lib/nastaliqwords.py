@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """THE INTERFACE'S NASTALIQ WORDS, ALREADY SHAPED (a0.7.3).
 
 Parseh writes a few fixed Persian words of its own interface in Nastaliq: the پ of the home link in every bar, the

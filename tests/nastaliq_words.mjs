@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // THE INTERFACE'S NASTALIQ WORDS, ALREADY SHAPED (lib/nastaliqwords.py, a0.7.3; lane R3 of the responsiveness work).
 //
 // Measured on another device in the app (a0.7.2): a hub whose Persian brand and doors had to be shaped again in

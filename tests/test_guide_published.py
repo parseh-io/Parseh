@@ -143,13 +143,17 @@ class PublishedLayout(unittest.TestCase):
             self.assertIsNotNone(css, rel)
             script = re.search(r'<script id="ps-bar-js">(.*?)</script>', text, re.S)
             self.assertIsNotNone(script, rel)
-            # the one address in the style is the bar's face, a file of the published site named relative to
-            # the page (the next test follows it to the file); everything else must name no address at all
+            # the addresses in the style are the bar's two faces -- the name's (TeX Gyre Chorus) and the پ's, already
+            # shaped (Parseh Nastaliq Words, a0.7.3) -- files of the published site named relative to the page (the
+            # next tests follow them to the files); everything else must name no address at all
             faces = re.findall(r"url\(([^)]*)\)", css.group(1))
-            self.assertEqual(len(faces), 1, rel)
-            self.assertRegex(faces[0], r"^(?:\.\./)*(?:site/)?(?:_parseh/)?fonts/|^(?:\.\./)*_parseh/fonts/|^site/_parseh/fonts/", rel)
-            self.assertNotRegex(faces[0], r"^(?:[a-z]+:)?//|^[a-z]+:", rel)
-            for what in (css.group(1).replace("url(" + faces[0] + ")", "url()"), script.group(1)):
+            self.assertEqual(len(faces), 2, rel)
+            rest = css.group(1)
+            for face in faces:
+                self.assertRegex(face, r"^(?:\.\./)*(?:site/)?(?:_parseh/)?fonts/|^(?:\.\./)*_parseh/fonts/|^site/_parseh/fonts/", rel)
+                self.assertNotRegex(face, r"^(?:[a-z]+:)?//|^[a-z]+:", rel)
+                rest = rest.replace("url(" + face + ")", "url()")
+            for what in (rest, script.group(1)):
                 self.assertNotRegex(what, r"https?:|//[a-z]|@import|fetch\(|XMLHttpRequest|url\((?!\))", rel)
 
     def test_the_letter_of_the_logo_has_its_face_in_the_layout(self):

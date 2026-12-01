@@ -44,7 +44,12 @@ FONTS = (
      "https://notofonts.github.io"),
     ("Noto Nastaliq Urdu", "20.0d1e3",
      "Copyright 2014 Google Inc. All Rights Reserved.",
-     ("NotoNastaliqUrdu-Regular.ttf", "NotoNastaliqUrdu.woff2", "ParsehNastaliqWords.woff2"),
+     ("NotoNastaliqUrdu-Regular.ttf", "NotoNastaliqUrdu.woff2"),
+     "https://notofonts.github.io"),
+    # nine words of Parseh's own pages drawn from Noto Nastaliq Urdu (lib/nastaliqwords.py): its glyphs, its licence
+    ("Parseh Nastaliq Words", "20.0d1e3",
+     "Copyright 2014 Google Inc. All Rights Reserved. Words drawn from it by Parseh (lib/nastaliqwords.py).",
+     ("ParsehNastaliqWords.woff2",),
      "https://notofonts.github.io"),
     ("Noto Serif Devanagari", "2.001",
      "Copyright 2019 Google Inc. All Rights Reserved.",

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // THE SHAPING STEP OF lib/nastaliqwords.py (a0.7.3): each word of the interface that is drawn in Nastaliq, shaped
 // by Chromium (HarfBuzz) in lib/fonts/NotoNastaliqUrdu.woff2 and printed to a PDF of its own, with where the run
 // stands: its left edge, its baseline and its width, in CSS pixels.  lib/nastaliqwords.py reads the glyphs and their
