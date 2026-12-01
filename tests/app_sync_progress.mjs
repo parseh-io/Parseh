@@ -37,6 +37,11 @@ try {
   const wants = await dev.page.evaluate(() => window.__wants);
   check(wants.length === 1 && wants[0].reason === 'sync' && /notification/.test(wants[0].text),
         'The first sync tells the shell, once, that notifications start to matter: ' + JSON.stringify(wants));
+  // the bar never shows more than the bytes committed: the first frame (item 2 of 2, no bytes yet) is 1 of 2, not full
+  check(await line(dev.page).getByRole('progressbar').evaluate(b => b.value / b.max <= 0.5),
+        'The bar is not full for a book that has only begun');
+  await dev.page.waitForFunction(() => [...document.querySelectorAll('[data-sync-progress] progress')]
+    .some(b => b.value === 1048576 && b.max === 4194304), null, {timeout: 10000}).catch(() => {});
   check(await line(dev.page).getByRole('progressbar').evaluate(b => b.value === 1048576 && b.max === 4194304),
         'Hub names the receiving book and measures its committed bytes');
   await desk.reload();
