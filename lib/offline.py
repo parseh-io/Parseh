@@ -129,6 +129,7 @@ SHARED = (
     # script ever ran.  It was the one address missing, and it was missing
     # for every book on the shelf (the owner, in airplane mode, 2026-09-23).
     "/lib/mt.js",
+    "/lib/vidlang.js",                 # a video's language, changed from the player's gear (a0.7.3)
     # a vocabulary line in the books' macros, drawn by the first and written
     # with the buttons of the second, on the player's page and in every reader
     "/lib/vocline.js", "/lib/vocbuttons.js",

@@ -69,7 +69,7 @@ to the videos page for a video you already have as a zip.
   **Add a video**, and the language you chose there is kept through a
   reload, or the app being closed and opened again.
 - **When the transcript does not look like that language.** Before a video
-  is filed, Parseh looks at the letters of its transcript. When most of them
+  is filed, Parseh looks at the letters of its transcript. When nearly all of them (four in five)
   are in another script than the chosen language's — Persian letters with
   **English** chosen, Latin letters with **Japanese** — the add stops and
   asks: *This text looks like Persian, not English — which is it?* Choose

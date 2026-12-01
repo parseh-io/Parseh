@@ -13,7 +13,7 @@ written in, whatever the chosen language's `chars` says:
                        -> {"chosen", "chosen_name", "looks", "looks_name",
                            "share", "script", "question"}
 
-It speaks only when the text is MOSTLY (more than half of its letters) in a
+It speaks only when the text is MOSTLY (four letters in five) in a
 script the chosen language is not written in, and mostly in one that another
 language of the registry is: a Persian video with English framing lines, or
 an English one quoting a Persian title, is left alone.  Which language of that
@@ -37,7 +37,8 @@ if LIB not in sys.path:
 import languages                                               # noqa: E402
 
 MIN_LETTERS = 20          # fewer letters than this: nothing is judged
-MOSTLY = 0.5              # the share of the letters that makes a script the text's
+MOSTLY = 0.8              # the share of the letters that makes a script the text's: a Chinese video with English
+                          # framing lines can be half Latin letters by count (a word of Chinese is two characters)
 
 # Letters one language of a shared script has and the other has not (the
 # commonest of them): Persian's four letters and its own kaf and yeh, Arabic's
@@ -120,7 +121,7 @@ def check(text, code):
     except KeyError:
         return None
     got, n = shares(text)
-    if n < MIN_LETTERS or got.get(chosen.code, 0.0) > MOSTLY:
+    if n < MIN_LETTERS or got.get(chosen.code, 0.0) > 1 - MOSTLY:
         return None
     best = max(got.values()) if got else 0.0
     if best <= MOSTLY:

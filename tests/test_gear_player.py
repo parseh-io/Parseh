@@ -152,8 +152,8 @@ class TheRowsTests(unittest.TestCase):
     def test_the_groups_come_in_the_plans_order(self):
         self.in_order("id: 'watching', title: 'Watching & reading'", "id: 'looking', title: 'Looking a word up'",
                       "id: 'playback', title: 'Playback'", "id: 'text', title: 'Text'",
-                      "Gear.std.zoom()", "Gear.std.colours()", "iface")
-        self.assertIn("groups: [watching, looking, playback, text, Gear.std.zoom(), Gear.std.colours(), iface]", self.src)
+                      "Gear.std.zoom()", "Gear.std.colours()", "thisVideo", "iface")
+        self.assertIn("groups: [watching, looking, playback, text, Gear.std.zoom(), Gear.std.colours(), thisVideo, iface]", self.src)
         self.assertIn("page: 'video'", self.src)
 
     def test_watching_and_reading_in_the_plans_order_with_its_sentences(self):
