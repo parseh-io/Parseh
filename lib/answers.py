@@ -80,7 +80,7 @@ def _all():
             r = _load(n[:-5])
             if r:
                 out.append(r)
-    return sorted(out, key=lambda r: r.get("at") or 0, reverse=True)
+    return sorted(out, key=lambda r: (r.get("at") or 0, r.get("ns") or 0), reverse=True)
 
 
 def _sweep():
@@ -128,7 +128,7 @@ def receive(raw, name=None):
     """Keep a shared answer and give it to the page waiting for one, when exactly one waits."""
     text = as_text(raw)
     waits = drafts.waiting()
-    rec = {"token": secrets.token_hex(12), "name": clean_name(name), "chars": len(text), "at": round(time.time(), 3),
+    rec = {"token": secrets.token_hex(12), "name": clean_name(name), "chars": len(text), "at": round(time.time(), 3), "ns": time.time_ns(),
            "for": waits[0]["key"] if len(waits) == 1 else "", "claimed": False, "text": text}
     with _LOCK:
         _save(rec)
@@ -154,7 +154,7 @@ def listing(for_key=None):
         recs = _all()
     mine = [r for r in recs if not r.get("claimed") and for_key and r.get("for") == for_key]
     free = [r for r in recs if not r.get("claimed") and not r.get("for")]
-    key = lambda r: r.get("at") or 0
+    key = lambda r: (r.get("at") or 0, r.get("ns") or 0)
     return [_public(r) for r in sorted(mine, key=key)] + [_public(r) for r in sorted(free, key=key)]
 
 
