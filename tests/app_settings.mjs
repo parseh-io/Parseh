@@ -392,8 +392,19 @@ async function pairDraft() {
   await dev.turn('phone');
   const open = async () => {
     await openSection('devices');
+    const before = await dev.page.evaluate(() => { const b = document.querySelector('[data-type]').getBoundingClientRect();
+      return {y: Math.round(b.top), h: Math.round(b.height)}; });
     await tap(dev.page, '[data-type]');
-    await dev.page.waitForSelector(sheetSel + ' [data-code]', {timeout: 5000});
+    try { await dev.page.waitForSelector(sheetSel + ' [data-code]', {timeout: 5000}); }
+    catch (e) {
+      // the sheet opens on the click itself: when it is not there, say where the button was and what the tap met
+      console.log('  the pairing sheet did not open:', JSON.stringify({before, page: await dev.page.evaluate(([y, h]) => {
+        const b = document.querySelector('[data-type]'), r = b && b.getBoundingClientRect(), hit = document.elementFromPoint(innerWidth / 2, y + h / 2);
+        return {url: location.href, ready: document.readyState, now: r && Math.round(r.top), sheets: document.querySelectorAll('.dk-sheet').length,
+                scrims: [...document.querySelectorAll('.dk-scrim')].map(n => n.className), hit: hit && (hit.outerHTML || '').slice(0, 160)};
+      }, [before.y, before.h])}));
+      throw e;
+    }
     await sleep(900);                                   // the draft is asked of the server as the sheet opens
   };
   const read = () => dev.page.evaluate(() => { const s = document.querySelector('.dk-sheet.dk-in');
