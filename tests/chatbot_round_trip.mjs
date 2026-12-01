@@ -223,6 +223,7 @@ check('device: added', added);
 check('device: on the shelf, every caption glossed',
       await exists(TREE + '/youtube/videos/english/' + VID + '/annotations.json') &&
       JSON.parse(await Deno.readTextFile(TREE + '/youtube/videos/english/' + VID + '/annotations.json')).segments.filter(s => (s.chunks || []).some(c => c.en)).length === N);
+await sleep(1500);                              // the ready step's draft written (saved a moment after the step)
 const drafts = await (await fetch(dev.base + '/__drafts/add%3Avideo', {headers: KEYH})).json();
 check('device: once added, the page no longer waits for an answer', !(drafts.draft && drafts.draft.value && drafts.draft.value.waiting),
       JSON.stringify(drafts).slice(0, 200));

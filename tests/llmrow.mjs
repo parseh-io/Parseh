@@ -1195,6 +1195,8 @@ try {
      },
      press: page => pressCopy(page, '.ex-prompt-modal [data-x="row"]')},
     {name: 'the video add page', surface: 'video-new', menu: '#pmenu', row: '#prow', store: `${B}/settings/api/prompts/`, route: /\/youtube\/api\/prepare(\?.*)?$/,
+     // the copy carries how the answer comes back, one file by default (lib/roundtrip.js, a0.7.3)
+     wrap: (pg, t) => pg.evaluate(x => ParsehRoundTrip.withWay(x, {back: 'file'}), t),
      open: async ctx => {
        const page = await addPage(ctx, 'own add');
        await page.waitForSelector('#pmenu .llmrow-pm select');
@@ -1294,6 +1296,9 @@ try {
         assert(sent, `${W} the page sent the id of the chosen prompt (prompt=${id}) and not a name`);
         return (await (await ctx.request.post(sent.url, {data: sent.body})).json()).prompt;
       };
+      // what the route makes -- and on a page that says how the answer comes back (the add page, a0.7.3), with the
+      // closing section lib/roundtrip.js adds
+      const routed = async (pg, id) => { const t = await replay(id); return spec.wrap ? await spec.wrap(pg, t) : t; };
       let page = await spec.open(ctx);
       const options = pg => pg.evaluate(m => [...document.querySelectorAll(m + ' .llmrow-pm select option')].map(o => o.textContent), spec.menu);
       const chosen = pg => pg.evaluate(m => { const s = document.querySelector(m + ' .llmrow-pm select'); return s.options[s.selectedIndex].textContent; }, spec.menu);
@@ -1368,7 +1373,7 @@ try {
       await settle(page);
       let added = await spec.press(page);
       parts(added, 'ZZ added', ZADD, 'added');
-      if (spec.route) eq(await replay(rec[0].id), added, `${W} what is copied is exactly what the route makes of that request`);
+      if (spec.route) eq(await routed(page, rec[0].id), added, `${W} what is copied is exactly what the route makes of that request`);
       if (spec.shown) eq(await spec.shown(page), added, `${W} and the box shows what was copied`);
       // the size said before the copy is the size of what the person chose
       const r1 = await rowOf(page, rowScope);
@@ -1436,7 +1441,7 @@ try {
       assert(info.locked ? whole.includes(frame) : true, `${W} what Parseh reads back stays Parseh${APOS}s under a prompt in place of its own`);
       if (spec.route) {
         const rec2 = (await callStore(spec.store, 'list', {surface: spec.surface})).prompts.find(p => p.name === 'ZZ whole');
-        eq(await replay(rec2.id), whole, `${W} and it is exactly what the route makes of that request`);
+        eq(await routed(page, rec2.id), whole, `${W} and it is exactly what the route makes of that request`);
       }
       if (spec.surface === 'studio-doc') {
         const grey = await page.evaluate(() => [...document.querySelectorAll('#prompt-boxes .pp-box input')].filter(i => i.disabled).length);

@@ -334,8 +334,11 @@ check('video: the answer kept, back in its step, with the message for the chatbo
       (await p.inputValue('#v-ans')).includes('captions'));
 await waitFor(() => document.querySelector('#copy-missing'), null, 30000, 'copy the missing ones').catch(() => null);
 await phoneStep('video-06-refused', 'Add a video: an answer that misses captions');
+await sleep(1500);                              // the coverage drawn again after the step came back
 await tap('#copy-missing');
-check('video: "Copy send the missing ones" copied, ready for the chatbot', /Some captions are missing/.test(await p.evaluate(() => navigator.clipboard.readText())));
+const missingCopied = await waitFor(async () => { const t = await navigator.clipboard.readText(); return /Some captions are missing/.test(t) ? t : ''; }, null, 5000, 'the message copied').catch(async () =>
+  'clipboard: ' + await p.evaluate(() => navigator.clipboard.readText()) + ' | ' + await p.evaluate(() => (document.querySelector('#ans-cover') || {}).innerText));
+check('video: "Copy send the missing ones" copied, ready for the chatbot', /^Some captions are missing/.test(missingCopied), missingCopied);
 await typeIn('#v-ans', await Deno.readTextFile(FX['answer-good.txt']));
 await next();
 let vdone = await waitStep('s-ready', 90000);
