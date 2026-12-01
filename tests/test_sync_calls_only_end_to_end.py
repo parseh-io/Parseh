@@ -175,7 +175,12 @@ class CallsOnlyEndToEnd(unittest.TestCase):
         self.assertIsNone(p["reachable"], "never tried, so never 'does not answer'")
         self.assertFalse(p["away"], "it called a moment ago")
         # (the page's words for it are driven in Chromium: tests/devices_page.mjs)
-        # not heard from for two hours: away
+        # not heard from for two hours: away.  D is held still meanwhile (it is a live device that calls C, and each
+        # call writes a fresh last_seen: one landing between the write below and the read made this red in a full
+        # run, a0.7.3), and a call already on its way is given a second to land before the write
+        import signal
+        self.D.proc.send_signal(signal.SIGSTOP)
+        time.sleep(1)
         peers = os.path.join(self.C.tree, "config", "peers.json")
         with open(peers) as fh:
             doc = json.load(fh)
@@ -194,6 +199,7 @@ class CallsOnlyEndToEnd(unittest.TestCase):
             doc["partners"][self.D_id]["last_seen"] = keep
             with open(peers, "w") as fh:
                 json.dump(doc, fh)
+            self.D.proc.send_signal(signal.SIGCONT)
 
     def test_3_a_book_build_lent_by_the_device(self):
         d = os.path.join(self.D.tree, "root", "books", "italian", "storia")
