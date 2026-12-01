@@ -50,6 +50,7 @@ import books as booklib                                      # noqa: E402
 import languages                                             # noqa: E402
 import make_index                                            # noqa: E402
 import project                                               # noqa: E402  where Parseh lives: the phone app's icons
+import shelffind                                             # noqa: E402  the find bar every shelf carries (a0.7.3)
 
 APP_NAME = "Parseh"
 
@@ -970,6 +971,10 @@ def book_card(b, places=None, built=None):
         title, author, latin,
         ('\n  <div class="m-bblurb">%s</div>' % esc(blurb)) if blurb else "",
         "".join(tags))
+    # what the find bar finds it by and orders it by (a0.7.3, P1): the toolbox's reading place says when it was
+    # last read, on whichever device
+    rec = _place_for(reader_href(b), places) if st.get("built") else None
+    find = make_index.find_attrs(b, (float(rec.get("at") or 0) * 1000) if rec else None)
     if not st.get("built"):
         # nothing to open: a phone does not build a book (docs/mobile.md)
         note = ("Its reader has not been built yet: that is done in the browser interface, "
@@ -984,9 +989,9 @@ def book_card(b, places=None, built=None):
         app = (' data-book="%s" data-unbuilt role="button" tabindex="0" aria-haspopup="dialog" aria-label="%s'
                ', its reader not built yet"' % (esc(b.rel_from_books()), esc(b.title_latin or b.title or b.slug))
                if _app() else "")
-        return ('<div class="m-book m-off" data-lang="%s"%s>\n%s\n'
+        return ('<div class="m-book m-off" data-lang="%s"%s%s>\n%s\n'
                 '  <div class="m-bnote">%s</div>\n'
-                '</div>' % (esc(L.code), app, inner, note))
+                '</div>' % (esc(L.code), app, find, inner, note))
     # data-subs: how many subparagraphs the reader has, which is what the
     # reading place it keeps (a subparagraph's index) is counted against.
     # data-place: how far the TOOLBOX says this book has been read (§4.9,
@@ -999,8 +1004,8 @@ def book_card(b, places=None, built=None):
     if rec:
         kept = ' data-place="%d" data-place-by="%s"' % (int(rec.get("pct") or 0),
                                                         esc(str(rec.get("by") or "")))
-    return ('<a class="m-book" href="%s" data-lang="%s" data-subs="%d"%s>\n%s\n</a>'
-            % (esc(href), esc(L.code), int(st.get("subs", 0) or 0), kept, inner))
+    return ('<a class="m-book" href="%s" data-lang="%s" data-subs="%d"%s%s>\n%s\n</a>'
+            % (esc(href), esc(L.code), int(st.get("subs", 0) or 0), kept, find, inner))
 
 
 def _place_for(href, places=None):
@@ -1233,7 +1238,7 @@ def install_page(tls):
 # whose page is not here must therefore look like one that cannot be opened,
 # the way a book whose reader was never built already does: CHANNELS_JS asks
 # the phone's own caches, address by address, and draws the rest as m-off.
-def _video_card(m):
+def _video_card(m, in_chan=False):
     import ytpages
     vid = m["_dir"].rsplit("/", 1)[-1]
     L = languages.get_or_default(m.get("_lang"))
@@ -1262,12 +1267,19 @@ def _video_card(m):
   <div class="m-tags">%s</div>""" % (title, esc(m.get("channel") or ""), latin, "".join(tags))
     # in the app mode a card says which video it is, for the select mode's Delete (a0.7.1 3E, decision 8)
     dv = (' data-video="%s"' % esc(vid)) if _app() else ""
+    # what the find bar finds it by and orders it by (lib/shelffind.py, a0.7.3)
+    dv += shelffind.item(ytpages.video_words(m, L), m.get("added") or "",
+                         m.get("title") or ytpages.native_title(m) or vid)
+    cls = " in-chan" if in_chan else ""
     if not m["_segments"]:
-        return ('<div class="m-book m-off" data-lang="%s"%s>\n%s\n'
+        return ('<div class="m-book m-off%s" data-lang="%s"%s>\n%s\n'
                 '  <div class="m-bnote">Nothing has been glossed in this video yet%s.</div>\n</div>'
-                % (esc(L.code), dv, inner, "" if _app() else ": that is done in the browser interface"))
-    return ('<a class="m-book" href="/youtube/v/%s/" data-lang="%s"%s>\n%s\n</a>'
-            % (esc(vid), esc(L.code), dv, inner))
+                % (cls, esc(L.code), dv, inner, "" if _app() else ": that is done in the browser interface"))
+    if in_chan:
+        # the walk of CHANNELS_JS asks the phone's caches about it, as about its channel's card
+        dv += ' data-m-page="/youtube/v/%s/"' % esc(vid)
+    return ('<a class="m-book%s" href="/youtube/v/%s/" data-lang="%s"%s>\n%s\n</a>'
+            % (cls, esc(vid), esc(L.code), dv, inner))
 
 
 def _channel_card(c):
@@ -1320,11 +1332,12 @@ def _channel_card(c):
     if not readable:
         tags.append('<span class="tag no">nothing glossed yet</span>')
     href = "/m/videos/%s/" % c["slug"]
-    return ('<a class="m-book m-chancard" href="%s" data-m-page="%s" data-lang="%s"'
+    return ('<a class="m-book m-chancard" href="%s" data-m-page="%s" data-lang="%s"%s'
             ' style="--tl-alt:var(--tl-font);--tl-alt-lh:1">\n'
             '  <div class="m-btitle" dir="auto">%s</div>\n'
             '  <div class="m-tags">%s</div>\n'
-            '</a>' % (esc(href), esc(href), esc(L.code), esc(c["name"]), "".join(tags)))
+            '</a>' % (esc(href), esc(href), esc(L.code), shelffind.head(L.code, c["slug"], c["name"]),
+                      esc(c["name"]), "".join(tags)))
 
 
 # WHICH CHANNELS THIS PHONE CAN ACTUALLY OPEN, while the computer is away.
@@ -1352,8 +1365,10 @@ CHANNELS_JS = r"""<script>
   var NOTE = "Not on this phone: this channel's list is the computer's, and opens again " +
              'when it can be reached. What was kept from it is in the list the offline ' +
              'chip above opens.';
+  // a channel's videos, under its card since a0.7.3 (lib/shelffind.js folds them): the same question of each
+  var VNOTE = 'Not on this phone: this video is the computer\'s, and opens again when it can be reached.';
   function cards() {
-    return Array.prototype.slice.call(document.querySelectorAll('.m-chancard[data-m-page]'));
+    return Array.prototype.slice.call(document.querySelectorAll('.m-chancard[data-m-page], .m-book.in-chan[data-m-page]'));
   }
   function away() { return document.documentElement.hasAttribute('data-parseh-away'); }
   function off(card) {
@@ -1364,7 +1379,7 @@ CHANNELS_JS = r"""<script>
     card.setAttribute('aria-disabled', 'true');
     var note = document.createElement('div');
     note.className = 'm-bnote m-channote';
-    note.textContent = NOTE;
+    note.textContent = card.classList.contains('in-chan') ? VNOTE : NOTE;
     card.appendChild(note);
   }
   function on(card) {
@@ -1423,7 +1438,7 @@ def _videos_frame(title, tagline, body, where, browser_page, chips="", elsewhere
 <link rel="stylesheet" href="/lib/langs.css">
 <link rel="stylesheet" href="/lib/mobile.css">
 <script src="/lib/parseh.js"></script>
-</head><body class="m-page" data-mobile-page data-browser-page="%(browser)s">
+%(find)s</head><body class="m-page" data-mobile-page data-browser-page="%(browser)s">
 %(bar)s
 <main class="m-main">
   <p class="m-elsewhere">%(elsewhere)s</p>
@@ -1434,7 +1449,7 @@ def _videos_frame(title, tagline, body, where, browser_page, chips="", elsewhere
 </main>
 %(js)s
 </body></html>
-""" % {"app": APP_NAME, "head": app_head(), "bar": bar(where), "title": esc(title),
+""" % {"app": APP_NAME, "head": app_head(), "bar": bar(where), "title": esc(title), "find": shelffind.assets(),
        "tagline": ('  <p class="m-tagline">%s</p>\n' % tagline) if tagline else "", "chips": chips, "body": body, "browser": esc(browser_page),
        "js": js,
        "elsewhere": elsewhere or ('This page belongs to the mobile interface, and the browser '
@@ -1460,9 +1475,14 @@ def videos_page():
         # same thing
         counts[L.code] = sum(len(c["videos"]) for c in mine)
         out.append(lang_head(L, counts[L.code]))
-        out.extend(_channel_card(c) for c in mine)
+        # each channel's videos after its card, shut until opened, looked through by a search (a0.7.3, P1)
+        for c in mine:
+            out.append(_channel_card(c))
+            out.extend(_video_card(m, in_chan=True) for m in c["videos"])
     chips = languages.chips_html(counts, cls="parseh-langs m-langs",
                                  selector=".m-book[data-lang], .m-lhead")
+    if chans:
+        chips += "\n" + shelffind.bar("videos", shelffind.channels(chans, lambda s: "/m/videos/%s/" % s), "shut")
     if not chans:
         out.append('<div class="m-empty"><p>No video is here yet.</p>%s</div>' % (
             _arrive("Videos") if _app() else
@@ -1481,13 +1501,14 @@ def _chan_head(c, L, alone):
     if not any(m.get("channel") for m in c["videos"]):
         if alone:
             return ""
-        return ('<div class="m-chead m-nochan" role="heading" aria-level="3" data-lang="%s"><span class="m-chname">'
-                'No channel</span><span class="n">%d</span></div>' % (esc(L.code), n))
-    return ('<div class="m-chead" role="heading" aria-level="3" data-lang="%s" data-chan="%s"><a href="/m/videos/%s/" '
+        return ('<div class="m-chead m-nochan" role="heading" aria-level="3" data-lang="%s"%s><span class="m-chname">'
+                'No channel</span><span class="n">%d</span></div>'
+                % (esc(L.code), shelffind.head(L.code, c["slug"], "No channel", last=True), n))
+    return ('<div class="m-chead" role="heading" aria-level="3" data-lang="%s" data-chan="%s"%s><a href="/m/videos/%s/" '
             'aria-label="%s: the channel&rsquo;s page, %d video%s"><bdi class="m-chname" dir="auto">%s</bdi>'
             '<span class="n">%d</span><span class="m-chgo" aria-hidden="true">&rsaquo;</span></a></div>'
-            % (esc(L.code), esc(c["slug"]), esc(c["slug"]), esc(c["name"]), n, "" if n == 1 else "s",
-               esc(c["name"]), n))
+            % (esc(L.code), esc(c["slug"]), shelffind.head(L.code, c["slug"], c["name"]), esc(c["slug"]),
+               esc(c["name"]), n, "" if n == 1 else "s", esc(c["name"]), n))
 
 
 def _videos_by_channel(chans):
@@ -1507,6 +1528,11 @@ def _videos_by_channel(chans):
             out.extend(_video_card(m) for m in c["videos"])
     chips = languages.chips_html(counts, cls="parseh-langs m-langs",
                                  selector=".m-book[data-lang], .m-lhead, .m-chead")
+    if chans:
+        # the videos open under their headings, as the app always showed them; each folds (a0.7.3, P1)
+        # the videos that name no channel are "No channel" here, as their heading says
+        named = [c if any(m.get("channel") for m in c["videos"]) else dict(c, name="No channel") for c in chans]
+        chips += "\n" + shelffind.bar("videos", shelffind.channels(named, lambda s: "/m/videos/%s/" % s), "open")
     if not chans:
         out.append('<div class="m-empty"><p>No video is here yet.</p>%s</div>' % _arrive("Videos"))
     return _videos_frame("Videos", "", "\n".join(o for o in out if o), "Videos", "/youtube/", chips)
@@ -1531,8 +1557,10 @@ def channel_page(slug):
     tagline = ('Every video of this channel. '
                # on a device the shelf is the videos themselves (review lane F1, decision 3)
                '<a href="/m/videos/">&lsaquo; %s</a>' % ("all videos" if _app() else "all channels"))
+    # the find bar, its channel list the way to the others (a0.7.3, P1)
+    find = shelffind.bar("videos", shelffind.channels(ytpages.list_channels(), lambda s: "/m/videos/%s/" % s), current=slug)
     return _videos_frame(name, tagline, "\n".join(out), name,
-                         "/youtube/c/%s/" % slug,
+                         "/youtube/c/%s/" % slug, find,
                          elsewhere=('This page belongs to the mobile interface, and the browser '
                                     'interface is on: switching to it goes to '
                                     '<a href="/youtube/c/%s/">this channel</a>.' % esc(slug)))
@@ -1570,13 +1598,14 @@ def books_page():
 <link rel="stylesheet" href="/lib/langs.css">
 <link rel="stylesheet" href="/lib/mobile.css">
 <script src="/lib/parseh.js"></script>
-</head><body class="m-page" data-mobile-page data-browser-page="/books/">
+%(find_assets)s</head><body class="m-page" data-mobile-page data-browser-page="/books/">
 %(bar)s
 <main class="m-main">
   <p class="m-elsewhere">This is the book shelf of the mobile interface, and the
   browser interface is on: <a href="/books/">the library</a> is its page.</p>
   <h1 class="m-h1">Books</h1>
 %(chips)s
+%(find)s
 <div class="m-shelf" data-shell-block>
 %(groups)s</div>%(empty)s
 </main>
@@ -1584,6 +1613,7 @@ def books_page():
 </body></html>
 """ % {"app": APP_NAME, "head": app_head(), "bar": bar("Books"), "chips": chips,
        "groups": "\n".join(groups), "empty": empty,
+       "find": shelffind.bar("books") if bs else "", "find_assets": shelffind.assets(),
        "readon": READ_ON_JS + '<script src="/lib/shelfcounts.js" defer></script>'}
 
 

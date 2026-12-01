@@ -606,6 +606,10 @@ channel with videos in two languages is two cards, one under each language's
 heading, so the chip row's counts stay honest; a card counts only the videos
 of the language it is filed under. A video nobody has glossed yet has nothing
 to read and says so, inside the channel, instead of being a link.
+Since a0.7.3 each channel card is followed by its videos, shut under it until
+its **▸ N videos** button opens them, and the find bar every shelf carries
+searches them, orders them and jumps to a channel (docs/app-ui.md, "Finding
+things on a shelf").
 `parseh.js` routes `/youtube/` and `/youtube/c/<slug>/` there in the mobile
 mode.
 

@@ -1,0 +1,63 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* FINDING THINGS ON A SHELF (a0.7.3, P1; lib/shelffind.js, lib/shelffind.py; docs/app-ui.md "Finding things on a
+   shelf").  One style for every shelf, the computer's and the device's: the bar (the field, the order, the channels),
+   what it says, the fold button on a channel's heading, and the two classes the search hides with. */
+
+/* the place, kept while the script draws the bar: one row on a wide screen, two on a narrow one */
+.shelf-find{margin:0 0 18px}
+.shelf-find:empty{min-height:38px}
+.shelf-find[hidden]{display:none}
+.sf-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sf-q,.sf-sort,.sf-chan{font:inherit;font-size:15px;color:var(--ink);background:var(--card);
+  border:1px solid var(--rule);border-radius:10px;min-height:38px;box-sizing:border-box;max-width:100%}
+.sf-q{flex:1 1 240px;min-width:0;padding:6px 12px}
+.sf-q::placeholder{color:var(--faint,var(--dim))}
+.sf-sort,.sf-chan{padding:6px 8px;cursor:pointer}
+.sf-chan{flex:0 1 240px;min-width:0}
+.sf-q:focus-visible,.sf-sort:focus-visible,.sf-chan:focus-visible,.sf-fold:focus-visible,.sf-btn:focus-visible{
+  outline:2px solid var(--accent);outline-offset:2px}
+@media (max-width:540px){
+  .shelf-find:empty{min-height:84px}
+  .sf-q{flex-basis:100%}
+  .sf-sort,.sf-chan{flex:1 1 0}
+}
+/* a finger's targets: on a touch screen and in the app, 48 px, and 16 px type so no phone zooms on the field */
+@media (pointer:coarse){
+  .sf-q,.sf-sort,.sf-chan{min-height:44px;font-size:16px}
+  .sf-btn,.sf-fold{min-height:44px}
+}
+html[data-app] .sf-q,html[data-app] .sf-sort,html[data-app] .sf-chan,
+html[data-app] .sf-btn,html[data-app] .sf-fold{min-height:48px;font-size:16px}
+html[data-app] .shelf-find:empty{min-height:104px}
+
+/* what the search found, or that it found nothing, and the way out */
+.sf-say{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:8px;font-size:14px;color:var(--dim)}
+.sf-say:empty{display:none}
+.sf-say.sf-none{color:var(--ink)}
+.sf-typed{font-weight:600}
+.sf-btn{font:inherit;font-size:13.5px;color:var(--accent);background:none;border:1px solid var(--rule);
+  border-radius:8px;padding:3px 10px;cursor:pointer}
+.sf-btn:hover{border-color:var(--accent)}
+
+/* the search's own hiding, beside the chips' `hidden` */
+.find-out,.find-folded{display:none!important}
+
+/* a channel's heading folds its group: the button says how many and which way */
+.sf-fold{font:inherit;font-size:12.5px;line-height:1.2;color:var(--accent);background:var(--card);
+  border:1px solid var(--rule);border-radius:20px;padding:3px 11px;cursor:pointer;white-space:nowrap;
+  display:inline-flex;align-items:center}
+.sf-fold:hover{border-color:var(--accent)}
+.sf-fold[hidden]{display:none}
+/* on the computer's channel card, under its tags */
+a.book.chan .sf-fold{margin-top:10px}
+/* on the device's channel card, the same */
+.m-book.m-chancard .sf-fold{margin-top:10px}
+/* the app's heading over a channel's videos: the button before the name, on its line */
+.m-chead.sf-head{display:flex;align-items:center;gap:8px}
+.m-chead.sf-head>a{flex:1 1 auto;min-width:0}
+/* a channel's things, opened under its card: set in a little, so they read as its own */
+a.book.in-chan,.m-book.in-chan{margin-inline-start:22px}
+/* a jump lands the heading below the bar that stays at the top */
+[data-find-head]{scroll-margin-top:72px}
+/* the device's shelf two to a row (lib/mobile.css, 600 px and up): a channel opened takes its row */
+.m-shelf>.m-chancard.sf-head.sf-open{grid-column:1 / -1}

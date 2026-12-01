@@ -1306,7 +1306,9 @@ SHELL_APIS = ("/__hub/counts", "/books/__glossing", "%(decks)s/api/decks", "%(st
 
 # What the app needs whatever is kept and is not in SHARED: its own
 # description, which a phone re-reads, and the icon the hub draws.
-SHELL_EXTRA = ("/lib/shelfcounts.js", "/manifest.webmanifest", "/lib/icons/parseh-192.png")
+# The find bar of the shelves (a0.7.3) is in it: a shelf opened with the computer away still finds.
+SHELL_EXTRA = ("/lib/shelfcounts.js", "/lib/shelffind.js", "/lib/shelffind.css", "/manifest.webmanifest",
+               "/lib/icons/parseh-192.png")
 
 
 def shell(studio_base="/studio", decks_base="/exercises"):

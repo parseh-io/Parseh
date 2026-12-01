@@ -366,6 +366,16 @@ channel's own page, exactly as they are in the browser interface. It was one
 long list of every video of every channel before, which on a phone is a page
 you scroll past rather than one you choose from.
 
+Above them is the **find bar** every shelf has (the books' too): a search
+that filters as you type — a few letters of a title, a channel, a language —,
+the order (**Recently added**, **Recently opened**, **Title**), and the list
+of channels, which goes to the channel you pick. Each channel card also has a
+**▸ 8 videos** button that opens its videos where it is, without leaving the
+shelf; which ones are open is remembered on this phone
+([Finding a video](doc:The video index and channels)). In the app the shelf
+shows the videos themselves under their channels' headings, each heading with
+the same button to fold them away.
+
 A video opens the **player**: the video at the top, its transcript under it,
 every phrase glossed, the caption being said kept in view, and the same dock
 at the foot as a narrated book has — ↺, ⏯, ↻ and the speed. Hold ↺ or ↻ to

@@ -37,6 +37,7 @@ from books import all_books, ROOT, BOOKS_DIR                  # noqa: E402
 import scratch                                                # noqa: E402
 import languages                                              # noqa: E402
 import making                                                 # noqa: E402  a book an agent is still making says so on its card
+import shelffind                                              # noqa: E402  the find bar every shelf carries (a0.7.3)
 
 APP_NAME = "Parseh"
 
@@ -565,6 +566,27 @@ def gloss_tag(st, book=""):
     return ['<span class="tag on" data-glossed="%d/%d"%s>%d chunks glossed</span>' % (n, tot, at, tot)]
 
 
+def added(b):
+    """When a book came to the shelf, for the find bar's "Recently added" (lib/shelffind.py): its book.json's
+    "added" or "created" where it says, else when its book.json was last written."""
+    said = b.meta.get("added") or b.meta.get("created")
+    if isinstance(said, str) and said:
+        return said
+    try:
+        return time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(os.path.getmtime(os.path.join(b.dir, "book.json"))))
+    except (OSError, AttributeError, TypeError):
+        return ""
+
+
+def find_attrs(b, opened=None):
+    """What a search on a shelf finds a book by, and orders it by (a0.7.3, P1): its titles, native and Latin, its
+    authors, its blurb, its language and the variety it is written in."""
+    L = b.lang
+    words = [b.title, b.title_latin, b.meta.get("title_en", ""), b.author, b.author_latin, b.meta.get("blurb", ""),
+             L.variety_name_of(getattr(b, "variety", None)), b.slug] + shelffind.lang_words(L)
+    return shelffind.item(words, added(b), b.title_latin or b.title or b.slug, opened)
+
+
 def card(b):
     st = stats(b)
     L = b.lang
@@ -630,6 +652,7 @@ def card(b):
     whole = "" if st.get("built") else ' data-build="%s" data-what="%s"' % (esc(build), esc(what))
     if made:
         whole += ' data-making="%s"' % esc(b.rel_from_books())
+    whole += find_attrs(b)
     return """<a class="%s" href="%s" data-lang="%s"%s>
   %s%s
   <div class="fa"%s>%s</div>
@@ -781,7 +804,7 @@ def main():
 <link rel="stylesheet" href="%(lib)s/parseh.css">
 <link rel="stylesheet" href="%(lib)s/langs.css">
 <script src="%(lib)s/parseh.js"></script>
-</head><body class="index">
+%(find_assets)s</head><body class="index">
 <div class="parseh-bar">
   <a class="home" href="../" title="the hub"><span class="glyph">&#x67E;</span>%(app)s</a>
   <span class="where">books</span>
@@ -792,6 +815,7 @@ def main():
 <main>
   <h1 class="idx">Books</h1>
 %(chips)s
+%(find)s
 %(cards)s
 <a class="book sync add" href="add/">
   <div class="chname">&#65291; Add a book</div>
@@ -813,6 +837,9 @@ def main():
 %(relist)s
 </body></html>
 """ % {"app": APP_NAME, "lib": lib_rel, "cards": cards, "chips": chips,
+       # FINDING A BOOK (a0.7.3, P1): the find bar every shelf carries, its script and style by the same relative
+       # path as the rest, so the page finds its books opened off the disk too
+       "find": shelffind.bar("books") if bs else "", "find_assets": shelffind.assets(lib_rel),
        "take": (bundle_panel("book", "/books/__upload")
                 + shelf_panel("book", "/books/__backup", "/books/__restore")),
        "making": MAKING_JS + GLOSSING_JS, "relist": RELIST_JS}

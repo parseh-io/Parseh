@@ -64,6 +64,7 @@ import prompts      # noqa: E402  the prompts a person wrote, chosen by their id
 import words        # noqa: E402  a word line proposed where an answer left one out
 import wordline     # noqa: E402  and proved against the checker before it is given
 import make_index   # noqa: E402  the bundle panel both index pages share
+import shelffind    # noqa: E402  the find bar every shelf carries (a0.7.3)
 import anki_export  # noqa: E402  (stdlib-only)
 import anki_store   # noqa: E402  the deck store, shared with the book reader
 import import_apkg  # noqa: E402  bootstrap a deck the store has never held
@@ -386,7 +387,14 @@ SYNC_CARD = (
     '</a>')
 
 
-def video_card(m):
+def video_words(m, L):
+    """What a search on a shelf finds a video by (lib/shelffind.py): its titles, native and translated, its channel,
+    its language, the variety it is in, its blurb."""
+    return ([native_title(m), m.get("title"), m.get("channel"), m.get("blurb"),
+             L.variety_name_of(m.get("variety"))] + shelffind.lang_words(L))
+
+
+def video_card(m, in_chan=False):
     # the link names the directory, as it always did: that is what the
     # player page looks up first, and it is the id unless someone renamed
     # the folder (check_annotations warns about that, and still passes)
@@ -430,8 +438,10 @@ def video_card(m):
                   'data-what="%s" data-body=\'%s\'>&#10005;</button>'
                   % (BASE, esc(m.get("title") or vid),
                      esc(json.dumps({"video": vid}))))
+    # what the find bar finds it by, and orders it by (lib/shelffind.py, a0.7.3)
+    find = shelffind.item(video_words(m, L), m.get("added") or "", m.get("title") or native_title(m) or vid)
     return (
-        '<a class="book%s" href="%s/v/%s/" data-lang="%s">\n'
+        '<a class="book%s%s" href="%s/v/%s/" data-lang="%s"%s>\n'
         '  %s\n'
         '  <div class="fa" lang="%s" dir="%s">%s</div>\n'
         '  <div class="by">%s</div>\n'
@@ -439,7 +449,8 @@ def video_card(m):
         '  <div class="blurb">%s</div>\n'
         '  <div class="tags">%s</div>\n'
         '</a>' % (
-            " pending" if pending else "", BASE, esc(vid), L.code, delete_btn,
+            " pending" if pending else "", " in-chan" if in_chan else "", BASE, esc(vid), L.code, find,
+            delete_btn,
             L.code, L.dir, esc(native_title(m) or m.get("title") or vid),
             esc(m.get("channel") or ""),
             esc(m.get("title") or vid), esc(m.get("channel") or "?"),
@@ -472,11 +483,13 @@ def channel_card(c):
     for lvl in levels:
         tags.append('<span class="tag">%s</span>' % esc(lvl))
     tags += variety_tags(c["videos"])
+    # the heading of the channel's group on the shelf: its videos follow it, and fold under it (lib/shelffind.js)
     return (
-        '<a class="book chan" href="%s/c/%s/" data-lang="%s">\n'
+        '<a class="book chan" href="%s/c/%s/" data-lang="%s"%s>\n'
         '  <div class="chname">%s</div>\n'
         '  <div class="tags">%s</div>\n'
-        '</a>' % (BASE, esc(c["slug"]), esc(c["lang"]), esc(c["name"]), "".join(tags)))
+        '</a>' % (BASE, esc(c["slug"]), esc(c["lang"]), shelffind.head(c["lang"], c["slug"], c["name"]),
+                  esc(c["name"]), "".join(tags)))
 
 
 def lang_head(L, n):
@@ -512,16 +525,21 @@ def index_page():
     else:
         # a.book[data-lang], not a.book: the add and sync cards carry no
         # language and must stay whatever chip is picked
-        parts = [languages.chips_html(counts, selector="a.book[data-lang], .lang-head")]
+        # FINDING ONE VIDEO AMONG FIFTY (a0.7.3, P1): the find bar, and each channel's videos after its card, shut
+        # until it is opened (the fold remembered on this device) and looked through by a search
+        parts = [languages.chips_html(counts, selector="a.book[data-lang], .lang-head"),
+                 shelffind.bar("videos", shelffind.channels(chans, lambda slug: "%s/c/%s/" % (BASE, slug)), "shut")]
         for L in languages.LANGS.values():
             mine = [c for c in chans if c["lang"] == L.code]
             if not mine:
                 continue
             parts.append(lang_head(L, counts.get(L.code, 0)))
-            parts.extend(channel_card(c) for c in mine)
+            for c in mine:
+                parts.append(channel_card(c))
+                parts.extend(video_card(m, in_chan=True) for m in c["videos"])
         body = "\n".join(parts)
     head = page_head(
-        "Videos", "Videos", "", "videos")
+        "Videos", "Videos", "", "videos", also=shelffind.assets())
     pending = ''
     import asrpending
     for row in asrpending.listing():
@@ -563,8 +581,11 @@ def channel_page(slug):
     head = page_head(
         name, esc(name),
         '<a class="crumb" href="%s/">&lsaquo; all channels</a>' % BASE,
-        '<a href="%s/">videos</a> &rsaquo; %s' % (BASE, esc(name)))
-    body = "\n".join(video_card(m) for m in videos)
+        '<a href="%s/">videos</a> &rsaquo; %s' % (BASE, esc(name)), also=shelffind.assets())
+    # the find bar here too, its channel list the way to the others (a0.7.3, P1)
+    every = list_channels()
+    body = (shelffind.bar("videos", shelffind.channels(every, lambda s: "%s/c/%s/" % (BASE, s)), current=slug)
+            + "\n" + "\n".join(video_card(m) for m in videos))
     # THE ADD CARD HERE TOO (TO-DO §5.14): the foot says "press Add a video
     # above", and a channel's page is where one more of its videos is wanted
     return head + body + ADD_CARD + (PAGE_FOOT % FOOT_NOTE)

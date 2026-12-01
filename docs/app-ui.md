@@ -766,9 +766,49 @@ Decision 5 holds (1, 2, 2, 3). Two things are added:
   shelf on a tablet sideways (seven languages, one book each) is seven rows of one card, two thirds of each row
   empty; as blocks it is three rows. The chips hide whole groups, so filtering still works.
 
+### Finding things on a shelf (a0.7.3, P1)
+
+The owner's point 5 of 2026-11-30: one video among fifty could not be found. Every shelf now carries **one find
+bar**, the same script and style everywhere (`lib/shelffind.js`, `lib/shelffind.css`; the markup from
+`lib/shelffind.py`): the computer's `/books/` and `/youtube/` and its channel pages, the device's `/m/books/`,
+`/m/videos/` (the channel cards, or in the app the videos under their channels' headings) and `/m/videos/<channel>/`.
+The studio's library keeps its own search row (a server search, `store.list_docs`, with "search in the text too"),
+folded the same way and given the same orders.
+
+* **The search** filters as it is typed, on what the page carries -- no network, so it works with the computer away
+  and on a library opened off the disk. A thing's words are written into its card (`data-find`): titles native,
+  Latin and English, channel, author, blurb, the language by its English name, its own name and its code. Every word
+  typed must be found. Both sides are folded by `find_fold` (`lib/languages.py`, and the same function in the
+  script; `tests/shelffind.mjs` holds the two to each other): case; accents and vowel marks (NFKD, the combining
+  marks, the harakat, the Hebrew points, the nukta; NFC again so the kana keep their voicing); the joins nobody types
+  (tatweel, ZWNJ, the direction marks); the Persian and Arabic spellings of one letter (ي ى ئ → ی, ك → ک, ة ۀ ە → ه,
+  أ إ آ ٱ → ا, ؤ → و) and the joining forms; the digits of Persian, Arabic and Devanagari. `languages.fold` (tags,
+  slugs, alignment) is untouched.
+* **The order**: Recently added (the default: `video.json`'s `added`, a book's `added`/`created` or else its
+  `book.json`'s date), Recently opened, Title; remembered per kind of shelf on this device. "Opened" is this
+  device's own record, `localStorage.parseh_opened` (an address → a time, the 400 latest), written by `parseh.js` when
+  a reader or a player opens and by the find script when a card is followed; on `/m/books/` the toolbox's reading
+  place (`prefs.places`, any device) counts too. A channel's group moves as one, its newest (or last opened) thing
+  standing for it; the "No channel" group stays last; the languages keep the registry's order.
+* **The channels** (videos): a select of every channel with its count. Picked, the page scrolls to the channel's
+  heading and opens it; a page without that heading (a channel's own page) goes to the channel's page.
+* **The folds**: each channel heading -- the channel card on the computer and on `/m/videos/`, the app's heading --
+  gets a button (**▸ 8 videos** / **▾ 8 videos**) that shows or hides its things where they are, the card's link
+  not followed. Shut at first on the computer and on the mobile pages (the shelf looks as it did: channels),
+  open at first in the app (it showed the videos); remembered per page on this device
+  (`localStorage.parseh_find_fold`). A search looks through shut groups.
+* **With the chips**: the search hides with its own classes (`.find-out`, `.find-folded`), never `hidden`, which is
+  the chips'; a thing shows when both let it. An empty result says so and offers **Clear the search**; when the chip
+  hides what the search found, it says how many are in other languages and offers **Show every language**.
+* **The keyboard and the screen**: the field, the order, the channels and the fold buttons are in the tab order; `/`
+  puts the cursor in the field, Escape clears it. The field takes the direction of what is typed (`dir=auto`). One
+  row on a wide screen, the field on its own row under 540 px; 44-px targets on a touch screen, 48 px in the app.
+* **Offline**: the two files are in the app's shell (`lib/offline.py SHELL_EXTRA`).
+
 ### The keyboard, back, the background
 
-* **Keyboard:** the shelves have no field (the `/` filter of decision 6 would be one; Add hides while it is up).
+* **Keyboard:** the shelves' one field is the find bar's (a0.7.3, above; `/` reaches it); Add hides while the
+  keyboard is up.
 * **Back:** an open Add or Fetch sheet closes first; then the page goes back; on the hub, back leaves the app.
 * **Background:** a fetch goes on in the server; its progress is read again on the way back (`Devkit.progress` by
   the unit's id). `onResume` re-reads the shelf, because a sync may have brought or removed things meanwhile: the
