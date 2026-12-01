@@ -72,6 +72,12 @@
    (the bar's .home, .hub .brand .lat, and lib/mobile.css's twins). */
 @font-face{font-family:Vazirmatn;src:url(fonts/Vazirmatn.woff2) format('woff2');
   font-weight:100 900;font-display:swap}
+/* the interface's own Nastaliq words, shaped once (lib/nastaliqwords.py): the پ of the home link, the brand
+   پارسه and the doors' names are each ONE glyph of this face, so no page shapes Nastaliq to draw its chrome --
+   a hub that did held another device's renderer for seconds (a0.7.3).  Nastaliq itself stays for what a person
+   reads in it: a book's fourth level, a title in its own language */
+@font-face{font-family:'Parseh Nastaliq Words';src:url(fonts/ParsehNastaliqWords.woff2) format('woff2');
+  font-display:swap}
 @font-face{font-family:'Noto Nastaliq Urdu';
   src:url(fonts/NotoNastaliqUrdu.woff2) format('woff2');font-display:swap}
 @font-face{font-family:'Noto Naskh Arabic';
@@ -116,11 +122,24 @@ body{margin:0;background:var(--bg);color:var(--ink);
 /* the پ of the home link is the brand, Persian on every page -- including a
    Japanese reader whose <html data-lang="ja"> would otherwise hand it the
    gothic face -- so it names the Persian token, not the inherited one */
-.parseh-bar .home .glyph{font-family:var(--tl-alt-fa,'Noto Nastaliq Urdu',Vazirmatn,serif);
+.parseh-bar .home .glyph{font-family:'Parseh Nastaliq Words',Vazirmatn,serif;
   font-size:16px;line-height:1;width:28px;height:28px;border-radius:50%;
   background:var(--accent);color:var(--accent-fg);
   display:inline-flex;align-items:center;justify-content:center;padding-bottom:6px}
 .parseh-bar .home:hover{color:var(--accent)}
+/* the پ of a reader's and the player's header (header a.home.glyph): the same face, here so that a reader
+   built before a0.7.3, whose own rule names Nastaliq, has it without a rebuild (one element more: it wins) */
+html header a.home.glyph{font-family:'Parseh Nastaliq Words',Vazirmatn,serif}
+/* IN THE APP, NO NASTALIQ AT ALL (the owner, 2026-12-01: "deactivate level 4 font for Persian books on app-mode,
+   so that this will never cause any issue in opening a Persian book").  Persian's alternate face is its main face
+   there -- a shelf's Persian titles, a document's {tl font=nastaliq}, a video's title -- so no page of the app asks
+   for Noto Nastaliq Urdu or shapes it; and a reader's fourth level, Nastaliq, is not offered: the level and its
+   button are not drawn (lib/gear-reader.js leaves it out of the gear).  Only drawn: a fourth level ticked before,
+   here or on a computer, stays ticked in this device's own keeping (bk_no4), untouched, and the computer keeps it
+   as it is.  The computer's pages are not in the app mode: nothing changes there */
+html[data-app]{--tl-alt-fa:var(--tl-font-fa)}
+html[data-app][data-lang=fa] .p4,html[data-app] [data-lang=fa] .p4,
+html[data-app][data-lang=fa] [data-toggle=no4]{display:none!important}
 .parseh-bar .where{color:var(--faint);font-size:13px}
 .parseh-bar .where a{color:var(--dim);text-decoration:none}
 .parseh-bar .where a:hover{color:var(--accent)}
@@ -315,7 +334,7 @@ footer.idx a{color:var(--dim)}
 .hub .brand{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:34px}
 /* the brand (پارسه) and the door glyphs are written in the hub with
    data-lang="fa": the toolbox's name is Persian whatever is being learned */
-.hub .brand .fa{font-family:var(--tl-alt,'Noto Nastaliq Urdu',Vazirmatn,serif);font-size:44px;
+.hub .brand .fa{font-family:'Parseh Nastaliq Words',Vazirmatn,serif;font-size:44px;
   line-height:1.6;direction:var(--tl-dir,rtl);color:var(--accent)}
 /* the Latin name, in TeX Gyre Chorus as on the website's front page; one weight,
    so 400 and not the 600 the sans had (a browser would fake the bold).  The
@@ -332,7 +351,7 @@ a.door{display:block;text-decoration:none;color:inherit;background:var(--card);
   border:1px solid var(--rule);border-radius:14px;padding:20px 20px 16px;
   transition:border-color .12s, transform .12s;min-height:170px}
 a.door:hover{border-color:var(--accentlt);transform:translateY(-2px)}
-a.door .dfa{font-family:var(--tl-alt,'Noto Nastaliq Urdu',Vazirmatn,serif);font-size:28px;
+a.door .dfa{font-family:'Parseh Nastaliq Words',Vazirmatn,serif;font-size:28px;
   line-height:1.9;direction:var(--tl-dir,rtl);text-align:start;color:var(--accent)}
 a.door .dname{font-size:19px;font-weight:600;margin-top:2px}
 a.door .dwhat{color:var(--dim);font-size:13.5px;margin-top:6px;line-height:1.5}
