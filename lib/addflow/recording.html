@@ -22,7 +22,8 @@
   var facts = null, chosen = null, length = 0;
   var key = 'addup:recording';
   function fact(k, v) { return '<div><span class="k">' + AF.esc(k) + '</span><span class="v">' + AF.esc(v) + '</span></div>'; }
-  $('.af-back').addEventListener('click', function () { if (history.length > 1) history.back(); else location.href = '/m/books/'; });
+  // back is up (a0.7.3): the books, at once -- never history.back(), which led wherever the WebView had been
+  $('.af-back').addEventListener('click', function () { K.leave ? K.leave('/m/books/') : (location.href = '/m/books/'); });
   $('.af-more').hidden = true;
   AF.json('/__add/book?book=' + encodeURIComponent(book)).then(function (r) {
     if (r.status !== 200) { AF.refuse($('#rec'), r.body.error || 'No such book.'); $('#choose').disabled = true; return; }

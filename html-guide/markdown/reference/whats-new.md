@@ -29,6 +29,7 @@ guide and rebuilds the readers by itself.
 - An answer that misses captions is kept, and the video can be added with them **left to gloss in the player**. In the app, the prompt, the parts copied and every answer received come back after Android stopped Parseh, and the prompt is not made again unless what it was made from changed. [The answer](../videos/adding-a-video.md#the-answer).
 - A tap just after a sheet or a dialog closes is no longer lost: for the fifth of a second it took to fade away, it caught every tap, so a button pressed then seemed to do nothing.
 - Parseh's pages open faster everywhere: every answer of its server used to wait about 40 ms for the network to acknowledge its first half, and a page asks for a dozen. On another device, Settings and the hub's backup tag no longer wait, after a start, for Parseh to look through the whole shelf: they show what is known at once and fill in the rest when the look is over.
+- In the Android app, **back goes to the page above** (a deck to Exercises, an add to its shelf, a reader to Books), never to whatever page came before; every page that is not a shelf has **⌂** beside ← to go home; and neither waits for the server: a page that is waiting on something is left at once, with what you typed kept. [← and ⌂](../getting-started/the-hub.md#back-and-home).
 
 ## a0.7.2 — 30 November 2026
 
