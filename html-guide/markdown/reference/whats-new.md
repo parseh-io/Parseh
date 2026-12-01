@@ -15,7 +15,7 @@ change. A new version comes in from **Settings → Updating Parseh**
 ([Updating Parseh](../getting-started/updating.md)), which compiles this
 guide and rebuilds the readers by itself.
 
-## a0.7.3 — not yet released
+## a0.7.3 — 1 December 2026
 
 - The Android app’s notification follows every piece of background work: a job on a computer with what the computer is doing and how far it has got, and the device’s own long work (building readers, bringing things in, fetching speech packs, dictionaries and analyzers). The app asks for notifications at the first pairing with a computer. [In the app’s notification](../getting-started/several-computers.md#in-the-apps-notification).
 - **Find on every shelf**: the videos, a channel's page, the books, and their pages on a phone or tablet have a search that filters as you type — a few letters of a title, a channel, an author, a language, a word of the blurb, with accents, vowel marks and the two spellings of a Persian or Arabic letter not mattering —, an order (**Recently added**, **Recently opened**, **Title**), and for videos a list of the channels to jump to; each channel's videos open and shut under it, remembered on that device. The studio's library searches the same way and gains **Recently opened**. [Finding a video](../videos/finding-a-video.md#finding-a-video), [Finding a book](../books/library.md#finding-a-book).
