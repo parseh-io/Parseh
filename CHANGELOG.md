@@ -12,6 +12,8 @@
 ### Fixed
 - The hub’s count pills are as tall as their text
 - A device’s Add a video keeps the chosen language through a reload instead of falling back to English
+- The hub’s Persian words come already shaped, so no page waits seconds on Nastaliq
+- In the app, no Nastaliq: a Persian book has no fourth level there, and the computer keeps its own
 
 ## [a0.7.2] - 2026-11-30
 ### Added
