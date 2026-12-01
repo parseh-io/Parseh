@@ -15,6 +15,8 @@ change. A new version comes in from **Settings → Updating Parseh**
 ([Updating Parseh](../getting-started/updating.md)), which compiles this
 guide and rebuilds the readers by itself.
 
+## a0.7.4 — not yet released
+
 ## a0.7.3 — 1 December 2026
 
 - The Android app’s notification follows every piece of background work: a job on a computer with what the computer is doing and how far it has got, and the device’s own long work (building readers, bringing things in, fetching speech packs, dictionaries and analyzers). The app asks for notifications at the first pairing with a computer. [In the app’s notification](../getting-started/several-computers.md#in-the-apps-notification).

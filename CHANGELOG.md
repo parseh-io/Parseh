@@ -1,3 +1,6 @@
+## [a0.7.4] - unreleased
+### Added
+
 ## [a0.7.3] - 2026-12-01
 ### Added
 - The app's notification shows all background work with its stage, and is asked for at the first pairing
