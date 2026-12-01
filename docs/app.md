@@ -425,3 +425,13 @@ through `ParsehPage`, `save()` through the stand-in.
 `tests/app_launcher.mjs` is the launcher's own test: a device in each form, the hub, a screenshot, the bridge's
 stand-in, a turn without a reload, the keyboard, the insets, and the limits refusing a Python subprocess on a real
 path of the server.
+
+`tests/app_latency.mjs` (a0.7.3) times what a person's taps ask of the device's server while it works: idle, with
+a store of big drafts, during a first sync of a computer's shelf (`tests/latency_harness.py`), and at once after a
+cold start. A tap's request and a page's load must each come within 1 s, a loaded page must hold fewer than 5
+requests open (Chromium gives a host 6 connections), no answer may pay Nagle's 40 ms, and Settings' summary must
+answer at once, saying `pending`, while the start's walk of the shelves runs (slowed by `<tree>/walk-delay`, the
+seam in `tests/app_device.py`). A request slower than 1 s gets a stack of every thread of the server
+(`startDevice({threads: <file>})`, faulthandler on SIGUSR1). `LAT_MEASURE=1` measures without judging;
+`LAT_SLOW=N` runs the server at about 1/N of the computer's speed (SIGSTOP/SIGCONT), `LAT_BOOKS`, `LAT_VIDEOS`
+and `LAT_FILM_KIB` size the shelf.
