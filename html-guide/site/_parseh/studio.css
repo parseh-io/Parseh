@@ -946,6 +946,8 @@ html[data-sheet="dark"] :is(.pz,.modal-overlay) figure.latex img,html[data-sheet
   width: 1.7rem; height: 1.7rem; border-radius: 50%;
   display: inline-flex; align-items: center; justify-content: center;
   font-size: 1rem; padding-bottom: .2rem;}
+@font-face{font-family: "Parseh Nastaliq Words"; font-display: swap;
+  src: url(fonts/ParsehNastaliqWords.woff2) format("woff2");}
 @font-face{font-family: "TeX Gyre Chorus"; font-display: swap;
   src: url(fonts/texgyrechorus-mediumitalic.otf) format("opentype");}
 :is(.pz,.modal-overlay) .hublink{display: inline-flex; align-items: center; gap: .4rem; text-decoration: none;
@@ -953,7 +955,7 @@ html[data-sheet="dark"] :is(.pz,.modal-overlay) figure.latex img,html[data-sheet
   font-family: "TeX Gyre Chorus", "Apple Chancery", cursive; font-size: 1.2rem; line-height: 1;
   border-radius: 6px; border: 1px solid transparent; white-space: nowrap;}
 :is(.pz,.modal-overlay) .hublink:hover{color: var(--accent); border-color: var(--chrome-line);}
-:is(.pz,.modal-overlay) .hublink .glyph{font-family: "Noto Nastaliq Urdu", var(--fa-font); background: var(--accent); color: var(--accent-fg);
+:is(.pz,.modal-overlay) .hublink .glyph{font-family: "Parseh Nastaliq Words", var(--fa-font); background: var(--accent); color: var(--accent-fg);
   width: 1.45rem; height: 1.45rem; border-radius: 50%; font-size: .85rem;
   display: inline-flex; align-items: center; justify-content: center; padding-bottom: .3rem;}
 :is(.pz,.modal-overlay) .doc-title{font-family: var(--serif); font-weight: 700; font-size: 1.05rem;

@@ -9,6 +9,10 @@ Copyright 2019-2020 Google LLC. All Rights Reserved.
 Noto Nastaliq Urdu (NotoNastaliqUrdu-Regular.ttf, NotoNastaliqUrdu.woff2):
 Copyright 2014 Google Inc. All Rights Reserved.
 
+Parseh Nastaliq Words (ParsehNastaliqWords.woff2), nine words drawn from Noto
+Nastaliq Urdu by lib/nastaliqwords.py:
+Copyright 2014 Google Inc. All Rights Reserved. Words drawn from it by Parseh (lib/nastaliqwords.py).
+
 Noto Serif Devanagari (NotoSerifDevanagari-Regular.ttf,
 NotoSerifDevanagari-Bold.ttf, NotoSerifDevanagari.woff2):
 Copyright 2019 Google Inc. All Rights Reserved.
