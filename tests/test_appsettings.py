@@ -75,9 +75,17 @@ class Reminder(unittest.TestCase):
             self.assertIn('href="/m/settings/"', door)
             self.assertIn('data-settings-backup-pending data-count-placeholder=', door)
             initial.result.assert_not_called()
+            # a0.7.3: while the walk runs, the summary answers at once, from what the log knows, and says pending
+            import time
+            t = time.monotonic()
+            early = appsettings.summary(self.NOW)
+            self.assertLess(time.monotonic() - t, 1.0)
+            self.assertTrue(early["pending"])
+            self.assertFalse(early["backup"]["warn"])          # nothing known yet as made here
             initial.set_result([])
-            backup = appsettings.summary(self.NOW)["backup"]
-            initial.result.assert_called_once_with()
+            later = appsettings.summary(self.NOW)
+            self.assertFalse(later["pending"])
+            backup = later["backup"]
             self.assertTrue(backup["warn"])
             self.assertEqual(backup["said"], "No backup yet of what you made here")
 
