@@ -1316,13 +1316,14 @@ async function partVideo() {
      'the transcript has its seams, each with its +');
   assert(!(await isDrawn(page, '#segs .gap .plus')), 'the player: no + between the captions to write a note with');
   allFit(await targets(page, 'header a[href], header button'), 'its header: 48px, on the screen');
-  // the gear opens the rest, a group to a line (it took ⋯'s place; tests/gear_player.mjs drives every row)
+  // the gear opens the rest, a group to a line (it took ⋯'s place; tests/gear_player.mjs drives every row); a0.7.3:
+  // "This video" holds the change of the video's language (lib/vidlang.js)
   await tap(page, 'header > button.pg-gear');
   await settle(page);
   // (the sheet draws one theme at a time: what the page offers is what is not `hidden`, and what its index lists)
   eq(await page.evaluate(() => [...document.querySelectorAll('.pg-panel[data-pg-page=video] [data-pg-group]')]
        .filter(e => !e.hidden).map(e => e.getAttribute('data-pg-group'))),
-     ['watching', 'looking', 'playback', 'text'].concat(await page.evaluate(() => window.ParsehZoom ? ['zoom'] : []), ['colours', 'interface']),
+     ['watching', 'looking', 'playback', 'text'].concat(await page.evaluate(() => window.ParsehZoom ? ['zoom'] : []), ['colours', 'thisvideo', 'interface']),
      'the gear opens the groups this page has');
   await tap(page, 'header > button.pg-gear');
 

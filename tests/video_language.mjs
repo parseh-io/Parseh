@@ -115,16 +115,23 @@ try {
   const ask = await until(() => page.evaluate(() => { const d = document.querySelector('[data-vl=ask]'); return d && d.textContent; }));
   assert(/This text looks like Persian, not English — which is it\?/.test(ask || ''), 'asked: "This text looks like Persian, not English — which is it?"');
   assert((await page.$$eval('[data-vl=ask] .vl-way', b => b.map(x => x.dataset.v).join())) === 'fa,en', 'the two choices, Persian first');
-  assert(await page.evaluate(() => document.activeElement && document.activeElement.dataset.v === 'fa'), 'the first choice has the focus');
+  // the question takes the focus 30 ms after it is drawn (lib/vidlang.js ask()): wait for it rather than look once
+  assert(await until(() => page.evaluate(() => document.activeElement && document.activeElement.dataset.v === 'fa'), 2000),
+         'the first choice has the focus');
   assert(!(await exists(VIDS + '/english/qQ7Ab3dE9fG')) && !(await exists(VIDS + '/persian/qQ7Ab3dE9fG')), 'nothing filed while it asks');
   await page.click('[data-vl=ask] .vl-way[data-v=fa]');
   assert(await until(() => exists(VIDS + '/persian/qQ7Ab3dE9fG/video.json'), 30000), 'Persian chosen: filed under videos/persian/');
   assert(JSON.parse(await Deno.readTextFile(VIDS + '/persian/qQ7Ab3dE9fG/video.json')).language === 'fa', 'its video.json says "fa"');
   assert(await page.inputValue('#lang').catch(() => 'fa') === 'fa' || /\/youtube\/v\//.test(page.url()), 'the language select followed (or the player opened)');
+  assert(await until(() => /\/youtube\/v\//.test(page.url()), 30000), 'the page went on to the player');
+  await page.waitForLoadState('load');
   await startEmpty('rR8Bc4eF0gH', 'en');
   await until(() => page.$('[data-vl=ask]'));
   await page.click('[data-vl=ask] .vl-way[data-v=en]');
   assert(await until(() => exists(VIDS + '/english/rR8Bc4eF0gH/video.json'), 30000), 'English chosen: filed under English all the same');
+  // the add page goes on to the player by itself once the video is filed: wait for it, or the next page.goto races it
+  assert(await until(() => /\/youtube\/v\//.test(page.url()), 30000), 'and the page went on to the player');
+  await page.waitForLoadState('load');
   await startEmpty('sS9Cd5fG1hI', 'en');
   await until(() => page.$('[data-vl=ask]'));
   await page.keyboard.press('Escape');
