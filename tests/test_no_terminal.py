@@ -327,7 +327,7 @@ class TheVideoPages(unittest.TestCase):
         chans = [{"slug": "ch", "name": "A channel", "lang": "fa",
                   "videos": [{"id": "v1", "title": "t", "lang": "fa", "added": "2026-11-01"}]}]
         with mock.patch.object(ytpages, "list_channels", lambda: chans), \
-                mock.patch.object(ytpages, "video_card", lambda m: "<a class=\"book\" data-lang=\"fa\">v</a>"), \
+                mock.patch.object(ytpages, "video_card", lambda m, **k: "<a class=\"book\" data-lang=\"fa\">v</a>"), \
                 mock.patch.object(ytpages, "channel_card", lambda c: "<a class=\"book\" data-lang=\"fa\">c</a>"):
             index = ytpages.index_page()
             channel = ytpages.channel_page("ch")

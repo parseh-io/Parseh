@@ -574,7 +574,7 @@ def added(b):
         return said
     try:
         return time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(os.path.getmtime(os.path.join(b.dir, "book.json"))))
-    except OSError:
+    except (OSError, AttributeError, TypeError):
         return ""
 
 

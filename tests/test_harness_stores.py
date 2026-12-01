@@ -63,6 +63,8 @@ HARNESSES = {
     "speech_harness.py": "redirects",
     "studio_harness.py": "redirects",
     "mobile_harness.py": "cardkit_harness.py",
+    # a0.7.3: the shelves with sixty videos the find bar is driven on (tests/shelffind.mjs)
+    "shelffind_harness.py": "appmode_harness.py",
     # a0.7.0: the Devices page's server and the sync suites' whole installs (each in its own temporary tree)
     "devices_harness.py": "cardkit_harness.py",
     "sync_harness.py": "cardkit_harness.py",

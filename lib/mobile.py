@@ -1530,7 +1530,9 @@ def _videos_by_channel(chans):
                                  selector=".m-book[data-lang], .m-lhead, .m-chead")
     if chans:
         # the videos open under their headings, as the app always showed them; each folds (a0.7.3, P1)
-        chips += "\n" + shelffind.bar("videos", shelffind.channels(chans, lambda s: "/m/videos/%s/" % s), "open")
+        # the videos that name no channel are "No channel" here, as their heading says
+        named = [c if any(m.get("channel") for m in c["videos"]) else dict(c, name="No channel") for c in chans]
+        chips += "\n" + shelffind.bar("videos", shelffind.channels(named, lambda s: "/m/videos/%s/" % s), "open")
     if not chans:
         out.append('<div class="m-empty"><p>No video is here yet.</p>%s</div>' % _arrive("Videos"))
     return _videos_frame("Videos", "", "\n".join(o for o in out if o), "Videos", "/youtube/", chips)
