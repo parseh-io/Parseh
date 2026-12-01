@@ -191,16 +191,17 @@ async function forms() {
     check(`${f}: the layout by default — ${f === 'tablet-sideways' ? 'side by side' : 'one at a time'} (decision 2)`,
       lay.mode === (f === 'tablet-sideways' ? 'two' : 'one') && lay.sw === (lay.mode === 'one'), JSON.stringify(lay));
     // the one app bar (the review's lane C, F4): ← · the title · Preview/Text · Save · ⋯ in ONE row; Layout and ＋ in ⋯
+    // (a0.7.3: ⌂ home stands beside ← when the row has room for it)
     const eb = await p.evaluate(() => {
       const b = document.querySelector('.dk-bar.ae-bar'), vis = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none';
       const ctl = b ? [...b.querySelectorAll('button,a[href]')].filter(vis) : [];
       return {bar: !!b, rows: new Set(ctl.map(c => Math.round(c.getBoundingClientRect().top))).size,
-              ids: ctl.map(c => c.id || c.className.split(' ')[0]), over: ctl.some(c => c.getBoundingClientRect().right > innerWidth + 0.5),
+              ids: ctl.map(c => c.id || c.getAttribute('data-dk-bar-item') || c.className.split(' ')[0]), over: ctl.some(c => c.getBoundingClientRect().right > innerWidth + 0.5),
               layoutInBar: !!document.querySelector('.dk-bar #ae-layout, .dk-bar #ae-add')};
     });
-    check(`${f}: F4 — the bar is ← · title · ${lay.mode === 'one' ? 'Preview · ' : ''}Save · ⋯, one row; Layout and ＋ are in ⋯`,
+    check(`${f}: F4 — the bar is ← · (⌂) · title · ${lay.mode === 'one' ? 'Preview · ' : ''}Save · ⋯, one row; Layout and ＋ are in ⋯`,
       eb.bar && eb.rows === 1 && !eb.over && !eb.layoutInBar &&
-      eb.ids.join(',') === ['ae-back', 'ae-title'].concat(lay.mode === 'one' ? ['ae-switch'] : []).concat(['ae-save', 'ae-more']).join(','),
+      eb.ids.filter((x, i) => !(x === 'home' && i === 1)).join(',') === ['ae-back', 'ae-title'].concat(lay.mode === 'one' ? ['ae-switch'] : []).concat(['ae-save', 'ae-more']).join(','),
       JSON.stringify(eb));
     await measure(`${f}: the editor`);
     await shot(`${f}--01-text`, 'the editor, its default layout');

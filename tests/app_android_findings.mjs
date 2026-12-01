@@ -153,7 +153,7 @@ async function videoPickers() {
   const files = await pickerFiles();
   const draftPath = '/__drafts/add%3Avideo';
   await freshAdd('video');
-  await p.locator('[data-v=file]').tap();
+  await p.getByRole('radio', {name: /A film or a sound on this device/}).tap();
   await p.locator('#choose-film').waitFor({state: 'visible'});
   async function race(button, path, hold, wait) {
     await dev.background();
