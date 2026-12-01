@@ -19,6 +19,7 @@
 - In the app, no Nastaliq: a Persian book has no fourth level there, and the computer keeps its own
 - On a slow device, a video’s cut, join and edits no longer fail with “no such video”
 - A sync’s bar no longer shows full for a book that has only begun to arrive
+- A document whose sending was cut by a reload or a closed app offers “choose it again”, not a dead row
 
 ## [a0.7.2] - 2026-11-30
 ### Added

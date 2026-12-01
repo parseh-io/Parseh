@@ -390,8 +390,13 @@
     return file.text().then(function (text) {
       return AF.json('/studio/api/docs', Object.assign({markdown: text, check_header: !extra.header, name: f.name}, extra));
     }).then(done, failed);
-    function failed(e) { done({status: 0, body: {error: (e && e.message) || 'could not be added'}}); }
+    // a request cut because the page is going (a reload, back, the app killed) is no answer about the file: the row
+    // stays "sending", which the page opened again shows as "did not finish; choose it again" (never a dead row)
+    function failed(e) { if (!leaving) done({status: 0, body: {error: (e && e.message) || 'could not be added'}}); }
   }
+  var leaving = false;
+  ['beforeunload', 'pagehide'].forEach(function (t) { addEventListener(t, function () { leaving = true; }); });
+  addEventListener('pageshow', function () { leaving = false; });
   // a row whose file this page no longer holds: the picker again, for that row alone
   function chooseAgain(n) {
     AF.pick('.md,.markdown,.zip,text/markdown,application/zip', false).then(function (fs) {

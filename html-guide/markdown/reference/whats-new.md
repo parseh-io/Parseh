@@ -34,6 +34,7 @@ guide and rebuilds the readers by itself.
 - In the Android app, **back goes to the page above** (a deck to Exercises, an add to its shelf, a reader to Books), never to whatever page came before; every page that is not a shelf has **⌂** beside ← to go home; and neither waits for the server: a page that is waiting on something is left at once, with what you typed kept. [← and ⌂](../getting-started/the-hub.md#back-and-home).
 - On another device that is slow to open a video, its ✎ tools no longer refuse every cut, join and edit with *no such video* until the page is opened again.
 - A sync’s bar no longer shows full for a book that has only begun to arrive and then drops back: it shows the books before it until the book’s own bytes are counted.
+- On another device, a document that was still being sent when its page was reloaded or the app was closed comes back as *did not finish; choose it again*, no longer as a row that says *Failed to fetch* and offers nothing.
 
 ## a0.7.2 — 30 November 2026
 
