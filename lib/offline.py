@@ -138,6 +138,7 @@ SHARED = (
     "/lib/decomposition.js", "/lib/decomposition.css",
     "/lib/cardkit.js", "/lib/cardkit.css", "/lib/timeline.js", "/lib/timeline.css",
     "/lib/fonts/Vazirmatn.woff2", "/lib/fonts/NotoNastaliqUrdu.woff2",
+    "/lib/fonts/ParsehNastaliqWords.woff2",       # the bars' پ, the brand, the doors (lib/nastaliqwords.py)
     "/lib/fonts/NotoNaskhArabic.woff2", "/lib/fonts/NotoSerifDevanagari.woff2",
     # the face that sets the NAME Parseh in the bar of every page and in the hub's
     # title (lib/parseh.css): 100 kB, once, so that a page opened with the computer
