@@ -1,4 +1,4 @@
-## [a0.7.4] - unreleased
+## [a0.7.4] - 2026-12-02
 ### Fixed
 - On another device, opening the add page again while a file is being added no longer adds it again
 
