@@ -17,6 +17,8 @@
 - In the app, back goes to the page above, ⌂ goes home, and neither waits on the server
 - The hub’s Persian words come already shaped, so no page waits seconds on Nastaliq
 - In the app, no Nastaliq: a Persian book has no fourth level there, and the computer keeps its own
+- On a slow device, a video’s cut, join and edits no longer fail with “no such video”
+- A sync’s bar no longer shows full for a book that has only begun to arrive
 
 ## [a0.7.2] - 2026-11-30
 ### Added

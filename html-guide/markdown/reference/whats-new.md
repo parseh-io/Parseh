@@ -32,6 +32,8 @@ guide and rebuilds the readers by itself.
 - A tap just after a sheet or a dialog closes is no longer lost: for the fifth of a second it took to fade away, it caught every tap, so a button pressed then seemed to do nothing.
 - Parseh's pages open faster everywhere: every answer of its server used to wait about 40 ms for the network to acknowledge its first half, and a page asks for a dozen. On another device, Settings and the hub's backup tag no longer wait, after a start, for Parseh to look through the whole shelf: they show what is known at once and fill in the rest when the look is over.
 - In the Android app, **back goes to the page above** (a deck to Exercises, an add to its shelf, a reader to Books), never to whatever page came before; every page that is not a shelf has **⌂** beside ← to go home; and neither waits for the server: a page that is waiting on something is left at once, with what you typed kept. [← and ⌂](../getting-started/the-hub.md#back-and-home).
+- On another device that is slow to open a video, its ✎ tools no longer refuse every cut, join and edit with *no such video* until the page is opened again.
+- A sync’s bar no longer shows full for a book that has only begun to arrive and then drops back: it shows the books before it until the book’s own bytes are counted.
 
 ## a0.7.2 — 30 November 2026
 
