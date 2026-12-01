@@ -545,7 +545,7 @@ html[data-form=short] .dk-bar .dk-bar-title,.dk-bar.dk-bar-hassub .dk-bar-title{
 /* the buttons: 48 px, flat in the bar; a page's own control adopted is drawn as the bar's */
 .dk-bar .dk-btn{flex:none;min-width:48px;min-height:48px;padding:0 10px;border:0;border-radius:24px;
   background:transparent;color:inherit;font-size:16px}
-.dk-bar :is(.dk-bar-back,.dk-bar-gear){font-size:22px;padding:0;width:48px}
+.dk-bar :is(.dk-bar-back,.dk-bar-gear,.dk-bar-home){font-size:22px;padding:0;width:48px}
 .dk-bar .dk-bar-act:not(.dk-primary){font-size:18px}
 .dk-bar .dk-btn.dk-primary{background:var(--dk-accent);color:var(--dk-accent-fg);border-radius:10px;font-size:15px;
   font-weight:600;padding:0 14px}

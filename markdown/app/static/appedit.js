@@ -303,14 +303,11 @@
   }
 
   /* ================= back, and leaving (decision 6, the back order) ================= */
+  /* back is up (a0.7.3): the document (or the book's reader, the video's player, for a note), never history.back();
+     what is typed and not saved goes as the draft, sent and never waited for (Devkit.leave) */
   function leave() {
-    const go = () => {
-      let ref = null;
-      try { ref = document.referrer ? new URL(document.referrer) : null; } catch (e) { ref = null; }
-      if (history.length > 1 && ref && ref.origin === location.origin && ref.pathname !== location.pathname) history.back();
-      else location.href = NOTE ? BASE_URL.replace(/\/notes$/, BASE_URL.indexOf('/books/') === 0 ? '/reader/' : '/') : DOC_URL;
-    };
-    if (src.value !== savedText) draft.flush().then(go, go); else go();
+    const to = NOTE ? BASE_URL.replace(/\/notes$/, BASE_URL.indexOf('/books/') === 0 ? '/reader/' : '/') : DOC_URL;
+    if (K.leave) K.leave(to); else location.href = to;
   }
   // the app's own back with nothing open: the draft goes up first (the app then goes back itself)
   window.addEventListener('pagehide', () => { if (src.value !== savedText) draft.flush(); });
