@@ -15,6 +15,8 @@ change. A new version comes in from **Settings → Updating Parseh**
 ([Updating Parseh](../getting-started/updating.md)), which compiles this
 guide and rebuilds the readers by itself.
 
+## a0.7.5 — not yet released
+
 ## a0.7.4 — 2 December 2026
 
 - On another device, leaving the page that adds a book, a video, a deck or a backup and opening it again while the file is still being added no longer starts the work again: each visit used to unpack the file once more, which made a long book take far longer on a slow device. The page follows the work already under way.
