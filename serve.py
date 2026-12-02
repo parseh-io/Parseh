@@ -176,6 +176,7 @@ import later                # noqa: E402  the chunks a person flagged to review 
 import drafts               # noqa: E402  drafts kept on the server as they are typed, in the app mode (a0.7.1, the device kit)
 import answers              # noqa: E402  a chatbot's answer shared to the app, given to the page waiting for it (a0.7.3)
 import appadd               # noqa: E402  adding on the device: a file copied in, looked at, installed by its token (a0.7.1, 3B)
+import tasks                # noqa: E402  long work kept on disk, resumed or closed at a start (a0.7.5, P0)
 import laterpage            # noqa: E402  /later/, the flags across every book and video
 import network              # noqa: E402  who may reach this Parseh, and on which port (§1.1, §3.3)
 import crosssite            # noqa: E402  and that only its own pages may write to it (§3.1)
@@ -314,6 +315,8 @@ appadd.HOOKS.update(studio=studio,
                     notes=lambda d: notes_came_back(d),
                     reader=lambda d: Handler._rebuild_reader(None, d),
                     root=lambda: ROOT)
+# where a task's `expect` is (lib/tasks.py): this server's root, which a harness points into its tree
+tasks.ROOT = lambda: ROOT
 
 
 # WHAT A NOTE RENDERED TO, LAST TIME ANYBODY ASKED: (library, id) -> (stamp,
@@ -4166,6 +4169,12 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._method_not_allowed()
             import workstate
             return self.send_json(workstate.snapshot((self.query.get("after") or [None])[0]))
+        if path == "/__work/pending" and appmode.on():
+            # whether work left open waits to resume (lib/tasks.py, a0.7.5 P0): read at once, never a long poll,
+            # so the device's shell can ask right after /__ready whether to keep Parseh running
+            if method != "GET":
+                return self._method_not_allowed()
+            return self.send_json(tasks.pending())
         if path.startswith("/__jobs/"):
             # A JOB LENT TO A PAIRED COMPUTER (lib/syncjobs.py, a0.7.0 lane D), followed by
             # the page that asked (lib/jobs.js): "waiting for a computer", "on <partner>", "done";
@@ -9782,6 +9791,20 @@ def shelf_housekeeping(app, check_books=None):
 HOUSEKEEPING_LONG = 3.0     # seconds the start's tidying runs before a device's notification says it
 
 
+# START STEPS THAT WAIT FOR THE SOCKET (a0.7.5): run once, after the first bind and before the first answer, so
+# /__ready and the pages answer while they work.  Each is (name, fn), run in its own daemon thread; a lane that
+# moves a start step out of main() adds its line here.
+AFTER_BIND = [
+    ("tasks", tasks.start_up),          # the work left open: resumed, or closed with a sentence (lib/tasks.py)
+]
+
+
+def _after_bind():
+    tasks.load()                        # cheap and synchronous: /__work's first answer lists the work left open
+    for name, fn in AFTER_BIND:
+        threading.Thread(target=fn, name="parseh-start-" + name, daemon=True).start()
+
+
 def main():
     # A TEMPORARY FILE GOES IN .tmp/ HERE, never in the system's temp folder (lib/scratch.py): set before anything
     # can stage one; a test that boots this has set its own tree already, and keeps it
@@ -10015,6 +10038,8 @@ def main():
             continue
         studio.SERVER["instance"] = httpd     # so the studio's stop button works too
         _announce(ctx, first)
+        if first:
+            _after_bind()
         first = False
         doc = network.settings()
         good = (RUN["host"], RUN["port"],
