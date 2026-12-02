@@ -173,7 +173,8 @@ def app_env(port):
 
 
 class Slower(object):
-    """1/N of the processor: the process stopped (N-1)*20 ms of every N*20 ms."""
+    """1/N of the processor: the process -- and every process it started, a tool's second Python among them (its
+    own session) -- stopped (N-1)*20 ms of every N*20 ms."""
 
     def __init__(self, pid, n):
         self.pid, self.n, self.on = pid, n, n > 1
@@ -183,16 +184,16 @@ class Slower(object):
     def run(self):
         while self.on:
             try:
-                os.kill(self.pid, signal.SIGCONT)
+                os.killpg(self.pid, signal.SIGCONT)
                 time.sleep(0.02)
                 if not self.on:
                     break
-                os.kill(self.pid, signal.SIGSTOP)
+                os.killpg(self.pid, signal.SIGSTOP)
                 time.sleep(0.02 * (self.n - 1))
             except OSError:
                 return
         try:
-            os.kill(self.pid, signal.SIGCONT)
+            os.killpg(self.pid, signal.SIGCONT)
         except OSError:
             pass
 
@@ -200,7 +201,7 @@ class Slower(object):
         self.on = False
         time.sleep(0.05)
         try:
-            os.kill(self.pid, signal.SIGCONT)
+            os.killpg(self.pid, signal.SIGCONT)
         except OSError:
             pass
 
@@ -208,7 +209,8 @@ class Slower(object):
 def start(install, cpu, port, marks, log):
     argv = ["taskset", "-c", str(cpu), PY, os.path.join(install, "bench_child.py"), marks]
     t = time.time()
-    p = subprocess.Popen(argv, cwd=install, env=app_env(port), stdout=log, stderr=subprocess.STDOUT)
+    p = subprocess.Popen(argv, cwd=install, env=app_env(port), stdout=log, stderr=subprocess.STDOUT,
+                         start_new_session=True)
     return p, t
 
 
