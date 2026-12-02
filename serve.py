@@ -3752,6 +3752,8 @@ class Handler(SimpleHTTPRequestHandler):
             if self._act:
                 activity.end(self._act, ok=0 < self._status < 400 and not self._failed)
                 self._act = None
+            if 0 < self._status:
+                FIRST_ANSWER.set()                 # the start's steps after the bind may begin (_after_bind)
             if method == "GET" and 0 < self._status < 300 and not self._failed:
                 if self.path == "/" or self.headers.get("Sec-Fetch-Dest") == "document":
                     import synclog
@@ -9855,10 +9857,14 @@ AFTER_BIND = [
     ("Getting the studio ready", lambda: studio_started(), True),
 ]
 START_STEPS = []            # (label, seconds, thread): what each step took, for docs/responsive.md's measurements
+FIRST_ANSWER = threading.Event()        # the first request answered since the start (/__ready, as a rule)
+FIRST_ANSWER_WAIT = 1.0                 # seconds the steps after the bind wait for it before they begin anyway
 
 
 def _after_bind_steps(steps):
     background.lower_this_thread()
+    # the shell's /__ready and the first page are answered before any of this loads or sweeps anything
+    FIRST_ANSWER.wait(FIRST_ANSWER_WAIT)
     import workstate
     waited = False
     for label, fn, after_page in steps:
