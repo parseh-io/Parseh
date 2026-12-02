@@ -24,17 +24,30 @@ def _changed():
 _condition = threading.Condition()
 
 
+def new_id():
+    """A record's id: stable while its work goes on (a0.7.5)."""
+    return uuid.uuid4().hex[:16]
+
+
 class Work:
+    """One record of work on this install.  Its `id` (a0.7.5) is given -- a sync session's, which the partner
+    shows too and which a restart keeps (lib/syncexchange.py) -- or made here; it does not change while it lives."""
+
     def __init__(self, what, partner, **fields):
         self.home = synclog.home()
         self.key = object()
         self.fields = dict(what=what, partner=partner, kind="", title="", done=0, total=0,
                            bytes_done=0, bytes_total=0)
         self.fields.update(fields)
+        if not self.fields.get("id"):
+            self.fields["id"] = new_id()
+        self.id = self.fields["id"]
         self.update()
 
     def update(self, **fields):
         with _condition:
+            if getattr(self, "closed", False):
+                return                                  # a word from a thread still finishing never opens it again
             if self.key in _active and all(self.fields.get(k) == v for k, v in fields.items()):
                 return
             self.fields.update(fields)
@@ -43,6 +56,7 @@ class Work:
 
     def close(self):
         with _condition:
+            self.closed = True
             if _active.pop(self.key, None):
                 _changed()
 
@@ -56,22 +70,69 @@ def working(what, partner, **fields):
         work.close()
 
 
-def remote_chunk(partner, phase, item, have, size):
+def remote_chunk(partner, phase, item, have, size, session=None):
     """The other end of a transfer. A vanished caller cannot leave a busy indication behind."""
     if not isinstance(item, dict):
         return
+    remote(partner, session, phase, phase, item=item, have=have, size=size)
+
+
+# THE PARTNER'S WORK, SEEN FROM HERE (a0.7.5, P1).  A partner that calls this install shows here as one record
+# that lapses REMOTE_LAPSE seconds after its last call.  A caller from a0.7.5 names its sync SESSION in every call:
+# the record is then keyed by that id and carries it as its `id`, so one sync is one record here from its first call
+# to its last, whatever it does (asking, sending, receiving, waiting, its own apply); a chunk-less step of the
+# caller's sends keep-alives (`keep`: the deadline moves, nothing else changes, and nothing is made).  An older
+# caller names none: its records are keyed by phase, as before.  A record of this install's own with the same id
+# (the session itself, or the apply a device's send ends with) hides the partner's: one record, never two.
+REMOTE_LAPSE = 32.0
+
+
+def remote(partner, session, phase, direction=None, item=None, have=None, size=None, keep=False, **extra):
+    """-> True when a record of the partner's is (still) here."""
     home = synclog.home()
-    key = (home, partner, phase)
+    key = (home, partner, session or phase)
     with _condition:
-        fields = {k: item.get(k) for k in ("kind", "title", "done", "total")}
-        fields.update(what="sync", phase=phase, direction=phase, partner=partner, bytes_done=have, bytes_total=size)
-        _remote[key] = (time.monotonic() + 32, fields)
+        old = _remote.get(key)
+        if keep:
+            if old is None:
+                return False
+            fields = old[1]
+            if phase and fields.get("phase") != phase:
+                fields = dict(fields, phase=phase)     # what the caller does now, in its own words
+                _changed()
+            _remote[key] = (time.monotonic() + REMOTE_LAPSE, fields)
+            return True
+        fields = dict(old[1]) if old else {"id": session or new_id(), "what": "sync", "partner": partner,
+                                           "kind": "", "title": "", "done": 0, "total": 0,
+                                           "bytes_done": 0, "bytes_total": 0}
+        if phase:
+            fields["phase"] = phase
+        if direction or phase in ("sending", "receiving"):
+            fields["direction"] = direction or phase
+        if isinstance(item, dict):
+            fields.update({k: item.get(k) for k in ("kind", "title", "done", "total")})
+            fields.update(bytes_done=have or 0, bytes_total=size or 0)
+        elif have is not None:
+            fields.update(kind="", title="", done=0, total=0, bytes_done=have or 0, bytes_total=size or 0)
+        fields.update(extra)
+        _remote[key] = (time.monotonic() + REMOTE_LAPSE, fields)
         _changed()
+        return True
 
 
-def remote_end(partner, phase):
+def remote_end(partner, phase, session=None):
     with _condition:
-        if _remote.pop((synclog.home(), partner, phase), None):
+        if _remote.pop((synclog.home(), partner, session or phase), None):
+            _changed()
+
+
+def forget_remote(rid):
+    """Every partner's record with this id goes (this install's own record of that id lives on, or has ended)."""
+    with _condition:
+        gone = [k for k, (until, fields) in _remote.items() if fields.get("id") == rid]
+        for k in gone:
+            del _remote[k]
+        if gone:
             _changed()
 
 
@@ -218,12 +279,13 @@ def snapshot(after=None):
                 _condition.wait(timeout=min(left, LOCAL_TICK) if LOCAL is not None else left)
                 continue
             items = [dict(fields) for tree, fields in _active.values() if tree == home]
+            mine = {f.get("id") for f in items}
             now = time.monotonic()
             for key, (until, fields) in list(_remote.items()):
                 if now > until:
                     del _remote[key]
                     _changed()
-                elif key[0] == home:
+                elif key[0] == home and fields.get("id") not in mine:
                     items.append(dict(fields))
             items.extend(local)
             return dict(busy=bool(items), work=items, cursor=cursor(),
