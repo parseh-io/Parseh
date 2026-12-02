@@ -70,6 +70,15 @@ class ImportBudget(unittest.TestCase):
             self.assertEqual([m for m in NOT_AT_START if m in ran], [], "loaded at import")
 
 
+    def test_the_decks_folder_sync_names_before_they_load_is_theirs(self):
+        # serve.main() names the exercises' folder to sync without loading the decks (decks.DIR's default)
+        code = ("import sys, os; sys.path.insert(0, %r); import serve, lazymod; "
+                "assert lazymod.pending(sys.modules['decks']); a = os.path.join(serve.HERE, 'exercises'); "
+                "print(a == str(sys.modules['decks'].DIR))" % str(ROOT))
+        out = subprocess.run([sys.executable, "-c", code], cwd=str(ROOT), capture_output=True, text=True, timeout=120)
+        self.assertEqual(out.stdout.strip(), "True", out.stderr[-2000:])
+
+
 class LazyModules(unittest.TestCase):
     def test_a_lazy_module_is_the_module_and_loads_once_under_threads(self):
         name = "lazyprobe_%d" % os.getpid()

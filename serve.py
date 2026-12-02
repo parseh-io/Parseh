@@ -9967,7 +9967,10 @@ def main():
         sync_shelves = {"books": booklib.BOOKS_DIR, "videos": ytpages.VIDEOS, "anki": ANKI,
                         "library": str(store.LIB), "clips": clips.DIR}
         if "decks" in sys.modules:
-            sync_shelves["exercises"] = str(sys.modules["decks"].DIR)
+            # (decks.DIR as it is; while decks waits to be loaded (a0.7.5 P2) it is still its default, the folder
+            # beside this file -- read without loading the decks and the renderer they bring before the bind)
+            sync_shelves["exercises"] = (os.path.join(HERE, "exercises") if lazymod.pending(sys.modules["decks"])
+                                         else str(sys.modules["decks"].DIR))
         # --- lane B (the exchange): a write a crash cut off is finished
         # BEFORE the first scan could record it as this computer's change;
         # then the scheduler (lib/syncexchange.py), which registers its ops
