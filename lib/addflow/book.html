@@ -151,13 +151,12 @@
     $('#a-title').textContent = 'Adding ' + (F.name || 'the book');
     if (F.data.result) { F.st.next(); return; }
     pr.ready.then(function () {
-      if (pr.id()) return;                     // already running: the kit polls it
+      if (pr.resume()) return;                 // a task the drafts name: the kit polls it, never asked again
       var choice = look && (look.at || look.here) ? F.state.dup : '';
       AF.json('/__add/install', {token: F.data.file.token, choice: choice}).then(function (r) {
         if (r.status !== 200) { F.st.go(1); AF.refuse($('#s-what'), r.body.error || 'It could not be added.'); return; }
         if (r.body.skipped) { F.data.result = {skipped: true}; F.save(); F.st.next(); return; }
-        F.data.task = r.body.task; F.save();
-        pr.track(r.body.task);
+        pr.track(r.body.task, false, r.body.finished);
       });
     });
   }
@@ -167,12 +166,14 @@
     if (r.skipped) {
       $('#r-title').textContent = 'Nothing was added';
       say.textContent = 'Your copy stays as it is.';
+      AF.finished(F, null);
       return;
     }
     if (r.kind === 'shelf') {
       $('#r-title').textContent = (r.restored || []).length + ' put back';
       say.textContent = (r.kept && r.kept.length ? r.kept.length + ' already here kept as they were. ' : '') +
         'Their readers were made on this device; their PDFs are not made here.';
+      AF.finished(F, {title: F.name || 'a backup of the shelf', href: '/m/books/'});
       return;
     }
     $('#r-title').textContent = (r.title || F.name) + ' is on your shelf';
@@ -202,6 +203,7 @@
     ways.querySelectorAll('a').forEach(function (a) {
       a.addEventListener('click', function (e) { e.preventDefault(); F.done(a.getAttribute('href')); });
     });
+    AF.finished(F, {title: r.title || F.name, href: reader && r.href ? r.href : '/m/books/'});
   }
 })();
 </script>

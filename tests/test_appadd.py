@@ -182,6 +182,12 @@ class Installed(Base):
         self.assertEqual(self.wait(first)["state"], "done")
         self.assertEqual(len([a for a in acts if a[0] == "install"]), 1, "unpacked once")
         self.assertEqual(sorted(p.name for p in (self.root / "books/persian").iterdir()), ["mini-fa"], "one book")
+        # a0.7.5 (point 6): asked again once it has FINISHED (its file gone with it), the answer is that finished work,
+        # never a refusal, and nothing is added twice
+        self.assertEqual(appadd.held(token)["state"], "gone")
+        self.assertEqual(appadd.install(token, "replace"), {"task": first, "finished": True})
+        self.assertEqual(appadd.task(first)["state"], "done")
+        self.assertEqual(len([a for a in acts if a[0] == "install"]), 1, "still unpacked once")
 
     def test_dont_add_it_adds_nothing(self):
         data = self.bundle_of("persian", "mini-fa")

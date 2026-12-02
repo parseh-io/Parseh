@@ -664,11 +664,11 @@
     if (F.state.src === 'zip') {
       line.hidden = true;
       pr.ready.then(function () {
-        if (pr.id()) return;
+        if (pr.resume()) return;
         AF.json('/__add/install', {token: F.data.zip.token, choice: zipLook && (zipLook.at || zipLook.here) ? F.state.dup : ''}).then(function (r) {
           if (r.status !== 200) return back('s-zip', r.body.error);
           if (r.body.skipped) { F.data.result = {skipped: true}; F.save(); F.st.next(); return; }
-          pr.track(r.body.task);
+          pr.track(r.body.task, false, r.body.finished);
         });
       });
       return;
@@ -676,7 +676,8 @@
     if (F.data.sent) {                      // the page was closed while the server worked: is it on the shelf?
       line.textContent = 'Looking whether it was added…';
       onShelf(F.data.vid).then(function (yes) {
-        if (yes) { F.data.result = {id: F.data.vid, recovered: true}; F.save(); F.st.next(); }
+        // it was added while no page watched: the add is over, and this page becomes a fresh one (AF.finished)
+        if (yes) { F.unwatched = true; F.data.result = {id: F.data.vid, recovered: true}; F.save(); F.st.next(); }
         else back(F.state.gl === 'chatbot' ? 's-ans' : 's-empty', 'It did not finish; nothing was added. Start it again.');
       });
       return;
@@ -738,7 +739,7 @@
   function ready() {
     var r = F.data.result || {}, ways = $('#r-ways'), say = $('#r-say');
     ways.innerHTML = '';
-    if (r.skipped) { $('#r-title').textContent = 'Nothing was added'; say.textContent = 'Yours stays as it is.'; return; }
+    if (r.skipped) { $('#r-title').textContent = 'Nothing was added'; say.textContent = 'Yours stays as it is.'; AF.finished(F, null); return; }
     $('#r-title').textContent = (F.name || 'The video') + ' is on your shelf';
     say.textContent = r.captions != null ? (r.glossed != null ? r.glossed + ' captions glossed' : r.captions + ' captions') +
       (r.blank ? ', ' + r.blank + ' chunks left blank to gloss in the player.' : '.') :
@@ -747,6 +748,7 @@
     ways.insertAdjacentHTML('beforeend', '<li><a class="af-way" id="r-open" href="' + AF.esc(href) +
       '"><span class="ic">&#9654;</span><div><b>Open it in the player</b><span class="sub">' + AF.esc(F.name || '') + '</span></div></a></li>');
     ways.querySelectorAll('a').forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); F.done(a.getAttribute('href')); }); });
+    AF.finished(F, {title: F.name || r.id || 'the video', href: href});
   }
 })();
 </script>

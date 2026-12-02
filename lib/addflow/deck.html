@@ -260,11 +260,11 @@
     if (F.data.result) { F.st.next(); return; }
     if (F.state.way === 'zip') {
       pr.ready.then(function () {
-        if (pr.id()) return;
+        if (pr.resume()) return;
         AF.json('/__add/install', {token: F.data.file.token, choice: look && look.at ? F.state.dup : '',
                                    scheduling: $('#k-sched').checked}).then(function (r) {
           if (r.status !== 200) { var s = $$(':scope > [data-step]', F.st.el); F.st.go(s.indexOf($('#s-what'))); return AF.refuse($('#s-what'), r.body.error); }
-          pr.track(r.body.task);
+          pr.track(r.body.task, false, r.body.finished);
         });
       });
       return;
@@ -318,6 +318,8 @@
     var r = F.data.result || {}, ways = $('#r-ways'), say = $('#r-say');
     ways.innerHTML = ''; say.hidden = true;
     var deck = r.deck && r.deck.folder ? r.deck.folder + '/' + r.deck.slug : r.deck;
+    var called = r.kind === 'copied' ? r.name : r.kind === 'decks-backup' ? F.name || 'the exercises' : (r.deck && r.deck.name) || F.name;
+    AF.finished(F, {title: called || F.name || 'exercises', href: deck && r.kind !== 'decks-backup' ? '/exercises/deck/' + deck + '/' : '/exercises/'});
     if (r.kind === 'copied') {
       $('#r-title').textContent = r.ok + ' exercise' + (r.ok === 1 ? '' : 's') + ' in ' + (r.name || 'the deck');
       if (r.dup || r.bad) { say.hidden = false; say.textContent = (r.dup ? r.dup + ' were in it already and were left out. ' : '') + (r.bad ? r.bad + ' could not be copied: ' + (r.why || '') : ''); }

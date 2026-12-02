@@ -509,16 +509,26 @@
   function restore() {
     if (F.data.restored) { F.st.next(); return; }
     pr.ready.then(function () {
-      if (pr.id()) return;
+      if (pr.resume()) return;
       AF.json('/__add/install', {token: F.data.backup.token, choice: F.state.dup === 'replace' ? 'replace' : ''}).then(function (r) {
         if (r.status !== 200) { var s = $$(':scope > [data-step]', F.st.el); F.st.go(s.indexOf($('#s-backup'))); return AF.refuse($('#s-backup'), r.body.error); }
-        pr.track(r.body.task);
+        pr.track(r.body.task, false, r.body.finished);
       });
     });
   }
   function ready() {
     var ways = $('#r-ways'), say = $('#r-say');
     ways.innerHTML = ''; say.hidden = true;
+    var over = null;
+    if (F.data.made) over = {title: F.data.made.title || 'The document', href: '/studio/doc/' + encodeURIComponent(F.data.made.id)};
+    else if (F.data.restored) over = {title: F.name || 'a library backup', href: '/studio/'};
+    else if (F.data.files) {
+      var got = F.data.files.filter(function (f) { return f.state === 'added'; });
+      var one = [].concat.apply([], F.data.files.map(function (f) { return f.ids || []; }));
+      if (got.length) over = {title: got.length === 1 ? (got[0].title || got[0].name || '1 document') : got.length + ' documents',
+                              href: one.length === 1 ? '/studio/doc/' + encodeURIComponent(one[0]) : '/studio/'};
+    }
+    AF.finished(F, over);
     if (F.data.made) {
       $('#r-title').textContent = (F.data.made.title || 'The document') + ' is in your library';
       ways.insertAdjacentHTML('beforeend', '<li><a class="af-way" id="r-open" href="/studio/doc/' + encodeURIComponent(F.data.made.id) +

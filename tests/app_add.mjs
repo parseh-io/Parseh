@@ -18,6 +18,9 @@
      * a new deck, a deck's zip, a document's exercises copied into a new deck;
      * a kill mid-flow: the step and the fields back (the draft), the work's progress drawn from the server, the
        half-way card on the shelf (Continue, Discard), a file half copied in said and asked for again;
+     * an add that is over, opened again 0, 300, 600, 900 ms after its end, or from an older draft naming no task:
+       never "What it is" with a refusal, a fresh page at step 1 with "Added: <title> — Open" (a day, then gone),
+       back up to the shelf (a0.7.5);
      * in the five forms at the key screens: no sideways scroll, every tap target >= 48 px, Next on the screen;
    and last the suite's own check: a deliberately broken kit (a step never skipped by the way chosen, served through
    page.route) must make the flow's check fail. */
@@ -97,7 +100,8 @@ async function fresh(path) {                   // a new add: whatever an earlier
   await p.goto('about:blank');                  // the page before is gone first: its last draft written as it went
   await sleep(300);
   for (const k of ['add:book', 'add:video', 'add:doc', 'add:deck', 'addup:book', 'addup:video', 'addup:doc', 'addup:deck',
-                   'addtask:book', 'addtask:video', 'addtask:doc', 'addtask:deck'])
+                   'addtask:book', 'addtask:video', 'addtask:doc', 'addtask:deck',
+                   'added:book', 'added:video', 'added:doc', 'added:deck'])
     await fetch(dev.base + '/__drafts/' + encodeURIComponent(k), {method: 'DELETE', headers: {Cookie: 'parseh_app_key=' + dev.key}});
   await open(path);
 }
@@ -790,8 +794,112 @@ await next();
 await sleep(200);
 await dev.killBySystem();
 await settle(p, 1500);
-const after = await waitFor(() => { const s = document.querySelector('#flow > [data-step].dk-current'); return s && (s.id === 's-ready' || (s.id === 's-what' && document.querySelector('#s-what .af-error:not([hidden])'))) ? s.id : ''; }, null, 30000, 'an answer after the kill').catch(() => '');
-check('killed while adding: the page says Ready, or "it did not finish" -- never hangs', !!after, after);
+// a0.7.5: work that ended while no page watched it is an add that is over: the page opened again is a fresh one with
+// "Added: … — Open" (the owner's decision); Ready only when the page saw it end
+const after = await waitFor(() => { const s = document.querySelector('#flow > [data-step].dk-current');
+  return s && (s.id === 's-ready' || (s.id === 's-file' && document.querySelector('.af-added')) ||
+               (s.id === 's-what' && document.querySelector('#s-what .af-error:not([hidden])'))) ? s.id : ''; }, null, 30000, 'an answer after the kill').catch(() => '');
+check('killed while adding: the page says Ready, "Added: … — Open" on a fresh page, or "it did not finish" -- never hangs', !!after, after);
+
+/* =============================================================== an add that is over, opened again (a0.7.5, point 6) */
+console.log('an add that is over, opened again: a fresh page and "Added: … — Open", never a refusal');
+/* the add page opened in a second page X ms after the first one saw the work end (its own draft's write still
+   600 ms away: the window in which a0.7.4's page found no task and asked for the file again), then watched for 5 s:
+   every step it showed, every refusal it said */
+async function reopenWatched(pg, path, ms = 5000) {
+  const seen = new Set(), said = new Set();
+  const t = Date.now();
+  await pg.goto(dev.base + path, {waitUntil: 'commit', timeout: 30000}).catch(() => {});
+  while (Date.now() - t < ms) {
+    try {
+      const s = await pg.evaluate(() => {
+        const cur = document.querySelector('#flow > [data-step].dk-current');
+        return {step: cur ? cur.id : '', errs: [...document.querySelectorAll('.af-error')]
+          .filter(e => e.getClientRects().length).map(e => e.textContent.trim()).filter(Boolean)};
+      });
+      if (s.step) seen.add(s.step);
+      s.errs.forEach(e => said.add(e));
+    } catch (_) { /* reloading */ }
+    await sleep(40);
+  }
+  const end = await pg.evaluate(() => {
+    const cur = document.querySelector('#flow > [data-step].dk-current');
+    const n = document.querySelector('.af-added');
+    const a = n && n.querySelector('a');
+    return {step: cur ? cur.id : '', note: n ? n.textContent.trim() : null, open: a ? a.getAttribute('href') : null,
+            bdi: n && n.querySelector('bdi') ? n.querySelector('bdi').textContent : null, above: n ? !!(n.compareDocumentPosition(document.querySelector('#flow')) & 4) : false};
+  }).catch(e => ({error: String(e)}));
+  return {seen: [...seen], said: [...said], end};
+}
+const draftVal = async k => (((await get('/__drafts/' + encodeURIComponent(k))).json || {}).draft || {}).value;
+async function addFa() {
+  await fresh('/m/books/add/');
+  await pick([FX['dup-book.zip']], '#choose');
+  await waitStep('s-what');
+  await tap('#dup .af-way[data-v=replace]');
+  await next();
+}
+// the title the page's Ready says (a book's Latin title where it has one, as on the shelf)
+const faMeta = JSON.parse(await Deno.readTextFile(TREE + '/books/persian/mini-fa/book.json'));
+const faSaid = faMeta.title_latin || faMeta.title;
+for (const after of [0, 300, 600, 900]) {
+  await addFa();
+  await p.waitForFunction(() => { const s = document.querySelector('#flow > [data-step].dk-current'); return s && s.id === 's-ready'; },
+                          null, {timeout: 90000, polling: 'raf'});
+  await sleep(after);
+  const pg = await dev.newPage('phone');
+  const r = await reopenWatched(pg, '/m/books/add/');
+  check(`over, opened again ${after} ms after the end: never "What it is", never a refusal`,
+        !r.seen.includes('s-what') && !r.said.length, JSON.stringify(r));
+  check(`over, opened again ${after} ms after the end: a fresh page at step 1 with "Added: ${faSaid} — Open" at its top`,
+        r.end.step === 's-file' && r.end.bdi === faSaid && /^Added: .+ — Open$/.test(r.end.note || '') && r.end.above &&
+        /^\/books\/persian\/mini-fa\/reader\//.test(r.end.open || ''), JSON.stringify(r.end));
+  if (after === 600) {
+    const back = await Promise.all([pg.waitForURL(u => /\/m\/books\/$/.test(u.pathname), {timeout: 5000}).then(() => true, () => false),
+                                    pg.evaluate(() => window.ParsehPage.onBack())]);
+    check('over, opened again: back goes up to the shelf', back[0], pg.url());
+  }
+  await pg.context().close();
+}
+// an older copy of the page's draft (a0.7.4's: no task named in it) opened after the end: /__add/install is asked,
+// and the server answers with the finished work, never "that file is not here any more"
+{
+  await addFa();
+  await waitStep('s-ready', 90000);
+  await p.goto('about:blank'); await sleep(600);
+  // the page's draft as a0.7.4 left it at "Adding": the file's token, no task, no result
+  const old = JSON.parse(JSON.stringify(await draftVal('add:book')));
+  const token = old.data.file && old.data.file.token;
+  for (const k of ['task', 'result', 'finished']) delete old.data[k];
+  old.i = 2; old.at = 'Adding';
+  const putDraft = (k, v) => fetch(dev.base + '/__drafts/' + encodeURIComponent(k), {method: 'PUT',
+    headers: {Cookie: 'parseh_app_key=' + dev.key, 'Content-Type': 'application/json'}, body: JSON.stringify({value: v})}).then(r => r.body && r.body.cancel());
+  await fetch(dev.base + '/__drafts/' + encodeURIComponent('addtask:book'), {method: 'DELETE', headers: {Cookie: 'parseh_app_key=' + dev.key}}).then(r => r.body && r.body.cancel());
+  await putDraft('add:book', old);
+  check('an older draft: it names the file and the "Adding" step, no task', !!token && old.data.file.token === token && !old.data.task && !old.data.result,
+        JSON.stringify(old.data));
+  const r = await reopenWatched(p, '/m/books/add/');
+  check('an older draft, opened after the end: never a refusal, a fresh page with the note', !r.seen.includes('s-what') && !r.said.length &&
+        r.end.step === 's-file' && r.end.bdi === faSaid, JSON.stringify(r));
+  // a title in a right-to-left script keeps its own direction inside the English line
+  await putDraft('added:book', {title: 'فارسی شکر است', href: '/books/persian/mini-fa/reader/', at: Date.now()});
+  await open('/m/books/add/');
+  await waitFor(() => document.querySelector('.af-added bdi'), null, 10000, 'the note').catch(() => null);
+  const rtl = await p.evaluate(() => { const b = document.querySelector('.af-added bdi');
+    return b ? {text: b.textContent, dir: getComputedStyle(b).direction, line: getComputedStyle(b.closest('.af-added')).direction} : null; });
+  check('the note with a Persian title: the title right to left, the line left to right', rtl && rtl.text === 'فارسی شکر است' &&
+        rtl.dir === 'rtl' && rtl.line === 'ltr', JSON.stringify(rtl));
+  // a day later the note is gone, and its draft with it
+  const day = await dev.newContext('phone');
+  await day.addInitScript({content: 'Date.now = (n => () => n() + 24 * 3600 * 1000 + 60000)(Date.now);'});
+  const pd = await day.newPage();
+  await pd.goto(dev.base + '/m/books/add/', {waitUntil: 'load'}); await settle(pd, 1500);
+  const gone = await pd.evaluate(() => ({note: !!document.querySelector('.af-added'),
+    step: (document.querySelector('#flow > [data-step].dk-current') || {}).id}));
+  check('a day later: no note, the add page at step 1', !gone.note && gone.step === 's-file', JSON.stringify(gone));
+  check('a day later: the note\'s draft is gone too', !(await draftVal('added:book')));
+  await day.close();
+}
 
 /* =============================================================== the suite's own check */
 console.log('a broken kit (a step never skipped by the way chosen): the flow\'s check must fail');
