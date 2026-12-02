@@ -15,6 +15,10 @@ APPTEST_NO_SECOND_PYTHON=1 makes every subprocess whose program is this very
 Python raise, and writes it down in <tmp>/second-python.log: an app's
 embedded Python cannot start another one.
 
+Without it, a tool is run by a second Python (lib/inproc.py way() "process") that builds into
+this tree (tests/toolchild.py); APPTEST_BUILD_PROCESS=1 puts in the shell's :build process of
+build 4 instead (tests/fake_buildprocess.py), each run written down in <tmp>/build-process.log.
+
 APPTEST_ARGS="--http --local" adds serve.py's own arguments (the mode off, as
 every other suite boots it).
 
@@ -51,8 +55,19 @@ def serve_tree(tmp, port):
     tmp = Path(tmp)
     for d in ("config", "root/books", "root/youtube/videos", "library", "exercises", "anki", "tray"):
         (tmp / d).mkdir(parents=True, exist_ok=True)
+    import inproc
     if os.environ.get("APPTEST_NO_SECOND_PYTHON") == "1":
         no_second_python(tmp)
+        # a device whose shell has no :build process (before build 4): every tool in this one process
+        inproc.FORCE = "here"
+    else:
+        # a second Python where the app mode asks for one (lib/inproc.py way()), building into this tree
+        os.environ["APPDEV_TOOL_TREE"] = str(tmp)
+        inproc.CHILD = lambda script, args: [sys.executable, str(REPO / "tests" / "toolchild.py"), script] + list(args)
+        if os.environ.get("APPTEST_BUILD_PROCESS") == "1":
+            # the shell's :build process of build 4 (tests/fake_buildprocess.py), every run written down
+            import fake_buildprocess
+            fake_buildprocess.install(tree=tmp, log=str(tmp / "build-process.log"))
     import books
     shelf = str(tmp / "root" / "books")
     books.BOOKS_DIR = shelf

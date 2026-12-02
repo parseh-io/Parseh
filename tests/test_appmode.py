@@ -201,7 +201,8 @@ class InProcess(unittest.TestCase):
         appmode.reload()
 
     def test_on_no_second_python(self):
-        undo = app_on()
+        # a shell with no :build process on a device with no second Python (lib/inproc.py way() "here")
+        undo = app_on(PARSEH_TOOLS="here")
         self.addCleanup(undo)
         with mock.patch.object(subprocess, "run", side_effect=AssertionError("a second Python")):
             r = inproc.run_python(str(self.script), ["--exit", "4"], timeout=1)
@@ -228,7 +229,7 @@ class InProcess(unittest.TestCase):
 class Booted(object):
     """serve.main in a temporary tree through tests/appmode_harness.py."""
 
-    def __init__(self, env, network=None, fake_openssl=True, books=(), wait=True):
+    def __init__(self, env, network=None, fake_openssl=True, books=(), wait=True, second_python=False):
         self.tmp = tmp_tree()
         self.port = free_port()
         (self.tmp / "config").mkdir()
@@ -247,7 +248,9 @@ class Booted(object):
         e = {k: v for k, v in os.environ.items() if not k.startswith("PARSEH_APP")}
         e.update(env)
         e["PATH"] = str(bin_dir)                 # no openssl but the one that tells, no sh, no TeX
-        e["APPTEST_NO_SECOND_PYTHON"] = "1"
+        if not second_python:
+            # an app's embedded Python, as before build 4 of the shell: no second Python, no :build process
+            e["APPTEST_NO_SECOND_PYTHON"] = "1"
         e["PYTHONDONTWRITEBYTECODE"] = "1"
         self.log = open(self.tmp / "server.log", "wb")
         self.proc = subprocess.Popen([sys.executable, str(ROOT / "tests" / "appmode_harness.py"),
