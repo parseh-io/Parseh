@@ -6,6 +6,7 @@ import time
 
 SWITCHES = {"send": False, "accept": False}
 JOBS = []
+ON_ENDED = []           # serve.py appends the staged film's release at import (a0.7.5 P4.2); no job ends here
 
 
 def seed():
