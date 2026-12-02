@@ -82,6 +82,142 @@ class Base(unittest.TestCase):
         self.fail("%s did not happen" % what)
 
 
+class FetchQueue(Base):
+    def setUp(self):
+        Base.setUp(self)
+        self.w = World("C", "D").__enter__()
+        self.addCleanup(self.w.__exit__, None, None, None)
+        self.C, self.D = self.w.C, self.w.D
+        for inst in (self.C, self.D):
+            with self.w.on(inst):
+                syncid.set_name("Desk computer" if inst is self.C else "Phone")
+        self.w.device(self.D, calls_only=True, holds_little=True)
+        was = (H.INLINE, H.FETCH_CUT, X.CHUNK, X._call)
+        H.INLINE = False
+        X.CHUNK = 1024
+        self.sent = []
+        real = X._call
+
+        def counted(pid, op, payload, **kw):
+            meta, data = real(pid, op, payload, **kw)
+            if op == "sync.blob":
+                self.sent.append((payload["offset"], len(data or b"")))
+            return meta, data
+        X._call = counted
+
+        def back():
+            H.INLINE, H.FETCH_CUT, X.CHUNK, X._call = was
+            H._Q[:] = []
+            H._RUN.update(thread=None, task=None)
+        self.addCleanup(back)
+        tasks.resumer("fetch-queue", H.resume)
+        self.C.w("books/en/b1/book.json", json.dumps({"title": "T", "title_latin": "T", "language": "en",
+                                                       "main": "main.tex"}))
+        self.C.w("books/en/b1/main.tex", "\\chapter{One}\nHello.\n")
+        self.C.w("books/en/b1/audio/ch1.mp3", SND)
+        with self.w.on(self.D):
+            got = X.sync_with(self.C.id)
+        self.assertTrue(got.get("complete"), got)
+        self.sent.clear()                   # the sync's own small files: only the fetches are counted
+
+    def part(self, sha):
+        return os.path.join(self.heavy, sha + ".part")
+
+    def in_d(self, fn, *a, **kw):
+        """One step as the device, the world held only for it (a task's thread takes it in turn)."""
+        with self.w.on(self.D):
+            return fn(*a, **kw)
+
+    def tasks_as_the_device(self):
+        """Every task thread works as the device, holding the world only while it does (tests/syncfake.py)."""
+        real = tasks._thread
+
+        def threaded(t, fn):
+            def as_d(task):
+                with self.w.on(self.D):
+                    return fn(task)
+            real(t, as_d)
+        tasks._thread = threaded
+        self.addCleanup(setattr, tasks, "_thread", real)
+        self.heavy = self.in_d(lambda: os.path.join(synclog.home(), "heavy"))
+        self.placed = self.D.p("books/en/b1/audio/ch1.mp3")
+
+    def no_task_thread(self):
+        self.until(lambda: not any(th.name.startswith("parseh-task-") and th.is_alive()
+                                   for th in threading.enumerate()), what="the killed thread gone")
+
+    def test_killed_at_three_offsets_it_goes_on_from_each_part(self):
+        self.tasks_as_the_device()
+        self.assertFalse(os.path.exists(self.placed))
+        kills = []
+        for at in (2048, 5120, 9216):
+            def cut(sha, offset, at=at):
+                if offset >= at and not kills[-1:] == [at]:
+                    kills.append(at)
+                    raise Kill()
+            H.FETCH_CUT = cut
+            if at == 2048:
+                sha = self.in_d(H.fetch_file, BOOK, "audio/ch1.mp3")["sha"]
+            else:
+                self.in_d(restart)
+                # the queue is back from the record and in /__work's list before a byte moves
+                live = tasks.live()
+                self.assertEqual([(t["kind"], t.get("resumed")) for t in live], [("fetch", True)], live)
+            self.until(lambda at=at: kills[-1:] == [at], what="the kill at %d" % at)
+            self.no_task_thread()
+            self.assertEqual(os.path.getsize(self.part(sha)), at, "the part keeps what came before the kill")
+            rec = [t for t in tasks._records() if t["kind"] == "fetch"]
+            self.assertEqual((len(rec), rec[0]["state"], [e["inner"] for e in rec[0]["queue"]]),
+                             (1, "running", ["audio/ch1.mp3"]), rec)
+        H.FETCH_CUT = None
+        self.in_d(restart)
+        self.until(lambda: os.path.exists(self.placed), what="the file placed")
+        self.assertEqual(self.D.read("books/en/b1/audio/ch1.mp3"), SND, "whole")
+        offsets = [o for o, _n in self.sent]
+        self.assertEqual(sorted(offsets), sorted(set(offsets)), "no piece asked for twice")
+        self.assertEqual(sum(n for _o, n in self.sent), len(SND), "every byte fetched once")
+        self.until(lambda: not tasks.live(), what="the queue's task over")
+        self.assertFalse(os.path.exists(self.part(sha)))
+
+    def test_a_resume_waits_for_wifi_and_a_press_lets_it_go(self):
+        self.tasks_as_the_device()
+        H.FETCH_CUT = lambda sha, off: (_ for _ in ()).throw(Kill()) if off >= 3072 else None
+        sha = self.in_d(H.fetch_file, BOOK, "audio/ch1.mp3")["sha"]
+        self.until(lambda: os.path.exists(self.part(sha)) and os.path.getsize(self.part(sha)) == 3072)
+        self.no_task_thread()
+        H.FETCH_CUT = None
+        metered.report(True)
+        self.in_d(restart)
+        t = self.until(lambda: [t for t in tasks.live() if t["state"] == "waiting"], what="the wait")[0]
+        self.assertTrue(t["unmetered"])
+        line, offers = tasksay.say(t)
+        self.assertEqual(line, "Waiting for Wi-Fi \u2014 7 KB left")
+        self.assertEqual([d for d, _l in offers], ["mobile", "cancel"])
+        time.sleep(0.3)
+        self.assertEqual(os.path.getsize(self.part(sha)), 3072, "nothing moves while it waits")
+        # the person presses Fetch on that file: never held back.  (The resumed queue holds the test world -- as the
+        # device -- while it waits, so the press is made as the device without taking the world again.)
+        H.fetch_file(BOOK, "audio/ch1.mp3")
+        self.until(lambda: os.path.exists(self.placed), what="the file placed")
+        self.assertEqual(sum(n for _o, n in self.sent), len(SND))
+
+    def test_parts_no_queue_owns_go_at_a_start(self):
+        with self.w.on(self.D):
+            d = os.path.join(synclog.home(), "heavy")
+            os.makedirs(d, exist_ok=True)
+            for n in ("a" * 64 + ".part", "b" * 64, "c" * 64 + ".part"):
+                with open(os.path.join(d, n), "wb") as f:
+                    f.write(b"x")
+            go = threading.Event()
+            tid = tasks.start("fetch", "Fetching", lambda t: go.wait(20) and {}, act=None,
+                              queue=[{"unit": BOOK, "inner": "x", "sha": "c" * 64, "size": 9}],
+                              resume={"kind": "nobody"})
+            H.sweep_parts(start=True)
+            go.set()
+            self.until(lambda: tasks.get(tid)["state"] == "done", what="the task over inside the test's tree")
+            self.assertEqual(sorted(os.listdir(d)), ["c" * 64 + ".part"], "only the owned part stays")
+
+
 class WordAnalyzers(Base):
     def test_a_kill_leaves_it_stopped_said_plainly_with_install_again(self):
         import getanalysis

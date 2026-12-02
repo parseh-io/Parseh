@@ -18,6 +18,11 @@ the unit's hash is the full unit's and the absence is NEVER a change, a deletion
 The bytes come through the exchange's own `sync.blob` (by sha, offset, length): the device calls, so this works for
 a device that only calls, and needs no new op.  A fetch uses `<sync home>/heavy/`, never `incoming/`, and never the
 partner's sync lock: a 300 MB film must not stop syncing.
+
+THE QUEUE OUTLIVES THE SERVER (a0.7.5, P4.3).  While anything is in it, the queue is ONE task of lib/tasks.py
+(recipe "fetch-queue") whose record holds the files still to fetch; a start after a kill puts them back in order and
+goes on from each `.part`'s offset, after the mobile-data rule (lib/metered.py) lets it.  `sweep_parts`, at a start,
+throws away the parts and the whole files waiting in heavy/ that no queue owns.
 """
 import hashlib
 import json
@@ -27,6 +32,7 @@ import shutil
 import threading
 import time
 
+import tasks
 import workstate
 import synclock
 import synclog
@@ -44,7 +50,7 @@ ON_END = []                 # callbacks(job) when a fetch ends (done or failed):
 
 _LOCK = threading.RLock()
 _Q = []                     # the queue, in order: dicts (see fetching())
-_RUN = {"thread": None}
+_RUN = {"thread": None, "task": None}     # the queue's task (lib/tasks.py Task) while it runs
 _WAITING = {}               # uid -> [jobs] whose file is whole in heavy/ and waits for an editor to close
 
 
@@ -245,6 +251,12 @@ def fetch_file(uid, inner, partner=None, bg=False):
             _Q.append(j)
         elif j["state"] == "failed":
             j.update(state="waiting", error=None)
+        t = _RUN["task"]
+    if t is not None:
+        # the person asked for it: a queue resumed after a restart and waiting for Wi-Fi goes now (lib/metered.py)
+        import metered
+        metered.force(t.id)
+    _save()
     if INLINE:
         _drain()
         with _LOCK:
@@ -262,20 +274,103 @@ def stop(uid, inner):
             return False
         j["state"], j["error"] = "failed", "stopped"
         j["stopped"] = True
-        return True
+    _save()
+    return True
+
+
+def _queued():
+    """What the queue's record keeps: the files still to fetch, in order."""
+    with _LOCK:
+        return [{k: j.get(k) for k in ("unit", "inner", "sha", "size", "partner", "bg")}
+                for j in _Q if j["state"] in ("waiting", "fetching")]
+
+
+def _left(q):
+    """Bytes still to fetch for these files: each one's size less its part."""
+    n = 0
+    for e in q:
+        try:
+            have = os.path.getsize(os.path.join(_home(), e["sha"] + ".part"))
+        except OSError:
+            have = 0
+        n += max(0, int(e.get("size") or 0) - have)
+    return n
+
+
+def _save():
+    t = _RUN["task"]
+    if t is None:
+        return
+    q = _queued()
+    total = sum(int(e.get("size") or 0) for e in q)
+    t.update(queue=q, total=total, done=max(0, total - _left(q)) if q else 0,
+             line="Fetching %d file%s" % (len(q), "" if len(q) == 1 else "s") if q else "Done")
 
 
 def _kick():
     with _LOCK:
-        t = _RUN["thread"]
-        if t is not None and t.is_alive():
+        th = _RUN["thread"]
+        if th is not None and th.is_alive():
             return
-        t = threading.Thread(target=_drain, name="parseh-heavy", daemon=True)
-        _RUN["thread"] = t
-        t.start()
+        # one task holds the queue while anything is in it: on disk, so a restart puts it back (lib/tasks.py)
+        _RUN["thread"] = threading.current_thread()           # taken: a second _kick waits for the task's thread
+        q = [{k: j.get(k) for k in ("unit", "inner", "sha", "size", "partner", "bg")}
+             for j in _Q if j["state"] in ("waiting", "fetching")]
+    tasks.start("fetch", "Fetching from your computers", _queue_work, act=None, unit="bytes",
+                label="Fetching from your computers", queue=q, home=synclog.home(),
+                resume={"kind": "fetch-queue"})
 
 
-def _drain():
+def _queue_work(t, resumed=False):
+    with _LOCK:
+        _RUN["thread"] = threading.current_thread()
+        _RUN["task"] = t
+    try:
+        _save()
+        _drain(t)
+    finally:
+        with _LOCK:
+            _RUN["task"] = None
+            if _RUN["thread"] is threading.current_thread():
+                _RUN["thread"] = None
+    if t.cancelled():
+        raise tasks.Cancelled("Cancelled")
+    return {"line": "Done"}
+
+
+def resume(t):
+    """The queue after a restart (lib/tasks.py resumer "fetch-queue", registered by serve.py): its files back in
+    order, each from its part; over a metered network it waits first, unless the setting or the person says go."""
+    import metered
+    with _LOCK:
+        _RUN["thread"] = threading.current_thread()
+        _RUN["task"] = t                    # a press while it waits for Wi-Fi forces it (fetch_file)
+        known ={(j["unit"], j["inner"]) for j in _Q if j["state"] in ("waiting", "fetching", "editor")}
+        for e in t.record.get("queue") or []:
+            if (e.get("unit"), e.get("inner")) in known or not e.get("sha"):
+                continue
+            try:
+                have = os.path.getsize(os.path.join(_home(), e["sha"] + ".part"))
+            except OSError:
+                have = 0
+            _Q.append({"unit": e["unit"], "inner": e["inner"], "sha": e["sha"], "size": e.get("size"),
+                       "have": have, "partner": e.get("partner"), "state": "waiting", "error": None,
+                       "at": time.time(), "bg": bool(e.get("bg")), "resumed": True})
+    t.record["_on_cancel"] = _stop_all
+    t.record["_quiet"] = False
+    metered.hold(t, _left(_queued()))
+    return _queue_work(t, resumed=True)
+
+
+def _stop_all():
+    """The queue's **Cancel**: every file in it stops (a running one at its next piece); the parts stay."""
+    with _LOCK:
+        for j in _Q:
+            if j["state"] in ("waiting", "fetching", "editor"):
+                j.update(state="failed", error="stopped", stopped=True)
+
+
+def _drain(t=None):
     while True:
         with _LOCK:
             j = next((x for x in _Q if x["state"] == "waiting"), None)
@@ -283,9 +378,17 @@ def _drain():
                 done = [x for x in _Q if x["state"] == "done"]
                 for x in done[:-20]:                    # the last few ends stay readable for the pages
                     _Q.remove(x)
+                if t is None and _RUN["thread"] is threading.current_thread():
+                    _RUN["thread"] = None
                 return
             j["state"] = "fetching"
+        if t is not None:
+            # while a file moves, its own record (what="fetch") is the one /__work shows, not the queue's
+            t.record["_quiet"] = True
         _fetch_one(j)
+        if t is not None:
+            t.record["_quiet"] = False
+        _save()
         for cb in list(ON_END) if j["state"] in ("done", "failed") else ():
             try:
                 cb(dict(j))
@@ -452,14 +555,34 @@ def _on_close(uid):
 synclock.on_close(_on_close)
 
 
-def sweep_parts(now=None):
-    """Parts not continued for PART_DAYS go."""
+def _owned():
+    """The shas a live queue task (in memory or on disk) still means to fetch."""
+    out = set()
+    for t in tasks.find(kind="fetch"):
+        if t.get("state") in tasks.LIVE:
+            out.update(e.get("sha") for e in t.get("queue") or [])
+    with _LOCK:
+        out.update(j["sha"] for j in _Q if j["state"] in ("waiting", "fetching", "editor"))
+    return out
+
+
+def sweep_parts(now=None, start=False):
+    """Parts not continued for PART_DAYS go; at a START (a0.7.5), every part and whole file in heavy/ that no
+    queue owns goes too: nothing will ever continue it."""
     now = time.time() if now is None else now
-    d = _home()
-    for n in os.listdir(d):
+    d = os.path.join(synclog.home(), "heavy")
+    try:
+        names = os.listdir(d)
+    except OSError:
+        return
+    owned = _owned() if start else set()
+    for n in names:
         p = os.path.join(d, n)
+        sha = n[:-5] if n.endswith(".part") else n
         try:
-            if now - os.path.getmtime(p) > PART_DAYS * 86400:
+            if start and sha not in owned and os.path.isfile(p):
+                os.unlink(p)
+            elif now - os.path.getmtime(p) > PART_DAYS * 86400:
                 os.unlink(p)
         except OSError:
             continue

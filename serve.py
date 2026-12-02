@@ -2578,6 +2578,16 @@ def _reading_resume(t):
 tasks.resumer("reading", _reading_resume)
 # **Install again** on the word analyzers a kill stopped (lib/getanalysis.py, imported only when it is pressed)
 tasks.resumer("analysis-install", lambda t: __import__("getanalysis")._again(t))
+# the queue of heavy files a device fetches from its computers (lib/syncheavy.py, a0.7.5 P4.3)
+tasks.resumer("fetch-queue", lambda t: __import__("syncheavy").resume(t))
+
+
+def _sweep_heavy_parts():
+    """The parts and whole files in the sync home's heavy/ that no queue owns (lib/syncheavy.py)."""
+    import synclog
+    if os.path.isdir(os.path.join(synclog.home(), "heavy")):
+        import syncheavy
+        syncheavy.sweep_parts(start=True)
 
 
 def reading_stop(kind, key):
@@ -10004,6 +10014,7 @@ def _sweep_scratch():
 START_AFTER_BIND = [
     ("Clearing what an earlier start left half done", _sweep_scratch, False),
     ("Clearing what an earlier transcription left", lambda: sttjobs.startup(), False),
+    ("Clearing files no fetch will go on with", _sweep_heavy_parts, False),
     ("Getting the studio ready", lambda: studio_started(), True),
 ]
 START_STEPS = []            # (label, seconds, thread): what each step took, for docs/responsive.md's measurements
