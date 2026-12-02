@@ -233,6 +233,10 @@ class JobsSentToAComputer(Base):
                 syncid.set_name(inst.name)
         self.w.device(self.D, calls_only=True)
         was = (dict(J.RUNNERS), dict(J.CAPS_FORCE), J.INLINE, J.CHUNK, dict(J.KINDS["transcribe"]))
+        # what syncrules.install() puts into the exchange is given back after (it leaked into every later suite of
+        # the process: test_sync_exchange then met the rules' "setting" verdict instead of the bare exchange's hold)
+        X = sys.modules["syncexchange"]
+        hooks = (dict(X.RULES), list(X.ON_TAKEN), list(X.BEFORE_PULL), list(X.AFTER_PULL), list(X.AFTER_PUSH))
         R.install()
         J.forget()
         J.register()
@@ -250,6 +254,9 @@ class JobsSentToAComputer(Base):
             J.KINDS["transcribe"].update(was[4])
             J.forget()
             R.close()
+            X.RULES.clear()
+            X.RULES.update(hooks[0])
+            X.ON_TAKEN[:], X.BEFORE_PULL[:], X.AFTER_PULL[:], X.AFTER_PUSH[:] = hooks[1:]
             self.w.__exit__(None, None, None)
         self.addCleanup(back)
         with self.w.on(self.D):

@@ -75,11 +75,20 @@ def clip(inst, name="c.mp3", data=b"sound"):
 
 class Exchange(unittest.TestCase):
     def setUp(self):
+        # THE BARE EXCHANGE: no rules, no hooks (lib/syncrules.py installs them in a server, and a suite run before
+        # this one in the same process may have left them in: these tests are about what the exchange does alone)
+        self._rules = (dict(X.RULES), list(X.ON_TAKEN), list(X.BEFORE_PULL), list(X.AFTER_PULL), list(X.AFTER_PUSH))
+        X.RULES.clear()
+        X.RULES.update({s: X.hold for s in X.SITUATIONS})
+        X.ON_TAKEN[:], X.BEFORE_PULL[:], X.AFTER_PULL[:], X.AFTER_PUSH[:] = [], [], [], []
         self.w = World("A", "B").__enter__()
         self.A, self.B = self.w.A, self.w.B
 
     def tearDown(self):
         self.w.__exit__(None, None, None)
+        X.RULES.clear()
+        X.RULES.update(self._rules[0])
+        X.ON_TAKEN[:], X.BEFORE_PULL[:], X.AFTER_PULL[:], X.AFTER_PUSH[:] = self._rules[1:]
 
     def pull(self, into, frm, **kw):
         with self.w.on(into):
