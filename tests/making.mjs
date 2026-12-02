@@ -1026,6 +1026,15 @@ console.log('\n%d checks passed', passed);
 } finally {
   try { await browser.close(); } catch { /* gone */ }
   for (const sv of servers) { try { sv.kill(); } catch { /* gone */ } }
+  // each server's exit waited for (its stop hooks write nothing after it), and only then its tree removed: a
+  // server still stopping while the tree goes left "Directory not empty"; one that will not stop is killed
+  for (const sv of servers) {
+    let t;
+    await Promise.race([sv.status, new Promise(r => { t = setTimeout(r, 15000); })]);
+    clearTimeout(t);
+    try { sv.kill('SIGKILL'); } catch { /* gone */ }
+    await sv.status;
+  }
   if (!Deno.env.get('PARSEH_KEEP')) await Deno.remove(TMP, {recursive: true});
 }
 if (failure) { console.error(failure); Deno.exit(1); }
