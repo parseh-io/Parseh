@@ -327,13 +327,24 @@ class ThroughTheServer(unittest.TestCase):
             self.assertIn("big-book.zip", w["title"])
             self.assertEqual(w["bytes_done"], 1 << 20, w)
             self.assertTrue(snap["busy"])
-            # the shell's long poll hears the next piece arrive
+            # the shell's long poll hears the next piece arrive.  Other work may change the snapshot meanwhile --
+            # the start's own steps after the bind are records too (a0.7.5 P2, serve.START_AFTER_BIND) -- so the
+            # shell's loop is followed: each answer's cursor asked again, until the copy has moved on
             got = {}
-            t = threading.Thread(target=lambda: got.update(s=self.work(snap["cursor"])))
+
+            def follow(cursor):
+                end = time.time() + 25
+                while time.time() < end:
+                    got["s"] = self.work(cursor)
+                    up = [x for x in got["s"]["work"] if x.get("phase") == "here" and x.get("kind") == "upload"]
+                    if up and up[0]["bytes_done"] > w["bytes_done"]:
+                        return
+                    cursor = got["s"]["cursor"]
+            t = threading.Thread(target=follow, args=(snap["cursor"],))
             t.start()
             time.sleep(0.3)
             s.sendall(b"\0" * (2 << 20))
-            t.join(25)
+            t.join(30)
             later = [x for x in got["s"]["work"] if x.get("phase") == "here" and x.get("kind") == "upload"]
             self.assertTrue(later and later[0]["bytes_done"] > w["bytes_done"], got["s"])
         finally:

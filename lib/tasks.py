@@ -44,6 +44,7 @@ import threading
 import time
 
 import activity
+import background
 import drafts
 
 KEEP_DAYS = 7
@@ -165,6 +166,7 @@ class Task(object):
 
 
 def _run(t, fn):
+    background.lower_this_thread()      # long work gives way to the pages (a0.7.5 P2, lib/background.py)
     act = activity.begin(t.get("act") or "install", t.get("label") or t.get("line") or "", stage="starting")
     with _LOCK:
         t["_act"] = act

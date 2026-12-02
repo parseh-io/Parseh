@@ -119,6 +119,17 @@ TLS_DIR = os.path.join(ROOT, ".tls")
 for _p in (LIB, YT_LIB):
     if _p not in sys.path:
         sys.path.insert(0, _p)
+# the studio's own folders, which it puts on the path when it loads (markdown/app/server.py): here at once, since the
+# studio is loaded on first use (below) and the modules of its folders are imported by name before that
+for _p in (STUDIO_APP, os.path.join(STUDIO, "exlex")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+import lazymod              # noqa: E402  a module loaded the first time it is used (a0.7.5 P2)
+import background           # noqa: E402  long work gives way to the pages (a0.7.5 P2)
+# the studio's library and the exercise decks, run the first time they are used: the hub counts the documents
+# (store), sync names the decks' folder (decks) -- the same module objects the studio imports when it loads
+store = lazymod.module("store")     # noqa: E402
+decks_module = lazymod.module("decks")  # noqa: E402
 # AN UPDATE THAT DID NOT FINISH IS FINISHED FIRST (TO-DO §13.16), before a
 # line of the rest of Parseh is imported: the helper was killed half way --
 # the power cut, the laptop closed -- and the files below may be half one
@@ -133,42 +144,42 @@ import updater              # noqa: E402  updating in place, from Settings (§13
 if __name__ == "__main__" and not appmode.on():     # an app is updated by its store, never in place
     updater.finish_first(ROOT, os.path.realpath(__file__))
 import books as booklib     # noqa: E402  where the books are
-import lookup              # noqa: E402  the dictionary behind an unglossed chunk
-import decomposition      # local optional component trees
-import corpus             # noqa: E402  and the sentences somebody translated
-import getmt              # noqa: E402  and the model that runs in the page
-import envpackages        # noqa: E402  the packages Settings > Updating Parseh adds
-import segmenter          # noqa: E402  a word analyzer's own models (Reading help)
-import getstt             # noqa: E402  speech to text: its program, its models, its processor
-import lookuppage         # noqa: E402  the page that sets the dictionaries up
-import lmlikelihoodpage
-import lmlikelihoodconfig
-import speechpage         # noqa: E402  Settings -> Speech to text (§7.23)
-import latexpage          # noqa: E402  Settings -> LaTeX drawings (§8.39)
-import latexthemes        # noqa: E402  the themes a latex block is drawn with
-import prompts            # noqa: E402  the prompts a person wrote for a chatbot (§8, a0.4.2)
-import promptkit          # noqa: E402  the choices a person makes for one prompt (lib/promptkit.py OPTIONS)
-import promptspage        # noqa: E402  Settings -> Your prompts
-import getarasaac         # noqa: E402  the ARASAAC pictograms: their words and their pictures (§8.40, W9)
-import latexbatch          # noqa: E402  the LaTeX drawings of many documents, made in the background (a0.5.6)
-import arasaacpage        # noqa: E402  Settings -> Pictograms (ARASAAC)
-import arasaacsearch      # noqa: E402  a word looked for among them, and a picture served (a0.5.3)
+lookup = lazymod.module("lookup")       # noqa: E402  the dictionary behind an unglossed chunk
+decomposition = lazymod.module("decomposition") # noqa: E402  local optional component trees
+corpus = lazymod.module("corpus")       # noqa: E402  and the sentences somebody translated
+getmt = lazymod.module("getmt")         # noqa: E402  and the model that runs in the page
+envpackages = lazymod.module("envpackages") # noqa: E402  the packages Settings > Updating Parseh adds
+segmenter = lazymod.module("segmenter") # noqa: E402  a word analyzer's own models (Reading help)
+getstt = lazymod.module("getstt")       # noqa: E402  speech to text: its program, its models, its processor
+lookuppage = lazymod.module("lookuppage") # noqa: E402  the page that sets the dictionaries up
+lmlikelihoodpage = lazymod.module("lmlikelihoodpage") # noqa: E402
+lmlikelihoodconfig = lazymod.module("lmlikelihoodconfig") # noqa: E402
+speechpage = lazymod.module("speechpage") # noqa: E402  Settings -> Speech to text (§7.23)
+latexpage = lazymod.module("latexpage") # noqa: E402  Settings -> LaTeX drawings (§8.39)
+latexthemes = lazymod.module("latexthemes") # noqa: E402  the themes a latex block is drawn with
+prompts = lazymod.module("prompts")     # noqa: E402  the prompts a person wrote for a chatbot (§8, a0.4.2)
+promptkit = lazymod.module("promptkit") # noqa: E402  the choices a person makes for one prompt (lib/promptkit.py OPTIONS)
+promptspage = lazymod.module("promptspage") # noqa: E402  Settings -> Your prompts
+getarasaac = lazymod.module("getarasaac") # noqa: E402  the ARASAAC pictograms: their words and their pictures (§8.40, W9)
+latexbatch = lazymod.module("latexbatch") # noqa: E402  the LaTeX drawings of many documents, made in the background (a0.5.6)
+arasaacpage = lazymod.module("arasaacpage") # noqa: E402  Settings -> Pictograms (ARASAAC)
+arasaacsearch = lazymod.module("arasaacsearch") # noqa: E402  a word looked for among them, and a picture served (a0.5.3)
 import languages            # noqa: E402  the registry: names, folders, the CSS tokens
 import make_index           # noqa: E402  what a built reader says about itself
 import mobile               # noqa: E402  the mobile interface's own pages (/m/books/)
-import notices              # noqa: E402  the licences page: Parseh's, and its fonts' and data's
-import newbook              # noqa: E402  the "add a book" recipe page
-import anki_store           # noqa: E402  the shared card store
+notices = lazymod.module("notices")     # noqa: E402  the licences page: Parseh's, and its fonts' and data's
+newbook = lazymod.module("newbook")     # noqa: E402  the "add a book" recipe page
+anki_store = lazymod.module("anki_store") # noqa: E402  the shared card store
 import ytpages              # noqa: E402  the video player's pages + Anki endpoints
-import filmdoor             # noqa: E402  a film or a sound SENT, and the picture of its sound (youtube/lib/filmdoor.py)
-import timestamp as tstamp  # noqa: E402  the aligner: its transcript parser, for the panel
-import bundle              # noqa: E402  a book or a video as one file, out and back
-import savename            # noqa: E402  a download named in any script (§8.20)
-import shelf               # noqa: E402  a whole shelf of either, backed up and put back
+filmdoor = lazymod.module("filmdoor")   # noqa: E402  a film or a sound SENT, and the picture of its sound (youtube/lib/filmdoor.py)
+tstamp = lazymod.module("timestamp")    # noqa: E402  the aligner: its transcript parser, for the panel
+bundle = lazymod.module("bundle")       # noqa: E402  a book or a video as one file, out and back
+savename = lazymod.module("savename")   # noqa: E402  a download named in any script (§8.20)
+shelf = lazymod.module("shelf")         # noqa: E402  a whole shelf of either, backed up and put back
 import scratch             # noqa: E402  where a temporary file goes: .tmp/ in Parseh's folder, never /tmp
-import texwrite            # noqa: E402  one chunk of a chapter, edited in place
-import glossregion         # noqa: E402  a region glossed by an LLM: the prompt, the answer put back
-import reading              # noqa: E402  what somebody decided about the text itself
+texwrite = lazymod.module("texwrite")   # noqa: E402  one chunk of a chapter, edited in place
+glossregion = lazymod.module("glossregion") # noqa: E402  a region glossed by an LLM: the prompt, the answer put back
+reading = lazymod.module("reading")     # noqa: E402  what somebody decided about the text itself
 import pathlock             # noqa: E402  one writer at a time per book and per video (§3.10)
 import storeguard           # noqa: E402  a damaged store is set aside, never written over (§2.29)
 import prefs                # noqa: E402  the reading place and the settings that follow a person
@@ -177,34 +188,34 @@ import drafts               # noqa: E402  drafts kept on the server as they are 
 import answers              # noqa: E402  a chatbot's answer shared to the app, given to the page waiting for it (a0.7.3)
 import appadd               # noqa: E402  adding on the device: a file copied in, looked at, installed by its token (a0.7.1, 3B)
 import tasks                # noqa: E402  long work kept on disk, resumed or closed at a start (a0.7.5, P0)
-import laterpage            # noqa: E402  /later/, the flags across every book and video
+laterpage = lazymod.module("laterpage") # noqa: E402  /later/, the flags across every book and video
 import network              # noqa: E402  who may reach this Parseh, and on which port (§1.1, §3.3)
 import crosssite            # noqa: E402  and that only its own pages may write to it (§3.1)
 import syncpeer             # noqa: E402  sync between computers: the partners, pairing, pinned TLS (a0.7.0, lane A)
 import syncroutes           # noqa: E402  /sync/api/<op>, answered to a paired partner only (a0.7.0, lane A)
 import syncjobs             # noqa: E402  jobs lent between paired computers (a0.7.0, lane D)
-import settingspage         # noqa: E402  the Settings section, and the page a device not let in sees
-import updatepage           # noqa: E402  Settings > Updating Parseh, the page (§13.16)
-import offline              # noqa: E402  what a thing is made of, for a phone to keep (§19.3)
-import structure            # noqa: E402  a chapter's name and the sections inside it
-import bookmeta             # noqa: E402  a book's title, author and the like, edited in place
-import chunker            # noqa: E402  the two ways a draft may be cut
-import bookbuild          # noqa: E402  a book built from a page, as a job the page polls
-import making             # noqa: E402  a book made by an agent in place: its folder, its record, its asks, its end
+settingspage = lazymod.module("settingspage") # noqa: E402  the Settings section, and the page a device not let in sees
+updatepage = lazymod.module("updatepage") # noqa: E402  Settings > Updating Parseh, the page (§13.16)
+offline = lazymod.module("offline")     # noqa: E402  what a thing is made of, for a phone to keep (§19.3)
+structure = lazymod.module("structure") # noqa: E402  a chapter's name and the sections inside it
+bookmeta = lazymod.module("bookmeta")   # noqa: E402  a book's title, author and the like, edited in place
+chunker = lazymod.module("chunker")     # noqa: E402  the two ways a draft may be cut
+bookbuild = lazymod.module("bookbuild") # noqa: E402  a book built from a page, as a job the page polls
+making = lazymod.module("making")       # noqa: E402  a book made by an agent in place: its folder, its record, its asks, its end
 import activity           # noqa: E402  what the server is busy with, for every page to show
-import draft               # noqa: E402  an empty book or video, to author from nothing
-import annwrite            # noqa: E402  one chunk of a video's annotations, edited
-import captimes            # noqa: E402  a caption's start, moved in every file that carries it
-import reflow              # noqa: E402  text moved from one line of an added video to the line before or after it
-import wordline            # noqa: E402  a Japanese or Chinese chunk's word line, read
-import words               # noqa: E402  and one proposed, where the analyzers are installed
-import segmenter           # noqa: E402  and why there is no proposing where they are not (6.12)
-import audiofile           # noqa: E402  what a recording is, and ffmpeg's three jobs on one
-import clips               # noqa: E402  the tray a card's recording is cut into
-import guidebuild          # noqa: E402  the HTML guide: its files, and its compile as a job
-import sttjobs             # noqa: E402  the transcription job of the add page (needs no speech runtime to import)
-import wavefile            # noqa: E402  waveform.json: one cleaner, one writer, and the hold
-import wordtimes           # noqa: E402  held/adopted word-time tape of a transcription
+draft = lazymod.module("draft")         # noqa: E402  an empty book or video, to author from nothing
+annwrite = lazymod.module("annwrite")   # noqa: E402  one chunk of a video's annotations, edited
+captimes = lazymod.module("captimes")   # noqa: E402  a caption's start, moved in every file that carries it
+reflow = lazymod.module("reflow")       # noqa: E402  text moved from one line of an added video to the line before or after it
+wordline = lazymod.module("wordline")   # noqa: E402  a Japanese or Chinese chunk's word line, read
+words = lazymod.module("words")         # noqa: E402  and one proposed, where the analyzers are installed
+segmenter = lazymod.module("segmenter") # noqa: E402  and why there is no proposing where they are not (6.12)
+audiofile = lazymod.module("audiofile") # noqa: E402  what a recording is, and ffmpeg's three jobs on one
+clips = lazymod.module("clips")         # noqa: E402  the tray a card's recording is cut into
+guidebuild = lazymod.module("guidebuild") # noqa: E402  the HTML guide: its files, and its compile as a job
+sttjobs = lazymod.module("sttjobs")     # noqa: E402  the transcription job of the add page (needs no speech runtime to import)
+wavefile = lazymod.module("wavefile")   # noqa: E402  waveform.json: one cleaner, one writer, and the hold
+wordtimes = lazymod.module("wordtimes") # noqa: E402  held/adopted word-time tape of a transcription
 import version             # noqa: E402  which Parseh this is: VERSION, read once (§16.1)
 import author              # noqa: E402  who made it, and his two links: the hub's foot (lib/author.py)
 import project             # noqa: E402  where Parseh lives: the repository the hub's foot links (lib/project.py)
@@ -232,23 +243,42 @@ def _load_studio():
     return mod
 
 
-studio = _load_studio()
 STUDIO_BASE = "/studio"
-studio.set_base(STUDIO_BASE)
+# the exercise decks' address (markdown/app/deckroutes.py BASE), known before the studio is loaded: every request
+# is routed past it, and asking deckroutes would load the studio for a page that has nothing to do with it
+DECKS_BASE = "/exercises"
+
+
+def _studio_ready():
+    """THE STUDIO, LOADED THE FIRST TIME SOMETHING ASKS FOR IT (a0.7.5 P2): its server module and everything it
+    imports -- the renderer, the decks, the exports, LaTeX -- were a third of `import serve`, and the first page
+    needs none of it.  Loaded once, under the stand-in's lock, then set up as it always was at import."""
+    mod = _load_studio()
+    mod.set_base(STUDIO_BASE)
+    if mod.deckroutes.BASE != DECKS_BASE:
+        raise RuntimeError("serve.DECKS_BASE (%s) is not deckroutes.BASE (%s)" % (DECKS_BASE, mod.deckroutes.BASE))
+    mod.htmlgen.set_latex(latexdraw.draw, latexdraw.draw_all, settings="/settings/latex/", peek=latexdraw.peek)
+    # the studio alone has no books or videos: only this server can say
+    mod.deckroutes.set_notes_resolver(notes_library)
+    if STUDIO_SERVER.get("instance") is not None:
+        mod.SERVER["instance"] = STUDIO_SERVER["instance"]     # so the studio's stop button works too
+    return mod
+
+
+STUDIO_SERVER = {"instance": None}      # the server, handed to the studio when it loads (main() binds it)
+studio = lazymod.Later(_studio_ready, "the studio")
 # a latex block that cannot be drawn names the page that mends it: this
 # server's Settings -> LaTeX drawings (the studio alone has none)
-import latexdraw                                               # noqa: E402
+latexdraw = lazymod.module("latexdraw") # noqa: E402
 # AFTER THE STUDIO, which puts its own folders on sys.path: the skills read its box catalogue (§9, a0.4.2)
-import skills             # noqa: E402  the prompts as skills for a chatbot
-import skillspage         # noqa: E402  Settings -> Skills for your chatbot
-import backupdays          # noqa: E402  the day of each shelf's last backup (§13.19)
-import backupspage         # noqa: E402  Settings -> Backups
-import devicespage         # noqa: E402  Settings -> Devices (a0.7.0, lane E)
-import configbackup        # noqa: E402  the backup of config/, merged back
-import wholebackup         # noqa: E402  the backup of everything, for a new computer
-import languagespage      # noqa: E402  Settings -> Languages
-studio.htmlgen.set_latex(latexdraw.draw, latexdraw.draw_all, settings="/settings/latex/",
-                         peek=latexdraw.peek)
+skills = lazymod.module("skills")       # noqa: E402  the prompts as skills for a chatbot
+skillspage = lazymod.module("skillspage") # noqa: E402  Settings -> Skills for your chatbot
+backupdays = lazymod.module("backupdays") # noqa: E402  the day of each shelf's last backup (§13.19)
+backupspage = lazymod.module("backupspage") # noqa: E402  Settings -> Backups
+devicespage = lazymod.module("devicespage") # noqa: E402  Settings -> Devices (a0.7.0, lane E)
+configbackup = lazymod.module("configbackup") # noqa: E402  the backup of config/, merged back
+wholebackup = lazymod.module("wholebackup") # noqa: E402  the backup of everything, for a new computer
+languagespage = lazymod.module("languagespage") # noqa: E402  Settings -> Languages
 
 
 class _AtRoot(object):
@@ -308,8 +338,6 @@ def notes_library(prefix):
     return studio.session_library(prefix)
 
 
-# the studio alone has no books or videos: only this server can say
-studio.deckroutes.set_notes_resolver(notes_library)
 # the add flows' work that is the server's (lib/appadd.py): resolved when called, so defined anywhere below
 appadd.HOOKS.update(studio=studio,
                     notes=lambda d: notes_came_back(d),
@@ -1351,7 +1379,7 @@ def hub_counts():
     except Exception:
         yt = {"channels": 0, "videos": 0, "decks": 0, "cards": 0}
     try:
-        docs = studio.store.hub_docs()
+        docs = store.hub_docs()
     except Exception:
         docs = []
     try:
@@ -2064,7 +2092,7 @@ def backup_shelf(path):
     "settings", "everything", or None.  Exact addresses: a book's notes have a studio of their own, whose
     export is not the studio's backup."""
     return {"/books/__backup": "book", ytpages.BASE + "/api/backup": "video",
-            STUDIO_BASE + "/api/export": "studio", studio.deckroutes.BASE + "/api/backup": "decks",
+            STUDIO_BASE + "/api/export": "studio", DECKS_BASE + "/api/backup": "decks",
             "/settings/api/backups/settings": "settings",
             "/settings/api/backups/everything": "everything"}.get(path)
 SKILLS_ROUTES = {
@@ -2286,8 +2314,8 @@ def reading_check(kind, key):
 
 # which downloader a kind is, and its arguments for (kind, key) -- the same
 # for build() and plan(), as lib/download.py's interface has them
-_reading_module = lookuppage.module_for
-_reading_args = lookuppage.args_for
+_reading_module = lambda *a, **k: lookuppage.module_for(*a, **k)
+_reading_args = lambda *a, **k: lookuppage.args_for(*a, **k)
 
 
 def reading_plan(kind, key, fresh=False):
@@ -2313,7 +2341,7 @@ def reading_folder(kind):
             "speech": getstt.STT_DIR, "words": segmenter.pkuseg_home()}[kind]
 
 
-disk_free = lookuppage.disk_free
+disk_free = lambda *a, **k: lookuppage.disk_free(*a, **k)
 
 
 def _mb(n):
@@ -2765,7 +2793,7 @@ def long_work(method, path, query, length=0):
     size = activity.size(length) if length else ""
     file = (named(fname) if fname else "a file") + (" (%s)" % size if size else "")
     yt = ytpages.BASE
-    decks_base = studio.deckroutes.BASE
+    decks_base = DECKS_BASE
     if path.startswith(STUDIO_BASE + "/"):
         # a file opened from the computer is served by the same routes under /open/<sid>
         sub = re.sub(r"^/open/[0-9a-f]{12}(?=/)", "", path[len(STUDIO_BASE):])
@@ -3727,6 +3755,8 @@ class Handler(SimpleHTTPRequestHandler):
             if self._act:
                 activity.end(self._act, ok=0 < self._status < 400 and not self._failed)
                 self._act = None
+            if 0 < self._status:
+                FIRST_ANSWER.set()                 # the start's steps after the bind may begin (_after_bind)
             if method == "GET" and 0 < self._status < 300 and not self._failed:
                 if self.path == "/" or self.headers.get("Sec-Fetch-Dest") == "document":
                     import synclog
@@ -4258,10 +4288,11 @@ class Handler(SimpleHTTPRequestHandler):
         # the exercise decks: studio exercises, under their own address and
         # with their own route table (markdown/app/deckroutes.py), which maps
         # its own errors -- the same one the studio run alone mounts
-        decks_base = studio.deckroutes.BASE
+        decks_base = DECKS_BASE
         if path == decks_base:
             return self._redirect(decks_base + "/")
         if path.startswith(decks_base + "/"):
+            studio_started()                    # the studio's start-up first (its fonts, its library)
             return studio.deckroutes.dispatch(self, method, path[len(decks_base):])
         if path == ytpages.BASE:
             return self._redirect(ytpages.BASE + "/")
@@ -4319,7 +4350,7 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/__shell":
             if method != "GET":
                 return self._method_not_allowed()
-            return self.send_json(offline.shell(STUDIO_BASE, studio.deckroutes.BASE))
+            return self.send_json(offline.shell(STUDIO_BASE, DECKS_BASE))
         # THE MOBILE INTERFACE AS AN APP (docs/mobile.md): its description,
         # its service worker -- at the top of the site, so that its scope is
         # all of it -- the page it keeps for when this server cannot be
@@ -5454,6 +5485,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     # ---- the studio, under its prefix
     def _studio(self, method, sub):
+        studio_started()                        # its start-up, if the first page has not long been served
         sub = sub or "/"
         # a file opened from the computer (a0.5.2): the same routes, on its working copy
         opened = re.match(r"^/open/([0-9a-f]{12})(/.*)?$", sub)
@@ -9729,15 +9761,9 @@ def _repair_latex_cache():
     latexdraw.prune()
 
 
-def _lower_this_thread():
-    """What is left to tidy yields the processor to the pages: this thread alone drops to the lowest priority.  Linux
-    and Android name a thread by its own id here; elsewhere nothing changes."""
-    if sys.platform not in ("linux", "android"):
-        return
-    try:
-        os.setpriority(os.PRIO_PROCESS, threading.get_native_id(), 19)
-    except (AttributeError, OSError):
-        pass
+# What is left to tidy yields the processor to the pages: this thread alone drops to the lowest priority (the
+# shared helper of every long worker thread since a0.7.5, lib/background.py)
+_lower_this_thread = background.lower_this_thread
 
 
 def shelf_housekeeping(app, check_books=None):
@@ -9790,6 +9816,83 @@ def shelf_housekeeping(app, check_books=None):
 
 HOUSEKEEPING_LONG = 3.0     # seconds the start's tidying runs before a device's notification says it
 
+_STUDIO_START = {"done": False, "lock": threading.Lock()}
+
+
+def studio_started():
+    """THE STUDIO'S OWN START-UP, ONCE (it was main()'s, before the bind, until a0.7.5 P2): fonts into its static/,
+    whatever example documents exlex/examples/ holds (none at present), the library brought up to date, and the
+    files opened from the computer that the last Parseh left -- all idempotent, all quiet.  Done after the first
+    page (_after_bind), or by the studio's first request if that comes sooner: never by merely loading the
+    studio, which a test harness does before it has pointed the studio's stores into its tree."""
+    if _STUDIO_START["done"]:
+        return
+    with _STUDIO_START["lock"]:
+        if _STUDIO_START["done"]:
+            return
+        _STUDIO_START["done"] = True
+        studio.ensure_web_fonts()
+        studio.seed_example()
+        studio.migrate_library()
+        # THE FILES OPENED FROM THE COMPUTER that the last Parseh left (a0.5.2): a
+        # working copy with nothing unsaved is deleted, one that holds something
+        # is kept and the library page offers it back
+        try:
+            left = studio.openfile.sweep()
+            if left["kept"]:
+                print("%d file%s opened from the computer still hold%s changes that were never saved: the "
+                      "studio's library page offers %s back"
+                      % (len(left["kept"]), "" if len(left["kept"]) == 1 else "s",
+                         "s" if len(left["kept"]) == 1 else "", "it" if len(left["kept"]) == 1 else "them"))
+        except Exception as e:                  # noqa: BLE001 -- housekeeping never stops Parseh from starting
+            print("!! could not look through the files opened from the computer: %s" % e)
+
+
+def _sweep_scratch():
+    # what a killed server left staged in .tmp/ -- a backup half packed, an upload half read -- older than a day
+    try:
+        scratch.sweep()
+    except OSError as e:
+        print("!! could not clear old files out of %s: %s" % (os.path.join(scratch.root(), scratch.NAME), e))
+
+
+# THE START'S STEPS AFTER THE BIND (a0.7.5 P2): what the first page does not need, run once the socket answers --
+# /__ready and the first page first -- on a lowered thread, each step a record of work while it runs (lib/
+# workstate.py: /__work shows it, and a device's shell keeps its service for it).  (label, function, after the
+# first page?)  They run one after another in one thread, AFTER_BIND's "start-steps" entry below.
+START_AFTER_BIND = [
+    ("Clearing what an earlier start left half done", _sweep_scratch, False),
+    ("Clearing what an earlier transcription left", lambda: sttjobs.startup(), False),
+    ("Getting the studio ready", lambda: studio_started(), True),
+]
+START_STEPS = []            # (label, seconds, thread): what each step took, for docs/responsive.md's measurements
+FIRST_ANSWER = threading.Event()        # the first request answered since the start (/__ready, as a rule)
+FIRST_ANSWER_WAIT = 1.0                 # seconds the steps after the bind wait for it before they begin anyway
+
+
+def _after_bind_steps(steps):
+    background.lower_this_thread()
+    # the shell's /__ready and the first page are answered before any of this loads or sweeps anything
+    FIRST_ANSWER.wait(FIRST_ANSWER_WAIT)
+    import workstate
+    waited = False
+    for label, fn, after_page in steps:
+        if after_page and not waited:
+            import synclog
+            synclog.wait_for_page()             # the first page served (or 3 s gone), and 2 s more
+            waited = True
+        work = workstate.Work("job", "", phase="here", partner_name=workstate.HERE, kind="start", title=label,
+                              stage="")
+        t = time.time()
+        try:
+            fn()
+        except Exception as e:                  # noqa: BLE001 -- a start step never stops Parseh
+            print("!! %s: %s" % (label.lower(), e), flush=True)
+        finally:
+            work.close()
+            START_STEPS.append((label, round(time.time() - t, 4), threading.current_thread().name))
+        background.breathe()
+
 
 # START STEPS THAT WAIT FOR THE SOCKET (a0.7.5): run once, after the first bind and before the first answer, so
 # /__ready and the pages answer while they work.  Each is (name, fn), run in its own daemon thread; a lane that
@@ -9820,6 +9923,8 @@ def sync_after_bind():
 AFTER_BIND = [
     ("tasks", tasks.start_up),          # the work left open: resumed, or closed with a sentence (lib/tasks.py)
     ("sync", sync_after_bind),          # a sync cut off finished, then the change log and the schedulers (P1)
+    # the sweeps and the studio's start-up, lowered, after the first answer (a0.7.5 P2, START_AFTER_BIND above)
+    ("start-steps", lambda: _after_bind_steps(list(START_AFTER_BIND))),
 ]
 
 
@@ -9880,24 +9985,7 @@ def main():
                 print("!! %s declares a narration at %s, which is missing -- the reader's "
                       "narration panel says so" % (b.slug, os.path.relpath(b.audio, ROOT)))
 
-    # the studio's own start-up: fonts into its static/, whatever example
-    # documents exlex/examples/ holds (none at present), the hyphenation
-    # patterns -- all idempotent, all quiet
-    studio.ensure_web_fonts()
-    studio.seed_example()
-    studio.migrate_library()
-    # THE FILES OPENED FROM THE COMPUTER that the last Parseh left (a0.5.2): a
-    # working copy with nothing unsaved is deleted, one that holds something
-    # is kept and the library page offers it back
-    try:
-        left = studio.openfile.sweep()
-        if left["kept"]:
-            print("%d file%s opened from the computer still hold%s changes that were never saved: the "
-                  "studio's library page offers %s back"
-                  % (len(left["kept"]), "" if len(left["kept"]) == 1 else "s",
-                     "s" if len(left["kept"]) == 1 else "", "it" if len(left["kept"]) == 1 else "them"))
-    except Exception as e:                      # noqa: BLE001 -- housekeeping never stops Parseh from starting
-        print("!! could not look through the files opened from the computer: %s" % e)
+    # the studio's own start-up (studio_started) is after the bind, in _after_bind, or at its first page
     # A LANGUAGE ADDED ON THIS MACHINE BELONGS IN config/languages.json, which
     # no update touches, and not in lib/languages.json, which every update
     # replaces: a row an older lib/newlang.py (or a hand) put there is moved
@@ -9928,9 +10016,14 @@ def main():
     try:
         import synclog
         sync_shelves = {"books": booklib.BOOKS_DIR, "videos": ytpages.VIDEOS, "anki": ANKI,
-                        "library": str(studio.store.LIB), "clips": clips.DIR}
+                        # store.LIB as it is, or -- the studio's library not loaded yet (a0.7.5 P2) -- its default
+                        "library": os.path.join(STUDIO, "library") if lazymod.pending(store) else str(store.LIB),
+                        "clips": clips.DIR}
         if "decks" in sys.modules:
-            sync_shelves["exercises"] = str(sys.modules["decks"].DIR)
+            # (decks.DIR as it is; while decks waits to be loaded (a0.7.5 P2) it is still its default, the folder
+            # beside this file -- read without loading the decks and the renderer they bring before the bind)
+            sync_shelves["exercises"] = (os.path.join(HERE, "exercises") if lazymod.pending(sys.modules["decks"])
+                                         else str(sys.modules["decks"].DIR))
         # --- lane B (the exchange): a write a crash cut off is finished
         # BEFORE the first scan could record it as this computer's change --
         # since a0.7.5 after the bind, in sync_after_bind (AFTER_BIND); here
@@ -9949,7 +10042,7 @@ def main():
         # --- lane D: jobs lent between paired computers (lib/syncjobs.py)
         syncjobs.FINISH["estimate"] = lent_estimate_answer
         # --- lane J: a studio document's PDF built here for a paired computer (the studio's own build_pdf)
-        syncjobs.DOC_BUILD = studio.build_lent
+        syncjobs.DOC_BUILD = lambda *a, **k: studio.build_lent(*a, **k)    # the studio loaded when asked
         syncjobs.ON_APPLIED.append(lent_applied)
         # --- lane G: builds travel with their source (lib/syncbuilds.py)
         import syncbuilds
@@ -9984,14 +10077,9 @@ def main():
     threading.Thread(target=shelf_housekeeping, args=(app, _check_books), daemon=True).start()
     # WHAT A SERVER THAT WAS KILLED LEFT: the temporary audio and the program
     # half installed in stt/ (getstt.sweep, which sttjobs.startup calls first),
-    # and the held waveforms nobody adopted -- cleared off the way in, here,
-    # never at import
-    threading.Thread(target=sttjobs.startup, daemon=True).start()
-    # and what a killed server left staged in .tmp/ -- a backup half packed, an upload half read -- older than a day
-    try:
-        scratch.sweep()
-    except OSError as e:
-        print("!! could not clear old files out of %s: %s" % (os.path.join(scratch.root(), scratch.NAME), e))
+    # and the held waveforms nobody adopted -- cleared off the way in, after
+    # the bind (AFTER_BIND), never at import
+    # (what a killed server left staged in .tmp/ is cleared after the bind: _after_bind)
 
     def _stop_drawings(*_a):
         latexdraw.stop_all()
@@ -10061,7 +10149,9 @@ def main():
             except (network.NetworkError, OSError) as back:
                 print("!! and config/network.json still says otherwise: %s" % back)
             continue
-        studio.SERVER["instance"] = httpd     # so the studio's stop button works too
+        STUDIO_SERVER["instance"] = httpd     # so the studio's stop button works too, now or once it is loaded
+        if not lazymod.pending(studio):
+            studio.SERVER["instance"] = httpd
         _announce(ctx, first)
         if first:
             _after_bind()

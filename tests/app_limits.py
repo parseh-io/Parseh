@@ -23,6 +23,7 @@ is the same, and a sitecustomize of ours would hide the interpreter's own
 (this machine's system Python has one).  Children the server starts inherit
 the shim PATH; a Python child is never started, so nothing more is needed.
 """
+import contextlib
 import json
 import os
 import shutil
@@ -44,6 +45,18 @@ TOYBOX = ("sh", "ls", "cat", "cp", "mv", "rm", "mkdir", "rmdir", "ln", "chmod", 
 _LOCK = threading.Lock()
 LOG = None
 ON = False
+_DOOR = threading.local()
+
+
+@contextlib.contextmanager
+def build_process():
+    """The one Python a device may start: the shell's :build process (a0.7.5 P2), stood in for by
+    tests/fake_buildprocess.py on the thread that runs it -- let through, and written down as such."""
+    _DOOR.on = True
+    try:
+        yield
+    finally:
+        _DOOR.on = False
 
 
 def shim_dir(path):
@@ -102,6 +115,9 @@ def _check(argv, shell, how):
     else:
         words = [os.fsdecode(a) if isinstance(a, (bytes, os.PathLike)) else str(a) for a in argv]
     prog = words[0] if words else ""
+    if getattr(_DOOR, "on", False):
+        _note({"refused": False, "build_process": True, "how": how, "argv": words[:8], "caller": _caller()})
+        return
     if shell and words:
         # `sh -c "python3 x.py"`: every word that names a Python counts
         bad = any(_is_python(w) for w in words)

@@ -87,11 +87,12 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 for _p in (os.path.join(ROOT, "lib"), HERE):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-import check_annotations as CA                                # noqa: E402
-import chunker                                                # noqa: E402
-import draft                                                  # noqa: E402
+import lazymod                                                # noqa: E402  (a0.7.5 P2)
+CA = lazymod.module("check_annotations")                      # noqa: E402
+chunker = lazymod.module("chunker")                            # noqa: E402
+draft = lazymod.module("draft")                                # noqa: E402
 import languages                                              # noqa: E402
-import lookup                                                 # noqa: E402
+lookup = lazymod.module("lookup")                               # noqa: E402
 import promptkit                                              # noqa: E402
 
 # How long a sentence may grow before it is closed at the best seam there

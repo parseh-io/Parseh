@@ -41,6 +41,7 @@ if LIB not in sys.path:
 import runtime  # noqa: E402
 import appmode  # noqa: E402  inside an app: no sh, no TeX, no second Python (a0.7.1)
 import inproc   # noqa: E402
+import background  # noqa: E402  a build gives way to the pages (a0.7.5 P2)
 
 WAYS = {"pdf": "the PDF and the reader", "html": "the reader",
         # a book being made by an agent, looked at while it grows (lib/making.py):
@@ -178,6 +179,7 @@ def _record(book_dir, what):
 
 
 def _run(job, cmd, runner, book_dir=None):
+    background.lower_this_thread()              # a build gives way to the pages (a0.7.5 P2)
     try:
         if runner is not None:
             code = runner(cmd, lambda line: _say(job, line))

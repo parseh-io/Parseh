@@ -212,6 +212,7 @@ import verify_book         # noqa: E402  does the built text still say what the 
 import wordline            # noqa: E402  can each chunk's word line be set
 import audiofile           # noqa: E402  what a recording may be called
 import version             # noqa: E402  which Parseh this is: VERSION, read once
+import background          # noqa: E402  long work gives way to the pages (a0.7.5 P2)
 
 # check_annotations is the video door's checker and lives under youtube/lib.
 # The server has that directory on sys.path already; run as a script from
@@ -1610,6 +1611,7 @@ def _check_book(tree, name, language, gloss, mode):
     for fn in sorted(os.listdir(tree)):
         if not (fn.endswith(".tex") and fn != "frankdraft.tex"):
             continue
+        background.breathe()                # between two chapters: the pages' requests first (a0.7.5 P2)
         try:
             chapter = texparse.parse_chapter(os.path.join(tree, fn), b.lang)
         except Exception as e:
@@ -1873,6 +1875,7 @@ def _unpack(z, files, dirs, tree):
         os.makedirs(os.path.join(tree, *rel.split("/")), exist_ok=True)
     total = media = 0
     for arc, rel in files:
+        background.breathe()                # between two files: the pages' requests first (a0.7.5 P2)
         path = os.path.join(tree, *rel.split("/"))
         os.makedirs(os.path.dirname(path), exist_ok=True)
         try:

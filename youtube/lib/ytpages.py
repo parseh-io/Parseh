@@ -55,29 +55,30 @@ BASE = "/youtube"                                # where the server mounts us
 for _p in (LIB, TOOLBOX_LIB):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-import bundle       # noqa: E402  which file of a video's own is its film
-import chunker      # noqa: E402  the two ways a draft may be cut
+import lazymod                          # noqa: E402  a module run on its first use (a0.7.5 P2)
+bundle = lazymod.module("bundle")       # noqa: E402  which file of a video's own is its film
+chunker = lazymod.module("chunker")     # noqa: E402  the two ways a draft may be cut
 import languages    # noqa: E402  the registry: folders, names, scripts, chips
-import savename     # noqa: E402  a download named in any script (§8.20)
+savename = lazymod.module("savename")   # noqa: E402  a download named in any script (§8.20)
 import promptkit    # noqa: E402  the three parts every prompt is made of
-import prompts      # noqa: E402  the prompts a person wrote, chosen by their id
-import words        # noqa: E402  a word line proposed where an answer left one out
-import wordline     # noqa: E402  and proved against the checker before it is given
+prompts = lazymod.module("prompts")     # noqa: E402  the prompts a person wrote, chosen by their id
+words = lazymod.module("words")         # noqa: E402  a word line proposed where an answer left one out
+wordline = lazymod.module("wordline")   # noqa: E402  and proved against the checker before it is given
 import make_index   # noqa: E402  the bundle panel both index pages share
 import shelffind    # noqa: E402  the find bar every shelf carries (a0.7.3)
-import anki_export  # noqa: E402  (stdlib-only)
-import anki_store   # noqa: E402  the deck store, shared with the book reader
-import import_apkg  # noqa: E402  bootstrap a deck the store has never held
-import sync_apkg    # noqa: E402  pull Anki-side edits home before exporting
-import check_annotations as CA  # noqa: E402  the transcript parser and the checks
+anki_export = lazymod.module("anki_export") # noqa: E402  (stdlib-only)
+anki_store = lazymod.module("anki_store") # noqa: E402  the deck store, shared with the book reader
+import_apkg = lazymod.module("import_apkg") # noqa: E402  bootstrap a deck the store has never held
+sync_apkg = lazymod.module("sync_apkg") # noqa: E402  pull Anki-side edits home before exporting
+CA = lazymod.module("check_annotations") # noqa: E402  the transcript parser and the checks
 import inproc       # noqa: E402  a Python tool run without a second Python in the app mode (a0.7.1)
 import tidy as tidier          # noqa: E402  an automatic transcript, cut into sentences
 import synctouch     # noqa: E402  the change log's hint (docs/sync.md)
 import pathlock      # noqa: E402  one writer at a time per video, a temporary name of each write's own
-import texwrite      # noqa: E402  NOT_TEXT and Refused -- edit_meta reuses both rather
+texwrite = lazymod.module("texwrite")   # noqa: E402  NOT_TEXT and Refused -- edit_meta reuses both rather
                      # than restating them (its own docstring says why)
-import wavefile      # noqa: E402  the shape of a sound a transcription held for a video
-import filmkind      # noqa: E402  what a video's own media is, and a playable copy of a sound
+wavefile = lazymod.module("wavefile")   # noqa: E402  the shape of a sound a transcription held for a video
+filmkind = lazymod.module("filmkind")   # noqa: E402  what a video's own media is, and a playable copy of a sound
 
 APP_NAME = "Parseh"
 

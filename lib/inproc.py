@@ -32,9 +32,31 @@ What a run in this process has to be careful about, and how it is:
 
 `run_main` is usable on its own (the tests, a caller that wants the
 in-process run whatever the mode).
+
+A SECOND PROCESS WHERE THERE IS ONE (a0.7.5 P2, docs/responsive.md).  A tool
+run in this process shares the interpreter's lock with every request: a
+reader's build of a long book, pure Python, held the pages for seconds.  So in
+the app mode `run_python` takes the first of three ways that is there
+(`way()`):
+
+  * "java": the Android shell's `:build` process -- a second interpreter in a
+    process of its own, the same files and storage -- reached through Chaquopy:
+    `jclass("io.parseh.app.BuildProcess").run(script, argvJson, cwd,
+    timeoutMs)` -> JSON {returncode, stdout, stderr}, blocking the calling
+    thread only.  Shells before build 4 have no such class;
+  * "process": a real Python beside this one (the app mode emulated on a
+    computer): a subprocess, as with the mode off;
+  * "here": this process, as above (an older shell, or a second Python
+    refused).
+
+PARSEH_TOOLS=java|process|here (or `FORCE`, for a test) names the way; one
+that is not there falls to the next.  A Java call that raises, and a
+subprocess the system refuses to start, fall back to this process: the build
+is done either way.
 """
 
 import io
+import json
 import os
 import runpy
 import subprocess
@@ -146,14 +168,93 @@ def run_main(script, args=(), cwd=None):
     return subprocess.CompletedProcess([sys.executable] + argv, code, out.getvalue(), err.getvalue())
 
 
+WAYS = ("java", "process", "here")
+FORCE = None            # a test's choice of way; else PARSEH_TOOLS; else the first that is there
+CHILD = None            # a test harness's argv maker for the second process: CHILD(script, args) -> argv
+_JAVA = {}              # the BuildProcess class once looked for: {"cls": class or None}
+_NO_SPAWN = {"refused": False}      # a second Python the system refused once is not asked for again
+
+
+def _build_process():
+    """The Android shell's io.parseh.app.BuildProcess, or None (no Chaquopy, or a shell before build 4)."""
+    if "cls" not in _JAVA:
+        try:
+            from java import jclass                    # Chaquopy's bridge; no such module elsewhere
+            _JAVA["cls"] = jclass("io.parseh.app.BuildProcess")
+        except Exception:                               # noqa: BLE001 -- ImportError, or the class is not there
+            _JAVA["cls"] = None
+    return _JAVA["cls"]
+
+
+def _can_spawn():
+    """A Python that can be started beside this one: never on Android (an app cannot exec a second Python)."""
+    if _NO_SPAWN["refused"] or hasattr(sys, "getandroidapilevel"):
+        return False
+    exe = sys.executable
+    return bool(exe) and os.path.isfile(exe) and os.access(exe, os.X_OK)
+
+
+def way():
+    """How a tool is run now: "java", "process" or "here" (see the module), the mode off being "process"."""
+    if not appmode.on():
+        return "process"
+    asked = (FORCE or os.environ.get("PARSEH_TOOLS") or "").strip().lower()
+    order = list(WAYS[WAYS.index(asked):]) if asked in WAYS else list(WAYS)
+    for w in order:
+        if w == "java" and _build_process() is not None:
+            return w
+        if w == "process" and _can_spawn():
+            return w
+        if w == "here":
+            return w
+    return "here"
+
+
+def _argv(script, args):
+    args = [str(a) for a in args]
+    return CHILD(script, args) if CHILD else [sys.executable, script] + args
+
+
+def _java(script, args, cwd, timeout):
+    """The run in the shell's :build process -> CompletedProcess (text), or None when the call itself failed."""
+    script = os.path.abspath(os.path.join(cwd or os.getcwd(), script))
+    argv = [str(a) for a in args]
+    try:
+        said = _build_process().run(script, json.dumps(argv), os.path.abspath(cwd or os.getcwd()),
+                                    int(timeout * 1000) if timeout else 0)
+        r = json.loads(str(said))
+        return subprocess.CompletedProcess([script] + argv, int(r.get("returncode", 1)),
+                                           str(r.get("stdout") or ""), str(r.get("stderr") or ""))
+    except Exception as e:                              # noqa: BLE001 -- the shell's process failed us: run it here
+        print("inproc: the build process could not run %s (%s): running it here" % (os.path.basename(script), e),
+              file=sys.stderr, flush=True)
+        return None
+
+
 def run_python(script, args=(), cwd=None, timeout=None, **kw):
-    """One of Parseh's Python tools -> subprocess.CompletedProcess, text.
+    """One of Parseh's Python tools -> subprocess.CompletedProcess.
 
     Off: `subprocess.run([sys.executable, script, *args], cwd=cwd,
     capture_output=True, timeout=timeout, **kw)` -- `text=True` and the like as
-    the caller passes them -- raising what it raises.  On: `run_main`, whose
-    output is always text."""
-    if appmode.on():
-        return run_main(script, args, cwd)
-    return subprocess.run([sys.executable, script] + [str(a) for a in args], cwd=cwd,
-                          capture_output=True, timeout=timeout, **kw)
+    the caller passes them -- raising what it raises.  On: the way `way()`
+    names -- the shell's :build process and this process answer text; a
+    subprocess answers as with the mode off."""
+    w = way()
+    if w == "java":
+        r = _java(script, args, cwd, timeout)
+        if r is not None:
+            return r
+        w = "here"
+    if w == "process":
+        try:
+            argv = _argv(script, args) if appmode.on() else [sys.executable, script] + [str(a) for a in args]
+            return subprocess.run(argv, cwd=cwd, capture_output=True, timeout=timeout, **kw)
+        except subprocess.SubprocessError:
+            raise
+        except OSError as e:
+            if not appmode.on():
+                raise
+            # the system will not start a second Python after all: this process, from now on
+            _NO_SPAWN["refused"] = True
+            print("inproc: no second Python here (%s): tools run in this process" % e, file=sys.stderr, flush=True)
+    return run_main(script, args, cwd)

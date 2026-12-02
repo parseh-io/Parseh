@@ -43,6 +43,7 @@ import zipfile
 
 import activity
 import appmode
+import background
 import drafts
 import tasks
 
@@ -522,6 +523,7 @@ def install(token, choice="", scheduling=True):
             r = shelf.restore(d["of"], path, replace=choice == "replace", root=_root())
             dirs = r.pop("dirs", [])
             for n, x in enumerate(dirs, 1):
+                background.breathe()
                 full = os.path.join(_root(), x)
                 _hook("notes", full)
                 if d["of"] == "book":

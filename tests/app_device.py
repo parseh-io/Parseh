@@ -190,6 +190,21 @@ def thread_dumps():
     faulthandler.register(signal.SIGUSR1, file=out, all_threads=True, chain=False)
 
 
+def tools_in_tree(tmp):
+    """THE READER'S BUILD IN A PROCESS OF ITS OWN, AS ON A DEVICE OF BUILD 4 (a0.7.5 P2): the shell's :build process
+    stood in for (tests/fake_buildprocess.py; APPDEV_BUILD_PROCESS=0 leaves it out, a shell before build 4), and a
+    second Python, where one is asked for, building into this tree (tests/toolchild.py)."""
+    import inproc
+    os.environ["APPDEV_TOOL_TREE"] = str(tmp)
+    inproc.CHILD = lambda script, args: [sys.executable, str(REPO / "tests" / "toolchild.py"), script] + list(args)
+    if os.environ.get("APPDEV_BUILD_PROCESS") != "0":
+        import fake_buildprocess
+        fake_buildprocess.install(tree=tmp, log=str(tmp / "build-process.log"))
+    elif os.environ.get("APPDEV_LIMITS") == "1" and not os.environ.get("PARSEH_TOOLS"):
+        # an older shell on a device: no second Python to ask for
+        os.environ["PARSEH_TOOLS"] = "here"
+
+
 def serve_device(tmp, port):
     tmp = Path(tmp)
     thread_dumps()
@@ -236,6 +251,7 @@ def serve_device(tmp, port):
         import app_limits
         app_limits.install(str(tmp / "limits.log"))
         stand_in_minter()
+    tools_in_tree(tmp)
     import serve
     serve.TLS_DIR = str(tmp / "tls")
     import syncid
