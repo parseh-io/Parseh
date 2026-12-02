@@ -3,7 +3,13 @@ import { startDevice } from './applaunch.mjs';
 const MiB = 1 << 20;
 Deno.env.set('TEST_SYNC_PAUSE', '1');
 const dev = await startDevice({tree: 'empty', partner: true});
-function check(value, words) { if (!value) throw Error(words); console.log(words); }
+// every check counted, and the count said at the end as the other suites say it (a0.7.5: it printed none); the first
+// failure still ends the run, since the checks after it follow from it
+const tally = {passed: 0, failed: 0};
+function check(value, words) {
+  if (!value) { tally.failed++; console.log('FAIL ' + words); throw Error(words); }
+  tally.passed++; console.log('  ok   ' + words);
+}
 async function disk(path) {
   for (let i = 0; i < 750; i++) {
     try { return await Deno.readFile(path); } catch (e) { if (!(e instanceof Deno.errors.NotFound)) throw e; }
@@ -79,4 +85,7 @@ try {
         'Idle came once, after the send, never between the pull and the send: ' + signals.length + ' signals');
   check(signals.length > 0 && /received · \d+ sent/.test(await summary.innerText()), 'The completion line names both directions');
   await ctx.close();
-} finally { await dev.close(); }
+} finally {
+  await dev.close();
+  console.log('app_sync_progress: ' + tally.passed + ' passed, ' + tally.failed + ' failed');
+}
