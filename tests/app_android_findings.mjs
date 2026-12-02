@@ -176,7 +176,9 @@ async function videoPickers() {
       await p.unrouteAll({behavior: 'wait'});
     }
   }
-  await race('#choose-film', files['clip.wav'], '**/youtube/api/film?*');
+  // a0.7.5 (P4.2): a film is sent in pieces -- begin, then PUT /piece at the offset Parseh has -- and the first request
+  // of the send (its begin) is the one held, as the single POST was
+  await race('#choose-film', files['clip.wav'], '**/youtube/api/film/begin');
   await p.locator('#film-send .af-sendline').getByText('is in').waitFor({timeout: 15000}).catch(() => {});
   const film = {picked: await p.locator('#film-picked').innerText(), line: await p.locator('#film-send .af-sendline').innerText(),
                 kept: await p.evaluate(async () => (await (await fetch('/__drafts/add%3Avideo')).json()).draft?.value?.data?.film?.name)};
@@ -204,6 +206,70 @@ async function videoPickers() {
   tr.kept = await p.evaluate(async () => ((await (await fetch('/__drafts/add%3Avideo')).json()).draft?.value?.fields?.['v-tr'] || '').slice(0, 80));
   check('a picked subtitle file survives the older draft and fills the transcript', tr.field.includes(firstLine) &&
         tr.kept.includes(firstLine) && tr.step === 's-tr' && tr.film.includes('clip.wav'), tr);
+}
+async function killedFilm() {
+  // a0.7.5 (P4.2): Android kills the WebView while a film is on its way in.  The film goes in pieces, and the pieces
+  // already in stay with Parseh: the page opened again says the send did not finish, and the same film chosen again
+  // goes on from its last piece -- nothing is sent twice, and the film arrives whole.
+  const path = dev.run + '/long-talk.wav';
+  const rate = 16000, seconds = 300, n = rate * 2 * seconds;     // 16-bit mono: ~9.6 MB, three pieces and a bit
+  const wav = new Uint8Array(44 + n);
+  const v = new DataView(wav.buffer);
+  const tag = (at, s) => { for (let i = 0; i < 4; i++) wav[at + i] = s.charCodeAt(i); };
+  tag(0, 'RIFF'); v.setUint32(4, 36 + n, true); tag(8, 'WAVE'); tag(12, 'fmt '); v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true);
+  v.setUint16(32, 2, true); v.setUint16(34, 16, true); tag(36, 'data'); v.setUint32(40, n, true);
+  for (let i = 44; i < wav.length; i += 2) v.setInt16(i, Math.round(3000 * Math.sin(i / 40)), true);
+  await Deno.writeFile(path, wav);
+  await freshAdd('video');
+  await p.getByRole('radio', {name: /A film or a sound on this device/}).tap();
+  await p.locator('#choose-film').waitFor({state: 'visible'});
+  const puts = [];
+  const onRequest = r => { if (r.method() === 'PUT' && r.url().includes('/youtube/api/film/piece')) puts.push(+new URL(r.url()).searchParams.get('offset')); };
+  p.on('request', onRequest);
+  // the first piece goes in; the second never answers: the page is killed with it in flight
+  const cut = Promise.withResolvers();
+  await p.route('**/youtube/api/film/piece*', route => {
+    if (+new URL(route.request().url()).searchParams.get('offset') === 0) return route.continue();
+    cut.resolve();
+    return new Promise(() => {});
+  });
+  let state = {};
+  try {
+    dev.queueFiles([path]);
+    await p.locator('#choose-film').tap();
+    await Promise.race([cut.promise, new Promise((_, no) => setTimeout(() => no(Error('the second piece was never sent')), 30000))]);
+    const first = await p.evaluate(async () => (await (await fetch('/__drafts/addup%3Avideo')).json()).draft?.value);
+    // the page killed with the second piece in flight (its request never reaches Parseh), then opened again; the route
+    // is taken away only after, or the held piece would be let through on its way out
+    await p.reload({waitUntil: 'load'});
+    await p.unrouteAll({behavior: 'ignoreErrors'});
+    // the flow opens again at the step it was on (the person went on while the film copied in): back to The film
+    for (let i = 0; i < 6 && !(await p.locator('#s-film.dk-current').count()); i++) {
+      await p.locator('#flow [data-dk=back]').tap().catch(() => {});
+      await p.waitForTimeout(400);
+    }
+    await p.waitForFunction(() => /did not finish/.test((document.querySelector('#film-send .af-sendline') || {}).textContent || ''),
+                            null, {timeout: 10000}).catch(() => {});
+    const said = await p.locator('#film-send .af-sendline').textContent().catch(() => '');
+    const have = await p.evaluate(up => fetch('/youtube/api/film/have?up=' + up).then(r => r.json()), first && first.up);
+    puts.length = 0;
+    const begun = p.waitForResponse(r => r.url().endsWith('/youtube/api/film/begin'), {timeout: 15000});
+    await p.locator('#choose-film').waitFor({state: 'visible'});
+    dev.queueFiles([path]);
+    await p.locator('#choose-film').tap();
+    const again = await (await begun).json();
+    await p.locator('#film-send .af-sendline').getByText('is in').waitFor({timeout: 60000}).catch(() => {});
+    const kept = await p.evaluate(async () => (await (await fetch('/__drafts/add%3Avideo')).json()).draft?.value?.data?.film);
+    const whole = kept && kept.path ? (await Deno.stat(kept.path).catch(() => ({size: -1}))).size : -1;
+    state = {said, have, again, puts: [...puts], kept, whole, size: wav.length};
+    check('a film whose send was killed says so, and chosen again goes on from its last piece, whole',
+          /did not finish/.test(said) && have.have === 4 << 20 && !have.done && again.up === first.up && again.have === 4 << 20 &&
+          puts.length > 0 && puts[0] === 4 << 20 && !puts.includes(0) && whole === wav.length, state);
+  } finally {
+    p.off('request', onRequest);
+    await p.unrouteAll({behavior: 'ignoreErrors'});
+  }
 }
 async function otherPickers() {
   const files = await pickerFiles();
@@ -344,6 +410,7 @@ try {
   await picker();
   await killedUpload();
   await videoPickers();
+  await killedFilm();
   await otherPickers();
   await inbox();
   await news('retained', '/m/books/');
@@ -353,5 +420,7 @@ try {
   await limitedBuild();
 } finally {
   await dev.close();
+  // the count, as the other suites say it (a0.7.5)
+  console.log('app_android_findings: ' + results.filter(Boolean).length + ' passed, ' + results.filter(ok => !ok).length + ' failed');
 }
 if (results.some(ok => !ok)) Deno.exit(1);
