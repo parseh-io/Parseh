@@ -137,7 +137,8 @@ class Table(unittest.TestCase):
         # are any device's; opening the folder is the computer's as a FACT about the request, and no key
         for key in ("making.folder", "making.finish"):
             self.assertNotIn(key, S, "a key nobody is refused by is a key nobody needs")
-        self.assertEqual(settingspage.ELSEWHERE, (), "no setting is left whose control is on another page")
+        # a0.7.5: the buttons on work left open by a restart sit on the page that started that work
+        self.assertEqual(settingspage.ELSEWHERE, ("tasks.act",), "only that setting's control is on another page")
         # YOUR OWN PROMPTS (brief §8.4, a0.4.2) are NOT risky: a prompt is text a person
         # copies into a chatbot -- keeping, importing and deleting one decides nothing
         # Parseh will run -- so both keys are open to any device that has been let in
@@ -412,6 +413,8 @@ class Served(unittest.TestCase):
             patch.object(getmt, "ENGINE_DIR", str(tmp / "mt" / "engine")),
             patch.object(decomposition, "DATA_DIR", tmp / "components"),
             patch.object(getstt, "STT_DIR", str(tmp / "stt")),
+            # a0.7.5: every reading-help download is a task on disk (lib/tasks.py): in the tree, never config/
+            patch.object(__import__("tasks"), "STORE", str(tmp / "config" / "tasks")),
         ]
         for p in cls.patches:
             p.start()

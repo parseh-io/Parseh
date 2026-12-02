@@ -166,13 +166,18 @@ def page(where="", device=""):
 speech above all, so that the dictionary can show the entry that fits. Getting one changes nothing by itself: you choose where
 Parseh listens.</span></p>
 <div id="an-say" role="status"></div>
+<div id="an-left" data-tasks-left hidden></div>
 <div id="an"><p class="rh-wait">Reading what is here&hellip;</p></div>
 <p class="foot">What is fetched here lives in the <code>analysis/</code> folder, kept by every update and left out of
 backups, books and exports. It runs on this computer and asks nobody else anything once it is here. Every licence is
 also on the <a href="/licences/">licences</a> page. <a href="%(guide)s" data-guide>What the analyzers do</a>, in the
 guide.</p>
 </main>""" % {"doors": settingspage.settings_doors(PAGE), "gate": settingspage.gate(KEYS), "guide": esc(GUIDE)}
-    script = ('<script id="an-state" type="application/json">%s</script>\n<script>%s</script>'
+    # a0.7.5 (P4.4): an install a kill stopped says so here, with **Install again** (lib/tasklist.js)
+    script = ('<script id="an-state" type="application/json">%s</script>\n<script>%s</script>\n'
+              '<script src="/lib/tasklist.js"></script>\n'
+              '<script>ParsehTasks.mount(document.getElementById("an-left"), ["analysis-install"], '
+              '{acted: function () { location.reload(); }});</script>'
               % (settingspage._in_script(v), SCRIPT))
     return settingspage.frame("Linguistic analysis &mdash; %s settings" % settingspage.NAME,
                               '<a href="/settings/">settings</a> &middot; linguistic analysis',

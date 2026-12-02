@@ -28,6 +28,15 @@ THE API
     wake(reason, tid=None)   wakes the tasks waiting for `reason` (or the one `tid`, whatever it waits for).
     pending()                {"pending": n, "needs_unmetered": bool}: GET /__work/pending.
     sweep(now=None)          records that ended more than KEEP_DAYS ago go.
+    cancel(tid)              **Cancel**: a live task is asked to stop (t.cancelled() answers True, a wait wakes and
+                             raises Cancelled); an ended one is dismissed (no page offers it again).  Either way the
+                             canceller its recipe names (canceller(name, fn), fn(record)) throws its leftovers away.
+    again(tid, fresh=False)  **Go on** (or, fresh, **Start again**): a stopped or failed record whose recipe has a
+                             resumer runs again under the same id, `fresh` in its recipe's args.
+    raise Stopped(line, **fields)   from work: ends the task `stopped` with that sentence (and fields: an offer).
+
+act=None starts a task with no /__activity entry of its own: for work a module's own table already shows there (the
+reading help's downloads); `shown_as` names that entry, so /__work lists it once.
     on_change(fn)            fn() after every change (lib/workstate.py's long poll).
 
 A RECORD LEFT RUNNING THAT NO RESUMER TAKES is closed: if what it was to make (`expect`) is there and newer than the
@@ -60,6 +69,7 @@ _LOCK = threading.RLock()
 _COND = threading.Condition(_LOCK)
 _TASKS = {}
 _RESUMERS = {}
+_CANCELLERS = {}
 _LISTENERS = []
 _STATE = {"loaded": False}
 _LOAD = threading.Lock()
@@ -115,9 +125,31 @@ def resumer(name, fn):
     _RESUMERS[name] = fn
 
 
+def canceller(name, fn):
+    _CANCELLERS[name] = fn
+
+
+class Stopped(Exception):
+    """Raised by work: it ends `stopped` with this sentence, and these fields (what the page offers)."""
+
+    def __init__(self, line, **fields):
+        Exception.__init__(self, line)
+        self.fields = fields
+
+
+class Cancelled(Exception):
+    """Raised in work that was cancelled (Task.check, Task.wait)."""
+
+
 def _resumer_of(t):
     r = t.get("resume")
     return _RESUMERS.get(r.get("kind")) if isinstance(r, dict) else None
+
+
+def _auto(t):
+    """Goes on by itself at a start: a resumer, and a recipe that is not `manual` (work that cannot go on from
+    where it was -- a pip install -- is closed at the start and offered again, by its page, with again())."""
+    return bool(_resumer_of(t)) and not (t.get("resume") or {}).get("manual")
 
 
 # ------------------------------------------------------------------------------------------------ the work
@@ -141,6 +173,13 @@ class Task(object):
         _write(t)
         _changed()
 
+    def cancelled(self):
+        return bool(self.record.get("_cancel"))
+
+    def check(self):
+        if self.cancelled():
+            raise Cancelled("Cancelled")
+
     def update(self, **fields):
         with _LOCK:
             self.record.update(fields)
@@ -156,7 +195,7 @@ class Task(object):
         _write(t)
         _changed()
         with _COND:
-            while not t.get("_woken"):
+            while not t.get("_woken") and not t.get("_cancel"):
                 _COND.wait()
             t.update(state="running")
             t.pop("waiting", None)
@@ -165,11 +204,13 @@ class Task(object):
         activity.progress(t.get("_act"), stage=t.get("line"))
         _write(t)
         _changed()
+        self.check()
 
 
 def _run(t, fn):
     background.lower_this_thread()      # long work gives way to the pages (a0.7.5 P2, lib/background.py)
-    act = activity.begin(t.get("act") or "install", t.get("label") or t.get("line") or "", stage="starting")
+    act = (activity.begin(t.get("act") or "install", t.get("label") or t.get("line") or "", stage="starting")
+           if t.get("act") is not None else None)
     with _LOCK:
         t["_act"] = act
         t["state"] = "running"
@@ -182,6 +223,13 @@ def _run(t, fn):
         with _LOCK:
             t.update(state="done", result=res, line=res.get("line") or "Done", done=t.get("total") or 1,
                      total=t.get("total") or 1)
+    except Cancelled:
+        with _LOCK:
+            t.update(state="stopped", line="Cancelled", error="Cancelled", cancelled=True, dismissed=True)
+        _cleanup(t)
+    except Stopped as e:
+        with _LOCK:
+            t.update(state="stopped", line=str(e), error=str(e), stopped=True, **e.fields)
     except Exception as e:                                       # noqa: BLE001 -- a sentence, said where it began
         with _LOCK:
             t.update(state="failed", error=str(e), line=str(e))
@@ -194,9 +242,21 @@ def _run(t, fn):
     finally:
         with _LOCK:
             t.pop("_act", None)
+            t.pop("_cancel", None)
+            t["ended"] = time.time()
         activity.end(act, ok=t["state"] == "done")
         _write(t)
         _changed()
+
+
+def _cleanup(t):
+    r = t.get("resume")
+    fn = _CANCELLERS.get(r.get("kind")) if isinstance(r, dict) else None
+    if fn:
+        try:
+            fn(_clean(t))
+        except Exception:                                        # noqa: BLE001 -- leftovers stay for a sweep
+            pass
 
 
 def _thread(t, fn):
@@ -230,6 +290,7 @@ def _close(t, root=None):
         total = t.get("total") or 0
         line = ("Stopped when Parseh closed — %d %% was done" % int(100 * (t.get("done") or 0) / total)
                 if total else "Stopped when Parseh closed")
+        line = t.get("closing_line") or line
         t.update(state="stopped", line=line, error=line, stopped=True)
     _write(t)
     return t
@@ -266,7 +327,7 @@ def load():
             with _LOCK:
                 if t["id"] in _TASKS:
                     continue
-                if _resumer_of(t):
+                if _auto(t):
                     t.update(resumed=True, _pending=True)
                     _TASKS[t["id"]] = t
                     continue
@@ -302,7 +363,7 @@ def get(tid, root=None, also=()):
     if not isinstance(t, dict):
         return None
     t["id"] = tid
-    if t.get("state") in LIVE and not (_resumer_of(t) and not _STATE["loaded"]):
+    if t.get("state") in LIVE and not (_auto(t) and not _STATE["loaded"]):
         # no thread runs it, and none will: the server was stopped while it ran
         _close(t, root)
     return _clean(t)
@@ -346,14 +407,88 @@ def wake(reason, tid=None):
     return n
 
 
+def cancel(tid):
+    """**Cancel** -> the record after it, or None."""
+    with _COND:
+        t = _TASKS.get(tid)
+        if t and t.get("state") in LIVE:
+            t["_cancel"] = True
+            _COND.notify_all()
+            hook = t.get("_on_cancel")
+            if hook:
+                try:
+                    hook()                  # the work's own stop (a download's cancel event)
+                except Exception:           # noqa: BLE001
+                    pass
+            return _clean(t)
+    t = t or get(tid)
+    if not t:
+        return None
+    with _LOCK:
+        t = _TASKS.get(tid) or t
+        t.update(dismissed=True)
+        if t.get("state") in LIVE:
+            t.update(state="stopped", line="Cancelled", cancelled=True)
+    _write(t)
+    _cleanup(t)
+    _changed()
+    return _clean(t)
+
+
+def again(tid, fresh=False):
+    """**Go on** / **Start again** -> the record, running again under its id, or None when it cannot."""
+    with _LOCK:
+        t = _TASKS.get(tid)
+    if t is None:
+        t = get(tid)
+        if t is None:
+            return None
+    if t.get("state") in LIVE or not _resumer_of(t):
+        return None
+    with _LOCK:
+        t = _TASKS.get(tid) or t
+        for k in ("error", "result", "stopped", "dismissed", "cancelled", "_cancel"):
+            t.pop(k, None)
+        r = dict(t.get("resume") or {})
+        r["fresh"] = bool(fresh)
+        t.update(state="running", resume=r, resumed=False, again=True, at_again=time.time())
+        _TASKS[tid] = t
+    _write(t)
+    _thread(t, _resumer_of(t))
+    return _clean(t)
+
+
+def shown(kinds=None, since=None):
+    """What a page that started such work shows (P4.6): the live ones, and the ones that stopped or failed and were
+    not dismissed, of these recipe kinds, newest first."""
+    out = {}
+    with _LOCK:
+        for t in _TASKS.values():
+            out[t["id"]] = _clean(t)
+    for t in _records():
+        if t["id"] not in out:
+            out[t["id"]] = t
+    keep = []
+    for t in out.values():
+        r = t.get("resume") if isinstance(t.get("resume"), dict) else {}
+        if kinds and r.get("kind") not in kinds:
+            continue
+        if t.get("dismissed"):
+            continue
+        if t.get("state") in LIVE or t.get("state") in ("stopped", "failed") \
+                or (t.get("resumed") and t.get("state") == "done" and time.time() - (t.get("ended") or 0) < 3600):
+            keep.append(t)
+    return sorted(keep, key=lambda t: -(t.get("at") or 0))
+
+
 def pending():
     """Whether anything waits to resume: the live records a resumer goes on with, in memory or (before a start
     has read them) on disk; and whether every one of them waits for an unmetered network."""
     with _LOCK:
-        mine = [dict(t) for t in _TASKS.values() if t.get("state") in LIVE and _resumer_of(t)]
+        mine = [dict(t) for t in _TASKS.values() if t.get("state") in LIVE and _auto(t)]
         known = set(_TASKS)
     if not _STATE["loaded"]:
-        mine += [t for t in _records() if t["id"] not in known and t.get("state") in LIVE and _resumer_of(t)]
+        mine += [t for t in _records() if t["id"] not in known and t.get("state") in LIVE and _auto(t)]
     return {"pending": len(mine),
             "needs_unmetered": bool(mine) and all(t.get("state") == "waiting" and t.get("unmetered") for t in mine)}
 

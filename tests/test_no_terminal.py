@@ -279,8 +279,14 @@ class WordModels(unittest.TestCase):
         import words
         self.assertEqual(settingspage.ROUTES["/lookup/api/getwords"], ("reading.get",))
         self.assertEqual(serve.reading_check("words", "ja")[1], 400)
+        import tasks
+        import tempfile
+        held = tempfile.TemporaryDirectory()
+        self.addCleanup(held.cleanup)
+        # a0.7.5: the download is a task on disk (lib/tasks.py): its record in a temporary folder, never config/
         with mock.patch.object(segmenter, "available", lambda code: True), \
-                mock.patch.object(words, "fetch_models", self._fake_fetch):
+                mock.patch.object(words, "fetch_models", self._fake_fetch), \
+                mock.patch.object(tasks, "STORE", held.name):
             self.assertIn(("words", "zh"), serve.queue_steps("zh", "en"))
             answer, status = serve.reading_start("words", "zh", wait=True)
             self.assertEqual(status, 200, answer)

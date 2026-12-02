@@ -94,6 +94,11 @@ SETTINGS = {
     "network.code": (REACH, "Whoever can read the code can let a device in."),
     "network.forget": (REACH, "Forgetting a device shuts it out; only the computer decides "
                               "who is let in."),
+    # a0.7.5 (P4.5, lib/metered.py): whether this install's own work, resumed after a restart, may spend mobile
+    # data -- it decides nothing about who reaches it, what it exposes or runs
+    "network.mobile": (None, "It decides only whether work resumed here may use mobile data."),
+    # a0.7.5 (P4.6, lib/tasks.py): Go on, Start again, Cancel, Go on over mobile data, on work this install began
+    "tasks.act": (None, "It goes on with, starts again or cancels work this install had begun."),
     # SYNC BETWEEN COMPUTERS (a0.7.0): a partner may call this Parseh's sync routes, so pairing one, removing
     # one, showing the code and naming this install all decide who may reach it -- the computer's alone
     "sync.devices": (REACH, "A computer paired here may bring its changes in and take this one's."),
@@ -212,8 +217,9 @@ SETTINGS = {
 # SETTINGS WHOSE CONTROL IS NOT ON A PAGE OF SETTINGS, because it sits on the
 # page of the thing it acts on (the add-a-book page, a book's reader): no door
 # lists them, and tests/test_settings_risk.py says so instead of losing them.
-# None today: the two a book made by an agent had are gone (see above).
-ELSEWHERE = ()
+# The two a book made by an agent had are gone (see above).  a0.7.5: the buttons on work left open by a restart
+# (lib/tasklist.js) are on the page that started that work -- reading help, the add page, the device's Settings.
+ELSEWHERE = ("tasks.act",)
 
 # Asking how things stand is not a setting: open to every device let in, and
 # a phone may always SEE what it may not change.
@@ -243,6 +249,9 @@ ROUTES = {
     "/settings/api/network": ("network.doors", "network.extra", "network.port", "network.cert"),
     "/settings/api/code": ("network.code",),
     "/settings/api/forget": ("network.forget",),
+    "/settings/api/mobile-data": ("network.mobile",),
+    "/settings/api/tasks/state": READ,
+    "/settings/api/tasks/act": ("tasks.act",),
     # Settings -> Devices (a0.7.0): pairing, the partners, this install's name -- every one the computer's alone
     "/settings/api/devices/state": ("sync.devices",),
     "/settings/api/devices/pair-start": ("sync.devices",),
@@ -570,7 +579,7 @@ DOORS = (
     ("/settings/network/", "Network",
      "Who may reach %s, the code, the port, the certificate" % NAME,
      ("network.doors", "network.extra", "network.port", "network.cert", "network.code",
-      "network.forget")),
+      "network.forget", "network.mobile")),
     # SYNC BETWEEN COMPUTERS (a0.7.0, lib/devicespage.py)
     ("/settings/devices/", "Devices",
      "Computers paired to share one shelf: pairing, questions, jobs, what this one holds",
@@ -839,6 +848,17 @@ def network_page(state):
 </section>
 
 <section>
+  <h2>Mobile data</h2>
+  <p class="why">Work that goes on by itself after %(name)s restarts &mdash; a download, the files
+  coming from a computer, a film being sent &mdash; waits for Wi-Fi when this device is on mobile data,
+  unless this is on. What you start yourself is never held back. A computer cannot tell, and always
+  counts as on Wi-Fi.</p>
+  <label class="door"><input type="checkbox" data-mobile-resume%(mobile_on)s>
+  <b>Resume large downloads on mobile data</b><span class="said">Off: they wait for Wi-Fi, each with
+  its own <b>Go on over mobile data</b>.</span></label>
+</section>
+
+<section>
   <h2>Where %(name)s is answering now</h2>
   <ul>%(addrs)s</ul>
 </section>
@@ -878,6 +898,7 @@ reaches %(name)s</a>, in the guide.</p>
         "shut_cert": "" if can["network.cert"] else " disabled",
         "lock_cert": lockline("network.cert", where),
         "cert_said": cert_said, "addrs": addrs,
+        "mobile_on": " checked" if doc.get("mobile_resume") else "",
         "save": ('<button type="button" class="parseh-btn" data-save>Save the network '
                  'settings</button>' if may_all else ""),
     }
@@ -951,6 +972,16 @@ reaches %(name)s</a>, in the guide.</p>
                             : '. This page follows it.'));
       setTimeout(function () { moveTo(got.j.go); }, 900);
     }, function () { say('the save could not be sent', true); });
+  });
+
+  /* MOBILE DATA (a0.7.5): saved alone, the moment it is changed */
+  var mob = document.querySelector('[data-mobile-resume]');
+  if (mob) mob.addEventListener('change', function () {
+    post('/settings/api/mobile-data', {on: mob.checked}).then(function (got) {
+      if (!got.j.ok) { mob.checked = !mob.checked; say(got.j.error || 'that was refused', true); return; }
+      say(mob.checked ? 'Saved: work resumed here may use mobile data.'
+                      : 'Saved: work resumed here waits for Wi-Fi.');
+    }, function () { mob.checked = !mob.checked; say('the change could not be sent', true); });
   });
 
   on('[data-fresh-code]', function () {

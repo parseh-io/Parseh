@@ -174,10 +174,12 @@ def task_record(t):
 def _work_here():
     """This install's work: the tasks' records, then the tables' entries that are no task's."""
     try:
-        mine = tasks.live()
+        # a task whose own work is shown by a record of its own just now (`_quiet`: a fetch from the queue) once
+        mine = [t for t in tasks.live() if not t.get("_quiet")]
     except Exception:                                   # noqa: BLE001
         mine = []
-    acts = {t.get("_act") for t in mine if t.get("_act")}
+    # a task with no activity entry of its own is shown on the list by its module's table (lib/tasks.py `shown_as`)
+    acts = {t.get("_act") for t in mine if t.get("_act")} | {t.get("shown_as") for t in mine if t.get("shown_as")}
     return [task_record(t) for t in mine] + [r for r in _local_items() if r["id"] not in acts]
 
 

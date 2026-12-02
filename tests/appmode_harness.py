@@ -85,6 +85,11 @@ def serve_tree(tmp, port):
         import time
         name, secs = slow.rsplit(":", 1)
         tasks.resumer(name, lambda t, s=float(secs): (t("Going on after the restart"), time.sleep(s), {})[2])
+    if os.environ.get("APPTEST_FAKE_READING"):
+        # a0.7.5 P4: the dictionaries' downloader fetches one file from the test's own server (tests/fake_reading.py)
+        os.environ.setdefault("APPTEST_FAKE_READING_DIR", str(tmp / "fake-reading"))
+        import lookuppage
+        lookuppage.MODULES["dict"] = "fake_reading"
     import ytpages
     ytpages.oembed = lambda vid: {}
     real_main = serve.main

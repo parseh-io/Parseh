@@ -453,6 +453,8 @@ def page(state=None, jobs=None, queues=None):
     # every page of Settings (the owner, 2026-09-25)
     main = ('<main class="settings rh">\n%s\n<h1 class="idx">reading help</h1>\n'
             '<div id="rh-band" class="band"></div>\n'
+            # a0.7.5 (P4.6): downloads that went on after a restart, wait for Wi-Fi, or stopped (lib/tasklist.js)
+            '<div id="rh-left" data-tasks-left hidden></div>\n'
             '<div id="rh"><p class="rh-wait">Reading what is here&hellip;</p></div>\n'
             '<p class="foot pointer">Turning a video\'s sound into a transcript is not here: '
             '<a href="/settings/speech/">speech to text</a> has a page of its own.</p>\n'
@@ -465,7 +467,9 @@ def page(state=None, jobs=None, queues=None):
             '</main>'
             % (settingspage.settings_doors("/settings/reading-help/"),
                settingspage.NAME, settingspage.NAME, GUIDE + "#how-the-reading-help-works"))
-    script = ('<script id="rh-state" type="application/json">%s</script>\n<script>%s</script>'
+    script = ('<script id="rh-state" type="application/json">%s</script>\n<script>%s</script>\n'
+              '<script src="/lib/tasklist.js"></script>\n'
+              '<script>ParsehTasks.mount(document.getElementById("rh-left"), ["reading"]);</script>'
               % (json.dumps(v, ensure_ascii=False).replace("</", "<\\/"), SCRIPT))
     return settingspage.frame(
         "Reading help &mdash; %s settings" % settingspage.NAME,

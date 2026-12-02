@@ -141,6 +141,16 @@ the server answers anything, not when their work gets going again. Work left ope
 whether anything waits to resume: `{"pending": <n>, "needs_unmetered": <true when every such task waits for an
 unmetered network>}`.
 
+**`POST /__network`** `{"metered": true|false}` (keyed like `/__work`; 204, 400 for another body) is the shell's
+report of the network, at its start and at every change (a0.7.5, `lib/metered.py`). Parseh keeps the last one in
+memory; before the first, and on a computer or in a plain browser, the network counts as Wi-Fi. In the app mode a task
+resumed in the first seconds after a start waits up to four of them for that first report. A download, a fetch from a
+computer or a film's send that RESUMES after a restart over a metered network waits (`waiting`, `phase` "waiting for
+Wi-Fi", `unmetered: true`, its line "Waiting for Wi-Fi — 340 MB left") unless Settings → Network (on the device: Your
+computers → Mobile data) has *Resume large downloads on mobile data* on (off by default); it starts by itself when a
+report says `false`, and its page's **Go on over mobile data** lets that one go. Work the person starts by pressing is
+never held back.
+
 `what` stays `job` for both, with a `partner_name`, so a shell built for a0.7.2 (Parseh for Android build 3) shows
 work on the device as "Following work on this device", keeps its service while it runs and lets go when it ends.
 A newer shell tells them apart by `phase` and words the card from `title` and `stage`.

@@ -134,7 +134,7 @@ class NetworkError(ValueError):
 # --------------------------------------------------------------- the file
 def _blank():
     return {"port": DEFAULT_PORT, "vpn": True, "lan": False, "paired": False, "extra": [],
-            "cert": {}, "devices": {}}
+            "cert": {}, "devices": {}, "mobile_resume": False}
 
 
 # THE FILE IS READ ONCE PER CHANGE, not once per request.  Every connection
@@ -179,6 +179,8 @@ def _parse():
     for k in DOORS:
         if isinstance(said.get(k), bool):
             doc[k] = said[k]
+    if isinstance(said.get("mobile_resume"), bool):
+        doc["mobile_resume"] = said["mobile_resume"]
     if isinstance(said.get("extra"), list):
         doc["extra"] = [str(e)[:100] for e in said["extra"] if str(e).strip()][:MAX_EXTRA]
     if isinstance(said.get("cert"), dict):
@@ -634,6 +636,14 @@ def free_port(p, host="0.0.0.0"):
         return "port %d cannot be used here: %s" % (p, e)
     finally:
         s.close()
+
+
+def save_mobile_resume(on):
+    """*Resume large downloads on mobile data* (a0.7.5, lib/metered.py): this machine's, saved alone, at once."""
+    doc = _read()
+    doc["mobile_resume"] = bool(on)
+    _write(doc)
+    return doc
 
 
 def save(changes, check_port=True):

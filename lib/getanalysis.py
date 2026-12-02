@@ -359,9 +359,49 @@ def start(items):
         _JOB.clear()
         _JOB.update(state="running", items=items, done=[], now="", error="", started=time.time())
     _cancel.clear()
-    _thread = threading.Thread(target=_work, args=(items,), daemon=True, name="analysis-get")
-    _thread.start()
+    # A TASK ON DISK (a0.7.5 P4.4, lib/tasks.py): pip cannot go on from where it was, so a kill leaves it `stopped`
+    # with a plain sentence, and its page offers **Install again** (tasks.again -> _again below), never by itself
+    import tasks
+    tid = tasks.start("analysis", "Getting the word analyzers", lambda t: _task(t, items), act=None,
+                      label="Getting the word analyzers", total=len(items), fresh_only=True,
+                      again_label="Install again", shown_as="analyzers@%.3f" % _JOB["started"],
+                      closing_line=STOPPED,
+                      resume={"kind": "analysis-install", "items": items, "manual": True})
+    _note(task=tid)
     return {"ok": True, "job": job()}, 202
+
+
+STOPPED = "The word analyzers were not installed: Parseh closed while they were being fetched, and an install " \
+          "cannot go on from where it was."
+
+
+def _task(t, items):
+    global _thread
+    _thread = threading.current_thread()
+    t.record["_on_cancel"] = stop
+    _work(items, t)
+    st = job()
+    if t.cancelled() or st.get("state") == "stopped":
+        import tasks
+        raise tasks.Cancelled("Cancelled")
+    if st.get("state") == "failed":
+        raise RuntimeError(st.get("error") or "it failed")
+    return {"line": "Done"}
+
+
+def _again(t):
+    """**Install again** on the record a kill left (lib/tasks.py again())."""
+    items = check_items(t.args.get("items") or [])
+    with _JOB_LOCK:
+        if _JOB.get("state") == "running":
+            raise RuntimeError("Something is being fetched already.")
+        _JOB.clear()
+        _JOB.update(state="running", items=items, done=[], now="", error="", started=time.time(), task=t.id)
+    _cancel.clear()
+    t.update(shown_as="analyzers@%.3f" % _JOB["started"], line="Installing again", done=0, total=len(items))
+    return _task(t, items)
+
+
 
 
 def stop():
@@ -385,10 +425,10 @@ def stop_all(wait=2.0):
     stop_worker()
 
 
-def _work(items):
+def _work(items, t=None):
     background.lower_this_thread()              # a fetch and build of the analyzers gives way to the pages
     try:
-        build(items, say=lambda s: _note(now=s))
+        build(items, say=lambda s: (_note(now=s), t and t(s, done=len(job().get("done") or []))))
         _note(state="done", now="")
     except download.Cancelled:
         _note(state="stopped", now="")

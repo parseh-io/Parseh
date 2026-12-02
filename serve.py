@@ -188,6 +188,7 @@ import drafts               # noqa: E402  drafts kept on the server as they are 
 import answers              # noqa: E402  a chatbot's answer shared to the app, given to the page waiting for it (a0.7.3)
 import appadd               # noqa: E402  adding on the device: a file copied in, looked at, installed by its token (a0.7.1, 3B)
 import tasks                # noqa: E402  long work kept on disk, resumed or closed at a start (a0.7.5, P0)
+import metered              # noqa: E402  the mobile-data rule for work resumed after a start (a0.7.5, P4.5)
 laterpage = lazymod.module("laterpage") # noqa: E402  /later/, the flags across every book and video
 import network              # noqa: E402  who may reach this Parseh, and on which port (§1.1, §3.3)
 import crosssite            # noqa: E402  and that only its own pages may write to it (§3.1)
@@ -554,6 +555,8 @@ STATIC_FILES = {"/lib/lmlikelihoodsettings.js", "/youtube/lib/asrreview.js", "/y
                 # what the server is working on, drawn on every page (loaded
                 # by parseh.js, and by its own tag on the studio's pages)
                 "/lib/activity.js",
+                # work left open by a restart, on the page that started it (lib/tasklist.js, a0.7.5 P4.6)
+                "/lib/tasklist.js",
                 # a heavy action lent to a paired computer (a0.7.0, lane D; loaded by parseh.js)
                 "/lib/jobs.js",
                 # the mobile interface's sheet (docs/mobile.md), and the layer
@@ -2403,6 +2406,10 @@ def _reading_start(kind, key, queue=None, wait=False, _import_cancel=None):
     job = reading_job(kind, key)
     if job and job.get("running") and not (
             _import_cancel is not None and CANCELS.get((kind, key)) is _import_cancel):
+        if job.get("task"):
+            # resumed after a restart and waiting for Wi-Fi: a press is the person starting it, never held back
+            import metered
+            metered.force(job["task"])
         return {"ok": True, "already": True}, 200
     if job and job.get("waiting") and not wait:
         # pressed directly while it waits in a queue: it goes now, and the
@@ -2439,49 +2446,138 @@ def _reading_start(kind, key, queue=None, wait=False, _import_cancel=None):
         "stopped": False, "queue": queue, "waiting": False})
     cancel = _import_cancel if _import_cancel is not None else threading.Event()
     CANCELS[(kind, key)] = cancel
+    if _import_cancel is not None:
+        # a speech package uploaded from this computer: its zip is in a temporary folder no restart keeps, so it is
+        # no task to resume (it would fetch the model from the net instead)
+        def work():
+            _reading_work(kind, key, state, cancel)
+        if wait:
+            work()
+        else:
+            threading.Thread(target=work, daemon=True).start()
+        return {"ok": True}, 200
+    # A TASK THAT OUTLIVES THE SERVER (a0.7.5 P4.4, lib/tasks.py): the job stays in its table for the pages; the
+    # record on disk names it, and a start after a kill goes on from the .part and its sidecar (lib/download.py)
+    tid = tasks.start("lookup", reading_named(kind, key), lambda t: _reading_task(t, kind, key, state, cancel),
+                      resume={"kind": "reading", "what": kind, "key": key}, act=None,
+                      label="Getting " + reading_named(kind, key), unit="bytes",
+                      shown_as=_reading_entry(kind, key, state))
+    state["task"] = tid
+    if wait:
+        th = (tasks._TASKS.get(tid) or {}).get("_thread")
+        if th is not None:
+            th.join()
+    return {"ok": True}, 200
+
+
+def _reading_entry(kind, key, state):
+    """The id of a reading-help job's entry on the activity list (activity_now)."""
+    return "lookup:%s:%s@%.3f" % (kind, key, state["started"])
+
+
+def _reading_work(kind, key, state, cancel, heard=None):
+    """Get (kind, key), saying it in its job `state` (and to `heard()` at each step: its task)."""
+    import download
 
     def progress(done, total=None, phase="download"):
         state.update(done=done, total=total, phase=phase or state.get("phase"))
+        if heard is not None:
+            heard()
 
     def say(message):
         state["say"] = str(message).strip()
 
-    def work():
-        import download
-        try:
-            mod = _reading_module(kind)
-            if kind == "synonyms":
-                mod.get(say=say, force=True, progress=progress, cancel=cancel)
-            else:
-                mod.build(*_reading_args(kind, key), say=say, progress=progress, cancel=cancel)
-            state["say"] = "done"
-        except download.Cancelled:
-            state["stopped"] = True
-            state["say"] = "stopped"
-        except SystemExit as e:
-            state["error"] = str(e) or "it stopped"
-        except OSError as e:
-            # a line that dropped, a server that answered badly, a disk that
-            # filled: said in the downloader's own words, which name what
-            # happened -- the name of the exception class would not
-            state["error"] = str(e) or "the connection or the disk failed"
-        except Exception as e:
-            state["error"] = "%s: %s" % (type(e).__name__, e)
-        finally:
-            PLANS.pop((kind, key), None)       # what is on disk has changed
-            if kind == "speech":
-                # ...and a model's plan counts the program when it is not there
-                for part in getstt.PARTS:
-                    PLANS.pop((kind, part), None)
+    try:
+        mod = _reading_module(kind)
+        if kind == "synonyms":
+            mod.get(say=say, force=True, progress=progress, cancel=cancel)
+        else:
+            mod.build(*_reading_args(kind, key), say=say, progress=progress, cancel=cancel)
+        state["say"] = "done"
+    except download.Cancelled:
+        state["stopped"] = True
+        state["say"] = "stopped"
+    except SystemExit as e:
+        state["error"] = str(e) or "it stopped"
+    except OSError as e:
+        # a line that dropped, a server that answered badly, a disk that
+        # filled: said in the downloader's own words, which name what
+        # happened -- the name of the exception class would not
+        state["error"] = str(e) or "the connection or the disk failed"
+    except Exception as e:
+        state["error"] = "%s: %s" % (type(e).__name__, e)
+    finally:
+        PLANS.pop((kind, key), None)       # what is on disk has changed
+        if kind == "speech":
+            # ...and a model's plan counts the program when it is not there
+            for part in getstt.PARTS:
+                PLANS.pop((kind, part), None)
+        if CANCELS.get((kind, key)) is cancel:
             CANCELS.pop((kind, key), None)
-            state["finished"] = time.time()
-            state["running"] = False
+        state["finished"] = time.time()
+        state["running"] = False
 
-    if wait:
-        work()
-    else:
-        threading.Thread(target=work, daemon=True).start()
-    return {"ok": True}, 200
+
+def _reading_task(t, kind, key, state, cancel):
+    """The task's work: the job, with the task's Cancel as its Stop, and its end said as the task's."""
+    t.record["_on_cancel"] = cancel.set
+    last = [0.0]
+
+    def heard():
+        # the bytes, on the record too (at most once a second): /__work and the page that lists work left open
+        # read them there
+        now = time.monotonic()
+        if now - last[0] >= 1.0:
+            last[0] = now
+            t.update(done=state.get("done") or 0, total=state.get("total") or 0, line=state.get("say") or "")
+    _reading_work(kind, key, state, cancel, heard)
+    if t.cancelled():
+        raise tasks.Cancelled("Cancelled")
+    if state.get("stopped"):
+        # the person's Stop: the .part stays for the next press, and nothing offers it again
+        raise tasks.Stopped("Stopped; what was fetched is kept for the next time", dismissed=True)
+    if state.get("error"):
+        raise RuntimeError(state["error"])
+    return {"line": "Done"}
+
+
+def _reading_resume(t):
+    """After a restart (lib/tasks.py): the job back in its table, then -- by the mobile-data rule (lib/metered.py)
+    -- on from what lib/download.py kept."""
+    import metered
+    kind, key = t.args.get("what"), t.args.get("key")
+    if reading_check(kind, key)[0]:
+        raise tasks.Stopped("This can no longer be fetched here", dismissed=True)
+    job = reading_job(kind, key)
+    if job and job.get("running"):
+        raise tasks.Stopped("It is being fetched already", dismissed=True)
+    try:
+        plan = reading_plan(kind, key, fresh=True)
+    except Exception:                                       # noqa: BLE001 -- the download says what is wrong
+        plan = {}
+    # the task names the table's entry BEFORE the entry is there: /__work never lists the two at once
+    started = time.time()
+    t.update(shown_as="lookup:%s:%s@%.3f" % (kind, key, started), done=plan.get("have") or 0,
+             total=plan.get("download") or 0)
+    state = _reading_put(kind, key, {
+        "running": True, "say": "resumed after Parseh restarted", "error": "", "started": started,
+        "phase": "download", "done": plan.get("have") or 0, "total": plan.get("download"),
+        "stopped": False, "queue": None, "waiting": False, "task": t.id, "resumed": True})
+    cancel = threading.Event()
+    CANCELS[(kind, key)] = cancel
+    left = max(0, (plan.get("download") or 0) - (plan.get("have") or 0))
+    try:
+        metered.hold(t, left)
+    except tasks.Cancelled:
+        _reading_drop(kind, key)
+        CANCELS.pop((kind, key), None)
+        raise
+    return _reading_task(t, kind, key, state, cancel)
+
+
+tasks.resumer("reading", _reading_resume)
+# **Install again** on the word analyzers a kill stopped (lib/getanalysis.py, imported only when it is pressed)
+tasks.resumer("analysis-install", lambda t: __import__("getanalysis")._again(t))
 
 
 def reading_stop(kind, key):
@@ -2492,9 +2588,13 @@ def reading_stop(kind, key):
             QUEUE.remove((kind, key))
             _reading_drop(kind, key)
             return True
+    job = reading_job(kind, key) or {}
+    if job.get("task") and job.get("running"):
+        # a task (a0.7.5): its Cancel is this Stop, and wakes it from a wait for Wi-Fi too
+        tasks.cancel(job["task"])
     cancel = CANCELS.get((kind, key))
     if cancel is None:
-        return False
+        return bool(job.get("task"))
     cancel.set()
     return True
 
@@ -4205,6 +4305,23 @@ class Handler(SimpleHTTPRequestHandler):
             if method != "GET":
                 return self._method_not_allowed()
             return self.send_json(tasks.pending())
+        if path == "/__network" and appmode.on():
+            # THE DEVICE'S NETWORK (a0.7.5 P4.5, lib/metered.py): the shell says at start and at every change whether
+            # it is metered; behind the launch key like its other calls.  Kept in memory only
+            if method != "POST":
+                return self._method_not_allowed()
+            try:
+                body = self._json_body()
+            except ValueError:
+                body = None
+            if not isinstance(body, dict) or not isinstance(body.get("metered"), bool):
+                return self.send_json({"ok": False, "error": 'the body is {"metered": true|false}'}, 400)
+            import metered
+            metered.report(body["metered"])
+            self.send_response(204)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         if path.startswith("/__jobs/"):
             # A JOB LENT TO A PAIRED COMPUTER (lib/syncjobs.py, a0.7.0 lane D), followed by
             # the page that asked (lib/jobs.js): "waiting for a computer", "on <partner>", "done";
@@ -8353,6 +8470,30 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._method_not_allowed()
             code, out = devicespage.api(DEVICES_MORE[path], self._json_body(), self._where())
             return self.send_json(out, code)
+        if path == "/settings/api/tasks/state":
+            # WORK LEFT OPEN BY A RESTART (a0.7.5 P4.6, lib/tasksay.py), for the page that started it
+            import tasksay
+            kinds = [k for k in ",".join(self.query.get("kinds") or []).split(",") if k] or None
+            return self.send_json({"ok": True, "tasks": tasksay.view(kinds)})
+        if path == "/settings/api/tasks/act":
+            if method != "POST":
+                return self._method_not_allowed()
+            import tasksay
+            body = self._json_body()
+            code, out = tasksay.act(str(body.get("task") or ""), str(body.get("do") or ""))
+            return self.send_json(out, code)
+        if path == "/settings/api/mobile-data":
+            if method == "GET":
+                return self.send_json({"ok": True, "on": bool(network.settings().get("mobile_resume"))})
+            if method != "POST":
+                return self._method_not_allowed()
+            import metered
+            body = self._json_body()
+            if not isinstance(body.get("on"), bool):
+                return self.send_json({"ok": False, "error": 'the body is {"on": true|false}'}, 400)
+            network.save_mobile_resume(body["on"])
+            metered.setting_changed()
+            return self.send_json({"ok": True, "on": body["on"]})
         if path not in ("/settings/api/network", "/settings/api/code",
                         "/settings/api/forget"):
             return self._not_found()
