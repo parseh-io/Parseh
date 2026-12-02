@@ -9913,9 +9913,13 @@ def sync_after_bind():
         import synclog
         import syncexchange
         syncexchange.recover_at_start()
+        served = synclog._FIRST_PAGE.is_set()  # a page answered before the log started (it was after the bind)
         synclog.start(shelves)
+        if served:
+            synclog.page_served()       # kept: its first scan waits for no page that already came
         syncexchange.start()
-        syncjobs.start()
+        if _SYNC_START.get("jobs"):     # lane D set up in main() (it is the exchange's partner, not its condition)
+            syncjobs.start()
     except Exception as e:              # noqa: BLE001 -- sync never stops Parseh
         print("!! sync: could not start: %s" % e, flush=True)
 
@@ -10034,6 +10038,7 @@ def main():
         import syncexchange
         syncunits.configure(**sync_shelves)
         syncexchange.prepare()
+        _SYNC_START["shelves"] = sync_shelves   # from here the exchange starts after the bind, whatever follows
         # --- end lane B
         # --- lane C (the rules, lib/syncrules.py): the situations the exchange hands over
         import syncrules
@@ -10050,7 +10055,7 @@ def main():
         # a0.7.1 4B: the recorder page a headless Chromium opens is this server's own, on localhost
         syncjobs.LOCAL_BASE = "http://127.0.0.1:%d" % (RUN["port"] or network.port())
         syncjobs.register()                     # its ops now; its loop after the bind (sync_after_bind)
-        _SYNC_START["shelves"] = sync_shelves
+        _SYNC_START["jobs"] = True
         # "make this computer identical to <partner>" lists, then cancels, the jobs THIS computer asked
         # and that are still open (lib/syncrules.py JOBS / CANCEL_JOBS; integration of lanes C and D)
         syncrules.JOBS.append(lambda _partner: syncjobs.waiting_here())

@@ -3,7 +3,7 @@ import { startDevice } from './applaunch.mjs';
 import { recordWork, analyse, said } from './workrecord.mjs';
 const MiB = 1 << 20;
 Deno.env.set('TEST_SYNC_PAUSE', '1');
-const dev = await startDevice({tree: 'empty', partner: true});
+const dev = await startDevice({tree: 'empty', partner: true, keep: !!Deno.env.get('KEEP_RUN')});
 function check(value, words) { if (!value) throw Error(words); console.log(words); }
 let recD = null, recP = null;
 async function disk(path) {

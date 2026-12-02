@@ -103,7 +103,7 @@ class OneRecord(unittest.TestCase):
 
     def said(self, name, lines):
         a = work_record.analyse(lines)
-        print("%s: %d answers (%d failed), idle %d time(s) after the first busy one, ids %s" % (
+        print("%s: %d answers (%d failed), idle %d time(s) after the sync first showed, ids %s" % (
             name, a["answers"], a["errors"], len(a["idle_after"]), a["ids"]), flush=True)
         return a
 

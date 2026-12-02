@@ -118,21 +118,29 @@ def load(path):
 
 
 def analyse(lines, what=("sync",)):
-    """-> {"answers": n, "errors": n, "busy_first": t, "idle_after": [t of each busy -> idle], "end_busy": bool,
+    """-> {"answers": n, "errors": n, "busy_first": t (the first answer with a record of `what`), "idle_after": [t of
+    each busy -> idle after it], "end_busy": bool,
     "ids": [the ids of the records of kind `what`, in the order first seen]}"""
     answers = sorted((x for x in lines if "error" not in x), key=lambda x: x["t"])
     out = {"answers": len(answers), "errors": sum(1 for x in lines if "error" in x), "busy_first": None,
            "idle_after": [], "end_busy": False, "ids": []}
+    # ... and up to the answer after the last one that shows it: other work after its end is not its either
+    last = max([i for i, x in enumerate(answers) if any(w.get("what") in what for w in x["work"])], default=-1)
     prev = None
-    for x in answers:
+    for i, x in enumerate(answers[:last + 2]):
+        # the answer after its end counts as idle when the sync is gone from it (other work may have begun there)
+        busy = x["busy"] if i <= last else any(w.get("what") in what for w in x["work"])
         for w in x["work"]:
             if w.get("what") in what and w.get("id") not in out["ids"]:
                 out["ids"].append(w.get("id"))
-        if x["busy"] and out["busy_first"] is None:
+        # from the first answer that shows the sync: other work before it (the start's own) is not its
+        if out["busy_first"] is None and any(w.get("what") in what for w in x["work"]):
             out["busy_first"] = x["t"]
-        if prev is True and not x["busy"]:
+        if out["busy_first"] is None:
+            continue
+        if prev is True and not busy:
             out["idle_after"].append(x["t"])
-        prev = x["busy"]
+        prev = busy
     out["end_busy"] = bool(prev)
     return out
 

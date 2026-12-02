@@ -15,7 +15,7 @@ import { recordWork, analyse, said } from './workrecord.mjs';
 
 const MiB = 1 << 20;
 Deno.env.set('SYNC_APPLY_HOLD', '1');
-const dev = await startDevice({tree: 'empty', partner: true});
+const dev = await startDevice({tree: 'empty', partner: true, keep: !!Deno.env.get('KEEP_RUN')});
 function check(value, words) { if (!value) throw Error(words); console.log('ok - ' + words); }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function disk(path, seconds = 150) {

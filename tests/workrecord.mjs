@@ -35,22 +35,29 @@ export async function recordWork(base, out, {key = null, devices = false} = {}) 
   };
 }
 
-/* The answers in time order: when the first busy one came, each busy -> idle after it, whether it ended busy,
+/* The answers in time order: when the first one showing a record of `what` came, each busy -> idle after it, whether it ended busy,
    the ids of the records of the kinds `what` in the order first seen, and their phases in order (each change). */
 export function analyse(lines, what = ['sync']) {
   const answers = lines.filter(x => !('error' in x)).sort((a, b) => a.t - b.t);
   const out = {answers: answers.length, errors: lines.length - answers.length, busyFirst: null, idleAfter: [],
                endBusy: false, ids: [], phases: []};
+  // ... and up to the answer after the last one that shows it: other work after its end is not its either
+  let last = -1;
+  answers.forEach((x, i) => { if (x.work.some(w => what.includes(w.what))) last = i; });
   let prev = null;
-  for (const x of answers) {
+  for (const [i, x] of answers.slice(0, last + 2).entries()) {
+    // the answer after its end counts as idle when the sync is gone from it (other work may have begun there)
+    const busy = i <= last ? x.busy : x.work.some(w => what.includes(w.what));
     for (const w of x.work) {
       if (!what.includes(w.what)) continue;
       if (!out.ids.includes(w.id)) out.ids.push(w.id);
       if (out.phases[out.phases.length - 1] !== w.phase) out.phases.push(w.phase);
     }
-    if (x.busy && out.busyFirst === null) out.busyFirst = x.t;
-    if (prev === true && !x.busy) out.idleAfter.push(x.t);
-    prev = x.busy;
+    // from the first answer that shows the sync: other work before it (the start's own, a0.7.5 P2) is not its
+    if (out.busyFirst === null && x.work.some(w => what.includes(w.what))) out.busyFirst = x.t;
+    if (out.busyFirst === null) continue;
+    if (prev === true && !busy) out.idleAfter.push(x.t);
+    prev = busy;
   }
   out.endBusy = !!prev;
   return out;
@@ -59,5 +66,5 @@ export function analyse(lines, what = ['sync']) {
 /* A line for the log: what a side's record shows. */
 export function said(name, a) {
   return `${name}: ${a.answers} answers (${a.errors} failed while it was down), idle ${a.idleAfter.length} time(s) ` +
-         `after the first busy one, ${a.ids.length} record id(s) ${JSON.stringify(a.ids)}, phases ${a.phases.join(' → ')}`;
+         `after the sync first showed, ${a.ids.length} record id(s) ${JSON.stringify(a.ids)}, phases ${a.phases.join(' → ')}`;
 }
