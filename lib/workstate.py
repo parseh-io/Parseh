@@ -173,6 +173,10 @@ def task_record(t):
 
 def _work_here():
     """This install's work: the tasks' records, then the tables' entries that are no task's."""
+    # THE TABLES ARE READ FIRST (a0.7.5): a task names its table's entry (`shown_as`) before that entry is made, so
+    # tasks read after the tables always know every entry the tables showed -- read the other way round, a resumed
+    # download's new entry could come in between and be listed beside its task
+    local = _local_items()
     try:
         # a task whose own work is shown by a record of its own just now (`_quiet`: a fetch from the queue) once
         mine = [t for t in tasks.live() if not t.get("_quiet")]
@@ -180,7 +184,7 @@ def _work_here():
         mine = []
     # a task with no activity entry of its own is shown on the list by its module's table (lib/tasks.py `shown_as`)
     acts = {t.get("_act") for t in mine if t.get("_act")} | {t.get("shown_as") for t in mine if t.get("shown_as")}
-    return [task_record(t) for t in mine] + [r for r in _local_items() if r["id"] not in acts]
+    return [task_record(t) for t in mine] + [r for r in local if r["id"] not in acts]
 
 
 def _poke():
