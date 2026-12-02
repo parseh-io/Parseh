@@ -41,6 +41,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import analysispins as pins    # noqa: E402
 import analyzer                # noqa: E402
 import download                # noqa: E402
+import background              # noqa: E402  the fetch gives way to the pages (a0.7.5 P2)
 import project                 # noqa: E402
 import version                 # noqa: E402
 
@@ -385,6 +386,7 @@ def stop_all(wait=2.0):
 
 
 def _work(items):
+    background.lower_this_thread()              # a fetch and build of the analyzers gives way to the pages
     try:
         build(items, say=lambda s: _note(now=s))
         _note(state="done", now="")

@@ -43,6 +43,7 @@ import zipfile
 
 import activity
 import appmode
+import background
 import drafts
 
 KEEP_DAYS = 7
@@ -441,6 +442,7 @@ def _start(kind, label, work, expect=None, token=None):
         _write(t)
 
     def run():
+        background.lower_this_thread()          # the work gives way to the pages (a0.7.5 P2)
         act = activity.begin("install", label, stage="starting")
         try:
             res = work(lambda line, done=None, total=None: say(line, done, total, act)) or {}
@@ -580,6 +582,7 @@ def install(token, choice="", scheduling=True):
             r = shelf.restore(d["of"], path, replace=choice == "replace", root=_root())
             dirs = r.pop("dirs", [])
             for n, x in enumerate(dirs, 1):
+                background.breathe()
                 full = os.path.join(_root(), x)
                 _hook("notes", full)
                 if d["of"] == "book":

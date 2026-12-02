@@ -81,6 +81,7 @@ LIB = os.path.dirname(os.path.abspath(__file__))
 if LIB not in sys.path:
     sys.path.insert(0, LIB)
 import workstate
+import background                                              # noqa: E402
 import storeguard                                              # noqa: E402
 import synckeep                                                # noqa: E402
 import synclock                                                # noqa: E402
@@ -2078,6 +2079,7 @@ def start(tick=None, change_debounce=None):
     home = _home()
 
     def worker(pid, why):
+        background.lower_this_thread()          # a sync's building gives way to the pages (a0.7.5 P2)
         try:
             sync_with(pid, why=why)
         except Exception as e:                         # noqa: BLE001 -- never stops Parseh

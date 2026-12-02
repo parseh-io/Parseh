@@ -59,6 +59,7 @@ import languages                                               # noqa: E402
 import reading                                                 # noqa: E402
 import structure                                               # noqa: E402
 import wordline                                                # noqa: E402
+import background                                              # noqa: E402  (a0.7.5 P2)
 from timestamp import subkey                                   # noqa: E402
 from books import find_book, FONTS, ROOT, BOOKS_DIR            # noqa: E402
 
@@ -11351,6 +11352,7 @@ def main():
                 .replace("__HUB__", hub_rel).replace("__LIBRARY__", library_rel))
     open(os.path.join(OUT, "index.html"), "w", encoding="utf-8").write(html_out)
     for name, piece in chap_files:
+        background.breathe()                # run in the server's own process, a page's request goes first
         open(os.path.join(OUT, name), "w", encoding="utf-8").write(piece)
     # a book that has lost a chapter since the last build must not be read
     # with yesterday's still lying beside it
