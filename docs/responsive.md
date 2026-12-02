@@ -27,7 +27,7 @@ slow device, below.
   modules instead of 320. The studio's own start-up (fonts, library migration, files left open), the sweep of
   `.tmp/` and of an earlier transcription run **after the bind**, on a lowered thread that begins once the first
   request is answered (or after a second), each step a record of work in `/__work` while it runs
-  (`serve.AFTER_BIND`, `_after_bind()`); the studio's start-up waits for the first page, and a studio or decks
+  (`serve.START_AFTER_BIND`, the `start-steps` entry of `AFTER_BIND`); the studio's start-up waits for the first page, and a studio or decks
   page asked sooner runs it first. Before the bind, sync is told the library's and the exercises' folders
   without loading the studio's store or the decks. Sync's recovery and schedulers stay where they were (lane P1 moves them).
 

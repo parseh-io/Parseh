@@ -18,10 +18,11 @@ a0.7.0 exactly.  The pages are lib/addflow/<kind>.html on lib/addflow.js and the
   (config/ never is).  A waiting copy nobody came back to goes after KEEP_DAYS.
 
 * LONG WORK SURVIVES A KILL.  Every task is registered in /__activity (lib/activity.py, a stage per step) and
-  written as a small record under where()/tasks/.  The work installs into a staging folder and moves into place at
-  its end (lib/bundle.py, lib/shelf.py, the decks and the studio already do), so a task the server was stopped in
-  has either put its thing on the shelf or nothing: `task()` of a task no thread is running any more says which,
-  by whether what it was to make is there (and newer than the task) -- "It did not finish; nothing was added".
+  written as a small record by lib/tasks.py (config/tasks/; a0.7.4 wrote them under where()/tasks/).  The work
+  installs into a staging folder and moves into place at its end (lib/bundle.py, lib/shelf.py, the decks and the
+  studio already do), so a task the server was stopped in has either put its thing on the shelf or nothing:
+  `task()` of a task no thread is running any more says which, by whether what it was to make is there (and newer
+  than the task) -- "It did not finish; nothing was added".
 
 * KEEP BOTH (the owner's decision 3, 2026-11-25): a book already on the shelf may be added beside it as a book of
   its own -- a new id (<slug>-2, -3 ...), its title marked "(2)" until renamed, its own reading position and its
@@ -37,7 +38,6 @@ import os
 import re
 import secrets
 import shutil
-import threading
 import time
 import zipfile
 
@@ -45,6 +45,7 @@ import activity
 import appmode
 import background
 import drafts
+import tasks
 
 KEEP_DAYS = 7
 PIECE = 1 << 20
@@ -63,10 +64,6 @@ PAGES = {
 # serve.py's own work, handed in at import: reader(abs_dir) -> {ok, error}; library() -> {ok}; notes(abs_dir);
 # studio: the studio's module (its store and its decks)
 HOOKS = {}
-
-_LOCK = threading.Lock()
-_TASKS = {}
-
 
 def where():
     return os.path.join(os.path.dirname(os.path.abspath(drafts.STORE)), "adding")
@@ -110,6 +107,7 @@ def sweep(now=None):
                     os.unlink(p)
             except OSError:
                 pass
+    tasks.sweep(now)
 
 
 # ------------------------------------------------------------------------------------------------ copied in
@@ -409,83 +407,27 @@ def _fit(out, want):
 
 
 # ------------------------------------------------------------------------------------------------ the work
-def _records():
+# The tasks are lib/tasks.py's (a0.7.5, P0): records in config/tasks/, beside the drafts as this folder is.  A
+# record a0.7.4 left in where()/tasks/ is still read (_old), and goes with the sweep.
+STOPPED = "It did not finish; nothing was added."
+
+
+def _old():
     return os.path.join(where(), "tasks")
 
 
-def _write(t):
-    try:
-        os.makedirs(_records(), exist_ok=True)
-        tmp = os.path.join(_records(), t["id"] + ".tmp")
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump({k: v for k, v in t.items() if not k.startswith("_")}, f)
-        os.replace(tmp, os.path.join(_records(), t["id"] + ".json"))
-    except OSError:
-        pass
-
-
 def _start(kind, label, work, expect=None, token=None):
-    tid = secrets.token_hex(8)
-    t = {"id": tid, "kind": kind, "state": "running", "line": label, "done": 0, "total": 0,
-         "at": time.time(), "expect": expect, "_token": token}
-    with _LOCK:
-        _TASKS[tid] = t
-    _write(t)
-
-    def say(line, done=None, total=None, act=None):
-        t["line"] = line
-        if done is not None:
-            t["done"] = done
-        if total is not None:
-            t["total"] = total
-        activity.progress(act, stage=line)
-        _write(t)
-
-    def run():
-        background.lower_this_thread()          # the work gives way to the pages (a0.7.5 P2)
-        act = activity.begin("install", label, stage="starting")
-        try:
-            res = work(lambda line, done=None, total=None: say(line, done, total, act)) or {}
-            t.update(state="done", result=res, line=res.get("line") or "Done", done=t["total"] or 1,
-                     total=t["total"] or 1)
-        except Exception as e:                                   # noqa: BLE001 -- a sentence, shown in the step
-            t.update(state="failed", error=str(e), line=str(e))
-            extra = getattr(e, "answer", None)
-            if callable(extra):
-                try:
-                    t["detail"] = extra()
-                except Exception:                                # noqa: BLE001
-                    pass
-        finally:
-            activity.end(act, ok=t["state"] == "done")
-            _write(t)
-    threading.Thread(target=run, name="parseh-add-" + tid, daemon=True).start()
-    return tid
+    return tasks.start(kind, label, work, expect=expect, label=label, _token=token)
 
 
 def task(tid):
     """A task's state -> {state: running|done|failed, done, total, line, result|error}, or None."""
     if not TASK.match(tid or ""):
         return None
-    with _LOCK:
-        t = _TASKS.get(tid)
-    if t:
-        return dict(t)
-    try:
-        with open(os.path.join(_records(), tid + ".json"), encoding="utf-8") as f:
-            t = json.load(f)
-    except (OSError, ValueError):
-        return None
-    if t.get("state") == "running":
-        # no thread runs it: the server was stopped while it ran.  Its thing is on the shelf, or nothing is.
-        e = t.get("expect")
-        p = os.path.join(_root(), e) if e and not os.path.isabs(e) else e
-        if p and os.path.exists(p) and os.path.getmtime(p) >= t.get("at", 0) - 1:
-            t.update(state="done", line="Done", result={"dir": e, "recovered": True})
-        else:
-            t.update(state="failed", line="It did not finish; nothing was added.", error="It did not finish; "
-                     "nothing was added.", stopped=True)
-        _write(t)
+    t = tasks.get(tid, root=_root(), also=(_old(),))
+    if t and t.get("state") == "stopped":
+        # the server was stopped while it ran, and its thing is not on the shelf: said as the pages know it
+        t.update(state="failed", line=STOPPED, error=STOPPED, stopped=True)
     return t
 
 
@@ -524,8 +466,7 @@ def install(token, choice="", scheduling=True):
     # a0.7.3's fault, mended in a0.7.4: the add page opened again while its file was still being added asked
     # again, and each ask unpacked it once more.  One file is added once: an ask for a file whose work is still
     # running is answered with that work.
-    with _LOCK:
-        going = [t["id"] for t in _TASKS.values() if t.get("_token") == token and t.get("state") == "running"]
+    going = [t["id"] for t in tasks.each() if t.get("_token") == token and t.get("state") == "running"]
     if token and going:
         return {"task": going[0]}
     d = look(token)

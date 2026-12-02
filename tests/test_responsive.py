@@ -307,9 +307,10 @@ class AfterBind(unittest.TestCase):
 
     def test_the_list_names_the_studio_and_the_sweep(self):
         import serve
-        labels = [x[0] for x in serve.AFTER_BIND]
+        labels = [x[0] for x in serve.START_AFTER_BIND]
         self.assertIn("Getting the studio ready", labels)
-        self.assertTrue(all(callable(x[1]) for x in serve.AFTER_BIND))
+        self.assertTrue(all(callable(x[1]) for x in serve.START_AFTER_BIND))
+        self.assertIn("start-steps", [x[0] for x in serve.AFTER_BIND], "run by P0's _after_bind()")
 
 
 class OffRoutes(unittest.TestCase, Drive):

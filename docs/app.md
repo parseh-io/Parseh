@@ -131,6 +131,16 @@ piece of background work (`lib/workstate.py`):
   (`/__activity`, `lib/activity.py`) and of the device's Settings tasks, read at the moment of asking: a waiting
   `GET /__work?after=` looks at them every two seconds, so a change of stage or count is a new cursor.
 
+**Since a0.7.5, work left open when Parseh stopped is in `/__work` from its first answer after a start**
+(`lib/tasks.py`, the task registry under `config/tasks/`): a task that goes on after the restart is a
+`phase: "here"` record with `resumed: true` and its task id as `id` (the same id before and after the restart, and
+while it runs); a task that waits for something has `waiting: true` and its reason as `phase` ("waiting for Wi-Fi"),
+and is busy too. Both are listed, busy, from the first answer (snapshot or long poll): they are read from disk before
+the server answers anything, not when their work gets going again. Work left open that cannot go on is closed at the start with a sentence and is not listed.
+**`GET /__work/pending`** (keyed like `/__work`, answered at once, never a long poll, right after `/__ready`) says
+whether anything waits to resume: `{"pending": <n>, "needs_unmetered": <true when every such task waits for an
+unmetered network>}`.
+
 `what` stays `job` for both, with a `partner_name`, so a shell built for a0.7.2 (Parseh for Android build 3) shows
 work on the device as "Following work on this device", keeps its service while it runs and lets go when it ends.
 A newer shell tells them apart by `phase` and words the card from `title` and `stage`.

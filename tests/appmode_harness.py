@@ -78,6 +78,13 @@ def serve_tree(tmp, port):
         os.symlink(str(REPO / "lib"), str(tmp / "root" / "lib"))
     import serve
     serve.TLS_DIR = str(tmp / "tls")            # never the checkout's certificate
+    slow = os.environ.get("APPTEST_SLOW_RESUMER")
+    if slow:
+        # "<name>:<seconds>": a resumer that takes that long, for a task left open (tests/test_tasks.py)
+        import tasks
+        import time
+        name, secs = slow.rsplit(":", 1)
+        tasks.resumer(name, lambda t, s=float(secs): (t("Going on after the restart"), time.sleep(s), {})[2])
     import ytpages
     ytpages.oembed = lambda vid: {}
     real_main = serve.main

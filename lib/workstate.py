@@ -6,6 +6,7 @@ import time
 import uuid
 
 import synclog
+import tasks
 
 _active = {}
 _results = {}
@@ -145,6 +146,49 @@ def _local_items():
     return out
 
 
+# THE TASK REGISTRY (a0.7.5, P0; lib/tasks.py): its running and waiting tasks are records of their own, from the
+# first answer after a start -- a task kept to resume is listed before its thread has begun.  A resumed one says
+# `resumed: true`; a waiting one has its reason as `phase` and `waiting: true`, and is busy too: the device's shell
+# keeps Parseh running while work left open waits (it lets the engine stop on an idle first answer after a start).  The activity entry a running task has (its `_act`) is not listed twice:
+# the record keeps that entry's kind (`act`) and takes the task's id, which a restart does not change.
+def task_record(t):
+    rec = dict(what="job", phase=t.get("waiting") or "here", partner="", partner_name=HERE,
+               kind=t.get("act") or t.get("kind") or "",
+               title=t.get("label") or t.get("line") or "", stage=t.get("line") or "", done=0, total=0,
+               bytes_done=0, bytes_total=0, id=t.get("id") or "", task=True)
+    done, total = _number(t.get("done")), _number(t.get("total"))
+    if total:
+        if t.get("unit") == "bytes":
+            rec.update(bytes_done=min(done, total), bytes_total=total)
+        else:
+            rec.update(done=min(done, total), total=total)
+    if t.get("resumed"):
+        rec["resumed"] = True
+    if t.get("state") == "waiting":
+        rec["waiting"] = True
+        if t.get("unmetered"):
+            rec["unmetered"] = True
+    return rec
+
+
+def _work_here():
+    """This install's work: the tasks' records, then the tables' entries that are no task's."""
+    try:
+        mine = tasks.live()
+    except Exception:                                   # noqa: BLE001
+        mine = []
+    acts = {t.get("_act") for t in mine if t.get("_act")}
+    return [task_record(t) for t in mine] + [r for r in _local_items() if r["id"] not in acts]
+
+
+def _poke():
+    with _condition:
+        _changed()
+
+
+tasks.on_change(_poke)
+
+
 def _note_local(items):
     """Under the condition: a change in the work on this install is a change of the cursor."""
     seen = repr(items)
@@ -158,7 +202,7 @@ def snapshot(after=None):
     home = synclog.home()
     deadline = time.monotonic() + 20
     while True:
-        local = _local_items()                          # outside the condition: the tables take their own locks
+        local = _work_here()                            # outside the condition: the tables take their own locks
         with _condition:
             def cursor():
                 return '%s-%s' % (_epoch, _revision)

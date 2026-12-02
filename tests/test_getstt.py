@@ -1068,7 +1068,7 @@ class Keeping(Tree):
                  and isinstance(n.value, ast.Name) and n.value.id == "sttjobs"]
         self.assertEqual(len(calls), 1)
         after = next(n for n in tree.body if isinstance(n, ast.Assign)
-                     and any(isinstance(t, ast.Name) and t.id == "AFTER_BIND" for t in n.targets))
+                     and any(isinstance(t, ast.Name) and t.id == "START_AFTER_BIND" for t in n.targets))
         lambdas = [n for n in ast.walk(after) if isinstance(n, ast.Lambda)]
         self.assertTrue(any(calls[0] in list(ast.walk(f)) for f in lambdas), "a step after the bind, not at import")
         main = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "main")

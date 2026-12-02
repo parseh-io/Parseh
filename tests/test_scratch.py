@@ -63,10 +63,10 @@ class Root(unittest.TestCase):
         self.assertLess(main.index("scratch.ROOT = ROOT"), main.index("argparse.ArgumentParser"))
         self.assertIn("if scratch.ROOT is None:", main[:main.index("scratch.ROOT = ROOT")])
         # the sweep itself is one of the start's steps after the bind (a0.7.5 P2): AFTER_BIND, which main() runs
-        self.assertIn("_after_bind(app)", main)
-        steps = src[src.index("\nAFTER_BIND = ["):]
+        self.assertIn("_after_bind()", main)
+        steps = src[src.index("\nSTART_AFTER_BIND = ["):]
         self.assertIn("_sweep_scratch", steps[:steps.index("]")])
-        self.assertIn("scratch.sweep()", src[src.index("\ndef _sweep_scratch"):src.index("\nAFTER_BIND = [")])
+        self.assertIn("scratch.sweep()", src[src.index("\ndef _sweep_scratch"):src.index("\nSTART_AFTER_BIND = [")])
 
 
 class Sweep(unittest.TestCase):
