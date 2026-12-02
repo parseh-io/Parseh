@@ -2487,6 +2487,15 @@ def request(partner=None, why="", session=None):
     _SCHED["wake"].set()
 
 
+def _heard_lately(pid, within=None):
+    """A sync with `pid` went through a moment ago: the partner turned "reachable" because of it (after a start,
+    nothing has been heard of it until the start's own sync calls it), not by coming back (a0.7.5: a second sync,
+    and a second record, right after the first).  One still running takes the request as its next step."""
+    with _LOCK:
+        ok = (_STATUS.get((_home(), pid)) or {}).get("last_ok")
+    return bool(ok) and time.time() - ok < (within if within is not None else 3 * TICK + 5)
+
+
 def _paired(rec):
     """A partner just paired (lib/syncpeer.py ON_PAIRED): its first sync is asked for at once, not at the
     scheduler's next look (a0.7.5)."""
@@ -2564,7 +2573,7 @@ def start(tick=None, change_debounce=None):
                 r = bool(p.get("reachable"))
                 if p["id"] not in reach:
                     request(p["id"], "paired")
-                elif r and reach.get(p["id"]) is False:
+                elif r and reach.get(p["id"]) is False and not _heard_lately(p["id"]):
                     request(p["id"], "reachable")
                 reach[p["id"]] = r
             last = synclog.last_seq()
