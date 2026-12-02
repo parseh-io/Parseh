@@ -64,6 +64,15 @@ def act(tid, do):
     """-> (status, answer)."""
     import metered
     t = tasks.get(tid)
+    if not t and do == "mobile":
+        # a job sent to a computer (lib/syncjobs.py), whose files wait for Wi-Fi: not a task, the same button
+        import syncjobs
+        with syncjobs._LOCK:
+            known = tid in syncjobs._doc()["asked"]
+        if known:
+            metered.force(tid)
+            syncjobs.wake()
+            return 200, {"ok": True}
     if not t:
         return 404, {"ok": False, "error": "that work is not known here"}
     if do == "mobile":

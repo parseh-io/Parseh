@@ -184,8 +184,52 @@ def send(body):
     to = body.get("to") if isinstance(body.get("to"), str) else None
     rec = sj.ask(kind, args, str(body.get("title") or title)[:200], prefer=to, inputs=inputs, deliver=deliver,
                  meta=body.get("meta"))
+    if inputs:
+        # a0.7.5 (P4.2): THE FILM IS PINNED BY ITS JOB until the job ends (youtube/lib/filmkind.py sweep leaves it);
+        # then it stays for the video being added to the shelf, or goes when it was sent only for its words
+        _pin(film, rec["id"], "words" if body.get("film_for") == "words" else "shelf")
     set_prefs(review=args["review"])
     return {"ok": True, "job": sj.view(rec["id"])}, 202
+
+
+PIN = ".job.json"
+
+
+def _pin(film, jid, why):
+    p = os.path.join(os.path.dirname(film), PIN)
+    with open(p + ".tmp", "w", encoding="utf-8") as fh:
+        json.dump({"job": jid, "for": why, "film": os.path.basename(film)}, fh)
+    os.replace(p + ".tmp", p)
+
+
+def film_job_ended(rec):
+    """A job asked here ended (lib/syncjobs.py ON_ENDED): the staged film it pinned is let go -- kept for the video
+    being added (its staging age counts from now), or deleted when it was sent only for its words."""
+    for f in (rec.get("inputs") or {}).values():
+        path = f.get("path")
+        if not path or not _film_ok(path):
+            continue
+        pin = os.path.join(os.path.dirname(path), PIN)
+        try:
+            with open(pin, encoding="utf-8") as fh:
+                said = json.load(fh)
+        except (OSError, ValueError):
+            continue
+        if said.get("job") != rec.get("id"):
+            continue
+        if said.get("for") == "words":
+            import filmkind
+            import ytpages
+            filmkind.release(path, ytpages.VIDEOS)
+            with contextlib.suppress(OSError):
+                os.unlink(pin)
+            with contextlib.suppress(OSError):
+                os.rmdir(os.path.dirname(path))
+        else:
+            with contextlib.suppress(OSError):
+                os.unlink(pin)
+            with contextlib.suppress(OSError):
+                os.utime(path)
 
 
 def transcript(jid):

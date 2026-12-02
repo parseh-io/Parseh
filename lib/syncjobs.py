@@ -91,6 +91,7 @@ _LOOP = {"thread": None, "stop": None, "wake": threading.Event()}
 CAPS_FORCE = {}         # a test's seam: install id (or "*") -> keys put over that computer's own capabilities
 INLINE = False          # a test's seam: a taken job runs in the offer's own call, and a fetch too
 ON_APPLIED = []         # callbacks(job) after a job's output files were written here (serve.py: the library page)
+ON_ENDED = []           # callbacks(job) once, when a job asked here has ended (lib/jobsdoors.py: the film it pinned)
 FINISH = {}             # kind -> fn(args, result) -> what the page that asked is answered (serve.py: the estimate)
 DOC_BUILD = None        # fn(doc folder, args) -> the studio's build answer (serve.py: the studio's build_pdf, lane J)
 
@@ -120,22 +121,46 @@ def _doc():
         doc = {"asked": doc.get("asked") if isinstance(doc.get("asked"), dict) else {},
                "doing": doc.get("doing") if isinstance(doc.get("doing"), dict) else {}}
         # a job this computer was working on for another did not survive a
-        # restart: forgotten, so the asker hears "unknown" and gives it back at once
+        # restart: forgotten, so the asker hears "unknown" and puts it back in its
+        # queue, for any computer, this one included (a0.7.5 P4.1: never dropped for
+        # good).  Its input files stay here, so an offer of it again finds them and
+        # nothing is sent twice (_inputs_needed, _fetch_file)
         for jid in [j for j, r in doc["doing"].items() if r.get("state") == "taken"]:
             doc["doing"].pop(jid)
-        # a transcription asked here lived in the add page's job (lib/sttjobs.py), in
-        # memory, and its recording in a temporary file a restart sweeps: it cannot
-        # come back to anything, so it is taken back from whoever has it
+        # a transcription asked by the add page of a COMPUTER lived in that page's job
+        # (lib/sttjobs.py), in memory, and its recording in a temporary file a restart
+        # sweeps: it cannot come back to anything, so it is taken back from whoever has
+        # it.  A device's film job (lib/jobsdoors.py) keeps its film until it ends, and
+        # its result comes back to the page that follows it: it goes on (a0.7.5 P4.1)
         for r in doc["asked"].values():
-            if r.get("kind") == "transcribe" and r.get("state") in OPEN:
+            if r.get("state") not in OPEN:
+                continue
+            if r.get("kind") == "transcribe" and not _inputs_kept(r):
                 r["drops"] = list(dict.fromkeys((r.get("drops") or []) + [
                     x for x in (r.get("taken_by"), r.get("asked_of")) if x]))
                 r.update(state="cancelled", reason="Parseh was restarted, so the recording is gone",
                          say="cancelled")
+            else:
+                r["resumed"] = True
         _DOCS[p] = doc
         for rec in doc["asked"].values():
             _job_work(rec)
     return _DOCS[p]
+
+
+def _inputs_kept(rec):
+    """A job whose input files outlive a restart: a device's film (args.source.kind "film"), still where it was."""
+    if ((rec.get("args") or {}).get("source") or {}).get("kind") != "film":
+        return False
+    files = rec.get("inputs") or {}
+    return bool(files) and all(f.get("path") and os.path.isfile(f["path"]) for f in files.values())
+
+
+def at_start():
+    """Read at a start, before the first answer (serve.py _after_bind): the jobs left open are in /__work from it."""
+    if os.path.isfile(_path()):
+        with _LOCK:
+            _doc()
 
 
 _WORK = {}
@@ -157,6 +182,8 @@ def _job_work(rec):
     fields = dict(phase="job", title=rec.get("title") or "Sent job", kind=rec["kind"],
                   partner_name=rec.get("taken_by_name"), done=min(done, total), total=total,
                   stage=rec.get("their_say") or "taken by %s" % (rec.get("taken_by_name") or "a computer"))
+    if rec.get("resumed"):
+        fields["resumed"] = True
     if old:
         old.update(**fields)
     else:
@@ -1095,6 +1122,9 @@ def _public(rec, mine=True):
               "seen", "hidden", "sending"):
         out[k] = rec.get(k)
     out["args"] = {k: v for k, v in (rec.get("args") or {}).items() if k in _SHOWN_ARGS}
+    # a0.7.5 (P4.6): a job that went on after Parseh restarted says so; one waiting for Wi-Fi offers to go on
+    out["resumed"] = bool(rec.get("resumed")) and rec.get("state") in OPEN
+    out["wifi"] = rec.get("stage") == "wifi" and rec.get("state") == "waiting"
     names = _names() if mine and (rec.get("asked_of") or rec.get("prefer")) else {}
     out["asked_of_name"] = names.get(rec.get("asked_of")) if rec.get("asked_of") else None
     out["prefer_name"] = names.get(rec.get("prefer")) if rec.get("prefer") else None
@@ -1538,8 +1568,12 @@ def _fetch_file(pid, op, jid, inner, size, sha, dst):
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     if os.path.isfile(dst) and _sha(dst) == sha:
         return dst
-    with open(dst + ".part", "wb") as out:
-        off = 0
+    # a0.7.5 (P4.1): a piece fetched before a restart or a cut stays, and the rest is asked from its offset
+    have = os.path.getsize(dst + ".part") if os.path.isfile(dst + ".part") else 0
+    if have > size:
+        have = 0
+    with open(dst + ".part", "ab" if have else "wb") as out:
+        off = have
         while off < size or (off == 0 and size == 0):
             got, data = _call(pid, op, {"id": jid, "inner": inner, "offset": off, "length": CHUNK})
             if not got.get("ok"):
@@ -1612,6 +1646,16 @@ def step():
             traceback.print_exc()
             with _LOCK:
                 rec["note"] = str(e)
+        if rec["state"] not in OPEN and not rec.get("ended_heard"):
+            # a0.7.5 (P4.2): told once that it ended -- the staged film a device's job pinned is let go
+            for cb in list(ON_ENDED):
+                try:
+                    cb(dict(rec))
+                except Exception as e:                # noqa: BLE001
+                    print("!! jobs: a listener failed: %s" % e, flush=True)
+            with _LOCK:
+                rec["ended_heard"] = True
+                _save()
     _prune()
 
 
@@ -1680,6 +1724,9 @@ def _place(rec):
             offer["pushed"] = True                    # the files travel with the offer (a0.7.1)
         try:
             ans, _ = _call(pid, "jobs.offer", {"job": offer})
+            if pushed and ans.get("need") and not ans.get("taken") and _wifi_wait(rec, ans["need"]):
+                _set(rec, asked_of=None)
+                return
             if pushed and ans.get("need") and not ans.get("taken"):
                 with _LOCK:
                     rec["say"] = "sending the job's files to %s…" % names.get(pid, pid)
@@ -1712,14 +1759,35 @@ def _place(rec):
         rec["say"] = "waiting for a computer" + (": " + rec["note"] if rec.get("note") else "")
 
 
+def _wifi_wait(rec, need):
+    """THE MOBILE-DATA RULE (lib/metered.py) on a job's files sent again after a restart: over a metered network
+    with the setting off, a resumed job waits ("Waiting for Wi-Fi — 340 MB left") unless its Go on over mobile data
+    was pressed.  A job sent by the person now (not resumed) is never held back."""
+    try:
+        import metered
+    except Exception:                                 # noqa: BLE001
+        return False
+    if not rec.get("resumed") or not metered.is_metered() or metered.allowed() or metered.forced(rec["id"]):
+        return False
+    files = rec.get("inputs") or {}
+    left = sum(max(0, int((files.get(n.get("inner")) or {}).get("size") or 0) - int(n.get("have") or 0))
+               for n in need)
+    with _LOCK:
+        rec.update(stage="wifi", say=metered.line(left), note="")
+        _save()
+    return True
+
+
 def _calls_only_here():
     return bool(syncid.device().get("calls_only"))
 
 
-def _give_back(rec, why):
+def _give_back(rec, why, drop=True):
+    """The job back in the queue.  `drop`: the computer that had it is told to drop it (and offered it again only
+    once it has); not for one that no longer has it -- it restarted -- which may take it again at once."""
     pid = rec.get("taken_by")
     with _LOCK:
-        if pid and pid not in rec["drops"]:
+        if drop and pid and pid not in rec["drops"]:
             rec["drops"].append(pid)
         rec.update(state="waiting", taken_by=None, taken_by_name=None, heard=None, note=why, their_say="",
                    say="waiting for a computer: " + why, at=time.time())
@@ -1749,7 +1817,10 @@ def _follow(rec):
                 rec[k] = ans.get(k)
             _job_work(rec)
         return
-    if st in ("unknown", "cancelled"):
+    if st == "unknown":
+        # it restarted (or never kept it): back in the queue for any computer, that one included (a0.7.5 P4.1)
+        return _give_back(rec, "%s restarted, so the job is back in the queue" % name, drop=False)
+    if st == "cancelled":
         return _give_back(rec, "%s no longer had the job" % name)
     if st == "failed":
         _set(rec, state="failed", reason=ans.get("reason") or "it failed on %s" % name, at=time.time(),

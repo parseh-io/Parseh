@@ -218,6 +218,184 @@ class FetchQueue(Base):
             self.assertEqual(sorted(os.listdir(d)), ["c" * 64 + ".part"], "only the owned part stays")
 
 
+class JobsSentToAComputer(Base):
+    """A device (calls only) sends a film to be transcribed; the computer that took it restarts, then the device."""
+
+    def setUp(self):
+        Base.setUp(self)
+        import syncjobs as J
+        import syncrules as R
+        self.J = J
+        self.w = World("C", "D").__enter__()
+        self.C, self.D = self.w.C, self.w.D
+        for inst in (self.C, self.D):
+            with self.w.on(inst):
+                syncid.set_name(inst.name)
+        self.w.device(self.D, calls_only=True)
+        was = (dict(J.RUNNERS), dict(J.CAPS_FORCE), J.INLINE, J.CHUNK, dict(J.KINDS["transcribe"]))
+        R.install()
+        J.forget()
+        J.register()
+
+        def back():
+            for ev in self.runs:
+                ev["kill"] = True
+                ev["go"].set()
+            J.RUNNERS.clear()
+            J.RUNNERS.update(was[0])
+            J.CAPS_FORCE.clear()
+            J.CAPS_FORCE.update(was[1])
+            J.INLINE, J.CHUNK = was[2], was[3]
+            J.KINDS["transcribe"].clear()
+            J.KINDS["transcribe"].update(was[4])
+            J.forget()
+            R.close()
+            self.w.__exit__(None, None, None)
+        self.addCleanup(back)
+        with self.w.on(self.D):
+            J.set_switches(send=True)
+        with self.w.on(self.C):
+            J.set_switches(accept=True)
+        J.INLINE = False
+        J.CHUNK = 4096
+        J.CAPS_FORCE[self.C.id] = {"whisper": ["large-v3-turbo"], "latex": True}
+        J.CAPS_FORCE[self.D.id] = {"whisper": [], "latex": False}
+        J.KINDS["transcribe"]["here"] = lambda args: (True, "")
+        self.runs = []
+
+        def runner(rec, say):
+            ev = {"go": threading.Event(), "kill": False, "rec": rec}
+            self.runs.append(ev)
+            say("transcribing…")
+            ev["go"].wait(60)
+            if ev["kill"]:
+                raise Kill()                    # the computer was killed: nothing after this runs
+            return {"result": {"text": "uno due tre"}}
+        J.RUNNERS["transcribe"] = runner
+        self.film = self.D.w("youtube/videos/.incoming/tok/film.mp4", os.urandom(40000))
+
+    def step(self, n=1):
+        for _ in range(n):
+            with self.w.on(self.D):
+                self.J.step()
+
+    def restart(self, inst):
+        """That install's memory of its jobs gone, as after a kill: read again from its jobs.json."""
+        with self.w.on(inst):
+            self.J._DOCS.pop(self.J._path(), None)
+            for k in [k for k in self.J._WORK if k[0] == self.J._path()]:
+                self.J._WORK.pop(k).close()
+
+    def puts_bytes(self):
+        return [c for c in self.w.calls if c[2] == "jobs.put"]
+
+    def test_a_restart_on_either_side_puts_the_job_back_and_nothing_is_sent_twice(self):
+        J = self.J
+        with self.w.on(self.D):
+            jid = J.ask("transcribe", {"lang": "it", "source": {"kind": "film"}, "film_name": "film.mp4"},
+                        "The transcript of film.mp4", prefer=self.C.id, inputs={"film.mp4": self.film})["id"]
+        self.step(2)
+        self.until(lambda: len(self.runs) == 1, what="taken and running on C")
+        self.assertEqual(self.on_d(J.view, jid)["state"], "taken")
+        sent_once = len(self.puts_bytes())
+        self.assertEqual(sent_once, 40000 // 4096 + 1, "the film sent once, in pieces")
+        # C IS KILLED while it transcribes, and starts again: it no longer has the job
+        self.restart(self.C)
+        self.step()
+        v = self.on_d(J.view, jid)
+        self.assertEqual(v["state"], "waiting", v)
+        self.assertIn("restarted, so the job is back in the queue", v["say"])
+        with self.w.on(self.D):
+            rec = J._doc()["asked"][jid]
+        self.assertEqual(rec["drops"], [], "never dropped for good")
+        self.step(2)
+        self.until(lambda: len(self.runs) == 2, what="taken again by the same computer")
+        self.assertEqual(self.on_d(J.view, jid)["state"], "taken")
+        self.assertEqual(len(self.puts_bytes()), sent_once, "the film was still there: not one byte sent again")
+        # THE DEVICE IS KILLED, and starts again: the film job is not cancelled, and is followed again
+        self.restart(self.D)
+        v = self.on_d(J.view, jid)
+        self.assertEqual((v["state"], v.get("resumed")), ("taken", True), v)
+        with self.w.on(self.D):
+            mine = [w for w in __import__("workstate").snapshot()["work"] if w.get("kind") == "transcribe"]
+        self.assertEqual((len(mine), mine[0].get("resumed")), (1, True), mine)
+        self.runs[-1]["go"].set()
+        def over():
+            self.step()
+            return self.on_d(J.view, jid)["state"] == "done"
+        self.until(over, what="the job done and its result home")
+
+    def test_a_job_whose_film_is_gone_is_cancelled_by_the_askers_restart(self):
+        J = self.J
+        with self.w.on(self.D):
+            jid = J.ask("transcribe", {"lang": "it", "source": {"kind": "film"}}, "T", prefer=self.C.id,
+                        inputs={"film.mp4": self.film})["id"]
+        os.unlink(self.film)
+        self.restart(self.D)
+        v = self.on_d(J.view, jid)
+        self.assertEqual((v["state"], v["reason"]), ("cancelled", "Parseh was restarted, so the recording is gone"))
+
+    def on_d(self, fn, *a):
+        with self.w.on(self.D):
+            return fn(*a)
+
+
+class TheStagedFilm(Base):
+    """A film a device sent for transcription is pinned by its job: the staging sweep leaves it while the job is
+    open; when the job ends it stays for the video being added, or goes when it was sent only for its words."""
+
+    def setUp(self):
+        Base.setUp(self)
+        import filmkind
+        import jobsdoors
+        import syncjobs
+        import ytpages
+        self.fk, self.jd, self.sj = filmkind, jobsdoors, syncjobs
+        was = (ytpages.VIDEOS, dict(syncjobs._DOCS), synclog.HOME)
+        ytpages.VIDEOS = os.path.join(self.tmp, "videos")
+        synclog.HOME = os.path.join(self.tmp, "sync")
+
+        def back():
+            ytpages.VIDEOS = was[0]
+            syncjobs._DOCS.clear()
+            syncjobs._DOCS.update(was[1])
+            synclog.HOME = was[2]
+        self.addCleanup(back)
+        self.videos = ytpages.VIDEOS
+
+    def staged(self, tok, jid, why):
+        d = os.path.join(self.fk.staging(self.videos), tok)
+        os.makedirs(d)
+        film = os.path.join(d, "film.mp4")
+        with open(film, "wb") as f:
+            f.write(b"film")
+        self.jd._pin(film, jid, why)
+        old = time.time() - 10 * 86400
+        for p in (film, d, os.path.join(d, self.jd.PIN)):
+            os.utime(p, (old, old))
+        return film
+
+    def test_pinned_while_open_then_kept_or_dropped(self):
+        with self.sj._LOCK:
+            doc = self.sj._doc()
+            for jid in ("a" * 16, "b" * 16):
+                doc["asked"][jid] = {"id": jid, "state": "taken", "inputs": {}}
+        keep = self.staged("aaaaaaaaaaaa", "a" * 16, "shelf")
+        words = self.staged("bbbbbbbbbbbb", "b" * 16, "words")
+        self.fk.sweep(self.videos)
+        self.assertTrue(os.path.isfile(keep) and os.path.isfile(words), "ten days old, but their jobs are open")
+        for jid, film in (("a" * 16, keep), ("b" * 16, words)):
+            rec = dict(self.sj._doc()["asked"][jid], state="done",
+                       inputs={"film.mp4": {"path": film, "sha": "0" * 64, "size": 4}})
+            self.sj._doc()["asked"][jid] = rec
+            self.jd.film_job_ended(rec)
+        self.assertFalse(os.path.exists(words), "sent only for its words: gone with its job")
+        self.assertTrue(os.path.isfile(keep), "kept for the video being added")
+        self.assertFalse(os.path.exists(os.path.join(os.path.dirname(keep), self.jd.PIN)), "no longer pinned")
+        self.fk.sweep(self.videos)
+        self.assertTrue(os.path.isfile(keep), "its staging age counts from the job's end")
+
+
 class WordAnalyzers(Base):
     def test_a_kill_leaves_it_stopped_said_plainly_with_install_again(self):
         import getanalysis

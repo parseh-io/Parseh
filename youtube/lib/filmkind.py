@@ -300,6 +300,24 @@ def release(path, videos_dir):
         pass
 
 
+def _pinned(folder):
+    """A film a job sent to a computer still needs (lib/jobsdoors.py writes .job.json beside it, a0.7.5 P4.2): kept
+    whatever its age while that job is open -- or while it cannot be said that it is not."""
+    pin = os.path.join(folder, ".job.json")
+    if not os.path.isfile(pin):
+        return False
+    try:
+        import json
+        with open(pin, encoding="utf-8") as fh:
+            jid = json.load(fh).get("job")
+        import syncjobs
+        with syncjobs._LOCK:
+            rec = syncjobs._doc()["asked"].get(jid)
+        return rec is not None and rec.get("state") in syncjobs.OPEN
+    except Exception:                                   # noqa: BLE001 -- unsure: kept
+        return True
+
+
 def sweep(videos_dir, now=None):
     """What was sent and never used goes after STAGED_DAYS, with what a stopped
     server left half written.  Off the way in and before each new upload."""
@@ -311,6 +329,8 @@ def sweep(videos_dir, now=None):
         return
     for name in folders:
         folder = os.path.join(base, name)
+        if _pinned(folder):
+            continue
         try:
             newest = max([os.path.getmtime(folder)] + [
                 os.path.getmtime(os.path.join(folder, f)) for f in os.listdir(folder)])

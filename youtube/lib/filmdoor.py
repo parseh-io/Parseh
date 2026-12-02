@@ -35,12 +35,14 @@ Who may write, and from where, is not decided here: serve.py's dispatcher refuse
 any write that does not come from a Parseh page (lib/crosssite.py) and any device
 that has not been let in (lib/network.py) before a route is chosen.
 """
+import json
 import math
 import os
 import re
 import shutil
 import sys
 import threading
+import time
 import traceback
 import uuid
 
@@ -261,6 +263,155 @@ def sweep():
     """What was sent and never used, and what a stopped server left half
     written: cleared off the way in."""
     filmkind.sweep(ytpages.VIDEOS)
+
+
+# ----------------------------------------------------------- the file, SENT IN PIECES (a0.7.5, P4.2)
+# A film sent from a device's page to its own Parseh survives a restart of that Parseh: the page sends it in pieces,
+# each PUT at the offset the server says it has, and asks again where it stopped after a cut -- the shape of the
+# jobs' own sends (lib/syncjobs.py jobs.put):
+#
+#     POST /youtube/api/film/begin  {name, bytes[, up]}   -> {up, have, size}   (up: a send to go on with)
+#     GET  /youtube/api/film/have?up=<id>                 -> {have, size, done}
+#     PUT  /youtube/api/film/piece?up=<id>&offset=<n>      the body: at most PIECE_MAX bytes
+#                                                         -> {have, done} and, with the last piece, the answer
+#                                                            POST /youtube/api/film gives (path, name, bytes, kind)
+#
+# The pieces go to <staging>/<up>/<name>.part beside a small up.json {name, size, at}; the part is NEVER deleted by
+# a cut (the page or the server stopping), only by the staging sweep after STAGED_DAYS untouched.  The same file
+# chosen again (its name and size) goes on with the send that has most of it.
+PIECE_MAX = 8 << 20
+UP_FILE = "up.json"
+
+
+def _up_dir(up):
+    if not re.match(r"^[0-9a-f]{12}$", up or ""):
+        return None
+    return os.path.join(filmkind.staging(ytpages.VIDEOS), up)
+
+
+def _up_read(up):
+    d = _up_dir(up)
+    if d is None:
+        return None, None
+    try:
+        with open(os.path.join(d, UP_FILE), encoding="utf-8") as fh:
+            rec = json.load(fh)
+    except (OSError, ValueError):
+        return d, None
+    return d, rec if isinstance(rec, dict) else None
+
+
+def _up_paths(d, rec):
+    final = os.path.join(d, _stem(rec["name"]) + rec["ext"])
+    return final, final + ".part"
+
+
+def _up_state(d, rec):
+    final, part = _up_paths(d, rec)
+    if os.path.isfile(final):
+        return {"have": rec["size"], "size": rec["size"], "done": True}
+    have = os.path.getsize(part) if os.path.isfile(part) else 0
+    return {"have": have, "size": rec["size"], "done": False}
+
+
+def begin(h):
+    try:
+        data = ytpages._json_in(h, 1 << 16)
+    except ValueError as e:
+        return _say(h, False, {"error": str(e)}, 400)
+    raw = re.sub(r"[\x00-\x1f]", "", os.path.basename(str(data.get("name") or "")))
+    ext = os.path.splitext(raw)[1].lower()
+    n = data.get("bytes")
+    if ext not in bundle.MEDIA_EXTS:
+        return _say(h, False, {"error": "name the file with its extension: %s" % _kinds_said()}, 400)
+    if isinstance(n, bool) or not isinstance(n, int) or n <= 0:
+        return _say(h, False, {"error": "that file is empty: nothing would be sent"}, 400)
+    filmkind.sweep(ytpages.VIDEOS)
+    # the same file chosen again (its name and size): the send that has most of it goes on
+    best = None
+    base = filmkind.staging(ytpages.VIDEOS)
+    want = [str(data.get("up") or "")]
+    try:
+        want += sorted(os.listdir(base))
+    except OSError:
+        pass
+    for up in want:
+        d, rec = _up_read(up)
+        if rec and rec.get("name") == raw and rec.get("size") == n:
+            st = _up_state(d, rec)
+            if not st["done"] and (best is None or st["have"] > best[1]["have"]):
+                best = (up, st)
+    if best:
+        return _say(h, True, {"up": best[0], "have": best[1]["have"], "size": n})
+    why = _no_room(n, _free(ytpages.VIDEOS))
+    if why:
+        return _say(h, False, {"error": why}, 507)
+    up = uuid.uuid4().hex[:12]
+    d = _up_dir(up)
+    os.makedirs(d, exist_ok=True)
+    tmp = os.path.join(d, UP_FILE + ".tmp")
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump({"name": raw, "ext": ext, "size": n, "at": time.time()}, fh)
+    os.replace(tmp, os.path.join(d, UP_FILE))
+    return _say(h, True, {"up": up, "have": 0, "size": n})
+
+
+def have(h):
+    up = (h.query.get("up") or [""])[0]
+    d, rec = _up_read(up)
+    if rec is None:
+        return _say(h, False, {"error": "that send is not here: choose the file again"}, 404)
+    return _say(h, True, _up_state(d, rec))
+
+
+def piece(h):
+    """One piece, at the offset this side has; another offset is answered with what it has (nothing written)."""
+    q = lambda k: (h.query.get(k) or [""])[0]
+    up = q("up")
+    d, rec = _up_read(up)
+    if rec is None:
+        return _say(h, False, {"error": "that send is not here: choose the file again"}, 404)
+    try:
+        offset = int(q("offset"))
+    except ValueError:
+        return _say(h, False, {"error": "bad offset"}, 400)
+    data = h._body() or b""
+    if len(data) > PIECE_MAX:
+        return _say(h, False, {"error": "a piece is at most %d MB" % (PIECE_MAX >> 20)}, 413)
+    final, part = _up_paths(d, rec)
+    with _LOCK:
+        if up in _BUSY:
+            return _say(h, False, {"error": "a piece of this file is being written: ask where it is"}, 409)
+        _BUSY.add(up)
+    try:
+        st = _up_state(d, rec)
+        if st["done"]:
+            return _say(h, True, dict(st, **_answer(final, rec)))
+        if offset != st["have"]:
+            return _say(h, True, st)
+        if st["have"] + len(data) > rec["size"]:
+            return _say(h, False, {"error": "more than the file's size"}, 400)
+        with open(part, "ab") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        have_now = st["have"] + len(data)
+        if have_now < rec["size"]:
+            return _say(h, True, {"have": have_now, "size": rec["size"], "done": False})
+        if filmkind.ffprobe() and filmkind.probe(part) is None:
+            os.unlink(part)
+            return _say(h, False, {"error": "that is not a video or a sound ffmpeg can read: it may be damaged, "
+                                            "or not what its name says"}, 400)
+        os.replace(part, final)
+        return _say(h, True, dict({"have": have_now, "size": rec["size"], "done": True}, **_answer(final, rec)))
+    finally:
+        with _LOCK:
+            _BUSY.discard(up)
+
+
+def _answer(final, rec):
+    return dict(filmkind.look(final, rec["ext"]), path=os.path.abspath(final), name=os.path.basename(final),
+                bytes=rec["size"])
 
 
 # ----------------------------------------------------------- the picture of the sound

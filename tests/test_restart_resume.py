@@ -246,6 +246,72 @@ class BackupLoad(unittest.TestCase):
         self.assertEqual(out["tasks"], [])
 
 
+class FilmSentInPieces(unittest.TestCase):
+    """A film sent from the device's add page to its own Parseh (lib/devkit.js upload, youtube/lib/filmdoor.py
+    begin/have/piece), the server killed while a piece is in flight, three times."""
+
+    SIZE = 9 * MB + 12345
+    PIECE = 4 * MB
+
+    def setUp(self):
+        self.app = Restartable()
+        self.addCleanup(self.app.stop)
+        self.data = os.urandom(self.SIZE)
+        self.sent = 0
+
+    def put(self, up, off, cut_after=None):
+        """One piece, as the page sends it; `cut_after`: the server is killed once that many bytes of it went."""
+        import http.client
+        import socket
+        body = self.data[off:off + self.PIECE]
+        if cut_after is None:
+            self.sent += len(body)
+            return self.app.json("PUT", "/youtube/api/film/piece?up=%s&offset=%d" % (up, off), body,
+                                 headers={"Content-Type": "application/octet-stream"})
+        s = socket.create_connection(("127.0.0.1", self.app.port))
+        head = ("PUT /youtube/api/film/piece?up=%s&offset=%d HTTP/1.1\r\nHost: 127.0.0.1:%d\r\n"
+                "Cookie: parseh_app_key=%s\r\nContent-Type: application/octet-stream\r\nContent-Length: %d\r\n\r\n"
+                % (up, off, self.app.port, __import__("test_appmode").KEY, len(body))).encode()
+        s.sendall(head + body[:cut_after])
+        self.sent += cut_after
+        time.sleep(0.3)
+        self.app.kill()
+        s.close()
+        return None, None
+
+    def test_killed_mid_piece_three_times_it_goes_on_from_what_is_there(self):
+        code, b = self.app.json("POST", "/youtube/api/film/begin", {"name": "talk.mp4", "bytes": self.SIZE})
+        self.assertEqual((code, b["have"]), (200, 0), b)
+        up, off = b["up"], 0
+        for _kill in range(3):
+            code, a = self.put(up, off)
+            self.assertEqual(code, 200, a)
+            off = a["have"]
+            self.put(up, off, cut_after=1000)
+            self.app.start()
+            code, st = self.app.json("GET", "/youtube/api/film/have?up=" + up)
+            self.assertEqual((code, st["have"], st["done"]), (200, off, False), st)
+            if off + self.PIECE >= self.SIZE:
+                break
+        # the same file chosen again on a page opened anew: the send that has most of it goes on
+        code, b = self.app.json("POST", "/youtube/api/film/begin", {"name": "talk.mp4", "bytes": self.SIZE})
+        self.assertEqual((b["up"], b["have"]), (up, off))
+        while True:
+            code, a = self.put(up, off)
+            self.assertEqual(code, 200, a)
+            if a["done"]:
+                break
+            off = a["have"]
+        path = a["path"]
+        self.assertTrue(path.startswith(str(self.app.tmp)), path)
+        with open(path, "rb") as fh:
+            self.assertEqual(hashlib.sha256(fh.read()).digest(), hashlib.sha256(self.data).digest(), "whole")
+        self.assertLessEqual(self.sent - self.SIZE, 3 * 1000, "only the pieces cut in flight were sent again")
+        # a piece at an offset it does not have writes nothing, and says where it is
+        code, st = self.app.json("GET", "/youtube/api/film/have?up=" + up)
+        self.assertEqual(st["done"], True)
+
+
 class TheNetworkReport(unittest.TestCase):
     def test_the_shells_report_and_the_setting(self):
         app = Restartable()

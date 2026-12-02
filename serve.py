@@ -2578,6 +2578,9 @@ def _reading_resume(t):
 tasks.resumer("reading", _reading_resume)
 # **Install again** on the word analyzers a kill stopped (lib/getanalysis.py, imported only when it is pressed)
 tasks.resumer("analysis-install", lambda t: __import__("getanalysis")._again(t))
+# a film a device sent for its words is let go when its job ends (lib/jobsdoors.py, a0.7.5 P4.2)
+syncjobs.ON_ENDED.append(lambda rec: __import__("jobsdoors").film_job_ended(rec)
+                         if ((rec.get("args") or {}).get("source") or {}).get("kind") == "film" else None)
 # the queue of heavy files a device fetches from its computers (lib/syncheavy.py, a0.7.5 P4.3)
 tasks.resumer("fetch-queue", lambda t: __import__("syncheavy").resume(t))
 
@@ -5663,6 +5666,10 @@ class Handler(SimpleHTTPRequestHandler):
 
     # ---- the video player, under its prefix
     def _youtube(self, method, sub):
+        if sub == "/api/film/piece" and method == "PUT":
+            return filmdoor.piece(self)
+        if sub == "/api/film/have" and method == "GET":
+            return filmdoor.have(self)
         # a video's own notes, before anything else claims the path
         m = re.match(r"^/v/([^/]+)/notes(/.*)?$", sub or "/")
         if m:
@@ -5714,6 +5721,9 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._video_local()
             if sub == "/api/film/look":
                 return filmdoor.look(self)
+            if sub == "/api/film/begin":
+                # a film sent in pieces, which a restart does not lose (a0.7.5 P4.2, youtube/lib/filmdoor.py)
+                return filmdoor.begin(self)
             if sub == "/api/film/wave":
                 return filmdoor.wave(self)
             if sub == "/api/edit":
@@ -10077,6 +10087,10 @@ AFTER_BIND = [
 
 def _after_bind():
     tasks.load()                        # cheap and synchronous: /__work's first answer lists the work left open
+    try:
+        syncjobs.at_start()             # ...and the jobs sent to a computer left open (a0.7.5 P4.1)
+    except Exception as e:              # noqa: BLE001 -- the loop reads them a moment later anyway
+        print("!! jobs: %s" % e, flush=True)
     for name, fn in AFTER_BIND:
         threading.Thread(target=fn, name="parseh-start-" + name, daemon=True).start()
 
