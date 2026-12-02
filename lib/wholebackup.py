@@ -351,11 +351,33 @@ def _clips(zf, listed, folder):
     return {"restored": restored, "kept": kept, "warnings": warnings}
 
 
-def load(source, env, replace=False):
+def parts_of(source):
+    """The parts a backup of everything holds, in the order load() puts them back (its journal's units)."""
+    zf, manifest = check(source)
+    listed = manifest["files"]
+    with zf:
+        out = [p for p in PARTS if p + ".zip" in listed]
+        if any(n.startswith("cards/") for n in listed):
+            out.append("cards")
+        if any(n.startswith("clips/") for n in listed):
+            out.append("clips")
+    return out
+
+
+def load(source, env, replace=False, skip=(), on_part=None):
     """Put everything back, in order -> {"parts": [{part, restored, kept,
     warnings, error?}], "settings": configbackup.apply's answer or None,
     "token": the settings read, held for the choices, "empty", "made"}.
-    BackupError before anything is written when the zip is not whole."""
+    BackupError before anything is written when the zip is not whole.
+
+    A JOURNAL (a0.7.5, P4.4): the parts named in `skip` were put back already by a load a restart cut, and are not
+    put back again; `on_part(part, its answer)` is called as each one is done, so the caller can write it down."""
+    skip = set(skip or ())
+
+    def done(entry):
+        out["parts"].append(entry)
+        if on_part is not None:
+            on_part(entry["part"], entry)
     zf, manifest = check(source)
     listed = manifest["files"]
     out = {"parts": [], "settings": None, "token": None, "made": manifest.get("exported", ""),
@@ -364,36 +386,36 @@ def load(source, env, replace=False):
     try:
         with zf:
             # THE SETTINGS FIRST: a language of the person's is what the rest may need
-            if "settings.zip" in listed:
+            if "settings.zip" in listed and "settings" not in skip:
                 try:
                     got = configbackup.read(zf.read("settings.zip"))
                     out["settings"] = configbackup.apply(got, {})
                     out["token"] = configbackup.hold(got)
-                    out["parts"].append({"part": "settings", "restored": out["settings"]["wrote"],
-                                         "kept": [], "warnings": got.notes})
+                    done({"part": "settings", "restored": out["settings"]["wrote"],
+                          "kept": [], "warnings": got.notes})
                 except configbackup.BackupError as e:
-                    out["parts"].append({"part": "settings", "error": str(e), "restored": [], "kept": [],
-                                         "warnings": []})
+                    done({"part": "settings", "error": str(e), "restored": [], "kept": [], "warnings": []})
             for part in PARTS[1:]:
                 name = part + ".zip"
-                if name not in listed:
+                if name not in listed or part in skip:
                     continue
                 path = os.path.join(work, name)
                 _extract(zf, name, path)
                 try:
                     r = env.restore[part](path, replace)
-                    out["parts"].append({"part": part, "restored": list(r.get("restored", [])),
-                                         "kept": list(r.get("kept", [])), "warnings": list(r.get("warnings", []))})
+                    entry = {"part": part, "restored": list(r.get("restored", [])),
+                             "kept": list(r.get("kept", [])), "warnings": list(r.get("warnings", []))}
                 except Exception as e:      # noqa: BLE001  each shelf's own refusal, said; the others go on
-                    out["parts"].append({"part": part, "error": str(e), "restored": [], "kept": [], "warnings": []})
+                    entry = {"part": part, "error": str(e), "restored": [], "kept": [], "warnings": []}
                 finally:
                     os.unlink(path)
-            if any(n.startswith("cards/") for n in listed):
+                done(entry)
+            if any(n.startswith("cards/") for n in listed) and "cards" not in skip:
                 os.makedirs(env.anki, exist_ok=True)
-                out["parts"].append(dict(_cards(zf, listed, env.anki, replace), part="cards"))
-            if any(n.startswith("clips/") for n in listed):
+                done(dict(_cards(zf, listed, env.anki, replace), part="cards"))
+            if any(n.startswith("clips/") for n in listed) and "clips" not in skip:
                 os.makedirs(env.clips, exist_ok=True)
-                out["parts"].append(dict(_clips(zf, listed, env.clips), part="clips"))
+                done(dict(_clips(zf, listed, env.clips), part="clips"))
     finally:
         shutil.rmtree(work, ignore_errors=True)
     return out

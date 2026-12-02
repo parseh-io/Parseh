@@ -488,60 +488,152 @@ def look(source, name=""):
 
 
 def task(tid):
-    with _LOCK:
-        t = _TASKS.get(str(tid))
-        return dict(t) if t else None
+    """A load's state, as the page's progress line reads it: {state, done, total, line, result, error}."""
+    import tasks
+    t = tasks.get(str(tid or ""))
+    if t is None or (t.get("resume") or {}).get("kind") != "backup-load":
+        return None
+    if t.get("state") == "waiting":
+        t["state"] = "running"
+    return t
 
 
 def running_tasks():
-    """Every backup being loaded now -> [(its id, its task)]: the device's own long work (lib/workstate.py LOCAL)."""
-    with _LOCK:
-        return [(tid, dict(t)) for tid, t in _TASKS.items() if t.get("state") == "running"]
+    """Every backup being loaded now: a task of lib/tasks.py since a0.7.5, which /__work lists by itself."""
+    return []
 
 
-def load(token, replace, env, after=None):
-    """Load a backup looked at, as a task -> its id; the work runs in a thread.  `env` is lib/wholebackup.py's Env
-    (serve.py's _whole_env): the backup of everything goes through wholebackup.load, a shelf's through its own
-    restore, the settings through lib/configbackup.py (merged, as a computer's Load does with no choice made)."""
+# A LOAD THAT OUTLIVES THE SERVER (a0.7.5, P4.4).  The load is a task of lib/tasks.py (recipe "backup-load"): its
+# zip is moved out of .tmp/ (swept after a day) into kept/ beside the task records, and stays there until the load
+# ends; its record keeps a JOURNAL of the parts put back ("loaded").  A start after a kill goes on from the journal
+# while the zip is there; when it is gone, the load stops and says which parts were loaded, and the page offers
+# **Choose the backup again**, which puts back only the missing ones (load(..., again=<that task>)).
+LABELS = {"settings": "your settings", "books": "the books", "videos": "the videos", "studio": "the studio's documents",
+          "decks": "the exercise decks", "cards": "the cards", "clips": "the clips"}
+SHELF_PART = {"book": "books", "video": "videos", "studio": "studio", "decks": "decks", "settings": "settings"}
+
+
+def _kept_dir():
+    import tasks
+    return os.path.join(tasks.where(), "kept")
+
+
+def _parts(kind, path):
+    if kind == "everything":
+        import wholebackup
+        return wholebackup.parts_of(path)
+    return [SHELF_PART[kind]]
+
+
+def _gone_line(loaded, missing):
+    def say(ps):
+        return _join([LABELS.get(p, p) for p in ps])
+    if loaded:
+        return "Loaded %s; %s %s not loaded: the backup file is not here any more." % (
+            say(loaded), say(missing), "was" if len(missing) == 1 else "were")
+    return "Nothing was loaded: the backup file is not here any more."
+
+
+def _run(t, env, after):
+    """The load's work, first run and resumed alike: what the journal says is loaded is not loaded again."""
+    import tasks
+    import wholebackup
+    import configbackup
+    a = t.args
+    path, kind, replace = a.get("path"), a.get("what"), bool(a.get("replace"))
+    loaded = list(t.record.get("loaded") or [])
+    if not path or not os.path.isfile(path):
+        want = t.record.get("parts") or []
+        raise tasks.Stopped(_gone_line(loaded, [p for p in want if p not in loaded]), offer="choose",
+                            loaded=loaded, missing=[p for p in want if p not in loaded])
+    parts = _parts(kind, path)
+    t.update(parts=parts, total=len(parts), done=len([p for p in parts if p in loaded]))
+    if t.record.get("resumed") and not a.get("fresh_file"):
+        t("Going on after Parseh restarted: %d of %d parts were loaded" % (len(loaded), len(parts)))
+
+    def on_part(part, entry):
+        loaded.append(part)
+        t.update(loaded=list(loaded), done=len(loaded))
+        t("Loaded %s" % LABELS.get(part, part))
+    try:
+        if kind == "everything":
+            out = wholebackup.load(path, env, replace=replace, skip=loaded, on_part=on_part)
+        elif SHELF_PART[kind] in loaded:
+            out = {"said": "loaded before Parseh restarted"}
+        elif kind == "settings":
+            with open(path, "rb") as f:
+                read = configbackup.read(f.read())
+            out = configbackup.apply(read, {})
+            on_part("settings", out)
+        else:
+            out = env.restore[SHELF_PART[kind]](path, replace)
+            on_part(SHELF_PART[kind], out)
+    except Exception as e:                              # noqa: BLE001 -- said on the page, in words
+        _drop_file(path)
+        raise RuntimeError("Not loaded: %s" % e)
+    _drop_file(path)
+    if after:
+        after(kind)
+    return {"line": "Loaded.", "said": _slim(out)}
+
+
+def _drop_file(path):
+    try:
+        os.unlink(path)
+    except OSError:
+        pass
+
+
+def _cancelled(rec):
+    """The load's **Cancel** (lib/tasks.py canceller): its kept zip goes."""
+    _drop_file((rec.get("resume") or {}).get("path"))
+
+
+def resumer(env_and_after):
+    """serve.py's resumer for "backup-load": env_and_after() -> (wholebackup Env, after(kind))."""
+    def go(t):
+        env, after = env_and_after()
+        return _run(t, env, after)
+    return go
+
+
+def load(token, replace, env, after=None, again=None):
+    """Load a backup looked at, as a task -> its id.  `env` is lib/wholebackup.py's Env (serve.py's _whole_env): the
+    backup of everything goes through wholebackup.load, a shelf's through its own restore, the settings through
+    lib/configbackup.py (merged, as a computer's Load does with no choice made).  `again`: the task of a load a
+    restart cut whose file was gone -- this file goes on with it, loading only the parts it had not."""
+    import tasks
     with _LOCK:
         got = _LOOKED.pop(str(token or ""), None)
     if got is None:
         raise KeyError("that backup is no longer held here (an hour has passed, or Parseh started again): "
                        "choose it again")
-    tid = uuid.uuid4().hex[:16]
-    with _LOCK:
-        _TASKS[tid] = {"state": "running", "done": 0, "total": 1, "line": "Loading %s…" % got["name"],
-                       "kind": got["kind"], "result": None, "error": "", "at": time.time()}
-
-    def run():
-        import wholebackup
-        import configbackup
-        try:
-            kind = got["kind"]
-            if kind == "everything":
-                out = wholebackup.load(got["path"], env, replace=bool(replace))
-            elif kind == "settings":
-                with open(got["path"], "rb") as f:
-                    read = configbackup.read(f.read())
-                out = configbackup.apply(read, {})
-            else:
-                part = {"book": "books", "video": "videos", "studio": "studio", "decks": "decks"}[kind]
-                out = env.restore[part](got["path"], bool(replace))
-            line = "Loaded."
-            with _LOCK:
-                _TASKS[tid].update(state="done", done=1, line=line, result=_slim(out))
-            if after:
-                after(kind)
-        except Exception as e:                          # noqa: BLE001 -- said on the page, in words
-            with _LOCK:
-                _TASKS[tid].update(state="failed", line="Not loaded: %s" % e, error=str(e))
-        finally:
-            try:
-                os.unlink(got["path"])
-            except OSError:
-                pass
-    threading.Thread(target=run, name="app-backup-load", daemon=True).start()
-    return tid
+    os.makedirs(_kept_dir(), exist_ok=True)
+    kept = os.path.join(_kept_dir(), uuid.uuid4().hex + ".zip")
+    shutil.move(got["path"], kept)
+    if again:
+        old = tasks.get(str(again))
+        if old is None or (old.get("resume") or {}).get("kind") != "backup-load" or old.get("state") in tasks.LIVE:
+            _drop_file(kept)
+            raise KeyError("that load is not waiting for its backup any more")
+        if old["resume"].get("what") != got["kind"]:
+            _drop_file(kept)
+            raise KeyError("that is another kind of backup than the one being loaded: choose the same one again")
+        r = dict(old["resume"], path=kept, name=got["name"], fresh_file=True)
+        with tasks._LOCK:
+            rec = tasks._TASKS.get(old["id"])
+            if rec is None:
+                tasks._TASKS[old["id"]] = old
+                rec = old
+            rec["resume"] = r
+            rec.pop("offer", None)
+        tasks._write(rec)
+        tasks.again(old["id"])
+        return old["id"]
+    return tasks.start("restore", "Loading %s…" % got["name"], lambda t: _run(t, env, after), act=None,
+                       label="Loading %s" % got["name"], total=1,
+                       resume={"kind": "backup-load", "path": kept, "name": got["name"], "what": got["kind"],
+                               "replace": bool(replace)}, loaded=[])
 
 
 def _slim(out):

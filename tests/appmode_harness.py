@@ -90,6 +90,26 @@ def serve_tree(tmp, port):
         os.environ.setdefault("APPTEST_FAKE_READING_DIR", str(tmp / "fake-reading"))
         import lookuppage
         lookuppage.MODULES["dict"] = "fake_reading"
+    slow_restore = os.environ.get("APPTEST_SLOW_RESTORE")
+    if slow_restore:
+        # a0.7.5 P4: each shelf of a backup of everything is "put back" by a stand-in that takes that many seconds
+        # and writes its name in <tmp>/restored.log when it is done (tests/test_restart_resume.py)
+        import wholebackup
+        real_env = serve.Handler._whole_env
+
+        def whole_env(self):
+            env = real_env(self)
+
+            def fake(part):
+                def put(path, replace):
+                    __import__("time").sleep(float(slow_restore))
+                    with open(str(tmp / "restored.log"), "a", encoding="utf-8") as fh:
+                        fh.write(part + "\n")
+                    return {"restored": [part], "kept": [], "warnings": []}
+                return put
+            return wholebackup.Env(pack=env.pack, restore={p: fake(p) for p in env.restore},
+                                   anki=env.anki, clips=env.clips)
+        serve.Handler._whole_env = whole_env
     import ytpages
     ytpages.oembed = lambda vid: {}
     real_main = serve.main

@@ -231,14 +231,15 @@ class TheAppsOwnTables(unittest.TestCase):
         activity.end(tok)
 
     def test_every_table_in_the_app_mode(self):
-        import appsettings
+        import tasks
         tok = activity.begin("upload", "Copying in a.zip (3 MB)", total=3 << 20, stage="receiving")
         activity.progress(tok, done=1 << 20)
         fake = types.SimpleNamespace(job=lambda: {"state": "running", "items": ["udpipe", "farahidi", "starlang"],
                                                   "done": ["udpipe"], "now": "Farahidi", "started": 5.0})
         with mock.patch.object(self.appmode, "on", return_value=True), \
-                mock.patch.dict(appsettings._TASKS, {"t1": {"state": "running", "line": "Loading books.zip…",
-                                                            "at": 3.0, "done": 0, "total": 1}}), \
+                mock.patch.dict(tasks._TASKS, {"0123456789abcdef": {
+                    "id": "0123456789abcdef", "kind": "restore", "act": None, "state": "running",
+                    "label": "Loading books.zip…", "line": "Loading books.zip…", "at": 3.0, "done": 0, "total": 1}}), \
                 mock.patch.dict(sys.modules, {"getanalysis": fake}):
             entries = self.serve.work_here()
             with LocalHook(self.serve.work_here):
@@ -248,7 +249,8 @@ class TheAppsOwnTables(unittest.TestCase):
         up = here["upload:Copying in a.zip (3 MB)"]
         self.assertEqual((up["bytes_done"], up["bytes_total"], up["stage"]), (1 << 20, 3 << 20, "receiving"))
         imp = here["restore:Loading books.zip…"]
-        self.assertEqual(imp["id"], "import:t1")
+        # a0.7.5: a backup load is a task of lib/tasks.py, listed by its id (it outlives a restart)
+        self.assertEqual(imp["id"], "0123456789abcdef")
         an = here["install:Getting the word analyzers"]
         self.assertEqual((an["done"], an["total"], an["stage"]), (1, 3, "Farahidi"))
         self.assertTrue(all(e.get("finished") is None for e in entries))

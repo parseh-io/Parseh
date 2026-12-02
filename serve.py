@@ -2582,6 +2582,24 @@ tasks.resumer("analysis-install", lambda t: __import__("getanalysis")._again(t))
 tasks.resumer("fetch-queue", lambda t: __import__("syncheavy").resume(t))
 
 
+def _backup_env():
+    """The doors a backup load resumed after a restart goes through: the same as a request's (Handler._whole_env),
+    with no request (lib/appsettings.py resumer)."""
+    h = Handler.__new__(Handler)
+
+    def after(kind):
+        if kind in ("everything", "book"):
+            try:
+                h._write_library()
+            except Exception:                           # noqa: BLE001 -- made again at the next start
+                traceback.print_exc()
+    return h._whole_env(), after
+
+
+tasks.resumer("backup-load", appsettings.resumer(_backup_env))
+tasks.canceller("backup-load", appsettings._cancelled)
+
+
 def _sweep_heavy_parts():
     """The parts and whole files in the sync home's heavy/ that no queue owns (lib/syncheavy.py)."""
     import synclog
@@ -8974,7 +8992,8 @@ class Handler(SimpleHTTPRequestHandler):
                         except Exception:           # noqa: BLE001 -- the library page is made again at the next start
                             traceback.print_exc()
                 try:
-                    tid = appsettings.load(body.get("token"), bool(body.get("replace")), self._whole_env(), after)
+                    tid = appsettings.load(body.get("token"), bool(body.get("replace")), self._whole_env(), after,
+                                           again=body.get("again") or None)
                 except KeyError as e:
                     return self.send_json({"ok": False, "error": str(e).strip("'\"")}, 410)
                 return self.send_json({"ok": True, "task": tid}, 202)

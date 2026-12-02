@@ -150,6 +150,102 @@ class ReadingHelpDownload(unittest.TestCase):
                 self.assertEqual(hashlib.sha256(self.dest.read_bytes()).digest(), hashlib.sha256(self.data).digest())
 
 
+def everything_zip(parts=("books", "videos", "studio", "decks")):
+    """A backup of everything with these shelves in it (each one a small zip the stand-in restore never opens)."""
+    import io
+    import zipfile
+    inner = {}
+    for p in parts:
+        b = io.BytesIO()
+        with zipfile.ZipFile(b, "w") as z:
+            z.writestr("x-%s.txt" % p, os.urandom(2000))
+        inner[p + ".zip"] = b.getvalue()
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as z:
+        z.writestr("parseh-everything.json", json.dumps({
+            "format": "parseh-everything/1", "exported": "2026-12-02",
+            "files": {n: {"sha256": hashlib.sha256(d).hexdigest(), "size": len(d)} for n, d in inner.items()}}))
+        for n, d in inner.items():
+            z.writestr(n, d)
+    return out.getvalue()
+
+
+class BackupLoad(unittest.TestCase):
+    """A backup of everything loaded on the device (Settings → Backups): a task with a journal of its parts."""
+
+    PARTS = ["books", "videos", "studio", "decks"]
+
+    def setUp(self):
+        self.app = Restartable({"APPTEST_SLOW_RESTORE": "1.2"})
+        self.addCleanup(self.app.stop)
+        self.zip = everything_zip(self.PARTS)
+
+    def restored(self):
+        try:
+            return (self.app.tmp / "restored.log").read_text().split()
+        except OSError:
+            return []
+
+    def record(self, tid):
+        try:
+            return json.loads((self.app.tmp / "config" / "tasks" / (tid + ".json")).read_text())
+        except (OSError, ValueError):
+            return {}
+
+    def look_and_load(self, again=None):
+        code, out = self.app.json("POST", "/m/settings/api/backup-look?name=all.zip", self.zip,
+                                  headers={"Content-Type": "application/zip"})
+        self.assertEqual(code, 200, out)
+        code, out = self.app.json("POST", "/m/settings/api/backup-load",
+                                  {"token": out["token"], "replace": False, "again": again or ""})
+        self.assertEqual(code, 202, out)
+        return out["task"]
+
+    def test_killed_three_times_it_goes_on_from_its_journal(self):
+        tid = self.look_and_load()
+        kept = self.record(tid)["resume"]["path"]
+        self.assertNotIn("/.tmp/", kept, "the zip is kept out of .tmp's one-day sweep")
+        for n in (1, 2, 3):
+            until(lambda n=n: len(self.record(tid).get("loaded") or []) >= n, what="%d parts loaded" % n)
+            self.app.kill()
+            self.assertEqual(self.record(tid)["state"], "running")
+            self.app.start()
+            first = self.app.work()
+            rec = [w for w in first["work"] if w.get("id") == tid]
+            self.assertTrue(first["busy"], first)
+            self.assertEqual((len(rec), rec[0].get("resumed")), (1, True), first)
+            code, st = self.app.json("GET", "/m/settings/api/task?id=" + tid)
+            self.assertEqual((code, st["state"]), (200, "running"), st)
+            code, out = self.app.json("GET", "/settings/api/tasks/state?kinds=backup-load")
+            self.assertEqual([t["say"] for t in out["tasks"]], ["Resumed after Parseh restarted"], out)
+        until(lambda: self.record(tid).get("state") == "done", what="the load done")
+        self.assertEqual(sorted(self.restored()), sorted(self.PARTS), "each part put back once, every part")
+        self.assertEqual(self.record(tid)["loaded"], self.PARTS)
+        self.assertFalse(os.path.exists(kept), "the kept zip goes when the load ends")
+
+    def test_the_file_gone_it_says_which_parts_and_loads_only_the_others(self):
+        tid = self.look_and_load()
+        kept = self.record(tid)["resume"]["path"]
+        until(lambda: len(self.record(tid).get("loaded") or []) >= 2, what="two parts loaded")
+        self.app.kill()
+        os.unlink(kept)
+        self.app.start()
+        until(lambda: self.record(tid).get("state") == "stopped", what="stopped")
+        code, out = self.app.json("GET", "/settings/api/tasks/state?kinds=backup-load")
+        row = out["tasks"][0]
+        self.assertEqual(row["say"], "Loaded the books and the videos; the studio's documents and the exercise "
+                                     "decks were not loaded: the backup file is not here any more.")
+        self.assertEqual([(o["do"], o["label"]) for o in row["offers"]],
+                         [("choose", "Choose the backup again"), ("cancel", "Cancel")])
+        self.assertEqual(self.app.json("GET", "/__work/pending")[1]["pending"], 0)
+        # Choose the backup again: the same file, and only the two missing parts are put back
+        self.assertEqual(self.look_and_load(again=tid), tid)
+        until(lambda: self.record(tid).get("state") == "done", what="the load done")
+        self.assertEqual(sorted(self.restored()), sorted(self.PARTS), "the first two were not loaded twice")
+        code, out = self.app.json("GET", "/settings/api/tasks/state?kinds=backup-load")
+        self.assertEqual(out["tasks"], [])
+
+
 class TheNetworkReport(unittest.TestCase):
     def test_the_shells_report_and_the_setting(self):
         app = Restartable()

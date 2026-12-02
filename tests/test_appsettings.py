@@ -179,9 +179,15 @@ class BackupIn(unittest.TestCase):
         self.d = tempfile.mkdtemp(prefix="appsettings-", dir=str(TMP))
         self.old_root = scratch.ROOT
         scratch.ROOT = self.d
+        # a0.7.5: a load is a task on disk (lib/tasks.py), and its zip kept beside the records: in the tree
+        import tasks
+        self.old_tasks = tasks.STORE
+        tasks.STORE = os.path.join(self.d, "tasks")
 
     def tearDown(self):
         import shutil
+        import tasks
+        tasks.STORE = self.old_tasks
         scratch.ROOT = self.old_root
         shutil.rmtree(self.d, ignore_errors=True)
 
