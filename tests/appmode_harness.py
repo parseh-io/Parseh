@@ -90,6 +90,14 @@ def serve_tree(tmp, port):
         os.environ.setdefault("APPTEST_FAKE_READING_DIR", str(tmp / "fake-reading"))
         import lookuppage
         lookuppage.MODULES["dict"] = "fake_reading"
+        if os.environ.get("APPTEST_FAKE_QUEUE"):
+            # "get everything" fetches these steps ("dict:de,corpus:de-en"), each one file from the test's server
+            steps = [tuple(s.split(":", 1)) for s in os.environ["APPTEST_FAKE_QUEUE"].split(",")]
+            for kind, _key in steps:
+                lookuppage.MODULES[kind] = "fake_reading"
+            import fake_reading
+            serve.queue_steps = lambda code, gloss: [s for s in steps
+                                                     if not os.path.exists(fake_reading.dest(*s[1].split("-")))]
     slow_restore = os.environ.get("APPTEST_SLOW_RESTORE")
     if slow_restore:
         # a0.7.5 P4: each shelf of a backup of everything is "put back" by a stand-in that takes that many seconds

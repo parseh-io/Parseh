@@ -469,7 +469,7 @@ def page(state=None, jobs=None, queues=None):
                settingspage.NAME, settingspage.NAME, GUIDE + "#how-the-reading-help-works"))
     script = ('<script id="rh-state" type="application/json">%s</script>\n<script>%s</script>\n'
               '<script src="/lib/tasklist.js"></script>\n'
-              '<script>ParsehTasks.mount(document.getElementById("rh-left"), ["reading"]);</script>'
+              '<script>ParsehTasks.mount(document.getElementById("rh-left"), ["reading", "reading-queue"]);</script>'
               % (json.dumps(v, ensure_ascii=False).replace("</", "<\\/"), SCRIPT))
     return settingspage.frame(
         "Reading help &mdash; %s settings" % settingspage.NAME,

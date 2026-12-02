@@ -12,11 +12,12 @@ DIR = os.environ.get("APPTEST_FAKE_READING_DIR") or ""
 SIZE = int(os.environ.get("APPTEST_FAKE_READING_SIZE") or 0)
 
 
-def dest(code):
-    return os.path.join(DIR, code + ".bin")
+def dest(*args):
+    return os.path.join(DIR, "-".join(args) + ".bin")
 
 
-def plan(code, probe=True, **kw):
+def plan(*args, probe=True, **kw):
+    code = "-".join(args)
     have = 0
     if os.path.exists(dest(code)):
         have = SIZE
@@ -28,7 +29,8 @@ def plan(code, probe=True, **kw):
     return download.plan(download=SIZE, kept=SIZE, have=have)
 
 
-def build(code, say=None, progress=None, cancel=None, **kw):
+def build(*args, say=None, progress=None, cancel=None, **kw):
+    code = "-".join(args)
     if os.path.exists(dest(code)):
         return dest(code)
     return download.fetch(URL + "/" + code + ".bin", dest(code), say=say, progress=progress, cancel=cancel,

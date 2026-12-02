@@ -150,6 +150,67 @@ class ReadingHelpDownload(unittest.TestCase):
                 self.assertEqual(hashlib.sha256(self.dest.read_bytes()).digest(), hashlib.sha256(self.data).digest())
 
 
+class GetEverything(unittest.TestCase):
+    """Get everything for a language: a queue of steps, one task; killed in its first step and in its second, it goes
+    on as a whole -- the step that ran from its .part, then the rest of the queue."""
+
+    SIZE = 4 * MB
+
+    def setUp(self):
+        self.data = {"de.bin": os.urandom(self.SIZE), "de-en.bin": os.urandom(self.SIZE)}
+        self.files = FileServer(self.data, rate=2 * MB)
+        self.addCleanup(self.files.close)
+        self.app = Restartable({"APPTEST_FAKE_READING": self.files.url, "APPTEST_FAKE_READING_SIZE": str(self.SIZE),
+                                "APPTEST_FAKE_QUEUE": "dict:de,corpus:de-en"})
+        self.addCleanup(self.app.stop)
+        self.dir = self.app.tmp / "fake-reading"
+
+    def part(self, name):
+        try:
+            return os.path.getsize(str(self.dir / name) + ".part")
+        except OSError:
+            return 0
+
+    def queue_record(self):
+        for p in (self.app.tmp / "config" / "tasks").glob("*.json"):
+            rec = json.loads(p.read_text())
+            if (rec.get("resume") or {}).get("kind") == "reading-queue":
+                return rec
+        return {}
+
+    def test_killed_in_two_steps_the_whole_queue_goes_on(self):
+        code, out = self.app.json("POST", "/lookup/api/getall", {"code": "de", "gloss": "en"})
+        self.assertEqual((code, out.get("ok")), (200, True), out)
+        until(lambda: [s[:2] for s in self.queue_record().get("queue") or []] == [["dict", "de"], ["corpus", "de-en"]],
+              what="the queue's record: the step running, then the one waiting")
+        kept = {}
+        for name in ("de.bin", "de-en.bin"):
+            until(lambda name=name: self.part(name) >= self.SIZE // 2, what="half of " + name)
+            self.app.kill()
+            kept[name] = self.part(name)
+            self.assertEqual(self.queue_record()["state"], "running")
+            self.app.start()
+            first = self.app.work()
+            rec = [w for w in first["work"] if w.get("id") == self.queue_record()["id"]]
+            self.assertTrue(first["busy"], first)
+            self.assertEqual((len(rec), rec[0].get("resumed")), (1, True), first)
+            self.assertEqual(len([w for w in first["work"] if "everything" in (w.get("title") or "").lower()]), 1,
+                             first)
+        until(lambda: (self.dir / "de-en.bin").exists(), limit=90, what="the queue's last step whole")
+        for name, data in self.data.items():
+            self.assertEqual(hashlib.sha256((self.dir / name).read_bytes()).digest(), hashlib.sha256(data).digest(),
+                             name + " whole")
+        asks = {}
+        for n, s in self.files.asks:
+            asks.setdefault(n, []).append(s)
+        self.assertEqual(len(asks["de.bin"]), 2, asks)
+        self.assertEqual(len(asks["de-en.bin"]), 2, asks)
+        for name in self.data:
+            self.assertLessEqual(abs(asks[name][1] - kept[name]), SLACK, (asks, kept))
+        self.assertLessEqual(self.files.sent, 2 * self.SIZE + 2 * SLACK, "nothing fetched twice")
+        until(lambda: self.queue_record().get("state") == "done", what="the queue's task over")
+
+
 def everything_zip(parts=("books", "videos", "studio", "decks")):
     """A backup of everything with these shelves in it (each one a small zip the stand-in restore never opens)."""
     import io
