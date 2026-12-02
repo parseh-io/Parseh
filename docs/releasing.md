@@ -278,6 +278,15 @@ Run every suite on the tree you mean to release, **one at a time** — two at
 once in one checkout break each other — and compare with the baseline.
 `TMPDIR` must be set as [Before you start](#before-you-start) says.
 
+**Once, not twice.** A version built on a branch of its own is run there,
+all of it as this step says, before the branch comes to `main`. If `main`
+then holds exactly the commit that was run, that run *is* this step: keep
+its results and go on to 2. If commits came after it, run again only the
+suites those commits touch, and say in the hand-over which suites were not
+run again (a narrow fix found in a rehearsal is the same: its own suites,
+a new rehearsal's name, and on to 5). Only a run that was itself whole and green counts: one with a
+red mended afterwards begins again here, as 4 says.
+
 1. The unit tests, then the library page they rewrite put back:
 
    ```bash
