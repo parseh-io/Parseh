@@ -232,6 +232,37 @@ for (const [name, at, field, shelf] of [['a video\'s link', '/m/videos/add/', '#
   await fresh();
 }
 
+/* ---------------- F. a back handler that throws has not taken back (a0.7.5) */
+console.log('F. a back handler that throws');
+const consoleErrors = [];
+const onConsole = m => { if (m.type() === 'error') consoleErrors.push(m.text()); };
+p.on('console', onConsole);
+await open('/m/books/');
+const f1 = await p.evaluate(() => {
+  window.__good = 0; window.__errs = [];
+  window.addEventListener('error', e => window.__errs.push(String(e.error && e.error.message || e.message)));
+  const before = window.ParsehPage.backs();
+  window.ParsehPage.pushBack(() => { window.__good++; return true; });
+  window.ParsehPage.pushBack(() => { throw new Error('broken back handler'); });
+  const answer = window.ParsehPage.onBack();
+  return {answer, good: window.__good, errs: window.__errs.slice(), left: window.ParsehPage.backs() - before};
+});
+await sleep(300);
+check('a throwing handler above a good one: back reaches the good one, the page stays',
+      f1.answer === true && f1.good === 1 && path() === '/m/books/', JSON.stringify(f1));
+check('... the throwing one is left in place, the good one taken off (one step)', f1.left === 1, JSON.stringify(f1));
+check('... the error is reported as uncaught (the window\'s error event)', f1.errs.some(t => /broken back handler/.test(t)),
+      JSON.stringify(f1.errs));
+check('... and said in the console', consoleErrors.some(t => /back handler threw/.test(t)), JSON.stringify(consoleErrors));
+await open('/m/books/add/');
+const f2 = await timed(() => p.evaluate(() => {
+  window.ParsehPage.pushBack(() => { throw new Error('the only handler, broken'); });
+  return window.ParsehPage.onBack();
+}), '/m/books/');
+check('a throwing ONLY handler: back goes up to the parent (/m/books/)', f2.answer === true && f2.moved && norm(f2.to) === '/m/books/',
+      JSON.stringify(f2));
+p.off('console', onConsole);
+
 /* ---------------- the suite's own check: the old back fails D */
 console.log('the suite\'s own check: the old back');
 await p.route('**/lib/addflow.js', async route => {

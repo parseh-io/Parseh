@@ -466,9 +466,13 @@ def install(token, choice="", scheduling=True):
     # a0.7.3's fault, mended in a0.7.4: the add page opened again while its file was still being added asked
     # again, and each ask unpacked it once more.  One file is added once: an ask for a file whose work is still
     # running is answered with that work.
-    going = [t["id"] for t in tasks.each() if t.get("_token") == token and t.get("state") == "running"]
+    # a0.7.5 (point 6): nor is one whose work has FINISHED -- its file is gone with it, and the page opened again with
+    # an older draft asked once more and was refused ("that file is not here any more"); it is answered with that
+    # finished work, "finished": true, and the page shows the add as over
+    going = [t for t in tasks.each() if t.get("_token") == token and t.get("state") in ("running", "done")]
     if token and going:
-        return {"task": going[0]}
+        t = sorted(going, key=lambda t: t.get("state") != "running")[0]
+        return {"task": t["id"], "finished": True} if t["state"] == "done" else {"task": t["id"]}
     d = look(token)
     if not d.get("ok"):
         raise ValueError(d.get("error") or "that file cannot be added")

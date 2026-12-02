@@ -294,6 +294,24 @@ Checked by: a walk of every visible `a[href], button, input, select, textarea, [
 by its own padding and any `::before` hit area), skipping links whose parent is running text; the count must be 0.
 A second check fires `pointerover` on every element and fails if a new control becomes visible.
 
+#### A tap while a sheet slides in (a0.7.5)
+
+The Android session lost a tap on an exercise tile while the deck editor's add sheet slid in (tablet, 1 run of 2).
+Measured with REAL touches (`tests/app_sheet_tap.mjs`: CDP `Input.dispatchTouchEvent`, touch emulation on, 50 taps
+0–250 ms after **+ Add**, the slide forced to run), a0.7.4's kit lost them: a finger at the place where the
+vocabulary tile comes to rest opened its form 47/50 times on the tablet (3 fell on the scrim, which closed the sheet)
+and 36/50 on the phone (3 opened another tile's form, 3 closed the sheet, 8 fell on a heading or the sheet's head and
+did nothing); a finger on the tile where it was drawn at that moment did worse (28/50, 17/50: the browser acts on
+what is under the finger when it comes **up**, and the tile had moved on). Scripted input lost nothing:
+`element.click()` and Playwright's `tap()` (which waits for the tile to stand still) were 50/50 on both. So real
+fingers were affected, and the fix is the kit's, for every sheet (`Devkit.sheet`): **a finger that comes down while
+a sheet slides in ends the slide at once** (`.dk-snap`: no transition), so before it comes up the sheet is where it
+rests, and the tap is hit-tested and acted on by the browser as any tap, against the sheet in its place. After: the
+finger at the resting place 50/50 on both; click and `tap()` 50/50; a finger that chased the moving tile lands on
+what rests under it (no finger follows a 200 ms slide, so that way is counted, not judged). A side finding: the slide
+runs only when the browser computed the sheet's first place before the kit's next frame; otherwise the sheet is
+simply there (the measurement forces the slide to run).
+
 ### 3.2 The keyboard on the screen
 
 * When a field gets the focus, **the field and the bar above the keyboard stay in view**; nothing else is promised.
@@ -404,6 +422,15 @@ their ← is the way home. With the app mode off nothing is drawn.
 
 Checked by: open a sheet inside a step of a flow; `dev.back()` three times: the sheet closes, the step goes back,
 the page goes back; with an unsaved change and no draft, the page asks first.
+
+#### A back handler that throws (a0.7.5)
+
+A handler in the back registry (`ParsehPage.pushBack`) that throws has **not** taken back: `onBack()` says the error
+in the console and through the browser's own report of an uncaught error (`window.reportError`: the page's `error`
+event and the WebView's console; the pages have no error report of their own), leaves the handler where it is, and asks the next one, then
+the page's own `ParsehPage.onBack`, then `up()`. Until a0.7.4 a throw counted as taken, and a broken handler ate
+Android's back key. Checked by `tests/app_back_home.mjs` (F): a throwing handler above a good one, and a throwing
+only handler, which goes up to the parent.
 
 ### 3.7 The edges
 
@@ -1243,6 +1270,22 @@ screens):
   device the file is large and the person should see what it is before anything changes;
 * the add work (`/youtube/api/add`, a bundle install, a reader made in process by 1C) registered in
   `/__activity` with a stage, so `Devkit.progress` has something to read.
+
+#### An add that is over, opened again (a0.7.5)
+
+The owner, 2026-12-02: a finished import's add page, opened again, is **a fresh, empty add page at step 1**, with one
+line at its top for a day: "Added: *Title* — **Open**" (Open goes to what was added; the title in a `<bdi>`, any
+script); back goes up to the shelf. A Ready step calls `AddFlow.finished(F, {title, href})`: the flow's draft is
+marked `finished` and the note is kept as the draft `added:<kind>` (`{title, href, at}`); a draft marked finished is
+never brought back (nor shown as a half-way card on the shelf), and a page that sees an add end without having seen
+it run (opened after it ended) becomes a fresh page. Under it, the fault mended: `Devkit.progress` let go of the
+task's id (`addtask:<kind>`) the moment the task ended, while the page's own draft took its result 600 ms later; a
+page opened in between, or one restored from an older draft, found no task and posted `/__add/install` again for a
+file already gone, and landed on "What it is" with "that file is not here any more". Now the id is let go only once
+onEnd's draft is written, a page follows the task its draft names (`F.data.task`, `pr.resume()`) before it ever asks
+again, and `/__add/install` asked for a file whose work has finished answers that work (`finished: true`) instead of
+a refusal. Checked by `tests/app_add.mjs` ("an add that is over"): opened again 0, 300, 600 and 900 ms after the end
+and from an older draft, a day later (the page's clock moved), and back.
 
 ### A book
 
