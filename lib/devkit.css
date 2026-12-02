@@ -181,6 +181,8 @@ html[data-hwkb] .dk-kbhint{display:inline}
 .dk-scrim{position:fixed;inset:0;z-index:1000;background:rgba(20,10,14,.38);opacity:0;transition:opacity .18s}
 .dk-scrim.dk-in{opacity:1}
 .dk-scrim.dk-out,.dk-sheet:where([data-dkit]).dk-out{pointer-events:none!important}
+/* a finger down while it slides in ends the slide at once (Devkit.sheet: the tap lands on the sheet in its place) */
+.dk-scrim.dk-snap,.dk-sheet:where([data-dkit]).dk-snap{transition:none!important}
 html[data-form=wide] .dk-scrim.dk-for-sheet{display:none}
 .dk-sheet:where([data-dkit]){position:fixed;z-index:1001;box-sizing:border-box;display:flex;flex-direction:column;
   background:var(--dk-bg);color:var(--dk-ink);box-shadow:0 8px 32px rgba(0,0,0,.28);
