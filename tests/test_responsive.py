@@ -72,9 +72,11 @@ class ImportBudget(unittest.TestCase):
 
     def test_the_decks_folder_sync_names_before_they_load_is_theirs(self):
         # serve.main() names the exercises' folder to sync without loading the decks (decks.DIR's default)
+        # (and the studio's library without loading the store: store.LIB's default)
         code = ("import sys, os; sys.path.insert(0, %r); import serve, lazymod; "
-                "assert lazymod.pending(sys.modules['decks']); a = os.path.join(serve.HERE, 'exercises'); "
-                "print(a == str(sys.modules['decks'].DIR))" % str(ROOT))
+                "assert lazymod.pending(sys.modules['decks']) and lazymod.pending(serve.store); "
+                "a = os.path.join(serve.HERE, 'exercises'); b = os.path.join(serve.STUDIO, 'library'); "
+                "print(a == str(sys.modules['decks'].DIR) and b == str(serve.store.LIB))" % str(ROOT))
         out = subprocess.run([sys.executable, "-c", code], cwd=str(ROOT), capture_output=True, text=True, timeout=120)
         self.assertEqual(out.stdout.strip(), "True", out.stderr[-2000:])
 

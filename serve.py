@@ -9851,6 +9851,7 @@ def _sweep_scratch():
 # first page?)  Another lane's start steps join this list (or their own thread started from _after_bind).
 AFTER_BIND = [
     ("Clearing what an earlier start left half done", _sweep_scratch, False),
+    ("Clearing what an earlier transcription left", lambda: sttjobs.startup(), False),
     ("Getting the studio ready", lambda: studio_started(), True),
 ]
 START_STEPS = []            # (label, seconds, thread): what each step took, for docs/responsive.md's measurements
@@ -9965,7 +9966,9 @@ def main():
     try:
         import synclog
         sync_shelves = {"books": booklib.BOOKS_DIR, "videos": ytpages.VIDEOS, "anki": ANKI,
-                        "library": str(store.LIB), "clips": clips.DIR}
+                        # store.LIB as it is, or -- the studio's library not loaded yet (a0.7.5 P2) -- its default
+                        "library": os.path.join(STUDIO, "library") if lazymod.pending(store) else str(store.LIB),
+                        "clips": clips.DIR}
         if "decks" in sys.modules:
             # (decks.DIR as it is; while decks waits to be loaded (a0.7.5 P2) it is still its default, the folder
             # beside this file -- read without loading the decks and the renderer they bring before the bind)
@@ -10023,9 +10026,8 @@ def main():
     threading.Thread(target=shelf_housekeeping, args=(app, _check_books), daemon=True).start()
     # WHAT A SERVER THAT WAS KILLED LEFT: the temporary audio and the program
     # half installed in stt/ (getstt.sweep, which sttjobs.startup calls first),
-    # and the held waveforms nobody adopted -- cleared off the way in, here,
-    # never at import
-    threading.Thread(target=sttjobs.startup, daemon=True).start()
+    # and the held waveforms nobody adopted -- cleared off the way in, after
+    # the bind (AFTER_BIND), never at import
     # (what a killed server left staged in .tmp/ is cleared after the bind: _after_bind)
 
     def _stop_drawings(*_a):
