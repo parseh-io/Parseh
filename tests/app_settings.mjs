@@ -392,8 +392,21 @@ async function pairDraft() {
   await dev.turn('phone');
   const open = async () => {
     await openSection('devices');
-    const before = await dev.page.evaluate(() => { const b = document.querySelector('[data-type]').getBoundingClientRect();
+    // the section's cards above the pairing card (the computers, Syncing in the background) are drawn when the
+    // overview comes back, which after the server was killed and started again can take longer than openSection's
+    // pause: the tap waits until the button has stopped moving (seen once, a0.7.5 P4: it met the radio that took
+    // its place)
+    const at = () => dev.page.evaluate(() => { const b = document.querySelector('[data-type]').getBoundingClientRect();
       return {y: Math.round(b.top), h: Math.round(b.height)}; });
+    // paired by now: the overview has come back once "Syncing in the background" is drawn
+    await dev.page.waitForSelector('[data-bg] [data-background]', {timeout: 20000}).catch(() => {});
+    let before = await at();
+    for (let i = 0; i < 40; i++) {
+      await sleep(250);
+      const now = await at();
+      if (now.y === before.y) break;
+      before = now;
+    }
     await tap(dev.page, '[data-type]');
     try { await dev.page.waitForSelector(sheetSel + ' [data-code]', {timeout: 5000}); }
     catch (e) {
