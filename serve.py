@@ -10370,34 +10370,46 @@ def main():
     # (what a killed server left staged in .tmp/ is cleared after the bind: _after_bind)
 
     def _stop_drawings(*_a):
-        latexdraw.stop_all()
-        latexbatch.shutdown()          # the helper that makes many documents' drawings, and its TeX
+        # ONLY WHAT WAS EVER LOADED IS STOPPED (a0.7.5 P2): a module still waiting to be loaded (lib/lazymod.py) has
+        # started nothing, and loading it here would hold the exit -- half a second of imports, .pyc written into
+        # the install after the server was told to stop (tests/making.mjs saw them land after its kill)
+        def running(mod):
+            if isinstance(mod, str):
+                mod = sys.modules.get(mod)
+            return mod is not None and not lazymod.pending(mod)
+        if running(latexdraw):
+            latexdraw.stop_all()
+        if running(latexbatch):
+            latexbatch.shutdown()      # the helper that makes many documents' drawings, and its TeX
         try:
-            import texpackages
-            texpackages.stop()
+            if running("texpackages"):
+                sys.modules["texpackages"].stop()
         except Exception:                                     # noqa: BLE001
             pass
         # a pip that is installing the speech program, a transcription, a
         # look at the graphics card: none of them may outlive the server
         try:
-            getstt.stop_all()
+            if running(getstt):
+                getstt.stop_all()
         except Exception:                                     # noqa: BLE001
             pass
         # the analyzers' program, and anything being fetched for it, goes with the server (only if it was ever asked for)
         try:
-            if "getanalysis" in sys.modules:
+            if running("getanalysis"):
                 sys.modules["getanalysis"].stop_all()
         except Exception:                                     # noqa: BLE001
             pass
         # a download of the pictograms is stopped between two pictures, and carries on next time
         try:
-            getarasaac.stop_all()
+            if running(getarasaac):
+                getarasaac.stop_all()
         except Exception:                                     # noqa: BLE001
             pass
         # the working copies of files opened from the computer that hold nothing unsaved (a0.5.2);
-        # one that does stays, and the next start offers it back
+        # one that does stays, and the next start offers it back (none were opened if the studio never loaded)
         try:
-            studio.openfile.shutdown()
+            if not lazymod.pending(studio):
+                studio.openfile.shutdown()
         except Exception:                                     # noqa: BLE001
             pass
     import atexit
