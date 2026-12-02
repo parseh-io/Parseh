@@ -9936,7 +9936,8 @@ def main():
                 print("!! %s declares a narration at %s, which is missing -- the reader's "
                       "narration panel says so" % (b.slug, os.path.relpath(b.audio, ROOT)))
 
-    # the studio's own start-up (studio_started) is after the bind, in _after_bind, or at its first page    # A LANGUAGE ADDED ON THIS MACHINE BELONGS IN config/languages.json, which
+    # the studio's own start-up (studio_started) is after the bind, in _after_bind, or at its first page
+    # A LANGUAGE ADDED ON THIS MACHINE BELONGS IN config/languages.json, which
     # no update touches, and not in lib/languages.json, which every update
     # replaces: a row an older lib/newlang.py (or a hand) put there is moved
     # across, once -- the next start finds nothing to move.  Then a word for

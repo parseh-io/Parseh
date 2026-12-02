@@ -1059,16 +1059,22 @@ class Keeping(Tree):
         self.assertTrue((self.stt / "tmp").is_dir(), "the folder itself stays (a job may be about to use it)")
 
     def test_the_sweep_is_not_run_by_importing_serve(self):
-        # serve.main() starts sttjobs.startup on a thread, and that is what
-        # calls getstt.sweep (then the held waveforms'): one start-up call, in
-        # main(), never at import
+        # serve.main() starts sttjobs.startup on a thread -- since a0.7.5 (P2) one of the start's steps after
+        # the bind, serve.AFTER_BIND, run by _after_bind() from main() -- and that is what calls getstt.sweep
+        # (then the held waveforms'): one start-up call, made from main(), never at import (a lambda in the list)
         src = (ROOT / "serve.py").read_text(encoding="utf-8")
         tree = ast.parse(src)
         calls = [n for n in ast.walk(tree) if isinstance(n, ast.Attribute) and n.attr == "startup"
                  and isinstance(n.value, ast.Name) and n.value.id == "sttjobs"]
         self.assertEqual(len(calls), 1)
+        after = next(n for n in tree.body if isinstance(n, ast.Assign)
+                     and any(isinstance(t, ast.Name) and t.id == "AFTER_BIND" for t in n.targets))
+        lambdas = [n for n in ast.walk(after) if isinstance(n, ast.Lambda)]
+        self.assertTrue(any(calls[0] in list(ast.walk(f)) for f in lambdas), "a step after the bind, not at import")
         main = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "main")
-        self.assertIn(calls[0], list(ast.walk(main)), "in main(), never at import")
+        self.assertIn("_after_bind", {n.func.id for n in ast.walk(main)
+                                      if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)},
+                      "main() runs the steps after the bind")
         jobs = ast.parse((ROOT / "lib" / "sttjobs.py").read_text(encoding="utf-8"))
         startup = next(n for n in jobs.body if isinstance(n, ast.FunctionDef) and n.name == "startup")
         self.assertIn("sweep", {n.value for n in ast.walk(startup)
