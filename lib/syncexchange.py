@@ -503,8 +503,15 @@ def _row_out(r):
 
 
 def op_have(partner, payload, body):
-    """What this install has: every row of its change log (tombstones too)."""
-    recover()
+    """What this install has: every row of its change log (tombstones too).  While the start's recovery
+    finishes a write a crash cut off, the answer waits for it, at most RECOVERY_WAIT s, then says busy: the
+    caller asks again (Pull.run), its session waiting meanwhile."""
+    seen = _Heard(partner, payload, "sending")
+    seen.update(phase="asking")
+    if not wait_recovered(RECOVERY_WAIT):
+        return _BUSY, None
+    recover(seen)
+    seen.update(phase="asking")
     synclog.flush()
     synclog.scan()
     rows = synclog.rows()
@@ -664,7 +671,7 @@ def _heavy_sizes(u, files):
 
 
 def op_unit(partner, payload, body):
-    workstate.remote_chunk(partner, "sending", payload.get("item"), 0, 0)
+    _heard(partner, payload, "sending", "sending", item=payload.get("item"), have=0, size=0)
     return describe(str(payload.get("unit") or "")), None
 
 
@@ -727,20 +734,42 @@ def op_blob(partner, payload, body):
         size = os.fstat(fh.fileno()).st_size
         fh.seek(offset)
         data = fh.read(length)
-    workstate.remote_chunk(partner, "sending", payload.get("item"), offset + len(data), size)
+    _heard(partner, payload, "sending", "sending", item=payload.get("item"), have=offset + len(data), size=size)
     return {"ok": True, "size": size, "chunk": hashlib.sha256(data).hexdigest()}, data
 
 
 def op_nudge(partner, payload, body):
     """The partner has just pulled from here: pull from it in turn (never
-    from a partner that only calls: it sends in its own call instead)."""
+    from a partner that only calls: it sends in its own call instead).  A
+    nudge that names the partner's session (a0.7.5) makes this pull part of
+    it: the same record on both sides, and no nudge back (the partner has
+    just pulled from here; nudging it again would start the two pulling
+    from each other for ever)."""
     if calls_only(partner):
         return {"ok": True, "queued": False, "calls_only": True}, None
+    sid = _sid_of(payload)
+    mine = _session_of(partner, sid) if sid else None
+    if mine is not None and mine.pulled:
+        # this side has pulled in this very session already (the partner's pull back came first: a session a
+        # restart opened again on the partner): nothing more to do in it
+        return {"ok": True, "queued": False, "complete": True}, None
     if _SCHED["thread"] is not None and _SCHED["thread"].is_alive():
-        request(partner, "nudge")
+        request(partner, "nudge", session=sid)
         return {"ok": True, "queued": True}, None
-    got = sync_from(partner)
+    got = sync_from(partner, sid=sid)
     return {"ok": True, "queued": False, "complete": got.get("complete")}, None
+
+
+ALIVE_PHASES = ("starting", "recovering", "scanning", "applying", "building")   # what a keep-alive may say
+
+
+def op_alive(partner, payload, body):
+    """The partner's session goes on in a step that calls nothing here (it writes what it received, it builds):
+    its record here does not lapse.  Nothing is made by it.  An older install does not know this op; the
+    caller ignores its refusal."""
+    phase = payload.get("phase")
+    _heard(partner, payload, phase if phase in ALIVE_PHASES else None, None, keep=True)
+    return {"ok": True}, None
 
 
 # ------------------------------------------------------------------ the send direction: the receiving side
@@ -777,7 +806,12 @@ def op_offer(partner, payload, body):
     descriptions and files it then needs."""
     theirs = _rows_in(payload)
     only = payload.get("only") or None
-    recover()
+    seen = _Heard(partner, payload, "receiving")
+    seen.update(phase="asking")
+    if not wait_recovered(RECOVERY_WAIT):
+        return _BUSY, None
+    recover(seen)
+    seen.update(phase="asking")
     synclog.flush()
     synclog.scan()
     mine = {r["unit"]: r for r in synclog.rows()}
@@ -800,6 +834,7 @@ def op_need(partner, payload, body):
     the files this computer has nowhere (have = the bytes of it already here,
     from a send cut off earlier)."""
     infos = payload.get("infos") if isinstance(payload.get("infos"), dict) else {}
+    _heard(partner, payload, "asking", "receiving")
     d = _uploads(partner)
     seen, out = set(), []
     for info in infos.values():
@@ -867,7 +902,7 @@ def op_put(partner, payload, body):
             fh.flush()
             os.fsync(fh.fileno())
         have += len(data)
-        workstate.remote_chunk(partner, "receiving", payload.get("item"), have, size)
+        _heard(partner, payload, "receiving", "receiving", item=payload.get("item"), have=have, size=size)
         if have < size:
             return {"ok": True, "have": have, "done": False}, None
         if syncunits.sha256_file(part) != sha:
@@ -904,24 +939,44 @@ class _Upload:
 
 def op_apply(partner, payload, body):
     """The units sent: written here by a Pull whose transport is the upload
-    -> {"ok", "summary"} (a pull's summary)."""
-    workstate.remote_end(partner, "receiving")
+    -> {"ok", "summary"} (a pull's summary).  The apply is this computer's own
+    work, under the caller's session id when it names one: the partner's
+    record of that session here becomes this one, the same id."""
+    sid = _sid_of(payload)
+    if sid is None:
+        workstate.remote_end(partner, "receiving")
     infos = payload.get("infos") if isinstance(payload.get("infos"), dict) else {}
-    out = sync_upload(partner, _rows_in(payload), infos, only=payload.get("only") or None)
+    out = sync_upload(partner, _rows_in(payload), infos, only=payload.get("only") or None, sid=sid)
     return {"ok": True, "summary": out}, None
 
 
 def op_end(partner, payload, body):
-    """The caller finished reading our shelf. A caller lost mid-transfer expires on its own."""
+    """The caller finished reading our shelf. A caller lost mid-transfer expires on its own.  With a session
+    (a0.7.5): `last` ends the caller's session here (this side's own one too, when the caller's pull was part
+    of it); without `last` its record waits for the caller's next step (a device's send after its pull)."""
     received = payload.get("received")
     if isinstance(received, int) and received >= 0:
         workstate.result(partner, "%d sent" % received)
-    workstate.remote_end(partner, "sending")
+    sid = _sid_of(payload)
+    if sid is None:
+        workstate.remote_end(partner, "sending")
+    elif payload.get("last") is True:
+        s = _session_of(partner, sid)
+        if s is not None:
+            with _LOCK:
+                running = bool(s.steps)
+                s.end_asked = True                 # a step of its own still finishing ends it when it ends
+            if not running:
+                _settle(s)                         # it ends, unless asked again meanwhile (then: its next step)
+        workstate.remote_end(partner, None, session=sid)
+    else:
+        _heard(partner, payload, _waiting(partner), None, have=0, size=0)
     return {"ok": True}, None
 
 
 OPS = {"sync.end": op_end, "sync.have": op_have, "sync.unit": op_unit, "sync.blob": op_blob, "sync.nudge": op_nudge,
-       "sync.offer": op_offer, "sync.need": op_need, "sync.put": op_put, "sync.apply": op_apply}
+       "sync.offer": op_offer, "sync.need": op_need, "sync.put": op_put, "sync.apply": op_apply,
+       "sync.alive": op_alive}
 
 
 def register():
@@ -977,12 +1032,22 @@ def _call(partner, op, payload, timeout=None, body=None):
     import syncpeer
     if calls_only(partner):
         raise Failed("%s only calls: it syncs when it calls this computer" % _name(partner), transport=True)
+    s = getattr(_CUR, "s", None)
+    if s is not None and s.partner != partner:
+        s = None
+    if s is not None:
+        if "session" not in payload:
+            payload = dict(payload, session=s.sid)     # a0.7.5: the partner shows this session by its id
+        s.last_call = time.monotonic()
     try:
         got, body = syncpeer.call(partner, op, payload, body=body, timeout=timeout or TIMEOUT)
     except (syncpeer.Unreachable, syncpeer.Refused) as e:
         raise Failed("%s: %s" % (type(e).__name__, e), transport=True) from e
     if not isinstance(got, dict):
         raise Failed("an answer that is not an object")
+    if s is not None:
+        s.called = True
+        s.last_call = time.monotonic()
     return got, body
 
 
@@ -1135,6 +1200,9 @@ class Pull:
         # and the write below first checks that nothing here changed): a unit moved here by renaming (a video
         # whose language changed) takes only the files that differ, never a second copy of its film
         staged = self.stage({k: v for k, v in files.items() if k not in absent and not _in_place(u, k, v)})
+        was = self.work.fields.get("phase") if self.work else None
+        if self.work:
+            self.work.update(phase="applying")     # a0.7.5: the write itself, which calls nothing
         try:
             with _writing_unit(uid):
                 snap = syncunits.snapshot(u, synclog.filehash)
@@ -1158,6 +1226,9 @@ class Pull:
             return "waiting"
         except _Moved:
             return "moved"
+        finally:
+            if self.work and was:
+                self.work.update(phase=was)
         synclog.touch(u.where)
         for cb in list(ON_TAKEN):
             try:
@@ -1168,13 +1239,25 @@ class Pull:
 
     # -- the whole exchange
     def run(self, only=None):
-        recover()
+        recover(self.work)
+        if self.work:
+            self.work.update(phase="scanning")
         synclog.flush()
         synclog.scan()
         if self.work:
             self.work.update(phase="asking")
         _hooks(BEFORE_PULL, self.partner)          # lane C
         got, _ = self._call("sync.have", {})
+        for _ in range(BUSY_TRIES):
+            # a0.7.5: the partner is finishing a write a crash cut off (its start's recovery): asked again
+            if got.get("ok") or not got.get("busy") or self.transport is not None:
+                break
+            if self.work:
+                self.work.update(phase=_waiting(self.partner))
+            time.sleep(BUSY_PAUSE)
+            if self.work:
+                self.work.update(phase="asking")
+            got, _ = self._call("sync.have", {})
         if not got.get("ok"):
             raise Failed(got.get("error") or "refused")
         theirs = {r["unit"]: r for r in got.get("rows") or [] if isinstance(r, dict) and r.get("unit")}
@@ -1616,18 +1699,92 @@ def _carry_moves(pull, theirs, mine, holds, only=None):
     return done
 
 
-def recover():
+def recover(work=None):
     """Finish a unit whose write a crash cut off (config/sync/applying.json,
     or one set aside in applying-waiting/ for an editor), before anything
     records the half-written state as this computer's own change.  -> the
     (first) unit finished, or None.  With no journal it returns at once: the
     lock is held through a whole film's copy, and the ops that call this
-    (sync.have, sync.offer) must not wait for it past their deadline."""
+    (sync.have, sync.offer) must not wait for it past their deadline.
+    While it finishes one, it is work in /__work (a0.7.5): `work` (the record
+    of the sync it is part of: a session, the partner's record of its call)
+    says "recovering", or a record of its own does."""
     if not _any_journal():
         return None
-    with _APPLY_LOCK:
-        done = _recover_all()
+    own = None
+    if work is not None:
+        work.update(phase="recovering")
+    else:
+        own = workstate.Work("sync", "", phase="recovering", partner_name="")
+    try:
+        with _APPLY_LOCK:
+            done = _recover_all()
+    finally:
+        if own is not None:
+            own.close()
     return done[0] if done else None
+
+
+# THE START'S RECOVERY (a0.7.5, P1): serve.py calls prepare() before it binds -- cheap: the ops registered, the
+# sessions a restart cut (and one per partner for the start's sync) open again, each saying "recovering" while a
+# journal waits -- and recover_at_start() after, in a thread of its own (serve.py AFTER_BIND).  Until it is done,
+# sync.have and sync.offer wait for it at most RECOVERY_WAIT s and then answer busy (the caller asks again a moment
+# later: Pull.run, push); a pull or a send from here waits for it on _APPLY_LOCK; the pages answer meanwhile.
+RECOVERY_WAIT = 20.0
+BUSY_PAUSE = 3.0             # seconds before a pull or a send asks again a partner that answered busy
+BUSY_TRIES = 40
+_READY = threading.Event()
+_READY.set()
+_START = {"sessions": [], "work": None}
+_BUSY = {"ok": False, "busy": True, "error": "busy: finishing a sync cut off earlier"}
+
+
+def wait_recovered(timeout=None):
+    """-> True once no recovery of the start's is pending (at once when none is)."""
+    return _READY.is_set() or _READY.wait(timeout)
+
+
+def prepare():
+    """Before the server answers: the ops registered (a partner's call is answered, or told busy, from the first
+    moment), and the start's sync asked for -- its sessions open, saying "recovering" when a write a crash cut
+    off waits to be finished.  Cheap: a look for the journal and the partners' list."""
+    with contextlib.suppress(Exception):
+        register()
+    pending = _any_journal()
+    if pending:
+        _READY.clear()
+    sessions = []
+    for p in _partners():
+        s = _open(p["id"], "start", phase="recovering" if pending else "starting", started=True)
+        if pending:
+            with _LOCK:
+                s.steps += 1                        # the recovery is a step of the start's session
+        sessions.append(s)
+    _START.update(sessions=sessions if pending else [], work=None)
+    if pending and not sessions:
+        _START["work"] = workstate.Work("sync", "", phase="recovering", partner_name="")
+    return pending
+
+
+def recover_at_start():
+    """After the bind (serve.py AFTER_BIND): finish what a crash cut off, then let the sync go on."""
+    try:
+        if not _READY.is_set():
+            with _APPLY_LOCK:
+                _recover_all()
+    except Exception as e:                            # noqa: BLE001 -- never stops Parseh
+        print("!! sync: could not finish a write cut off earlier: %s" % e, flush=True)
+    finally:
+        _READY.set()
+        for s in _START["sessions"]:
+            with _LOCK:
+                s.steps -= 1
+                if not s.steps:
+                    s.until = time.monotonic() + START_WAIT
+            s.work.update(phase="starting")
+        if _START["work"] is not None:
+            _START["work"].close()
+        _START.update(sessions=[], work=None)
 
 
 def _recover_all():
@@ -1674,6 +1831,256 @@ def _recover_journal(j):
     return None
 
 
+# ------------------------------------------------------------------ the session: one sync, one record (a0.7.5, P1)
+# A SESSION is one sync with one partner from the moment it is asked for -- a pairing, the start (the app's
+# periodic wake starts the engine), a change here, "Sync now", a nudge -- to the end of its last step: the pull,
+# the nudge and the partner's pull back, or a device's pull and its send, and the apply and the builds inside
+# them.  It is ONE record in /__work (its Work, `id` = the session's id) that never closes between steps: queued
+# it says "starting", between its own steps "waiting for the other computer" (or "device"), and "recovering",
+# "asking", "receiving", "applying", "building", "sending" as it goes.  A session's id travels in every call to the
+# partner ("session" in the payload), so the partner shows the same id (lib/workstate.py remote()); a nudge that
+# carries it makes the partner's pull back part of it (op_nudge), and that pull's calls here update this
+# session's own record ("sending") instead of making a second one.  The session ends when its last step ended:
+# at once, or -- after a nudge the partner queued -- when the partner's pull says it ended (sync.end with
+# `last`), or SESSION_WAIT s after the partner's last call.  While the session calls nothing for ALIVE_EVERY s (an
+# apply, a build, waiting for the partner's apply, a recovery), the partner is told it goes on (sync.alive, with
+# its phase), so its record does not lapse.  The id is kept on disk (config/sync/sessions.json) while the session is open: an
+# engine killed in the middle opens the same one again at its start, and the record keeps its id across it.
+START_WAIT = 60.0          # seconds a session asked for waits for its first step (no scheduler: it ends)
+SESSION_WAIT = workstate.REMOTE_LAPSE   # seconds a session waits for the partner's next call
+ALIVE_EVERY = 10.0         # seconds a session may call nothing before the partner is told it goes on (0: never)
+_SESSIONS = {}
+_CUR = threading.local()
+
+
+def _is_sid(v):
+    return isinstance(v, str) and 8 <= len(v) <= 64 and v.isalnum()
+
+
+def _sid_of(payload):
+    sid = payload.get("session") if isinstance(payload, dict) else None
+    return sid if _is_sid(sid) else None
+
+
+def _waiting(partner):
+    return "waiting for the other device" if calls_only(partner) else "waiting for the other computer"
+
+
+def _sessions_file(home):
+    return os.path.join(home, "sessions.json")
+
+
+def _saved_sessions(home):
+    try:
+        with open(_sessions_file(home), encoding="utf-8") as fh:
+            doc = json.load(fh)
+        return {k: v for k, v in doc.items() if isinstance(k, str) and _is_sid(v)}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+def _save_session(home, partner, sid):
+    with _LOCK:
+        doc = _saved_sessions(home)
+        if doc.get(partner) == sid:
+            return
+        if sid:
+            doc[partner] = sid
+        elif partner in doc:
+            del doc[partner]
+        else:
+            return
+        try:
+            os.makedirs(home, exist_ok=True)
+            storeguard.write_json(_sessions_file(home), doc)
+        except OSError as e:
+            print("!! sync: could not keep the session's id: %s" % e, flush=True)
+
+
+class Session:
+    def __init__(self, partner, sid, phase, borrowed, why=""):
+        self.home = _home()
+        self.partner = partner
+        self.borrowed = borrowed               # its id is the partner's (a nudge): no nudge back
+        self.also_end = set()                  # the partner's sessions a nudge folded into this one
+        self.called = False                    # the partner answered a call of this session
+        self.steps = 0                         # steps running now
+        self.until = time.monotonic() + START_WAIT   # while no step runs: when it ends, unheard
+        self.last_call = time.monotonic()
+        self.closed = False
+        self.wait_partner = False              # its step nudged the partner, which queued its pull back
+        self.pulled = False                    # this side has pulled in it: a nudge in it asks nothing more
+        self.end_asked = False                 # the partner said its part ended (sync.end, last)
+        self.stop = threading.Event()
+        self.work = workstate.Work("sync", partner, id=sid, phase=phase, direction="receiving",
+                                   partner_name=_name(partner), why=why or "")
+        self.sid = self.work.id
+
+
+def _session_of(partner, sid=None):
+    with _LOCK:
+        s = _SESSIONS.get((_home(), partner))
+    if s is None or s.closed or (sid is not None and s.sid != sid):
+        return None
+    return s
+
+
+def _open(partner, why="", sid=None, phase="starting", borrowed=False, started=None):
+    """The session with `partner`: the one open, or a new one (with the id a restart cut, else `sid`, else
+    new).  Only while the scheduler runs (or `started`): nothing else would ever end it."""
+    with _LOCK:
+        key = (_home(), partner)
+        s = _SESSIONS.get(key)
+        if s is not None and not s.closed:
+            if sid and sid != s.sid:
+                if not s.steps:
+                    s.borrowed = True              # the partner has just pulled: this pull is the answer
+                s.also_end.add(sid)
+            return s
+        if not (started or (_SCHED["thread"] is not None and _SCHED["thread"].is_alive())):
+            return None
+        saved = None if sid else _saved_sessions(_home()).get(partner)
+        s = Session(partner, sid or saved, phase, bool(sid) and borrowed, why)
+        if saved:
+            # a session a kill cut, open again: the partner knows it, and hears at once that it goes on
+            s.called, s.last_call = True, 0.0
+        _SESSIONS[key] = s
+        _save_session(s.home, partner, s.sid)
+    workstate.forget_remote(s.sid)              # the partner's record of it: this side's own shows now
+    threading.Thread(target=_watch, args=(s,), name="sync-session-%s" % partner[:8], daemon=True).start()
+    return s
+
+
+def _watch(s):
+    """A session's clock: it ends when no step runs past its deadline; it tells the partner it goes on."""
+    while not s.stop.wait(1.0):
+        now = time.monotonic()
+        with _LOCK:
+            lapsed = not s.steps and s.until is not None and now > s.until
+            alive = bool(ALIVE_EVERY) and s.called and now - s.last_call >= ALIVE_EVERY
+        if lapsed:
+            _close(s, tell=False)
+            return
+        if alive:
+            s.last_call = now
+            try:
+                _call(s.partner, "sync.alive", {"session": s.sid, "phase": s.work.fields.get("phase")}, timeout=10)
+            except Exception:                      # noqa: BLE001 -- an older partner, or one away: it lapses
+                pass
+
+
+@contextlib.contextmanager
+def _step(s):
+    """One step of a session in this thread: no deadline while it runs; calls to the partner carry its id."""
+    if s is None:
+        yield None
+        return
+    with _LOCK:
+        s.steps += 1
+        s.until = None
+    was = getattr(_CUR, "s", None)
+    _CUR.s = s
+    try:
+        yield s
+    finally:
+        _CUR.s = was
+        with _LOCK:
+            s.steps -= 1
+
+
+def _settle(s, wait_partner=False):
+    """After a step: the session waits for the partner (nudged), for its next step (asked again meanwhile), or
+    ends."""
+    if s is None:
+        return
+    with _LOCK:
+        if s.closed or s.steps:
+            return
+        if s.partner in _SCHED["wanted"] and _SCHED["thread"] is not None and _SCHED["thread"].is_alive():
+            s.until = time.monotonic() + START_WAIT           # asked again meanwhile: its next step, same record
+            s.end_asked = False
+            phase = "starting"
+        elif s.end_asked:
+            phase = None                           # the partner's pull back has already ended
+        elif wait_partner:
+            s.until = time.monotonic() + SESSION_WAIT
+            phase = _waiting(s.partner)
+        else:
+            phase = None
+    if phase:
+        s.work.update(phase=phase, **_FRESH)
+    else:
+        _close(s)
+
+
+def _close(s, tell=True):
+    """The session's end: the partner told (its record there ends now, not at its lapse), the record gone."""
+    with _LOCK:
+        if s.closed:
+            return
+        s.closed = True
+        if _SESSIONS.get((s.home, s.partner)) is s:
+            del _SESSIONS[(s.home, s.partner)]
+    s.stop.set()
+    if tell and s.called and not calls_only(s.partner):
+        for sid in [s.sid] + sorted(s.also_end):
+            try:
+                _call(s.partner, "sync.end", {"session": sid, "last": True}, timeout=3)
+            except Exception:                      # noqa: BLE001 -- away, or older: its record lapses there
+                break
+    s.work.close()
+    workstate.forget_remote(s.sid)
+    _save_session(s.home, s.partner, None)
+
+
+def close_sessions():
+    """Every session ends (stop(); a test that moves the stores)."""
+    with _LOCK:
+        left = list(_SESSIONS.values())
+    for s in left:
+        _close(s, tell=False)
+
+
+def _heard(partner, payload, phase, direction, item=None, have=None, size=None, keep=False):
+    """A call from `partner`: its record here moves on (a0.7.5).  A call in a session of this side's own (the
+    partner's pull back after a nudge) moves that session's record; any other names the partner's record of its
+    session here (workstate.remote), or -- from an older partner, which names none -- the chunk markers as before."""
+    sid = _sid_of(payload)
+    s = _session_of(partner, sid) if sid else None
+    if s is not None:
+        if not keep:
+            fields = {"phase": phase}
+            if direction:
+                fields["direction"] = direction
+            if isinstance(item, dict):
+                fields.update({k: item.get(k) for k in ("kind", "title", "done", "total")},
+                              bytes_done=have or 0, bytes_total=size or 0)
+            elif have is not None:
+                fields.update(kind="", title="", done=0, total=0, bytes_done=have or 0, bytes_total=size or 0)
+            s.work.update(**fields)
+        elif phase and not s.steps:
+            s.work.update(phase=phase)             # waiting for the partner, which says what it does meanwhile
+        with _LOCK:
+            if not s.steps:
+                s.until = time.monotonic() + SESSION_WAIT
+        return
+    if sid is None:
+        if phase and not keep and isinstance(item, dict):
+            workstate.remote_chunk(partner, phase, item, have, size)
+        return
+    workstate.remote(partner, sid, phase, direction, item=item, have=have, size=size, keep=keep)
+
+
+class _Heard:
+    """A partner's call as a record that says its phases (recover(), the ops)."""
+
+    def __init__(self, partner, payload, direction):
+        self.partner, self.payload, self.direction = partner, payload, direction
+
+    def update(self, phase=None, **_):
+        _heard(self.partner, self.payload, phase, self.direction)
+
+
 # ------------------------------------------------------------------ one sync with one partner
 _PLOCKS = {}
 _STATUS = {}
@@ -1691,13 +2098,14 @@ def _note(partner, **kw):
         st.update(kw)
 
 
-def sync_from(partner, only=None, why="", wait=True, work=None):
+def sync_from(partner, only=None, why="", wait=True, work=None, sid=None):
     """Pull from one partner -> {"partner", "taken", "adopted", "held",
     "waiting", "elsewhere", "failed" {uid: reason}, "complete", "error",
     "blobs" {"chunks", "bytes", "local"}}.  {"busy": True} when a
     sync with that partner is already running (and wait is False).  `work`:
     the live indication to report in (sync_with's, kept open past the pull);
-    without it the pull opens and closes its own."""
+    without it the pull opens and closes its own, under `sid` when given
+    (a nudge's: the partner's session, a0.7.5)."""
     if _removed_us(partner):
         # lane H: that partner removed this computer -- no call until paired again
         return {"partner": partner, "complete": False, "removed_you": True,
@@ -1709,17 +2117,17 @@ def sync_from(partner, only=None, why="", wait=True, work=None):
     lock = _plock(partner)
     if not lock.acquire(blocking=wait):
         return {"partner": partner, "busy": True, "complete": False}
-    return _run(partner, Pull(partner), only, why, lock, work)
+    return _run(partner, Pull(partner), only, why, lock, work, sid=sid)
 
 
-def sync_upload(partner, rows, infos, only=None, why="it sent its changes"):
+def sync_upload(partner, rows, infos, only=None, why="it sent its changes", sid=None):
     """The send direction's last step, on the receiving computer: a pull whose
     transport is what `partner` sent (its rows, descriptions and files) ->
     a pull's summary.  The same rules, keeping and locks as sync_from."""
     lock = _plock(partner)
     if not lock.acquire(timeout=APPLY_TIMEOUT / 2):
         return {"partner": partner, "busy": True, "complete": False}
-    out = _run(partner, Pull(partner, transport=_Upload(partner, rows, infos)), only, why, lock)
+    out = _run(partner, Pull(partner, transport=_Upload(partner, rows, infos)), only, why, lock, sid=sid)
     if out.get("complete") and not out.get("failed"):
         _sweep_uploads(partner)
     return out
@@ -1742,8 +2150,9 @@ def _sweep_uploads(partner):
 _FRESH = dict(kind="", title="", done=0, total=0, bytes_done=0, bytes_total=0, counts={}, resumed=False)
 
 
-def _run(partner, p, only, why, lock, work=None):
-    """One Pull run under the partner's lock (taken by the caller), noted for the pages."""
+def _run(partner, p, only, why, lock, work=None, sid=None):
+    """One Pull run under the partner's lock (taken by the caller), noted for the pages.  Its own record (no
+    `work`) takes the id `sid` when given: the partner's session, whose record here it continues."""
     try:
         with _LOCK:
             row = _db().execute("SELECT doc FROM runs WHERE partner=?", (partner,)).fetchone()
@@ -1754,7 +2163,9 @@ def _run(partner, p, only, why, lock, work=None):
             p.work = work
         else:
             p.work = workstate.Work("sync", partner, phase="scanning", direction="receiving", first=first,
-                                    partner_name=_name(partner))
+                                    partner_name=_name(partner), id=sid)
+            if sid:
+                workstate.forget_remote(sid)
         _note(partner, state="running", why=why or None, started=time.time())
         try:
             # synclog's writes from this thread are this install's; the sqlite
@@ -1774,6 +2185,10 @@ def _run(partner, p, only, why, lock, work=None):
                     len(p.out["taken"]), len(p.out["held"]) + len(p.out["waiting"]), len(p.out["failed"])))
                 workstate.result(partner, line)
                 if work is None:
+                    if sid:
+                        # the caller's session goes on after this step (a device's next sync, its end): its record
+                        # here waits for its next call or its end, the same id, never idle in between
+                        workstate.remote(partner, sid, _waiting(partner), None, have=0, size=0)
                     p.work.close()
             _note(partner, state="idle", last=p.out,
                   **({"last_ok": p.out["at"]} if p.out["complete"] else {"last_error": p.out["error"]}))
@@ -1805,32 +2220,46 @@ def _first(partner, p, last):
     return not any(partner in (r.get("vv") or {}) for r in synclog.rows())
 
 
-def sync_with(partner, why=""):
+def sync_with(partner, why="", session=None):
     """Both directions: pull from the partner, then nudge it to pull from here
     -- or, on a device that only calls, send to it in this device's own call.
-    On such a device one live indication covers the pull and the send: the
-    pages, and the app's shell, never see it idle between the two."""
-    work = None
-    if calls_only_here() and not calls_only(partner) and not _removed_us(partner):
-        work = workstate.Work("sync", partner, phase="scanning", direction="receiving", partner_name=_name(partner))
+    One live indication covers it all (a0.7.5: the session's, `session` when
+    the scheduler opened it, else one of its own): the pages, and the app's
+    shell, never see it idle between the pull and the send, nor between the
+    pull and the partner's pull back that the nudge asks for."""
+    s = session
+    own = s is None
+    if own:
+        s = _open(partner, why, started=True)
+    wait_partner = False
     try:
-        got = sync_from(partner, why=why, work=work)
-        if work is not None and got.get("complete") and not got.get("removed_you"):
-            got["sent"] = push(partner, why=why, work=work)
-            workstate.result(partner, _both_ways(got))
+        with _step(s):
+            work = s.work
+            if calls_only_here() and not calls_only(partner) and not _removed_us(partner):
+                got = sync_from(partner, why=why, work=work)
+                if got.get("complete") and not got.get("removed_you"):
+                    got["sent"] = push(partner, why=why, work=work)
+                    workstate.result(partner, _both_ways(got))
+                return got
+            got = sync_from(partner, why=why, work=work)
+            s.pulled = s.pulled or bool(got.get("complete"))
+            if got.get("complete") and not got.get("removed_you") and calls_only_here():
+                got["sent"] = push(partner, why=why, work=work)
+            elif got.get("complete") and not got.get("removed_you") and not s.borrowed:
+                work.update(phase="asking", **_FRESH)
+                try:
+                    ans, _ = _call(partner, "sync.nudge", {})
+                    got["nudged"] = ans
+                    # the partner pulls back in this session: it is not over until that pull is
+                    wait_partner = bool(ans.get("ok") and ans.get("queued"))
+                except Failed as e:
+                    got["nudged"] = {"ok": False, "error": str(e)}
             return got
     finally:
-        if work is not None:
-            work.close()
-    if got.get("complete") and not got.get("removed_you") and calls_only_here():
-        got["sent"] = push(partner, why=why)
-    elif got.get("complete") and not got.get("removed_you"):
-        try:
-            ans, _ = _call(partner, "sync.nudge", {})
-            got["nudged"] = ans
-        except Failed as e:
-            got["nudged"] = {"ok": False, "error": str(e)}
-    return got
+        if own:
+            _settle(s, wait_partner)
+        elif wait_partner:
+            s.wait_partner = True
 
 
 def _both_ways(got):
@@ -1881,13 +2310,22 @@ def push(partner, only=None, why="", work=None):
         why_not = _sends(partner)
         if why_not:
             raise Failed(why_not)
-        recover()
+        recover(work)
+        work.update(phase="scanning")
         synclog.flush()
         synclog.scan()
         rows = [_row_out(r) for r in synclog.rows() if not only or owner_of(r["unit"]) == only]
         work.update(phase="asking")
         out["offered"] = len(rows)
         got, _ = _call(partner, "sync.offer", {"rows": rows, "only": only})
+        for _ in range(BUSY_TRIES):
+            # a0.7.5: the computer is finishing a write a crash cut off (its start's recovery): asked again
+            if got.get("ok") or not got.get("busy"):
+                break
+            work.update(phase=_waiting(partner))
+            time.sleep(BUSY_PAUSE)
+            work.update(phase="asking")
+            got, _ = _call(partner, "sync.offer", {"rows": rows, "only": only})
         if not got.get("ok"):
             raise Failed(got.get("error") or "refused")
         infos = {}
@@ -2000,7 +2438,7 @@ def status():
                                   "last_ok": last.get("at") if last.get("complete") else None,
                                   "last_error": last.get("error"), "why": None}
     for progress in workstate.snapshot()["work"]:
-        if progress["what"] == "sync":
+        if progress["what"] == "sync" and progress.get("partner"):   # a0.7.5: a recovery of no partner's is no row
             # both directions at once (this computer pulling from B while B pulls from it): one entry each
             pid = progress["partner"]
             entry = parts.setdefault(pid, {"partner": pid})
@@ -2011,7 +2449,7 @@ def status():
 
 
 # ------------------------------------------------------------------ when it runs
-_SCHED = {"thread": None, "stop": None, "wake": threading.Event(), "wanted": {}, "workers": {}}
+_SCHED = {"thread": None, "stop": None, "wake": threading.Event(), "wanted": {}, "workers": {}, "reach": {}}
 
 
 def _partners():
@@ -2035,15 +2473,39 @@ def _removed_us(partner):
         return False
 
 
-def request(partner=None, why=""):
-    """Ask for a sync with one partner (or every partner) soon."""
+def request(partner=None, why="", session=None):
+    """Ask for a sync with one partner (or every partner) soon.  Its session
+    opens now (a0.7.5), not when the scheduler next wakes: /__work says it
+    from this moment.  `session`: the partner's, from its nudge."""
     with _LOCK:
         ids = [partner] if partner else [p["id"] for p in _partners()]
         for pid in ids:
             if partner and calls_only(pid):
                 continue                               # never called: it syncs when it calls
             _SCHED["wanted"].setdefault(pid, why)
+            _open(pid, why, sid=session if partner else None, borrowed=bool(session))
     _SCHED["wake"].set()
+
+
+def _heard_lately(pid, within=None):
+    """A sync with `pid` went through a moment ago: the partner turned "reachable" because of it (after a start,
+    nothing has been heard of it until the start's own sync calls it), not by coming back (a0.7.5: a second sync,
+    and a second record, right after the first).  One still running takes the request as its next step."""
+    with _LOCK:
+        ok = (_STATUS.get((_home(), pid)) or {}).get("last_ok")
+    return bool(ok) and time.time() - ok < (within if within is not None else 3 * TICK + 5)
+
+
+def _paired(rec):
+    """A partner just paired (lib/syncpeer.py ON_PAIRED): its first sync is asked for at once, not at the
+    scheduler's next look (a0.7.5)."""
+    pid = (rec or {}).get("id")
+    if not pid or not (_SCHED["thread"] is not None and _SCHED["thread"].is_alive()):
+        return
+    if calls_only(pid) or _removed_us(pid):
+        return
+    _SCHED["reach"][pid] = True
+    request(pid, "paired")
 
 
 def sync_now(partner=None, wait=False):
@@ -2053,8 +2515,10 @@ def sync_now(partner=None, wait=False):
         ids = [partner] if partner else [p["id"] for p in _partners()]
         return {pid: sync_with(pid, why="sync now") for pid in ids}
     request(partner, "sync now")
-    if not (_SCHED["thread"] and _SCHED["thread"].is_alive()):
+    if not (_SCHED["thread"] and _SCHED["thread"].is_alive()) and _READY.is_set():
         return sync_now(partner, wait=True)
+    # a0.7.5: while the start's recovery runs, the scheduler is not started yet: it takes the request when it is
+    # (the page answers at once; the start's sessions already say "recovering")
     return status()
 
 
@@ -2074,20 +2538,31 @@ def start(tick=None, change_debounce=None):
     debounce = CHANGE_DEBOUNCE if change_debounce is None else change_debounce
     with contextlib.suppress(Exception):
         register()
+    with contextlib.suppress(Exception):
+        import syncpeer
+        if _paired not in getattr(syncpeer, "ON_PAIRED", [_paired]):
+            syncpeer.ON_PAIRED.append(_paired)
     synclock.on_close(_on_close)
     stop_ev = threading.Event()
     home = _home()
 
     def worker(pid, why):
         background.lower_this_thread()          # a sync's building gives way to the pages (a0.7.5 P2)
+        s = _open(pid, why)
         try:
-            sync_with(pid, why=why)
+            sync_with(pid, why=why, session=s)
         except Exception as e:                         # noqa: BLE001 -- never stops Parseh
             _note(pid, state="idle", last_error="%s" % e)
             print("!! sync with %s: %s" % (pid, e), flush=True)
+        finally:
+            if s is not None:
+                waits, s.wait_partner = s.wait_partner, False
+                _settle(s, waits)
 
     def run():
-        reach = {p["id"]: bool(p.get("reachable")) for p in _partners()}
+        reach = _SCHED["reach"]
+        reach.clear()
+        reach.update({p["id"]: bool(p.get("reachable")) for p in _partners()})
         seen = synclog.last_seq()
         changed_at = None
         request(None, "start")
@@ -2098,7 +2573,7 @@ def start(tick=None, change_debounce=None):
                 r = bool(p.get("reachable"))
                 if p["id"] not in reach:
                     request(p["id"], "paired")
-                elif r and reach.get(p["id"]) is False:
+                elif r and reach.get(p["id"]) is False and not _heard_lately(p["id"]):
                     request(p["id"], "reachable")
                 reach[p["id"]] = r
             last = synclog.last_seq()
@@ -2110,13 +2585,16 @@ def start(tick=None, change_debounce=None):
                 changed_at = None
                 request(None, "a change here")
             with _LOCK:
+                # in one hold of the lock: a worker that ends meanwhile (_settle) sees it still wanted
                 wanted, _SCHED["wanted"] = _SCHED["wanted"], {}
-            for pid, why in wanted.items():
-                w = _SCHED["workers"].get(pid)
-                if w is not None and w.is_alive():     # never two at once: ask again after it
-                    with _LOCK:
+                starts = []
+                for pid, why in wanted.items():
+                    w = _SCHED["workers"].get(pid)
+                    if w is not None and w.is_alive():     # never two at once: ask again after it
                         _SCHED["wanted"].setdefault(pid, why)
-                    continue
+                        continue
+                    starts.append((pid, why))
+            for pid, why in starts:
                 t = threading.Thread(target=worker, args=(pid, why), name="sync-%s" % pid, daemon=True)
                 _SCHED["workers"][pid] = t
                 t.start()
@@ -2138,7 +2616,8 @@ def stop(timeout=10):
         for w in list(_SCHED["workers"].values()):
             w.join(timeout=timeout)
     with _LOCK:
-        _SCHED.update(thread=None, stop=None, workers={}, wanted={})
+        _SCHED.update(thread=None, stop=None, workers={}, wanted={}, reach={})
+    close_sessions()
     with contextlib.suppress(ValueError):
         synclock._CLOSED.remove(_on_close)
 

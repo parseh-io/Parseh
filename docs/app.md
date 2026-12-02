@@ -161,7 +161,12 @@ until its result is ready there, which for a film's transcript or a long book ca
 device doing nothing but asking. A job waiting for a computer to take it, or for a person, is not busy and
 waits with the service idle. A device's sync is its pull and then its send in one record: the snapshot stays
 busy from the first to the last (its `direction` turns from `receiving` to `sending`), and its completion
-line in `last` names both, for example `3 received · 1 sent · 0 waiting · 0 failed`. Keep the
+line in `last` names both, for example `3 received · 1 sent · 0 waiting · 0 failed`. **Since a0.7.5 a sync is one
+record from the moment it is asked for to its end** (docs/sync.md "The session"): a pairing, the start, a change,
+**Sync now** open it at once; it stays busy between its steps with the phase named (`starting`, `recovering`,
+`waiting for the other computer`, `applying`, besides `scanning`, `asking`, `receiving`, `building`, `sending`), and
+its `id` does not change while it lives, nor across a kill of the engine (the start opens the same session again,
+`recovering` from the first answer when a write was cut). Every record now has an `id`. Keep the
 existing service and its platform time limits. While observing the engine, pass the latest opaque cursor as
 `GET /__work?after=<cursor>`. The request returns when something changes or after 20 seconds. Concurrent
 work has one entry per operation; a sync entry's `direction` (`receiving` or `sending`) says which way it moves

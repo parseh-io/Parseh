@@ -61,6 +61,9 @@ def serve_tree(tmp, port):
     real_main = serve.main
     if os.environ.get("SYNC_STAGE_GATE"):
         pause_staged_document(tmp)
+    if os.environ.get("SYNC_APPLY_HOLD") == "1":
+        import applyhold                 # a sync's write held, for a kill in the middle of it (a0.7.5)
+        applyhold.install(tmp)
 
     import books
     books.BOOKS_DIR = str(tmp / "root" / "books")

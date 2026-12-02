@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { startDevice } from './applaunch.mjs';
+import { recordWork, analyse, said } from './workrecord.mjs';
 const MiB = 1 << 20;
 Deno.env.set('TEST_SYNC_PAUSE', '1');
-const dev = await startDevice({tree: 'empty', partner: true});
+const dev = await startDevice({tree: 'empty', partner: true, keep: !!Deno.env.get('KEEP_RUN')});
 // every check counted, and the count said at the end as the other suites say it (a0.7.5: it printed none); the first
 // failure still ends the run, since the checks after it follow from it
 const tally = {passed: 0, failed: 0};
@@ -10,6 +11,7 @@ function check(value, words) {
   if (!value) { tally.failed++; console.log('FAIL ' + words); throw Error(words); }
   tally.passed++; console.log('  ok   ' + words);
 }
+let recD = null, recP = null;
 async function disk(path) {
   for (let i = 0; i < 750; i++) {
     try { return await Deno.readFile(path); } catch (e) { if (!(e instanceof Deno.errors.NotFound)) throw e; }
@@ -30,6 +32,9 @@ try {
   const ctx = await dev.browser.newContext({ignoreHTTPSErrors:true});
   const desk = await ctx.newPage();
   await desk.goto('http://localhost:' + dev.partnerPort + '/settings/devices/');
+  // a0.7.5 (P1): every /__work answer of both sides written down, as the shell reads them (snapshot and long poll)
+  recD = await recordWork(dev.base, dev.run + '/device-work.jsonl', {key: dev.key});
+  recP = await recordWork('https://127.0.0.1:' + dev.partnerPort, dev.run + '/partner-work.jsonl', {devices: true});
   await dev.open('/');
   await dev.page.evaluate(() => { window.__wants = [];
     window.addEventListener('parseh:wants-notifications', e => window.__wants.push(e.detail)); });
@@ -81,11 +86,24 @@ try {
   check(dev.calls.filter(c => c.method === 'idle').length > 0, 'Shell received idle');
   // The device's sync is its pull and then its send: the shell is never told idle between the two
   const signals = dev.calls.slice(resumedAt).filter(c => c.method === 'busy' || c.method === 'idle').map(c => c.method);
-  check(signals.lastIndexOf('idle') === signals.length - 1 && signals.indexOf('idle') === signals.length - 1,
-        'Idle came once, after the send, never between the pull and the send: ' + signals.length + ' signals');
+  const idles = signals.filter((m, i) => m === 'idle' && signals[i - 1] !== 'idle').length;
+  check(idles === 1 && signals[signals.length - 1] === 'idle',
+        'The page told the shell idle once, at the end (after the send): ' + idles + ' idle of ' + signals.length + ' signals');
+  // a0.7.5 (P1): /__work itself, every answer, through the paced sync, the kill and the rest of it
+  await new Promise(r => setTimeout(r, 3000));
+  const d = analyse(await recD.stop()), pc2 = analyse(await recP.stop());
+  recD = recP = null;
+  console.log(said('device', d));
+  console.log(said('computer', pc2));
+  check(d.idleAfter.length === 1 && !d.endBusy, 'The device\'s /__work went idle once, at the end: ' + d.idleAfter.length);
+  check(pc2.idleAfter.length === 1 && !pc2.endBusy,
+        'The computer\'s went idle once, at the end: ' + pc2.idleAfter.length);
+  check(d.ids.length === 1 && JSON.stringify(pc2.ids) === JSON.stringify(d.ids),
+        'One record, one id, on both sides, through the kill: ' + JSON.stringify(d.ids) + ' ' + JSON.stringify(pc2.ids));
   check(signals.length > 0 && /received · \d+ sent/.test(await summary.innerText()), 'The completion line names both directions');
   await ctx.close();
 } finally {
+  for (const r of [recD, recP]) if (r) await r.stop().catch(() => {});
   await dev.close();
   console.log('app_sync_progress: ' + tally.passed + ' passed, ' + tally.failed + ' failed');
 }

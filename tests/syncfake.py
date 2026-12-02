@@ -135,6 +135,10 @@ class World:
         self._was_shelves = dict(syncunits.SHELVES)
         self._was_home = synclog.HOME
         self._was_chunk = syncexchange.CHUNK
+        # a session's keep-alive calls come from a thread of their own: this transport switches the trees of ONE
+        # thread at a time (on()), so they are off here (a test of them sets it back)
+        self._was_alive = syncexchange.ALIVE_EVERY
+        syncexchange.ALIVE_EVERY = 0
         syncexchange.register()
         self.installs = []
         for n in self.names:
@@ -156,6 +160,7 @@ class World:
         syncunits.SHELVES.update(self._was_shelves)
         synclog.HOME = self._was_home
         syncexchange.CHUNK = self._was_chunk
+        syncexchange.ALIVE_EVERY = self._was_alive
         syncexchange._PLOCKS.clear()
         syncexchange._STATUS.clear()
         syncexchange._INDEX.update(key=None, map=None)

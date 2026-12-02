@@ -104,6 +104,11 @@ def serve_tree(tmp, port):
     # from the laptop (its own live record, as syncexchange._run keeps it) while the laptop pulls one from it (the
     # record op_blob keeps for the other end) -- the page must show the two, not one over the other
     import workstate
+    # the laptop is a stand-in with no address: the scheduler never syncs with it, so the meters on the page are
+    # the test's own (a0.7.5: a real sync's session would be one more record for that partner, "asking" until its
+    # call fails -- and since the scheduler starts after the bind, that can be while the test draws its own)
+    import syncexchange
+    syncexchange._partners = lambda: []
 
     def both_ways():
         flag = tmp / "both-ways"
