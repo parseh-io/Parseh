@@ -230,7 +230,7 @@ class Waiting(Base):
         snap = workstate.snapshot()
         mine = [w for w in snap["work"] if w["id"] == tid]
         self.assertEqual((mine[0]["phase"], mine[0]["waiting"]), ("waiting for Wi-Fi", True))
-        self.assertFalse(snap["busy"], "work waiting for the network keeps nothing busy")
+        self.assertTrue(snap["busy"], "work left waiting keeps the engine running: busy, with its phase")
         self.assertEqual(tasks.wake("waiting for a person"), 0, "another reason wakes nothing")
         time.sleep(0.1)
         self.assertEqual(steps, [])
@@ -313,6 +313,18 @@ class TheWorkSnapshot(Base):
             time.sleep(0.02)
         self.assertFalse(workstate.snapshot()["busy"])
 
+    def test_a_task_left_waiting_is_in_the_first_answer(self):
+        go = self.hold()
+        tasks.resumer("fetch-film", lambda t: (go.wait(20), {})[1])
+        tid = self.left(state="waiting", waiting="waiting for Wi-Fi", unmetered=True, resume={"kind": "fetch-film"})
+        tasks.load()
+        for first in (workstate.snapshot(), workstate.snapshot("an-older-engine-0")):
+            mine = [w for w in first["work"] if w["id"] == tid]
+            self.assertTrue(first["busy"], "work left waiting keeps the engine running")
+            self.assertEqual((len(mine), mine[0]["phase"], mine[0]["waiting"], mine[0]["resumed"]),
+                             (1, "waiting for Wi-Fi", True, True), first)
+        self.assertEqual(tasks.pending(), {"pending": 1, "needs_unmetered": True})
+
     def test_a_long_poll_hears_a_task(self):
         go = self.hold()
         cursor = workstate.snapshot()["cursor"]
@@ -358,6 +370,51 @@ class ThroughTheServer(unittest.TestCase):
         self.assertEqual((code, t["state"], t["stopped"]), (200, "failed", True), "the add page's words for it")
         code, _d, _r = app.ask("GET", "/__work/pending")
         self.assertNotEqual(code, 200, "the same guard as /__work: no key, no answer")
+
+    def boot_over(self, rec, slow):
+        from test_appmode import Booted, APP_ENV, KEY
+        src = Path(tempfile.mkdtemp(prefix="parseh-tasks-src-", dir=os.environ.get("TMPDIR") or None))
+        self.addCleanup(shutil.rmtree, src, True)
+        (src / (rec["id"] + ".json")).write_text(json.dumps(rec), encoding="utf-8")
+        app = Booted(dict(APP_ENV, APPTEST_SLOW_RESUMER=slow), network={"lan": False, "vpn": False},
+                     books=[(src, "../../config/tasks")])
+        self.addCleanup(app.stop)
+        return app, KEY
+
+    def test_a_task_left_open_is_busy_in_the_first_answer(self):
+        # the device's shell starts Parseh after a restart and lets it stop if its FIRST /__work answer is idle: a
+        # task its resumer is slow to take up must be there already, in the snapshot and in the first long poll
+        rec = dict(id=TID, kind="fetch", state="running", line="Fetching", label="Fetching a film", done=2, total=5,
+                   at=time.time() - 60, expect=None, act="download", resume={"kind": "slow-resume"})
+        app, key = self.boot_over(rec, "slow-resume:60")
+        code, data, _r = app.ask("GET", "/__work", key=key)
+        first = json.loads(data)
+        mine = [w for w in first["work"] if w.get("id") == TID]
+        self.assertEqual(code, 200)
+        self.assertTrue(first["busy"], first)
+        self.assertEqual((len(mine), mine[0]["resumed"], mine[0]["phase"]), (1, True, "here"), first)
+        code, data, _r = app.ask("GET", "/__work/pending", key=key)
+        self.assertEqual(json.loads(data), {"pending": 1, "needs_unmetered": False})
+        for after in ("an-older-engine-0", first["cursor"]):
+            code, data, _r = app.ask("GET", "/__work?after=" + after, key=key)
+            poll = json.loads(data)
+            self.assertTrue(poll["busy"], poll)
+            self.assertEqual([w["id"] for w in poll["work"] if w.get("id") == TID], [TID], poll)
+
+    def test_a_task_left_waiting_is_busy_with_its_phase(self):
+        rec = dict(id=TID, kind="fetch", state="waiting", waiting="waiting for Wi-Fi", unmetered=True, line="Fetching",
+                   label="Fetching a film", done=2, total=5, at=time.time() - 60, expect=None, act="download",
+                   resume={"kind": "slow-resume"})
+        app, key = self.boot_over(rec, "slow-resume:60")
+        code, data, _r = app.ask("GET", "/__work?after=an-older-engine-0", key=key)
+        poll = json.loads(data)
+        mine = [w for w in poll["work"] if w.get("id") == TID]
+        self.assertTrue(poll["busy"], poll)
+        self.assertEqual((len(mine), mine[0]["resumed"]), (1, True), poll)
+        # (whether it still says its reason here depends on how soon its resumer ran: the unit test
+        # test_a_task_left_waiting_is_in_the_first_answer holds it before the resumer and checks the phase)
+        code, data, _r = app.ask("GET", "/__work/pending", key=key)
+        self.assertEqual(json.loads(data)["pending"], 1)
 
 
 if __name__ == "__main__":

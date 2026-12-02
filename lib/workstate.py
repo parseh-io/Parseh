@@ -148,8 +148,8 @@ def _local_items():
 
 # THE TASK REGISTRY (a0.7.5, P0; lib/tasks.py): its running and waiting tasks are records of their own, from the
 # first answer after a start -- a task kept to resume is listed before its thread has begun.  A resumed one says
-# `resumed: true`; a waiting one has its reason as `phase` and `waiting: true`, and keeps nothing busy (it waits
-# for the network, not for this install).  The activity entry a running task has (its `_act`) is not listed twice:
+# `resumed: true`; a waiting one has its reason as `phase` and `waiting: true`, and is busy too: the device's shell
+# keeps Parseh running while work left open waits (it lets the engine stop on an idle first answer after a start).  The activity entry a running task has (its `_act`) is not listed twice:
 # the record keeps that entry's kind (`act`) and takes the task's id, which a restart does not change.
 def task_record(t):
     rec = dict(what="job", phase=t.get("waiting") or "here", partner="", partner_name=HERE,
@@ -220,5 +220,5 @@ def snapshot(after=None):
                 elif key[0] == home:
                     items.append(dict(fields))
             items.extend(local)
-            return dict(busy=any(not w.get("waiting") for w in items), work=items, cursor=cursor(),
+            return dict(busy=bool(items), work=items, cursor=cursor(),
                         last={peer: line for (tree, peer), line in _results.items() if tree == home})

@@ -59,6 +59,7 @@ _TASKS = {}
 _RESUMERS = {}
 _LISTENERS = []
 _STATE = {"loaded": False}
+_LOAD = threading.Lock()
 
 
 def where():
@@ -250,22 +251,23 @@ def _records():
 
 
 def load():
-    """Reads the records once, at a start: a live one is kept to resume, or closed."""
-    with _LOCK:
+    """Reads the records once, at a start: a live one is kept to resume, or closed.  `loaded` is said only once
+    every record is in memory, so get() never closes one this is about to keep."""
+    with _LOAD:
         if _STATE["loaded"]:
             return
+        for t in _records():
+            if t.get("state") not in LIVE:
+                continue
+            with _LOCK:
+                if t["id"] in _TASKS:
+                    continue
+                if _resumer_of(t):
+                    t.update(resumed=True, _pending=True)
+                    _TASKS[t["id"]] = t
+                    continue
+            _close(t)
         _STATE["loaded"] = True
-    for t in _records():
-        if t.get("state") not in LIVE:
-            continue
-        with _LOCK:
-            if t["id"] in _TASKS:
-                continue
-            if _resumer_of(t):
-                t.update(resumed=True, _pending=True)
-                _TASKS[t["id"]] = t
-                continue
-        _close(t)
     _changed()
 
 
