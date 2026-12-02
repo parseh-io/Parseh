@@ -22,6 +22,8 @@ THE API
     start_up()               load(), then each record kept to resume runs its resumer in its own thread.
     get(tid, root=None, also=())   a record (no "_" keys) or None; `also`: older folders to look in too.
     each()                   the records in memory, "_" keys included: for a module's own lookups.
+    find(**fields)           the records, in memory and on disk (a task that ended before a restart is only there),
+                             whose fields equal these: e.g. a finished add found again by its token's hash.
     live()                   the running and waiting ones, for lib/workstate.py (GET /__work).
     wake(reason, tid=None)   wakes the tasks waiting for `reason` (or the one `tid`, whatever it waits for).
     pending()                {"pending": n, "needs_unmetered": bool}: GET /__work/pending.
@@ -309,6 +311,22 @@ def get(tid, root=None, also=()):
 def each():
     with _LOCK:
         return [dict(t) for t in _TASKS.values()]
+
+
+def find(**fields):
+    """The records (no "_" keys) whose fields are these, in memory first, then on disk; a live record on disk that
+    no thread runs is read as get() reads it."""
+    def ok(t):
+        return all(t.get(k) == v for k, v in fields.items())
+    with _LOCK:
+        out = [_clean(t) for t in _TASKS.values() if ok(t)]
+        known = set(_TASKS)
+    for t in _records():
+        if t["id"] not in known and ok(t):
+            t = get(t["id"])
+            if t:
+                out.append(t)
+    return out
 
 
 def live():

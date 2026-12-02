@@ -188,6 +188,15 @@ class Installed(Base):
         self.assertEqual(appadd.install(token, "replace"), {"task": first, "finished": True})
         self.assertEqual(appadd.task(first)["state"], "done")
         self.assertEqual(len([a for a in acts if a[0] == "install"]), 1, "still unpacked once")
+        # a0.7.5 (P4.7): and after a restart -- the memory empty, only the records on disk -- the same answer
+        import tasks
+        tasks._TASKS.clear()
+        tasks._STATE["loaded"] = False
+        tasks.load()
+        rec = json.loads((Path(tasks.where()) / (first + ".json")).read_text())
+        self.assertNotIn(token, json.dumps(rec), "the token itself is never written")
+        self.assertEqual(appadd.install(token, "replace"), {"task": first, "finished": True})
+        self.assertEqual(len([a for a in acts if a[0] == "install"]), 1, "not unpacked again after the restart")
 
     def test_dont_add_it_adds_nothing(self):
         data = self.bundle_of("persian", "mini-fa")

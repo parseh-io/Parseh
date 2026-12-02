@@ -416,8 +416,16 @@ def _old():
     return os.path.join(where(), "tasks")
 
 
+def _token_sha(token):
+    import hashlib
+    return hashlib.sha256(("parseh-add:" + (token or "")).encode()).hexdigest()[:32]
+
+
 def _start(kind, label, work, expect=None, token=None):
-    return tasks.start(kind, label, work, expect=expect, label=label, _token=token)
+    # the token itself stays in memory (`_token`); its hash is written with the record, so a finished add asked
+    # again by its token after a restart is still answered with that work (a0.7.5 P4.7)
+    return tasks.start(kind, label, work, expect=expect, label=label, _token=token,
+                       token_sha=_token_sha(token) if token else None)
 
 
 def task(tid):
@@ -470,6 +478,9 @@ def install(token, choice="", scheduling=True):
     # an older draft asked once more and was refused ("that file is not here any more"); it is answered with that
     # finished work, "finished": true, and the page shows the add as over
     going = [t for t in tasks.each() if t.get("_token") == token and t.get("state") in ("running", "done")]
+    if token and not going and TOKEN.match(token):
+        # after a restart the memory is empty: the record on disk keeps the token's hash
+        going = [t for t in tasks.find(token_sha=_token_sha(token)) if t.get("state") in ("running", "done")]
     if token and going:
         t = sorted(going, key=lambda t: t.get("state") != "running")[0]
         return {"task": t["id"], "finished": True} if t["state"] == "done" else {"task": t["id"]}
