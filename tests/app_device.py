@@ -254,6 +254,9 @@ def serve_device(tmp, port):
     tools_in_tree(tmp)
     import serve
     serve.TLS_DIR = str(tmp / "tls")
+    # the a0.7.5 P4 seams (tests/app_restart.mjs): each is off unless its variable is in the environment
+    import appmode_harness
+    appmode_harness.restart_hooks(tmp, serve)
     import syncid
     try:
         import appmode  # noqa: F401  lane 1A: the device's identity comes from PARSEH_APP_DEVICE there

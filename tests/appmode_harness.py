@@ -85,6 +85,24 @@ def serve_tree(tmp, port):
         import time
         name, secs = slow.rsplit(":", 1)
         tasks.resumer(name, lambda t, s=float(secs): (t("Going on after the restart"), time.sleep(s), {})[2])
+    restart_hooks(tmp, serve)
+    import ytpages
+    ytpages.oembed = lambda vid: {}
+    real_main = serve.main
+
+    def main():
+        sys.argv = ["serve.py"] + (os.environ.get("APPTEST_ARGS") or "").split() + [str(port)]
+        real_main()
+    serve.main = main
+    import cardkit_harness
+    cardkit_harness.serve_it(tmp, port, True, "tray")
+
+
+def restart_hooks(tmp, serve):
+    """The a0.7.5 P4 seams, for this harness and tests/app_device.py alike (tests/test_restart_resume.py,
+    tests/app_restart.mjs): a fake reading-help downloader, a fake "get everything", a slow stand-in restore, a fake
+    analyzers' install, and how long a resumer waits for the shell's first network report."""
+    tmp = Path(tmp)
     if os.environ.get("APPTEST_FAKE_READING"):
         # a0.7.5 P4: the dictionaries' downloader fetches one file from the test's own server (tests/fake_reading.py)
         os.environ.setdefault("APPTEST_FAKE_READING_DIR", str(tmp / "fake-reading"))
@@ -118,16 +136,15 @@ def serve_tree(tmp, port):
             return wholebackup.Env(pack=env.pack, restore={p: fake(p) for p in env.restore},
                                    anki=env.anki, clips=env.clips)
         serve.Handler._whole_env = whole_env
-    import ytpages
-    ytpages.oembed = lambda vid: {}
-    real_main = serve.main
-
-    def main():
-        sys.argv = ["serve.py"] + (os.environ.get("APPTEST_ARGS") or "").split() + [str(port)]
-        real_main()
-    serve.main = main
-    import cardkit_harness
-    cardkit_harness.serve_it(tmp, port, True, "tray")
+    if os.environ.get("APPTEST_FAKE_ANALYSIS"):
+        # Install again runs a stand-in that takes that many seconds and installs nothing
+        import tasks
+        import time as _time
+        secs = float(os.environ["APPTEST_FAKE_ANALYSIS"])
+        tasks.resumer("analysis-install", lambda t: (t("Installing again"), _time.sleep(secs), {"line": "Done"})[2])
+    if os.environ.get("APPTEST_REPORT_GRACE"):
+        import metered
+        metered.REPORT_GRACE = float(os.environ["APPTEST_REPORT_GRACE"])
 
 
 if __name__ == "__main__":

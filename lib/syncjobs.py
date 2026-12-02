@@ -1757,6 +1757,8 @@ def _place(rec):
             return
     with _LOCK:
         rec["say"] = "waiting for a computer" + (": " + rec["note"] if rec.get("note") else "")
+        if rec.get("stage") == "wifi":
+            rec["stage"] = None         # no computer takes it now: it waits for one, not for Wi-Fi
 
 
 def _wifi_wait(rec, need):
@@ -1767,7 +1769,10 @@ def _wifi_wait(rec, need):
         import metered
     except Exception:                                 # noqa: BLE001
         return False
-    if not rec.get("resumed") or not metered.is_metered() or metered.allowed() or metered.forced(rec["id"]):
+    if not rec.get("resumed"):
+        return False
+    metered._grace()                # in the first seconds after a start, the shell's report of the network first
+    if not metered.is_metered() or metered.allowed() or metered.forced(rec["id"]):
         return False
     files = rec.get("inputs") or {}
     left = sum(max(0, int((files.get(n.get("inner")) or {}).get("size") or 0) - int(n.get("have") or 0))
