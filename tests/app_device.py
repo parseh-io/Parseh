@@ -269,6 +269,9 @@ def serve_device(tmp, port):
             return real_call(partner, op, payload, **kw)
 
         syncexchange._call = traced
+    if os.environ.get("SYNC_APPLY_HOLD") == "1":
+        import applyhold                 # a sync's write held, for a kill in the middle of it (a0.7.5)
+        applyhold.install(tmp)
     real_main = serve.main
 
     def main():

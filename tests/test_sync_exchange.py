@@ -543,7 +543,7 @@ class Exchange(unittest.TestCase):
         runs, live, most = [], {"n": 0}, {"n": 0}
         guard = threading.Lock()
 
-        def fake_sync_with(pid, why=""):
+        def fake_sync_with(pid, why="", session=None):        # a0.7.5: the scheduler hands its session
             with guard:
                 live["n"] += 1
                 most["n"] = max(most["n"], live["n"])
