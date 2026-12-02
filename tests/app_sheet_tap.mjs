@@ -88,16 +88,28 @@ async function closeAll() {
 /* the picker opened as the + Add's tap opens it; the page notes when, and every touch and click that follows */
 async function openPicker() {
   await p.evaluate(() => {
-    window.__tap = {starts: [], clicks: []};
+    window.__tap = {starts: [], clicks: [], moving: []};
     if (!window.__tapHooked) {
       window.__tapHooked = true;
-      addEventListener('touchstart', () => window.__tap.starts.push(performance.now() - window.__tap.t0), true);
+      // the finger down, seen on the window's capture -- before the kit's own listener on the document ends the slide
+      addEventListener('pointerdown', () => {
+        window.__tap.starts.push(performance.now() - window.__tap.t0);
+        // was the sheet still sliding when the finger came down? (its transform not yet at rest)
+        const sh = document.querySelector('.exa-pickersheet');
+        const tf = sh ? getComputedStyle(sh).transform : 'none';
+        window.__tap.moving.push(!sh || !sh.classList.contains('dk-in') || (tf !== 'none' && tf !== 'matrix(1, 0, 0, 1, 0, 0)'));
+      }, true);
       addEventListener('click', e => window.__tap.clicks.push({at: performance.now() - window.__tap.t0,
         on: e.target.closest('.exa-tile') ? 'tile:' + e.target.closest('.exa-tile').dataset.type :
             e.target.closest('.dk-scrim') ? 'scrim' : (e.target.className || e.target.tagName)}), true);
     }
     window.__tap.t0 = performance.now();
     document.querySelector('#ad-add').click();
+    // the sheet's first place computed before the kit's next frame moves it in, so it SLIDES every time: without
+    // a style computed between the sheet's making and that frame the browser has no start for the transition and
+    // the sheet is simply there (which one a device gets depends on what else the page did in that frame)
+    const sh = document.querySelector('.exa-pickersheet');
+    if (sh) sh.getBoundingClientRect();
   });
   return Date.now();
 }
@@ -109,7 +121,7 @@ async function outcome() {
     const picker = document.querySelector('.exa-pickersheet.dk-in');
     const out = form ? (form.dataset.type === 'flashcard:vocab' ? 'vocab' : 'other:' + form.dataset.type)
       : picker ? 'nothing' : document.querySelector('.dk-sheet.dk-in') ? 'other-sheet' : 'closed';
-    return {out, starts: window.__tap.starts.slice(), clicks: window.__tap.clicks.slice()};
+    return {out, starts: window.__tap.starts.slice(), clicks: window.__tap.clicks.slice(), moving: window.__tap.moving[0]};
   });
 }
 async function touch(x, y, hold = 60) {
@@ -134,7 +146,7 @@ async function run(form) {
   await closeAll();
   const tally = {};
   for (const way of ['live', 'rest', 'click', 'pw']) {
-    const t = tally[way] = {vocab: 0, other: 0, closed: 0, nothing: 0, offsets: [], misses: []};
+    const t = tally[way] = {vocab: 0, other: 0, closed: 0, nothing: 0, offsets: [], misses: [], moving: 0};
     for (let i = 0; i < N; i++) {
       const d = Math.round(i * SPAN / Math.max(1, N - 1));
       const t0 = await openPicker();
@@ -154,6 +166,7 @@ async function run(form) {
       if (i === N - 1) t.kit = await kitIs();
       const at = way === 'live' || way === 'rest' ? o.starts[0] : (o.clicks[0] || {}).at;
       t.offsets.push(at == null ? null : Math.round(at));
+      if (o.moving) t.moving++;
       const k = o.out === 'vocab' ? 'vocab' : /^other/.test(o.out) ? 'other' : o.out === 'closed' ? 'closed' : 'nothing';
       t[k]++;
       if (k !== 'vocab') t.misses.push({aim: d, at: at == null ? null : Math.round(at), out: o.out, clicks: o.clicks.map(c => c.on + '@' + Math.round(c.at))});
@@ -161,7 +174,7 @@ async function run(form) {
     }
     const offs = t.offsets.filter(x => x != null);
     console.log(`  ${form} ${way.padEnd(5)}: ${t.vocab}/${N} opened the vocabulary card, ${t.other} another form, ` +
-                `${t.closed} closed the sheet, ${t.nothing} did nothing (the ${t.kit} kit); the tap fell ${Math.min(...offs)}-${Math.max(...offs)} ms into the slide`);
+                `${t.closed} closed the sheet, ${t.nothing} did nothing (the ${t.kit} kit); the tap fell ${Math.min(...offs)}-${Math.max(...offs)} ms after + Add, ${t.moving} of them while the sheet still slid`);
     for (const m of t.misses.slice(0, 8)) console.log('         ' + JSON.stringify(m));
   }
   return tally;
@@ -175,6 +188,8 @@ for (const form of ['tablet', 'phone']) {
 for (const form of Object.keys(all)) {
   const T = all[form];
   if (!Deno.env.get('SHEET_TAP_OLD')) check(`${form}: the new kit measured`, T.rest.kit === 'new' && T.live.kit === 'new');
+  check(`${form}: the measurement is of taps during the slide (${T.rest.moving}/${N} real touches came while it slid)`,
+        T.rest.moving >= N / 4, String(T.rest.moving));
   check(`${form}: every real touch where the tile comes to rest opens its form (${T.rest.vocab}/${N})`, T.rest.vocab === N,
         JSON.stringify(T.rest.misses.slice(0, 5)));
   check(`${form}: every element.click() opens its form (${T.click.vocab}/${N})`, T.click.vocab === N, JSON.stringify(T.click.misses.slice(0, 5)));
