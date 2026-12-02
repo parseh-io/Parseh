@@ -791,6 +791,40 @@ The scan walks eight units per batch, allows five milliseconds between batches a
 database lock while hashing the files.
 The shell's long-poll contract and the lifetime of its service are described in [the app contract](app.md).
 
+### The session: one sync, one record (a0.7.5)
+
+A **session** is one sync with one partner from the moment it is asked for to the end of its last step. It opens
+when the sync is asked for: a pairing (`syncpeer.ON_PAIRED`, at once, not at the scheduler's next look), the start
+(the app's periodic wake starts the engine), a change made here, **Sync now**, a nudge. It is one record in
+`/__work`, whose `id` is the session's, and it does not close between its steps: queued it says `starting`; while a
+write a crash cut off is finished, `recovering`; between the pull and the partner's pull back that the nudge asks
+for, `waiting for the other computer` (`waiting for the other device` on a computer about a device); and `asking`,
+`receiving`, `applying` (the write itself), `building`, `sending` as it goes. It ends when its last step has
+ended: at once, or, after a nudge the partner queued, when the partner's pull back says it ended.
+
+* **The id travels.** Every call to the partner carries `"session": <id>`; the partner's record of the caller's
+  work is keyed by it and carries it as its `id` (`workstate.remote`), so one sync is one record on both sides
+  with the same id. A nudge that carries it makes the partner's pull back part of the same session, and the
+  partner does not nudge back (before a0.7.5 two computers nudged each other after every pull, for ever). The
+  receiving computer's apply of a device's send runs under the device's session id, so its record continues. An
+  older partner sends no id: its records are keyed by phase, as before.
+* **Steps that call nothing** (a write, a build, the wait for the partner's apply) do not let the partner's
+  record lapse: while a session has not called its partner for `ALIVE_EVERY` (10) seconds it sends
+  `sync.alive {"session", "phase"}`, which moves the record's deadline (`REMOTE_LAPSE`, 32 s) and its phase
+  (`starting`, `recovering`, `scanning`, `applying`, `building`) and never makes a record. An older partner
+  refuses the op; the caller ignores the refusal.
+* **A kill does not change the id.** An open session's id is kept in `config/sync/sessions.json`; the next start
+  opens it again (before the server answers anything) and tells the partner at once that it goes on, so the
+  record keeps its id on both sides across the restart.
+* **The start's recovery runs after the bind.** `serve.py` calls `syncexchange.prepare()` before it binds
+  (cheap: the ops registered, the start's sessions opened, `recovering` while a journal waits) and
+  `sync_after_bind` after it (`AFTER_BIND`, a thread): `recover_at_start()`, then `synclog.start`,
+  `syncexchange.start` and `syncjobs.start` (its ops registered before the bind). `/__ready` and the pages answer
+  meanwhile. `sync.have` and `sync.offer` wait for the recovery at most `RECOVERY_WAIT` (20) seconds and then
+  answer `{"ok": false, "busy": true}`; the caller's pull or send waits `BUSY_PAUSE` and asks again, its session
+  `waiting for the other computer` meanwhile. A recovery inside a pull, a send or a partner's call says
+  `recovering` in that work's record, or in one of its own.
+
 The tests drive two installs in one process: `tests/syncfake.py` stands in for
 lane A's `syncpeer` and `syncroutes`, and `tests/test_sync_exchange.py` runs them.
 <!-- end lane B -->

@@ -357,8 +357,12 @@ def initial_inventory():
     return _RUN.get("initial")
 
 
+_SERVED = {"page": False}
+
+
 def page_served():
     """Let startup housekeeping begin shortly after a real page has arrived."""
+    _SERVED["page"] = True
     if not _FIRST_PAGE.is_set():
         with _SCAN_GUARD:
             _FIRST_PAGE.set()
@@ -728,7 +732,9 @@ def start(shelves=None, debounce=DEBOUNCE):
     stop = threading.Event()
     initial = Future()
     expedite = threading.Event()
-    _FIRST_PAGE.clear()
+    if not _SERVED["page"]:
+        # a0.7.5: started after the bind (serve.py sync_after_bind), a page may have come first: kept, not forgotten
+        _FIRST_PAGE.clear()
 
     def run():
         import synckeep

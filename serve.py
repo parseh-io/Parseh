@@ -9794,8 +9794,32 @@ HOUSEKEEPING_LONG = 3.0     # seconds the start's tidying runs before a device's
 # START STEPS THAT WAIT FOR THE SOCKET (a0.7.5): run once, after the first bind and before the first answer, so
 # /__ready and the pages answer while they work.  Each is (name, fn), run in its own daemon thread; a lane that
 # moves a start step out of main() adds its line here.
+_SYNC_START = {}     # main() -> sync_after_bind(): the shelves, once the sync's cheap part has started
+
+
+def sync_after_bind():
+    """THE SYNC'S START, AFTER THE BIND (a0.7.5, P1): a write a crash cut off finished (its record says
+    "recovering" in /__work meanwhile, lib/syncexchange.py), and only then the change log's first scan and its
+    flushing (synclog.start: the scan must not record a half-written unit as this computer's change), the
+    scheduler (syncexchange.start: the start's sync, with each partner as it can) and the jobs' loop
+    (syncjobs.start).  The ops were registered before the bind (main())."""
+    shelves = _SYNC_START.get("shelves")
+    if shelves is None:                 # the sync could not start (main() said why)
+        return
+    try:
+        import synclog
+        import syncexchange
+        syncexchange.recover_at_start()
+        synclog.start(shelves)
+        syncexchange.start()
+        syncjobs.start()
+    except Exception as e:              # noqa: BLE001 -- sync never stops Parseh
+        print("!! sync: could not start: %s" % e, flush=True)
+
+
 AFTER_BIND = [
     ("tasks", tasks.start_up),          # the work left open: resumed, or closed with a sentence (lib/tasks.py)
+    ("sync", sync_after_bind),          # a sync cut off finished, then the change log and the schedulers (P1)
 ]
 
 
@@ -9908,20 +9932,20 @@ def main():
         if "decks" in sys.modules:
             sync_shelves["exercises"] = str(sys.modules["decks"].DIR)
         # --- lane B (the exchange): a write a crash cut off is finished
-        # BEFORE the first scan could record it as this computer's change;
-        # then the scheduler (lib/syncexchange.py), which registers its ops
-        # with lane A's router and syncs with each partner as it can
+        # BEFORE the first scan could record it as this computer's change --
+        # since a0.7.5 after the bind, in sync_after_bind (AFTER_BIND); here
+        # only what is cheap: the ops registered (a partner is answered, or
+        # told busy, from the first moment) and the start's sessions opened,
+        # "recovering" while a journal waits (lib/syncexchange.py prepare())
         import syncunits
         import syncexchange
         syncunits.configure(**sync_shelves)
-        syncexchange.recover()
+        syncexchange.prepare()
         # --- end lane B
-        synclog.start(sync_shelves)
         # --- lane C (the rules, lib/syncrules.py): the situations the exchange hands over
         import syncrules
         syncrules.install()
         # --- end lane C
-        syncexchange.start()                    # lane B
         # --- lane D: jobs lent between paired computers (lib/syncjobs.py)
         syncjobs.FINISH["estimate"] = lent_estimate_answer
         # --- lane J: a studio document's PDF built here for a paired computer (the studio's own build_pdf)
@@ -9932,7 +9956,8 @@ def main():
         syncbuilds.ON_ARRIVED.append(lambda uids: builds_arrived(uids))
         # a0.7.1 4B: the recorder page a headless Chromium opens is this server's own, on localhost
         syncjobs.LOCAL_BASE = "http://127.0.0.1:%d" % (RUN["port"] or network.port())
-        syncjobs.start()
+        syncjobs.register()                     # its ops now; its loop after the bind (sync_after_bind)
+        _SYNC_START["shelves"] = sync_shelves
         # "make this computer identical to <partner>" lists, then cancels, the jobs THIS computer asked
         # and that are still open (lib/syncrules.py JOBS / CANCEL_JOBS; integration of lanes C and D)
         syncrules.JOBS.append(lambda _partner: syncjobs.waiting_here())

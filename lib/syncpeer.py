@@ -101,6 +101,7 @@ AWAY_AFTER = 90 * 60            # a partner that only calls and has not called f
 QR_SCHEME = "parseh-pair"
 
 WHERE = None     # serve.py: function() -> {"port": int, "names": [host or address, ...]}
+ON_PAIRED = []   # fn(record) after a pairing kept here, on either side (a0.7.5: lib/syncexchange.py syncs at once)
 
 _LOCK = threading.RLock()
 _CODE = {"code": "", "made": 0.0, "wrong": 0}
@@ -402,6 +403,14 @@ def _keep(rec):
         doc["partners"][rec["id"]] = rec
         _write(doc)
         _CTX["key"] = None
+
+
+def _paired_hooks(rec):
+    for fn in list(ON_PAIRED):
+        try:
+            fn(dict(rec))
+        except Exception as e:                      # noqa: BLE001 -- a listener never stops a pairing
+            print("!! pairing: a listener failed: %s" % e, flush=True)
 
 
 def _saw(pid, ok, address=None):
@@ -921,6 +930,7 @@ def accept(payload, ip):
            "paired": now, "last_seen": now, "device": _device(payload.get("device"))}
     _keep(rec)
     _SEEN[install] = (now, True)
+    _paired_hooks(rec)
     me = _me()
     me.pop("port", None)          # the caller knows it: it is the address it typed
     me["protocol"] = min(protocol(), int(theirs))   # an older caller hears its own: they speak it
@@ -997,6 +1007,7 @@ def _paired(host, port, out, der):
            "paired": now, "last_seen": now, "device": _device(out.get("device"))}
     _keep(rec)
     _SEEN[install] = (now, True)
+    _paired_hooks(rec)
     if not syncid.calls_only():
         open_door()               # a partner that cannot reach back syncs one way only
     return next(p for p in partners() if p["id"] == install)
