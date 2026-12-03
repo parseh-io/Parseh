@@ -348,6 +348,15 @@ As built (lane D):
 - `cfg["pictured"]`: the pictogram ids on this computer (`wordstore.gen_cfg` adds
   `arasaacsearch.pictured()`); a picture not among them is never shown, and the `[^p]` credit names every
   pictogram shown. None means unfiltered (tests).
+- The target sentence's reading or transliteration (the specification's modifiers), forms 1, 2 and 5, for a
+  language not written in Latin letters, unless `reading` is `off`: `sentence_reading(code, text, blank)` ->
+  `{"reading", "translit"}`, fields `reading:` / `transliteration:` (the renderer: docs/studio-exercises.md).
+  `sentence_tokens(code, text)` gives each word's reading and sound: lib/words.py's proposal for Japanese
+  (kana) and Chinese (pinyin, its transliteration), else the dictionary word by word (`look_up`, each hit's
+  `translit`, the form's own sound); [] where neither is here (a device without them: no line). A cloze's
+  words that overlap the blank are one gap (`＿＿`, `___`): the line never says the answer. A
+  transliteration knowing fewer than two words in three is not given. Forms 3 and 4 have none: it would give
+  the order or the answer away.
 - "Mature" is Anki's: a review interval of 21 days or more. `reading`: `cards` (on the cards), `always`
   (also after a meaning choice), `off`.
 - `judge`'s `near` holds the synonyms (`syn`) and the word's other forms: right, but another word is wanted.

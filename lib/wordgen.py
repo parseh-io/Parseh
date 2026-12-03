@@ -621,6 +621,128 @@ def reading_of(code, head):
     return {}
 
 
+# ---------------------------------------------------------------- the sentence's reading
+
+_LATIN_PUNCT = str.maketrans({"؟": "?", "،": ",", "؛": ";", "。": ".", "、": ",", "！": "!", "？": "?",
+                              "：": ":", "；": ";", "，": ",", "।": ".", "«": "\"", "»": "\""})
+BLANK_READING = "＿＿"
+BLANK_TRANSLIT = "___"
+
+
+def sentence_tokens(code, text):
+    """The words of a target sentence with their reading and transliteration:
+    [(start, end, reading, translit)] over `text`, in order, or [] where nothing here
+    can say (no dictionary, no analyzer).  Tests replace this.
+
+    Where they come from is where the rest of Parseh gets them: a Japanese or Chinese
+    sentence is cut and read by lib/words.py (SudachiPy's kana, pypinyin's pinyin: the
+    proposal a chunk's word line starts from); any other script by the dictionary,
+    word by word (lib/lookup.py: each hit's `translit`, the form's own sound where the
+    source gives one -- xaridam, not xaridan).  A machine's reading, as a deck's vocab
+    card's is the dictionary's: a help to read the sentence, never graded."""
+    L = languages.get_or_default(code)
+    out = []
+    try:
+        if L.words:
+            import words as wordcut                              # noqa: E402
+            if wordcut.available(L.code):
+                pairs = wordcut.propose(text, L.code)
+                at = 0
+                for surface, reading in pairs:
+                    i = text.find(surface, at)
+                    if i < 0:
+                        return []
+                    at = i + len(surface)
+                    if L.reading_label:                          # Japanese: kana over the words
+                        out.append((i, at, reading or surface, ""))
+                    else:                                        # Chinese: pinyin is its transliteration
+                        out.append((i, at, "", reading or ("" if surface.strip() and
+                                                           unicodedata.category(surface[0])[0] in "LN"
+                                                           else surface)))
+                return out
+        import lookup                                            # noqa: E402
+        if not lookup.available(L.code):
+            return []
+        res = lookup.look_up(L.code, text) or {}
+        at = 0
+        for w in res.get("words") or ():
+            word = w.get("word") or ""
+            i = text.find(word, at)
+            if not word or i < 0:
+                continue
+            at = i + len(word)
+            hits = w.get("hits") or ()
+            h = hits[0] if hits else {}
+            if L.reading_label:
+                same = hits and fold(h.get("headword"), code) == fold(word, code)
+                out.append((i, at, (h.get("reading") if same else "") or word, ""))
+            else:
+                out.append((i, at, "", h.get("translit") or ""))
+    except Exception:                                            # a reading is a help, never a fault
+        return []
+    return out
+
+
+def sentence_reading(code, text, blank=None):
+    """{"reading", "translit"} of a target sentence, each one line or "": the words'
+    readings (kana) and transliterations, the punctuation of the sentence kept between
+    them.  `blank` = (at, len): the words that overlap the blank are one gap instead,
+    so a cloze's line never says the answer.  A transliteration that knows fewer than
+    two words in three is no help and is not given."""
+    toks = sentence_tokens(code, text) or []
+    if not toks:
+        return {"reading": "", "translit": ""}
+    lo, hi = (blank[0], blank[0] + blank[1]) if blank else (-1, -1)
+    reading, translit, known, words_n, gap = [], [], 0, 0, False
+
+    def punct(between):
+        p = "".join(ch for ch in between if not ch.isspace())
+        return p
+
+    prev = 0
+    for start, end, rd, tr in toks:
+        lead = punct(text[prev:start])
+        prev = end
+        if lead:
+            reading.append(lead)
+            translit.append(lead.translate(_LATIN_PUNCT))
+        if blank and start < hi and end > lo:
+            if not gap:
+                reading.append(BLANK_READING)
+                translit.append(BLANK_TRANSLIT)
+            gap = True
+            continue
+        gap = False
+        core = text[start:end]
+        if core and all(not (unicodedata.category(c)[0] in "LNM") for c in core):
+            reading.append(core)
+            translit.append(core.translate(_LATIN_PUNCT))
+            continue
+        words_n += 1
+        # a dictionary's word may carry the sentence's stop (است.): the stop is written after its sound
+        trail = ""
+        while core and unicodedata.category(core[-1])[0] not in "LNM":
+            trail, core = core[-1] + trail, core[:-1]
+        reading.append(_clean(rd) + (trail if not rd.endswith(trail) else ""))
+        if tr:
+            known += 1
+            translit.append(_clean(tr) + trail.translate(_LATIN_PUNCT))
+        else:
+            translit.append("…" + trail.translate(_LATIN_PUNCT))
+    tail = punct(text[prev:])
+    if tail:
+        reading.append(tail)
+        translit.append(tail.translate(_LATIN_PUNCT))
+
+    def join(parts):
+        line = " ".join(p for p in parts if p)
+        # punctuation sits on the word before it, as written
+        return re.sub(r"\s+([.,;:!?。、！？，：；)»\"])", r"\1", line).strip()
+    r = join(reading) if any(x for x in reading if x not in (BLANK_READING,)) else ""
+    t = join(translit) if words_n and known * 3 >= words_n * 2 else ""
+    return {"reading": _clean(r) if any(rd for _s, _e, rd, _t in toks) else "", "translit": _clean(t)}
+
+
 # ---------------------------------------------------------------- make
 
 def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
@@ -782,6 +904,15 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
         # a gloss in a right-to-left language is one {rtl} run, where bold is not read: its hit
         # is given by the Hint instead (the page offers it when the line has no bold)
         glossline = _gl(_bold_hit(s["dst"], hit, gloss) if hit and not G.rtl else s["dst"], G) if s["dst"] else ""
+        # THE TARGET SENTENCE'S READING OR TRANSLITERATION (the specification's modifiers: "where the
+        # language has one"; the setting: "as the cards already do"): a line under the sentence, drawn as
+        # a card's `reading` and `transliteration` fields are -- the transliteration hidden by the page's
+        # Hide transliterations.  A cloze's line has a gap where the word is; build the sentence and the
+        # whole sentence have none (it would give the order, or the answer, away).
+        said = {"reading": "", "translit": ""}
+        if form in (1, 2, 5) and cfg.get("reading", "cards") != "off" and L.script != "latin":
+            said = sentence_reading(code, src, (s["at"], s["len"]) if form in (1, 2) else None)
+        read_fields = [("reading", said["reading"]), ("transliteration", said["translit"])]
         if form in (1, 2):
             text = "[%s[[w]]%s]{tl}" % (_part(before).lstrip(), _part(after).rstrip())
             what = "Complete the sentence."
@@ -798,6 +929,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
                 rows = ["- [w] %s" % _tl(answer)]
                 ex["hint"]["first"] = fold(answer, code)[:1] if hinted else ""
             fields.append(("text", text))
+            fields += read_fields
             ex["markdown"] = _block("fill-blanks", fields, rows)
             ex["answer"] = answer
             ex["accept"] = [fold(answer, code)]
@@ -847,7 +979,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
             rows = ["- [%s] %s" % ("x" if ok else " ", _gl(v, G)) for v, ok in opts]
             fields = [("prompt", "What does the word in colour mean here? %s%s"
                        % (marked, footref)),
-                      ("image", PICTURE % show_pic if show_pic else "")]
+                      ("image", PICTURE % show_pic if show_pic else "")] + read_fields
             if cfg.get("reading") == "always" and (reading.get("translit") or reading.get("reading")):
                 fields.append(("explanation-correct", "%s: %s" % (
                     _clean(word["head"]), _clean(" · ".join(x for x in (reading.get("reading"),

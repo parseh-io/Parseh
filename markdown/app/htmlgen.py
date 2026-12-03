@@ -1414,8 +1414,8 @@ def _render_exercise_placement(b, preview, ctx):
         # it already carries the whole body, this one included.
         here = ("" if (b["fields"].get("content-direction") or "").strip()
                 else (_dir_lang() if mdparser.is_target_line(text) else ""))
-        return ('<div class="ex-fill"%s>%s</div><div class="ex-bank" role="group" tabindex="0" data-bank="1">%s</div>'
-                % (here, "".join(sentence), "".join(bank)))
+        return ('<div class="ex-fill"%s>%s</div>%s<div class="ex-bank" role="group" tabindex="0" data-bank="1">%s</div>'
+                % (here, "".join(sentence), _said_lines(b), "".join(bank)))
 
     ordered = sorted(items, key=lambda ix: int(ix[1]["mark"])
                      if str(ix[1]["mark"]).isdigit() else ix[0])
@@ -1449,6 +1449,22 @@ def _render_exercise_placement(b, preview, ctx):
 # Words door draw them alike.  What the learner types is judged in the page (app.js, judgeTyped), folded the way the
 # dictionary folds a word (lib/lookup.py _fold(_bare(...))): the page cannot ask the server, a deck studied away
 # from the computer has none, so the language's folding travels on the exercise as data-fold-*.
+
+def _said_lines(b):
+    """`reading` and `transliteration` on an exercise that is not a card (a0.8.0, the Words door): the
+    target sentence's reading (kana) and transliteration, a line each under the sentence, drawn as a vocab
+    card draws its own -- the transliteration in .ex-card-transliteration, which the page's Hide
+    transliterations hides, and the head then has that switch (_draw_exercise)."""
+    f = b["fields"]
+    out = ""
+    reading = (f.get("reading") or "").strip()
+    translit = (f.get("transliteration") or "").strip()
+    if reading:
+        out += '<p class="ex-said ex-said-reading"%s>%s</p>' % (_dir_lang(), esc(reading))
+    if translit:
+        out += '<p class="ex-said ex-card-transliteration" dir="ltr">%s</p>' % esc(translit)
+    return out
+
 
 def _typed_fill(b):
     return (b["fields"].get("answer-mode") or "").strip().lower() == "typed"
@@ -1515,8 +1531,8 @@ def _render_typed_fill(b, preview, ctx):
     hint = (b["fields"].get("hint") or "").strip().lower() == "first-letter" and not preview
     bar = ('<div class="ex-typed-bar"><button type="button" class="btn small ex-hint" '
            'title="Show the first letter of every blank">Hint</button></div>' if hint else "")
-    return ('<div class="ex-fill ex-fill-typed"%s%s>%s</div>%s'
-            % (here, _fold_attrs(), "".join(sentence), bar))
+    return ('<div class="ex-fill ex-fill-typed"%s%s>%s</div>%s%s'
+            % (here, _fold_attrs(), "".join(sentence), _said_lines(b), bar))
 
 
 def _render_exercise_translate(b, preview, ctx):
@@ -1952,8 +1968,11 @@ def _draw_exercise(b, ctx):
                      b["fields"].get("opposite-transliteration"))) or (
                     card_kind == "vocab" and not b["fields"].get("front") and
                     b["fields"].get("transliteration"))
+    # an exercise that is not a card may carry its sentence's transliteration too (_said_lines)
+    said_translit = b["primitive"] != "flashcard" and bool((b["fields"].get("transliteration") or "").strip())
     translit = ('<button type="button" class="ex-translit-switch" aria-pressed="false"></button>'
-                if b["primitive"] == "flashcard" and not b["errors"] and has_translit else "")
+                if not b["errors"] and ((b["primitive"] == "flashcard" and has_translit) or said_translit)
+                else "")
     # AND A SEQUENCE SAYS WHETHER IT CAN BE DRAGGED.  Its blocks have arrows
     # (_ex_item), and on a touch screen those are the only thing that works
     # properly -- so dragging starts turned off where the pointer is a finger,
@@ -1988,6 +2007,10 @@ def _draw_exercise(b, ctx):
                     _blocks_in_field(field[1], (b.get("_field_text") or {}).get("prompt")), ctx)
             else:
                 prompt_html = '<div class="ex-prompt">%s</div>' % _ex_prompt(prompt, ctx)
+    if b["primitive"] not in ("flashcard", "placement") and not b["errors"]:
+        # a choice's sentence is in its prompt: its reading goes under the prompt (a fill-in's goes under
+        # the sentence, in _render_exercise_placement)
+        prompt_html += _said_lines(b)
     if b["errors"]:
         body = '<div class="ex-invalid"><strong>Exercise needs attention.</strong><ul>%s</ul></div>' % "".join(
             '<li>%s</li>' % esc(e) for e in b["errors"])

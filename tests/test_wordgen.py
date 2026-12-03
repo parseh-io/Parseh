@@ -424,6 +424,60 @@ class OtherLanguages(unittest.TestCase):
         self.assertGreater(len(wordgen.build_pieces(c, "ja", "犬と猫と鼠とパンと犬と猫と鼠とパン。")),
                            wordgen.BUILD_MAX_WORDS)
 
+    def test_the_target_sentence_has_its_reading_and_transliteration(self):
+        # the specification's modifiers: "The reading or transliteration of the target sentence, where the
+        # language has one"; the blank never says the answer (a0.8.0 review, point 4)
+        old = wordgen.sentence_tokens
+        self.addCleanup(setattr, wordgen, "sentence_tokens", old)
+
+        def ja(code, text):
+            words = [("犬", "いぬ"), ("は", "は"), ("庭", "にわ"), ("で", "で"), ("寝ています", "ねています")]
+            out, at = [], 0
+            for w, r in words:
+                i = text.find(w, at)
+                out.append((i, i + len(w), r, ""))
+                at = i + len(w)
+            return out
+        wordgen.sentence_tokens = ja
+        c = F.japanese(os.path.join(self.tmp, "ja.db"))
+        self.addCleanup(c.close)
+        ex = wordgen.make(c, "犬", None, {"lang": "ja", "gloss": "en"}, set(), "s")
+        self.assertIn("reading: ＿＿ は にわ で ねています。", ex["markdown"])
+        self.assertNotIn("いぬ", ex["markdown"])                       # the blank's reading is not given
+        self.assertEqual(errors_of(ex, "ja"), [])
+        html = decks.render_item({"lang": "ja"}, {"markdown": ex["markdown"], "footnotes": ex["footnotes"]}, None)
+        self.assertIn('class="ex-said ex-said-reading"', html)
+        choice = wordgen.make(c, "犬", LEARNING, {"lang": "ja", "gloss": "en"}, set(), "s", direction="comprehension")
+        self.assertIn("reading: いぬ は にわ で ねています。", choice["markdown"])   # nothing to hide there
+        self.assertEqual(errors_of(choice, "ja"), [])
+        off = wordgen.make(c, "犬", None, {"lang": "ja", "gloss": "en", "reading": "off"}, set(), "s")
+        self.assertNotIn("reading:", off["markdown"])
+
+        def fa(code, text):
+            sounds = {"سگ": "sag", "من": "man", "در": "dar", "خانه": "xāne", "خواب": "xāb", "است.": "ast"}
+            out, at = [], 0
+            for w in text.split():
+                i = text.find(w, at)
+                out.append((i, i + len(w), "", sounds.get(w, "")))
+                at = i + len(w)
+            return out
+        wordgen.sentence_tokens = fa
+        p = F.persian(os.path.join(self.tmp, "fa.db"))
+        self.addCleanup(p.close)
+        ex = wordgen.make(p, "سگ", None, {"lang": "fa", "gloss": "en"}, set(), "s")
+        self.assertIn("transliteration: ___ man dar xāne xāb ast.", ex["markdown"])
+        self.assertNotIn("sag", ex["markdown"])
+        self.assertEqual(errors_of(ex, "fa"), [])
+        html = decks.render_item({"lang": "fa"}, {"markdown": ex["markdown"], "footnotes": ex["footnotes"]}, None)
+        self.assertIn('<p class="ex-said ex-card-transliteration" dir="ltr">___ man dar xāne xāb ast.</p>', html)
+        self.assertIn("ex-translit-switch", html)                     # Hide transliterations hides it
+        # a Latin script has none to give, whatever the dictionary says
+        wordgen.sentence_tokens = lambda code, text: [(0, len(text), "", "rom")]
+        it = F.italian(os.path.join(self.tmp, "it.db"))
+        self.addCleanup(it.close)
+        self.assertNotIn("transliteration:", wordgen.make(it, "cane", None, {"lang": "it", "gloss": "en"},
+                                                          set(), "s")["markdown"])
+
     def test_turkish_dotted_capitals(self):
         c = F.turkish(os.path.join(self.tmp, "tr.db"))
         self.addCleanup(c.close)

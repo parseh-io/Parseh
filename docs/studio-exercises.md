@@ -148,6 +148,11 @@ answer-direction: rtl
 
 ## Typed answers
 
+A `fill-blanks` or a choice may also carry `reading:` and `transliteration:` (a0.8.0, the Words door): the target
+sentence's reading (Japanese kana) and transliteration, each one line, drawn under the sentence (a fill-in) or
+under the prompt (a choice) as a vocab card draws its own -- the transliteration in `.ex-card-transliteration`,
+so **Hide transliterations** hides it, and the exercise's head then has that switch (`htmlgen._said_lines`).
+
 Two things are typed rather than chosen (a0.8.0, made for the Words door and ordinary features of the dialect, so a document, a deck and the Words door draw them alike): the typed blank of `fill-blanks` (above) and `translate-sentence`.
 
 ```markdown
