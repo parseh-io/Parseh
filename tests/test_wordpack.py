@@ -58,10 +58,13 @@ def make_corpus(path, code, rows, numbers=False, pivots=()):
     `pivots` [(src, dst, src_no, dst_no, via, mid, mid_no, routes)] make the
     pivot and ptok tables of docs/words.md."""
     c = corpus.create(path)
-    if numbers:
-        for col, typ in (("src_no", "INTEGER"), ("dst_no", "INTEGER"),
-                         ("src_by", "TEXT"), ("dst_by", "TEXT")):
-            c.execute("ALTER TABLE pair ADD COLUMN %s %s" % (col, typ))
+    # corpus.create makes today's format (2: numbers and the pivot tables);
+    # a fixture of an older corpus takes away what that one did not have.
+    if not numbers:
+        for col in ("src_no", "dst_no", "src_by", "dst_by"):
+            c.execute("ALTER TABLE pair DROP COLUMN %s" % col)
+    if not pivots:
+        c.executescript("DROP TABLE IF EXISTS ptok; DROP TABLE IF EXISTS pivot;")
     df = {}
     for r in rows:
         if numbers:
@@ -75,12 +78,6 @@ def make_corpus(path, code, rows, numbers=False, pivots=()):
             df[w] = df.get(w, 0) + 1
     c.executemany("INSERT INTO df (word, n) VALUES (?,?)", sorted(df.items()))
     if pivots:
-        c.executescript("""
-            CREATE TABLE pivot (id INTEGER PRIMARY KEY, src TEXT, dst TEXT, src_no INTEGER,
-              dst_no INTEGER, src_by TEXT, dst_by TEXT, via TEXT, mid TEXT, mid_no INTEGER,
-              routes INTEGER);
-            CREATE TABLE ptok (word TEXT, pivot_id INTEGER);
-            CREATE INDEX ptok_ix ON ptok(word);""")
         for src, dst, sno, dno, via, mid, mno, routes in pivots:
             pid = c.execute("INSERT INTO pivot (src, dst, src_no, dst_no, src_by, dst_by, via, "
                             "mid, mid_no, routes) VALUES (?,?,?,?,?,?,?,?,?,?)",
@@ -99,16 +96,20 @@ def make_dict(path, entries, examples=None, topics=None, meta=None):
     trans, ref)] and `topics` [(entry_id, sense, topic)] make the a0.8.0
     tables, absent otherwise."""
     c = lookup.create(path)
+    # lookup.create makes a0.8.0's example and topic tables; an older
+    # dictionary (examples/topics None) had neither.
+    if examples is None:
+        c.execute("DROP TABLE IF EXISTS example")
+    if topics is None:
+        c.execute("DROP TABLE IF EXISTS topic")
     for eid, head, pos, sense, forms in entries:
         c.execute("INSERT INTO entry (id, headword, pos, sense) VALUES (?,?,?,?)",
                   (eid, head, pos, sense))
         for f in [head] + list(forms):
             c.execute("INSERT INTO form (form, entry_id) VALUES (?,?)", (f, eid))
     if examples is not None:
-        c.execute("CREATE TABLE example (entry_id INTEGER, sense INTEGER, text TEXT, trans TEXT, ref TEXT)")
         c.executemany("INSERT INTO example VALUES (?,?,?,?,?)", examples)
     if topics is not None:
-        c.execute("CREATE TABLE topic (entry_id INTEGER, sense INTEGER, topic TEXT)")
         c.executemany("INSERT INTO topic VALUES (?,?,?)", topics)
     for k, v in dict({"licence": "CC BY-SA 4.0", "built": "2026-11-30"}, **(meta or {})).items():
         c.execute("INSERT INTO meta VALUES (?,?)", (k, v))
