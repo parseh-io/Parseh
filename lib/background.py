@@ -6,7 +6,7 @@ being added, a reader being made, a sync's build, a tidying at the start -- runs
 On a device with few and slow processors a tap's request then waits behind that work.  Two things help, and every
 long worker thread does both:
 
-  * `lower_this_thread()`, first thing: the thread drops to the lowest priority the system gives (Linux and
+  * `lower_this_thread()`, first thing, in the app mode only: the thread drops to the lowest priority the system gives (Linux and
     Android name a thread by its own id for this; elsewhere nothing changes), so whatever it does outside the
     interpreter -- reading and writing files, unpacking, hashing -- waits for the pages' threads;
   * `breathe()` between two units of its work (a chapter, a file, a book): the interpreter's lock is let go and
@@ -26,8 +26,17 @@ LOWEST = 19
 
 
 def lower_this_thread():
-    """This thread alone to the lowest priority -> True when it was lowered."""
+    """This thread alone to the lowest priority -> True when it was lowered.
+
+    In the app mode only (owner, 2026-12-03): on the computer a book's build keeps its normal priority, and so
+    does every process a lowered thread would start (a child inherits the thread's priority)."""
     if sys.platform not in ("linux", "android"):
+        return False
+    try:
+        import appmode
+        if not appmode.on():
+            return False
+    except ImportError:
         return False
     try:
         os.setpriority(os.PRIO_PROCESS, threading.get_native_id(), LOWEST)

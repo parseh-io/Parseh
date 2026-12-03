@@ -19,7 +19,8 @@ slow device, below.
   process. A run the `:build` process stops (its timeout: -9) or loses (-1) is an ordinary failed run.
 - **Long work gives way to the pages** (`lib/background.py`). Every long worker thread — adding on the device
   (`lib/appadd.py`), a book's build (`lib/bookbuild.py`), a sync (`lib/syncexchange.py`), the analyzers' fetch,
-  the start's tidying — drops to the lowest priority, and unpacking and checking a book give the interpreter's
+  the start's tidying — drops to the lowest priority in the app mode (on the computer a build, and every process
+  it starts, keeps its normal priority), and unpacking and checking a book give the interpreter's
   lock away between two files and two chapters. This alone does not make pure Python cheaper: the `:build`
   process is what keeps a build off the pages.
 - **The start answers first** (`serve.py`). The studio — its renderer, decks, exports, LaTeX — and about sixty

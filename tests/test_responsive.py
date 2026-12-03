@@ -326,5 +326,42 @@ class OffRoutes(unittest.TestCase, Drive):
         self.drive()
 
 
+class LoweredOnlyInTheAppMode(unittest.TestCase):
+    """Long work gives way to the pages in the app mode; on the computer a build, and every process a worker
+    thread starts, keeps its normal priority (owner, 2026-12-03).  Read from the system, in a thread of its own."""
+
+    def nice_after_lowering(self):
+        import background
+        got = {}
+
+        def run():
+            got["lowered"] = background.lower_this_thread()
+            got["nice"] = os.getpriority(os.PRIO_PROCESS, threading.get_native_id())
+            got["child"] = int(subprocess.run([sys.executable, "-c", "import os; print(os.nice(0))"],
+                                              capture_output=True, text=True).stdout)
+        t = threading.Thread(target=run)
+        t.start()
+        t.join(30)
+        return got
+
+    @unittest.skipUnless(sys.platform == "linux", "a thread's own priority is Linux's")
+    def test_the_computer_keeps_normal_priority(self):
+        start = os.getpriority(os.PRIO_PROCESS, 0)
+        with mock.patch.dict(os.environ, {"PARSEH_APP": ""}):
+            appmode.reload()
+            got = self.nice_after_lowering()
+        appmode.reload()
+        self.assertEqual(got, {"lowered": False, "nice": start, "child": start})
+
+    @unittest.skipUnless(sys.platform == "linux", "a thread's own priority is Linux's")
+    def test_the_app_mode_lowers_the_thread_and_what_it_starts(self):
+        undo = app_on()
+        self.addCleanup(undo)
+        got = self.nice_after_lowering()
+        self.assertEqual(got, {"lowered": True, "nice": 19, "child": 19})
+        self.assertEqual(os.getpriority(os.PRIO_PROCESS, threading.get_native_id()),
+                         os.getpriority(os.PRIO_PROCESS, 0), "the thread that asked is untouched")
+
+
 if __name__ == "__main__":
     unittest.main()
