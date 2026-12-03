@@ -95,6 +95,19 @@ Name them wherever you use them (the credit is written, word for word, in
 `arasaac/LICENSE-ARASAAC.txt`), never use them for commercial purposes, and
 share what you make with them on the same licence.
 
+**Words**, the door that teaches vocabulary, ships nothing and fetches
+nothing of its own. It makes a small practice pack for each pair of
+languages (`corpus/it-en.words.db`) from what is already installed, and
+every exercise it draws says where its sentence came from, under that
+source's licence: Tatoeba's sentences with their numbers and authors
+(**CC BY 2.0 FR**), Wiktionary's examples and topic labels, naming the
+entry (**CC BY-SA 4.0**), WordNet's classes of words (the WordNet
+licence, which travels in the file), ARASAAC's pictograms in ARASAAC's
+own words (**CC BY-NC-SA 4.0**: never for commercial use, and shared on
+the same licence), and your own chunks, naming the book or video they
+are from. An exercise you keep into a deck keeps its source, so the
+deck's export carries that licence with it.
+
 **The linguistic analyzers**, fetched only if you ask on
 [Settings → Linguistic analysis](../lookup-and-languages/linguistic-analysis.md), each keep their own licence: UDPipe
 (MPL-2.0), Farahidi (GPL-3.0-or-later) and Starlang's Turkish morphology (GPL-3.0). UDPipe's **models** are

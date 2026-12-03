@@ -285,3 +285,96 @@ As built (lane D). The module docstring lists the API; what a later lane needs t
 `words/<pair>/schedule/<file>.json` is a `progress` unit (`wordprog:`), newest answer wins, never asked;
 `pair.json` a `choice` unit (asked); `blocked.json` combined by union (`wordblock:`), never asked. The pack
 is never carried.
+
+As built (lane F; `lib/syncunits.py`, `lib/syncrules.py`, docs/sync.md "The Words door"):
+
+| File | Unit | Rule |
+| --- | --- | --- |
+| `words/<pair>/schedule/<file>.json` | `wordprog:<pair>/<file name without .json>` (`wordprog:it-en/cane%7Cdog`) | `progress` |
+| `words/<pair>/pair.json` | `wordpair:<pair>` | `choice`: asked when changed on both |
+| `words/<pair>/blocked.json` | `wordblock:<pair>` | `additions`, combined by union: never asked, not even a deletion |
+
+- Only these three are units. Anything else in a pair's folder (a cache of due dates, a temporary file, a
+  name `wordstore.file_of` never makes) is never carried; a folder that is not `<code>-<gloss>` is no pair.
+  `syncunits.SHELVES["words"]` is `wordstore.WORDS_DIR` (serve.py passes it; the harnesses point it at their
+  tree).
+- **A word on both devices: the newest answer wins** (`history[].at`, `state.last_review`, compared in UTC
+  whatever each device's time zone). Only between two versions with the same latest answer does the newer
+  non-answer change win: a rest (`retired_at`), a split (`split_at`), a bring-forward (`brought`), an
+  adding (`added.at`). So a whole word another device answered beats this device's rested copy of it.
+- **Splits across devices.** Two devices' packs may disagree about a split (another corpus, another date).
+  The store then hands the word back and forth as each studies it, and loses nothing: (1) when the store
+  rests a whole word whose file came back to life with an answer given elsewhere on a translation's
+  sentences, newer than anything that part reflects, the part takes the whole word's state
+  (`wordstore._reconcile`); (2) a part merged back and split again keeps its own history (it used to start
+  with an empty one), by the pack or by evidence.
+- **Titles.** A unit is named to the learner as the word, never as its file: "Words, Italian–English: cane
+  (dog)", "Words, Italian–English: the settings", "…: the sentences flagged as bad" (`syncrules.title`).
+
+## The pack on a device (lane F: `lib/wordjobs.py`, the job `words-pack` of `lib/syncjobs.py`)
+
+A device studies with a pack and no corpus: `wordstore` opens only the pack (proved by
+`tests/test_sync_words.py` `PackJob`, a device with no `corpus/it-en.db` that fetches a pack and draws an
+exercise from it). It gets one built here (lane C's `wordpack.build`, from its own corpus), or **built by a
+paired computer and fetched**, as one of the jobs a device already sends:
+
+- The job `words-pack`, args `{"lang": code, "gloss": gloss}` (`ar.egy` for a variety). A computer can when
+  its capabilities' `word_corpora` (the pairs it has a corpus of, `["it-en", …]`) hold the pair. It sends
+  its own pack as it is when that pack is current (`pack_state`), else builds it first (`wordpack.build`,
+  with the job's progress bar and Stop), and sends a copy as the one output file `pack.words.db`. The
+  device checks it (this format, this very pair, `PRAGMA quick_check`), writes `fetched_from` (the
+  computer's name) and `fetched_at` into its meta, and swaps it in with one `os.replace`
+  (`wordjobs.install`). A pack of another pair, or a damaged one, ends the job failed in words, and is not
+  fetched again at every look. The notification says "Practice pack ready … Tap to study."
+
+**A rebuilt corpus rebuilds the pack — by being seen, not by a hook.** Nothing rebuilds a pack behind the
+learner's back (Italian's takes minutes). `wordjobs.pack_state` compares the pack's `corpus_built` and
+`dict_built` with the corpus's and the dictionary's `built` now, and the files' times with the pack's (a
+corpus fetched again the same day has the same date stamp): a pack built here is `behind` when either was
+fetched again after it, or a dictionary was installed after a pack built without one; the page offers
+"Build it again" with the reason. A pack fetched from another computer was made from that computer's
+corpus: nothing here can call it behind, so it never is (fetching it again is the learner's to ask).
+ARASAAC or WordNet installed after the pack are not compared (the pack's `has` says what it had; a
+rebuild adds them).
+
+### The API for the door's pages (lane E)
+
+```
+syncjobs.start_words_pack(code, gloss, prefer=None, link=None) -> job
+    "Get it from a computer": asks a paired computer to build and send the pack.  One open job per pair: a
+    job of this pair still waiting or running is answered again, not asked twice.  `prefer` = a partner id
+    (the page's "from <computer>"); `link` = where the notification lands (default "/m/words/").
+    ValueError (wordjobs.WordsJobError) for a pair this Parseh does not know.
+syncjobs.words_pack_job(code, gloss) -> job | None      the newest pack job of this pair asked here
+    job = syncjobs.view()'s shape: {"id", "kind": "words-pack", "title": "Practice pack: Italian–English",
+          "state": waiting|taken|done|failed|cancelled, "say" (in words: "waiting for a computer",
+          "on <computer>", "building the practice pack…", "done", the reason), "reason", "progress": [done,
+          total]|None, "taken_by_name", "args": {"lang", "gloss"}, "result" (done: {"lang", "gloss",
+          "built", "size", "built_on"}), …}
+    cancel: syncjobs.cancel(job["id"]);  ended jobs leave the list with syncjobs.remove(job["id"])
+syncjobs.who_can("words-pack", {"lang": code, "gloss": gloss}) -> [{"id", "name", "reachable", "can"}]
+    the computers to offer ("can" None: never heard from)
+syncjobs.can_here("words-pack", {...}) -> (bool, why)   this computer has the corpus (build here instead)
+wordjobs.pack_state(code, gloss) -> {"state": "missing"|"old format"|"current"|"behind", "why": "" | words,
+    "built", "size", "words", "fetched_from", "fetched_at", "corpus": bool (this device can build it)}
+wordjobs.wordpack_stale(code, gloss) -> "" | why        "" also for a missing pack (missing is not behind)
+wordjobs.pair_words(code, gloss) -> "Italian–English"
+```
+
+No route is added for these: the door's routes (lane E, serve.py) call them. The device's job travels
+through the existing ones (`/__jobs/…`, Settings → Jobs lists it, Activity shows its bar).
+
+### Pictures for Words only
+
+A device that wants pictures only for Words fetches the pictograms its packs name (their `pict` tables),
+not 160 MB: `wordjobs.pack_pictogram_ids(code, gloss)`, `wordjobs.words_pictogram_ids()` (every pack here),
+`wordjobs.pictures_plan()` (`{"ids", "locales", "resolution", "plan"}`: the size before), and
+`wordjobs.start_pictures(update=False)`, which runs lane A's `getarasaac.start(locales, resolution,
+ids=[…], refresh=update)` as the Settings job (English and each pack's language ARASAAC offers). Settings →
+Pictograms (`/settings/api/arasaac/words`, `{"update": bool}`, the `arasaac.get` setting) and the mobile
+Settings' ARASAAC card offer it as its own button ("Pictures for Words only · N pictures, size"), say such
+an install as it is ("pictures for Words only: N", never "part of it"), and offer "Update the pictures for
+Words" (the packs' pictograms again, new ones included) beside "Get every pictogram". `getarasaac.status()`
+gains `categories` (whether the records carry ARASAAC's categories); an install without them says "Update
+to get the categories Words offers as topics". The reading help's English synonyms row says whether
+WordNet's classes of words came with them.

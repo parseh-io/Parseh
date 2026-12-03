@@ -251,6 +251,26 @@ def arasaac_credits():
                         "ARASAAC&rsquo;s terms of use</a>" % esc(getarasaac.TERMS))}
 
 
+def words_credits():
+    """Whose work an exercise of the Words door is made of (a0.8.0): {"words": (whose, the licences as HTML)}.
+    The door ships nothing and distributes nothing by itself; each source is the download it came in, under
+    that download's licence, and each exercise's ⓘ names the one it was made from."""
+    import getarasaac
+    import getcorpus
+    import getdict
+    import getsyn
+    who = ("Tatoeba&rsquo;s contributors, named with each sentence&rsquo;s number; Wiktionary&rsquo;s contributors, "
+           "named by the entry; %s; %s; and you, or the authors of your books and videos"
+           % (esc(getsyn.SOURCE), esc(getarasaac.SOURCE)))
+    lic = "; ".join((licence_link(getcorpus.LICENCE) + " (Tatoeba)",
+                     licence_link(getdict.LICENCE) + " (Wiktionary&rsquo;s examples and topic labels)",
+                     licence_link(getsyn.LICENCE, "WordNet") + " (WordNet&rsquo;s classes of words)",
+                     licence_link(getarasaac.LICENCE) + " (the pictograms: never for commercial use, "
+                     "and shared on the same licence)",
+                     "your own chunks are yours, and the book&rsquo;s or the video&rsquo;s"))
+    return {"words": (who, lic)}
+
+
 def credits():
     """Whose work each download of the reading help is, and under which
     licence: {what: (whose, the licence as HTML)} -- "dict", "corpus",
@@ -274,6 +294,7 @@ def credits():
         out["components:" + key] = (esc(pack["attribution"]), licence_link(pack["licence"]))
     out.update(speech_credits())
     out.update(arasaac_credits())
+    out.update(words_credits())
     import analysispins
     out["analysis"] = (esc(analysispins.MODEL_CREDIT),
                        licence_link(analysispins.MODEL_LICENCE) + " &mdash; the UDPipe models: free for non-commercial use")
@@ -328,6 +349,16 @@ def fetched():
         "<a href=\"/settings/arasaac/\">Pictograms (ARASAAC)</a>, in Settings. The credit "
         "ARASAAC asks for is written beside them, in <code>arasaac/LICENSE-ARASAAC.txt</code>.",
         *who["arasaac"]))
+    out.append(work(
+        "Words: the practice packs",
+        "One small file per pair of languages, in <code>corpus/</code> beside the sentences "
+        "(<code>it-en.words.db</code>), made on this computer or device from what is installed &mdash; or "
+        "made by a paired computer and fetched &mdash; and never synced. Every exercise the Words door draws "
+        "from it says where its sentence came from: Tatoeba&rsquo;s sentence numbers and authors, the "
+        "Wiktionary entry an example or a topic label is from, WordNet&rsquo;s classes of words, ARASAAC&rsquo;s "
+        "pictograms in ARASAAC&rsquo;s own words, or the book or video one of your own chunks is from. An "
+        "exercise kept into a deck keeps its source, and the deck&rsquo;s export carries that licence with it.",
+        *who["words"]))
     out.append(work(
         "The optional linguistic analyzers",
         "In <code>analysis/</code>, when you ask for them under <a href=\"/settings/analysis/\">Linguistic "
