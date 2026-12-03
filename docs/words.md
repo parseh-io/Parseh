@@ -153,7 +153,18 @@ sent(id INTEGER PRIMARY KEY, key TEXT, trans TEXT /* '' = unsorted */, source IN
      origin TEXT /* JSON: what the origin sheet says, see wordgen */,
      others TEXT /* JSON: the folded word keys of the sentence's other words */)
 pict(key TEXT, pid INTEGER, names INTEGER /* how many pictograms the word names */, flags INTEGER)
+alt(dst TEXT /* a gloss sentence of a kept whole sentence */, src TEXT /* a target sentence the corpus links to it */)
+                             -- index alt_ix; PACK_FORMAT 2 (a0.8.0 review)
 ```
+
+`alt` holds **every known human translation** the full sentence (form 4) accepts (the specification's table:
+"compared with every known human translation"): `_Builder.alternatives`, after the sentences are written,
+reads `pair` once in row order (its `dst` has no index) and keeps, for each `dst` of a kept whole sentence
+that is not a pivot, every `src` the corpus links to it, deduplicated as written and capped at `ALT_MAX = 20`
+(only for sanity: Tatoeba's most translated short lines have dozens, a 6–15-word sentence a handful, and a
+list longer than that is not read). A `dst` whose only `src` is the kept sentence adds nothing and is not
+written. They are in the pack because a device may hold the pack without the corpus. `meta.has.alternatives`
+counts the rows. `PACK_FORMAT` went to 2 with it: a pack of format 1 is built again.
 
 Rules of the build: sentences 6–15 words (4–5 kept, scored lower, only when a word has fewer than three),
 the word in the sentence's own band, no near-duplicates (same folded words), at most five kept per
@@ -316,7 +327,9 @@ As built (lane D):
   distractor in the answer's inflection where its form table has one); 2 the same with `answer-mode: typed`
   (`hint: first-letter` while learning), one `- [w]` row per accepted answer; 3 `construct-sentence`, one
   `- [n] [token]{tl}` per word, spaced languages, at most 8 words; 4 `translate-sentence`, `text:` the gloss
-  sentence, a `- [x] [translation]{tl}` row for every stored human translation of it; 5 `single-choice`, the
+  sentence, a `- [x] [translation]{tl}` row for every human translation of it: the word's own sentences with
+  that gloss sentence and the pack's `alt` rows for it (`wordgen._alternatives`; none for a pack without the
+  table), deduplicated by their folded text; 5 `single-choice`, the
   word marked in colour inside its `{tl}` sentence (a segmented colour run,
   `[[before[word]{crimson}after]]`, since bold is not parsed inside `[…]{tl}`), the right answer the meaning
   that sentence carries (`_meaning_here`: its sorted translation, else the shown form, else the dictionary's
@@ -359,6 +372,7 @@ words/<key>-<gloss>/
     blocked.json         {"refs": {ref: {"at": iso, "src": "…"}}}
     schedule/<file>.json {"key", "head", "trans", "level", "rank", "introduced": iso,
                           "added": {"at", "meaning", "sentence", "own"?}?, "split": "pack"|"evidence"?,
+                          "form1": {"on", "at"}?,
                           "state": {srs state}, "history": [{"at", "rating", "result", "before",
                           "form", "ref", "trans", "typed"?, "override"?}]}
 ```
@@ -396,6 +410,14 @@ As built (lane D). The module docstring lists the API; what a later lane needs t
   neither the pack's translations nor the word's gloss give is the learner's). The ⓘ sheet then names
   the pair as theirs: "The word and its meaning, both typed by you", "A sentence and its meaning, both
   typed by you", or, beside a door's sentence that shows it, "The meaning “…” is the one you typed".
+- `form1` (`keep_on_form1(code, gloss, word, on, now)`, POST `/words/api/form1 {word, on}`): the word is kept
+  on the bank cloze (the specification: "where typing the target script is a barrier, the learner can keep a
+  word on form 1"). Written into every file of the word; a part split later inherits it; a word never studied
+  gets a file holding only the choice (`_choice_only`: still offered as new). wordgen then gives form 1 in
+  production at every stage and flip cards for a word with no sentence; comprehension is unchanged. `next()`
+  says `form1` for the ⓘ sheet's button; the word's page has the same button. Sync: `form1.at` is a change
+  that is not an answer (`syncrules._latest_change`), so between two versions with the same latest answer
+  the newer choice wins.
 - An added word is the first of the next session, before the reviews due (several in the order added).
 - History rows carry `added: true` on the first answer of a word added by hand: such an answer is not
   counted against `new_per_day` (the door counts its own day, not `srs.today_counts`).

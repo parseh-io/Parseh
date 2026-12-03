@@ -240,6 +240,15 @@ def _pictures(pack, key, here=None):
             and (here is None or pid in here)]
 
 
+def _alternatives(pack, dst):
+    """Every target-language sentence the corpus links to this gloss sentence (the pack's `alt`,
+    lib/wordpack.py alternatives); [] for a pack without the table."""
+    try:
+        return [r[0] for r in pack.execute("SELECT src FROM alt WHERE dst = ? ORDER BY rowid", (dst,))]
+    except Exception:                 # sqlite3.OperationalError: a pack made before the table
+        return []
+
+
 _SENT_COLS = ("id", "trans", "source", "src", "dst", "form", "at", "len", "hit", "level",
               "words", "whole", "ref", "origin", "others")
 
@@ -567,6 +576,11 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
     direction = direction or cfg.get("direction") or "production"
     st = stage(sched)
     typed = cfg.get("typed", True)
+    # KEPT ON FORM 1 (the word's own choice, wordstore.keep_on_form1): where typing the target
+    # script is a barrier, the word is asked from the bank in production, whatever its stage;
+    # its cards turn into flip cards (nothing typed).  Comprehension types nothing in the
+    # target script and is unchanged.
+    form1 = isinstance(sched.get("form1"), dict) and bool(sched["form1"].get("on"))
     word = _word(pack, u["word"]) if pack is not None else None
     door_gloss = (word or {}).get("gloss") or ""
     if word is None:
@@ -649,7 +663,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
                 s = _pick_sentence(sorted_, sched.get("history"), set(known or ()), rng)
             else:
                 form = 1
-    elif st == "new":
+    elif st == "new" or form1:
         form = 1
     elif st == "learning":
         form = 2 if typed else 1
@@ -725,9 +739,17 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
             ex["answer"] = _clean(src)
             ex["accept"] = [fold_text(src, code)]
         elif form == 4:
+            # "Compared with every known human translation" (the specification's table): the other
+            # sentences of the corpus linked to the same gloss sentence, which the pack keeps in
+            # `alt`, and this word's other sentences with that gloss sentence
             same = [x["src"] for x in cands if fold_text(x["dst"], gloss) == fold_text(s["dst"], gloss)
                     and x["whole"] and x["source"] != PIVOT]
-            alts = [src] + [x for x in same if x != src]
+            alts, seen = [], set()
+            for a in [src] + same + _alternatives(pack, s["dst"]):
+                f = fold_text(a, code)
+                if f and f not in seen:
+                    seen.add(f)
+                    alts.append(a)
             ex["markdown"] = _block("translate-sentence", [
                 ("prompt", "Translate into %s.%s" % (kind, footref)), ("text", glossline)],
                 ["- [x] %s" % _tl(a) for a in alts])
@@ -763,7 +785,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
             picture_used = show_pic
     elif form in (6, 7):
         head = word["head"]
-        flip = not typed or cfg.get("cards") == "flip"
+        flip = not typed or cfg.get("cards") == "flip" or (form1 and direction == "production")
         production = direction == "production"
         picture_used = pic if form == 7 else None
         if form == 7:

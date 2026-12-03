@@ -114,6 +114,19 @@ class Forms(Base):
         self.assertRegex(ex["markdown"], r"(?m)^- \[x\] \[.+\]\{tl\}$")
         self.check(ex, lane_b=True)
 
+    def test_4_full_sentence_accepts_every_human_translation(self):
+        # a0.8.0 review, point 12: the pack's `alt` holds the corpus's other translations of the gloss sentence
+        ex = self.find(4, "cane", MATURE)
+        other = "Il cagnolino dorme sopra il divano rosso." if "divano" in ex["answer"] else "Altra frase umana qui."
+        self.pack.execute("INSERT INTO alt VALUES (?, ?)", (re.search(r"(?m)^text: (.*)$", ex["markdown"]).group(1)
+                                                             .replace("**", ""), other))
+        self.pack.commit()
+        again = self.find(4, "cane", MATURE)
+        self.assertIn("- [x] [%s]{tl}" % other, again["markdown"])
+        self.assertIn(wordgen.fold_text(other, "it"), again["accept"])
+        self.assertEqual(len(again["accept"]), len(set(again["accept"])))
+        self.check(again, lane_b=True)
+
     def test_5_meaning_choice(self):
         ex = self.make("cane", LEARNING, direction="comprehension")
         self.assertEqual(ex["form"], 5)
@@ -349,6 +362,22 @@ class Rules(Base):
         # a file written before the page said: judged by the meaning (not the door's: the learner's)
         self.assertTrue(wordgen.own_meaning({"meaning": "steed"}, [{"trans": "horse", "shown": "horse"}]))
         self.assertFalse(wordgen.own_meaning({"meaning": "Horse"}, [{"trans": "horse", "shown": "horse"}]))
+
+
+    def test_a_word_kept_on_form_1(self):
+        # the specification, "Typed answers": "Where typing the target script is a barrier, the learner can
+        # keep a word on form 1" -- production stays on the bank cloze whatever the word's stage; its cards
+        # are flip cards; comprehension is unchanged (a0.8.0 review, point 5)
+        kept = {"on": True, "at": "2026-12-03T09:00:00+01:00"}
+        for stage in (LEARNING, MATURE):
+            for i in range(30):
+                ex = self.make("cane", dict(stage, form1=kept), "k%d" % i, {"build_sentence": True})
+                self.assertEqual(ex["form"], 1, ex["markdown"])
+        self.assertEqual(self.make("cane", dict(LEARNING, form1=dict(kept, on=False)))["form"], 2)
+        self.assertEqual(self.make("cane", dict(LEARNING, form1=kept), direction="comprehension")["form"], 5)
+        card = self.make("cavallo", dict(LEARNING, form1=kept))
+        self.assertEqual((card["form"], card["graded"]), (6, "self"))
+        self.assertIn("card-type: vocab", card["markdown"])
 
 
 class OtherLanguages(unittest.TestCase):
