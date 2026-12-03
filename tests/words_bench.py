@@ -46,8 +46,8 @@ def build(root):
             src = " ".join(others[:4] + [k] + others[4:]) + "."
             rows.append((n, k, "g" + k, 1, src, "gloss sentence of " + k, k, src.index(k), len(k), "g" + k,
                          wordpack.level_of(i + 1), 9, 1, "tatoeba:%d-%d" % (n, n + 10 ** 6),
-                         json.dumps({"tatoeba": [{"no": n, "by": "x", "lang": "ita"}]}), json.dumps(others)))
-    c.executemany("INSERT INTO sent VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
+                         json.dumps({"tatoeba": [{"no": n, "by": "x", "lang": "ita"}]}), json.dumps(others), ""))
+    c.executemany("INSERT INTO sent VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
     c.commit()
     c.close()
     sdir = os.path.join(root, "words", "it-en", "schedule")

@@ -219,6 +219,56 @@ class Forms(Base):
         self.assertEqual(shapes, {"pictures", "words"})
 
 
+class Help(Base):
+    """A5: a sentence's harder word, glossed on a tap where the sentence is drawn as written."""
+    SOFA = {"word": "divano", "gloss": "sofa, couch", "side": "after", "nth": 0}
+
+    def drawn(self, form, sched, cfg=None, direction=None):
+        """(with the harder word's sentence, without) of `form`, over many seeds."""
+        got = {}
+        for i in range(300):
+            ex = self.make("cane", sched, "h%d" % i, cfg, direction=direction)
+            if ex["form"] != form:
+                continue
+            got["divano" in ex["markdown"] + (ex.get("answer") or "")] = ex
+            if len(got) == 2:
+                break
+        self.assertEqual(set(got), {True, False}, "form %d" % form)
+        return got[True], got[False]
+
+    def test_blanks_and_meaning_choice_carry_the_help(self):
+        for form, sched, cfg, direction in ((1, None, None, None), (2, LEARNING, {"typed": True}, None),
+                                            (5, LEARNING, None, "comprehension")):
+            with_, without = self.drawn(form, sched, cfg, direction)
+            self.assertEqual(with_["help"], [self.SOFA], form)
+            self.assertEqual(without["help"], [], form)
+            # never one of the wrong answers: a tap would name that option
+            self.assertNotIn("divano", re.sub(r"(?m)^text:.*$|^prompt:.*$", "", with_["markdown"]))
+            self.assertNotIn("sofa, couch", re.sub(r"(?m)^prompt:.*$", "", with_["markdown"]))
+            # it is no hint for the word asked: the hint stays as it was
+            self.assertNotIn("divano", json.dumps(with_["hint"]))
+
+    def test_build_and_full_sentence_have_none(self):
+        # build the sentence: its pieces are the controls; the full sentence: the target sentence is the answer
+        with_, _ = self.drawn(3, MATURE, {"build_sentence": True})
+        self.assertEqual(with_["help"], [])
+        with_, _ = self.drawn(4, MATURE)
+        self.assertEqual(with_["help"], [])
+
+    def test_help_of_counts_the_side_and_the_occurrence(self):
+        src = "Il re vede il re e il cane del re."
+        s = {"src": src, "at": src.index("cane"), "len": 4,
+             "help": json.dumps([{"key": "re", "at": src.index("re", 6), "len": 2, "gloss": "king"},
+                                 {"key": "re", "at": src.rindex("re"), "len": 2, "gloss": "king"}])}
+        self.assertEqual(wordgen.help_of(s), [
+            {"key": "re", "word": "re", "gloss": "king", "side": "before", "nth": 1},
+            {"key": "re", "word": "re", "gloss": "king", "side": "after", "nth": 0}])
+        # no meaning, or a pack without the column: nothing
+        self.assertEqual(wordgen.help_of(dict(s, help=json.dumps([{"key": "re", "at": 3, "len": 2,
+                                                                       "gloss": ""}]))), [])
+        self.assertEqual(wordgen.help_of({"src": src, "at": 0, "len": 2}), [])
+
+
 class Rules(Base):
     def test_distractors_never_a_synonym_nor_a_form_of_the_answer(self):
         for i in range(60):

@@ -163,7 +163,9 @@ can hold the pack without the corpus.
 ```
 meta(key TEXT PRIMARY KEY, value TEXT)
    -- format, lang, gloss, built, corpus_built, dict_built, bands (JSON: [{level, words, usable, ready}]),
-   -- has (JSON: which sources and helps the pack had: numbers, pivots, examples, topics, chunks, pictograms, senses_by)
+   -- has (JSON: which sources and helps the pack had: numbers, pivots, examples, topics, chunks, pictograms, senses_by),
+   -- lengths (JSON: the sentence lengths this corpus's pack used, {short, min, max, mid: [lo, hi], by: corpus|default,
+   --          pairs}; about() decodes it; a pack built before it has none: read as 4, 6-15)
 word(key TEXT PRIMARY KEY,   -- the unit key of the whole word: the folded headword
      head TEXT,              -- the headword as written
      pos TEXT, rank INTEGER, level INTEGER, multi INTEGER /* 1: several words, give up */,
@@ -181,7 +183,9 @@ sent(id INTEGER PRIMARY KEY, key TEXT, trans TEXT /* '' = unsorted */, source IN
      ref TEXT /* the stable reference: tatoeba:<src_no>-<dst_no> | pivot:<src_no>-<mid_no>-<dst_no> |
                  wiktionary:<headword>:<sense>:<n> | chunk:<book or video>:<chunk> | text:<sha1 of src+tab+dst, 12 hex> */,
      origin TEXT /* JSON: what the origin sheet says, see wordgen */,
-     others TEXT /* JSON: the folded word keys of the sentence's other words */)
+     others TEXT /* JSON: the folded word keys of the sentence's other words */,
+     help TEXT /* '' or JSON [{key, at, len, gloss}]: the sentence's words harder than the word's band,
+                  where they stand in src (characters) and the meaning the study page shows on a tap */)
 pict(key TEXT, pid INTEGER, names INTEGER /* how many pictograms the word names */, flags INTEGER)
 alt(dst TEXT /* a gloss sentence of a kept whole sentence */, src TEXT /* a target sentence the corpus links to it */)
                              -- index alt_ix; PACK_FORMAT 2 (a0.8.0 review)
@@ -196,8 +200,9 @@ list longer than that is not read). A `dst` whose only `src` is the kept sentenc
 written. They are in the pack because a device may hold the pack without the corpus. `meta.has.alternatives`
 counts the rows. `PACK_FORMAT` went to 2 with it: a pack of format 1 is built again.
 
-Rules of the build: sentences 6–15 words (4–5 kept, scored lower, only when a word has fewer than three),
-the word in the sentence's own band and preferably its rarest word, no near-duplicates (`NEAR_DUP = 0.7`:
+Rules of the build: sentences 6–15 words (4–5 kept, scored lower, only when a word has fewer than three) for
+Italian, **each corpus its own range** (below, *Sentence lengths*), the word in the sentence's own band or a
+commoner band with one harder word glossed (below, *One harder word, glossed*) and preferably its rarest word, no near-duplicates (`NEAR_DUP = 0.7`:
 two sentences sharing 70% of their folded words, shared over all), at most five kept per
 translation and five unsorted; names filtered (a cased script: written capitalised mid-sentence in 80%
 of its occurrences; or only a proper noun in the dictionary; an uncased script — Persian, Japanese — by its
@@ -206,8 +211,10 @@ translations, whose own count is within a third and three times the word's, and 
 three sentences and `NAME_BOTH = 0.3` of the name's, unless a non-name dictionary sense holds that key);
 with a dictionary installed, a word must be
 known to it. Forms are grouped under their headword with the dictionary's form table, then the reader's
-affix rules and joins (below); with none, each folded form is its own word. The rank comes from `df` unless `corpus/<key>.freq.txt` (one word a line,
-most common first) exists.
+affix rules and joins (below); with none, each
+folded form is its own word. The rank comes from `df` unless `corpus/<key>.freq.txt` (one word a line,
+most common first) exists and holds the corpus's words (`FREQ_COVER`, below); a thin pair's build fetches
+it first (lane Q, below).
 
 As built (lane C, 3 December 2026), in more detail:
 
@@ -257,10 +264,12 @@ As built (lane C, 3 December 2026), in more detail:
 - **Bands.** `meta.bands` is `[{level, words, usable, ready}]`: `usable` the words with `nsent >= 3`,
   `ready` = `usable >= BAND_MIN_WORDS`. A form the dictionary does not know still has a level (where its
   count would rank it), so it makes a sentence harder; a name has none.
-- **The scan.** `tok` is read once in row order (which is pair order); a pair of 4–15 words is a
-  candidate for its words of the sentence's own band, scored (the mean log rank of its other words, a
-  middling length preferred, 4–5 words penalised, `RAREST_FIRST = 2.0` added for a word that is not the
-  sentence's single rarest) into a bounded pool per word (`POOL = 32`). `words` is
+- **The scan.** `tok` is read once in row order (which is pair order); a pair of `short`–`max` words
+  (4–15 for Italian) is a candidate for its words of the sentence's own band, and for the words of a
+  commoner band when `HELP_WORDS` (1) words or fewer are harder than it, scored (the mean log rank of its
+  other words, a middling length preferred (`mid`), shorter than `min` penalised, `RAREST_FIRST = 2.0`
+  added for a word that is not the sentence's single rarest, `HELP_COST = 6.0` for each harder word) into
+  a bounded pool per word (`POOL = 32`). `words` is
   the count of the sentence's distinct words, as `tok` holds them.
 - **Sources 2 and 3** (Wiktionary examples, the learner's chunks) are scarce, so their band is a score
   penalty, not a filter. A chunk is a `\ch…` of a book or a chunk of a video with a meaning (`en`), on
@@ -297,7 +306,8 @@ As built (lane C, 3 December 2026), in more detail:
   not English); up to six kept, `names` counts them all, `flags` as ARASAAC's.
 - `meta.has`: `numbers`, `pivots`, `dictionary`, `examples`, `topics`, `multi` (how many), `chunks` (how
   many), `pictograms` (the list's language or false), `categories`, `lexnames`, `synonyms`,
-  `frequency_list`, `senses_by` (`corpus` | `dictionary+corpus`); and what the words really got (the
+  `frequency_list`, `frequency_list_cover` (a list was read: the share of the corpus's 500 commonest forms
+  it held), `senses_by` (`corpus` | `dictionary+corpus`); and what the words really got (the
   a0.8.0 review, point 8: an installed source is not a used one): `used` `{tatoeba, examples, chunks,
   pivots}` (sentences kept of each source) and `topics_by` `{wiktionary, wordnet, arasaac, shelf}` (words
   given a topic of each). The pair's page says them in words (`wordspage.helps(has, code)`): which
@@ -306,6 +316,100 @@ As built (lane C, 3 December 2026), in more detail:
 - The corpus and dictionary are opened read-only. Measured on the owner's data (3 December 2026, this
   computer): Italian–English 18 s, 250 MB peak, 29 MB pack; Japanese–English 14 s, 263 MB, 48 MB;
   Persian–English 2 s, 118 MB, 4 MB.
+
+### Sentence lengths (lane S, 3 December 2026; the owner's proposal A4)
+
+The fixed 6–15 (4–5 short) was Italian's. A Turkish word holds what two Italian ones do, a Japanese or
+Chinese sentence is counted in segmented pieces with its particles, and each corpus's Tatoeba community writes
+its own lengths. So `_Builder.lengths()` reads `tok` once before the scan (under a second for 700,000 pairs)
+and `lengths_from(hist)` sets the cuts that leave the **same share of this corpus's pairs** below the short
+range, below the preferred range and above it as 4, 6 and 15 leave of Italian-English's
+(`LENGTH_SHARES`, measured on its 721,766 pairs: 17.0% have 3 words or fewer, 57.0% 5 or fewer, 0.5% more than
+15; the middling 7 and 10 of the score sit at 74.1% and 97.2%). Each cut is the length whose cumulative share
+is closest; the short range starts at 3 at least (`LENGTH_FLOOR`); the ceiling only rises, never under 15 (cut
+to Turkish's own 12 it took 71 level-5 words' last sentences: a long sentence is scored lower anyway, and
+fifteen words are no paragraph in any language). A corpus under `LENGTH_MIN_PAIRS = 2000` pairs keeps
+Italian's. The range is in `meta.lengths` and `about()`; the build's progress line says it, and the pair's page
+too (`wordspage.helps(has, code, lengths)`: "sentences of 7 to 20 words (4 to 6 when a word has few), the lengths
+this pair's sentences have" — "pieces" for Japanese and Chinese — and "a harder word in N sentences, its meaning
+shown on a tap" from `has.helped`).
+
+Why shares and not words: the measured distributions (3 December 2026, `tok`'s words, every pair of each corpus)
+put Italian among the SHORTEST, not the longest — Persian is 56% at 6–15 because its sentences are longer than
+Italian's 43%, not shorter. Shares make "preferred" mean the same thing in every corpus: the longer 43% or so.
+
+| corpus | pairs | before: 4–5 / 6–15 | range now: short, preferred | now: short / preferred |
+|---|---|---|---|---|
+| it-en | 721,766 | 40% / 43% | 4, 6–15 | 40% / 43% |
+| en-it | 726,229 | 42% / 45% | 4, 6–15 | 42% / 45% |
+| fr-en | 444,075 | 30% / 57% | 4, 7–21 | 45% / 42% |
+| de-en | 586,873 | 33% / 59% | 5, 7–21 | 36% / 43% |
+| es-en | 283,957 | 32% / 52% | 4, 7–22 | 47% / 38% |
+| ca-en | 4,660 | 30% / 48% | 4, 7–22 | 43% / 37% |
+| fa-en | 8,464 | 30% / 56% | 4, 7–20 | 44% / 43% |
+| ar-en | 48,727 | 38% / 25% | 3, 5–16 | 45% / 42% |
+| hi-en | 13,776 | 34% / 53% | 4, 7–17 | 51% / 36% |
+| tr-en | 718,752 | 45% / 30% | 4, 5–15 | 24% / 51% |
+| ja-en | 280,448 | 20% / 71% | 5, 8–20 | 41% / 43% |
+| zh-en | 78,071 | 34% / 51% | 4, 7–21 | 50% / 36% |
+
+(Integer cuts are coarse: Turkish's 4-word sentences are 24% of its pairs, so its short range is that one length.)
+The near-duplicate rule (`NEAR_DUP`) and the rarest-first preference are unchanged (the owner's decision).
+
+### One harder word, glossed (lane S, 3 December 2026; the owner's proposal A5)
+
+A sentence used to be a candidate only for the words of its own band (its rarest): a common word is seldom in a
+sentence whose every word is as common, so Persian's levels 1 and 2 lost most of their words to that rule (the
+coordinator's count on the old pack: 155 of level 1's 157 short words, 563 of level 2's 580, "lost to rules" —
+in three sentences or more of the corpus, kept in fewer). Now a sentence also serves the words of a commoner band
+when at most `HELP_WORDS = 1` of its words is harder than that band, and that word is a word of the pack with a
+meaning to show: its gloss (`word.gloss`), else its commonest translation (`trans`). The sentence is scored
+`HELP_COST = 6.0` worse for it (below every own-band sentence of the word, which come first while the per-sense
+caps allow), so it fills in where a word is short. `sent.help` says which word, where (`at`, `len` in `src`) and its
+meaning. The meaning is checked before the sentences are chosen (`_Builder.early_meaning`: with a dictionary in
+the gloss language its first gloss, else three sentences or more, enough for a translation of its own), so a
+sentence that will have no meaning to show takes no word's place; the final meaning is written at the end
+(`help_glosses`: the harder word's own gloss or translation, the early gloss failing those), and a sentence whose
+harder word still has none is dropped then (`has.help_dropped`, 0 on every pair measured). The scarce sources
+(Wiktionary examples, chunks), which a harder word never kept out, get the same `help` where they hold one such
+word, as an offer only. A pivot keeps its band rule. `has.helped` counts the sentences with help.
+
+Measured (3 December 2026, the shared real tree; fa-en is the copy without pivots; levels 4–6 of fa-en empty,
+levels of it/ja/tr with every word usable left out; "lost" = short of three, in three or more corpus sentences;
+"before" is de0cea8; the three after it have the place fix below):
+
+| pair | level | usable ≥3 before → lengths only → help only → both | lost before → after | words with a helped sentence |
+|---|---|---|---|---|
+| fa-en | 1 | 332 → 334 → 465 → 466 | 156 → 24 | 398 |
+| fa-en | 2 | 431 → 443 → 672 → 687 | 572 → 321 | 572 |
+| fa-en | 3 | 178 → 201 → 221 → 253 | 166 → 94 | 266 |
+| pair | level | usable ≥3 before → after (both) | lost before → after | words with a helped sentence |
+|---|---|---|---|---|
+| it-en | 4 | 3,057 → 3,071 | 31 → 17 | 700 |
+| it-en | 5 | 4,348 → 4,492 | 1,669 → 1,525 | 674 |
+| ja-en | 1–3 | 460, 983, 1,487 → 461, 986, 1,489 (all) | 4 → 0 | 52, 94, 419 |
+| ja-en | 4 | 2,965 → 2,977 | 16 → 4 | 1,680 |
+| ja-en | 5 | 5,496 → 5,726 | 482 → 252 | 2,742 |
+| ja-en | 6 | 3,173 → 3,407 (the longer ceiling, 20 pieces) | 1,697 → 1,462 | 0 (no band above) |
+| tr-en | 4 | 3,141 → 3,153 | 69 → 55 | 478 |
+| tr-en | 5 | 2,193 → 2,193 | 527 → 527 | 0 (no band above) |
+
+Build seconds before → after (this computer, alone): fa-en 4.2 → 4.6, it-en 46.3 → 46.7, ja-en 64.3 → 65.9,
+tr-en 40.6 → 40.9. Sentences with help: fa-en 2,061 of 8,699, it-en 1,941 of 67,140, ja-en 9,221 of 99,982,
+tr-en 916 of 60,381; dropped after choosing because the harder word had no meaning: 0 on all four.
+
+Shown levels (`ready`) did not change on these four (every level that had words was already shown, fa-en 1–3,
+it-en and ja-en 1–6, tr-en 1–5). Two harder words (`HELP_WORDS = 2`, each tappable; the page takes a list) were
+measured on fa-en too: level 1 483, level 2 718, level 3 265 usable — 17, 31 and 12 more words than one, for
+sentences with two words beyond the learner's band; one is built (the owner's proposal), the constant raises it.
+Why the rest of Persian's commonest words are still short (fa-en after, levels 1–2, 345 words lost to rules, and
+their corpus pairs by the first rule that drops them): one harder word the dictionary does not know 350 (the
+unjoined می/نمی forms and the affixes lane P groups), two harder words 122 and 282 more where one of them is
+unknown, three or more 340, length 232; 195 with one known harder word and 345 with none, which went to
+near-duplicates, the per-sense cap, the place or a harder word with no meaning.
+
+Also fixed in `locate` (the place): a mark that folds away after a word (Persian's tanvin, کاملاً folded is
+کاملا) was read as a letter of a longer word, so کاملا, معمولا, واقعا lost every sentence.
 
 ### Where the levels come from (lane I, 3 December 2026)
 
@@ -340,6 +444,76 @@ has at least `NAME_MIN = 20` of them; else the band keeps its plain name. Worked
 changes, and a device names its fetched pack by its own list. `wordspage.state` carries `freq`, `cefr`
 (`have, name, imported, words, matched, name_min, bands`) and `level_names {"2": "A2"}`; the Levels card says
 "Level 2 · A2" and that the names come from the person's own list, or "They are not CEFR levels" without one.
+
+### A thin pair gets its frequency list by default (lane Q, the owner's A3, 3 December 2026)
+
+A pair with few sentences ranks by `df`, and a few thousand sentences give most words a df of 1–3:
+Persian–English has 1,377 forms tied at df 2 where its third band ends and 4,826 at df 1. Inside a tie
+the order is the words' keys, so the band edges and the band rule fall by chance. **Thin** is measured,
+not guessed (`getfreq.tied_share(code, gloss)`): of the corpus's first `THIN_RANKS = 3000` ranks (by
+`df`, its folded forms), the share whose df is shared by `TIE = 50` forms or more (a level's minimum,
+`BAND_MIN_WORDS`, placed by key order alone). Measured on every corpus Parseh builds:
+
+| ca-en | fa-en | hi-en | ar-en | zh-en | es-en | de, fr, it, ja, tr -en, en-it |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0.87 | 0.81 | 0.77 | 0.64 | 0.44 | 0.04 | 0.00 |
+
+`THIN_SHARE = 0.25` sits in the wide gap between 0.44 and 0.04. The direct-pair count would not do:
+zh-en (78,071 pairs, above `PIVOT_BELOW`) ties a sixth of its third band. The share is one grouped
+query, cached until the corpus file changes, so the page can afford it.
+
+- **What happens.** `getfreq.pack_plan(code, gloss) -> {freq, why, plan, tied}` (`why`: `thin`, `here`,
+  `removed`, `not thin`, `no list`, `cut apart`); the pair's page gets it as `state.pack_plan`. When
+  `freq` is true the pack card says, before the button, that the build first gets the frequency list
+  (its size, source, CC BY-SA 4.0) and the button carries the size ("Build the practice pack · 0.8 MB").
+  The build task (`wordspage._build_work`) and a computer's build for another device
+  (`wordjobs.build_for_job`) call `getfreq.fetch_for_pack(...)` before `wordpack.build`: the list's
+  download is the task's bar and its Stop (a Stop stops the build). The note `.freq.json` gets
+  `"by": "pack"`; the sources card then says it was fetched by the build because the sentences are too few.
+- **Offline.** `fetch_for_pack` never fails a build: no network, a refused or changed file and the pack
+  is built by its sentences; the task's line ends "ranked by its sentences" and its `note` (shown under
+  the build button, `build.note`) says why and to build again once online. Its socket timeout is 30 s
+  (offline is silence; the pack must not wait two minutes).
+- **Mobile data.** A build the person presses fetches at once (lib/metered.py: a pressed download is never
+  held). A build resumed after a restart (`build_resume`) calls `metered.hold(t, size)` before the list:
+  on a metered network with *Resume large downloads on mobile data* off it waits for Wi-Fi with **Go on
+  over mobile data**, as every resumed download does. A computer building for another device uses its
+  own network and never holds.
+- **Removing it** (Settings → Reading help, the existing door) writes `corpus/<key>.freq.declined`: the
+  next build ranks by the sentences, and the sources card says the person removed it. Their own Get
+  deletes the mark.
+- **Credit.** `wordspage.helps` names "word ranks from Hermit Dave's FrequencyWords (OpenSubtitles 2018,
+  CC BY-SA 4.0)" among the pack's sources when `has.frequency_list`; the list is on /licences/ already.
+- **A list cut into other words is not used** (`wordpack.FREQ_COVER = 0.8` of the corpus's
+  `FREQ_COVER_OF = 500` commonest forms must be in the list). Every word the list lacks ranks after
+  all it holds, so a list of other words empties the first levels. Coverage measured (corpus's top 500
+  in the list / top 3000): ar .97/.96, ca .93/.81, de 1.00/.99, es 1.00/.99, fa .99/.92, fr .90/.90,
+  hi .99/.87, it .98/.96, **ja .37/.28** (its subtitles are cut into kanji and kana pieces: 言, 行, 知),
+  tr .97/.98, zh .94/.92, en .92/.97. Japanese ranked by its list kept 0 · 1 · 0 · 8 words with three
+  sentences in levels 1–4 (460 · 983 · 1,487 · 2,965 by the sentences), so the build reads the list,
+  leaves it unused, records `has.frequency_list_cover` (the pack is then not behind for it,
+  `wordjobs.wordpack_stale`), and the sources card says why. Japanese is never fetched by default
+  (`getfreq.CUT_APART`).
+
+**Should a pair that is not thin get it too? Measured, no** (built on the real corpora and dictionaries,
+format-1 fa/it/ja copies of the owner's; words with three sentences per level, `ready` levels):
+
+| Pack | by the sentences | by the list |
+| --- | --- | --- |
+| fa-en (thin) | 332 · 431 · 178 (3 levels), 7,035 sentences | 183 · 266 · 413 · 87 (4 levels), 6,763 |
+| it-en | 490 · 1037 · 1558 · 3057 · 4348 · 347 | 480 · 991 · 1432 · 2536 · 3376 · 1770 |
+| ja-en | 460 · 983 · 1487 · 2965 · 5496 · 3173 | (unused, as above) |
+| tr-en | 502 · 1016 · 1558 · 3141 · 2193 · 0 | 479 · 971 · 1450 · 2710 · 2545 · 0 |
+
+For Persian the list does what the owner expected: level 1 is truer (the subtitles' commonest words:
+که, من, و, تو, نه, ما, هم … instead of the key order of ties) and its completeness worse (332 → 183
+words with three sentences: spoken forms such as رو, باشه, کنه, منو rank high and Tatoeba's written
+sentences rarely hold them), and the tied middle spreads into a fourth level. For a corpus that is not
+thin, `df` already orders the common words (Tatoeba's bias aside: Tom, Sami); the list costs every level
+some words (it level 4: 3,057 → 2,536) for a re-ordering a person may still choose with Get. So it stays
+a choice there. Seen by the way, for lane P: with the list, Italian's level 1 holds *lira* (rank 13) and
+*cavallo* (38) because the corpus forms `l` and `c` are grouped under them, and a word ranks by its
+best-ranked form.
 
 `wordpack.build(code, gloss, say=print, progress=None, cancel=None) -> path`, `available(code, gloss)`,
 `path_for(code, gloss)`, `about(code, gloss) -> dict`, `open(code, gloss) -> sqlite3.Connection | None`.
@@ -544,6 +718,10 @@ As built (lane D):
 - "Mature" is Anki's: a review interval of 21 days or more. `reading`: `cards` (on the cards), `always`
   (also after a meaning choice), `off`.
 - `judge`'s `near` holds the synonyms (`syn`) and the word's other forms: right, but another word is wanted.
+- `"help"`: the sentence's harder words with their meanings, `[{word, gloss, side: before|after, nth}]`
+  (`help_of(s)` from `sent.help`; a pack without the column has none), on forms 1, 2 and 5; [] on the
+  others. The harder word's key is passed to `_distractors` as `avoid_keys` and its meaning kept out of the
+  meaning choice's options: a tap must not name a wrong answer.
 
 ## The renderer's typed answers (as built: `docs/studio-exercises.md`, *Typed answers*)
 
@@ -675,6 +853,17 @@ As built (lane D). The module docstring lists the API; what a later lane needs t
 - The hub has six doors on both layouts, in the same order (Books, Videos, Studio, Exercises, Words,
   Review later); the computer's grid is three to a row (full rows at three, two and one columns), so the
   51-px reserve a waiting row of counts kept at four to a row is gone. The door's count is `nwdue`.
+- **A harder word, tapped for its meaning** (lane S, A5): `next`'s answer carries the exercise's `help`
+  ([{word, gloss, side, nth}], from `wordgen.help_of`). `words.js` `markHelp` finds the word as drawn — the
+  nth time it is written on that side of the blank or of the word in colour, in the sentence's own run, so
+  a Japanese or Chinese word is a run of characters and a Persian one stays in its right-to-left run — and
+  makes it the one control for it: a `button.wd-help` (dotted underline) whose tap shows "word — meaning"
+  on a line under the sentence (`p.wd-help-says`, `role=status`) and hides it on a second tap. In the
+  app mode and on a touch screen the button is 48 px tall and wide (its padding taken back by a negative
+  margin, so the line's height does not change). It is no hint: neither the page's Hint nor the
+  exercise's `data-hint-used` is touched, and a right answer after it is still Good. On forms 1, 2 and 5
+  only (wordgen: build the sentence's pieces are the controls; the full sentence's target sentence is the
+  answer), and the harder word is never one of the bank's or the choice's wrong answers.
 - Not in the offline shell: the door studies against the server (the app mode runs one locally).
 - The door's own data attributes are `data-wd-*` where `lib/parseh.js` listens on the whole document: a
   `[data-build]` button is a book's PDF build there, and posted the pair's page.
