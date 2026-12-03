@@ -110,3 +110,43 @@ the page that started the work says it, in its own words, as it always has.
 The **⏻ stop** button reads the same list: stopping the server while
 something is on it cuts that work off, so the button names it and asks you
 first ([Starting and stopping](starting-and-stopping.md#stopping-it)).
+
+## After a restart {#after-a-restart}
+
+Some work is not lost when Parseh stops in the middle of it — closed, a
+computer turned off, or the app stopped by Android:
+
+- a download of the reading help (a dictionary, a pack), and **Get
+  everything** as a whole, each file from where it was;
+- the files another device is fetching from a computer;
+- a job sent to a computer: when that computer restarted, the job goes back
+  into the queue, for whichever computer takes it first;
+- a film being sent to another device, from the last piece that arrived;
+- loading a backup: the parts already loaded stay, and only the others
+  follow.
+
+When Parseh starts again, this work goes on by itself, and the page it
+belongs to says so, with a button for each thing you can do:
+
+| It says | You can |
+|---|---|
+| *Resumed after Parseh restarted* | **Cancel** |
+| *Waiting for Wi-Fi — 340 MB left* | **Go on over mobile data**, **Cancel** |
+| *Stopped when Parseh closed — 40 % was done* | **Go on**, **Cancel** |
+| *Loaded the books and the videos; … were not loaded: the backup file is not here any more.* | **Choose the backup again**, **Cancel** |
+
+**Choose the backup again** asks for the same file and loads only the parts
+that are missing. An install of the linguistic analyzers cannot go on from
+the middle: it says so, with **Install again**. Once the work is over its
+line says *Done — it went on after Parseh restarted* for an hour.
+
+### On mobile data {#mobile-data}
+
+On another device, work that goes on by itself after a restart waits for
+Wi-Fi when the device is on mobile data: a large download is not started
+behind your back. Each waiting piece of work has its own **Go on over mobile
+data**. To let all of it go on over any network, turn on **Resume large
+downloads on mobile data** — in **Your computers** on the device, and under
+**Mobile data** in **Settings → Network** on a computer, which cannot tell
+its network and always counts as on Wi-Fi. It is off until you turn it on.
+What you start yourself, by pressing a button, is never held back.

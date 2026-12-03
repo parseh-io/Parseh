@@ -73,6 +73,12 @@ bytes transferred. After the transfer, the line reports what changed. If the con
 the engine stops, open Parseh again with the partner available. It keeps the files and
 verified chunks already received and tells you when it resumes.
 
+A sync is one line from its first step to its last, on both sides, and between two steps it
+says what it waits for: **Getting ready to sync…**, **Waiting for the other computer…** (or
+*device*), **Saving**. After a sync that was cut off, the line says **Finishing a sync cut off
+earlier…** while Parseh puts the last write right; its pages open meanwhile, and the next sync
+waits for it.
+
 ### In the app's notification
 
 On a phone or tablet, the Android app shows what Parseh does in the background in a notification

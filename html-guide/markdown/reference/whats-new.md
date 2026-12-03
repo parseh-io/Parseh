@@ -17,6 +17,15 @@ guide and rebuilds the readers by itself.
 
 ## a0.7.5 — not yet released
 
+- **Work cut off by a restart goes on.** When Parseh stops in the middle of something — closed, a computer turned off, the app stopped by Android — it carries on once it starts again: a download of the reading help (and **Get everything** as a whole), the files another device fetches from a computer, a film being sent to another device (from the last piece that arrived), and loading a backup (only the parts still missing). A job sent to a computer that restarted goes back into the queue for whichever computer takes it. The page of that work says *Resumed after Parseh restarted*, with **Cancel**; a backup whose file has gone offers **Choose the backup again**. [After a restart](../getting-started/working-indicator.md#after-a-restart).
+- **On mobile data, it waits for Wi-Fi.** On another device, work that goes on by itself after a restart waits for Wi-Fi while the device is on mobile data, and says *Waiting for Wi-Fi — 340 MB left* with **Go on over mobile data**. The setting **Resume large downloads on mobile data**, off until you turn it on, lets all of it go on over any network. What you start yourself is never held back. [On mobile data](../getting-started/working-indicator.md#mobile-data).
+- **A sync is one line from start to end**, the same on both sides, and between its steps it says what it waits for — *Getting ready to sync…*, *Waiting for the other computer…*, *Saving* — instead of seeming over and starting again. A sync cut off by a crash is finished after the next start (*Finishing a sync cut off earlier…*) while the pages already open. [Watching a sync](../getting-started/several-computers.md#watching-a-sync).
+- On a slow phone or tablet Parseh starts sooner and answers taps while a book is being added: the reader is built in a process of its own, and the long work in the background gives way to the pages.
+- An add that is over, opened again from the shelf, is a fresh add page with *Added: Title — Open* at its top for a day, and back goes up to the shelf, no longer to the end of the add that is finished.
+- A tap on a sheet while it is still sliding in lands where you tapped; it was sometimes lost.
+- In the app, back still goes up when a page's own handling of it fails, instead of doing nothing.
+- A computer that became reachable during a sync is no longer synced with a second time as soon as that sync ends.
+
 ## a0.7.4 — 2 December 2026
 
 - On another device, leaving the page that adds a book, a video, a deck or a backup and opening it again while the file is still being added no longer starts the work again: each visit used to unpack the file once more, which made a long book take far longer on a slow device. The page follows the work already under way.

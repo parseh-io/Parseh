@@ -1,5 +1,16 @@
 ## [a0.7.5] - unreleased
 ### Added
+- Work cut off by a restart goes on: downloads, files fetched from a computer, jobs, films sent, backup loads
+- On another device, resumed downloads wait for Wi-Fi, with Go on over mobile data and a setting to allow it
+- A sync is one line from start to end on both sides, saying what it waits for
+
+### Fixed
+- On a slow device Parseh starts sooner and taps answer while a book is being added
+- A finished add, opened again, is a fresh add page with “Added: … — Open”, and back goes to its shelf
+- A tap on a sheet while it slides in is no longer lost
+- In the app, back still works when a page fails to handle it
+- A computer that becomes reachable through a sync is not synced with a second time
+- A sync cut off by a crash is finished without holding up the pages
 
 ## [a0.7.4] - 2026-12-02
 ### Fixed
