@@ -296,6 +296,84 @@ class Served(unittest.TestCase):
             self.assertEqual(st, 501)
             self.assertIn("cannot build a practice pack", r["error"])
 
+    def test_a_corpus_fetched_again_rebuilds_its_pack_as_a_task_of_its_own(self):
+        # lane K: the spec's "A rebuild of the corpus rebuilds the pack" -- through the reading help's own job
+        # (serve._reading_work, which a Get, a Rebuild, a queue's step and a resume all run)
+        import corpus
+        import types
+        ser = self.serve
+        words_fixture.persian(self.wordpack.path_for("fa", "en")).close()
+
+        def fetch(code, gloss="en", keep=False, say=print, progress=None, cancel=None):
+            c = corpus.create(corpus.path_for(code, gloss))
+            c.execute("INSERT OR REPLACE INTO meta VALUES ('built', '2026-12-09')")
+            c.commit()
+            c.close()
+        fake = types.SimpleNamespace(build=fetch)
+        go = threading.Event()
+        built = []
+
+        def build(code, gloss, say=print, progress=None, cancel=None):
+            say("Reading the sentences")
+            progress(1, 2, None)
+            go.wait(10)
+            built.append((code, gloss))
+            if code == "fa" and len(built) > 1:
+                raise RuntimeError("the builder failed")      # the second time: a failed build keeps the old pack
+            path = self.wordpack.path_for(code, gloss)
+            c = words_fixture.persian(path)
+            # stamped with the corpus it was made from, as the real builder stamps it
+            c.execute("INSERT OR REPLACE INTO meta VALUES ('corpus_built', ?)", (corpus.about(code, gloss)["built"],))
+            c.commit()
+            c.close()
+            return path
+
+        def corpus_job(key):
+            state = {"running": True, "say": "", "error": "", "started": time.time()}
+            ser._reading_work("corpus", key, state, threading.Event())
+            return state
+
+        def wait_done():
+            for _ in range(200):
+                b = self.ask("GET", "/words/api/build?code=fa&gloss=en")[1]
+                if b["build"] and b["build"]["state"] not in ("running", "waiting"):
+                    return b
+                time.sleep(0.05)
+            self.fail("the pack's build never ended")
+        with patch.object(ser, "_reading_module", lambda kind: fake), \
+                patch.object(self.wordpack, "build", build, create=True):
+            st = corpus_job("fa-en")
+            self.assertEqual((st["say"], st["error"], st["running"]), ("done", "", False), st)
+            self.assertTrue(st.get("pack_task"), "the pack's build follows the corpus's job: %r" % st)
+            # a task like any build: on the pair's page, with its line and its progress, and on the activity list
+            for _ in range(100):
+                b = self.ask("GET", "/words/api/build?code=fa&gloss=en")[1]
+                if b["build"] and b["build"]["total"]:
+                    break
+                time.sleep(0.05)
+            self.assertEqual((b["build"]["id"], b["build"]["state"], b["build"]["total"]),
+                             (st["pack_task"], "running", 2))
+            self.assertIn(st["pack_task"], [t["id"] for t in __import__("tasks").live()])
+            go.set()
+            b = wait_done()
+            self.assertEqual((b["build"]["state"], b["pack"]["state"]), ("done", "current"))
+            self.assertEqual(built, [("fa", "en")])
+            # a pair with sentences and no pack: nothing is built behind the learner's back
+            st = corpus_job("es-en")
+            self.assertEqual((st["error"], st.get("pack_task")), ("", None))
+            # the build fails: the corpus's job still ended well, and the old pack is what is there
+            kept = Path(self.wordpack.path_for("fa", "en")).read_bytes()
+            st = corpus_job("fa-en")
+            self.assertEqual(st["error"], "")
+            b = wait_done()
+            self.assertEqual(b["build"]["state"], "failed")
+            self.assertEqual(Path(self.wordpack.path_for("fa", "en")).read_bytes(), kept)
+            # and whatever the pack's side throws, the corpus's job is not failed by it
+            with patch.object(__import__("wordspage"), "rebuild_after_corpus",
+                              lambda c, g: (_ for _ in ()).throw(RuntimeError("no"))):
+                st = corpus_job("fa-en")
+            self.assertEqual((st["say"], st["error"], st.get("pack_task")), ("done", "", None))
+
     # ------------------------------------------------------------------ the gate
     def test_a_device_not_let_in_is_refused_and_one_let_in_studies(self):
         net = self.network

@@ -298,6 +298,9 @@ def _caps_here():
         # a0.8.0: the pairs whose practice pack this computer can build for a device (it has their corpus)
         import wordjobs
         caps["word_corpora"] = wordjobs.corpora_here()
+        # ...and what it says of each: its build stamps and its own pack, by which a device tells a pack fetched
+        # from here is behind, and how big one would be (lane K)
+        caps["word_packs"] = wordjobs.packs_here()
     caps.update(CAPS_FORCE.get("*") or {})
     caps.update(CAPS_FORCE.get(syncid.install_id()) or {})
     caps["accepts"] = switches()["accept"]
@@ -323,6 +326,43 @@ def capabilities(partner_id=None):
         return {"whisper": [], "latex": False, "aligners": [], "analyzers": [], "gpu": False,
                 "accepts": False, "compilers": [], "known": False}
     return dict(got["caps"], known=True)
+
+
+_ASKING = set()          # the partners whose capabilities are being asked again in the background
+
+
+def heard_caps(pid):
+    """What a partner last said of itself (its capabilities), or None -- never a
+    call from the caller's thread: a page drawing a pack's state must not wait on
+    a computer that may be off.  An answer older than CAPS_TTL, or none, is asked
+    again in a thread of its own, so the next look has it."""
+    got = _CAPS.get(pid)
+    if (got is None or time.time() - got["at"] > CAPS_TTL) and ASK_IN_BACKGROUND:
+        with _LOCK:
+            go = pid not in _ASKING
+            _ASKING.add(pid)
+        if go:
+            def ask():
+                try:
+                    _ask_caps(pid)
+                except Exception:                     # noqa: BLE001 -- not heard: asked at the next look
+                    pass
+                finally:
+                    with _LOCK:
+                        _ASKING.discard(pid)
+            threading.Thread(target=ask, daemon=True).start()
+    return got["caps"] if got else None
+
+
+def caps_changed():
+    """What this computer can do has just changed (a pack built, sentences fetched again): its capabilities
+    are worked out afresh at the next ask, not CAPS_TTL later -- a device that has just fetched a pack would
+    otherwise hear, for a minute, that the pack it holds is behind."""
+    with _LOCK:
+        _HERE.pop(_path(), None)
+
+
+ASK_IN_BACKGROUND = True   # a test's seam: the fake world swaps installs in one thread, so no thread may ask
 
 
 def _ask_caps(pid):
@@ -966,6 +1006,7 @@ def _run_words_pack(rec, say):
         raise JobFailed(str(e))
     except download.Cancelled:
         raise JobFailed("taken back by %s" % (rec.get("asked_by_name") or "the asker"))
+    caps_changed()
     return {"result": dict(about, built_on=syncid.name()), "outputs": {"pack.words.db": path}}
 
 
@@ -978,9 +1019,12 @@ def _apply_words_pack(rec, staged, result):
     a = rec.get("args") or {}
     try:
         wordjobs.install(src, a.get("lang"), a.get("gloss"),
-                         built_on=(result or {}).get("built_on") or rec.get("taken_by_name") or "")
+                         built_on=(result or {}).get("built_on") or rec.get("taken_by_name") or "",
+                         built_by=rec.get("taken_by") or "", made_at=(result or {}).get("made_at") or 0)
     except wordjobs.WordsJobError as e:
         raise JobFailed(str(e))
+    # what that computer said of its pack before it built this one is no longer true: asked again at the next look
+    _CAPS.pop(rec.get("taken_by"), None)
 
 
 def start_words_pack(code, gloss, prefer=None, link=None):
@@ -995,7 +1039,7 @@ def start_words_pack(code, gloss, prefer=None, link=None):
         return open_
     title = "Practice pack: %s" % wordjobs.pair_words(code, gloss)
     rec = ask(wordjobs.KIND, {"lang": code, "gloss": gloss}, title, prefer=prefer,
-              meta={"link": link or "/m/words/", "thing": wordjobs.about_job({"args": {"lang": code,
+              meta={"link": link or "/words/%s-%s/" % (code, gloss), "thing": wordjobs.about_job({"args": {"lang": code,
                                                                                        "gloss": gloss}})})
     return view(rec["id"])
 

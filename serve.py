@@ -2554,6 +2554,22 @@ def _reading_work(kind, key, state, cancel, heard=None):
             CANCELS.pop((kind, key), None)
         state["finished"] = time.time()
         state["running"] = False
+    if kind == "corpus" and not state.get("error") and not state.get("stopped"):
+        _words_after_corpus(key, state)
+
+
+def _words_after_corpus(key, state):
+    """A pair's sentences fetched again: its Words practice pack, when it has one, is built again as a task
+    of its own (lib/wordspage.py rebuild_after_corpus).  After the corpus's job has ended, and never its
+    failure: a pack that cannot be built now is the pair's page's to say."""
+    code, _, gloss = key.partition("-")
+    try:
+        tid = wordspage.rebuild_after_corpus(code, gloss)
+    except Exception:                                   # noqa: BLE001 -- the corpus is fetched whatever the pack does
+        traceback.print_exc()
+        return
+    if tid:
+        state["pack_task"] = tid
 
 
 def _reading_task(t, kind, key, state, cancel):
