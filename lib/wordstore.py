@@ -987,11 +987,15 @@ def _next(c, code, gloss, flt, now, skip):
                       "new": min(room, len(cands)), "added": len(added)}
             known = _known(info, scheds, placement)
             pick, kind = None, None
-            if q["next"] is not None and _due_now(scheds[q["next"]], now):
+            # A WORD ADDED BY HAND COMES FIRST (the specification, "Adding a word by hand", step
+            # 3: "goes to the front of the next session"): the learner met it today and wants
+            # it now, not after two hundred reviews.  Several added in a row come in the order
+            # they were added; each leaves this list at its first answer.
+            if added:
+                pick, kind = added[0], "added"
+            elif q["next"] is not None and _due_now(scheds[q["next"]], now):
                 pick = q["next"]
                 kind = "review" if scheds[pick]["state"].get("state") == "review" else "learning"
-            elif added:
-                pick, kind = added[0], "added"
             elif room and cands:
                 pick, kind = _curriculum(info, c, cands, known), "new"
             elif q["next"] is not None:

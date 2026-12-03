@@ -238,6 +238,19 @@ class Queue(Base):
         self.assertEqual((topics[0]["topic"], topics[0]["name"], topics[0]["words"]),
                          ("added", "Added by me", 2))
 
+    def test_an_added_word_comes_before_the_reviews_due(self):
+        # the specification, "Adding a word by hand" step 3: "goes to the front of the next session" --
+        # before the reviews due, not after them (a0.8.0 review, point 8)
+        self.study(T0, n=2, flt={"topic": "noun.animal"})
+        later = T0 + timedelta(days=4)
+        self.assertEqual(wordstore.next(*self.pair, {}, later)["kind"], "review")
+        wordstore.add_confirm(*self.pair, "zanzara", "mosquito", "Una zanzara mi punge.", now=later)
+        wordstore.add_confirm(*self.pair, "correre", "run", now=later + timedelta(seconds=1))
+        r = wordstore.next(*self.pair, {}, later)
+        self.assertEqual((r["kind"], r["unit"]), ("added", "zanzara"))
+        wordstore.answer(*self.pair, r["unit"], {"form": r["post"]["form"], "result": "right"}, later)
+        self.assertEqual(wordstore.next(*self.pair, {}, later)["unit"], "correre")
+
     def test_a_book_topic_is_named_by_its_title(self):
         # lane H saw `book:<slug>` on the pair's page: the pack keeps the titles (meta "shelf")
         def edit(c):

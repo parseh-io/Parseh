@@ -10,9 +10,9 @@ word comes back.
 
 ## What comes, in what order
 
-1. **The reviews due today**, and the words you are still learning.
-2. **The words you added by hand**, first in the next session after you
-   added them ([Adding a word](adding-a-word.md)).
+1. **The words you added by hand**, first in the next session after you
+   added them, before anything else ([Adding a word](adding-a-word.md)).
+2. **The reviews due today**, and the words you are still learning.
 3. **New words**, from the level or the topic you chose, or from the
    commonest words you have not met.
 

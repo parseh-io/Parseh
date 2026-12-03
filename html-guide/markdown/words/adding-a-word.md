@@ -26,8 +26,9 @@ Press **Done** when you have added them all.
 
 ## What happens to it
 
-- **It comes first.** An added word is studied before the new words of the
-  next session. It ignores the level and topic you chose and your
+- **It comes first.** An added word is the first thing of the next
+  session, before the reviews due and the new words; several added in a
+  row come in the order you added them. It ignores the level and topic you chose and your
   [placement](placement.md) start, and it does not count against the day's
   limit of new words.
 - **It is a word like any other.** If the door would have taught it later,
