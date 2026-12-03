@@ -26,6 +26,7 @@ import download      # noqa: E402
 import getarasaac    # noqa: E402
 import getsyn        # noqa: E402
 import lookup        # noqa: E402
+import analyzer  # noqa: E402
 import wordpack      # noqa: E402
 import ytpages       # noqa: E402
 
@@ -564,6 +565,83 @@ class Aligned(Tree):
         got = self.trans(self.build_aligned(), "chiesa")
         self.assertIn("church", got)
         self.assertNotIn("asked", got)
+
+
+class Analyzed(Tree):
+    """Where an analyzer is installed (a computer only), its lemma and part of speech refine
+    the grouping (spec: "to book against a book"); a stand-in analyzer answers here."""
+
+    class Fake:
+        name = "udpipe"
+
+        def __init__(self, rules):
+            self.rules = rules
+
+        def languages(self):
+            return ("it",)
+
+        def status(self, code):
+            return {"package": True, "resource": True, "usable": True, "loaded": True, "version": "fake",
+                    "resource_id": "fake", "why": ""}
+
+        def analyze(self, code, text, syntax=False, context=""):
+            spans = analyzer.source_tokens(text)
+            tokens = []
+            for i, (a, b) in enumerate(spans):
+                surface = text[a:b]
+                prev = text[spans[i - 1][0]:spans[i - 1][1]] if i else ""
+                lemma, upos = self.rules.get(surface.lower(), lambda _p: (surface.lower(), "X"))(prev)
+                word = analyzer.Word(id="s0.w%d" % (i + 1), token="t%d" % i, source="udpipe",
+                                     status=analyzer.CONTEXTUAL, lemma=lemma, upos=upos, start=a, end=b,
+                                     surface=surface)
+                tokens.append(analyzer.Token(id="t%d" % i, start=a, end=b, surface=surface, sentence="s0",
+                                             words=(word,)))
+            return analyzer.Result(language=code, text=text, outcome=analyzer.OK, backend="udpipe",
+                                   sentences=(("s0", 0, len(text)),), tokens=tuple(tokens))
+
+    def build_with(self, rules):
+        analyzer.reset([self.Fake(rules)])
+        self.addCleanup(analyzer.reset, ())
+        with patch.object(wordpack, "EXPLAIN_RANK", 0):
+            c = self.build()
+        self.assertEqual(wordpack.about("it", "en")["has"]["analysis"], "udpipe")
+        return c
+
+    def test_a_form_the_analyzer_gives_another_headword_leaves_the_word(self):
+        rows = [("Tom chiese a Maria di venire.", "Tom asked Maria to come."),
+                ("Lei chiese un caffè.", "She asked for a coffee."),
+                ("Mi chiese dove fosse.", "He asked me where it was."),
+                ("La chiesa è vecchia.", "The church is old."),
+                ("Andiamo in chiesa domenica.", "We go to church on Sunday."),
+                ("Le chiese di Roma sono belle.", "The churches of Rome are beautiful.")]
+        self.corpus("it", "en", rows + FILLER_IT + CANE)
+        self.dictionary("it", ITALIAN_DICT + [(80, "chiesa", "noun", "church", ["chiese"]),
+                                              (81, "chiedere", "verb", "to ask", ["chiese", "chiesto"])])
+        c = self.build_with({"chiese": lambda prev: ("chiesa", "NOUN") if prev.lower() == "le"
+                             else ("chiedere", "VERB")})
+        got = [s["dst"] for s in self.sents(c, "chiesa")]
+        self.assertIn("The churches of Rome are beautiful.", got)
+        self.assertFalse([d for d in got if "asked" in d], got)
+
+    def test_a_sentence_takes_only_the_senses_of_its_part_of_speech(self):
+        # piano is a noun (plan) and an adverb (slowly); "Parla piano del piano" holds both words
+        rows = [("Parla piano del piano nuovo.", "He talks slowly about the new plan."),
+                ("Parla piano del piano di Tom.", "He talks slowly about Tom's plan."),
+                ("Il piano è semplice.", "The plan is simple."),
+                ("Il nostro piano funziona.", "Our plan works."),
+                ("Il piano di Maria è buono.", "Maria's plan is good."),
+                ("Cammina piano, per favore.", "Walk slowly, please."),
+                ("Guida piano in città.", "Drive slowly in town.")]
+        self.corpus("it", "en", rows + FILLER_IT + CANE)
+        self.dictionary("it", [e for e in ITALIAN_DICT if e[1] != "piano"] + [
+            (90, "piano", "noun", "plan", ["piani"]), (91, "piano", "adv", "slowly, softly", [])])
+        adverb_after = {"parla", "cammina", "guida"}
+        c = self.build_with({"piano": lambda prev: ("piano", "ADV") if prev.lower() in adverb_after
+                             else ("piano", "NOUN")})
+        got = {s["dst"]: s["trans"] for s in self.sents(c, "piano")}
+        for d in ("He talks slowly about the new plan.", "He talks slowly about Tom's plan."):
+            if d in got:
+                self.assertEqual(got[d], "slowli", got)
 
 
 class Helps(Tree):

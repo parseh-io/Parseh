@@ -279,6 +279,15 @@ _ARTICLES = frozenset(("a", "an", "the"))
 # them is no meaning to learn)
 _GRAMMAR_POS = frozenset(("prep", "postp", "particle", "contraction"))
 _CONTENT_POS = frozenset(("noun", "verb", "adj", "adv", "num", "pron"))
+# a dictionary line's part of speech and the analyzer's (Universal Dependencies) for it
+_UPOS = {"noun": {"NOUN", "PROPN"}, "verb": {"VERB", "AUX"}, "adj": {"ADJ"}, "adv": {"ADV"},
+         "num": {"NUM"}, "pron": {"PRON", "DET"}}
+
+
+def _pos_fits(pos, upos):
+    """May a sentence whose word the analyzer calls `upos` stand for a sense of `pos`?"""
+    want = _UPOS.get(pos)
+    return want is None or upos in want
 _GLUE = {"en": frozenset(("a", "an", "the", "of", "to", "in", "on", "at", "by", "for", "with", "from", "than",
                           "as", "about", "into", "onto", "upon", "per", "via"))}
 GRAMMAR_RANK = 100
@@ -319,6 +328,7 @@ class _Builder:
         self.own_trans = {}
         self.model, self.al = None, {}
         self.form_other = {}
+        self.analysis, self.refined = None, 0
         self.line_pos, self.line_tier = {}, {}
         self.grammar_left_out = 0
         self._fold_cache = {}
@@ -436,6 +446,8 @@ class _Builder:
             self.say("  words of several words (%.0fs)" % (time.time() - t0))
             self.multis(step[3])
         self.load_helps()
+        self.analysis = self.analyzer_here()
+        self.has["analysis"] = False
         free = _available_mb()
         if free is not None and free < ALIGN_MIN_FREE_MB:
             # the model's tables take a few hundred megabytes: a device short of memory
@@ -1126,7 +1138,8 @@ class _Builder:
             ks = set()
             for k in self.others_of(s, w):
                 ks |= self.sense_keys(k)
-            other = self.form_other.get(s.get("form_f")) if s.get("form_f") in homograph else None
+            other = self.form_other.get(s.get("form_f")) \
+                if s.get("form_f") in homograph and not s.get("form_mine") else None
             if other:
                 ks |= self.entry_keys(other)
             if mine:
@@ -1356,6 +1369,72 @@ class _Builder:
             "SELECT p.dst FROM tok t JOIN pair p ON p.id = t.pair_id WHERE t.word IN (%s) "
             "LIMIT %d" % (",".join("?" * len(forms)), SAMPLE), forms)]
 
+    def analyzer_here(self):
+        """The analyzer that refines the grouping (UDPipe, Farahidi, Starlang), where one is
+        installed and there is a dictionary to refine; never Japanese's or Chinese's own
+        cutter, which cut the corpus already."""
+        if self.dict is None:
+            return None
+        try:
+            import analyzer                                   # noqa: E402
+            name = analyzer.MORPHOLOGY.get(self.L.code)
+            if name and name != "native" and analyzer.available(self.L.code):
+                return name
+        except Exception:                                     # noqa: BLE001 -- never stops a build
+            pass
+        return None
+
+    def refine(self, w, cands):
+        """The linguistic analyzer's word on each sentence, where one is installed (a
+        computer only: the spec's "UDPipe refines the grouping"; nothing needs it).
+
+        The word's sentences go in one request.  A form the analyzer lemmatises as another
+        headword's leaves the word ("Tom chiese" is chiedere's, not chiesa's); one it
+        lemmatises as the word's own is marked so no rule gives it away (`form_mine`).
+        Returns (the sentences kept, {dst: the word's UPOS there}) for `assign`, which
+        then offers a sentence only the senses of that part of speech."""
+        import analyzer                                       # noqa: E402
+        multi_pos = len({p for p in self.line_pos.values() if p in _CONTENT_POS}) > 1
+        if not multi_pos and not any(s.get("form_f") in self.form_other for s in cands):
+            return cands, {}
+        spans, parts, at = [], [], 0
+        for s in cands:
+            src = s.get("src") or ""
+            if at + len(src) + 2 > analyzer.MAX_TEXT // 2:
+                break
+            spans.append((at, at + len(src)))
+            parts.append(src)
+            at += len(src) + 2
+        res = analyzer.analyze(self.L.code, "\n\n".join(parts), context="wordpack")
+        if not res.ok:
+            return cands, {}
+        self.has["analysis"] = res.backend or self.analysis
+        kept, upos = [], {}
+        for n, s in enumerate(cands):
+            if n >= len(spans):
+                kept.append(s)
+                continue
+            a, b = spans[n]
+            tok = next((t for t in res.within(a, b) if self.fold(t.surface) in w.forms), None)
+            if tok is None:
+                kept.append(s)
+                continue
+            lemma = tok.lemmas()[0] if tok.lemmas() else ""
+            word = (tok.parsed() or (None,))[0]
+            f = s.get("form_f")
+            if f in self.form_other and lemma:
+                lk = self.fold_head(lemma)
+                others = {self.fold_head(self.entries[e][0]) for e in self.form_other[f] if e in self.entries}
+                if lk != w.key and lk in others:
+                    self.refined += 1
+                    continue                  # another headword's sentence
+                if lk == w.key:
+                    s["form_mine"] = True
+            if word is not None and word.upos:
+                upos[s["dst"]] = word.upos
+            kept.append(s)
+        return kept, upos
+
     def sample_pairs(self, w, sample):
         """The sample's pairs as aligned_for takes them: {dst, pid, first, n}."""
         forms = sorted(w.forms)
@@ -1491,6 +1570,11 @@ class _Builder:
             # a usage note ("Used to mark the direct object") names no
             # translation; its words would be taken for one
             named = [x for x in senses if not _USAGE.match(x[1])]
+            upos = {}
+            if self.analysis and cands and not w.multi:
+                cands, upos = self.refine(w, cands)
+                if not cands and not gloss and not picts:
+                    continue
             base_keys = set()
             for _line, text in senses:
                 b = self.base_of(_PAREN_RE.sub("", text).strip())
@@ -1514,7 +1598,13 @@ class _Builder:
                               aligned=aligned or None)
             hits = []
             for s in cands:
-                s["trans"], s["hit"] = ws_mod.assign(s["dst"], trs, gx, aligned.get(s["dst"]))
+                fit = trs
+                up = upos.get(s["dst"])
+                if up:
+                    # the analyzer's part of speech: "to book" is no sense of the noun's
+                    fit = [t for t in trs if t.dict_sense < 0
+                           or _pos_fits(self.line_pos.get(t.dict_sense, ""), up)] or trs
+                s["trans"], s["hit"] = ws_mod.assign(s["dst"], fit, gx, aligned.get(s["dst"]))
                 hits.append((s["trans"], s["hit"]))
             ws_mod.shown_forms(hits, trs, gx)
             for t in trs:

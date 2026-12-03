@@ -345,6 +345,23 @@ one worse). Cost: Italian 27 s / 254 MB → 46 s / 458 MB, Japanese 30 s / 277 M
 So a build leaves alignment out (`has.aligned` 0) with less than `ALIGN_MIN_FREE_MB` (1 000) free,
 or under `ALIGN_MIN_PAIRS` (2 000) training pairs, where a model learns nothing.
 
+Measured under a device's limits (one core, a 1.5 GB address-space cap, on this computer's i9-12900K):
+Italian 48 s at 460 MB, Japanese 92 s at 666 MB, both finished. A phone's core is two to four times
+slower, so a phone builds Italian in about two to three minutes and Japanese in three to six; a
+real phone is the owner's to try.
+
+### The analyzer refines the grouping, on a computer only (spec: "to book against a book")
+
+`_Builder.analyzer_here`, `refine`, `_pos_fits`. Where Settings → Linguistic analysis has installed
+the language's analyzer (UDPipe; Farahidi or Starlang where they lead; never the Japanese and
+Chinese cutters, which cut the corpus already) and there is a dictionary, each word whose sentences
+hold a form another headword also has, or whose dictionary lines name more than one part of speech,
+has its sentences analysed in one request. A form the analyzer lemmatises as another headword
+leaves the word ("Tom chiese" is chiedere's, not chiesa's); one lemmatised as the word's own is
+never given away by the homograph rule; and a sentence is offered only the dictionary senses of the
+part of speech the analyzer gives the word there (`_UPOS`). `has.analysis` names the analyzer, or
+is false. Nothing needs it: a device, or a computer without it, builds as above.
+
 ## Units and keys
 
 The unit of a word is its folded headword: `cane`. After a split by translation it is the headword, a bar
