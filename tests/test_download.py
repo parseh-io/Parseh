@@ -658,10 +658,10 @@ def _bz2(text):
 
 EXPORTS = {
     "ita-eng_links.tsv.bz2": _bz2("1\t11\n2\t12\n3\t13\n"),
-    "ita_sentences.tsv.bz2": _bz2("1\tita\tIl gatto dorme.\n"
+    "ita_sentences_detailed.tsv.bz2": _bz2("1\tita\tIl gatto dorme.\n"
                                   "2\tita\tLa casa è grande.\n"
                                   "3\tita\tIl cane corre.\n"),
-    "eng_sentences.tsv.bz2": _bz2("11\teng\tThe cat sleeps.\n"
+    "eng_sentences_detailed.tsv.bz2": _bz2("11\teng\tThe cat sleeps.\n"
                                   "12\teng\tThe house is big.\n"
                                   "13\teng\tThe dog runs.\n"),
 }
@@ -675,8 +675,13 @@ class GetcorpusTests(DownloaderCase):
         self.getcorpus = getcorpus
         self.corpora = patch.object(corpus, "CORPUS_DIR", str(self.dir / "corpus"))
         self.corpora.start()
+        # three pairs would be pivoted (getcorpus.PIVOT_BELOW): these tests
+        # are about the bar and Stop; tests/test_corpus_words.py pivots
+        self.no_pivot = patch.object(getcorpus, "PIVOT_BELOW", 0)
+        self.no_pivot.start()
 
     def tearDown(self):
+        self.no_pivot.stop()
         self.corpora.stop()
         super().tearDown()
 
@@ -685,7 +690,7 @@ class GetcorpusTests(DownloaderCase):
         p = g.plan("it", "en", probe=False)
         self.assertPlan(p)
         self.assertEqual((p["download"], p["measured"], p["kept"]),
-                         (38_200_000, True, 182_600_000))
+                         (g.MEASURED[("it", "en")][0], True, g.MEASURED[("it", "en")][1]))
         with patch.object(download, "probe", return_value=1_000_000) as asked:
             p = g.plan("ar", "en")
         self.assertEqual(asked.call_count, 3, "the three exports asked")

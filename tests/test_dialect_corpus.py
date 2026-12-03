@@ -32,14 +32,14 @@ def _bz2(text):
 # Gulf's second code (acw) has no export at Tatoeba: it is skipped.
 EXPORTS = {
     "arz-eng_links.tsv.bz2": _bz2("1\t11\n2\t12\n"),
-    "arz_sentences.tsv.bz2": _bz2("1\tarz\tانا عايز اروح دلوقتي.\n2\tarz\tمش عايز.\n"),
+    "arz_sentences_detailed.tsv.bz2": _bz2("1\tarz\tانا عايز اروح دلوقتي.\n2\tarz\tمش عايز.\n"),
     "ajp-eng_links.tsv.bz2": _bz2("3\t13\n"),
-    "ajp_sentences.tsv.bz2": _bz2("3\tajp\tشو بدك هلق؟\n"),
+    "ajp_sentences_detailed.tsv.bz2": _bz2("3\tajp\tشو بدك هلق؟\n"),
     "apc-eng_links.tsv.bz2": _bz2("4\t14\n5\t15\n"),
-    "apc_sentences.tsv.bz2": _bz2("4\tapc\tكتير منيح.\n5\tapc\tMa b7ebb 2Alis.\n"),
+    "apc_sentences_detailed.tsv.bz2": _bz2("4\tapc\tكتير منيح.\n5\tapc\tMa b7ebb 2Alis.\n"),
     "afb-eng_links.tsv.bz2": _bz2("6\t16\n"),
-    "afb_sentences.tsv.bz2": _bz2("6\tafb\tشلونك اليوم؟\n"),
-    "eng_sentences.tsv.bz2": _bz2("11\teng\tI want to go now.\n12\teng\tI don't want to.\n"
+    "afb_sentences_detailed.tsv.bz2": _bz2("6\tafb\tشلونك اليوم؟\n"),
+    "eng_sentences_detailed.tsv.bz2": _bz2("11\teng\tI want to go now.\n12\teng\tI don't want to.\n"
                                   "13\teng\tWhat do you want now?\n14\teng\tVery good.\n"
                                   "15\teng\tI don't like Alice.\n16\teng\tHow are you today?\n"),
 }

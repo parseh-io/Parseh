@@ -17,9 +17,18 @@ read exactly as it is read today.
 WHAT IS DOWNLOADED, and why it is three files.  Tatoeba exports sentences per
 language and the LINKS between them separately, because a sentence may be
 translated into thirty languages and is stored once.  So a Persian-English
-corpus is `pes_sentences`, `eng_sentences` and `pes-eng_links` -- and only
-the English sentences the links actually name are kept, which is why the
-24 MB English export does not become 24 MB of Persian corpus.
+corpus is `pes_sentences_detailed`, `eng_sentences_detailed` and
+`pes-eng_links` -- and only the English sentences the links actually name are
+kept, which is why the 35 MB English export does not become 35 MB of Persian
+corpus.  The DETAILED exports (since a0.8.0) are the plain ones plus each
+sentence's author and dates: CC BY asks that a sentence shown be credited,
+and the Words door shows its number and author (corpus.DB_FORMAT 2).
+
+A PAIR TATOEBA LINKS TOO RARELY is also linked through a third language
+(Persian -> French -> English), below PIVOT_BELOW direct pairs: two more
+links exports and the middle language's sentences for each of at most two
+middles.  Those pairs are kept in their own table, which only the Words door
+reads (lib/corpus.py says why).
 
 THE INDEX IS BUILT HERE, not asked for at read time.  Two tables: which
 sentences hold which word, and how many sentences hold each word.  The
@@ -60,17 +69,51 @@ UA = project.agent(version.VERSION)
 # re-exports every week and grows, so these are "about".  A pair not here is
 # asked: plan() reads the three sizes from Tatoeba before anything is
 # fetched.
+#
+# THE DETAILED EXPORTS (a0.8.0) ARE BIGGER: read again on 2026-12-03, English
+# 35.0 MB against 25.0 plain, Italian 15.0 against 9.7, Turkish 13.5 against
+# 8.6.  The downloads below are those Content-Lengths summed; FA-EN ALSO
+# PIVOTS (PIVOT_MEASURED: through German and French, 39.0 MB more: their two
+# links exports to English and their sentences).  The built sizes marked
+# "2026-12-03" were built then from these exports; the others are the
+# format-1 sizes scaled by what format 2 added to Italian-English, an
+# estimate, said as one.
 MEASURED = {
-    ("it", "en"): (38_200_000, 182_600_000),
-    ("en", "it"): (38_200_000, 178_600_000),
-    ("tr", "en"): (37_700_000, 191_300_000),
-    ("fa", "en"): (25_400_000, 3_300_000),
-    ("es", "en"): (None, 83_000_000),
-    # a variety's (below), built 2026-11-22: the English export (25.0 MB) and
-    # the dialect's own few kilobytes
-    ("ar.egy", "en"): (24_982_000, 430_000),
-    ("ar.lev", "en"): (24_963_000, 123_000),
+    ("it", "en"): (53_900_000, 205_000_000),     # built 2026-12-03
+    ("en", "it"): (53_900_000, 200_500_000),     # scaled from it-en
+    ("tr", "en"): (52_700_000, 214_800_000),     # scaled from it-en
+    ("fa", "en"): (74_800_000, 3_700_000),       # built 2026-12-03, with its pivots
+    ("es", "en"): (None, 93_200_000),            # scaled from it-en
+    # a variety's (below), built 2026-11-22: the English export (35.0 MB
+    # detailed) and the dialect's own few kilobytes; not pivoted, because no
+    # middle language links enough of a dialect's sentences (PIVOT_MIN_BYTES)
+    ("ar.egy", "en"): (35_030_000, 480_000),
+    ("ar.lev", "en"): (35_020_000, 140_000),
 }
+
+# BELOW THIS MANY DIRECT PAIRS A CORPUS IS PIVOTED (docs/words.md: Persian-
+# English has about 8 500 and needs it, Italian-English 720 000 and does
+# not).  Counted on the links export, before the sentences are read: a link
+# whose sentence turns out too long is lost later, so this is the count's
+# upper bound, which errs towards not pivoting.
+PIVOT_BELOW = 50_000
+# the middle languages a pivot may go through, in order of preference when
+# Tatoeba cannot be asked which links more; at most PIVOT_MAX of them, never
+# either side of the pair
+PIVOTS = ("eng", "fra", "deu", "spa", "por", "rus", "ita", "jpn")
+PIVOT_MAX = 2
+# A MIDDLE IS WORTH ITS ~20 MB ONLY IF IT LINKS ENOUGH SENTENCES: a links
+# export is about 6 bytes a link (Persian-German 68 KB for 10 242 links), so
+# 4 KB is some 600 -- Persian-Spanish's 237 and Egyptian Arabic's every
+# middle (under 1 KB) are not.
+PIVOT_MIN_BYTES = 4000
+# what plan() predicts for a pair whose links export it can size but not
+# read: about 6 bytes a link (Italian-English 3.8 MB for 720 000 pairs is
+# 5.3, Persian-English 53 KB for 8 518 is 6.3)
+LINK_BYTES = 6
+# the middles a MEASURED pair is pivoted through (asked of Tatoeba on
+# 2026-12-03: Persian links 10 242 sentences to German, 1 987 to French)
+PIVOT_MEASURED = {("fa", "en"): ("deu", "fra")}
 
 # A VARIETY'S SENTENCES (Arabic's dialects): Tatoeba files a dialect under its
 # own ISO code, the same codes kaikki does (the registry's `kaikki` rows:
@@ -158,13 +201,18 @@ def _lines(path, at=None):
 
 
 def _sentences(path, want=None, at=None, written=None):
-    """{id: text} out of a Tatoeba sentences export, keeping only `want`
-    (and, given `written`, a compiled pattern, only sentences it finds a
-    letter of: a variety's sentences in its language's own script).
+    """{id: (text, author)} out of a Tatoeba sentences export, keeping only
+    `want` (and, given `written`, a compiled pattern, only sentences it finds
+    a letter of: a variety's sentences in its language's own script).
 
     The English export is a million and a half sentences and the links name
     a few thousand of them; reading the whole file is unavoidable but
     keeping the whole file is not.
+
+    THE DETAILED EXPORT'S COLUMNS are id, lang, text, username, added,
+    modified; Tatoeba writes `\\N` for an author it no longer names (an
+    account deleted), kept as ''.  A plain export (three columns) reads too,
+    with no authors: a test's fixture, or Tatoeba changing its mind.
     """
     out = {}
     for line in _lines(path, at):
@@ -178,7 +226,8 @@ def _sentences(path, want=None, at=None, written=None):
         if written is not None and not written.search(text):
             continue
         if text and len(text) <= MAX_LEN:
-            out[sid] = text
+            by = parts[3].strip() if len(parts) > 3 else ""
+            out[sid] = (text, "" if by == "\\N" else by)
     return out
 
 
@@ -192,14 +241,25 @@ def _script_of(L):
     return re.compile("[%s]" % L.chars.replace("\\u200C", ""))
 
 
-def _links(path, at=None):
-    """[(src id, dst id)] out of a Tatoeba links export."""
+def _links(path, at=None, want=None):
+    """[(src id, dst id)] out of a Tatoeba links export -- only those whose
+    src id is in `want`, when given: French-English links four hundred
+    thousand sentences, of which a pivot needs the few that Persian names."""
     out = []
     for line in _lines(path, at):
         parts = line.rstrip("\n").split("\t")
         if len(parts) >= 2 and parts[0] and parts[1]:
-            out.append((parts[0], parts[1]))
+            if want is None or parts[0] in want:
+                out.append((parts[0], parts[1]))
     return out
+
+
+def _number(sid):
+    """Tatoeba's sentence number as an int (None for anything else)."""
+    try:
+        return int(sid)
+    except (TypeError, ValueError):
+        return None
 
 
 def _known(code, what):
@@ -245,8 +305,50 @@ def _files(L, G):
     out = []
     for iso in _isos(L):
         out += [(iso, "%s-%s_links.tsv.bz2" % (iso, G.iso3)),
-                (iso, "%s_sentences.tsv.bz2" % iso)]
-    return out + [(G.iso3, "%s_sentences.tsv.bz2" % G.iso3)]
+                (iso, "%s_sentences_detailed.tsv.bz2" % iso)]
+    return out + [(G.iso3, "%s_sentences_detailed.tsv.bz2" % G.iso3)]
+
+
+def _candidates(L, G):
+    """The middle languages a pivot of this pair could go through: PIVOTS
+    less either side."""
+    sides = set(_isos(L)) | {G.iso3}
+    return [m for m in PIVOTS if m not in sides]
+
+
+def _pivot_files(L, G, middles):
+    """The exports pivoting through `middles` adds, as (iso3 folder, name):
+    for each middle the language's links to it (one per code of a variety),
+    its links to the gloss language, and its sentences."""
+    out = []
+    for m in middles:
+        for iso in _isos(L):
+            out.append((iso, "%s-%s_links.tsv.bz2" % (iso, m)))
+        out += [(m, "%s-%s_links.tsv.bz2" % (m, G.iso3)),
+                (m, "%s_sentences_detailed.tsv.bz2" % m)]
+    return out
+
+
+def _middles(L, G, probe=True):
+    """The (at most PIVOT_MAX) middles worth pivoting through: those whose
+    links export from this language is biggest, asked of Tatoeba (a HEAD
+    each) -- one with no export, or one too small to be worth its sentences
+    (PIVOT_MIN_BYTES), is left out.  Unasked (`probe` False, or Tatoeba not
+    answering), PIVOTS' own order: the build then skips a middle Tatoeba
+    has nothing for."""
+    cands = _candidates(L, G)
+    if not probe:
+        return cands[:PIVOT_MAX], False
+    sized = []
+    for k, m in enumerate(cands):
+        n = [download.probe(_url(iso, "%s-%s_links.tsv.bz2" % (iso, m)),
+                            {"User-Agent": UA}) for iso in _isos(L)]
+        if any(x is not None for x in n):
+            sized.append((-sum(x or 0 for x in n), k, m))
+    if not sized:
+        return cands[:PIVOT_MAX], False
+    sized.sort()
+    return [m for neg, _k, m in sized if -neg >= PIVOT_MIN_BYTES][:PIVOT_MAX], True
 
 
 def _download_dir():
@@ -262,21 +364,38 @@ def plan(code, gloss="en", keep=False, *, probe=True):
     is reused, a cut one resumed); the peak is what is still to come plus
     the corpus built beside the old one; the exports are deleted after,
     unless `keep`.  A pair MEASURED does not ask Tatoeba; any other asks
-    for the three sizes, and is given room for BOUND times them."""
+    for the three sizes, and is given room for BOUND times them.
+
+    A PAIR THAT WILL BE PIVOTED says so in its size: MEASURED's already
+    hold the middles' exports (PIVOT_MEASURED names them); any other pair
+    whose links export is small enough to mean fewer than PIVOT_BELOW pairs
+    (LINK_BYTES a link) asks for the middles' sizes too."""
     L = _known(code, "language")
     G = _known(gloss, "gloss language")
     dl, kept = MEASURED.get((L.key, G.code), (None, None))
     measured = dl is not None
     have, sizes = 0, []
-    for iso, name in _files(L, G):
-        dest = os.path.join(_download_dir(), name)
-        if os.path.isfile(dest):
-            sizes.append(os.path.getsize(dest))
-            have += sizes[-1]
-        else:
-            have += download.leftover(dest)
-            sizes.append(download.probe(_url(iso, name), {"User-Agent": UA})
-                         if probe and not measured else None)
+
+    def count(files, ask):
+        nonlocal have
+        for iso, name in files:
+            dest = os.path.join(_download_dir(), name)
+            if os.path.isfile(dest):
+                sizes.append(os.path.getsize(dest))
+                have += sizes[-1]
+            else:
+                have += download.leftover(dest)
+                sizes.append(download.probe(_url(iso, name), {"User-Agent": UA})
+                             if ask else None)
+
+    count(_files(L, G), probe and not measured)
+    if measured:
+        count(_pivot_files(L, G, PIVOT_MEASURED.get((L.key, G.code), ())), False)
+    elif probe:
+        links = [x for x, (_i, n) in zip(sizes, _files(L, G)) if "_links" in n]
+        if links and None not in links and sum(links) < PIVOT_BELOW * LINK_BYTES:
+            middles, _asked = _middles(L, G)
+            count(_pivot_files(L, G, middles), True)
     if not measured:
         dl = None if None in sizes else sum(sizes)
     peak = None
@@ -297,7 +416,9 @@ def discard(code, gloss="en"):
     L = _known(code, "language")
     G = _known(gloss, "gloss language")
     freed = 0
-    for _iso, name in _files(L, G):
+    # every middle a pivot might have fetched, not only the ones it chose:
+    # which those were is not remembered, and a stopped build's are here
+    for _iso, name in _files(L, G) + _pivot_files(L, G, _candidates(L, G)):
         dest = os.path.join(_download_dir(), name)
         with download.lock(dest):
             freed += download.leftover(dest)
@@ -319,14 +440,15 @@ def discard(code, gloss="en"):
 WRITE_WEIGHT = 18
 
 
-def _shares(f_links, f_src, f_dst):
+def _shares(f_src, f_dst, f_links):
     """Each step's share of the build's bar, from the exports' sizes (the
-    links and the language's sentences may each be several files: a
-    variety's codes)."""
+    language's sentences and its links may each be several files: a
+    variety's codes): its sentences read, the gloss language's read, and
+    the pairs written.  (The links are read before the bar, to know whether
+    to pivot; a pivot's middles are read while their bar is the download's.)"""
     def size(f):
         return sum(os.path.getsize(x) for x in f) if isinstance(f, (list, tuple)) else os.path.getsize(f)
-    w = [size(f) for f in (f_links, f_src, f_dst)]
-    w.append(WRITE_WEIGHT * w[0])
+    w = [size(f_src), size(f_dst), WRITE_WEIGHT * size(f_links)]
     whole = float(sum(w) or 1)
     return [x / whole for x in w]
 
@@ -374,13 +496,18 @@ def build(code, gloss="en", keep=False, say=print, progress=None,
     # watching a bar.  Where one does not say, each file reports its own bar
     # instead of one bar guessing.
     sizes = {}
-    if progress is not None:
-        for iso, name in files:
+
+    def ask_sizes(which):
+        if progress is None:
+            return None
+        for iso, name in which:
             dest = os.path.join(tmp, name)
             sizes[name] = (os.path.getsize(dest) if os.path.isfile(dest) else
                            download.probe(_url(iso, name), {"User-Agent": UA}))
-    whole = (sum(sizes.values()) if sizes and None not in sizes.values()
-             else None)
+        got_sizes = [sizes[n] for _i, n in which]
+        return sum(got_sizes) if got_sizes and None not in got_sizes else None
+
+    whole = [ask_sizes(files)]
     before = [0]
 
     def grab(iso, name, missing_ok=False):
@@ -389,7 +516,7 @@ def build(code, gloss="en", keep=False, say=print, progress=None,
             if os.path.isfile(dest):
                 say("    already here: %s" % name)
             elif _fetch(_url(iso, name), dest, say,
-                        progress=download.shifted(progress, before[0], whole),
+                        progress=download.shifted(progress, before[0], whole[0]),
                         cancel=cancel, missing_ok=missing_ok) is False:
                 return None
         before[0] += sizes.get(name) or 0
@@ -410,29 +537,67 @@ def build(code, gloss="en", keep=False, say=print, progress=None,
     f_links = [a for a, _b in mine]
     f_srcs = [b for _a, b in mine]
 
-    meter = download.Meter(progress, cancel)
-    step, at = [], 0.0
-    for share in _shares(f_links, f_srcs, f_dst):
-        step.append(meter.share(at, at + share))
-        at += share
+    # THE LINKS ARE READ BEFORE ANYTHING ELSE because how many there are
+    # decides whether the pair is pivoted, and so what else to download.  They
+    # are the small export (Italian-English's 3.8 MB is read in half a second).
     say("  reading the links")
     links = []
-    for k, f in enumerate(f_links):
-        links += _links(f, step[0] if len(f_links) == 1 else None)
-        step[0]((k + 1) / float(len(f_links)))
+    for f in f_links:
+        links += _links(f)
+        download.check(cancel)
     if not links:
         say("  Tatoeba has no %s-%s pairs at all." % ("+".join(_isos(L)), G.iso3))
-    src_want = {a for a, _b in links}
-    dst_want = {b for _a, b in links}
+    direct = {a for a, _b in links}
+
+    # THE PIVOT, for a pair too thin to teach from.  Its downloads are the
+    # bar's second fill; a middle Tatoeba has nothing for is skipped.
+    paths, vias, mid_text = [], [], {}
+    if len(links) < PIVOT_BELOW:
+        middles, _asked = _middles(L, G)
+        if middles:
+            say("  fewer than %d pairs: linking through %s too"
+                % (PIVOT_BELOW, ", ".join(middles)))
+        for m in middles:
+            mfiles = _pivot_files(L, G, [m])
+            before[0] = 0
+            whole[0] = ask_sizes(mfiles)
+            have = [grab(iso, name, missing_ok=True) for iso, name in mfiles]
+            if None in have:
+                continue
+            *f_sm, f_mg, f_ms = have
+            # the language's sentences with no direct translation, and the
+            # middle sentences they are linked to
+            sm = []
+            for f in f_sm:
+                sm += [(a, x) for a, x in _links(f) if a not in direct]
+            mg = {}
+            for x, d in _links(f_mg, want={x for _a, x in sm}):
+                mg.setdefault(x, []).append(d)
+            mids = _sentences(f_ms, want=set(mg))
+            download.check(cancel)
+            for a, x in sm:
+                if x in mids:
+                    paths += [(a, m, x, d) for d in mg[x]]
+                    mid_text[(m, x)] = mids[x][0]
+            vias.append(m)
+
+    src_want = direct | {a for a, _m, _x, _d in paths}
+    dst_want = {b for _a, b in links} | {d for _a, _m, _x, d in paths}
+
+    meter = download.Meter(progress, cancel)
+    step, at = [], 0.0
+    for share in _shares(f_srcs, f_dst, f_links):
+        step.append(meter.share(at, at + share))
+        at += share
     written = _script_of(L)
     src = {}
     for k, f in enumerate(f_srcs):
         say("  reading %s (%d wanted)" % (os.path.basename(f), len(src_want)))
-        src.update(_sentences(f, src_want, step[1] if len(f_srcs) == 1 else None,
+        src.update(_sentences(f, src_want, step[0] if len(f_srcs) == 1 else None,
                               written=written))
-        step[1]((k + 1) / float(len(f_srcs)))
+        step[0]((k + 1) / float(len(f_srcs)))
     say("  reading %s (%d wanted)" % (os.path.basename(f_dst), len(dst_want)))
-    dst = _sentences(f_dst, dst_want, step[2])
+    dst = _sentences(f_dst, dst_want, step[1])
 
     # BUILT BESIDE THE OLD ONE AND MOVED OVER IT, for the reason getdict.py
     # does it: a download that fails halfway must not cost somebody the
@@ -445,20 +610,22 @@ def build(code, gloss="en", keep=False, say=print, progress=None,
         df = {}
         t0 = time.time()
         done = set()
-        every = float(len(links) or 1)
+        every = float(len(links) + len(paths) or 1)
         for i, (a, b) in enumerate(links):
             if i % 1000 == 0:
-                step[3](i / every)
+                step[2](i / every)
             s, d = src.get(a), dst.get(b)
             if not s or not d:
                 continue
-            key = (s, d)
+            key = (s[0], d[0])
             if key in done:                 # the same pair reached twice
                 continue
             done.add(key)
-            cur = c.execute("INSERT INTO pair (src, dst) VALUES (?,?)", (s, d))
+            cur = c.execute("INSERT INTO pair (src, dst, src_no, dst_no, src_by, dst_by)"
+                            " VALUES (?,?,?,?,?,?)",
+                            (s[0], d[0], _number(a), _number(b), s[1], d[1]))
             pid = cur.lastrowid
-            words = corpus.words_of(L.code, s)
+            words = corpus.words_of(L.code, s[0])
             if words:
                 c.executemany("INSERT INTO tok (word, pair_id) VALUES (?,?)",
                               [(w, pid) for w in words])
@@ -468,11 +635,37 @@ def build(code, gloss="en", keep=False, say=print, progress=None,
             seen_pairs += 1
             if n % 20000 == 0:
                 say("    %d pairs (%.0fs)" % (n, time.time() - t0))
+        # ONE ROW A SENTENCE AND TRANSLATION, however many routes reached it:
+        # the first route (the middle linking most) is the one named, and
+        # `routes` counts the middles that agree.  `df` is left the direct
+        # pairs' own, since it is what the reading help weighs by.
+        piv = {}
+        for a, m, x, b in paths:
+            s, d = src.get(a), dst.get(b)
+            if not s or not d or (s[0], d[0]) in done:
+                continue
+            row = piv.get((s[0], d[0]))
+            if row is None:
+                piv[(s[0], d[0])] = row = [a, b, s, d, m, x, set()]
+            row[6].add(m)
+        for i, ((st, dt), (a, b, s, d, m, x, ms)) in enumerate(piv.items()):
+            if i % 1000 == 0:
+                step[2]((len(links) + i) / every)
+            cur = c.execute(
+                "INSERT INTO pivot (src, dst, src_no, dst_no, src_by, dst_by, via, mid,"
+                " mid_no, routes) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                (st, dt, _number(a), _number(b), s[1], d[1], m,
+                 mid_text[(m, x)], _number(x), len(ms)))
+            words = corpus.words_of(L.code, st)
+            if words:
+                c.executemany("INSERT INTO ptok (word, pivot_id) VALUES (?,?)",
+                              [(w, cur.lastrowid) for w in words])
         c.executemany("INSERT INTO df (word, n) VALUES (?,?)", sorted(df.items()))
         for k, v in (("source", SOURCE), ("licence", LICENCE),
                      ("lang", L.code), ("gloss", G.code),
                      ("variety", L.variety or ""),
                      ("pairs", str(seen_pairs)), ("words", str(len(df))),
+                     ("pivots", str(len(piv))), ("via", ",".join(vias)),
                      ("built", time.strftime("%Y-%m-%d")),
                      ("url", _url(files[0][0], files[0][1]))):
             c.execute("INSERT OR REPLACE INTO meta (key, value) VALUES (?,?)", (k, v))

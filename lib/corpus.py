@@ -75,17 +75,30 @@ MAX_WORDS = 40
 # database carries none.  RAISE IT when the shape changes so that the Parseh
 # before this one would read the sentences wrong; a column an older reader
 # never asks for is not such a change.
-DB_FORMAT = 1
+#
+# 2 (a0.8.0): each pair keeps Tatoeba's sentence numbers and authors, which is
+# what lets the Words door name where a sentence came from, as CC BY asks; and
+# sentences linked only through a third language are kept apart, in `pivot`.
+# A format-1 file still reads everywhere (has_numbers() says which it is), but
+# a Parseh before a0.8.0 would carry a rebuilt corpus's new columns blindly.
+DB_FORMAT = 2
 
 SCHEMA = """
 PRAGMA journal_mode = OFF;
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 -- One human translation each.  `src` is the language being learnt and `dst`
 -- is the gloss language, which is the same direction every panel reads in.
+-- `src_no`/`dst_no` are Tatoeba's own sentence numbers and `src_by`/`dst_by`
+-- their authors ('' where Tatoeba names nobody): a pair's numbers do not
+-- change when the corpus is rebuilt, its `id` does.
 CREATE TABLE pair (
   id  INTEGER PRIMARY KEY,
   src TEXT NOT NULL,
-  dst TEXT NOT NULL
+  dst TEXT NOT NULL,
+  src_no INTEGER,
+  dst_no INTEGER,
+  src_by TEXT,
+  dst_by TEXT
 );
 -- Which sentences hold which word, folded the way lib/lookup.py folds one so
 -- that a word looked up in the dictionary and the same word looked for here
@@ -101,6 +114,33 @@ CREATE TABLE df (
   n    INTEGER NOT NULL
 );
 CREATE INDEX tok_ix ON tok(word);
+-- PAIRS LINKED THROUGH A THIRD LANGUAGE (a Persian sentence translated into
+-- French, the French one into English), for a pair Tatoeba links directly
+-- too rarely to teach from (getcorpus.PIVOT_BELOW).  Never in `pair`: two
+-- hops can drift (a gender, a formal "you"), so the reading help, which
+-- offers a sentence as what a person translated it as, never sees one; only
+-- the Words door reads this table, and says which language it went through.
+-- `routes`: how many different middle languages gave this same translation
+-- of this sentence -- two agreeing routes are worth more than one.
+CREATE TABLE pivot (
+  id     INTEGER PRIMARY KEY,
+  src    TEXT NOT NULL,
+  dst    TEXT NOT NULL,
+  src_no INTEGER,
+  dst_no INTEGER,
+  src_by TEXT,
+  dst_by TEXT,
+  via    TEXT NOT NULL,
+  mid    TEXT NOT NULL,
+  mid_no INTEGER,
+  routes INTEGER NOT NULL
+);
+-- the words of a pivoted pair's source sentence, folded as `tok`'s
+CREATE TABLE ptok (
+  word     TEXT NOT NULL,
+  pivot_id INTEGER NOT NULL
+);
+CREATE INDEX ptok_ix ON ptok(word);
 """
 
 
@@ -178,6 +218,30 @@ def about(code, gloss):
         return {r["key"]: r["value"] for r in c.execute("SELECT key, value FROM meta")}
     except sqlite3.Error:
         return {}
+
+
+def has_numbers(code, gloss):
+    """Does this pair's corpus keep Tatoeba's sentence numbers and authors
+    (format 2)?  False for a corpus built before a0.8.0, which reads as it
+    always did, and for a pair with no corpus.  Asked of the file's columns,
+    not its meta, so a reader never trusts a claim the table cannot keep."""
+    return "src_no" in _columns(code, gloss, "pair")
+
+
+def has_pivots(code, gloss):
+    """Does this pair's corpus hold a `pivot` table (it may be empty: a pair
+    with enough direct translations is not pivoted)?"""
+    return bool(_columns(code, gloss, "pivot"))
+
+
+def _columns(code, gloss, table):
+    c = _conn(code, gloss)
+    if c is None:
+        return set()
+    try:
+        return {r[1] for r in c.execute("PRAGMA table_info(%s)" % table)}
+    except sqlite3.Error:
+        return set()
 
 
 # ------------------------------------------------------------------ words
