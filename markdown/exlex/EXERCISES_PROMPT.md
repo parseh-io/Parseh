@@ -47,7 +47,9 @@ text: [من بابک [[slot]]]{tl}
 :::
 ```
 
-A blank at the very start is written the same way, `text: [[[slot]] شُما چیه؟]{tl}` — the first bracket opens the mark and `[[slot]]` is the blank. Name the blank in the answer row exactly as the sentence names it.{{?math}} A blank may not sit inside a formula — `[[slot]]` cuts a sentence into pieces and half a formula is nothing — so put the blank beside the formula (`The derivative of [x^2]{math} is [[d]].`) and never in it.{{/math}}{{?colourparts}} A blank is never inside a word coloured in parts, which would cut the word in two: put it beside the word.{{/colourparts}}
+A blank at the very start is written the same way, `text: [[[slot]] شُما چیه؟]{tl}` — the first bracket opens the mark and `[[slot]]` is the blank. Name the blank in the answer row exactly as the sentence names it.
+
+With `answer-mode: typed` the learner TYPES each blank instead of dragging a block: there is no bank, so write no `- [ ]` row; several `- [slot] answer` rows for one slot are the answers that blank accepts (another spelling, a synonym that fits). `hint: first-letter` adds a button that shows each blank's first letter. Use it for a word the learner should be able to produce, not only recognise.{{?math}} A blank may not sit inside a formula — `[[slot]]` cuts a sentence into pieces and half a formula is nothing — so put the blank beside the formula (`The derivative of [x^2]{math} is [[d]].`) and never in it.{{/math}}{{?colourparts}} A blank is never inside a word coloured in parts, which would cut the word in two: put it beside the word.{{/colourparts}}
 
 {{/type_fill_blanks}}{{?type_flashcard}}`flashcard` — unscored. `card-type: vocab` supports `target`, `reading`, `transliteration`, `meaning`, `context`, `notes`, `source`, `front-image`, `back-image`, `front-audio`, `back-audio`, and `direction: forward|reverse|both-random|both-repeat` (`forward`, the default, shows the front first and `reverse` the back first; `both-random` draws either side to show first each time the card is shown; `both-repeat` shows the front first and, when the card goes into an exercise deck, becomes two linked cards, one asked from each side; on paper every value but `reverse` is the front first); `card-type: opposites` supports those target fields plus `opposite`, `opposite-reading`, `opposite-transliteration`, `notes`, and the same picture and recording fields; `card-type: jolly` supports `front-primary`, `front-secondary`, `back-primary`, `back-secondary`, and needs at least one front field and one back field. Any text field can have `field-name-size: 50..250` and `field-name-shade: primary|subdued|muted|accent|#RRGGBB`.
 
@@ -93,7 +95,18 @@ Picture and recording paths — `front-image: images/name.ext`, `front-audio: au
 
 {{/type_choose_all}}{{?type_odd_one_out}}`odd-one-out` — choice rows with exactly the odd item marked `[x]`.
 
-{{/type_odd_one_out}}{{?type_follow_up}}`follow-up` — a chain of exercises answered one after the other: the learner checks a step, reads what it says, and only then sees the next. Its own fields are the optional `prompt:` (what the learner reads first: a short text or dialogue the steps are about) and the optional explanations, which come after the last step. Its steps are exercises of any other type written INSIDE it, **one colon more on every fence**: a step opens with `::::exercise type` and closes with `::::`, and holds exactly what an exercise of that type holds on its own; a drawing or any other block inside a step has one more colon too. A follow-up needs at least two steps, and a step is never a follow-up. Use it when a question should build on the one before: first the gist of a text, then a detail, then the word used in a sentence of the learner's own. Every step is visible on paper at once, so write each so that it does not give away the one before.
+{{/type_odd_one_out}}{{?type_translate_sentence}}`translate-sentence` — `text:` is a sentence in the language the learner translates FROM (usually not the target); rows are its known translations, each `- [x] [translation]{tl}`, one or more. The learner types the whole translation: one that matches a known translation (ignoring case, vowel marks and the final punctuation) is right; any other is shown beside the known ones and the learner rates it, as a flashcard is rated. Give every natural translation you know of. Not a step of a `follow-up`.
+
+```markdown
+:::exercise translate-sentence
+prompt: Translate the sentence.
+text: I am Babak.
+- [x] [من بابک هستم.]{tl}
+- [x] [من بابکم.]{tl}
+:::
+```
+
+{{/type_translate_sentence}}{{?type_follow_up}}`follow-up` — a chain of exercises answered one after the other: the learner checks a step, reads what it says, and only then sees the next. Its own fields are the optional `prompt:` (what the learner reads first: a short text or dialogue the steps are about) and the optional explanations, which come after the last step. Its steps are exercises of any other type written INSIDE it, **one colon more on every fence**: a step opens with `::::exercise type` and closes with `::::`, and holds exactly what an exercise of that type holds on its own; a drawing or any other block inside a step has one more colon too. A follow-up needs at least two steps, and a step is never a follow-up. Use it when a question should build on the one before: first the gist of a text, then a detail, then the word used in a sentence of the learner's own. Every step is visible on paper at once, so write each so that it does not give away the one before.
 
 ```markdown
 :::exercise follow-up
