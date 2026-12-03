@@ -165,7 +165,7 @@ const desk = await ctxOf('desk', 'it');
   const l1 = await page.locator('[data-levels] li[data-level="1"] .wd-rcount').textContent();
   assert(/^10 words · 10 new · 0 learning · 0 known$/.test(l1), 'a band says its words, new, learning and known: ' + l1);
   assert(/3 smaller topics not shown/.test(await page.locator('[data-hidden]').textContent()), 'topics too small to offer are counted, not shown');
-  assert(/^Ready/.test(await page.locator('[data-status] p').first().textContent()), 'the pack is ready');
+  { const t0 = await page.locator('[data-status] p').first().textContent(); assert(/^Ready/.test(t0), 'the pack is ready: ' + t0); }
   await shot(page, 'b1-pair');
   // up from a pair: the list of every language, not /words/ (which would send the chosen language straight back)
   await page.locator('h1 a.wd-up').click();
@@ -382,6 +382,89 @@ console.log('h) the hub\'s count');
   await page.waitForSelector('.hub-browser template[data-hub-count="nwdue"][data-filled]', {state: 'attached'});
   eq(await page.locator('.hub-browser a.door[href="/words/"] .tag').textContent(), due + ' due', `the Words door says what the pair says is due (${due})`);
   assert(due >= 1, 'and something is due: the words studied are learning');
+  await page.close();
+}
+
+/* ====== j) the pack between computers, and a corpus fetched again (lane K) ====== */
+console.log('j) a fetched pack behind, the sheet\'s size and room, a corpus fetched again');
+{
+  const page = await open(desk, '/words/fa-en/', 'fa pair');
+  await page.waitForSelector('[data-pack-state]');
+  const st = page.locator('[data-pack-state="behind"][data-pack-action="fetch"]');
+  eq(await st.count(), 1, 'a pack fetched from the office, which has fetched its sentences again since, is behind');
+  const said = await st.textContent();
+  assert(/the office has fetched its sentences again since it built this pack\. It still works; fetch it again/.test(said), 'and says why, and what fits: ' + said);
+  eq(await page.locator('[data-wd-refetch]').textContent(), 'Fetch it again from the office', 'its own button: fetch it again from the computer that built it');
+  await shot(page, 'j1-fetched-behind');
+  await page.locator('[data-wd-refetch]').click();
+  await toast(page, /^Asked the office\./);
+  await page.waitForSelector('[data-wd-job-line]');
+  assert(true, 'asked: the job\'s line is drawn, with Stop');
+  eq((await api('/words/api/build?code=fa&gloss=en')).json.job.args, {lang: 'fa', gloss: 'en'}, 'a words-pack job of the pair');
+  await page.locator('[data-wd-job-stop]').click();
+  await page.waitForSelector('[data-wd-job-end]');
+  // BUILD IT ON ANOTHER COMPUTER: the size and the room left, before anything is asked
+  await page.goto(B + '/words/de-en/');
+  await page.locator('[data-wd-ask]').click();
+  await page.waitForSelector('.wd-sheet [data-pack-size]');
+  eq(await page.locator('.wd-sheet [data-pack-size] [data-dl]').textContent(), '8 MB',
+     'the pack\'s size, from the office\'s 200,000 German–English pairs (8 MB)');
+  assert(/estimated from the sentences the office has/.test(await page.locator('.wd-sheet [data-pack-size]').textContent()), 'said as an estimate, and from what');
+  assert(/^This computer has .* free\.$/.test(await page.locator('.wd-sheet [data-room]').textContent()), 'and the room left here');
+  eq(await page.locator('.wd-sheet [data-ask-to]').textContent(), 'Build it on the office', 'the office offered');
+  assert(/about 8 MB/.test(await page.locator('.wd-sheet [data-ask-to] + span').textContent()), 'with the size beside it');
+  await shot(page, 'j2-sheet-size-room');
+  await page.locator('.wd-sheet .wd-x').click();
+  await page.close();
+}
+{
+  // the same at a phone's width, as the pages are in the app mode: they read it in the cookie `parseh_app` the app
+  // mode's server sets on every answer.  This server is not in the app mode and clears that cookie on every answer,
+  // so the pages are shown it as they read it (document.cookie), before their scripts run
+  const ctx = await ctxOf('phone', 'de');
+  await ctx.addInitScript(() => {
+    const d = Object.getOwnPropertyDescriptor(Document.prototype, 'cookie');
+    Object.defineProperty(document, 'cookie', {configurable: true, set(v) { d.set.call(document, v); },
+      get() { const c = d.get.call(document); return c + (c ? '; ' : '') + 'parseh_app=android'; }});
+  });
+  const page = await open(ctx, '/words/de-en/', 'phone app de');
+  await page.locator('[data-wd-ask]').tap();
+  await page.waitForSelector('.wd-sheet [data-pack-size]');
+  const roomApp = await page.locator('.wd-sheet [data-room]').textContent();
+  assert(/^This device has .* free\.$/.test(roomApp), 'in the app: the room left on this device: ' + roomApp);
+  eq(await page.locator('.wd-sheet [data-pack-size] [data-dl]').textContent(), '8 MB', 'in the app: the pack\'s size');
+  eq(await sideways(page), 0, 'the sheet at 390px: nothing sideways');
+  await shot(page, 'j3-phone-sheet');
+  await page.locator('.wd-x').tap();
+  await page.goto(B + '/words/fa-en/');
+  const again = page.locator('[data-wd-refetch]');
+  await again.waitFor();
+  const box = await again.boundingBox();
+  assert(box.height >= 47.5, 'in the app: "Fetch it again" is a finger\'s 48 px (' + Math.round(box.height) + ')');
+  eq(await sideways(page), 0, 'the pair at 390px: nothing sideways');
+  await ctx.close();
+}
+{
+  // A REBUILT CORPUS REBUILDS THE PACK: the reading help's own route, then the pack's build as a task of its own
+  const page = await open(desk, '/words/it-en/', 'it pair, rebuilt');
+  await page.waitForSelector('[data-levels] li');
+  const r = await api('/lookup/api/getcorpus', {code: 'it', gloss: 'en'});
+  eq(r.status, 200, 'the Italian sentences fetched again (the reading help\'s Rebuild)');
+  await until(async () => { const b = (await api('/words/api/build?code=it&gloss=en')).json.build; return b && b.state === 'running'; },
+              15000, 'the pack\'s build after the corpus');
+  assert(true, 'once the corpus is fetched, the pack\'s build follows as a task');
+  await page.reload();
+  await until(() => page.locator('[data-wd-build-line] span').textContent().then(t => /Reading the sentences/.test(t)).catch(() => false), 8000, 'the build\'s line');
+  assert(true, 'the pair\'s page draws its progress');
+  const act = JSON.stringify((await api('/__activity')).json || {});
+  assert(/practice pack/.test(act), 'and it is on the activity list, as every long work is: ' + act.slice(0, 300));
+  await until(async () => (await api('/words/api/state?code=it&gloss=en')).json.pack.state === 'current', 20000, 'the pack current');
+  await page.waitForSelector('[data-pack-state="current"]', {timeout: 20000}).catch(async e => {
+    throw Error('FAIL: the page after the rebuild: ' + await page.locator('[data-status]').textContent() + ' / ' +
+                JSON.stringify((await api('/words/api/state?code=it&gloss=en')).json.pack));
+  });
+  assert(/^Ready, made/.test(await page.locator('[data-pack-state="current"]').textContent()) &&
+         await page.locator('[data-levels] li').count() > 0, 'the page draws the pack current again, nothing pressed, its levels there');
   await page.close();
 }
 await desk.close();

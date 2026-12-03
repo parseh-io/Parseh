@@ -8,7 +8,14 @@ tree) over an empty shelf, with what the Words door is driven on:
     a word split by translation, a pivoted sentence), and a corpus file for the
     pair, so the pair's page has its sentences and its pack;
   * a PERSIAN-ENGLISH PACK with no corpus beside it (a device may hold the pack
-    alone): right to left, a word with the zero-width non-joiner;
+    alone): right to left, a word with the zero-width non-joiner.  It was FETCHED
+    from a paired computer, "the office" (a stand-in partner: its last answer is
+    put in syncjobs' cache, nothing is called), which has since fetched its
+    sentences again -- so the pack is behind, and "Fetch it again" fits;
+  * "the office" also has German-English sentences (200,000 pairs, no pack):
+    "Build it on another computer…" says the pack's size from them, and the room;
+  * "Rebuild" of a corpus (the reading help's own route) runs a stand-in for
+    lib/getcorpus.py that writes the corpus a second later: no network;
   * two ARASAAC pictures (2317 and 2400) in the tree's own arasaac/;
   * German-English with nothing: "Get them" says the size first.  What it would
     cost is answered here, never asked of the network;
@@ -38,6 +45,9 @@ PNG = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010806000000"
                     "1f15c4890000000d49444154789c6360f8cf00000301010018dd8db00000000049454e44ae426082")
 
 
+OFFICE = "0ff1ce0ff1ce0ff1ce0ff1ce0ff1ce00"      # the stand-in partner's install id
+
+
 def point(tmp):
     """Every store of the door's at the tree."""
     import corpus
@@ -65,13 +75,20 @@ def build(tmp):
     os.symlink(str(REPO / "youtube" / "lib"), str(root / "youtube" / "lib"))
     for d in ("library", "exercises", "anki", "dict", "words", "config"):
         (tmp / d).mkdir(exist_ok=True)
-    words_fixture.italian(wordpack.path_for("it", "en")).close()
-    words_fixture.persian(wordpack.path_for("fa", "en")).close()
+    # the sentences first, then the packs: a pack is "behind" a corpus whose file is newer than it by more
+    # than two seconds (lib/wordjobs.py SLACK), which a loaded computer can take between the two
     for code in ("it", "ja"):
         c = corpus.create(corpus.path_for(code, "en"))
         c.execute("INSERT OR REPLACE INTO meta VALUES ('pairs', '12')")
         c.commit()
         c.close()
+    words_fixture.italian(wordpack.path_for("it", "en")).close()
+    c = words_fixture.persian(wordpack.path_for("fa", "en"))
+    for k, v in (("corpus_built", "2026-11-01"), ("fetched_from", "the office"), ("fetched_from_id", OFFICE),
+                 ("made_at", "1000"), ("fetched_at", "2026-11-02 10:00")):
+        c.execute("INSERT OR REPLACE INTO meta VALUES (?, ?)", (k, v))
+    c.commit()
+    c.close()
     pics = tmp / "arasaac" / "pictograms"
     pics.mkdir(parents=True)
     for pid in (2317, 2400):
@@ -93,10 +110,23 @@ def serve_it(tmp, port):
             if progress:
                 progress(k, 4)
             time.sleep(1)
+        import corpus
         path = wordpack.path_for(code, gloss)
-        words_fixture.japanese(path).close()
+        c = {"it": words_fixture.italian, "fa": words_fixture.persian}.get(code, words_fixture.japanese)(path)
+        c.execute("INSERT OR REPLACE INTO meta VALUES ('corpus_built', ?)",
+                  ((corpus.about(code, gloss) or {}).get("built", ""),))
+        c.commit()
+        c.close()
         return path
     wordpack.build = build_pack
+
+    # the paired computer "the office": what it last said, in the cache a device reads (never a call)
+    import syncjobs
+    syncjobs._partners = lambda: [{"id": OFFICE, "name": "the office", "reachable": True}]
+    syncjobs._CAPS[OFFICE] = {"at": time.time() + 10 ** 9, "name": "the office", "caps": {
+        "accepts": True, "word_corpora": ["de-en", "fa-en"],
+        "word_packs": {"fa-en": {"corpus_built": "2026-12-09", "dict_built": "", "pairs": "8464", "pack": None},
+                       "de-en": {"corpus_built": "2026-12-01", "dict_built": "", "pairs": "200000", "pack": None}}}}
 
     import serve
     # what getting a corpus would cost, said without the network
@@ -107,6 +137,23 @@ def serve_it(tmp, port):
             return {"download": 12 * 1048576, "kept": 30 * 1048576, "disk_peak": 40 * 1048576}
         return plan(kind, key, fresh)
     serve.reading_plan = no_network
+
+    # a corpus fetched again: lib/getcorpus.py's stand-in, a second's work, then the file with a new stamp
+    class FakeCorpus:
+        @staticmethod
+        def build(code, gloss="en", keep=False, say=print, progress=None, cancel=None):
+            import corpus
+            say("downloading")
+            if progress:
+                progress(1, 2)
+            time.sleep(1)
+            c = corpus.create(corpus.path_for(code, gloss))
+            c.execute("INSERT OR REPLACE INTO meta VALUES ('built', '2026-12-09')")
+            c.execute("INSERT OR REPLACE INTO meta VALUES ('pairs', '12')")
+            c.commit()
+            c.close()
+    module = serve._reading_module
+    serve._reading_module = lambda kind, *a, **k: FakeCorpus if kind == "corpus" else module(kind, *a, **k)
     import cardkit_harness
     cardkit_harness.serve_it(tmp, port, True, "tray")
 
