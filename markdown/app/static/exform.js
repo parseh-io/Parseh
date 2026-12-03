@@ -2551,12 +2551,12 @@ function openLatexOverlay(opts) {
 function exApp() { return !!(window.Devkit && document.documentElement.getAttribute("data-app")); }
 
 const EX_GROUPS = [
-  ["Cards", def => def.subtype === "flashcard"],
+  // a translated sentence is rated as a card is (a0.8.0): it joins the cards rather than make a sixth group (decision 7)
+  ["Cards", def => def.subtype === "flashcard" || def.editor === "translate"],
   ["Choose", def => ["single-choice", "choose-all", "multiple-choice", "odd-one-out", "incorrect-part", "yes-no", "true-false"].includes(def.subtype)],
   ["Put in order", def => ["fill-blanks", "order-sentences", "construct-sentence"].includes(def.subtype)],
   ["Match", def => /^match-/.test(def.subtype)],
   ["A chain", def => def.editor === "chain"],
-  ["Write", def => def.editor === "translate"],
 ];
 /* review lane F1 (finding A5): the device's names for the three cards; the computer's ("Embedded vocabulary
    flashcard" ...) say how the card is stored, a person on a phone wants what it is.  The grouping stays (decision 7). */
