@@ -57,7 +57,9 @@ meaning (**comprehension**).
 | without any sentence | 6, the word card; 7, the picture card | 6 turned round; 8, the picture choice |
 
 A pair you have never studied starts **from the word to the meaning**: a
-gentler start. Change the direction in the settings.
+gentler start. At your first answer the pair's **Direction** setting is
+set to it, so it lasts until you change it there to **From the meaning to
+the word**.
 
 Each time a word comes back the door picks **another sentence** where it
 has one from the same source, so you learn the word, not the sentence; a
@@ -72,6 +74,8 @@ cards leave out the pictograms ARASAAC marks as violence or sex.
 A field you type in has the keyboard's **autocorrect, capitals, spell check
 and suggestions turned off**: a keyboard that corrects an Italian word into
 an English one would make a right answer wrong. Press **Check**, or Enter.
+On a phone, when the keyboard comes up, the sentence stays in view above
+the field, and the field above the buttons at the foot of the screen.
 
 **What counts as the same** is what the dictionary counts: capitals, a full
 stop or quotes round the word, Arabic's short-vowel marks, Persian's
@@ -86,7 +90,9 @@ answers** off in the settings: every blank is then picked from a bank.
 
 **Hint** shows what helps without giving the word away: its **first
 letter**, the **word it matches** in the translation, and its
-**pictogram** where there is one. A right answer after the hint is counted
+**pictogram** where there is one. A typed blank has its own **Hint**
+beside it, which writes the first letter in the blank; then the page's
+**Hint** offers only the rest. A right answer after either hint is counted
 as **Hard**.
 
 On a blank from a bank, and on a typed blank while you are still learning

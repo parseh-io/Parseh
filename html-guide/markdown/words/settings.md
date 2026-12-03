@@ -11,7 +11,7 @@ door's own settings: its limits and counts are not the decks'.
 
 | Setting | What it does | At first |
 |---|---|---|
-| **Direction** | **From the meaning to the word** (you produce the word) or **From the word to the meaning** (you recognise it) | the word to the meaning for a pair you have never studied; then the meaning to the word |
+| **Direction** | **From the meaning to the word** (you produce the word) or **From the word to the meaning** (you recognise it) | the meaning to the word; a pair you have never studied starts at the word to the meaning, and stays there until you change it |
 | **New words a day** | how many words you meet for the first time each day; words you add by hand do not count | 20 |
 | **Reviews a day** | how many words already met may come back each day | 200 |
 | **Typed answers** | off: the word is always picked from a bank, never typed | on |

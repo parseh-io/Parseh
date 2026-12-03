@@ -37,12 +37,13 @@ clock except _clock() when a caller passes None, as decks.py does):
 A missing pack is never an exception: the answer is {"state": "no pack", ...}.
 
 THE ORDER OF A SESSION (specification, "Scheduling, sessions and settings"):
-today's reviews and due learning steps first (srs.queue over the pair's files,
-with the door's own limits), then the words added by hand (outside the day's
-new-word limit), then new words from the filter, up to new_per_day, ordered by
-the curriculum rule -- the word that makes the most pack sentences fully
-readable given the words the learner knows -- then, with nothing else left,
-learning steps ahead of time.
+the words added by hand and waiting first, whatever the filter (outside the
+day's new-word limit), then today's reviews and due learning steps (srs.queue
+over the pair's files, with the door's own limits), then new words, up to
+new_per_day, ordered by the curriculum rule -- the word that makes the most pack
+sentences fully readable given the words the learner knows -- then, with nothing
+else left, learning steps ahead of time.  A filter holds for all but the first:
+the reviews, the new words, the words ahead and the counts are the filter's.
 """
 import bisect
 import json
@@ -502,6 +503,39 @@ def _choice_only(s):
     """A file that holds only a choice about a word never studied (keep_on_form1 before its
     first exercise): the word is still new, and the curriculum may still offer it."""
     return not s.get("history") and s["state"].get("state", "new") == "new" and not s.get("added")
+
+
+def _filter_units(info, c, flt):
+    """The filter as a test on a word being studied: (unit key, schedule) -> bool, or None for
+    no filter.  "Travel, levels 2 to 3" is the session the learner chose, so its reviews, its
+    learning words and its words studied ahead are those of travel at levels 2 and 3, and the
+    counts at the top of the page are theirs -- not the whole pair's (a0.8.0 review, lane L).
+    A word studied is judged by the level it had when it was first shown (stored with its
+    schedule: "A level is fixed when a word is first shown"), as levels() counts it; a
+    topic by its word, so every sense of a word in the topic is in it; "Added by me" by the
+    `added` mark.  The words added by hand and waiting for their first exercise are not
+    tested at all: the specification says they ignore the level and topic filters."""
+    flt = flt or {}
+    levels = None
+    if flt.get("level") is not None:
+        levels = {int(flt["level"])}
+    elif flt.get("levels"):
+        levels = {int(x) for x in flt["levels"]}
+    keys = info.topic_map(c).get(flt["topic"], set()) if flt.get("topic") else None
+    added = bool(flt.get("added"))
+    if levels is None and keys is None and not added:
+        return None
+
+    def ok(k, s):
+        b = _base(k)
+        if added and not isinstance(s.get("added"), dict):
+            return False
+        if keys is not None and b not in keys:
+            return False
+        if levels is not None and (s.get("level") or (info.words.get(b) or (0, 0, 0))[1]) not in levels:
+            return False
+        return True
+    return ok
 
 
 def _new_candidates(info, c, flt, scheds, placement, skip, lowest=5):
@@ -989,6 +1023,19 @@ def next(code, gloss, filter=None, now=None, skip=()):          # noqa: A001  (t
 
 
 def _next(c, code, gloss, flt, now, skip):
+    """A WORD NOTHING CAN BE MADE OF IS PASSED OVER IN A LOOP, not by calling again: after the lowest
+    source is lowered, hundreds of reviews may have no sentence left, and one call deeper per word
+    was slow and could reach Python's recursion limit (lane M's finding).  Every turn adds the word
+    to `skip`, so the loop ends when something is made or nothing is left."""
+    skip = set(skip)
+    while True:
+        r = _next_once(c, code, gloss, flt, now, skip)
+        if r.get("state") != "skip":
+            return r
+        skip.add(r["unit"])
+
+
+def _next_once(c, code, gloss, flt, now, skip):
     d = pair_dir(code, gloss)
     cfg = settings(code, gloss)
     scfg = _srs_cfg(cfg)
@@ -999,7 +1046,9 @@ def _next(c, code, gloss, flt, now, skip):
         for _turn in range(3):
             every = _schedules(d)
             scheds = _active(every)
-            q = _queue(scheds, now, scfg, skip, every)
+            inside = _filter_units(info, c, flt)
+            q = _queue(scheds if inside is None else {k: s for k, s in scheds.items() if inside(k, s)},
+                       now, scfg, skip, every)
             done = _today(every, now, scfg)
             added = _added_waiting(scheds, skip)
             if flt.get("added"):
@@ -1033,15 +1082,15 @@ def _next(c, code, gloss, flt, now, skip):
             break
         sched = scheds.get(pick)
         direction = cfg["direction"]
-        if "direction" not in cfg["explicit"] and not scheds:
-            direction = "comprehension"     # a pair never studied starts with recognising
+        if "direction" not in cfg["explicit"] and _fresh(every):
+            direction = "comprehension"     # a pair never studied starts with recognising (see _start_direction)
         ex = wordgen.make(c, _unit_for(scheds, pick), sched, gen_cfg(cfg), known,
                           seed="%s|%s|%d" % (pick, now.date().isoformat(),
                                              len((sched or {}).get("history") or [])),
                           direction=direction, avoid=set(_blocked_refs(d)))
         if ex is None:
             # nothing can be made of it (no sentence, no meaning, no picture): skip it this time
-            return _next(c, code, gloss, flt, now, skip | {pick})
+            return {"state": "skip", "unit": pick}
         state = (sched or {}).get("state") or srs.new_state()
         post = {"unit": pick, "form": ex["form"], "ref": ex["sentence"], "trans": ex["trans"],
                 "reps": int(state.get("reps") or 0),
@@ -1050,6 +1099,28 @@ def _next(c, code, gloss, flt, now, skip):
         return {"state": "ok", "unit": pick, "kind": kind, "exercise": ex, "post": post, "form1": on_form1(sched),
                 "counts": counts, "next_due": q["next_due"],
                 "preview": {k: v["label"] for k, v in srs.preview(state, now, scfg, seed=pick).items()}}
+
+
+def _fresh(every):
+    """No word of the pair has been answered yet.  A file that holds only a choice (a word
+    kept on form 1 before its first exercise) or a word added by hand and still waiting is
+    not study: the pair is still one the learner has no schedule in."""
+    return not any(s.get("history") for s in every.values())
+
+
+def _start_direction(code, gloss, d, cfg):
+    """COMPREHENSION FIRST, FOR A PAIR NEVER STUDIED (the specification's settings: "Direction:
+    Production; comprehension offered first for a pair the learner has no schedule in").  It is
+    the direction the pair's setting starts at, not the direction of one exercise: at the first
+    answer in such a pair it is written into the pair's settings, so it lasts -- the Settings
+    show it chosen, and the learner turns to production there when recognising is easy.  Left
+    unwritten, it held only while the folder was empty and ended at the first answer, or as soon
+    as a word was kept on form 1.  A pair studied before, or a direction chosen, is left alone."""
+    if "direction" in cfg["explicit"] or not _fresh(_schedules(d)):
+        return
+    data = _pair(code, gloss)
+    data["settings"] = dict(data["settings"], direction="comprehension")
+    _write_json(os.path.join(d, "pair.json"), data)
 
 
 def rating_of(outcome, sched):
@@ -1065,7 +1136,8 @@ def rating_of(outcome, sched):
             raise WordsError("a self-rated answer needs a rating: %s" % ", ".join(srs.RATINGS))
         return rating
     if outcome.get("override") and result in ("wrong", "typo", "near"):
-        result = "right"
+        # "I was right": right -- and right after the hint when a hint was shown (`hinted`, sent by the page)
+        result = "hint" if outcome.get("hinted") else "right"
     if result == "near":
         return None
     if result in ("wrong", "typo"):
@@ -1085,6 +1157,7 @@ def answer(code, gloss, unit, outcome, now=None, reps=None):
     outcome: {"form": 1..8, "result": right|hint|wrong|typo|near|self,
               "rating": again|hard|good|easy (self only), "override": bool,
               "typed": str, "ref": sentence ref, "trans": folded translation,
+              "hinted": bool (a hint was shown: an override counts as right after the hint),
               "first_sight": bool (default: the word has no answer yet)}
     Returns {"state": "again"} for a synonym (nothing written: try again), else
     {"state": "ok", "rating", "schedule": the file, "split": key|None}.
@@ -1108,6 +1181,7 @@ def answer(code, gloss, unit, outcome, now=None, reps=None):
         rating = rating_of(outcome, sched)
         if rating is None:
             return {"state": "again", "result": "near"}
+        _start_direction(code, gloss, d, cfg)
         c = _open_pack(code, gloss)
         try:
             if sched is None:
@@ -1159,13 +1233,29 @@ def _pack_key(c, word, code):
     return f
 
 
+def _studying(scheds, word):
+    """Is the learner studying this word (base key) already?  -> None, or {"key": the unit
+    whose review comes soonest, "waiting": an added word not yet shown}.  A file that holds
+    only a choice (keep_on_form1 on a word never studied) is not study: such a word can still
+    be added, and "already" for it led to a bring-forward that could do nothing."""
+    units = [(k, s) for k, s in scheds.items() if _base(k) == word and not _choice_only(s)]
+    if not units:
+        return None
+    waiting = [k for k, s in units if isinstance(s.get("added"), dict) and not s.get("history")
+               and s["state"].get("state", "new") == "new"]
+    going = sorted((s["state"].get("due") or "", k) for k, s in units if s["state"].get("state", "new") != "new")
+    return {"key": going[0][1] if going else (waiting or sorted(k for k, _s in units))[0],
+            "waiting": not going and bool(waiting)}
+
+
 def add_word(code, gloss, text):
     """What the door found for a word the learner typed -- in the language being
     learned, or its meaning in the gloss language.
 
     {"state": "ok"|"no pack", "query", "found": [{"key", "head", "level", "rank", "gloss",
      "meanings": [{"trans", "shown", "n"}], "sentences", "by": "word"|"meaning",
-     "studying": bool}], "dictionary": [{"headword", "senses"}]}"""
+     "studying": bool, "unit": the unit studied (bring_forward's) | None, "waiting": bool}],
+     "dictionary": [{"headword", "senses"}]}"""
     text = (text or "").strip()
     if not text or len(text) > 200:
         raise WordsError("type a word, or its meaning")
@@ -1173,7 +1263,6 @@ def add_word(code, gloss, text):
     d = pair_dir(code, gloss)
     found, seen = [], set()
     scheds = _active(_schedules(d))
-    studying = {_base(k) for k in scheds}
     try:
         if c is not None:
             hits = []
@@ -1194,11 +1283,13 @@ def add_word(code, gloss, text):
                     continue
                 seen.add(k2)
                 w = wordgen._word(c, k2)
+                st = _studying(scheds, k2)
                 found.append({"key": k2, "head": w["head"], "level": w["level"], "rank": w["rank"],
                               "gloss": w["gloss"], "sentences": w["nsent"], "by": by,
                               "meanings": [{"trans": t["trans"], "shown": t["shown"], "n": t["n"]}
                                            for t in wordgen._trans(c, k2)],
-                              "studying": k2 in studying})
+                              "studying": st is not None, "unit": (st or {}).get("key"),
+                              "waiting": bool((st or {}).get("waiting"))})
     finally:
         if c is not None:
             c.close()
@@ -1231,7 +1322,9 @@ def add_confirm(code, gloss, word, meaning, sentence=None, now=None, own=None):
     older page), and wordgen.own_meaning judges by the meaning itself.
 
     {"state": "added", "key"} or, for a word already studied,
-    {"state": "already", "key", "due"}: bring_forward() then brings its next review forward."""
+    {"state": "already", "key", "due", "waiting"}: bring_forward() then brings its next review
+    forward; `waiting` says it was added and is first in the next session already.  A word kept
+    on form 1 before it was ever studied is added, and keeps that choice."""
     now = _clock(now)
     word = (word or "").strip()
     meaning = (meaning or "").strip()
@@ -1247,9 +1340,14 @@ def add_confirm(code, gloss, word, meaning, sentence=None, now=None, own=None):
             raise WordsError("the word is missing")
         with _lock(d):
             scheds = _active(_schedules(d))
-            for k, s in sorted(scheds.items()):
-                if _base(k) == key:
-                    return {"state": "already", "key": k, "due": s["state"].get("due")}
+            st = _studying(scheds, key)
+            if st is not None:
+                return {"state": "already", "key": st["key"], "due": scheds[st["key"]]["state"].get("due"),
+                        "waiting": st["waiting"]}
+            # the word's choice of form 1, if it made one before it was studied, goes with it
+            # (the module's own next() hides the builtin: a list, not next(iter))
+            form1 = ([s["form1"] for k, s in sorted(scheds.items())
+                      if _base(k) == key and isinstance(s.get("form1"), dict)] or [None])[0]
             unit, head = key, word
             if c is not None:
                 w = wordgen._word(c, key)
@@ -1265,6 +1363,8 @@ def add_confirm(code, gloss, word, meaning, sentence=None, now=None, own=None):
                      "added": dict({"at": _stamp(now), "meaning": meaning, "sentence": (sentence or "").strip()},
                                    **({"own": bool(own)} if own is not None else {})),
                      "state": srs.new_state(), "history": []}
+            if form1:
+                sched["form1"] = form1
             _write_sched(d, sched)
             return {"state": "added", "key": unit}
     finally:
@@ -1273,7 +1373,9 @@ def add_confirm(code, gloss, word, meaning, sentence=None, now=None, own=None):
 
 
 def bring_forward(code, gloss, unit, now=None):
-    """Make a word studied already due now (the answer to "already")."""
+    """Make a word studied already due now (the answer to "already").  -> {"state": "ok", "key",
+    "due", "moved"}: `moved` false for a word not yet shown (added and waiting), which is first in
+    the next session already and has no review to bring forward."""
     now = _clock(now)
     d = pair_dir(code, gloss)
     with _lock(d):
@@ -1281,11 +1383,12 @@ def bring_forward(code, gloss, unit, now=None):
         if sched is None:
             raise WordsError("that word is not being studied")
         st = dict(sched["state"])
-        if st.get("state", "new") != "new":
+        moved = st.get("state", "new") != "new"
+        if moved:
             st["due"] = now.isoformat()
             sched = dict(sched, state=st, brought=_stamp(now))
             _write_sched(d, sched)
-        return {"state": "ok", "key": unit, "due": st.get("due")}
+        return {"state": "ok", "key": unit, "due": st.get("due"), "moved": moved}
 
 
 def keep_on_form1(code, gloss, word, on, now=None):

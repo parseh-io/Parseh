@@ -14,7 +14,7 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 //     "Get them" says the size and the room before anything starts; Japanese has sentences and no pack, and
 //     "Build the practice pack" runs as a task whose progress is drawn until the levels come
 //  c) SETTINGS AND + ADD A WORD: a setting changed on the page is the store's; a word typed, its meaning tapped as a
-//     chip, added; typed again it is "already studying" and its review can come forward; the typed field turns the
+//     chip, added; typed again the door says it is added already and first in the next session; the typed field turns the
 //     keyboard's corrections off; "Added by me" is a topic
 //  d) STUDYING: the added word first (a flip card: Show answer, the four ratings with their intervals); then new
 //     words -- a bank cloze answered through the blank's cloud, a meaning choice -- each verdict the server's;
@@ -28,6 +28,9 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 //     Hide transliterations; a second human translation accepted on the full sentence; Keep this word on the bank
 //     (the word's page, the ⓘ sheet on a phone); an added word first, before a review due, its typed meaning named
 //     as the learner's; build the sentence in Japanese, cut into its pieces
+//  l) THE REVIEW'S POINTS OF LANE L: the exercise's own Hint makes a right answer Hard; a word kept on the bank
+//     before it was studied can be added; "already" after a plain Add offers to bring the review forward, and does;
+//     "level 2" holds for the reviews and the counts; the full sentence stays in view above the keyboard (app, 390px)
 //  i) NOTHING WENT WRONG: no page error, no traceback, the checkout's config/ as it was
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
@@ -214,8 +217,10 @@ console.log('c) settings and + Add a word');
   assert(true, 'added, and the field is empty for the next one');
   await q.fill('mela');
   await page.locator('[data-add-look]').click();
-  await page.waitForSelector('[data-bring]');
-  assert(true, 'typed again: "already studying", with its review to bring forward');
+  await page.waitForSelector('.wd-cand [data-already]');
+  // added and not yet shown, it has no review to bring forward: it is first in the next session already (lane L)
+  assert(/comes first in the next session/.test(await page.locator('.wd-cand [data-already]').textContent()) &&
+         !(await page.locator('[data-bring]').count()), 'typed again: "you added this word already", first in the next session');
   await page.locator('.wd-sheet-acts button').click();
   await page.waitForSelector('[data-topics] li[data-topic="added"]');
   assert(/^1 word/.test(await page.locator('[data-topics] li[data-topic="added"] .wd-rcount').textContent()), '"Added by me" is a topic of its own');
@@ -239,6 +244,18 @@ console.log('d) studying');
   await page.locator('#rating-bar [data-rating="good"]').click();
   await verdict(page, /^Good/);
   assert(true, 'rated Good, and said so');
+  // COMPREHENSION FIRST LASTS (lane L, point 5): the pair's first answer leaves its Settings at "from the word to
+  // the meaning" -- it does not end there -- and the learner turns to production on the pair's page
+  {
+    const p2 = await open(desk, '/words/it-en/', 'pair direction');
+    await p2.waitForSelector('.wd-settings');
+    await p2.locator('.wd-settings summary').click();
+    const sel = p2.locator('[data-setting="direction"] select');
+    eq(await sel.inputValue(), 'comprehension', 'after the first answer the pair stays from the word to the meaning, its Settings say so');
+    await sel.selectOption('production');
+    await until(async () => (await api('/words/api/state?code=it&gloss=en')).json.settings.direction === 'production', 5000, 'production');
+    await p2.close();
+  }
   const met = new Set(['flashcard']);
   let wrongDone = false;
   for (let n = 0; n < 10 && !(met.has('bank') && met.has('choice') && wrongDone); n++) {
@@ -390,11 +407,11 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
     history: Array.from({length: k}, (_, i) => ({at: `2026-01-0${1 + (i % 9)}T09:00:00+00:00`, rating: 'good', result: 'right',
                                                  before: 'review', form: 2, ref: '', trans: ''}))});
   const sched = (pair, key) => `${TMP}/words/${pair}/schedule/${encodeURIComponent(key)}.json`;
-  async function drawn(pair, key, want, k0 = 0) {
+  async function drawn(pair, key, want, k0 = 0, make = mature) {
     const [code, gloss] = pair.split('-');
     await Deno.mkdir(`${TMP}/words/${pair}/schedule`, {recursive: true});
     for (let k = k0; k < k0 + 60; k++) {
-      await Deno.writeTextFile(sched(pair, key), mature(key, k));
+      await Deno.writeTextFile(sched(pair, key), make(key, k));
       const r = (await api('/words/api/next', {code, gloss, filter: {}})).json;
       if (r && r.unit === key && want(r)) return r;
     }
@@ -511,6 +528,145 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
        'its pieces are the sentence cut as its corpus was, rejoined with nothing between them');
     eq(await sideways(st), 0, 'at 390px: nothing sideways');
     await shot(st, 'j4-phone-build');
+    await ctx.close();
+  }
+
+  /* ====== l) the review's points of lane L ====== */
+  console.log('l) the inner hint counts, adding a word kept on the bank or already studied, a filter holds for reviews, the sentence in view');
+  // the words added by hand and still waiting come first: answered here, so what is drawn is what is asked for
+  async function answerAdded(code, gloss) {
+    for (let n = 0; n < 8; n++) {
+      const x = (await api('/words/api/next', {code, gloss, filter: {}})).json;
+      if (!x || x.kind !== 'added') return;
+      await api('/words/api/answer', {code, gloss, unit: x.unit, reps: x.post.reps,
+        outcome: {form: x.post.form, result: 'right', ref: x.post.ref, trans: x.post.trans}});
+    }
+  }
+  // a word being learned (a short interval): the typed blank, with its first-letter Hint
+  const learning = (head, k) => JSON.stringify(Object.assign(JSON.parse(mature(head, k)),
+    {state: {state: 'review', due: '2026-01-11T09:00:00+00:00', step: 0, interval: 3, ease: 2.5, reps: 6, lapses: 0, last_review: old}}));
+  // the app mode at a phone's width (as in the pack's sheet below): the cookie the app's server sets
+  async function appPhone(lang, height) {
+    const ctx = await ctxOf('phone', lang);
+    await ctx.addInitScript(() => {
+      const d = Object.getOwnPropertyDescriptor(Document.prototype, 'cookie');
+      Object.defineProperty(document, 'cookie', {configurable: true, set(v) { d.set.call(document, v); },
+        get() { const c = d.get.call(document); return c + (c ? '; ' : '') + 'parseh_app=android'; }});
+    });
+    return ctx;
+  }
+  await answerAdded('it', 'en');
+  // THE RENDERER'S OWN HINT COUNTS (point 3): its first letter in the blank, then the right word: Hard, not Good
+  for (const where of ['computer', 'app']) {
+    r = await drawn('it-en', 'cane', x => x.form === 2 && /first-letter/.test(x.markdown), 0, learning);
+    const ctx = where === 'app' ? await appPhone('it') : null;
+    page = await studyFirst(ctx || desk, '/words/it-en/study', where + ' inner hint');
+    const inner = page.locator('#study-stage .ex-hint');
+    eq(await inner.count(), 1, where + ': the typed blank has its own Hint');
+    if (await page.locator('#btn-hint').isVisible()) {
+      await page.locator('#btn-hint').click();
+      assert(!/It begins with/.test(await page.locator('#wd-hint').textContent()), where + ': the page\'s Hint does not say the first letter twice');
+      await page.reload();
+      await until(() => cur(page), 10000, 'the exercise again');
+    }
+    await (where === 'app' ? inner.tap() : inner.click());
+    if (where === 'computer') {
+      await page.locator('#study-stage .ex-typed-input').fill((await cur(page)).answer);
+      await page.locator('#btn-check').click();
+      await verdict(page, /^Right, after the hint\. Hard/);
+      assert(true, where + ': a right answer after the exercise\'s own Hint is "Right, after the hint. Hard"');
+    } else {
+      // and "I was right" after it is right after the hint too
+      await page.locator('#study-stage .ex-typed-input').fill('qqq');
+      await page.locator('#btn-check').tap();
+      await verdict(page, /^Not quite\./);
+      await page.locator('#btn-override').tap();
+      await verdict(page, /^Counted as right\. Hard/);
+      assert(true, where + ': "I was right" after the exercise\'s own Hint is "Counted as right. Hard"');
+    }
+    eq((await api('/words/api/word?code=it&gloss=en&key=cane')).json.units[0].state, 'review', where + ': and the store has it');
+    await page.close();
+    if (ctx) await ctx.close();
+  }
+
+  // ADDING A WORD KEPT ON THE BANK BEFORE IT WAS EVER STUDIED (point 4a)
+  let fresh = null;
+  for (const k of ['lupo', 'topo', 'cavallo', 'cagnolino']) {
+    if (!((await api('/words/api/word?code=it&gloss=en&key=' + k)).json.units || []).length) { fresh = k; break; }
+  }
+  assert(fresh, 'a word never studied: ' + fresh);
+  page = await open(desk, '/words/it-en/word/' + fresh, 'word form1 fresh');
+  await page.locator('[data-wd-form1]').click();
+  await until(() => page.locator('[data-wd-form1]').textContent().then(t => t === 'Type this word again'), 5000, 'kept on the bank');
+  await page.goto(B + '/words/it-en/');
+  const addOne = async (word, own) => {
+    await page.locator('[data-add-q]').fill(word);
+    await page.locator('[data-add-look]').click();
+    await page.waitForSelector('.wd-cand');
+    if (await page.locator('.wd-cand [data-already]').count()) return 'already';
+    if (own) await page.locator('.wd-cand [data-own]').fill(own); else await page.locator('.wd-cand .wd-chip').first().click();
+    await page.evaluate(() => { const t = document.querySelector('.wd-toast'); if (t) t.textContent = ''; });   // the last one's line
+    await page.locator('.wd-cand [data-add-go]').click();
+    await until(async () => await page.locator('.wd-cand [data-already]').count() ||
+      /^Added: /.test(await page.locator('.wd-toast').textContent().catch(() => '')), 8000, 'added or already');
+    return await page.locator('.wd-cand [data-already]').count() ? 'already' : 'added';
+  };
+  await page.locator('[data-wd-add-here]').click();
+  eq(await addOne(fresh), 'added', 'a word kept on the bank but never studied is added, not "already"');
+  w = (await api("/words/api/word?code=it&gloss=en&key=" + fresh)).json;
+  assert(w.units.length === 1 && w.units[0].added && w.units[0].form1, 'it is an added word, and still kept on the bank');
+  // ALREADY, FOUND BY A PLAIN ADD (point 4b): a word the door's list does not have, typed with its meaning
+  await page.locator('[data-add-q]').fill('');
+  eq(await addOne('zzqparola', 'a made-up word'), 'added', 'a word the door does not know, with the meaning typed');
+  await until(() => page.locator('[data-add-q]').inputValue().then(v => v === ''), 5000, 'the field emptied');
+  eq(await addOne('zzqparola', 'a made-up word'), 'already', 'added again: the door says so');
+  assert(/You added this word already: it comes first in the next session\./.test(await page.locator('.wd-cand [data-already]').textContent()),
+         'a word added and not yet shown: it comes first already, with no review to bring forward');
+  await answerAdded('it', 'en');
+  await page.locator('[data-add-q]').fill('');
+  eq(await addOne('zzqparola', 'a made-up word'), 'already', 'studied now: "already" again');
+  await page.locator('.wd-cand [data-already] [data-bring]').click();
+  await toast(page, /^Its next review is now\.$/);
+  r = (await api('/words/api/next', {code: 'it', gloss: 'en', filter: {}})).json;
+  eq([r.unit, r.kind], ['zzqparola', 'review'], '"Bring its next review forward", offered after a plain Add, brings it forward');
+  await page.close();
+
+  // A FILTER HOLDS FOR REVIEWS (point 1): a review due at level 1 is not studied under "level 2", nor counted there
+  await Deno.writeTextFile(sched('it-en', 'gatto'), mature('gatto', 0));
+  {
+    const ctx = await appPhone('it');
+    const st = await studyFirst(ctx, '/words/it-en/study?level=2', 'app level 2');
+    const x = await cur(st);
+    assert(!['gatto', 'zzqparola'].includes(x.unit) && x.kind !== 'review', 'level 2: the reviews due at level 1 are not shown (' + x.kind + ' ' + x.unit + ')');
+    const said = await st.locator('#study-counts').textContent();
+    assert(!/review/.test(said), 'level 2: nor counted at the top: ' + said);
+    await st.goto(B + '/words/it-en/study');
+    await until(() => cur(st), 10000, 'the whole pair');
+    assert(/review/.test(await st.locator('#study-counts').textContent()), 'the whole pair counts them');
+    await ctx.close();
+  }
+
+  // THE SENTENCE STAYS IN VIEW ABOVE THE KEYBOARD (the smaller point): the full sentence, at a phone's width in the
+  // app, with the keyboard up (the shell leaves the page 360px).  Centring the field alone, as the page did, left it
+  // under the fixed answer bar at 360px and less
+  r = await drawn('it-en', 'cane', x => x.form === 4);
+  {
+    const ctx = await appPhone('it');
+    const st = await studyFirst(ctx, '/words/it-en/study', 'app form 4');
+    eq((await cur(st)).form, 4, 'the full sentence');
+    await st.setViewportSize({width: 390, height: 360});
+    await st.evaluate(() => { document.activeElement.blur(); scrollTo(0, 0); });
+    await st.locator('#study-stage .ex-translate-input').tap();
+    await sleep(900);
+    const g = await st.evaluate(() => {
+      const top = document.querySelector('.m-topbar').getBoundingClientRect().bottom;
+      const bar = document.querySelector('.dk-answerbar').getBoundingClientRect().top;
+      const sen = document.querySelector('#study-stage .ex-translate-text').getBoundingClientRect();
+      const f = document.querySelector('#study-stage .ex-translate-input').getBoundingClientRect();
+      return {top: Math.round(top), bar: Math.round(bar), sen: Math.round(sen.top), fb: Math.round(f.bottom), y: Math.round(scrollY)};
+    });
+    assert(g.sen >= g.top - 1 && g.fb <= g.bar + 1, 'the sentence under the top bar and the field above the answer bar: ' + JSON.stringify(g));
+    await shot(st, 'l1-phone-form4-keyboard');
     await ctx.close();
   }
 }
