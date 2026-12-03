@@ -20,7 +20,7 @@ door's own settings: its limits and counts are not the decks'.
 | **Pictograms as hints, where they are installed** | a pictogram in the hint, which also tells the sense apart | on |
 | **A word with no sentence** | **Typed, and checked**, or **A flip card you rate yourself** | typed |
 | **The sentences the door may use** | how far down the [five sources](origin.md#the-five-sources-and-how-far-to-trust-each) the door may go: **Tatoeba’s direct translations only**, then adding Wiktionary’s examples, your own glossed chunks, translations through a third language, and **the word alone: everything** | everything |
-| **The reading or transliteration** | **As the cards show it**, **Also after a meaning is chosen**, or **Never** | as the cards show it |
+| **The reading or transliteration** | **As the cards show it** — a line under the sentence, in Japanese its kana, in Persian, Arabic, Hindi or Chinese its transliteration (with a gap where the blank is), and on a word card its reading — **Also after a meaning is chosen**, or **Never**. **Hide transliterations**, in the exercise's head, hides the transliteration line | as the cards show it |
 
 A pair's settings travel to your other devices. If you change the same
 pair's settings on two devices before they sync, sync asks which to keep

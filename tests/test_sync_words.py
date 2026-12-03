@@ -203,6 +203,31 @@ class Rules(unittest.TestCase):
             self.assertEqual(json.loads(inst.read(self.S + "banca.json")).get("retired"), "split", inst.name)
         self.quiet()
 
+    def test_keeping_a_word_on_form_1_travels_and_the_newer_choice_wins(self):
+        # a0.8.0 review, point 5: the choice is in the schedule file (progress), its `at` a change of its own
+        A, B = self.A, self.B
+        A.w(self.S + "banca.json", sched("2026-12-01T10:00:00+00:00"))
+        self.both()
+        A.w(self.S + "banca.json", sched("2026-12-01T10:00:00+00:00",
+                                         form1={"on": True, "at": "2026-12-03T08:00:00+00:00"}))
+        self.assertEqual(self.both()["held"], [])
+        self.assertTrue(json.loads(B.read(self.S + "banca.json"))["form1"]["on"])
+        self.quiet()
+        # with no answer between them, the newer choice wins, whichever side it is on
+        # (several times over: two versions alike in every other mark are told apart by their hashes,
+        # which would pick one side or the other by chance)
+        for hour, (newer, older) in enumerate(((A, B), (B, A)) * 3):
+            on = newer is A
+            newer.w(self.S + "banca.json", sched("2026-12-01T10:00:00+00:00",
+                                                 form1={"on": on, "at": "2026-12-03T%02d:30:00+00:00" % (hour + 10)}))
+            older.w(self.S + "banca.json", sched("2026-12-01T10:00:00+00:00",
+                                                 form1={"on": not on, "at": "2026-12-03T%02d:00:00+00:00" % (hour + 10)}))
+            self.assertEqual(self.both()["held"], [])
+            for inst in (A, B):
+                self.assertIs(json.loads(inst.read(self.S + "banca.json"))["form1"]["on"], on, inst.name)
+            self.quiet()
+        self.quiet()
+
     def test_the_blocked_lists_are_combined_and_never_asked(self):
         A, B = self.A, self.B
         P = "words/it-en/blocked.json"

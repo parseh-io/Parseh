@@ -210,6 +210,23 @@ class Sentences(Tree):
         self.assertEqual(o["tatoeba"][1]["lang"], "en")
         self.assertTrue(wordpack.about("it", "en")["has"]["numbers"])
 
+    def test_every_human_translation_of_a_kept_sentence(self):
+        # a0.8.0 review, point 12: the full sentence (form 4) is "compared with every known human
+        # translation" -- the corpus's other sentences linked to the same gloss sentence travel in the pack
+        dst = PIANO_PLAN[0][1]
+        other = "Per domani il progetto è molto semplice."
+        many = [("Frase numero %d per un altro piano qui." % i, "Too many.") for i in range(wordpack.ALT_MAX + 5)]
+        self.corpus("it", "en", PIANO_PLAN + [(other, dst), (PIANO_PLAN[0][0], dst)] + FILLER_IT + many)
+        c = self.build()
+        alts = [r[0] for r in c.execute("SELECT src FROM alt WHERE dst = ? ORDER BY rowid", (dst,))]
+        self.assertEqual(alts, [PIANO_PLAN[0][0], other])          # deduplicated, as written
+        # a gloss sentence translated once has nothing to add
+        self.assertEqual(c.execute("SELECT COUNT(*) FROM alt WHERE dst = ?", (PIANO_PLAN[1][1],)).fetchone()[0], 0)
+        for (n,) in c.execute("SELECT COUNT(*) FROM alt GROUP BY dst"):
+            self.assertLessEqual(n, wordpack.ALT_MAX)
+        self.assertEqual(wordpack.about("it", "en")["has"]["alternatives"],
+                         c.execute("SELECT COUNT(*) FROM alt").fetchone()[0])
+
     def test_near_duplicates_and_the_cap_of_five(self):
         rows = list(PIANO_PLAN)
         rows.append(("Il nostro piano per domani è molto semplice!", "Our plan for tomorrow is very simple!"))

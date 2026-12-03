@@ -24,6 +24,10 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 //  f) A WORD'S PAGE: its senses, its sentences with their origin (a pivot's middle sentence), Keep this one
 //  g) A PHONE: the pair and the study page at 390px, nothing sideways, the sheet from the foot of the screen
 //  h) THE HUB'S COUNT is the door's: the Words door says what the pair's page says is due
+//  j) THE REVIEW'S POINTS: a Persian sentence's transliteration and a Japanese one's kana under it, a gap at the blank,
+//     Hide transliterations; a second human translation accepted on the full sentence; Keep this word on the bank
+//     (the word's page, the ⓘ sheet on a phone); an added word first, before a review due, its typed meaning named
+//     as the learner's; build the sentence in Japanese, cut into its pieces
 //  i) NOTHING WENT WRONG: no page error, no traceback, the checkout's config/ as it was
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
@@ -372,6 +376,143 @@ console.log('g) a phone');
   for (const [name, pg] of [['the home', home], ['the pair\'s page', page], ['the study page', st]])
     eq(await small(pg), [], name + ' at 390px: every control 48 px tall');
   await ctx.close();
+}
+
+/* ====== j) the review's points (a0.8.0): the sentence's reading, keep on form 1, added first, typed is yours,
+   build the sentence in Japanese, a second human translation ====== */
+console.log('j) reading and transliteration, keep on form 1, added first, typed is yours, Japanese build, form 4');
+{
+  // A word made mature in the tree, with `k` answers behind it: the exercise's draw is seeded by the word, the
+  // day and the answers, so the suite asks the door (the real next()) which k gives the form it drives.
+  const old = '2026-01-10T09:00:00+00:00';
+  const mature = (head, k) => JSON.stringify({head, trans: '', level: 1, rank: 40, introduced: old,
+    state: {state: 'review', due: '2026-01-11T09:00:00+00:00', step: 0, interval: 40, ease: 2.5, reps: 6, lapses: 0, last_review: old},
+    history: Array.from({length: k}, (_, i) => ({at: `2026-01-0${1 + (i % 9)}T09:00:00+00:00`, rating: 'good', result: 'right',
+                                                 before: 'review', form: 2, ref: '', trans: ''}))});
+  const sched = (pair, key) => `${TMP}/words/${pair}/schedule/${encodeURIComponent(key)}.json`;
+  async function drawn(pair, key, want, k0 = 0) {
+    const [code, gloss] = pair.split('-');
+    await Deno.mkdir(`${TMP}/words/${pair}/schedule`, {recursive: true});
+    for (let k = k0; k < k0 + 60; k++) {
+      await Deno.writeTextFile(sched(pair, key), mature(key, k));
+      const r = (await api('/words/api/next', {code, gloss, filter: {}})).json;
+      if (r && r.unit === key && want(r)) return r;
+    }
+    throw Error(`FAIL: ${pair} ${key}: the wanted form was never drawn`);
+  }
+  async function studyFirst(ctx, path, label) {
+    const page = await open(ctx, path, label);
+    await until(() => cur(page), 10000, 'the first exercise');
+    return page;
+  }
+
+  // PERSIAN: the transliteration of the target sentence, a gap where the blank is, hidden by Hide transliterations
+  await api('/words/api/settings', {code: 'fa', gloss: 'en', changes: {direction: 'production'}});
+  let page = await studyFirst(desk, '/words/fa-en/study', 'fa study');
+  let r = await cur(page);
+  eq([r.form, r.direction], [1, 'production'], 'Persian: a new word is a bank cloze');
+  const tl = page.locator('#study-stage .ex-said.ex-card-transliteration');
+  const line = await tl.textContent();
+  assert(/^(___ man dar xāne xāb ast\.|man in kār rā ___ emruz\.)$/.test(line),
+         'the Persian sentence\'s transliteration under it, the blank a gap: ' + line);
+  assert(!/sag|kon/.test(line), 'the line never says the answer');
+  eq(await tl.evaluate(e => getComputedStyle(e).direction), 'ltr', 'the transliteration reads left to right');
+  await page.locator('#study-stage .ex-translit-switch').click();
+  assert(!(await tl.isVisible()), 'Hide transliterations hides it');
+  await page.locator('#study-stage .ex-translit-switch').click();
+  assert(await tl.isVisible(), 'and Show transliterations brings it back');
+  await shot(page, 'j1-persian-translit');
+  await page.close();
+
+  // ITALIAN, FORM 4: a second human translation (the pack's alt) is accepted as a match
+  await api('/words/api/settings', {code: 'it', gloss: 'en', changes: {direction: 'production', cards: 'typed'}});
+  r = await drawn('it-en', 'cane', x => x.form === 4 && /red sofa/.test(x.markdown));
+  assert(/Sul divano rosso dorme il cane\./.test(r.markdown), 'the full sentence lists every known human translation');
+  page = await studyFirst(desk, '/words/it-en/study', 'form 4');
+  eq([(await cur(page)).unit, (await cur(page)).form], ['cane', 4], 'the study page draws the same full sentence');
+  await page.locator('#study-stage .ex-translate-input').fill('Sul divano rosso dorme il cane.');
+  await page.locator('#btn-check').click();
+  await verdict(page, /^Right\./);
+  assert(true, 'a second human translation typed whole is right');
+  await page.close();
+
+  // KEEP ON FORM 1, on the word's page: production stays on the bank cloze, whatever the stage
+  page = await open(desk, '/words/it-en/word/cane', 'word form1');
+  const kb = page.locator('[data-wd-form1]');
+  eq(await kb.textContent(), 'Keep this word on the bank', 'the word\'s page offers to keep it on the bank');
+  await kb.click();
+  await until(() => kb.textContent().then(t => t === 'Type this word again'), 5000, 'the button turned');
+  let w = (await api('/words/api/word?code=it&gloss=en&key=cane')).json;
+  assert(w.units.every(u => u.form1), 'kept in the word\'s schedule file');
+  for (let k = 0; k < 8; k++) {
+    await Deno.writeTextFile(sched('it-en', 'cane'), JSON.stringify(Object.assign(JSON.parse(mature('cane', k)),
+      {form1: JSON.parse(await Deno.readTextFile(sched('it-en', 'cane'))).form1 || {on: true, at: old}})));
+    const x = (await api('/words/api/next', {code: 'it', gloss: 'en', filter: {}})).json;
+    if (x.unit === 'cane') eq(x.form, 1, `a mature word kept on the bank: form 1 (${k} answers behind it)`);
+  }
+  await page.close();
+  // ... and from the ⓘ sheet, on a phone: one button that says what it does, and back
+  {
+    const ctx = await ctxOf('phone', 'it');
+    const st = await studyFirst(ctx, '/words/it-en/study', 'phone form1');
+    eq((await cur(st)).unit, 'cane', 'the kept word is the one due');
+    eq(await sideways(st), 0, 'at 390px: nothing sideways');
+    await st.locator('#btn-origin').tap();
+    const b = st.locator('.wd-sheet [data-wd-form1]');
+    eq(await b.textContent(), 'Type this word again', 'the ⓘ sheet says the word is kept on the bank');
+    await b.tap();
+    await toast(st, /type this word again/i);
+    w = (await api('/words/api/word?code=it&gloss=en&key=cane')).json;
+    assert(w.units.every(u => !u.form1), 'and lets it be typed again');
+    await shot(st, 'j2-phone-form1');
+    await ctx.close();
+  }
+
+  // AN ADDED WORD COMES FIRST, before the reviews due; a meaning typed is named as the learner's own
+  assert((await api('/words/api/state?code=it&gloss=en')).json.counts.due >= 1, 'a review is due (cane)');
+  page = await open(desk, '/words/it-en/', 'pair add');
+  await page.locator('[data-wd-add-here]').click();
+  await page.locator('[data-add-q]').fill('uva');
+  await page.locator('[data-add-look]').click();
+  await page.waitForSelector('.wd-cand [data-own]');
+  await page.locator('.wd-cand [data-own]').fill('a bunch of grapes');
+  await page.locator('[data-add-go]').click();
+  await toast(page, /^Added: uva — it comes first in the next session\.$/);
+  assert(true, 'added: "it comes first in the next session"');
+  await page.close();
+  page = await studyFirst(desk, '/words/it-en/study', 'added first');
+  r = await cur(page);
+  eq([r.kind, r.unit], ['added', 'uva'], 'the added word is first, before the review due');
+  await page.locator('#btn-origin').click();
+  await page.waitForSelector('.wd-sheet');
+  assert(/both typed by you/.test(await page.locator('.wd-sheet-body').textContent()),
+         'the ⓘ sheet names the pair the learner typed as theirs: ' + (await page.locator('.wd-sheet-body p').first().textContent()));
+  await page.locator('.wd-sheet .wd-x').click();
+  await page.close();
+
+  // JAPANESE: the sentence's kana under it (a gap at the blank), and build the sentence cut into its pieces
+  await api('/words/api/settings', {code: 'ja', gloss: 'en', changes: {direction: 'production', build_sentence: true, typed: false}});
+  r = await drawn('ja-en', '犬', x => x.form === 1);
+  {
+    const ctx = await ctxOf('phone', 'ja');
+    let st = await studyFirst(ctx, '/words/ja-en/study', 'ja reading');
+    eq((await cur(st)).form, 1, 'Japanese, a bank cloze');
+    const kana = await st.locator('#study-stage .ex-said-reading').textContent();
+    assert(/^＿＿ ?は にわ で/.test(kana), 'the Japanese sentence\'s kana under it, a gap at the blank: ' + kana);
+    assert(!/いぬ/.test(kana), 'the kana never say the answer');
+    eq(await sideways(st), 0, 'at 390px: nothing sideways');
+    await shot(st, 'j3-phone-kana');
+    await st.close();
+    r = await drawn('ja-en', '犬', x => x.form === 3);
+    st = await studyFirst(ctx, '/words/ja-en/study', 'ja build');
+    eq([(await cur(st)).form, (await cur(st)).answer], [3, '犬は庭で寝ています。'], 'Japanese: build the sentence');
+    const pieces = await st.locator('#study-stage .ex-sequence .ex-item > span').allTextContents();
+    eq(pieces.map(s => s.trim()).sort(), ['ています。', 'で', 'は', '寝', '庭', '犬'].sort(),
+       'its pieces are the sentence cut as its corpus was, rejoined with nothing between them');
+    eq(await sideways(st), 0, 'at 390px: nothing sideways');
+    await shot(st, 'j4-phone-build');
+    await ctx.close();
+  }
 }
 
 /* ====== h) the hub's count is the door's ====== */

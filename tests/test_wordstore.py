@@ -238,6 +238,63 @@ class Queue(Base):
         self.assertEqual((topics[0]["topic"], topics[0]["name"], topics[0]["words"]),
                          ("added", "Added by me", 2))
 
+    def test_an_added_word_comes_before_the_reviews_due(self):
+        # the specification, "Adding a word by hand" step 3: "goes to the front of the next session" --
+        # before the reviews due, not after them (a0.8.0 review, point 8)
+        self.study(T0, n=2, flt={"topic": "noun.animal"})
+        later = T0 + timedelta(days=4)
+        self.assertEqual(wordstore.next(*self.pair, {}, later)["kind"], "review")
+        wordstore.add_confirm(*self.pair, "zanzara", "mosquito", "Una zanzara mi punge.", now=later)
+        wordstore.add_confirm(*self.pair, "correre", "run", now=later + timedelta(seconds=1))
+        r = wordstore.next(*self.pair, {}, later)
+        self.assertEqual((r["kind"], r["unit"]), ("added", "zanzara"))
+        wordstore.answer(*self.pair, r["unit"], {"form": r["post"]["form"], "result": "right"}, later)
+        self.assertEqual(wordstore.next(*self.pair, {}, later)["unit"], "correre")
+
+    def test_a_typed_meaning_is_kept_as_the_learners_own(self):
+        wordstore.add_confirm(*self.pair, "zanzara", "mosquito", own=True, now=T0)
+        wordstore.add_confirm(*self.pair, "correre", "run", own=False, now=T0 + timedelta(seconds=1))
+        self.assertIs(self.sched("zanzara")["added"]["own"], True)
+        self.assertIs(self.sched("correre")["added"]["own"], False)
+        r = wordstore.next(*self.pair, {}, T0)
+        self.assertEqual(r["unit"], "zanzara")
+        self.assertIn("typed by you", r["exercise"]["origin"]["says"])
+
+    def test_a_word_kept_on_form_1(self):
+        # a0.8.0 review, point 5: the word's own choice, in its schedule files (synced as progress)
+        self.study(T0, n=1, flt={"topic": "noun.animal"})
+        first = [k for k in os.listdir(self.sdir())][0]
+        word = wordstore.key_of(first)
+        r = wordstore.keep_on_form1(*self.pair, word, True, now=T0)
+        self.assertEqual((r["on"], r["units"]), (True, [word]))
+        self.assertEqual(self.sched(word)["form1"], {"on": True, "at": wordstore._stamp(T0)})
+        later = T0 + timedelta(days=30)
+        r = wordstore.next(*self.pair, {"topic": "noun.animal"}, later)
+        self.assertEqual((r["unit"], r["form1"]), (word, True))
+        if r["exercise"]["direction"] == "production":
+            self.assertEqual(r["exercise"]["form"], 1)
+        wordstore.keep_on_form1(*self.pair, word, False, now=T0 + timedelta(seconds=1))
+        self.assertIs(self.sched(word)["form1"]["on"], False)
+        # a word never studied: the choice is kept in a file of its own, and the word is still offered as new
+        wordstore.keep_on_form1(*self.pair, "pane", True, now=T0)
+        self.assertTrue(self.sched("pane")["form1"]["on"])
+        r = wordstore.next(*self.pair, {"topic": "noun.food"}, T0 + timedelta(minutes=1))
+        self.assertEqual((r["kind"], r["unit"], r["form1"]), ("new", "pane", True))
+        with self.assertRaises(wordstore.WordsError):
+            wordstore.keep_on_form1(*self.pair, "nonesiste", True, now=T0)
+        page = wordstore.word_page(*self.pair, word)
+        self.assertEqual([u["form1"] for u in page["units"]], [False])
+
+    def test_a_split_part_inherits_form_1(self):
+        wordstore.answer(*self.pair, "banca", {"form": 1, "result": "right", "trans": "bank"}, T0)
+        wordstore.keep_on_form1(*self.pair, "banca", True, now=T0)
+        later = T0 + timedelta(days=5)
+        wordstore.next(*self.pair, {}, later)            # the split happens when the word is shown
+        parts = [k for k in map(wordstore.key_of, os.listdir(self.sdir())) if k.startswith("banca|")]
+        self.assertTrue(parts)
+        for k in parts:
+            self.assertTrue(self.sched(k)["form1"]["on"], k)
+
     def test_a_book_topic_is_named_by_its_title(self):
         # lane H saw `book:<slug>` on the pair's page: the pack keeps the titles (meta "shelf")
         def edit(c):

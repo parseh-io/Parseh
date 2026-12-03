@@ -833,6 +833,8 @@ html[data-mode=mobile] .exercise[data-primitive="matching"] .ex-match-drop:empty
 }
 .ex-flashcard:hover { border-color: var(--accentlt); }
 body.ex-hide-transliteration .ex-card-transliteration { display: none !important; }
+/* a sentence's reading and transliteration under it (a0.8.0, the Words door: htmlgen _said_lines) */
+.ex-said { margin: .25em 0 .5em; color: var(--graytx); font-size: 92%; unicode-bidi: isolate; }
 /* the card is no <button> (a side may hold a table, a link, a player): it
    takes the focus itself, and shows it */
 .ex-flashcard:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }

@@ -488,8 +488,14 @@ def _known(info, scheds, placement):
     return _studied(scheds) | info.placed(placement)
 
 
+def _choice_only(s):
+    """A file that holds only a choice about a word never studied (keep_on_form1 before its
+    first exercise): the word is still new, and the curriculum may still offer it."""
+    return not s.get("history") and s["state"].get("state", "new") == "new" and not s.get("added")
+
+
 def _new_candidates(info, c, flt, scheds, placement, skip):
-    have = {_base(k) for k in scheds}
+    have = {_base(k) for k, s in scheds.items() if not _choice_only(s)}
     below = bool((flt or {}).get("below"))
     out = []
     for lvl, rank, key in _filter_keys(info, c, flt, scheds):
@@ -630,6 +636,8 @@ def _reconcile(d, c, word, now):
                 child["history"] = list(k.get("history") or [])
             if parent.get("added"):
                 child["added"] = parent["added"]
+            if parent.get("form1"):
+                child["form1"] = parent["form1"]          # the word's choice, for each of its parts
             _write_sched(d, child)
             wrote = True
         scheds = _schedules(d)
@@ -687,6 +695,8 @@ def _evidence(d, c, sched, now):
                      "level": sched.get("level"), "rank": sched.get("rank"),
                      "introduced": sched.get("introduced"), "split": "evidence", "split_at": _stamp(now),
                      "state": dict(sched["state"]), "history": list((kids.get(t) or {}).get("history") or [])}
+            if sched.get("form1"):
+                child["form1"] = sched["form1"]
             _write_sched(d, child)
             return child["key"]
     return None
@@ -987,11 +997,15 @@ def _next(c, code, gloss, flt, now, skip):
                       "new": min(room, len(cands)), "added": len(added)}
             known = _known(info, scheds, placement)
             pick, kind = None, None
-            if q["next"] is not None and _due_now(scheds[q["next"]], now):
+            # A WORD ADDED BY HAND COMES FIRST (the specification, "Adding a word by hand", step
+            # 3: "goes to the front of the next session"): the learner met it today and wants
+            # it now, not after two hundred reviews.  Several added in a row come in the order
+            # they were added; each leaves this list at its first answer.
+            if added:
+                pick, kind = added[0], "added"
+            elif q["next"] is not None and _due_now(scheds[q["next"]], now):
                 pick = q["next"]
                 kind = "review" if scheds[pick]["state"].get("state") == "review" else "learning"
-            elif added:
-                pick, kind = added[0], "added"
             elif room and cands:
                 pick, kind = _curriculum(info, c, cands, known), "new"
             elif q["next"] is not None:
@@ -1018,7 +1032,7 @@ def _next(c, code, gloss, flt, now, skip):
                 "reps": int(state.get("reps") or 0),
                 # a part split off its word inherits its state with no answers of its own: seen, not new
                 "first_sight": not (sched or {}).get("history") and state.get("state", "new") == "new"}
-        return {"state": "ok", "unit": pick, "kind": kind, "exercise": ex, "post": post,
+        return {"state": "ok", "unit": pick, "kind": kind, "exercise": ex, "post": post, "form1": on_form1(sched),
                 "counts": counts, "next_due": q["next_due"],
                 "preview": {k: v["label"] for k, v in srs.preview(state, now, scfg, seed=pick).items()}}
 
@@ -1192,10 +1206,14 @@ def _dictionary(code, text):
     return out
 
 
-def add_confirm(code, gloss, word, meaning, sentence=None, now=None):
+def add_confirm(code, gloss, word, meaning, sentence=None, now=None, own=None):
     """Add a word by hand, with the meaning the learner met it in and, if they
     like, a sentence of their own.  It goes to the front of the next session,
     outside the day's new-word limit, and into the topic "Added by me".
+
+    `own`: the learner typed the meaning (True) or tapped one the door offered (False); kept as
+    `added.own`, so the ⓘ sheet names a meaning they typed as theirs.  None: not said (an
+    older page), and wordgen.own_meaning judges by the meaning itself.
 
     {"state": "added", "key"} or, for a word already studied,
     {"state": "already", "key", "due"}: bring_forward() then brings its next review forward."""
@@ -1229,7 +1247,8 @@ def add_confirm(code, gloss, word, meaning, sentence=None, now=None):
                     unit = "%s|%s" % (key, r[0])
             sched = {"key": unit, "head": head, "trans": unit.partition("|")[2], "level": None, "rank": None,
                      "introduced": None,
-                     "added": {"at": _stamp(now), "meaning": meaning, "sentence": (sentence or "").strip()},
+                     "added": dict({"at": _stamp(now), "meaning": meaning, "sentence": (sentence or "").strip()},
+                                   **({"own": bool(own)} if own is not None else {})),
                      "state": srs.new_state(), "history": []}
             _write_sched(d, sched)
             return {"state": "added", "key": unit}
@@ -1252,6 +1271,49 @@ def bring_forward(code, gloss, unit, now=None):
             sched = dict(sched, state=st, brought=_stamp(now))
             _write_sched(d, sched)
         return {"state": "ok", "key": unit, "due": st.get("due")}
+
+
+def keep_on_form1(code, gloss, word, on, now=None):
+    """Keep a word on the bank cloze (form 1), or let it be typed again.
+
+    The specification, "Typed answers": "Where typing the target script is a barrier, the
+    learner can keep a word on form 1."  It is the WORD's choice, so it is written into every
+    schedule file of the word (the whole word and its parts; a part split later inherits it)
+    as `form1: {"on", "at"}` -- a schedule file, so it travels with sync like the rest of the
+    schedule, and its `at` lets the newer choice win between two devices that both changed it
+    without answering.  A word never studied gets a file of its own, as a word added by hand
+    does, so the choice is kept before its first exercise.  -> {"state": "ok", "on", "units"}"""
+    now = _clock(now)
+    word = _base((word or "").strip())
+    if not word:
+        raise WordsError("the word is missing")
+    d = pair_dir(code, gloss)
+    mark = {"on": bool(on), "at": _stamp(now)}
+    with _lock(d):
+        scheds = _schedules(d)
+        units = [k for k in sorted(scheds) if _base(k) == word]
+        if not units:
+            head = word
+            c = _open_pack(code, gloss)
+            try:
+                w = wordgen._word(c, word) if c is not None else None
+            finally:
+                if c is not None:
+                    c.close()
+            if w is None:
+                raise WordsError("the door does not know that word")
+            _write_sched(d, {"key": word, "head": w["head"], "trans": "", "level": None, "rank": None,
+                             "introduced": None, "form1": mark, "state": srs.new_state(), "history": []})
+            return {"state": "ok", "on": mark["on"], "units": [word]}
+        for k in units:
+            _write_sched(d, dict(scheds[k], form1=mark))
+        return {"state": "ok", "on": mark["on"], "units": units}
+
+
+def on_form1(sched):
+    """Is this schedule's word kept on the bank cloze (keep_on_form1)?"""
+    f = (sched or {}).get("form1")
+    return bool(f.get("on")) if isinstance(f, dict) else False
 
 
 # ---------------------------------------------------------------- bad sentences
@@ -1385,7 +1447,8 @@ def word_page(code, gloss, key):
         units.append({"key": k, "stage": wordgen.stage(s), "state": s["state"].get("state", "new"),
                       "due": s["state"].get("due"), "level": s.get("level"),
                       "introduced": s.get("introduced"), "added": s.get("added"), "split": s.get("split"),
-                      "retired": s.get("retired"), "answers": len(s.get("history") or [])})
+                      "retired": s.get("retired"), "answers": len(s.get("history") or []),
+                      "form1": on_form1(s)})
     c = _open_pack(code, gloss)
     if c is None:
         out = _no_pack(code, gloss)

@@ -114,6 +114,19 @@ class Forms(Base):
         self.assertRegex(ex["markdown"], r"(?m)^- \[x\] \[.+\]\{tl\}$")
         self.check(ex, lane_b=True)
 
+    def test_4_full_sentence_accepts_every_human_translation(self):
+        # a0.8.0 review, point 12: the pack's `alt` holds the corpus's other translations of the gloss sentence
+        ex = self.find(4, "cane", MATURE)
+        other = "Il cagnolino dorme sopra il divano rosso." if "divano" in ex["answer"] else "Altra frase umana qui."
+        self.pack.execute("INSERT INTO alt VALUES (?, ?)", (re.search(r"(?m)^text: (.*)$", ex["markdown"]).group(1)
+                                                             .replace("**", ""), other))
+        self.pack.commit()
+        again = self.find(4, "cane", MATURE)
+        self.assertIn("- [x] [%s]{tl}" % other, again["markdown"])
+        self.assertIn(wordgen.fold_text(other, "it"), again["accept"])
+        self.assertEqual(len(again["accept"]), len(set(again["accept"])))
+        self.check(again, lane_b=True)
+
     def test_5_meaning_choice(self):
         ex = self.make("cane", LEARNING, direction="comprehension")
         self.assertEqual(ex["form"], 5)
@@ -319,6 +332,54 @@ class Rules(Base):
         self.assertIsNone(self.make("zanzara", None))
 
 
+    def test_a_pair_the_learner_typed_is_named_as_theirs(self):
+        # the specification, "Origin and storage": "A pair or a sentence the learner typed is named as
+        # theirs" -- a meaning they typed is never "the dictionary's" (a0.8.0 review, point 10)
+        at = "2026-12-03T09:00:00+01:00"
+        typed = {"head": "zanzara", "added": {"at": at, "meaning": "mosquito", "sentence": ""},
+                 "state": {"state": "new"}, "history": []}
+        card = self.make("zanzara", typed)
+        self.assertEqual(card["form"], 6)
+        self.assertEqual(card["origin"]["source"], "added")
+        self.assertNotIn("dictionary", card["origin"]["says"])
+        self.assertIn("typed by you", card["origin"]["says"])
+        self.assertIn("typed by you", card["footnotes"])          # Keep this one's footnote says the same
+        own_sentence = dict(typed, added=dict(typed["added"], sentence="Una zanzara mi ha punto stanotte."))
+        ex = self.make("zanzara", own_sentence)
+        self.assertEqual(ex["origin"]["says"],
+                         "Added by you on 2026-12-03. A sentence and its meaning, both typed by you.")
+        self.assertIn("both typed by you", ex["footnotes"])
+        # a word of the door's own, with a meaning the learner typed: the sentence is Tatoeba's, the meaning
+        # theirs, and where the exercise shows that meaning the sheet says whose it is
+        cavallo = {"head": "cavallo", "added": {"at": at, "meaning": "steed", "sentence": "", "own": True},
+                   "state": {"state": "new"}, "history": []}
+        card = self.make("cavallo", cavallo, cfg={"cards": "flip"})
+        self.assertIn("typed by you", card["origin"]["says"])
+        # a meaning tapped among the door's: the dictionary's, as before
+        chosen = {"head": "cavallo", "added": {"at": at, "meaning": "horse", "sentence": "", "own": False},
+                  "state": {"state": "new"}, "history": []}
+        self.assertIn("from the dictionary", self.make("cavallo", chosen, cfg={"cards": "flip"})["origin"]["says"])
+        # a file written before the page said: judged by the meaning (not the door's: the learner's)
+        self.assertTrue(wordgen.own_meaning({"meaning": "steed"}, [{"trans": "horse", "shown": "horse"}]))
+        self.assertFalse(wordgen.own_meaning({"meaning": "Horse"}, [{"trans": "horse", "shown": "horse"}]))
+
+
+    def test_a_word_kept_on_form_1(self):
+        # the specification, "Typed answers": "Where typing the target script is a barrier, the learner can
+        # keep a word on form 1" -- production stays on the bank cloze whatever the word's stage; its cards
+        # are flip cards; comprehension is unchanged (a0.8.0 review, point 5)
+        kept = {"on": True, "at": "2026-12-03T09:00:00+01:00"}
+        for stage in (LEARNING, MATURE):
+            for i in range(30):
+                ex = self.make("cane", dict(stage, form1=kept), "k%d" % i, {"build_sentence": True})
+                self.assertEqual(ex["form"], 1, ex["markdown"])
+        self.assertEqual(self.make("cane", dict(LEARNING, form1=dict(kept, on=False)))["form"], 2)
+        self.assertEqual(self.make("cane", dict(LEARNING, form1=kept), direction="comprehension")["form"], 5)
+        card = self.make("cavallo", dict(LEARNING, form1=kept))
+        self.assertEqual((card["form"], card["graded"]), (6, "self"))
+        self.assertIn("card-type: vocab", card["markdown"])
+
+
 class OtherLanguages(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="wordgen-", dir=os.environ.get("TMPDIR"))
@@ -342,10 +403,108 @@ class OtherLanguages(unittest.TestCase):
         self.assertIn("text: [[[w]]は庭で寝ています。]{tl}", ex["markdown"])
         self.assertEqual(errors_of(ex, "ja"), [])
         self.assertEqual(wordgen.judge("ja", ["犬は庭で寝ています"], [], "犬は 庭で 寝ています。"), "right")
-        for i in range(40):     # never build a sentence of an unspaced language
+        # BUILD THE SENTENCE in an unspaced language (a0.8.0 review, point 11): its segments, cut as its
+        # corpus was (here, with no dictionary, by the pack's own forms), joined with nothing between them
+        built = None
+        for i in range(60):
             m = wordgen.make(c, "犬", MATURE, {"lang": "ja", "gloss": "en", "build_sentence": True,
                                                 "typed": False}, set(), "j%d" % i)
-            self.assertNotEqual(m["form"], 3)
+            if m["form"] == 3:
+                built = m
+                break
+        self.assertIsNotNone(built, "form 3 never drawn for a Japanese sentence")
+        rows = re.findall(r"^- \[(\d+)\] \[([^\]]*)\]\{tl\}$", built["markdown"], re.M)
+        pieces = [t for _n, t in sorted(rows, key=lambda r: int(r[0]))]
+        self.assertEqual("".join(pieces), "犬は庭で寝ています。")
+        self.assertEqual(pieces[0], "犬")
+        self.assertGreaterEqual(len(pieces), 3)
+        self.assertEqual(errors_of(built, "ja"), [])
+        self.assertEqual(wordgen.build_pieces(c, "ja", "犬と猫とパン。"), ["犬", "と", "猫", "と", "パン。"])
+        # a long sentence is not "short": more than BUILD_MAX_WORDS segments
+        self.assertGreater(len(wordgen.build_pieces(c, "ja", "犬と猫と鼠とパンと犬と猫と鼠とパン。")),
+                           wordgen.BUILD_MAX_WORDS)
+
+    def test_the_target_sentence_has_its_reading_and_transliteration(self):
+        # the specification's modifiers: "The reading or transliteration of the target sentence, where the
+        # language has one"; the blank never says the answer (a0.8.0 review, point 4)
+        old = wordgen.sentence_tokens
+        self.addCleanup(setattr, wordgen, "sentence_tokens", old)
+
+        def ja(code, text):
+            words = [("犬", "いぬ"), ("は", "は"), ("庭", "にわ"), ("で", "で"), ("寝ています", "ねています")]
+            out, at = [], 0
+            for w, r in words:
+                i = text.find(w, at)
+                out.append((i, i + len(w), r, ""))
+                at = i + len(w)
+            return out
+        wordgen.sentence_tokens = ja
+        c = F.japanese(os.path.join(self.tmp, "ja.db"))
+        self.addCleanup(c.close)
+        ex = wordgen.make(c, "犬", None, {"lang": "ja", "gloss": "en"}, set(), "s")
+        self.assertIn("reading: ＿＿ は にわ で ねています。", ex["markdown"])
+        self.assertNotIn("いぬ", ex["markdown"])                       # the blank's reading is not given
+        self.assertEqual(errors_of(ex, "ja"), [])
+        html = decks.render_item({"lang": "ja"}, {"markdown": ex["markdown"], "footnotes": ex["footnotes"]}, None)
+        self.assertIn('class="ex-said ex-said-reading"', html)
+        choice = wordgen.make(c, "犬", LEARNING, {"lang": "ja", "gloss": "en"}, set(), "s", direction="comprehension")
+        self.assertIn("reading: いぬ は にわ で ねています。", choice["markdown"])   # nothing to hide there
+        self.assertEqual(errors_of(choice, "ja"), [])
+        off = wordgen.make(c, "犬", None, {"lang": "ja", "gloss": "en", "reading": "off"}, set(), "s")
+        self.assertNotIn("reading:", off["markdown"])
+
+        def fa(code, text):
+            sounds = {"سگ": "sag", "من": "man", "در": "dar", "خانه": "xāne", "خواب": "xāb", "است.": "ast"}
+            out, at = [], 0
+            for w in text.split():
+                i = text.find(w, at)
+                out.append((i, i + len(w), "", sounds.get(w, "")))
+                at = i + len(w)
+            return out
+        wordgen.sentence_tokens = fa
+        p = F.persian(os.path.join(self.tmp, "fa.db"))
+        self.addCleanup(p.close)
+        ex = wordgen.make(p, "سگ", None, {"lang": "fa", "gloss": "en"}, set(), "s")
+        self.assertIn("transliteration: ___ man dar xāne xāb ast.", ex["markdown"])
+        self.assertNotIn("sag", ex["markdown"])
+        self.assertEqual(errors_of(ex, "fa"), [])
+        html = decks.render_item({"lang": "fa"}, {"markdown": ex["markdown"], "footnotes": ex["footnotes"]}, None)
+        self.assertIn('<p class="ex-said ex-card-transliteration" dir="ltr">___ man dar xāne xāb ast.</p>', html)
+        self.assertIn("ex-translit-switch", html)                     # Hide transliterations hides it
+        # a Latin script has none to give, whatever the dictionary says
+        wordgen.sentence_tokens = lambda code, text: [(0, len(text), "", "rom")]
+        it = F.italian(os.path.join(self.tmp, "it.db"))
+        self.addCleanup(it.close)
+        self.assertNotIn("transliteration:", wordgen.make(it, "cane", None, {"lang": "it", "gloss": "en"},
+                                                          set(), "s")["markdown"])
+
+    def test_the_sentence_line_of_a_dictionary_that_answers_a_word_once(self):
+        # lookup answers each word once: a word met again reads as before, and a repeated word in the blank
+        # is a gap all the same (measured on the owner's Persian corpus: که and ما came out in Persian script)
+        old = wordgen.sentence_tokens
+        self.addCleanup(setattr, wordgen, "sentence_tokens", old)
+        t = "اگر ما صلح نداریم، که ما فراموش کرده ایم."
+        sounds = {"اگر": "agar", "ما": "mā", "صلح": "solh", "نداریم،": "nadārim", "که": "ke",
+                  "فراموش": "farāmuš", "کرده": "karde", "ایم.": "im"}
+
+        def once(code, text):
+            out, at, seen = [], 0, set()
+            for w in text.split():
+                i = text.find(w, at)
+                at = i + len(w)
+                if w not in seen:
+                    seen.add(w)
+                    out.append((i, at, "", sounds.get(w, "")))
+            return out
+        wordgen.sentence_tokens = once
+        self.assertEqual(wordgen.sentence_reading("fa", t)["translit"],
+                         "agar mā solh nadārim, ke mā farāmuš karde im.")
+        second = t.find("ما", 10)
+        self.assertEqual(wordgen.sentence_reading("fa", t, (second, 2))["translit"],
+                         "agar mā solh nadārim, ke ___ farāmuš karde im.")
+        # fewer than two words in three known: no line at all
+        wordgen.sentence_tokens = lambda code, text: [(0, 3, "", "agar")]
+        self.assertEqual(wordgen.sentence_reading("fa", t)["translit"], "")
 
     def test_turkish_dotted_capitals(self):
         c = F.turkish(os.path.join(self.tmp, "tr.db"))

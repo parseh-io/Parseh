@@ -7,7 +7,7 @@
     /words/<pair>/study             studying: today's reviews, then the words added by hand, then new words
     /words/<pair>/word/<file>       a word's page: its senses, its schedule, its sentences and their origin
     GET  /words/api/state|overview|word|decks|build      reads
-    POST /words/api/next|judge|answer|add|add-confirm|bring-forward|block|keep|settings|placement|
+    POST /words/api/next|judge|answer|add|add-confirm|bring-forward|form1|block|keep|settings|placement|
                     placement-done|build                 the door's own writes
 
 `<pair>` is wordstore.pair_name: `it-en`, `ar.egy-en`.  `<file>` is a schedule
@@ -384,6 +384,7 @@ def exercise_view(code, r, studio_base="/studio"):
               "answer", "markdown", "footnotes", "direction"):
         out[k] = ex.get(k)
     out["form_name"] = wordgen.FORMS.get(ex.get("form"), "")
+    out["form1"] = bool(r.get("form1"))
     word = (ex.get("word") or {}).get("key") or wordstore._base(r["unit"])
     out["word_url"] = word_href(r.get("pair") or "", word)
     if ex.get("graded") == "self":
@@ -652,6 +653,7 @@ def word_page(code, gloss, key):
             name = u["key"].partition("|")[2]
             parts.append("<li>%s%s</li>" % ("<b>%s</b>: " % esc(name) if name else "", " &middot; ".join(bits)))
         parts.append("</ul>")
+    parts.append(form1_line(w.get("key") or "", any(u.get("form1") for u in units if not u.get("retired"))))
     sents = w.get("sentences") or []
     parts.append('<h2 class="wd-h2">Sentences</h2>')
     if not sents:
@@ -673,6 +675,17 @@ def word_page(code, gloss, key):
     return _shell("%s · %s" % (w.get("head") or w["key"], L.name), "words",
                   '<div id="wd-root" data-words-page="word" data-code="%s" data-gloss="%s" data-lang-name="%s" '
                   'data-gloss-name="%s">%s</div>' % (esc(L.key), esc(G.code), esc(L.name), esc(G.name), body))
+
+
+def form1_line(word, on):
+    """Keep this word on the bank cloze, or type it again: one button, saying what it does (words.js binds
+    [data-wd-form1]; the ⓘ sheet of the study page has the same)."""
+    say = ("Kept on the word bank: you pick this word from four, and never type it."
+           if on else "You type this word once you know it a little.")
+    label = "Type this word again" if on else "Keep this word on the bank"
+    return ('<p class="wd-line" data-wd-form1-line><span data-wd-form1-say>%s</span> '
+            '<button type="button" class="wd-btn" data-wd-form1="%d" data-word="%s">%s</button></p>'
+            % (esc(say), 0 if on else 1, esc(word), esc(label)))
 
 
 def topic_name(t):
@@ -872,7 +885,7 @@ def _route(h, method, path, studio_base, glossed, may_get, started):
 
 
 GETS = ("state", "overview", "word", "decks", "build", "from")
-POSTS = ("next", "judge", "answer", "add", "add-confirm", "bring-forward", "block", "keep", "settings",
+POSTS = ("next", "judge", "answer", "add", "add-confirm", "bring-forward", "form1", "block", "keep", "settings",
          "placement", "placement-done", "build", "pack-ask", "pack-stop", "pack-clear", "cefr-import", "cefr-remove")
 
 
@@ -937,9 +950,13 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
     if what == "add-confirm":
         return h.send_json(dict(wordstore.add_confirm(code, gloss, str(body.get("word") or ""),
                                                       str(body.get("meaning") or ""),
-                                                      str(body.get("sentence") or "") or None), ok=True))
+                                                      str(body.get("sentence") or "") or None,
+                                                      own=bool(body["own"]) if "own" in body else None), ok=True))
     if what == "bring-forward":
         return h.send_json(dict(wordstore.bring_forward(code, gloss, str(body.get("unit") or "")), ok=True))
+    if what == "form1":
+        return h.send_json(dict(wordstore.keep_on_form1(code, gloss, str(body.get("word") or ""),
+                                                        bool(body.get("on"))), ok=True))
     if what == "block":
         return h.send_json(dict(wordstore.block(code, gloss, body.get("ref"), str(body.get("src") or "")), ok=True))
     if what == "keep":

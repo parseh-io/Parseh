@@ -496,15 +496,17 @@ def _json_of(version):
 
 def _latest_change(doc):
     """A Words schedule's newest change that is not an answer: a split, a merge,
-    a word rested or brought forward (lib/wordstore.py)."""
+    a word rested or brought forward, a word kept on the bank cloze or let go of it
+    (`form1.at`, wordstore.keep_on_form1), a word added (lib/wordstore.py)."""
     best = ""
     if isinstance(doc, dict):
         for k in ("retired_at", "split_at", "brought"):
             if isinstance(doc.get(k), str):
                 best = max(best, _iso(doc[k]))
-        added = doc.get("added")
-        if isinstance(added, dict) and isinstance(added.get("at"), str):
-            best = max(best, _iso(added["at"]))
+        for k in ("added", "form1"):
+            v = doc.get(k)
+            if isinstance(v, dict) and isinstance(v.get("at"), str):
+                best = max(best, _iso(v["at"]))
     return best
 
 

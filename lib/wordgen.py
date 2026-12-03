@@ -18,7 +18,7 @@ THE EIGHT FORMS (docs/words.md, "The exercise forms"):
 
     1 bank cloze       fill-blanks, the word blanked, a bank of four
     2 typed cloze      fill-blanks with `answer-mode: typed` (and `hint: first-letter` while learning)
-    3 build sentence   construct-sentence, short sentences of a spaced language, off by default
+    3 build sentence   construct-sentence, short sentences (an unspaced one cut into segments), off by default
     4 full sentence    translate-sentence: the gloss sentence, the learner types it all; self-rated
     5 meaning choice   single-choice: the target sentence with the word in bold, four meanings
     6 gloss card       typed: fill-blanks typed with a lone blank; flip: a vocab flashcard
@@ -52,6 +52,7 @@ import os
 import random
 import re
 import sys
+import unicodedata
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, HERE)
@@ -60,7 +61,8 @@ import languages                                              # noqa: E402
 FORMS = {1: "bank cloze", 2: "typed cloze", 3: "build the sentence", 4: "full sentence",
          5: "meaning choice", 6: "gloss card", 7: "picture card", 8: "picture choice"}
 MATURE_DAYS = 21              # Anki's line between young and mature
-BUILD_MAX_WORDS = 8           # "short sentences only" for form 3
+BUILD_MAX_WORDS = 8           # "short sentences only" for form 3: words, or an unspaced script's segments
+SEGMENT_MAX = 8               # the longest piece the segmenter of an unspaced script tries (as lookup's)
 OPTIONS = 4                   # a bank, a choice: the answer and three others
 RECENT = 5                    # the last answers whose sentences a review avoids where it can
 PIVOT = 4                     # the source rank of a pivoted pair
@@ -238,6 +240,88 @@ def _pictures(pack, key, here=None):
                         (key,)).fetchall()
     return [(pid, names) for pid, names, flags in rows if not (flags or 0) & SENSITIVE
             and (here is None or pid in here)]
+
+
+def _script(ch):
+    """The script of a character, as far as cutting needs it: CJK, HIRAGANA, KATAKANA, or other."""
+    name = unicodedata.name(ch, "")
+    for s in ("CJK", "HIRAGANA", "KATAKANA"):
+        if name.startswith(s):
+            return s
+    return "other"
+
+
+def build_pieces(pack, code, text):
+    """The pieces "build the sentence" (form 3) shuffles: a spaced language's words; an unspaced
+    script's segments, which rejoin the sentence with nothing between them.
+
+    A SENTENCE OF JAPANESE OR CHINESE IS CUT AS ITS CORPUS WAS (lib/corpus.py words_of): longest
+    match against the dictionary's forms (lookup._segment), where the dictionary is here.  A
+    device may hold the pack with no dictionary; the pack's own `form` table -- the folded forms
+    that same cutting gave the corpus -- is then the word list.  A character no word starts is a
+    piece of its own and joins the unknown run before it (a name), and punctuation joins the
+    piece before it (a 。 alone is no word to place) -- within one script: kanji, hiragana and
+    katakana that no word starts part where the script changes (庭 | で | ています), the
+    boundary a reader of Japanese sees first.  "Short" is then BUILD_MAX_WORDS segments,
+    the same count as a spaced sentence's words: a segment is what the corpus counts as a word."""
+    text = _clean(text)
+    L = languages.get_or_default(code)
+    if L.spaced:
+        return text.split()
+    is_word = None
+    try:
+        import lookup                                          # noqa: E402
+        if lookup.available(code):
+            c = lookup._conn(code)
+            is_word = lambda piece: lookup._is_word(c, piece, L)   # noqa: E731
+    except Exception:                                          # the dictionary is a help, never a fault
+        is_word = None
+    if is_word is None:
+        if pack is None:
+            return [text] if text else []
+        is_word = lambda piece: pack.execute(                  # noqa: E731
+            "SELECT 1 FROM form WHERE form = ? LIMIT 1", (fold(piece, code),)).fetchone() is not None
+    out, unknown, i, n = [], False, 0, len(text)
+    while i < n:
+        ch = text[i]
+        if ch.isspace():
+            i += 1
+            continue
+        if not (ch.isalnum() or unicodedata.category(ch).startswith("M")):
+            if out:
+                out[-1] += ch                  # punctuation: with the piece before it
+            else:
+                out.append(ch)
+            unknown = False
+            i += 1
+            continue
+        hit = ""
+        for j in range(min(SEGMENT_MAX, n - i), 0, -1):
+            piece = text[i:i + j]
+            if not any(x.isspace() for x in piece) and is_word(piece):
+                hit = piece
+                break
+        if hit:
+            out.append(hit)
+            unknown = False
+            i += len(hit)
+        else:
+            if unknown and out and _script(out[-1][-1]) == _script(ch):
+                out[-1] += ch
+            else:
+                out.append(ch)
+            unknown = True
+            i += 1
+    return out
+
+
+def _alternatives(pack, dst):
+    """Every target-language sentence the corpus links to this gloss sentence (the pack's `alt`,
+    lib/wordpack.py alternatives); [] for a pack without the table."""
+    try:
+        return [r[0] for r in pack.execute("SELECT src FROM alt WHERE dst = ? ORDER BY rowid", (dst,))]
+    except Exception:                 # sqlite3.OperationalError: a pack made before the table
+        return []
 
 
 _SENT_COLS = ("id", "trans", "source", "src", "dst", "form", "at", "len", "hit", "level",
@@ -432,8 +516,28 @@ def _meaning_here(s, trans, added, fallback=None):
 
 # ---------------------------------------------------------------- the origin
 
-def origin_of(s, added=None):
-    """What the ⓘ sheet says of a sentence (or of the word alone, s None)."""
+def own_meaning(added, trans=(), gloss_of_word="", gloss="en"):
+    """Is the meaning of a word added by hand one the learner TYPED (not one of the door's
+    translations they tapped)?  The page says so when it adds the word (`added.own`); a file
+    written before it did is judged by the meaning itself: one the pack and the dictionary do
+    not give is the learner's own."""
+    if not added or not (added.get("meaning") or "").strip():
+        return False
+    if "own" in added:
+        return bool(added.get("own"))
+    m = fold_text(added["meaning"], gloss)
+    door = {fold_text(t.get("shown") or "", gloss) for t in trans} | {t.get("trans") for t in trans}
+    if gloss_of_word:
+        door.add(fold_text(gloss_of_word, gloss))
+    return m not in door
+
+
+def origin_of(s, added=None, own=False):
+    """What the ⓘ sheet says of a sentence (or of the word alone, s None).
+
+    `own`: the meaning of a word added by hand is one the learner typed (own_meaning).  A pair
+    or a sentence the learner typed is named as theirs (the specification, "Origin and
+    storage"): never "the dictionary's meaning" for a meaning nobody but they gave."""
     o = {}
     if s is not None:
         try:
@@ -458,6 +562,10 @@ def origin_of(s, added=None):
         }[src]
         if src in LICENCES:
             o["licence"] = LICENCES[src]
+        if src == "added" and own:
+            o["says"] = "A sentence and its meaning, both typed by you."
+    elif added and own:
+        o = {"source": "added", "says": "The word and its meaning, both typed by you."}
     else:
         o = {"source": "dictionary", "says": "The word alone, with its meaning from the dictionary."}
     if added:
@@ -513,6 +621,153 @@ def reading_of(code, head):
     return {}
 
 
+# ---------------------------------------------------------------- the sentence's reading
+
+_LATIN_PUNCT = str.maketrans({"؟": "?", "،": ",", "؛": ";", "。": ".", "、": ",", "！": "!", "？": "?",
+                              "：": ":", "；": ";", "，": ",", "।": ".", "«": "\"", "»": "\""})
+BLANK_READING = "＿＿"
+BLANK_TRANSLIT = "___"
+
+
+def sentence_tokens(code, text):
+    """The words of a target sentence with their reading and transliteration:
+    [(start, end, reading, translit)] over `text`, in order, or [] where nothing here
+    can say (no dictionary, no analyzer).  Tests replace this.
+
+    Where they come from is where the rest of Parseh gets them: a Japanese or Chinese
+    sentence is cut and read by lib/words.py (SudachiPy's kana, pypinyin's pinyin: the
+    proposal a chunk's word line starts from); any other script by the dictionary,
+    word by word (lib/lookup.py: each hit's `translit`, the form's own sound where the
+    source gives one -- xaridam, not xaridan).  A machine's reading, as a deck's vocab
+    card's is the dictionary's: a help to read the sentence, never graded."""
+    L = languages.get_or_default(code)
+    out = []
+    try:
+        if L.words:
+            import words as wordcut                              # noqa: E402
+            if wordcut.available(L.code):
+                pairs = wordcut.propose(text, L.code)
+                at = 0
+                for surface, reading in pairs:
+                    i = text.find(surface, at)
+                    if i < 0:
+                        return []
+                    at = i + len(surface)
+                    if L.reading_label:                          # Japanese: kana over the words
+                        out.append((i, at, reading or surface, ""))
+                    else:                                        # Chinese: pinyin is its transliteration
+                        out.append((i, at, "", reading or ("" if surface.strip() and
+                                                           unicodedata.category(surface[0])[0] in "LN"
+                                                           else surface)))
+                return out
+        import lookup                                            # noqa: E402
+        if not lookup.available(L.code):
+            return []
+        res = lookup.look_up(L.code, text) or {}
+        at = 0
+        for w in res.get("words") or ():
+            word = w.get("word") or ""
+            i = text.find(word, at)
+            if not word or i < 0:
+                continue
+            at = i + len(word)
+            hits = w.get("hits") or ()
+            h = hits[0] if hits else {}
+            if L.reading_label:
+                same = hits and fold(h.get("headword"), code) == fold(word, code)
+                out.append((i, at, (h.get("reading") if same else "") or word, ""))
+            else:
+                sound = h.get("translit") or ""
+                # a "sound" in the language's own script is the source's spelling, not a transliteration
+                # (Wiktionary leaves که as it is): that word is unknown to the line
+                if any(L.has_script(ch) for ch in sound):
+                    sound = ""
+                out.append((i, at, "", sound))
+    except Exception:                                            # a reading is a help, never a fault
+        return []
+    return out
+
+
+def sentence_reading(code, text, blank=None):
+    """{"reading", "translit"} of a target sentence, each one line or "": the words'
+    readings (kana) and transliterations, the punctuation of the sentence kept between
+    them.  `blank` = (at, len): the words that overlap the blank are one gap instead,
+    so a cloze's line never says the answer.  A transliteration that knows fewer than
+    two words in three is no help and is not given."""
+    toks = sentence_tokens(code, text) or []
+    if not toks:
+        return {"reading": "", "translit": ""}
+    lo, hi = (blank[0], blank[0] + blank[1]) if blank else (-1, -1)
+    reading, translit, known, words_n, gap = [], [], 0, 0, False
+
+    def between(lo_at, hi_at):
+        """What lies between two words the reader gave: punctuation as written, and a word nobody
+        read (a dictionary that skipped it) as itself in the reading and a "…" in the line."""
+        nonlocal words_n, known, gap
+        for m in re.finditer(r"\S+", text[lo_at:hi_at]):
+            piece = m.group(0)
+            if blank and lo_at + m.start() < hi and lo_at + m.end() > lo:
+                if not gap:
+                    reading.append(BLANK_READING)
+                    translit.append(BLANK_TRANSLIT)
+                gap = True
+                continue
+            gap = False
+            if any(unicodedata.category(ch)[0] in "LN" for ch in piece):
+                words_n += 1
+                # the dictionary answers a word once: the same word again says the same
+                core = piece.rstrip("".join(ch for ch in piece if unicodedata.category(ch)[0] not in "LNM"))
+                rd, tr = said_as.get(core, ("", ""))
+                tail = piece[len(core):]
+                reading.append((rd or core) + tail)
+                if tr:
+                    known += 1
+                translit.append((tr or "…") + tail.translate(_LATIN_PUNCT))
+            else:
+                reading.append(piece)
+                translit.append(piece.translate(_LATIN_PUNCT))
+
+    said_as = {}
+    for start, end, rd, tr in toks:
+        said_as.setdefault(text[start:end].rstrip(".,;:!?،؛؟。、"), (rd, tr))
+    prev = 0
+    for start, end, rd, tr in toks:
+        between(prev, start)
+        prev = end
+        if blank and start < hi and end > lo:
+            if not gap:
+                reading.append(BLANK_READING)
+                translit.append(BLANK_TRANSLIT)
+            gap = True
+            continue
+        gap = False
+        core = text[start:end]
+        if core and all(not (unicodedata.category(c)[0] in "LNM") for c in core):
+            reading.append(core)
+            translit.append(core.translate(_LATIN_PUNCT))
+            continue
+        words_n += 1
+        # a dictionary's word may carry the sentence's stop (است.): the stop is written after its sound
+        trail = ""
+        while core and unicodedata.category(core[-1])[0] not in "LNM":
+            trail, core = core[-1] + trail, core[:-1]
+        reading.append(_clean(rd) + (trail if not rd.endswith(trail) else ""))
+        if tr:
+            known += 1
+            translit.append(_clean(tr) + trail.translate(_LATIN_PUNCT))
+        else:
+            translit.append("…" + trail.translate(_LATIN_PUNCT))
+    between(prev, len(text))
+
+    def join(parts):
+        line = " ".join(p for p in parts if p)
+        # punctuation sits on the word before it, as written
+        return re.sub(r"\s+([.,;:!?。、！？，：；)»\"])", r"\1", line).strip()
+    r = join(reading) if any(x for x in reading if x not in (BLANK_READING,)) else ""
+    t = join(translit) if words_n and known * 3 >= words_n * 2 else ""
+    return {"reading": _clean(r) if any(rd for _s, _e, rd, _t in toks) else "", "translit": _clean(t)}
+
+
 # ---------------------------------------------------------------- make
 
 def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
@@ -543,7 +798,13 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
     direction = direction or cfg.get("direction") or "production"
     st = stage(sched)
     typed = cfg.get("typed", True)
+    # KEPT ON FORM 1 (the word's own choice, wordstore.keep_on_form1): where typing the target
+    # script is a barrier, the word is asked from the bank in production, whatever its stage;
+    # its cards turn into flip cards (nothing typed).  Comprehension types nothing in the
+    # target script and is unchanged.
+    form1 = isinstance(sched.get("form1"), dict) and bool(sched["form1"].get("on"))
     word = _word(pack, u["word"]) if pack is not None else None
+    door_gloss = (word or {}).get("gloss") or ""
     if word is None:
         if not added:
             return None
@@ -553,6 +814,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
     G = languages.get_or_default(gloss)
     L = languages.get_or_default(code)
     trans = _trans(pack, word["key"]) if pack is not None else []
+    own = own_meaning(added, trans, door_gloss, gloss)
     want_trans = u["trans"] or (fold(added["meaning"], gloss) if added and added.get("meaning") else "")
     meanings = [t["shown"] for t in trans if not u["trans"] or t["trans"] == u["trans"]]
     if added and added.get("meaning"):
@@ -623,7 +885,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
                 s = _pick_sentence(sorted_, sched.get("history"), set(known or ()), rng)
             else:
                 form = 1
-    elif st == "new":
+    elif st == "new" or form1:
         form = 1
     elif st == "learning":
         form = 2 if typed else 1
@@ -632,8 +894,8 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
         if typed and cfg.get("full_sentence", True) and s["whole"] and s["source"] != PIVOT \
                 and s["dst"]:
             choices.append(4)
-        if cfg.get("build_sentence") and L.spaced and s["source"] != PIVOT and s["dst"] \
-                and len(s["src"].split()) <= BUILD_MAX_WORDS:
+        if cfg.get("build_sentence") and s["source"] != PIVOT and s["dst"] \
+                and 2 <= len(build_pieces(pack, code, s["src"])) <= BUILD_MAX_WORDS:
             choices.append(3)
         form = rng.choice(choices)
     if form == 5 and not meanings and _meaning_here(s, trans, added, fb) is None:
@@ -648,7 +910,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
           "sentence": s["ref"] if s else None, "trans": (s["trans"] if s else want_trans) or "",
           "unit": u["key"], "judge_lang": code, "near": [], "accept": [],
           "word": {"key": word["key"], "head": word["head"], "level": word["level"], "rank": word["rank"]},
-          "origin": origin_of(s, added) if s else origin_of(None, added)}
+          "origin": origin_of(s, added, own)}
     picture_used = None
     kind = L.name
     footref = "[^o]"
@@ -667,6 +929,15 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
         # a gloss in a right-to-left language is one {rtl} run, where bold is not read: its hit
         # is given by the Hint instead (the page offers it when the line has no bold)
         glossline = _gl(_bold_hit(s["dst"], hit, gloss) if hit and not G.rtl else s["dst"], G) if s["dst"] else ""
+        # THE TARGET SENTENCE'S READING OR TRANSLITERATION (the specification's modifiers: "where the
+        # language has one"; the setting: "as the cards already do"): a line under the sentence, drawn as
+        # a card's `reading` and `transliteration` fields are -- the transliteration hidden by the page's
+        # Hide transliterations.  A cloze's line has a gap where the word is; build the sentence and the
+        # whole sentence have none (it would give the order, or the answer, away).
+        said = {"reading": "", "translit": ""}
+        if form in (1, 2, 5) and cfg.get("reading", "cards") != "off" and L.script != "latin":
+            said = sentence_reading(code, src, (s["at"], s["len"]) if form in (1, 2) else None)
+        read_fields = [("reading", said["reading"]), ("transliteration", said["translit"])]
         if form in (1, 2):
             text = "[%s[[w]]%s]{tl}" % (_part(before).lstrip(), _part(after).rstrip())
             what = "Complete the sentence."
@@ -683,6 +954,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
                 rows = ["- [w] %s" % _tl(answer)]
                 ex["hint"]["first"] = fold(answer, code)[:1] if hinted else ""
             fields.append(("text", text))
+            fields += read_fields
             ex["markdown"] = _block("fill-blanks", fields, rows)
             ex["answer"] = answer
             ex["accept"] = [fold(answer, code)]
@@ -692,16 +964,24 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
             ex["hint"]["picture"] = show_pic
             picture_used = show_pic
         elif form == 3:
-            toks = _clean(src).split()
+            toks = build_pieces(pack, code, src)
             rows = ["- [%d] %s" % (i + 1, _tl(t)) for i, t in enumerate(toks)]
             ex["markdown"] = _block("construct-sentence", [
                 ("prompt", "Build the sentence. [%s]{no-bold}%s" % (glossline, footref))], rows)
             ex["answer"] = _clean(src)
             ex["accept"] = [fold_text(src, code)]
         elif form == 4:
+            # "Compared with every known human translation" (the specification's table): the other
+            # sentences of the corpus linked to the same gloss sentence, which the pack keeps in
+            # `alt`, and this word's other sentences with that gloss sentence
             same = [x["src"] for x in cands if fold_text(x["dst"], gloss) == fold_text(s["dst"], gloss)
                     and x["whole"] and x["source"] != PIVOT]
-            alts = [src] + [x for x in same if x != src]
+            alts, seen = [], set()
+            for a in [src] + same + _alternatives(pack, s["dst"]):
+                f = fold_text(a, code)
+                if f and f not in seen:
+                    seen.add(f)
+                    alts.append(a)
             ex["markdown"] = _block("translate-sentence", [
                 ("prompt", "Translate into %s.%s" % (kind, footref)), ("text", glossline)],
                 ["- [x] %s" % _tl(a) for a in alts])
@@ -724,7 +1004,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
             rows = ["- [%s] %s" % ("x" if ok else " ", _gl(v, G)) for v, ok in opts]
             fields = [("prompt", "What does the word in colour mean here? %s%s"
                        % (marked, footref)),
-                      ("image", PICTURE % show_pic if show_pic else "")]
+                      ("image", PICTURE % show_pic if show_pic else "")] + read_fields
             if cfg.get("reading") == "always" and (reading.get("translit") or reading.get("reading")):
                 fields.append(("explanation-correct", "%s: %s" % (
                     _clean(word["head"]), _clean(" · ".join(x for x in (reading.get("reading"),
@@ -737,7 +1017,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
             picture_used = show_pic
     elif form in (6, 7):
         head = word["head"]
-        flip = not typed or cfg.get("cards") == "flip"
+        flip = not typed or cfg.get("cards") == "flip" or (form1 and direction == "production")
         production = direction == "production"
         picture_used = pic if form == 7 else None
         if form == 7:
@@ -816,6 +1096,11 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
             ex["answer"] = head
             ex["accept"] = [fold(head, code)]
         picture_used = pic
+    if own and s is not None and ex["origin"].get("source") != "added" \
+            and _clean(added["meaning"]) in ex["markdown"]:
+        # a door's sentence, and the meaning the learner typed shown with it (a meaning choice,
+        # say): the sentence is the door's, the meaning theirs, and the sheet says which is which
+        ex["origin"]["says"] += " The meaning \u201c%s\u201d is the one you typed." % _clean(added["meaning"])
     # every picture the exercise shows is credited (a picture choice shows four)
     shown = sorted({int(x) for x in re.findall(r"images/arasaac-([0-9]+)\.png", ex["markdown"])})
     ex["footnotes"] = _note(ex["origin"], shown)
