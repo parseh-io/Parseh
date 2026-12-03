@@ -1,0 +1,199 @@
+# Words: the design as built (a0.8.0)
+
+*The owner's specification is `TODOs/words_prompt_a0_8_0.md` (2 December 2026). This page is the
+developer's contract that the modules below are built against: what each file holds, what each function
+takes and gives, and the numbers that were measured before anything was written. Where it and the
+specification disagree, the specification wins and this page is corrected.*
+
+## What was measured first (step 1 of the order)
+
+Counted on 3 December 2026 over the owner's built corpora (Tatoeba, as `lib/getcorpus.py` builds them).
+A sentence is *usable* for a word when it has 6 to 15 words and no word of it is in a rarer band than
+that word (the level of a sentence is the level of its rarest word). Bands are ranks by `df`, most
+common first: 1–500, 501–1500, 1501–3000, 3001–6000, 6001–12000, 12001 and above.
+
+| Pair | Pairs | Band 1 | Band 2 | Band 3 | Band 4 | Band 5 | Band 6 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Italian–English | 721,766 | 499 | 999 | 1,491 | 2,911 | 4,839 | 6,061 |
+| Japanese–English | 280,448 | 461 | 974 | 1,476 | 2,908 | 5,450 | 8,932 |
+| Persian–English | 8,464 | 159 | 156 | 71 | 0 | 0 | — |
+
+(words of the band with at least three usable sentences)
+
+Taking "the word is the rarest" by exact rank instead of by band leaves band 1 almost empty (Persian 11
+words, Italian 426), because a common word is almost never the rarest word of its sentence; the rule is
+therefore by band. Persian with 4-word sentences allowed doubles its counts (237, 338, 171), so a word with
+fewer than three 6–15-word sentences may take 4- and 5-word ones, scored lower.
+
+Decided from it:
+
+- `BAND_EDGES = (500, 1500, 3000, 6000, 12000)`; everything rarer than 12000 is level 6.
+- A band *exists* (is shown as a level) when at least `BAND_MIN_WORDS = 50` of its words have three
+  usable sentences. Italian and Japanese have six levels, Persian three — as the specification guessed.
+- Pivoting is built only for a pair with fewer than `PIVOT_BELOW = 50000` direct pairs: Persian needs it,
+  Italian does not.
+
+Also verified on 3 December 2026: Tatoeba's `<iso>_sentences_detailed.tsv.bz2` carries `id, lang, text,
+username, added, modified` (username may be `\N`); ARASAAC's `/v1/pictograms/<locale>/<id>` and
+`/all/<locale>` carry `categories` and `tags`; wiktextract's senses carry `topics` and `examples`
+(`{"text", "english" | "translation", "ref"?}`), e.g. Italian *cane*: "Oggi fa un freddo cane!" → "Today is
+freezing cold!".
+
+## Files
+
+| File | What |
+| --- | --- |
+| `lib/corpus.py`, `lib/getcorpus.py` | corpus format 2: Tatoeba numbers and authors; the `pivot` table |
+| `lib/getdict.py`, `lib/lookup.py` | the `example` and `topic` tables; small readers for them |
+| `lib/getarasaac.py`, `lib/arasaacsearch.py` | categories kept (`c`); pictures fetched for a list of ids |
+| `lib/getsyn.py` | `mt/lexnames.en.json`, WordNet's coarse classes |
+| `lib/wordpack.py` | the practice pack `corpus/<key>-<gloss>.words.db`: schema and builder |
+| `lib/wordsense.py` | translations of a word from the corpus (and the dictionary); sentences to senses |
+| `lib/wordgen.py` | a unit and its state in, an `:::exercise` block and its origin out; typed-answer judging |
+| `lib/wordstore.py` | `words/<key>-<gloss>/`: schedules, settings, placement, blocked list, the queue, adding |
+| `lib/wordspage.py`, `lib/words.js`, `lib/words.css` | the door's pages and their client |
+| `markdown/exlex/mdparser.py`, `markdown/app/htmlgen.py`, `markdown/app/static/app.js` | typed blank, `translate-sentence` |
+
+## The corpus, format 2 (`lib/corpus.py` `DB_FORMAT = 2`)
+
+`pair` gains `src_no INTEGER, dst_no INTEGER, src_by TEXT, dst_by TEXT` (Tatoeba's sentence numbers and
+authors; `''` for an author Tatoeba does not name, `NULL` numbers in a format-1 file). Built from
+`<iso>_sentences_detailed.tsv.bz2`. A reader asks for the columns first (`corpus.has_numbers(code, gloss)`)
+so a format-1 corpus keeps working everywhere, Words included (its references are then text hashes).
+
+Pivoted pairs live in their own tables, never in `pair`, so the reading help never shows one:
+
+```
+pivot(id INTEGER PRIMARY KEY, src TEXT, dst TEXT, src_no INTEGER, dst_no INTEGER,
+      src_by TEXT, dst_by TEXT, via TEXT /* ISO 639-3 of the middle */, mid TEXT, mid_no INTEGER,
+      routes INTEGER /* how many different middle languages gave this same dst for this src */)
+ptok(word TEXT, pivot_id INTEGER)      -- folded like tok; index ptok_ix
+```
+
+Built only when the direct pairs are fewer than `PIVOT_BELOW`, through at most two of
+`("eng", "fra", "deu", "spa", "por", "rus", "ita", "jpn")` that are neither side of the pair, only for
+source sentences with no direct translation in the gloss language. `plan()` says the extra size.
+
+## The dictionary (`lib/getdict.py`, additive: no format raise)
+
+```
+example(entry_id INTEGER, sense INTEGER /* 0-based line of entry.sense */, text TEXT, trans TEXT, ref TEXT)
+topic(entry_id INTEGER, sense INTEGER, topic TEXT)
+```
+
+Examples are kept only with a translation, at most 3 a sense, at most 220 characters. A dictionary built
+before a0.8.0 has neither table; `lookup.examples(code, entry_id)` and `lookup.topics(code, entry_id)` then
+answer `[]`, and the Words page says that rebuilding the dictionary adds them.
+
+## ARASAAC (`lib/getarasaac.py`)
+
+`pictograms.json` facts gain `"c": [category, …]` (the API's `categories`). An install fetched before has
+none until its lists are fetched again (no pictures re-downloaded). `getarasaac.get_pictures(ids, …)`
+fetches the pictures of a list of pictograms only: what a device does for the pictograms of its pack.
+
+## WordNet classes (`lib/getsyn.py`)
+
+`mt/lexnames.en.json`: `{"source", "licence", "built", "classes": {lemma: [lexname, …]}}`, lemma lowercase
+with spaces, the class of the lemma's first sense in each part of speech (`noun.food`, `verb.motion`).
+Built from the same WordNet download as the synonyms.
+
+## The practice pack (`lib/wordpack.py`)
+
+`corpus/<key>-<gloss>.words.db`, derived, never synced, rebuilt at will. `wordpack.SCHEMA` and
+`wordpack.create(path)` are the contract; everything the door needs at study time is in it, so a device
+can hold the pack without the corpus.
+
+```
+meta(key TEXT PRIMARY KEY, value TEXT)
+   -- format, lang, gloss, built, corpus_built, dict_built, bands (JSON: [{level, words, ready}]),
+   -- has (JSON: which sources and helps the pack had: numbers, pivots, examples, topics, chunks, pictograms, senses_by)
+word(key TEXT PRIMARY KEY,   -- the unit key of the whole word: the folded headword
+     head TEXT,              -- the headword as written
+     pos TEXT, rank INTEGER, level INTEGER, multi INTEGER /* 1: several words, give up */,
+     gloss TEXT,             -- the dictionary's first plain gloss, '' when none
+     nsent INTEGER)          -- usable sentences, all sources
+form(form TEXT, key TEXT)    -- folded surface forms -> word key; index form_ix
+trans(key TEXT, trans TEXT /* folded gloss-language word */, shown TEXT, n INTEGER,
+      dict_sense INTEGER /* line of entry.sense, -1 */, split INTEGER /* 1: own unit */)
+syn(key TEXT, other TEXT)    -- target words that share a translation: never a distractor, "another word"
+topic(key TEXT, topic TEXT, source TEXT /* wiktionary|arasaac|wordnet|book:<slug>|video:<id> */)
+sent(id INTEGER PRIMARY KEY, key TEXT, trans TEXT /* '' = unsorted */, source INTEGER /* rank 1..5 */,
+     src TEXT, dst TEXT, form TEXT /* the word as the sentence has it: the answer */,
+     at INTEGER, len INTEGER /* where it is in src, in characters */, hit TEXT /* the gloss word matched in dst */,
+     level INTEGER, words INTEGER, whole INTEGER /* 1: a whole sentence (form 4 may use it) */,
+     ref TEXT /* the stable reference: tatoeba:<src_no>-<dst_no> | pivot:<src_no>-<mid_no>-<dst_no> |
+                 wiktionary:<headword>:<sense>:<n> | chunk:<book or video>:<chunk> | text:<sha1 of src+tab+dst, 12 hex> */,
+     origin TEXT /* JSON: what the origin sheet says, see wordgen */,
+     others TEXT /* JSON: the folded word keys of the sentence's other words */)
+pict(key TEXT, pid INTEGER, names INTEGER /* how many pictograms the word names */, flags INTEGER)
+```
+
+Rules of the build: sentences 6–15 words (4–5 kept, scored lower, only when a word has fewer than three),
+the word in the sentence's own band, no near-duplicates (same folded words), at most five kept per
+translation and five unsorted; names filtered (a cased script: written capitalised mid-sentence in 80%
+of its occurrences; or only a proper noun in the dictionary); with a dictionary installed, a word must be
+known to it. Forms are grouped under their headword with the dictionary's form table; with none, each
+folded form is its own word. The rank comes from `df` unless `corpus/<key>.freq.txt` (one word a line,
+most common first) exists.
+
+`wordpack.build(code, gloss, say=print, progress=None, cancel=None) -> path`, `available(code, gloss)`,
+`path_for(code, gloss)`, `about(code, gloss) -> dict`, `open(code, gloss) -> sqlite3.Connection | None`.
+
+## Units and keys
+
+The unit of a word is its folded headword: `cane`. After a split by translation it is the headword, a bar
+and the folded translation: `cane|dog`. A key never holds a pair id, a cluster number or a sentence id.
+A schedule file is named by `wordstore.file_of(key)`: the key, UTF-8, percent-encoded with nothing safe but
+letters and digits of ASCII, `.json` added.
+
+Splitting (`wordstore`): a word is one unit until the pack marks two of its translations `split` (three
+sentences or more each) — then each such translation is a unit and inherits the whole word's schedule at the
+moment of the split; the rest stay with the word. Or on evidence: when a word's last three answers on one
+translation's sentences all failed while the other translation's passed, that translation becomes a unit
+(`"split": "evidence"` in its file). A split the pack no longer supports is merged back: the whole word takes
+the state with the newest answer.
+
+## Generating (`lib/wordgen.py`)
+
+`wordgen.make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()) -> dict`:
+
+```
+{"markdown": ":::exercise …\n:::", "form": 1..8, "direction": "production"|"comprehension",
+ "answer": "the form as written", "accept": [folded answers], "near": [folded synonyms],
+ "graded": "auto"|"self", "hint": {"first": "c", "gloss_hit": "dog", "picture": pid|None},
+ "sentence": ref|None, "trans": folded translation|"",
+ "origin": {"source": "tatoeba"|"wiktionary"|"chunk"|"pivot"|"dictionary"|"pictogram"|"added",
+            "says": "plain words", "licence": "CC BY 2.0 FR", "tatoeba": [{"no", "by", "lang"}],
+            "via": "fra", "mid": "…", "book": "…", "place": "…", "entry": "…", "added": "2026-12-03"}}
+```
+
+`wordgen.judge(code, accept, near, typed) -> "right"|"typo"|"near"|"wrong"`: folded as the dictionary folds
+(`lookup._fold(lookup._bare(…))`), typo = one edit away and counted as wrong.
+
+## The store (`lib/wordstore.py`)
+
+```
+words/<key>-<gloss>/
+    pair.json            {"settings": {sparse}, "placement": {"rank": N, "at": iso}}
+    blocked.json         {"refs": {ref: {"at": iso, "src": "…"}}}
+    schedule/<file>.json {"key", "head", "trans", "level", "rank", "introduced": iso,
+                          "added": {"at", "meaning", "sentence"}?, "split": "pack"|"evidence"?,
+                          "state": {srs state}, "history": [{"at", "rating", "result", "before",
+                          "form", "ref", "trans", "typed"?, "override"?}]}
+```
+
+Settings keys (sparse over these defaults): `direction` ("production"), `new_per_day` 20,
+`reviews_per_day` 200, `build_sentence` false, `full_sentence` true, `typed` true, `pictures` true,
+`lowest_source` 5, `reading` "cards", `cards` "typed" | "flip".
+
+Ratings from outcomes: right → good, right after the hint → hard, wrong or typo → again, near → none (try
+again), right at first sight on a new word → easy, self-rated forms → the learner's rating; an override
+is recorded with the answer.
+
+`wordstore` writes every answer at once (a device's engine may be stopped any moment).
+
+## Sync
+
+`words/<pair>/schedule/<file>.json` is a `progress` unit (`wordprog:`), newest answer wins, never asked;
+`pair.json` a `choice` unit (asked); `blocked.json` combined by union (`wordblock:`), never asked. The pack
+is never carried.
