@@ -89,8 +89,16 @@ MULTI_SAMPLE = 300
 MULTI_BUDGET = 400000
 # Pictograms kept per word (`names` still counts them all).
 PICT_KEEP = 6
-# ARASAAC's keyword types (1 a name, 2 a common noun, 3 a verb, 4 a describing word) by a word's part of speech
-_PICT_TYPES = {"noun": {1, 2}, "name": {1, 2}, "verb": {3}, "adj": {4}, "adv": {4}}
+# ARASAAC's keyword types (1 a name, 2 a common noun, 3 a verb, 4 a describing word, 5 social
+# contents, 6 the rest: because, with, against) by a word's part of speech.  A noun takes 4 and 6
+# too (ARASAAC files widow and fourth under 4, April under 6), an adjective 2 (alberghiero "hotel",
+# orfano "orphan": a dictionary glosses many by the noun); a grammar word only 5 and 6, AAC's own
+# pictures of them: از قبیل is "like" (such as), and ARASAAC's verb "like" is fondness.  Measured on
+# Italian (no list of its own): of 30 words the filter took a pictogram from, half had a wrong one
+# (stancarsi "to tire": a tyre; traccia "trace": to draw; programmare: a news programme)
+_PICT_TYPES = {"noun": {1, 2, 4, 6}, "name": {1, 2}, "verb": {3}, "adj": {2, 4}, "adv": {4, 5, 6},
+               "det": {4, 5, 6}, "pron": {4, 5, 6}, "prep": {5, 6}, "postp": {5, 6}, "conj": {5, 6},
+               "particle": {5, 6}, "intj": {5, 6}, "contraction": {5, 6}}
 TATOEBA_LICENCE = "CC BY 2.0 FR"
 # EVERY KNOWN HUMAN TRANSLATION of a whole sentence, for the full sentence (form 4): what the corpus links to
 # the same gloss sentence.  Capped only for sanity: Tatoeba's most translated short lines ("Thank you.") have
@@ -1812,11 +1820,9 @@ class _Builder:
         # AN ENGLISH WORD NAMES MORE THAN THE TARGET WORD MEANT: the noun air is no picture of
         # "to aerate", nor a mark (a grade) one of "to draw".  ARASAAC types each keyword (2 a noun,
         # 3 a verb, 4 a describing word), so a word whose part of speech the dictionary gives keeps
-        # the pictograms of that type only, and none where there is none
+        # the pictograms of the types that fit it (_PICT_TYPES) only, and none where there is none
         pos = (w.pos or "").lower()
-        if pos in _GRAMMAR_POS or pos in ("conj", "intj", "prefix", "suffix", "character", "det", "article"):
-            # a grammar word's English gloss names another thing: از قبیل is "like" (such as),
-            # and ARASAAC's "like" is fondness
+        if pos in ("prefix", "suffix", "character", "symbol"):
             return []
         want = _PICT_TYPES.get(pos)
         got = {pid for pid, ts in found.items() if not want or None in ts or ts & want}

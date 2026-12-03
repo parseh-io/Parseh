@@ -261,14 +261,18 @@ As built (lane C, 3 December 2026), in more detail:
   through the head of the word's English gloss (the dictionary's first meaning when the gloss language
   is not English; the commonest translation the sentences name when the word has no dictionary gloss
   and the gloss is English). Through English only the pictograms whose ARASAAC type fits the word's
-  part of speech (noun: 1–2, verb: 3, adjective and adverb: 4; a keyword with no type passes), and
-  none for a grammar word (preposition, conjunction, particle …: از قبیل "like" is no fondness).
+  part of speech (`_PICT_TYPES`: a noun 1, 2, 4, 6; a verb 3; an adjective 2, 4; an adverb 4–6; a grammar
+  word only 5–6, AAC's own pictures of because, with, against: از قبیل "like" is no fondness); a keyword
+  with no type passes, an affix or a character gets none. This filter applies to a language with no list
+  too: Italian (it-en, English list only) went L1 73.9 → 70.8 %, L2 58.5 → 55.1 %; of 30 words it took a
+  pictogram from, about half had a wrong one (stancarsi "to tire": a tyre; traccia: to draw).
   An English word has its own list only. Up to six kept, `names` counts them all, `flags` as ARASAAC's.
   `meta.has.pictograms_through_en`: words the own list missed and the English one named (the pair's
   page says it). Measured fa-en (own fa list + en list), share of a level's words with a pictogram,
-  before → after: L1 72.2 → 80.2 %, L2 53.5 → 64.3 %, L3 41.6 → 53.8 %, L4 35.1 → 50.5 % (469 words);
-  of 40 new matches read, about 35 right, the rest a homonym's other sense (اراده "will": testament,
-  قطب "pole": a stick) or the dictionary's own odd first gloss.
+  before → after: L1 72.2 → 81.2 %, L2 53.5 → 65.3 %, L3 41.6 → 55.1 %, L4 35.1 → 51.6 % (514 words);
+  of 2 × 40 new matches read, about 35 right each time, the rest a homonym's other sense (اراده "will":
+  testament, قطب "pole": a stick, واقعه "incident": a sign) or the dictionary's own odd first gloss (حاضر
+  "now", داد "justice").
 - `meta.has`: `numbers`, `pivots`, `dictionary`, `examples`, `topics`, `multi` (how many), `chunks` (how
   many), `pictograms` (the list's language or false), `categories`, `lexnames`, `synonyms`,
   `frequency_list`, `senses_by` (`corpus` | `dictionary+corpus`); and what the words really got (the

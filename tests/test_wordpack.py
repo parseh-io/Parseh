@@ -769,6 +769,22 @@ class Helps(Tree):
         self.assertEqual([p for (p,) in c.execute("SELECT pid FROM pict WHERE key='piano'")], [])
         self.assertEqual([p for (p,) in c.execute("SELECT pid FROM pict WHERE key='cane'")], [10])
 
+    def test_a_grammar_word_takes_only_aacs_own_pictures_of_grammar(self):
+        # ARASAAC pictures because, with, against (type 6) for AAC; a conjunction glossed "like"
+        # ("such as") is no picture of the verb like (type 3)
+        self.corpus("it", "en", CANE + FILLER_IT + [
+            ("Resto a casa perché piove molto forte.", "I stay home because it is raining hard."),
+            ("Mangio perché ho molta fame stasera.", "I eat because I am very hungry tonight."),
+            ("Animali come il cane sono fedeli.", "Animals like the dog are loyal."),
+            ("Frutti come la mela sono sani.", "Fruits like the apple are healthy.")])
+        self.dictionary("it", ITALIAN_DICT + [(50, "perché", "conj", "because", []),
+                                              (51, "come", "conj", "like, such as", [])])
+        self.arasaac("en", {"60": [{"k": "because", "t": 6}], "61": [{"k": "like", "t": 3}]},
+                     {"60": {"f": 0}, "61": {"f": 0}})
+        c = self.build()
+        got = {k: [p for (p,) in c.execute("SELECT pid FROM pict WHERE key = ?", (k,))] for k in ("perché", "come")}
+        self.assertEqual(got, {"perché": [60], "come": []})
+
     def test_wordnet_topics_of_english_words_come_from_their_own_lemma(self):
         # a0.8.0 review, point 9: an English word learnt glossed in Italian was looked up by its
         # definition's last word ("to make a loud noise like a dog": dog, noun.animal)
