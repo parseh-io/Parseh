@@ -401,8 +401,25 @@ As built (lane D):
 
 - `cfg` is `wordstore.settings(code, gloss)`: the settings plus `lang` and `gloss`. `unit` is a key or
   `{"key", "exclude": [translations split off into units of their own]}` (the whole word then leaves their
-  sentences). `avoid` is the blocked list: never used. Recent sentences are avoided softly, from
-  `sched["history"][*]["ref"]`. `known` (word keys) prefers sentences whose other words are known.
+  sentences). `avoid` is the blocked list: never used. **The sentence comes from the most trusted source
+  the unit has** (`_pick_sentence`: the rank first); among that rank's sentences, recent ones are avoided
+  softly, from `sched["history"][*]["ref"]`, then ones ever shown, and `known` (word keys) prefers sentences
+  whose other words are known. A word with one Tatoeba pair is asked from it each time.
+- `lowest_source` below 5 holds back the word alone (rank 5): forms 6, 7 and 8 are never made, and a word
+  with no sentence of an allowed rank gives `None`; `wordstore._new_candidates` leaves such words out of the
+  new words (`_Pack.with_source`). A word added by hand with a meaning the learner typed keeps its gloss card
+  (form 6): that meaning is the learner's, not the dictionary's.
+- `pictures` false takes the pictogram off forms 1, 2 and 5 (the hint) only: forms 7 and 8 stay.
+- The matched gloss word (`sent.hit`) is highlighted on form 1 and on form 2 while hinted: bold in a
+  left-to-right gloss, and in a right-to-left gloss (one `{rtl}` run, where bold is not read) the line becomes
+  one segmented colour run, `[[before[hit]{crimson}after]]` (`_glossline`). The page's Hint offers the
+  gloss word only when the line shows neither.
+- Distractors (`_distractors`): similar rarity (a window of 200 ranks, widened when short), the same topic,
+  the same part of speech where known. A mature word's (form 5, and form 1 with typed answers off) are
+  harder: the same part of speech first, then the words that look most like it (`difflib` ratio of the
+  folded headwords, in tenths) with the same topic worth 3 tenths. Measured on the real it/fa/ja packs, 400
+  mature words each: look-alike ratio of the distractors 0.30 → 0.60 (it), 0.26 → 0.56 (fa), 0.04 → 0.27
+  (ja); same part of speech 95–97% → 98%.
 - The result also has `"footnotes"` (the definition lines `[^o]: …` and, with a pictogram, `[^p]: …` in
   ARASAAC's words — what a deck item keeps beside its markdown, so **Keep this one** is
   `decks.add_item(markdown, footnotes, origin)`), `"unit"`, `"judge_lang"` (the language `accept` and `near`
@@ -428,7 +445,8 @@ As built (lane D):
   gloss for a word-alone card), no distractor any translation, meaning or gloss of the same word; 6 typed: `fill-blanks` typed, `text: [[[w]]]{tl}` (production) or
   `text: [[w]]` with the meanings as rows (comprehension); flip: `flashcard` vocab (`direction: reverse` for
   production) with `reading`/`transliteration` from the dictionary; 7 typed: form 6's block with `image:`;
-  flip: a Jolly card, the pictogram on the front; 8 `single-choice`, four pictures as `![…](images/…)` rows,
+  flip: `flashcard` vocab with `front-image:` the pictogram, `front:` the question, `back:` the word and
+  `notes:` its reading or transliteration; 8 `single-choice`, four pictures as `![…](images/…)` rows,
   or one `image:` and four words.
 - `sent.origin` (written by the builder) is read for `tatoeba` (`[{"no", "by", "lang"}]`), `via`, `mid`,
   `book`, `place` and `entry`; wordgen adds `source`, `says` and `licence` from the sentence's rank. A
