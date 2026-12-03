@@ -1,0 +1,154 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The translations of a word, from the sentences people translated
+(lib/wordsense.py).
+
+    python3 -m unittest tests.test_wordsense
+
+Pure: a GlossIndex is fed sentences made here, and no file is read.
+"""
+import os
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
+import wordsense as ws     # noqa: E402
+
+BACKGROUND_EN = (["The weather is nice today.", "My brother works in a big city.",
+                  "We eat pasta at lunch.", "The train leaves at eight.",
+                  "She reads a book every evening.", "They bought a new car.",
+                  "I like music very much.", "He is very tired tonight."] * 5)
+
+BANK_MONEY = ["I need to go to the bank today.", "The bank is closed on Sunday.",
+              "She works at a bank in town.", "He robbed a bank last year."]
+BANK_RIVER = ["We sat on the bank of the river.", "The river overflowed its banks.",
+              "Fish swim near the bank."]
+
+
+def index(lang, texts):
+    gx = ws.GlossIndex(lang)
+    for t in texts:
+        gx.add(t)
+    return gx
+
+
+class Folding(unittest.TestCase):
+    def test_english_forms_of_one_translation_are_one(self):
+        gx = ws.GlossIndex("en")
+        self.assertEqual(gx.fold("dogs"), gx.fold("dog"))
+        self.assertEqual(gx.fold("went"), "go")
+        self.assertEqual(gx.fold("Was"), "be")
+        self.assertEqual(gx.fold("isn't"), "be")
+        self.assertEqual([s for s, _k in gx.tokens("Tom's dog, isn't it?")], ["Tom's", "dog", "isn't", "it"])
+
+    def test_another_gloss_language_folds_without_a_stemmer(self):
+        gx = ws.GlossIndex("fr")
+        self.assertEqual(gx.fold("Chien,"), "chien")
+        self.assertEqual(gx.fold("chiens"), "chiens")      # merged later, by _prefix_merge
+
+
+class CorpusLed(unittest.TestCase):
+    def test_two_translations_and_every_sentence_to_the_one_it_holds(self):
+        # Italian `riva` and `banca` are both English bank; here the other way
+        # round: a word of the learnt language translated two ways
+        dsts = ["The dog sleeps on the sofa.", "Our dog barks at night.", "The dog is hungry.",
+                "A hound followed the hunter.", "The hound ran away.", "That hound is old.",
+                "It is raining."]
+        gx = index("en", BACKGROUND_EN + dsts)
+        trs = ws.find(dsts, gx)
+        self.assertEqual([t.trans for t in trs], ["dog", "hound"])
+        self.assertEqual([ws.assign(d, trs, gx) for d in dsts],
+                         [("dog", "dog")] * 3 + [("hound", "hound")] * 3 + [("", "")])
+        self.assertTrue(all(t.dict_sense == -1 for t in trs))
+
+    def test_a_collocate_is_not_a_sense(self):
+        dsts = ["The dog barked at the cat.", "Our dog barked all night.", "The dog barked loudly.",
+                "A dog barked outside.", "The dog sleeps.", "My dog eats meat."]
+        gx = index("en", BACKGROUND_EN + dsts)
+        self.assertEqual([t.trans for t in ws.find(dsts, gx)], ["dog"])
+
+    def test_a_name_is_never_a_translation(self):
+        # Tatoeba's translators send Tom to Australia in every other sentence
+        dsts = ["Tom lives in Australia.", "Tom is in Australia now.", "Mary loves Australia.",
+                "Australia is far.", "We went home.", "She went out.", "I went to school."]
+        gx = index("en", BACKGROUND_EN + dsts)
+        got = [t.trans for t in ws.find(dsts, gx)]
+        self.assertNotIn("australia", got)
+        self.assertIn("go", got)
+
+    def test_a_gloss_language_without_a_stemmer_merges_endings(self):
+        dsts = ["Le chien dort.", "Les chiens aboient la nuit.", "Mon chien mange.", "Ton chien court vite."]
+        gx = index("fr", ["Il fait beau aujourd'hui.", "Mon frère travaille en ville.",
+                          "Nous mangeons des pâtes.", "Le train part à huit heures."] * 10 + dsts)
+        trs = ws.find(dsts, gx)
+        self.assertEqual([t.trans for t in trs], ["chien"])
+        self.assertEqual(ws.assign("Les chiens aboient la nuit.", trs, gx), ("chien", "chiens"))
+
+    def test_the_sample_counts_but_only_the_sentences_are_assigned(self):
+        # the kept sentences are all alike; the wider sample shows the word
+        dsts = ["Tom went to Paris.", "I went to Paris.", "We went to Paris."]
+        sample = ["She goes to school.", "They go home.", "He went out.", "Go away!"]
+        gx = index("en", BACKGROUND_EN + dsts + sample + ["Paris is big."] * 3)
+        got = [t.trans for t in ws.find(dsts, gx, sample=sample)]
+        self.assertEqual(got[0], "go")
+        self.assertNotIn("pari", got)
+
+
+class DictionaryLed(unittest.TestCase):
+    def test_senses_named_by_the_dictionary_and_merged_on_one_translation(self):
+        senses = [(0, "bank (financial institution)"), (1, "bank, shore (of a river)"),
+                  (2, "bench")]
+        gx = index("en", BACKGROUND_EN + BANK_MONEY + BANK_RIVER)
+        trs = ws.find(BANK_MONEY + BANK_RIVER, gx, senses)
+        # two senses, one translation: one unit (recalling them is one task)
+        self.assertEqual([(t.trans, t.dict_sense) for t in trs], [("bank", 0)])
+        self.assertEqual(ws.assign("The river overflowed its banks.", trs, gx), ("bank", "banks"))
+
+    def test_synonyms_widen_a_sense_and_the_shown_spelling(self):
+        senses = [(0, "car, automobile"), (1, "carriage (of a train)")]
+        dsts = ["My automobile is red.", "The automobile broke down.", "He sold his car.",
+                "The last carriage was empty.", "Our carriage was full.", "The carriage is new."]
+        gx = index("en", BACKGROUND_EN + dsts)
+        trs = ws.find(dsts, gx, senses, synonyms={"car": ["auto"], "carriag": ["coach"]})
+        # a sense's translation is the word of it the translators use most
+        self.assertEqual([(t.trans, t.dict_sense) for t in trs], [("automobil", 0), ("carriag", 1)])
+        hits = [ws.assign(d, trs, gx) for d in dsts]
+        self.assertEqual(hits[0], ("automobil", "automobile"))
+        self.assertEqual(hits[2], ("automobil", "car"))
+        ws.shown_forms(hits, trs, gx)
+        self.assertEqual([t.shown for t in trs], ["automobile", "carriage"])
+        coach = ws.assign("The coach was late.", trs, gx)
+        self.assertEqual(coach, ("carriag", "coach"))
+
+    def test_be_is_shown_as_be(self):
+        senses = [(0, "to be"), (1, "to exist")]
+        dsts = ["I am tired.", "She is here.", "They were late.", "It isn't true."]
+        gx = index("en", BACKGROUND_EN + dsts)
+        trs = ws.find(dsts, gx, senses)
+        hits = [ws.assign(d, trs, gx) for d in dsts]
+        ws.shown_forms(hits, trs, gx)
+        self.assertEqual([(t.trans, t.shown) for t in trs], [("be", "be")])
+        self.assertEqual(hits[3], ("be", "isn't"))
+
+    def test_the_corpus_adds_a_sense_only_on_plain_evidence(self):
+        senses = [(0, "shore, bank")]
+        dsts = ["We walked along the shore.", "The shore was rocky.", "Let's go to the shore.",
+                "The lake is calm.", "A boat on the lake.", "Near the shore of the lake.",
+                "Swans on the lake.", "The lake froze.", "The lake is deep.", "The shore is far."]
+        gx = index("en", BACKGROUND_EN + dsts)
+        self.assertEqual([t.trans for t in ws.find(dsts[:5], gx, senses)], ["shor"])
+        got = [t.trans for t in ws.find(dsts, gx, senses)]
+        self.assertEqual(sorted(got), ["lak", "shor"])  # most of the sentences: a sense
+
+
+class Persian(unittest.TestCase):
+    def test_a_persian_gloss_with_zwnj(self):
+        dsts = ["کتاب‌ها روی میز هستند.", "این کتاب خوب است.", "کتابها را خواندم.", "یک کتاب خریدم."]
+        gx = index("fa", ["هوا امروز خوب است.", "برادرم در شهر کار می‌کند.", "ما ناهار ماکارونی می‌خوریم."] * 10 + dsts)
+        trs = ws.find(dsts, gx)
+        self.assertEqual(trs[0].trans, "کتاب")
+        self.assertEqual(ws.assign(dsts[0], trs, gx), ("کتاب", "کتاب‌ها"))
+
+
+if __name__ == "__main__":
+    unittest.main()
