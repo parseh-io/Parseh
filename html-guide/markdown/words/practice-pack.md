@@ -1,0 +1,102 @@
+---
+title: The sentences and the practice pack
+linkTitle: The practice pack
+weight: 1
+description: Getting Tatoeba's sentences for a pair, building the practice pack the door studies from, building it again, and what a pair glossed in a language other than English goes without.
+---
+
+The door needs two things for a pair, in this order: **the sentences**,
+fetched once, and **the practice pack**, made from them. Both are on the
+pair's page, at the top, and both are a button.
+
+## Getting the sentences
+
+A pair with no sentences says so on its page: *The door makes its
+exercises from sentences people translated (Tatoeba). There are none for
+Italian glossed in English on this computer yet.*
+
+1. Press **Get them…**. A sheet says what the download weighs, what will be
+   kept, and how much room the computer has left, before anything is
+   fetched.
+2. Press **Get**. The line under the button follows the download.
+
+You can leave the page: the download goes on. These are the same sentences
+the reading help offers under a chunk nobody glossed — one download serves
+both ([Sentences somebody translated](../lookup-and-languages/translated-sentences.md)).
+They are Tatoeba's, under **CC BY 2.0 FR**.
+
+A pair that has the sentences already — fetched for the reading help, say —
+skips this step.
+
+## Building the practice pack
+
+The sentences of a large pair weigh a lot, and the door needs little of
+them. So it makes a small file from them, the **practice pack**: for each
+word, its forms, its level, its topics, its translations, and the best few
+sentences that hold it, each with where it came from.
+
+Press **Build the practice pack**. A bar follows the build, and the
+**Working…** indicator shows it on every page. It takes seconds to a few
+minutes, once:
+
+| Pair | Sentence pairs | Build | Pack |
+|---|---|---|---|
+| Italian–English | about 720,000 | 18 s | 29 MB |
+| Japanese–English | about 280,000 | 14 s | 48 MB |
+| Persian–English | about 8,500 | 2 s | 4 MB |
+
+(measured on one computer; yours may be slower.)
+
+A build stopped by a restart starts again on its own. When it is done the
+card says **Ready**, the day it was made, and what it has — Tatoeba's
+sentence numbers and authors, Wiktionary's example sentences, senses split
+by translation, topics, pictograms, sentences through a third language,
+your own glossed chunks — so you can see what this pair offers.
+
+**The pack is built from what is installed**, and gains from each:
+
+- **a dictionary** of the language (the reading help's) groups the forms of
+  a word under one headword, gives its meaning, adds Wiktionary's example
+  sentences and lets the senses of a word be told apart;
+- **the English synonyms** (WordNet) keep a word that would also fit out of
+  the wrong answers, and give topics;
+- **the pictograms** of **Settings → Pictograms (ARASAAC)** give pictures.
+  Without them the card says *No pictograms are on this computer: the
+  exercises have no pictures*;
+- **your books and videos** of the pair give sentences of your own and a
+  topic each.
+
+Install one afterwards and press **Build it again** to use it. Your
+progress is untouched by a new build: it is kept by the word, not by the
+pack.
+
+## When the pack is out of date
+
+**Rebuild** a pair's sentences on the reading-help page — Tatoeba gains
+sentences every week — or fetch its dictionary again, and the pack no
+longer matches them. The card then says *The pack is out of date*, and why,
+with **Build it again**. Nothing is rebuilt behind your back: a large
+pack takes minutes, so it is yours to start. Until you do, the door goes on
+studying from the pack it has.
+
+## A pair glossed in a language other than English
+
+The dictionaries Parseh fetches are Wiktionary's English edition, and
+WordNet is English too. So a pair glossed in another language — Persian
+glossed in Italian, say — goes without what names its meanings in English,
+and its card says so:
+
+- no senses taken from the dictionary (the door still splits a word by the
+  translations its sentences use);
+- no Wiktionary example sentences;
+- no WordNet topics.
+
+Sentences, levels, pictograms and your own words work the same.
+
+## A small pair
+
+Tatoeba is large for some pairs and small for others: Italian–English has
+about 720,000 sentence pairs, Persian–English about 8,500. A small pair has
+fewer words with enough sentences, so it has fewer levels — Persian–English
+has three — and its upper levels are thin. A word with no sentence at all
+is still studied, as a card ([Studying](studying.md#which-exercise-a-word-gets)).

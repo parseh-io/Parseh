@@ -1,0 +1,27 @@
+---
+title: The settings of a pair
+linkTitle: Settings
+weight: 8
+description: Settings of this pair — the direction, the daily limits, typed answers, the whole sentence, building the sentence, pictograms as hints, a word with no sentence, the sentences the door may use, and the reading.
+---
+
+**Settings of this pair**, at the foot of the pair's page, opens to a short
+table. Each pair has its own; a change is saved at once. These are the
+door's own settings: its limits and counts are not the decks'.
+
+| Setting | What it does | At first |
+|---|---|---|
+| **Direction** | **From the meaning to the word** (you produce the word) or **From the word to the meaning** (you recognise it) | the word to the meaning for a pair you have never studied; then the meaning to the word |
+| **New words a day** | how many words you meet for the first time each day; words you add by hand do not count | 20 |
+| **Reviews a day** | how many words already met may come back each day | 200 |
+| **Typed answers** | off: the word is always picked from a bank, never typed | on |
+| **The whole sentence typed, for words you know well** | the exercise where you translate a whole sentence and rate yourself | on |
+| **Build the sentence from its words** | the shuffled words of a short sentence, put in order | off |
+| **Pictograms as hints, where they are installed** | a pictogram in the hint, which also tells the sense apart | on |
+| **A word with no sentence** | **Typed, and checked**, or **A flip card you rate yourself** | typed |
+| **The sentences the door may use** | how far down the [five sources](origin.md#the-five-sources-and-how-far-to-trust-each) the door may go: **Tatoeba’s direct translations only**, then adding Wiktionary’s examples, your own glossed chunks, translations through a third language, and **the word alone: everything** | everything |
+| **The reading or transliteration** | **As the cards show it**, **Also after a meaning is chosen**, or **Never** | as the cards show it |
+
+A pair's settings travel to your other devices. If you change the same
+pair's settings on two devices before they sync, sync asks which to keep
+([Words on another device](other-devices.md)).

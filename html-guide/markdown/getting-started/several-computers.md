@@ -101,14 +101,16 @@ Sync compares **units**, and a unit is always taken whole:
   the phrase notes, together — never half of one with half of the other.
 - **A book's source**, all its chapters together.
 - **An exercise of a deck, and a deck's options.**
+- **A word of the Words door**, a pair's settings, and the sentences you
+  marked bad ([Words on another device](../words/other-devices.md)).
 - **A prompt and a LaTeX theme.**
 - **Your personal settings**, one at a time: the theme, the levels of each
   language, the reading places.
 
 **This computer's own settings never sync**: the zoom, the port, the network
 doors, the certificate, the job switches, what it holds and its partners.
-Caches, downloaded models and dictionaries never sync either: each computer
-fetches its own.
+Caches, downloaded models, dictionaries, sentences and the Words door's
+practice packs never sync either: each computer fetches or builds its own.
 
 **Pictures, recordings and built pages** are copied whole; they never
 change once written, so they cannot disagree.
@@ -127,7 +129,8 @@ store — combine: each computer gets the other's.
 
 **Exercise progress combines too.** Different exercises studied on the two
 computers simply add up; the same exercise studied on both keeps the state
-of the most recent answer. A personal setting or a reading place changed on
+of the most recent answer. A word of the Words door does the same, and the
+sentences marked bad on either are joined. A personal setting or a reading place changed on
 both keeps the most recent, with no question.
 
 ## The choice

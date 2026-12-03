@@ -1,0 +1,70 @@
+---
+title: Where an exercise came from
+linkTitle: The ⓘ sheet
+weight: 5
+description: The ⓘ of every exercise — the five sources a sentence can come from and how far to trust each, the credits, Bad sentence, and Keep this one, which copies the exercise into a deck.
+---
+
+Every exercise of the door has an **ⓘ** beside its buttons. It opens a
+sheet, **Where this exercise came from**, that says where the sentence was
+found, who wrote it, and under what licence; a link to the word's page; and
+two buttons, **Bad sentence** and **Keep this one**.
+
+## The five sources, and how far to trust each
+
+The door takes each sentence from the most trusted source that has one for
+the word. **The sentences the door may use**, in the
+[settings](settings.md), can stop it higher up the list.
+
+1. **A sentence and its translation on Tatoeba** — *both written by people
+   on Tatoeba*. The sheet gives both sentence numbers, each a link to
+   Tatoeba, with their authors and the licence, CC BY 2.0 FR. The most
+   trusted source, though an author is not always a native speaker.
+2. **An example under the word's Wiktionary entry**, with its translation.
+   The sheet names the entry, a link, under CC BY-SA. Chosen by the
+   dictionary's editors for that very sense; English glosses only.
+3. **A passage of your own book or video**, with the meaning you saved for
+   it. The sheet names the book or video and the place in it. As good as
+   your gloss; often a phrase rather than a sentence.
+4. **Two Tatoeba sentences linked through a third language** — Persian to
+   French, French to English, say. The sheet names the language it went
+   through and the sentence in the middle. *Check it with care*: two hops
+   can drift — gender, formal and informal address, a middle sentence that
+   means two things. Used only for a word with nothing from the first three,
+   only for blanks and meanings to choose, never for a whole sentence to
+   translate.
+5. **The word alone** — the dictionary's meaning, or an ARASAAC pictogram.
+   No context at all.
+
+A pictogram comes with ARASAAC's own credit, in ARASAAC's words, and its
+licence, CC BY-NC-SA. A word or a sentence you typed yourself is named as
+yours, and a word you added by hand says *Added by you on* the day.
+
+## Bad sentence
+
+A sentence that is wrong, odd or misleading: press **Bad sentence**. The
+door never uses it again, in any exercise of any word, and a new exercise
+takes its place at once. The mark travels to your other devices, so the
+sentence is gone from all of them.
+
+A word's page lists its sentences, the bad ones too, marked *Marked as a
+bad sentence: never used*.
+
+## Keep this one {#keep-this-one}
+
+The door forgets an exercise once it is answered. **Keep this one** copies
+it into a deck of the [Exercises](../exercises/_index.md) door, where it is
+studied, edited and exported like any exercise of yours.
+
+The sheet asks which deck. The first time, it offers **A new deck: Words ·
+Italian** (named for the language), and that deck is offered first
+afterwards. Press **Keep it**.
+
+The copy keeps **where it came from** as a footnote: the source, the
+sentence numbers and authors, the licence, and a pictogram's credit. When
+the deck is exported, the licence goes with it — for a pictogram that
+means CC BY-NC-SA: not for commercial use, and shared on the same terms
+([Licences](../reference/licences.md)).
+
+**Keep this one** is also beside every sentence on [a word's
+page](word-page.md).

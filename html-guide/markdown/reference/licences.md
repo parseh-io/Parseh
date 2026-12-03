@@ -106,7 +106,8 @@ licence, which travels in the file), ARASAAC's pictograms in ARASAAC's
 own words (**CC BY-NC-SA 4.0**: never for commercial use, and shared on
 the same licence), and your own chunks, naming the book or video they
 are from. An exercise you keep into a deck keeps its source, so the
-deck's export carries that licence with it.
+deck's export carries that licence with it
+([Where an exercise came from](../words/origin.md)).
 
 **The linguistic analyzers**, fetched only if you ask on
 [Settings → Linguistic analysis](../lookup-and-languages/linguistic-analysis.md), each keep their own licence: UDPipe

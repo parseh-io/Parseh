@@ -1,0 +1,44 @@
+---
+title: A word's page
+weight: 7
+description: Everything the door knows of one word — its level and rank, its senses, its schedule, every sentence it has for it with where each came from, and its topics.
+---
+
+Each word has a page of its own. Open it from the ⓘ sheet of one of its
+exercises (**The word’s page**).
+
+From the top:
+
+- **The word**, with its part of speech, its **level**, its **rank** among
+  the pair's words (1 is the commonest) and its meaning in the dictionary.
+- **Senses**: the translations the door found for it in the sentences, each
+  with how many sentences use it. *Bank* is *banca* in one sentence and
+  *riva* in another; the translator has already told the two apart.
+  A sense marked **a unit of its own** is scheduled apart from the rest of
+  the word (below).
+- **Schedule**: for the word, or for each of its senses, where it stands —
+  new, learning, review — when it is due, its level, how many answers you
+  have given, and *added by you* for a word you added by hand. *Not studied
+  yet* for a word you have not met.
+- **Sentences**: every sentence the door has for the word, with its
+  translation and where it came from, as the [ⓘ sheet](origin.md) says it.
+  Each has **Keep this one**; a sentence you marked bad says so instead.
+  *The door has no sentence for this word: it is studied as a card.*
+- **Topics** the word belongs to.
+
+## A word in several senses
+
+A word starts as one thing to learn. When its sentences show two
+translations, each with three sentences or more, the door splits it: each
+sense is learned and scheduled apart, starting from where the whole word
+stood. Two senses that share one translation stay one, because recalling
+them is the same task.
+
+It also splits on evidence: if you keep missing a word in the sentences of
+one translation and getting it right in the others, that translation
+becomes a unit of its own. A split that a new pack no longer supports is
+joined again, keeping the most recent progress. Your answers are never
+lost either way.
+
+A pair with few sentences seldom reaches three of each, so its words simply
+stay whole.

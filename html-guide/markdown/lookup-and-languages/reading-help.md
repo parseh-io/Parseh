@@ -96,6 +96,12 @@ everything** fetches it first for that reason. But each stands on its own —
 a corpus without a dictionary, or a model alone, is enough for the reader
 to offer its **dictionary** switch.
 
+**The Words door uses them too.** It makes its exercises from the
+**Sentences people translated** of a pair, and gains from the dictionary
+and the English synonyms when they are there
+([The sentences and the practice pack](../words/practice-pack.md)). One
+download serves the reader and the door alike.
+
 Each has a page of its own in this guide:
 [Dictionaries](dictionaries.md),
 [Kanji and Hanzi components](character-components.md),

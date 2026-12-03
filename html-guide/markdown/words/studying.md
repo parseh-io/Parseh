@@ -1,0 +1,139 @@
+---
+title: Studying words
+weight: 4
+description: The study page — the eight kinds of exercise and which one a word gets, typed answers and the hint, one letter off, another word wanted, I was right, rating a translation or a flip card, and Skip.
+---
+
+**Study**, on the pair's page, opens the study page. It shows one word at
+a time, as an exercise, and after each one it says how it went and when the
+word comes back.
+
+## What comes, in what order
+
+1. **The reviews due today**, and the words you are still learning.
+2. **The words you added by hand**, first in the next session after you
+   added them ([Adding a word](adding-a-word.md)).
+3. **New words**, from the level or the topic you chose, or from the
+   commonest words you have not met.
+
+Each day has a limit: 20 new words and 200 reviews, unless you change them
+in the [settings](settings.md). The door's limits are its own; a deck's
+study does not use them up. The line at the top says what is left: reviews,
+learning, added by you, new.
+
+When nothing is left, the page says **Nothing more to study now**, and when
+the next word is due.
+
+## The eight kinds of exercise
+
+The door draws its exercises with the studio's own: the same blanks,
+choices and cards you meet on a document's page and in a deck.
+
+| # | Kind | What you see, and what you do |
+|---|---|---|
+| 1 | **A blank, from a bank** | the sentence in your gloss language, and in the language you learn with the word blanked; pick the word from four |
+| 2 | **A blank, typed** | the same, but you type the word |
+| 3 | **Build the sentence** | the gloss sentence, and the words of the other sentence shuffled; put them in order. Short sentences only, and off unless you turn it on |
+| 4 | **The whole sentence** | the gloss sentence; type the whole translation |
+| 5 | **The meaning** | a sentence with the word in bold; pick its meaning from four |
+| 6 | **The word card** | the meaning; type the word. Turned round, the word; type the meaning |
+| 7 | **The picture card** | an ARASAAC pictogram; type the word. No gloss language is involved |
+| 8 | **The picture choice** | the word and four pictograms; or one pictogram and four words |
+
+Cards 6 and 7 can be **flip cards** instead, which you turn and rate
+yourself: **A word with no sentence** in the [settings](settings.md).
+
+### Which exercise a word gets
+
+It depends on how well you know the word, and on the direction: from the
+meaning to the word (**production**, the default), or from the word to the
+meaning (**comprehension**).
+
+| The word is… | From the meaning to the word | From the word to the meaning |
+|---|---|---|
+| new | 1, a blank from a bank | 5, the meaning; 8, the picture choice |
+| being learned | 2, a blank typed, with the hint | 5, the meaning |
+| known well | 2, a blank typed, without the hint; 4, the whole sentence; 3, if turned on | 5, the meaning, with closer wrong answers |
+| without any sentence | 6, the word card; 7, the picture card | 6 turned round; 8, the picture choice |
+
+A pair you have never studied starts **from the word to the meaning**: a
+gentler start. Change the direction in the settings.
+
+Each time a word comes back the door picks **another sentence** where it
+has one, so you learn the word, not the sentence. **The whole sentence**
+only ever uses a whole sentence translated directly, never one that went
+through a third language or a passage cut from a longer text. The picture
+cards leave out the pictograms ARASAAC marks as violence or sex.
+
+## Typed answers
+
+A field you type in has the keyboard's **autocorrect, capitals, spell check
+and suggestions turned off**: a keyboard that corrects an Italian word into
+an English one would make a right answer wrong. Press **Check**, or Enter.
+
+**What counts as the same** is what the dictionary counts: capitals, a full
+stop or quotes round the word, Arabic's short-vowel marks, Persian's
+zero-width non-joiner and the like make no difference. The answer is the
+word **as the sentence has it** — *cani*, not *cane*, if the sentence says
+*cani*.
+
+If typing in the language's script is hard for you yet, turn **Typed
+answers** off in the settings: every blank is then picked from a bank.
+
+### The hint
+
+**Hint** shows what helps without giving the word away: its **first
+letter**, the **word it matches** in the translation, and its
+**pictogram** where there is one. A right answer after the hint is counted
+as **Hard**.
+
+### The verdicts
+
+| What happened | What the page says | How it is counted |
+|---|---|---|
+| Right, without the hint | *Right.* | Good |
+| Right, after the hint | *Right, after the hint.* | Hard |
+| Right at first sight, a new word | *Right.* | Easy: it waits long before it comes back |
+| Wrong | *Not quite. The answer: …* | Again |
+| One letter off | *One letter off — counted as wrong. The answer: …* | Again |
+| Another word that also fits | *Right, but another word is wanted here: try again.* | nothing yet: you try again |
+
+**One letter off** is a letter wrong, missing or added, or two letters
+side by side swapped. It is shown as such, so you see it was a slip, but it
+is counted as wrong: a slip in a word is often a word not yet learned.
+
+**Another word wanted.** You typed a synonym, or another form of the word.
+It is not wrong, so nothing is counted: try again. If you are sure it is
+what the sentence needs, **I meant this one** counts it as right.
+
+**I was right.** After a wrong verdict — a spelling the door does not know,
+a translation it does not hold — **I was right** counts the answer as right.
+The change is kept with the answer, so you can see it later on the word's
+page. **Next**, or Enter, accepts the verdict and goes on.
+
+After each answer the line says how it was counted and when the word comes
+back: *Right. Good — back in 3 days.*
+
+### A whole sentence, and a flip card
+
+There is no single right translation of a sentence, so **the whole
+sentence** is not judged by the door. A translation that matches one of the
+known translations is right at once. Any other is shown beside **the
+translations people wrote**, and you compare them and rate yourself:
+**Again**, **Hard**, **Good** or **Easy** (or the keys 1 to 4), each with
+how long the word will wait.
+
+A **flip card** works the same way: **Show answer**, or Enter, turns it, and
+you rate it.
+
+## Skip, and the rest
+
+- **Skip** leaves the word for now; it comes back next session. After a
+  wrong answer, Skip counts the wrong answer first.
+- **ⓘ** says where the exercise came from, and holds **Bad sentence** and
+  **Keep this one** ([Where an exercise came from](origin.md)).
+- **+ Add a word** adds a word without leaving the session
+  ([Adding a word](adding-a-word.md)).
+
+Every answer is written the moment you give it, so closing the page, or a
+phone stopping Parseh, loses nothing.

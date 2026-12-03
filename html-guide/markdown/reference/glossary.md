@@ -298,15 +298,42 @@ Ease, interval, lapse
   ease and sends the exercise back to relearning.
 
 Exercise
-: A `:::exercise` block in a document, one of fourteen kinds — filling
+: A `:::exercise` block in a document, one of fifteen kinds — filling
   blanks, putting sentences in order, building a sentence from chunks,
   three kinds of matching, yes-no, true-false, single choice, finding the
-  wrong part, choosing all that apply, the odd one out, flashcards, and the
-  follow-up, a chain of the others answered one after the other.
+  wrong part, choosing all that apply, the odd one out, flashcards,
+  translating a whole sentence, and the follow-up, a chain of the others
+  answered one after the other.
 
 New, learning, review
 : The states of an exercise in a deck: never studied; going through its
   first short steps (minutes apart); graduated to waits of days.
+
+## Words
+
+Practice pack
+: The small file the Words door studies from, one per pair of languages
+  (`corpus/it-en.words.db`): each word's forms, level, topics,
+  translations and best sentences. Built on each device from its own
+  sentences; never synced ([The practice pack](../words/practice-pack.md)).
+
+Level (Words)
+: A band of rarity among a pair's words, Level 1 the commonest: not a CEFR
+  level ([Levels and topics](../words/levels-and-topics.md)).
+
+Sense
+: A word split by the translations its sentences use, learned and
+  scheduled apart once each translation has three sentences
+  ([A word's page](../words/word-page.md#a-word-in-several-senses)).
+
+Placement start
+: The rank the placement test sets: the commoner words wait
+  ([The placement test](../words/placement.md)).
+
+Origin sheet
+: The ⓘ of an exercise of the Words door: where its sentence came from,
+  its authors and licence, with **Bad sentence** and **Keep this one**
+  ([Where an exercise came from](../words/origin.md)).
 
 ## The toolbox
 
@@ -318,8 +345,9 @@ Browser | Mobile
   (**As an app**, on the mobile hub).
 
 Door
-: One of the ways in on the hub: Books, Videos, Studio, Exercises, and
-  the wide ones below them — Anki, the clip tray, the reading help.
+: One of the ways in on the hub: Books, Videos, Studio, Exercises, Words,
+  Review later, and the wide ones below them — Anki, the clip tray, the
+  reading help, Settings.
 
 Environment
 : The packages Parseh uses beyond Python itself, in one environment

@@ -29,6 +29,7 @@ Parseh/
   youtube/anki/          the Anki card store
   markdown/library/      the studio's documents
   exercises/             the exercise decks
+  words/                 the Words door: your words and their schedules
   clips/                 the clip tray
   dict/  corpus/  mt/  components/
                          what the reading help fetches
@@ -62,6 +63,11 @@ Parseh/
   PDF).
 - `exercises/<language>/<slug>/` — **an exercise deck**: `deck.json`,
   `items/`, `schedule/` (your answers), `images/`, `audio/`.
+- `words/<code>-<gloss>/` — **a pair of the Words door**: `schedule/` (one
+  file for each word you have answered, with every answer), `pair.json`
+  (the pair's settings and your placement start) and `blocked.json` (the
+  sentences you marked bad). Its practice pack is `corpus/<code>-<gloss>.words.db`,
+  made again at will ([Words](../words/_index.md)).
 - `clips/` — **the clip tray**: the recordings and frames cut for cards.
 - `dict/`, `corpus/`, `mt/`, `components/` — **what the reading help
   fetches** (**Settings → Reading help**): dictionaries, translated
@@ -154,6 +160,7 @@ it — a download, a backup, a book kept on your phone:
 - your videos, and the films of your own: `youtube/videos/`;
 - your studio documents: `markdown/library/`;
 - your exercise decks, with every answer you gave in them: `exercises/`;
+- your words, with every answer you gave in the Words door: `words/`;
 - your Anki cards and decks: `youtube/anki/`;
 - the clip tray: `clips/`;
 - the dictionaries, sentences, translation models and character packs —

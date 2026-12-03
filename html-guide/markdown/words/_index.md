@@ -1,0 +1,94 @@
+---
+title: Words
+weight: 65
+description: The Words door — vocabulary by level and topic, from sentences people translated; each word comes back when it is due. No chatbot and no machine translation.
+---
+
+**Words** is the hub's newest door, between **Exercises** and **Review later**. It teaches
+vocabulary: one word at a time, each in a sentence somebody wrote and
+somebody else translated, and each brought back when it is due, the way
+Anki brings back a card.
+
+You write nothing for it. Each time a word is due, the door takes a
+sentence that holds it, makes an exercise from it — a blank to fill, a
+meaning to choose, a sentence to translate — and shows it with the same
+exercises the studio and the decks use. What it keeps is your record of
+each word, and nothing else.
+
+**No chatbot takes part, and no machine translation.** Every sentence
+pair the door shows was written or checked by a person: on
+[Tatoeba](https://tatoeba.org), in Wiktionary, or by you, in a book or a
+video you glossed. Every exercise can say where it came from, so you know
+how far to trust it ([Where an exercise came from](origin.md)).
+
+![The hub's Words door, with its count of words due](shots/hub-words.png){width=45 align=center}
+
+The door is at `/words/` in Parseh. On the hub it says how many words are
+due today, for the language picked with the chips.
+
+## A pair of languages
+
+The door works on a **pair**: the language you are learning, and the
+language its meanings are written in — the **gloss language**, as on the
+[reading-help page](../lookup-and-languages/reading-help.md). Italian
+glossed in English and Italian glossed in French are two pairs, each with
+its own sentences, its own words and its own schedule. Every language
+Parseh teaches can be either side of a pair.
+
+The door opens on the pair of the language you picked on the hub. At the
+top of a pair's page, **Learning** and **glossed in** change it. Its
+heading leads to the list of every language, with how many words each pair
+has due.
+
+## What a pair's page holds
+
+![A pair's page, Italian glossed in English: the pair, the practice pack ready, Study and + Add a word with the day's counts, and the levels](shots/words-pair.png){width=80 align=center}
+
+From the top:
+
+- **Sentences**, or **The practice pack**: what the door studies from, and
+  the button that gets or builds it
+  ([The sentences and the practice pack](practice-pack.md)).
+- **Study** and **+ Add a word**, with the counts of the day: how many
+  words are due, how many you added, and how many new words are left for
+  today.
+- **Levels** and **Topics**: what there is to learn, and how much of it
+  you know ([Levels and topics](levels-and-topics.md)).
+- **Start above level 1**: a short test, so you do not begin with words
+  you already know ([The placement test](placement.md)).
+- **Settings of this pair** ([Settings](settings.md)).
+
+## What it needs
+
+Only the sentences. The door makes everything from **Tatoeba's sentences**
+for the pair, which the reading help already offers. The rest helps when it
+is there, and nothing breaks when it is not:
+
+- **a dictionary** of the language groups the forms of a word under one
+  headword, gives its meaning, and gives WordNet's topics;
+- **the English synonyms** keep a word that would also fit out of the
+  wrong answers;
+- **ARASAAC's pictograms** give pictures, as hints and as cards of their
+  own;
+- **your own glossed books and videos** give sentences, and a topic each.
+
+## Where to start
+
+1. [The sentences and the practice pack](practice-pack.md): get the
+   sentences, then build the pack. A few minutes, once per pair.
+2. [Studying](studying.md): press **Study**.
+3. [The placement test](placement.md), if you already know some of the
+   language.
+
+The rest can wait: [where an exercise came from](origin.md),
+[adding a word by hand](adding-a-word.md), [a word's page](word-page.md),
+[the settings](settings.md) and [Words on another device](other-devices.md).
+
+{{< details summary="How is Words different from Exercises?" >}}
+A deck of the **Exercises** door holds exercises you wrote or copied, and
+schedules each exercise. **Words** holds no exercises: it schedules each
+word, and makes a fresh exercise for it every time it is due, usually from
+another sentence. Its limits and counts are its own, not the decks'. An
+exercise you like can still go into a deck: **Keep this one**
+([Where an exercise came from](origin.md#keep-this-one)).
+{{< /details >}}

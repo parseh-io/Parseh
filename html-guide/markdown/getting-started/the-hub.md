@@ -9,7 +9,7 @@ and the one the home link in the top-left corner of Parseh's pages leads
 back to — a **پ**, the first letter of the toolbox's Persian name, on most
 of them. It shows what there is and lets you pick where to go.
 
-![The hub in the browser interface: the name in the bar and over the page, the language chips, and the first row of doors — Books, Videos, Studio and Exercises](shots/hub.png){width=100 align=center}
+![The hub in the browser interface: the name in the bar and over the page, the language chips, and the first row of doors — Books, Videos and Studio](shots/hub.png){width=100 align=center}
 
 It is made afresh each time you open it, so its counts are always today's:
 come back to it, or reload it, after adding something.
@@ -70,8 +70,9 @@ choice goes back to **all**.
 
 ## The doors
 
-Four large doors, one for each part of the toolbox, each with its name in
-Persian above it — the toolbox's own language, whatever you are learning:
+Six large doors, three to a row, one for each part of the toolbox, each
+with its name in Persian above it — the toolbox's own language, whatever
+you are learning:
 
 | Door | Leads to | What its count says |
 |---|---|---|
@@ -79,12 +80,13 @@ Persian above it — the toolbox's own language, whatever you are learning:
 | **Videos** | the index of videos, `/youtube/` | how many videos, and how many channels they come from |
 | **Studio** | the studio's library of documents, `/studio/` | how many documents |
 | **Exercises** | the exercise decks, `/exercises/` | how many decks, and how many exercises are due today |
+| **Words** | the vocabulary door, `/words/` ([Words](../words/_index.md)) | how many words are due today |
+| **Review later** | the chunks you flagged while reading or watching, `/later/` ([Review later](../books/review-later.md)) | how many chunks are flagged — for the language picked, when a chip is — or *nothing marked yet* |
 
-and five wide ones under them, for the work around the four:
+and four wide ones under them, for the work around the six:
 
 | Door | Leads to | What it says |
 |---|---|---|
-| **⚑ Review later** | the chunks you flagged while reading or watching, `/later/` ([Review later](../books/review-later.md)) | how many chunks are flagged — for the language picked, when a chip is — or *nothing marked yet* |
 | **⇆ Anki** | the card store and its sync with Anki, `/anki/sync/` | how many cards and decks the store holds — one store for every language |
 | **✂ The clip tray** | the recordings and pictures cut for cards, `/clips/` | how many clips wait there, or *the tray is empty* |
 | **🔍 Reading what nobody has glossed** | the dictionaries and the rest, in Settings, `/settings/reading-help/` | how many languages have a dictionary, and which, or *no dictionary yet* |

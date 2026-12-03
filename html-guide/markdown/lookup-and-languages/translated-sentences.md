@@ -114,6 +114,17 @@ offer. The standard Arabic sentences under that line are still shown, and
 say so. The sources column of the chunk editor shows the same line and the
 same labels.
 
+## In the Words door
+
+The same sentences teach vocabulary: the [Words](../words/_index.md) door
+makes a small practice pack from a pair's sentences, and draws its
+exercises from it, each with its Tatoeba numbers and authors. Its pair's
+page has its own **Get them…** for a pair that has no sentences yet; it is
+the same download as here.
+
+A **Rebuild** here makes the Words door's pack out of date: the pair's page
+says so, and builds it again when you press **Build it again**.
+
 ## In the reader and the player
 
 With the **dictionary** switch on, open a chunk (a phrase, in the player)

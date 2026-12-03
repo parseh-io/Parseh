@@ -42,7 +42,7 @@ interface the hub has:
 - the language chips in a single row that scrolls sideways, which always
   brings the picked chip into view (with a mouse, where nothing can be
   swiped, they wrap into rows instead);
-- the doors — **Books**, **Videos**, **Studio**, **Exercises** and **Review later** —
+- the doors — **Books**, **Videos**, **Studio**, **Exercises**, **Words** and **Review later** —
   one under the other, large, each with its counts — the
   same counts as the browser hub's, following the chips in the same way;
 - **Guide**, *How the toolbox works*, which opens this guide;
@@ -56,6 +56,7 @@ interface the hub has:
 | **Videos** | The transcript under the video, every line glossed |
 | **Studio** | Notes on the language, to read |
 | **Exercises** | Decks to study, each card when it is due |
+| **Words** | Vocabulary by level and topic, from sentences people translated |
 | **Review later** | The chunks you flagged, to come back to |
 | **Guide** | How the toolbox works |
 | **As an app** | On the home screen, on the whole screen |
@@ -85,6 +86,7 @@ tap, open in a new tab, or long-press a link.
 | the videos, a channel, and the player | **done**: the channels, a channel's videos, and the player with its transcript and glosses |
 | the studio's library, and a document | to come: the notes, to read |
 | the exercise decks, a deck, and studying it | **done**: the decks, studying what is due, and cramming what you pick ([The exercise decks](#the-exercise-decks)) |
+| the Words door, a pair, and studying it | **done**: the same pages serve both, one column made for a finger ([Words on another device](../words/other-devices.md)) |
 
 A few pages will stay browser pages only, because what they are for is
 making or administering something: adding a book or a video, the studio's

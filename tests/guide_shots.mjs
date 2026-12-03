@@ -67,7 +67,7 @@ const FILES = {
   'gear-deck':         'getting-started/shots/gear-deck.png',
   // the hub
   'editor':            'studio/shots/editor.png',
-  'add-exercise':      'dialect-exercises/shots/add-exercise.png',       // Exercises ▾ → Add exercise…: the grid of the sixteen activities
+  'add-exercise':      'dialect-exercises/shots/add-exercise.png',       // Exercises ▾ → Add exercise…: the grid of the seventeen activities
   'follow-up':         'dialect-exercises/shots/follow-up.png',          // a follow-up half-way: Step 2 of 3, the first step checked and locked
   'studio-library':    'studio/shots/library.png',                       // the studio's library: its bar, the filters, the row of the documents shown, the cards
   'studio-library-menus': 'studio/shots/library-menus.png',              // ... and its bar with the menu Open / import ▾ open (taken by 'studio-library')
@@ -84,6 +84,8 @@ const FILES = {
   // the hub
   'hub':               'getting-started/shots/hub.png',
   'hub-later':         'getting-started/shots/hub-later.png',            // the Review later door
+  'hub-words':         'words/shots/hub-words.png',                      // the Words door (a0.8.0)
+  'words-pair':        'words/shots/words-pair.png',                     // a pair's page: the pack ready, Study, the levels
   'hub-foot':          'getting-started/shots/hub-foot.png',             // the foot: the addresses, the version, the three links
   'modes-gif':         'getting-started/shots/modes.gif',                // a phone's hub: Mobile, the colours, Browser
   'dictionary-sheet':  'getting-started/shots/dictionary-sheet.png',     // a phone's dictionary sheet: a book and a video
@@ -193,6 +195,14 @@ import openfile
 openfile.OPEN_DIR = tmp / 'open'          # the working copies of files opened from the computer: never markdown/open/
 # the places the file browser starts from, as a plain computer has them: this one's own drives are not for a picture
 openfile.places = lambda: [{'name': n, 'path': '/tmp/ana' + ('' if n == 'Home' else '/' + n)} for n in ('Home', 'Desktop', 'Documents', 'Downloads')] + [{'name': 'Computer', 'path': '/'}]
+# THE WORDS DOOR (a0.8.0): an Italian-English practice pack, tests/words_fixture.py's, where the harness points the
+# door (tmp/corpus: cardkit_harness.serve_it sets corpus.CORPUS_DIR and wordpack.CORPUS_DIR there), with no
+# corpus beside it -- a pack alone is what the door studies from, and the pair's page then offers no download
+if not tag:
+    import words_fixture
+    os.makedirs(tmp / 'corpus', exist_ok=True)
+    if not (tmp / 'corpus' / 'it-en.words.db').exists():
+        words_fixture.italian(str(tmp / 'corpus' / 'it-en.words.db')).close()
 import mobile_harness
 mobile_harness.serve_it(tmp, port)
 `;
@@ -951,6 +961,34 @@ const PICS = {
     await door.scrollIntoViewIfNeeded();
     await sleep(300);
     await save(page, 'hub-later', door);
+    await ctx.close();
+  },
+  async 'hub-words'() {
+    const ctx = await context(DESK(1000));
+    const page = await newPage(ctx, {width: 1000, height: 600});
+    await page.goto(B + '/', {waitUntil: 'load'});
+    await page.evaluate(() => document.fonts.ready);
+    await sleep(600);
+    const door = page.locator('a.door[href="/words/"]');
+    await door.scrollIntoViewIfNeeded();
+    await sleep(300);
+    await save(page, 'hub-words', door);
+    await ctx.close();
+  },
+  async 'words-pair'() {
+    const ctx = await context(DESK(900));
+    const page = await newPage(ctx, {width: 900, height: 1000});
+    await page.goto(B + '/words/it-en/', {waitUntil: 'load'});
+    await page.waitForSelector('[data-levels] li', {timeout: 15000});
+    await page.evaluate(() => document.fonts.ready);
+    await sleep(500);
+    // the pair, the pack, Study and the counts, the levels: down to the foot of the Levels card
+    const top = await page.locator('h1.idx').first().boundingBox();
+    const lv = await page.locator('[data-levels]').boundingBox();
+    const range = await page.locator('.wd-range').boundingBox();
+    const col = await page.locator('#wd-root').boundingBox();
+    await save(page, 'words-pair', {x: Math.max(0, col.x - 16), y: Math.max(0, top.y - 16), width: Math.min(900, col.width + 32),
+                                    height: Math.max(lv.y + lv.height, range.y + range.height) - top.y + 32});
     await ctx.close();
   },
   async 'hub-foot'() {
