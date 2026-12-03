@@ -170,6 +170,22 @@ the state with the newest answer.
 `wordgen.judge(code, accept, near, typed) -> "right"|"typo"|"near"|"wrong"`: folded as the dictionary folds
 (`lookup._fold(lookup._bare(…))`), typo = one edit away and counted as wrong.
 
+## The renderer's typed answers (as built: `docs/studio-exercises.md`, *Typed answers*)
+
+Form 2 is `:::exercise fill-blanks` with `answer-mode: typed` (rows `- [slot] answer`, several for one slot =
+the accepted alternatives, no `- [ ]` row) and `hint: first-letter` for the hint. Form 4 is
+`:::exercise translate-sentence` with `text:` (the gloss sentence) and rows `- [x] [translation]{tl}`; it cannot be
+a step of a follow-up. The door renders them with `htmlgen` and binds them with `bindExercises(container)`, which
+returns `{judge, compare, hint, exercises, chains}`:
+
+- `judge(ex)` -> true/false for a typed blank; afterwards the exercise carries `data-typo="1"` when every wrong blank
+  was one letter off (one letter wrong, missing or added, or two neighbours swapped) and `data-hint-used="1"` once
+  the Hint was pressed. Folding is `lookup._fold(_bare(…))` done in the page (plus NFC and one space between
+  words), from `data-fold-lang` / `data-fold-strip` on `.ex-fill-typed`; `wordgen.judge` should fold the same way.
+- `compare(ex)` (or the learner's Compare / Enter) -> `{match, typed}`; the same is sent as the bubbling event
+  `parseh:translated` and left on the exercise as `data-translated="match"|"compare"`. A match is right; any other
+  answer is shown beside the known translations for the learner's rating.
+
 ## The store (`lib/wordstore.py`)
 
 ```
