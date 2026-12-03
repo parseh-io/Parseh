@@ -32,7 +32,7 @@ import languages                                              # noqa: E402
 CORPUS_DIR = os.path.join(ROOT, "corpus")
 
 # THE SHAPE OF THE PACK.  A pack of another format is built again, never read.
-PACK_FORMAT = 1
+PACK_FORMAT = 2              # 2: the `alt` table (every human translation of a kept sentence)
 
 # Measured 2026-12-03 (docs/words.md): bands of rarity by rank, most common first.
 BAND_EDGES = (500, 1500, 3000, 6000, 12000)
@@ -60,6 +60,11 @@ MULTI_BUDGET = 400000
 # Pictograms kept per word (`names` still counts them all).
 PICT_KEEP = 6
 TATOEBA_LICENCE = "CC BY 2.0 FR"
+# EVERY KNOWN HUMAN TRANSLATION of a whole sentence, for the full sentence (form 4): what the corpus links to
+# the same gloss sentence.  Capped only for sanity: Tatoeba's most translated short lines ("Thank you.") have
+# dozens, a sentence of 6-15 words a handful; twenty is more than a learner reads in the list the answer is
+# shown against, and keeps one runaway line from swelling the pack.
+ALT_MAX = 20
 
 SCHEMA = """
 PRAGMA journal_mode = OFF;
@@ -104,6 +109,7 @@ CREATE TABLE sent (
   others TEXT NOT NULL DEFAULT '[]'
 );
 CREATE TABLE pict (key TEXT NOT NULL, pid INTEGER NOT NULL, names INTEGER NOT NULL, flags INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE alt (dst TEXT NOT NULL, src TEXT NOT NULL);
 CREATE INDEX form_ix ON form(form);
 CREATE INDEX form_key_ix ON form(key);
 CREATE INDEX trans_ix ON trans(key);
@@ -113,6 +119,7 @@ CREATE INDEX topic_name_ix ON topic(topic);
 CREATE INDEX sent_ix ON sent(key);
 CREATE INDEX sent_ref_ix ON sent(ref);
 CREATE INDEX pict_ix ON pict(key);
+CREATE INDEX alt_ix ON alt(dst);
 CREATE INDEX word_level_ix ON word(level, rank);
 """
 
@@ -408,6 +415,7 @@ class _Builder:
         self.out = create(part)
         try:
             self.per_word(step[4])
+            self.alternatives()
             self.finish(cmeta)
             self.out.commit()
             self.out.execute("VACUUM")
@@ -1464,6 +1472,30 @@ class _Builder:
             if w.forms & ws or (w.multi and all(p in ws for p in w.key.split())):
                 out.add((topic, topic))
         return sorted(out)
+
+    def alternatives(self):
+        """`alt`: EVERY TARGET-LANGUAGE SENTENCE THE CORPUS LINKS TO THE GLOSS SENTENCE of a whole sentence
+        the pack keeps -- the human translations the full sentence (form 4) accepts.  A pack can be fetched
+        by a device that has no corpus, so they are gathered here and not at study time.
+
+        One read of `pair` in row order (its `dst` has no index, and a lookup per sentence would read the
+        whole table each time): a dst is kept when a kept whole sentence has it, its srcs deduplicated as
+        written and capped at ALT_MAX.  A dst whose only src is the kept sentence itself adds nothing and
+        is not written.  Pivoted pairs are never alternatives (form 4 never uses a pivot)."""
+        o = self.out
+        own = {}
+        for dst, src in o.execute("SELECT dst, src FROM sent WHERE whole = 1 AND source != 4 AND dst != ''"):
+            own.setdefault(dst, set()).add(src)
+        got = {}
+        if own:
+            for src, dst in self.c.execute("SELECT src, dst FROM pair"):
+                if dst in own:
+                    lst = got.setdefault(dst, [])
+                    if len(lst) < ALT_MAX and src not in lst:
+                        lst.append(src)
+        rows = [(dst, src) for dst, lst in got.items() if set(lst) - own[dst] or len(lst) > 1 for src in lst]
+        o.executemany("INSERT INTO alt VALUES (?,?)", rows)
+        self.has["alternatives"] = len(rows)
 
     def finish(self, cmeta):
         o = self.out
