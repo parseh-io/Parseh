@@ -1,0 +1,737 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The Words door's exercises: a unit and its state in, an `:::exercise` block out.
+
+    import wordgen
+    ex = wordgen.make(pack, "cane", sched, cfg, known, seed="2026-12-03|cane")
+    ex["markdown"]   ":::exercise fill-blanks ... :::"  -- one exercise, as a deck item holds it
+    ex["footnotes"]  "[^o]: Tatoeba #123 ..."           -- its origin, as a deck item's footnotes
+    wordgen.judge("it", ex["accept"], ex["near"], "Cane")  -> "right"
+
+NOTHING IS STORED HERE AND NOTHING IS READ BUT THE PACK.  An exercise is drawn
+fresh every time a word is due, from the practice pack (lib/wordpack.py), and
+written in the studio's own dialect so that the renderer and the study page the
+Exercises door already has draw it -- and so that "Keep this one" can put it into
+an ordinary deck as it stands (decks.add_item(markdown, footnotes, origin)).
+
+THE EIGHT FORMS (docs/words.md, "The exercise forms"):
+
+    1 bank cloze       fill-blanks, the word blanked, a bank of four
+    2 typed cloze      fill-blanks with `answer-mode: typed` (and `hint: first-letter` while learning)
+    3 build sentence   construct-sentence, short sentences of a spaced language, off by default
+    4 full sentence    translate-sentence: the gloss sentence, the learner types it all; self-rated
+    5 meaning choice   single-choice: the target sentence with the word in bold, four meanings
+    6 gloss card       typed: fill-blanks typed with a lone blank; flip: a vocab flashcard
+    7 picture card     typed: the same with the pictogram as `image:`; flip: a Jolly card
+    8 picture choice   single-choice: the word and four pictograms, or one pictogram and four words
+
+`answer-mode: typed` and `translate-sentence` are drawn by the renderer from
+a0.8.0 on (lane B); everything else here is what the renderer always drew.
+
+WHICH FORM (the specification's table): a word with no usable sentence gets a
+card (6 or 7; comprehension: 6 reversed or 8); otherwise new -> 1 (comprehension
+5 or 8), learning -> 2 with the hint (5), mature -> 2 without it, or 4, or 3
+when switched on (5 with closer distractors).  `typed` off keeps a word on 1
+and 5 and makes the cards flip cards.  "Mature" is Anki's: a review interval of
+21 days or more.
+
+PICTURES are pictograms the studio already copies into documents under the name
+`images/arasaac-<id>.png` (lib/pictograms.js NAMED): an exercise names one that
+way, so it parses as any exercise does and "Keep this one" copies the file as
+the deck already copies a document's.  The door's page serves that name from
+`/studio/arasaac/<id>.png`.  The 170 pictograms ARASAAC flags as violence or
+sex are never used, and a word that names exactly one pictogram is preferred.
+
+THE ORIGIN.  `sent.origin` in the pack is JSON the builder writes; wordgen reads
+from it `tatoeba` ([{"no", "by", "lang"}]), `via`, `mid`, `book`, `place` and
+`entry`, and adds `source`, `says` and `licence` from the sentence's rank.  The
+returned "origin" is what the ⓘ sheet says; "footnotes" says it in one line.
+"""
+import json
+import os
+import random
+import re
+import sys
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+import languages                                              # noqa: E402
+
+FORMS = {1: "bank cloze", 2: "typed cloze", 3: "build the sentence", 4: "full sentence",
+         5: "meaning choice", 6: "gloss card", 7: "picture card", 8: "picture choice"}
+MATURE_DAYS = 21              # Anki's line between young and mature
+BUILD_MAX_WORDS = 8           # "short sentences only" for form 3
+OPTIONS = 4                   # a bank, a choice: the answer and three others
+RECENT = 5                    # the last answers whose sentences a review avoids where it can
+PIVOT = 4                     # the source rank of a pivoted pair
+
+SOURCES = {1: "tatoeba", 2: "wiktionary", 3: "chunk", 4: "pivot", 5: "dictionary"}
+LICENCES = {"tatoeba": "CC BY 2.0 FR", "pivot": "CC BY 2.0 FR", "wiktionary": "CC BY-SA 4.0"}
+
+# THE PICTOGRAMS NEVER SHOWN: getarasaac.FLAGS's "violence" and "sex" bits.  Named
+# here and not imported, because getarasaac pulls in the whole download machinery
+# and a device generating an exercise needs none of it; tests check they agree.
+SENSITIVE = (1 << 5) | (1 << 6)
+PICTURE = "images/arasaac-%d.png"
+
+
+# ---------------------------------------------------------------- folding
+
+def fold(word, code):
+    """A word as the dictionary and the corpus index fold it."""
+    import lookup                                              # noqa: E402  (heavy only on first use)
+    L = languages.get_or_default(code)
+    return lookup._fold(lookup._bare(word or "", L), L)
+
+
+def fold_text(text, code):
+    """A phrase or a sentence folded word by word, so that a typed sentence and
+    a stored one compare whatever their punctuation and spacing.  An unspaced
+    language (Japanese, Chinese) is compared with its spaces taken out, since a
+    learner may type them or not."""
+    import lookup                                              # noqa: E402
+    L = languages.get_or_default(code)
+    words = [lookup._fold(lookup._bare(w, L), L) for w in (text or "").split()]
+    words = [w for w in words if w]
+    return ("" if not L.spaced else " ").join(words)
+
+
+def _edits1(a, b):
+    """Whether a and b are exactly one edit apart (insert, delete, change, swap)."""
+    if a == b:
+        return False
+    la, lb = len(a), len(b)
+    if abs(la - lb) > 1:
+        return False
+    if la == lb:
+        diff = [i for i in range(la) if a[i] != b[i]]
+        if len(diff) == 1:
+            return True
+        return len(diff) == 2 and diff[1] == diff[0] + 1 and a[diff[0]] == b[diff[1]] \
+            and a[diff[1]] == b[diff[0]]
+    if la > lb:
+        a, b = b, a
+    i = 0
+    while i < len(a) and a[i] == b[i]:
+        i += 1
+    return a[i:] == b[i + 1:]
+
+
+def judge(code, accept, near, typed):
+    """right | typo | near | wrong for what the learner typed.
+
+    Both sides are folded as the dictionary folds a word, so Persian's joiner,
+    Arabic's vowel marks, a capital at the start or Turkish's dotted capital do
+    not make a right answer wrong.  A typo is one edit from a right answer (and
+    the answer is at least three letters, else one edit is another word): it is
+    shown as such and counted as wrong.  `near` holds the other words that would
+    also fit -- a synonym, another form of the word -- and asks for another try."""
+    t = fold_text(typed, code)
+    if not t:
+        return "wrong"
+    acc = {fold_text(a, code) for a in accept or () if a}
+    if t in acc:
+        return "right"
+    if t in {fold_text(a, code) for a in near or () if a}:
+        return "near"
+    if any(len(a) >= 3 and _edits1(t, a) for a in acc):
+        return "typo"
+    return "wrong"
+
+
+# ---------------------------------------------------------------- the dialect
+
+_UNSAFE = str.maketrans({"[": "(", "]": ")", "{": "(", "}": ")", "\n": " ", "\r": " ", "\t": " "})
+
+
+def _clean(text):
+    """Text of a sentence made safe for a field: no brackets a mark would read
+    as its own, no line breaks (a field is one line)."""
+    return re.sub(r"\s+", " ", (text or "").translate(_UNSAFE)).strip()
+
+
+def _part(text):
+    """A piece of a sentence round a blank: cleaned like _clean, its edge spaces kept."""
+    return re.sub(r"\s+", " ", (text or "").translate(_UNSAFE))
+
+
+def _tl(text):
+    return "[%s]{tl}" % _clean(text)
+
+
+def _gl(text, G):
+    """Gloss-language text: marked right-to-left where the gloss language is."""
+    text = _clean(text)
+    return "[%s]{rtl}" % text if G.rtl and text else text
+
+
+def _bold_hit(dst, hit, gloss_code):
+    """The gloss sentence with the word that matched the target word in bold."""
+    if not hit:
+        return _clean(dst)
+    G = languages.get_or_default(gloss_code)
+    dst = _clean(dst)
+    want = fold(hit, gloss_code)
+    if not want:
+        return dst
+    if not G.spaced:
+        i = dst.find(hit)
+        return dst if i < 0 else dst[:i] + "**" + hit + "**" + dst[i + len(hit):]
+    for m in re.finditer(r"\S+", dst):
+        tok = m.group(0)
+        if fold(tok, gloss_code) == want:
+            core = tok.strip(".,;:!?\"'«»“”()¿¡،؛؟。、")
+            j = tok.find(core)
+            return dst[:m.start() + j] + "**" + core + "**" + dst[m.start() + j + len(core):]
+    return dst
+
+
+def _block(subtype, fields, rows=()):
+    lines = [":::exercise " + subtype]
+    lines += ["%s: %s" % (k, v) for k, v in fields if v not in (None, "")]
+    lines += list(rows)
+    lines.append(":::")
+    return "\n".join(lines)
+
+
+# ---------------------------------------------------------------- the pack
+
+def _word(pack, key):
+    r = pack.execute("SELECT key, head, pos, rank, level, multi, gloss, nsent FROM word WHERE key = ?",
+                     (key,)).fetchone()
+    if not r:
+        return None
+    return dict(zip(("key", "head", "pos", "rank", "level", "multi", "gloss", "nsent"), r))
+
+
+def _trans(pack, key):
+    return [dict(zip(("trans", "shown", "n", "dict_sense", "split"), r)) for r in pack.execute(
+        "SELECT trans, shown, n, dict_sense, split FROM trans WHERE key = ? ORDER BY n DESC, trans",
+        (key,))]
+
+
+def _syn(pack, key):
+    out = {r[0] for r in pack.execute("SELECT other FROM syn WHERE key = ?", (key,))}
+    out |= {r[0] for r in pack.execute("SELECT key FROM syn WHERE other = ?", (key,))}
+    out.discard(key)
+    return out
+
+
+def _forms(pack, key):
+    return {r[0] for r in pack.execute("SELECT form FROM form WHERE key = ?", (key,))}
+
+
+def _topics(pack, key):
+    return {r[0] for r in pack.execute("SELECT topic FROM topic WHERE key = ?", (key,))}
+
+
+def _pictures(pack, key):
+    """The pictograms a word may be shown with, the best first: never a flagged
+    one; a word naming exactly one pictogram before a word naming several."""
+    rows = pack.execute("SELECT pid, names, flags FROM pict WHERE key = ? ORDER BY names, pid",
+                        (key,)).fetchall()
+    return [(pid, names) for pid, names, flags in rows if not (flags or 0) & SENSITIVE]
+
+
+_SENT_COLS = ("id", "trans", "source", "src", "dst", "form", "at", "len", "hit", "level",
+              "words", "whole", "ref", "origin", "others")
+
+
+def _sentences(pack, key):
+    return [dict(zip(_SENT_COLS, r)) for r in pack.execute(
+        "SELECT %s FROM sent WHERE key = ? ORDER BY id" % ", ".join(_SENT_COLS), (key,))]
+
+
+# ---------------------------------------------------------------- state
+
+def stage(sched):
+    """new | learning | mature, from a schedule file (None: never seen)."""
+    state = (sched or {}).get("state") or {}
+    name = state.get("state")
+    if name in ("learning", "relearning"):
+        return "learning"
+    if name == "review":
+        try:
+            ivl = float(state.get("interval") or 0)
+        except (TypeError, ValueError):
+            ivl = 0
+        return "mature" if ivl >= MATURE_DAYS else "learning"
+    return "new"
+
+
+def _unit(unit):
+    """A unit as a dict: {"key", "trans", "exclude"}.  A string is a key:
+    `cane` is the whole word, `cane|dog` one translation of it."""
+    if isinstance(unit, dict):
+        key = unit.get("key") or ""
+        word, _, trans = key.partition("|")
+        return {"key": key, "word": unit.get("word") or word, "trans": unit.get("trans", trans) or "",
+                "exclude": set(unit.get("exclude") or ())}
+    word, _, trans = (unit or "").partition("|")
+    return {"key": unit, "word": word, "trans": trans, "exclude": set()}
+
+
+# ---------------------------------------------------------------- choosing
+
+def _known_share(s, known):
+    try:
+        others = json.loads(s["others"] or "[]")
+    except ValueError:
+        others = []
+    if not others:
+        return 1.0
+    return sum(1 for o in others if o in known) / len(others)
+
+
+def _pick_sentence(cands, history, known, rng):
+    """The sentence to show: one the unit has not been shown lately where it can
+    (so the learner learns the word and not the sentence), then the one whose
+    other words the learner knows best, then the most trusted source."""
+    recent = [h.get("ref") for h in (history or [])[-RECENT:] if isinstance(h, dict)]
+    shown = {h.get("ref") for h in (history or []) if isinstance(h, dict)}
+
+    def score(s):
+        ref = s["ref"]
+        age = (RECENT - recent[::-1].index(ref)) if ref in recent else 0
+        return (age, 1 if ref in shown else 0, -round(_known_share(s, known), 2), s["source"],
+                0 if s["words"] >= 6 else 1, rng.random())
+    return min(cands, key=score) if cands else None
+
+
+def _distractors(pack, word, n, rng, *, mature=False, want="head", avoid_keys=(), right=()):
+    """`n` other words for a bank or a choice: of similar rarity, of the same topic
+    where possible and the same part of speech where known; never a word sharing
+    a translation with the answer (a synonym would also fit), never one of the
+    answer's own forms, never a meaning that folds to a right one.
+
+    want: "head" (target words), "gloss" (their meanings), "pict" (their pictograms)."""
+    key, rank = word["key"], word["rank"] or 0
+    syn = _syn(pack, key) | set(avoid_keys) | {key}
+    forms = _forms(pack, key) | {key}
+    topics = _topics(pack, key)
+    right = {r.casefold() if isinstance(r, str) else r for r in right if r}
+    win = 60 if mature else 200
+    seen, got = set(), []
+    for _round in range(4):
+        rows = pack.execute(
+            "SELECT key, head, pos, rank, gloss FROM word WHERE rank BETWEEN ? AND ? "
+            "ORDER BY abs(rank - ?) LIMIT 400", (rank - win, rank + win, rank)).fetchall()
+        for k, head, pos, rk, gloss in rows:
+            if k in seen or k in syn or k in forms:
+                continue
+            seen.add(k)
+            if want == "gloss":
+                t = _trans(pack, k)
+                val = (t[0]["shown"] if t else "") or gloss
+                if not val or val.casefold() in right:
+                    continue
+            elif want == "pict":
+                p = _pictures(pack, k)
+                if not p:
+                    continue
+                val = p[0][0]
+                if val in right:
+                    continue
+            else:
+                val = head
+                if not val or val.casefold() in right:
+                    continue
+            same_topic = bool(topics & _topics(pack, k)) if topics else False
+            same_pos = bool(word.get("pos")) and pos == word["pos"]
+            got.append((0 if same_topic else 1, 0 if same_pos or not word.get("pos") else 1,
+                        abs((rk or 0) - rank) // 25, rng.random(), val, k))
+        if len({g[4] for g in got}) >= n * (3 if mature else 1):
+            break
+        win *= 3
+    got.sort()
+    out, vals = [], set()
+    for g in got:
+        v = g[4]
+        fv = v.casefold() if isinstance(v, str) else v
+        if fv in vals:
+            continue
+        vals.add(fv)
+        out.append((v, g[5]))
+        if len(out) == n:
+            break
+    return out
+
+
+def _like_form(pack, key, head, answer):
+    """A distractor written in the answer's inflection where the word has such a
+    form (the answer `cani` asks for `gatti`, not `gatto`): the form sharing the
+    longest ending with the answer, else the headword."""
+    best, score = head, 0
+    for f in _forms(pack, key):
+        k = 0
+        while k < min(len(f), len(answer)) and f[-1 - k] == answer.casefold()[-1 - k]:
+            k += 1
+        if k > score and k >= 1 and abs(len(f) - len(answer)) <= 3:
+            best, score = f, k
+    if best != head and answer[:1].isupper():
+        best = best[:1].upper() + best[1:]
+    return best
+
+
+# ---------------------------------------------------------------- the origin
+
+def origin_of(s, added=None):
+    """What the ⓘ sheet says of a sentence (or of the word alone, s None)."""
+    o = {}
+    if s is not None:
+        try:
+            raw = json.loads(s.get("origin") or "{}")
+        except ValueError:
+            raw = {}
+        if isinstance(raw, dict):
+            o.update({k: raw[k] for k in ("tatoeba", "via", "mid", "book", "place", "entry")
+                      if raw.get(k) not in (None, "", [])})
+        src = SOURCES.get(s.get("source"), "dictionary")
+        if (s.get("ref") or "").startswith("own:"):
+            src = "added"
+        o["source"] = src
+        o["says"] = {
+            "tatoeba": "A sentence and its translation, both written by people on Tatoeba.",
+            "wiktionary": "An example sentence from the word's Wiktionary entry, with its translation.",
+            "chunk": "A passage of your own book or video, with the meaning you saved.",
+            "pivot": "Two Tatoeba sentences linked through a third language%s: check it with care."
+                     % (" (%s)" % o["via"] if o.get("via") else ""),
+            "dictionary": "The word alone, with its meaning from the dictionary.",
+            "added": "A sentence you typed yourself.",
+        }[src]
+        if src in LICENCES:
+            o["licence"] = LICENCES[src]
+    else:
+        o = {"source": "dictionary", "says": "The word alone, with its meaning from the dictionary."}
+    if added:
+        o["added"] = (added.get("at") or "")[:10]
+        o["says"] = "Added by you on %s. %s" % (o["added"], o["says"])
+    return o
+
+
+def _note(o, picture=None):
+    """The origin in one footnote line, and the pictogram's credit in ARASAAC's words."""
+    bits = []
+    if o.get("tatoeba"):
+        nums = ", ".join("#%s%s" % (t.get("no"), " by %s" % t["by"] if t.get("by") else "")
+                         for t in o["tatoeba"] if isinstance(t, dict))
+        bits.append("Tatoeba %s" % nums)
+    elif o["source"] in ("tatoeba", "pivot"):
+        bits.append("Tatoeba")
+    if o.get("via"):
+        bits.append("through %s%s" % (o["via"], ": %s" % _clean(o["mid"]) if o.get("mid") else ""))
+    if o.get("entry"):
+        bits.append("Wiktionary, %s" % _clean(o["entry"]))
+    if o.get("book"):
+        bits.append("%s%s" % (_clean(o["book"]), ", %s" % _clean(o["place"]) if o.get("place") else ""))
+    if o.get("licence"):
+        bits.append(o["licence"])
+    line = "[^o]: %s%s" % (o["says"], (" " + "; ".join(bits) + ".") if bits else "")
+    if picture:
+        line += "\n[^p]: Pictogram %d. %s" % (picture, CREDIT_SHORT)
+    return line
+
+
+CREDIT_SHORT = ("Pictograms author: Sergio Palao. Origin: ARASAAC (http://www.arasaac.org). "
+                "License: CC (BY-NC-SA). Owner: Government of Aragon (Spain)")
+
+
+def reading_of(code, head):
+    """{"reading", "translit"} of a word from the installed dictionary, as a deck's
+    vocab card gets them (lookup's hit: `reading` is Japanese kana, `translit` the
+    romanisation), or {} with no dictionary.  Tests replace this."""
+    try:
+        import lookup                                          # noqa: E402
+        if not lookup.available(code):
+            return {}
+        res = lookup.look_up(code, head) or {}
+        for w in res.get("words") or ():
+            for h in w.get("hits") or ():
+                if fold(h.get("headword"), code) == fold(head, code):
+                    return {"reading": h.get("reading") or "", "translit": h.get("head_sound") or ""}
+    except Exception:                                          # a reading is a help, never a fault
+        return {}
+    return {}
+
+
+# ---------------------------------------------------------------- make
+
+def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
+    """One exercise for `unit`.
+
+    pack       an open practice pack (sqlite3 connection, lib/wordpack.py)
+    unit       its key (`cane`, `cane|dog`), or {"key", "trans"?, "exclude": [translations
+               split off into units of their own, whose sentences the whole word leaves]}
+    sched      the unit's schedule file (wordstore), or None for a word never shown;
+               its `history` steers away from recent sentences, its `added` gives a
+               word added by hand its own meaning and sentence
+    cfg        the pair's settings (wordstore.settings)
+    known      word keys the learner has studied or placed: sentences whose other
+               words are known are preferred
+    seed       any string: the same seed draws the same exercise
+    direction  "production" | "comprehension"; None takes cfg["direction"]
+    avoid      sentence references never to use (the blocked list)
+
+    Returns the dict docs/words.md "Generating" names, plus "footnotes", "unit",
+    "judge_lang" (the language `accept` is in) and "word" (headword, level, rank).
+    None when the word is in neither the pack nor the learner's own words."""
+    u = _unit(unit)
+    cfg = dict(cfg or {})
+    code, gloss = cfg.get("lang") or "", cfg.get("gloss") or "en"
+    sched = sched or {}
+    added = sched.get("added") if isinstance(sched.get("added"), dict) else None
+    rng = random.Random("%s|%s" % (seed, u["key"]))
+    direction = direction or cfg.get("direction") or "production"
+    st = stage(sched)
+    typed = cfg.get("typed", True)
+    word = _word(pack, u["word"]) if pack is not None else None
+    if word is None:
+        if not added:
+            return None
+        word = {"key": u["word"], "head": sched.get("head") or u["word"], "pos": "", "rank": 0,
+                "level": sched.get("level") or 0, "multi": 0, "gloss": added.get("meaning") or "",
+                "nsent": 0}
+    G = languages.get_or_default(gloss)
+    L = languages.get_or_default(code)
+    trans = _trans(pack, word["key"]) if pack is not None else []
+    want_trans = u["trans"] or (fold(added["meaning"], gloss) if added and added.get("meaning") else "")
+    meanings = [t["shown"] for t in trans if not u["trans"] or t["trans"] == u["trans"]]
+    if added and added.get("meaning"):
+        meanings = [added["meaning"]] + [m for m in meanings if m.casefold() != added["meaning"].casefold()]
+    if not meanings and word.get("gloss"):
+        meanings = [word["gloss"]]
+
+    # the sentences this unit may use
+    lowest = int(cfg.get("lowest_source") or 5)
+    avoid = set(avoid or ())
+    cands = []
+    if pack is not None:
+        for s in _sentences(pack, word["key"]):
+            if s["source"] > lowest or s["ref"] in avoid:
+                continue
+            if u["trans"] and s["trans"] != u["trans"]:
+                continue
+            if s["trans"] and s["trans"] in u["exclude"]:
+                continue
+            if not s["trans"] and st == "new":
+                continue           # unsorted: may review a word, never introduce one
+            cands.append(s)
+        if want_trans and not u["trans"]:
+            chosen = [s for s in cands if s["trans"] == want_trans]
+            cands = chosen or cands
+    if added and added.get("sentence") and not cands:
+        own = _clean(added["sentence"])
+        at = own.casefold().find(word["head"].casefold())
+        if at >= 0:
+            import hashlib
+            cands = [{"id": 0, "trans": want_trans, "source": 1, "src": own, "dst": "",
+                      "form": own[at:at + len(word["head"])], "at": at, "len": len(word["head"]),
+                      "hit": "", "level": word["level"], "words": len(own.split()), "whole": 0,
+                      "ref": "own:" + hashlib.sha1(own.encode("utf-8")).hexdigest()[:12],
+                      "origin": "{}", "others": "[]"}]
+    s = _pick_sentence(cands, sched.get("history"), set(known or ()), rng)
+    pics = _pictures(pack, word["key"]) if pack is not None and cfg.get("pictures", True) else []
+    pic = pics[0][0] if pics else None
+    one_pic = bool(pics) and pics[0][1] == 1
+
+    # which form
+    if s is None:
+        if direction == "production":
+            form = 7 if pic and (not meanings or (one_pic and rng.random() < 0.5)) else 6
+        else:
+            form = 8 if pic and one_pic and rng.random() < 0.5 else 6
+        if form == 6 and not meanings:
+            form = 7 if pic else None
+        if form is None:
+            return None
+    elif direction == "comprehension":
+        form = 8 if st == "new" and pic and one_pic and rng.random() < 0.34 else 5
+    elif st == "new":
+        form = 1
+    elif st == "learning":
+        form = 2 if typed else 1
+    else:
+        choices = [2] if typed else [1]
+        if typed and cfg.get("full_sentence", True) and s["whole"] and s["source"] != PIVOT \
+                and s["dst"]:
+            choices.append(4)
+        if cfg.get("build_sentence") and L.spaced and s["source"] != PIVOT and s["dst"] \
+                and len(s["src"].split()) <= BUILD_MAX_WORDS:
+            choices.append(3)
+        form = rng.choice(choices)
+    if form == 5 and not meanings:
+        form = 1
+    hinted = form == 1 or (form == 2 and st != "mature") or (form == 5 and st != "mature")
+    reading = reading_of(code, word["head"]) if cfg.get("reading", "cards") != "off" else {}
+
+    ex = {"form": form, "direction": direction, "graded": "auto",
+          "hint": {"first": "", "gloss_hit": "", "picture": None},
+          "sentence": s["ref"] if s else None, "trans": (s["trans"] if s else want_trans) or "",
+          "unit": u["key"], "judge_lang": code, "near": [], "accept": [],
+          "word": {"key": word["key"], "head": word["head"], "level": word["level"], "rank": word["rank"]},
+          "origin": origin_of(s, added) if s else origin_of(None, added)}
+    picture_used = None
+    kind = L.name
+    footref = "[^o]"
+    near_words = set()
+    if pack is not None:
+        for k in _syn(pack, word["key"]):
+            w2 = _word(pack, k)
+            if w2:
+                near_words.add(w2["head"])
+    if form in (1, 2, 3, 4, 5):
+        answer = s["form"]
+        src = s["src"]
+        before, after = src[:s["at"]], src[s["at"] + s["len"]:]
+        show_pic = pic if hinted and form in (1, 2, 5) else None
+        hit = s["hit"] if (form == 1 or (form == 2 and hinted)) else ""
+        glossline = _gl(_bold_hit(s["dst"], hit, gloss) if hit else s["dst"], G) if s["dst"] else ""
+        if form in (1, 2):
+            text = "[%s[[w]]%s]{tl}" % (_part(before).lstrip(), _part(after).rstrip())
+            what = "Complete the sentence."
+            prompt = "%s %s%s" % (what, ("[%s]{no-bold}" % glossline) if glossline else
+                                  ("(%s)" % _clean(meanings[0]) if meanings else ""), footref)
+            fields = [("prompt", prompt), ("image", PICTURE % show_pic if show_pic else "")]
+            if form == 1:
+                bank = _distractors(pack, word, OPTIONS - 1, rng, mature=st == "mature",
+                                    right=[answer, word["head"]])
+                rows = ["- [w] %s" % _tl(answer)] + ["- [ ] %s" % _tl(_like_form(pack, k, v, answer))
+                                                     for v, k in bank]
+            else:
+                fields += [("answer-mode", "typed"), ("hint", "first-letter" if hinted else "")]
+                rows = ["- [w] %s" % _tl(answer)]
+                ex["hint"]["first"] = fold(answer, code)[:1] if hinted else ""
+            fields.append(("text", text))
+            ex["markdown"] = _block("fill-blanks", fields, rows)
+            ex["answer"] = answer
+            ex["accept"] = [fold(answer, code)]
+            ex["near"] = sorted({fold(f, code) for f in _forms(pack, word["key"])} - {fold(answer, code)}
+                                | {fold(n, code) for n in near_words}) if form == 2 else []
+            ex["hint"]["gloss_hit"] = s["hit"] if hit else ""
+            ex["hint"]["picture"] = show_pic
+            picture_used = show_pic
+        elif form == 3:
+            toks = _clean(src).split()
+            rows = ["- [%d] %s" % (i + 1, _tl(t)) for i, t in enumerate(toks)]
+            ex["markdown"] = _block("construct-sentence", [
+                ("prompt", "Build the sentence. [%s]{no-bold}%s" % (glossline, footref))], rows)
+            ex["answer"] = _clean(src)
+            ex["accept"] = [fold_text(src, code)]
+        elif form == 4:
+            same = [x["src"] for x in cands if fold_text(x["dst"], gloss) == fold_text(s["dst"], gloss)
+                    and x["whole"] and x["source"] != PIVOT]
+            alts = [src] + [x for x in same if x != src]
+            ex["markdown"] = _block("translate-sentence", [
+                ("prompt", "Translate into %s.%s" % (kind, footref)), ("text", glossline)],
+                ["- [x] %s" % _tl(a) for a in alts])
+            ex["answer"] = _clean(src)
+            ex["accept"] = [fold_text(a, code) for a in alts]
+            ex["graded"] = "self"
+        else:  # 5
+            marked = "%s**%s**%s" % (_part(before).lstrip(), _clean(answer), _part(after).rstrip())
+            right = meanings[0]
+            others = _distractors(pack, word, OPTIONS - 1, rng, mature=st == "mature", want="gloss",
+                                  right=meanings)
+            opts = [(right, True)] + [(v, False) for v, _k in others]
+            rng.shuffle(opts)
+            rows = ["- [%s] %s" % ("x" if ok else " ", _gl(v, G)) for v, ok in opts]
+            fields = [("prompt", "What does the word in bold mean here? [%s]{tl}%s"
+                       % (marked, footref)),
+                      ("image", PICTURE % show_pic if show_pic else "")]
+            if reading.get("translit") or reading.get("reading"):
+                fields.append(("explanation-correct", "%s: %s" % (
+                    _clean(word["head"]), _clean(" · ".join(x for x in (reading.get("reading"),
+                                                                       reading.get("translit")) if x)))))
+            ex["markdown"] = _block("single-choice", fields, rows)
+            ex["answer"] = right
+            ex["accept"] = [fold(right, gloss)]
+            ex["judge_lang"] = gloss
+            ex["hint"]["picture"] = show_pic
+            picture_used = show_pic
+    elif form in (6, 7):
+        head = word["head"]
+        flip = not typed or cfg.get("cards") == "flip"
+        production = direction == "production"
+        picture_used = pic if form == 7 else None
+        if form == 7:
+            ex["origin"] = dict(ex["origin"], source="pictogram",
+                                says=("Added by you on %s. " % ex["origin"]["added"]
+                                      if ex["origin"].get("added") else "") +
+                                "The word alone, with an ARASAAC pictogram.",
+                                licence="CC BY-NC-SA 4.0")
+        if flip:
+            ex["graded"] = "self"
+            if form == 7:
+                ex["markdown"] = _block("flashcard", [
+                    ("card-type", "jolly"),
+                    ("front-primary", "![%s](%s)" % ("pictogram", PICTURE % pic)),
+                    ("front-secondary", "What is this in %s?%s" % (kind, footref)),
+                    ("back-primary", _tl(head)),
+                    ("back-secondary", _clean(reading.get("reading") or reading.get("translit") or ""))])
+            else:
+                ex["markdown"] = _block("flashcard", [
+                    ("card-type", "vocab"), ("target", _tl(head)),
+                    ("reading", _clean(reading.get("reading", ""))),
+                    ("transliteration", _clean(reading.get("translit", ""))),
+                    ("meaning", _gl("; ".join(meanings[:3]), G)),
+                    ("source", "Where this comes from%s" % footref),
+                    ("direction", "reverse" if production else "forward")])
+            ex["answer"] = head if production or form == 7 else meanings[0]
+            ex["accept"] = [fold(head, code)] if production or form == 7 else \
+                [fold(m, gloss) for m in meanings]
+            if not (production or form == 7):
+                ex["judge_lang"] = gloss
+        elif form == 7 or production:
+            if form == 7:
+                prompt = "Type the %s word for this picture.%s" % (kind, footref)
+            else:
+                prompt = "Type the %s word for: %s%s" % (kind, _gl("; ".join(meanings[:3]), G), footref)
+            ex["markdown"] = _block("fill-blanks", [
+                ("prompt", prompt), ("image", PICTURE % pic if form == 7 else ""),
+                ("answer-mode", "typed"), ("hint", "first-letter" if st != "mature" else ""),
+                ("text", "[[[w]]]{tl}")], ["- [w] %s" % _tl(head)])
+            ex["answer"] = head
+            ex["accept"] = [fold(head, code)]
+            ex["near"] = sorted(({fold(f, code) for f in _forms(pack, word["key"])} if pack else set())
+                                - {fold(head, code)} | {fold(n, code) for n in near_words})
+            ex["hint"]["first"] = fold(head, code)[:1] if st != "mature" else ""
+            ex["hint"]["picture"] = picture_used
+        else:
+            # comprehension, typed: the meaning is typed, in the gloss language
+            ex["markdown"] = _block("fill-blanks", [
+                ("prompt", "What does %s mean? Type it in %s.%s" % (_tl(head), G.name, footref)),
+                ("answer-mode", "typed"), ("text", "[[w]]")],
+                ["- [w] %s" % _gl(m, G) for m in meanings[:6]])
+            ex["answer"] = meanings[0]
+            ex["accept"] = [fold_text(m, gloss) for m in meanings]
+            ex["judge_lang"] = gloss
+    else:  # 8, picture choice
+        head = word["head"]
+        ex["origin"] = dict(origin_of(None, added), source="pictogram",
+                            says="The word alone, with ARASAAC pictograms.", licence="CC BY-NC-SA 4.0")
+        if rng.random() < 0.5:
+            others = _distractors(pack, word, OPTIONS - 1, rng, want="pict", right=[pic])
+            opts = [(pic, True)] + [(v, False) for v, _k in others]
+            rng.shuffle(opts)
+            ex["markdown"] = _block("single-choice", [
+                ("prompt", "Which picture is %s?%s" % (_tl(head), footref))],
+                ["- [%s] ![%s](%s)" % ("x" if ok else " ", "picture %d" % (i + 1), PICTURE % v)
+                 for i, (v, ok) in enumerate(opts)])
+            ex["answer"] = str(pic)
+            ex["accept"] = [str(pic)]
+        else:
+            others = _distractors(pack, word, OPTIONS - 1, rng, right=[head])
+            opts = [(head, True)] + [(v, False) for v, _k in others]
+            rng.shuffle(opts)
+            ex["markdown"] = _block("single-choice", [
+                ("prompt", "Which word names this picture?%s" % footref), ("image", PICTURE % pic)],
+                ["- [%s] %s" % ("x" if ok else " ", _tl(v)) for v, ok in opts])
+            ex["answer"] = head
+            ex["accept"] = [fold(head, code)]
+        picture_used = pic
+    ex["footnotes"] = _note(ex["origin"], picture_used)
+    if picture_used:
+        ex["markdown"] = ex["markdown"].replace(footref, footref + "[^p]", 1)
+        ex["origin"]["pictogram"] = {"id": picture_used, "credit": CREDIT_SHORT,
+                                     "licence": "CC BY-NC-SA 4.0"}
+    return ex
