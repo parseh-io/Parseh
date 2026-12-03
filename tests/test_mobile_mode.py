@@ -125,7 +125,7 @@ class HubTests(unittest.TestCase):
 
     def test_the_browser_layout_keeps_every_door(self):
         got = self.hrefs('browser')
-        for href in ('/books/', '/youtube/', '/studio/', '/exercises/', '/later/', '/anki/sync/', '/clips/',
+        for href in ('/books/', '/youtube/', '/studio/', '/exercises/', '/words/', '/later/', '/anki/sync/', '/clips/',
                      '/settings/reading-help/', '/guide/', '/'):
             self.assertIn(href, got)
         self.assertTrue(any('data-parseh-stop' in a for t, a in self.page.of('browser')))
@@ -146,7 +146,8 @@ class HubTests(unittest.TestCase):
         import project
         # (and the chunks flagged to review later, a door for studying: a phone
         # may flag, list, go to, remove, test itself and copy -- lib/later.js)
-        self.assertEqual(self.hrefs('mobile'), ['/', '/books/', '/youtube/', '/studio/', '/exercises/', '/later/',
+        # (and the Words door, a0.8.0: words studied from sentences -- lib/words.js)
+        self.assertEqual(self.hrefs('mobile'), ['/', '/books/', '/youtube/', '/studio/', '/exercises/', '/words/', '/later/',
                                                 '/guide/', '/m/install/', '/licences/', project.GITHUB_URL, project.WEBSITE_URL, author.SITE_URL])
         els = self.page.of('mobile')
         buttons = [a.get('data-parseh-mode') or ('theme' if 'data-parseh-theme' in a else a.get('data-pick'))

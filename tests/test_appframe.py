@@ -58,7 +58,7 @@ class Lists(unittest.TestCase):
         self.assertGreaterEqual(len(matches), 10, "MOBILE_PAGES read")
         # a path each entry matches, written out, so the test sees what a person would follow
         samples = ["/", "/index.html", "/books/", "/books/persian/mini-fa/reader/", "/books/a/b/c/reader/index.html",
-                   "/exercises/", "/exercises/deck/english/x/study", "/youtube/", "/youtube/c/chan/",
+                   "/exercises/", "/exercises/deck/english/x/study", "/words/", "/words/it-en/study", "/youtube/", "/youtube/c/chan/",
                    "/youtube/v/abc/", "/studio/", "/studio/doc/doc-1", "/licences/", "/later/",
                    "/m/settings/", "/m/settings/backups/",
                    "/m/books/add/", "/m/books/add/recording/", "/m/docs/add/", "/m/decks/add/",

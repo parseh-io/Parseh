@@ -2545,11 +2545,12 @@ async function endToEnd(browser) {
     await page.goto(url('/'));
     const doors = page.locator('.hub .doors > a.door');
     const hrefs = await doors.evaluateAll(ds => ds.map(d => d.getAttribute('href')));
-    assert(JSON.stringify(hrefs) === '["/books/","/youtube/","/studio/","/exercises/"]',
-           `four doors, Exercises right after Studio (${hrefs.join(' ')})`);
-    const boxes = await doors.evaluateAll(ds => ds.map(d => { const r = d.getBoundingClientRect(); return [r.left, r.top, r.right]; }));
+    // a0.8.0: six doors, three to a row (Words and Review later joined them)
+    assert(JSON.stringify(hrefs.slice(0, 4)) === '["/books/","/youtube/","/studio/","/exercises/"]',
+           `Exercises right after Studio (${hrefs.join(' ')})`);
+    const boxes = (await doors.evaluateAll(ds => ds.map(d => { const r = d.getBoundingClientRect(); return [r.left, r.top, r.right]; }))).slice(0, 3);
     assert(boxes.every(b => Math.abs(b[1] - boxes[0][1]) < 1) && boxes.every((b, i) => !i || b[0] >= boxes[i - 1][2]),
-           `the four doors share one row at 1280px (tops ${boxes.map(b => Math.round(b[1])).join(', ')})`);
+           `the first three doors share one row at 1280px (tops ${boxes.map(b => Math.round(b[1])).join(', ')})`);
     const xDoor = doors.nth(3);
     assert(await xDoor.locator('.dname').textContent() === 'Exercises'
            && await xDoor.locator('.dfa').textContent() === 'تمرین‌ها',

@@ -1,0 +1,103 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Parseh — the Words door's pages (lib/wordspage.py, lib/words.js, a0.8.0).
+
+   Every colour is a token both parseh.css and the studio's app.css define (--bg, --card, --ink, --dim, --rule,
+   --accent), with the light theme's colour behind it, so the three themes carry over and the study page (the
+   studio's look) and the door's other pages (the toolbox's) share this one sheet.  Text is --ink or --dim.
+
+   ONE COLUMN FOR BOTH LAYOUTS, as /later/ is: a row is a finger's height under the mobile mode or a coarse
+   pointer.  No viewport units in a fixed box (lib/pagezoom.js scales the page): the sheet is sized in
+   percentages of the screen it is fixed to. */
+.wd-main{max-width:760px;margin:0 auto;padding:18px 16px 12vh;
+  font:15px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,system-ui,sans-serif;color:var(--ink,#241e21)}
+.wd-main h1.idx a.wd-up{color:inherit}
+.wd-line{color:var(--dim,#6b5f65);margin:-4px 0 14px}
+.wd-dim{color:var(--dim,#6b5f65)}
+.wd-warn{color:var(--danger,#a32a3c)}
+.wd-note{background:var(--boxbg,#f7f1f3);border-left:3px solid var(--accent,#be3455);padding:6px 10px;border-radius:4px}
+.wd-h2{font-size:16px;font-weight:600;margin:0 0 6px}
+.wd-card{background:var(--card,#fff);border:1px solid var(--rule,#e3d9dd);border-radius:12px;padding:14px 16px;margin:0 0 12px}
+.wd-card p{margin:6px 0}
+.wd-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.wd-btn{font:inherit;font-size:14px;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  padding:6px 14px;min-height:34px;border:1px solid var(--rule,#e3d9dd);border-radius:8px;background:var(--bg,#f3eff1);
+  color:var(--ink,#241e21);cursor:pointer;text-decoration:none;-webkit-tap-highlight-color:transparent}
+.wd-btn:hover{border-color:var(--accent,#be3455)}
+.wd-btn:disabled{opacity:.55;cursor:default}
+.wd-primary{background:var(--accent,#be3455);border-color:var(--accent,#be3455);color:var(--accent-fg,#fff)}
+.wd-big{font-size:16px;padding:8px 22px}
+.wd-in{font:inherit;font-size:15px;padding:5px 8px;border:1px solid var(--rule,#e3d9dd);border-radius:6px;
+  background:var(--card,#fff);color:var(--ink,#241e21);max-width:100%}
+.wd-lab{display:block;margin:8px 0;color:var(--dim,#6b5f65);font-size:13.5px}
+.wd-lab .wd-in{display:block;width:100%;box-sizing:border-box;margin-top:3px;color:var(--ink,#241e21)}
+.wd-lab .wd-row .wd-in{display:inline-block;width:auto;flex:1;min-width:0;margin:0}
+.wd-chooser label{margin-right:10px;white-space:nowrap}
+.wd-rows{list-style:none;margin:6px 0;padding:0}
+.wd-r{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--rule,#e3d9dd)}
+.wd-r:first-child{border-top:0}
+.wd-rname{font-weight:600;min-width:7em}
+.wd-rcount{flex:1;color:var(--dim,#6b5f65);font-size:13.5px}
+.wd-range{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.wd-settings summary{cursor:pointer}
+.wd-set{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;
+  border-top:1px solid var(--rule,#e3d9dd)}
+.wd-set input[type=number]{width:6em}
+.wd-check{justify-content:flex-start}
+.wd-progress{display:flex;flex-direction:column;gap:4px}
+.wd-progress progress{width:100%}
+.wd-langs{list-style:none;padding:0;margin:8px 0}
+.wd-langs li{padding:6px 0;border-top:1px solid var(--rule,#e3d9dd)}
+.wd-lang{font-weight:600;color:var(--ink,#241e21);text-decoration:none;margin-right:8px}
+.wd-native{font-size:18px}
+.wd-also{font-size:13.5px;color:var(--dim,#6b5f65);margin-left:6px}
+.wd-list{padding-left:20px}
+.wd-sent{border-top:1px solid var(--rule,#e3d9dd);padding:8px 0}
+.wd-sent p{margin:2px 0}
+.wd-src{font-size:17px}
+.wd-dst{color:var(--dim,#6b5f65)}
+.wd-origin{font-size:13px;color:var(--dim,#6b5f65)}
+.wd-blocked .wd-src{text-decoration:line-through}
+
+/* the chips of a word's meanings (+ Add a word) */
+.wd-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.wd-chip{font:inherit;font-size:14px;padding:4px 12px;border-radius:999px;border:1px solid var(--rule,#e3d9dd);
+  background:var(--bg,#f3eff1);color:var(--ink,#241e21);cursor:pointer}
+.wd-chip[aria-pressed=true]{border-color:var(--accent,#be3455);box-shadow:inset 0 0 0 1px var(--accent,#be3455)}
+.wd-cand{border-top:1px solid var(--rule,#e3d9dd);padding-top:8px;margin-top:8px}
+.wd-cand-head{margin:4px 0}
+.wd-cand-head b{font-size:18px}
+.wd-opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.wd-q{font-size:18px}
+.wd-credit{font-size:12.5px;color:var(--dim,#6b5f65)}
+
+/* ---------------------------------------------------------------- the sheet */
+.wd-sheet-back{position:fixed;inset:0;z-index:90;background:rgba(20,12,16,.38);display:flex;align-items:center;
+  justify-content:center;padding:16px;box-sizing:border-box}
+.wd-sheet{background:var(--card,#fff);color:var(--ink,#241e21);border-radius:14px;width:100%;max-width:560px;max-height:88%;
+  display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.25);
+  font:15px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,system-ui,sans-serif}
+.wd-sheet-head{display:flex;align-items:center;gap:8px;padding:12px 16px 4px}
+.wd-sheet-head h2{flex:1;margin:0;font-size:17px}
+.wd-x{font:inherit;font-size:22px;line-height:1;border:0;background:none;color:var(--dim,#6b5f65);cursor:pointer;
+  min-width:36px;min-height:36px}
+.wd-sheet-body{padding:4px 16px 8px;overflow:auto}
+.wd-sheet-acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;padding:8px 16px 14px}
+.wd-sheet-acts:empty{display:none}
+.wd-toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:95;max-width:90%;
+  background:var(--ink,#241e21);color:var(--bg,#f3eff1);padding:8px 14px;border-radius:8px;font-size:14px}
+.wd-toast.wd-bad{background:var(--danger,#a32a3c);color:#fff}
+
+/* the study page: the hint, under the exercise */
+.wd-hint{margin:10px 0;padding:8px 12px;border-radius:8px;background:var(--boxbg,#f7f1f3)}
+.wd-hint p{margin:2px 0}
+.wd-hint-pic{max-width:140px;display:block;margin-top:6px}
+.wd-study #btn-origin{min-width:40px}
+
+/* A FINGER: every control a finger's height, and the sheet comes up from the foot of the screen */
+html[data-mode=mobile] .wd-btn,html[data-mode=mobile] .wd-chip,html[data-mode=mobile] .wd-in{min-height:44px}
+@media (pointer:coarse){.wd-btn,.wd-chip,.wd-in{min-height:44px}}
+html[data-mode=mobile] .wd-sheet-back{align-items:flex-end;padding:0}
+html[data-mode=mobile] .wd-sheet{max-width:none;border-radius:14px 14px 0 0;max-height:92%}
+html[data-mode=mobile] .wd-r{flex-wrap:wrap}
+html[data-mode=mobile] .wd-rcount{flex-basis:100%;order:3}
+@media (max-width:480px){.wd-opts{grid-template-columns:1fr}.wd-r{flex-wrap:wrap}.wd-rcount{flex-basis:100%;order:3}}

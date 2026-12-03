@@ -1,0 +1,876 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The Words door's pages and routes (a0.8.0, docs/words.md "The door's pages").
+
+    /words/                         the door: which language, glossed in which, and what each pair has due
+    /words/<pair>/                  one pair: its corpus and pack, levels, topics, placement, settings, + Add a word
+    /words/<pair>/study             studying: today's reviews, then the words added by hand, then new words
+    /words/<pair>/word/<file>       a word's page: its senses, its schedule, its sentences and their origin
+    GET  /words/api/state|overview|word|decks|build      reads
+    POST /words/api/next|judge|answer|add|add-confirm|bring-forward|block|keep|settings|placement|
+                    placement-done|build                 the door's own writes
+
+`<pair>` is wordstore.pair_name: `it-en`, `ar.egy-en`.  `<file>` is a schedule
+file's name without `.json` (wordstore.file_of), so a key with a bar or a
+Persian word stays one path segment.
+
+WHAT LIVES WHERE.  Everything the door KNOWS is lib/wordstore.py (schedules,
+counts, adding, blocking, placement) and lib/wordgen.py (an exercise and its
+judging); nothing here decides anything they decide.  This module draws the
+pages, turns a request into one of their calls and back, renders an exercise
+with the studio's own renderer (decks.render_item), copies a kept exercise into
+an ordinary deck, and runs the pack's build as a task of lib/tasks.py so that
+it is shown, survives a restart and, in the app mode, gives way to the pages.
+
+WHO MAY.  As the Exercises door: every device that has been let in studies and
+writes its answers (serve.py's gate answers every other one before a route is
+reached).  Getting a corpus is the reading help's own route and setting
+(/lookup/api/getcorpus, "reading.get"); the pack is built from it on the same
+terms, so the build asks the same setting.
+
+TWO LAYOUTS.  The door, a pair and a word's page are the toolbox's own pages
+(lib/parseh.js: the mode, the theme, the app bar), one column under the bar
+that serves the computer and a finger alike (lib/words.css).  The study page is
+the studio's, as a deck's study page is, because the exercise is the studio's
+and so are its styles (app.css) and its binding (app.js bindExercises).
+"""
+import html
+import json
+import os
+import re
+import sys
+import threading
+import urllib.parse
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+ROOT = os.path.dirname(HERE)
+for _p in (HERE, os.path.join(ROOT, "markdown", "app"), os.path.join(ROOT, "markdown", "exlex")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+import languages                                              # noqa: E402
+import wordgen                                                # noqa: E402
+import wordpack                                               # noqa: E402
+import wordstore                                              # noqa: E402
+
+BASE = "/words"
+APP = "Parseh"
+TASK_KIND = "wordpack"              # the resume kind of a pack's build (lib/tasks.py, lib/tasklist.js)
+
+# a pair as an address: a language's key (a variety has a dot) and a gloss code
+PAIR_RE = re.compile(r"^([a-z]{2,3}(?:\.[a-z0-9]{2,8})?)-([a-z]{2,3})$")
+PAGE_RE = re.compile(r"^/words/([a-z]{2,3}(?:\.[a-z0-9]{2,8})?-[a-z]{2,3})(/.*)?$")
+FILE_RE = re.compile(r"^[A-Za-z0-9%._-]{1,600}$")
+PICTURE_RE = re.compile(r"^images/arasaac-([0-9]{1,7})\.png$")
+
+# What a gloss other than English loses: the dictionary is Wiktionary's English
+# edition, so its senses, its example sentences and WordNet's topics name words
+# in English.  Said on the pair's page rather than discovered.
+NOT_ENGLISH = ("Glossed in %s, the door has no dictionary-led senses, no Wiktionary examples and no WordNet "
+               "topics: those name their meanings in English. Sentences, levels, pictograms and your own "
+               "words work the same.")
+
+HELPS = (("numbers", "Tatoeba's sentence numbers and authors"),
+         ("examples", "Wiktionary's example sentences"),
+         ("senses_by", "senses split by translation"),
+         ("topics", "topics"),
+         ("pictograms", "pictograms"),
+         ("pivots", "sentences through a third language"),
+         ("chunks", "your own glossed chunks"))
+
+
+class PageError(ValueError):
+    """A request this module refuses, in plain words; `status` is the HTTP answer."""
+
+    def __init__(self, message, status=400):
+        super().__init__(message)
+        self.status = status
+
+
+def esc(s):
+    return html.escape("" if s is None else str(s), quote=True)
+
+
+# ---------------------------------------------------------------- pairs
+
+def lang_view(L):
+    return {"code": L.code, "key": L.key, "name": L.name, "native": L.native, "dir": L.dir}
+
+
+def parse_pair(name):
+    """(code, gloss) of `it-en`, or PageError: a language that is not here, or a pair of one language."""
+    m = PAIR_RE.match(name or "")
+    if not m:
+        raise PageError("no such pair of languages", 404)
+    code, gloss = m.group(1), m.group(2)
+    try:
+        L, G = languages.get(code), languages.get(gloss)
+    except KeyError:
+        raise PageError("no such language", 404)
+    if L.code == G.code:
+        raise PageError("a language is not glossed in itself", 404)
+    if wordstore.pair_name(code, gloss) != name:
+        raise PageError("no such pair of languages", 404)
+    return code, gloss
+
+
+def pair_of(q):
+    """(code, gloss) from a request's `code` and `gloss` (a body or a query)."""
+    code = str(q.get("code") or "").strip()
+    gloss = str(q.get("gloss") or "").strip()
+    if not code or not gloss:
+        raise PageError("which pair? code and gloss are needed")
+    return parse_pair("%s-%s" % (code, gloss))
+
+
+def pair_url(code, gloss, rest=""):
+    return "%s/%s/%s" % (BASE, wordstore.pair_name(code, gloss), rest)
+
+
+def _corpus():
+    import corpus
+    return corpus
+
+
+def corpus_state(code, gloss):
+    c = _corpus()
+    if not c.available(code, gloss):
+        return {"installed": False}
+    meta = c.about(code, gloss) or {}
+    try:
+        size = os.path.getsize(c.path_for(code, gloss))
+    except OSError:
+        size = 0
+    return {"installed": True, "pairs": meta.get("pairs", ""), "built": meta.get("built", ""), "size": size,
+            "licence": meta.get("licence", ""), "source": meta.get("source", "")}
+
+
+def pack_state(code, gloss, corpus_built=""):
+    """{"state": "missing"|"out of date"|"ready", "built", "has": [sentences], "bands", "size"}.
+
+    Out of date: of another format (the store will not open it), or built from
+    an older corpus than the one now installed."""
+    path = wordpack.path_for(code, gloss)
+    if not os.path.isfile(path):
+        return {"state": "missing"}
+    import sqlite3
+    try:
+        c = sqlite3.connect("file:%s?mode=ro" % path, uri=True)
+        try:
+            meta = {k: v for k, v in c.execute("SELECT key, value FROM meta")}
+        finally:
+            c.close()
+    except sqlite3.Error:
+        return {"state": "out of date", "why": "it cannot be read"}
+    out = {"state": "ready", "built": meta.get("built", ""), "size": os.path.getsize(path)}
+    if str(meta.get("format")) != str(wordpack.PACK_FORMAT):
+        out.update(state="out of date", why="it was built by another version of %s" % APP)
+    elif corpus_built and meta.get("corpus_built") and meta["corpus_built"] != corpus_built:
+        out.update(state="out of date", why="the sentences were fetched again since")
+    try:
+        has = json.loads(meta.get("has") or "{}")
+    except ValueError:
+        has = {}
+    out["has"] = [said for key, said in HELPS if isinstance(has, dict) and has.get(key)]
+    try:
+        out["bands"] = json.loads(meta.get("bands") or "[]")
+    except ValueError:
+        out["bands"] = []
+    return out
+
+
+def can_build():
+    return callable(getattr(wordpack, "build", None))
+
+
+def pictograms_here():
+    try:
+        import arasaacsearch
+        return bool(arasaacsearch.pictured())
+    except Exception:                                          # noqa: BLE001 -- a help, never a fault
+        return False
+
+
+def state(code, gloss, now=None, where=None):
+    """Everything the pair's page draws, in one answer."""
+    L, G = languages.get(code), languages.get(gloss)
+    cs = corpus_state(code, gloss)
+    ps = pack_state(code, gloss, cs.get("built", ""))
+    out = {"ok": True, "pair": wordstore.pair_name(code, gloss), "code": L.key, "gloss": G.code,
+           "lang": lang_view(L), "gloss_lang": lang_view(G), "corpus": cs, "pack": ps,
+           "can_build": can_build(), "build": build_task(code, gloss),
+           "not_english": "" if G.code == "en" else NOT_ENGLISH % G.name,
+           "pictograms": pictograms_here(),
+           "settings": _public_settings(wordstore.settings(code, gloss)),
+           "counts": wordstore.hub_counts(code, gloss, now)}
+    if ps["state"] == "ready":
+        lv = wordstore.levels(code, gloss, now)
+        tp = wordstore.topics(code, gloss, now)
+        out["levels"] = lv.get("levels") or []
+        out["topics"] = tp.get("topics") or []
+        out["topics_hidden"] = tp.get("hidden") or 0
+        out["topic_min"] = tp.get("min_words") or wordstore.TOPIC_MIN
+    pair = wordstore._pair(code, gloss)
+    out["placement"] = (pair.get("placement") or {}).get("rank")
+    return out
+
+
+def _public_settings(cfg):
+    return {k: cfg[k] for k in wordstore.DEFAULTS}
+
+
+def overview(glossed=None, now=None):
+    """The door's page: every language, the gloss its books are glossed in, and each pair studied with its due count."""
+    glossed = glossed or {}
+    stats = wordstore.hub_stats(now)
+    rows = []
+    for L in languages.LANGS.values():
+        g = glossed.get(L.code) or ("en" if L.code != "en" else "it")
+        pairs = []
+        for name, row in sorted(stats["by_pair"].items()):
+            code, _, gl = name.rpartition("-")
+            if languages.get_or_default(code).code == L.code:
+                pairs.append({"pair": name, "code": code, "gloss": gl,
+                              "gloss_name": languages.get_or_default(gl).name, "due": row["due"],
+                              "added": row["added"], "studied": row["studied"]})
+        rows.append(dict(lang_view(L), glossed=g, pairs=pairs, due=sum(p["due"] for p in pairs)))
+    return {"ok": True, "languages": rows, "due": stats["due"],
+            "glosses": [lang_view(G) for G in languages.LANGS.values()]}
+
+
+# ---------------------------------------------------------------- the build
+
+_BUILD_LOCK = threading.Lock()
+
+
+def _tasks():
+    import tasks
+    return tasks
+
+
+def build_task(code, gloss):
+    """The pair's newest build, live or ended (None when none was ever started)."""
+    pair = wordstore.pair_name(code, gloss)
+    try:
+        found = [t for t in _tasks().find(kind="words", pair=pair) if not t.get("dismissed")]
+    except Exception:                                          # noqa: BLE001
+        return None
+    if not found:
+        return None
+    t = max(found, key=lambda t: t.get("at") or 0)
+    return {k: t.get(k) for k in ("id", "state", "line", "done", "total", "error", "at")}
+
+
+def _build_work(t, code, gloss):
+    def say(line):
+        t(str(line)[:300])
+
+    def progress(done, total=None):
+        t(t.record.get("line") or "Building", done=done, total=total)
+
+    def cancel():
+        return t.cancelled()
+    path = wordpack.build(code, gloss, say=say, progress=progress, cancel=cancel)
+    return {"line": "The practice pack is ready", "path": os.path.relpath(path or wordpack.path_for(code, gloss),
+                                                                         ROOT)}
+
+
+def build_start(code, gloss):
+    """Build (or build again) the pair's practice pack, as a task -> its id."""
+    if not can_build():
+        raise PageError("This %s cannot build a practice pack yet." % APP, 501)
+    if not _corpus().available(code, gloss):
+        raise PageError("Get the sentences first: the pack is made from them.", 409)
+    T = _tasks()
+    pair = wordstore.pair_name(code, gloss)
+    with _BUILD_LOCK:
+        for t in T.live():
+            if t.get("kind") == "words" and t.get("pair") == pair:
+                return t["id"]
+        L, G = languages.get(code), languages.get(gloss)
+        label = "Building the practice pack: %s glossed in %s" % (L.name, G.name)
+        rel = os.path.relpath(wordpack.path_for(code, gloss), ROOT)
+        return T.start("words", "Starting", lambda t: _build_work(t, code, gloss), expect=rel,
+                       resume={"kind": TASK_KIND, "code": L.key, "gloss": G.code}, label=label, pair=pair)
+
+
+def build_resume(t):
+    """lib/tasks.py's resumer for a build a restart stopped: build it again from the start."""
+    return _build_work(t, t.args["code"], t.args["gloss"])
+
+
+# ---------------------------------------------------------------- an exercise, drawn
+
+def asset_url(studio_base):
+    """htmlgen's asset_base: a pictogram named as the studio names one it copies, served from the studio."""
+    def url(path):
+        m = PICTURE_RE.match(path or "")
+        return "%s/arasaac/%s.png" % (studio_base, m.group(1)) if m else None
+    return url
+
+
+def render(code, ex, studio_base="/studio", solved=False):
+    import decks
+    return decks.render_item({"lang": languages.get_or_default(code).code},
+                             {"markdown": ex["markdown"], "footnotes": ex.get("footnotes") or ""},
+                             asset_url(studio_base), preview=solved)
+
+
+def exercise_view(code, r, studio_base="/studio"):
+    """wordstore.next's answer, with the exercise drawn: what the study page needs and nothing it does not."""
+    if r.get("state") != "ok":
+        return dict(r, ok=True)
+    ex = r["exercise"]
+    out = {"ok": True, "state": "ok", "kind": r["kind"], "unit": r["unit"], "counts": r["counts"],
+           "next_due": r.get("next_due"), "preview": r.get("preview") or {}, "post": r["post"],
+           "html": render(code, ex, studio_base)}
+    for k in ("form", "graded", "hint", "accept", "near", "judge_lang", "origin", "sentence", "trans", "word",
+              "answer", "markdown", "footnotes", "direction"):
+        out[k] = ex.get(k)
+    out["form_name"] = wordgen.FORMS.get(ex.get("form"), "")
+    word = (ex.get("word") or {}).get("key") or wordstore._base(r["unit"])
+    out["word_url"] = word_href(r.get("pair") or "", word)
+    if ex.get("graded") == "self":
+        out["solution"] = render(code, ex, studio_base, solved=True)
+    return out
+
+
+def word_href(pair, key):
+    """A word's page, relative to the study page (…/<pair>/study): word/<file>."""
+    return "word/" + wordstore.file_of(wordstore._base(key))[:-len(".json")]
+
+
+def _filter_of(q):
+    """A study filter from a request: level, levels "2-3", topic, added, below."""
+    f = {}
+    lv = str(q.get("level") or "").strip()
+    if re.fullmatch(r"[1-9]", lv):
+        f["level"] = int(lv)
+    rng = re.fullmatch(r"([1-9])-([1-9])", str(q.get("levels") or "").strip())
+    if rng:
+        a, b = sorted((int(rng.group(1)), int(rng.group(2))))
+        f.pop("level", None)
+        f["levels"] = list(range(a, b + 1))
+    topic = str(q.get("topic") or "").strip()
+    if topic == "added":
+        f["added"] = True
+    elif topic:
+        f["topic"] = topic[:200]
+    if q.get("added") in (True, "1", 1):
+        f["added"] = True
+    if q.get("below") in (True, "1", 1):
+        f["below"] = True
+    return f
+
+
+# ---------------------------------------------------------------- keep this one
+
+def decks_of(code):
+    import decks
+    L = languages.get(code)
+    return {"ok": True, "default": default_deck_name(L.code),
+            "decks": [{"folder": d["folder"], "slug": d["slug"], "name": d["name"], "lang": d["lang"]}
+                      for d in decks.list_decks(lang=L.code)]}
+
+
+def default_deck_name(code):
+    return "Words · %s" % languages.get(code).name
+
+
+def _pictures(markdown):
+    return sorted(set(int(x) for x in re.findall(r"images/arasaac-([0-9]{1,7})\.png", markdown or "")))
+
+
+def keep(code, gloss, body):
+    """Copy a generated exercise into an ordinary deck of the Exercises door, its
+    origin in its footnotes (and in the item's origin, which the deck shows as
+    its title).  The deck: the one named by folder and slug, or a new one with
+    the name given (default "Words · <language>", found again when it exists)."""
+    import decks
+    L = languages.get(code)
+    markdown, footnotes = body.get("markdown"), body.get("footnotes") or ""
+    if body.get("unit") and body.get("ref") and not markdown:
+        ex = exercise_for_sentence(code, gloss, str(body["unit"]), str(body["ref"]))
+        markdown, footnotes = ex["markdown"], ex.get("footnotes") or ""
+    if not isinstance(markdown, str) or not markdown.strip() or len(markdown) > 20000 \
+            or not isinstance(footnotes, str) or len(footnotes) > 5000:
+        raise PageError("which exercise?")
+    folder, slug = body.get("folder"), body.get("slug")
+    if not (isinstance(folder, str) and isinstance(slug, str) and folder and slug):
+        name = str(body.get("name") or default_deck_name(L.code)).strip()[:120] or default_deck_name(L.code)
+        found = [d for d in decks.list_decks(lang=L.code) if d["name"] == name]
+        deck = found[0] if found else decks.create_deck(name, L.code)
+        folder, slug = deck["folder"], deck["slug"]
+    try:
+        deck = decks.get_deck(folder, slug)
+    except decks.NotFound:
+        raise PageError("that deck is not here any more", 404)
+    if deck["lang"] != L.code:
+        raise PageError("that deck is in another language")
+    # the pictogram goes into the deck as the deck's own picture, as the exercise form copies one
+    try:
+        import arasaacsearch
+    except ImportError:                                        # pragma: no cover
+        arasaacsearch = None
+    for pid in _pictures(markdown + "\n" + footnotes):
+        found = arasaacsearch.picture(pid) if arasaacsearch else None
+        if not found:
+            continue
+        with open(found, "rb") as fh:
+            final = decks.add_image(folder, slug, "arasaac-%d.png" % pid, fh.read())
+        if final != "arasaac-%d.png" % pid:
+            markdown = markdown.replace("images/arasaac-%d.png" % pid, "images/" + final)
+    title = "Words: %s glossed in %s" % (L.name, languages.get(gloss).name)
+    try:
+        made = decks.add_item(folder, slug, markdown, footnotes, origin={"title": title})
+    except decks.Conflict:
+        return {"ok": True, "state": "already", "deck": {"folder": folder, "slug": slug, "name": deck["name"]}}
+    except decks.DeckError as e:
+        raise PageError(str(e))
+    return {"ok": True, "state": "kept", "item": made.get("id"), "warnings": made.get("warnings") or [],
+            "deck": {"folder": folder, "slug": slug, "name": deck["name"],
+                     "url": "/exercises/deck/%s/%s/" % (folder, slug)}}
+
+
+def exercise_for_sentence(code, gloss, unit, ref):
+    """An exercise of `unit` made from the one sentence `ref` (a word's page's Keep this one): every other
+    sentence of the word is avoided, so wordgen has that one to use."""
+    word = wordstore._base(unit)
+    c = wordstore._open_pack(code, gloss)
+    if c is None:
+        raise PageError("the pair has no practice pack", 409)
+    try:
+        refs = [r for (r,) in c.execute("SELECT ref FROM sent WHERE key = ?", (word,))]
+        if ref not in refs:
+            raise PageError("that sentence is not the word's", 404)
+        cfg = wordstore.settings(code, gloss)
+        d = wordstore.pair_dir(code, gloss)
+        sched = wordstore._read_sched(d, unit)
+        ex = wordgen.make(c, unit, sched, cfg, set(), seed="keep|%s|%s" % (unit, ref),
+                          avoid=set(refs) - {ref})
+    finally:
+        c.close()
+    if ex is None or ex.get("sentence") != ref:
+        raise PageError("no exercise can be made of that sentence", 409)
+    return ex
+
+
+# ---------------------------------------------------------------- the pages
+
+def _shell(title, where, body, script=True, attrs=""):
+    import mobile
+    return """<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>%(title)s &mdash; %(app)s</title>
+%(apphead)s
+<link rel="stylesheet" href="/lib/parseh.css">
+<link rel="stylesheet" href="/lib/langs.css">
+<link rel="stylesheet" href="/lib/mobile.css">
+<link rel="stylesheet" href="/lib/words.css">
+<script src="/lib/parseh.js"></script>
+%(script)s
+</head><body class="index wd-page" data-mobile-page%(attrs)s>
+<div class="parseh-bar" data-layout="browser">
+  <a class="home" href="/"><span class="glyph" lang="fa">&#x67E;</span><span class="word">%(app)s</span></a>
+  <span class="where">%(where)s</span>
+  <span class="sp"></span>
+  %(modes)s
+  <a class="parseh-btn" href="/guide/" title="the guide: how to use Parseh">guide</a>
+  <button type="button" data-parseh-theme title="theme">&#9680;</button>
+</div>
+<div class="parseh-bar m-bar" data-layout="mobile">
+  <a class="home" href="/"><span class="glyph" lang="fa">&#x67E;</span><span class="word">%(app)s</span></a>
+  <span class="m-where">%(mwhere)s</span>
+  <span class="sp"></span>
+  %(modes)s
+  <button type="button" data-parseh-theme title="theme">&#9680;</button>
+</div>
+<main class="wd-main">
+%(body)s
+</main>
+<script src="/lib/tasklist.js" defer></script>
+</body></html>
+""" % {"title": esc(title), "app": APP, "apphead": mobile.app_head(), "modes": mobile.mode_switch(),
+       "where": esc(where), "mwhere": esc(title), "body": body, "attrs": attrs,
+       "script": '<script src="/lib/words.js" defer></script>' if script else ""}
+
+
+def door_page():
+    """/words/: the door; words.js draws the languages, and sends a chosen one to its pair."""
+    return _shell("Words", "words", """<h1 class="idx">words</h1>
+<p class="wd-line">Vocabulary by level and topic, from sentences people translated.</p>
+<div id="wd-root" data-words-page="door"><p class="wd-dim">Loading&hellip;</p></div>
+<noscript><p class="sub">This page is drawn by a script, and this browser is not running it.</p></noscript>""")
+
+
+def pair_page(code, gloss):
+    L, G = languages.get(code), languages.get(gloss)
+    title = "Words: %s" % L.name
+    # up to the list of every language (?all): /words/ alone sends the hub's chosen language straight back here
+    return _shell(title, "words", """<h1 class="idx"><a href="%(base)s/?all" class="wd-up">words</a> &middot;
+<span lang="%(code)s" dir="%(dir)s">%(native)s</span> %(name)s</h1>
+<div id="wd-root" data-words-page="pair" data-code="%(key)s" data-gloss="%(gloss)s" data-lang-name="%(name)s"
+ data-gloss-name="%(gname)s"><p class="wd-dim">Loading&hellip;</p></div>
+<div class="wd-tasks" data-wd-tasks hidden></div>
+<script id="langs-json" type="application/json">%(langs)s</script>""" % {
+        "base": BASE, "code": esc(L.code), "dir": esc(L.dir), "native": esc(L.native), "name": esc(L.name),
+        "key": esc(L.key), "gloss": esc(G.code), "gname": esc(G.name),
+        "langs": json.dumps(languages.chips(), ensure_ascii=False).replace("<", "\\u003c")})
+
+
+def word_page(code, gloss, key):
+    """A word's page, written here: its senses, its schedule, its sentences and where each came from."""
+    L, G = languages.get(code), languages.get(gloss)
+    w = wordstore.word_page(code, gloss, key)
+    if w.get("state") == "unknown":
+        raise PageError("the door does not know that word", 404)
+    tl = 'lang="%s" dir="%s"' % (esc(L.code), esc(L.dir))
+    parts = ['<h1 class="idx"><a href="%s" class="wd-up">%s</a> &middot; <span %s>%s</span></h1>'
+             % (esc(pair_url(code, gloss)), esc(L.name), tl, esc(w.get("head") or w["key"]))]
+    facts = []
+    if w.get("pos"):
+        facts.append(esc(w["pos"]))
+    if w.get("level"):
+        facts.append("level %d" % w["level"])
+    if w.get("rank"):
+        facts.append("rank %d" % w["rank"])
+    if w.get("gloss"):
+        facts.append("&ldquo;%s&rdquo;" % esc(w["gloss"]))
+    if facts:
+        parts.append('<p class="wd-line">%s</p>' % " &middot; ".join(facts))
+    if w.get("state") == "no pack":
+        parts.append('<p class="wd-warn">This pair has no practice pack now: what the door knows of the word '
+                     'comes back when it is built again.</p>')
+    senses = w.get("senses") or []
+    if senses:
+        parts.append('<h2 class="wd-h2">Senses</h2><ul class="wd-list">')
+        for s in senses:
+            parts.append('<li><b>%s</b> <span class="wd-dim">&middot; %d sentence%s%s</span></li>'
+                         % (esc(s.get("shown") or s.get("trans")), s.get("n") or 0, "" if s.get("n") == 1 else "s",
+                            " &middot; a unit of its own" if s.get("unit", "").count("|") else ""))
+        parts.append("</ul>")
+    parts.append('<h2 class="wd-h2">Schedule</h2>')
+    units = w.get("units") or []
+    if not units:
+        parts.append('<p class="wd-dim">Not studied yet.</p>')
+    else:
+        parts.append('<ul class="wd-list">')
+        for u in units:
+            bits = [esc(u["stage"])]
+            if u.get("retired"):
+                bits = ["retired (%s)" % esc(u["retired"])]
+            if u.get("due") and not u.get("retired"):
+                bits.append("due %s" % esc(u["due"][:16].replace("T", " ")))
+            if u.get("level"):
+                bits.append("level %d" % u["level"])
+            bits.append("%d answer%s" % (u["answers"], "" if u["answers"] == 1 else "s"))
+            if isinstance(u.get("added"), dict):
+                bits.append("added by you on %s" % esc((u["added"].get("at") or "")[:10]))
+            name = u["key"].partition("|")[2]
+            parts.append("<li>%s%s</li>" % ("<b>%s</b>: " % esc(name) if name else "", " &middot; ".join(bits)))
+        parts.append("</ul>")
+    sents = w.get("sentences") or []
+    parts.append('<h2 class="wd-h2">Sentences</h2>')
+    if not sents:
+        parts.append('<p class="wd-dim">The door has no sentence for this word: it is studied as a card.</p>')
+    unit = units[0]["key"] if units else w["key"]
+    for s in sents:
+        o = s.get("origin") or {}
+        parts.append('<div class="wd-sent%s" data-ref="%s"><p %s class="wd-src">%s</p><p class="wd-dst" '
+                     'lang="%s" dir="%s">%s</p><p class="wd-origin">%s</p><p class="wd-acts">%s</p></div>'
+                     % (" wd-blocked" if s.get("blocked") else "", esc(s["ref"]), tl, esc(s["src"]),
+                        esc(G.code), esc(G.dir), esc(s["dst"]), origin_html(o),
+                        "Marked as a bad sentence: never used." if s.get("blocked") else
+                        '<button type="button" class="wd-btn" data-keep-ref="%s" data-unit="%s">Keep this one</button>'
+                        % (esc(s["ref"]), esc(unit))))
+    topics = w.get("topics") or []
+    if topics:
+        parts.append('<h2 class="wd-h2">Topics</h2><p>%s</p>' % ", ".join(esc(topic_name(t)) for t in topics))
+    body = "\n".join(parts)
+    return _shell("%s · %s" % (w.get("head") or w["key"], L.name), "words",
+                  '<div id="wd-root" data-words-page="word" data-code="%s" data-gloss="%s" data-lang-name="%s" '
+                  'data-gloss-name="%s">%s</div>' % (esc(L.key), esc(G.code), esc(L.name), esc(G.name), body))
+
+
+def topic_name(t):
+    """`noun.animal` (WordNet's class) -> animal; `book:<slug>` -> the book; anything else as it is."""
+    if t == "added":
+        return "Added by me"
+    if re.fullmatch(r"(noun|verb|adj|adv)\.[a-z_]+", t or ""):
+        return t.partition(".")[2].replace("_", " ")
+    return t
+
+
+def origin_html(o):
+    """The ⓘ sheet's words for one origin, as html (the study page draws the same in words.js)."""
+    bits = []
+    if o.get("says"):
+        bits.append(esc(o["says"]))
+    for t in o.get("tatoeba") or ():
+        if isinstance(t, dict) and str(t.get("no", "")).isdigit():
+            bits.append('Tatoeba <a href="https://tatoeba.org/sentences/show/%s" target="_blank" rel="noopener">#%s</a>'
+                        '%s' % (t["no"], t["no"], " by %s" % esc(t["by"]) if t.get("by") else ""))
+    if o.get("via"):
+        bits.append("through %s%s" % (esc(o["via"]), ": &ldquo;%s&rdquo;" % esc(o["mid"]) if o.get("mid") else ""))
+    if o.get("book"):
+        bits.append("from %s%s" % (esc(o["book"]), ", %s" % esc(o["place"]) if o.get("place") else ""))
+    if o.get("entry"):
+        bits.append("Wiktionary: %s" % esc(o["entry"]))
+    if o.get("licence"):
+        bits.append(esc(o["licence"]))
+    return " &middot; ".join(bits)
+
+
+def study_page(code, gloss, studio_base="/studio"):
+    """The study page: the studio's look and its renderer, as a deck's study page; words.js drives it."""
+    import deckroutes
+    L, G = languages.get(code), languages.get(gloss)
+    head = deckroutes.MODE_SCRIPT + "\n" + deckroutes.APP_HEAD
+    lang_json = deckroutes.json_for_script(L.as_json())
+    langs_json = deckroutes.json_for_script(languages.chips())
+    return STUDY % {"head": head, "studio": esc(studio_base), "title": esc("Words: %s" % L.name),
+                    "pair": esc(pair_url(code, gloss)), "key": esc(L.key), "gloss": esc(G.code),
+                    "code": esc(L.code), "lang_json": lang_json, "langs_json": langs_json,
+                    "switch": "" if deckroutes._app() else deckroutes.MODE_SWITCH, "name": esc(L.name),
+                    "gname": esc(G.name)}
+
+
+STUDY = """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="/lib/pagezoom.js"></script>
+<script src="/lib/appbridge.js"></script>
+%(head)s
+<title>%(title)s &mdash; Parseh</title>
+<link rel="stylesheet" href="%(studio)s/static/app.css">
+<link rel="stylesheet" href="%(studio)s/static/langs.css">
+<link rel="stylesheet" href="%(studio)s/static/mobile.css">
+<link rel="stylesheet" href="/lib/words.css">
+<script src="/lib/prefs.js"></script>
+<script src="/lib/keep.js" defer></script>
+</head>
+<body data-page="words-study" data-studio="%(studio)s" data-target="%(code)s">
+<header class="topbar" data-layout="browser">
+  <a class="hublink" href="/" title="Parseh &mdash; the hub"><span class="glyph">&#x67E;</span>Parseh</a>
+  <a class="brand" href="/words/">Words</a>
+  <div class="topbar-actions">
+    <a class="btn ghost dk-back" href="%(pair)s">&larr; %(name)s</a>
+    <button type="button" class="btn" data-wd-add>+ Add a word</button>
+    <span class="bar-tail">
+      <button type="button" class="btn ghost bar-theme" data-parseh-theme title="theme">&#9680;</button>
+    </span>
+  </div>
+</header>
+<header class="m-topbar" data-layout="mobile">
+  <a class="m-home" href="/" title="Parseh &mdash; the hub"><span class="glyph">&#x67E;</span><span class="word">Parseh</span></a>
+  <span class="m-where">Words</span>
+  <span class="m-sp"></span>
+  %(switch)s
+  <button type="button" class="m-theme" data-parseh-theme title="theme">&#9680;</button>
+</header>
+<main class="container dk-study-page wd-study" id="wd-study" data-words-page="study" data-code="%(key)s" data-gloss="%(gloss)s"
+ data-lang-name="%(name)s" data-gloss-name="%(gname)s">
+  <div class="dk-studyhead">
+    <a class="m-back dk-back" href="%(pair)s" data-layout="mobile" title="the pair" aria-label="back to %(name)s">&lsaquo;</a>
+    <h1 class="dk-title" id="study-name">%(title)s</h1>
+    <div id="study-counts" class="dk-study-counts" aria-live="polite"></div>
+  </div>
+  <article id="study-stage" class="sheet dk-sheet" data-lang="%(code)s">
+    <p class="pv-status">Loading the next word&hellip;</p>
+  </article>
+  <div id="wd-hint" class="wd-hint" hidden></div>
+  <div id="study-result" class="dk-result" role="status" hidden></div>
+  <section id="study-solution" class="dk-solution" hidden>
+    <h2 class="dk-solution-head">The translations people wrote</h2>
+    <div class="sheet dk-sheet" data-lang="%(code)s"></div>
+  </section>
+  <div class="dk-answerbar">
+  <div id="study-actions" class="dk-study-actions">
+    <button type="button" class="btn primary big" id="btn-check" hidden>Check</button>
+    <button type="button" class="btn primary big" id="btn-show" hidden>Show answer</button>
+    <button type="button" class="btn primary big" id="btn-next" hidden>Next</button>
+    <button type="button" class="btn" id="btn-hint" hidden>Hint</button>
+    <button type="button" class="btn" id="btn-override" hidden>I was right</button>
+    <span class="dk-grow"></span>
+    <button type="button" class="btn" id="btn-origin" title="Where this exercise came from" aria-label="Where this exercise came from">&#9432;</button>
+    <button type="button" class="btn" id="btn-skip" title="Leave it for now; it comes back next session">Skip</button>
+    <button type="button" class="btn" data-wd-add data-layout="mobile">+ Add</button>
+  </div>
+  <div id="rating-bar" class="dk-rating" role="group" aria-label="How well did you know it?" hidden>
+    <button type="button" class="btn dk-rate" data-rating="again"><span class="dk-key">1</span><span class="dk-word">Again</span><span class="dk-ivl"></span></button>
+    <button type="button" class="btn dk-rate" data-rating="hard"><span class="dk-key">2</span><span class="dk-word">Hard</span><span class="dk-ivl"></span></button>
+    <button type="button" class="btn dk-rate" data-rating="good"><span class="dk-key">3</span><span class="dk-word">Good</span><span class="dk-ivl"></span></button>
+    <button type="button" class="btn dk-rate" data-rating="easy"><span class="dk-key">4</span><span class="dk-word">Easy</span><span class="dk-ivl"></span></button>
+  </div>
+  </div>
+  <div id="study-done" class="dk-done" hidden>
+    <h2>Nothing more to study now</h2>
+    <p id="study-next-due" class="dk-when"></p>
+    <div class="dk-done-actions">
+      <button type="button" class="btn" data-wd-add>+ Add a word</button>
+      <a class="btn primary" href="%(pair)s">Back to %(name)s</a>
+    </div>
+  </div>
+  <div id="study-nopack" class="dk-done" hidden>
+    <h2>This pair has no practice pack yet</h2>
+    <p>Build it on the pair&rsquo;s page: it takes the sentences you got and makes what the door studies from.</p>
+    <p><a class="btn primary" href="%(pair)s">Go to %(name)s</a></p>
+  </div>
+</main>
+<script id="doc-lang" type="application/json">%(lang_json)s</script>
+<script id="langs-json" type="application/json">%(langs_json)s</script>
+<div id="modal-root"></div>
+<div id="toast" class="toast" hidden></div>
+<link rel="stylesheet" href="%(studio)s/static/mathjax.css">
+<script src="%(studio)s/static/mathjax.js"></script>
+<script src="/lib/activity.js" async></script>
+<script src="%(studio)s/static/app.js"></script>
+<script src="/lib/words.js"></script>
+</body>
+</html>
+"""
+
+
+# ---------------------------------------------------------------- the routes
+
+def _q(h):
+    q = getattr(h, "query", None)
+    if q is None:
+        q = urllib.parse.parse_qs(urllib.parse.urlsplit(h.path).query)
+    return {k: v[0] for k, v in q.items() if v}
+
+
+def route(h, method, path, studio_base="/studio", glossed=None, may_get=None, started=None):
+    """Answer one request under /words.  `glossed`: a function -> {code: gloss} (serve.py _glossed_in);
+    `may_get`: a function -> (ok, why) for building a pack (the reading help's "reading.get");
+    `started`: the studio's start-up, which the study page and Keep this one need (its renderer, its decks)."""
+    try:
+        return _route(h, method, path, studio_base, glossed or (lambda: {}), may_get, started or (lambda: None))
+    except PageError as e:
+        if path.startswith(BASE + "/api/"):
+            return h.send_json({"ok": False, "error": str(e)}, e.status)
+        return h._not_found(str(e)) if e.status == 404 else h.send_json({"ok": False, "error": str(e)}, e.status)
+    except wordstore.Conflict as e:
+        return h.send_json({"ok": False, "error": str(e), "conflict": e.reason}, 409)
+    except wordstore.WordsError as e:
+        return h.send_json({"ok": False, "error": str(e)}, 400)
+
+
+def _route(h, method, path, studio_base, glossed, may_get, started):
+    if path == BASE:
+        return h._redirect(BASE + "/")
+    if path.startswith(BASE + "/api/"):
+        return _api(h, method, path[len(BASE) + 5:], studio_base, glossed, may_get, started)
+    if method != "GET":
+        return h._method_not_allowed()
+    if path in (BASE + "/", BASE + "/index.html"):
+        return h.send_html(door_page())
+    m = PAGE_RE.match(path)
+    if not m:
+        raise PageError("no such page", 404)
+    code, gloss = parse_pair(m.group(1))
+    rest = m.group(2) or ""
+    if rest == "":
+        return h._redirect(pair_url(code, gloss))
+    if rest == "/":
+        return h.send_html(pair_page(code, gloss))
+    if rest in ("/study", "/study/"):
+        started()
+        return h.send_html(study_page(code, gloss, studio_base))
+    wm = re.fullmatch(r"/word/([^/]+)", rest)
+    if wm and FILE_RE.match(wm.group(1)):
+        key = wordstore.key_of(wm.group(1) + ".json")
+        if key is None:
+            raise PageError("no such word", 404)
+        return h.send_html(word_page(code, gloss, key))
+    raise PageError("no such page", 404)
+
+
+GETS = ("state", "overview", "word", "decks", "build")
+POSTS = ("next", "judge", "answer", "add", "add-confirm", "bring-forward", "block", "keep", "settings",
+         "placement", "placement-done", "build")
+
+
+def _api(h, method, what, studio_base, glossed, may_get, started):
+    if method == "GET" and what in GETS:
+        q = _q(h)
+        if what == "overview":
+            return h.send_json(overview(glossed()))
+        code, gloss = pair_of(q)
+        if what == "state":
+            return h.send_json(state(code, gloss))
+        if what == "word":
+            w = wordstore.word_page(code, gloss, str(q.get("key") or ""))
+            return h.send_json(dict(w, ok=w.get("state") != "unknown"), 200 if w.get("state") != "unknown" else 404)
+        if what == "decks":
+            started()
+            return h.send_json(decks_of(code))
+        return h.send_json({"ok": True, "build": build_task(code, gloss), "pack": pack_state(code, gloss)})
+    if method != "POST" or what not in POSTS:
+        if what in GETS or what in POSTS:
+            return h._method_not_allowed()
+        raise PageError("nothing here", 404)
+    try:
+        body = h._json_body()
+    except ValueError as e:
+        raise PageError("the request is not JSON: %s" % e)
+    if what == "judge":
+        lang = str(body.get("lang") or "")
+        try:
+            languages.get(lang)
+        except KeyError:
+            raise PageError("which language?")
+        accept, near = body.get("accept"), body.get("near") or []
+        typed = body.get("typed")
+        if not isinstance(accept, list) or not isinstance(near, list) or not isinstance(typed, str) \
+                or len(typed) > 500 or len(accept) > 50 or len(near) > 200:
+            raise PageError("judge needs accept, near and typed")
+        return h.send_json({"ok": True, "verdict": wordgen.judge(lang, [str(a) for a in accept],
+                                                                 [str(n) for n in near], typed)})
+    code, gloss = pair_of(body)
+    if what == "next":
+        started()
+        skip = body.get("skip") or []
+        if not isinstance(skip, list):
+            raise PageError("skip must be a list")
+        r = wordstore.next(code, gloss, _filter_of(body.get("filter") or {}), skip=[str(s) for s in skip][:500])
+        return h.send_json(exercise_view(code, r, studio_base))
+    if what == "answer":
+        reps = body.get("reps")
+        r = wordstore.answer(code, gloss, str(body.get("unit") or ""), body.get("outcome"),
+                             reps=reps if isinstance(reps, int) else None)
+        if r.get("state") == "ok":
+            s = r["schedule"]
+            r = {"state": "ok", "rating": r["rating"], "split": r.get("split"),
+                 "due": s["state"].get("due"), "stage": wordgen.stage(s)}
+        return h.send_json(dict(r, ok=True))
+    if what == "add":
+        return h.send_json(dict(wordstore.add_word(code, gloss, str(body.get("text") or "")), ok=True))
+    if what == "add-confirm":
+        return h.send_json(dict(wordstore.add_confirm(code, gloss, str(body.get("word") or ""),
+                                                      str(body.get("meaning") or ""),
+                                                      str(body.get("sentence") or "") or None), ok=True))
+    if what == "bring-forward":
+        return h.send_json(dict(wordstore.bring_forward(code, gloss, str(body.get("unit") or "")), ok=True))
+    if what == "block":
+        return h.send_json(dict(wordstore.block(code, gloss, body.get("ref"), str(body.get("src") or "")), ok=True))
+    if what == "keep":
+        started()
+        return h.send_json(keep(code, gloss, body))
+    if what == "settings":
+        cfg = wordstore.set_settings(code, gloss, body.get("changes"))
+        return h.send_json({"ok": True, "settings": _public_settings(cfg)})
+    if what == "placement":
+        return h.send_json(dict(wordstore.placement_items(code, gloss, seed=str(body.get("seed") or "")), ok=True))
+    if what == "placement-done":
+        return h.send_json(dict(wordstore.placement_done(code, gloss, body.get("answers")), ok=True))
+    if what == "build":
+        if may_get is not None:
+            ok, why = may_get()
+            if not ok:
+                return h.send_json({"ok": False, "error": why}, 403)
+        return h.send_json({"ok": True, "task": build_start(code, gloss)})
+    raise PageError("nothing here", 404)                       # pragma: no cover

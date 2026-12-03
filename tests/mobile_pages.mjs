@@ -11,7 +11,7 @@
 // shelf -- the book shelf, /m/books/:
 //   a) the mobile hub's Books door, tapped, lands on /m/books/ (the browser
 //      hub's lands on the library, /books/); a ctrl-click too, in a new tab;
-//      sideways, the hub's doors two to a row
+//      sideways, the hub's six doors two to a row
 //   b) all there is to tap: home, the switch, the theme, the chips and one card
 //      per built book, each 48px high at the least, inside the screen and
 //      reached by a tap on it; the book never built says so and is no link; no
@@ -363,13 +363,14 @@ async function partShelf() {
     await tap(page, '.parseh-bar:not(.m-bar) [data-parseh-mode=mobile]');
     eq(await page.evaluate(() => document.documentElement.getAttribute('data-mode')), 'mobile', 'Mobile pressed on the hub');
     if (tag === 'landscape') {
-      // five doors (the four, and Review later after them), two to a row; the guide and the app's door under them
+      // six doors (a0.8.0: Words after Exercises, Review later last), two to a row in three full rows; the guide
+      // and the app's door under them
       await settle(page);
       await shot(page, 'hub-landscape');
       const doors = await page.evaluate(() => [...document.querySelectorAll('.m-doors a.m-door')]
         .map(d => { const r = d.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.left)]; }));
-      assert(doors.length === 5 && doors[0][0] === doors[1][0] && doors[2][0] === doors[3][0] &&
-             doors[2][0] > doors[0][0] && doors[4][0] > doors[2][0] && doors[1][1] > doors[0][1],
+      assert(doors.length === 6 && doors[0][0] === doors[1][0] && doors[2][0] === doors[3][0] && doors[4][0] === doors[5][0] &&
+             doors[2][0] > doors[0][0] && doors[4][0] > doors[2][0] && doors[1][1] > doors[0][1] && doors[5][1] > doors[4][1],
              'sideways: the hub\'s doors two to a row ' + JSON.stringify(doors));
       assert(await sideways(page) <= 0, 'and the hub does not scroll sideways');
     }

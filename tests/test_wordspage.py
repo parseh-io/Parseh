@@ -1,0 +1,303 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The Words door's pages and routes (a0.8.0, lib/wordspage.py), on serve.py's own Handler.
+
+    python3 -m unittest tests/test_wordspage.py
+
+The routes and what each answers; the gate (a device not let in is refused a write, one let in studies, as on
+the decks); the hub's sixth door and its due count; Keep this one landing in an ordinary deck; the pack's build
+as a task; the app mode's lists.  The browser half is tests/words_door.mjs.  Every store is in a temporary tree:
+the practice packs, words/, the decks, the tasks, prefs, network, offline's memories.
+"""
+import http.client
+import json
+import os
+import re
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+for p in ("markdown/exlex", "markdown/app", "youtube/lib", "lib", "tests", "."):
+    sys.path.insert(0, str(ROOT / p))
+import words_fixture                                           # noqa: E402
+
+
+class Served(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import serve
+        import network
+        import offline
+        import prefs
+        import drafts
+        import tasks
+        import wordpack
+        import wordstore
+        import corpus
+        import decks
+        import getarasaac
+        import lookup
+        cls.serve, cls.network, cls.wordstore, cls.wordpack, cls.decks = serve, network, wordstore, wordpack, decks
+        cls._td = tempfile.TemporaryDirectory()
+        tmp = Path(cls._td.name)
+        cls.tmp = tmp
+        cls.patches = [
+            patch.object(serve.Handler, "log_request", lambda *a, **k: None),
+            patch.object(network, "STORE", str(tmp / "config" / "network.json")),
+            patch.object(prefs, "STORE", str(tmp / "config" / "prefs.json")),
+            patch.object(drafts, "STORE", str(tmp / "config" / "drafts.json")),
+            patch.object(tasks, "STORE", str(tmp / "config" / "tasks")),
+            patch.object(offline, "DIGESTS", str(tmp / "config" / "digests.json")),
+            patch.object(offline, "WHERES", str(tmp / "config" / "wheres.json")),
+            patch.object(wordpack, "CORPUS_DIR", str(tmp / "corpus")),
+            patch.object(corpus, "CORPUS_DIR", str(tmp / "corpus")),
+            patch.object(wordstore, "WORDS_DIR", str(tmp / "words")),
+            patch.object(lookup, "DICT_DIR", str(tmp / "dict")),
+            patch.object(getarasaac, "ARASAAC_DIR", str(tmp / "arasaac")),
+            # the studio's start-up is not this module's to test: its fonts and its library are not needed here
+            patch.object(serve, "studio_started", lambda: None),
+        ]
+        for p in cls.patches:
+            p.start()
+        cls.decks_was = decks.DIR
+        decks.set_dir(tmp / "exercises")
+        network._CACHE.update({"key": None, "doc": None})
+        words_fixture.italian(wordpack.path_for("it", "en")).close()
+        cls.srv = serve.Server(("127.0.0.1", 0), serve.Handler, None)
+        cls.port = cls.srv.server_address[1]
+        threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.srv.shutdown()
+        cls.srv.server_close()
+        cls.decks.set_dir(cls.decks_was)
+        for p in reversed(cls.patches):
+            p.stop()
+        cls.network._CACHE.update({"key": None, "doc": None})
+        cls._td.cleanup()
+
+    def ask(self, method, path, body=None):
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=60)
+        data = None if body is None else json.dumps(body).encode("utf-8")
+        c.request(method, path, body=data, headers={"Content-Type": "application/json"} if data else {})
+        r = c.getresponse()
+        text = r.read().decode("utf-8", "replace")
+        loc = r.getheader("Location") or ""
+        c.close()
+        try:
+            return r.status, json.loads(text), loc
+        except ValueError:
+            return r.status, text, loc
+
+    def post(self, what, **body):
+        body.setdefault("code", "it")
+        body.setdefault("gloss", "en")
+        return self.ask("POST", "/words/api/" + what, body)
+
+    # ------------------------------------------------------------------ the pages
+    def test_the_pages_answer_and_a_pair_that_is_not_one_is_not_found(self):
+        st, _b, loc = self.ask("GET", "/words")
+        self.assertEqual((st, loc), (302, "/words/"))
+        st, page, _l = self.ask("GET", "/words/")
+        self.assertEqual(st, 200)
+        self.assertIn('data-words-page="door"', page)
+        self.assertIn("/lib/words.js", page)
+        st, page, _l = self.ask("GET", "/words/it-en/")
+        self.assertEqual(st, 200)
+        self.assertIn('data-words-page="pair" data-code="it" data-gloss="en"', page)
+        self.assertEqual(self.ask("GET", "/words/it-en")[2], "/words/it-en/")
+        st, page, _l = self.ask("GET", "/words/it-en/study")
+        self.assertEqual(st, 200)
+        # the studio's look and its renderer, as a deck's study page
+        for s in ("/studio/static/app.css", "/studio/static/app.js", "/lib/words.js", 'data-words-page="study"',
+                  'id="btn-origin"'):
+            self.assertIn(s, page)
+        for bad in ("/words/xx-en/", "/words/it-it/", "/words/it-en/nothing", "/words/it-en/word/%ZZ"):
+            self.assertEqual(self.ask("GET", bad)[0], 404, bad)
+
+    def test_a_words_page_says_its_senses_and_its_sentences_and_where_each_came_from(self):
+        st, page, _l = self.ask("GET", "/words/it-en/word/cane")
+        self.assertEqual(st, 200)
+        self.assertIn("<b>dog</b>", page)
+        self.assertEqual(page.count('class="wd-sent"'), 4)
+        self.assertIn('href="https://tatoeba.org/sentences/show/1001"', page)
+        self.assertIn("through fra: &ldquo;Mon frère a un petit chien.&rdquo;", page)
+        self.assertEqual(page.count("data-keep-ref="), 4)
+        self.assertEqual(self.ask("GET", "/words/it-en/word/nonesuch")[0], 404)
+
+    # ------------------------------------------------------------------ the API
+    def test_state_says_the_pack_the_levels_and_the_settings(self):
+        st, s, _l = self.ask("GET", "/words/api/state?code=it&gloss=en")
+        self.assertEqual(st, 200)
+        self.assertEqual(s["pack"]["state"], "ready")
+        self.assertEqual([x["level"] for x in s["levels"]], [1, 2])
+        self.assertEqual(s["settings"]["new_per_day"], 20)
+        self.assertEqual(s["not_english"], "")
+        st, s, _l = self.ask("GET", "/words/api/state?code=it&gloss=fr")
+        self.assertEqual(s["pack"]["state"], "missing")
+        self.assertIn("Glossed in French", s["not_english"])
+        self.assertEqual(self.ask("GET", "/words/api/state?code=it&gloss=it")[0], 404)
+
+    def test_next_draws_the_exercise_and_an_answer_is_written(self):
+        st, r, _l = self.post("next", filter={})
+        self.assertEqual((st, r["state"]), (200, "ok"))
+        self.assertIn('<section class="exercise"', r["html"])
+        for k in ("accept", "near", "judge_lang", "origin", "post", "preview", "markdown", "footnotes", "word_url"):
+            self.assertIn(k, r)
+        st, a, _l = self.post("answer", unit=r["unit"], reps=r["post"]["reps"],
+                              outcome=dict(r["post"], result="wrong", typed="x"))
+        self.assertEqual((st, a["rating"]), (200, "again"))
+        # the same answer again is to a word that has moved on
+        st, a, _l = self.post("answer", unit=r["unit"], reps=r["post"]["reps"], outcome=dict(r["post"], result="right"))
+        self.assertEqual((st, a.get("conflict")), (409, "reviewed"))
+        st, w, _l = self.ask("GET", "/words/api/word?code=it&gloss=en&key=" + r["unit"].split("|")[0])
+        self.assertTrue(any(u["answers"] for u in w["units"]))
+
+    def test_the_verdict_is_the_servers_judge(self):
+        for typed, want in (("cane", "right"), ("Cane", "right"), ("cana", "typo"), ("cani", "near"), ("gatto", "wrong")):
+            st, v, _l = self.ask("POST", "/words/api/judge", {"lang": "it", "accept": ["cane"], "near": ["cani"],
+                                                              "typed": typed})
+            self.assertEqual((st, v["verdict"]), (200, want), typed)
+        self.assertEqual(self.ask("POST", "/words/api/judge", {"lang": "it", "accept": "cane", "typed": "x"})[0], 400)
+
+    def test_a_word_added_by_hand_and_added_again(self):
+        st, r, _l = self.post("add", text="uva")
+        self.assertEqual(st, 200)
+        self.assertEqual(r["found"][0]["head"], "uva")
+        st, r, _l = self.post("add-confirm", word="uva", meaning="grapes", sentence="")
+        self.assertEqual(r["state"], "added")
+        st, r, _l = self.post("add-confirm", word="uva", meaning="grapes")
+        self.assertEqual(r["state"], "already")
+        st, r, _l = self.post("add", text="uva")
+        self.assertTrue(r["found"][0]["studying"])
+
+    def test_bad_sentence_is_blocked_and_settings_are_checked(self):
+        st, r, _l = self.post("block", ref="tatoeba:1001-5001", src="Il cane dorme")
+        self.assertEqual((st, r["state"]), (200, "ok"))
+        self.assertIn("tatoeba:1001-5001", self.wordstore.blocked("it", "en"))
+        st, r, _l = self.post("settings", changes={"cards": "flip"})
+        self.assertEqual((st, r["settings"]["cards"]), (200, "flip"))
+        st, r, _l = self.post("settings", changes={"cards": "sideways"})
+        self.assertEqual(st, 400)
+        self.assertIn("cards must be one of", r["error"])
+        self.post("settings", changes={"cards": None})
+
+    def test_keep_this_one_lands_in_an_ordinary_deck_with_its_origin(self):
+        st, r, _l = self.post("keep", unit="gatto", ref="tatoeba:1005-5005")
+        self.assertEqual((st, r["state"]), (200, "kept"), r)
+        self.assertEqual(r["deck"]["name"], "Words · Italian")
+        deck = [d for d in self.decks.list_decks(lang="it") if d["name"] == "Words · Italian"]
+        self.assertEqual(len(deck), 1)
+        items = self.decks.list_items(deck[0]["folder"], deck[0]["slug"])
+        items = items.get("items", items) if isinstance(items, dict) else items
+        self.assertIn("Tatoeba #1005 by ann", json.dumps(items, ensure_ascii=False))
+        # kept again: found in the same deck, not a second one
+        st, r, _l = self.post("keep", unit="gatto", ref="tatoeba:1005-5005")
+        self.assertEqual(r["state"], "already")
+        st, d, _l = self.ask("GET", "/words/api/decks?code=it&gloss=en")
+        self.assertEqual([x["name"] for x in d["decks"]], ["Words · Italian"])
+        self.assertEqual(self.post("keep", unit="gatto", ref="tatoeba:9-9")[0], 404)
+
+    def test_the_build_runs_as_a_task_and_says_how_far_it_has_got(self):
+        import corpus
+        c = corpus.create(corpus.path_for("ja", "en"))
+        c.close()
+        steps = threading.Event()
+
+        def build(code, gloss, say=print, progress=None, cancel=None):
+            say("Reading the sentences")
+            progress(1, 2)
+            steps.wait(10)
+            path = self.wordpack.path_for(code, gloss)
+            words_fixture.japanese(path).close()
+            return path
+        with patch.object(self.wordpack, "build", build, create=True):
+            st, r, _l = self.post("build", code="ja")
+            self.assertEqual(st, 200)
+            # asked again while it runs: the same task
+            self.assertEqual(self.post("build", code="ja")[1]["task"], r["task"])
+            st, b, _l = self.ask("GET", "/words/api/build?code=ja&gloss=en")
+            self.assertEqual((b["build"]["state"], b["build"]["line"], b["build"]["total"]), ("running", "Reading the sentences", 2))
+            steps.set()
+            for _ in range(100):
+                b = self.ask("GET", "/words/api/build?code=ja&gloss=en")[1]
+                if b["build"]["state"] != "running":
+                    break
+                time.sleep(0.05)
+            self.assertEqual((b["build"]["state"], b["pack"]["state"]), ("done", "ready"))
+            # a pair with no sentences is told to get them first
+            st, r, _l = self.post("build", code="de")
+            self.assertEqual(st, 409)
+            self.assertIn("Get the sentences first", r["error"])
+        # and a Parseh without the builder (another lane's) says so, not a traceback
+        with patch.object(self.wordpack, "build", None, create=True):
+            st, r, _l = self.post("build", code="ja")
+            self.assertEqual(st, 501)
+            self.assertIn("cannot build a practice pack", r["error"])
+
+    # ------------------------------------------------------------------ the gate
+    def test_a_device_not_let_in_is_refused_and_one_let_in_studies(self):
+        net = self.network
+        lan = [patch.object(net, "where", lambda ip, doc=None: net.LAN),
+               patch.object(net, "may_connect", lambda ip, doc=None: True),
+               patch.object(net, "needs_code", lambda ip, doc=None: True)]
+        for p in lan:
+            p.start()
+        try:
+            with patch.object(net, "let_in", lambda *a, **k: False):
+                st, r, _l = self.post("settings", changes={"new_per_day": 21})
+                self.assertEqual(st, 403)
+                self.assertIn("has not been let in", r["error"])
+            with patch.object(net, "let_in", lambda *a, **k: True):
+                self.assertEqual(self.post("settings", changes={"new_per_day": None})[0], 200)
+                self.assertEqual(self.ask("GET", "/words/api/state?code=it&gloss=en")[0], 200)
+        finally:
+            for p in reversed(lan):
+                p.stop()
+
+    # ------------------------------------------------------------------ the hub
+    def test_the_hub_has_six_doors_and_the_words_door_counts_what_is_due(self):
+        st, html, _l = self.ask("GET", "/")
+        browser = html[html.index('class="hub-browser"'):html.index('class="hub-mobile"')]
+        mobile = html[html.index('class="hub-mobile"'):]
+        doors = re.search(r'<div class="doors">(.*?)\n  </div>\n  <div class="row2">', browser, re.S).group(1)
+        self.assertEqual(re.findall(r'<a class="door" href="([^"]+)"', doors),
+                         ["/books/", "/youtube/", "/studio/", "/exercises/", "/words/", "/later/"])
+        nav = re.search(r'<nav class="m-doors".*?</nav>', mobile, re.S).group(0)
+        self.assertEqual(re.findall(r'<a class="m-door" href="([^"]+)"', nav),
+                         ["/books/", "/youtube/", "/studio/", "/exercises/", "/words/", "/later/"])
+        self.assertIn('<template data-hub-count="nwdue"></template>', browser)
+        self.assertIn('<template data-hub-count="nwdue"></template>', mobile)
+        r = self.post("next", filter={})[1]
+        self.post("answer", unit=r["unit"], reps=r["post"]["reps"], outcome=dict(r["post"], result="wrong"))
+        due = self.wordstore.hub_counts("it", "en")["due"]
+        self.assertGreaterEqual(due, 1)
+        st, counts, _l = self.ask("GET", "/__hub/counts")
+        m = re.fullmatch(r'<span class="tag" data-count-kind="due" data-counts="([^"]*)">([^<]*)</span>', counts["nwdue"])
+        self.assertIsNotNone(m, counts["nwdue"])
+        per = json.loads(m.group(1).replace("&quot;", '"'))
+        self.assertEqual((m.group(2), per["it"], per["fa"]), ("%d due" % due, "%d due" % due, "0 due"))
+
+
+class Lists(unittest.TestCase):
+    def test_the_app_mode_lets_the_doors_pages_in(self):
+        import appframe
+        for p in ("/words/", "/words/it-en/", "/words/it-en/study", "/words/it-en/word/cane"):
+            self.assertTrue(appframe.allowed(p), p)
+        bar = (ROOT / "lib" / "appbar.js").read_text(encoding="utf-8")
+        for kind in ("'words'", "'wordpair'", "'wordpage'", "'wordstudy'"):
+            self.assertIn("[" + kind, bar)
+
+    def test_the_door_glyph_is_a_word_of_the_nastaliq_font(self):
+        import nastaliqwords
+        self.assertIn("واژه‌ها", nastaliqwords.word_set())
+        self.assertIn("واژه‌ها", nastaliqwords.font_words())
+
+
+if __name__ == "__main__":
+    unittest.main()

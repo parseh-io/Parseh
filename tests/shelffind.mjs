@@ -7,7 +7,7 @@
      CHROME_BIN=… PARSEH_PYTHON=… flock ~/.cache/parseh-suite.lock deno run --allow-all tests/shelffind.mjs
 
    pills  -- the hub's count pills, once the counts have come: each as tall as its text (one line plus its padding),
-             the reserve of the row gone; and with a count still awaited (its slot unfilled), the row keeps its reserve
+             the reserve of the row gone; and with a count still awaited (its slot unfilled), the row is as tall as it will be (a0.8.0: no reserve)
              and the pills are still as tall as their text.  The computer's hub (1280 px), the mobile layout (390 px),
              and the app's (phone).
    fold   -- lib/shelffind.js's fold agrees with lib/languages.py's find_fold, string for string.
@@ -123,7 +123,13 @@ console.log('\n== pills');
   const page = await newPage(DESK);
   await page.goto(B + '/');
   const q = await pillsCheck(page, '.hub-browser .doors', 'the computer\'s hub');
-  check('the computer\'s hub: a row still waiting keeps its 51-px reserve', q.rows.some(r => r.waiting && r.minH === '51px'), q.rows);
+  // a0.8.0: three doors to a row leave room for two pills on one line, so the 51-px reserve is gone and a row
+  // awaiting its counts must be exactly as tall as the row that has them (nothing moves when they arrive)
+  const tall = () => page.evaluate(() => [...document.querySelectorAll('.hub-browser .doors > a.door')].map(d => Math.round(d.getBoundingClientRect().height)));
+  const waiting = await tall();
+  await page.evaluate(() => document.querySelectorAll('template[data-hub-count]').forEach(t => t.setAttribute('data-filled', '')));
+  const filled = await tall();
+  check('the computer\'s hub: a row still waiting is as tall as when its counts are in, with no reserve', q.rows.every(r => r.minH !== '51px') && JSON.stringify(waiting) === JSON.stringify(filled), {waiting, filled, rows: q.rows});
   await page.context().close();
   const m = await newPage(PHONE, 'mobile');
   await m.goto(B + '/');

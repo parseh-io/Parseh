@@ -650,7 +650,7 @@ class Served(unittest.TestCase):
         mobile = html[html.index('class="hub-mobile"'):]
         self.assertEqual(browser.count('href="/later/"'), 1)
         self.assertEqual(mobile.count('href="/later/"'), 1)
-        self.assertIn('<a class="door wide" href="/later/">', browser)
+        self.assertIn('<a class="door" href="/later/">', browser)
         self.assertIn('<a class="m-door" href="/later/">', mobile)
         self.assertIn("Review later", browser)
         self.assertIn("Review later", mobile)
