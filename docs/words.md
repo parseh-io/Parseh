@@ -250,8 +250,18 @@ articles and al/alla/dei, は の を に が で, را به از با go (Itali
 A corpus translation that is itself a gloss-language preposition ("than" for più) is dropped where
 the dictionary names another.
 
-Left for later: an idiom's word (cognizione `track` from "lose track of time", orologeria `time`
-from "time bomb") is still taken; about 130 corpus translations of that kind remain.
+**An expression of the dictionary owns its translation** (`_Builder.expressions`, `expr_keys`):
+where a sentence holds a headword of two to four words that the word stands in, that expression's
+sense words count as explained for the sentence, so orologeria is not `time` ("bomba a orologeria",
+a time bomb), luna and miele not `honeymoon` (luna di miele), pupazzo not `snowman`, verde not `broke`
+(al verde), grado not `able` (essere in grado), favore not `please` (per favore). On Italian it drops
+86 corpus translations, nearly all such; a word whose only translation came from an idiom falls back
+to its dictionary gloss (favore "favour"). Spaced scripts only (an unspaced one has no word edges to
+match). Tried first and dropped: "a candidate beside the same explained word" -- Tatoeba repeats its
+sentence frames ("Tom has studied French"), and it took 500 good translations with the bad.
+
+Left for later: an idiom the dictionary does not list (cognizione `track` from "perdere la
+cognizione del tempo") is still taken.
 
 ## Units and keys
 

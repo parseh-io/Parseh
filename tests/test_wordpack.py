@@ -450,6 +450,22 @@ class Trust(Tree):
         row = c.execute("SELECT gloss FROM word WHERE key='zucchino'").fetchone()
         self.assertTrue(row is None or row[0] == "", row)
 
+    def test_an_expression_of_the_dictionary_owns_its_translation(self):
+        # orologeria was taught as `time`: its sentences say "bomba a orologeria", a time bomb
+        rows = [("C'è una bomba a orologeria nel treno.", "There's a time bomb on the train."),
+                ("La polizia ha trovato una bomba a orologeria.", "The police found a time bomb."),
+                ("Era una bomba a orologeria pronta a esplodere.", "It was a time bomb ready to explode."),
+                ("Ho passato molto tempo in quella orologeria.", "I spent a lot of time in that watchmaker's.")]
+        self.corpus("it", "en", rows + FILLER_IT + CANE)
+        self.dictionary("it", ITALIAN_DICT + [
+            (50, "orologeria", "noun", "watchmaking\nwatchmaker's (shop or workshop)", []),
+            (51, "bomba", "noun", "bomb", []),
+            (52, "bomba a orologeria", "noun", "time bomb", [])])
+        c = self.build()
+        got = [r[0] for r in c.execute("SELECT shown FROM trans WHERE key='orologeria'")]
+        self.assertNotIn("time", got)
+        self.assertIn("watchmaker's", got)
+
     def test_a_compound_has_its_base_words_meaning(self):
         rows = [("Voglio chiamarla domani mattina.", "I want to call her tomorrow morning."),
                 ("Devo chiamarla subito.", "I have to call her right away."),

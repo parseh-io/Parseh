@@ -903,15 +903,53 @@ class _Builder:
                     return t[:120]
         return ""
 
+    def expressions(self):
+        """{word: [(its words, entry ids)]} of the dictionary's headwords of two to four
+        words, built once: an expression a word stands in owns the translation it gives
+        (orologeria in "bomba a orologeria" is `time` only as part of "time bomb")."""
+        if getattr(self, "_exprs", None) is None:
+            self._exprs = {}
+            for fh, ids in (getattr(self, "by_head", None) or {}).items():
+                parts = fh.split()
+                if not 2 <= len(parts) <= 4:
+                    continue
+                ids = [e for e in ids if self.entries[e][1] not in _NOT_WORDS and self.entries[e][1] != "name"]
+                if ids:
+                    for p in set(parts):
+                        self._exprs.setdefault(p, []).append((tuple(parts), tuple(ids)))
+        return self._exprs
+
+    def expr_keys(self, parts, ids):
+        key = " ".join(parts)
+        got = self._sense_keys.get(("expr", key))
+        if got is None:
+            stop = self.gx.stop()
+            ks = set()
+            for (sense,) in self.dict.execute("SELECT sense FROM entry WHERE id IN (%s)" % (
+                    ",".join("?" * len(ids))), ids):
+                ks |= {k for k in self.gx.keys(_PAREN_RE.sub(" ", sense or "")) if k not in stop}
+            got = self._sense_keys[("expr", key)] = frozenset(ks)
+        return got
+
     def explained(self, cands, w):
-        """{dst: gloss keys another word of the source sentence names} (wordsense.find)."""
+        """{dst: gloss keys another word of the source sentence names, or an expression of
+        the dictionary the word stands in} (wordsense.find)."""
         if not self.dict_gloss:
             return None
+        exprs = self.expressions()
+        mine = [e for f in (w.forms | {w.key}) for e in exprs.get(f, ())
+                if " ".join(e[0]) != w.key] if self.L.spaced else []
         out = {}
         for s in cands:
             ks = set()
             for k in self.others_of(s, w):
                 ks |= self.sense_keys(k)
+            if mine:
+                toks = [x for x in (self.fold(t) for t in self.words_of(s["src"])) if x]
+                for parts, ids in mine:
+                    n = len(parts)
+                    if any(tuple(toks[i:i + n]) == parts for i in range(len(toks) - n + 1)):
+                        ks |= self.expr_keys(parts, ids)
             if ks:
                 out[s["dst"]] = out.get(s["dst"], frozenset()) | ks
         return out
