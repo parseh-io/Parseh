@@ -492,6 +492,32 @@ class OtherScripts(Tree):
             after = s["src"][s["at"] + s["len"]:]
             self.assertTrue(after[:1] in (" ", ""), s["src"])
 
+    def test_a_name_in_a_script_without_capitals_is_told_by_its_translations(self):
+        # مری is Mary in every sentence Tatoeba has, though the dictionary's مری is the
+        # oesophagus; انگلیسی is English, written with a capital too, and its dictionary
+        # sense says so; Tom walks through the sentences of دوست without being its name
+        # (lane G: the owner's Persian pack taught مری as "oesophagus" with Mary's sentences)
+        mary = [("مری امروز به مدرسه رفت.", "Mary went to school today."),
+                ("من دیروز مری را در بازار دیدم.", "I saw Mary in the market yesterday."),
+                ("فکر می‌کنم مری خیلی خسته است.", "I think Mary is very tired."),
+                ("تام و مری با هم کار می‌کنند.", "Tom and Mary work together."),
+                ("کتاب مری روی میز است.", "Mary's book is on the table.")]
+        english = [("او انگلیسی را خوب صحبت می‌کند.", "He speaks English well."),
+                   ("من انگلیسی یاد می‌گیرم.", "I am learning English."),
+                   ("کتاب انگلیسی تو کجاست؟", "Where is your English book?")]
+        friend = [("تام دوست خوب من است.", "Tom is my good friend."),
+                  ("تام یک دوست قدیمی دارد.", "Tom has an old friend."),
+                  ("تام با دوست خود رفت.", "Tom went with his friend.")]
+        self.corpus("fa", "en", mary + english + friend + FA)
+        self.dictionary("fa", [(1, "مری", "noun", "oesophagus", []),
+                               (2, "انگلیسی", "adj", "English", []),
+                               (3, "دوست", "noun", "friend", []),
+                               (4, "تام", "name", "Tom", [])])
+        c = self.build("fa", "en")
+        self.assertIsNone(c.execute("SELECT 1 FROM word WHERE key='مری'").fetchone())
+        self.assertIsNotNone(c.execute("SELECT 1 FROM word WHERE key='انگلیسی'").fetchone())
+        self.assertIsNotNone(c.execute("SELECT 1 FROM word WHERE key='دوست'").fetchone())
+
     def test_japanese_is_located_by_its_own_pieces(self):
         entries = [(1, "はし", "noun", "chopsticks", []), (2, "で", "particle", "with", []),
                    (3, "私", "pron", "I", []), (4, "は", "particle", "topic marker", []),

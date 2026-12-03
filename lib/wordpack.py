@@ -52,6 +52,7 @@ SAMPLE = 100
 # A word of a cased script written with a capital this often in the middle of
 # its sentences is a name (Tom, Roma), not vocabulary.
 NAME_SHARE = 0.8
+NAME_BOTH = 0.3          # a name of an uncased script: its gloss word's sentences that hold it (gloss_name)
 # Multi-word headwords (give up): at most this many sentences read for each,
 # and this many read for all of them together.
 MULTI_SAMPLE = 300
@@ -1011,6 +1012,54 @@ class _Builder:
                     caps += 1
         return mid >= 3 and caps >= NAME_SHARE * mid
 
+    def gloss_name(self, w, sents):
+        """A word of a script with no capitals (Persian, Japanese) that is a name.
+
+        is_name cannot see it: مری is written the same whether it is Mary or the
+        oesophagus, and 東京 has no capital to show.  The translations can: a
+        name comes back as one gloss word written with a capital inside its
+        sentences every time (Mary, Tokyo), in nearly all the word's sentences,
+        and nearly every sentence of the corpus holding that gloss word holds
+        this word too -- which is what tells the name from Tom, who walks into
+        a tenth of Tatoeba's sentences whatever they are about.  A dictionary
+        sense that is not a name and says the same word keeps it (انگلیسی is
+        English, خدا is God)."""
+        if w.multi or len(sents) < 2 or any(ch.lower() != ch.upper() for ch in w.key):
+            return False
+        gx = self.gx
+        # the pool is one band's sentences and they are alike (トムの… for の); the
+        # sample is the word's sentences of any band
+        dsts = [s["dst"] for s in sents] + self.sample(w)
+        caps, seen = {}, {}
+        for dst in dsts:
+            for k in gx.keys_cased(dst, caps):
+                seen[k] = seen.get(k, 0) + 1
+        best = None
+        for k, (mid, up) in caps.items():
+            if len(k) < 2 or k == "i" or mid < 1 or up < NAME_SHARE * mid:
+                continue
+            if seen.get(k, 0) >= NAME_SHARE * len(dsts) and (best is None or seen[k] > seen[best]):
+                best = k
+        n = gx.df.get(best, 0) if best else 0
+        if not n or not n / 3.0 <= w.count <= 3 * n:
+            return False
+        # then counted exactly, both ways: the gloss word in nearly all of the word's
+        # sentences, and the word in a good share of the gloss word's.  A rare word whose
+        # few sentences all name one man (相対性理論 and Einstein) is not his name.
+        forms = sorted(w.forms)
+        mine = [r[1] for r in self.c.execute(
+            "SELECT DISTINCT p.id, p.dst FROM tok t JOIN pair p ON p.id = t.pair_id WHERE t.word IN (%s) "
+            "LIMIT 3000" % ",".join("?" * len(forms)), forms)]
+        both = sum(1 for dst in mine if best in gx.keys(dst))
+        if both < 3 or both < NAME_SHARE * len(mine) or both < NAME_BOTH * n:
+            return False
+        if self.dict is not None and w.entries:
+            q = "SELECT sense FROM entry WHERE id IN (%s) AND pos != 'name'" % ",".join("?" * len(w.entries))
+            for (sense,) in self.dict.execute(q, w.entries):
+                if best in gx.keys(sense or ""):
+                    return False
+        return True
+
     def per_word(self, at):
         ws_mod, gx = self.ws, self.gx
         words = sorted(self.words.values(), key=lambda w: w.rank)
@@ -1029,6 +1078,8 @@ class _Builder:
             cands += self.own_chunks(w)
             if not cands:
                 cands = self.pivoted(w)
+            if not w.multi and self.gloss_name(w, cands):
+                continue
             senses = self.senses_of(w) if self.dict_gloss else []
             gloss = self.first_gloss(senses) if senses else ""
             picts = self.pictograms_of(w, gloss)
