@@ -135,6 +135,13 @@ def serve_it(tmp, port):
         c = {"it": words_fixture.italian, "fa": words_fixture.persian}.get(code, words_fixture.japanese)(path)
         c.execute("INSERT OR REPLACE INTO meta VALUES ('corpus_built', ?)",
                   ((corpus.about(code, gloss) or {}).get("built", ""),))
+        # the basic-concept check a real build writes (wordpack.core_check, C8; its numbers are the
+        # unit tests' business): what the pair's page shows of it
+        c.execute("INSERT OR REPLACE INTO meta VALUES ('core', ?)", (json.dumps({
+            "list": "the Swadesh list (207 basic concepts)", "source": "Wiktionary, Appendix:English Swadesh list",
+            "licence": "CC BY-SA 4.0", "levels": 2, "concepts": 207, "covered": 151, "seeded": 1, "missing": [
+                {"n": 86, "concept": "guts", "status": "seeded", "word": "interiora"},
+                {"n": 56, "concept": "leaf", "status": "deeper", "word": "foglia", "level": 3}]}),))
         c.commit()
         c.close()
         return path

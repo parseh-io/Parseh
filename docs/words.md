@@ -188,6 +188,7 @@ can hold the pack without the corpus.
 meta(key TEXT PRIMARY KEY, value TEXT)
    -- format, lang, gloss, built, corpus_built, dict_built, bands (JSON: [{level, words, usable, ready}]),
    -- has (JSON: which sources and helps the pack had: numbers, pivots, examples, topics, chunks, pictograms, senses_by)
+   -- core (JSON: the basic-concept check, C8; '' or absent in a pack built before)
 word(key TEXT PRIMARY KEY,   -- the unit key of the whole word: the folded headword
      head TEXT,              -- the headword as written
      pos TEXT, rank INTEGER, level INTEGER, multi INTEGER /* 1: several words, give up */,
@@ -324,6 +325,32 @@ As built (lane C, 3 December 2026), in more detail:
   wrong, persiana `Persian` and ceca `Czech` homographs the tables are right about. A pack glossed in a
   language other than English for a target other than English (fr-it) has no use for them: the tables are
   on English entries only.
+- **Basic concepts** (C8, `core_check`): each of the 207 concepts of `lib/lang/en.concepts.json` (the
+  Swadesh list, from Wiktionary's Appendix:English Swadesh list, CC BY-SA 4.0: concepts every language has a
+  word for, not a frequency list, so it does not compete with the ranking) is looked for among levels 1–2
+  (`CORE_LEVELS`): by their translations (`n >= 2`) and glosses, or for an English pack by the words
+  themselves. One with none is `deeper` (its word is at a later level), `another meaning` (its word is at
+  these levels, taught with another meaning: پر full, not feather), `left out` (in the sentences, left out by
+  the build's rules), `seeded` or `no word`. Its word is the dictionary's: an English entry's translation
+  table (first sense first) or an entry of the language whose first meaning is the concept, a verb for a
+  verb concept ("to fly": not the insect); the pack's own word first. A word in no sentence that the
+  dictionary names is SEEDED: a `word` row at level 1, rank 500, `nsent` 0, `gloss` the concept word (an
+  English pack: the table's first word in the gloss language; none, so no seed, for another gloss), a
+  `form` row, and the topic `basic concepts` with source `core`; the door teaches it as the word alone
+  (wordgen forms 6–8, origin `dictionary`), as any word with a gloss and no sentence. `meta.core` (JSON):
+  `{list, source, licence, levels, concepts, covered, seeded, missing: [{n, concept, status, word?, level?}]}`;
+  `has.core_seeded`. The pair's page (`wordspage.core_summary`, `pack.core` of the state) shows it under the
+  pack's status as a "Basic concepts: N of 207 have a word in levels 1–2" disclosure.
+  Why this list: the New General Service List (CC BY-SA 4.0, verified on newgeneralservicelist.com) is a
+  frequency list of 2 809 words, which is the ranking's business (lane Q), not a set of concepts; the
+  Swadesh list is meanings, small, and under the dictionary's own licence (the page's footer: CC BY-SA).
+  Measured (3 December 2026, real tree, en.db with the tables): **fa-en** 155 of 207 covered; 27 deeper,
+  10 with another meaning at levels 1–2 (پر full, not feather; دور round, not far), 14 seeded (زوجه wife,
+  شپش louse, روده guts, هل دادن to push; کساد for "dull" and شناوری for "to float" are the dictionary's
+  wrong senses), 1 with no word (to squeeze). **it-en** 151 covered, 51 deeper, 4 another meaning, 1 seeded
+  (interiora guts). **en-it** 139 covered, 62 deeper, 1 seeded (louse), 5 left out: at, in, with (grammar),
+  and `know` and `one`, which the en-it pack has no word row for at all (as before this change: a grouping
+  question for the word list, not for this check). Cost: under 0.2 s a build.
 - `meta.has`: `numbers`, `pivots`, `dictionary`, `examples`, `topics`, `multi` (how many), `chunks` (how
   many), `pictograms` (the list's language or false), `categories`, `lexnames`, `synonyms`,
   `frequency_list`, `senses_by` (`corpus` | `dictionary+corpus`); and what the words really got (the

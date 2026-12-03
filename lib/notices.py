@@ -185,6 +185,14 @@ def carried():
         "MIT licence &mdash; its text, with the copyright line, is <code>lib/lang/fa.spoken.HAZM-LICENSE.txt</code>, "
         "beside the table: " + licence_link("MIT")))
     out.append(work(
+        "The Swadesh list of basic concepts",
+        "The 207 meanings of Wiktionary&rsquo;s <a href=\"https://en.wiktionary.org/wiki/Appendix:English_Swadesh_list\" "
+        "rel=\"noopener\" target=\"_blank\">Appendix:English Swadesh list</a>, with their English words, in "
+        "<code>lib/lang/en.concepts.json</code>: the Words door checks which of them the first levels of a practice "
+        "pack have no word for.",
+        "Wiktionary&rsquo;s contributors",
+        "Creative Commons Attribution-ShareAlike 4.0: " + licence_link("CC BY-SA 4.0")))
+    out.append(work(
         "Excerpts in the tests' data",
         "In <code>tests/fixtures/</code>, beside the texts written for the tests: conjugation "
         "rows cut from Wiktionary, and sentences from Tatoeba with their machine translations. "

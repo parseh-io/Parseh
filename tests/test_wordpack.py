@@ -925,6 +925,40 @@ class Tables(Tree):
         self.assertEqual(has["table_confirmed"], 1)
 
 
+class CoreConcepts(Tree):
+    """C8: the basic concepts (lib/lang/en.concepts.json, the Swadesh list) levels 1-2 have no word for."""
+
+    def test_a_concept_with_no_word_is_seeded_from_the_dictionary_and_said_in_meta(self):
+        # cane is in the sentences ("dog": covered); no sentence has a word for "fish", and the
+        # English dictionary's table names pesce, an Italian entry: it goes into level 1 with no
+        # sentence, as a word card, marked by its topic
+        self.corpus("it", "en", CANE + FILLER_IT)
+        self.dictionary("it", ITALIAN_DICT + [(40, "pesce", "noun", "fish", ["pesci"]),
+                                              (41, "nuotare", "verb", "to swim", ["nuota"])])
+        self.dictionary("en", [(1, "fish", "noun", "A cold-blooded aquatic vertebrate", ["fishes"]),
+                               (2, "fish", "verb", "To try to catch fish", ["fished"])])
+        add_tables(lookup.path_for("en"), [(1, 0, 0, "animal", "it", "pesce"), (2, 0, 0, "catch fish", "it", "pescare")])
+        c = self.build()
+        core = json.loads(dict(c.execute("SELECT key, value FROM meta"))["core"])
+        self.assertEqual((core["concepts"], core["levels"]), (207, 2))
+        self.assertGreaterEqual(core["covered"], 1)
+        missing = {m["concept"]: m for m in core["missing"]}
+        self.assertNotIn("dog", missing)
+        self.assertEqual((missing["fish"]["status"], missing["fish"]["word"]), ("seeded", "pesce"))
+        # the verb concept "to swim" takes the verb the Italian dictionary's first meaning names
+        self.assertEqual((missing["to swim"]["status"], missing["to swim"]["word"]), ("seeded", "nuotare"))
+        self.assertEqual(tuple(c.execute("SELECT level, gloss, nsent FROM word WHERE key='pesce'").fetchone()),
+                         (1, "fish", 0))
+        self.assertEqual([tuple(r) for r in c.execute("SELECT topic, source FROM topic WHERE key='pesce'")],
+                         [("basic concepts", "core")])
+        self.assertEqual(wordpack.about("it", "en")["has"]["core_seeded"], core["seeded"])
+        # the door teaches it as the word alone (wordgen's form 6), from the dictionary
+        import wordgen
+        ex = wordgen.make(c, "pesce", None, {"lang": "it", "gloss": "en"}, set(), "s")
+        self.assertEqual((ex["form"], ex["origin"]["source"]), (6, "dictionary"))
+        self.assertIn("fish", ex["markdown"])
+
+
 class OtherScripts(Tree):
     def test_persian_keeps_the_zwnj_in_the_answer(self):
         self.corpus("fa", "en", FA)

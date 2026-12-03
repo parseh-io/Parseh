@@ -89,6 +89,8 @@ What it carries of other people's work keeps their licences:
 - the Italian hyphenation patterns (`markdown/exlex/assets/hyph/hyph-it.tex`,
   © Claudio Beccari, hyph-utf8): LaTeX Project Public License 1.3 or later,
   or MIT — the file's header says so and carries the MIT text;
+- the Swadesh list of 207 basic concepts (`lib/lang/en.concepts.json`), from
+  Wiktionary's Appendix:English Swadesh list: CC BY-SA 4.0, Wiktionary's contributors;
 - excerpts in the tests' data (`tests/fixtures/`): conjugation rows from
   Wiktionary (CC BY-SA 4.0) and sentences from Tatoeba (CC BY 2.0 FR).
   [`tests/fixtures/README.md`](tests/fixtures/README.md) says where every

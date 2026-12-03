@@ -791,6 +791,13 @@ console.log('j) a fetched pack behind, the sheet\'s size and room, a corpus fetc
   });
   assert(/^Ready, made/.test(await page.locator('[data-pack-state="current"]').textContent()) &&
          await page.locator('[data-levels] li').count() > 0, 'the page draws the pack current again, nothing pressed, its levels there');
+  // C8: the basic-concept check of the pack, under its status, opened by a click
+  const core = (await api('/words/api/state?code=it&gloss=en')).json.pack.core;
+  await page.locator('[data-core] summary').click();
+  const coreText = await page.locator('[data-core]').textContent();
+  assert(core && core.concepts === 207 && new RegExp('Basic concepts: ' + core.covered + ' of 207 have a word in levels 1').test(coreText) &&
+         await page.locator('[data-core] li').count() === core.missing.length && /Swadesh/.test(coreText),
+         'the pair\'s page says which basic concepts levels 1-2 have no word for: ' + coreText.slice(0, 160));
   await page.close();
 }
 await desk.close();

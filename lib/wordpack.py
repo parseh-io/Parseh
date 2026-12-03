@@ -90,6 +90,7 @@ MULTI_BUDGET = 400000
 # Pictograms kept per word (`names` still counts them all).
 PICT_KEEP = 6
 _TABLE_NOT_A_WORD = re.compile(r"[.!?;:()\[\]]")     # a translation table's row that is a sentence
+CORE_LEVELS = 2              # the levels the basic concepts are looked for in (C8)
 # ARASAAC's keyword types (1 a name, 2 a common noun, 3 a verb, 4 a describing word, 5 social
 # contents, 6 the rest: because, with, against) by a word's part of speech.  A noun takes 4 and 6
 # too (ARASAAC files widow and fourth under 4, April under 6), an adjective 2 (alberghiero "hotel",
@@ -2019,6 +2020,154 @@ class _Builder:
         o.executemany("INSERT INTO alt VALUES (?,?)", rows)
         self.has["alternatives"] = len(rows)
 
+    def core_check(self):
+        """THE BASIC CONCEPTS LEVELS 1-2 HAVE NO WORD FOR (owner, C8 of 2026-12-03): each concept of
+        lib/lang/en.concepts.json (the Swadesh list, 207 meanings every language has a word for) is
+        looked for among the words of levels 1 and 2, by their translations and glosses (a pack
+        glossed in English) or by the words themselves (an English pack).  A concept with none:
+
+        - `deeper`: its word is in the pack at a later level (the ranking put it there);
+        - `left out`: its word is in the sentences but the build's rules left it out (a grammar
+          word, a name, nothing to teach it with);
+        - `seeded`: its word is in no sentence, and the dictionary names it (an English entry's
+          translation table, or an entry of the language whose first meaning is the concept): it
+          is put into level 1 with that meaning and no sentence, which the door teaches as a word
+          card (wordgen's forms 6-8, the word alone), and marked by the topic "basic concepts";
+        - `no word`: nothing names it.
+
+        `meta.core` keeps the outcome for the pair's page and the evaluation."""
+        path = os.path.join(HERE, "lang", "en.concepts.json")
+        try:
+            with builtins.open(path, encoding="utf-8") as fh:
+                data = json.load(fh)
+        except (OSError, ValueError):
+            return None
+        o, gx, english = self.out, self.gx, self.L.code == "en"
+        have = set()
+        for key, head, gloss in o.execute("SELECT key, head, gloss FROM word WHERE level <= ?", (CORE_LEVELS,)):
+            if english:
+                have |= {key, head.lower()}
+            else:
+                have |= gx.keys(re.split(r"[;,]", gloss)[0]) if gloss else set()
+        if not english:
+            for trans, shown in o.execute("SELECT t.trans, t.shown FROM trans t JOIN word w ON w.key = t.key "
+                                          "WHERE w.level <= ? AND t.n >= 2", (CORE_LEVELS,)):
+                have |= {trans} | gx.keys(shown or "")
+        written = {k: lv for k, lv in o.execute("SELECT key, level FROM word")}
+        missing, covered, seeded_rows = [], 0, []
+        for item in data.get("concepts") or ():
+            words = [w for w in item.get("words") or () if w]
+            keys = {w.lower() for w in words} if english else {k for w in words for k in gx.keys(w)}
+            if keys & have:
+                covered += 1
+                continue
+            got = {"n": item.get("n"), "concept": item.get("concept", "")}
+            word, gloss = self.core_word(words, (item.get("concept") or "").startswith("to "))
+            if word is not None:
+                got["word"] = word.head
+                if word.key in written:
+                    # there, later, or at these levels with another meaning taught (پر: full, not feather)
+                    lv = written[word.key]
+                    got.update(status="deeper" if lv > CORE_LEVELS else "another meaning", level=lv)
+                elif word.key in self.words:
+                    got["status"] = "left out"
+                elif gloss:
+                    got["status"] = "seeded"
+                    seeded_rows.append((word, gloss))
+                else:
+                    got["status"] = "no word"
+            else:
+                got["status"] = "no word"
+            missing.append(got)
+        rank = BAND_EDGES[0]
+        for word, gloss in seeded_rows:
+            if word.key in written:
+                continue
+            written[word.key] = 1
+            o.execute("INSERT OR IGNORE INTO word VALUES (?,?,?,?,?,?,?,?)",
+                      (word.key, word.head, word.pos, rank, 1, 0, gloss, 0))
+            o.execute("INSERT INTO form VALUES (?,?)", (word.key, word.key))
+            o.execute("INSERT INTO topic VALUES (?,?,?)", (word.key, "basic concepts", "core"))
+        return {"list": data.get("name", ""), "source": data.get("source", ""), "licence": data.get("licence", ""),
+                "levels": CORE_LEVELS, "concepts": len(data.get("concepts") or ()), "covered": covered,
+                "seeded": len(seeded_rows), "missing": missing}
+
+    def core_word(self, words, verb):
+        """(a _Word, its gloss) naming one of a concept's English words, or (None, ""): of the
+        dictionary's words for it in its order (a translation table's first sense first), the first
+        the pack has, else the first.  A verb concept ("to fly") takes verbs only, any other none:
+        the insect is no flying, the skewer no spitting."""
+        cands = []
+        if self.L.code == "en":
+            for w in words:
+                k = self.fold(w)
+                if not k:
+                    continue
+                cw = self.words.get(k)
+                if cw is None:
+                    cw = _Word(k, w)
+                    if self.dict is not None:
+                        rows = self.dict.execute("SELECT id, pos FROM entry WHERE headword = ? AND (pos = 'verb') = ? "
+                                                 "ORDER BY id", (w, verb)).fetchall()
+                        cw.entries = [e for e, _p in rows]
+                        cw.pos = rows[0][1] if rows else ""
+                gloss = ""
+                if self.tr_senses and cw.entries:
+                    t = self.table_senses(cw)
+                    gloss = t[0][1].split(", ")[0] if t else ""
+                cands.append((cw, gloss))
+        else:
+            heads = []
+            if self.tables is not None and not self.tr_senses:
+                for w in words:
+                    heads += [r[0] for r in self.tables.execute(
+                        "SELECT t.word FROM translation t JOIN entry e ON e.id = t.entry_id "
+                        "WHERE e.headword = ? AND +t.lang = ? AND (e.pos = 'verb') = ? "
+                        "ORDER BY t.line < 0, t.line, t.rowid LIMIT 4", (w, self.L.code, verb))]
+            heads += [h for h, pos in self.core_heads().get(tuple(words), []) if (pos == "verb") == verb]
+            for h in heads:
+                k = self.fold_head(h)
+                if not k:
+                    continue
+                cw = self.words.get(k) or _Word(k, h)
+                if self.dict is not None and not cw.entries:
+                    row = self.dict.execute("SELECT pos FROM entry WHERE headword = ? ORDER BY id LIMIT 1",
+                                            (h,)).fetchone()
+                    cw.pos = row[0] if row else ""
+                cands.append((cw, words[0] if self.G.code == "en" else ""))
+        if not cands:
+            return None, ""
+        order = {id(c): i for i, c in enumerate(cands)}
+        cands.sort(key=lambda x: (x[0].key not in self.words, order[id(x)]))
+        return cands[0]
+
+    def core_heads(self):
+        """{tuple of a concept's English words: [headwords of the language whose first meaning is one
+        of them]}, from one pass over the dictionary (built once)."""
+        if getattr(self, "_core_heads", None) is not None:
+            return self._core_heads
+        self._core_heads = {}
+        if self.dict is None or self.L.code == "en":
+            return self._core_heads
+        try:
+            with builtins.open(os.path.join(HERE, "lang", "en.concepts.json"), encoding="utf-8") as fh:
+                concepts = json.load(fh).get("concepts") or ()
+        except (OSError, ValueError):
+            return self._core_heads
+        by = {}
+        for item in concepts:
+            for w in item.get("words") or ():
+                by.setdefault(w.lower(), []).append(tuple(item["words"]))
+        for head, sense, pos in self.dict.execute("SELECT headword, sense, pos FROM entry"):
+            first = _PAREN_RE.sub("", (sense or "").split("\n")[0]).strip()
+            first = re.split(r"[;,]", first)[0].strip().lower()
+            first = re.sub(r"^(to|a|an|the)\s+", "", first)
+            for t in by.get(first, ()):
+                lst = self._core_heads.setdefault(t, [])
+                if (head, pos) not in lst and len(lst) < 8:
+                    lst.append((head, pos))
+        return self._core_heads
+
     def finish(self, cmeta):
         o = self.out
         # target words sharing a translation: "another word", never a distractor
@@ -2031,6 +2180,9 @@ class _Builder:
                         if a != b:
                             rows.append((a, b))
         o.executemany("INSERT INTO syn VALUES (?,?)", sorted(set(rows)))
+        core = self.core_check()
+        if core is not None:
+            self.has["core_seeded"] = core["seeded"]
         bands = []
         for lv in range(1, LEVELS + 1):
             n = o.execute("SELECT COUNT(*) FROM word WHERE level = ?", (lv,)).fetchone()[0]
@@ -2056,6 +2208,7 @@ class _Builder:
                      ("dict_built", dmeta.get("built", "")),
                      ("bands", json.dumps(bands)),
                      ("has", json.dumps(self.has, sort_keys=True)),
+                     ("core", json.dumps(core, ensure_ascii=False, sort_keys=True) if core else ""),
                      ("shelf", json.dumps(self.shelf_titles, ensure_ascii=False, sort_keys=True))):
             o.execute("INSERT OR REPLACE INTO meta VALUES (?,?)", (k, v))
 

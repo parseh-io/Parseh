@@ -42,6 +42,7 @@ its licence, which travels with it.
 | MathJax 3.2.2 | `lib/mathjax/` | © The MathJax Consortium | Apache License 2.0 |
 | The Italian hyphenation patterns, `hyph-it.tex` | `markdown/exlex/assets/hyph/` | © 2008–2011 Claudio Beccari | LaTeX Project Public License 1.3 or later, or MIT |
 | Hazm's lists of informal Persian words and verbs, as `hazm` rows of the spoken-Persian tables, `fa.spoken.words.tsv` and `fa.spoken.verbs.tsv` | `lib/lang/` | © 2013 Alireza Nourian | MIT |
+| The Swadesh list of 207 basic concepts with their English words, from Wiktionary's Appendix:English Swadesh list (the Words door checks which of them a pack's first levels have no word for) | `lib/lang/en.concepts.json` | Wiktionary's contributors | CC BY-SA 4.0 |
 | Conjugation rows, and sentences with their machine translations, in the tests' data | `tests/fixtures/verbs/`, `tests/fixtures/align/` | Wiktionary's contributors; Tatoeba's contributors | CC BY-SA 4.0 (Wiktionary); CC BY 2.0 FR (Tatoeba) |
 
 The texts sit beside the files:

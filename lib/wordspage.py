@@ -224,6 +224,28 @@ def pack_state(code, gloss, corpus_built=""):
             out["bands"] = json.loads(meta.get("bands") or "[]")
         except ValueError:
             out["bands"] = []
+        out["core"] = core_summary(meta.get("core"))
+    return out
+
+
+CORE_SAID = {"deeper": "later", "another meaning": "with another meaning", "left out": "left out",
+             "seeded": "taught as a word card", "no word": "no word"}
+
+
+def core_summary(raw):
+    """The basic-concept check of a pack (wordpack.core_check, C8) for the pair's page: None for a
+    pack built without it, else {"list", "licence", "levels", "concepts", "covered", "seeded",
+    "missing": [{"concept", "word", "level", "status", "said"}]}."""
+    try:
+        core = json.loads(raw) if raw else None
+    except ValueError:
+        return None
+    if not isinstance(core, dict):
+        return None
+    out = {k: core.get(k) for k in ("list", "source", "licence", "levels", "concepts", "covered", "seeded")}
+    out["missing"] = [dict({k: m.get(k) for k in ("concept", "word", "level", "status")},
+                           said=CORE_SAID.get(m.get("status"), m.get("status") or ""))
+                      for m in core.get("missing") or () if isinstance(m, dict)]
     return out
 
 

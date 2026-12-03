@@ -1,0 +1,1472 @@
+{
+"format": 1,
+"name": "the Swadesh list (207 basic concepts)",
+"source": "Wiktionary, Appendix:English Swadesh list",
+"url": "https://en.wiktionary.org/wiki/Appendix:English_Swadesh_list",
+"licence": "CC BY-SA 4.0",
+"taken": "2026-12-03 (page of 24 September 2025)",
+"concepts": [
+{
+"n": 1,
+"concept": "I (1sg)",
+"words": [
+"I"
+]
+},
+{
+"n": 2,
+"concept": "you (2sg)",
+"words": [
+"you",
+"thou"
+]
+},
+{
+"n": 3,
+"concept": "he, she, it (3sg)",
+"words": [
+"he",
+"she",
+"they",
+"it"
+]
+},
+{
+"n": 4,
+"concept": "we (1pl)",
+"words": [
+"we"
+]
+},
+{
+"n": 5,
+"concept": "you (2pl)",
+"words": [
+"you"
+]
+},
+{
+"n": 6,
+"concept": "they (3pl)",
+"words": [
+"they"
+]
+},
+{
+"n": 7,
+"concept": "this",
+"words": [
+"this"
+]
+},
+{
+"n": 8,
+"concept": "that",
+"words": [
+"that"
+]
+},
+{
+"n": 9,
+"concept": "here",
+"words": [
+"here"
+]
+},
+{
+"n": 10,
+"concept": "there",
+"words": [
+"there"
+]
+},
+{
+"n": 11,
+"concept": "who",
+"words": [
+"who"
+]
+},
+{
+"n": 12,
+"concept": "what",
+"words": [
+"what"
+]
+},
+{
+"n": 13,
+"concept": "where",
+"words": [
+"where"
+]
+},
+{
+"n": 14,
+"concept": "when",
+"words": [
+"when"
+]
+},
+{
+"n": 15,
+"concept": "how",
+"words": [
+"how"
+]
+},
+{
+"n": 16,
+"concept": "not",
+"words": [
+"not"
+]
+},
+{
+"n": 17,
+"concept": "all",
+"words": [
+"all"
+]
+},
+{
+"n": 18,
+"concept": "many",
+"words": [
+"many"
+]
+},
+{
+"n": 19,
+"concept": "some",
+"words": [
+"some"
+]
+},
+{
+"n": 20,
+"concept": "few",
+"words": [
+"few"
+]
+},
+{
+"n": 21,
+"concept": "other",
+"words": [
+"other"
+]
+},
+{
+"n": 22,
+"concept": "one",
+"words": [
+"one"
+]
+},
+{
+"n": 23,
+"concept": "two",
+"words": [
+"two"
+]
+},
+{
+"n": 24,
+"concept": "three",
+"words": [
+"three"
+]
+},
+{
+"n": 25,
+"concept": "four",
+"words": [
+"four"
+]
+},
+{
+"n": 26,
+"concept": "five",
+"words": [
+"five"
+]
+},
+{
+"n": 27,
+"concept": "big",
+"words": [
+"big"
+]
+},
+{
+"n": 28,
+"concept": "long",
+"words": [
+"long"
+]
+},
+{
+"n": 29,
+"concept": "wide",
+"words": [
+"wide"
+]
+},
+{
+"n": 30,
+"concept": "thick",
+"words": [
+"thick"
+]
+},
+{
+"n": 31,
+"concept": "heavy",
+"words": [
+"heavy"
+]
+},
+{
+"n": 32,
+"concept": "small",
+"words": [
+"small"
+]
+},
+{
+"n": 33,
+"concept": "short",
+"words": [
+"short"
+]
+},
+{
+"n": 34,
+"concept": "narrow",
+"words": [
+"narrow"
+]
+},
+{
+"n": 35,
+"concept": "thin",
+"words": [
+"thin"
+]
+},
+{
+"n": 36,
+"concept": "woman",
+"words": [
+"woman"
+]
+},
+{
+"n": 37,
+"concept": "man (adult male)",
+"words": [
+"man"
+]
+},
+{
+"n": 38,
+"concept": "man (human being)",
+"words": [
+"person",
+"human",
+"man"
+]
+},
+{
+"n": 39,
+"concept": "child",
+"words": [
+"child"
+]
+},
+{
+"n": 40,
+"concept": "wife",
+"words": [
+"wife"
+]
+},
+{
+"n": 41,
+"concept": "husband",
+"words": [
+"husband"
+]
+},
+{
+"n": 42,
+"concept": "mother",
+"words": [
+"mother"
+]
+},
+{
+"n": 43,
+"concept": "father",
+"words": [
+"father"
+]
+},
+{
+"n": 44,
+"concept": "animal",
+"words": [
+"animal"
+]
+},
+{
+"n": 45,
+"concept": "fish",
+"words": [
+"fish"
+]
+},
+{
+"n": 46,
+"concept": "bird",
+"words": [
+"bird"
+]
+},
+{
+"n": 47,
+"concept": "dog",
+"words": [
+"dog"
+]
+},
+{
+"n": 48,
+"concept": "louse",
+"words": [
+"louse"
+]
+},
+{
+"n": 49,
+"concept": "snake",
+"words": [
+"snake"
+]
+},
+{
+"n": 50,
+"concept": "worm",
+"words": [
+"worm"
+]
+},
+{
+"n": 51,
+"concept": "tree",
+"words": [
+"tree"
+]
+},
+{
+"n": 52,
+"concept": "forest",
+"words": [
+"forest"
+]
+},
+{
+"n": 53,
+"concept": "stick",
+"words": [
+"stick"
+]
+},
+{
+"n": 54,
+"concept": "fruit",
+"words": [
+"fruit"
+]
+},
+{
+"n": 55,
+"concept": "seed",
+"words": [
+"seed"
+]
+},
+{
+"n": 56,
+"concept": "leaf",
+"words": [
+"leaf"
+]
+},
+{
+"n": 57,
+"concept": "root",
+"words": [
+"root"
+]
+},
+{
+"n": 58,
+"concept": "bark (of a tree)",
+"words": [
+"bark"
+]
+},
+{
+"n": 59,
+"concept": "flower",
+"words": [
+"flower"
+]
+},
+{
+"n": 60,
+"concept": "grass",
+"words": [
+"grass"
+]
+},
+{
+"n": 61,
+"concept": "rope",
+"words": [
+"rope"
+]
+},
+{
+"n": 62,
+"concept": "skin",
+"words": [
+"skin"
+]
+},
+{
+"n": 63,
+"concept": "meat",
+"words": [
+"meat"
+]
+},
+{
+"n": 64,
+"concept": "blood",
+"words": [
+"blood"
+]
+},
+{
+"n": 65,
+"concept": "bone",
+"words": [
+"bone"
+]
+},
+{
+"n": 66,
+"concept": "fat (noun)",
+"words": [
+"fat"
+]
+},
+{
+"n": 67,
+"concept": "egg",
+"words": [
+"egg"
+]
+},
+{
+"n": 68,
+"concept": "horn",
+"words": [
+"horn"
+]
+},
+{
+"n": 69,
+"concept": "tail",
+"words": [
+"tail"
+]
+},
+{
+"n": 70,
+"concept": "feather",
+"words": [
+"feather"
+]
+},
+{
+"n": 71,
+"concept": "hair",
+"words": [
+"hair"
+]
+},
+{
+"n": 72,
+"concept": "head",
+"words": [
+"head"
+]
+},
+{
+"n": 73,
+"concept": "ear",
+"words": [
+"ear"
+]
+},
+{
+"n": 74,
+"concept": "eye",
+"words": [
+"eye"
+]
+},
+{
+"n": 75,
+"concept": "nose",
+"words": [
+"nose"
+]
+},
+{
+"n": 76,
+"concept": "mouth",
+"words": [
+"mouth"
+]
+},
+{
+"n": 77,
+"concept": "tooth",
+"words": [
+"tooth"
+]
+},
+{
+"n": 78,
+"concept": "tongue (organ)",
+"words": [
+"tongue"
+]
+},
+{
+"n": 79,
+"concept": "fingernail",
+"words": [
+"nail",
+"fingernail"
+]
+},
+{
+"n": 80,
+"concept": "foot",
+"words": [
+"foot"
+]
+},
+{
+"n": 81,
+"concept": "leg",
+"words": [
+"leg"
+]
+},
+{
+"n": 82,
+"concept": "knee",
+"words": [
+"knee"
+]
+},
+{
+"n": 83,
+"concept": "hand",
+"words": [
+"hand"
+]
+},
+{
+"n": 84,
+"concept": "wing",
+"words": [
+"wing"
+]
+},
+{
+"n": 85,
+"concept": "belly",
+"words": [
+"belly",
+"stomach"
+]
+},
+{
+"n": 86,
+"concept": "guts",
+"words": [
+"guts",
+"intestines"
+]
+},
+{
+"n": 87,
+"concept": "neck",
+"words": [
+"neck"
+]
+},
+{
+"n": 88,
+"concept": "back",
+"words": [
+"back"
+]
+},
+{
+"n": 89,
+"concept": "breast",
+"words": [
+"breast",
+"chest"
+]
+},
+{
+"n": 90,
+"concept": "heart",
+"words": [
+"heart"
+]
+},
+{
+"n": 91,
+"concept": "liver",
+"words": [
+"liver"
+]
+},
+{
+"n": 92,
+"concept": "to drink",
+"words": [
+"drink"
+]
+},
+{
+"n": 93,
+"concept": "to eat",
+"words": [
+"eat"
+]
+},
+{
+"n": 94,
+"concept": "to bite",
+"words": [
+"bite"
+]
+},
+{
+"n": 95,
+"concept": "to suck",
+"words": [
+"suck"
+]
+},
+{
+"n": 96,
+"concept": "to spit",
+"words": [
+"spit"
+]
+},
+{
+"n": 97,
+"concept": "to vomit",
+"words": [
+"vomit",
+"throw up"
+]
+},
+{
+"n": 98,
+"concept": "to blow",
+"words": [
+"blow"
+]
+},
+{
+"n": 99,
+"concept": "to breathe",
+"words": [
+"breathe"
+]
+},
+{
+"n": 100,
+"concept": "to laugh",
+"words": [
+"laugh"
+]
+},
+{
+"n": 101,
+"concept": "to see",
+"words": [
+"see"
+]
+},
+{
+"n": 102,
+"concept": "to hear",
+"words": [
+"hear"
+]
+},
+{
+"n": 103,
+"concept": "to know",
+"words": [
+"know"
+]
+},
+{
+"n": 104,
+"concept": "to think",
+"words": [
+"think"
+]
+},
+{
+"n": 105,
+"concept": "to smell",
+"words": [
+"smell"
+]
+},
+{
+"n": 106,
+"concept": "to fear",
+"words": [
+"fear"
+]
+},
+{
+"n": 107,
+"concept": "to sleep",
+"words": [
+"sleep"
+]
+},
+{
+"n": 108,
+"concept": "to live",
+"words": [
+"live"
+]
+},
+{
+"n": 109,
+"concept": "to die",
+"words": [
+"die"
+]
+},
+{
+"n": 110,
+"concept": "to kill",
+"words": [
+"kill"
+]
+},
+{
+"n": 111,
+"concept": "to fight",
+"words": [
+"fight"
+]
+},
+{
+"n": 112,
+"concept": "to hunt",
+"words": [
+"hunt"
+]
+},
+{
+"n": 113,
+"concept": "to hit",
+"words": [
+"hit"
+]
+},
+{
+"n": 114,
+"concept": "to cut",
+"words": [
+"cut"
+]
+},
+{
+"n": 115,
+"concept": "to split",
+"words": [
+"split"
+]
+},
+{
+"n": 116,
+"concept": "to stab",
+"words": [
+"stab"
+]
+},
+{
+"n": 117,
+"concept": "to scratch",
+"words": [
+"scratch"
+]
+},
+{
+"n": 118,
+"concept": "to dig",
+"words": [
+"dig"
+]
+},
+{
+"n": 119,
+"concept": "to swim",
+"words": [
+"swim"
+]
+},
+{
+"n": 120,
+"concept": "to fly",
+"words": [
+"fly"
+]
+},
+{
+"n": 121,
+"concept": "to walk",
+"words": [
+"walk"
+]
+},
+{
+"n": 122,
+"concept": "to come",
+"words": [
+"come"
+]
+},
+{
+"n": 123,
+"concept": "to lie (as in a bed)",
+"words": [
+"lie"
+]
+},
+{
+"n": 124,
+"concept": "to sit",
+"words": [
+"sit"
+]
+},
+{
+"n": 125,
+"concept": "to stand",
+"words": [
+"stand"
+]
+},
+{
+"n": 126,
+"concept": "to turn (intransitive)",
+"words": [
+"turn"
+]
+},
+{
+"n": 127,
+"concept": "to fall",
+"words": [
+"fall"
+]
+},
+{
+"n": 128,
+"concept": "to give",
+"words": [
+"give"
+]
+},
+{
+"n": 129,
+"concept": "to hold",
+"words": [
+"hold"
+]
+},
+{
+"n": 130,
+"concept": "to squeeze",
+"words": [
+"squeeze"
+]
+},
+{
+"n": 131,
+"concept": "to rub",
+"words": [
+"rub"
+]
+},
+{
+"n": 132,
+"concept": "to wash",
+"words": [
+"wash"
+]
+},
+{
+"n": 133,
+"concept": "to wipe",
+"words": [
+"wipe"
+]
+},
+{
+"n": 134,
+"concept": "to pull",
+"words": [
+"pull"
+]
+},
+{
+"n": 135,
+"concept": "to push",
+"words": [
+"push"
+]
+},
+{
+"n": 136,
+"concept": "to throw",
+"words": [
+"throw"
+]
+},
+{
+"n": 137,
+"concept": "to tie",
+"words": [
+"tie"
+]
+},
+{
+"n": 138,
+"concept": "to sew",
+"words": [
+"sew"
+]
+},
+{
+"n": 139,
+"concept": "to count",
+"words": [
+"count"
+]
+},
+{
+"n": 140,
+"concept": "to say",
+"words": [
+"say"
+]
+},
+{
+"n": 141,
+"concept": "to sing",
+"words": [
+"sing"
+]
+},
+{
+"n": 142,
+"concept": "to play",
+"words": [
+"play"
+]
+},
+{
+"n": 143,
+"concept": "to float",
+"words": [
+"float"
+]
+},
+{
+"n": 144,
+"concept": "to flow",
+"words": [
+"flow"
+]
+},
+{
+"n": 145,
+"concept": "to freeze",
+"words": [
+"freeze"
+]
+},
+{
+"n": 146,
+"concept": "to swell",
+"words": [
+"swell"
+]
+},
+{
+"n": 147,
+"concept": "sun",
+"words": [
+"sun"
+]
+},
+{
+"n": 148,
+"concept": "moon",
+"words": [
+"moon"
+]
+},
+{
+"n": 149,
+"concept": "star",
+"words": [
+"star"
+]
+},
+{
+"n": 150,
+"concept": "water",
+"words": [
+"water"
+]
+},
+{
+"n": 151,
+"concept": "rain",
+"words": [
+"rain"
+]
+},
+{
+"n": 152,
+"concept": "river",
+"words": [
+"river"
+]
+},
+{
+"n": 153,
+"concept": "lake",
+"words": [
+"lake"
+]
+},
+{
+"n": 154,
+"concept": "sea",
+"words": [
+"sea"
+]
+},
+{
+"n": 155,
+"concept": "salt",
+"words": [
+"salt"
+]
+},
+{
+"n": 156,
+"concept": "stone",
+"words": [
+"stone"
+]
+},
+{
+"n": 157,
+"concept": "sand",
+"words": [
+"sand"
+]
+},
+{
+"n": 158,
+"concept": "dust",
+"words": [
+"dust"
+]
+},
+{
+"n": 159,
+"concept": "earth",
+"words": [
+"earth"
+]
+},
+{
+"n": 160,
+"concept": "cloud",
+"words": [
+"cloud"
+]
+},
+{
+"n": 161,
+"concept": "fog",
+"words": [
+"fog"
+]
+},
+{
+"n": 162,
+"concept": "sky",
+"words": [
+"sky"
+]
+},
+{
+"n": 163,
+"concept": "wind",
+"words": [
+"wind"
+]
+},
+{
+"n": 164,
+"concept": "snow",
+"words": [
+"snow"
+]
+},
+{
+"n": 165,
+"concept": "ice",
+"words": [
+"ice"
+]
+},
+{
+"n": 166,
+"concept": "smoke",
+"words": [
+"smoke"
+]
+},
+{
+"n": 167,
+"concept": "fire",
+"words": [
+"fire"
+]
+},
+{
+"n": 168,
+"concept": "ash",
+"words": [
+"ash"
+]
+},
+{
+"n": 169,
+"concept": "to burn",
+"words": [
+"burn"
+]
+},
+{
+"n": 170,
+"concept": "road",
+"words": [
+"road"
+]
+},
+{
+"n": 171,
+"concept": "mountain",
+"words": [
+"mountain"
+]
+},
+{
+"n": 172,
+"concept": "red",
+"words": [
+"red"
+]
+},
+{
+"n": 173,
+"concept": "green",
+"words": [
+"green"
+]
+},
+{
+"n": 174,
+"concept": "yellow",
+"words": [
+"yellow"
+]
+},
+{
+"n": 175,
+"concept": "white",
+"words": [
+"white"
+]
+},
+{
+"n": 176,
+"concept": "black",
+"words": [
+"black"
+]
+},
+{
+"n": 177,
+"concept": "night",
+"words": [
+"night"
+]
+},
+{
+"n": 178,
+"concept": "day",
+"words": [
+"day"
+]
+},
+{
+"n": 179,
+"concept": "year",
+"words": [
+"year"
+]
+},
+{
+"n": 180,
+"concept": "warm",
+"words": [
+"warm"
+]
+},
+{
+"n": 181,
+"concept": "cold",
+"words": [
+"cold"
+]
+},
+{
+"n": 182,
+"concept": "full",
+"words": [
+"full"
+]
+},
+{
+"n": 183,
+"concept": "new",
+"words": [
+"new"
+]
+},
+{
+"n": 184,
+"concept": "old",
+"words": [
+"old"
+]
+},
+{
+"n": 185,
+"concept": "good",
+"words": [
+"good"
+]
+},
+{
+"n": 186,
+"concept": "bad",
+"words": [
+"bad"
+]
+},
+{
+"n": 187,
+"concept": "rotten",
+"words": [
+"rotten"
+]
+},
+{
+"n": 188,
+"concept": "dirty",
+"words": [
+"dirty"
+]
+},
+{
+"n": 189,
+"concept": "straight",
+"words": [
+"straight"
+]
+},
+{
+"n": 190,
+"concept": "round",
+"words": [
+"round"
+]
+},
+{
+"n": 191,
+"concept": "sharp (as a knife)",
+"words": [
+"sharp"
+]
+},
+{
+"n": 192,
+"concept": "dull (as a knife)",
+"words": [
+"dull"
+]
+},
+{
+"n": 193,
+"concept": "smooth",
+"words": [
+"smooth"
+]
+},
+{
+"n": 194,
+"concept": "wet",
+"words": [
+"wet"
+]
+},
+{
+"n": 195,
+"concept": "dry",
+"words": [
+"dry"
+]
+},
+{
+"n": 196,
+"concept": "correct",
+"words": [
+"right",
+"correct"
+]
+},
+{
+"n": 197,
+"concept": "near",
+"words": [
+"near"
+]
+},
+{
+"n": 198,
+"concept": "far",
+"words": [
+"far"
+]
+},
+{
+"n": 199,
+"concept": "right",
+"words": [
+"right"
+]
+},
+{
+"n": 200,
+"concept": "left",
+"words": [
+"left"
+]
+},
+{
+"n": 201,
+"concept": "at",
+"words": [
+"at"
+]
+},
+{
+"n": 202,
+"concept": "in",
+"words": [
+"in"
+]
+},
+{
+"n": 203,
+"concept": "with",
+"words": [
+"with"
+]
+},
+{
+"n": 204,
+"concept": "and",
+"words": [
+"and"
+]
+},
+{
+"n": 205,
+"concept": "if",
+"words": [
+"if"
+]
+},
+{
+"n": 206,
+"concept": "because",
+"words": [
+"because",
+"for"
+]
+},
+{
+"n": 207,
+"concept": "name",
+"words": [
+"name"
+]
+}
+]
+}
