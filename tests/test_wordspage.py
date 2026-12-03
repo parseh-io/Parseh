@@ -134,7 +134,7 @@ class Served(unittest.TestCase):
     def test_state_says_the_pack_the_levels_and_the_settings(self):
         st, s, _l = self.ask("GET", "/words/api/state?code=it&gloss=en")
         self.assertEqual(st, 200)
-        self.assertEqual(s["pack"]["state"], "ready")
+        self.assertEqual(s["pack"]["state"], "current")
         self.assertEqual([x["level"] for x in s["levels"]], [1, 2])
         self.assertEqual(s["settings"]["new_per_day"], 20)
         self.assertEqual(s["not_english"], "")
@@ -203,6 +203,60 @@ class Served(unittest.TestCase):
         self.assertEqual([x["name"] for x in d["decks"]], ["Words · Italian"])
         self.assertEqual(self.post("keep", unit="gatto", ref="tatoeba:9-9")[0], 404)
 
+    def test_keep_copies_the_pictures_that_exist_and_credits_only_those(self):
+        # lane E: a kept exercise's footnote credited a pictogram whose picture was not on the disk
+        md = (":::exercise fill-blanks\nprompt: Complete the sentence. The dog sleeps.[^o][^p]\n"
+              "image: images/arasaac-2317.png\ntext: [Il [[w]] dorme.]{tl}\n- [w] [cane]{tl}\n"
+              "- [ ] [gatto]{tl}\n:::")
+        notes = ("[^o]: A sentence and its translation. Tatoeba #1 by ann; CC BY 2.0 FR.\n"
+                 "[^p]: Pictogram 2317. Pictograms author: Sergio Palao. Origin: ARASAAC.")
+        st, r, _l = self.post("keep", markdown=md, footnotes=notes)
+        self.assertEqual((st, r["state"]), (200, "kept"), r)
+        got = json.dumps(self.decks.list_items(r["deck"]["folder"], r["deck"]["slug"]), ensure_ascii=False)
+        self.assertNotIn("arasaac-2317", got)
+        self.assertNotIn("Pictogram", got)
+        self.assertNotIn("[^p]", got)
+        self.assertIn("Tatoeba #1 by ann", got)
+        # where the picture is here, it is copied and credited
+        pics = self.tmp / "arasaac" / "pictograms"
+        pics.mkdir(parents=True, exist_ok=True)
+        (pics / "2317.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+        st, r, _l = self.post("keep", markdown=md.replace("dorme", "dorme sempre"), footnotes=notes)
+        self.assertEqual(r["state"], "kept", r)
+        got = json.dumps(self.decks.list_items(r["deck"]["folder"], r["deck"]["slug"]), ensure_ascii=False)
+        self.assertIn("images/arasaac-2317.png", got)
+        self.assertIn("Pictogram 2317. Pictograms author", got)
+        # an exercise that IS its pictures cannot be kept without them
+        choice = (":::exercise single-choice\nprompt: Which picture is [cane]{tl}?[^o][^p]\n"
+                  "- [x] ![picture 1](images/arasaac-2317.png)\n- [ ] ![picture 2](images/arasaac-2400.png)\n:::")
+        st, r, _l = self.post("keep", markdown=choice, footnotes=notes)
+        self.assertEqual(st, 409)
+        self.assertIn("not on this computer", r["error"])
+
+    def test_a_pair_without_sentences_has_its_pack_built_on_another_computer(self):
+        # lane G: the page's side of lane F's job -- the pack's state as wordjobs says it, the computers
+        # offered, the job asked, followed, stopped and cleared
+        st, s, _l = self.ask("GET", "/words/api/state?code=de&gloss=en")
+        self.assertEqual((s["pack"]["state"], s["corpus"]["installed"], s["job"]), ("missing", False, None))
+        st, d, _l = self.ask("GET", "/words/api/from?code=de&gloss=en")
+        self.assertEqual((st, d["computers"]), (200, []))
+        st, r, _l = self.post("pack-ask", code="de")
+        self.assertEqual(st, 200, r)
+        job = r["job"]
+        self.assertEqual((job["kind"], job["state"], job["args"]), ("words-pack", "waiting",
+                                                                    {"lang": "de", "gloss": "en"}))
+        # asked again while it waits: the same job, not a second
+        self.assertEqual(self.post("pack-ask", code="de")[1]["job"]["id"], job["id"])
+        st, b, _l = self.ask("GET", "/words/api/build?code=de&gloss=en")
+        self.assertEqual(b["job"]["id"], job["id"])
+        self.assertEqual(self.ask("GET", "/words/api/state?code=de&gloss=en")[1]["job"]["id"], job["id"])
+        # another pair's job is not this pair's to stop
+        self.assertEqual(self.post("pack-stop", code="ja", id=job["id"])[0], 404)
+        st, r, _l = self.post("pack-stop", code="de", id=job["id"])
+        self.assertEqual((st, r["job"]["state"]), (200, "cancelled"))
+        st, r, _l = self.post("pack-clear", code="de", id=job["id"])
+        self.assertEqual((st, r["job"]), (200, None))
+
     def test_the_build_runs_as_a_task_and_says_how_far_it_has_got(self):
         import corpus
         c = corpus.create(corpus.path_for("ja", "en"))
@@ -211,7 +265,9 @@ class Served(unittest.TestCase):
 
         def build(code, gloss, say=print, progress=None, cancel=None):
             say("Reading the sentences")
-            progress(1, 2)
+            # as the real builder reports it (download.Meter): done, total and the phase -- a page that took two
+            # arguments failed every real build at its first tick (a0.8.0 lane G)
+            progress(1, 2, None)
             steps.wait(10)
             path = self.wordpack.path_for(code, gloss)
             words_fixture.japanese(path).close()
@@ -229,7 +285,7 @@ class Served(unittest.TestCase):
                 if b["build"]["state"] != "running":
                     break
                 time.sleep(0.05)
-            self.assertEqual((b["build"]["state"], b["pack"]["state"]), ("done", "ready"))
+            self.assertEqual((b["build"]["state"], b["pack"]["state"]), ("done", "current"))
             # a pair with no sentences is told to get them first
             st, r, _l = self.post("build", code="de")
             self.assertEqual(st, 409)

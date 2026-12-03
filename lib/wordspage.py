@@ -145,37 +145,73 @@ def corpus_state(code, gloss):
 
 
 def pack_state(code, gloss, corpus_built=""):
-    """{"state": "missing"|"out of date"|"ready", "built", "has": [sentences], "bands", "size"}.
+    """The pack as the pair's page says it: wordjobs.pack_state ({"state": "missing" | "old format"
+    | "current" | "behind", "why", "built", "size", "words", "fetched_from", "fetched_at",
+    "corpus"}) and what it holds ("has": the helps in words, "bands").
 
-    Out of date: of another format (the store will not open it), or built from
-    an older corpus than the one now installed."""
-    path = wordpack.path_for(code, gloss)
-    if not os.path.isfile(path):
-        return {"state": "missing"}
+    One judge of a pack's state for the page, the device's job and the store: a pack
+    fetched from another computer is never "behind" here (nothing here made it), one built
+    here is behind when the sentences or the dictionary were fetched again after it.
+    `corpus_built` is kept for callers of the older signature and not read."""
     import sqlite3
-    try:
-        c = sqlite3.connect("file:%s?mode=ro" % path, uri=True)
+    import wordjobs
+    out = wordjobs.pack_state(code, gloss)
+    out["has"], out["bands"] = [], []
+    if out["state"] in ("current", "behind"):
         try:
-            meta = {k: v for k, v in c.execute("SELECT key, value FROM meta")}
-        finally:
-            c.close()
-    except sqlite3.Error:
-        return {"state": "out of date", "why": "it cannot be read"}
-    out = {"state": "ready", "built": meta.get("built", ""), "size": os.path.getsize(path)}
-    if str(meta.get("format")) != str(wordpack.PACK_FORMAT):
-        out.update(state="out of date", why="it was built by another version of %s" % APP)
-    elif corpus_built and meta.get("corpus_built") and meta["corpus_built"] != corpus_built:
-        out.update(state="out of date", why="the sentences were fetched again since")
-    try:
-        has = json.loads(meta.get("has") or "{}")
-    except ValueError:
-        has = {}
-    out["has"] = [said for key, said in HELPS if isinstance(has, dict) and has.get(key)]
-    try:
-        out["bands"] = json.loads(meta.get("bands") or "[]")
-    except ValueError:
-        out["bands"] = []
+            c = sqlite3.connect("file:%s?mode=ro" % wordpack.path_for(code, gloss), uri=True)
+            try:
+                meta = {k: v for k, v in c.execute("SELECT key, value FROM meta")}
+            finally:
+                c.close()
+        except sqlite3.Error:
+            meta = {}
+        try:
+            has = json.loads(meta.get("has") or "{}")
+        except ValueError:
+            has = {}
+        out["has"] = [said for key, said in HELPS if isinstance(has, dict) and has.get(key)]
+        out["pictograms"] = bool(isinstance(has, dict) and has.get("pictograms"))
+        try:
+            out["bands"] = json.loads(meta.get("bands") or "[]")
+        except ValueError:
+            out["bands"] = []
     return out
+
+
+def studyable(ps):
+    """Whether the store can study from the pack (an old format it will not open)."""
+    return ps.get("state") in ("current", "behind")
+
+
+def pack_job(code, gloss):
+    """The newest "build it on another computer" job of this pair asked here (syncjobs.view's shape), or None."""
+    try:
+        import syncjobs
+        return syncjobs.words_pack_job(code, gloss)
+    except Exception:                                          # noqa: BLE001 -- no jobs here: none asked
+        return None
+
+
+def pack_from(code, gloss):
+    """The paired computers to offer for building the pack: [{"id", "name", "reachable", "can", "why"}],
+    those that can first.  Asked only when the learner opens the sheet: it may ask each computer."""
+    import syncjobs
+    out = []
+    for p in syncjobs.who_can("words-pack", {"lang": code, "gloss": gloss}):
+        why = ""
+        if p.get("can") is False:
+            why = "it has no %s sentences, or it does not take jobs" % wordjobs_pair(code, gloss)
+        elif p.get("can") is None:
+            why = "not heard from yet"
+        out.append(dict(p, why=why))
+    out.sort(key=lambda p: (p["can"] is not True, p.get("reachable") is False))
+    return out
+
+
+def wordjobs_pair(code, gloss):
+    import wordjobs
+    return wordjobs.pair_words(code, gloss)
 
 
 def can_build():
@@ -194,15 +230,15 @@ def state(code, gloss, now=None, where=None):
     """Everything the pair's page draws, in one answer."""
     L, G = languages.get(code), languages.get(gloss)
     cs = corpus_state(code, gloss)
-    ps = pack_state(code, gloss, cs.get("built", ""))
+    ps = pack_state(code, gloss)
     out = {"ok": True, "pair": wordstore.pair_name(code, gloss), "code": L.key, "gloss": G.code,
            "lang": lang_view(L), "gloss_lang": lang_view(G), "corpus": cs, "pack": ps,
-           "can_build": can_build(), "build": build_task(code, gloss),
+           "can_build": can_build(), "build": build_task(code, gloss), "job": pack_job(code, gloss),
            "not_english": "" if G.code == "en" else NOT_ENGLISH % G.name,
            "pictograms": pictograms_here(),
            "settings": _public_settings(wordstore.settings(code, gloss)),
            "counts": wordstore.hub_counts(code, gloss, now)}
-    if ps["state"] == "ready":
+    if studyable(ps):
         lv = wordstore.levels(code, gloss, now)
         tp = wordstore.topics(code, gloss, now)
         out["levels"] = lv.get("levels") or []
@@ -264,7 +300,8 @@ def _build_work(t, code, gloss):
     def say(line):
         t(str(line)[:300])
 
-    def progress(done, total=None):
+    def progress(done, total=None, _phase=None):
+        # the builder reports as every getter does (lib/download.Meter): done, total and a phase
         t(t.record.get("line") or "Building", done=done, total=total)
 
     def cancel():
@@ -380,6 +417,34 @@ def _pictures(markdown):
     return sorted(set(int(x) for x in re.findall(r"images/arasaac-([0-9]{1,7})\.png", markdown or "")))
 
 
+def _pictures_here(markdown, footnotes, search):
+    """COPY WHAT EXISTS, CREDIT ONLY WHAT IS COPIED.  -> (markdown, footnotes, [(pid, file)]).
+
+    A picture that is not on this disk is taken out of the exercise where it is a
+    hint (an `image:` line); where the exercise IS its pictures (a picture card, a
+    picture choice) it cannot be kept, and says why.  The ARASAAC line of the
+    footnotes then names the pictures copied, and goes when none was."""
+    here, gone = [], []
+    for pid in _pictures(markdown):
+        found = search.picture(pid) if search else None
+        (here if found else gone).append((pid, found))
+    for pid, _f in gone:
+        hint = re.compile(r"^image: images/arasaac-%d\.png\n" % pid, re.M)
+        markdown = hint.sub("", markdown)
+        if "images/arasaac-%d.png" % pid in markdown:
+            raise PageError("Its pictures are not on this computer: get them first "
+                            "(Settings → Pictograms), or keep another exercise.", 409)
+    lines = [ln for ln in footnotes.split("\n") if not ln.startswith("[^p]:")]
+    if here:
+        credit = re.search(r"^\[\^p\]: Pictograms? [0-9, ]+\. (.*)$", footnotes, re.M)
+        tail = credit.group(1) if credit else wordgen.CREDIT_SHORT
+        lines.append("[^p]: Pictogram%s %s. %s" % ("s" if len(here) > 1 else "",
+                                                  ", ".join(str(p) for p, _f in here), tail))
+    else:
+        markdown = markdown.replace("[^p]", "")
+    return markdown, "\n".join(lines), here
+
+
 def keep(code, gloss, body):
     """Copy a generated exercise into an ordinary deck of the Exercises door, its
     origin in its footnotes (and in the item's origin, which the deck shows as
@@ -411,10 +476,8 @@ def keep(code, gloss, body):
         import arasaacsearch
     except ImportError:                                        # pragma: no cover
         arasaacsearch = None
-    for pid in _pictures(markdown + "\n" + footnotes):
-        found = arasaacsearch.picture(pid) if arasaacsearch else None
-        if not found:
-            continue
+    markdown, footnotes, pictures = _pictures_here(markdown, footnotes, arasaacsearch)
+    for pid, found in pictures:
         with open(found, "rb") as fh:
             final = decks.add_image(folder, slug, "arasaac-%d.png" % pid, fh.read())
         if final != "arasaac-%d.png" % pid:
@@ -445,7 +508,7 @@ def exercise_for_sentence(code, gloss, unit, ref):
         cfg = wordstore.settings(code, gloss)
         d = wordstore.pair_dir(code, gloss)
         sched = wordstore._read_sched(d, unit)
-        ex = wordgen.make(c, unit, sched, cfg, set(), seed="keep|%s|%s" % (unit, ref),
+        ex = wordgen.make(c, unit, sched, wordstore.gen_cfg(cfg), set(), seed="keep|%s|%s" % (unit, ref),
                           avoid=set(refs) - {ref})
     finally:
         c.close()
@@ -789,9 +852,9 @@ def _route(h, method, path, studio_base, glossed, may_get, started):
     raise PageError("no such page", 404)
 
 
-GETS = ("state", "overview", "word", "decks", "build")
+GETS = ("state", "overview", "word", "decks", "build", "from")
 POSTS = ("next", "judge", "answer", "add", "add-confirm", "bring-forward", "block", "keep", "settings",
-         "placement", "placement-done", "build")
+         "placement", "placement-done", "build", "pack-ask", "pack-stop", "pack-clear")
 
 
 def _api(h, method, what, studio_base, glossed, may_get, started):
@@ -808,7 +871,10 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
         if what == "decks":
             started()
             return h.send_json(decks_of(code))
-        return h.send_json({"ok": True, "build": build_task(code, gloss), "pack": pack_state(code, gloss)})
+        if what == "from":
+            return h.send_json({"ok": True, "computers": pack_from(code, gloss)})
+        return h.send_json({"ok": True, "build": build_task(code, gloss), "pack": pack_state(code, gloss),
+                            "job": pack_job(code, gloss)})
     if method != "POST" or what not in POSTS:
         if what in GETS or what in POSTS:
             return h._method_not_allowed()
@@ -867,6 +933,29 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
         return h.send_json(dict(wordstore.placement_items(code, gloss, seed=str(body.get("seed") or "")), ok=True))
     if what == "placement-done":
         return h.send_json(dict(wordstore.placement_done(code, gloss, body.get("answers")), ok=True))
+    if what in ("pack-ask", "pack-stop", "pack-clear"):
+        # BUILT ON ANOTHER COMPUTER (lib/syncjobs.py "words-pack", docs/words.md "The pack on a device"):
+        # a Parseh with no sentences for the pair asks a paired computer that has them
+        import syncjobs
+        if what == "pack-ask":
+            if may_get is not None:
+                ok, why = may_get()
+                if not ok:
+                    return h.send_json({"ok": False, "error": why}, 403)
+            prefer = body.get("prefer")
+            try:
+                job = syncjobs.start_words_pack(code, gloss, prefer=str(prefer) if prefer else None,
+                                                link=pair_url(code, gloss))
+            except ValueError as e:
+                raise PageError(str(e))
+            return h.send_json({"ok": True, "job": job})
+        job = pack_job(code, gloss)
+        if not job or job.get("id") != body.get("id"):
+            raise PageError("that job is not this pair's", 404)
+        r = syncjobs.cancel(job["id"]) if what == "pack-stop" else syncjobs.remove(job["id"])
+        if isinstance(r, dict) and r.get("ok") is False:
+            raise PageError(r.get("error") or "it cannot be done now", 409)
+        return h.send_json({"ok": True, "job": pack_job(code, gloss)})
     if what == "build":
         if may_get is not None:
             ok, why = may_get()

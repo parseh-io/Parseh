@@ -285,6 +285,19 @@ def find(dsts, gx, senses=None, synonyms=None, sample=()):
     if senses:
         for line, text in senses:
             names, wide = sense_words(text, gx, synonyms)
+            # A FUNCTION WORD NAMES A SENSE ONLY WHEN IT IS A GLOSS OF ITS OWN.  "to be pleasing to" is
+            # piacere's sense of pleasing, not of "be", which every sentence holds; "pleased to meet you"
+            # is not "you"; and a stem can fall on one ("the third note, mi" stems to "not", and mi was
+            # taught as "not").  "that, those" for quello and "to be" for essere keep theirs: there the
+            # function word is the whole gloss.
+            drop = set()
+            for part in re.split(r"[,;]", _PAREN.sub(" ", text or "")):
+                keys = sense_words(part, gx)[0]
+                if any(k not in stop for k in keys):
+                    drop |= {k for k in keys if k in stop}
+            if drop:
+                names = [k for k in names if k not in drop]
+                wide = set(wide) - drop
             best, hits = None, 0
             for k in names:
                 if count.get(k, 0) > hits:
@@ -344,6 +357,13 @@ def assign(dst, translations, gx):
     ('', '') for an unsorted sentence."""
     toks = gx.tokens(dst)
     for t in translations:
+        # the translation's own word before a synonym that stood for it, and the word
+        # before a contraction of it: "that" is highlighted, not "me" its synonym table
+        # brought in; "done", not "don't", for do
+        own = [s for s, k in toks if k == t.trans]
+        if own:
+            whole = [s for s in own if "'" not in s and "’" not in s]
+            return t.trans, (whole or own)[0]
         for surface, k in toks:
             if k in t.variants:
                 return t.trans, surface
@@ -369,6 +389,9 @@ def shown_forms(dsts_hits, translations, gx=None):
             # the translation's own word before a synonym that stood for it
             own = {h: c for h, c in got.items() if gx.fold(h) == t.trans}
             got = own or got
+            # the word, not a contraction of it with another ("that", not "that's")
+            whole = {h: c for h, c in got.items() if "'" not in h and "’" not in h}
+            got = whole or got
         lower = {}
         for h, c in got.items():
             lower[h.lower()] = lower.get(h.lower(), 0) + c

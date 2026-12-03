@@ -94,6 +94,32 @@ class CorpusLed(unittest.TestCase):
         self.assertNotIn("pari", got)
 
 
+    def test_a_function_word_names_a_sense_only_as_a_gloss_of_its_own(self):
+        # lane G, on the owner's Italian: mi was taught as "not" (its sense "the third note" stems to
+        # "not") and piacere as "be" ("to be pleasing to"); quello's "that, those" keeps "that"
+        big = (BACKGROUND_EN + ["I do not know.", "It is not here.", "That is good.", "Do you see that?",
+                                "You are not alone.", "Is that yours?"]) * 60
+        mi = ["It is not what he told me.", "He did not tell me.", "Do not leave me alone.",
+              "Tell me it is not true."]
+        gx = index("en", big + mi)
+        self.assertGreater(gx.n, ws.STOP_MIN_CORPUS)
+        got = [t.trans for t in ws.find(mi, gx, senses=[(0, "the third note, mi"), (1, "E (musical note or key)")])]
+        self.assertNotIn("not", got)
+        piacere = ["I like it here.", "Did you like the film?", "We like to be here.", "It would be nice."]
+        got = [t.trans for t in ws.find(piacere, gx, senses=[(0, "to be pleasing to"), (1, "to be fond of")])]
+        self.assertNotIn("be", got)
+        quello = ["That is my car.", "Is that true?", "I want that one.", "That is not mine."]
+        got = [t.trans for t in ws.find(quello, gx, senses=[(0, "that, those")])]
+        self.assertEqual(got[:1], ["that"])
+
+    def test_the_hit_is_the_translations_own_word_and_not_a_contraction(self):
+        # lane G: کردن's hint bolded "don't" in "I don't like what she has done."; که's bolded "me"
+        gx = index("en", BACKGROUND_EN)
+        self.assertEqual(ws.assign("I don't like what she has done.", [ws.Translation("do", -1, {"do"})], gx),
+                         ("do", "done"))
+        self.assertEqual(ws.assign("Tom told me that they were working.",
+                                   [ws.Translation("that", -1, {"that", "me"})], gx), ("that", "that"))
+
 class DictionaryLed(unittest.TestCase):
     def test_senses_named_by_the_dictionary_and_merged_on_one_translation(self):
         senses = [(0, "bank (financial institution)"), (1, "bank, shore (of a river)"),

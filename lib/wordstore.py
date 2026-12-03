@@ -59,6 +59,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, "markdown", "app"))
 import languages                                              # noqa: E402
 import wordgen                                                # noqa: E402
+import wordsense                                              # noqa: E402
 import wordpack                                               # noqa: E402
 import srs                                                    # noqa: E402
 
@@ -317,6 +318,22 @@ def set_settings(code, gloss, changes):
         data["settings"] = cur
         _write_json(os.path.join(d, "pair.json"), data)
     return settings(code, gloss)
+
+
+def pictured():
+    """The ARASAAC pictures on this disk (arasaacsearch.pictured()), or None where that
+    cannot be asked: wordgen shows only those (a pack names its words' pictograms
+    whether or not their pictures were fetched)."""
+    try:
+        import arasaacsearch
+        return arasaacsearch.pictured()
+    except Exception:                                          # noqa: BLE001 -- a help, never a fault
+        return None
+
+
+def gen_cfg(cfg):
+    """The settings as wordgen.make takes them: with the pictures on this disk."""
+    return dict(cfg, pictured=pictured())
 
 
 def _srs_cfg(cfg):
@@ -620,7 +637,9 @@ def _reconcile(d, c, word, now):
     # the whole word rests when its parts took every translation it had
     if parent is not None:
         active = {t for t, k in kids.items() if not k.get("retired")}
-        left = _sent_trans(c, word) - active
+        # unsorted sentences review a word, never keep one alive: a whole word left
+        # with nothing but them would be a third schedule of the same word
+        left = _sent_trans(c, word) - active - {""}
         rest = bool(active) and not left
         if rest and not parent.get("retired"):
             # THE WHOLE WORD ANSWERED ELSEWHERE AFTER IT RESTED: another device,
@@ -709,10 +728,50 @@ def _active(scheds):
     return {k: s for k, s in scheds.items() if not s.get("retired")}
 
 
-def _queue(scheds, now, scfg, skip=()):
+def _held(every, now, scfg):
+    """THE OTHER UNITS OF A WORD ANSWERED TODAY WAIT FOR TOMORROW, as Anki buries the
+    siblings of a card it has just shown (srs.buried_today).  A word the pack splits
+    is split at its first answer and every part inherits that answer's state (docs/words.md
+    "Splitting lazily"): without this, one wrong answer on the park's banca put banca,
+    banca|bench and banca|bank in front of the learner as three due words the same day.
+
+    Which unit was answered is told by the translation of each answer given today, the
+    split's own included (`every` holds the rested whole word too): the part of that
+    translation goes on; the whole word goes on when an answer today was on a sentence
+    that is still its own; every other active unit of the word is held."""
+    by = {}
+    for k, sc in every.items():
+        by.setdefault(_base(k), []).append((k, sc))
+    held = set()
+    for units in by.values():
+        active = [(k, sc) for k, sc in units if not sc.get("retired")]
+        if len(active) < 2:
+            continue
+        answered = set()
+        for _k, sc in units:
+            for h in reversed(sc.get("history") or []):
+                if not isinstance(h, dict):
+                    continue
+                if not srs.answered_today([h], now, scfg):
+                    break                  # history is in order: the rest is older
+                answered.add(h.get("trans") or "")
+        if not answered:
+            continue
+        parts = {k.partition("|")[2] for k, _sc in active if "|" in k}
+        for k, _sc in active:
+            mine = k.partition("|")[2] in answered if "|" in k else bool(answered - parts)
+            if not mine:
+                held.add(k)
+    return held
+
+
+def _queue(scheds, now, scfg, skip=(), every=None):
+    """srs.queue over the active units; `every` (all the pair's files, rested ones too)
+    names the siblings held until tomorrow (_held)."""
     entries = [(k, s.get("introduced") or "", s["state"]) for k, s in scheds.items()
                if s["state"].get("state") in ("learning", "relearning", "review") and k not in skip]
-    return srs.queue(entries, now, scfg, _today(scheds, now, scfg))
+    held = _held(every if every is not None else scheds, now, scfg)
+    return srs.queue(entries, now, scfg, _today(every if every is not None else scheds, now, scfg), buried=held)
 
 
 def _due_now(sched, now):
@@ -740,9 +799,10 @@ def hub_counts(code, gloss, now=None):
     cfg = settings(code, gloss)
     scfg = _srs_cfg(cfg)
     with _lock(d):
-        scheds = _active(_schedules(d))
-    q = _queue(scheds, now, scfg)
-    done = _today(scheds, now, scfg)
+        every = _schedules(d)
+    scheds = _active(every)
+    q = _queue(scheds, now, scfg, every=every)
+    done = _today(every, now, scfg)
     return {"due": q["counts"]["learning"] + q["counts"]["review"], "learning": q["counts"]["learning"],
             "review": q["counts"]["review"], "added": len(_added_waiting(scheds)),
             "new_room": max(0, cfg["new_per_day"] - done["new"]), "next_due": q["next_due"],
@@ -907,9 +967,10 @@ def _next(c, code, gloss, flt, now, skip):
     placement = (pair.get("placement") or {}).get("rank") or 0
     with _lock(d):
         for _turn in range(3):
-            scheds = _active(_schedules(d))
-            q = _queue(scheds, now, scfg, skip)
-            done = _today(scheds, now, scfg)
+            every = _schedules(d)
+            scheds = _active(every)
+            q = _queue(scheds, now, scfg, skip, every)
+            done = _today(every, now, scfg)
             added = _added_waiting(scheds, skip)
             if flt.get("added"):
                 cands = []
@@ -939,7 +1000,7 @@ def _next(c, code, gloss, flt, now, skip):
         direction = cfg["direction"]
         if "direction" not in cfg["explicit"] and not scheds:
             direction = "comprehension"     # a pair never studied starts with recognising
-        ex = wordgen.make(c, _unit_for(scheds, pick), sched, cfg, known,
+        ex = wordgen.make(c, _unit_for(scheds, pick), sched, gen_cfg(cfg), known,
                           seed="%s|%s|%d" % (pick, now.date().isoformat(),
                                              len((sched or {}).get("history") or [])),
                           direction=direction, avoid=set(_blocked_refs(d)))
@@ -949,7 +1010,8 @@ def _next(c, code, gloss, flt, now, skip):
         state = (sched or {}).get("state") or srs.new_state()
         post = {"unit": pick, "form": ex["form"], "ref": ex["sentence"], "trans": ex["trans"],
                 "reps": int(state.get("reps") or 0),
-                "first_sight": not (sched or {}).get("history")}
+                # a part split off its word inherits its state with no answers of its own: seen, not new
+                "first_sight": not (sched or {}).get("history") and state.get("state", "new") == "new"}
         return {"state": "ok", "unit": pick, "kind": kind, "exercise": ex, "post": post,
                 "counts": counts, "next_due": q["next_due"],
                 "preview": {k: v["label"] for k, v in srs.preview(state, now, scfg, seed=pick).items()}}
@@ -1083,8 +1145,14 @@ def add_word(code, gloss, text):
             k = _pack_key(c, text, code)
             if c.execute("SELECT 1 FROM word WHERE key = ?", (k,)).fetchone():
                 hits.append((k, "word"))
+            # A translation is stored under the gloss index's key, which for English is a stem
+            # ("happy" is kept as "happi", "house" as "hous"): the typed meaning is folded the
+            # same way, and its plain spelling is asked for too, as the shown form keeps it.
             g = wordgen.fold_text(text, gloss)
-            for (k2,) in c.execute("SELECT key FROM trans WHERE trans = ? ORDER BY n DESC LIMIT 12", (g,)):
+            gx = wordsense.GlossIndex(gloss)
+            g2 = " ".join(k for _s, k in gx.tokens(text))
+            for (k2,) in c.execute("SELECT key FROM trans WHERE trans IN (?, ?) OR lower(shown) = ? "
+                                   "GROUP BY key ORDER BY max(n) DESC LIMIT 12", (g, g2, text.lower())):
                 hits.append((k2, "meaning"))
             for k2, by in hits:
                 if k2 in seen:
