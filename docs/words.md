@@ -280,6 +280,32 @@ As built (lane D). The module docstring lists the API; what a later lane needs t
   hub due count 41 ms cold, 17 ms warm; `next()` of a review 44 / 25 ms; of a new word 307 ms the first time
   (the curriculum's sentence index is built once per pack), 14 ms after; `answer()` 49 ms with its fsync.
 
+## The pages (`lib/wordspage.py`, `lib/words.js`, `lib/words.css`, lane E)
+
+- Addresses: `/words/` (the door), `/words/<key>-<gloss>/` (a pair), `/words/<pair>/word/<file>` (a word's
+  page, its schedule file's name without `.json`), `/words/<pair>/study` (studying, the studio's look and
+  `app.js`, as a deck's study page). `/words/` sends the hub's chosen language to its pair at once;
+  `/words/?all` lists every language, and a pair's heading links there (not to `/words/`, which would send
+  the same language back).
+- API under `/words/api/`: GET `state`, `overview`, `word`, `decks`, `build`; POST `next`, `judge`, `answer`,
+  `add`, `add-confirm`, `bring-forward`, `block`, `keep`, `settings`, `placement`, `placement-done`, `build`.
+  A conflict of `answer` is a 409 with its `conflict` reason; a refusal of the store a 400.
+- Who may write: every device that has been let in, as for decks (`serve._gate`); nothing more is asked.
+  Building a pack is a task (`lib/tasks.py`, kind `words`, resumed as `wordpack` after a restart) and
+  refuses with 501 while `wordpack.build` is absent, 409 while the pair has no sentences. Getting the
+  sentences goes through the reading help's own doors (`/lookup/api/plan`, `/lookup/api/getcorpus`) and
+  their gate.
+- Keep this one: the exercise (with its `[^o]` origin and `[^p]` credit as footnotes, its pictograms copied
+  in) goes into an ordinary deck of the Exercises door, by default a new one named `Words · <Language>`.
+- The hub has six doors on both layouts, in the same order (Books, Videos, Studio, Exercises, Words,
+  Review later); the computer's grid is three to a row (full rows at three, two and one columns), so the
+  51-px reserve a waiting row of counts kept at four to a row is gone. The door's count is `nwdue`.
+- Not in the offline shell: the door studies against the server (the app mode runs one locally).
+- The door's own data attributes are `data-wd-*` where `lib/parseh.js` listens on the whole document: a
+  `[data-build]` button is a book's PDF build there, and posted the pair's page.
+- Tests: `tests/test_wordspage.py`, `tests/words_door.mjs` with `tests/words_harness.py` (the builder is a
+  stand-in there: four steps a second apart writing a fixture pack).
+
 ## Sync
 
 `words/<pair>/schedule/<file>.json` is a `progress` unit (`wordprog:`), newest answer wins, never asked;
