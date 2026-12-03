@@ -76,19 +76,19 @@ UA = project.agent(version.VERSION)
 # PIVOTS (PIVOT_MEASURED: through German and French, 39.0 MB more: their two
 # links exports to English and their sentences).  The built sizes marked
 # "2026-12-03" were built then from these exports; the others are the
-# format-1 sizes scaled by what format 2 added to Italian-English, an
-# estimate, said as one.
+# format-1 sizes scaled by what format 2 added to Italian-English (182.6 MB
+# to 201.9, 1.106 times), an estimate, said as one.
 MEASURED = {
-    ("it", "en"): (53_900_000, 205_000_000),     # built 2026-12-03
-    ("en", "it"): (53_900_000, 200_500_000),     # scaled from it-en
-    ("tr", "en"): (52_700_000, 214_800_000),     # scaled from it-en
-    ("fa", "en"): (74_800_000, 3_700_000),       # built 2026-12-03, with its pivots
-    ("es", "en"): (None, 93_200_000),            # scaled from it-en
+    ("it", "en"): (53_900_000, 201_900_000),     # built 2026-12-03
+    ("en", "it"): (53_900_000, 197_500_000),     # scaled from it-en
+    ("tr", "en"): (52_700_000, 211_600_000),     # scaled from it-en
+    ("fa", "en"): (74_800_000, 6_300_000),       # built 2026-12-03, 6 973 of its pairs pivoted
+    ("es", "en"): (None, 91_800_000),            # scaled from it-en
     # a variety's (below), built 2026-11-22: the English export (35.0 MB
     # detailed) and the dialect's own few kilobytes; not pivoted, because no
     # middle language links enough of a dialect's sentences (PIVOT_MIN_BYTES)
-    ("ar.egy", "en"): (35_030_000, 480_000),
-    ("ar.lev", "en"): (35_020_000, 140_000),
+    ("ar.egy", "en"): (35_045_000, 475_000),     # scaled from it-en
+    ("ar.lev", "en"): (35_020_000, 136_000),     # scaled from it-en
 }
 
 # BELOW THIS MANY DIRECT PAIRS A CORPUS IS PIVOTED (docs/words.md: Persian-
