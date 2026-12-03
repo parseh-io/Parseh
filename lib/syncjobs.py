@@ -294,6 +294,10 @@ def _caps_here():
         # transcript's model and exact times as the device's send sheet shows them
         import jobsrecord
         caps["recorder"] = bool(jobsrecord.find_chrome())
+    with contextlib.suppress(Exception):
+        # a0.8.0: the pairs whose practice pack this computer can build for a device (it has their corpus)
+        import wordjobs
+        caps["word_corpora"] = wordjobs.corpora_here()
     caps.update(CAPS_FORCE.get("*") or {})
     caps.update(CAPS_FORCE.get(syncid.install_id()) or {})
     caps["accepts"] = switches()["accept"]
@@ -871,9 +875,10 @@ def doing(jid):
 
 # what a finished job announces on the device (the app posts it; docs/app-ui.md "The end")
 NEWS_TITLE = {"record-transcribe": "Transcript ready", "transcribe": "Transcript ready",
-              "book-build": "PDF ready", "doc-build": "PDF ready", "latex-draw": "Drawings ready"}
+              "book-build": "PDF ready", "doc-build": "PDF ready", "latex-draw": "Drawings ready",
+              "words-pack": "Practice pack ready"}
 NEWS_KIND = {"record-transcribe": "Transcript", "transcribe": "Transcript", "book-build": "PDF",
-             "doc-build": "PDF", "latex-draw": "Drawings"}
+             "doc-build": "PDF", "latex-draw": "Drawings", "words-pack": "Practice pack"}
 
 
 def _news_of(rec):
@@ -890,6 +895,8 @@ def _news_of(rec):
             text += " Tap to go on adding the video."
         elif rec["kind"] == "book-build":
             text += " Tap to open the book."
+        elif rec["kind"] == "words-pack":
+            text += " Tap to study."
     else:
         title = "%s not made" % NEWS_KIND.get(rec["kind"], "Job")
         text = "%s — %s: %s. Tap to choose another way." % (thing, who, (rec.get("reason") or "it failed")
@@ -932,7 +939,79 @@ def remove(jid):
         _save()
     return {"ok": True}
 
-APPLY = {"latex-draw": _apply_draw}   # kind -> fn(rec, staged files, result): outputs that are not a unit's
+# ------------------------------------------------------------------ a0.8.0 lane F: the practice pack of the Words door
+# A device that studies Words with a pack and no corpus asks a paired computer that HAS the pair's corpus to
+# build the pack (or to send its own, when it is current) and fetches it as the job's one output file, which
+# is installed here atomically (lib/wordjobs.py; docs/words.md "The pack on a device").  The pack is no unit
+# of sync (it is derived and never carried), so it comes back as an output file, as the drawings do.
+def _need_words_pack(caps, args):
+    return "%s-%s" % (args.get("lang"), args.get("gloss")) in (caps.get("word_corpora") or [])
+
+
+def _here_words_pack(args):
+    import wordjobs
+    return wordjobs.can_build(args.get("lang"), args.get("gloss"))
+
+
+def _run_words_pack(rec, say):
+    import wordjobs
+    import download
+    try:
+        path, about = wordjobs.build_for_job(
+            rec.get("args") or {}, os.path.join(_files_dir(rec["id"]), "out"), say,
+            progress=lambda done, total=None: say("building the practice pack…",
+                                                  progress=[done, total] if total else None),
+            stopped=lambda: _stopped(rec))
+    except wordjobs.WordsJobError as e:
+        raise JobFailed(str(e))
+    except download.Cancelled:
+        raise JobFailed("taken back by %s" % (rec.get("asked_by_name") or "the asker"))
+    return {"result": dict(about, built_on=syncid.name()), "outputs": {"pack.words.db": path}}
+
+
+def _apply_words_pack(rec, staged, result):
+    """The pack a partner built, installed where this device's door reads it."""
+    import wordjobs
+    src = staged.get(wordjobs.PACK_FILE)
+    if not src:
+        raise JobFailed("the practice pack did not arrive")
+    a = rec.get("args") or {}
+    try:
+        wordjobs.install(src, a.get("lang"), a.get("gloss"),
+                         built_on=(result or {}).get("built_on") or rec.get("taken_by_name") or "")
+    except wordjobs.WordsJobError as e:
+        raise JobFailed(str(e))
+
+
+def start_words_pack(code, gloss, prefer=None, link=None):
+    """The Words page's "Get it from <computer>" (lane E): a job asking a paired
+    computer to build the pack of a pair and send it -> the job as view() shows
+    it.  One job per pair: a job of this pair still open is answered again, not
+    asked twice.  ValueError for a pair this Parseh does not know."""
+    import wordjobs
+    code, gloss = wordjobs.check_pair(code, gloss)
+    open_ = words_pack_job(code, gloss)
+    if open_ and open_["state"] in OPEN:
+        return open_
+    title = "Practice pack: %s" % wordjobs.pair_words(code, gloss)
+    rec = ask(wordjobs.KIND, {"lang": code, "gloss": gloss}, title, prefer=prefer,
+              meta={"link": link or "/m/words/", "thing": wordjobs.about_job({"args": {"lang": code,
+                                                                                       "gloss": gloss}})})
+    return view(rec["id"])
+
+
+def words_pack_job(code, gloss):
+    """The newest pack job of this pair asked here (view()'s shape), or None."""
+    with _LOCK:
+        got = [r for r in _doc()["asked"].values() if r["kind"] == "words-pack"
+               and (r.get("args") or {}).get("lang") == code and (r.get("args") or {}).get("gloss") == gloss]
+    if not got:
+        return None
+    return view(max(got, key=lambda r: r["at"])["id"])
+
+
+APPLY = {"latex-draw": _apply_draw,   # kind -> fn(rec, staged files, result): outputs that are not a unit's
+         "words-pack": _apply_words_pack}
 
 
 # kind -> words, what a computer needs (from its capabilities), whether this one can, the runner
@@ -948,6 +1027,8 @@ KINDS = {
     "word-align": {"title": "Exact word times", "need": _need_words, "here": _here_words, "run": _run_words},
     "doc-build": {"title": "Build a document's PDF", "need": _need_doc, "here": _here_doc, "run": _run_doc},
     "latex-draw": {"title": "Make LaTeX drawings", "need": _need_draw, "here": _here_draw, "run": _run_draw},
+    "words-pack": {"title": "Build a practice pack for Words", "need": _need_words_pack, "here": _here_words_pack,
+                   "run": _run_words_pack},
 }
 RUNNERS = {k: v["run"] for k, v in KINDS.items()}      # a test may put a fake runner here
 
@@ -1110,7 +1191,7 @@ def _clean_meta(meta):
 
 
 # the args a page may read back (never a path of this computer's)
-_SHOWN_ARGS = ("url", "lang", "variety", "review", "model", "exact", "what", "film_name", "film_size")
+_SHOWN_ARGS = ("url", "lang", "variety", "review", "model", "exact", "what", "film_name", "film_size", "gloss")
 
 
 def _public(rec, mine=True):
@@ -1854,7 +1935,15 @@ def _collect(rec, pid, ans):
         with contextlib.suppress(Exception):
             syncexchange.sync_from(pid, only=syncexchange.owner_of(rec["unit"]), why="a job's result")
     if rec["kind"] in APPLY:
-        APPLY[rec["kind"]](rec, staged, ans.get("result"))
+        try:
+            APPLY[rec["kind"]](rec, staged, ans.get("result"))
+        except JobFailed as e:
+            # what came back cannot be used here (a pack of another pair, a damaged file): the job ends
+            # failed, said in words, and is not fetched again at every look
+            shutil.rmtree(folder, ignore_errors=True)
+            _set(rec, state="failed", reason=str(e), say=str(e), at=time.time(), drops=rec["drops"] + [pid],
+                 news=True, stage=None, waits=None, progress=None)
+            return
     elif staged and rec.get("unit"):
         _write_outputs(rec, staged)
         if rec["kind"] == "doc-build":
