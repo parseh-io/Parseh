@@ -459,7 +459,9 @@ returns `{judge, compare, hint, exercises, chains}`:
 
 - `judge(ex)` -> true/false for a typed blank; afterwards the exercise carries `data-typo="1"` when every wrong blank
   was one letter off (one letter wrong, missing or added, or two neighbours swapped) and `data-hint-used="1"` once
-  the Hint was pressed. Folding is `lookup._fold(_bare(…))` done in the page (plus NFC and one space between
+  the Hint was pressed. The study page (lib/words.js) reads `data-hint-used`: a right answer after the
+  exercise's own Hint is `hint` (Hard), as after the page's; where the exercise has its own Hint, the page's
+  Hint leaves the first letter out (one button for one hint). Folding is `lookup._fold(_bare(…))` done in the page (plus NFC and one space between
   words), from `data-fold-lang` / `data-fold-strip` on `.ex-fill-typed`; `wordgen.judge` should fold the same way.
 - `compare(ex)` (or the learner's Compare / Enter) -> `{match, typed}`; the same is sent as the bubbling event
   `parseh:translated` and left on the exercise as `data-translated="match"|"compare"`. A match is right; any other
@@ -484,7 +486,7 @@ Settings keys (sparse over these defaults): `direction` ("production"), `new_per
 
 Ratings from outcomes: right → good, right after the hint → hard, wrong or typo → again, near → none (try
 again), right at first sight on a new word → easy, self-rated forms → the learner's rating; an override
-is recorded with the answer.
+is recorded with the answer, and counts as right after the hint (hard) when the outcome says `hinted`.
 
 `wordstore` writes every answer at once (a device's engine may be stopped any moment).
 
@@ -497,15 +499,26 @@ As built (lane D). The module docstring lists the API; what a later lane needs t
   {"review", "learning", "new", "added"}, "next_due", "preview": {rating: label}}`, or `{"state": "done",
   "counts", "next_due"}`, or `{"state": "no pack", "pack": "missing"|"out of date", "pair"}`. `filter`:
   `{}`, `{"level": n}`, `{"levels": [..]}`, `{"topic": name}`, `{"added": true}`, plus `"below": true` to
-  include words under the placement marker. A pair with no schedule and no `direction` set starts in
-  comprehension.
+  include words under the placement marker. The filter holds for the whole session (`_filter_units`): the
+  reviews, learning words and words studied ahead are those it names, and so are `counts` -- a word studied is
+  judged by its stored `level` (the one it had when first shown, as `levels()` counts it) and by its word's
+  topics; `added` by the `added` mark. Words added by hand and still waiting come first under any filter
+  (they ignore the level and topic filters); the day's limits stay the pair's. A pair where nothing has been
+  answered yet (`_fresh`: files holding only a choice, or added words waiting, are not study) and no
+  `direction` set starts in comprehension, and at its first answer `answer()` writes `direction:
+  "comprehension"` into `pair.json`'s settings (`_start_direction`): it lasts until the learner changes it.
 - `answer(code, gloss, unit, outcome, now, reps)`: `outcome` = `{"form", "result":
-  right|hint|wrong|typo|near|self, "rating" (self), "override", "typed", "ref", "trans", "first_sight"}`;
+  right|hint|wrong|typo|near|self, "rating" (self), "override", "hinted", "typed", "ref", "trans", "first_sight"}`;
   `{"state": "again"}` for `near` (nothing written), else `{"state": "ok", "rating", "schedule", "split"}`.
   `Conflict` (`.reason` "reviewed" or "moved") for a stale `reps` or a merged part.
 - `first_sight` is true only for a unit with no history whose state is new (a part split from a word
   inherits the word's state and is not at first sight). `add_word(text)` finds a word by its own form or by a
-  meaning typed in the gloss language, folded as the pack keys translations (an English stem) and as shown.
+  meaning typed in the gloss language, folded as the pack keys translations (an English stem) and as shown;
+  each found word says `studying`, `unit` (the unit whose review comes soonest: what bring-forward takes) and
+  `waiting` (added and not yet shown). A file holding only a choice is not study (`_studying`): such a word is
+  added, and its `form1` goes into the added file. `add_confirm` answers `{"state": "already", "key", "due",
+  "waiting"}` for a word studied; the page offers "Bring its next review forward" whichever road found it, or
+  says a waiting word comes first already. `bring_forward` returns `moved` (false for a word not yet shown).
 - `added.own`: the learner typed the meaning (true) or tapped one the door offered (false); the page
   sends it with `add-confirm` (`own`). A file without it is judged by `wordgen.own_meaning` (a meaning
   neither the pack's translations nor the word's gloss give is the learner's). The ⓘ sheet then names

@@ -87,10 +87,14 @@ Each row of **Levels** says how many words the level has, and how many of
 them are new, learning and known (a word is *known* once it waits three
 weeks or more between reviews). After a [placement test](placement.md) it
 also says how many are below your start. **Study** on a row studies that
-level alone.
+level alone: its reviews, the words of it you are learning, then its new
+words — and the line at the top of the study page counts only those. The
+words you have just [added by hand](adding-a-word.md) still come first,
+whatever you chose.
 
 Under the rows, **From**, **to** and **topic** choose a range — Levels 2 to
-3, say, and only the topic *food* — and **Study these** studies it.
+3, say, and only the topic *food* — and **Study these** studies it, the
+same way: its reviews, then its new words.
 
 ## Topics
 

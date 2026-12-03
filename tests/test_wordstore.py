@@ -132,6 +132,8 @@ class Ratings(unittest.TestCase):
         self.assertEqual(r({"result": "hint"}, None), "hard")               # a hint is never first sight
         self.assertEqual(r({"result": "self", "rating": "hard"}, seen), "hard")
         self.assertEqual(r({"result": "typo", "override": True}, seen), "good")
+        # "I was right" after a hint is right after the hint: Hard (lane L, point 3)
+        self.assertEqual(r({"result": "wrong", "override": True, "hinted": True}, None), "hard")
         with self.assertRaises(wordstore.WordsError):
             r({"result": "self"}, seen)
         with self.assertRaises(wordstore.WordsError):
@@ -188,13 +190,75 @@ class Answers(Base):
 
 class Queue(Base):
     def test_a_fresh_pair_starts_with_comprehension(self):
+        # a0.8.0 review (lane L, point 5): comprehension is the direction a fresh pair's SETTING starts at,
+        # not the direction of its first exercise -- it outlives the first answer and a word kept on form 1
+        wordstore.keep_on_form1(*self.pair, "pane", True, now=T0)
         r = wordstore.next(*self.pair, {}, T0)
-        self.assertEqual(r["exercise"]["direction"], "comprehension")
+        self.assertEqual(r["exercise"]["direction"], "comprehension", "a choice-only file is not study")
+        self.assertNotIn("direction", wordstore.settings(*self.pair)["explicit"])
         wordstore.answer(*self.pair, r["unit"], {"form": r["post"]["form"], "result": "right"}, T0)
-        self.assertEqual(wordstore.next(*self.pair, {}, T0)["exercise"]["direction"], "production")
+        cfg = wordstore.settings(*self.pair)
+        self.assertEqual((cfg["direction"], "direction" in cfg["explicit"]), ("comprehension", True),
+                         "the Settings show it chosen")
+        for _ in range(3):
+            r = wordstore.next(*self.pair, {}, T0)
+            self.assertEqual(r["exercise"]["direction"], "comprehension")
+            wordstore.answer(*self.pair, r["unit"], {"form": r["post"]["form"], "result": "right"}, T0)
+        self.assertEqual(wordstore.next(*self.pair, {}, T0 + timedelta(days=3))["exercise"]["direction"],
+                         "comprehension", "the next day too")
         wordstore.set_settings(*self.pair, {"direction": "production"})
-        shutil.rmtree(self.sdir())
         self.assertEqual(wordstore.next(*self.pair, {}, T0)["exercise"]["direction"], "production")
+        wordstore.set_settings(*self.pair, {"direction": None})     # back to the default: a pair studied
+        self.assertEqual(wordstore.next(*self.pair, {}, T0)["exercise"]["direction"], "production")
+        shutil.rmtree(self.sdir())
+        wordstore.set_settings(*self.pair, {"direction": "production"})
+        self.assertEqual(wordstore.next(*self.pair, {}, T0)["exercise"]["direction"], "production")
+
+    def test_a_pair_studied_before_is_left_in_production(self):
+        wordstore.answer(*self.pair, "cane", {"form": 1, "result": "right"}, T0)
+        wordstore.set_settings(*self.pair, {"direction": None})
+        wordstore.answer(*self.pair, "gatto", {"form": 1, "result": "right"}, T0)
+        self.assertNotIn("direction", wordstore.settings(*self.pair)["explicit"])
+
+    def test_a_filter_holds_for_reviews_and_counts(self):
+        # a0.8.0 review (lane L, point 1): "Travel, levels 2-3" or "Added by me" is the session chosen: its
+        # reviews, its counts -- not every review of the pair
+        for k in ("cane", "gatto", "pane", "correre"):
+            wordstore.answer(*self.pair, k, {"form": 1, "result": "right"}, T0)
+        later = T0 + timedelta(days=6)                  # every first interval is fuzzed, five days at most
+        whole = wordstore.next(*self.pair, {}, later)
+        self.assertEqual((whole["kind"], whole["counts"]["review"]), ("review", 4))
+        r = wordstore.next(*self.pair, {"topic": "noun.food"}, later)
+        self.assertEqual((r["kind"], r["unit"], r["counts"]["review"]), ("review", "pane", 1))
+        r = wordstore.next(*self.pair, {"topic": "noun.animal"}, later, skip=["cane", "gatto"])
+        self.assertEqual(r["kind"], "new", "no review of another topic in its place")
+        self.assertIn(r["exercise"]["word"]["key"], {"topo", "lupo", "cagnolino", "cavallo"})
+        r = wordstore.next(*self.pair, {"level": 2}, later)
+        self.assertEqual((r["kind"], r["unit"], r["counts"]["review"]), ("review", "correre", 1))
+        r = wordstore.next(*self.pair, {"levels": [2, 3]}, later)
+        self.assertEqual(r["unit"], "correre")
+        # a word's level is the one it had when first shown, as the Levels rows count it
+        path = os.path.join(self.sdir(), wordstore.file_of("pane"))
+        data = self.sched("pane")
+        data["level"] = 2
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(data, fh)
+        st = os.stat(path)
+        os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns + 10 ** 9))
+        self.assertEqual(wordstore.next(*self.pair, {"level": 2}, later)["counts"]["review"], 2)
+        # Added by me: none added yet, so nothing -- not the pair's reviews
+        r = wordstore.next(*self.pair, {"added": True}, later)
+        self.assertEqual((r["state"], r["counts"]["review"]), ("done", 0))
+        wordstore.add_confirm(*self.pair, "uva", "grapes", now=later)
+        r = wordstore.next(*self.pair, {"added": True}, later)
+        self.assertEqual((r["kind"], r["unit"]), ("added", "uva"))
+        wordstore.answer(*self.pair, "uva", {"form": r["post"]["form"], "result": "wrong"}, later)
+        r = wordstore.next(*self.pair, {"added": True}, later + timedelta(minutes=20))
+        self.assertEqual((r["kind"], r["unit"]), ("learning", "uva"))
+        self.assertEqual((r["counts"]["review"], r["counts"]["learning"]), (0, 1))
+        # an added word waiting comes first under any filter (it ignores the level and topic filters)
+        wordstore.add_confirm(*self.pair, "zanzara", "mosquito", "Una zanzara mi punge.", now=later)
+        self.assertEqual(wordstore.next(*self.pair, {"level": 2}, later)["unit"], "zanzara")
 
     def test_new_word_limit_and_reviews_first(self):
         wordstore.set_settings(*self.pair, {"new_per_day": 2})
@@ -216,7 +280,7 @@ class Queue(Base):
         self.assertEqual(r["kind"], "new")            # the review limit is spent: new words now
 
     def test_added_words_come_first_and_outside_the_limit(self):
-        wordstore.set_settings(*self.pair, {"new_per_day": 1})
+        wordstore.set_settings(*self.pair, {"new_per_day": 1, "direction": "production"})
         self.study(T0, n=1)
         self.assertEqual(wordstore.next(*self.pair, {}, T0)["state"], "done")
         self.assertEqual(wordstore.add_confirm(*self.pair, "Correre", "run", now=T0),
@@ -308,6 +372,44 @@ class Queue(Base):
                                          (json.dumps({"book:il-libro": "Il libro"}),)))
         after = {t["topic"]: t["name"] for t in wordstore.topics(*self.pair, T0, min_words=1)["topics"]}
         self.assertEqual(after.get("book:il-libro"), "Il libro")
+
+    def test_many_reviews_with_nothing_to_make_are_passed_over(self):
+        # lane M's finding: a review nothing can be made of was skipped by calling next() again,
+        # one call deeper per word -- past Python's recursion limit with enough of them
+        os.makedirs(self.sdir(), exist_ok=True)
+        st = dict(srs.new_state(), state="review", due=(T0 - timedelta(days=1)).isoformat(), interval=3, reps=2)
+        n = sys.getrecursionlimit() + 200
+        for i in range(n):
+            with open(os.path.join(self.sdir(), wordstore.file_of("ignoto%04d" % i)), "w", encoding="utf-8") as fh:
+                json.dump({"head": "ignoto%04d" % i, "trans": "", "level": 1, "state": st,
+                           "history": [{"at": T0.isoformat(), "rating": "good"}]}, fh)
+        wordstore.set_settings(*self.pair, {"reviews_per_day": 9999})
+        r = wordstore.next(*self.pair, {}, T0)
+        self.assertEqual((r["state"], r["kind"]), ("ok", "new"))
+
+    def test_a_word_kept_on_form_1_before_study_can_be_added(self):
+        # a0.8.0 review (lane L, point 4a): a file holding only the choice is not study
+        wordstore.keep_on_form1(*self.pair, "pane", True, now=T0)
+        self.assertEqual([(f["key"], f["studying"]) for f in wordstore.add_word(*self.pair, "pane")["found"]],
+                         [("pane", False)])
+        r = wordstore.add_confirm(*self.pair, "pane", "bread", now=T0)
+        self.assertEqual(r, {"state": "added", "key": "pane"})
+        s = self.sched("pane")
+        self.assertEqual((s["added"]["meaning"], s["form1"]["on"]), ("bread", True), "and it keeps the choice")
+        r = wordstore.next(*self.pair, {}, T0)
+        self.assertEqual((r["kind"], r["unit"], r["form1"]), ("added", "pane", True))
+
+    def test_added_and_waiting_says_so(self):
+        wordstore.add_confirm(*self.pair, "uva", "grapes", now=T0)
+        f = wordstore.add_word(*self.pair, "uva")["found"][0]
+        self.assertEqual((f["studying"], f["unit"], f["waiting"]), (True, "uva", True))
+        r = wordstore.add_confirm(*self.pair, "uva", "grapes", now=T0)
+        self.assertEqual((r["state"], r["key"], r["waiting"]), ("already", "uva", True))
+        self.assertIs(wordstore.bring_forward(*self.pair, "uva", T0)["moved"], False)
+        wordstore.answer(*self.pair, "uva", {"form": 6, "result": "right"}, T0)
+        f = wordstore.add_word(*self.pair, "uva")["found"][0]
+        self.assertEqual((f["studying"], f["unit"], f["waiting"]), (True, "uva", False))
+        self.assertIs(wordstore.bring_forward(*self.pair, "uva", T0)["moved"], True)
 
     def test_added_twice_says_already_and_brings_forward(self):
         wordstore.answer(*self.pair, "cane", {"form": 1, "result": "right"}, T0)

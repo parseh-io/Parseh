@@ -38,9 +38,14 @@ Press **Done** when you have added them all.
   all (*not in the door’s list: it becomes a card from what you type*) — is
   studied as a word card made from the word and the meaning you typed. A
   sentence of your own then gives it blanks to fill.
-- **A word you already study** is not added twice. The page says *You are
+- **A word you already study** is not added twice, however it was found —
+  by the word, by its meaning or from the dictionary. The page says *You are
   already studying this word*, and offers **Bring its next review
-  forward**: it is due at once.
+  forward**: it is due at once. A word you added and have not met yet says
+  *You added this word already: it comes first in the next session*.
+- **A word you kept on the bank** before you ever studied it (**Keep this
+  word on the bank**, on its page) is not being studied yet: it is added
+  like any other, and stays on the bank.
 
 All your added words make a topic of their own, **Added by me**, on the
 pair's page. The ⓘ sheet of their exercises says *Added by you on* the
