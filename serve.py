@@ -10212,6 +10212,7 @@ AFTER_BIND = [
 
 
 def _after_bind():
+    metered.bound()                     # the shell can say the network from now: its grace counts from here (a0.7.5)
     tasks.load()                        # cheap and synchronous: /__work's first answer lists the work left open
     try:
         syncjobs.at_start()             # ...and the jobs sent to a computer left open (a0.7.5 P4.1)

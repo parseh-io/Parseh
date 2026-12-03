@@ -144,7 +144,8 @@ unmetered network>}`.
 **`POST /__network`** `{"metered": true|false}` (keyed like `/__work`; 204, 400 for another body) is the shell's
 report of the network, at its start and at every change (a0.7.5, `lib/metered.py`). Parseh keeps the last one in
 memory; before the first, and on a computer or in a plain browser, the network counts as Wi-Fi. In the app mode a task
-resumed in the first seconds after a start waits up to four of them for that first report. A download, a fetch from a
+resumed in the first seconds after a start waits for that first report until four seconds after the server LISTENS
+(not after its start: on a slow device the import alone takes seconds, and the shell can report only once it listens). A download, a fetch from a
 computer or a film's send that RESUMES after a restart over a metered network waits (`waiting`, `phase` "waiting for
 Wi-Fi", `unmetered: true`, its line "Waiting for Wi-Fi — 340 MB left") unless Settings → Network (on the device: Your
 computers → Mobile data) has *Resume large downloads on mobile data* on (off by default); it starts by itself when a

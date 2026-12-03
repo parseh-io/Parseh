@@ -23,8 +23,17 @@ import time
 import tasks
 
 WAIT = "waiting for Wi-Fi"
-REPORT_GRACE = 4.0                 # seconds after this process began that a resumer waits for the shell's report
-_STARTED = time.monotonic()
+REPORT_GRACE = 4.0                 # seconds after the server BINDS that a resumer waits for the shell's report
+_STARTED = None                    # monotonic time of the bind (serve.py _after_bind -> bound()); the shell can
+                                   # report only once the server listens, and a slow device spends seconds before it
+
+
+def bound():
+    """The server listens now (serve.py's _after_bind, before any resumer starts): the shell's grace begins."""
+    global _STARTED
+    with _LOCK:
+        if _STARTED is None:
+            _STARTED = time.monotonic()
 _STATE = {"metered": None}
 _FORCED = set()
 _LOCK = threading.Lock()
@@ -106,7 +115,7 @@ def _grace():
     except Exception:                                   # noqa: BLE001
         return
     with _COND:
-        end = _STARTED + REPORT_GRACE
+        end = (_STARTED if _STARTED is not None else time.monotonic()) + REPORT_GRACE
         while _STATE["metered"] is None:
             left = end - time.monotonic()
             if left <= 0:
