@@ -211,7 +211,9 @@ class Served(unittest.TestCase):
 
         def build(code, gloss, say=print, progress=None, cancel=None):
             say("Reading the sentences")
-            progress(1, 2)
+            # as the real builder reports it (download.Meter): done, total and the phase -- a page that took two
+            # arguments failed every real build at its first tick (a0.8.0 lane G)
+            progress(1, 2, None)
             steps.wait(10)
             path = self.wordpack.path_for(code, gloss)
             words_fixture.japanese(path).close()

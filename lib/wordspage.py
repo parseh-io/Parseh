@@ -264,7 +264,8 @@ def _build_work(t, code, gloss):
     def say(line):
         t(str(line)[:300])
 
-    def progress(done, total=None):
+    def progress(done, total=None, _phase=None):
+        # the builder reports as every getter does (lib/download.Meter): done, total and a phase
         t(t.record.get("line") or "Building", done=done, total=total)
 
     def cancel():
