@@ -33,6 +33,7 @@ Decided from it:
 - Pivoting is built only for a pair with fewer than `PIVOT_BELOW = 50000` direct pairs: Persian needs it,
   Italian does not.
 
+
 Also verified on 3 December 2026: Tatoeba's `<iso>_sentences_detailed.tsv.bz2` carries `id, lang, text,
 username, added, modified` (username may be `\N`); ARASAAC's `/v1/pictograms/<locale>/<id>` and
 `/all/<locale>` carry `categories` and `tags`; wiktextract's senses carry `topics` and `examples`
@@ -69,7 +70,8 @@ Pivoted pairs live in their own tables, never in `pair`, so the reading help nev
 ```
 pivot(id INTEGER PRIMARY KEY, src TEXT, dst TEXT, src_no INTEGER, dst_no INTEGER,
       src_by TEXT, dst_by TEXT, via TEXT /* ISO 639-3 of the middle */, mid TEXT, mid_no INTEGER,
-      routes INTEGER /* how many different middle languages gave this same dst for this src */)
+      routes INTEGER /* how many different middle languages gave this same dst for this src */,
+      mid_by TEXT /* the middle sentence's author ('' when Tatoeba names nobody) */)
 ptok(word TEXT, pivot_id INTEGER)      -- folded like tok; index ptok_ix
 ```
 
@@ -82,7 +84,13 @@ are the two whose links export from the language is biggest (a HEAD each), and a
 `PIVOT_MIN_BYTES` (4 KB, about 600 links) is not fetched — so a dialect of Arabic is never pivoted. One
 pivot row per (src, dst) text, naming the first route; `df` counts direct pairs only. `meta` gains
 `pivots` (rows) and `via` (the middles used, comma-separated). `corpus.has_pivots(code, gloss)` says
-whether the table exists. Measured 2026-12-03: Persian–English 8,506 direct pairs and 6,973 pivoted (5,741
+whether the table exists.
+
+`mid_by` came with the a0.8.0 review (point 7: CC BY names every sentence shown, the middle one too).
+**`DB_FORMAT` was not raised for it**: format 2 is a0.8.0's own and no earlier Parseh reads `pivot`,
+and a corpus built before the column keeps working with no re-download: `wordpack` asks for the column
+and, without it, writes the middle's author as `null` in the origin, which every sheet says as *an
+author not known to this copy of the sentences* (fetching the sentences again names it). Measured 2026-12-03: Persian–English 8,506 direct pairs and 6,973 pivoted (5,741
 through German, 1,232 through French, 20 with two routes), 74.8 MB downloaded instead of 35.8, 6.3 MB
 built; Italian–English 726,229 pairs, 201.9 MB built (182.6 in format 1), not pivoted.
 
@@ -222,13 +230,22 @@ As built (lane C, 3 December 2026), in more detail:
   assigned to it; `split = 1` when two or more translations have `SENSE_MIN` kept sentences each.
 - **`syn`**: words sharing a translation that each have at least two sentences of it (groups of 2–30).
 - **Topics**: WordNet's class needs only a dictionary (its glosses are English whatever the gloss
-  language); generic classes (`noun.Tops`, `adj.all`, `verb.stative` …) are left out; `noun.` is taken
+  language); an English word is looked up by its own headword, any other by its first English gloss's
+  head word (a verb's first, "to move swiftly": move; a noun's last, "a small dog": dog); the class of
+  the word's part of speech where the dictionary gives one (bark, verb: `verb.communication`, not
+  `noun.plant`); generic classes (`noun.Tops`, `adj.all`, `verb.stative` …) are left out; `noun.` is taken
   off. `book:<slug>` / `video:<id>` for every word of a book or video on the shelf.
 - **Pictograms**: the target language's ARASAAC list, or the English list through the word's first
-  English gloss when the language has none; up to six kept, `names` counts them all, `flags` as ARASAAC's.
+  English gloss when the language has none (the dictionary's first meaning when the gloss language is
+  not English); up to six kept, `names` counts them all, `flags` as ARASAAC's.
 - `meta.has`: `numbers`, `pivots`, `dictionary`, `examples`, `topics`, `multi` (how many), `chunks` (how
   many), `pictograms` (the list's language or false), `categories`, `lexnames`, `synonyms`,
-  `frequency_list`, `senses_by` (`corpus` | `dictionary+corpus`).
+  `frequency_list`, `senses_by` (`corpus` | `dictionary+corpus`); and what the words really got (the
+  a0.8.0 review, point 8: an installed source is not a used one): `used` `{tatoeba, examples, chunks,
+  pivots}` (sentences kept of each source) and `topics_by` `{wiktionary, wordnet, arasaac, shelf}` (words
+  given a topic of each). The pair's page says them in words (`wordspage.helps(has, code)`): which
+  topic sources, whether the dictionary helped split senses, ARASAAC's pictograms "through the words'
+  English meanings"; a pack built before these counts is read as before.
 - The corpus and dictionary are opened read-only. Measured on the owner's data (3 December 2026, this
   computer): Italian–English 18 s, 250 MB peak, 29 MB pack; Japanese–English 14 s, 263 MB, 48 MB;
   Persian–English 2 s, 118 MB, 4 MB.
@@ -392,6 +409,10 @@ the state with the newest answer.
  "origin": {"source": "tatoeba"|"wiktionary"|"chunk"|"pivot"|"dictionary"|"pictogram"|"added",
             "says": "plain words", "licence": "CC BY 2.0 FR", "tatoeba": [{"no", "by", "lang"}],
             "via": "fra", "mid": "…", "book": "…", "place": "…", "entry": "…", "added": "2026-12-03"}}
+            -- wordgen.origin_of adds `name` to each Tatoeba sentence and `via_name` (a language by its
+            -- name, the middle's from MIDDLE_NAMES: "through German", not "through deu"), keeps a chunk's
+            -- `kind` (book | video: "your own video") and writes its place as people count ("line 2,
+            -- chunk 1"); a Tatoeba `by` of null is an author the corpus did not keep
 ```
 
 `wordgen.judge(code, accept, near, typed) -> "right"|"typo"|"near"|"wrong"`: folded as the dictionary folds

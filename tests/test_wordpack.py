@@ -53,11 +53,12 @@ FILLER_IT += [("%s %s." % (a, b), "%s %s." % (c, d)) for a, c in (
     ("beve un caffè al bar", "drinks a coffee at the bar"))]
 
 
-def make_corpus(path, code, rows, numbers=False, pivots=()):
+def make_corpus(path, code, rows, numbers=False, pivots=(), mid_by=True):
     """A corpus as lib/getcorpus.py builds it.  `rows` [(src, dst)] or, with
     `numbers` (format 2), [(src, dst, src_no, dst_no, src_by, dst_by)].
     `pivots` [(src, dst, src_no, dst_no, via, mid, mid_no, routes)] make the
-    pivot and ptok tables of docs/words.md."""
+    pivot and ptok tables of docs/words.md; the middle's author is "carla",
+    or, `mid_by` False, a pivot table built before it was kept."""
     c = corpus.create(path)
     # corpus.create makes today's format (2: numbers and the pivot tables);
     # a fixture of an older corpus takes away what that one did not have.
@@ -66,6 +67,8 @@ def make_corpus(path, code, rows, numbers=False, pivots=()):
             c.execute("ALTER TABLE pair DROP COLUMN %s" % col)
     if not pivots:
         c.executescript("DROP TABLE IF EXISTS ptok; DROP TABLE IF EXISTS pivot;")
+    elif not mid_by:
+        c.execute("ALTER TABLE pivot DROP COLUMN mid_by")
     df = {}
     for r in rows:
         if numbers:
@@ -83,6 +86,8 @@ def make_corpus(path, code, rows, numbers=False, pivots=()):
             pid = c.execute("INSERT INTO pivot (src, dst, src_no, dst_no, src_by, dst_by, via, "
                             "mid, mid_no, routes) VALUES (?,?,?,?,?,?,?,?,?,?)",
                             (src, dst, sno, dno, "ann", "bob", via, mid, mno, routes)).lastrowid
+            if mid_by:
+                c.execute("UPDATE pivot SET mid_by = 'carla' WHERE id = ?", (pid,))
             c.executemany("INSERT INTO ptok VALUES (?,?)",
                           [(w, pid) for w in corpus.words_of(code, src)])
     c.executemany("INSERT INTO meta (key, value) VALUES (?,?)",
@@ -407,6 +412,8 @@ class WithDictionary(Tree):
         self.assertEqual([s["source"] for s in self.sents(c, "cane")], [1])
         self.assertEqual(c.execute("SELECT gloss FROM word WHERE key='cane'").fetchone()[0], "")
         self.assertEqual(wordpack.about("it", "fr")["has"]["senses_by"], "corpus")
+        # a0.8.0 review, point 8: the example table is installed, but no example was used
+        self.assertEqual(wordpack.about("it", "fr")["has"]["used"]["examples"], 0)
 
     def test_pivots_only_for_a_word_with_nothing_else(self):
         piv = [("Il mio cane corre sempre dietro ai gatti.", "My dog always runs after cats.",
@@ -423,9 +430,24 @@ class WithDictionary(Tree):
         o = json.loads(s["origin"])
         self.assertEqual((o["via"], o["routes"]), ("fra", 2))
         self.assertEqual([x["lang"] for x in o["tatoeba"]], ["it", "fra", "en"])
+        # a0.8.0 review, point 7: the middle sentence is credited to its author too
+        self.assertEqual([x["by"] for x in o["tatoeba"]], ["ann", "carla", "bob"])
         # essere has a direct pair: its pivot is never taken
         self.assertEqual({s["source"] for s in self.sents(c, "essere")}, {1})
         self.assertTrue(wordpack.about("it", "en")["has"]["pivots"])
+        self.assertEqual(wordpack.about("it", "en")["has"]["used"]["pivots"], 1)
+
+
+    def test_a_pivot_table_without_the_middles_author_still_builds(self):
+        # a corpus fetched before the middle's author was kept: never re-fetched behind the
+        # learner's back; the middle is "author not known" (None), not "nobody named" ('')
+        piv = [("Il mio cane corre sempre dietro ai gatti.", "My dog always runs after cats.",
+                5, 7, "fra", "Mon chien court toujours après les chats.", 6, 2)]
+        self.corpus("it", "en", PIANO_PLAN + FILLER_IT[:3], pivots=piv, mid_by=False)
+        self.dictionary("it", ITALIAN_DICT)
+        c = self.build()
+        o = json.loads(self.sents(c, "cane")[0]["origin"])
+        self.assertEqual([x["by"] for x in o["tatoeba"]], ["ann", None, "bob"])
 
 
 class Trust(Tree):
@@ -676,6 +698,56 @@ class Helps(Tree):
         has = wordpack.about("it", "en")["has"]
         self.assertEqual(has["pictograms"], "en")
         self.assertTrue(has["lexnames"])
+        # a0.8.0 review, point 8: how many words each topic source named
+        self.assertGreaterEqual(has["topics_by"]["wordnet"], 2)       # cane, cagnolino
+        self.assertGreaterEqual(has["topics_by"]["arasaac"], 1)
+        self.assertEqual(has["topics_by"]["wiktionary"], 0)
+
+    def test_pictograms_through_english_for_another_gloss(self):
+        # glossed in French, a word has no English gloss of its own; the dictionary's meanings are
+        # English whatever the gloss, so the pictograms (and WordNet's topics) come through them
+        self.corpus("it", "fr", [("Il mio cane corre sempre dietro ai gatti.", "Mon chien court toujours après les chats.")])
+        self.dictionary("it", ITALIAN_DICT)
+        self.arasaac("en", {"10": [{"k": "dog"}]}, {"10": {"f": 0, "c": ["animal"]}})
+        c = self.build("it", "fr")
+        self.assertEqual([r[0] for r in c.execute("SELECT pid FROM pict WHERE key='cane'")], [10])
+
+    def test_wordnet_topics_of_english_words_come_from_their_own_lemma(self):
+        # a0.8.0 review, point 9: an English word learnt glossed in Italian was looked up by its
+        # definition's last word ("to make a loud noise like a dog": dog, noun.animal)
+        rows = [("The dogs bark all night in the yard.", "I cani abbaiano tutta la notte nel cortile."),
+                ("Why do those dogs bark at the mailman?", "Perché quei cani abbaiano al postino?"),
+                ("I heard the dogs bark outside our house.", "Ho sentito i cani abbaiare fuori casa."),
+                ("The children run quickly to the school.", "I bambini corrono veloci a scuola."),
+                ("We run every morning in the park.", "Corriamo ogni mattina nel parco."),
+                ("They run home after the long game.", "Corrono a casa dopo la lunga partita.")]
+        self.corpus("en", "it", rows)
+        self.dictionary("en", [(1, "bark", "verb", "to make a loud noise like a dog", ["barks"]),
+                               (2, "run", "verb", "to move swiftly", ["runs"]),
+                               (3, "dog", "noun", "a domestic animal", ["dogs"])])
+        with open(os.path.join(self.dirs["mt"], "lexnames.en.json"), "w", encoding="utf-8") as f:
+            json.dump({"source": "WordNet", "licence": "x", "built": "2026-12-03", "classes": {
+                "bark": ["noun.plant", "verb.communication"], "dog": ["noun.animal"],
+                "run": ["noun.act", "verb.motion"], "swiftly": ["adv.all"], "move": ["verb.motion"]}}, f)
+        c = self.build("en", "it")
+        topics = lambda k: {r[0] for r in c.execute("SELECT topic FROM topic WHERE key=? AND source='wordnet'", (k,))}
+        self.assertEqual(topics("bark"), {"verb.communication"})     # its own lemma, the verb's class
+        self.assertEqual(topics("run"), {"verb.motion"})
+        self.assertEqual(topics("dog"), {"animal"})
+
+    def test_wordnet_topic_of_a_verbs_gloss_is_its_verb(self):
+        # "to move swiftly" names move's class, not swiftly's (a generic one, so no topic at all)
+        rows = [("Lui sfreccia sempre sulla sua bici rossa.", "He always dashes on his red bike."),
+                ("Il treno sfreccia veloce nella notte buia.", "The train dashes fast in the dark night."),
+                ("La macchina sfreccia sulla strada bagnata.", "The car dashes along the wet road.")]
+        self.corpus("it", "en", rows + FILLER_IT)
+        self.dictionary("it", ITALIAN_DICT + [(9, "sfrecciare", "verb", "to move swiftly", ["sfreccia"])])
+        with open(os.path.join(self.dirs["mt"], "lexnames.en.json"), "w", encoding="utf-8") as f:
+            json.dump({"source": "WordNet", "licence": "x", "built": "2026-12-03", "classes": {
+                "move": ["noun.act", "verb.motion"], "swiftly": ["adv.all"]}}, f)
+        c = self.build()
+        self.assertEqual({tuple(r) for r in c.execute("SELECT topic, source FROM topic WHERE key='sfrecciare'")},
+                         {("verb.motion", "wordnet")})
 
     def test_the_learners_own_chunks_and_the_video_as_a_topic(self):
         self.corpus("it", "en", PIANO_PLAN[:2] + FILLER_IT)

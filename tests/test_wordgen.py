@@ -4,6 +4,7 @@
 Every form is produced from a pack made by hand (tests/words_fixture.py) and
 parsed by the studio's own parser, as a deck item is (decks._examine) and as a
 page is (mdparser.parse with the footnotes)."""
+import json
 import os
 import re
 import shutil
@@ -244,7 +245,33 @@ class Rules(Base):
             ex = self.make("cane", MATURE, "v%d" % i, cfg={"build_sentence": True}, avoid=set(tat))
             self.assertEqual(ex["sentence"], "pivot:1-2-3")
             self.assertIn(ex["form"], (2,))
-            self.assertIn("through fra", ex["footnotes"])
+            self.assertIn("through French", ex["footnotes"])
+            # a0.8.0 review, point 7: the middle sentence's author, and every language by its name
+            self.assertIn("#2 by carla (French)", ex["footnotes"])
+            self.assertEqual(ex["origin"]["via_name"], "French")
+            self.assertEqual([t["name"] for t in ex["origin"]["tatoeba"]], ["Italian", "French", "English"])
+
+    def test_the_origin_sheet_names_a_middle_by_name_and_an_author_not_kept(self):
+        o = wordgen.origin_of({"source": 4, "ref": "pivot:5-6-7", "origin": json.dumps(
+            {"via": "deu", "mid": "Der Hund schläft.", "tatoeba": [
+                {"no": 5, "by": "ann", "lang": "fa"}, {"no": 6, "by": None, "lang": "deu"},
+                {"no": 7, "by": "", "lang": "en"}]})})
+        self.assertEqual(o["via_name"], "German")
+        self.assertIn("(German)", o["says"])
+        note = wordgen._note(o)
+        self.assertIn("through German: Der Hund schläft.", note)
+        self.assertIn("#5 by ann (Persian)", note)
+        self.assertIn("#6 by an author not known (German)", note)
+        self.assertIn("#7 (English)", note)              # '': Tatoeba names nobody, nothing to say
+
+    def test_the_origin_sheet_says_a_chunk_came_from_a_book_or_a_video(self):
+        for kind, place, says, where in (("video", "1.0", "your own video", "line 2, chunk 1"),
+                                         ("book", "12", "your own book", "chunk 12")):
+            o = wordgen.origin_of({"source": 3, "ref": "chunk:x:%s" % place, "origin": json.dumps(
+                {"source": "chunk", "kind": kind, "book": "Un titolo", "slug": "x", "place": place})})
+            self.assertIn(says, o["says"])
+            self.assertEqual(o["place"], where)
+            self.assertIn("the %s Un titolo, %s" % (kind, where), wordgen._note(o))
 
     def test_blocked_and_lowest_source(self):
         refs = [r[0] for r in self.pack.execute("SELECT ref FROM sent WHERE key='cane'")]

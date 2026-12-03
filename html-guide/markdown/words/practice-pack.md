@@ -48,10 +48,14 @@ minutes, once:
 (measured on one computer; yours may be slower.)
 
 A build stopped by a restart starts again on its own. When it is done the
-card says **Ready**, the day it was made, and what it has — Tatoeba's
-sentence numbers and authors, Wiktionary's example sentences, senses split
-by translation, topics, pictograms, sentences through a third language,
-your own glossed chunks — so you can see what this pair offers.
+card says **Ready**, the day it was made, and what its words really have —
+Tatoeba's sentence numbers and authors, Wiktionary's example sentences,
+senses split by translation *with the dictionary's help* or *from the
+sentences alone*, topics and where they come from (Wiktionary's labels,
+WordNet, ARASAAC, your books and videos), ARASAAC's pictograms, sentences
+through a third language, your own glossed chunks — so you can see what
+this pair offers. A source that is installed but gave the pair nothing is
+not named.
 
 **The pack is built from what is installed**, and gains from each:
 
@@ -88,17 +92,17 @@ by the pack.
 
 ## A pair glossed in a language other than English
 
-The dictionaries Parseh fetches are Wiktionary's English edition, and
-WordNet is English too. So a pair glossed in another language — Persian
-glossed in Italian, say — goes without what names its meanings in English,
-and its card says so:
+The dictionaries Parseh fetches are Wiktionary's English edition. So a
+pair glossed in another language — Persian glossed in Italian, say — goes
+without what names its meanings in English, and its card says so:
 
 - no senses taken from the dictionary (the door still splits a word by the
   translations its sentences use);
-- no Wiktionary example sentences;
-- no WordNet topics.
+- no Wiktionary example sentences.
 
-Sentences, levels, pictograms and your own words work the same.
+Sentences, levels, topics, pictograms and your own words work the same:
+WordNet's topics, and the pictograms of a language ARASAAC has no list
+for, come through the dictionary's English meanings whatever the gloss.
 
 ## A small pair
 

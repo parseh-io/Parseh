@@ -24,6 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 for p in ("markdown/exlex", "markdown/app", "youtube/lib", "lib", "tests", "."):
     sys.path.insert(0, str(ROOT / p))
 import words_fixture                                           # noqa: E402
+import wordspage                                               # noqa: E402
 
 
 class Served(unittest.TestCase):
@@ -126,9 +127,15 @@ class Served(unittest.TestCase):
         self.assertIn("<b>dog</b>", page)
         self.assertEqual(page.count('class="wd-sent"'), 4)
         self.assertIn('href="https://tatoeba.org/sentences/show/1001"', page)
-        self.assertIn("through fra: &ldquo;Mon frère a un petit chien.&rdquo;", page)
+        self.assertIn("through French: &ldquo;Mon frère a un petit chien.&rdquo;", page)
+        # a0.8.0 review, point 7: the middle sentence's author, and its language by name
+        self.assertIn('#2</a> by carla (French)', page)
         self.assertEqual(page.count("data-keep-ref="), 4)
         self.assertEqual(self.ask("GET", "/words/it-en/word/nonesuch")[0], 404)
+        # one of the learner's own chunks says whether it came from a book or a video, and where in it
+        st, page, _l = self.ask("GET", "/words/it-en/word/topo")
+        self.assertIn("your own video", page)
+        self.assertIn("from the video Un video, line 2, chunk 1", page)
 
     # ------------------------------------------------------------------ the API
     def test_state_says_the_pack_the_levels_and_the_settings(self):
@@ -141,7 +148,35 @@ class Served(unittest.TestCase):
         st, s, _l = self.ask("GET", "/words/api/state?code=it&gloss=fr")
         self.assertEqual(s["pack"]["state"], "missing")
         self.assertIn("Glossed in French", s["not_english"])
+        # a0.8.0 review, point 8: topics are not lost to another gloss (WordNet's come through the
+        # dictionary's English meanings)
+        self.assertNotIn("WordNet", s["not_english"])
+        self.assertIn("topics", s["not_english"].partition("work the same")[0])
         self.assertEqual(self.ask("GET", "/words/api/state?code=it&gloss=it")[0], 404)
+
+    def test_the_pack_says_which_sources_and_helps_it_used(self):
+        # a0.8.0 review, point 8: "senses split by translation" was said whatever split them, WordNet
+        # and ARASAAC were never named, and an installed source was taken for a used one
+        st, s, _l = self.ask("GET", "/words/api/state?code=it&gloss=en")
+        has = s["pack"]["has"]
+        self.assertIn("senses split by translation, with the dictionary's help", has)
+        self.assertIn("topics from WordNet", has)
+        self.assertIn("sentences through a third language", has)
+        self.assertIn("your own glossed chunks", has)
+        self.assertNotIn("Wiktionary's example sentences", has)       # the table is there, none was used
+        self.assertIn("ARASAAC's pictograms (through the words' English meanings)", has)
+        H = wordspage.helps
+        self.assertIn("senses split by translation from the sentences alone (the dictionary names its meanings "
+                      "in another language)", H({"senses_by": "corpus", "dictionary": True}, "it"))
+        self.assertIn("senses split by translation from the sentences alone (no dictionary of the language is "
+                      "installed)", H({"senses_by": "corpus", "dictionary": False}, "it"))
+        self.assertEqual(H({"topics_by": {"wiktionary": 3, "wordnet": 9, "arasaac": 2, "shelf": 1}}, "it"),
+                         ["topics from Wiktionary's labels, WordNet and ARASAAC", "your books and videos as topics"])
+        self.assertEqual(H({"pivots": True, "used": {"pivots": 0}}, "fa"), [])   # an empty pivot table
+        self.assertEqual(H({"pictograms": "en"}, "en"), ["ARASAAC's pictograms"])
+        # a pack built before these counts says what it said
+        self.assertEqual(H({"examples": True, "topics": True, "pivots": True}, "it"),
+                         ["Wiktionary's example sentences", "topics", "sentences through a third language"])
 
     def test_next_draws_the_exercise_and_an_answer_is_written(self):
         st, r, _l = self.post("next", filter={})

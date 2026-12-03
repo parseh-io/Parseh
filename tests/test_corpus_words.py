@@ -169,6 +169,12 @@ class Pivot(Case):
             "SELECT word FROM ptok JOIN pivot ON pivot.id = pivot_id WHERE src_no = 3")}
         self.assertIn("باغ", words)
 
+    def test_the_middle_sentences_author_is_kept(self):
+        # a0.8.0 review, point 7: CC BY names every sentence shown, the middle one too
+        self.build()
+        got = self.rows("SELECT mid_no, mid_by FROM pivot ORDER BY src_no, dst_no")
+        self.assertEqual(got, [(21, "kurt"), (22, "kurt"), (22, "kurt")])
+
     def test_a_sentence_with_a_direct_translation_is_not_pivoted(self):
         self.build()
         self.assertEqual(self.rows("SELECT COUNT(*) FROM pivot WHERE src_no = 1")[0][0], 0)

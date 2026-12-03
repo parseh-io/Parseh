@@ -24,11 +24,15 @@ the word. **The sentences the door may use**, in the
    The sheet names the entry, a link, under CC BY-SA. Chosen by the
    dictionary's editors for that very sense; English glosses only.
 3. **A passage of your own book or video**, with the meaning you saved for
-   it. The sheet names the book or video and the place in it. As good as
-   your gloss; often a phrase rather than a sentence.
+   it. The sheet says whether it came from a book or a video, names it,
+   and gives the place in it (*chunk 12* of a book, *line 2, chunk 1* of a
+   video). As good as your gloss; often a phrase rather than a sentence.
 4. **Two Tatoeba sentences linked through a third language** — Persian to
    French, French to English, say. The sheet names the language it went
-   through and the sentence in the middle. *Check it with care*: two hops
+   through and the sentence in the middle, and gives all three sentence
+   numbers with their authors and languages. Sentences fetched before
+   Parseh kept the middle sentence's author say *an author not known*
+   there; fetching the sentences again names it. *Check it with care*: two hops
    can drift — gender, formal and informal address, a middle sentence that
    means two things. Used only for a word with nothing from the first three,
    only for blanks and meanings to choose, never for a whole sentence to
