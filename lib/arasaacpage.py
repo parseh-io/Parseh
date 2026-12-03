@@ -56,6 +56,9 @@ def door_tags():
     here = getarasaac.locales_here()
     if not mine and not here:
         return '<span class="tag">not installed</span>'
+    if mine.get("subset"):
+        # a0.8.0: a device that fetched the pictures of its Words packs' words only says so, never "part of it"
+        return '<span class="tag on">pictures for Words only: %s</span>' % esc(format(mine.get("pictograms") or 0, ","))
     if not mine.get("complete"):
         return '<span class="tag">part of it</span>'
     out = '<span class="tag on">%s pictograms</span>' % esc(format(mine.get("pictograms") or 0, ","))
@@ -110,7 +113,7 @@ def view(where="", device="", picked=None, resolution=None):
         free = getarasaac.disk_free(getarasaac.folder())
     except OSError:
         free = None
-    return {"ok": True, "arasaac": st, "plan": plan, "room": getarasaac.room(plan),
+    return {"ok": True, "arasaac": st, "plan": plan, "room": getarasaac.room(plan), "words": words_view(),
             "languages": language_rows(st), "credit": credit(),
             "sizes": [{"px": px_, "mean": getarasaac.MEASURED["png"][px_], "default": px_ == getarasaac.DEFAULT_RESOLUTION}
                       for px_ in getarasaac.RESOLUTIONS],
@@ -118,6 +121,18 @@ def view(where="", device="", picked=None, resolution=None):
             "seconds": getarasaac.SECONDS_PER_PICTURE, "hosts": list(getarasaac.HOSTS), "guide": GUIDE,
             "kept": st["bytes"], "free": free, "where": where or "", "device": device or "",
             "may": {k: settingspage.may(k, where) for k in KEYS}}
+
+
+def words_view():
+    """Pictures for Words only (a0.8.0): how many pictograms the practice packs here name, and what fetching
+    their pictures costs -- {"ids": 0, ...} where no pack names any (lib/wordjobs.py)."""
+    try:
+        import wordjobs
+        got = wordjobs.pictures_plan()
+    except Exception:                                    # noqa: BLE001 -- a page is never broken by a pack
+        return {"ids": 0}
+    got["room"] = getarasaac.room(got["plan"]) if got["ids"] else ""
+    return got
 
 
 def api(what, body, where=""):
@@ -140,6 +155,11 @@ def api(what, body, where=""):
             return status, answer
         if what == "update":
             answer, status = getarasaac.start([], getarasaac.DEFAULT_RESOLUTION, update=True)
+            return status, answer
+        if what == "words":
+            # the pictures of the practice packs' words only (a0.8.0): their own button, beside Get it
+            import wordjobs
+            answer, status = wordjobs.start_pictures(update=body.get("update") is True)
             return status, answer
         if what == "stop":
             return 200, {"ok": True, "stopped": getarasaac.stop()}
@@ -302,6 +322,7 @@ SCRIPT = r"""
       var pc = j.total ? Math.min(99, Math.floor(100 * j.done / j.total)) : null;
       return {cls: 'run', glyph: '↓', word: (j.update ? 'Updating' : 'Downloading') + (pc != null ? ' · ' + pc + '%' : '')};
     }
+    if (s.subset) return {cls: 'ok', glyph: '✓', word: 'Pictures for Words only'};
     if (s.state === 'installed') return {cls: 'ok', glyph: '✓', word: 'Installed'};
     if (s.state === 'partial') return {cls: 'old', glyph: '↻', word: 'Part of it is here'};
     if (s.state === 'other') return {cls: 'bad', glyph: '!', word: 'Made by another Parseh'};
@@ -434,9 +455,17 @@ SCRIPT = r"""
     var go = '', extra = ticked().filter(function (c) { return !here(c); });
     var resized = s.resolution && s.resolution !== pick.px;
     if (may('arasaac.get')) {
-      if (s.state === 'absent' || s.state === 'other') {
+      var wv = S.words || {};
+      if (s.subset) {
+        // PICTURES FOR WORDS ONLY (a0.8.0): this install holds the pictures of the practice packs' words; looking again
+        // (and fetching those of a pack added since) is one button, getting every pictogram another
+        go = '<button class="go" type="button" data-words-update title="Fetch the pictures of every practice pack here, and look again at those already here">' +
+          'Update the pictures for Words</button><button class="plain" type="button" data-get>Get every pictogram</button>';
+      } else if (s.state === 'absent' || s.state === 'other') {
         go = '<button class="go" type="button" data-get ' + (ticked().length ? '' : 'disabled ') + 'aria-label="Get it: the pictograms">' +
           (j.error ? 'Try again' : 'Get it') + '</button>';
+        if (wv.ids) go += '<button class="plain" type="button" data-words title="Only the pictograms the practice packs of Words name">' +
+          'Pictures for Words only &middot; ' + num(wv.ids) + ' pictures, ' + size((wv.plan && wv.plan.download) || 0) + '</button>';
       } else if (s.state === 'partial') {
         go = '<button class="go" type="button" data-get>' + (j.error ? 'Try again' : 'Carry on') + '</button>';
       } else if (resized) {
@@ -454,6 +483,10 @@ SCRIPT = r"""
     }
     var last = s.finished && s.state === 'installed' ? '<span class="note">Fetched ' + day(s.finished) +
       (s.missing ? '; ARASAAC has no picture of ' + num(s.missing) + ' of them at this size' : '') + '.</span>' : '';
+    if (s.state === 'installed' && s.pictograms && !s.categories) {
+      last += '<span class="note">Fetched before Parseh kept ARASAAC&rsquo;s categories, which Words offers as topics: press Update to get them ' +
+        '(the word lists only; no picture is fetched again).</span>';
+    }
     return out + note + '<div class="go-row">' + go + rm + last + '</div>';
   }
 
@@ -462,7 +495,9 @@ SCRIPT = r"""
     if (running()) return '';
     var s = ST(), st = stateOf();
     var facts = [];
-    if (s.state === 'installed' || s.state === 'partial') {
+    if (s.subset) {
+      facts.push('pictures for Words only: ' + num(s.files) + ' of ' + num(s.pictograms) + ' pictograms · ' + s.resolution + ' pixels · ' + size(s.bytes) + ' kept');
+    } else if (s.state === 'installed' || s.state === 'partial') {
       facts.push(num(s.files) + ' of ' + num(s.pictograms) + ' pictures · ' + s.resolution + ' pixels · ' + size(s.bytes) + ' kept');
       if (s.state === 'partial' && s.pending) facts.push(num(s.pending) + ' still to fetch');
     }
@@ -594,6 +629,8 @@ SCRIPT = r"""
     if (b.hasAttribute('data-look')) { look(); return; }
     if (b.hasAttribute('data-get')) { start('get', {locales: ticked(), resolution: pick.px}); return; }
     if (b.hasAttribute('data-update')) { start('update', {}); return; }
+    if (b.hasAttribute('data-words')) { start('words', {}); return; }
+    if (b.hasAttribute('data-words-update')) { start('words', {update: true}); return; }
     if (b.hasAttribute('data-resize')) { asking = {kind: 'size'}; draw(); return; }
     if (b.hasAttribute('data-yes-size')) { start('get', {locales: ticked(), resolution: pick.px}); return; }
     if (b.hasAttribute('data-stop')) { press(); post('stop', {}).then(kick, lost); return; }

@@ -710,11 +710,12 @@ def _note(**kw):
         JOB.update(kw)
 
 
-def start(locales, resolution=DEFAULT_RESOLUTION, update=False, ids=None):
+def start(locales, resolution=DEFAULT_RESOLUTION, update=False, ids=None, refresh=False):
     """Begin fetching on a thread: -> (answer, HTTP status).  The answer carries the sentence
     when it was refused (a language that is not ARASAAC's, a disk with no room, a job already
     running -- that one is the same job, said so, not an error).  With `ids`, the pictures of
-    those pictograms only (get_pictures), with their words in `locales`."""
+    those pictograms only (get_pictures), with their words in `locales`; with `refresh` too, every
+    one of them looked at again (the update of an install of some pictograms only: a0.8.0, lane F)."""
     try:
         locales = check_locales(locales)
         resolution = check_resolution(resolution)
@@ -737,9 +738,10 @@ def start(locales, resolution=DEFAULT_RESOLUTION, update=False, ids=None):
             _CANCEL["event"] = cancel
             JOB.clear()
             JOB.update(running=True, say="starting…", error="", stopped=False, started=time.time(), finished=None,
-                       phase="words", done=0, total=None, fetched=0, same=0, missing=0, update=False,
+                       phase="words", done=0, total=None, fetched=0, same=0, missing=0, update=bool(refresh),
                        locales=list(locales), resolution=resolution, ids=len(ids))
-        threading.Thread(target=_work, args=(locales, resolution, False, cancel, ids), daemon=True).start()
+        threading.Thread(target=_work, args=(locales, resolution, False, cancel, ids, bool(refresh)),
+                         daemon=True).start()
         return {"ok": True}, 200
     if update:
         locales = tuple(locales_here()) or locales
@@ -771,7 +773,7 @@ def start(locales, resolution=DEFAULT_RESOLUTION, update=False, ids=None):
     return {"ok": True}, 200
 
 
-def _work(locales, resolution, update, cancel, ids=None):
+def _work(locales, resolution, update, cancel, ids=None, refresh=False):
     def say(text):
         _note(say=str(text).strip())
 
@@ -780,7 +782,8 @@ def _work(locales, resolution, update, cancel, ids=None):
         _note(done=done, total=total, phase="words" if phase == "download" else phase)
     try:
         if ids is not None:
-            get_pictures(ids, locales or (BASE_LOCALE,), resolution, say=say, progress=progress, cancel=cancel)
+            get_pictures(ids, locales or (BASE_LOCALE,), resolution, refresh=refresh, say=say, progress=progress,
+                         cancel=cancel)
         else:
             build(locales, resolution, update=update, say=say, progress=progress, cancel=cancel)
         _note(say="done")
@@ -1221,6 +1224,9 @@ def status():
             "subset": bool(mine.get("subset")), "partial": list(mine.get("partial") or []),
             "pictograms": len(known), "files": n, "bytes": size + words_bytes, "pending": pending,
             "missing": sum(1 for r in known.values() if r.get("x")), "finished": mine.get("finished"),
+            # a0.8.0: whether the records carry ARASAAC's categories (`c`); an install fetched before
+            # has none until an update fetches its lists again (the Words door's topics need them)
+            "categories": any(r.get("c") for r in known.values()),
             "job": taken}
 
 

@@ -27,6 +27,8 @@ so that a browser test can change the world under an open page:
     {"cmd": "stats"}                      answers OK {requests, pictures, lists, connections, conditional, files}
     {"cmd": "other_format"}               a manifest of a shape this Parseh does not know
     {"cmd": "retries", "waits": [0, 0, 0]}   how long a failed picture is waited on
+    {"cmd": "pack", "ids": [0, 3, 5]}     a Words practice pack (corpus/it-en.words.db) naming those pictograms (a0.8.0)
+    {"cmd": "nocats"}                     the records lose their categories, as an install fetched before a0.8.0
 
 Prints `READY {json}` once listening.  SIGTERM or SIGINT removes the temp tree."""
 import json
@@ -75,6 +77,8 @@ latexthemes.STORE = str(tmp / "config" / "latex.json")
 languages.PERSONAL = newlang.PERSONAL = str(tmp / "config" / "languages.json")
 speechconfig.CONFIG = tmp / "config" / "speech.json"
 getarasaac.ARASAAC_DIR = str(tmp / "arasaac")
+import wordpack                                                # noqa: E402  (a0.8.0: the Words packs live in corpus/)
+wordpack.CORPUS_DIR = str(tmp / "corpus")
 getarasaac.MIN_RECORDS = 5
 getarasaac.PAUSE = 0.0
 getarasaac.RETRIES = (0, 0, 0)
@@ -161,6 +165,18 @@ def command(line):
     elif what == "other_format":
         os.makedirs(getarasaac.ARASAAC_DIR, exist_ok=True)
         Path(getarasaac.manifest_path()).write_text(json.dumps({"format": 99, "resolution": 300}), encoding="utf-8")
+    elif what == "pack":                   # a0.8.0: a Words practice pack naming these pictograms (indexes into the world)
+        ids = sorted(srv.world.dates)
+        db = wordpack.create(wordpack.path_for("it", "en"))
+        db.execute("INSERT INTO meta VALUES ('lang', 'it')")
+        db.execute("INSERT INTO meta VALUES ('gloss', 'en')")
+        for n, i in enumerate(c.get("ids") or []):
+            db.execute("INSERT INTO pict VALUES (?, ?, 1, 0)", ("word%d" % n, ids[int(i)]))
+        db.commit()
+        db.close()
+    elif what == "nocats":                 # an install fetched before a0.8.0: its records carry no categories
+        recs = getarasaac.facts()
+        getarasaac._save_facts({k: {kk: vv for kk, vv in v.items() if kk != "c"} for k, v in recs.items()})
     elif what == "retries":
         getarasaac.RETRIES = tuple(c["waits"])
     else:

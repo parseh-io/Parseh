@@ -22,6 +22,8 @@
 //   l) one failed poll (a dropped connection, a 502) does not end the polling
 //   m) the keyboard stays on the control it was on, through every redraw
 //   n) a press whose request never arrives says so, and its button comes back
+//   o) pictures for Words only (a0.8.0): a pack's pictograms alone, said as what they are, updated by their own
+//      button; an install without ARASAAC's categories says Update brings them
 // Run once from the computer and once as a device that has been let in over the Wi-Fi: BOTH are fully
 // working (no lock anywhere on this door, as on Speech to text's).
 //   CHROME_BIN=... PARSEH_PYTHON=python3 deno run --allow-all tests/arasaac_door.mjs
@@ -494,6 +496,49 @@ async function suite(phone) {
       await until(async () => (await main()).includes('The server did not answer.'), 'it says so');
       await until(async () => await page.locator('#ar [data-get]').count() === 1, 'and the button comes back');
       await page.unroute('**/settings/api/arasaac/get');
+    });
+
+    await section('o) pictures for Words only, and an install without categories (a0.8.0)', async () => {
+      await world(20, {locales: ['en', 'fr', 'es', 'it']});
+      await h.send({cmd: 'pack', ids: [0, 3, 5]});
+      await door();
+      const go = page.locator('#ar [data-words]');
+      eq(await go.count(), 1, 'nothing here and a Words pack that names pictograms: a button of its own');
+      has((await go.innerText()).replace(/\s+/g, ' '), 'Pictures for Words only · 3 pictures', 'which says how many');
+      eq(await page.locator('#ar [data-get]').count(), 1, 'beside Get it');
+      await h.send({cmd: 'reset_stats'});
+      await go.click();
+      const whole = async want => until(async () => {
+        const t = await text('[data-row="whole"]');
+        return t.includes('Pictures for Words only') && t.includes(want) && (await page.locator('#ar [data-words-update]').count()) === 1;
+      }, 'the pill and the facts say what it is: ' + want, 40000);
+      await whole('pictures for Words only: 3 of 3 pictograms');
+      const s1 = await stats();
+      eq(s1.files, 3, 'only the pack\'s three pictures came');
+      eq(s1.lists, 0, 'and no whole word list');
+      lacks(await main(), 'Part of it is here', 'it is never called part of it');
+      lacks(await main(), 'Carry on', 'and has no Carry on, which would fetch every pictogram');
+      has(await text('#ar [data-get]'), 'Get every pictogram', 'getting them all is its own button');
+      await h.send({cmd: 'pack', ids: [0, 3, 5, 7]});
+      await page.click('#ar [data-words-update]');
+      await whole('4 of 4 pictograms');
+      eq((await stats()).files, 4, 'Update the pictures for Words fetched the one a pack added');
+      await page.goto(origin + '/settings/');
+      has((await page.locator('a.door[href="/settings/arasaac/"]').innerText()).replace(/\s+/g, ' '),
+          'pictures for Words only: 4', 'the hub says it the same way');
+      // an install fetched before a0.8.0 kept no categories: said, and Update fetches them
+      await h.send({cmd: 'pack', ids: []});
+      await h.send({cmd: 'clear'});
+      await h.send({cmd: 'build', locales: ['en'], resolution: 300});
+      await h.send({cmd: 'nocats'});
+      await door();
+      await installed();
+      eq(await page.locator('#ar [data-words]').count(), 0, 'no Words button where no pack names a pictogram');
+      has(await main(), 'press Update to get them', 'an install without categories says how to get them');
+      await page.click('#ar [data-update]');
+      await until(async () => !(await main()).includes('press Update to get them') && (await state()).arasaac.categories,
+                  'Update brought the categories', 40000);
+      await h.send({cmd: 'clear'}).catch(() => {});
     });
 
     eq(errors.length, 0, 'no script error, no failed request: ' + errors.join(' | '));
