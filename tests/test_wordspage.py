@@ -17,6 +17,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 from pathlib import Path
 from unittest.mock import patch
 
@@ -153,6 +154,16 @@ class Served(unittest.TestCase):
         self.assertNotIn("WordNet", s["not_english"])
         self.assertIn("topics", s["not_english"].partition("work the same")[0])
         self.assertEqual(self.ask("GET", "/words/api/state?code=it&gloss=it")[0], 404)
+
+    def test_a_pack_glossed_through_translation_tables_says_so(self):
+        # lane T (C10): an English pack glossed in Italian takes its meanings from the translation tables, and
+        # the pair's page no longer says it has no dictionary-led senses
+        with mock.patch.object(wordspage, "pack_state", lambda c, g: {"state": "current", "table_senses": True}):
+            s = wordspage.state("en", "it")
+        self.assertIn("translation tables", s["not_english"])
+        self.assertNotIn("no dictionary-led senses", s["not_english"])
+        with mock.patch.object(wordspage, "pack_state", lambda c, g: {"state": "current"}):
+            self.assertIn("no dictionary-led senses", wordspage.state("en", "it")["not_english"])
 
     def test_the_pack_says_which_sources_and_helps_it_used(self):
         # a0.8.0 review, point 8: "senses split by translation" was said whatever split them, WordNet

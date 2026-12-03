@@ -70,6 +70,11 @@ PICTURE_RE = re.compile(r"^images/arasaac-([0-9]{1,7})\.png$")
 NOT_ENGLISH = ("Glossed in %s, the door has no dictionary-led senses and no Wiktionary examples: the "
                "dictionary names its meanings in English. Sentences, levels, topics, pictograms and your "
                "own words work the same.")
+# ... unless Wiktionary's translation tables gave the pack its meanings in that language (an English word
+# glossed in Italian: the English entries' tables name Italian words, sense by sense; lane T, C10)
+NOT_ENGLISH_TABLES = ("Glossed in %s, the door takes the meanings from Wiktionary's translation tables, sense by "
+                      "sense, and has no Wiktionary examples: the dictionary's own examples are explained in "
+                      "English. Sentences, levels, topics, pictograms and your own words work the same.")
 
 TOPIC_SOURCES = (("wiktionary", "Wiktionary's labels"), ("wordnet", "WordNet"), ("arasaac", "ARASAAC"))
 
@@ -237,6 +242,7 @@ def pack_state(code, gloss, corpus_built=""):
             lengths = None
         out["has"] = helps(has, code, lengths)
         out["pictograms"] = bool(isinstance(has, dict) and has.get("pictograms"))
+        out["table_senses"] = bool(isinstance(has, dict) and has.get("translation_tables") == "senses")
         # whose ranks the levels are cut from: a frequency list's, or the sentences' own count (lane I)
         out["ranked_by_list"] = bool(isinstance(has, dict) and has.get("frequency_list"))
         # a list the build read and left unused, and the share of the sentences' commonest words it held
@@ -345,7 +351,8 @@ def state(code, gloss, now=None, where=None):
     out = {"ok": True, "pair": wordstore.pair_name(code, gloss), "code": L.key, "gloss": G.code,
            "lang": lang_view(L), "gloss_lang": lang_view(G), "corpus": cs, "pack": ps,
            "can_build": can_build(), "build": build_task(code, gloss), "job": pack_job(code, gloss),
-           "not_english": "" if G.code == "en" else NOT_ENGLISH % G.name,
+           "not_english": "" if G.code == "en" else (
+               NOT_ENGLISH_TABLES if ps.get("table_senses") else NOT_ENGLISH) % G.name,
            "pictograms": pictograms_here(),
            "settings": _public_settings(wordstore.settings(code, gloss)),
            "counts": wordstore.hub_counts(code, gloss, now)}
