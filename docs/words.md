@@ -337,23 +337,37 @@ word, as an offer only. A pivot keeps its band rule. `has.helped` counts the sen
 
 Measured (3 December 2026, the shared real tree; fa-en is the copy without pivots; levels 4–6 of fa-en empty,
 levels of it/ja/tr with every word usable left out; "lost" = short of three, in three or more corpus sentences;
-"before" is de0cea8):
+"before" is de0cea8; the three after it have the place fix below):
 
 | pair | level | usable ≥3 before → lengths only → help only → both | lost before → after | words with a helped sentence |
 |---|---|---|---|---|
 | fa-en | 1 | 332 → 334 → 465 → 466 | 156 → 24 | 398 |
 | fa-en | 2 | 431 → 443 → 672 → 687 | 572 → 321 | 572 |
 | fa-en | 3 | 178 → 201 → 221 → 253 | 166 → 94 | 266 |
-RESULTS_IT_JA_TR
+| pair | level | usable ≥3 before → after (both) | lost before → after | words with a helped sentence |
+|---|---|---|---|---|
+| it-en | 4 | 3,057 → 3,071 | 31 → 17 | 700 |
+| it-en | 5 | 4,348 → 4,492 | 1,669 → 1,525 | 674 |
+| ja-en | 1–3 | 460, 983, 1,487 → 461, 986, 1,489 (all) | 4 → 0 | 52, 94, 419 |
+| ja-en | 4 | 2,965 → 2,977 | 16 → 4 | 1,680 |
+| ja-en | 5 | 5,496 → 5,726 | 482 → 252 | 2,742 |
+| ja-en | 6 | 3,173 → 3,407 (the longer ceiling, 20 pieces) | 1,697 → 1,462 | 0 (no band above) |
+| tr-en | 4 | 3,141 → 3,153 | 69 → 55 | 478 |
+| tr-en | 5 | 2,193 → 2,193 | 527 → 527 | 0 (no band above) |
+
+Build seconds before → after (this computer, alone): fa-en 4.2 → 4.6, it-en 46.3 → 46.7, ja-en 64.3 → 65.9,
+tr-en 40.6 → 40.9. Sentences with help: fa-en 2,061 of 8,699, it-en 1,941 of 67,140, ja-en 9,221 of 99,982,
+tr-en 916 of 60,381; dropped after choosing because the harder word had no meaning: 0 on all four.
 
 Shown levels (`ready`) did not change on these four (every level that had words was already shown, fa-en 1–3,
 it-en and ja-en 1–6, tr-en 1–5). Two harder words (`HELP_WORDS = 2`, each tappable; the page takes a list) were
 measured on fa-en too: level 1 483, level 2 718, level 3 265 usable — 17, 31 and 12 more words than one, for
 sentences with two words beyond the learner's band; one is built (the owner's proposal), the constant raises it.
-Why the rest of Persian's commonest words are still short (fa-en, levels 1–2, 363 words, their corpus pairs by
-the first rule that drops them): two harder words 136 + 291 where one of them the dictionary does not know, three
-or more 358, one harder word the dictionary does not know 368 (the unjoined می/نمی forms and the affixes lane P
-groups), length 239, one known harder word or none 615 (lost to the per-sense cap, near-duplicates or the place).
+Why the rest of Persian's commonest words are still short (fa-en after, levels 1–2, 345 words lost to rules, and
+their corpus pairs by the first rule that drops them): one harder word the dictionary does not know 350 (the
+unjoined می/نمی forms and the affixes lane P groups), two harder words 122 and 282 more where one of them is
+unknown, three or more 340, length 232; 195 with one known harder word and 345 with none, which went to
+near-duplicates, the per-sense cap, the place or a harder word with no meaning.
 
 Also fixed in `locate` (the place): a mark that folds away after a word (Persian's tanvin, کاملاً folded is
 کاملا) was read as a letter of a longer word, so کاملا, معمولا, واقعا lost every sentence.
