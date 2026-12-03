@@ -243,10 +243,18 @@ def synonym_table():
         size = os.path.getsize(getsyn.OUT)
     except OSError:
         pass
-    return {"have": True, "size": size,
+    # WordNet's coarse classes (a0.8.0): the second file the same download makes, which the Words door
+    # offers as topics -- shown on this row, beside the synonyms, because it comes and goes with them
+    classes = 0
+    if getsyn.lexnames_installed():
+        try:
+            classes = os.path.getsize(getsyn.lex_out())
+        except OSError:
+            classes = 0
+    return {"have": True, "size": size + classes,
             "entries": len(meta.get("synonyms") or {}),
             "source": meta.get("source", ""), "licence": meta.get("licence", ""),
-            "built": meta.get("built", "")}
+            "built": meta.get("built", ""), "classes": classes}
 
 
 def engine():
@@ -999,7 +1007,9 @@ SCRIPT = r"""
       '<div class="it-lic">' + lic.engine.who + ' · ' + lic.engine.licence + '</div></div><span></span><div class="it-act"></div></div>';
     var syn = {kind: 'synonyms', key: '', name: 'English synonyms', lang: 'en', have: s.have,
                'for': 'Lets a machine’s reading be matched to the chunk even where it chose another word.',
-               facts: s.have ? num(s.entries) + ' words · ' + MB(s.size) + ' · ' + built(s.built) : '',
+               facts: s.have ? num(s.entries) + ' words · ' + MB(s.size) + ' · ' + built(s.built) +
+                 (s.classes ? ' · with WordNet’s classes of words, the topics of Words' :
+                  ' · without WordNet’s classes of words, which Words offers as topics: Rebuild adds them') : '',
                kept: s.size, credit: lic.synonyms, get: 'getsyn', drop: 'dropsyn', body: {}, ex: 'synonyms'};
     syn.job = job('synonyms', '');
     var ids = {kind: 'components', key: 'cjkvi', name: 'Character components · ' + (cj.name || 'CJKVI-IDS'),

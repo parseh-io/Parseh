@@ -80,6 +80,10 @@ KINDS = collections.OrderedDict([
     ("prompt",        (CHOICE,    "a prompt", "")),
     ("latextheme",    (CHOICE,    "a LaTeX theme", "")),
     ("language",      (CHOICE,    "a language added on this computer", "")),
+    # the Words door (a0.8.0, docs/words.md "Sync"): words/<pair>/
+    ("wordprog",      (PROGRESS,  "a word's progress in Words", "")),
+    ("wordpair",      (CHOICE,    "a pair's settings in Words", "")),
+    ("wordblock",     (ADDITIONS, "the sentences flagged as bad in Words", "")),
 ])
 
 # A unit: its id, its kind, the rule it follows, where it lives on THIS disk
@@ -109,6 +113,7 @@ SHELVES = {
     "library": os.path.join(ROOT, "markdown", "library"),
     "exercises": os.path.join(ROOT, "exercises"),
     "clips": os.path.join(ROOT, "clips"),
+    "words": os.path.join(ROOT, "words"),
 }
 
 
@@ -340,6 +345,44 @@ def _anki(within=None):
                 yield unit("ankimedia:%s/%s" % (base, f), d)
 
 
+# ---- the Words door: words/<pair>/ (lib/wordstore.py).  Only its three kinds of
+# file are personal; anything else a later version leaves in a pair's folder (a
+# cache of due dates, a temporary file) is never a unit.  The practice pack is not
+# here at all: it lives beside the corpus and is never carried.
+_WORD_PAIR = re.compile(r"[a-z][a-z0-9.\-]{0,40}-[a-z][a-z0-9]{1,8}")   # it-en, ar.egy-en, a personal xx-yy-en
+_WORD_STEM = re.compile(r"(?:[A-Za-z0-9]|%[0-9A-Fa-f]{2}){1,600}")
+
+
+def _word_stem_ok(stem):
+    """A schedule file's name as lib/wordstore.file_of makes it: ASCII letters,
+    digits and the %XX of a key's other UTF-8 bytes, which must decode."""
+    if not _WORD_STEM.fullmatch(stem):
+        return False
+    raw = re.sub(r"%([0-9A-Fa-f]{2})", lambda m: chr(int(m.group(1), 16)), stem)
+    try:
+        raw.encode("latin-1").decode("utf-8")
+    except UnicodeError:
+        return False
+    return True
+
+
+def _words(within=None):
+    root = SHELVES["words"]
+    for pair in _dirs(root):
+        if not _WORD_PAIR.fullmatch(pair):
+            continue
+        d = os.path.join(root, pair)
+        if not _want(d, within):
+            continue
+        if os.path.isfile(os.path.join(d, "pair.json")):
+            yield unit("wordpair:%s" % pair, d)
+        if os.path.isfile(os.path.join(d, "blocked.json")):
+            yield unit("wordblock:%s" % pair, d)
+        for f in _names(os.path.join(d, "schedule")):
+            if f.endswith(".json") and _word_stem_ok(f[:-5]):
+                yield unit("wordprog:%s/%s" % (pair, f[:-5]), d)
+
+
 # ---- the personal keys of config/ (docs/sync.md labels every key of every file)
 def _load(path):
     try:
@@ -408,7 +451,7 @@ def _config_units():
                 yield unit("language:%s" % code, p, (code,))
 
 
-WALKERS = (_books, _videos, _library, _decks, _clips, _anki, _config_units)
+WALKERS = (_books, _videos, _library, _decks, _clips, _anki, _words, _config_units)
 
 
 def walk():
@@ -433,7 +476,7 @@ def units_for(path):
             return [u for u in _config_units() if u.where == p]
     out = []
     for w, shelf in ((_books, "books"), (_videos, "videos"), (_library, "library"),
-                     (_decks, "exercises"), (_clips, "clips"), (_anki, "anki")):
+                     (_decks, "exercises"), (_clips, "clips"), (_anki, "anki"), (_words, "words")):
         root = SHELVES[shelf]
         if _inside(root, path) or _inside(path, root):
             for u in w(path):
@@ -479,6 +522,11 @@ def files_of(u):
     if k == "progress":
         p = os.path.join(u.where, "schedule", name.rsplit("/", 1)[1] + ".json")
         return {"schedule/%s" % os.path.basename(p): p} if os.path.isfile(p) else {}
+    if k in ("wordprog", "wordpair", "wordblock"):
+        inner = ("schedule/%s.json" % name.split("/", 1)[1] if k == "wordprog"
+                 else "pair.json" if k == "wordpair" else "blocked.json")
+        p = os.path.join(u.where, *inner.split("/"))
+        return {inner: p} if os.path.isfile(p) else {}
     if k == "deckfile":
         inner = name.split("/", 2)[2]
         p = os.path.join(u.where, *inner.split("/"))
@@ -673,6 +721,10 @@ def locate(uid):
         return unit(uid, os.path.join(S["anki"], parts[0], parts[1]))
     if kind in ("ankinotetypes", "ankiseen") and not name:
         return unit(uid, S["anki"])
+    if kind in ("wordpair", "wordblock") and len(parts) == 1 and _WORD_PAIR.fullmatch(parts[0]):
+        return unit(uid, os.path.join(S["words"], parts[0]))
+    if kind == "wordprog" and len(parts) == 2 and _WORD_PAIR.fullmatch(parts[0]) and _word_stem_ok(parts[1]):
+        return unit(uid, os.path.join(S["words"], parts[0]))
     files = config_files()
     if kind == "setting":
         keys, level = _prefs_keys()

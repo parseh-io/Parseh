@@ -126,6 +126,18 @@ repairs a row an older `adopt` left without one. An a0.7.0 computer still has th
 one partner it hands to another as deleted, and the partner the thing came from is asked about that deletion (as every
 deletion is), not overwritten.
 
+### The Words door: `words/<code>-<gloss>/` (a0.8.0)
+
+| store | written by | unit | rule |
+|---|---|---|---|
+| `schedule/<file>.json` (one word or one sense; the file is the key percent-encoded, `cane%7Cdog.json`) | `lib/wordstore.py` (every answer at once, a split, a merge, adding by hand) | **a word's progress in Words** · `wordprog:<pair>/<file>` | progress (the newest answer; between equal answers the newer rest, split or bring-forward) |
+| `pair.json` (the pair's settings, the placement marker) | `wordstore.set_settings`, `placement_done` | **a pair's settings in Words** · `wordpair:<pair>` | choice |
+| `blocked.json` (the sentences flagged as bad) | `wordstore.block` | **the sentences flagged as bad in Words** · `wordblock:<pair>` | additions, a union never asked (not even a deletion) |
+| anything else in a pair's folder; `corpus/<pair>.words.db` (the practice pack) | — | — | never (the pack is derived: built on each device, or fetched by the job `words-pack`) |
+
+Titles name the word, never the file: "Words, Italian–English: cane (dog)". docs/words.md "Sync" says why a
+word rested by a split on one device and answered on another loses nothing.
+
 ### Settings: `config/*.json`, key by key
 
 **Personal** settings follow the person, one key at a time, as units. **This
@@ -843,8 +855,8 @@ the outbox, the diff files' units, the out-of-date marks).
 | situation | what the rule does |
 |---|---|
 | `setting`, `latest` | Never asked. The most recent wins, by the value's own `at` (`prefs` stores it); a value with no time is judged by the change log's time of each side (`rules.when`). Equal times: the larger hash, so both computers agree. The newer partner's is taken; this computer's newer one is put ahead of both (`synclog.chosen`) and travels. |
-| `progress` | Never asked. Different exercises are different units and simply combine. The same exercise: the state whose latest answer (`history[].at`, `state.last_review`) is newest. |
-| `additions` | Never asked. `ankiseen:` is the union of both sides' guids, written here and put ahead of both. Any other entry changed on both (a clip's record, a card, a Review-later flag): the most recent wins. |
+| `progress` | Never asked. Different exercises are different units and simply combine. The same exercise: the state whose latest answer (`history[].at`, `state.last_review`) is newest. A word of Words (`wordprog:`) likewise; between two versions with the same latest answer, the newer rest, split, bring-forward or adding wins. |
+| `additions` | Never asked. `ankiseen:` is the union of both sides' guids, written here and put ahead of both; `wordblock:` (Words' blocked list) the union of both sides' refs, each keeping its first flagging, and a deletion of it against a live list keeps the list (never asked). Any other entry changed on both (a clip's record, a card, a Review-later flag): the most recent wins. |
 | `both` | A **question** (`choice`): this computer's version or the partner's. |
 | `deletion` | A **question**: `deletion` (deleted on one side, untouched on the other: delete it everywhere / restore it everywhere) or `deletion-edited` (deleted on one side, edited on the other: send the edited version everywhere / delete it everywhere). All the untouched deletions one pull meets are **one** question with the list. |
 
@@ -1041,6 +1053,8 @@ answer (an estimate's times) comes back in `result`.
 | `word-align` | `lang`, `audio` (the input's name); the recording (`audio.pcm`, or the film) and Whisper's `segments.json` as inputs | `aligners` holds the language | `lib/ctcalign.py` in the speech runtime, as the worker runs it; the aligned segments come back as `segments.json` (lane G) |
 | `doc-build` | `scale`, `size`, `mono` (the page's PDF options); the unit is the document | `compilers` holds `xelatex` | the studio's `build_pdf` (`studio.build_lent`, handed in as `DOC_BUILD`), under the document's lock; `build/*.pdf|.tex|.html` come back as files, `meta.json` (which says it was built) through sync, and the asker records the PDF's source (lane J) |
 | `latex-draw` | `blocks`: `[{tex, theme, inline, ck, compiler}]`, every drawing of one page this computer cannot make, ONE job | `compilers` holds a block's compiler | `latexdraw.draw` for each block whose content key the partner resolves to the same `ck`; each drawing's svg/pdf/json/tex/log come back as `<ck>/<name>` and are written by `syncbuilds.put_drawing` -- filed by their content key, as lane G files a drawing sync brought (lane J) |
+
+| `words-pack` (a0.8.0) | `lang`, `gloss` (the pair as its pack's file names it) | `word_corpora` holds `<lang>-<gloss>` (the pairs it has a corpus of) | `wordjobs.build_for_job`: the computer's own practice pack, built first (`wordpack.build`) only when it is missing or behind; a copy comes back as `pack.words.db`, which `APPLY` installs on the asker atomically (`wordjobs.install`). Something that is not this pair's pack ends the job failed, in words (docs/words.md "The pack on a device") |
 
 ### The ops (registered through `syncroutes.register`)
 

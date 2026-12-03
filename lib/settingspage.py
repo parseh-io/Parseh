@@ -384,6 +384,7 @@ ROUTES = {
     "/settings/api/arasaac/search": READ,
     "/settings/api/arasaac/get": ("arasaac.get",),
     "/settings/api/arasaac/update": ("arasaac.get",),
+    "/settings/api/arasaac/words": ("arasaac.get",),
     "/settings/api/arasaac/stop": ("arasaac.stop",),
     "/settings/api/arasaac/remove": ("arasaac.remove",),
     # the skills for a chatbot (lib/skills.py, lib/skillspage.py): what each is now, and the zip of one, built when

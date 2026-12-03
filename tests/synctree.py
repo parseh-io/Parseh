@@ -51,7 +51,8 @@ class SyncTree(unittest.TestCase):
             setattr(mod, attr, type(getattr(mod, attr))(p) if not isinstance(getattr(mod, attr), str) else p)
         self._shelves = dict(syncunits.SHELVES)
         for k, rel in (("books", "books"), ("videos", "youtube/videos"), ("anki", "youtube/anki"),
-                       ("library", "markdown/library"), ("exercises", "exercises"), ("clips", "clips")):
+                       ("library", "markdown/library"), ("exercises", "exercises"), ("clips", "clips"),
+                       ("words", "words")):
             syncunits.SHELVES[k] = os.path.join(self.t, *rel.split("/"))
             os.makedirs(syncunits.SHELVES[k])
         os.makedirs(os.path.join(self.t, "config"))

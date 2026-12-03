@@ -335,6 +335,15 @@ class Page(unittest.TestCase):
         for said in ("ARASAAC pictograms", "arasaac/LICENSE-ARASAAC.txt", "never for commercial use",
                      "shared on the same licence", "api.arasaac.org", "static.arasaac.org"):
             self.assertIn(said, text)
+        # the Words door (a0.8.0) gives each source of its exercises its own credit and licence, here and in the guide
+        for said in ("Words: the practice packs", "Tatoeba’s contributors, named with each sentence’s number",
+                     "CC BY 2.0 FR (Tatoeba)", "CC BY-SA 4.0 (Wiktionary’s examples and topic labels)",
+                     getsyn.LICENCE + " (WordNet’s classes of words)", "CC BY-NC-SA 4.0 (the pictograms",
+                     "the book or video one of your own chunks is from"):
+            self.assertIn(said, re.sub(r"<[^>]+>", "", text))
+        guide = (ROOT / "html-guide" / "markdown" / "reference" / "licences.md").read_text(encoding="utf-8")
+        for said in ("**Words**", "(**CC BY 2.0 FR**)", "(**CC BY-SA 4.0**)", "(**CC BY-NC-SA 4.0**"):
+            self.assertIn(said, guide)
         named += [p["licence"] for p in decomposition.PACKS.values()]
         for licence in named:
             self.assertIn(licence, notices.LICENCE_URLS, licence)
