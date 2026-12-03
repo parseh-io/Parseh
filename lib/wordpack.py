@@ -83,6 +83,13 @@ def _available_mb():
 # its sentences is a name (Tom, Roma), not vocabulary.
 NAME_SHARE = 0.8
 NAME_BOTH = 0.3          # a name of an uncased script: its gloss word's sentences that hold it (gloss_name)
+# A form peeled to a headword is first asked whether it is a name; neither test can call a form seen in
+# fewer sentences one (is_name wants three in mid-sentence, gloss_name three both ways), so it is not asked.
+PEEL_NAME_MIN = 3
+# A word the corpus holds only through peeled forms, in a language written with spaces, needs a headword this
+# long: a short word of such a language stands alone somewhere in its sentences, and one that never does was
+# found by coincidence (Persian لغزش as لغز + ش, کوید as کو + ید, المانی as الم + انی: 7 of 10 such in a sample)
+PEEL_NEW_MIN = 4
 # Multi-word headwords (give up): at most this many sentences read for each,
 # and this many read for all of them together.
 MULTI_SAMPLE = 300
@@ -342,6 +349,11 @@ class _Builder:
         self.grammar_left_out = 0
         self._fold_cache = {}
         self._char_cache = {}
+        # the reader's affix rules and its joins (load_words): a form's headword through them, the pairs whose
+        # words a join changes, and the joined forms' spellings with the space
+        self.peeled, self._peel_cache, self._rh = {}, {}, {}
+        self.rejoin, self.apart, self.join_entry = {}, {}, {}
+        self.lk_conn = None
 
     # -- small tools ------------------------------------------------------
     def fold(self, w):
@@ -399,7 +411,12 @@ class _Builder:
                 if p == form:
                     return idx[j], idx[j + len(p) - 1] + 1 - idx[j]
                 cursor = j + len(p)
-        for f in sorted(forms or (form,), key=lambda x: (-len(x), x)):
+        want = set(forms or (form,))
+        # a word the sentence writes in two (Persian's می کنم, کتاب ها) is found as written: the joined form
+        # the pack holds stands for its spellings with the space
+        for x in list(want):
+            want |= self.apart.get(x, set())
+        for f in sorted(want, key=lambda x: (-len(x), x)):
             if not f:
                 continue
             start = 0
@@ -534,6 +551,11 @@ class _Builder:
                 if fh:
                     by_head.setdefault(fh, []).append(eid)
             at(0.3)
+            self.entries, self.by_head = entries, by_head
+            self.lk_conn = lk._conn(L.key)
+            # words the text writes apart from the word they belong to, joined first: a join makes the
+            # forms the matching below is asked about (میکنم from می کنم)
+            self.joins(df)
             cands = {}                   # corpus form -> [(entry id, note)]
             for f, eid in ((f, ids) for f, ids in by_head.items() if f in df):
                 cands.setdefault(f, []).extend((e, "") for e in eid)
@@ -545,8 +567,7 @@ class _Builder:
                 if f in df and eid in entries:
                     cands.setdefault(f, []).append((eid, note or ""))
             at(0.8)
-            self.entries, self.by_head = entries, by_head
-            head_df = lambda e: df.get(self.fold_head(entries[e][0]), 0)  # noqa: E731
+            head_df = self.head_df
             for f, opts in cands.items():
                 live = [(e, n) for e, n in opts if entries[e][1] not in _NOT_WORDS] or opts
                 words_ = [(e, n) for e, n in live if entries[e][1] != "name"]
@@ -557,15 +578,8 @@ class _Builder:
                     self.fold_head(entries[en[0]][0]) != f,
                     bool(_STALE_NOTE.search(en[1])),
                     -head_df(en[0]), en[0]))
-                head = entries[best[0]][0]
-                key = self.fold_head(head)
-                w = words.get(key)
-                if w is None:
-                    w = words[key] = _Word(key, head)
-                    ids = [e for e in by_head.get(key, ()) if entries[e][1] not in _NOT_WORDS
-                           and entries[e][1] != "name"] or [best[0]]
-                    w.entries = sorted(ids)
-                    w.pos = entries[w.entries[0]][1]
+                w = self._word_for(best[0], words)
+                key = w.key
                 w.forms.add(f)
                 form_key[f] = key
                 # a form another headword also has (chiese: churches, and "asked" of
@@ -573,6 +587,8 @@ class _Builder:
                 other = sorted({e for e, _n in words_ if self.fold_head(entries[e][0]) != key})
                 if other:
                     self.form_other[f] = tuple(other[:8])
+            self.peel_rest(df, words, form_key, names)
+            at(0.9)
         else:
             self.has["examples"] = self.has["topics"] = False
             for f in df:
@@ -618,6 +634,275 @@ class _Builder:
         self.flevel, self.frank = flevel, frank
         at(1.0)
 
+    # -- forms no headword or form row names ------------------------------
+    def head_df(self, e):
+        """How many sentences hold this entry's headword as written."""
+        return self.df.get(self.fold_head(self.entries[e][0]), 0)
+
+    def _word_for(self, e, words):
+        """The pack's word of this dictionary entry, made the first time."""
+        entries = self.entries
+        key = self.fold_head(entries[e][0])
+        w = words.get(key)
+        if w is None:
+            w = words[key] = _Word(key, entries[e][0])
+            ids = [x for x in self.by_head.get(key, ()) if entries[x][1] not in _NOT_WORDS
+                   and entries[x][1] != "name"] or [e]
+            w.entries = sorted(ids)
+            w.pos = entries[w.entries[0]][1]
+        return w
+
+    def _route_hits(self, form, rule):
+        """The reader's own answer for one route (lookup._route_hits, the
+        rule's part-of-speech guard applied), as (entry, headword, pos): a
+        stem is reached from many forms, so each is asked once."""
+        k = (form, id(rule) if rule else 0)
+        got = self._rh.get(k)
+        if got is None:
+            got = tuple((h["entry"], h["headword"], h.get("pos") or "")
+                        for h in self.lookup._route_hits(self.lk_conn, form, rule))
+            if len(self._rh) < 200000:
+                self._rh[k] = got
+        return got
+
+    def _best(self, opts):
+        """Of (entry, headword, pos, the form that found it), the one a form
+        belongs to: never a name, a letter or an affix's page; the entry the
+        form IS before one it is only a form of; then the headword the corpus
+        holds most.  None where nothing is left.
+
+        Among answers of one depth: the entry the stem IS before one it is a
+        form of (اوست is او + ست, not اوس, a form of استاد), then the longer
+        stem, the one that leaves less to the affix (کجاست is کجا + ست, not
+        کج + است; دارای دارا + ی, not دار + ای), then the commoner headword."""
+        live = [o for o in opts if o[0] in self.entries and o[2] not in _NOT_WORDS
+                and o[2] != "name"]
+        if not live:
+            return None
+        return min(live, key=lambda o: (self.fold_head(o[1]) != o[3], -len(o[3]),
+                                        -self.head_df(o[0]), o[0]))[0]
+
+    def peel(self, f):
+        """The entry a corpus form belongs to through the language's affix
+        rules, as the reader's lookup reaches it (lib/lookup.py _routes and
+        _route_hits, lib/lang/<code>.lookup.json `affixes` with their `pos`,
+        `after` and `min_stem_length` guards); None where they reach nothing.
+
+        THE SHALLOWEST DEPTH THAT FINDS ANYTHING, AND EVERY ANSWER OF IT.  The
+        reader takes the first route that finds something, in the order the
+        rules are written, and shows the four entries of that route; a pack has
+        to give a form ONE word, and the first route was often not it: کجاست
+        took the copula است off before ست (a crooked کج, not کجا "where"),
+        برایم the past ending -im with the infinitive put back (بران, a form of
+        راندن, not برای + م), اوست the clitic -t (اوس, a spoken استاد, not
+        او + ست).  So every route of that depth is asked, and `_best` chooses:
+        the entry the stem IS before one it is a form of, then the commoner
+        headword.  A deeper route is never weighed against a shallower one."""
+        got = self._peel_cache.get(f, False)
+        if got is not False:
+            return got
+        depths = []
+        routes = self.lookup._routes(f, self.L, depths)
+        opts, at = [], None
+        for rt, d in zip(routes, depths):
+            if at is not None and d > at:
+                break
+            mine = [(e, head, pos, rt.form) for e, head, pos in self._route_hits(rt.form, rt.rule)]
+            if self._best(mine) is not None:
+                opts += mine
+                at = d
+        got = self._best(opts) if opts else None
+        self._peel_cache[f] = got
+        return got
+
+    def form_is_name(self, f):
+        """Is this form a name, by the tests a word is put to (is_name for a
+        cased script, gloss_name for one without capitals), on its own
+        sentences?  Asked before a form is peeled: ماری is Mary, and with its
+        final -i taken off it would be مار, a snake -- and Mary's hundred
+        sentences would then make the snake a name too."""
+        if self.df.get(f, 0) < PEEL_NAME_MIN:
+            return False
+        rows = self.c.execute(
+            "SELECT p.src, p.dst FROM tok t JOIN pair p ON p.id = t.pair_id WHERE t.word = ? LIMIT %d"
+            % SAMPLE, (f,)).fetchall()
+        w = _Word(f, f)
+        w.forms, w.count = {f}, self.df[f]
+        sents = [{"src": a, "dst": b} for a, b in rows]
+        return self.is_name(w, sents) or self.gloss_name(w, sents)
+
+    def peel_rest(self, df, words, form_key, names):
+        """A1: every corpus form the dictionary names under no headword and in
+        no form row is given the headword the reader's affix rules reach
+        (`peel`), unless it is a name (`form_is_name`), an affix the text
+        writes on its own (ها, ترین: the language's own prefixes and
+        suffixes and join words), or a word written apart from its verb
+        (نمی, می), which `joins` reads with its neighbour where it can.
+        The words joined there go to the entry the join found."""
+        L, lk = self.L, self.lookup
+        for f, e in self.join_entry.items():
+            if f not in form_key and f in df:
+                w = self._word_for(e, words)
+                w.forms.add(f)
+                form_key[f] = w.key
+                self.peeled[f] = "joined"
+        R = lk.rules(L)
+        affix = set()
+        for r in R.get("affixes") or ():
+            for x in (r.get("prefix"), r.get("suffix")):
+                if x:
+                    affix.add(self.fold(x))
+        affix |= self._join_words()
+        exact = set(words)
+        for f in sorted(df):
+            if f in form_key or f in names or f in affix:
+                continue
+            e = self.peel(f)
+            if e is None:
+                continue
+            k = self.fold_head(self.entries[e][0])
+            if k not in exact and L.spaced and len(k) < PEEL_NEW_MIN:
+                continue
+            if self.form_is_name(f):
+                continue
+            w = self._word_for(e, words)
+            w.forms.add(f)
+            form_key[f] = w.key
+            self.peeled[f] = "affix"
+        # the joined forms' spellings with the space, for finding them in their sentences (locate) and
+        # for the answer typed either way (wordgen: a form of the word)
+        for f, spaced in self.apart.items():
+            k = form_key.get(f)
+            if k is not None:
+                words[k].forms |= spaced
+
+    # -- words written apart -----------------------------------------------
+    def _join_words(self):
+        """(the words joined to the NEXT one, those joined to the one BEFORE),
+        folded, as one set: what is never a word to peel on its own."""
+        nxt, suf = self._join_rules()
+        return set(nxt[0] if nxt else ()) | suf
+
+    def _join_rules(self):
+        """The language's `join_next` (lookup._join_rule: Persian's می and
+        نمی before a verb, with the part of speech the two must make) and the
+        endings its spoken pass reads with the word before them
+        (`spoken.join.suffix_words`: ها, های, هایم ... and the copula's
+        ام, ای, اند written apart: کتاب ها is کتابها, as the reader shows it)."""
+        L, lk = self.L, self.lookup
+        if not L.spaced:
+            return None, frozenset()
+        R = lk.rules(L)
+        suf = ((R.get("spoken") or {}).get("join") or {}).get("suffix_words") or ()
+        return lk._join_rule(L), frozenset(x for x in (lk._fold(w, L) for w in suf) if x)
+
+    def joins(self, df):
+        """A2: words the text writes apart from the word they belong to, read
+        as the reader reads them, kept per pair (`rejoin`) for the scan and
+        everything else that reads a pair's words off `tok`.
+
+        THE CORPUS IS NOT CHANGED.  `tok` holds each sentence's folded words
+        once each, in the order they first appear (lib/corpus.py words_of),
+        so which word stood next to which is gone there; a corpus format that
+        kept it would have every installed corpus downloaded and built
+        again.  Only the pairs holding a join word are read again, by their
+        `src`: in the owner's Persian corpus 1,067 of 8,464.
+
+        می AND نمی BEFORE THE NEXT WORD (`join_next`) are joined only where
+        lookup._joined finds the two together to be what the rule asks (a
+        verb): می ناب stays wine and pure.  THE PLURAL AND THE COPULA AFTER
+        THE WORD BEFORE (`spoken.join.suffix_words`) are joined only where
+        the joined word reaches an entry (`peel`, which asks the spellings
+        first), and never onto a name.  Nothing but a space between them (
+        `می،` is the wine and a comma), as in the reader.
+
+        A pair's joined forms are added to its words, and a word all of whose
+        places in the sentence went into a join is taken out of them; `df`
+        follows, so a joined form is counted, ranked and grouped as any other.
+        `apart` keeps the spelling with the space (`می کنم`) of each joined
+        form (`میکنم`) for finding it where it stands."""
+        L, lk = self.L, self.lookup
+        nxt, suf = self._join_rules()
+        if not ((nxt and nxt[0]) or suf):
+            return
+        ask = sorted(x for x in (set(nxt[0] if nxt else ()) | suf) if x in df)
+        if not ask:
+            return
+        pids = sorted({p for (p,) in self.c.execute(
+            "SELECT DISTINCT pair_id FROM tok WHERE word IN (%s)" % ",".join("?" * len(ask)), ask)})
+        firsts = set(nxt[0]) if nxt else set()
+        said = {}
+
+        def at(toks, fs, i):
+            a, b = toks[i], toks[i + 1]
+            if fs[i] in firsts:
+                k = (a, b)
+                if k not in said:
+                    r = lk._joined(self.lk_conn, a, b, L, nxt)
+                    jf = self.fold(lk._bare(a, L) + "‌" + lk._bare(b, L))
+                    e = self._best([(h["entry"], h["headword"], h.get("pos") or "", jf)
+                                    for h in (r or {}).get("hits") or ()]) if jf else None
+                    said[k] = (jf, e) if e is not None else None
+                got = said[k]
+                if got:
+                    self.join_entry.setdefault(got[0], got[1])
+                    return got[0]
+                return None
+            if fs[i + 1] in suf and fs[i] and fs[i] not in suf and fs[i] not in firsts:
+                if not (lk._keeps(a[-1]) and lk._keeps(b[0])):
+                    return None
+                k = (fs[i], fs[i + 1])
+                if k not in said:
+                    jf = self.fold(lk._bare(a, L) + "‌" + lk._bare(b, L))
+                    ok = bool(jf) and not self.form_is_name(fs[i]) and self.peel(jf) is not None
+                    said[k] = jf if ok else None
+                return said[k]
+            return None
+
+        for n in range(0, len(pids), 900):
+            self.check()
+            chunk = pids[n:n + 900]
+            for pid, src in self.c.execute("SELECT id, src FROM pair WHERE id IN (%s)"
+                                           % ",".join("?" * len(chunk)), chunk):
+                toks = L.split_words(src)
+                fs = [self.fold(lk._bare(t, L)) for t in toks]
+                used, add = set(), []
+                i = 0
+                while i + 1 < len(toks):
+                    jf = at(toks, fs, i) if fs[i] and fs[i + 1] else None
+                    if jf:
+                        add.append(jf)
+                        used |= {i, i + 1}
+                        self.apart.setdefault(jf, set()).add(fs[i] + " " + fs[i + 1])
+                        i += 2
+                    else:
+                        i += 1
+                if not add:
+                    continue
+                rest = {fs[k] for k in range(len(fs)) if k not in used and fs[k]}
+                orig = set(x for x in fs if x)
+                add = tuple(dict.fromkeys(x for x in add if x not in orig))
+                drop = frozenset(fs[k] for k in used if fs[k] not in rest)
+                if not add and not drop:
+                    continue
+                self.rejoin[pid] = (add, drop)
+                for x in drop:
+                    if x in df:
+                        df[x] -= 1
+                        if df[x] <= 0:
+                            del df[x]
+                for x in add:
+                    df[x] = df.get(x, 0) + 1
+        self.has["joined"] = len(self.rejoin)
+
+    def joined(self, pid, words):
+        """A pair's words as `tok` holds them, with its joins (`rejoin`) made."""
+        r = self.rejoin.get(pid) if self.rejoin else None
+        if not r:
+            return words
+        add, drop = r
+        return [f for f in words if f not in drop] + [f for f in add if f not in words]
+
     def score(self, others_ranks, nwords):
         """Lower is better: other words commoner, a middling length."""
         if others_ranks:
@@ -641,6 +926,7 @@ class _Builder:
         words are read off `tok` in row order, which is pair order, so no
         sentence is read and nothing per pair is kept but the best few."""
         flevel, frank, fkey, words = self.flevel, self.frank, self.form_key, self.words
+        joined = self.joined
         total = self.c.execute("SELECT MAX(rowid) FROM tok").fetchone()[0] or 1
         cur_pid, first, bag = None, 0, []
 
@@ -648,6 +934,7 @@ class _Builder:
             n = len(bag)
             if n < SENT_SHORT_WORDS or n > SENT_MAX_WORDS:
                 return
+            bag = joined(pid, bag)
             top = max(flevel.get(f, LEVELS) for f in bag)
             if top <= 0:
                 return
@@ -1007,8 +1294,8 @@ class _Builder:
             for pid, dst in self.c.execute("SELECT id, dst FROM pair WHERE id IN (%s)" % (
                     ",".join("?" * len(chunk))), chunk):
                 first, cnt = chosen[pid]
-                src = [fk.get(f, f) for (f,) in self.c.execute(
-                    "SELECT word FROM tok WHERE rowid >= ? AND rowid < ?", (first, first + cnt))]
+                src = [fk.get(f, f) for f in self.joined(pid, [f for (f,) in self.c.execute(
+                    "SELECT word FROM tok WHERE rowid >= ? AND rowid < ?", (first, first + cnt))])]
                 model.add(src, [key for _s, key in self.gx.tokens(dst)])
         n_pairs = len(model.pairs)
         chosen = ids = None
@@ -1051,8 +1338,8 @@ class _Builder:
             # a pair the model was not trained on is aligned all the same: its word
             # pairs are the model's from the other sentences that hold them
             fk = self.form_key
-            got = ([fk.get(f, f) for (f,) in self.c.execute(
-                "SELECT word FROM tok WHERE rowid >= ? AND rowid < ?", (s["first"], s["first"] + s["n"]))],
+            got = ([fk.get(f, f) for f in self.joined(s["pid"], [f for (f,) in self.c.execute(
+                "SELECT word FROM tok WHERE rowid >= ? AND rowid < ?", (s["first"], s["first"] + s["n"]))])],
                 self.gx.tokens(s["dst"]))
         if not got or not got[1]:
             return None
@@ -1478,9 +1765,9 @@ class _Builder:
         if "words" in s:
             ws = s["words"]
         elif s.get("first", -1) >= 0:
-            ws = [r[0] for r in self.c.execute(
+            ws = self.joined(s["pid"], [r[0] for r in self.c.execute(
                 "SELECT word FROM tok WHERE rowid >= ? AND rowid < ? AND pair_id = ?",
-                (s["first"], s["first"] + s["n"], s["pid"]))]
+                (s["first"], s["first"] + s["n"], s["pid"]))])
         else:
             ws = [x for x in (self.fold(t) for t in s["src"].split()) if x]
         out, seen = [], set()
@@ -1713,9 +2000,9 @@ class _Builder:
         (the answer): s["at"], s["len"], s["form"].  False where it cannot be
         found, and the sentence is not used."""
         if "words" not in s and s.get("first", -1) >= 0:
-            s["words"] = [r[0] for r in self.c.execute(
+            s["words"] = self.joined(s["pid"], [r[0] for r in self.c.execute(
                 "SELECT word FROM tok WHERE rowid >= ? AND rowid < ? AND pair_id = ?",
-                (s["first"], s["first"] + s["n"], s["pid"]))]
+                (s["first"], s["first"] + s["n"], s["pid"]))])
         got = self.locate(s["src"], s["form_f"], s.get("words"))
         if got is None:
             got = self.locate(s["src"], None, None, w.forms)

@@ -689,7 +689,7 @@ def _took(path, why):
 Route = collections.namedtuple("Route", "form how kind rule base")
 
 
-def _routes(word, L):
+def _routes(word, L, depths=None):
     """Every (form, how it was reached, what kind of route) to try for one
     word of the text, SHALLOWEST FIRST.
 
@@ -723,11 +723,19 @@ def _routes(word, L):
     ("surface" or "affix"), the last `rule` taken off (None for a spelling),
     and `base`, the spelling it started from ("as written", or the folding
     that made it).
+
+    `depths`, a list where one is given, is filled beside the routes with how
+    many affixes each took off (0 for a spelling).  The practice pack
+    (lib/wordpack.py `_Builder.peel`) weighs every answer of the shallowest
+    depth that finds anything against the others, and the note cannot tell
+    it the depth: a whole nominal ending is one rule whose note names three.
     """
     fold = rules(L).get("fold") or ""
     base = _folded_variants(word, L, fold)
     affixes = rules(L).get("affixes") or []
     out = [Route(f, w, k, None, w) for f, w, k in base]
+    if depths is not None:
+        depths[:] = [0] * len(out)
     seen = {f for f, _w, _k in base}
     # each frontier entry carries how it got here: the folding that produced
     # its spelling, and the affixes taken off since, in order
@@ -764,6 +772,8 @@ def _routes(word, L):
                 # it is the difference between a cut somebody can defend and
                 # a coincidence.
                 out.append(Route(stem, _took(took, why), "affix", rule, why))
+                if depths is not None:
+                    depths.append(len(took))
                 if len(out) >= MAX_ROUTES:
                     break
             if len(out) >= MAX_ROUTES:

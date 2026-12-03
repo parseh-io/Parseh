@@ -1043,6 +1043,13 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
         if form in (1, 2, 5) and cfg.get("reading", "cards") != "off" and L.script != "latin":
             said = sentence_reading(code, src, (s["at"], s["len"]) if form in (1, 2) else None)
         read_fields = [("reading", said["reading"]), ("transliteration", said["translit"])]
+        # THE WORD WRITTEN WITH OR WITHOUT ITS SPACE IS THE SAME ANSWER: a sentence writing می کنم (the verb
+        # prefix apart, as much of the Web does) accepts میکنم and می‌کنم, and one writing the word joined
+        # accepts it apart.  The pack holds both spellings of a joined word as its forms (lib/wordpack.py
+        # joins), and only those count, never any two words run together.
+        same = sorted({fold(f, code) for f in (_forms(pack, word["key"]) if pack is not None else ())
+                       if " " in f or " " in answer} - {fold(answer, code)})
+        same = [f for f in same if f.replace(" ", "") == fold(answer, code).replace(" ", "")]
         if form in (1, 2):
             text = "[%s[[w]]%s]{tl}" % (_part(before).lstrip(), _part(after).rstrip())
             what = "Complete the sentence."
@@ -1056,14 +1063,15 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
                                                      for v, k in bank]
             else:
                 fields += [("answer-mode", "typed"), ("hint", "first-letter" if hinted else "")]
-                rows = ["- [w] %s" % _tl(answer)]
+                # several rows for one slot are the answers the typed blank accepts
+                rows = ["- [w] %s" % _tl(x) for x in [answer] + same]
                 ex["hint"]["first"] = fold(answer, code)[:1] if hinted else ""
             fields.append(("text", text))
             fields += read_fields
             ex["markdown"] = _block("fill-blanks", fields, rows)
             ex["answer"] = answer
-            ex["accept"] = [fold(answer, code)]
-            ex["near"] = sorted({fold(f, code) for f in _forms(pack, word["key"])} - {fold(answer, code)}
+            ex["accept"] = [fold(answer, code)] + same
+            ex["near"] = sorted({fold(f, code) for f in _forms(pack, word["key"])} - set(ex["accept"])
                                 | {fold(n, code) for n in near_words}) if form == 2 else []
             ex["hint"]["gloss_hit"] = s["hit"] if hit else ""
             ex["hint"]["picture"] = show_pic

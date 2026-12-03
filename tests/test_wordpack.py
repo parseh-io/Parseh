@@ -893,5 +893,134 @@ class OtherScripts(Tree):
             self.assertIsNone(c.execute("SELECT 1 FROM word WHERE key=?", (p,)).fetchone(), p)
 
 
+# THE READER'S AFFIX RULES AND JOINS IN THE GROUPING (wave 5, the owner's A1 and A2): forms the dictionary lists
+# under no headword reach one through lib/lang/<code>.lookup.json, as the reader's lookup reaches them; a name
+# is never peeled; Persian's می and نمی and its plural ها written apart are read with their neighbour.
+PEDAR = [("پدرم هر روز صبح به کار می‌رود.", "My father goes to work every morning."),
+         ("من پدرم را خیلی دوست دارم.", "I love my father very much."),
+         ("پدرم دیروز یک ماشین نو خرید.", "My father bought a new car yesterday."),
+         ("پدر او معلم یک مدرسه بزرگ است.", "His father is a teacher at a big school.")]
+NAKARD = [("او دیروز کارش را تمام نکرد.", "He did not finish his work yesterday."),
+          ("علی تکالیفش را هرگز درست نکرد.", "Ali never did his homework right."),
+          ("مادرم آن روز هیچ کاری نکرد.", "My mother did nothing that day.")]
+MARY = [("ماری امروز به مدرسه رفت.", "Mary went to school today."),
+        ("من دیروز ماری را در بازار دیدم.", "I saw Mary in the market yesterday."),
+        ("فکر می‌کنم ماری خیلی خسته است.", "I think Mary is very tired."),
+        ("تام و ماری با هم کار می‌کنند.", "Tom and Mary work together."),
+        ("کتاب ماری روی میز است.", "Mary's book is on the table.")]
+SNAKE = [("یک مار بزرگ در باغ بود.", "There was a big snake in the garden."),
+         ("مار زیر سنگ پنهان شد.", "The snake hid under the stone."),
+         ("من از مار خیلی می‌ترسم.", "I am very afraid of snakes.")]
+APART = [("من هر روز در خانه کار می کنم.", "I work at home every day."),
+         ("من این کار را با دقت می کنم.", "I do this work carefully."),
+         ("من همیشه به حرف تو گوش می کنم.", "I always listen to what you say."),
+         ("شاعر از می ناب و ساقی گفت.", "The poet spoke of pure wine and the cupbearer."),
+         ("کتاب ها روی میز بزرگ اتاق هستند.", "The books are on the big table of the room."),
+         ("من کتاب ها را دیروز به او دادم.", "I gave him the books yesterday."),
+         ("آن کتاب ها خیلی قدیمی و گران هستند.", "Those books are very old and expensive.")]
+FA_DICT = [(1, "پدر", "noun", "father", []),
+           (2, "کردن", "verb", "to do", ["کرد", "کنم"]),
+           (3, "کرد", "noun", "Kurd", []),
+           (4, "مار", "noun", "snake", []),
+           (5, "می", "noun", "wine", []),
+           (6, "ناب", "adj", "pure", []),
+           (7, "کتاب", "noun", "book", []),
+           (8, "کار", "noun", "work", [])]
+
+
+class Grouping(Tree):
+    def key_of(self, c, form):
+        r = c.execute("SELECT key FROM form WHERE form = ?", (form,)).fetchone()
+        return r[0] if r else None
+
+    def test_a_form_no_row_names_is_grouped_by_the_affix_rules(self):
+        # پدرم (my father) is in no form row: the clitic -am comes off as the reader takes it off, and the
+        # sentence is پدر's, the word marked where it stands
+        self.corpus("fa", "en", PEDAR + NAKARD + FA)
+        self.dictionary("fa", FA_DICT)
+        c = self.build("fa", "en")
+        self.assertEqual(self.key_of(c, "پدرم"), "پدر")
+        got = self.sents(c, "پدر")
+        self.assertIn("پدرم", {s["form"] for s in got})
+        for s in got:
+            self.assertEqual(s["src"][s["at"]:s["at"] + s["len"]], s["form"])
+
+    def test_a_verb_prefix_reaches_a_verb_and_nothing_else(self):
+        # نکرد with na- off is کرد, which is a Kurd as well as the past stem of کردن: na- makes a verb
+        # (fa.lookup.json `pos`), so the word is کردن
+        self.corpus("fa", "en", PEDAR + NAKARD + FA)
+        self.dictionary("fa", FA_DICT)
+        c = self.build("fa", "en")
+        self.assertEqual(self.key_of(c, "نکرد"), "کردن")
+        self.assertIn("نکرد", {s["form"] for s in self.sents(c, "کردن")})
+
+    def test_a_name_is_not_peeled(self):
+        # ماری is Mary; with the final -i off it would be مار, a snake, and Mary's sentences the snake's
+        self.corpus("fa", "en", MARY + SNAKE + FA)
+        self.dictionary("fa", FA_DICT)
+        c = self.build("fa", "en")
+        self.assertIsNone(self.key_of(c, "ماری"))
+        self.assertTrue(self.sents(c, "مار"))
+        self.assertFalse([s for s in self.sents(c, "مار") if "Mary" in s["dst"]])
+
+    def test_a_verb_prefix_written_apart_is_read_with_its_verb(self):
+        # می کنم is کردن where it stands, marked as written; می ناب stays wine and pure
+        self.corpus("fa", "en", APART + FA)
+        self.dictionary("fa", FA_DICT)
+        c = self.build("fa", "en")
+        self.assertEqual(self.key_of(c, "میکنم"), "کردن")
+        self.assertEqual(self.key_of(c, "می کنم"), "کردن")
+        got = [s for s in self.sents(c, "کردن") if s["form"] == "می کنم"]
+        self.assertTrue(got)
+        for s in got:
+            self.assertEqual(s["src"][s["at"]:s["at"] + s["len"]], "می کنم")
+            self.assertNotIn("می", json.loads(s["others"]))          # the prefix is no other word of it
+        self.assertEqual(self.key_of(c, "می"), "می")
+        self.assertIsNone(self.key_of(c, "میناب"))
+        # the typed answer is right written apart, joined, or with the joiner
+        import wordgen
+        learning = {"state": {"state": "learning", "step": 0, "due": None}, "history": []}
+        for i in range(200):
+            ex = wordgen.make(c, "کردن", learning, {"lang": "fa", "gloss": "en"}, set(), "s%d" % i)
+            if ex["form"] == 2 and ex["answer"] == "می کنم":
+                break
+        else:
+            self.fail("no typed cloze on می کنم")
+        for typed in ("می کنم", "میکنم", "می‌کنم"):
+            self.assertEqual(wordgen.judge("fa", ex["accept"], ex["near"], typed), "right", typed)
+        self.assertIn("- [w] [میکنم]{tl}", ex["markdown"])
+
+    def test_locate_finds_a_joined_form_where_it_is_written_apart(self):
+        b = wordpack._Builder("fa", "en", None, None, None)
+        b.apart = {"میکنم": {"می کنم"}}
+        src = "من کار می کنم."
+        at, n = b.locate(src, "میکنم")
+        self.assertEqual(src[at:at + n], "می کنم")
+        self.assertIsNone(b.locate(src, "میخورم"))
+
+    def test_a_plural_written_apart_is_read_with_its_word(self):
+        # کتاب ها is کتابها, as the reader's spoken pass reads it (spoken.join.suffix_words)
+        self.corpus("fa", "en", APART + FA)
+        self.dictionary("fa", FA_DICT)
+        c = self.build("fa", "en")
+        self.assertEqual(self.key_of(c, "کتابها"), "کتاب")
+        got = [s for s in self.sents(c, "کتاب") if s["form"] == "کتاب ها"]
+        self.assertTrue(got)
+        for s in got:
+            self.assertEqual(s["src"][s["at"]:s["at"] + s["len"]], "کتاب ها")
+
+    def test_italian_forms_reach_their_word_through_the_rules(self):
+        # comprata is in no form row; its feminine -a comes off and the participle's -o goes back (it.lookup.json)
+        rows = [("La casa è stata comprata da mio padre ieri.", "The house was bought by my father yesterday."),
+                ("Quella macchina rossa è stata comprata a Roma.", "That red car was bought in Rome."),
+                ("La torta è stata comprata stamattina in centro.", "The cake was bought this morning downtown.")]
+        self.corpus("it", "en", rows + CANE + FILLER_IT)
+        self.dictionary("it", ITALIAN_DICT + [(20, "comprare", "verb", "to buy", ["comprato", "compro"])])
+        c = self.build()
+        self.assertEqual(self.key_of(c, "comprata"), "comprare")
+        self.assertIn("comprata", {s["form"] for s in self.sents(c, "comprare")})
+
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -205,8 +205,8 @@ translations (`_Builder.gloss_name`): one gloss key, capitalised mid-sentence in
 translations, whose own count is within a third and three times the word's, and both meet in at least
 three sentences and `NAME_BOTH = 0.3` of the name's, unless a non-name dictionary sense holds that key);
 with a dictionary installed, a word must be
-known to it. Forms are grouped under their headword with the dictionary's form table; with none, each
-folded form is its own word. The rank comes from `df` unless `corpus/<key>.freq.txt` (one word a line,
+known to it. Forms are grouped under their headword with the dictionary's form table, then the reader's
+affix rules and joins (below); with none, each folded form is its own word. The rank comes from `df` unless `corpus/<key>.freq.txt` (one word a line,
 most common first) exists.
 
 As built (lane C, 3 December 2026), in more detail:
@@ -218,6 +218,36 @@ As built (lane C, 3 December 2026), in more detail:
   kanji's own, a syllable or an affix lose to any other; a form with only `name` entries is a name. A
   word's count is the sum of its forms' `df`; the rank orders words by it (or by the frequency list).
   A word gets a row when it has a sentence, a gloss or a pictogram; `nsent` is the sentences kept.
+- **Forms no row names: the reader's affix rules** (wave 5, the owner's A1; `_Builder.peel_rest`, `peel`,
+  `form_is_name`). A corpus form the dictionary names under no headword and in no form row is given the
+  headword the reader's own lookup reaches (`lookup._routes` and `lookup._route_hits` over
+  `lib/lang/<code>.lookup.json` `affixes`, every guard of a rule applied: `pos`, `after`,
+  `min_stem_length`, `begins`): Persian نمیتوانم, نکرد, خودش, بیشتری, پدرم; Italian l'acqua, dimmelo,
+  comprata. Every answer of the shallowest depth that finds anything is weighed (`lookup._routes` fills
+  `depths` for it), never one deeper: the entry the stem IS before one it is a form of, then the longer stem,
+  then the commoner headword (کجاست is کجا + ست, برایم برای + م, اوست او + ست). Not peeled: a name
+  (`form_is_name`: `is_name` or `gloss_name` put to the form's own sentences, for a form in
+  `PEEL_NAME_MIN = 3` sentences or more: ماری is Mary, not مار + ی), an affix or join word standing alone
+  (ها, ترین, نمی), and, in a language written with spaces, a word the corpus would hold only through peeled
+  forms whose headword is shorter than `PEEL_NEW_MIN = 4` (لغزش as لغز + ش). A peeled form is a form of
+  its word everywhere: the `form` table, highlighting (`locate`), form 2's `near`, the distractors' forms.
+  Persian's verb affixes now ask for a verb (`pos` on na-, be-, mi-, nemi- and the rebuilt infinitive in
+  `fa.lookup.json`): they read نکرد as کرد (a Kurd) and نزن as زن (a woman), in the reader too.
+- **Words written apart** (the owner's A2; `_Builder.joins`, `joined`, `apart`). Persian writes می / نمی
+  before its verb and ها (and the copula's ام, ای, اند) after its word with a plain space. `tok` keeps a
+  sentence's words once each in first-appearance order, so adjacency is gone there; the CORPUS IS NOT
+  CHANGED (a new format would have every installed corpus built again): the build reads again, by `src`,
+  only the pairs whose words hold a join word, and joins as the reader does: `join_next` through
+  `lookup._joined` (the two must make a verb: می ناب stays wine and pure), `spoken.join.suffix_words`
+  (the reader's spoken pass, `spoken._suffix_window`) where the joined word reaches an entry and the word
+  before is no name. Per pair (`rejoin`) the joined form is added to its words and a word all of whose
+  places went into a join is taken out; `df` follows, so the form is counted and ranked as any other. The
+  scan, `place`, `others_of` and the alignment read a pair's words through `joined`; the length rule still
+  counts `tok`'s words. The joined form's spelling with the space (`می کنم` for `میکنم`) is a form of the
+  word too: `locate` finds it where it stands, and form 2 accepts the answer written apart, joined or with
+  the joiner (`wordgen`: a form of the word that differs from the answer only by its spaces is one more
+  `- [w]` row and in `accept`). `meta.has.joined` counts the pairs. A pivoted sentence (`ptok`) is not
+  joined.
 - **Bands.** `meta.bands` is `[{level, words, usable, ready}]`: `usable` the words with `nsent >= 3`,
   `ready` = `usable >= BAND_MIN_WORDS`. A form the dictionary does not know still has a level (where its
   count would rank it), so it makes a sentence harder; a name has none.
