@@ -283,13 +283,15 @@ def credits():
     import getcorpus
     import getmt
     import getsyn
+    import getfreq
     import decomposition
     out = {"dict": (esc(getdict.SOURCE), licence_link(getdict.LICENCE)),
            "corpus": (esc(getcorpus.SOURCE), licence_link(getcorpus.LICENCE)),
            "model": (esc(getmt.MODEL_SOURCE), licence_link(getmt.MODEL_LICENCE)),
            "engine": ("bergamot-translator %s" % esc(getmt.ENGINE_VERSION),
                       licence_link(getmt.ENGINE_LICENCE)),
-           "synonyms": (esc(getsyn.SOURCE), licence_link(getsyn.LICENCE, "WordNet"))}
+           "synonyms": (esc(getsyn.SOURCE), licence_link(getsyn.LICENCE, "WordNet")),
+           "freq": (esc(getfreq.SOURCE), licence_link(getfreq.LICENCE))}
     for key, pack in decomposition.PACKS.items():
         out["components:" + key] = (esc(pack["attribution"]), licence_link(pack["licence"]))
     out.update(speech_credits())
@@ -359,6 +361,15 @@ def fetched():
         "pictograms in ARASAAC&rsquo;s own words, or the book or video one of your own chunks is from. An "
         "exercise kept into a deck keeps its source, and the deck&rsquo;s export carries that licence with it.",
         *who["words"]))
+    out.append(work(
+        "Words: frequency lists",
+        "One file per language, in <code>corpus/</code> (<code>it.freq.txt</code>): the words of a language in the "
+        "order film and television subtitles say them most, counted by Hermit Dave from the OpenSubtitles 2018 "
+        "corpus (OPUS) and fetched from <a href=\"https://github.com/hermitdave/FrequencyWords\" rel=\"noopener\" "
+        "target=\"_blank\">github.com/hermitdave/FrequencyWords</a> when you ask for one under Reading help, in "
+        "Settings, or on a pair&rsquo;s page of the Words door. Only the words are kept, in their order; the Words "
+        "door ranks a language&rsquo;s words by it rather than by Tatoeba&rsquo;s sentences. Never synced.",
+        *who["freq"]))
     out.append(work(
         "The optional linguistic analyzers",
         "In <code>analysis/</code>, when you ask for them under <a href=\"/settings/analysis/\">Linguistic "

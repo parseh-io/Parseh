@@ -31,6 +31,7 @@ Standard library only (wordpack, corpus, lookup and getarasaac are imported
 where they are used, so a device without a piece still answers).
 """
 import contextlib
+import json
 import os
 import secrets
 import shutil
@@ -122,6 +123,20 @@ def _behind(code, gloss, meta, pack_time):
             return "a dictionary was installed after the pack was built"
         if built != meta.get("dict_built", "") or (t and pack_time and t > pack_time + SLACK):
             return "the dictionary was fetched again after the pack was built"
+    # A FREQUENCY LIST RANKS THE WORDS (lib/getfreq.py, lane I): one installed, fetched again or removed after the
+    # pack moves every word's rank and level.  A CEFR list does not: it only names the bands (lib/wordlevels.py)
+    fpath = os.path.join(wordpack.CORPUS_DIR, "%s.freq.txt" % languages.get_or_default(code).key)
+    try:
+        had = bool((json.loads(meta.get("has") or "{}") or {}).get("frequency_list"))
+    except (ValueError, AttributeError):
+        had = False
+    t = _mtime(fpath)
+    if t is not None and not had:
+        return "a frequency list was installed after the pack was built"
+    if t is not None and pack_time and t > pack_time + SLACK:
+        return "the frequency list was fetched again after the pack was built"
+    if t is None and had:
+        return "the frequency list was removed after the pack was built"
     return ""
 
 

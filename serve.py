@@ -161,6 +161,7 @@ prompts = lazymod.module("prompts")     # noqa: E402  the prompts a person wrote
 promptkit = lazymod.module("promptkit") # noqa: E402  the choices a person makes for one prompt (lib/promptkit.py OPTIONS)
 promptspage = lazymod.module("promptspage") # noqa: E402  Settings -> Your prompts
 getarasaac = lazymod.module("getarasaac") # noqa: E402  the ARASAAC pictograms: their words and their pictures (§8.40, W9)
+getfreq = lazymod.module("getfreq")     # noqa: E402  a language's frequency list, the Words door's ranks (a0.8.0)
 latexbatch = lazymod.module("latexbatch") # noqa: E402  the LaTeX drawings of many documents, made in the background (a0.5.6)
 arasaacpage = lazymod.module("arasaacpage") # noqa: E402  Settings -> Pictograms (ARASAAC)
 arasaacsearch = lazymod.module("arasaacsearch") # noqa: E402  a word looked for among them, and a picture served (a0.5.3)
@@ -2271,8 +2272,9 @@ def update_daily():
 #   stopped              True when the person stopped it (not a failure)
 #   queue                the language whose "get everything" it is a step of
 #   waiting              True while it waits its turn in that queue
-READING_KINDS = ("dict", "components", "corpus", "model", "synonyms", "speech", "words")
+READING_KINDS = ("dict", "components", "corpus", "model", "synonyms", "speech", "words", "freq")
 WORDS_JOBS = {}                 # a word analyzer's own models (lib/getwords.py, TO-DO §5.10)
+FREQ_JOBS = {}                  # a language's frequency list (lib/getfreq.py, a0.8.0: the Words door's ranks)
 CANCELS = {}                    # (kind, key) -> the Event its Stop button sets
 SPEECH_START_LOCKS = {}         # validated catalogue parts; one start per part
 PLANS = {}                      # (kind, key) -> (when, plan): what it was said to cost
@@ -2289,7 +2291,8 @@ def reading_table(kind):
     if kind == "synonyms":
         return {"": SYN_JOB} if SYN_JOB else {}
     return {"dict": DICT_JOBS, "corpus": CORPUS_JOBS, "model": MT_JOBS,
-            "components": DECOMPOSITION_JOBS, "speech": STT_JOBS, "words": WORDS_JOBS}[kind]
+            "components": DECOMPOSITION_JOBS, "speech": STT_JOBS, "words": WORDS_JOBS,
+            "freq": FREQ_JOBS}[kind]
 
 
 def reading_job(kind, key):
@@ -2347,6 +2350,11 @@ def reading_check(kind, key):
     elif kind == "words":
         if key not in segmenter.MODELS:
             return "this language's word analyzer downloads nothing of its own", 400
+    elif kind == "freq":
+        if key not in languages.LANGS:
+            return "no such language", 404
+        if not getfreq.has_list(key):
+            return "there is no frequency list for %s" % languages.LANGS[key].name, 400
     elif key:
         return "there is one synonym table, not one per language", 400
     return "", 200
@@ -2378,7 +2386,8 @@ def reading_folder(kind):
     """Where a kind's files go, for the room left on that disk."""
     return {"dict": lookup.DICT_DIR, "corpus": corpus.CORPUS_DIR, "model": getmt.MT_DIR,
             "synonyms": getmt.MT_DIR, "components": str(decomposition.DATA_DIR),
-            "speech": getstt.STT_DIR, "words": segmenter.pkuseg_home()}[kind]
+            "speech": getstt.STT_DIR, "words": segmenter.pkuseg_home(),
+            "freq": corpus.CORPUS_DIR}[kind]
 
 
 disk_free = lambda *a, **k: lookuppage.disk_free(*a, **k)
@@ -2414,6 +2423,8 @@ def reading_named(kind, key):
         return getstt.part_name(key)
     if kind == "words":
         return "the %s word models" % languages.get_or_default(key).name
+    if kind == "freq":
+        return "the %s frequency list" % languages.get_or_default(key).name
     what = {"dict": "dictionary", "corpus": "translated sentences",
             "model": "translation model"}[kind]
     return "the %s %s" % (_lang_pair(key), what)
@@ -5586,6 +5597,16 @@ class Handler(SimpleHTTPRequestHandler):
                                    "models": lookuppage.models(),
                                    "engine": getmt.engine_ready(),
                                    "jobs": dict(MT_JOBS)})
+        if what == "freq":
+            # one language's frequency list and its job, for a pair's page of the Words door to poll while it is
+            # fetched (the whole status is every language's every download)
+            code = str(body.get("code") or "").strip()
+            if code not in languages.LANGS:
+                return self.send_json({"ok": False, "error": "no such language"}, 404)
+            job = reading_job("freq", code)
+            return self.send_json({"ok": True, "freq": getfreq.about(code),
+                                   "plan": reading_plan("freq", code) if getfreq.has_list(code) else None,
+                                   "job": dict(job) if job else None})
         if what == "corpora":
             return self.send_json({"ok": True,
                                    "corpora": lookuppage.corpora(),
@@ -5622,12 +5643,13 @@ class Handler(SimpleHTTPRequestHandler):
                                 ("model", "getmodel", "dropmodel"),
                                 ("components", "getdecomposition", "dropdecomposition"),
                                 ("synonyms", "getsyn", "dropsyn"),
-                                ("speech", "getspeech", "dropspeech")):
+                                ("speech", "getspeech", "dropspeech"),
+                                ("freq", "getfreq", "dropfreq")):
             if what in (get, drop):
                 if kind == "speech":
                     part = body.get("key")
                     return kind, part if isinstance(part, str) else ""
-                if kind == "dict":
+                if kind in ("dict", "freq"):
                     return kind, code
                 if kind == "components":
                     source = body.get("source")
@@ -5695,6 +5717,8 @@ class Handler(SimpleHTTPRequestHandler):
                     os.rmdir(d)
             elif kind == "components":
                 decomposition.path_for(key).unlink(missing_ok=True)
+            elif kind == "freq":
+                getfreq.remove(key)
             elif kind == "speech":
                 if key == "runtime" and any(j.get("running") for j in STT_JOBS.values()):
                     # a model being fetched may be installing the program
