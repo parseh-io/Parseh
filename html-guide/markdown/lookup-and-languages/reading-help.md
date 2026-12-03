@@ -77,7 +77,7 @@ that are known — with **Open** to see the whole card.
 model runs in (it comes with the first model), the English synonyms, and
 CJKVI-IDS, the component pack both Japanese and Chinese fall back on.
 
-Each language can have up to five things, and each is installed on its own:
+Each language can have up to six things, and each is installed on its own:
 
 | Row | What it gives you | What it costs, and where it is kept |
 |---|---|---|
@@ -86,6 +86,7 @@ Each language can have up to five things, and each is installed on its own:
 | **Sentences people translated**, one per pair of languages | a real sentence and a person's translation of it, chosen because it shares the chunk's rare words | from a few megabytes (Persian–English) to 180 MB (Italian–English); `corpus/<code>-<gloss>.db` |
 | **Translation model**, one per pair, always to or from English | the whole sentence read by a machine, inside the reader, with the chunk's share of it marked | 20 to 55 MB a pair, plus a 5 MB engine once; `mt/<code>-<gloss>/` and `mt/engine/` |
 | **English synonyms**, one file for every language | a table that helps the model's mark find its words | about a megabyte, from a 16 MB download; `mt/synonyms.en.json` |
+| **Frequency list**, one per language | how often each word is said in film and television subtitles: the Words door ranks the language's words by it rather than by Tatoeba's sentences ([Levels and topics](../words/levels-and-topics.md)) | under a megabyte; `corpus/<code>.freq.txt` |
 | **Word models**, Chinese only | what cuts Chinese into words and names each word's part of speech, in the chunk editor and the word strip; the installer fetches them, and this row fetches them where they are missing | about 76 MB; pkuseg's own folder, `~/.pkuseg` |
 
 The dictionary is the one to get first: it is what the panel is built
@@ -186,7 +187,8 @@ said in the row, in words.
 
 - **Only the download goes out.** It comes from these places, and from
   nowhere else: kaikki.org for Wiktionary, Tatoeba's export site
-  (`downloads.tatoeba.org`), GitHub for the three component sources,
+  (`downloads.tatoeba.org`), GitHub for the three component sources and the
+  frequency lists,
   Mozilla's model service (the one Firefox gets its own models from), the
   jsDelivr CDN for the engine's pinned npm release, and Princeton
   (`wordnetcode.princeton.edu`) for WordNet. **Nothing about what you read
@@ -196,7 +198,8 @@ said in the row, in words.
   you press **Get it** on a row whose size nobody measured.
 - **What runs is pinned.** The engine is code that runs inside the reader,
   so its files are checked against the digests this version of Parseh
-  carries, and refused if they differ; so are the component packs.
+  carries, and refused if they differ; so are the component packs and the
+  frequency lists.
 - **None of it is in Parseh.** The files are other people's work under
   other people's licences, and tens or hundreds of megabytes each, so the
   toolbox ships none of them: `dict/`, `corpus/`, `mt/` and `components/`
@@ -217,6 +220,7 @@ said in the row, in words.
 | Translated sentences | [Tatoeba](https://tatoeba.org)'s contributors | CC BY 2.0 FR |
 | Translation models | Mozilla Firefox Translations models | CC BY-SA 4.0 |
 | Translation engine | [bergamot-translator](https://github.com/browsermt/bergamot-translator) 0.4.9 | MPL 2.0 |
+| Frequency lists | Hermit Dave's [FrequencyWords](https://github.com/hermitdave/FrequencyWords), counted from OpenSubtitles 2018 ([OPUS](https://opus.nlpl.eu/)) | CC BY-SA 4.0 |
 | Synonyms | [WordNet 3.1](https://wordnet.princeton.edu/) (Princeton University) | the WordNet 3.0 licence: free redistribution and modification, its notice kept |
 
 A component pack keeps its own licence, attribution, upstream revision,
