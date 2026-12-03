@@ -906,8 +906,8 @@ class GetsynTests(DownloaderCase):
         self.assertEqual(w.calls[-1][0], w.calls[-1][1])
         table = json.loads(Path(self.getsyn.OUT).read_text())["synonyms"]
         self.assertEqual(table["begin"], ["start"])
-        self.assertEqual(sorted(os.listdir(self.dir)), ["synonyms.en.json"],
-                         "the archive goes once the table is written")
+        self.assertEqual(sorted(os.listdir(self.dir)), ["lexnames.en.json", "synonyms.en.json"],
+                         "the archive goes once the tables are written")
 
     def test_stop_in_the_build(self):
         w = Watch(stop_in="build")

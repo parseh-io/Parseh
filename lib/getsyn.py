@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Fetch the synonym table the meaning-based aligner uses: `mt/synonyms.en.json`.
+"""Fetch the synonym table the meaning-based aligner uses: `mt/synonyms.en.json`
+(and, from the same download, WordNet's coarse classes: `mt/lexnames.en.json`).
 
     python3 lib/getsyn.py              get it (or say it is already there)
     python3 lib/getsyn.py --rebuild    fetch WordNet again and build fresh
@@ -36,6 +37,17 @@ be the first sense of BOTH words drops that whole cluster and keeps
 `begin`<->`start`, `help`<->`aid`, `small`<->`little`: 101,880 candidate pairs
 falls to 64,206 once each side has to agree, and the biggest group shrinks
 from 74 words to 26.
+
+WORDNET'S CLASSES, FOR THE WORDS DOOR (a0.8.0).  Every synset is filed by
+WordNet's lexicographers in one of some forty-five classes (`noun.food`,
+`verb.motion`, `adj.all`) -- its lex_filenum, named by the archive's
+`lexnames` file.  `mt/lexnames.en.json` keeps, for each lemma (lower case,
+spaces for WordNet's underscores, multiword ones included), the class of its
+FIRST sense in each part of speech, for the reason the synonyms use only the
+first: `dog` is noun.animal, and verb.motion (to chase), and not the
+noun.person of "you lucky dog".  The Words door offers the classes as topics, in English directly and
+for another language through a word's first English gloss.  Built from the
+same archive in the same get(): a table without the other is fetched again.
 
 NOTHING IS COMMITTED.  It is built into `mt/`, which is gitignored for the
 reason `dict/` is: somebody else's work, downloaded once.  A machine with
@@ -78,6 +90,30 @@ UA = project.agent(version.VERSION)
 # server gave them on 2026-09-25 -- the file has not changed since February
 # 2012) and the table built from it on 2026-09-24.  Read by plan().
 MEASURED = (16_358_468, 1_004_000)
+# mt/lexnames.en.json as built from that archive on 2026-12-03: 147 478
+# lemmas, 4 599 290 bytes
+LEX_MEASURED = 4_600_000
+
+# WordNet's lexicographer files, by number: the archive's own `dict/lexnames`
+# is read first; this is that file's list (unchanged since WordNet 2.0), for
+# an archive that should lack it.
+LEXNAMES = (
+    "adj.all", "adj.pert", "adv.all", "noun.Tops", "noun.act", "noun.animal",
+    "noun.artifact", "noun.attribute", "noun.body", "noun.cognition",
+    "noun.communication", "noun.event", "noun.feeling", "noun.food", "noun.group",
+    "noun.location", "noun.motive", "noun.object", "noun.person",
+    "noun.phenomenon", "noun.plant", "noun.possession", "noun.process",
+    "noun.quantity", "noun.relation", "noun.shape", "noun.state",
+    "noun.substance", "noun.time", "verb.body", "verb.change", "verb.cognition",
+    "verb.communication", "verb.competition", "verb.consumption", "verb.contact",
+    "verb.creation", "verb.emotion", "verb.motion", "verb.perception",
+    "verb.possession", "verb.social", "verb.stative", "verb.weather", "adj.ppl")
+
+
+def lex_out():
+    """mt/lexnames.en.json, beside the synonym table (asked each time: a test
+    points OUT elsewhere)."""
+    return os.path.join(os.path.dirname(OUT), "lexnames.en.json")
 
 # Which of WordNet's four part-of-speech files to read, and the index file
 # that gives each of their words its senses in frequency order.
@@ -301,8 +337,110 @@ def build_from(archive_bytes, say=print, progress=None, cancel=None):
     return {k: sorted(v) for k, v in sorted(adjacency.items())}
 
 
+def _lex_table(tf, members):
+    """{lex_filenum: class name} from the archive's `dict/lexnames` (lines of
+    `NN<tab>noun.food<tab>1`), or LEXNAMES where it has none."""
+    m = members.get("dict/lexnames")
+    if m is None:
+        return dict(enumerate(LEXNAMES))
+    out = {}
+    for line in tf.extractfile(m).read().decode("latin-1").splitlines():
+        toks = line.split()
+        if len(toks) >= 2 and toks[0].isdigit():
+            out[int(toks[0])] = toks[1]
+    return out or dict(enumerate(LEXNAMES))
+
+
+def _first_offsets(text):
+    """lemma -> the offset of its first-listed synset, every lemma of one
+    WordNet index file (a multiword one too: `ice cream` is noun.food), lower
+    case with spaces."""
+    out = {}
+    for line in text.splitlines():
+        if line.startswith((" ", "\t")) or not line.strip():
+            continue
+        toks = line.split()
+        try:
+            syn_cnt, p_cnt = int(toks[2]), int(toks[3])
+        except (IndexError, ValueError):
+            continue
+        offsets = toks[4 + p_cnt + 2:4 + p_cnt + 2 + syn_cnt]
+        if offsets:
+            out.setdefault(toks[0].replace("_", " ").lower(), offsets[0])
+    return out
+
+
+def _lex_files(text):
+    """offset -> lex_filenum, one WordNet data file (the second field of a
+    data line, two decimal digits)."""
+    out = {}
+    for line in text.splitlines():
+        if not _LEMMA_LINE.match(line):
+            continue
+        toks = line.split(" ", 2)
+        if len(toks) >= 2 and toks[1].isdigit():
+            out[toks[0]] = int(toks[1])
+    return out
+
+
+def classes_from(archive_bytes, cancel=None):
+    """{lemma: [class, ...]}: the class of each lemma's first sense in each
+    part of speech, nouns first, each class once."""
+    with tarfile.open(fileobj=io.BytesIO(archive_bytes), mode="r:gz") as tf:
+        members = {m.name: m for m in tf.getmembers()}
+        names = _lex_table(tf, members)
+        out = {}
+        for pos, (data_name, index_name) in POS.items():
+            download.check(cancel)
+            data_m, index_m = members.get(data_name), members.get(index_name)
+            if data_m is None or index_m is None:
+                raise SystemExit("getsyn: %s is missing %s or %s -- the "
+                                 "archive's layout changed" % (WORDNET_URL, data_name, index_name))
+            lex = _lex_files(tf.extractfile(data_m).read().decode("latin-1"))
+            first = _first_offsets(tf.extractfile(index_m).read().decode("latin-1"))
+            for lemma, offset in first.items():
+                name = names.get(lex.get(offset))
+                if name and name not in out.setdefault(lemma, []):
+                    out[lemma].append(name)
+    return {k: v for k, v in sorted(out.items()) if v}
+
+
+_LEX = {}
+
+
+def lexnames():
+    """{lemma: [class, ...]} of mt/lexnames.en.json, or {} where it is not
+    built (an install whose synonym table is older than a0.8.0: getting the
+    synonyms again builds it).  Read once per change of the file."""
+    path = lex_out()
+    try:
+        st = os.stat(path)
+    except OSError:
+        return {}
+    key = (path, st.st_mtime_ns, st.st_size)
+    if _LEX.get("key") != key:
+        try:
+            with io.open(path, encoding="utf-8") as f:
+                classes = json.load(f).get("classes")
+        except (OSError, ValueError, AttributeError):
+            classes = None
+        _LEX.update(key=key, classes=classes if isinstance(classes, dict) else {})
+    return _LEX["classes"]
+
+
 def installed():
     return os.path.isfile(OUT)
+
+
+def lexnames_installed():
+    return os.path.isfile(lex_out())
+
+
+def _write(path, doc):
+    part = path + ".part"
+    with io.open(part, "w", encoding="utf-8") as f:
+        f.write(json.dumps(doc, separators=(",", ":"), ensure_ascii=False))
+    os.replace(part, path)                    # atomic: a reader mid-fetch never sees a half file
 
 
 def get(say=print, force=False, progress=None, cancel=None):
@@ -313,24 +451,25 @@ def get(say=print, force=False, progress=None, cancel=None):
     `progress(done, total, phase)` hears the download and then the build;
     `cancel` stops either (download.Cancelled), keeping what was downloaded
     and writing nothing: the table appears whole or not at all."""
-    if installed() and not force:
+    if installed() and lexnames_installed() and not force:
         return False
     os.makedirs(MT_DIR, exist_ok=True)
     say("  %s" % SOURCE)
     archive = _get(WORDNET_URL, say, progress=progress, cancel=cancel)
     table = build_from(archive, say, progress=progress, cancel=cancel)
-    part = OUT + ".part"
-    with io.open(part, "w", encoding="utf-8") as f:
-        f.write(json.dumps({"source": SOURCE, "licence": LICENCE,
-                            "built": time.strftime("%Y-%m-%d"),
-                            "synonyms": table},
-                           separators=(",", ":"), ensure_ascii=False))
-    os.replace(part, OUT)                     # atomic: a reader mid-fetch never sees a half file
+    classes = classes_from(archive, cancel=cancel)
+    say("  %d lemmas in WordNet's classes" % len(classes))
+    built = time.strftime("%Y-%m-%d")
+    _write(OUT, {"source": SOURCE, "licence": LICENCE, "built": built,
+                 "synonyms": table})
+    _write(lex_out(), {"source": SOURCE, "licence": LICENCE, "built": built,
+                       "classes": classes})
     try:
         os.unlink(_archive())
     except FileNotFoundError:
         pass
-    say("  %s, %.1f MB" % (os.path.relpath(OUT, ROOT), os.path.getsize(OUT) / 1e6))
+    for path in (OUT, lex_out()):
+        say("  %s, %.1f MB" % (os.path.relpath(path, ROOT), os.path.getsize(path) / 1e6))
     return True
 
 
@@ -341,10 +480,11 @@ def plan(force=False, *, probe=True):
     of it is here already, and the table built from it.  The sizes are
     known, so `probe` is never needed; it is taken for the same shape of
     call as the other downloaders' plan()."""
-    if installed() and not force:
-        return download.plan(0, measured=False, kept=os.path.getsize(OUT),
-                             peak=0)
+    if installed() and lexnames_installed() and not force:
+        return download.plan(0, measured=False, kept=os.path.getsize(OUT)
+                             + os.path.getsize(lex_out()), peak=0)
     dl, kept = MEASURED
+    kept += LEX_MEASURED
     have = (os.path.getsize(_archive()) if os.path.isfile(_archive())
             else download.leftover(_archive()))
     return download.plan(dl, measured=True, kept=kept, have=have)
@@ -359,15 +499,23 @@ def discard():
         os.unlink(dest)
     freed += download.leftover(dest)
     download.discard(dest)
+    for part in (OUT + ".part", lex_out() + ".part"):     # a write a kill cut short
+        if os.path.isfile(part):
+            freed += os.path.getsize(part)
+            os.unlink(part)
     return freed
 
 
 def remove(say=print):
-    if not installed():
-        return False
-    os.unlink(OUT)
-    say("  removed %s" % os.path.relpath(OUT, ROOT))
-    return True
+    """Take the synonym table and WordNet's classes off disk (they are one
+    download, and come and go together)."""
+    gone = False
+    for path in (OUT, lex_out()):
+        if os.path.isfile(path):
+            os.unlink(path)
+            say("  removed %s" % os.path.relpath(path, ROOT))
+            gone = True
+    return gone
 
 
 def status(say=print):
@@ -378,6 +526,12 @@ def status(say=print):
     say("%s -- %s entries, %.1f MB, built %s, %s"
         % (os.path.relpath(OUT, ROOT), "{:,}".format(len(meta.get("synonyms") or {})),
            os.path.getsize(OUT) / 1e6, meta.get("built", "?"), meta.get("source", "?")))
+    if lexnames_installed():
+        say("%s -- %s lemmas, %.1f MB" % (os.path.relpath(lex_out(), ROOT), "{:,}".format(len(lexnames())),
+                                         os.path.getsize(lex_out()) / 1e6))
+    else:
+        say("no WordNet classes (%s) -- python3 lib/getsyn.py --rebuild to add them"
+            % os.path.relpath(lex_out(), ROOT))
 
 
 def main():
