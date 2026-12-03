@@ -172,6 +172,11 @@ def serve_it(tmp, port, no_ffmpeg, tray):
     import languages, newlang, speechconfig
     languages.PERSONAL = newlang.PERSONAL = str(tmp / "config" / "languages.json")
     speechconfig.CONFIG = tmp / "config" / "speech.json"
+    # and the Words door's stores (a0.8.0): every hub load asks lib/wordstore.py for its count, and its pages
+    # read the sentences (lib/corpus.py) and the practice packs beside them -- the tree's, never the checkout's
+    import corpus, wordpack, wordstore
+    corpus.CORPUS_DIR = wordpack.CORPUS_DIR = str(tmp / "corpus")
+    wordstore.WORDS_DIR = str(tmp / "words")
     serve.ROOT = str(tmp / "root")
     serve._AtRoot.directory = str(tmp / "root")
     ytpages.VIDEOS = str(tmp / "root" / "youtube" / "videos")
