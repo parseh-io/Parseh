@@ -91,6 +91,10 @@ const PAGES = [
   ['the documents', '/studio/', '/'],
   ['Settings', '/m/settings/', '/'],
   ['Review later', '/later/', '/'],
+  // the Words door (a0.8.0): the door lands on a pair, so a pair's parent is the hub, and studying's is its pair
+  ['the words door', '/words/?all', '/'],
+  ['a pair of words', '/words/it-en/', '/'],
+  ['studying words', '/words/it-en/study', '/words/it-en/'],
   ['add a book', '/m/books/add/', '/m/books/'],
   ['add a video', '/m/videos/add/', '/m/videos/'],
   ['add a document', '/m/docs/add/', '/studio/'],
@@ -143,7 +147,7 @@ check('... and its ← too', bb.moved && bb.to === '/exercises/', JSON.stringify
 /* ---------------- C. ⌂ on every page that is not a shelf */
 console.log('C. ⌂ on every page that is not a shelf');
 // the pages whose ← goes to the hub (or that are it): ⌂ there would say the same twice
-const SHELVES = new Set(['/', '/m/books/', '/m/videos/', '/exercises/', '/studio/', '/m/settings/', '/later/', S.unbuilt + '/']);
+const SHELVES = new Set(['/', '/m/books/', '/m/videos/', '/exercises/', '/studio/', '/m/settings/', '/later/', '/words/?all', '/words/it-en/', S.unbuilt + '/']);
 for (const [name, at] of PAGES) {
   await open(at);
   const h = await p.evaluate(() => {

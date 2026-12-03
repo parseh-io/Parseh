@@ -28,7 +28,7 @@
 //      screen, the switch at the top saying so; the doors it shows are noted
 //   b) Mobile, clicked: the mobile layout is the one on the screen and the
 //      browser one is not; everything on it that can be tapped is the home
-//      link, the switch, the theme, the chips, four doors, the guide and the app's,
+//      link, the switch, the theme, the chips, six doors, the guide and the app's,
 //      the licences and the author's two links (a0.4.1) --
 //      no stop button, no Anki, no clip tray, no dictionaries, no address --
 //      each door at least 48px high, inside the screen and reached by a tap
@@ -296,7 +296,7 @@ const MOBILE_CLICKABLE = page => page.evaluate(() => ['a:/', 'button:browser', '
   // rest (lib/explain.js); on a phone it is part of every bar
   ...([...document.querySelectorAll('.px-ask')].filter(e => e.getClientRects().length).length ? ['button:explain'] : []),
   ...[...document.querySelectorAll('.m-langs .chip')].map(c => 'button:' + c.getAttribute('data-pick')),
-  'a:/books/', 'a:/youtube/', 'a:/studio/', 'a:/exercises/', 'a:/later/', 'a:/guide/', 'a:/m/install/', 'a:/licences/',
+  'a:/books/', 'a:/youtube/', 'a:/studio/', 'a:/exercises/', 'a:/words/', 'a:/later/', 'a:/guide/', 'a:/m/install/', 'a:/licences/',
   // the foot's three links (lib/author.py), the last line of the hub, the only
   // ones that leave Parseh: Parseh's own repository, Parseh's website and the
   // author's website; tests/signature.mjs drives what they do
@@ -400,15 +400,15 @@ async function partHub() {
                                        && document.activeElement.closest('.m-bar') !== null),
              'the focus went with the click to the Mobile button now on the screen');
       eq(s.clickable, await MOBILE_CLICKABLE(page),
-         'all there is to tap: home, the switch, the theme, the chips, five doors (the fifth, Review later, opens the chunks flagged to come back to), the guide, the app\'s, the licences and the author\'s two links');
+         'all there is to tap: home, the switch, the theme, the chips, six doors (Words, a0.8.0, studies words from sentences; the sixth, Review later, opens the chunks flagged to come back to), the guide, the app\'s, the licences and the author\'s two links');
       for (const no of ['button:stop', 'a:/anki/sync/', 'a:/clips/', 'a:/lookup/', 'a:/settings/reading-help/'])
         assert(!s.clickable.includes(no), 'no ' + no + ' on the mobile hub');
       assert(!(await page.evaluate(() => [...document.querySelectorAll('.addr, .foot')].some(e => e.getClientRects().length))),
              'and no server address, no foot');
       assert(s.sideways <= 0, 'the page does not scroll sideways (' + s.sideways + ')');
       const ds = await doors(page);
-      eq(ds.map(d => d.href), ['/books/', '/youtube/', '/studio/', '/exercises/', '/later/', '/guide/', '/m/install/'],
-         'the doors, in order (Review later after the four; the last installs the mobile interface as an app)');
+      eq(ds.map(d => d.href), ['/books/', '/youtube/', '/studio/', '/exercises/', '/words/', '/later/', '/guide/', '/m/install/'],
+         'the doors, in order (Words after Exercises, Review later after it; the last installs the mobile interface as an app)');
       for (const d of ds) {
         assert(d.h >= 48 && d.l >= 0 && d.r <= vp.width && d.hit,
                `${d.href}: ${Math.round(d.h)}px high, inside the screen (${Math.round(d.l)}..${Math.round(d.r)}), reached by a tap`);
