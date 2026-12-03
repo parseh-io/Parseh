@@ -677,7 +677,12 @@ def sentence_tokens(code, text):
                 same = hits and fold(h.get("headword"), code) == fold(word, code)
                 out.append((i, at, (h.get("reading") if same else "") or word, ""))
             else:
-                out.append((i, at, "", h.get("translit") or ""))
+                sound = h.get("translit") or ""
+                # a "sound" in the language's own script is the source's spelling, not a transliteration
+                # (Wiktionary leaves که as it is): that word is unknown to the line
+                if any(L.has_script(ch) for ch in sound):
+                    sound = ""
+                out.append((i, at, "", sound))
     except Exception:                                            # a reading is a help, never a fault
         return []
     return out
@@ -695,17 +700,40 @@ def sentence_reading(code, text, blank=None):
     lo, hi = (blank[0], blank[0] + blank[1]) if blank else (-1, -1)
     reading, translit, known, words_n, gap = [], [], 0, 0, False
 
-    def punct(between):
-        p = "".join(ch for ch in between if not ch.isspace())
-        return p
+    def between(lo_at, hi_at):
+        """What lies between two words the reader gave: punctuation as written, and a word nobody
+        read (a dictionary that skipped it) as itself in the reading and a "…" in the line."""
+        nonlocal words_n, known, gap
+        for m in re.finditer(r"\S+", text[lo_at:hi_at]):
+            piece = m.group(0)
+            if blank and lo_at + m.start() < hi and lo_at + m.end() > lo:
+                if not gap:
+                    reading.append(BLANK_READING)
+                    translit.append(BLANK_TRANSLIT)
+                gap = True
+                continue
+            gap = False
+            if any(unicodedata.category(ch)[0] in "LN" for ch in piece):
+                words_n += 1
+                # the dictionary answers a word once: the same word again says the same
+                core = piece.rstrip("".join(ch for ch in piece if unicodedata.category(ch)[0] not in "LNM"))
+                rd, tr = said_as.get(core, ("", ""))
+                tail = piece[len(core):]
+                reading.append((rd or core) + tail)
+                if tr:
+                    known += 1
+                translit.append((tr or "…") + tail.translate(_LATIN_PUNCT))
+            else:
+                reading.append(piece)
+                translit.append(piece.translate(_LATIN_PUNCT))
 
+    said_as = {}
+    for start, end, rd, tr in toks:
+        said_as.setdefault(text[start:end].rstrip(".,;:!?،؛؟。、"), (rd, tr))
     prev = 0
     for start, end, rd, tr in toks:
-        lead = punct(text[prev:start])
+        between(prev, start)
         prev = end
-        if lead:
-            reading.append(lead)
-            translit.append(lead.translate(_LATIN_PUNCT))
         if blank and start < hi and end > lo:
             if not gap:
                 reading.append(BLANK_READING)
@@ -729,10 +757,7 @@ def sentence_reading(code, text, blank=None):
             translit.append(_clean(tr) + trail.translate(_LATIN_PUNCT))
         else:
             translit.append("…" + trail.translate(_LATIN_PUNCT))
-    tail = punct(text[prev:])
-    if tail:
-        reading.append(tail)
-        translit.append(tail.translate(_LATIN_PUNCT))
+    between(prev, len(text))
 
     def join(parts):
         line = " ".join(p for p in parts if p)

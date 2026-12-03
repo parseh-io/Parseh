@@ -478,6 +478,34 @@ class OtherLanguages(unittest.TestCase):
         self.assertNotIn("transliteration:", wordgen.make(it, "cane", None, {"lang": "it", "gloss": "en"},
                                                           set(), "s")["markdown"])
 
+    def test_the_sentence_line_of_a_dictionary_that_answers_a_word_once(self):
+        # lookup answers each word once: a word met again reads as before, and a repeated word in the blank
+        # is a gap all the same (measured on the owner's Persian corpus: که and ما came out in Persian script)
+        old = wordgen.sentence_tokens
+        self.addCleanup(setattr, wordgen, "sentence_tokens", old)
+        t = "اگر ما صلح نداریم، که ما فراموش کرده ایم."
+        sounds = {"اگر": "agar", "ما": "mā", "صلح": "solh", "نداریم،": "nadārim", "که": "ke",
+                  "فراموش": "farāmuš", "کرده": "karde", "ایم.": "im"}
+
+        def once(code, text):
+            out, at, seen = [], 0, set()
+            for w in text.split():
+                i = text.find(w, at)
+                at = i + len(w)
+                if w not in seen:
+                    seen.add(w)
+                    out.append((i, at, "", sounds.get(w, "")))
+            return out
+        wordgen.sentence_tokens = once
+        self.assertEqual(wordgen.sentence_reading("fa", t)["translit"],
+                         "agar mā solh nadārim, ke mā farāmuš karde im.")
+        second = t.find("ما", 10)
+        self.assertEqual(wordgen.sentence_reading("fa", t, (second, 2))["translit"],
+                         "agar mā solh nadārim, ke ___ farāmuš karde im.")
+        # fewer than two words in three known: no line at all
+        wordgen.sentence_tokens = lambda code, text: [(0, 3, "", "agar")]
+        self.assertEqual(wordgen.sentence_reading("fa", t)["translit"], "")
+
     def test_turkish_dotted_capitals(self):
         c = F.turkish(os.path.join(self.tmp, "tr.db"))
         self.addCleanup(c.close)
