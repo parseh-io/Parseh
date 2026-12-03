@@ -1,3 +1,6 @@
+## [a0.8.0] - unreleased
+### Added
+
 ## [a0.7.5] - 2026-12-03
 ### Added
 - Work cut off by a restart goes on: downloads, files fetched from a computer, jobs, films sent, backup loads
