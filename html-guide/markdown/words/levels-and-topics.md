@@ -26,6 +26,12 @@ rarest, and cuts the ranks into bands:
 **They are not CEFR levels**, and the page says so: Level 3 is not B1. They
 need no list made by anybody, so they work for every pair.
 
+**Grammar words are not among them.** Articles, and the prepositions and
+particles that are grammar rather than meaning (Italian *di*, *a*, *da*,
+Japanese *は*, *を*, Persian *را*, *به*), are left out of every level: you
+meet them in every sentence anyway. A preposition with a meaning of its own,
+such as *senza* (without) or *sotto* (under), stays.
+
 **A level is shown only when it has enough words** with three sentences or
 more — fifty. A large pair has all six; a small one fewer: Persian–English
 has three.

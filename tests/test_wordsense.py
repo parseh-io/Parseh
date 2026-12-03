@@ -167,6 +167,44 @@ class DictionaryLed(unittest.TestCase):
         self.assertEqual(sorted(got), ["lak", "shor"])  # most of the sentences: a sense
 
 
+class Trust(unittest.TestCase):
+    """The checks that keep a wrong translation out (2026-12-03)."""
+
+    def test_a_sense_of_two_words_is_one_translation(self):
+        # sfiga is "bad luck": taught as `luck`, the meaning turned round
+        dsts = ["This is really bad luck!", "What bad luck we had yesterday.", "Bad luck, Tom.",
+                "It was just bad luck."]
+        gx = index("en", BACKGROUND_EN + dsts + ["Good luck with the exam.", "I wish you luck."] * 3)
+        trs = ws.find(dsts, gx, [(0, "(slang) bad luck")])
+        self.assertEqual([(t.trans, t.dict_sense) for t in trs], [("bad luck", 0)])
+        hits = [ws.assign(d, trs, gx) for d in dsts]
+        self.assertEqual(hits[0], ("bad luck", "bad luck"))
+        self.assertEqual(hits[2], ("bad luck", "Bad luck"))
+        ws.shown_forms(hits, trs, gx)
+        self.assertEqual(trs[0].shown, "bad luck")
+
+    def test_a_phrase_the_sentences_do_not_write_leaves_the_word(self):
+        # telecomando is "remote control", and the sentences mostly say "the remote"
+        dsts = ["Where is the remote?", "Give me the remote.", "The remote is broken.",
+                "The remote control is on the sofa."]
+        gx = index("en", BACKGROUND_EN + dsts)
+        trs = ws.find(dsts, gx, [(0, "remote control, clicker")])
+        self.assertEqual([t.trans for t in trs], ["remot"])
+
+    def test_a_translation_another_word_of_the_sentence_names_is_dropped(self):
+        # novello got `beach` from spiaggia, which every one of its sentences held
+        dsts = ["We spent our honeymoon at the beach.", "The beach was new to us.",
+                "A new hotel on the beach.", "They went to the beach in May."]
+        gx = index("en", BACKGROUND_EN + dsts)
+        senses = [(0, "new, early")]
+        self.assertIn("beach", [t.trans for t in ws.find(dsts, gx, senses)])
+        explained = {d: frozenset(("beach",)) for d in dsts}
+        self.assertNotIn("beach", [t.trans for t in ws.find(dsts, gx, senses, explained=explained)])
+        # the word's own sense is never explained away
+        explained = {d: frozenset(("beach", "new")) for d in dsts}
+        self.assertIn("new", [t.trans for t in ws.find(dsts, gx, senses, explained=explained)])
+
+
 class Persian(unittest.TestCase):
     def test_a_persian_gloss_with_zwnj(self):
         dsts = ["کتاب‌ها روی میز هستند.", "این کتاب خوب است.", "کتابها را خواندم.", "یک کتاب خریدم."]

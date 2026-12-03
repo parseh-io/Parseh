@@ -80,6 +80,77 @@ _EN_NOISE = frozenset(("a", "an", "the", "to", "of", "one", "someone", "somethin
                        "for", "with", "as", "e", "g", "eg", "ie", "sth", "sb"))
 _PAREN = re.compile(r"\([^()]*\)|\[[^\[\]]*\]")
 
+# A SENSE OF TWO WORDS IS ONE TRANSLATION.  sfiga is "bad luck", paghetta
+# "pocket money", cavia "guinea pig": taught as the one word the sentences use
+# most, the pack said `luck`, `pocket`, `guinea` -- the meaning lost or turned
+# round (measured on Italian-English 2026-12-03: 324 words, nearly every one
+# wrong).  A part of a sense line with two to four words (function words and
+# placeholders aside) is a PHRASE; where the sentences write it, the phrase is
+# the translation and its words are not translations of their own.
+PHRASE_MAX = 4
+PHRASE_SHARE = 0.5
+_PLACEHOLDER = frozenset(("one's", "oneself", "someone's", "somebody's", "something's", "anyone", "anything"))
+# A TRANSLATION ANOTHER WORD OF THE SENTENCE ACCOUNTS FOR IS THAT WORD'S.  The
+# corpus-led way takes a gloss word the word's sentences hold far more often
+# than the corpus does -- and a word that keeps company with another inherits
+# that one's translation: cognizione got `lost` ("Ho perso la cognizione del
+# tempo", perdere), novello `beach` (spiaggia), orologeria `bomb` (bomba),
+# cucchiaino `tea` (tè).  Where, in at least this share of the sentences that
+# hold the candidate, another word of the source sentence has it among its own
+# dictionary senses, the candidate is explained away (measured 2026-12-03: 613
+# of Italian's 3 616 corpus-led translations, nearly all wrong).
+EXPLAINED_SHARE = 0.5
+
+
+def phrases(text, gx):
+    """The phrases of a sense line: [key sequence] for each of its comma parts
+    that is two to four words once function words and placeholders are off."""
+    noise = gx.noise()
+    out = []
+    for part in re.split(r"[,;]", _PAREN.sub(" ", text or "")):
+        seq = [k for _s, k in gx.tokens(part)
+               if k not in noise and k not in _PLACEHOLDER and len(k) >= 2 and not k.isdigit()]
+        if 2 <= len(seq) <= PHRASE_MAX and seq not in out:
+            out.append(seq)
+    return out
+
+
+def _phrase_at(toks, seq, noise):
+    """(first, last) token indexes of `seq` written in order in `toks` (function
+    words skipped, one other word allowed between two of its words), or None."""
+    pos = [i for i, (_s, k) in enumerate(toks) if k not in noise]
+    keys = [toks[i][1] for i in pos]
+    for start in range(len(keys)):
+        if keys[start] != seq[0]:
+            continue
+        j, ok = start, True
+        for want in seq[1:]:
+            nxt = [x for x in range(j + 1, min(j + 3, len(keys))) if keys[x] == want]
+            if not nxt:
+                ok = False
+                break
+            j = nxt[0]
+        if ok:
+            return pos[start], pos[j]
+    return None
+
+
+def _span(dst, toks, first, last):
+    """The text of a sentence from its token `first` to `last`, as written."""
+    at = 0
+    a = b = None
+    for i, (surface, _k) in enumerate(toks):
+        j = dst.find(surface, at)
+        if j < 0:
+            return " ".join(s for s, _k in toks[first:last + 1])
+        if i == first:
+            a = j
+        at = j + len(surface)
+        if i == last:
+            b = at
+            break
+    return dst[a:b] if a is not None and b is not None else ""
+
 
 def _lookup():
     import lookup                                             # noqa: E402
@@ -248,7 +319,7 @@ def _families(keys):
     return fam
 
 
-def find(dsts, gx, senses=None, synonyms=None, sample=()):
+def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_keys=None):
     """The translations of one word: [Translation], strongest first.
 
     `dsts` are the gloss sides of its sentences; `sample` more of them, only
@@ -257,13 +328,32 @@ def find(dsts, gx, senses=None, synonyms=None, sample=()):
     Paris" -- so its translations are counted over a wider sample);
     `senses` the dictionary's sense lines as [(line, text)] where they are
     written in the gloss language (None otherwise); `synonyms` WordNet's
-    table {stem: [stem]} where the gloss is English.
+    table {stem: [stem]} where the gloss is English; `explained` {dst: keys}
+    the gloss keys another word of that sentence's source side names in its
+    own dictionary senses (EXPLAINED_SHARE); `base_keys` the keys of the word
+    a compound is built on (chiamarla: chiamare's), never explained away.
     """
     caps = {}
-    docs = [gx.keys_cased(d, caps) for d in dsts]
+    texts = list(dsts)
     seen = set(dsts)
-    docs += [gx.keys_cased(d, caps) for d in sample if d not in seen]
+    texts += [d for d in sample if d not in seen]
+    docs = [gx.keys_cased(d, caps) for d in texts]
     n = len(docs)
+    # the senses' phrases, written as one key ("pocket money") in the sentences that hold them
+    phr = {}
+    if senses:
+        noise = gx.noise()
+        for _line, text in senses:
+            for seq in phrases(text, gx):
+                phr[" ".join(seq)] = seq
+        if phr:
+            for i, d in enumerate(texts):
+                toks = None
+                for pk, seq in phr.items():
+                    if all(k in docs[i] for k in seq):
+                        toks = toks if toks is not None else gx.tokens(d)
+                        if _phrase_at(toks, seq, noise):
+                            docs[i].add(pk)
     fam = {}
     if not gx.english:
         fam = _families({k for d in docs for k in d})
@@ -302,6 +392,15 @@ def find(dsts, gx, senses=None, synonyms=None, sample=()):
             for k in names:
                 if count.get(k, 0) > hits:
                     best, hits = k, count[k]
+            # a phrase of the line that holds the best word, written in at least half of
+            # the sentences that hold it, is the translation: "bad luck", not `luck`
+            if best is not None:
+                ph = [(count.get(" ".join(seq), 0), " ".join(seq)) for seq in phrases(text, gx)
+                      if best in seq and (" ".join(seq)) not in drop]
+                ph = [x for x in ph if x[0] >= max(1, PHRASE_SHARE * hits)]
+                if ph:
+                    hits, best = max(ph)
+                    wide = {best}
             if best is None:
                 # a synonym the sentences use still confirms the sense
                 for k in sorted(wide - set(names)):
@@ -315,6 +414,14 @@ def find(dsts, gx, senses=None, synonyms=None, sample=()):
                 out.append(t)
             else:
                 t.variants |= wide
+
+    # the word's own dictionary words are never explained away by another word's
+    own_keys = set()
+    if explained:
+        docs_of = dict(zip(texts, docs))
+        for _line, text in senses or ():
+            own_keys |= sense_words(text, gx, synonyms)[1]
+        own_keys |= set(base_keys or ())
 
     # THE CORPUS NAMES THE REST, for every pair: over-represented words.
     need = max(MIN_HITS, int(math.ceil((EXTRA_SHARE if out else MIN_SHARE) * n)))
@@ -332,6 +439,10 @@ def find(dsts, gx, senses=None, synonyms=None, sample=()):
             continue
         if any(k in t.variants for t in out):
             continue
+        if explained and k not in own_keys:
+            have = [d for d in dsts if k in docs_of[d]]
+            if have and sum(1 for d in have if k in explained.get(d, ())) >= EXPLAINED_SHARE * len(have):
+                continue
         cands.append(Translation(k, variants=members.get(k, ())))
         cands[-1].k = c
     cands.sort(key=lambda t: (-t.k, t.trans))
@@ -356,7 +467,16 @@ def assign(dst, translations, gx):
     gloss word as the sentence writes it (what the page highlights), or
     ('', '') for an unsorted sentence."""
     toks = gx.tokens(dst)
+    # a phrase first: a sentence that says "pocket money" is the phrase's, not `pocket`'s
+    noise = gx.noise()
     for t in translations:
+        if " " in t.trans:
+            at = _phrase_at(toks, t.trans.split(" "), noise)
+            if at:
+                return t.trans, _span(dst, toks, at[0], at[1])
+    for t in translations:
+        if " " in t.trans:
+            continue
         # the translation's own word before a synonym that stood for it, and the word
         # before a contraction of it: "that" is highlighted, not "me" its synonym table
         # brought in; "done", not "don't", for do

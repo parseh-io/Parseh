@@ -243,6 +243,25 @@ _NOT_WORDS = frozenset(("character", "syllable", "prefix", "suffix", "interfix",
                         "punct", "abbrev", "romanization", "circumfix"))
 _SENT_END = re.compile(r"[.!?。！？؟…]+[\"'”’»)\]」』]*\s*$")
 _ARTICLES = frozenset(("a", "an", "the"))
+# grammatical(): the parts of speech that are grammar, the content ones, and the
+# gloss languages' own articles and prepositions (a translation that is one of
+# them is no meaning to learn)
+_GRAMMAR_POS = frozenset(("prep", "postp", "particle", "contraction"))
+_CONTENT_POS = frozenset(("noun", "verb", "adj", "adv", "num", "pron"))
+_GLUE = {"en": frozenset(("a", "an", "the", "of", "to", "in", "on", "at", "by", "for", "with", "from", "than",
+                          "as", "about", "into", "onto", "upon", "per", "via"))}
+GRAMMAR_RANK = 100
+# A sense the door holds back unless the sentences use it, besides lookup's marked tiers: a
+# colloquial one, and one of a place (wiktextract's tags name it with a capital: Switzerland,
+# Tuscany) -- zucchino's "German-speaking Swiss" is both
+_MARKED_HERE = re.compile(r"\b(colloquial|informal)\b|(^|[,\s])[A-Z][a-z]")
+_KANA = re.compile(r"^[\u3040-\u30ff]+$")
+# explained(): the commonest words name everything ("a", "essere") and explain nothing away
+EXPLAIN_RANK = 100
+_PAREN_RE = re.compile(r"\([^()]*\)")
+# "compound of the infinitive inviare with le", "compound of date, the second-person plural imperative
+# form of dare, with mi": the base word, whose meaning the compound has (wiktextract's Italian clitics)
+_COMPOUND = re.compile(r"^compound of .*?(?:infinitive|form of|gerund|participle)\s+([^\s,]+)", re.I)
 _USAGE = re.compile(r"(Used|Denotes|Forms|Expresses|Indicates|Introduces|Marks|Follows|Precedes|Placed|"
                     r"Attached|Refers|Shows|Signals|Emphasizes|Emphasises|"
                     r"Alternative|Synonym|Abbreviation|Initialism|Clipping|Plural|"
@@ -265,6 +284,10 @@ class _Builder:
         self.meter = download.Meter(progress, cancel)
         self.cancel = cancel
         self.has = {}
+        self._sense_keys = {}
+        self.own_trans = {}
+        self.line_pos, self.line_tier = {}, {}
+        self.grammar_left_out = 0
         self._fold_cache = {}
         self._char_cache = {}
 
@@ -820,18 +843,113 @@ class _Builder:
         if not self.dict or not w.entries:
             return []
         out, line = [], 0
-        q = "SELECT id, sense, %s FROM entry WHERE id IN (%s) ORDER BY id" % (
+        # each line's part of speech and tier, for grammatical() and first_gloss()
+        self.line_pos, self.line_tier = {}, {}
+        q = "SELECT id, sense, %s, pos FROM entry WHERE id IN (%s) ORDER BY id" % (
             "sense_tags" if "sense_tags" in self._entry_cols() else "''",
             ",".join("?" * len(w.entries)))
-        for _eid, sense, tags in self.dict.execute(q, w.entries):
+        for _eid, sense, tags, pos in self.dict.execute(q, w.entries):
             lines = (sense or "").split("\n")
             tl = (tags or "").split("\n")
             for i, text in enumerate(lines):
                 t = tl[i] if i < len(tl) else ""
-                if self.lookup._sense_rank(t) < 2 and text.strip():
+                tier = self.lookup._sense_rank(t)
+                if tier == 0 and _MARKED_HERE.search(t):
+                    tier = 1
+                self.line_pos[line + i] = pos or ""
+                if tier < 2 and text.strip():
+                    self.line_tier[text.strip()] = tier
                     out.append((line + i, text.strip()))
             line += len(lines)
         return out
+
+    def sense_keys(self, key):
+        """The gloss keys a pack word's own dictionary senses name (function words
+        off), for explaining a neighbour's translation away; cached."""
+        got = self._sense_keys.get(key)
+        if got is not None:
+            return got
+        got = frozenset()
+        w = self.words.get(key)
+        if w is not None and w.rank <= EXPLAIN_RANK:
+            # a common word's dictionary names everything ("a" is to, in, by, at ...): what it
+            # explains is what its own sentences translate it as, known already, the commonest
+            # words being built first (sempre `always`, libro `book`, loro `their`)
+            return self.own_trans.get(key, frozenset())
+        if self.dict is not None and w is not None and w.entries:
+            stop = self.gx.stop()
+            ks = set()
+            for (sense,) in self.dict.execute("SELECT sense FROM entry WHERE id IN (%s)" % (
+                    ",".join("?" * len(w.entries))), w.entries):
+                ks |= {k for k in self.gx.keys(_PAREN_RE.sub(" ", sense or "")) if k not in stop}
+            got = frozenset(ks)
+        got = got | self.own_trans.get(key, frozenset())
+        self._sense_keys[key] = got
+        return got
+
+    def base_of(self, text):
+        """The word a "compound of the infinitive chiamare with la" line is built on, or None."""
+        m = _COMPOUND.search(text or "")
+        return m.group(1) if m else None
+
+    def base_gloss(self, base):
+        """The first plain gloss line of a base word's entries (for a compound's gloss)."""
+        if self.dict is None:
+            return ""
+        for (sense,) in self.dict.execute("SELECT sense FROM entry WHERE headword = ? ORDER BY id", (base,)):
+            for line in (sense or "").split("\n"):
+                t = _PAREN_RE.sub("", line).strip(" ;,.")
+                if t and not _USAGE.match(t) and not _COMPOUND.search(t) and ". " not in t:
+                    return t[:120]
+        return ""
+
+    def explained(self, cands, w):
+        """{dst: gloss keys another word of the source sentence names} (wordsense.find)."""
+        if not self.dict_gloss:
+            return None
+        out = {}
+        for s in cands:
+            ks = set()
+            for k in self.others_of(s, w):
+                ks |= self.sense_keys(k)
+            if ks:
+                out[s["dst"]] = out.get(s["dst"], frozenset()) | ks
+        return out
+
+    def grammatical(self, w, trs):
+        """An article, or a preposition, postposition or particle that is grammar
+        rather than a word to learn (the owner, 2026-12-03: articles and
+        prepositions are no use in the door).
+
+        Every article goes.  A preposition (postposition, particle, contraction)
+        stays only where its leading translation is one the dictionary names and
+        is a word of its own -- senza `without`, sotto `under`, だけ `only`, بدون
+        `without` -- and not one of the gloss language's own articles and
+        prepositions (di `of`, از `from`, の `of`).  Among the commonest words
+        (GRAMMAR_RANK) the dictionary line must be a content word's: their
+        corpus translations are noise (a `but`, per `do`, に `see`), and kana
+        alone is a particle's spelling, not a noun's homograph."""
+        if self.dict is None or not w.entries:
+            return False
+        pos = {p for (p,) in self.dict.execute("SELECT DISTINCT pos FROM entry WHERE id IN (%s)" % (
+            ",".join("?" * len(w.entries))), w.entries)}
+        if "article" in pos:
+            return True
+        if not pos & _GRAMMAR_POS:
+            return False
+        # the translations the dictionary names: più is "than" in most of its sentences ("more
+        # than"), a collocate, and still "more", which is what makes it a word to learn
+        glue = _GLUE.get(self.G.code, frozenset())
+        for t in trs:
+            if t.dict_sense < 0 or (t.shown or t.trans).lower() in glue or not t.n:
+                continue
+            if w.rank <= GRAMMAR_RANK and t.n < 2:
+                continue
+            if w.rank <= GRAMMAR_RANK and (self.line_pos.get(t.dict_sense, "") not in _CONTENT_POS
+                                            or _KANA.match(w.key)):
+                continue
+            return False
+        return True
 
     def _entry_cols(self):
         if not hasattr(self, "_ecols"):
@@ -846,11 +964,16 @@ class _Builder:
         The first is the dictionary's order, not the language's: Persian به is "quince"
         before it is "to", and the door taught the fourth commonest word of Persian as
         a fruit.  The sentences say which sense is meant (here "to" in most of them)."""
-        plain = []
+        plain, tier = [], {}
         for _line, text in senses:
             t = re.sub(r"\([^()]*\)", "", text).strip(" ;,.")
+            base = self.base_of(t)
+            if base:
+                # a compound's meaning is its base word's: inviarle is "to send", not a note
+                t = self.base_gloss(base) or t
             if t:
                 plain.append(t)
+                tier[t] = min(tier.get(t, 9), self.line_tier.get(text.strip(), 0))
         glosses = [t for t in plain if not _USAGE.match(t) and ". " not in t]
         if not glosses:
             return plain[0][:120] if plain else ""
@@ -874,6 +997,13 @@ class _Builder:
                     n, _i, t = max(scored)
                     if n >= need:
                         return t[:120]
+            # A MARKED SENSE THE SENTENCES NEVER USE IS NO GLOSS.  zucchino's one line in the
+            # dictionary is Swiss slang ("German-speaking Swiss": colloquial, Switzerland) and
+            # its sentence says "Courgettes are green": a plain sense where there is one, else
+            # none -- the word keeps its sentences and its corpus translation, if any.
+            if not any(hits(t, True) for t in glosses):
+                plain_ones = [t for t in glosses if tier.get(t, 0) == 0]
+                return plain_ones[0][:120] if plain_ones else ""
         return glosses[0][:120]
 
     def ref_of(self, kind, nos, src, dst):
@@ -1111,6 +1241,7 @@ class _Builder:
                 cands = self.pivoted(w)
             if not w.multi and self.gloss_name(w, cands):
                 continue
+            self.line_pos, self.line_tier = {}, {}
             senses = self.senses_of(w) if self.dict_gloss else []
             sample = self.sample(w)
             gloss = self.first_gloss(senses, [s["dst"] for s in cands] + sample) if senses else ""
@@ -1120,7 +1251,14 @@ class _Builder:
             # a usage note ("Used to mark the direct object") names no
             # translation; its words would be taken for one
             named = [x for x in senses if not _USAGE.match(x[1])]
-            trs = ws_mod.find([s["dst"] for s in cands], gx, named or None, self.synonyms, sample)
+            base_keys = set()
+            for _line, text in senses:
+                b = self.base_of(_PAREN_RE.sub("", text).strip())
+                if b:
+                    base_keys |= self.sense_keys(self.fold(b) or b)
+                    base_keys |= gx.keys(self.base_gloss(b))
+            trs = ws_mod.find([s["dst"] for s in cands], gx, named or None, self.synonyms, sample,
+                              explained=self.explained(cands, w) if named else None, base_keys=base_keys)
             hits = []
             for s in cands:
                 s["trans"], s["hit"] = ws_mod.assign(s["dst"], trs, gx)
@@ -1128,6 +1266,20 @@ class _Builder:
             ws_mod.shown_forms(hits, trs, gx)
             for t in trs:
                 t.n = sum(1 for s in cands if s["trans"] == t.trans)
+            if self.grammatical(w, trs):
+                self.grammar_left_out += 1
+                continue
+            # a translation only the sentences name that is one of the gloss language's own
+            # articles and prepositions is a collocate where the dictionary names another:
+            # più is "than" in "more than", and "more"
+            glue = _GLUE.get(self.G.code, frozenset())
+            if any(t.dict_sense >= 0 and t.n for t in trs):
+                for t in trs:
+                    if t.dict_sense < 0 and (t.shown or t.trans).lower() in glue and t.n:
+                        for s in cands:
+                            if s["trans"] == t.trans:
+                                s["trans"], s["hit"] = "", ""
+                        t.n = 0
             kept = self.choose(cands, w)
             kept_by = {}
             for s in kept:
@@ -1140,6 +1292,8 @@ class _Builder:
                 rows_trans.append((w.key, t.trans, t.shown, t.n, t.dict_sense, split))
                 if t.n >= 2:            # one stray sentence makes no synonym
                     self.trans_of.setdefault(t.trans, []).append(w.key)
+                if t.n >= 2:
+                    self.own_trans[w.key] = self.own_trans.get(w.key, frozenset()) | {t.trans}
             for s in kept:
                 sid += 1
                 lv = w.level if s["source"] in (1, 4) else self.level_of_words(

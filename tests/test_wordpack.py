@@ -410,6 +410,59 @@ class WithDictionary(Tree):
         self.assertTrue(wordpack.about("it", "en")["has"]["pivots"])
 
 
+class Trust(Tree):
+    """The checks that keep a wrong translation out (2026-12-03, measured on the owner's
+    Italian-English: docs/words.md "Translations the pack does not trust")."""
+
+    def test_articles_and_grammatical_prepositions_are_left_out(self):
+        rows = [("Il libro di Tom è senza copertina.", "Tom's book is without a cover."),
+                ("Il gatto di Maria dorme senza paura.", "Maria's cat sleeps without fear."),
+                ("Vado a casa di Luca senza ombrello.", "I go to Luca's house without an umbrella."),
+                ("Il cane è sotto il tavolo di legno.", "The dog is under the wooden table."),
+                ("La chiave è sotto il libro di Tom.", "The key is under Tom's book."),
+                ("Il gatto dorme sotto il letto.", "The cat sleeps under the bed.")] + FILLER_IT
+        self.corpus("it", "en", rows)
+        self.dictionary("it", ITALIAN_DICT + [
+            (20, "il", "article", "the", ["la", "lo"]), (21, "di", "prep", "of", []),
+            (22, "senza", "prep", "without", []), (23, "sotto", "prep", "under, below", []),
+            (24, "a", "prep", "to, at", []), (25, "a", "noun", "The name of the Latin script letter A/a.", [])])
+        # in a fixture this small every word is among the commonest hundred, where a preposition
+        # stays only on a content word's sense (GRAMMAR_RANK): the rank rule is off here, the rest on
+        with patch.object(wordpack, "GRAMMAR_RANK", 0):
+            c = self.build()
+        for k in ("il", "di", "a"):
+            self.assertIsNone(c.execute("SELECT 1 FROM word WHERE key=?", (k,)).fetchone(), k)
+        for k, t in (("senza", "without"), ("sotto", "under")):
+            self.assertEqual(c.execute("SELECT shown FROM trans WHERE key=?", (k,)).fetchone()[0], t)
+
+    def test_a_marked_sense_no_sentence_uses_is_no_gloss(self):
+        rows = [("Gli zucchini sono verdi.", "Courgettes are green."),
+                ("Mangio gli zucchini ogni giorno.", "I eat courgettes every day.")] + FILLER_IT + CANE
+        self.corpus("it", "en", rows)
+        e = ITALIAN_DICT + [(30, "zucchino", "noun", "German-speaking Swiss", ["zucchini"])]
+        self.dictionary("it", e)
+        import sqlite3
+        d = sqlite3.connect(lookup.path_for("it"))
+        d.execute("UPDATE entry SET sense_tags='Switzerland, colloquial, masculine' WHERE id=30")
+        d.commit()
+        d.close()
+        c = self.build()
+        row = c.execute("SELECT gloss FROM word WHERE key='zucchino'").fetchone()
+        self.assertTrue(row is None or row[0] == "", row)
+
+    def test_a_compound_has_its_base_words_meaning(self):
+        rows = [("Voglio chiamarla domani mattina.", "I want to call her tomorrow morning."),
+                ("Devo chiamarla subito.", "I have to call her right away."),
+                ("Puoi chiamarla stasera?", "Can you call her tonight?")] + FILLER_IT + CANE
+        self.corpus("it", "en", rows)
+        self.dictionary("it", ITALIAN_DICT + [
+            (40, "chiamare", "verb", "to call", []),
+            (41, "chiamarla", "verb", "compound of the infinitive chiamare with la", [])])
+        c = self.build()
+        self.assertEqual(c.execute("SELECT gloss FROM word WHERE key='chiamarla'").fetchone()[0], "to call")
+        self.assertEqual(c.execute("SELECT shown FROM trans WHERE key='chiamarla'").fetchone()[0], "call")
+
+
 class Helps(Tree):
     def arasaac(self, locale, words, facts):
         with open(os.path.join(self.dirs["arasaac"], "index.%s.json" % locale), "w", encoding="utf-8") as f:
@@ -420,7 +473,7 @@ class Helps(Tree):
     def test_pictograms_topics_and_shared_translations(self):
         rows = CANE + FILLER_IT + [
             ("Il cagnolino della mia vicina abbaia tutto il giorno.", "My neighbour's dog barks all day long."),
-            ("Il cagnolino dorme nel suo cesto ogni notte.", "The little dog sleeps in its basket every night.")]
+            ("Il cagnolino dorme nel suo cesto ogni notte.", "The dog sleeps in its basket every night.")]
         self.corpus("it", "en", rows)
         self.dictionary("it", ITALIAN_DICT + [(9, "cagnolino", "noun", "puppy, little dog", [])])
         self.arasaac("en", {"10": [{"k": "dog", "p": "dogs"}], "11": [{"k": "dog"}], "12": [{"k": "cat"}]},
@@ -522,16 +575,22 @@ class OtherScripts(Tree):
         self.assertIsNotNone(c.execute("SELECT 1 FROM word WHERE key='دوست'").fetchone())
 
     def test_the_gloss_is_the_sense_the_sentences_use(self):
-        # به is "quince" first in the dictionary and "to" in nearly every sentence: the owner's Persian
-        # pack taught its fourth commonest word as a fruit (lane G)
-        to = [("من به مدرسه می‌روم.", "I go to school."),
-              ("او به خانه رفت.", "He went to the house."),
-              ("ما به بازار می‌رویم.", "We are going to the market."),
-              ("نامه را به او دادم.", "I gave the letter to him.")]
-        self.corpus("fa", "en", to + FA)
-        self.dictionary("fa", [(1, "به", "noun", "quince", []), (2, "به", "prep", "to; toward", [])])
+        # به was "quince" first in the dictionary and "to" in nearly every sentence: the owner's Persian
+        # pack taught its fourth commonest word as a fruit (lane G).  به is grammar now and left out
+        # (2026-12-03); شیر, "lion" first and "milk" in the sentences, keeps the rule.
+        milk = [("من هر روز شیر می‌نوشم.", "I drink milk every day."),
+                ("شیر در یخچال است.", "The milk is in the fridge."),
+                ("این شیر تازه است.", "This milk is fresh."),
+                ("او شیر را گرم کرد.", "She warmed the milk."),
+                ("من به مدرسه می‌روم.", "I go to school."),
+                ("او به خانه رفت.", "He went to the house."),
+                ("ما به بازار می‌رویم.", "We are going to the market.")]
+        self.corpus("fa", "en", milk + FA)
+        self.dictionary("fa", [(1, "شیر", "noun", "lion", []), (2, "شیر", "noun", "milk", []),
+                               (3, "به", "noun", "quince", []), (4, "به", "prep", "to; toward", [])])
         c = self.build("fa", "en")
-        self.assertEqual(c.execute("SELECT gloss FROM word WHERE key='به'").fetchone()[0], "to; toward")
+        self.assertEqual(c.execute("SELECT gloss FROM word WHERE key='شیر'").fetchone()[0], "milk")
+        self.assertIsNone(c.execute("SELECT 1 FROM word WHERE key='به'").fetchone())
 
     def test_japanese_is_located_by_its_own_pieces(self):
         entries = [(1, "はし", "noun", "chopsticks", []), (2, "で", "particle", "with", []),
@@ -548,10 +607,13 @@ class OtherScripts(Tree):
                 ("私は花がとても好きです。", "I like flowers very much.")]
         self.corpus("ja", "en", rows)
         c = self.build("ja", "en")
-        got = {s["src"]: s for s in self.sents(c, "は")}
+        got = {s["src"]: s for s in self.sents(c, "すし")}
         s = got["はしで私はすしを食べます。"]
-        self.assertEqual((s["at"], s["len"], s["form"]), (4, 1, "は"))
+        self.assertEqual((s["at"], s["len"], s["form"]), (5, 2, "すし"))
         self.assertEqual(json.loads(s["others"])[:3], ["はし", "で", "私"])
+        # the particles are grammar, no words of the door (the owner, 2026-12-03)
+        for p in ("は", "で", "を", "が"):
+            self.assertIsNone(c.execute("SELECT 1 FROM word WHERE key=?", (p,)).fetchone(), p)
 
 
 if __name__ == "__main__":

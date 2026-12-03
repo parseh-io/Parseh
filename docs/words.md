@@ -223,6 +223,36 @@ As built (lane C, 3 December 2026), in more detail:
 `path_for(code, gloss)`, `about(code, gloss) -> dict`, `open(code, gloss) -> sqlite3.Connection | None`.
 `python3 lib/wordpack.py <code> <gloss>` builds one from a terminal (for developers).
 
+## Translations the pack does not trust (2026-12-03)
+
+Measured on the owner's Italian-English corpus and dictionary (11 475 words with three sentences or
+more), after the owner found zucchino glossed "German-speaking Swiss" and sfiga taught as `luck`.
+Each warning sign was counted and a sample of each read by hand; the ones that were nearly always a
+wrong translation became rules of the build (`lib/wordsense.py`, `lib/wordpack.py`):
+
+| Sign | Before | After | The rule |
+|---|---|---|---|
+| A sense of two words cut to one (sfiga `luck`, cavia `guinea`, melo `apple`, vecchiaia `old`) | 324 | 30 | `wordsense.phrases`: a part of a sense line of two to four words is one translation wherever the sentences write it (in order, one other word allowed between), in at least half the sentences that hold its leading word (`PHRASE_SHARE`). The sentence's hit is the phrase as written. |
+| A corpus translation another word of the sentence accounts for (novello `beach` from spiaggia, cucchiaino `tea`, battesimo `name`) | 613 | about 140 | `explained`: dropped where, in at least half its sentences (`EXPLAINED_SHARE`), another word of the source sentence names it: a rarer word by its dictionary senses, one of the commonest hundred (`EXPLAIN_RANK`) by its own confirmed translations, whose dictionary names everything. The word's own senses, and a compound's base word's, are never explained away. |
+| A gloss no sentence uses, from a marked sense only (zucchino, Swiss slang) | — | — | `first_gloss`: such a sense gives no gloss; a plain one is taken where there is one. Marked here also means colloquial, informal, or a place's tag (Switzerland), besides lookup's tiers. |
+| A gloss that is a dictionary note ("compound of the infinitive inviare with le") | 2 754 unconfirmed glosses | 1 877 | the compound's gloss is its base word's first plain gloss (`base_of`, `base_gloss`) |
+
+**Grammar is left out** (the owner, 2026-12-03: "articles and prepositions are not useful, we can
+just remove those"), `_Builder.grammatical`, for every language: every word with an `article`
+entry; a word with a `prep`, `postp`, `particle` or `contraction` entry unless a translation with
+sentences is one the dictionary names and is not one of the gloss language's own articles and
+prepositions (`_GLUE`, English: of, to, in, at, from, than …). Among the commonest hundred
+(`GRAMMAR_RANK`) that translation must come from a content word's entry (noun, verb, adjective,
+adverb, number, pronoun) with two sentences at least, and a word written in kana alone is a
+particle: their translations are noise (a `but`, per `do`, に `see`). So senza `without`, sotto
+`under`, dopo `after`, più `more`, だけ `only`, بدون `without` stay; di, a, da, in, con, per, su, the
+articles and al/alla/dei, は の を に が で, را به از با go (Italian 32 words, Japanese 88, Persian 42).
+A corpus translation that is itself a gloss-language preposition ("than" for più) is dropped where
+the dictionary names another.
+
+Left for later: an idiom's word (cognizione `track` from "lose track of time", orologeria `time`
+from "time bomb") is still taken; about 130 corpus translations of that kind remain.
+
 ## Units and keys
 
 The unit of a word is its folded headword: `cane`. After a split by translation it is the headword, a bar
