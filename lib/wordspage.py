@@ -106,8 +106,11 @@ def helps(has, code=""):
     elif has.get("topics"):
         out.append("topics")
     if has.get("pictograms"):
-        out.append("ARASAAC's pictograms%s" % (" (through the words' English meanings)"
-                                                if has["pictograms"] == "en" and code != "en" else ""))
+        out.append("ARASAAC's pictograms%s" % (
+            " (through the words' English meanings)" if has["pictograms"] == "en" and code != "en"
+            else " (the language's own list, and the English one for %d more words through their English "
+                 "meanings)" % has["pictograms_through_en"]
+            if has.get("pictograms_through_en") else ""))
     if (used.get("pivots") if used is not None else has.get("pivots")):
         out.append("sentences through a third language")
     if (used.get("chunks") if used is not None else has.get("chunks")):

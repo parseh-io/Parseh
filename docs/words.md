@@ -256,9 +256,19 @@ As built (lane C, 3 December 2026), in more detail:
   the word's part of speech where the dictionary gives one (bark, verb: `verb.communication`, not
   `noun.plant`); generic classes (`noun.Tops`, `adj.all`, `verb.stative` …) are left out; `noun.` is taken
   off. `book:<slug>` / `video:<id>` for every word of a book or video on the shelf.
-- **Pictograms**: the target language's ARASAAC list, or the English list through the word's first
-  English gloss when the language has none (the dictionary's first meaning when the gloss language is
-  not English); up to six kept, `names` counts them all, `flags` as ARASAAC's.
+- **Pictograms**: word by word (owner, C9, 2026-12-03): the target language's own ARASAAC list by the
+  word's forms, and for a word it does not name (or for a language with no list) the English list
+  through the head of the word's English gloss (the dictionary's first meaning when the gloss language
+  is not English; the commonest translation the sentences name when the word has no dictionary gloss
+  and the gloss is English). Through English only the pictograms whose ARASAAC type fits the word's
+  part of speech (noun: 1–2, verb: 3, adjective and adverb: 4; a keyword with no type passes), and
+  none for a grammar word (preposition, conjunction, particle …: از قبیل "like" is no fondness).
+  An English word has its own list only. Up to six kept, `names` counts them all, `flags` as ARASAAC's.
+  `meta.has.pictograms_through_en`: words the own list missed and the English one named (the pair's
+  page says it). Measured fa-en (own fa list + en list), share of a level's words with a pictogram,
+  before → after: L1 72.2 → 80.2 %, L2 53.5 → 64.3 %, L3 41.6 → 53.8 %, L4 35.1 → 50.5 % (469 words);
+  of 40 new matches read, about 35 right, the rest a homonym's other sense (اراده "will": testament,
+  قطب "pole": a stick) or the dictionary's own odd first gloss.
 - `meta.has`: `numbers`, `pivots`, `dictionary`, `examples`, `topics`, `multi` (how many), `chunks` (how
   many), `pictograms` (the list's language or false), `categories`, `lexnames`, `synonyms`,
   `frequency_list`, `senses_by` (`corpus` | `dictionary+corpus`); and what the words really got (the

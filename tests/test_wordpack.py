@@ -736,6 +736,39 @@ class Helps(Tree):
         c = self.build("it", "fr")
         self.assertEqual([r[0] for r in c.execute("SELECT pid FROM pict WHERE key='cane'")], [10])
 
+    def test_a_word_the_own_list_lacks_goes_through_its_english_gloss(self):
+        # owner, 2026-12-03 (C9): word by word, not only for a language with no list at all.  Padre
+        # is in the Italian list; cane is not, and its gloss "dog" is in the English one.  Piano
+        # ("plan") is a noun, and the English list's "plan" is only the verb: no picture of it
+        self.corpus("it", "en", CANE + FILLER_IT + [
+            ("Il piano di Tom è molto semplice e chiaro.", "Tom's plan is very simple and clear."),
+            ("Il nostro piano per domani è andare al mare.", "Our plan for tomorrow is to go to the sea."),
+            ("Mio padre ha un piano per la casa nuova.", "My father has a plan for the new house.")])
+        self.dictionary("it", ITALIAN_DICT + [(20, "padre", "noun", "father", ["padri"])])
+        self.arasaac("it", {"30": [{"k": "padre", "t": 2}]}, {"30": {"f": 0}, "10": {"f": 0}, "40": {"f": 0}})
+        self.arasaac("en", {"30": [{"k": "father", "t": 2}], "10": [{"k": "dog", "t": 2}],
+                            "40": [{"k": "plan", "t": 3}]},
+                     {"30": {"f": 0}, "10": {"f": 0}, "40": {"f": 0}})
+        c = self.build()
+        got = {k: sorted(p for (p,) in c.execute("SELECT pid FROM pict WHERE key = ?", (k,)))
+               for k in ("padre", "cane", "piano")}
+        self.assertEqual(got, {"padre": [30], "cane": [10], "piano": []})
+        has = wordpack.about("it", "en")["has"]
+        self.assertEqual(has["pictograms"], "it")
+        self.assertEqual(has["pictograms_through_en"], 1)
+
+    def test_through_english_only_the_pictograms_of_the_words_part_of_speech(self):
+        # the noun piano ("plan") is no picture of the verb "to plan"; a keyword without a type
+        # (older lists) is kept
+        self.corpus("it", "en", CANE + FILLER_IT + [
+            ("Il piano di Tom è molto semplice e chiaro.", "Tom's plan is very simple and clear."),
+            ("Il nostro piano per domani è andare al mare.", "Our plan for tomorrow is to go to the sea.")])
+        self.dictionary("it", ITALIAN_DICT)
+        self.arasaac("en", {"10": [{"k": "dog"}], "40": [{"k": "plan", "t": 3}]}, {"10": {"f": 0}, "40": {"f": 0}})
+        c = self.build()
+        self.assertEqual([p for (p,) in c.execute("SELECT pid FROM pict WHERE key='piano'")], [])
+        self.assertEqual([p for (p,) in c.execute("SELECT pid FROM pict WHERE key='cane'")], [10])
+
     def test_wordnet_topics_of_english_words_come_from_their_own_lemma(self):
         # a0.8.0 review, point 9: an English word learnt glossed in Italian was looked up by its
         # definition's last word ("to make a loud noise like a dog": dog, noun.animal)

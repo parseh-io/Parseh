@@ -173,6 +173,10 @@ class Served(unittest.TestCase):
         self.assertEqual(H({"topics_by": {"wiktionary": 3, "wordnet": 9, "arasaac": 2, "shelf": 1}}, "it"),
                          ["topics from Wiktionary's labels, WordNet and ARASAAC", "your books and videos as topics"])
         self.assertEqual(H({"pivots": True, "used": {"pivots": 0}}, "fa"), [])   # an empty pivot table
+        # C9: the own list, and the English one word by word
+        self.assertEqual(H({"pictograms": "fa", "pictograms_through_en": 469}, "fa"),
+                         ["ARASAAC's pictograms (the language's own list, and the English one for 469 more words "
+                          "through their English meanings)"])
         self.assertEqual(H({"pictograms": "en"}, "en"), ["ARASAAC's pictograms"])
         # a pack built before these counts says what it said
         self.assertEqual(H({"examples": True, "topics": True, "pivots": True}, "it"),

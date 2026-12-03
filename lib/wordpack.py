@@ -89,6 +89,8 @@ MULTI_SAMPLE = 300
 MULTI_BUDGET = 400000
 # Pictograms kept per word (`names` still counts them all).
 PICT_KEEP = 6
+# ARASAAC's keyword types (1 a name, 2 a common noun, 3 a verb, 4 a describing word) by a word's part of speech
+_PICT_TYPES = {"noun": {1, 2}, "name": {1, 2}, "verb": {3}, "adj": {4}, "adv": {4}}
 TATOEBA_LICENCE = "CC BY 2.0 FR"
 # EVERY KNOWN HUMAN TRANSLATION of a whole sentence, for the full sentence (form 4): what the corpus links to
 # the same gloss sentence.  Capped only for sanity: Tatoeba's most translated short lines ("Thank you.") have
@@ -800,8 +802,13 @@ class _Builder:
         self.load_chunks()
 
     def load_pictograms(self):
-        self.pict_by = {}
+        """The ARASAAC lists the words are looked up in: the language's own, and the English one for a
+        word the own list does not name.  Word by word (owner, 2026-12-03): Persian's own list names
+        about half of a level's words, and many of the others have an English gloss the English list
+        names (the list of a language is far shorter than the English one)."""
+        self.pict_by, self.pict_by_en = {}, {}
         self.pict_via_en = False
+        self.pict_en_keys = set()
         self.pfacts = {}
         try:
             import getarasaac as ga                           # noqa: E402
@@ -810,25 +817,36 @@ class _Builder:
             self.has["pictograms"] = False
             return
         here = ga.locales_here() if os.path.isdir(ga.folder()) else []
-        loc = self.L.code if self.L.code in here else ("en" if "en" in here and self.dict else None)
-        if loc is None:
+
+        def index(loc, types=False):
+            by = {}
+            for pid, entries in (ga.words(loc) or {}).items():
+                for e in entries:
+                    if not isinstance(e, dict):
+                        continue
+                    for k in (e.get("k"), e.get("p")):
+                        f = asr.fold(k)
+                        if f and types:
+                            by.setdefault(f, {}).setdefault(int(pid), set()).add(e.get("t"))
+                        elif f:
+                            by.setdefault(f, set()).add(int(pid))
+            return by
+        own = self.L.code in here
+        # the English list through the English gloss needs the dictionary (its meanings are English
+        # whatever the gloss language); an English word has nothing to go through
+        via = "en" in here and self.L.code != "en" and self.dict is not None
+        if not own and not via:
             self.has["pictograms"] = False
             return
-        self.pict_via_en = loc != self.L.code
-        words = ga.words(loc) or {}
-        by = {}
-        for pid, entries in words.items():
-            for e in entries:
-                if not isinstance(e, dict):
-                    continue
-                for k in (e.get("k"), e.get("p")):
-                    f = asr.fold(k)
-                    if f:
-                        by.setdefault(f, set()).add(int(pid))
-        self.pict_by, self.afold = by, asr.fold
+        self.afold = asr.fold
+        if own:
+            self.pict_by = index(self.L.code)
+        if via:
+            self.pict_by_en = index("en", types=True)
+        self.pict_via_en = not own
         facts = ga.facts() or {}
         self.pfacts = facts.get("pictograms", facts) if isinstance(facts, dict) else {}
-        self.has["pictograms"] = "en" if self.pict_via_en else self.L.code
+        self.has["pictograms"] = self.L.code if own else "en"
         self.has["categories"] = any(isinstance(v, dict) and v.get("c")
                                      for v in list(self.pfacts.values())[:200])
 
@@ -1651,6 +1669,9 @@ class _Builder:
                             if s["trans"] == t.trans:
                                 s["trans"], s["hit"] = "", ""
                         t.n = 0
+            if not picts and not gloss and self.pict_by_en:
+                # no dictionary gloss: the English list through the translation the sentences name
+                picts = self.pictograms_of(w, gloss, trs)
             kept = self.choose(cands, w)
             kept_by = {}
             for s in kept:
@@ -1762,23 +1783,45 @@ class _Builder:
             take(s)
         return kept
 
-    def pictograms_of(self, w, gloss):
-        if not self.pict_by:
-            return []
-        if self.pict_via_en:
-            if not gloss and self.dict:
-                # glossed in another language the word has no English gloss of its own, but the
-                # dictionary's meanings are English whatever the gloss (as WordNet's topics take them)
-                gloss = self.first_gloss(self.senses_of(w))
-            if not gloss:
-                return []
-            head = re.split(r"[;,]", gloss)[0].strip()
-            head = re.sub(r"^(to|a|an|the)\s+", "", head, flags=re.I)
-            got = self.pict_by.get(self.afold(head), set())
-        else:
-            got = set()
+    def pictograms_of(self, w, gloss, trs=()):
+        """The word's pictograms: its own language's list by the word's forms, else the English list
+        by the head of its English gloss ("to go": go; "house, home": house).  The gloss is the
+        pack's when the gloss language is English, else the dictionary's first meaning (English
+        whatever the gloss); a word with no dictionary gloss goes through its commonest English
+        translation from the sentences, when the gloss language is English."""
+        got = set()
+        if self.pict_by:
             for f in {w.key} | {self.fold(w.head)}:
                 got |= self.pict_by.get(self.afold(f), set())
+        if got or not self.pict_by_en:
+            return sorted(got)
+        if self.G.code != "en":
+            gloss = ""
+        if not gloss and self.dict:
+            # glossed in another language the word has no English gloss of its own, but the
+            # dictionary's meanings are English whatever the gloss (as WordNet's topics take them)
+            gloss = self.first_gloss(self.senses_of(w))
+        if not gloss and self.G.code == "en":
+            best = max((t for t in trs if t.n), key=lambda t: t.n, default=None)
+            gloss = (best.shown or best.trans) if best else ""
+        if not gloss:
+            return []
+        head = re.split(r"[;,]", gloss)[0].strip()
+        head = re.sub(r"^(to|a|an|the)\s+", "", head, flags=re.I)
+        found = self.pict_by_en.get(self.afold(head), {})
+        # AN ENGLISH WORD NAMES MORE THAN THE TARGET WORD MEANT: the noun air is no picture of
+        # "to aerate", nor a mark (a grade) one of "to draw".  ARASAAC types each keyword (2 a noun,
+        # 3 a verb, 4 a describing word), so a word whose part of speech the dictionary gives keeps
+        # the pictograms of that type only, and none where there is none
+        pos = (w.pos or "").lower()
+        if pos in _GRAMMAR_POS or pos in ("conj", "intj", "prefix", "suffix", "character", "det", "article"):
+            # a grammar word's English gloss names another thing: از قبیل is "like" (such as),
+            # and ARASAAC's "like" is fondness
+            return []
+        want = _PICT_TYPES.get(pos)
+        got = {pid for pid, ts in found.items() if not want or None in ts or ts & want}
+        if got:
+            self.pict_en_keys.add(w.key)
         return sorted(got)
 
     def flags_of(self, pid):
@@ -1874,6 +1917,12 @@ class _Builder:
                                (lv,)).fetchone()[0]
             bands.append({"level": lv, "words": n, "usable": usable,
                           "ready": usable >= BAND_MIN_WORDS})
+        if self.pict_by and self.pict_by_en:
+            # the words the own list did not name that the English list did, through their English
+            # gloss (counted on the pack: a word left out after its lookup is not one)
+            self.has["pictograms_through_en"] = sum(
+                1 for k in self.pict_en_keys
+                if o.execute("SELECT 1 FROM pict WHERE key = ? LIMIT 1", (k,)).fetchone())
         dmeta = dict(self.dict.execute("SELECT key, value FROM meta")) if self.dict else {}
         for k, v in (("lang", self.L.key), ("gloss", self.G.code),
                      ("built", time.strftime("%Y-%m-%d")),
