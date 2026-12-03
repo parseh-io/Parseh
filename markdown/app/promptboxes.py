@@ -133,6 +133,7 @@ TYPES = (
     Type("choose-all", "choose all that apply", "every correct answer among several"),
     Type("odd-one-out", "odd one out", "the item that does not belong"),
     Type("follow-up", "follow-up questions", "a chain of exercises answered one after the other"),
+    Type("translate-sentence", "translate the sentence", "a sentence to translate whole, compared with its known translations"),
 )
 TYPE_IDS = tuple(t.id for t in TYPES)
 # the parser's second spelling of a type the prompt teaches once

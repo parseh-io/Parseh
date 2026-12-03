@@ -1983,6 +1983,7 @@ _EX_TEX_LABELS = {
     "single-choice": "Choose one answer", "construct-sentence": "Construct the sentence",
     "incorrect-part": "Identify the incorrect part", "choose-all": "Choose all correct answers",
     "odd-one-out": "Odd one out", "follow-up": "Follow-up questions",
+    "translate-sentence": "Translate the sentence",
 }
 
 
@@ -2803,8 +2804,18 @@ def _render_exercise(b, step=None):
             line = "{\\raggedleft\\noindent\\beginR %s\\endR\\par}" % line
         body.append(line)
         distractors = [x["text"] for x in items]
+        # a typed fill-in (a0.8.0) has no bank: its rows are the answers, and printed they would be the solution
+        if (f.get("answer-mode") or "").strip().lower() == "typed":
+            distractors = []
         if distractors:
             body.append("\\par\\smallskip\\textit{Blocks:} " + " \\quad ".join(_ex_inline(x) for x in distractors))
+    elif b.get("primitive") == "translate":
+        # the sentence, and lines to write its translation on -- about one line for every forty characters of it,
+        # two at least; the known translations are the solution and are not printed (a0.8.0)
+        body.append(_ex_inline(f.get("text", "")))
+        lines = max(2, len(f.get("text", "")) // 40 + 1)
+        body.append("".join("\\vspace{1.7em}\\noindent\\rule{\\linewidth}{%s}\\par" % rule_width()
+                            for _ in range(lines)))
     elif b.get("primitive") == "matching":
         # every entry framed, so what is joined to what is plain: the
         # student draws a line from a frame on the left to one on the right

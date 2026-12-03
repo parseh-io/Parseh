@@ -342,6 +342,155 @@ prompt: |
   if(translitToggle!=='ok')throw Error('flashcard transliteration toggle: '+translitToggle);
   await translitPage.close();
 
+  // TYPED ANSWERS (a0.8.0, the Words door): a fill-in whose blanks are typed, judged folded as the dictionary folds
+  // (Arabic's harakat, Persian's ZWNJ, Turkish's two i's), one letter off said apart as a typo, the Hint noted; and a
+  // sentence translated whole, compared with the known translations and left to the learner when it is not one.
+  {
+    const check = (v, m) => { if (!v) throw Error('typed answers: ' + m); };
+    const typedDoc = (target, body) => `---\ntitle: Typed\ntarget: ${target}\n---\n\n${body}`;
+    const arDoc = typedDoc('ar', [
+      ':::exercise fill-blanks\nprompt: Type it.\ntext: [أنا [[w]] الكتاب]{tl}\nanswer-mode: typed\nhint: first-letter\n- [w] [أَقْرَأُ]{tl}\n- [w] [أطالع]{tl}\n:::',
+      'A paragraph between them, long enough to push what follows down the page. '.repeat(6),
+      ':::exercise translate-sentence\nprompt: Translate it.\ntext: I read the book.\n- [x] [أنا أقرأ الكتاب.]{tl}\n:::',
+      ':::exercise translate-sentence\nprompt: And this one.\ntext: I read.\n- [x] [أقرأ.]{tl}\n- [x] [أنا أقرأ.]{tl}\n:::',
+    ].join('\n\n'));
+    const arHtml = (await renderedDoc(false, arDoc)).html;
+    const body = (code, html) => `<body data-page="noop"><article id="sheet" class="sheet" data-lang="${code}">${html}</article><div id="modal-root"></div></body>`;
+    // a phone's page says how wide it is, as every page of Parseh's does: without it the page is laid out 980px wide
+    // and shrunk, and nothing would ever be under the keyboard
+    const open = async (pg, code, html) => {
+      await pg.setContent('<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head>'
+                          + body(code, html) + '</html>');
+      await pg.addStyleTag({content: appCss}); await pg.addStyleTag({content: langsCss});
+      await pg.addScriptTag({content: appScript});
+      await pg.evaluate(() => {
+        window.__run = bindExercises(document.querySelector('#sheet'));
+        window.__said = [];
+        document.addEventListener('parseh:translated', e => window.__said.push(e.detail));
+      });
+    };
+    const tp = await browser.newPage();
+    const tErrors = []; tp.on('pageerror', e => tErrors.push(e.stack || e.message));
+    await open(tp, 'ar', arHtml);
+    const FILL = '[data-subtype="fill-blanks"]', FIELD = FILL + ' .ex-typed-input';
+    const judged = () => tp.evaluate(f => {
+      const ex = document.querySelector(f), good = window.__run.judge(ex), blank = ex.querySelector('.ex-typed');
+      const said = blank.querySelector('.ex-typed-expected');
+      return {good, typo: ex.dataset.typo || '', cls: blank.className, said: said.hidden ? '' : said.textContent,
+              hint: ex.dataset.hintUsed || ''};
+    }, FILL);
+    const attrs = await tp.evaluate(f => {
+      const i = document.querySelector(f);
+      return ['autocomplete', 'autocorrect', 'autocapitalize', 'spellcheck', 'lang', 'dir'].map(a => i.getAttribute(a)).join(' ');
+    }, FIELD);
+    check(attrs === 'off off off false ar rtl', `the field turns the keyboard's help off and is Arabic (${attrs})`);
+    check(await tp.locator(FILL + ' .ex-bank').count() === 0, 'a typed fill-in has no bank');
+
+    await tp.click(FIELD);
+    await tp.keyboard.type('أقرا');                                   // one letter off: alef for alef-hamza
+    let r = await judged();
+    check(!r.good && r.typo === '1' && /answer-typo/.test(r.cls) && r.said === 'one letter off: أَقْرَأُ' && !r.hint,
+          `one letter off is wrong, and said so (${JSON.stringify(r)})`);
+    await tp.fill(FIELD, '');
+    r = await tp.evaluate(f => ({typo: document.querySelector(f).dataset.typo || '',
+                                 marked: document.querySelector(f).classList.contains('incorrect')}), FILL);
+    check(!r.typo && !r.marked, `typing again takes the check's marks away (${JSON.stringify(r)})`);
+    await tp.keyboard.type('كتب');
+    r = await judged();
+    check(!r.good && !r.typo && r.said === 'أَقْرَأُ', `a wrong word is wrong, not a typo, and the answer is shown (${JSON.stringify(r)})`);
+    await tp.fill(FIELD, 'أقرأ');                                     // the harakat left out fold away
+    r = await judged();
+    check(r.good && !r.typo && /answer-correct/.test(r.cls), `typed without the vowel marks it is right (${JSON.stringify(r)})`);
+    await tp.fill(FIELD, ' أطالع. ');                                  // the other answer, a full stop and spaces round it
+    check((await judged()).good, 'an alternative answer is right too, what surrounds it ignored');
+    await tp.click(FILL + ' .ex-hint');
+    r = await tp.evaluate(f => {
+      const ex = document.querySelector(f), h = ex.querySelector('.ex-typed-hint');
+      return {shown: !h.hidden && h.textContent, used: ex.dataset.hintUsed || '', off: ex.querySelector('.ex-hint').disabled};
+    }, FILL);
+    check(r.shown === 'أ…' && r.used === '1' && r.off, `the Hint shows the first letter and is noted (${JSON.stringify(r)})`);
+    check((await judged()).hint === '1', 'the hint is still known after the check');
+
+    // the page's Check exercises: the fill-in counts, a translation (rated by the learner) does not
+    await tp.click('.ex-correct-all');
+    check(await tp.textContent('.ex-score') === '1 / 1 correct', `only the fill-in is scored (${await tp.textContent('.ex-score')})`);
+
+    // a translation that IS a known one (a double space, no full stop): Enter compares
+    const T1 = '[data-subtype="translate-sentence"]';
+    const box = await tp.evaluate(s => {
+      const t = document.querySelector(s + ' .ex-translate-input');
+      return ['autocomplete', 'autocorrect', 'autocapitalize', 'spellcheck', 'lang', 'dir'].map(a => t.getAttribute(a)).join(' ');
+    }, T1);
+    check(box === 'off off off false ar rtl', `the translation's box turns the keyboard's help off (${box})`);
+    await tp.click(T1 + ' .ex-translate-input');
+    await tp.keyboard.type('أنا أقرأ  الكتاب');
+    await tp.keyboard.press('Enter');
+    r = await tp.evaluate(s => {
+      const ex = document.querySelector(s);
+      return {t: ex.dataset.translated, shown: !ex.querySelector('.ex-translate-reveal').hidden, said: window.__said.slice(),
+              right: ex.classList.contains('correct'), ro: ex.querySelector('.ex-translate-input').readOnly,
+              value: ex.querySelector('.ex-translate-input').value,
+              verdict: ex.querySelector('.ex-translate-verdict').textContent};
+    }, T1);
+    check(r.t === 'match' && r.shown && r.right && r.ro && r.value === 'أنا أقرأ  الكتاب' && r.said.length === 1 && r.said[0].match
+          && /known translation/.test(r.verdict), `a known translation is right, Enter compares without a new line (${JSON.stringify(r)})`);
+
+    // one that is not: both shown side by side, for the learner to rate
+    await tp.fill('.exercise[data-exercise="3"] .ex-translate-input', 'قرأت.');
+    await tp.click('.exercise[data-exercise="3"] .ex-translate-check');
+    r = await tp.evaluate(() => {
+      const ex = document.querySelector('.exercise[data-exercise="3"]');
+      const y = ex.querySelector('.ex-translate-yours').getBoundingClientRect(), k = ex.querySelector('.ex-translate-known').getBoundingClientRect();
+      return {t: ex.dataset.translated, said: window.__said[1], yours: ex.querySelector('.ex-translate-typed').textContent,
+              known: [...ex.querySelectorAll('.ex-translate-known li')].map(li => li.textContent.trim()),
+              side: Math.abs(y.top - k.top) < 2 && y.width > 0 && k.width > 0, right: ex.classList.contains('correct'),
+              bar: ex.querySelector('.ex-translate-bar').hidden};
+    });
+    check(r.t === 'compare' && r.said && r.said.match === false && r.said.typed === 'قرأت.' && r.yours === 'قرأت.'
+          && r.known.join('|') === 'أقرأ.|أنا أقرأ.' && r.side && !r.right && r.bar,
+          `another translation is shown beside the known ones, not marked (${JSON.stringify(r)})`);
+    check(!tErrors.length, tErrors.join('\n'));
+    await tp.close();
+
+    // Persian's joiner and Turkish's two i's fold as the dictionary folds them
+    for (const [code, answer, typed, good, typo] of [
+      ['fa', 'می‌کنم', 'میکنم', true, ''], ['tr', 'İstanbul', 'istanbul', true, ''],
+      ['tr', 'İstanbul', 'Istanbul', false, '1'], ['it', 'Città', 'CITTÀ', true, ''], ['it', 'città', 'citta', false, '1']]) {
+      const pg = await browser.newPage();
+      await open(pg, code, (await renderedDoc(false, typedDoc(code,
+        `:::exercise fill-blanks\ntext: [[w]]\nanswer-mode: typed\n- [w] [${answer}]{tl}\n:::`))).html);
+      await pg.fill('.ex-typed-input', typed);
+      const got = await pg.evaluate(() => {
+        const ex = document.querySelector('.exercise');
+        return {good: window.__run.judge(ex), typo: ex.dataset.typo || ''};
+      });
+      check(got.good === good && got.typo === typo, `${code}: ${typed} for ${answer} (${JSON.stringify(got)})`);
+      await pg.close();
+    }
+
+    // ON A PHONE: nothing wider than the screen, and the sentence comes back above the keyboard
+    const tphoneCtx = await browser.newContext({hasTouch: true, isMobile: true, viewport: {width: 390, height: 780}});
+    const tphone = await tphoneCtx.newPage();
+    await open(tphone, 'ar', arHtml);
+    r = await tphone.evaluate(() => ({scroll: document.documentElement.scrollWidth <= innerWidth + 1,
+      fields: [...document.querySelectorAll('.ex-typed-input, .ex-translate-input')].every(f => f.getBoundingClientRect().right <= innerWidth)}));
+    check(r.scroll && r.fields, `at 390px nothing sticks out (${JSON.stringify(r)})`);
+    const LAST = '.exercise[data-exercise="3"]';
+    await tphone.evaluate(s => document.querySelector(s + ' .ex-translate-input').focus({preventScroll: true}), LAST);
+    await tphone.setViewportSize({width: 390, height: 300});        // the keyboard comes up
+    await tphone.waitForTimeout(900);
+    r = await tphone.evaluate(s => {
+      const t = document.querySelector(s + ' .ex-translate-text').getBoundingClientRect();
+      const f = document.querySelector(s + ' .ex-translate-input').getBoundingClientRect();
+      return {top: Math.round(t.top), bottom: Math.round(f.bottom), high: innerHeight};
+    }, LAST);
+    check(r.top >= 0 && r.bottom <= r.high, `the sentence and its box stay above the keyboard (${JSON.stringify(r)})`);
+    if (Deno.env.get('PARSEH_TEST_ARTIFACTS'))
+      await tphone.screenshot({path: `${Deno.env.get('PARSEH_TEST_ARTIFACTS')}/typed-390.png`});
+    await tphoneCtx.close();
+    console.log('typed answers: a typed blank (keyboard help off, typo said apart, hint noted, folded as the dictionary folds in ar, fa, tr, it), a sentence translated whole (a known one right, another shown beside them), at 390px with the keyboard up passed');
+  }
+
   // A FINGER IS NOT A MOUSE.  Where the pointer is coarse, dragging a block
   // of a sequence starts turned off and the arrows are the way through --
   // and because that is a guess about the machine, a switch in the head says
@@ -713,6 +862,54 @@ prompt: |
   if(!savedSource.includes('prompt: Choose the correct answer.')||!savedSource.includes('- [x] Correct option'))throw Error('visual exercise was not serialized');
   if(!savedSource.includes('explanation-correct: You understood')||!savedSource.includes('explanation-incorrect: Review'))throw Error('separate explanations were not serialized');
   if((await renderedDoc(true, savedSource)).html.includes('Exercise needs attention'))throw Error('visual editor generated invalid exercise Markdown');
+  // TYPED ANSWERS IN THE FORM (a0.8.0): a translation with two known ones, and a typed fill-in with a hint and an
+  // alternative answer, written by the form, read back by it and saved again unchanged
+  {
+    const labelled = (text, tag = 'textarea') => editor.locator('.ex-form-modal label.ex-author-field').filter({hasText: text}).locator(tag);
+    const waitSource = async (want, what) => {
+      for (let t = 0; t < 100; t++) { if ((await editor.locator('#src').inputValue()).includes(want)) return; await editor.waitForTimeout(50); }
+      throw Error(`${what}: the source never said ${want}`);
+    };
+    await exMenu('#btn-exercise');
+    await editor.locator('.ex-type').filter({hasText: 'Translate a sentence'}).click();
+    await labelled('The sentence, in the language').fill('The dog barks.');
+    await labelled('A translation the answer is compared with').first().fill('[الكلب ينبح.]{tl}');
+    await editor.locator('.ex-form-modal button', {hasText: '+ Add translation'}).click();
+    await labelled('A translation the answer is compared with').nth(1).fill('[ينبح الكلب.]{tl}');
+    await editor.waitForFunction(() => document.querySelector('.ex-form-preview')?.textContent.includes('Known translations'));
+    await editor.locator('.ex-form-modal [data-x="save"]').click();
+    await waitSource('ينبح الكلب', 'the translation');
+    const src1 = await editor.locator('#src').inputValue();
+    if (!src1.includes(':::exercise translate-sentence\nprompt: Translate the sentence.\ntext: The dog barks.\n- [x] [الكلب ينبح.]{tl}\n- [x] [ينبح الكلب.]{tl}\n:::'))
+      throw Error('the form wrote the translation as ' + src1.slice(src1.indexOf(':::exercise translate')));
+
+    await exMenu('#btn-exercise');
+    await editor.locator('.ex-type').filter({hasText: 'Fill in blanks'}).click();
+    await labelled('How the blanks are answered', 'select').selectOption('typed');
+    await labelled('Hint for typed blanks', 'select').selectOption('first-letter');
+    await labelled('Text that stays visible').first().fill('I ');
+    await labelled('Correct movable word or chunk').first().fill('[أقرأ]{tl}');
+    await labelled('Other accepted answers').first().fill('[أطالع]{tl}');
+    await labelled('Text that stays visible').nth(1).fill(' books.');
+    await editor.waitForFunction(() => document.querySelector('.ex-form-preview .ex-typed-input'));
+    await editor.locator('.ex-form-modal [data-x="save"]').click();
+    await waitSource('أطالع', 'the typed fill-in');
+    const src2 = await editor.locator('#src').inputValue();
+    const typedSrc = ':::exercise fill-blanks\nprompt: Type the missing words.\nanswer-mode: typed\nhint: first-letter\ntext: I [[blank1]] books.\n'
+      + '- [blank1] [أقرأ]{tl}\n- [blank1] [أطالع]{tl}\n:::';
+    if (!src2.includes(typedSrc)) throw Error('the form wrote the typed fill-in as ' + src2.slice(src2.lastIndexOf(':::exercise fill')));
+    if ((await renderedDoc(true, src2)).html.includes('Exercise needs attention')) throw Error('the form wrote an exercise that needs attention');
+    // reopened from the preview and saved as it is: the alternative and the typed mode stay
+    await editor.waitForSelector('#sheet .exercise:has(.ex-fill-typed) .ex-edit');
+    await editor.locator('#sheet .exercise:has(.ex-fill-typed) .ex-edit').click();
+    if (await labelled('How the blanks are answered', 'select').inputValue() !== 'typed'
+        || !(await labelled('Other accepted answers').first().inputValue()).includes('أطالع'))
+      throw Error('the form did not read the typed fill-in back');
+    await editor.locator('.ex-form-modal [data-x="save"]').click();
+    await editor.waitForTimeout(300);
+    if (!(await editor.locator('#src').inputValue()).includes(typedSrc)) throw Error('saving the typed fill-in again changed it');
+    console.log('typed answers in the form: a translation and a typed fill-in written, read back and saved unchanged passed');
+  }
   await exMenu('#btn-exercise-prompt');
   await editor.waitForSelector('.ex-deck');
   if(!await editor.locator('.ex-deck').textContent().then(v=>v.includes('Known')))throw Error('Anki deck chooser missing');

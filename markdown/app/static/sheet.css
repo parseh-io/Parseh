@@ -608,6 +608,45 @@ table.bt .fa { white-space: nowrap; }
 }
 .ex-blank:empty::after { content: attr(data-slot); margin: auto; color: var(--graytx); opacity: .45; font: .72em var(--sans); }
 .ex-bank { min-height: 2.6em; padding: .45em; border-radius: 9px; background: color-mix(in srgb,var(--rulec) 35%,transparent); }
+/* ---- typed answers (a0.8.0): a typed blank, and a sentence translated whole ----
+   The field is as wide as its answer (htmlgen._typed_width), never wider than the line; at least 16px, which keeps a
+   phone's browser from zooming in on it.  What was wanted is said under a wrong blank, `one letter off` on a typo. */
+.ex-typed { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: .2em; margin: 0 .15em; vertical-align: baseline; max-width: 100%; }
+.ex-typed-input {
+  max-width: 100%; min-width: 3ch; box-sizing: border-box; padding: .15em .35em;
+  font: inherit; font-size: max(1em, 16px); line-height: 1.4; color: var(--ink);
+  border: 1px solid var(--accentlt); border-radius: 7px; background: color-mix(in srgb,var(--accent) 4%,var(--sheet-bg));
+}
+.ex-typed-input:focus { outline: 2px solid color-mix(in srgb,var(--accent) 45%,transparent); outline-offset: 1px; }
+.ex-typed-input:disabled { color: var(--ink); opacity: 1; }
+.ex-typed.answer-correct, .ex-typed.answer-wrong { border-radius: 8px; padding: 0 .2em; }
+.ex-typed-hint { font: 600 .8em var(--sans); color: var(--accent); }
+.ex-typed-expected { font: .78em var(--sans); color: var(--danger); line-height: 1.3; }
+.ex-typed.answer-typo .ex-typed-expected { color: var(--warn); }
+.ex-typed-bar { margin-top: .4em; }
+.ex-translate-text { margin: .2em 0 .6em; font-size: 1.06em; }
+.ex-translate-input {
+  display: block; width: 100%; box-sizing: border-box; min-height: 4.2em; padding: .45em .6em; resize: vertical;
+  font: inherit; font-size: max(1em, 16px); line-height: 1.5; color: var(--ink);
+  border: 1px solid var(--accentlt); border-radius: 8px; background: color-mix(in srgb,var(--accent) 4%,var(--sheet-bg));
+}
+.ex-translate-input[readonly] { background: transparent; }
+.ex-translate-bar { margin-top: .5em; }
+/* the learner's answer and the known ones side by side; one above the other where the column is narrow */
+.ex-translate-reveal:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fit, minmax(14em, 1fr)); gap: .6em 1em; margin-top: .7em; }
+.ex-translate-yours, .ex-translate-known { padding: .5em .7em; border-radius: 8px; border: 1px solid var(--rulec); min-width: 0; }
+.ex-translate-known { border-color: var(--ok); background: color-mix(in srgb,var(--ok) 6%,transparent); }
+.ex-translate-label { display: block; font: 600 .72em var(--sans); color: var(--graytx); text-transform: uppercase; letter-spacing: .04em; }
+.ex-translate-typed, .ex-translate-known ul { margin: .25em 0 0; overflow-wrap: anywhere; }
+.ex-translate-known ul { list-style: none; padding: 0; }
+.ex-translate-known li + li { margin-top: .3em; padding-top: .3em; border-top: 1px solid var(--rulec); }
+/* what the learner types is the target language: its font and its size, as a run of it on the page (.fa) */
+.sheet :is(.ex-typed-input, .ex-translate-input) { font-family: var(--fa-font); font-size: max(calc(var(--fa-scale) * 1em), 16px); }
+.sheet .ex-translate-typed { font-family: var(--fa-font); font-size: calc(var(--fa-scale) * 1em); }
+.ex-translate-verdict { grid-column: 1 / -1; margin: 0; font: .86em var(--sans); color: var(--graytx); }
+.ex-translate-verdict.success { color: var(--ok); font-weight: 600; }
+.ex-translate-verdict:empty { display: none; }
+/* ---- end of typed answers ---- */
 
 /* A BLANK'S CLOUD: a click (a tap) on a blank, or on a match's place, opens
    this cloud beside it, a copy of the words the bank holds, and a click on

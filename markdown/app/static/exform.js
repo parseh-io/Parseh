@@ -28,7 +28,10 @@ const defaultPrompts = {
   "choose-all": "Choose every correct answer.",
   "odd-one-out": "Choose the item that does not belong.",
   "follow-up": "Answer these questions one after the other.",
+  "translate-sentence": "Translate the sentence.",
 };
+// a fill-in whose blanks are typed (a0.8.0) has no blocks to drag
+const TYPED_FILL_PROMPT = "Type the missing words.";
 
 function splitExercisePair(text) {
   for (let i = 0; i < text.length - 1; i++) {
@@ -166,6 +169,9 @@ function newExerciseModel(def) {
     model.rows = [{text: ""}, {text: ""}, {text: ""}];
   } else if (def.editor === "chain") {
     model.steps = [];
+  } else if (def.editor === "translate") {
+    model.fields.text = "";
+    model.rows = [{text: ""}];
   } else if (def.editor === "flashcard") {
     model.fields["card-type"] = def.cardType;
     model.fields.direction = "forward";
@@ -215,12 +221,19 @@ function prepareExerciseModel(model) {
     model.rows = model.rows.map(r => ({text: r.text || "", correct: /^(x|yes|true|correct)$/i.test(r.mark || "")}));
   if (def.editor === "order")
     model.rows = model.rows.slice().sort((a, b) => (+a.mark || 0) - (+b.mark || 0)).map(r => ({text: r.text || ""}));
+  if (def.editor === "translate") model.rows = model.rows.map(r => ({text: r.text || ""}));
   if (def.editor === "fill") {
-    const answers = new Map(model.rows.filter(r => r.mark).map(r => [r.mark, r.text]));
+    // a typed blank may take several answers, one row each (a0.8.0): the first is the blank's, the rest its alternatives
+    const answers = new Map();
+    model.rows.filter(r => r.mark).forEach(r => {
+      if (!answers.has(r.mark)) answers.set(r.mark, []);
+      answers.get(r.mark).push(r.text);
+    });
     const text = spreadSlots(model.fields.text || "");
     model.parts = text.split(SLOT_SPLIT_RE).filter(Boolean).map(part => {
       const m = part.match(new RegExp("^" + SLOT_RE.source + "$"));
-      return m ? {kind: "blank", answer: answers.get(m[1]) || ""} : {kind: "text", text: part};
+      const list = m ? answers.get(m[1]) || [] : [];
+      return m ? {kind: "blank", answer: list[0] || "", alts: list.slice(1)} : {kind: "text", text: part};
     });
     if (!model.parts.length) model.parts = [{kind: "text", text: ""}, {kind: "blank", answer: ""}];
     model.distractors = model.rows.filter(r => !r.mark).map(r => r.text || "");
@@ -335,16 +348,26 @@ function exerciseSource(model, def) {
   if (def.editor === "fill") {
     let slot = 0, sentence = "";
     const answers = [];
+    const typed = String(f["answer-mode"] || "").trim().toLowerCase() === "typed";
     model.parts.forEach(part => {
       if (part.kind === "blank") {
         const name = "blank" + (++slot);
         sentence += "[[" + name + "]]";
         answers.push([name, part.answer]);
+        // a typed blank's other accepted answers, a row each under the same slot
+        if (typed) (part.alts || []).filter(a => String(a || "").trim()).forEach(a => answers.push([name, a]));
       } else sentence += part.text || "";
     });
+    if (typed) {
+      sourceField(lines, "answer-mode", "typed");
+      sourceField(lines, "hint", f.hint);
+    }
     sourceField(lines, "text", sentence);
     answers.forEach(([name, answer]) => lines.push(`- [${name}] ${rowText(answer)}`));
-    model.distractors.forEach(answer => lines.push(`- [ ] ${rowText(answer)}`));
+    if (!typed) model.distractors.forEach(answer => lines.push(`- [ ] ${rowText(answer)}`));
+  } else if (def.editor === "translate") {
+    sourceField(lines, "text", f.text);
+    model.rows.forEach(r => lines.push(`- [x] ${rowText(r.text)}`));
   } else if (def.editor === "matching") {
     sourceField(lines, "direction", f.direction);
     model.rows.forEach(r => lines.push(`- ${pairText(r.left)} => ${pairText(r.right)}`));
@@ -423,8 +446,15 @@ function validateExercise(model, def) {
   if (def.editor === "fill") {
     const blanks = model.parts.filter(x => x.kind === "blank");
     if (!blanks.length) throw new Error("Add at least one blank");
-    if (blanks.some(x => !filled(x.answer))) throw new Error("Every blank needs its correct movable block");
-    if (model.distractors.some(x => !filled(x))) throw new Error("Complete or delete every distractor");
+    const typed = String(model.fields["answer-mode"] || "").trim().toLowerCase() === "typed";
+    if (blanks.some(x => !filled(x.answer)))
+      throw new Error(typed ? "Every blank needs the answer it takes" : "Every blank needs its correct movable block");
+    if (typed && model.distractors.some(filled))
+      throw new Error("Typed blanks have no bank: delete the distractors");
+    if (!typed && model.distractors.some(x => !filled(x))) throw new Error("Complete or delete every distractor");
+  } else if (def.editor === "translate") {
+    if (!filled(model.fields.text)) throw new Error("Enter the sentence to translate");
+    if (!model.rows.length || model.rows.some(r => !filled(r.text))) throw new Error("Complete or delete every known translation");
   } else if (["matching", "boolean"].includes(def.editor)) {
     if (!model.rows.length || model.rows.some(r => !filled(r.left) || !filled(r.right)))
       throw new Error("Complete both fields in every row");
@@ -1417,9 +1447,10 @@ function openExerciseForm({model, def, mode = "add", onSave, preview, title, sav
     return input;
   };
 
+  let promptInput = null;
   if (model.subtype !== "flashcard") {
     const common = section("Instructions");
-    field(common, "Prompt shown to the learner", model.fields.prompt,
+    promptInput = field(common, "Prompt shown to the learner", model.fields.prompt,
           v => model.fields.prompt = v, {placeholder: defaultPrompts[model.subtype]});
     select(common, "Writing direction of the activity", model.fields["content-direction"] || "",
       [["", "Automatic"], ["target", `Use ${lang().name} direction`], ["rtl", "Right to left"], ["ltr", "Left to right"]],
@@ -1428,6 +1459,18 @@ function openExerciseForm({model, def, mode = "add", onSave, preview, title, sav
 
   if (def.editor === "fill") {
     const area = section("Sentence and blanks");
+    // typed blanks (a0.8.0): a field to type in instead of a block to drag, and no bank
+    select(area, "How the blanks are answered", String(model.fields["answer-mode"] || "").toLowerCase() === "typed" ? "typed" : "",
+      [["", "Drag blocks from a bank"], ["typed", "Type the answer (no bank)"]],
+      v => {
+        if (v) model.fields["answer-mode"] = v; else delete model.fields["answer-mode"];
+        // the prompt the form wrote itself follows the mode; one the author wrote is theirs
+        const was = v ? defaultPrompts["fill-blanks"] : TYPED_FILL_PROMPT, now = v ? TYPED_FILL_PROMPT : defaultPrompts["fill-blanks"];
+        if (promptInput && (model.fields.prompt || "") === was) { model.fields.prompt = now; promptInput.value = now; }
+      });
+    select(area, "Hint for typed blanks", model.fields.hint || "",
+      [["", "No hint"], ["first-letter", "A Hint button shows the first letter"]],
+      v => { if (v) model.fields.hint = v; else delete model.fields.hint; });
     const list = document.createElement("div"); list.className = "ex-form-list"; area.appendChild(list);
     const buttons = document.createElement("div"); buttons.className = "row ex-add-row"; area.appendChild(buttons);
     const render = () => {
@@ -1441,6 +1484,9 @@ function openExerciseForm({model, def, mode = "add", onSave, preview, title, sav
               part.kind === "blank" ? part.answer : part.text,
               v => part.kind === "blank" ? part.answer = v : part.text = v,
               {placeholder: part.kind === "blank" ? "Correct answer" : "Include spaces and punctuation exactly as they should appear"});
+        if (part.kind === "blank")
+          field(row, "Other accepted answers, one a line (typed blanks only)", (part.alts || []).join("\n"),
+                v => part.alts = v.split("\n").map(x => x.trim()).filter(Boolean));
         list.appendChild(row);
       });
     };
@@ -1547,6 +1593,26 @@ function openExerciseForm({model, def, mode = "add", onSave, preview, title, sav
       });
     };
     area.appendChild(miniButton(model.subtype === "incorrect-part" ? "+ Add segment" : "+ Add choice", "Add another option", () => { model.rows.push({text: "", correct: false}); render(); }));
+    render();
+  } else if (def.editor === "translate") {
+    const area = section("Sentence to translate");
+    field(area, "The sentence, in the language it is translated from", model.fields.text, v => model.fields.text = v,
+          {placeholder: "The dog barks."});
+    const known = section("Known translations");
+    const list = document.createElement("div"); list.className = "ex-form-list"; known.appendChild(list);
+    const render = () => {
+      list.innerHTML = "";
+      model.rows.forEach((item, i) => {
+        const row = document.createElement("div"); row.className = "ex-form-row";
+        const bar = document.createElement("div"); bar.className = "ex-row-head";
+        const title = document.createElement("strong"); title.textContent = `Translation ${i + 1}`; bar.appendChild(title);
+        removeMoveButtons(bar, model.rows, i, render); row.appendChild(bar);
+        field(row, "A translation the answer is compared with", item.text, v => item.text = v,
+              {spellcheck: false, placeholder: `[…]{tl}`});
+        list.appendChild(row);
+      });
+    };
+    known.appendChild(miniButton("+ Add translation", "Add another known translation", () => { model.rows.push({text: ""}); render(); }));
     render();
   } else if (def.editor === "chain") {
     const chainKey = exApp() && !host ? arguments[0].draftKey : null;
@@ -2241,7 +2307,8 @@ function openExercisePicker(opts = {}) {
     $("p", ov).textContent = "Choose the activity this step of the follow-up will be. You can edit every field in the next step.";
   }
   EXERCISE_DEFINITIONS.forEach(def => {
-    if (opts.host && def.editor === "chain") return;      // a follow-up cannot hold a follow-up
+    // a follow-up cannot hold a follow-up, nor a translation the learner rates (mdparser)
+    if (opts.host && (def.editor === "chain" || def.editor === "translate")) return;
     const b = document.createElement("button");
     b.type = "button"; b.className = "ex-type";
     const strong = document.createElement("strong"); strong.textContent = def.label;
@@ -2484,7 +2551,8 @@ function openLatexOverlay(opts) {
 function exApp() { return !!(window.Devkit && document.documentElement.getAttribute("data-app")); }
 
 const EX_GROUPS = [
-  ["Cards", def => def.subtype === "flashcard"],
+  // a translated sentence is rated as a card is (a0.8.0): it joins the cards rather than make a sixth group (decision 7)
+  ["Cards", def => def.subtype === "flashcard" || def.editor === "translate"],
   ["Choose", def => ["single-choice", "choose-all", "multiple-choice", "odd-one-out", "incorrect-part", "yes-no", "true-false"].includes(def.subtype)],
   ["Put in order", def => ["fill-blanks", "order-sentences", "construct-sentence"].includes(def.subtype)],
   ["Match", def => /^match-/.test(def.subtype)],
@@ -2523,7 +2591,7 @@ function exAppPicker(opts = {}) {
     c.appendChild(paste);
   }
   EX_GROUPS.forEach(([name]) => {
-    const defs = EXERCISE_DEFINITIONS.filter(d => exGroupOf(d) === name && !(opts.host && d.editor === "chain"));
+    const defs = EXERCISE_DEFINITIONS.filter(d => exGroupOf(d) === name && !(opts.host && (d.editor === "chain" || d.editor === "translate")));
     if (!defs.length) return;
     const box = document.createElement("section"); box.className = "exa-group";
     const h = document.createElement("h3"); h.textContent = name; box.appendChild(h);

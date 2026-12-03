@@ -200,7 +200,16 @@ EXERCISE_TYPES = {
     "odd-one-out": ("choice", "single"),
     # the fourteenth (a0.5.4): a CHAIN, a run of exercises answered one after the other
     "follow-up": ("chain", "steps"),
+    # the fifteenth (a0.8.0, for the Words door): a sentence of the gloss language, translated whole by the learner
+    # and compared with every known translation; on a mismatch the learner rates the answer as a flashcard is rated
+    "translate-sentence": ("translate", "sentence"),
 }
+# A FILL-IN'S BLANKS ARE BLOCKS TO DRAG (`bank`, as always) OR FIELDS TO TYPE IN (`typed`, a0.8.0).  Typed, every
+# `- [slot] answer` row is an answer the field accepts -- several rows for one slot are its alternatives -- and there is
+# no bank, so a `- [ ]` row is a mistake to be named, not a block silently left out.
+FILL_ANSWER_MODES = ("bank", "typed")
+# what a typed blank may give away when asked: its answer's first letter
+TYPED_HINTS = ("first-letter", "none")
 # what is said of a LaTeX drawing written between the fields of an exercise -- the mistake a model makes when it takes
 # the rule for a document (a block on lines of its own) into an exercise
 DRAWING_PLACE = ("a LaTeX drawing goes inside the prompt, not between the fields: write `prompt: |` and put every line "
@@ -481,7 +490,10 @@ def parse_exercise(lines, start):
                 errors.append("a follow-up cannot hold a follow-up")
                 continue
             errors.extend("step %d: %s" % (n, e) for e in step["errors"])
-    if primitive in ("choice", "placement") and mode != "boolean":
+            # a translation is rated by the learner, and a chain is judged step by step: it has no step to be
+            if step["primitive"] == "translate":
+                errors.append("step %d: a follow-up cannot hold a translate-sentence" % n)
+    if primitive in ("choice", "placement", "translate") and mode != "boolean":
         for row, line in zip(rows, row_lines):
             mm = _EX_MARKED_RE.match(row)
             # `- [سلام]{tl}` IS NOT A MARKED ROW.  A marker is a bracket of
@@ -524,6 +536,17 @@ def parse_exercise(lines, start):
             errors.append("fill-blanks text needs at least one [[slot]]")
         if slots != set(marked):
             errors.append("fill-blanks slots and [slot] answer rows differ")
+        answer_mode = (fields.get("answer-mode") or "bank").strip().lower()
+        hint = (fields.get("hint") or "").strip().lower()
+        if answer_mode not in FILL_ANSWER_MODES:
+            errors.append("answer-mode must be bank or typed")
+        elif answer_mode == "typed" and any(not x["mark"] for x in items):
+            errors.append("a typed fill-blanks has no bank: write every answer as - [slot] answer "
+                          "and remove the - [ ] rows")
+        if hint and hint not in TYPED_HINTS:
+            errors.append("hint must be first-letter or none")
+        elif hint == "first-letter" and answer_mode != "typed":
+            errors.append("hint: first-letter needs answer-mode: typed")
     elif primitive == "placement" and mode == "order":
         ranks = [x["mark"] for x in items]
         if not items or any(not re.fullmatch(r"\d+", x) for x in ranks):
@@ -533,6 +556,15 @@ def parse_exercise(lines, start):
         if subtype == "construct-sentence" and fields.get("answer-direction") \
                 and fields["answer-direction"].lower() not in ("rtl", "ltr"):
             errors.append("answer-direction must be rtl or ltr")
+    elif primitive == "translate":
+        if not (fields.get("text") or "").strip():
+            errors.append("translate-sentence needs text: the sentence to translate")
+        if not items:
+            errors.append("translate-sentence needs at least one - [x] known translation")
+        elif any(x["mark"].lower() != "x" for x in items):
+            errors.append("translate-sentence rows are known translations: write each as - [x] translation")
+        for item in items:
+            item["correct"] = True
     elif primitive == "matching" and not items:
         errors.append("matching exercise has no pairs")
     elif mode == "boolean":

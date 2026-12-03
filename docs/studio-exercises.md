@@ -1,6 +1,6 @@
 # Studio interactive exercises
 
-Studio exercises live in the Markdown source and render interactively in the web reader. They use one fenced container and four primitives: placement, choice, matching, and embedded flashcards; a fifth, the follow-up, is a chain of the others (see *Follow-up questions* below). The subtype on the opening line records the pedagogical purpose explicitly.
+Studio exercises live in the Markdown source and render interactively in the web reader. They use one fenced container and four primitives: placement, choice, matching, and embedded flashcards; a fifth, the follow-up, is a chain of the others (see *Follow-up questions* below); a sixth, `translate-sentence`, is a sentence translated whole and rated by the learner (see *Typed answers* below). The subtype on the opening line records the pedagogical purpose explicitly.
 
 ```markdown
 :::exercise single-choice
@@ -111,6 +111,23 @@ In a PDF, an RTL fill sentence is also right-aligned as a whole paragraph,
 including its final line; `content-direction: rtl` requests this for mixed
 sentences too.
 
+### Typed blanks
+
+`answer-mode: typed` (a0.8.0; the default is `bank`) turns every blank of a `fill-blanks` into a **text field** and leaves the bank out. Every `- [slot] answer` row is an answer that blank accepts: several rows for one slot are its alternatives (another spelling, a synonym that fits); the first is the one shown as the answer. A `- [ ]` row is refused (*a typed fill-blanks has no bank*), not dropped in silence. `hint: first-letter` (only with `typed`; `none` is the same as leaving it out) adds a **Hint** button under the sentence that shows each blank's first letter.
+
+```markdown
+:::exercise fill-blanks
+prompt: Type the missing word.
+text: [Il [[w]] abbaia.]{tl}
+answer-mode: typed
+hint: first-letter
+- [w] [cane]{tl}
+- [w] [cagnolino]{tl}
+:::
+```
+
+See *Typed answers* below for how a field behaves and how it is judged.
+
 `order-sentences` and `construct-sentence` use numbered rows. Their source order is the correct order; numbers make that answer explicit. The reader shuffles the blocks.
 
 For `construct-sentence`, the answer row flows from the target language's direction by default, and wrapped lines start at the same side. Use `answer-direction: rtl` or `answer-direction: ltr` to override that flow for a particular answer. This controls the order and wrapping of the movable chunks separately from `content-direction`, which controls the writing direction of the whole activity.
@@ -128,6 +145,34 @@ answer-direction: rtl
 - [3] [last block]{tl}
 :::
 ```
+
+## Typed answers
+
+Two things are typed rather than chosen (a0.8.0, made for the Words door and ordinary features of the dialect, so a document, a deck and the Words door draw them alike): the typed blank of `fill-blanks` (above) and `translate-sentence`.
+
+```markdown
+:::exercise translate-sentence
+prompt: Translate the sentence.
+text: The dog barks.
+- [x] [Il cane abbaia.]{tl}
+- [x] [Il cane latra.]{tl}
+:::
+```
+
+`text` is the sentence to translate, in the language translated **from** (usually the gloss language, so it is not marked); each `- [x]` row is a known translation, one or more. A `- [ ]` row, a missing `text` or no row at all is refused. A `translate-sentence` cannot be a step of a follow-up (*a follow-up cannot hold a translate-sentence*): a chain is judged step by step, and this is rated.
+
+**The field.** Every typed field (`.ex-typed-input`, `.ex-translate-input`) has `autocomplete`, `autocorrect`, `autocapitalize` off and `spellcheck="false"` -- a keyboard that corrects a word of the target language into a word of its own makes a right answer wrong -- and the target language's `lang` and `dir`, its font and its size (at least 16px, so a phone does not zoom in). A blank's field is as wide as its longest answer and a little more (`htmlgen._typed_width`: `ch` in a spaced script, `em` in an unspaced one), never wider than the line. When a field takes the focus on a phone, the sentence it belongs to is brought back above the keyboard once the keyboard is up. On a deck's study page a typed blank or a translation takes the focus as it is shown, and **Enter** checks a blank or compares a translation (Shift+Enter still breaks a line in a translation).
+
+**Judging** is done in the page (`app.js` `typedFold`, `judgeTyped`, `compareTranslation`), since a deck studied away from the computer has no server to ask. Both sides are folded as the dictionary folds a word (`lib/lookup.py` `_fold(_bare(word))`): what surrounds it taken off (a full stop, a question mark, quotes), the language's own marks (`languages.json` `strip`: Arabic's harakat), ZWNJ and ZWJ, Turkish's İ and I to i and ı, then the case. The language travels on the exercise as `data-fold-lang` and `data-fold-strip`, on `.ex-fill-typed` and `.ex-translate`. Two things more than the dictionary: both sides are NFC first (a keyboard and a book may compose a letter differently) and the spaces inside a sentence are made one. JavaScript has no `casefold()`: `toLowerCase()` with ß as ss and a final sigma as σ stands for it.
+
+- **A typed blank** is right when what was typed folds to one of its answers. **One letter off** -- one letter wrong, missing or added, or two side by side swapped -- is still wrong, but the blank is marked `answer-typo` and says *one letter off:* and the answer; any other wrong blank shows its answer. The exercise gets `data-typo="1"` when every wrong blank was a typo, and `data-hint-used="1"` once the Hint was pressed (both read by the Words door: right after the hint is rated Hard, a typo Again). Typing again takes the check's marks away. With **Check as I answer** on, a typed fill-in gets its own Check button: typing never says when it is finished.
+- **A translated sentence** is compared with **Compare** (or Enter). One that folds to a known translation is right (*Right: this is a known translation.*, `data-translated="match"`, the exercise marked correct); any other is shown **beside** the known ones (*Your translation* and *Known translations*, one above the other where the column is narrow) with *Compare the two, then rate your answer.* (`data-translated="compare"`). Either way the event `parseh:translated` ({match, typed}) is sent from the exercise. It is **self-graded like a flashcard**: `data-scored="0"`, so the page's Check exercises does not count it. `bindExercises` returns `compare` (and `hint`) beside `judge` for a page that drives it.
+
+**In a deck** a typed blank is a scored exercise like any other (Check, *Correct* or *Not quite*, the solution under a wrong one). A translation behaves as a flashcard: the answer bar's button says **Compare** (the exercise's own Compare is hidden there: one button for one thing), and after it come the four ratings, focused on Good; a translation that matched is sent with `result: true`, any other with `result: null`. Cramming (the studio's page and an exported deck alike) offers **Compare**, then **Wrong** and **Right**.
+
+**The editor's form**: *Fill in blanks* has *How the blanks are answered* (*Drag blocks from a bank* / *Type the answer (no bank)*), *Hint for typed blanks*, and under each blank *Other accepted answers, one a line*; a typed fill-in with distractors is refused. *Translate a sentence* (in the *Cards* group in the app mode, since it is rated as a card is) has the sentence and a list of known translations; it is not offered as a step of a follow-up. **The solved preview** fills each field with its first answer, and shows a translation's known translations.
+
+**On paper** a typed blank is the same rule as any blank, and its answers are not printed (a bank's blocks are, because they are the bank). A translation prints its sentence and lines to write on, about one for every forty characters of the sentence and two at least; the known translations are not printed.
 
 ## Matching
 

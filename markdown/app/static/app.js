@@ -2898,6 +2898,8 @@ const EXERCISE_DEFINITIONS = [
    description: "Provide alternatives and mark every valid answer."},
   {label: "Odd one out", subtype: "odd-one-out", editor: "choice",
    description: "Provide a group and mark the one item that does not belong."},
+  {label: "Translate a sentence", subtype: "translate-sentence", editor: "translate",
+   description: "A sentence to translate whole; the answer is compared with the known translations, and the learner rates it."},
   {label: "Embedded opposites flashcard", subtype: "flashcard", cardType: "opposites", editor: "flashcard",
    description: "A self-checked card with a word on one side and its opposite on the other."},
   {label: "Embedded Jolly flashcard", subtype: "flashcard", cardType: "jolly", editor: "flashcard",
@@ -2934,6 +2936,40 @@ function setTransliterationsHidden(v) {
   document.dispatchEvent(new CustomEvent("parseh:studio", {detail: {what: "transliteration"}}));
 }
 
+/* ---------------- typed answers (a0.8.0, the Words door) ----------------
+   A typed blank (`fill-blanks` with `answer-mode: typed`) and a sentence translated whole (`translate-sentence`) are
+   judged here, in the page: a deck studied away from the computer has no server to ask.  Both sides are folded the
+   way the dictionary folds a word (lib/lookup.py, _fold(_bare(word))): what surrounds it taken off (a full stop, a
+   question mark, quotes), the language's own marks (data-fold-strip, languages.json's `strip`: Arabic's harakat),
+   ZWNJ and ZWJ (`می‌کنم` and `میکنم` are one word written two ways), Turkish's two i's apart, then the case.  Two
+   things more than the dictionary: NFC first (a keyboard and a book may compose the same letter differently) and the
+   spaces inside a sentence made one, so a sentence with a double space is the same sentence. */
+function typedFold(text, holder) {
+  const code = (holder && holder.dataset.foldLang) || "", strip = (holder && holder.dataset.foldStrip) || "";
+  let w = String(text || "").normalize("NFC").replace(/^[^\p{L}\p{M}\p{N}]+|[^\p{L}\p{M}\p{N}]+$/gu, "");
+  if (strip) { try { w = w.replace(new RegExp("[" + strip + "]", "gu"), ""); } catch (e) { /* a range this browser cannot read */ } }
+  w = w.replace(/[‌‍]/g, "");
+  if (code === "tr") w = w.replace(/İ/g, "i").replace(/I/g, "ı");
+  // casefold(), as near as JavaScript comes: ß is ss and a final sigma is a sigma
+  return w.toLowerCase().replace(/ß/g, "ss").replace(/ς/g, "σ").replace(/\s+/g, " ");
+}
+/* One letter wrong, missing, added -- or two side by side swapped, the commonest slip of a finger -- and no more:
+   what is said apart as a typo.  It is still wrong; the Words door rates it so. */
+function typedOneOff(a, b) {
+  a = Array.from(a); b = Array.from(b);
+  if (a.join("") === b.join("") || Math.abs(a.length - b.length) > 1 || !a.length || !b.length) return false;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  if (a.length === b.length) {
+    const rest = (x, k) => x.slice(k).join("");
+    return rest(a, i + 1) === rest(b, i + 1)
+      || (a[i] === b[i + 1] && a[i + 1] === b[i] && rest(a, i + 2) === rest(b, i + 2));
+  }
+  const [long, short] = a.length > b.length ? [a, b] : [b, a];
+  return long.slice(i + 1).join("") === short.slice(i).join("");
+}
+/* ---------------- end of typed answers' helpers ---------------- */
+
 function bindExercises(container, opts = {}) {
   // EVERY PIECE OF RENDERED HTML IN THIS TOOLBOX COMES PAST HERE -- the
   // document page, the editor's preview, the exercise form's stage, a deck
@@ -2957,7 +2993,7 @@ function bindExercises(container, opts = {}) {
      what is wrong, with none of a chain's markup, so it has nothing to bind */
   const isChain = ex => ex.dataset.primitive === "chain" && ex.classList.contains("ex-chain");
   const exercises = everything.filter(ex => !isChain(ex));
-  if (!everything.length) return {judge: () => false, exercises: [], chains: []};
+  if (!everything.length) return {judge: () => false, exercises: [], chains: [], compare: () => null, hint: () => {}};
   $$(".ex-flashcard[data-first]", container).forEach(drawFirstSide);
 
   showTransliterationChoice();
@@ -2983,7 +3019,10 @@ function bindExercises(container, opts = {}) {
     if (preview) return;
     ex.classList.remove("correct", "incorrect");
     $$(".answer-correct,.answer-wrong,.answer-missed", ex).forEach(x =>
-      x.classList.remove("answer-correct", "answer-wrong", "answer-missed"));
+      x.classList.remove("answer-correct", "answer-wrong", "answer-missed", "answer-typo"));
+    // a typed blank's answer, said under it when it was wrong (typed answers, a0.8.0)
+    $$(".ex-typed-expected", ex).forEach(x => { x.hidden = true; x.textContent = ""; });
+    delete ex.dataset.typo;
     $$(".ex-explanation", ex).forEach(why => {
       why.hidden = true; why.classList.remove("success", "error");
     });
@@ -3014,7 +3053,9 @@ function bindExercises(container, opts = {}) {
       return groups.length > 0 && groups.every(g => g.dataset.choice === "single");
     }
     if (ex.dataset.primitive === "matching") return $$(".ex-match-drop", ex).length > 0;
-    return ex.dataset.primitive === "placement" && ex.dataset.subtype === "fill-blanks" && $$(".ex-blank", ex).length > 0;
+    // a typed blank is never done being typed: it has its own Check, as a sentence to order has
+    return ex.dataset.primitive === "placement" && ex.dataset.subtype === "fill-blanks" && $$(".ex-blank", ex).length > 0
+      && !$(".ex-fill-typed", ex);
   }
   function answered(ex) {
     if (ex.dataset.primitive === "choice") return $$(".ex-choice-group", ex).every(g => $(".ex-option.selected", g));
@@ -3500,6 +3541,7 @@ function bindExercises(container, opts = {}) {
   }
   function judgePlacement(ex) {
     let good = true;
+    if (ex.dataset.subtype === "fill-blanks" && $(".ex-fill-typed", ex)) return judgeTyped(ex);
     if (ex.dataset.subtype === "fill-blanks") {
       $$(".ex-blank", ex).forEach(drop => {
         const item = $(".ex-item", drop), ok = itemFits(item, drop);
@@ -3544,6 +3586,103 @@ function bindExercises(container, opts = {}) {
     });
     return good;
   }
+
+  /* ----------------------------------------------------------- typed answers (a0.8.0)
+     A typed blank is right when what was typed folds to one of the answers its slot takes (typedFold); one letter
+     off is still wrong, but marked `answer-typo` and said so, and the exercise says `data-typo="1"` when every wrong
+     blank was a typo -- the Words door reads it.  `data-hint-used="1"` says the Hint was pressed before the check. */
+  function judgeTyped(ex) {
+    const holder = $(".ex-fill-typed", ex);
+    let good = true, typos = 0, wrong = 0;
+    $$(".ex-typed", ex).forEach(blank => {
+      const input = $(".ex-typed-input", blank), typed = typedFold(input.value, holder);
+      let accept = [];
+      try { accept = JSON.parse(blank.dataset.accept || "[]"); } catch (e) { /* none */ }
+      const folded = accept.map(a => typedFold(a, holder));
+      const ok = !!typed && folded.includes(typed);
+      const typo = !ok && !!typed && folded.some(a => typedOneOff(a, typed));
+      blank.classList.add(ok ? "answer-correct" : "answer-wrong");
+      if (typo) blank.classList.add("answer-typo");
+      if (!ok) {
+        good = false; wrong++; if (typo) typos++;
+        const said = $(".ex-typed-expected", blank);
+        if (said && accept.length) { said.textContent = (typo ? "one letter off: " : "") + accept[0]; said.hidden = false; }
+      }
+    });
+    if (wrong && typos === wrong) ex.dataset.typo = "1";
+    return good;
+  }
+  /* Compare, on a translated sentence: an answer that folds to a known translation is right; any other is shown
+     beside the known ones, for the learner to rate as a flashcard is rated.  Said to whoever listens as the event
+     `parseh:translated` ({match, typed}) and on the exercise as data-translated="match" or "compare". */
+  function compareTranslation(ex) {
+    const box = $(".ex-translate", ex);
+    if (!box || ex.dataset.translated) return null;
+    const input = $(".ex-translate-input", box), typed = input ? input.value : "";
+    let accept = [];
+    try { accept = JSON.parse(box.dataset.accept || "[]"); } catch (e) { /* none */ }
+    const mine = typedFold(typed, box);
+    const match = !!mine && accept.some(a => typedFold(a, box) === mine);
+    $(".ex-translate-typed", box).textContent = typed.trim() || "(nothing written)";
+    const verdict = $(".ex-translate-verdict", box);
+    verdict.textContent = match ? "Right: this is a known translation." : "Compare the two, then rate your answer.";
+    verdict.className = "ex-translate-verdict " + (match ? "success" : "");
+    $(".ex-translate-reveal", box).hidden = false;
+    $$(".ex-translate-bar", box).forEach(x => { x.hidden = true; });
+    if (input) input.readOnly = true;
+    ex.dataset.translated = match ? "match" : "compare";
+    if (match) ex.classList.add("correct");
+    $$(".ex-image-answer", ex).forEach(img => { img.hidden = false; });
+    $$(".ex-audio-answer", ex).forEach(b => { b.hidden = false; });
+    $$(".ex-explanation", ex).forEach(why => {
+      const wanted = why.dataset.explanationFor;
+      why.hidden = !!wanted && wanted !== (match ? "correct" : "incorrect");
+    });
+    const said = {match, typed};
+    ex.dispatchEvent(new CustomEvent("parseh:translated", {bubbles: true, detail: said}));
+    return said;
+  }
+  function showHint(ex) {
+    $$(".ex-typed", ex).forEach(blank => {
+      const hint = $(".ex-typed-hint", blank);
+      if (hint && blank.dataset.first) { hint.textContent = blank.dataset.first + "…"; hint.hidden = false; }
+    });
+    ex.dataset.hintUsed = "1";
+    $$(".ex-hint", ex).forEach(b => { b.disabled = true; });
+  }
+  if (!preview) {
+    listen(container, "click", e => {
+      const hint = e.target.closest(".ex-hint"), cmp = e.target.closest(".ex-translate-check");
+      if (hint && container.contains(hint)) showHint(hint.closest(".exercise"));
+      if (cmp && container.contains(cmp)) compareTranslation(cmp.closest(".exercise"));
+    });
+    // typing again after a check takes its marks away, as moving a block does
+    listen(container, "input", e => {
+      const field = e.target.closest && e.target.closest(".ex-typed-input");
+      const ex = field && field.closest(".exercise");
+      if (ex && (ex.classList.contains("correct") || ex.classList.contains("incorrect"))) clearFeedback(ex);
+    });
+    // Enter in a translation compares (a sentence has no line to break); Shift+Enter still breaks one
+    listen(container, "keydown", e => {
+      if (e.key !== "Enter" || e.shiftKey || e.isComposing || !e.target.matches || !e.target.matches(".ex-translate-input")) return;
+      e.preventDefault();
+      compareTranslation(e.target.closest(".exercise"));
+    });
+    /* ON A PHONE THE KEYBOARD TAKES HALF THE SCREEN, and the shell shrinks the page to what is left: the sentence
+       being answered is brought back above the field once the keyboard is up, never left under it. */
+    listen(container, "focusin", e => {
+      const field = e.target.closest && e.target.closest(".ex-typed-input, .ex-translate-input");
+      if (!field) return;
+      const keep = field.closest(".ex-fill-typed") || $(".ex-translate-text", field.closest(".ex-translate") || container);
+      setTimeout(() => {
+        if (!keep || !keep.isConnected || document.activeElement !== field) return;
+        const r = keep.getBoundingClientRect(), f = field.getBoundingClientRect();
+        const high = window.visualViewport ? window.visualViewport.height : innerHeight;
+        if (r.top < 0 || f.bottom > high) keep.scrollIntoView({block: "start", behavior: "smooth"});
+      }, 350);
+    });
+  }
+  /* ----------------------------------------------------------- end of typed answers */
 
   /* AN ORDERING EXERCISE MUST NOT BE DEALT ALREADY SOLVED.  A fair shuffle
      of two blocks comes out in the answer's order half the time, of three
@@ -3776,8 +3915,8 @@ function bindExercises(container, opts = {}) {
     });
   }
   // the study page checks one exercise at a time with the same judge the
-  // "Check exercises" button uses
-  return {judge, exercises: everything, chains};
+  // "Check exercises" button uses; a translated sentence is compared (typed answers, a0.8.0)
+  return {judge, exercises: everything, chains, compare: compareTranslation, hint: showHint};
 }
 
 /* ---------------- index page ---------------- */
