@@ -59,6 +59,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, "markdown", "app"))
 import languages                                              # noqa: E402
 import wordgen                                                # noqa: E402
+import wordsense                                              # noqa: E402
 import wordpack                                               # noqa: E402
 import srs                                                    # noqa: E402
 
@@ -1144,8 +1145,14 @@ def add_word(code, gloss, text):
             k = _pack_key(c, text, code)
             if c.execute("SELECT 1 FROM word WHERE key = ?", (k,)).fetchone():
                 hits.append((k, "word"))
+            # A translation is stored under the gloss index's key, which for English is a stem
+            # ("happy" is kept as "happi", "house" as "hous"): the typed meaning is folded the
+            # same way, and its plain spelling is asked for too, as the shown form keeps it.
             g = wordgen.fold_text(text, gloss)
-            for (k2,) in c.execute("SELECT key FROM trans WHERE trans = ? ORDER BY n DESC LIMIT 12", (g,)):
+            gx = wordsense.GlossIndex(gloss)
+            g2 = " ".join(k for _s, k in gx.tokens(text))
+            for (k2,) in c.execute("SELECT key FROM trans WHERE trans IN (?, ?) OR lower(shown) = ? "
+                                   "GROUP BY key ORDER BY max(n) DESC LIMIT 12", (g, g2, text.lower())):
                 hits.append((k2, "meaning"))
             for k2, by in hits:
                 if k2 in seen:

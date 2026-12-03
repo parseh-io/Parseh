@@ -255,6 +255,10 @@ class Queue(Base):
         self.assertEqual(got["found"][0]["meanings"][0]["shown"], "dog")
         r = wordstore.add_confirm(*self.pair, "banca", "bench", now=T0)
         self.assertEqual(r["key"], "banca|bench")      # the meaning chosen selects the sense
+        # lane G: the meaning typed as English is, not as the pack keys it ("happy" is kept as "happi")
+        got = wordstore.add_word(*self.pair, "Dogs")
+        self.assertEqual({f["key"] for f in got["found"]}, {"cane", "cagnolino"})
+        self.assertEqual({f["by"] for f in got["found"]}, {"meaning"})
 
     def test_filters_and_the_placement_marker(self):
         r = wordstore.next(*self.pair, {"level": 2}, T0)
