@@ -20,15 +20,27 @@ and the pictures if you want them. There are two ways to get the pack.
 
 - **Build it on another computer…** asks one of your paired computers that
   has the pair's sentences to build the pack and send it here. The sheet
-  says which computers can, and why another cannot; the pair's page then
-  shows the work's progress, with **Stop**, and says where it was built
-  once it is here. The device keeps only the pack, a few tens of
-  megabytes, and never the sentences it was made from.
+  says how big the pack is (as that computer has it, or estimated from its
+  sentences), the room left on the device, which computers can, and why
+  another cannot; the pair's page then shows the work's progress, with
+  **Stop**, and says where it was built once it is here. The device keeps
+  only the pack, a few tens of megabytes, and never the sentences it was
+  made from.
 - **Get the sentences here…** fetches the sentences onto the device and
   builds the pack there, with the same buttons as on a computer ([The
   sentences and the practice pack](practice-pack.md)). The **Get** sheet
   says the size and the room left on the device before anything is
   fetched.
+
+**When a fetched pack is behind.** A pack built on another computer was
+made from that computer's sentences. Once that computer has fetched its
+sentences or its dictionary again, or built the pack again, the pair's
+page says *The pack is behind*, and why, with **Fetch it again from**
+that computer. It goes by what the computer said the last time it was
+reached, so a computer that is off says nothing new until it is back. A
+device that has fetched sentences of its own builds the pack itself:
+when they are newer than those the pack was made from, the button is
+**Build it here**.
 
 **Pictures for Words only.** Every ARASAAC pictogram together is about
 160 MB. A device that wants pictures only for its words can fetch just the

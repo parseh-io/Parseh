@@ -420,9 +420,11 @@ As built (lane D). The module docstring lists the API; what a later lane needs t
   `job` too. `from` is `syncjobs.who_can` with each device's reason; `pack-ask {prefer}` starts
   `syncjobs.start_words_pack` (the device gate of getting sentences), `pack-stop`/`pack-clear {id}` cancel or
   forget a job, 404 for a job of another pair. The pair's page says the pack's state in words ("Build it
-  again" when behind), builds here when the sentences are here, else offers "Build it on another
-  computer…" with its progress, its end and Stop, and where ARASAAC has nothing points to "Pictures for
-  Words only".
+  again" when behind; "Build it here" for a fetched pack once the sentences are here; "Fetch it again from
+  <computer>" for a fetched pack its computer has moved past), builds here when the sentences are here, else
+  offers "Build it on another computer…" (with the pack's size and the room left) with its progress, its
+  end and Stop, and where ARASAAC has nothing points to "Pictures for Words only". `from` also answers
+  `free` and `estimate`.
   A conflict of `answer` is a 409 with its `conflict` reason; a refusal of the store a 400.
 - Who may write: every device that has been let in, as for decks (`serve._gate`); nothing more is asked.
   Building a pack is a task (`lib/tasks.py`, kind `words`, resumed as `wordpack` after a restart) and
@@ -480,23 +482,64 @@ exercise from it). It gets one built here (lane C's `wordpack.build`, from its o
 paired computer and fetched**, as one of the jobs a device already sends:
 
 - The job `words-pack`, args `{"lang": code, "gloss": gloss}` (`ar.egy` for a variety). A computer can when
-  its capabilities' `word_corpora` (the pairs it has a corpus of, `["it-en", …]`) hold the pair. It sends
+  its capabilities' `word_corpora` (the pairs it has a corpus of, `["it-en", …]`) hold the pair; its
+  `word_packs` (`wordjobs.packs_here()`) say of each such pair `{"corpus_built", "dict_built", "pairs",
+  "pack": null | {"state", "size", "made_at"}}` (lane K: what a device judges a fetched pack and a pack's
+  size by). It sends
   its own pack as it is when that pack is current (`pack_state`), else builds it first (`wordpack.build`,
   with the job's progress bar and Stop), and sends a copy as the one output file `pack.words.db`. The
   device checks it (this format, this very pair, `PRAGMA quick_check`), writes `fetched_from` (the
-  computer's name) and `fetched_at` into its meta, and swaps it in with one `os.replace`
+  computer's name), `fetched_from_id` (its install id), `made_at` (when that computer wrote its own pack, the
+  job's result) and `fetched_at` into its meta, and swaps it in with one `os.replace`
   (`wordjobs.install`). A pack of another pair, or a damaged one, ends the job failed in words, and is not
-  fetched again at every look. The notification says "Practice pack ready … Tap to study."
+  fetched again at every look. The notification says "Practice pack ready … Tap to study." and lands on
+  the pair's page, `/words/<code>-<gloss>/` (it named `/m/words/`, which nothing serves, until lane K).
 
-**A rebuilt corpus rebuilds the pack — by being seen, not by a hook.** Nothing rebuilds a pack behind the
-learner's back (Italian's takes minutes). `wordjobs.pack_state` compares the pack's `corpus_built` and
-`dict_built` with the corpus's and the dictionary's `built` now, and the files' times with the pack's (a
-corpus fetched again the same day has the same date stamp): a pack built here is `behind` when either was
-fetched again after it, or a dictionary was installed after a pack built without one; the page offers
-"Build it again" with the reason. A pack fetched from another computer was made from that computer's
-corpus: nothing here can call it behind, so it never is (fetching it again is the learner's to ask).
-ARASAAC or WordNet installed after the pack are not compared (the pack's `has` says what it had; a
-rebuild adds them).
+**A rebuilt corpus rebuilds the pack** (the owner's spec; lane K replaced lane F's "by being seen, not by a
+hook", which the spec does not allow). When the reading help has fetched a pair's sentences again —
+`serve._reading_work`, which a Get, a Rebuild, a step of "get everything" and a resume after a restart all
+run — and the pair has a pack here, `wordspage.rebuild_after_corpus(code, gloss)` starts its build as an
+ordinary task (`build_start`: the activity list, the pair's page's progress line, Cancel). One corpus is one
+pair, so it is that pair's one pack. It runs after the corpus's job has ended well, never as part of it: a
+pack that cannot be built is not the corpus's failure. A build stopped or failed leaves the old pack
+(`wordpack.build` writes beside it), which `pack_state` then calls behind. A pair with sentences and no pack
+gets none. Schedules are untouched: their keys are words. (`lib/corpus.py` keeps each thread's file stamp
+beside its connection, as `lib/lookup.py` does: one stamp shared by every thread let a kept-alive
+connection read the replaced corpus for ever, and called the new pack behind the old corpus.)
+
+What remains the learner's to start, as "Build it again" with the reason: a dictionary installed or
+fetched again after the pack (and what lane I adds to `wordpack_stale`: frequency or CEFR lists). A pack
+built here is `behind` when the pack's `corpus_built`/`dict_built` differ from the corpus's and the
+dictionary's `built` now, or their files are newer than the pack (a corpus fetched again the same day has
+the same date stamp). ARASAAC or WordNet installed after the pack are not compared (the pack's `has` says
+what it had; a rebuild adds them).
+
+**A pack fetched from another computer** (`fetched_from` in its meta) is judged, and offered its fix, by
+what can honestly be known on this device (`pack_state`'s `action`):
+
+- this device has the pair's sentences itself: behind when they, or its dictionary, are NEWER (as dates)
+  than those the pack was built from — two devices fetch on different days, so a stamp that merely
+  differs says nothing. Action `build`: "Build it here".
+- it has none: behind when the computer that built it last said (its capabilities' `word_packs`, read from
+  `syncjobs.heard_caps(id)`, never a call from the page's thread; a stale or missing answer is asked again
+  in the background for the next look) that its sentences' or dictionary's stamp is not the pack's, that
+  its own pack is behind or of another format, or that it wrote its own pack after `made_at`. Action
+  `fetch`: "Fetch it again from <computer>" (`pack-ask` with `prefer` that computer). Never heard from:
+  not behind.
+
+A computer's capabilities are worked out again at once after it builds a pack or fetches sentences
+(`syncjobs.caps_changed()`), and a device forgets a computer's answer when a pack from it is installed, so
+neither calls a pack just fetched behind for the minute of `CAPS_TTL`.
+
+**The pack's size before it is asked** ("Build it on another computer…"): `GET /words/api/from` answers
+`free` (bytes free where packs go, `lookuppage.disk_free`) and `estimate`, and each computer's `size` with
+`size_how`: `theirs` (its own current pack's size), `estimate` (from its corpus's `pairs`), or none. The
+estimate (`wordjobs.estimate_size(code, gloss, pairs)`) scales the packs measured (Italian–English 29 MB
+from 721,766 pairs, Japanese–English 48 MB from 280,448, Persian–English 4 MB from 8,464): a measured pair
+by its own rate, a language without spaces by Japanese's, any other by Italian's, never under 4 MB; a
+measured pair with no count says its measured size. The sheet says the size, the room left on the device
+("This device has … free.", one line with the corpus's Get sheet), and warns when less than twice the size
+is free (the pack arrives beside the old one).
 
 ### The API for the door's pages (lane E)
 
@@ -504,7 +547,8 @@ rebuild adds them).
 syncjobs.start_words_pack(code, gloss, prefer=None, link=None) -> job
     "Get it from a computer": asks a paired computer to build and send the pack.  One open job per pair: a
     job of this pair still waiting or running is answered again, not asked twice.  `prefer` = a partner id
-    (the page's "from <computer>"); `link` = where the notification lands (default "/m/words/").
+    (the page's "from <computer>"); `link` = where the notification lands (default "/words/<code>-<gloss>/",
+    the pair's page; the page passes the same).
     ValueError (wordjobs.WordsJobError) for a pair this Parseh does not know.
 syncjobs.words_pack_job(code, gloss) -> job | None      the newest pack job of this pair asked here
     job = syncjobs.view()'s shape: {"id", "kind": "words-pack", "title": "Practice pack: Italian–English",
@@ -517,7 +561,11 @@ syncjobs.who_can("words-pack", {"lang": code, "gloss": gloss}) -> [{"id", "name"
     the computers to offer ("can" None: never heard from)
 syncjobs.can_here("words-pack", {...}) -> (bool, why)   this computer has the corpus (build here instead)
 wordjobs.pack_state(code, gloss) -> {"state": "missing"|"old format"|"current"|"behind", "why": "" | words,
-    "built", "size", "words", "fetched_from", "fetched_at", "corpus": bool (this device can build it)}
+    "action": ""|"build"|"fetch", "built", "size", "words", "fetched_from", "fetched_from_id", "fetched_at",
+    "corpus": bool (this device can build it)}
+wordjobs.estimate_size(code, gloss, pairs=None) -> bytes | None;  wordjobs.packs_here() -> caps' word_packs
+syncjobs.heard_caps(pid) -> caps | None (cached; asks again in the background);  syncjobs.caps_changed()
+wordspage.rebuild_after_corpus(code, gloss) -> task id | None  (serve._reading_work, after a corpus job)
 wordjobs.wordpack_stale(code, gloss) -> "" | why        "" also for a missing pack (missing is not behind)
 wordjobs.pair_words(code, gloss) -> "Italian–English"
 ```
