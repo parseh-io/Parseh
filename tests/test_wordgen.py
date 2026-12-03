@@ -260,6 +260,19 @@ class Rules(Base):
         card = self.make("cavallo", cfg=off)
         self.assertEqual((card["form"], card["graded"]), (6, "self"))
 
+    def test_a_usage_note_is_no_meaning_and_a_gloss_line_gives_each_of_its_glosses(self):
+        # lane G on the owner's Persian: را was a card "What does را mean?" whose answer to type was
+        # "Follows certain nouns being used adverbially, or as an exclamation"
+        self.pack.execute("DELETE FROM trans WHERE key = 'mela'")
+        self.pack.execute("UPDATE word SET gloss = 'Used to mark the direct object' WHERE key = 'mela'")
+        for i in range(30):
+            ex = self.make("mela", None, "u%d" % i, direction="comprehension", cfg={"pictures": False})
+            self.assertIsNone(ex)
+        self.pack.execute("UPDATE word SET gloss = 'apple; fruit of the apple tree' WHERE key = 'mela'")
+        ex = self.make("mela", None, "u", direction="comprehension", cfg={"pictures": False})
+        self.assertEqual(ex["form"], 6)
+        self.assertIn("apple", ex["accept"])
+
     def test_pictures_setting_and_sensitive_flags(self):
         self.assertNotIn("image:", self.make("cane", cfg={"pictures": False})["markdown"])
         # cavallo's only single-name pictogram is flagged: never shown

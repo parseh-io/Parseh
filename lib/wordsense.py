@@ -382,6 +382,9 @@ def shown_forms(dsts_hits, translations, gx=None):
             # the translation's own word before a synonym that stood for it
             own = {h: c for h, c in got.items() if gx.fold(h) == t.trans}
             got = own or got
+            # the word, not a contraction of it with another ("that", not "that's")
+            whole = {h: c for h, c in got.items() if "'" not in h and "’" not in h}
+            got = whole or got
         lower = {}
         for h, c in got.items():
             lower[h.lower()] = lower.get(h.lower(), 0) + c

@@ -518,6 +518,18 @@ class OtherScripts(Tree):
         self.assertIsNotNone(c.execute("SELECT 1 FROM word WHERE key='انگلیسی'").fetchone())
         self.assertIsNotNone(c.execute("SELECT 1 FROM word WHERE key='دوست'").fetchone())
 
+    def test_the_gloss_is_the_sense_the_sentences_use(self):
+        # به is "quince" first in the dictionary and "to" in nearly every sentence: the owner's Persian
+        # pack taught its fourth commonest word as a fruit (lane G)
+        to = [("من به مدرسه می‌روم.", "I go to school."),
+              ("او به خانه رفت.", "He went to the house."),
+              ("ما به بازار می‌رویم.", "We are going to the market."),
+              ("نامه را به او دادم.", "I gave the letter to him.")]
+        self.corpus("fa", "en", to + FA)
+        self.dictionary("fa", [(1, "به", "noun", "quince", []), (2, "به", "prep", "to; toward", [])])
+        c = self.build("fa", "en")
+        self.assertEqual(c.execute("SELECT gloss FROM word WHERE key='به'").fetchone()[0], "to; toward")
+
     def test_japanese_is_located_by_its_own_pieces(self):
         entries = [(1, "はし", "noun", "chopsticks", []), (2, "で", "particle", "with", []),
                    (3, "私", "pron", "I", []), (4, "は", "particle", "topic marker", []),

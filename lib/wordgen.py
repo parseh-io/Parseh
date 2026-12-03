@@ -332,9 +332,12 @@ def _distractors(pack, word, n, rng, *, mature=False, want="head", avoid_keys=()
                 continue
             seen.add(k)
             if want == "gloss":
+                # a meaning the sentences gave, as the right one is: a dictionary's gloss line
+                # ("The name of the Latin script letter E/e", "chief executive officer, CEO")
+                # stands out among four words and gives the answer away
                 t = _trans(pack, k)
-                val = (t[0]["shown"] if t else "") or gloss
-                if not val or val.casefold() in right or (t and t[0]["trans"] in avoid_trans):
+                val = t[0]["shown"] if t else ""
+                if not val or val.casefold() in right or t[0]["trans"] in avoid_trans:
                     continue
             elif want == "pict":
                 p = _pictures(pack, k, here)
@@ -382,6 +385,25 @@ def _like_form(pack, key, head, answer):
     if best != head and answer[:1].isupper():
         best = best[:1].upper() + best[1:]
     return best
+
+
+_NOTE = re.compile(r"(Used|Denotes|Forms|Expresses|Indicates|Introduces|Marks|Follows|Precedes|Placed|"
+                   r"Attached|Refers|Shows|Signals|Emphasi[sz]es|Alternative|Synonym|Abbreviation|Initialism|"
+                   r"Clipping|Plural|Feminine|Masculine|Diminutive)\b|used (?:to|in|as|with|for)\b|"
+                   r"(?i:the name of the latin script letter)")
+
+
+def _meaning_answers(meanings, gloss):
+    """What a typed meaning may be: each meaning, and each of its glosses ("to; toward",
+    "dog, male dog"), with and without an infinitive's "to"."""
+    out = []
+    for m in meanings:
+        for part in [m] + re.split(r"[,;]", m):
+            f = fold_text(part, gloss)
+            for v in (f, re.sub(r"^to ", "", f)):
+                if v and v not in out:
+                    out.append(v)
+    return out
 
 
 def _meaning_here(s, trans, added, fallback=None):
@@ -535,7 +557,9 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
     meanings = [t["shown"] for t in trans if not u["trans"] or t["trans"] == u["trans"]]
     if added and added.get("meaning"):
         meanings = [added["meaning"]] + [m for m in meanings if m.casefold() != added["meaning"].casefold()]
-    if not meanings and word.get("gloss"):
+    if not meanings and word.get("gloss") and not _NOTE.match(word["gloss"]):
+        # a dictionary's note on how a word is used ("Used to mark the direct object", را) is no
+        # meaning to type or to choose: such a word has only its sentences (or a picture)
         meanings = [word["gloss"]]
 
     # the sentences this unit may use
@@ -741,7 +765,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
                     ("direction", "reverse" if production else "forward")])
             ex["answer"] = head if production or form == 7 else meanings[0]
             ex["accept"] = [fold(head, code)] if production or form == 7 else \
-                [fold(m, gloss) for m in meanings]
+                _meaning_answers(meanings, gloss)
             if not (production or form == 7):
                 ex["judge_lang"] = gloss
         elif form == 7 or production:
@@ -766,7 +790,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
                 ("answer-mode", "typed"), ("text", "[[w]]")],
                 ["- [w] %s" % _gl(m, G) for m in meanings[:6]])
             ex["answer"] = meanings[0]
-            ex["accept"] = [fold_text(m, gloss) for m in meanings]
+            ex["accept"] = _meaning_answers(meanings, gloss)
             ex["judge_lang"] = gloss
     else:  # 8, picture choice
         head = word["head"]

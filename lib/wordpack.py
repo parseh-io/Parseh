@@ -242,7 +242,9 @@ _STALE_NOTE = re.compile(r"\b(archaic|obsolete|poetic|latinism|dated|rare|altern
 _NOT_WORDS = frozenset(("character", "syllable", "prefix", "suffix", "interfix", "infix", "symbol",
                         "punct", "abbrev", "romanization", "circumfix"))
 _SENT_END = re.compile(r"[.!?。！？؟…]+[\"'”’»)\]」』]*\s*$")
-_USAGE = re.compile(r"(Used|Denotes|Forms|Expresses|Indicates|Introduces|Marks|"
+_ARTICLES = frozenset(("a", "an", "the"))
+_USAGE = re.compile(r"(Used|Denotes|Forms|Expresses|Indicates|Introduces|Marks|Follows|Precedes|Placed|"
+                    r"Attached|Refers|Shows|Signals|Emphasizes|Emphasises|"
                     r"Alternative|Synonym|Abbreviation|Initialism|Clipping|Plural|"
                     r"Feminine|Masculine|Diminutive)\b")
 _TEX_MACRO = re.compile(r"\\[a-zA-Z]+\*?")
@@ -832,18 +834,43 @@ class _Builder:
             self._ecols = _cols(self.dict, "entry") if self.dict else set()
         return self._ecols
 
-    def first_gloss(self, senses):
-        """The first sense that is a gloss and not a usage note ("Used as a
-        copula."), without its brackets; the first of any where all are."""
+    def first_gloss(self, senses, dsts=()):
+        """The word's gloss: a sense that is a gloss and not a usage note ("Used as a
+        copula."), without its brackets -- the one whose words the word's own
+        translations use most, else the first; the first of any where all are notes.
+
+        The first is the dictionary's order, not the language's: Persian به is "quince"
+        before it is "to", and the door taught the fourth commonest word of Persian as
+        a fruit.  The sentences say which sense is meant (here "to" in most of them)."""
         plain = []
         for _line, text in senses:
             t = re.sub(r"\([^()]*\)", "", text).strip(" ;,.")
             if t:
                 plain.append(t)
-        for t in plain:
-            if not _USAGE.match(t) and ". " not in t:
-                return t[:120]
-        return plain[0][:120] if plain else ""
+        glosses = [t for t in plain if not _USAGE.match(t) and ". " not in t]
+        if not glosses:
+            return plain[0][:120] if plain else ""
+        if dsts:
+            gx = self.gx
+            stop = gx.stop()
+            docs = [gx.keys(d) for d in dsts]
+            need = max(2, 0.2 * len(docs))
+
+            def hits(t, content_only):
+                keys = set()
+                for part in re.split(r"[,;]", t):
+                    pk = gx.keys(part) - _ARTICLES
+                    content = {k for k in pk if k not in stop}
+                    keys |= content if content_only else pk
+                return sum(1 for d in docs if keys & d) if keys else 0
+            # the dictionary's first stands where the sentences use it at all
+            if hits(glosses[0], False) < need:
+                for content_only in (True, False):
+                    scored = [(hits(t, content_only), -i, t) for i, t in enumerate(glosses)]
+                    n, _i, t = max(scored)
+                    if n >= need:
+                        return t[:120]
+        return glosses[0][:120]
 
     def ref_of(self, kind, nos, src, dst):
         if nos and all(x is not None for x in nos):
@@ -1081,15 +1108,15 @@ class _Builder:
             if not w.multi and self.gloss_name(w, cands):
                 continue
             senses = self.senses_of(w) if self.dict_gloss else []
-            gloss = self.first_gloss(senses) if senses else ""
+            sample = self.sample(w)
+            gloss = self.first_gloss(senses, [s["dst"] for s in cands] + sample) if senses else ""
             picts = self.pictograms_of(w, gloss)
             if not cands and not gloss and not picts:
                 continue
             # a usage note ("Used to mark the direct object") names no
             # translation; its words would be taken for one
             named = [x for x in senses if not _USAGE.match(x[1])]
-            trs = ws_mod.find([s["dst"] for s in cands], gx, named or None, self.synonyms,
-                              self.sample(w))
+            trs = ws_mod.find([s["dst"] for s in cands], gx, named or None, self.synonyms, sample)
             hits = []
             for s in cands:
                 s["trans"], s["hit"] = ws_mod.assign(s["dst"], trs, gx)
