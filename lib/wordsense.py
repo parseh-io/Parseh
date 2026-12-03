@@ -53,6 +53,7 @@ MIN_HITS = 3
 EXTRA_SHARE = 0.3
 # ... and it is this many times likelier in them than in the corpus.
 MIN_LIFT = 3.0
+CONFIRMED_HITS = 2          # sentences that keep a translation Wiktionary's tables confirm (C10)
 # A candidate whose sentences are mostly (this share) sentences of a stronger
 # one is that one's collocate, not a sense of its own.
 COLLOCATE_SHARE = 0.6
@@ -350,7 +351,8 @@ def _families(keys):
     return fam
 
 
-def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_keys=None, aligned=None):
+def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_keys=None, aligned=None,
+         confirmed=None):
     """The translations of one word: [Translation], strongest first.
 
     `dsts` are the gloss sides of its sentences; `sample` more of them, only
@@ -364,7 +366,10 @@ def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_k
     own dictionary senses (EXPLAINED_SHARE); `base_keys` the keys of the word
     a compound is built on (chiamarla: chiamare's), never explained away;
     `aligned` {dst: (keys, phrases, written)}, the gloss words word alignment
-    gives the word in that sentence (lib/wordalign.py).
+    gives the word in that sentence (lib/wordalign.py); `confirmed` the gloss
+    keys an English entry's translation table ties the word to (C10: dog for
+    cane), kept on CONFIRMED_HITS sentences, with no lift asked and never
+    explained away.
 
     WITH AN ALIGNMENT, A SENTENCE COUNTS ONLY THE WORDS THAT ARE THIS WORD'S.
     The rest of its translation is the other words' (novello's sentences are
@@ -488,7 +493,15 @@ def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_k
     # THE CORPUS NAMES THE REST, for every pair: over-represented words.
     need = max(MIN_HITS, int(math.ceil((EXTRA_SHARE if out else MIN_SHARE) * n)))
     cands = []
+    sure = confirmed or frozenset()
     for k, c in count.items():
+        if k in sure and c >= CONFIRMED_HITS and k not in stop and len(k) >= 2 \
+                and not any(k in t.variants for t in out):
+            # WIKTIONARY NAMES IT TOO: a word of few sentences keeps a translation two of them
+            # write, where the corpus alone asks three and a share of them
+            cands.append(Translation(k, variants=members.get(k, ())))
+            cands[-1].k = c
+            continue
         if c < need or k in stop or len(k) < 2 or k.isdigit():
             continue
         if " " in k:
@@ -539,7 +552,7 @@ def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_k
             continue
         stronger = [o for o in out if o.k >= t.k or o.dict_sense >= 0]
         shared = sum(1 for d in mine if any(o.variants & d for o in stronger))
-        if stronger and shared >= COLLOCATE_SHARE * len(mine):
+        if stronger and shared >= COLLOCATE_SHARE * len(mine) and t.trans not in sure:
             continue
         out.append(t)
     for t in out:

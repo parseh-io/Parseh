@@ -208,6 +208,28 @@ CREATE TABLE topic (
   topic    TEXT NOT NULL
 );
 CREATE INDEX topic_ix ON topic(entry_id);
+-- AN ENGLISH ENTRY'S TRANSLATION TABLES (a0.8.0, C10 of 2026-12-03): the
+-- words Wiktionary gives for it in the other languages Parseh has, one row a
+-- word.  `line` is the line of entry.sense wiktextract put the table under
+-- (-1: under the page, or a sense the cap cut); `sense` the table's own
+-- heading ("animal", "male canine"), and `heading` its order on the page.
+-- `folded` is the word as lookup folds it in its own language (marks and
+-- case off), what a pack word is matched by.  Kept only for English entries
+-- in practice: the other extracts carry no tables.  A dictionary built
+-- before has no such table; translations() answers [] then.
+CREATE TABLE translation (
+  entry_id INTEGER NOT NULL,
+  line     INTEGER NOT NULL,
+  heading  INTEGER NOT NULL,
+  sense    TEXT NOT NULL,
+  lang     TEXT NOT NULL,
+  word     TEXT NOT NULL,
+  folded   TEXT NOT NULL,
+  roman    TEXT NOT NULL DEFAULT '',
+  tags     TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX translation_ix ON translation(entry_id);
+CREATE INDEX translation_word_ix ON translation(lang, folded);
 """
 
 # One connection per (thread, language): the server is a ThreadingHTTPServer
@@ -2022,6 +2044,21 @@ def topics(code, entry_id):
     return [{"sense": r[0], "topic": r[1]}
             for r in _table_rows(code, "SELECT sense, topic FROM topic "
                                  "WHERE entry_id = ? ORDER BY rowid", (entry_id,))]
+
+
+def translations(code, entry_id, lang=None):
+    """One entry's translation tables: [{"line", "heading", "sense", "lang",
+    "word", "roman", "tags"}] in the page's order, `lang` one language's only.  []
+    for a dictionary built before them (rebuilding it adds them) and for a
+    language whose extract has none."""
+    q = "SELECT line, heading, sense, lang, word, roman, tags FROM translation WHERE entry_id = ?"
+    args = (entry_id,)
+    if lang:
+        q += " AND lang = ?"
+        args += (lang,)
+    return [{"line": r[0], "heading": r[1], "sense": r[2], "lang": r[3], "word": r[4], "roman": r[5],
+             "tags": r[6]}
+            for r in _table_rows(code, q + " ORDER BY rowid", args)]
 
 
 def headwords(code, word):

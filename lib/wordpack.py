@@ -89,6 +89,7 @@ MULTI_SAMPLE = 300
 MULTI_BUDGET = 400000
 # Pictograms kept per word (`names` still counts them all).
 PICT_KEEP = 6
+_TABLE_NOT_A_WORD = re.compile(r"[.!?;:()\[\]]")     # a translation table's row that is a sentence
 # ARASAAC's keyword types (1 a name, 2 a common noun, 3 a verb, 4 a describing word, 5 social
 # contents, 6 the rest: because, with, against) by a word's part of speech.  A noun takes 4 and 6
 # too (ARASAAC files widow and fourth under 4, April under 6), an adjective 2 (alberghiero "hotel",
@@ -305,7 +306,16 @@ def _pos_fits(pos, upos):
     want = _UPOS.get(pos)
     return want is None or upos in want
 _GLUE = {"en": frozenset(("a", "an", "the", "of", "to", "in", "on", "at", "by", "for", "with", "from", "than",
-                          "as", "about", "into", "onto", "upon", "per", "via"))}
+                          "as", "about", "into", "onto", "upon", "per", "via")),
+         # the gloss languages an English pack is glossed in, now that Wiktionary's translation tables
+         # name its prepositions' translations (C10): "into" is no word to learn as in or di
+         "it": frozenset(("il", "lo", "la", "i", "gli", "le", "l", "un", "uno", "una", "di", "a", "da", "in",
+                          "con", "su", "per", "tra", "fra", "del", "della", "al", "alla", "nel", "nella")),
+         "de": frozenset(("der", "die", "das", "den", "dem", "des", "ein", "eine", "einen", "einem", "einer",
+                          "von", "zu", "in", "an", "auf", "mit", "bei", "aus", "nach", "um", "für", "im", "am",
+                          "zum", "zur", "vom")),
+         "fa": frozenset(("از", "به", "در", "با", "را", "برای", "تا", "بر", "که")),
+         "ja": frozenset(("の", "に", "を", "は", "が", "で", "と", "へ", "から", "まで", "より"))}
 GRAMMAR_RANK = 100
 # A sense the door holds back unless the sentences use it, besides lookup's marked tiers: a
 # colloquial one, and one of a place (wiktextract's tags name it with a capital: Switzerland,
@@ -501,6 +511,8 @@ class _Builder:
             raise
         finally:
             self.c.close()
+            if self.tables is not None and self.tables is not self.dict:
+                self.tables.close()
             if self.dict:
                 self.dict.close()
         self.meter.end()
@@ -807,6 +819,7 @@ class _Builder:
         self.has["synonyms"] = bool(self.synonyms)
         self.has["lexnames"] = bool(self.lexnames)
         self.load_pictograms()
+        self.load_tables()
         self.load_chunks()
 
     def load_pictograms(self):
@@ -857,6 +870,102 @@ class _Builder:
         self.has["pictograms"] = self.L.code if own else "en"
         self.has["categories"] = any(isinstance(v, dict) and v.get("c")
                                      for v in list(self.pfacts.values())[:200])
+
+    def load_tables(self):
+        """Wiktionary's translation tables (lookup's `translation`, C10 of 2026-12-03), where the
+        English dictionary has them.
+
+        An ENGLISH word glossed in another language (en-it): its dictionary's meanings are English
+        definitions, so the word had no gloss and its senses were split by the sentences alone.  The
+        tables name its Italian words, a table a sense: they stand for the senses (`table_senses`),
+        the sentences pick among them as among a dictionary's own lines, and the gloss is the
+        table's words the sentences use.
+
+        Another language glossed in English (fa-en, it-en), when the English dictionary is here
+        too: an English entry whose table names the word confirms that English word as one of its
+        translations, which is kept on fewer sentences than the corpus alone asks (wordsense.find's
+        `confirmed`).  A dictionary built before the tables builds the pack as before."""
+        self.tables, self.tr_senses = None, False
+        self.table_glossed, self.table_confirmed = set(), set()
+        self.has["translation_tables"] = False
+        L, G = self.L, self.G
+
+        def has_lang(c, code):
+            try:
+                return c.execute("SELECT 1 FROM translation WHERE lang = ? LIMIT 1", (code,)).fetchone()
+            except sqlite3.Error:
+                return None
+        if L.code == "en" and G.code != "en" and self.dict is not None and not self.dict_gloss:
+            if has_lang(self.dict, G.code):
+                self.tables, self.tr_senses = self.dict, True
+        elif G.code == "en" and L.code != "en":
+            p = self.lookup.path_for("en")
+            if os.path.isfile(p):
+                c = _ro(p)
+                if has_lang(c, L.code):
+                    self.tables = c
+                else:
+                    c.close()
+        if self.tables is not None:
+            self.has["translation_tables"] = "senses" if self.tr_senses else "confirm"
+            self.has["senses_by"] = "tables+corpus" if self.tr_senses else self.has["senses_by"]
+
+    def table_senses(self, w):
+        """[(line, text)] for an English word glossed in another language: per table, its words
+        in the gloss language ("cane, cagna").  `line` is the entry's sense line the table stands
+        under, counted over the word's entries in id order as senses_of counts them, or for a
+        table under the page a number past every entry's last line: it says which table a
+        translation came from, as dict_sense says which line."""
+        if not w.entries:
+            return []
+        ids = ",".join("?" * len(w.entries))
+        offset, total = {}, 0
+        self.line_pos, self.line_tier = {}, {}
+        for eid, sense, pos in self.dict.execute(
+                "SELECT id, sense, pos FROM entry WHERE id IN (%s) ORDER BY id" % ids, w.entries):
+            offset[eid] = (total, pos or "")
+            total += len((sense or "").split("\n"))
+        groups, order = {}, []
+        for eid, line, heading, word in self.dict.execute(
+                # `+lang`: by the entry's index; the (lang, folded) one read every Italian row per word,
+                # and en-it took 216 s instead of 37
+                "SELECT entry_id, line, heading, word FROM translation WHERE +lang = ? AND entry_id IN (%s) "
+                "ORDER BY entry_id, rowid" % ids, [self.G.code] + list(w.entries)):
+            if eid not in offset or word.count(" ") > 2 or _TABLE_NOT_A_WORD.search(word):
+                # a table's row that is an example, not a word ("would": "We sat on the bench")
+                continue
+            k = (eid, line if line >= 0 else None, heading if line < 0 else None)
+            if k not in groups:
+                groups[k] = []
+                order.append(k)
+            if word not in groups[k]:
+                groups[k].append(word)
+        out, past = [], total
+        for k in order:
+            base, pos = offset[k[0]]
+            if k[1] is not None:
+                n = base + k[1]
+            else:
+                n, past = past, past + 1
+            self.line_pos[n] = pos
+            out.append((n, ", ".join(groups[k][:6])))
+        return out
+
+    def confirmed_keys(self, w):
+        """The gloss keys of the English entries whose translation table names this word (an
+        English headword of one word: "dog" for cane)."""
+        forms = sorted({w.key, self.fold(w.head)} - {""})
+        if self.tables is None or self.tr_senses or not forms:
+            return frozenset()
+        out = set()
+        for (hw,) in self.tables.execute(
+                "SELECT DISTINCT e.headword FROM translation t JOIN entry e ON e.id = t.entry_id "
+                "WHERE t.lang = ? AND t.folded IN (%s)" % ",".join("?" * len(forms)),
+                [self.L.code] + forms):
+            ks = self.gx.keys(hw)
+            if len(ks) == 1 and " " not in hw.strip():
+                out |= ks
+        return frozenset(out)
 
     def load_chunks(self):
         """The learner's own glossed chunks, from every book and video on the
@@ -1615,7 +1724,8 @@ class _Builder:
             if not w.multi and self.gloss_name(w, cands):
                 continue
             self.line_pos, self.line_tier = {}, {}
-            senses = self.senses_of(w) if self.dict_gloss else []
+            senses = (self.senses_of(w) if self.dict_gloss
+                      else self.table_senses(w) if self.tr_senses else [])
             sample = self.sample(w)
             gloss = self.first_gloss(senses, [s["dst"] for s in cands] + sample) if senses else ""
             picts = self.pictograms_of(w, gloss)
@@ -1647,9 +1757,10 @@ class _Builder:
                     a = self.aligned_for(s, w)
                     if a is not None:
                         aligned[s["dst"]] = a
+            confirmed = self.confirmed_keys(w) if self.tables is not None else frozenset()
             trs = ws_mod.find([s["dst"] for s in cands], gx, named or None, self.synonyms, sample,
                               explained=self.explained(cands, w) if named else None, base_keys=base_keys,
-                              aligned=aligned or None)
+                              aligned=aligned or None, confirmed=confirmed or None)
             hits = []
             for s in cands:
                 fit = trs
@@ -1690,6 +1801,8 @@ class _Builder:
                     continue
                 split = 1 if (len(split_ok) >= 2 and t in split_ok) else 0
                 rows_trans.append((w.key, t.trans, t.shown, t.n, t.dict_sense, split))
+                if confirmed and t.trans in confirmed:
+                    self.table_confirmed.add((w.key, t.trans))
                 if t.n >= 2:            # one stray sentence makes no synonym
                     self.trans_of.setdefault(t.trans, []).append(w.key)
                 if t.n >= 2:
@@ -1706,6 +1819,8 @@ class _Builder:
                                   json.dumps(self.others_of(s, w), ensure_ascii=False,
                                              separators=(",", ":"))))
             rows_word.append((w.key, w.head, w.pos, w.rank, w.level, w.multi, gloss, len(kept)))
+            if self.tr_senses and gloss:
+                self.table_glossed.add(w.key)
             for f in sorted(w.forms | {w.key}):
                 rows_form.append((f, w.key))
             for s in kept:
@@ -1929,6 +2044,11 @@ class _Builder:
             self.has["pictograms_through_en"] = sum(
                 1 for k in self.pict_en_keys
                 if o.execute("SELECT 1 FROM pict WHERE key = ? LIMIT 1", (k,)).fetchone())
+        if self.tables is not None:
+            # C10: words given a gloss in the gloss language by the tables (en-it), and translations
+            # the tables confirmed (it-en)
+            self.has["table_glosses"] = len(self.table_glossed)
+            self.has["table_confirmed"] = len(self.table_confirmed)
         dmeta = dict(self.dict.execute("SELECT key, value FROM meta")) if self.dict else {}
         for k, v in (("lang", self.L.key), ("gloss", self.G.code),
                      ("built", time.strftime("%Y-%m-%d")),

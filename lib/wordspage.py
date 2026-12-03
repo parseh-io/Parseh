@@ -92,6 +92,9 @@ def helps(has, code=""):
     sb = has.get("senses_by")
     if sb == "dictionary+corpus":
         out.append("senses split by translation with the dictionary's help")
+    elif sb == "tables+corpus":
+        out.append("senses split by translation with Wiktionary's translation tables (%d words glossed "
+                   "by them)" % (has.get("table_glosses") or 0))
     elif sb:
         out.append("senses split by translation from the sentences alone (%s)"
                    % ("no dictionary of the language is installed" if has.get("dictionary") is False
@@ -105,6 +108,9 @@ def helps(has, code=""):
             out.append("your books and videos as topics")
     elif has.get("topics"):
         out.append("topics")
+    if has.get("translation_tables") == "confirm" and has.get("table_confirmed"):
+        out.append("%d translations confirmed by the English dictionary's translation tables"
+                   % has["table_confirmed"])
     if has.get("pictograms"):
         out.append("ARASAAC's pictograms%s" % (
             " (through the words' English meanings)" if has["pictograms"] == "en" and code != "en"

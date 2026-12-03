@@ -173,6 +173,11 @@ class Served(unittest.TestCase):
         self.assertEqual(H({"topics_by": {"wiktionary": 3, "wordnet": 9, "arasaac": 2, "shelf": 1}}, "it"),
                          ["topics from Wiktionary's labels, WordNet and ARASAAC", "your books and videos as topics"])
         self.assertEqual(H({"pivots": True, "used": {"pivots": 0}}, "fa"), [])   # an empty pivot table
+        # C10: the translation tables, as senses (en-it) or as confirmation (it-en)
+        self.assertIn("senses split by translation with Wiktionary's translation tables (812 words glossed by them)",
+                      H({"senses_by": "tables+corpus", "table_glosses": 812}, "en"))
+        self.assertIn("40 translations confirmed by the English dictionary's translation tables",
+                      H({"translation_tables": "confirm", "table_confirmed": 40}, "it"))
         # C9: the own list, and the English one word by word
         self.assertEqual(H({"pictograms": "fa", "pictograms_through_en": 469}, "fa"),
                          ["ARASAAC's pictograms (the language's own list, and the English one for 469 more words "

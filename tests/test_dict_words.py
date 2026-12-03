@@ -120,6 +120,55 @@ class Capped(Case):
             self.assertEqual(h["senses"][e["sense"]].split()[-1], e["text"].split()[-1].rstrip("."))
 
 
+EN_DOG = [{"word": "dog", "pos": "noun", "lang_code": "en",
+           "senses": [{"glosses": ["A mammal of the family Canidae"]},
+                      {"glosses": ["A male dog"], "translations": [
+                          {"lang": "Chinese Mandarin", "code": "cmn", "sense": "male", "word": "公狗"},
+                          {"lang": "Chinese Cantonese", "code": "yue", "sense": "male", "word": "公狗"}]}],
+           "translations": [
+               {"lang": "Italian", "code": "it", "sense": "animal", "word": "cane", "tags": ["masculine"]},
+               {"lang": "Iranian Persian", "code": "fa", "sense": "animal", "word": "سَگ", "roman": "sag"},
+               {"lang": "Dari", "code": "fa", "sense": "animal", "word": "سَگ", "roman": "sag"},
+               {"lang": "Japanese", "code": "ja", "sense": "animal", "word": "犬", "alt": "いぬ", "roman": "inu"},
+               {"lang": "Aasax", "code": "aas", "sense": "animal", "word": "wa-t"},
+               {"lang": "Italian", "code": "it", "sense": "male canine", "word": "cane maschio"},
+               {"lang": "German", "code": "de", "sense": "animal", "note": "see Hund"}]}]
+
+
+class Translations(Case):
+    """C10: an English entry's translation tables, in Parseh's languages only."""
+
+    def test_the_tables_by_heading_folded_and_only_parsehs_languages(self):
+        db = lookup.path_for("en")
+        build(db, EN_DOG, code="en")
+        eid = lookup.headwords("en", "dog")[0]["entry"]
+        got = lookup.translations("en", eid)
+        self.assertEqual([(t["line"], t["heading"], t["sense"], t["lang"], t["word"]) for t in got], [
+            (-1, 0, "animal", "it", "cane"), (-1, 0, "animal", "fa", "سَگ"), (-1, 0, "animal", "ja", "犬"),
+            (-1, 0, "animal", "ja", "いぬ"), (-1, 1, "male canine", "it", "cane maschio"),
+            (1, 2, "male", "zh", "公狗")])        # a sense's own table on its line; Mandarin's cmn
+        self.assertEqual(got[0]["tags"], "masculine")
+        self.assertEqual(got[1]["tags"], "Iranian Persian")
+        self.assertEqual(got[2]["word"], "犬")
+        self.assertEqual(got[1]["roman"], "sag")
+        self.assertEqual([t["word"] for t in lookup.translations("en", eid, "it")], ["cane", "cane maschio"])
+        c = sqlite3.connect(db)
+        # matched without its marks, as a pack folds a Persian word
+        self.assertEqual(c.execute("SELECT word FROM translation WHERE lang='fa' AND folded='سگ'").fetchall(),
+                         [("سَگ",)])
+        self.assertEqual(dict(c.execute("SELECT key, value FROM meta"))["translations"], "6")
+        c.close()
+
+    def test_an_older_dictionary_has_none(self):
+        db = lookup.path_for("en")
+        build(db, EN_DOG, code="en")
+        c = sqlite3.connect(db)
+        c.execute("DROP TABLE translation")
+        c.commit()
+        c.close()
+        self.assertEqual(lookup.translations("en", 1), [])
+
+
 class Older(Case):
     """A dictionary built before a0.8.0: no example or topic table."""
 

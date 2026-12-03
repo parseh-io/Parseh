@@ -1108,6 +1108,81 @@ def _form_rows(o, L):
     return out
 
 
+def _translation_rows(o, L, keep):
+    """The page's translation tables, in the languages Parseh has (the
+    registry's, the dictionary's own left out): [(line, heading, sense, lang,
+    word, folded, roman, tags)].
+
+    wiktextract puts a table under the sense it matched the table's heading
+    to (3.25 million rows of the English extract of 30 October 2026) or, when
+    it could not, under the page (`translations` beside `senses`).  `line` is
+    the entry's line of that sense, found by its gloss as _sense_extras finds
+    an example's, -1 for a page's table or a sense the cap cut; `sense` is the
+    table's own heading ("animal", "institution") and `heading` counts the
+    headings in the page's order.  Mandarin comes as `cmn` as often as `zh`,
+    and the name of a variety ("Dari", "Egyptian Arabic") goes into the tags.
+    Japanese gives the kana reading as `alt` (犬, いぬ): a row of its own, as
+    a text may write either."""
+    tables = [(-1, t) for t in o.get("translations") or ()]
+    if any(s.get("translations") for s in o.get("senses") or ()):
+        line_of = {}
+        for i, (g, _t) in enumerate(keep):
+            line_of.setdefault(g, i)
+        for s in o.get("senses") or ():
+            if not s.get("translations"):
+                continue
+            gl = [g.strip() for g in (s.get("glosses") or []) if isinstance(g, str)]
+            line = next((line_of[g] for g in reversed(gl) if g in line_of), -1)
+            tables += [(line, t) for t in s["translations"]]
+    if not tables:
+        return []
+    want = _translation_langs()
+    out, order, seen = [], {}, set()
+    for line, t in tables:
+        if not isinstance(t, dict):
+            continue
+        code = want.get(t.get("code") or t.get("lang_code") or "")
+        if code is None or code == L.code:
+            continue
+        T = languages.get(code)
+        sense = (t.get("sense") or "").strip()[:200]
+        h = order.setdefault(sense, len(order))
+        tags = [str(x) for x in t.get("tags") or ()]
+        name = (t.get("lang") or "").strip()
+        if name and T is not None and name != T.name:
+            tags.append(name)
+        for w in (t.get("word"), t.get("alt")):
+            w = (w or "").strip()
+            if not w or len(w) > 80:
+                continue
+            k = (line, h, code, w)
+            if k in seen:
+                continue
+            seen.add(k)
+            folded = lookup._fold(lookup._bare(w, T), T) if T is not None else w.casefold()
+            out.append((line, h, sense, code, w, folded or w, (t.get("roman") or "").strip(),
+                        ",".join(tags)))
+    return out
+
+
+_WANT = None
+
+
+def _translation_langs():
+    """{kaikki's language code: Parseh's} for every language of the registry
+    (a variety's own codes too), and Mandarin's `cmn`."""
+    global _WANT
+    if _WANT is None:
+        want = {}
+        for L in languages.LANGS.values():
+            for c in accepted_codes(L) | {L.code}:
+                want.setdefault(c, L.code)
+        if "zh" in languages.LANGS:
+            want.setdefault("cmn", "zh")
+        _WANT = want
+    return _WANT
+
+
 # HOW A BUILD'S TIME DIVIDES, for the bar: reading the extract, then linking
 # the form pages, then the VACUUM.  Measured on Turkish (a 435 MB extract,
 # 2026-09-25): 13.1 s reading, 0.9 s linking and vacuuming together.
@@ -1136,7 +1211,7 @@ def convert(path, code, db_path, limit=0, say=print, progress=None,
 def _convert(c, path, code, limit, say, progress, cancel):
     L = languages.get_or_default(code)
     accepted = accepted_codes(L)
-    n = skipped = examples = 0
+    n = skipped = examples = translations = 0
     # (surface, lemma word, note, kind, the page's pos, how the page's own
     # word is romanised, how it is said)
     pending = []
@@ -1238,6 +1313,12 @@ def _convert(c, path, code, limit, say, progress, cancel):
             if top:
                 c.executemany("INSERT INTO topic (entry_id, sense, topic) VALUES (?,?,?)",
                               [(eid,) + x for x in top])
+            tr = _translation_rows(o, L, keep)
+            if tr:
+                c.executemany("INSERT INTO translation (entry_id, line, heading, sense, lang, word, "
+                              "folded, roman, tags) VALUES (?,?,?,?,?,?,?,?,?)",
+                              [(eid,) + x for x in tr])
+                translations += len(tr)
             rows = ([(word, eid, "", "", "")]
                     + [(w, eid, t, r, i) for w, t, r, i in _form_rows(o, L)])
             c.executemany("INSERT INTO form (form, entry_id, note, roman, ipa) "
@@ -1314,6 +1395,7 @@ def _convert(c, path, code, limit, say, progress, cancel):
         ("source", SOURCE), ("licence", LICENCE), ("url", url_for(L)),
         ("built", time.strftime("%Y-%m-%d")),
         ("entries", str(n)), ("forms", str(made)), ("examples", str(examples)),
+        ("translations", str(translations)),
     ])
     c.commit()
     linking(1.0)

@@ -130,6 +130,30 @@ and the cap cuts lines; a sense whose lines were all cut loses its examples). `m
 table only (no affix rules): `senses` are every line of `entry.sense`, unranked, so their indexes are
 the `sense` of `example` and `topic`.
 
+### Translation tables (C10, 2026-12-03; additive: no format raise)
+
+```
+translation(entry_id INTEGER, line INTEGER /* entry.sense line, -1 */, heading INTEGER, sense TEXT /* the table's heading */,
+            lang TEXT, word TEXT, folded TEXT /* lookup's fold in `lang` */, roman TEXT, tags TEXT)
+   -- indexes translation_ix(entry_id), translation_word_ix(lang, folded); meta.translations counts the rows
+```
+
+What the kaikki extract carries (verified on the English extract of 30 October 2026, 3.4 GB, read once):
+an English entry's translation tables, each row `{lang, code, word, sense, roman?, alt?, tags?}`; `sense` is
+the table's own heading ("animal", "male canine"), a short gloss of its own. wiktextract puts a table under
+the sense its heading matched (`senses[i].translations`: most of them) or, when it could not, under the
+entry (`translations`); `line` is the entry's line of that sense, found by its gloss as an example's is, or
+-1. Only Parseh's languages are kept (the registry; a variety's kaikki codes; Mandarin's `cmn` as `zh`,
+Cantonese and the other Chinese lects not), the name of a variety ("Dari", "Egyptian Arabic") in `tags`,
+Japanese's kana `alt` as a row of its own. Only English entries have tables: an Italian or Persian entry of
+the English Wiktionary has none (cane: 0), so every other dictionary is unchanged.
+`lookup.translations(code, entry_id, lang=None) -> [{"line", "heading", "sense", "lang", "word", "roman",
+"tags"}]`, `[]` for a dictionary built before.
+
+Measured: 942 353 rows in en.db (de 161 339, es 146 320, fr 127 829, ja 103 608, it 97 239, zh 94 433,
+ca 57 369, tr 50 599, ar 43 285, hi 37 627, fa 22 705; 90 % on a sense line); en.db 321.8 → 435.5 MB
+(+113.7 MB, +35 %), built in 194 s from the downloaded extract, 343 MB peak.
+
 ## ARASAAC (`lib/getarasaac.py`)
 
 `pictograms.json` facts gain `"c": [category, …]` (the API's `categories`). An install fetched before has
@@ -273,6 +297,33 @@ As built (lane C, 3 December 2026), in more detail:
   of 2 × 40 new matches read, about 35 right each time, the rest a homonym's other sense (اراده "will":
   testament, قطب "pole": a stick, واقعه "incident": a sign) or the dictionary's own odd first gloss (حاضر
   "now", داد "justice").
+- **Translation tables** (C10, `load_tables`), where the English dictionary has them. An English word
+  glossed in another language (en-it): its dictionary's meanings are English definitions, so it had no
+  gloss; each table's words in the gloss language ("cane, cagna") stand for a sense (`table_senses`,
+  `dict_sense` = the entry's sense line the table is under, counted as `senses_of` counts them, or a number
+  past the last line for a table under the entry), the sentences choose among them as among a dictionary's
+  lines (`wordsense.find`), and `gloss` is the table's words they use. `has.senses_by` = `tables+corpus`,
+  `has.table_glosses` the words glossed so. Another language glossed in English (fa-en, it-en) with the
+  English dictionary installed: an English entry whose table names the word (by `folded`) confirms that
+  English word; `wordsense.find(confirmed=…)` keeps it on `CONFIRMED_HITS` = 2 sentences, no lift asked, never
+  explained away or taken for a collocate; `has.table_confirmed` counts the pack's translations so
+  confirmed. `has.translation_tables`: `senses` | `confirm` | false (an older dictionary: built as before).
+  A table row of more than three words or with sentence punctuation is an example, not a word ("would":
+  "Vuole spegnere la televisione"), and is skipped. With table senses an English preposition the tables
+  translate is kept as `grammatical` keeps senza "without", so `_GLUE` gains the gloss languages an English
+  pack is glossed in (it, de, fa, ja: "into" is no word to learn as in or di).
+  Measured (3 December 2026, the shared real tree, en.db rebuilt with the tables): **en-it** (no en-de
+  corpus exists yet, so en-it only) words with a gloss in Italian 0 → 398 of 482 at level 1, 836 / 1 026 at
+  level 2, 1 212 / 1 489 at level 3, 12 288 in all; words with a translation L1 429 → 473, L6 323 → 1 910;
+  23 more words at level 1 (prepositions the tables translate: against `contro`, behind `dietro`); 40
+  glosses read: 38 right (shoulder `spalla`, goodbye `arrivederci, addio`), silent `silenzio` and a noun
+  for an adjective the faults; build 37 → 40 s. **fa-en**: 1 120 of the pack's translations confirmed, 28
+  gained (2 711 → 2 737; enemies, major, already, must, banana), 3 of them wrong (جان `John's`, بیل `bill`).
+  **it-en**: 10 013 confirmed, 400 gained (17 565 → 17 945, 20 lost to the new order), 40 read: 36 right
+  (rintracciare `track`, sbarazzarsi `rid`, collirio `eyedrops`), passo `time` and allungare `reached`
+  wrong, persiana `Persian` and ceca `Czech` homographs the tables are right about. A pack glossed in a
+  language other than English for a target other than English (fr-it) has no use for them: the tables are
+  on English entries only.
 - `meta.has`: `numbers`, `pivots`, `dictionary`, `examples`, `topics`, `multi` (how many), `chunks` (how
   many), `pictograms` (the list's language or false), `categories`, `lexnames`, `synonyms`,
   `frequency_list`, `senses_by` (`corpus` | `dictionary+corpus`); and what the words really got (the

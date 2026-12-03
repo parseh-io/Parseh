@@ -12,6 +12,7 @@ downloaded, and nothing outside the temporary tree is read or written.
 import json
 import os
 import sys
+import sqlite3
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -857,6 +858,71 @@ FA = [
     ("این کتاب برای من خیلی جالب است.", "This book is very interesting for me."),
     ("دیروز در کتابخانه یک کتاب خوب خواندم.", "Yesterday I read a good book in the library."),
 ]
+
+
+def add_tables(path, rows):
+    """Translation-table rows [(entry_id, line, heading, sense, lang, word)] into a dictionary
+    made by make_dict (lookup.create makes the table; folded as written, these words have no marks)."""
+    c = sqlite3.connect(path)
+    c.executemany("INSERT INTO translation (entry_id, line, heading, sense, lang, word, folded) "
+                  "VALUES (?,?,?,?,?,?,?)", [r + (r[5].lower(),) for r in rows])
+    c.commit()
+    c.close()
+
+
+class Tables(Tree):
+    """C10: Wiktionary's translation tables in the English dictionary."""
+
+    def test_an_english_word_glossed_in_italian_has_the_tables_senses(self):
+        # en-it: the dictionary's meanings are English definitions; its tables name cane and
+        # mascalzone, and the sentences say which is meant
+        rows = [("The dog sleeps on the sofa every day.", "Il cane dorme sul divano ogni giorno."),
+                ("My dog runs in the park every morning.", "Il mio cane corre nel parco ogni mattina."),
+                ("Our dog barks at the postman again.", "Il nostro cane abbaia di nuovo al postino."),
+                ("The children run quickly to the school.", "I bambini corrono veloci a scuola."),
+                ("We walk every morning in the park.", "Camminiamo ogni mattina nel parco.")]
+        self.corpus("en", "it", rows)
+        self.dictionary("en", [(3, "dog", "noun", "A mammal of the family Canidae\nA despicable man", ["dogs"])])
+        add_tables(lookup.path_for("en"), [(3, 0, 0, "animal", "it", "cane"),
+                                           (3, 1, 1, "despicable man", "it", "mascalzone"),
+                                           (3, 0, 0, "animal", "it", "Il cane dorme."),   # an example, no word
+                                           (3, -1, 2, "male", "it", "cane maschio"),
+                                           (3, 0, 0, "animal", "fr", "chien")])
+        c = self.build("en", "it")
+        self.assertEqual(c.execute("SELECT gloss FROM word WHERE key='dog'").fetchone()[0], "cane")
+        self.assertEqual([tuple(r) for r in c.execute("SELECT shown, dict_sense FROM trans WHERE key='dog'")],
+                         [("cane", 0)])
+        has = wordpack.about("en", "it")["has"]
+        self.assertEqual(has["translation_tables"], "senses")
+        self.assertEqual(has["senses_by"], "tables+corpus")
+        self.assertEqual(has["table_glosses"], 1)
+
+    def test_an_older_english_dictionary_builds_as_before(self):
+        rows = [("The dog sleeps on the sofa every day.", "Il cane dorme sul divano ogni giorno.")]
+        self.corpus("en", "it", rows)
+        self.dictionary("en", [(3, "dog", "noun", "A mammal of the family Canidae", ["dogs"])])
+        c = sqlite3.connect(lookup.path_for("en"))
+        c.execute("DROP TABLE translation")
+        c.commit()
+        c.close()
+        c = self.build("en", "it")
+        self.assertEqual(c.execute("SELECT gloss FROM word WHERE key='dog'").fetchone()[0], "")
+        self.assertFalse(wordpack.about("en", "it")["has"]["translation_tables"])
+
+    def test_the_tables_confirm_a_translation_of_few_sentences(self):
+        # it-en with the English dictionary here: two sentences say "cat" for micio, fewer than
+        # the corpus alone keeps a translation on; cat's table names micio
+        rows = CANE + FILLER_IT + [("Il micio dorme sempre sul divano rosso.", "The cat always sleeps on the red sofa."),
+                                   ("Il micio mangia il pesce in cucina.", "The cat eats the fish in the kitchen.")]
+        self.corpus("it", "en", rows)
+        self.dictionary("it", ITALIAN_DICT + [(30, "micio", "noun", "pussycat", ["mici"])])
+        self.dictionary("en", [(1, "cat", "noun", "A domestic feline", ["cats"])])
+        add_tables(lookup.path_for("en"), [(1, 0, 0, "animal", "it", "micio")])
+        c = self.build()
+        self.assertEqual([r[0] for r in c.execute("SELECT trans FROM trans WHERE key='micio'")], ["cat"])
+        has = wordpack.about("it", "en")["has"]
+        self.assertEqual(has["translation_tables"], "confirm")
+        self.assertEqual(has["table_confirmed"], 1)
 
 
 class OtherScripts(Tree):
