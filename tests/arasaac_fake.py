@@ -42,6 +42,7 @@ class World:
         self.times = {}                         # id -> the picture's own modification time
         self.flags = {}                         # id -> {"violence": True, ...}
         self.synsets = {}
+        self.categories = {}                    # id -> ARASAAC's categories (["a category"] when not set)
         self.words = {loc: {} for loc in locales}
         self.no_picture = set()                 # ids the host answers 404 for
         self.failures = []                      # [(regex of the path, behaviour, times left)]
@@ -87,7 +88,7 @@ class World:
         flags = self.flags.get(pid, {})
         return {"_id": pid, "keywords": list(self.words[loc].get(pid, [])), "schematic": bool(flags.get("schematic")),
                 "sex": bool(flags.get("sex")), "violence": bool(flags.get("violence")), "aac": False, "aacColor": False,
-                "skin": False, "hair": False, "downloads": 0, "categories": ["a category"], "synsets": self.synsets[pid],
+                "skin": False, "hair": False, "downloads": 0, "categories": self.categories.get(pid, ["a category"]), "synsets": self.synsets[pid],
                 "tags": ["a tag"], "created": "2020-01-01T00:00:00.000Z", "lastUpdated": self.dates[pid], "desc": ""}
 
 
@@ -179,6 +180,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
                                       "application/json")
             with world.lock:
                 body = json.dumps([world.record(pid, loc) for pid in sorted(world.dates)]).encode("utf-8")
+            return self.send_body(200, body, "application/json; charset=utf-8")
+        m = re.fullmatch(r"/v1/pictograms/([a-z]+)/(\d+)", path)
+        if m:
+            # one pictogram's record, as the API's `/v1/pictograms/<locale>/<id>` gives it
+            loc, pid = m.group(1), int(m.group(2))
+            with world.lock:
+                if loc not in world.words or pid not in world.dates:
+                    return self.send_body(404, b'{"error":"not found"}', "application/json")
+                body = json.dumps(world.record(pid, loc)).encode("utf-8")
             return self.send_body(200, body, "application/json; charset=utf-8")
         m = re.fullmatch(r"/pictograms/(\d+)/(\d+)_(\d+)\.png", path)
         if m and m.group(1) == m.group(2):

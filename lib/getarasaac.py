@@ -147,8 +147,10 @@ MEASURED = {
     "date": "2026-10-02",
     "pictograms": 13829,
     "png": {300: 11469, 500: 23231},
-    # pictograms.json, as getarasaac.trim keeps it: one record each, with the dates and the flags
-    "facts": 973762,
+    # pictograms.json, as getarasaac.trim keeps it: one record each, with the dates and the flags,
+    # and since a0.8.0 the categories: 1 471 932 bytes from English's list of 2026-12-03 (13 944
+    # pictograms, 13 909 with a category, 568 different ones), 979 170 without them
+    "facts": 1471932,
     "locales": {
         "en": {"raw": 7604383, "kept": 1846377, "entries": 26578, "covered": 13829},
         "es": {"raw": 8160802, "kept": 2386459, "entries": 21074, "covered": 13829},
@@ -181,6 +183,8 @@ RETRY_AFTER_MAX = 120       # ...and the most a server's Retry-After is obeyed f
 TIMEOUT = 30
 WORDS_PER_ENTRY = 40        # keywords kept for one pictogram, at most
 TEXT_MAX = 300              # characters of a keyword, a plural or a meaning
+CATEGORIES_PER_PICTOGRAM = 12   # ARASAAC gives one to five; a record with dozens is not one to trust
+CATEGORY_MAX = 60
 
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 PNG_END = b"IEND\xaeB`\x82"
@@ -306,7 +310,8 @@ _FACTS = {}                 # path -> (mtime_ns, size, the records): a poll is n
 
 
 def facts():
-    """{id: {"u": lastUpdated, "f": flag bits, "s": [WordNet synsets], "p": 1 if its picture is
+    """{id: {"u": lastUpdated, "f": flag bits, "s": [WordNet synsets], "c": [ARASAAC's categories],
+    "p": 1 if its picture is
     still to be confirmed, "x": 1 if it has none at this size}}, or {}."""
     path = facts_path()
     try:
@@ -385,38 +390,67 @@ def trim(answer):
         raise ArasaacError("bad-list", "ARASAAC's list of pictograms was not a list.")
     out_words, out_facts, junk = {}, {}, 0
     for rec in answer:
-        pid = rec.get("_id") if isinstance(rec, dict) else None
-        if type(pid) is not int or not 0 < pid < 10 ** 7:
+        got = _trim_one(rec)
+        if got is None:
             junk += 1
             continue
-        bits = 0
-        for i, name in enumerate(FLAGS):
-            if rec.get(name) is True:
-                bits |= 1 << i
-        fact = {"u": str(rec.get("lastUpdated") or "")[:40], "f": bits}
-        syn = [s for s in (rec.get("synsets") or []) if isinstance(s, str) and len(s) <= 20][:30]
-        if syn:
-            fact["s"] = syn
+        pid, fact, entries = got
         out_facts[pid] = fact
-        entries = []
-        for k in (rec.get("keywords") or [])[:WORDS_PER_ENTRY]:
-            text = _clean(k.get("keyword")) if isinstance(k, dict) else ""
-            if not text:
-                continue
-            e = {"k": text}
-            if type(k.get("type")) is int and 0 < k["type"] < 10:
-                e["t"] = k["type"]
-            for src, dst in (("plural", "p"), ("meaning", "m")):
-                extra = _clean(k.get(src))
-                if extra:
-                    e[dst] = extra
-            entries.append(e)
         if entries:
             out_words[pid] = entries
     if len(out_facts) < MIN_RECORDS or junk > len(answer) // 20:
         raise ArasaacError("bad-list", "ARASAAC's list of pictograms is not the one Parseh expects "
                                        "(%d usable records of %d). Nothing was changed." % (len(out_facts), len(answer)))
     return out_words, out_facts
+
+
+def _trim_one(rec):
+    """One record of an answer -> (id, its facts, its words in the answer's language), or None
+    for one that is not a pictogram's.  The `all` list and the one-pictogram answer
+    (get_pictures) are the same records."""
+    pid = rec.get("_id") if isinstance(rec, dict) else None
+    if type(pid) is not int or not 0 < pid < 10 ** 7:
+        return None
+    bits = 0
+    for i, name in enumerate(FLAGS):
+        if rec.get(name) is True:
+            bits |= 1 << i
+    fact = {"u": str(rec.get("lastUpdated") or "")[:40], "f": bits}
+    syn = [s for s in (rec.get("synsets") or []) if isinstance(s, str) and len(s) <= 20][:30]
+    if syn:
+        fact["s"] = syn
+    # WHAT IT IS ABOUT (a0.8.0): ARASAAC's own categories, in English whatever the language
+    # asked (`food`, `basic needs`), which the Words door offers as topics and draws a
+    # picture choice's wrong answers from.  A record of an install fetched before has none
+    # until its lists are fetched again (an update: no picture is fetched again for it).
+    cats = [_clean(c)[:CATEGORY_MAX] for c in (rec.get("categories") or []) if isinstance(c, str)]
+    cats = [c for i, c in enumerate(cats) if c and c not in cats[:i]][:CATEGORIES_PER_PICTOGRAM]
+    if cats:
+        fact["c"] = cats
+    entries = []
+    for k in (rec.get("keywords") or [])[:WORDS_PER_ENTRY]:
+        text = _clean(k.get("keyword")) if isinstance(k, dict) else ""
+        if not text:
+            continue
+        e = {"k": text}
+        if type(k.get("type")) is int and 0 < k["type"] < 10:
+            e["t"] = k["type"]
+        for src, dst in (("plural", "p"), ("meaning", "m")):
+            extra = _clean(k.get(src))
+            if extra:
+                e[dst] = extra
+        entries.append(e)
+    return pid, fact, entries
+
+
+def categories(pid=None):
+    """ARASAAC's categories of one pictogram ([] when it has none, or the install was fetched
+    before they were kept), or, with no `pid`, {id: [category, ...]} of every pictogram that
+    has any -- {} for an install fetched before a0.8.0: fetching its lists again adds them."""
+    known = facts()
+    if pid is not None:
+        return list((known.get(pid) or {}).get("c") or [])
+    return {k: list(v["c"]) for k, v in known.items() if v.get("c")}
 
 
 def _clean(text):
@@ -613,7 +647,8 @@ def plan(locales=(BASE_LOCALE,), resolution=DEFAULT_RESOLUTION, update=False):
     known = facts()
     total = len(known) or MEASURED["pictograms"]
     mean = MEASURED["png"][resolution]
-    here = locales_here()
+    # a list fetched for some pictograms only (get_pictures) is still to come whole
+    here = [loc for loc in locales_here() if loc not in (mine.get("partial") or ())]
     todo, measured = {}, True
     for loc in locales:
         if update or loc not in here:
@@ -675,15 +710,37 @@ def _note(**kw):
         JOB.update(kw)
 
 
-def start(locales, resolution=DEFAULT_RESOLUTION, update=False):
+def start(locales, resolution=DEFAULT_RESOLUTION, update=False, ids=None):
     """Begin fetching on a thread: -> (answer, HTTP status).  The answer carries the sentence
     when it was refused (a language that is not ARASAAC's, a disk with no room, a job already
-    running -- that one is the same job, said so, not an error)."""
+    running -- that one is the same job, said so, not an error).  With `ids`, the pictures of
+    those pictograms only (get_pictures), with their words in `locales`."""
     try:
         locales = check_locales(locales)
         resolution = check_resolution(resolution)
+        if ids is not None:
+            if not isinstance(ids, (list, tuple)) or not ids:
+                raise ArasaacError("bad-id", "Name the pictograms whose pictures are wanted.")
+            ids = sorted({check_id(pid) for pid in ids})
     except ArasaacError as e:
         return {"ok": False, "error": e.say, "code": e.code}, 400
+    if ids is not None:
+        with _LOCK:
+            if JOB.get("running"):
+                return {"ok": True, "already": True}, 200
+            mean = MEASURED["png"][resolution]
+            answer = download.plan(download=len(ids) * mean, measured=True, kept=len(ids) * mean)
+            refuse = room(answer)
+            if refuse:
+                return {"ok": False, "error": refuse, "plan": answer}, 507
+            cancel = threading.Event()
+            _CANCEL["event"] = cancel
+            JOB.clear()
+            JOB.update(running=True, say="starting…", error="", stopped=False, started=time.time(), finished=None,
+                       phase="words", done=0, total=None, fetched=0, same=0, missing=0, update=False,
+                       locales=list(locales), resolution=resolution, ids=len(ids))
+        threading.Thread(target=_work, args=(locales, resolution, False, cancel, ids), daemon=True).start()
+        return {"ok": True}, 200
     if update:
         locales = tuple(locales_here()) or locales
         resolution = manifest().get("resolution") or resolution
@@ -714,7 +771,7 @@ def start(locales, resolution=DEFAULT_RESOLUTION, update=False):
     return {"ok": True}, 200
 
 
-def _work(locales, resolution, update, cancel):
+def _work(locales, resolution, update, cancel, ids=None):
     def say(text):
         _note(say=str(text).strip())
 
@@ -722,7 +779,10 @@ def _work(locales, resolution, update, cancel):
         # (lib/download.py calls a fetch's own phase "download": here it is the word lists)
         _note(done=done, total=total, phase="words" if phase == "download" else phase)
     try:
-        build(locales, resolution, update=update, say=say, progress=progress, cancel=cancel)
+        if ids is not None:
+            get_pictures(ids, locales or (BASE_LOCALE,), resolution, say=say, progress=progress, cancel=cancel)
+        else:
+            build(locales, resolution, update=update, say=say, progress=progress, cancel=cancel)
         _note(say="done")
     except download.Cancelled:
         _note(stopped=True, say="stopped")
@@ -767,6 +827,14 @@ def build(locales, resolution=DEFAULT_RESOLUTION, *, update=False, say=print, pr
     resolution = check_resolution(resolution)
     os.makedirs(tmp_dir(), exist_ok=True)
     mine = manifest()
+    # AN INSTALL OF SOME PICTOGRAMS ONLY (get_pictures: a device's pack) IS UPDATED AS ONE: the
+    # records and pictures it has are asked again, one by one, and the other thirteen thousand
+    # are not fetched behind its back.  A `get` (not an update) makes it a whole install.
+    if update and mine.get("subset"):
+        return get_pictures(sorted(facts()), locales=sorted(mine.get("partial") or ()) or (BASE_LOCALE,),
+                            resolution=mine.get("resolution") or resolution, refresh=True,
+                            say=say, progress=progress, cancel=cancel)
+    partial = set(mine.get("partial") or ())
     records = dict(facts())
     started = mine.get("started") or time.strftime("%Y-%m-%d")
     resized = bool(mine) and mine.get("resolution") != resolution
@@ -783,15 +851,21 @@ def build(locales, resolution=DEFAULT_RESOLUTION, *, update=False, say=print, pr
             r["p"] = 1
             r.pop("x", None)
         _save_facts(records)
-    here = locales_here()
-    fetched = {loc: dict((mine.get("locales") or {}).get(loc) or {}) for loc in here}
+    here = [loc for loc in locales_here() if loc not in partial]
+    fetched = {loc: dict((mine.get("locales") or {}).get(loc) or {}) for loc in locales_here()}
 
     def write_manifest(complete):
-        _write_json(manifest_path(), {
-            "format": ARASAAC_FORMAT, "resolution": resolution, "complete": complete, "started": started,
-            "finished": time.strftime("%Y-%m-%dT%H:%M:%S") if complete else None,
-            "pictograms": len(records), "locales": fetched, "source": SOURCE, "licence": LICENCE,
-            "terms": TERMS, "measured": MEASURED["date"]})
+        doc = {"format": ARASAAC_FORMAT, "resolution": resolution, "complete": complete, "started": started,
+               "finished": time.strftime("%Y-%m-%dT%H:%M:%S") if complete else None,
+               "pictograms": len(records), "locales": fetched, "source": SOURCE, "licence": LICENCE,
+               "terms": TERMS, "measured": MEASURED["date"]}
+        # what get_pictures left: a list of some pictograms' words, and pictures of some only
+        # until this run has walked them all
+        if partial:
+            doc["partial"] = sorted(partial)
+        if mine.get("subset") and not complete:
+            doc["subset"] = True
+        _write_json(manifest_path(), doc)
 
     if not whole:
         write_manifest(False)
@@ -815,6 +889,7 @@ def build(locales, resolution=DEFAULT_RESOLUTION, *, update=False, say=print, pr
                                       "words": {str(k): v for k, v in got_words.items()}})
         fetched[loc] = {"fetched": today, "words": sum(len(v) for v in got_words.values()),
                         "covered": len(got_words), "bytes": size}
+        partial.discard(loc)
         first = False
         say("%s: %d words for %d pictograms" % (loc, fetched[loc]["words"], fetched[loc]["covered"]))
     if not records:
@@ -866,6 +941,160 @@ def build(locales, resolution=DEFAULT_RESOLUTION, *, update=False, say=print, pr
 
 def _note_phase(phase):
     _note(phase=phase, done=0, total=None)
+
+
+# ------------------------------------------------------- the pictures of some pictograms only
+def get_pictures(ids, locales=(BASE_LOCALE,), resolution=None, *, refresh=False, say=print, progress=None,
+                 cancel=None):
+    """Fetch the pictures of these pictograms only, and their records and their words in
+    `locales` where they are not here: what a device does for the words of its practice pack
+    (lib/wordpack.py), a few hundred pictures and not 160 MB of them.  -> how many of `ids`
+    have their picture here at the end.
+
+    THE RECORDS COME ONE BY ONE (`/v1/pictograms/<locale>/<id>`, the same record the whole
+    list carries) for an id this install does not know, or for every id with `refresh` (an
+    update of such an install: a record whose date moved has its picture asked again, with
+    If-Modified-Since, as build() asks).  A language whose whole list is here needs nothing
+    more; any other gets a list of these pictograms' words only, which the manifest calls
+    `partial` -- a later `get` of that language fetches the whole of it, and a `get` of the
+    pictograms makes the install whole.  An id ARASAAC does not have is skipped.
+
+    The install says it is of some pictograms only (`subset`, never `complete`), so that no
+    page counts it as installed."""
+    want = sorted({check_id(pid) for pid in ids})
+    locales = check_locales(locales) or (BASE_LOCALE,)
+    mine = manifest()
+    if resolution is None:
+        resolution = mine.get("resolution") or DEFAULT_RESOLUTION
+    resolution = check_resolution(resolution)
+    if mine and mine.get("resolution") not in (None, resolution):
+        raise ArasaacError("other-size", "The pictures here are at %s pixels: these would be another size."
+                           % mine.get("resolution"))
+    partial = set(mine.get("partial") or ())
+    whole_lists = [loc for loc in locales_here() if loc not in partial]
+    records = dict(facts())
+    started = mine.get("started") or time.strftime("%Y-%m-%d")
+    subset = bool(mine.get("subset")) or not mine
+    lists = {loc: words(loc) for loc in locales if loc not in whole_lists}
+    fetched = {loc: dict((mine.get("locales") or {}).get(loc) or {}) for loc in locales_here()}
+
+    def write_manifest():
+        doc = dict(mine) if mine else {"format": ARASAAC_FORMAT, "source": SOURCE, "licence": LICENCE,
+                                       "terms": TERMS, "measured": MEASURED["date"]}
+        doc.update(resolution=resolution, started=started, pictograms=len(records), locales=fetched)
+        if subset:
+            doc.update(complete=False, finished=None, subset=True)
+        if partial:
+            doc["partial"] = sorted(partial)
+        _write_json(manifest_path(), doc)
+
+    # ---- the records, and the words of the languages whose whole list is not here
+    asks = [(loc, pid) for pid in want for loc in (lists or {locales[0]: None})
+            if refresh or pid not in records or (loc in lists and pid not in lists[loc])]
+    if asks:
+        say("fetching %d records" % len(asks))
+        _note_phase("words")
+        meter = download.Meter(progress, cancel, total=len(asks), phase="words")
+        api = _Session(API, {"User-Agent": UA, "Accept": "application/json"})
+        try:
+            for i, (loc, pid) in enumerate(asks):
+                meter.at(i)
+                got = _fetch_record(api, loc, pid, cancel)
+                if got is None:
+                    continue
+                _pid, fact, entries = got
+                # as _merge says of a whole list: a new record, or one whose date moved, has its
+                # picture asked for (again); nothing else about one that is here changes
+                was = records.get(pid)
+                rec = dict(fact)
+                same = was is not None and was.get("u") == fact.get("u")
+                if not same or was.get("p"):
+                    rec["p"] = 1
+                elif was.get("x"):
+                    rec["x"] = 1
+                records[pid] = rec
+                if loc in lists:
+                    if entries:
+                        lists[loc][pid] = entries
+                    else:
+                        lists[loc].pop(pid, None)
+                time.sleep(PAUSE)
+        finally:
+            api.close()
+        meter.end()
+        _save_facts(records)
+        today = time.strftime("%Y-%m-%d")
+        for loc, table in lists.items():
+            _write_json(index_path(loc), {"format": ARASAAC_FORMAT, "locale": loc, "fetched": today,
+                                          "partial": True, "words": {str(k): v for k, v in table.items()}})
+            fetched[loc] = {"fetched": today, "words": sum(len(v) for v in table.values()),
+                            "covered": len(table), "partial": True}
+            partial.add(loc)
+        write_manifest()
+    elif not mine:
+        write_manifest()
+    # ---- the pictures
+    todo = [pid for pid in want if pid in records and _wants(pid, records[pid])]
+    meter = download.Meter(progress, cancel, total=len(todo), phase="pictures")
+    _note_phase("pictures")
+    session = _Session(STATIC, {"User-Agent": UA, "Accept": "image/png"})
+    try:
+        for i, pid in enumerate(todo):
+            meter.at(i)
+            outcome = _fetch_picture(session, pid, resolution, cancel)
+            rec = records[pid]
+            rec.pop("p", None)
+            if outcome == "none":
+                rec["x"] = 1
+            else:
+                rec.pop("x", None)
+            time.sleep(PAUSE)
+    finally:
+        session.close()
+        _save_facts(records)
+        _unlink_parts()
+    meter.end()
+    write_manifest()
+    write_licence(fetched, resolution)
+    have = sum(1 for pid in want if os.path.isfile(picture_path(pid)))
+    say("done: %d of %d pictures here" % (have, len(want)))
+    return have
+
+
+def _fetch_record(session, loc, pid, cancel):
+    """One pictogram's record in one language -> _trim_one's (id, facts, words), or None when
+    ARASAAC has no such pictogram.  Waited out and retried as a picture is."""
+    path = "/pictograms/%s/%d" % (check_locale(loc), check_id(pid))
+    last = ""
+    for wait in (0,) + RETRIES:
+        if wait:
+            _sleep(wait, cancel)
+        download.check(cancel)
+        try:
+            status, r, body = session.get(path)
+        except (OSError, http.client.HTTPException, socket.timeout) as e:
+            session.close()
+            last = "ARASAAC did not answer (%s)" % (str(e) or type(e).__name__)
+            continue
+        if status in (404, 410):
+            return None
+        if status in (429, 500, 502, 503, 504):
+            last = "ARASAAC said it was busy (%d)" % status
+            hold = _retry_after(r)
+            if hold:
+                _sleep(hold, cancel)
+            session.close()
+            continue
+        if status != 200:
+            raise OSError("ARASAAC answered %d for pictogram %d: nothing more was fetched." % (status, pid))
+        try:
+            got = _trim_one(json.loads(body.decode("utf-8")))
+        except (ValueError, UnicodeDecodeError):
+            got = None
+        if got is None or got[0] != pid:
+            raise ArasaacError("bad-list", "ARASAAC's answer for pictogram %d was not its record." % pid)
+        return got
+    raise OSError("%s, after %d tries. What was fetched is kept: press it again to carry on." % (last, len(RETRIES) + 1))
 
 
 def _wants(pid, rec):
@@ -989,6 +1218,7 @@ def status():
         except OSError:
             pass
     return {"state": state, "resolution": mine.get("resolution"), "locales": here,
+            "subset": bool(mine.get("subset")), "partial": list(mine.get("partial") or []),
             "pictograms": len(known), "files": n, "bytes": size + words_bytes, "pending": pending,
             "missing": sum(1 for r in known.values() if r.get("x")), "finished": mine.get("finished"),
             "job": taken}
@@ -1012,6 +1242,8 @@ def remove(locale=None):
         mine = manifest()
         if mine and isinstance(mine.get("locales"), dict) and locale in mine["locales"]:
             del mine["locales"][locale]
+            if locale in (mine.get("partial") or ()):
+                mine["partial"] = [x for x in mine["partial"] if x != locale]
             _write_json(manifest_path(), mine)
         return
     shutil.rmtree(ARASAAC_DIR, ignore_errors=True)

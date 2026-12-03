@@ -86,12 +86,13 @@ def fold(text):
 class _Index:
     """One language's words, folded once and flat, so that a search is a few passes over lists of strings
     and not a parse of a megabyte: entry i is a keyword of picture pid[i], its plural p[i], its meaning m[i]."""
-    __slots__ = ("words", "pid", "k", "p", "m", "_browse")
+    __slots__ = ("words", "pid", "k", "p", "m", "_browse", "_exact")
 
     def __init__(self, words):
         self.words = words
         self.pid, self.k, self.p, self.m = [], [], [], []
         self._browse = None
+        self._exact = None
         for pid, entries in words.items():
             for e in entries:
                 if not isinstance(e, dict):
@@ -103,6 +104,17 @@ class _Index:
                 self.k.append(k)
                 self.p.append(fold(e.get("p")))
                 self.m.append(fold(e.get("m")))
+
+    def exact(self):
+        """{folded keyword or plural: [pid, ...]}: the pictures a whole word names, in the list's order."""
+        if self._exact is None:
+            got = {}
+            for pid, k, p in zip(self.pid, self.k, self.p):
+                for w in (k, p):
+                    if w and pid not in got.setdefault(w, []):
+                        got[w].append(pid)
+            self._exact = got
+        return self._exact
 
     def browse(self):
         """Every picture that has a word here, by its first keyword: what is shown for no words at all."""
@@ -203,6 +215,22 @@ def version(pid, facts=None):
     rec = (facts if facts is not None else ga.facts()).get(pid) or {}
     day = re.sub(r"\D", "", str(rec.get("u") or ""))[:17] or "0"
     return "%s-%s" % (day, ga.manifest().get("resolution") or 0)
+
+
+def named(locale, word):
+    """The pictograms whose keyword (or its plural) in `locale` is exactly this word, folded as a search
+    folds it: [] when the language's words are not here.  What the Words door asks for a word's picture --
+    and how MANY pictures a word names, since a word naming several is an ambiguous picture."""
+    idx = _index(locale)
+    if idx is None:
+        return []
+    return list(idx.exact().get(fold(word), ()))
+
+
+def categories(pid):
+    """ARASAAC's own categories of a pictogram (`food`, `basic needs`), in English whatever the language:
+    [] when it has none here, or the pictograms were fetched before a0.8.0 kept them."""
+    return ga.categories(pid)
 
 
 def _tier(q, toks, k, p, m):

@@ -173,7 +173,8 @@ class Trim(unittest.TestCase):
             words, facts = ga.trim(answer)
         self.assertEqual(words[6964], [{"k": "house", "t": 2, "p": "houses", "m": "a home"}])
         fact = facts[6964]
-        self.assertEqual(sorted(fact), ["f", "s", "u"])
+        self.assertEqual(sorted(fact), ["c", "f", "s", "u"])
+        self.assertEqual(fact["c"], ["c"], "ARASAAC's categories, kept since a0.8.0")
         self.assertEqual(fact["u"], "2025-10-27T16:03:54.158Z")
         self.assertEqual(fact["s"], ["03549540-n"])
         bits = {name for i, name in enumerate(ga.FLAGS) if fact["f"] >> i & 1}
