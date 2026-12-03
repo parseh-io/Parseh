@@ -475,6 +475,53 @@ def _senses(o):
     return out, forms
 
 
+# A SENSE'S EXAMPLES, KEPT FOR THE WORDS DOOR (a0.8.0): only those Wiktionary
+# translates (an `english` or `translation` key -- an untranslated quotation
+# from 1880 teaches a learner nothing), at most EXAMPLES_PER_SENSE of a sense,
+# and none longer than EXAMPLE_MAX characters either side: an example is a
+# sentence, not a paragraph of a novel.
+EXAMPLES_PER_SENSE = 3
+EXAMPLE_MAX = 220
+
+
+def _sense_extras(o, keep):
+    """The examples and topic labels of a page's senses, against the lines
+    the entry keeps: ([(line, text, trans, ref)], [(line, topic)]).
+
+    THE LINE IS FOUND BY THE GLOSS, because _senses does not keep one line a
+    sense: a sense of two glosses (a parent's and its own) is two lines, a
+    gloss already given is not given again, and the cap and the reflexive
+    rule in _convert take lines away.  A sense's examples go with its LAST
+    gloss -- the most particular one, `freezing cold` under `dog` -- on
+    whichever line that gloss ended up; a sense whose glosses were all cut
+    takes its examples with it."""
+    line_of = {}
+    for i, (g, _t) in enumerate(keep):
+        line_of.setdefault(g, i)
+    ex, top, per, seen = [], [], {}, set()
+    for s in o.get("senses") or []:
+        gl = [g.strip() for g in (s.get("glosses") or []) if isinstance(g, str)]
+        line = next((line_of[g] for g in reversed(gl) if g in line_of), None)
+        if line is None:
+            continue
+        for e in s.get("examples") or []:
+            if not isinstance(e, dict):
+                continue
+            text = (e.get("text") or "").strip()
+            trans = (e.get("english") or e.get("translation") or "").strip()
+            if (not text or not trans or len(text) > EXAMPLE_MAX
+                    or len(trans) > EXAMPLE_MAX or (line, text) in seen
+                    or per.get(line, 0) >= EXAMPLES_PER_SENSE):
+                continue
+            seen.add((line, text))
+            per[line] = per.get(line, 0) + 1
+            ex.append((line, text, trans, (e.get("ref") or "").strip()))
+        for t in s.get("topics") or []:
+            if isinstance(t, str) and t.strip() and (line, t.strip()) not in top:
+                top.append((line, t.strip()))
+    return ex, top
+
+
 def _own_table_senses(o):
     """The pointer senses of a page that conjugates its word itself, as the
     senses of an entry -- [] for every other page (see OWN_TABLE).
@@ -1089,7 +1136,7 @@ def convert(path, code, db_path, limit=0, say=print, progress=None,
 def _convert(c, path, code, limit, say, progress, cancel):
     L = languages.get_or_default(code)
     accepted = accepted_codes(L)
-    n = skipped = 0
+    n = skipped = examples = 0
     # (surface, lemma word, note, kind, the page's pos, how the page's own
     # word is romanised, how it is said)
     pending = []
@@ -1183,6 +1230,14 @@ def _convert(c, path, code, limit, say, progress, cancel):
                  "\n".join(t for _g, t in keep),
                  _head(o, L)))
             eid = cur.lastrowid
+            ex, top = _sense_extras(o, keep)
+            if ex:
+                c.executemany("INSERT INTO example (entry_id, sense, text, trans, ref) "
+                              "VALUES (?,?,?,?,?)", [(eid,) + x for x in ex])
+                examples += len(ex)
+            if top:
+                c.executemany("INSERT INTO topic (entry_id, sense, topic) VALUES (?,?,?)",
+                              [(eid,) + x for x in top])
             rows = ([(word, eid, "", "", "")]
                     + [(w, eid, t, r, i) for w, t, r, i in _form_rows(o, L)])
             c.executemany("INSERT INTO form (form, entry_id, note, roman, ipa) "
@@ -1258,7 +1313,7 @@ def _convert(c, path, code, limit, say, progress, cancel):
         ("variety", L.variety_name if L.variety else ""),
         ("source", SOURCE), ("licence", LICENCE), ("url", url_for(L)),
         ("built", time.strftime("%Y-%m-%d")),
-        ("entries", str(n)), ("forms", str(made)),
+        ("entries", str(n)), ("forms", str(made)), ("examples", str(examples)),
     ])
     c.commit()
     linking(1.0)

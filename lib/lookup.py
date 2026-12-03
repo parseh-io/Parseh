@@ -185,6 +185,29 @@ CREATE INDEX entry_ix ON entry(headword);
 -- more.  A dictionary built before this has no index and is still read
 -- correctly, only slower: they are opened read-only and cannot be given one.
 CREATE INDEX IF NOT EXISTS form_entry_ix ON form(entry_id);
+-- A SENSE'S OWN EXAMPLES, with the translation the source gives them (a0.8.0,
+-- for the Words door: "Oggi fa un freddo cane!" -> "Today is freezing
+-- cold!").  `sense` is the 0-based line of entry.sense the example belongs
+-- to.  Only examples with a translation, at most three a sense, none longer
+-- than getdict.EXAMPLE_MAX: an untranslated quotation teaches a learner
+-- nothing.  A dictionary built before a0.8.0 has no such table and is read
+-- exactly as before (examples() answers []).
+CREATE TABLE example (
+  entry_id INTEGER NOT NULL,
+  sense    INTEGER NOT NULL,
+  text     TEXT NOT NULL,
+  trans    TEXT NOT NULL,
+  ref      TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX example_ix ON example(entry_id);
+-- WHAT A SENSE IS ABOUT, in the source's own labels (`zoology`, `cooking`):
+-- the Words door's topics.  Same `sense` as above.
+CREATE TABLE topic (
+  entry_id INTEGER NOT NULL,
+  sense    INTEGER NOT NULL,
+  topic    TEXT NOT NULL
+);
+CREATE INDEX topic_ix ON topic(entry_id);
 """
 
 # One connection per (thread, language): the server is a ThreadingHTTPServer
@@ -1970,6 +1993,66 @@ def _resolve(c, raw, alts, L, from_model, initial=False):
 
 
 # ------------------------------------------------------------------- writing
+def _table_rows(code, sql, args):
+    """Rows of a table a dictionary may not have (one built before a0.8.0
+    has no `example` or `topic`): [] then, and for a language with no
+    dictionary."""
+    c = _conn(code)
+    if c is None:
+        return []
+    try:
+        return c.execute(sql, args).fetchall()
+    except sqlite3.OperationalError:
+        return []
+
+
+def examples(code, entry_id):
+    """The examples the dictionary keeps for one entry, each with its
+    translation: [{"sense", "text", "trans", "ref"}] in the source's order,
+    `sense` the 0-based line of the entry's senses.  [] for a dictionary
+    built before a0.8.0 -- rebuilding it adds them."""
+    return [{"sense": r[0], "text": r[1], "trans": r[2], "ref": r[3]}
+            for r in _table_rows(code, "SELECT sense, text, trans, ref FROM example "
+                                 "WHERE entry_id = ? ORDER BY rowid", (entry_id,))]
+
+
+def topics(code, entry_id):
+    """What one entry's senses are about: [{"sense", "topic"}], the source's
+    own labels.  [] for a dictionary built before a0.8.0."""
+    return [{"sense": r[0], "topic": r[1]}
+            for r in _table_rows(code, "SELECT sense, topic FROM topic "
+                                 "WHERE entry_id = ? ORDER BY rowid", (entry_id,))]
+
+
+def headwords(code, word):
+    """The entries a FOLDED surface form belongs to, through the form table
+    alone: [{"entry", "headword", "pos", "senses", "note"}], by entry, the
+    entry itself first where the word is a headword.  `senses` is every line
+    of entry.sense in the source's order (unranked and uncut, so that a
+    line's index is what examples() and topics() call it); `note` the form
+    row's ("plural", "" for the headword itself).
+
+    Not look_up: no affix rules, no guessing.  This is what a word list is
+    grouped by (lib/wordpack.py: `cani` and `cane` under one headword), and a
+    form the dictionary does not list is not grouped."""
+    c = _conn(code)
+    if c is None or not word:
+        return []
+    rows = c.execute(
+        "SELECT e.id, e.headword, e.pos, e.sense, f.note FROM form f "
+        "JOIN entry e ON e.id = f.entry_id WHERE f.form = ? "
+        "ORDER BY (f.note = '') DESC, e.id", (word,)).fetchall()
+    out, seen = [], set()
+    for r in rows:
+        if r[0] in seen:
+            continue
+        seen.add(r[0])
+        out.append({"entry": r[0], "headword": r[1] or "", "pos": r[2] or "",
+                    "senses": [x for x in (r[3] or "").split("\n")],
+                    "note": r[4] or ""})
+    return out
+
+
 def create(path):
     """A new, empty dictionary at `path`.  Used by getdict.py and by the
     tests, which build a small one rather than download 35 MB."""
