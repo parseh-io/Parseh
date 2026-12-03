@@ -403,10 +403,26 @@ class OtherLanguages(unittest.TestCase):
         self.assertIn("text: [[[w]]は庭で寝ています。]{tl}", ex["markdown"])
         self.assertEqual(errors_of(ex, "ja"), [])
         self.assertEqual(wordgen.judge("ja", ["犬は庭で寝ています"], [], "犬は 庭で 寝ています。"), "right")
-        for i in range(40):     # never build a sentence of an unspaced language
+        # BUILD THE SENTENCE in an unspaced language (a0.8.0 review, point 11): its segments, cut as its
+        # corpus was (here, with no dictionary, by the pack's own forms), joined with nothing between them
+        built = None
+        for i in range(60):
             m = wordgen.make(c, "犬", MATURE, {"lang": "ja", "gloss": "en", "build_sentence": True,
                                                 "typed": False}, set(), "j%d" % i)
-            self.assertNotEqual(m["form"], 3)
+            if m["form"] == 3:
+                built = m
+                break
+        self.assertIsNotNone(built, "form 3 never drawn for a Japanese sentence")
+        rows = re.findall(r"^- \[(\d+)\] \[([^\]]*)\]\{tl\}$", built["markdown"], re.M)
+        pieces = [t for _n, t in sorted(rows, key=lambda r: int(r[0]))]
+        self.assertEqual("".join(pieces), "犬は庭で寝ています。")
+        self.assertEqual(pieces[0], "犬")
+        self.assertGreaterEqual(len(pieces), 3)
+        self.assertEqual(errors_of(built, "ja"), [])
+        self.assertEqual(wordgen.build_pieces(c, "ja", "犬と猫とパン。"), ["犬", "と", "猫", "と", "パン。"])
+        # a long sentence is not "short": more than BUILD_MAX_WORDS segments
+        self.assertGreater(len(wordgen.build_pieces(c, "ja", "犬と猫と鼠とパンと犬と猫と鼠とパン。")),
+                           wordgen.BUILD_MAX_WORDS)
 
     def test_turkish_dotted_capitals(self):
         c = F.turkish(os.path.join(self.tmp, "tr.db"))

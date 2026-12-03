@@ -18,7 +18,7 @@ THE EIGHT FORMS (docs/words.md, "The exercise forms"):
 
     1 bank cloze       fill-blanks, the word blanked, a bank of four
     2 typed cloze      fill-blanks with `answer-mode: typed` (and `hint: first-letter` while learning)
-    3 build sentence   construct-sentence, short sentences of a spaced language, off by default
+    3 build sentence   construct-sentence, short sentences (an unspaced one cut into segments), off by default
     4 full sentence    translate-sentence: the gloss sentence, the learner types it all; self-rated
     5 meaning choice   single-choice: the target sentence with the word in bold, four meanings
     6 gloss card       typed: fill-blanks typed with a lone blank; flip: a vocab flashcard
@@ -52,6 +52,7 @@ import os
 import random
 import re
 import sys
+import unicodedata
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, HERE)
@@ -60,7 +61,8 @@ import languages                                              # noqa: E402
 FORMS = {1: "bank cloze", 2: "typed cloze", 3: "build the sentence", 4: "full sentence",
          5: "meaning choice", 6: "gloss card", 7: "picture card", 8: "picture choice"}
 MATURE_DAYS = 21              # Anki's line between young and mature
-BUILD_MAX_WORDS = 8           # "short sentences only" for form 3
+BUILD_MAX_WORDS = 8           # "short sentences only" for form 3: words, or an unspaced script's segments
+SEGMENT_MAX = 8               # the longest piece the segmenter of an unspaced script tries (as lookup's)
 OPTIONS = 4                   # a bank, a choice: the answer and three others
 RECENT = 5                    # the last answers whose sentences a review avoids where it can
 PIVOT = 4                     # the source rank of a pivoted pair
@@ -238,6 +240,79 @@ def _pictures(pack, key, here=None):
                         (key,)).fetchall()
     return [(pid, names) for pid, names, flags in rows if not (flags or 0) & SENSITIVE
             and (here is None or pid in here)]
+
+
+def _script(ch):
+    """The script of a character, as far as cutting needs it: CJK, HIRAGANA, KATAKANA, or other."""
+    name = unicodedata.name(ch, "")
+    for s in ("CJK", "HIRAGANA", "KATAKANA"):
+        if name.startswith(s):
+            return s
+    return "other"
+
+
+def build_pieces(pack, code, text):
+    """The pieces "build the sentence" (form 3) shuffles: a spaced language's words; an unspaced
+    script's segments, which rejoin the sentence with nothing between them.
+
+    A SENTENCE OF JAPANESE OR CHINESE IS CUT AS ITS CORPUS WAS (lib/corpus.py words_of): longest
+    match against the dictionary's forms (lookup._segment), where the dictionary is here.  A
+    device may hold the pack with no dictionary; the pack's own `form` table -- the folded forms
+    that same cutting gave the corpus -- is then the word list.  A character no word starts is a
+    piece of its own and joins the unknown run before it (a name), and punctuation joins the
+    piece before it (a 。 alone is no word to place) -- within one script: kanji, hiragana and
+    katakana that no word starts part where the script changes (庭 | で | ています), the
+    boundary a reader of Japanese sees first.  "Short" is then BUILD_MAX_WORDS segments,
+    the same count as a spaced sentence's words: a segment is what the corpus counts as a word."""
+    text = _clean(text)
+    L = languages.get_or_default(code)
+    if L.spaced:
+        return text.split()
+    is_word = None
+    try:
+        import lookup                                          # noqa: E402
+        if lookup.available(code):
+            c = lookup._conn(code)
+            is_word = lambda piece: lookup._is_word(c, piece, L)   # noqa: E731
+    except Exception:                                          # the dictionary is a help, never a fault
+        is_word = None
+    if is_word is None:
+        if pack is None:
+            return [text] if text else []
+        is_word = lambda piece: pack.execute(                  # noqa: E731
+            "SELECT 1 FROM form WHERE form = ? LIMIT 1", (fold(piece, code),)).fetchone() is not None
+    out, unknown, i, n = [], False, 0, len(text)
+    while i < n:
+        ch = text[i]
+        if ch.isspace():
+            i += 1
+            continue
+        if not (ch.isalnum() or unicodedata.category(ch).startswith("M")):
+            if out:
+                out[-1] += ch                  # punctuation: with the piece before it
+            else:
+                out.append(ch)
+            unknown = False
+            i += 1
+            continue
+        hit = ""
+        for j in range(min(SEGMENT_MAX, n - i), 0, -1):
+            piece = text[i:i + j]
+            if not any(x.isspace() for x in piece) and is_word(piece):
+                hit = piece
+                break
+        if hit:
+            out.append(hit)
+            unknown = False
+            i += len(hit)
+        else:
+            if unknown and out and _script(out[-1][-1]) == _script(ch):
+                out[-1] += ch
+            else:
+                out.append(ch)
+            unknown = True
+            i += 1
+    return out
 
 
 def _alternatives(pack, dst):
@@ -672,8 +747,8 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
         if typed and cfg.get("full_sentence", True) and s["whole"] and s["source"] != PIVOT \
                 and s["dst"]:
             choices.append(4)
-        if cfg.get("build_sentence") and L.spaced and s["source"] != PIVOT and s["dst"] \
-                and len(s["src"].split()) <= BUILD_MAX_WORDS:
+        if cfg.get("build_sentence") and s["source"] != PIVOT and s["dst"] \
+                and 2 <= len(build_pieces(pack, code, s["src"])) <= BUILD_MAX_WORDS:
             choices.append(3)
         form = rng.choice(choices)
     if form == 5 and not meanings and _meaning_here(s, trans, added, fb) is None:
@@ -732,7 +807,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
             ex["hint"]["picture"] = show_pic
             picture_used = show_pic
         elif form == 3:
-            toks = _clean(src).split()
+            toks = build_pieces(pack, code, src)
             rows = ["- [%d] %s" % (i + 1, _tl(t)) for i, t in enumerate(toks)]
             ex["markdown"] = _block("construct-sentence", [
                 ("prompt", "Build the sentence. [%s]{no-bold}%s" % (glossline, footref))], rows)
