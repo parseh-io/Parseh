@@ -39,6 +39,8 @@ PACK_FORMAT = 2              # 2: the `alt` table (every human translation of a 
 BAND_EDGES = (500, 1500, 3000, 6000, 12000)
 LEVELS = 6
 BAND_MIN_WORDS = 50          # words with three usable sentences for a band to be shown
+FREQ_COVER = 0.8            # a frequency list is used only when it holds this share of ...
+FREQ_COVER_OF = 500         # ... the corpus's commonest forms (level 1's size): see load_words
 SENSE_MIN = 3                # sentences each for a split by translation (owner, 2026-12-02)
 SENT_MIN_WORDS, SENT_MAX_WORDS = 6, 15
 SENT_SHORT_WORDS = 4         # 4-5 words: kept, scored lower, only for a word short of three
@@ -593,6 +595,17 @@ class _Builder:
                     f = self.fold(line.strip())
                     if f and f not in franks:
                         franks[f] = i + 1
+            # A LIST CUT INTO OTHER WORDS IS NOT USED.  Every word the list lacks ranks after all it holds, so a
+            # list whose words are not the sentences' words empties the first levels: Japanese's (its subtitles
+            # split into kanji and kana pieces, 言, 行, 知) holds 37% of the corpus's 500 commonest forms, and
+            # ranked by it Japanese's levels 1-4 kept 0, 1, 0 and 8 words with three sentences (460, 983, 1487,
+            # 2965 by the sentences).  Every other language's list holds 90-100% (measured 3 December 2026,
+            # docs/words.md); below FREQ_COVER the pack ranks by its sentences and says how much it held.
+            common = sorted(df, key=lambda f: (-df[f], f))[:FREQ_COVER_OF]
+            cover = round(sum(1 for f in common if f in franks) / len(common), 3) if common else 0.0
+            self.has["frequency_list_cover"] = cover
+            if cover < FREQ_COVER:
+                franks = {}
             for w in words.values():
                 got = [franks[x] for x in w.forms | {w.key} if x in franks]
                 w.freq = min(got) if got else None

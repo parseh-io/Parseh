@@ -137,7 +137,10 @@ def _behind(code, gloss, meta, pack_time):
     # pack moves every word's rank and level.  A CEFR list does not: it only names the bands (lib/wordlevels.py)
     fpath = os.path.join(wordpack.CORPUS_DIR, "%s.freq.txt" % languages.get_or_default(code).key)
     try:
-        had = bool((json.loads(meta.get("has") or "{}") or {}).get("frequency_list"))
+        has = json.loads(meta.get("has") or "{}") or {}
+        # read, whether or not it ranked: a list the build left unused (its words not the sentences', wordpack
+        # FREQ_COVER) was there all the same, and building again would leave it unused again
+        had = bool(has.get("frequency_list")) or "frequency_list_cover" in has
     except (ValueError, AttributeError):
         had = False
     t = _mtime(fpath)
@@ -347,6 +350,10 @@ def build_for_job(args, workdir, say, progress=None, stopped=None):
         def meter(done, total=None, _phase=None):
             if progress:
                 progress(done, total)
+        # a thin pair's frequency list comes first, as on the pair's page (lib/getfreq.py fetch_for_pack); this
+        # computer's network, never the device's, and the pack is built without it when it cannot come
+        import getfreq
+        getfreq.fetch_for_pack(code, gloss, say=say, progress=meter, cancel=stopped)
         wordpack.build(code, gloss, say=lambda *_a: None, progress=meter, cancel=stopped)
     else:
         say("the practice pack is current here: sending it")
