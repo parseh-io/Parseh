@@ -137,7 +137,7 @@ meta(key TEXT PRIMARY KEY, value TEXT)
 word(key TEXT PRIMARY KEY,   -- the unit key of the whole word: the folded headword
      head TEXT,              -- the headword as written
      pos TEXT, rank INTEGER, level INTEGER, multi INTEGER /* 1: several words, give up */,
-     gloss TEXT,             -- the dictionary's first plain gloss, '' when none
+     gloss TEXT,             -- the dictionary's plain gloss the sentences use (first_gloss), '' when none
      nsent INTEGER)          -- usable sentences, all sources
 form(form TEXT, key TEXT)    -- folded surface forms -> word key; index form_ix
 trans(key TEXT, trans TEXT /* folded gloss-language word */, shown TEXT, n INTEGER,
@@ -158,7 +158,11 @@ pict(key TEXT, pid INTEGER, names INTEGER /* how many pictograms the word names 
 Rules of the build: sentences 6–15 words (4–5 kept, scored lower, only when a word has fewer than three),
 the word in the sentence's own band, no near-duplicates (same folded words), at most five kept per
 translation and five unsorted; names filtered (a cased script: written capitalised mid-sentence in 80%
-of its occurrences; or only a proper noun in the dictionary); with a dictionary installed, a word must be
+of its occurrences; or only a proper noun in the dictionary; an uncased script — Persian, Japanese — by its
+translations (`_Builder.gloss_name`): one gloss key, capitalised mid-sentence in 80% of the word's
+translations, whose own count is within a third and three times the word's, and both meet in at least
+three sentences and `NAME_BOTH = 0.3` of the name's, unless a non-name dictionary sense holds that key);
+with a dictionary installed, a word must be
 known to it. Forms are grouped under their headword with the dictionary's form table; with none, each
 folded form is its own word. The rank comes from `df` unless `corpus/<key>.freq.txt` (one word a line,
 most common first) exists.
@@ -228,7 +232,11 @@ letters and digits of ASCII, `.json` added.
 
 Splitting (`wordstore`): a word is one unit until the pack marks two of its translations `split` (three
 sentences or more each) — then each such translation is a unit and inherits the whole word's schedule at the
-moment of the split; the rest stay with the word. Or on evidence: when a word's last three answers on one
+moment of the split; the rest stay with the word. A whole word left with only unsorted sentences rests
+(`retired: "split"`); a part reviews in the production direction with unsorted sentences too. While a
+split word has parts, its parts and the whole are one word for the day: after one of them is answered the
+others are held (`_held`, passed to `srs.queue(buried=…)`) and the day's counts are made over every file,
+the rested ones included, so one answer is one word due, never three. Or on evidence: when a word's last three answers on one
 translation's sentences all failed while the other translation's passed, that translation becomes a unit
 (`"split": "evidence"` in its file). A split the pack no longer supports is merged back: the whole word takes
 the state with the newest answer.
@@ -269,7 +277,10 @@ As built (lane D):
   (`hint: first-letter` while learning), one `- [w]` row per accepted answer; 3 `construct-sentence`, one
   `- [n] [token]{tl}` per word, spaced languages, at most 8 words; 4 `translate-sentence`, `text:` the gloss
   sentence, a `- [x] [translation]{tl}` row for every stored human translation of it; 5 `single-choice`, the
-  word in bold in a `{tl}` sentence; 6 typed: `fill-blanks` typed, `text: [[[w]]]{tl}` (production) or
+  word marked in colour inside its `{tl}` sentence (a segmented colour run,
+  `[[before[word]{crimson}after]]`, since bold is not parsed inside `[…]{tl}`), the right answer the meaning
+  that sentence carries (`_meaning_here`: its sorted translation, else the shown form, else the dictionary's
+  gloss for a word-alone card), no distractor any translation, meaning or gloss of the same word; 6 typed: `fill-blanks` typed, `text: [[[w]]]{tl}` (production) or
   `text: [[w]]` with the meanings as rows (comprehension); flip: `flashcard` vocab (`direction: reverse` for
   production) with `reading`/`transliteration` from the dictionary; 7 typed: form 6's block with `image:`;
   flip: a Jolly card, the pictogram on the front; 8 `single-choice`, four pictures as `![…](images/…)` rows,
@@ -277,6 +288,9 @@ As built (lane D):
 - `sent.origin` (written by the builder) is read for `tatoeba` (`[{"no", "by", "lang"}]`), `via`, `mid`,
   `book`, `place` and `entry`; wordgen adds `source`, `says` and `licence` from the sentence's rank. A
   sentence the learner typed has the ref `own:<sha1 12 hex>`.
+- `cfg["pictured"]`: the pictogram ids on this computer (`wordstore.gen_cfg` adds
+  `arasaacsearch.pictured()`); a picture not among them is never shown, and the `[^p]` credit names every
+  pictogram shown. None means unfiltered (tests).
 - "Mature" is Anki's: a review interval of 21 days or more. `reading`: `cards` (on the cards), `always`
   (also after a meaning choice), `off`.
 - `judge`'s `near` holds the synonyms (`syn`) and the word's other forms: right, but another word is wanted.
@@ -334,6 +348,9 @@ As built (lane D). The module docstring lists the API; what a later lane needs t
   right|hint|wrong|typo|near|self, "rating" (self), "override", "typed", "ref", "trans", "first_sight"}`;
   `{"state": "again"}` for `near` (nothing written), else `{"state": "ok", "rating", "schedule", "split"}`.
   `Conflict` (`.reason` "reviewed" or "moved") for a stale `reps` or a merged part.
+- `first_sight` is true only for a unit with no history whose state is new (a part split from a word
+  inherits the word's state and is not at first sight). `add_word(text)` finds a word by its own form or by a
+  meaning typed in the gloss language, folded as the pack keys translations (an English stem) and as shown.
 - History rows carry `added: true` on the first answer of a word added by hand: such an answer is not
   counted against `new_per_day` (the door counts its own day, not `srs.today_counts`).
 - Schedule files may also hold `retired` (`"split"`: the parts took every translation; `"merged"`: a part
@@ -356,8 +373,16 @@ As built (lane D). The module docstring lists the API; what a later lane needs t
   `app.js`, as a deck's study page). `/words/` sends the hub's chosen language to its pair at once;
   `/words/?all` lists every language, and a pair's heading links there (not to `/words/`, which would send
   the same language back).
-- API under `/words/api/`: GET `state`, `overview`, `word`, `decks`, `build`; POST `next`, `judge`, `answer`,
-  `add`, `add-confirm`, `bring-forward`, `block`, `keep`, `settings`, `placement`, `placement-done`, `build`.
+- API under `/words/api/`: GET `state`, `overview`, `word`, `decks`, `build`, `from`; POST `next`, `judge`,
+  `answer`, `add`, `add-confirm`, `bring-forward`, `block`, `keep`, `settings`, `placement`, `placement-done`,
+  `build`, `pack-ask`, `pack-stop`, `pack-clear`. `state` carries `pack` (`wordjobs.pack_state`'s state and
+  why, plus `has`, `bands`, `pictograms`) and `job` (this pair's words-pack job, or null); `build` carries
+  `job` too. `from` is `syncjobs.who_can` with each device's reason; `pack-ask {prefer}` starts
+  `syncjobs.start_words_pack` (the device gate of getting sentences), `pack-stop`/`pack-clear {id}` cancel or
+  forget a job, 404 for a job of another pair. The pair's page says the pack's state in words ("Build it
+  again" when behind), builds here when the sentences are here, else offers "Build it on another
+  computer…" with its progress, its end and Stop, and where ARASAAC has nothing points to "Pictures for
+  Words only".
   A conflict of `answer` is a 409 with its `conflict` reason; a refusal of the store a 400.
 - Who may write: every device that has been let in, as for decks (`serve._gate`); nothing more is asked.
   Building a pack is a task (`lib/tasks.py`, kind `words`, resumed as `wordpack` after a restart) and
@@ -365,7 +390,8 @@ As built (lane D). The module docstring lists the API; what a later lane needs t
   sentences goes through the reading help's own doors (`/lookup/api/plan`, `/lookup/api/getcorpus`) and
   their gate.
 - Keep this one: the exercise (with its `[^o]` origin and `[^p]` credit as footnotes, its pictograms copied
-  in) goes into an ordinary deck of the Exercises door, by default a new one named `Words · <Language>`.
+  in; an `image:` whose picture is not on this computer is dropped and the credit names only the copied ones,
+  and an exercise that is only its pictures is refused with 409) goes into an ordinary deck of the Exercises door, by default a new one named `Words · <Language>`.
 - The hub has six doors on both layouts, in the same order (Books, Videos, Studio, Exercises, Words,
   Review later); the computer's grid is three to a row (full rows at three, two and one columns), so the
   51-px reserve a waiting row of counts kept at four to a row is gone. The door's count is `nwdue`.
