@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """WordNet's coarse classes for the Words door (a0.8.0): lib/getsyn.py writes
 `mt/lexnames.en.json` from the same archive as the synonym table -- the class
 of each lemma's first sense in each part of speech -- and getsyn.lexnames()

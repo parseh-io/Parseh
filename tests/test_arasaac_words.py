@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """ARASAAC as the Words door needs it (a0.8.0): the API's categories kept (`c`), an install
 fetched before gaining them from an update without a picture fetched again, and
 getarasaac.get_pictures -- the pictures of a list of pictograms only, the mode a device uses for

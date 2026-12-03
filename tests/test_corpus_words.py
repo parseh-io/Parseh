@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The corpus as the Words door needs it (a0.8.0, corpus format 2): Tatoeba's
 sentence numbers and authors kept with each pair, and the pairs linked only
 through a third language kept apart in `pivot`, which the reading help never

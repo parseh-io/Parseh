@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The dictionary as the Words door needs it (a0.8.0): a sense's translated
 examples and its topic labels kept by lib/getdict.py, on the line of
 entry.sense they belong to; lookup.examples / topics / headwords reading
