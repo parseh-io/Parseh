@@ -898,6 +898,12 @@ def topics(code, gloss, now=None, min_words=TOPIC_MIN):
     try:
         info = _pack_info(c, code, gloss)
         tmap = info.topic_map(c)
+        # a book's or a video's topic is shown by its title, which the pack keeps (meta "shelf");
+        # a pack built before it had none, and shows the address as it always did
+        try:
+            titles = json.loads((c.execute("SELECT value FROM meta WHERE key='shelf'").fetchone() or ["{}"])[0])
+        except (sqlite3.Error, ValueError):
+            titles = {}
     finally:
         c.close()
     d = pair_dir(code, gloss)
@@ -915,7 +921,7 @@ def topics(code, gloss, now=None, min_words=TOPIC_MIN):
         if withs < min_words:
             hidden += 1
             continue
-        r = {"topic": name, "name": name, "words": len(keys), "with_sentences": withs,
+        r = {"topic": name, "name": titles.get(name) or name, "words": len(keys), "with_sentences": withs,
              "new": 0, "learning": 0, "known": 0}
         for k in keys:
             r[stage.get(k, "new")] += 1

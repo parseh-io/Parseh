@@ -238,6 +238,20 @@ class Queue(Base):
         self.assertEqual((topics[0]["topic"], topics[0]["name"], topics[0]["words"]),
                          ("added", "Added by me", 2))
 
+    def test_a_book_topic_is_named_by_its_title(self):
+        # lane H saw `book:<slug>` on the pair's page: the pack keeps the titles (meta "shelf")
+        def edit(c):
+            c.executemany("INSERT INTO topic VALUES (?,?,?)",
+                          [(k, "book:il-libro", "book:il-libro") for (k,) in
+                           c.execute("SELECT key FROM word WHERE nsent > 0 LIMIT 12").fetchall()])
+        self.rebuild(edit)
+        before = {t["topic"]: t["name"] for t in wordstore.topics(*self.pair, T0, min_words=1)["topics"]}
+        self.assertEqual(before.get("book:il-libro"), "book:il-libro")     # an older pack: the address
+        self.rebuild(lambda c: c.execute("INSERT OR REPLACE INTO meta VALUES ('shelf', ?)",
+                                         (json.dumps({"book:il-libro": "Il libro"}),)))
+        after = {t["topic"]: t["name"] for t in wordstore.topics(*self.pair, T0, min_words=1)["topics"]}
+        self.assertEqual(after.get("book:il-libro"), "Il libro")
+
     def test_added_twice_says_already_and_brings_forward(self):
         wordstore.answer(*self.pair, "cane", {"form": 1, "result": "right"}, T0)
         r = wordstore.add_confirm(*self.pair, "cani", "dog", now=T0)

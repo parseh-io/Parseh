@@ -15,11 +15,20 @@ not among the pages kept for when the computer cannot be reached.
 ## In the app
 
 The app runs a Parseh of its own on the device, so the door works there
-with no network, once the device has what it needs. A device fetches its
-own sentences and builds its own pack, with the same two buttons on the
-pair's page as on a computer ([The sentences and the practice
-pack](practice-pack.md)). The **Get** sheet says the size and the room
-left on the device before anything is fetched.
+with no network, once the device has what it needs: the practice pack,
+and the pictures if you want them. There are two ways to get the pack.
+
+- **Build it on another computer…** asks one of your paired computers that
+  has the pair's sentences to build the pack and send it here. The sheet
+  says which computers can, and why another cannot; the pair's page then
+  shows the work's progress, with **Stop**, and says where it was built
+  once it is here. The device keeps only the pack, a few tens of
+  megabytes, and never the sentences it was made from.
+- **Get the sentences here…** fetches the sentences onto the device and
+  builds the pack there, with the same buttons as on a computer ([The
+  sentences and the practice pack](practice-pack.md)). The **Get** sheet
+  says the size and the room left on the device before anything is
+  fetched.
 
 **Pictures for Words only.** Every ARASAAC pictogram together is about
 160 MB. A device that wants pictures only for its words can fetch just the
@@ -43,9 +52,10 @@ door's progress goes everywhere you study:
 Sync names each one as a word, not as a file: *Words, Italian–English:
 cane (dog)*, *…: the settings*, *…: the sentences flagged as bad*.
 
-**What does not travel**: the sentences and the practice pack. Each device
-fetches its own sentences, at its own date, and builds its own pack, as
-it fetches its own dictionaries. Two devices may therefore hold slightly
+**What does not travel** with sync: the sentences and the practice pack.
+Each device fetches its own sentences, at its own date, and builds its own
+pack (or has a computer build one for it), as it fetches its own
+dictionaries. Two devices may therefore hold slightly
 different sentences, counts and senses. That is why a word is known by
 the word itself, not by anything in the pack, why a word keeps the level
 it had when you first met it, and why a bad sentence is marked by its

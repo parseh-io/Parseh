@@ -736,8 +736,12 @@ class _Builder:
         self.chunks = []                 # [(src, dst, ref, origin, whole, words)]
         self.chunk_ix = {}               # folded word -> [chunk index]
         self.shelf = {}                  # "book:<slug>" -> set of folded words
+        # what each of those topics is called on the page: the book's or the video's own
+        # title, since `book:<slug>` is an address and not a name (meta "shelf")
+        self.shelf_titles = {}
         for kind, name, title, items in self._shelf():
             topic = "%s:%s" % (kind, name)
+            self.shelf_titles[topic] = title or name
             seen = self.shelf.setdefault(topic, set())
             prev_end = True
             for place, src, dst, first in items:
@@ -1294,7 +1298,8 @@ class _Builder:
                      ("corpus_built", cmeta.get("built", "")),
                      ("dict_built", dmeta.get("built", "")),
                      ("bands", json.dumps(bands)),
-                     ("has", json.dumps(self.has, sort_keys=True))):
+                     ("has", json.dumps(self.has, sort_keys=True)),
+                     ("shelf", json.dumps(self.shelf_titles, ensure_ascii=False, sort_keys=True))):
             o.execute("INSERT OR REPLACE INTO meta VALUES (?,?)", (k, v))
 
 

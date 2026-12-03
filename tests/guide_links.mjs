@@ -56,6 +56,7 @@ const DOORS = [
   ['the phone shelf of books', '/m/books/', 'getting-started/mobile-mode.html'],
   ['the phone shelf of videos', '/m/videos/', 'getting-started/mobile-mode.html'],
   ['the studio library', '/studio/', 'studio/library.html'],
+  ['the Words door', '/words/?all', 'words/index.html'],
   ['the studio prompt', '/studio/prompt', 'studio/llm-prompt.html'],
   ['the studio editor', '/studio/new', 'studio/editor.html'],
   ['the exercise decks', '/exercises/', 'exercises/decks-page.html'],

@@ -465,6 +465,9 @@ class Helps(Tree):
         self.assertIn(("video:abc123",), [tuple(r) for r in c.execute(
             "SELECT topic FROM topic WHERE key='piano'")])
         self.assertEqual(wordpack.about("it", "en")["has"]["chunks"], 3)
+        # the page names the topic by the video's title, not by its address
+        shelf = json.loads(c.execute("SELECT value FROM meta WHERE key='shelf'").fetchone()[0])
+        self.assertEqual(shelf, {"video:abc123": "Un video"})
 
 
 FA = [

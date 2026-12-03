@@ -25,7 +25,9 @@ The mark is one number, not a record of every word under it. It travels
 to your other devices with the pair's settings.
 
 **Taking it again** replaces the mark. **Start from level 1** takes it away,
-and the commoner words come back among the new ones.
+and the commoner words come back among the new ones. **Study the words
+below my start** keeps the mark and studies those commoner words once, in
+a session of their own.
 
 A word you added by hand is studied whatever your start
 ([Adding a word](adding-a-word.md)). And a new word you answer right at

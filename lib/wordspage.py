@@ -539,7 +539,6 @@ def _shell(title, where, body, script=True, attrs=""):
   <span class="where">%(where)s</span>
   <span class="sp"></span>
   %(modes)s
-  <a class="parseh-btn" href="/guide/" title="the guide: how to use Parseh">guide</a>
   <button type="button" data-parseh-theme title="theme">&#9680;</button>
 </div>
 <div class="parseh-bar m-bar" data-layout="mobile">
