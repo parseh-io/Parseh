@@ -381,6 +381,34 @@ def _pictures(markdown):
     return sorted(set(int(x) for x in re.findall(r"images/arasaac-([0-9]{1,7})\.png", markdown or "")))
 
 
+def _pictures_here(markdown, footnotes, search):
+    """COPY WHAT EXISTS, CREDIT ONLY WHAT IS COPIED.  -> (markdown, footnotes, [(pid, file)]).
+
+    A picture that is not on this disk is taken out of the exercise where it is a
+    hint (an `image:` line); where the exercise IS its pictures (a picture card, a
+    picture choice) it cannot be kept, and says why.  The ARASAAC line of the
+    footnotes then names the pictures copied, and goes when none was."""
+    here, gone = [], []
+    for pid in _pictures(markdown):
+        found = search.picture(pid) if search else None
+        (here if found else gone).append((pid, found))
+    for pid, _f in gone:
+        hint = re.compile(r"^image: images/arasaac-%d\.png\n" % pid, re.M)
+        markdown = hint.sub("", markdown)
+        if "images/arasaac-%d.png" % pid in markdown:
+            raise PageError("Its pictures are not on this computer: get them first "
+                            "(Settings → Pictograms), or keep another exercise.", 409)
+    lines = [ln for ln in footnotes.split("\n") if not ln.startswith("[^p]:")]
+    if here:
+        credit = re.search(r"^\[\^p\]: Pictograms? [0-9, ]+\. (.*)$", footnotes, re.M)
+        tail = credit.group(1) if credit else wordgen.CREDIT_SHORT
+        lines.append("[^p]: Pictogram%s %s. %s" % ("s" if len(here) > 1 else "",
+                                                  ", ".join(str(p) for p, _f in here), tail))
+    else:
+        markdown = markdown.replace("[^p]", "")
+    return markdown, "\n".join(lines), here
+
+
 def keep(code, gloss, body):
     """Copy a generated exercise into an ordinary deck of the Exercises door, its
     origin in its footnotes (and in the item's origin, which the deck shows as
@@ -412,10 +440,8 @@ def keep(code, gloss, body):
         import arasaacsearch
     except ImportError:                                        # pragma: no cover
         arasaacsearch = None
-    for pid in _pictures(markdown + "\n" + footnotes):
-        found = arasaacsearch.picture(pid) if arasaacsearch else None
-        if not found:
-            continue
+    markdown, footnotes, pictures = _pictures_here(markdown, footnotes, arasaacsearch)
+    for pid, found in pictures:
         with open(found, "rb") as fh:
             final = decks.add_image(folder, slug, "arasaac-%d.png" % pid, fh.read())
         if final != "arasaac-%d.png" % pid:
@@ -446,7 +472,7 @@ def exercise_for_sentence(code, gloss, unit, ref):
         cfg = wordstore.settings(code, gloss)
         d = wordstore.pair_dir(code, gloss)
         sched = wordstore._read_sched(d, unit)
-        ex = wordgen.make(c, unit, sched, cfg, set(), seed="keep|%s|%s" % (unit, ref),
+        ex = wordgen.make(c, unit, sched, wordstore.gen_cfg(cfg), set(), seed="keep|%s|%s" % (unit, ref),
                           avoid=set(refs) - {ref})
     finally:
         c.close()

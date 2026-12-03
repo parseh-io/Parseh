@@ -316,12 +316,13 @@ class Splits(Base):
         for k in ("banca|bank", "banca|bench"):
             s = self.sched(k)
             self.assertEqual((s["split"], s["state"]["interval"]), ("pack", 4))
-        self.assertNotIn("retired", self.sched("banca"))      # its unsorted sentence keeps it
-        # a review of the whole word leaves the parts' sentences
+        # the whole word rests: its unsorted sentence would keep a third schedule of banca alive;
+        # it reviews the parts instead, from the meaning to the word (lane G)
+        self.assertEqual(self.sched("banca")["retired"], "split")
         later = T0 + timedelta(days=4)
-        r = wordstore.next(*self.pair, {}, later, skip={"banca|bank", "banca|bench"})
-        self.assertEqual(r["unit"], "banca")
-        self.assertEqual(r["exercise"]["trans"], "")
+        wordstore.set_settings(*self.pair, {"direction": "production", "new_per_day": 0})
+        r = wordstore.next(*self.pair, {}, later, skip={"banca|bank"})
+        self.assertEqual(r["unit"], "banca|bench")
         # a part answered later is the newest; then the pack stops supporting the split
         wordstore.answer(*self.pair, "banca|bench", {"form": 2, "result": "wrong", "trans": "bench"}, later)
         self.rebuild(lambda c: c.execute("UPDATE trans SET split = 0 WHERE key = 'banca'"))
@@ -331,6 +332,25 @@ class Splits(Base):
         self.assertEqual(self.sched("banca")["state"], self.sched("banca|bench")["state"])
         with self.assertRaises(wordstore.Conflict):
             wordstore.answer(*self.pair, "banca|bench", {"form": 1, "result": "right"}, later)
+
+    def test_one_answer_on_a_split_word_is_one_word_due_today(self):
+        # lane E: one wrong answer on banca (which the pack splits) made the due count jump to 3 --
+        # banca, banca|bench and banca|bank all learning.  The part of the sentence's translation
+        # goes on; the other part waits for tomorrow, as Anki buries a card's siblings
+        wordstore.set_settings(*self.pair, {"direction": "production"})
+        wordstore.answer(*self.pair, "banca", {"form": 1, "result": "wrong", "trans": "bench",
+                                               "ref": "x"}, T0)
+        self.assertEqual(wordstore.hub_counts(*self.pair, T0 + timedelta(minutes=2))["due"], 1)
+        r = wordstore.next(*self.pair, {}, T0 + timedelta(minutes=2))
+        self.assertEqual((r["unit"], r["kind"]), ("banca|bench", "learning"))
+        self.assertEqual(r["exercise"]["trans"], "bench")
+        # the next day the other part comes, as the spec's split gave it the word's state
+        tomorrow = T0 + timedelta(days=1, hours=1)
+        units = set()
+        for i in range(2):
+            r = wordstore.next(*self.pair, {}, tomorrow, skip=units)
+            units.add(r["unit"])
+        self.assertIn("banca|bank", units)
 
     def test_split_on_evidence(self):
         self.rebuild(lambda c: c.execute("UPDATE trans SET split = 0 WHERE key = 'banca'"))

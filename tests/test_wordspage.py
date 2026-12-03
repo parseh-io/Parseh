@@ -203,6 +203,36 @@ class Served(unittest.TestCase):
         self.assertEqual([x["name"] for x in d["decks"]], ["Words · Italian"])
         self.assertEqual(self.post("keep", unit="gatto", ref="tatoeba:9-9")[0], 404)
 
+    def test_keep_copies_the_pictures_that_exist_and_credits_only_those(self):
+        # lane E: a kept exercise's footnote credited a pictogram whose picture was not on the disk
+        md = (":::exercise fill-blanks\nprompt: Complete the sentence. The dog sleeps.[^o][^p]\n"
+              "image: images/arasaac-2317.png\ntext: [Il [[w]] dorme.]{tl}\n- [w] [cane]{tl}\n"
+              "- [ ] [gatto]{tl}\n:::")
+        notes = ("[^o]: A sentence and its translation. Tatoeba #1 by ann; CC BY 2.0 FR.\n"
+                 "[^p]: Pictogram 2317. Pictograms author: Sergio Palao. Origin: ARASAAC.")
+        st, r, _l = self.post("keep", markdown=md, footnotes=notes)
+        self.assertEqual((st, r["state"]), (200, "kept"), r)
+        got = json.dumps(self.decks.list_items(r["deck"]["folder"], r["deck"]["slug"]), ensure_ascii=False)
+        self.assertNotIn("arasaac-2317", got)
+        self.assertNotIn("Pictogram", got)
+        self.assertNotIn("[^p]", got)
+        self.assertIn("Tatoeba #1 by ann", got)
+        # where the picture is here, it is copied and credited
+        pics = self.tmp / "arasaac" / "pictograms"
+        pics.mkdir(parents=True, exist_ok=True)
+        (pics / "2317.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+        st, r, _l = self.post("keep", markdown=md.replace("dorme", "dorme sempre"), footnotes=notes)
+        self.assertEqual(r["state"], "kept", r)
+        got = json.dumps(self.decks.list_items(r["deck"]["folder"], r["deck"]["slug"]), ensure_ascii=False)
+        self.assertIn("images/arasaac-2317.png", got)
+        self.assertIn("Pictogram 2317. Pictograms author", got)
+        # an exercise that IS its pictures cannot be kept without them
+        choice = (":::exercise single-choice\nprompt: Which picture is [cane]{tl}?[^o][^p]\n"
+                  "- [x] ![picture 1](images/arasaac-2317.png)\n- [ ] ![picture 2](images/arasaac-2400.png)\n:::")
+        st, r, _l = self.post("keep", markdown=choice, footnotes=notes)
+        self.assertEqual(st, 409)
+        self.assertIn("not on this computer", r["error"])
+
     def test_the_build_runs_as_a_task_and_says_how_far_it_has_got(self):
         import corpus
         c = corpus.create(corpus.path_for("ja", "en"))

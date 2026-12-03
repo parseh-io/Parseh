@@ -117,10 +117,44 @@ class Forms(Base):
     def test_5_meaning_choice(self):
         ex = self.make("cane", LEARNING, direction="comprehension")
         self.assertEqual(ex["form"], 5)
-        self.assertRegex(ex["markdown"], r"\*\*can[ei]\*\*")
+        # the word is a coloured piece of the one sentence run, never **bold** (shown as asterisks in a run)
+        self.assertRegex(ex["markdown"], r"\[\[I \[can[ei]\]\{crimson\} abbaiano")
+        self.assertNotIn("**", ex["markdown"])
         self.assertEqual(re.findall(r"^- \[x\] (.*)$", ex["markdown"], re.M), ["dog"])
         self.assertEqual(ex["judge_lang"], "en")
         self.check(ex)
+
+    def test_5_the_right_meaning_is_the_one_the_sentence_carries(self):
+        # lane E saw "bank" offered on the park's banca, whose translation said "bench": the right answer
+        # is the sentence's own translation, and the word's other translation is never a wrong one
+        import decks
+        seen = set()
+        for i in range(60):
+            ex = self.make("banca", LEARNING, "m%d" % i, direction="comprehension")
+            if ex["form"] != 5:
+                continue
+            right = re.findall(r"^- \[x\] (.*)$", ex["markdown"], re.M)
+            wrong = re.findall(r"^- \[ \] (.*)$", ex["markdown"], re.M)
+            src = re.search(r"\[\[(.*)\]\]\[\^o\]", ex["markdown"]).group(1)
+            want = {"bank": ["bank"], "bench": ["bench"]}[ex["trans"]]
+            self.assertEqual(right, want, src)
+            self.assertFalse({"bank", "bench"} & set(wrong), wrong)
+            self.assertNotEqual(ex["trans"], "", "an unsorted sentence carries no meaning to choose")
+            seen.add(ex["trans"])
+            html = decks.render_item({"lang": "it"}, {"markdown": ex["markdown"], "footnotes": ex["footnotes"]},
+                                     lambda p: None)
+            self.assertNotIn("**", html)
+            self.assertIn('class="seg-colour', html)
+        self.assertEqual(seen, {"bank", "bench"})
+
+    def test_pictures_not_on_this_disk_are_never_shown(self):
+        # a pack names its words' pictograms; a device that has not fetched them shows none
+        for i in range(30):
+            ex = self.make("mela", None, "h%d" % i, cfg={"pictured": []}, direction="comprehension")
+            self.assertNotIn("arasaac-", ex["markdown"] + ex["footnotes"])
+            self.assertNotIn("[^p]", ex["markdown"])
+        self.assertIn("arasaac-2317", self.make("cane", LEARNING, cfg={"pictured": [2317]})["markdown"])
+        self.assertNotIn("arasaac-", self.make("cane", LEARNING, cfg={"pictured": [2400]})["markdown"])
 
     def test_6_gloss_card_typed_flip_and_reversed(self):
         ex = self.make("cavallo")
