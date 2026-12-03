@@ -1,0 +1,397 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""lib/wordstore.py: the Words door's schedules, settings, queue and adding by hand.
+
+Every test runs in its own Parseh root (wordpack.CORPUS_DIR and
+wordstore.WORDS_DIR point into a temp folder) with a pack made by hand, and
+passes `now` everywhere: the clock is replaced by one that fails, so a read of
+the real time inside the logic is a failure."""
+import json
+import os
+import shutil
+import sqlite3
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import words_fixture as F                                      # noqa: E402
+import wordpack                                                # noqa: E402
+import wordstore                                               # noqa: E402
+import srs                                                     # noqa: E402
+
+TZ = timezone(timedelta(hours=1))
+T0 = datetime(2026, 12, 3, 10, 0, tzinfo=TZ)
+
+
+def no_clock():
+    raise AssertionError("the store read the clock")
+
+
+class Base(unittest.TestCase):
+    pair = ("it", "en")
+    builder = staticmethod(F.italian)
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="wordstore-", dir=os.environ.get("TMPDIR"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        for mod, name, value in ((wordpack, "CORPUS_DIR", os.path.join(self.tmp, "corpus")),
+                                 (wordstore, "WORDS_DIR", os.path.join(self.tmp, "words")),
+                                 (wordstore, "_wall", no_clock)):
+            old = getattr(mod, name)
+            setattr(mod, name, value)
+            self.addCleanup(setattr, mod, name, old)
+        wordstore._SCHED.clear()
+        wordstore._PACKS.clear()
+        if self.builder:
+            self.builder(wordpack.path_for(*self.pair)).close()
+
+    def rebuild(self, edit):
+        """Change the pack as a rebuild would (a new file: new mtime and size)."""
+        path = wordpack.path_for(*self.pair)
+        c = sqlite3.connect(path)
+        edit(c)
+        c.commit()
+        c.close()
+        st = os.stat(path)
+        os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns + 10 ** 9))
+
+    def sdir(self):
+        return os.path.join(wordstore.pair_dir(*self.pair), "schedule")
+
+    def files(self):
+        try:
+            return sorted(os.listdir(self.sdir()))
+        except OSError:
+            return []
+
+    def sched(self, key):
+        with open(os.path.join(self.sdir(), wordstore.file_of(key)), encoding="utf-8") as fh:
+            return json.load(fh)
+
+    def study(self, now, result="right", n=1, flt=None, **extra):
+        out = []
+        for _ in range(n):
+            r = wordstore.next(*self.pair, flt or {}, now)
+            if r["state"] != "ok":
+                break
+            outcome = {"form": r["post"]["form"], "result": result, "ref": r["post"]["ref"],
+                       "trans": r["post"]["trans"], **extra}
+            a = wordstore.answer(*self.pair, r["unit"], outcome, now, reps=r["post"]["reps"])
+            out.append((r, a))
+            now += timedelta(seconds=5)
+        return out
+
+
+class Keys(unittest.TestCase):
+    def test_file_names_are_stable_and_reversible(self):
+        self.assertEqual(wordstore.file_of("cane"), "cane.json")
+        self.assertEqual(wordstore.file_of("cane|dog"), "cane%7Cdog.json")
+        self.assertEqual(wordstore.file_of("give up"), "give%20up.json")
+        self.assertEqual(wordstore.file_of("سگ"), "%D8%B3%DA%AF.json")
+        self.assertEqual(wordstore.file_of("ılık"), "%C4%B1l%C4%B1k.json")
+        self.assertEqual(wordstore.file_of("100%"), "100%25.json")
+        for key in ("cane", "cane|dog", "犬", "می‌کنم", "ılık|warm", "a.b", "../x"):
+            name = wordstore.file_of(key)
+            self.assertNotIn("/", name)
+            self.assertEqual(wordstore.key_of(name), key)
+        self.assertIsNone(wordstore.key_of(".cane.json.1234.tmp"))
+
+    def test_pair_folder_is_named_as_its_pack(self):
+        self.assertEqual(wordstore.pair_name("it", "en"), "it-en")
+        self.assertEqual(os.path.basename(wordpack.path_for("it", "en")), "it-en.words.db")
+
+
+class Settings(Base):
+    def test_sparse_and_validated(self):
+        s = wordstore.settings(*self.pair)
+        self.assertEqual((s["new_per_day"], s["reviews_per_day"], s["build_sentence"], s["typed"]),
+                         (20, 200, False, True))
+        wordstore.set_settings(*self.pair, {"new_per_day": 5, "cards": "flip"})
+        with open(os.path.join(wordstore.pair_dir(*self.pair), "pair.json")) as fh:
+            self.assertEqual(json.load(fh)["settings"], {"new_per_day": 5, "cards": "flip"})
+        for bad in ({"new_per_day": -1}, {"new_per_day": "5"}, {"typed": 1}, {"cards": "both"},
+                    {"lowest_source": 6}, {"colour": "red"}, {"direction": "sideways"}):
+            with self.assertRaises(wordstore.WordsError, msg=bad):
+                wordstore.set_settings(*self.pair, bad)
+        s = wordstore.set_settings(*self.pair, {"new_per_day": None})
+        self.assertEqual((s["new_per_day"], s["cards"], s["explicit"]), (20, "flip", ["cards"]))
+
+
+class Ratings(unittest.TestCase):
+    def test_the_specifications_table(self):
+        seen = {"history": [{"at": "x"}], "state": {"state": "learning"}}
+        r = wordstore.rating_of
+        self.assertEqual(r({"result": "right"}, seen), "good")
+        self.assertEqual(r({"result": "hint"}, seen), "hard")
+        self.assertEqual(r({"result": "wrong"}, seen), "again")
+        self.assertEqual(r({"result": "typo"}, seen), "again")
+        self.assertIsNone(r({"result": "near"}, seen))
+        self.assertEqual(r({"result": "right"}, None), "easy")              # first sight
+        self.assertEqual(r({"result": "right", "first_sight": False}, None), "good")
+        self.assertEqual(r({"result": "hint"}, None), "hard")               # a hint is never first sight
+        self.assertEqual(r({"result": "self", "rating": "hard"}, seen), "hard")
+        self.assertEqual(r({"result": "typo", "override": True}, seen), "good")
+        with self.assertRaises(wordstore.WordsError):
+            r({"result": "self"}, seen)
+        with self.assertRaises(wordstore.WordsError):
+            r({"result": "maybe"}, seen)
+
+
+class Answers(Base):
+    def test_a_file_is_written_at_each_answer(self):
+        self.assertEqual(self.files(), [])
+        r = wordstore.next(*self.pair, {}, T0)
+        key = r["unit"]
+        sizes = []
+        now = T0
+        for result in ("right", "wrong", "hint"):
+            r = wordstore.next(*self.pair, {}, now, skip=()) if not sizes else r
+            a = wordstore.answer(*self.pair, key, {"form": 1, "result": result, "ref": "tatoeba:1-1"}, now)
+            s = self.sched(key)
+            sizes.append(len(s["history"]))
+            self.assertEqual(s["state"], a["schedule"]["state"])
+            now += timedelta(minutes=30)
+        self.assertEqual(sizes, [1, 2, 3])
+        rows = self.sched(key)["history"]
+        self.assertEqual([x["rating"] for x in rows], ["easy", "again", "hard"])
+        self.assertEqual([x["before"] for x in rows], ["new", "review", "relearning"])
+        self.assertFalse([n for n in os.listdir(self.sdir()) if n.endswith(".tmp")])
+
+    def test_near_writes_nothing_and_override_is_recorded(self):
+        r = wordstore.next(*self.pair, {}, T0)
+        a = wordstore.answer(*self.pair, r["unit"], {"form": 2, "result": "near", "typed": "x"}, T0)
+        self.assertEqual(a["state"], "again")
+        self.assertEqual(self.files(), [])
+        wordstore.answer(*self.pair, r["unit"], {"form": 2, "result": "typo", "override": True,
+                                                 "typed": "cnae"}, T0)
+        row = self.sched(r["unit"])["history"][-1]
+        self.assertEqual((row["rating"], row["override"], row["typed"]), ("easy", True, "cnae"))
+
+    def test_a_stale_answer_is_refused(self):
+        r = wordstore.next(*self.pair, {}, T0)
+        wordstore.answer(*self.pair, r["unit"], {"form": 1, "result": "right"}, T0, reps=0)
+        with self.assertRaises(wordstore.Conflict) as e:
+            wordstore.answer(*self.pair, r["unit"], {"form": 1, "result": "right"}, T0, reps=0)
+        self.assertEqual(e.exception.reason, "reviewed")
+
+    def test_the_level_is_fixed_when_the_word_is_first_shown(self):
+        wordstore.answer(*self.pair, "cane", {"form": 1, "result": "right"}, T0)
+        self.assertEqual((self.sched("cane")["level"], self.sched("cane")["rank"]), (1, 120))
+        self.rebuild(lambda c: c.execute("UPDATE word SET level = 3, rank = 2000 WHERE key = 'cane'"))
+        wordstore.answer(*self.pair, "cane", {"form": 1, "result": "right"}, T0 + timedelta(days=5))
+        self.assertEqual(self.sched("cane")["level"], 1)
+        rows = {r["level"]: r for r in wordstore.levels(*self.pair, T0)["levels"]}
+        self.assertEqual(rows[1]["learning"] + rows[1]["known"], 1)
+        self.assertEqual(rows[3]["learning"] + rows[3]["known"], 0)
+
+
+class Queue(Base):
+    def test_a_fresh_pair_starts_with_comprehension(self):
+        r = wordstore.next(*self.pair, {}, T0)
+        self.assertEqual(r["exercise"]["direction"], "comprehension")
+        wordstore.answer(*self.pair, r["unit"], {"form": r["post"]["form"], "result": "right"}, T0)
+        self.assertEqual(wordstore.next(*self.pair, {}, T0)["exercise"]["direction"], "production")
+        wordstore.set_settings(*self.pair, {"direction": "production"})
+        shutil.rmtree(self.sdir())
+        self.assertEqual(wordstore.next(*self.pair, {}, T0)["exercise"]["direction"], "production")
+
+    def test_new_word_limit_and_reviews_first(self):
+        wordstore.set_settings(*self.pair, {"new_per_day": 2})
+        done = self.study(T0, n=5, flt={"topic": "noun.animal"})
+        self.assertEqual(len(done), 2)
+        r = wordstore.next(*self.pair, {}, T0 + timedelta(minutes=1))
+        self.assertEqual(r["state"], "done")
+        self.assertEqual(r["counts"]["new"], 0)
+        # four days on, the two are reviews, and come before new words
+        later = T0 + timedelta(days=4)
+        r = wordstore.next(*self.pair, {}, later)
+        self.assertEqual((r["kind"], r["counts"]["review"]), ("review", 2))
+        wordstore.set_settings(*self.pair, {"reviews_per_day": 1})
+        r = wordstore.next(*self.pair, {}, later)
+        self.assertEqual(r["counts"]["review"], 1)
+        self.assertEqual(wordstore.hub_counts(*self.pair, later)["due"], 1)
+        self.study(later, n=1)
+        r = wordstore.next(*self.pair, {}, later + timedelta(minutes=1))
+        self.assertEqual(r["kind"], "new")            # the review limit is spent: new words now
+
+    def test_added_words_come_first_and_outside_the_limit(self):
+        wordstore.set_settings(*self.pair, {"new_per_day": 1})
+        self.study(T0, n=1)
+        self.assertEqual(wordstore.next(*self.pair, {}, T0)["state"], "done")
+        self.assertEqual(wordstore.add_confirm(*self.pair, "Correre", "run", now=T0),
+                         {"state": "added", "key": "correre"})
+        self.assertEqual(wordstore.add_confirm(*self.pair, "zanzara", "mosquito", "Una zanzara mi punge.",
+                                               now=T0 + timedelta(seconds=1)),
+                         {"state": "added", "key": "zanzara"})
+        self.assertEqual(wordstore.hub_counts(*self.pair, T0)["added"], 2)
+        r = wordstore.next(*self.pair, {}, T0)
+        self.assertEqual((r["kind"], r["unit"]), ("added", "correre"))
+        wordstore.answer(*self.pair, "correre", {"form": r["post"]["form"], "result": "right"}, T0)
+        self.assertTrue(self.sched("correre")["history"][0]["added"])
+        r = wordstore.next(*self.pair, {}, T0)
+        self.assertEqual((r["kind"], r["unit"], r["exercise"]["form"]), ("added", "zanzara", 1))
+        self.assertIn("Una [[w]] mi punge.", r["exercise"]["markdown"])
+        wordstore.answer(*self.pair, "zanzara", {"form": 1, "result": "right"}, T0)
+        self.assertEqual(wordstore.next(*self.pair, {}, T0)["state"], "done")
+        topics = wordstore.topics(*self.pair, T0)["topics"]
+        self.assertEqual((topics[0]["topic"], topics[0]["name"], topics[0]["words"]),
+                         ("added", "Added by me", 2))
+
+    def test_added_twice_says_already_and_brings_forward(self):
+        wordstore.answer(*self.pair, "cane", {"form": 1, "result": "right"}, T0)
+        r = wordstore.add_confirm(*self.pair, "cani", "dog", now=T0)
+        self.assertEqual((r["state"], r["key"]), ("already", "cane"))
+        self.assertEqual(wordstore.hub_counts(*self.pair, T0)["due"], 0)
+        wordstore.bring_forward(*self.pair, "cane", T0)
+        self.assertEqual(wordstore.hub_counts(*self.pair, T0)["due"], 1)
+        self.assertEqual(wordstore.next(*self.pair, {}, T0)["unit"], "cane")
+
+    def test_add_word_finds_by_word_and_by_meaning(self):
+        got = wordstore.add_word(*self.pair, "Cani")
+        self.assertEqual([(f["key"], f["by"]) for f in got["found"]], [("cane", "word")])
+        got = wordstore.add_word(*self.pair, "dog")
+        self.assertEqual({f["key"] for f in got["found"]}, {"cane", "cagnolino"})
+        self.assertEqual(got["found"][0]["meanings"][0]["shown"], "dog")
+        r = wordstore.add_confirm(*self.pair, "banca", "bench", now=T0)
+        self.assertEqual(r["key"], "banca|bench")      # the meaning chosen selects the sense
+
+    def test_filters_and_the_placement_marker(self):
+        r = wordstore.next(*self.pair, {"level": 2}, T0)
+        self.assertEqual(r["exercise"]["word"]["level"], 2)
+        r = wordstore.next(*self.pair, {"topic": "verb.motion"}, T0)
+        self.assertEqual(r["exercise"]["word"]["key"], "correre")    # the only one with a sentence
+        items = wordstore.placement_items(*self.pair, "s", n=6)["items"]
+        self.assertEqual([i["rank"] for i in items], sorted(i["rank"] for i in items))
+        self.assertTrue(all(":::exercise single-choice" in i["markdown"] for i in items))
+        done = wordstore.placement_done(*self.pair, [
+            {"rank": 120, "right": True}, {"rank": 140, "right": True}, {"rank": 160, "right": True},
+            {"rank": 300, "right": False}, {"rank": 400, "right": True}, {"rank": 600, "right": False},
+            {"rank": 620, "right": False}], T0)
+        self.assertEqual(done["rank"], 160)
+        with open(os.path.join(wordstore.pair_dir(*self.pair), "pair.json")) as fh:
+            self.assertEqual(json.load(fh)["placement"]["rank"], 160)
+        offered = {r["exercise"]["word"]["rank"] for r, _a in self.study(T0, n=20)}
+        self.assertTrue(offered and min(offered) > 160, offered)
+        r = wordstore.next(*self.pair, {"below": True, "level": 1}, T0)
+        self.assertLessEqual(r["exercise"]["word"]["rank"], 160)
+        rows = {x["level"]: x for x in wordstore.levels(*self.pair, T0)["levels"]}
+        self.assertGreater(rows[1]["placed"], 0)
+
+    def test_curriculum_prefers_the_word_that_makes_sentences_readable(self):
+        # every word of one of cane's sentences known but cane: cane makes it readable;
+        # banca's sentences hold a word nobody knows, so teaching banca makes none readable
+        known = ["ho", "visto", "un", "nero", "ieri", "sera"]
+
+        def edit(c):
+            c.execute("UPDATE word SET rank = rank + 10")
+            for k in known:
+                c.execute("INSERT INTO word VALUES (?, ?, '', 1, 1, 0, '', 0)", (k, k))
+            c.execute("UPDATE sent SET others = '[\"sconosciuto\"]' WHERE key IN ('banca', 'pane')")
+        self.rebuild(edit)
+        before = wordstore.next(*self.pair, {}, T0)["unit"]
+        wordstore.placement_done(*self.pair, [{"rank": 1, "right": True}], T0)
+        r = wordstore.next(*self.pair, {}, T0)
+        self.assertEqual(r["unit"], "cane")
+        self.assertNotEqual(before, "cane")     # the commonest word was not simply first
+
+    def test_blocked_sentences_are_never_offered(self):
+        refs = [s["ref"] for s in wordstore.word_page(*self.pair, "cane")["sentences"]]
+        for ref in refs[:-1]:
+            wordstore.block(*self.pair, ref, "src", T0)
+        self.assertEqual(set(wordstore.blocked(*self.pair)), set(refs[:-1]))
+        for i in range(10):
+            ex = wordstore.next(*self.pair, {"topic": "noun.animal"}, T0 + timedelta(seconds=i),
+                                skip={"topo", "gatto", "cavallo", "lupo", "cagnolino", "mela"})
+            if ex["unit"] == "cane":
+                self.assertEqual(ex["exercise"]["sentence"], refs[-1])
+        page = wordstore.word_page(*self.pair, "cane")
+        self.assertEqual(sum(s["blocked"] for s in page["sentences"]), len(refs) - 1)
+
+
+class Splits(Base):
+    def test_split_by_the_pack_then_merged_back(self):
+        wordstore.answer(*self.pair, "banca", {"form": 1, "result": "right", "trans": "bank"}, T0)
+        self.assertEqual(self.files(), ["banca%7Cbank.json", "banca%7Cbench.json", "banca.json"])
+        for k in ("banca|bank", "banca|bench"):
+            s = self.sched(k)
+            self.assertEqual((s["split"], s["state"]["interval"]), ("pack", 4))
+        self.assertNotIn("retired", self.sched("banca"))      # its unsorted sentence keeps it
+        # a review of the whole word leaves the parts' sentences
+        later = T0 + timedelta(days=4)
+        r = wordstore.next(*self.pair, {}, later, skip={"banca|bank", "banca|bench"})
+        self.assertEqual(r["unit"], "banca")
+        self.assertEqual(r["exercise"]["trans"], "")
+        # a part answered later is the newest; then the pack stops supporting the split
+        wordstore.answer(*self.pair, "banca|bench", {"form": 2, "result": "wrong", "trans": "bench"}, later)
+        self.rebuild(lambda c: c.execute("UPDATE trans SET split = 0 WHERE key = 'banca'"))
+        wordstore.next(*self.pair, {}, later + timedelta(minutes=1))
+        self.assertEqual(self.sched("banca|bench")["retired"], "merged")
+        self.assertEqual(self.sched("banca|bank")["retired"], "merged")
+        self.assertEqual(self.sched("banca")["state"], self.sched("banca|bench")["state"])
+        with self.assertRaises(wordstore.Conflict):
+            wordstore.answer(*self.pair, "banca|bench", {"form": 1, "result": "right"}, later)
+
+    def test_split_on_evidence(self):
+        self.rebuild(lambda c: c.execute("UPDATE trans SET split = 0 WHERE key = 'banca'"))
+        now = T0
+        for trans, result in (("bank", "right"), ("bench", "wrong"), ("bench", "wrong"), ("bench", "wrong")):
+            a = wordstore.answer(*self.pair, "banca", {"form": 2, "result": result, "trans": trans}, now)
+            now += timedelta(hours=1)
+        self.assertEqual(a["split"], "banca|bench")
+        self.assertEqual(self.sched("banca|bench")["split"], "evidence")
+        r = wordstore.next(*self.pair, {}, now + timedelta(days=1), skip={"banca|bench"})
+        if r.get("unit") == "banca":
+            self.assertNotEqual(r["exercise"]["trans"], "bench")
+
+
+class NoPack(Base):
+    builder = None
+
+    def test_a_missing_pack_is_a_state(self):
+        for got in (wordstore.next("it", "en", {}, T0), wordstore.levels("it", "en", T0),
+                    wordstore.topics("it", "en", T0), wordstore.placement_items("it", "en", "s")):
+            self.assertEqual((got["state"], got["pack"]), ("no pack", "missing"))
+        self.assertEqual(wordstore.hub_counts("it", "en", T0)["due"], 0)
+        self.assertEqual(wordstore.hub_stats(T0), {"pairs": 0, "due": 0, "by_pair": {}})
+        self.assertEqual(wordstore.add_word("it", "en", "cane")["state"], "no pack")
+        self.assertEqual(wordstore.add_confirm("it", "en", "cane", "dog", now=T0)["state"], "added")
+        self.assertEqual(wordstore.hub_stats(T0)["pairs"], 1)
+
+    def test_a_pack_of_another_format_is_not_read(self):
+        F.italian(wordpack.path_for("it", "en")).close()
+        c = sqlite3.connect(wordpack.path_for("it", "en"))
+        c.execute("UPDATE meta SET value = '0' WHERE key = 'format'")
+        c.commit()
+        c.close()
+        self.assertEqual(wordstore.next("it", "en", {}, T0)["pack"], "out of date")
+
+
+class OtherLanguages(Base):
+    builder = None
+
+    def run_pair(self, code, builder, word):
+        self.pair = (code, "en")
+        builder(wordpack.path_for(code, "en")).close()
+        r = wordstore.next(code, "en", {}, T0)
+        self.assertEqual(r["state"], "ok")
+        wordstore.answer(code, "en", word, {"form": 1, "result": "right"}, T0)
+        self.assertIn(wordstore.file_of(word), self.files())
+        self.assertEqual(wordstore.word_page(code, "en", word)["units"][0]["key"], word)
+        return r
+
+    def test_persian(self):
+        self.run_pair("fa", F.persian, "سگ")
+        self.assertEqual(wordstore.add_confirm("fa", "en", "می‌کنم", "I do", now=T0)["key"], "میکنم")
+
+    def test_japanese(self):
+        self.run_pair("ja", F.japanese, "犬")
+
+    def test_turkish(self):
+        self.run_pair("tr", F.turkish, "ılık")
+        self.assertEqual(wordstore.add_confirm("tr", "en", "ILIK", "warm", now=T0)["state"], "already")
+        self.assertEqual(wordstore.add_confirm("tr", "en", "İstanbul", "Istanbul", now=T0)["key"], "istanbul")
+
+
+if __name__ == "__main__":
+    unittest.main()
