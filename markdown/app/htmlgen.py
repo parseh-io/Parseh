@@ -78,6 +78,25 @@ def _dir_lang():
     return ' dir="%s" lang="%s"' % (L.dir, L.code)
 
 
+def _run_dir_lang(content):
+    """The `dir`/`lang` of a `[[...]]` run.  In a right-to-left target's document it is the
+    target's.  In a left-to-right target's, a run whose first strong letter is right to left
+    can only be another language's line (the Words door colours a Persian or Arabic GLOSS
+    line this way): it is `dir="rtl"`, with no language claimed -- the page's `dir="ltr"`
+    put such a line's full stop at its start.  Any other run is the target's, as before."""
+    L = cur_lang()
+    if L.rtl:
+        return _dir_lang()
+    import unicodedata
+    for ch in content:
+        bidi = unicodedata.bidirectional(ch)
+        if bidi in ("R", "AL"):
+            return ' dir="rtl"'
+        if bidi == "L":
+            break
+    return _dir_lang()
+
+
 def _tl_style_bits(attrs):
     """Block attrs -> (extra classes, data attributes, style) for a span
     or paragraph.  The data-tl-* attributes let the editor's hover cloud
@@ -269,7 +288,7 @@ def _segmented_html(node, force_breakable=False):
                           'data-color="%s">%s</span>'
                           % (piece.colour, piece.colour, body))
     return '<span class="%s"%s%s>%s</span>' % (
-        cls, _dir_lang(), bits, "".join(inside))
+        cls, _run_dir_lang(plain), bits, "".join(inside))
 
 
 def _rtl_segmented_html(content):
@@ -608,7 +627,7 @@ def inline(text, force_breakable=False):
                    ' data-rtl-kind="mark" data-rtl-src="%s"%s'
                    % (esc(item[1]), _tl_occ("mark", item[1]), esc(item[1]), data))
             return ('<span class="fa fa-l fa-rich%s"%s%s>%s</span>'
-                    % (cls, _dir_lang(), tag, _rtl_segmented_html(item[1])))
+                    % (cls, _run_dir_lang(item[1]), tag, _rtl_segmented_html(item[1])))
         if item[0] == "rtl":
             # one isolated unit in the target's direction: the browser's
             # bidi keeps punctuation and embedded Latin words in reading
@@ -625,7 +644,7 @@ def inline(text, force_breakable=False):
                    ' data-rtl-kind="mark" data-rtl-src="%s"%s'
                    % (esc(item[1]), _tl_occ("mark", item[1]), esc(item[1]), data))
             return ('<span class="fa fa-l fa-rich%s"%s%s>%s'
-                    '</span>' % (cls, _dir_lang(), tag, _rtl_html(item[1])))
+                    '</span>' % (cls, _run_dir_lang(item[1]), tag, _rtl_html(item[1])))
         if item[0] == "url":
             url = _safe_url(item[1])
             return ('<a class="lnk" href="%s" target="_blank" '

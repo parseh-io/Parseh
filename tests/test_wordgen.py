@@ -482,6 +482,12 @@ class Review(Base):
             self.assertIn('data-color="crimson">سگ</span>', wordspage.render("en", ex))
         self.assertNotIn("{crimson}", mature["markdown"])                # no hint once mature
         self.assertIn("[سگ در باغ می‌خوابد.]{rtl}", mature["markdown"])
+        # the coloured line is drawn right to left on an English page: its full stop at its end
+        html = wordspage.render("en", new)
+        run = re.search(r'<span class="fa [^"]*"([^>]*)>(?:<span[^>]*>)?سگ', html)
+        self.assertIsNotNone(run, html)
+        self.assertIn('dir="rtl"', run.group(1))
+        self.assertNotIn('dir="ltr"', run.group(1))
 
 
 class OtherLanguages(unittest.TestCase):
