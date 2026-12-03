@@ -33,7 +33,9 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
         pass
 
 
-class Getter(unittest.TestCase):
+class StandIn(unittest.TestCase):
+    """A local stand-in of the lists' source, holding an Italian list, which getfreq is pointed at."""
+
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="getfreq-", dir=os.environ.get("TMPDIR"))
         self.addCleanup(shutil.rmtree, self.tmp, True)
@@ -58,6 +60,8 @@ class Getter(unittest.TestCase):
         getfreq.FILES = dict(old_files, it=("it/it_50k.txt", len(self.body), hashlib.sha256(self.body).hexdigest(),
                                             5, 30))
 
+
+class Getter(StandIn):
     def test_every_language_parseh_teaches_has_a_list(self):
         self.assertEqual(set(getfreq.languages_with()), set(languages.LANGS))
         self.assertEqual(getfreq.FILES["zh"][0], "zh_cn/zh_cn_50k.txt")
@@ -78,7 +82,8 @@ class Getter(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "corpus", "it.freq.download")))
         self.assertTrue(getfreq.remove("it"))
         self.assertFalse(getfreq.installed("it"))
-        self.assertEqual(os.listdir(os.path.join(self.tmp, "corpus")), [])
+        # what stays is the mark that the person removed it (a thin pair's build does not fetch it again)
+        self.assertEqual(os.listdir(os.path.join(self.tmp, "corpus")), ["it.freq.declined"])
 
     def test_a_file_that_changed_at_its_source_is_refused_and_nothing_is_installed(self):
         f = getfreq.FILES["it"]
@@ -180,6 +185,187 @@ class Stale(unittest.TestCase):
         c.close()
         self.freq(later=120)
         self.assertEqual(wordjobs.wordpack_stale("it", "en"), "")
+
+
+# ---------------------------------------------------------------- A3: a thin pair gets its list by default
+
+THIN_ROWS = [("Parola%d che non è casa." % i, "Word %d that is not home." % i) for i in range(80)]
+# a thick corpus: no df shared by TIE words (word k is in k sentences, the first 60 words)
+THICK_DF = [("w%d" % k, k) for k in range(1, 61)]
+
+
+class FakeTask:
+    """lib/tasks.py's handle as _build_work uses it: a call sets the line and the bar."""
+
+    def __init__(self, stop=False):
+        self.record, self.lines, self.stop = {}, [], stop
+
+    def __call__(self, line, done=None, total=None):
+        self.record["line"] = line
+        self.lines.append(line)
+
+    def cancelled(self):
+        return self.stop
+
+
+class ThinPair(StandIn):
+    """A3 (the owner, 2026-12-03): a pair whose sentences tie its ranks gets the frequency list as part of its
+    pack's build, with its size said before, offline-safe, cancellable, credited, and not again once removed."""
+
+    def setUp(self):
+        super().setUp()
+        import test_wordpack
+        from unittest import mock
+        tree = os.path.join(self.tmp, "tree")
+        for d in ("dict", "arasaac", "mt", "books", "videos"):
+            os.makedirs(os.path.join(tree, d))
+        import books
+        import getarasaac
+        import getsyn
+        import lookup
+        import ytpages
+        for mod, attr, d in ((lookup, "DICT_DIR", "dict"), (getarasaac, "ARASAAC_DIR", "arasaac"),
+                             (getsyn, "MT_DIR", "mt"), (books, "BOOKS_DIR", "books"), (ytpages, "VIDEOS", "videos")):
+            pt = mock.patch.object(mod, attr, os.path.join(tree, d))
+            pt.start()
+            self.addCleanup(pt.stop)
+        self.make_corpus = test_wordpack.make_corpus
+        # the stand-in's list holds the fixture's words too, as a real list holds a real corpus's (wordpack
+        # FREQ_COVER): "che" first, then the rest
+        self.body = (LIST + "".join("parola%d %d\n" % (i, 100 - i) for i in range(80))).encode("utf-8")
+        with open(os.path.join(self.tmp, "src", "it", "it_50k.txt"), "wb") as fh:
+            fh.write(self.body)
+        getfreq.FILES["it"] = ("it/it_50k.txt", len(self.body), hashlib.sha256(self.body).hexdigest(), 86, 600)
+        getattr(getfreq, "_THIN", {}).clear()
+
+    def thin_corpus(self):
+        self.make_corpus(corpus.path_for("it", "en"), "it", THIN_ROWS)
+
+    def thick_corpus(self):
+        c = corpus.create(corpus.path_for("it", "en"))
+        c.executemany("INSERT INTO df (word, n) VALUES (?,?)", THICK_DF)
+        c.commit()
+        c.close()
+
+    def test_thin_is_measured_by_the_ties_of_the_first_ranks(self):
+        self.assertIsNone(getfreq.tied_share("it", "en"))          # no corpus: nothing to say
+        self.thin_corpus()
+        self.assertGreaterEqual(getfreq.tied_share("it", "en"), getfreq.THIN_SHARE)
+        self.assertTrue(getfreq.thin("it", "en"))
+        pp = getfreq.pack_plan("it", "en")
+        self.assertEqual((pp["freq"], pp["why"], pp["plan"]["download"]), (True, "thin", len(self.body)))
+        os.unlink(corpus.path_for("it", "en"))
+        self.thick_corpus()
+        self.assertEqual(getfreq.tied_share("it", "en"), 0.0)
+        self.assertEqual(getfreq.pack_plan("it", "en")["why"], "not thin")
+
+    def test_a_thin_pairs_build_gets_the_list_first_and_says_so(self):
+        import wordspage
+        self.thin_corpus()
+        t = FakeTask()
+        res = wordspage._build_work(t, "it", "en")
+        self.assertTrue(getfreq.installed("it"))
+        self.assertEqual(getfreq.about("it")["by"], "pack")
+        self.assertIn("frequency list", res["note"])
+        self.assertTrue(any("Getting the frequency list" in x for x in t.lines))
+        c = wordpack.open("it", "en")
+        self.addCleanup(c.close)
+        has = json.loads(c.execute("SELECT value FROM meta WHERE key = 'has'").fetchone()[0])
+        self.assertTrue(has["frequency_list"])
+        # ranked by it: the list's first word is rank 1, though every sentence holds "che", "non" and "casa"
+        self.assertEqual(c.execute("SELECT key FROM word WHERE rank = 1").fetchone()[0], "che")
+        self.assertTrue(any("CC BY-SA 4.0" in h for h in wordspage.helps(has, "it")))
+        # the pack is not behind the list it was built with
+        self.assertEqual(wordjobs.wordpack_stale("it", "en"), "")
+        self.assertEqual(getfreq.pack_plan("it", "en")["why"], "here")
+
+    def test_offline_the_pack_is_built_by_its_sentences_and_says_why(self):
+        import socket
+        import wordspage
+        self.thin_corpus()
+        s = socket.socket()
+        s.bind(("127.0.0.1", 0))
+        getfreq.BASE = "http://127.0.0.1:%d/" % s.getsockname()[1]        # nothing listens: refused at once
+        s.close()
+        res = wordspage._build_work(FakeTask(), "it", "en")
+        self.assertFalse(getfreq.installed("it"))
+        self.assertIn("ranked by its sentences", res["line"])
+        self.assertIn("could not download", res["note"])
+        c = wordpack.open("it", "en")
+        self.addCleanup(c.close)
+        self.assertFalse(json.loads(c.execute("SELECT value FROM meta WHERE key = 'has'").fetchone()[0])
+                         ["frequency_list"])
+
+    def test_stop_while_fetching_stops_the_build(self):
+        import wordspage
+        self.thin_corpus()
+        t = FakeTask(stop=True)
+        with self.assertRaises(download.Cancelled):
+            wordspage._build_work(t, "it", "en")
+        self.assertTrue(t.lines and "Getting the frequency list" in t.lines[-1])   # stopped in the list's download
+        self.assertFalse(getfreq.installed("it"))
+        self.assertFalse(os.path.exists(wordpack.path_for("it", "en")))
+
+    def test_removed_by_the_person_it_is_not_fetched_again(self):
+        import wordspage
+        self.thin_corpus()
+        getfreq.build("it", say=lambda *_: None)
+        getfreq.remove("it")
+        self.assertEqual(getfreq.pack_plan("it", "en")["why"], "removed")
+        t = FakeTask()
+        res = wordspage._build_work(t, "it", "en")
+        self.assertFalse(getfreq.installed("it"))
+        self.assertNotIn("note", res)
+        # their own Get takes the mark away
+        getfreq.build("it", say=lambda *_: None)
+        self.assertFalse(getfreq.declined("it"))
+
+    def test_a_build_resumed_after_a_restart_waits_for_wifi_before_the_list(self):
+        import metered
+        import wordspage
+        from unittest import mock
+        self.thin_corpus()
+        with mock.patch.object(metered, "hold") as hold:
+            wordspage._build_work(FakeTask(), "it", "en")
+            hold.assert_not_called()                                    # pressed: never held back
+            getfreq.remove("it")
+            os.unlink(getfreq.declined_for("it"))
+            wordspage._build_work(FakeTask(), "it", "en", resumed=True)
+            self.assertEqual(hold.call_args[0][1], len(self.body))
+
+    def test_a_pack_built_for_another_device_gets_it_too(self):
+        self.thin_corpus()
+        out, _res = wordjobs.build_for_job({"lang": "it", "gloss": "en"}, os.path.join(self.tmp, "job"),
+                                           say=lambda *_: None)
+        self.assertTrue(getfreq.installed("it"))
+        self.assertTrue(os.path.isfile(out))
+
+    def test_a_list_cut_into_other_words_is_read_and_left_unused(self):
+        # Japanese's subtitles list is cut into kanji and kana pieces: ranked by it, the first levels emptied
+        import wordspage
+        self.thin_corpus()
+        os.makedirs(corpus.CORPUS_DIR, exist_ok=True)
+        with open(getfreq.path_for("it"), "w", encoding="utf-8") as fh:
+            fh.write("".join("pezzo%d\n" % i for i in range(40)) + "casa\n")
+        wordpack.build("it", "en", say=lambda *_: None)
+        c = wordpack.open("it", "en")
+        self.addCleanup(c.close)
+        has = json.loads(c.execute("SELECT value FROM meta WHERE key = 'has'").fetchone()[0])
+        self.assertFalse(has["frequency_list"])
+        self.assertLess(has["frequency_list_cover"], wordpack.FREQ_COVER)
+        self.assertEqual(wordjobs.wordpack_stale("it", "en"), "")         # not behind: building again changes nothing
+        self.assertIsNotNone(wordspage.pack_state("it", "en")["list_cover"])
+        self.assertEqual(getfreq.pack_plan("ja", "en")["why"], "cut apart")     # so never fetched by default
+
+    def test_the_pair_page_says_the_size_before(self):
+        import wordspage
+        self.thin_corpus()
+        pp = wordspage.pack_plan("it", "en")
+        self.assertTrue(pp["freq"])
+        with open(os.path.join(HERE, "..", "lib", "words.js"), encoding="utf-8") as fh:
+            js = fh.read()
+        self.assertIn("data-wd-build-freq", js)
+        self.assertIn("data-wd-build-note", js)
 
 
 if __name__ == "__main__":

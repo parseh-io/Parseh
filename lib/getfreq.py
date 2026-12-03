@@ -29,7 +29,9 @@ their sentences, as before.
 import io
 import json
 import os
+import sqlite3
 import sys
+import threading
 import time
 import urllib.error
 
@@ -90,6 +92,16 @@ def meta_for(code):
     return os.path.join(corpus.CORPUS_DIR, "%s.freq.json" % languages.get_or_default(code).key)
 
 
+def declined_for(code):
+    """corpus/<key>.freq.declined: written when the person removes the list, so that a thin pair's build does not
+    fetch it again behind their back (fetch_for_pack); their own Get takes it away."""
+    return os.path.join(corpus.CORPUS_DIR, "%s.freq.declined" % languages.get_or_default(code).key)
+
+
+def declined(code):
+    return os.path.isfile(declined_for(code))
+
+
 def _download(code):
     """Where the source file is downloaded to before it is cut down to its words."""
     return os.path.join(corpus.CORPUS_DIR, "%s.freq.download" % languages.get_or_default(code).key)
@@ -114,7 +126,8 @@ def about(code):
     except OSError:
         size = 0
     return {"have": True, "available": has_list(code), "size": size, "words": int(meta.get("words") or 0),
-            "built": meta.get("built", ""), "source": meta.get("source", ""), "licence": meta.get("licence", "")}
+            "built": meta.get("built", ""), "source": meta.get("source", ""), "licence": meta.get("licence", ""),
+            "by": meta.get("by", "")}
 
 
 def words_of(text):
@@ -140,9 +153,10 @@ def plan(code, *, probe=True):
     return download.plan(size, measured=True, kept=kept, have=have)
 
 
-def build(code, say=print, progress=None, cancel=None):
+def build(code, say=print, progress=None, cancel=None, *, by="", timeout=120):
     """Fetch `code`'s list, keep its words, write corpus/<key>.freq.txt and its note (.freq.json) -- the list
-    appears whole or not at all, and the pack is then said to be behind it (lib/wordjobs.py)."""
+    appears whole or not at all, and the pack is then said to be behind it (lib/wordjobs.py).  `by` = "pack"
+    when a thin pair's build fetched it (fetch_for_pack), written in the note so the page can say so."""
     if not has_list(code):
         raise SystemExit("there is no frequency list for %s" % languages.get_or_default(code).name)
     name, size, sha, _n, _kept = FILES[code]
@@ -152,7 +166,7 @@ def build(code, say=print, progress=None, cancel=None):
     if not os.path.isfile(dest):
         try:
             download.fetch(BASE + name, dest, say=say, progress=progress, cancel=cancel, sha256=sha,
-                           headers={"User-Agent": _agent()}, size=size, timeout=120)
+                           headers={"User-Agent": _agent()}, size=size, timeout=timeout)
         except urllib.error.HTTPError as e:
             raise SystemExit("could not download the frequency list (%s)" % e)
         except download.Mismatch:
@@ -178,27 +192,156 @@ def build(code, say=print, progress=None, cancel=None):
     os.replace(part, out)                    # atomic: a pack being built never reads half a list
     note = {"source": SOURCE, "licence": LICENCE, "home": HOME, "file": name, "commit": COMMIT,
             "built": time.strftime("%Y-%m-%d"), "words": len(words)}
+    if by:
+        note["by"] = by
     with io.open(meta_for(code) + ".part", "w", encoding="utf-8") as fh:
         json.dump(note, fh, ensure_ascii=False)
     os.replace(meta_for(code) + ".part", meta_for(code))
-    try:
-        os.unlink(dest)
-    except FileNotFoundError:
-        pass
+    for gone in (dest, declined_for(code)):                    # fetched again: no longer declined
+        try:
+            os.unlink(gone)
+        except FileNotFoundError:
+            pass
     meter.end()
     say("  %d words, %.1f MB" % (len(words), os.path.getsize(out) / 1e6))
     return out
 
 
 def remove(code):
-    """Take the list off disk (and any download of it left by a Stop).  -> whether there was one."""
+    """Take the list off disk (and any download of it left by a Stop).  -> whether there was one.
+
+    Removing it is the person's word that they do not want it: a mark stays (declined_for), so a thin
+    pair's next build ranks by its sentences instead of fetching the list again (fetch_for_pack)."""
     gone = False
     for p in (path_for(code), meta_for(code), _download(code)):
         if os.path.isfile(p):
             os.unlink(p)
             gone = True
     download.discard(_download(code))
+    if has_list(code):
+        os.makedirs(corpus.CORPUS_DIR, exist_ok=True)
+        with io.open(declined_for(code), "w", encoding="utf-8") as fh:
+            fh.write("removed %s\n" % time.strftime("%Y-%m-%d"))
     return gone
+
+
+# ------------------------------------------------------------------ a thin pair gets its list by default
+#
+# WHY.  A pair with few sentences ranks its words by `df`, how many sentences hold each, and a few thousand
+# sentences give most words a df of 1, 2 or 3: Persian-English (8,464 pairs) has 1,377 forms at df 2 where
+# its third band ends and 4,826 at df 1.  Ranks inside such a tie are the order of the words' keys, so the
+# band edges -- and with them the band rule, which keeps a sentence only for words of its own band -- fall
+# by chance.  The list replaces those tied ranks by real ones, so a thin pair's build fetches it first,
+# with its size said before (the pair's page, `pack_plan`), its bar and Stop (the build's task), and never
+# as a failure: no network, a changed file or a refused request and the pack is built by its sentences, as
+# before, with the reason said.
+#
+# WHAT "THIN" IS, measured on 3 December 2026 over every corpus Parseh builds (Tatoeba, the a0.8.0
+# format): of the first THIN_RANKS ranks (the first three levels: a thin pair has rarely more), the share
+# whose df is shared by TIE words or more -- a whole level's minimum (wordpack.BAND_MIN_WORDS) that the
+# order of their keys alone places:
+#
+#     ca-en 0.87   fa-en 0.81   hi-en 0.77   ar-en 0.64   zh-en 0.44   es-en 0.04
+#     de, fr, it, ja, tr -en and en-it 0.00
+#
+# The gap between 0.44 and 0.04 is wide, so THIN_SHARE = 0.25 is far from both.  The direct pairs alone
+# would not do: zh-en (78,071 pairs, above PIVOT_BELOW) ties a sixth of its third band, ar-en (48,727, below
+# it) more than half.  The share is worked out over the corpus's folded forms (`df`), not the pack's
+# headwords: a cheap read the page can afford (one grouped query, kept until the corpus changes), and the
+# headwords' counts are sums of those forms, tied the same way.
+TIE = 50
+THIN_RANKS = 3000
+# Japanese's list is cut into other words than the sentences' (lib/wordpack.py FREQ_COVER: it holds 37% of the
+# corpus's 500 commonest forms), so a build would read it and leave it unused: never fetched by default
+CUT_APART = ("ja",)
+THIN_SHARE = 0.25
+_THIN = {}
+_THIN_LOCK = threading.Lock()
+
+
+def tied_share(code, gloss):
+    """The share of the corpus's first THIN_RANKS ranks that a tie of TIE forms or more decides (0.0 - 1.0), or
+    None when the pair has no corpus here."""
+    path = corpus.path_for(code, gloss)
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    stamp = (path, st.st_mtime_ns, st.st_size)
+    with _THIN_LOCK:
+        if stamp in _THIN:
+            return _THIN[stamp]
+    try:
+        c = sqlite3.connect("file:%s?mode=ro" % path, uri=True)
+        try:
+            groups = c.execute("SELECT n, COUNT(*) FROM df GROUP BY n ORDER BY n DESC").fetchall()
+        finally:
+            c.close()
+    except sqlite3.Error:
+        return None
+    seen = tied = 0
+    for _n, k in groups:
+        take = min(k, THIN_RANKS - seen)
+        if take <= 0:
+            break
+        seen += take
+        if k >= TIE:
+            tied += take
+    share = round(tied / seen, 3) if seen else 0.0
+    with _THIN_LOCK:
+        _THIN[stamp] = share
+    return share
+
+
+def thin(code, gloss):
+    share = tied_share(code, gloss)
+    return share is not None and share >= THIN_SHARE
+
+
+def pack_plan(code, gloss):
+    """What building the pair's pack will fetch first -> {"freq": bool, "why", "plan", "tied"}: the list is
+    fetched when the pair is thin, the language has one, it is not here, and the person has not removed it."""
+    out = {"freq": False, "why": "", "plan": None, "tied": tied_share(code, gloss)}
+    if not has_list(code):
+        out["why"] = "no list"
+    elif installed(code):
+        out["why"] = "here"
+    elif declined(code):
+        out["why"] = "removed"
+    elif languages.get_or_default(code).code in CUT_APART:
+        out["why"] = "cut apart"
+    elif not thin(code, gloss):
+        out["why"] = "not thin"
+    else:
+        out.update(freq=True, why="thin", plan=plan(code))
+    return out
+
+
+def fetch_for_pack(code, gloss, say=print, progress=None, cancel=None, hold=None, timeout=30):
+    """Before a pack's build ranks its words (lib/wordspage.py's build task, lib/wordjobs.py's build for
+    another device): fetch the list when pack_plan says so.  -> "" when nothing was to be fetched, "fetched",
+    or the reason it was not (the build goes on without it and says so).  A Stop (download.Cancelled) is the
+    build's Stop and goes up.  `hold(left)`: the build's wait for Wi-Fi, for a build resumed after a restart
+    (lib/metered.py: a download the person did not press for waits on mobile data).  `timeout` is short: an
+    unreachable network answers nothing (offline is silence), and the pack must not wait two minutes for it."""
+    pp = pack_plan(code, gloss)
+    if not pp["freq"]:
+        return ""
+    size = (pp["plan"] or {}).get("download") or 0
+    name = languages.get_or_default(code).name
+    if hold:
+        hold(size)
+    say("Getting the frequency list for %s (%s): the sentences are too few to rank the words"
+        % (name, download.size_text(size)))
+    try:
+        build(code, say=lambda *_a: None, progress=progress, cancel=cancel, by="pack", timeout=timeout)
+    except download.Cancelled:
+        raise
+    except SystemExit as e:
+        return str(e) or "the frequency list could not be fetched"
+    except Exception as e:                                     # noqa: BLE001 -- the pack is built without it
+        return "the frequency list could not be fetched (%s)" % e
+    return "fetched"
 
 
 if __name__ == "__main__":
