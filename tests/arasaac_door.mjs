@@ -179,7 +179,7 @@ async function suite(phone) {
       has(plan, '166 MB', 'what it all costs is said before the button (7.6 MB of words and 159 MB of pictures)');
       has(plan, '13,829 pictures at 300 pixels', 'how many pictures');
       has(plan, 'takes about 12 minutes, one picture at a time', 'how long it takes');
-      has(plan, 'kept as about 161 MB', 'and what it keeps');
+      has(plan, 'kept as about 162 MB', 'and what it keeps');
       eq(await page.locator('#ar [data-get]').count(), 1, 'one Get it');
       eq((await page.locator('#ar [data-get]').getAttribute('aria-label')), 'Get it: the pictograms', 'named by the words it shows');
       eq(await page.locator('#ar [data-update], #ar [data-remove-all]').count(), 0, 'no Update and no Remove before there is anything');
