@@ -42,6 +42,12 @@ BAND_MIN_WORDS = 50          # words with three usable sentences for a band to b
 SENSE_MIN = 3                # sentences each for a split by translation (owner, 2026-12-02)
 SENT_MIN_WORDS, SENT_MAX_WORDS = 6, 15
 SENT_SHORT_WORDS = 4         # 4-5 words: kept, scored lower, only for a word short of three
+# TWO SENTENCES ARE NEAR-DUPLICATES when this share of their words is the same (shared words over all
+# their words): "Il nostro piano è semplice" and "Il nostro piano è molto semplice" teach the same
+# thing twice.  The same set of words alone missed every pair that differs by one word (a0.8.0 review)
+NEAR_DUP = 0.7
+# what a sentence costs a word that is not its rarest (a score is about 2 to 9; lower is better)
+RAREST_FIRST = 2.0
 KEEP_PER_SENSE = 5
 KEEP_UNSORTED = 5
 # HOW MANY SENTENCES OF ONE WORD ARE WEIGHED before the best are kept: the
@@ -653,9 +659,15 @@ class _Builder:
             if not mine:
                 return
             dup = hash(frozenset(bag))
+            # THE WORD BEING TAUGHT IS THE RAREST IN IT (the specification) where the sentences allow:
+            # the sentence's single rarest form is preferred, by RAREST_FIRST, for its word; another
+            # word of the same band may still take it after.  As a filter the rule took Persian from
+            # three levels to two and gave the commonest words of every band almost nothing, since a
+            # common word is seldom the rarest of a sentence (measured, docs/words.md)
+            rarest = max(frank.get(x, 1 << 20) for x in bag)
             for k, f in mine.items():
                 others = [frank.get(x, 1 << 20) for x in bag if fkey.get(x) != k]
-                s = self.score(others, n)
+                s = self.score(others, n) + (0.0 if frank.get(f) == rarest else RAREST_FIRST)
                 self.push(words[k], (-s, pid, first, n, dup, f))
 
         for i, (rowid, word, pid) in enumerate(
@@ -1355,7 +1367,8 @@ class _Builder:
             lv, ranks, _keys = self.level_of_words(ws, w)
             if not hit or lv != w.level:
                 continue
-            s = self.score(ranks, len(ws)) - (1.5 if (routes or 0) >= 2 else 0.0)
+            s = (self.score(ranks, len(ws)) - (1.5 if (routes or 0) >= 2 else 0.0)
+                 + (RAREST_FIRST if any(r > w.rank for r in ranks) else 0.0))
             origin = {"source": "pivot", "licence": TATOEBA_LICENCE, "via": via or "",
                       "mid": mid or "", "routes": routes or 1}
             if sno is not None:
@@ -1713,21 +1726,28 @@ class _Builder:
         return True
 
     def choose(self, cands, w):
-        """The best few: trusted sources first, then the score; no two with
-        the same words; at most KEEP_PER_SENSE a translation and
+        """The best few: trusted sources first, then the score; no two near-duplicates
+        (NEAR_DUP of their words shared); at most KEEP_PER_SENSE a translation and
         KEEP_UNSORTED unsorted; a 4- or 5-word sentence only while the word has fewer
         than three of 6 to 15."""
         cands = sorted(cands, key=lambda s: (s["source"], s["score"], s["ref"]))
-        kept, dups, srcs, per = [], set(), set(), {}
+        kept, dups, srcs, per, bags = [], set(), set(), {}, []
         longs = [s for s in cands if s["n"] >= SENT_MIN_WORDS]
         shorts = [s for s in cands if s["n"] < SENT_MIN_WORDS]
+
+        def near(bag):
+            return any(len(bag & b) >= NEAR_DUP * len(bag | b) for b in bags)
 
         def take(s):
             cap = KEEP_PER_SENSE if s["trans"] else KEEP_UNSORTED
             if s["dup"] in dups or s["src"] in srcs or per.get(s["trans"], 0) >= cap:
                 return False
-            if not self.place(s, w):
+            if not self.place(s, w):          # (it reads a direct pair's words as well)
                 return False
+            bag = frozenset(s.get("words") or ())
+            if bag and near(bag):
+                return False
+            bags.append(bag)
             dups.add(s["dup"])
             srcs.add(s["src"])
             per[s["trans"]] = per.get(s["trans"], 0) + 1

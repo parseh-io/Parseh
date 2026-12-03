@@ -33,6 +33,25 @@ Decided from it:
 - Pivoting is built only for a pair with fewer than `PIVOT_BELOW = 50000` direct pairs: Persian needs it,
   Italian does not.
 
+**Measured again for the a0.8.0 review (lane N, 3 December 2026)**, on copies of the owner's format-1
+corpora and dictionaries, words with three sentences per level, Persian / Italian / Japanese–English:
+
+| Pack | fa L1–L3 | it L1–L6 | ja L1–L6 | sentences fa / it / ja |
+| --- | --- | --- | --- | --- |
+| before the review | 333 · 440 · 184 | 490 · 1037 · 1557 · 3065 · 4836 · 466 | 460 · 983 · 1488 · 2966 · 5511 · 3232 | 7095 / 70635 / 102990 |
+| only 6–15 words (the specification) | 254 · 227 · 74 | 487 · 1029 · 1546 · 2791 · 3150 · 184 | 459 · 983 · 1487 · 2936 · 5050 · 2439 | 5562 / 63253 / 99269 |
+| a sentence only for its single rarest word | 148 · 221 · 23 | 478 · 1029 · 1551 · 3022 · 4644 · 371 | 409 · 975 · 1486 · 2943 · 5317 · 2267 | 4407 / 67379 / 93380 |
+| all three rules as filters | 50 · 71 · 9 | 473 · 1029 · 1544 · 2665 · 2276 · 86 | 390 · 974 · 1485 · 2904 · 4693 · 1537 | 3049 / 54885 / 88488 |
+| **as built: near-duplicates by NEAR_DUP, the rarest preferred** | 332 · 431 · 178 | 490 · 1037 · 1558 · 3057 · 4348 · 347 | 460 · 983 · 1487 · 2965 · 5496 · 3173 | 7035 / 65413 / 102209 |
+
+(The single-rule rows were built with the multi-word rule unchanged, so their baseline is a few words lower.)
+As filters the two rules took Persian from three levels to two (level 1 at exactly `BAND_MIN_WORDS`) and
+broke the fixtures of word alignment and the trust rules, so they are a preference and a fallback:
+the sentence whose rarest word it is comes first (the taught word is the sentence's rarest in 96.0% of
+Italian's direct sentences, 94.0 before; Japanese 91.0, 86.5 before; Persian 69.1, 68.9 before: its
+words have few enough sentences that all are kept), and 4–5 words only while a word has fewer than three
+of 6–15. **The owner decides whether the specification's letter is worth those levels.** Near-duplicates
+dropped 5,200 of Italian's sentences (two that differed by one word).
 
 Also verified on 3 December 2026: Tatoeba's `<iso>_sentences_detailed.tsv.bz2` carries `id, lang, text,
 username, added, modified` (username may be `\N`); ARASAAC's `/v1/pictograms/<locale>/<id>` and
@@ -178,7 +197,8 @@ written. They are in the pack because a device may hold the pack without the cor
 counts the rows. `PACK_FORMAT` went to 2 with it: a pack of format 1 is built again.
 
 Rules of the build: sentences 6–15 words (4–5 kept, scored lower, only when a word has fewer than three),
-the word in the sentence's own band, no near-duplicates (same folded words), at most five kept per
+the word in the sentence's own band and preferably its rarest word, no near-duplicates (`NEAR_DUP = 0.7`:
+two sentences sharing 70% of their folded words, shared over all), at most five kept per
 translation and five unsorted; names filtered (a cased script: written capitalised mid-sentence in 80%
 of its occurrences; or only a proper noun in the dictionary; an uncased script — Persian, Japanese — by its
 translations (`_Builder.gloss_name`): one gloss key, capitalised mid-sentence in 80% of the word's
@@ -203,7 +223,8 @@ As built (lane C, 3 December 2026), in more detail:
   count would rank it), so it makes a sentence harder; a name has none.
 - **The scan.** `tok` is read once in row order (which is pair order); a pair of 4–15 words is a
   candidate for its words of the sentence's own band, scored (the mean log rank of its other words, a
-  middling length preferred, 4–5 words penalised) into a bounded pool per word (`POOL = 32`). `words` is
+  middling length preferred, 4–5 words penalised, `RAREST_FIRST = 2.0` added for a word that is not the
+  sentence's single rarest) into a bounded pool per word (`POOL = 32`). `words` is
   the count of the sentence's distinct words, as `tok` holds them.
 - **Sources 2 and 3** (Wiktionary examples, the learner's chunks) are scarce, so their band is a score
   penalty, not a filter. A chunk is a `\ch…` of a book or a chunk of a video with a meaning (`en`), on

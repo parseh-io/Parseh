@@ -245,6 +245,30 @@ class Sentences(Tree):
         srcs = [s["src"].rstrip(".!") for s in got]
         self.assertEqual(len(srcs), len(set(srcs)), srcs)
 
+    def test_a_sentence_one_word_longer_is_a_near_duplicate(self):
+        # a0.8.0 review: "near-duplicate" caught only the same set of words
+        rows = PIANO_PLAN + [("Il nostro piano per domani è davvero semplice.",
+                              "Our plan for tomorrow is really simple.")]
+        self.corpus("it", "en", rows + FILLER_IT)
+        c = self.build()
+        srcs = [s["src"] for s in self.sents(c, "piano")]
+        self.assertEqual(sum(1 for x in srcs if x.startswith("Il nostro piano per domani")), 1, srcs)
+        self.assertEqual(len(srcs), 4, srcs)
+
+    def test_a_sentence_whose_rarest_word_it_is_comes_first(self):
+        # a0.8.0 review: the word being taught is the rarest of its sentence where the sentences allow
+        a = ("Il gatto vede il topo nel giardino.", "The cat sees the mouse in the garden.")
+        b = ("Il gatto dorme nel giardino della nonna.", "The cat sleeps in grandma's garden.")
+        self.corpus("it", "en", [a, b] + FILLER_IT)
+        common = []
+        for src, _d in [a] + FILLER_IT + [b]:
+            common += [w for w in corpus.words_of("it", src) if w not in common and w not in ("gatto", "topo")]
+        with open(os.path.join(self.dirs["corpus"], "it.freq.txt"), "w", encoding="utf-8") as f:
+            f.write("\n".join(common + ["gatto", "topo"]) + "\n")
+        c = self.build()
+        self.assertEqual([s["src"] for s in self.sents(c, "gatto")], [b[0], a[0]])
+        self.assertEqual([s["src"] for s in self.sents(c, "topo")], [a[0]])
+
     def test_short_sentences_only_to_reach_three(self):
         rows = [("Il piano è pronto.", "The plan is ready."),
                 ("Ecco il piano.", "Here is the plan."),
