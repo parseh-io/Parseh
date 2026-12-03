@@ -326,7 +326,11 @@ As built (lane D):
 - Syntax per form: 1 `fill-blanks`, `text: [… [[w]] …]{tl}`, `- [w] [form]{tl}` and three `- [ ]` rows (a
   distractor in the answer's inflection where its form table has one); 2 the same with `answer-mode: typed`
   (`hint: first-letter` while learning), one `- [w]` row per accepted answer; 3 `construct-sentence`, one
-  `- [n] [token]{tl}` per word, spaced languages, at most 8 words; 4 `translate-sentence`, `text:` the gloss
+  `- [n] [token]{tl}` per word, 2 to 8 of them (`BUILD_MAX_WORDS`); an unspaced script (Japanese, Chinese)
+  is cut into segments as its corpus was (`build_pieces`: lookup's longest match on the dictionary's forms, or
+  the pack's `form` table on a device without the dictionary; punctuation joins the piece before it; unknown
+  characters of one script join), rejoined with nothing between them, and "short" counts segments, which are
+  what the corpus counts as words; 4 `translate-sentence`, `text:` the gloss
   sentence, a `- [x] [translation]{tl}` row for every human translation of it: the word's own sentences with
   that gloss sentence and the pack's `alt` rows for it (`wordgen._alternatives`; none for a pack without the
   table), deduplicated by their folded text; 5 `single-choice`, the

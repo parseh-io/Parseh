@@ -33,7 +33,7 @@ choices and cards you meet on a document's page and in a deck.
 |---|---|---|
 | 1 | **A blank, from a bank** | the sentence in your gloss language, and in the language you learn with the word blanked; pick the word from four |
 | 2 | **A blank, typed** | the same, but you type the word |
-| 3 | **Build the sentence** | the gloss sentence, and the words of the other sentence shuffled; put them in order. Short sentences only, and off unless you turn it on |
+| 3 | **Build the sentence** | the gloss sentence, and the words of the other sentence shuffled; put them in order. Short sentences only — eight words at most, or eight pieces of a Japanese or Chinese sentence — and off unless you turn it on |
 | 4 | **The whole sentence** | the gloss sentence; type the whole translation |
 | 5 | **The meaning** | a sentence with the word in bold; pick its meaning from four |
 | 6 | **The word card** | the meaning; type the word. Turned round, the word; type the meaning |
