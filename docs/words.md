@@ -74,6 +74,15 @@ Built only when the direct pairs are fewer than `PIVOT_BELOW`, through at most t
 `("eng", "fra", "deu", "spa", "por", "rus", "ita", "jpn")` that are neither side of the pair, only for
 source sentences with no direct translation in the gloss language. `plan()` says the extra size.
 
+As built: the direct pairs are counted on the links export (before sentences are read); the two middles
+are the two whose links export from the language is biggest (a HEAD each), and a middle under
+`PIVOT_MIN_BYTES` (4 KB, about 600 links) is not fetched — so a dialect of Arabic is never pivoted. One
+pivot row per (src, dst) text, naming the first route; `df` counts direct pairs only. `meta` gains
+`pivots` (rows) and `via` (the middles used, comma-separated). `corpus.has_pivots(code, gloss)` says
+whether the table exists. Measured 2026-12-03: Persian–English 8,506 direct pairs and 6,973 pivoted (5,741
+through German, 1,232 through French, 20 with two routes), 74.8 MB downloaded instead of 35.8, 6.3 MB
+built; Italian–English 726,229 pairs, 201.9 MB built (182.6 in format 1), not pivoted.
+
 ## The dictionary (`lib/getdict.py`, additive: no format raise)
 
 ```
@@ -85,17 +94,35 @@ Examples are kept only with a translation, at most 3 a sense, at most 220 charac
 before a0.8.0 has neither table; `lookup.examples(code, entry_id)` and `lookup.topics(code, entry_id)` then
 answer `[]`, and the Words page says that rebuilding the dictionary adds them.
 
+A sense's examples go on the line of its last gloss (`_senses` makes a line per gloss, drops repeats,
+and the cap cuts lines; a sense whose lines were all cut loses its examples). `meta.examples` counts them.
+`lookup.headwords(code, folded_form) -> [{"entry", "headword", "pos", "senses", "note"}]` reads the form
+table only (no affix rules): `senses` are every line of `entry.sense`, unranked, so their indexes are
+the `sense` of `example` and `topic`.
+
 ## ARASAAC (`lib/getarasaac.py`)
 
 `pictograms.json` facts gain `"c": [category, …]` (the API's `categories`). An install fetched before has
 none until its lists are fetched again (no pictures re-downloaded). `getarasaac.get_pictures(ids, …)`
 fetches the pictures of a list of pictograms only: what a device does for the pictograms of its pack.
 
+As built: an install fetched before gains `c` from an ordinary update (the lists again; only pictures
+whose record date moved are asked again, as always). `get_pictures(ids, locales=("en",), resolution=None,
+*, refresh=False, say, progress, cancel) -> pictures here` asks `/v1/pictograms/<locale>/<id>` for ids not
+known (every id with `refresh`), writes their words into a `partial` index for a language whose whole
+list is not here, and marks the install `subset` in `manifest.json` (never `complete`); an update of a
+subset install is `get_pictures(every id, refresh=True)`, and a `get` of a language makes it whole.
+`start(locales, resolution, ids=[…])` runs it as the Settings job. `status()` gains `subset` and
+`partial`. Readers: `getarasaac.categories(pid=None)`, `arasaacsearch.categories(pid)`,
+`arasaacsearch.named(locale, word) -> [pid, …]` (keyword or plural, folded, exact).
+
 ## WordNet classes (`lib/getsyn.py`)
 
 `mt/lexnames.en.json`: `{"source", "licence", "built", "classes": {lemma: [lexname, …]}}`, lemma lowercase
 with spaces, the class of the lemma's first sense in each part of speech (`noun.food`, `verb.motion`).
-Built from the same WordNet download as the synonyms.
+Built from the same WordNet download as the synonyms. `getsyn.lexnames() -> {lemma: [class, …]}` or `{}`;
+`getsyn.get()` fetches WordNet again when either file is missing, and `remove()` takes both. Measured:
+147,478 lemmas, 4.6 MB (`dog`: noun.animal, verb.motion).
 
 ## The practice pack (`lib/wordpack.py`)
 
