@@ -175,7 +175,6 @@ class _Conns(threading.local):
 
 
 _CONNS = _Conns()
-_STAMPS = {}
 
 
 def _stamp(path):
@@ -195,17 +194,20 @@ def _conn(code, gloss):
     now = _stamp(path)
     if now is None:
         return None
-    if _STAMPS.get(key) != now:
-        old = _CONNS.map.pop(key, None)
-        if old is not None:
-            old.close()
-        _STAMPS[key] = now
-    c = _CONNS.map.get(key)
-    if c is None:
+    # THE STAMP IS THE THREAD'S OWN, kept beside its connection (as lib/lookup.py keeps it).  It was one dict for
+    # every thread: the first thread to see a corpus fetched again wrote the new stamp, and every other thread --
+    # a browser's kept-alive connection is one thread for many requests -- then found the stamp current and went
+    # on reading the old file it still held open (a0.8.0 lane K: the Words page called a pack built from the new
+    # corpus "behind" the old one)
+    got = _CONNS.map.get(key)
+    if got is not None and got[1] != now:
+        got[0].close()
+        got = None
+    if got is None:
         c = sqlite3.connect(path, check_same_thread=False)
         c.row_factory = sqlite3.Row
-        _CONNS.map[key] = c
-    return c
+        got = _CONNS.map[key] = (c, now)
+    return got[0]
 
 
 def about(code, gloss):
