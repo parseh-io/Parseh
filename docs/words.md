@@ -346,7 +346,10 @@ As built (lane C, 3 December 2026), in more detail:
   before → after: L1 72.2 → 81.2 %, L2 53.5 → 65.3 %, L3 41.6 → 55.1 %, L4 35.1 → 51.6 % (514 words);
   of 2 × 40 new matches read, about 35 right each time, the rest a homonym's other sense (اراده "will":
   testament, قطب "pole": a stick, واقعه "incident": a sign) or the dictionary's own odd first gloss (حاضر
-  "now", داد "justice").
+  "now", داد "justice"). On the merged code (with lanes P, S, Q; 3 December 2026, late), share of
+  usable words with a pictogram, a080-integration → with C9: fa-en L1 72.7 → 81.4 %, L2 54.3 → 67.2 %,
+  L3 52.5 → 61.0 % (547 words through English); it-en (no own list, the filter alone) L1 74.3 → 71.2 %,
+  L2 59.0 → 55.5 %.
 - **Translation tables** (C10, `load_tables`), where the English dictionary has them. An English word
   glossed in another language (en-it): its dictionary's meanings are English definitions, so it had no
   gloss; each table's words in the gloss language ("cane, cagna") stand for a sense (`table_senses`,
