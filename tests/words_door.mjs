@@ -171,7 +171,7 @@ const desk = await ctxOf('desk', 'it');
   assert(/3 smaller topics not shown/.test(await page.locator('[data-hidden]').textContent()), 'topics too small to offer are counted, not shown');
   { const t0 = await page.locator('[data-status] p').first().textContent(); assert(/^Ready/.test(t0), 'the pack is ready: ' + t0);
     // what it really used, each source by name (a0.8.0 review, point 8)
-    assert(/senses split by translation, with the dictionary’s help|senses split by translation, with the dictionary's help/.test(t0) &&
+    assert(/senses split by translation with the dictionary’s help|senses split by translation with the dictionary's help/.test(t0) &&
            /topics from WordNet/.test(t0) && /sentences through a third language/.test(t0) && /your own glossed chunks/.test(t0) &&
            !/Wiktionary/.test(t0), 'and says which sources and helps its words have: ' + t0); }
   await shot(page, 'b1-pair');
@@ -457,9 +457,21 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
     if (x.unit === 'cane') eq(x.form, 1, `a mature word kept on the bank: form 1 (${k} answers behind it)`);
   }
   await page.close();
-  // one of the learner's own chunks names the video it came from and where in it, on a phone as on the computer
+  // one of the learner's own chunks names the video it came from and where in it, on a phone in the app mode (its
+  // cookie shown to the page as d) below does) as on the computer; and the pack's card names its sources there too
   {
     const ctx = await ctxOf('phone', 'it');
+    await ctx.addInitScript(() => {
+      const d = Object.getOwnPropertyDescriptor(Document.prototype, 'cookie');
+      Object.defineProperty(document, 'cookie', {configurable: true, set(v) { d.set.call(document, v); },
+        get() { const c = d.get.call(document); return c + (c ? '; ' : '') + 'parseh_app=android'; }});
+    });
+    const pp = await open(ctx, '/words/it-en/', 'phone app pair');
+    await pp.waitForSelector('[data-pack-state="current"]');
+    assert(/topics from WordNet/.test(await pp.locator('[data-pack-state="current"]').textContent()),
+           'in the app: the pack\'s card names where its topics come from');
+    eq(await sideways(pp), 0, 'the pair\'s page in the app at 390px: nothing sideways');
+    await pp.close();
     const tp = await open(ctx, '/words/it-en/word/topo', 'phone word chunk');
     await tp.waitForSelector('.wd-sent');
     const own = await tp.locator('.wd-sent', {hasText: 'molto piccolo'}).locator('.wd-origin').textContent();

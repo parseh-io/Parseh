@@ -91,7 +91,7 @@ def helps(has, code=""):
         out.append("Wiktionary's example sentences")
     sb = has.get("senses_by")
     if sb == "dictionary+corpus":
-        out.append("senses split by translation, with the dictionary's help")
+        out.append("senses split by translation with the dictionary's help")
     elif sb:
         out.append("senses split by translation from the sentences alone (%s)"
                    % ("no dictionary of the language is installed" if has.get("dictionary") is False

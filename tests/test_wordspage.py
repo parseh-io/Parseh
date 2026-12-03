@@ -159,7 +159,7 @@ class Served(unittest.TestCase):
         # and ARASAAC were never named, and an installed source was taken for a used one
         st, s, _l = self.ask("GET", "/words/api/state?code=it&gloss=en")
         has = s["pack"]["has"]
-        self.assertIn("senses split by translation, with the dictionary's help", has)
+        self.assertIn("senses split by translation with the dictionary's help", has)
         self.assertIn("topics from WordNet", has)
         self.assertIn("sentences through a third language", has)
         self.assertIn("your own glossed chunks", has)
