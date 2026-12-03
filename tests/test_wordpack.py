@@ -11,6 +11,7 @@ downloaded, and nothing outside the temporary tree is read or written.
 """
 import json
 import os
+import sqlite3
 import sys
 import tempfile
 import unittest
@@ -457,8 +458,12 @@ class Sentences(Tree):
 
     def test_a_frequency_list_sets_the_rank(self):
         self.corpus("it", "en", PIANO_PLAN + FILLER_IT)
+        # a list holds the corpus's words, as a real one does (FREQ_COVER: a list of other words is left unused)
+        cc = sqlite3.connect(corpus.path_for("it", "en"))
+        rest = [w for (w,) in cc.execute("SELECT word FROM df WHERE word != 'macchina' ORDER BY n DESC, word")]
+        cc.close()
         with open(os.path.join(self.dirs["corpus"], "it.freq.txt"), "w", encoding="utf-8") as f:
-            f.write("macchina\nil\n")
+            f.write("macchina\nil\n" + "".join(w + "\n" for w in rest))
         c = self.build()
         self.assertEqual(c.execute("SELECT key FROM word WHERE rank = 1").fetchone()[0], "macchina")
         self.assertTrue(wordpack.about("it", "en")["has"]["frequency_list"])

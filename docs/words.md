@@ -212,7 +212,8 @@ three sentences and `NAME_BOTH = 0.3` of the name's, unless a non-name dictionar
 with a dictionary installed, a word must be
 known to it. Forms are grouped under their headword with the dictionary's form table; with none, each
 folded form is its own word. The rank comes from `df` unless `corpus/<key>.freq.txt` (one word a line,
-most common first) exists.
+most common first) exists and holds the corpus's words (`FREQ_COVER`, below); a thin pair's build fetches
+it first (lane Q, below).
 
 As built (lane C, 3 December 2026), in more detail:
 
@@ -268,7 +269,8 @@ As built (lane C, 3 December 2026), in more detail:
   not English); up to six kept, `names` counts them all, `flags` as ARASAAC's.
 - `meta.has`: `numbers`, `pivots`, `dictionary`, `examples`, `topics`, `multi` (how many), `chunks` (how
   many), `pictograms` (the list's language or false), `categories`, `lexnames`, `synonyms`,
-  `frequency_list`, `senses_by` (`corpus` | `dictionary+corpus`); and what the words really got (the
+  `frequency_list`, `frequency_list_cover` (a list was read: the share of the corpus's 500 commonest forms
+  it held), `senses_by` (`corpus` | `dictionary+corpus`); and what the words really got (the
   a0.8.0 review, point 8: an installed source is not a used one): `used` `{tatoeba, examples, chunks,
   pivots}` (sentences kept of each source) and `topics_by` `{wiktionary, wordnet, arasaac, shelf}` (words
   given a topic of each). The pair's page says them in words (`wordspage.helps(has, code)`): which
@@ -405,6 +407,76 @@ has at least `NAME_MIN = 20` of them; else the band keeps its plain name. Worked
 changes, and a device names its fetched pack by its own list. `wordspage.state` carries `freq`, `cefr`
 (`have, name, imported, words, matched, name_min, bands`) and `level_names {"2": "A2"}`; the Levels card says
 "Level 2 · A2" and that the names come from the person's own list, or "They are not CEFR levels" without one.
+
+### A thin pair gets its frequency list by default (lane Q, the owner's A3, 3 December 2026)
+
+A pair with few sentences ranks by `df`, and a few thousand sentences give most words a df of 1–3:
+Persian–English has 1,377 forms tied at df 2 where its third band ends and 4,826 at df 1. Inside a tie
+the order is the words' keys, so the band edges and the band rule fall by chance. **Thin** is measured,
+not guessed (`getfreq.tied_share(code, gloss)`): of the corpus's first `THIN_RANKS = 3000` ranks (by
+`df`, its folded forms), the share whose df is shared by `TIE = 50` forms or more (a level's minimum,
+`BAND_MIN_WORDS`, placed by key order alone). Measured on every corpus Parseh builds:
+
+| ca-en | fa-en | hi-en | ar-en | zh-en | es-en | de, fr, it, ja, tr -en, en-it |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0.87 | 0.81 | 0.77 | 0.64 | 0.44 | 0.04 | 0.00 |
+
+`THIN_SHARE = 0.25` sits in the wide gap between 0.44 and 0.04. The direct-pair count would not do:
+zh-en (78,071 pairs, above `PIVOT_BELOW`) ties a sixth of its third band. The share is one grouped
+query, cached until the corpus file changes, so the page can afford it.
+
+- **What happens.** `getfreq.pack_plan(code, gloss) -> {freq, why, plan, tied}` (`why`: `thin`, `here`,
+  `removed`, `not thin`, `no list`, `cut apart`); the pair's page gets it as `state.pack_plan`. When
+  `freq` is true the pack card says, before the button, that the build first gets the frequency list
+  (its size, source, CC BY-SA 4.0) and the button carries the size ("Build the practice pack · 0.8 MB").
+  The build task (`wordspage._build_work`) and a computer's build for another device
+  (`wordjobs.build_for_job`) call `getfreq.fetch_for_pack(...)` before `wordpack.build`: the list's
+  download is the task's bar and its Stop (a Stop stops the build). The note `.freq.json` gets
+  `"by": "pack"`; the sources card then says it was fetched by the build because the sentences are too few.
+- **Offline.** `fetch_for_pack` never fails a build: no network, a refused or changed file and the pack
+  is built by its sentences; the task's line ends "ranked by its sentences" and its `note` (shown under
+  the build button, `build.note`) says why and to build again once online. Its socket timeout is 30 s
+  (offline is silence; the pack must not wait two minutes).
+- **Mobile data.** A build the person presses fetches at once (lib/metered.py: a pressed download is never
+  held). A build resumed after a restart (`build_resume`) calls `metered.hold(t, size)` before the list:
+  on a metered network with *Resume large downloads on mobile data* off it waits for Wi-Fi with **Go on
+  over mobile data**, as every resumed download does. A computer building for another device uses its
+  own network and never holds.
+- **Removing it** (Settings → Reading help, the existing door) writes `corpus/<key>.freq.declined`: the
+  next build ranks by the sentences, and the sources card says the person removed it. Their own Get
+  deletes the mark.
+- **Credit.** `wordspage.helps` names "word ranks from Hermit Dave's FrequencyWords (OpenSubtitles 2018,
+  CC BY-SA 4.0)" among the pack's sources when `has.frequency_list`; the list is on /licences/ already.
+- **A list cut into other words is not used** (`wordpack.FREQ_COVER = 0.8` of the corpus's
+  `FREQ_COVER_OF = 500` commonest forms must be in the list). Every word the list lacks ranks after
+  all it holds, so a list of other words empties the first levels. Coverage measured (corpus's top 500
+  in the list / top 3000): ar .97/.96, ca .93/.81, de 1.00/.99, es 1.00/.99, fa .99/.92, fr .90/.90,
+  hi .99/.87, it .98/.96, **ja .37/.28** (its subtitles are cut into kanji and kana pieces: 言, 行, 知),
+  tr .97/.98, zh .94/.92, en .92/.97. Japanese ranked by its list kept 0 · 1 · 0 · 8 words with three
+  sentences in levels 1–4 (460 · 983 · 1,487 · 2,965 by the sentences), so the build reads the list,
+  leaves it unused, records `has.frequency_list_cover` (the pack is then not behind for it,
+  `wordjobs.wordpack_stale`), and the sources card says why. Japanese is never fetched by default
+  (`getfreq.CUT_APART`).
+
+**Should a pair that is not thin get it too? Measured, no** (built on the real corpora and dictionaries,
+format-1 fa/it/ja copies of the owner's; words with three sentences per level, `ready` levels):
+
+| Pack | by the sentences | by the list |
+| --- | --- | --- |
+| fa-en (thin) | 332 · 431 · 178 (3 levels), 7,035 sentences | 183 · 266 · 413 · 87 (4 levels), 6,763 |
+| it-en | 490 · 1037 · 1558 · 3057 · 4348 · 347 | 480 · 991 · 1432 · 2536 · 3376 · 1770 |
+| ja-en | 460 · 983 · 1487 · 2965 · 5496 · 3173 | (unused, as above) |
+| tr-en | 502 · 1016 · 1558 · 3141 · 2193 · 0 | 479 · 971 · 1450 · 2710 · 2545 · 0 |
+
+For Persian the list does what the owner expected: level 1 is truer (the subtitles' commonest words:
+که, من, و, تو, نه, ما, هم … instead of the key order of ties) and its completeness worse (332 → 183
+words with three sentences: spoken forms such as رو, باشه, کنه, منو rank high and Tatoeba's written
+sentences rarely hold them), and the tied middle spreads into a fourth level. For a corpus that is not
+thin, `df` already orders the common words (Tatoeba's bias aside: Tom, Sami); the list costs every level
+some words (it level 4: 3,057 → 2,536) for a re-ordering a person may still choose with Get. So it stays
+a choice there. Seen by the way, for lane P: with the list, Italian's level 1 holds *lira* (rank 13) and
+*cavallo* (38) because the corpus forms `l` and `c` are grouped under them, and a word ranks by its
+best-ranked form.
 
 `wordpack.build(code, gloss, say=print, progress=None, cancel=None) -> path`, `available(code, gloss)`,
 `path_for(code, gloss)`, `about(code, gloss) -> dict`, `open(code, gloss) -> sqlite3.Connection | None`.
