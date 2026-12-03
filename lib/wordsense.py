@@ -357,6 +357,13 @@ def assign(dst, translations, gx):
     ('', '') for an unsorted sentence."""
     toks = gx.tokens(dst)
     for t in translations:
+        # the translation's own word before a synonym that stood for it, and the word
+        # before a contraction of it: "that" is highlighted, not "me" its synonym table
+        # brought in; "done", not "don't", for do
+        own = [s for s, k in toks if k == t.trans]
+        if own:
+            whole = [s for s in own if "'" not in s and "’" not in s]
+            return t.trans, (whole or own)[0]
         for surface, k in toks:
             if k in t.variants:
                 return t.trans, surface

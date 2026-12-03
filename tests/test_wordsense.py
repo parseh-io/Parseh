@@ -112,6 +112,14 @@ class CorpusLed(unittest.TestCase):
         got = [t.trans for t in ws.find(quello, gx, senses=[(0, "that, those")])]
         self.assertEqual(got[:1], ["that"])
 
+    def test_the_hit_is_the_translations_own_word_and_not_a_contraction(self):
+        # lane G: کردن's hint bolded "don't" in "I don't like what she has done."; که's bolded "me"
+        gx = index("en", BACKGROUND_EN)
+        self.assertEqual(ws.assign("I don't like what she has done.", [ws.Translation("do", -1, {"do"})], gx),
+                         ("do", "done"))
+        self.assertEqual(ws.assign("Tom told me that they were working.",
+                                   [ws.Translation("that", -1, {"that", "me"})], gx), ("that", "that"))
+
 class DictionaryLed(unittest.TestCase):
     def test_senses_named_by_the_dictionary_and_merged_on_one_translation(self):
         senses = [(0, "bank (financial institution)"), (1, "bank, shore (of a river)"),
