@@ -53,6 +53,8 @@ freezing cold!".
 | `lib/wordgen.py` | a unit and its state in, an `:::exercise` block and its origin out; typed-answer judging |
 | `lib/wordstore.py` | `words/<key>-<gloss>/`: schedules, settings, placement, blocked list, the queue, adding |
 | `lib/wordspage.py`, `lib/words.js`, `lib/words.css` | the door's pages and their client |
+| `lib/getfreq.py` | a language's frequency list, `corpus/<key>.freq.txt` (lane I) |
+| `lib/wordlevels.py` | a CEFR list imported for a language, `corpus/<key>.cefr.txt`, and the names it gives the bands (lane I) |
 | `markdown/exlex/mdparser.py`, `markdown/app/htmlgen.py`, `markdown/app/static/app.js` | typed blank, `translate-sentence` |
 
 ## The corpus, format 2 (`lib/corpus.py` `DB_FORMAT = 2`)
@@ -219,6 +221,40 @@ As built (lane C, 3 December 2026), in more detail:
 - The corpus and dictionary are opened read-only. Measured on the owner's data (3 December 2026, this
   computer): Italian–English 18 s, 250 MB peak, 29 MB pack; Japanese–English 14 s, 263 MB, 48 MB;
   Persian–English 2 s, 118 MB, 4 MB.
+
+### Where the levels come from (lane I, 3 December 2026)
+
+**The frequency list** (`lib/getfreq.py`, one more reading-help kind, `freq`, keyed by the language's code):
+Hermit Dave's FrequencyWords, OpenSubtitles 2018 counts (content CC BY-SA 4.0, the repository's code MIT;
+checked on its README 3 December 2026), pinned to commit `525f9b5` and to each file's sha256. Every language
+of `lib/languages.json` has one: `<l>/<l>_50k.txt` (50,000 words), Japanese and Hindi `_full` (34,504 and
+21,309 words: there is no `_50k`), Chinese `zh_cn`. A variety (`ar.egy`) has none. Downloads 0.4–0.8 MB; the
+file written keeps only the words, in the source's order (`wordpack`'s reader folds each whole line), with a
+note `corpus/<key>.freq.json` (source, licence, commit, date, words). `plan(code, probe=)`, `build(code, say,
+progress, cancel)`, `remove(code)`, `about(code) -> {have, available, size, words, built, source, licence}`,
+`has_list(code)`, `languages_with()`. Routes: POST `/lookup/api/getfreq {code}` (`reading.get`), `dropfreq`
+(`reading.remove`), `freq {code}` -> `{freq, plan, job}` (open: the pair's page polls it). Offered on Settings
+→ Reading help (a row per language; "None to get" where the source has none), the mobile Settings' language
+card, and the pair's page ("Get the frequency list · size…", one button, its sheet says size, room, licence).
+`wordjobs._behind` calls a pack built here behind when a list was installed after it (`has.frequency_list`
+false), fetched again after it (the file newer than the pack), or removed after it (`has.frequency_list` true,
+no file).
+
+**The CEFR list** (`lib/wordlevels.py`): imported on the pair's page ("Import a CEFR list…", a file the person
+picks, read in the page and POSTed as text to `/words/api/cefr-import {code, gloss, name, text}`; "Remove the
+list" -> `/words/api/cefr-remove {code, gloss}`; both under `reading.get`). Kept per LANGUAGE in
+`corpus/<key>.cefr.txt` (a `# CEFR list imported from <name> on <date>` line, then `word<TAB>level`), local,
+never synced. Read: text/CSV/TSV/semicolons/spaces, the word and the level in either order, other columns let
+be, a first line without a level is a header, `a2`/`A2.1`/`A2+` are A2; a line with no level, two levels or no
+word is refused and handed back (`{line, text, why}`, the first 50); a word at two levels keeps the lower; over
+4 MB is no list. **Naming:** each band keeps its rank cut; `band_names(code, gloss)` matches the listed words to
+the pack's `word.key` or `form.form` (folded as the builder folds: `lookup._fold(lookup._bare(…))`, a phrase
+word by word) and names a band by the CEFR level most of its matched words carry (ties to the lower), when it
+has at least `NAME_MIN = 20` of them; else the band keeps its plain name. Worked out when the page asks
+(remembered by the two files' times and sizes), so **a CEFR list never makes the pack behind**: no rank or level
+changes, and a device names its fetched pack by its own list. `wordspage.state` carries `freq`, `cefr`
+(`have, name, imported, words, matched, name_min, bands`) and `level_names {"2": "A2"}`; the Levels card says
+"Level 2 · A2" and that the names come from the person's own list, or "They are not CEFR levels" without one.
 
 `wordpack.build(code, gloss, say=print, progress=None, cancel=None) -> path`, `available(code, gloss)`,
 `path_for(code, gloss)`, `about(code, gloss) -> dict`, `open(code, gloss) -> sqlite3.Connection | None`.
@@ -450,7 +486,7 @@ As built (lane D). The module docstring lists the API; what a later lane needs t
   the same language back).
 - API under `/words/api/`: GET `state`, `overview`, `word`, `decks`, `build`, `from`; POST `next`, `judge`,
   `answer`, `add`, `add-confirm`, `bring-forward`, `block`, `keep`, `settings`, `placement`, `placement-done`,
-  `build`, `pack-ask`, `pack-stop`, `pack-clear`. `state` carries `pack` (`wordjobs.pack_state`'s state and
+  `build`, `pack-ask`, `pack-stop`, `pack-clear`, `cefr-import`, `cefr-remove`. `state` carries `pack` (`wordjobs.pack_state`'s state and
   why, plus `has`, `bands`, `pictograms`) and `job` (this pair's words-pack job, or null); `build` carries
   `job` too. `from` is `syncjobs.who_can` with each device's reason; `pack-ask {prefer}` starts
   `syncjobs.start_words_pack` (the device gate of getting sentences), `pack-stop`/`pack-clear {id}` cancel or

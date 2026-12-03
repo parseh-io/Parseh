@@ -289,6 +289,7 @@ ROUTES = {
     "/lookup/api/corpora": READ,
     "/lookup/api/models": READ,
     "/lookup/api/syn": READ,
+    "/lookup/api/freq": READ,
     "/lookup/api/decompositions": READ,
     # a reader's own read -- the Kanji/Hanzi dialog -- and not a setting at all
     "/lookup/api/decompose": READ,
@@ -299,6 +300,7 @@ ROUTES = {
     "/lookup/api/getsyn": ("reading.get",),
     "/lookup/api/getdecomposition": ("reading.get",),
     "/lookup/api/getwords": ("reading.get",),
+    "/lookup/api/getfreq": ("reading.get",),
     "/lookup/api/getall": ("reading.get",),
     # removing
     "/lookup/api/dropdict": ("reading.remove",),
@@ -306,6 +308,7 @@ ROUTES = {
     "/lookup/api/dropmodel": ("reading.remove",),
     "/lookup/api/dropsyn": ("reading.remove",),
     "/lookup/api/dropdecomposition": ("reading.remove",),
+    "/lookup/api/dropfreq": ("reading.remove",),
     "/lookup/api/stop": ("reading.stop",),
     # speech to text (lib/getstt.py, its own door: lib/speechpage.py): how it
     # stands, and looking at the graphics card again, open; getting, removing and

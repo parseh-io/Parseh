@@ -284,7 +284,8 @@ def glosses():
 # downloader's arguments -- the same for its build() and its plan()
 # (lib/download.py's interface).  serve.py starts them through these.
 MODULES = {"dict": "getdict", "components": "getdecomposition", "corpus": "getcorpus",
-           "model": "getmt", "synonyms": "getsyn", "speech": "getstt", "words": "getwords"}
+           "model": "getmt", "synonyms": "getsyn", "speech": "getstt", "words": "getwords",
+           "freq": "getfreq"}
 
 
 def module_for(kind):
@@ -339,6 +340,8 @@ def sizes():
         out["components:" + pack] = known_plan("components", pack)
     for code in __import__("getwords").languages():
         out["words:" + code] = known_plan("words", code)
+    for code in __import__("getfreq").languages_with():
+        out["freq:" + code] = known_plan("freq", code)
     out["synonyms:"] = known_plan("synonyms", "")
     # speech to text's three parts: the plan says what a model costs WITH the program
     # when it is not there (its page, /settings/speech/, draws them)
@@ -428,13 +431,16 @@ def view(state=None, jobs=None, queues=None):
             "needs_dict": corp[L.code]["needs_dict"],
             "models": mods[L.code]["have"], "can_model": mods[L.code]["can"],
             "pack": decomposition.PREFERRED.get(L.code),
-            "word_models": wm.get(L.code)})
+            "word_models": wm.get(L.code),
+            # the Words door's ranks (a0.8.0): a frequency list, where its source has one for the language
+            "freq": __import__("getfreq").about(L.code)})
     kept = sum(d["size"] + sum(v["size"] for v in d.get("varieties") or []) for d in dicts.values())
     kept += sum(r["size"] for c in corp.values() for r in c["have"])
     kept += sum(r["size"] for c in corp.values() for v in c["varieties"] for r in v["have"])
     kept += sum(r["size"] for m in mods.values() for r in m["have"])
     kept += sum(p.get("size") or 0 for p in packs.values())
     kept += (syn.get("size") or 0) + (eng.get("size") or 0)
+    kept += sum((L["freq"] or {}).get("size") or 0 for L in langs)
     try:
         free = disk_free(lookup.DICT_DIR)
     except OSError:
@@ -729,6 +735,22 @@ SCRIPT = r"""
         wr.door = '/settings/update/#packages';
       }
       rows.push(wr);
+    }
+    // A FREQUENCY LIST (a0.8.0, lib/getfreq.py): how often each word is said, which the Words door ranks words
+    // by instead of by Tatoeba's sentences.  A language its source has no list for is said so, with nothing offered
+    if (L.freq) {
+      var fq = L.freq;
+      var fr = {kind: 'freq', key: L.code, name: 'Frequency list', lang: L.code, norebuild: true,
+                'for': 'How often each word is said, counted in film and television subtitles: the Words door ranks ' +
+                       L.name + '\u2019s words by it rather than by Tatoeba\u2019s sentences, which over-count their favourites (the name Tom).',
+                have: fq.have, credit: lic.freq,
+                facts: fq.have ? num(fq.words) + ' words · ' + MB(fq.size) + ' · ' + built(fq.built) : '',
+                kept: fq.size, get: 'getfreq', drop: 'dropfreq', body: {code: L.code}};
+      if (!fq.have && !fq.available) {
+        fr.na = true; fr.naWord = 'None to get';
+        fr.why = 'There is no frequency list for ' + L.name + ': the Words door ranks its words by the sentences that hold them.';
+      }
+      rows.push(fr);
     }
     var pairs = [g];
     L.corpora.forEach(function (c) { if (pairs.indexOf(c.gloss) < 0) pairs.push(c.gloss); });

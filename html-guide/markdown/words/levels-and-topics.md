@@ -26,6 +26,40 @@ rarest, and cuts the ranks into bands:
 **They are not CEFR levels**, and the page says so: Level 3 is not B1. They
 need no list made by anybody, so they work for every pair.
 
+## Where the levels come from
+
+The pair's page has a card, **Where the levels come from**, with the two
+lists that can change what the levels are.
+
+**A frequency list ranks the words.** Tatoeba's sentences over-count their
+own favourites: the name *Tom* is among the commonest words of every
+language they have. A frequency list counts the words of film and
+television subtitles instead, and where one is installed the door ranks the
+words by it. **Get the frequency list…** says its size and the room left
+before anything is fetched (well under a megabyte), and the list comes from
+Hermit Dave's [FrequencyWords](https://github.com/hermitdave/FrequencyWords),
+counted from OpenSubtitles 2018 (CC BY-SA 4.0). Every language Parseh
+teaches has one; Arabic's dialects have none of their own, and the card
+says so. Once it is here the practice pack says it is behind: **Build it
+again** ranks the words by the list. It is kept in `corpus/<code>.freq.txt`,
+for every pair of that language, and is never synced; Settings → Reading
+help has its row too, and **Remove** there takes it away (the pack then says
+it is behind again).
+
+**A CEFR list names the levels.** If you have a CEFR word list for the
+language — a textbook's, a school's, an exam board's — **Import a CEFR
+list…** reads it from a file you pick: plain text, CSV or TSV, a word and a
+level A1 to C2 on each line, in either order, with a header line or
+without. The page then says how many lines it read, how many words it kept,
+how many of them are words of this pair's pack, and each line it refused
+and why (no level, or two). From then on a level is called by the CEFR
+level most of its listed words carry — *Level 1 · A1*, *Level 2 · A2* — and
+a level with fewer than twenty listed words keeps its plain name. The names
+are your list's, and the Levels card says so. **Nothing moves**: the words
+keep their ranks and levels, so the pack needs no new build. The list is
+kept per language in `corpus/<code>.cefr.txt`, never synced, and **Remove
+the list** takes the names away again.
+
 **Grammar words are not among them.** Articles, and the prepositions and
 particles that are grammar rather than meaning (Italian *di*, *a*, *da*,
 Japanese *は*, *を*, Persian *را*, *به*), are left out of every level: you

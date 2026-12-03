@@ -172,6 +172,8 @@ def pack_state(code, gloss, corpus_built=""):
             has = {}
         out["has"] = [said for key, said in HELPS if isinstance(has, dict) and has.get(key)]
         out["pictograms"] = bool(isinstance(has, dict) and has.get("pictograms"))
+        # whose ranks the levels are cut from: a frequency list's, or the sentences' own count (lane I)
+        out["ranked_by_list"] = bool(isinstance(has, dict) and has.get("frequency_list"))
         try:
             out["bands"] = json.loads(meta.get("bands") or "[]")
         except ValueError:
@@ -247,6 +249,24 @@ def state(code, gloss, now=None, where=None):
         out["topic_min"] = tp.get("min_words") or wordstore.TOPIC_MIN
     pair = wordstore._pair(code, gloss)
     out["placement"] = (pair.get("placement") or {}).get("rank")
+    out.update(level_sources(code, gloss, studyable(ps)))
+    return out
+
+
+def level_sources(code, gloss, has_pack):
+    """What the levels are ranked by and called by (lane I): {"freq": the language's frequency list as
+    lib/getfreq.py says it, "cefr": the language's imported CEFR list (lib/wordlevels.py) with how many of its
+    words this pair's pack holds, "level_names": {level: "A2"} for the bands the list names}."""
+    import getfreq
+    import wordlevels
+    out = {"freq": getfreq.about(code), "cefr": wordlevels.about(code), "level_names": {}}
+    out["freq"]["plan"] = getfreq.plan(code) if out["freq"].get("available") else None
+    if out["cefr"]["have"] and has_pack:
+        bn = wordlevels.band_names(code, gloss)
+        out["cefr"]["matched"] = bn["matched"]
+        out["cefr"]["name_min"] = wordlevels.NAME_MIN
+        out["cefr"]["bands"] = {str(lv): {"cefr": b["cefr"], "listed": b["listed"]} for lv, b in bn["bands"].items()}
+        out["level_names"] = {str(lv): b["cefr"] for lv, b in bn["bands"].items() if b["cefr"]}
     return out
 
 
@@ -853,7 +873,7 @@ def _route(h, method, path, studio_base, glossed, may_get, started):
 
 GETS = ("state", "overview", "word", "decks", "build", "from")
 POSTS = ("next", "judge", "answer", "add", "add-confirm", "bring-forward", "block", "keep", "settings",
-         "placement", "placement-done", "build", "pack-ask", "pack-stop", "pack-clear")
+         "placement", "placement-done", "build", "pack-ask", "pack-stop", "pack-clear", "cefr-import", "cefr-remove")
 
 
 def _api(h, method, what, studio_base, glossed, may_get, started):
@@ -955,6 +975,25 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
         if isinstance(r, dict) and r.get("ok") is False:
             raise PageError(r.get("error") or "it cannot be done now", 409)
         return h.send_json({"ok": True, "job": pack_job(code, gloss)})
+    if what in ("cefr-import", "cefr-remove"):
+        # A CEFR LIST (lib/wordlevels.py): the person's own file, read on the page and sent as text; kept per
+        # language in corpus/, as the reading help's downloads are, and so under the same setting
+        if may_get is not None:
+            ok, why = may_get()
+            if not ok:
+                return h.send_json({"ok": False, "error": why}, 403)
+        import wordlevels
+        if what == "cefr-remove":
+            wordlevels.remove(code)
+            return h.send_json({"ok": True, "cefr": wordlevels.about(code)})
+        text = body.get("text")
+        if not isinstance(text, str):
+            raise PageError("the list's text is missing")
+        try:
+            got = wordlevels.import_list(code, text, str(body.get("name") or ""), gloss)
+        except wordlevels.ListError as e:
+            raise PageError(str(e))
+        return h.send_json(dict(got, ok=True))
     if what == "build":
         if may_get is not None:
             ok, why = may_get()
