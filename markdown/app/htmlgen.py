@@ -31,6 +31,7 @@ Class map (styled in static/app.css):
 import contextlib
 import hashlib
 import html
+import json
 import re
 import sys
 import threading
@@ -1138,6 +1139,7 @@ EXERCISE_LABELS = {
     "incorrect-part": "Identify the incorrect part",
     "choose-all": "Choose all correct answers",
     "odd-one-out": "Odd one out",
+    "translate-sentence": "Translate the sentence",
     "follow-up": "Follow-up questions",
 }
 
@@ -1370,6 +1372,8 @@ def _render_exercise_choice(b, preview, ctx):
 
 def _render_exercise_placement(b, preview, ctx):
     items = list(enumerate(b["items"]))
+    if b["mode"] == "fill" and _typed_fill(b):
+        return _render_typed_fill(b, preview, ctx)
     if b["mode"] == "fill":
         by_slot = {x["mark"]: (i, x) for i, x in items if x["mark"]}
         text = b["fields"].get("text", "")
@@ -1438,6 +1442,110 @@ def _render_exercise_placement(b, preview, ctx):
             'data-answer="%s" data-answer-keys="%s">%s</div>'
             % (sequence_class, ' dir="%s"' % answer_dir if answer_dir else "", expected,
                expected_keys, "".join(boxes)))
+
+
+# ---------------------------------------------------------------- typed answers (a0.8.0, the Words door)
+# A TYPED BLANK and A SENTENCE TRANSLATED WHOLE are ordinary features of the dialect -- a document, a deck and the
+# Words door draw them alike.  What the learner types is judged in the page (app.js, judgeTyped), folded the way the
+# dictionary folds a word (lib/lookup.py _fold(_bare(...))): the page cannot ask the server, a deck studied away
+# from the computer has none, so the language's folding travels on the exercise as data-fold-*.
+
+def _typed_fill(b):
+    return (b["fields"].get("answer-mode") or "").strip().lower() == "typed"
+
+
+def _typed_plain(text):
+    """What a typed answer IS, as the learner would type it: the row's text with the dialect's marks taken off
+    (`[cane]{tl}` -> `cane`, a coloured run inside one too), its bold and its line breaks gone."""
+    t, before = str(text or ""), None
+    while t != before:
+        before, t = t, re.sub(r"\[([^\[\]]*)\]\{[^{}]*\}", r"\1", t)
+    return " ".join(t.replace("**", "").replace("⏎", " ").split())
+
+
+def _fold_attrs():
+    """The target language's folding, for the page to judge by: its code (Turkish folds its two i's apart) and
+    the range of marks it strips (Arabic's harakat), exactly languages.json's `strip`."""
+    L = cur_lang()
+    return ' data-fold-lang="%s" data-fold-strip="%s"' % (esc(L.code), esc(L.strip_range or ""))
+
+
+# a field that writes in the target language must not be corrected into another word by the keyboard
+_NO_AUTOCORRECT = ' autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"'
+
+
+def _typed_width(answers):
+    """A field as wide as its longest answer and a little more: a field much wider tells how long the answer is
+    not, one narrower hides what was typed.  An unspaced script's character is a whole em wide, a spaced one's
+    about a `ch`."""
+    n = max([len(a) for a in answers] or [4])
+    return ("%dem" % (n + 1)) if not cur_lang().spaced else ("%dch" % (max(n, 3) + 3))
+
+
+def _render_typed_fill(b, preview, ctx):
+    """A fill-in with `answer-mode: typed`: every blank is a text field, and no bank.  The answers a blank takes
+    (`data-accept`, every row of its slot, as written) are in the page as a bank's blocks always were; `hint:
+    first-letter` adds a Hint button that shows each blank's first letter, and the page notes it was used."""
+    accept = {}
+    for x in b["items"]:
+        answer = _typed_plain(x["text"])
+        if x["mark"] and answer and answer not in accept.setdefault(x["mark"], []):
+            accept[x["mark"]].append(answer)
+    text = b["fields"].get("text", "")
+    sentence, n = [], 0
+    for part in mdparser.SLOT_SPLIT_RE.split(text):
+        m = mdparser.SLOT_RE.fullmatch(part)
+        if not m:
+            with _field_at("text"):
+                sentence.append(_ex_inline(part, ctx))
+            continue
+        n += 1
+        answers = accept.get(m.group(1), [])
+        first = answers[0] if answers else ""
+        value = (' value="%s" disabled' % esc(first)) if preview else ""
+        sentence.append(
+            '<span class="ex-typed%s" data-slot="%s" data-accept="%s" data-first="%s">'
+            '<span class="ex-typed-hint" hidden></span>'
+            '<input type="text" class="ex-typed-input"%s%s style="width:%s" aria-label="Blank %d"%s>'
+            '<span class="ex-typed-expected" hidden></span></span>'
+            % (" answer-correct" if preview else "", esc(m.group(1)), esc(json.dumps(answers, ensure_ascii=False)),
+               esc(first[:1]), _NO_AUTOCORRECT, _dir_lang(), _typed_width(answers), n, value))
+    here = ("" if (b["fields"].get("content-direction") or "").strip()
+            else (_dir_lang() if mdparser.is_target_line(text) else ""))
+    hint = (b["fields"].get("hint") or "").strip().lower() == "first-letter" and not preview
+    bar = ('<div class="ex-typed-bar"><button type="button" class="btn small ex-hint" '
+           'title="Show the first letter of every blank">Hint</button></div>' if hint else "")
+    return ('<div class="ex-fill ex-fill-typed"%s%s>%s</div>%s'
+            % (here, _fold_attrs(), "".join(sentence), bar))
+
+
+def _render_exercise_translate(b, preview, ctx):
+    """`translate-sentence`: the sentence (`text`, in the gloss language), a box to write its translation in, and
+    Compare.  An answer that folds to one of the known translations is right; any other is shown beside them for
+    the learner to rate -- as a flashcard is rated, never marked wrong by a machine that knows only a few of the
+    ways the sentence can be said.  The solved preview shows the known translations."""
+    with _field_at("text"):
+        said = _ex_inline(b["fields"].get("text", ""), ctx)
+    known = []
+    for i, x in enumerate(b["items"]):
+        with _row_at(i):
+            known.append('<li%s>%s</li>' % (_dir_lang(), _ex_inline(x["text"], ctx)))
+    accept = [_typed_plain(x["text"]) for x in b["items"]]
+    box = ('' if preview else
+           '<textarea class="ex-translate-input" rows="3"%s%s aria-label="Your translation" '
+           'placeholder="Your translation"></textarea>'
+           '<div class="ex-translate-bar"><button type="button" class="btn ex-translate-check">Compare</button></div>'
+           % (_NO_AUTOCORRECT, _dir_lang()))
+    return ('<div class="ex-translate"%s data-accept="%s"><p class="ex-translate-text">%s</p>%s'
+            '<div class="ex-translate-reveal"%s>'
+            '<div class="ex-translate-yours"%s><span class="ex-translate-label">Your translation</span>'
+            '<p class="ex-translate-typed"%s></p></div>'
+            '<div class="ex-translate-known"><span class="ex-translate-label">%s</span><ul>%s</ul></div>'
+            '<p class="ex-translate-verdict" role="status"></p></div></div>'
+            % (_fold_attrs(), esc(json.dumps(accept, ensure_ascii=False)), said, box,
+               "" if preview else " hidden", " hidden" if preview else "", _dir_lang(),
+               "Known translation" if len(known) == 1 else "Known translations", "".join(known)))
+# ---------------------------------------------------------------- end of typed answers
 
 
 def _render_exercise_matching(b, preview, ctx):
@@ -1751,7 +1859,7 @@ def exercise_drawn(b):
     # a follow-up draws its own prompt and explanations; each step is an exercise that is walked on its own
     if b.get("primitive") == "chain":
         return keys, False
-    if b.get("primitive") == "placement" and b.get("mode") == "fill":
+    if (b.get("primitive") == "placement" and b.get("mode") == "fill") or b.get("primitive") == "translate":
         keys.add("text")
     if b.get("primitive") == "flashcard":
         kind = (f.get("card-type") or "vocab").lower()
@@ -1804,7 +1912,8 @@ def _draw_exercise(b, ctx):
     ctx["exercise"] += 1
     number = ctx["exercise"]
     # a follow-up is not itself answered: each of its steps is an exercise of the page
-    scored = b["primitive"] not in ("flashcard", "chain") and not b["errors"]
+    # a translated sentence is rated by the learner, as a flashcard is (a0.8.0): neither is counted by Check exercises
+    scored = b["primitive"] not in ("flashcard", "chain", "translate") and not b["errors"]
     if scored:
         ctx["scored"] += 1
     attrs = ('data-exercise="%d" data-subtype="%s" data-primitive="%s" '
@@ -1890,6 +1999,8 @@ def _draw_exercise(b, ctx):
         body = _render_exercise_matching(b, preview, ctx)
     elif b["primitive"] == "chain":
         body = _render_exercise_chain(b, preview, ctx)
+    elif b["primitive"] == "translate":
+        body = _render_exercise_translate(b, preview, ctx)
     else:
         body = _render_exercise_flashcard(b, preview, ctx, cards)
     cls = "exercise" + (" correct" if preview and scored else "") + (" ex-chain" if chain else "")

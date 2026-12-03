@@ -1618,5 +1618,106 @@ class FollowUpDialectTests(unittest.TestCase):
         self.assertEqual(1, body.count("\\begin{itemize}"))                # the choice's; the true/false is its own frame
 
 
+
+TYPED_FRONT = "---\ntitle: Typed\ntarget: %s\n---\n\n"
+TYPED_FILL = (":::exercise fill-blanks\nprompt: Type it.\ntext: [أنا [[w]] الكتاب]{tl}\nanswer-mode: typed\n"
+              "hint: first-letter\n- [w] [أَقْرَأُ]{tl}\n- [w] [أطالع]{tl}\n:::\n")
+TRANSLATE = (":::exercise translate-sentence\nprompt: Translate it.\ntext: I read the book.\n"
+             "- [x] [أنا أقرأ الكتاب.]{tl}\n- [x] [أقرأ الكتاب.]{tl}\n:::\n")
+
+
+class TypedAnswerTests(unittest.TestCase):
+    """a0.8.0: the typed blank of `fill-blanks` and the `translate-sentence` form (the Words door draws both)."""
+
+    def parse_one(self, body, target="ar"):
+        _fm, blocks = mdparser.parse(TYPED_FRONT % target + body)
+        return [b for b in blocks if b["type"] == "exercise"][0]
+
+    def test_a_typed_fill_in_parses_and_takes_alternatives(self):
+        b = self.parse_one(TYPED_FILL)
+        self.assertEqual([], b["errors"])
+        self.assertEqual(["w", "w"], [x["mark"] for x in b["items"]])
+
+    def test_a_typed_fill_in_names_its_mistakes(self):
+        def errors(extra, rows="- [w] x\n"):
+            return self.parse_one(":::exercise fill-blanks\ntext: a [[w]]\n%s%s:::\n" % (extra, rows))["errors"]
+        self.assertTrue(any("no bank" in e for e in errors("answer-mode: typed\n", "- [w] x\n- [ ] y\n")))
+        self.assertIn("answer-mode must be bank or typed", errors("answer-mode: spoken\n"))
+        self.assertIn("hint: first-letter needs answer-mode: typed", errors("hint: first-letter\n"))
+        self.assertIn("hint must be first-letter or none", errors("answer-mode: typed\nhint: all\n"))
+        self.assertEqual([], errors("answer-mode: bank\n", "- [w] x\n- [ ] y\n"))
+
+    def test_a_typed_blank_is_a_field_with_no_bank_and_no_autocorrect(self):
+        html = htmlgen.render_document(TYPED_FRONT % "ar" + TYPED_FILL)["html"]
+        self.assertNotIn("ex-bank", html)
+        self.assertNotIn('class="ex-blank', html)
+        field = re.search(r'<input type="text" class="ex-typed-input"[^>]*>', html).group(0)
+        for attr in ('autocomplete="off"', 'autocorrect="off"', 'autocapitalize="off"', 'spellcheck="false"',
+                     'dir="rtl"', 'lang="ar"'):
+            self.assertIn(attr, field)
+        # every answer of the slot, as typed (marks off), and the first letter for the hint
+        self.assertIn('data-accept="[&quot;أَقْرَأُ&quot;, &quot;أطالع&quot;]"', html)
+        self.assertIn('data-first="أ"', html)
+        # the language's folding, for the page to judge by: Arabic strips its harakat
+        self.assertIn('data-fold-lang="ar" data-fold-strip="\\u064B-\\u0652\\u0670"', html)
+        self.assertIn('class="btn small ex-hint"', html)
+        self.assertIn('data-scored="1"', html)
+
+    def test_the_solved_preview_fills_the_field(self):
+        html = htmlgen.render_document(TYPED_FRONT % "ar" + TYPED_FILL, editor_preview=True)["html"]
+        self.assertIn('value="أَقْرَأُ" disabled', html)
+        self.assertNotIn("ex-hint", html)
+
+    def test_a_field_is_sized_to_its_answer(self):
+        latin = htmlgen.render_document(TYPED_FRONT % "it" + ":::exercise fill-blanks\ntext: Il [[w]].\n"
+                                        "answer-mode: typed\n- [w] [cagnolino]{tl}\n:::\n")["html"]
+        self.assertIn("width:12ch", latin)
+        unspaced = htmlgen.render_document(TYPED_FRONT % "ja" + ":::exercise fill-blanks\ntext: [[w]]です。\n"
+                                           "answer-mode: typed\n- [w] [犬]{tl}\n:::\n")["html"]
+        self.assertIn("width:2em", unspaced)
+
+    def test_translate_sentence_parses_and_names_its_mistakes(self):
+        b = self.parse_one(TRANSLATE)
+        self.assertEqual(("translate", "sentence", []), (b["primitive"], b["mode"], b["errors"]))
+        self.assertIn("translate-sentence needs text: the sentence to translate",
+                      self.parse_one(":::exercise translate-sentence\n- [x] a\n:::\n")["errors"])
+        self.assertTrue(any("known translations" in e for e in self.parse_one(
+            ":::exercise translate-sentence\ntext: a\n- [ ] b\n:::\n")["errors"]))
+        self.assertTrue(any("at least one" in e for e in self.parse_one(
+            ":::exercise translate-sentence\ntext: a\n:::\n")["errors"]))
+        chain = self.parse_one(":::exercise follow-up\n::::exercise translate-sentence\ntext: a\n- [x] b\n::::\n"
+                               "::::exercise single-choice\n- [x] a\n::::\n:::\n")
+        self.assertIn("step 1: a follow-up cannot hold a translate-sentence", chain["errors"])
+
+    def test_translate_sentence_is_rated_not_scored(self):
+        html = htmlgen.render_document(TYPED_FRONT % "ar" + TRANSLATE)["html"]
+        self.assertIn('data-primitive="translate" data-scored="0"', html)
+        box = re.search(r'<textarea class="ex-translate-input"[^>]*>', html).group(0)
+        for attr in ('autocomplete="off"', 'autocorrect="off"', 'autocapitalize="off"', 'spellcheck="false"',
+                     'dir="rtl"', 'lang="ar"'):
+            self.assertIn(attr, box)
+        self.assertIn('data-accept="[&quot;أنا أقرأ الكتاب.&quot;, &quot;أقرأ الكتاب.&quot;]"', html)
+        self.assertIn('<div class="ex-translate-reveal" hidden>', html)
+        self.assertIn("Translate the sentence", html)
+
+    def test_translate_sentence_preview_shows_the_translations(self):
+        html = htmlgen.render_document(TYPED_FRONT % "ar" + TRANSLATE, editor_preview=True)["html"]
+        self.assertNotIn("<textarea", html)
+        self.assertIn('<div class="ex-translate-reveal">', html)
+        self.assertIn("Known translations", html)
+        self.assertEqual(2, html.count('<li dir="rtl" lang="ar">'))
+
+    def test_on_paper_neither_gives_its_answer_away(self):
+        fm, blocks = mdparser.parse(TYPED_FRONT % "ar" + TYPED_FILL + "\n" + TRANSLATE)
+        body = texgen.generate(fm, blocks, colophon=False)
+        body = body[body.index("\\begin{document}"):]
+        self.assertNotIn("Blocks:", body)
+        self.assertNotIn("أطالع", body)
+        self.assertIn("Translate the sentence", body)
+        self.assertIn("I read the book.", body)
+        self.assertNotIn("أقرأ الكتاب", body)
+        self.assertEqual(2, body.count("\\noindent\\rule{\\linewidth}"))
+
+
 if __name__ == "__main__":
     unittest.main()
