@@ -2,7 +2,7 @@
 title: "Placement: blanks, order, sentences"
 linkTitle: Placement
 weight: 3
-description: fill-blanks, order-sentences and construct-sentence — blocks the learner moves into place, by dragging, tapping, from a blank's cloud or with arrows.
+description: fill-blanks, order-sentences and construct-sentence — blocks the learner moves into place, by dragging, tapping, from a blank’s cloud or with arrows; and blanks typed instead, with their accepted answers and a hint.
 ---
 
 In a placement exercise the learner moves **blocks** — words, chunks,
@@ -10,7 +10,7 @@ whole sentences — into their places. Three types share the machinery:
 
 | Type | The blocks go… | Rows |
 |---|---|---|
-| [`fill-blanks`](#fill-blanks) | into the blanks of a sentence | `- [name] word`, `- [ ] distractor` |
+| [`fill-blanks`](#fill-blanks) | into the blanks of a sentence — or [typed](#typed-blanks) into them | `- [name] word`, `- [ ] distractor` |
 | [`order-sentences`](#order-sentences) | into order, one under another | `- [1] first sentence`, `- [2] …` |
 | [`construct-sentence`](#construct-sentence) | into order, in a line that makes a sentence | `- [1] first word`, `- [2] …` |
 
@@ -171,6 +171,72 @@ and punctuation exactly as they should appear), **+ Add blank** a blank
 with its *Correct movable word or chunk*; ↑ ↓ and **Delete** on each piece.
 *Extra movable blocks (optional distractors)* has **+ Add distractor**.
 The form names the blanks `blank1`, `blank2`, … in the Markdown it writes.
+**How the blanks are answered** chooses **Drag blocks from a bank** or
+**Type the answer (no bank)** ([below](#typed-blanks)); for typed blanks,
+**Hint for typed blanks** offers **A Hint button shows the first letter**,
+and each blank has *Other accepted answers, one a line*. A typed fill-in
+with distractors is refused.
+
+### Typed blanks {#typed-blanks}
+
+`answer-mode: typed` turns every blank into **a field to type in**, and
+leaves the bank out. The default is `answer-mode: bank`.
+
+```text
+:::exercise fill-blanks
+prompt: …
+text: the sentence, with each blank as [[its name]]
+answer-mode: typed
+hint: first-letter
+- [its name] the answer
+- [its name] another answer it accepts
+:::
+```
+
+- **Every row of a blank is an answer it accepts.** Several rows for one
+  blank are its alternatives — another spelling, a synonym that fits; the
+  first is the one shown as the answer.
+- **There is no bank**, so there are no distractors: a `- [ ]` row is
+  refused (*a typed fill-blanks has no bank*).
+- **`hint: first-letter`** adds a **Hint** button under the sentence, which
+  shows the first letter of each blank. It needs `answer-mode: typed`;
+  `hint: none` is the same as leaving it out.
+
+```parseh-example
+---
+target: it
+---
+:::exercise fill-blanks
+prompt: Type the missing word: *The dog barks.*
+text: [Il [[w]] abbaia.]{tl}
+answer-mode: typed
+hint: first-letter
+- [w] [cane]{tl}
+- [w] [cagnolino]{tl}
+:::
+```
+
+**The field** is as wide as the longest answer and a little more, in the
+target language's direction and face. It turns the keyboard's
+**autocorrect, capitals, spell check and suggestions off**: a keyboard that
+corrects an Italian word into an English one makes a right answer wrong. On
+a phone, the sentence comes back above the keyboard once the keyboard is up.
+
+**What counts as the same.** What was typed and each answer are compared as
+the dictionary compares words: capitals, a full stop or quotes round the
+word, a language's marks it leaves out (Arabic's short vowels), Persian's
+zero-width non-joiner and extra spaces make no difference.
+
+**Checked**, a blank is ✓ when what was typed is one of its answers. A blank
+**one letter off** — a letter wrong, missing or added, or two side by side
+swapped — is still wrong, but says *one letter off:* and the answer; any
+other wrong blank shows its answer. Typing again takes the marks away. With
+**Check as I answer** on, a typed fill-in has a **Check** button of its
+own, since typing never says when it is finished.
+
+**On paper** a typed blank is a line like any other, and its answers are
+not printed. **In a deck** it is checked like any other blank, and Enter
+checks it.
 
 ### What the form undoes {#form-rewrites}
 

@@ -43,7 +43,8 @@ file's name and the stretch its clip plays. Then the exercise itself:
 
 | Type | On paper |
 |---|---|
-| `fill-blanks` | the sentence, a line for each blank (a right-to-left sentence flush right), then *Blocks:* and every row's word, answers and distractors, in the order written |
+| `fill-blanks` | the sentence, a line for each blank (a right-to-left sentence flush right), then *Blocks:* and every row's word, answers and distractors, in the order written; [typed blanks](placement.md#typed-blanks) have no *Blocks:*, and their answers are not printed |
+| `translate-sentence` | the sentence, and lines to write the translation on — about one for every forty characters, two at least; the known translations are not printed |
 | `order-sentences` | the sentences as a list, moved round by one place (the second first, the first last) |
 | `construct-sentence` | the chunks in a row, each framed, moved round by one place and flowing the way the answer is read; under them, **lines to write the sentence on** |
 | `match-translations`, `match-opposites`, `match-definitions` | **every entry in a frame**, two equal columns with a gap for the line the student draws, the right column moved round by one row |

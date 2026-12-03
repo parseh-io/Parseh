@@ -40,6 +40,16 @@ the way to see a picture on a card properly — and turning the enlarged card
 (a click, Space or Enter) turns the card and counts as showing the answer;
 Escape closes it. The window closes by itself when the next exercise comes.
 
+**Typed blanks** ([Typed blanks](../dialect-exercises/placement.md#typed-blanks))
+take the focus as the exercise is shown: type, and Enter checks. A blank
+one letter off says so, and is still wrong.
+
+**A sentence to translate** ([Translate a sentence](../dialect-exercises/translate.md))
+is studied as a flashcard: type your translation, and the bar's button says
+**Compare** (or press Enter; Shift+Enter breaks a line). One that matches a
+known translation says *A known translation*; any other is shown beside the
+known ones, with *Compare, then rate your answer*. Then the four ratings.
+
 **A follow-up** — a chain of exercises answered one after the other
 ([Follow-up questions](../dialect-exercises/follow-up.md)) — comes **a step at a time**.
 The strip says *Step 1 of 3*, and the button in the bar at the foot is **Check

@@ -2,7 +2,7 @@
 title: Writing exercises
 linkTitle: Exercises in the dialect
 weight: 55
-description: The :::exercise block — all fourteen exercise types, how to write them, how they are checked, printed and put into a deck.
+description: The :::exercise block — all fifteen exercise types, how to write them, how they are checked, printed and put into a deck.
 ---
 
 A studio document can hold exercises: a sentence with blanks to fill,
@@ -33,7 +33,7 @@ explanation-correct: [casa]{tl} = *house*; [libro]{tl} is a book, [acqua]{tl} is
 :::
 ```
 
-## The fourteen types
+## The fifteen types
 
 The word after `:::exercise` names the type. The types come in four
 families, and the members of a family share their machinery — how their
@@ -41,12 +41,13 @@ rows are written, how they are answered and how they are checked — while
 the type says what the exercise is *for*. The table goes family by
 family: three [placement](placement.md) types, three
 [matching](matching.md), six [choice](choice.md), and the
-[flashcard](flashcards.md); the [follow-up](follow-up.md) is a fifth kind
-of its own, a chain of the others. Each type leads to its own section.
+[flashcard](flashcards.md); [translate a sentence](translate.md) is typed
+and rated as a card is, and the [follow-up](follow-up.md) is a kind of its
+own, a chain of the others. Each type leads to its own section.
 
 | Type | The learner… | Its label on the page |
 |---|---|---|
-| [`fill-blanks`](placement.md#fill-blanks) | drags words into the blanks of a sentence | Fill the blanks |
+| [`fill-blanks`](placement.md#fill-blanks) | drags words into the blanks of a sentence, or [types them](placement.md#typed-blanks) | Fill the blanks |
 | [`order-sentences`](placement.md#order-sentences) | puts sentences in order | Order the sentences |
 | [`construct-sentence`](placement.md#construct-sentence) | builds a sentence from its words | Construct the sentence |
 | [`match-translations`](matching.md#match-translations) | joins each word to its translation | Match translations |
@@ -59,6 +60,7 @@ of its own, a chain of the others. Each type leads to its own section.
 | [`choose-all`](choice.md#choose-all) | picks every right answer | Choose all correct answers |
 | [`odd-one-out`](choice.md#odd-one-out) | picks the one that does not belong | Odd one out |
 | [`flashcard`](flashcards.md) | turns a card over | Flashcard |
+| [`translate-sentence`](translate.md) | types the translation of a whole sentence, and rates it | Translate the sentence |
 | [`follow-up`](follow-up.md) | answers a chain of exercises one after the other | Follow-up questions |
 
 The PDF heads each exercise with the same label, except three that it
@@ -68,18 +70,20 @@ shortens: **Match definitions** for `match-definitions`, **Yes / No** for
 Twelve are **scored**: **Check exercises** marks them right or wrong and
 counts them in the page's score. A flashcard is not: the learner turns it
 and judges for themselves, and a card comes in three kinds of its own
-(`card-type: vocab`, `opposites` and `jolly`). A follow-up is not scored
-itself either; each of its steps is, one by one.
+(`card-type: vocab`, `opposites` and `jolly`). A translated sentence is
+compared with its known translations and then rated by the learner, as a
+card is. A follow-up is not scored itself either; each of its steps is,
+one by one.
 
 ## Three ways to write one
 
 You never have to type the Markdown yourself, although you always may.
 
 1. **The form.** In the studio's editor, **Exercises ▾ → Add exercise…**
-   opens a grid of the activities — the fourteen types, with the flashcard
+   opens a grid of the activities — the fifteen types, with the flashcard
    as its three kinds: **Embedded vocabulary flashcard**, **Embedded
-   opposites flashcard** and **Embedded Jolly flashcard**, and, last,
-   **Follow-up questions**. Choose one and a
+   opposites flashcard** and **Embedded Jolly flashcard**, **Translate a
+   sentence** among them, and, last, **Follow-up questions**. Choose one and a
    form opens with every field the type takes, a live **Preview** at its
    foot, and **Insert exercise**, which writes the block into the document
    at the cursor, on lines of its own. The form checks what the parser
@@ -102,7 +106,7 @@ You never have to type the Markdown yourself, although you always may.
    whole page, exercises added after the material they test; paste that
    into the editor in place of the old text, and look it over.
 
-![The editor's “Add an exercise” grid: sixteen activities, from Fill in blanks to Follow-up questions, each with a line saying what it is, and Paste markdown… at the foot](shots/add-exercise.png){width=90 align=center}
+![The editor's “Add an exercise” grid: seventeen activities, from Fill in blanks to Follow-up questions, each with a line saying what it is, and Paste markdown… at the foot](shots/add-exercise.png){width=90 align=center}
 
 Every text box in the form has its own **⇤ RTL** / **⇥ LTR** button, which
 turns the box to write right to left or left to right; it changes only how
@@ -132,9 +136,10 @@ Keep the exercises you need and delete the rest.
   answer, and the direction the activity is laid out in.
 - One page per family, every type on it with its syntax, a live example,
   how it is checked, what the PDF shows and how it goes into a deck:
-  [placement](placement.md), [matching](matching.md), [choice](choice.md)
-  and [flashcards](flashcards.md); and [follow-up questions](follow-up.md),
-  a chain of exercises answered one after the other.
+  [placement](placement.md) (typed blanks among them), [matching](matching.md),
+  [choice](choice.md) and [flashcards](flashcards.md); [translate a
+  sentence](translate.md); and [follow-up questions](follow-up.md), a chain
+  of exercises answered one after the other.
 - [LaTeX drawings in the exercises](latex.md): a limit, a reaction or a
   molecule drawn by LaTeX in a prompt, in the blanks and options, and on a
   Jolly card.

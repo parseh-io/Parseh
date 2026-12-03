@@ -213,6 +213,7 @@ one before should be written with that in mind.
 | `follow-up needs at least two steps` | fewer than two `::::exercise` steps |
 | `follow-up has no answer rows; write its steps` | a `-` row between the fields: rows belong to a step |
 | `a follow-up cannot hold a follow-up` | a step whose type is `follow-up` |
+| `step 2: a follow-up cannot hold a translate-sentence` | a step that is a [sentence to translate](translate.md): it is rated, and a chain is checked step by step |
 | `step 2: …` | the second step is wrong: what follows is the message that exercise would give on its own |
 | `step 3: step is missing its closing :::: line` | a step never closed with `::::`: it ends before the chain's own `:::` |
 

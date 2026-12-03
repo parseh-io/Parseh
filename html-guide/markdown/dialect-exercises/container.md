@@ -250,7 +250,7 @@ What each message means, and what to do about it:
 |---|---|
 | `exercise is missing its closing ::: line` | no `:::` line after the exercise: it ran to the end of the document |
 | `exercise type is missing` | a bare `:::exercise` and no `type:` field |
-| `unknown exercise type: …` | the type is misspelt, or is not one of the fourteen |
+| `unknown exercise type: …` | the type is misspelt, or is not one of the fifteen |
 | `unrecognized line: …` | a line that is not a field, a row, a blank line or a comment |
 | `a LaTeX drawing goes inside the prompt, not between the fields` | a `::::latex` block on lines of its own between an exercise's fields or among its rows; write `prompt: |` and indent the prompt, the drawing included, under it (on a card, in one of its four fields: *a LaTeX drawing goes inside a field of a Jolly card…*) |
 | `answer row needs [ ] or an explicit position before the answer` | a choice or placement row with no mark of its own before its text |
@@ -262,6 +262,10 @@ What each message means, and what to do about it:
 | `yes-no answer must be no or yes`, `true-false answer must be false or true` | an answer after `=>` that is not one of the two |
 | `fill-blanks text needs at least one [[slot]]` | `text:` has no blank |
 | `fill-blanks slots and [slot] answer rows differ` | a blank with no row that names it, or a named row with no blank |
+| `answer-mode must be bank or typed` | anything else in a fill-in's `answer-mode:` |
+| `a typed fill-blanks has no bank: write every answer as - [slot] answer and remove the - [ ] rows` | a `- [ ]` distractor in a fill-in with `answer-mode: typed` ([Typed blanks](placement.md#typed-blanks)) |
+| `hint must be first-letter or none`, `hint: first-letter needs answer-mode: typed` | another hint, or a hint on blanks answered from a bank |
+| `translate-sentence needs …`, `translate-sentence rows are known translations: …` | see [Translate a sentence](translate.md#what-the-parser-says) |
 | `ordering rows need numeric positions such as [1]` | an `order-sentences` or `construct-sentence` exercise with no rows, or a row whose mark is not a number |
 | `ordering positions must be unique` | two rows with the same position |
 | `answer-direction must be rtl or ltr` | anything else in `answer-direction:` |

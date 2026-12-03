@@ -38,6 +38,7 @@ each with a line saying what it is:
 | **Choose all correct answers** | `choose-all` |
 | **Identify the incorrect part** | `incorrect-part` |
 | **Odd one out** | `odd-one-out` |
+| **Translate a sentence** | `translate-sentence` |
 | **Embedded vocabulary flashcard** | `flashcard`, `card-type: vocab` |
 | **Embedded opposites flashcard** | `flashcard`, `card-type: opposites` |
 | **Embedded Jolly flashcard** | `flashcard`, `card-type: jolly` |
@@ -60,7 +61,14 @@ The form is in sections, from the top:
     **+ Add sentence text** for the words that stay visible,
     **+ Add blank** for a gap and the block that belongs in it — and
     **Extra movable blocks (optional distractors)**, with
-    **+ Add distractor**.
+    **+ Add distractor**. **How the blanks are answered** is **Drag
+    blocks from a bank** or **Type the answer (no bank)**; typed blanks
+    take **Hint for typed blanks** and, under each blank, **Other accepted
+    answers, one a line**, and no distractors
+    ([Typed blanks](../dialect-exercises/placement.md#typed-blanks)).
+  - *Translate a sentence*: **Sentence to translate**, in the language it
+    is translated from, and **Known translations**, with **+ Add
+    translation** ([Translate a sentence](../dialect-exercises/translate.md)).
   - *Order sentences* and *Construct a sentence*: the sentences, or the
     words or chunks, **in the correct order**, one per row, with
     **+ Add sentence** or **+ Add word or chunk**. A sentence to construct
