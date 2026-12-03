@@ -94,8 +94,14 @@
 .wd-study #btn-origin{min-width:40px}
 
 /* A FINGER: every control a finger's height, and the sheet comes up from the foot of the screen */
-html[data-mode=mobile] .wd-btn,html[data-mode=mobile] .wd-chip,html[data-mode=mobile] .wd-in{min-height:44px}
-@media (pointer:coarse){.wd-btn,.wd-chip,.wd-in{min-height:44px}}
+html[data-mode=mobile] .wd-btn,html[data-mode=mobile] .wd-chip,html[data-mode=mobile] .wd-in{min-height:48px}
+@media (pointer:coarse){.wd-btn,.wd-chip,.wd-in{min-height:48px}}
+/* the home's languages are links in a list: on a device each is a row a finger can take (the app's rule 3.1) */
+html[data-mode=mobile] .wd-lang{display:inline-flex;align-items:center;min-height:48px}
+html[data-mode=mobile] .wd-set{min-height:48px}
+html[data-mode=mobile] select.wd-in{min-width:48px}
+html[data-mode=mobile] .wd-settings summary{padding:12px 0;min-height:48px;box-sizing:border-box}
+html[data-mode=mobile] .wd-main h1.idx a.wd-up{display:inline-flex;align-items:center;min-height:48px;min-width:48px}
 html[data-mode=mobile] .wd-sheet-back{align-items:flex-end;padding:0}
 html[data-mode=mobile] .wd-sheet{max-width:none;border-radius:14px 14px 0 0;max-height:92%}
 html[data-mode=mobile] .wd-r{flex-wrap:wrap}

@@ -225,6 +225,7 @@ let STATES = [
   {name: 'the videos', path: '/m/videos/'},
   {name: 'the decks', path: '/exercises/'},
   {name: 'the documents', path: '/studio/'},
+  {name: 'the words', path: '/words/'},
   {name: 'Settings', path: '/m/settings/'},
   {name: 'add a book', path: '/m/books/add/'},
   {name: 'add a video', path: '/m/videos/add/'},
@@ -432,7 +433,7 @@ async function barPages(p) {
     return a ? new URL(a.href).pathname : null; });
   BAR_PAGES = [
     ['the hub', '/'], ['the books', '/m/books/'], ['the videos', '/m/videos/'], ['a channel', channel],
-    ['the decks', '/exercises/'], ['the documents', '/studio/'], ['Review later', '/later/'], ['the licences', '/licences/'],
+    ['the decks', '/exercises/'], ['the documents', '/studio/'], ['the words', '/words/'], ['Review later', '/later/'], ['the licences', '/licences/'],
     ['Settings', '/m/settings/'],
     ...['devices', 'jobs', 'holds', 'backups', 'reading', 'languages', 'prompts', 'about'].map(x => ['Settings · ' + x, `/m/settings/${x}/`]),
     ...['fa', 'en', 'ja', 'ar'].map(l => ['a reader (' + l + ')', S.readers[l]]),

@@ -349,6 +349,28 @@ console.log('g) a phone');
   eq(await sideways(st), 0, 'the study page at 390px: nothing sideways');
   assert(await st.locator('#btn-origin').isVisible(), 'the ⓘ is on the answer bar');
   await shot(st, 'g1-phone-study');
+  // the app's rule 3.1: every control a finger can take, 48 px tall, on each of the door's pages
+  //  (as tests/app_rules.mjs measures it: a box in each direction, a checkbox by its label, a link in running text exempt)
+  const small = pg => pg.evaluate(() => {
+    const out = [];
+    for (const e of document.querySelectorAll('a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button]')) {
+      if (!e.getClientRects().length || getComputedStyle(e).visibility === 'hidden') continue;
+      // a card's head buttons are the renderer's: 48 px in the app mode (lib/appbar.css), as on a deck
+      if (e.matches('.ex-translit-switch,.ex-card-zoom,.ex-edit,.ex-to-deck,.ex-drag-switch')) continue;
+      if (e.tagName === 'A' && e.parentElement.closest('p,li,dd,td,.sheet') &&
+          e.parentElement.textContent.trim().length > e.textContent.trim().length + 20) continue;
+      const lab = e.closest('label');
+      const r = (lab && (e.type === 'checkbox' || e.type === 'radio') ? lab : e).getBoundingClientRect();
+      if (r.width < 47.5 || r.height < 47.5)
+        out.push(e.tagName.toLowerCase() + '.' + e.className + ' «' + (e.textContent || e.value || '').trim().slice(0, 20) + '» ' +
+                 Math.round(r.width) + 'x' + Math.round(r.height));
+    }
+    return out;
+  });
+  const home = await open(ctx, '/words/?all', 'phone home');
+  await home.waitForSelector('.wd-lang');
+  for (const [name, pg] of [['the home', home], ['the pair\'s page', page], ['the study page', st]])
+    eq(await small(pg), [], name + ' at 390px: every control 48 px tall');
   await ctx.close();
 }
 
