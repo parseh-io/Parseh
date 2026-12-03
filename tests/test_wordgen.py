@@ -1,0 +1,330 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""lib/wordgen.py: the Words door's exercises and the typed-answer judge.
+
+Every form is produced from a pack made by hand (tests/words_fixture.py) and
+parsed by the studio's own parser, as a deck item is (decks._examine) and as a
+page is (mdparser.parse with the footnotes)."""
+import os
+import re
+import shutil
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import words_fixture as F                                      # noqa: E402
+import decks                                                   # noqa: E402
+import mdparser                                                # noqa: E402
+import wordgen                                                 # noqa: E402
+
+# The renderer's typed blank and the translate-sentence form are lane B's
+# (a0.8.0) and are merged after this lane: until then the parser does not know
+# them, and the two checks that need them say so instead of failing.
+LANE_B = "translate-sentence" in getattr(mdparser, "EXERCISE_TYPES", {})
+LANE_B_WHY = "the typed blank and translate-sentence are lane B's renderer work, not merged in this tree yet"
+
+LEARNING = {"state": {"state": "learning", "step": 0, "due": None}, "history": []}
+MATURE = {"state": {"state": "review", "interval": 40, "ease": 2.5, "due": None, "reps": 6}, "history": []}
+
+
+def errors_of(ex, code):
+    """The parser's complaints about one generated exercise: alone (as a deck
+    item) and with its footnotes (as a page draws it)."""
+    _md, block, errs, problem = decks._examine(ex["markdown"], code)
+    out = list(errs) + ([problem] if problem and problem not in errs else [])
+    _fm, blocks = mdparser.parse(decks._front(code) + ex["markdown"] + "\n\n" + ex["footnotes"] + "\n")
+    for b in blocks:
+        out += b.get("errors") or []
+    if [b["type"] for b in blocks] != ["exercise"]:
+        out.append("not one block: %r" % [b["type"] for b in blocks])
+    if not re.search(r"\[\^o\]", ex["markdown"]):
+        out.append("no origin footnote")
+    return out
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="wordgen-", dir=os.environ.get("TMPDIR"))
+        self.pack = F.italian(os.path.join(self.tmp, "it.db"))
+        self.cfg = {"lang": "it", "gloss": "en"}
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.addCleanup(self.pack.close)
+
+    def make(self, unit, sched=None, seed="s", cfg=None, **kw):
+        return wordgen.make(self.pack, unit, sched, dict(self.cfg, **(cfg or {})), kw.pop("known", set()),
+                            seed, **kw)
+
+    def find(self, form, unit, sched=None, cfg=None, **kw):
+        """The first seed that gives `form` (forms drawn at random among the allowed)."""
+        seen = set()
+        for i in range(200):
+            ex = self.make(unit, sched, "seed%d" % i, cfg, **kw)
+            seen.add(ex["form"])
+            if ex["form"] == form:
+                return ex
+        self.fail("form %d never drawn for %s (drawn: %s)" % (form, unit, sorted(seen)))
+
+
+class Forms(Base):
+    def check(self, ex, lane_b=False):
+        errs = errors_of(ex, "it")
+        if errs and lane_b and not LANE_B:
+            self.skipTest(LANE_B_WHY + ": " + "; ".join(errs))
+        self.assertEqual(errs, [], ex["markdown"])
+
+    def test_1_bank_cloze_new_word(self):
+        ex = self.make("cane")
+        self.assertEqual((ex["form"], ex["graded"], ex["direction"]), (1, "auto", "production"))
+        self.assertRegex(ex["markdown"], r"(?m)^text: \[\S.* \[\[w\]\] .*\S\]\{tl\}$")
+        self.assertRegex(ex["markdown"], r"(?m)^- \[w\] \[can[ei]\]\{tl\}$")
+        self.assertEqual(len(re.findall(r"^- \[ \] ", ex["markdown"], re.M)), 3)
+        self.check(ex)
+
+    def test_2_typed_cloze_learning_has_the_hints(self):
+        ex = self.make("cane", LEARNING)
+        self.assertEqual(ex["form"], 2)
+        self.assertIn("answer-mode: typed", ex["markdown"])
+        self.assertIn("hint: first-letter", ex["markdown"])
+        self.assertRegex(ex["markdown"], r"\*\*dogs?\*\*")    # the matched gloss word
+        self.assertIn("image: images/arasaac-2317.png", ex["markdown"])
+        self.assertEqual(ex["hint"]["first"], "c")
+        self.assertIn({"cane": "cani", "cani": "cane"}[ex["answer"]], ex["near"])   # another form: try again
+        self.assertIn("cagnolino", ex["near"])             # a synonym: try again
+        self.check(ex)
+
+    def test_2_typed_cloze_mature_has_no_hint(self):
+        ex = self.find(2, "cane", MATURE, {"full_sentence": False})
+        for hint in ("hint:", "**", "image:"):
+            self.assertNotIn(hint, ex["markdown"])
+        self.check(ex)
+
+    def test_3_build_the_sentence_only_when_on(self):
+        for i in range(60):
+            self.assertNotEqual(self.make("cane", MATURE, "s%d" % i)["form"], 3)
+        ex = self.find(3, "cane", MATURE, {"build_sentence": True})
+        rows = re.findall(r"^- \[(\d+)\] \[([^\]]*)\]\{tl\}$", ex["markdown"], re.M)
+        self.assertEqual(" ".join(t for _n, t in rows), ex["answer"])
+        self.check(ex)
+
+    def test_4_full_sentence(self):
+        ex = self.find(4, "cane", MATURE)
+        self.assertEqual(ex["graded"], "self")
+        self.assertIn(":::exercise translate-sentence", ex["markdown"])
+        self.assertRegex(ex["markdown"], r"(?m)^text: .+$")
+        self.assertRegex(ex["markdown"], r"(?m)^- \[x\] \[.+\]\{tl\}$")
+        self.check(ex, lane_b=True)
+
+    def test_5_meaning_choice(self):
+        ex = self.make("cane", LEARNING, direction="comprehension")
+        self.assertEqual(ex["form"], 5)
+        self.assertRegex(ex["markdown"], r"\*\*can[ei]\*\*")
+        self.assertEqual(re.findall(r"^- \[x\] (.*)$", ex["markdown"], re.M), ["dog"])
+        self.assertEqual(ex["judge_lang"], "en")
+        self.check(ex)
+
+    def test_6_gloss_card_typed_flip_and_reversed(self):
+        ex = self.make("cavallo")
+        self.assertEqual(ex["form"], 6)
+        self.assertIn("answer-mode: typed", ex["markdown"])
+        self.assertIn("text: [[[w]]]{tl}", ex["markdown"])
+        self.check(ex, lane_b=True)
+        flip = self.make("cavallo", cfg={"cards": "flip"})
+        self.assertEqual((flip["form"], flip["graded"]), (6, "self"))
+        self.assertIn("card-type: vocab", flip["markdown"])
+        self.assertIn("direction: reverse", flip["markdown"])
+        self.check(flip)
+        rev = self.make("cavallo", direction="comprehension")
+        self.assertEqual((rev["form"], rev["judge_lang"]), (6, "en"))
+        self.assertIn("- [w] horse", rev["markdown"])
+        self.check(rev, lane_b=True)
+
+    def test_6_reversed_with_several_meanings_lists_each(self):
+        # banca, new: its sorted sentences may introduce it, so leave them all out
+        ex = self.make({"key": "banca", "exclude": ["bank", "bench"]}, None, direction="comprehension")
+        self.assertEqual(ex["form"], 6, "unsorted sentences never introduce a word")
+        self.assertEqual(re.findall(r"^- \[w\] (.*)$", ex["markdown"], re.M), ["bank", "bench"])
+        self.check(ex, lane_b=True)
+
+    def test_7_picture_card(self):
+        ex = self.find(7, "mela")
+        self.assertIn("image: images/arasaac-2500.png", ex["markdown"])
+        self.assertIn("[^p]", ex["markdown"])
+        self.assertIn("ARASAAC", ex["footnotes"])
+        self.assertEqual(ex["origin"]["source"], "pictogram")
+        self.check(ex)
+        flip = self.find(7, "mela", cfg={"cards": "flip"})
+        self.assertIn("card-type: jolly", flip["markdown"])
+        self.assertIn("front-primary: ![pictogram](images/arasaac-2500.png)", flip["markdown"])
+        self.check(flip)
+
+    def test_8_picture_choice_both_ways(self):
+        shapes = set()
+        for i in range(80):
+            ex = self.make("mela", None, "p%d" % i, direction="comprehension")
+            if ex["form"] != 8:
+                continue
+            shapes.add("pictures" if "Which picture" in ex["markdown"] else "words")
+            pics = [int(x) for x in re.findall(r"arasaac-(\d+)\.png", ex["markdown"])]
+            self.assertNotIn(9999, pics)                   # flagged violence
+            self.assertNotIn(2321, pics)                   # flagged sex
+            self.check(ex)
+        self.assertEqual(shapes, {"pictures", "words"})
+
+
+class Rules(Base):
+    def test_distractors_never_a_synonym_nor_a_form_of_the_answer(self):
+        for i in range(60):
+            ex = self.make("cane", None, "d%d" % i)
+            bank = re.findall(r"^- \[ \] \[([^\]]*)\]\{tl\}$", ex["markdown"], re.M)
+            self.assertEqual(len(bank), 3)
+            for w in bank:
+                self.assertNotIn(w, ("cagnolino", "cane", "cani"))
+        for i in range(60):
+            ex = self.make("cane", MATURE, "m%d" % i, direction="comprehension")
+            wrong = re.findall(r"^- \[ \] (.*)$", ex["markdown"], re.M)
+            self.assertNotIn("puppy", wrong)
+            self.assertNotIn("dog", wrong)
+
+    def test_distractors_same_topic_and_part_of_speech_first(self):
+        ex = self.make("correre", LEARNING, cfg={"typed": False})
+        bank = set(re.findall(r"^- \[ \] \[([^\]]*)\]\{tl\}$", ex["markdown"], re.M))
+        # the motion verbs, written in the answer's inflection where they have one
+        self.assertEqual(bank, {"cammino", "salto", "nuoto"})
+
+    def test_pivot_never_full_sentence_nor_built(self):
+        tat = [r[0] for r in self.pack.execute("SELECT ref FROM sent WHERE key='cane' AND source=1")]
+        for i in range(60):
+            ex = self.make("cane", MATURE, "v%d" % i, cfg={"build_sentence": True}, avoid=set(tat))
+            self.assertEqual(ex["sentence"], "pivot:1-2-3")
+            self.assertIn(ex["form"], (2,))
+            self.assertIn("through fra", ex["footnotes"])
+
+    def test_blocked_and_lowest_source(self):
+        refs = [r[0] for r in self.pack.execute("SELECT ref FROM sent WHERE key='cane'")]
+        for i in range(30):
+            ex = self.make("cane", LEARNING, "b%d" % i, avoid={refs[0], refs[1]})
+            self.assertNotIn(ex["sentence"], refs[:2])
+            ex = self.make("cane", LEARNING, "c%d" % i, cfg={"lowest_source": 3})
+            self.assertFalse(ex["sentence"].startswith("pivot:"))
+
+    def test_a_review_draws_another_sentence(self):
+        first = self.make("cane", LEARNING, "r")
+        hist = dict(LEARNING, history=[{"ref": first["sentence"], "at": "2026-12-01T10:00:00+01:00"}])
+        again = self.make("cane", hist, "r")
+        self.assertNotEqual(again["sentence"], first["sentence"])
+
+    def test_known_words_preferred(self):
+        known = {"ho", "visto", "un", "nero", "ieri", "sera"}
+        ex = self.make("cane", LEARNING, "k", known=known)
+        self.assertEqual(ex["sentence"], "tatoeba:1002-5002")
+
+    def test_typed_off_keeps_forms_1_and_5_and_flips_cards(self):
+        off = {"typed": False}
+        self.assertEqual(self.make("cane", LEARNING, cfg=off)["form"], 1)
+        for i in range(30):
+            self.assertIn(self.make("cane", MATURE, "t%d" % i, cfg=off)["form"], (1,))
+        card = self.make("cavallo", cfg=off)
+        self.assertEqual((card["form"], card["graded"]), (6, "self"))
+
+    def test_pictures_setting_and_sensitive_flags(self):
+        self.assertNotIn("image:", self.make("cane", cfg={"pictures": False})["markdown"])
+        # cavallo's only single-name pictogram is flagged: never shown
+        for i in range(30):
+            self.assertNotIn("9999", self.make("cavallo", None, "x%d" % i)["markdown"])
+        import getarasaac
+        bits = (1 << getarasaac.FLAGS.index("violence")) | (1 << getarasaac.FLAGS.index("sex"))
+        self.assertEqual(wordgen.SENSITIVE, bits)
+
+    def test_reading_and_transliteration_as_the_cards_have_them(self):
+        old = wordgen.reading_of
+        wordgen.reading_of = lambda code, head: {"reading": "kana-of-" + head, "translit": "rom-" + head}
+        self.addCleanup(setattr, wordgen, "reading_of", old)
+        card = self.make("cavallo", cfg={"cards": "flip"})
+        self.assertIn("reading: kana-of-cavallo", card["markdown"])
+        self.assertIn("transliteration: rom-cavallo", card["markdown"])
+        self.assertEqual(errors_of(card, "it"), [])
+        self.assertNotIn("rom-", self.make("cavallo", cfg={"cards": "flip", "reading": "off"})["markdown"])
+        choice = self.make("cane", LEARNING, direction="comprehension")
+        self.assertNotIn("explanation-correct", choice["markdown"])
+        choice = self.make("cane", LEARNING, direction="comprehension", cfg={"reading": "always"})
+        self.assertIn("explanation-correct: cane: kana-of-cane · rom-cane", choice["markdown"])
+
+    def test_origin_names_tatoeba_numbers_and_licence(self):
+        ex = self.make("cane", LEARNING, "o", avoid={"pivot:1-2-3"})
+        self.assertRegex(ex["footnotes"], r"Tatoeba #\d+ by ann, #\d+ by bob; CC BY 2\.0 FR\.")
+        self.assertEqual(ex["origin"]["source"], "tatoeba")
+        self.assertEqual(ex["origin"]["licence"], "CC BY 2.0 FR")
+
+    def test_added_word_uses_the_learners_meaning_and_sentence(self):
+        added = {"head": "zanzara", "added": {"at": "2026-12-03T09:00:00+01:00", "meaning": "mosquito",
+                                             "sentence": "Una zanzara mi ha punto stanotte."},
+                 "state": {"state": "new"}, "history": []}
+        ex = self.make("zanzara", added)
+        self.assertEqual(ex["form"], 1)
+        self.assertIn("[Una [[w]] mi ha punto stanotte.]{tl}", ex["markdown"])
+        self.assertTrue(ex["sentence"].startswith("own:"))
+        self.assertIn("Added by you on 2026-12-03", ex["origin"]["says"])
+        self.assertEqual(errors_of(ex, "it"), [])
+        bare = dict(added, added=dict(added["added"], sentence=""))
+        card = self.make("zanzara", bare)
+        self.assertEqual(card["form"], 6)
+        self.assertIn("mosquito", card["markdown"])
+        self.assertIsNone(self.make("zanzara", None))
+
+
+class OtherLanguages(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="wordgen-", dir=os.environ.get("TMPDIR"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+
+    def test_persian_rtl_and_the_joiner(self):
+        c = F.persian(os.path.join(self.tmp, "fa.db"))
+        self.addCleanup(c.close)
+        ex = wordgen.make(c, "میکنم", None, {"lang": "fa", "gloss": "en"}, set(), "s")
+        self.assertEqual(ex["form"], 1)
+        self.assertIn("[من این کار را [[w]] امروز.]{tl}", ex["markdown"])
+        self.assertEqual(errors_of(ex, "fa"), [])
+        self.assertEqual(wordgen.judge("fa", ex["accept"], [], "میکنم"), "right")
+        self.assertEqual(wordgen.judge("fa", ex["accept"], [], "می‌کنم"), "right")
+        self.assertEqual(wordgen._gl("سگ", wordgen.languages.get_or_default("fa")), "[سگ]{rtl}")
+
+    def test_japanese_unspaced(self):
+        c = F.japanese(os.path.join(self.tmp, "ja.db"))
+        self.addCleanup(c.close)
+        ex = wordgen.make(c, "犬", None, {"lang": "ja", "gloss": "en"}, set(), "s")
+        self.assertIn("text: [[[w]]は庭で寝ています。]{tl}", ex["markdown"])
+        self.assertEqual(errors_of(ex, "ja"), [])
+        self.assertEqual(wordgen.judge("ja", ["犬は庭で寝ています"], [], "犬は 庭で 寝ています。"), "right")
+        for i in range(40):     # never build a sentence of an unspaced language
+            m = wordgen.make(c, "犬", MATURE, {"lang": "ja", "gloss": "en", "build_sentence": True,
+                                                "typed": False}, set(), "j%d" % i)
+            self.assertNotEqual(m["form"], 3)
+
+    def test_turkish_dotted_capitals(self):
+        c = F.turkish(os.path.join(self.tmp, "tr.db"))
+        self.addCleanup(c.close)
+        ex = wordgen.make(c, "ılık", None, {"lang": "tr", "gloss": "en"}, set(), "s")
+        self.assertEqual(ex["answer"], "Ilık")
+        self.assertEqual(ex["accept"], ["ılık"])
+        self.assertEqual(errors_of(ex, "tr"), [])
+        self.assertEqual(wordgen.judge("tr", ex["accept"], [], "ILIK"), "right")
+        self.assertEqual(wordgen.judge("tr", ex["accept"], [], "ilik"), "wrong")   # two letters off
+        self.assertEqual(wordgen.judge("tr", ex["accept"], [], "ılik"), "typo")
+        self.assertEqual(wordgen.judge("tr", ["istanbul"], [], "İSTANBUL"), "right")
+
+
+class Judge(unittest.TestCase):
+    def test_outcomes(self):
+        self.assertEqual(wordgen.judge("it", ["cane"], ["cani"], "Cane"), "right")
+        self.assertEqual(wordgen.judge("it", ["cane"], ["cani"], "  cane. "), "right")
+        self.assertEqual(wordgen.judge("it", ["cane"], ["cani"], "cani"), "near")
+        self.assertEqual(wordgen.judge("it", ["cane"], ["cani"], "cnae"), "typo")      # a swap
+        self.assertEqual(wordgen.judge("it", ["cane"], ["cani"], "canne"), "typo")     # an insert
+        self.assertEqual(wordgen.judge("it", ["cane"], ["cani"], "gatto"), "wrong")
+        self.assertEqual(wordgen.judge("it", ["cane"], [], ""), "wrong")
+        self.assertEqual(wordgen.judge("it", ["re"], [], "ra"), "wrong")    # too short for a typo
+        self.assertEqual(wordgen.judge("it", ["il cane dorme"], [], "Il cane dorme!"), "right")
+
+
+if __name__ == "__main__":
+    unittest.main()

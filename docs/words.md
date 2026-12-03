@@ -197,6 +197,37 @@ the state with the newest answer.
 `wordgen.judge(code, accept, near, typed) -> "right"|"typo"|"near"|"wrong"`: folded as the dictionary folds
 (`lookup._fold(lookup._bare(…))`), typo = one edit away and counted as wrong.
 
+As built (lane D):
+
+- `cfg` is `wordstore.settings(code, gloss)`: the settings plus `lang` and `gloss`. `unit` is a key or
+  `{"key", "exclude": [translations split off into units of their own]}` (the whole word then leaves their
+  sentences). `avoid` is the blocked list: never used. Recent sentences are avoided softly, from
+  `sched["history"][*]["ref"]`. `known` (word keys) prefers sentences whose other words are known.
+- The result also has `"footnotes"` (the definition lines `[^o]: …` and, with a pictogram, `[^p]: …` in
+  ARASAAC's words — what a deck item keeps beside its markdown, so **Keep this one** is
+  `decks.add_item(markdown, footnotes, origin)`), `"unit"`, `"judge_lang"` (the language `accept` and `near`
+  are in: the gloss language for a meaning typed or chosen) and `"word"` (`key`, `head`, `level`, `rank`).
+  `None` when the word is in neither the pack nor the learner's own words.
+- Pictures are named `images/arasaac-<id>.png`, the name the studio gives a pictogram it copies
+  (`lib/pictograms.js` NAMED), so the block parses as any exercise and a deck copies the file. **The door's
+  page serves that name from `/studio/arasaac/<id>.png`.**
+- Syntax per form: 1 `fill-blanks`, `text: [… [[w]] …]{tl}`, `- [w] [form]{tl}` and three `- [ ]` rows (a
+  distractor in the answer's inflection where its form table has one); 2 the same with `answer-mode: typed`
+  (`hint: first-letter` while learning), one `- [w]` row per accepted answer; 3 `construct-sentence`, one
+  `- [n] [token]{tl}` per word, spaced languages, at most 8 words; 4 `translate-sentence`, `text:` the gloss
+  sentence, a `- [x] [translation]{tl}` row for every stored human translation of it; 5 `single-choice`, the
+  word in bold in a `{tl}` sentence; 6 typed: `fill-blanks` typed, `text: [[[w]]]{tl}` (production) or
+  `text: [[w]]` with the meanings as rows (comprehension); flip: `flashcard` vocab (`direction: reverse` for
+  production) with `reading`/`transliteration` from the dictionary; 7 typed: form 6's block with `image:`;
+  flip: a Jolly card, the pictogram on the front; 8 `single-choice`, four pictures as `![…](images/…)` rows,
+  or one `image:` and four words.
+- `sent.origin` (written by the builder) is read for `tatoeba` (`[{"no", "by", "lang"}]`), `via`, `mid`,
+  `book`, `place` and `entry`; wordgen adds `source`, `says` and `licence` from the sentence's rank. A
+  sentence the learner typed has the ref `own:<sha1 12 hex>`.
+- "Mature" is Anki's: a review interval of 21 days or more. `reading`: `cards` (on the cards), `always`
+  (also after a meaning choice), `off`.
+- `judge`'s `near` holds the synonyms (`syn`) and the word's other forms: right, but another word is wanted.
+
 ## The store (`lib/wordstore.py`)
 
 ```
@@ -218,6 +249,36 @@ again), right at first sight on a new word → easy, self-rated forms → the le
 is recorded with the answer.
 
 `wordstore` writes every answer at once (a device's engine may be stopped any moment).
+
+As built (lane D). The module docstring lists the API; what a later lane needs to know:
+
+- Roots: `wordstore.WORDS_DIR` (`<root>/words`) and `wordpack.CORPUS_DIR`; tests point both at a temp tree.
+  The clock is read only by `wordstore._wall()`, when a caller passes no `now`.
+- `next(code, gloss, filter, now, skip)` → `{"state": "ok", "unit", "kind": review|learning|added|new|ahead,
+  "exercise": make()'s dict, "post": {"unit", "form", "ref", "trans", "reps", "first_sight"}, "counts":
+  {"review", "learning", "new", "added"}, "next_due", "preview": {rating: label}}`, or `{"state": "done",
+  "counts", "next_due"}`, or `{"state": "no pack", "pack": "missing"|"out of date", "pair"}`. `filter`:
+  `{}`, `{"level": n}`, `{"levels": [..]}`, `{"topic": name}`, `{"added": true}`, plus `"below": true` to
+  include words under the placement marker. A pair with no schedule and no `direction` set starts in
+  comprehension.
+- `answer(code, gloss, unit, outcome, now, reps)`: `outcome` = `{"form", "result":
+  right|hint|wrong|typo|near|self, "rating" (self), "override", "typed", "ref", "trans", "first_sight"}`;
+  `{"state": "again"}` for `near` (nothing written), else `{"state": "ok", "rating", "schedule", "split"}`.
+  `Conflict` (`.reason` "reviewed" or "moved") for a stale `reps` or a merged part.
+- History rows carry `added: true` on the first answer of a word added by hand: such an answer is not
+  counted against `new_per_day` (the door counts its own day, not `srs.today_counts`).
+- Schedule files may also hold `retired` (`"split"`: the parts took every translation; `"merged"`: a part
+  merged back) with `retired_at`, `split_at`, and `brought` (bring_forward). A retired file is never
+  scheduled; sync carries it like any other.
+- Counts: `hub_counts` (`due` = learning + reviews due today within the limit, `added`, `new_room`,
+  `next_due`), `hub_stats(now)` over every pair, `levels` (`words`, `with_sentences`, `new`, `learning`,
+  `known` = mature, `placed`, `ready`), `topics` (offered at `TOPIC_MIN = 20` words with sentences, with
+  `hidden` = how many were too small; "Added by me" first, key `added`).
+- Placement: `placement_items` gives 12 meaning choices at log-spaced ranks; `placement_done(answers=[{"rank",
+  "right"}])` sets the marker at the last right answer before two misses in three; `[]` clears it.
+- Measured (`tests/words_bench.py`, 20,000 words, 80,000 sentences, 2,000 schedule files, this computer):
+  hub due count 41 ms cold, 17 ms warm; `next()` of a review 44 / 25 ms; of a new word 307 ms the first time
+  (the curriculum's sentence index is built once per pack), 14 ms after; `answer()` 49 ms with its fsync.
 
 ## Sync
 

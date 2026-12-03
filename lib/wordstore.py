@@ -1,0 +1,1291 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The Words door's personal state, and what to study next.
+
+    words/<code>-<gloss>/
+        pair.json              {"settings": {sparse}, "placement": {"rank": N, "at": iso}}
+        blocked.json           {"refs": {ref: {"at": iso, "src": "..."}}}
+        schedule/<file>.json   one word or one sense of it (docs/words.md "The store")
+
+THE DOOR STORES ONE SCHEDULE PER WORD AND NOTHING ELSE.  Exercises are drawn
+fresh from the practice pack every time (lib/wordgen.py); what a learner has
+done is these files, keyed by words and never by ids, so a rebuilt pack -- or
+another device's pack, built over another corpus at another date -- finds them
+all again.  Every answer is written at once (a temp file, then os.replace): an
+engine Android stops a moment later loses nothing.  A file is written only once
+a word has been answered, or added by hand; no file means "not studied yet".
+
+THE API (every time is `now`, a timezone-aware datetime; nothing here reads the
+clock except _clock() when a caller passes None, as decks.py does):
+
+    next(code, gloss, filter, now, skip=())       what to study now, with its exercise
+    answer(code, gloss, unit, outcome, now, reps)  one answer: rating, schedule, history, splits
+    hub_counts(code, gloss, now), hub_stats(now)   the due count of a pair, of the door
+    levels(code, gloss, now), topics(code, gloss, now)   the rows of the door's page
+    add_word(code, gloss, text), add_confirm(...), bring_forward(...)   adding by hand
+    block(code, gloss, ref, src, now), blocked(code, gloss)              Bad sentence
+    placement_items(code, gloss, seed), placement_done(code, gloss, answers, now)
+    word_page(code, gloss, key)                    a word's page
+    settings(code, gloss), set_settings(code, gloss, changes)
+
+`filter` (next, and the counts of a level or topic) is a dict:
+    {}                       every level, the commonest first
+    {"level": 2}             one level;  {"levels": [2, 3]} several
+    {"topic": "noun.food"}   one topic (a pack topic name), with levels too if given
+    {"added": true}          the words added by hand only
+    {"below": true}          also the words below the placement marker
+A missing pack is never an exception: the answer is {"state": "no pack", ...}.
+
+THE ORDER OF A SESSION (specification, "Scheduling, sessions and settings"):
+today's reviews and due learning steps first (srs.queue over the pair's files,
+with the door's own limits), then the words added by hand (outside the day's
+new-word limit), then new words from the filter, up to new_per_day, ordered by
+the curriculum rule -- the word that makes the most pack sentences fully
+readable given the words the learner knows -- then, with nothing else left,
+learning steps ahead of time.
+"""
+import bisect
+import json
+import os
+import secrets
+import sqlite3
+import sys
+import threading
+from datetime import datetime
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(ROOT, "markdown", "app"))
+import languages                                              # noqa: E402
+import wordgen                                                # noqa: E402
+import wordpack                                               # noqa: E402
+import srs                                                    # noqa: E402
+
+try:
+    import synctouch                                          # noqa: E402
+except ImportError:                                           # pragma: no cover
+    synctouch = None
+
+WORDS_DIR = os.path.join(ROOT, "words")
+
+DEFAULTS = {"direction": "production", "new_per_day": 20, "reviews_per_day": 200,
+            "build_sentence": False, "full_sentence": True, "typed": True, "pictures": True,
+            "lowest_source": 5, "reading": "cards", "cards": "typed"}
+_CHOICES = {"direction": ("production", "comprehension"), "reading": ("cards", "always", "off"),
+            "cards": ("typed", "flip")}
+_BOOLS = ("build_sentence", "full_sentence", "typed", "pictures")
+
+RESULTS = ("right", "hint", "wrong", "typo", "near", "self")
+TOPIC_MIN = 20                 # words with sentences for a topic to be offered
+CURRICULUM_WINDOW = 40         # new words weighed against each other by the curriculum rule
+CURRICULUM_SCAN = 2000         # sentences of one word looked at when weighing it
+PLACEMENT_ITEMS = 12
+EVIDENCE = 3                   # failed answers on one translation that split it off
+
+
+class WordsError(ValueError):
+    """A request the store cannot do; the message says why, in plain words."""
+
+
+class Conflict(WordsError):
+    """The answer is to a state the word has already left (another tab, a resent request)."""
+
+    def __init__(self, message, reason):
+        super().__init__(message)
+        self.reason = reason
+
+
+# ---------------------------------------------------------------- files
+
+def _wall():
+    """The one read of the clock, for a caller that passes no `now` (tests replace it)."""
+    return datetime.now().astimezone()
+
+
+def _clock(now=None):
+    if now is None:
+        return _wall()
+    if not isinstance(now, datetime) or now.utcoffset() is None:
+        raise ValueError("now must be a timezone-aware datetime")
+    return now
+
+
+def _stamp(now):
+    return now.isoformat(timespec="microseconds")
+
+
+def pair_name(code, gloss):
+    """`it-en`, `ar.egy-en`: the folder of a pair, named as its pack is."""
+    return "%s-%s" % (languages.get_or_default(code).key, languages.get_or_default(gloss).code)
+
+
+def pair_dir(code, gloss):
+    return os.path.join(WORDS_DIR, pair_name(code, gloss))
+
+
+def file_of(key):
+    """The schedule file's name of a unit key: the key in UTF-8, percent-encoded
+    with nothing left as it is but ASCII letters and digits, and `.json`.  So
+    `cane|dog` is `cane%7Cdog.json` and every script is a safe file name on
+    every file system (no case folding can merge two keys: capitals never occur
+    in a folded key, and a percent sign is itself encoded)."""
+    out = []
+    for b in key.encode("utf-8"):
+        c = chr(b)
+        out.append(c if (c.isascii() and c.isalnum()) else "%%%02X" % b)
+    return "".join(out) + ".json"
+
+
+def key_of(name):
+    """The unit key of a schedule file's name (file_of's inverse), or None."""
+    if not name.endswith(".json") or name.startswith("."):
+        return None
+    raw = name[:-5]
+    try:
+        out, i = bytearray(), 0
+        while i < len(raw):
+            if raw[i] == "%":
+                out.append(int(raw[i + 1:i + 3], 16))
+                i += 3
+            else:
+                out.append(ord(raw[i]))
+                i += 1
+        return out.decode("utf-8")
+    except (ValueError, IndexError, UnicodeDecodeError):
+        return None
+
+
+def _write_json(path, obj):
+    """Atomic: a sibling temp file, flushed to the disk, then os.replace."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = os.path.join(os.path.dirname(path), ".%s.%s.tmp" % (os.path.basename(path), secrets.token_hex(4)))
+    try:
+        with open(tmp, "w", encoding="utf-8") as fh:
+            fh.write(json.dumps(obj, ensure_ascii=False, indent=1) + "\n")
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+    if synctouch is not None:
+        synctouch.touch(path)
+
+
+def _read_json(path):
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError, RecursionError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+_LOCKS = {}
+_LOCKS_GUARD = threading.Lock()
+
+
+def _lock(d):
+    with _LOCKS_GUARD:
+        return _LOCKS.setdefault(d, threading.RLock())
+
+
+# THE SCHEDULES OF A PAIR, READ ONCE.  A phone's hub asks for the due count often
+# and a pair may hold thousands of files: they are kept in memory and a file is
+# read again only when its size or time on disk changed -- so a file synced in
+# from another device is seen at the next call, and an unchanged pair costs one
+# directory listing.
+_SCHED = {}
+
+
+def _schedules(d):
+    """{key: schedule} of a pair folder (cached; callers must not change them)."""
+    sdir = os.path.join(d, "schedule")
+    cache = _SCHED.setdefault(sdir, {})
+    seen = set()
+    try:
+        entries = list(os.scandir(sdir))
+    except OSError:
+        entries = []
+    for e in entries:
+        key = key_of(e.name)
+        if key is None:
+            continue
+        try:
+            st = e.stat()
+        except OSError:
+            continue
+        seen.add(e.name)
+        mark = (st.st_mtime_ns, st.st_size)
+        got = cache.get(e.name)
+        if got is None or got[0] != mark:
+            data = _read_json(e.path)
+            if data is None:
+                cache.pop(e.name, None)
+                continue
+            data["key"] = key           # the name decides, whatever the file says
+            if not isinstance(data.get("state"), dict):
+                data["state"] = srs.new_state()
+            if not isinstance(data.get("history"), list):
+                data["history"] = []
+            cache[e.name] = (mark, data)
+    for name in list(cache):
+        if name not in seen:
+            del cache[name]
+    return {v[1]["key"]: v[1] for v in cache.values()}
+
+
+def _read_sched(d, key):
+    data = _read_json(os.path.join(d, "schedule", file_of(key)))
+    if data is None:
+        return None
+    data["key"] = key
+    if not isinstance(data.get("state"), dict):
+        data["state"] = srs.new_state()
+    if not isinstance(data.get("history"), list):
+        data["history"] = []
+    return data
+
+
+def _write_sched(d, sched):
+    _write_json(os.path.join(d, "schedule", file_of(sched["key"])), sched)
+
+
+def _base(key):
+    return key.partition("|")[0]
+
+
+# ---------------------------------------------------------------- settings
+
+def _pair(code, gloss):
+    data = _read_json(os.path.join(pair_dir(code, gloss), "pair.json")) or {}
+    if not isinstance(data.get("settings"), dict):
+        data["settings"] = {}
+    return data
+
+
+def _check(key, value):
+    if key in _CHOICES:
+        if value not in _CHOICES[key]:
+            raise WordsError("%s must be one of %s" % (key, ", ".join(_CHOICES[key])))
+    elif key in _BOOLS:
+        if not isinstance(value, bool):
+            raise WordsError("%s must be true or false" % key)
+    elif key == "lowest_source":
+        if not isinstance(value, int) or isinstance(value, bool) or not 1 <= value <= 5:
+            raise WordsError("lowest_source must be a whole number from 1 to 5")
+    elif key in ("new_per_day", "reviews_per_day"):
+        try:
+            srs.settings({key: value})
+        except srs.SettingsError as e:
+            raise WordsError(str(e))
+    else:
+        raise WordsError("unknown setting %s" % key)
+    return value
+
+
+def settings(code, gloss):
+    """The pair's settings: DEFAULTS overlaid with what was changed, plus
+    `lang` and `gloss` (what wordgen.make needs) and `explicit` (the keys set)."""
+    raw = _pair(code, gloss)["settings"]
+    out = dict(DEFAULTS)
+    for k, v in raw.items():
+        try:
+            out[k] = _check(k, v)
+        except WordsError:
+            pass                       # a value another version wrote: the default stands
+    out["lang"], out["gloss"] = languages.get_or_default(code).code, languages.get_or_default(gloss).code
+    out["explicit"] = sorted(k for k in raw if k in DEFAULTS)
+    return out
+
+
+def set_settings(code, gloss, changes):
+    """Change some settings; a value of None puts a setting back to its default.
+    Only what differs from DEFAULTS is stored (sparse).  WordsError on a bad one."""
+    if not isinstance(changes, dict):
+        raise WordsError("settings must be an object of named options")
+    d = pair_dir(code, gloss)
+    with _lock(d):
+        data = _pair(code, gloss)
+        cur = dict(data["settings"])
+        for k, v in changes.items():
+            if v is None:
+                cur.pop(k, None)
+            else:
+                cur[k] = _check(k, v)
+        data["settings"] = cur
+        _write_json(os.path.join(d, "pair.json"), data)
+    return settings(code, gloss)
+
+
+def _srs_cfg(cfg):
+    return srs.settings({"new_per_day": cfg["new_per_day"], "reviews_per_day": cfg["reviews_per_day"]})
+
+
+# ---------------------------------------------------------------- the pack
+
+def _open_pack(code, gloss):
+    """The pair's practice pack, read-only, or None (missing, or of another format)."""
+    path = wordpack.path_for(code, gloss)
+    if not os.path.isfile(path):
+        return None
+    try:
+        c = sqlite3.connect("file:%s?mode=ro" % path, uri=True, check_same_thread=False)
+        r = c.execute("SELECT value FROM meta WHERE key = 'format'").fetchone()
+    except sqlite3.Error:
+        return None
+    if not r or str(r[0]) != str(wordpack.PACK_FORMAT):
+        c.close()
+        return None
+    return c
+
+
+def _no_pack(code, gloss):
+    path = wordpack.path_for(code, gloss)
+    why = "out of date" if os.path.isfile(path) else "missing"
+    return {"state": "no pack", "pack": why, "pair": pair_name(code, gloss)}
+
+
+class _Pack:
+    """What the store keeps in memory of a pack, built once per pack file."""
+
+    def __init__(self, c):
+        self.words = {}               # key -> (rank, level, nsent)
+        self.by_rank = []             # (rank, key), commonest first
+        for key, rank, level, nsent in c.execute("SELECT key, rank, level, nsent FROM word"):
+            self.words[key] = (rank or 0, level or 0, nsent or 0)
+            self.by_rank.append((rank or 0, key))
+        self.by_rank.sort()
+        self.ranks = [r for r, _k in self.by_rank]
+        self.topics = None
+        self.index = None             # the curriculum's sentence index, built on first need
+        self.lock = threading.Lock()
+
+    def topic_map(self, c):
+        if self.topics is None:
+            t = {}
+            for key, topic in c.execute("SELECT key, topic FROM topic"):
+                t.setdefault(topic, set()).add(key)
+            self.topics = t
+        return self.topics
+
+    def placed(self, rank):
+        """The keys below the placement marker."""
+        return {k for _r, k in self.by_rank[:bisect.bisect_right(self.ranks, rank)]} if rank else set()
+
+
+_PACKS = {}
+
+
+def _pack_info(c, code, gloss):
+    path = wordpack.path_for(code, gloss)
+    st = os.stat(path)
+    mark = (path, st.st_mtime_ns, st.st_size)
+    got = _PACKS.get(path)
+    if got is None or got[0] != mark:
+        got = (mark, _Pack(c))
+        _PACKS[path] = got
+    return got[1]
+
+
+# ---------------------------------------------------------------- the curriculum
+
+class _Index:
+    """Every pack sentence as the set of its words, and for every word the
+    sentences it is in; with, for the words the learner knows, how many
+    unknown words each sentence still has.  Updated by the difference when the
+    known words only grew (the usual case: one more word learned)."""
+
+    def __init__(self, c):
+        ids, sents, inv = {}, [], {}
+        for key, others in c.execute("SELECT key, others FROM sent"):
+            try:
+                ws = json.loads(others or "[]")
+            except ValueError:
+                ws = []
+            words = {key, *[w for w in ws if isinstance(w, str)]}
+            row = []
+            for w in words:
+                i = ids.get(w)
+                if i is None:
+                    i = ids[w] = len(ids)
+                row.append(i)
+                inv.setdefault(i, []).append(len(sents))
+            sents.append(row)
+        self.ids, self.inv = ids, inv
+        self.unknown = [len(r) for r in sents]
+        self.known = set()
+
+    def update(self, known):
+        if not self.known <= known:
+            self.unknown = [0] * len(self.unknown)
+            for i, sids in self.inv.items():
+                for s in sids:
+                    self.unknown[s] += 1
+            self.known = set()
+        for w in known - self.known:
+            i = self.ids.get(w)
+            if i is not None:
+                for s in self.inv.get(i, ()):
+                    self.unknown[s] -= 1
+        self.known = set(known)
+
+    def readable(self, word):
+        """How many sentences learning `word` would make fully readable."""
+        i = self.ids.get(word)
+        if i is None:
+            return 0
+        return sum(1 for s in self.inv[i][:CURRICULUM_SCAN] if self.unknown[s] == 1)
+
+
+def _filter_keys(info, c, flt, scheds):
+    """The pack words a filter names, as (level, rank, key), commonest first."""
+    flt = flt or {}
+    levels = None
+    if flt.get("level") is not None:
+        levels = {int(flt["level"])}
+    elif flt.get("levels"):
+        levels = {int(x) for x in flt["levels"]}
+    keys = None
+    if flt.get("topic"):
+        keys = info.topic_map(c).get(flt["topic"], set())
+    out = []
+    for rank, key in info.by_rank:
+        if keys is not None and key not in keys:
+            continue
+        lvl = info.words[key][1]
+        if levels is not None and lvl not in levels:
+            continue
+        out.append((lvl, rank, key))
+    out.sort()
+    return out
+
+
+def _studied(scheds):
+    """The words (base keys) the learner has met: any unit of them answered."""
+    return {_base(k) for k, s in scheds.items() if s.get("history") or s["state"].get("state") != "new"}
+
+
+def _known(info, scheds, placement):
+    return _studied(scheds) | info.placed(placement)
+
+
+def _new_candidates(info, c, flt, scheds, placement, skip):
+    have = {_base(k) for k in scheds}
+    below = bool((flt or {}).get("below"))
+    out = []
+    for lvl, rank, key in _filter_keys(info, c, flt, scheds):
+        if key in have or key in skip:
+            continue
+        if placement and rank <= placement and not below:
+            continue
+        out.append((lvl, rank, key))
+    return out
+
+
+def _curriculum(info, c, cands, known):
+    """The new word to teach next among the first candidates: the one whose
+    learning makes the most pack sentences fully readable, the commonest on a tie."""
+    if not cands:
+        return None
+    first = cands[0][0]
+    window = [x for x in cands if x[0] == first][:CURRICULUM_WINDOW]
+    with info.lock:
+        if info.index is None:
+            info.index = _Index(c)
+        info.index.update(known)
+        best = max(window, key=lambda x: (info.index.readable(x[2]), -x[1]))
+    return best[2]
+
+
+# ---------------------------------------------------------------- splitting
+
+def _sent_trans(c, word):
+    return {r[0] for r in c.execute("SELECT DISTINCT trans FROM sent WHERE key = ?", (word,))}
+
+
+def _children(scheds, word):
+    return {k.partition("|")[2]: s for k, s in scheds.items() if _base(k) == word and "|" in k}
+
+
+def _last_at(s):
+    for h in reversed(s.get("history") or []):
+        if isinstance(h, dict) and h.get("at"):
+            return h["at"]
+    return ""
+
+
+def _reconcile(d, c, word, now):
+    """Split a word by its pack's translations, or merge it back, lazily: called
+    for a word about to be shown and after an answer.  Returns True when a file
+    was written.
+
+    A split by the pack (two translations or more marked `split`) gives each such
+    translation a unit `word|trans` that inherits the whole word's schedule; the
+    whole word keeps the other translations and the unsorted sentences, and rests
+    (`retired: "split"`) when none are left.  A split the pack no longer supports,
+    and one by evidence whose translation the pack no longer has, is merged back:
+    the whole word takes the state with the newest answer, the part rests
+    (`retired: "merged"`)."""
+    scheds = _schedules(d)
+    parent = scheds.get(word)
+    kids = _children(scheds, word)
+    if parent is None and not kids:
+        return False
+    rows = c.execute("SELECT trans, split FROM trans WHERE key = ?", (word,)).fetchall()
+    have = {t for t, _s in rows}
+    marked = {t for t, s in rows if s}
+    if len(marked) < 2:
+        marked = set()
+    wrote = False
+    stamp = _stamp(now)
+    # merge back what the pack no longer supports
+    newest = parent
+    merged = []
+    for t, k in kids.items():
+        if k.get("retired"):
+            continue
+        gone = (k.get("split") == "pack" and t not in marked) or (k.get("split") == "evidence" and t not in have)
+        if gone:
+            merged.append(k)
+            if newest is None or _last_at(k) > _last_at(newest):
+                newest = k
+    if merged:
+        base = dict(parent) if parent else {"key": word, "head": merged[0].get("head", word), "trans": "",
+                                            "level": merged[0].get("level"), "rank": merged[0].get("rank"),
+                                            "introduced": merged[0].get("introduced"), "history": []}
+        base["state"] = dict(newest["state"])
+        base.pop("retired", None)
+        base["key"] = word
+        _write_sched(d, base)
+        for k in merged:
+            k = dict(k, retired="merged", retired_at=stamp)
+            _write_sched(d, k)
+        wrote = True
+        scheds = _schedules(d)
+        parent, kids = scheds.get(word), _children(scheds, word)
+    # split what the pack marks
+    if parent is not None and marked:
+        for t in sorted(marked):
+            k = kids.get(t)
+            if k is not None and not k.get("retired"):
+                continue
+            child = {"key": "%s|%s" % (word, t), "head": parent.get("head", word), "trans": t,
+                     "level": parent.get("level"), "rank": parent.get("rank"),
+                     "introduced": parent.get("introduced"), "split": "pack", "split_at": stamp,
+                     "state": dict(parent["state"]), "history": []}
+            if parent.get("added"):
+                child["added"] = parent["added"]
+            _write_sched(d, child)
+            wrote = True
+        scheds = _schedules(d)
+        kids = _children(scheds, word)
+    # the whole word rests when its parts took every translation it had
+    if parent is not None:
+        active = {t for t, k in kids.items() if not k.get("retired")}
+        left = _sent_trans(c, word) - active
+        rest = bool(active) and not left
+        if rest and not parent.get("retired"):
+            _write_sched(d, dict(parent, retired="split", retired_at=stamp))
+            wrote = True
+        elif not rest and parent.get("retired") == "split":
+            p = dict(parent)
+            p.pop("retired", None)
+            p.pop("retired_at", None)
+            _write_sched(d, p)
+            wrote = True
+    return wrote
+
+
+def _evidence(d, c, sched, now):
+    """Split a translation off on evidence: the learner's last EVIDENCE answers on
+    its sentences all failed while another translation's last answer passed."""
+    key = sched["key"]
+    if "|" in key:
+        return None
+    by = {}
+    for h in sched.get("history") or []:
+        if isinstance(h, dict) and h.get("trans"):
+            by.setdefault(h["trans"], []).append(h.get("rating"))
+    have = {r[0] for r in c.execute("SELECT trans FROM trans WHERE key = ?", (key,))}
+    kids = _children(_schedules(d), key)
+    for t, ratings in by.items():
+        if t not in have or (t in kids and not kids[t].get("retired")):
+            continue
+        tail = ratings[-EVIDENCE:]
+        if len(tail) == EVIDENCE and all(r == "again" for r in tail) and any(
+                r2 and r2[-1] in ("hard", "good", "easy") for t2, r2 in by.items() if t2 != t):
+            child = {"key": "%s|%s" % (key, t), "head": sched.get("head", key), "trans": t,
+                     "level": sched.get("level"), "rank": sched.get("rank"),
+                     "introduced": sched.get("introduced"), "split": "evidence", "split_at": _stamp(now),
+                     "state": dict(sched["state"]), "history": []}
+            _write_sched(d, child)
+            return child["key"]
+    return None
+
+
+def _unit_for(scheds, key):
+    """The unit wordgen is given: a whole word leaves the sentences of its parts."""
+    if "|" in key:
+        return {"key": key}
+    kids = _children(scheds, key)
+    return {"key": key, "exclude": [t for t, k in kids.items() if not k.get("retired")]}
+
+
+# ---------------------------------------------------------------- counting
+
+def _today(scheds, now, scfg):
+    """New words and reviews answered today; a word added by hand is not counted
+    against the day's new words (its first answer carries `added`)."""
+    today = srs.day_number(now, scfg)
+    out = {"new": 0, "review": 0}
+    for s in scheds.values():
+        for h in reversed(s.get("history") or []):
+            if not isinstance(h, dict):
+                continue
+            try:
+                at = datetime.fromisoformat(h.get("at") or "")
+            except (TypeError, ValueError):
+                continue
+            if at.utcoffset() is None:
+                continue
+            if srs.day_number(at.astimezone(now.tzinfo), scfg) != today:
+                break                  # history is in order: the rest is older
+            if h.get("before") in out and not h.get("added"):
+                out[h["before"]] += 1
+    return out
+
+
+def _active(scheds):
+    return {k: s for k, s in scheds.items() if not s.get("retired")}
+
+
+def _queue(scheds, now, scfg, skip=()):
+    entries = [(k, s.get("introduced") or "", s["state"]) for k, s in scheds.items()
+               if s["state"].get("state") in ("learning", "relearning", "review") and k not in skip]
+    return srs.queue(entries, now, scfg, _today(scheds, now, scfg))
+
+
+def _due_now(sched, now):
+    st = sched["state"]
+    if st.get("state") == "review":
+        return True
+    due = srs.due_at(st)
+    return due is None or due <= now
+
+
+def _added_waiting(scheds, skip=()):
+    rows = [(s["added"].get("at") or "", k) for k, s in scheds.items()
+            if isinstance(s.get("added"), dict) and s["state"].get("state", "new") == "new"
+            and not s.get("history") and k not in skip]
+    return [k for _a, k in sorted(rows)]
+
+
+def hub_counts(code, gloss, now=None):
+    """The pair's counts for the hub: `due` is learning steps and reviews due
+    today (within the day's review limit), as a deck's due count; `new` the new
+    words still allowed today; `added` the words added by hand waiting.  Reads
+    the schedule files only, never the pack."""
+    now = _clock(now)
+    d = pair_dir(code, gloss)
+    cfg = settings(code, gloss)
+    scfg = _srs_cfg(cfg)
+    with _lock(d):
+        scheds = _active(_schedules(d))
+    q = _queue(scheds, now, scfg)
+    done = _today(scheds, now, scfg)
+    return {"due": q["counts"]["learning"] + q["counts"]["review"], "learning": q["counts"]["learning"],
+            "review": q["counts"]["review"], "added": len(_added_waiting(scheds)),
+            "new_room": max(0, cfg["new_per_day"] - done["new"]), "next_due": q["next_due"],
+            "studied": len(scheds)}
+
+
+def hub_stats(now=None):
+    """The door's line on the hub: {"pairs", "due", "by_pair": {name: counts}}; never creates WORDS_DIR."""
+    now = _clock(now)
+    out = {"pairs": 0, "due": 0, "by_pair": {}}
+    try:
+        names = sorted(os.listdir(WORDS_DIR))
+    except OSError:
+        return out
+    for name in names:
+        if not os.path.isdir(os.path.join(WORDS_DIR, name, "schedule")):
+            continue
+        code, _, gloss = name.rpartition("-")
+        if not code:
+            continue
+        row = hub_counts(code, gloss, now)
+        out["by_pair"][name] = row
+        out["pairs"] += 1
+        out["due"] += row["due"]
+    return out
+
+
+def _stage_of(s):
+    st = wordgen.stage(s)
+    return "known" if st == "mature" else ("new" if st == "new" else "learning")
+
+
+def levels(code, gloss, now=None):
+    """One row per level: {level, words, with_sentences, new, learning, known, placed, ready}.
+    `ready` is the pack's verdict that the band has enough words with sentences
+    (wordpack.BAND_MIN_WORDS); a row is given for every level the pack has words in.
+    A word studied counts under the level it had when it was first shown."""
+    now = _clock(now)
+    c = _open_pack(code, gloss)
+    if c is None:
+        return _no_pack(code, gloss)
+    try:
+        info = _pack_info(c, code, gloss)
+        bands = {}
+        try:
+            for b in json.loads((c.execute("SELECT value FROM meta WHERE key='bands'").fetchone() or ["[]"])[0]):
+                bands[int(b.get("level"))] = b
+        except (ValueError, TypeError, AttributeError):
+            pass
+    finally:
+        c.close()
+    d = pair_dir(code, gloss)
+    with _lock(d):
+        scheds = _active(_schedules(d))
+    placement = (_pair(code, gloss).get("placement") or {}).get("rank") or 0
+    rows = {}
+    for key, (rank, lvl, nsent) in info.words.items():
+        r = rows.setdefault(lvl, {"level": lvl, "words": 0, "with_sentences": 0, "new": 0, "learning": 0,
+                                  "known": 0, "placed": 0})
+        r["words"] += 1
+        r["with_sentences"] += 1 if nsent else 0
+    seen = set()
+    for k, s in scheds.items():
+        b = _base(k)
+        if b in seen:
+            continue
+        seen.add(b)
+        lvl = s.get("level") or (info.words.get(b) or (0, 0, 0))[1]
+        r = rows.setdefault(lvl, {"level": lvl, "words": 0, "with_sentences": 0, "new": 0, "learning": 0,
+                                  "known": 0, "placed": 0})
+        st = _stage_of(s)
+        if st != "new":
+            r[st] += 1
+    for key in info.placed(placement):
+        if key not in seen:
+            rows[info.words[key][1]]["placed"] += 1
+    for r in rows.values():
+        r["new"] = max(0, r["words"] - r["learning"] - r["known"] - r["placed"])
+        b = bands.get(r["level"])
+        r["ready"] = bool(b.get("ready")) if isinstance(b, dict) and "ready" in b else \
+            r["with_sentences"] >= wordpack.BAND_MIN_WORDS
+    return {"state": "ok", "levels": [rows[k] for k in sorted(rows) if k]}
+
+
+def topics(code, gloss, now=None, min_words=TOPIC_MIN):
+    """The topics offered: those with at least `min_words` words that have
+    sentences, each {topic, words, with_sentences, new, learning, known}; and
+    "added" (Added by me) when anything was added.  `hidden` says how many
+    topics were too small to offer."""
+    c = _open_pack(code, gloss)
+    if c is None:
+        return _no_pack(code, gloss)
+    try:
+        info = _pack_info(c, code, gloss)
+        tmap = info.topic_map(c)
+    finally:
+        c.close()
+    d = pair_dir(code, gloss)
+    with _lock(d):
+        scheds = _active(_schedules(d))
+    stage = {}
+    for k, s in scheds.items():
+        st = _stage_of(s)
+        b = _base(k)
+        if stage.get(b) != "learning":
+            stage[b] = st
+    rows, hidden = [], 0
+    for name, keys in sorted(tmap.items()):
+        withs = sum(1 for k in keys if info.words.get(k, (0, 0, 0))[2])
+        if withs < min_words:
+            hidden += 1
+            continue
+        r = {"topic": name, "name": name, "words": len(keys), "with_sentences": withs,
+             "new": 0, "learning": 0, "known": 0}
+        for k in keys:
+            r[stage.get(k, "new")] += 1
+        rows.append(r)
+    added = [s for s in scheds.values() if isinstance(s.get("added"), dict)]
+    if added:
+        r = {"topic": "added", "name": "Added by me", "words": len(added), "with_sentences": None,
+             "new": 0, "learning": 0, "known": 0}
+        for s in added:
+            r[_stage_of(s)] += 1
+        rows.insert(0, r)
+    return {"state": "ok", "topics": rows, "hidden": hidden, "min_words": min_words}
+
+
+# ---------------------------------------------------------------- next and answer
+
+def _blocked_refs(d):
+    data = _read_json(os.path.join(d, "blocked.json")) or {}
+    refs = data.get("refs")
+    return refs if isinstance(refs, dict) else {}
+
+
+def next(code, gloss, filter=None, now=None, skip=()):          # noqa: A001  (the door's own word)
+    """What to study now.
+
+    {"state": "ok", "unit": key, "kind": "review"|"learning"|"added"|"new"|"ahead",
+     "exercise": wordgen.make's dict, "post": {"unit", "form", "ref", "trans", "reps",
+     "first_sight"}  -- what the page sends back with answer(),
+     "counts": {"review", "learning", "new", "added"}, "next_due": iso|None}
+    {"state": "done", "counts", "next_due"} when nothing is left today, and
+    {"state": "no pack", ...} when the pair has no pack.  `skip`: unit keys (and
+    word keys) not to offer now, e.g. the one just shown."""
+    now = _clock(now)
+    c = _open_pack(code, gloss)
+    if c is None:
+        return _no_pack(code, gloss)
+    try:
+        return _next(c, code, gloss, filter or {}, now, set(skip or ()))
+    finally:
+        c.close()
+
+
+def _next(c, code, gloss, flt, now, skip):
+    d = pair_dir(code, gloss)
+    cfg = settings(code, gloss)
+    scfg = _srs_cfg(cfg)
+    info = _pack_info(c, code, gloss)
+    pair = _pair(code, gloss)
+    placement = (pair.get("placement") or {}).get("rank") or 0
+    with _lock(d):
+        for _turn in range(3):
+            scheds = _active(_schedules(d))
+            q = _queue(scheds, now, scfg, skip)
+            done = _today(scheds, now, scfg)
+            added = _added_waiting(scheds, skip)
+            if flt.get("added"):
+                cands = []
+            else:
+                cands = _new_candidates(info, c, flt, scheds, placement, skip)
+            room = max(0, cfg["new_per_day"] - done["new"])
+            counts = {"review": q["counts"]["review"], "learning": q["counts"]["learning"],
+                      "new": min(room, len(cands)), "added": len(added)}
+            known = _known(info, scheds, placement)
+            pick, kind = None, None
+            if q["next"] is not None and _due_now(scheds[q["next"]], now):
+                pick = q["next"]
+                kind = "review" if scheds[pick]["state"].get("state") == "review" else "learning"
+            elif added:
+                pick, kind = added[0], "added"
+            elif room and cands:
+                pick, kind = _curriculum(info, c, cands, known), "new"
+            elif q["next"] is not None:
+                pick, kind = q["next"], "ahead"
+            if pick is None:
+                return {"state": "done", "counts": counts, "next_due": q["next_due"]}
+            # a word about to be shown is split or merged first; then ask again
+            if kind != "new" and _reconcile(d, c, _base(pick), now):
+                continue
+            break
+        sched = scheds.get(pick)
+        direction = cfg["direction"]
+        if "direction" not in cfg["explicit"] and not scheds:
+            direction = "comprehension"     # a pair never studied starts with recognising
+        ex = wordgen.make(c, _unit_for(scheds, pick), sched, cfg, known,
+                          seed="%s|%s|%d" % (pick, now.date().isoformat(),
+                                             len((sched or {}).get("history") or [])),
+                          direction=direction, avoid=set(_blocked_refs(d)))
+        if ex is None:
+            # nothing can be made of it (no sentence, no meaning, no picture): skip it this time
+            return _next(c, code, gloss, flt, now, skip | {pick})
+        state = (sched or {}).get("state") or srs.new_state()
+        post = {"unit": pick, "form": ex["form"], "ref": ex["sentence"], "trans": ex["trans"],
+                "reps": int(state.get("reps") or 0),
+                "first_sight": not (sched or {}).get("history")}
+        return {"state": "ok", "unit": pick, "kind": kind, "exercise": ex, "post": post,
+                "counts": counts, "next_due": q["next_due"],
+                "preview": {k: v["label"] for k, v in srs.preview(state, now, scfg, seed=pick).items()}}
+
+
+def rating_of(outcome, sched):
+    """The scheduler's rating for an answer (the specification's table), or None
+    when the answer asks for another try (a synonym: right, but another word is
+    wanted).  A learner's override of a judgement counts as right."""
+    result = outcome.get("result")
+    if result not in RESULTS:
+        raise WordsError("result must be one of %s" % ", ".join(RESULTS))
+    if result == "self":
+        rating = outcome.get("rating")
+        if rating not in srs.RATINGS:
+            raise WordsError("a self-rated answer needs a rating: %s" % ", ".join(srs.RATINGS))
+        return rating
+    if outcome.get("override") and result in ("wrong", "typo", "near"):
+        result = "right"
+    if result == "near":
+        return None
+    if result in ("wrong", "typo"):
+        return "again"
+    if result == "hint":
+        return "hard"
+    first = outcome.get("first_sight")
+    if first is None:
+        first = not (sched or {}).get("history") and \
+            ((sched or {}).get("state") or {}).get("state", "new") == "new"
+    return "easy" if first else "good"
+
+
+def answer(code, gloss, unit, outcome, now=None, reps=None):
+    """One answer to `unit`: rate it, schedule it, add a history row, write the file.
+
+    outcome: {"form": 1..8, "result": right|hint|wrong|typo|near|self,
+              "rating": again|hard|good|easy (self only), "override": bool,
+              "typed": str, "ref": sentence ref, "trans": folded translation,
+              "first_sight": bool (default: the word has no answer yet)}
+    Returns {"state": "again"} for a synonym (nothing written: try again), else
+    {"state": "ok", "rating", "schedule": the file, "split": key|None}.
+    Conflict("reviewed") when `reps` is given and the word has moved on."""
+    now = _clock(now)
+    if not isinstance(outcome, dict):
+        raise WordsError("the outcome must be an object")
+    if not isinstance(unit, str) or not unit or len(unit) > 400:
+        raise WordsError("unit must be a word's key")
+    d = pair_dir(code, gloss)
+    cfg = settings(code, gloss)
+    scfg = _srs_cfg(cfg)
+    with _lock(d):
+        sched = _read_sched(d, unit)
+        if sched is not None and sched.get("retired") == "merged":
+            raise Conflict("this sense was merged back into its word — showing what comes next", "moved")
+        state = (sched or {}).get("state") or srs.new_state()
+        if reps is not None and (not isinstance(reps, int) or isinstance(reps, bool)
+                                 or reps != int(state.get("reps") or 0)):
+            raise Conflict("this word was already answered — showing what comes next", "reviewed")
+        rating = rating_of(outcome, sched)
+        if rating is None:
+            return {"state": "again", "result": "near"}
+        c = _open_pack(code, gloss)
+        try:
+            if sched is None:
+                sched = {"key": unit, "head": unit, "trans": unit.partition("|")[2], "state": state,
+                         "history": []}
+            if not sched.get("introduced"):
+                # A LEVEL IS FIXED WHEN A WORD IS FIRST SHOWN: another device's
+                # pack may put the word in another band; this one travels with it.
+                w = c.execute("SELECT head, level, rank FROM word WHERE key = ?",
+                              (_base(unit),)).fetchone() if c is not None else None
+                if w:
+                    sched["head"] = sched.get("added") and sched.get("head") or w[0]
+                    sched["level"], sched["rank"] = w[1], w[2]
+                else:
+                    sched.setdefault("level", None)
+                    sched.setdefault("rank", None)
+                sched["introduced"] = _stamp(now)
+            before = state.get("state") if state.get("state") in srs.STATES else "new"
+            new = srs.answer(state, rating, now, scfg, seed=unit)
+            row = {"at": _stamp(now), "rating": rating, "result": outcome.get("result"), "before": before,
+                   "form": outcome.get("form"), "ref": outcome.get("ref"), "trans": outcome.get("trans") or ""}
+            if isinstance(outcome.get("typed"), str) and outcome["typed"]:
+                row["typed"] = outcome["typed"][:500]
+            if outcome.get("override"):
+                row["override"] = True
+            if before == "new" and isinstance(sched.get("added"), dict) and not sched["history"]:
+                row["added"] = True         # outside the day's new-word limit
+            sched = dict(sched, state=new, history=list(sched["history"]) + [row])
+            _write_sched(d, sched)
+            split = None
+            if c is not None:
+                split = _evidence(d, c, sched, now)
+                _reconcile(d, c, _base(unit), now)
+        finally:
+            if c is not None:
+                c.close()
+        return {"state": "ok", "rating": rating, "schedule": sched, "split": split}
+
+
+# ---------------------------------------------------------------- adding by hand
+
+def _pack_key(c, word, code):
+    f = wordgen.fold(word, code)
+    if c is not None and f:
+        r = c.execute("SELECT key FROM form WHERE form = ? LIMIT 1", (f,)).fetchone() or \
+            c.execute("SELECT key FROM word WHERE key = ?", (f,)).fetchone()
+        if r:
+            return r[0]
+    return f
+
+
+def add_word(code, gloss, text):
+    """What the door found for a word the learner typed -- in the language being
+    learned, or its meaning in the gloss language.
+
+    {"state": "ok"|"no pack", "query", "found": [{"key", "head", "level", "rank", "gloss",
+     "meanings": [{"trans", "shown", "n"}], "sentences", "by": "word"|"meaning",
+     "studying": bool}], "dictionary": [{"headword", "senses"}]}"""
+    text = (text or "").strip()
+    if not text or len(text) > 200:
+        raise WordsError("type a word, or its meaning")
+    c = _open_pack(code, gloss)
+    d = pair_dir(code, gloss)
+    found, seen = [], set()
+    scheds = _active(_schedules(d))
+    studying = {_base(k) for k in scheds}
+    try:
+        if c is not None:
+            hits = []
+            k = _pack_key(c, text, code)
+            if c.execute("SELECT 1 FROM word WHERE key = ?", (k,)).fetchone():
+                hits.append((k, "word"))
+            g = wordgen.fold_text(text, gloss)
+            for (k2,) in c.execute("SELECT key FROM trans WHERE trans = ? ORDER BY n DESC LIMIT 12", (g,)):
+                hits.append((k2, "meaning"))
+            for k2, by in hits:
+                if k2 in seen:
+                    continue
+                seen.add(k2)
+                w = wordgen._word(c, k2)
+                found.append({"key": k2, "head": w["head"], "level": w["level"], "rank": w["rank"],
+                              "gloss": w["gloss"], "sentences": w["nsent"], "by": by,
+                              "meanings": [{"trans": t["trans"], "shown": t["shown"], "n": t["n"]}
+                                           for t in wordgen._trans(c, k2)],
+                              "studying": k2 in studying})
+    finally:
+        if c is not None:
+            c.close()
+    return {"state": "ok" if c is not None else "no pack", "query": text, "found": found,
+            "dictionary": _dictionary(code, text)}
+
+
+def _dictionary(code, text):
+    try:
+        import lookup                                          # noqa: E402
+        if not lookup.available(code):
+            return []
+        res = lookup.look_up(code, text) or {}
+    except Exception:                                          # the dictionary is a help, never a fault
+        return []
+    out = []
+    for w in res.get("words") or ():
+        for h in (w.get("hits") or ())[:4]:
+            out.append({"headword": h.get("headword") or "", "senses": list(h.get("senses") or [])[:6]})
+    return out
+
+
+def add_confirm(code, gloss, word, meaning, sentence=None, now=None):
+    """Add a word by hand, with the meaning the learner met it in and, if they
+    like, a sentence of their own.  It goes to the front of the next session,
+    outside the day's new-word limit, and into the topic "Added by me".
+
+    {"state": "added", "key"} or, for a word already studied,
+    {"state": "already", "key", "due"}: bring_forward() then brings its next review forward."""
+    now = _clock(now)
+    word = (word or "").strip()
+    meaning = (meaning or "").strip()
+    if not word or len(word) > 200:
+        raise WordsError("the word is missing")
+    if len(meaning) > 300 or (sentence and len(sentence) > 400):
+        raise WordsError("the meaning or the sentence is too long")
+    d = pair_dir(code, gloss)
+    c = _open_pack(code, gloss)
+    try:
+        key = _pack_key(c, word, code)
+        if not key:
+            raise WordsError("the word is missing")
+        with _lock(d):
+            scheds = _active(_schedules(d))
+            for k, s in sorted(scheds.items()):
+                if _base(k) == key:
+                    return {"state": "already", "key": k, "due": s["state"].get("due")}
+            unit, head = key, word
+            if c is not None:
+                w = wordgen._word(c, key)
+                if w:
+                    head = w["head"]
+                t = wordgen.fold_text(meaning, gloss)
+                r = c.execute("SELECT trans FROM trans WHERE key = ? AND trans = ? AND split = 1",
+                              (key, t)).fetchone()
+                if r:
+                    unit = "%s|%s" % (key, r[0])
+            sched = {"key": unit, "head": head, "trans": unit.partition("|")[2], "level": None, "rank": None,
+                     "introduced": None,
+                     "added": {"at": _stamp(now), "meaning": meaning, "sentence": (sentence or "").strip()},
+                     "state": srs.new_state(), "history": []}
+            _write_sched(d, sched)
+            return {"state": "added", "key": unit}
+    finally:
+        if c is not None:
+            c.close()
+
+
+def bring_forward(code, gloss, unit, now=None):
+    """Make a word studied already due now (the answer to "already")."""
+    now = _clock(now)
+    d = pair_dir(code, gloss)
+    with _lock(d):
+        sched = _read_sched(d, unit)
+        if sched is None:
+            raise WordsError("that word is not being studied")
+        st = dict(sched["state"])
+        if st.get("state", "new") != "new":
+            st["due"] = now.isoformat()
+            sched = dict(sched, state=st, brought=_stamp(now))
+            _write_sched(d, sched)
+        return {"state": "ok", "key": unit, "due": st.get("due")}
+
+
+# ---------------------------------------------------------------- bad sentences
+
+def block(code, gloss, ref, src="", now=None):
+    """Bad sentence: the pair `ref` is never offered again, on any device (the
+    list is combined by union).  A pivoted pair is dropped for good the same way."""
+    now = _clock(now)
+    if not isinstance(ref, str) or not ref or len(ref) > 200:
+        raise WordsError("which sentence?")
+    d = pair_dir(code, gloss)
+    with _lock(d):
+        data = _read_json(os.path.join(d, "blocked.json")) or {}
+        refs = data.get("refs") if isinstance(data.get("refs"), dict) else {}
+        refs[ref] = {"at": _stamp(now), "src": (src or "")[:400]}
+        _write_json(os.path.join(d, "blocked.json"), {"refs": refs})
+    return {"state": "ok", "blocked": len(refs)}
+
+
+def blocked(code, gloss):
+    """{ref: {"at", "src"}} of the pair."""
+    return dict(_blocked_refs(pair_dir(code, gloss)))
+
+
+# ---------------------------------------------------------------- placement
+
+def placement_items(code, gloss, seed="", n=PLACEMENT_ITEMS):
+    """A short placement test: `n` meaning choices from ascending ranks (spread
+    evenly on a log scale from the commonest words to the rarest).
+
+    {"state": "ok", "items": [{"key", "head", "rank", "level", "markdown",
+     "options": [meaning, ...], "answer": index}]}"""
+    import math
+    import random
+    c = _open_pack(code, gloss)
+    if c is None:
+        return _no_pack(code, gloss)
+    try:
+        info = _pack_info(c, code, gloss)
+        G = languages.get_or_default(gloss)
+        rng = random.Random("placement|%s" % seed)
+        top = info.ranks[-1] if info.ranks else 0
+        items, used = [], set()
+        lo = min(50, max(1, top))
+        for i in range(n):
+            target = lo * (top / lo) ** (i / max(1, n - 1)) if top > lo else lo
+            j = bisect.bisect_left(info.ranks, target)
+            for k in sorted(range(len(info.ranks)), key=lambda x: abs(x - j))[:60]:
+                key = info.by_rank[k][1]
+                if key in used:
+                    continue
+                w = wordgen._word(c, key)
+                t = wordgen._trans(c, key)
+                right = (t[0]["shown"] if t else "") or w["gloss"]
+                if not right:
+                    continue
+                others = wordgen._distractors(c, w, wordgen.OPTIONS - 1, rng, want="gloss",
+                                              right=[x["shown"] for x in t] + [w["gloss"]])
+                if len(others) < 2:
+                    continue
+                opts = [right] + [v for v, _k in others]
+                rng.shuffle(opts)
+                used.add(key)
+                md = wordgen._block("single-choice", [
+                    ("prompt", "What does %s mean?" % wordgen._tl(w["head"]))],
+                    ["- [%s] %s" % ("x" if o == right else " ", wordgen._gl(o, G)) for o in opts])
+                items.append({"key": key, "head": w["head"], "rank": w["rank"], "level": w["level"],
+                              "markdown": md, "options": opts, "answer": opts.index(right)})
+                break
+        items.sort(key=lambda x: x["rank"])
+        return {"state": "ok", "items": items}
+    finally:
+        c.close()
+
+
+def placement_done(code, gloss, answers, now=None):
+    """Store the placement marker from the test's answers ([{"rank", "right"}]):
+    walking up the ranks, the learner "starts to miss" where two of three answers
+    in a row are wrong; the marker is the rank of the last right answer before
+    the first miss of that stretch.  Words up to it are never scheduled unless
+    asked for.  An empty list clears the marker."""
+    now = _clock(now)
+    if not isinstance(answers, list):
+        raise WordsError("answers must be a list")
+    rows = sorted(((int(a.get("rank") or 0), bool(a.get("right"))) for a in answers if isinstance(a, dict)))
+    rank, last_right, window = 0, 0, []
+    for i, (r, ok) in enumerate(rows):
+        window = (window + [(r, ok)])[-3:]
+        if ok:
+            last_right = r
+        if sum(1 for _r, o in window if not o) >= 2:
+            first_miss = _first(w for w in window if not w[1])
+            rank = max([x for x, o in rows[:i + 1] if o and x < first_miss[0]] or [0])
+            break
+    else:
+        rank = last_right
+    d = pair_dir(code, gloss)
+    with _lock(d):
+        data = _pair(code, gloss)
+        if rows:
+            data["placement"] = {"rank": rank, "at": _stamp(now)}
+        else:
+            data.pop("placement", None)
+        _write_json(os.path.join(d, "pair.json"), data)
+    return {"state": "ok", "rank": rank if rows else None}
+
+
+def _first(it):
+    for x in it:
+        return x
+    return None
+
+
+# ---------------------------------------------------------------- a word's page
+
+def word_page(code, gloss, key):
+    """A word's page: {"state", "key", "head", "pos", "rank", "level", "gloss",
+    "senses": [{"trans", "shown", "n", "split", "unit"}],
+    "units": [{"key", "stage", "state", "due", "level", "introduced", "added", "split",
+               "retired", "answers"}],
+    "sentences": [{"ref", "src", "dst", "trans", "source", "origin", "blocked"}],
+    "topics": [...], "pictograms": [ids]}"""
+    word = _base(key or "")
+    d = pair_dir(code, gloss)
+    with _lock(d):
+        scheds = _schedules(d)
+    units = []
+    for k, s in sorted(scheds.items()):
+        if _base(k) != word:
+            continue
+        units.append({"key": k, "stage": wordgen.stage(s), "state": s["state"].get("state", "new"),
+                      "due": s["state"].get("due"), "level": s.get("level"),
+                      "introduced": s.get("introduced"), "added": s.get("added"), "split": s.get("split"),
+                      "retired": s.get("retired"), "answers": len(s.get("history") or [])})
+    c = _open_pack(code, gloss)
+    if c is None:
+        out = _no_pack(code, gloss)
+        out.update({"key": word, "units": units})
+        return out
+    try:
+        w = wordgen._word(c, word)
+        if w is None and not units:
+            return {"state": "unknown", "key": word, "units": []}
+        bl = _blocked_refs(d)
+        active = {u["key"] for u in units if not u["retired"]}
+        senses = [dict(t, unit=("%s|%s" % (word, t["trans"])) if "%s|%s" % (word, t["trans"]) in active
+                       else word) for t in wordgen._trans(c, word)]
+        sents = [{"ref": s["ref"], "src": s["src"], "dst": s["dst"], "trans": s["trans"],
+                  "source": s["source"], "origin": wordgen.origin_of(s), "blocked": s["ref"] in bl}
+                 for s in wordgen._sentences(c, word)]
+        out = {"state": "ok", "key": word, "units": units, "senses": senses, "sentences": sents,
+               "topics": sorted(wordgen._topics(c, word)),
+               "pictograms": [p for p, _n in wordgen._pictures(c, word)]}
+        out.update({k: (w or {}).get(k) for k in ("head", "pos", "rank", "level", "gloss")})
+        if w is None:
+            out["head"] = units[0]["key"]
+        return out
+    finally:
+        c.close()
