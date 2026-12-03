@@ -79,6 +79,27 @@ _EN_NOISE = frozenset(("a", "an", "the", "to", "of", "one", "someone", "somethin
                        "somebody", "used", "etc", "or", "and", "in", "on", "by",
                        "for", "with", "as", "e", "g", "eg", "ie", "sth", "sb"))
 _PAREN = re.compile(r"\([^()]*\)|\[[^\[\]]*\]")
+# THE ENGLISH CLOSED CLASSES: pronouns, auxiliaries and their contractions,
+# prepositions, determiners, conjunctions.  Word alignment links them to a word
+# as readily as its meaning ("I'm not FROM AROUND here", "SHE'D rather"), so
+# they come off the ends of an aligned phrase (wordpack.aligned_for).  Other
+# gloss languages use their commonest words (GlossIndex.stop) instead.
+_DEMONSTRATIVE = frozenset(("this", "that", "these", "those", "here", "there"))
+_EN_CLOSED = frozenset((
+    "i me my mine myself you your yours yourself yourselves he him his himself she her hers herself "
+    "it its itself we us our ours ourselves they them their theirs themselves this that these those "
+    "who whom whose which what there here "
+    "i'm i've i'd i'll you're you've you'd you'll he's he'd he'll she's she'd she'll it's it'd it'll "
+    "we're we've we'd we'll they're they've they'd they'll that's there's what's who's let's "
+    "be is am are was were been being have has had having do does did done doing "
+    "will would shall should can could may might must ought "
+    "isn't aren't wasn't weren't hasn't haven't hadn't doesn't don't didn't won't wouldn't "
+    "shan't shouldn't can't cannot couldn't mightn't mustn't needn't "
+    "not no nor a an the some any every each all both either neither "
+    "of to in on at by for with from than as about into onto upon per via over under "
+    "up down out off around through across along after before between among against "
+    "and or but if so because while though although "
+    "very too just quite").split())
 
 # A SENSE OF TWO WORDS IS ONE TRANSLATION.  sfiga is "bad luck", paghetta
 # "pocket money", cavia "guinea pig": taught as the one word the sentences use
@@ -253,6 +274,16 @@ class GlossIndex:
             self._noise = frozenset(self.fold(w) for w in _EN_NOISE) if self.english else frozenset()
         return self._noise
 
+    def closed(self):
+        """Keys of the gloss language's closed-class words (pronouns, auxiliaries,
+        prepositions, determiners, conjunctions): English's list, else stop()."""
+        if not hasattr(self, "_closed"):
+            got = set(self.stop())
+            if self.english:
+                got |= {self.fold(w) for w in _EN_CLOSED} | _EN_CLOSED
+            self._closed = frozenset(got)
+        return self._closed
+
     def stop(self):
         """The commonest keys: the gloss language's function words."""
         if self._stop is None and self.n < STOP_MIN_CORPUS:
@@ -319,7 +350,7 @@ def _families(keys):
     return fam
 
 
-def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_keys=None):
+def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_keys=None, aligned=None):
     """The translations of one word: [Translation], strongest first.
 
     `dsts` are the gloss sides of its sentences; `sample` more of them, only
@@ -331,13 +362,35 @@ def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_k
     table {stem: [stem]} where the gloss is English; `explained` {dst: keys}
     the gloss keys another word of that sentence's source side names in its
     own dictionary senses (EXPLAINED_SHARE); `base_keys` the keys of the word
-    a compound is built on (chiamarla: chiamare's), never explained away.
+    a compound is built on (chiamarla: chiamare's), never explained away;
+    `aligned` {dst: (keys, phrases, written)}, the gloss words word alignment
+    gives the word in that sentence (lib/wordalign.py).
+
+    WITH AN ALIGNMENT, A SENTENCE COUNTS ONLY THE WORDS THAT ARE THIS WORD'S.
+    The rest of its translation is the other words' (novello's sentences are
+    about a beach; `beach` is spiaggia's), and a phrase the alignment keeps
+    whole is one translation ("guinea pig").  A sentence the alignment says
+    nothing about counts as before; of the wider sample, only its aligned
+    sentences count once any of the word's own sentences is aligned.
     """
     caps = {}
     texts = list(dsts)
     seen = set(dsts)
-    texts += [d for d in sample if d not in seen]
-    docs = [gx.keys_cased(d, caps) for d in texts]
+    al = aligned or {}
+    # the wider sample counts too; once the word's own sentences are aligned, only the
+    # sample's aligned ones (an unaligned sentence would bring its neighbours' words back)
+    any_al = any(d in al for d in dsts)
+    texts += [d for d in sample if d not in seen and (d in al or not any_al)]
+    # two views of each sentence: the whole translation, which confirms what the
+    # dictionary names (it named it; a phrase the alignment cut, "fountain pen", is still
+    # written there), and the words aligned to this word, which alone may propose a
+    # translation the dictionary did not name
+    full_docs, docs = [], []
+    for d in texts:
+        full = gx.keys_cased(d, caps)
+        a = al.get(d)
+        full_docs.append(full)
+        docs.append(set(a[0]) | set(a[1]) if a else full)
     n = len(docs)
     # the senses' phrases, written as one key ("pocket money") in the sentences that hold them
     phr = {}
@@ -350,15 +403,18 @@ def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_k
             for i, d in enumerate(texts):
                 toks = None
                 for pk, seq in phr.items():
-                    if all(k in docs[i] for k in seq):
+                    if all(k in full_docs[i] for k in seq):
                         toks = toks if toks is not None else gx.tokens(d)
                         if _phrase_at(toks, seq, noise):
-                            docs[i].add(pk)
+                            full_docs[i].add(pk)
+                            if any(k in docs[i] for k in seq):
+                                docs[i].add(pk)
     fam = {}
     if not gx.english:
         fam = _families({k for d in docs for k in d})
         if fam:
             docs = [d | {fam[k] for k in d if k in fam} for d in docs]
+            full_docs = [d | {fam[k] for k in d if k in fam} for d in full_docs]
     members = {}
     for k, r in fam.items():
         members.setdefault(r, set()).add(k)
@@ -366,7 +422,13 @@ def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_k
     for d in docs:
         for k in d:
             count[k] = count.get(k, 0) + 1
+    count_full = {}
+    for d in full_docs:
+        for k in d:
+            count_full[k] = count_full.get(k, 0) + 1
     stop = gx.stop()
+    closed = gx.closed() if al else frozenset()
+    demonstrative = {gx.fold(x) for x in _DEMONSTRATIVE} | _DEMONSTRATIVE if al else frozenset()
     out = []
 
     # THE DICTIONARY NAMES THE SENSES.  Each sense's translation is the word
@@ -390,12 +452,12 @@ def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_k
                 wide = set(wide) - drop
             best, hits = None, 0
             for k in names:
-                if count.get(k, 0) > hits:
-                    best, hits = k, count[k]
+                if count_full.get(k, 0) > hits:
+                    best, hits = k, count_full[k]
             # a phrase of the line that holds the best word, written in at least half of
             # the sentences that hold it, is the translation: "bad luck", not `luck`
             if best is not None:
-                ph = [(count.get(" ".join(seq), 0), " ".join(seq)) for seq in phrases(text, gx)
+                ph = [(count_full.get(" ".join(seq), 0), " ".join(seq)) for seq in phrases(text, gx)
                       if best in seq and (" ".join(seq)) not in drop]
                 ph = [x for x in ph if x[0] >= max(1, PHRASE_SHARE * hits)]
                 if ph:
@@ -404,8 +466,8 @@ def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_k
             if best is None:
                 # a synonym the sentences use still confirms the sense
                 for k in sorted(wide - set(names)):
-                    if count.get(k, 0) > hits:
-                        best, hits = k, count[k]
+                    if count_full.get(k, 0) > hits:
+                        best, hits = k, count_full[k]
             if best is None:
                 continue
             t = by_trans.get(best)
@@ -429,6 +491,23 @@ def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_k
     for k, c in count.items():
         if c < need or k in stop or len(k) < 2 or k.isdigit():
             continue
+        if " " in k:
+            # a phrase the alignment kept whole: a translation where it recurs and is not
+            # only one of the dictionary's own phrases (those were named above)
+            if not al or c < max(2, need) or k in phr or any(k in t.variants for t in out):
+                continue
+            parts = k.split(" ")
+            if all(p in stop for p in parts):
+                continue
+            p = min(gx.share(x) for x in parts)
+            if p > 0 and (c / float(n)) / p < MIN_LIFT:
+                continue
+            t = Translation(k)
+            t.k = c
+            cands.append(t)
+            continue
+        if al and k in closed and k not in demonstrative:
+            continue                    # aligned to a pronoun or an auxiliary: "wouldn't" is not vinto
         cs = caps.get(k)
         if cs and cs[0] >= 2 and cs[1] >= 0.8 * cs[0]:
             continue
@@ -445,6 +524,14 @@ def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_k
                 continue
         cands.append(Translation(k, variants=members.get(k, ())))
         cands[-1].k = c
+    # a phrase that holds most of its word's sentences takes the word in: "remote control"
+    # and "the remote" are one translation of telecomando, and `guinea` is no sense of cavia
+    for ph in [t for t in cands if " " in t.trans]:
+        for t in list(cands):
+            if t is not ph and " " not in t.trans and t.trans in ph.trans.split(" ") \
+                    and ph.k >= PHRASE_SHARE * t.k:
+                cands.remove(t)
+                ph.variants.add(t.trans)
     cands.sort(key=lambda t: (-t.k, t.trans))
     for t in cands:
         mine = [d for d in docs if t.variants & d]
@@ -456,16 +543,36 @@ def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_k
             continue
         out.append(t)
     for t in out:
-        t.k = sum(1 for d in docs if t.variants & d)
+        t.k = sum(1 for d in (full_docs if t.dict_sense >= 0 else docs) if t.variants & d)
     out = [t for t in out if t.k > 0]
     out.sort(key=lambda t: (-t.k, t.dict_sense if t.dict_sense >= 0 else 1 << 30, t.trans))
     return out[:MAX_TRANSLATIONS]
 
 
-def assign(dst, translations, gx):
+def assign(dst, translations, gx, aligned=None):
     """(trans, hit) for one sentence: the first translation it holds and the
     gloss word as the sentence writes it (what the page highlights), or
-    ('', '') for an unsorted sentence."""
+    ('', '') for an unsorted sentence.  With `aligned` (keys, phrases,
+    written) from word alignment, only what is aligned to the word counts:
+    a sentence that holds `beach` because it is about spiaggia is not
+    novello's `beach`; a translation a dictionary sense named is then still
+    looked for in the whole sentence."""
+    if aligned:
+        keys, phrases, written = aligned
+        for t in translations:
+            if " " in t.trans and t.trans in phrases:
+                return t.trans, written.get(t.trans, t.trans)
+        for t in translations:
+            if t.trans in keys:
+                return t.trans, written.get(t.trans, t.trans)
+            for v in sorted(t.variants):
+                if v in keys or v in phrases:
+                    return t.trans, written.get(v, v)
+        # what the dictionary named is still found anywhere in the sentence, as
+        # before alignment: the aligner may have missed it, the dictionary did not
+        translations = [t for t in translations if t.dict_sense >= 0]
+        if not translations:
+            return "", ""
     toks = gx.tokens(dst)
     # a phrase first: a sentence that says "pocket money" is the phrase's, not `pocket`'s
     noise = gx.noise()

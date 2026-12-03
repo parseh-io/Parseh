@@ -15,6 +15,7 @@ docs/words.md is the contract: SCHEMA below is it, word for word.
 import builtins
 import hashlib
 import heapq
+import io
 import json
 import math
 import os
@@ -48,7 +49,30 @@ KEEP_UNSORTED = 5
 # counted over.  Bounded so that the commonest words of a 700 000-pair corpus
 # cost what the rarest do -- the memory a device has is the reason.
 POOL = 32
+# The pairs word alignment trains on: each word's best few of its pool (all of
+# a rare word's, a few of a common word's, which has plenty), about a hundred
+# thousand pairs for Italian-English (lib/wordalign.py)
+TRAIN_PER_WORD = 8
 SAMPLE = 100
+# a word with fewer aligned sentences of its own than this has its sample aligned as well
+ALIGN_SAMPLE_BELOW = 8
+# word alignment needs a few hundred MB more (measured 2026-12-03: Italian-English 224 -> 458 MB,
+# Japanese-English 277 -> 666 MB); below this much free memory a build leaves it out
+ALIGN_MIN_FREE_MB = 1000
+# a translation model learns nothing from a handful of sentences
+ALIGN_MIN_PAIRS = 2000
+
+
+def _available_mb():
+    """Memory free for a program, in MB, where the system says (Linux and Android), else None."""
+    try:
+        with io.open("/proc/meminfo", encoding="ascii") as fh:
+            for line in fh:
+                if line.startswith("MemAvailable:"):
+                    return int(line.split()[1]) // 1024
+    except (OSError, ValueError, IndexError):
+        pass
+    return None
 # A word of a cased script written with a capital this often in the middle of
 # its sentences is a name (Tom, Roma), not vocabulary.
 NAME_SHARE = 0.8
@@ -286,6 +310,8 @@ class _Builder:
         self.has = {}
         self._sense_keys = {}
         self.own_trans = {}
+        self.model, self.al = None, {}
+        self.form_other = {}
         self.line_pos, self.line_tier = {}, {}
         self.grammar_left_out = 0
         self._fold_cache = {}
@@ -403,6 +429,15 @@ class _Builder:
             self.say("  words of several words (%.0fs)" % (time.time() - t0))
             self.multis(step[3])
         self.load_helps()
+        free = _available_mb()
+        if free is not None and free < ALIGN_MIN_FREE_MB:
+            # the model's tables take a few hundred megabytes: a device short of memory
+            # builds as before alignment (has.aligned stays 0) rather than be stopped
+            self.say("  which word went where: left out, %d MB free" % free)
+            self.has["aligned"] = 0
+        else:
+            self.say("  which word went where (%.0fs)" % (time.time() - t0))
+            self.align_pass()
         self.say("  choosing sentences (%.0fs)" % (time.time() - t0))
         part = out_path + ".part"
         self.out = create(part)
@@ -500,6 +535,11 @@ class _Builder:
                     w.pos = entries[w.entries[0]][1]
                 w.forms.add(f)
                 form_key[f] = key
+                # a form another headword also has (chiese: churches, and "asked" of
+                # chiedere): that headword's senses explain a sentence's translation away
+                other = sorted({e for e, _n in words_ if self.fold_head(entries[e][0]) != key})
+                if other:
+                    self.form_other[f] = tuple(other[:8])
         else:
             self.has["examples"] = self.has["topics"] = False
             for f in df:
@@ -903,6 +943,113 @@ class _Builder:
                     return t[:120]
         return ""
 
+    def align_pass(self):
+        """Train word alignment on the pairs the pack draws from (lib/wordalign.py).
+
+        Each word's best TRAIN_PER_WORD pairs of its pool, read once: the
+        target side off `tok` (already folded, then to the word's key), the
+        gloss side as GlossIndex keys, kept only as arrays of ids while the
+        model trains (aligned_for reads a pair again when it is aligned).  The dictionary seeds it where its senses
+        are in the gloss language."""
+        import wordalign                                      # noqa: E402
+        self.model, self.al = None, {}
+        chosen = {}
+        for w in self.words.values():
+            for item in heapq.nsmallest(TRAIN_PER_WORD, w.pool):
+                chosen[item[1]] = (item[2], item[3])
+        if not chosen:
+            return
+        fk = self.form_key
+        self.model = model = wordalign.Model(check=self.check)
+        ids = list(chosen)
+        for k in range(0, len(ids), 900):
+            self.check()
+            chunk = ids[k:k + 900]
+            for pid, dst in self.c.execute("SELECT id, dst FROM pair WHERE id IN (%s)" % (
+                    ",".join("?" * len(chunk))), chunk):
+                first, cnt = chosen[pid]
+                src = [fk.get(f, f) for (f,) in self.c.execute(
+                    "SELECT word FROM tok WHERE rowid >= ? AND rowid < ?", (first, first + cnt))]
+                model.add(src, [key for _s, key in self.gx.tokens(dst)])
+        n_pairs = len(model.pairs)
+        chosen = ids = None
+        if n_pairs < ALIGN_MIN_PAIRS:
+            # too few sentences to learn which word is which: as before alignment
+            self.model = None
+            self.has["aligned"] = 0
+            return
+        seed = {}
+        if self.dict_gloss and self.dict is not None:
+            stop = self.gx.stop()
+            for w in self.words.values():
+                if not w.entries or w.multi:
+                    continue
+                ks = set()
+                for (sense,) in self.dict.execute("SELECT sense FROM entry WHERE id IN (%s)" % (
+                        ",".join("?" * len(w.entries))), w.entries):
+                    for line in (sense or "").split("\n"):
+                        line = _PAREN_RE.sub(" ", line)
+                        ks |= {k for k in self.gx.keys(line) if k not in stop}
+                        # a form of another word ("compound of the infinitive dare with
+                        # gli") is seeded with that word's meaning: a rare word has too few
+                        # sentences to align on its own
+                        b = self.base_of(line.strip())
+                        if b:
+                            ks |= {k for k in self.gx.keys(self.base_gloss(b)) if k not in stop}
+                if ks:
+                    seed[w.key] = ks
+        model.fit(seed=seed)
+        self.has["aligned"] = n_pairs
+
+    def aligned_for(self, s, w):
+        """(gloss keys, phrases, {key or phrase: as written}) the alignment gives the word
+        in this sentence (trained on or not); None for a sentence from elsewhere (a
+        dictionary's example) or where the word is linked to nothing (a sentence that says nothing about it)."""
+        if self.model is None:
+            return None
+        got = self.al.get(s.get("pid"))
+        if got is None and s.get("pid") is not None and s.get("first") is not None:
+            # a pair the model was not trained on is aligned all the same: its word
+            # pairs are the model's from the other sentences that hold them
+            fk = self.form_key
+            got = ([fk.get(f, f) for (f,) in self.c.execute(
+                "SELECT word FROM tok WHERE rowid >= ? AND rowid < ?", (s["first"], s["first"] + s["n"]))],
+                self.gx.tokens(s["dst"]))
+        if not got or not got[1]:
+            return None
+        src, dt = got
+        parts = set(w.key.split()) if w.multi else {w.key}
+        mine = {i for i, k in enumerate(src) if k in parts}
+        if not mine:
+            return None
+        js = sorted(j for i, j in self.model.align(src, [k for _s, k in dt]) if i in mine)
+        noise, closed = self.gx.noise(), self.gx.closed()
+        js = [j for j in js if dt[j][1] not in noise]
+        if not js:
+            # linked to nothing: a rare word the model has too few sentences for, as often
+            # as a sentence that does not translate it; the whole sentence counts, as before
+            return None
+        keys = {dt[j][1] for j in js}
+        written = {dt[j][1]: dt[j][0] for j in js}
+        phrases = set()
+        run = [js[0]]
+        for j in js[1:] + [None]:
+            if j is not None and j - run[-1] <= 2 and all(dt[x][1] in noise for x in range(run[-1] + 1, j)):
+                run.append(j)
+                continue
+            # the very common words come off a phrase's ends: "slapped my" is `slapped`
+            while run and dt[run[0]][1] in closed:
+                run = run[1:]
+            while run and dt[run[-1]][1] in closed:
+                run = run[:-1]
+            if 2 <= len(run) <= 4:
+                pk = " ".join(dt[x][1] for x in run)
+                phrases.add(pk)
+                written[pk] = self.ws._span(s["dst"], dt, run[0], run[-1])
+            if j is not None:
+                run = [j]
+        return frozenset(keys), frozenset(phrases), written
+
     def expressions(self):
         """{word: [(its words, entry ids)]} of the dictionary's headwords of two to four
         words, built once: an expression a word stands in owns the translation it gives
@@ -919,6 +1066,18 @@ class _Builder:
                         self._exprs.setdefault(p, []).append((tuple(parts), tuple(ids)))
         return self._exprs
 
+    def entry_keys(self, ids):
+        """The gloss keys these dictionary entries' senses name (function words off); cached."""
+        got = self._sense_keys.get(("entries", ids))
+        if got is None:
+            stop = self.gx.stop()
+            ks = set()
+            for (sense,) in self.dict.execute("SELECT sense FROM entry WHERE id IN (%s)" % (
+                    ",".join("?" * len(ids))), ids):
+                ks |= {k for k in self.gx.keys(_PAREN_RE.sub(" ", sense or "")) if k not in stop}
+            got = self._sense_keys[("entries", ids)] = frozenset(ks)
+        return got
+
     def expr_keys(self, parts, ids):
         key = " ".join(parts)
         got = self._sense_keys.get(("expr", key))
@@ -932,18 +1091,36 @@ class _Builder:
         return got
 
     def explained(self, cands, w):
-        """{dst: gloss keys another word of the source sentence names, or an expression of
-        the dictionary the word stands in} (wordsense.find)."""
+        """{dst: gloss keys another word of the source sentence names, an expression of
+        the dictionary the word stands in, or another headword the sentence's form is also
+        a form of} (wordsense.find)."""
         if not self.dict_gloss:
             return None
         exprs = self.expressions()
         mine = [e for f in (w.forms | {w.key}) for e in exprs.get(f, ())
                 if " ".join(e[0]) != w.key] if self.L.spaced else []
+        # a form another headword also has gives that headword's meaning away only where
+        # the word's own is in its sentences: chiesa is `church` there, so "chiese" in
+        # "Tom chiese a Mary" is chiedere's `asked`; fiori, whose own senses (the suit of
+        # clubs) no sentence names, keeps fiore's `flowers`, which is what it is read as
+        homograph = set()
+        own = None
+        for f in {s.get("form_f") for s in cands} & set(self.form_other):
+            if own is None:
+                own = {k for k in self.sense_keys(w.key) if " " not in k}
+            # the word's own meaning, not the one the two headwords share: venduto is
+            # "sold" as a word and as vendere's form, and both are the same thing
+            mine_only = own - self.entry_keys(self.form_other[f])
+            if mine_only and any(mine_only & self.gx.keys(s["dst"]) for s in cands):
+                homograph.add(f)
         out = {}
         for s in cands:
             ks = set()
             for k in self.others_of(s, w):
                 ks |= self.sense_keys(k)
+            other = self.form_other.get(s.get("form_f")) if s.get("form_f") in homograph else None
+            if other:
+                ks |= self.entry_keys(other)
             if mine:
                 toks = [x for x in (self.fold(t) for t in self.words_of(s["src"])) if x]
                 for parts, ids in mine:
@@ -1171,6 +1348,23 @@ class _Builder:
             "SELECT p.dst FROM tok t JOIN pair p ON p.id = t.pair_id WHERE t.word IN (%s) "
             "LIMIT %d" % (",".join("?" * len(forms)), SAMPLE), forms)]
 
+    def sample_pairs(self, w, sample):
+        """The sample's pairs as aligned_for takes them: {dst, pid, first, n}."""
+        forms = sorted(w.forms)
+        want = set(sample)
+        out, seen = [], set()
+        for rid, pid, dst in self.c.execute(
+                "SELECT t.rowid, p.id, p.dst FROM tok t JOIN pair p ON p.id = t.pair_id "
+                "WHERE t.word IN (%s) LIMIT %d" % (",".join("?" * len(forms)), SAMPLE), forms):
+            if dst not in want or pid in seen:
+                continue
+            seen.add(pid)
+            rows = [r for (r,) in self.c.execute(
+                "SELECT rowid FROM tok WHERE rowid >= ? AND rowid < ? AND pair_id = ?",
+                (rid - 64, rid + 64, pid))]
+            out.append({"dst": dst, "pid": pid, "first": min(rows), "n": max(rows) - min(rows) + 1})
+        return out
+
     def others_of(self, s, w):
         if "words" in s:
             ws = s["words"]
@@ -1295,11 +1489,24 @@ class _Builder:
                 if b:
                     base_keys |= self.sense_keys(self.fold(b) or b)
                     base_keys |= gx.keys(self.base_gloss(b))
+            aligned = {}
+            for s in cands:
+                a = self.aligned_for(s, w)
+                if a is not None:
+                    aligned[s["dst"]] = a
+            if self.model is not None and len(aligned) < ALIGN_SAMPLE_BELOW:
+                # a rare word: its wider sample is aligned too, or too few sentences are left
+                # to name a translation (oltraggioso has two of its own)
+                for s in self.sample_pairs(w, sample):
+                    a = self.aligned_for(s, w)
+                    if a is not None:
+                        aligned[s["dst"]] = a
             trs = ws_mod.find([s["dst"] for s in cands], gx, named or None, self.synonyms, sample,
-                              explained=self.explained(cands, w) if named else None, base_keys=base_keys)
+                              explained=self.explained(cands, w) if named else None, base_keys=base_keys,
+                              aligned=aligned or None)
             hits = []
             for s in cands:
-                s["trans"], s["hit"] = ws_mod.assign(s["dst"], trs, gx)
+                s["trans"], s["hit"] = ws_mod.assign(s["dst"], trs, gx, aligned.get(s["dst"]))
                 hits.append((s["trans"], s["hit"]))
             ws_mod.shown_forms(hits, trs, gx)
             for t in trs:

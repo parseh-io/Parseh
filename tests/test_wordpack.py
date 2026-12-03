@@ -479,6 +479,76 @@ class Trust(Tree):
         self.assertEqual(c.execute("SELECT shown FROM trans WHERE key='chiamarla'").fetchone()[0], "call")
 
 
+class Aligned(Tree):
+    """Word alignment (lib/wordalign.py): a word's translations come from the words of the
+    translation aligned to it, not from everything the translation holds.  A fixture is far
+    below ALIGN_MIN_PAIRS, so the threshold is lowered here; each test fails with it raised."""
+
+    def build_aligned(self, on=True):
+        # in a fixture this small every word is among the commonest hundred, whose own senses
+        # sense_keys() leaves to their sentences (EXPLAIN_RANK): that rule is off here
+        with patch.object(wordpack, "ALIGN_MIN_PAIRS", 0 if on else 10 ** 9), \
+                patch.object(wordpack, "ALIGN_MIN_FREE_MB", 0), patch.object(wordpack, "EXPLAIN_RANK", 0):
+            c = self.build()
+        self.assertEqual(bool(wordpack.about("it", "en")["has"]["aligned"]), on)
+        return c
+
+    def trans(self, c, key):
+        return [r[0] for r in c.execute("SELECT shown FROM trans WHERE key=? ORDER BY rowid", (key,))]
+
+    def test_a_neighbours_word_is_not_the_words_translation(self):
+        # novello's sentences are all about the beach, and none says the dictionary's "newly
+        # made": `young` is novello's, `beach` spiaggia's
+        rows = [("Il vino novello sulla spiaggia è buono.", "The young wine on the beach is good."),
+                ("Bevo vino novello in spiaggia.", "I drink young wine at the beach."),
+                ("Sulla spiaggia c'è vino novello.", "There is young wine on the beach."),
+                ("Un vino novello e una spiaggia.", "A young wine and a beach.")]
+        rows += [("La spiaggia è %s." % a, "The beach is %s." % b) for a, b in (
+            ("bella", "beautiful"), ("grande", "big"), ("vuota", "empty"), ("calda", "hot"),
+            ("piena", "full"), ("lontana", "far"))]
+        rows += [("Il vino è %s." % a, "The wine is %s." % b) for a, b in (
+            ("rosso", "red"), ("buono", "good"), ("caro", "expensive"), ("dolce", "sweet"))]
+        self.corpus("it", "en", rows + FILLER_IT + CANE)
+        # spiaggia is in no dictionary here: no other rule can give `beach` to it
+        self.dictionary("it", ITALIAN_DICT + [(60, "novello", "adj", "newly made", []),
+                                              (62, "vino", "noun", "wine", [])])
+        got = self.trans(self.build_aligned(), "novello")
+        self.assertIn("young", got)
+        self.assertNotIn("beach", got)
+
+    def test_a_translation_of_two_words_is_kept_whole(self):
+        # cognome is "last name" in its sentences, which no sense of it writes
+        rows = [("Qual è il tuo cognome?", "What is your last name?"),
+                ("Il mio cognome è Rossi.", "My last name is Rossi."),
+                ("Non so il suo cognome.", "I don't know his last name."),
+                ("Scrivi qui il cognome.", "Write your last name here."),
+                ("Il cognome di Tom è lungo.", "Tom's last name is long.")]
+        rows += [("Nome %s." % n, "Name %s." % n) for n in ("Anna", "Luca", "Marco", "Sara", "Paolo", "Giulia")]
+        rows += [("Ultimo %s." % a, "Last %s." % b) for a, b in (
+            ("treno", "train"), ("giorno", "day"), ("libro", "book"), ("pezzo", "piece"))]
+        self.corpus("it", "en", rows + FILLER_IT + CANE)
+        self.dictionary("it", ITALIAN_DICT + [(70, "cognome", "noun", "surname", []),
+                                              (71, "nome", "noun", "name", []),
+                                              (72, "ultimo", "adj", "last", [])])
+        self.assertEqual(self.trans(self.build_aligned(), "cognome")[:1], ["last name"])
+
+    def test_a_form_another_word_also_has_gives_that_words_meaning_away(self):
+        # "chiese" is churches and chiedere's "asked": chiesa is `church`, never `asked`
+        rows = [("Tom chiese a Maria di venire.", "Tom asked Maria to come."),
+                ("Lei chiese un caffè.", "She asked for a coffee."),
+                ("Mi chiese dove fosse.", "He asked me where it was."),
+                ("Gli chiese aiuto.", "She asked him for help."),
+                ("La chiesa è vecchia.", "The church is old."),
+                ("Andiamo in chiesa domenica.", "We go to church on Sunday."),
+                ("Le chiese di Roma sono belle.", "The churches of Rome are beautiful.")]
+        self.corpus("it", "en", rows + FILLER_IT + CANE)
+        self.dictionary("it", ITALIAN_DICT + [(80, "chiesa", "noun", "church", ["chiese"]),
+                                              (81, "chiedere", "verb", "to ask", ["chiese", "chiesto"])])
+        got = self.trans(self.build_aligned(), "chiesa")
+        self.assertIn("church", got)
+        self.assertNotIn("asked", got)
+
+
 class Helps(Tree):
     def arasaac(self, locale, words, facts):
         with open(os.path.join(self.dirs["arasaac"], "index.%s.json" % locale), "w", encoding="utf-8") as f:

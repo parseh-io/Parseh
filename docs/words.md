@@ -49,6 +49,7 @@ freezing cold!".
 | `lib/getsyn.py` | `mt/lexnames.en.json`, WordNet's coarse classes |
 | `lib/wordpack.py` | the practice pack `corpus/<key>-<gloss>.words.db`: schema and builder |
 | `lib/wordsense.py` | translations of a word from the corpus (and the dictionary); sentences to senses |
+| `lib/wordalign.py` | word alignment (IBM Model 1, both directions): which gloss words are which word's |
 | `lib/wordgen.py` | a unit and its state in, an `:::exercise` block and its origin out; typed-answer judging |
 | `lib/wordstore.py` | `words/<key>-<gloss>/`: schedules, settings, placement, blocked list, the queue, adding |
 | `lib/wordspage.py`, `lib/words.js`, `lib/words.css` | the door's pages and their client |
@@ -262,6 +263,40 @@ sentence frames ("Tom has studied French"), and it took 500 good translations wi
 
 Left for later: an idiom the dictionary does not list (cognizione `track` from "perdere la
 cognizione del tempo") is still taken.
+
+### Which word went where: word alignment (2026-12-03, the owner: "by helping with the translator")
+
+`lib/wordalign.py`, used by `_Builder.align_pass` / `aligned_for` and `wordsense.find` / `assign`.
+IBM Model 1 trained by EM in both directions over each word's best `TRAIN_PER_WORD` (8) pairs,
+seeded by the dictionary (a compound's base word's gloss seeds it too); a link both directions agree
+on, grown to neighbouring gloss words, then any word left unlinked takes its likeliest free gloss
+word. Pure Python (a device has no numpy); training pairs are held as arrays of ids and let go after
+training; every sentence, trained on or not, is aligned when the word is built.
+
+What it changes:
+
+- **Two views of a sentence.** A translation a dictionary sense names is still confirmed, counted
+  and assigned on the whole translation ("fountain pen" for stilo stays whole). A translation found
+  only in the sentences must be aligned to the word: `beach` is spiaggia's, not novello's.
+- **A phrase the alignment keeps whole** is a translation (cognome `last name`, not `last`), where
+  it recurs; it takes in its own words as variants. Pronouns, auxiliaries, prepositions and the like
+  (`_EN_CLOSED`; other gloss languages: the commonest words) come off its ends, and are never a
+  sentences-only translation on their own ("wouldn't" for vinto); demonstratives stay (questi `these`).
+- **A form another headword also has** (chiese: churches, and chiedere's "asked"; sole: sun, and the
+  feminine plural of solo): that headword's senses explain a translation away -- only where the
+  word's own meaning, one the two do not share, is in its sentences. fiori (whose own entry is the
+  suit of clubs) keeps `flowers`; venduto keeps `sold`.
+- A word linked to nothing in a sentence (a rare one the model knows too little of) counts that
+  sentence whole, as before; a rare word (`ALIGN_SAMPLE_BELOW`) has its wider sample aligned too.
+
+Measured on the owner's data against the build before alignment: Italian 852 of 14 769 leading
+translations changed (read by hand: mostly better -- sfiga `bad luck`, cavia `guinea pig`, cognome
+`last name`, stilo `fountain pen`, vivo `alive`, chiesa `church` not `asked`; a few worse, costa
+`Meat` where its sentences are costare's), 129 words lost every translation (nearly all junk: aiutarci
+`us`, saputo `you'd`); Persian 39 of 2 524 changed, Japanese 1 435 of 20 316 (about two better for
+one worse). Cost: Italian 27 s / 254 MB → 46 s / 458 MB, Japanese 30 s / 277 MB → 66 s / 666 MB.
+So a build leaves alignment out (`has.aligned` 0) with less than `ALIGN_MIN_FREE_MB` (1 000) free,
+or under `ALIGN_MIN_PAIRS` (2 000) training pairs, where a model learns nothing.
 
 ## Units and keys
 
