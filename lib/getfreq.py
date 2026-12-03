@@ -338,9 +338,13 @@ def fetch_for_pack(code, gloss, say=print, progress=None, cancel=None, hold=None
     except download.Cancelled:
         raise
     except SystemExit as e:
-        return str(e) or "the frequency list could not be fetched"
-    except Exception as e:                                     # noqa: BLE001 -- the pack is built without it
-        return "the frequency list could not be fetched (%s)" % e
+        # build's own words are for its Get button ("the next try carries on"); a pack's page says it shorter
+        why = str(e)
+        if why.startswith("could not download"):
+            return "the frequency list could not be fetched (no network answered)"
+        return why or "the frequency list could not be fetched"
+    except Exception:                                          # noqa: BLE001 -- the pack is built without it
+        return "the frequency list could not be fetched"
     return "fetched"
 
 

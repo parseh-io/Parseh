@@ -290,7 +290,7 @@ class ThinPair(StandIn):
         res = wordspage._build_work(FakeTask(), "it", "en")
         self.assertFalse(getfreq.installed("it"))
         self.assertIn("ranked by its sentences", res["line"])
-        self.assertIn("could not download", res["note"])
+        self.assertIn("could not be fetched (no network answered)", res["note"])
         c = wordpack.open("it", "en")
         self.addCleanup(c.close)
         self.assertFalse(json.loads(c.execute("SELECT value FROM meta WHERE key = 'has'").fetchone()[0])
