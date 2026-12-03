@@ -562,6 +562,8 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
     if form == 5 and not meanings:
         form = 1
     hinted = form == 1 or (form == 2 and st != "mature") or (form == 5 and st != "mature")
+    # "cards": a reading or transliteration on the cards, as a deck's vocab card has
+    # them; "always": also after a meaning choice; "off": nowhere.
     reading = reading_of(code, word["head"]) if cfg.get("reading", "cards") != "off" else {}
 
     ex = {"form": form, "direction": direction, "graded": "auto",
@@ -638,7 +640,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
             fields = [("prompt", "What does the word in bold mean here? [%s]{tl}%s"
                        % (marked, footref)),
                       ("image", PICTURE % show_pic if show_pic else "")]
-            if reading.get("translit") or reading.get("reading"):
+            if cfg.get("reading") == "always" and (reading.get("translit") or reading.get("reading")):
                 fields.append(("explanation-correct", "%s: %s" % (
                     _clean(word["head"]), _clean(" · ".join(x for x in (reading.get("reading"),
                                                                        reading.get("translit")) if x)))))

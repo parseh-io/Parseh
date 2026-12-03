@@ -235,6 +235,20 @@ class Rules(Base):
         bits = (1 << getarasaac.FLAGS.index("violence")) | (1 << getarasaac.FLAGS.index("sex"))
         self.assertEqual(wordgen.SENSITIVE, bits)
 
+    def test_reading_and_transliteration_as_the_cards_have_them(self):
+        old = wordgen.reading_of
+        wordgen.reading_of = lambda code, head: {"reading": "kana-of-" + head, "translit": "rom-" + head}
+        self.addCleanup(setattr, wordgen, "reading_of", old)
+        card = self.make("cavallo", cfg={"cards": "flip"})
+        self.assertIn("reading: kana-of-cavallo", card["markdown"])
+        self.assertIn("transliteration: rom-cavallo", card["markdown"])
+        self.assertEqual(errors_of(card, "it"), [])
+        self.assertNotIn("rom-", self.make("cavallo", cfg={"cards": "flip", "reading": "off"})["markdown"])
+        choice = self.make("cane", LEARNING, direction="comprehension")
+        self.assertNotIn("explanation-correct", choice["markdown"])
+        choice = self.make("cane", LEARNING, direction="comprehension", cfg={"reading": "always"})
+        self.assertIn("explanation-correct: cane: kana-of-cane · rom-cane", choice["markdown"])
+
     def test_origin_names_tatoeba_numbers_and_licence(self):
         ex = self.make("cane", LEARNING, "o", avoid={"pivot:1-2-3"})
         self.assertRegex(ex["footnotes"], r"Tatoeba #\d+ by ann, #\d+ by bob; CC BY 2\.0 FR\.")

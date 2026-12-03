@@ -137,7 +137,7 @@ def italian(path):
           pict=[(2500, 1, 0)]),
         W("uva", 175, [("grape", "grapes", 1)], pos="noun", gloss="grapes", topics=["noun.food"],
           pict=[(2501, 1, 0)]),
-        W("cagnolino", 300, [("dog", "puppy", 2)], pos="noun", gloss="puppy", topics=["noun.animal"]),
+        W("cagnolino", 122, [("dog", "puppy", 2)], pos="noun", gloss="puppy", topics=["noun.animal"]),
         W("banca", 400, [("bank", "bank", 3, 1), ("bench", "bench", 3, 1)], pos="noun", gloss="bank",
           sents=[S("La banca chiude alle cinque oggi.", "The bank closes at five today.", "banca", "bank",
                    "bank"),
