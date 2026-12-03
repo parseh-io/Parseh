@@ -9,6 +9,9 @@ tree) over an empty shelf, with what the Words door is driven on:
     pair, so the pair's page has its sentences and its pack;
   * a PERSIAN-ENGLISH PACK with no corpus beside it (a device may hold the pack
     alone): right to left, a word with the zero-width non-joiner;
+  * a PERSIAN DICTIONARY of ten words with their sounds, which the target sentence's
+    transliteration line is made from; a second human translation of one Italian
+    gloss sentence in the Italian pack's `alt`;
   * two ARASAAC pictures (2317 and 2400) in the tree's own arasaac/;
   * German-English with nothing: "Get them" says the size first.  What it would
     cost is answered here, never asked of the network;
@@ -65,8 +68,25 @@ def build(tmp):
     os.symlink(str(REPO / "youtube" / "lib"), str(root / "youtube" / "lib"))
     for d in ("library", "exercises", "anki", "dict", "words", "config"):
         (tmp / d).mkdir(exist_ok=True)
-    words_fixture.italian(wordpack.path_for("it", "en")).close()
+    it = words_fixture.italian(wordpack.path_for("it", "en"))
+    # every human translation of a gloss sentence (the pack's `alt`): a second Italian one for the sofa
+    it.execute("INSERT INTO alt VALUES (?, ?)", ("The dog sleeps on the red sofa.", "Il cane dorme sul divano rosso."))
+    it.execute("INSERT INTO alt VALUES (?, ?)", ("The dog sleeps on the red sofa.", "Sul divano rosso dorme il cane."))
+    it.commit()
+    it.close()
     words_fixture.persian(wordpack.path_for("fa", "en")).close()
+    # a Persian dictionary of six words, with their sounds: the sentence's transliteration comes from it
+    import lookup
+    d = lookup.create(lookup.path_for("fa"))
+    for eid, (head, sound) in enumerate((("سگ", "sag"), ("من", "man"), ("در", "dar"), ("خانه", "xāne"),
+                                         ("خواب", "xāb"), ("است", "ast"), ("این", "in"), ("کار", "kār"),
+                                         ("را", "rā"), ("امروز", "emruz")), 1):
+        d.execute("INSERT INTO entry (id, headword, pos, sense, translit) VALUES (?,?,?,?,?)",
+                  (eid, head, "noun", "a word", sound))
+        d.execute("INSERT INTO form (form, entry_id) VALUES (?,?)", (head, eid))
+    d.execute("INSERT INTO meta VALUES ('built', '2026-12-01')")
+    d.commit()
+    d.close()
     for code in ("it", "ja"):
         c = corpus.create(corpus.path_for(code, "en"))
         c.execute("INSERT OR REPLACE INTO meta VALUES ('pairs', '12')")
