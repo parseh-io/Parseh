@@ -73,11 +73,18 @@ pack.
 ## When the pack is out of date
 
 **Rebuild** a pair's sentences on the reading-help page — Tatoeba gains
-sentences every week — or fetch its dictionary again, and the pack no
-longer matches them. The card then says *The pack is out of date*, and why,
-with **Build it again**. Nothing is rebuilt behind your back: a large
-pack takes minutes, so it is yours to start. Until you do, the door goes on
-studying from the pack it has.
+sentences every week — and the pack is built again by itself as soon as
+they are here, if the pair has one. It is ordinary work: the pair's page
+shows its progress, the list of work under way has it with **Cancel**, and
+until it is done the door goes on studying from the pack it has. If it is
+stopped or fails, the old pack stays, and the card says *The pack is
+behind*, with **Build it again**.
+
+A dictionary installed or fetched again after the pack is yours to bring
+in: the card says *The pack is behind*, and why, with **Build it again**.
+A large pack takes minutes, so it is never started behind your back for
+that. Your progress is untouched either way: it is kept by the word, not
+by the pack.
 
 ## A pair glossed in a language other than English
 

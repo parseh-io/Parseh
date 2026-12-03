@@ -196,9 +196,12 @@ def pack_job(code, gloss):
 
 
 def pack_from(code, gloss):
-    """The paired computers to offer for building the pack: [{"id", "name", "reachable", "can", "why"}],
-    those that can first.  Asked only when the learner opens the sheet: it may ask each computer."""
+    """The paired computers to offer for building the pack: [{"id", "name", "reachable", "can", "why",
+    "size", "size_how"}], those that can first.  Asked only when the learner opens the sheet: it may ask
+    each computer.  `size` is the pack's size as that computer's answer gives it: its own pack's when it
+    has one ("theirs"), else estimated from its corpus's pairs ("estimate"); None when it said nothing."""
     import syncjobs
+    import wordjobs
     out = []
     for p in syncjobs.who_can("words-pack", {"lang": code, "gloss": gloss}):
         why = ""
@@ -206,9 +209,26 @@ def pack_from(code, gloss):
             why = "it has no %s sentences, or it does not take jobs" % wordjobs_pair(code, gloss)
         elif p.get("can") is None:
             why = "not heard from yet"
-        out.append(dict(p, why=why))
+        row = ((syncjobs.heard_caps(p["id"]) or {}).get("word_packs") or {}).get("%s-%s" % (code, gloss))
+        size, how = None, ""
+        if isinstance(row, dict):
+            own = row.get("pack") if isinstance(row.get("pack"), dict) else {}
+            if own.get("state") == "current" and own.get("size"):
+                size, how = int(own["size"]), "theirs"
+            else:
+                size = wordjobs.estimate_size(code, gloss, row.get("pairs"))
+                how = "estimate" if size else ""
+        out.append(dict(p, why=why, size=size, size_how=how))
     out.sort(key=lambda p: (p["can"] is not True, p.get("reachable") is False))
     return out
+
+
+def pack_room(code, gloss):
+    """The room the "Build it on another computer" sheet says, as the reading help's Get sheet does:
+    {"free": bytes free where the pack goes, "estimate": its size from the packs measured, or None}."""
+    import lookuppage
+    import wordjobs
+    return {"free": lookuppage.disk_free(wordpack.CORPUS_DIR), "estimate": wordjobs.estimate_size(code, gloss)}
 
 
 def wordjobs_pair(code, gloss):
@@ -327,8 +347,18 @@ def _build_work(t, code, gloss):
     def cancel():
         return t.cancelled()
     path = wordpack.build(code, gloss, say=say, progress=progress, cancel=cancel)
+    _caps_changed()
     return {"line": "The practice pack is ready", "path": os.path.relpath(path or wordpack.path_for(code, gloss),
                                                                          ROOT)}
+
+
+def _caps_changed():
+    """A device asking this computer for packs hears of the new one at once (lib/syncjobs.py caps_changed)."""
+    try:
+        import syncjobs
+        syncjobs.caps_changed()
+    except Exception:                                          # noqa: BLE001 -- no jobs here: nobody asks
+        pass
 
 
 def build_start(code, gloss):
@@ -348,6 +378,21 @@ def build_start(code, gloss):
         rel = os.path.relpath(wordpack.path_for(code, gloss), ROOT)
         return T.start("words", "Starting", lambda t: _build_work(t, code, gloss), expect=rel,
                        resume={"kind": TASK_KIND, "code": L.key, "gloss": G.code}, label=label, pair=pair)
+
+
+def rebuild_after_corpus(code, gloss):
+    """A REBUILT CORPUS REBUILDS THE PACK (the owner's spec, "The practice pack"): called by the reading
+    help when it has fetched a pair's sentences again (serve.py `_reading_work`) -> the build's task id, or
+    None when the pair has no pack to bring up to date.  Only a pack that is here is built again -- a pair
+    never studied gets none behind the learner's back -- and it is an ordinary build (a task with its
+    progress and Cancel, on the activity list and the pair's page): the corpus's own job has already
+    ended well, and a build stopped or failed leaves the old pack, which the page then calls behind with
+    "Build it again".  Schedules are untouched: their keys are words.  A pack fetched from another
+    computer is built here too, once this device has sentences of its own."""
+    _caps_changed()                                            # the sentences' stamp a device compares with
+    if not os.path.isfile(wordpack.path_for(code, gloss)) or not can_build() or not _corpus().available(code, gloss):
+        return None
+    return build_start(code, gloss)
 
 
 def build_resume(t):
@@ -904,7 +949,7 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
             started()
             return h.send_json(decks_of(code))
         if what == "from":
-            return h.send_json({"ok": True, "computers": pack_from(code, gloss)})
+            return h.send_json(dict(pack_room(code, gloss), ok=True, computers=pack_from(code, gloss)))
         return h.send_json({"ok": True, "build": build_task(code, gloss), "pack": pack_state(code, gloss),
                             "job": pack_job(code, gloss)})
     if method != "POST" or what not in POSTS:

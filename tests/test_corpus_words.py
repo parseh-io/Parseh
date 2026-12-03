@@ -222,6 +222,38 @@ class Pivot(Case):
         self.assertFalse(os.path.isdir(os.path.join(self.dir, "_dl")))
 
 
+class FetchedAgain(Case):
+    def test_every_thread_reads_a_corpus_fetched_again(self):
+        # a0.8.0 lane K: one thread (a browser's kept-alive connection) held the old file open while another saw
+        # the new one first and wrote the shared stamp; the first then read the old corpus for ever
+        import threading
+
+        def make(built):
+            c = corpus.create(corpus.path_for("it", "en"))
+            c.execute("INSERT OR REPLACE INTO meta VALUES ('built', ?)", (built,))
+            c.commit()
+            c.close()
+        make("2026-12-01")
+        ask, said = threading.Event(), []
+        done = threading.Event()
+
+        def kept_alive():
+            said.append(corpus.about("it", "en")["built"])
+            ask.wait(10)
+            said.append(corpus.about("it", "en")["built"])
+            done.set()
+        t = threading.Thread(target=kept_alive)
+        t.start()
+        while not said:
+            pass
+        make("2026-12-09")
+        self.assertEqual(corpus.about("it", "en")["built"], "2026-12-09")      # another thread sees it first
+        ask.set()
+        done.wait(10)
+        t.join()
+        self.assertEqual(said, ["2026-12-01", "2026-12-09"])
+
+
 class Plan(Case):
     def test_a_measured_pivoted_pair_counts_its_middles_here(self):
         dl = os.path.join(self.dir, "_dl")
