@@ -1,4 +1,4 @@
-## [a0.7.5] - unreleased
+## [a0.7.5] - 2026-12-03
 ### Added
 - Work cut off by a restart goes on: downloads, files fetched from a computer, jobs, films sent, backup loads
 - On another device, resumed downloads wait for Wi-Fi, with Go on over mobile data and a setting to allow it

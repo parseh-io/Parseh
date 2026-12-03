@@ -15,7 +15,7 @@ change. A new version comes in from **Settings → Updating Parseh**
 ([Updating Parseh](../getting-started/updating.md)), which compiles this
 guide and rebuilds the readers by itself.
 
-## a0.7.5 — not yet released
+## a0.7.5 — 3 December 2026
 
 - **Work cut off by a restart goes on.** When Parseh stops in the middle of something — closed, a computer turned off, the app stopped by Android — it carries on once it starts again: a download of the reading help (and **Get everything** as a whole), the files another device fetches from a computer, a film being sent to another device (from the last piece that arrived), and loading a backup (only the parts still missing). A job sent to a computer that restarted goes back into the queue for whichever computer takes it. The page of that work says *Resumed after Parseh restarted*, with **Cancel**; a backup whose file has gone offers **Choose the backup again**. [After a restart](../getting-started/working-indicator.md#after-a-restart).
 - **On mobile data, it waits for Wi-Fi.** On another device, work that goes on by itself after a restart waits for Wi-Fi while the device is on mobile data, and says *Waiting for Wi-Fi — 340 MB left* with **Go on over mobile data**. The setting **Resume large downloads on mobile data**, off until you turn it on, lets all of it go on over any network. What you start yourself is never held back. [On mobile data](../getting-started/working-indicator.md#mobile-data).
