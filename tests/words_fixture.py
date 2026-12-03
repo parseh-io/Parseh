@@ -25,9 +25,11 @@ def W(key, rank, trans=(), *, head=None, pos="", gloss="", forms=(), topics=(), 
             "level": level or wordpack.level_of(rank)}
 
 
-def S(src, dst, form, trans="", hit="", *, whole=1, source=1, others=(), ref=None, origin=None):
+def S(src, dst, form, trans="", hit="", *, whole=1, source=1, others=(), ref=None, origin=None, help=()):
+    """help: [(word as written, its gloss)], a harder word of the sentence tapped for its meaning"""
     return {"src": src, "dst": dst, "form": form, "trans": trans, "hit": hit, "whole": whole,
-            "source": source, "others": list(others), "ref": ref, "origin": origin}
+            "source": source, "others": list(others), "ref": ref, "origin": origin,
+            "help": [list(h) for h in help]}
 
 
 _TEMPLATES = {}
@@ -108,11 +110,18 @@ def _make(path, lang, gloss, words, bands=None):
             origin = s["origin"] if s["origin"] is not None else (
                 {"tatoeba": [{"no": 1000 + n, "by": "ann", "lang": lang},
                              {"no": 5000 + n, "by": "bob", "lang": gloss}]} if s["source"] == 1 else {})
-            c.execute("INSERT INTO sent VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            helps = []
+            for word, gloss_ in s.get("help") or ():
+                h = s["src"].find(word)
+                while h >= 0 and at <= h < at + len(s["form"]):          # not inside the word asked
+                    h = s["src"].find(word, h + 1)
+                assert h >= 0, (s["src"], word)
+                helps.append({"key": word.lower(), "at": h, "len": len(word), "gloss": gloss_})
+            c.execute("INSERT INTO sent VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                       (n, w["key"], s["trans"], s["source"], s["src"], s["dst"], s["form"], at,
                        len(s["form"]), s["hit"], w["level"], len(s["src"].split()), s["whole"],
                        s["ref"] or "tatoeba:%d-%d" % (1000 + n, 5000 + n), json.dumps(origin),
-                       json.dumps(s["others"])))
+                       json.dumps(s["others"]), json.dumps(helps, ensure_ascii=False) if helps else ""))
     c.commit()
     return c
 
@@ -124,7 +133,7 @@ def italian(path):
         W("cane", 120, [("dog", "dog", 4)], pos="noun", gloss="dog", forms=("cane", "cani"),
           topics=["noun.animal"], pict=[(2317, 1, 0)], sents=[
               S("Il cane dorme sul divano rosso.", "The dog sleeps on the red sofa.", "cane", "dog", "dog",
-                others=["il", "dormire", "sul", "divano", "rosso"]),
+                others=["il", "dormire", "sul", "divano", "rosso"], help=[("divano", "sofa, couch")]),
               S("Ho visto un cane nero ieri sera.", "I saw a black dog last night.", "cane", "dog", "dog",
                 others=["ho", "visto", "un", "nero", "ieri", "sera"]),
               S("I cani abbaiano tutta la notte.", "The dogs bark all night long.", "cani", "dog", "dogs",
@@ -190,7 +199,8 @@ def persian(path):
     zw = "‌"
     words = [
         W("سگ", 50, [("dog", "dog", 3)], gloss="dog", pict=[(2317, 1, 0)], sents=[
-            S("سگ من در خانه خواب است.", "My dog is asleep at home.", "سگ", "dog", "dog")]),
+            S("سگ من در خانه خواب است.", "My dog is asleep at home.", "سگ", "dog", "dog",
+              help=[("خواب", "sleep")])]),
         W("میکنم", 60, [("do", "I do", 3)], head="می" + zw + "کنم", gloss="I do",
           forms=("میکنم",), sents=[
               S("من این کار را می" + zw + "کنم امروز.", "I do this work today.", "می" + zw + "کنم", "do", "do")]),
@@ -204,7 +214,8 @@ def persian(path):
 def japanese(path):
     words = [
         W("犬", 40, [("dog", "dog", 3)], gloss="dog", sents=[
-            S("犬は庭で寝ています。", "The dog is sleeping in the garden.", "犬", "dog", "dog")]),
+            S("犬は庭で寝ています。", "The dog is sleeping in the garden.", "犬", "dog", "dog",
+              help=[("庭", "garden")])]),
         W("猫", 45, [("cat", "cat", 3)], gloss="cat"),
         W("鼠", 46, [("mouse", "mouse", 3)], gloss="mouse"),
         W("パン", 47, [("bread", "bread", 3)], gloss="bread"),

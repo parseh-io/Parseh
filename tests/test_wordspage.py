@@ -174,6 +174,15 @@ class Served(unittest.TestCase):
                          ["topics from Wiktionary's labels, WordNet and ARASAAC", "your books and videos as topics"])
         self.assertEqual(H({"pivots": True, "used": {"pivots": 0}}, "fa"), [])   # an empty pivot table
         self.assertEqual(H({"pictograms": "en"}, "en"), ["ARASAAC's pictograms"])
+        # the sentence lengths the pack chose (A4), in the corpus's own units, and the glossed harder words (A5)
+        self.assertEqual(H({"helped": 12}, "ja", {"short": 5, "min": 8, "max": 20, "by": "corpus"}),
+                         ["sentences of 8 to 20 pieces (5 to 7 when a word has few), the lengths this pair's "
+                          "sentences have", "a harder word in 12 sentences, its meaning shown on a tap"])
+        self.assertEqual(H({}, "ca", {"short": 4, "min": 6, "max": 15, "by": "default"}),
+                         ["sentences of 6 to 15 words (4 to 5 when a word has few), Italian's: too few sentences "
+                          "to measure their own"])
+        self.assertEqual(H({}, "tr", {"short": 4, "min": 5, "max": 15, "by": "corpus"}),
+                         ["sentences of 5 to 15 words (4 when a word has few), the lengths this pair's sentences have"])
         # a pack built before these counts says what it said
         self.assertEqual(H({"examples": True, "topics": True, "pivots": True}, "it"),
                          ["Wiktionary's example sentences", "topics", "sentences through a third language"])

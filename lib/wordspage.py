@@ -74,7 +74,7 @@ NOT_ENGLISH = ("Glossed in %s, the door has no dictionary-led senses and no Wikt
 TOPIC_SOURCES = (("wiktionary", "Wiktionary's labels"), ("wordnet", "WordNet"), ("arasaac", "ARASAAC"))
 
 
-def helps(has, code=""):
+def helps(has, code="", lengths=None):
     """What the pack has, in words, for the pair's page: `has` is the pack's meta (wordpack).
 
     A pack built since the a0.8.0 review counts what it USED (`used`: sentences kept by source,
@@ -112,6 +112,17 @@ def helps(has, code=""):
         out.append("sentences through a third language")
     if (used.get("chunks") if used is not None else has.get("chunks")):
         out.append("your own glossed chunks")
+    # the sentence lengths the pack chose (wordpack.lengths_from), in the corpus's own words: a
+    # Japanese or Chinese sentence is counted in the pieces it was cut into
+    if isinstance(lengths, dict) and lengths.get("min"):
+        unit = "words" if languages.get_or_default(code).spaced else "pieces"
+        said = "sentences of %d to %d %s (%d%s when a word has few)" % (
+            lengths["min"], lengths["max"], unit, lengths["short"],
+            "" if lengths["short"] == lengths["min"] - 1 else " to %d" % (lengths["min"] - 1))
+        out.append(said + (", the lengths this pair's sentences have" if lengths.get("by") == "corpus"
+                           else ", Italian's: too few sentences to measure their own"))
+    if has.get("helped"):
+        out.append("a harder word in %d sentences, its meaning shown on a tap" % has["helped"])
     return out
 
 
@@ -207,7 +218,11 @@ def pack_state(code, gloss, corpus_built=""):
             has = json.loads(meta.get("has") or "{}")
         except ValueError:
             has = {}
-        out["has"] = helps(has, code)
+        try:
+            lengths = json.loads(meta.get("lengths") or "null")
+        except ValueError:
+            lengths = None
+        out["has"] = helps(has, code, lengths)
         out["pictograms"] = bool(isinstance(has, dict) and has.get("pictograms"))
         # whose ranks the levels are cut from: a frequency list's, or the sentences' own count (lane I)
         out["ranked_by_list"] = bool(isinstance(has, dict) and has.get("frequency_list"))
@@ -463,7 +478,7 @@ def exercise_view(code, r, studio_base="/studio"):
            "next_due": r.get("next_due"), "preview": r.get("preview") or {}, "post": r["post"],
            "html": render(code, ex, studio_base)}
     for k in ("form", "graded", "hint", "accept", "near", "judge_lang", "origin", "sentence", "trans", "word",
-              "answer", "markdown", "footnotes", "direction"):
+              "answer", "markdown", "footnotes", "direction", "help"):
         out[k] = ex.get(k)
     out["form_name"] = wordgen.FORMS.get(ex.get("form"), "")
     out["form1"] = bool(r.get("form1"))

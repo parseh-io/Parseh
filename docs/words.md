@@ -163,7 +163,9 @@ can hold the pack without the corpus.
 ```
 meta(key TEXT PRIMARY KEY, value TEXT)
    -- format, lang, gloss, built, corpus_built, dict_built, bands (JSON: [{level, words, usable, ready}]),
-   -- has (JSON: which sources and helps the pack had: numbers, pivots, examples, topics, chunks, pictograms, senses_by)
+   -- has (JSON: which sources and helps the pack had: numbers, pivots, examples, topics, chunks, pictograms, senses_by),
+   -- lengths (JSON: the sentence lengths this corpus's pack used, {short, min, max, mid: [lo, hi], by: corpus|default,
+   --          pairs}; about() decodes it; a pack built before it has none: read as 4, 6-15)
 word(key TEXT PRIMARY KEY,   -- the unit key of the whole word: the folded headword
      head TEXT,              -- the headword as written
      pos TEXT, rank INTEGER, level INTEGER, multi INTEGER /* 1: several words, give up */,
@@ -181,7 +183,9 @@ sent(id INTEGER PRIMARY KEY, key TEXT, trans TEXT /* '' = unsorted */, source IN
      ref TEXT /* the stable reference: tatoeba:<src_no>-<dst_no> | pivot:<src_no>-<mid_no>-<dst_no> |
                  wiktionary:<headword>:<sense>:<n> | chunk:<book or video>:<chunk> | text:<sha1 of src+tab+dst, 12 hex> */,
      origin TEXT /* JSON: what the origin sheet says, see wordgen */,
-     others TEXT /* JSON: the folded word keys of the sentence's other words */)
+     others TEXT /* JSON: the folded word keys of the sentence's other words */,
+     help TEXT /* '' or JSON [{key, at, len, gloss}]: the sentence's words harder than the word's band,
+                  where they stand in src (characters) and the meaning the study page shows on a tap */)
 pict(key TEXT, pid INTEGER, names INTEGER /* how many pictograms the word names */, flags INTEGER)
 alt(dst TEXT /* a gloss sentence of a kept whole sentence */, src TEXT /* a target sentence the corpus links to it */)
                              -- index alt_ix; PACK_FORMAT 2 (a0.8.0 review)
@@ -196,8 +200,9 @@ list longer than that is not read). A `dst` whose only `src` is the kept sentenc
 written. They are in the pack because a device may hold the pack without the corpus. `meta.has.alternatives`
 counts the rows. `PACK_FORMAT` went to 2 with it: a pack of format 1 is built again.
 
-Rules of the build: sentences 6–15 words (4–5 kept, scored lower, only when a word has fewer than three),
-the word in the sentence's own band and preferably its rarest word, no near-duplicates (`NEAR_DUP = 0.7`:
+Rules of the build: sentences 6–15 words (4–5 kept, scored lower, only when a word has fewer than three) for
+Italian, **each corpus its own range** (below, *Sentence lengths*), the word in the sentence's own band or a
+commoner band with one harder word glossed (below, *One harder word, glossed*) and preferably its rarest word, no near-duplicates (`NEAR_DUP = 0.7`:
 two sentences sharing 70% of their folded words, shared over all), at most five kept per
 translation and five unsorted; names filtered (a cased script: written capitalised mid-sentence in 80%
 of its occurrences; or only a proper noun in the dictionary; an uncased script — Persian, Japanese — by its
@@ -221,10 +226,12 @@ As built (lane C, 3 December 2026), in more detail:
 - **Bands.** `meta.bands` is `[{level, words, usable, ready}]`: `usable` the words with `nsent >= 3`,
   `ready` = `usable >= BAND_MIN_WORDS`. A form the dictionary does not know still has a level (where its
   count would rank it), so it makes a sentence harder; a name has none.
-- **The scan.** `tok` is read once in row order (which is pair order); a pair of 4–15 words is a
-  candidate for its words of the sentence's own band, scored (the mean log rank of its other words, a
-  middling length preferred, 4–5 words penalised, `RAREST_FIRST = 2.0` added for a word that is not the
-  sentence's single rarest) into a bounded pool per word (`POOL = 32`). `words` is
+- **The scan.** `tok` is read once in row order (which is pair order); a pair of `short`–`max` words
+  (4–15 for Italian) is a candidate for its words of the sentence's own band, and for the words of a
+  commoner band when `HELP_WORDS` (1) words or fewer are harder than it, scored (the mean log rank of its
+  other words, a middling length preferred (`mid`), shorter than `min` penalised, `RAREST_FIRST = 2.0`
+  added for a word that is not the sentence's single rarest, `HELP_COST = 6.0` for each harder word) into
+  a bounded pool per word (`POOL = 32`). `words` is
   the count of the sentence's distinct words, as `tok` holds them.
 - **Sources 2 and 3** (Wiktionary examples, the learner's chunks) are scarce, so their band is a score
   penalty, not a filter. A chunk is a `\ch…` of a book or a chunk of a video with a meaning (`en`), on
@@ -270,6 +277,86 @@ As built (lane C, 3 December 2026), in more detail:
 - The corpus and dictionary are opened read-only. Measured on the owner's data (3 December 2026, this
   computer): Italian–English 18 s, 250 MB peak, 29 MB pack; Japanese–English 14 s, 263 MB, 48 MB;
   Persian–English 2 s, 118 MB, 4 MB.
+
+### Sentence lengths (lane S, 3 December 2026; the owner's proposal A4)
+
+The fixed 6–15 (4–5 short) was Italian's. A Turkish word holds what two Italian ones do, a Japanese or
+Chinese sentence is counted in segmented pieces with its particles, and each corpus's Tatoeba community writes
+its own lengths. So `_Builder.lengths()` reads `tok` once before the scan (under a second for 700,000 pairs)
+and `lengths_from(hist)` sets the cuts that leave the **same share of this corpus's pairs** below the short
+range, below the preferred range and above it as 4, 6 and 15 leave of Italian-English's
+(`LENGTH_SHARES`, measured on its 721,766 pairs: 17.0% have 3 words or fewer, 57.0% 5 or fewer, 0.5% more than
+15; the middling 7 and 10 of the score sit at 74.1% and 97.2%). Each cut is the length whose cumulative share
+is closest; the short range starts at 3 at least (`LENGTH_FLOOR`); the ceiling only rises, never under 15 (cut
+to Turkish's own 12 it took 71 level-5 words' last sentences: a long sentence is scored lower anyway, and
+fifteen words are no paragraph in any language). A corpus under `LENGTH_MIN_PAIRS = 2000` pairs keeps
+Italian's. The range is in `meta.lengths` and `about()`; the build's progress line says it, and the pair's page
+too (`wordspage.helps(has, code, lengths)`: "sentences of 7 to 20 words (4 to 6 when a word has few), the lengths
+this pair's sentences have" — "pieces" for Japanese and Chinese — and "a harder word in N sentences, its meaning
+shown on a tap" from `has.helped`).
+
+Why shares and not words: the measured distributions (3 December 2026, `tok`'s words, every pair of each corpus)
+put Italian among the SHORTEST, not the longest — Persian is 56% at 6–15 because its sentences are longer than
+Italian's 43%, not shorter. Shares make "preferred" mean the same thing in every corpus: the longer 43% or so.
+
+| corpus | pairs | before: 4–5 / 6–15 | range now: short, preferred | now: short / preferred |
+|---|---|---|---|---|
+| it-en | 721,766 | 40% / 43% | 4, 6–15 | 40% / 43% |
+| en-it | 726,229 | 42% / 45% | 4, 6–15 | 42% / 45% |
+| fr-en | 444,075 | 30% / 57% | 4, 7–21 | 45% / 42% |
+| de-en | 586,873 | 33% / 59% | 5, 7–21 | 36% / 43% |
+| es-en | 283,957 | 32% / 52% | 4, 7–22 | 47% / 38% |
+| ca-en | 4,660 | 30% / 48% | 4, 7–22 | 43% / 37% |
+| fa-en | 8,464 | 30% / 56% | 4, 7–20 | 44% / 43% |
+| ar-en | 48,727 | 38% / 25% | 3, 5–16 | 45% / 42% |
+| hi-en | 13,776 | 34% / 53% | 4, 7–17 | 51% / 36% |
+| tr-en | 718,752 | 45% / 30% | 4, 5–15 | 24% / 51% |
+| ja-en | 280,448 | 20% / 71% | 5, 8–20 | 41% / 43% |
+| zh-en | 78,071 | 34% / 51% | 4, 7–21 | 50% / 36% |
+
+(Integer cuts are coarse: Turkish's 4-word sentences are 24% of its pairs, so its short range is that one length.)
+The near-duplicate rule (`NEAR_DUP`) and the rarest-first preference are unchanged (the owner's decision).
+
+### One harder word, glossed (lane S, 3 December 2026; the owner's proposal A5)
+
+A sentence used to be a candidate only for the words of its own band (its rarest): a common word is seldom in a
+sentence whose every word is as common, so Persian's levels 1 and 2 lost most of their words to that rule (the
+coordinator's count on the old pack: 155 of level 1's 157 short words, 563 of level 2's 580, "lost to rules" —
+in three sentences or more of the corpus, kept in fewer). Now a sentence also serves the words of a commoner band
+when at most `HELP_WORDS = 1` of its words is harder than that band, and that word is a word of the pack with a
+meaning to show: its gloss (`word.gloss`), else its commonest translation (`trans`). The sentence is scored
+`HELP_COST = 6.0` worse for it (below every own-band sentence of the word, which come first while the per-sense
+caps allow), so it fills in where a word is short. `sent.help` says which word, where (`at`, `len` in `src`) and its
+meaning. The meaning is checked before the sentences are chosen (`_Builder.early_meaning`: with a dictionary in
+the gloss language its first gloss, else three sentences or more, enough for a translation of its own), so a
+sentence that will have no meaning to show takes no word's place; the final meaning is written at the end
+(`help_glosses`: the harder word's own gloss or translation, the early gloss failing those), and a sentence whose
+harder word still has none is dropped then (`has.help_dropped`, 0 on every pair measured). The scarce sources
+(Wiktionary examples, chunks), which a harder word never kept out, get the same `help` where they hold one such
+word, as an offer only. A pivot keeps its band rule. `has.helped` counts the sentences with help.
+
+Measured (3 December 2026, the shared real tree; fa-en is the copy without pivots; levels 4–6 of fa-en empty,
+levels of it/ja/tr with every word usable left out; "lost" = short of three, in three or more corpus sentences;
+"before" is de0cea8):
+
+| pair | level | usable ≥3 before → lengths only → help only → both | lost before → after | words with a helped sentence |
+|---|---|---|---|---|
+| fa-en | 1 | 332 → 334 → 465 → 466 | 156 → 24 | 398 |
+| fa-en | 2 | 431 → 443 → 672 → 687 | 572 → 321 | 572 |
+| fa-en | 3 | 178 → 201 → 221 → 253 | 166 → 94 | 266 |
+RESULTS_IT_JA_TR
+
+Shown levels (`ready`) did not change on these four (every level that had words was already shown, fa-en 1–3,
+it-en and ja-en 1–6, tr-en 1–5). Two harder words (`HELP_WORDS = 2`, each tappable; the page takes a list) were
+measured on fa-en too: level 1 483, level 2 718, level 3 265 usable — 17, 31 and 12 more words than one, for
+sentences with two words beyond the learner's band; one is built (the owner's proposal), the constant raises it.
+Why the rest of Persian's commonest words are still short (fa-en, levels 1–2, 363 words, their corpus pairs by
+the first rule that drops them): two harder words 136 + 291 where one of them the dictionary does not know, three
+or more 358, one harder word the dictionary does not know 368 (the unjoined می/نمی forms and the affixes lane P
+groups), length 239, one known harder word or none 615 (lost to the per-sense cap, near-duplicates or the place).
+
+Also fixed in `locate` (the place): a mark that folds away after a word (Persian's tanvin, کاملاً folded is
+کاملا) was read as a letter of a longer word, so کاملا, معمولا, واقعا lost every sentence.
 
 ### Where the levels come from (lane I, 3 December 2026)
 
@@ -508,6 +595,10 @@ As built (lane D):
 - "Mature" is Anki's: a review interval of 21 days or more. `reading`: `cards` (on the cards), `always`
   (also after a meaning choice), `off`.
 - `judge`'s `near` holds the synonyms (`syn`) and the word's other forms: right, but another word is wanted.
+- `"help"`: the sentence's harder words with their meanings, `[{word, gloss, side: before|after, nth}]`
+  (`help_of(s)` from `sent.help`; a pack without the column has none), on forms 1, 2 and 5; [] on the
+  others. The harder word's key is passed to `_distractors` as `avoid_keys` and its meaning kept out of the
+  meaning choice's options: a tap must not name a wrong answer.
 
 ## The renderer's typed answers (as built: `docs/studio-exercises.md`, *Typed answers*)
 
@@ -639,6 +730,17 @@ As built (lane D). The module docstring lists the API; what a later lane needs t
 - The hub has six doors on both layouts, in the same order (Books, Videos, Studio, Exercises, Words,
   Review later); the computer's grid is three to a row (full rows at three, two and one columns), so the
   51-px reserve a waiting row of counts kept at four to a row is gone. The door's count is `nwdue`.
+- **A harder word, tapped for its meaning** (lane S, A5): `next`'s answer carries the exercise's `help`
+  ([{word, gloss, side, nth}], from `wordgen.help_of`). `words.js` `markHelp` finds the word as drawn — the
+  nth time it is written on that side of the blank or of the word in colour, in the sentence's own run, so
+  a Japanese or Chinese word is a run of characters and a Persian one stays in its right-to-left run — and
+  makes it the one control for it: a `button.wd-help` (dotted underline) whose tap shows "word — meaning"
+  on a line under the sentence (`p.wd-help-says`, `role=status`) and hides it on a second tap. In the
+  app mode and on a touch screen the button is 48 px tall and wide (its padding taken back by a negative
+  margin, so the line's height does not change). It is no hint: neither the page's Hint nor the
+  exercise's `data-hint-used` is touched, and a right answer after it is still Good. On forms 1, 2 and 5
+  only (wordgen: build the sentence's pieces are the controls; the full sentence's target sentence is the
+  answer), and the harder word is never one of the bank's or the choice's wrong answers.
 - Not in the offline shell: the door studies against the server (the app mode runs one locally).
 - The door's own data attributes are `data-wd-*` where `lib/parseh.js` listens on the whole document: a
   `[data-build]` button is a book's PDF build there, and posted the pair's page.

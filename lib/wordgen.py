@@ -365,8 +365,38 @@ _SENT_COLS = ("id", "trans", "source", "src", "dst", "form", "at", "len", "hit",
 
 
 def _sentences(pack, key):
-    return [dict(zip(_SENT_COLS, r)) for r in pack.execute(
-        "SELECT %s FROM sent WHERE key = ? ORDER BY id" % ", ".join(_SENT_COLS), (key,))]
+    # `help` came after the format: a pack built before it reads as one without help
+    cols = _SENT_COLS + (("help",) if any(r[1] == "help" for r in pack.execute(
+        "PRAGMA table_info(sent)")) else ())
+    return [dict(zip(cols, r)) for r in pack.execute(
+        "SELECT %s FROM sent WHERE key = ? ORDER BY id" % ", ".join(cols), (key,))]
+
+
+def help_of(s):
+    """The sentence's harder words the study page glosses on a tap, as the page finds
+    them: [{"key", "word": as written, "gloss", "side": "before"|"after" the word asked
+    about, "nth": which occurrence of `word` on that side, from 0}].  The page counts
+    occurrences in the side's text as drawn (a blank or the coloured word between the
+    two sides), so neither offsets nor the renderer's spacing have to agree."""
+    try:
+        hs = json.loads(s.get("help") or "[]")
+    except ValueError:
+        return []
+    out = []
+    end = s["at"] + s["len"]
+    for h in hs:
+        word = s["src"][h["at"]:h["at"] + h["len"]]
+        if not word.strip() or not h.get("gloss"):
+            continue
+        if h["at"] + h["len"] <= s["at"]:
+            side, text = "before", s["src"][:h["at"]]
+        elif h["at"] >= end:
+            side, text = "after", s["src"][end:h["at"]]
+        else:
+            continue                      # (it overlaps the word asked about: never shown)
+        out.append({"key": h["key"], "word": word, "gloss": h["gloss"], "side": side,
+                    "nth": text.count(word)})
+    return out
 
 
 # ---------------------------------------------------------------- state
@@ -1017,7 +1047,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
           "sentence": s["ref"] if s else None, "trans": (s["trans"] if s else want_trans) or "",
           "unit": u["key"], "judge_lang": code, "near": [], "accept": [],
           "word": {"key": word["key"], "head": word["head"], "level": word["level"], "rank": word["rank"]},
-          "origin": origin_of(s, added, own)}
+          "origin": origin_of(s, added, own), "help": []}
     picture_used = None
     kind = L.name
     footref = "[^o]"
@@ -1030,6 +1060,16 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
     if form in (1, 2, 3, 4, 5):
         answer = s["form"]
         src = s["src"]
+        # A HARDER WORD THE SENTENCE HOLDS (docs/words.md, "help"): its meaning on a tap, where the
+        # sentence is drawn as written -- the blanks and the meaning choice.  Not on build the
+        # sentence, whose pieces are the controls and whose translation is shown, and never on the
+        # full sentence, whose target sentence is the answer: a word of it would be given away.
+        # The harder word is never one of the bank's or the choice's wrong answers either: a tap
+        # would name that option.
+        helps = help_of(s) if form in (1, 2, 5) else []
+        ex["help"] = [{"word": h["word"], "gloss": h["gloss"], "side": h["side"], "nth": h["nth"]}
+                      for h in helps]
+        help_keys = [h["key"] for h in helps]
         before, after = src[:s["at"]], src[s["at"] + s["len"]:]
         show_pic = hint_pic if hinted and form in (1, 2, 5) else None
         hit = s["hit"] if (form == 1 or (form == 2 and hinted)) else ""
@@ -1051,7 +1091,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
             fields = [("prompt", prompt), ("image", PICTURE % show_pic if show_pic else "")]
             if form == 1:
                 bank = _distractors(pack, word, OPTIONS - 1, rng, mature=st == "mature",
-                                    right=[answer, word["head"]], code=code)
+                                    right=[answer, word["head"]], code=code, avoid_keys=help_keys)
                 rows = ["- [w] %s" % _tl(answer)] + ["- [ ] %s" % _tl(_like_form(pack, k, v, answer))
                                                      for v, k in bank]
             else:
@@ -1103,7 +1143,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
             right = _meaning_here(s, trans, added, fb)
             every = [t["shown"] for t in trans] + meanings + ([word["gloss"]] if word.get("gloss") else [])
             others = _distractors(pack, word, OPTIONS - 1, rng, mature=st == "mature", want="gloss",
-                                  right=every, avoid_trans={t["trans"] for t in trans}, code=code)
+                                  right=every + [h["gloss"] for h in helps], avoid_keys=help_keys, avoid_trans={t["trans"] for t in trans}, code=code)
             opts = [(right, True)] + [(v, False) for v, _k in others]
             rng.shuffle(opts)
             rows = ["- [%s] %s" % ("x" if ok else " ", _gl(v, G)) for v, ok in opts]
