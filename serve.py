@@ -2071,6 +2071,7 @@ ARASAAC_ROUTES = {
     "/settings/api/arasaac/search": "search",
     "/settings/api/arasaac/get": "get",
     "/settings/api/arasaac/update": "update",
+    "/settings/api/arasaac/words": "words",              # a0.8.0 lane F: pictures for Words only
     "/settings/api/arasaac/stop": "stop",
     "/settings/api/arasaac/remove": "remove",
 }
@@ -10306,7 +10307,11 @@ def main():
         sync_shelves = {"books": booklib.BOOKS_DIR, "videos": ytpages.VIDEOS, "anki": ANKI,
                         # store.LIB as it is, or -- the studio's library not loaded yet (a0.7.5 P2) -- its default
                         "library": os.path.join(STUDIO, "library") if lazymod.pending(store) else str(store.LIB),
-                        "clips": clips.DIR}
+                        "clips": clips.DIR,
+                        # --- a0.8.0 lane F: the Words door's personal state (wordstore.WORDS_DIR as it is, or its
+                        # default, read without loading the door's modules before the bind)
+                        "words": (sys.modules["wordstore"].WORDS_DIR if "wordstore" in sys.modules
+                                  else os.path.join(HERE, "words"))}
         if "decks" in sys.modules:
             # (decks.DIR as it is; while decks waits to be loaded (a0.7.5 P2) it is still its default, the folder
             # beside this file -- read without loading the decks and the renderer they bring before the bind)

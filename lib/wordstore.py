@@ -51,7 +51,7 @@ import secrets
 import sqlite3
 import sys
 import threading
-from datetime import datetime
+from datetime import datetime, timezone
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -516,6 +516,35 @@ def _last_at(s):
     return ""
 
 
+_EPOCH = datetime(1970, 1, 2, tzinfo=timezone.utc)
+
+
+def _parse(at):
+    try:
+        t = datetime.fromisoformat(str(at).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return t if t.utcoffset() is not None else t.astimezone()
+
+
+def _answered(s):
+    """The time of the newest answer a schedule reflects (its own history, or the
+    state it inherited), as a datetime: two devices may be in two time zones."""
+    times = [_parse(h.get("at")) for h in s.get("history") or [] if isinstance(h, dict) and h.get("at")]
+    times.append(_parse((s.get("state") or {}).get("last_review")) if (s.get("state") or {}).get("last_review")
+                 else None)
+    times = [t for t in times if t is not None]
+    return max(times) if times else None
+
+
+def _answered_on(s, trans):
+    """The newest answer in `s`'s own history given on a sentence of translation `trans`."""
+    times = [_parse(h.get("at")) for h in s.get("history") or []
+             if isinstance(h, dict) and h.get("at") and h.get("trans") == trans]
+    times = [t for t in times if t is not None]
+    return max(times) if times else None
+
+
 def _reconcile(d, c, word, now):
     """Split a word by its pack's translations, or merge it back, lazily: called
     for a word about to be shown and after an answer.  Returns True when a file
@@ -575,6 +604,13 @@ def _reconcile(d, c, word, now):
                      "level": parent.get("level"), "rank": parent.get("rank"),
                      "introduced": parent.get("introduced"), "split": "pack", "split_at": stamp,
                      "state": dict(parent["state"]), "history": []}
+            if k is not None:
+                # A PART MERGED BACK AND SPLIT AGAIN keeps its own answers: two devices
+                # whose packs disagree about a split hand the word back and forth as
+                # each studies it (sync carries every file), and neither may lose the
+                # part's history doing so.  Its state is the whole word's, which took
+                # the newest when it was merged.
+                child["history"] = list(k.get("history") or [])
             if parent.get("added"):
                 child["added"] = parent["added"]
             _write_sched(d, child)
@@ -587,6 +623,18 @@ def _reconcile(d, c, word, now):
         left = _sent_trans(c, word) - active
         rest = bool(active) and not left
         if rest and not parent.get("retired"):
+            # THE WHOLE WORD ANSWERED ELSEWHERE AFTER IT RESTED: another device,
+            # whose pack does not split it, answered the whole word, and sync
+            # brought its file back to life here (newest answer wins).  Before it
+            # rests again, each part whose translation that device answered on
+            # takes the whole word's state, when that answer is newer than
+            # anything the part has seen; nothing answered is lost to the split.
+            for t, k in kids.items():
+                if k.get("retired"):
+                    continue
+                theirs = _answered_on(parent, t)
+                if theirs is not None and theirs > (_answered(k) or _EPOCH):
+                    _write_sched(d, dict(k, state=dict(parent["state"])))
             _write_sched(d, dict(parent, retired="split", retired_at=stamp))
             wrote = True
         elif not rest and parent.get("retired") == "split":
@@ -619,7 +667,7 @@ def _evidence(d, c, sched, now):
             child = {"key": "%s|%s" % (key, t), "head": sched.get("head", key), "trans": t,
                      "level": sched.get("level"), "rank": sched.get("rank"),
                      "introduced": sched.get("introduced"), "split": "evidence", "split_at": _stamp(now),
-                     "state": dict(sched["state"]), "history": []}
+                     "state": dict(sched["state"]), "history": list((kids.get(t) or {}).get("history") or [])}
             _write_sched(d, child)
             return child["key"]
     return None

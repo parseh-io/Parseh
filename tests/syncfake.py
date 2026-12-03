@@ -47,6 +47,10 @@ import synclock         # noqa: E402
 import synclog          # noqa: E402
 import synctouch        # noqa: E402
 import syncunits        # noqa: E402
+import corpus           # noqa: E402
+import lookup           # noqa: E402
+import wordpack         # noqa: E402
+import wordstore        # noqa: E402
 
 _FILES = ((prefs, "STORE", "config/prefs.json"), (prompts, "STORE", "config/prompts.json"),
           (latexthemes, "STORE", "config/latex.json"), (analysisconfig, "STORE", "config/analysis.json"),
@@ -55,9 +59,12 @@ _FILES = ((prefs, "STORE", "config/prefs.json"), (prompts, "STORE", "config/prom
           (langprompts, "STARTERS", "markdown/exlex/starters"),
           (clips, "DIR", "clips"), (store, "LIB", "markdown/library"), (decks, "DIR", "exercises"),
           (decks, "CLIPS_DIR", "clips"), (store, "CLIPS_DIR", "clips"),
-          (latexdraw, "DRAWN", "markdown/latex"))
+          (latexdraw, "DRAWN", "markdown/latex"),
+          (wordstore, "WORDS_DIR", "words"), (wordpack, "CORPUS_DIR", "corpus"), (corpus, "CORPUS_DIR", "corpus"),
+          (lookup, "DICT_DIR", "dict"))
 _SHELVES = (("books", "books"), ("videos", "youtube/videos"), ("anki", "youtube/anki"),
-            ("library", "markdown/library"), ("exercises", "exercises"), ("clips", "clips"))
+            ("library", "markdown/library"), ("exercises", "exercises"), ("clips", "clips"),
+            ("words", "words"))
 
 
 class Unreachable(Exception):

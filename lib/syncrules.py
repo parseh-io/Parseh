@@ -162,8 +162,37 @@ def title(uid):
                     return t.strip()
             except (OSError, ValueError, AttributeError):
                 continue
+    if u.kind in ("wordprog", "wordpair", "wordblock"):
+        return _words_title(u.kind, uid.split(":", 1)[1])
     words = syncunits.KINDS.get(u.kind, ("", u.kind, ""))[1]
     return "%s: %s" % (words[:1].upper() + words[1:], uid.split(":", 1)[1] or u.kind)
+
+
+def _words_title(kind, name):
+    """A unit of the Words door as the learner knows it: "Words, Italian–English:
+    cane (dog)", never a file's percent-encoded name."""
+    pair, _, stem = name.partition("/")
+    code, _, gloss = pair.rpartition("-")
+    try:
+        import languages
+        base, _, var = code.partition(".")
+        L = languages.get_or_default(base)
+        lang = (var and L.variety_name_of(var)) or L.name
+        pair_words = "%s–%s" % (lang, languages.get_or_default(gloss).name)
+    except Exception:                               # noqa: BLE001 -- a title is never worth a failure
+        pair_words = pair
+    if kind == "wordpair":
+        return "Words, %s: the settings" % pair_words
+    if kind == "wordblock":
+        return "Words, %s: the sentences flagged as bad" % pair_words
+    import re
+    raw = re.sub(r"%([0-9A-Fa-f]{2})", lambda m: chr(int(m.group(1), 16)), stem)
+    try:
+        key = raw.encode("latin-1").decode("utf-8")
+    except UnicodeError:
+        key = stem
+    word, _, trans = key.partition("|")
+    return "Words, %s: %s" % (pair_words, "%s (%s)" % (word, trans) if trans else word)
 
 
 def _mine_version(uid):
@@ -465,12 +494,41 @@ def _json_of(version):
     return None
 
 
+def _latest_change(doc):
+    """A Words schedule's newest change that is not an answer: a split, a merge,
+    a word rested or brought forward (lib/wordstore.py)."""
+    best = ""
+    if isinstance(doc, dict):
+        for k in ("retired_at", "split_at", "brought"):
+            if isinstance(doc.get(k), str):
+                best = max(best, _iso(doc[k]))
+        added = doc.get("added")
+        if isinstance(added, dict) and isinstance(added.get("at"), str):
+            best = max(best, _iso(added["at"]))
+    return best
+
+
+def _progress_mark(uid, doc):
+    """What decides between two versions of one progress unit, newest first.
+
+    A deck's exercise: its latest answer.  A word of the Words door
+    (docs/words.md "Sync"): its latest answer too -- a word answered on another
+    device after this one split it, merged it or rested it still wins, and the
+    store hands that answer on to the parts when it rests the word again
+    (wordstore._reconcile) -- and only between two versions with the same
+    latest answer, the newer split, merge or bring-forward."""
+    a = _latest_answer(doc)
+    if syncunits.kind_of(uid) != "wordprog":
+        return (a,)
+    return (a, max(a, _latest_change(doc)))
+
+
 def on_progress(case):
-    """The same exercise studied on both: the state whose latest answer is newest."""
+    """The same exercise, or the same word, studied on both: the state whose latest answer is newest."""
     if case.mine is None:
         return "taken" if case.take() else syncexchange.HELD
-    mine = _latest_answer(_json_of(_mine_version(case.unit)))
-    theirs = _latest_answer(_json_of(_theirs_version(case)))
+    mine = _progress_mark(case.unit, _json_of(_mine_version(case.unit)))
+    theirs = _progress_mark(case.unit, _json_of(_theirs_version(case)))
     theirs_wins = (theirs, case.theirs.get("hash") or "") > (mine, case.mine.get("hash") or "")
     if theirs_wins:
         return "taken" if case.take(why="incoming") else syncexchange.HELD
@@ -478,12 +536,36 @@ def on_progress(case):
     return "kept"
 
 
+def _union_seen(a, b):
+    union = dict(b)
+    for k, v in a.items():
+        union[k] = min(v, union[k]) if k in union and isinstance(v, str) and isinstance(union[k], str) else v
+    return union
+
+
+def _union_blocked(a, b):
+    """Words' blocked.json from two devices: every sentence flagged on either
+    stays flagged (a flag set on the phone and another on the computer both
+    hold); a sentence flagged on both keeps its first flagging."""
+    refs = {}
+    for doc in (b, a):
+        got = doc.get("refs") if isinstance(doc, dict) and isinstance(doc.get("refs"), dict) else {}
+        for ref, e in got.items():
+            if not isinstance(ref, str):
+                continue
+            old = refs.get(ref)
+            if old is None or (isinstance(e, dict) and isinstance(old, dict)
+                               and _iso(str(e.get("at") or "")) < _iso(str(old.get("at") or ""))):
+                refs[ref] = e
+    return {"refs": refs}
+
+
 def on_additions(case):
     """An entry of a list changed on both.  seen.json: the union, written here and
     put ahead of both; any other entry: the most recent wins."""
     if case.mine is None:
         return "taken" if case.take() else syncexchange.HELD
-    if syncunits.kind_of(case.unit) != "ankiseen":
+    if syncunits.kind_of(case.unit) not in ("ankiseen", "wordblock"):
         mine = _mine_version(case.unit)
         ma = _time_of_value((mine or {}).get("value"))
         ta = _time_of_value(case.info().get("value"))
@@ -492,9 +574,7 @@ def on_additions(case):
         return _most_recent(case, ma, ta)
     a = _json_of(_mine_version(case.unit)) or {}
     b = _json_of(_theirs_version(case)) or {}
-    union = dict(b)
-    for k, v in a.items():
-        union[k] = min(v, union[k]) if k in union and isinstance(v, str) and isinstance(union[k], str) else v
+    union = _union_blocked(a, b) if syncunits.kind_of(case.unit) == "wordblock" else _union_seen(a, b)
     u = syncunits.locate(case.unit)
     files = syncunits.files_of(u)
     try:
@@ -523,6 +603,13 @@ def _deletion_kind(case):
 
 def on_question(case):
     """Changed on both sides, or a deletion: asked, unless already answered."""
+    if syncunits.kind_of(case.unit) == "wordblock":
+        # Words' blocked list is combined by union and NEVER asked, not even
+        # about a deletion: the union of a list and nothing is the list
+        if case.theirs.get("deleted"):
+            synclog.chosen(case.unit, case.theirs.get("vv") or {})
+            return "kept"
+        return "taken" if case.take(why="incoming") else syncexchange.HELD
     if _settled_by_answer(case):
         return "answered"
     pair = _pair(case.mine, case.theirs)
