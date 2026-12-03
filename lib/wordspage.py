@@ -917,7 +917,8 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
     if what == "add-confirm":
         return h.send_json(dict(wordstore.add_confirm(code, gloss, str(body.get("word") or ""),
                                                       str(body.get("meaning") or ""),
-                                                      str(body.get("sentence") or "") or None), ok=True))
+                                                      str(body.get("sentence") or "") or None,
+                                                      own=bool(body["own"]) if "own" in body else None), ok=True))
     if what == "bring-forward":
         return h.send_json(dict(wordstore.bring_forward(code, gloss, str(body.get("unit") or "")), ok=True))
     if what == "block":

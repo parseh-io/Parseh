@@ -251,6 +251,15 @@ class Queue(Base):
         wordstore.answer(*self.pair, r["unit"], {"form": r["post"]["form"], "result": "right"}, later)
         self.assertEqual(wordstore.next(*self.pair, {}, later)["unit"], "correre")
 
+    def test_a_typed_meaning_is_kept_as_the_learners_own(self):
+        wordstore.add_confirm(*self.pair, "zanzara", "mosquito", own=True, now=T0)
+        wordstore.add_confirm(*self.pair, "correre", "run", own=False, now=T0 + timedelta(seconds=1))
+        self.assertIs(self.sched("zanzara")["added"]["own"], True)
+        self.assertIs(self.sched("correre")["added"]["own"], False)
+        r = wordstore.next(*self.pair, {}, T0)
+        self.assertEqual(r["unit"], "zanzara")
+        self.assertIn("typed by you", r["exercise"]["origin"]["says"])
+
     def test_a_book_topic_is_named_by_its_title(self):
         # lane H saw `book:<slug>` on the pair's page: the pack keeps the titles (meta "shelf")
         def edit(c):

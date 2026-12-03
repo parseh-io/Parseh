@@ -358,7 +358,7 @@ words/<key>-<gloss>/
     pair.json            {"settings": {sparse}, "placement": {"rank": N, "at": iso}}
     blocked.json         {"refs": {ref: {"at": iso, "src": "…"}}}
     schedule/<file>.json {"key", "head", "trans", "level", "rank", "introduced": iso,
-                          "added": {"at", "meaning", "sentence"}?, "split": "pack"|"evidence"?,
+                          "added": {"at", "meaning", "sentence", "own"?}?, "split": "pack"|"evidence"?,
                           "state": {srs state}, "history": [{"at", "rating", "result", "before",
                           "form", "ref", "trans", "typed"?, "override"?}]}
 ```
@@ -391,6 +391,12 @@ As built (lane D). The module docstring lists the API; what a later lane needs t
 - `first_sight` is true only for a unit with no history whose state is new (a part split from a word
   inherits the word's state and is not at first sight). `add_word(text)` finds a word by its own form or by a
   meaning typed in the gloss language, folded as the pack keys translations (an English stem) and as shown.
+- `added.own`: the learner typed the meaning (true) or tapped one the door offered (false); the page
+  sends it with `add-confirm` (`own`). A file without it is judged by `wordgen.own_meaning` (a meaning
+  neither the pack's translations nor the word's gloss give is the learner's). The ⓘ sheet then names
+  the pair as theirs: "The word and its meaning, both typed by you", "A sentence and its meaning, both
+  typed by you", or, beside a door's sentence that shows it, "The meaning “…” is the one you typed".
+- An added word is the first of the next session, before the reviews due (several in the order added).
 - History rows carry `added: true` on the first answer of a word added by hand: such an answer is not
   counted against `new_per_day` (the door counts its own day, not `srs.today_counts`).
 - Schedule files may also hold `retired` (`"split"`: the parts took every translation; `"merged"`: a part

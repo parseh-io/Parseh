@@ -432,8 +432,28 @@ def _meaning_here(s, trans, added, fallback=None):
 
 # ---------------------------------------------------------------- the origin
 
-def origin_of(s, added=None):
-    """What the ⓘ sheet says of a sentence (or of the word alone, s None)."""
+def own_meaning(added, trans=(), gloss_of_word="", gloss="en"):
+    """Is the meaning of a word added by hand one the learner TYPED (not one of the door's
+    translations they tapped)?  The page says so when it adds the word (`added.own`); a file
+    written before it did is judged by the meaning itself: one the pack and the dictionary do
+    not give is the learner's own."""
+    if not added or not (added.get("meaning") or "").strip():
+        return False
+    if "own" in added:
+        return bool(added.get("own"))
+    m = fold_text(added["meaning"], gloss)
+    door = {fold_text(t.get("shown") or "", gloss) for t in trans} | {t.get("trans") for t in trans}
+    if gloss_of_word:
+        door.add(fold_text(gloss_of_word, gloss))
+    return m not in door
+
+
+def origin_of(s, added=None, own=False):
+    """What the ⓘ sheet says of a sentence (or of the word alone, s None).
+
+    `own`: the meaning of a word added by hand is one the learner typed (own_meaning).  A pair
+    or a sentence the learner typed is named as theirs (the specification, "Origin and
+    storage"): never "the dictionary's meaning" for a meaning nobody but they gave."""
     o = {}
     if s is not None:
         try:
@@ -458,6 +478,10 @@ def origin_of(s, added=None):
         }[src]
         if src in LICENCES:
             o["licence"] = LICENCES[src]
+        if src == "added" and own:
+            o["says"] = "A sentence and its meaning, both typed by you."
+    elif added and own:
+        o = {"source": "added", "says": "The word and its meaning, both typed by you."}
     else:
         o = {"source": "dictionary", "says": "The word alone, with its meaning from the dictionary."}
     if added:
@@ -544,6 +568,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
     st = stage(sched)
     typed = cfg.get("typed", True)
     word = _word(pack, u["word"]) if pack is not None else None
+    door_gloss = (word or {}).get("gloss") or ""
     if word is None:
         if not added:
             return None
@@ -553,6 +578,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
     G = languages.get_or_default(gloss)
     L = languages.get_or_default(code)
     trans = _trans(pack, word["key"]) if pack is not None else []
+    own = own_meaning(added, trans, door_gloss, gloss)
     want_trans = u["trans"] or (fold(added["meaning"], gloss) if added and added.get("meaning") else "")
     meanings = [t["shown"] for t in trans if not u["trans"] or t["trans"] == u["trans"]]
     if added and added.get("meaning"):
@@ -648,7 +674,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
           "sentence": s["ref"] if s else None, "trans": (s["trans"] if s else want_trans) or "",
           "unit": u["key"], "judge_lang": code, "near": [], "accept": [],
           "word": {"key": word["key"], "head": word["head"], "level": word["level"], "rank": word["rank"]},
-          "origin": origin_of(s, added) if s else origin_of(None, added)}
+          "origin": origin_of(s, added, own)}
     picture_used = None
     kind = L.name
     footref = "[^o]"
@@ -816,6 +842,11 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
             ex["answer"] = head
             ex["accept"] = [fold(head, code)]
         picture_used = pic
+    if own and s is not None and ex["origin"].get("source") != "added" \
+            and _clean(added["meaning"]) in ex["markdown"]:
+        # a door's sentence, and the meaning the learner typed shown with it (a meaning choice,
+        # say): the sentence is the door's, the meaning theirs, and the sheet says which is which
+        ex["origin"]["says"] += " The meaning \u201c%s\u201d is the one you typed." % _clean(added["meaning"])
     # every picture the exercise shows is credited (a picture choice shows four)
     shown = sorted({int(x) for x in re.findall(r"images/arasaac-([0-9]+)\.png", ex["markdown"])})
     ex["footnotes"] = _note(ex["origin"], shown)

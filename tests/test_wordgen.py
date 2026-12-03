@@ -319,6 +319,38 @@ class Rules(Base):
         self.assertIsNone(self.make("zanzara", None))
 
 
+    def test_a_pair_the_learner_typed_is_named_as_theirs(self):
+        # the specification, "Origin and storage": "A pair or a sentence the learner typed is named as
+        # theirs" -- a meaning they typed is never "the dictionary's" (a0.8.0 review, point 10)
+        at = "2026-12-03T09:00:00+01:00"
+        typed = {"head": "zanzara", "added": {"at": at, "meaning": "mosquito", "sentence": ""},
+                 "state": {"state": "new"}, "history": []}
+        card = self.make("zanzara", typed)
+        self.assertEqual(card["form"], 6)
+        self.assertEqual(card["origin"]["source"], "added")
+        self.assertNotIn("dictionary", card["origin"]["says"])
+        self.assertIn("typed by you", card["origin"]["says"])
+        self.assertIn("typed by you", card["footnotes"])          # Keep this one's footnote says the same
+        own_sentence = dict(typed, added=dict(typed["added"], sentence="Una zanzara mi ha punto stanotte."))
+        ex = self.make("zanzara", own_sentence)
+        self.assertEqual(ex["origin"]["says"],
+                         "Added by you on 2026-12-03. A sentence and its meaning, both typed by you.")
+        self.assertIn("both typed by you", ex["footnotes"])
+        # a word of the door's own, with a meaning the learner typed: the sentence is Tatoeba's, the meaning
+        # theirs, and where the exercise shows that meaning the sheet says whose it is
+        cavallo = {"head": "cavallo", "added": {"at": at, "meaning": "steed", "sentence": "", "own": True},
+                   "state": {"state": "new"}, "history": []}
+        card = self.make("cavallo", cavallo, cfg={"cards": "flip"})
+        self.assertIn("typed by you", card["origin"]["says"])
+        # a meaning tapped among the door's: the dictionary's, as before
+        chosen = {"head": "cavallo", "added": {"at": at, "meaning": "horse", "sentence": "", "own": False},
+                  "state": {"state": "new"}, "history": []}
+        self.assertIn("from the dictionary", self.make("cavallo", chosen, cfg={"cards": "flip"})["origin"]["says"])
+        # a file written before the page said: judged by the meaning (not the door's: the learner's)
+        self.assertTrue(wordgen.own_meaning({"meaning": "steed"}, [{"trans": "horse", "shown": "horse"}]))
+        self.assertFalse(wordgen.own_meaning({"meaning": "Horse"}, [{"trans": "horse", "shown": "horse"}]))
+
+
 class OtherLanguages(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="wordgen-", dir=os.environ.get("TMPDIR"))

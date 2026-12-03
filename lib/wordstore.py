@@ -1196,10 +1196,14 @@ def _dictionary(code, text):
     return out
 
 
-def add_confirm(code, gloss, word, meaning, sentence=None, now=None):
+def add_confirm(code, gloss, word, meaning, sentence=None, now=None, own=None):
     """Add a word by hand, with the meaning the learner met it in and, if they
     like, a sentence of their own.  It goes to the front of the next session,
     outside the day's new-word limit, and into the topic "Added by me".
+
+    `own`: the learner typed the meaning (True) or tapped one the door offered (False); kept as
+    `added.own`, so the ⓘ sheet names a meaning they typed as theirs.  None: not said (an
+    older page), and wordgen.own_meaning judges by the meaning itself.
 
     {"state": "added", "key"} or, for a word already studied,
     {"state": "already", "key", "due"}: bring_forward() then brings its next review forward."""
@@ -1233,7 +1237,8 @@ def add_confirm(code, gloss, word, meaning, sentence=None, now=None):
                     unit = "%s|%s" % (key, r[0])
             sched = {"key": unit, "head": head, "trans": unit.partition("|")[2], "level": None, "rank": None,
                      "introduced": None,
-                     "added": {"at": _stamp(now), "meaning": meaning, "sentence": (sentence or "").strip()},
+                     "added": dict({"at": _stamp(now), "meaning": meaning, "sentence": (sentence or "").strip()},
+                                   **({"own": bool(own)} if own is not None else {})),
                      "state": srs.new_state(), "history": []}
             _write_sched(d, sched)
             return {"state": "added", "key": unit}
