@@ -356,8 +356,11 @@ prompt: |
     ].join('\n\n'));
     const arHtml = (await renderedDoc(false, arDoc)).html;
     const body = (code, html) => `<body data-page="noop"><article id="sheet" class="sheet" data-lang="${code}">${html}</article><div id="modal-root"></div></body>`;
+    // a phone's page says how wide it is, as every page of Parseh's does: without it the page is laid out 980px wide
+    // and shrunk, and nothing would ever be under the keyboard
     const open = async (pg, code, html) => {
-      await pg.setContent(body(code, html));
+      await pg.setContent('<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head>'
+                          + body(code, html) + '</html>');
       await pg.addStyleTag({content: appCss}); await pg.addStyleTag({content: langsCss});
       await pg.addScriptTag({content: appScript});
       await pg.evaluate(() => {
