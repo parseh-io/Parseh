@@ -246,6 +246,10 @@ As built (lane C, 3 December 2026), in more detail:
   its word everywhere: the `form` table, highlighting (`locate`), form 2's `near`, the distractors' forms.
   Persian's verb affixes now ask for a verb (`pos` on na-, be-, mi-, nemi- and the rebuilt infinitive in
   `fa.lookup.json`): they read نکرد as کرد (a Kurd) and نزن as زن (a woman), in the reader too.
+  Measured (3 December 2026, the shared real data, words of the corpus count ≥ 1 / ≥ 3 before → after
+  A1+A2): fa-en 3,734 / 1,826 → 3,918 / 2,004; ar-en 6,530 / 4,035 → 6,833 / 4,352; fr-en 19,127 / 12,537 →
+  19,641 / 12,966; it-en 19,370 / 12,860 → 19,705 / 13,110. Build time +2 s (fa), +4 s (ar, it, fr), peak
+  memory +10 to +30 MB. A sample of 20 peels a language read by hand: fa 20 right, fr 20, ar 19, it 19.
 - **Words written apart** (the owner's A2; `_Builder.joins`, `joined`, `apart`). Persian writes می / نمی
   before its verb and ها (and the copula's ام, ای, اند) after its word with a plain space. `tok` keeps a
   sentence's words once each in first-appearance order, so adjacency is gone there; the CORPUS IS NOT
