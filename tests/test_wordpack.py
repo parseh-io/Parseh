@@ -418,7 +418,8 @@ class Helps(Tree):
 
     def test_pictograms_topics_and_shared_translations(self):
         rows = CANE + FILLER_IT + [
-            ("Il cagnolino della mia vicina abbaia tutto il giorno.", "My neighbour's dog barks all day long.")]
+            ("Il cagnolino della mia vicina abbaia tutto il giorno.", "My neighbour's dog barks all day long."),
+            ("Il cagnolino dorme nel suo cesto ogni notte.", "The little dog sleeps in its basket every night.")]
         self.corpus("it", "en", rows)
         self.dictionary("it", ITALIAN_DICT + [(9, "cagnolino", "noun", "puppy, little dog", [])])
         self.arasaac("en", {"10": [{"k": "dog", "p": "dogs"}], "11": [{"k": "dog"}], "12": [{"k": "cat"}]},
@@ -471,7 +472,7 @@ FA = [
     ("ما فردا صبح زود به مدرسه می‌رویم.", "We go to school early tomorrow morning."),
     ("کتاب‌ها روی میز بزرگ اتاق هستند.", "The books are on the big table of the room."),
     ("این کتاب برای من خیلی جالب است.", "This book is very interesting for me."),
-    ("دیروز یک کتاب خوب در کتابخانه خواندم.", "Yesterday I read a good book in the library."),
+    ("دیروز در کتابخانه یک کتاب خوب خواندم.", "Yesterday I read a good book in the library."),
 ]
 
 

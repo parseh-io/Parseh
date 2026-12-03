@@ -69,8 +69,8 @@ class CorpusLed(unittest.TestCase):
 
     def test_a_name_is_never_a_translation(self):
         # Tatoeba's translators send Tom to Australia in every other sentence
-        dsts = ["Tom went to Australia.", "Tom is in Australia now.", "I went to Australia.",
-                "Tom wants to go to Australia.", "We went home.", "She went out."]
+        dsts = ["Tom lives in Australia.", "Tom is in Australia now.", "Mary loves Australia.",
+                "Australia is far.", "We went home.", "She went out.", "I went to school."]
         gx = index("en", BACKGROUND_EN + dsts)
         got = [t.trans for t in ws.find(dsts, gx)]
         self.assertNotIn("australia", got)

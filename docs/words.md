@@ -105,7 +105,7 @@ can hold the pack without the corpus.
 
 ```
 meta(key TEXT PRIMARY KEY, value TEXT)
-   -- format, lang, gloss, built, corpus_built, dict_built, bands (JSON: [{level, words, ready}]),
+   -- format, lang, gloss, built, corpus_built, dict_built, bands (JSON: [{level, words, usable, ready}]),
    -- has (JSON: which sources and helps the pack had: numbers, pivots, examples, topics, chunks, pictograms, senses_by)
 word(key TEXT PRIMARY KEY,   -- the unit key of the whole word: the folded headword
      head TEXT,              -- the headword as written
@@ -114,7 +114,7 @@ word(key TEXT PRIMARY KEY,   -- the unit key of the whole word: the folded headw
      nsent INTEGER)          -- usable sentences, all sources
 form(form TEXT, key TEXT)    -- folded surface forms -> word key; index form_ix
 trans(key TEXT, trans TEXT /* folded gloss-language word */, shown TEXT, n INTEGER,
-      dict_sense INTEGER /* line of entry.sense, -1 */, split INTEGER /* 1: own unit */)
+      dict_sense INTEGER /* line of the entries' senses, -1 */, split INTEGER /* 1: own unit */)
 syn(key TEXT, other TEXT)    -- target words that share a translation: never a distractor, "another word"
 topic(key TEXT, topic TEXT, source TEXT /* wiktionary|arasaac|wordnet|book:<slug>|video:<id> */)
 sent(id INTEGER PRIMARY KEY, key TEXT, trans TEXT /* '' = unsorted */, source INTEGER /* rank 1..5 */,
@@ -136,8 +136,61 @@ known to it. Forms are grouped under their headword with the dictionary's form t
 folded form is its own word. The rank comes from `df` unless `corpus/<key>.freq.txt` (one word a line,
 most common first) exists.
 
+As built (lane C, 3 December 2026), in more detail:
+
+- **Words.** Every folded form of the corpus (`df`, and `ptok` where the pivot tables are there: a
+  pivoted sentence is a sentence of the language too). With a dictionary, a form goes to one headword:
+  the form that is a headword itself first, then a reading whose form-table note is not stale (archaic,
+  poetic, Latinism, alternative …), then the headword the corpus holds most often; entries that are a
+  kanji's own, a syllable or an affix lose to any other; a form with only `name` entries is a name. A
+  word's count is the sum of its forms' `df`; the rank orders words by it (or by the frequency list).
+  A word gets a row when it has a sentence, a gloss or a pictogram; `nsent` is the sentences kept.
+- **Bands.** `meta.bands` is `[{level, words, usable, ready}]`: `usable` the words with `nsent >= 3`,
+  `ready` = `usable >= BAND_MIN_WORDS`. A form the dictionary does not know still has a level (where its
+  count would rank it), so it makes a sentence harder; a name has none.
+- **The scan.** `tok` is read once in row order (which is pair order); a pair of 4–15 words is a
+  candidate for its words of the sentence's own band, scored (the mean log rank of its other words, a
+  middling length preferred, 4–5 words penalised) into a bounded pool per word (`POOL = 32`). `words` is
+  the count of the sentence's distinct words, as `tok` holds them.
+- **Sources 2 and 3** (Wiktionary examples, the learner's chunks) are scarce, so their band is a score
+  penalty, not a filter. A chunk is a `\ch…` of a book or a chunk of a video with a meaning (`en`), on
+  the shelf in this language glossed in this gloss language, of 3–15 words; `whole = 1` when it ends a
+  sentence and starts one (the first of its subparagraph or segment, or after a chunk that ended one)
+  and has 4 words or more. Its `ref` is `chunk:<book slug | video id>:<n | segment.chunk>`; its origin
+  `{"source": "chunk", "kind": "book"|"video", "book": title, "slug", "place"}`. Source 4 (pivots) is read
+  only for a word with no candidate from 1–3, keeps the band rule, `whole = 0`, two routes or more
+  preferred.
+- **Multi-word headwords** (spaced languages): the headword and up to three multi-word forms of its
+  entries, each looked for contiguous (folded) in at most `MULTI_SAMPLE` sentences of its rarest word,
+  `MULTI_BUDGET` sentences for all, commonest first; their count is extrapolated from the sample.
+- **Translations** (`lib/wordsense.py`): counted over the word's candidate sentences and a sample of
+  `SAMPLE = 100` more of its sentences from any band (a common word's band-limited sentences are all
+  alike). Corpus-led: a gloss word in ≥ 15% (and ≥ 3) of them, three times likelier than in the corpus,
+  not written with a capital mid-sentence (a name), and not mostly inside a stronger one's sentences (a
+  collocate). Dictionary-led where the dictionary's senses are in the gloss language: each sense line's
+  words (brackets and usage notes left out, widened by `mt/synonyms.en.json`) and its translation is the
+  one the sentences use most; then a corpus-only translation needs 30%. `trans` is the folded word, for
+  an English gloss also getsyn's stem with be/have/do/go forms joined (`hous` for house, `be` for is):
+  stable across rebuilds; `shown` is the spelling the sentences use. A gloss language with no stemmer
+  joins a word and the same word plus a short ending (chien, chiens). `dict_sense` is the line number
+  in the word's entries' `sense` lines taken in entry-id order as one list. `n` = candidate sentences
+  assigned to it; `split = 1` when two or more translations have `SENSE_MIN` kept sentences each.
+- **`syn`**: words sharing a translation that each have at least two sentences of it (groups of 2–30).
+- **Topics**: WordNet's class needs only a dictionary (its glosses are English whatever the gloss
+  language); generic classes (`noun.Tops`, `adj.all`, `verb.stative` …) are left out; `noun.` is taken
+  off. `book:<slug>` / `video:<id>` for every word of a book or video on the shelf.
+- **Pictograms**: the target language's ARASAAC list, or the English list through the word's first
+  English gloss when the language has none; up to six kept, `names` counts them all, `flags` as ARASAAC's.
+- `meta.has`: `numbers`, `pivots`, `dictionary`, `examples`, `topics`, `multi` (how many), `chunks` (how
+  many), `pictograms` (the list's language or false), `categories`, `lexnames`, `synonyms`,
+  `frequency_list`, `senses_by` (`corpus` | `dictionary+corpus`).
+- The corpus and dictionary are opened read-only. Measured on the owner's data (3 December 2026, this
+  computer): Italian–English 18 s, 250 MB peak, 29 MB pack; Japanese–English 14 s, 263 MB, 48 MB;
+  Persian–English 2 s, 118 MB, 4 MB.
+
 `wordpack.build(code, gloss, say=print, progress=None, cancel=None) -> path`, `available(code, gloss)`,
 `path_for(code, gloss)`, `about(code, gloss) -> dict`, `open(code, gloss) -> sqlite3.Connection | None`.
+`python3 lib/wordpack.py <code> <gloss>` builds one from a terminal (for developers).
 
 ## Units and keys
 

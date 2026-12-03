@@ -424,6 +424,7 @@ class _Builder:
         dpath = lk.path_for(L.code)
         self.dict = _ro(dpath) if os.path.isfile(dpath) else None
         self.has["dictionary"] = bool(self.dict)
+        self.has["multi"] = 0
         words = {}
         form_key = {}
         names = set()
@@ -581,7 +582,7 @@ class _Builder:
         together in a sentence.  Bounded: each is looked for in at most
         MULTI_SAMPLE sentences of its rarest word, all of them in at most
         MULTI_BUDGET, the commonest first."""
-        L, df = self.L, self.df
+        df = self.df
         heads, variants = {}, {}
         for fh, ids in self.by_head.items():
             if " " not in fh:
@@ -611,7 +612,7 @@ class _Builder:
         order = sorted(heads, key=lambda fh: (
             -max(min(df[p] for p in v.split()) for v in variants[fh]), fh))
         budget = MULTI_BUDGET
-        flevel, frank, fkey = self.flevel, self.frank, self.form_key
+        flevel, frank = self.flevel, self.frank
         found = 0
         for i, fh in enumerate(order):
             if budget <= 0:
@@ -663,7 +664,7 @@ class _Builder:
 
     # -- the helps: chunks, pictograms, WordNet, synonyms ---------------
     def load_helps(self):
-        L, G = self.L, self.G
+        G = self.G
         # the dictionary's senses are in the gloss language? (English, as
         # Parseh fetches them): then they name senses and give word.gloss
         self.dict_gloss = bool(self.dict) and (
@@ -729,7 +730,6 @@ class _Builder:
     def load_chunks(self):
         """The learner's own glossed chunks, from every book and video on the
         shelf in this language glossed in this gloss language."""
-        L, G = self.L, self.G
         self.chunks = []                 # [(src, dst, ref, origin, whole, words)]
         self.chunk_ix = {}               # folded word -> [chunk index]
         self.shelf = {}                  # "book:<slug>" -> set of folded words
@@ -1034,7 +1034,10 @@ class _Builder:
             picts = self.pictograms_of(w, gloss)
             if not cands and not gloss and not picts:
                 continue
-            trs = ws_mod.find([s["dst"] for s in cands], gx, senses or None, self.synonyms,
+            # a usage note ("Used to mark the direct object") names no
+            # translation; its words would be taken for one
+            named = [x for x in senses if not _USAGE.match(x[1])]
+            trs = ws_mod.find([s["dst"] for s in cands], gx, named or None, self.synonyms,
                               self.sample(w))
             hits = []
             for s in cands:
@@ -1053,7 +1056,8 @@ class _Builder:
                     continue
                 split = 1 if (len(split_ok) >= 2 and t in split_ok) else 0
                 rows_trans.append((w.key, t.trans, t.shown, t.n, t.dict_sense, split))
-                self.trans_of.setdefault(t.trans, []).append(w.key)
+                if t.n >= 2:            # one stray sentence makes no synonym
+                    self.trans_of.setdefault(t.trans, []).append(w.key)
             for s in kept:
                 sid += 1
                 lv = w.level if s["source"] in (1, 4) else self.level_of_words(
