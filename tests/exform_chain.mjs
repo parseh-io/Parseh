@@ -208,7 +208,7 @@ async function suite(mode) {
     await open();
     await menu('#btn-exercise');
     const tiles = await page.locator('.ex-picker .ex-type').allTextContents();
-    assert(tiles.length === 16 && tiles[tiles.length - 1].startsWith('Follow-up questions'), 'sixteen tiles: Follow-up questions is the last, after the flashcards');
+    assert(tiles.length === 17 && tiles[tiles.length - 1].startsWith('Follow-up questions'), 'seventeen tiles (Translate a sentence, a0.8.0): Follow-up questions is the last, after the flashcards');
     assert(tiles[tiles.length - 1].includes('A chain of exercises answered one after the other; a step may build on the one before.'), 'with its one line');
     assert(tiles[tiles.length - 2].startsWith('Embedded Jolly flashcard'), 'the Jolly flashcard is the one before');
     await page.locator('.ex-picker .ex-type', {hasText: 'Follow-up questions'}).click();
@@ -229,7 +229,8 @@ async function suite(mode) {
     await page.click('[data-x="new-step"]');
     await page.waitForSelector('.ex-picker');
     const stepTiles = await page.locator('.ex-picker .ex-type').allTextContents();
-    assert(stepTiles.length === 15 && !stepTiles.some(t => t.startsWith('Follow-up questions')), 'the step grid has every tile but Follow-up questions');
+    assert(stepTiles.length === 15 && !stepTiles.some(t => t.startsWith('Follow-up questions') || t.startsWith('Translate a sentence')),
+           'the step grid has every tile but Follow-up questions and Translate a sentence (a chain is judged step by step)');
     assert(await frames().count() === 1 && await page.locator('.ex-picker h3').first().textContent() === 'Add a step', 'it opens over the chain\'s form, titled Add a step');
     await page.locator('.ex-picker .ex-type', {hasText: 'Choose one answer'}).click();
     await page.waitForSelector('.ex-step-frame .ex-form-modal');
