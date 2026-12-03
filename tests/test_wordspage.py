@@ -134,7 +134,7 @@ class Served(unittest.TestCase):
     def test_state_says_the_pack_the_levels_and_the_settings(self):
         st, s, _l = self.ask("GET", "/words/api/state?code=it&gloss=en")
         self.assertEqual(st, 200)
-        self.assertEqual(s["pack"]["state"], "ready")
+        self.assertEqual(s["pack"]["state"], "current")
         self.assertEqual([x["level"] for x in s["levels"]], [1, 2])
         self.assertEqual(s["settings"]["new_per_day"], 20)
         self.assertEqual(s["not_english"], "")
@@ -233,6 +233,30 @@ class Served(unittest.TestCase):
         self.assertEqual(st, 409)
         self.assertIn("not on this computer", r["error"])
 
+    def test_a_pair_without_sentences_has_its_pack_built_on_another_computer(self):
+        # lane G: the page's side of lane F's job -- the pack's state as wordjobs says it, the computers
+        # offered, the job asked, followed, stopped and cleared
+        st, s, _l = self.ask("GET", "/words/api/state?code=de&gloss=en")
+        self.assertEqual((s["pack"]["state"], s["corpus"]["installed"], s["job"]), ("missing", False, None))
+        st, d, _l = self.ask("GET", "/words/api/from?code=de&gloss=en")
+        self.assertEqual((st, d["computers"]), (200, []))
+        st, r, _l = self.post("pack-ask", code="de")
+        self.assertEqual(st, 200, r)
+        job = r["job"]
+        self.assertEqual((job["kind"], job["state"], job["args"]), ("words-pack", "waiting",
+                                                                    {"lang": "de", "gloss": "en"}))
+        # asked again while it waits: the same job, not a second
+        self.assertEqual(self.post("pack-ask", code="de")[1]["job"]["id"], job["id"])
+        st, b, _l = self.ask("GET", "/words/api/build?code=de&gloss=en")
+        self.assertEqual(b["job"]["id"], job["id"])
+        self.assertEqual(self.ask("GET", "/words/api/state?code=de&gloss=en")[1]["job"]["id"], job["id"])
+        # another pair's job is not this pair's to stop
+        self.assertEqual(self.post("pack-stop", code="ja", id=job["id"])[0], 404)
+        st, r, _l = self.post("pack-stop", code="de", id=job["id"])
+        self.assertEqual((st, r["job"]["state"]), (200, "cancelled"))
+        st, r, _l = self.post("pack-clear", code="de", id=job["id"])
+        self.assertEqual((st, r["job"]), (200, None))
+
     def test_the_build_runs_as_a_task_and_says_how_far_it_has_got(self):
         import corpus
         c = corpus.create(corpus.path_for("ja", "en"))
@@ -261,7 +285,7 @@ class Served(unittest.TestCase):
                 if b["build"]["state"] != "running":
                     break
                 time.sleep(0.05)
-            self.assertEqual((b["build"]["state"], b["pack"]["state"]), ("done", "ready"))
+            self.assertEqual((b["build"]["state"], b["pack"]["state"]), ("done", "current"))
             # a pair with no sentences is told to get them first
             st, r, _l = self.post("build", code="de")
             self.assertEqual(st, 409)
