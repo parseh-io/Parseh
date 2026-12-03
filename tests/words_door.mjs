@@ -172,7 +172,11 @@ const desk = await ctxOf('desk', 'it');
   const l1 = await page.locator('[data-levels] li[data-level="1"] .wd-rcount').textContent();
   assert(/^10 words · 10 new · 0 learning · 0 known$/.test(l1), 'a band says its words, new, learning and known: ' + l1);
   assert(/3 smaller topics not shown/.test(await page.locator('[data-hidden]').textContent()), 'topics too small to offer are counted, not shown');
-  { const t0 = await page.locator('[data-status] p').first().textContent(); assert(/^Ready/.test(t0), 'the pack is ready: ' + t0); }
+  { const t0 = await page.locator('[data-status] p').first().textContent(); assert(/^Ready/.test(t0), 'the pack is ready: ' + t0);
+    // what it really used, each source by name (a0.8.0 review, point 8)
+    assert(/senses split by translation with the dictionary’s help|senses split by translation with the dictionary's help/.test(t0) &&
+           /topics from WordNet/.test(t0) && /sentences through a third language/.test(t0) && /your own glossed chunks/.test(t0) &&
+           !/Wiktionary/.test(t0), 'and says which sources and helps its words have: ' + t0); }
   await shot(page, 'b1-pair');
   // up from a pair: the list of every language, not /words/ (which would send the chosen language straight back)
   await page.locator('h1 a.wd-up').click();
@@ -343,8 +347,10 @@ console.log('f) a word\'s page');
   await page.waitForSelector('.wd-sent');
   eq(await page.locator('.wd-list li b').first().textContent(), 'dog', 'its senses: dog');
   eq(await page.locator('.wd-sent').count(), 4, 'its four sentences');
-  assert(/through fra: “Mon frère a un petit chien\.”/.test(await page.locator('.wd-sent', {hasText: 'Mio fratello'}).locator('.wd-origin').textContent()),
-         'a pivoted one says the language it went through and the middle sentence');
+  const piv = await page.locator('.wd-sent', {hasText: 'Mio fratello'}).locator('.wd-origin').textContent();
+  assert(/through French: “Mon frère a un petit chien\.”/.test(piv),
+         'a pivoted one says the language it went through, by name, and the middle sentence: ' + piv);
+  assert(/#2 by carla \(French\)/.test(piv), 'and the middle sentence\'s number and author: ' + piv);
   await page.locator('[data-keep-ref]').first().click();
   await page.waitForSelector('.wd-sheet [data-keep-go]');
   await page.locator('.wd-sheet [data-keep-go]').click();
@@ -468,6 +474,29 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
     if (x.unit === 'cane') eq(x.form, 1, `a mature word kept on the bank: form 1 (${k} answers behind it)`);
   }
   await page.close();
+  // one of the learner's own chunks names the video it came from and where in it, on a phone in the app mode (its
+  // cookie shown to the page as d) below does) as on the computer; and the pack's card names its sources there too
+  {
+    const ctx = await ctxOf('phone', 'it');
+    await ctx.addInitScript(() => {
+      const d = Object.getOwnPropertyDescriptor(Document.prototype, 'cookie');
+      Object.defineProperty(document, 'cookie', {configurable: true, set(v) { d.set.call(document, v); },
+        get() { const c = d.get.call(document); return c + (c ? '; ' : '') + 'parseh_app=android'; }});
+    });
+    const pp = await open(ctx, '/words/it-en/', 'phone app pair');
+    await pp.waitForSelector('[data-pack-state="current"]');
+    assert(/topics from WordNet/.test(await pp.locator('[data-pack-state="current"]').textContent()),
+           'in the app: the pack\'s card names where its topics come from');
+    eq(await sideways(pp), 0, 'the pair\'s page in the app at 390px: nothing sideways');
+    await pp.close();
+    const tp = await open(ctx, '/words/it-en/word/topo', 'phone word chunk');
+    await tp.waitForSelector('.wd-sent');
+    const own = await tp.locator('.wd-sent', {hasText: 'molto piccolo'}).locator('.wd-origin').textContent();
+    assert(/your own video/.test(own) && /from the video Un video, line 2, chunk 1/.test(own),
+           'a chunk of the learner\'s says it came from a video, which, and where: ' + own);
+    eq(await sideways(tp), 0, 'the word\'s page at 390px: nothing sideways');
+    await ctx.close();
+  }
   // ... and from the ⓘ sheet, on a phone: one button that says what it does, and back
   {
     const ctx = await ctxOf('phone', 'it');

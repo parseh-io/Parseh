@@ -43,8 +43,11 @@ the deck already copies a document's.  The door's page serves that name from
 sex are never used, and a word that names exactly one pictogram is preferred.
 
 THE ORIGIN.  `sent.origin` in the pack is JSON the builder writes; wordgen reads
-from it `tatoeba` ([{"no", "by", "lang"}]), `via`, `mid`, `book`, `place` and
-`entry`, and adds `source`, `says` and `licence` from the sentence's rank.  The
+from it `tatoeba` ([{"no", "by", "lang"}]), `via`, `mid`, `kind`, `book`, `place` and
+`entry`, and adds `source`, `says` and `licence` from the sentence's rank, and the
+languages' names (`name` on each Tatoeba sentence, `via_name`): a sheet says "through
+German", not "through deu".  A Tatoeba author `None` is one the corpus did not keep
+(a pivot table built before the middle's author was), '' one Tatoeba names nobody for.  The
 returned "origin" is what the ⓘ sheet says; "footnotes" says it in one line.
 """
 import difflib
@@ -69,6 +72,11 @@ RECENT = 5                    # the last answers whose sentences a review avoids
 PIVOT = 4                     # the source rank of a pivoted pair
 
 SOURCES = {1: "tatoeba", 2: "wiktionary", 3: "chunk", 4: "pivot", 5: "dictionary"}
+# THE MIDDLE LANGUAGES A PIVOT MAY GO THROUGH (getcorpus.PIVOTS), by their ISO 639-3 code as
+# Tatoeba files them: Portuguese and Russian are no language Parseh teaches, so the registry
+# cannot name them, and a sheet that said "through deu" would name nothing a reader knows
+MIDDLE_NAMES = {"eng": "English", "fra": "French", "deu": "German", "spa": "Spanish",
+                "por": "Portuguese", "rus": "Russian", "ita": "Italian", "jpn": "Japanese"}
 LICENCES = {"tatoeba": "CC BY 2.0 FR", "pivot": "CC BY 2.0 FR", "wiktionary": "CC BY-SA 4.0"}
 
 # THE PICTOGRAMS NEVER SHOWN: getarasaac.FLAGS's "violence" and "sex" bits.  Named
@@ -585,6 +593,23 @@ def own_meaning(added, trans=(), gloss_of_word="", gloss="en"):
     return m not in door
 
 
+def language_name(code):
+    """A language's name for the ⓘ sheet, from a Parseh code (it, ar.egy) or a Tatoeba ISO 639-3
+    one (deu); the code itself when neither knows it."""
+    code = (code or "").strip()
+    if not code:
+        return ""
+    L = languages.get(code, default=False) if code.lower() in languages.LANGS or "." in code else None
+    if L:
+        return L.name
+    if code in MIDDLE_NAMES:
+        return MIDDLE_NAMES[code]
+    for L in languages.LANGS.values():
+        if getattr(L, "iso3", "") == code:
+            return L.name
+    return code
+
+
 def origin_of(s, added=None, own=False):
     """What the ⓘ sheet says of a sentence (or of the word alone, s None).
 
@@ -598,8 +623,19 @@ def origin_of(s, added=None, own=False):
         except ValueError:
             raw = {}
         if isinstance(raw, dict):
-            o.update({k: raw[k] for k in ("tatoeba", "via", "mid", "book", "place", "entry")
+            o.update({k: raw[k] for k in ("tatoeba", "via", "mid", "kind", "book", "place", "entry")
                       if raw.get(k) not in (None, "", [])})
+        if isinstance(o.get("tatoeba"), list):
+            o["tatoeba"] = [dict(t, name=language_name(t.get("lang"))) if isinstance(t, dict) else t
+                            for t in o["tatoeba"]]
+        if o.get("via"):
+            o["via_name"] = language_name(o["via"])
+        if o.get("kind") == "video" and re.fullmatch(r"\d+\.\d+", str(o.get("place") or "")):
+            # a video's chunk is filed as <segment>.<chunk>, both from 0: the sheet counts as people do
+            si, ci = (int(x) for x in str(o["place"]).split("."))
+            o["place"] = "line %d, chunk %d" % (si + 1, ci + 1)
+        elif o.get("kind") == "book" and str(o.get("place") or "").isdigit():
+            o["place"] = "chunk %s" % o["place"]
         src = SOURCES.get(s.get("source"), "dictionary")
         if (s.get("ref") or "").startswith("own:"):
             src = "added"
@@ -607,9 +643,10 @@ def origin_of(s, added=None, own=False):
         o["says"] = {
             "tatoeba": "A sentence and its translation, both written by people on Tatoeba.",
             "wiktionary": "An example sentence from the word's Wiktionary entry, with its translation.",
-            "chunk": "A passage of your own book or video, with the meaning you saved.",
+            "chunk": "A passage of your own %s, with the meaning you saved."
+                     % (o["kind"] if o.get("kind") in ("book", "video") else "book or video"),
             "pivot": "Two Tatoeba sentences linked through a third language%s: check it with care."
-                     % (" (%s)" % o["via"] if o.get("via") else ""),
+                     % (" (%s)" % o["via_name"] if o.get("via") else ""),
             "dictionary": "The word alone, with its meaning from the dictionary.",
             "added": "A sentence you typed yourself.",
         }[src]
@@ -631,17 +668,23 @@ def _note(o, picture=None):
     """The origin in one footnote line, and the pictogram's credit in ARASAAC's words."""
     bits = []
     if o.get("tatoeba"):
-        nums = ", ".join("#%s%s" % (t.get("no"), " by %s" % t["by"] if t.get("by") else "")
+        # a pivot's three sentences are told apart by their languages; a direct pair's two need not be
+        three = len(o["tatoeba"]) > 2
+        nums = ", ".join("#%s%s%s" % (t.get("no"), " by %s" % t["by"] if t.get("by") else
+                                       " by an author not known" if t.get("by", "") is None else "",
+                                       " (%s)" % (t.get("name") or t["lang"]) if three and t.get("lang") else "")
                          for t in o["tatoeba"] if isinstance(t, dict))
         bits.append("Tatoeba %s" % nums)
     elif o["source"] in ("tatoeba", "pivot"):
         bits.append("Tatoeba")
     if o.get("via"):
-        bits.append("through %s%s" % (o["via"], ": %s" % _clean(o["mid"]) if o.get("mid") else ""))
+        bits.append("through %s%s" % (o.get("via_name") or o["via"],
+                                      ": %s" % _clean(o["mid"]) if o.get("mid") else ""))
     if o.get("entry"):
         bits.append("Wiktionary, %s" % _clean(o["entry"]))
     if o.get("book"):
-        bits.append("%s%s" % (_clean(o["book"]), ", %s" % _clean(o["place"]) if o.get("place") else ""))
+        bits.append("%s%s%s" % ("the %s " % o["kind"] if o.get("kind") in ("book", "video") else "",
+                                _clean(o["book"]), ", %s" % _clean(o["place"]) if o.get("place") else ""))
     if o.get("licence"):
         bits.append(o["licence"])
     line = "[^o]: %s%s" % (o["says"], (" " + "; ".join(bits) + ".") if bits else "")

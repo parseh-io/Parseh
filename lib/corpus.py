@@ -122,6 +122,11 @@ CREATE INDEX tok_ix ON tok(word);
 -- the Words door reads this table, and says which language it went through.
 -- `routes`: how many different middle languages gave this same translation
 -- of this sentence -- two agreeing routes are worth more than one.
+-- `mid_by`: the middle sentence's author, credited as the other two are (CC
+-- BY names every sentence shown).  Added after format 2 was first built and
+-- without raising it: no Parseh before a0.8.0 reads `pivot` at all, and a
+-- file built without the column still reads (the Words door asks for it and
+-- says the middle's author is not known).
 CREATE TABLE pivot (
   id     INTEGER PRIMARY KEY,
   src    TEXT NOT NULL,
@@ -133,7 +138,8 @@ CREATE TABLE pivot (
   via    TEXT NOT NULL,
   mid    TEXT NOT NULL,
   mid_no INTEGER,
-  routes INTEGER NOT NULL
+  routes INTEGER NOT NULL,
+  mid_by TEXT
 );
 -- the words of a pivoted pair's source sentence, folded as `tok`'s
 CREATE TABLE ptok (

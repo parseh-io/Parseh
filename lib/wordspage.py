@@ -63,19 +63,56 @@ FILE_RE = re.compile(r"^[A-Za-z0-9%._-]{1,600}$")
 PICTURE_RE = re.compile(r"^images/arasaac-([0-9]{1,7})\.png$")
 
 # What a gloss other than English loses: the dictionary is Wiktionary's English
-# edition, so its senses, its example sentences and WordNet's topics name words
-# in English.  Said on the pair's page rather than discovered.
-NOT_ENGLISH = ("Glossed in %s, the door has no dictionary-led senses, no Wiktionary examples and no WordNet "
-               "topics: those name their meanings in English. Sentences, levels, pictograms and your own "
-               "words work the same.")
+# edition, so its senses and its example sentences name words in English.  Topics
+# are not lost: WordNet's come through the dictionary's English meanings and
+# Wiktionary's labels and ARASAAC's categories name no gloss at all.  Said on the
+# pair's page rather than discovered.
+NOT_ENGLISH = ("Glossed in %s, the door has no dictionary-led senses and no Wiktionary examples: the "
+               "dictionary names its meanings in English. Sentences, levels, topics, pictograms and your "
+               "own words work the same.")
 
-HELPS = (("numbers", "Tatoeba's sentence numbers and authors"),
-         ("examples", "Wiktionary's example sentences"),
-         ("senses_by", "senses split by translation"),
-         ("topics", "topics"),
-         ("pictograms", "pictograms"),
-         ("pivots", "sentences through a third language"),
-         ("chunks", "your own glossed chunks"))
+TOPIC_SOURCES = (("wiktionary", "Wiktionary's labels"), ("wordnet", "WordNet"), ("arasaac", "ARASAAC"))
+
+
+def helps(has, code=""):
+    """What the pack has, in words, for the pair's page: `has` is the pack's meta (wordpack).
+
+    A pack built since the a0.8.0 review counts what it USED (`used`: sentences kept by source,
+    `topics_by`: words with a topic of each source); an older one says only what was installed,
+    and is read as before."""
+    if not isinstance(has, dict):
+        return []
+    used = has.get("used") if isinstance(has.get("used"), dict) else None
+    tb = has.get("topics_by") if isinstance(has.get("topics_by"), dict) else None
+    out = []
+    if has.get("numbers"):
+        out.append("Tatoeba's sentence numbers and authors")
+    if (used.get("examples") if used is not None else has.get("examples")):
+        out.append("Wiktionary's example sentences")
+    sb = has.get("senses_by")
+    if sb == "dictionary+corpus":
+        out.append("senses split by translation with the dictionary's help")
+    elif sb:
+        out.append("senses split by translation from the sentences alone (%s)"
+                   % ("no dictionary of the language is installed" if has.get("dictionary") is False
+                      else "the dictionary names its meanings in another language"))
+    if tb is not None:
+        named = [said for key, said in TOPIC_SOURCES if tb.get(key)]
+        if named:
+            out.append("topics from %s" % (" and ".join(named) if len(named) < 3
+                                          else "%s and %s" % (", ".join(named[:-1]), named[-1])))
+        if tb.get("shelf"):
+            out.append("your books and videos as topics")
+    elif has.get("topics"):
+        out.append("topics")
+    if has.get("pictograms"):
+        out.append("ARASAAC's pictograms%s" % (" (through the words' English meanings)"
+                                                if has["pictograms"] == "en" and code != "en" else ""))
+    if (used.get("pivots") if used is not None else has.get("pivots")):
+        out.append("sentences through a third language")
+    if (used.get("chunks") if used is not None else has.get("chunks")):
+        out.append("your own glossed chunks")
+    return out
 
 
 class PageError(ValueError):
@@ -170,7 +207,7 @@ def pack_state(code, gloss, corpus_built=""):
             has = json.loads(meta.get("has") or "{}")
         except ValueError:
             has = {}
-        out["has"] = [said for key, said in HELPS if isinstance(has, dict) and has.get(key)]
+        out["has"] = helps(has, code)
         out["pictograms"] = bool(isinstance(has, dict) and has.get("pictograms"))
         # whose ranks the levels are cut from: a frequency list's, or the sentences' own count (lane I)
         out["ranked_by_list"] = bool(isinstance(has, dict) and has.get("frequency_list"))
@@ -749,12 +786,19 @@ def origin_html(o):
         bits.append(esc(o["says"]))
     for t in o.get("tatoeba") or ():
         if isinstance(t, dict) and str(t.get("no", "")).isdigit():
+            # None: an author the corpus did not keep (a middle sentence fetched before it did);
+            # '': one Tatoeba names nobody for
+            by = (" by %s" % esc(t["by"]) if t.get("by") else
+                  " by an author not known to this copy of the sentences" if t.get("by", "") is None else "")
             bits.append('Tatoeba <a href="https://tatoeba.org/sentences/show/%s" target="_blank" rel="noopener">#%s</a>'
-                        '%s' % (t["no"], t["no"], " by %s" % esc(t["by"]) if t.get("by") else ""))
+                        '%s%s' % (t["no"], t["no"], by,
+                                  " (%s)" % esc(t.get("name") or t["lang"]) if t.get("lang") else ""))
     if o.get("via"):
-        bits.append("through %s%s" % (esc(o["via"]), ": &ldquo;%s&rdquo;" % esc(o["mid"]) if o.get("mid") else ""))
+        bits.append("through %s%s" % (esc(o.get("via_name") or o["via"]),
+                                      ": &ldquo;%s&rdquo;" % esc(o["mid"]) if o.get("mid") else ""))
     if o.get("book"):
-        bits.append("from %s%s" % (esc(o["book"]), ", %s" % esc(o["place"]) if o.get("place") else ""))
+        bits.append("from %s%s%s" % ("the %s " % o["kind"] if o.get("kind") in ("book", "video") else "",
+                                     esc(o["book"]), ", %s" % esc(o["place"]) if o.get("place") else ""))
     if o.get("entry"):
         bits.append("Wiktionary: %s" % esc(o["entry"]))
     if o.get("licence"):

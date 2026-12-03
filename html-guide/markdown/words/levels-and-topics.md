@@ -102,7 +102,9 @@ A topic is a filter over the words of the pair, not a deck of its own. The
 door gathers topics from what is installed:
 
 - **WordNet's classes of words** — animal, food, body, motion, feeling and
-  some forty more — for every language with a dictionary;
+  some forty more — for every language with a dictionary: an English word
+  by itself, any other through its first English meaning, each in its own
+  part of speech (*bark* the verb is a sound, not a tree);
 - **Wiktionary's topic labels** on the dictionary's senses;
 - **ARASAAC's categories**, where the pictograms are installed with them,
   mostly for things you can see and touch;

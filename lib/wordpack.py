@@ -42,6 +42,12 @@ BAND_MIN_WORDS = 50          # words with three usable sentences for a band to b
 SENSE_MIN = 3                # sentences each for a split by translation (owner, 2026-12-02)
 SENT_MIN_WORDS, SENT_MAX_WORDS = 6, 15
 SENT_SHORT_WORDS = 4         # 4-5 words: kept, scored lower, only for a word short of three
+# TWO SENTENCES ARE NEAR-DUPLICATES when this share of their words is the same (shared words over all
+# their words): "Il nostro piano è semplice" and "Il nostro piano è molto semplice" teach the same
+# thing twice.  The same set of words alone missed every pair that differs by one word (a0.8.0 review)
+NEAR_DUP = 0.7
+# what a sentence costs a word that is not its rarest (a score is about 2 to 9; lower is better)
+RAREST_FIRST = 2.0
 KEEP_PER_SENSE = 5
 KEEP_UNSORTED = 5
 # HOW MANY SENTENCES OF ONE WORD ARE WEIGHED before the best are kept: the
@@ -307,6 +313,9 @@ _USAGE = re.compile(r"(Used|Denotes|Forms|Expresses|Indicates|Introduces|Marks|F
                     r"Alternative|Synonym|Abbreviation|Initialism|Clipping|Plural|"
                     r"Feminine|Masculine|Diminutive)\b")
 _TEX_MACRO = re.compile(r"\\[a-zA-Z]+\*?")
+# a dictionary's part of speech -> the prefix of WordNet's classes for it
+_LEXNAME_POS = {"noun": "noun", "verb": "verb", "adj": "adj", "adjective": "adj", "adv": "adv",
+                "adverb": "adv"}
 _GENERIC_LEXNAMES = frozenset(("noun.Tops", "adj.all", "adj.pert", "adv.all", "adj.ppl",
                                "verb.stative"))
 
@@ -432,6 +441,10 @@ class _Builder:
         tabs = _tables(self.c)
         self.numbers = {"src_no", "dst_no"} <= _cols(self.c, "pair")
         self.pivots = {"pivot", "ptok"} <= tabs
+        # the middle sentence's author came after the pivot table itself: a corpus built without the
+        # column keeps working, and its middles are credited as "author not known" (None), never as
+        # a sentence Tatoeba names nobody for ('')
+        self.mid_by = self.pivots and "mid_by" in _cols(self.c, "pivot")
         self.has.update(numbers=self.numbers, pivots=self.pivots)
         step = [self.meter.share(a, b) for a, b in
                 ((0.0, 0.12), (0.12, 0.22), (0.22, 0.5), (0.5, 0.56), (0.56, 0.97))]
@@ -646,9 +659,15 @@ class _Builder:
             if not mine:
                 return
             dup = hash(frozenset(bag))
+            # THE WORD BEING TAUGHT IS THE RAREST IN IT (the specification) where the sentences allow:
+            # the sentence's single rarest form is preferred, by RAREST_FIRST, for its word; another
+            # word of the same band may still take it after.  As a filter the rule took Persian from
+            # three levels to two and gave the commonest words of every band almost nothing, since a
+            # common word is seldom the rarest of a sentence (measured, docs/words.md)
+            rarest = max(frank.get(x, 1 << 20) for x in bag)
             for k, f in mine.items():
                 others = [frank.get(x, 1 << 20) for x in bag if fkey.get(x) != k]
-                s = self.score(others, n)
+                s = self.score(others, n) + (0.0 if frank.get(f) == rarest else RAREST_FIRST)
                 self.push(words[k], (-s, pid, first, n, dup, f))
 
         for i, (rowid, word, pid) in enumerate(
@@ -1336,10 +1355,11 @@ class _Builder:
         forms = sorted(w.forms)
         rows = self.c.execute(
             "SELECT DISTINCT p.id, p.src, p.dst, p.src_no, p.dst_no, p.src_by, p.dst_by, p.via, "
-            "p.mid, p.mid_no, p.routes FROM ptok t JOIN pivot p ON p.id = t.pivot_id "
-            "WHERE t.word IN (%s) LIMIT 200" % ",".join("?" * len(forms)), forms).fetchall()
+            "p.mid, p.mid_no, p.routes, %s FROM ptok t JOIN pivot p ON p.id = t.pivot_id "
+            "WHERE t.word IN (%s) LIMIT 200" % ("p.mid_by" if self.mid_by else "NULL",
+                                               ",".join("?" * len(forms))), forms).fetchall()
         out = []
-        for (pid, src, dst, sno, dno, sby, dby, via, mid, mno, routes) in rows:
+        for (pid, src, dst, sno, dno, sby, dby, via, mid, mno, routes, mby) in rows:
             ws = self.words_of(src)
             if not (SENT_SHORT_WORDS <= len(ws) <= SENT_MAX_WORDS):
                 continue
@@ -1347,12 +1367,14 @@ class _Builder:
             lv, ranks, _keys = self.level_of_words(ws, w)
             if not hit or lv != w.level:
                 continue
-            s = self.score(ranks, len(ws)) - (1.5 if (routes or 0) >= 2 else 0.0)
+            s = (self.score(ranks, len(ws)) - (1.5 if (routes or 0) >= 2 else 0.0)
+                 + (RAREST_FIRST if any(r > w.rank for r in ranks) else 0.0))
             origin = {"source": "pivot", "licence": TATOEBA_LICENCE, "via": via or "",
                       "mid": mid or "", "routes": routes or 1}
             if sno is not None:
                 origin["tatoeba"] = [{"no": sno, "by": sby or "", "lang": self.L.code},
-                                     {"no": mno, "by": "", "lang": via or ""},
+                                     {"no": mno, "by": (mby or "") if self.mid_by else None,
+                                      "lang": via or ""},
                                      {"no": dno, "by": dby or "", "lang": self.G.code}]
             out.append({"src": src, "dst": dst, "form_f": hit[0], "score": s, "n": len(ws),
                         "dup": hash(frozenset(ws)), "source": 4, "whole": 0, "words": ws,
@@ -1546,6 +1568,12 @@ class _Builder:
         total = float(len(words) or 1)
         rows_word, rows_form, rows_trans, rows_sent, rows_topic, rows_pict = [], [], [], [], [], []
         self.trans_of = {}
+        # WHAT THE PACK ENDED UP WITH, not what was installed: a dictionary's example table is there
+        # whatever the gloss, a pivot table may be empty, and a topic source may name no word of
+        # the pair; the pair's page says which sources and helps the words really have
+        used = {"tatoeba": 0, "examples": 0, "chunks": 0, "pivots": 0}
+        topics_by = {"wiktionary": 0, "wordnet": 0, "arasaac": 0, "shelf": 0}
+        source_name = {1: "tatoeba", 2: "examples", 3: "chunks", 4: "pivots"}
         sid = 0
         for i, w in enumerate(words):
             if i % 200 == 0:
@@ -1651,12 +1679,20 @@ class _Builder:
             rows_word.append((w.key, w.head, w.pos, w.rank, w.level, w.multi, gloss, len(kept)))
             for f in sorted(w.forms | {w.key}):
                 rows_form.append((f, w.key))
+            for s in kept:
+                if s["source"] in source_name:
+                    used[source_name[s["source"]]] += 1
+            seen = set()
             for topic, source in self.topics_of(w, gloss, picts):
                 rows_topic.append((w.key, topic, source))
+                seen.add(source if source in topics_by else "shelf")
+            for k in seen:
+                topics_by[k] += 1
             names = len(picts)
             for pid in picts[:PICT_KEEP]:
                 rows_pict.append((w.key, pid, names, self.flags_of(pid)))
         self.flush(rows_word, rows_form, rows_trans, rows_sent, rows_topic, rows_pict)
+        self.has["used"], self.has["topics_by"] = used, topics_by
         at(1.0)
 
     def flush(self, *lists):
@@ -1690,21 +1726,28 @@ class _Builder:
         return True
 
     def choose(self, cands, w):
-        """The best few: trusted sources first, then the score; no two with
-        the same words; at most KEEP_PER_SENSE a translation and
-        KEEP_UNSORTED unsorted; a 4- or 5-word sentence only while the word
-        has fewer than three of 6 to 15."""
+        """The best few: trusted sources first, then the score; no two near-duplicates
+        (NEAR_DUP of their words shared); at most KEEP_PER_SENSE a translation and
+        KEEP_UNSORTED unsorted; a 4- or 5-word sentence only while the word has fewer
+        than three of 6 to 15."""
         cands = sorted(cands, key=lambda s: (s["source"], s["score"], s["ref"]))
-        kept, dups, srcs, per = [], set(), set(), {}
+        kept, dups, srcs, per, bags = [], set(), set(), {}, []
         longs = [s for s in cands if s["n"] >= SENT_MIN_WORDS]
         shorts = [s for s in cands if s["n"] < SENT_MIN_WORDS]
+
+        def near(bag):
+            return any(len(bag & b) >= NEAR_DUP * len(bag | b) for b in bags)
 
         def take(s):
             cap = KEEP_PER_SENSE if s["trans"] else KEEP_UNSORTED
             if s["dup"] in dups or s["src"] in srcs or per.get(s["trans"], 0) >= cap:
                 return False
-            if not self.place(s, w):
+            if not self.place(s, w):          # (it reads a direct pair's words as well)
                 return False
+            bag = frozenset(s.get("words") or ())
+            if bag and near(bag):
+                return False
+            bags.append(bag)
             dups.add(s["dup"])
             srcs.add(s["src"])
             per[s["trans"]] = per.get(s["trans"], 0) + 1
@@ -1723,6 +1766,10 @@ class _Builder:
         if not self.pict_by:
             return []
         if self.pict_via_en:
+            if not gloss and self.dict:
+                # glossed in another language the word has no English gloss of its own, but the
+                # dictionary's meanings are English whatever the gloss (as WordNet's topics take them)
+                gloss = self.first_gloss(self.senses_of(w))
             if not gloss:
                 return []
             head = re.split(r"[;,]", gloss)[0].strip()
@@ -1754,14 +1801,28 @@ class _Builder:
             for cat in (f.get("c") or ()) if isinstance(f, dict) else ():
                 out.add((cat, "arasaac"))
         if self.lexnames and self.dict:
-            g = gloss
-            if not g:
-                senses = self.senses_of(w)
-                g = self.first_gloss(senses)
-            head = re.split(r"[;,]", g)[0].strip().lower()
-            head = re.sub(r"^(to|a|an|the)\s+", "", head)
-            names = self.lexnames.get(head) or (self.lexnames.get(head.split()[-1])
-                                                 if head.split() else None) or []
+            if self.L.code == "en":
+                # AN ENGLISH WORD IS ITS OWN WORDNET LEMMA.  Its "gloss" is the dictionary's definition,
+                # in English too: "to move swiftly" named the topic of "swiftly", and "to make a loud
+                # noise like a dog" (bark) that of "dog" (a0.8.0 review, point 9)
+                names = self.lexnames.get(w.head.lower()) or self.lexnames.get(w.key) or []
+            else:
+                g = gloss
+                if not g:
+                    senses = self.senses_of(w)
+                    g = self.first_gloss(senses)
+                head = re.split(r"[;,]", g)[0].strip().lower()
+                verb = head.startswith("to ")
+                head = re.sub(r"^(to|a|an|the)\s+", "", head)
+                parts = head.split()
+                # the gloss's own head word: a verb's comes first ("to move swiftly": move), a
+                # noun's last ("a small dog": dog)
+                names = self.lexnames.get(head) or (
+                    self.lexnames.get(parts[0] if verb else parts[-1]) if parts else None) or []
+            # the class of the word's own part of speech where the dictionary gives one: WordNet
+            # files bark the noun under plant and bark the verb under communication
+            pos = _LEXNAME_POS.get((w.pos or "").lower())
+            names = [ln for ln in names if pos and ln.startswith(pos + ".")] or names
             for ln in names[:1]:
                 if ln not in _GENERIC_LEXNAMES:
                     out.add((ln[5:] if ln.startswith("noun.") else ln, "wordnet"))

@@ -578,7 +578,7 @@ def build(code, gloss="en", keep=False, say=print, progress=None,
             for a, x in sm:
                 if x in mids:
                     paths += [(a, m, x, d) for d in mg[x]]
-                    mid_text[(m, x)] = mids[x][0]
+                    mid_text[(m, x)] = mids[x]          # (text, author)
             vias.append(m)
 
     src_want = direct | {a for a, _m, _x, _d in paths}
@@ -653,9 +653,9 @@ def build(code, gloss="en", keep=False, say=print, progress=None,
                 step[2]((len(links) + i) / every)
             cur = c.execute(
                 "INSERT INTO pivot (src, dst, src_no, dst_no, src_by, dst_by, via, mid,"
-                " mid_no, routes) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                " mid_no, routes, mid_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                 (st, dt, _number(a), _number(b), s[1], d[1], m,
-                 mid_text[(m, x)], _number(x), len(ms)))
+                 mid_text[(m, x)][0], _number(x), len(ms), mid_text[(m, x)][1]))
             words = corpus.words_of(L.code, st)
             if words:
                 c.executemany("INSERT INTO ptok (word, pivot_id) VALUES (?,?)",

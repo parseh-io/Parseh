@@ -70,6 +70,19 @@ def _make(path, lang, gloss, words, bands=None):
     c.execute("INSERT INTO meta VALUES ('lang', ?)", (lang,))
     c.execute("INSERT INTO meta VALUES ('gloss', ?)", (gloss,))
     c.execute("INSERT INTO meta VALUES ('bands', ?)", (json.dumps(bands or []),))
+    # what the pack used, as wordpack counts it: the pair's page says it in words
+    used = {"tatoeba": 0, "examples": 0, "chunks": 0, "pivots": 0}
+    for w in words:
+        for s in w["sents"]:
+            k = {1: "tatoeba", 2: "examples", 3: "chunks", 4: "pivots"}.get(s["source"])
+            if k:
+                used[k] += 1
+    has = {"numbers": True, "dictionary": True, "examples": True, "topics": True,
+           "senses_by": "dictionary+corpus" if gloss == "en" else "corpus", "used": used,
+           "topics_by": {"wiktionary": 0, "wordnet": sum(1 for w in words if w["topics"]),
+                         "arasaac": 0, "shelf": 0},
+           "pictograms": "en" if any(w["pict"] for w in words) and lang != "en" else False}
+    c.execute("INSERT INTO meta VALUES ('has', ?)", (json.dumps(has),))
     n = 0
     for w in words:
         c.execute("INSERT INTO word VALUES (?,?,?,?,?,?,?,?)",
@@ -118,13 +131,20 @@ def italian(path):
                 others=["i", "abbaiare", "tutta", "la", "notte"]),
               S("Mio fratello ha un cane piccolo.", "My brother has a small dog.", "cane", "dog", "dog",
                 others=["mio", "fratello", "ha", "un", "piccolo"], source=4, ref="pivot:1-2-3",
-                origin={"via": "fra", "mid": "Mon frère a un petit chien."})]),
+                origin={"via": "fra", "mid": "Mon frère a un petit chien.", "routes": 1,
+                        "tatoeba": [{"no": 1, "by": "ann", "lang": "it"}, {"no": 2, "by": "carla", "lang": "fra"},
+                                    {"no": 3, "by": "bob", "lang": "en"}]})]),
         W("gatto", 130, [("cat", "cat", 3)], pos="noun", gloss="cat", forms=("gatto", "gatti"),
           topics=["noun.animal"], pict=[(2318, 1, 0)], sents=[
               S("Il gatto mangia il pesce fresco.", "The cat eats the fresh fish.", "gatto", "cat", "cat")]),
         W("topo", 140, [("mouse", "mouse", 3)], pos="noun", gloss="mouse", forms=("topo", "topi"),
           topics=["noun.animal"], pict=[(2319, 1, 0)], sents=[
-              S("Il topo corre sotto il tavolo.", "The mouse runs under the table.", "topo", "mouse", "mouse")]),
+              S("Il topo corre sotto il tavolo.", "The mouse runs under the table.", "topo", "mouse", "mouse"),
+              # one of the learner's own chunks, from a video: the ⓘ sheet names which
+              S("un topo molto piccolo e grigio", "a very small grey mouse", "topo", "mouse", "mouse",
+                whole=0, source=3, others=["un", "molto", "piccolo", "e", "grigio"], ref="chunk:abc123:1.0",
+                origin={"source": "chunk", "kind": "video", "book": "Un video", "slug": "abc123",
+                        "place": "1.0"})]),
         W("cavallo", 150, [("horse", "horse", 3)], pos="noun", gloss="horse", forms=("cavallo", "cavalli"),
           topics=["noun.animal"], pict=[(2320, 2, 0), (9999, 1, 1 << 5)], sents=[]),
         W("lupo", 160, [("wolf", "wolf", 1)], pos="noun", gloss="wolf", topics=["noun.animal"],
