@@ -12,9 +12,17 @@ are keyed by words and not by ids, survive every rebuild.
 
 docs/words.md is the contract: SCHEMA below is it, word for word.
 """
+import builtins
+import hashlib
+import heapq
+import json
+import math
 import os
+import re
 import sqlite3
 import sys
+import time
+import urllib.parse
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -34,6 +42,23 @@ SENSE_MIN = 3                # sentences each for a split by translation (owner,
 SENT_MIN_WORDS, SENT_MAX_WORDS = 6, 15
 SENT_SHORT_WORDS = 4         # 4-5 words: kept, scored lower, only for a word short of three
 KEEP_PER_SENSE = 5
+KEEP_UNSORTED = 5
+# HOW MANY SENTENCES OF ONE WORD ARE WEIGHED before the best are kept: the
+# candidates the scan holds per word, which is also what its translations are
+# counted over.  Bounded so that the commonest words of a 700 000-pair corpus
+# cost what the rarest do -- the memory a device has is the reason.
+POOL = 32
+SAMPLE = 100
+# A word of a cased script written with a capital this often in the middle of
+# its sentences is a name (Tom, Roma), not vocabulary.
+NAME_SHARE = 0.8
+# Multi-word headwords (give up): at most this many sentences read for each,
+# and this many read for all of them together.
+MULTI_SAMPLE = 300
+MULTI_BUDGET = 400000
+# Pictograms kept per word (`names` still counts them all).
+PICT_KEEP = 6
+TATOEBA_LICENCE = "CC BY 2.0 FR"
 
 SCHEMA = """
 PRAGMA journal_mode = OFF;
@@ -114,6 +139,10 @@ def create(path):
     if os.path.exists(path):
         os.unlink(path)
     c = sqlite3.connect(path)
+    # DERIVED AND BUILT BESIDE THE OLD ONE: a pack cut short by a crash is
+    # thrown away and built again, so nothing is waited for on the disk --
+    # each CREATE of the schema was a sync of its own, seconds on a slow card.
+    c.execute("PRAGMA synchronous = OFF")
     c.executescript(SCHEMA)
     c.execute("INSERT INTO meta VALUES ('format', ?)", (str(PACK_FORMAT),))
     return c
@@ -121,3 +150,1099 @@ def create(path):
 
 def available(code, gloss):
     return os.path.isfile(path_for(code, gloss))
+
+
+def _ro(path):
+    """A database opened for reading only: the builder never writes into the
+    corpus or the dictionary it reads, and on a device they may be another
+    process's files."""
+    c = sqlite3.connect("file:%s?mode=ro" % urllib.parse.quote(os.path.abspath(path)),
+                        uri=True, check_same_thread=False)
+    return c
+
+
+def _tables(c):
+    return {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+
+
+def _cols(c, table):
+    try:
+        return {r[1] for r in c.execute("PRAGMA table_info(%s)" % table)}
+    except sqlite3.Error:
+        return set()
+
+
+def open(code, gloss):                                     # noqa: A001 -- the contract's name
+    """The pack, read-only, or None where there is none (or it is of another
+    format, which is built again and never read)."""
+    path = path_for(code, gloss)
+    if not os.path.isfile(path):
+        return None
+    try:
+        c = _ro(path)
+        c.row_factory = sqlite3.Row
+        row = c.execute("SELECT value FROM meta WHERE key='format'").fetchone()
+    except sqlite3.Error:
+        return None
+    if not row or row[0] != str(PACK_FORMAT):
+        c.close()
+        return None
+    return c
+
+
+def about(code, gloss):
+    """What the pack says about itself: its meta, `bands` and `has` decoded,
+    and how many words and sentences it holds.  {} where there is none."""
+    c = open(code, gloss)
+    if c is None:
+        return {}
+    try:
+        out = {r[0]: r[1] for r in c.execute("SELECT key, value FROM meta")}
+        for k in ("bands", "has"):
+            try:
+                out[k] = json.loads(out.get(k) or "null")
+            except ValueError:
+                out[k] = None
+        out["words"] = c.execute("SELECT COUNT(*) FROM word").fetchone()[0]
+        out["sentences"] = c.execute("SELECT COUNT(*) FROM sent").fetchone()[0]
+        out["path"] = path_for(code, gloss)
+        out["size"] = os.path.getsize(out["path"])
+        return out
+    except sqlite3.Error:
+        return {}
+    finally:
+        c.close()
+
+
+# ------------------------------------------------------------------ building
+class _Word:
+    """One word while the pack is being built."""
+    __slots__ = ("key", "head", "pos", "entries", "count", "rank", "level", "multi",
+                 "forms", "pool", "freq")
+
+    def __init__(self, key, head):
+        self.key, self.head = key, head
+        self.pos = ""
+        self.entries = []
+        self.count = 0
+        self.rank = self.level = 0
+        self.multi = 0
+        self.forms = set()
+        self.pool = []
+        self.freq = None
+
+
+# What a form table's note says about a form nobody writes today: such a
+# reading of a spelling loses to a living one (`sono` is essere, not the
+# Latinate poetic `sono` of sonare).
+_STALE_NOTE = re.compile(r"\b(archaic|obsolete|poetic|latinism|dated|rare|alternative|"
+                         r"misspelling|nonstandard|eye dialect|apocopic|literary)\b", re.I)
+# Entries that are not vocabulary to study: a kanji's own entry, an affix.
+_NOT_WORDS = frozenset(("character", "syllable", "prefix", "suffix", "interfix", "infix", "symbol",
+                        "punct", "abbrev", "romanization", "circumfix"))
+_SENT_END = re.compile(r"[.!?。！？؟…]+[\"'”’»)\]」』]*\s*$")
+_USAGE = re.compile(r"(Used|Denotes|Forms|Expresses|Indicates|Introduces|Marks|"
+                    r"Alternative|Synonym|Abbreviation|Initialism|Clipping|Plural|"
+                    r"Feminine|Masculine|Diminutive)\b")
+_TEX_MACRO = re.compile(r"\\[a-zA-Z]+\*?")
+_GENERIC_LEXNAMES = frozenset(("noun.Tops", "adj.all", "adj.pert", "adv.all", "adj.ppl",
+                               "verb.stative"))
+
+
+class _Builder:
+    def __init__(self, code, gloss, say, progress, cancel):
+        import corpus                                         # noqa: E402
+        import download                                       # noqa: E402
+        import lookup                                         # noqa: E402
+        import wordsense                                      # noqa: E402
+        self.corpus, self.lookup, self.ws, self.download = corpus, lookup, wordsense, download
+        self.L = languages.get_or_default(code)
+        self.G = languages.get_or_default(gloss)
+        self.say = say or (lambda *_a: None)
+        self.meter = download.Meter(progress, cancel)
+        self.cancel = cancel
+        self.has = {}
+        self._fold_cache = {}
+        self._char_cache = {}
+
+    # -- small tools ------------------------------------------------------
+    def fold(self, w):
+        got = self._fold_cache.get(w)
+        if got is None:
+            lk = self.lookup
+            got = lk._fold(lk._bare(w, self.L), self.L)
+            if len(self._fold_cache) < 300000:
+                self._fold_cache[w] = got
+        return got
+
+    def fold_head(self, head):
+        if self.L.spaced and " " in head.strip():
+            return " ".join(x for x in (self.fold(p) for p in head.split()) if x)
+        return self.fold(head)
+
+    def check(self):
+        self.download.check(self.cancel)
+
+    def words_of(self, text):
+        return self.corpus.words_of(self.L.code, text)
+
+    def level_by_count(self, n):
+        """The level of a form that is no word of the pack (a word the
+        dictionary does not know): where its count would rank it."""
+        import bisect
+        # self.counts is ascending; how many words are commoner than n
+        commoner = len(self.counts) - bisect.bisect_right(self.counts, n)
+        return level_of(commoner + 1)
+
+    def locate(self, src, form, seq=None, forms=None):
+        """(at, len) of `form` (folded) in `src`, as written; None where it
+        is not there.  In a spaced language on word edges.  In an unspaced
+        one by the sentence's own pieces (`seq`, its folded words in the order
+        they first appear, as the index holds them): walking them in order
+        finds `は` where it is a word and not inside `はな`.  `forms`
+        instead of `form`: the first of any of them."""
+        chars, idx = [], []
+        lk, L, cc = self.lookup, self.L, self._char_cache
+        for i, ch in enumerate(src):
+            f = cc.get(ch)
+            if f is None:
+                f = cc[ch] = lk._fold(ch, L)
+            for x in f:
+                chars.append(x)
+                idx.append(i)
+        folded = "".join(chars)
+        keeps = lk._keeps
+        if not L.spaced and seq and form:
+            cursor = 0
+            for p in seq:
+                j = folded.find(p, cursor)
+                if j < 0:
+                    break
+                if p == form:
+                    return idx[j], idx[j + len(p) - 1] + 1 - idx[j]
+                cursor = j + len(p)
+        for f in sorted(forms or (form,), key=lambda x: (-len(x), x)):
+            if not f:
+                continue
+            start = 0
+            while True:
+                j = folded.find(f, start)
+                if j < 0:
+                    break
+                start = j + 1
+                a, b = idx[j], idx[j + len(f) - 1] + 1
+                if L.spaced:
+                    ok = True
+                    k = a - 1
+                    while k >= 0 and not src[k].isspace():
+                        if keeps(src[k]):
+                            ok = False
+                            break
+                        k -= 1
+                    k = b
+                    while ok and k < len(src) and not src[k].isspace():
+                        if keeps(src[k]):
+                            ok = False
+                            break
+                        k += 1
+                    if not ok:
+                        continue
+                return a, b - a
+        return None
+
+    # -- the build --------------------------------------------------------
+    def run(self, out_path):
+        L, G = self.L, self.G
+        t0 = time.time()
+        cpath = self.corpus.path_for(L.key, G.code)
+        if not os.path.isfile(cpath):
+            raise SystemExit("wordpack: there is no %s-%s corpus to build from"
+                             % (L.key, G.code))
+        self.c = _ro(cpath)
+        cmeta = dict(self.c.execute("SELECT key, value FROM meta"))
+        tabs = _tables(self.c)
+        self.numbers = {"src_no", "dst_no"} <= _cols(self.c, "pair")
+        self.pivots = {"pivot", "ptok"} <= tabs
+        self.has.update(numbers=self.numbers, pivots=self.pivots)
+        step = [self.meter.share(a, b) for a, b in
+                ((0.0, 0.12), (0.12, 0.22), (0.22, 0.5), (0.5, 0.56), (0.56, 0.97))]
+
+        self.say("  the gloss side of %s pairs" % cmeta.get("pairs", "?"))
+        self.gloss_pass(step[0])
+        self.say("  the words (%.0fs)" % (time.time() - t0))
+        self.load_words(step[1])
+        self.say("  %d words; reading the sentences (%.0fs)" % (len(self.words), time.time() - t0))
+        self.scan(step[2])
+        if self.dict and L.spaced:
+            self.say("  words of several words (%.0fs)" % (time.time() - t0))
+            self.multis(step[3])
+        self.load_helps()
+        self.say("  choosing sentences (%.0fs)" % (time.time() - t0))
+        part = out_path + ".part"
+        self.out = create(part)
+        try:
+            self.per_word(step[4])
+            self.finish(cmeta)
+            self.out.commit()
+            self.out.execute("VACUUM")
+            self.out.close()
+            os.replace(part, out_path)
+        except BaseException:
+            try:
+                self.out.close()
+            except Exception:
+                pass
+            if os.path.isfile(part):
+                os.unlink(part)
+            raise
+        finally:
+            self.c.close()
+            if self.dict:
+                self.dict.close()
+        self.meter.end()
+        return out_path
+
+    def gloss_pass(self, at):
+        """The gloss language's counts, for telling a translation from a word
+        that is everywhere: one pass, no text kept."""
+        self.gx = self.ws.GlossIndex(self.G.code)
+        total = self.c.execute("SELECT COUNT(*) FROM pair").fetchone()[0] or 1
+        for i, (dst,) in enumerate(self.c.execute("SELECT dst FROM pair")):
+            if i % 5000 == 0:
+                at(i / float(total))
+            self.gx.add(dst)
+
+    def load_words(self, at):
+        L, lk = self.L, self.lookup
+        df = dict(self.c.execute("SELECT word, n FROM df"))
+        if self.pivots:
+            # a pivoted sentence is a sentence of the language too: its words
+            # are words of the pack (Persian's rarer ones are only there)
+            for f, n in self.c.execute("SELECT word, COUNT(DISTINCT pivot_id) FROM ptok GROUP BY word"):
+                df[f] = df.get(f, 0) + n
+        self.df = df
+        dpath = lk.path_for(L.code)
+        self.dict = _ro(dpath) if os.path.isfile(dpath) else None
+        self.has["dictionary"] = bool(self.dict)
+        words = {}
+        form_key = {}
+        names = set()
+        if self.dict is not None:
+            dtabs = _tables(self.dict)
+            self.has["examples"] = "example" in dtabs
+            self.has["topics"] = "topic" in dtabs
+            entries = {}                 # id -> (headword, pos)
+            by_head = {}                 # folded headword -> [id]
+            for eid, head, pos in self.dict.execute("SELECT id, headword, pos FROM entry"):
+                entries[eid] = (head, pos)
+                fh = self.fold_head(head)
+                if fh:
+                    by_head.setdefault(fh, []).append(eid)
+            at(0.3)
+            cands = {}                   # corpus form -> [(entry id, note)]
+            for f, eid in ((f, ids) for f, ids in by_head.items() if f in df):
+                cands.setdefault(f, []).extend((e, "") for e in eid)
+            for i, (form, eid, note) in enumerate(
+                    self.dict.execute("SELECT form, entry_id, note FROM form")):
+                if i % 50000 == 0:
+                    self.check()
+                f = self.fold(form)
+                if f in df and eid in entries:
+                    cands.setdefault(f, []).append((eid, note or ""))
+            at(0.8)
+            self.entries, self.by_head = entries, by_head
+            head_df = lambda e: df.get(self.fold_head(entries[e][0]), 0)  # noqa: E731
+            for f, opts in cands.items():
+                live = [(e, n) for e, n in opts if entries[e][1] not in _NOT_WORDS] or opts
+                words_ = [(e, n) for e, n in live if entries[e][1] != "name"]
+                if not words_:
+                    names.add(f)         # only ever a proper noun: not vocabulary
+                    continue
+                best = min(words_, key=lambda en: (
+                    self.fold_head(entries[en[0]][0]) != f,
+                    bool(_STALE_NOTE.search(en[1])),
+                    -head_df(en[0]), en[0]))
+                head = entries[best[0]][0]
+                key = self.fold_head(head)
+                w = words.get(key)
+                if w is None:
+                    w = words[key] = _Word(key, head)
+                    ids = [e for e in by_head.get(key, ()) if entries[e][1] not in _NOT_WORDS
+                           and entries[e][1] != "name"] or [best[0]]
+                    w.entries = sorted(ids)
+                    w.pos = entries[w.entries[0]][1]
+                w.forms.add(f)
+                form_key[f] = key
+        else:
+            self.has["examples"] = self.has["topics"] = False
+            for f in df:
+                words[f] = _Word(f, f)
+                words[f].forms.add(f)
+                form_key[f] = f
+        for f, key in form_key.items():
+            words[key].count += df[f]
+        self.words, self.form_key, self.names = words, form_key, names
+
+        # THE RANK: a frequency list where one is installed (Tatoeba
+        # over-counts its own favourites), else how many sentences hold it.
+        freq = os.path.join(CORPUS_DIR, "%s.freq.txt" % L.key)
+        franks = {}
+        if os.path.isfile(freq):
+            with builtins.open(freq, encoding="utf-8") as fh:
+                for i, line in enumerate(fh):
+                    f = self.fold(line.strip())
+                    if f and f not in franks:
+                        franks[f] = i + 1
+            for w in words.values():
+                got = [franks[x] for x in w.forms | {w.key} if x in franks]
+                w.freq = min(got) if got else None
+        self.has["frequency_list"] = bool(franks)
+        order = sorted(words.values(), key=lambda w: (
+            w.freq is None, w.freq or 0, -w.count, w.key))
+        for i, w in enumerate(order):
+            w.rank = i + 1
+            w.level = level_of(w.rank)
+        self.counts = sorted(w.count for w in words.values())
+        # every corpus form's level and rank, for the level of a sentence
+        flevel, frank = {}, {}
+        for f, n in df.items():
+            key = form_key.get(f)
+            if key is not None:
+                flevel[f], frank[f] = words[key].level, words[key].rank
+            elif f in names:
+                flevel[f], frank[f] = 0, 1       # a name makes no sentence harder
+            else:
+                lv = self.level_by_count(n)
+                flevel[f] = lv
+                frank[f] = len(self.counts) - __import__("bisect").bisect_right(self.counts, n) + 1
+        self.flevel, self.frank = flevel, frank
+        at(1.0)
+
+    def score(self, others_ranks, nwords):
+        """Lower is better: other words commoner, a middling length."""
+        if others_ranks:
+            s = sum(math.log(1 + r) for r in others_ranks) / len(others_ranks)
+        else:
+            s = 0.0
+        s += 0.15 * max(0, nwords - 10) + 0.1 * max(0, 7 - nwords)
+        if nwords < SENT_MIN_WORDS:
+            s += 4.0
+        return s
+
+    def push(self, w, item):
+        if len(w.pool) < POOL:
+            heapq.heappush(w.pool, item)
+        else:
+            heapq.heappushpop(w.pool, item)
+
+    def scan(self, at):
+        """Every pair once, by its words: each pair is a candidate for the
+        words of it in its own band (the rarest band it holds).  The pairs'
+        words are read off `tok` in row order, which is pair order, so no
+        sentence is read and nothing per pair is kept but the best few."""
+        flevel, frank, fkey, words = self.flevel, self.frank, self.form_key, self.words
+        total = self.c.execute("SELECT MAX(rowid) FROM tok").fetchone()[0] or 1
+        cur_pid, first, bag = None, 0, []
+
+        def done(pid, first, bag):
+            n = len(bag)
+            if n < SENT_SHORT_WORDS or n > SENT_MAX_WORDS:
+                return
+            top = max(flevel.get(f, LEVELS) for f in bag)
+            if top <= 0:
+                return
+            mine = {}
+            for f in bag:
+                k = fkey.get(f)
+                if k is not None and flevel[f] == top and k not in mine:
+                    mine[k] = f
+            if not mine:
+                return
+            dup = hash(frozenset(bag))
+            for k, f in mine.items():
+                others = [frank.get(x, 1 << 20) for x in bag if fkey.get(x) != k]
+                s = self.score(others, n)
+                self.push(words[k], (-s, pid, first, n, dup, f))
+
+        for i, (rowid, word, pid) in enumerate(
+                self.c.execute("SELECT rowid, word, pair_id FROM tok")):
+            if pid != cur_pid:
+                if bag:
+                    done(cur_pid, first, bag)
+                cur_pid, first, bag = pid, rowid, []
+            if i % 50000 == 0:
+                at(rowid / float(total))
+            bag.append(word)
+        if bag:
+            done(cur_pid, first, bag)
+
+    def multis(self, at):
+        """Headwords of several words (give up), found where they stand
+        together in a sentence.  Bounded: each is looked for in at most
+        MULTI_SAMPLE sentences of its rarest word, all of them in at most
+        MULTI_BUDGET, the commonest first."""
+        L, df = self.L, self.df
+        heads, variants = {}, {}
+        for fh, ids in self.by_head.items():
+            if " " not in fh:
+                continue
+            ids = [e for e in ids if self.entries[e][1] not in _NOT_WORDS
+                   and self.entries[e][1] != "name"]
+            if ids and len(fh.split()) <= 4:
+                heads[fh] = ids
+                variants[fh] = {fh}
+        # the multi-word forms of those entries (diede via), where listed
+        want = {e: fh for fh, ids in heads.items() for e in ids}
+        if want:
+            ids = sorted(want)
+            for k in range(0, len(ids), 500):
+                chunk = ids[k:k + 500]
+                for form, eid in self.dict.execute(
+                        "SELECT form, entry_id FROM form WHERE entry_id IN (%s)"
+                        % ",".join("?" * len(chunk)), chunk):
+                    f = self.fold_head(form)
+                    if 1 < len(f.split()) <= 4 and len(variants[want[eid]]) < 4:
+                        variants[want[eid]].add(f)
+        # only the spellings whose every word is in the corpus can be there
+        for fh in list(heads):
+            variants[fh] = {v for v in variants[fh] if all(p in df for p in v.split())}
+            if not variants[fh]:
+                del heads[fh]
+        order = sorted(heads, key=lambda fh: (
+            -max(min(df[p] for p in v.split()) for v in variants[fh]), fh))
+        budget = MULTI_BUDGET
+        flevel, frank, fkey = self.flevel, self.frank, self.form_key
+        found = 0
+        for i, fh in enumerate(order):
+            if budget <= 0:
+                break
+            if i % 50 == 0:
+                at(min(1.0, 1 - budget / float(MULTI_BUDGET)))
+            seen_pairs = {}
+            checked = 0
+            for v in sorted(variants[fh]):
+                parts = v.split()
+                rare = min(parts, key=lambda p: df[p])
+                rows = self.c.execute(
+                    "SELECT p.id, p.src FROM tok t JOIN pair p ON p.id = t.pair_id "
+                    "WHERE t.word = ? LIMIT ?", (rare, MULTI_SAMPLE)).fetchall()
+                budget -= len(rows)
+                checked += len(rows)
+                pat = re.compile(r"(?:^|\s)" + r"\s+".join(re.escape(p) for p in parts) + r"(?=\s|$)")
+                for pid, src in rows:
+                    toks = [self.fold(t) for t in src.split()]
+                    if pat.search(" ".join(toks)):
+                        seen_pairs[pid] = (src, toks, v)
+            if len(seen_pairs) < 1:
+                continue
+            w = _Word(fh, self.entries[heads[fh][0]][0])
+            w.multi = 1
+            w.entries = sorted(heads[fh])
+            w.pos = self.entries[w.entries[0]][1]
+            w.forms = set(variants[fh])
+            rare_df = max(min(df[p] for p in v.split()) for v in variants[fh])
+            w.count = max(1, int(round(len(seen_pairs) * rare_df / float(max(checked, 1)))))
+            import bisect
+            w.rank = len(self.counts) - bisect.bisect_right(self.counts, w.count) + 1
+            w.level = level_of(w.rank)
+            for pid, (src, toks, v) in seen_pairs.items():
+                toks = [t for t in toks if t]
+                n = len(toks) - len(v.split()) + 1
+                if n < SENT_SHORT_WORDS or n > SENT_MAX_WORDS:
+                    continue
+                vparts = set(v.split())
+                rest = [t for t in toks if t not in vparts]
+                if any(flevel.get(t, LEVELS) > w.level for t in rest):
+                    continue
+                s = self.score([frank.get(t, 1 << 20) for t in rest], n)
+                self.push(w, (-s, pid, -1, n, hash(frozenset(toks)), v))
+            if w.pool:
+                self.words[fh] = w
+                found += 1
+        self.has["multi"] = found
+
+    # -- the helps: chunks, pictograms, WordNet, synonyms ---------------
+    def load_helps(self):
+        L, G = self.L, self.G
+        # the dictionary's senses are in the gloss language? (English, as
+        # Parseh fetches them): then they name senses and give word.gloss
+        self.dict_gloss = bool(self.dict) and (
+            (dict(self.dict.execute("SELECT key, value FROM meta")).get("senses_lang") or "en")
+            .strip().lower() == G.code)
+        self.dict_licence = (dict(self.dict.execute("SELECT key, value FROM meta")).get("licence", "")
+                             if self.dict else "")
+        self.has["senses_by"] = "dictionary+corpus" if self.dict_gloss else "corpus"
+        self.synonyms = None
+        self.lexnames = None
+        try:
+            import getsyn                                     # noqa: E402
+            mt = getsyn.MT_DIR
+        except Exception:
+            mt = os.path.join(ROOT, "mt")
+        if G.code == "en":
+            p = os.path.join(mt, "synonyms.en.json")
+            if os.path.isfile(p):
+                with builtins.open(p, encoding="utf-8") as fh:
+                    self.synonyms = json.load(fh).get("synonyms") or {}
+        p = os.path.join(mt, "lexnames.en.json")
+        if os.path.isfile(p) and self.dict:
+            with builtins.open(p, encoding="utf-8") as fh:
+                self.lexnames = json.load(fh).get("classes") or {}
+        self.has["synonyms"] = bool(self.synonyms)
+        self.has["lexnames"] = bool(self.lexnames)
+        self.load_pictograms()
+        self.load_chunks()
+
+    def load_pictograms(self):
+        self.pict_by = {}
+        self.pict_via_en = False
+        self.pfacts = {}
+        try:
+            import getarasaac as ga                           # noqa: E402
+            import arasaacsearch as asr                       # noqa: E402
+        except Exception:
+            self.has["pictograms"] = False
+            return
+        here = ga.locales_here() if os.path.isdir(ga.folder()) else []
+        loc = self.L.code if self.L.code in here else ("en" if "en" in here and self.dict else None)
+        if loc is None:
+            self.has["pictograms"] = False
+            return
+        self.pict_via_en = loc != self.L.code
+        words = ga.words(loc) or {}
+        by = {}
+        for pid, entries in words.items():
+            for e in entries:
+                if not isinstance(e, dict):
+                    continue
+                for k in (e.get("k"), e.get("p")):
+                    f = asr.fold(k)
+                    if f:
+                        by.setdefault(f, set()).add(int(pid))
+        self.pict_by, self.afold = by, asr.fold
+        facts = ga.facts() or {}
+        self.pfacts = facts.get("pictograms", facts) if isinstance(facts, dict) else {}
+        self.has["pictograms"] = "en" if self.pict_via_en else self.L.code
+        self.has["categories"] = any(isinstance(v, dict) and v.get("c")
+                                     for v in list(self.pfacts.values())[:200])
+
+    def load_chunks(self):
+        """The learner's own glossed chunks, from every book and video on the
+        shelf in this language glossed in this gloss language."""
+        L, G = self.L, self.G
+        self.chunks = []                 # [(src, dst, ref, origin, whole, words)]
+        self.chunk_ix = {}               # folded word -> [chunk index]
+        self.shelf = {}                  # "book:<slug>" -> set of folded words
+        for kind, name, title, items in self._shelf():
+            topic = "%s:%s" % (kind, name)
+            seen = self.shelf.setdefault(topic, set())
+            prev_end = True
+            for place, src, dst, first in items:
+                src = (src or "").strip()
+                ws = self.words_of(src) if src else []
+                seen.update(ws)
+                ends = bool(_SENT_END.search(src))
+                whole = (prev_end or first) and ends
+                prev_end = ends
+                dst = _TEX_MACRO.sub("", dst or "").replace("{", "").replace("}", "").strip()
+                if not dst or not (3 <= len(ws) <= SENT_MAX_WORDS):
+                    continue
+                i = len(self.chunks)
+                self.chunks.append((src, dst, "chunk:%s:%s" % (name, place),
+                                    {"source": "chunk", "kind": kind, "book": title,
+                                     "slug": name, "place": str(place)},
+                                    1 if (whole and len(ws) >= SENT_SHORT_WORDS) else 0, ws))
+                for f in ws:
+                    self.chunk_ix.setdefault(f, []).append(i)
+        self.has["chunks"] = len(self.chunks)
+
+    def _shelf(self):
+        L, G = self.L, self.G
+        try:
+            import books as booklib                           # noqa: E402
+            import texesc                                     # noqa: E402
+            import vocab                                      # noqa: E402
+            dirs = booklib.book_dirs(booklib.BOOKS_DIR)
+        except Exception:
+            dirs = []
+        for d in dirs:
+            try:
+                b = booklib.Book(d)
+                if b.language != L.code or b.gloss != G.code:
+                    continue
+                items, last_sub = [], None
+                for n, _ci, _ch, s, c in vocab.book_chunks(d):
+                    first = s is not last_sub
+                    last_sub = s
+                    if getattr(c, "glossed", True):
+                        items.append((n, texesc.unescape(c.fa or ""),
+                                      texesc.unescape(c.en or ""), first))
+                yield "book", b.slug, b.meta.get("title") or b.slug, items
+            except Exception as e:                            # a book that cannot be read
+                self.say("    (book %s skipped: %s)" % (os.path.basename(d), e))
+        ylib = os.path.join(ROOT, "youtube", "lib")
+        try:
+            if ylib not in sys.path:
+                sys.path.insert(0, ylib)
+            import ytpages                                    # noqa: E402
+            vids = list(ytpages.video_dirs() or ())
+        except Exception:
+            vids = []
+        for _folder, vid, path in vids:
+            try:
+                with builtins.open(os.path.join(path, "video.json"), encoding="utf-8") as fh:
+                    meta = json.load(fh)
+                if meta.get("language") != L.code or (meta.get("gloss") or "en") != G.code:
+                    continue
+                with builtins.open(os.path.join(path, "annotations.json"), encoding="utf-8") as fh:
+                    ann = json.load(fh)
+                items = []
+                for si, seg in enumerate(ann.get("segments") or ()):
+                    for ci, ch in enumerate(seg.get("chunks") or ()):
+                        items.append(("%d.%d" % (si, ci), ch.get("fa") or "", ch.get("en") or "",
+                                      ci == 0))
+                yield "video", meta.get("id") or vid, meta.get("title") or vid, items
+            except (OSError, ValueError, AttributeError) as e:
+                self.say("    (video %s skipped: %s)" % (vid, e))
+
+    # -- one word at a time -----------------------------------------------
+    def senses_of(self, w):
+        """[(line, text)] of the word's dictionary senses, all its entries in
+        id order as one list, plainest-tier first within each entry, the
+        stale ones (obsolete, archaic) left out."""
+        if not self.dict or not w.entries:
+            return []
+        out, line = [], 0
+        q = "SELECT id, sense, %s FROM entry WHERE id IN (%s) ORDER BY id" % (
+            "sense_tags" if "sense_tags" in self._entry_cols() else "''",
+            ",".join("?" * len(w.entries)))
+        for _eid, sense, tags in self.dict.execute(q, w.entries):
+            lines = (sense or "").split("\n")
+            tl = (tags or "").split("\n")
+            for i, text in enumerate(lines):
+                t = tl[i] if i < len(tl) else ""
+                if self.lookup._sense_rank(t) < 2 and text.strip():
+                    out.append((line + i, text.strip()))
+            line += len(lines)
+        return out
+
+    def _entry_cols(self):
+        if not hasattr(self, "_ecols"):
+            self._ecols = _cols(self.dict, "entry") if self.dict else set()
+        return self._ecols
+
+    def first_gloss(self, senses):
+        """The first sense that is a gloss and not a usage note ("Used as a
+        copula."), without its brackets; the first of any where all are."""
+        plain = []
+        for _line, text in senses:
+            t = re.sub(r"\([^()]*\)", "", text).strip(" ;,.")
+            if t:
+                plain.append(t)
+        for t in plain:
+            if not _USAGE.match(t) and ". " not in t:
+                return t[:120]
+        return plain[0][:120] if plain else ""
+
+    def ref_of(self, kind, nos, src, dst):
+        if nos and all(x is not None for x in nos):
+            return "%s:%s" % (kind, "-".join(str(x) for x in nos))
+        return "text:" + hashlib.sha1((src + "\t" + dst).encode("utf-8")).hexdigest()[:12]
+
+    def tatoeba(self, w):
+        """The word's direct pairs, read for its pool."""
+        if not w.pool:
+            return []
+        pool = {item[1]: item for item in w.pool}
+        cols = "id, src, dst" + (", src_no, dst_no, src_by, dst_by" if self.numbers else "")
+        rows = self.c.execute("SELECT %s FROM pair WHERE id IN (%s)" % (
+            cols, ",".join("?" * len(pool))), list(pool)).fetchall()
+        out = []
+        for r in rows:
+            negs, pid, first, n, dup, form = pool[r[0]]
+            src, dst = r[1], r[2]
+            origin = {"source": "tatoeba", "licence": TATOEBA_LICENCE}
+            nos = None
+            if self.numbers:
+                nos = (r[3], r[4])
+                if r[3] is not None:
+                    origin["tatoeba"] = [{"no": r[3], "by": r[5] or "", "lang": self.L.code},
+                                         {"no": r[4], "by": r[6] or "", "lang": self.G.code}]
+            out.append({"src": src, "dst": dst, "form_f": form, "score": -negs, "n": n,
+                        "dup": dup, "source": 1, "whole": 1, "pid": pid, "first": first,
+                        "ref": self.ref_of("tatoeba", nos, src, dst), "origin": origin})
+        return out
+
+    def level_of_words(self, ws, w):
+        """(sentence level, others' ranks, others' keys) of a sentence's words."""
+        mine = w.forms
+        top, ranks, keys = 0, [], []
+        for f in ws:
+            if f in mine:
+                continue
+            top = max(top, self.flevel.get(f, LEVELS))
+            ranks.append(self.frank.get(f, 1 << 20))
+            keys.append(self.form_key.get(f, f))
+        return max(top, w.level), ranks, keys
+
+    def examples(self, w):
+        if not (self.dict_gloss and self.has.get("examples") and w.entries):
+            return []
+        out = []
+        q = ("SELECT entry_id, sense, text, trans, ref FROM example WHERE entry_id IN (%s) "
+             "ORDER BY entry_id, sense, rowid" % ",".join("?" * len(w.entries)))
+        counter = {}
+        try:
+            rows = self.dict.execute(q, w.entries).fetchall()
+        except sqlite3.Error:
+            return []
+        for eid, sense, text, trans, ref in rows:
+            key = (eid, sense)
+            counter[key] = counter.get(key, 0) + 1
+            if not text or not trans:
+                continue
+            ws = self.words_of(text)
+            if not (SENT_SHORT_WORDS <= len(ws) <= SENT_MAX_WORDS):
+                continue
+            hit = [f for f in ws if f in w.forms]
+            if not hit:
+                continue
+            lv, ranks, _keys = self.level_of_words(ws, w)
+            s = self.score(ranks, len(ws)) + (1.0 if lv > w.level else 0.0)
+            head = self.entries[eid][0]
+            out.append({"src": text, "dst": trans, "form_f": hit[0], "score": s, "n": len(ws),
+                        "dup": hash(frozenset(ws)), "source": 2, "whole": 1, "words": ws,
+                        "ref": "wiktionary:%s:%d:%d" % (head, sense, counter[key] - 1),
+                        "origin": {"source": "wiktionary", "licence": self.dict_licence,
+                                   "entry": head, "ref": ref or ""}})
+        return out
+
+    def own_chunks(self, w):
+        idx = set()
+        for f in w.forms:
+            idx.update(self.chunk_ix.get(f, ()))
+        out = []
+        for i in sorted(idx):
+            src, dst, ref, origin, whole, ws = self.chunks[i]
+            hit = [f for f in ws if f in w.forms]
+            lv, ranks, _keys = self.level_of_words(ws, w)
+            s = self.score(ranks, len(ws)) + (1.0 if lv > w.level else 0.0)
+            out.append({"src": src, "dst": dst, "form_f": hit[0], "score": s, "n": len(ws),
+                        "dup": hash(frozenset(ws)), "source": 3, "whole": whole, "words": ws,
+                        "ref": ref, "origin": dict(origin)})
+        return out
+
+    def pivoted(self, w):
+        if not self.pivots:
+            return []
+        forms = sorted(w.forms)
+        rows = self.c.execute(
+            "SELECT DISTINCT p.id, p.src, p.dst, p.src_no, p.dst_no, p.src_by, p.dst_by, p.via, "
+            "p.mid, p.mid_no, p.routes FROM ptok t JOIN pivot p ON p.id = t.pivot_id "
+            "WHERE t.word IN (%s) LIMIT 200" % ",".join("?" * len(forms)), forms).fetchall()
+        out = []
+        for (pid, src, dst, sno, dno, sby, dby, via, mid, mno, routes) in rows:
+            ws = self.words_of(src)
+            if not (SENT_SHORT_WORDS <= len(ws) <= SENT_MAX_WORDS):
+                continue
+            hit = [f for f in ws if f in w.forms]
+            lv, ranks, _keys = self.level_of_words(ws, w)
+            if not hit or lv != w.level:
+                continue
+            s = self.score(ranks, len(ws)) - (1.5 if (routes or 0) >= 2 else 0.0)
+            origin = {"source": "pivot", "licence": TATOEBA_LICENCE, "via": via or "",
+                      "mid": mid or "", "routes": routes or 1}
+            if sno is not None:
+                origin["tatoeba"] = [{"no": sno, "by": sby or "", "lang": self.L.code},
+                                     {"no": mno, "by": "", "lang": via or ""},
+                                     {"no": dno, "by": dby or "", "lang": self.G.code}]
+            out.append({"src": src, "dst": dst, "form_f": hit[0], "score": s, "n": len(ws),
+                        "dup": hash(frozenset(ws)), "source": 4, "whole": 0, "words": ws,
+                        "ref": self.ref_of("pivot", (sno, mno, dno), src, dst),
+                        "origin": origin})
+        return out
+
+    def sample(self, w):
+        """More of the word's translations, from any band, only counted."""
+        if w.multi or not w.pool:
+            return []
+        forms = sorted(w.forms)
+        return [r[0] for r in self.c.execute(
+            "SELECT p.dst FROM tok t JOIN pair p ON p.id = t.pair_id WHERE t.word IN (%s) "
+            "LIMIT %d" % (",".join("?" * len(forms)), SAMPLE), forms)]
+
+    def others_of(self, s, w):
+        if "words" in s:
+            ws = s["words"]
+        elif s.get("first", -1) >= 0:
+            ws = [r[0] for r in self.c.execute(
+                "SELECT word FROM tok WHERE rowid >= ? AND rowid < ? AND pair_id = ?",
+                (s["first"], s["first"] + s["n"], s["pid"]))]
+        else:
+            ws = [x for x in (self.fold(t) for t in s["src"].split()) if x]
+        out, seen = [], set()
+        skip = set(s["form_f"].split()) if w.multi else ()
+        for f in ws:
+            if f in w.forms or f in skip:
+                continue
+            k = self.form_key.get(f, f)
+            if k != w.key and k not in seen and f not in self.names:
+                seen.add(k)
+                out.append(k)
+        return out
+
+    def is_name(self, w, sents):
+        """A word of a cased script written with a capital in the middle of
+        its sentences nearly every time is a name."""
+        if w.multi or not any(ch.lower() != ch.upper() for ch in w.key):
+            return False
+        mid = caps = 0
+        for s in sents:
+            src = s["src"]
+            for m in re.finditer(r"\S+", src):
+                tok = self.lookup._bare(m.group(0), self.L)
+                if not tok or self.fold(tok) not in w.forms:
+                    continue
+                before = src[:m.start()].rstrip()
+                if not before or _SENT_END.search(before) or before[-1] in "\"'“«:—-":
+                    continue
+                mid += 1
+                if tok[0] != tok[0].lower():
+                    caps += 1
+        return mid >= 3 and caps >= NAME_SHARE * mid
+
+    def per_word(self, at):
+        ws_mod, gx = self.ws, self.gx
+        words = sorted(self.words.values(), key=lambda w: w.rank)
+        total = float(len(words) or 1)
+        rows_word, rows_form, rows_trans, rows_sent, rows_topic, rows_pict = [], [], [], [], [], []
+        self.trans_of = {}
+        sid = 0
+        for i, w in enumerate(words):
+            if i % 200 == 0:
+                at(i / total)
+                self.flush(rows_word, rows_form, rows_trans, rows_sent, rows_topic, rows_pict)
+            cands = self.tatoeba(w)
+            if not w.multi and self.is_name(w, cands):
+                continue
+            cands += self.examples(w)
+            cands += self.own_chunks(w)
+            if not cands:
+                cands = self.pivoted(w)
+            senses = self.senses_of(w) if self.dict_gloss else []
+            gloss = self.first_gloss(senses) if senses else ""
+            picts = self.pictograms_of(w, gloss)
+            if not cands and not gloss and not picts:
+                continue
+            trs = ws_mod.find([s["dst"] for s in cands], gx, senses or None, self.synonyms,
+                              self.sample(w))
+            hits = []
+            for s in cands:
+                s["trans"], s["hit"] = ws_mod.assign(s["dst"], trs, gx)
+                hits.append((s["trans"], s["hit"]))
+            ws_mod.shown_forms(hits, trs, gx)
+            for t in trs:
+                t.n = sum(1 for s in cands if s["trans"] == t.trans)
+            kept = self.choose(cands, w)
+            kept_by = {}
+            for s in kept:
+                kept_by[s["trans"]] = kept_by.get(s["trans"], 0) + 1
+            split_ok = [t for t in trs if kept_by.get(t.trans, 0) >= SENSE_MIN]
+            for t in trs:
+                if t.n == 0:
+                    continue
+                split = 1 if (len(split_ok) >= 2 and t in split_ok) else 0
+                rows_trans.append((w.key, t.trans, t.shown, t.n, t.dict_sense, split))
+                self.trans_of.setdefault(t.trans, []).append(w.key)
+            for s in kept:
+                sid += 1
+                lv = w.level if s["source"] in (1, 4) else self.level_of_words(
+                    s.get("words") or [], w)[0]
+                rows_sent.append((sid, w.key, s["trans"], s["source"], s["src"], s["dst"],
+                                  s["form"], s["at"], s["len"], s["hit"], lv, s["n"],
+                                  s["whole"], s["ref"],
+                                  json.dumps(s["origin"], ensure_ascii=False, sort_keys=True,
+                                             separators=(",", ":")),
+                                  json.dumps(self.others_of(s, w), ensure_ascii=False,
+                                             separators=(",", ":"))))
+            rows_word.append((w.key, w.head, w.pos, w.rank, w.level, w.multi, gloss, len(kept)))
+            for f in sorted(w.forms | {w.key}):
+                rows_form.append((f, w.key))
+            for topic, source in self.topics_of(w, gloss, picts):
+                rows_topic.append((w.key, topic, source))
+            names = len(picts)
+            for pid in picts[:PICT_KEEP]:
+                rows_pict.append((w.key, pid, names, self.flags_of(pid)))
+        self.flush(rows_word, rows_form, rows_trans, rows_sent, rows_topic, rows_pict)
+        at(1.0)
+
+    def flush(self, *lists):
+        o = self.out
+        for sql, rows in zip(
+                ("INSERT OR IGNORE INTO word VALUES (?,?,?,?,?,?,?,?)",
+                 "INSERT INTO form VALUES (?,?)",
+                 "INSERT INTO trans VALUES (?,?,?,?,?,?)",
+                 "INSERT INTO sent VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                 "INSERT INTO topic VALUES (?,?,?)",
+                 "INSERT INTO pict VALUES (?,?,?,?)"), lists):
+            if rows:
+                o.executemany(sql, rows)
+                del rows[:]
+
+    def place(self, s, w):
+        """Where the word stands in the sentence, as the sentence writes it
+        (the answer): s["at"], s["len"], s["form"].  False where it cannot be
+        found, and the sentence is not used."""
+        if "words" not in s and s.get("first", -1) >= 0:
+            s["words"] = [r[0] for r in self.c.execute(
+                "SELECT word FROM tok WHERE rowid >= ? AND rowid < ? AND pair_id = ?",
+                (s["first"], s["first"] + s["n"], s["pid"]))]
+        got = self.locate(s["src"], s["form_f"], s.get("words"))
+        if got is None:
+            got = self.locate(s["src"], None, None, w.forms)
+        if got is None:
+            return False
+        s["at"], s["len"] = got
+        s["form"] = s["src"][got[0]:got[0] + got[1]]
+        return True
+
+    def choose(self, cands, w):
+        """The best few: trusted sources first, then the score; no two with
+        the same words; at most KEEP_PER_SENSE a translation and
+        KEEP_UNSORTED unsorted; a 4- or 5-word sentence only while the word
+        has fewer than three of 6 to 15."""
+        cands = sorted(cands, key=lambda s: (s["source"], s["score"], s["ref"]))
+        kept, dups, srcs, per = [], set(), set(), {}
+        longs = [s for s in cands if s["n"] >= SENT_MIN_WORDS]
+        shorts = [s for s in cands if s["n"] < SENT_MIN_WORDS]
+
+        def take(s):
+            cap = KEEP_PER_SENSE if s["trans"] else KEEP_UNSORTED
+            if s["dup"] in dups or s["src"] in srcs or per.get(s["trans"], 0) >= cap:
+                return False
+            if not self.place(s, w):
+                return False
+            dups.add(s["dup"])
+            srcs.add(s["src"])
+            per[s["trans"]] = per.get(s["trans"], 0) + 1
+            kept.append(s)
+            return True
+
+        for s in longs:
+            take(s)
+        for s in shorts:
+            if len(kept) >= 3:
+                break
+            take(s)
+        return kept
+
+    def pictograms_of(self, w, gloss):
+        if not self.pict_by:
+            return []
+        if self.pict_via_en:
+            if not gloss:
+                return []
+            head = re.split(r"[;,]", gloss)[0].strip()
+            head = re.sub(r"^(to|a|an|the)\s+", "", head, flags=re.I)
+            got = self.pict_by.get(self.afold(head), set())
+        else:
+            got = set()
+            for f in {w.key} | {self.fold(w.head)}:
+                got |= self.pict_by.get(self.afold(f), set())
+        return sorted(got)
+
+    def flags_of(self, pid):
+        f = self.pfacts.get(pid) or self.pfacts.get(str(pid)) or {}
+        return int(f.get("f") or 0) if isinstance(f, dict) else 0
+
+    def topics_of(self, w, gloss, picts):
+        out = set()
+        if self.dict and self.has.get("topics") and w.entries:
+            try:
+                for (t,) in self.dict.execute(
+                        "SELECT DISTINCT topic FROM topic WHERE entry_id IN (%s)"
+                        % ",".join("?" * len(w.entries)), w.entries):
+                    if t:
+                        out.add((t, "wiktionary"))
+            except sqlite3.Error:
+                pass
+        for pid in picts[:PICT_KEEP]:
+            f = self.pfacts.get(pid) or self.pfacts.get(str(pid)) or {}
+            for cat in (f.get("c") or ()) if isinstance(f, dict) else ():
+                out.add((cat, "arasaac"))
+        if self.lexnames and self.dict:
+            g = gloss
+            if not g:
+                senses = self.senses_of(w)
+                g = self.first_gloss(senses)
+            head = re.split(r"[;,]", g)[0].strip().lower()
+            head = re.sub(r"^(to|a|an|the)\s+", "", head)
+            names = self.lexnames.get(head) or (self.lexnames.get(head.split()[-1])
+                                                 if head.split() else None) or []
+            for ln in names[:1]:
+                if ln not in _GENERIC_LEXNAMES:
+                    out.add((ln[5:] if ln.startswith("noun.") else ln, "wordnet"))
+        for topic, ws in self.shelf.items():
+            if w.forms & ws or (w.multi and all(p in ws for p in w.key.split())):
+                out.add((topic, topic))
+        return sorted(out)
+
+    def finish(self, cmeta):
+        o = self.out
+        # target words sharing a translation: "another word", never a distractor
+        rows = []
+        for trans, keys in self.trans_of.items():
+            keys = sorted(set(keys))
+            if 2 <= len(keys) <= 30:
+                for a in keys:
+                    for b in keys:
+                        if a != b:
+                            rows.append((a, b))
+        o.executemany("INSERT INTO syn VALUES (?,?)", sorted(set(rows)))
+        bands = []
+        for lv in range(1, LEVELS + 1):
+            n = o.execute("SELECT COUNT(*) FROM word WHERE level = ?", (lv,)).fetchone()[0]
+            usable = o.execute("SELECT COUNT(*) FROM word WHERE level = ? AND nsent >= 3",
+                               (lv,)).fetchone()[0]
+            bands.append({"level": lv, "words": n, "usable": usable,
+                          "ready": usable >= BAND_MIN_WORDS})
+        dmeta = dict(self.dict.execute("SELECT key, value FROM meta")) if self.dict else {}
+        for k, v in (("lang", self.L.key), ("gloss", self.G.code),
+                     ("built", time.strftime("%Y-%m-%d")),
+                     ("corpus_built", cmeta.get("built", "")),
+                     ("dict_built", dmeta.get("built", "")),
+                     ("bands", json.dumps(bands)),
+                     ("has", json.dumps(self.has, sort_keys=True))):
+            o.execute("INSERT OR REPLACE INTO meta VALUES (?,?)", (k, v))
+
+
+def build(code, gloss="en", say=print, progress=None, cancel=None):
+    """Build corpus/<key>-<gloss>.words.db from the corpus and whatever else
+    is installed (the dictionary, ARASAAC, WordNet's tables, the shelf).
+    Returns its path.  `progress(done, total, phase)` and `cancel` as every
+    getter's build takes them (lib/download.Meter); a stopped build leaves
+    the pack that was there before."""
+    path = path_for(code, gloss)
+    return _Builder(code, gloss, say, progress, cancel).run(path)
+
+
+def _cli(argv):
+    if len(argv) < 2:
+        print("usage: python3 lib/wordpack.py <code> <gloss>   build the practice pack")
+        return 2
+    code, gloss = argv[0], argv[1]
+    t0 = time.time()
+    path = build(code, gloss)
+    a = about(code, gloss)
+    print("  %s: %d words, %d sentences, %.1f MB, %.0fs" % (
+        os.path.relpath(path, ROOT), a.get("words", 0), a.get("sentences", 0),
+        a.get("size", 0) / 1e6, time.time() - t0))
+    for b in a.get("bands") or ():
+        print("    level %d: %6d words, %6d with three sentences%s" % (
+            b["level"], b["words"], b["usable"], "" if b["ready"] else "  (not shown)"))
+    print("  has: %s" % json.dumps(a.get("has"), sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(_cli(sys.argv[1:]))

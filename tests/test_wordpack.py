@@ -1,0 +1,515 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The practice pack of the Words door (lib/wordpack.py, docs/words.md).
+
+    python3 -m unittest tests.test_wordpack
+
+Fixtures of its own, made here in a temporary tree: small corpora in both
+shapes (format 1, and format 2 with Tatoeba's numbers and the pivot tables),
+small dictionaries (with and without the example and topic tables), an
+ARASAAC folder, WordNet's tables and a video on the shelf.  Nothing is
+downloaded, and nothing outside the temporary tree is read or written.
+"""
+import json
+import os
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, os.path.join(ROOT, "lib"))
+sys.path.insert(0, os.path.join(ROOT, "youtube", "lib"))
+import books         # noqa: E402
+import corpus        # noqa: E402
+import download      # noqa: E402
+import getarasaac    # noqa: E402
+import getsyn        # noqa: E402
+import lookup        # noqa: E402
+import wordpack      # noqa: E402
+import ytpages       # noqa: E402
+
+FILLER_IT = [
+    ("Oggi il tempo è molto bello e caldo.", "Today the weather is very nice and warm."),
+    ("Mio fratello lavora in una grande città.", "My brother works in a big city."),
+    ("Domani andiamo al mare con gli amici.", "Tomorrow we go to the sea with friends."),
+    ("La mia casa è vicina alla stazione centrale.", "My house is near the central station."),
+    ("Lei legge un libro ogni sera prima di dormire.", "She reads a book every evening before sleeping."),
+    ("Noi mangiamo sempre la pasta a pranzo.", "We always eat pasta at lunch."),
+    ("Il treno parte alle otto di mattina.", "The train leaves at eight in the morning."),
+    ("Loro hanno comprato una macchina nuova ieri.", "They bought a new car yesterday."),
+]
+# more, so that a word in a third of one word's translations is plainly rarer
+# in the corpus as a whole, as it is in Tatoeba's hundreds of thousands
+FILLER_IT += [("%s %s." % (a, b), "%s %s." % (c, d)) for a, c in (
+    ("Mio cugino", "My cousin"), ("La ragazza", "The girl"), ("Il vecchio", "The old man"),
+    ("Lo studente", "The student")) for b, d in (
+    ("legge un libro in giardino", "reads a book in the garden"),
+    ("mangia una mela in cucina", "eats an apple in the kitchen"),
+    ("guarda la televisione ogni sera", "watches television every evening"),
+    ("scrive una lettera alla nonna", "writes a letter to grandma"),
+    ("ascolta la musica alla radio", "listens to music on the radio"),
+    ("beve un caffè al bar", "drinks a coffee at the bar"))]
+
+
+def make_corpus(path, code, rows, numbers=False, pivots=()):
+    """A corpus as lib/getcorpus.py builds it.  `rows` [(src, dst)] or, with
+    `numbers` (format 2), [(src, dst, src_no, dst_no, src_by, dst_by)].
+    `pivots` [(src, dst, src_no, dst_no, via, mid, mid_no, routes)] make the
+    pivot and ptok tables of docs/words.md."""
+    c = corpus.create(path)
+    if numbers:
+        for col, typ in (("src_no", "INTEGER"), ("dst_no", "INTEGER"),
+                         ("src_by", "TEXT"), ("dst_by", "TEXT")):
+            c.execute("ALTER TABLE pair ADD COLUMN %s %s" % (col, typ))
+    df = {}
+    for r in rows:
+        if numbers:
+            pid = c.execute("INSERT INTO pair (src, dst, src_no, dst_no, src_by, dst_by) "
+                            "VALUES (?,?,?,?,?,?)", r).lastrowid
+        else:
+            pid = c.execute("INSERT INTO pair (src, dst) VALUES (?,?)", r[:2]).lastrowid
+        words = corpus.words_of(code, r[0])
+        c.executemany("INSERT INTO tok (word, pair_id) VALUES (?,?)", [(w, pid) for w in words])
+        for w in words:
+            df[w] = df.get(w, 0) + 1
+    c.executemany("INSERT INTO df (word, n) VALUES (?,?)", sorted(df.items()))
+    if pivots:
+        c.executescript("""
+            CREATE TABLE pivot (id INTEGER PRIMARY KEY, src TEXT, dst TEXT, src_no INTEGER,
+              dst_no INTEGER, src_by TEXT, dst_by TEXT, via TEXT, mid TEXT, mid_no INTEGER,
+              routes INTEGER);
+            CREATE TABLE ptok (word TEXT, pivot_id INTEGER);
+            CREATE INDEX ptok_ix ON ptok(word);""")
+        for src, dst, sno, dno, via, mid, mno, routes in pivots:
+            pid = c.execute("INSERT INTO pivot (src, dst, src_no, dst_no, src_by, dst_by, via, "
+                            "mid, mid_no, routes) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                            (src, dst, sno, dno, "ann", "bob", via, mid, mno, routes)).lastrowid
+            c.executemany("INSERT INTO ptok VALUES (?,?)",
+                          [(w, pid) for w in corpus.words_of(code, src)])
+    c.executemany("INSERT INTO meta (key, value) VALUES (?,?)",
+                  [("pairs", str(len(rows))), ("built", "2026-12-01"), ("source", "a fixture")])
+    c.commit()
+    c.close()
+
+
+def make_dict(path, entries, examples=None, topics=None, meta=None):
+    """A dictionary as lib/getdict.py builds it: entries [(id, headword, pos,
+    senses (one per line), [forms])]; `examples` [(entry_id, sense, text,
+    trans, ref)] and `topics` [(entry_id, sense, topic)] make the a0.8.0
+    tables, absent otherwise."""
+    c = lookup.create(path)
+    for eid, head, pos, sense, forms in entries:
+        c.execute("INSERT INTO entry (id, headword, pos, sense) VALUES (?,?,?,?)",
+                  (eid, head, pos, sense))
+        for f in [head] + list(forms):
+            c.execute("INSERT INTO form (form, entry_id) VALUES (?,?)", (f, eid))
+    if examples is not None:
+        c.execute("CREATE TABLE example (entry_id INTEGER, sense INTEGER, text TEXT, trans TEXT, ref TEXT)")
+        c.executemany("INSERT INTO example VALUES (?,?,?,?,?)", examples)
+    if topics is not None:
+        c.execute("CREATE TABLE topic (entry_id INTEGER, sense INTEGER, topic TEXT)")
+        c.executemany("INSERT INTO topic VALUES (?,?,?)", topics)
+    for k, v in dict({"licence": "CC BY-SA 4.0", "built": "2026-11-30"}, **(meta or {})).items():
+        c.execute("INSERT INTO meta VALUES (?,?)", (k, v))
+    c.commit()
+    c.close()
+
+
+class Tree(unittest.TestCase):
+    """A temporary Parseh tree every module is pointed at."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix="parseh-wordpack-")
+        t = self.tmp.name
+        self.dirs = {k: os.path.join(t, k) for k in ("corpus", "dict", "arasaac", "mt", "books", "videos")}
+        for d in self.dirs.values():
+            os.makedirs(d)
+        self.patches = [patch.object(corpus, "CORPUS_DIR", self.dirs["corpus"]),
+                        patch.object(wordpack, "CORPUS_DIR", self.dirs["corpus"]),
+                        patch.object(lookup, "DICT_DIR", self.dirs["dict"]),
+                        patch.object(getarasaac, "ARASAAC_DIR", self.dirs["arasaac"]),
+                        patch.object(getsyn, "MT_DIR", self.dirs["mt"]),
+                        patch.object(books, "BOOKS_DIR", self.dirs["books"]),
+                        patch.object(ytpages, "VIDEOS", self.dirs["videos"])]
+        for p in self.patches:
+            p.start()
+
+    def tearDown(self):
+        for p in self.patches:
+            p.stop()
+        self.tmp.cleanup()
+
+    def corpus(self, code, gloss, rows, **kw):
+        make_corpus(corpus.path_for(code, gloss), code, rows, **kw)
+
+    def dictionary(self, code, entries, **kw):
+        make_dict(lookup.path_for(code), entries, **kw)
+
+    def build(self, code="it", gloss="en", **kw):
+        wordpack.build(code, gloss, say=lambda *_a: None, **kw)
+        c = wordpack.open(code, gloss)
+        self.addCleanup(c.close)
+        return c
+
+    def sents(self, c, key):
+        return [dict(r) for r in c.execute("SELECT * FROM sent WHERE key = ? ORDER BY id", (key,))]
+
+
+PIANO_PLAN = [
+    ("Il nostro piano per domani è molto semplice.", "Our plan for tomorrow is very simple."),
+    ("Lui ha un piano segreto per la festa.", "He has a secret plan for the party."),
+    ("Questo piano non funzionerà mai, credimi.", "This plan will never work, believe me."),
+    ("Abbiamo bisogno di un piano migliore adesso.", "We need a better plan now."),
+]
+PIANO_FLOOR = [
+    ("Abito al terzo piano di questo palazzo.", "I live on the third floor of this building."),
+    ("Il suo ufficio è al primo piano, vero?", "His office is on the first floor, right?"),
+    ("Siamo saliti fino all'ultimo piano a piedi.", "We climbed to the top floor on foot."),
+    ("Il bagno è al piano di sopra, a destra.", "The bathroom is on the upper floor, on the right."),
+]
+
+
+class Sentences(Tree):
+    def test_senses_split_by_translation_with_the_word_as_written(self):
+        self.corpus("it", "en", PIANO_PLAN + PIANO_FLOOR + FILLER_IT)
+        c = self.build()
+        trans = {r["trans"]: dict(r) for r in c.execute("SELECT * FROM trans WHERE key='piano'")}
+        self.assertEqual(set(trans), {"plan", "floor"}, trans)
+        self.assertEqual((trans["plan"]["split"], trans["floor"]["split"]), (1, 1))
+        self.assertEqual(trans["plan"]["dict_sense"], -1)     # no dictionary: corpus-led
+        got = self.sents(c, "piano")
+        self.assertEqual(len(got), 8)
+        for s in got:
+            self.assertEqual(s["src"][s["at"]:s["at"] + s["len"]], s["form"])
+            self.assertEqual(s["form"], "piano")
+            self.assertIn(s["hit"], s["dst"])
+            self.assertEqual(s["source"], 1)
+            self.assertTrue(s["ref"].startswith("text:"))       # format 1: no numbers
+            self.assertEqual(json.loads(s["origin"])["source"], "tatoeba")
+            others = json.loads(s["others"])
+            self.assertNotIn("piano", others)
+        floor = [s for s in got if s["trans"] == "floor"]
+        self.assertEqual(len(floor), 4)
+        a = wordpack.about("it", "en")
+        self.assertFalse(a["has"]["numbers"])
+        self.assertEqual(a["has"]["senses_by"], "corpus")
+
+    def test_format_2_refs_name_the_tatoeba_numbers_and_authors(self):
+        rows = [(s, d, 100 + i, 900 + i, "giulia", "" if i % 2 else "tom")
+                for i, (s, d) in enumerate(PIANO_PLAN + FILLER_IT)]
+        self.corpus("it", "en", rows, numbers=True)
+        c = self.build()
+        s = self.sents(c, "piano")[0]
+        self.assertRegex(s["ref"], r"^tatoeba:1\d\d-9\d\d$")
+        o = json.loads(s["origin"])
+        self.assertEqual(o["licence"], "CC BY 2.0 FR")
+        self.assertEqual(o["tatoeba"][0]["by"], "giulia")
+        self.assertEqual(o["tatoeba"][0]["lang"], "it")
+        self.assertEqual(o["tatoeba"][1]["lang"], "en")
+        self.assertTrue(wordpack.about("it", "en")["has"]["numbers"])
+
+    def test_near_duplicates_and_the_cap_of_five(self):
+        rows = list(PIANO_PLAN)
+        rows.append(("Il nostro piano per domani è molto semplice!", "Our plan for tomorrow is very simple!"))
+        rows += [("Il piano numero %s non era buono per noi." % n, "Plan number %s was not good for us." % n)
+                 for n in ("uno", "due", "tre", "quattro")]
+        self.corpus("it", "en", rows + FILLER_IT)
+        c = self.build()
+        got = self.sents(c, "piano")
+        self.assertEqual(len([s for s in got if s["trans"] == "plan"]), wordpack.KEEP_PER_SENSE)
+        srcs = [s["src"].rstrip(".!") for s in got]
+        self.assertEqual(len(srcs), len(set(srcs)), srcs)
+
+    def test_short_sentences_only_to_reach_three(self):
+        rows = [("Il piano è pronto.", "The plan is ready."),
+                ("Ecco il piano.", "Here is the plan."),
+                ("Un piano molto buono davvero.", "A really good plan."),
+                ("Il piano di Marta per domani è molto semplice.", "Marta's plan for tomorrow is very simple.")]
+        self.corpus("it", "en", rows + FILLER_IT)
+        c = self.build()
+        got = self.sents(c, "piano")
+        self.assertEqual(len(got), 3, [s["src"] for s in got])
+        self.assertEqual(got[0]["words"], 9)                      # the long one first
+        self.assertTrue(all(s["words"] >= wordpack.SENT_SHORT_WORDS for s in got))
+        self.assertNotIn("Ecco il piano.", [s["src"] for s in got])   # 3 words: never
+
+    def test_a_word_is_taught_only_in_its_own_band(self):
+        rare = ("Il piano di Tom prevede uno zeppelin argentato.",
+                "Tom's plan includes a silver zeppelin.")
+        self.corpus("it", "en", PIANO_PLAN + [rare] + FILLER_IT)
+        # every word of the corpus but the four of the rare sentence's own is
+        # common (level 1); those four rank after, one level each
+        common = []
+        for s, _d in PIANO_PLAN + FILLER_IT:
+            common += [w for w in corpus.words_of("it", s) if w not in common]
+        with open(os.path.join(self.dirs["corpus"], "it.freq.txt"), "w", encoding="utf-8") as f:
+            f.write("\n".join(common) + "\n")
+        n = len(common)
+        with patch.object(wordpack, "BAND_EDGES", (n, n + 1, n + 2, n + 3, n + 4)):
+            c = self.build()
+        piano = c.execute("SELECT level FROM word WHERE key='piano'").fetchone()[0]
+        zep = c.execute("SELECT level FROM word WHERE key='zeppelin'").fetchone()[0]
+        self.assertLess(piano, zep)
+        self.assertNotIn(rare[0], [s["src"] for s in self.sents(c, "piano")])
+        self.assertEqual([s["src"] for s in self.sents(c, "zeppelin")], [rare[0]])
+        self.assertEqual(self.sents(c, "zeppelin")[0]["level"], zep)
+
+    def test_names_written_with_a_capital_are_not_words(self):
+        rows = [("Ieri %s è andato al mercato con sua madre." % "Marco", "Yesterday Marco went to the market with his mother."),
+                ("Domani anche Marco viene alla festa da noi.", "Tomorrow Marco is coming to the party too."),
+                ("Penso che Marco sia molto stanco stasera.", "I think Marco is very tired tonight."),
+                ("Non ho mai visto Marco così felice prima.", "I have never seen Marco so happy before.")]
+        self.corpus("it", "en", rows + FILLER_IT)
+        c = self.build()
+        self.assertIsNone(c.execute("SELECT 1 FROM word WHERE key='marco'").fetchone())
+        self.assertIsNotNone(c.execute("SELECT 1 FROM word WHERE key='madre'").fetchone())
+
+    def test_cancel_keeps_the_pack_that_was_there(self):
+        self.corpus("it", "en", PIANO_PLAN + FILLER_IT)
+        self.build()
+        before = os.path.getsize(wordpack.path_for("it", "en"))
+        seen = []
+        with self.assertRaises(download.Cancelled):
+            wordpack.build("it", "en", say=lambda *_a: None,
+                           progress=lambda d, t, p: seen.append((d, t, p)), cancel=lambda: True)
+        self.assertEqual(os.path.getsize(wordpack.path_for("it", "en")), before)
+        self.assertFalse(os.path.exists(wordpack.path_for("it", "en") + ".part"))
+        seen = []
+        wordpack.build("it", "en", say=lambda *_a: None, progress=lambda d, t, p: seen.append((d, t, p)))
+        self.assertEqual(seen[-1][0], seen[-1][1])                # the bar ends full
+
+    def test_about_open_and_bands(self):
+        self.assertEqual(wordpack.about("it", "en"), {})
+        self.assertIsNone(wordpack.open("it", "en"))
+        self.corpus("it", "en", PIANO_PLAN + PIANO_FLOOR + FILLER_IT)
+        self.build()
+        a = wordpack.about("it", "en")
+        self.assertEqual(a["format"], str(wordpack.PACK_FORMAT))
+        self.assertEqual(a["lang"], "it")
+        self.assertEqual(a["corpus_built"], "2026-12-01")
+        self.assertEqual([b["level"] for b in a["bands"]], list(range(1, 7)))
+        b1 = a["bands"][0]
+        self.assertGreater(b1["words"], 10)
+        self.assertFalse(b1["ready"])                 # fewer than BAND_MIN_WORDS words
+        with patch.object(wordpack, "BAND_MIN_WORDS", 1):
+            self.build()
+        self.assertTrue(wordpack.about("it", "en")["bands"][0]["ready"])
+
+    def test_a_frequency_list_sets_the_rank(self):
+        self.corpus("it", "en", PIANO_PLAN + FILLER_IT)
+        with open(os.path.join(self.dirs["corpus"], "it.freq.txt"), "w", encoding="utf-8") as f:
+            f.write("macchina\nil\n")
+        c = self.build()
+        self.assertEqual(c.execute("SELECT key FROM word WHERE rank = 1").fetchone()[0], "macchina")
+        self.assertTrue(wordpack.about("it", "en")["has"]["frequency_list"])
+
+
+ITALIAN_DICT = [
+    (1, "cane", "noun", "dog, male dog\nhammer", ["cani"]),
+    (2, "essere", "verb", "Used as a copula. to be\nto exist", ["sono", "è", "era"]),
+    (3, "Tom", "name", "Tom (a name)", []),
+    (4, "piano", "noun", "plan, project\nfloor, storey\npiano", ["piani"]),
+    (5, "dare via", "verb", "to give away", ["diede via"]),
+    (6, "dare", "verb", "to give", ["do", "dà", "diede"]),
+    (7, "via", "adv", "away, off", []),
+    (8, "sonare", "verb", "obsolete form of suonare", ["sono"]),
+]
+CANE = [
+    ("Il cane di Tom dorme sempre sul divano.", "Tom's dog always sleeps on the sofa."),
+    ("I cani del vicino abbaiano tutta la notte.", "The neighbour's dogs bark all night."),
+    ("Mio padre porta il cane al parco ogni giorno.", "My father takes the dog to the park every day."),
+    ("Tom è un uomo molto gentile con tutti.", "Tom is a very kind man to everyone."),
+    ("Tom ha dato via tutti i suoi vecchi libri.", "Tom gave away all his old books."),
+    ("Lei ha dato via la sua bicicletta rossa ieri.", "She gave away her red bicycle yesterday."),
+    ("Mio nonno diede via la sua casa al mare.", "My grandfather gave away his house by the sea."),
+    ("Io sono molto stanco dopo il lavoro di oggi.", "I am very tired after today's work."),
+]
+
+
+class WithDictionary(Tree):
+    def test_forms_under_headwords_names_and_unknown_words(self):
+        self.corpus("it", "en", CANE + FILLER_IT)
+        self.dictionary("it", ITALIAN_DICT)
+        c = self.build()
+        self.assertEqual(c.execute("SELECT key FROM form WHERE form='cani'").fetchone()[0], "cane")
+        self.assertEqual(c.execute("SELECT key FROM form WHERE form='sono'").fetchone()[0], "essere")
+        self.assertIsNone(c.execute("SELECT 1 FROM word WHERE key='tom'").fetchone())
+        # a word the dictionary does not know is no word of the pack
+        self.assertIsNone(c.execute("SELECT 1 FROM word WHERE key='divano'").fetchone())
+        w = dict(c.execute("SELECT * FROM word WHERE key='cane'").fetchone())
+        self.assertEqual((w["head"], w["pos"], w["gloss"]), ("cane", "noun", "dog, male dog"))
+        e = dict(c.execute("SELECT * FROM word WHERE key='essere'").fetchone())
+        self.assertEqual(e["gloss"], "to exist")                    # not the usage note
+        forms = {s["form"] for s in self.sents(c, "cane")}
+        self.assertEqual(forms, {"cane", "cani"})
+        t = c.execute("SELECT trans, dict_sense FROM trans WHERE key='cane'").fetchall()
+        self.assertEqual([tuple(x) for x in t], [("dog", 0)])
+        # Tom is no harder than anything: a sentence with him still teaches
+        self.assertIn("Il cane di Tom dorme sempre sul divano.",
+                      [s["src"] for s in self.sents(c, "cane")])
+        self.assertEqual(wordpack.about("it", "en")["has"]["senses_by"], "dictionary+corpus")
+
+    def test_a_headword_of_several_words_found_where_it_stands_together(self):
+        self.corpus("it", "en", CANE + FILLER_IT)
+        self.dictionary("it", ITALIAN_DICT)
+        c = self.build()
+        w = c.execute("SELECT multi, head FROM word WHERE key='dare via'").fetchone()
+        self.assertEqual(tuple(w), (1, "dare via"))
+        got = self.sents(c, "dare via")
+        self.assertEqual({s["form"] for s in got}, {"diede via"})
+        s = got[0]
+        self.assertEqual(s["src"][s["at"]:s["at"] + s["len"]], "diede via")
+        self.assertNotIn("via", json.loads(s["others"]))
+
+    def test_wiktionary_examples_when_the_gloss_is_english(self):
+        self.corpus("it", "en", PIANO_PLAN + FILLER_IT + CANE[:1])
+        ex = [(1, 0, "Il mio cane corre sempre dietro ai gatti.", "My dog always runs after cats.", "Q1"),
+              (1, 0, "Cane", "Dog", "")]                                  # too short: not kept
+        self.dictionary("it", ITALIAN_DICT, examples=ex, topics=[(1, 0, "mammals")])
+        c = self.build()
+        got = self.sents(c, "cane")
+        self.assertEqual([s["source"] for s in got], [1, 2])          # Tatoeba first
+        s = got[1]
+        self.assertEqual((s["source"], s["ref"], s["whole"]), (2, "wiktionary:cane:0:0", 1))
+        o = json.loads(s["origin"])
+        self.assertEqual((o["source"], o["entry"], o["licence"]), ("wiktionary", "cane", "CC BY-SA 4.0"))
+        self.assertEqual(s["trans"], "dog")
+        self.assertIn(("mammals", "wiktionary"),
+                      [tuple(r) for r in c.execute("SELECT topic, source FROM topic WHERE key='cane'")])
+        has = wordpack.about("it", "en")["has"]
+        self.assertTrue(has["examples"] and has["topics"])
+
+    def test_no_examples_for_another_gloss_and_older_dictionaries(self):
+        self.corpus("it", "fr", [("Il mio cane corre sempre dietro ai gatti.", "Mon chien court toujours après les chats.")])
+        ex = [(1, 0, "Il mio cane dorme sempre sul divano.", "My dog always sleeps on the sofa.", "")]
+        self.dictionary("it", ITALIAN_DICT, examples=ex)
+        c = self.build("it", "fr")
+        self.assertEqual([s["source"] for s in self.sents(c, "cane")], [1])
+        self.assertEqual(c.execute("SELECT gloss FROM word WHERE key='cane'").fetchone()[0], "")
+        self.assertEqual(wordpack.about("it", "fr")["has"]["senses_by"], "corpus")
+
+    def test_pivots_only_for_a_word_with_nothing_else(self):
+        piv = [("Il mio cane corre sempre dietro ai gatti.", "My dog always runs after cats.",
+                5, 7, "fra", "Mon chien court toujours après les chats.", 6, 2),
+               ("Io sono molto stanco dopo il lavoro di ieri.", "I am very tired after yesterday's work.",
+                8, 9, "fra", "Je suis très fatigué.", 10, 1)]
+        self.corpus("it", "en", PIANO_PLAN + FILLER_IT[:3] + CANE[-1:], pivots=piv)
+        self.dictionary("it", ITALIAN_DICT)
+        c = self.build()
+        got = self.sents(c, "cane")
+        self.assertEqual(len(got), 1)
+        s = got[0]
+        self.assertEqual((s["source"], s["whole"], s["ref"]), (4, 0, "pivot:5-6-7"))
+        o = json.loads(s["origin"])
+        self.assertEqual((o["via"], o["routes"]), ("fra", 2))
+        self.assertEqual([x["lang"] for x in o["tatoeba"]], ["it", "fra", "en"])
+        # essere has a direct pair: its pivot is never taken
+        self.assertEqual({s["source"] for s in self.sents(c, "essere")}, {1})
+        self.assertTrue(wordpack.about("it", "en")["has"]["pivots"])
+
+
+class Helps(Tree):
+    def arasaac(self, locale, words, facts):
+        with open(os.path.join(self.dirs["arasaac"], "index.%s.json" % locale), "w", encoding="utf-8") as f:
+            json.dump({"format": 1, "locale": locale, "words": words}, f)
+        with open(os.path.join(self.dirs["arasaac"], "pictograms.json"), "w", encoding="utf-8") as f:
+            json.dump({"format": 1, "pictograms": facts}, f)
+
+    def test_pictograms_topics_and_shared_translations(self):
+        rows = CANE + FILLER_IT + [
+            ("Il cagnolino della mia vicina abbaia tutto il giorno.", "My neighbour's dog barks all day long.")]
+        self.corpus("it", "en", rows)
+        self.dictionary("it", ITALIAN_DICT + [(9, "cagnolino", "noun", "puppy, little dog", [])])
+        self.arasaac("en", {"10": [{"k": "dog", "p": "dogs"}], "11": [{"k": "dog"}], "12": [{"k": "cat"}]},
+                     {"10": {"f": 0, "c": ["animal", "pet"]}, "11": {"f": 32, "c": ["animal"]},
+                      "12": {"f": 0}})
+        with open(os.path.join(self.dirs["mt"], "lexnames.en.json"), "w", encoding="utf-8") as f:
+            json.dump({"source": "WordNet", "licence": "x", "built": "2026-12-03",
+                       "classes": {"dog": ["noun.animal"], "puppy": ["noun.animal"]}}, f)
+        c = self.build()
+        p = [tuple(r) for r in c.execute("SELECT pid, names, flags FROM pict WHERE key='cane' ORDER BY pid")]
+        self.assertEqual(p, [(10, 2, 0), (11, 2, 32)])     # the violence bit (32) kept
+        topics = {tuple(r) for r in c.execute("SELECT topic, source FROM topic WHERE key='cane'")}
+        self.assertIn(("animal", "arasaac"), topics)
+        self.assertIn(("pet", "arasaac"), topics)
+        self.assertIn(("animal", "wordnet"), topics)          # noun. taken off
+        syn = {tuple(r) for r in c.execute("SELECT key, other FROM syn")}
+        self.assertIn(("cane", "cagnolino"), syn)
+        self.assertIn(("cagnolino", "cane"), syn)
+        has = wordpack.about("it", "en")["has"]
+        self.assertEqual(has["pictograms"], "en")
+        self.assertTrue(has["lexnames"])
+
+    def test_the_learners_own_chunks_and_the_video_as_a_topic(self):
+        self.corpus("it", "en", PIANO_PLAN[:2] + FILLER_IT)
+        d = os.path.join(self.dirs["videos"], "italian", "abc123")
+        os.makedirs(d)
+        with open(os.path.join(d, "video.json"), "w", encoding="utf-8") as f:
+            json.dump({"id": "abc123", "title": "Un video", "language": "it", "gloss": "en"}, f)
+        segs = [{"start": 0, "chunks": [
+                    {"fa": "Il mio piano per domani è semplice.", "en": "My plan for tomorrow is simple."}]},
+                {"start": 4, "chunks": [
+                    {"fa": "un piano molto strano e complicato", "en": "a very strange and complicated plan"},
+                    {"fa": "che nessuno capisce.", "en": "that nobody understands."}]}]
+        with open(os.path.join(d, "annotations.json"), "w", encoding="utf-8") as f:
+            json.dump({"video": "abc123", "segments": segs}, f)
+        c = self.build()
+        own = [s for s in self.sents(c, "piano") if s["source"] == 3]
+        self.assertEqual({(s["ref"], s["whole"]) for s in own},
+                         {("chunk:abc123:0.0", 1), ("chunk:abc123:1.0", 0)})
+        o = json.loads(own[0]["origin"])
+        self.assertEqual((o["source"], o["kind"], o["book"]), ("chunk", "video", "Un video"))
+        self.assertIn(("video:abc123",), [tuple(r) for r in c.execute(
+            "SELECT topic FROM topic WHERE key='piano'")])
+        self.assertEqual(wordpack.about("it", "en")["has"]["chunks"], 3)
+
+
+FA = [
+    ("من می‌خواهم امروز به خانه بروم.", "I want to go home today."),
+    ("او می‌خواهم را نمی‌گوید و فقط می‌خندد.", "He does not say it and only laughs."),
+    ("ما فردا صبح زود به مدرسه می‌رویم.", "We go to school early tomorrow morning."),
+    ("کتاب‌ها روی میز بزرگ اتاق هستند.", "The books are on the big table of the room."),
+    ("این کتاب برای من خیلی جالب است.", "This book is very interesting for me."),
+    ("دیروز یک کتاب خوب در کتابخانه خواندم.", "Yesterday I read a good book in the library."),
+]
+
+
+class OtherScripts(Tree):
+    def test_persian_keeps_the_zwnj_in_the_answer(self):
+        self.corpus("fa", "en", FA)
+        c = self.build("fa", "en")
+        got = self.sents(c, "میخواهم")
+        self.assertTrue(got)
+        s = got[0]
+        self.assertEqual(s["form"], "می‌خواهم")
+        self.assertEqual(s["src"][s["at"]:s["at"] + s["len"]], "می‌خواهم")
+        # کتاب is not found inside کتاب‌ها or کتابخانه
+        for s in self.sents(c, "کتاب"):
+            self.assertEqual(s["form"], "کتاب")
+            after = s["src"][s["at"] + s["len"]:]
+            self.assertTrue(after[:1] in (" ", ""), s["src"])
+
+    def test_japanese_is_located_by_its_own_pieces(self):
+        entries = [(1, "はし", "noun", "chopsticks", []), (2, "で", "particle", "with", []),
+                   (3, "私", "pron", "I", []), (4, "は", "particle", "topic marker", []),
+                   (5, "すし", "noun", "sushi", []), (6, "を", "particle", "object marker", []),
+                   (7, "食べます", "verb", "to eat", []), (8, "犬", "noun", "dog", []),
+                   (9, "が", "particle", "subject marker", []), (10, "好き", "adj", "liked", []),
+                   (11, "です", "verb", "to be", []), (12, "とても", "adv", "very", []),
+                   (13, "花", "noun", "flower", []), (14, "きれい", "adj", "pretty", [])]
+        self.dictionary("ja", entries)
+        rows = [("はしで私はすしを食べます。", "I eat sushi with chopsticks."),
+                ("私は犬がとても好きです。", "I like dogs very much."),
+                ("花はとてもきれいです。", "The flowers are very pretty."),
+                ("私は花がとても好きです。", "I like flowers very much.")]
+        self.corpus("ja", "en", rows)
+        c = self.build("ja", "en")
+        got = {s["src"]: s for s in self.sents(c, "は")}
+        s = got["はしで私はすしを食べます。"]
+        self.assertEqual((s["at"], s["len"], s["form"]), (4, 1, "は"))
+        self.assertEqual(json.loads(s["others"])[:3], ["はし", "で", "私"])
+
+
+if __name__ == "__main__":
+    unittest.main()
