@@ -215,6 +215,25 @@ class Queue(Base):
         r = wordstore.next(*self.pair, {}, later + timedelta(minutes=1))
         self.assertEqual(r["kind"], "new")            # the review limit is spent: new words now
 
+    def test_the_lowest_source_leaves_out_words_with_no_sentence_of_its_rank(self):
+        # a0.8.0 review (lane M): "Lowest source the door may use" set to Tatoeba only, and a word with
+        # no Tatoeba pair was still brought in as new and taught from its gloss or its pictogram
+        wordstore.set_settings(*self.pair, {"lowest_source": 1, "new_per_day": 50})
+        with_pairs = {r[0] for r in sqlite3.connect(wordpack.path_for(*self.pair)).execute(
+            "SELECT DISTINCT key FROM sent WHERE source = 1")}
+        first = wordstore.next(*self.pair, {}, T0)
+        self.assertEqual(first["counts"]["new"], len(with_pairs))
+        done = self.study(T0, n=40)
+        self.assertEqual({wordstore._base(r["unit"]) for r, _a in done}, with_pairs)
+        self.assertFalse({r["exercise"]["form"] for r, _a in done} & {6, 7, 8})
+        # a word the learner added, with the meaning they typed, is theirs: it is still asked
+        wordstore.add_confirm(*self.pair, "zanzara", "mosquito", now=T0)
+        r = wordstore.next(*self.pair, {}, T0 + timedelta(minutes=5))
+        self.assertEqual((r["unit"], r["exercise"]["form"]), ("zanzara", 6))
+        # rank 5 again: the word alone comes back
+        wordstore.set_settings(*self.pair, {"lowest_source": 5})
+        self.assertGreater(wordstore.next(*self.pair, {}, T0 + timedelta(minutes=6))["counts"]["new"], 0)
+
     def test_added_words_come_first_and_outside_the_limit(self):
         wordstore.set_settings(*self.pair, {"new_per_day": 1})
         self.study(T0, n=1)

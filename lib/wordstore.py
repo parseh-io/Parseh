@@ -376,6 +376,7 @@ class _Pack:
         self.by_rank.sort()
         self.ranks = [r for r, _k in self.by_rank]
         self.topics = None
+        self.sources = {}             # lowest source -> the keys with a sentence that high (with_source)
         self.index = None             # the curriculum's sentence index, built on first need
         self.lock = threading.Lock()
 
@@ -386,6 +387,15 @@ class _Pack:
                 t.setdefault(topic, set()).add(key)
             self.topics = t
         return self.topics
+
+    def with_source(self, c, lowest):
+        """The keys that have a sentence of rank `lowest` or better (wordgen.SOURCES).
+        Kept per rank, as the topics are: built on first need."""
+        got = self.sources.get(lowest)
+        if got is None:
+            got = {r[0] for r in c.execute("SELECT DISTINCT key FROM sent WHERE source <= ?", (lowest,))}
+            self.sources[lowest] = got
+        return got
 
     def placed(self, rank):
         """The keys below the placement marker."""
@@ -494,12 +504,16 @@ def _choice_only(s):
     return not s.get("history") and s["state"].get("state", "new") == "new" and not s.get("added")
 
 
-def _new_candidates(info, c, flt, scheds, placement, skip):
+def _new_candidates(info, c, flt, scheds, placement, skip, lowest=5):
     have = {_base(k) for k, s in scheds.items() if not _choice_only(s)}
     below = bool((flt or {}).get("below"))
+    # "Lowest source the door may use" above rank 5 (the word alone, wordgen.make): a word with no
+    # sentence of an allowed rank has no exercise, and is not brought in as new at all -- rather
+    # than counted among today's new words and skipped one by one when its turn comes
+    allowed = info.with_source(c, lowest) if lowest < 5 else None
     out = []
     for lvl, rank, key in _filter_keys(info, c, flt, scheds):
-        if key in have or key in skip:
+        if key in have or key in skip or (allowed is not None and key not in allowed):
             continue
         if placement and rank <= placement and not below:
             continue
@@ -991,7 +1005,8 @@ def _next(c, code, gloss, flt, now, skip):
             if flt.get("added"):
                 cands = []
             else:
-                cands = _new_candidates(info, c, flt, scheds, placement, skip)
+                cands = _new_candidates(info, c, flt, scheds, placement, skip,
+                                        int(cfg.get("lowest_source") or 5))
             room = max(0, cfg["new_per_day"] - done["new"])
             counts = {"review": q["counts"]["review"], "learning": q["counts"]["learning"],
                       "new": min(room, len(cands)), "added": len(added)}
