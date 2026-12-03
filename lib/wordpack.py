@@ -39,9 +39,32 @@ PACK_FORMAT = 2              # 2: the `alt` table (every human translation of a 
 BAND_EDGES = (500, 1500, 3000, 6000, 12000)
 LEVELS = 6
 BAND_MIN_WORDS = 50          # words with three usable sentences for a band to be shown
+FREQ_COVER = 0.8            # a frequency list is used only when it holds this share of ...
+FREQ_COVER_OF = 500         # ... the corpus's commonest forms (level 1's size): see load_words
 SENSE_MIN = 3                # sentences each for a split by translation (owner, 2026-12-02)
 SENT_MIN_WORDS, SENT_MAX_WORDS = 6, 15
 SENT_SHORT_WORDS = 4         # 4-5 words: kept, scored lower, only for a word short of three
+SENT_MID = (7, 10)           # the middling lengths the score prefers
+# THE LENGTHS ABOVE ARE ITALIAN'S, and each corpus has its own: a Turkish word holds what two Italian
+# ones do, a Japanese or Chinese sentence is counted in segmented pieces, particles and all.  So each
+# corpus takes its range from its own sentences, at build time (`_Builder.lengths`): the cuts that leave
+# the same share of ITS pairs below the short range, below the preferred range and above it as 4, 6 and
+# 15 leave of Italian-English's (measured 3 December 2026 on its 721,766 pairs, in `tok`'s words: 17.0%
+# have 3 words or fewer, 57.0% 5 or fewer, 0.5% more than 15; the middling 7 and 10 sit at 74.1% and
+# 97.2%).  Shares, not words: a language that says in five words what Italian says in seven gets
+# five-word sentences preferred.  The figures for every pair are in docs/words.md.
+LENGTH_SHARES = {"short": 0.170, "min": 0.570, "max": 0.995, "mid_lo": 0.741, "mid_hi": 0.972}
+# a corpus this small says nothing reliable about its lengths: it keeps Italian's
+LENGTH_MIN_PAIRS = 2000
+# never shorter than this, whatever the corpus: a sentence of two words teaches no word in use
+LENGTH_FLOOR = 3
+# A SENTENCE MAY SERVE A WORD OF A COMMONER BAND when it holds this many words harder than that word's
+# band and no more, each one the dictionary (or the sentences) can gloss: the study page marks it and
+# shows its meaning on a tap.  It is scored below the word's own-band sentences (HELP_COST for each
+# harder word), so it is kept where a word is short of those.  Measured on Persian (docs/words.md): the
+# band rule was what left its commonest words short.
+HELP_WORDS = 1
+HELP_COST = 6.0
 # TWO SENTENCES ARE NEAR-DUPLICATES when this share of their words is the same (shared words over all
 # their words): "Il nostro piano è semplice" and "Il nostro piano è molto semplice" teach the same
 # thing twice.  The same set of words alone missed every pair that differs by one word (a0.8.0 review)
@@ -83,6 +106,13 @@ def _available_mb():
 # its sentences is a name (Tom, Roma), not vocabulary.
 NAME_SHARE = 0.8
 NAME_BOTH = 0.3          # a name of an uncased script: its gloss word's sentences that hold it (gloss_name)
+# A form peeled to a headword is first asked whether it is a name; neither test can call a form seen in
+# fewer sentences one (is_name wants three in mid-sentence, gloss_name three both ways), so it is not asked.
+PEEL_NAME_MIN = 3
+# A word the corpus holds only through peeled forms, in a language written with spaces, needs a headword this
+# long: a short word of such a language stands alone somewhere in its sentences, and one that never does was
+# found by coincidence (Persian لغزش as لغز + ش, کوید as کو + ید, المانی as الم + انی: 7 of 10 such in a sample)
+PEEL_NEW_MIN = 4
 # Multi-word headwords (give up): at most this many sentences read for each,
 # and this many read for all of them together.
 MULTI_SAMPLE = 300
@@ -148,7 +178,8 @@ CREATE TABLE sent (
   whole  INTEGER NOT NULL DEFAULT 1,
   ref    TEXT NOT NULL,
   origin TEXT NOT NULL DEFAULT '{}',
-  others TEXT NOT NULL DEFAULT '[]'
+  others TEXT NOT NULL DEFAULT '[]',
+  help   TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE pict (key TEXT NOT NULL, pid INTEGER NOT NULL, names INTEGER NOT NULL, flags INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE alt (dst TEXT NOT NULL, src TEXT NOT NULL);
@@ -172,6 +203,36 @@ def level_of(rank):
         if rank <= edge:
             return i + 1
     return LEVELS
+
+
+def lengths_from(hist):
+    """The sentence lengths of a corpus whose pairs have these numbers of words
+    ({words: pairs}): each cut where the corpus's share of pairs is closest to
+    Italian-English's (LENGTH_SHARES), kept in order and above LENGTH_FLOOR.
+    Italian's own (4, 6-15) for a corpus under LENGTH_MIN_PAIRS pairs."""
+    pairs = sum(hist.values())
+    default = {"short": SENT_SHORT_WORDS, "min": SENT_MIN_WORDS, "max": SENT_MAX_WORDS,
+               "mid": list(SENT_MID), "by": "default", "pairs": pairs}
+    if pairs < LENGTH_MIN_PAIRS:
+        return default
+    top = max(hist)
+    cdf, acc = [0.0], 0
+    for k in range(1, top + 1):
+        acc += hist.get(k, 0)
+        cdf.append(acc / float(pairs))
+
+    def at(share):
+        # the k whose share of pairs with k words or fewer is closest; the shorter on a tie
+        return min(range(1, top + 1), key=lambda k: (abs(cdf[k] - share), k))
+    short = max(LENGTH_FLOOR, at(LENGTH_SHARES["short"]) + 1)
+    lo = max(short + 1, at(LENGTH_SHARES["min"]) + 1)
+    # the ceiling only rises: it keeps out paragraphs, and fifteen words are none in any language.  Cut
+    # to Turkish's 12 it took 71 of its rarest words' last sentences (docs/words.md); a long sentence
+    # is scored lower anyway
+    hi = max(lo + 4, SENT_MAX_WORDS, at(LENGTH_SHARES["max"]))
+    mlo = min(max(lo, at(LENGTH_SHARES["mid_lo"]) + 1), hi)
+    mhi = min(max(mlo, at(LENGTH_SHARES["mid_hi"])), hi)
+    return {"short": short, "min": lo, "max": hi, "mid": [mlo, mhi], "by": "corpus", "pairs": pairs}
 
 
 def path_for(code, gloss):
@@ -248,7 +309,7 @@ def about(code, gloss):
         return {}
     try:
         out = {r[0]: r[1] for r in c.execute("SELECT key, value FROM meta")}
-        for k in ("bands", "has"):
+        for k in ("bands", "has", "lengths"):
             try:
                 out[k] = json.loads(out.get(k) or "null")
             except ValueError:
@@ -285,6 +346,11 @@ class _Word:
 # What a form table's note says about a form nobody writes today: such a
 # reading of a spelling loses to a living one (`sono` is essere, not the
 # Latinate poetic `sono` of sonare).
+# A form row that is the headword's ABBREVIATION is a spelling that happens to be another word in running
+# text: Italian `ad` (to, before a vowel) is amministratore delegato's initialism, `c` (the elided c' of c'è)
+# cavallo's and `l` (l'anno) lira's, German `km` Kaltmiete's; grouped, lira and cavallo ranked among the forty
+# commonest Italian words (lane Q, a frequency list ranks a word by its best form).  Such rows group nothing.
+_ABBREV_NOTE = re.compile(r"\b(abbreviation|initialism|acronym)\b", re.I)
 _STALE_NOTE = re.compile(r"\b(archaic|obsolete|poetic|latinism|dated|rare|alternative|"
                          r"misspelling|nonstandard|eye dialect|apocopic|literary)\b", re.I)
 # Entries that are not vocabulary to study: a kanji's own entry, an affix.
@@ -363,6 +429,13 @@ class _Builder:
         self.grammar_left_out = 0
         self._fold_cache = {}
         self._char_cache = {}
+        # the reader's affix rules and its joins (load_words): a form's headword through them, the pairs whose
+        # words a join changes, and the joined forms' spellings with the space
+        self.peeled, self._peel_cache, self._rh = {}, {}, {}
+        self.rejoin, self.apart, self.join_entry = {}, {}, {}
+        self.lk_conn = None
+        self.lens = lengths_from({})          # Italian's, until the corpus's own are read
+        self._early = {}
 
     # -- small tools ------------------------------------------------------
     def fold(self, w):
@@ -420,7 +493,12 @@ class _Builder:
                 if p == form:
                     return idx[j], idx[j + len(p) - 1] + 1 - idx[j]
                 cursor = j + len(p)
-        for f in sorted(forms or (form,), key=lambda x: (-len(x), x)):
+        want = set(forms or (form,))
+        # a word the sentence writes in two (Persian's می کنم, کتاب ها) is found as written: the joined form
+        # the pack holds stands for its spellings with the space
+        for x in list(want):
+            want |= self.apart.get(x, set())
+        for f in sorted(want, key=lambda x: (-len(x), x)):
             if not f:
                 continue
             start = 0
@@ -431,16 +509,19 @@ class _Builder:
                 start = j + 1
                 a, b = idx[j], idx[j + len(f) - 1] + 1
                 if L.spaced:
+                    # on a word's edge: no letter of a longer word beside it.  A mark that folds
+                    # away (Persian's tanvin in کاملاً, which is کاملا folded) is no other letter:
+                    # read as one, it lost کاملا, معمولا, واقعا every sentence they were in
                     ok = True
                     k = a - 1
                     while k >= 0 and not src[k].isspace():
-                        if keeps(src[k]):
+                        if cc[src[k]] and keeps(src[k]):
                             ok = False
                             break
                         k -= 1
                     k = b
                     while ok and k < len(src) and not src[k].isspace():
-                        if keeps(src[k]):
+                        if cc[src[k]] and keeps(src[k]):
                             ok = False
                             break
                         k += 1
@@ -474,7 +555,9 @@ class _Builder:
         self.gloss_pass(step[0])
         self.say("  the words (%.0fs)" % (time.time() - t0))
         self.load_words(step[1])
-        self.say("  %d words; reading the sentences (%.0fs)" % (len(self.words), time.time() - t0))
+        self.lengths()
+        self.say("  %d words; reading the sentences of %d to %d words (%.0fs)" % (
+            len(self.words), self.lens["short"], self.lens["max"], time.time() - t0))
         self.scan(step[2])
         if self.dict and L.spaced:
             self.say("  words of several words (%.0fs)" % (time.time() - t0))
@@ -557,6 +640,11 @@ class _Builder:
                 if fh:
                     by_head.setdefault(fh, []).append(eid)
             at(0.3)
+            self.entries, self.by_head = entries, by_head
+            self.lk_conn = lk._conn(L.key)
+            # words the text writes apart from the word they belong to, joined first: a join makes the
+            # forms the matching below is asked about (میکنم from می کنم)
+            self.joins(df)
             cands = {}                   # corpus form -> [(entry id, note)]
             for f, eid in ((f, ids) for f, ids in by_head.items() if f in df):
                 cands.setdefault(f, []).extend((e, "") for e in eid)
@@ -565,13 +653,18 @@ class _Builder:
                 if i % 50000 == 0:
                     self.check()
                 f = self.fold(form)
-                if f in df and eid in entries:
+                if f in df and eid in entries and not _ABBREV_NOTE.search(note or ""):
                     cands.setdefault(f, []).append((eid, note or ""))
             at(0.8)
-            self.entries, self.by_head = entries, by_head
-            head_df = lambda e: df.get(self.fold_head(entries[e][0]), 0)  # noqa: E731
+            head_df = self.head_df
             for f, opts in cands.items():
-                live = [(e, n) for e, n in opts if entries[e][1] not in _NOT_WORDS] or opts
+                live = [(e, n) for e, n in opts if entries[e][1] not in _NOT_WORDS]
+                if not live and L.spaced and len(f) == 1:
+                    # a single letter that is only a letter's page (the l of l'anno, the d of d'accord, once
+                    # the elided word is cut off): no word of the pack; in Japanese and Chinese a character's
+                    # entry is the written word itself, and stays one
+                    continue
+                live = live or opts
                 words_ = [(e, n) for e, n in live if entries[e][1] != "name"]
                 if not words_:
                     names.add(f)         # only ever a proper noun: not vocabulary
@@ -580,15 +673,8 @@ class _Builder:
                     self.fold_head(entries[en[0]][0]) != f,
                     bool(_STALE_NOTE.search(en[1])),
                     -head_df(en[0]), en[0]))
-                head = entries[best[0]][0]
-                key = self.fold_head(head)
-                w = words.get(key)
-                if w is None:
-                    w = words[key] = _Word(key, head)
-                    ids = [e for e in by_head.get(key, ()) if entries[e][1] not in _NOT_WORDS
-                           and entries[e][1] != "name"] or [best[0]]
-                    w.entries = sorted(ids)
-                    w.pos = entries[w.entries[0]][1]
+                w = self._word_for(best[0], words)
+                key = w.key
                 w.forms.add(f)
                 form_key[f] = key
                 # a form another headword also has (chiese: churches, and "asked" of
@@ -596,6 +682,8 @@ class _Builder:
                 other = sorted({e for e, _n in words_ if self.fold_head(entries[e][0]) != key})
                 if other:
                     self.form_other[f] = tuple(other[:8])
+            self.peel_rest(df, words, form_key, names)
+            at(0.9)
         else:
             self.has["examples"] = self.has["topics"] = False
             for f in df:
@@ -616,6 +704,17 @@ class _Builder:
                     f = self.fold(line.strip())
                     if f and f not in franks:
                         franks[f] = i + 1
+            # A LIST CUT INTO OTHER WORDS IS NOT USED.  Every word the list lacks ranks after all it holds, so a
+            # list whose words are not the sentences' words empties the first levels: Japanese's (its subtitles
+            # split into kanji and kana pieces, 言, 行, 知) holds 37% of the corpus's 500 commonest forms, and
+            # ranked by it Japanese's levels 1-4 kept 0, 1, 0 and 8 words with three sentences (460, 983, 1487,
+            # 2965 by the sentences).  Every other language's list holds 90-100% (measured 3 December 2026,
+            # docs/words.md); below FREQ_COVER the pack ranks by its sentences and says how much it held.
+            common = sorted(df, key=lambda f: (-df[f], f))[:FREQ_COVER_OF]
+            cover = round(sum(1 for f in common if f in franks) / len(common), 3) if common else 0.0
+            self.has["frequency_list_cover"] = cover
+            if cover < FREQ_COVER:
+                franks = {}
             for w in words.values():
                 got = [franks[x] for x in w.forms | {w.key} if x in franks]
                 w.freq = min(got) if got else None
@@ -641,14 +740,323 @@ class _Builder:
         self.flevel, self.frank = flevel, frank
         at(1.0)
 
+    # -- forms no headword or form row names ------------------------------
+    def head_df(self, e):
+        """How many sentences hold this entry's headword as written."""
+        return self.df.get(self.fold_head(self.entries[e][0]), 0)
+
+    def _word_for(self, e, words):
+        """The pack's word of this dictionary entry, made the first time."""
+        entries = self.entries
+        key = self.fold_head(entries[e][0])
+        w = words.get(key)
+        if w is None:
+            w = words[key] = _Word(key, entries[e][0])
+            ids = [x for x in self.by_head.get(key, ()) if entries[x][1] not in _NOT_WORDS
+                   and entries[x][1] != "name"] or [e]
+            w.entries = sorted(ids)
+            w.pos = entries[w.entries[0]][1]
+        return w
+
+    def _route_hits(self, form, rule):
+        """The reader's own answer for one route (lookup._route_hits, the
+        rule's part-of-speech guard applied), as (entry, headword, pos): a
+        stem is reached from many forms, so each is asked once."""
+        k = (form, id(rule) if rule else 0)
+        got = self._rh.get(k)
+        if got is None:
+            got = tuple((h["entry"], h["headword"], h.get("pos") or "")
+                        for h in self.lookup._route_hits(self.lk_conn, form, rule)
+                        if not _ABBREV_NOTE.search(h.get("note") or ""))
+            if len(self._rh) < 200000:
+                self._rh[k] = got
+        return got
+
+    def _best(self, opts):
+        """Of (entry, headword, pos, the form that found it), the one a form
+        belongs to: never a name, a letter or an affix's page; the entry the
+        form IS before one it is only a form of; then the headword the corpus
+        holds most.  None where nothing is left.
+
+        Among answers of one depth: the entry the stem IS before one it is a
+        form of (اوست is او + ست, not اوس, a form of استاد), then the longer
+        stem, the one that leaves less to the affix (کجاست is کجا + ست, not
+        کج + است; دارای دارا + ی, not دار + ای), then the commoner headword."""
+        live = [o for o in opts if o[0] in self.entries and o[2] not in _NOT_WORDS
+                and o[2] != "name"]
+        if not live:
+            return None
+        return min(live, key=lambda o: (self.fold_head(o[1]) != o[3], -len(o[3]),
+                                        -self.head_df(o[0]), o[0]))[0]
+
+    def peel(self, f):
+        """The entry a corpus form belongs to through the language's affix
+        rules, as the reader's lookup reaches it (lib/lookup.py _routes and
+        _route_hits, lib/lang/<code>.lookup.json `affixes` with their `pos`,
+        `after` and `min_stem_length` guards); None where they reach nothing.
+
+        THE SHALLOWEST DEPTH THAT FINDS ANYTHING, AND EVERY ANSWER OF IT.  The
+        reader takes the first route that finds something, in the order the
+        rules are written, and shows the four entries of that route; a pack has
+        to give a form ONE word, and the first route was often not it: کجاست
+        took the copula است off before ست (a crooked کج, not کجا "where"),
+        برایم the past ending -im with the infinitive put back (بران, a form of
+        راندن, not برای + م), اوست the clitic -t (اوس, a spoken استاد, not
+        او + ست).  So every route of that depth is asked, and `_best` chooses:
+        the entry the stem IS before one it is a form of, then the commoner
+        headword.  A deeper route is never weighed against a shallower one."""
+        got = self._peel_cache.get(f, False)
+        if got is not False:
+            return got
+        depths = []
+        routes = self.lookup._routes(f, self.L, depths)
+        opts, at = [], None
+        for rt, d in zip(routes, depths):
+            if at is not None and d > at:
+                break
+            mine = [(e, head, pos, rt.form) for e, head, pos in self._route_hits(rt.form, rt.rule)]
+            if self._best(mine) is not None:
+                opts += mine
+                at = d
+        got = self._best(opts) if opts else None
+        self._peel_cache[f] = got
+        return got
+
+    def form_is_name(self, f):
+        """Is this form a name, by the tests a word is put to (is_name for a
+        cased script, gloss_name for one without capitals), on its own
+        sentences?  Asked before a form is peeled: ماری is Mary, and with its
+        final -i taken off it would be مار, a snake -- and Mary's hundred
+        sentences would then make the snake a name too."""
+        if self.df.get(f, 0) < PEEL_NAME_MIN:
+            return False
+        rows = self.c.execute(
+            "SELECT p.src, p.dst FROM tok t JOIN pair p ON p.id = t.pair_id WHERE t.word = ? LIMIT %d"
+            % SAMPLE, (f,)).fetchall()
+        w = _Word(f, f)
+        w.forms, w.count = {f}, self.df[f]
+        sents = [{"src": a, "dst": b} for a, b in rows]
+        if self.is_name(w, sents) or self.gloss_name(w, sents):
+            return True
+        # A NAME BEHIND AN ELIDED WORD: dell'India and l'Italia are one token, written with a small letter
+        # first, so is_name never sees the capital; the letter after the apostrophe is the name's
+        if any(q in f for q in "'’"):
+            tail = re.compile(r"^.*['’]")
+            ws = [dict(s, src=" ".join(tail.sub("", t) if self.fold(self.lookup._bare(t, self.L)) == f else t
+                                       for t in s["src"].split())) for s in sents]
+            w2 = _Word(tail.sub("", f), tail.sub("", f))
+            w2.forms, w2.count = {self.fold(tail.sub("", f))}, w.count
+            return self.is_name(w2, ws)
+        return False
+
+    def peel_rest(self, df, words, form_key, names):
+        """A1: every corpus form the dictionary names under no headword and in
+        no form row is given the headword the reader's affix rules reach
+        (`peel`), unless it is a name (`form_is_name`), an affix the text
+        writes on its own (ها, ترین: the language's own prefixes and
+        suffixes and join words), or a word written apart from its verb
+        (نمی, می), which `joins` reads with its neighbour where it can.
+        The words joined there go to the entry the join found."""
+        L, lk = self.L, self.lookup
+        for f, e in self.join_entry.items():
+            if f not in form_key and f in df:
+                w = self._word_for(e, words)
+                w.forms.add(f)
+                form_key[f] = w.key
+                self.peeled[f] = "joined"
+        R = lk.rules(L)
+        affix = set()
+        for r in R.get("affixes") or ():
+            for x in (r.get("prefix"), r.get("suffix")):
+                if x:
+                    affix.add(self.fold(x))
+        affix |= self._join_words()
+        exact = set(words)
+        for f in sorted(df):
+            if f in form_key or f in affix:
+                continue
+            # A FORM THE DICTIONARY KNOWS ONLY AS A NAME, in a cased script, is peeled when its sentences do
+            # not write it as one: dell'acqua is the surname Dell'Acqua's page, and in 488 Italian sentences
+            # "of the water"
+            if f in names and not (any(ch.lower() != ch.upper() for ch in f)
+                                   and self.df.get(f, 0) >= PEEL_NAME_MIN
+                                   and self.peel(f) is not None and not self.form_is_name(f)):
+                continue
+            e = self.peel(f)
+            if e is None:
+                continue
+            k = self.fold_head(self.entries[e][0])
+            if k not in exact and L.spaced and len(k) < PEEL_NEW_MIN:
+                continue
+            if self.form_is_name(f):
+                continue
+            w = self._word_for(e, words)
+            w.forms.add(f)
+            form_key[f] = w.key
+            names.discard(f)
+            self.peeled[f] = "affix"
+        # the joined forms' spellings with the space, for finding them in their sentences (locate) and
+        # for the answer typed either way (wordgen: a form of the word)
+        for f, spaced in self.apart.items():
+            k = form_key.get(f)
+            if k is not None:
+                words[k].forms |= spaced
+
+    # -- words written apart -----------------------------------------------
+    def _join_words(self):
+        """(the words joined to the NEXT one, those joined to the one BEFORE),
+        folded, as one set: what is never a word to peel on its own."""
+        nxt, suf = self._join_rules()
+        return set(nxt[0] if nxt else ()) | suf
+
+    def _join_rules(self):
+        """The language's `join_next` (lookup._join_rule: Persian's می and
+        نمی before a verb, with the part of speech the two must make) and the
+        endings its spoken pass reads with the word before them
+        (`spoken.join.suffix_words`: ها, های, هایم ... and the copula's
+        ام, ای, اند written apart: کتاب ها is کتابها, as the reader shows it)."""
+        L, lk = self.L, self.lookup
+        if not L.spaced:
+            return None, frozenset()
+        R = lk.rules(L)
+        suf = ((R.get("spoken") or {}).get("join") or {}).get("suffix_words") or ()
+        return lk._join_rule(L), frozenset(x for x in (lk._fold(w, L) for w in suf) if x)
+
+    def joins(self, df):
+        """A2: words the text writes apart from the word they belong to, read
+        as the reader reads them, kept per pair (`rejoin`) for the scan and
+        everything else that reads a pair's words off `tok`.
+
+        THE CORPUS IS NOT CHANGED.  `tok` holds each sentence's folded words
+        once each, in the order they first appear (lib/corpus.py words_of),
+        so which word stood next to which is gone there; a corpus format that
+        kept it would have every installed corpus downloaded and built
+        again.  Only the pairs holding a join word are read again, by their
+        `src`: in the owner's Persian corpus 1,067 of 8,464.
+
+        می AND نمی BEFORE THE NEXT WORD (`join_next`) are joined only where
+        lookup._joined finds the two together to be what the rule asks (a
+        verb): می ناب stays wine and pure.  THE PLURAL AND THE COPULA AFTER
+        THE WORD BEFORE (`spoken.join.suffix_words`) are joined only where
+        the joined word reaches an entry (`peel`, which asks the spellings
+        first), and never onto a name.  Nothing but a space between them (
+        `می،` is the wine and a comma), as in the reader.
+
+        A pair's joined forms are added to its words, and a word all of whose
+        places in the sentence went into a join is taken out of them; `df`
+        follows, so a joined form is counted, ranked and grouped as any other.
+        `apart` keeps the spelling with the space (`می کنم`) of each joined
+        form (`میکنم`) for finding it where it stands."""
+        L, lk = self.L, self.lookup
+        nxt, suf = self._join_rules()
+        if not ((nxt and nxt[0]) or suf):
+            return
+        ask = sorted(x for x in (set(nxt[0] if nxt else ()) | suf) if x in df)
+        if not ask:
+            return
+        pids = sorted({p for (p,) in self.c.execute(
+            "SELECT DISTINCT pair_id FROM tok WHERE word IN (%s)" % ",".join("?" * len(ask)), ask)})
+        firsts = set(nxt[0]) if nxt else set()
+        said = {}
+
+        def at(toks, fs, i):
+            a, b = toks[i], toks[i + 1]
+            if fs[i] in firsts:
+                k = (a, b)
+                if k not in said:
+                    r = lk._joined(self.lk_conn, a, b, L, nxt)
+                    jf = self.fold(lk._bare(a, L) + "‌" + lk._bare(b, L))
+                    e = self._best([(h["entry"], h["headword"], h.get("pos") or "", jf)
+                                    for h in (r or {}).get("hits") or ()]) if jf else None
+                    said[k] = (jf, e) if e is not None else None
+                got = said[k]
+                if got:
+                    self.join_entry.setdefault(got[0], got[1])
+                    return got[0]
+                return None
+            if fs[i + 1] in suf and fs[i] and fs[i] not in suf and fs[i] not in firsts:
+                if not (lk._keeps(a[-1]) and lk._keeps(b[0])):
+                    return None
+                k = (fs[i], fs[i + 1])
+                if k not in said:
+                    jf = self.fold(lk._bare(a, L) + "‌" + lk._bare(b, L))
+                    ok = bool(jf) and not self.form_is_name(fs[i]) and self.peel(jf) is not None
+                    said[k] = jf if ok else None
+                return said[k]
+            return None
+
+        for n in range(0, len(pids), 900):
+            self.check()
+            chunk = pids[n:n + 900]
+            for pid, src in self.c.execute("SELECT id, src FROM pair WHERE id IN (%s)"
+                                           % ",".join("?" * len(chunk)), chunk):
+                toks = L.split_words(src)
+                fs = [self.fold(lk._bare(t, L)) for t in toks]
+                used, add = set(), []
+                i = 0
+                while i + 1 < len(toks):
+                    jf = at(toks, fs, i) if fs[i] and fs[i + 1] else None
+                    if jf:
+                        add.append(jf)
+                        used |= {i, i + 1}
+                        self.apart.setdefault(jf, set()).add(fs[i] + " " + fs[i + 1])
+                        i += 2
+                    else:
+                        i += 1
+                if not add:
+                    continue
+                rest = {fs[k] for k in range(len(fs)) if k not in used and fs[k]}
+                orig = set(x for x in fs if x)
+                add = tuple(dict.fromkeys(x for x in add if x not in orig))
+                drop = frozenset(fs[k] for k in used if fs[k] not in rest)
+                if not add and not drop:
+                    continue
+                self.rejoin[pid] = (add, drop)
+                for x in drop:
+                    if x in df:
+                        df[x] -= 1
+                        if df[x] <= 0:
+                            del df[x]
+                for x in add:
+                    df[x] = df.get(x, 0) + 1
+        self.has["joined"] = len(self.rejoin)
+
+    def joined(self, pid, words):
+        """A pair's words as `tok` holds them, with its joins (`rejoin`) made."""
+        r = self.rejoin.get(pid) if self.rejoin else None
+        if not r:
+            return words
+        add, drop = r
+        return [f for f in words if f not in drop] + [f for f in add if f not in words]
+
+    def lengths(self):
+        """The sentence lengths this corpus prefers (see LENGTH_SHARES): `self.lens`
+        {short, min, max, mid: [lo, hi], by: corpus|default, pairs}, in `tok`'s words.
+        One read of `tok` in row order, which is pair order (under a second for
+        Italian-English's 700,000 pairs)."""
+        hist, cur, n, pairs = {}, None, 0, 0
+        for (pid,) in self.c.execute("SELECT pair_id FROM tok"):
+            if pid != cur:
+                if cur is not None:
+                    hist[n] = hist.get(n, 0) + 1
+                    pairs += 1
+                cur, n = pid, 0
+            n += 1
+        if cur is not None:
+            hist[n] = hist.get(n, 0) + 1
+            pairs += 1
+        self.lens = lengths_from(hist)
+        return self.lens
+
     def score(self, others_ranks, nwords):
         """Lower is better: other words commoner, a middling length."""
         if others_ranks:
             s = sum(math.log(1 + r) for r in others_ranks) / len(others_ranks)
         else:
             s = 0.0
-        s += 0.15 * max(0, nwords - 10) + 0.1 * max(0, 7 - nwords)
-        if nwords < SENT_MIN_WORDS:
+        lo, hi = self.lens["mid"]
+        s += 0.15 * max(0, nwords - hi) + 0.1 * max(0, lo - nwords)
+        if nwords < self.lens["min"]:
             s += 4.0
         return s
 
@@ -664,34 +1072,50 @@ class _Builder:
         words are read off `tok` in row order, which is pair order, so no
         sentence is read and nothing per pair is kept but the best few."""
         flevel, frank, fkey, words = self.flevel, self.frank, self.form_key, self.words
+        joined = self.joined
         total = self.c.execute("SELECT MAX(rowid) FROM tok").fetchone()[0] or 1
         cur_pid, first, bag = None, 0, []
 
+        short_n, max_n = self.lens["short"], self.lens["max"]
+
         def done(pid, first, bag):
             n = len(bag)
-            if n < SENT_SHORT_WORDS or n > SENT_MAX_WORDS:
+            if n < short_n or n > max_n:
                 return
-            top = max(flevel.get(f, LEVELS) for f in bag)
+            bag = joined(pid, bag)
+            lv = [flevel.get(f, LEVELS) for f in bag]
+            top = max(lv)
             if top <= 0:
                 return
-            mine = {}
-            for f in bag:
-                k = fkey.get(f)
-                if k is not None and flevel[f] == top and k not in mine:
-                    mine[k] = f
-            if not mine:
-                return
             dup = hash(frozenset(bag))
-            # THE WORD BEING TAUGHT IS THE RAREST IN IT (the specification) where the sentences allow:
-            # the sentence's single rarest form is preferred, by RAREST_FIRST, for its word; another
-            # word of the same band may still take it after.  As a filter the rule took Persian from
-            # three levels to two and gave the commonest words of every band almost nothing, since a
-            # common word is seldom the rarest of a sentence (measured, docs/words.md)
-            rarest = max(frank.get(x, 1 << 20) for x in bag)
-            for k, f in mine.items():
-                others = [frank.get(x, 1 << 20) for x in bag if fkey.get(x) != k]
-                s = self.score(others, n) + (0.0 if frank.get(f) == rarest else RAREST_FIRST)
-                self.push(words[k], (-s, pid, first, n, dup, f))
+            # THE SENTENCE'S OWN BAND, and the bands below it while no more than HELP_WORDS of its
+            # words are harder than the band, each one a word of the pack (a form the dictionary
+            # does not know has no meaning to show): those harder words are tapped for their
+            # meaning on the study page, and the sentence is scored below the band's own
+            hard = ()
+            for band in sorted(set(lv), reverse=True):
+                if band <= 0 or len(hard) > HELP_WORDS:
+                    break
+                if any(fkey.get(f) is None for f in hard):
+                    break
+                mine = {}
+                for f, x in zip(bag, lv):
+                    k = fkey.get(f)
+                    if k is not None and x == band and k not in mine:
+                        mine[k] = f
+                # THE WORD BEING TAUGHT IS THE RAREST IN IT (the specification) where the sentences
+                # allow: the sentence's single rarest form (of those not glossed for it) is preferred,
+                # by RAREST_FIRST, for its word; another word of the same band may still take it
+                # after.  As a filter the rule took Persian from three levels to two and gave the
+                # commonest words of every band almost nothing, since a common word is seldom the
+                # rarest of a sentence (measured, docs/words.md)
+                rarest = max(frank.get(x, 1 << 20) for x in bag if x not in hard)
+                cost = HELP_COST * len(hard)
+                for k, f in mine.items():
+                    others = [frank.get(x, 1 << 20) for x in bag if fkey.get(x) != k]
+                    s = self.score(others, n) + cost + (0.0 if frank.get(f) == rarest else RAREST_FIRST)
+                    self.push(words[k], (-s, pid, first, n, dup, f, hard))
+                hard = hard + tuple(f for f, x in zip(bag, lv) if x == band)
 
         for i, (rowid, word, pid) in enumerate(
                 self.c.execute("SELECT rowid, word, pair_id FROM tok")):
@@ -777,14 +1201,14 @@ class _Builder:
             for pid, (src, toks, v) in seen_pairs.items():
                 toks = [t for t in toks if t]
                 n = len(toks) - len(v.split()) + 1
-                if n < SENT_SHORT_WORDS or n > SENT_MAX_WORDS:
+                if n < self.lens["short"] or n > self.lens["max"]:
                     continue
                 vparts = set(v.split())
                 rest = [t for t in toks if t not in vparts]
                 if any(flevel.get(t, LEVELS) > w.level for t in rest):
                     continue
                 s = self.score([frank.get(t, 1 << 20) for t in rest], n)
-                self.push(w, (-s, pid, -1, n, hash(frozenset(toks)), v))
+                self.push(w, (-s, pid, -1, n, hash(frozenset(toks)), v, ()))
             if w.pool:
                 self.words[fh] = w
                 found += 1
@@ -990,13 +1414,13 @@ class _Builder:
                 whole = (prev_end or first) and ends
                 prev_end = ends
                 dst = _TEX_MACRO.sub("", dst or "").replace("{", "").replace("}", "").strip()
-                if not dst or not (3 <= len(ws) <= SENT_MAX_WORDS):
+                if not dst or not (min(3, self.lens["short"]) <= len(ws) <= self.lens["max"]):
                     continue
                 i = len(self.chunks)
                 self.chunks.append((src, dst, "chunk:%s:%s" % (name, place),
                                     {"source": "chunk", "kind": kind, "book": title,
                                      "slug": name, "place": str(place)},
-                                    1 if (whole and len(ws) >= SENT_SHORT_WORDS) else 0, ws))
+                                    1 if (whole and len(ws) >= self.lens["short"]) else 0, ws))
                 for f in ws:
                     self.chunk_ix.setdefault(f, []).append(i)
         self.has["chunks"] = len(self.chunks)
@@ -1143,8 +1567,8 @@ class _Builder:
             for pid, dst in self.c.execute("SELECT id, dst FROM pair WHERE id IN (%s)" % (
                     ",".join("?" * len(chunk))), chunk):
                 first, cnt = chosen[pid]
-                src = [fk.get(f, f) for (f,) in self.c.execute(
-                    "SELECT word FROM tok WHERE rowid >= ? AND rowid < ?", (first, first + cnt))]
+                src = [fk.get(f, f) for f in self.joined(pid, [f for (f,) in self.c.execute(
+                    "SELECT word FROM tok WHERE rowid >= ? AND rowid < ?", (first, first + cnt))])]
                 model.add(src, [key for _s, key in self.gx.tokens(dst)])
         n_pairs = len(model.pairs)
         chosen = ids = None
@@ -1187,8 +1611,8 @@ class _Builder:
             # a pair the model was not trained on is aligned all the same: its word
             # pairs are the model's from the other sentences that hold them
             fk = self.form_key
-            got = ([fk.get(f, f) for (f,) in self.c.execute(
-                "SELECT word FROM tok WHERE rowid >= ? AND rowid < ?", (s["first"], s["first"] + s["n"]))],
+            got = ([fk.get(f, f) for f in self.joined(s["pid"], [f for (f,) in self.c.execute(
+                "SELECT word FROM tok WHERE rowid >= ? AND rowid < ?", (s["first"], s["first"] + s["n"]))])],
                 self.gx.tokens(s["dst"]))
         if not got or not got[1]:
             return None
@@ -1412,7 +1836,7 @@ class _Builder:
             cols, ",".join("?" * len(pool))), list(pool)).fetchall()
         out = []
         for r in rows:
-            negs, pid, first, n, dup, form = pool[r[0]]
+            negs, pid, first, n, dup, form, hard = pool[r[0]]
             src, dst = r[1], r[2]
             origin = {"source": "tatoeba", "licence": TATOEBA_LICENCE}
             nos = None
@@ -1422,7 +1846,7 @@ class _Builder:
                     origin["tatoeba"] = [{"no": r[3], "by": r[5] or "", "lang": self.L.code},
                                          {"no": r[4], "by": r[6] or "", "lang": self.G.code}]
             out.append({"src": src, "dst": dst, "form_f": form, "score": -negs, "n": n,
-                        "dup": dup, "source": 1, "whole": 1, "pid": pid, "first": first,
+                        "dup": dup, "source": 1, "whole": 1, "pid": pid, "first": first, "hard": hard,
                         "ref": self.ref_of("tatoeba", nos, src, dst), "origin": origin})
         return out
 
@@ -1437,6 +1861,17 @@ class _Builder:
             ranks.append(self.frank.get(f, 1 << 20))
             keys.append(self.form_key.get(f, f))
         return max(top, w.level), ranks, keys
+
+    def harder(self, ws, w):
+        """The words of a sentence harder than w's band, where they are few enough to
+        gloss (HELP_WORDS) and each a word of the pack; () otherwise.  For the scarce
+        sources (examples, chunks), which a harder word never kept out: their help
+        is only offered, never a condition."""
+        hard = tuple(f for f in dict.fromkeys(ws)
+                     if f not in w.forms and self.flevel.get(f, LEVELS) > w.level)
+        if len(hard) > HELP_WORDS or any(self.form_key.get(f) is None for f in hard):
+            return ()
+        return hard
 
     def examples(self, w):
         if not (self.dict_gloss and self.has.get("examples") and w.entries):
@@ -1455,7 +1890,7 @@ class _Builder:
             if not text or not trans:
                 continue
             ws = self.words_of(text)
-            if not (SENT_SHORT_WORDS <= len(ws) <= SENT_MAX_WORDS):
+            if not (self.lens["short"] <= len(ws) <= self.lens["max"]):
                 continue
             hit = [f for f in ws if f in w.forms]
             if not hit:
@@ -1465,6 +1900,7 @@ class _Builder:
             head = self.entries[eid][0]
             out.append({"src": text, "dst": trans, "form_f": hit[0], "score": s, "n": len(ws),
                         "dup": hash(frozenset(ws)), "source": 2, "whole": 1, "words": ws,
+                        "hard": self.harder(ws, w), "hard_optional": True,
                         "ref": "wiktionary:%s:%d:%d" % (head, sense, counter[key] - 1),
                         "origin": {"source": "wiktionary", "licence": self.dict_licence,
                                    "entry": head, "ref": ref or ""}})
@@ -1482,6 +1918,7 @@ class _Builder:
             s = self.score(ranks, len(ws)) + (1.0 if lv > w.level else 0.0)
             out.append({"src": src, "dst": dst, "form_f": hit[0], "score": s, "n": len(ws),
                         "dup": hash(frozenset(ws)), "source": 3, "whole": whole, "words": ws,
+                        "hard": self.harder(ws, w), "hard_optional": True,
                         "ref": ref, "origin": dict(origin)})
         return out
 
@@ -1497,7 +1934,7 @@ class _Builder:
         out = []
         for (pid, src, dst, sno, dno, sby, dby, via, mid, mno, routes, mby) in rows:
             ws = self.words_of(src)
-            if not (SENT_SHORT_WORDS <= len(ws) <= SENT_MAX_WORDS):
+            if not (self.lens["short"] <= len(ws) <= self.lens["max"]):
                 continue
             hit = [f for f in ws if f in w.forms]
             lv, ranks, _keys = self.level_of_words(ws, w)
@@ -1614,9 +2051,9 @@ class _Builder:
         if "words" in s:
             ws = s["words"]
         elif s.get("first", -1) >= 0:
-            ws = [r[0] for r in self.c.execute(
+            ws = self.joined(s["pid"], [r[0] for r in self.c.execute(
                 "SELECT word FROM tok WHERE rowid >= ? AND rowid < ? AND pair_id = ?",
-                (s["first"], s["first"] + s["n"], s["pid"]))]
+                (s["first"], s["first"] + s["n"], s["pid"]))])
         else:
             ws = [x for x in (self.fold(t) for t in s["src"].split()) if x]
         out, seen = [], set()
@@ -1792,6 +2229,7 @@ class _Builder:
             if not picts and not gloss and self.pict_by_en:
                 # no dictionary gloss: the English list through the translation the sentences name
                 picts = self.pictograms_of(w, gloss, trs)
+            cands = self.helpable(cands)
             kept = self.choose(cands, w)
             kept_by = {}
             for s in kept:
@@ -1818,7 +2256,9 @@ class _Builder:
                                   json.dumps(s["origin"], ensure_ascii=False, sort_keys=True,
                                              separators=(",", ":")),
                                   json.dumps(self.others_of(s, w), ensure_ascii=False,
-                                             separators=(",", ":"))))
+                                             separators=(",", ":")),
+                                  json.dumps(s["help"], ensure_ascii=False, separators=(",", ":"))
+                                  if s.get("help") else ""))
             rows_word.append((w.key, w.head, w.pos, w.rank, w.level, w.multi, gloss, len(kept)))
             if self.tr_senses and gloss:
                 self.table_glossed.add(w.key)
@@ -1846,7 +2286,7 @@ class _Builder:
                 ("INSERT OR IGNORE INTO word VALUES (?,?,?,?,?,?,?,?)",
                  "INSERT INTO form VALUES (?,?)",
                  "INSERT INTO trans VALUES (?,?,?,?,?,?)",
-                 "INSERT INTO sent VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                 "INSERT INTO sent VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                  "INSERT INTO topic VALUES (?,?,?)",
                  "INSERT INTO pict VALUES (?,?,?,?)"), lists):
             if rows:
@@ -1858,9 +2298,9 @@ class _Builder:
         (the answer): s["at"], s["len"], s["form"].  False where it cannot be
         found, and the sentence is not used."""
         if "words" not in s and s.get("first", -1) >= 0:
-            s["words"] = [r[0] for r in self.c.execute(
+            s["words"] = self.joined(s["pid"], [r[0] for r in self.c.execute(
                 "SELECT word FROM tok WHERE rowid >= ? AND rowid < ? AND pair_id = ?",
-                (s["first"], s["first"] + s["n"], s["pid"]))]
+                (s["first"], s["first"] + s["n"], s["pid"]))])
         got = self.locate(s["src"], s["form_f"], s.get("words"))
         if got is None:
             got = self.locate(s["src"], None, None, w.forms)
@@ -1868,6 +2308,18 @@ class _Builder:
             return False
         s["at"], s["len"] = got
         s["form"] = s["src"][got[0]:got[0] + got[1]]
+        # the harder words the study page glosses on a tap, where they stand: a sentence kept
+        # for a commoner band only because of them is not used where one cannot be found
+        s["help"] = []
+        for f in s.get("hard") or ():
+            at = self.locate(s["src"], f, s.get("words"))
+            if at is None or (at[0] < s["at"] + s["len"] and s["at"] < at[0] + at[1]):
+                if s.get("hard_optional"):
+                    s["help"] = []
+                    break
+                return False
+            s["help"].append({"key": self.form_key[f], "at": at[0], "len": at[1]})
+        s["help"].sort(key=lambda h: h["at"])
         return True
 
     def choose(self, cands, w):
@@ -1877,8 +2329,8 @@ class _Builder:
         than three of 6 to 15."""
         cands = sorted(cands, key=lambda s: (s["source"], s["score"], s["ref"]))
         kept, dups, srcs, per, bags = [], set(), set(), {}, []
-        longs = [s for s in cands if s["n"] >= SENT_MIN_WORDS]
-        shorts = [s for s in cands if s["n"] < SENT_MIN_WORDS]
+        longs = [s for s in cands if s["n"] >= self.lens["min"]]
+        shorts = [s for s in cands if s["n"] < self.lens["min"]]
 
         def near(bag):
             return any(len(bag & b) >= NEAR_DUP * len(bag | b) for b in bags)
@@ -2168,6 +2620,86 @@ class _Builder:
                     lst.append((head, pos))
         return self._core_heads
 
+    def early_meaning(self, key):
+        """A harder word's meaning before its own turn (the words are built commonest first, so a
+        harder word's own gloss and translations come after the sentences that need them): the
+        dictionary's first gloss in the gloss language, or, with no such dictionary, True where
+        the word is in three sentences or more -- enough for a translation of its own, read at
+        the end (help_glosses).  "" where it will have none: its sentence is no help."""
+        got = self._early.get(key)
+        if got is None:
+            w = self.words.get(key)
+            if w is None or w.multi:
+                got = ""
+            elif self.dict_gloss:
+                keep = self.line_pos, self.line_tier       # the word being built uses them
+                senses = self.senses_of(w)
+                got = self.first_gloss(senses) if senses else ""
+                self.line_pos, self.line_tier = keep
+            else:
+                got = (w.count or 0) >= 3
+            self._early[key] = got
+        return got
+
+    def helpable(self, cands):
+        """The candidates whose harder words have a meaning to show: a sentence kept for a
+        commoner band only because of them goes where one has none; an example's or a chunk's
+        only loses its help."""
+        out = []
+        for s in cands:
+            hard = s.get("hard") or ()
+            if hard and not all(self.early_meaning(self.form_key[f]) for f in hard):
+                if not s.get("hard_optional"):
+                    continue
+                s["hard"] = ()
+            out.append(s)
+        return out
+
+    def help_glosses(self):
+        """Each harder word's meaning, now that every word has its own: the word's gloss,
+        else its commonest translation.  A sentence kept only because its harder word
+        would be glossed goes where there is none to show (it was never this word's
+        band); an example's or a chunk's merely loses the help."""
+        o = self.out
+        meaning = {}
+
+        def meaning_of(key):
+            if key not in meaning:
+                r = o.execute("SELECT gloss FROM word WHERE key = ?", (key,)).fetchone()
+                g = (r[0] if r else "") or ""
+                if not g:
+                    t = o.execute("SELECT shown, trans FROM trans WHERE key = ? ORDER BY n DESC, trans "
+                                  "LIMIT 1", (key,)).fetchone()
+                    g = (t[0] or t[1]) if t else ""
+                if not g:
+                    early = self._early.get(key)
+                    g = early if isinstance(early, str) else ""
+                meaning[key] = g
+            return meaning[key]
+        gone, fixed, kept = [], [], 0
+        for sid, key, source, help_ in o.execute(
+                "SELECT id, key, source, help FROM sent WHERE help != ''").fetchall():
+            hs = json.loads(help_)
+            for h in hs:
+                h["gloss"] = meaning_of(h["key"])
+            if all(h["gloss"] for h in hs):
+                fixed.append((json.dumps(hs, ensure_ascii=False, separators=(",", ":")), sid))
+                kept += 1
+            elif source == 1:
+                gone.append((sid, key))
+            else:
+                fixed.append(("", sid))
+        o.executemany("UPDATE sent SET help = ? WHERE id = ?", fixed)
+        o.executemany("DELETE FROM sent WHERE id = ?", [(sid,) for sid, _k in gone])
+        for key in {k for _s, k in gone}:
+            o.execute("UPDATE word SET nsent = (SELECT COUNT(*) FROM sent WHERE key = ?) WHERE key = ?",
+                      (key, key))
+        used = self.has.get("used")
+        if used is not None:
+            used["tatoeba"] = max(0, used.get("tatoeba", 0) - len(gone))
+        self.has["helped"] = kept
+        self.has["help_dropped"] = len(gone)
+
     def finish(self, cmeta):
         o = self.out
         # target words sharing a translation: "another word", never a distractor
@@ -2180,6 +2712,7 @@ class _Builder:
                         if a != b:
                             rows.append((a, b))
         o.executemany("INSERT INTO syn VALUES (?,?)", sorted(set(rows)))
+        self.help_glosses()
         core = self.core_check()
         if core is not None:
             self.has["core_seeded"] = core["seeded"]
@@ -2207,6 +2740,7 @@ class _Builder:
                      ("corpus_built", cmeta.get("built", "")),
                      ("dict_built", dmeta.get("built", "")),
                      ("bands", json.dumps(bands)),
+                     ("lengths", json.dumps(self.lens, sort_keys=True)),
                      ("has", json.dumps(self.has, sort_keys=True)),
                      ("core", json.dumps(core, ensure_ascii=False, sort_keys=True) if core else ""),
                      ("shelf", json.dumps(self.shelf_titles, ensure_ascii=False, sort_keys=True))):

@@ -28,31 +28,36 @@
       {"suffix": "م"}, {"suffix": "ی"}
     ]
   },
-  "_affixes": "What is left after the folding is the transparent morphology docs/lang/fa.md already teaches an annotator. Order is longest first, because the rules are tried in file order and -هایشان must be reached before -شان and -شان before -ش. `add` is empty for the enclitics: a Persian stem loses nothing when one of those goes.  It is not empty for the past tense, and that is the second reason this file exists -- see below.\nTHE ENCLITICS ARE WHY THIS FILE EXISTS. Wiktionary's conjugation and possessive tables are good: می‌سازم, می‌رویم, دیدند, کتابت are all listed outright, so a rule for them would never fire. What it does NOT list is a form carrying an object enclitic -- می‌سازمت, نمی‌بینمش, پولشان -- and those are what these reach. The bare -م -ت -ش are the dangerous ones, being a single letter that ends a great many words; they are last, and they can only ever fire on a word the dictionary does not already have.\nTHE PAST TENSE IS REBUILT, NOT SHAVED.  456 of Persian's 1402 verbs reach Wiktionary with no conjugation table at all, so their entire past paradigm -- every person, every number -- is absent from the form table and no amount of taking letters off a word will find it.  What does find it is putting letters back: a Persian past stem is the infinitive minus its ن, so پوسیدم is پوسید + -am and پوسید is پوسیدن minus ن.  Strip the ending, add the ن, ask again.  Measured over the 1116 past forms the dictionary omits, this moves 1% found to 100% found with nothing wrong; measured over 590 words of running Persian it loses nothing and changes nothing.\nORDER INSIDE THE SEVEN MATTERS.  The bare stem (ت->تن, د->دن) comes before -ند, because سوزاند is سوزاندن with its ن gone and not سوزان with -and added; reversed, it answers سوزان (burning) for a verb.  And these rebuild rules sit in front of the enclitics because they reconstruct a whole word rather than shave one, so the reading they propose deserves to be tried first.\nTHE JOINED PREVERB.  برمی‌گردم is bar + mi + gard + -am written as one word, and Wiktionary's tables write it `بر میگردم`, preverb apart: taking بر off leaves a verb that is not this one (گشتن, to turn, where برگشتن is to return), so the preverb and mi- come off together and are PUT BACK in front the way the table spells them (`front`).  One rule per preverb docs/lang/fa.md lists: بر در فرا فرو باز وا ور.\nWHAT THIS DELIBERATELY IS NOT.  Not the bare personal endings -ید -ند -یم without the ن: those fire on the negative past and answer نزدیم (we did not hit) with نزد, the preposition `near`.  Because every rule here rebuilds an infinitive, نزدیم still reaches زدن by the ordinary road -- ending off, then the negative na- off.",
+  "_affixes": "What is left after the folding is the transparent morphology docs/lang/fa.md already teaches an annotator. Order is longest first, because the rules are tried in file order and -هایشان must be reached before -شان and -شان before -ش. `add` is empty for the enclitics: a Persian stem loses nothing when one of those goes.  It is not empty for the past tense, and that is the second reason this file exists -- see below.\nTHE ENCLITICS ARE WHY THIS FILE EXISTS. Wiktionary's conjugation and possessive tables are good: می‌سازم, می‌رویم, دیدند, کتابت are all listed outright, so a rule for them would never fire. What it does NOT list is a form carrying an object enclitic -- می‌سازمت, نمی‌بینمش, پولشان -- and those are what these reach. The bare -م -ت -ش are the dangerous ones, being a single letter that ends a great many words; they are last, and they can only ever fire on a word the dictionary does not already have.\nTHE PAST TENSE IS REBUILT, NOT SHAVED.  456 of Persian's 1402 verbs reach Wiktionary with no conjugation table at all, so their entire past paradigm -- every person, every number -- is absent from the form table and no amount of taking letters off a word will find it.  What does find it is putting letters back: a Persian past stem is the infinitive minus its ن, so پوسیدم is پوسید + -am and پوسید is پوسیدن minus ن.  Strip the ending, add the ن, ask again.  Measured over the 1116 past forms the dictionary omits, this moves 1% found to 100% found with nothing wrong; measured over 590 words of running Persian it loses nothing and changes nothing.\nORDER INSIDE THE SEVEN MATTERS.  The bare stem (ت->تن, د->دن) comes before -ند, because سوزاند is سوزاندن with its ن gone and not سوزان with -and added; reversed, it answers سوزان (burning) for a verb.  And these rebuild rules sit in front of the enclitics because they reconstruct a whole word rather than shave one, so the reading they propose deserves to be tried first.\nTHE JOINED PREVERB.  برمی‌گردم is bar + mi + gard + -am written as one word, and Wiktionary's tables write it `بر میگردم`, preverb apart: taking بر off leaves a verb that is not this one (گشتن, to turn, where برگشتن is to return), so the preverb and mi- come off together and are PUT BACK in front the way the table spells them (`front`).  One rule per preverb docs/lang/fa.md lists: بر در فرا فرو باز وا ور.\nWHAT THIS DELIBERATELY IS NOT.  Not the bare personal endings -ید -ند -یم without the ن: those fire on the negative past and answer نزدیم (we did not hit) with نزد, the preposition `near`.  Because every rule here rebuilds an infinitive, نزدیم still reaches زدن by the ordinary road -- ending off, then the negative na- off.\nTHE VERB'S OWN AFFIXES ASK FOR A VERB (`pos`).  The rebuilt infinitive and the prefixes na-, be-, mi- and nemi- make a verb or nothing, and without the guard they made whatever the letters left: نکرد was کرد (a Kurd), نزن زن (a woman), نداد داد (a cry), همگی the adjective همگن, نا the preposition ا.  Found by reading the forms the practice pack (lib/wordpack.py peel) groups through these rules, 2026-12-03: every such answer it gave was wrong, and a verb behind the prefix is still reached (نکرد through کردن, the past stem's infinitive put back after na- comes off).",
   "affixes": [
     {
       "suffix": "ت",
       "add": "تن",
+      "pos": ["verb"],
       "note": "a past stem given its infinitive back"
     },
     {
       "suffix": "د",
       "add": "دن",
+      "pos": ["verb"],
       "note": "a past stem given its infinitive back"
     },
     {
       "suffix": "یم",
       "add": "ن",
+      "pos": ["verb"],
       "note": "the past -im taken off, the infinitive put back"
     },
     {
       "suffix": "ید",
       "add": "ن",
+      "pos": ["verb"],
       "note": "the past -id taken off, the infinitive put back"
     },
     {
       "suffix": "ند",
       "add": "ن",
+      "pos": ["verb"],
       "note": "the past -and taken off, the infinitive put back"
     },
     {
@@ -66,11 +71,13 @@
     {
       "suffix": "م",
       "add": "ن",
+      "pos": ["verb"],
       "note": "the past -am taken off, the infinitive put back"
     },
     {
       "suffix": "ی",
       "add": "ن",
+      "pos": ["verb"],
       "note": "the past -i taken off, the infinitive put back"
     },
     {
@@ -206,18 +213,22 @@
     },
     {
       "prefix": "نمی",
+      "pos": ["verb"],
       "note": "the negative continuous nemi- taken off"
     },
     {
       "prefix": "می",
+      "pos": ["verb"],
       "note": "the continuous mi- taken off"
     },
     {
       "prefix": "ب",
+      "pos": ["verb"],
       "note": "the subjunctive be- taken off"
     },
     {
       "prefix": "ن",
+      "pos": ["verb"],
       "note": "the negative na- taken off"
     },
     {

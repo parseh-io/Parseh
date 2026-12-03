@@ -74,7 +74,7 @@ NOT_ENGLISH = ("Glossed in %s, the door has no dictionary-led senses and no Wikt
 TOPIC_SOURCES = (("wiktionary", "Wiktionary's labels"), ("wordnet", "WordNet"), ("arasaac", "ARASAAC"))
 
 
-def helps(has, code=""):
+def helps(has, code="", lengths=None):
     """What the pack has, in words, for the pair's page: `has` is the pack's meta (wordpack).
 
     A pack built since the a0.8.0 review counts what it USED (`used`: sentences kept by source,
@@ -117,10 +117,25 @@ def helps(has, code=""):
             else " (the language's own list, and the English one for %d more words through their English "
                  "meanings)" % has["pictograms_through_en"]
             if has.get("pictograms_through_en") else ""))
+    if has.get("frequency_list"):
+        # its content is CC BY-SA 4.0: the pack's ranks are made from it, so it is credited where the pack's
+        # sources are named
+        out.append("word ranks from Hermit Dave's FrequencyWords (OpenSubtitles 2018, CC BY-SA 4.0)")
     if (used.get("pivots") if used is not None else has.get("pivots")):
         out.append("sentences through a third language")
     if (used.get("chunks") if used is not None else has.get("chunks")):
         out.append("your own glossed chunks")
+    # the sentence lengths the pack chose (wordpack.lengths_from), in the corpus's own words: a
+    # Japanese or Chinese sentence is counted in the pieces it was cut into
+    if isinstance(lengths, dict) and lengths.get("min"):
+        unit = "words" if languages.get_or_default(code).spaced else "pieces"
+        said = "sentences of %d to %d %s (%d%s when a word has few)" % (
+            lengths["min"], lengths["max"], unit, lengths["short"],
+            "" if lengths["short"] == lengths["min"] - 1 else " to %d" % (lengths["min"] - 1))
+        out.append(said + (", the lengths this pair's sentences have" if lengths.get("by") == "corpus"
+                           else ", Italian's: too few sentences to measure their own"))
+    if has.get("helped"):
+        out.append("a harder word in %d sentences, its meaning shown on a tap" % has["helped"])
     return out
 
 
@@ -216,10 +231,16 @@ def pack_state(code, gloss, corpus_built=""):
             has = json.loads(meta.get("has") or "{}")
         except ValueError:
             has = {}
-        out["has"] = helps(has, code)
+        try:
+            lengths = json.loads(meta.get("lengths") or "null")
+        except ValueError:
+            lengths = None
+        out["has"] = helps(has, code, lengths)
         out["pictograms"] = bool(isinstance(has, dict) and has.get("pictograms"))
         # whose ranks the levels are cut from: a frequency list's, or the sentences' own count (lane I)
         out["ranked_by_list"] = bool(isinstance(has, dict) and has.get("frequency_list"))
+        # a list the build read and left unused, and the share of the sentences' commonest words it held
+        out["list_cover"] = has.get("frequency_list_cover") if isinstance(has, dict) else None
         try:
             out["bands"] = json.loads(meta.get("bands") or "[]")
         except ValueError:
@@ -338,7 +359,18 @@ def state(code, gloss, now=None, where=None):
     pair = wordstore._pair(code, gloss)
     out["placement"] = (pair.get("placement") or {}).get("rank")
     out.update(level_sources(code, gloss, studyable(ps)))
+    out["pack_plan"] = pack_plan(code, gloss) if cs.get("installed") else None
     return out
+
+
+def pack_plan(code, gloss):
+    """What a build here fetches before it ranks (lib/getfreq.py pack_plan): the page says it, with its size,
+    on the build button.  Never a fault: a page whose plan cannot be read builds as before."""
+    try:
+        import getfreq
+        return getfreq.pack_plan(code, gloss)
+    except Exception:                                          # noqa: BLE001
+        return None
 
 
 def level_sources(code, gloss, has_pack):
@@ -401,10 +433,12 @@ def build_task(code, gloss):
     if not found:
         return None
     t = max(found, key=lambda t: t.get("at") or 0)
-    return {k: t.get(k) for k in ("id", "state", "line", "done", "total", "error", "at")}
+    out = {k: t.get(k) for k in ("id", "state", "line", "done", "total", "error", "at")}
+    out["note"] = (t.get("result") or {}).get("note", "") if isinstance(t.get("result"), dict) else ""
+    return out
 
 
-def _build_work(t, code, gloss):
+def _build_work(t, code, gloss, resumed=False):
     def say(line):
         t(str(line)[:300])
 
@@ -414,10 +448,27 @@ def _build_work(t, code, gloss):
 
     def cancel():
         return t.cancelled()
+
+    def hold(left):
+        # a build resumed after a restart was not pressed for: its download waits for Wi-Fi on mobile data, as
+        # every resumed download does (lib/metered.py); one the person started goes at once
+        import metered
+        metered.hold(t, left)
+    # A THIN PAIR GETS ITS FREQUENCY LIST FIRST (lib/getfreq.py fetch_for_pack): its sentences tie the ranks
+    import getfreq
+    got = getfreq.fetch_for_pack(code, gloss, say=say, progress=progress, cancel=cancel,
+                                 hold=hold if resumed else None)
     path = wordpack.build(code, gloss, say=say, progress=progress, cancel=cancel)
     _caps_changed()
-    return {"line": "The practice pack is ready", "path": os.path.relpath(path or wordpack.path_for(code, gloss),
-                                                                         ROOT)}
+    out = {"line": "The practice pack is ready", "path": os.path.relpath(path or wordpack.path_for(code, gloss),
+                                                                        ROOT)}
+    if got == "fetched":
+        out["note"] = "The frequency list for %s came with it: the words are ranked by it." % languages.get_or_default(code).name
+    elif got:
+        out["line"] = "The practice pack is ready, ranked by its sentences"
+        out["note"] = ("It is ranked by its sentences: %s. Build it again once online to rank its words by the "
+                       "frequency list." % got)
+    return out
 
 
 def _caps_changed():
@@ -465,7 +516,7 @@ def rebuild_after_corpus(code, gloss):
 
 def build_resume(t):
     """lib/tasks.py's resumer for a build a restart stopped: build it again from the start."""
-    return _build_work(t, t.args["code"], t.args["gloss"])
+    return _build_work(t, t.args["code"], t.args["gloss"], resumed=True)
 
 
 # ---------------------------------------------------------------- an exercise, drawn
@@ -494,7 +545,7 @@ def exercise_view(code, r, studio_base="/studio"):
            "next_due": r.get("next_due"), "preview": r.get("preview") or {}, "post": r["post"],
            "html": render(code, ex, studio_base)}
     for k in ("form", "graded", "hint", "accept", "near", "judge_lang", "origin", "sentence", "trans", "word",
-              "answer", "markdown", "footnotes", "direction"):
+              "answer", "markdown", "footnotes", "direction", "help"):
         out[k] = ex.get(k)
     out["form_name"] = wordgen.FORMS.get(ex.get("form"), "")
     out["form1"] = bool(r.get("form1"))

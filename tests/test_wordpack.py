@@ -11,6 +11,7 @@ downloaded, and nothing outside the temporary tree is read or written.
 """
 import json
 import os
+import sqlite3
 import sys
 import sqlite3
 import tempfile
@@ -304,6 +305,117 @@ class Sentences(Tree):
         self.assertEqual([s["src"] for s in self.sents(c, "zeppelin")], [rare[0]])
         self.assertEqual(self.sents(c, "zeppelin")[0]["level"], zep)
 
+    def common_list(self, rows, but=()):
+        """A frequency list of every word of `rows` but `but`, in order: those are level 1 under
+        the BAND_EDGES the caller patches, and every other word ranks after them."""
+        common = []
+        for src, _d in rows:
+            common += [w for w in corpus.words_of("it", src) if w not in common and w not in but]
+        with open(os.path.join(self.dirs["corpus"], "it.freq.txt"), "w", encoding="utf-8") as f:
+            f.write("\n".join(common) + "\n")
+        return len(common)
+
+    def test_one_harder_word_lets_a_sentence_serve_a_commoner_word_glossed(self):
+        # A5: a sentence with ONE word harder than piano's band serves piano, after piano's own-band
+        # sentences, and says which word to gloss, where, and with the meaning the pack gives it;
+        # two harder words, or one the pack has no meaning for, keep it out as before
+        own = PIANO_PLAN[:2]
+        one = [("Il piano per lo zeppelin è pronto oggi.", "The plan for the zeppelin is ready today."),
+               ("Abbiamo un piano nuovo per lo zeppelin.", "We have a new plan for the zeppelin."),
+               ("Lui ha un piano: lo zeppelin parte domani.", "He has a plan: the zeppelin leaves tomorrow.")]
+        zep = [("Lo zeppelin vola sopra la città oggi.", "The zeppelin flies over the city today."),
+               ("Mio fratello guarda lo zeppelin ogni sera.", "My brother watches the zeppelin every evening."),
+               ("Domani lo zeppelin parte alle otto.", "Tomorrow the zeppelin leaves at eight.")]
+        two = ("Il piano dello zeppelin argentato è pronto.", "The silver zeppelin's plan is ready.")
+        bare = ("Il nostro piano è molto bizzarro oggi.", "Our plan is very odd today.")
+        rows = own + one + zep + [two, bare] + FILLER_IT
+        self.corpus("it", "en", rows)
+        n = self.common_list(rows, but=("zeppelin", "argentato", "bizzarro", "dello"))
+        with patch.object(wordpack, "BAND_EDGES", (n, n + 100, n + 200, n + 300, n + 400)):
+            c = self.build()
+        self.assertEqual(c.execute("SELECT level FROM word WHERE key='piano'").fetchone()[0], 1)
+        self.assertEqual(c.execute("SELECT level FROM word WHERE key='zeppelin'").fetchone()[0], 2)
+        got = self.sents(c, "piano")
+        srcs = [x["src"] for x in got]
+        self.assertEqual(sorted(srcs[:2]), sorted(x[0] for x in own))      # its own band's first
+        self.assertEqual(sorted(srcs[2:]), sorted(x[0] for x in one))
+        self.assertNotIn(two[0], srcs)                       # two harder words
+        self.assertNotIn(bare[0], srcs)                      # bizzarro has no meaning in the pack
+        self.assertEqual([x["help"] for x in got[:2]], ["", ""])
+        for x in got[2:]:
+            h = json.loads(x["help"])
+            self.assertEqual(len(h), 1)
+            self.assertEqual(h[0]["key"], "zeppelin")
+            self.assertEqual(x["src"][h[0]["at"]:h[0]["at"] + h[0]["len"]], "zeppelin")
+            self.assertEqual(h[0]["gloss"], "zeppelin")
+        self.assertEqual(c.execute("SELECT nsent FROM word WHERE key='piano'").fetchone()[0], 5)
+        # (every common word of those sentences may take them the same way: the count is the pack's)
+        self.assertEqual(wordpack.about("it", "en")["has"]["helped"],
+                         c.execute("SELECT COUNT(*) FROM sent WHERE help != ''").fetchone()[0])
+        # bizzarro (in one sentence: no translation of its own to come) is known for no help before
+        # the sentences are chosen, so its sentence takes no place of piano's and none is dropped after
+        self.assertEqual(wordpack.about("it", "en")["has"]["help_dropped"], 0)
+        # zeppelin's own sentences need no help
+        self.assertTrue(all(x["help"] == "" for x in self.sents(c, "zeppelin")))
+
+    def test_without_the_allowance_a_commoner_word_keeps_only_its_band(self):
+        own = PIANO_PLAN[:2]
+        one = [("Il piano per lo zeppelin è pronto oggi.", "The plan for the zeppelin is ready today.")]
+        rows = own + one + FILLER_IT
+        self.corpus("it", "en", rows)
+        n = self.common_list(rows, but=("zeppelin",))
+        with patch.object(wordpack, "BAND_EDGES", (n, n + 100, n + 200, n + 300, n + 400)), \
+                patch.object(wordpack, "HELP_WORDS", 0):
+            c = self.build()
+        self.assertNotIn(one[0][0], [x["src"] for x in self.sents(c, "piano")])
+
+    def test_sentence_lengths_come_from_the_corpus(self):
+        # A4: a corpus whose sentences are long prefers long ones; Italian's 6-15 is not every
+        # language's.  Its range is in the pack's meta and about()
+        long_ = [("%s %s e poi %s." % (a, b, b2), "%s %s and then %s." % (c_, d, d2))
+                 for a, c_ in (("Mio cugino", "My cousin"), ("La ragazza", "The girl"),
+                               ("Il vecchio", "The old man"), ("Lo studente", "The student"))
+                 for (b, d), (b2, d2) in zip(
+                     (("legge un libro in giardino", "reads a book in the garden"),
+                      ("mangia una mela in cucina", "eats an apple in the kitchen"),
+                      ("guarda la televisione ogni sera", "watches television every evening")),
+                     (("scrive una lettera alla nonna", "writes a letter to grandma"),
+                      ("ascolta la musica alla radio", "listens to music on the radio"),
+                      ("beve un caffè al bar", "drinks a coffee at the bar")))]
+        seventeen = ("Il piano di mio cugino per domani sera è molto semplice ma forse non funziona mai bene.",
+                     "My cousin's plan for tomorrow evening is very simple but perhaps never works well.")
+        self.assertEqual(len(corpus.words_of("it", seventeen[0])), 17)
+        rows = PIANO_PLAN + [seventeen] + long_ * 3
+        self.corpus("it", "en", rows)
+        with patch.object(wordpack, "LENGTH_MIN_PAIRS", 10):
+            c = self.build()
+        lens = wordpack.about("it", "en")["lengths"]
+        self.assertEqual(lens["by"], "corpus")
+        self.assertGreaterEqual(lens["max"], 17)
+        self.assertGreater(lens["min"], wordpack.SENT_MIN_WORDS)
+        self.assertIn(seventeen[0], [x["src"] for x in self.sents(c, "piano")])
+        # a small corpus keeps Italian's own
+        self.corpus("it", "en", rows)
+        c = self.build()
+        self.assertEqual(wordpack.about("it", "en")["lengths"]["by"], "default")
+        self.assertNotIn(seventeen[0], [x["src"] for x in self.sents(c, "piano")])
+
+    def test_lengths_from_shares(self):
+        # Italian-English's own shape gives back its 4, 6-15 (the shares were measured on it)
+        it = {1: 5, 2: 43, 3: 122, 4: 190, 5: 210, 6: 171, 7: 114, 8: 64, 9: 35, 10: 18, 11: 10,
+              12: 6, 13: 3, 14: 2, 15: 2, 16: 5}
+        got = wordpack.lengths_from({k: v * 100 for k, v in it.items()})
+        self.assertEqual((got["short"], got["min"], got["max"], got["mid"]), (4, 6, 15, [7, 10]))
+        # the same sentences said in one word fewer: every cut one lower
+        tr = {k - 1: v * 100 for k, v in it.items() if k > 1}
+        tr[1] += 500
+        got = wordpack.lengths_from(tr)
+        self.assertEqual((got["short"], got["min"], got["max"]), (3, 5, 15))   # (15: the ceiling's floor)
+        # never under the floor, and too few pairs to say anything: Italian's
+        self.assertGreaterEqual(wordpack.lengths_from({1: 900, 2: 900, 3: 200, 4: 100})["short"],
+                                wordpack.LENGTH_FLOOR)
+        self.assertEqual(wordpack.lengths_from({8: 100})["by"], "default")
+
     def test_names_written_with_a_capital_are_not_words(self):
         rows = [("Ieri %s è andato al mercato con sua madre." % "Marco", "Yesterday Marco went to the market with his mother."),
                 ("Domani anche Marco viene alla festa da noi.", "Tomorrow Marco is coming to the party too."),
@@ -347,8 +459,12 @@ class Sentences(Tree):
 
     def test_a_frequency_list_sets_the_rank(self):
         self.corpus("it", "en", PIANO_PLAN + FILLER_IT)
+        # a list holds the corpus's words, as a real one does (FREQ_COVER: a list of other words is left unused)
+        cc = sqlite3.connect(corpus.path_for("it", "en"))
+        rest = [w for (w,) in cc.execute("SELECT word FROM df WHERE word != 'macchina' ORDER BY n DESC, word")]
+        cc.close()
         with open(os.path.join(self.dirs["corpus"], "it.freq.txt"), "w", encoding="utf-8") as f:
-            f.write("macchina\nil\n")
+            f.write("macchina\nil\n" + "".join(w + "\n" for w in rest))
         c = self.build()
         self.assertEqual(c.execute("SELECT key FROM word WHERE rank = 1").fetchone()[0], "macchina")
         self.assertTrue(wordpack.about("it", "en")["has"]["frequency_list"])
@@ -974,6 +1090,17 @@ class OtherScripts(Tree):
             after = s["src"][s["at"] + s["len"]:]
             self.assertTrue(after[:1] in (" ", ""), s["src"])
 
+    def test_a_word_followed_by_a_mark_that_folds_away_is_found(self):
+        # کاملاً folds to کاملا: its tanvin is no letter of a longer word, and the sentence is kept
+        rows = [("من کاملاً با تو موافق هستم.", "I completely agree with you."),
+                ("این کار کاملاً درست است.", "This work is completely right."),
+                ("او کاملاً خسته به خانه آمد.", "He came home completely tired.")] + FA
+        self.corpus("fa", "en", rows)
+        c = self.build("fa", "en")
+        got = self.sents(c, "کاملا")
+        self.assertEqual(len(got), 3)
+        self.assertEqual({x["form"] for x in got}, {"کاملا"})
+
     def test_a_name_in_a_script_without_capitals_is_told_by_its_translations(self):
         # مری is Mary in every sentence Tatoeba has, though the dictionary's مری is the
         # oesophagus; انگلیسی is English, written with a capital too, and its dictionary
@@ -1040,6 +1167,182 @@ class OtherScripts(Tree):
         # the particles are grammar, no words of the door (the owner, 2026-12-03)
         for p in ("は", "で", "を", "が"):
             self.assertIsNone(c.execute("SELECT 1 FROM word WHERE key=?", (p,)).fetchone(), p)
+
+
+# THE READER'S AFFIX RULES AND JOINS IN THE GROUPING (wave 5, the owner's A1 and A2): forms the dictionary lists
+# under no headword reach one through lib/lang/<code>.lookup.json, as the reader's lookup reaches them; a name
+# is never peeled; Persian's می and نمی and its plural ها written apart are read with their neighbour.
+PEDAR = [("پدرم هر روز صبح به کار می‌رود.", "My father goes to work every morning."),
+         ("من پدرم را خیلی دوست دارم.", "I love my father very much."),
+         ("پدرم دیروز یک ماشین نو خرید.", "My father bought a new car yesterday."),
+         ("پدر او معلم یک مدرسه بزرگ است.", "His father is a teacher at a big school.")]
+NAKARD = [("او دیروز کارش را تمام نکرد.", "He did not finish his work yesterday."),
+          ("علی تکالیفش را هرگز درست نکرد.", "Ali never did his homework right."),
+          ("مادرم آن روز هیچ کاری نکرد.", "My mother did nothing that day.")]
+MARY = [("ماری امروز به مدرسه رفت.", "Mary went to school today."),
+        ("من دیروز ماری را در بازار دیدم.", "I saw Mary in the market yesterday."),
+        ("فکر می‌کنم ماری خیلی خسته است.", "I think Mary is very tired."),
+        ("تام و ماری با هم کار می‌کنند.", "Tom and Mary work together."),
+        ("کتاب ماری روی میز است.", "Mary's book is on the table.")]
+SNAKE = [("یک مار بزرگ در باغ بود.", "There was a big snake in the garden."),
+         ("مار زیر سنگ پنهان شد.", "The snake hid under the stone."),
+         ("من از مار خیلی می‌ترسم.", "I am very afraid of snakes.")]
+APART = [("من هر روز در خانه کار می کنم.", "I work at home every day."),
+         ("من این کار را با دقت می کنم.", "I do this work carefully."),
+         ("من همیشه به حرف تو گوش می کنم.", "I always listen to what you say."),
+         ("شاعر از می ناب و ساقی گفت.", "The poet spoke of pure wine and the cupbearer."),
+         ("کتاب ها روی میز بزرگ اتاق هستند.", "The books are on the big table of the room."),
+         ("من کتاب ها را دیروز به او دادم.", "I gave him the books yesterday."),
+         ("آن کتاب ها خیلی قدیمی و گران هستند.", "Those books are very old and expensive.")]
+FA_DICT = [(1, "پدر", "noun", "father", []),
+           (2, "کردن", "verb", "to do", ["کرد", "کنم"]),
+           (3, "کرد", "noun", "Kurd", []),
+           (4, "مار", "noun", "snake", []),
+           (5, "می", "noun", "wine", []),
+           (6, "ناب", "adj", "pure", []),
+           (7, "کتاب", "noun", "book", []),
+           (8, "کار", "noun", "work", [])]
+
+
+class Grouping(Tree):
+    def key_of(self, c, form):
+        r = c.execute("SELECT key FROM form WHERE form = ?", (form,)).fetchone()
+        return r[0] if r else None
+
+    def test_a_form_no_row_names_is_grouped_by_the_affix_rules(self):
+        # پدرم (my father) is in no form row: the clitic -am comes off as the reader takes it off, and the
+        # sentence is پدر's, the word marked where it stands
+        self.corpus("fa", "en", PEDAR + NAKARD + FA)
+        self.dictionary("fa", FA_DICT)
+        c = self.build("fa", "en")
+        self.assertEqual(self.key_of(c, "پدرم"), "پدر")
+        got = self.sents(c, "پدر")
+        self.assertIn("پدرم", {s["form"] for s in got})
+        for s in got:
+            self.assertEqual(s["src"][s["at"]:s["at"] + s["len"]], s["form"])
+
+    def test_a_verb_prefix_reaches_a_verb_and_nothing_else(self):
+        # نکرد with na- off is کرد, which is a Kurd as well as the past stem of کردن: na- makes a verb
+        # (fa.lookup.json `pos`), so the word is کردن
+        self.corpus("fa", "en", PEDAR + NAKARD + FA)
+        self.dictionary("fa", FA_DICT)
+        c = self.build("fa", "en")
+        self.assertEqual(self.key_of(c, "نکرد"), "کردن")
+        self.assertIn("نکرد", {s["form"] for s in self.sents(c, "کردن")})
+
+    def test_a_name_is_not_peeled(self):
+        # ماری is Mary; with the final -i off it would be مار, a snake, and Mary's sentences the snake's
+        self.corpus("fa", "en", MARY + SNAKE + FA)
+        self.dictionary("fa", FA_DICT)
+        c = self.build("fa", "en")
+        self.assertIsNone(self.key_of(c, "ماری"))
+        self.assertTrue(self.sents(c, "مار"))
+        self.assertFalse([s for s in self.sents(c, "مار") if "Mary" in s["dst"]])
+
+    def test_a_verb_prefix_written_apart_is_read_with_its_verb(self):
+        # می کنم is کردن where it stands, marked as written; می ناب stays wine and pure
+        self.corpus("fa", "en", APART + FA)
+        self.dictionary("fa", FA_DICT)
+        c = self.build("fa", "en")
+        self.assertEqual(self.key_of(c, "میکنم"), "کردن")
+        self.assertEqual(self.key_of(c, "می کنم"), "کردن")
+        got = [s for s in self.sents(c, "کردن") if s["form"] == "می کنم"]
+        self.assertTrue(got)
+        for s in got:
+            self.assertEqual(s["src"][s["at"]:s["at"] + s["len"]], "می کنم")
+            self.assertNotIn("می", json.loads(s["others"]))          # the prefix is no other word of it
+        self.assertEqual(self.key_of(c, "می"), "می")
+        self.assertIsNone(self.key_of(c, "میناب"))
+        # the typed answer is right written apart, joined, or with the joiner
+        import wordgen
+        learning = {"state": {"state": "learning", "step": 0, "due": None}, "history": []}
+        for i in range(200):
+            ex = wordgen.make(c, "کردن", learning, {"lang": "fa", "gloss": "en"}, set(), "s%d" % i)
+            if ex["form"] == 2 and ex["answer"] == "می کنم":
+                break
+        else:
+            self.fail("no typed cloze on می کنم")
+        for typed in ("می کنم", "میکنم", "می‌کنم"):
+            self.assertEqual(wordgen.judge("fa", ex["accept"], ex["near"], typed), "right", typed)
+        self.assertIn("- [w] [میکنم]{tl}", ex["markdown"])
+
+    def test_locate_finds_a_joined_form_where_it_is_written_apart(self):
+        b = wordpack._Builder("fa", "en", None, None, None)
+        b.apart = {"میکنم": {"می کنم"}}
+        src = "من کار می کنم."
+        at, n = b.locate(src, "میکنم")
+        self.assertEqual(src[at:at + n], "می کنم")
+        self.assertIsNone(b.locate(src, "میخورم"))
+
+    def test_a_plural_written_apart_is_read_with_its_word(self):
+        # کتاب ها is کتابها, as the reader's spoken pass reads it (spoken.join.suffix_words)
+        self.corpus("fa", "en", APART + FA)
+        self.dictionary("fa", FA_DICT)
+        c = self.build("fa", "en")
+        self.assertEqual(self.key_of(c, "کتابها"), "کتاب")
+        got = [s for s in self.sents(c, "کتاب") if s["form"] == "کتاب ها"]
+        self.assertTrue(got)
+        for s in got:
+            self.assertEqual(s["src"][s["at"]:s["at"] + s["len"]], "کتاب ها")
+
+    def test_a_name_behind_an_elision_is_kept_and_a_surname_page_is_not_a_name(self):
+        # dell'India is one token written small first: the capital after the apostrophe makes it a name, so
+        # it is not peeled to indio; dell'acqua is the surname Dell'Acqua's page in the dictionary, and in
+        # its sentences "of the water", so it is acqua's
+        rows = [("Ho letto la storia dell'India ieri sera.", "I read the history of India last night."),
+                ("Il clima dell'India è molto caldo d'estate.", "India's climate is very hot in summer."),
+                ("La capitale dell'India è una città enorme.", "The capital of India is a huge city."),
+                ("Vorrei un bicchiere dell'acqua fresca, per favore.", "I would like a glass of the fresh water, please."),
+                ("La temperatura dell'acqua è perfetta oggi.", "The water's temperature is perfect today."),
+                ("Il colore dell'acqua del lago è verde.", "The colour of the lake's water is green.")]
+        self.corpus("it", "en", rows + CANE + FILLER_IT)
+        self.dictionary("it", ITALIAN_DICT + [(21, "acqua", "noun", "water", []),
+                                              (22, "indio", "adj", "Indian (of the Americas)", ["india"]),
+                                              (23, "Dell'Acqua", "name", "a surname", [])])
+        c = self.build()
+        self.assertEqual(self.key_of(c, "dell'acqua"), "acqua")
+        self.assertIsNone(self.key_of(c, "dell'india"))
+
+    def test_an_abbreviation_row_or_a_lone_letter_groups_nothing(self):
+        # ad is "to" before a vowel and the initialism of amministratore delegato; c is the letter's page and
+        # cavallo's abbreviation: neither row makes the sentence that word's (lane Q: lira and cavallo ranked
+        # among Italian's forty commonest words through l and c)
+        rows = [("Domani vado ad abitare in una casa nuova.", "Tomorrow I am going to live in a new house."),
+                ("Lui ha insegnato ad ascoltare ai suoi figli.", "He taught his children to listen."),
+                ("Siamo andati ad Ancona con il treno.", "We went to Ancona by train."),
+                ("La lettera c si scrive come in inglese.", "The letter c is written as in English."),
+                ("Nel mio nome la c è sempre dura.", "In my name the c is always hard."),
+                ("Questa c sembra quasi una o qui.", "This c looks almost like an o here.")]
+        self.corpus("it", "en", rows + CANE + FILLER_IT)
+        self.dictionary("it", ITALIAN_DICT + [(31, "amministratore delegato", "noun", "chief executive", ["ad"]),
+                                              (32, "a", "prep", "to, at", ["ad"]),
+                                              (33, "cavallo", "noun", "horse", ["c"]),
+                                              (34, "c", "character", "the letter c", [])])
+        import sqlite3
+        d = sqlite3.connect(lookup.path_for("it"))
+        d.execute("UPDATE form SET note = 'abbreviation, initialism' WHERE form = 'ad' AND entry_id = 31")
+        d.execute("UPDATE form SET note = 'abbreviation spelling' WHERE form = 'c' AND entry_id = 33")
+        d.execute("UPDATE form SET note = 'alternative' WHERE form = 'ad' AND entry_id = 32")
+        d.commit()
+        d.close()
+        c = self.build()
+        # (a, a preposition, is grammar and left out of the pack; ad is no other word's)
+        self.assertNotEqual(self.key_of(c, "ad"), "amministratore delegato")
+        self.assertFalse(self.sents(c, "amministratore delegato"))
+        self.assertIsNone(self.key_of(c, "c"))
+        self.assertFalse(self.sents(c, "cavallo"))
+
+    def test_italian_forms_reach_their_word_through_the_rules(self):
+        # comprata is in no form row; its feminine -a comes off and the participle's -o goes back (it.lookup.json)
+        rows = [("La casa è stata comprata da mio padre ieri.", "The house was bought by my father yesterday."),
+                ("Quella macchina rossa è stata comprata a Roma.", "That red car was bought in Rome."),
+                ("La torta è stata comprata stamattina in centro.", "The cake was bought this morning downtown.")]
+        self.corpus("it", "en", rows + CANE + FILLER_IT)
+        self.dictionary("it", ITALIAN_DICT + [(20, "comprare", "verb", "to buy", ["comprato", "compro"])])
+        c = self.build()
+        self.assertEqual(self.key_of(c, "comprata"), "comprare")
+        self.assertIn("comprata", {s["form"] for s in self.sents(c, "comprare")})
+
 
 
 if __name__ == "__main__":

@@ -88,6 +88,15 @@
 .wd-toast.wd-bad{background:var(--danger,#a32a3c);color:#fff}
 
 /* the study page: the hint, under the exercise */
+/* a harder word of the sentence, tapped for its meaning (words.js markHelp): one word in the sentence's own run */
+.wd-help{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:help;text-decoration:underline dotted;text-underline-offset:.25em}
+.wd-help[aria-expanded=true]{text-decoration-style:solid;color:var(--accent,#a0185a)}
+.wd-help:focus-visible{outline:2px solid var(--accent,#a0185a);outline-offset:1px}
+.wd-help-says{margin:6px 0 0;font-size:.95em;opacity:.9}
+/* a finger's 48 px, taken back by a negative margin so the sentence keeps its spacing and its line height;
+   a word narrower than 48 px gets the rest from words.js (padHelp) */
+html[data-mode=mobile] .wd-help{display:inline-block;padding:12px 0;margin:-12px 0;min-height:48px;box-sizing:border-box;line-height:inherit}
+@media (pointer:coarse){.wd-help{display:inline-block;padding:12px 0;margin:-12px 0;min-height:48px;box-sizing:border-box}}
 .wd-hint{margin:10px 0;padding:8px 12px;border-radius:8px;background:var(--boxbg,#f7f1f3)}
 .wd-hint p{margin:2px 0}
 .wd-hint-pic{max-width:140px;display:block;margin-top:6px}

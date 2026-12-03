@@ -444,6 +444,18 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
   assert(!(await tl.isVisible()), 'Hide transliterations hides it');
   await page.locator('#study-stage .ex-translit-switch').click();
   assert(await tl.isVisible(), 'and Show transliterations brings it back');
+  if ((r.help || []).length) {
+    // the dog's sentence holds a harder word, خواب: marked in its right-to-left run, its meaning on a click
+    const help = page.locator('#study-stage .wd-help');
+    eq([await help.textContent(), await help.evaluate(e => getComputedStyle(e).direction)], ['خواب', 'rtl'],
+       'Persian: the harder word is marked inside its right-to-left run');
+    await help.click();
+    eq(await page.locator('#study-stage .wd-help-says').textContent(), 'خواب — sleep', 'a click shows its meaning');
+    await help.focus();
+    await page.keyboard.press('Enter');
+    assert(await page.locator('#study-stage .wd-help-says').isHidden() && !(await page.locator('#study-result').isVisible()),
+           'Enter on it hides the meaning again and checks nothing');
+  }
   await shot(page, 'j1-persian-translit');
   await page.close();
 
@@ -547,6 +559,25 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
     assert(/^＿＿ ?は にわ で/.test(kana), 'the Japanese sentence\'s kana under it, a gap at the blank: ' + kana);
     assert(!/いぬ/.test(kana), 'the kana never say the answer');
     eq(await sideways(st), 0, 'at 390px: nothing sideways');
+    // A HARDER WORD, TAPPED FOR ITS MEANING (A5): 庭 is a run of characters in an unspaced sentence; the word itself
+    // is the control, 48 px on a touch screen, and its meaning comes on a line under the sentence; it is no hint
+    {
+      const help = st.locator('#study-stage .wd-help');
+      eq([await help.count(), await help.textContent()], [1, '庭'], 'Japanese: the harder word 庭 is marked in the sentence');
+      const box = await help.boundingBox();
+      assert(box.width >= 47.5 && box.height >= 47.5, 'its tap area is 48 px: ' + JSON.stringify(box));
+      assert(await st.locator('#study-stage .wd-help-says').isHidden(), 'its meaning waits for a tap');
+      await help.tap();
+      eq([await st.locator('#study-stage .wd-help-says').textContent(), await help.getAttribute('aria-expanded')],
+         ['庭 — garden', 'true'], 'a tap shows its meaning under the sentence');
+      eq(await st.evaluate(() => document.querySelector('#study-stage .exercise').dataset.hintUsed || ''), '',
+         'and it is no hint for the word asked');
+      assert(await st.locator('#btn-check').isVisible() && !(await st.locator('#study-result').isVisible()),
+             'nor an answer');
+      await shot(st, 'j3b-phone-help');
+      await help.tap();
+      assert(await st.locator('#study-stage .wd-help-says').isHidden(), 'a second tap hides it');
+    }
     await shot(st, 'j3-phone-kana');
     await st.close();
     r = await drawn('ja-en', '犬', x => x.form === 3);
