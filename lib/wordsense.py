@@ -285,6 +285,19 @@ def find(dsts, gx, senses=None, synonyms=None, sample=()):
     if senses:
         for line, text in senses:
             names, wide = sense_words(text, gx, synonyms)
+            # A FUNCTION WORD NAMES A SENSE ONLY WHEN IT IS A GLOSS OF ITS OWN.  "to be pleasing to" is
+            # piacere's sense of pleasing, not of "be", which every sentence holds; "pleased to meet you"
+            # is not "you"; and a stem can fall on one ("the third note, mi" stems to "not", and mi was
+            # taught as "not").  "that, those" for quello and "to be" for essere keep theirs: there the
+            # function word is the whole gloss.
+            drop = set()
+            for part in re.split(r"[,;]", _PAREN.sub(" ", text or "")):
+                keys = sense_words(part, gx)[0]
+                if any(k not in stop for k in keys):
+                    drop |= {k for k in keys if k in stop}
+            if drop:
+                names = [k for k in names if k not in drop]
+                wide = set(wide) - drop
             best, hits = None, 0
             for k in names:
                 if count.get(k, 0) > hits:

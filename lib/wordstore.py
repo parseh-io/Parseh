@@ -1009,7 +1009,8 @@ def _next(c, code, gloss, flt, now, skip):
         state = (sched or {}).get("state") or srs.new_state()
         post = {"unit": pick, "form": ex["form"], "ref": ex["sentence"], "trans": ex["trans"],
                 "reps": int(state.get("reps") or 0),
-                "first_sight": not (sched or {}).get("history")}
+                # a part split off its word inherits its state with no answers of its own: seen, not new
+                "first_sight": not (sched or {}).get("history") and state.get("state", "new") == "new"}
         return {"state": "ok", "unit": pick, "kind": kind, "exercise": ex, "post": post,
                 "counts": counts, "next_due": q["next_due"],
                 "preview": {k: v["label"] for k, v in srs.preview(state, now, scfg, seed=pick).items()}}

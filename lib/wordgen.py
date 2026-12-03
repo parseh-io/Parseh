@@ -401,10 +401,11 @@ def _meaning_here(s, trans, added, fallback=None):
         return None
     if len(trans) == 1:
         return trans[0]["shown"]
-    if not trans:
-        # nothing was found in the sentences: the dictionary's first gloss, as a gloss card says it
-        return added["meaning"] if added and added.get("meaning") else fallback
-    return None
+    if not trans and added and added.get("meaning"):
+        return added["meaning"]
+    # Nothing was found in the sentences.  The dictionary's first gloss is not the meaning of
+    # this sentence (mi's is "the third note"): `fallback` is said only of the word alone.
+    return fallback if s.get("source") == 5 else None
 
 
 # ---------------------------------------------------------------- the origin
