@@ -1009,6 +1009,53 @@ class Grouping(Tree):
         for s in got:
             self.assertEqual(s["src"][s["at"]:s["at"] + s["len"]], "کتاب ها")
 
+    def test_a_name_behind_an_elision_is_kept_and_a_surname_page_is_not_a_name(self):
+        # dell'India is one token written small first: the capital after the apostrophe makes it a name, so
+        # it is not peeled to indio; dell'acqua is the surname Dell'Acqua's page in the dictionary, and in
+        # its sentences "of the water", so it is acqua's
+        rows = [("Ho letto la storia dell'India ieri sera.", "I read the history of India last night."),
+                ("Il clima dell'India è molto caldo d'estate.", "India's climate is very hot in summer."),
+                ("La capitale dell'India è una città enorme.", "The capital of India is a huge city."),
+                ("Vorrei un bicchiere dell'acqua fresca, per favore.", "I would like a glass of the fresh water, please."),
+                ("La temperatura dell'acqua è perfetta oggi.", "The water's temperature is perfect today."),
+                ("Il colore dell'acqua del lago è verde.", "The colour of the lake's water is green.")]
+        self.corpus("it", "en", rows + CANE + FILLER_IT)
+        self.dictionary("it", ITALIAN_DICT + [(21, "acqua", "noun", "water", []),
+                                              (22, "indio", "adj", "Indian (of the Americas)", ["india"]),
+                                              (23, "Dell'Acqua", "name", "a surname", [])])
+        c = self.build()
+        self.assertEqual(self.key_of(c, "dell'acqua"), "acqua")
+        self.assertIsNone(self.key_of(c, "dell'india"))
+
+    def test_an_abbreviation_row_or_a_lone_letter_groups_nothing(self):
+        # ad is "to" before a vowel and the initialism of amministratore delegato; c is the letter's page and
+        # cavallo's abbreviation: neither row makes the sentence that word's (lane Q: lira and cavallo ranked
+        # among Italian's forty commonest words through l and c)
+        rows = [("Domani vado ad abitare in una casa nuova.", "Tomorrow I am going to live in a new house."),
+                ("Lui ha insegnato ad ascoltare ai suoi figli.", "He taught his children to listen."),
+                ("Siamo andati ad Ancona con il treno.", "We went to Ancona by train."),
+                ("La lettera c si scrive come in inglese.", "The letter c is written as in English."),
+                ("Nel mio nome la c è sempre dura.", "In my name the c is always hard."),
+                ("Questa c sembra quasi una o qui.", "This c looks almost like an o here.")]
+        self.corpus("it", "en", rows + CANE + FILLER_IT)
+        self.dictionary("it", ITALIAN_DICT + [(31, "amministratore delegato", "noun", "chief executive", ["ad"]),
+                                              (32, "a", "prep", "to, at", ["ad"]),
+                                              (33, "cavallo", "noun", "horse", ["c"]),
+                                              (34, "c", "character", "the letter c", [])])
+        import sqlite3
+        d = sqlite3.connect(lookup.path_for("it"))
+        d.execute("UPDATE form SET note = 'abbreviation, initialism' WHERE form = 'ad' AND entry_id = 31")
+        d.execute("UPDATE form SET note = 'abbreviation spelling' WHERE form = 'c' AND entry_id = 33")
+        d.execute("UPDATE form SET note = 'alternative' WHERE form = 'ad' AND entry_id = 32")
+        d.commit()
+        d.close()
+        c = self.build()
+        # (a, a preposition, is grammar and left out of the pack; ad is no other word's)
+        self.assertNotEqual(self.key_of(c, "ad"), "amministratore delegato")
+        self.assertFalse(self.sents(c, "amministratore delegato"))
+        self.assertIsNone(self.key_of(c, "c"))
+        self.assertFalse(self.sents(c, "cavallo"))
+
     def test_italian_forms_reach_their_word_through_the_rules(self):
         # comprata is in no form row; its feminine -a comes off and the participle's -o goes back (it.lookup.json)
         rows = [("La casa è stata comprata da mio padre ieri.", "The house was bought by my father yesterday."),

@@ -280,6 +280,11 @@ class _Word:
 # What a form table's note says about a form nobody writes today: such a
 # reading of a spelling loses to a living one (`sono` is essere, not the
 # Latinate poetic `sono` of sonare).
+# A form row that is the headword's ABBREVIATION is a spelling that happens to be another word in running
+# text: Italian `ad` (to, before a vowel) is amministratore delegato's initialism, `c` (the elided c' of c'è)
+# cavallo's and `l` (l'anno) lira's, German `km` Kaltmiete's; grouped, lira and cavallo ranked among the forty
+# commonest Italian words (lane Q, a frequency list ranks a word by its best form).  Such rows group nothing.
+_ABBREV_NOTE = re.compile(r"\b(abbreviation|initialism|acronym)\b", re.I)
 _STALE_NOTE = re.compile(r"\b(archaic|obsolete|poetic|latinism|dated|rare|alternative|"
                          r"misspelling|nonstandard|eye dialect|apocopic|literary)\b", re.I)
 # Entries that are not vocabulary to study: a kanji's own entry, an affix.
@@ -564,12 +569,18 @@ class _Builder:
                 if i % 50000 == 0:
                     self.check()
                 f = self.fold(form)
-                if f in df and eid in entries:
+                if f in df and eid in entries and not _ABBREV_NOTE.search(note or ""):
                     cands.setdefault(f, []).append((eid, note or ""))
             at(0.8)
             head_df = self.head_df
             for f, opts in cands.items():
-                live = [(e, n) for e, n in opts if entries[e][1] not in _NOT_WORDS] or opts
+                live = [(e, n) for e, n in opts if entries[e][1] not in _NOT_WORDS]
+                if not live and L.spaced and len(f) == 1:
+                    # a single letter that is only a letter's page (the l of l'anno, the d of d'accord, once
+                    # the elided word is cut off): no word of the pack; in Japanese and Chinese a character's
+                    # entry is the written word itself, and stays one
+                    continue
+                live = live or opts
                 words_ = [(e, n) for e, n in live if entries[e][1] != "name"]
                 if not words_:
                     names.add(f)         # only ever a proper noun: not vocabulary
@@ -660,7 +671,8 @@ class _Builder:
         got = self._rh.get(k)
         if got is None:
             got = tuple((h["entry"], h["headword"], h.get("pos") or "")
-                        for h in self.lookup._route_hits(self.lk_conn, form, rule))
+                        for h in self.lookup._route_hits(self.lk_conn, form, rule)
+                        if not _ABBREV_NOTE.search(h.get("note") or ""))
             if len(self._rh) < 200000:
                 self._rh[k] = got
         return got
@@ -729,7 +741,18 @@ class _Builder:
         w = _Word(f, f)
         w.forms, w.count = {f}, self.df[f]
         sents = [{"src": a, "dst": b} for a, b in rows]
-        return self.is_name(w, sents) or self.gloss_name(w, sents)
+        if self.is_name(w, sents) or self.gloss_name(w, sents):
+            return True
+        # A NAME BEHIND AN ELIDED WORD: dell'India and l'Italia are one token, written with a small letter
+        # first, so is_name never sees the capital; the letter after the apostrophe is the name's
+        if any(q in f for q in "'’"):
+            tail = re.compile(r"^.*['’]")
+            ws = [dict(s, src=" ".join(tail.sub("", t) if self.fold(self.lookup._bare(t, self.L)) == f else t
+                                       for t in s["src"].split())) for s in sents]
+            w2 = _Word(tail.sub("", f), tail.sub("", f))
+            w2.forms, w2.count = {self.fold(tail.sub("", f))}, w.count
+            return self.is_name(w2, ws)
+        return False
 
     def peel_rest(self, df, words, form_key, names):
         """A1: every corpus form the dictionary names under no headword and in
@@ -755,7 +778,14 @@ class _Builder:
         affix |= self._join_words()
         exact = set(words)
         for f in sorted(df):
-            if f in form_key or f in names or f in affix:
+            if f in form_key or f in affix:
+                continue
+            # A FORM THE DICTIONARY KNOWS ONLY AS A NAME, in a cased script, is peeled when its sentences do
+            # not write it as one: dell'acqua is the surname Dell'Acqua's page, and in 488 Italian sentences
+            # "of the water"
+            if f in names and not (any(ch.lower() != ch.upper() for ch in f)
+                                   and self.df.get(f, 0) >= PEEL_NAME_MIN
+                                   and self.peel(f) is not None and not self.form_is_name(f)):
                 continue
             e = self.peel(f)
             if e is None:
@@ -768,6 +798,7 @@ class _Builder:
             w = self._word_for(e, words)
             w.forms.add(f)
             form_key[f] = w.key
+            names.discard(f)
             self.peeled[f] = "affix"
         # the joined forms' spellings with the space, for finding them in their sentences (locate) and
         # for the answer typed either way (wordgen: a form of the word)

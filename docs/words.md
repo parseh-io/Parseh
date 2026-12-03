@@ -215,7 +215,10 @@ As built (lane C, 3 December 2026), in more detail:
   pivoted sentence is a sentence of the language too). With a dictionary, a form goes to one headword:
   the form that is a headword itself first, then a reading whose form-table note is not stale (archaic,
   poetic, Latinism, alternative …), then the headword the corpus holds most often; entries that are a
-  kanji's own, a syllable or an affix lose to any other; a form with only `name` entries is a name. A
+  kanji's own, a syllable or an affix lose to any other; a form with only `name` entries is a name; a
+  form row noted as an abbreviation, initialism or acronym groups nothing (`_ABBREV_NOTE`: Italian `ad`, `c`,
+  `l` were amministratore delegato, cavallo and lira; German `km` Kaltmiete), nor does a lone letter of a
+  spaced language that is only a letter's page. A
   word's count is the sum of its forms' `df`; the rank orders words by it (or by the frequency list).
   A word gets a row when it has a sentence, a gloss or a pictogram; `nsent` is the sentences kept.
 - **Forms no row names: the reader's affix rules** (wave 5, the owner's A1; `_Builder.peel_rest`, `peel`,
@@ -227,9 +230,12 @@ As built (lane C, 3 December 2026), in more detail:
   `depths` for it), never one deeper: the entry the stem IS before one it is a form of, then the longer stem,
   then the commoner headword (کجاست is کجا + ست, برایم برای + م, اوست او + ست). Not peeled: a name
   (`form_is_name`: `is_name` or `gloss_name` put to the form's own sentences, for a form in
-  `PEEL_NAME_MIN = 3` sentences or more: ماری is Mary, not مار + ی), an affix or join word standing alone
+  `PEEL_NAME_MIN = 3` sentences or more: ماری is Mary, not مار + ی; dell'India by the capital after the
+  apostrophe), an affix or join word standing alone
   (ها, ترین, نمی), and, in a language written with spaces, a word the corpus would hold only through peeled
-  forms whose headword is shorter than `PEEL_NEW_MIN = 4` (لغزش as لغز + ش). A peeled form is a form of
+  forms whose headword is shorter than `PEEL_NEW_MIN = 4` (لغزش as لغز + ش). A form the dictionary knows
+  only as a name is peeled in a cased script when its own sentences do not write it as one (dell'acqua, the
+  surname Dell'Acqua's page, is "of the water" in 488 Italian sentences). A peeled form is a form of
   its word everywhere: the `form` table, highlighting (`locate`), form 2's `near`, the distractors' forms.
   Persian's verb affixes now ask for a verb (`pos` on na-, be-, mi-, nemi- and the rebuilt infinitive in
   `fa.lookup.json`): they read نکرد as کرد (a Kurd) and نزن as زن (a woman), in the reader too.
