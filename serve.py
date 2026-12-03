@@ -190,6 +190,8 @@ import appadd               # noqa: E402  adding on the device: a file copied in
 import tasks                # noqa: E402  long work kept on disk, resumed or closed at a start (a0.7.5, P0)
 import metered              # noqa: E402  the mobile-data rule for work resumed after a start (a0.7.5, P4.5)
 laterpage = lazymod.module("laterpage") # noqa: E402  /later/, the flags across every book and video
+wordspage = lazymod.module("wordspage") # noqa: E402  /words/, the Words door's pages (a0.8.0, docs/words.md)
+wordstore = lazymod.module("wordstore") # noqa: E402  the Words door's schedules and counts (the hub's due count)
 import network              # noqa: E402  who may reach this Parseh, and on which port (§1.1, §3.3)
 import crosssite            # noqa: E402  and that only its own pages may write to it (§3.1)
 import syncpeer             # noqa: E402  sync between computers: the partners, pairing, pinned TLS (a0.7.0, lane A)
@@ -531,7 +533,8 @@ STATIC_PREFIXES = ("/lib/fonts/", "/lib/mathjax/", "/audiobook/", "/books/",
                    # the translation engine and its models: read by the
                    # reader's own worker, never written through the server
                    "/mt/")
-STATIC_FILES = {"/lib/lmlikelihoodsettings.js", "/youtube/lib/asrreview.js", "/youtube/lib/asrwalk.js", "/lib/parseh.css", "/lib/parseh.js", "/lib/llm.js", "/lib/mt.js",
+STATIC_FILES = {"/lib/words.js", "/lib/words.css",  # the Words door's pages (lib/wordspage.py, a0.8.0)
+                "/lib/lmlikelihoodsettings.js", "/youtube/lib/asrreview.js", "/youtube/lib/asrwalk.js", "/lib/parseh.css", "/lib/parseh.js", "/lib/llm.js", "/lib/mt.js",
                 # the form and navigation styles of the Settings pages that hold
                 # forms: speech to text, LM likelihood, About
                 "/lib/settings-tools.css",
@@ -1391,6 +1394,18 @@ def hub_counts():
         dk = {"decks": 0, "due": 0, "by_lang": {}}
     counts = lang_counts(bks, yt, docs, dk)
     ndocs = len(docs)
+    # THE WORDS DOOR'S DUE COUNT (a0.8.0): learning steps and reviews due today over every pair, each
+    # counted under the language being learned (a dialect under its language), as a deck's due count is
+    try:
+        ws = wordstore.hub_stats()
+    except Exception:
+        traceback.print_exc()
+        ws = {"due": 0, "by_pair": {}}
+    wcounts = {L.code: {"due": 0} for L in languages.LANGS.values()}
+    for name, row in ws["by_pair"].items():
+        code = languages.get_or_default(name.rpartition("-")[0]).code
+        if code in wcounts:
+            wcounts[code]["due"] += int(row.get("due") or 0)
 
     # the chip row counts everything a language has, over the four doors;
     # selector None: on the hub the chips only record the preference, the
@@ -1413,6 +1428,7 @@ def hub_counts():
                             int(dk.get("decks") or 0)),
        "nxdue": count_tag(counts, "due", lambda k: "%d due" % k,
                           int(dk.get("due") or 0), on=False),
+       "nwdue": count_tag(wcounts, "due", lambda k: "%d due" % k, int(ws.get("due") or 0), on=False),
        # the chunks flagged to review later: one count, whatever the chips say
        # until one is picked (a0.5.0)
        "nlater": later_tag(),
@@ -1425,13 +1441,13 @@ def hub_page():
     # Slots occupy the usual tag and chip rows while the shelves answer. Both
     # layouts ask once and keep their normal chip handlers and tab order.
     slots = {key: '<template data-hub-count="%s"></template>' % key for key in
-             ("row", "mrow", "nbooks", "nvid", "nchan", "ndocs", "nxdecks", "nxdue",
+             ("row", "mrow", "nbooks", "nvid", "nchan", "ndocs", "nxdecks", "nxdue", "nwdue",
               "nlater", "ncards", "ndecks", "dicttags", "nclips")}
     # The first four doors wrap their pills on narrow grids. Size an invisible
     # pill with the same font and padding so an arriving number keeps its row.
     for key, label in (("nbooks", "books"), ("nvid", "videos"), ("nchan", "channels"),
                        ("ndocs", "documents"), ("nxdecks", "decks"), ("nxdue", "due"),
-                       ("nlater", "chunks")):
+                       ("nwdue", "due"), ("nlater", "chunks")):
         slots[key] += '<span class="tag" data-count-placeholder="00 %s" aria-hidden="true"></span>' % label
     addrs = "".join("<code>%s</code>" % esc(a) for a in ADDRESSES)
     # The brand and the door glyphs are the toolbox's own name and are
@@ -1518,18 +1534,30 @@ def hub_page():
       comes back when it is due, sooner when it was hard.</div>
       <div class="tags">%(nxdecks)s%(nxdue)s</div>
     </a>
-  </div>
-  <div class="row2">
+    <!-- WORDS (a0.8.0, lib/wordspage.py): the sixth door, with Exercises because it is studied the same
+         way.  SIX DOORS, THREE TO A ROW: Review later joined the grid from its own wide row, so that the
+         computer's hub has the same six doors as the mobile one, in the same order, and the grid is full at
+         every width it takes -- three, two or one to a row (four to a row left two alone under four) -->
+    <a class="door" href="/words/">
+      <div class="dfa" lang="fa" data-lang="fa">&#x648;&#x627;&#x698;&#x647;&#x200C;&#x647;&#x627;</div>
+      <div class="dname">Words</div>
+      <div class="dwhat">Vocabulary by level and topic, from sentences people translated:
+      each word comes back when it is due.</div>
+      <div class="tags">%(nwdue)s</div>
+    </a>
     <!-- REVIEW LATER (a0.5.0): the chunks flagged while reading or watching,
          on both layouts -- it is for studying, and a phone may flag, list,
          go to, remove, test itself and copy (docs/mobile.md) -->
-    <a class="door wide" href="/later/">
-      <div class="dname">&#9873; Review later</div>
+    <a class="door" href="/later/">
+      <div class="dfa" lang="fa" data-lang="fa">&#x628;&#x639;&#x62F;&#x627;&#x64B;</div>
+      <div class="dname">Review later</div>
       <div class="dwhat">The chunks you flagged while reading or watching, to come
       back to: go to each one in its book or video, test yourself on them, or make
       the cards.</div>
       <div class="tags">%(nlater)s</div>
     </a>
+  </div>
+  <div class="row2">
     <a class="door wide" href="/anki/sync/">
       <div class="dname">&#8646; Anki</div>
       <div class="dwhat">The card store both readers write into. Made cards all
@@ -1610,6 +1638,14 @@ def hub_page():
           <div class="m-tags">%(nxdecks)s%(nxdue)s</div>
         </div>
         <div class="m-dfa" lang="fa" data-lang="fa">&#x62A;&#x645;&#x631;&#x6CC;&#x646;&#x200C;&#x647;&#x627;</div>
+      </a>
+      <a class="m-door" href="/words/">
+        <div class="m-dtext">
+          <div class="m-dname">Words</div>
+          <div class="m-dwhat">Vocabulary by level and topic, from sentences people translated</div>
+          <div class="m-tags">%(nwdue)s</div>
+        </div>
+        <div class="m-dfa" lang="fa" data-lang="fa">&#x648;&#x627;&#x698;&#x647;&#x200C;&#x647;&#x627;</div>
       </a>
       <a class="m-door" href="/later/">
         <div class="m-dtext">
@@ -2577,6 +2613,8 @@ def _reading_resume(t):
 
 
 tasks.resumer("reading", _reading_resume)
+# a Words practice pack whose build a restart stopped is built again (lib/wordspage.py, a0.8.0)
+tasks.resumer("wordpack", lambda t: wordspage.build_resume(t))
 # **Install again** on the word analyzers a kill stopped (lib/getanalysis.py, imported only when it is pressed)
 tasks.resumer("analysis-install", lambda t: __import__("getanalysis")._again(t))
 # a film a device sent for its words is let go when its job ends (lib/jobsdoors.py, a0.7.5 P4.2)
@@ -4540,6 +4578,12 @@ class Handler(SimpleHTTPRequestHandler):
         if path.startswith(decks_base + "/"):
             studio_started()                    # the studio's start-up first (its fonts, its library)
             return studio.deckroutes.dispatch(self, method, path[len(decks_base):])
+        # THE WORDS DOOR (a0.8.0, lib/wordspage.py): open to every device let in, as the decks are; a
+        # pack is built on the reading help's terms, since it is made from the sentences that page gets
+        if path == "/words" or path.startswith("/words/"):
+            return wordspage.route(self, method, path, studio_base=STUDIO_BASE, glossed=_glossed_in,
+                                   may_get=lambda: settingspage.may_post("/lookup/api/getcorpus", self._where()),
+                                   started=studio_started)
         if path == ytpages.BASE:
             return self._redirect(ytpages.BASE + "/")
         if path.startswith(ytpages.BASE + "/"):

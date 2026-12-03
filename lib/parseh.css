@@ -344,7 +344,8 @@ footer.idx a{color:var(--dim)}
 .hub .brand .lat{font-family:'TeX Gyre Chorus','Apple Chancery',cursive;
   font-size:38px;font-weight:400;line-height:1.33;letter-spacing:.01em}
 .hub .brand+.parseh-langs{margin:-16px 0 30px}
-.hub .doors{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+/* six doors, three to a row (a0.8.0, with Words): full rows at three, two and one */
+.hub .doors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
 @media (max-width:900px){.hub .doors{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:540px){.hub .doors{grid-template-columns:1fr}}
 a.door{display:block;text-decoration:none;color:inherit;background:var(--card);
@@ -867,15 +868,10 @@ body:not(.chunkflow) .pass.p2>.fvoc{display:none}
 [data-count-placeholder]{visibility:hidden}
 [data-count-placeholder]::before{content:attr(data-count-placeholder)}
 .hub .brand+.parseh-langs{min-height:30px}
-/* The four-column grid gives each door about 128px inside its padding.
-   A second pill wraps here as soon as the counts reach a few digits.  The
-   line is kept only while a count is awaited (lib/shelfcounts.js marks its
-   slot data-filled when the figures arrive): kept for good, it stretched a
-   one-line row of pills to 51px tall (a0.7.3, P1). */
-@media (min-width:901px){
-  .hub-browser .doors .tags:has(template[data-hub-count="nchan"]:not([data-filled]),template[data-hub-count="nxdue"]:not([data-filled])){
-    min-height:51px}
-}
+/* THE 51-PX RESERVE IS GONE (a0.8.0).  Four doors to a row gave each about 128px inside its padding, and a
+   second pill wrapped as soon as the counts reached a few digits, so a row awaiting its counts kept a second
+   line (a0.7.3, P1).  Three to a row give each about 260px, two to a row more than 400: two pills always fit
+   on one line, and a row awaiting its counts is as tall as it will be. */
 .hub template[data-hub-count="row"]:not([data-filled]),.hub template[data-hub-count="mrow"]:not([data-filled]){display:block;height:30px;margin:0 0 22px}
 .hub .brand+template[data-hub-count="row"]:not([data-filled]){margin:-16px 0 30px}
 
