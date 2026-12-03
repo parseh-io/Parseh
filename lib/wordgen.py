@@ -22,7 +22,7 @@ THE EIGHT FORMS (docs/words.md, "The exercise forms"):
     4 full sentence    translate-sentence: the gloss sentence, the learner types it all; self-rated
     5 meaning choice   single-choice: the target sentence with the word in bold, four meanings
     6 gloss card       typed: fill-blanks typed with a lone blank; flip: a vocab flashcard
-    7 picture card     typed: the same with the pictogram as `image:`; flip: a Jolly card
+    7 picture card     typed: the same with the pictogram as `image:`; flip: a flashcard with front-image
     8 picture choice   single-choice: the word and four pictograms, or one pictogram and four words
 
 `answer-mode: typed` and `translate-sentence` are drawn by the renderer from
@@ -47,6 +47,7 @@ from it `tatoeba` ([{"no", "by", "lang"}]), `via`, `mid`, `book`, `place` and
 `entry`, and adds `source`, `says` and `licence` from the sentence's rank.  The
 returned "origin" is what the ⓘ sheet says; "footnotes" says it in one line.
 """
+import difflib
 import json
 import os
 import random
@@ -168,25 +169,52 @@ def _gl(text, G):
     return "[%s]{rtl}" % text if G.rtl and text else text
 
 
-def _bold_hit(dst, hit, gloss_code):
-    """The gloss sentence with the word that matched the target word in bold."""
-    if not hit:
-        return _clean(dst)
+def _hit_at(dst, hit, gloss_code):
+    """Where the word that matched the target word stands in the gloss sentence
+    (already cleaned), as (start, end), or None."""
     G = languages.get_or_default(gloss_code)
-    dst = _clean(dst)
     want = fold(hit, gloss_code)
-    if not want:
-        return dst
+    if not hit or not want:
+        return None
     if not G.spaced:
         i = dst.find(hit)
-        return dst if i < 0 else dst[:i] + "**" + hit + "**" + dst[i + len(hit):]
+        return None if i < 0 else (i, i + len(hit))
     for m in re.finditer(r"\S+", dst):
         tok = m.group(0)
         if fold(tok, gloss_code) == want:
             core = tok.strip(".,;:!?\"'«»“”()¿¡،؛؟。、")
-            j = tok.find(core)
-            return dst[:m.start() + j] + "**" + core + "**" + dst[m.start() + j + len(core):]
-    return dst
+            j = m.start() + tok.find(core)
+            return (j, j + len(core))
+    return None
+
+
+def _bold_hit(dst, hit, gloss_code):
+    """The gloss sentence with the word that matched the target word in bold."""
+    dst = _clean(dst)
+    at = _hit_at(dst, hit, gloss_code)
+    if not at:
+        return dst
+    return dst[:at[0]] + "**" + dst[at[0]:at[1]] + "**" + dst[at[1]:]
+
+
+def _glossline(dst, hit, G):
+    """The gloss sentence as a prompt shows it, the matched word highlighted
+    when `hit` is given.  A right-to-left gloss is one {rtl} run, where bold is
+    not read: its word is coloured inside one segmented colour run instead
+    (markdown/exlex/segcolour.py), as a meaning choice colours the target word,
+    so the line keeps its own order and the hint is shown, not hidden behind
+    the Hint button (which would rate the answer Hard)."""
+    if not dst:
+        return ""
+    if not hit:
+        return _gl(dst, G)
+    if not G.rtl:
+        return _bold_hit(dst, hit, G.code)
+    line = _clean(dst)
+    at = _hit_at(line, hit, G.code)
+    if not at:
+        return _gl(line, G)
+    return "[[%s[%s]{%s}%s]]" % (line[:at[0]], line[at[0]:at[1]], MARK_COLOUR, line[at[1]:])
 
 
 def _block(subtype, fields, rows=()):
@@ -375,22 +403,30 @@ def _known_share(s, known):
 
 
 def _pick_sentence(cands, history, known, rng):
-    """The sentence to show: one the unit has not been shown lately where it can
-    (so the learner learns the word and not the sentence), then the one whose
-    other words the learner knows best, then the most trusted source."""
+    """The sentence to show: from the most trusted source the unit has (the
+    specification, "Sources and trust": "An exercise is built from the most
+    trusted source that has something for the word"); among that source's
+    sentences, one not shown lately where it can (so the learner learns the word
+    and not the sentence), then one never shown, then the one whose other words
+    the learner knows best.
+
+    Trust comes before the rotation: a word with one Tatoeba pair and three
+    Wiktionary examples is asked from its Tatoeba pair each time, because a
+    person translated that sentence and nobody vouched the same way for the
+    others.  The rotation works among sentences of the same rank."""
     recent = [h.get("ref") for h in (history or [])[-RECENT:] if isinstance(h, dict)]
     shown = {h.get("ref") for h in (history or []) if isinstance(h, dict)}
 
     def score(s):
         ref = s["ref"]
         age = (RECENT - recent[::-1].index(ref)) if ref in recent else 0
-        return (age, 1 if ref in shown else 0, -round(_known_share(s, known), 2), s["source"],
+        return (s["source"], age, 1 if ref in shown else 0, -round(_known_share(s, known), 2),
                 0 if s["words"] >= 6 else 1, rng.random())
     return min(cands, key=score) if cands else None
 
 
 def _distractors(pack, word, n, rng, *, mature=False, want="head", avoid_keys=(), right=(), avoid_trans=(),
-                 here=None):
+                 here=None, code=""):
     """`n` other words for a bank or a choice: of similar rarity, of the same topic
     where possible and the same part of speech where known; never a word sharing
     a translation with the answer (a synonym would also fit), never one of the
@@ -405,7 +441,17 @@ def _distractors(pack, word, n, rng, *, mature=False, want="head", avoid_keys=()
     forms = _forms(pack, key) | {key}
     topics = _topics(pack, key)
     right = {r.casefold() if isinstance(r, str) else r for r in right if r}
-    win = 60 if mature else 200
+    # A MATURE WORD'S DISTRACTORS ARE HARDER (the specification's "Which form a word gets": "5
+    # Meaning choice, harder distractors").  Its rules for every distractor still hold -- similar
+    # rarity, the same topic, the same part of speech where known -- and on top of them, a word
+    # the learner knows well is set against the words it is most easily confused with: of the
+    # same part of speech first (another part of speech comes in only when its own run short),
+    # and among those the ones that LOOK like it (pane beside cane, cena beside cane), the same
+    # topic counting about as much as a third of the letters shared.  A learning word's are
+    # ordered by topic first, as before: telling a dog from a cat is the step before telling cane
+    # from pane.
+    head0 = fold(word.get("head") or key, code) if code else (word.get("head") or key).casefold()
+    win = 200
     seen, got = set(), []
     for _round in range(4):
         rows = pack.execute(
@@ -436,9 +482,16 @@ def _distractors(pack, word, n, rng, *, mature=False, want="head", avoid_keys=()
                     continue
             same_topic = bool(topics & _topics(pack, k)) if topics else False
             same_pos = bool(word.get("pos")) and pos == word["pos"]
-            got.append((0 if same_topic else 1, 0 if same_pos or not word.get("pos") else 1,
-                        abs((rk or 0) - rank) // 25, rng.random(), val, k))
-        if len({g[4] for g in got}) >= n * (3 if mature else 1):
+            far = abs((rk or 0) - rank) // 25
+            if mature:
+                other = fold(head or k, code) if code else (head or k).casefold()
+                look = difflib.SequenceMatcher(None, head0, other).ratio()
+                close = int(look * 10) + (3 if same_topic else 0)
+                got.append((0 if same_pos or not word.get("pos") else 1, -close, far, rng.random(), val, k))
+            else:
+                got.append((0 if same_topic else 1, 0 if same_pos or not word.get("pos") else 1,
+                            far, rng.random(), val, k))
+        if len({g[4] for g in got}) >= n * (6 if mature else 1):
             break
         win *= 3
     got.sort()
@@ -858,13 +911,24 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
     s = _pick_sentence(cands, sched.get("history"), set(known or ()), rng)
     here = cfg.get("pictured")
     here = None if here is None else set(here)
-    pics = _pictures(pack, word["key"], here) if pack is not None and cfg.get("pictures", True) else []
+    # THE WORD ALONE IS RANK 5 (the specification, "Sources and trust": "The dictionary's gloss,
+    # or an ARASAAC pictogram"): forms 6, 7 and 8.  "Lowest source the door may use" set above
+    # it holds all three back -- a word with no sentence of an allowed rank is not asked at all
+    # (wordstore leaves it out of the new words too).  A meaning the learner typed for a word
+    # they added is theirs, not the door's dictionary: such a word keeps its gloss card.
+    alone = lowest >= 5
+    pics = _pictures(pack, word["key"], here) if pack is not None and alone else []
     pic = pics[0][0] if pics else None
     one_pic = bool(pics) and pics[0][1] == 1
+    typed_meaning = [added["meaning"]] if added and added.get("meaning") else []
+    # "Pictograms as hints" is the setting's whole meaning: off, it takes the picture off forms
+    # 1, 2 and 5 only.  Forms 7 and 8, where the picture is the question, stay.
+    hint_pic = pic if cfg.get("pictures", True) else None
 
     fb = meanings[0] if meanings else None
     # which form
     if s is None:
+        meanings = meanings if alone else typed_meaning
         if direction == "production":
             form = 7 if pic and (not meanings or (one_pic and rng.random() < 0.5)) else 6
         else:
@@ -924,11 +988,9 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
         answer = s["form"]
         src = s["src"]
         before, after = src[:s["at"]], src[s["at"] + s["len"]:]
-        show_pic = pic if hinted and form in (1, 2, 5) else None
+        show_pic = hint_pic if hinted and form in (1, 2, 5) else None
         hit = s["hit"] if (form == 1 or (form == 2 and hinted)) else ""
-        # a gloss in a right-to-left language is one {rtl} run, where bold is not read: its hit
-        # is given by the Hint instead (the page offers it when the line has no bold)
-        glossline = _gl(_bold_hit(s["dst"], hit, gloss) if hit and not G.rtl else s["dst"], G) if s["dst"] else ""
+        glossline = _glossline(s["dst"], hit, G)
         # THE TARGET SENTENCE'S READING OR TRANSLITERATION (the specification's modifiers: "where the
         # language has one"; the setting: "as the cards already do"): a line under the sentence, drawn as
         # a card's `reading` and `transliteration` fields are -- the transliteration hidden by the page's
@@ -946,7 +1008,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
             fields = [("prompt", prompt), ("image", PICTURE % show_pic if show_pic else "")]
             if form == 1:
                 bank = _distractors(pack, word, OPTIONS - 1, rng, mature=st == "mature",
-                                    right=[answer, word["head"]])
+                                    right=[answer, word["head"]], code=code)
                 rows = ["- [w] %s" % _tl(answer)] + ["- [ ] %s" % _tl(_like_form(pack, k, v, answer))
                                                      for v, k in bank]
             else:
@@ -998,7 +1060,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
             right = _meaning_here(s, trans, added, fb)
             every = [t["shown"] for t in trans] + meanings + ([word["gloss"]] if word.get("gloss") else [])
             others = _distractors(pack, word, OPTIONS - 1, rng, mature=st == "mature", want="gloss",
-                                  right=every, avoid_trans={t["trans"] for t in trans})
+                                  right=every, avoid_trans={t["trans"] for t in trans}, code=code)
             opts = [(right, True)] + [(v, False) for v, _k in others]
             rng.shuffle(opts)
             rows = ["- [%s] %s" % ("x" if ok else " ", _gl(v, G)) for v, ok in opts]
@@ -1029,12 +1091,15 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
         if flip:
             ex["graded"] = "self"
             if form == 7:
+                # the specification's table: "`flashcard` with `front-image`" -- a vocab card whose
+                # front is the pictogram and a question, whose back is the word (with its reading or
+                # transliteration as the card's notes, which go on the answer side)
                 ex["markdown"] = _block("flashcard", [
-                    ("card-type", "jolly"),
-                    ("front-primary", "![%s](%s)" % ("pictogram", PICTURE % pic)),
-                    ("front-secondary", "What is this in %s?%s" % (kind, footref)),
-                    ("back-primary", _tl(head)),
-                    ("back-secondary", _clean(reading.get("reading") or reading.get("translit") or ""))])
+                    ("card-type", "vocab"),
+                    ("front", "What is this in %s?%s" % (kind, footref)),
+                    ("back", _tl(head)),
+                    ("notes", _clean(reading.get("reading") or reading.get("translit") or "")),
+                    ("front-image", PICTURE % pic)])
             else:
                 ex["markdown"] = _block("flashcard", [
                     ("card-type", "vocab"), ("target", _tl(head)),

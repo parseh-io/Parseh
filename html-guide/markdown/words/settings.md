@@ -17,9 +17,9 @@ door's own settings: its limits and counts are not the decks'.
 | **Typed answers** | off: the word is always picked from a bank, never typed | on |
 | **The whole sentence typed, for words you know well** | the exercise where you translate a whole sentence and rate yourself | on |
 | **Build the sentence from its words** | the shuffled words of a short sentence, put in order | off |
-| **Pictograms as hints, where they are installed** | a pictogram in the hint, which also tells the sense apart | on |
+| **Pictograms as hints, where they are installed** | a pictogram beside a blank or a meaning to choose, which also tells the sense apart. Off, those exercises have no picture; the picture card and the picture choice, where the picture is the question, stay | on |
 | **A word with no sentence** | **Typed, and checked**, or **A flip card you rate yourself** | typed |
-| **The sentences the door may use** | how far down the [five sources](origin.md#the-five-sources-and-how-far-to-trust-each) the door may go: **Tatoeba’s direct translations only**, then adding Wiktionary’s examples, your own glossed chunks, translations through a third language, and **the word alone: everything** | everything |
+| **The sentences the door may use** | how far down the [five sources](origin.md#the-five-sources-and-how-far-to-trust-each) the door may go: **Tatoeba’s direct translations only**, then adding Wiktionary’s examples, your own glossed chunks, translations through a third language, and **the word alone: everything**. Short of everything, a word with no sentence that high up is not taught at all, and no word is asked on a word card or a picture; a word you added yourself keeps its card, with the meaning you typed | everything |
 | **The reading or transliteration** | **As the cards show it** — a line under the sentence, in Japanese its kana, in Persian, Arabic, Hindi or Chinese its transliteration (with a gap where the blank is), and on a word card its reading — **Also after a meaning is chosen**, or **Never**. **Hide transliterations**, in the exercise's head, hides the transliteration line | as the cards show it |
 
 A pair's settings travel to your other devices. If you change the same

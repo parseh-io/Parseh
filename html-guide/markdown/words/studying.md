@@ -35,7 +35,7 @@ choices and cards you meet on a document's page and in a deck.
 | 2 | **A blank, typed** | the same, but you type the word |
 | 3 | **Build the sentence** | the gloss sentence, and the words of the other sentence shuffled; put them in order. Short sentences only — eight words at most, or eight pieces of a Japanese or Chinese sentence — and off unless you turn it on |
 | 4 | **The whole sentence** | the gloss sentence; type the whole translation |
-| 5 | **The meaning** | a sentence with the word in bold; pick its meaning from four |
+| 5 | **The meaning** | a sentence with the word in colour; pick its meaning from four |
 | 6 | **The word card** | the meaning; type the word. Turned round, the word; type the meaning |
 | 7 | **The picture card** | an ARASAAC pictogram; type the word. No gloss language is involved |
 | 8 | **The picture choice** | the word and four pictograms; or one pictogram and four words |
@@ -53,14 +53,16 @@ meaning (**comprehension**).
 |---|---|---|
 | new | 1, a blank from a bank | 5, the meaning; 8, the picture choice |
 | being learned | 2, a blank typed, with the hint | 5, the meaning |
-| known well | 2, a blank typed, without the hint; 4, the whole sentence; 3, if turned on | 5, the meaning, with closer wrong answers |
+| known well | 2, a blank typed, without the hint; 4, the whole sentence; 3, if turned on | 5, the meaning, with harder wrong answers: the meanings of words that look like it |
 | without any sentence | 6, the word card; 7, the picture card | 6 turned round; 8, the picture choice |
 
 A pair you have never studied starts **from the word to the meaning**: a
 gentler start. Change the direction in the settings.
 
 Each time a word comes back the door picks **another sentence** where it
-has one, so you learn the word, not the sentence. **The whole sentence**
+has one from the same source, so you learn the word, not the sentence; a
+sentence from a [more trusted source](origin.md#the-five-sources-and-how-far-to-trust-each)
+always comes first. **The whole sentence**
 only ever uses a whole sentence translated directly, never one that went
 through a third language or a passage cut from a longer text. The picture
 cards leave out the pictograms ARASAAC marks as violence or sex.
@@ -86,6 +88,11 @@ answers** off in the settings: every blank is then picked from a bank.
 letter**, the **word it matches** in the translation, and its
 **pictogram** where there is one. A right answer after the hint is counted
 as **Hard**.
+
+On a blank from a bank, and on a typed blank while you are still learning
+the word, the word it matches in the translation is already marked, free:
+in bold, or in colour in a translation written right to left (Persian,
+Arabic).
 
 ### The verdicts
 

@@ -200,8 +200,8 @@ class Forms(Base):
         self.assertEqual(ex["origin"]["source"], "pictogram")
         self.check(ex)
         flip = self.find(7, "mela", cfg={"cards": "flip"})
-        self.assertIn("card-type: jolly", flip["markdown"])
-        self.assertIn("front-primary: ![pictogram](images/arasaac-2500.png)", flip["markdown"])
+        self.assertIn("card-type: vocab", flip["markdown"])
+        self.assertIn("front-image: images/arasaac-2500.png", flip["markdown"])
         self.check(flip)
 
     def test_8_picture_choice_both_ways(self):
@@ -279,10 +279,11 @@ class Rules(Base):
         self.pack.execute("DELETE FROM trans WHERE key = 'mela'")
         self.pack.execute("UPDATE word SET gloss = 'Used to mark the direct object' WHERE key = 'mela'")
         for i in range(30):
-            ex = self.make("mela", None, "u%d" % i, direction="comprehension", cfg={"pictures": False})
+            # no picture of it on this disk (with one, the word alone is a picture card)
+            ex = self.make("mela", None, "u%d" % i, direction="comprehension", cfg={"pictured": []})
             self.assertIsNone(ex)
         self.pack.execute("UPDATE word SET gloss = 'apple; fruit of the apple tree' WHERE key = 'mela'")
-        ex = self.make("mela", None, "u", direction="comprehension", cfg={"pictures": False})
+        ex = self.make("mela", None, "u", direction="comprehension", cfg={"pictured": []})
         self.assertEqual(ex["form"], 6)
         self.assertIn("apple", ex["accept"])
 
@@ -378,6 +379,109 @@ class Rules(Base):
         card = self.make("cavallo", dict(LEARNING, form1=kept))
         self.assertEqual((card["form"], card["graded"]), (6, "self"))
         self.assertIn("card-type: vocab", card["markdown"])
+
+
+class Review(Base):
+    """The independent review of a0.8.0 (lane M): the source cap, the trust order, the pictograms
+    setting, the picture card's card and a mature word's harder distractors."""
+
+    def test_the_lowest_source_holds_back_the_word_alone(self):
+        # "A setting caps how far down the list the door may go"; rank 5 is "The word alone: the
+        # dictionary's gloss, or an ARASAAC pictogram" -- forms 6, 7 and 8
+        for lowest in (1, 2, 3, 4):
+            for direction in ("production", "comprehension"):
+                for i in range(30):
+                    for key in ("mela", "cavallo"):           # no sentence: a gloss and a pictogram
+                        self.assertIsNone(self.make(key, None, "w%d" % i, {"lowest_source": lowest},
+                                                    direction=direction), (key, lowest, direction))
+                    ex = self.make("cane", None, "w%d" % i, {"lowest_source": lowest}, direction=direction)
+                    self.assertNotIn(ex["form"], (6, 7, 8), (lowest, direction))
+        # rank 5, the default: the word alone is still taught
+        self.assertEqual(self.find(7, "mela")["form"], 7)
+        self.assertEqual(self.find(8, "mela", direction="comprehension")["form"], 8)
+
+    def test_the_most_trusted_source_comes_first(self):
+        # "An exercise is built from the most trusted source that has something for the word": a
+        # Wiktionary example or a chunk never beats a Tatoeba pair, even one shown lately or one whose
+        # other words the learner knows less well; sentences of the same rank still rotate
+        refs = [r[0] for r in self.pack.execute("SELECT ref FROM sent WHERE key='cane' AND source=1 ORDER BY id")]
+        self.pack.execute("UPDATE sent SET source = 2 WHERE ref = ?", (refs[1],))
+        self.pack.execute("UPDATE sent SET source = 3 WHERE ref = ?", (refs[2],))
+        known = {"ho", "visto", "un", "nero", "ieri", "sera", "i", "abbaiare", "tutta", "la", "notte"}
+        hist = dict(LEARNING, history=[{"ref": refs[0], "at": "2026-12-02T10:00:00+01:00"}])
+        for i in range(20):
+            for sched in (None, LEARNING, hist, MATURE):
+                for direction in ("production", "comprehension"):
+                    ex = self.make("cane", sched, "t%d" % i, known=known, direction=direction)
+                    self.assertEqual(ex["sentence"], refs[0], (sched, direction))
+        # without the Tatoeba pair, the Wiktionary example before the chunk
+        ex = self.make("cane", LEARNING, "t", known=known, avoid={refs[0]})
+        self.assertEqual(ex["sentence"], refs[1])
+        # several of the first rank: a review still draws another of them
+        self.pack.execute("UPDATE sent SET source = 1 WHERE ref = ?", (refs[1],))
+        again = self.make("cane", hist, "t", known=known)
+        self.assertEqual(again["sentence"], refs[1])
+
+    def test_pictograms_as_hints_off_keeps_the_picture_forms(self):
+        # the setting is "Pictograms as hints": it takes the picture off forms 1, 2 and 5, and leaves
+        # forms 7 and 8 (where the picture IS the question) to a word that has one
+        off = {"pictures": False}
+        for i in range(30):
+            for sched, d in ((None, "production"), (LEARNING, "production"), (LEARNING, "comprehension")):
+                ex = self.make("cane", sched, "h%d" % i, off, direction=d)
+                self.assertNotIn("image:", ex["markdown"])
+                self.assertIsNone(ex["hint"]["picture"])
+        self.assertIn("image: images/arasaac-2500.png", self.find(7, "mela", cfg=off)["markdown"])
+        self.assertEqual(self.find(8, "mela", cfg=off, direction="comprehension")["form"], 8)
+
+    def test_7_flip_card_is_a_flashcard_with_a_front_image(self):
+        # the specification's table: form 7 is drawn as "`flashcard` with `front-image`"
+        flip = self.find(7, "mela", cfg={"cards": "flip"})
+        self.assertNotIn("card-type: jolly", flip["markdown"])
+        self.assertIn("\nfront-image: images/arasaac-2500.png\n", flip["markdown"])
+        self.assertIn("\nback: [mela]{tl}\n", flip["markdown"])
+        self.assertEqual(errors_of(flip, "it"), [])
+        self.assertEqual((flip["graded"], flip["answer"]), ("self", "mela"))
+
+    def test_mature_words_get_harder_distractors(self):
+        # "5 Meaning choice, harder distractors" for a mature word: a look-alike word (pane beside
+        # cane) of the same part of speech, where a learning word's are simply of its topic
+        mature, learning = [], []
+        for i in range(40):
+            ex = self.make("cane", MATURE, "m%d" % i, direction="comprehension")
+            self.assertEqual(ex["form"], 5)
+            mature.append(set(re.findall(r"^- \[ \] (.*)$", ex["markdown"], re.M)))
+            ex = self.make("cane", LEARNING, "m%d" % i, direction="comprehension")
+            learning.append(set(re.findall(r"^- \[ \] (.*)$", ex["markdown"], re.M)))
+        self.assertTrue(all("bread" in m for m in mature), mature)
+        self.assertFalse(any("bread" in m for m in learning), learning)
+        # never another part of speech while the same one has enough (the verbs stay out)
+        self.assertFalse(any(m & {"to run", "run", "walk", "jump", "swim"} for m in mature), mature)
+
+    def test_a_right_to_left_gloss_has_its_word_highlighted(self):
+        # "The matched gloss word highlighted in the gloss sentence, as a hint on forms 1 and 2": a
+        # Persian or Arabic gloss line is one right-to-left run, where bold is not read; the word is
+        # coloured inside it, as a meaning choice colours the target word
+        import wordspage
+        c = F.make(os.path.join(self.tmp, "en-fa.db"), "en", "fa", [
+            F.W("dog", 50, [("سگ", "سگ", 3)], pos="noun", gloss="سگ", sents=[
+                F.S("The dog sleeps in the garden.", "سگ در باغ می‌خوابد.", "dog", "سگ", "سگ")]),
+            F.W("cat", 55, [("گربه", "گربه", 3)], pos="noun", gloss="گربه"),
+            F.W("bird", 56, [("پرنده", "پرنده", 3)], pos="noun", gloss="پرنده"),
+            F.W("fish", 57, [("ماهی", "ماهی", 3)], pos="noun", gloss="ماهی")])
+        self.addCleanup(c.close)
+        cfg = {"lang": "en", "gloss": "fa"}
+        new = wordgen.make(c, "dog", None, cfg, set(), "s")
+        learning = wordgen.make(c, "dog", LEARNING, cfg, set(), "s")
+        mature = wordgen.make(c, "dog", MATURE, dict(cfg, full_sentence=False), set(), "s")
+        self.assertEqual((new["form"], learning["form"], mature["form"]), (1, 2, 2))
+        for ex in (new, learning):
+            self.assertIn("[[[[سگ]{crimson} در باغ می‌خوابد.]]]{no-bold}", ex["markdown"])
+            self.assertEqual(ex["hint"]["gloss_hit"], "سگ")
+            self.assertEqual(errors_of(ex, "en"), [])
+            self.assertIn('data-color="crimson">سگ</span>', wordspage.render("en", ex))
+        self.assertNotIn("{crimson}", mature["markdown"])                # no hint once mature
+        self.assertIn("[سگ در باغ می‌خوابد.]{rtl}", mature["markdown"])
 
 
 class OtherLanguages(unittest.TestCase):

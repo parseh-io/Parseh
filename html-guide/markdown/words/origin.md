@@ -13,7 +13,10 @@ two buttons, **Bad sentence** and **Keep this one**.
 ## The five sources, and how far to trust each
 
 The door takes each sentence from the most trusted source that has one for
-the word. **The sentences the door may use**, in the
+the word, even when a sentence lower down would be new to you: a word with
+a single sentence on Tatoeba is asked from that sentence each time. Among
+the sentences of that source, it takes another one each review where it
+can. **The sentences the door may use**, in the
 [settings](settings.md), can stop it higher up the list.
 
 1. **A sentence and its translation on Tatoeba** — *both written by people
