@@ -380,6 +380,7 @@ function xpCram(place, look) {
     const kind = !ex || $(".ex-invalid", ex) ? "invalid"
       : chain ? "chain"
       : ex.dataset.primitive === "flashcard" ? "flashcard"
+      : ex.dataset.primitive === "translate" ? "translate"
       : ex.dataset.scored === "1" ? "scored" : "invalid";
     current = {card, run, ex, kind, chain, checked: false};
     const flash = kind === "chain" ? null : $(".ex-flashcard", stage);
@@ -393,7 +394,10 @@ function xpCram(place, look) {
       turnObserver.observe(flash, {attributes: true, attributeFilter: ["class"]});
     }
     $("#cram-check").hidden = kind !== "scored";
-    $("#cram-show").hidden = kind !== "flashcard";
+    // a translated sentence: Compare, then Wrong or Right by the learner, as the studio's cram page does it (a0.8.0)
+    $("#cram-show").hidden = kind !== "flashcard" && kind !== "translate";
+    $("#cram-show").textContent = kind === "translate" ? "Compare" : "Show answer";
+    if (kind === "translate") $$(".ex-translate-bar", stage).forEach(x => { x.hidden = true; });
     $("#cram-show").disabled = false;
     $("#cram-wrong").hidden = $("#cram-correct").hidden = true;
     $("#cram-step").hidden = true;
@@ -533,15 +537,23 @@ function xpCram(place, look) {
     if (!good && ["matching", "placement"].includes(current.ex.dataset.primitive))
       showSolution(current);
   });
+  stage.addEventListener("parseh:translated", () => {
+    if (!current || current.kind !== "translate") return;
+    current.compared = true;
+    $("#cram-show").disabled = true;
+    $("#cram-wrong").hidden = $("#cram-correct").hidden = false;
+  });
   $("#cram-show").addEventListener("click", () => {
     if (current && current.kind === "chain") { current.chain.check(); return; }
+    if (current && current.kind === "translate") { current.run.compare(current.ex); return; }
     const flash = $(".ex-flashcard", stage);
     if (flash && !flash.classList.contains("flipped")) flash.click();
     $("#cram-show").disabled = true;
   });
   function gradeFlash(good) {
-    if (!current || current.kind !== "flashcard" || current.checked ||
-        !$(".ex-flashcard.flipped", stage)) return;
+    if (!current || current.checked) return;
+    if (current.kind === "translate" ? !current.compared
+        : current.kind !== "flashcard" || !$(".ex-flashcard.flipped", stage)) return;
     current.checked = true;
     judged(current.card, good);
     if (!good) order.push(current.card);

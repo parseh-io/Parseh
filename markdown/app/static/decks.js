@@ -2377,19 +2377,25 @@ function initStudy() {
     const kind = !ex || $(".ex-invalid", ex) ? "invalid"
       : chain ? "chain"
       : ex.dataset.primitive === "flashcard" ? "flashcard"
+      : ex.dataset.primitive === "translate" ? "translate"
       : ex.dataset.scored === "1" ? "scored" : "invalid";
     card = {item: next.item, intervals: next.intervals || {}, run, ex, kind, chain,
             revealed: false, result: null, steps: null};
     watchTurn(card);
     if (kind === "chain") chain.onChange(() => syncChain(card));
     btnCheck.hidden = kind !== "scored";
-    btnShow.hidden = kind !== "flashcard";
+    // a translated sentence is compared by the answer bar's own button: the exercise's Compare would be a second
+    // button for the same thing (typed answers, a0.8.0)
+    btnShow.hidden = kind !== "flashcard" && kind !== "translate";
+    btnShow.textContent = kind === "translate" ? "Compare" : "Show answer";
+    if (kind === "translate") $$(".ex-translate-bar", stage).forEach(x => { x.hidden = true; });
     btnEdit.hidden = btnSkip.hidden = false;
     // held while an answer was on its way; this card's own from here (and Edit may take the focus)
     btnEdit.disabled = btnSkip.disabled = false;
     const keys = $(".dk-keys", actions);
     keys.textContent = kind === "scored" ? "Enter checks · 1–4 rate"
       : kind === "flashcard" ? "Enter shows the answer · 1–4 rate"
+      : kind === "translate" ? "Enter compares · 1–4 rate"
       : kind === "chain" ? "Enter checks a step, then goes on · 1–4 rate" : "";
     keys.hidden = kind === "invalid";
     RATINGS.forEach((r, i) => {
@@ -2401,7 +2407,9 @@ function initStudy() {
     });
     if (stage.getBoundingClientRect().top < 0) stage.scrollIntoView({block: "start"});
     if (kind === "chain") syncChain(card);
-    const first = kind === "scored" ? btnCheck : kind === "flashcard" ? btnShow
+    // a typed answer starts in its field: the keyboard comes up at once on a device
+    const field = (kind === "scored" || kind === "translate") && $(".ex-typed-input, .ex-translate-input", ex);
+    const first = field ? field : kind === "scored" ? btnCheck : kind === "flashcard" ? btnShow
       : kind === "chain" ? (chain.card ? btnShow : btnCheck) : btnEdit;
     first.focus({preventScroll: true});
     if (kind === "flashcard") playSide(card, "front");
@@ -2510,8 +2518,26 @@ function initStudy() {
     if (!bar.hidden) bar.scrollIntoView({block: "nearest"});
   }
 
+  /* A TRANSLATED SENTENCE, COMPARED (typed answers, a0.8.0): rated by the learner as a flashcard is, the four
+     ratings after the comparison; one that matched a known translation is sent as right, any other as unscored. */
+  function translated(shown, said) {
+    if (!shown || card !== shown || shown.kind !== "translate" || shown.revealed || !said) return;
+    shown.revealed = true;
+    shown.result = said.match ? true : null;
+    btnShow.hidden = true;
+    const body = $(".ex-body", shown.ex);
+    if (body) body.inert = true;
+    result.textContent = said.match ? "A known translation" : "Compare, then rate your answer";
+    result.className = "dk-result " + (said.match ? "ok" : "");
+    result.hidden = false;
+    showBar("good");
+    if (isMobile()) result.scrollIntoView({block: "nearest", behavior: "smooth"});
+  }
+  stage.addEventListener("parseh:translated", e => translated(card, e.detail));
+
   function reveal() {
     if (card && card.kind === "chain") { card.chain.check(); return; }
+    if (card && card.kind === "translate" && !card.revealed) { card.run.compare(card.ex); return; }
     if (!card || card.kind !== "flashcard" || card.revealed) return;
     const flash = $(".ex-flashcard", card.ex);
     if (flash) flash.click();             // bindExercises turns it; watchTurn notes it
@@ -2535,7 +2561,7 @@ function initStudy() {
           // through its own scheduler when it hears from this device
           const queue = answerQueue(deck);
           queue.push({item: rated.item.id, rating: r,
-                      result: rated.kind === "scored" || rated.kind === "chain" ? rated.result : null,
+                      result: ["scored", "chain", "translate"].includes(rated.kind) ? rated.result : null,
                       steps: rated.kind === "chain" ? rated.steps : null,
                       at: new Date().toISOString()});
           writeJsonKey(ANS_KEY(deck), queue);
@@ -2545,7 +2571,7 @@ function initStudy() {
           return;
         }
         data = await call(base + "/review", {method: "POST", json: {
-          item: rated.item.id, rating: r, result: rated.kind === "scored" || rated.kind === "chain" ? rated.result : null,
+          item: rated.item.id, rating: r, result: ["scored", "chain", "translate"].includes(rated.kind) ? rated.result : null,
           steps: rated.kind === "chain" ? rated.steps : null,
           // the state the labels were worked out for: an exercise answered
           // since (in another tab, or before this page came back from
@@ -2611,6 +2637,12 @@ function initStudy() {
     if (!card || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
     if ($("#modal-root .modal-overlay")) return;         // the form or a dialog is open
     const t = e.target;
+    // Enter in a typed blank checks it (a translation's own field compares by itself: app.js)
+    if (e.key === "Enter" && t.matches && t.matches(".ex-typed-input") && card.kind === "scored" && !card.revealed) {
+      e.preventDefault();
+      check();
+      return;
+    }
     if (t.closest && t.closest("input, textarea, select, [contenteditable]")) return;
     if (/^[1-4]$/.test(e.key)) {
       if (bar.hidden) return;
@@ -2637,7 +2669,7 @@ function initStudy() {
       // toggle the answer the click left the focus on
       e.preventDefault();
       check();
-    } else if (card.kind === "flashcard" && !card.revealed) {
+    } else if ((card.kind === "flashcard" || card.kind === "translate") && !card.revealed) {
       e.preventDefault();
       reveal();
     } else if (card.kind === "chain" && !card.revealed) {
@@ -2762,6 +2794,7 @@ function initCram() {
     const kind = !ex || $(".ex-invalid", ex) ? "invalid"
       : chain ? "chain"
       : ex.dataset.primitive === "flashcard" ? "flashcard"
+      : ex.dataset.primitive === "translate" ? "translate"
       : ex.dataset.scored === "1" ? "scored" : "invalid";
     current = {card, run, ex, kind, chain, checked: false};
     const flash = kind === "chain" ? null : $(".ex-flashcard", stage);
@@ -2775,7 +2808,10 @@ function initCram() {
       turnObserver.observe(flash, {attributes: true, attributeFilter: ["class"]});
     }
     $("#cram-check").hidden = kind !== "scored";
-    $("#cram-show").hidden = kind !== "flashcard";
+    // a translated sentence: Compare, then Wrong or Right by the learner, as a card's (typed answers, a0.8.0)
+    $("#cram-show").hidden = kind !== "flashcard" && kind !== "translate";
+    $("#cram-show").textContent = kind === "translate" ? "Compare" : "Show answer";
+    if (kind === "translate") $$(".ex-translate-bar", stage).forEach(x => { x.hidden = true; });
     $("#cram-show").disabled = false;
     $("#cram-wrong").hidden = $("#cram-correct").hidden = true;
     $("#cram-step").hidden = true;
@@ -2944,15 +2980,23 @@ function initCram() {
     if (!good && ["matching", "placement"].includes(current.ex.dataset.primitive))
       showSolution(current);
   });
+  stage.addEventListener("parseh:translated", () => {
+    if (!current || current.kind !== "translate") return;
+    current.compared = true;
+    $("#cram-show").disabled = true;
+    $("#cram-wrong").hidden = $("#cram-correct").hidden = false;
+  });
   $("#cram-show").addEventListener("click", () => {
     if (current && current.kind === "chain") { current.chain.check(); return; }
+    if (current && current.kind === "translate") { current.run.compare(current.ex); return; }
     const flash = $(".ex-flashcard", stage);
     if (flash && !flash.classList.contains("flipped")) flash.click();
     $("#cram-show").disabled = true;
   });
   function gradeFlash(good) {
-    if (!current || current.kind !== "flashcard" || current.checked ||
-        !$(".ex-flashcard.flipped", stage)) return;
+    if (!current || current.checked) return;
+    if (current.kind === "translate" ? !current.compared
+        : current.kind !== "flashcard" || !$(".ex-flashcard.flipped", stage)) return;
     current.checked = true;
     judged(current.card, good);
     if (!good) order.push(current.card);

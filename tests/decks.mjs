@@ -1527,6 +1527,122 @@ async function suite(browser, mode) {
     assert(await solve.locator('#study-solution').isHidden() && await solve.locator('#study-solution .exercise').count() === 0,
            'the next exercise takes the solution away');
 
+    // TYPED ANSWERS IN A DECK (a0.8.0): a typed blank is checked like any scored exercise -- Enter in its field
+    // checks, one letter off is said so -- and a sentence translated whole behaves as a flashcard: Compare (the bar's
+    // button, not a second one in the exercise), the two side by side, and the learner's own rating.
+    console.log('study: a typed blank and a sentence translated whole');
+    const TYPED_EX = ':::exercise fill-blanks\nprompt: Type it\ntext: [[w]] means hello\nanswer-mode: typed\nhint: first-letter\n- [w] [سلام]{tl}\n:::';
+    const TRANS_EX = ':::exercise translate-sentence\nprompt: Translate it\ntext: The book.\n- [x] [کتاب]{tl}\n- [x] [این کتاب]{tl}\n:::';
+    const typedDeck = await makeDeck('Typed answers', [TYPED_EX, TRANS_EX]);
+    const tst = await ctx.newPage();
+    watch(tst, 'typed answers');
+    const typedReviews = [];
+    tst.on('request', r => { if (r.method() === 'POST' && r.url().endsWith('/review')) typedReviews.push(r.postDataJSON()); });
+    await tst.goto(url(typedDeck.study));
+    const seen = new Set();
+    for (let turn = 0; turn < 2; turn++) {
+      await tst.waitForSelector('#study-stage .exercise:is([data-subtype="fill-blanks"], [data-subtype="translate-sentence"])');
+      const subtype = await tst.locator('#study-stage .exercise').getAttribute('data-subtype');
+      assert(!seen.has(subtype), `each comes once (${subtype} again)`);
+      seen.add(subtype);
+      if (subtype === 'fill-blanks') {
+        assert(await tst.evaluate(() => document.activeElement && document.activeElement.matches('#study-stage .ex-typed-input')),
+               'a typed blank takes the focus: the keyboard comes up at once');
+        await tst.click('#study-stage .ex-hint');
+        await tst.keyboard.type('سلان');                            // one letter off
+        await tst.keyboard.press('Enter');
+        await tst.waitForSelector('#rating-bar:not([hidden])');
+        const r = await tst.evaluate(() => {
+          const ex = document.querySelector('#study-stage .exercise');
+          return {result: document.querySelector('#study-result').textContent, typo: ex.dataset.typo || '',
+                  hint: ex.dataset.hintUsed || '', said: ex.querySelector('.ex-typed-expected').textContent,
+                  focus: document.activeElement && document.activeElement.dataset.rating};
+        });
+        assert(r.result === 'Not quite' && r.typo === '1' && r.hint === '1' && r.said === 'one letter off: سلام' && r.focus === 'again',
+               `Enter in the field checks it: one letter off, the hint noted, Again offered (${JSON.stringify(r)})`);
+        await tst.keyboard.press('1');
+      } else {
+        const r0 = await tst.evaluate(() => ({
+          show: !document.querySelector('#btn-show').hidden && document.querySelector('#btn-show').textContent,
+          check: document.querySelector('#btn-check').hidden, own: document.querySelector('#study-stage .ex-translate-bar').hidden,
+          focus: document.activeElement && document.activeElement.matches('#study-stage .ex-translate-input'),
+          keys: document.querySelector('#study-actions .dk-keys').textContent}));
+        assert(r0.show === 'Compare' && r0.check && r0.own && r0.focus && r0.keys === 'Enter compares · 1–4 rate',
+               `a translation is compared by the bar's own button, its box has the focus (${JSON.stringify(r0)})`);
+        await tst.keyboard.type('یک کتاب');
+        await tst.click('#btn-show');
+        await tst.waitForSelector('#rating-bar:not([hidden])');
+        const r = await tst.evaluate(() => {
+          const ex = document.querySelector('#study-stage .exercise');
+          return {result: document.querySelector('#study-result').textContent, shown: !ex.querySelector('.ex-translate-reveal').hidden,
+                  yours: ex.querySelector('.ex-translate-typed').textContent, known: ex.querySelectorAll('.ex-translate-known li').length,
+                  show: document.querySelector('#btn-show').hidden, inert: ex.querySelector('.ex-body').inert};
+        });
+        assert(r.result === 'Compare, then rate your answer' && r.shown && r.yours === 'یک کتاب' && r.known === 2 && r.show && r.inert,
+               `another translation: both shown, the four ratings offered (${JSON.stringify(r)})`);
+        await tst.keyboard.press('3');
+      }
+      // rated: the next exercise, or the end, takes its place
+      for (let t = 0; t < 160 && typedReviews.length < turn + 1; t++) await tst.waitForTimeout(50);
+      await tst.waitForSelector('#rating-bar', {state: 'hidden'});
+    }
+    const byRating = Object.fromEntries(typedReviews.map(r => [r.rating, r]));
+    assert(typedReviews.length === 2 && byRating.again && byRating.again.result === false && byRating.good && byRating.good.result === null,
+           `the typed blank is sent as wrong, the translation as rated by the learner (${JSON.stringify(typedReviews)})`);
+    // crammed: a known translation, Enter in its box compares, and Right or Wrong is the learner's, as a card's
+    await tst.goto(url(typedDeck.study.replace(/study$/, 'cram') + '?all=1'));
+    let crammed = false;
+    for (let turn = 0; turn < 2 && !crammed; turn++) {
+      await tst.waitForSelector('#cram-stage .exercise');
+      if (await tst.locator('#cram-stage .exercise').getAttribute('data-subtype') !== 'translate-sentence') {
+        await tst.click('#cram-skip');
+        continue;
+      }
+      assert(await tst.locator('#cram-show').textContent() === 'Compare' && await tst.locator('#cram-correct').isHidden(),
+             'cramming a translation: Compare, and no Right or Wrong before it');
+      await tst.click('#cram-stage .ex-translate-input');
+      await tst.keyboard.type('این  کتاب');
+      await tst.keyboard.press('Enter');
+      await tst.waitForSelector('#cram-correct:not([hidden])');
+      assert(await tst.locator('#cram-stage .exercise').getAttribute('data-translated') === 'match'
+             && await tst.locator('#cram-show').isDisabled(), 'a known translation, compared by Enter: Right and Wrong offered');
+      await tst.click('#cram-correct');
+      crammed = true;
+    }
+    assert(crammed, 'the cram page showed the translation');
+    await tst.close();
+    // in the mobile layout, at a phone's width: both fit, and the answer bar's Compare is there
+    const typedPhoneDeck = await makeDeck('Typed on a phone', [TRANS_EX, TYPED_EX]);
+    const typedPhoneCtx = await browser.newContext({viewport: {width: 390, height: 780}, isMobile: true, hasTouch: true});
+    await typedPhoneCtx.addInitScript(() => { try { localStorage.setItem('parseh_mode', 'mobile'); } catch (e) {} });
+    const tphone = await typedPhoneCtx.newPage();
+    watch(tphone, 'typed answers on a phone');
+    await tphone.goto(url(typedPhoneDeck.study));
+    for (let turn = 0; turn < 2; turn++) {
+      await tphone.waitForSelector('#study-stage .exercise:is([data-subtype="fill-blanks"], [data-subtype="translate-sentence"])');
+      const subtype = await tphone.locator('#study-stage .exercise').getAttribute('data-subtype');
+      const fit = await tphone.evaluate(() => ({mode: document.documentElement.dataset.mode,
+        scroll: document.documentElement.scrollWidth <= innerWidth + 1,
+        fields: [...document.querySelectorAll('#study-stage .ex-typed-input, #study-stage .ex-translate-input')]
+          .every(f => { const r = f.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.width > 20; })}));
+      assert(fit.mode === 'mobile' && fit.scroll && fit.fields, `${subtype} at 390px in the mobile layout fits (${JSON.stringify(fit)})`);
+      if (Deno.env.get('SHOTS')) await tphone.screenshot({path: `${Deno.env.get('SHOTS')}/typed-${subtype}-${mode}.png`});
+      if (subtype === 'translate-sentence') {
+        await tphone.locator('#study-stage .ex-translate-input').fill('کتاب');
+        await tphone.click('#btn-show');
+      } else {
+        await tphone.locator('#study-stage .ex-typed-input').fill('سلام');
+        await tphone.click('#btn-check');
+      }
+      await tphone.waitForSelector('#btn-next:not([hidden])');
+      if (Deno.env.get('SHOTS')) await tphone.screenshot({path: `${Deno.env.get('SHOTS')}/typed-${subtype}-checked-${mode}.png`});
+      const said = await tphone.locator('#study-result').textContent();
+      assert(said === (subtype === 'translate-sentence' ? 'A known translation' : 'Correct'), `${subtype} on a phone: ${said}`);
+      await tphone.click('#btn-next');
+      await tphone.waitForSelector('#btn-next', {state: 'hidden'});
+    }
+    await typedPhoneCtx.close();
+
     // THE ARROWS AND THEIR SWITCH ARE HERE TOO.  The study page draws an
     // exercise with the same renderer and binds it with the same script, so a
     // sequence carries its arrows and the switch that says whether it may
