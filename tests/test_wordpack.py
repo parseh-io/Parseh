@@ -937,6 +937,21 @@ class Analyzed(Tree):
         self.assertIn("The churches of Rome are beautiful.", got)
         self.assertFalse([d for d in got if "asked" in d], got)
 
+    def test_a_word_that_is_its_own_headword_keeps_its_sentences_whatever_the_analyzer_lemmatises(self):
+        # the second evaluation: with an analyzer, Turkish bana, Italian soldi, French sa had no sentence
+        # left -- the analyzer lemmatises them as ben, soldo, son, and the rule meant for a form two
+        # headwords share (chiese) gave the word's own sentences away
+        rows = [("Non ho soldi oggi.", "I have no money today."),
+                ("I soldi sono sul tavolo.", "The money is on the table."),
+                ("Tom ha bisogno di soldi.", "Tom needs money."),
+                ("Mi servono soldi per il treno.", "I need money for the train.")]
+        self.corpus("it", "en", rows + FILLER_IT + CANE)
+        self.dictionary("it", ITALIAN_DICT + [(82, "soldi", "noun", "money", []),
+                                              (83, "soldo", "noun", "penny, coin", ["soldi"])])
+        c = self.build_with({"soldi": lambda prev: ("soldo", "NOUN")})
+        got = [s["dst"] for s in self.sents(c, "soldi")]
+        self.assertGreaterEqual(len(got), 3, got)
+
     def test_a_sentence_takes_only_the_senses_of_its_part_of_speech(self):
         # piano is a noun (plan) and an adverb (slowly); "Parla piano del piano" holds both words
         rows = [("Parla piano del piano nuovo.", "He talks slowly about the new plan."),
@@ -2033,6 +2048,22 @@ class WhichWord(Tree):
         self.assertIn("t", b.list_moved)
         self.assertNotIn(names[2], b.list_moved)
         self.assertEqual(b.has["list_ranks_not_believed"], len(b.list_moved))
+
+    def test_a_split_word_ranks_beside_a_word_the_corpus_moved_past_the_list(self):
+        # German with an analyzer (2.2's noun split from a verb form): a split word's rank is read from the
+        # list's neighbours, and one of them had just been moved past the end of the list (freq None): the
+        # build stopped on None + 0.5.  Every count a split word may have gets a rank or None, never an error
+        import types
+        def word(k, freq, count):
+            return types.SimpleNamespace(key=k, freq=freq, count=count)
+        fake = types.SimpleNamespace(social=lambda w: False, has={})
+        for n in range(1, 2100, 3):
+            words = {"w%03d" % i: word("w%03d" % i, i + 1, 2000 - 10 * i) for i in range(119)}
+            words["last"] = word("last", 120, 1)          # the corpus barely has it: past the list's end
+            words["split"] = word("split", None, n)
+            wordpack._Builder.corpus_rank(fake, words, {"split"})
+            self.assertIsNone(words["last"].freq)
+            self.assertTrue(words["split"].freq is None or words["split"].freq > 0, n)
 
     # -- 3.4, 3.5, 3.7 ---------------------------------------------------------------------------------------
     def test_a_form_that_is_only_an_affix_s_page_is_no_word(self):

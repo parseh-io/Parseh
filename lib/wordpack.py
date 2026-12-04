@@ -1606,9 +1606,13 @@ class _Builder:
             med.append(m)
             low = m if low is None else min(low, m)
             curve.append(-low)             # rising, for bisect: the smoothed count never climbs again
+        # the list's ranks as they were: a word moved below (past the list's end, None) must not be read as
+        # a neighbour's rank by a later one (German's split nouns, with an analyzer)
+        freqs = [w.freq for w in ranked]
+
         def rank_for(n):
             i = bisect.bisect_left(curve, -n)
-            return ranked[i].freq + 0.5 if i < len(ranked) else None
+            return freqs[i] + 0.5 if i < len(ranked) else None
         moved = []
         for i, w in enumerate(ranked):
             if w.count < FREQ_TRUST * med[i] and not self.social(w):
@@ -3536,7 +3540,9 @@ class _Builder:
                 continue
             word = (tok.parsed() or (None,))[0]
             f = s.get("form_f")
-            if f in self.form_other and lemma:
+            # a form that IS the word's own headword (Turkish bana, Italian soldi, French sa) stays its
+            # sentence whatever the analyzer lemmatises it as: the rule is for a form two headwords share
+            if f in self.form_other and lemma and f != w.key:
                 lk = self.fold_head(lemma)
                 others = {self.fold_head(self.entries[e][0]) for e in self.form_other[f] if e in self.entries}
                 if lk != w.key and lk in others:
