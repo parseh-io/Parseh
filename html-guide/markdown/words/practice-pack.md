@@ -53,8 +53,9 @@ Tatoeba's sentence numbers and authors, Wiktionary's example sentences,
 senses split by translation *with the dictionary's help* or *from the
 sentences alone*, topics and where they come from (Wiktionary's labels,
 WordNet, ARASAAC, your books and videos), ARASAAC's pictograms, sentences
-through a third language, your own glossed chunks — so you can see what
-this pair offers. A source that is installed but gave the pair nothing is
+through a third language, your own glossed chunks, sentences with no
+translation and how many words had too few translated ones — so you can
+see what this pair offers. A source that is installed but gave the pair nothing is
 not named.
 
 **The pack is built from what is installed**, and gains from each:
@@ -83,6 +84,13 @@ shows its progress, the list of work under way has it with **Cancel**, and
 until it is done the door goes on studying from the pack it has. If it is
 stopped or fails, the old pack stays, and the card says *The pack is
 behind*, with **Build it again**.
+
+**Sentences fetched before Parseh kept the ones with no translation** still
+work, and the pack made from them still studies; they simply have none of
+them. The card says *The sentences here are of an older kind*, with **Get
+the sentences again…**: its sheet says the size first — and how much of it
+is sentences with no translation — before anything is fetched, and the
+pack is built again from the new sentences afterwards, as above.
 
 A dictionary installed or fetched again after the pack is yours to bring
 in: the card says *The pack is behind*, and why, with **Build it again**.
