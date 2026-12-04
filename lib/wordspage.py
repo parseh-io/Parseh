@@ -351,63 +351,29 @@ def studyable(ps):
     return ps.get("state") in ("current", "behind")
 
 
-def pack_job(code, gloss):
-    """The newest "build it on another computer" job of this pair asked here (syncjobs.view's shape), or None."""
-    try:
-        import syncjobs
-        return syncjobs.words_pack_job(code, gloss)
-    except Exception:                                          # noqa: BLE001 -- no jobs here: none asked
-        return None
+def device():
+    """True on a device (the app mode): it never builds a pack; its packs come from a paired computer
+    (lib/syncpacks.py).  A phone's browser on a computer's Parseh is the computer."""
+    import syncpacks
+    return syncpacks.is_device()
 
 
-def pack_from(code, gloss):
-    """The paired computers to offer for building the pack: [{"id", "name", "reachable", "can", "why",
-    "size", "size_how", "dict_fetch"}], those that can first.  Asked only when the learner opens the sheet: it
-    may ask each computer.  `size` is the pack's size as that computer's answer gives it: its own pack's when it
-    has one ("theirs"), else estimated from its corpus's pairs ("estimate"); None when it said nothing.
-    `dict_fetch`: what that computer downloads first, the language's dictionary of a thin pair it does not have
-    (wordjobs.packs_here): bytes, None when its size is not known, 0 when nothing."""
-    import syncjobs
-    import wordjobs
-    out = []
-    for p in syncjobs.who_can("words-pack", {"lang": code, "gloss": gloss}):
-        why = ""
-        if p.get("can") is False:
-            why = "it has no %s sentences, or it does not take jobs" % wordjobs_pair(code, gloss)
-        elif p.get("can") is None:
-            why = "not heard from yet"
-        row = ((syncjobs.heard_caps(p["id"]) or {}).get("word_packs") or {}).get("%s-%s" % (code, gloss))
-        size, how, dfetch = None, "", 0
-        if isinstance(row, dict):
-            dfetch = row.get("dict_fetch", 0)
-            dfetch = int(dfetch) if isinstance(dfetch, (int, float)) and not isinstance(dfetch, bool) else (
-                None if dfetch is None else 0)
-            own = row.get("pack") if isinstance(row.get("pack"), dict) else {}
-            if own.get("state") == "current" and own.get("size"):
-                size, how = int(own["size"]), "theirs"
-            else:
-                size = wordjobs.estimate_size(code, gloss, row.get("pairs"))
-                how = "estimate" if size else ""
-        out.append(dict(p, why=why, size=size, size_how=how, dict_fetch=dfetch))
-    out.sort(key=lambda p: (p["can"] is not True, p.get("reachable") is False))
-    return out
-
-
-def pack_room(code, gloss):
-    """The room the "Build it on another computer" sheet says, as the reading help's Get sheet does:
-    {"free": bytes free where the pack goes, "estimate": its size from the packs measured, or None}."""
+def pack_offers(code, gloss):
+    """What a device's pair page offers (the brief's 6.1 and 6.2): {"offers": the paired computers that have this
+    pair's pack, with its size (syncpacks.offers), "free": the room left where packs go, "held": why the last sync
+    did not bring a newer pack, or None, "getting": a tap's fetch of it, running}."""
     import lookuppage
-    import wordjobs
-    return {"free": lookuppage.disk_free(wordpack.CORPUS_DIR), "estimate": wordjobs.estimate_size(code, gloss)}
-
-
-def wordjobs_pair(code, gloss):
-    import wordjobs
-    return wordjobs.pair_words(code, gloss)
+    import syncpacks
+    try:
+        free = lookuppage.disk_free(wordpack.CORPUS_DIR)
+    except OSError:
+        free = None
+    return {"offers": syncpacks.offers(code, gloss), "free": free, "held": syncpacks.held(code, gloss)}
 
 
 def can_build():
-    return callable(getattr(wordpack, "build", None))
+    """A pack is assembled on a computer only: never on a device, whatever it holds."""
+    return callable(getattr(wordpack, "build", None)) and not device()
 
 
 def pictograms_here():
@@ -425,7 +391,7 @@ def state(code, gloss, now=None, where=None):
     ps = pack_state(code, gloss)
     out = {"ok": True, "pair": wordstore.pair_name(code, gloss), "code": L.key, "gloss": G.code,
            "lang": lang_view(L), "gloss_lang": lang_view(G), "corpus": cs, "pack": ps,
-           "can_build": can_build(), "build": build_task(code, gloss), "job": pack_job(code, gloss),
+           "can_build": can_build(), "build": build_task(code, gloss), "device": device(),
            "not_english": "" if G.code == "en" else (
                NOT_ENGLISH_TABLES if ps.get("table_senses") else NOT_ENGLISH) % G.name,
            "pictograms": pictograms_here(),
@@ -441,8 +407,11 @@ def state(code, gloss, now=None, where=None):
     pair = wordstore._pair(code, gloss)
     out["placement"] = (pair.get("placement") or {}).get("rank")
     out.update(level_sources(code, gloss, studyable(ps)))
-    out["pack_plan"] = pack_plan(code, gloss) if cs.get("installed") else None
-    out["dict_plan"] = dict_plan(code, gloss) if cs.get("installed") else None
+    # what only serves a build is not said on a device (its sentences serve the reading help alone)
+    out["pack_plan"] = pack_plan(code, gloss) if cs.get("installed") and not out["device"] else None
+    out["dict_plan"] = dict_plan(code, gloss) if cs.get("installed") and not out["device"] else None
+    if out["device"]:
+        out.update(pack_offers(code, gloss))
     out["machine"] = machine_state(code, gloss)
     return out
 
@@ -615,7 +584,7 @@ def build_task(code, gloss):
     if not found:
         return None
     t = max(found, key=lambda t: t.get("at") or 0)
-    out = {k: t.get(k) for k in ("id", "state", "line", "done", "total", "error", "at")}
+    out = {k: t.get(k) for k in ("id", "state", "line", "done", "total", "error", "at", "get_from")}
     out["note"] = (t.get("result") or {}).get("note", "") if isinstance(t.get("result"), dict) else ""
     return out
 
@@ -644,7 +613,6 @@ def _build_work(t, code, gloss, resumed=False):
     got = getfreq.fetch_for_pack(code, gloss, say=say, progress=progress, cancel=cancel,
                                  hold=hold if resumed else None)
     path = wordpack.build(code, gloss, say=say, progress=progress, cancel=cancel)
-    _caps_changed()
     out = {"line": "The practice pack is ready", "path": os.path.relpath(path or wordpack.path_for(code, gloss),
                                                                         ROOT)}
     L = languages.get_or_default(code)
@@ -667,17 +635,10 @@ def _build_work(t, code, gloss, resumed=False):
     return out
 
 
-def _caps_changed():
-    """A device asking this computer for packs hears of the new one at once (lib/syncjobs.py caps_changed)."""
-    try:
-        import syncjobs
-        syncjobs.caps_changed()
-    except Exception:                                          # noqa: BLE001 -- no jobs here: nobody asks
-        pass
-
-
 def build_start(code, gloss):
     """Build (or build again) the pair's practice pack, as a task -> its id."""
+    if device():
+        raise PageError("A practice pack is made on a computer, and comes to this device from a paired one.", 409)
     if not can_build():
         raise PageError("This %s cannot build a practice pack yet." % APP, 501)
     if not _corpus().available(code, gloss):
@@ -703,8 +664,8 @@ def rebuild_after_corpus(code, gloss):
     progress and Cancel, on the activity list and the pair's page): the corpus's own job has already
     ended well, and a build stopped or failed leaves the old pack, which the page then calls behind with
     "Build it again".  Schedules are untouched: their keys are words.  A pack fetched from another
-    computer is built here too, once this device has sentences of its own."""
-    _caps_changed()                                            # the sentences' stamp a device compares with
+    computer is built here too, once this computer has sentences of its own.  A device builds nothing: its
+    sentences serve the reading help alone, and its pack comes from a paired computer."""
     if not os.path.isfile(wordpack.path_for(code, gloss)) or not can_build() or not _corpus().available(code, gloss):
         return None
     return build_start(code, gloss)
@@ -1263,9 +1224,9 @@ def _route(h, method, path, studio_base, glossed, may_get, started):
     raise PageError("no such page", 404)
 
 
-GETS = ("state", "overview", "word", "decks", "build", "from")
+GETS = ("state", "overview", "word", "decks", "build")
 POSTS = ("next", "judge", "answer", "add", "add-confirm", "bring-forward", "form1", "block", "keep", "settings",
-         "placement", "placement-done", "build", "pack-ask", "pack-stop", "pack-clear", "cefr-import", "cefr-remove")
+         "placement", "placement-done", "build", "pack-get", "cefr-import", "cefr-remove")
 
 
 def _api(h, method, what, studio_base, glossed, may_get, started):
@@ -1282,10 +1243,7 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
         if what == "decks":
             started()
             return h.send_json(decks_of(code))
-        if what == "from":
-            return h.send_json(dict(pack_room(code, gloss), ok=True, computers=pack_from(code, gloss)))
-        return h.send_json({"ok": True, "build": build_task(code, gloss), "pack": pack_state(code, gloss),
-                            "job": pack_job(code, gloss)})
+        return h.send_json({"ok": True, "build": build_task(code, gloss), "pack": pack_state(code, gloss)})
     if method != "POST" or what not in POSTS:
         if what in GETS or what in POSTS:
             return h._method_not_allowed()
@@ -1348,29 +1306,19 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
         return h.send_json(dict(wordstore.placement_items(code, gloss, seed=str(body.get("seed") or "")), ok=True))
     if what == "placement-done":
         return h.send_json(dict(wordstore.placement_done(code, gloss, body.get("answers")), ok=True))
-    if what in ("pack-ask", "pack-stop", "pack-clear"):
-        # BUILT ON ANOTHER COMPUTER (lib/syncjobs.py "words-pack", docs/words.md "The pack on a device"):
-        # a Parseh with no sentences for the pair asks a paired computer that has them
-        import syncjobs
-        if what == "pack-ask":
-            if may_get is not None:
-                ok, why = may_get()
-                if not ok:
-                    return h.send_json({"ok": False, "error": why}, 403)
-            prefer = body.get("prefer")
-            try:
-                job = syncjobs.start_words_pack(code, gloss, prefer=str(prefer) if prefer else None,
-                                                link=pair_url(code, gloss))
-            except ValueError as e:
-                raise PageError(str(e))
-            return h.send_json({"ok": True, "job": job})
-        job = pack_job(code, gloss)
-        if not job or job.get("id") != body.get("id"):
-            raise PageError("that job is not this pair's", 404)
-        r = syncjobs.cancel(job["id"]) if what == "pack-stop" else syncjobs.remove(job["id"])
-        if isinstance(r, dict) and r.get("ok") is False:
-            raise PageError(r.get("error") or "it cannot be done now", 409)
-        return h.send_json({"ok": True, "job": pack_job(code, gloss)})
+    if what == "pack-get":
+        # A DEVICE'S TAP (lib/syncpacks.py, the brief's 6.2): the pack of a paired computer that offered it at its
+        # last sync, fetched as a task with its progress on this page; from then on the sync keeps it up to date
+        if may_get is not None:
+            ok, why = may_get()
+            if not ok:
+                return h.send_json({"ok": False, "error": why}, 403)
+        import syncpacks
+        try:
+            tid = syncpacks.start_get(code, gloss, str(body.get("from") or ""))
+        except ValueError as e:
+            raise PageError(str(e), 409)
+        return h.send_json({"ok": True, "task": tid, "build": build_task(code, gloss)})
     if what in ("cefr-import", "cefr-remove"):
         # A CEFR LIST (lib/wordlevels.py): the person's own file, read on the page and sent as text; kept per
         # language in corpus/, as the reading help's downloads are, and so under the same setting

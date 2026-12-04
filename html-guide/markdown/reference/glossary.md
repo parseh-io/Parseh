@@ -314,8 +314,9 @@ New, learning, review
 Practice pack
 : The small file the Words door studies from, one per pair of languages
   (`corpus/it-en.words.db`): each word's forms, level, topics,
-  translations and best sentences. Built on each device from its own
-  sentences; never synced ([The practice pack](../words/practice-pack.md)).
+  translations and best sentences. Built on a computer from its own
+  sentences; a device in the app gets a paired computer's with the sync
+  ([The practice pack](../words/practice-pack.md)).
 
 Level (Words)
 : A band of rarity among a pair's words, Level 1 the commonest: not a CEFR

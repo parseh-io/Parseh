@@ -1,7 +1,7 @@
 ---
 title: Words on another device
 weight: 9
-description: Studying words from another device, in the app, pictures for Words only, and what sync carries between devices — your words, a pair's settings and the bad sentences — and what each device makes for itself.
+description: Studying words from another device, in the app (where the practice pack comes from a paired computer), pictures for Words only, and what sync carries between devices — your words, a pair's settings, the bad sentences and a device's pack.
 ---
 
 ## From another device
@@ -16,33 +16,36 @@ not among the pages kept for when the computer cannot be reached.
 
 The app runs a Parseh of its own on the device, so the door works there
 with no network, once the device has what it needs: the practice pack,
-and the pictures if you want them. There are two ways to get the pack.
+and the pictures if you want them. A practice pack is made on a computer
+only, never in the app: the device gets it from a paired computer, and
+the sync keeps it up to date.
 
-- **Build it on another computer…** asks one of your paired computers that
-  has the pair's sentences to build the pack and send it here. The sheet
-  says how big the pack is (as that computer has it, or estimated from its
-  sentences), the room left on the device, which computers can, and why
-  another cannot. Where that computer has to get the language's
-  dictionary first (a small pair, as on a computer), the sheet says so,
-  with the dictionary's size, downloaded there and not on the device; the pair's page then shows the work's progress, with
-  **Stop**, and says where it was built once it is here. The device keeps
-  only the pack, a few tens of megabytes, and never the sentences it was
-  made from.
-- **Get the sentences here…** fetches the sentences onto the device and
-  builds the pack there, with the same buttons as on a computer ([The
-  sentences and the practice pack](practice-pack.md)). The **Get** sheet
-  says the size and the room left on the device before anything is
-  fetched.
-
-**When a fetched pack is behind.** A pack built on another computer was
-made from that computer's sentences. Once that computer has fetched its
-sentences or its dictionary again, or built the pack again, the pair's
-page says *The pack is behind*, and why, with **Fetch it again from**
-that computer. It goes by what the computer said the last time it was
-reached, so a computer that is off says nothing new until it is back. A
-device that has fetched sentences of its own builds the pack itself:
-when they are newer than those the pack was made from, the button is
-**Build it here**.
+- **Get it from …** On a pair the device has no pack for, the pair's page
+  lists the paired computers that have one, each with the pack's size,
+  and the room left on the device (with a warning when there is less than
+  twice the size: the pack arrives beside the old one). Tap one: the page
+  shows the progress, and the pack is here. The device keeps only the
+  pack, a few tens of megabytes, never the sentences it was made from.
+  A computer is listed once it has synced with the device; with none that
+  has the pack, the page says in one line that a practice pack is made on
+  a computer and comes from a paired one that has this pair's sentences.
+  Build it on that computer ([The sentences and the practice
+  pack](practice-pack.md)), then sync.
+- **Kept up to date by the sync.** When the computer builds the pack
+  again, the next sync brings the new one, with no question; **Settings →
+  Devices** says it under *Settled by sync*, with its size. Your words
+  keep their progress: they are known by the word, not by the pack. The
+  pack follows the computer it came from; another computer's pack, when
+  it has one, is offered on the page as **Take … 's pack instead**, and
+  replaces it only when you tap it.
+- **When it cannot come.** The sync follows its rules for large things:
+  not on mobile data unless **Settings → Network** lets large downloads
+  resume there, not with too little room, not for a language the device
+  leaves out. The pair's page says *The pack is behind*, and why, with
+  **Sync now with …**; Devices says it too, and the next sync tries again.
+- The device may fetch sentences for its reading help as before; it makes
+  no pack from them, and the Words page shows nothing that only serves a
+  build there.
 
 **Pictures for Words only.** Every ARASAAC pictogram together is about
 160 MB. A device that wants pictures only for its words can fetch just the
@@ -60,20 +63,21 @@ door's progress goes everywhere you study:
 | What | How it combines | Asked? |
 |---|---|---|
 | **Each word you have answered**, its schedule and every answer | words studied on different devices add up; the same word studied on both keeps the version with the newest answer | never |
-| **A pair's settings**, and your [placement](placement.md) start | changed on one device, it goes to the other | only when changed on both since they last agreed |
+| **A pair's settings**, and your [placement](placement.md) start | changed on one device, it goes to the other; changed on both, the newer change wins everywhere, and the older is kept for a day (**Settings → Devices**, *Settled by sync*) | never |
 | **The bad sentences** you marked | joined: a sentence marked on one device is marked on all | never, not even to take one off |
 
 Sync names each one as a word, not as a file: *Words, Italian–English:
 cane (dog)*, *…: the settings*, *…: the sentences flagged as bad*.
 
-**What does not travel** with sync: the sentences and the practice pack.
-Each device fetches its own sentences, at its own date, and builds its own
-pack (or has a computer build one for it), as it fetches its own
-dictionaries. Two devices may therefore hold slightly
-different sentences, counts and senses. That is why a word is known by
-the word itself, not by anything in the pack, why a word keeps the level
-it had when you first met it, and why a bad sentence is marked by its
-Tatoeba numbers: your progress means the same on every device.
+**What does not travel** as such: the sentences. Each device fetches its
+own, at its own date, as it fetches its own dictionaries. A computer
+builds its own pack from its sentences; a device gets a computer's pack
+(above), never the other way, and nothing goes from one computer's pack
+to another's. Two computers may therefore hold slightly different
+sentences, counts and senses. That is why a word is known by the word
+itself, not by anything in the pack, why a word keeps the level it had
+when you first met it, and why a bad sentence is marked by its Tatoeba
+numbers: your progress means the same on every device.
 
 A word split into senses on one device and whole on another is handed
 back and forth as each studies it, and loses no answer.
