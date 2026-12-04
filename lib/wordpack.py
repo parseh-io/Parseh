@@ -197,10 +197,14 @@ CONTEST_HITS = 3
 CONTEST_Z = 2.5
 CONTEST_OUT = 20
 CONTEST_MAX = 4
-# Multi-word headwords (give up): at most this many sentences read for each,
-# and this many read for all of them together.
+# Multi-word headwords (give up): at most this many sentences of its rarest word read for each, and
+# no more once this many hold it (the pool keeps POOL of them; this many put its count within some 12 %).
+# NO BUDGET FOR ALL OF THEM TOGETHER (the second evaluation, 2026-12-04): one of 400,000 sentences, the
+# commonest first, was spent after some 1,300 expressions once CoVoST's pairs gave each its 300, and
+# English in Persian lost 305 of its 400 of levels 1-3 (thank you, i think, a lot).  What an expression
+# finds depends on its own sentences only; the cost is bounded per expression.
 MULTI_SAMPLE = 300
-MULTI_BUDGET = 400000
+MULTI_ENOUGH = 2 * POOL
 # Pictograms kept per word (`names` still counts them all).
 PICT_KEEP = 6
 _TABLE_NOT_A_WORD = re.compile(r"[.!?;:()\[\]]")     # a translation table's row that is a sentence
@@ -1970,9 +1974,12 @@ class _Builder:
 
     def multis(self, at):
         """Headwords of several words (give up), found where they stand
-        together in a sentence.  Bounded: each is looked for in at most
-        MULTI_SAMPLE sentences of its rarest word, all of them in at most
-        MULTI_BUDGET, the commonest first."""
+        together in a sentence.  Bounded per expression, never for all of them
+        together: each is looked for in at most MULTI_SAMPLE sentences of its
+        rarest word, and no more once MULTI_ENOUGH of them hold it (or, for an
+        expression whose rarest word is too rare to lift it above the last level,
+        once POOL do: its count changes nothing).  What one finds does not depend
+        on what the others have.  `multi_read` {expression: sentences read}."""
         df = self.df
         heads, variants = {}, {}
         for fh, ids in self.by_head.items():
@@ -2002,29 +2009,36 @@ class _Builder:
                 del heads[fh]
         order = sorted(heads, key=lambda fh: (
             -max(min(df[p] for p in v.split()) for v in variants[fh]), fh))
-        budget = MULTI_BUDGET
         flevel, frank = self.flevel, self.frank
+        # the count a word needs to rank above the last level: an expression whose rarest word has fewer
+        # sentences is of the last level whatever its count
+        edge = BAND_EDGES[-1]
+        last_count = self.counts[-edge] if len(self.counts) >= edge else 0
+        self.multi_read = {}
         found = 0
         for i, fh in enumerate(order):
-            if budget <= 0:
-                break
             if i % 50 == 0:
-                at(min(1.0, 1 - budget / float(MULTI_BUDGET)))
+                at(i / float(len(order)))
             seen_pairs = {}
             checked = 0
+            bound = max(min(df[p] for p in v.split()) for v in variants[fh])
+            enough = MULTI_ENOUGH if bound >= last_count else POOL
             for v in sorted(variants[fh]):
+                if len(seen_pairs) >= enough or checked >= MULTI_SAMPLE:
+                    break
                 parts = v.split()
                 rare = min(parts, key=lambda p: df[p])
-                rows = self.c.execute(
-                    "SELECT p.id, p.src FROM tok t JOIN pair p ON p.id = t.pair_id "
-                    "WHERE t.word = ? LIMIT ?", (rare, MULTI_SAMPLE)).fetchall()
-                budget -= len(rows)
-                checked += len(rows)
                 pat = re.compile(r"(?:^|\s)" + r"\s+".join(re.escape(p) for p in parts) + r"(?=\s|$)")
-                for pid, src in rows:
+                for pid, src in self.c.execute(
+                        "SELECT p.id, p.src FROM tok t JOIN pair p ON p.id = t.pair_id "
+                        "WHERE t.word = ? LIMIT ?", (rare, MULTI_SAMPLE - checked)):
+                    checked += 1
                     toks = [self.fold(t) for t in src.split()]
                     if pat.search(" ".join(toks)):
                         seen_pairs[pid] = (src, toks, v)
+                        if len(seen_pairs) >= enough:
+                            break
+            self.multi_read[fh] = checked
             if len(seen_pairs) < 1:
                 continue
             w = _Word(fh, self.entries[heads[fh][0]][0])
@@ -2034,7 +2048,6 @@ class _Builder:
             w.forms = set(variants[fh])
             rare_df = max(min(df[p] for p in v.split()) for v in variants[fh])
             w.count = max(1, int(round(len(seen_pairs) * rare_df / float(max(checked, 1)))))
-            import bisect
             w.rank = len(self.counts) - bisect.bisect_right(self.counts, w.count) + 1
             w.level = level_of(w.rank)
             for pid, (src, toks, v) in seen_pairs.items():
@@ -2745,7 +2758,15 @@ class _Builder:
         be a content word's, and a translation only found in another form must
         be in two sentences: their corpus translations are noise (a `but`, per
         `do`, に `see`), and kana alone is a particle's spelling, not a noun's
-        homograph."""
+        homograph.
+
+        NO EVIDENCE EITHER WAY (the second evaluation, 2026-12-04): a word with a
+        content entry stays when its sentences name no meaning at all.  English
+        come has a page as a preposition ("come Monday"); with CoVoST's colloquial
+        Persian none of its sentences was matched to a meaning, and the verb left
+        English in Persian (knowing, times and up too).  It goes only when a
+        sentence names a meaning and that meaning is grammar's; a word with only
+        grammar's entries goes as before."""
         if self.dict is None or not w.entries:
             return False
         pos = {p for (p,) in self.dict.execute("SELECT DISTINCT pos FROM entry WHERE id IN (%s)" % (
@@ -2758,6 +2779,7 @@ class _Builder:
         # than"), a collocate, and still "more", which is what makes it a word to learn
         glue = _GLUE.get(self.G.code, frozenset())
         named = None
+        grammar_named = False
         for t in trs:
             if not t.n:
                 continue
@@ -2770,11 +2792,15 @@ class _Builder:
                 continue
             content = any(_content_line(self.line_pos.get(n, "")) for n in lines)
             if (t.shown or t.trans).lower() in glue and not content:
+                grammar_named = True
                 continue
             if w.rank <= GRAMMAR_RANK and (not content or _KANA.match(w.key)):
+                grammar_named = True
                 continue
             if w.rank <= GRAMMAR_RANK and t.dict_sense < 0 and t.n < 2:
-                continue
+                continue                  # noise, which names nothing either way
+            return False
+        if not grammar_named and any(_content_line(p) for p in pos):
             return False
         return True
 

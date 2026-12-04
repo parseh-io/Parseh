@@ -476,8 +476,13 @@ As built (lane C, 3 December 2026), in more detail:
   with a second harder word, while the word still has fewer than three. A sentence whose harder word's
   meaning is still a guess does not count towards the three (`sure`).
 - **Multi-word headwords** (spaced languages): the headword and up to three multi-word forms of its
-  entries, each looked for contiguous (folded) in at most `MULTI_SAMPLE` sentences of its rarest word,
-  `MULTI_BUDGET` sentences for all, commonest first; their count is extrapolated from the sample.
+  entries, each looked for contiguous (folded) in at most `MULTI_SAMPLE = 300` sentences of its rarest
+  word, and no more once `MULTI_ENOUGH = 2 × POOL` of them hold it (`POOL` where its rarest word is too rare
+  to lift it above the last level: its count changes nothing); their count is extrapolated from the
+  sentences read (`_Builder.multi_read`). There is no budget for all of them together: one of 400,000
+  sentences, the commonest first, was spent after some 1,300 expressions once CoVoST's pairs gave each its
+  300, and English in Persian lost 305 of its 400 expressions of levels 1–3 (the second evaluation). What an
+  expression finds depends on its own sentences only (`SecondEvaluationFaults` in `tests/test_wordpack.py`).
 - **Translations** (`lib/wordsense.py`): counted over the word's candidate sentences and a sample of
   `SAMPLE = 100` more of its sentences from any band (a common word's band-limited sentences are all
   alike). Corpus-led: a gloss word in ≥ 15% (and ≥ 3) of them, three times likelier than in the corpus,
@@ -661,7 +666,11 @@ These run in `load_words`, where the words and their ranks are made, before any 
   dictionary line that names it, also in another form (`lines_named`: sai and posso are sapere's and
   potere's, which know's and can's tables name), and a line of any part of speech but grammar's and a
   conjunction's is a meaning to learn (out's only table is the interjection's, fuori). Under
-  `GRAMMAR_RANK` such a translation found only through its form needs two sentences. An English pack's
+  `GRAMMAR_RANK` such a translation found only through its form needs two sentences. NO EVIDENCE EITHER
+  WAY (the second evaluation): a word with a content entry stays when its sentences name no meaning at all;
+  it goes only when a sentence names a meaning and that meaning is grammar's (English come, a verb with a
+  page as a preposition, left English in Persian when CoVoST's colloquial Persian named none of its
+  meanings; knowing, times, up the same). A word with grammar's entries only goes as before. An English pack's
   `table_senses` fills `line_pos` as `senses_of` does (the brief asked: it does). Still out in en-it: off
   (its sentences say libera, dosso, scendere; its tables name spento and putrido) and times.
 - **The frequency list where the corpus agrees** (3.2, `corpus_rank`). The list's rank is believed only

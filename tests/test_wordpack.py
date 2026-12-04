@@ -2591,5 +2591,104 @@ class Meanings(Tree):
 
 
 
+class SecondEvaluationFaults(Tree):
+    """The after-second-evaluation brief, workstream 2: the two faults the evaluation found, each first
+    reproduced on fixtures, and the named words still failing (2.3) where a rule had a gap."""
+
+    def keys(self, c):
+        return {k for (k,) in c.execute("SELECT key FROM word")}
+
+    # -- 2.1: expressions of several words lost to a fixed budget --------------------------------------------
+    # forty expressions of two common words, each in `many` sentences; the search reads the commonest first
+    OTHERS = ["%s %s" % (a, b) for a in ("gatto", "cane", "libro", "treno", "mare") for b in
+              ("rosso", "verde", "nero", "bianco", "grande", "piccolo", "vecchio", "nuovo")]
+
+    def expression_build(self, many):
+        rows = []
+        for i, e in enumerate(self.OTHERS):
+            a, b = e.split()
+            rows += [("Il %s %s di Tom numero %d." % (a, b, n), "Tom's %s number %d." % (e, n))
+                     for n in range(many)]
+        # the expression asked about: its rarest word (via) is rarer than any of theirs, so it comes last
+        rows += [("Tom diede via tutti i suoi vecchi libri.", "Tom gave away all his old books."),
+                 ("Lei diede via la sua bicicletta rossa.", "She gave away her red bicycle."),
+                 ("Mio nonno diede via la sua casa al mare.", "My grandfather gave away his house by the sea."),
+                 ("Mia madre diede via i vestiti vecchi.", "My mother gave away the old clothes.")]
+        self.corpus("it", "en", rows + FILLER_IT)
+        self.dictionary("it", ITALIAN_DICT + [(100 + i, e, "noun", "a thing %d" % i, [])
+                                              for i, e in enumerate(self.OTHERS)])
+        # MULTI_BUDGET was the search's budget for every expression together (400,000 sentences, 300 an
+        # expression), lowered here so that a small corpus reaches it as CoVoST's pairs reached it; the search
+        # has no such budget since 2026-12-04, and the patch then only adds a name nobody reads
+        with patch.object(wordpack, "MULTI_BUDGET", 400, create=True):
+            c = self.build()
+        got = [s["dst"] for s in self.sents(c, "dare via")]
+        row = c.execute("SELECT rank, level FROM word WHERE key = 'dare via'").fetchone()
+        c.close()
+        return got, row
+
+    def test_an_expression_keeps_its_sentences_however_many_the_others_have(self):
+        few, rank_few = self.expression_build(1)
+        self.tearDown()
+        self.setUp()
+        many, _rank = self.expression_build(30)
+        self.assertEqual(len(few), 4, few)
+        self.assertEqual(many, few)
+        self.assertIsNotNone(rank_few)
+
+    def test_an_expression_reads_a_bounded_number_of_sentences(self):
+        # the cost stays bounded with no budget for all: each expression reads at most MULTI_SAMPLE sentences
+        # of its rarest word, and fewer where they already found enough (MULTI_ENOUGH)
+        rows = [("Il gatto rosso di Tom numero %d." % n, "Tom's red cat number %d." % n) for n in range(400)]
+        self.corpus("it", "en", rows + FILLER_IT)
+        self.dictionary("it", ITALIAN_DICT + [(100, "gatto rosso", "noun", "a red cat", [])])
+        b = wordpack._Builder("it", "en", lambda *_a: None, None, None)
+        b.run(wordpack.path_for("it", "en"))
+        self.assertLessEqual(b.multi_read["gatto rosso"], wordpack.MULTI_SAMPLE)
+        self.assertLess(b.multi_read["gatto rosso"], 400)
+        c = wordpack.open("it", "en")
+        self.addCleanup(c.close)
+        self.assertGreaterEqual(c.execute("SELECT nsent FROM word WHERE key = 'gatto rosso'").fetchone()[0], 3)
+
+    # -- 2.2: a content word the grammar filter dropped ------------------------------------------------
+    def test_a_word_with_a_content_entry_stays_when_its_sentences_name_no_meaning(self):
+        # English come has a page as a preposition ("come Monday"); with CoVoST's colloquial Persian none
+        # of its sentences was matched to a meaning, and the filter took the verb out of English in
+        # Persian.  Here the translations name neither of its lines (no gloss-language dictionary, no
+        # table): come stays.  upon, a preposition only, is still left out, its sentences as silent
+        rows = [("Come here now.", "Vieni qui adesso."),
+                ("Please come with me.", "Per favore vieni con me."),
+                ("They come every day.", "Vengono ogni giorno."),
+                ("Come and see the garden.", "Vieni a vedere il giardino."),
+                ("Once upon a time there was a king.", "C'era una volta un re."),
+                ("He put it upon the table.", "Lo mise sul tavolo."),
+                ("Upon arrival call me.", "All'arrivo chiamami.")]
+        self.corpus("en", "it", rows + [(e, i) for i, e in FILLER_IT])
+        self.dictionary("en", [(1, "come", "verb", "To move nearer.", ["comes", "came"]),
+                               (2, "come", "prep", "(informal) By the time of: come Monday", []),
+                               (3, "upon", "prep", "On, on top of.", [])])
+        c = self.build("en", "it")
+        self.assertIn("come", self.keys(c))
+        self.assertNotIn("upon", self.keys(c))
+
+    def test_the_same_holds_for_a_word_learned_in_another_language(self):
+        # every language: Italian dopo is a preposition ("after") and an adverb ("afterwards, later");
+        # sentences whose translations say neither keep it; sopra, a preposition only, still goes
+        rows = [("Ci vediamo dopo.", "See you then."),
+                ("Dopo andiamo al mare.", "Then we go to the sea."),
+                ("Lo faccio dopo, va bene?", "I will do it next, all right?"),
+                ("Il gatto dorme sopra il letto.", "The cat sleeps on top of the bed."),
+                ("Il libro è sopra il tavolo.", "The book is on top of the table."),
+                ("La chiave è sopra la sedia.", "The key is on top of the chair.")]
+        self.corpus("it", "en", rows + FILLER_IT)
+        self.dictionary("it", ITALIAN_DICT + [(20, "dopo", "prep", "after", []),
+                                              (21, "dopo", "adv", "afterwards, later", []),
+                                              (22, "sopra", "prep", "above, over", [])])
+        with patch.object(wordpack, "GRAMMAR_RANK", 0):
+            c = self.build("it", "en")
+        self.assertIn("dopo", self.keys(c))
+        self.assertNotIn("sopra", self.keys(c))
+
+
 if __name__ == "__main__":
     unittest.main()
