@@ -18,6 +18,10 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 //  d) WITH "LOWEST SOURCE" AT 4 none is drawn: the words only such sentences teach are not studied at all
 //  e) SENTENCES OF THE OLDER FORMAT still open; their pair's page says so and offers to get them again, the size
 //     said first (and the part of it that is sentences with no translation), and after, the offer is gone
+//  g) A PACK THE REAL BUILDER MADE (lib/wordpack.py, not a fixture row): Spanish glossed in English, from a
+//     corpus of format 3 and a dictionary made here, where horno's one translated sentence is too short to use;
+//     the builder reads the sentences nobody translated for it, and horno is studied from them -- a bank cloze
+//     cued by its meaning and a meaning choice, every other word tapped, on the computer and in the app at 390px
 //  f) nothing went wrong: no page error, no traceback, the checkout's config/ as it was
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
@@ -61,6 +65,58 @@ c.executescript("DROP TABLE solo; DROP TABLE stok; DROP TABLE coll;")
 c.commit(); c.close()
 t = time.time() - 60
 os.utime(path, (t, t))
+
+# SPANISH, BUILT FOR REAL: a corpus of format 3 (corpus.create's) with three sentences nobody translated, and a
+# dictionary; horno's one translated sentence is two words long, too short for any exercise
+import lookup
+D = [(1, "el", "article", "the", ["la", "los", "las"]), (2, "ser", "verb", "to be", ["es", "son"]),
+     (3, "horno", "noun", "oven", []), (4, "abuela", "noun", "grandmother", []),
+     (5, "viejo", "adj", "old", ["vieja"]), (6, "muy", "adv", "very", []), (7, "caliente", "adj", "hot", []),
+     (8, "ahora", "adv", "now", []), (9, "poner", "verb", "to put", ["pongo"]), (10, "pastel", "noun", "cake", []),
+     (11, "en", "prep", "in", []), (12, "de", "prep", "of", ["del"]), (13, "y", "conj", "and", []),
+     (14, "listo", "adj", "ready", ["lista"]), (15, "este", "pron", "this", ["esta"]),
+     (16, "perro", "noun", "dog", []), (17, "grande", "adj", "big", []), (18, "gato", "noun", "cat", []),
+     (19, "jardín", "noun", "garden", []), (20, "casa", "noun", "house", []), (21, "estar", "verb", "to be", ["está"])]
+d = lookup.create(lookup.path_for("es"))
+for eid, head, pos, sense, forms in D:
+    d.execute("INSERT INTO entry (id, headword, pos, sense) VALUES (?,?,?,?)", (eid, head, pos, sense))
+    for f in [head] + forms:
+        d.execute("INSERT INTO form (form, entry_id) VALUES (?,?)", (f, eid))
+d.execute("INSERT INTO topic VALUES (3, 0, 'cooking')")
+d.executemany("INSERT INTO meta VALUES (?,?)", [("licence", "CC BY-SA 4.0"), ("built", "2026-12-01")])
+d.commit(); d.close()
+PAIRS = [("¡El horno!", "The oven!"),
+         ("El perro es muy viejo.", "The dog is very old."), ("La abuela es muy vieja ahora.", "Grandmother is very old now."),
+         ("El pastel está listo ahora.", "The cake is ready now."), ("Este pastel es muy grande.", "This cake is very big."),
+         ("El gato está en el jardín.", "The cat is in the garden."), ("La casa de la abuela es grande.", "Grandmother's house is big."),
+         ("El perro de la abuela está en la casa.", "Grandmother's dog is in the house."),
+         ("El gato es muy grande y viejo.", "The cat is very big and old."), ("La casa está caliente ahora.", "The house is hot now."),
+         ("Pongo el pastel en la casa.", "I put the cake in the house."), ("Este jardín es muy grande.", "This garden is very big.")]
+SOLOS = [("El horno de la abuela es viejo.", 8001, "lucia", 5), ("Pongo el pastel en el horno ahora.", 8002, "marco", 3),
+         ("El horno está caliente y el pastel está listo.", 8003, "", None)]
+c = corpus.create(corpus.path_for("es", "en"))
+df = {}
+for i, (src, dst) in enumerate(PAIRS):
+    pid = c.execute("INSERT INTO pair (src, dst, src_no, dst_no, src_by, dst_by) VALUES (?,?,?,?,?,?)",
+                    (src, dst, 9000 + i, 9500 + i, "ann", "bob")).lastrowid
+    ws = corpus.words_of("es", src)
+    c.executemany("INSERT INTO tok (word, pair_id) VALUES (?,?)", [(w, pid) for w in ws])
+    for w in ws:
+        df[w] = df.get(w, 0) + 1
+c.executemany("INSERT INTO df (word, n) VALUES (?,?)", sorted(df.items()))
+for src, no, by, skill in SOLOS:
+    sid = c.execute("INSERT INTO solo (src, ref, src_no, src_by, skill, licence) VALUES (?,?,?,?,?,?)",
+                    (src, "solo:%d" % no, no, by, skill, "CC BY 2.0 FR")).lastrowid
+    c.executemany("INSERT INTO stok VALUES (?,?)", [(w, sid) for w in dict.fromkeys(corpus.words_of("es", src))])
+c.executemany("INSERT INTO meta (key, value) VALUES (?,?)", [("pairs", str(len(PAIRS))), ("built", "2026-12-01"),
+                                                            ("solo", str(len(SOLOS)))])
+c.commit(); c.close()
+os.utime(corpus.path_for("es", "en"), (t, t))
+wordpack.build("es", "en", say=lambda *a: None)
+p = sqlite3.connect(wordpack.path_for("es", "en"))
+got = p.execute("SELECT source, ref FROM sent WHERE key = 'horno' ORDER BY id").fetchall()
+assert got and all(s == 5 for s, _r in got), got
+print("horno", got)
 `;
 
 const configBefore = (await run(PY, ['-c', OWN])).out;
@@ -258,6 +314,55 @@ console.log('e) sentences of the older format: they open, and the page offers to
   await until(async () => !(await pair.locator('[data-corpus-old]').count()), 20000, 'the offer gone once the sentences are new');
   assert(true, 'got again: the offer is gone');
   await pair.close();
+}
+
+console.log('g) a pack the real builder made: horno, whose only usable sentences nobody translated');
+{
+  const pair = await open(desk, '/words/es-en/', 'pair es-en');
+  await pair.waitForSelector('.wd-settings');
+  await pair.locator('.wd-settings summary').click();
+  const said = await pair.locator('[data-pack-state="current"]').innerText();
+  assert(/sentences with no translation/.test(said), 'the real pack names the sentences with no translation: ' + said);
+  await setting(pair, 'direction', 'production');
+  await pair.close();
+  for (const phone of [false, true]) {
+    const ctx = phone ? await ctxOf(true) : desk;
+    const where = phone ? 'in the app at 390px' : 'on the computer';
+    if (phone) {
+      const p2 = await open(ctx, '/words/es-en/', 'pair es-en ' + where);
+      await p2.waitForSelector('.wd-settings');
+      await p2.close();
+    }
+    const st = await open(ctx, '/words/es-en/study?topic=cooking', 'study horno ' + where);
+    const r = await studied(st);
+    eq([r && r.unit, r && r.form], ['horno', 1], where + ': horno, new, as a bank cloze');
+    assert(/^solo:800[123]$/.test(r.sentence), where + ': from a sentence nobody translated: ' + r.sentence);
+    eq(r.cue, ['oven'], where + ': cued by its meaning');
+    assert(/The word means: oven\./.test(await st.locator('#study-stage .ex-prompt').innerText()), where + ': written where a translation would be');
+    await tapsAll(st, where + ', bank cloze');
+    if (phone) eq(await sideways(st), 0, where + ': nothing sideways');
+    await shot(st, phone ? 'g-real-cloze-phone' : 'g-real-cloze-desk');
+    await st.close();
+    if (phone) await ctx.close();
+  }
+  const back = await open(desk, '/words/es-en/', 'pair es-en');
+  await back.waitForSelector('.wd-settings');
+  await back.locator('.wd-settings summary').click();
+  await setting(back, 'direction', 'comprehension');
+  await back.close();
+  for (const phone of [false, true]) {
+    const ctx = phone ? await ctxOf(true) : desk;
+    const where = phone ? 'in the app at 390px' : 'on the computer';
+    const st = await open(ctx, '/words/es-en/study?topic=cooking', 'meaning choice horno ' + where);
+    const r = await studied(st);
+    eq([r && r.unit, r && r.form, r && r.answer], ['horno', 5, 'oven'], where + ': horno, a meaning choice, its meaning the dictionary\'s');
+    assert(/^solo:800[123]$/.test(r.sentence), where + ': from a sentence nobody translated');
+    await tapsAll(st, where + ', meaning choice');
+    if (phone) eq(await sideways(st), 0, where + ': nothing sideways');
+    await shot(st, phone ? 'g-real-choice-phone' : 'g-real-choice-desk');
+    await st.close();
+    if (phone) await ctx.close();
+  }
 }
 
 console.log('f) nothing went wrong');
