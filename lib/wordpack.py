@@ -2351,10 +2351,15 @@ class _Builder:
             kept.append(s)
             return True
 
+        def sure(s):
+            # a harder word whose meaning is still a guess (True: three sentences, no gloss yet)
+            # may lose its sentence at the end (help_glosses): it does not count towards three
+            return all(isinstance(self.early_meaning(self.form_key[f]), str) for f in s.get("hard") or ())
+
         for s in longs:
             take(s)
         for s in shorts:
-            if len(kept) >= 3:
+            if sum(1 for k in kept if sure(k)) >= 3:
                 break
             take(s)
         return kept
@@ -2636,6 +2641,13 @@ class _Builder:
                 senses = self.senses_of(w)
                 got = self.first_gloss(senses) if senses else ""
                 self.line_pos, self.line_tier = keep
+            elif self.tr_senses:
+                # an English word glossed through the translation tables: their first sense is
+                # known now, as a dictionary's gloss is; without one, the guess below
+                keep = self.line_pos, self.line_tier
+                senses = self.table_senses(w)
+                self.line_pos, self.line_tier = keep
+                got = self.first_gloss(senses) if senses else ((w.count or 0) >= 3)
             else:
                 got = (w.count or 0) >= 3
             self._early[key] = got

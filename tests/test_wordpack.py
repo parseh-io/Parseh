@@ -1041,6 +1041,57 @@ class Tables(Tree):
         self.assertEqual(has["table_confirmed"], 1)
 
 
+    def test_a_harder_word_glossed_by_the_tables_helps_an_english_sentence(self):
+        # en-it: zeppelin is in two sentences only (no translation of its own to come), but the
+        # tables gloss it "dirigibile": known before the sentences are chosen, as a dictionary's
+        # gloss is, so plan takes the sentences with zeppelin in them, glossed on a tap.
+        # (Measured on the real en-fa: the guess "three sentences" left level 1 304 of 490 usable)
+        own = [("The plan is very good for us today.", "Il piano è molto buono per noi oggi."),
+               ("We have a plan for the day now.", "Abbiamo un piano per la giornata adesso.")]
+        helped = [("The plan for the zeppelin is good today.", "Il piano per il dirigibile è buono oggi."),
+                  ("We have a plan for the zeppelin now.", "Abbiamo un piano per il dirigibile adesso.")]
+        filler = [("The day is very good for us now.", "La giornata è molto buona per noi adesso."),
+                  ("We are very good today and now.", "Siamo molto bravi oggi e adesso."),
+                  ("The new day is for us today.", "Il nuovo giorno è per noi oggi.")]
+        rows = own + helped + filler
+        self.corpus("en", "it", rows)
+        self.dictionary("en", [(3, "plan", "noun", "A set of intended actions", ["plans"]),
+                               (4, "zeppelin", "noun", "A rigid airship", ["zeppelins"])])
+        add_tables(lookup.path_for("en"), [(3, 0, 0, "intended actions", "it", "piano"),
+                                           (4, 0, 0, "airship", "it", "dirigibile")])
+        common = []
+        for src, _d in rows:
+            common += [w for w in corpus.words_of("en", src) if w not in common and w != "zeppelin"]
+        with open(os.path.join(self.dirs["corpus"], "en.freq.txt"), "w", encoding="utf-8") as f:
+            f.write("\n".join(common) + "\n")
+        # zeppelin, in no list, ranks last: level 1 is every word but it (the forms grouped first)
+        n = self.build("en", "it").execute("SELECT COUNT(*) FROM word").fetchone()[0] - 1
+        with patch.object(wordpack, "BAND_EDGES", (n, n + 100, n + 200, n + 300, n + 400)):
+            c = self.build("en", "it")
+        self.assertEqual(c.execute("SELECT level FROM word WHERE key='zeppelin'").fetchone()[0], 2)
+        got = self.sents(c, "plan")
+        # (the second is a near-duplicate of plan's own "We have a plan for the day now.")
+        mine = {x["src"]: x["help"] for x in got}
+        self.assertIn(helped[0][0], mine)
+        self.assertEqual([h["gloss"] for h in json.loads(mine[helped[0][0]])], ["dirigibile"])
+
+class ChooseShort(unittest.TestCase):
+    """choose(): a short sentence whose harder word's meaning is still a guess does not count
+    towards the three a word needs, so a sure one is taken too (the guess may fail at the end,
+    help_glosses drops that sentence, and the word was left with two: en-fa level 1, 329 -> 383)."""
+
+    def test_a_guessed_help_does_not_count_towards_three(self):
+        b = wordpack._Builder.__new__(wordpack._Builder)
+        b.lens = {"min": 6}
+        b.form_key = {"zep": "zep", "blimp": "blimp"}
+        b.early_meaning = lambda k: {"zep": True, "blimp": "dirigibile"}[k]     # True: a guess
+        b.place = lambda s, w: s.update(words=[s["src"]]) or True
+        cands = [{"src": "s%d" % i, "dup": i, "trans": "", "n": 5, "source": 1, "score": i, "ref": "",
+                  "hard": h} for i, h in enumerate([(), ("zep",), (), ("blimp",), ()])]
+        kept = b.choose(cands, None)
+        # s0 sure, s1 a guess, s2 sure, s3 sure: three sure ones, then stop
+        self.assertEqual([s["src"] for s in kept], ["s0", "s1", "s2", "s3"])
+
 class CoreConcepts(Tree):
     """C8: the basic concepts (lib/lang/en.concepts.json, the Swadesh list) levels 1-2 have no word for."""
 
