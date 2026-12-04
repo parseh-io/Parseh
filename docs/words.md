@@ -1654,6 +1654,19 @@ As built (lane D). The module docstring lists the API; what a later lane needs t
 - Tests: `tests/test_wordspage.py`, `tests/words_solo.mjs` (sentences with no translation), `tests/words_door.mjs` with `tests/words_harness.py` (the builder is a
   stand-in there: four steps a second apart writing a fixture pack).
 
+### A pair with few sentences says so (4 December 2026; brief after the second evaluation, workstream 4)
+
+`wordspage.few_sentences(bands)` reads the pack's meta `bands` (per level `words` and `usable`: the words with
+three sentences or more, counted by the builder) and answers `{"words", "usable", "levels": [1, 3]}` when
+fewer than `FEW_SENTENCES_LINE` (0.95, the evaluation's own line) of the words of levels 1-3 are usable, else
+`None` (also for a pack built before `bands`). `pack_state` carries it as `few_sentences`, so the pair's page
+on a computer and on a device that got the pack says it alike: a `[data-few-sentences]` line in the status
+card, above Study, with the figures and the reason (few sentences in the language with a translation are free
+to use). One rule for every pair; Hindi-English is the only one under it as the second evaluation measured it.
+The name is not `thin`: `getfreq.thin(code, gloss)` is a pair whose sentences tie most ranks (a frequency list
+and a dictionary are offered for it), another thing. Tests: `tests/test_words_few.py`, `tests/words_few.mjs`
+(two fixture packs, one under the line and one on it).
+
 ### A machine's reading of a source 5 sentence (lane C, 4 December 2026; brief 5.2)
 
 The packs hold no machine translation. A reading is made on the computer or device when asked, through the
