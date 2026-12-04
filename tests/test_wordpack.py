@@ -637,6 +637,42 @@ class WithDictionary(Tree):
         self.assertEqual(wordpack.about("it", "en")["has"]["used"]["pivots"], 1)
 
 
+    def test_pivots_for_a_word_short_of_three_after_its_direct_pairs(self):
+        # brief 1.2: pivoted pairs were read only for a word with no sentence at all (Persian used 970
+        # of its corpus's 6,973).  Now a word the direct pairs leave short of three reads them, after
+        # its own; one with three needs none; a pivot may hold the one harder word a direct pair may,
+        # glossed on a tap
+        direct = [CANE[0], CANE[2]]
+        zep = [("Lo zeppelin vola sopra la città oggi.", "The zeppelin flies over the city today."),
+               ("Mio fratello guarda lo zeppelin ogni sera.", "My brother watches the zeppelin every evening."),
+               ("Domani lo zeppelin parte alle otto.", "Tomorrow the zeppelin leaves at eight.")]
+        piv = [("Il mio cane corre sempre dietro ai gatti.", "My dog always runs after cats.",
+                5, 7, "fra", "Mon chien court toujours après les chats.", 6, 2),
+               ("Il cane guarda lo zeppelin dalla finestra.", "The dog watches the zeppelin from the window.",
+                8, 9, "fra", "Le chien regarde le zeppelin.", 10, 1),
+               ("Il nostro piano per la festa è pronto.", "Our plan for the party is ready.",
+                11, 12, "fra", "Notre plan pour la fête est prêt.", 13, 1)]
+        rows = direct + PIANO_PLAN + zep + FILLER_IT
+        self.corpus("it", "en", rows, pivots=piv)
+        n = self.common_list(rows + [p[:2] for p in piv], but=("zeppelin",))
+        with patch.object(wordpack, "BAND_EDGES", (n, n + 100, n + 200, n + 300, n + 400)):
+            c = self.build()
+        self.assertEqual(c.execute("SELECT level FROM word WHERE key='zeppelin'").fetchone()[0], 2)
+        got = self.sents(c, "cane")
+        self.assertEqual([x["source"] for x in got], [1, 1, 4, 4], [x["src"] for x in got])
+        self.assertEqual(sorted(x["src"] for x in got[:2]), sorted(x[0] for x in direct))
+        helped = [x for x in got if x["help"]]
+        self.assertEqual([x["src"] for x in helped], [piv[1][0]])
+        h = json.loads(helped[0]["help"])
+        self.assertEqual([x["key"] for x in h], ["zeppelin"])
+        self.assertTrue(h[0]["gloss"])
+        self.assertEqual(helped[0]["level"], 1)
+        # piano has four direct pairs: its pivot is not read
+        self.assertEqual({x["source"] for x in self.sents(c, "piano")}, {1})
+
+    def common_list(self, rows, but=()):
+        return Sentences.common_list(self, rows, but)
+
     def test_a_pivot_table_without_the_middles_author_still_builds(self):
         # a corpus fetched before the middle's author was kept: never re-fetched behind the
         # learner's back; the middle is "author not known" (None), not "nobody named" ('')
