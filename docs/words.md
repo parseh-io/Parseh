@@ -688,7 +688,8 @@ These run in `load_words`, where the words and their ranks are made, before any 
   `has.interjections_left_out`.
 - **A basic concept that sits deeper is moved to level 2** (7.2, `core_moves`). After the ranks are made,
   each concept of the basic-concept list that levels 1–2 have no word for (read as `core_check` reads them,
-  but by each word's first dictionary meaning, as no translation is counted yet) and whose word the
+  but by each entry's first dictionary meaning, as no translation is counted yet, a verb's for a verb concept
+  and any other's for the rest: Italian nuoto "swimming" is no word for "to swim") and whose word the
   dictionary names is in the pack at a later level: that word moves to the end of level 2, so that its
   sentences are chosen for level 2. Level 2 keeps its size; the words it displaces open level 3, and a
   concept's word already at level 2 is never one of them (Bauch, Berg, Brust had been pushed out). Never an

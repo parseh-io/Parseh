@@ -4151,30 +4151,33 @@ class _Builder:
             return order
         self.dictionary_helps()
         gx, english = self.gx, self.L.code == "en"
-        have = set()
+        have = {True: set(), False: set()}      # by verb or not: a verb concept is a verb's (core_word)
         for w in order:
             if w.level > CORE_LEVELS:
                 break
             if english:
-                have |= {w.key, w.head.lower()}
+                have[True] |= {w.key, w.head.lower()}
+                have[False] |= {w.key, w.head.lower()}
             elif w.entries:
                 # each entry's first meaning's first gloss, as the check reads a word's gloss (weit is "far,
-                # wide": far, and breit is still wide's word)
-                q = "SELECT sense FROM entry WHERE id IN (%s)" % ",".join("?" * len(w.entries))
-                for (sense,) in self.dict.execute(q, w.entries):
+                # wide": far, and breit is still wide's word); a verb's for a verb concept, any other's for
+                # the rest (Italian nuoto "swimming" at level 2 is no word for "to swim")
+                q = "SELECT sense, pos FROM entry WHERE id IN (%s)" % ",".join("?" * len(w.entries))
+                for sense, pos in self.dict.execute(q, w.entries):
                     first = re.split(r"[;,]", _PAREN_RE.sub("", (sense or "").split("\n")[0]))[0]
-                    have |= gx.keys(first)
+                    have[pos == "verb"] |= gx.keys(first)
         move, keep = [], set()
         for item in data.get("concepts") or ():
             words = [x for x in item.get("words") or () if x]
             keys = {x.lower() for x in words} if english else {k for x in words for k in gx.keys(x)}
-            word, _gloss = self.core_word(words, (item.get("concept") or "").startswith("to "))
+            verb = (item.get("concept") or "").startswith("to ")
+            word, _gloss = self.core_word(words, verb)
             got = self.words.get(word.key) if word is not None else None
             if got is None:
                 continue
             if got.level <= CORE_LEVELS:
                 keep.add(id(got))            # a concept's word at level 2 already is not displaced
-            elif not keys & have and got not in move:
+            elif not keys & have[verb] and got not in move:
                 move.append(got)
         if not move:
             return order
