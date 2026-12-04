@@ -261,15 +261,17 @@ CORE_SAID = {"deeper": "later", "another meaning": "with another meaning", "left
 
 def core_summary(raw):
     """The basic-concept check of a pack (wordpack.core_check, C8) for the pair's page: None for a
-    pack built without it, else {"list", "licence", "levels", "concepts", "covered", "seeded",
-    "missing": [{"concept", "word", "level", "status", "said"}]}."""
+    pack built without it, else {"list", "licence", "levels", "concepts", "covered", "seeded", "moved",
+    "missing": [{"concept", "word", "level", "status", "said"}]}; "moved" counts the words moved up to
+    level 2 for their concept (wordpack.core_moves, 7.2), None for a pack built before."""
     try:
         core = json.loads(raw) if raw else None
     except ValueError:
         return None
     if not isinstance(core, dict):
         return None
-    out = {k: core.get(k) for k in ("list", "source", "licence", "levels", "concepts", "covered", "seeded")}
+    out = {k: core.get(k) for k in ("list", "source", "licence", "levels", "concepts", "covered", "seeded",
+                                    "moved")}
     out["missing"] = [dict({k: m.get(k) for k in ("concept", "word", "level", "status")},
                            said=CORE_SAID.get(m.get("status"), m.get("status") or ""))
                       for m in core.get("missing") or () if isinstance(m, dict)]

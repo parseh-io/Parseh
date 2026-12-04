@@ -827,7 +827,8 @@ console.log('j) a fetched pack behind, the sheet\'s size and room, a corpus fetc
   await page.locator('[data-core] summary').click();
   const coreText = await page.locator('[data-core]').textContent();
   assert(core && core.concepts === 207 && new RegExp('Basic concepts: ' + core.covered + ' of 207 have a word in levels 1').test(coreText) &&
-         await page.locator('[data-core] li').count() === core.missing.length && /Swadesh/.test(coreText),
+         await page.locator('[data-core] li').count() === core.missing.length && /Swadesh/.test(coreText) &&
+         core.moved === 40 && coreText.includes('; 40 of them moved up to level 2'),
          'the pair\'s page says which basic concepts levels 1-2 have no word for: ' + coreText.slice(0, 160));
   await page.close();
 }

@@ -666,6 +666,8 @@ def build_entry(a, reg):
         entry["like"] = like.code
         if like.compounds == "parts":
             entry["compounds"] = "parts"
+        if like.noun_capitals:
+            entry["noun_capitals"] = True
     entry["_slot"] = slot                 # not part of the row; popped by the caller
     return entry
 

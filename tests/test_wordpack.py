@@ -1424,7 +1424,8 @@ class Grouping(Tree):
         # ها "yeah" took the rank of every plural and stood at level 1.  Ranked by the sentences left
         # it once the plurals are joined, it comes after the words it is written after
         self.corpus("fa", "en", APART + FA + [("ها، راست می گویی.", "Yeah, you are right.")])
-        self.dictionary("fa", FA_DICT + [(9, "ها", "intj", "yeah", [])])
+        # (its meaning "yes" here: an interjection with no social word's meaning is no word of the pack, 3.7)
+        self.dictionary("fa", FA_DICT + [(9, "ها", "intj", "yes", [])])
         with open(os.path.join(self.dirs["corpus"], "fa.freq.txt"), "w", encoding="utf-8") as f:
             f.write("\n".join(["ها", "می", "کتاب", "کار", "پدر"]) + "\n")
         with patch.object(wordpack, "FREQ_COVER", 0.0):
@@ -1524,6 +1525,327 @@ class Grouping(Tree):
         self.assertEqual(self.key_of(c, "comprata"), "comprare")
         self.assertIn("comprata", {s["form"] for s in self.sents(c, "comprare")})
 
+
+
+class WhichWord(Tree):
+    """a0.8.0's second round, lane B: the word a form belongs to (2.1-2.5, 3.3) and what is a word of the
+    pack (3.1, 3.2, 3.4, 3.5, 3.7, 7.2)."""
+
+    def loaded(self, code, gloss="en"):
+        """A builder that has read the words (gloss_pass and load_words), as the build does first."""
+        b = wordpack._Builder(code, gloss, lambda *_a: None, None, None)
+        b.c = wordpack._ro(corpus.path_for(code, gloss))
+        self.addCleanup(b.c.close)
+        tabs = wordpack._tables(b.c)
+        b.numbers = {"src_no", "dst_no"} <= wordpack._cols(b.c, "pair")
+        b.pivots = {"pivot", "ptok"} <= tabs
+        b.gloss_pass(lambda _x: None)
+        b.load_words(lambda _x: None)
+        return b
+
+    def key_of(self, c, form):
+        r = c.execute("SELECT key FROM form WHERE form = ?", (form,)).fetchone()
+        return r[0] if r else None
+
+    # -- 2.1: the sentences say which word -----------------------------------------------------------
+    CA_SOC = [("Jo soc el teu amic de sempre.", "I am your friend forever."),
+              ("Ara soc molt feliç aquí.", "Now I am very happy here."),
+              ("No soc el teu germà gran.", "I am not your older brother."),
+              ("Avui soc a casa tot el dia.", "Today I am at home all day."),
+              ("Encara soc jove per això.", "I am still young for that."),
+              ("Potser soc massa cansat ara.", "Maybe I am too tired now.")]
+    CA_FILL = [("El gat dorm al sofà.", "The cat sleeps on the sofa."),
+               ("La nena llegeix un llibre.", "The girl reads a book."),
+               ("Mengem pa cada matí.", "We eat bread every morning."),
+               ("El tren surt a les vuit.", "The train leaves at eight."),
+               ("Tinc una casa nova.", "I have a new house."),
+               ("Ell escriu una carta.", "He writes a letter.")]
+    CA_DICT = [(1, "soc", "noun", "stump, stub", ["socs"]),
+               (2, "ser", "verb", "to be", ["soc", "és", "som", "era"]),
+               (3, "gat", "noun", "cat", []), (4, "llibre", "noun", "book", [])]
+
+    def test_a_form_whose_sentences_all_say_another_word_is_that_word(self):
+        # Catalan soc has a page of its own (a stump) and is "I am" in every sentence: ser's, not the stump's
+        self.corpus("ca", "en", self.CA_SOC + self.CA_FILL)
+        self.dictionary("ca", self.CA_DICT)
+        b = self.loaded("ca")
+        self.assertEqual(b.form_key["soc"], "ser")
+        self.assertEqual(b.regrouped.get("soc"), "ser")
+        self.assertEqual(b.contested["soc"], {"soc": 0, "ser": 6})
+
+    def test_a_form_whose_sentences_say_its_own_page_stays_there(self):
+        rows = [("Vam tallar el soc vell.", "We cut the old stump."),
+                ("El soc del pi és gran.", "The pine stump is big."),
+                ("Seu sobre el soc, si us plau.", "Sit on the stump, please.")]
+        self.corpus("ca", "en", rows + self.CA_FILL)
+        self.dictionary("ca", self.CA_DICT)
+        b = self.loaded("ca")
+        self.assertEqual(b.form_key["soc"], "soc")
+        self.assertNotIn("soc", b.regrouped)
+
+    def test_with_an_analyzer_a_regrouped_form_gives_the_other_word_its_sentence(self):
+        # the sentences regroup soc under ser; the one where the analyzer reads the noun soc comes back to the
+        # stump (alt_sentences) and leaves ser (refine)
+        class Fake(Analyzed.Fake):
+            def languages(self):
+                return ("ca",)
+        stump = ("Vaig seure al soc del jardí.", "I sat on the garden stump.")
+        socs = [("Els socs del bosc són vells.", "The forest stumps are old."),
+                ("Hi ha socs per tot arreu.", "There are stumps everywhere."),
+                ("Vam cremar els socs secs.", "We burned the dry stumps.")]
+        more = [("Sempre soc puntual a la feina.", "I am always on time at work."),
+                ("Aquí soc el cap de la colla.", "Here I am the head of the group."),
+                ("Ja soc gran per jugar.", "I am already old to play."),
+                ("Avui no soc al despatx.", "Today I am not at the office.")]
+        self.corpus("ca", "en", self.CA_SOC + more + [stump] + socs + self.CA_FILL * 2)
+        self.dictionary("ca", self.CA_DICT)
+        analyzer.reset([Fake({"soc": lambda prev: ("soc", "NOUN") if prev.lower() == "al" else ("ser", "AUX"),
+                              "socs": lambda _p: ("soc", "NOUN")})])
+        self.addCleanup(analyzer.reset, ())
+        with patch.object(wordpack, "EXPLAIN_RANK", 0):
+            c = self.build("ca", "en")
+        self.assertEqual(wordpack.about("ca", "en")["has"]["analysis"], "udpipe")
+        self.assertIn(stump[1], [s["dst"] for s in self.sents(c, "soc")])
+        self.assertNotIn(stump[1], [s["dst"] for s in self.sents(c, "ser")])
+        self.assertIn("I am your friend forever.", [s["dst"] for s in self.sents(c, "ser")])
+
+    # -- 2.2: German case, sentence by sentence ------------------------------------------------------
+    DE_MACHT = [("Er macht jeden Morgen seine Hausaufgaben.", "He does his homework every morning."),
+                ("Sie macht heute einen Kuchen.", "She is making a cake today."),
+                ("Was macht dein Bruder jetzt?", "What is your brother doing now?"),
+                ("Das macht er immer so.", "He always does that like that."),
+                ("Er hat keine Macht über uns.", "He has no power over us."),
+                ("Die Macht des Königs war groß.", "The king's power was great."),
+                ("Macht ist nicht alles im Leben.", "Power is not everything in life."),
+                ("Macht euch keine Sorgen.", "Do not worry.")]
+    DE_DICT = [(1, "machen", "verb", "to make, to do", ["macht", "machte"]),
+               (2, "Macht", "noun", "power, might", ["Mächte"]),
+               (3, "Sorge", "noun", "worry, care", ["Sorgen"])]
+
+    def test_a_german_noun_and_a_verb_form_are_told_apart_by_the_capital_and_the_translation(self):
+        # macht is machen's where it is written small; Macht "power" is the noun's mid-sentence, and at a
+        # sentence's start where the translation says power ("Macht ist nicht alles"); "Macht euch keine
+        # Sorgen" says neither and goes with the form's habit, which is small
+        self.corpus("de", "en", self.DE_MACHT)
+        self.dictionary("de", self.DE_DICT)
+        c = self.build("de", "en")
+        noun = {s["dst"] for s in self.sents(c, "macht")}
+        verb = {s["dst"] for s in self.sents(c, "machen")}
+        self.assertEqual(noun, {"He has no power over us.", "The king's power was great.",
+                                "Power is not everything in life."})
+        self.assertIn("He does his homework every morning.", verb)
+        self.assertFalse(noun & verb)
+        for s in self.sents(c, "macht"):
+            self.assertEqual(s["src"][s["at"]:s["at"] + s["len"]], "Macht")
+        self.assertEqual(wordpack.about("de", "en")["has"]["split_by_case"], 3)
+
+    def test_with_an_analyzer_a_sentence_start_goes_by_its_part_of_speech(self):
+        class Fake(Analyzed.Fake):
+            def languages(self):
+                return ("de",)
+        rows = self.DE_MACHT + [("Macht verdirbt den Charakter.", "It corrupts character.")]
+        self.corpus("de", "en", rows)
+        self.dictionary("de", self.DE_DICT)
+        # (the stand-in reads a sentence's first word by the word before it, the last of the sentence before)
+        analyzer.reset([Fake({"macht": lambda prev: ("machen", "VERB") if prev.lower() in ("er", "sie", "was", "das")
+                              else ("Macht", "NOUN")})])
+        self.addCleanup(analyzer.reset, ())
+        b = self.loaded("de")
+        self.assertTrue(b.analyzer_here())
+        # the analyzer calls every sentence-start Macht a noun: four of them, with the mid-sentence two
+        self.assertEqual(b.df.get("Macht"), 5)
+
+    # -- 2.3, 2.4, 2.5 --------------------------------------------------------------------------------
+    def test_a_persian_colloquial_form_goes_to_its_word_through_the_normaliser(self):
+        # کنه is a tick in the dictionary and "(he) does" in speech: the normaliser's route (kardan) wins
+        rows = [("نمی دونم چی کار کنه.", "I don't know what he should do."),
+                ("اون باید این کار رو کنه.", "He has to do this."),
+                ("بذار هر کاری می خواد کنه.", "Let him do whatever he wants.")]
+        self.corpus("fa", "en", rows + FA)
+        self.dictionary("fa", [e for e in FA_DICT if e[1] != "کردن"] + [(2, "کردن", "verb", "to do", ["کرد", "کنم", "کند"]),
+                                                                (50, "کنه", "noun", "tick (arachnid)", [])])
+        b = self.loaded("fa")
+        self.assertEqual(b.form_key["کنه"], "کردن")
+
+    def test_an_arabic_form_with_a_word_attached_goes_to_the_peeled_word(self):
+        # وقد has a page of its own (to kindle); "and he has ..." in its sentences is قد after و
+        rows = [("وقد وصل الرجل الى البيت.", "And the man has arrived home."),
+                ("وقد قال ذلك امس.", "And he has said that yesterday."),
+                ("وقد ذهبت الى المدرسة.", "And she has gone to school."),
+                ("وقد اكل الولد الخبز.", "And the boy has eaten the bread."),
+                ("وقد كتب رسالة طويلة.", "And he has written a long letter."),
+                ("وقد شرب الماء البارد.", "And he has drunk the cold water."),
+                ("وقد فتح الباب ببطء.", "And he has opened the door slowly."),
+                ("وقد نام الطفل مبكرا.", "And the child has slept early."),
+                ("وقد رأيت القمر الليلة.", "And I have seen the moon tonight."),
+                ("وقد سمعت الخبر اليوم.", "And I have heard the news today.")]
+        fill = [("البيت كبير.", "The house is big."), ("الولد صغير.", "The boy is small."),
+                ("الماء بارد.", "The water is cold."), ("القمر جميل.", "The moon is beautiful."),
+                ("الرجل طويل.", "The man is tall."), ("الكتاب جديد.", "The book is new.")] * 3
+        self.corpus("ar", "en", rows + fill)
+        self.dictionary("ar", [(1, "وقد", "verb", "to kindle, to light (a fire)", []),
+                               (2, "قد", "particle", "has, have (with the perfect)\nmay, might", []),
+                               (3, "بيت", "noun", "house", []), (4, "ماء", "noun", "water", [])])
+        b = self.loaded("ar")
+        self.assertEqual(b.form_key["وقد"], "قد")
+
+    def test_a_page_that_is_only_another_word_s_spelling_joins_that_word(self):
+        # bel is "preconsonantal form of bello": its sentences, its rank and its gloss are bello's
+        rows = [("Che bel giorno oggi!", "What a beautiful day today!"),
+                ("Ha un bel giardino.", "He has a beautiful garden."),
+                ("Il tempo è bello.", "The weather is beautiful.")]
+        self.corpus("it", "en", rows + CANE + FILLER_IT)
+        self.dictionary("it", ITALIAN_DICT + [(60, "bello", "adj", "beautiful, nice", ["bella"]),
+                                              (61, "bel", "adj", "preconsonantal form of bello", [])])
+        c = self.build()
+        self.assertEqual(self.key_of(c, "bel"), "bello")
+        self.assertIsNone(c.execute("SELECT 1 FROM word WHERE key = 'bel'").fetchone())
+        self.assertIn("bel", {s["form"] for s in self.sents(c, "bello")})
+
+    # -- 3.3: names -------------------------------------------------------------------------------------
+    def test_an_english_name_with_a_noun_page_is_a_name(self):
+        # George has a page as a noun too (a slang word); English does not write its nouns with a capital, so
+        # the name test is asked, and its capital mid-sentence says name
+        rows = [("I saw George at the station yesterday.", "Ho visto George alla stazione ieri."),
+                ("Tell George that dinner is ready.", "Di' a George che la cena è pronta."),
+                ("We are waiting for George here.", "Aspettiamo George qui."),
+                ("The dog sleeps on the sofa.", "Il cane dorme sul divano."),
+                ("My dog is very old.", "Il mio cane è molto vecchio."),
+                ("Your dog runs fast.", "Il tuo cane corre veloce.")]
+        self.corpus("en", "it", rows)
+        self.dictionary("en", [(1, "George", "noun", "an automatic pilot (slang)", []),
+                               (2, "George", "name", "a male given name", []),
+                               (3, "dog", "noun", "a domesticated canine", ["dogs"])])
+        c = self.build("en", "it")
+        keys = {k for (k,) in c.execute("SELECT key FROM word")}
+        self.assertNotIn("george", keys)
+
+    def test_a_german_noun_with_a_name_page_that_its_translation_keeps_is_a_name(self):
+        # Charlotte is a dessert's page and a name's: the translation writes Charlotte as it is, so a name;
+        # Zeit has a name's page (the newspaper) and is "time" in the translation, so a word
+        rows = [("Ich habe Charlotte gestern gesehen.", "I saw Charlotte yesterday."),
+                ("Wir warten auf Charlotte.", "We are waiting for Charlotte."),
+                ("Das Buch gehört Charlotte.", "The book belongs to Charlotte."),
+                ("Ich habe keine Zeit heute.", "I have no time today."),
+                ("Wir haben viel Zeit.", "We have a lot of time."),
+                ("Die Zeit vergeht schnell.", "Time passes quickly.")]
+        self.corpus("de", "en", rows)
+        self.dictionary("de", [(1, "Charlotte", "noun", "charlotte (dessert)", []),
+                               (2, "Charlotte", "name", "a female given name", []),
+                               (3, "Zeit", "noun", "time", ["Zeiten"]), (4, "Zeit", "name", "a newspaper", []),
+                               (5, "Buch", "noun", "book", [])])
+        c = self.build("de", "en")
+        keys = {k for (k,) in c.execute("SELECT key FROM word")}
+        self.assertNotIn("charlotte", keys)
+        self.assertIn("zeit", keys)
+
+    # -- 3.1: the grammar filter by the sentences ----------------------------------------------------------
+    def test_a_word_with_a_grammar_page_stays_when_its_sentences_use_a_content_meaning(self):
+        # know has a page as a particle too (y'know); its sentences say sai and sa, which the Italian
+        # dictionary gives as forms of sapere, the word the verb's table names.  I is a pronoun and stays
+        rows = [("I know the answer.", "Io so la risposta."),
+                ("Do you know where he is?", "Sai dove si trova?"),
+                ("You know that I am right.", "Sai che ho ragione."),
+                ("You know my sister.", "Sai mia sorella."),
+                ("You know the city well.", "Sai bene la città."),
+                ("She does not know the way.", "Lei non sa la strada."),
+                ("He does not know my name.", "Lui non sa il mio nome."),
+                ("I know your brother.", "Io so tuo fratello.")]
+        self.corpus("en", "it", rows + [(e, i) for i, e in FILLER_IT])
+        self.dictionary("en", [(1, "know", "verb", "To perceive the truth of something.", ["knows", "knew"]),
+                               (2, "know", "particle", "(colloquial) Used as a filler: you know", []),
+                               (3, "I", "pron", "The speaker or writer", []),
+                               (4, "I", "particle", "(dialectal) in", [])])
+        add_tables(lookup.path_for("en"), [(1, 0, 0, "be certain", "it", "sapere"),
+                                           (3, 0, 0, "the speaker", "it", "io")])
+        self.dictionary("it", [(1, "sapere", "verb", "to know", ["so", "sai", "sa", "sanno"])])
+        c = self.build("en", "it")
+        keys = {k for (k,) in c.execute("SELECT key FROM word")}
+        self.assertIn("know", keys)
+        self.assertIn("i", keys)
+
+    # -- 3.2: the frequency list where the corpus agrees ---------------------------------------------------
+    def test_a_list_word_the_corpus_barely_has_ranks_by_the_corpus(self):
+        # the list puts t (don't cut at the apostrophe) third; the corpus has it once among words that have
+        # hundreds: it ranks where the corpus's counts fall to one
+        import itertools
+        letters = "bcdfglmnprstvz"
+        names = ["".join(p) + "a" for p in itertools.product(letters, "aeiou", "lnr")][:150]
+        rows = []
+        for i, w in enumerate(names):
+            rows += [("%s %s." % (w, w), "%s." % w)] * max(1, 150 - i)
+        rows.append(("ott ott t.", "t."))
+        self.corpus("it", "en", rows)
+        with open(os.path.join(self.dirs["corpus"], "it.freq.txt"), "w", encoding="utf-8") as f:
+            f.write("\n".join(names[:2] + ["t"] + names[2:]) + "\n")
+        b = self.loaded("it")
+        self.assertEqual(b.words[names[0]].rank, 1)
+        self.assertGreater(b.words["t"].rank, 140)
+        self.assertIn("t", b.list_moved)
+        self.assertNotIn(names[2], b.list_moved)
+        self.assertEqual(b.has["list_ranks_not_believed"], len(b.list_moved))
+
+    # -- 3.4, 3.5, 3.7 ---------------------------------------------------------------------------------------
+    def test_a_form_that_is_only_an_affix_s_page_is_no_word(self):
+        rows = [("Lui è il mio ex da anni.", "He has been my ex for years."),
+                ("La sua ex vive a Roma.", "His ex lives in Rome."),
+                ("Ho visto il tuo ex ieri.", "I saw your ex yesterday.")]
+        self.corpus("it", "en", rows + CANE + FILLER_IT)
+        self.dictionary("it", ITALIAN_DICT + [(70, "ex-", "prefix", "former", [])])
+        b = self.loaded("it")
+        self.assertIn("ex", b.not_words)
+        self.assertNotIn("ex", b.form_key)
+        self.assertNotIn("ex", b.peeled)
+
+    def test_a_form_in_another_script_is_no_word_and_counts_as_a_name(self):
+        rows = [("Lui dice привет ogni mattina.", "He says hello every morning."),
+                ("Lei ha scritto привет sul foglio.", "She wrote hello on the sheet."),
+                ("Il bambino dice привет a tutti.", "The child says hello to everyone.")]
+        self.corpus("it", "en", rows + CANE + FILLER_IT)
+        b = self.loaded("it")                     # no dictionary: every form was a word
+        self.assertNotIn("привет", b.words)
+        self.assertIn("привет", b.names)
+        self.assertEqual(b.flevel["привет"], 0)
+        self.dictionary("it", ITALIAN_DICT)
+        b = self.loaded("it")
+        self.assertNotIn("привет", b.form_key)
+        self.assertIn("привет", b.names)
+
+    def test_an_interjection_is_left_out_unless_it_is_a_social_word(self):
+        rows = [("Boh, non lo so.", "Dunno, I don't know."), ("Boh, chi lo sa?", "Who knows?"),
+                ("Lui ha detto boh.", "He said dunno."),
+                ("Ciao, come stai?", "Hello, how are you?"), ("Ciao a tutti!", "Hello everyone!"),
+                ("Lei mi ha detto ciao.", "She said hello to me.")]
+        self.corpus("it", "en", rows + CANE + FILLER_IT)
+        self.dictionary("it", ITALIAN_DICT + [(80, "boh", "intj", "dunno, who knows", []),
+                                              (81, "boh", "noun", "a shrug", []),
+                                              (82, "ciao", "intj", "hello!/goodbye!", [])])
+        b = self.loaded("it")
+        self.assertNotIn("boh", b.words)
+        self.assertIn("boh", b.names)
+        self.assertEqual(b.interjections, {"boh"})
+        self.assertIn("ciao", b.words)
+
+    # -- 7.2: a basic concept that sits deeper -----------------------------------------------------------------
+    def test_a_basic_concept_s_word_deeper_down_is_moved_to_the_end_of_level_2(self):
+        # with levels of two words, largo ("wide", a basic concept) is the corpus's seventh word: it moves to
+        # level 2's end, and the word it displaces opens level 3
+        words = ["casa", "gatto", "pane", "tavolo", "porta", "vino", "largo", "sedia"]
+        rows = []
+        for i, w in enumerate(words):
+            rows += [("Il %s è qui %d." % (w, j), "The %s is here." % w) for j in range(20 - 2 * i)]
+        self.corpus("it", "en", rows)
+        self.dictionary("it", [(i + 1, w, "noun" if w != "largo" else "adj",
+                                {"largo": "wide, broad"}.get(w, "thing %d" % i), [])
+                               for i, w in enumerate(words)])
+        with patch.object(wordpack, "BAND_EDGES", (2, 4, 6, 8, 10)):
+            b = self.loaded("it")
+            order = sorted(b.words.values(), key=lambda w: w.rank)
+            self.assertEqual(b.core_moved, ["largo"])
+            self.assertEqual((b.words["largo"].rank, b.words["largo"].level), (4, 2))
+            self.assertEqual(sum(1 for w in order if w.level == 2), 2)
+            self.assertEqual(b.words["pane"].level, 2)
+            self.assertEqual((b.words["tavolo"].rank, b.words["tavolo"].level), (5, 3))
 
 
 if __name__ == "__main__":
