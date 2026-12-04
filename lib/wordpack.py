@@ -684,6 +684,16 @@ class _Builder:
                     self.fold_head(entries[en[0]][0]) != f,
                     bool(_STALE_NOTE.search(en[1])),
                     -head_df(en[0]), en[0]))
+                head = entries[best[0]][0]
+                small = [en for en in words_ if entries[en[0]][0][:1] == entries[en[0]][0][:1].lower()
+                         and entries[en[0]][0][:1] != entries[en[0]][0][:1].upper()]
+                if small and head[:1] != head[:1].lower() and self.written_small(f):
+                    # CASE SAYS WHICH: German's macht is a form of machen where the text writes it small,
+                    # and Macht "power" only with its capital; the folded form had made it the noun
+                    best = min(small, key=lambda en: (
+                        self.fold_head(entries[en[0]][0]) != f,
+                        bool(_STALE_NOTE.search(en[1])),
+                        -head_df(en[0]), en[0]))
                 w = self._word_for(best[0], words)
                 key = w.key
                 w.forms.add(f)
@@ -838,6 +848,24 @@ class _Builder:
         got = self._best(opts) if opts else None
         self._peel_cache[f] = got
         return got
+
+    def written_small(self, f):
+        """Is this form written small in the middle of most of its sentences (a sample of SAMPLE)?"""
+        rows = self.c.execute(
+            "SELECT p.src FROM tok t JOIN pair p ON p.id = t.pair_id WHERE t.word = ? LIMIT %d" % SAMPLE,
+            (f,)).fetchall()
+        mid = small = 0
+        for (src,) in rows:
+            for m in re.finditer(r"\S+", src):
+                tok = self.lookup._bare(m.group(0), self.L)
+                if not tok or self.fold(tok) != f:
+                    continue
+                before = src[:m.start()].rstrip()
+                if not before or _SENT_END.search(before) or before[-1] in "\"'“«:—-":
+                    continue
+                mid += 1
+                small += tok[0] == tok[0].lower()
+        return mid >= 3 and small >= 0.5 * mid
 
     def form_is_name(self, f):
         """Is this form a name, by the tests a word is put to (is_name for a

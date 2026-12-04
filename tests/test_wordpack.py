@@ -1424,6 +1424,21 @@ class Grouping(Tree):
         self.assertIn("frau", keys)
         self.assertNotIn("tom", keys)
 
+    def test_a_form_written_small_is_the_verb_s_and_not_the_capitalised_noun_s(self):
+        # macht is a form of machen where the text writes it small, and Macht "power" only with its capital:
+        # the folded form had grouped habe, muss, würde and macht under Habe, Muss, Würde and Macht
+        rows = [("Er macht jeden Morgen seine Hausaufgaben.", "He does his homework every morning."),
+                ("Sie macht heute einen Kuchen.", "She is making a cake today."),
+                ("Das macht mir wirklich Spaß.", "That is really fun for me."),
+                ("Was macht dein Bruder jetzt?", "What is your brother doing now?"),
+                ("Die Macht des Königs war groß.", "The king's power was great."),
+                ("Er hat keine Macht über uns.", "He has no power over us.")]
+        self.corpus("de", "en", rows)
+        self.dictionary("de", [(1, "machen", "verb", "to make, to do", ["macht", "machte"]),
+                               (2, "Macht", "noun", "power, might", ["Mächte"])])
+        c = self.build("de", "en")
+        self.assertEqual(self.key_of(c, "macht"), "machen")
+
     def test_a_name_behind_an_elision_is_kept_and_a_surname_page_is_not_a_name(self):
         # dell'India is one token written small first: the capital after the apostrophe makes it a name, so
         # it is not peeled to indio; dell'acqua is the surname Dell'Acqua's page in the dictionary, and in
