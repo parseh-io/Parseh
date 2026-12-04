@@ -301,8 +301,10 @@ def estimate_size(code, gloss, pairs=None):
 def packs_here():
     """What this computer says to a device of every pair it has sentences for
     (its capabilities' `word_packs`): {"it-en": {"corpus_built", "dict_built",
-    "pairs", "pack": None | {"state", "size", "made_at"}}}.  A device judges by it
-    whether a pack it fetched from here is behind, and how big one would be."""
+    "pairs", "pack": None | {"state", "size", "made_at"}, "dict_fetch"}}.  A device judges by it
+    whether a pack it fetched from here is behind, and how big one would be.  `dict_fetch`: the
+    bytes this computer downloads first when it builds the pack (a thin pair with no dictionary here,
+    build_for_job), 0 when none; the device's sheet says it before anything is asked."""
     import corpus
     out = {}
     for name in corpora_here():
@@ -315,6 +317,12 @@ def packs_here():
             if os.path.isfile(path):
                 st = pack_state(code, gloss)
                 row["pack"] = {"state": st["state"], "size": st["size"], "made_at": _mtime(path) or 0}
+            row["dict_fetch"] = 0
+            if not (row["pack"] and row["pack"]["state"] == "current"):
+                import wordspage
+                dp = wordspage.dict_plan(code, gloss) or {}
+                if dp.get("fetch"):
+                    row["dict_fetch"] = int((dp.get("plan") or {}).get("download") or 0) or None
             out[name] = row
     return out
 
@@ -350,9 +358,13 @@ def build_for_job(args, workdir, say, progress=None, stopped=None):
         def meter(done, total=None, _phase=None):
             if progress:
                 progress(done, total)
-        # a thin pair's frequency list comes first, as on the pair's page (lib/getfreq.py fetch_for_pack); this
-        # computer's network, never the device's, and the pack is built without it when it cannot come
+        # a thin pair's missing dictionary, then its frequency list, come first, as on the pair's page
+        # (lib/wordspage.py fetch_dict_for_pack, lib/getfreq.py fetch_for_pack); this computer's network, never
+        # the device's, and the pack is built without them when they cannot come.  The device's sheet said the
+        # dictionary's size before it asked (packs_here's `dict_fetch`)
         import getfreq
+        import wordspage
+        wordspage.fetch_dict_for_pack(code, gloss, say=say, progress=meter, cancel=stopped)
         getfreq.fetch_for_pack(code, gloss, say=say, progress=meter, cancel=stopped)
         wordpack.build(code, gloss, say=lambda *_a: None, progress=meter, cancel=stopped)
     else:

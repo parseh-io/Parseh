@@ -169,6 +169,35 @@ class Translations(Case):
         self.assertEqual(lookup.translations("en", 1), [])
 
 
+class Pages(Case):
+    """What a page of Wiktionary is filed under (3.6 and 4.2 of the Words improvements brief)."""
+
+    def test_a_subpage_is_its_pages_word(self):
+        # English Wiktionary's "i" is split into subpages; Catalan's i ("and") was the headword
+        # `i/languages A to L`.  A slash in a word of its own stays
+        build(self.db, [{"word": "i/languages A to L", "pos": "conj", "senses": [{"glosses": ["and"]}]},
+                        {"word": "e/o", "pos": "conj", "senses": [{"glosses": ["and/or"]}]}], code="it")
+        c = sqlite3.connect(self.db)
+        self.assertEqual(sorted(r[0] for r in c.execute("SELECT headword FROM entry")), ["e/o", "i"])
+        self.assertNotIn("i/languages a to l", [r[0] for r in c.execute("SELECT form FROM form")])
+        c.close()
+        self.assertEqual(lookup.headwords("it", "i")[0]["senses"], ["and"])
+
+    def test_a_row_filed_under_a_region_is_its_languages(self):
+        # "he" and "and" have their Persian rows only under "Iranian Persian" (fa-ira); Classical Persian
+        # (fa-cls) and Dari (prs, a code of its own) stay out
+        db = lookup.path_for("en")
+        build(db, [{"word": "he", "pos": "pron", "senses": [{"glosses": ["A male person"]}],
+                    "translations": [
+                        {"lang": "Iranian Persian", "code": "fa-ira", "sense": "he", "word": "او", "roman": "u"},
+                        {"lang": "Persian", "code": "fa-cls", "sense": "he", "word": "وی"},
+                        {"lang": "Dari", "code": "prs", "sense": "he", "word": "او"},
+                        {"lang": "Austrian German", "code": "de-AT", "sense": "he", "word": "er"}]}], code="en")
+        got = lookup.translations("en", lookup.headwords("en", "he")[0]["entry"])
+        self.assertEqual([(t["lang"], t["word"], t["tags"]) for t in got],
+                         [("fa", "او", "Iranian Persian"), ("de", "er", "Austrian German")])
+
+
 class Older(Case):
     """A dictionary built before a0.8.0: no example or topic table."""
 

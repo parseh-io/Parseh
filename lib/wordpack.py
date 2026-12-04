@@ -13,6 +13,7 @@ are keyed by words and not by ids, survive every rebuild.
 docs/words.md is the contract: SCHEMA below is it, word for word.
 """
 import builtins
+import collections
 import hashlib
 import heapq
 import io
@@ -446,6 +447,27 @@ _GLUE = {"en": frozenset(("a", "an", "the", "of", "to", "in", "on", "at", "by", 
          "fa": frozenset(("از", "به", "در", "با", "را", "برای", "تا", "بر", "که")),
          "ja": frozenset(("の", "に", "を", "は", "が", "で", "と", "へ", "から", "まで", "より"))}
 GRAMMAR_RANK = 100
+# lead_with_gloss() (4.1 of the improvements brief, the owner's decision of 2026-12-04): a closed-class
+# word, and every word under GRAMMAR_RANK, is shown by the dictionary's gloss first.  Its sentences hold
+# its translation among the gloss language's commonest words (und is "and", which every English
+# sentence has), so the corpus cannot name it, and what the corpus named led: und "between", و "number",
+# یک "boy", English "and" in Italian `andare`.
+# backward_senses(): the line its one sense stands on, past any entry's own (a translation's dict_sense)
+BACKWARD_LINE = 1000
+_CLOSED_POS = frozenset(("conj", "pron", "det", "num", "particle"))
+# base_entries(): a form row that is a spelling (d of the: "pronunciation-spelling"; d of dick: a
+# clipping) is no inflection, and its headword's tables are not the form's meaning
+_SPELLING_NOTE = re.compile(r"\b(spelling|clipping|slang|contraction)\b", re.I)
+GLOSS_LEAD_RANK = GRAMMAR_RANK
+# lead_with_gloss(): what the sentences must hold for a gloss none of them writes to give up the lead: two
+# of them under another of the dictionary's translations (en-ja go: 行く in 3, en-ja get: もらう in 2; hi
+# कर: "tax" in 1 of 33 is not), or a third of them under one only the corpus names (en-fa just: فقط in 11
+# of its 22, oh: اوه in 1 of 2; en-de is: "tun" in 6 of 32, a stray from "do" questions, is not)
+GLOSS_YIELDS_MIN = 2
+GLOSS_YIELDS_SHARE = 1 / 3
+# "connecting two clauses: and": Wiktionary explains a function word first and gives its gloss after the
+# colon; a gloss that short is the gloss (first_gloss, closed-class words only)
+_AFTER_COLON = re.compile(r"^(.*\S)\s*:\s+(\S.*)$")
 # A sense the door holds back unless the sentences use it, besides lookup's marked tiers: a
 # colloquial one, and one of a place (wiktextract's tags name it with a capital: Switzerland,
 # Tuscany) -- zucchino's "German-speaking Swiss" is both
@@ -1382,6 +1404,9 @@ class _Builder:
         self.has["lexnames"] = bool(self.lexnames)
         self.load_pictograms()
         self.load_tables()
+        self.load_backward()
+        # an English word's senses in the gloss language: the tables, else the backward reading
+        self.en_senses = self.tr_senses or bool(self.backward)
         self.load_chunks()
 
     def load_pictograms(self):
@@ -1477,14 +1502,31 @@ class _Builder:
         in the gloss language ("cane, cagna").  `line` is the entry's sense line the table stands
         under, counted over the word's entries in id order as senses_of counts them, or for a
         table under the page a number past every entry's last line: it says which table a
-        translation came from, as dict_sense says which line."""
+        translation came from, as dict_sense says which line.
+
+        A FORM TAKES ITS BASE WORD'S TABLES (4.2).  Wiktionary keeps the tables on the lemma's page:
+        "is" has a page of its own and no table, "be" has twenty; "got", "him" and "them" are the same.
+        Where the word's own entries have no table in the gloss language, those of the word it is a
+        form of are read (base_entries), as base_gloss reads a dictionary's base word.  Where neither
+        has one, the gloss language's own dictionary is read backwards (backward_senses)."""
+        self.line_pos, self.line_tier = {}, {}
         if not w.entries:
             return []
-        ids = ",".join("?" * len(w.entries))
+        out = self._tables_of(w.entries) if self.tr_senses else []
+        if not out and self.tr_senses:
+            base = self.base_entries(w)
+            if base:
+                out = self._tables_of(base)
+        if not out:
+            out = self.backward_senses(w)
+        return out
+
+    def _tables_of(self, entries):
+        ids = ",".join("?" * len(entries))
         offset, total = {}, 0
         self.line_pos, self.line_tier = {}, {}
         for eid, sense, pos in self.dict.execute(
-                "SELECT id, sense, pos FROM entry WHERE id IN (%s) ORDER BY id" % ids, w.entries):
+                "SELECT id, sense, pos FROM entry WHERE id IN (%s) ORDER BY id" % ids, entries):
             offset[eid] = (total, pos or "")
             total += len((sense or "").split("\n"))
         groups, order = {}, []
@@ -1492,7 +1534,7 @@ class _Builder:
                 # `+lang`: by the entry's index; the (lang, folded) one read every Italian row per word,
                 # and en-it took 216 s instead of 37
                 "SELECT entry_id, line, heading, word FROM translation WHERE +lang = ? AND entry_id IN (%s) "
-                "ORDER BY entry_id, rowid" % ids, [self.G.code] + list(w.entries)):
+                "ORDER BY entry_id, rowid" % ids, [self.G.code] + list(entries)):
             if eid not in offset or word.count(" ") > 2 or _TABLE_NOT_A_WORD.search(word):
                 # a table's row that is an example, not a word ("would": "We sat on the bench")
                 continue
@@ -1512,6 +1554,129 @@ class _Builder:
             self.line_pos[n] = pos
             out.append((n, ", ".join(groups[k][:6])))
         return out
+
+    def base_entries(self, w):
+        """The entries of the word this word is a form of: [entry id], one headword's ("is": be's verb).
+
+        The dictionary's form rows say which (is: "present singular third-person" of be).  Of several
+        (them: "objective" of they, "objective plural" of it; is: also the plural of the letter i), the
+        base of the word's own part of speech, then the one whose note says least (the plainest
+        relation), then the commonest headword.  A name, a letter, an abbreviation and an alternative
+        or rare spelling are no base."""
+        if self.dict is None:
+            return []
+        own = set(w.entries)
+        pos_own = {self.entries[e][1] for e in w.entries if e in self.entries}
+        forms = sorted({w.key, self.fold(w.head), w.head} - {""})
+        best = None
+        for eid, note in self.dict.execute("SELECT entry_id, note FROM form WHERE form IN (%s)" % (
+                ",".join("?" * len(forms))), forms):
+            if eid in own or eid not in self.entries:
+                continue
+            head, pos = self.entries[eid]
+            if pos in _NOT_WORDS or pos == "name" or not note or _ABBREV_NOTE.search(note) \
+                    or _STALE_NOTE.search(note) or _SPELLING_NOTE.search(note) \
+                    or self.fold_head(head) == w.key:
+                continue
+            k = (pos not in pos_own, len(re.split(r"[,\s]+", note.strip())), -self.head_df(eid), eid)
+            if best is None or k < best[0]:
+                best = (k, head)
+        if best is None:
+            return []
+        head = best[1]
+        return sorted(e for e in self.by_head.get(self.fold_head(head), ())
+                      if self.entries[e][0] == head and self.entries[e][1] not in _NOT_WORDS
+                      and self.entries[e][1] != "name")
+
+    def load_backward(self):
+        """The gloss language's own dictionary, read backwards, for an English word glossed in it (4.2):
+        {English word: [(gloss-language headword, part of speech)]}, commonest first.
+
+        Wiktionary's tables leave out the commonest words' translations in many languages (no Persian
+        row for "he", "do", "she" or "I"); the Persian dictionary glosses او "she, he, they" and کردن
+        "to do".  A line counts where one of its parts IS the English word ("he", "to do"; a part
+        after a colon too: و "connecting two clauses: and"), never where the word is only inside a
+        longer gloss.  Only the pack's own words are kept.  None where that dictionary is not here."""
+        self.backward = {}
+        self.backward_glossed = 0
+        self.has["backward"] = False
+        if self.L.code != "en" or self.G.code == "en":
+            return
+        p = self.lookup.path_for(self.G.code)
+        if not os.path.isfile(p):
+            return
+        want, heads = set(), set()
+        for w in self.words.values():
+            want.add(w.key)
+            want.add((w.head or "").lower())
+            heads.add(w.head or "")
+        c = _ro(p)
+        got = {}
+        try:
+            for head, pos, sense in c.execute("SELECT headword, pos, sense FROM entry"):
+                if pos in _NOT_WORDS or pos == "name" or not sense:
+                    continue
+                for line in sense.split("\n"):
+                    t = _PAREN_RE.sub(" ", line)
+                    parts = re.split(r"[,;]", t)
+                    m = _AFTER_COLON.match(t.strip())
+                    if m:
+                        parts += re.split(r"[,;]", m.group(2))
+                    for part in parts:
+                        orig = " ".join(part.strip(" .:").split())
+                        part = orig.lower()
+                        if part.startswith("to "):
+                            part = part[3:]
+                        if len(part) == 1 and orig not in heads:
+                            # one letter is the word only as it is written: Persian ر is the note
+                            # "D", and no meaning of English d; من "I" is I
+                            continue
+                        if part in want:
+                            lst = got.setdefault(part, [])
+                            if (head, pos) not in lst:
+                                lst.append((head, pos))
+        finally:
+            c.close()
+        rank = {}
+        freq = os.path.join(CORPUS_DIR, "%s.freq.txt" % self.G.key)
+        if got and os.path.isfile(freq):
+            need = {h for lst in got.values() for h, _p in lst}
+            lk = self.lookup
+            with builtins.open(freq, encoding="utf-8") as fh:
+                for i, line in enumerate(fh):
+                    f = line.strip()
+                    if f in need and f not in rank:
+                        rank[f] = i
+                    else:
+                        g = lk._fold(lk._bare(f, self.G), self.G) if f else ""
+                        if g in need and g not in rank:
+                            rank[g] = i
+        far = 1 << 30
+        for k, lst in got.items():
+            lst.sort(key=lambda hp: (rank.get(hp[0], far), hp[0]))
+        self.backward = got
+        self.has["backward"] = bool(got)
+
+    def backward_senses(self, w):
+        """[(line, text)]: the gloss-language words the backward reading gives this word or the word it
+        is a form of, of its part of speech, commonest first, as one sense past its own lines."""
+        if not getattr(self, "backward", None):
+            return []
+        pos_own = {self.entries[e][1] for e in w.entries if e in self.entries}
+        keys = [w.key, (w.head or "").lower()]
+        base = self.base_entries(w)
+        if base:
+            keys.append(self.entries[base[0]][0].lower())
+            pos_own |= {self.entries[e][1] for e in base}
+        heads = []
+        for k in keys:
+            for head, pos in self.backward.get(k, ()):
+                if (not pos_own or pos in pos_own) and head not in heads:
+                    heads.append(head)
+        if not heads:
+            return []
+        self.line_pos[BACKWARD_LINE] = next(iter(pos_own), "") if len(pos_own) == 1 else ""
+        return [(BACKWARD_LINE, ", ".join(heads[:6]))]
 
     def confirmed_keys(self, w):
         """The gloss keys of the English entries whose translation table names this word (an
@@ -1908,21 +2073,37 @@ class _Builder:
             self._ecols = _cols(self.dict, "entry") if self.dict else set()
         return self._ecols
 
-    def first_gloss(self, senses, dsts=()):
+    def first_gloss(self, senses, dsts=(), closed=False):
         """The word's gloss: a sense that is a gloss and not a usage note ("Used as a
         copula."), without its brackets -- the one whose words the word's own
         translations use most, else the first; the first of any where all are notes.
 
         The first is the dictionary's order, not the language's: Persian به is "quince"
         before it is "to", and the door taught the fourth commonest word of Persian as
-        a fruit.  The sentences say which sense is meant (here "to" in most of them)."""
+        a fruit.  The sentences say which sense is meant (here "to" in most of them).
+
+        A line that ends in a colon heads the lines under it and is no gloss ("expressing
+        two elements to be taken together or in addition to each other:" was Persian و's).
+        For a closed-class word (`closed`), a line that explains and then glosses ("connecting
+        two clauses: and") is its gloss after the colon."""
         plain, tier = [], {}
         for _line, text in senses:
             t = re.sub(r"\([^()]*\)", "", text).strip(" ;,.")
+            if t.endswith(":"):
+                continue
             base = self.base_of(t)
             if base:
                 # a compound's meaning is its base word's: inviarle is "to send", not a note
                 t = self.base_gloss(base) or t
+            if closed:
+                m = _AFTER_COLON.match(t)
+                after = re.split(r"[,;]", m.group(2)) if m else []
+                # short after its explanation, or a list of a word or two each (من "having
+                # partitive effect: of, some of, parts of, one of")
+                if m and all(len(p.split()) <= 3 for p in after) and (
+                        len(m.group(2).split()) < len(m.group(1).split())
+                        or all(len(p.split()) <= 2 for p in after)):
+                    t = m.group(2).strip(" ;,.")
             if t:
                 plain.append(t)
                 tier[t] = min(tier.get(t, 9), self.line_tier.get(text.strip(), 0))
@@ -1957,6 +2138,114 @@ class _Builder:
                 plain_ones = [t for t in glosses if tier.get(t, 0) == 0]
                 return plain_ones[0][:120] if plain_ones else ""
         return glosses[0][:120]
+
+    def gloss_leads(self, w):
+        """Is this word shown by its dictionary gloss first (4.1)?  A closed-class word, and every
+        word under GRAMMAR_RANK (GLOSS_LEAD_RANK)."""
+        return w.rank <= GLOSS_LEAD_RANK or (w.pos or "") in _CLOSED_POS
+
+    def gloss_forms(self, head):
+        """The forms the gloss language's own dictionary gives a gloss word, as the gloss index keys them
+        (Italian essere: è, sono, era ...) -> a frozenset, empty for English (the index stems it) or where
+        that dictionary is not here.  A gloss that leads is counted in the sentences by them: an English
+        pack glossed in Italian says "è", never "essere"."""
+        if self.G.code == "en":
+            return frozenset()
+        cache = self.__dict__.setdefault("_gforms", {})
+        if head in cache:
+            return cache[head]
+        db = self.__dict__.get("_gdict", False)
+        if db is False:
+            p = self.lookup.path_for(self.G.code)
+            db = self._gdict = _ro(p) if os.path.isfile(p) else None
+        got = set()
+        if db is not None:
+            for (f,) in db.execute("SELECT DISTINCT f.form FROM form f JOIN entry e ON e.id = f.entry_id "
+                                   "WHERE e.headword = ? LIMIT 200", (head,)):
+                toks = self.gx.tokens(f)
+                if len(toks) == 1:
+                    got.add(toks[0][1])
+        cache[head] = frozenset(got)
+        return cache[head]
+
+    def lead_with_gloss(self, gloss, senses, trs, cands):
+        """Put the dictionary's gloss first among a word's translations: ([Translation] reordered, the
+        one that leads), or (trs, None) where the gloss has no short part to lead with.
+
+        THE GLOSS LEADS, AND A TRANSLATION FROM THE SENTENCES ONLY WHEN THE DICTIONARY NAMES IT (the
+        owner, 2026-12-04).  The gloss's first part the translations hold is the main one; where none
+        holds it (und "and": a gloss-language word too common for the corpus to name), it is made one,
+        and the sentences that were unsorted or under a translation only the corpus named, and that
+        write it, are put under it.  A sentence under another of the dictionary's senses keeps it
+        (من "who" is not "of" because "of" is in the sentence).  The rest follow: the dictionary's
+        senses, then the corpus's.  The main translation is written first and read first (the pack's
+        row order), whatever its count: a sentence may say "an" where یک is "one".
+
+        ONLY WITH A MEANING THE SENTENCES CARRY, WHEN THEY CARRY ONE (the coordinator, 2026-12-04, from
+        the en-fa readings): where no sentence writes any part of the gloss, and GLOSS_YIELDS_MIN sentences
+        write another of the dictionary's translations (en-ja go: 行く, where the gloss was 鳴く, an
+        animal's cry) or a third of them or more (GLOSS_YIELDS_SHARE) one only the corpus names (just:
+        عادل "righteous" is in no sentence, فقط in 11 of 22; oh: اِی "vocative" in none, اوه in one of
+        two), the gloss does not lead.  A stray translation of the corpus's does not displace it (en-de
+        is: "tun" in 6 of 32), nor one sentence (hi कर: "tax" in 1 of 33).  Where more than half of the
+        word's sorted sentences write a translation the dictionary also names, GLOSS_YIELDS_MIN at least
+        and twice as many as write the gloss, that one leads (en-de me: mir in 24, the gloss ich in 8)."""
+        if not gloss or _USAGE.match(gloss):
+            return trs, None
+        gx = self.gx
+        pieces = []
+        for part in re.split(r"[,;]", _PAREN_RE.sub(" ", gloss)):
+            part = re.sub(r"^(to|a|an|the)\s+", "", part.strip(), flags=re.I).strip(" .:")
+            toks = gx.tokens(part)
+            if toks and len(toks) <= 3:
+                pieces.append((part, toks))
+        if not pieces:
+            return trs, None
+        # the gloss's own line: where a sense names its first part (the gloss was made from it)
+        first = pieces[0][0].lower()
+        line = next((ln for ln, text in senses if first in text.lower()), senses[0][0] if senses else 0)
+        # each part of the gloss as a translation: the one the translations already have, else a new
+        # one; the part most sentences write leads ("you guys; you": you), the first of equals
+        options = []
+        for part, toks in pieces:
+            keys = {k for _s, k in toks} - _ARTICLES
+            whole = " ".join(k for _s, k in toks)
+            have = next((t for t in trs if t.trans == whole or (
+                len(toks) == 1 and (t.trans in keys or t.variants & keys))), None)
+            if have is None:
+                have = self.ws.Translation(whole, line,
+                                           variants=self.gloss_forms(part) if len(toks) == 1 else ())
+                have.shown = part
+            options.append(have)
+        held = [sum(1 for s in cands if self.ws.assign(s["dst"], [t], gx)[0]) for t in options]
+        best = max(range(len(options)), key=lambda i: (held[i], -i))
+        lead = options[best]
+        sorted_ = collections.Counter(s.get("trans", "") for s in cands if s.get("trans"))
+        if held[best] == 0 and any(
+                (t.dict_sense >= 0 and sorted_.get(t.trans, 0) >= GLOSS_YIELDS_MIN)
+                or sorted_.get(t.trans, 0) >= GLOSS_YIELDS_SHARE * len(cands) for t in trs if t not in options):
+            return trs, None                        # the sentences carry another meaning
+        named = [t for t in trs if t.dict_sense >= 0 and t not in options and sorted_.get(t.trans)]
+        if named:
+            top = max(named, key=lambda t: sorted_[t.trans])
+            # the gloss's own count: the sentences sorted under it where the translations had it (en-de me:
+            # ich in 8, though 13 hold an "ich", the subject's), else those that write it
+            own = sorted_.get(lead.trans, 0) if lead in trs else held[best]
+            if sorted_[top.trans] * 2 > sum(sorted_.values()) and sorted_[top.trans] >= max(GLOSS_YIELDS_MIN, 2 * own):
+                lead = top
+        if lead.dict_sense < 0:
+            lead.dict_sense = line
+        open_ = {""} | {t.trans for t in trs if t.dict_sense < 0 and t is not lead}
+        for s in cands:
+            if s.get("trans", "") in open_:
+                tr, hit = self.ws.assign(s["dst"], [lead], gx)
+                if tr:
+                    s["trans"], s["hit"] = tr, hit
+        rest = [t for t in trs if t is not lead]
+        out = [lead] + [t for t in rest if t.dict_sense >= 0] + [t for t in rest if t.dict_sense < 0]
+        for t in out:
+            t.n = sum(1 for s in cands if s.get("trans") == t.trans)
+        return out, lead
 
     def ref_of(self, kind, nos, src, dst):
         if nos and all(x is not None for x in nos):
@@ -2548,9 +2837,10 @@ class _Builder:
                 continue
             self.line_pos, self.line_tier = {}, {}
             senses = (self.senses_of(w) if self.dict_gloss
-                      else self.table_senses(w) if self.tr_senses else [])
+                      else self.table_senses(w) if self.en_senses else [])
             sample = self.sample(w)
-            gloss = self.first_gloss(senses, [s["dst"] for s in cands] + sample) if senses else ""
+            leads = self.gloss_leads(w)
+            gloss = self.first_gloss(senses, [s["dst"] for s in cands] + sample, closed=leads) if senses else ""
             picts = self.pictograms_of(w, gloss)
             if not cands and not gloss and not picts:
                 continue
@@ -2611,6 +2901,9 @@ class _Builder:
                             if s["trans"] == t.trans:
                                 s["trans"], s["hit"] = "", ""
                         t.n = 0
+            lead = None
+            if leads and gloss:
+                trs, lead = self.lead_with_gloss(gloss, senses, trs, cands)
             if not picts and not gloss and self.pict_by_en:
                 # no dictionary gloss: the English list through the translation the sentences name
                 picts = self.pictograms_of(w, gloss, trs)
@@ -2626,7 +2919,9 @@ class _Builder:
                 kept_by[s["trans"]] = kept_by.get(s["trans"], 0) + 1
             split_ok = [t for t in trs if kept_by.get(t.trans, 0) >= SENSE_MIN]
             for t in trs:
-                if t.n == 0:
+                if t.n == 0 and t is not lead:
+                    # (the gloss that leads is written though no kept sentence says it: it is
+                    # still the word's main translation, 4.1)
                     continue
                 split = 1 if (len(split_ok) >= 2 and t in split_ok) else 0
                 rows_trans.append((w.key, t.trans, t.shown, t.n, t.dict_sense, split))
@@ -2654,6 +2949,8 @@ class _Builder:
             rows_word.append((w.key, w.head, w.pos, w.rank, w.level, w.multi, gloss, len(kept)))
             if self.tr_senses and gloss:
                 self.table_glossed.add(w.key)
+            if gloss and senses and senses[0][0] == BACKWARD_LINE:
+                self.backward_glossed += 1
             for f in sorted(w.forms | {w.key}):
                 rows_form.append((f, w.key))
             for s in kept:
@@ -2858,7 +3155,14 @@ class _Builder:
         if pos in ("prefix", "suffix", "character", "symbol"):
             return []
         want = _PICT_TYPES.get(pos)
-        got = {pid for pid, ts in found.items() if not want or None in ts or ts & want}
+        # A VERB'S PICTURE IS ONE ARASAAC FILES AS A VERB (7.1 of the improvements brief): an untyped
+        # keyword passes for the other parts of speech, not for a verb.  Read by hand on 2026-12-04: of
+        # the first 100 Hindi verbs' pictures through English, all typed a verb, 89 were right; the
+        # wrong ones share a picture with another sense (take: eating, try: a court, lie: lying down).
+        # Keeping only verbs whose gloss is one word would have taken away 7 of the 11 wrong and 57 of
+        # the 89 right, so it was not done
+        loose = pos != "verb"
+        got = {pid for pid, ts in found.items() if not want or (loose and None in ts) or ts & want}
         if got:
             self.pict_en_keys.add(w.key)
         return sorted(got)
@@ -3055,7 +3359,7 @@ class _Builder:
                         cw.entries = [e for e, _p in rows]
                         cw.pos = rows[0][1] if rows else ""
                 gloss = ""
-                if self.tr_senses and cw.entries:
+                if self.en_senses and cw.entries:
                     t = self.table_senses(cw)
                     gloss = t[0][1].split(", ")[0] if t else ""
                 cands.append((cw, gloss))
@@ -3127,7 +3431,7 @@ class _Builder:
                 senses = self.senses_of(w)
                 got = self.first_gloss(senses) if senses else ""
                 self.line_pos, self.line_tier = keep
-            elif self.tr_senses:
+            elif self.en_senses:
                 # an English word glossed through the translation tables: their first sense is
                 # known now, as a dictionary's gloss is; without one, the guess below
                 keep = self.line_pos, self.line_tier
@@ -3251,6 +3555,9 @@ class _Builder:
             # the tables confirmed (it-en)
             self.has["table_glosses"] = len(self.table_glossed)
             self.has["table_confirmed"] = len(self.table_confirmed)
+        if getattr(self, "backward", None):
+            # 4.2: English words glossed by the gloss language's own dictionary read backwards
+            self.has["backward_glosses"] = self.backward_glossed
         dmeta = dict(self.dict.execute("SELECT key, value FROM meta")) if self.dict else {}
         for k, v in (("lang", self.L.key), ("gloss", self.G.code),
                      ("built", time.strftime("%Y-%m-%d")),
