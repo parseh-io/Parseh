@@ -34,7 +34,7 @@ GV_CREDIT = {"name": "Global Voices", "credit": "“Il forno”, by Cy, translat
              "translated by Ed; Global Voices, CC BY 3.0", "link": "https://it.globalvoices.org/x",
              "link_other": "https://globalvoices.org/x", "licence": "CC BY 3.0"}
 
-# FORNO: three of Tatoeba's (one of them short), two of a phrasebook's, two of Global Voices' that score
+# FORNO: three of Tatoeba's (one of them short), two of Global Voices' that score
 # better (middling length, common words) than Tatoeba's
 TATOEBA_FORNO = [("Il forno della nonna è molto vecchio ormai.", "Grandma's oven is very old by now."),
                  ("Mia madre ha messo la torta nel forno caldo.", "My mother put the cake in the hot oven."),

@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Sentences from outside Tatoeba: seven collections, one reader each.
+"""Sentences from outside Tatoeba: six collections, one reader each.
 
     lib/outside/covost.py        CoVoST 2's pairs (fa, ca, ar with English), the
                                  sentence from the third-party copy fixie-ai/covost2
     lib/outside/storybooks.py    Global Storybooks' CC BY stories, every language
     lib/outside/storyweaver.py   StoryWeaver's Hindi stories, the global-asp snapshot
-    lib/outside/phrasebook.py    English Wikivoyage's phrasebooks
     lib/outside/globalvoices.py  Global Voices, OPUS release v2018q4
     lib/outside/commonvoice.py   Common Voice's sentence-collector.txt (no translation)
     lib/outside/treebank.py      the Persian and Catalan UD treebanks (no translation)
@@ -17,12 +16,11 @@ Python's own module of that name everywhere.
 
 WHAT A READER IS (a0.8.0, workstream 6 of the words improvements brief).
 Each reader fetches only the files it needs, from a FIXED address -- a commit
-of a repository, a commit of the copy, a release of OPUS, a revision of a
-page -- with the file's SHA-256 written in its module wherever the file is
-fixed.  A file that does not match is not used: the reader raises `Refused`,
-naming the file, and the collection is left out of the pair (the pair is
-built without it).  It then yields what it takes, each with every check of
-its section done:
+of a repository, a commit of the copy, a release of OPUS -- with the file's
+SHA-256 written in its module wherever the file is fixed.  A file that does
+not match is not used: the reader raises `Refused`, naming the file, and the
+collection is left out of the pair (the pair is built without it).  It then
+yields what it takes, each with every check of its section done:
 
   * a `Pair` (a sentence and its translation a person made) or a `Solo` (a
     sentence a person wrote, with no translation), each carrying its own
@@ -80,7 +78,7 @@ Pair.__doc__ = """A sentence of the language learned (`src`), its translation
 into the gloss language (`dst`), a reference unique within the collection
 (`ref`), the credit (a dict: `collection`, `licence`, and what the collection
 asks to be named) and the GROUP, which says where it ranks among source 1's
-pairs (TATOEBA_LEVEL, PHRASEBOOK, GLOBAL_VOICES) or, for a Global Voices
+pairs (TATOEBA_LEVEL, GLOBAL_VOICES) or, for a Global Voices
 pair whose two sides each name a translator, PIVOTED (source 4)."""
 
 Solo = collections.namedtuple("Solo", "text ref credit words")
@@ -91,8 +89,7 @@ by hand, which stands in for an analyzer when the pack decides whose a form is."
 # The order of groups inside a source (6.8, decided with the owner): a later
 # group takes only a place the earlier ones left open, and never displaces one.
 TATOEBA_LEVEL = 0     # source 1: CoVoST's pairs and the stories', level with Tatoeba's
-PHRASEBOOK = 1        # source 1: then the phrasebooks
-GLOBAL_VOICES = 2     # source 1: then Global Voices
+GLOBAL_VOICES = 2     # source 1: then Global Voices (2 as the corpora already fetched file it)
 PIVOTED = 4           # source 4: a Global Voices pair translated on both sides
 SOLO_COMMON_VOICE = 1  # source 5: after Tatoeba's own sentences (0)
 SOLO_TREEBANK = 2      # source 5: then the treebanks
@@ -321,10 +318,6 @@ def origin_fields(credit):
             out["credit"] = "%s; African Storybook (Global Storybooks), %s" % (", ".join(bits), lic)
         out["link"] = c.get("link", "")
         out["link_other"] = c.get("link_other", "")
-    elif coll == "Wikivoyage":
-        out["name"] = "Wikivoyage"
-        out["credit"] = "Wikivoyage, %s, %s" % (c.get("title", "the phrasebook"), lic)
-        out["link"] = c.get("link", "")
     elif coll == "Global Voices":
         out["name"] = "Global Voices"
         bits = []

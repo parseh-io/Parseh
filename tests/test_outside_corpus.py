@@ -48,8 +48,6 @@ def fake_fetch(url, dest, **kw):
 
 
 CV = {"collection": "CoVoST 2", "licence": "CC0", "link": "https://github.com/facebookresearch/covost"}
-PB = {"collection": "Wikivoyage", "licence": "CC BY-SA 4.0", "title": "Persian phrasebook",
-      "link": "https://en.wikivoyage.org/wiki/Persian_phrasebook"}
 GV = {"collection": "Global Voices", "licence": "CC BY 3.0", "title": "خبر", "author": "Ali",
       "translator": "Sara", "title_other": "News", "author_other": "Ali", "translator_other": "Tom",
       "link": "https://fa.globalvoices.org/a", "link_other": "https://globalvoices.org/a"}
@@ -64,11 +62,12 @@ READERS = {
                outside.Pair("من هر روز یک کتاب می‌خوانم!", "Every day I read one book.", "covost:fa_en:2", CV, 0),
                # two words: outside the corpus's range
                outside.Pair("سلام دوست.", "Hello friend.", "covost:fa_en:3", CV, 0)],
-    "phrasebook": [outside.Pair(PARK, "We went to the park yesterday with my friends.", "phrasebook:fa:1:1.1", PB, 1),
-                   outside.Pair("ایستگاه قطار کجاست لطفا بگویید؟", "Where is the train station, please tell me?",
-                                "phrasebook:fa:1:2.1", PB, 1)],
     "globalvoices": [outside.Pair("خبرنگاران دیروز در شهر جمع شدند.", "Journalists gathered in the city yesterday.",
                                   "globalvoices:a:1", GV, outside.PIVOTED),
+                     # CoVoST's first pair in other words: already in another collection
+                     outside.Pair(PARK, "We went to the park yesterday with my friends.", "globalvoices:a:3", GV, 2),
+                     outside.Pair("ایستگاه قطار کجاست لطفا بگویید؟", "Where is the train station, please tell me?",
+                                  "globalvoices:a:4", GV, 2),
                      # English on the Persian side, the same as the English
                      outside.Pair("The journalists gathered in the city yesterday.",
                                   "The journalists gathered in the city yesterday.", "globalvoices:a:2", GV, 2)],
@@ -83,14 +82,13 @@ READERS = {
 
 
 def entry(key, kind, group):
-    return {"key": key, "name": {"covost": "CoVoST 2", "phrasebook": "Wikivoyage", "globalvoices": "Global Voices",
+    return {"key": key, "name": {"covost": "CoVoST 2", "globalvoices": "Global Voices",
                                  "commonvoice": "Mozilla Common Voice", "storybooks": "African Storybook"}.get(key, key),
             "licence": "CC0", "where": "a fixture", "kind": kind, "group": group, "download": 1000,
             "sentences": 3, "kept": 900, "measured": True, "why": ""}
 
 
-OFFERED = [entry("covost", "pairs", 0), entry("storybooks", "pairs", 0), entry("phrasebook", "pairs", 1),
-           entry("globalvoices", "pairs", 2), entry("commonvoice", "solo", 2), entry("UD_Persian-PerDT", "solo", 3)]
+OFFERED = [entry("covost", "pairs", 0), entry("storybooks", "pairs", 0), entry("globalvoices", "pairs", 2), entry("commonvoice", "solo", 2), entry("UD_Persian-PerDT", "solo", 3)]
 
 
 class Case(unittest.TestCase):
@@ -140,7 +138,7 @@ class Build(Case):
     def test_each_collection_kept_apart_with_what_it_left_out_and_why(self):
         self.build()
         xp = {r[0]: r[1:] for r in self.rows("SELECT ref, src, coll, grp, piv, credit FROM xpair")}
-        self.assertEqual(set(xp), {"covost:fa_en:1", "phrasebook:fa:1:2.1", "globalvoices:a:1"})
+        self.assertEqual(set(xp), {"covost:fa_en:1", "globalvoices:a:1", "globalvoices:a:4"})
         self.assertEqual(xp["covost:fa_en:1"][1:4], ("covost", 0, 0))
         self.assertEqual(xp["covost:fa_en:1"][4], "", "a CoVoST pair's credit is its collection's")
         self.assertEqual(xp["globalvoices:a:1"][1:4], ("globalvoices", 2, 1), "translated on both sides: pivoted")
@@ -156,7 +154,7 @@ class Build(Case):
         left = json.loads(coll["covost"][3])
         self.assertEqual((left["left out: already Tatoeba's"], left["left out: outside the corpus's length range"]),
                          (1, 1))
-        self.assertEqual(json.loads(coll["phrasebook"][3])["left out: already in another collection"], 1)
+        self.assertEqual(json.loads(coll["globalvoices"][3])["left out: already in another collection"], 1)
         self.assertEqual(json.loads(coll["globalvoices"][3])["left out: the same text on both sides"], 1)
         self.assertEqual(coll["covost"][4], "https://example.org/covost")
 
@@ -189,14 +187,14 @@ class Build(Case):
         self.assertGreaterEqual(gv[0][3], 5, "Tatoeba's pairs are passed as `extra`")
 
     def test_a_collection_the_person_left_out_is_not_fetched(self):
-        getcorpus.leave_out("fa", "en", ["phrasebook", "commonvoice"])
+        getcorpus.leave_out("fa", "en", ["globalvoices", "commonvoice"])
         self.build()
-        self.assertNotIn("phrasebook", [a[0] for a in self.asked])
+        self.assertNotIn("globalvoices", [a[0] for a in self.asked])
         self.assertNotIn("commonvoice", [a[0] for a in self.asked])
         state = json.loads(corpus.about("fa", "en")["outside"])
-        self.assertEqual(state["phrasebook"]["state"], "left out by you")
-        # the phrasebook's second entry is no longer "already in another collection": it is not there at all
-        self.assertEqual(self.rows("SELECT COUNT(*) FROM xpair WHERE coll = 'phrasebook'"), [(0,)])
+        self.assertEqual(state["globalvoices"]["state"], "left out by you")
+        # Global Voices' pairs are not "already in another collection": they are not there at all
+        self.assertEqual(self.rows("SELECT COUNT(*) FROM xpair WHERE coll = 'globalvoices'"), [(0,)])
         getcorpus.leave_out("fa", "en", [])
         self.assertFalse(os.path.exists(getcorpus.choice_path("fa", "en")), "ticked again: nothing kept")
 
@@ -214,15 +212,15 @@ class Build(Case):
 
 
 class Offered(unittest.TestCase):
-    def test_a_variety_gets_only_its_own_phrasebook(self):
-        self.assertEqual([c["key"] for c in collect.offered("ar.egy", "en")], ["phrasebook"])
+    def test_a_variety_gets_only_what_is_written_in_it_and_nothing_is(self):
+        self.assertEqual(collect.offered("ar.egy", "en"), [])
         self.assertEqual(collect.offered("ar.lev", "en"), [])
 
-    def test_persian_has_all_seven_kinds_in_drawing_order(self):
+    def test_persian_has_all_six_kinds_in_drawing_order(self):
         got = [c["key"] for c in collect.offered("fa", "en")]
-        self.assertEqual(got, ["covost", "storybooks", "phrasebook", "globalvoices", "commonvoice",
+        self.assertEqual(got, ["covost", "storybooks", "globalvoices", "commonvoice",
                                "UD_Persian-PerDT", "UD_Persian-Seraji"])
-        self.assertEqual([c["key"] for c in collect.offered("en", "fa")][:4], got[:4],
+        self.assertEqual([c["key"] for c in collect.offered("en", "fa")][:3], got[:3],
                          "a pair and its reverse use the same pairs")
 
     def test_a_global_voices_estimate_is_never_more_than_its_zips(self):

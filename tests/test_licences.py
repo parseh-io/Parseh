@@ -345,10 +345,10 @@ class Page(unittest.TestCase):
         for said in ("The Parquet library (pyarrow)", "CoVoST 2", "Apache License 2.0",
                      "the recordings stored beside them are never downloaded"):
             self.assertIn(said, re.sub(r"<[^>]+>", "", text))
-        # THE SEVEN COLLECTIONS FROM OUTSIDE TATOEBA (words improvements 6.8): each named with its licence, linked
+        # THE SIX COLLECTIONS FROM OUTSIDE TATOEBA (words improvements 6.8): each named with its licence, linked
         plain = re.sub(r"<[^>]+>", "", text)
         for name, licence in (("CoVoST 2", "CC0"), ("African Storybook", "CC BY 3.0"), ("StoryWeaver", "CC BY 4.0"),
-                              ("Wikivoyage", "CC BY-SA 4.0"), ("Global Voices", "CC BY 3.0"),
+                              ("Global Voices", "CC BY 3.0"),
                               ("Mozilla Common Voice", "CC0"), ("UD_Persian-PerDT", "CC BY-SA 4.0"),
                               ("UD_Persian-Seraji", "CC BY-SA 4.0"), ("UD_Catalan-AnCora", "CC BY 4.0")):
             self.assertRegex(plain, re.escape(name) + r"[^\n]*? — " + re.escape(licence), name)
@@ -358,7 +358,7 @@ class Page(unittest.TestCase):
         guide = (ROOT / "html-guide" / "markdown" / "reference" / "licences.md").read_text(encoding="utf-8")
         for said in ("**Words**", "(**CC BY 2.0 FR**)", "(**CC BY-SA 4.0**)", "(**CC BY-NC-SA 4.0**"):
             self.assertIn(said, guide)
-        for said in ("CoVoST 2", "African Storybook", "StoryWeaver", "Wikivoyage", "Global Voices",
+        for said in ("CoVoST 2", "African Storybook", "StoryWeaver", "Global Voices",
                      "Mozilla Common Voice", "Universal Dependencies", "**CC0**"):
             self.assertIn(said, guide)
         named += [p["licence"] for p in decomposition.PACKS.values()]

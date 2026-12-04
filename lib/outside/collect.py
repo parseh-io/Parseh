@@ -10,12 +10,11 @@ at first; `fetch(key, ...)` yields its pairs (outside.Pair) or its sentences
 (outside.Solo), every check of its reader done.
 
 THE ORDER IS THE DRAWING ORDER: the translated ones (source 1: CoVoST and the
-stories level with Tatoeba, then the phrasebooks, then Global Voices), then
+stories level with Tatoeba, then Global Voices), then
 the ones nobody translated (source 5: Common Voice, then the treebanks).
 
-A VARIETY GETS ONLY WHAT IS WRITTEN IN IT (decided for Egyptian Arabic): its
-own phrasebook where Wikivoyage has one (Egyptian Arabic's is in Arabic
-script: read 2026-12-04), and nothing else.
+A VARIETY GETS ONLY WHAT IS WRITTEN IN IT (decided for Egyptian Arabic): no
+collection here is, so a variety is offered none.
 
 CoVoST needs pyarrow: without it the collection is still listed, with the
 sentence saying why it cannot be had (`why`), and is not ticked.
@@ -27,7 +26,7 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 if os.path.dirname(HERE) not in sys.path:
     sys.path.insert(0, os.path.dirname(HERE))
 import outside                                     # noqa: E402
-from outside import (commonvoice, covost, globalvoices, phrasebook,  # noqa: E402
+from outside import (commonvoice, covost, globalvoices,  # noqa: E402
                      storybooks, storyweaver, treebank)
 
 # WHAT EACH COSTS, MEASURED (2026-12-04, docs/words.md "Sentences from outside
@@ -49,10 +48,6 @@ DOWNLOAD = {
 # the stories' three archives, fetched for any language (sizes of 2026-12-04)
 STORY_ARCHIVES = 1_166_455 + 746_355 + 1_467_624
 STORYWEAVER_ARCHIVE = 1_681_460
-# a phrasebook page's wikitext at its revision
-PHRASEBOOK_PAGE = {"fa": 60_532, "hi": 54_382, "ca": 30_666, "ar": 29_336, "ar.egy": 47_558,
-                   "it": 44_401, "ja": 89_148, "fr": 77_349, "de": 78_730, "tr": 24_841,
-                   "es": 63_051, "zh": 76_638}
 # a Global Voices pair not measured: the English stories it reads are about this
 # many bytes for each byte of its link file (measured 74 to 225, 134 for Persian)
 GV_PER_LINK_BYTE = 150
@@ -67,10 +62,6 @@ SENTENCES = {
     ("storybooks", "it"): 677, ("storybooks", "ja"): 124, ("storybooks", "tr"): 711,
     ("storybooks", "zh"): 228, ("storybooks", "fr"): 722,
     ("storyweaver", "hi"): 1_632,
-    ("phrasebook", "fa"): 61, ("phrasebook", "hi"): 49, ("phrasebook", "ca"): 83,
-    ("phrasebook", "ar"): 17, ("phrasebook", "ar.egy"): 15, ("phrasebook", "it"): 102,
-    ("phrasebook", "ja"): 116, ("phrasebook", "fr"): 155, ("phrasebook", "de"): 117,
-    ("phrasebook", "tr"): 4, ("phrasebook", "es"): 103, ("phrasebook", "zh"): 38,
     ("globalvoices", "fa"): 1_635, ("globalvoices", "ca"): 5_845, ("globalvoices", "hi"): 346,
     ("globalvoices", "ar"): 10_551,
     ("commonvoice", "fa"): 36_779, ("commonvoice", "hi"): 28_938, ("commonvoice", "ar"): 53_222,
@@ -82,7 +73,7 @@ SENTENCES = {
 }
 PAIR_BYTES, SOLO_BYTES = 350, 220
 
-TRANSLATED = ("covost", "storybooks", "storyweaver", "phrasebook", "globalvoices")
+TRANSLATED = ("covost", "storybooks", "storyweaver", "globalvoices")
 
 
 def _other(code, gloss):
@@ -134,12 +125,6 @@ def offered(code, gloss):
         out.append(_entry("storyweaver", "StoryWeaver", storyweaver.LICENCE,
                           "Pratham Books' stories, the public snapshot on GitHub (global-asp/pb-source)", "pairs",
                           outside.TATOEBA_LEVEL, STORYWEAVER_ARCHIVE, SENTENCES.get(("storyweaver", other))))
-    page = phrasebook.page_for(code, gloss)
-    if page:
-        k, (title, _rev, _sha) = page
-        out.append(_entry("phrasebook", "Wikivoyage", phrasebook.LICENCE,
-                          "Wikivoyage's page %s" % title, "pairs", outside.PHRASEBOOK,
-                          PHRASEBOOK_PAGE.get(k), SENTENCES.get(("phrasebook", k))))
     if not variety and globalvoices.offered(code, gloss):
         dl = DOWNLOAD.get(("globalvoices", other))
         if dl is None:
@@ -182,8 +167,6 @@ def fetch(key, code, gloss, workdir, counts, say=None, cancel=None, fits=None, e
     elif key == "storyweaver":
         yield from storyweaver.fetch_pairs(code, gloss, workdir, counts, say=say, cancel=cancel,
                                            fits=lambda c, t: fits2(c, t) and storybooks.default_fits(c, t))
-    elif key == "phrasebook":
-        yield from phrasebook.fetch_pairs(code, gloss, workdir, counts, say=say, cancel=cancel)
     elif key == "globalvoices":
         yield from globalvoices.fetch_pairs(code, gloss, workdir, counts, say=say, cancel=cancel, extra=extra,
                                             fits=(lambda c, s, g, d: fits(s)) if fits else None, meter=meter)
@@ -207,9 +190,6 @@ def where(key, code, gloss):
                 ",".join(storybooks.REPOS[r][2] for r in sorted(storybooks.REPOS)))
     if key == "storyweaver":
         return storyweaver.archive_url(), storyweaver.DIGEST
-    if key == "phrasebook":
-        _k, (title, rev, sha) = phrasebook.page_for(code, gloss)
-        return phrasebook.raw_url(title, rev), sha
     if key == "globalvoices":
         lf = globalvoices.link_file(code, gloss)
         return globalvoices.BASE + lf, globalvoices.FILES[lf][2] or ""

@@ -5,19 +5,22 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 //
 // SENTENCES FROM OUTSIDE TATOEBA, FETCHED FROM THE PAGE (the a0.8.0 improvements' 6.8, lane E), on the real hub
 // (tests/outside_harness.py: words_harness.py's tree, the real lib/getcorpus.py, lib/outside/ and lib/wordpack.py,
-// and a LOCAL FAKE SERVER for Tatoeba's exports, the stories' archives, the phrasebook and Common Voice -- never
-// the network), with a mouse at 1280x800 and a finger at 390x844 in the app mode:
+// and a LOCAL FAKE SERVER for Tatoeba's exports, the stories' archives and Common Voice -- never the network),
+// with a mouse at 1280x800 and a finger at 390x844 in the app mode:
 //
 //  0) SETTINGS, READING HELP: the Spanish-English sentences' size line names each collection with its licence
 //  a) "GET THE SENTENCES HERE" lists each collection the pair has, every one ticked, with its licence and its
-//     size; leaving Common Voice out lowers the download said and the Get button's
-//  b) GET: the pair's page names what came from where -- the stories taken, the phrasebook that could not be
-//     had and why, Common Voice left out by you -- and Common Voice was never asked for
+//     size; leaving Global Voices out lowers the download said and the Get button's
+//  b) GET: the pair's page names what came from where -- the stories taken, Common Voice that could not be
+//     had and why, Global Voices left out by you -- and Global Voices was never asked for
 //  c) the practice pack is built from the page, by the real builder, and names the collection it drew on
 //  d) HORNO, whose only usable sentences are a story's, is studied from one on the computer and in the app at
 //     390px; the ⓘ sheet credits the story: its title, author, translator, African Storybook, CC BY 3.0, and
 //     both texts linked
-//  e) "Get the sentences again" (the phrasebook failed) remembers the choice: Common Voice still unticked
+//  e) "Get the sentences again" (Common Voice failed) remembers the choice: Global Voices still unticked
+//  e3) SENTENCES FETCHED WITH A COLLECTION WORDS DROPPED (the brief after the second evaluation, workstream 3:
+//     Wikivoyage's phrasebooks leave Words): the pair's page says its collections changed and offers to get
+//     the sentences again, on the computer and in the app at 390px; neither the page nor the sheet names it
 //  f) nothing went wrong: no page error, no traceback, the checkout's config/ as it was
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
@@ -135,7 +138,7 @@ console.log('0) Settings, Reading help: the sentences\' size names the collectio
     await sleep(200);
   }
   const text = (await row.innerText()).replace(/\s+/g, ' ');
-  assert(/MB of the download from African Storybook \(CC BY 3\.0\), Wikivoyage \(CC BY-SA 4\.0\), Mozilla Common Voice \(CC0\), for the Words door/.test(text),
+  assert(/MB of the download from African Storybook \(CC BY 3\.0\), Global Voices \(CC BY 3\.0\), Mozilla Common Voice \(CC0\), for the Words door/.test(text),
          'the collections, each with its licence, sized apart: ' + text);
   await help.close();
 }
@@ -147,19 +150,19 @@ let pair = await pairPage(desk);
   const sh = sheetOf(pair);
   await sh.locator('[data-collections]').waitFor();
   const boxes = await sh.locator('[data-coll]').evaluateAll(bs => bs.map(b => [b.dataset.coll, b.checked, b.disabled]));
-  eq(boxes, [['storybooks', true, false], ['phrasebook', true, false], ['commonvoice', true, false]],
-     'the stories, the phrasebook and Common Voice, in the order they are drawn from, each ticked');
+  eq(boxes, [['storybooks', true, false], ['globalvoices', true, false], ['commonvoice', true, false]],
+     'the stories, Global Voices and Common Voice, in the order they are drawn from, each ticked');
   const labels = await sh.locator('.wd-coll').allInnerTexts();
-  assert(/African Storybook \(CC BY 3\.0\)/.test(labels[0]) && /Wikivoyage \(CC BY-SA 4\.0\)/.test(labels[1]) &&
+  assert(/African Storybook \(CC BY 3\.0\)/.test(labels[0]) && /Global Voices \(CC BY 3\.0\)/.test(labels[1]) &&
          /Mozilla Common Voice \(CC0\)/.test(labels[2]), 'each with its licence: ' + labels.join(' | '));
   assert(labels.every(l => / — [\d.]+ (MB|KB|kB)/.test(l)), 'and its size');
   eq(await sh.locator('[data-coll-slow]').count(), 0, 'none of these is slow to fetch, and none says so');
   const before = await sh.locator('[data-dl]').innerText();
   const goBefore = await sh.locator('[data-get-go]').innerText();
   await shot(pair, 'a-collections');
-  await sh.locator('[data-coll="commonvoice"]').uncheck();
+  await sh.locator('[data-coll="globalvoices"]').uncheck();
   const after = await sh.locator('[data-dl]').innerText();
-  assert(after !== before, `leaving Common Voice out lowers the download said: ${before} -> ${after}`);
+  assert(after !== before, `leaving Global Voices out lowers the download said: ${before} -> ${after}`);
   const go = await sh.locator('[data-get-go]').innerText();
   assert(go !== goBefore && go.includes(after), 'and the Get button\'s: ' + go);
 
@@ -170,15 +173,18 @@ let pair = await pairPage(desk);
 {
   const taken = pair.locator('[data-coll-taken="storybooks"]');
   assert(/African Storybook \(3 translated, CC BY 3\.0\)/.test(await taken.innerText()), 'the stories taken: ' + await taken.innerText());
-  const failed = await pair.locator('[data-coll-failed="phrasebook"]').innerText();
-  assert(/^Wikivoyage could not be had: .*404/.test(failed), 'the phrasebook could not be had, and why: ' + failed);
-  eq(await pair.locator('[data-coll-left]').innerText(), 'Left out by you: Mozilla Common Voice.', 'Common Voice left out by you');
+  const failed = await pair.locator('[data-coll-failed="commonvoice"]').innerText();
+  assert(/^Mozilla Common Voice could not be had: .*404/.test(failed), 'Common Voice could not be had, and why: ' + failed);
+  eq(await pair.locator('[data-coll-left]').innerText(), 'Left out by you: Global Voices.', 'Global Voices left out by you');
   assert(await pair.locator('[data-get-again-failed]').isVisible(), 'the sentences can be got again');
+  eq(await pair.locator('[data-coll-changed]').count(), 0, 'their collections are the ones offered: nothing changed');
   const choice = JSON.parse(await Deno.readTextFile(`${TMP}/corpus/es-en.leave.json`));
-  assert(JSON.stringify(choice).includes('commonvoice'), 'the choice is kept beside the sentences');
-  const asked = log.join('').split('\n').filter(l => /^fake: /.test(l));
+  assert(JSON.stringify(choice).includes('globalvoices'), 'the choice is kept beside the sentences');
+  const lines = log.join('').split('\n');
+  const asked = lines.filter(l => /^fake: /.test(l));
   assert(asked.some(l => /stories\/global-asp\.tar\.gz/.test(l)), 'the stories were fetched from the fake server');
-  assert(!asked.some(l => /commonvoice/.test(l)), 'Common Voice was never asked for');
+  assert(asked.some(l => /commonvoice\/es\.txt/.test(l)), 'Common Voice was asked of the fake server');
+  assert(!lines.some(l => /^(fake|refused): .*(GlobalVoices|globalvoices|pouta)/.test(l)), 'Global Voices was never asked for');
   await shot(pair, 'b-what-came');
 }
 
@@ -225,7 +231,7 @@ console.log('e) getting them again remembers the choice');
   const sh = sheetOf(pair);
   await sh.locator('[data-collections]').waitFor();
   const boxes = await sh.locator('[data-coll]').evaluateAll(bs => bs.map(b => [b.dataset.coll, b.checked]));
-  eq(boxes, [['storybooks', true], ['phrasebook', true], ['commonvoice', false]], 'Common Voice still left out');
+  eq(boxes, [['storybooks', true], ['globalvoices', false], ['commonvoice', true]], 'Global Voices still left out');
   await sh.locator('button', {hasText: 'Cancel'}).click();
   await pair.close();
 }
@@ -245,6 +251,46 @@ console.log('e2) CoVoST says beside its tick that it is slow to fetch');
   await shot(fa, 'e2-covost-slow');
   await sh.locator('button', {hasText: 'Cancel'}).click();
   await fa.close();
+}
+
+console.log('e3) sentences fetched with a collection Words dropped: offered again, never named');
+{
+  // as a corpus fetched before the change holds it: a row of its own, its row in `coll`, and its state in meta
+  const DROP = `import json, sqlite3, sys
+c = sqlite3.connect(sys.argv[1])
+c.execute("INSERT INTO xpair (id, src, dst, coll, grp, ref, credit, piv) VALUES (9001, ?, ?, 'phrasebook', 1, "
+          "'phrasebook:es:1:1.1', '', 0)", ("El horno está caliente, la cena está lista.", "The oven is hot, dinner is ready."))
+c.execute("INSERT INTO coll (key, grp, name, licence, kind) VALUES ('phrasebook', 1, 'Wikivoyage', 'CC BY-SA 4.0', 'pairs')")
+st = json.loads(c.execute("SELECT value FROM meta WHERE key = 'outside'").fetchone()[0])
+st["phrasebook"] = {"name": "Wikivoyage", "state": "taken", "sentences": 1}
+c.execute("UPDATE meta SET value = ? WHERE key = 'outside'", (json.dumps(st),))
+c.commit()`;
+  const dropped = await run(PY, ['-c', DROP, `${TMP}/corpus/es-en.db`]);
+  eq(dropped.code, 0, 'the corpus holds a collection Words dropped' + dropped.err);
+  const NAMED = /phrase\s*book|wikivoyage/i;
+  for (const phone of [false, true]) {
+    const ctx = phone ? await ctxOf(true) : desk;
+    const where = phone ? 'in the app at 390px' : 'on the computer';
+    pair = await pairPage(ctx);
+    const said = await pair.locator('[data-coll-changed]').innerText();
+    assert(/no longer uses/.test(said) && /Get the sentences again/.test(said), where + ': the page says its collections changed: ' + said);
+    assert(await pair.locator('[data-get-again-failed]').isVisible(), where + ': and offers to get the sentences again');
+    eq(await pair.locator('[data-coll-taken]').evaluateAll(xs => xs.map(x => x.dataset.collTaken)), ['storybooks'],
+       where + ': what the sentences came from, the dropped collection not among it');
+    const page = await pair.locator('body').innerText();
+    assert(!NAMED.test(page), where + ': the page names it nowhere');
+    if (phone) eq(await sideways(pair), 0, where + ': nothing sideways');
+    await shot(pair, phone ? 'e3-changed-phone' : 'e3-changed-desk');
+    await pair.locator('[data-get-again-failed]').click();
+    const sh = sheetOf(pair);
+    await sh.locator('[data-collections]').waitFor();
+    eq(await sh.locator('[data-coll]').evaluateAll(bs => bs.map(b => b.dataset.coll)), ['storybooks', 'globalvoices', 'commonvoice'],
+       where + ': the sheet offers the collections there are, and only them');
+    assert(!NAMED.test(await sh.innerText()), where + ': the sheet names it nowhere');
+    await sh.locator('button', {hasText: 'Cancel'}).click();
+    await pair.close();
+    if (phone) await ctx.close();
+  }
 }
 
 console.log('f) nothing went wrong');

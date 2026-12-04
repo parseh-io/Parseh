@@ -234,8 +234,13 @@ def corpus_state(code, gloss):
     except ValueError:
         state = {}
     held = {d["key"]: d for d in c.collections(code, gloss) if d.get("key") != "tatoeba"}
+    state = state if isinstance(state, dict) else {}
+    # ONE NO LONGER OFFERED (a collection Words dropped): its collections changed, the page offers to get the
+    # sentences again, and names it nowhere
+    import getcorpus
+    gone = set(getcorpus.no_longer_offered(code, gloss, set(state) | set(held)))
     colls = []
-    for key, st in sorted(state.items()) if isinstance(state, dict) else ():
+    for key, st in sorted((k, v) for k, v in state.items() if k not in gone):
         st = st if isinstance(st, dict) else {}
         d = held.get(key, {})
         colls.append({"key": key, "name": st.get("name") or d.get("name") or key, "state": st.get("state", ""),
@@ -244,7 +249,7 @@ def corpus_state(code, gloss):
     return {"installed": True, "pairs": meta.get("pairs", ""), "built": meta.get("built", ""), "size": size,
             "licence": meta.get("licence", ""), "source": meta.get("source", ""),
             "format": fmt, "old": bool(fmt and fmt < c.DB_FORMAT), "solo": meta.get("solo", ""),
-            "collections": colls}
+            "collections": colls, "changed": bool(gone)}
 
 
 def pack_state(code, gloss, corpus_built=""):

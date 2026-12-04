@@ -405,9 +405,9 @@ def fetched():
 
 
 def outside_collections():
-    """THE SEVEN COLLECTIONS FROM OUTSIDE TATOEBA (lib/outside/, the a0.8.0 words improvements, 6.1 to
+    """THE SIX COLLECTIONS FROM OUTSIDE TATOEBA (lib/outside/, the a0.8.0 words improvements, 6.1 to
     6.7): each named with its licence and the credit it asks for, in the words of lib/outside's readers."""
-    from outside import covost, globalvoices, storybooks, storyweaver, phrasebook, commonvoice, treebank
+    from outside import covost, globalvoices, storybooks, storyweaver, commonvoice, treebank
     rows = [
         ("CoVoST 2", "pairs of Persian, Catalan and Arabic with English: the translation from CoVoST 2 (Wang, "
          "Wu, Pino, 2020), CC0; the sentence from Mozilla Common Voice, CC0. Read from the copy "
@@ -419,8 +419,6 @@ def outside_collections():
         ("StoryWeaver", "Pratham Books&rsquo; Hindi stories and their English, from the public snapshot "
          "<code>global-asp/pb-source</code>: each names its title, author, illustrator, translator, the "
          "publisher, StoryWeaver and the year.", storyweaver.LICENCE),
-        ("Wikivoyage", "the phrasebook of each language (and Egyptian Arabic&rsquo;s), one revision of its "
-         "page: each phrase links to its page.", phrasebook.LICENCE),
         ("Global Voices", "news stories and their volunteers&rsquo; translations, from OPUS (%s): each sentence "
          "names both stories, their author and translators, with both links. OPUS: %s."
          % (esc(globalvoices.RELEASE), esc(globalvoices.OPUS_CITE)), globalvoices.LICENCE),
