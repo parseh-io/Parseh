@@ -659,7 +659,12 @@ These run in `load_words`, where the words and their ranks are made, before any 
   there, the one a capital cannot answer: whether the translation writes it as it is in nearly all its
   sentences (`kept_in_translation`: German Charlotte and Molly are names; Zeit, Gott, Buch are words). A
   German word with a capitalised noun's page among its pages is exempt too (plan is "flat" and Plan "plan").
-  A word with a pronoun's page is never a name (English I, German Sie).
+  A word with a pronoun's page is never a name (English I, German Sie). The second evaluation (2.3): a
+  word with a name's page that is written in the middle of fewer than three of its sentences is told by
+  its translations alone (`kept_in_translation`: English Scott, mostly at a sentence's start); a German
+  noun with no name's page is a name when the translations keep it as written, with a capital in the
+  middle of the translation, in nearly all of at least three sentences (Molly, which the dictionary has
+  only as the drug).
 - **The grammar filter by the sentences** (3.1, `grammatical`). A pronoun and a numeral stay (I, one),
   and so does a social word (yes, no). Another word with a page as a preposition, postposition, particle or
   contraction goes only when the meanings its sentences use are grammar's: a translation counts for the
@@ -670,7 +675,10 @@ These run in `load_words`, where the words and their ranks are made, before any 
   WAY (the second evaluation): a word with a content entry stays when its sentences name no meaning at all;
   it goes only when a sentence names a meaning and that meaning is grammar's (English come, a verb with a
   page as a preposition, left English in Persian when CoVoST's colloquial Persian named none of its
-  meanings; knowing, times, up the same). A word with grammar's entries only goes as before. An English pack's
+  meanings; knowing, times, up the same). A word with grammar's entries only goes as before. A sentence
+  names a grammar line also where half its translations, one at least, hold a gloss-language article or
+  preposition that one of the word's grammar lines gives (`glue_named`: Persian به "to; toward", whose
+  sentences say "I go to school" and whose meanings the counting leaves out as glue). An English pack's
   `table_senses` fills `line_pos` as `senses_of` does (the brief asked: it does). Still out in en-it: off
   (its sentences say libera, dosso, scendere; its tables name spento and putrido) and times.
 - **The frequency list where the corpus agrees** (3.2, `corpus_rank`). The list's rank is believed only
@@ -682,8 +690,10 @@ These run in `load_words`, where the words and their ranks are made, before any 
   gives a regrouped form to its word alone. The factor was fitted on the
   six deep pairs (de-en, fr-en, es-en, it-en, en-it, en-de): the log of the ratio over the list's first
   3,000 words has a median of 0 and a robust deviation of 0.37–0.50; three deviations below is 0.03–0.08.
-  It moves t, s, m, don, d, l, h, haven, cheering, Ltée and ku down; gasp (0.10 of its neighbours) and groan
-  (0.08) stay where the list puts them. `has.list_ranks_not_believed` counts the words.
+  It moves t, s, m, don, d, l, h, haven, cheering, Ltée and ku down. A list line of a form the corpus
+  holds less often than the word's own headword ranks the word only where it is the headword's line (2.3,
+  the second evaluation: "gasps" stood 1,144th in a list of subtitle captions, "gasp" 5,808th, and gasp
+  and groan were level 1 by the captions' form). `has.list_ranks_not_believed` counts the words.
 - **No word of the pack** (3.4, 3.5, 3.7). In a language written with spaces, a form whose every entry is
   an affix's, a letter's, a symbol's or another of `_NOT_WORDS` is no word and is not peeled (German de-,
   -al, -e; Arabic ان). A form not written in the language's script (`foreign`: none of its letters for a
@@ -706,12 +716,36 @@ These run in `load_words`, where the words and their ranks are made, before any 
   each concept of the basic-concept list that levels 1–2 have no word for (read as `core_check` reads them,
   but by each entry's first dictionary meaning, as no translation is counted yet, a verb's for a verb concept
   and any other's for the rest: Italian nuoto "swimming" is no word for "to swim") and whose word the
-  dictionary names is in the pack at a later level: that word moves to the end of level 2, so that its
+  dictionary names is in the pack at a later level: that word moves to the end of level 2 (since the
+  second evaluation, 2.3, only the concept's own word decides: another level-1–2 word whose page names the
+  concept no longer stands for it, as German weit "wide", taught "far", stood for breit, and French super's
+  verb page "to suck" for sucer), so that its
   sentences are chosen for level 2. Level 2 keeps its size; the words it displaces open level 3, and a
   concept's word already at level 2 is never one of them (Bauch, Berg, Brust had been pushed out). Never an
   `another meaning`. A moved word left with fewer than three sentences gets the topic `basic concepts`, and
   one left with none is seeded as any other. `meta.core.moved` and `has.core_moved` count them; the pair's
   page says "N of them moved up to level 2 from deeper levels".
+
+### What the second evaluation still found (2.3, 4 December 2026)
+
+Rules in `load_words`, each held by a test of `SecondEvaluationChecks` on the fixtures.
+
+- **What a contraction is cut into** (`contraction_pieces`, a language written with spaces): the
+  dictionary's headwords with an apostrophe in two parts give the pieces a corpus's tokeniser leaves
+  (don't → don, t; I'd → d; we'll → ll; French qu' → qu). A piece form that, in a sample of its sentences,
+  stands cut from its other half in at least `NAME_SHARE` of its occurrences is no word and counts as a name
+  in a sentence (Global Voices "didn’ t", CoVoST "don t", Tatoeba "I ' d"). `has.contraction_pieces`.
+- **A head is a word**: an entry whose headword has no letter or holds a slash (-2, n/t) makes no word,
+  nor does a numeral's entry for a single letter (English l, h); a word made from an affix's entry takes a
+  plain entry's headword when the form has one (gate, not "-gate").
+- **A head in another script** (a language with its own script): a word whose headword has letters but
+  none of the language's is left out, its forms counted as names (Japanese AIDS, web, OK, YouTuber).
+  `has.other_script_left_out`.
+- **Said as an interjection by the translations**: a single-word word with three sentences or more whose
+  translations give one word in nearly all of them, an interjection in the gloss language's dictionary
+  (Arabic أوه, a verb "to moan" on its page, translated "Oh"), is left out unless it is a social word.
+  `has.interjections_by_translation`.
+- Names, the list line of a form and the basic concepts: in the paragraphs above.
 
 ### Sentence lengths (lane S, 3 December 2026; the owner's proposal A4)
 

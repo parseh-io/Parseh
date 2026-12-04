@@ -540,6 +540,12 @@ class Sentences(Tree):
         b1 = a["bands"][0]
         self.assertGreater(b1["words"], 10)
         self.assertFalse(b1["ready"])                 # fewer than BAND_MIN_WORDS words
+        # workstream 4 (a thin pair says so) reads these: per level the words and those with 3 sentences or more
+        db = sqlite3.connect(wordpack.path_for("it", "en"))
+        for b in a["bands"]:
+            self.assertEqual((b["words"], b["usable"]), db.execute(
+                "SELECT COUNT(*), COALESCE(SUM(nsent >= 3), 0) FROM word WHERE level = ?", (b["level"],)).fetchone())
+        db.close()
         with patch.object(wordpack, "BAND_MIN_WORDS", 1):
             self.build()
         self.assertTrue(wordpack.about("it", "en")["bands"][0]["ready"])
@@ -2570,8 +2576,10 @@ class Meanings(Tree):
         add_tables(lookup.path_for("en"), [(1, 0, 0, "definite", "fa", "این"), (4, 0, 0, "animal", "fa", "سگ")])
         self.dictionary("fa", [(1, "ر", "noun", "D, Re (the second note)", []), (2, "سگ", "noun", "dog", [])])
         c = self.build("en", "fa")
-        self.assertIsNotNone(c.execute("SELECT 1 FROM word WHERE key='d'").fetchone())
-        self.assertEqual([r[0] for r in c.execute("SELECT gloss FROM word WHERE key='d'")], [""])
+        # since 2.3 of the after-second-evaluation brief d is no word at all: a numeral's page for one letter
+        # heads none, and the spelling's page (the) does not take it either
+        self.assertIsNone(c.execute("SELECT 1 FROM word WHERE key='d'").fetchone())
+        self.assertEqual([r[0] for r in c.execute("SELECT gloss FROM word WHERE key='the'")], [])
         self.assertIsNone(self.first(c, "d"))
 
     def test_a_verb_takes_no_pictogram_from_a_keyword_arasaac_does_not_type(self):
@@ -2688,6 +2696,219 @@ class SecondEvaluationFaults(Tree):
             c = self.build("it", "en")
         self.assertIn("dopo", self.keys(c))
         self.assertNotIn("sopra", self.keys(c))
+
+
+
+class SecondEvaluationChecks(Tree):
+    """The after-second-evaluation brief, 2.3: the named checks still failing at the evaluation's last stage,
+    where a rule had a gap.  Each reproduced on fixtures (no pack is built from the real corpora)."""
+
+    def keys(self, c):
+        return {k for (k,) in c.execute("SELECT key FROM word")}
+
+    def heads(self, c):
+        return {h for (h,) in c.execute("SELECT head FROM word")}
+
+    # -- a contraction's piece taught as a word (t, don, d, s, ll, ve, re, m) ---------------------------------
+    EN_CONTRACTED = [
+        ("I don’ t know the answer.", "Non so la risposta."),
+        ("You don’ t like the cake.", "Non ti piace la torta."),
+        ("We didn’ t see the dog.", "Non abbiamo visto il cane."),
+        ("I don t want the book.", "Non voglio il libro."),            # CoVoST writes no apostrophe
+        ("She’ d like a coffee.", "Vorrebbe un caffè."),
+        ("I ' d go home now.", "Andrei a casa adesso."),
+        ("They’ ll come tomorrow.", "Verranno domani."),
+        ("We’ ve seen the dog.", "Abbiamo visto il cane."),
+        ("You’ re my friend.", "Sei mio amico."),
+        ("I’ m very tired.", "Sono molto stanco."),
+        ("Tom’ s dog is big.", "Il cane di Tom è grande."),
+        ("I can’ t swim.", "Non so nuotare."),
+        ("I know the answer.", "So la risposta."),
+        ("I can swim.", "So nuotare."),
+        ("I know the dog.", "Conosco il cane."),
+        ("You can see the dog.", "Puoi vedere il cane.")]
+    EN_CONTRACTIONS = [
+        (1, "don't", "verb", "Do not.", []), (2, "didn't", "verb", "Did not.", []),
+        (3, "can't", "verb", "Cannot.", []), (4, "you're", "contraction", "You are.", []),
+        (5, "'d", "verb", "Would; had.", []), (6, "'ll", "verb", "Will, shall.", []),
+        (7, "'ve", "verb", "Have.", []), (8, "'m", "verb", "Am.", []), (9, "'s", "verb", "Is; has.", []),
+        (10, "don", "noun", "A university professor.", []), (11, "don", "verb", "To put on clothing.", []),
+        (12, "t", "character", "The twentieth letter.", []), (13, "t", "num", "The twentieth numeral symbol.", []),
+        (14, "d", "character", "The fourth letter.", []), (15, "d", "num", "The fourth numeral symbol.", []),
+        (16, "m", "character", "The thirteenth letter.", []), (17, "m", "noun", "thousand", []),
+        (18, "s", "character", "The nineteenth letter.", []), (19, "ll", "noun", "lines", []),
+        (20, "re", "prep", "Regarding.", []), (21, "know", "verb", "To be certain of.", ["knows"]),
+        (22, "i", "pron", "The speaker.", []), (23, "can", "verb", "To be able to.", []),
+        (24, "dog", "noun", "A mammal.", ["dogs"]), (25, "didn", "noun", "A made-up page.", [])]
+
+    def test_what_a_contraction_is_cut_into_is_never_a_headword(self):
+        # English in Italian taught t, don, d at levels 2-3 from Global Voices' "didn’ t" and CoVoST's "don t";
+        # s, ll, ve, re, m with them.  i and can are cut off a contraction too, and are words of their own
+        self.corpus("en", "it", self.EN_CONTRACTED + [(e, i) for i, e in FILLER_IT])
+        self.dictionary("en", self.EN_CONTRACTIONS)
+        c = self.build("en", "it")
+        keys = self.keys(c)
+        for k in ("don", "didn", "t", "d", "s", "ll", "ve", "re", "m"):
+            self.assertNotIn(k, keys)
+        for k in ("i", "can", "know", "dog"):
+            self.assertIn(k, keys)
+
+    def test_an_elided_word_s_piece_is_no_headword_in_another_language(self):
+        # every language: French qu’ (que before a vowel), written apart from its word, is no word to learn;
+        # que itself, written whole, stays
+        rows = [("Je pense qu’ il vient demain.", "I think he is coming tomorrow."),
+                ("Il dit qu’ elle est malade.", "He says she is ill."),
+                ("Je crois qu’ il pleut.", "I believe it is raining."),
+                ("Je sais que tu viens.", "I know you are coming."),
+                ("Il dit que le chien dort.", "He says the dog is sleeping."),
+                ("Je pense que le chien mange.", "I think the dog is eating."),
+                ("Le chien mange du pain.", "The dog eats bread."),
+                ("Le chien dort dans le jardin.", "The dog sleeps in the garden.")]
+        self.corpus("fr", "en", rows)
+        self.dictionary("fr", [(1, "qu'", "conj", "that (before a vowel)", []),
+                               (2, "qu", "conj", "that (before a vowel)", []),
+                               (3, "que", "conj", "that", []), (4, "chien", "noun", "dog", []),
+                               (5, "penser", "verb", "to think", ["pense"])])
+        with patch.object(wordpack, "GRAMMAR_RANK", 0):
+            c = self.build("fr", "en")
+        self.assertNotIn("qu", self.keys(c))
+        self.assertIn("que", self.keys(c))
+        self.assertIn("chien", self.keys(c))
+
+    # -- gasp and groan at level 2: the list's line of a caption ------------------------------------------------
+    def test_a_form_s_list_line_ranks_the_word_only_where_the_corpus_writes_the_form(self):
+        # the subtitle list counts its captions: gasps (1,144th) and groans (1,314th) gave gasp and groan level 2,
+        # where gasp's own line is the 5,808th.  The corpus writes gasp more than gasps: gasps' line is not
+        # gasp's.  walks, which the corpus writes more often than walk, still ranks walk
+        filler = ["word%02d" % i for i in range(40)]
+        rows = []
+        for i, f in enumerate(filler):
+            rows += [("%s %s." % (f, f), "%s." % f)] * (60 - i)
+        rows += [("gasp gasp.", "gasp.")] * 4 + [("gasps gasps.", "gasps.")]
+        rows += [("walks walks.", "walks.")] * 5 + [("walk walk.", "walk.")] * 2
+        self.corpus("en", "it", rows)
+        self.dictionary("en", [(1, "gasp", "verb", "To draw in the breath suddenly.", ["gasps", "gasped"]),
+                               (2, "walk", "verb", "To move on the feet.", ["walks", "walked"])]
+                        + [(10 + i, f, "noun", "a thing", []) for i, f in enumerate(filler)])
+        lines = ["word00", "gasps", "walks"] + filler[1:] + ["walk", "gasp"]
+        with open(os.path.join(self.dirs["corpus"], "en.freq.txt"), "w", encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n")
+        b = WhichWord.loaded(self, "en", "it")
+        self.assertEqual(b.words["walk"].freq, lines.index("walks") + 1)
+        self.assertEqual(b.words["gasp"].freq, lines.index("gasp") + 1)
+
+    # -- names: scott (English in Italian), molly (German) ------------------------------------------------------
+    def test_a_name_seldom_in_the_middle_of_its_sentences_is_told_by_its_translations(self):
+        # English Scott has a name's page and a capitalised noun's (the stamp catalogue); two of its three
+        # sentences start with it, so the capital mid-sentence cannot say; the translations keep it as it is
+        rows = [("I don't know who Scott is.", "Non so chi sia Scott."),
+                ("Scott was the first man to reach the pole.", "Scott è stato il primo uomo a raggiungere il polo."),
+                ("Hey! Scott! Pay my bill!", "Ehi! Scott! Paga il mio conto!"),
+                ("The dog is big.", "Il cane è grande."), ("The dog is old.", "Il cane è vecchio."),
+                ("The dog sleeps.", "Il cane dorme.")]
+        self.corpus("en", "it", rows)
+        self.dictionary("en", [(1, "Scott", "name", "A surname.", []),
+                               (2, "Scott", "noun", "The Scott catalogue of postage stamps.", []),
+                               (3, "dog", "noun", "A mammal.", [])])
+        c = self.build("en", "it")
+        self.assertNotIn("scott", self.keys(c))
+        self.assertIn("dog", self.keys(c))
+
+    def test_a_german_noun_its_translations_write_as_a_name_is_one_with_no_name_page(self):
+        # German Molly has only a noun's page (the drug); every translation writes Molly with a capital, once
+        # in the middle: a name.  Tennis, written so at a sentence's start in English too, is a word
+        rows = [("Molly liest ein Buch.", "Molly is reading a book."),
+                ("Molly hat eine große Uhr.", "Molly has a large clock."),
+                ("Warum hasst er Molly?", "Why does he hate Molly?"),
+                ("Tennis ist toll.", "Tennis is great."), ("Ich spiele gern Tennis.", "I like playing tennis."),
+                ("Er spielt Tennis im Park.", "He plays tennis in the park."),
+                ("Das Buch ist alt.", "The book is old."), ("Ich lese ein Buch.", "I read a book.")]
+        self.corpus("de", "en", rows)
+        self.dictionary("de", [(1, "Molly", "noun", "ecstasy, molly (the drug MDMA)", []),
+                               (2, "Tennis", "noun", "tennis", []), (3, "Buch", "noun", "book", [])])
+        c = self.build("de", "en")
+        self.assertNotIn("molly", self.keys(c))
+        self.assertIn("tennis", self.keys(c))
+        self.assertIn("buch", self.keys(c))
+
+    # -- heads that are no words: -gate, -2, n/t (Suffix is a German noun: its check was wrong) -----------------
+    def test_an_affix_s_spelling_a_head_with_no_letter_or_a_slash_is_never_a_head(self):
+        rows = [("Will you take me to the gate?", "Mi porti al cancello?"),
+                ("It is time to shut the gate.", "È ora di chiudere il cancello."),
+                ("The gate is open.", "Il cancello è aperto."),
+                ("Channel 2's news is late.", "Il telegiornale del canale 2 è in ritardo."),
+                ("The 2s and the 3s are here.", "I 2 e i 3 sono qui."),
+                ("The NT is big.", "Il NT è grande."), ("NT: can you talk?", "NT: puoi parlare?"),
+                ("I live in the NT.", "Vivo nel NT.")]
+        self.corpus("en", "it", rows + [(e, i) for i, e in FILLER_IT])
+        self.dictionary("en", [(1, "-gate", "noun", "A scandal.", []), (2, "gate", "noun", "A door in a wall.", []),
+                               (3, "-2", "noun", "A bad joke.", ["2's", "2s"]),
+                               (4, "n/t", "noun", "No text.", ["nt", "NT"])])
+        c = self.build("en", "it")
+        heads = self.heads(c)
+        self.assertIn("gate", heads)
+        self.assertFalse([h for h in heads if h[:1] == "-" or h[-1:] == "-" or "/" in h], heads)
+        self.assertFalse([h for h in heads if not any(ch.isalpha() for ch in h)], heads)
+
+    # -- Arabic أوه at level 1: an interjection its dictionary files as a verb ------------------------------------
+    def test_a_word_its_translations_say_as_an_interjection_is_left_out(self):
+        # أوه has one page, a verb (to moan); its sentences say "Oh", which the English dictionary files as an
+        # interjection: out, as the interjections are (3.7).  A word they translate as a word stays
+        rows = [("أوه، هل كان الأمر كذلك؟", "Oh, was it so?"),
+                ("أوه، لا، هذا لم يتم.", "Oh, no, that was not done."),
+                ("أوه، من الرائع التفكير في الكتاب.", "Oh, it is glorious to think of the book."),
+                ("أوه، أنا بخير.", "Oh, I am fine."),
+                ("هذا الكتاب جديد.", "This book is new."), ("قرأت الكتاب أمس.", "I read the book yesterday."),
+                ("الكتاب على الطاولة.", "The book is on the table.")]
+        # (and sentences enough without "oh" that its four are plainly its own, as in a real corpus)
+        rows += [("قرأ الولد الكتاب رقم %s." % n, "The boy read book number %s." % n)
+                 for n in ("واحد", "اثنان", "ثلاثة", "أربعة", "خمسة", "ستة", "سبعة", "ثمانية", "تسعة", "عشرة")]
+        self.dictionary("en", [(1, "oh", "intj", "An expression of surprise.", []),
+                               (2, "book", "noun", "A collection of sheets.", [])])
+        self.corpus("ar", "en", rows)
+        self.dictionary("ar", [(1, "أوه", "verb", "to moan, sigh", []), (2, "كتاب", "noun", "book", ["الكتاب"])])
+        c = self.build("ar", "en")
+        self.assertNotIn("أوه", self.keys(c))
+        self.assertIn("كتاب", self.keys(c))
+
+    # -- another script: so, OK, G in Chinese; AIDS, web, TEL ... in Japanese ------------------------------------
+    def test_a_head_written_only_in_another_script_is_no_word(self):
+        # Japanese AIDS and web head the katakana エイズ and ウェブ, which the dictionary gives as their spellings;
+        # Tシャツ, a word of the language written with a Latin letter, stays
+        self.dictionary("ja", [(1, "AIDS", "noun", "AIDS (acquired immune deficiency syndrome)", ["エイズ"]),
+                               (2, "web", "noun", "the Internet", ["ウェブ"]),
+                               (3, "Tシャツ", "noun", "a T-shirt", []), (4, "研究", "noun", "research", []),
+                               (5, "私", "pron", "I", []), (6, "赤い", "adj", "red", [])])
+        rows = [("私はエイズの研究をしている。", "I do research on AIDS."),
+                ("エイズの研究。", "Research on AIDS."), ("エイズは病気だ。", "AIDS is a disease."),
+                ("ウェブの研究。", "Research on the web."), ("ウェブを見る。", "I look at the web."),
+                ("ウェブは大きい。", "The web is big."),
+                ("赤いTシャツ。", "A red T-shirt."), ("私のTシャツ。", "My T-shirt."), ("Tシャツを買う。", "I buy a T-shirt.")]
+        self.corpus("ja", "en", rows)
+        c = self.build("ja", "en")
+        heads = self.heads(c)
+        self.assertFalse({"AIDS", "web"} & heads, heads)
+        self.assertIn("Tシャツ", heads)
+
+    # -- basic concepts deeper than level 2: French sucer, German breit -------------------------------------------
+    def test_a_basic_concept_is_moved_up_though_another_word_s_page_names_it_first(self):
+        # German weit's page begins "wide" and the pack teaches it as "far"; French super has a verb page "to
+        # suck" and is taught as "great".  The concept's own word (breit, sucer) is moved to level 2 all the same
+        words = ["casa", "gatto", "lontano", "tavolo", "porta", "vino", "largo", "sedia"]
+        rows = []
+        for i, w in enumerate(words):
+            rows += [("Il %s è qui %d." % (w, j), "The %s is here." % w) for j in range(20 - 2 * i)]
+        self.corpus("it", "en", rows)
+        senses = {"largo": "wide, broad", "lontano": "wide\nlarge\nfar, distant"}
+        # largo's page first, so that the concept's word is largo
+        ids = {"largo": 1}
+        self.dictionary("it", [(ids.get(w, 10 + i), w, "noun" if w not in ("largo", "lontano") else "adj",
+                                senses.get(w, "thing %d" % i), []) for i, w in enumerate(words)])
+        with patch.object(wordpack, "BAND_EDGES", (2, 4, 6, 8, 10)):
+            b = WhichWord.loaded(self, "it")
+            self.assertEqual(b.words["lontano"].level, 2)
+            self.assertEqual(b.core_moved, ["largo"])
+            self.assertEqual(b.words["largo"].level, 2)
 
 
 if __name__ == "__main__":

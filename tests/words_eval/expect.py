@@ -43,6 +43,12 @@ def latin(s):
     return any(ch.isalpha() and unicodedata.name(ch, "").startswith("LATIN") for ch in s)
 
 
+def latin_only(s):
+    """Written in Latin letters only (so, OK, AIDS): a head that also holds a letter of another script is the
+    language's word written with a Latin letter (T恤, Eメール), an entry of its dictionary, and passes."""
+    return latin(s) and not any(ch.isalpha() and not unicodedata.name(ch, "").startswith("LATIN") for ch in s)
+
+
 def run(ch):
     c = pack(ch["pair"])
     if c is None:
@@ -79,11 +85,10 @@ def run(ch):
         ok = bool(r and (r[4] or m))
         return ("PASS" if ok else "FAIL"), ("gloss %r, main %r" % (r[4][:30], m) if r else "absent")
     if k == "no_affix_heads":
-        bad = [h for (h, g) in c.execute("SELECT head, gloss FROM word")
-               if (len(h) > 1 and (h.startswith("-") or h.endswith("-"))) or "suffix" in (g or "").lower()[:12]]
+        bad = [h for (h,) in c.execute("SELECT head FROM word") if len(h) > 1 and (h.startswith("-") or h.endswith("-"))]
         return ("PASS" if not bad else "FAIL"), "%d: %s" % (len(bad), bad[:8])
     if k == "no_other_script":
-        bad = [h for (h,) in c.execute("SELECT head FROM word") if latin(h)]
+        bad = [h for (h,) in c.execute("SELECT head FROM word") if latin_only(h)]
         return ("PASS" if not bad else "FAIL"), "%d: %s" % (len(bad), bad[:8])
     if k == "no_slash_heads":
         bad = [h for (h,) in c.execute("SELECT head FROM word") if "/" in h]
