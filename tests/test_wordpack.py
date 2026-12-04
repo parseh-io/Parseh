@@ -902,6 +902,29 @@ class Helps(Tree):
         got = {k: [p for (p,) in c.execute("SELECT pid FROM pict WHERE key = ?", (k,))] for k in ("perché", "come")}
         self.assertEqual(got, {"perché": [60], "come": []})
 
+    def test_chinese_through_its_simplified_spelling_and_a_character_as_a_word(self):
+        # Tatoeba's Chinese is mostly Traditional, ARASAAC's list Simplified: 說 is found as 说, the
+        # spelling its dictionary files as the word itself.  餓 ("hungry") is a "character" entry, as
+        # Wiktionary files a one-character word, and still goes through the English list (measured
+        # on zh-en: level 1 44% -> 63% with a pictogram)
+        rows = [("他說他很餓。", "He said he was very hungry."), ("我說我很餓。", "I said I was very hungry."),
+                ("她說她不餓。", "She said she was not hungry."), ("你說你很餓嗎？", "Did you say you were hungry?")]
+        # (the dictionary first: it is what cuts unspaced Chinese into words)
+        self.dictionary("zh", [(1, "說", "character", "to say; to speak", []),
+                               (2, "餓", "character", "hungry", []),
+                               (3, "他", "pron", "he", []), (4, "我", "pron", "I", []), (5, "她", "pron", "she", []),
+                               (6, "你", "pron", "you", []), (7, "很", "adv", "very", []), (8, "不", "adv", "not", [])])
+        self.corpus("zh", "en", rows)
+        c = sqlite3.connect(lookup.path_for("zh"))
+        c.execute("INSERT INTO form (form, entry_id, note) VALUES ('说', 1, 'another spelling')")
+        c.commit()
+        c.close()
+        self.arasaac("zh", {"70": [{"k": "说", "t": 3}]}, {"70": {"f": 0}, "71": {"f": 0}})
+        self.arasaac("en", {"71": [{"k": "hungry", "t": 4}]}, {"70": {"f": 0}, "71": {"f": 0}})
+        c = self.build("zh", "en")
+        got = {k: [p for (p,) in c.execute("SELECT pid FROM pict WHERE key = ?", (k,))] for k in ("說", "餓")}
+        self.assertEqual(got, {"說": [70], "餓": [71]})
+
     def test_wordnet_topics_of_english_words_come_from_their_own_lemma(self):
         # a0.8.0 review, point 9: an English word learnt glossed in Italian was looked up by its
         # definition's last word ("to make a loud noise like a dog": dog, noun.animal)

@@ -131,6 +131,7 @@ CORE_LEVELS = 2              # the levels the basic concepts are looked for in (
 _PICT_TYPES = {"noun": {1, 2, 4, 6}, "name": {1, 2}, "verb": {3}, "adj": {2, 4}, "adv": {4, 5, 6},
                "det": {4, 5, 6}, "pron": {4, 5, 6}, "prep": {5, 6}, "postp": {5, 6}, "conj": {5, 6},
                "particle": {5, 6}, "intj": {5, 6}, "contraction": {5, 6}}
+_CHARACTER_WORDS = frozenset(("zh",))      # languages whose dictionary's "character" entries are words
 TATOEBA_LICENCE = "CC BY 2.0 FR"
 # EVERY KNOWN HUMAN TRANSLATION of a whole sentence, for the full sentence (form 4): what the corpus links to
 # the same gloss sentence.  Capped only for sanity: Tatoeba's most translated short lines ("Thank you.") have
@@ -2372,7 +2373,7 @@ class _Builder:
         translation from the sentences, when the gloss language is English."""
         got = set()
         if self.pict_by:
-            for f in {w.key} | {self.fold(w.head)}:
+            for f in {w.key} | {self.fold(w.head)} | self.spelled_forms(w):
                 got |= self.pict_by.get(self.afold(f), set())
         if got or not self.pict_by_en:
             return sorted(got)
@@ -2395,6 +2396,9 @@ class _Builder:
         # 3 a verb, 4 a describing word), so a word whose part of speech the dictionary gives keeps
         # the pictograms of the types that fit it (_PICT_TYPES) only, and none where there is none
         pos = (w.pos or "").lower()
+        if pos == "character" and self.L.code in _CHARACTER_WORDS:
+            # a Chinese character is a word ("說": to say); Wiktionary files it under "character"
+            pos = "verb" if re.match(r"to\s", gloss, re.I) else "noun"
         if pos in ("prefix", "suffix", "character", "symbol"):
             return []
         want = _PICT_TYPES.get(pos)
@@ -2402,6 +2406,32 @@ class _Builder:
         if got:
             self.pict_en_keys.add(w.key)
         return sorted(got)
+
+    def spelled_forms(self, w):
+        """The word's other spellings its dictionary files as the word itself (lookup's `spelled`
+        notes): ARASAAC's Chinese list is Simplified, Tatoeba's Chinese mostly Traditional, and
+        説 / 说 are the entry 說's."""
+        notes = self._spelled_notes()
+        if not notes or not w.entries or self.dict is None:
+            return set()
+        ids = ",".join("?" * len(w.entries))
+        try:
+            return {self.fold(f) for (f,) in self.dict.execute(
+                "SELECT form FROM form WHERE entry_id IN (%s) AND note IN (%s)" % (ids, ",".join("?" * len(notes))),
+                list(w.entries) + list(notes)) if f}
+        except sqlite3.Error:
+            return set()
+
+    def _spelled_notes(self):
+        if not hasattr(self, "_spelled"):
+            self._spelled = ()
+            try:
+                with builtins.open(os.path.join(HERE, "lang", "%s.lookup.json" % self.L.code),
+                                   encoding="utf-8") as fh:
+                    self._spelled = tuple(json.load(fh).get("spelled") or ())
+            except (OSError, ValueError):
+                pass
+        return self._spelled
 
     def flags_of(self, pid):
         f = self.pfacts.get(pid) or self.pfacts.get(str(pid)) or {}
