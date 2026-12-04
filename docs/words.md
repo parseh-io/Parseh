@@ -399,11 +399,14 @@ As built (lane C, 3 December 2026), in more detail:
   form rows: *is* "present singular third-person" of *be*). Of several bases, the one of the word's own part
   of speech, then the plainest note, then the commonest headword (*them*: *they*'s "objective", not *it*'s
   "objective plural"; *is*: *be*, not the letter *i*'s plural). A name, a letter, an abbreviation and an
-  alternative or rare spelling are no base.
+  alternative or rare spelling are no base, nor a form row that is a spelling, a clipping, slang or a
+  contraction (`_SPELLING_NOTE`): *d* is a "pronunciation-spelling" of *the* in Wiktionary, and en-fa's *d*
+  was glossed این "this" by it.
   **And then the gloss language's own dictionary, read backwards** (`load_backward`, `backward_senses`):
   `{English word: [(headword, pos)]}` from every line of `dict/<gloss>.db` one of whose parts *is* the
   English word ("he"; "to do" for *do*; the part after a colon too: و "connecting two clauses: and"),
-  never a word inside a longer gloss (نر "male, he-goat" is no *he*); only the pack's own words are kept,
+  never a word inside a longer gloss (نر "male, he-goat" is no *he*), and a part of one letter only as it
+  is written (Persian ر is the note "D", no meaning of *d*; من "I" is *I*); only the pack's own words are kept,
   and only entries of the English word's part of speech (or its base's) are used, commonest first by the
   gloss language's frequency list. They stand as one sense past the entry's own lines (`BACKWARD_LINE`), and
   the sentences choose among them as among a table's words. `has.backward` says the reading was there,
@@ -675,7 +678,10 @@ plan}` (`why`: `thin`, `not thin`, `no examples`), in `state.dict_plan` when the
   `wordspage.fetch_dict_for_pack` before `getfreq.fetch_for_pack`: `getdict.build` with the build's bar and
   Stop, the dictionary read before the pack; never a failure (no network: the pack is built without it,
   its line ends "without a dictionary" and the note says to build again once online). A computer building
-  for another device (`wordjobs.build_for_job`) does not fetch it: its size was said on no page.
+  for another device (`wordjobs.build_for_job`) gets it first too, on its own network; it says the bytes in
+  its capabilities (`packs_here`'s `dict_fetch`, 0 when nothing, None when its size is not known), and the
+  device's **Build it on another computer** sheet says, under that computer's button, that it first gets
+  the dictionary and how big it is (`data-ask-dict`), before anything is asked.
 - **A dictionary without examples** (`again`: no `example` table, a dictionary built before a0.8.0): the
   card *Where the levels come from* says the pack has none of the dictionary's own sentences, with **Fetch
   the dictionary again · size…** (`data-wd-dict-get`): the reading help's own sheet and door
@@ -723,10 +729,24 @@ the one most of the word's sentences write; a part the translations do not have 
 gloss's own line, so `dict_sense` ≥ 0), and the sentences that were unsorted or under a translation only
 the corpus named, and that write it, are put under it; a sentence under another of the dictionary's senses
 keeps it (من "who" is not "of" because the sentence says "of"). Then the dictionary's other senses, then
-the corpus's. The leading translation is written first, even with no kept sentence of its own, and read
+the corpus's. **Only with a meaning the sentences carry, where they carry one** (the coordinator's
+correction of 4 December 2026, from en-fa's readings): where no sentence writes any part of the gloss, and
+two sentences or more (`GLOSS_YIELDS_MIN`) write another of the dictionary's translations (en-ja *go*: the
+gloss 鳴く, an animal's cry, in none, 行く in three) or a third of them or more (`GLOSS_YIELDS_SHARE`) one only
+the corpus names (*just*: عادل "righteous" in none of its 22 sentences, فقط in 11; *oh*: the vocative اِی in
+none, اوه in one of two), the gloss does not lead. A stray translation of the corpus's displaces nothing
+(en-de *is*: "tun" in 6 of 32, from questions with *do*, leaves werden first), nor one sentence (Hindi कर:
+"tax" in 1 of 33 leaves "hand"). And where more than half of the word's sorted sentences write a
+translation the dictionary also names, two at least and twice as many as write the gloss, that one leads
+(en-de *me*: mir in 24, the gloss ich in 8; the gloss is counted by the sentences sorted under it, not by
+every one that holds it: 13 hold an "ich", the subject's). **A gloss is found in the sentences by its
+forms** (`gloss_forms`): where the gloss language is not English, the forms its own dictionary gives the
+gloss word count as that word (en-it *is*: essere is in no sentence, "è" in 22; "fare", from *fa freddo*,
+had led). The leading translation is written first, even with no kept sentence of its own, and read
 first: `wordgen._trans` reads a word's translations in the pack's row order (it read them by count). For
 such a word `first_gloss(closed=True)` also takes a line's gloss after its colon ("connecting two clauses:
-and"); for every word a line that ends in a colon heads the lines under it and is no gloss (و's "expressing
+and"), where it is shorter than the explanation or a list of a word or two each (Arabic من "having
+partitive effect: of, some of, parts of, one of" is "of": the whole line was its gloss, and "some of" led); for every word a line that ends in a colon heads the lines under it and is no gloss (و's "expressing
 two elements to be taken together or in addition to each other:" was its gloss).
 
 **An expression of the dictionary owns its translation** (`_Builder.expressions`, `expr_keys`):
