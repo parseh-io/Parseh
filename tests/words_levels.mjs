@@ -19,7 +19,8 @@ import { Buffer } from 'node:buffer';
 //  d) GET THE FREQUENCY LIST: the size and the room said before; the real download from the stand-in; the list
 //     here in the source's order with its counts left out; the pack is then behind, and says why
 //  e) SETTINGS: the reading help knows the list (its status), and the mobile Settings' German card has its row
-//  f) THE APP MODE AT 390px: the pair's page, a list imported again by a finger, its names; nothing sideways and
+//  f) THE APP MODE AT 390px: the pair's page (no frequency list's row: a device never builds), a list imported
+//     again by a finger, its names; nothing sideways and
 //     every control 48 px
 //  g) NOTHING WENT WRONG: no page error, no traceback, the checkout's config/ as it was
 const root = await Deno.realPath(new URL('..', import.meta.url));
@@ -207,7 +208,9 @@ watch(page, 'app pair');
 await page.goto(B + '/words/de-en/');
 await page.waitForSelector('[data-wd-sources]');
 assert(await page.evaluate(() => document.documentElement.hasAttribute('data-app')), 'the page is in the app mode');
-eq(await page.locator('[data-wd-freq]').getAttribute('data-freq'), 'here', 'the frequency list is here');
+// a device never builds (a0.8.0, lane D): the frequency list serves a build only, so its row is not shown there
+eq(await page.locator('[data-wd-freq]').getAttribute('data-freq'), 'device', 'the frequency list\'s row is not shown on a device');
+eq(await page.locator('[data-wd-freq-get]').count(), 0, 'and no Get for it');
 const got2 = await importList(page);
 assert(/^Read 53 lines/.test(got2.said), 'a list imported by a finger');
 eq(await names(page), ['Level 1 · A1', 'Level 2 · B1', 'Level 3'], 'names the levels in the app too');
