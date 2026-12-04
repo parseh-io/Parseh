@@ -163,6 +163,12 @@ function sayInstead(stage, box, head, lines, ways) {
   if (stage) stage.hidden = true;
 }
 
+/* THE DELETE BOX WITH A PAIRED DEVICE (a0.8.0): "Delete on every device" or "Remove from this device only"
+   (lib/syncpage.js askDelete) -> "plain" (no partner: the page's own box), "everywhere", "here" or null */
+function syncDelete(path, name) {
+  if (!window.ParsehSync || !path) return Promise.resolve("plain");
+  return window.ParsehSync.askDelete({kind: "deck", id: path}, {title: name, question: `Delete “${name}”?`});
+}
 const seg = s => encodeURIComponent(String(s || ""));
 const deckApi = d => `/api/decks/${seg(d.folder)}/${seg(d.slug)}`;
 const deckPage = d => `${BASE}/deck/${seg(d.folder)}/${seg(d.slug)}/`;
@@ -868,13 +874,22 @@ function initDecks() {
     setLinkEnabled($('[data-x="study"]', card), due > 0,
                    due ? `Study ${plural(due, "exercise")} now` : "Nothing to study now");
     $('[data-x="delete"]', card).addEventListener("click", async () => {
-      const gone = await dialog({
-        title: `Delete “${d.name}”?`,
-        hint: `Its ${plural(total, "exercise")} and their scheduling are moved to exercises/.trash/ ` +
-              "in the Parseh folder, not erased: move the folder back to restore the deck.",
-        buttons: [CANCEL, {label: "Delete deck", danger: true,
-                           run: () => call(deckApi(d), {method: "DELETE"})}],
-      });
+      // with a paired device (a0.8.0): on every device, or on this device only (lib/syncpage.js)
+      const how = await syncDelete(d.path, d.name);
+      if (how === null) return;
+      if (how === "here") { toast(`“${d.name}” removed from this device`); load(); return; }
+      let gone = false;
+      if (how === "everywhere") {
+        try { await call(deckApi(d), {method: "DELETE"}); gone = true; } catch (e) { toast(e.message, true); return; }
+      } else {
+        gone = await dialog({
+          title: `Delete “${d.name}”?`,
+          hint: `Its ${plural(total, "exercise")} and their scheduling are moved to exercises/.trash/ ` +
+                "in the Parseh folder, not erased: move the folder back to restore the deck.",
+          buttons: [CANCEL, {label: "Delete deck", danger: true,
+                             run: () => call(deckApi(d), {method: "DELETE"})}],
+        });
+      }
       if (!gone) return;
       toast(`“${d.name}” moved to exercises/.trash`);
       load();
@@ -2061,12 +2076,20 @@ function initDeck() {
 
   $("#btn-delete-deck").addEventListener("click", async () => {
     const total = (deck.counts || {}).total || 0;
-    const gone = await dialog({
-      title: `Delete “${deck.name}”?`,
-      hint: `Its ${plural(total, "exercise")} and their scheduling are moved to exercises/.trash/ ` +
-            "in the Parseh folder, not erased: move the folder back to restore the deck.",
-      buttons: [CANCEL, {label: "Delete deck", danger: true, run: () => call(base, {method: "DELETE"})}],
-    });
+    const how = await syncDelete(deck.path, deck.name);
+    if (how === null) return;
+    if (how === "here") { location.href = BASE + "/"; return; }
+    let gone = false;
+    if (how === "everywhere") {
+      try { await call(base, {method: "DELETE"}); gone = true; } catch (e) { toast(e.message, true); return; }
+    } else {
+      gone = await dialog({
+        title: `Delete “${deck.name}”?`,
+        hint: `Its ${plural(total, "exercise")} and their scheduling are moved to exercises/.trash/ ` +
+              "in the Parseh folder, not erased: move the folder back to restore the deck.",
+        buttons: [CANCEL, {label: "Delete deck", danger: true, run: () => call(base, {method: "DELETE"})}],
+      });
+    }
     if (gone) location.href = BASE + "/";
   });
 

@@ -66,8 +66,9 @@ print('1')`, Pt);
       return s.sent && s.sent.at > t0 && s.state === 'idle' ? s : null;
     }, 120000, 700);
   }
-  const questions = async () => ({device: (await dev.devicePost('/settings/api/devices/overview')).body.questions || [],
-                                  computer: ((await dev.partnerPost('/settings/api/devices/overview')).body || {}).questions || []});
+  // a0.8.0: sync asks no questions; what it settled by itself is listed instead, and a move settles nothing
+  const questions = async () => ({device: (await dev.devicePost('/settings/api/devices/overview')).body.settled || [],
+                                  computer: ((await dev.partnerPost('/settings/api/devices/overview')).body || {}).settled || []});
   const s0 = await syncNow();
   assert(s0 && s0.last && s0.last.complete, 'the device synced with the computer');
   assert(has(D + '/youtube/videos/english/' + VID + '/video.json'), 'the device holds the video, under English');
@@ -109,7 +110,11 @@ print('1')`, Pt);
   const s1 = await syncNow();
   assert(s1 && s1.sent && s1.sent.complete, 'the device\'s send completed');
   const theirs = (s1.sent || {}).theirs || {};
-  eq(theirs.moved, [['video:english/' + VID, 'video:persian/' + VID]], 'the computer MOVED it (its summary says so)');
+  // the move as the computer's own log keeps it (synclog.moved_in): the status shows only the LAST sync, and the move
+  // written here is a change that a sync of its own may follow before the status is read
+  const movedOn = (rootDir, uid) => (sql(rootDir + '/../config/sync/log.sqlite', `SELECT moved_to FROM moves WHERE unit='${uid}'`)[0] || [null])[0];
+  eq([(theirs.moved || []).length ? theirs.moved[0][1] : movedOn(Pt, 'video:english/' + VID)], ['video:persian/' + VID],
+     'the computer MOVED it (its summary or its log says so)');
   assert(((s1.sent || {}).blobs || {}).bytes < FILM / 4, 'no film crossed: ' + JSON.stringify((s1.sent || {}).blobs));
   const pmeta = JSON.parse(Deno.readTextFileSync(Pt + '/youtube/videos/persian/' + VID + '/video.json'));
   assert(pmeta.language === 'fa', 'the computer\'s video.json says "fa"');
@@ -121,7 +126,8 @@ print('1')`, Pt);
   const ch = await dev.partnerPost('/youtube/api/language', {video: VID, to: 'ar'});
   assert(ch.body && ch.body.ok, 'the computer moved it to Arabic: ' + JSON.stringify(ch.body).slice(0, 200));
   const s2 = await syncNow();
-  eq((s2.last || {}).moved, [['video:persian/' + VID, 'video:arabic/' + VID]], 'the device MOVED its copy');
+  eq([((s2.last || {}).moved || []).length ? s2.last.moved[0][1] : movedOn(D, 'video:persian/' + VID)], ['video:arabic/' + VID],
+     'the device MOVED its copy (its summary or its log says so)');
   assert(has(D + '/youtube/videos/arabic/' + VID + '/video.json') && !has(D + '/youtube/videos/persian/' + VID), 'the device\'s copy is under videos/arabic/');
   assert(!has(D + '/youtube/videos/arabic/' + VID + '/media.wav'), 'still without its film (the device holds it light)');
   assert(((s2.last || {}).blobs || {}).bytes < FILM / 4, 'and no film came');

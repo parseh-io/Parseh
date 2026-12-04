@@ -9,13 +9,14 @@ real modules, synced through the real exchange with the rules installed:
   * never asked: a personal setting and a reading place (the most recent wins),
     an exercise's progress (the newest latest answer wins, different exercises
     combine), the Anki store's seen.json (the union), a clip edited on both;
-  * a document changed on both -> one question on both computers; answered on
-    either, both ways ("mine" / "theirs") -> the same everywhere, the question
-    gone on both, the diff file on both, the discarded version kept for a day;
-  * deletions asked: untouched on one side (several from one sync are one
-    question), both answers; edited on one side, both answers;
-  * an answer given while the partner is away waits in the outbox and is
-    settled at the next sync, with no second question;
+  * a document changed on both -> never asked (a0.8.0): the newest change wins,
+    whichever computer pulls first; the older version kept for a day and as a
+    diff file where it was replaced, with one line of "settled by sync";
+  * a deletion of a unit untouched since goes everywhere, unasked; a deletion
+    against an edit: the edit wins and the whole thing comes back (a deck
+    deleted on one computer while studied on the other: whole, one line);
+  * an older partner's questions are heard and ignored; stored ones dropped;
+  * another version offered as an editor opens, and taken;
   * make this computer identical: the summary, then the run; the partner unchanged;
   * out of date: a build made before its source came through sync, cleared by
     a newer build; kept() / put_back(), diffs() / diff_path() / delete_diff().
@@ -113,7 +114,6 @@ class Rules(unittest.TestCase):
             with w.on(inst):
                 self.assertEqual(float(prefs.settings()["bk_rate"]["v"]), 0.5, inst.name)
                 self.assertEqual(prefs.place("/books/x/y/reader/")["i"], 7, inst.name)
-                self.assertEqual(R.questions(), [])
                 self.assertEqual(X.pending(), [])
         self.assertEqual(self.units(A), self.units(B))
 
@@ -162,82 +162,56 @@ class Rules(unittest.TestCase):
         self.assertEqual(self.units(A), self.units(B))
         self.assertIn(c, self.units(A))
 
-    # ---------------------------------------------------------------- the choice
-    def _choice(self, answer_on, choice, winner):
+    # ---------------------------------------------------------------- changed on both: the newest wins (a0.8.0)
+    def _newest(self, newer, first):
+        """A document edited on both while apart, `newer` ("A" or "B") edited last; `first` pulls first."""
         A, B, w = self.A, self.B, self.w
-        uid, rel, _ = self.doc_apart()
-        got = self.both(A, B)
-        self.assertIn(uid, got["held"])
-        qa, qb = self.on(A, R.questions), self.on(B, R.questions)
-        self.assertEqual(len(qa), 1, qa)
-        self.assertEqual(len(qb), 1, qb)
-        self.assertEqual(qa[0]["id"], qb[0]["id"])
-        self.assertEqual(qa[0]["kind"], "choice")
-        self.assertEqual(qa[0]["units"][0]["unit"], uid)
-        self.assertEqual(self.on(A, R.question_for, uid)["id"], qa[0]["id"])
-        self.assertIn("as B wrote it", qa[0]["discard_preview"]["theirs"])
-        self.assertIn("as A wrote it", qa[0]["discard_preview"]["mine"])
-        self.assertEqual(qa[0]["partner_name"], "B")
-        # nothing moved while it waits
-        self.assertIn(b"as A wrote it", A.read(rel))
-        self.assertIn(b"as B wrote it", B.read(rel))
-        asker = A if answer_on == "A" else B
-        out = self.on(asker, R.answer, qa[0]["id"] if asker is A else qb[0]["id"], choice)
-        self.assertTrue(out["ok"], out)
-        self.assertTrue(out["diff_id"], out)
-        self.both(B, A)
+        with w.on(A):
+            store.create(DOC)
+        uid = next(iter(self.units(A, "doc:")))
         self.both(A, B)
-        want = b"as A wrote it" if winner == "A" else b"as B wrote it"
-        other = b"as B wrote it" if winner == "A" else b"as A wrote it"
+        rel = "markdown/library/" + uid[4:] + "/source.md"
+        order = (A, B) if newer == "B" else (B, A)
+        for inst in order:                                  # each change recorded in its own log, in this order
+            inst.w(rel, DOC.replace("line two", "line two, as %s wrote it" % inst.name))
+            self.units(inst)
+            time.sleep(0.05)
+        a, b = (A, B) if first == "A" else (B, A)
+        got = self.both(a, b)
+        self.assertEqual(got["held"], [], got)              # never asked
+        self.both(b, a)
+        loser = A if newer == "B" else B
         for inst in (A, B):
-            self.assertIn(want, inst.read(rel), inst.name)
-            self.assertNotIn(other, inst.read(rel), inst.name)
+            self.assertIn(("as %s wrote it" % newer).encode(), inst.read(rel), inst.name)
             with w.on(inst):
-                self.assertEqual(R.questions(), [], inst.name)
                 self.assertEqual(X.pending(), [], inst.name)
-                ds = R.diffs()
-                self.assertEqual(len(ds), 1, (inst.name, ds))
-                with open(R.diff_path(ds[0]["id"]), encoding="utf-8") as fh:
-                    text = fh.read()
-                self.assertIn(other.decode(), text)
-                self.assertIn("@@", text)                     # a unified diff
-        loser = B if winner == "A" else A
+                self.assertFalse(hasattr(R, "questions"))
         with w.on(loser):
-            kept = [k for k in R.kept() if k["unit"] == uid]
-            self.assertTrue(kept, "the discarded version is kept for a day on the loser")
+            kept = [k for k in R.kept() if k["unit"] == uid and k["why"] == "newer"]
+            self.assertEqual(len(kept), 1, "the older version is kept for a day where it was replaced")
+            line = [e for e in R.settled() if e["unit"] == uid]
+            self.assertEqual([(e["what"], e["here_won"]) for e in line], [("newer", False)])
+            self.assertEqual(line[0]["kept"], kept[0]["id"])
+            with open(R.diff_path(line[0]["diff"]), encoding="utf-8") as fh:
+                text = fh.read()
+            self.assertIn("as %s wrote it" % loser.name, text)     # what was replaced, as a diff file
+            self.assertIn("@@", text)
+        self.assertEqual(self.units(A), self.units(B))
+        # and it stays settled
+        self.assertEqual(self.both(a, b)["taken"], [])
         self.assertEqual(self.units(A), self.units(B))
 
-    def test_choice_mine_answered_on_A(self):
-        self._choice("A", "mine", "A")
+    def test_changed_on_both_newest_wins_newer_pulls_first(self):
+        self._newest("B", "B")
 
-    def test_choice_theirs_answered_on_A(self):
-        self._choice("A", "theirs", "B")
+    def test_changed_on_both_newest_wins_older_pulls_first(self):
+        self._newest("B", "A")
 
-    def test_choice_mine_answered_on_B(self):
-        self._choice("B", "mine", "B")
+    def test_changed_on_both_newest_wins_the_other_way(self):
+        self._newest("A", "B")
 
-    def test_answer_while_away_waits_then_settles(self):
-        A, B, w = self.A, self.B, self.w
-        uid, rel, _ = self.doc_apart()
-        self.both(A, B)
-        qid = self.on(B, R.questions)[0]["id"]
-        w.reachable[A.id] = False
-        out = self.on(B, R.answer, qid, "theirs")      # A's version, while A is away
-        self.assertTrue(out["ok"], out)
-        self.assertIn(uid, out.get("waiting", {}))
-        self.assertEqual(self.on(B, R.questions), [])
-        self.assertEqual(len(self.on(A, R.questions)), 1)       # A has not heard yet
-        w.reachable[A.id] = True
-        got = self.both(B, A)                                    # the outbox first, then the pull
-        self.assertEqual(got["held"], [], got)
-        self.both(A, B)
-        for inst in (A, B):
-            self.assertIn(b"as A wrote it", inst.read(rel), inst.name)
-            self.assertEqual(self.on(inst, R.questions), [], inst.name)
-        self.assertEqual(self.units(A), self.units(B))
-
-    # ---------------------------------------------------------------- deletions
-    def test_deletions_untouched_grouped_both_answers(self):
+    # ---------------------------------------------------------------- deletions (a0.8.0)
+    def test_a_deletion_of_an_untouched_unit_goes_everywhere_unasked(self):
         A, B, w = self.A, self.B, self.w
         c1, c2 = clip(A, "a.mp3", b"1"), clip(A, "b.mp3", b"2")
         self.both(A, B)
@@ -245,86 +219,184 @@ class Rules(unittest.TestCase):
             clips.delete("a.mp3")
             clips.delete("b.mp3")
         got = self.both(B, A)                                    # B meets the deletions
-        self.assertEqual(sorted(got["held"]), sorted([c1, c2]))
-        qb, qa = self.on(B, R.questions), self.on(A, R.questions)
-        self.assertEqual(len(qb), 1, qb)                         # one question with the list
-        self.assertEqual(qb[0]["kind"], "deletion")
-        self.assertEqual(sorted(u["unit"] for u in qb[0]["units"]), sorted([c1, c2]))
-        self.assertEqual(len(qa), 1, qa)                         # and on the computer that deleted
-        self.assertEqual(sorted(u["unit"] for u in qa[0]["units"]), sorted([c1, c2]))
-        # "go through them": restore one, on B
-        out = self.on(B, R.answer, qb[0]["id"], "restore", c1)
-        self.assertTrue(out["ok"], out)
-        self.both(A, B)
-        self.both(B, A)
-        self.assertEqual(A.read("clips/a.mp3"), b"1")                     # restored on A
-        self.assertEqual(len(self.on(A, R.questions)[0]["units"]), 1)     # b.mp3 still asked
-        # delete the rest, answered on A (the computer that deleted)
-        qa = self.on(A, R.questions)
-        out = self.on(A, R.answer, qa[0]["id"], "delete")
-        self.assertTrue(out["ok"], out)
-        self.both(B, A)
-        self.both(A, B)
-        self.assertFalse(os.path.exists(B.p("clips/b.mp3")))
-        self.assertTrue(os.path.exists(B.p("clips/a.mp3")))
-        for inst in (A, B):
-            self.assertEqual(self.on(inst, R.questions), [], inst.name)
-            self.assertEqual(self.on(inst, X.pending), [], inst.name)
-        with w.on(B):
-            self.assertIn(c2, [k["unit"] for k in R.kept() if k["why"] == "deletion"])
-        self.assertEqual(self.units(A), self.units(B))
-        # the tray emptied on A: one question, "delete them all" on B
-        c3, c4 = clip(A, "c.mp3", b"3"), clip(A, "d.mp3", b"4")
-        self.both(A, B)
-        with w.on(A):
-            clips.delete("a.mp3")
-            clips.delete("c.mp3")
-            clips.delete("d.mp3")
-        self.both(B, A)
-        qb = self.on(B, R.questions)
-        self.assertEqual([len(q["units"]) for q in qb], [3])
-        self.assertTrue(self.on(B, R.answer, qb[0]["id"], "delete")["ok"])
-        self.both(B, A)
-        self.both(A, B)
+        self.assertEqual(got["held"], [], got)
+        self.assertEqual(sorted(got["taken"]), sorted([c1, c2]))
         for inst in (A, B):
             self.assertEqual(sorted(os.listdir(inst.p("clips"))), [], inst.name)
-            self.assertEqual(self.on(inst, R.questions), [], inst.name)
+            self.assertEqual(self.on(inst, X.pending), [], inst.name)
+        with w.on(B):
+            self.assertEqual(sorted(k["unit"] for k in R.kept() if k["why"] == "deletion"), sorted([c1, c2]))
+            self.assertEqual(R.settled(), [])                    # nothing to say: it was asked where it was done
         self.assertEqual(self.units(A), self.units(B))
-        self.assertIn(c3, [k["unit"] for k in self.on(B, R.kept) if k["why"] == "deletion"])
-        self.assertIn(c4, [k["unit"] for k in self.on(B, R.kept) if k["why"] == "deletion"])
 
-    def test_deleted_there_edited_here(self):
+    def test_deleted_there_edited_here_the_edit_wins(self):
         A, B, w = self.A, self.B, self.w
-        for choice, survives in (("send-edited", True), ("delete", False)):
-            with self.subTest(choice=choice):
+        for first in ("A", "B"):
+            with self.subTest(first=first):
                 with w.on(A):
-                    meta = store.create(DOC.replace("Doc", "Doc " + choice))
+                    meta = store.create(DOC.replace("Doc", "Doc " + first))
                 uid = [u for u in self.units(A, "doc:") if u.endswith(meta["id"])][0]
                 rel = "markdown/library/" + uid[4:] + "/source.md"
                 self.both(A, B)
                 with w.on(A):
                     store.delete(meta["id"])
                 B.w(rel, DOC + "\nedited on B\n")
-                self.both(A, B)
-                qa, qb = self.on(A, R.questions), self.on(B, R.questions)
-                self.assertEqual([q["kind"] for q in qa], ["deletion-edited"])
-                self.assertEqual([q["kind"] for q in qb], ["deletion-edited"])
-                out = self.on(A, R.answer, qa[0]["id"], choice)
-                self.assertTrue(out["ok"], out)
-                self.both(B, A)
-                self.both(A, B)
+                a, b = (A, B) if first == "A" else (B, A)
+                got = self.both(a, b)
+                self.assertEqual(got["held"], [], got)
+                self.both(b, a)
                 for inst in (A, B):
-                    self.assertEqual(os.path.exists(inst.p(rel)), survives, inst.name)
-                    if survives:
-                        self.assertIn(b"edited on B", inst.read(rel))
-                    self.assertEqual(self.on(inst, R.questions), [], inst.name)
+                    self.assertIn(b"edited on B", inst.read(rel), inst.name)
+                    with w.on(inst):
+                        self.assertEqual(X.pending(), [], inst.name)
+                        # one line where it came back (A); on B too when B met it first
+                        lines = [(e["what"], e["deleted_here"]) for e in R.settled() if e["unit"] == uid]
+                        self.assertEqual(lines, [("back", inst is A)] if inst is A or first == "B" else [], inst.name)
                 self.assertEqual(self.units(A), self.units(B))
+
+    def _deck(self, n=3):
+        with self.w.on(self.A):
+            deck = decks.create_deck("Words", "fa")
+            items = [decks.add_item(deck["folder"], deck["slug"], FLASH.replace("cat", "cat %d" % i))
+                     for i in range(n)]
+        self.both(self.A, self.B)
+        return deck, items
+
+    def test_a_deck_deleted_while_studied_elsewhere_comes_back_whole(self):
+        """THE RESURRECTION OF 2026-12-04, as two real installs showed it: a deck deleted on A while B studied
+        it.  The first answer of an exercise is a NEW progress unit; A took it alone, so A had a deck folder with
+        a schedule file and nothing else, and every unit of the deck was asked about one by one.  Now the
+        change wins and the whole deck comes back, with one line for the deck."""
+        A, B, w = self.A, self.B, self.w
+        for first in ("A", "B"):
+            with self.subTest(first=first):
+                deck, items = self._deck()
+                base = "exercises/%s/%s/" % (deck["folder"], deck["slug"])
+                with w.on(A):
+                    decks.delete_deck(deck["folder"], deck["slug"])
+                with w.on(B):
+                    decks.review(deck["folder"], deck["slug"], items[0]["id"], "good")
+                a, b = (A, B) if first == "A" else (B, A)
+                got = self.both(a, b)
+                self.assertEqual(got["held"], [], got)
+                self.both(b, a)
+                for inst in (A, B):
+                    self.assertTrue(os.path.isfile(inst.p(base + "deck.json")), inst.name)
+                    for it in items:
+                        self.assertTrue(os.path.isfile(inst.p(base + "items/%s.json" % it["id"])), inst.name)
+                    self.assertTrue(os.path.isfile(inst.p(base + "schedule/%s.json" % items[0]["id"])), inst.name)
+                    with w.on(inst):
+                        self.assertEqual(X.pending(), [], inst.name)
+                        # ONE line for the deck, never one per exercise: where it came back (A), and on B when
+                        # B met it first
+                        lines = [e for e in R.settled() if e["unit"].endswith(deck["slug"])]
+                        want = [("back", "deck:%s/%s" % (deck["folder"], deck["slug"]))]
+                        self.assertEqual([(e["what"], e["unit"]) for e in lines],
+                                         want if inst is A or first == "B" else [], inst.name)
+                        for e in lines:
+                            R.settled_drop(e["id"])
+                self.assertEqual(self.units(A), self.units(B))
+                with w.on(A):                                    # clean up for the next round
+                    decks.delete_deck(deck["folder"], deck["slug"])
+                self.both(A, B)
+                self.assertFalse(os.path.exists(B.p(base + "deck.json")))
+
+    def test_a_deck_deleted_untouched_elsewhere_is_one_deletion(self):
+        A, B, w = self.A, self.B, self.w
+        deck, items = self._deck(5)
+        base = "exercises/%s/%s/" % (deck["folder"], deck["slug"])
+        with w.on(A):
+            decks.review(deck["folder"], deck["slug"], items[1]["id"], "good")   # studied BEFORE, both have it
+        self.both(A, B)
+        with w.on(A):
+            decks.delete_deck(deck["folder"], deck["slug"])
+        got = self.both(B, A)
+        self.assertEqual(got["held"], [], got)
+        for inst in (A, B):
+            self.assertFalse(os.path.exists(inst.p(base + "deck.json")), inst.name)
+            self.assertEqual(self.units(inst, "item:"), {}, inst.name)
+            self.assertEqual(self.units(inst, "progress:"), {}, inst.name)
+            with w.on(inst):
+                self.assertEqual(X.pending(), [], inst.name)
+                self.assertEqual(R.settled(), [], inst.name)
+        with w.on(B):
+            self.assertIn("deck:%s/%s" % (deck["folder"], deck["slug"]),
+                          [k["unit"] for k in R.kept() if k["why"] == "deletion"])
+
+    def test_an_exercise_deleted_while_answered_elsewhere_comes_back(self):
+        A, B, w = self.A, self.B, self.w
+        deck, items = self._deck(2)
+        base = "exercises/%s/%s/" % (deck["folder"], deck["slug"])
+        with w.on(A):
+            decks.delete_item(deck["folder"], deck["slug"], items[0]["id"])
+        with w.on(B):
+            decks.review(deck["folder"], deck["slug"], items[0]["id"], "again")
+        self.both(A, B)
+        self.both(B, A)
+        for inst in (A, B):
+            self.assertTrue(os.path.isfile(inst.p(base + "items/%s.json" % items[0]["id"])), inst.name)
+            self.assertTrue(os.path.isfile(inst.p(base + "schedule/%s.json" % items[0]["id"])), inst.name)
+        self.assertEqual(self.units(A), self.units(B))
+
+    # ---------------------------------------------------------------- an older partner, and the upgrade
+    def test_an_older_partners_questions_are_heard_and_ignored(self):
+        with self.w.on(self.A):
+            self.assertEqual(R.op_ask(self.B.id, {"question": {"id": "q1", "units": []}}, None)[0],
+                             {"ok": True, "ignored": True})
+            self.assertEqual(R.op_decided(self.B.id, {"unit": "doc:x", "pair": "[]"}, None)[0]["winner"], None)
+            self.assertTrue(R.op_drop(self.B.id, {"units": ["doc:x"]}, None)[0]["ok"])
+
+    def test_questions_stored_before_are_dropped_on_upgrade(self):
+        import sqlite3
+        with self.w.on(self.A):
+            R.close()
+            path = os.path.join(synclog.home(), "rules.sqlite")
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            c = sqlite3.connect(path)
+            c.executescript("""CREATE TABLE questions (id TEXT PRIMARY KEY, kind TEXT, partner TEXT, units TEXT,
+  mine TEXT, theirs TEXT, preview TEXT, origin TEXT, at REAL);
+CREATE TABLE decisions (unit TEXT, partner TEXT, winner TEXT, pair TEXT, at REAL, PRIMARY KEY (unit, partner));
+CREATE TABLE outbox (n INTEGER PRIMARY KEY AUTOINCREMENT, partner TEXT, op TEXT, payload TEXT, at REAL);
+INSERT INTO questions VALUES ('q1', 'deletion-edited', 'p', '[]', '{}', '{}', '{}', 'here', 1);
+INSERT INTO outbox (partner, op, payload, at) VALUES ('p', 'rules.ask', '{}', 1);""")
+            c.commit()
+            c.close()
+            tables = {r[0] for r in R._db().execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            self.assertNotIn("questions", tables)
+            self.assertNotIn("decisions", tables)
+            self.assertEqual(R._db().execute("SELECT COUNT(*) FROM outbox").fetchone()[0], 0)
+
+    # ---------------------------------------------------------------- another version, as an editor opens
+    def test_another_version_offered_as_an_editor_opens(self):
+        A, B, w = self.A, self.B, self.w
+        with w.on(A):
+            store.create(DOC)
+        uid = next(iter(self.units(A, "doc:")))
+        self.both(A, B)
+        rel = "markdown/library/" + uid[4:] + "/source.md"
+        self.assertEqual(self.on(B, R.other_versions, uid), [])          # the same everywhere: nothing to offer
+        A.w(rel, DOC + "\nnewer on A\n")
+        got = self.on(B, R.other_versions, uid)
+        self.assertEqual([(o["partner"], o["state"]) for o in got], [(A.id, "newer")])
+        B.w(rel, DOC + "\nand B too\n")
+        got = self.on(B, R.other_versions, uid)
+        self.assertEqual([(o["partner"], o["state"]) for o in got], [(A.id, "both")])
+        out = self.on(B, R.take_version, uid, A.id)
+        self.assertTrue(out["ok"], out)
+        self.assertIn(b"newer on A", B.read(rel))
+        with w.on(B):
+            self.assertIn(uid, [k["unit"] for k in R.kept() if k["why"] == "newer"])
+        self.assertEqual(self.on(B, R.other_versions, uid), [])
+        w.reachable[A.id] = False                                        # silence: nothing offered, no wait
+        A.w(rel, DOC + "\nlater on A\n")
+        self.assertEqual(self.on(B, R.other_versions, uid), [])
 
     # ---------------------------------------------------------------- make identical
     def test_make_identical(self):
         A, B, w = self.A, self.B, self.w
-        uid, rel, _ = self.doc_apart()                  # a question will wait
-        self.both(A, B)
+        uid, rel, _ = self.doc_apart()
+        self.units(A)
+        self.units(B)                                   # B's change is the newer: it wins at the next sync
         c = clip(A, "only-a.mp3", b"mine")              # only here (A)
         with w.on(B):
             store.create(DOC.replace("Doc", "Only on B"))
@@ -333,7 +405,6 @@ class Rules(unittest.TestCase):
         s = self.on(A, R.identical_summary, B.id)
         self.assertEqual((s["replace"], s["add"], s["delete"]), (1, 1, 1), s)
         self.assertEqual(sorted(x["unit"] for x in s["lost"]), sorted([uid, c]))
-        self.assertEqual(s["questions"], 1)
         self.assertEqual(s["jobs"], [])
         out = self.on(A, R.make_identical, B.id)
         self.assertTrue(out["ok"], out)
@@ -344,13 +415,11 @@ class Rules(unittest.TestCase):
         self.assertEqual(self.units(B), b_before)              # the partner unchanged
         self.assertEqual(B.read(rel), b_files)
         with w.on(A):
-            self.assertEqual(R.questions(), [])
             with open(R.diff_path(out["diff_id"]), encoding="utf-8") as fh:
                 text = fh.read()
             self.assertIn("as A wrote it", text)
             self.assertIn(c, text)
             self.assertEqual({k["why"] for k in R.kept()}, {"identical"})
-        self.assertEqual(self.on(B, R.questions), [])
         # nothing comes back the other way afterwards
         got = self.both(A, B)
         self.assertEqual((got["held"], got["taken"]), ([], []), got)

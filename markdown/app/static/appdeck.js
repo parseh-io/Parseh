@@ -645,8 +645,16 @@
   }
   function deleteDeck() {
     var total = (deck.counts || {}).total || 0;
-    K.dialog({title: 'Delete “' + deck.name + '”?', text: 'Its ' + plural(total, 'exercise') + ' and their scheduling go to the bin on this device; ' +
-              'Settings → What this device holds puts it back for 30 days.', ok: 'Delete deck'}).then(function (y) {
+    // with a paired computer (a0.8.0): on every device, or on this device only (lib/syncpage.js askDelete)
+    var ask = window.ParsehSync && deck.path ? window.ParsehSync.askDelete({kind: 'deck', id: deck.path}, {title: deck.name, question: 'Delete “' + deck.name + '”?'})
+                                             : Promise.resolve('plain');
+    ask.then(function (how) {
+      if (how === 'here') { location.href = BASE + '/'; return null; }
+      if (how === 'everywhere') return true;
+      if (how !== 'plain') return null;
+      return K.dialog({title: 'Delete “' + deck.name + '”?', text: 'Its ' + plural(total, 'exercise') + ' and their scheduling go to the bin on this device; ' +
+                       'Settings → What this device holds puts it back for 30 days.', ok: 'Delete deck'});
+    }).then(function (y) {
       if (!y) return;
       call(api(), {method: 'DELETE'}).then(function () { location.href = BASE + '/'; }, function (e) { tell(e.message, true); });
     });

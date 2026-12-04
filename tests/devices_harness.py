@@ -10,8 +10,9 @@ config/sync/ and config/peers.json are the tree's, never the checkout's.  The
 tree holds one studio document, one deck with one exercise, one book page and
 one partner ("laptop", never reachable).  Lane C's syncrules and lane D's
 syncjobs are the FAKES tests/syncrules_fake.py and tests/syncjobs_fake.py,
-seeded with a choice on the document, a deletion of the book, a grouped
-deletion of three clips and a deletion-edited -- unless DEVICES_REAL=1, which
+seeded with three lines of what sync settled (a newer version of the
+document, the book come back, this computer's own newer change) and a newer
+version of the document on the partner -- unless DEVICES_REAL=1, which
 leaves the real modules (once merged) in place.
 
 Prints "SEEDED <json>" (the ids the browser test needs) before the server starts.

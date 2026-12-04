@@ -3369,9 +3369,10 @@ async function endToEnd(browser) {
       await page.selectOption('.dk-modal select', target.path);
       await page.click('.dk-modal button:text-is("Copy to deck")');
       await page.waitForFunction(() => document.querySelector('#browse-selected').textContent === '2 selected');
-      assert((await http('GET', `/exercises/api/decks/${target.path}`)).data.items.length === 2
-             && await page.locator('.dk-select:checked').count() === 2,
-             'copying the group adds two fresh cards and keeps them selected here');
+      const copied = (await http('GET', `/exercises/api/decks/${target.path}`)).data.items.length;
+      const still = await page.locator('.dk-select:checked').count();
+      assert(copied === 2 && still === 2,
+             `copying the group adds two fresh cards and keeps them selected here (${copied} in the target, ${still} selected)`);
       await page.locator(`.dk-row[data-id="${scored.id}"] [data-x="move"]`).click();
       await page.selectOption('.dk-modal select', target.path);
       await page.click('.dk-modal button:text-is("Move to deck")');

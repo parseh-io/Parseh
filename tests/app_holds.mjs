@@ -324,8 +324,8 @@ w.close(); print('1')`, Pt);
   eq(sql(Pt + '/config/sync/log.sqlite', `SELECT count(*) FROM changes WHERE unit LIKE '%mini-far%' AND op!='adopt' AND install!=(SELECT install FROM changes WHERE unit='${BOOK}' ORDER BY seq LIMIT 1)`)[0][0], 0,
      'the partner\'s log has no change of the book from anyone else');
   assert(Deno.statSync(Pt + '/root/books/english/mini-far/audio/far6.mp3').isFile, 'the partner still has the book, recordings and all');
-  const qs = (await dev.partnerPost('/settings/api/devices/overview')).body.questions || [];
-  eq(qs.length, 0, 'nothing is asked on the partner');
+  const pov = (await dev.partnerPost('/settings/api/devices/overview')).body;
+  eq([('questions' in pov), (pov.settled || []).length], [false, 0], 'nothing is asked or settled on the partner');
 
   console.log('\n== Fetch from the card');
   await tap('.app-else[data-owner="book:english/mini-far"] .ah-fetch');
@@ -363,7 +363,8 @@ w.close(); print('1')`, Pt);
 
   console.log('\n== Settings -> What this device holds');
   await dev.open('/m/settings/holds/');
-  await sleep(2500);
+  // drawn when the page has heard what is held: waited for, not a fixed 2.5 s (too few once, after other suites)
+  await until(() => page.evaluate(() => document.querySelectorAll('.ah-kind').length === 4 && !!document.querySelector('[data-light]')), 20000);
   const st = await page.evaluate(() => ({kinds: [...document.querySelectorAll('.ah-kind')].map(b => b.textContent),
     sw: [...document.querySelectorAll('[data-light]')].map(i => [i.getAttribute('data-light'), i.checked]),
     bins: !!document.querySelector('.ah-binhead') && document.querySelector('.ah-binhead').compareDocumentPosition(document.querySelector('[data-bin]')) === 4}));

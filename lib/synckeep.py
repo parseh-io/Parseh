@@ -38,7 +38,7 @@ import synclog                                                 # noqa: E402
 import syncunits                                               # noqa: E402
 
 KEEP_FOR = 24 * 3600
-WHY = ("incoming", "choice", "deletion", "identical")
+WHY = ("incoming", "choice", "deletion", "identical", "newer")
 _ID = re.compile(r"^\d{8}-\d{6}-[0-9a-f]{8}$")
 _DIFF = re.compile(r"^[\w.\-]{1,200}\.diff$")
 

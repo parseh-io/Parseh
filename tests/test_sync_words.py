@@ -156,7 +156,7 @@ class Rules(unittest.TestCase):
     def quiet(self):
         for inst in (self.A, self.B):
             with self.w.on(inst):
-                self.assertEqual(R.questions(), [], inst.name)
+                self.assertFalse(hasattr(R, "questions"))
                 self.assertEqual(X.pending(), [], inst.name)
         self.assertEqual(self.units(self.A), self.units(self.B))
 
@@ -252,19 +252,26 @@ class Rules(unittest.TestCase):
             self.assertIn("text:abcdef012345", json.loads(inst.read(P))["refs"], inst.name)
         self.quiet()
 
-    def test_a_pairs_settings_changed_on_both_are_asked(self):
+    def test_a_pairs_settings_changed_on_both_the_newer_wins(self):
         A, B = self.A, self.B
         P = "words/it-en/pair.json"
         A.w(P, json.dumps({"settings": {}}))
         self.both()
         A.w(P, json.dumps({"settings": {"new_per_day": 5}}))
-        B.w(P, json.dumps({"settings": {"new_per_day": 40}}))
+        self.units(A)
+        time.sleep(0.05)
+        B.w(P, json.dumps({"settings": {"new_per_day": 40}}))       # the newer
+        self.units(B)
         with self.w.on(A):
             got = X.sync_with(B.id)
-            self.assertEqual(got["held"], ["wordpair:it-en"])
-            q = R.questions()
-            self.assertEqual([u["unit"] for u in q[0]["units"]], ["wordpair:it-en"])
-            self.assertEqual(q[0]["units"][0]["title"], "Words, Italian–English: the settings")
+            self.assertEqual(got["held"], [])
+            line = [e for e in R.settled() if e["unit"] == "wordpair:it-en"]
+            self.assertEqual([(e["what"], e["here_won"]) for e in line], [("newer", False)])
+            self.assertEqual(R.title("wordpair:it-en"), "Words, Italian–English: the settings")
+        self.both()
+        for inst in (A, B):
+            self.assertEqual(json.loads(inst.read(P))["settings"], {"new_per_day": 40}, inst.name)
+        self.quiet()
 
 
 # ------------------------------------------------------------------ the store, after sync brought another device's file

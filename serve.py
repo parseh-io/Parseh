@@ -2075,9 +2075,10 @@ DEVICES_ROUTES = {
     "/settings/api/devices/same-computer": "same-computer",   # not a copy: the machine noted as the identity's
 }
 # SETTINGS -> DEVICES, its page (a0.7.0, lane E: lib/devicespage.py): what the page needs beyond pairing -- the
-# overview, sync now, "make identical", the job switches, what is held, the answers, a version put back, a diff
-# deleted, a job cancelled (the computer's alone, "sync.devices"); and, open to every device let in, what a unit's
-# page asks (its question, its build out of date) and the editors' leases (lib/synclock.py)
+# overview, sync now, "make identical", the job switches, what is held, a line of "settled by sync" dismissed, a
+# version put back, a diff deleted, a job cancelled (the computer's alone, "sync.devices"); and, open to every device
+# let in, what a unit's page asks (its build out of date), the editors' leases (lib/synclock.py), another version
+# offered as an editor opens, and the delete box's two buttons (a0.8.0)
 DEVICES_PAGE = "/settings/devices/"
 DEVICES_QUESTION = re.compile(r"^/settings/devices/question/([A-Za-z0-9._:-]{1,160})$")
 DEVICES_DIFF = re.compile(r"^/settings/devices/diff/([A-Za-z0-9._-]{1,160})$")
@@ -2089,7 +2090,7 @@ DEVICES_MORE = {
     "/settings/api/devices/switches": "switches",
     "/settings/api/devices/holding": "holding",
     "/settings/api/devices/fetch": "fetch",
-    "/settings/api/devices/answer": "answer",
+    "/settings/api/devices/settled-drop": "settled-drop",
     "/settings/api/devices/put-back": "put-back",
     "/settings/api/devices/diff-delete": "diff-delete",
     "/settings/api/devices/job-cancel": "job-cancel",
@@ -2097,6 +2098,10 @@ DEVICES_MORE = {
     "/settings/api/devices/lease-open": "lease-open",
     "/settings/api/devices/lease-keep": "lease-keep",
     "/settings/api/devices/lease-close": "lease-close",
+    "/settings/api/devices/other-version": "other-version",
+    "/settings/api/devices/take-version": "take-version",
+    "/settings/api/devices/delete-choice": "delete-choice",
+    "/settings/api/devices/remove-here": "remove-here",
 }
 ARASAAC_PAGE = "/settings/arasaac/"
 # a picture of the pictograms, for the picker's thumbnails and preview: read-only, the same file for every

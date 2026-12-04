@@ -3,23 +3,24 @@
 
     /settings/devices/                 the door: this install's name, the partners, pairing both ways,
                                        "sync now", "make this computer identical to <partner>", the two
-                                       job switches, what this device holds, the questions waiting, the
+                                       job switches, what this device holds, what sync settled by itself
+                                       (a0.8.0: what came back, what a newer version replaced), the
                                        versions kept for a day, the diff files, the jobs
-    /settings/devices/question/<id>    one question: a choice (the two versions, the two buttons, the diff
-                                       of what each would discard, shown before and offered as a file
-                                       after) or a deletion, single or grouped
+    /settings/devices/question/<id>    until a0.8.0 one question; now a page that says sync asks none
     /settings/devices/diff/<id>        a diff file, to read (text/plain) or ?download=1
 
 WHO MAY.  Everything that changes sync -- pairing, a partner removed, the job
-switches, what is held, an answer, "make identical", a version put back --
-belongs to the computer alone (lib/settingspage.py "sync.devices"): a partner
-paired here brings its changes in.  Two things are open to every device let
-in, because they are not settings: what a unit's page asks ("unit": is there a
-question, is its build out of date), and the editors' LEASES (synclock): an
-editor open on a phone holds its unit against sync exactly as one open here.
+switches, what is held, "make identical", a version put back -- belongs to the
+computer alone (lib/settingspage.py "sync.devices"): a partner paired here
+brings its changes in.  Open to every device let in, because they are not
+settings: what a unit's page asks ("unit": is its build out of date), the
+editors' LEASES (synclock: an editor open on another device holds its unit
+against sync exactly as one open here), and (a0.8.0) another version offered as
+an editor opens ("other-version", "take-version") and the delete box's two
+buttons ("delete-choice", "remove-here").
 
 THE OTHER LANES' MODULES ARE IMPORTED LAZILY and by name: lib/syncrules.py
-(lane C: questions, answers, diffs, "make identical", kept, out of date) and
+(lane C: what sync settled, diffs, "make identical", kept, out of date, another version) and
 lib/syncjobs.py (lane D: the switches, capabilities, the jobs).  Until they
 exist the page says which part is not there yet; the tests put fakes in
 sys.modules (tests/syncrules_fake.py, tests/syncjobs_fake.py).
@@ -45,7 +46,8 @@ SETTING = "sync.devices"
 
 # the routes this module answers are named in serve.py (DEVICES_MORE), as every /settings/api/ route is;
 # these four are open to every device let in (lib/settingspage.py ROUTES: READ)
-OPEN = ("unit", "lease-open", "lease-keep", "lease-close")
+OPEN = ("unit", "lease-open", "lease-keep", "lease-close", "other-version", "take-version", "delete-choice",
+        "remove-here")
 
 # the editors' tickets: a page names its lease before it knows the token, so that leaving at once still lets go
 _TLOCK = threading.Lock()
@@ -196,7 +198,7 @@ def overview():
                                  partners=[{"id": p, "name": names.get(p, p[:8])} for p in e.get("partners", [])])
                             for e in B.elsewhere()]
     if C:
-        out["questions"] = C.questions()
+        out["settled"] = C.settled()
         out["kept"] = C.kept()
         out["diffs"] = C.diffs()
         out["out_of_date"] = C.out_of_date()
@@ -209,13 +211,6 @@ def overview():
         except Exception:                   # noqa: BLE001
             pass
     return out
-
-
-def find_question(qid):
-    C = rules()
-    if not C:
-        return None
-    return next((q for q in C.questions() if str(q.get("id")) == str(qid)), None)
 
 
 class Refused(Exception):
@@ -268,30 +263,9 @@ def _api(what, body, where):
     if what == "fetch":
         B = _need(exchange(), "the exchange")
         return {"summary": B.fetch(str(body["unit"]), _partner(body))}
-    if what == "answer":
+    if what == "settled-drop":
         C = _need(rules(), "the rules")
-        qid = str(body.get("id") or "")
-        q = find_question(qid)
-        if q is None:
-            raise Refused(404, "That question was answered already, or is no longer asked.")
-        choice = str(body.get("choice") or "")
-        allowed = {"choice": ("mine", "theirs"), "deletion": ("delete", "restore"),
-                   "deletion-edited": ("send-edited", "delete")}.get(q.get("kind"), ())
-        if choice not in allowed:
-            raise ValueError("The answer must be one of: %s." % ", ".join(allowed))
-        units = body.get("units")
-        if isinstance(units, list) and units:
-            # "go through them": one unit of a grouped deletion at a time.  lib/syncrules.py answers ONE unit per
-            # call (answer(qid, choice, unit=...)), so a list is answered unit by unit; the last answer is the
-            # page's, and the first that fails stops there and is the one reported
-            r = None
-            for u in units:
-                r = C.answer(qid, choice, unit=str(u))
-                if not (r or {}).get("ok", True):
-                    break
-        else:
-            r = C.answer(qid, choice)
-        return {"result": r, "diff_id": (r or {}).get("diff_id")}
+        return C.settled_drop(str(body.get("id") or ""))
     if what == "put-back":
         C = _need(rules(), "the rules")
         return {"result": C.put_back(str(body["id"]))}
@@ -318,15 +292,9 @@ def _api(what, body, where):
                 version = None
         if body.get("only") == "version":
             return {"unit": uid, "version": version}
-        out = {"unit": uid, "question": None, "out_of_date": False, "what": "", "version": version}
+        out = {"unit": uid, "out_of_date": False, "what": "", "version": version}
         C = rules()
         if uid and C:
-            q = C.question_for(uid)
-            if q:
-                out["question"] = {"id": q["id"], "kind": q["kind"],
-                                   "partner_name": q.get("partner_name") or q.get("partner"),
-                                   "count": len(q.get("units") or []),
-                                   "page": QUESTION + str(q["id"])}
             if C.is_out_of_date(uid):
                 out["out_of_date"] = True
                 out["what"] = next((o.get("what", "") for o in C.out_of_date() if o.get("unit") == uid), "")
@@ -372,7 +340,112 @@ def _api(what, body, where):
                     while len(_CLOSED) > 500:
                         _CLOSED.pop()
         return {"closed": bool(tok) and synclock.close_editor(tok) is not None}
+    if what == "other-version":
+        # AS AN EDITOR OPENS (a0.8.0): another version on a reachable partner, asked for a moment and no longer
+        uid = resolve(body)
+        C = rules()
+        if not uid or not C:
+            return {"unit": uid, "others": []}
+        return {"unit": uid, "others": C.other_versions(uid)}
+    if what == "take-version":
+        C = _need(rules(), "the rules")
+        uid = resolve(body)
+        if not uid:
+            raise ValueError("This page names nothing that syncs.")
+        got = C.take_version(uid, str(body.get("partner") or ""))
+        if not got.get("ok"):
+            raise Refused(409, got.get("error") or "It could not be taken.")
+        return got
+    if what == "delete-choice":
+        return delete_choice(body)
+    if what == "remove-here":
+        B = _need(exchange(), "the exchange")
+        owner = _owner(body)
+        if not owner:
+            raise ValueError("That is not a book, a video, a document or a deck of this device.")
+        got = B.remove_here(owner)
+        if not got.get("ok"):
+            raise Refused(409, _why(got))
+        return {"removed": owner, "partners": got.get("partners") or []}
     raise Refused(404, "No such route.")
+
+
+def _owner(body):
+    """The whole thing a delete box is about: {"unit"} (book:, video:, doc:, deck:) or {"kind", "id"} as the pages
+    name it (a book's folder/slug, a video's id, a document's id, a deck's folder/slug) -> its unit, or None."""
+    import syncunits
+    uid = str(body.get("unit") or "")
+    kind, ident = str(body.get("kind") or ""), str(body.get("id") or "").strip("/")
+    if not uid and kind and ident:
+        if kind == "video":
+            uid = resolve({"path": "/youtube/v/%s/" % ident}) or ""
+        elif kind in ("book", "deck"):
+            uid = "%s:%s" % (kind, ident)
+        elif kind == "doc":
+            uid = _doc_unit(ident) or ""
+    if not re.match(r"^(book|video|doc|deck):[^\s]{1,300}$", uid):
+        return None
+    try:
+        syncunits.locate(uid)
+    except KeyError:
+        return None
+    X = exchange()
+    return X.owner_of(uid) if X else uid
+
+
+def _doc_unit(doc_id):
+    """A studio document's unit by the id its pages use (the library's folder names, or one flat name)."""
+    import syncunits
+    root = syncunits.SHELVES.get("library")
+    if not root or not re.match(r"^[\w.-]{1,200}(/[\w.-]{1,200})?$", doc_id):
+        return None
+    if "/" in doc_id:
+        return _known("doc:" + doc_id)
+    try:
+        for a in sorted(os.listdir(root)):
+            if os.path.isdir(os.path.join(root, a, doc_id)):
+                return _known("doc:%s/%s" % (a, doc_id))
+    except OSError:
+        return None
+    return _known("doc:" + doc_id)
+
+
+REFUSED_SAID = {"not-here": "it is not on this device", "only-copy": "this is the only copy, so removing it here "
+                "would delete it", "editor": "it is open in an editor: close it first"}
+
+
+def _why(got):
+    w = str(got.get("why") or REFUSED_SAID.get(got.get("reason")) or "it cannot be removed from this device now")
+    return w[:1].upper() + w[1:] + ("" if w.endswith(".") else ".")
+
+
+def delete_choice(body):
+    """THE DELETE BOX (a0.8.0, the owner's decision 2): what it offers.  With no partner the box stays as it was
+    -> {"partners": []}.  With one -> {"owner", "partners": [names], "here": {"ok"} | {"ok": False, "why"}}: "Remove
+    from this device only" is offered, or said in words why not (syncexchange.can_remove)."""
+    names = [p.get("name") or p.get("id", "")[:8] for p in _partners() if not p.get("removed_you")]
+    if not names:
+        return {"partners": []}
+    owner = _owner(body)
+    B = exchange()
+    out = {"owner": owner, "partners": names}
+    if not owner or not B:
+        out["here"] = {"ok": False, "why": "This cannot be removed from this device alone."}
+        return out
+    got = B.can_remove(owner)
+    if not got.get("ok") and got.get("reason") in ("only-copy", "unsent"):
+        # WHAT A PARTNER HOLDS IS KNOWN FROM ITS LAST ROWS: a thing it took since this device last pulled from it
+        # looks like the only copy here.  A reachable partner is asked about this one thing (a short pull of it
+        # alone), and the box says what is true now
+        for pid in [p.get("id") for p in _partners() if not p.get("removed_you")]:
+            try:
+                if pid and B._reachable(pid) and not B.calls_only(pid):
+                    B.sync_from(pid, only=owner, why="before the delete box")
+            except Exception:                   # noqa: BLE001
+                continue
+        got = B.can_remove(owner)
+    out["here"] = {"ok": True} if got.get("ok") else {"ok": False, "why": _why(got), "reason": got.get("reason")}
+    return out
 
 
 def _partner(body):
@@ -462,10 +535,11 @@ lasts fifteen minutes and is used once. Showing a code, or pairing, opens the Pa
 <button type="button" class="go" data-pair-enter>Pair</button></div>
 </section>
 
-<section id="questions"><h2>Questions waiting</h2>
-<p class="why">A thing changed on both computers since they last agreed, or deleted on one: sync waits for that
-one thing until you answer, and the rest syncs on. Asked once, answered for both.</p>
-<div data-questions></div>
+<section id="settled"><h2>Settled by sync</h2>
+<p class="why">Sync asks no questions. When a thing was deleted on one device and changed on another, the change
+wins and the thing comes back everywhere. When it was changed on two devices, the newer change wins; the other
+version is kept here for a day and as a diff file.</p>
+<div data-settled></div>
 </section>
 
 <section id="jobs"><h2>Jobs</h2>
@@ -516,33 +590,19 @@ shelf</a>, in the guide &mdash; and sync is not a backup.</p>
 
 
 def question_page(qid, where=""):
-    """The choice page, or a deletion's.  None when there is no such question."""
-    q = find_question(qid)
-    may = settingspage.may(SETTING, where)
-    lock = settingspage.lockline(SETTING, where, "Questions are answered on the computer only.")
-    if q is None:
-        body = ('<p class="why" data-gone>That question was answered already, or is no longer asked. '
-                '<a href="%s#questions">Settings &rarr; Devices</a> lists those still waiting.</p>' % PAGE)
-        data = None
-    else:
-        body = '<div data-question></div>'
-        data = q
-    partner = (q or {}).get("partner_name") or (q or {}).get("partner") or "the partner"
-    main = """<main class="settings dv-page dv-q" data-may="%(may)s">
-<p><a href="%(page)s#questions">&larr; Settings &rarr; Devices</a></p>
-<h1 class="idx">%(h1)s</h1>
-%(lock)s
-<div class="dv-say" data-say role="status"></div>
-%(body)s
-<p class="foot"><a href="%(guide)s#the-choice">The choice and its diff</a>, in the guide.</p>
-</main>""" % {"may": "1" if may else "0", "page": PAGE, "lock": lock, "body": body, "guide": esc(GUIDE),
-              "h1": esc("a question from %s" % partner)}
-    script = "<script>window.PARSEH_QUESTION = %s;</script><script>%s</script>" % (
-        settingspage._in_script(data), SCRIPT.replace("__API__", json.dumps(API))
-        .replace("__QUESTION__", json.dumps(QUESTION)).replace("__DIFF__", json.dumps(DIFF)))
-    return settingspage.frame("A question from %s &mdash; %s" % (esc(partner), settingspage.NAME),
-                              '<a href="/settings/">settings</a> &middot; <a href="%s">devices</a> &middot; question'
-                              % PAGE, "Question", GUIDE, main, style=STYLE, script=script)
+    """Until a0.8.0, one question.  Sync asks none now (the owner's decision 1): an old link says so."""
+    main = """<main class="settings dv-page dv-q">
+<p><a href="%(page)s">&larr; Settings &rarr; Devices</a></p>
+<h1 class="idx">no more questions</h1>
+<p class="why" data-gone>Sync no longer asks questions. A deletion is chosen when you delete: on every device, or
+on this device only. When a thing was deleted on one device and changed on another, the change wins and the thing
+comes back everywhere. When it was changed on both, the newer change wins and the other is kept for a day and as a
+diff file. <a href="%(page)s#settled">Settings &rarr; Devices</a> lists what sync settled this way.</p>
+<p class="foot"><a href="%(guide)s">Several computers, one shelf</a>, in the guide.</p>
+</main>""" % {"page": PAGE, "guide": esc(GUIDE)}
+    return settingspage.frame("Devices &mdash; %s" % settingspage.NAME,
+                              '<a href="/settings/">settings</a> &middot; <a href="%s">devices</a>' % PAGE,
+                              "Devices", GUIDE, main, style=STYLE)
 
 
 STYLE = r"""
@@ -588,7 +648,7 @@ STYLE = r"""
 SCRIPT = r"""
 (function () {
   'use strict';
-  var API = __API__, QUESTION = __QUESTION__, DIFF = __DIFF__;
+  var API = __API__, DIFF = __DIFF__;
   var main = document.querySelector('main.dv-page');
   var may = main.getAttribute('data-may') === '1';
   function $(s, r) { return (r || document).querySelector(s); }
@@ -620,106 +680,6 @@ SCRIPT = r"""
     if (!text) pre.textContent = '(nothing)';
     return pre;
   }
-  var KIND_SAID = {choice: 'changed on both computers', deletion: 'deleted on %s', 'deletion-edited': 'deleted on %s, edited here'};
-  function qSaid(q) { return (KIND_SAID[q.kind] || q.kind).replace('%s', q.partner_name || q.partner); }
-  function unitTitles(q) { return (q.units || []).map(function (u) { return u.title || u.unit; }); }
-
-  /* ---------------------------------------------------------------- the choice page */
-  function drawQuestion(q, box) {
-    box.innerHTML = '';
-    var partner = q.partner_name || q.partner;
-    var names = unitTitles(q);
-    if (q.kind === 'choice') {
-      box.appendChild(el('p', 'why', (names[0] || 'This') + ' was changed here and on ' + partner +
-        ' since they last agreed. Keep one; what the other had is given back as a diff file.'));
-      var sides = el('div', 'sides');
-      [['mine', 'Keep this computer’s', q.mine, 'theirs', partner + '’s changes that will be thrown away'],
-       ['theirs', 'Keep ' + partner + '’s', q.theirs, 'mine', 'This computer’s changes that will be thrown away']
-      ].forEach(function (s) {
-        var side = el('div', 'side'); side.setAttribute('data-side', s[0]);
-        side.appendChild(el('h2', '', s[0] === 'mine' ? 'This computer' : partner));
-        var v = s[2] || {};
-        side.appendChild(el('p', 'when', (v.summary || '') + (v.at ? ' — ' + when(v.at) : '')));
-        side.appendChild(btn(s[1], 'go', function (b) { answer(q, s[0], box); }, ['data-answer', s[0]]));
-        side.appendChild(el('h3', '', s[4] + ':'));
-        side.appendChild(diffPre((q.discard_preview || {})[s[0]]));
-        sides.appendChild(side);
-      });
-      box.appendChild(sides);
-      return;
-    }
-    var many = names.length > 1;
-    var deleted = q.kind === 'deletion';
-    var lead = deleted
-      ? (many ? names.length + ' things were deleted on ' + partner + ' and are untouched here.'
-              : (names[0] || 'This') + ' was deleted on ' + partner + ' and is untouched here.')
-      : (many ? names.length + ' things were deleted on ' + partner + ' and edited here.'
-              : (names[0] || 'This') + ' was deleted on ' + partner + ' and edited here.');
-    box.appendChild(el('p', 'why', lead + ' A deletion never travels without asking.'));
-    if (many) {
-      var ul = el('ul', 'units'); names.forEach(function (n) { ul.appendChild(el('li', '', n)); }); box.appendChild(ul);
-    }
-    var a = deleted ? ['delete', many ? 'Delete them all here too' : 'Delete it here too',
-                       'restore', many ? 'Restore them all on ' + partner : 'Restore it on ' + partner]
-                    : ['send-edited', many ? 'Send the edited versions everywhere' : 'Send the edited version everywhere',
-                       'delete', many ? 'Delete them everywhere' : 'Delete it everywhere'];
-    var row = el('div', 'actions');
-    row.appendChild(btn(a[1], 'go', function () { answer(q, a[0], box); }, ['data-answer', a[0]]));
-    row.appendChild(btn(a[3], 'plain', function () { answer(q, a[2], box); }, ['data-answer', a[2]]));
-    if (many) row.appendChild(btn('Go through them', 'plain', function () { goThrough(q, a, box); }, ['data-through', '']));
-    box.appendChild(row);
-  }
-  function goThrough(q, a, box) {
-    box.innerHTML = '';
-    box.appendChild(el('p', 'why', 'One at a time:'));
-    var ul = el('ul', 'dv-list');
-    (q.units || []).forEach(function (u) {
-      var li = el('li'); li.setAttribute('data-unit', u.unit);
-      li.appendChild(el('span', 'what', u.title || u.unit));
-      var acts = el('span', 'acts');
-      [[a[0], a[1].replace(/ them all| them|versions/, function (m) { return m === 'versions' ? 'version' : ''; })],
-       [a[2], a[3].replace(/ them all| them/, '')]].forEach(function (o) {
-        acts.appendChild(btn(o[1], 'plain', function () {
-          post('answer', {id: q.id, choice: o[0], units: [u.unit]}).then(function () {
-            li.innerHTML = ''; li.appendChild(el('span', 'what', (u.title || u.unit) + ' — ' + o[1].toLowerCase() + ': done.'));
-          }).catch(function (e) { say(e.message, true); });
-        }, ['data-answer', o[0]]));
-      });
-      li.appendChild(acts); ul.appendChild(li);
-    });
-    box.appendChild(ul);
-  }
-  function answer(q, choice, box) {
-    Array.prototype.forEach.call(box.querySelectorAll('button'), function (b) { b.disabled = true; });
-    say('Answering…');
-    post('answer', {id: q.id, choice: choice}).then(function (j) {
-      say('');
-      box.innerHTML = '';
-      var done = el('div', 'done'); done.setAttribute('data-done', choice);
-      done.appendChild(el('p', '', 'Answered for both computers.'));
-      if (j.diff_id) {
-        done.appendChild(el('p', '', 'What was thrown away is kept as a diff file, until you delete it:'));
-        var row = el('div', 'actions');
-        var dl = el('a', 'go', 'Download the diff'); dl.href = DIFF + encodeURIComponent(j.diff_id) + '?download=1';
-        dl.setAttribute('download', ''); dl.setAttribute('data-diff-download', j.diff_id);
-        var v = el('a', 'plain', 'Read it'); v.href = DIFF + encodeURIComponent(j.diff_id); v.target = '_blank';
-        row.appendChild(dl); row.appendChild(v); done.appendChild(row);
-      }
-      var back = el('p'); var a = el('a', '', 'Back to Settings → Devices'); a.href = '/settings/devices/#questions';
-      back.appendChild(a); done.appendChild(back);
-      box.appendChild(done);
-      if (window.PARSEH_DEVICES_RELOAD) window.PARSEH_DEVICES_RELOAD();
-    }).catch(function (e) {
-      say(e.message, true);
-      Array.prototype.forEach.call(box.querySelectorAll('button'), function (b) { b.disabled = !may; });
-    });
-  }
-  if (window.PARSEH_QUESTION !== undefined) {
-    var qbox = $('[data-question]');
-    if (qbox && window.PARSEH_QUESTION) drawQuestion(window.PARSEH_QUESTION, qbox);
-    return;
-  }
-
   /* ---------------------------------------------------------------- Settings -> Devices */
   var names = {};
   function list(box, rows, empty, draw) {
@@ -852,7 +812,6 @@ SCRIPT = r"""
         'Your settings here, what this computer holds and its partners stay.'));
       var ul = el('ul');
       ul.appendChild(el('li', '', (s.replace || 0) + ' replaced, ' + (s.add || 0) + ' added, ' + (s.delete || 0) + ' deleted here.'));
-      if (s.questions) ul.appendChild(el('li', '', s.questions + ' question' + (s.questions === 1 ? '' : 's') + ' waiting here answered in ' + p.name + '’s favour.'));
       if ((s.jobs || []).length) ul.appendChild(el('li', '', 'Jobs cancelled: ' + s.jobs.map(function (x) { return x.title || x.id || x; }).join(', ') + '.'));
       box.appendChild(ul);
       if ((s.lost || []).length) {
@@ -877,13 +836,37 @@ SCRIPT = r"""
       box.appendChild(row);
     }).catch(function (e) { box.hidden = true; say(e.message, true); });
   }
-  function drawQuestions(ov) {
-    list($('[data-questions]'), ov.questions, ov.questions ? 'Nothing is waiting for an answer.' : 'The rules of sync are not in this version yet.', function (q, li) {
-      li.setAttribute('data-q', q.id);
-      var names = unitTitles(q);
-      what(li, names.length > 1 ? names.length + ' things ' + qSaid(q) : (names[0] || '') + ' — ' + qSaid(q),
-           names.length > 1 ? names.slice(0, 6).join(', ') + (names.length > 6 ? ', …' : '') : '');
-      var a = acts(li); var go = el('a', 'go', 'Answer'); go.href = QUESTION + encodeURIComponent(q.id); a.appendChild(go);
+  function drawSettled(ov) {
+    var rows = ov.settled;
+    list($('[data-settled]'), rows, rows ? 'Nothing so far.' : 'The rules of sync are not in this version yet.', function (e, li) {
+      li.setAttribute('data-settled', e.id);
+      li.setAttribute('data-settled-what', e.what);
+      var who = e.partner_name || e.partner || 'a partner', line, small = when(e.at);
+      if (e.what === 'back') {
+        line = (e.title || e.unit) + ' came back: ' + (e.deleted_here ? 'it was deleted here and changed on ' + who
+                                                                       : 'it was deleted on ' + who + ' and changed here') +
+          ', so the change won and it is on every device again.';
+        if (e.units > 1) small += ' · ' + e.units + ' parts';
+      } else if (e.here_won) {
+        line = (e.title || e.unit) + ' was changed here and on ' + who + '. This computer’s change is newer, so it won; ' +
+          who + ' keeps its older version for a day.';
+      } else {
+        line = (e.title || e.unit) + ' was changed here and on ' + who + '. ' + who + '’s change is newer, so it replaced ' +
+          'this computer’s, which is kept for a day' + (e.diff ? ' and as a diff file.' : '.');
+      }
+      what(li, line, small);
+      var a = acts(li);
+      var kept = e.kept && (ov.kept || []).some(function (k) { return k.id === e.kept; });
+      if (kept) a.appendChild(btn('Put this computer’s back', 'plain', function (b) {
+        b.disabled = true;
+        post('put-back', {id: e.kept}).then(function () { say((e.title || e.unit) + ' is back, as this computer’s change.'); load(); })
+          .catch(function (x) { b.disabled = false; say(x.message, true); });
+      }, ['data-settled-put-back', e.kept]));
+      if (e.diff) { var v = el('a', 'plain', 'Read the diff'); v.href = DIFF + encodeURIComponent(e.diff); v.target = '_blank';
+                    v.setAttribute('data-settled-diff', e.diff); a.appendChild(v); }
+      a.appendChild(btn('Dismiss', 'plain', function () {
+        post('settled-drop', {id: e.id}).then(load).catch(function (x) { say(x.message, true); });
+      }, ['data-settled-drop', e.id]));
     });
   }
   var CAP = {whisper: 'Whisper', latex: 'LaTeX', aligners: 'aligners', analyzers: 'analyzers', gpu: 'a graphics card'};
@@ -944,7 +927,7 @@ SCRIPT = r"""
     });
     if (!(ov.elsewhere || []).length) $('[data-elsewhere]').innerHTML = '';
   }
-  var WHY = {incoming: 'replaced by a change from', choice: 'not kept in a choice with', deletion: 'deleted, answering', identical: 'replaced making this identical to'};
+  var WHY = {incoming: 'replaced by a change from', choice: 'not kept in a choice with', deletion: 'deleted, as was done on', identical: 'replaced making this identical to', newer: 'replaced by a newer version from'};
   function drawKept(ov) {
     list($('[data-kept]'), ov.kept, 'Nothing was replaced in the last day.', function (k, li) {
       li.setAttribute('data-kept', k.id);
@@ -978,7 +961,7 @@ SCRIPT = r"""
     if (!may) { say('Sync is set up on the computer itself.'); return Promise.resolve(); }
     return Promise.all([post('state'), post('overview')]).then(function (r) {
       var st = drawState(r[0]), ov = r[1];
-      drawPartners(st, ov); drawQuestions(ov); drawJobs(ov); drawHolding(ov); drawKept(ov); drawDiffs(ov); drawOod(ov);
+      drawPartners(st, ov); drawSettled(ov); drawJobs(ov); drawHolding(ov); drawKept(ov); drawDiffs(ov); drawOod(ov);
       main.setAttribute('data-loaded', String(Date.now()));
     }).catch(function (e) { say(e.message, true); });
   }

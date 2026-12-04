@@ -232,7 +232,7 @@ class TwoComputers(Base):
         self.assertEqual(self.shelf(B), {("fa", "Ch"): ["vidAAAAAAA1"]}, "under its new heading")
         self.assertEqual(self.units(A), self.units(B))
         for inst in (A, B):
-            self.assertEqual(self.on(inst, R.questions), [], inst.name)
+            self.assertFalse(hasattr(R, "questions"))
             self.assertEqual(self.on(inst, X.pending), [], inst.name)
         # and nothing more either way
         again = self.pull(A, B)
@@ -247,7 +247,7 @@ class TwoComputers(Base):
         self.assertLess(got["blobs"]["bytes"], len(FILM) // 4)
         self.assertEqual(self.units(A), self.units(B))
 
-    def test_a_copy_edited_meanwhile_is_asked_about_and_nothing_crosses_twice(self):
+    def test_a_copy_edited_meanwhile_comes_back_and_nothing_crosses_twice(self):
         A, B = self.w.A, self.w.B
         uid, vdir = video(A)
         self.pull(B, A)
@@ -256,13 +256,16 @@ class TwoComputers(Base):
         got = self.pull(B, A)
         self.assertEqual(got["moved"], [], "changed here too: not moved silently")
         self.assertIn("video:persian/vidAAAAAAA1", got["taken"])
+        self.assertEqual(got["held"], [], "never asked (a0.8.0)")
         self.assertLess(got["blobs"]["bytes"], len(FILM) // 4, "the film is found on this shelf, not sent")
         self.assertTrue(os.path.isdir(B.p("youtube/videos/english/vidAAAAAAA1")), "nothing lost without a word")
-        qs = self.on(B, R.questions)
-        # the edited video asked as edited, its note (under the old place, untouched) as a plain deletion
-        self.assertEqual(sorted((q["kind"], q["units"][0]["unit"]) for q in qs),
-                         [("deletion", "note:video/english/vidAAAAAAA1/en/n1"),
-                          ("deletion-edited", "video:english/vidAAAAAAA1")], qs)
+        # the edit met the move's deletion: the edited copy, with its note, wins and goes back to A
+        line = [e for e in self.on(B, R.settled) if e["unit"] == uid]
+        self.assertEqual([(e["what"], e["deleted_here"]) for e in line], [("back", False)])
+        self.pull(A, B)
+        self.assertIn("یک خط دیگر".encode(), A.read("youtube/videos/english/vidAAAAAAA1/transcript.txt"))
+        self.assertEqual(A.read("youtube/videos/english/vidAAAAAAA1/markdown/en/n1/source.md"), b"a note\n")
+        self.assertEqual(self.units(A), self.units(B))
 
 
 class ThreeInstalls(Base):
@@ -312,7 +315,7 @@ class ADevice(Base):
         self.assertEqual(self.shelf(C), {("fa", "Ch"): ["vidAAAAAAA1"]})
         self.assertEqual(C.read("youtube/videos/persian/vidAAAAAAA1/media.mp4"), FILM)
         for inst in (C, D):
-            self.assertEqual(self.on(inst, R.questions), [], inst.name)
+            self.assertFalse(hasattr(R, "questions"))
         self.assertEqual(self.units(C), self.units(D))
         # on the computer: the device's pull renames its own
         self.on(C, vidlang.change, C.p("youtube/videos/persian/vidAAAAAAA1"), "ar")
@@ -321,7 +324,7 @@ class ADevice(Base):
         self.assertLess(got["blobs"]["bytes"], len(FILM) // 4)
         self.assertEqual(self.shelf(D), {("ar", "Ch"): ["vidAAAAAAA1"]})
         for inst in (C, D):
-            self.assertEqual(self.on(inst, R.questions), [], inst.name)
+            self.assertFalse(hasattr(R, "questions"))
         self.assertEqual(self.units(C), self.units(D))
 
 

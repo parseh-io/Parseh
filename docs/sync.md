@@ -18,7 +18,7 @@ always leaves a way back to what a choice threw away.
 
 | rule | for | what happens |
 |---|---|---|
-| **choice** | most units | Changed on one side: the change goes everywhere, with no question. Changed on both sides since they last agreed: sync stops for that unit and asks which version to keep, this computer's or the partner's. Nothing is merged. What the choice throws away is given back as a diff file. |
+| **choice** | most units | Changed on one side: the change goes everywhere, with no question. Changed on both sides since they last agreed: the **newest change wins** (each side's change-log time, equal times by the larger hash), never asked (a0.8.0). Nothing is merged. The version replaced is kept for a day and given back as a diff file, with one line under **Settled by sync**. |
 | **progress** | an exercise's schedule | Never asked. Exercises studied on different computers simply combine. When the same exercise was studied on both, the state with the newest latest answer wins, judged by the answers' own times. |
 | **latest** | a reading place | Never asked. The place set last wins. The reader already asks whether to jump to another device's place. |
 | **additions** | an entry of a list | Each side gets the other's: a clip, a Review-later flag, an Anki card, the notes the Anki store has seen. |
@@ -27,10 +27,16 @@ always leaves a way back to what a choice threw away.
 
 The same three rules apply to every unit, whatever its rule above:
 
-- **Deletions are always asked.** A deletion leaves a tombstone in the change log,
-  and the tombstone stays until the question is answered and every partner has it.
+- **A deletion is chosen where it is made, and never asked after** (a0.8.0).
+  With a partner, the delete box offers **Delete on every device** (a tombstone
+  that every partner takes at its next sync, unasked) and **Remove from this
+  device only** (`remove_here`, refused in words when `can_remove` says no).
+  A deck is ONE deletion. Deleted on one side and edited (or studied) on the
+  other: **the edit wins**, and the whole thing comes back everywhere
+  (`syncexchange.comeback`), with one line per book, video, document or deck.
 - **Every version sync replaces or deletes is kept for one day.** This covers an
-  incoming change, a choice, an answered deletion and "make identical".
+  incoming change, a newer version from the other side, a deletion and "make
+  identical".
 - **A unit open in an editor is never written by sync,** and a unit that sync is
   writing cannot be opened in an editor.
 
@@ -93,7 +99,7 @@ a path on one disk, so two installs call the same thing by the same name.
 
 | store | written by | unit | rule |
 |---|---|---|---|
-| `clips/<name>` with `clips/<name>.json` | `lib/clips.py` `_place`, `_write_json`, `delete` | `clip:<name>` | additions (deletions asked) |
+| `clips/<name>` with `clips/<name>.json` | `lib/clips.py` `_place`, `_write_json`, `delete` | `clip:<name>` | additions (a deletion goes everywhere unasked) |
 | Review later: `later.items.<id>` inside `config/prefs.json` | `lib/later.py` `apply_ops`, through `prefs._write` | `later:<id>` | additions (it already keeps tombstones for 90 days) |
 | `youtube/anki/<folder>/<deck>/deck.json` | `youtube/lib/anki_store.py` `write_json` | `ankideck:<folder>/<deck>` | choice |
 | `…/cards/<id>.json` | `anki_store.add_card`; `sync_apkg.retire_card` moves a card to `deleted/` and `unretire` moves it back | `card:<folder>/<deck>/<id>` | additions |
@@ -123,8 +129,9 @@ partner without its key, so a setting, a place or a Review later flag that a dev
 rebuilt as a file-made unit at `config/prefs.json`, found empty, and recorded as deleted: the next partner took it as
 a deletion, and the deletion travelled back. `adopt` now takes the key from where the unit lives, and `synclog._unit`
 repairs a row an older `adopt` left without one. An a0.7.0 computer still has the fault: what it only received from
-one partner it hands to another as deleted, and the partner the thing came from is asked about that deletion (as every
-deletion is), not overwritten.
+one partner it hands to another as deleted. Until a0.8.0 the partner the thing came from was asked about that
+deletion; since a0.8.0 that partner's version, changed there since, wins and comes back (a deletion meeting an edit),
+and an untouched one is deleted there too.
 
 ### The Words door: `words/<code>-<gloss>/` (a0.8.0)
 
@@ -611,7 +618,24 @@ Per unit:
 | equal hashes (or both tombstones) | agreement: the vectors are merged (`adopt`), nothing moves |
 | ahead, or the same vector | nothing here; the partner takes it when it pulls |
 | behind, the partner's live (or none here) | **taken**, with no question |
+| behind, the partner's a tombstone (a deletion of a unit untouched here) | **taken**: deleted here too, kept for a day, with no question (a0.8.0; Words' blocked list excepted) |
 | anything else | a **situation**, handed to `RULES[situation]` (lane C) |
+
+**An edit meets a deletion: the whole thing comes back** (a0.8.0,
+`comeback(mine, theirs)`, run before the loop of every pull). Units are grouped
+by the whole thing they belong to (`owner_of`) when that thing's root —
+`COME_BACK_ROOTS`: a book, a video, a document, a deck, an Anki deck — is a
+tombstone on one side and live on the other; an exercise and its schedule are
+one group; anything else is a group of one. A group is a conflict when a live
+unit in it has a change the deleting side lacks (its vector is ahead, or the
+deleting side never had it — an exercise's first answer, say). Then the edit
+wins for the WHOLE group: a unit live here is put ahead of the tombstone
+(`synclog.chosen`) so it travels back; a unit live there is taken even over a
+tombstone here (`take(force=True)`). One entry per group in the summary's
+`"back"` and one line through `ON_SETTLED` (`what: "back"`). Before a0.8.0 a
+deck deleted on one computer while studied on the other left the deleter with a
+lone `schedule/<id>.json` and no `deck.json`, and both computers asked a
+question per exercise.
 
 **Files travel by content.** A unit's description (`sync.unit`) names each file
 by its sha256. A file whose sha this computer already has anywhere on its shelf
@@ -654,11 +678,30 @@ The ops, registered through lane A's `syncroutes.register` and called through
 `syncpeer.call`:
 
 ```
-sync.have   {}                           -> {"ok", "install", "rows": [{"unit","kind","hash","vv","deleted"}]}
+sync.have   {}                           -> {"ok", "install", "rows": [{"unit","kind","hash","vv","deleted","at"}]}   ("at": a0.8.0)
 sync.unit   {"unit"}                     -> {"ok", "unit", "hash", "vv", "deleted", "files" {inner: sha} | "value", "lang_files"?}
 sync.blob   {"sha", "offset", "length"}  -> {"ok", "size", "chunk": sha256 of the bytes}, the bytes
 sync.nudge  {}                           -> {"ok", "queued"}   (the partner pulls from the caller)
+sync.units  {"units": [uid]}             -> {"ok", "units": {uid: what sync.unit answers}}      (a0.8.0, at most UNITS_BATCH)
+sync.blobs  {"shas": [sha], "max"}       -> {"ok", "files": [{"sha","size","chunk"}], "big", "missing", "later"},
+                                            the files' bytes one after another                  (a0.8.0)
 ```
+
+**Batched (a0.8.0).** A deck of 500 new exercises was 500 `sync.unit` calls and
+1,000 `sync.blob` calls. A pull now asks for descriptions `UNITS_BATCH` (200)
+at a time (`Pull.prefetch`), and for small files many at once
+(`prefetch_blobs`): a file of at most `BLOB_SMALL` (one `CHUNK`) travels whole
+inside `sync.blobs`, up to `BATCH_BYTES` (8 MiB) and `BLOBS_BATCH` (400) files
+a call; a bigger one is named in `"big"` and comes in chunks with `sync.blob`,
+as before, and what did not fit is `"later"`. Each file is still checked by its
+sha256 and written into `incoming/` whole: the files of one answer are written,
+put on disk together (`_flush_files`: one `syncfs` on Linux, else an `fsync`
+each), and only then renamed to their names. What a deck's sync still spends
+its time on is the write of each unit: its journal is written and synced to
+disk (file and folder) one unit at a time. The send direction batches the same
+way (`sync.puts`, below). A partner older than a0.8.0 refuses the unknown op
+(`_unknown_op`), and the pull falls back to one call per unit and per file for
+the rest of that sync. `Pull.calls` and `SEND_CALLS` count the calls by op.
 
 An answer with `"ok": false` carries `"error"` in words. `sync.blob` serves only
 a file of a live synced unit, found by its sha.
@@ -698,12 +741,12 @@ and would take the new unit whole. So it is recorded as a **move**:
 - **Anything else** falls to the plain rules: changed on the partner too,
   held at one id and not the other, an editor holding it. The new id is
   taken whole (its files found on this shelf by content, copied locally and
-  never sent), and the old id's deletion is asked (`deletion-edited` where
-  it was edited), so nothing is lost without a word.
+  never sent), and the old id's deletion is settled by the rules (an edit
+  there wins and the old id comes back), so nothing is lost without a word.
 
 A crash between the rename and the log's rows is not journalled: the next
 scan records the halves as a deletion and a new unit made here, which the
-rules then ask about.
+rules then settle.
 
 ### The seam for lane C
 
@@ -719,6 +762,8 @@ class Case:
     staged()                        # {inner: local path} of the partner's files, fetched and checked
     take(why="incoming") -> bool    # write the partner's version (or its deletion) here: kept, written, adopted
 ON_TAKEN = [callback(uid, partner)] # after a partner's version was written here ("out of date")
+ON_SETTLED = [callback(partner, entry)]  # a thing that came back: {"what": "back", "unit", "units", "deleted_here"}
+COME_BACK_ROOTS; comeback(mine, theirs, holds=None, only=None) -> {group: {"units", "deleted_here"}}
 pending(partner=None, situation=None) -> [{"unit","kind","rule","situation","partner","mine","theirs","at"}]
 clear_pending(uid, partner=None)    # once a case is answered
 decide(mine_row, theirs_row) -> None | "adopt" | "take" | a situation
@@ -727,8 +772,9 @@ decide(mine_row, theirs_row) -> None | "adopt" | "take" | a situation
 - **"both"** is a choice unit changed on both sides. **"setting"** is a personal
   setting changed on both sides. **"progress"**, **"additions"** and **"latest"**
   are those rules' units changed on both sides.
-- **"deletion"** covers a tombstone on either side against a live version: deleted
-  there and untouched here, or deleted on one side and edited on the other.
+- **"deletion"** covers a tombstone on either side against a live version
+  that `comeback` did not already settle: deleted on one side and edited on
+  the other. (Deleted there and untouched here is simply taken.)
 - A partner that recreated a unit after its tombstone reached it is ahead, and
   is simply taken.
 - The pending list also holds **"editing"**: an editor held the unit here when the
@@ -849,61 +895,54 @@ lane A's `syncpeer` and `syncroutes`, and `tests/test_sync_exchange.py` runs the
 (`ON_TAKEN`, and the two hooks lane C added to the exchange: `BEFORE_PULL`
 (partner) before a pull asks for the rows, `AFTER_PULL` (partner, their rows,
 summary) after a complete one) and registers its own ops with lane A's router.
-Its state is this device's: `config/sync/rules.sqlite` (questions, decisions,
-the outbox, the diff files' units, the out-of-date marks).
+Its state is this device's: `config/sync/rules.sqlite` (the outbox, the diff
+files' units, the out-of-date marks, and **settled**: the lines of "Settled by
+sync"). Sync asks no questions since a0.8.0: the `questions` and `decisions`
+tables of an older version are dropped on upgrade.
 
 | situation | what the rule does |
 |---|---|
 | `setting`, `latest` | Never asked. The most recent wins, by the value's own `at` (`prefs` stores it); a value with no time is judged by the change log's time of each side (`rules.when`). Equal times: the larger hash, so both computers agree. The newer partner's is taken; this computer's newer one is put ahead of both (`synclog.chosen`) and travels. |
 | `progress` | Never asked. Different exercises are different units and simply combine. The same exercise: the state whose latest answer (`history[].at`, `state.last_review`) is newest. A word of Words (`wordprog:`) likewise; between two versions with the same latest answer, the newer rest, split, bring-forward or adding wins. |
 | `additions` | Never asked. `ankiseen:` is the union of both sides' guids, written here and put ahead of both; `wordblock:` (Words' blocked list) the union of both sides' refs, each keeping its first flagging, and a deletion of it against a live list keeps the list (never asked). Any other entry changed on both (a clip's record, a card, a Review-later flag): the most recent wins. |
-| `both` | A **question** (`choice`): this computer's version or the partner's. |
-| `deletion` | A **question**: `deletion` (deleted on one side, untouched on the other: delete it everywhere / restore it everywhere) or `deletion-edited` (deleted on one side, edited on the other: send the edited version everywhere / delete it everywhere). All the untouched deletions one pull meets are **one** question with the list. |
+| `both` | Never asked (a0.8.0, `on_both`): the **newest change wins**, by each side's change-log time (`at` in the partner's rows; `rules.when` for an older partner), equal times by the larger hash, so both computers decide the same whichever pulls first. Only the side that loses writes: it takes the newer version (`case.take(why="newer")`), keeps its own for a day and as a diff file, and records one settled line (`what: "newer"`). The side that wins changes nothing and records a line with `here_won`. |
+| `deletion` | Never asked (`on_deletion`): what `comeback` did not group (above) is settled the same way, **the edit wins**: a live unit here is put ahead of the tombstone, a live unit there is taken; one settled line (`what: "back"`) for its whole thing. |
 
-### How a question is asked on both computers, and how an answer travels
+**The delete box.** With a partner, every page that deletes a book, a video, a
+document, a note or a deck first asks `/settings/api/devices/delete-choice`:
+**Delete on every device** (the page's own deletion, asking no more: the
+tombstone goes everywhere, unasked) or **Remove from this device only**
+(`remove-here`, i.e. `syncexchange.remove_here`), offered or refused in
+words from `can_remove` (*sync has not finished with it yet*, *it is open in
+an editor*, *this is the only copy*…). With no partner the page's own box is
+unchanged. `lib/syncpage.js`: `ParsehSync.askDelete(thing)` → `'plain'` (no
+partner) | `'everywhere'` | `'here'` | `null`.
 
-- The computer whose pull meets the situation holds it (the exchange lists it in
-  `pending()`), records the question with a discard preview of each side, and
-  sends it to the partner (`rules.ask`), so the computer that deleted sees the
-  question too. A question's id is the same on both sides.
-- **Answering** on either computer records a **decision** per unit: which
-  install's version wins, for which pair of versions. Then, on the answering
-  computer: the winner's side is put ahead of both (`synclog.chosen`); a losing
-  side takes the winner's version at once (`Pull.take(force=True)`, under the
-  partner's sync lock, kept for a day as `choice` / `deletion`). The diff of
-  what was discarded is written as a file. Then the partner is told
-  (`rules.answer`, with the units, their winners and the diff text), and
-  nudged.
-- **The partner**, told, records the same decisions, drops the question and
-  pending rows, writes the same diff file, and asks for a sync. When its pull
-  meets the case, the decision settles it: the winner's vector goes ahead, or
-  the loser takes the winner's version.
-- **Away:** an answer the partner cannot hear waits in the outbox and is sent
-  before the next pull from that partner (`BEFORE_PULL`). A computer that
-  meets a situation first asks the partner whether it was already answered
-  there (`rules.decided`), so a question never comes back.
-- A question and a decision go once the two computers agree on the unit
-  (`AFTER_PULL`); a later conflict on the same unit is asked again.
+**Another version as an editor opens.** `other_versions(uid)` asks every
+reachable partner (not one that only calls) at once with `rules.when`, at most
+`OTHER_TIMEOUT` (2.5 s); one whose vector is ahead (`"newer"`) or diverged
+(`"both"`) is listed. The editor's page (`syncpage.js` `hold()`, through
+`otherVersion`, which waits at most 4 s and then opens the editor anyway)
+offers **Take <partner>'s version** (`take_version`: `Pull.take(force=True,
+why="newer")` under the partner's lock, this computer's kept for a day) or
+**Keep editing this one** (the next sync's newest change wins).
 
 The ops, on lane A's router: `rules.when {units}` → `{rows: {uid: {at, hash,
-deleted}}}`, `rules.decided {unit, pair}` → `{winner}`, `rules.ask {question}`,
-`rules.answer {units: [{unit, winner, pair, title}], choice, diff}`,
-`rules.drop {units}` (make identical: the partner's questions go).
+deleted, vv}}}` (`vv` since a0.8.0), `rules.outbox {upto}`. The old ops
+`rules.decided`, `rules.ask`, `rules.answer` and `rules.drop` still answer an
+older partner, harmlessly: nothing is recorded, nothing is asked.
 
 ### The Python API the pages call (lane E)
 
 ```python
-questions() -> [{"id", "kind": "choice" | "deletion" | "deletion-edited",
-                 "units": [{"unit", "kind", "title"}], "partner", "partner_name",
-                 "mine": {"at", "summary"}, "theirs": {"at", "summary"},
-                 "discard_preview": {"mine": diff text, "theirs": diff text}, "at"}]
-question_for(uid) -> question | None            # the banner on a unit's page
-answer(qid, choice, unit=None) -> {"ok", "diff_id" | None, "waiting"?: {uid: why}}
-    # choice: "mine" | "theirs"; "delete" | "restore"; "send-edited" | "delete"
-    # unit: answer one unit of a grouped deletion ("go through them")
-    # "waiting": units the partner's version will reach at the next sync
-identical_summary(partner_id) -> {"replace", "add", "delete", "lost": [{"unit", "title"}],
-                                  "questions", "jobs": [...]}     # RuntimeError: unreachable
+settled() -> [{"id", "what": "back" | "newer", "unit", "title", "partner", "partner_name", "at",
+               "units"?, "deleted_here"?, "here_won"?, "kept"? (a kept id), "diff"? (a diff id)}]
+settled_drop(sid) -> {"ok"}
+note_settled(partner, entry)        # one line per thing and partner, replaced by a later one; 14 days, at most 40
+other_versions(uid, timeout=OTHER_TIMEOUT) -> [{"partner", "name", "state": "newer" | "both", "at"}]
+take_version(uid, partner) -> {"ok", "taken", "kept"} | {"ok": False, "error": words}
+identical_summary(partner_id) -> {"replace", "add", "delete", "lost": [{"unit", "title"}], "jobs": [...]}
+                                                                  # RuntimeError: unreachable
 make_identical(partner_id) -> {"ok", "diff_id", "replaced", "added", "deleted", "failed"}
 kept() -> [{"id", "unit", "title", "why", "partner", "partner_name", "at", "until"}]
 put_back(kept_id) -> {"ok", "unit" | "error"}
@@ -915,13 +954,11 @@ is_out_of_date(uid) -> bool
 JOBS, CANCEL_JOBS                     # lane D: fn(partner) -> [job]; fn(partner, jobs)
 ```
 
-`discard_preview["mine"]` is what choosing the partner's side throws away
-(this computer's version against the kept one), `["theirs"]` the other way.
 The same API is one JSON door for the page and the tests:
-`POST /settings/api/devices/rules {"do": "questions" | "question_for" | "answer"
-| "identical_summary" | "make_identical" | "kept" | "put_back" | "diffs" | "diff"
-| "delete_diff" | "out_of_date", …}` (gated as `sync.devices`; `"diff"` answers
-the file's text).
+`POST /settings/api/devices/rules {"do": "settled" | "settled_drop" |
+"other_versions" | "take_version" | "identical_summary" | "make_identical" |
+"kept" | "put_back" | "diffs" | "diff" | "delete_diff" | "out_of_date", …}`
+(gated as `sync.devices`; `"diff"` answers the file's text).
 
 ### Make this computer identical
 
@@ -931,8 +968,8 @@ every unit held here: **replace** (both live, different), **add** (only there),
 computer has a change of its own the partner lacks. `make_identical` then, under
 the partner's sync lock and with no question: takes each of the partner's
 versions (`why="identical"`, kept for a day), deletes here what the partner does
-not have, drops this computer's questions and pending rows with that partner
-(and the partner's, through `rules.drop`), cancels the jobs `JOBS` listed, and
+not have, drops this computer's pending rows with that partner, cancels the
+jobs `JOBS` listed, and
 writes ONE diff file of the lost changes. The partner is not written. Settings
 that are this device's, `holding.json` and the partners are not units and are
 never touched.
@@ -959,40 +996,42 @@ from another source when a partner's version of its source is written here
 partner's recorded build replaces it.
 
 Tests: `tests/test_sync_rules.py` (every rule through `tests/syncfake.py`), and
-`tests/test_sync_end_to_end.py` tests 3–5 (two real installs, kept apart by
-freezing one process with SIGSTOP).
+`tests/test_sync_end_to_end.py` tests 3–7 (two real installs, kept apart by
+freezing one process with SIGSTOP: the newer change, a deletion unasked, a
+deck deleted while studied elsewhere coming back whole, make identical, an
+editor offered the newer version, the delete box).
 <!-- end lane C -->
 
 <!-- lane E: the pages -->
-## The pages: Settings → Devices, the questions, the banner, the leases (lane E)
+## The pages: Settings → Devices, the delete box, the leases (lane E)
 
-`lib/devicespage.py` draws **Settings → Devices** (`/settings/devices/`), one
-question (`/settings/devices/question/<id>`) and a diff file
-(`/settings/devices/diff/<id>`, `?download=1` to save it). `lib/syncpage.js`,
-loaded by `lib/parseh.js` on every page and by the studio's templates, draws
-the **banner** on a unit's own page and the **out-of-date mark**, and holds the
-editors' **leases**. The other lanes' modules are imported lazily, by name:
-until one is there the page says which part is missing.
+`lib/devicespage.py` draws **Settings → Devices** (`/settings/devices/`) and a
+diff file (`/settings/devices/diff/<id>`, `?download=1` to save it); its
+**Settled by sync** list (`[data-settled]`, a0.8.0) replaces the questions:
+one line per thing sync settled by itself, with **Put this computer's back**
+(while the replaced version is kept), **Read the diff** and **Dismiss**. An old
+link to a question (`/settings/devices/question/<id>`) says that sync asks no
+more questions. `lib/syncpage.js`, loaded by `lib/parseh.js` on every page and
+by the studio's templates, draws the **out-of-date mark**, holds the editors'
+**leases**, offers **another version** as an editor opens, and draws the
+**delete box** (`window.ParsehSync = {askDelete, otherVersion}`). The other
+lanes' modules are imported lazily, by name: until one is there the page says
+which part is missing.
 
 | route (POST) | who | body | calls |
 |---|---|---|---|
-| `overview` | computer | — | C `questions` `kept` `diffs` `out_of_date`; D `switches` `capabilities` `jobs`; B `holding` `status` `elsewhere` |
+| `overview` | computer | — | C `settled` `kept` `diffs` `out_of_date`; D `switches` `capabilities` `jobs`; B `holding` `status` `elsewhere` |
 | `sync-now` | computer | `partner`? | B `sync_now` |
 | `identical-summary`, `make-identical` | computer | `partner` | C `identical_summary`, `make_identical` |
 | `switches` | computer | `send`?, `accept`? | D `set_switches` |
 | `holding`, `fetch` | computer | `languages`/`units`; `unit`, `partner` | B `set_holding`, `fetch` |
-| `answer` | computer | `id`, `choice`, `units`? | C `answer(qid, choice)`; with `units`, `answer(qid, choice, units)` |
-| `put-back`, `diff-delete`, `job-cancel` | computer | `id` | C `put_back`, `delete_diff`; D `cancel` |
-| `unit` | any device let in | `unit` or `path` | C `question_for`, `is_out_of_date`; synclock `editing` (a count) |
+| `put-back`, `diff-delete`, `job-cancel`, `settled-drop` | computer | `id` | C `put_back`, `delete_diff`, `settled_drop`; D `cancel` |
+| `unit` | any device let in | `unit` or `path` | C `is_out_of_date`; synclock `editing` (a count) |
+| `other-version`, `take-version` | any device let in | `unit` or `path`; `partner` | C `other_versions`, `take_version` (409 with the reason in words) |
+| `delete-choice`, `remove-here` | any device let in | `unit`, `path` or `kind` + `id` | the owner (`owner_of`); B `can_remove`, `remove_here` (refused in words) |
 | `lease-open`, `lease-keep`, `lease-close` | any device let in | `unit` or `path`, `holder`; `token` | synclock `open_editor` (409 in words when Busy), `keep`, `close_editor` |
 
-All under `/settings/api/devices/`. Two readings of lane C's interface the
-page relies on:
-
-- `discard_preview[choice]` is the diff that `choice` would throw away: under
-  "keep this computer's" the page shows `discard_preview["mine"]`.
-- "Go through them" on a grouped deletion calls `answer(qid, choice, [uid])`,
-  one unit at a time; the question stays asked for the rest.
+All under `/settings/api/devices/`.
 
 A page names its unit by `body[data-sync-unit]` (the studio writes it for a
 document or a note) or by its address: `/books/<folder>/<slug>/…`,
@@ -1341,7 +1380,7 @@ A device that only calls syncs both ways **in its own call**:
 of the nudge. The receiving computer runs **an ordinary `Pull`** whose
 transport (`syncexchange._Upload`) answers `sync.have`, `sync.unit` and
 `sync.blob` from what the caller sent, so every rule is the pull's own code:
-`decide()`, `RULES` (the choice and deletions asked, additions and progress
+`decide()`, `RULES` (the newer change and the edit over a deletion, additions and progress
 combined), `Pull.take` (the version replaced kept for a day, the journal,
 `synclog.adopt`), the open-editor rule (`synclock.sync_write`: a unit an
 editor holds waits, listed as "editing"), `ON_TAKEN`, the builds' step, the
@@ -1354,6 +1393,9 @@ sync.need   {"infos": {uid: sync.unit's answer}}
                                    -> {"ok", "blobs": [{"sha", "have"}]}   (files it has nowhere; have = bytes already here)
 sync.put    {"sha", "offset", "size", "chunk": sha256 of the bytes}, the bytes
                                    -> {"ok", "have", "done"}   (a piece at another offset is not written: go on from "have")
+sync.puts   {"files": [{"sha", "size"}]}, the files' bytes one after another
+                                   -> {"ok", "done": [sha], "failed": {sha: why}}   (a0.8.0: many small files at once;
+                                      an older computer refuses it and push() sends each with sync.put)
 sync.apply  {"rows", "infos", "only"?}
                                    -> {"ok", "summary": a pull's summary}   (sync_upload: the Pull run here)
 rules.outbox {"upto": n}           -> {"ok", "rows": [{"n", "op", "payload"}]}
@@ -1370,14 +1412,12 @@ rules.outbox {"upto": n}           -> {"ok", "rows": [{"n", "op", "payload"}]}
 - **Stateless.** Each step carries what it needs (`sync.apply` carries the rows
   and descriptions again), so a computer restarted between two steps loses
   nothing but the step.
-- **Questions both ways.** A question the computer meets while applying is
-  sent with `rules.ask` as always, which for a caller that only calls waits in
-  the outbox; so do answers given on the computer (`rules.answer`). The device
-  collects the outbox before every pull (`BEFORE_PULL`) and right after every
-  send (`AFTER_PUSH`) and applies each message with its own op, as if it had
-  been told. An answer given on the computer that keeps the device's version
-  waits, in words ("<device> only calls: taken when it next calls"); one given
-  on the device is followed by a sync of its own (`request`) instead of a nudge.
+- **The outbox.** What the computer could not tell a caller that only calls
+  waits in the outbox. The device collects it before every pull
+  (`BEFORE_PULL`) and right after every send (`AFTER_PUSH`) and applies each
+  message with its own op, as if it had been told. Since a0.8.0 sync asks no
+  questions, so the `rules.ask` / `rules.answer` / `rules.drop` rows an older
+  version left there are dropped on upgrade.
 - **Hooks:** `syncexchange.AFTER_PUSH` (callbacks(partner, summary)), and the
   test seam `SEND_CUT` (fn(sha, offset)).
 
@@ -1710,8 +1750,8 @@ changed file travels.
 pull takes it as above: the small files are replaced and the record's entries
 are set to the new version's shas. A narration the partner recorded again
 becomes the new sha in the record. Nothing is fetched unless the person had
-fetched the old one. If it changed on both sides, the ordinary question is
-asked; its discard preview covers the small files, which are what differ.
+fetched the old one. If it changed on both sides, the newer change wins as
+for any unit; its diff file covers the small files, which are what differ.
 
 ### Remove from this device
 
@@ -1745,9 +1785,9 @@ says "on <partner>, as of its sync <when>". When the partner is reachable,
 - a unit has a change here the partner does not have yet ("sync first"; the
   button syncs and checks again);
 - no partner holds a unit at all ("this is the only copy: removing it here
-  would delete it"), with the ordinary *Delete*, asked everywhere as every
-  deletion is;
-- a question about one of its units is waiting;
+  would delete it"), with *Delete on every device* beside it;
+- sync has not finished with one of its units ("pending": a case held for
+  the next sync);
 - an editor holds one (`synclock.Busy`).
 
 **What it does**, under every unit's `synclock.sync_write` (taken in id order):
