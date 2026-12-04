@@ -1900,5 +1900,21 @@ class WhichWord(Tree):
             self.assertEqual((b.words["tavolo"].rank, b.words["tavolo"].level), (5, 3))
 
 
+    def test_a_basic_concept_s_word_at_level_2_is_not_displaced_by_one_moved_up(self):
+        # tavolo stands for "mountain" here and ends level 2: largo moving up displaces pane, not it
+        words = ["casa", "gatto", "pane", "tavolo", "porta", "vino", "largo", "sedia"]
+        rows = []
+        for i, w in enumerate(words):
+            rows += [("Il %s è qui %d." % (w, j), "The %s is here." % w) for j in range(20 - 2 * i)]
+        self.corpus("it", "en", rows)
+        senses = {"largo": "wide, broad", "tavolo": "mountain"}
+        self.dictionary("it", [(i + 1, w, "noun" if w != "largo" else "adj", senses.get(w, "thing %d" % i), [])
+                               for i, w in enumerate(words)])
+        with patch.object(wordpack, "BAND_EDGES", (2, 4, 6, 8, 10)):
+            b = self.loaded("it")
+            self.assertEqual(b.core_moved, ["largo"])
+            self.assertEqual([(k, b.words[k].level) for k in ("tavolo", "largo", "pane")],
+                             [("tavolo", 2), ("largo", 2), ("pane", 3)])
+
 if __name__ == "__main__":
     unittest.main()

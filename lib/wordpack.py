@@ -3449,24 +3449,40 @@ class _Builder:
             if english:
                 have |= {w.key, w.head.lower()}
             elif w.entries:
-                have |= self.meaning_keys(w.key, w.entries)[0]
-        move = []
+                # each entry's first meaning's first gloss, as the check reads a word's gloss (weit is "far,
+                # wide": far, and breit is still wide's word)
+                q = "SELECT sense FROM entry WHERE id IN (%s)" % ",".join("?" * len(w.entries))
+                for (sense,) in self.dict.execute(q, w.entries):
+                    first = re.split(r"[;,]", _PAREN_RE.sub("", (sense or "").split("\n")[0]))[0]
+                    have |= gx.keys(first)
+        move, keep = [], set()
         for item in data.get("concepts") or ():
             words = [x for x in item.get("words") or () if x]
             keys = {x.lower() for x in words} if english else {k for x in words for k in gx.keys(x)}
-            if keys & have:
-                continue
             word, _gloss = self.core_word(words, (item.get("concept") or "").startswith("to "))
             got = self.words.get(word.key) if word is not None else None
-            if got is not None and got.level > CORE_LEVELS and got not in move:
+            if got is None:
+                continue
+            if got.level <= CORE_LEVELS:
+                keep.add(id(got))            # a concept's word at level 2 already is not displaced
+            elif not keys & have and got not in move:
                 move.append(got)
         if not move:
             return order
         end = sum(1 for w in order if w.level <= CORE_LEVELS)
         moved = set(id(w) for w in move)
         rest = [w for w in order if id(w) not in moved]
+        head, tail = rest[:end], rest[end:]
+        # the words displaced to open level 3: level 2's last ones that are no concept's word
+        out = []
+        for w in reversed(head):
+            if len(out) == len(move):
+                break
+            if id(w) not in keep and w.level == CORE_LEVELS:
+                out.append(w)
+        gone = set(id(w) for w in out)
         move.sort(key=lambda w: w.rank)
-        order = rest[:end - len(move)] + move + rest[end - len(move):]
+        order = [w for w in head if id(w) not in gone] + move + list(reversed(out)) + tail
         for i, w in enumerate(order):
             w.rank = i + 1
             w.level = level_of(w.rank)
