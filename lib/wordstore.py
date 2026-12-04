@@ -73,7 +73,11 @@ WORDS_DIR = os.path.join(ROOT, "words")
 
 DEFAULTS = {"direction": "production", "new_per_day": 20, "reviews_per_day": 200,
             "build_sentence": False, "full_sentence": True, "typed": True, "pictures": True,
-            "lowest_source": 5, "reading": "cards", "cards": "typed"}
+            "lowest_source": 6, "reading": "cards", "cards": "typed"}
+# THE SCALE A STORED "lowest source" IS ON: 6 since sentences with no translation came in as source 5
+# (a0.8.0 improvements), when the word alone moved from 5 to 6.  A pair file without this mark was written
+# on the older scale of five, where a stored 5 meant "everything": it is read as 6.
+SOURCE_SCALE = 6
 _CHOICES = {"direction": ("production", "comprehension"), "reading": ("cards", "always", "off"),
             "cards": ("typed", "flip")}
 _BOOLS = ("build_sentence", "full_sentence", "typed", "pictures")
@@ -264,6 +268,11 @@ def _pair(code, gloss):
     data = _read_json(os.path.join(pair_dir(code, gloss), "pair.json")) or {}
     if not isinstance(data.get("settings"), dict):
         data["settings"] = {}
+    if data.get("source_scale") != SOURCE_SCALE:
+        # written on the scale of five: its 5 ("the word alone: everything") is today's 6, its 1-4 the same
+        if data["settings"].get("lowest_source") == 5:
+            data["settings"]["lowest_source"] = 6
+        data["source_scale"] = SOURCE_SCALE
     return data
 
 
@@ -275,8 +284,8 @@ def _check(key, value):
         if not isinstance(value, bool):
             raise WordsError("%s must be true or false" % key)
     elif key == "lowest_source":
-        if not isinstance(value, int) or isinstance(value, bool) or not 1 <= value <= 5:
-            raise WordsError("lowest_source must be a whole number from 1 to 5")
+        if not isinstance(value, int) or isinstance(value, bool) or not 1 <= value <= SOURCE_SCALE:
+            raise WordsError("lowest_source must be a whole number from 1 to 6")
     elif key in ("new_per_day", "reviews_per_day"):
         try:
             srs.settings({key: value})
@@ -390,11 +399,21 @@ class _Pack:
         return self.topics
 
     def with_source(self, c, lowest):
-        """The keys that have a sentence of rank `lowest` or better (wordgen.SOURCES).
-        Kept per rank, as the topics are: built on first need."""
+        """The keys that have a sentence of rank `lowest` or better (wordgen.SOURCES) that can
+        introduce them: a sentence with no translation of a word with several meanings only reviews
+        (wordgen._one_sense), so it brings no new word in.  Kept per rank, as the topics are: built
+        on first need."""
         got = self.sources.get(lowest)
         if got is None:
-            got = {r[0] for r in c.execute("SELECT DISTINCT key FROM sent WHERE source <= ?", (lowest,))}
+            got = set()
+            for key, source, trans, origin in c.execute(
+                    "SELECT key, source, trans, origin FROM sent WHERE source <= ?", (lowest,)):
+                if key in got:
+                    continue
+                if source == wordgen.SOLO and not trans and not wordgen._one_sense(
+                        {"source": source, "origin": origin}):
+                    continue
+                got.add(key)
             self.sources[lowest] = got
         return got
 
@@ -538,13 +557,13 @@ def _filter_units(info, c, flt):
     return ok
 
 
-def _new_candidates(info, c, flt, scheds, placement, skip, lowest=5):
+def _new_candidates(info, c, flt, scheds, placement, skip, lowest=wordgen.ALONE):
     have = {_base(k) for k, s in scheds.items() if not _choice_only(s)}
     below = bool((flt or {}).get("below"))
-    # "Lowest source the door may use" above rank 5 (the word alone, wordgen.make): a word with no
+    # "Lowest source the door may use" above rank 6 (the word alone, wordgen.make): a word with no
     # sentence of an allowed rank has no exercise, and is not brought in as new at all -- rather
     # than counted among today's new words and skipped one by one when its turn comes
-    allowed = info.with_source(c, lowest) if lowest < 5 else None
+    allowed = info.with_source(c, lowest) if lowest < wordgen.ALONE else None
     out = []
     for lvl, rank, key in _filter_keys(info, c, flt, scheds):
         if key in have or key in skip or (allowed is not None and key not in allowed):
@@ -1055,7 +1074,7 @@ def _next_once(c, code, gloss, flt, now, skip):
                 cands = []
             else:
                 cands = _new_candidates(info, c, flt, scheds, placement, skip,
-                                        int(cfg.get("lowest_source") or 5))
+                                        int(cfg.get("lowest_source") or wordgen.ALONE))
             room = max(0, cfg["new_per_day"] - done["new"])
             counts = {"review": q["counts"]["review"], "learning": q["counts"]["learning"],
                       "new": min(room, len(cands)), "added": len(added)}

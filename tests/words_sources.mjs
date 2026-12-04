@@ -153,7 +153,7 @@ console.log('a) the sentences the door may use: Tatoeba only');
   await st.close();
 
   console.log('b) everything again, pictograms as hints off, flip cards: the picture card stays');
-  await setting(pair, 'lowest_source', '5');
+  await setting(pair, 'lowest_source', '6');
   await setting(pair, 'pictures', false);
   await setting(pair, 'cards', 'flip');
   await pair.close();

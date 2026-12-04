@@ -47,7 +47,20 @@ EXPORTS = {
         (5, "pes", "باغ بزرگ است.", "ali"),
         (6, "pes", "من خسته هستم.", "ali"),
         (7, "pes", "او معلم است.", "reza"),
-        (8, "pes", "هوا سرد است.", "reza")]),
+        (8, "pes", "هوا سرد است.", "reza"),
+        # NOBODY TRANSLATED THESE (corpus format 3): 4 is kept, by a native speaker; 9 is 4 written again;
+        # 10 is in Latin letters; 11 too short; 14 is pivoted 3's text again; 15 kept, its author no level
+        (4, "pes", "من هر روز به مدرسه می‌روم.", "ali"),
+        (9, "pes", "من هر روز به مدرسه می‌روم.", "sara"),
+        (10, "pes", "Man har ruz be madrese miravam.", "ali"),
+        (11, "pes", "سلام.", "ali"),
+        (14, "pes", "سگ در باغ است.", "ali"),
+        (15, "pes", "دوست من در یک کتابفروشی کار می‌کند.", "\\N"),
+        # 16: every word of it in a translated sentence already (SOLO_NEED); 17 and 18: the same words, by
+        # sara and by ali, the native speaker
+        (16, "pes", "من خسته هستم او معلم است.", "reza"),
+        (17, "pes", "قطار امروز دیر رسید.", "sara"),
+        (18, "pes", "امروز قطار دیر رسید.", "ali")]),
     "eng_sentences_detailed.tsv.bz2": _detailed([
         (11, "eng", "I have a book.", "tom"),
         (12, "eng", "The cat is on the table.", "\\N"),
@@ -73,7 +86,31 @@ EXPORTS = {
 # what Tatoeba says the links exports from Persian weigh (a HEAD): German and
 # French are worth a pivot, Spanish too small (PIVOT_MIN_BYTES), the rest none
 SIZES = {"pes-deu_links.tsv.bz2": 9000, "pes-fra_links.tsv.bz2": 5000,
-         "pes-spa_links.tsv.bz2": 100}
+         "pes-spa_links.tsv.bz2": 100,
+         # (a middle's links to English are millions: its thinner leg is Persian's)
+         "deu-eng_links.tsv.bz2": 3_500_000, "fra-eng_links.tsv.bz2": 2_700_000,
+         "spa-eng_links.tsv.bz2": 1_700_000}
+
+
+def _tar_bz2(name, text):
+    import io
+    import tarfile
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:bz2") as tar:
+        body = text.encode("utf-8")
+        info = tarfile.TarInfo(name)
+        info.size = len(body)
+        tar.addfile(info, io.BytesIO(body))
+    return buf.getvalue()
+
+
+# Tatoeba's members' own levels (getcorpus.USER_LANGUAGES): ali native in Persian, sara 3, reza none given
+EXPORTS["user_languages.tar.bz2"] = _tar_bz2("user_languages.csv", (
+    "pes\t5\tali\tMy native language.\n"
+    "eng\t2\tali\t\n"
+    "pes\t3\tsara\t\n"
+    "pes\t\\N\treza\t\n"
+    "\t0\tnobody\t\n"))
 
 
 def fake_fetch(url, dest, **kw):
@@ -149,7 +186,7 @@ class Numbers(Case):
         return p
 
     def test_the_format_was_raised(self):
-        self.assertEqual(corpus.DB_FORMAT, 2)
+        self.assertEqual(corpus.DB_FORMAT, 3)
 
 
 class Pivot(Case):
@@ -205,6 +242,32 @@ class Pivot(Case):
         self.assertEqual(getcorpus._candidates(it, G)[:2], ["fra", "deu"])
         self.assertNotIn("ita", getcorpus._candidates(it, G))
 
+    def test_a_pair_and_its_reverse_take_the_same_middles(self):
+        # brief 1.3: sized by the language's own links alone, English-Persian went through Russian
+        # and Italian (English links millions to each: 364 pivoted pairs) and Persian-English through
+        # German and French (6,973), the same sentences read from the other side.  A middle links
+        # as much as its thinner leg.  Sizes as Tatoeba gave them on 2026-12-04
+        legs = {("pes", "deu"): 68115, ("pes", "fra"): 13045, ("pes", "spa"): 1697, ("pes", "por"): 679,
+                ("pes", "rus"): 2005, ("pes", "ita"): 1889, ("pes", "jpn"): 1092,
+                ("eng", "fra"): 2688925, ("eng", "deu"): 3559942, ("eng", "spa"): 1764251,
+                ("eng", "por"): 1867559, ("eng", "rus"): 5049647, ("eng", "ita"): 3818999,
+                ("eng", "jpn"): 1437741}
+
+        def probe(url, *a, **k):
+            a_, b_ = url.rsplit("/", 1)[-1].split("_")[0].split("-")
+            return legs.get((a_, b_)) or legs.get((b_, a_))
+        fa, en = getcorpus._known("fa", "x"), getcorpus._known("en", "x")
+        with patch.object(download, "probe", probe):
+            self.assertEqual(getcorpus._middles(fa, en), (["deu", "fra"], True))
+            self.assertEqual(getcorpus._middles(en, fa), (["deu", "fra"], True))
+        # Hindi (2026-12-04): its largest middle, Japanese, is 1,753 bytes, some 290 links, of which
+        # about 200 are Hindi sentences with no direct English one -- no middle is worth its download
+        hi = {("hin", "fra"): 554, ("hin", "deu"): 835, ("hin", "spa"): 400, ("hin", "por"): 381,
+              ("hin", "rus"): 606, ("hin", "ita"): 279, ("hin", "jpn"): 1753}
+        legs.update(hi)
+        with patch.object(download, "probe", probe):
+            self.assertEqual(getcorpus._middles(getcorpus._known("hi", "x"), en), ([], True))
+
     def test_middle_sentences_are_read_only_where_wanted(self):
         seen = []
         real = getcorpus._sentences
@@ -226,6 +289,89 @@ class Pivot(Case):
     def test_the_downloads_are_gone_after(self):
         self.build()
         self.assertFalse(os.path.isdir(os.path.join(self.dir, "_dl")))
+
+
+class Solo(Case):
+    """Sentences a person wrote that nobody translated into the gloss language (format 3, the a0.8.0
+    improvements' workstream 5): kept in `solo`, never in `pair`."""
+
+    def test_the_sentences_nobody_translated_are_kept(self):
+        self.build()
+        got = self.rows("SELECT src, coll, grp, ref, src_no, src_by, skill, licence FROM solo ORDER BY src_no")
+        self.assertEqual(got[:2], [
+            ("من هر روز به مدرسه می‌روم.", "tatoeba", 1, "solo:4", 4, "ali", 5, "CC BY 2.0 FR"),
+            ("دوست من در یک کتابفروشی کار می‌کند.", "tatoeba", 1, "solo:15", 15, "", None, "CC BY 2.0 FR")])
+        self.assertEqual([r[4] for r in got], [4, 15, 16, 17, 18],
+            "not a linked one, not a pivoted one, not one written twice, in Latin letters, too short, or "
+            "already a pivot's text")
+        words = {w for (w,) in self.rows("SELECT word FROM stok JOIN solo ON solo.id = solo_id WHERE src_no = 4")}
+        self.assertIn("مدرسه", words)
+        m = corpus.about("fa", "en")
+        self.assertEqual((m["solo"], m["solo_native"], m["solo_lengths"]), ("5", "2", "4-15"))
+        self.assertEqual(self.rows("SELECT key, grp, name, licence, sentences FROM coll"),
+                         [("tatoeba", 1, "Tatoeba (tatoeba.org)", "CC BY 2.0 FR", 5)])
+        self.assertTrue(corpus.has_solo("fa", "en"))
+        self.assertEqual(corpus.format_of("fa", "en"), 3)
+        self.assertEqual(self.rows("SELECT COUNT(*) FROM pair")[0][0], 5, "none of them in `pair`")
+
+    def test_the_reading_help_never_shows_one(self):
+        self.build()
+        r = corpus.look_up("fa", "en", "مدرسه کتابفروشی", limit=10)
+        self.assertEqual(r["pairs"], [], "a word only such a sentence holds finds nothing")
+        self.assertEqual(corpus.counts("fa", "en", ["مدرسه"]), {}, "and df counts the direct pairs only")
+
+    def test_the_authors_levels_are_a_help_never_a_condition(self):
+        real = fake_fetch
+
+        def no_levels(url, dest, **kw):
+            if url == getcorpus.USER_LANGUAGES:
+                raise urllib.error.URLError("unreachable")
+            return real(url, dest, **kw)
+        with patch.object(download, "fetch", no_levels), patch.object(download, "probe", fake_probe):
+            getcorpus.build("fa", "en", say=lambda m: None)
+        self.assertEqual(self.rows("SELECT src_no, skill FROM solo ORDER BY src_no"),
+                         [(4, None), (15, None), (16, None), (17, None), (18, None)])
+        self.assertEqual(corpus.about("fa", "en")["solo_native"], "0")
+
+    def test_only_what_a_word_can_use_and_a_native_speaker_first(self):
+        # a sentence is kept while one of its words has fewer than SOLO_NEED sentences: at one, 16 (every word
+        # in a pair) goes, and of 17 and 18 (the same words) the native speaker's is the one kept
+        with patch.object(getcorpus, "SOLO_NEED", 1):
+            self.build()
+        self.assertEqual(self.rows("SELECT src_no FROM solo ORDER BY src_no"), [(4,), (15,), (18,)])
+
+    def test_the_length_range_is_the_corpus_own(self):
+        # a corpus whose pairs measure their own range keeps only what that range holds
+        with patch.object(getcorpus.corpus, "words_of", side_effect=lambda code, text: text.split()), \
+                patch("wordpack.lengths_from", return_value={"short": 7, "max": 9}):
+            self.build()
+        self.assertEqual(self.rows("SELECT src_no FROM solo"), [(15,)], "4 and 16 have six words, 15 seven")
+
+    def test_the_levels_are_read_from_their_own_file(self):
+        p = os.path.join(self.tmp.name, "ul.tar.bz2")
+        with open(p, "wb") as f:
+            f.write(EXPORTS["user_languages.tar.bz2"])
+        self.assertEqual(getcorpus._skills(p, {"pes"}), {("pes", "ali"): 5, ("pes", "sara"): 3})
+        self.assertEqual(getcorpus._skills(p + ".none", {"pes"}), {})
+
+    def test_the_own_script(self):
+        fa = getcorpus._own_script(getcorpus._known("fa", "x"))
+        self.assertTrue(fa("من خسته هستم، ۱۲ ساعت."))
+        self.assertFalse(fa("من iPhone دارم."))
+        it = getcorpus._own_script(getcorpus._known("it", "x"))
+        self.assertTrue(it("Perché è già così?"))
+        self.assertFalse(it("Это кот."))
+
+    def test_plan_says_the_extra_size(self):
+        p = getcorpus.plan("fa", "en", probe=False)
+        self.assertTrue(p["solo"] and p["solo_measured"], p)
+        self.assertEqual(p["kept"], getcorpus.MEASURED[("fa", "en")][1] + p["solo"])
+        sizes = {"jpn-eng_links.tsv.bz2": 1_000_000, "jpn_sentences_detailed.tsv.bz2": 2_000_000,
+                 "eng_sentences_detailed.tsv.bz2": 35_000_000}
+        with patch.object(download, "probe", side_effect=lambda u, *a, **k: sizes.get(u.rsplit("/", 1)[-1])):
+            p = getcorpus.plan("ja", "en")
+        self.assertEqual((p["solo"], p["solo_measured"]), (int(getcorpus.SOLO_PER_BYTE * 2_000_000), False),
+                         "an unmeasured pair: estimated from the language's own export")
 
 
 class FetchedAgain(Case):
@@ -267,27 +413,27 @@ class Plan(Case):
         with open(os.path.join(dl, "fra_sentences_detailed.tsv.bz2"), "wb") as f:
             f.write(b"x" * 1234)
         p = getcorpus.plan("fa", "en", probe=False)
-        self.assertEqual(p["download"], getcorpus.MEASURED[("fa", "en")][0])
+        self.assertEqual(p["download"], getcorpus.MEASURED[("fa", "en")][0] + getcorpus.USER_LANGUAGES_BYTES)
         self.assertEqual(p["have"], 1234)
         self.assertEqual(getcorpus.discard("fa", "en"), 1234)
 
     def test_an_unmeasured_small_pair_asks_for_its_middles(self):
         sizes = {"ara-eng_links.tsv.bz2": 1000, "ara_sentences_detailed.tsv.bz2": 2000,
                  "eng_sentences_detailed.tsv.bz2": 35000, "ara-deu_links.tsv.bz2": 9000,
-                 "ara-fra_links.tsv.bz2": 5000, "deu-eng_links.tsv.bz2": 300,
-                 "deu_sentences_detailed.tsv.bz2": 400, "fra-eng_links.tsv.bz2": 30,
+                 "ara-fra_links.tsv.bz2": 5000, "deu-eng_links.tsv.bz2": 30000,
+                 "deu_sentences_detailed.tsv.bz2": 400, "fra-eng_links.tsv.bz2": 20000,
                  "fra_sentences_detailed.tsv.bz2": 40}
         with patch.object(download, "probe",
                           side_effect=lambda u, *a, **k: sizes.get(u.rsplit("/", 1)[-1])):
             p = getcorpus.plan("ar", "en")
-        self.assertEqual(p["download"], sum(sizes.values()))
+        self.assertEqual(p["download"], sum(sizes.values()) + getcorpus.USER_LANGUAGES_BYTES)
         self.assertFalse(p["measured"])
 
     def test_an_unmeasured_big_pair_is_not_pivoted(self):
         with patch.object(download, "probe", return_value=1_000_000) as asked:
             p = getcorpus.plan("ar", "en")
         self.assertEqual(asked.call_count, 3)
-        self.assertEqual(p["download"], 3_000_000)
+        self.assertEqual(p["download"], 3_000_000 + getcorpus.USER_LANGUAGES_BYTES)
 
 
 class FormatOne(Case):
@@ -313,6 +459,9 @@ class FormatOne(Case):
         c.close()
 
     def test_it_says_it_has_no_numbers(self):
+        self.assertFalse(corpus.has_solo("fa", "en"))
+        self.assertEqual(corpus.format_of("fa", "en"), 1)
+        self.assertIsNone(corpus.format_of("it", "en"))
         self.assertFalse(corpus.has_numbers("fa", "en"))
         self.assertFalse(corpus.has_pivots("fa", "en"))
         self.assertFalse(corpus.has_numbers("it", "en"), "and no corpus at all is no numbers")

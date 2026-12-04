@@ -33,7 +33,35 @@ import languages                                              # noqa: E402
 CORPUS_DIR = os.path.join(ROOT, "corpus")
 
 # THE SHAPE OF THE PACK.  A pack of another format is built again, never read.
-PACK_FORMAT = 2              # 2: the `alt` table (every human translation of a kept sentence)
+# 2: the `alt` table (every human translation of a kept sentence).
+# 3 (a0.8.0 improvements, workstreams 5 and 6): sentences with no translation, source 5 (SOLO): a row with
+# no `dst` and no `hit`, `whole` 0, a reference of its collection's kind (`solo:<Tatoeba's number>`), an
+# origin naming the collection, the number and the author; the word alone moved from 5 to 6.  Raised once
+# for this and for the outside collections, whose sentences carry their collection in the origin.
+PACK_FORMAT = 3
+
+# THE SOURCES OF A SENTENCE, `sent.source`, most trusted first (wordgen.SOURCES names them, the learner's
+# "lowest source" caps them).  The word alone, with its dictionary meaning or a pictogram, is no sentence
+# row: it is WORD_ALONE only in the settings and wordgen.
+SOURCE_DIRECT, SOURCE_EXAMPLE, SOURCE_CHUNK, SOURCE_PIVOT, SOURCE_SOLO = 1, 2, 3, 4, 5
+WORD_ALONE = 6
+# A SENTENCE WITH NO TRANSLATION (source 5) in the pack, as docs/words.md "Sentences with no translation"
+# pins it: `dst` '', `hit` '', `whole` 0, `ref` the corpus's own (`solo:<number>` for Tatoeba's), `trans`
+# the word's one meaning where it has one (as any sorted sentence) and '' otherwise, `help` every other word
+# of the sentence the pack can gloss, and `origin` {"source": "solo", "collection": "tatoeba", "group": 1,
+# "licence", "sense": "one" | "several", "native": true?, "tatoeba": [{"no", "by", "lang"}]} -- another
+# collection adds its own "credit", "link" and "cite" in place of "tatoeba".  `group` is the collection's
+# order inside the source (corpus.SOLO_GROUPS): a later group's sentence is drawn after an earlier one's.
+SOLO_ORIGIN = "solo"
+# A NATIVE SPEAKER'S SENTENCE IS PREFERRED, NOT REQUIRED (the brief's Q2): its score is this much lower (a
+# score is about 2 to 9; the rarest-first cost is 2), so it comes before a learner's of the same length and
+# words, and a learner's still serves a word no native speaker wrote for.  The level is the author's own
+# declaration in Tatoeba's user_languages export (corpus `solo.skill`, getcorpus.NATIVE_SKILL)
+NATIVE_BONUS = 1.5
+NATIVE_SKILL = 5
+# how many of a word's sentences with no translation are read from the corpus (best groups and native
+# speakers first) before the rules weigh them: the same bound as the pivoted pairs'
+SOLO_READ = 200
 
 # Measured 2026-12-03 (docs/words.md): bands of rarity by rank, most common first.
 BAND_EDGES = (500, 1500, 3000, 6000, 12000)
@@ -65,6 +93,14 @@ LENGTH_FLOOR = 3
 # band rule was what left its commonest words short.
 HELP_WORDS = 1
 HELP_COST = 6.0
+# A SECOND HARDER WORD ONLY AS A FALLBACK (the owner, 2026-12-04, brief 1.4): a direct pair with up to
+# HELP_FALLBACK harder words, each glossed on a tap, serves a word that every other sentence leaves short
+# of three, at any level.  HELP_FALLBACK_COST puts such a sentence after every sentence with one (a score is
+# about 2 to 21 with one harder word), in the pool and in `choose`, which takes it only while the word has
+# fewer than three.  HELP_FALLBACK = HELP_WORDS turns it off.  The band rule was the first cause of a
+# short word in 8 of the first evaluation's 14 pairs
+HELP_FALLBACK = 2
+HELP_FALLBACK_COST = 100.0
 # TWO SENTENCES ARE NEAR-DUPLICATES when this share of their words is the same (shared words over all
 # their words): "Il nostro piano è semplice" and "Il nostro piano è molto semplice" teach the same
 # thing twice.  The same set of words alone missed every pair that differs by one word (a0.8.0 review)
@@ -98,7 +134,13 @@ ALIGN_MIN_PAIRS = 2000
 TRACE = None
 STEPS = ("length", "band", "harder word unknown", "pivot of another band", "out of the pool",
          "analyzer: another word's", "harder word without a meaning", "same sentence again",
-         "cap per translation", "not placed", "near-duplicate", "taken out at the end")
+         "cap per translation", "not placed", "near-duplicate", "taken out at the end",
+         # a sentence with no translation (source 5): another band than the word's with more than the one
+         # harder word a pivot may hold; a word of it the pack does not know (it could not be tapped for
+         # its meaning); the word's form is another headword's too and no analyzer says whose it is here;
+         # the word has no meaning to show beside it (no dictionary gloss, no translation)
+         "solo: another band", "solo: a word not known", "solo: a form another word shares",
+         "solo: no meaning to show")
 
 
 def _available_mb():
@@ -339,7 +381,7 @@ def about(code, gloss):
 class _Word:
     """One word while the pack is being built."""
     __slots__ = ("key", "head", "pos", "entries", "count", "rank", "level", "multi",
-                 "forms", "pool", "freq")
+                 "forms", "pool", "in_pool", "freq")
 
     def __init__(self, key, head):
         self.key, self.head = key, head
@@ -350,6 +392,7 @@ class _Word:
         self.multi = 0
         self.forms = set()
         self.pool = []
+        self.in_pool = set()        # the `dup` of each sentence in the pool (push)
         self.freq = None
 
 
@@ -572,7 +615,11 @@ class _Builder:
         # column keeps working, and its middles are credited as "author not known" (None), never as
         # a sentence Tatoeba names nobody for ('')
         self.mid_by = self.pivots and "mid_by" in _cols(self.c, "pivot")
-        self.has.update(numbers=self.numbers, pivots=self.pivots)
+        # SENTENCES WITH NO TRANSLATION (corpus format 3): a corpus of an older format has none, and its
+        # pack is built as before
+        self.solo = {"solo", "stok"} <= tabs
+        self.solo_need, self._dkey = {}, {}
+        self.has.update(numbers=self.numbers, pivots=self.pivots, solo=self.solo)
         step = [self.meter.share(a, b) for a, b in
                 ((0.0, 0.12), (0.12, 0.22), (0.22, 0.5), (0.5, 0.56), (0.56, 0.97))]
 
@@ -1121,10 +1168,25 @@ class _Builder:
         return s
 
     def push(self, w, item):
+        """Weigh a candidate (-score, pid, first, n, dup, form, hard) for the word's pool of POOL.
+        ONE ITEM PER SENTENCE OF THE LANGUAGE LEARNED: the corpus holds one row per translation, and
+        one sentence may have eight (Italian's tu, Lei, voi, masculine, feminine: "Have you ever
+        climbed Mt. Fuji?" is six rows), each with the same words and so the same score.  They
+        filled the pool, and `choose` then kept one of them (en-it: *ever* 3,960 sentences in the
+        corpus, 2 in the pack).  The first row stands for its sentence (one translation is what an
+        exercise shows); the key is its `dup`, the set of its words, which `choose` never keeps twice."""
+        dup = item[4]
+        if dup in w.in_pool:
+            self.lost(w.key, "same sentence again")
+            return
         if len(w.pool) < POOL:
             heapq.heappush(w.pool, item)
+            w.in_pool.add(dup)
         else:
-            heapq.heappushpop(w.pool, item)
+            out = heapq.heappushpop(w.pool, item)
+            if out is not item:
+                w.in_pool.discard(out[4])
+                w.in_pool.add(dup)
             if self.why is not None:
                 self.lost(w.key, "out of the pool")
 
@@ -1154,13 +1216,14 @@ class _Builder:
                 return
             dup = hash(frozenset(bag))
             # THE SENTENCE'S OWN BAND, and the bands below it while no more than HELP_WORDS of its
-            # words are harder than the band, each one a word of the pack (a form the dictionary
-            # does not know has no meaning to show): those harder words are tapped for their
-            # meaning on the study page, and the sentence is scored below the band's own
+            # words are harder than the band (HELP_FALLBACK as a fallback, scored after), each one a
+            # word of the pack (a form the dictionary does not know has no meaning to show): those
+            # harder words are tapped for their meaning on the study page, and the sentence is scored
+            # below the band's own
             hard = ()
             why, reached, offered = "band", set(), set()
             for band in sorted(set(lv), reverse=True):
-                if band <= 0 or len(hard) > HELP_WORDS:
+                if band <= 0 or len(hard) > HELP_FALLBACK:
                     break
                 if any(fkey.get(f) is None for f in hard):
                     why = "harder word unknown"
@@ -1178,7 +1241,7 @@ class _Builder:
                 # commonest words of every band almost nothing, since a common word is seldom the
                 # rarest of a sentence (measured, docs/words.md)
                 rarest = max(frank.get(x, 1 << 20) for x in bag if x not in hard)
-                cost = HELP_COST * len(hard)
+                cost = HELP_COST * len(hard) + (HELP_FALLBACK_COST if len(hard) > HELP_WORDS else 0.0)
                 for k, f in mine.items():
                     others = [frank.get(x, 1 << 20) for x in bag if fkey.get(x) != k]
                     s = self.score(others, n) + cost + (0.0 if frank.get(f) == rarest else RAREST_FIRST)
@@ -1996,7 +2059,20 @@ class _Builder:
                         "ref": ref, "origin": dict(origin)})
         return out
 
+    def short_of_three(self, cands, w):
+        """Whether `choose` would keep fewer than three sure sentences of these (a dry run: nothing
+        counted for a measurement, and a sentence's `trans` is not needed below the cap of five)."""
+        why, self.why = self.why, None
+        try:
+            kept = self.choose([dict(c, trans=c.get("trans", "")) for c in self.helpable(cands)
+                                if not self.fallback(c)], w, 3)
+            return sum(1 for k in kept if self.sure(k)) < 3
+        finally:
+            self.why = why
+
     def pivoted(self, w):
+        """The word's pivoted pairs (source 4): in its own band, or with the one harder word a direct
+        pair may hold (HELP_WORDS), glossed on a tap and scored after, as a direct pair's is."""
         if not self.pivots:
             return []
         forms = sorted(w.forms)
@@ -2011,13 +2087,15 @@ class _Builder:
             if not (self.lens["short"] <= len(ws) <= self.lens["max"]):
                 continue
             hit = [f for f in ws if f in w.forms]
+            if not hit:
+                continue
             lv, ranks, _keys = self.level_of_words(ws, w)
-            if not hit or lv != w.level:
-                if hit:
-                    self.lost(w.key, "pivot of another band")
+            hard = self.harder(ws, w) if lv != w.level else ()
+            if lv != w.level and not hard:
+                self.lost(w.key, "pivot of another band")
                 continue
             s = (self.score(ranks, len(ws)) - (1.5 if (routes or 0) >= 2 else 0.0)
-                 + (RAREST_FIRST if any(r > w.rank for r in ranks) else 0.0))
+                 + (RAREST_FIRST if any(r > w.rank for r in ranks) else 0.0) + HELP_COST * len(hard))
             origin = {"source": "pivot", "licence": TATOEBA_LICENCE, "via": via or "",
                       "mid": mid or "", "routes": routes or 1}
             if sno is not None:
@@ -2026,10 +2104,227 @@ class _Builder:
                                       "lang": via or ""},
                                      {"no": dno, "by": dby or "", "lang": self.G.code}]
             out.append({"src": src, "dst": dst, "form_f": hit[0], "score": s, "n": len(ws),
-                        "dup": hash(frozenset(ws)), "source": 4, "whole": 0, "words": ws,
+                        "dup": hash(frozenset(ws)), "source": 4, "whole": 0, "words": ws, "hard": hard,
                         "ref": self.ref_of("pivot", (sno, mno, dno), src, dst),
                         "origin": origin})
         return out
+
+    @staticmethod
+    def solo_meaning(trs, named):
+        """THE SENSE RULE of a sentence with no translation, which no translation can tell: ("one",
+        the translation it goes to or '') for a word of one meaning -- one dictionary sense line at most
+        and one translation at most named by its translated sentences --, ("several", '') otherwise
+        (unsorted: a review, never a word's first sentence), None where the word has no meaning to show
+        beside it at all."""
+        tr_n = [t for t in trs if t.n]
+        if not named and not tr_n:
+            return None
+        if len(named) <= 1 and len(tr_n) <= 1:
+            return "one", (tr_n[0].trans if tr_n else "")
+        return "several", ""
+
+    def known_key(self, f):
+        """The pack word a form belongs to: the pack's own (`form_key`), else, for a form no translated
+        sentence holds, the dictionary's -- its form rows, its headwords, the reader's affix rules (`peel`)
+        -- where they reach a word of the pack (the commonest of them).  A form found so is a form of that
+        word from now on: its level and rank are the word's.  None: no word of the pack."""
+        k = self.form_key.get(f)
+        if k is not None or self.dict is None:
+            return k
+        got = self._dkey.get(f, False)
+        if got is not False:
+            return got
+        ids = [e for (e,) in self.dict.execute("SELECT entry_id FROM form WHERE form = ?", (f,))]
+        ids += self.by_head.get(f, [])
+        if not ids:
+            e = self.peel(f)
+            ids = [e] if e is not None else []
+        best = None
+        for e in ids:
+            head, pos = self.entries.get(e, ("", ""))
+            if pos in _NOT_WORDS or pos == "name":
+                continue
+            w = self.words.get(self.fold_head(head))
+            if w is not None and (best is None or w.rank < best.rank):
+                best = w
+        got = best.key if best is not None else None
+        self._dkey[f] = got
+        if best is not None:
+            self.form_key[f] = best.key
+            self.flevel[f], self.frank[f] = best.level, best.rank
+        return got
+
+    def dict_gloss_of(self, f):
+        """A form no word of the pack has that the dictionary knows (a verb form no translated sentence
+        holds): its meaning there, the first gloss of its commonest entry, in the gloss language only
+        (`dict_gloss`); '' where the dictionary does not know it or cannot gloss it."""
+        if not self.dict_gloss:
+            return ""
+        got = self._dkey.get(("gloss", f))
+        if got is None:
+            ids = [e for (e,) in self.dict.execute("SELECT entry_id FROM form WHERE form = ?", (f,))]
+            ids += self.by_head.get(f, [])
+            if not ids:
+                e = self.peel(f)
+                ids = [e] if e is not None else []
+            ids = [e for e in ids if self.entries.get(e, ("", "name"))[1] not in _NOT_WORDS
+                   and self.entries[e][1] != "name"]
+            got = ""
+            if ids:
+                keep = self.line_pos, self.line_tier          # the word being built uses them
+                w = _Word(f, self.entries[ids[0]][0])
+                w.entries = sorted(set(ids))
+                senses = self.senses_of(w)
+                got = self.first_gloss(senses) if senses else ""
+                self.line_pos, self.line_tier = keep
+            self._dkey[("gloss", f)] = got
+        return got
+
+    def own_forms(self, w):
+        """The word's forms its dictionary entries list that no translated sentence holds (metto of
+        mettere, where only mette is in a pair), and that no other headword also has: a sentence with no
+        translation may hold one.  They become forms of the word."""
+        if self.dict is None or not w.entries:
+            return
+        mine = set(w.entries)
+        q = "SELECT form, entry_id FROM form WHERE entry_id IN (%s)" % ",".join("?" * len(mine))
+        for raw, _e in self.dict.execute(q, sorted(mine)).fetchall():
+            f = self.fold(raw)
+            if not f or f in w.forms or f in self.form_key or (self.L.spaced and " " in f):
+                continue
+            owners = {e for (e,) in self.dict.execute("SELECT entry_id FROM form WHERE form = ?", (raw,))}
+            if owners - mine:
+                continue
+            w.forms.add(f)
+            self.form_key[f] = w.key
+            self.flevel[f], self.frank[f] = w.level, w.rank
+
+    def solo_of(self, w, trs, named):
+        """The word's sentences with no translation (source 5), for a word the translated ones leave
+        short of three: the corpus's `solo` rows holding one of its forms, the earlier collections and
+        the native speakers' first.  Each is held to the rules of any sentence: the corpus's length range,
+        the word's band with at most the one harder word a pivoted pair may hold (glossed on a tap), and
+        every other word of it a word of the pack (or a name, or no word at all: a number), so that each
+        can be tapped for its meaning.  A form another headword also has is used only where the
+        collection's own analysis or the analyzer says it is this word's (`whose`).  Names and
+        near-duplicates are `is_name`'s and `choose`'s, against every sentence of the word."""
+        self.own_forms(w)
+        forms = sorted(w.forms)
+        rows = self.c.execute(
+            "SELECT DISTINCT s.id, s.src, s.coll, s.grp, s.ref, s.src_no, s.src_by, s.skill, s.licence, "
+            "s.credit, s.ana FROM stok t JOIN solo s ON s.id = t.solo_id WHERE t.word IN (%s) "
+            "ORDER BY s.grp, (s.skill = ?) DESC, s.id LIMIT %d" % (",".join("?" * len(forms)), SOLO_READ),
+            forms + [NATIVE_SKILL]).fetchall()
+        if not rows:
+            return []
+        meaning = self.solo_meaning(trs, named)
+        if meaning is None:
+            self.lost(w.key, "solo: no meaning to show", len(rows))
+            return []
+        sense, trans = meaning
+        out, shared = [], []
+        names = self.names
+        for (_id, src, coll, grp, ref, sno, sby, skill, lic, credit, ana) in rows:
+            ws = self.words_of(src)
+            if not (self.lens["short"] <= len(ws) <= self.lens["max"]):
+                self.lost(w.key, "length")
+                continue
+            hit = [f for f in ws if f in w.forms]
+            if not hit:
+                continue
+            others = [f for f in dict.fromkeys(ws) if f not in w.forms]
+            # EVERY OTHER WORD KNOWN, to the pack or to the dictionary, so that each can be tapped for its
+            # meaning: a word of the pack at its own level; a word only the dictionary knows (no
+            # translated sentence holds it) as the rarest, so it can only be the one harder word, glossed
+            # by the dictionary; a name or a number needs no meaning
+            ranks, harder, by_dict, unknown = [], [], [], False
+            for f in others:
+                if self.known_key(f) is not None:
+                    ranks.append(self.frank.get(f, 1 << 20))
+                    if self.flevel.get(f, LEVELS) > w.level:
+                        harder.append(f)
+                elif f in names or not any(ch.isalpha() for ch in f):
+                    ranks.append(1)
+                else:
+                    g = self.dict_gloss_of(f)
+                    if not g:
+                        unknown = True
+                        break
+                    ranks.append(1 << 20)
+                    if w.level < LEVELS:
+                        harder.append(f)
+                    by_dict.append((f, g))
+            if unknown:
+                self.lost(w.key, "solo: a word not known")
+                continue
+            if len(harder) > HELP_WORDS:
+                self.lost(w.key, "solo: another band")
+                continue
+            hard = tuple(f for f in harder if f in self.form_key)
+            coll = coll or "tatoeba"
+            native = skill == NATIVE_SKILL
+            score = (self.score(ranks, len(ws)) + (RAREST_FIRST if any(r > w.rank for r in ranks) else 0.0)
+                     + HELP_COST * len(hard) - (NATIVE_BONUS if native else 0.0))
+            origin = {"source": SOLO_ORIGIN, "collection": coll, "group": grp,
+                      "licence": lic or TATOEBA_LICENCE, "sense": sense}
+            if native:
+                origin["native"] = True
+            if sno is not None and coll == "tatoeba":
+                origin["tatoeba"] = [{"no": sno, "by": sby or "", "lang": self.L.code}]
+            try:
+                extra = json.loads(credit or "{}")
+            except ValueError:
+                extra = {}
+            if isinstance(extra, dict):
+                for k in ("credit", "link", "cite", "name"):
+                    if extra.get(k):
+                        origin[k] = extra[k]
+            mine = [f for f in hit if f in self.form_other]
+            item = {"src": src, "dst": "", "hit": "", "trans": trans, "form_f": (mine or hit)[0],
+                    "score": score, "n": len(ws), "dup": hash(frozenset(ws)), "source": SOURCE_SOLO,
+                    "grp": grp, "whole": 0, "words": ws, "hard": hard, "ana": ana or "",
+                    "help_more": tuple(f for f in others if f in self.form_key and f not in hard),
+                    "help_dict": tuple(x for x in by_dict if x[0] in harder),
+                    "help_dict_more": tuple(x for x in by_dict if x[0] not in harder),
+                    "ref": ref, "origin": origin}
+            (shared if mine else out).append(item)
+        if shared:
+            out += self.whose(w, shared)
+        return out
+
+    def whose(self, w, cands):
+        """Of sentences with no translation whose form another headword also has (chiese: churches, and
+        "asked"), those that are this word's: the collection's own analysis where it has one (`ana`,
+        [[form, lemma, upos], ...]: the treebanks'), else the analyzer's lemma (refine); with neither,
+        none -- no translation tells which word it is."""
+        keep, rest = [], []
+        for s in cands:
+            said = None
+            try:
+                ana = json.loads(s.get("ana") or "[]")
+            except ValueError:
+                ana = []
+            for row in ana if isinstance(ana, list) else ():
+                if isinstance(row, list) and len(row) >= 2 and self.fold(str(row[0])) in w.forms and row[1]:
+                    said = self.fold_head(str(row[1])) == w.key
+                    break
+            if said is True:
+                keep.append(s)
+            elif said is False:
+                self.lost(w.key, "analyzer: another word's")
+            else:
+                rest.append(s)
+        if rest and self.analysis:
+            got, _upos = self.refine(w, rest)
+            for s in got:
+                if s.get("form_mine"):
+                    keep.append(s)
+                else:
+                    self.lost(w.key, "solo: a form another word shares")
+        else:
+            for _s in rest:
+                self.lost(w.key, "solo: a form another word shares")
+        return keep
 
     def sample(self, w):
         """More of the word's translations, from any band, only counted."""
@@ -2225,9 +2520,10 @@ class _Builder:
         # WHAT THE PACK ENDED UP WITH, not what was installed: a dictionary's example table is there
         # whatever the gloss, a pivot table may be empty, and a topic source may name no word of
         # the pair; the pair's page says which sources and helps the words really have
-        used = {"tatoeba": 0, "examples": 0, "chunks": 0, "pivots": 0}
+        used = {"tatoeba": 0, "examples": 0, "chunks": 0, "pivots": 0, "solo": 0}
+        solo_words = 0
         topics_by = {"wiktionary": 0, "wordnet": 0, "arasaac": 0, "shelf": 0}
-        source_name = {1: "tatoeba", 2: "examples", 3: "chunks", 4: "pivots"}
+        source_name = {1: "tatoeba", 2: "examples", 3: "chunks", 4: "pivots", 5: "solo"}
         sid = 0
         for i, w in enumerate(words):
             if i % 200 == 0:
@@ -2238,8 +2534,16 @@ class _Builder:
                 continue
             cands += self.examples(w)
             cands += self.own_chunks(w)
-            if not cands:
-                cands = self.pivoted(w)
+            # PIVOTED PAIRS for a word the sources above leave short of three (brief 1.2): they were
+            # read only for a word with no sentence at all, and Persian used 970 of its corpus's 6,973.
+            # Short is what `choose` would keep of them; its cap per translation is five, so the
+            # translations, not found yet, cannot change whether three are kept
+            short = self.short_of_three(cands, w) if (self.pivots or self.solo) else False
+            if self.pivots and short:
+                more = self.pivoted(w)
+                if more:
+                    cands += more
+                    short = self.short_of_three(cands, w) if self.solo else False
             if not w.multi and self.gloss_name(w, cands):
                 continue
             self.line_pos, self.line_tier = {}, {}
@@ -2310,7 +2614,12 @@ class _Builder:
             if not picts and not gloss and self.pict_by_en:
                 # no dictionary gloss: the English list through the translation the sentences name
                 picts = self.pictograms_of(w, gloss, trs)
-            cands = self.helpable(cands, w.key)
+            # SENTENCES NOBODY TRANSLATED (source 5), for a word the translated ones leave short of
+            # three: read now that the word's meanings are known, since the sense rule needs them
+            solos = self.solo_of(w, trs, named) if (self.solo and short and not w.multi) else []
+            if solos and self.is_name(w, cands + solos):
+                continue
+            cands = self.helpable(cands + solos, w.key)
             kept = self.choose(cands, w)
             kept_by = {}
             for s in kept:
@@ -2329,7 +2638,7 @@ class _Builder:
                     self.own_trans[w.key] = self.own_trans.get(w.key, frozenset()) | {t.trans}
             for s in kept:
                 sid += 1
-                lv = w.level if s["source"] in (1, 4) else self.level_of_words(
+                lv = w.level if s["source"] in (1, 4, 5) else self.level_of_words(
                     s.get("words") or [], w)[0]
                 rows_sent.append((sid, w.key, s["trans"], s["source"], s["src"], s["dst"],
                                   s["form"], s["at"], s["len"], s["hit"], lv, s["n"],
@@ -2340,6 +2649,8 @@ class _Builder:
                                              separators=(",", ":")),
                                   json.dumps(s["help"], ensure_ascii=False, separators=(",", ":"))
                                   if s.get("help") else ""))
+                if s["source"] == SOURCE_SOLO:
+                    self.solo_need[sid] = {self.form_key[f] for f in s.get("hard") or ()}
             rows_word.append((w.key, w.head, w.pos, w.rank, w.level, w.multi, gloss, len(kept)))
             if self.tr_senses and gloss:
                 self.table_glossed.add(w.key)
@@ -2348,6 +2659,7 @@ class _Builder:
             for s in kept:
                 if s["source"] in source_name:
                     used[source_name[s["source"]]] += 1
+            solo_words += any(s["source"] == SOURCE_SOLO for s in kept)
             seen = set()
             for topic, source in self.topics_of(w, gloss, picts):
                 rows_topic.append((w.key, topic, source))
@@ -2359,6 +2671,7 @@ class _Builder:
                 rows_pict.append((w.key, pid, names, self.flags_of(pid)))
         self.flush(rows_word, rows_form, rows_trans, rows_sent, rows_topic, rows_pict)
         self.has["used"], self.has["topics_by"] = used, topics_by
+        self.has["solo_words"] = solo_words
         at(1.0)
 
     def flush(self, *lists):
@@ -2400,18 +2713,44 @@ class _Builder:
                     break
                 return False
             s["help"].append({"key": self.form_key[f], "at": at[0], "len": at[1]})
+        # a sentence with no translation: its harder word only the dictionary knows, glossed there (it
+        # must be found), then every other word of the pack or the dictionary, each tapped for its
+        # meaning where it can be found (one that cannot is simply not tappable)
+        for f, g in s.get("help_dict") or ():
+            at = self.locate(s["src"], f, s.get("words"))
+            if at is None or (at[0] < s["at"] + s["len"] and s["at"] < at[0] + at[1]):
+                return False
+            s["help"].append({"key": f, "at": at[0], "len": at[1], "gloss": g})
+        for f, g in s.get("help_dict_more") or ():
+            at = self.locate(s["src"], f, s.get("words"))
+            if at is None or (at[0] < s["at"] + s["len"] and s["at"] < at[0] + at[1]):
+                continue
+            s["help"].append({"key": f, "at": at[0], "len": at[1], "gloss": g})
+        for f in s.get("help_more") or ():
+            at = self.locate(s["src"], f, s.get("words"))
+            if at is None or (at[0] < s["at"] + s["len"] and s["at"] < at[0] + at[1]) \
+                    or any(h["at"] < at[0] + at[1] and at[0] < h["at"] + h["len"] for h in s["help"]):
+                continue
+            s["help"].append({"key": self.form_key[f], "at": at[0], "len": at[1]})
         s["help"].sort(key=lambda h: h["at"])
         return True
 
-    def choose(self, cands, w):
+    def choose(self, cands, w, enough=None):
         """The best few: trusted sources first, then the score; no two near-duplicates
         (NEAR_DUP of their words shared); at most KEEP_PER_SENSE a translation and
         KEEP_UNSORTED unsorted; a 4- or 5-word sentence only while the word has fewer
-        than three of 6 to 15."""
-        cands = sorted(cands, key=lambda s: (s["source"], s["score"], s["ref"]))
+        than three of 6 to 15.  Pivoted pairs (source 4) come after every other sentence but those
+        with a second harder word (`fallback`),
+        the others' short ones too: they are read for a word those leave short of three.
+        `enough`: stop once that many sure ones are kept (short_of_three's dry run)."""
+        cands = sorted(cands, key=lambda s: (s["source"], s.get("grp", 0), s["score"], s["ref"]))
         kept, dups, srcs, per, bags = [], set(), set(), {}, []
-        longs = [s for s in cands if s["n"] >= self.lens["min"]]
-        shorts = [s for s in cands if s["n"] < self.lens["min"]]
+        mn = self.lens["min"]
+        fall = [s for s in cands if self.fallback(s)]
+        rest = [s for s in cands if not self.fallback(s)]
+        groups = [[s for s in rest if s["source"] not in (4, 5)], [s for s in rest if s["source"] == 4]]
+        # sentences with no translation (source 5) after everything translated, the second harder word's too
+        solos = [s for s in rest if s["source"] == SOURCE_SOLO]
 
         def near(bag):
             return any(len(bag & b) >= NEAR_DUP * len(bag | b) for b in bags)
@@ -2438,18 +2777,45 @@ class _Builder:
             kept.append(s)
             return True
 
-        def sure(s):
-            # a harder word whose meaning is still a guess (True: three sentences, no gloss yet)
-            # may lose its sentence at the end (help_glosses): it does not count towards three
-            return all(isinstance(self.early_meaning(self.form_key[f]), str) for f in s.get("hard") or ())
-
-        for s in longs:
-            take(s)
-        for s in shorts:
-            if sum(1 for k in kept if sure(k)) >= 3:
+        for group in groups:
+            for s in group:
+                if s["n"] >= mn:
+                    take(s)
+                    if enough and sum(1 for k in kept if self.sure(k)) >= enough:
+                        return kept
+            for s in group:
+                if s["n"] < mn:
+                    if sum(1 for k in kept if self.sure(k)) >= 3:
+                        break
+                    take(s)
+        # last, a sentence with a second harder word, for a word every other sentence leaves short
+        # of three (HELP_FALLBACK), the long ones first
+        for s in sorted(fall, key=lambda s: s["n"] < mn):
+            if sum(1 for k in kept if self.sure(k)) >= 3:
                 break
             take(s)
+        # and only then the sentences nobody translated, read for a word those leave short of three: as a
+        # group of their own, their short ones only while the word is still short
+        for s in solos:
+            if s["n"] >= mn:
+                take(s)
+        for s in solos:
+            if s["n"] < mn:
+                if sum(1 for k in kept if self.sure(k)) >= 3:
+                    break
+                take(s)
         return kept
+
+    @staticmethod
+    def fallback(s):
+        """A direct pair kept for a commoner band with more harder words than HELP_WORDS (1.4)."""
+        return (len(s.get("hard") or ()) > HELP_WORDS and not s.get("hard_optional")
+                and s.get("source") != SOURCE_SOLO)
+
+    def sure(self, s):
+        """A sentence that counts towards a word's three: a harder word whose meaning is still a
+        guess (True: three sentences, no gloss yet) may lose its sentence at the end (help_glosses)."""
+        return all(isinstance(self.early_meaning(self.form_key[f]), str) for f in s.get("hard") or ())
 
     def pictograms_of(self, w, gloss, trs=()):
         """The word's pictograms: its own language's list by the word's forms, else the English list
@@ -2814,11 +3180,22 @@ class _Builder:
                 "SELECT id, key, source, help FROM sent WHERE help != ''").fetchall():
             hs = json.loads(help_)
             for h in hs:
-                h["gloss"] = meaning_of(h["key"])
-            if all(h["gloss"] for h in hs):
+                # (a word only the dictionary knows came with its gloss: a sentence with no translation's)
+                h["gloss"] = h.get("gloss") or meaning_of(h["key"])
+            if source == SOURCE_SOLO:
+                # every word that has a meaning is tapped for it; a sentence goes only where its harder
+                # word (the one it may hold above the word's band) has none
+                need = self.solo_need.get(sid, set())
+                if any(not h["gloss"] and h["key"] in need for h in hs):
+                    gone.append((sid, key))
+                    continue
+                hs = [h for h in hs if h["gloss"]]
+                fixed.append((json.dumps(hs, ensure_ascii=False, separators=(",", ":")) if hs else "", sid))
+                kept += bool(hs)
+            elif all(h["gloss"] for h in hs):
                 fixed.append((json.dumps(hs, ensure_ascii=False, separators=(",", ":")), sid))
                 kept += 1
-            elif source == 1:
+            elif source in (1, 4):          # a pair kept for a commoner band only by its help
                 gone.append((sid, key))
             else:
                 fixed.append(("", sid))
@@ -2831,7 +3208,12 @@ class _Builder:
                       (key, key))
         used = self.has.get("used")
         if used is not None:
-            used["tatoeba"] = max(0, used.get("tatoeba", 0) - len(gone))
+            # counted again on what stays (a pair or a sentence with no translation may have gone)
+            for name, src in (("tatoeba", 1), ("pivots", 4), ("solo", SOURCE_SOLO)):
+                used[name] = o.execute("SELECT COUNT(*) FROM sent WHERE source = ?", (src,)).fetchone()[0]
+        if "solo_words" in self.has:
+            self.has["solo_words"] = o.execute("SELECT COUNT(DISTINCT key) FROM sent WHERE source = ?",
+                                               (SOURCE_SOLO,)).fetchone()[0]
         self.has["helped"] = kept
         self.has["help_dropped"] = len(gone)
 
