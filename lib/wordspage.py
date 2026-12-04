@@ -298,15 +298,17 @@ CORE_SAID = {"deeper": "later", "another meaning": "with another meaning", "left
 
 def core_summary(raw):
     """The basic-concept check of a pack (wordpack.core_check, C8) for the pair's page: None for a
-    pack built without it, else {"list", "licence", "levels", "concepts", "covered", "seeded",
-    "missing": [{"concept", "word", "level", "status", "said"}]}."""
+    pack built without it, else {"list", "licence", "levels", "concepts", "covered", "seeded", "moved",
+    "missing": [{"concept", "word", "level", "status", "said"}]}; "moved" counts the words moved up to
+    level 2 for their concept (wordpack.core_moves, 7.2), None for a pack built before."""
     try:
         core = json.loads(raw) if raw else None
     except ValueError:
         return None
     if not isinstance(core, dict):
         return None
-    out = {k: core.get(k) for k in ("list", "source", "licence", "levels", "concepts", "covered", "seeded")}
+    out = {k: core.get(k) for k in ("list", "source", "licence", "levels", "concepts", "covered", "seeded",
+                                    "moved")}
     out["missing"] = [dict({k: m.get(k) for k in ("concept", "word", "level", "status")},
                            said=CORE_SAID.get(m.get("status"), m.get("status") or ""))
                       for m in core.get("missing") or () if isinstance(m, dict)]
@@ -329,9 +331,11 @@ def pack_job(code, gloss):
 
 def pack_from(code, gloss):
     """The paired computers to offer for building the pack: [{"id", "name", "reachable", "can", "why",
-    "size", "size_how"}], those that can first.  Asked only when the learner opens the sheet: it may ask
-    each computer.  `size` is the pack's size as that computer's answer gives it: its own pack's when it
-    has one ("theirs"), else estimated from its corpus's pairs ("estimate"); None when it said nothing."""
+    "size", "size_how", "dict_fetch"}], those that can first.  Asked only when the learner opens the sheet: it
+    may ask each computer.  `size` is the pack's size as that computer's answer gives it: its own pack's when it
+    has one ("theirs"), else estimated from its corpus's pairs ("estimate"); None when it said nothing.
+    `dict_fetch`: what that computer downloads first, the language's dictionary of a thin pair it does not have
+    (wordjobs.packs_here): bytes, None when its size is not known, 0 when nothing."""
     import syncjobs
     import wordjobs
     out = []
@@ -342,15 +346,18 @@ def pack_from(code, gloss):
         elif p.get("can") is None:
             why = "not heard from yet"
         row = ((syncjobs.heard_caps(p["id"]) or {}).get("word_packs") or {}).get("%s-%s" % (code, gloss))
-        size, how = None, ""
+        size, how, dfetch = None, "", 0
         if isinstance(row, dict):
+            dfetch = row.get("dict_fetch", 0)
+            dfetch = int(dfetch) if isinstance(dfetch, (int, float)) and not isinstance(dfetch, bool) else (
+                None if dfetch is None else 0)
             own = row.get("pack") if isinstance(row.get("pack"), dict) else {}
             if own.get("state") == "current" and own.get("size"):
                 size, how = int(own["size"]), "theirs"
             else:
                 size = wordjobs.estimate_size(code, gloss, row.get("pairs"))
                 how = "estimate" if size else ""
-        out.append(dict(p, why=why, size=size, size_how=how))
+        out.append(dict(p, why=why, size=size, size_how=how, dict_fetch=dfetch))
     out.sort(key=lambda p: (p["can"] is not True, p.get("reachable") is False))
     return out
 
@@ -404,7 +411,82 @@ def state(code, gloss, now=None, where=None):
     out["placement"] = (pair.get("placement") or {}).get("rank")
     out.update(level_sources(code, gloss, studyable(ps)))
     out["pack_plan"] = pack_plan(code, gloss) if cs.get("installed") else None
+    out["dict_plan"] = dict_plan(code, gloss) if cs.get("installed") else None
     return out
+
+
+# THE LANGUAGE'S DICTIONARY, FROM THE PAIR'S PAGE (7.4 of the Words improvements brief, lane Q's two unbuilt
+# proposals).  A thin pair (lib/getfreq.py thin: its sentences tie most ranks) leans on the dictionary more
+# than any other: its words are grouped, glossed and given examples by it.  So a thin pair's build gets a
+# missing dictionary first, as it gets the frequency list (the button says the size).  And a dictionary built
+# before Parseh kept Wiktionary's examples (no `example` table: lib/getdict.py before a0.8.0) gives a pack
+# none: the page says so and offers to fetch it again, its size said first, by the reading help's own door.
+def dict_plan(code, gloss):
+    """{"have": the language's dictionary is here, "examples": it keeps examples (None with none here),
+    "fetch": a build here gets it first, "again": the page offers to fetch it again, "why", "plan": its
+    lib/getdict.py plan, sizes from its measured table, never a request} -> None where it cannot be read."""
+    try:
+        import getdict
+        import getfreq
+        import lookup
+        L = languages.get_or_default(code)
+        path = lookup.path_for(L.key)
+        out = {"have": os.path.isfile(path), "examples": None, "fetch": False, "again": False, "why": "",
+               "plan": None}
+        if out["have"]:
+            out["examples"] = _has_examples(path)
+            if out["examples"] is False:
+                out.update(again=True, why="no examples")
+        elif getfreq.thin(code, gloss):
+            out.update(fetch=True, why="thin")
+        else:
+            out["why"] = "not thin"
+        if out["fetch"] or out["again"]:
+            out["plan"] = getdict.plan(L.key, probe=False)
+        return out
+    except Exception:                                          # noqa: BLE001 -- the page builds as before
+        return None
+
+
+def _has_examples(path):
+    import sqlite3
+    try:
+        c = sqlite3.connect("file:%s?mode=ro" % path, uri=True)
+        try:
+            return bool(c.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'example'").fetchone())
+        finally:
+            c.close()
+    except sqlite3.Error:
+        return None
+
+
+def fetch_dict_for_pack(code, gloss, say=print, progress=None, cancel=None, hold=None):
+    """Before a thin pair's build (`_build_work`): get the language's missing dictionary, as getfreq.fetch_for_pack
+    gets its list.  -> "" when nothing was to be fetched, "fetched", or why it was not (the build goes on without
+    it: the words are then grouped by their written forms and have no gloss of the dictionary's).  A Stop
+    (download.Cancelled) is the build's Stop and goes up."""
+    dp = dict_plan(code, gloss)
+    if not dp or not dp.get("fetch"):
+        return ""
+    import download
+    import getdict
+    L = languages.get_or_default(code)
+    size = (dp.get("plan") or {}).get("download") or 0
+    if hold:
+        hold(size)
+    say("Getting the dictionary for %s (%s): the sentences are too few to group and gloss the words alone"
+        % (L.name, download.size_text(size) if size else "its size is not known"))
+    try:
+        getdict.build(L.key, say=lambda *_a: None, progress=progress, cancel=cancel)
+    except download.Cancelled:
+        raise
+    except SystemExit as e:
+        why = str(e)
+        return ("the dictionary could not be fetched (no network answered)"
+                if "could not download" in why else why or "the dictionary could not be fetched")
+    except Exception:                                          # noqa: BLE001 -- the pack is built without it
+        return "the dictionary could not be fetched"
+    return "fetched"
 
 
 def pack_plan(code, gloss):
@@ -498,7 +580,10 @@ def _build_work(t, code, gloss, resumed=False):
         # every resumed download does (lib/metered.py); one the person started goes at once
         import metered
         metered.hold(t, left)
-    # A THIN PAIR GETS ITS FREQUENCY LIST FIRST (lib/getfreq.py fetch_for_pack): its sentences tie the ranks
+    # A THIN PAIR GETS A MISSING DICTIONARY FIRST (fetch_dict_for_pack), then its frequency list (lib/getfreq.py
+    # fetch_for_pack): its sentences tie the ranks, and its words are grouped and glossed by the dictionary
+    got_dict = fetch_dict_for_pack(code, gloss, say=say, progress=progress, cancel=cancel,
+                                   hold=hold if resumed else None)
     import getfreq
     got = getfreq.fetch_for_pack(code, gloss, say=say, progress=progress, cancel=cancel,
                                  hold=hold if resumed else None)
@@ -506,12 +591,23 @@ def _build_work(t, code, gloss, resumed=False):
     _caps_changed()
     out = {"line": "The practice pack is ready", "path": os.path.relpath(path or wordpack.path_for(code, gloss),
                                                                         ROOT)}
+    L = languages.get_or_default(code)
+    notes = []
+    if got_dict == "fetched":
+        notes.append("The dictionary for %s came with it: the words are grouped and glossed by it." % L.name)
+    elif got_dict:
+        out["line"] = "The practice pack is ready, without a dictionary"
+        notes.append("It has no dictionary: %s. Build it again once online to group and gloss its words by the "
+                     "dictionary." % got_dict)
     if got == "fetched":
-        out["note"] = "The frequency list for %s came with it: the words are ranked by it." % languages.get_or_default(code).name
+        notes.append("The frequency list for %s came with it: the words are ranked by it." % L.name)
     elif got:
-        out["line"] = "The practice pack is ready, ranked by its sentences"
-        out["note"] = ("It is ranked by its sentences: %s. Build it again once online to rank its words by the "
-                       "frequency list." % got)
+        out["line"] = ("The practice pack is ready, ranked by its sentences" if not got_dict or got_dict == "fetched"
+                       else out["line"] + " and ranked by its sentences")
+        notes.append("It is ranked by its sentences: %s. Build it again once online to rank its words by the "
+                     "frequency list." % got)
+    if notes:
+        out["note"] = " ".join(notes)
     return out
 
 

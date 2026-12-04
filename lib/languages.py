@@ -256,6 +256,11 @@ class Lang:
         # Japanese, Chinese, Arabic) or "verb" (a light verb with the word it
         # carries: the default)
         self.compounds = "parts" if d.get("compounds") == "parts" else "verb"
+        # WHETHER THE LANGUAGE WRITES EVERY NOUN WITH A CAPITAL (German: die Frau, das Haus): a word the
+        # dictionary writes so is then no name for its capitals (lib/wordpack.py is_name), and a form
+        # that is a noun and a verb's form both (Macht, macht) is told apart by its capital, sentence by
+        # sentence.  A language without the key writes its nouns small.
+        self.noun_capitals = bool(d.get("noun_capitals"))
         # the related language it was started from (newlang.py --like): whose
         # files the prompts for its prose show as the model
         self.like = d.get("like") or None

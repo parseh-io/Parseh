@@ -22,6 +22,14 @@ tree) over an empty shelf, with what the Words door is driven on:
   * two ARASAAC pictures (2317 and 2400) in the tree's own arasaac/;
   * German-English with nothing: "Get them" says the size first.  What it would
     cost is answered here, never asked of the network;
+  * an ITALIAN DICTIONARY WITHOUT EXAMPLES (one made before a0.8.0), older than the
+    Italian pack: "Fetch the dictionary again · size" fetches it from KAIKKI'S STAND-IN,
+    a local server (lib/getdict.py URL), with the reading help's own doors;
+  * CATALAN-ENGLISH and TURKISH-ENGLISH, two THIN pairs (their sentences tie their
+    ranks) with a corpus, no pack and no dictionary: "Build the practice pack" gets the
+    dictionary first, its size on the button.  The stand-in has Catalan's; Turkish's
+    request is dropped unanswered, as a network that is not there: that pack is built
+    without it and says why.  The frequency list's address refuses at once;
   * Japanese-English with a corpus and no pack: "Build the practice pack" runs
     as a task.  The builder is another lane's (lib/wordpack.py build); here a
     stand-in writes the fixture pack in four steps a second apart, so the page's
@@ -80,19 +88,31 @@ def build(tmp):
         (tmp / d).mkdir(exist_ok=True)
     # the sentences first, then the packs: a pack is "behind" a corpus whose file is newer than it by more
     # than two seconds (lib/wordjobs.py SLACK), which a loaded computer can take between the two
-    for code in ("it", "ja"):
+    for code in ("it", "ja", "ca", "tr"):
         c = corpus.create(corpus.path_for(code, "en"))
         c.execute("INSERT OR REPLACE INTO meta VALUES ('pairs', '12')")
+        if code in ("ca", "tr"):
+            # thin: 600 forms of one sentence each, every rank a tie (lib/getfreq.py thin)
+            c.executemany("INSERT INTO df (word, n) VALUES (?, 1)", [("w%d" % i,) for i in range(600)])
         c.commit()
         c.close()
+    # the Italian dictionary of before a0.8.0: no example table; older than the pack, which read it
+    import lookup
+    d = lookup.create(lookup.path_for("it"))
+    d.execute("INSERT INTO entry (id, headword, pos, sense) VALUES (1, 'cane', 'noun', 'dog')")
+    d.execute("INSERT INTO form (form, entry_id) VALUES ('cane', 1)")
+    d.execute("INSERT INTO meta VALUES ('built', '2026-11-20')")
+    d.execute("DROP TABLE example")
+    d.commit()
+    d.close()
     it = words_fixture.italian(wordpack.path_for("it", "en"))
+    it.execute("INSERT OR REPLACE INTO meta VALUES ('dict_built', '2026-11-20')")
     # every human translation of a gloss sentence (the pack's `alt`): a second Italian one for the sofa
     it.execute("INSERT INTO alt VALUES (?, ?)", ("The dog sleeps on the red sofa.", "Il cane dorme sul divano rosso."))
     it.execute("INSERT INTO alt VALUES (?, ?)", ("The dog sleeps on the red sofa.", "Sul divano rosso dorme il cane."))
     it.commit()
     it.close()
     # a Persian dictionary of six words, with their sounds: the sentence's transliteration comes from it
-    import lookup
     d = lookup.create(lookup.path_for("fa"))
     for eid, (head, sound) in enumerate((("سگ", "sag"), ("من", "man"), ("در", "dar"), ("خانه", "xāne"),
                                          ("خواب", "xāb"), ("است", "ast"), ("این", "in"), ("کار", "kār"),
@@ -132,14 +152,21 @@ def serve_it(tmp, port):
             time.sleep(1)
         import corpus
         path = wordpack.path_for(code, gloss)
-        c = {"it": words_fixture.italian, "fa": words_fixture.persian}.get(code, words_fixture.japanese)(path)
+        c = {"it": words_fixture.italian, "fa": words_fixture.persian, "ca": words_fixture.italian,
+             "tr": words_fixture.italian}.get(code, words_fixture.japanese)(path)
+        if code in ("ca", "tr"):
+            c.execute("UPDATE meta SET value = ? WHERE key = 'lang'", (code,))
+        import lookup
+        c.execute("INSERT OR REPLACE INTO meta VALUES ('dict_built', ?)",
+                  ((lookup.about(code) or {}).get("built", "") if os.path.isfile(lookup.path_for(code)) else "",))
         c.execute("INSERT OR REPLACE INTO meta VALUES ('corpus_built', ?)",
                   ((corpus.about(code, gloss) or {}).get("built", ""),))
         # the basic-concept check a real build writes (wordpack.core_check, C8; its numbers are the
         # unit tests' business): what the pair's page shows of it
         c.execute("INSERT OR REPLACE INTO meta VALUES ('core', ?)", (json.dumps({
             "list": "the Swadesh list (207 basic concepts)", "source": "Wiktionary, Appendix:English Swadesh list",
-            "licence": "CC BY-SA 4.0", "levels": 2, "concepts": 207, "covered": 151, "seeded": 1, "missing": [
+            "licence": "CC BY-SA 4.0", "levels": 2, "concepts": 207, "covered": 151, "seeded": 1, "moved": 40,
+            "missing": [
                 {"n": 86, "concept": "guts", "status": "seeded", "word": "interiora"},
                 {"n": 56, "concept": "leaf", "status": "deeper", "word": "foglia", "level": 3}]}),))
         c.commit()
@@ -151,9 +178,49 @@ def serve_it(tmp, port):
     import syncjobs
     syncjobs._partners = lambda: [{"id": OFFICE, "name": "the office", "reachable": True}]
     syncjobs._CAPS[OFFICE] = {"at": time.time() + 10 ** 9, "name": "the office", "caps": {
-        "accepts": True, "word_corpora": ["de-en", "fa-en"],
+        "accepts": True, "word_corpora": ["de-en", "fa-en", "hi-en"],
         "word_packs": {"fa-en": {"corpus_built": "2026-12-09", "dict_built": "", "pairs": "8464", "pack": None},
-                       "de-en": {"corpus_built": "2026-12-01", "dict_built": "", "pairs": "200000", "pack": None}}}}
+                       "de-en": {"corpus_built": "2026-12-01", "dict_built": "", "pairs": "200000", "pack": None},
+                       # a thin pair the office has no dictionary for: its build gets it first (wordjobs.packs_here)
+                       "hi-en": {"corpus_built": "2026-12-01", "dict_built": "", "pairs": "3000", "pack": None,
+                                 "dict_fetch": 56_000_000}}}}
+
+    # KAIKKI'S STAND-IN: Catalan's and Italian's extracts (with an example each); Turkish's request is
+    # dropped unanswered, as a network that is not there.  The frequency list's address refuses at once
+    import getdict
+    import getfreq
+    import http.server
+    import socket
+    import threading
+    extracts = {
+        "Catalan": [{"word": "gos", "pos": "noun", "lang_code": "ca", "senses": [
+            {"glosses": ["dog"], "examples": [{"text": "El gos dorm.", "english": "The dog sleeps."}]}]}],
+        "Italian": [{"word": "cane", "pos": "noun", "lang_code": "it", "senses": [
+            {"glosses": ["dog"], "examples": [{"text": "Il cane dorme.", "english": "The dog sleeps."}]}]}]}
+
+    class Kaikki(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *_a):
+            pass
+
+        def do_GET(self):
+            name = self.path.strip("/").split("/")[0]
+            if name not in extracts:
+                self.connection.shutdown(socket.SHUT_RDWR)        # nothing answers
+                return
+            time.sleep(1)                                          # a second's download: the page follows it
+            body = "".join(json.dumps(r) + "\n" for r in extracts[name]).encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        do_HEAD = do_GET
+    kaikki = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Kaikki)
+    threading.Thread(target=kaikki.serve_forever, daemon=True).start()
+    getdict.URL = "http://127.0.0.1:%d/%%s/kaikki.org-dictionary-%%s.jsonl" % kaikki.server_address[1]
+    refused = socket.socket()
+    refused.bind(("127.0.0.1", 0))
+    getfreq.BASE = "http://127.0.0.1:%d/" % refused.getsockname()[1]
+    refused.close()
 
     import serve
     # what getting a corpus would cost, said without the network

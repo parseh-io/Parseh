@@ -348,6 +348,7 @@
       "Kapitel"
     ],
     "compounds": "parts",
+    "noun_capitals": true,
     "analysis": {"morphology": "udpipe", "syntax": "udpipe"},
     "examples": {
       "dict": ["Bank", "", "noun", ["bench", "bank"]],

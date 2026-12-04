@@ -208,7 +208,17 @@ topic(entry_id INTEGER, sense INTEGER, topic TEXT)
 
 Examples are kept only with a translation, at most 3 a sense, at most 220 characters. A dictionary built
 before a0.8.0 has neither table; `lookup.examples(code, entry_id)` and `lookup.topics(code, entry_id)` then
-answer `[]`, and the Words page says that rebuilding the dictionary adds them.
+answer `[]`, and the pair's page offers **Fetch the dictionary again · size…** (below, *A thin pair gets a
+missing dictionary first*).
+
+**A subpage is its page's word** (`getdict._page_word`, 4 December 2026). English Wiktionary splits a page too
+long to edit into subpages (`i/languages A to L`, `i/languages M to Z`) and keeps the biggest translation
+tables on `<word>/translations`; wiktextract names an entry by the page it read, so Catalan's *i* ("and") was
+the headword `i/languages A to L` three times and stood at Catalan's level 1 under that name (ca, de, fr,
+it, ja, zh had it; es and tr had `i/languages M to Z`). The entry is kept under the page's word: skipping it,
+as first proposed, would have lost Catalan's commonest word. A slash in a word of its own (*and/or*, *24/7*,
+*AC/DC*, *9/11*: en.db's 193 headwords with a slash) is no subpage and stays. The `/translations` subpages
+need nothing: kaikki joins them to their word already (*he* has 378 rows, *and* 662 in the extract).
 
 A sense's examples go on the line of its last gloss (`_senses` makes a line per gloss, drops repeats,
 and the cap cuts lines; a sense whose lines were all cut loses its examples). `meta.examples` counts them.
@@ -230,7 +240,9 @@ the table's own heading ("animal", "male canine"), a short gloss of its own. wik
 the sense its heading matched (`senses[i].translations`: most of them) or, when it could not, under the
 entry (`translations`); `line` is the entry's line of that sense, found by its gloss as an example's is, or
 -1. Only Parseh's languages are kept (the registry; a variety's kaikki codes; Mandarin's `cmn` as `zh`,
-Cantonese and the other Chinese lects not), the name of a variety ("Dari", "Egyptian Arabic") in `tags`,
+Cantonese and the other Chinese lects not; a code with a region after the language's, `getdict._code_of`:
+`fa-ira`, `fr-ca`, `de-AT`, `ca-val`, `zh-hans` — Classical Persian `fa-cls` and Dari's own `prs` not), the
+name of a variety ("Dari", "Iranian Persian", "Egyptian Arabic") in `tags`,
 Japanese's kana `alt` as a row of its own. Only English entries have tables: an Italian or Persian entry of
 the English Wiktionary has none (cane: 0), so every other dictionary is unchanged.
 `lookup.translations(code, entry_id, lang=None) -> [{"line", "heading", "sense", "lang", "word", "roman",
@@ -239,6 +251,15 @@ the English Wiktionary has none (cane: 0), so every other dictionary is unchange
 Measured: 942 353 rows in en.db (de 161 339, es 146 320, fr 127 829, ja 103 608, it 97 239, zh 94 433,
 ca 57 369, tr 50 599, ar 43 285, hi 37 627, fa 22 705; 90 % on a sense line); en.db 321.8 → 435.5 MB
 (+113.7 MB, +35 %), built in 194 s from the downloaded extract, 343 MB peak.
+
+**Iranian Persian was left out** (found 4 December 2026, improvements brief 4.2). English Wiktionary writes
+Persian's row as "Persian:" with an "Iranian Persian:" line under it, and wiktextract codes that line
+`fa-ira`: 7 893 rows of the extract (beside 23 087 `fa`), among them Persian's only rows for *he* (او),
+*she*, *I* (من), *and* (و) and *do* (کردن). The reader skipped them as a language Parseh does not have.
+Read since: fa rows 22 705 → 30 565 (de +2, fr +4, ca +2, zh +9 from the other regions); en.db 436.7 MB,
+built in 2 min 23 s from the extract (3.43 GB, downloaded in about 6 minutes), 345 MB peak. The hypothesis
+that the commonest words' tables sat on `/translations` subpages the reader did not join was wrong: kaikki
+joins them; *is* simply has no table (Wiktionary keeps them on the lemma, *be*).
 
 ## ARASAAC (`lib/getarasaac.py`)
 
@@ -483,7 +504,15 @@ As built (lane C, 3 December 2026), in more detail:
   and the gloss is English). Through English only the pictograms whose ARASAAC type fits the word's
   part of speech (`_PICT_TYPES`: a noun 1, 2, 4, 6; a verb 3; an adjective 2, 4; an adverb 4–6; a grammar
   word only 5–6, AAC's own pictures of because, with, against: از قبیل "like" is no fondness); a keyword
-  with no type passes, an affix or a character gets none. This filter applies to a language with no list
+  with no type passes, except for a verb (4 December 2026, the improvements brief's 7.1: a verb's picture is
+  one ARASAAC files as a verb; the English list of 2026-12-03 has 13 keywords with no type), and an affix or
+  a character gets none. **Read by hand** for 7.1: the first 100 Hindi verbs' pictures (Hindi has no list of
+  its own, so every one comes through English), fetched from ARASAAC's static server: all 100 were typed a
+  verb already, 89 right; the 11 wrong share a picture with another sense of the English word (take:
+  eating; keep, to have: a clock, "last"; make: hands, "prepare"; beat: whisking; save, rescue: a piggy
+  bank; increase: a magnifying glass; lie, fib: lying down; try: a court; choose: turning a page; read: a
+  story told; open: cutting a ribbon). The brief's second rule, a verb only where its gloss is one word,
+  would have taken away 7 of the 11 wrong and 57 of the 89 right, so it was not built. This filter applies to a language with no list
   too: Italian (it-en, English list only) went L1 73.9 → 70.8 %, L2 58.5 → 55.1 %; of 30 words it took a
   pictogram from, about half had a wrong one (stancarsi "to tire": a tyre; traccia: to draw).
   An English word has its own list only. Up to six kept, `names` counts them all, `flags` as ARASAAC's.
@@ -511,6 +540,24 @@ As built (lane C, 3 December 2026), in more detail:
   "Vuole spegnere la televisione"), and is skipped. With table senses an English preposition the tables
   translate is kept as `grammatical` keeps senza "without", so `_GLUE` gains the gloss languages an English
   pack is glossed in (it, de, fa, ja: "into" is no word to learn as in or di).
+  **A form takes its base word's tables** (`base_entries`, 4 December 2026): where the word's own entries
+  have no table in the gloss language, the entries of the word it is a form of are read (the dictionary's
+  form rows: *is* "present singular third-person" of *be*). Of several bases, the one of the word's own part
+  of speech, then the plainest note, then the commonest headword (*them*: *they*'s "objective", not *it*'s
+  "objective plural"; *is*: *be*, not the letter *i*'s plural). A name, a letter, an abbreviation and an
+  alternative or rare spelling are no base, nor a form row that is a spelling, a clipping, slang or a
+  contraction (`_SPELLING_NOTE`): *d* is a "pronunciation-spelling" of *the* in Wiktionary, and en-fa's *d*
+  was glossed این "this" by it.
+  **And then the gloss language's own dictionary, read backwards** (`load_backward`, `backward_senses`):
+  `{English word: [(headword, pos)]}` from every line of `dict/<gloss>.db` one of whose parts *is* the
+  English word ("he"; "to do" for *do*; the part after a colon too: و "connecting two clauses: and"),
+  never a word inside a longer gloss (نر "male, he-goat" is no *he*), and a part of one letter only as it
+  is written (Persian ر is the note "D", no meaning of *d*; من "I" is *I*); only the pack's own words are kept,
+  and only entries of the English word's part of speech (or its base's) are used, commonest first by the
+  gloss language's frequency list. They stand as one sense past the entry's own lines (`BACKWARD_LINE`), and
+  the sentences choose among them as among a table's words. `has.backward` says the reading was there,
+  `has.backward_glosses` how many words it glossed. It works where the English dictionary has no table in
+  that language at all (`en_senses` = tables or the backward reading).
   Measured (3 December 2026, the shared real tree, en.db rebuilt with the tables): **en-it** (no en-de
   corpus exists yet, so en-it only) words with a gloss in Italian 0 → 398 of 482 at level 1, 836 / 1 026 at
   level 2, 1 212 / 1 489 at level 3, 12 288 in all; words with a translation L1 429 → 473, L6 323 → 1 910;
@@ -536,7 +583,8 @@ As built (lane C, 3 December 2026), in more detail:
   English pack: the table's first word in the gloss language; none, so no seed, for another gloss), a
   `form` row, and the topic `basic concepts` with source `core`; the door teaches it as the word alone
   (wordgen forms 6–8, origin `dictionary`), as any word with a gloss and no sentence. `meta.core` (JSON):
-  `{list, source, licence, levels, concepts, covered, seeded, missing: [{n, concept, status, word?, level?}]}`;
+  `{list, source, licence, levels, concepts, covered, seeded, moved, missing: [{n, concept, status, word?,
+  level?}]}` (`moved`: the words `core_moves` moved up, below);
   `has.core_seeded`. The pair's page (`wordspage.core_summary`, `pack.core` of the state) shows it under the
   pack's status as a "Basic concepts: N of 207 have a word in levels 1–2" disclosure.
   Why this list: the New General Service List (CC BY-SA 4.0, verified on newgeneralservicelist.com) is a
@@ -561,6 +609,103 @@ As built (lane C, 3 December 2026), in more detail:
 - The corpus and dictionary are opened read-only. Measured on the owner's data (3 December 2026, this
   computer): Italian–English 18 s, 250 MB peak, 29 MB pack; Japanese–English 14 s, 263 MB, 48 MB;
   Persian–English 2 s, 118 MB, 4 MB.
+
+### Which word, and what is a word (the second round, lane B, 4 December 2026)
+
+These run in `load_words`, where the words and their ranks are made, before any sentence is chosen.
+
+- **The sentences say which word a form is** (2.1, `contest`). A form with more than one possible word (its
+  own page, the words whose form rows name it, in a language written with spaces also the word the affix
+  rules reach past the whole form and the word the Persian normaliser reaches) is given the one its
+  sentences name. Up to `CONTEST_SAMPLE = 60` of its sentences are read; each candidate's meanings are the
+  gloss keys of all its entries (`meaning_keys`: a short gloss keeps its common words, a definition only its
+  rarer ones, each gloss word with its forms in the gloss language's own dictionary where that is on the
+  disk, so "be" is also "am" and essere is also sono; an English pack reads its translation tables). A
+  candidate wins when its meanings are named in at least `CONTEST_HITS = 3` sentences, more than twice as
+  often as any other reading plus two, and `CONTEST_Z = 2.5` deviations above chance. Candidates whose first
+  meanings meet (Catalan ser and ésser, "to be") are one reading, and the dictionary's order chooses between
+  them. Without a winner the dictionary's first is given up only when none of the sample names it and another
+  is named in a tenth of it, or in `CONTEST_HITS` where the dictionary's own table inflects the form from it
+  (Persian کرد, "Kurd" in none of 60, is کردن's past: a compound verb's translation seldom says "do"). From `CONTEST_FEW = 3` to `CONTEST_MIN = 10` sentences, only all of them together
+  decide. Nothing is contested for a form more than `CONTEST_MAX = 4` of the dictionary's readings share (a
+  pronoun's paradigm; headwords whose first meanings meet are one reading, and the affix rules' and the spoken
+  pass's guesses are not counted: Persian نیست, a form of هست, بودن, هستن, است and its own "annihilated", goes
+  to هست), nor among grammar's words only. Catalan soc, era, estic, vas, pot, sap, vol, tens, he go to ser, estar, anar,
+  poder, saber, voler, tenir, haver; Hindi सकता, आया, होता, कर to their verbs; Arabic أعرف, تفعل, نحب;
+  German einen, weiß; English are, longer; French est, une. Persian کنه and توی go to کردن and در (2.3,
+  through `spoken_entry`, never for a name); Arabic وقد to قد (2.4, `peel(f, beyond=True)`). The other
+  readings are kept per form (`form_alt`): where an analyzer is installed, their sentences are offered to
+  the other word too, and `refine` keeps those it lemmatises as that word's (`alt_sentences`). `has` gains
+  nothing; `_Builder.contested` and `regrouped` hold what was decided, for the evaluation.
+- **German nouns and verb forms by the capital, sentence by sentence** (2.2, `split_by_case`, for a
+  language whose `lib/languages.json` entry says `noun_capitals`). Where a form is a capitalised noun's and a
+  word written small (Macht and machen's macht, Glaube, Tat, Sucht, Jünger), each sentence goes to one of
+  them: in the middle of a sentence the capital says which; at its start the analyzer's part of speech
+  where one is installed, else the translation (which of the two words' meanings it names), else the form's
+  habit in the middle of its sentences. The corpus is not changed: as for Persian's joins, a noun's
+  sentence reads the capitalised spelling through `rejoin`, and `df` counts it apart. Each word ranks by
+  its own count; the list's line goes to whichever has more of the form's sentences, and the other ranks
+  by the corpus (below). Only a noun is split (Ihnen and Sie are pronouns), and only where the two are
+  different words. `has.split_by_case` counts the sentences given to the noun.
+- **A page that is only another word's spelling** (2.5, `spelling_pages`): an entry whose every meaning
+  says "… form of X" or "… spelling of X" stands for X (Hindi जरूरत, फोन, काफी, Italian bel), so its form,
+  sentences and rank are X's. Not a person's female form (German Gattin) and not a page whose X is no word
+  of the dictionary.
+- **Names** (3.3). `is_name`'s exemption for a capitalised headword filed as no name is for a language
+  that writes every noun with a capital (`noun_capitals`, German only); in English George and David are
+  put to the capital test and are names. A form that has a name's page as well is put to a name test even
+  there, the one a capital cannot answer: whether the translation writes it as it is in nearly all its
+  sentences (`kept_in_translation`: German Charlotte and Molly are names; Zeit, Gott, Buch are words). A
+  German word with a capitalised noun's page among its pages is exempt too (plan is "flat" and Plan "plan").
+  A word with a pronoun's page is never a name (English I, German Sie).
+- **The grammar filter by the sentences** (3.1, `grammatical`). A pronoun and a numeral stay (I, one),
+  and so does a social word (yes, no). Another word with a page as a preposition, postposition, particle or
+  contraction goes only when the meanings its sentences use are grammar's: a translation counts for the
+  dictionary line that names it, also in another form (`lines_named`: sai and posso are sapere's and
+  potere's, which know's and can's tables name), and a line of any part of speech but grammar's and a
+  conjunction's is a meaning to learn (out's only table is the interjection's, fuori). Under
+  `GRAMMAR_RANK` such a translation found only through its form needs two sentences. An English pack's
+  `table_senses` fills `line_pos` as `senses_of` does (the brief asked: it does). Still out in en-it: off
+  (its sentences say libera, dosso, scendere; its tables name spento and putrido) and times.
+- **The frequency list where the corpus agrees** (3.2, `corpus_rank`). The list's rank is believed only
+  where the corpus agrees: a word whose count is below `FREQ_TRUST = 0.05` times the median count of its
+  `FREQ_NEAR = 50` neighbours either side in the list ranks where that smoothed count (never rising again
+  down the list) falls to its own count. A social word keeps the list's rank. A word takes the list's line
+  of its own spelling only where that form is its own: once Arabic كبيرة went to كبير "big" (2.1), the
+  "great sin" left with another form no longer stood at level 1 by it; likewise the pack's `form` table
+  gives a regrouped form to its word alone. The factor was fitted on the
+  six deep pairs (de-en, fr-en, es-en, it-en, en-it, en-de): the log of the ratio over the list's first
+  3,000 words has a median of 0 and a robust deviation of 0.37–0.50; three deviations below is 0.03–0.08.
+  It moves t, s, m, don, d, l, h, haven, cheering, Ltée and ku down; gasp (0.10 of its neighbours) and groan
+  (0.08) stay where the list puts them. `has.list_ranks_not_believed` counts the words.
+- **No word of the pack** (3.4, 3.5, 3.7). In a language written with spaces, a form whose every entry is
+  an affix's, a letter's, a symbol's or another of `_NOT_WORDS` is no word and is not peeled (German de-,
+  -al, -e; Arabic ان). A form not written in the language's script (`foreign`: none of its letters for a
+  language with its own, a letter of another script for a Latin-script one) is no word either, and counts
+  as a name in a sentence: it makes none harder (the Chinese corpus's in, what, do, I, A); so does a form
+  with no letter (3.6: English 24/7 and 9/11 have pages). A word the
+  dictionary files first as an interjection (`interjection`: its first entry, as a page orders them; a
+  Chinese character whose first meaning is "Used as an interjection") is left out unless one of its
+  meanings is a social word's (`_SOCIAL`: hello, goodbye, thanks, please, sorry, excuse me, yes, no,
+  welcome, congratulations, cheers, good morning, good evening, good night, and hi, bye, thank you, ok, okay,
+  all right; a usage note's own gloss after it counts, and is the line's gloss (`_social_tail`): Persian
+  باشه "Used to indicate acceptance. OK" stays, glossed OK and not by its other page's "sparrowhawk"), read
+  against the dictionary's English meaning whatever the gloss and against the word itself in an English
+  pack: uh, hmm, oh, wow, 嗯, äh go; hola, ciao, danke, はい, hello stay. Its forms count as a name's.
+  In a language with its own script, a headword written in another script groups none of its forms (the
+  Chinese dictionary listed 苏 and 积 as forms of so and J). A word made from an affix's entry is written as
+  its word's page writes it (gate, not -gate).
+  `has.interjections_left_out`.
+- **A basic concept that sits deeper is moved to level 2** (7.2, `core_moves`). After the ranks are made,
+  each concept of the basic-concept list that levels 1–2 have no word for (read as `core_check` reads them,
+  but by each entry's first dictionary meaning, as no translation is counted yet, a verb's for a verb concept
+  and any other's for the rest: Italian nuoto "swimming" is no word for "to swim") and whose word the
+  dictionary names is in the pack at a later level: that word moves to the end of level 2, so that its
+  sentences are chosen for level 2. Level 2 keeps its size; the words it displaces open level 3, and a
+  concept's word already at level 2 is never one of them (Bauch, Berg, Brust had been pushed out). Never an
+  `another meaning`. A moved word left with fewer than three sentences gets the topic `basic concepts`, and
+  one left with none is seeded as any other. `meta.core.moved` and `has.core_moved` count them; the pair's
+  page says "N of them moved up to level 2 from deeper levels".
 
 ### Sentence lengths (lane S, 3 December 2026; the owner's proposal A4)
 
@@ -807,6 +952,32 @@ best-ranked form.
 `path_for(code, gloss)`, `about(code, gloss) -> dict`, `open(code, gloss) -> sqlite3.Connection | None`.
 `python3 lib/wordpack.py <code> <gloss>` builds one from a terminal (for developers).
 
+### A thin pair gets a missing dictionary first (4 December 2026, the improvements brief's 7.4)
+
+A thin pair (`getfreq.thin`, above) leans on the dictionary more than any other: its words are grouped,
+glossed and given examples by it. `wordspage.dict_plan(code, gloss) -> {have, examples, fetch, again, why,
+plan}` (`why`: `thin`, `not thin`, `no examples`), in `state.dict_plan` when the pair has sentences:
+
+- **A thin pair with no dictionary of its language** (`fetch`): the pack card says, before the button, that
+  the build first gets the dictionary, with its download and what it keeps (Wiktionary via kaikki.org,
+  CC BY-SA 4.0), and the button carries the size, summed with the frequency list's when both come
+  (`data-wd-build-dict`; Persian–English: "Build the practice pack · 96 MB"). `_build_work` calls
+  `wordspage.fetch_dict_for_pack` before `getfreq.fetch_for_pack`: `getdict.build` with the build's bar and
+  Stop, the dictionary read before the pack; never a failure (no network: the pack is built without it,
+  its line ends "without a dictionary" and the note says to build again once online). A computer building
+  for another device (`wordjobs.build_for_job`) gets it first too, on its own network; it says the bytes in
+  its capabilities (`packs_here`'s `dict_fetch`, 0 when nothing, None when its size is not known), and the
+  device's **Build it on another computer** sheet says, under that computer's button, that it first gets
+  the dictionary and how big it is (`data-ask-dict`), before anything is asked.
+- **A dictionary without examples** (`again`: no `example` table, a dictionary built before a0.8.0): the
+  card *Where the levels come from* says the pack has none of the dictionary's own sentences, with **Fetch
+  the dictionary again · size…** (`data-wd-dict-get`): the reading help's own sheet and door
+  (`/lookup/api/plan` kind `dict`, then `/lookup/api/getdict`; its job is followed through
+  `/lookup/api/dicts`), the old dictionary used until the new one is whole. The pack is then behind, as for
+  any dictionary fetched again.
+- **The sizes are said without a request**: `getdict.MEASURED` holds every extract's size and every built
+  dictionary's, measured on 4 December 2026 (`plan(probe=False)`), so a page drawn offline still says them.
+
 ## Translations the pack does not trust (2026-12-03)
 
 Measured on the owner's Italian-English corpus and dictionary (11 475 words with three sentences or
@@ -833,6 +1004,37 @@ particle: their translations are noise (a `but`, per `do`, に `see`). So senza 
 articles and al/alla/dei, は の を に が で, را به از با go (Italian 32 words, Japanese 88, Persian 42).
 A corpus translation that is itself a gloss-language preposition ("than" for più) is dropped where
 the dictionary names another.
+
+**For a common word the dictionary's gloss leads** (4 December 2026, the owner's decision on the improvements
+brief's 4.1: "for the commonest words the dictionary's gloss leads"). A closed-class word (`_CLOSED_POS`:
+conjunction, pronoun, determiner, numeral, particle) and every word under `GRAMMAR_RANK`
+(`GLOSS_LEAD_RANK`, `gloss_leads`): its translation is among the gloss language's commonest words (*und* is
+"and", which every English sentence holds), so the corpus cannot name it, and what the corpus did name led:
+*und* "between", و "number", یک "boy", من (Arabic) "make", English *and* in Italian `andare`.
+`lead_with_gloss` puts the gloss first: of its parts (split at commas and semicolons, three words at most),
+the one most of the word's sentences write; a part the translations do not have yet is made one (on the
+gloss's own line, so `dict_sense` ≥ 0), and the sentences that were unsorted or under a translation only
+the corpus named, and that write it, are put under it; a sentence under another of the dictionary's senses
+keeps it (من "who" is not "of" because the sentence says "of"). Then the dictionary's other senses, then
+the corpus's. **Only with a meaning the sentences carry, where they carry one** (the coordinator's
+correction of 4 December 2026, from en-fa's readings): where no sentence writes any part of the gloss, and
+two sentences or more (`GLOSS_YIELDS_MIN`) write another of the dictionary's translations (en-ja *go*: the
+gloss 鳴く, an animal's cry, in none, 行く in three) or a third of them or more (`GLOSS_YIELDS_SHARE`) one only
+the corpus names (*just*: عادل "righteous" in none of its 22 sentences, فقط in 11; *oh*: the vocative اِی in
+none, اوه in one of two), the gloss does not lead. A stray translation of the corpus's displaces nothing
+(en-de *is*: "tun" in 6 of 32, from questions with *do*, leaves werden first), nor one sentence (Hindi कर:
+"tax" in 1 of 33 leaves "hand"). And where more than half of the word's sorted sentences write a
+translation the dictionary also names, two at least and twice as many as write the gloss, that one leads
+(en-de *me*: mir in 24, the gloss ich in 8; the gloss is counted by the sentences sorted under it, not by
+every one that holds it: 13 hold an "ich", the subject's). **A gloss is found in the sentences by its
+forms** (`lead_forms`): where the gloss language is not English, the forms its own dictionary gives the
+gloss word count as that word (en-it *is*: essere is in no sentence, "è" in 22; "fare", from *fa freddo*,
+had led). The leading translation is written first, even with no kept sentence of its own, and read
+first: `wordgen._trans` reads a word's translations in the pack's row order (it read them by count). For
+such a word `first_gloss(closed=True)` also takes a line's gloss after its colon ("connecting two clauses:
+and"), where it is shorter than the explanation or a list of a word or two each (Arabic من "having
+partitive effect: of, some of, parts of, one of" is "of": the whole line was its gloss, and "some of" led); for every word a line that ends in a colon heads the lines under it and is no gloss (و's "expressing
+two elements to be taken together or in addition to each other:" was its gloss).
 
 **An expression of the dictionary owns its translation** (`_Builder.expressions`, `expr_keys`):
 where a sentence holds a headword of two to four words that the word stands in, that expression's

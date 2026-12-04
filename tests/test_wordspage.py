@@ -62,6 +62,9 @@ class Served(unittest.TestCase):
             patch.object(getarasaac, "ARASAAC_DIR", str(tmp / "arasaac")),
             # the studio's start-up is not this module's to test: its fonts and its library are not needed here
             patch.object(serve, "studio_started", lambda: None),
+            # no network: a build here fetches what it lacks first (a dictionary, a frequency list); a unit test
+            # never downloads
+            patch("urllib.request.urlopen", side_effect=OSError("no network in this test")),
         ]
         for p in cls.patches:
             p.start()
@@ -190,6 +193,9 @@ class Served(unittest.TestCase):
                                                 "levels": 2, "missing": [{"concept": "fish", "word": "pesce",
                                                                           "status": "seeded"}]}))
         self.assertEqual((cs["covered"], cs["missing"][0]["said"]), (150, "taught as a word card"))
+        # 7.2: how many words were moved up to level 2 for their concept; none said by a pack built before
+        self.assertIsNone(cs["moved"])
+        self.assertEqual(wordspage.core_summary(json.dumps({"concepts": 207, "moved": 48}))["moved"], 48)
         # C10: the translation tables, as senses (en-it) or as confirmation (it-en)
         self.assertIn("senses split by translation with Wiktionary's translation tables (812 words glossed by them)",
                       H({"senses_by": "tables+corpus", "table_glosses": 812}, "en"))
@@ -332,6 +338,9 @@ class Served(unittest.TestCase):
         c = corpus.create(corpus.path_for("ja", "en"))
         c.close()
         steps = threading.Event()
+        # the build never outlives its test: one held past the class's end finished with the patches gone and
+        # wrote its job into the checkout's config/tasks
+        self.addCleanup(steps.set)
 
         def build(code, gloss, say=print, progress=None, cancel=None):
             say("Reading the sentences")
@@ -347,7 +356,12 @@ class Served(unittest.TestCase):
             self.assertEqual(st, 200)
             # asked again while it runs: the same task
             self.assertEqual(self.post("build", code="ja")[1]["task"], r["task"])
-            st, b, _l = self.ask("GET", "/words/api/build?code=ja&gloss=en")
+            # the job starts before the builder speaks (it first looks for what it lacks): wait for its line
+            for _ in range(100):
+                st, b, _l = self.ask("GET", "/words/api/build?code=ja&gloss=en")
+                if b["build"]["line"] == "Reading the sentences" and b["build"]["total"] == 2:
+                    break
+                time.sleep(0.05)
             self.assertEqual((b["build"]["state"], b["build"]["line"], b["build"]["total"]), ("running", "Reading the sentences", 2))
             steps.set()
             for _ in range(100):
@@ -356,6 +370,7 @@ class Served(unittest.TestCase):
                     break
                 time.sleep(0.05)
             self.assertEqual((b["build"]["state"], b["pack"]["state"]), ("done", "current"))
+            # the pair is thin and has no dictionary: the build asked for it first and went on without it
             # a pair with no sentences is told to get them first
             st, r, _l = self.post("build", code="de")
             self.assertEqual(st, 409)

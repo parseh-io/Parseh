@@ -31,6 +31,11 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 //  l) THE REVIEW'S POINTS OF LANE L: the exercise's own Hint makes a right answer Hard; a word kept on the bank
 //     before it was studied can be added; "already" after a plain Add offers to bring the review forward, and does;
 //     "level 2" holds for the reviews and the counts; the full sentence stays in view above the keyboard (app, 390px)
+//  k) THE DICTIONARY (7.4 of the improvements brief), against kaikki's stand-in (a local server): an Italian dictionary
+//     without examples is fetched again from "Fetch the dictionary again · size", the job followed until the card
+//     changes and the pack is behind; a thin pair's "Build the practice pack · size" gets Catalan's dictionary first;
+//     Turkish's request is never answered, and that pack is built without it and says why; "Build it on another
+//     computer" says that the computer gets the dictionary first, and its size
 //  i) NOTHING WENT WRONG: no page error, no traceback, the checkout's config/ as it was
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
@@ -827,8 +832,92 @@ console.log('j) a fetched pack behind, the sheet\'s size and room, a corpus fetc
   await page.locator('[data-core] summary').click();
   const coreText = await page.locator('[data-core]').textContent();
   assert(core && core.concepts === 207 && new RegExp('Basic concepts: ' + core.covered + ' of 207 have a word in levels 1').test(coreText) &&
-         await page.locator('[data-core] li').count() === core.missing.length && /Swadesh/.test(coreText),
+         await page.locator('[data-core] li').count() === core.missing.length && /Swadesh/.test(coreText) &&
+         core.moved === 40 && coreText.includes('; 40 of them moved up to level 2'),
          'the pair\'s page says which basic concepts levels 1-2 have no word for: ' + coreText.slice(0, 160));
+  await page.close();
+}
+
+/* ====== k) the dictionary ====== */
+console.log('k) the dictionary: fetched again, fetched first, refused, asked of another computer');
+const dictHas = async (code) => JSON.parse((await run(PY, ['-c', `import sqlite3,os,json;p=os.path.join(${JSON.stringify(TMP)},"dict","${code}.db")
+if not os.path.isfile(p): print("null")
+else:
+  c=sqlite3.connect(p);t={r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+  print(json.dumps({"examples": c.execute("SELECT COUNT(*) FROM example").fetchone()[0] if "example" in t else None,
+                    "built": (c.execute("SELECT value FROM meta WHERE key='built'").fetchone() or [""])[0]}))`])).out);
+{
+  // FETCH THE DICTIONARY AGAIN: the card says why and the size; the sheet says it again with the room; the job is followed
+  const page = await open(desk, '/words/it-en/', 'it dictionary again');
+  eq(await dictHas('it'), {examples: null, built: '2026-11-20'}, 'the Italian dictionary here has no examples (made before a0.8.0)');
+  const get = page.locator('[data-wd-dict-get]');
+  await get.waitFor();
+  const label = await get.textContent();
+  assert(/^Fetch the dictionary again · \d[\d.]* (MB|GB)…$/.test(label), 'the card offers it with its size first: ' + label);
+  assert(/fetched before Parseh kept Wiktionary’s examples/.test(await page.locator('[data-wd-dict]').textContent()), 'and says why');
+  await get.click();
+  await page.waitForSelector('.wd-sheet [data-dl]');
+  assert(label.includes(await page.locator('.wd-sheet [data-dl]').textContent()), 'the sheet says the same size before anything is fetched');
+  assert(/This computer has .* free\./.test(await page.locator('.wd-sheet [data-room]').textContent()), 'and the room left');
+  await shot(page, 'k1-dict-again-sheet');
+  await page.locator('.wd-sheet [data-wd-dict-go]').click();
+  await until(() => page.locator('[data-wd-dict-line]').textContent().then(t => t.trim().length > 0).catch(() => false), 8000,
+              'the job\'s line');
+  assert(true, 'pressed: the job\'s line is drawn while it runs: ' + await page.locator('[data-wd-dict-line]').textContent().catch(() => ''));
+  await page.waitForSelector('[data-wd-dict-get]', {state: 'detached', timeout: 30000});
+  const after = await dictHas('it');
+  assert(after && after.examples === 1, 'the job ran: the dictionary here now keeps its example (' + JSON.stringify(after) + ')');
+  await page.waitForSelector('[data-pack-state="behind"]', {timeout: 10000});
+  assert(/dictionary was fetched again/.test(await page.locator('[data-status]').textContent()),
+         'the card changed by itself: no offer, and the pack is behind the new dictionary');
+  await page.close();
+}
+{
+  // A THIN PAIR GETS ITS DICTIONARY FIRST: said, with the size on the button, before it is pressed
+  const page = await open(desk, '/words/ca-en/', 'ca thin build');
+  await page.waitForSelector('[data-wd-build-dict]');
+  assert(/no dictionary for Catalan .* so the build first gets the dictionary \(about \d+ MB to download/.test(
+    await page.locator('[data-wd-build-dict]').textContent()), 'Catalan: the card says the build gets the dictionary first, and its size');
+  const bl = await page.locator('[data-wd-build]').textContent();
+  assert(/^Build the practice pack · \d+ MB$/.test(bl), 'the button carries the size: ' + bl);
+  eq(await dictHas('ca'), null, 'no Catalan dictionary before');
+  await shot(page, 'k2-thin-build');
+  await page.locator('[data-wd-build]').click();
+  await until(() => page.locator('[data-wd-build-line] span').textContent().then(t => /Getting the dictionary for Catalan/.test(t)).catch(() => false),
+              10000, 'the dictionary\'s line');
+  assert(true, 'pressed: the build\'s line says it is getting the dictionary first');
+  await page.waitForSelector('[data-levels] li', {timeout: 30000});
+  const ca = await dictHas('ca');
+  assert(ca && ca.examples === 1, 'the dictionary came from the stand-in before the pack: ' + JSON.stringify(ca));
+  assert(/The dictionary for Catalan came with it/.test(await page.locator('[data-wd-build-note]').textContent()),
+         'and the page says it came with the pack');
+  eq(await page.locator('[data-wd-build-dict]').count(), 0, 'nothing more to get: the offer is gone');
+  await page.close();
+}
+{
+  // NO NETWORK: kaikki's stand-in never answers Turkish's request; the pack is built without it and says why
+  const page = await open(desk, '/words/tr-en/', 'tr no network');
+  await page.waitForSelector('[data-wd-build-dict]');
+  await page.locator('[data-wd-build]').click();
+  await page.waitForSelector('[data-levels] li', {timeout: 60000});
+  const note = await page.locator('[data-wd-build-note]').textContent();
+  assert(/It has no dictionary: the dictionary could not be fetched \(no network answered\)\. Build it again once online/.test(note),
+         'Turkish without a network: the pack is built, and the page says why it has no dictionary: ' + note);
+  eq(await dictHas('tr'), null, 'and nothing half-made is left as a dictionary');
+  assert(await page.locator('[data-wd-build-dict]').count() === 1, 'the offer stays for the next build');
+  await shot(page, 'k3-no-network');
+  await page.close();
+}
+{
+  // BUILT ON ANOTHER COMPUTER: that computer gets the dictionary first, and the sheet says so with its size
+  const page = await open(desk, '/words/hi-en/', 'hi ask');
+  await page.locator('[data-wd-ask]').click();
+  await page.waitForSelector('.wd-sheet [data-ask-to]');
+  const said = await page.locator('.wd-sheet [data-ask-dict]').textContent();
+  assert(/^the office first gets the dictionary of Hindi \(\d+ MB, downloaded there/.test(said),
+         'Build it on another computer: the office gets the dictionary first, its size said before anything is asked: ' + said);
+  await shot(page, 'k4-ask-dict');
+  await page.locator('.wd-sheet .wd-x').click();
   await page.close();
 }
 await desk.close();

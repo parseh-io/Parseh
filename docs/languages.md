@@ -1331,8 +1331,10 @@ per language outside the registry is now a field of the row: `analysis`
 MORPHOLOGY and SYNTAX are built from it), `examples` (what the lookup page
 shows for a dictionary, a corpus and a model, and `macros`, what each gloss
 button writes), `compounds` (`"parts"` where a compound is glossed as a
-whole with its parts, else a light verb), `like` (the related language it
-was started from). The pages learn a language's name from `/lib/langs.css`
+whole with its parts, else a light verb), `noun_capitals` (true where every
+noun is written with a capital, German's: the Words door's pack then takes no
+such word for a name, and tells Macht from macht sentence by sentence), `like`
+(the related language it was started from). The pages learn a language's name from `/lib/langs.css`
 (`--tl-name`, beside `--tl-dir`). Two tables of the browser stay, FROZEN at
 the eleven of a0.6.0 because readers built before the record carried the
 same facts still ask them: the level names of lib/gear-reader.js and the
@@ -1341,7 +1343,7 @@ never had such a reader, and needs no edit there. The tests count from the
 registry (`_shipped`), never a number.
 
 **`--like CODE`** starts a language from a related one: its verb entry's
-shape, its `compounds`, a copy of its chunking rules to review, and `like`
+shape, its `compounds` and `noun_capitals`, a copy of its chunking rules to review, and `like`
 in the row. **`--features`** (lib/langfeatures.py) says, per language and
 feature by feature, what it has, what it is without the rest and what adds
 it -- the same list **Settings → Languages** shows (lib/languagespage.py),

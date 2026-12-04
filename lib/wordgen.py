@@ -252,8 +252,11 @@ def _word(pack, key):
 
 
 def _trans(pack, key):
+    # IN THE ORDER THE PACK WROTE THEM, its main translation first: the builder orders a word's
+    # translations by its wider sample and puts a common word's dictionary gloss first (wordpack
+    # lead_with_gloss: und is "and" though fewer kept sentences say "and" than "between")
     return [dict(zip(("trans", "shown", "n", "dict_sense", "split"), r)) for r in pack.execute(
-        "SELECT trans, shown, n, dict_sense, split FROM trans WHERE key = ? ORDER BY n DESC, trans",
+        "SELECT trans, shown, n, dict_sense, split FROM trans WHERE key = ? ORDER BY rowid",
         (key,))]
 
 
