@@ -216,3 +216,26 @@ class Persian(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class UnspacedCutOnce(unittest.TestCase):
+    """An unspaced translation is cut once: a pack reads the same Japanese translations many times,
+    and en-ja spent 1,012 of its 1,065 s cutting them again."""
+
+    def test_the_same_translation_is_cut_once(self):
+        from unittest import mock
+        import corpus
+        gx = ws.GlossIndex("ja")
+        calls = []
+
+        def cut(code, text):
+            calls.append(text)
+            return ["私", "は", "猫"]
+        with mock.patch.object(corpus, "words_of", cut):
+            a = gx.tokens("私は猫")
+            b = gx.tokens("私は猫")
+            a.append(("x", "x"))                 # a caller's list is its own
+            c = gx.tokens("私は猫")
+        self.assertEqual(calls, ["私は猫"])
+        self.assertEqual(b, c)
+        self.assertEqual([k for _s, k in c], [k for _s, k in b])

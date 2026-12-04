@@ -63,6 +63,7 @@ MAX_TRANSLATIONS = 6
 # name no sense.
 FUNCTION_WORDS = 60
 STOP_MIN_CORPUS = 2000
+TOKEN_MEMO = 400000         # unspaced translations kept cut (tokens): 280,000 in en-ja
 
 # THE ENGLISH FORMS lib/getsyn.py's stem leaves apart and a translation must
 # not be split on: `essere` is `is` in one sentence and `was` in the next,
@@ -226,8 +227,22 @@ class GlossIndex:
         if self.G.spaced:
             raw = text.split()
         else:
+            # AN UNSPACED TRANSLATION IS CUT ONCE.  The cut asks the dictionary about every piece of the
+            # sentence, and a pack reads the same translations many times (the gloss pass, each word's
+            # candidates and sample, the aligner): en-ja spent 1,012 of its 1,065 s here
+            memo = self.__dict__.setdefault("_cut", {})
+            got = memo.get(text)
+            if got is not None:
+                return list(got)
             import corpus                                     # noqa: E402
             raw = corpus.words_of(self.G.code, text)
+            out = self._tokens_of(raw)
+            if len(memo) < TOKEN_MEMO:
+                memo[text] = tuple(out)
+            return out
+        return self._tokens_of(raw)
+
+    def _tokens_of(self, raw):
         out = []
         lk = self._lk
         for r in raw:
