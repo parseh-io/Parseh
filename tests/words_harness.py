@@ -165,7 +165,8 @@ def serve_it(tmp, port):
         # unit tests' business): what the pair's page shows of it
         c.execute("INSERT OR REPLACE INTO meta VALUES ('core', ?)", (json.dumps({
             "list": "the Swadesh list (207 basic concepts)", "source": "Wiktionary, Appendix:English Swadesh list",
-            "licence": "CC BY-SA 4.0", "levels": 2, "concepts": 207, "covered": 151, "seeded": 1, "missing": [
+            "licence": "CC BY-SA 4.0", "levels": 2, "concepts": 207, "covered": 151, "seeded": 1, "moved": 40,
+            "missing": [
                 {"n": 86, "concept": "guts", "status": "seeded", "word": "interiora"},
                 {"n": 56, "concept": "leaf", "status": "deeper", "word": "foglia", "level": 3}]}),))
         c.commit()

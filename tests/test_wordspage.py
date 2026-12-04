@@ -190,6 +190,9 @@ class Served(unittest.TestCase):
                                                 "levels": 2, "missing": [{"concept": "fish", "word": "pesce",
                                                                           "status": "seeded"}]}))
         self.assertEqual((cs["covered"], cs["missing"][0]["said"]), (150, "taught as a word card"))
+        # 7.2: how many words were moved up to level 2 for their concept; none said by a pack built before
+        self.assertIsNone(cs["moved"])
+        self.assertEqual(wordspage.core_summary(json.dumps({"concepts": 207, "moved": 48}))["moved"], 48)
         # C10: the translation tables, as senses (en-it) or as confirmation (it-en)
         self.assertIn("senses split by translation with Wiktionary's translation tables (812 words glossed by them)",
                       H({"senses_by": "tables+corpus", "table_glosses": 812}, "en"))

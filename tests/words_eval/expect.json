@@ -25,7 +25,7 @@
   {"item": "2.1", "pair": "ar-en", "kind": "not_key", "form": "أمرك", "word": "أمرك"},
   {"item": "2.1", "pair": "ar-en", "kind": "not_key", "form": "علي", "word": "علي"},
   {"item": "2.1", "pair": "de-en", "kind": "key", "form": "einen", "word": "ein"},
-  {"item": "2.1", "pair": "de-en", "kind": "key", "form": "weiß", "word": "wissen"},
+  {"item": "2.1", "pair": "de-en", "kind": "key", "form": "weiss", "word": "wissen"},
   {"item": "2.1", "pair": "en-it", "kind": "key", "form": "are", "word": "be"},
   {"item": "2.1", "pair": "en-it", "kind": "key", "form": "longer", "word": "long"},
 
