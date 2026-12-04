@@ -473,7 +473,9 @@ These run in `load_words`, where the words and their ranks are made, before any 
   that writes every noun with a capital (`noun_capitals`, German only); in English George and David are
   put to the capital test and are names. A form that has a name's page as well is put to a name test even
   there, the one a capital cannot answer: whether the translation writes it as it is in nearly all its
-  sentences (`kept_in_translation`: German Charlotte and Molly are names; Zeit, Gott, Buch are words).
+  sentences (`kept_in_translation`: German Charlotte and Molly are names; Zeit, Gott, Buch are words). A
+  German word with a capitalised noun's page among its pages is exempt too (plan is "flat" and Plan "plan").
+  A word with a pronoun's page is never a name (English I, German Sie).
 - **The grammar filter by the sentences** (3.1, `grammatical`). A pronoun and a numeral stay (I, one),
   and so does a social word (yes, no). Another word with a page as a preposition, postposition, particle or
   contraction goes only when the meanings its sentences use are grammar's: a translation counts for the
@@ -486,7 +488,10 @@ These run in `load_words`, where the words and their ranks are made, before any 
 - **The frequency list where the corpus agrees** (3.2, `corpus_rank`). The list's rank is believed only
   where the corpus agrees: a word whose count is below `FREQ_TRUST = 0.05` times the median count of its
   `FREQ_NEAR = 50` neighbours either side in the list ranks where that smoothed count (never rising again
-  down the list) falls to its own count. A social word keeps the list's rank. The factor was fitted on the
+  down the list) falls to its own count. A social word keeps the list's rank. A word takes the list's line
+  of its own spelling only where that form is its own: once Arabic كبيرة went to كبير "big" (2.1), the
+  "great sin" left with another form no longer stood at level 1 by it; likewise the pack's `form` table
+  gives a regrouped form to its word alone. The factor was fitted on the
   six deep pairs (de-en, fr-en, es-en, it-en, en-it, en-de): the log of the ratio over the list's first
   3,000 words has a median of 0 and a robust deviation of 0.37–0.50; three deviations below is 0.03–0.08.
   It moves t, s, m, don, d, l, h, haven, cheering, Ltée and ku down; gasp (0.10 of its neighbours) and groan
@@ -502,12 +507,16 @@ These run in `load_words`, where the words and their ranks are made, before any 
   welcome, congratulations, cheers, good morning, good evening, good night, and hi, bye, thank you), read
   against the dictionary's English meaning whatever the gloss and against the word itself in an English
   pack: uh, hmm, oh, wow, 嗯, äh go; hola, ciao, danke, はい, hello stay. Its forms count as a name's.
+  In a language with its own script, a headword written in another script groups none of its forms (the
+  Chinese dictionary listed 苏 and 积 as forms of so and J). A word made from an affix's entry is written as
+  its word's page writes it (gate, not -gate).
   `has.interjections_left_out`.
 - **A basic concept that sits deeper is moved to level 2** (7.2, `core_moves`). After the ranks are made,
   each concept of the basic-concept list that levels 1–2 have no word for (read as `core_check` reads them,
   but by each word's first dictionary meaning, as no translation is counted yet) and whose word the
   dictionary names is in the pack at a later level: that word moves to the end of level 2, so that its
-  sentences are chosen for level 2. Level 2 keeps its size; the words it displaces open level 3. Never an
+  sentences are chosen for level 2. Level 2 keeps its size; the words it displaces open level 3, and a
+  concept's word already at level 2 is never one of them (Bauch, Berg, Brust had been pushed out). Never an
   `another meaning`. A moved word left with fewer than three sentences gets the topic `basic concepts`, and
   one left with none is seeded as any other. `meta.core.moved` and `has.core_moved` count them; the pair's
   page says "N of them moved up to level 2 from deeper levels".

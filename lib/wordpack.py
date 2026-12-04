@@ -2912,7 +2912,10 @@ class _Builder:
         ents = getattr(self, "entries", None) or {}
         if any(ents[e][1] == "pron" for e in w.entries if e in ents):
             return False                 # English I, written with a capital everywhere, is a pronoun
-        if self.L.noun_capitals and w.head[:1] != w.head[:1].lower() and (w.pos or "") not in ("", "name"):
+        capital_noun = (w.head[:1] != w.head[:1].lower() and (w.pos or "") not in ("", "name")) or any(
+            ents[e][1] == "noun" and ents[e][0][:1] != ents[e][0][:1].lower() for e in w.entries if e in ents)
+        if self.L.noun_capitals and capital_noun:
+            # (a noun among its pages is enough: German plan is the adjective "flat" and Plan "plan", one word)
             # THE DICTIONARY WRITES IT WITH A CAPITAL AND IT IS NO NAME, in a language that writes every noun
             # so (lib/languages.json noun_capitals): German's Frau, Kind, Haus are written so mid-sentence,
             # and the test below left the German pack without them.  Only there (English George, David and

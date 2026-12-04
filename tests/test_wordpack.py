@@ -1880,6 +1880,17 @@ class WhichWord(Tree):
         keys = {k for (k,) in c.execute("SELECT key FROM word")}
         self.assertNotIn("george", keys)
 
+    def test_a_german_word_with_a_noun_page_among_others_is_no_name(self):
+        # plan is the adjective "flat" and Plan "plan": one word, written with its capital mid-sentence
+        rows = [("Wir haben einen Plan für morgen.", "We have a plan for tomorrow."),
+                ("Der Plan ist sehr einfach.", "The plan is very simple."),
+                ("Er hat keinen guten Plan.", "He has no good plan."),
+                ("Ich mag deinen Plan nicht.", "I don't like your plan.")]
+        self.corpus("de", "en", rows)
+        self.dictionary("de", [(1, "plan", "adj", "flat, level", []), (2, "Plan", "noun", "plan, scheme", ["Pläne"])])
+        c = self.build("de", "en")
+        self.assertIn("plan", {k for (k,) in c.execute("SELECT key FROM word")})
+
     def test_a_german_noun_with_a_name_page_that_its_translation_keeps_is_a_name(self):
         # Charlotte is a dessert's page and a name's: the translation writes Charlotte as it is, so a name;
         # Zeit has a name's page (the newspaper) and is "time" in the translation, so a word
