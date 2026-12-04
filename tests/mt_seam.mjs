@@ -284,6 +284,7 @@ await start({PARSEH_TRANSLATORS: FAKE}, `${TMP}/mt-a`);
      ['fixedline', NAME, 'server', NAME], 'the computer: Italian into English is the made-up translator\'s, run on the server');
   eq((await (await fetch(B + '/mt/api/which?from=fa&to=en')).json()).translator, null, 'and nothing else is installed');
   eq((await (await fetch(B + '/mt/api/which?from=fa&to=it')).json()).translator, null, 'a direction nobody has: nothing');
+  eq((await (await fetch(B + '/mt/api/which?from=it&to=it')).json()).translator, null, 'a language into itself: nothing, and the registry says so');
   const t = await fetch(B + '/mt/api/translate', {method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({provider: 'fixedline', from: 'it', to: 'en', texts: ['Il cane dorme.', 'Ciao.']})});
   eq((await t.json()).texts, [LINE, LINE], 'the server translates with it, line by line');
