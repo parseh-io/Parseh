@@ -99,8 +99,14 @@ Built only when the direct pairs are fewer than `PIVOT_BELOW`, through at most t
 source sentences with no direct translation in the gloss language. `plan()` says the extra size.
 
 As built: the direct pairs are counted on the links export (before sentences are read); the two middles
-are the two whose links export from the language is biggest (a HEAD each), and a middle under
-`PIVOT_MIN_BYTES` (4 KB, about 600 links) is not fetched — so a dialect of Arabic is never pivoted. One
+are the two that link most (two HEADs each), a middle counting as much as its thinner leg: the language's
+links to it and its links to the gloss language. So a pair and its reverse take the same middles: English
+in Persian went through Russian and Italian (English links millions of sentences to each; 364 pivoted
+pairs) until 4 December 2026, and goes through German and French as Persian in English does (7,075). A
+middle under `PIVOT_MIN_BYTES` (4 KB, about 600 links) is not fetched — so a dialect of Arabic is never
+pivoted, and neither is Hindi: its largest middle, Japanese, is 1,753 bytes (284 links, 202 of them Hindi
+sentences with no direct English one), the other six 279–835 bytes; the seven together link 294 Hindi
+sentences that English does not (counted 4 December 2026). Not a fault: there is almost nothing to pivot. One
 pivot row per (src, dst) text, naming the first route; `df` counts direct pairs only. `meta` gains
 `pivots` (rows) and `via` (the middles used, comma-separated). `corpus.has_pivots(code, gloss)` says
 whether the table exists.
@@ -298,7 +304,10 @@ As built (lane C, 3 December 2026), in more detail:
   commoner band when `HELP_WORDS` (1) words or fewer are harder than it, scored (the mean log rank of its
   other words, a middling length preferred (`mid`), shorter than `min` penalised, `RAREST_FIRST = 2.0`
   added for a word that is not the sentence's single rarest, `HELP_COST = 6.0` for each harder word) into
-  a bounded pool per word (`POOL = 32`). `words` is
+  a bounded pool per word (`POOL = 32`). The pool holds each sentence of the language learned once: the
+  corpus has one row per translation, and the first row of a sentence stands for it (`push`, by `dup`, the
+  set of its words). A sentence with a second harder word (`HELP_FALLBACK = 2`) goes into the pool too,
+  `HELP_FALLBACK_COST = 100` worse, so after every sentence with one. `words` is
   the count of the sentence's distinct words, as `tok` holds them.
 - **Sources 2 and 3** (Wiktionary examples, the learner's chunks) are scarce, so their band is a score
   penalty, not a filter. A chunk is a `\ch…` of a book or a chunk of a video with a meaning (`en`), on
@@ -306,8 +315,13 @@ As built (lane C, 3 December 2026), in more detail:
   sentence and starts one (the first of its subparagraph or segment, or after a chunk that ended one)
   and has 4 words or more. Its `ref` is `chunk:<book slug | video id>:<n | segment.chunk>`; its origin
   `{"source": "chunk", "kind": "book"|"video", "book": title, "slug", "place"}`. Source 4 (pivots) is read
-  only for a word with no candidate from 1–3, keeps the band rule, `whole = 0`, two routes or more
-  preferred.
+  for a word that sources 1–3 leave short of three (`short_of_three`: what `choose` would keep of them),
+  keeps the band rule with the one harder word a direct pair may hold (glossed and scored as a direct
+  pair's), `whole = 0`, two routes or more preferred.
+- **What `choose` takes, in order**: the direct pairs, examples and chunks of 6–15 words, then their 4–5
+  word ones while the word has fewer than three; then the pivoted pairs the same way; last, a direct pair
+  with a second harder word, while the word still has fewer than three. A sentence whose harder word's
+  meaning is still a guess does not count towards the three (`sure`).
 - **Multi-word headwords** (spaced languages): the headword and up to three multi-word forms of its
   entries, each looked for contiguous (folded) in at most `MULTI_SAMPLE` sentences of its rarest word,
   `MULTI_BUDGET` sentences for all, commonest first; their count is extrapolated from the sample.
@@ -553,7 +567,8 @@ sentence that will have no meaning to show takes no word's place; the final mean
 (`help_glosses`: the harder word's own gloss or translation, the early gloss failing those), and a sentence whose
 harder word still has none is dropped then (`has.help_dropped`, 0 on every pair measured). The scarce sources
 (Wiktionary examples, chunks), which a harder word never kept out, get the same `help` where they hold one such
-word, as an offer only. A pivot keeps its band rule. `has.helped` counts the sentences with help.
+word, as an offer only. A pivot keeps its band rule with the same one harder word (since 4 December 2026).
+`has.helped` counts the sentences with help.
 
 Measured (3 December 2026, the shared real tree; fa-en is the copy without pivots; levels 4–6 of fa-en empty,
 levels of it/ja/tr with every word usable left out; "lost" = short of three, in three or more corpus sentences;
@@ -591,6 +606,48 @@ near-duplicates, the per-sense cap, the place or a harder word with no meaning.
 
 Also fixed in `locate` (the place): a mark that folds away after a word (Persian's tanvin, کاملاً folded is
 کاملا) was read as a letter of a longer word, so کاملا, معمولا, واقعا lost every sentence.
+
+### Sentences the data had and the pack lost (lane A, 4 December 2026; brief workstream 1)
+
+- **One sentence, once in the pool.** The corpus holds one row per translation, and one sentence may have
+  eight (Italian's tu, Lei, voi, masculine, feminine): "Have you ever climbed Mt. Fuji?" is six rows. All of
+  them have the same words and so the same score, and they filled a word's pool of 32; `choose` then kept one
+  of them. English in Italian: *ever* had 3,960 sentences in the corpus and 2 in the pack, *worried* 1, *proud*
+  2; English in German *another* 2. Now `push` turns away a sentence already in the pool (by `dup`, counted
+  as "same sentence again"): *ever* 5, *worried* 10, *proud* 10, *another* 13. The copies had also made
+  translations of their own: six rows of one sentence named a "translation" that only that sentence held
+  (*and* was `andare` from ten copies of one sentence, *isn't it* `pistola`, *on the* `accendere`); 39 such
+  words of en-it's levels 1–2 have no translation now, which is right. English in Italian levels 1–2, the
+  words lost though the corpus has their sentences: 38 before (*ever*, *worried*, *proud* and *prepared* among
+  them, their sentences "out of the pool" 2,011, 1,256, 1,703 and 439 times), 35 after, all of them names,
+  interjections, pieces of the frequency list or subtitle captions (*t, d, l, uh, haven, gotta, Dr, em, hmm,
+  daddy, Charlie, gasp, groan*), each in 3 to 44 sentences of the corpus, turned away by length, band and
+  near-duplicates: workstream 3's words, not this rule's.
+- **Pivoted pairs for every word short of three**, after the direct pairs, examples and chunks, with the
+  one harder word a direct pair may hold (scan and `pivoted` above). Persian in English levels 1–3 went from
+  1,451 usable words to 2,034, Catalan 801 to 1,242, Arabic 2,453 to 2,542 (with 1.2 to 1.4 together).
+- **A pair and its reverse take the same middles** (the corpus, above): English in Persian 470 → 730 usable
+  words at level 2.
+- **A second harder word, as a fallback** (the owner's decision): `HELP_FALLBACK = 2`, for a word every other
+  sentence leaves short of three, at every level, both words glossed on a tap, taken after every other
+  sentence. Both settings measured on the fifteen pairs (levels 1–3 usable words, off → on; the mean number
+  of harder words in a level-1 sentence, off → on): fr-en +10 (0.041 → 0.041), de-en +11 (0.029 → 0.029),
+  es-en +14 (0.051), ca-en +43 (0.417 → 0.450), tr-en +7 (0.049), ar-en +64 (0.336 → 0.343), hi-en +28
+  (0.319 → 0.334), zh-en +115 (0.343 → 0.350), it-en +9 (0.028), ja-en 0 (0.041), fa-en +69 (0.483 → 0.507),
+  en-it +16 (0.038 → 0.040), en-de +13 (0.030 → 0.031), en-ja +16 (0.060 → 0.063), en-fa +41 (0.506 →
+  0.526). Level-1 sentences with two harder words: 0 to 44 a pair.
+- **A harder word with no meaning** (`has.help_dropped`, sentences taken out at the end) is not answered
+  here: it is the English packs' missing meanings (brief 4.2) and the forms without their word (2.1). It
+  rose with the sentences these changes add: en-it 1,842 → 2,115, en-de 3,221 → 3,674, en-ja 3,164 →
+  3,567, en-fa 786 → 1,555; 0 on every other pair. A guessed meaning never counts towards a word's three
+  (`sure`), so these cost sentences, not usable words.
+- **English in Japanese's memory** (brief 7.3). A Japanese translation is cut into words once per build and
+  kept (`wordsense.TOKEN_MEMO`, 400,000; en-ja keeps 280,705). Kept as a tuple of (surface, key) pairs each
+  cost about 2 KB; it is now one string, split again on a hit. Measured on en-ja (the same tree, other builds
+  running beside it): tuples 229 s and 1,297 MB at the peak; one string 236 s and 1,084 MB; tuples bounded to
+  100,000 649 s and 1,147 MB; no memo at all 1,084 s and 1,027 MB. Bounding the count costs far more than a
+  fifth more time and still does not bring the build under 1 GB: what is left is the word list (about 400 MB
+  after `load_words`) and the alignment's tables (about 280 MB kept, 200 MB more while it trains).
 
 ### Where the levels come from (lane I, 3 December 2026)
 

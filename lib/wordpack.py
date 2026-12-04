@@ -74,6 +74,14 @@ LENGTH_FLOOR = 3
 # band rule was what left its commonest words short.
 HELP_WORDS = 1
 HELP_COST = 6.0
+# A SECOND HARDER WORD ONLY AS A FALLBACK (the owner, 2026-12-04, brief 1.4): a direct pair with up to
+# HELP_FALLBACK harder words, each glossed on a tap, serves a word that every other sentence leaves short
+# of three, at any level.  HELP_FALLBACK_COST puts such a sentence after every sentence with one (a score is
+# about 2 to 21 with one harder word), in the pool and in `choose`, which takes it only while the word has
+# fewer than three.  HELP_FALLBACK = HELP_WORDS turns it off.  The band rule was the first cause of a
+# short word in 8 of the first evaluation's 14 pairs
+HELP_FALLBACK = 2
+HELP_FALLBACK_COST = 100.0
 # TWO SENTENCES ARE NEAR-DUPLICATES when this share of their words is the same (shared words over all
 # their words): "Il nostro piano è semplice" and "Il nostro piano è molto semplice" teach the same
 # thing twice.  The same set of words alone missed every pair that differs by one word (a0.8.0 review)
@@ -364,7 +372,7 @@ def about(code, gloss):
 class _Word:
     """One word while the pack is being built."""
     __slots__ = ("key", "head", "pos", "entries", "count", "rank", "level", "multi",
-                 "forms", "pool", "freq")
+                 "forms", "pool", "in_pool", "freq")
 
     def __init__(self, key, head):
         self.key, self.head = key, head
@@ -375,6 +383,7 @@ class _Word:
         self.multi = 0
         self.forms = set()
         self.pool = []
+        self.in_pool = set()        # the `dup` of each sentence in the pool (push)
         self.freq = None
 
 
@@ -1739,10 +1748,25 @@ class _Builder:
         return s
 
     def push(self, w, item):
+        """Weigh a candidate (-score, pid, first, n, dup, form, hard) for the word's pool of POOL.
+        ONE ITEM PER SENTENCE OF THE LANGUAGE LEARNED: the corpus holds one row per translation, and
+        one sentence may have eight (Italian's tu, Lei, voi, masculine, feminine: "Have you ever
+        climbed Mt. Fuji?" is six rows), each with the same words and so the same score.  They
+        filled the pool, and `choose` then kept one of them (en-it: *ever* 3,960 sentences in the
+        corpus, 2 in the pack).  The first row stands for its sentence (one translation is what an
+        exercise shows); the key is its `dup`, the set of its words, which `choose` never keeps twice."""
+        dup = item[4]
+        if dup in w.in_pool:
+            self.lost(w.key, "same sentence again")
+            return
         if len(w.pool) < POOL:
             heapq.heappush(w.pool, item)
+            w.in_pool.add(dup)
         else:
-            heapq.heappushpop(w.pool, item)
+            out = heapq.heappushpop(w.pool, item)
+            if out is not item:
+                w.in_pool.discard(out[4])
+                w.in_pool.add(dup)
             if self.why is not None:
                 self.lost(w.key, "out of the pool")
 
@@ -1772,13 +1796,14 @@ class _Builder:
                 return
             dup = hash(frozenset(bag))
             # THE SENTENCE'S OWN BAND, and the bands below it while no more than HELP_WORDS of its
-            # words are harder than the band, each one a word of the pack (a form the dictionary
-            # does not know has no meaning to show): those harder words are tapped for their
-            # meaning on the study page, and the sentence is scored below the band's own
+            # words are harder than the band (HELP_FALLBACK as a fallback, scored after), each one a
+            # word of the pack (a form the dictionary does not know has no meaning to show): those
+            # harder words are tapped for their meaning on the study page, and the sentence is scored
+            # below the band's own
             hard = ()
             why, reached, offered = "band", set(), set()
             for band in sorted(set(lv), reverse=True):
-                if band <= 0 or len(hard) > HELP_WORDS:
+                if band <= 0 or len(hard) > HELP_FALLBACK:
                     break
                 if any(fkey.get(f) is None for f in hard):
                     why = "harder word unknown"
@@ -1796,7 +1821,7 @@ class _Builder:
                 # commonest words of every band almost nothing, since a common word is seldom the
                 # rarest of a sentence (measured, docs/words.md)
                 rarest = max(frank.get(x, 1 << 20) for x in bag if x not in hard)
-                cost = HELP_COST * len(hard)
+                cost = HELP_COST * len(hard) + (HELP_FALLBACK_COST if len(hard) > HELP_WORDS else 0.0)
                 for k, f in mine.items():
                     others = [frank.get(x, 1 << 20) for x in bag if fkey.get(x) != k]
                     s = self.score(others, n) + cost + (0.0 if frank.get(f) == rarest else RAREST_FIRST)
@@ -2661,7 +2686,20 @@ class _Builder:
                         "ref": ref, "origin": dict(origin)})
         return out
 
+    def short_of_three(self, cands, w):
+        """Whether `choose` would keep fewer than three sure sentences of these (a dry run: nothing
+        counted for a measurement, and a sentence's `trans` is not needed below the cap of five)."""
+        why, self.why = self.why, None
+        try:
+            kept = self.choose([dict(c, trans=c.get("trans", "")) for c in self.helpable(cands)
+                                if not self.fallback(c)], w, 3)
+            return sum(1 for k in kept if self.sure(k)) < 3
+        finally:
+            self.why = why
+
     def pivoted(self, w):
+        """The word's pivoted pairs (source 4): in its own band, or with the one harder word a direct
+        pair may hold (HELP_WORDS), glossed on a tap and scored after, as a direct pair's is."""
         if not self.pivots:
             return []
         forms = sorted(w.forms)
@@ -2676,13 +2714,15 @@ class _Builder:
             if not (self.lens["short"] <= len(ws) <= self.lens["max"]):
                 continue
             hit = [f for f in ws if f in w.forms]
+            if not hit:
+                continue
             lv, ranks, _keys = self.level_of_words(ws, w)
-            if not hit or lv != w.level:
-                if hit:
-                    self.lost(w.key, "pivot of another band")
+            hard = self.harder(ws, w) if lv != w.level else ()
+            if lv != w.level and not hard:
+                self.lost(w.key, "pivot of another band")
                 continue
             s = (self.score(ranks, len(ws)) - (1.5 if (routes or 0) >= 2 else 0.0)
-                 + (RAREST_FIRST if any(r > w.rank for r in ranks) else 0.0))
+                 + (RAREST_FIRST if any(r > w.rank for r in ranks) else 0.0) + HELP_COST * len(hard))
             origin = {"source": "pivot", "licence": TATOEBA_LICENCE, "via": via or "",
                       "mid": mid or "", "routes": routes or 1}
             if sno is not None:
@@ -2691,7 +2731,7 @@ class _Builder:
                                       "lang": via or ""},
                                      {"no": dno, "by": dby or "", "lang": self.G.code}]
             out.append({"src": src, "dst": dst, "form_f": hit[0], "score": s, "n": len(ws),
-                        "dup": hash(frozenset(ws)), "source": 4, "whole": 0, "words": ws,
+                        "dup": hash(frozenset(ws)), "source": 4, "whole": 0, "words": ws, "hard": hard,
                         "ref": self.ref_of("pivot", (sno, mno, dno), src, dst),
                         "origin": origin})
         return out
@@ -2981,8 +3021,12 @@ class _Builder:
                 continue
             cands += self.examples(w)
             cands += self.own_chunks(w)
-            if not cands:
-                cands = self.pivoted(w)
+            # PIVOTED PAIRS for a word the sources above leave short of three (brief 1.2): they were
+            # read only for a word with no sentence at all, and Persian used 970 of its corpus's 6,973.
+            # Short is what `choose` would keep of them; its cap per translation is five, so the
+            # translations, not found yet, cannot change whether three are kept
+            if self.pivots and self.short_of_three(cands, w):
+                cands += self.pivoted(w)
             if not w.multi and self.gloss_name(w, cands):
                 continue
             self.line_pos, self.line_tier = {}, {}
@@ -3153,15 +3197,20 @@ class _Builder:
         s["help"].sort(key=lambda h: h["at"])
         return True
 
-    def choose(self, cands, w):
+    def choose(self, cands, w, enough=None):
         """The best few: trusted sources first, then the score; no two near-duplicates
         (NEAR_DUP of their words shared); at most KEEP_PER_SENSE a translation and
         KEEP_UNSORTED unsorted; a 4- or 5-word sentence only while the word has fewer
-        than three of 6 to 15."""
+        than three of 6 to 15.  Pivoted pairs (source 4) come after every other sentence but those
+        with a second harder word (`fallback`),
+        the others' short ones too: they are read for a word those leave short of three.
+        `enough`: stop once that many sure ones are kept (short_of_three's dry run)."""
         cands = sorted(cands, key=lambda s: (s["source"], s["score"], s["ref"]))
         kept, dups, srcs, per, bags = [], set(), set(), {}, []
-        longs = [s for s in cands if s["n"] >= self.lens["min"]]
-        shorts = [s for s in cands if s["n"] < self.lens["min"]]
+        mn = self.lens["min"]
+        fall = [s for s in cands if self.fallback(s)]
+        rest = [s for s in cands if not self.fallback(s)]
+        groups = [[s for s in rest if s["source"] != 4], [s for s in rest if s["source"] == 4]]
 
         def near(bag):
             return any(len(bag & b) >= NEAR_DUP * len(bag | b) for b in bags)
@@ -3188,18 +3237,34 @@ class _Builder:
             kept.append(s)
             return True
 
-        def sure(s):
-            # a harder word whose meaning is still a guess (True: three sentences, no gloss yet)
-            # may lose its sentence at the end (help_glosses): it does not count towards three
-            return all(isinstance(self.early_meaning(self.form_key[f]), str) for f in s.get("hard") or ())
-
-        for s in longs:
-            take(s)
-        for s in shorts:
-            if sum(1 for k in kept if sure(k)) >= 3:
+        for group in groups:
+            for s in group:
+                if s["n"] >= mn:
+                    take(s)
+                    if enough and sum(1 for k in kept if self.sure(k)) >= enough:
+                        return kept
+            for s in group:
+                if s["n"] < mn:
+                    if sum(1 for k in kept if self.sure(k)) >= 3:
+                        break
+                    take(s)
+        # last, a sentence with a second harder word, for a word every other sentence leaves short
+        # of three (HELP_FALLBACK), the long ones first
+        for s in sorted(fall, key=lambda s: s["n"] < mn):
+            if sum(1 for k in kept if self.sure(k)) >= 3:
                 break
             take(s)
         return kept
+
+    @staticmethod
+    def fallback(s):
+        """A direct pair kept for a commoner band with more harder words than HELP_WORDS (1.4)."""
+        return len(s.get("hard") or ()) > HELP_WORDS and not s.get("hard_optional")
+
+    def sure(self, s):
+        """A sentence that counts towards a word's three: a harder word whose meaning is still a
+        guess (True: three sentences, no gloss yet) may lose its sentence at the end (help_glosses)."""
+        return all(isinstance(self.early_meaning(self.form_key[f]), str) for f in s.get("hard") or ())
 
     def pictograms_of(self, w, gloss, trs=()):
         """The word's pictograms: its own language's list by the word's forms, else the English list
@@ -3639,7 +3704,7 @@ class _Builder:
             if all(h["gloss"] for h in hs):
                 fixed.append((json.dumps(hs, ensure_ascii=False, separators=(",", ":")), sid))
                 kept += 1
-            elif source == 1:
+            elif source in (1, 4):          # a pair kept for a commoner band only by its help
                 gone.append((sid, key))
             else:
                 fixed.append(("", sid))
