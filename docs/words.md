@@ -73,6 +73,7 @@ freezing cold!".
 | `lib/wordgen.py` | a unit and its state in, an `:::exercise` block and its origin out; typed-answer judging |
 | `lib/wordstore.py` | `words/<key>-<gloss>/`: schedules, settings, placement, blocked list, the queue, adding |
 | `lib/wordspage.py`, `lib/words.js`, `lib/words.css` | the door's pages and their client |
+| `lib/outside/` | sentences from outside Tatoeba: seven readers, each from a fixed address with its digest (lane E, below) |
 | `lib/getfreq.py` | a language's frequency list, `corpus/<key>.freq.txt` (lane I) |
 | `lib/wordlevels.py` | a CEFR list imported for a language, `corpus/<key>.cefr.txt`, and the names it gives the bands (lane I) |
 | `markdown/exlex/mdparser.py`, `markdown/app/htmlgen.py`, `markdown/app/static/app.js` | typed blank, `translate-sentence` |
@@ -736,6 +737,139 @@ same code (a changed measure is said in its report):
   true after it (`TODOs/PROMPT-a0.8.0-words-improvements.md`, 0.5).
 * `run.sh <tree> <out>` measures the fifteen pairs one at a time (`PAIRS` picks others;
   `--align-both` adds the comparison), then runs `expect.py`.
+
+## Sentences from outside Tatoeba (`lib/outside/`, lane E, phase 1)
+
+Workstream 6 of the improvements brief. Phase 1 is the readers alone: each yields its pairs
+(`outside.Pair(src, dst, ref, credit, group)`) or its sentences (`outside.Solo(text, ref, credit,
+words)`) with every check of its section, and counts what it takes and what it leaves out by reason
+(`outside.Counts`: `taken`, `left out: <reason>`, notes). Nothing writes a corpus yet; the plan, the
+tables and the pages are phase 2.
+
+The package is `lib/outside/`, not `lib/collections/`: `lib/` is first on `sys.path`, and a package
+named `collections` would hide Python's own.
+
+Every reader fetches from a fixed address and checks a SHA-256 written in the code (a GitHub commit,
+a wiki revision, a Hugging Face commit, a file of Facebook's), or, where the store gives no digest
+(the OPUS object store), the size and the ETag. A file that does not match is refused and deleted.
+The User-Agent is `lib/project.py`'s (`Parseh/<version> (+<repository>)`), never a person.
+
+| Reader | Collection | Fetched | Licence | Gives |
+| --- | --- | --- | --- | --- |
+| `covost.py` | CoVoST 2 (fa, ca, ar both ways with English) | Parquet files of `fixie-ai/covost2` at a fixed commit, read in parts; the authors' own TSV files | CC0 | pairs, group 0 |
+| `storybooks.py` | African Storybook (Global Storybooks) | three commits of `global-asp`, `sbc-source`, `asp-source` as codeload archives | CC BY 3.0 | pairs page by page, group 0 |
+| `storyweaver.py` | StoryWeaver (Pratham Books) through `global-asp/pb-source` | one codeload archive | CC BY 4.0 | hi-en pairs page by page, group 0 |
+| `phrasebook.py` | Wikivoyage phrasebooks | one revision of each page, raw | CC BY-SA 4.0 | pairs, group 1 |
+| `globalvoices.py` | Global Voices from OPUS (v2018q4) | link files whole; the English zip read in parts | CC BY 3.0 | pairs, group 2 (4 where both sides name a translator: pivoted) |
+| `commonvoice.py` | Common Voice's sentence collector (`server/data/<lang>/sentence-collector.txt` at a commit) | one file per language | CC0 | sentences, solo group 1 |
+| `treebank.py` | UD 2.19 PerDT, Seraji, AnCora | three CoNLL-U files each at the tag's commit | CC BY-SA 4.0 / CC BY 4.0 | sentences with each word's lemma and part, solo group 2 |
+
+### Reading a file in parts (`outside/httpparts.py`)
+
+`Remote` is one file object over HTTP ranges, for both the English Global Voices zip (366 MB, of which
+only the stories linked are read: its central directory, 13.9 MB, then each member checked by its
+CRC-32) and CoVoST's Parquet files (whose rows hold the recordings). The first request is
+`Range: bytes=0-0` without following redirects: Hugging Face's 302 carries `X-Linked-ETag` (the
+SHA-256) and `X-Linked-Size`, which are checked against the code before any byte is read; a server
+that answers 200 to a range is refused. `allow(ranges)` restricts what may be fetched: a read outside
+the allowed ranges returns zeros and is never sent. For CoVoST the allowed ranges are the last 8
+bytes, the footer, and the column chunks of `sentence`, `translation` and `file`, taken from the
+footer; a footer whose wanted chunks overlap another column is refused. Without that guard pyarrow's
+own coalescing pulled audio bytes in (found in the first trial run, held in memory only; the test
+`test_no_recording_crosses_the_line` fails without the guard).
+
+Where pyarrow is missing CoVoST is left out with the reason "CoVoST 2 is left out: its sentences are
+read with the Parquet library (pyarrow), which this installation lacks. Settings, Updating Parseh,
+adds it." pyarrow is in `environment.yml`, `lib/runtime.py` PACKAGES and on the licences page
+(Apache License 2.0).
+
+### The checks, by reader
+
+* **CoVoST 2.** Left out: not in CoVoST's own file (the authors' TSV) · not the authors' translation ·
+  empty · written by a template (Catalan only: `frases_agenda.txt`, `wikidata_sentences.txt` of Common
+  Voice) · not in the language's script · the same pair again (another recording of it). Reference
+  `covost:<config>:<recording>`.
+* **Stories.** Left out: a story not marked CC BY (on either side) · a story with no text in the other
+  language · a story whose two texts have a different number of pages · a page with no text on one side ·
+  a page whose sentences do not pair and is too long to be one (a page whose sentences pair one to one
+  gives one pair per sentence; otherwise the page is one pair if both sides fit) · not in the
+  language's script. Reference `story:<number>:<page>.<sentence>` (`storyweaver:` for StoryWeaver).
+* **Phrasebooks.** Entries from definition lists, `'''bold''':` lines and tables with an English
+  column. Left out: no English · a blank to fill · words to choose among · only a transliteration ·
+  one word · the same entry again. Each phrasing of an entry (a slash, "or", a bracket) is its own
+  pair. Reference `phrasebook:<lang>:<revision>:<entry>.<phrasing>`.
+* **Global Voices.** Left out: a story missing from the files · a story with no author named · not one
+  sentence to one sentence · inside a quote · a title, headline or caption · empty · not in the
+  language's script · outside the length range · the two sides do not say the same thing · the same
+  pair again. Same meaning = the share of words linked both ways by IBM Model 1 (`lib/wordalign.py`)
+  trained on the candidates plus the pair's Tatoeba sentences, at least `MEANING_FLOOR = 0.20`.
+* **Common Voice and treebanks.** Not in the language's script · the same sentence again. Right-to-left
+  sentences that begin with their full stop are turned round.
+
+### Measured (2026-12-04)
+
+Word counts "in range" are 3 to the pair's ceiling (the ceilings of the measuring code: fa 20, hi 17, ar 16, ca 22, de 21, es 22, it 15,
+ja 20, tr 15, zh 21, fr 21, en 15).
+
+CoVoST 2 (bytes transferred of the file sizes, read with four parallel requests):
+
+| Config | Rows | Bytes read | Of | Seconds |
+| --- | --- | --- | --- | --- |
+| fa_en | 60,839 | 5.3 MB | 1.68 GB | 79 |
+| ar_en | 5,736 | 0.54 MB | 160 MB | 20 |
+| ca_en | 121,314 | 15.5 MB | 4.96 GB | 164 |
+| en_fa | 320,492 | 45.2 MB | 13.8 GB | 715 |
+| en_ca | 320,492 | 43.0 MB | 13.8 GB | 697 |
+| en_ar | 320,492 | 44.1 MB | 13.8 GB | 696 |
+
+The three `en_*` configs name the same recordings with the same sentences in the same order
+(320,492 rows each): English's side is read once per pair, about twelve minutes.
+
+Pairs (both configs of a pair together; the same pairs serve both directions):
+
+| Pair | Rows | Taken | Same pair again | Not in script | Not the authors' | Empty | In range (fa/ca/ar side · en side) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| fa-en | 381,331 | 251,605 (fa_en 11,235, en_fa 240,370) | 104,235 | 25,473 | 14 | 4 | 247,604 · 248,637 |
+| ca-en | 441,806 | 343,558 (ca_en 79,632, en_ca 263,926) | 98,242 | 3 | 1 | 2 | 339,620 · 330,291 |
+| ar-en | 326,228 | 245,598 (ar_en 5,482, en_ar 240,116) | 54,706 | 25,916 | 6 | 2 | 240,750 · 243,410 |
+
+No row was missing from CoVoST's own file, and no Catalan sentence matched a template line. Most
+pairs come from the `en_xx` side: English sentences with a translation the authors paid for.
+
+Share of CoVoST's sentences found word for word in Common Voice's public sentence folder (measured
+once, 2026-12-04, the folder at the pinned commit): fa 82.0 % (9,218 of 11,237), ca 63.9 %
+(50,884 of 79,633), ar 99.2 % (5,438 of 5,482), en 74.2 % (195,953 of 264,037).
+
+Stories (taken / in range): fa 743/693, hi 738/615, ar 349/317, ca 25/23, de 740/718, es 792/739,
+it 801/677, ja 135/124, tr 764/711, zh 253/228, fr 766/722. The archives are 1.17, 0.75 and 1.47 MB;
+global-asp has no English, so the English comes from sbc-source and asp-source. StoryWeaver hi-en:
+137 stories in both, 110 with the same number of pages, 1,890 pairs, 1,632 in range (archive 1.68 MB);
+ten stories read by hand line up page by page, though the English is free and one story's last pages
+are shifted by one.
+
+Phrasebooks (taken / in range): fa 118/61, hi 72/49, ca 105/83, ar 71/17, ar.egy 60/15, it 150/102,
+ja 194/116, fr 286/155, de 152/117, tr 14/4, es 148/103, zh 84/38. The Egyptian Arabic page writes
+its phrases in Arabic script beside a transliteration.
+
+Global Voices (links read → in range → taken at 0.20, pivoted):
+
+| Language | Links | In range | Taken | Pivoted | English read | Seconds |
+| --- | --- | --- | --- | --- | --- | --- |
+| fa | 9,381 | 1,993 | 1,635 | 136 | 7.8 MB | 40 |
+| ca | 21,414 | 6,345 | 5,845 | 1,111 | 8.7 MB | 32 |
+| hi | 2,414 | 440 | 346 | 13 | 1.1 MB | 11 |
+| ar | 59,196 | 13,708 | 10,551 | 818 | 77.2 MB | 113 |
+
+The floor was fitted on 100 Catalan pairs read by hand (7 not the same): at 0.20, 90 kept, 4 good ones
+lost, 1 bad one kept. On 30 Persian pairs, 2 wrong kept and 5 good lost (Persian scores run lower).
+A translated English story does name its translator (32 of the 940 English stories linked to Persian).
+
+Common Voice (taken / in range): fa 44,088/36,779, hi 29,072/28,938, ar 57,908/53,222, ca 24,806/24,750,
+en 61,514/61,314, it 3,314/3,215, de 39,447/38,759, es 13,026/11,831, fr 95,759/94,693, ja 9,467/8,872,
+tr 47,781/30,088, zh 540/447; files 0.04 to 4.5 MB.
+
+Treebanks (taken / in range): PerDT 29,033/22,048 (53 MB), Seraji 5,996/2,979 (16 MB), AnCora
+16,672/6,984 (51 MB).
 
 ## Units and keys
 
