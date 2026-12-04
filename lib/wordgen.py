@@ -1173,6 +1173,14 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
         same = sorted({fold(f, code) for f in (_forms(pack, word["key"]) if pack is not None else ())
                        if " " in f or " " in answer} - {fold(answer, code)})
         same = [f for f in same if f.replace(" ", "") == fold(answer, code).replace(" ", "")]
+        if s["source"] == SOLO and not s.get("dst") and form in (1, 2, 5):
+            # A MACHINE'S READING, ON A TAP (the after-the-second-evaluation brief, 5.2): the sentence nobody
+            # translated, which the study page may have a translator read, made then and kept nowhere.  Offered
+            # where a person's translation would be in view in this form -- the clozes show it with the
+            # sentence -- and after the answer where it would give the answer away: the meaning choice asks
+            # what the word means.  Never for the word alone (forms 6 to 8 have no sentence), never on a sentence
+            # a person translated, and building and the whole sentence never take a sentence with no translation.
+            ex["machine"] = {"text": _clean(src), "when": "now" if form in (1, 2) else "after"}
         if form in (1, 2):
             text = "[%s[[w]]%s]{tl}" % (_part(before).lstrip(), _part(after).rstrip())
             what = "Complete the sentence."

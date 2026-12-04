@@ -1616,6 +1616,30 @@ As built (lane D). The module docstring lists the API; what a later lane needs t
 - Tests: `tests/test_wordspage.py`, `tests/words_solo.mjs` (sentences with no translation), `tests/words_door.mjs` with `tests/words_harness.py` (the builder is a
   stand-in there: four steps a second apart writing a fixture pack).
 
+### A machine's reading of a source 5 sentence (lane C, 4 December 2026; brief 5.2)
+
+The packs hold no machine translation. A reading is made on the computer or device when asked, through the
+translators' seam (`lib/translators.py`, `lib/mt.js`; `docs/languages.md`, *Adding a translator*), and kept
+nowhere: the page remembers it in `MACH` until it is closed.
+
+- **Which exercises** (`wordgen.py`): `ex["machine"] = {"text": the sentence, "when": "now" | "after"}` on a
+  source 5 sentence (`SOLO`, no `dst`) only. Forms 1 and 2 (the blanks) are `now`: the reading sits where a
+  person's translation would be. Form 5 (the meaning choice) is `after`: shown once answered, since it would
+  give the answer away. Forms 3 and 4 never take a source 5 sentence; 6, 7 and 8 have no sentence. The block
+  changes nothing else of the exercise (`tests/test_words_machine.py` compares with wordgen run without it).
+- **The page** (`words.js` `machineOffer`/`machineDraw`): only where `ParsehMT.has(code, gloss)` names a
+  translator; otherwise nothing is drawn and nothing is said. **Show a machine's reading** (`data-wd-machine-go`)
+  says *Reading it…* with `aria-busy` while the model loads; the line `data-wd-machine-line` is tagged *A
+  machine's reading*, the gloss in a `<bdi lang>`. The ⓘ sheet puts `data-wd-machine-credit` (the translator's
+  name and model, its licence) above the sentence's own credit. The study page loads `/lib/mt.js`.
+- **The pair's page**: `state()["machine"]` = `wordspage.machine_state(code, gloss)` = `{have, name, source,
+  licence, size, plan}` or null where no translator can have the pair. The card `data-wd-machine-card` gets the
+  model (`/lookup/api/plan` then `/lookup/api/getmodel`, the reading help's own doors, so also on another
+  device) and removes it (`/lookup/api/dropmodel`).
+- Tests: `tests/test_words_machine.py`, `tests/mt_seam.mjs` (the made-up translator of
+  `tests/fixtures/translators/fixedline.py`, in the app mode at 390 px; with `PARSEH_MT_FROM=<an mt/>` also a
+  real model, never fetched).
+
 ## Sync
 
 `words/<pair>/schedule/<file>.json` is a `progress` unit (`wordprog:`), newest answer wins, never asked;
