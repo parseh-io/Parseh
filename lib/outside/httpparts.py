@@ -27,17 +27,30 @@ in covost.py.  A file that does not match is `Refused`, and nothing of it used.
 
 Standard library only.
 """
+import http.client
 import io
 import threading
+import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 import outside
 
 BLOCK = 1 << 20        # parts nearer than this are fetched as one
-WORKERS = 4            # parts fetched at once
+# parts fetched at once.  CoVoST's text lies in two small parts per hundred
+# recordings, each a request that waits half a second on the store (measured
+# 4 December 2026): it is the waiting, not the bytes, that a fetch is made of.
+# Hugging Face states limits only for its /resolve/ addresses (3,000 per five
+# minutes; a CoVoST config makes 24), none for the store they redirect to; a
+# store that says it is busy (429, 503) is waited for and asked again (BUSY_TRIES).
+# Measured on one 36,179-row shard (727 parts), connections kept open: 4 at once
+# 54 s, 24 at once 11.5 s, no busy answer
+WORKERS = 16
 TIMEOUT = 60
+BUSY_TRIES = 5
+BUSY_WAIT = 2.0        # seconds, doubled each time, unless the store says how long
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -46,6 +59,63 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 _plain = urllib.request.build_opener(_NoRedirect)
+
+
+class _Busy(Exception):
+    def __init__(self, wait):
+        super().__init__("busy")
+        self.wait = wait
+
+
+def _retry_after(h, n):
+    try:
+        return max(0.0, min(60.0, float(h.get("Retry-After"))))
+    except (TypeError, ValueError):
+        return BUSY_WAIT * (2 ** n)
+
+
+_conns = threading.local()     # (scheme, host, port) -> a connection kept open, one per thread
+
+
+def _proxied(url):
+    """Does urllib send this address through a proxy (the environment's)?  Then
+    the connections kept open are not used: urllib knows the proxy, http.client
+    does not."""
+    host = urllib.parse.urlsplit(url).hostname or ""
+    proxies = urllib.request.getproxies()
+    scheme = urllib.parse.urlsplit(url).scheme
+    return bool(proxies.get(scheme) or proxies.get("all")) and not urllib.request.proxy_bypass(host)
+
+
+def _kept_get(url, headers):
+    """GET over a connection this thread keeps open to the host -> (status,
+    headers, body).  A connection the server closed is opened again once.
+    Opening a connection is a TLS handshake each time: half of every part's
+    wait at Hugging Face's store (4 December 2026)."""
+    u = urllib.parse.urlsplit(url)
+    key = (u.scheme, u.hostname, u.port)
+    pool = getattr(_conns, "pool", None)
+    if pool is None:
+        pool = _conns.pool = {}
+    path = (u.path or "/") + ("?" + u.query if u.query else "")
+    for attempt in (1, 2):
+        conn = pool.get(key)
+        if conn is None:
+            cls = http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection
+            conn = pool[key] = cls(u.hostname, u.port, timeout=TIMEOUT)
+        try:
+            conn.request("GET", path, headers=headers)
+            r = conn.getresponse()
+            body = r.read()
+            if r.getheader("Connection", "").lower() == "close" or r.version == 10:
+                conn.close()
+                pool.pop(key, None)
+            return r.status, r.headers, body
+        except (http.client.HTTPException, OSError):
+            conn.close()
+            pool.pop(key, None)
+            if attempt == 2:
+                raise
 
 
 class Remote(io.RawIOBase):
@@ -120,24 +190,52 @@ class Remote(io.RawIOBase):
         return got_size
 
     # --------------------------------------------------------- the parts
+    def _ask(self, start, end):
+        """One part -> its bytes; urllib.error.HTTPError for a refusal, _Busy for a busy store."""
+        headers = dict(self.headers, Range="bytes=%d-%d" % (start, end))
+        if self._open is urllib.request.urlopen and not _proxied(self.where):
+            status, h, body = _kept_get(self.where, headers)
+            if status in (429, 503):
+                raise _Busy(_retry_after(h, 0))
+            if status >= 400:
+                raise urllib.error.HTTPError(self.where, status, "HTTP %d" % status, h, None)
+            if status != 206:
+                raise outside.Refused("%s: the server sent the whole file instead of a "
+                                      "part, so it was not read" % self.url.rsplit("/", 1)[-1])
+            return body
+        req = urllib.request.Request(self.where, headers=headers)
+        try:
+            with self._open(req, timeout=TIMEOUT) as r:
+                if r.getcode() != 206:
+                    raise outside.Refused("%s: the server sent the whole file instead of a "
+                                          "part, so it was not read" % self.url.rsplit("/", 1)[-1])
+                return r.read()
+        except urllib.error.HTTPError as e:
+            if e.code in (429, 503):
+                raise _Busy(_retry_after(e.headers or {}, 0))
+            raise
+
     def _get(self, start, length):
         end = start + length - 1
-        for attempt in (1, 2):
-            req = urllib.request.Request(self.where, headers=dict(self.headers,
-                                                                  Range="bytes=%d-%d" % (start, end)))
+        renewed, busy = False, 0
+        while True:
             try:
-                with self._open(req, timeout=TIMEOUT) as r:
-                    if r.getcode() != 206:
-                        raise outside.Refused("%s: the server sent the whole file instead of a "
-                                              "part, so it was not read" % self.url.rsplit("/", 1)[-1])
-                    data = r.read()
+                data = self._ask(start, end)
+            except _Busy as b:
+                busy += 1
+                if busy >= BUSY_TRIES:
+                    raise outside.Refused("%s could not be read (the server stayed busy)"
+                                          % self.url.rsplit("/", 1)[-1])
+                time.sleep(b.wait if b.wait else BUSY_WAIT * (2 ** busy))
+                continue
             except urllib.error.HTTPError as e:
                 # a store's signed address expires: ask the fixed address again
-                if e.code in (401, 403) and attempt == 1 and self.where != self.url:
+                if e.code in (401, 403) and not renewed and self.where != self.url:
+                    renewed = True
                     self.size = self._check(self.size, None, None)
                     continue
                 raise outside.Refused("%s could not be read (%s)" % (self.url.rsplit("/", 1)[-1], e))
-            except (urllib.error.URLError, OSError) as e:
+            except (urllib.error.URLError, http.client.HTTPException, OSError) as e:
                 raise outside.Refused("%s could not be read (%s)" % (self.url.rsplit("/", 1)[-1], e))
             if len(data) != length:
                 raise outside.Refused("%s: a part came back cut short" % self.url.rsplit("/", 1)[-1])

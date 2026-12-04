@@ -32,7 +32,9 @@ WITHOUT pyarrow (an install not yet updated; the app mode, if its Python
 cannot have it) CoVoST is left out, and `available()` says why.
 """
 import csv
+import gzip
 import io
+import json
 import os
 import sys
 import tarfile
@@ -126,6 +128,24 @@ def column_ranges(meta, names):
     return out
 
 
+def joined(ranges, others, gap=64 << 10):
+    """The column chunks `ranges` as few parts as possible: two chunks are one
+    part where the bytes between them (under `gap`) hold no byte of another
+    field.  The sentence and its translation lie 173 bytes apart in the copy
+    (the page index between them, measured 4 December 2026): one request, not
+    two, for every hundred recordings."""
+    out = []
+    for s, n in sorted(ranges):
+        if out:
+            ps, pn = out[-1]
+            end = ps + pn
+            if s - end <= gap and not any(a < s and end < a + m for a, m in others):
+                out[-1] = (ps, max(pn, s + n - ps))
+                continue
+        out.append((s, n))
+    return out
+
+
 def read_columns(source, names=COLUMNS):
     """The columns `names` of one Parquet file as a list of dicts.  From an
     httpparts.Remote nothing else is fetched: first the last 8 bytes (the
@@ -155,6 +175,7 @@ def read_columns(source, names=COLUMNS):
         if any(a < s + n and s < a + m for a, m in ranges for s, n in others):
             raise outside.Refused("%s mixes its fields, so it was not read"
                                   % source.url.rsplit("/", 1)[-1])
+        ranges = joined(ranges, others)
         source.allow(ranges)
         source.prefetch(ranges, gap=0)
     return pf.read(columns=list(names)).to_pylist()
@@ -237,6 +258,57 @@ def credit(config):
             "config": config}
 
 
+# ------------------------------------------------------------ English, read once
+# Every `en_xx` config is the same English recordings with another language's
+# translation: the English sentences (a map recording -> sentence, about 25 MB,
+# 8 MB packed) are kept after the first of them is read whole, beside the corpus's
+# downloads, and the next pair with English needs only the authors' own file for
+# its translations (owner, 4 December 2026).  Tied to the copy's commit: another
+# commit reads the copy again.  Removing it costs only the next read.
+def english_path():
+    import corpus
+    return os.path.join(corpus.CORPUS_DIR, "_dl", "covost-en-sentences.%s.json.gz" % COMMIT[:12])
+
+
+def english_here():
+    return os.path.isfile(english_path())
+
+
+def english_kept():
+    """{recording file name: English sentence}, or None when none is kept here."""
+    try:
+        with gzip.open(english_path(), "rt", encoding="utf-8") as f:
+            doc = json.load(f)
+    except (OSError, ValueError, EOFError):
+        return None
+    if not isinstance(doc, dict) or doc.get("format") != 1 or doc.get("commit") != COMMIT:
+        return None
+    got = doc.get("sentences")
+    return got if isinstance(got, dict) and got else None
+
+
+def keep_english(sentences):
+    p = english_path()
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    tmp = p + ".tmp"
+    with gzip.open(tmp, "wt", encoding="utf-8") as f:
+        json.dump({"format": 1, "commit": COMMIT, "sentences": sentences}, f, ensure_ascii=False)
+    os.replace(tmp, p)
+
+
+# what the copy's columns cost per config (measured 4 December 2026); the
+# authors' own files are OWN_SIZE
+COPY_BYTES = {"fa_en": 5_343_970, "en_fa": 45_170_445, "ca_en": 15_519_128, "en_ca": 42_965_354,
+              "ar_en": 542_051, "en_ar": 44_137_761}
+
+
+def copy_bytes(code, gloss):
+    """The copy's bytes a pair still has to read: an `en_xx` config costs nothing
+    once the English sentences are kept here."""
+    return sum(COPY_BYTES[c] for c, _l in configs(code, gloss)
+               if not (c.startswith("en_") and english_here()))
+
+
 def fetch_pairs(code, gloss, workdir, counts=None, say=None, cancel=None, meter=None):
     """The network side of pairs(): the authors' files and the copy's columns,
     each checked against its digest.  `meter` (a dict) is told the bytes and
@@ -249,14 +321,33 @@ def fetch_pairs(code, gloss, workdir, counts=None, say=None, cancel=None, meter=
     if any(c.startswith("ca_") or c == "en_ca" for c, _l in configs(code, gloss)):
         templates = commonvoice.template_sentences(workdir, say=say)
 
+    owns = {}
+
     def own_of(config):
-        with outside.fetched(OWN % config, workdir, "covost_v2.%s.tsv.tar.gz" % config,
-                             sha256=OWN_SHA256[config], say=say, cancel=cancel,
-                             size=OWN_SIZE[config]) as p:
-            return own_translations(p)
+        if config not in owns:
+            with outside.fetched(OWN % config, workdir, "covost_v2.%s.tsv.tar.gz" % config,
+                                 sha256=OWN_SHA256[config], say=say, cancel=cancel,
+                                 size=OWN_SIZE[config]) as p:
+                owns[config] = own_translations(p)
+        return owns[config]
 
     def rows_of(config):
         t0, got = time.time(), 0
+        english = config.startswith("en_")
+        kept = english_kept() if english else None
+        if kept:
+            # the English sentences read before, the translations from the authors' own file: the
+            # copy's link of a recording to its sentence was checked when they were read
+            if say:
+                say("    %s: the English sentences kept from an earlier read" % config)
+            for name, trans in own_of(config).items():
+                sentence = kept.get(name)
+                if sentence:
+                    yield {"file": name, "sentence": sentence, "translation": trans}
+            if meter is not None:
+                meter[config] = {"bytes": 0, "seconds": round(time.time() - t0, 1)}
+            return
+        sentences = {} if english else None
         for split in SPLITS:
             for shard in range(SHARDS):
                 if cancel is not None and cancel.is_set():
@@ -268,7 +359,14 @@ def fetch_pairs(code, gloss, workdir, counts=None, say=None, cancel=None, meter=
                 if say:
                     say("    %s %s %d/%d: %d rows, %s" % (config, split, shard + 1, SHARDS,
                                                          len(rows), _mb(f.bytes)))
+                if sentences is not None:
+                    for r in rows:
+                        n = os.path.basename(r.get("file") or "")
+                        if n and r.get("sentence"):
+                            sentences[n] = r["sentence"]
                 yield from rows
+        if sentences:
+            keep_english(sentences)           # only once every file of the config was read whole
         if meter is not None:
             meter[config] = {"bytes": got, "seconds": round(time.time() - t0, 1)}
 

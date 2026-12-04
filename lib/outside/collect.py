@@ -114,7 +114,9 @@ def offered(code, gloss):
         out.append(_entry("covost", "CoVoST 2", "CC0",
                           "the sentence columns of fixie-ai/covost2 on Hugging Face (its recordings are never "
                           "fetched) and the authors' own files", "pairs", outside.TATOEBA_LEVEL,
-                          DOWNLOAD.get(("covost", other)), SENTENCES.get(("covost", other)),
+                          (DOWNLOAD[("covost", other)] - sum(covost.COPY_BYTES[c] for c, _l in covost.configs(code, gloss))
+                           + covost.copy_bytes(code, gloss) if ("covost", other) in DOWNLOAD else None),
+                          SENTENCES.get(("covost", other)),
                           "" if ok else why))
     if not variety and other:
         out.append(_entry("storybooks", "African Storybook", storybooks.LICENCE,

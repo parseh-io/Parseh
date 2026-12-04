@@ -45,9 +45,18 @@ class _Files(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
+    busy = {}             # path -> how many more times to answer 503
+
     def do_GET(self):
         rng = self.headers.get("Range")
         type(self).asked.append((self.path, rng))
+        if _Files.busy.get(self.path):
+            _Files.busy[self.path] -= 1
+            self.send_response(503)
+            self.send_header("Retry-After", "0")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         if self.path in self.redirect:
             loc, extra = self.redirect[self.path]
             self.send_response(302)
@@ -78,6 +87,16 @@ class _Files(http.server.BaseHTTPRequestHandler):
         self.wfile.write(data)
 
 
+class _Kept(_Files):
+    """The same files over HTTP/1.1, counting the connections opened."""
+    protocol_version = "HTTP/1.1"
+    opened = 0
+
+    def setup(self):
+        type(self).opened += 1
+        super().setup()
+
+
 class Served(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -85,14 +104,19 @@ class Served(unittest.TestCase):
         cls.httpd = socketserver.ThreadingTCPServer(("127.0.0.1", 0), _Files)
         cls.base = "http://127.0.0.1:%d" % cls.httpd.server_address[1]
         threading.Thread(target=cls.httpd.serve_forever, daemon=True).start()
+        cls.httpk = socketserver.ThreadingTCPServer(("127.0.0.1", 0), _Kept)
+        cls.kept = "http://127.0.0.1:%d" % cls.httpk.server_address[1]
+        threading.Thread(target=cls.httpk.serve_forever, daemon=True).start()
 
     @classmethod
     def tearDownClass(cls):
-        cls.httpd.shutdown()
-        cls.httpd.server_close()
+        for h in (cls.httpd, cls.httpk):
+            h.shutdown()
+            h.server_close()
 
     def setUp(self):
         _Files.files, _Files.redirect, _Files.asked, _Files.whole = {}, {}, [], set()
+        _Files.busy = {}
 
 
 class InParts(Served):
@@ -146,6 +170,30 @@ class InParts(Served):
             self.assertFalse(a < 2000 and b >= 1000, rng)
         with self.assertRaises(ValueError):
             f.prefetch([(1500, 10)], gap=0)
+
+    def test_the_parts_share_one_connection_kept_open(self):
+        # each part was a connection of its own (a TLS handshake each at the store: half its wait)
+        data = bytes(range(256)) * 64
+        _Files.files["/f"] = data
+        _Kept.opened = 0
+        f = httpparts.Remote(self.kept + "/f", size=len(data))
+        f.prefetch([(i * 100, 10) for i in range(20)], gap=0, workers=1)
+        f.seek(1900)
+        self.assertEqual(f.read(10), data[1900:1910])
+        self.assertLessEqual(_Kept.opened, 2, "the check's connection and one for the twenty parts")
+
+    def test_a_busy_store_is_waited_for(self):
+        data = b"z" * 1000
+        _Files.files["/f"] = data
+        f = httpparts.Remote(self.base + "/f", size=len(data))
+        _Files.busy["/f"] = 2
+        with patch.object(httpparts, "BUSY_WAIT", 0.01):
+            f.seek(10)
+            self.assertEqual(f.read(5), b"zzzzz")
+        _Files.busy["/f"] = 99
+        with patch.object(httpparts, "BUSY_WAIT", 0.01), self.assertRaises(outside.Refused):
+            f.seek(20)
+            f.read(5)
 
     def test_coalesce(self):
         self.assertEqual(httpparts.Remote.coalesce([(10, 5), (0, 5), (15, 5), (100, 1)], gap=0),
@@ -237,6 +285,57 @@ class CoVoST(unittest.TestCase):
         back = list(covost.pairs("en", "ca", lambda cfg: iter(rows[cfg]), lambda cfg: own[cfg]))
         self.assertEqual([(p.src, p.dst) for p in back][-1], ("I like tea.", "M'agrada el te."))
 
+    def test_the_english_sentences_are_read_once_for_every_pair_with_english(self):
+        import contextlib
+        import corpus
+        own = {"fa_en": {"common_voice_fa_1.mp3": "Hello there."},
+               "en_fa": {"common_voice_en_7.mp3": "این چای است."},
+               "en_ca": {"common_voice_en_7.mp3": "Això és te."}, "ca_en": {}}
+        rows = {"fa_en": [{"file": "/c/common_voice_fa_1.mp3", "sentence": "سلام.", "translation": "Hello there."}],
+                "en_fa": [{"file": "/c/common_voice_en_7.mp3", "sentence": "This is tea.",
+                           "translation": "این چای است."}],
+                "ca_en": [], "en_ca": []}
+        read = []
+
+        def remote(config, split, shard):
+            import types
+            read.append(config)
+            return types.SimpleNamespace(bytes=0, config=config if (split, shard) == ("train", 0) else None)
+
+        @contextlib.contextmanager
+        def fetched(url, workdir, name, **k):
+            yield name.split(".")[1]
+
+        with tempfile.TemporaryDirectory() as td, \
+                patch.object(corpus, "CORPUS_DIR", td), patch.object(covost, "remote", remote), \
+                patch.object(covost, "read_columns", lambda f: rows[f.config] if f.config else []), \
+                patch.object(covost, "own_translations", lambda cfg: own[cfg]), \
+                patch.object(covost, "available", lambda: (True, "")), \
+                patch.object(outside, "fetched", fetched), \
+                patch("outside.commonvoice.template_sentences", lambda *a, **k: frozenset()):
+            got = [(p.src, p.dst) for p in covost.fetch_pairs("fa", "en", td)]
+            self.assertEqual(got, [("سلام.", "Hello there."), ("این چای است.", "This is tea.")])
+            self.assertIn("en_fa", read)
+            self.assertTrue(covost.english_here())
+            self.assertEqual(covost.copy_bytes("ca", "en"), covost.COPY_BYTES["ca_en"])
+            read.clear()
+            got = [(p.src, p.dst) for p in covost.fetch_pairs("ca", "en", td)]
+            self.assertEqual(got, [("Això és te.", "This is tea.")])
+            self.assertNotIn("en_ca", read, "English is not read from the copy a second time")
+
+    def test_the_sentence_and_its_translation_come_in_one_request(self):
+        # the copy's first row group, as its footer says (en_ca validation 0, read 4 December 2026): a page
+        # index of 173 bytes lies between the sentence and the translation, and they were two requests
+        layout = {"client_id": (5831, 6203), "file": (6530, 1136), "audio.bytes": (7851, 4638438),
+                  "audio.path": (4646361, 997), "sentence": (4647481, 5229), "translation": (4652883, 5496),
+                  "id": (4658550, 937)}
+        want = [layout[k] for k in ("file", "sentence", "translation")]
+        others = [v for k, v in layout.items() if k not in ("file", "sentence", "translation")]
+        self.assertEqual(covost.joined(want, others), [(6530, 1136), (4647481, 4652883 + 5496 - 4647481)])
+        # a field between two wanted ones keeps them apart, however near
+        self.assertEqual(covost.joined([(0, 10), (30, 10)], [(15, 5)]), [(0, 10), (30, 10)])
+        self.assertEqual(covost.joined([(0, 10), (30, 10)], []), [(0, 40)])
+
     def test_the_authors_file(self):
         with tempfile.TemporaryDirectory() as td:
             tsv = b"path\ttranslation\tsplit\ncommon_voice_fa_1.mp3\tHello there.\ttrain\n"
@@ -289,6 +388,7 @@ class CoVoSTParquet(Served):
         self.assertEqual(rows[7], {"file": "/x/common_voice_fa_7.mp3", "sentence": "جمله شماره 7 است.",
                                    "translation": "Sentence number 7."})
         self.assertLess(f.bytes, len(data) / 20, "the text, not the recordings")
+
         md = pq.ParquetFile(io.BytesIO(data)).metadata
         audio = covost.column_ranges(md, {"audio.bytes", "audio.path", "client_id", "id"})
         for _p, rng in _Files.asked:
