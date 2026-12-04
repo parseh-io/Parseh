@@ -138,6 +138,7 @@ LINK_BYTES = 6
 # the middles a MEASURED pair is pivoted through (asked of Tatoeba on
 # 2026-12-03: Persian links 10 242 sentences to German, 1 987 to French)
 PIVOT_MEASURED = {("fa", "en"): ("deu", "fra")}
+# (English-Persian, the same sentences from the other side, takes the same two: _middles)
 
 # A VARIETY'S SENTENCES (Arabic's dialects): Tatoeba files a dialect under its
 # own ISO code, the same codes kaikki does (the registry's `kaikki` rows:
@@ -432,12 +433,20 @@ def _pivot_files(L, G, middles):
 
 
 def _middles(L, G, probe=True):
-    """The (at most PIVOT_MAX) middles worth pivoting through: those whose
-    links export from this language is biggest, asked of Tatoeba (a HEAD
-    each) -- one with no export, or one too small to be worth its sentences
-    (PIVOT_MIN_BYTES), is left out.  Unasked (`probe` False, or Tatoeba not
-    answering), PIVOTS' own order: the build then skips a middle Tatoeba
-    has nothing for."""
+    """The (at most PIVOT_MAX) middles worth pivoting through: those that
+    link most, asked of Tatoeba (two HEADs each) -- one with no export, or
+    one too small to be worth its sentences (PIVOT_MIN_BYTES), is left out.
+    Unasked (`probe` False, or Tatoeba not answering), PIVOTS' own order:
+    the build then skips a middle Tatoeba has nothing for.
+
+    A PIVOTED PAIR NEEDS BOTH LEGS, so a middle links as much as its
+    thinner one: the language's links to it and its links to the gloss
+    language.  Sized by the first leg alone, English-Persian went through
+    Russian and Italian (English links millions of sentences to each; 364
+    pivoted pairs) while Persian-English, the same sentences read from the
+    other side, went through German and French (6,973): Persian links 68 KB
+    to German, 2 KB to Russian.  So a pair and its reverse take the same
+    middles."""
     cands = _candidates(L, G)
     if not probe:
         return cands[:PIVOT_MAX], False
@@ -445,8 +454,11 @@ def _middles(L, G, probe=True):
     for k, m in enumerate(cands):
         n = [download.probe(_url(iso, "%s-%s_links.tsv.bz2" % (iso, m)),
                             {"User-Agent": UA}) for iso in _isos(L)]
-        if any(x is not None for x in n):
-            sized.append((-sum(x or 0 for x in n), k, m))
+        if not any(x is not None for x in n):
+            continue
+        to_g = download.probe(_url(m, "%s-%s_links.tsv.bz2" % (m, G.iso3)), {"User-Agent": UA})
+        if to_g is not None:
+            sized.append((-min(sum(x or 0 for x in n), to_g), k, m))
     if not sized:
         return cands[:PIVOT_MAX], False
     sized.sort()

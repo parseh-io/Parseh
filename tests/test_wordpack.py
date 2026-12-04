@@ -247,6 +247,37 @@ class Sentences(Tree):
         srcs = [s["src"].rstrip(".!") for s in got]
         self.assertEqual(len(srcs), len(set(srcs)), srcs)
 
+    def test_the_pool_holds_each_sentence_once_whatever_its_translations(self):
+        # brief 1.1: the corpus holds one row per translation, and one sentence may have many (tu, Lei,
+        # voi...).  Its rows, all of one score, filled the word's pool and `choose` kept one of them:
+        # en-it's *ever* had 3,960 sentences in the corpus and 2 in the pack
+        many = ("Il piano è semplice e lo sappiamo.",)
+        copies = [(many[0], "Variant %d: the plan is simple and we know it." % i)
+                  for i in range(wordpack.POOL + 8)]
+        self.corpus("it", "en", copies + PIANO_PLAN + FILLER_IT)
+        c = self.build()
+        srcs = [s["src"] for s in self.sents(c, "piano")]
+        self.assertEqual(len(srcs), 5, srcs)
+        self.assertIn(many[0], srcs)
+        self.assertEqual(sorted(set(srcs) - set(many)), sorted(x[0] for x in PIANO_PLAN))
+
+    def test_the_pool_takes_a_sentence_once_and_keeps_it_when_it_is_pushed_out(self):
+        # push(): a copy of a sentence already in the pool is turned away; one pushed out of the
+        # pool may come back
+        b = wordpack._Builder.__new__(wordpack._Builder)
+        b.why = None
+        w = wordpack._Word("piano", "piano")
+        with patch.object(wordpack, "POOL", 2):
+            b.push(w, (-1.0, 1, 0, 7, "A", "piano", ()))
+            b.push(w, (-1.0, 2, 0, 7, "A", "piano", ()))      # the same sentence, translated again
+            b.push(w, (-2.0, 3, 0, 7, "B", "piano", ()))
+            self.assertEqual(sorted(x[4] for x in w.pool), ["A", "B"])
+            b.push(w, (-0.5, 4, 0, 7, "C", "piano", ()))      # better: B goes out
+            self.assertEqual(sorted(x[4] for x in w.pool), ["A", "C"])
+            self.assertEqual(w.in_pool, {"A", "C"})
+            b.push(w, (-3.0, 5, 0, 7, "D", "piano", ()))      # worse than both: never in
+            self.assertEqual(w.in_pool, {"A", "C"})
+
     def test_a_sentence_one_word_longer_is_a_near_duplicate(self):
         # a0.8.0 review: "near-duplicate" caught only the same set of words
         rows = PIANO_PLAN + [("Il nostro piano per domani è davvero semplice.",
@@ -357,6 +388,47 @@ class Sentences(Tree):
         self.assertEqual(wordpack.about("it", "en")["has"]["help_dropped"], 0)
         # zeppelin's own sentences need no help
         self.assertTrue(all(x["help"] == "" for x in self.sents(c, "zeppelin")))
+
+    def test_a_second_harder_word_only_for_a_word_short_of_three(self):
+        # brief 1.4 (the owner, 2026-12-04): a sentence with two harder words serves a word every other
+        # sentence leaves short of three, after them, both words glossed on a tap; a word with three
+        # takes none
+        own = PIANO_PLAN[:1]
+        one = [("Il piano per lo zeppelin è pronto oggi.", "The plan for the zeppelin is ready today.")]
+        two = [("Il piano dello zeppelin argentato è pronto.", "The silver zeppelin's plan is ready."),
+               ("Abbiamo un piano per lo zeppelin argentato.", "We have a plan for the silver zeppelin.")]
+        zep = [("Lo zeppelin vola sopra la città oggi.", "The zeppelin flies over the city today."),
+               ("Mio fratello guarda lo zeppelin ogni sera.", "My brother watches the zeppelin every evening."),
+               ("Domani lo zeppelin parte alle otto.", "Tomorrow the zeppelin leaves at eight.")]
+        arg = [("Il vecchio treno argentato parte domani.", "The old silver train leaves tomorrow."),
+               ("Lei ha comprato una macchina argentata ieri.", "She bought a silver car yesterday."),
+               ("Mio cugino ha un orologio argentato nuovo.", "My cousin has a new silver watch.")]
+        # gatto: three of its own band, and a sentence with two harder words it never needs
+        gatto = [("Il gatto dorme sempre sul divano.", "The cat always sleeps on the sofa."),
+                 ("Mio fratello ha un gatto nero.", "My brother has a black cat."),
+                 ("La ragazza guarda il gatto in giardino.", "The girl watches the cat in the garden."),
+                 ("Il gatto guarda lo zeppelin argentato.", "The cat watches the silver zeppelin.")]
+        rows = own + one + two + zep + arg + gatto + FILLER_IT
+        self.corpus("it", "en", rows)
+        n = self.common_list(rows, but=("zeppelin", "argentato", "argentata"))
+        with patch.object(wordpack, "BAND_EDGES", (n, n + 100, n + 200, n + 300, n + 400)):
+            c = self.build()
+        got = self.sents(c, "piano")
+        srcs = [x["src"] for x in got]
+        self.assertEqual(srcs[:2], [own[0][0], one[0][0]], srcs)
+        # (with no dictionary a harder word's meaning is a guess until its own translation is read,
+        # and a guessed help does not count towards three: both are taken)
+        self.assertEqual(sorted(srcs[2:]), sorted(x[0] for x in two))
+        for x in got[2:]:
+            h = json.loads(x["help"])
+            self.assertEqual(sorted(y["key"] for y in h), ["argentato", "zeppelin"])
+            self.assertEqual(sorted(y["gloss"] for y in h), ["silver", "zeppelin"], h)
+        self.assertEqual(sorted(x["src"] for x in self.sents(c, "gatto")), sorted(x[0] for x in gatto[:3]))
+        # turned off, piano keeps two
+        with patch.object(wordpack, "BAND_EDGES", (n, n + 100, n + 200, n + 300, n + 400)), \
+                patch.object(wordpack, "HELP_FALLBACK", 1):
+            c = self.build()
+        self.assertEqual([x["src"] for x in self.sents(c, "piano")], srcs[:2])
 
     def test_without_the_allowance_a_commoner_word_keeps_only_its_band(self):
         own = PIANO_PLAN[:2]
@@ -605,6 +677,42 @@ class WithDictionary(Tree):
         self.assertTrue(wordpack.about("it", "en")["has"]["pivots"])
         self.assertEqual(wordpack.about("it", "en")["has"]["used"]["pivots"], 1)
 
+
+    def test_pivots_for_a_word_short_of_three_after_its_direct_pairs(self):
+        # brief 1.2: pivoted pairs were read only for a word with no sentence at all (Persian used 970
+        # of its corpus's 6,973).  Now a word the direct pairs leave short of three reads them, after
+        # its own; one with three needs none; a pivot may hold the one harder word a direct pair may,
+        # glossed on a tap
+        direct = [CANE[0], CANE[2]]
+        zep = [("Lo zeppelin vola sopra la città oggi.", "The zeppelin flies over the city today."),
+               ("Mio fratello guarda lo zeppelin ogni sera.", "My brother watches the zeppelin every evening."),
+               ("Domani lo zeppelin parte alle otto.", "Tomorrow the zeppelin leaves at eight.")]
+        piv = [("Il mio cane corre sempre dietro ai gatti.", "My dog always runs after cats.",
+                5, 7, "fra", "Mon chien court toujours après les chats.", 6, 2),
+               ("Il cane guarda lo zeppelin dalla finestra.", "The dog watches the zeppelin from the window.",
+                8, 9, "fra", "Le chien regarde le zeppelin.", 10, 1),
+               ("Il nostro piano per la festa è pronto.", "Our plan for the party is ready.",
+                11, 12, "fra", "Notre plan pour la fête est prêt.", 13, 1)]
+        rows = direct + PIANO_PLAN + zep + FILLER_IT
+        self.corpus("it", "en", rows, pivots=piv)
+        n = self.common_list(rows + [p[:2] for p in piv], but=("zeppelin",))
+        with patch.object(wordpack, "BAND_EDGES", (n, n + 100, n + 200, n + 300, n + 400)):
+            c = self.build()
+        self.assertEqual(c.execute("SELECT level FROM word WHERE key='zeppelin'").fetchone()[0], 2)
+        got = self.sents(c, "cane")
+        self.assertEqual([x["source"] for x in got], [1, 1, 4, 4], [x["src"] for x in got])
+        self.assertEqual(sorted(x["src"] for x in got[:2]), sorted(x[0] for x in direct))
+        helped = [x for x in got if x["help"]]
+        self.assertEqual([x["src"] for x in helped], [piv[1][0]])
+        h = json.loads(helped[0]["help"])
+        self.assertEqual([x["key"] for x in h], ["zeppelin"])
+        self.assertTrue(h[0]["gloss"])
+        self.assertEqual(helped[0]["level"], 1)
+        # piano has four direct pairs: its pivot is not read
+        self.assertEqual({x["source"] for x in self.sents(c, "piano")}, {1})
+
+    def common_list(self, rows, but=()):
+        return Sentences.common_list(self, rows, but)
 
     def test_a_pivot_table_without_the_middles_author_still_builds(self):
         # a corpus fetched before the middle's author was kept: never re-fetched behind the
