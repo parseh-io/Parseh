@@ -881,96 +881,161 @@ class Aligned(Tree):
         self.assertNotIn("asked", got)
 
 
-class Analyzed(Tree):
-    """Where an analyzer is installed (a computer only), its lemma and part of speech refine
-    the grouping (spec: "to book against a book"); a stand-in analyzer answers here."""
+class FakeAnalyzer:
+    """A stand-in analyzer (lib/analyzer.py's backend interface) that answers by rules {form: f(prev) ->
+    (lemma, upos)}, prev the word before; every other word is its own lemma."""
+    name = "udpipe"
 
-    class Fake:
-        name = "udpipe"
+    def __init__(self, codes, rules):
+        self.codes, self.rules = tuple(codes), rules
 
-        def __init__(self, rules):
-            self.rules = rules
+    def languages(self):
+        return self.codes
 
-        def languages(self):
-            return ("it",)
+    def status(self, code):
+        return {"package": True, "resource": True, "usable": True, "loaded": True, "version": "fake",
+                "resource_id": "fake", "why": ""}
 
-        def status(self, code):
-            return {"package": True, "resource": True, "usable": True, "loaded": True, "version": "fake",
-                    "resource_id": "fake", "why": ""}
+    def analyze(self, code, text, syntax=False, context=""):
+        spans = analyzer.source_tokens(text)
+        tokens = []
+        for i, (a, b) in enumerate(spans):
+            surface = text[a:b]
+            prev = text[spans[i - 1][0]:spans[i - 1][1]] if i else ""
+            lemma, upos = self.rules.get(surface.lower(), lambda _p: (surface.lower(), "X"))(prev)
+            word = analyzer.Word(id="s0.w%d" % (i + 1), token="t%d" % i, source="udpipe",
+                                 status=analyzer.CONTEXTUAL, lemma=lemma, upos=upos, start=a, end=b,
+                                 surface=surface)
+            tokens.append(analyzer.Token(id="t%d" % i, start=a, end=b, surface=surface, sentence="s0",
+                                         words=(word,)))
+        return analyzer.Result(language=code, text=text, outcome=analyzer.OK, backend="udpipe",
+                               sentences=(("s0", 0, len(text)),), tokens=tuple(tokens))
 
-        def analyze(self, code, text, syntax=False, context=""):
-            spans = analyzer.source_tokens(text)
-            tokens = []
-            for i, (a, b) in enumerate(spans):
-                surface = text[a:b]
-                prev = text[spans[i - 1][0]:spans[i - 1][1]] if i else ""
-                lemma, upos = self.rules.get(surface.lower(), lambda _p: (surface.lower(), "X"))(prev)
-                word = analyzer.Word(id="s0.w%d" % (i + 1), token="t%d" % i, source="udpipe",
-                                     status=analyzer.CONTEXTUAL, lemma=lemma, upos=upos, start=a, end=b,
-                                     surface=surface)
-                tokens.append(analyzer.Token(id="t%d" % i, start=a, end=b, surface=surface, sentence="s0",
-                                             words=(word,)))
-            return analyzer.Result(language=code, text=text, outcome=analyzer.OK, backend="udpipe",
-                                   sentences=(("s0", 0, len(text)),), tokens=tuple(tokens))
 
-    def build_with(self, rules):
-        analyzer.reset([self.Fake(rules)])
+class NoAnalyzer(Tree):
+    """The after-second-evaluation brief, workstream 1: the builder uses no analyzer, for any language.  A
+    pack built where one is installed is the pack built where none is; the builder never imports it."""
+
+    # the fixtures the analyzer used to act on: a form two headwords share (chiese), a word that is its
+    # own headword (soldi), a noun and an adverb (piano), a sentence with no translation whose form is shared
+    IT_ROWS = [("Tom chiese a Maria di venire.", "Tom asked Maria to come."),
+               ("Lei chiese un caffè.", "She asked for a coffee."),
+               ("Mi chiese dove fosse.", "He asked me where it was."),
+               ("La chiesa è vecchia.", "The church is old."),
+               ("Le chiese di Roma sono belle.", "The churches of Rome are beautiful."),
+               ("Non ho soldi oggi.", "I have no money today."),
+               ("I soldi sono sul tavolo.", "The money is on the table."),
+               ("Tom ha bisogno di soldi.", "Tom needs money."),
+               ("Parla piano del piano nuovo.", "He talks slowly about the new plan."),
+               ("Il piano è semplice.", "The plan is simple."),
+               ("Cammina piano, per favore.", "Walk slowly, please.")]
+    IT_DICT = [(80, "chiesa", "noun", "church", ["chiese"]), (81, "chiedere", "verb", "to ask", ["chiese"]),
+               (82, "soldi", "noun", "money", []), (83, "soldo", "noun", "penny, coin", ["soldi"]),
+               (90, "piano", "noun", "plan", ["piani"]), (91, "piano", "adv", "slowly, softly", []),
+               (100, "il", "article", "the", ["la", "lo", "le", "i"]), (101, "molto", "adv", "very", []),
+               (102, "vecchio", "adj", "old", ["vecchia", "vecchie"])]
+    IT_SOLOS = [("Le chiese sono molto vecchie.", 7008, "lucia", 5),
+                ("Il forno della nonna è vecchio.", 7001, "lucia", 5)]
+    IT_RULES = {"chiese": lambda prev: ("chiesa", "NOUN") if prev.lower() == "le" else ("chiedere", "VERB"),
+                "soldi": lambda _p: ("soldo", "NOUN"),
+                "piano": lambda prev: ("piano", "ADV") if prev.lower() in ("parla", "cammina") else ("piano", "NOUN")}
+
+    def tables(self, code, gloss="en"):
+        """Every row of every table of the pack, in the order it is stored (the day it was built aside)."""
+        c = wordpack.open(code, gloss)
+        try:
+            out = {}
+            for (t,) in c.execute("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name"):
+                out[t] = [tuple(r) for r in c.execute('SELECT * FROM "%s" ORDER BY rowid' % t)]
+            out["meta"] = [r for r in out["meta"] if r[0] != "built"]
+            return out
+        finally:
+            c.close()
+
+    def same_with_and_without(self, code, rules, keys):
+        """Build the pack with no analyzer, then with one made available for `code`: every table equal."""
+        analyzer.reset(())
         self.addCleanup(analyzer.reset, ())
         with patch.object(wordpack, "EXPLAIN_RANK", 0):
-            c = self.build()
-        self.assertEqual(wordpack.about("it", "en")["has"]["analysis"], "udpipe")
-        return c
+            self.build(code, "en")
+            without = self.tables(code)
+            analyzer.reset([FakeAnalyzer((code,), rules)])
+            self.assertTrue(analyzer.available(code))
+            self.build(code, "en")
+            with_one = self.tables(code)
+        held = {r[0] for r in without["word"]}
+        self.assertTrue(set(keys) <= held, (keys, sorted(held)))
+        self.assertTrue(without["sent"])
+        self.assertEqual(sorted(without), sorted(with_one))
+        for t in sorted(without):
+            self.assertEqual(without[t], with_one[t], "table %s differs" % t)
+        self.assertNotIn("analysis", json.loads(dict(without["meta"])["has"]))
 
-    def test_a_form_the_analyzer_gives_another_headword_leaves_the_word(self):
-        rows = [("Tom chiese a Maria di venire.", "Tom asked Maria to come."),
-                ("Lei chiese un caffè.", "She asked for a coffee."),
-                ("Mi chiese dove fosse.", "He asked me where it was."),
-                ("La chiesa è vecchia.", "The church is old."),
-                ("Andiamo in chiesa domenica.", "We go to church on Sunday."),
-                ("Le chiese di Roma sono belle.", "The churches of Rome are beautiful.")]
-        self.corpus("it", "en", rows + FILLER_IT + CANE)
-        self.dictionary("it", ITALIAN_DICT + [(80, "chiesa", "noun", "church", ["chiese"]),
-                                              (81, "chiedere", "verb", "to ask", ["chiese", "chiesto"])])
-        c = self.build_with({"chiese": lambda prev: ("chiesa", "NOUN") if prev.lower() == "le"
-                             else ("chiedere", "VERB")})
-        got = [s["dst"] for s in self.sents(c, "chiesa")]
-        self.assertIn("The churches of Rome are beautiful.", got)
-        self.assertFalse([d for d in got if "asked" in d], got)
+    def test_an_italian_pack_is_the_same_with_an_analyzer_installed(self):
+        self.corpus("it", "en", self.IT_ROWS + FILLER_IT + CANE, solos=self.IT_SOLOS)
+        self.dictionary("it", ITALIAN_DICT + self.IT_DICT)
+        self.same_with_and_without("it", self.IT_RULES, ("chiesa", "soldi", "piano"))
 
-    def test_a_word_that_is_its_own_headword_keeps_its_sentences_whatever_the_analyzer_lemmatises(self):
-        # the second evaluation: with an analyzer, Turkish bana, Italian soldi, French sa had no sentence
-        # left -- the analyzer lemmatises them as ben, soldo, son, and the rule meant for a form two
-        # headwords share (chiese) gave the word's own sentences away
-        rows = [("Non ho soldi oggi.", "I have no money today."),
-                ("I soldi sono sul tavolo.", "The money is on the table."),
-                ("Tom ha bisogno di soldi.", "Tom needs money."),
-                ("Mi servono soldi per il treno.", "I need money for the train.")]
-        self.corpus("it", "en", rows + FILLER_IT + CANE)
-        self.dictionary("it", ITALIAN_DICT + [(82, "soldi", "noun", "money", []),
-                                              (83, "soldo", "noun", "penny, coin", ["soldi"])])
-        c = self.build_with({"soldi": lambda prev: ("soldo", "NOUN")})
-        got = [s["dst"] for s in self.sents(c, "soldi")]
-        self.assertGreaterEqual(len(got), 3, got)
+    def test_a_german_pack_is_the_same_with_an_analyzer_installed(self):
+        # 2.2's noun split from a verb form: a sentence's first Macht went by the analyzer's part of speech
+        self.corpus("de", "en", WhichWord.DE_MACHT + [("Macht verdirbt den Charakter.", "It corrupts character.")]
+                    + [("Er macht das jeden Tag.", "He does that every day.")])
+        self.dictionary("de", WhichWord.DE_DICT)
+        self.same_with_and_without("de", {
+            "macht": lambda prev: ("machen", "VERB") if prev.lower() in ("er", "sie", "was", "das")
+            else ("Macht", "NOUN")}, ("machen", "macht"))
 
-    def test_a_sentence_takes_only_the_senses_of_its_part_of_speech(self):
-        # piano is a noun (plan) and an adverb (slowly); "Parla piano del piano" holds both words
-        rows = [("Parla piano del piano nuovo.", "He talks slowly about the new plan."),
-                ("Parla piano del piano di Tom.", "He talks slowly about Tom's plan."),
-                ("Il piano è semplice.", "The plan is simple."),
-                ("Il nostro piano funziona.", "Our plan works."),
-                ("Il piano di Maria è buono.", "Maria's plan is good."),
-                ("Cammina piano, per favore.", "Walk slowly, please."),
-                ("Guida piano in città.", "Drive slowly in town.")]
-        self.corpus("it", "en", rows + FILLER_IT + CANE)
-        self.dictionary("it", [e for e in ITALIAN_DICT if e[1] != "piano"] + [
-            (90, "piano", "noun", "plan", ["piani"]), (91, "piano", "adv", "slowly, softly", [])])
-        adverb_after = {"parla", "cammina", "guida"}
-        c = self.build_with({"piano": lambda prev: ("piano", "ADV") if prev.lower() in adverb_after
-                             else ("piano", "NOUN")})
-        got = {s["dst"]: s["trans"] for s in self.sents(c, "piano")}
-        for d in ("He talks slowly about the new plan.", "He talks slowly about Tom's plan."):
-            if d in got:
-                self.assertEqual(got[d], "slowli", got)
+    def test_a_catalan_pack_is_the_same_with_an_analyzer_installed(self):
+        # a regrouped form (soc under ser) whose one stump sentence the analyzer used to give back
+        more = [("Sempre soc puntual a la feina.", "I am always on time at work."),
+                ("Aquí soc el cap de la colla.", "Here I am the head of the group."),
+                ("Ja soc gran per jugar.", "I am already old to play."),
+                ("Avui no soc al despatx.", "Today I am not at the office."),
+                ("Vaig seure al soc del jardí.", "I sat on the garden stump."),
+                ("Els socs del bosc són vells.", "The forest stumps are old."),
+                ("Hi ha socs per tot arreu.", "There are stumps everywhere."),
+                ("Vam cremar els socs secs.", "We burned the dry stumps.")]
+        self.corpus("ca", "en", WhichWord.CA_SOC + more + WhichWord.CA_FILL * 2)
+        self.dictionary("ca", WhichWord.CA_DICT)
+        self.same_with_and_without("ca", {
+            "soc": lambda prev: ("soc", "NOUN") if prev.lower() == "al" else ("ser", "AUX"),
+            "socs": lambda _p: ("soc", "NOUN")}, ("soc", "ser"))
+
+    def test_the_builder_never_imports_the_analyzer(self):
+        import ast
+        import subprocess
+        # driven: a whole build, with a dictionary and a sentence nobody translated, in a Python of its own
+        # (this one has imported the analyzer for the stand-in): the analyzer is never loaded
+        self.corpus("it", "en", self.IT_ROWS + FILLER_IT + CANE, solos=self.IT_SOLOS)
+        self.dictionary("it", ITALIAN_DICT + self.IT_DICT)
+        script = (
+            "import json, sys\n"
+            "sys.path.insert(0, %r); sys.path.insert(0, %r)\n"
+            "import corpus, lookup, getarasaac, getsyn, books, ytpages, wordpack\n"
+            "d = json.loads(sys.argv[1])\n"
+            "corpus.CORPUS_DIR = wordpack.CORPUS_DIR = d['corpus']; lookup.DICT_DIR = d['dict']\n"
+            "getarasaac.ARASAAC_DIR = d['arasaac']; getsyn.MT_DIR = d['mt']; books.BOOKS_DIR = d['books']\n"
+            "ytpages.VIDEOS = d['videos']\n"
+            "wordpack.build('it', 'en', say=lambda *_a: None)\n"
+            "print(json.dumps([m for m in sys.modules if m.startswith('analy')]))\n"
+        ) % (os.path.join(ROOT, "lib"), os.path.join(ROOT, "youtube", "lib"))
+        got = subprocess.run([sys.executable, "-c", script, json.dumps(self.dirs)], capture_output=True,
+                             text=True, timeout=600, cwd=self.tmp.name)
+        self.assertEqual(got.returncode, 0, got.stderr[-2000:])
+        self.assertTrue(os.path.isfile(wordpack.path_for("it", "en")))
+        self.assertEqual(json.loads(got.stdout.strip().splitlines()[-1]), [])
+        # and read: no module the build runs names it, not even in a branch the fixture does not reach
+        for mod in ("wordpack", "wordsense", "wordalign", "wordgen"):
+            with open(os.path.join(ROOT, "lib", mod + ".py"), encoding="utf-8") as fh:
+                tree = ast.parse(fh.read())
+            names = set()
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    names |= {a.name for a in node.names}
+                elif isinstance(node, ast.ImportFrom):
+                    names.add(node.module or "")
+            self.assertFalse({n for n in names if n.startswith("analy")}, mod)
+
 
 
 class Helps(Tree):
@@ -1777,32 +1842,6 @@ class WhichWord(Tree):
         self.assertEqual(b.form_key["soc"], "soc")
         self.assertNotIn("soc", b.regrouped)
 
-    def test_with_an_analyzer_a_regrouped_form_gives_the_other_word_its_sentence(self):
-        # the sentences regroup soc under ser; the one where the analyzer reads the noun soc comes back to the
-        # stump (alt_sentences) and leaves ser (refine)
-        class Fake(Analyzed.Fake):
-            def languages(self):
-                return ("ca",)
-        stump = ("Vaig seure al soc del jardí.", "I sat on the garden stump.")
-        socs = [("Els socs del bosc són vells.", "The forest stumps are old."),
-                ("Hi ha socs per tot arreu.", "There are stumps everywhere."),
-                ("Vam cremar els socs secs.", "We burned the dry stumps.")]
-        more = [("Sempre soc puntual a la feina.", "I am always on time at work."),
-                ("Aquí soc el cap de la colla.", "Here I am the head of the group."),
-                ("Ja soc gran per jugar.", "I am already old to play."),
-                ("Avui no soc al despatx.", "Today I am not at the office.")]
-        self.corpus("ca", "en", self.CA_SOC + more + [stump] + socs + self.CA_FILL * 2)
-        self.dictionary("ca", self.CA_DICT)
-        analyzer.reset([Fake({"soc": lambda prev: ("soc", "NOUN") if prev.lower() == "al" else ("ser", "AUX"),
-                              "socs": lambda _p: ("soc", "NOUN")})])
-        self.addCleanup(analyzer.reset, ())
-        with patch.object(wordpack, "EXPLAIN_RANK", 0):
-            c = self.build("ca", "en")
-        self.assertEqual(wordpack.about("ca", "en")["has"]["analysis"], "udpipe")
-        self.assertIn(stump[1], [s["dst"] for s in self.sents(c, "soc")])
-        self.assertNotIn(stump[1], [s["dst"] for s in self.sents(c, "ser")])
-        self.assertIn("I am your friend forever.", [s["dst"] for s in self.sents(c, "ser")])
-
     # -- 2.2: German case, sentence by sentence ------------------------------------------------------
     DE_MACHT = [("Er macht jeden Morgen seine Hausaufgaben.", "He does his homework every morning."),
                 ("Sie macht heute einen Kuchen.", "She is making a cake today."),
@@ -1832,22 +1871,6 @@ class WhichWord(Tree):
         for s in self.sents(c, "macht"):
             self.assertEqual(s["src"][s["at"]:s["at"] + s["len"]], "Macht")
         self.assertEqual(wordpack.about("de", "en")["has"]["split_by_case"], 3)
-
-    def test_with_an_analyzer_a_sentence_start_goes_by_its_part_of_speech(self):
-        class Fake(Analyzed.Fake):
-            def languages(self):
-                return ("de",)
-        rows = self.DE_MACHT + [("Macht verdirbt den Charakter.", "It corrupts character.")]
-        self.corpus("de", "en", rows)
-        self.dictionary("de", self.DE_DICT)
-        # (the stand-in reads a sentence's first word by the word before it, the last of the sentence before)
-        analyzer.reset([Fake({"macht": lambda prev: ("machen", "VERB") if prev.lower() in ("er", "sie", "was", "das")
-                              else ("Macht", "NOUN")})])
-        self.addCleanup(analyzer.reset, ())
-        b = self.loaded("de")
-        self.assertTrue(b.analyzer_here())
-        # the analyzer calls every sentence-start Macht a noun: four of them, with the mid-sentence two
-        self.assertEqual(b.df.get("Macht"), 5)
 
     # -- 2.3, 2.4, 2.5 --------------------------------------------------------------------------------
     def test_a_persian_colloquial_form_goes_to_its_word_through_the_normaliser(self):
@@ -2050,7 +2073,7 @@ class WhichWord(Tree):
         self.assertEqual(b.has["list_ranks_not_believed"], len(b.list_moved))
 
     def test_a_split_word_ranks_beside_a_word_the_corpus_moved_past_the_list(self):
-        # German with an analyzer (2.2's noun split from a verb form): a split word's rank is read from the
+        # German (2.2's noun split from a verb form): a split word's rank is read from the
         # list's neighbours, and one of them had just been moved past the end of the list (freq None): the
         # build stopped on None + 0.5.  Every count a split word may have gets a rank or None, never an error
         import types
@@ -2292,15 +2315,6 @@ class Solo(Tree):
         words = {s["src"][h["at"]:h["at"] + h["len"]]: h["gloss"] for h in json.loads(s["help"])}
         self.assertEqual(words.get("Metto"), "to put", words)
         self.assertEqual(words.get("torta"), "cake", words)
-
-    def test_the_analyzer_says_whose_a_shared_form_is(self):
-        analyzer.reset([Analyzed.Fake({"chiese": lambda prev: ("chiesa", "NOUN") if prev.lower() == "le"
-                                       else ("chiedere", "VERB")})])
-        self.addCleanup(analyzer.reset, ())
-        with patch.object(wordpack, "EXPLAIN_RANK", 0):
-            c = self.build_solo()
-        got = [s["ref"] for s in self.sents(c, "chiesa") if s["source"] == 5]
-        self.assertEqual(got, ["solo:7008"])
 
     def test_a_form_another_word_shares_needs_someone_to_say_whose(self):
         c = self.build_solo()
@@ -2574,6 +2588,7 @@ class Meanings(Tree):
         c = self.build()
         got = {k: [p for (p,) in c.execute("SELECT pid FROM pict WHERE key = ?", (k,))] for k in ("cane", "correre")}
         self.assertEqual(got, {"cane": [10], "correre": []})
+
 
 
 if __name__ == "__main__":

@@ -373,8 +373,8 @@ unsorted, reviews only.
   by the word's translated sentences → `sense` "one", `trans` that translation (or `''`, the dictionary's
   gloss then shown); more → "several", `trans` `''`; neither a gloss nor a translation → none read
   (`solo: no meaning to show`). A form another headword also has (`form_other`) is used only where the
-  collection's own analysis (`solo.ana`, the treebanks') or the analyzer's lemma (`refine`) says it is this
-  word's (`whose`); without either, `solo: a form another word shares`.
+  collection's own analysis (`solo.ana`, the treebanks') says it is this word's (`whose`); without it, or
+  where it names the other word, `solo: a form another word shares`.
 - **Order in `choose`**: after the translated sentences, the pivots and the second harder word's fallback,
   as a group of their own (the long ones, then the short ones while the word is short of three).
 - **Help**: every other word of the pack or the dictionary where it can be found in the sentence (`help`
@@ -633,15 +633,12 @@ These run in `load_words`, where the words and their ranks are made, before any 
   to هست), nor among grammar's words only. Catalan soc, era, estic, vas, pot, sap, vol, tens, he go to ser, estar, anar,
   poder, saber, voler, tenir, haver; Hindi सकता, आया, होता, कर to their verbs; Arabic أعرف, تفعل, نحب;
   German einen, weiß; English are, longer; French est, une. Persian کنه and توی go to کردن and در (2.3,
-  through `spoken_entry`, never for a name); Arabic وقد to قد (2.4, `peel(f, beyond=True)`). The other
-  readings are kept per form (`form_alt`): where an analyzer is installed, their sentences are offered to
-  the other word too, and `refine` keeps those it lemmatises as that word's (`alt_sentences`). `has` gains
+  through `spoken_entry`, never for a name); Arabic وقد to قد (2.4, `peel(f, beyond=True)`). `has` gains
   nothing; `_Builder.contested` and `regrouped` hold what was decided, for the evaluation.
 - **German nouns and verb forms by the capital, sentence by sentence** (2.2, `split_by_case`, for a
   language whose `lib/languages.json` entry says `noun_capitals`). Where a form is a capitalised noun's and a
   word written small (Macht and machen's macht, Glaube, Tat, Sucht, Jünger), each sentence goes to one of
-  them: in the middle of a sentence the capital says which; at its start the analyzer's part of speech
-  where one is installed, else the translation (which of the two words' meanings it names), else the form's
+  them: in the middle of a sentence the capital says which; at its start the translation (which of the two words' meanings it names), else the form's
   habit in the middle of its sentences. The corpus is not changed: as for Persian's joins, a noun's
   sentence reads the capitalised spelling through `rejoin`, and `df` counts it apart. Each word ranks by
   its own count; the list's line goes to whichever has more of the form's sentences, and the other ranks
@@ -1088,17 +1085,16 @@ Italian 48 s at 460 MB, Japanese 92 s at 666 MB, both finished. A phone's core i
 slower, so a phone builds Italian in about two to three minutes and Japanese in three to six; a
 real phone is the owner's to try.
 
-### The analyzer refines the grouping, on a computer only (spec: "to book against a book")
+### The builder uses no analyzer (decided 2026-12-04)
 
-`_Builder.analyzer_here`, `refine`, `_pos_fits`. Where Settings → Linguistic analysis has installed
-the language's analyzer (UDPipe; Farahidi or Starlang where they lead; never the Japanese and
-Chinese cutters, which cut the corpus already) and there is a dictionary, each word whose sentences
-hold a form another headword also has, or whose dictionary lines name more than one part of speech,
-has its sentences analysed in one request. A form the analyzer lemmatises as another headword
-leaves the word ("Tom chiese" is chiedere's, not chiesa's); one lemmatised as the word's own is
-never given away by the homograph rule; and a sentence is offered only the dictionary senses of the
-part of speech the analyzer gives the word there (`_UPOS`). `has.analysis` names the analyzer, or
-is false. Nothing needs it: a device, or a computer without it, builds as above.
+A pack is built the same whether Settings → Linguistic analysis has installed an analyzer or not, for
+every language, Persian included: `lib/wordpack.py` never imports `analyzer` (held by
+`tests/test_wordpack.py`, `NoAnalyzer`: the fixtures' packs of three languages built with a stand-in
+analyzer made available and without have the same rows in every table, and a build in a Python of its own
+never loads it). The second evaluation measured it before it was taken out: −8 to +6 usable words of
+levels 1–3 a pair, the same named checks passing, builds one to eight times longer. What stays is a
+collection's own analysis: a treebank sentence's lemma (`solo.ana`) still says whose a shared form is
+(`whose`). The reading help's analyzer is untouched.
 
 ### Measuring the packs (`tests/words_eval/`, the evaluations of 4 December 2026 and after)
 
@@ -1112,7 +1108,7 @@ same code (a changed measure is said in its report):
   the frequency lists, the corpora.
 * `measure.py <tree> <code> <gloss> <out>` builds one pack with `wordpack.TRACE` set. Each step
   that turns a sentence away from a word counts it under its name (`wordpack.STEPS`: length, band,
-  harder word unknown, pivot of another band, out of the pool, analyzer: another word's, harder word
+  harder word unknown, pivot of another band, out of the pool, harder word
   without a meaning, same sentence again, cap per translation, not placed, near-duplicate, taken out
   at the end, and for the sentences with no translation solo: another band, solo: a word not known,
   solo: a form another word shares, solo: no meaning to show); `TRACE` is `None` in Parseh, where each hook is one comparison. It writes, per level:
