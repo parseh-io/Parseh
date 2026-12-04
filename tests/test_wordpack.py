@@ -55,13 +55,28 @@ FILLER_IT += [("%s %s." % (a, b), "%s %s." % (c, d)) for a, c in (
     ("beve un caffè al bar", "drinks a coffee at the bar"))]
 
 
-def make_corpus(path, code, rows, numbers=False, pivots=(), mid_by=True):
+def make_corpus(path, code, rows, numbers=False, pivots=(), mid_by=True, solos=None):
     """A corpus as lib/getcorpus.py builds it.  `rows` [(src, dst)] or, with
     `numbers` (format 2), [(src, dst, src_no, dst_no, src_by, dst_by)].
     `pivots` [(src, dst, src_no, dst_no, via, mid, mid_no, routes)] make the
     pivot and ptok tables of docs/words.md; the middle's author is "carla",
-    or, `mid_by` False, a pivot table built before it was kept."""
+    or, `mid_by` False, a pivot table built before it was kept.  `solos`
+    (format 3) [(src, no, by, skill)] or dicts with the `solo` table's columns
+    (coll, grp, ref, licence, credit, ana) are the sentences nobody
+    translated; None makes a corpus of format 2, with no such table."""
     c = corpus.create(path)
+    if solos is None:
+        c.executescript("DROP TABLE IF EXISTS stok; DROP TABLE IF EXISTS solo; DROP TABLE IF EXISTS coll;")
+    for r in solos or ():
+        r = r if isinstance(r, dict) else dict(zip(("src", "src_no", "src_by", "skill"), r))
+        r = dict({"coll": "tatoeba", "grp": 1, "ref": "solo:%s" % r.get("src_no"), "licence": "CC BY 2.0 FR",
+                  "credit": "{}", "ana": "", "src_no": None, "src_by": None, "skill": None}, **r)
+        sid = c.execute("INSERT INTO solo (src, coll, grp, ref, src_no, src_by, skill, licence, credit, ana) "
+                        "VALUES (?,?,?,?,?,?,?,?,?,?)", tuple(r[k] for k in (
+                            "src", "coll", "grp", "ref", "src_no", "src_by", "skill", "licence", "credit",
+                            "ana"))).lastrowid
+        c.executemany("INSERT INTO stok VALUES (?,?)",
+                      [(w, sid) for w in dict.fromkeys(corpus.words_of(code, r["src"]))])
     # corpus.create makes today's format (2: numbers and the pivot tables);
     # a fixture of an older corpus takes away what that one did not have.
     if not numbers:
@@ -1632,6 +1647,183 @@ class Grouping(Tree):
         self.assertEqual(self.key_of(c, "comprata"), "comprare")
         self.assertIn("comprata", {s["form"] for s in self.sents(c, "comprare")})
 
+
+
+# SENTENCES NOBODY TRANSLATED (lane D, the improvements' 5.2)
+SOLO_DICT = [
+    (1, "il", "article", "the", ["la", "lo", "le"]), (2, "essere", "verb", "to be", ["è", "sono"]),
+    (3, "forno", "noun", "oven", ["forni"]), (4, "nonna", "noun", "grandmother", []),
+    (5, "vecchio", "adj", "old", ["vecchia", "vecchie"]), (6, "molto", "adv", "very", []),
+    (7, "caldo", "adj", "hot", ["calda"]), (8, "adesso", "adv", "now", []),
+    (9, "mettere", "verb", "to put", ["metto"]), (10, "torta", "noun", "cake", []),
+    (11, "nel", "prep", "in the", []), (12, "della", "prep", "of the", ["del"]),
+    (13, "e", "conj", "and", []), (14, "pronto", "adj", "ready", ["pronta"]),
+    (15, "questo", "pron", "this", ["questa"]), (16, "non", "adv", "not", []),
+    (17, "funzionare", "verb", "to work", ["funziona"]), (18, "riva", "noun", "shore\nbank", []),
+    (19, "fiume", "noun", "river", []), (20, "bello", "adj", "beautiful", ["bella"]),
+    (21, "chiesa", "noun", "church", ["chiese"]), (22, "chiedere", "verb", "to ask", ["chiese"]),
+    (23, "cane", "noun", "dog", ["cani"]), (24, "grande", "adj", "big", []),
+    (25, "sulla", "prep", "on the", []), (26, "Roma", "name", "Rome", []),
+]
+SOLO_PAIRS = [
+    ("Il forno è molto caldo adesso.", "The oven is very hot now."),
+    ("La riva del fiume è bella.", "The bank of the river is beautiful."),
+    ("La chiesa è vecchia e bella.", "The church is old and beautiful."),
+    ("Le chiese di Roma sono belle.", "The churches of Rome are beautiful."),
+    ("Il gatto è nel giardino adesso.", "The cat is in the garden now."),
+    ("Il cane è vecchio e molto bello.", "The dog is old and very beautiful."),
+    ("Il cane della nonna è grande.", "Grandmother's dog is big."),
+    ("Questo cane non è molto grande.", "This dog is not very big."),
+    ("La nonna è molto vecchia adesso.", "Grandmother is very old now."),
+    ("La torta è pronta adesso.", "The cake is ready now."),
+    ("Questa torta è molto bella.", "This cake is very beautiful."),
+] + FILLER_IT
+SOLOS = [
+    ("Il forno della nonna è vecchio.", 7001, "lucia", 5),
+    ("Metto la torta nel forno adesso.", 7002, "marco", 3),
+    ("Il forno è caldo e la torta è pronta.", 7003, "", None),
+    ("Questo forno sgangherato non funziona.", 7004, "ann", 5),         # a word the pack does not know
+    ("Il forno!", 7005, "ann", 5),                                                            # too short
+    ("Il forno della nonna è molto vecchio.", 7006, "ann", 3),                      # a near-duplicate
+    ("La nonna è sulla riva del fiume adesso.", 7007, "lucia", 5),
+    ("Le chiese sono molto vecchie.", 7008, "lucia", 5),
+    ("Il cane della nonna è vecchio.", 7009, "lucia", 5),            # cane has three translated already
+]
+
+
+class Solo(Tree):
+    """Sentences a person wrote that nobody translated (source 5): read only for a word short of three,
+    held to the rules of any sentence, a native speaker's preferred, and sorted by the sense rule."""
+
+    def tearDown(self):
+        wordpack.TRACE = None
+        super().tearDown()
+
+    def build_solo(self, solos=SOLOS, **kw):
+        import collections
+        self.corpus("it", "en", SOLO_PAIRS, numbers=False, solos=solos)
+        self.dictionary("it", SOLO_DICT)
+        wordpack.TRACE = collections.defaultdict(collections.Counter)
+        with patch.object(wordpack, "GRAMMAR_RANK", 0):
+            return self.build(**kw)
+
+    def test_a_word_short_of_three_takes_them_after_its_translated_ones(self):
+        c = self.build_solo()
+        got = self.sents(c, "forno")
+        self.assertEqual([s["source"] for s in got], [1, 5, 5, 5], [s["src"] for s in got])
+        solo = got[1:]
+        self.assertEqual({s["ref"] for s in solo}, {"solo:7001", "solo:7002", "solo:7003"})
+        for s in solo:
+            self.assertEqual((s["dst"], s["hit"], s["whole"]), ("", "", 0))
+            self.assertEqual(s["src"][s["at"]:s["at"] + s["len"]], s["form"])
+            self.assertEqual(s["level"], c.execute("SELECT level FROM word WHERE key='forno'").fetchone()[0])
+        o = json.loads(solo[0]["origin"])
+        self.assertEqual((o["source"], o["collection"], o["group"], o["licence"], o["sense"]),
+                         ("solo", "tatoeba", 1, "CC BY 2.0 FR", "one"))
+        self.assertEqual(o["tatoeba"], [{"no": 7001, "by": "lucia", "lang": "it"}])
+        self.assertTrue(o["native"])
+        # a native speaker's first: the same score but for the author (7001 and 7003 are alike in length)
+        self.assertEqual(solo[0]["ref"], "solo:7001")
+        self.assertNotIn("native", json.loads(solo[2]["origin"]))
+        has = wordpack.about("it", "en")["has"]
+        self.assertTrue(has["solo"])
+        self.assertEqual(has["used"]["solo"], len(c.execute("SELECT 1 FROM sent WHERE source=5").fetchall()))
+        keys = {k for (k,) in c.execute("SELECT key FROM sent WHERE source = 5")}
+        self.assertTrue({"forno", "riva"} <= keys, keys)
+        self.assertEqual(has["solo_words"], len(keys))
+
+    def test_one_meaning_goes_to_that_meaning_several_stay_unsorted(self):
+        c = self.build_solo()
+        forno = [s for s in self.sents(c, "forno") if s["source"] == 5]
+        main = c.execute("SELECT trans FROM trans WHERE key='forno' ORDER BY n DESC").fetchone()
+        self.assertEqual({s["trans"] for s in forno}, {main[0] if main else ""})
+        riva = [s for s in self.sents(c, "riva") if s["source"] == 5]
+        self.assertEqual([(s["ref"], s["trans"], json.loads(s["origin"])["sense"]) for s in riva],
+                         [("solo:7007", "", "several")])
+
+    def test_the_rules_of_any_sentence_hold(self):
+        c = self.build_solo()
+        refs = {s["ref"] for s in self.sents(c, "forno")}
+        for no in (7004, 7005, 7006):
+            self.assertNotIn("solo:%d" % no, refs)
+        why = wordpack.TRACE["forno"]
+        self.assertEqual(why["solo: a word not known"], 1, dict(why))
+        self.assertGreaterEqual(why["length"], 1, dict(why))
+        self.assertGreaterEqual(why["near-duplicate"], 1, dict(why))
+        self.assertTrue(set(why) <= set(wordpack.STEPS), dict(why))
+
+    def test_a_word_with_three_translated_reads_none(self):
+        c = self.build_solo()
+        self.assertEqual({s["source"] for s in self.sents(c, "cane")}, {1})
+
+    def test_every_other_word_is_tapped_for_its_meaning(self):
+        c = self.build_solo()
+        s = next(s for s in self.sents(c, "forno") if s["ref"] == "solo:7001")
+        hs = json.loads(s["help"])
+        words = {s["src"][h["at"]:h["at"] + h["len"]]: h["gloss"] for h in hs}
+        self.assertEqual(words.get("nonna"), "grandmother", hs)
+        self.assertEqual(words.get("vecchio"), "old", hs)
+        self.assertNotIn("forno", words)
+
+    def test_a_word_only_the_dictionary_knows_is_the_one_harder_word_glossed_there(self):
+        c = self.build_solo()
+        s = next(s for s in self.sents(c, "forno") if s["ref"] == "solo:7002")
+        words = {s["src"][h["at"]:h["at"] + h["len"]]: h["gloss"] for h in json.loads(s["help"])}
+        self.assertEqual(words.get("Metto"), "to put", words)
+        self.assertEqual(words.get("torta"), "cake", words)
+
+    def test_the_analyzer_says_whose_a_shared_form_is(self):
+        analyzer.reset([Analyzed.Fake({"chiese": lambda prev: ("chiesa", "NOUN") if prev.lower() == "le"
+                                       else ("chiedere", "VERB")})])
+        self.addCleanup(analyzer.reset, ())
+        with patch.object(wordpack, "EXPLAIN_RANK", 0):
+            c = self.build_solo()
+        got = [s["ref"] for s in self.sents(c, "chiesa") if s["source"] == 5]
+        self.assertEqual(got, ["solo:7008"])
+
+    def test_a_form_another_word_shares_needs_someone_to_say_whose(self):
+        c = self.build_solo()
+        self.assertNotIn(5, {s["source"] for s in self.sents(c, "chiesa")})
+        self.assertGreaterEqual(wordpack.TRACE["chiesa"]["solo: a form another word shares"], 1)
+
+    def test_a_collections_own_analysis_says_whose(self):
+        solos = [s for s in SOLOS if s[1] != 7008] + [
+            {"src": "Le chiese sono molto vecchie.", "src_no": None, "coll": "treebank", "grp": 3,
+             "ref": "ud:it_isdt:42", "licence": "CC BY-NC-SA 3.0",
+             "credit": json.dumps({"credit": "Italian ISDT", "link": "https://example.org/isdt"}),
+             "ana": json.dumps([["Le", "il", "DET"], ["chiese", "chiesa", "NOUN"]])}]
+        c = self.build_solo(solos)
+        got = [s for s in self.sents(c, "chiesa") if s["source"] == 5]
+        self.assertEqual([s["ref"] for s in got], ["ud:it_isdt:42"])
+        o = json.loads(got[0]["origin"])
+        self.assertEqual((o["collection"], o["group"], o["licence"], o["credit"], o["link"]),
+                         ("treebank", 3, "CC BY-NC-SA 3.0", "Italian ISDT", "https://example.org/isdt"))
+        self.assertNotIn("tatoeba", o)
+        # and a treebank's sentence the analysis gives to the other word is not chiesa's
+        solos[-1] = dict(solos[-1], ana=json.dumps([["chiese", "chiedere", "VERB"]]))
+        self.tearDown()
+        self.setUp()
+        c = self.build_solo(solos)
+        self.assertNotIn(5, {s["source"] for s in self.sents(c, "chiesa")})
+
+    def test_an_earlier_collection_comes_first(self):
+        solos = [s for s in SOLOS if s[1] not in (7001, 7002, 7003, 7005, 7006)] + [
+            {"src": "Il forno della nonna è vecchio.", "coll": "commonvoice", "grp": 2,
+             "ref": "cv:abc", "licence": "CC0 1.0"},
+            ("Il forno è caldo e la torta è pronta.", 7003, "", None)]
+        c = self.build_solo(solos)
+        got = [s["ref"] for s in self.sents(c, "forno") if s["source"] == 5]
+        self.assertEqual(got, ["solo:7003", "cv:abc"])
+
+    def test_a_corpus_of_format_two_has_none(self):
+        self.corpus("it", "en", SOLO_PAIRS, solos=None)
+        self.dictionary("it", SOLO_DICT)
+        with patch.object(wordpack, "GRAMMAR_RANK", 0):
+            c = self.build()
+        self.assertFalse(c.execute("SELECT 1 FROM sent WHERE source = 5").fetchall())
+        has = wordpack.about("it", "en")["has"]
+        self.assertFalse(has["solo"])
+        self.assertEqual(has["used"]["solo"], 0)
 
 
 if __name__ == "__main__":

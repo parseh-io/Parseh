@@ -130,6 +130,11 @@ def helps(has, code="", lengths=None):
         out.append("sentences through a third language")
     if (used.get("chunks") if used is not None else has.get("chunks")):
         out.append("your own glossed chunks")
+    if used is not None and used.get("solo"):
+        # the improvements' 5.3: the source named, and how many words it helps
+        n = has.get("solo_words") or 0
+        out.append("sentences with no translation, shown with the dictionary's meaning%s"
+                   % (" (%d word%s had too few translated ones)" % (n, "" if n == 1 else "s") if n else ""))
     # the sentence lengths the pack chose (wordpack.lengths_from), in the corpus's own words: a
     # Japanese or Chinese sentence is counted in the pieces it was cut into
     if isinstance(lengths, dict) and lengths.get("min"):
@@ -206,8 +211,12 @@ def corpus_state(code, gloss):
         size = os.path.getsize(c.path_for(code, gloss))
     except OSError:
         size = 0
+    # AN OLDER FORMAT (corpus.DB_FORMAT): it keeps working, and has no sentences with no translation; the
+    # pair's page offers to get the sentences again, its size said first (the improvements' 7.4)
+    fmt = c.format_of(code, gloss)
     return {"installed": True, "pairs": meta.get("pairs", ""), "built": meta.get("built", ""), "size": size,
-            "licence": meta.get("licence", ""), "source": meta.get("source", "")}
+            "licence": meta.get("licence", ""), "source": meta.get("source", ""),
+            "format": fmt, "old": bool(fmt and fmt < c.DB_FORMAT), "solo": meta.get("solo", "")}
 
 
 def pack_state(code, gloss, corpus_built=""):
@@ -552,7 +561,7 @@ def exercise_view(code, r, studio_base="/studio"):
            "next_due": r.get("next_due"), "preview": r.get("preview") or {}, "post": r["post"],
            "html": render(code, ex, studio_base)}
     for k in ("form", "graded", "hint", "accept", "near", "judge_lang", "origin", "sentence", "trans", "word",
-              "answer", "markdown", "footnotes", "direction", "help"):
+              "answer", "markdown", "footnotes", "direction", "help", "cue"):
         out[k] = ex.get(k)
     out["form_name"] = wordgen.FORMS.get(ex.get("form"), "")
     out["form1"] = bool(r.get("form1"))
@@ -832,10 +841,14 @@ def word_page(code, gloss, key):
     unit = units[0]["key"] if units else w["key"]
     for s in sents:
         o = s.get("origin") or {}
-        parts.append('<div class="wd-sent%s" data-ref="%s"><p %s class="wd-src">%s</p><p class="wd-dst" '
-                     'lang="%s" dir="%s">%s</p><p class="wd-origin">%s</p><p class="wd-acts">%s</p></div>'
+        # a sentence with no translation says so where the translation would be, in the page's own language
+        dst = ('<p class="wd-dst" lang="%s" dir="%s">%s</p>' % (esc(G.code), esc(G.dir), esc(s["dst"]))
+               if s.get("dst") else '<p class="wd-dst wd-dim" data-no-translation>No translation: the '
+               'exercise shows the meaning from the dictionary.</p>')
+        parts.append('<div class="wd-sent%s" data-ref="%s"><p %s class="wd-src">%s</p>%s'
+                     '<p class="wd-origin">%s</p><p class="wd-acts">%s</p></div>'
                      % (" wd-blocked" if s.get("blocked") else "", esc(s["ref"]), tl, esc(s["src"]),
-                        esc(G.code), esc(G.dir), esc(s["dst"]), origin_html(o),
+                        dst, origin_html(o),
                         "Marked as a bad sentence: never used." if s.get("blocked") else
                         '<button type="button" class="wd-btn" data-keep-ref="%s" data-unit="%s">Keep this one</button>'
                         % (esc(s["ref"]), esc(unit))))
@@ -890,6 +903,13 @@ def origin_html(o):
                                      esc(o["book"]), ", %s" % esc(o["place"]) if o.get("place") else ""))
     if o.get("entry"):
         bits.append("Wiktionary: %s" % esc(o["entry"]))
+    if o.get("source") == "solo" and not o.get("tatoeba"):
+        # another collection's sentence with no translation: named and linked as it asks (lane E's)
+        bits.append(esc(o.get("credit") or o.get("name") or ""))
+        if o.get("link"):
+            bits.append('<a href="%s" target="_blank" rel="noopener">%s</a>' % (esc(o["link"]), esc(o["link"])))
+        if o.get("cite"):
+            bits.append(esc(o["cite"]))
     if o.get("licence"):
         bits.append(esc(o["licence"]))
     return " &middot; ".join(bits)

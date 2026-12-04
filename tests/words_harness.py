@@ -161,7 +161,9 @@ def serve_it(tmp, port):
 
     def no_network(kind, key, fresh=False):
         if kind == "corpus":
-            return {"download": 12 * 1048576, "kept": 30 * 1048576, "disk_peak": 40 * 1048576}
+            # (and of it, the sentences nobody translated: getcorpus.plan's `solo`, said apart)
+            return {"download": 12 * 1048576, "kept": 30 * 1048576, "disk_peak": 40 * 1048576,
+                    "solo": 3 * 1048576, "solo_measured": False}
         return plan(kind, key, fresh)
     serve.reading_plan = no_network
 
