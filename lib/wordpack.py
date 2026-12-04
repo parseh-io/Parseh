@@ -59,6 +59,12 @@ SOLO_ORIGIN = "solo"
 # declaration in Tatoeba's user_languages export (corpus `solo.skill`, getcorpus.NATIVE_SKILL)
 NATIVE_BONUS = 1.5
 NATIVE_SKILL = 5
+# THE GROUPS INSIDE A SOURCE (the improvements brief 6.8): source 1's pairs from outside Tatoeba carry their
+# collection's group (corpus.PAIR_GROUPS: CoVoST's and the stories' 0, level with Tatoeba's; the phrasebooks' 1;
+# Global Voices' 2).  A later group's sentence only takes a place an earlier one left open: in a word's pool
+# its score counts this much more for each group (a score is about 2 to 9, its costs at most some 20), so
+# it never pushes an earlier group's out, and `choose` takes the groups one after the other.
+GROUP_STEP = 100.0
 # how many of a word's sentences with no translation are read from the corpus (best groups and native
 # speakers first) before the rules weigh them: the same bound as the pivoted pairs'
 SOLO_READ = 200
@@ -619,6 +625,16 @@ class _Builder:
         # pack is built as before
         self.solo = {"solo", "stok"} <= tabs
         self.solo_need, self._dkey = {}, {}
+        # PAIRS FROM OUTSIDE TATOEBA (lib/outside/, corpus `xpair`): merged with Tatoeba's for this build
+        self.outside, self.x_offset, self.xgrp, self.x_piv, self.xcredit = False, 0, {}, False, {}
+        if {"xpair", "xtok"} <= tabs and self.c.execute("SELECT 1 FROM xpair LIMIT 1").fetchone():
+            self.merge_outside()
+        if "coll" in tabs and "credit" in _cols(self.c, "coll"):
+            for key, credit in self.c.execute("SELECT key, credit FROM main.coll WHERE credit != ''"):
+                try:
+                    self.xcredit[key] = json.loads(credit)
+                except ValueError:
+                    pass
         self.has.update(numbers=self.numbers, pivots=self.pivots, solo=self.solo)
         step = [self.meter.share(a, b) for a, b in
                 ((0.0, 0.12), (0.12, 0.22), (0.22, 0.5), (0.5, 0.56), (0.56, 0.97))]
@@ -673,6 +689,70 @@ class _Builder:
                 self.dict.close()
         self.meter.end()
         return out_path
+
+    def merge_outside(self):
+        """THE PAIRS FROM OUTSIDE TATOEBA, MERGED FOR THIS BUILD.  The corpus keeps them in tables of their own
+        (`xpair`, `xtok`), never in `pair`, so the reading help never shows one; the builder reads one `pair`
+        and one `tok`.  So it makes temporary ones of the same names, which SQLite reads before the file's
+        own: Tatoeba's rows as they are, then the outside ones with their ids moved past Tatoeba's
+        (`x_offset`), each pair's words still one run of `tok` in pair order.  `df` gains their counts.  A
+        Global Voices pair translated on both sides (`piv`) joins `pivot` instead: source 4.  The corpus file
+        is not written (it is opened read-only); the temporary tables go with the connection."""
+        c = self.c
+        off = c.execute("SELECT COALESCE(MAX(id), 0) FROM main.pair").fetchone()[0]
+        self.x_offset, self.outside = off, True
+        nums = ", src_no, dst_no, src_by, dst_by" if self.numbers else ""
+        c.execute("CREATE TEMP TABLE pair (id INTEGER PRIMARY KEY, src TEXT NOT NULL, dst TEXT NOT NULL, "
+                  "src_no INTEGER, dst_no INTEGER, src_by TEXT, dst_by TEXT, coll TEXT, grp INTEGER, ref TEXT, "
+                  "credit TEXT)")
+        c.execute("INSERT INTO temp.pair (id, src, dst%s) SELECT id, src, dst%s FROM main.pair" % (nums, nums))
+        c.execute("INSERT INTO temp.pair (id, src, dst, coll, grp, ref, credit) "
+                  "SELECT id + ?, src, dst, coll, grp, ref, credit FROM main.xpair WHERE piv = 0", (off,))
+        c.execute("CREATE TEMP TABLE tok (word TEXT NOT NULL, pair_id INTEGER NOT NULL)")
+        c.execute("INSERT INTO temp.tok (word, pair_id) SELECT word, pair_id FROM main.tok ORDER BY rowid")
+        c.execute("INSERT INTO temp.tok (word, pair_id) SELECT t.word, t.xpair_id + ? FROM main.xtok t "
+                  "JOIN main.xpair p ON p.id = t.xpair_id WHERE p.piv = 0 ORDER BY t.rowid", (off,))
+        c.execute("CREATE INDEX temp.tok_ix ON tok(word)")
+        c.execute("CREATE TEMP TABLE df (word TEXT PRIMARY KEY, n INTEGER NOT NULL)")
+        c.execute("INSERT INTO temp.df SELECT word, n FROM main.df")
+        c.execute("INSERT INTO temp.df (word, n) SELECT t.word, COUNT(*) FROM main.xtok t "
+                  "JOIN main.xpair p ON p.id = t.xpair_id WHERE p.piv = 0 GROUP BY t.word "
+                  "ON CONFLICT(word) DO UPDATE SET n = n + excluded.n")
+        self.xgrp = {pid + off: g for pid, g in c.execute("SELECT id, grp FROM main.xpair WHERE piv = 0 AND grp > 0")}
+        if c.execute("SELECT 1 FROM main.xpair WHERE piv = 1 LIMIT 1").fetchone():
+            poff = c.execute("SELECT COALESCE(MAX(id), 0) FROM main.pivot").fetchone()[0] if self.pivots else 0
+            c.execute("CREATE TEMP TABLE pivot (id INTEGER PRIMARY KEY, src TEXT NOT NULL, dst TEXT NOT NULL, "
+                      "src_no INTEGER, dst_no INTEGER, src_by TEXT, dst_by TEXT, via TEXT NOT NULL, mid TEXT NOT NULL, "
+                      "mid_no INTEGER, routes INTEGER NOT NULL, mid_by TEXT, coll TEXT, grp INTEGER, ref TEXT, "
+                      "credit TEXT)")
+            c.execute("CREATE TEMP TABLE ptok (word TEXT NOT NULL, pivot_id INTEGER NOT NULL)")
+            if self.pivots:
+                c.execute("INSERT INTO temp.pivot (id, src, dst, src_no, dst_no, src_by, dst_by, via, mid, mid_no, "
+                          "routes%s) SELECT id, src, dst, src_no, dst_no, src_by, dst_by, via, mid, mid_no, routes%s "
+                          "FROM main.pivot" % ((", mid_by",) * 2 if self.mid_by else ("", "")))
+                c.execute("INSERT INTO temp.ptok SELECT word, pivot_id FROM main.ptok ORDER BY rowid")
+            c.execute("INSERT INTO temp.pivot (id, src, dst, via, mid, routes, coll, grp, ref, credit) "
+                      "SELECT id + ?, src, dst, '', '', 1, coll, grp, ref, credit FROM main.xpair WHERE piv = 1",
+                      (poff,))
+            c.execute("INSERT INTO temp.ptok SELECT t.word, t.xpair_id + ? FROM main.xtok t "
+                      "JOIN main.xpair p ON p.id = t.xpair_id WHERE p.piv = 1 ORDER BY t.rowid", (poff,))
+            c.execute("CREATE INDEX temp.ptok_ix ON ptok(word)")
+            self.pivots, self.x_piv, self.mid_by = True, True, True
+
+    def outside_origin(self, coll, grp, credit, source):
+        """The origin of a pair from outside Tatoeba: its collection, group, licence and what it asks to be
+        named (its own credit, else its collection's)."""
+        try:
+            extra = json.loads(credit) if credit else {}
+        except ValueError:
+            extra = {}
+        if not extra:
+            extra = self.xcredit.get(coll, {})
+        o = {"source": source, "collection": coll, "group": grp or 0}
+        for k in ("name", "credit", "link", "link_other", "cite", "licence"):
+            if extra.get(k):
+                o[k] = extra[k]
+        return o
 
     def gloss_pass(self, at):
         """The gloss language's counts, for telling a translation from a word
@@ -1142,7 +1222,8 @@ class _Builder:
         One read of `tok` in row order, which is pair order (under a second for
         Italian-English's 700,000 pairs)."""
         hist, cur, n, pairs = {}, None, 0, 0
-        for (pid,) in self.c.execute("SELECT pair_id FROM tok"):
+        # TATOEBA'S OWN: the pairs from outside (CoVoST's 250,000 short ones) never move the range
+        for (pid,) in self.c.execute("SELECT pair_id FROM main.tok"):
             if pid != cur:
                 if cur is not None:
                     hist[n] = hist.get(n, 0) + 1
@@ -1201,6 +1282,7 @@ class _Builder:
         cur_pid, first, bag = None, 0, []
 
         short_n, max_n = self.lens["short"], self.lens["max"]
+        xgrp = self.xgrp
 
         def done(pid, first, bag):
             n = len(bag)
@@ -1245,6 +1327,8 @@ class _Builder:
                 for k, f in mine.items():
                     others = [frank.get(x, 1 << 20) for x in bag if fkey.get(x) != k]
                     s = self.score(others, n) + cost + (0.0 if frank.get(f) == rarest else RAREST_FIRST)
+                    if xgrp:
+                        s += GROUP_STEP * xgrp.get(pid, 0)
                     self.push(words[k], (-s, pid, first, n, dup, f, hard))
                     offered.add(k)
                 hard = hard + tuple(f for f, x in zip(bag, lv) if x == band)
@@ -1968,13 +2052,21 @@ class _Builder:
         if not w.pool:
             return []
         pool = {item[1]: item for item in w.pool}
-        cols = "id, src, dst" + (", src_no, dst_no, src_by, dst_by" if self.numbers else "")
+        cols = "id, src, dst" + (", src_no, dst_no, src_by, dst_by" if self.numbers else ", 0, 0, 0, 0") + (
+            ", coll, grp, ref, credit" if self.outside else "")
         rows = self.c.execute("SELECT %s FROM pair WHERE id IN (%s)" % (
             cols, ",".join("?" * len(pool))), list(pool)).fetchall()
         out = []
         for r in rows:
             negs, pid, first, n, dup, form, hard = pool[r[0]]
             src, dst = r[1], r[2]
+            if self.outside and r[7]:
+                # A PAIR FROM OUTSIDE TATOEBA: its collection named, its group kept for `choose`
+                grp = r[8] or 0
+                out.append({"src": src, "dst": dst, "form_f": form, "score": -negs - GROUP_STEP * grp, "n": n,
+                            "dup": dup, "source": 1, "grp": grp, "whole": 1, "pid": pid, "first": first,
+                            "hard": hard, "ref": r[9], "origin": self.outside_origin(r[7], grp, r[10], "tatoeba")})
+                continue
             origin = {"source": "tatoeba", "licence": TATOEBA_LICENCE}
             nos = None
             if self.numbers:
@@ -2078,11 +2170,13 @@ class _Builder:
         forms = sorted(w.forms)
         rows = self.c.execute(
             "SELECT DISTINCT p.id, p.src, p.dst, p.src_no, p.dst_no, p.src_by, p.dst_by, p.via, "
-            "p.mid, p.mid_no, p.routes, %s FROM ptok t JOIN pivot p ON p.id = t.pivot_id "
+            "p.mid, p.mid_no, p.routes, %s, %s FROM ptok t JOIN pivot p ON p.id = t.pivot_id "
             "WHERE t.word IN (%s) LIMIT 200" % ("p.mid_by" if self.mid_by else "NULL",
+                                               "p.coll, p.grp, p.ref, p.credit" if self.x_piv else
+                                               "NULL, NULL, NULL, NULL",
                                                ",".join("?" * len(forms))), forms).fetchall()
         out = []
-        for (pid, src, dst, sno, dno, sby, dby, via, mid, mno, routes, mby) in rows:
+        for (pid, src, dst, sno, dno, sby, dby, via, mid, mno, routes, mby, xcoll, xgrp, xref, xcred) in rows:
             ws = self.words_of(src)
             if not (self.lens["short"] <= len(ws) <= self.lens["max"]):
                 continue
@@ -2096,6 +2190,13 @@ class _Builder:
                 continue
             s = (self.score(ranks, len(ws)) - (1.5 if (routes or 0) >= 2 else 0.0)
                  + (RAREST_FIRST if any(r > w.rank for r in ranks) else 0.0) + HELP_COST * len(hard))
+            if xcoll:
+                # a Global Voices pair whose two stories were each translated from a third language
+                out.append({"src": src, "dst": dst, "form_f": hit[0], "score": s, "n": len(ws),
+                            "dup": hash(frozenset(ws)), "source": 4, "grp": xgrp or 0, "whole": 0, "words": ws,
+                            "hard": hard, "ref": xref,
+                            "origin": dict(self.outside_origin(xcoll, xgrp, xcred, "pivot"), pivoted=True)})
+                continue
             origin = {"source": "pivot", "licence": TATOEBA_LICENCE, "via": via or "",
                       "mid": mid or "", "routes": routes or 1}
             if sno is not None:
@@ -2275,6 +2376,8 @@ class _Builder:
                 extra = json.loads(credit or "{}")
             except ValueError:
                 extra = {}
+            if not extra and coll != "tatoeba":
+                extra = self.xcredit.get(coll, {})       # the collection's own credit, kept once in `coll`
             if isinstance(extra, dict):
                 for k in ("credit", "link", "cite", "name"):
                     if extra.get(k):
@@ -2748,7 +2851,12 @@ class _Builder:
         mn = self.lens["min"]
         fall = [s for s in cands if self.fallback(s)]
         rest = [s for s in cands if not self.fallback(s)]
-        groups = [[s for s in rest if s["source"] not in (4, 5)], [s for s in rest if s["source"] == 4]]
+        # each group of a source after the one before it (6.8): a later group's sentence, long or short, only
+        # takes a place the earlier ones left open
+        groups = [[s for s in rest if s["source"] not in (4, 5) and s.get("grp", 0) == g]
+                  for g in sorted({s.get("grp", 0) for s in rest if s["source"] not in (4, 5)})]
+        groups += [[s for s in rest if s["source"] == 4 and s.get("grp", 0) == g]
+                   for g in sorted({s.get("grp", 0) for s in rest if s["source"] == 4})]
         # sentences with no translation (source 5) after everything translated, the second harder word's too
         solos = [s for s in rest if s["source"] == SOURCE_SOLO]
 
@@ -3217,6 +3325,37 @@ class _Builder:
         self.has["helped"] = kept
         self.has["help_dropped"] = len(gone)
 
+    def collections_used(self):
+        """has["collections"]: for each collection a sentence of the pack came from, other than Tatoeba's
+        own, {"sentences": how many of its sentences the pack keeps, "words": how many words have one, "reached": how many
+        words reached three sentences because of it (fewer than three without its)}.  Counted on the pack
+        as it stays, for the pair's page and the evaluation."""
+        per, by_word, refs = {}, {}, {}
+        for key, ref, origin in self.out.execute("SELECT key, ref, origin FROM sent"):
+            try:
+                coll = json.loads(origin or "{}").get("collection")
+            except ValueError:
+                coll = None
+            if not coll or coll == "tatoeba":
+                coll = None
+            d = by_word.setdefault(key, {})
+            d[coll] = d.get(coll, 0) + 1
+            if coll:
+                per.setdefault(coll, {"sentences": 0, "words": 0, "reached": 0})
+                refs.setdefault(coll, set()).add(ref)
+        for key, d in by_word.items():
+            total = sum(d.values())
+            for coll, n in d.items():
+                if coll is None:
+                    continue
+                per[coll]["words"] += 1
+                if total >= 3 > total - n:
+                    per[coll]["reached"] += 1
+        for coll, got in refs.items():
+            per[coll]["sentences"] = len(got)            # one sentence a row of each word it serves
+        if per or self.outside:
+            self.has["collections"] = per
+
     def finish(self, cmeta):
         o = self.out
         # target words sharing a translation: "another word", never a distractor
@@ -3230,6 +3369,7 @@ class _Builder:
                             rows.append((a, b))
         o.executemany("INSERT INTO syn VALUES (?,?)", sorted(set(rows)))
         self.help_glosses()
+        self.collections_used()
         core = self.core_check()
         if core is not None:
             self.has["core_seeded"] = core["seeded"]
