@@ -317,8 +317,41 @@ sorted to or `''`, `help` every other word of it with its meaning, and `origin`:
 ```
 
 `sense` "one": the word has one meaning, the sentence is that meaning's and may introduce the word; "several":
-unsorted, reviews only. Which words get such a sentence (a word short of three from the sources above, the
-sense rule, every other word known) is the builder's (`per_word`/`choose`, phase 2 of lane D).
+unsorted, reviews only.
+
+**How the builder takes them** (`_Builder.solo_of`, `whose`, `choose`; lane D, the improvements' 5.2):
+
+- **Only for a word short of three**: `short_of_three` (the dry run of `choose`) after the direct pairs, the
+  examples, the chunks and the pivots; a word of several words (`multi`) has none. A corpus without the
+  `solo` table (format 2) skips all of it (`has.solo` false).
+- **Read**: up to `SOLO_READ = 200` of the word's rows through `stok`, ordered by the collection's group, then
+  a native speaker's (`skill = NATIVE_SKILL`), then the number. Before the read, the word's own forms that its
+  dictionary entries list and no translated sentence holds (and no other headword has) become forms of the
+  word (`own_forms`): *metto* of *mettere*.
+- **The rules of any sentence**: the length range (`length`); every other word known (`solo: a word not
+  known`) — a word of the pack at its level, a form the dictionary reaches through its form rows, headwords
+  or affix rules to a word of the pack (`known_key`: it becomes that word's form), or a word only the
+  dictionary knows, counted as the rarest and glossed by the dictionary (`dict_gloss_of`); a name or a
+  number needs nothing; the band: at most `HELP_WORDS` (one) word harder than the word's band
+  (`solo: another band`), which must have a meaning (`harder word without a meaning`, then at the end
+  `taken out at the end`); names (`is_name` over the translated and the untranslated sentences) and
+  near-duplicates and the caps against every sentence of the word (`choose`).
+- **The score**: as a pivoted pair's (`score`, rarest-first, `HELP_COST` per harder word), less
+  `NATIVE_BONUS = 1.5` for a native speaker's: preferred, never required.
+- **The sense rule** (`solo_meaning`): one dictionary sense line at most and one translation at most named
+  by the word's translated sentences → `sense` "one", `trans` that translation (or `''`, the dictionary's
+  gloss then shown); more → "several", `trans` `''`; neither a gloss nor a translation → none read
+  (`solo: no meaning to show`). A form another headword also has (`form_other`) is used only where the
+  collection's own analysis (`solo.ana`, the treebanks') or the analyzer's lemma (`refine`) says it is this
+  word's (`whose`); without either, `solo: a form another word shares`.
+- **Order in `choose`**: after the translated sentences, the pivots and the second harder word's fallback,
+  as a group of their own (the long ones, then the short ones while the word is short of three).
+- **Help**: every other word of the pack or the dictionary where it can be found in the sentence (`help`
+  entries; a word only the dictionary knows carries its gloss from the build), so each answers a tap; a
+  word with no meaning at the end is simply not tappable, and the sentence goes only where its harder word
+  has none.
+- `sent.level` is the word's, as for sources 1 and 4. `has.used.solo` counts the rows, `has.solo_words`
+  the words with one (both counted again at the end, on what stays).
 
 Rules of the build: sentences 6–15 words (4–5 kept, scored lower, only when a word has fewer than three) for
 Italian, **each corpus its own range** (below, *Sentence lengths*), the word in the sentence's own band or a
@@ -869,7 +902,8 @@ same code (a changed measure is said in its report):
   that turns a sentence away from a word counts it under its name (`wordpack.STEPS`: length, band,
   harder word unknown, pivot of another band, out of the pool, analyzer: another word's, harder word
   without a meaning, same sentence again, cap per translation, not placed, near-duplicate, taken out
-  at the end); `TRACE` is `None` in Parseh, where each hook is one comparison. It writes, per level:
+  at the end, and for the sentences with no translation solo: another band, solo: a word not known,
+  solo: a form another word shares, solo: no meaning to show); `TRACE` is `None` in Parseh, where each hook is one comparison. It writes, per level:
   usable words (three sentences or more, and with translated sentences only); the words short of
   three split into *not in the data* (their forms, as the pack joins and pivots them, are in fewer
   than three of the corpus's sentences) and *lost to the rules*, with the named steps; the short
