@@ -1098,6 +1098,26 @@ class Tables(Tree):
         self.assertIn(helped[0][0], mine)
         self.assertEqual([h["gloss"] for h in json.loads(mine[helped[0][0]])], ["dirigibile"])
 
+    def test_a_symbol_filed_as_an_alternative_groups_nothing(self):
+        # Wiktionary files mR / mr as an "alternative" form of milliroentgen: Mr. was level 1's
+        # "milliroentgen" in every English pack.  An alternative spelling of like length still groups
+        rows = [("Mr Smith is at home today.", "Il signor Smith è a casa oggi."),
+                ("Mr Brown is at work today.", "Il signor Brown è al lavoro oggi."),
+                ("The grandad is at home today.", "Il nonno è a casa oggi.")]
+        self.corpus("en", "it", rows)
+        self.dictionary("en", [(5, "milliroentgen", "noun", "A unit of exposure to radiation", []),
+                               (6, "granddad", "noun", "A grandfather", []),
+                               (7, "home", "noun", "A dwelling", [])])
+        c = sqlite3.connect(lookup.path_for("en"))
+        c.executemany("INSERT INTO form (form, entry_id, note) VALUES (?, ?, 'alternative')",
+                      [("mR", 5), ("mr", 5), ("grandad", 6)])
+        c.commit()
+        c.close()
+        c = self.build("en", "it")
+        key_of = dict(c.execute("SELECT form, key FROM form"))
+        self.assertNotIn("milliroentgen", key_of.values())
+        self.assertEqual(key_of.get("grandad"), "granddad")
+
 class ChooseShort(unittest.TestCase):
     """choose(): a short sentence whose harder word's meaning is still a guess does not count
     towards the three a word needs, so a sure one is taken too (the guess may fail at the end,

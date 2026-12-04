@@ -352,6 +352,15 @@ class _Word:
 # cavallo's and `l` (l'anno) lira's, German `km` Kaltmiete's; grouped, lira and cavallo ranked among the forty
 # commonest Italian words (lane Q, a frequency list ranks a word by its best form).  Such rows group nothing.
 _ABBREV_NOTE = re.compile(r"\b(abbreviation|initialism|acronym)\b", re.I)
+def _a_symbol(form, head, note):
+    """An abbreviation or a symbol Wiktionary files as a plain "alternative" form: a third of its
+    headword's length or less (mr of milliroentgen, ne of Neuchâtel, so of Solothurn, dr of Doktor).
+    Measured over ten languages' dictionaries and corpora: every such row was one; Mr. was level 1's
+    "milliroentgen" in every English pack.  A headword of several words (any more) is not one."""
+    return (bool(note) and "alternative" in note and " " not in head and "-" not in head
+            and 3 * len(form) <= len(head))
+
+
 _STALE_NOTE = re.compile(r"\b(archaic|obsolete|poetic|latinism|dated|rare|alternative|"
                          r"misspelling|nonstandard|eye dialect|apocopic|literary)\b", re.I)
 # Entries that are not vocabulary to study: a kanji's own entry, an affix.
@@ -654,7 +663,8 @@ class _Builder:
                 if i % 50000 == 0:
                     self.check()
                 f = self.fold(form)
-                if f in df and eid in entries and not _ABBREV_NOTE.search(note or ""):
+                if f in df and eid in entries and not _ABBREV_NOTE.search(note or "") \
+                        and not _a_symbol(f, entries[eid][0], note):
                     cands.setdefault(f, []).append((eid, note or ""))
             at(0.8)
             head_df = self.head_df
@@ -768,7 +778,8 @@ class _Builder:
         if got is None:
             got = tuple((h["entry"], h["headword"], h.get("pos") or "")
                         for h in self.lookup._route_hits(self.lk_conn, form, rule)
-                        if not _ABBREV_NOTE.search(h.get("note") or ""))
+                        if not _ABBREV_NOTE.search(h.get("note") or "")
+                        and not _a_symbol(form, h["headword"], h.get("note") or ""))
             if len(self._rh) < 200000:
                 self._rh[k] = got
         return got
