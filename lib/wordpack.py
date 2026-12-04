@@ -2399,8 +2399,12 @@ class _Builder:
             gloss = (best.shown or best.trans) if best else ""
         if not gloss:
             return []
-        head = re.split(r"[;,]", gloss)[0].strip()
+        # the head of the gloss: up to its first comma, semicolon, colon or bracket ("water: one of
+        # the five classical elements", "a box: a container with a lid")
+        head = re.split(r"[;,:(]", gloss)[0].strip()
         head = re.sub(r"^(to|a|an|the)\s+", "", head, flags=re.I)
+        if head.lower() in ("be", "have", "do", "get"):
+            return []               # "To be: the copula" is no picture of being
         found = self.pict_by_en.get(self.afold(head), {})
         # AN ENGLISH WORD NAMES MORE THAN THE TARGET WORD MEANT: the noun air is no picture of
         # "to aerate", nor a mark (a grade) one of "to draw".  ARASAAC types each keyword (2 a noun,

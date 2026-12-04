@@ -925,6 +925,19 @@ class Helps(Tree):
         got = {k: [p for (p,) in c.execute("SELECT pid FROM pict WHERE key = ?", (k,))] for k in ("說", "餓")}
         self.assertEqual(got, {"說": [70], "餓": [71]})
 
+    def test_the_english_gloss_is_read_up_to_a_colon_or_a_bracket(self):
+        # "water: one of the five classical elements" names water; "To be: the copula" no being
+        self.corpus("it", "en", CANE + FILLER_IT + [
+            ("Il mio cane beve acqua fresca ogni giorno.", "My dog drinks fresh water every day."),
+            ("La nonna beve acqua calda la sera.", "Grandma drinks hot water in the evening.")])
+        self.dictionary("it", ITALIAN_DICT + [(60, "acqua", "noun", "water: one of the classical elements", []),
+                                              (61, "essere", "verb", "To be: the copula", ["è"])])
+        self.arasaac("en", {"80": [{"k": "water", "t": 2}], "81": [{"k": "be", "t": 3}]},
+                     {"80": {"f": 0}, "81": {"f": 0}})
+        c = self.build()
+        got = {k: [p for (p,) in c.execute("SELECT pid FROM pict WHERE key = ?", (k,))] for k in ("acqua", "essere")}
+        self.assertEqual(got, {"acqua": [80], "essere": []})
+
     def test_wordnet_topics_of_english_words_come_from_their_own_lemma(self):
         # a0.8.0 review, point 9: an English word learnt glossed in Italian was looked up by its
         # definition's last word ("to make a loud noise like a dog": dog, noun.animal)
