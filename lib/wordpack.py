@@ -448,7 +448,8 @@ _SPELLING_ONLY = re.compile(r"^([^()]*?\b)?(?:form|spelling)\s+of\s+(\S+)\s*(?:\
 # characters that are an interjection's (嗯 "Used as an interjection to express doubt")
 _SOCIAL = frozenset(("hello", "hi", "goodbye", "good-bye", "good bye", "bye", "thanks", "thank you", "please",
                      "sorry", "excuse me", "yes", "no", "welcome", "you're welcome", "congratulations", "cheers",
-                     "good morning", "good evening", "good night", "goodnight", "good-night"))
+                     "good morning", "good evening", "good night", "goodnight", "good-night",
+                     "ok", "okay", "all right", "alright"))
 _INTJ_CHARACTER = re.compile(r"^(used as an? (initial |final )?interjection|interjection\b)", re.I)
 _PERSON_FORM = re.compile(r"\b(female|male|feminine|masculine|diminutive|augmentative)\b", re.I)
 # a form row that is another word standing in for a paradigm (English able, "participle present suppletive"
@@ -792,8 +793,9 @@ class _Builder:
         names = set()
         # A FORM IN ANOTHER SCRIPT IS NO WORD (3.5): the Chinese corpus's in, what, do, I, A are English in a
         # Chinese sentence.  In a sentence it counts as a name does: it makes none harder
+        # (3.6) A FORM WITH NO LETTER is no word either: English 24/7 and 9/11 have pages, and are digits
         for f in df:
-            if self.foreign(f):
+            if self.foreign(f) or not any(ch.isalpha() for ch in f):
                 names.add(f)
                 self.not_words.add(f)
         if self.dict is not None:
@@ -901,6 +903,8 @@ class _Builder:
                         ids_of[k] = []
                         order.append(k)
                     ids_of[k].append(e)
+                    if k != first_k and k != f and not _NOT_INFLECTED.search(n or ""):
+                        routes[k] = "form"   # the dictionary's table inflects the form from it (contest)
                 if order and order[0] != first_k:
                     order.remove(first_k) if first_k in order else None
                     order.insert(0, first_k)
@@ -1401,10 +1405,23 @@ class _Builder:
         Word alignment is not asked here: it is trained on the pools this grouping makes, after it."""
         if len(order) < 2:
             return order[0] if order else None
-        if len(order) > CONTEST_MAX:
+        if len(order) > 2 * CONTEST_MAX:
             return order[0]
         closed = all(self.entries[e][1] in _CLOSED_POS for k in order for e in ids_of[k])
         if closed:
+            return order[0]
+        mk = {k: self.meaning_keys(k, ids_of[k]) for k in order}
+        same = {k: {x for x in order if x == k or (mk[k][0] & mk[x][0])} for k in order}
+        # the dictionary's readings are counted, not its headwords (the affix rules' and the spoken pass's
+        # guesses are not a paradigm's): Persian نیست is a form of بودن, هستن and هست, all "to be", of است
+        # and of its own page "annihilated"
+        blocks = []
+        for k in order:
+            if (routes or {}).get(k) in ("affix", "spoken"):
+                continue
+            if not any(k in b for b in blocks):
+                blocks.append(same[k])
+        if len(blocks) > CONTEST_MAX:
             return order[0]
         dsts = [d for (d,) in self.c.execute(
             "SELECT p.dst FROM tok t JOIN pair p ON p.id = t.pair_id WHERE t.word = ? LIMIT %d"
@@ -1413,8 +1430,6 @@ class _Builder:
         if n < CONTEST_FEW:
             return order[0]
         routes = routes or {}
-        mk = {k: self.meaning_keys(k, ids_of[k]) for k in order}
-        same = {k: {x for x in order if x == k or (mk[k][0] & mk[x][0])} for k in order}
         sets = [self.gx.keys(d) for d in dsts]
         hits = {k: sum(1 for s in sets if s & mk[k][1]) for k in order}
         self.contested[f] = dict(hits)
@@ -1445,8 +1460,12 @@ class _Builder:
             # कर "having done"): the reading the sentences do name, in a tenth of them, among the words the
             # dictionary makes this a form of and the spoken pass's readings -- never a guess of the affix
             # rules alone (Turkish işte "here is" is no locative of iş "work" for "work" in 15 of 60)
+            # -- or, where the first is named in none, a reading the dictionary's own table inflects the form
+            # from, named in CONTEST_HITS: Persian کرد, "Kurd" in none of 60, is the past of کردن, whose "to do"
+            # a compound verb's translation seldom says (5 of 60: "tried", "invited", "began")
             left = [k for k in order if k not in same[first] and routes.get(k) != "affix"
-                    and hits[k] >= max(CONTEST_HITS, 0.1 * n)]
+                    and (hits[k] >= max(CONTEST_HITS, 0.1 * n)
+                         or (hits[first] == 0 and routes.get(k) == "form" and hits[k] >= CONTEST_HITS))]
             if left:
                 return max(left, key=lambda k: (hits[k], -order.index(k)))
         return first
@@ -1534,7 +1553,8 @@ class _Builder:
         q = "SELECT sense FROM entry WHERE id IN (%s)" % ",".join("?" * len(w.entries))
         for (sense,) in self.dict.execute(q, w.entries):
             for line in (sense or "").split("\n"):
-                for item in re.split(r"[;,/]", _PAREN_RE.sub("", line)):
+                # (a usage note's own gloss after it too: باشه "Used to indicate acknowledgement. OK")
+                for item in re.split(r"[;,/]|\.\s", _PAREN_RE.sub("", line)):
                     if item.strip(" \t!?.¡¿\"'“”").lower() in _SOCIAL:
                         return True
         return False

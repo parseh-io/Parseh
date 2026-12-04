@@ -1846,6 +1846,46 @@ class WhichWord(Tree):
         b = self.loaded("fa")
         self.assertEqual(b.form_key["کنه"], "کردن")
 
+    # many translations say "do" whatever their Persian is: "to do" is in them by chance as often as not
+    FA_DO = [("تو امروز خیلی %s دیدی." % w, "Do you see the %s today?" % w)
+             for w in ("خانه", "باغ", "دریا", "کوه", "شهر", "رود", "ماه", "ابر", "گل", "سنگ",
+                       "درخت", "اسب", "سگ", "گربه", "میز", "در", "راه", "پل", "دشت", "برف")]
+
+    def test_a_form_whose_own_page_no_sentence_names_goes_to_the_word_the_table_inflects_it_from(self):
+        # کرد is "Kurd" on its own page and the past of کردن in its forty sentences; a compound verb's
+        # translation seldom says "do" (3 of 40), and "do" is in half the corpus's translations anyway
+        verbs = ("سعی", "دعوت", "شروع", "صحبت", "کار", "فکر", "گریه", "عادت", "پیدا", "باور")
+        rows = [("او دیروز %s کرد و رفت %d." % (verbs[i % 10], i), "She tried and left %d." % i) for i in range(37)]
+        rows += [("او کار را کرد %d." % i, "He did do the work %d." % i) for i in range(3)]
+        self.corpus("fa", "en", rows + self.FA_DO + FA)
+        self.dictionary("fa", FA_DICT)
+        b = self.loaded("fa")
+        self.assertEqual(b.contested["کرد"]["کرد"], 0)
+        self.assertEqual(b.form_key["کرد"], "کردن")
+
+    def test_a_form_of_several_headwords_with_one_meaning_is_contested(self):
+        # نیست is a form of هست, بودن and هستن, all "to be", and of its own page "annihilated": two readings
+        # under four headwords -- not a paradigm the sentences cannot tell apart
+        rows = [("او امروز اینجا نیست %d." % i, "He is not here today %d." % i) for i in range(12)]
+        self.corpus("fa", "en", rows + FA)
+        self.dictionary("fa", FA_DICT + [(60, "نیست", "adj", "annihilated", []),
+                                         (61, "هست", "verb", "there is, is", ["نیست"]),
+                                         (62, "بودن", "verb", "to be", ["نیست", "باشد"]),
+                                         (63, "هستن", "verb", "to be", ["نیست"]),
+                                         (64, "است", "verb", "is", ["نیست"])])
+        b = self.loaded("fa")
+        self.assertIn(b.form_key["نیست"], {"هست", "بودن", "هستن", "است"})
+
+    def test_an_ok_is_a_social_word(self):
+        # باشه "Used to indicate acknowledgement or acceptance. OK" is taught, as yes and hello are
+        rows = [("باشه، بریم %d." % i, "OK, let's go %d." % i) for i in range(4)]
+        self.corpus("fa", "en", rows + FA)
+        self.dictionary("fa", FA_DICT + [(70, "باشه", "intj", "Used to indicate acknowledgement or acceptance. OK", []),
+                                         (71, "باشه", "noun", "sparrowhawk", [])])
+        b = self.loaded("fa")
+        self.assertIn("باشه", b.words)
+        self.assertFalse(b.interjections)
+
     def test_an_arabic_form_with_a_word_attached_goes_to_the_peeled_word(self):
         # وقد has a page of its own (to kindle); "and he has ..." in its sentences is قد after و
         rows = [("وقد وصل الرجل الى البيت.", "And the man has arrived home."),
@@ -2016,6 +2056,17 @@ class WhichWord(Tree):
         b = self.loaded("it")
         self.assertNotIn("привет", b.form_key)
         self.assertIn("привет", b.names)
+
+    def test_a_form_with_no_letter_is_no_word(self):
+        # 24/7 and 9/11 have pages in the English dictionary (3.6); they are digits, not words to learn
+        rows = [("Our store is open 24/7 for you.", "Il nostro negozio è aperto sempre per te."),
+                ("The help line works 24/7 now.", "La linea di aiuto funziona sempre adesso."),
+                ("Where were you on 9/11 then?", "Dov'eri l'11 settembre allora?")]
+        self.corpus("en", "it", rows + [(e, i) for i, e in FILLER_IT])
+        self.dictionary("en", [(1, "24/7", "adv", "all the time", []), (2, "9/11", "noun", "the attacks", [])])
+        b = self.loaded("en", "it")
+        self.assertEqual({f for f in ("24/7", "9/11") if f in b.form_key}, set())
+        self.assertIn("24/7", b.names)
 
     def test_an_interjection_is_left_out_unless_it_is_a_social_word(self):
         rows = [("Boh, non lo so.", "Dunno, I don't know."), ("Boh, chi lo sa?", "Who knows?"),

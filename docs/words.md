@@ -615,9 +615,12 @@ These run in `load_words`, where the words and their ranks are made, before any 
   often as any other reading plus two, and `CONTEST_Z = 2.5` deviations above chance. Candidates whose first
   meanings meet (Catalan ser and ésser, "to be") are one reading, and the dictionary's order chooses between
   them. Without a winner the dictionary's first is given up only when none of the sample names it and another
-  is named in a tenth of it. From `CONTEST_FEW = 3` to `CONTEST_MIN = 10` sentences, only all of them together
-  decide. Nothing is contested for a form more than `CONTEST_MAX = 4` words share (a pronoun's paradigm), nor
-  among grammar's words only. Catalan soc, era, estic, vas, pot, sap, vol, tens, he go to ser, estar, anar,
+  is named in a tenth of it, or in `CONTEST_HITS` where the dictionary's own table inflects the form from it
+  (Persian کرد, "Kurd" in none of 60, is کردن's past: a compound verb's translation seldom says "do"). From `CONTEST_FEW = 3` to `CONTEST_MIN = 10` sentences, only all of them together
+  decide. Nothing is contested for a form more than `CONTEST_MAX = 4` of the dictionary's readings share (a
+  pronoun's paradigm; headwords whose first meanings meet are one reading, and the affix rules' and the spoken
+  pass's guesses are not counted: Persian نیست, a form of هست, بودن, هستن, است and its own "annihilated", goes
+  to هست), nor among grammar's words only. Catalan soc, era, estic, vas, pot, sap, vol, tens, he go to ser, estar, anar,
   poder, saber, voler, tenir, haver; Hindi सकता, आया, होता, कर to their verbs; Arabic أعرف, تفعل, نحب;
   German einen, weiß; English are, longer; French est, une. Persian کنه and توی go to کردن and در (2.3,
   through `spoken_entry`, never for a name); Arabic وقد to قد (2.4, `peel(f, beyond=True)`). The other
@@ -669,11 +672,13 @@ These run in `load_words`, where the words and their ranks are made, before any 
   an affix's, a letter's, a symbol's or another of `_NOT_WORDS` is no word and is not peeled (German de-,
   -al, -e; Arabic ان). A form not written in the language's script (`foreign`: none of its letters for a
   language with its own, a letter of another script for a Latin-script one) is no word either, and counts
-  as a name in a sentence: it makes none harder (the Chinese corpus's in, what, do, I, A). A word the
+  as a name in a sentence: it makes none harder (the Chinese corpus's in, what, do, I, A); so does a form
+  with no letter (3.6: English 24/7 and 9/11 have pages). A word the
   dictionary files first as an interjection (`interjection`: its first entry, as a page orders them; a
   Chinese character whose first meaning is "Used as an interjection") is left out unless one of its
   meanings is a social word's (`_SOCIAL`: hello, goodbye, thanks, please, sorry, excuse me, yes, no,
-  welcome, congratulations, cheers, good morning, good evening, good night, and hi, bye, thank you), read
+  welcome, congratulations, cheers, good morning, good evening, good night, and hi, bye, thank you, ok, okay,
+  all right; a usage note's own gloss after it counts: Persian باشه "Used to indicate acceptance. OK"), read
   against the dictionary's English meaning whatever the gloss and against the word itself in an English
   pack: uh, hmm, oh, wow, 嗯, äh go; hola, ciao, danke, はい, hello stay. Its forms count as a name's.
   In a language with its own script, a headword written in another script groups none of its forms (the
