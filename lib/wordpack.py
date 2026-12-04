@@ -450,6 +450,17 @@ _SOCIAL = frozenset(("hello", "hi", "goodbye", "good-bye", "good bye", "bye", "t
                      "sorry", "excuse me", "yes", "no", "welcome", "you're welcome", "congratulations", "cheers",
                      "good morning", "good evening", "good night", "goodnight", "good-night",
                      "ok", "okay", "all right", "alright"))
+def _social_tail(text):
+    """A usage note that ends in a social word's gloss is that gloss (Persian باشه "Used to indicate
+    acknowledgement or acceptance. OK" is "OK", and not its other page's "sparrowhawk"); any other line as
+    it is."""
+    if _USAGE.match(text.strip()) and ". " in text:
+        tail = text.rsplit(". ", 1)[1].strip(" \t!?.\"'“”")
+        if tail.lower() in _SOCIAL:
+            return tail
+    return text
+
+
 _INTJ_CHARACTER = re.compile(r"^(used as an? (initial |final )?interjection|interjection\b)", re.I)
 _PERSON_FORM = re.compile(r"\b(female|male|feminine|masculine|diminutive|augmentative)\b", re.I)
 # a form row that is another word standing in for a paradigm (English able, "participle present suppletive"
@@ -2449,6 +2460,7 @@ class _Builder:
                 if tier == 0 and _MARKED_HERE.search(t):
                     tier = 1
                 self.line_pos[line + i] = pos or ""
+                text = _social_tail(text)
                 if tier < 2 and text.strip():
                     self.line_tier[text.strip()] = tier
                     out.append((line + i, text.strip()))

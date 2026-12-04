@@ -1885,6 +1885,9 @@ class WhichWord(Tree):
         b = self.loaded("fa")
         self.assertIn("باشه", b.words)
         self.assertFalse(b.interjections)
+        # and it is glossed "OK", the note's own gloss, not its other page's sparrowhawk
+        c = self.build("fa", "en")
+        self.assertEqual(c.execute("SELECT gloss FROM word WHERE key = 'باشه'").fetchone()[0], "OK")
 
     def test_an_arabic_form_with_a_word_attached_goes_to_the_peeled_word(self):
         # وقد has a page of its own (to kindle); "and he has ..." in its sentences is قد after و

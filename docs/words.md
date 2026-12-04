@@ -678,7 +678,8 @@ These run in `load_words`, where the words and their ranks are made, before any 
   Chinese character whose first meaning is "Used as an interjection") is left out unless one of its
   meanings is a social word's (`_SOCIAL`: hello, goodbye, thanks, please, sorry, excuse me, yes, no,
   welcome, congratulations, cheers, good morning, good evening, good night, and hi, bye, thank you, ok, okay,
-  all right; a usage note's own gloss after it counts: Persian باشه "Used to indicate acceptance. OK"), read
+  all right; a usage note's own gloss after it counts, and is the line's gloss (`_social_tail`): Persian
+  باشه "Used to indicate acceptance. OK" stays, glossed OK and not by its other page's "sparrowhawk"), read
   against the dictionary's English meaning whatever the gloss and against the word itself in an English
   pack: uh, hmm, oh, wow, 嗯, äh go; hola, ciao, danke, はい, hello stay. Its forms count as a name's.
   In a language with its own script, a headword written in another script groups none of its forms (the
