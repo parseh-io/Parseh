@@ -149,11 +149,12 @@ ALIGN_MIN_PAIRS = 2000
 # the step's name (STEPS).  None in Parseh itself, where every call below is one comparison
 TRACE = None
 STEPS = ("length", "band", "harder word unknown", "pivot of another band", "out of the pool",
-         "analyzer: another word's", "harder word without a meaning", "same sentence again",
+         "harder word without a meaning", "same sentence again",
          "cap per translation", "not placed", "near-duplicate", "taken out at the end",
          # a sentence with no translation (source 5): another band than the word's with more than the one
          # harder word a pivot may hold; a word of it the pack does not know (it could not be tapped for
-         # its meaning); the word's form is another headword's too and no analyzer says whose it is here;
+         # its meaning); the word's form is another headword's too and the collection's own analysis does not
+         # say it is this word's;
          # the word has no meaning to show beside it (no dictionary gloss, no translation)
          "solo: another band", "solo: a word not known", "solo: a form another word shares",
          "solo: no meaning to show")
@@ -196,10 +197,14 @@ CONTEST_HITS = 3
 CONTEST_Z = 2.5
 CONTEST_OUT = 20
 CONTEST_MAX = 4
-# Multi-word headwords (give up): at most this many sentences read for each,
-# and this many read for all of them together.
+# Multi-word headwords (give up): at most this many sentences of its rarest word read for each, and
+# no more once this many hold it (the pool keeps POOL of them; this many put its count within some 12 %).
+# NO BUDGET FOR ALL OF THEM TOGETHER (the second evaluation, 2026-12-04): one of 400,000 sentences, the
+# commonest first, was spent after some 1,300 expressions once CoVoST's pairs gave each its 300, and
+# English in Persian lost 305 of its 400 of levels 1-3 (thank you, i think, a lot).  What an expression
+# finds depends on its own sentences only; the cost is bounded per expression.
 MULTI_SAMPLE = 300
-MULTI_BUDGET = 400000
+MULTI_ENOUGH = 2 * POOL
 # Pictograms kept per word (`names` still counts them all).
 PICT_KEEP = 6
 _TABLE_NOT_A_WORD = re.compile(r"[.!?;:()\[\]]")     # a translation table's row that is a sentence
@@ -480,6 +485,8 @@ _STALE_NOTE = re.compile(r"\b(archaic|obsolete|poetic|latinism|dated|rare|altern
 # Entries that are not vocabulary to study: a kanji's own entry, an affix.
 _NOT_WORDS = frozenset(("character", "syllable", "prefix", "suffix", "interfix", "infix", "symbol",
                         "punct", "abbrev", "romanization", "circumfix"))
+# the apostrophes a contraction is written with (contraction_pieces)
+_APOSTROPHES = re.compile("[\'\u2019\u2018\u02bc]")
 _SENT_END = re.compile(r"[.!?。！？؟…]+[\"'”’»)\]」』]*\s*$")
 _ARTICLES = frozenset(("a", "an", "the"))
 # grammatical(): the parts of speech that are grammar, the content ones, and the
@@ -498,15 +505,6 @@ def _content_line(pos):
 
 # grammar's word classes, whose forms contest() leaves to the dictionary's order
 _CLOSED_POS = frozenset(("pron", "det", "article", "prep", "postp", "conj", "particle", "contraction"))
-# a dictionary line's part of speech and the analyzer's (Universal Dependencies) for it
-_UPOS = {"noun": {"NOUN", "PROPN"}, "verb": {"VERB", "AUX"}, "adj": {"ADJ"}, "adv": {"ADV"},
-         "num": {"NUM"}, "pron": {"PRON", "DET"}}
-
-
-def _pos_fits(pos, upos):
-    """May a sentence whose word the analyzer calls `upos` stand for a sense of `pos`?"""
-    want = _UPOS.get(pos)
-    return want is None or upos in want
 _GLUE = {"en": frozenset(("a", "an", "the", "of", "to", "in", "on", "at", "by", "for", "with", "from", "than",
                           "as", "about", "into", "onto", "upon", "per", "via")),
          # the gloss languages an English pack is glossed in, now that Wiktionary's translation tables
@@ -580,9 +578,9 @@ class _Builder:
         self.own_trans = {}
         self.model, self.al = None, {}
         self.form_other = {}
-        self.analysis, self.refined = None, 0
         self.line_pos, self.line_tier = {}, {}
         self.grammar_left_out = 0
+        self.interjections_by_translation = 0
         self._fold_cache = {}
         self._char_cache = {}
         # the reader's affix rules and its joins (load_words): a form's headword through them, the pairs whose
@@ -600,8 +598,6 @@ class _Builder:
         # forms that are no word of the pack (3.4 an affix's or a symbol's page only, 3.5 another script) and
         # the interjections left out (3.7)
         self.not_words, self.interjections = set(), set()
-        # 2.1 with an analyzer: {form: the other words it could be} and {word: the forms it could be}
-        self.form_alt, self.alt_of = {}, {}
         self.lens = lengths_from({})          # Italian's, until the corpus's own are read
         self._early = {}
         self.why = TRACE
@@ -751,8 +747,6 @@ class _Builder:
             self.say("  words of several words (%.0fs)" % (time.time() - t0))
             self.multis(step[3])
         self.load_helps()
-        self.analysis = self.analyzer_here()
-        self.has["analysis"] = False
         free = _available_mb()
         if free is not None and free < ALIGN_MIN_FREE_MB:
             # the model's tables take a few hundred megabytes: a device short of memory
@@ -907,6 +901,8 @@ class _Builder:
             # words the text writes apart from the word they belong to, joined first: a join makes the
             # forms the matching below is asked about (میکنم from می کنم)
             self.joins(df)
+            # what the text cut off a contraction (don t, didn\u2019 t, she\u2019 d) is no word (2.3)
+            self.contraction_pieces(df, names)
             cands = {}                   # corpus form -> [(entry id, note)]
             # an entry that is only another word's spelling stands for that word (spelling_pages)
             for f, eid in ((f, ids) for f, ids in by_head.items() if f in df):
@@ -924,7 +920,9 @@ class _Builder:
             for f, opts in cands.items():
                 if f in self.not_words:
                     continue
-                live = [(e, n) for e, n in opts if entries[e][1] not in _NOT_WORDS]
+                live = [(e, n) for e, n in opts if entries[e][1] not in _NOT_WORDS
+                        and self.a_headword(entries[e][0])
+                        and not (entries[e][1] == "num" and L.spaced and len(f) == 1 and f.isalpha())]
                 if not live and L.spaced:
                     # ONLY AN AFFIX'S, A LETTER'S OR A SYMBOL'S PAGE (3.4): German de-, -al, -e, English -gate,
                     # Arabic ان "suffix" stood among the first words; in a spaced language such a form is no
@@ -963,7 +961,7 @@ class _Builder:
                     # CASE SAYS WHICH, SENTENCE BY SENTENCE (2.2), in a language that writes its nouns with a
                     # capital: German's macht is a form of machen where the text writes it small, and Macht
                     # "power" where it writes it with a capital in the middle of a sentence; at a sentence's
-                    # start the translation or the analyzer says which (split_by_case).  The small reading is
+                    # start the translation says which (split_by_case).  The small reading is
                     # the form's own here, among the small words only.
                     # (a noun only: German's Ihnen and Sie are the polite pronouns, no noun to tell apart)
                     self.case_split[f] = nouns[0][0]
@@ -1013,9 +1011,6 @@ class _Builder:
                     if k != first_k:
                         best = (ids_of[k][0], "")
                         self.regrouped[f] = k
-                    # the other readings, for an analyzer to give their sentences back (alt_sentences)
-                    self.form_alt[f] = tuple(x for x in order if x != self.fold_head(entries[best[0]][0])
-                                             and routes.get(x) != "affix")
                 w = self._word_for(best[0], words)
                 key = w.key
                 w.forms.add(f)
@@ -1027,13 +1022,10 @@ class _Builder:
                 if other:
                     self.form_other[f] = tuple(other[:8])
             self.peel_rest(df, words, form_key, names)
-            for f, alts in self.form_alt.items():
-                for k in alts:
-                    if k in words and form_key.get(f) != k:
-                        self.alt_of.setdefault(k, []).append(f)
             if self.case_split:
                 self.split_by_case(df, words, form_key)
             self.leave_out_interjections(words, form_key, names)
+            self.leave_out_other_script(words, form_key, names)
             at(0.9)
         else:
             self.has["examples"] = self.has["topics"] = False
@@ -1089,7 +1081,14 @@ class _Builder:
                 # list's line of كبيرة after the form went to كبير "big", 2.1, and stood at level 1 with one
                 # sentence)
                 mine = w.forms | ({w.key} if form_key.get(w.key, w.key) == w.key else set())
-                got = [franks[x] for x in mine if x in franks and x not in apart and x not in no]
+                # A FORM'S LINE RANKS THE WORD ONLY WHERE THE CORPUS WRITES THE FORM at least as often as the
+                # word's own spelling (2.3): the subtitle list counts its captions, and gasps (1,144th) and
+                # groans (1,314th) put gasp and groan at level 2, where gasp's own line is the 5,808th; the
+                # corpus writes gasp more often than gasps.  Italian è, Spanish voy, English is are written
+                # more often than their headwords, and rank them
+                own = df.get(w.key, 0) if w.key in mine else 0
+                got = [franks[x] for x in mine if x in franks and x not in apart and x not in no
+                       and (x == w.key or df.get(x, 0) >= own)]
                 w.freq = min(got) if got else None
             self.corpus_rank(words, {form_key.get(x) for x in self.split_case})
         self.has["frequency_list"] = bool(franks)
@@ -1135,6 +1134,12 @@ class _Builder:
             if entries[e][1] in _NOT_WORDS and w.entries[0] != e:
                 # written as its word's page writes it, not as an affix's (gate, not -gate)
                 w.head = entries[w.entries[0]][0]
+            if w.head[:1] == "-" or w.head[-1:] == "-":
+                # an affix's spelling of a page of another part of speech ("-gate", a scandal) heads nothing
+                # where a page writes the word plainly (2.3: English in Italian taught gate as -gate)
+                plain = [x for x in w.entries if entries[x][0][:1] != "-" and entries[x][0][-1:] != "-"]
+                if plain:
+                    w.head = entries[plain[0]][0]
         return w
 
     def _route_hits(self, form, rule):
@@ -1211,8 +1216,7 @@ class _Builder:
     def split_by_case(self, df, words, form_key):
         """2.2: each sentence of a form that is a capitalised noun and a word written small (German Macht
         and macht, Glaube and glaube, Tat and tat) given to the one it is there.  In the middle of a
-        sentence the capital says it; at its start the analyzer, where one is installed, by the part of
-        speech it gives the word there, else the translation, by whose meanings it names (meaning_keys),
+        sentence the capital says it; at its start the translation, by whose meanings it names (meaning_keys),
         else whichever the form is in the middle of its sentences more often.  Each word then ranks by its
         own count.
 
@@ -1259,18 +1263,13 @@ class _Builder:
             c[0 if got else 1] += 1
             if got:
                 noun_pids.setdefault(f, set()).add(pid)
-        # a sentence's first word: the analyzer's part of speech, else the translation, else the form's habit
-        upos = self.case_upos(first) if self.analyzer_here() else {}
+        # a sentence's first word: the translation, else the form's habit
         for f, items in first.items():
             habit = (mid.get(f) or [0, 0])
             for pid, src, dst in items:
-                u = upos.get((f, pid))
-                if u:
-                    noun = u in ("NOUN", "PROPN")
-                else:
-                    ks = self.gx.keys(dst)
-                    a, b = bool(ks & noun_ks.get(f, frozenset())), bool(ks & small_ks.get(f, frozenset()))
-                    noun = a if a != b else habit[0] > habit[1]
+                ks = self.gx.keys(dst)
+                a, b = bool(ks & noun_ks.get(f, frozenset())), bool(ks & small_ks.get(f, frozenset()))
+                noun = a if a != b else habit[0] > habit[1]
                 if noun:
                     noun_pids.setdefault(f, set()).add(pid)
         rejoin, apart = self.rejoin, self.apart
@@ -1298,39 +1297,6 @@ class _Builder:
             form_key[spelt] = nw.key
             self.split_case[spelt] = f
         self.has["split_by_case"] = sum(len(p) for p in noun_pids.values())
-
-    def case_upos(self, first):
-        """{(form, pair): UPOS} of a form at its sentences' start, from the installed analyzer (one request
-        per MAX_TEXT of text); {} where it says nothing."""
-        try:
-            import analyzer                                   # noqa: E402
-        except Exception:                                     # noqa: BLE001
-            return {}
-        out = {}
-        items = [(f, pid, src) for f, xs in first.items() for pid, src, _d in xs]
-        i = 0
-        while i < len(items):
-            spans, parts, at = [], [], 0
-            while i < len(items) and at + len(items[i][2]) + 2 <= analyzer.MAX_TEXT // 2:
-                f, pid, src = items[i]
-                spans.append((f, pid, at, at + len(src)))
-                parts.append(src)
-                at += len(src) + 2
-                i += 1
-            if not parts:
-                break
-            try:
-                res = analyzer.analyze(self.L.code, "\n\n".join(parts), context="wordpack")
-            except Exception:                                 # noqa: BLE001 -- never stops a build
-                return out
-            if not res.ok:
-                return out
-            for f, pid, a, b in spans:
-                tok = next((t for t in res.within(a, b) if self.fold(t.surface) == f), None)
-                word = (tok.parsed() or (None,))[0] if tok is not None else None
-                if word is not None and word.upos:
-                    out[(f, pid)] = word.upos
-        return out
 
     def written_small(self, f):
         """Is this form written small in the middle of most of its sentences (a sample of SAMPLE)?"""
@@ -1607,7 +1573,7 @@ class _Builder:
             low = m if low is None else min(low, m)
             curve.append(-low)             # rising, for bisect: the smoothed count never climbs again
         # the list's ranks as they were: a word moved below (past the list's end, None) must not be read as
-        # a neighbour's rank by a later one (German's split nouns, with an analyzer)
+        # a neighbour's rank by a later one (German's split nouns)
         freqs = [w.freq for w in ranked]
 
         def rank_for(n):
@@ -1668,6 +1634,122 @@ class _Builder:
             row = self.dict.execute("SELECT sense FROM entry WHERE id = ?", (ids[0],)).fetchone()
             return bool(row and _INTJ_CHARACTER.match(row[0] or ""))
         return False
+
+    def contraction_pieces(self, df, names):
+        """2.3 (the second evaluation): WHAT A CONTRACTION IS CUT INTO IS NEVER A HEADWORD.  The corpus is cut at
+        its spaces, and a text that writes a contraction apart (Global Voices' "didn\u2019 t", CoVoST's "i don t",
+        Tatoeba's "I ' d") leaves its pieces as forms: English in Italian taught t, don, d at levels 2-3, and s,
+        ll, ve, re, m stood with them.  The dictionary says what a piece is: a page written with an apostrophe
+        ('ll, 's: the piece after it follows any word; qu', l': the piece before it precedes one; don't,
+        you're: the two pieces stand together).  A form that is such a piece in nearly all its sentences
+        (NAME_SHARE of SAMPLE) is no word, in every spaced language; its sentences count it as a name (it
+        makes none harder).  English i and can are cut off I'm and can't too, and stand alone most of the
+        time: they stay words."""
+        L = self.L
+        if not L.spaced:
+            return
+        after, before, pairs = set(), set(), set()
+        for (head,) in self.dict.execute(
+                "SELECT DISTINCT headword FROM entry WHERE instr(headword, ?) OR instr(headword, ?) "
+                "OR instr(headword, ?)", ("'", "\u2019", "\u02bc")):
+            parts = _APOSTROPHES.split(head)
+            if len(parts) != 2 or " " in head:
+                continue
+            a, b = (self.fold(self.lookup._bare(x, L)) if x.strip() else "" for x in parts)
+            if b and not a:
+                after.add(b)
+            elif a and not b:
+                before.add(a)
+            elif a and b:
+                pairs.add((a, b))
+        lefts, rights = {a for a, _b in pairs}, {b for _a, b in pairs}
+        pieces = set()
+        for f in sorted((after | before | lefts | rights) & set(df)):
+            if f in self.not_words:
+                continue
+            n = cut = 0
+            for (src,) in self.c.execute(
+                    "SELECT p.src FROM tok t JOIN pair p ON p.id = t.pair_id WHERE t.word = ? LIMIT %d" % SAMPLE,
+                    (f,)):
+                toks = [x for x in (self.fold(self.lookup._bare(t, L)) for t in src.split()) if x]
+                for i, t in enumerate(toks):
+                    if t != f:
+                        continue
+                    n += 1
+                    prev = toks[i - 1] if i else None
+                    nxt = toks[i + 1] if i + 1 < len(toks) else None
+                    if (prev is not None and (f in after or (prev, f) in pairs)) or \
+                            (nxt is not None and (f in before or (f, nxt) in pairs)):
+                        cut += 1
+            if n and cut >= NAME_SHARE * n:
+                pieces.add(f)
+        for f in pieces:
+            self.not_words.add(f)
+            names.add(f)
+        self.pieces = pieces
+        self.has["contraction_pieces"] = len(pieces)
+
+    @staticmethod
+    def a_headword(head):
+        """May a dictionary page head a word of the pack (2.3)?  Not one with no letter (English -2, "a bad
+        joke": its forms 2's and 2s), not one written with a slash (n/t "no text", whose form is nt)."""
+        return any(ch.isalpha() for ch in head) and "/" not in head
+
+    def leave_out_other_script(self, words, form_key, names):
+        """3.5 and 2.3: A WORD HEADED IN ANOTHER SCRIPT IS NO WORD, in a language with a script of its own: the
+        dictionary gave Japanese web and AIDS the katakana ウェブ and エイズ as their spellings, and Chinese so,
+        OK, G stood at levels 1-3.  A head that holds a character of the language's own script is its word
+        written with a Latin letter (Tシャツ, T恤, X光) and stays.  Its forms count as a name's."""
+        L = self.L
+        if L.re_chars is None:
+            return
+        gone = 0
+        for k, w in list(words.items()):
+            if w.multi or L.has_script(w.head) or not any(ch.isalpha() for ch in w.head):
+                continue
+            for f in w.forms | {k}:
+                if form_key.get(f) == k:
+                    del form_key[f]
+                    names.add(f)
+            del words[k]
+            gone += 1
+        self.has["other_script_left_out"] = gone
+
+    def said_as_interjection(self, w, trs, cands):
+        """2.3: AN INTERJECTION ITS DICTIONARY FILES AS ANOTHER WORD (Arabic أوه has one page, a verb "to
+        moan, sigh", and stood at level 1): its sentences, three at least, nearly all (NAME_SHARE) translate
+        it as one word that the gloss language's own dictionary files first as an interjection (oh).  Left
+        out as the interjections are (3.7), unless its meaning is a social word's (hello, thanks)."""
+        if len(cands) < 3 or not trs:
+            return False
+        top = max(trs, key=lambda t: t.n)
+        if top.n < NAME_SHARE * len(cands):
+            return False
+        said = (top.shown or top.trans or "").strip()
+        if not said or " " in said or not self.gloss_interjection(said):
+            return False
+        return not self.social(w)
+
+    def gloss_interjection(self, word):
+        """Does the gloss language's own dictionary, where it is on the disk, file this word first as an
+        interjection (its first page that is no name's)?  Cached."""
+        cache = self.__dict__.setdefault("_gintj", {})
+        if word in cache:
+            return cache[word]
+        gc = self.__dict__.get("_gdict", False)
+        if gc is False:
+            p = self.lookup.path_for(self.G.code)
+            gc = self._gdict = _ro(p) if self.G.code != self.L.code and os.path.isfile(p) else None
+        got = False
+        if gc is not None:
+            for spelt in dict.fromkeys((word, word.lower(), word[:1].upper() + word[1:].lower())):
+                row = gc.execute("SELECT pos FROM entry WHERE headword = ? AND pos != 'name' ORDER BY id LIMIT 1",
+                                 (spelt,)).fetchone()
+                if row is not None:
+                    got = row[0] == "intj"
+                    break
+        cache[word] = got
+        return got
 
     def leave_out_interjections(self, words, form_key, names):
         """3.7 (the owner): uh, hmm, ooh, wow, 嗯 are not taught; an interjection whose meaning is a social
@@ -2029,9 +2111,12 @@ class _Builder:
 
     def multis(self, at):
         """Headwords of several words (give up), found where they stand
-        together in a sentence.  Bounded: each is looked for in at most
-        MULTI_SAMPLE sentences of its rarest word, all of them in at most
-        MULTI_BUDGET, the commonest first."""
+        together in a sentence.  Bounded per expression, never for all of them
+        together: each is looked for in at most MULTI_SAMPLE sentences of its
+        rarest word, and no more once MULTI_ENOUGH of them hold it (or, for an
+        expression whose rarest word is too rare to lift it above the last level,
+        once POOL do: its count changes nothing).  What one finds does not depend
+        on what the others have.  `multi_read` {expression: sentences read}."""
         df = self.df
         heads, variants = {}, {}
         for fh, ids in self.by_head.items():
@@ -2061,29 +2146,36 @@ class _Builder:
                 del heads[fh]
         order = sorted(heads, key=lambda fh: (
             -max(min(df[p] for p in v.split()) for v in variants[fh]), fh))
-        budget = MULTI_BUDGET
         flevel, frank = self.flevel, self.frank
+        # the count a word needs to rank above the last level: an expression whose rarest word has fewer
+        # sentences is of the last level whatever its count
+        edge = BAND_EDGES[-1]
+        last_count = self.counts[-edge] if len(self.counts) >= edge else 0
+        self.multi_read = {}
         found = 0
         for i, fh in enumerate(order):
-            if budget <= 0:
-                break
             if i % 50 == 0:
-                at(min(1.0, 1 - budget / float(MULTI_BUDGET)))
+                at(i / float(len(order)))
             seen_pairs = {}
             checked = 0
+            bound = max(min(df[p] for p in v.split()) for v in variants[fh])
+            enough = MULTI_ENOUGH if bound >= last_count else POOL
             for v in sorted(variants[fh]):
+                if len(seen_pairs) >= enough or checked >= MULTI_SAMPLE:
+                    break
                 parts = v.split()
                 rare = min(parts, key=lambda p: df[p])
-                rows = self.c.execute(
-                    "SELECT p.id, p.src FROM tok t JOIN pair p ON p.id = t.pair_id "
-                    "WHERE t.word = ? LIMIT ?", (rare, MULTI_SAMPLE)).fetchall()
-                budget -= len(rows)
-                checked += len(rows)
                 pat = re.compile(r"(?:^|\s)" + r"\s+".join(re.escape(p) for p in parts) + r"(?=\s|$)")
-                for pid, src in rows:
+                for pid, src in self.c.execute(
+                        "SELECT p.id, p.src FROM tok t JOIN pair p ON p.id = t.pair_id "
+                        "WHERE t.word = ? LIMIT ?", (rare, MULTI_SAMPLE - checked)):
+                    checked += 1
                     toks = [self.fold(t) for t in src.split()]
                     if pat.search(" ".join(toks)):
                         seen_pairs[pid] = (src, toks, v)
+                        if len(seen_pairs) >= enough:
+                            break
+            self.multi_read[fh] = checked
             if len(seen_pairs) < 1:
                 continue
             w = _Word(fh, self.entries[heads[fh][0]][0])
@@ -2093,7 +2185,6 @@ class _Builder:
             w.forms = set(variants[fh])
             rare_df = max(min(df[p] for p in v.split()) for v in variants[fh])
             w.count = max(1, int(round(len(seen_pairs) * rare_df / float(max(checked, 1)))))
-            import bisect
             w.rank = len(self.counts) - bisect.bisect_right(self.counts, w.count) + 1
             w.level = level_of(w.rank)
             for pid, (src, toks, v) in seen_pairs.items():
@@ -2770,8 +2861,7 @@ class _Builder:
             ks = set()
             for k in self.others_of(s, w):
                 ks |= self.sense_keys(k)
-            other = self.form_other.get(s.get("form_f")) \
-                if s.get("form_f") in homograph and not s.get("form_mine") else None
+            other = self.form_other.get(s.get("form_f")) if s.get("form_f") in homograph else None
             if other:
                 ks |= self.entry_keys(other)
             if mine:
@@ -2784,7 +2874,7 @@ class _Builder:
                 out[s["dst"]] = out.get(s["dst"], frozenset()) | ks
         return out
 
-    def grammatical(self, w, trs, senses=()):
+    def grammatical(self, w, trs, senses=(), dsts=()):
         """An article, or a preposition, postposition or particle that is grammar
         rather than a word to learn (the owner, 2026-12-03: articles and
         prepositions are no use in the door).
@@ -2805,7 +2895,18 @@ class _Builder:
         be a content word's, and a translation only found in another form must
         be in two sentences: their corpus translations are noise (a `but`, per
         `do`, に `see`), and kana alone is a particle's spelling, not a noun's
-        homograph."""
+        homograph.
+
+        NO EVIDENCE EITHER WAY (the second evaluation, 2026-12-04): a word with a
+        content entry stays when its sentences name no meaning at all.  English
+        come has a page as a preposition ("come Monday"); with CoVoST's colloquial
+        Persian none of its sentences was matched to a meaning, and the verb left
+        English in Persian (knowing, times and up too).  It goes only when a
+        sentence names a meaning and that meaning is grammar's; a word with only
+        grammar's entries goes as before.  A gloss-language article or preposition
+        is no translation the sentences are counted for (_GLUE), so it is read in
+        them here: Persian به is "quince" and "to; toward", and its sentences say
+        "to" -- its grammar line, named in half of them at least (`dsts`)."""
         if self.dict is None or not w.entries:
             return False
         pos = {p for (p,) in self.dict.execute("SELECT DISTINCT pos FROM entry WHERE id IN (%s)" % (
@@ -2818,6 +2919,7 @@ class _Builder:
         # than"), a collocate, and still "more", which is what makes it a word to learn
         glue = _GLUE.get(self.G.code, frozenset())
         named = None
+        grammar_named = False
         for t in trs:
             if not t.n:
                 continue
@@ -2830,13 +2932,37 @@ class _Builder:
                 continue
             content = any(_content_line(self.line_pos.get(n, "")) for n in lines)
             if (t.shown or t.trans).lower() in glue and not content:
+                grammar_named = True
                 continue
             if w.rank <= GRAMMAR_RANK and (not content or _KANA.match(w.key)):
+                grammar_named = True
                 continue
             if w.rank <= GRAMMAR_RANK and t.dict_sense < 0 and t.n < 2:
-                continue
+                continue                  # noise, which names nothing either way
             return False
+        if not grammar_named and any(_content_line(p) for p in pos):
+            grammar_named = self.glue_named(senses, dsts, glue)
+            if not grammar_named:
+                return False
         return True
+
+    def glue_named(self, senses, dsts, glue):
+        """Do half the sentences' translations (`dsts`), one at least, hold a gloss-language article or
+        preposition (_GLUE) that one of the word's grammar lines names (به "to; toward": "I go to school")?"""
+        if not dsts or not glue:
+            return False
+        said = set()
+        for line, text in senses or ():
+            if _content_line(self.line_pos.get(line, "")):
+                continue
+            for item in re.split(r"[;,]", _PAREN_RE.sub("", text or "")):
+                item = item.strip().lower()
+                if item in glue:
+                    said.add(item)
+        if not said:
+            return False
+        hits = sum(1 for d in dsts if said & {x.lower() for x in re.findall(r"\w+", d or "")})
+        return hits >= 1 and hits >= 0.5 * len(dsts)
 
     def lines_named(self, senses):
         """{gloss key: {line}}: the words each of the word's dictionary lines names (a gloss "to know,
@@ -3301,7 +3427,7 @@ class _Builder:
         the word's band with at most the one harder word a pivoted pair may hold (glossed on a tap), and
         every other word of it a word of the pack (or a name, or no word at all: a number), so that each
         can be tapped for its meaning.  A form another headword also has is used only where the
-        collection's own analysis or the analyzer says it is this word's (`whose`).  Names and
+        collection's own analysis says it is this word's (`whose`).  Names and
         near-duplicates are `is_name`'s and `choose`'s, against every sentence of the word."""
         self.own_forms(w)
         forms = sorted(w.forms)
@@ -3392,9 +3518,9 @@ class _Builder:
     def whose(self, w, cands):
         """Of sentences with no translation whose form another headword also has (chiese: churches, and
         "asked"), those that are this word's: the collection's own analysis where it has one (`ana`,
-        [[form, lemma, upos], ...]: the treebanks'), else the analyzer's lemma (refine); with neither,
-        none -- no translation tells which word it is."""
-        keep, rest = [], []
+        [[form, lemma, upos], ...]: the treebanks').  Without it, none -- no translation tells which word
+        it is, and the builder asks no analyzer."""
+        keep = []
         for s in cands:
             said = None
             try:
@@ -3407,19 +3533,7 @@ class _Builder:
                     break
             if said is True:
                 keep.append(s)
-            elif said is False:
-                self.lost(w.key, "analyzer: another word's")
             else:
-                rest.append(s)
-        if rest and self.analysis:
-            got, _upos = self.refine(w, rest)
-            for s in got:
-                if s.get("form_mine"):
-                    keep.append(s)
-                else:
-                    self.lost(w.key, "solo: a form another word shares")
-        else:
-            for _s in rest:
                 self.lost(w.key, "solo: a form another word shares")
         return keep
 
@@ -3431,130 +3545,6 @@ class _Builder:
         return [r[0] for r in self.c.execute(
             "SELECT p.dst FROM tok t JOIN pair p ON p.id = t.pair_id WHERE t.word IN (%s) "
             "LIMIT %d" % (",".join("?" * len(forms)), SAMPLE), forms)]
-
-    def analyzer_here(self):
-        """The analyzer that refines the grouping (UDPipe, Farahidi, Starlang), where one is
-        installed and there is a dictionary to refine; never Japanese's or Chinese's own
-        cutter, which cut the corpus already."""
-        if self.dict is None:
-            return None
-        try:
-            import analyzer                                   # noqa: E402
-            name = analyzer.MORPHOLOGY.get(self.L.code)
-            if name and name != "native" and analyzer.available(self.L.code):
-                return name
-        except Exception:                                     # noqa: BLE001 -- never stops a build
-            pass
-        return None
-
-    def alt_sentences(self, w):
-        """The direct pairs of the forms another word was given that could be this one's (form_alt), for
-        refine to keep the ones an analyzer lemmatises as this word's: at most POOL a form, of the word's
-        own band or easier, read as tatoeba() reads a pair."""
-        out, L = [], self.lens
-        for f in self.alt_of.get(w.key, ()):
-            hits = self.c.execute("SELECT rowid, pair_id FROM tok WHERE word = ? LIMIT %d" % (POOL * 4),
-                                  (f,)).fetchall()
-            got = []
-            for rid, pid in hits:
-                rows = self.c.execute("SELECT rowid, word FROM tok WHERE rowid >= ? AND rowid < ? AND pair_id = ? "
-                                      "ORDER BY rowid", (rid - 64, rid + 64, pid)).fetchall()
-                n = len(rows)
-                if not (L["short"] <= n <= L["max"]):
-                    continue
-                ws = self.joined(pid, [x for _r, x in rows])
-                if f not in ws:
-                    continue
-                others = [x for x in ws if x != f and x not in w.forms]
-                if any(self.flevel.get(x, LEVELS) > w.level for x in others):
-                    continue
-                s = self.score([self.frank.get(x, 1 << 20) for x in others], n) + RAREST_FIRST
-                got.append((s, pid, rows[0][0], n, ws))
-            got.sort()
-            got = got[:POOL]
-            if not got:
-                continue
-            cols = "id, src, dst" + (", src_no, dst_no, src_by, dst_by" if self.numbers else "")
-            by = {r[0]: r for r in self.c.execute("SELECT %s FROM pair WHERE id IN (%s)" % (
-                cols, ",".join("?" * len(got))), [g[1] for g in got])}
-            for sc, pid, first, n, ws in got:
-                r = by.get(pid)
-                if r is None:
-                    continue
-                origin = {"source": "tatoeba", "licence": TATOEBA_LICENCE}
-                nos = None
-                if self.numbers:
-                    nos = (r[3], r[4])
-                    if r[3] is not None:
-                        origin["tatoeba"] = [{"no": r[3], "by": r[5] or "", "lang": self.L.code},
-                                             {"no": r[4], "by": r[6] or "", "lang": self.G.code}]
-                out.append({"src": r[1], "dst": r[2], "form_f": f, "score": sc, "n": n, "words": ws,
-                            "dup": hash(frozenset(ws)), "source": 1, "whole": 1, "pid": pid, "first": first,
-                            "hard": (), "alt": True, "ref": self.ref_of("tatoeba", nos, r[1], r[2]),
-                            "origin": origin})
-        return out
-
-    def refine(self, w, cands):
-        """The linguistic analyzer's word on each sentence, where one is installed (a
-        computer only: the spec's "UDPipe refines the grouping"; nothing needs it).
-
-        The word's sentences go in one request.  A form the analyzer lemmatises as another
-        headword's leaves the word ("Tom chiese" is chiedere's, not chiesa's); one it
-        lemmatises as the word's own is marked so no rule gives it away (`form_mine`).
-        Returns (the sentences kept, {dst: the word's UPOS there}) for `assign`, which
-        then offers a sentence only the senses of that part of speech."""
-        import analyzer                                       # noqa: E402
-        multi_pos = len({p for p in self.line_pos.values() if p in _CONTENT_POS}) > 1
-        if not multi_pos and not any(s.get("form_f") in self.form_other for s in cands):
-            return [s for s in cands if not s.get("alt")], {}
-        spans, parts, at = [], [], 0
-        for s in cands:
-            src = s.get("src") or ""
-            if at + len(src) + 2 > analyzer.MAX_TEXT // 2:
-                break
-            spans.append((at, at + len(src)))
-            parts.append(src)
-            at += len(src) + 2
-        res = analyzer.analyze(self.L.code, "\n\n".join(parts), context="wordpack")
-        if not res.ok:
-            return [s for s in cands if not s.get("alt")], {}
-        self.has["analysis"] = res.backend or self.analysis
-        kept, upos = [], {}
-        for n, s in enumerate(cands):
-            if n >= len(spans):
-                if not s.get("alt"):
-                    kept.append(s)
-                continue
-            a, b = spans[n]
-            mine = w.forms | {s.get("form_f")} if s.get("alt") else w.forms
-            tok = next((t for t in res.within(a, b) if self.fold(t.surface) in mine), None)
-            lemma = tok.lemmas()[0] if tok is not None and tok.lemmas() else ""
-            if s.get("alt"):
-                # another word's form: this word's only where the analyzer says so
-                if self.fold_head(lemma) != w.key:
-                    continue
-                s["form_mine"] = True
-                self.refined += 1
-            if tok is None:
-                kept.append(s)
-                continue
-            word = (tok.parsed() or (None,))[0]
-            f = s.get("form_f")
-            # a form that IS the word's own headword (Turkish bana, Italian soldi, French sa) stays its
-            # sentence whatever the analyzer lemmatises it as: the rule is for a form two headwords share
-            if f in self.form_other and lemma and f != w.key:
-                lk = self.fold_head(lemma)
-                others = {self.fold_head(self.entries[e][0]) for e in self.form_other[f] if e in self.entries}
-                if lk != w.key and lk in others:
-                    self.refined += 1
-                    self.lost(w.key, "analyzer: another word's")
-                    continue                  # another headword's sentence
-                if lk == w.key:
-                    s["form_mine"] = True
-            if word is not None and word.upos:
-                upos[s["dst"]] = word.upos
-            kept.append(s)
-        return kept, upos
 
     def sample_pairs(self, w, sample):
         """The sample's pairs as aligned_for takes them: {dst, pid, first, n}."""
@@ -3610,11 +3600,14 @@ class _Builder:
             # and the test below left the German pack without them.  Only there (English George, David and
             # Jesus have pages as nouns too, and came back as words to learn).  A form that has a name's page
             # as well (German Charlotte, Molly; but also Zeit, Gott, Buch) is put to the name test that a
-            # capital cannot answer here: a name comes back in the translation as itself
+            # capital cannot answer here: a name comes back in the translation as itself.  WITHOUT A NAME'S
+            # PAGE (2.3: German Molly has only the drug's), the same, from three sentences, once in the middle
+            # of one: Tennis is "Tennis is great" at a sentence's start, and tennis in the middle
             if not (w.forms | {w.key}) & self.name_pages:
-                return False
+                return len(sents) >= 3 and self.kept_in_translation(w, sents, mid=True)
             return self.kept_in_translation(w, sents)
         mid = caps = 0
+        named = bool((w.forms | {w.key}) & self.name_pages)
         for s in sents:
             src = s["src"]
             for m in re.finditer(r"\S+", src):
@@ -3627,12 +3620,18 @@ class _Builder:
                 mid += 1
                 if tok[0] != tok[0].lower():
                     caps += 1
+        if mid < 3 and named:
+            # TOO SELDOM IN THE MIDDLE OF ITS SENTENCES FOR THE CAPITAL TO SAY, and the word has a name's page
+            # (2.3: English Scott, a surname and the stamp catalogue, starts two of its three sentences): the
+            # translations say it, as for a German noun -- a name comes back as itself
+            return self.kept_in_translation(w, sents)
         return mid >= 3 and caps >= NAME_SHARE * mid
 
-    def kept_in_translation(self, w, sents):
+    def kept_in_translation(self, w, sents, mid=False):
         """A capitalised word whose translation writes it as it is, with a capital, in nearly all its
-        sentences: a name (German Charlotte is Charlotte in English; Zeit is "time", Gott is "God")."""
-        n = same = 0
+        sentences: a name (German Charlotte is Charlotte in English; Zeit is "time", Gott is "God").  `mid`:
+        and in the middle of one of them at least, where a sentence's capital cannot be the reason."""
+        n = same = inside = 0
         spelt = {self.fold(f) for f in w.forms | {w.key}}
         for s in sents:
             n += 1
@@ -3640,8 +3639,11 @@ class _Builder:
                 tok = self.lookup._bare(m.group(0), self.G)
                 if tok and tok[0] != tok[0].lower() and self.fold(tok) in spelt:
                     same += 1
+                    before = s["dst"][:m.start()].rstrip()
+                    if before and not _SENT_END.search(before) and before[-1] not in "\"'“«:—-":
+                        inside += 1
                     break
-        return n >= 2 and same >= NAME_SHARE * n
+        return n >= 2 and same >= NAME_SHARE * n and (inside > 0 or not mid)
 
     def gloss_name(self, w, sents):
         """A word of a script with no capitals (Persian, Japanese) that is a name.
@@ -3738,15 +3740,6 @@ class _Builder:
             # a usage note ("Used to mark the direct object") names no
             # translation; its words would be taken for one
             named = [x for x in senses if not _USAGE.match(x[1])]
-            upos = {}
-            if self.analysis and not w.multi and w.key in self.alt_of:
-                # ONE FORM, TWO WORDS (2.1): with an analyzer, the sentences of a form another word was
-                # given are read for this one too, and refine keeps those it lemmatises as this word's
-                cands += self.alt_sentences(w)
-            if self.analysis and cands and not w.multi:
-                cands, upos = self.refine(w, cands)
-                if not cands and not gloss and not picts:
-                    continue
             base_keys = set()
             for _line, text in senses:
                 b = self.base_of(_PAREN_RE.sub("", text).strip())
@@ -3771,18 +3764,16 @@ class _Builder:
                               aligned=aligned or None, confirmed=confirmed or None)
             hits = []
             for s in cands:
-                fit = trs
-                up = upos.get(s["dst"])
-                if up:
-                    # the analyzer's part of speech: "to book" is no sense of the noun's
-                    fit = [t for t in trs if t.dict_sense < 0
-                           or _pos_fits(self.line_pos.get(t.dict_sense, ""), up)] or trs
-                s["trans"], s["hit"] = ws_mod.assign(s["dst"], fit, gx, aligned.get(s["dst"]))
+                s["trans"], s["hit"] = ws_mod.assign(s["dst"], trs, gx, aligned.get(s["dst"]))
                 hits.append((s["trans"], s["hit"]))
             ws_mod.shown_forms(hits, trs, gx)
             for t in trs:
                 t.n = sum(1 for s in cands if s["trans"] == t.trans)
-            if self.grammatical(w, trs, senses):
+            if not w.multi and self.said_as_interjection(w, trs, cands):
+                self.interjections.add(w.key)
+                self.interjections_by_translation += 1
+                continue
+            if self.grammatical(w, trs, senses, [s["dst"] for s in cands]):
                 self.grammar_left_out += 1
                 continue
             # a translation only the sentences name that is one of the gloss language's own
@@ -3849,7 +3840,7 @@ class _Builder:
             # (its key is a form of it only where the form is its own: Arabic أعرف is عرف's, and the
             # "knowing better" left with another form is not found by it)
             own = {w.key} if self.form_key.get(w.key, w.key) == w.key else set()
-            for f in sorted(w.forms | own | {s["form_f"] for s in kept if s.get("alt")}):
+            for f in sorted(w.forms | own):
                 rows_form.append((f, w.key))
             for s in kept:
                 if s["source"] in source_name:
@@ -4250,13 +4241,17 @@ class _Builder:
                 "seeded": len(seeded_rows), "moved": len(moved), "missing": missing}
 
     def core_moves(self, order):
-        """7.2 (decided): A BASIC CONCEPT THAT SITS DEEPER IS MOVED TO LEVEL 2.  The word core_check would call
-        `deeper` (the concept has no word in levels 1-2, and the dictionary's word for it is in the pack at a
-        later level: wide, thick, narrow sit at levels 3-4 by film-subtitle frequency) goes to the end of
-        level 2 here, where the ranks are made, so that its sentences are chosen for level 2; level 2 keeps
-        its size, the words it displaces open level 3.  Never an `another meaning`: a concept whose word is
-        in levels 1-2 already stays as it is.  Levels 1-2 are read as core_check reads them, but by the
-        dictionary's first meaning, as no translation is counted yet."""
+        """7.2 (decided): A BASIC CONCEPT THAT SITS DEEPER IS MOVED TO LEVEL 2.  The concept's word (core_word,
+        the word core_check would call `deeper`) that the ranking put after level 2 (wide, thick, narrow sit
+        at levels 3-4 by film-subtitle frequency) goes to the end of level 2 here, where the ranks are made, so
+        that its sentences are chosen for level 2; level 2 keeps its size, the words it displaces open level
+        3.  Never an `another meaning`: a concept whose word is in levels 1-2 already stays as it is.
+
+        ANOTHER WORD'S PAGE IS NOT THE CONCEPT'S WORD (2.3, the second evaluation): a word of levels 1-2
+        whose dictionary page names the concept used to stand for it here, and the pack then taught it
+        another meaning -- German weit's page begins "wide" and weit is taught as "far", French super has a
+        verb page "to suck" and is taught as "great" -- so breit and sucer stayed at levels 3-4 and the
+        check called them deeper.  No translation is counted yet, so only the concept's own word decides."""
         self.core_moved = []
         try:
             with builtins.open(os.path.join(HERE, "lang", "en.concepts.json"), encoding="utf-8") as fh:
@@ -4264,26 +4259,9 @@ class _Builder:
         except (OSError, ValueError):
             return order
         self.dictionary_helps()
-        gx, english = self.gx, self.L.code == "en"
-        have = {True: set(), False: set()}      # by verb or not: a verb concept is a verb's (core_word)
-        for w in order:
-            if w.level > CORE_LEVELS:
-                break
-            if english:
-                have[True] |= {w.key, w.head.lower()}
-                have[False] |= {w.key, w.head.lower()}
-            elif w.entries:
-                # each entry's first meaning's first gloss, as the check reads a word's gloss (weit is "far,
-                # wide": far, and breit is still wide's word); a verb's for a verb concept, any other's for
-                # the rest (Italian nuoto "swimming" at level 2 is no word for "to swim")
-                q = "SELECT sense, pos FROM entry WHERE id IN (%s)" % ",".join("?" * len(w.entries))
-                for sense, pos in self.dict.execute(q, w.entries):
-                    first = re.split(r"[;,]", _PAREN_RE.sub("", (sense or "").split("\n")[0]))[0]
-                    have[pos == "verb"] |= gx.keys(first)
         move, keep = [], set()
         for item in data.get("concepts") or ():
             words = [x for x in item.get("words") or () if x]
-            keys = {x.lower() for x in words} if english else {k for x in words for k in gx.keys(x)}
             verb = (item.get("concept") or "").startswith("to ")
             word, _gloss = self.core_word(words, verb)
             got = self.words.get(word.key) if word is not None else None
@@ -4291,7 +4269,7 @@ class _Builder:
                 continue
             if got.level <= CORE_LEVELS:
                 keep.add(id(got))            # a concept's word at level 2 already is not displaced
-            elif not keys & have[verb] and got not in move:
+            elif got not in move:
                 move.append(got)
         if not move:
             return order
@@ -4543,6 +4521,8 @@ class _Builder:
         o.executemany("INSERT INTO syn VALUES (?,?)", sorted(set(rows)))
         self.help_glosses()
         self.collections_used()
+        if self.interjections_by_translation:
+            self.has["interjections_by_translation"] = self.interjections_by_translation
         core = self.core_check()
         if core is not None:
             self.has["core_seeded"] = core["seeded"]

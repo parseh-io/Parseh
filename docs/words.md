@@ -373,8 +373,8 @@ unsorted, reviews only.
   by the word's translated sentences → `sense` "one", `trans` that translation (or `''`, the dictionary's
   gloss then shown); more → "several", `trans` `''`; neither a gloss nor a translation → none read
   (`solo: no meaning to show`). A form another headword also has (`form_other`) is used only where the
-  collection's own analysis (`solo.ana`, the treebanks') or the analyzer's lemma (`refine`) says it is this
-  word's (`whose`); without either, `solo: a form another word shares`.
+  collection's own analysis (`solo.ana`, the treebanks') says it is this word's (`whose`); without it, or
+  where it names the other word, `solo: a form another word shares`.
 - **Order in `choose`**: after the translated sentences, the pivots and the second harder word's fallback,
   as a group of their own (the long ones, then the short ones while the word is short of three).
 - **Help**: every other word of the pack or the dictionary where it can be found in the sentence (`help`
@@ -476,8 +476,13 @@ As built (lane C, 3 December 2026), in more detail:
   with a second harder word, while the word still has fewer than three. A sentence whose harder word's
   meaning is still a guess does not count towards the three (`sure`).
 - **Multi-word headwords** (spaced languages): the headword and up to three multi-word forms of its
-  entries, each looked for contiguous (folded) in at most `MULTI_SAMPLE` sentences of its rarest word,
-  `MULTI_BUDGET` sentences for all, commonest first; their count is extrapolated from the sample.
+  entries, each looked for contiguous (folded) in at most `MULTI_SAMPLE = 300` sentences of its rarest
+  word, and no more once `MULTI_ENOUGH = 2 × POOL` of them hold it (`POOL` where its rarest word is too rare
+  to lift it above the last level: its count changes nothing); their count is extrapolated from the
+  sentences read (`_Builder.multi_read`). There is no budget for all of them together: one of 400,000
+  sentences, the commonest first, was spent after some 1,300 expressions once CoVoST's pairs gave each its
+  300, and English in Persian lost 305 of its 400 expressions of levels 1–3 (the second evaluation). What an
+  expression finds depends on its own sentences only (`SecondEvaluationFaults` in `tests/test_wordpack.py`).
 - **Translations** (`lib/wordsense.py`): counted over the word's candidate sentences and a sample of
   `SAMPLE = 100` more of its sentences from any band (a common word's band-limited sentences are all
   alike). Corpus-led: a gloss word in ≥ 15% (and ≥ 3) of them, three times likelier than in the corpus,
@@ -633,15 +638,12 @@ These run in `load_words`, where the words and their ranks are made, before any 
   to هست), nor among grammar's words only. Catalan soc, era, estic, vas, pot, sap, vol, tens, he go to ser, estar, anar,
   poder, saber, voler, tenir, haver; Hindi सकता, आया, होता, कर to their verbs; Arabic أعرف, تفعل, نحب;
   German einen, weiß; English are, longer; French est, une. Persian کنه and توی go to کردن and در (2.3,
-  through `spoken_entry`, never for a name); Arabic وقد to قد (2.4, `peel(f, beyond=True)`). The other
-  readings are kept per form (`form_alt`): where an analyzer is installed, their sentences are offered to
-  the other word too, and `refine` keeps those it lemmatises as that word's (`alt_sentences`). `has` gains
+  through `spoken_entry`, never for a name); Arabic وقد to قد (2.4, `peel(f, beyond=True)`). `has` gains
   nothing; `_Builder.contested` and `regrouped` hold what was decided, for the evaluation.
 - **German nouns and verb forms by the capital, sentence by sentence** (2.2, `split_by_case`, for a
   language whose `lib/languages.json` entry says `noun_capitals`). Where a form is a capitalised noun's and a
   word written small (Macht and machen's macht, Glaube, Tat, Sucht, Jünger), each sentence goes to one of
-  them: in the middle of a sentence the capital says which; at its start the analyzer's part of speech
-  where one is installed, else the translation (which of the two words' meanings it names), else the form's
+  them: in the middle of a sentence the capital says which; at its start the translation (which of the two words' meanings it names), else the form's
   habit in the middle of its sentences. The corpus is not changed: as for Persian's joins, a noun's
   sentence reads the capitalised spelling through `rejoin`, and `df` counts it apart. Each word ranks by
   its own count; the list's line goes to whichever has more of the form's sentences, and the other ranks
@@ -657,14 +659,26 @@ These run in `load_words`, where the words and their ranks are made, before any 
   there, the one a capital cannot answer: whether the translation writes it as it is in nearly all its
   sentences (`kept_in_translation`: German Charlotte and Molly are names; Zeit, Gott, Buch are words). A
   German word with a capitalised noun's page among its pages is exempt too (plan is "flat" and Plan "plan").
-  A word with a pronoun's page is never a name (English I, German Sie).
+  A word with a pronoun's page is never a name (English I, German Sie). The second evaluation (2.3): a
+  word with a name's page that is written in the middle of fewer than three of its sentences is told by
+  its translations alone (`kept_in_translation`: English Scott, mostly at a sentence's start); a German
+  noun with no name's page is a name when the translations keep it as written, with a capital in the
+  middle of the translation, in nearly all of at least three sentences (Molly, which the dictionary has
+  only as the drug).
 - **The grammar filter by the sentences** (3.1, `grammatical`). A pronoun and a numeral stay (I, one),
   and so does a social word (yes, no). Another word with a page as a preposition, postposition, particle or
   contraction goes only when the meanings its sentences use are grammar's: a translation counts for the
   dictionary line that names it, also in another form (`lines_named`: sai and posso are sapere's and
   potere's, which know's and can's tables name), and a line of any part of speech but grammar's and a
   conjunction's is a meaning to learn (out's only table is the interjection's, fuori). Under
-  `GRAMMAR_RANK` such a translation found only through its form needs two sentences. An English pack's
+  `GRAMMAR_RANK` such a translation found only through its form needs two sentences. NO EVIDENCE EITHER
+  WAY (the second evaluation): a word with a content entry stays when its sentences name no meaning at all;
+  it goes only when a sentence names a meaning and that meaning is grammar's (English come, a verb with a
+  page as a preposition, left English in Persian when CoVoST's colloquial Persian named none of its
+  meanings; knowing, times, up the same). A word with grammar's entries only goes as before. A sentence
+  names a grammar line also where half its translations, one at least, hold a gloss-language article or
+  preposition that one of the word's grammar lines gives (`glue_named`: Persian به "to; toward", whose
+  sentences say "I go to school" and whose meanings the counting leaves out as glue). An English pack's
   `table_senses` fills `line_pos` as `senses_of` does (the brief asked: it does). Still out in en-it: off
   (its sentences say libera, dosso, scendere; its tables name spento and putrido) and times.
 - **The frequency list where the corpus agrees** (3.2, `corpus_rank`). The list's rank is believed only
@@ -676,8 +690,10 @@ These run in `load_words`, where the words and their ranks are made, before any 
   gives a regrouped form to its word alone. The factor was fitted on the
   six deep pairs (de-en, fr-en, es-en, it-en, en-it, en-de): the log of the ratio over the list's first
   3,000 words has a median of 0 and a robust deviation of 0.37–0.50; three deviations below is 0.03–0.08.
-  It moves t, s, m, don, d, l, h, haven, cheering, Ltée and ku down; gasp (0.10 of its neighbours) and groan
-  (0.08) stay where the list puts them. `has.list_ranks_not_believed` counts the words.
+  It moves t, s, m, don, d, l, h, haven, cheering, Ltée and ku down. A list line of a form the corpus
+  holds less often than the word's own headword ranks the word only where it is the headword's line (2.3,
+  the second evaluation: "gasps" stood 1,144th in a list of subtitle captions, "gasp" 5,808th, and gasp
+  and groan were level 1 by the captions' form). `has.list_ranks_not_believed` counts the words.
 - **No word of the pack** (3.4, 3.5, 3.7). In a language written with spaces, a form whose every entry is
   an affix's, a letter's, a symbol's or another of `_NOT_WORDS` is no word and is not peeled (German de-,
   -al, -e; Arabic ان). A form not written in the language's script (`foreign`: none of its letters for a
@@ -700,12 +716,36 @@ These run in `load_words`, where the words and their ranks are made, before any 
   each concept of the basic-concept list that levels 1–2 have no word for (read as `core_check` reads them,
   but by each entry's first dictionary meaning, as no translation is counted yet, a verb's for a verb concept
   and any other's for the rest: Italian nuoto "swimming" is no word for "to swim") and whose word the
-  dictionary names is in the pack at a later level: that word moves to the end of level 2, so that its
+  dictionary names is in the pack at a later level: that word moves to the end of level 2 (since the
+  second evaluation, 2.3, only the concept's own word decides: another level-1–2 word whose page names the
+  concept no longer stands for it, as German weit "wide", taught "far", stood for breit, and French super's
+  verb page "to suck" for sucer), so that its
   sentences are chosen for level 2. Level 2 keeps its size; the words it displaces open level 3, and a
   concept's word already at level 2 is never one of them (Bauch, Berg, Brust had been pushed out). Never an
   `another meaning`. A moved word left with fewer than three sentences gets the topic `basic concepts`, and
   one left with none is seeded as any other. `meta.core.moved` and `has.core_moved` count them; the pair's
   page says "N of them moved up to level 2 from deeper levels".
+
+### What the second evaluation still found (2.3, 4 December 2026)
+
+Rules in `load_words`, each held by a test of `SecondEvaluationChecks` on the fixtures.
+
+- **What a contraction is cut into** (`contraction_pieces`, a language written with spaces): the
+  dictionary's headwords with an apostrophe in two parts give the pieces a corpus's tokeniser leaves
+  (don't → don, t; I'd → d; we'll → ll; French qu' → qu). A piece form that, in a sample of its sentences,
+  stands cut from its other half in at least `NAME_SHARE` of its occurrences is no word and counts as a name
+  in a sentence (Global Voices "didn’ t", CoVoST "don t", Tatoeba "I ' d"). `has.contraction_pieces`.
+- **A head is a word**: an entry whose headword has no letter or holds a slash (-2, n/t) makes no word,
+  nor does a numeral's entry for a single letter (English l, h); a word made from an affix's entry takes a
+  plain entry's headword when the form has one (gate, not "-gate").
+- **A head in another script** (a language with its own script): a word whose headword has letters but
+  none of the language's is left out, its forms counted as names (Japanese AIDS, web, OK, YouTuber).
+  `has.other_script_left_out`.
+- **Said as an interjection by the translations**: a single-word word with three sentences or more whose
+  translations give one word in nearly all of them, an interjection in the gloss language's dictionary
+  (Arabic أوه, a verb "to moan" on its page, translated "Oh"), is left out unless it is a social word.
+  `has.interjections_by_translation`.
+- Names, the list line of a form and the basic concepts: in the paragraphs above.
 
 ### Sentence lengths (lane S, 3 December 2026; the owner's proposal A4)
 
@@ -1088,17 +1128,16 @@ Italian 48 s at 460 MB, Japanese 92 s at 666 MB, both finished. A phone's core i
 slower, so a phone builds Italian in about two to three minutes and Japanese in three to six; a
 real phone is the owner's to try.
 
-### The analyzer refines the grouping, on a computer only (spec: "to book against a book")
+### The builder uses no analyzer (decided 2026-12-04)
 
-`_Builder.analyzer_here`, `refine`, `_pos_fits`. Where Settings → Linguistic analysis has installed
-the language's analyzer (UDPipe; Farahidi or Starlang where they lead; never the Japanese and
-Chinese cutters, which cut the corpus already) and there is a dictionary, each word whose sentences
-hold a form another headword also has, or whose dictionary lines name more than one part of speech,
-has its sentences analysed in one request. A form the analyzer lemmatises as another headword
-leaves the word ("Tom chiese" is chiedere's, not chiesa's); one lemmatised as the word's own is
-never given away by the homograph rule; and a sentence is offered only the dictionary senses of the
-part of speech the analyzer gives the word there (`_UPOS`). `has.analysis` names the analyzer, or
-is false. Nothing needs it: a device, or a computer without it, builds as above.
+A pack is built the same whether Settings → Linguistic analysis has installed an analyzer or not, for
+every language, Persian included: `lib/wordpack.py` never imports `analyzer` (held by
+`tests/test_wordpack.py`, `NoAnalyzer`: the fixtures' packs of three languages built with a stand-in
+analyzer made available and without have the same rows in every table, and a build in a Python of its own
+never loads it). The second evaluation measured it before it was taken out: −8 to +6 usable words of
+levels 1–3 a pair, the same named checks passing, builds one to eight times longer. What stays is a
+collection's own analysis: a treebank sentence's lemma (`solo.ana`) still says whose a shared form is
+(`whose`). The reading help's analyzer is untouched.
 
 ### Measuring the packs (`tests/words_eval/`, the evaluations of 4 December 2026 and after)
 
@@ -1112,7 +1151,7 @@ same code (a changed measure is said in its report):
   the frequency lists, the corpora.
 * `measure.py <tree> <code> <gloss> <out>` builds one pack with `wordpack.TRACE` set. Each step
   that turns a sentence away from a word counts it under its name (`wordpack.STEPS`: length, band,
-  harder word unknown, pivot of another band, out of the pool, analyzer: another word's, harder word
+  harder word unknown, pivot of another band, out of the pool, harder word
   without a meaning, same sentence again, cap per translation, not placed, near-duplicate, taken out
   at the end, and for the sentences with no translation solo: another band, solo: a word not known,
   solo: a form another word shares, solo: no meaning to show); `TRACE` is `None` in Parseh, where each hook is one comparison. It writes, per level:
