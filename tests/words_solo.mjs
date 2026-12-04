@@ -56,7 +56,10 @@ sys.path.insert(0, "tests")
 import words_harness
 words_harness.point(tmp)
 import wordpack, corpus, words_fixture as F
-F.italian(wordpack.path_for("it", "en"), extra=F.solo_words()).close()
+it = F.italian(wordpack.path_for("it", "en"), extra=F.solo_words())
+# built from the harness's Italian dictionary (tests/words_harness.py), as a real build would say
+it.execute("INSERT OR REPLACE INTO meta VALUES ('dict_built', '2026-11-20')")
+it.commit(); it.close()
 # the pair's sentences, as a Parseh before a0.8.0's improvements fetched them: no sentences with no translation
 # (the file older than the pack, as it was when the pack was built)
 path = corpus.path_for("it", "en")
