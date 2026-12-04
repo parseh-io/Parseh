@@ -341,6 +341,10 @@ class Page(unittest.TestCase):
                      getsyn.LICENCE + " (WordNet’s classes of words)", "CC BY-NC-SA 4.0 (the pictograms",
                      "the book or video one of your own chunks is from"):
             self.assertIn(said, re.sub(r"<[^>]+>", "", text))
+        # the Parquet library the installers add (words improvements 6.1), named with its licence
+        for said in ("The Parquet library (pyarrow)", "CoVoST 2", "Apache License 2.0",
+                     "the recordings stored beside them are never downloaded"):
+            self.assertIn(said, re.sub(r"<[^>]+>", "", text))
         guide = (ROOT / "html-guide" / "markdown" / "reference" / "licences.md").read_text(encoding="utf-8")
         for said in ("**Words**", "(**CC BY 2.0 FR**)", "(**CC BY-SA 4.0**)", "(**CC BY-NC-SA 4.0**"):
             self.assertIn(said, guide)
@@ -421,7 +425,8 @@ class Served(unittest.TestCase):
         local = sorted(set(re.findall(r'href="(/[^"]*)"', main)))
         self.assertEqual(local, ["/lib/fonts/GUST-FONT-LICENSE.txt", "/lib/fonts/OFL.txt",
                                  "/lib/mathjax/LICENSE", "/licences/LICENSE",
-                                 "/settings/analysis/", "/settings/arasaac/", "/settings/reading-help/", "/settings/speech/"])
+                                 "/settings/analysis/", "/settings/arasaac/", "/settings/reading-help/", "/settings/speech/",
+                                 "/settings/update/"])
         for href in local:
             self.assertEqual(self.get(href)[0], 200, href)
         # and the ones to the licences' own pages are the web's, opened apart.

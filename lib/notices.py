@@ -386,6 +386,16 @@ def fetched():
         "Turkish morphological analysis (GPL-3.0) by Olcay Taner Y&#305;ld&#305;z. A note of whose the "
         "models are is written beside them, in <code>analysis/models/LICENSE-MODELS.txt</code>.",
         *who["analysis"]))
+    out.append(work(
+        "The Parquet library (pyarrow)",
+        "In Parseh&rsquo;s own Python environment, which the installers make and Settings &rsaquo; "
+        "<a href=\"/settings/update/\">Updating Parseh</a> completes: the Apache Arrow project&rsquo;s "
+        "Python library. Parseh uses it for one thing, reading the sentences of CoVoST 2 out of the "
+        "Parquet files they are published in, a column at a time, so that the recordings stored beside "
+        "them are never downloaded. From <a href=\"https://pypi.org/project/pyarrow/\" rel=\"noopener\" "
+        "target=\"_blank\">PyPI</a>.",
+        "&copy; The Apache Software Foundation",
+        "Apache License 2.0 &mdash; " + licence_link("its text", "Apache-2.0")))
     return "".join(out)
 
 
