@@ -724,6 +724,7 @@ class Aligned(Tree):
         self.assertIn("young", got)
         self.assertNotIn("beach", got)
 
+    @patch.object(wordpack, "GLOSS_LEAD_RANK", 0)          # cognome ranks under 100 only in a fixture (4.1)
     def test_a_translation_of_two_words_is_kept_whole(self):
         # cognome is "last name" in its sentences, which no sense of it writes
         rows = [("Qual è il tuo cognome?", "What is your last name?"),
@@ -1088,6 +1089,9 @@ class Tables(Tree):
         self.assertEqual(c.execute("SELECT gloss FROM word WHERE key='dog'").fetchone()[0], "")
         self.assertFalse(wordpack.about("en", "it")["has"]["translation_tables"])
 
+    # every word of a fixture this small ranks under GRAMMAR_RANK, where the dictionary's gloss leads
+    # (4.1); micio, a noun of a real pack, does not
+    @patch.object(wordpack, "GLOSS_LEAD_RANK", 0)
     def test_the_tables_confirm_a_translation_of_few_sentences(self):
         # it-en with the English dictionary here: two sentences say "cat" for micio, fewer than
         # the corpus alone keeps a translation on; cat's table names micio
@@ -1524,6 +1528,100 @@ class Grouping(Tree):
         self.assertEqual(self.key_of(c, "comprata"), "comprare")
         self.assertIn("comprata", {s["form"] for s in self.sents(c, "comprare")})
 
+
+
+class Meanings(Tree):
+    """Workstream 4 of the improvements brief: the translation shown (4.1, 4.2) and 7.1's verbs."""
+
+    def first(self, c, key):
+        return c.execute("SELECT shown, dict_sense FROM trans WHERE key = ? ORDER BY rowid LIMIT 1",
+                         (key,)).fetchone()
+
+    def test_a_closed_class_word_is_shown_by_its_dictionary_gloss(self):
+        # 4.1: e is "and", a word every English sentence has, so the corpus never names it; what it named
+        # led (German und "between", Persian و "number").  Here every sentence of e says "number" too
+        rows = [("Il numero %s e il numero %s." % (a, b), "Number %s and number %s." % (x, y))
+                for a, b, x, y in (("uno", "due", "one", "two"), ("tre", "quattro", "three", "four"),
+                                   ("cinque", "sei", "five", "six"), ("sette", "otto", "seven", "eight"))]
+        self.corpus("it", "en", rows + FILLER_IT + CANE)
+        self.dictionary("it", ITALIAN_DICT + [(40, "e", "conj", "and\nused to join two numbers: plus", [])])
+        c = self.build()
+        self.assertEqual(c.execute("SELECT gloss FROM word WHERE key='e'").fetchone()[0], "and")
+        shown, sense = self.first(c, "e")
+        self.assertEqual(shown, "and")
+        self.assertGreaterEqual(sense, 0)                 # the dictionary names it
+        import wordgen                                    # noqa: E402
+        self.assertEqual(wordgen._trans(c, "e")[0]["shown"], "and")     # the door reads it first too
+
+    def test_a_heading_line_is_no_gloss_and_a_function_words_gloss_follows_its_colon(self):
+        # Persian و: "expressing two elements to be taken together or in addition to each other:" heads
+        # the lines under it, and "connecting words to each other: and" is "and"
+        b = wordpack._Builder.__new__(wordpack._Builder)
+        b.line_tier = {}
+        senses = [(0, "expressing two elements to be taken together or in addition to each other:"),
+                  (1, "connecting words to each other: and"), (2, "combining numbers in addition: plus")]
+        self.assertEqual(b.first_gloss(senses, closed=True), "and")
+        self.assertEqual(b.first_gloss(senses), "connecting words to each other: and")
+        # a content word's explanation after the colon is kept whole
+        self.assertEqual(b.first_gloss([(0, "water: one of the five classical elements")], closed=True),
+                         "water: one of the five classical elements")
+
+    def english_words(self, rows, entries, forms=()):
+        self.corpus("en", "fa", rows)
+        self.dictionary("en", entries)
+        if forms:
+            d = sqlite3.connect(lookup.path_for("en"))
+            d.executemany("INSERT INTO form (form, entry_id, note) VALUES (?,?,?)", forms)
+            d.commit()
+            d.close()
+
+    def test_a_form_takes_the_tables_of_its_base_word(self):
+        # 4.2: "is" has a page of its own and no table; be's table names بودن
+        rows = [("The dog is in the garden.", "سگ در باغ است."), ("My father is at home.", "پدرم در خانه است."),
+                ("The book is on the table.", "کتاب روی میز است."), ("It is very cold today.", "امروز خیلی سرد است."),
+                ("I want to be a doctor.", "می‌خواهم دکتر بشوم.")]
+        self.english_words(rows, [(1, "be", "verb", "To exist", []),
+                                  (2, "is", "verb", "Used in phrases with existential there", []),
+                                  (3, "i", "num", "The Roman numeral one", []),
+                                  (4, "dog", "noun", "A mammal", [])],
+                           forms=[("is", 1, "present singular third-person"), ("is", 3, "plural")])
+        add_tables(lookup.path_for("en"), [(1, 0, 0, "exist", "fa", "بودن"), (3, 0, 0, "numeral", "fa", "یک"),
+                                           (4, 0, 0, "animal", "fa", "سگ")])
+        c = self.build("en", "fa")
+        self.assertEqual(c.execute("SELECT gloss FROM word WHERE key='is'").fetchone()[0], "بودن")
+
+    def test_the_gloss_languages_own_dictionary_read_backwards(self):
+        # 4.2: no table names a Persian "he"; the Persian dictionary glosses او and وی "she, he", وی being
+        # the commoner by the Persian list; نر "male, he-goat" is no "he"
+        rows = [("He is my friend.", "او دوست من است."), ("He works at home.", "او در خانه کار می‌کند."),
+                ("He has a dog.", "او یک سگ دارد."), ("The dog is big.", "سگ بزرگ است.")]
+        self.english_words(rows, [(1, "he", "pron", "A male person", []), (4, "dog", "noun", "A mammal", [])])
+        add_tables(lookup.path_for("en"), [(4, 0, 0, "animal", "fa", "سگ")])
+        self.dictionary("fa", [(1, "او", "pron", "she, he, they (third person)", []),
+                               (2, "وی", "pron", "she, he", []),
+                               (3, "نر", "adj", "male, he-goat", []),
+                               (4, "هه", "noun", "he (a letter)", [])])
+        with open(os.path.join(self.dirs["corpus"], "fa.freq.txt"), "w", encoding="utf-8") as f:
+            f.write("وی\nاو\n")
+        c = self.build("en", "fa")
+        self.assertEqual(c.execute("SELECT gloss FROM word WHERE key='he'").fetchone()[0], "وی, او")
+        self.assertEqual(self.first(c, "he")[0], "او")          # the one its sentences say
+        self.assertEqual(wordpack.about("en", "fa")["has"]["backward_glosses"], 1)
+
+    def test_a_verb_takes_no_pictogram_from_a_keyword_arasaac_does_not_type(self):
+        # 7.1: through English, a verb's picture is one ARASAAC files as a verb; an untyped keyword
+        # (13 in the English list of 2026-12-03) passes for a noun only
+        self.corpus("it", "en", CANE + FILLER_IT + [
+            ("Tom corre nel parco ogni mattina presto.", "Tom runs in the park every morning early."),
+            ("Mio fratello corre molto veloce oggi.", "My brother runs very fast today.")])
+        self.dictionary("it", ITALIAN_DICT + [(20, "correre", "verb", "to run", ["corre"])])
+        with open(os.path.join(self.dirs["arasaac"], "index.en.json"), "w", encoding="utf-8") as f:
+            json.dump({"format": 1, "locale": "en", "words": {"10": [{"k": "dog"}], "50": [{"k": "run"}]}}, f)
+        with open(os.path.join(self.dirs["arasaac"], "pictograms.json"), "w", encoding="utf-8") as f:
+            json.dump({"format": 1, "pictograms": {"10": {"f": 0}, "50": {"f": 0}}}, f)
+        c = self.build()
+        got = {k: [p for (p,) in c.execute("SELECT pid FROM pict WHERE key = ?", (k,))] for k in ("cane", "correre")}
+        self.assertEqual(got, {"cane": [10], "correre": []})
 
 
 if __name__ == "__main__":
