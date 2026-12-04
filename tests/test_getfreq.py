@@ -208,9 +208,8 @@ class FakeTask:
         return self.stop
 
 
-class ThinPair(StandIn):
-    """A3 (the owner, 2026-12-03): a pair whose sentences tie its ranks gets the frequency list as part of its
-    pack's build, with its size said before, offline-safe, cancellable, credited, and not again once removed."""
+class ThinBase(StandIn):
+    """A thin pair's tree: the list's stand-in, the dictionary's (kaikki_url), a thin or a thick corpus."""
 
     def setUp(self):
         super().setUp()
@@ -237,6 +236,20 @@ class ThinPair(StandIn):
             fh.write(self.body)
         getfreq.FILES["it"] = ("it/it_50k.txt", len(self.body), hashlib.sha256(self.body).hexdigest(), 86, 600)
         getattr(getfreq, "_THIN", {}).clear()
+        # a thin pair with no dictionary also gets the dictionary first (wordspage.fetch_dict_for_pack): kaikki is
+        # never asked here; ThinDictionary below serves a stand-in of it
+        import getdict
+        old_url = getdict.URL
+        self.addCleanup(setattr, getdict, "URL", old_url)
+        getdict.URL = self.kaikki_url()
+
+    def kaikki_url(self):
+        import socket
+        s = socket.socket()
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+        s.close()
+        return "http://127.0.0.1:%d/%%s/%%s.jsonl" % port            # nothing listens: refused at once
 
     def thin_corpus(self):
         self.make_corpus(corpus.path_for("it", "en"), "it", THIN_ROWS)
@@ -246,6 +259,21 @@ class ThinPair(StandIn):
         c.executemany("INSERT INTO df (word, n) VALUES (?,?)", THICK_DF)
         c.commit()
         c.close()
+
+
+class ThinPair(ThinBase):
+    """A3 (the owner, 2026-12-03): a pair whose sentences tie its ranks gets the frequency list as part of its
+    pack's build, with its size said before, offline-safe, cancellable, credited, and not again once removed."""
+
+    def setUp(self):
+        super().setUp()
+        # the dictionary a thin pair's build also gets first is ThinDictionary's: here the build has one already
+        # in the sense that matters, it asks for none (the list's own behaviour is what is tested)
+        import wordspage
+        from unittest import mock
+        pt = mock.patch.object(wordspage, "fetch_dict_for_pack", lambda *a, **k: "")
+        pt.start()
+        self.addCleanup(pt.stop)
 
     def test_thin_is_measured_by_the_ties_of_the_first_ranks(self):
         self.assertIsNone(getfreq.tied_share("it", "en"))          # no corpus: nothing to say
@@ -366,6 +394,86 @@ class ThinPair(StandIn):
             js = fh.read()
         self.assertIn("data-wd-build-freq", js)
         self.assertIn("data-wd-build-note", js)
+
+
+
+KAIKKI_IT = [{"word": "casa", "pos": "noun", "lang_code": "it", "senses": [
+    {"glosses": ["house, home"], "examples": [{"text": "La casa è grande.", "english": "The house is big."}]}]},
+             {"word": "non", "pos": "adv", "lang_code": "it", "senses": [{"glosses": ["not"]}]}]
+
+
+class ThinDictionary(ThinBase):
+    """7.4 of the Words improvements brief: a thin pair's build gets a missing dictionary first, its size said on
+    the pair's page before; a dictionary without examples is offered to be fetched again.  kaikki's stand-in is
+    local."""
+
+    def kaikki_url(self):
+        root = os.path.join(self.tmp, "kaikki")
+        os.makedirs(os.path.join(root, "Italian"))
+        with open(os.path.join(root, "Italian", "kaikki.org-dictionary-Italian.jsonl"), "w", encoding="utf-8") as fh:
+            fh.write("".join(json.dumps(r) + "\n" for r in KAIKKI_IT))
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), lambda *a: Quiet(*a, directory=root))
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        return "http://127.0.0.1:%d/%%s/kaikki.org-dictionary-%%s.jsonl" % srv.server_address[1]
+
+    def test_a_thin_pairs_build_gets_a_missing_dictionary_first_and_says_so(self):
+        import getdict
+        import lookup
+        import wordspage
+        self.thin_corpus()
+        dp = wordspage.dict_plan("it", "en")
+        self.assertEqual((dp["have"], dp["fetch"], dp["why"]), (False, True, "thin"))
+        self.assertEqual(dp["plan"]["download"], getdict.MEASURED["it"][0])      # said before: no request
+        t = FakeTask()
+        res = wordspage._build_work(t, "it", "en")
+        self.assertTrue(os.path.isfile(lookup.path_for("it")))
+        self.assertTrue(any("Getting the dictionary for Italian" in x for x in t.lines))
+        self.assertIn("The dictionary for Italian came with it", res["note"])
+        c = wordpack.open("it", "en")
+        self.addCleanup(c.close)
+        self.assertEqual(c.execute("SELECT gloss FROM word WHERE key = 'casa'").fetchone()[0], "house, home")
+        self.assertFalse(wordspage.dict_plan("it", "en")["fetch"])                   # here now: not again
+
+    def test_a_dictionary_refused_leaves_the_list_and_the_build_as_they_were(self):
+        import getdict
+        import wordspage
+        getdict.URL = ThinBase.kaikki_url(self)                    # nothing listens
+        self.thin_corpus()
+        res = wordspage._build_work(FakeTask(), "it", "en")
+        self.assertTrue(getfreq.installed("it"))
+        self.assertIn("without a dictionary", res["line"])
+        self.assertIn("dictionary could not be fetched (no network answered)", res["note"])
+        self.assertIn("frequency list", res["note"])
+        self.assertTrue(os.path.isfile(wordpack.path_for("it", "en")))
+
+    def test_a_thick_pair_does_not_fetch_it(self):
+        import wordspage
+        self.thick_corpus()
+        dp = wordspage.dict_plan("it", "en")
+        self.assertEqual((dp["fetch"], dp["why"], dp["plan"]), (False, "not thin", None))
+
+    def test_a_dictionary_without_examples_is_offered_again_with_its_size(self):
+        import getdict
+        import lookup
+        import sqlite3
+        import wordspage
+        self.thick_corpus()
+        getdict.build("it", say=lambda *_: None)
+        self.assertEqual(wordspage.dict_plan("it", "en")["again"], False)            # it has examples
+        c = sqlite3.connect(lookup.path_for("it"))
+        c.execute("DROP TABLE example")
+        c.commit()
+        c.close()
+        dp = wordspage.dict_plan("it", "en")
+        self.assertEqual((dp["have"], dp["examples"], dp["again"], dp["why"]), (True, False, True, "no examples"))
+        self.assertEqual(dp["plan"]["download"], getdict.MEASURED["it"][0])
+        self.assertTrue(wordspage.state("it", "en")["dict_plan"]["again"])
+        with open(os.path.join(HERE, "..", "lib", "words.js"), encoding="utf-8") as fh:
+            js = fh.read()
+        for mark in ("data-wd-build-dict", "data-wd-dict-get", "/lookup/api/getdict", "Fetch the dictionary again"):
+            self.assertIn(mark, js)
 
 
 if __name__ == "__main__":
