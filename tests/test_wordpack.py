@@ -389,6 +389,47 @@ class Sentences(Tree):
         # zeppelin's own sentences need no help
         self.assertTrue(all(x["help"] == "" for x in self.sents(c, "zeppelin")))
 
+    def test_a_second_harder_word_only_for_a_word_short_of_three(self):
+        # brief 1.4 (the owner, 2026-12-04): a sentence with two harder words serves a word every other
+        # sentence leaves short of three, after them, both words glossed on a tap; a word with three
+        # takes none
+        own = PIANO_PLAN[:1]
+        one = [("Il piano per lo zeppelin è pronto oggi.", "The plan for the zeppelin is ready today.")]
+        two = [("Il piano dello zeppelin argentato è pronto.", "The silver zeppelin's plan is ready."),
+               ("Abbiamo un piano per lo zeppelin argentato.", "We have a plan for the silver zeppelin.")]
+        zep = [("Lo zeppelin vola sopra la città oggi.", "The zeppelin flies over the city today."),
+               ("Mio fratello guarda lo zeppelin ogni sera.", "My brother watches the zeppelin every evening."),
+               ("Domani lo zeppelin parte alle otto.", "Tomorrow the zeppelin leaves at eight.")]
+        arg = [("Il vecchio treno argentato parte domani.", "The old silver train leaves tomorrow."),
+               ("Lei ha comprato una macchina argentata ieri.", "She bought a silver car yesterday."),
+               ("Mio cugino ha un orologio argentato nuovo.", "My cousin has a new silver watch.")]
+        # gatto: three of its own band, and a sentence with two harder words it never needs
+        gatto = [("Il gatto dorme sempre sul divano.", "The cat always sleeps on the sofa."),
+                 ("Mio fratello ha un gatto nero.", "My brother has a black cat."),
+                 ("La ragazza guarda il gatto in giardino.", "The girl watches the cat in the garden."),
+                 ("Il gatto guarda lo zeppelin argentato.", "The cat watches the silver zeppelin.")]
+        rows = own + one + two + zep + arg + gatto + FILLER_IT
+        self.corpus("it", "en", rows)
+        n = self.common_list(rows, but=("zeppelin", "argentato", "argentata"))
+        with patch.object(wordpack, "BAND_EDGES", (n, n + 100, n + 200, n + 300, n + 400)):
+            c = self.build()
+        got = self.sents(c, "piano")
+        srcs = [x["src"] for x in got]
+        self.assertEqual(srcs[:2], [own[0][0], one[0][0]], srcs)
+        # (with no dictionary a harder word's meaning is a guess until its own translation is read,
+        # and a guessed help does not count towards three: both are taken)
+        self.assertEqual(sorted(srcs[2:]), sorted(x[0] for x in two))
+        for x in got[2:]:
+            h = json.loads(x["help"])
+            self.assertEqual(sorted(y["key"] for y in h), ["argentato", "zeppelin"])
+            self.assertEqual(sorted(y["gloss"] for y in h), ["silver", "zeppelin"], h)
+        self.assertEqual(sorted(x["src"] for x in self.sents(c, "gatto")), sorted(x[0] for x in gatto[:3]))
+        # turned off, piano keeps two
+        with patch.object(wordpack, "BAND_EDGES", (n, n + 100, n + 200, n + 300, n + 400)), \
+                patch.object(wordpack, "HELP_FALLBACK", 1):
+            c = self.build()
+        self.assertEqual([x["src"] for x in self.sents(c, "piano")], srcs[:2])
+
     def test_without_the_allowance_a_commoner_word_keeps_only_its_band(self):
         own = PIANO_PLAN[:2]
         one = [("Il piano per lo zeppelin è pronto oggi.", "The plan for the zeppelin is ready today.")]

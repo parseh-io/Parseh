@@ -65,6 +65,14 @@ LENGTH_FLOOR = 3
 # band rule was what left its commonest words short.
 HELP_WORDS = 1
 HELP_COST = 6.0
+# A SECOND HARDER WORD ONLY AS A FALLBACK (the owner, 2026-12-04, brief 1.4): a direct pair with up to
+# HELP_FALLBACK harder words, each glossed on a tap, serves a word that every other sentence leaves short
+# of three, at any level.  HELP_FALLBACK_COST puts such a sentence after every sentence with one (a score is
+# about 2 to 21 with one harder word), in the pool and in `choose`, which takes it only while the word has
+# fewer than three.  HELP_FALLBACK = HELP_WORDS turns it off.  The band rule was the first cause of a
+# short word in 8 of the first evaluation's 14 pairs
+HELP_FALLBACK = 2
+HELP_FALLBACK_COST = 100.0
 # TWO SENTENCES ARE NEAR-DUPLICATES when this share of their words is the same (shared words over all
 # their words): "Il nostro piano è semplice" and "Il nostro piano è molto semplice" teach the same
 # thing twice.  The same set of words alone missed every pair that differs by one word (a0.8.0 review)
@@ -1170,13 +1178,14 @@ class _Builder:
                 return
             dup = hash(frozenset(bag))
             # THE SENTENCE'S OWN BAND, and the bands below it while no more than HELP_WORDS of its
-            # words are harder than the band, each one a word of the pack (a form the dictionary
-            # does not know has no meaning to show): those harder words are tapped for their
-            # meaning on the study page, and the sentence is scored below the band's own
+            # words are harder than the band (HELP_FALLBACK as a fallback, scored after), each one a
+            # word of the pack (a form the dictionary does not know has no meaning to show): those
+            # harder words are tapped for their meaning on the study page, and the sentence is scored
+            # below the band's own
             hard = ()
             why, reached, offered = "band", set(), set()
             for band in sorted(set(lv), reverse=True):
-                if band <= 0 or len(hard) > HELP_WORDS:
+                if band <= 0 or len(hard) > HELP_FALLBACK:
                     break
                 if any(fkey.get(f) is None for f in hard):
                     why = "harder word unknown"
@@ -1194,7 +1203,7 @@ class _Builder:
                 # commonest words of every band almost nothing, since a common word is seldom the
                 # rarest of a sentence (measured, docs/words.md)
                 rarest = max(frank.get(x, 1 << 20) for x in bag if x not in hard)
-                cost = HELP_COST * len(hard)
+                cost = HELP_COST * len(hard) + (HELP_FALLBACK_COST if len(hard) > HELP_WORDS else 0.0)
                 for k, f in mine.items():
                     others = [frank.get(x, 1 << 20) for x in bag if fkey.get(x) != k]
                     s = self.score(others, n) + cost + (0.0 if frank.get(f) == rarest else RAREST_FIRST)
@@ -2017,7 +2026,8 @@ class _Builder:
         counted for a measurement, and a sentence's `trans` is not needed below the cap of five)."""
         why, self.why = self.why, None
         try:
-            kept = self.choose([dict(c, trans=c.get("trans", "")) for c in self.helpable(cands)], w, 3)
+            kept = self.choose([dict(c, trans=c.get("trans", "")) for c in self.helpable(cands)
+                                if not self.fallback(c)], w, 3)
             return sum(1 for k in kept if self.sure(k)) < 3
         finally:
             self.why = why
@@ -2441,13 +2451,16 @@ class _Builder:
         """The best few: trusted sources first, then the score; no two near-duplicates
         (NEAR_DUP of their words shared); at most KEEP_PER_SENSE a translation and
         KEEP_UNSORTED unsorted; a 4- or 5-word sentence only while the word has fewer
-        than three of 6 to 15.  Pivoted pairs (source 4) come after every other sentence,
+        than three of 6 to 15.  Pivoted pairs (source 4) come after every other sentence but those
+        with a second harder word (`fallback`),
         the others' short ones too: they are read for a word those leave short of three.
         `enough`: stop once that many sure ones are kept (short_of_three's dry run)."""
         cands = sorted(cands, key=lambda s: (s["source"], s["score"], s["ref"]))
         kept, dups, srcs, per, bags = [], set(), set(), {}, []
         mn = self.lens["min"]
-        groups = [[s for s in cands if s["source"] != 4], [s for s in cands if s["source"] == 4]]
+        fall = [s for s in cands if self.fallback(s)]
+        rest = [s for s in cands if not self.fallback(s)]
+        groups = [[s for s in rest if s["source"] != 4], [s for s in rest if s["source"] == 4]]
 
         def near(bag):
             return any(len(bag & b) >= NEAR_DUP * len(bag | b) for b in bags)
@@ -2485,7 +2498,18 @@ class _Builder:
                     if sum(1 for k in kept if self.sure(k)) >= 3:
                         break
                     take(s)
+        # last, a sentence with a second harder word, for a word every other sentence leaves short
+        # of three (HELP_FALLBACK), the long ones first
+        for s in sorted(fall, key=lambda s: s["n"] < mn):
+            if sum(1 for k in kept if self.sure(k)) >= 3:
+                break
+            take(s)
         return kept
+
+    @staticmethod
+    def fallback(s):
+        """A direct pair kept for a commoner band with more harder words than HELP_WORDS (1.4)."""
+        return len(s.get("hard") or ()) > HELP_WORDS and not s.get("hard_optional")
 
     def sure(self, s):
         """A sentence that counts towards a word's three: a harder word whose meaning is still a
