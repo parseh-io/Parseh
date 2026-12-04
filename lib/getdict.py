@@ -73,25 +73,27 @@ URL = "https://kaikki.org/dictionary/%s/kaikki.org-dictionary-%s.jsonl"
 
 # WHAT A DICTIONARY COSTS, MEASURED: (the extract's download, the built
 # dictionary), in bytes, None where nobody has measured it.  Read by plan(),
-# so the Reading help page can say how big before anybody presses a button
-# -- and it says "about", because kaikki rebuilds its extracts every week and
-# they only grow.  The extracts are docs/languages.md's (German 1 077 MB,
-# Spanish 1 038 MB) and lib/lookuppage.py's (Turkish 431 MB); the built sizes
-# are the dictionaries built on 2026-09-24 (English, Persian, Italian,
-# Japanese, Turkish), and the 2026-09-10 builds docs/languages.md lists for
-# the others -- smaller than today's builder makes (Japanese was 62 MB then,
-# 89 MB now), so read those four as floors.  A language not here is asked:
-# plan() reads the extract's size from kaikki before anything is fetched.
+# so the Reading help page and a pair's page of the Words door can say how big
+# before anybody presses a button, without asking kaikki -- and they say
+# "about", because kaikki rebuilds its extracts every week and they only grow.
+# Measured on 2026-12-04: every extract's size as kaikki answered it that day
+# (the extracts of 30 October 2026), and the dictionaries built from them on
+# 2026-12-03/04 (English: 3.43 GB downloaded in about 6 minutes, built in
+# 2 min 23 s at 345 MB of memory).  A language not here is asked: plan()
+# reads the extract's size from kaikki before anything is fetched.
 MEASURED = {
-    "tr": (431_000_000, 306_000_000),
-    "de": (1_077_000_000, 342_000_000),
-    "es": (1_038_000_000, 272_000_000),
-    "en": (None, 293_000_000),
-    "fa": (None, 21_000_000),
-    "it": (None, 155_000_000),
-    "ja": (None, 89_000_000),
-    "hi": (None, 88_000_000),
-    "zh": (None, 57_000_000),
+    "ar": (868_082_330, 336_031_744),
+    "ca": (247_179_824, 47_337_472),
+    "de": (1_095_258_648, 348_254_208),
+    "en": (3_431_211_190, 436_654_080),
+    "es": (1_119_672_965, 276_246_528),
+    "fa": (95_770_880, 22_503_424),
+    "fr": (592_920_809, 111_857_664),
+    "hi": (168_373_020, 90_238_976),
+    "it": (779_439_733, 159_416_320),
+    "ja": (387_569_265, 95_526_912),
+    "tr": (462_889_173, 308_899_840),
+    "zh": (1_214_692_243, 67_932_160),
 }
 
 # form rows that are not forms: kaikki puts the shape of the inflection
@@ -1136,12 +1138,11 @@ def _translation_rows(o, L, keep):
             tables += [(line, t) for t in s["translations"]]
     if not tables:
         return []
-    want = _translation_langs()
     out, order, seen = [], {}, set()
     for line, t in tables:
         if not isinstance(t, dict):
             continue
-        code = want.get(t.get("code") or t.get("lang_code") or "")
+        code = _code_of(t.get("code") or t.get("lang_code") or "")
         if code is None or code == L.code:
             continue
         T = languages.get(code)
@@ -1170,7 +1171,8 @@ _WANT = None
 
 def _translation_langs():
     """{kaikki's language code: Parseh's} for every language of the registry
-    (a variety's own codes too), and Mandarin's `cmn`."""
+    (a variety's own codes too), and Mandarin's `cmn`.  A code with a region
+    after the language's own (`fa-ira`) is that language: see _REGION."""
     global _WANT
     if _WANT is None:
         want = {}
@@ -1181,6 +1183,41 @@ def _translation_langs():
             want.setdefault("cmn", "zh")
         _WANT = want
     return _WANT
+
+
+# A TABLE'S ROW FILED UNDER A REGION IS THE LANGUAGE'S.  English Wiktionary writes Persian's row as
+# "Persian:" with an "Iranian Persian:" line under it, and wiktextract codes that line `fa-ira`: 7,893
+# rows of the English extract of 30 October 2026 (beside 23,087 `fa`), among them Persian's only row for
+# "he" (او) and for "and" (و), which the reader skipped as a language Parseh does not have.  So with
+# fr-ca, de-AT, ca-val, zh-hans (a dozen rows).  The region's name stays in the row's tags.  Classical
+# Persian (`fa-cls`) is another register and stays out, as Dari (`prs`, a language code of its own) does.
+_NOT_A_REGION = frozenset(("cls",))
+
+
+def _code_of(code):
+    """Parseh's code for a table row's kaikki code, or None."""
+    want = _translation_langs()
+    got = want.get(code)
+    if got is None and "-" in code:
+        lang, region = code.split("-", 1)
+        if region.lower() not in _NOT_A_REGION:
+            got = want.get(lang)
+    return got
+
+
+# A SUBPAGE IS ITS PAGE'S WORD.  English Wiktionary splits a page too long to edit into subpages
+# ("i/languages A to L", "i/languages M to Z") and keeps the biggest translation tables on one
+# ("water/translations"), and wiktextract names an entry by the page it read: Catalan's "i" (and) was
+# the headword `i/languages A to L` three times, and stood at Catalan's level 1 under that name, in every
+# dictionary whose language sits on such a subpage (ca, de, fr, it, ja, zh: A to L; es, tr: M to Z).
+# The entry is kept under the page's own word: skipping it would lose Catalan's commonest word.  A slash
+# in a word of its own (and/or, 24/7, AC/DC) is no subpage and stays.
+_SUBPAGE = re.compile(r"^(.+?)/(languages [^/]+ to [^/]+|translations)$", re.I)
+
+
+def _page_word(word):
+    m = _SUBPAGE.match(word)
+    return m.group(1) if m else word
 
 
 # HOW A BUILD'S TIME DIVIDES, for the bar: reading the extract, then linking
@@ -1239,7 +1276,7 @@ def _convert(c, path, code, limit, say, progress, cancel):
             except ValueError:
                 skipped += 1
                 continue
-            word = (o.get("word") or "").strip()
+            word = _page_word((o.get("word") or "").strip())
             if not word or len(word) > 120:
                 skipped += 1
                 continue
