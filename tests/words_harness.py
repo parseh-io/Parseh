@@ -7,13 +7,10 @@ tree) over an empty shelf, with what the Words door is driven on:
   * an ITALIAN-ENGLISH PRACTICE PACK, tests/words_fixture.py's (animals and food,
     a word split by translation, a pivoted sentence), and a corpus file for the
     pair, so the pair's page has its sentences and its pack;
-  * a PERSIAN-ENGLISH PACK with no corpus beside it (a device may hold the pack
-    alone): right to left, a word with the zero-width non-joiner.  It was FETCHED
-    from a paired computer, "the office" (a stand-in partner: its last answer is
-    put in syncjobs' cache, nothing is called), which has since fetched its
-    sentences again -- so the pack is behind, and "Fetch it again" fits;
-  * "the office" also has German-English sentences (200,000 pairs, no pack):
-    "Build it on another computer…" says the pack's size from them, and the room;
+  * a PERSIAN-ENGLISH PACK with no corpus beside it: right to left, a word with
+    the zero-width non-joiner.  It names a computer it was fetched from, "the
+    office" -- which this computer, not being a device, never asks for a pack
+    (a0.8.0, workstream 6: nothing between two computers);
   * "Rebuild" of a corpus (the reading help's own route) runs a stand-in for
     lib/getcorpus.py that writes the corpus a second later: no network;
   * a PERSIAN DICTIONARY of ten words with their sounds, which the target sentence's
@@ -173,17 +170,6 @@ def serve_it(tmp, port):
         c.close()
         return path
     wordpack.build = build_pack
-
-    # the paired computer "the office": what it last said, in the cache a device reads (never a call)
-    import syncjobs
-    syncjobs._partners = lambda: [{"id": OFFICE, "name": "the office", "reachable": True}]
-    syncjobs._CAPS[OFFICE] = {"at": time.time() + 10 ** 9, "name": "the office", "caps": {
-        "accepts": True, "word_corpora": ["de-en", "fa-en", "hi-en"],
-        "word_packs": {"fa-en": {"corpus_built": "2026-12-09", "dict_built": "", "pairs": "8464", "pack": None},
-                       "de-en": {"corpus_built": "2026-12-01", "dict_built": "", "pairs": "200000", "pack": None},
-                       # a thin pair the office has no dictionary for: its build gets it first (wordjobs.packs_here)
-                       "hi-en": {"corpus_built": "2026-12-01", "dict_built": "", "pairs": "3000", "pack": None,
-                                 "dict_fetch": 56_000_000}}}}
 
     # KAIKKI'S STAND-IN: Catalan's and Italian's extracts (with an example each); Turkish's request is
     # dropped unanswered, as a network that is not there.  The frequency list's address refuses at once

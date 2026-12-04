@@ -309,29 +309,19 @@ class Served(unittest.TestCase):
         self.assertEqual(st, 409)
         self.assertIn("not on this computer", r["error"])
 
-    def test_a_pair_without_sentences_has_its_pack_built_on_another_computer(self):
-        # lane G: the page's side of lane F's job -- the pack's state as wordjobs says it, the computers
-        # offered, the job asked, followed, stopped and cleared
+    def test_a_computer_without_sentences_asks_no_other_computer_for_a_pack(self):
+        # a0.8.0, workstream 6: a pack is assembled on a computer, and goes from a computer to a device only --
+        # nothing between two computers.  The job "words-pack" and its sheet ("Build it on another computer")
+        # are gone; a computer's page offers to get the sentences here, and a device's tap is refused here
         st, s, _l = self.ask("GET", "/words/api/state?code=de&gloss=en")
-        self.assertEqual((s["pack"]["state"], s["corpus"]["installed"], s["job"]), ("missing", False, None))
-        st, d, _l = self.ask("GET", "/words/api/from?code=de&gloss=en")
-        self.assertEqual((st, d["computers"]), (200, []))
-        st, r, _l = self.post("pack-ask", code="de")
-        self.assertEqual(st, 200, r)
-        job = r["job"]
-        self.assertEqual((job["kind"], job["state"], job["args"]), ("words-pack", "waiting",
-                                                                    {"lang": "de", "gloss": "en"}))
-        # asked again while it waits: the same job, not a second
-        self.assertEqual(self.post("pack-ask", code="de")[1]["job"]["id"], job["id"])
-        st, b, _l = self.ask("GET", "/words/api/build?code=de&gloss=en")
-        self.assertEqual(b["job"]["id"], job["id"])
-        self.assertEqual(self.ask("GET", "/words/api/state?code=de&gloss=en")[1]["job"]["id"], job["id"])
-        # another pair's job is not this pair's to stop
-        self.assertEqual(self.post("pack-stop", code="ja", id=job["id"])[0], 404)
-        st, r, _l = self.post("pack-stop", code="de", id=job["id"])
-        self.assertEqual((st, r["job"]["state"]), (200, "cancelled"))
-        st, r, _l = self.post("pack-clear", code="de", id=job["id"])
-        self.assertEqual((st, r["job"]), (200, None))
+        self.assertEqual((s["pack"]["state"], s["corpus"]["installed"], s["device"]), ("missing", False, False))
+        self.assertNotIn("job", s)
+        self.assertNotIn("offers", s)
+        self.assertEqual(self.ask("GET", "/words/api/from?code=de&gloss=en")[0], 404)
+        self.assertEqual(self.post("pack-ask", code="de")[0], 404)
+        st, r, _l = self.post("pack-get", code="de", **{"from": "0" * 32})
+        self.assertEqual(st, 409, r)
+        self.assertIn("only a device", r["error"])
 
     def test_the_build_runs_as_a_task_and_says_how_far_it_has_got(self):
         import corpus

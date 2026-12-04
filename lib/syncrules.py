@@ -311,7 +311,8 @@ def note_settled(partner, entry):
     what, unit = str(entry.get("what") or ""), str(entry.get("unit") or "")
     if not what or not unit:
         return
-    doc = {k: entry.get(k) for k in ("units", "deleted_here", "kept", "diff", "here_won") if entry.get(k) is not None}
+    doc = {k: entry.get(k) for k in ("units", "deleted_here", "kept", "diff", "here_won", "title", "size", "why")
+           if entry.get(k) is not None}           # title, size, why: a practice pack's line (lib/syncpacks.py)
     if isinstance(doc.get("units"), list):
         doc["units"] = len(doc["units"])
     now = time.time()
@@ -324,7 +325,8 @@ def note_settled(partner, entry):
 
 
 def settled():
-    """What sync settled by itself, newest first -> [{"id", "what": "back" | "newer", "unit", "title", "partner",
+    """What sync settled by itself, newest first -> [{"id", "what": "back" | "newer" | "pack" | "pack-first" |
+    "pack-held" (a practice pack replaced, fetched on a tap, or held back: lib/syncpacks.py), "unit", "title", "partner",
     "partner_name", "at", "units"?, "deleted_here"?, "here_won"?, "kept"? (a kept-for-a-day id), "diff"? (a diff
     file's id)}]."""
     with _LOCK:
@@ -332,8 +334,9 @@ def settled():
                              (time.time() - SETTLED_DAYS * 86400,)).fetchall()
     out = []
     for sid, unit, partner, what, doc, at in rows:
-        e = dict(json.loads(doc or "{}"), id=sid, unit=unit, partner=partner, what=what, at=at,
-                 title=title(unit), partner_name=partner_name(partner))
+        d = json.loads(doc or "{}")
+        e = dict(d, id=sid, unit=unit, partner=partner, what=what, at=at,
+                 title=d.get("title") or title(unit), partner_name=partner_name(partner))
         out.append(e)
     return out
 

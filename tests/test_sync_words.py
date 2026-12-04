@@ -9,13 +9,14 @@
   * the rules, through the real exchange between two installs (tests/syncfake.py): a word
     studied on both keeps the newest answer, also against a version another device rested
     by a split; the blocked lists are combined and never asked about, not even a deletion;
-    a pair's settings changed on both are asked;
+    a pair's settings changed on both: the newer wins, never asked;
   * the store hands an answer given elsewhere on a whole word to the part it belongs to,
     and a part split again keeps its history;
-  * the practice pack built by a paired computer and fetched by a device that has no
-    corpus, which then studies with it; a pack of another pair refused in words;
-  * whether a pack is behind its corpus or dictionary (wordpack_stale), and pictures for
-    Words only (the ids of the packs' pictograms, the Settings job they start).
+  * whether a pack is behind its corpus or dictionary (wordpack_stale), a fetched pack checked
+    and swapped in whole (wordjobs.install), and pictures for Words only (the ids of the packs'
+    pictograms, the Settings job they start).  The pack sent with the sync to a device that never
+    builds is tests/test_sync_packs.py's (a0.8.0, workstream 6: the job "words-pack" it replaced
+    is gone).
 """
 import json
 import os
@@ -31,14 +32,12 @@ from datetime import timedelta
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from synctree import SyncTree                  # noqa: E402
 from syncfake import World                     # noqa: E402
-from test_sync_jobs import Jobs                # noqa: E402
 import test_wordstore as TW                    # noqa: E402
 import words_fixture as F                      # noqa: E402
 import corpus                                  # noqa: E402
 import lookup                                  # noqa: E402
 import syncexchange as X                       # noqa: E402
 import synclog                                 # noqa: E402
-import syncjobs as J                           # noqa: E402
 import syncrules as R                          # noqa: E402
 import syncunits                               # noqa: E402
 import wordjobs                                # noqa: E402
@@ -378,59 +377,6 @@ class Stale(unittest.TestCase):
         c.close()
         self.assertIn("dictionary", wordjobs.wordpack_stale("it", "en"))
 
-    def test_a_fetched_pack_on_a_device_with_sentences_is_judged_by_them(self):
-        # lane K: it was "never behind"; a device that has sentences of its own builds the pack here when
-        # they are newer than those the computer built it from -- only NEWER, as dates: two devices fetch
-        # on different days, so a stamp that merely differs says nothing
-        self.corpus("2026-12-05")
-        self.pack(corpus_built="2026-12-07", fetched_from="the office")
-        st = wordjobs.pack_state("it", "en")
-        self.assertEqual((st["state"], st["action"], st["fetched_from"]), ("current", "", "the office"))
-        self.pack(corpus_built="2026-11-01", fetched_from="the office")
-        st = wordjobs.pack_state("it", "en")
-        self.assertEqual((st["state"], st["action"]), ("behind", "build"))
-        self.assertIn("sentences here are newer", st["why"])
-        self.assertIn("newer", wordjobs.wordpack_stale("it", "en"))
-        self.pack(format="0")
-        self.assertEqual(wordjobs.pack_state("it", "en")["state"], "old format")
-        self.assertTrue(wordjobs.wordpack_stale("it", "en"))
-
-    def test_a_fetched_pack_with_no_sentences_here_is_judged_by_what_its_computer_last_said(self):
-        old = (J.ASK_IN_BACKGROUND, dict(J._CAPS))
-        self.addCleanup(lambda: (setattr(J, "ASK_IN_BACKGROUND", old[0]), J._CAPS.clear(), J._CAPS.update(old[1])))
-        J.ASK_IN_BACKGROUND = False
-        J._CAPS.pop("pc-office", None)
-        self.pack(corpus_built="2026-12-01", dict_built="2026-11-20", fetched_from="the office",
-                  fetched_from_id="pc-office", made_at="1000.0")
-        st = wordjobs.pack_state("it", "en")
-        self.assertEqual((st["state"], st["fetched_from_id"], st["corpus"]), ("current", "pc-office", False),
-                         "never heard from: nothing to call it behind by")
-
-        def said(**row):
-            row.setdefault("corpus_built", "2026-12-01")
-            row.setdefault("dict_built", "2026-11-20")
-            J._CAPS["pc-office"] = {"caps": {"word_packs": {"it-en": row}}, "at": time.time(), "name": "the office"}
-            return wordjobs.pack_state("it", "en")
-        st = said(pack={"state": "current", "size": 1, "made_at": 1000.0})
-        self.assertEqual(st["state"], "current")
-        st = said(corpus_built="2026-12-08")
-        self.assertEqual((st["state"], st["action"]), ("behind", "fetch"))
-        self.assertIn("the office has fetched its sentences again", st["why"])
-        self.assertIn("dictionary", said(dict_built="2026-12-08")["why"])
-        st = said(pack={"state": "behind", "size": 1, "made_at": 1000.0})
-        self.assertEqual((st["state"], st["action"]), ("behind", "fetch"))
-        st = said(pack={"state": "current", "size": 1, "made_at": 5000.0})
-        self.assertEqual((st["state"], st["action"], st["why"]), ("behind", "fetch",
-                                                                  "the office has built the pack again since"))
-
-    def test_a_packs_size_before_it_is_built(self):
-        self.assertEqual(wordjobs.estimate_size("it", "en"), 29_000_000)
-        self.assertEqual(wordjobs.estimate_size("de", "en"), None)
-        self.assertEqual(wordjobs.estimate_size("it", "en", 721_766 * 2), 58_000_000)
-        self.assertEqual(wordjobs.estimate_size("de", "en", 400_000), int(29_000_000 / 721_766 * 400_000))
-        self.assertEqual(wordjobs.estimate_size("zh", "en", 100_000), int(48_000_000 / 280_448 * 100_000))
-        self.assertEqual(wordjobs.estimate_size("ca", "en", 900), wordjobs.PACK_FLOOR)
-
     def test_install_checks_then_swaps_whole(self):
         src = os.path.join(self.tmp, "in.db")
         F.italian(src).close()
@@ -510,143 +456,6 @@ class Stale(unittest.TestCase):
                 break
             time.sleep(0.05)
         self.assertEqual(got, {"ids": [2317, 2318], "refresh": True})
-
-
-# ------------------------------------------------------------------ the pack as a job
-def fake_build(code, gloss, say=print, progress=None, cancel=None):
-    """wordpack.build as the job calls it: the fixture's pack, stamped with the corpus it was made from."""
-    fake_build.calls.append((code, gloss))
-    if progress:
-        progress(1, 2, "build")
-    c = F.italian(wordpack.path_for(code, gloss))
-    c.execute("INSERT OR REPLACE INTO meta VALUES ('corpus_built', ?)",
-              ((corpus.about(code, gloss) or {}).get("built", ""),))
-    c.execute("INSERT OR REPLACE INTO meta VALUES ('built', '2026-12-03')")
-    c.commit()
-    c.close()
-    return wordpack.path_for(code, gloss)
-
-
-class PackJob(Jobs):
-    def setUp(self):
-        super().setUp()
-        self.switch(self.B, send=True)
-        self.switch(self.A, accept=True)
-        fake_build.calls = []
-        self._build = getattr(wordpack, "build", None)      # (lane C's builder; this test never runs it)
-        wordpack.build = fake_build
-        with self.on(self.A):                            # the computer: the Italian corpus, no pack yet
-            c = corpus.create(corpus.path_for("it", "en"))
-            c.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('built', '2026-12-01')")
-            c.commit()
-            c.close()
-
-    def tearDown(self):
-        if self._build is None:
-            del wordpack.build
-        else:
-            wordpack.build = self._build
-        super().tearDown()
-
-    def fetch(self, code="it", gloss="en"):
-        with self.on(self.B):
-            self.assertFalse(J.can_here("words-pack", {"lang": code, "gloss": gloss})[0])
-            jid = J.start_words_pack(code, gloss)["id"]
-        self.step(self.B, 4)
-        return jid
-
-    def test_who_can_build_which_pack(self):
-        with self.on(self.B):
-            self.assertEqual([(p["id"], p["can"]) for p in J.who_can("words-pack", {"lang": "it", "gloss": "en"})],
-                             [(self.A.id, True)])
-            self.assertEqual([p["can"] for p in J.who_can("words-pack", {"lang": "ja", "gloss": "en"})], [False])
-            ok, why = J.can_here("words-pack", {"lang": "it", "gloss": "en"})
-            self.assertIn("Italian–English sentences", why)
-
-    def test_a_device_with_no_corpus_gets_the_pack_and_studies_with_it(self):
-        jid = self.fetch()
-        st = self.state(self.B, jid)
-        self.assertEqual(st["state"], "done", st)
-        self.assertEqual(fake_build.calls, [("it", "en")])
-        with self.on(self.B):
-            self.assertFalse(os.path.exists(corpus.path_for("it", "en")), "the device holds no corpus")
-            ps = wordjobs.pack_state("it", "en")
-            self.assertEqual((ps["state"], ps["fetched_from"], ps["corpus"]), ("current", "A", False))
-            self.assertEqual(J.words_pack_job("it", "en")["id"], jid)
-            self.assertEqual(J.news()[0]["title"], "Practice pack ready")
-            got = wordstore.next("it", "en", {}, TW.T0)
-            self.assertEqual(got["state"], "ok", got)
-            self.assertIn(":::exercise", got["exercise"]["markdown"])
-        self.assertEqual([n for n in os.listdir(self.B.p("corpus")) if n.startswith(".")], [])
-
-    def test_the_notification_lands_on_the_pairs_page(self):
-        # lane K: it was "/m/words/", which nothing serves
-        import wordspage
-        self.fetch()
-        with self.on(self.B):
-            self.assertEqual(J.news()[0]["link"], "/words/it-en/")
-            self.assertEqual(J.news()[0]["link"], wordspage.pair_url("it", "en"))
-
-    def test_a_fetched_pack_is_behind_once_its_computer_fetched_its_sentences_again(self):
-        J.ASK_IN_BACKGROUND = False
-        self.addCleanup(setattr, J, "ASK_IN_BACKGROUND", True)
-        self.fetch()
-        with self.on(self.B):
-            J.who_can("words-pack", {"lang": "it", "gloss": "en"})     # what the sheet asks: A's answer heard
-            ps = wordjobs.pack_state("it", "en")
-            self.assertEqual((ps["state"], ps["fetched_from_id"]), ("current", self.A.id), ps)
-        with self.on(self.A):                            # the computer fetches its Italian sentences again
-            c = corpus.create(corpus.path_for("it", "en"))
-            c.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('built', '2026-12-09')")
-            c.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('pairs', '400000')")
-            c.commit()
-            c.close()
-            J._HERE.clear()
-            row = J.capabilities()["word_packs"]["it-en"]
-            self.assertEqual((row["corpus_built"], row["pairs"], row["pack"]["state"]), ("2026-12-09", "400000",
-                                                                                        "behind"))
-        with self.on(self.B):
-            J._CAPS.clear()
-            got = {p["id"]: p for p in __import__("wordspage").pack_from("it", "en")}
-            ps = wordjobs.pack_state("it", "en")
-            self.assertEqual((ps["state"], ps["action"]), ("behind", "fetch"), ps)
-            self.assertIn("A has fetched its sentences again", ps["why"])
-            # the sheet's size: A's own pack is behind, so not "theirs": estimated from A's 400,000 pairs
-            self.assertEqual((got[self.A.id]["size"], got[self.A.id]["size_how"]),
-                             (wordjobs.estimate_size("it", "en", 400000), "estimate"))
-            # fetched again: current
-            J.start_words_pack("it", "en", prefer=self.A.id)
-        self.step(self.B, 4)
-        with self.on(self.B):
-            J._CAPS.clear()
-            J.who_can("words-pack", {"lang": "it", "gloss": "en"})
-            self.assertEqual(wordjobs.pack_state("it", "en")["state"], "current", "fetched again: current at once")
-            got = {p["id"]: p for p in __import__("wordspage").pack_from("it", "en")}
-            self.assertEqual(got[self.A.id]["size_how"], "theirs")
-            self.assertEqual(got[self.A.id]["size"], os.path.getsize(wordpack.path_for("it", "en")))
-
-    def test_a_current_pack_is_sent_as_it_is_and_one_open_job_per_pair(self):
-        self.fetch()
-        with self.on(self.B):
-            first = J.start_words_pack("it", "en")
-            self.assertEqual(J.start_words_pack("it", "en")["id"], first["id"], "asked once while it is open")
-        self.step(self.B, 4)
-        self.assertEqual(self.state(self.B, first["id"])["state"], "done")
-        self.assertEqual(fake_build.calls, [("it", "en")], "A's own pack was current: not built again")
-
-    def test_a_pack_of_another_pair_is_refused_in_words(self):
-        def wrong(rec, say):
-            path = os.path.join(J._files_dir(rec["id"]), "out", "pack.words.db")
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            F.persian(path).close()
-            return {"result": {"built_on": "A"}, "outputs": {"pack.words.db": path}}
-        J.RUNNERS["words-pack"] = wrong
-        jid = self.fetch()
-        st = self.state(self.B, jid)
-        self.assertEqual(st["state"], "failed", st)
-        self.assertIn("another pair", st["reason"])
-        with self.on(self.B):
-            self.assertFalse(os.path.exists(wordpack.path_for("it", "en")))
 
 
 if __name__ == "__main__":

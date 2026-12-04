@@ -1,44 +1,33 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The Words door's practice pack on a device (a0.8.0, lane F; docs/words.md "The pack on a device").
+"""The Words door's practice pack on a device (a0.8.0; docs/words.md "The pack on a device").
 
-A device may hold a practice pack without the corpus it was made from: a few
-megabytes instead of hundreds.  It gets one in either of two ways -- built here
-from its own corpus (lib/wordpack.py's build, which the door's page runs), or
-built by a paired computer and fetched "through the jobs a device already
-sends" (lib/syncjobs.py, the kind `words-pack`).  This module is what the
-second way needs on both sides, and what tells either kind of pack is behind:
+A PACK IS ASSEMBLED ON A COMPUTER ONLY (the brief after the second evaluation, workstream 6).  A device -- an
+install in the app mode -- never builds one, whatever it holds: it gets the pack of a paired computer, and the sync
+keeps it up to date (lib/syncpacks.py).  This module is what both sides share:
 
     pack_state(code, gloss)       what the pack here is: missing, of another format, current or behind, why,
-                                  and the action that fits ("build" here, or "fetch" it again)
+                                  and the action that fits ("build" on a computer; "sync" on a device, whose newer
+                                  pack comes with the next sync)
     wordpack_stale(code, gloss)   "" when the pack here is current, else why it is behind, in words
-    corpora_here()                the pairs this computer can build a pack for (its capabilities)
-    packs_here()                  what this computer says of each of those pairs to a device (capabilities)
-    estimate_size(code, gloss, pairs)   a pack's size before it is built, from the packs measured
-    can_build(code, gloss)        (bool, why) -- a computer offered the job asks this
-    build_for_job(...)            the taker's work: its own pack, built again only when behind, copied out
-    install(src, code, gloss, built_on)   the asker's: a fetched pack checked, then put in place atomically
+    can_build(code, gloss)        (bool, why): never on a device
+    install(src, code, gloss, built_on, built_by, made_at)   a fetched pack checked, then put in place atomically
     pack_pictogram_ids(code, gloss), words_pictogram_ids(), pictures_plan(), start_pictures(update)
                                   pictures for Words only: those of the packs' words, not 160 MB of them
 
-A CORPUS REBUILT REBUILDS THE PACK.  When the reading help fetches a pair's
-sentences again and the pair has a pack, a build of that pack follows as a task
-of its own (serve.py, wordspage.rebuild_after_corpus), with its progress and
-Cancel like every build; it never holds up the corpus's own success, and a
-build stopped or failed leaves the old pack.  What remains for the learner to
-start is what no download here foresees: a dictionary (and what lane I's lists
-add) installed after the pack.  The pack records the build stamps of the
-corpus and the dictionary it was made from (meta `corpus_built`, `dict_built`),
-and `wordpack_stale` compares them, and the files' times, with what is here now.
+A CORPUS REBUILT REBUILDS THE PACK, on a computer.  When the reading help fetches a pair's sentences again and
+the pair has a pack, a build of that pack follows as a task of its own (serve.py, wordspage.rebuild_after_corpus),
+with its progress and Cancel like every build; it never holds up the corpus's own success, and a build stopped or
+failed leaves the old pack.  What remains for the learner to start is what no download here foresees: a
+dictionary (and what lane I's lists add) installed after the pack.  The pack records the build stamps of the
+corpus and the dictionary it was made from (meta `corpus_built`, `dict_built`), and `wordpack_stale` compares
+them, and the files' times, with what is here now.  A device's sentences serve its reading help only.
 
-A PACK FETCHED FROM ANOTHER COMPUTER (meta `fetched_from`, `fetched_from_id`,
-`made_at`) was made from THAT computer's corpus.  It is behind when this device
-has sentences or a dictionary newer than those it was made from (build it here),
-or -- for a device with none -- when the computer that built it last said
-(its capabilities' `word_packs`, never a call from here) that its own sentences,
-dictionary or pack changed since (fetch it again).  Never heard from: not behind.
+A PACK FETCHED FROM A COMPUTER (meta `fetched_from`, `fetched_from_id`, `made_at`) is behind on a device when that
+computer offered a newer one at its last sync (lib/syncpacks.py newer) -- which that very sync replaces, unless a
+rule held it back (room, mobile data): then the page says why, and the next sync tries again.
 
-Standard library only (wordpack, corpus, lookup and getarasaac are imported
-where they are used, so a device without a piece still answers).
+Standard library only (wordpack, corpus, lookup, syncpacks and getarasaac are imported where they are used, so a
+device without a piece still answers).
 """
 import contextlib
 import json
@@ -56,8 +45,6 @@ if LIB not in sys.path:
 import languages                                              # noqa: E402
 import wordpack                                               # noqa: E402
 
-KIND = "words-pack"            # the job's kind (lib/syncjobs.py KINDS)
-PACK_FILE = "pack.words.db"    # the job's one output file
 SLACK = 2.0                    # seconds: a file's time this much after the pack's is "after it"
 
 
@@ -153,78 +140,15 @@ def _behind(code, gloss, meta, pack_time):
     return ""
 
 
-def _built_here(code):
-    """The dictionary's build stamp here, "" when there is none (or no reader for it)."""
-    try:
-        import lookup
-        if os.path.isfile(lookup.path_for(code)):
-            return (lookup.about(code) or {}).get("built", "") or ""
-    except Exception:                                   # noqa: BLE001 -- no dictionary reader: nothing to compare
-        pass
-    return ""
-
-
-def _heard(pid):
-    """What the computer `pid` last said of itself (lib/syncjobs.py's cache of
-    its capabilities), or None.  Never a call: a page's state must not wait on
-    a computer that may be off; the pair's page asks it again in the background."""
-    if not pid:
-        return None
-    try:
-        import syncjobs
-        return syncjobs.heard_caps(pid)
-    except Exception:                                   # noqa: BLE001 -- no jobs here: nothing heard
-        return None
-
-
-def _behind_fetched(code, gloss, meta):
-    """Why a pack FETCHED from another computer is behind, and what fits -> (why, "build" | "fetch"),
-    or ("", "").  Dates are compared as dates (YYYY-MM-DD): two devices fetch their
-    sentences on different days, so a stamp that merely DIFFERS from the pack's says
-    nothing here -- only a newer one does."""
-    import corpus
-    if corpus.available(code, gloss):
-        # this device has sentences of its own: judged against them, and built here
-        built = (corpus.about(code, gloss) or {}).get("built", "") or ""
-        if built and built > (meta.get("corpus_built") or ""):
-            return ("the sentences here are newer than those it was built from on %s"
-                    % (meta.get("fetched_from") or "another computer")), "build"
-        dbuilt = _built_here(code)
-        if dbuilt and (not meta.get("dict_built") or dbuilt > meta.get("dict_built")):
-            return "the dictionary here is newer than the one it was built with", "build"
-        return "", ""
-    # no sentences here: what the computer that built it last said of that pair
-    who = meta.get("fetched_from") or "the computer that built it"
-    row = ((_heard(meta.get("fetched_from_id")) or {}).get("word_packs") or {}).get("%s-%s" % (code, gloss))
-    if not isinstance(row, dict):
-        return "", ""
-    if row.get("corpus_built") and row["corpus_built"] != (meta.get("corpus_built") or ""):
-        return "%s has fetched its sentences again since it built this pack" % who, "fetch"
-    if row.get("dict_built") and row["dict_built"] != (meta.get("dict_built") or ""):
-        return "%s has fetched its dictionary again since it built this pack" % who, "fetch"
-    own = row.get("pack") if isinstance(row.get("pack"), dict) else {}
-    if own.get("state") in ("behind", "old format"):
-        # its own pack is behind what it has (a corpus fetched again the same day, say): so is this copy
-        return "%s has newer sentences or a newer dictionary than this pack was built from" % who, "fetch"
-    try:
-        made, theirs = float(meta.get("made_at") or 0), float(own.get("made_at") or 0)
-    except (TypeError, ValueError):
-        made = theirs = 0
-    if made and theirs > made + SLACK:
-        return "%s has built the pack again since" % who, "fetch"
-    return "", ""
-
-
 def pack_state(code, gloss):
-    """What the pack of a pair is on this device ->
+    """What the pack of a pair is here ->
     {"state": "missing" | "old format" | "current" | "behind",
-     "why": "" or a sentence, "action": "" | "build" | "fetch", "built", "size", "words",
+     "why": "" or a sentence, "action": "" | "build" | "sync", "built", "size", "words",
      "fetched_from", "fetched_from_id", "fetched_at", "corpus": bool}
 
-    `corpus` says whether this device has the corpus, so whether it can build the
-    pack itself; `fetched_from` names the computer that built a fetched one (and
-    `fetched_from_id` is its install id, to ask it again); `action` is what brings
-    a pack that is behind up to date: built here, or fetched again from there."""
+    `corpus` says whether this Parseh has the pair's sentences; `fetched_from` names the computer a device's pack
+    came from (and `fetched_from_id` is its install id); `action` is what brings a pack that is behind up to date:
+    built again here (a computer), or the next sync with that computer (a device, which never builds)."""
     import corpus
     code, gloss = check_pair(code, gloss)
     path = wordpack.path_for(code, gloss)
@@ -245,8 +169,10 @@ def pack_state(code, gloss):
             out["words"] = c.execute("SELECT COUNT(*) FROM word").fetchone()[0]
         finally:
             c.close()
-    if out["fetched_from"]:
-        why, action = _behind_fetched(code, gloss, meta)
+    if _device():
+        # a device never builds: its pack is behind only the newer one its computer offered (lib/syncpacks.py)
+        import syncpacks
+        why, action = syncpacks.newer(code, gloss, meta), "sync"
     else:
         why, action = _behind(code, gloss, meta, _mtime(path)), "build"
     out.update(state="behind" if why else "current", why=why, action=action if why else "")
@@ -260,123 +186,26 @@ def wordpack_stale(code, gloss):
     return st["why"] if st["state"] in ("behind", "old format") else ""
 
 
-# ------------------------------------------------------------------ the computer's side of the job
-def corpora_here():
-    """Every pair this computer has a corpus for, named as its pack is (`it-en`)."""
-    try:
-        import corpus
-        return sorted("%s-%s" % (c, g) for c, g in corpus.installed())
-    except Exception:                                   # noqa: BLE001 -- a capability is never worth a failure
-        return []
-
-
-# THE SIZE OF A PACK BEFORE IT IS BUILT.  Measured on the owner's data (docs/words.md "The practice pack",
-# 3 December 2026): the pack's bytes and the corpus's pairs.  A pack grows with its corpus's pairs, but not
-# by one rate: Japanese words carry readings, and a small pair is mostly its dictionary's part (Persian's
-# 4 MB from 8,464 pairs).  So a pair measured is scaled by its own rate; a language written without spaces
-# by Japanese's; any other by Italian's; and never under the smallest pack measured.
-MEASURED_PACKS = {"it-en": (721_766, 29_000_000), "ja-en": (280_448, 48_000_000), "fa-en": (8_464, 4_000_000)}
-PACK_FLOOR = 4_000_000
-
-
-def estimate_size(code, gloss, pairs=None):
-    """A pack's size before it is built -> bytes, or None when nothing says it.
-    `pairs`: the corpus's pairs (the computer's answer, or this device's corpus);
-    without them a measured pair answers its measured size, any other None."""
-    key = "%s-%s" % (code, gloss)
-    try:
-        pairs = int(pairs) if pairs not in (None, "") else None
-    except (TypeError, ValueError):
-        pairs = None
-    if pairs is None:
-        return MEASURED_PACKS[key][1] if key in MEASURED_PACKS else None
-    if key in MEASURED_PACKS:
-        n, size = MEASURED_PACKS[key]
-    else:
-        base = languages.LANGS.get(code.partition(".")[0])
-        n, size = MEASURED_PACKS["ja-en" if base is not None and not base.spaced else "it-en"]
-    return max(PACK_FLOOR, int(size / n * pairs))
-
-
-def packs_here():
-    """What this computer says to a device of every pair it has sentences for
-    (its capabilities' `word_packs`): {"it-en": {"corpus_built", "dict_built",
-    "pairs", "pack": None | {"state", "size", "made_at"}, "dict_fetch"}}.  A device judges by it
-    whether a pack it fetched from here is behind, and how big one would be.  `dict_fetch`: the
-    bytes this computer downloads first when it builds the pack (a thin pair with no dictionary here,
-    build_for_job), 0 when none; the device's sheet says it before anything is asked."""
-    import corpus
-    out = {}
-    for name in corpora_here():
-        code, _, gloss = name.rpartition("-")
-        with contextlib.suppress(Exception):
-            about = corpus.about(code, gloss) or {}
-            row = {"corpus_built": about.get("built", "") or "", "dict_built": _built_here(code),
-                   "pairs": about.get("pairs", "") or "", "pack": None}
-            path = wordpack.path_for(code, gloss)
-            if os.path.isfile(path):
-                st = pack_state(code, gloss)
-                row["pack"] = {"state": st["state"], "size": st["size"], "made_at": _mtime(path) or 0}
-            row["dict_fetch"] = 0
-            if not (row["pack"] and row["pack"]["state"] == "current"):
-                import wordspage
-                dp = wordspage.dict_plan(code, gloss) or {}
-                if dp.get("fetch"):
-                    row["dict_fetch"] = int((dp.get("plan") or {}).get("download") or 0) or None
-            out[name] = row
-    return out
+# ------------------------------------------------------------------ who builds
+def _device():
+    """True on a device (the app mode): it never builds a pack (lib/syncpacks.py is_device)."""
+    import syncpacks
+    return syncpacks.is_device()
 
 
 def can_build(code, gloss):
-    """(True, "") when this computer can build the pack of a pair, else (False, why)."""
+    """(True, "") when this Parseh can build the pack of a pair, else (False, why).  Never a device."""
     try:
         code, gloss = check_pair(code, gloss)
     except WordsJobError as e:
         return False, str(e)
+    if _device():
+        return False, "a practice pack is made on a computer, and comes to this device from a paired one"
     import corpus
     if not corpus.available(code, gloss):
         return False, "this computer has no %s sentences (corpus): get them on its reading-help page first" \
             % pair_words(code, gloss)
     return True, ""
-
-
-def build_for_job(args, workdir, say, progress=None, stopped=None):
-    """The taker's work -> (the copy of the pack in `workdir`, what it says of itself).
-
-    This computer's own pack is used as it is when it is current -- the computer
-    studies with it too, and a build is minutes -- and built again first when it
-    is missing or behind.  The copy is what travels: the computer may rebuild its
-    own while the device is still fetching."""
-    code, gloss = check_pair((args or {}).get("lang"), (args or {}).get("gloss"))
-    ok, why = can_build(code, gloss)
-    if not ok:
-        raise WordsJobError(why)
-    st = pack_state(code, gloss)
-    if st["state"] != "current" or st["fetched_from"]:
-        say("building the practice pack of %s…" % pair_words(code, gloss))
-
-        def meter(done, total=None, _phase=None):
-            if progress:
-                progress(done, total)
-        # a thin pair's missing dictionary, then its frequency list, come first, as on the pair's page
-        # (lib/wordspage.py fetch_dict_for_pack, lib/getfreq.py fetch_for_pack); this computer's network, never
-        # the device's, and the pack is built without them when they cannot come.  The device's sheet said the
-        # dictionary's size before it asked (packs_here's `dict_fetch`)
-        import getfreq
-        import wordspage
-        wordspage.fetch_dict_for_pack(code, gloss, say=say, progress=meter, cancel=stopped)
-        getfreq.fetch_for_pack(code, gloss, say=say, progress=meter, cancel=stopped)
-        wordpack.build(code, gloss, say=lambda *_a: None, progress=meter, cancel=stopped)
-    else:
-        say("the practice pack is current here: sending it")
-    os.makedirs(workdir, exist_ok=True)
-    out = os.path.join(workdir, PACK_FILE)
-    shutil.copyfile(wordpack.path_for(code, gloss), out)
-    meta = _meta(out) or {}
-    # `made_at`: when this computer's pack was written; the device keeps it, and calls its copy behind once
-    # this computer says (packs_here) that its own was written again after
-    return out, {"lang": code, "gloss": gloss, "built": meta.get("built", ""), "size": os.path.getsize(out),
-                 "made_at": _mtime(wordpack.path_for(code, gloss)) or 0}
 
 
 # ------------------------------------------------------------------ the device's side: installing it
@@ -500,12 +329,3 @@ def start_pictures(update=False):
                 "on the Words page.", "code": "no-pack"}, 400
     res = getarasaac.manifest().get("resolution") or getarasaac.DEFAULT_RESOLUTION
     return getarasaac.start(_picture_locales(), res, ids=ids, refresh=bool(update))
-
-
-def about_job(rec):
-    """What a finished pack job says, for its notification."""
-    a = (rec or {}).get("args") or {}
-    try:
-        return "The practice pack of %s" % pair_words(a.get("lang") or "", a.get("gloss") or "")
-    except Exception:                                   # noqa: BLE001
-        return "The practice pack"
