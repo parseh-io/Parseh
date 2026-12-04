@@ -594,21 +594,23 @@ class GetdictTests(DownloaderCase):
         p = g.plan("tr", probe=False)
         self.assertPlan(p)
         self.assertEqual((p["download"], p["measured"], p["kept"]),
-                         (431_000_000, True, 306_000_000))
-        self.assertEqual(p["disk_peak"], 737_000_000,
+                         (462_889_173, True, 308_899_840))       # measured on the real extract (lane C)
+        self.assertEqual(p["disk_peak"], 462_889_173 + 308_899_840,
                          "the extract and the dictionary side by side")
-        with patch.object(download, "probe", return_value=91_000_000) as asked:
-            p = g.plan("fa")
-        self.assertEqual((p["download"], p["measured"], p["kept"]),
-                         (91_000_000, False, 21_000_000))
-        self.assertIn("kaikki.org", asked.call_args[0][0])
-        with patch.object(download, "probe", return_value=50_000_000):
-            p = g.plan("ar")
-        self.assertEqual(p["disk_peak"], 100_000_000,
-                         "unmeasured: room for a dictionary as big as its extract")
-        self.assertIsNone(g.plan("ar", probe=False)["download"])
+        # every language of the registry is measured now: two are taken out to stand for one that is not
+        unmeasured = {k: v for k, v in g.MEASURED.items() if k not in ("fa", "ar")}
+        with patch.object(g, "MEASURED", unmeasured):
+            with patch.object(download, "probe", return_value=91_000_000) as asked:
+                p = g.plan("fa")
+            self.assertEqual((p["download"], p["measured"]), (91_000_000, False))
+            self.assertIn("kaikki.org", asked.call_args[0][0])
+            with patch.object(download, "probe", return_value=50_000_000):
+                p = g.plan("ar")
+            self.assertEqual(p["disk_peak"], 100_000_000,
+                             "unmeasured: room for a dictionary as big as its extract")
+            self.assertIsNone(g.plan("ar", probe=False)["download"])
         self.assertEqual(g.plan("tr", keep=True, probe=False)["kept"],
-                         737_000_000)
+                         462_889_173 + 308_899_840)
 
     def test_build_passes_progress_and_stop_through(self):
         fake = Recorder({"kaikki.org-dictionary-Persian.jsonl": JSONL})
