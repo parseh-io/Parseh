@@ -134,6 +134,23 @@ with the same marks, and two buttons: **the marked words → meaning** and
 correct, and nothing is saved until you save. Where no model is installed
 for the pair, that block says *no translation model for this pair*.
 
+### In the Words door
+
+A sentence that a person wrote but nobody translated can be read by the same
+model in the [Words](../words/_index.md) door, on a tap: **Show a machine's
+reading** ([A machine's reading](../words/origin.md#a-machines-reading)).
+The pair's page there gets and removes the model too, on another device as
+well. The practice packs hold no machine translation.
+
+### Which translator reads it
+
+Every part of Parseh that translates — the reader, the player, the editor,
+the Words door — asks one place for a translator of the pair, and the
+answer names the translator that made the reading. Today that is Mozilla's
+models, run by bergamot; another translator can be added to Parseh
+without changing those pages, and the developer notes say how
+(`docs/languages.md`, *Adding a translator*).
+
 {{< details summary="For the command line" >}}
 ```bash
 python3 lib/getmt.py                 # which pairs are installed

@@ -81,11 +81,11 @@ python3 lib/getmt.py --engine
 python3 lib/getmt.py --pairs
 ```
 
-The engine is bergamot-translator, the one Firefox's translations use,
-and it runs as WebAssembly inside the page; a model is about 20 MB a pair.
-Mozilla trains its pairs against English, so every pair has English on
-one side: Persian glossed in English has a model, Persian glossed in
-Italian has none.
+Whose engine and models these are is on
+[the translation model's page](../lookup-and-languages/translation-model.md);
+the engine runs as WebAssembly inside the page, and a model is about 20 MB a
+pair. Its pairs all have English on one side: Persian glossed in English has
+a model, Persian glossed in Italian has none.
 
 ### Synonyms: getsyn.py
 

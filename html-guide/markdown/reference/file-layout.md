@@ -84,6 +84,7 @@ Parseh/
 | `updater.py` | Updating from Settings, with `updatepage.py`, the page: the plan, the backup, the files replaced one by one, and finishing or undoing an update that was cut off. |
 | `release.py` | Building a release's zip and its list of files, for whoever releases Parseh (`docs/releasing.md`). |
 | `getdict.py` | With `getcorpus.py`, `getmt.py`, `getsyn.py` and the components' getter: the reading help's downloads, each through `download.py`, which stops them and carries them on. |
+| `translators.py` | The list of translators and which one reads a pair; every page that translates asks it, through `mt.js`. `getmt.py` (with `getmt.js`) is the first translator. |
 | `getstt.py` | Speech to text's manager: the pinned program and models, what is installed (read from the folders' names, never by importing the program), the processor, and the children it starts. With `stt-requirements.txt` (the hash-pinned list of the program's packages), `sttprobe.py` (the look at the graphics card, in a process of its own) and `speechpage.py` (the page, Settings → Speech to text). |
 | `getarasaac.py` | The ARASAAC pictograms' manager: the word lists from `api.arasaac.org`, the pictures from `static.arasaac.org` one at a time on one connection, what is installed (read from the files), an update that fetches only what ARASAAC changed, and the credit its licence asks for. With `arasaacpage.py`, the page (Settings → Pictograms (ARASAAC)). |
 | `guidebuild.py` | Serving the guide at `/guide/`, and its **Compile the guide** button. |
@@ -259,7 +260,7 @@ what no card needs any more.
 |---|---|
 | `dict/<code>.db` | A dictionary, from Wiktionary. |
 | `corpus/` | Sentences somebody translated, from Tatoeba: `<code>-<gloss>.db`, one a pair of languages. |
-| `mt/` | The translation engine, and one folder of model per pair, `mt/<from>-<to>/`. |
+| `mt/` | The first translator's engine, `mt/engine/`, and one folder of model per pair, `mt/<from>-<to>/`; a translator added later keeps its own in `mt/<its name>/`, and `mt/translators.json` which one reads a pair, where it is not the first installed. |
 | `mt/synonyms.en.json` | The WordNet synonyms the machine's reading uses. |
 | `components/` | The Kanji and Hanzi component packs, `<source>.db`. |
 
