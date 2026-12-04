@@ -92,6 +92,15 @@ ALIGN_MIN_FREE_MB = 1000
 ALIGN_MIN_PAIRS = 2000
 
 
+# THE MEASURE'S HOOK (tests/words_eval, the brief's workstream 0.2): a measurement sets TRACE to a
+# {key: Counter} before a build, and each step that turns a sentence away from a word counts it there under
+# the step's name (STEPS).  None in Parseh itself, where every call below is one comparison
+TRACE = None
+STEPS = ("length", "band", "harder word unknown", "pivot of another band", "out of the pool",
+         "analyzer: another word's", "harder word without a meaning", "same sentence again",
+         "cap per translation", "not placed", "near-duplicate", "taken out at the end")
+
+
 def _available_mb():
     """Memory free for a program, in MB, where the system says (Linux and Android), else None."""
     try:
@@ -446,6 +455,12 @@ class _Builder:
         self.lk_conn = None
         self.lens = lengths_from({})          # Italian's, until the corpus's own are read
         self._early = {}
+        self.why = TRACE
+
+    def lost(self, key, step, n=1):
+        """A sentence of `key`'s turned away by `step` (one of STEPS): counted for a measurement only."""
+        if self.why is not None and key is not None:
+            self.why[key][step] += n
 
     # -- small tools ------------------------------------------------------
     def fold(self, w):
@@ -1110,6 +1125,8 @@ class _Builder:
             heapq.heappush(w.pool, item)
         else:
             heapq.heappushpop(w.pool, item)
+            if self.why is not None:
+                self.lost(w.key, "out of the pool")
 
     def scan(self, at):
         """Every pair once, by its words: each pair is a candidate for the
@@ -1126,6 +1143,9 @@ class _Builder:
         def done(pid, first, bag):
             n = len(bag)
             if n < short_n or n > max_n:
+                if self.why is not None:
+                    for k in {fkey.get(f) for f in joined(pid, bag)}:
+                        self.lost(k, "length")
                 return
             bag = joined(pid, bag)
             lv = [flevel.get(f, LEVELS) for f in bag]
@@ -1138,11 +1158,14 @@ class _Builder:
             # does not know has no meaning to show): those harder words are tapped for their
             # meaning on the study page, and the sentence is scored below the band's own
             hard = ()
+            why, reached, offered = "band", set(), set()
             for band in sorted(set(lv), reverse=True):
                 if band <= 0 or len(hard) > HELP_WORDS:
                     break
                 if any(fkey.get(f) is None for f in hard):
+                    why = "harder word unknown"
                     break
+                reached.add(band)
                 mine = {}
                 for f, x in zip(bag, lv):
                     k = fkey.get(f)
@@ -1160,7 +1183,13 @@ class _Builder:
                     others = [frank.get(x, 1 << 20) for x in bag if fkey.get(x) != k]
                     s = self.score(others, n) + cost + (0.0 if frank.get(f) == rarest else RAREST_FIRST)
                     self.push(words[k], (-s, pid, first, n, dup, f, hard))
+                    offered.add(k)
                 hard = hard + tuple(f for f, x in zip(bag, lv) if x == band)
+            if self.why is not None:
+                # the words of the bands the loop never reached: refused by the band rule, or because a
+                # harder word has no word of the pack to gloss it
+                for k in {fkey.get(f) for f, x in zip(bag, lv) if x > 0 and x not in reached} - offered:
+                    self.lost(k, why)
 
         for i, (rowid, word, pid) in enumerate(
                 self.c.execute("SELECT rowid, word, pair_id FROM tok")):
@@ -1984,6 +2013,8 @@ class _Builder:
             hit = [f for f in ws if f in w.forms]
             lv, ranks, _keys = self.level_of_words(ws, w)
             if not hit or lv != w.level:
+                if hit:
+                    self.lost(w.key, "pivot of another band")
                 continue
             s = (self.score(ranks, len(ws)) - (1.5 if (routes or 0) >= 2 else 0.0)
                  + (RAREST_FIRST if any(r > w.rank for r in ranks) else 0.0))
@@ -2067,6 +2098,7 @@ class _Builder:
                 others = {self.fold_head(self.entries[e][0]) for e in self.form_other[f] if e in self.entries}
                 if lk != w.key and lk in others:
                     self.refined += 1
+                    self.lost(w.key, "analyzer: another word's")
                     continue                  # another headword's sentence
                 if lk == w.key:
                     s["form_mine"] = True
@@ -2278,7 +2310,7 @@ class _Builder:
             if not picts and not gloss and self.pict_by_en:
                 # no dictionary gloss: the English list through the translation the sentences name
                 picts = self.pictograms_of(w, gloss, trs)
-            cands = self.helpable(cands)
+            cands = self.helpable(cands, w.key)
             kept = self.choose(cands, w)
             kept_by = {}
             for s in kept:
@@ -2386,12 +2418,18 @@ class _Builder:
 
         def take(s):
             cap = KEEP_PER_SENSE if s["trans"] else KEEP_UNSORTED
-            if s["dup"] in dups or s["src"] in srcs or per.get(s["trans"], 0) >= cap:
+            if s["dup"] in dups or s["src"] in srcs:
+                self.lost(w.key, "same sentence again")
+                return False
+            if per.get(s["trans"], 0) >= cap:
+                self.lost(w.key, "cap per translation")
                 return False
             if not self.place(s, w):          # (it reads a direct pair's words as well)
+                self.lost(w.key, "not placed")
                 return False
             bag = frozenset(s.get("words") or ())
             if bag and near(bag):
+                self.lost(w.key, "near-duplicate")
                 return False
             bags.append(bag)
             dups.add(s["dup"])
@@ -2735,7 +2773,7 @@ class _Builder:
             self._early[key] = got
         return got
 
-    def helpable(self, cands):
+    def helpable(self, cands, key=None):
         """The candidates whose harder words have a meaning to show: a sentence kept for a
         commoner band only because of them goes where one has none; an example's or a chunk's
         only loses its help."""
@@ -2744,6 +2782,7 @@ class _Builder:
             hard = s.get("hard") or ()
             if hard and not all(self.early_meaning(self.form_key[f]) for f in hard):
                 if not s.get("hard_optional"):
+                    self.lost(key, "harder word without a meaning")
                     continue
                 s["hard"] = ()
             out.append(s)
@@ -2785,6 +2824,8 @@ class _Builder:
                 fixed.append(("", sid))
         o.executemany("UPDATE sent SET help = ? WHERE id = ?", fixed)
         o.executemany("DELETE FROM sent WHERE id = ?", [(sid,) for sid, _k in gone])
+        for _sid, k in gone:
+            self.lost(k, "taken out at the end")
         for key in {k for _s, k in gone}:
             o.execute("UPDATE word SET nsent = (SELECT COUNT(*) FROM sent WHERE key = ?) WHERE key = ?",
                       (key, key))

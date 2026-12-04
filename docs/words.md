@@ -709,6 +709,34 @@ never given away by the homograph rule; and a sentence is offered only the dicti
 part of speech the analyzer gives the word there (`_UPOS`). `has.analysis` names the analyzer, or
 is false. Nothing needs it: a device, or a computer without it, builds as above.
 
+### Measuring the packs (`tests/words_eval/`, the evaluations of 4 December 2026 and after)
+
+The evaluations in `TODOs/a080-evaluation/` were made with these, and a later one measures with the
+same code (a changed measure is said in its report):
+
+* `tree.py` makes a throwaway tree that copies a checkout's `lib/` (the code measured: `lib/` finds
+  its tree by its own path) and links every downloaded file of a data tree, so several trees build
+  at once and never write over each other; `--own` copies a file a lane rebuilds.
+* `prelude.py`, run inside a tree, fetches what Settings would: WordNet, ARASAAC, the dictionaries,
+  the frequency lists, the corpora.
+* `measure.py <tree> <code> <gloss> <out>` builds one pack with `wordpack.TRACE` set. Each step
+  that turns a sentence away from a word counts it under its name (`wordpack.STEPS`: length, band,
+  harder word unknown, pivot of another band, out of the pool, analyzer: another word's, harder word
+  without a meaning, same sentence again, cap per translation, not placed, near-duplicate, taken out
+  at the end); `TRACE` is `None` in Parseh, where each hook is one comparison. It writes, per level:
+  usable words (three sentences or more, and with translated sentences only); the words short of
+  three split into *not in the data* (their forms, as the pack joins and pivots them, are in fewer
+  than three of the corpus's sentences) and *lost to the rules*, with the named steps; the short
+  words' classes (a name, an interjection, a letter or affix or piece of the list, a word of another
+  script, a word); sentences by source; harder words per sentence; size, seconds, peak memory. And
+  `<pair>.sheet.md`, the first 100 words of level 1 with their gloss, main translation (marked
+  where the dictionary names it) and first sentence, for a person to read.
+* `compare.py` gives how many main translations word alignment changes (two packs, off and on).
+* `expect.py` checks `expect.json`: the words the improvements brief names, each with what must be
+  true after it (`TODOs/PROMPT-a0.8.0-words-improvements.md`, 0.5).
+* `run.sh <tree> <out>` measures the fifteen pairs one at a time (`PAIRS` picks others;
+  `--align-both` adds the comparison), then runs `expect.py`.
+
 ## Units and keys
 
 The unit of a word is its folded headword: `cane`. After a split by translation it is the headword, a bar

@@ -492,6 +492,33 @@ CANE = [
 ]
 
 
+class Traced(Tree):
+    """The measure's hook (TRACE, tests/words_eval): each step that turns a sentence away names itself."""
+
+    def tearDown(self):
+        wordpack.TRACE = None
+        super().tearDown()
+
+    def test_every_turned_away_sentence_is_counted_under_its_step(self):
+        import collections
+        rows = list(PIANO_PLAN)
+        rows.append(("Il nostro piano per domani è molto semplice!", "Our plan for tomorrow is very simple!"))
+        rows.append(("Piano.", "Plan."))                                             # too short
+        self.corpus("it", "en", rows + FILLER_IT)
+        wordpack.TRACE = collections.defaultdict(collections.Counter)
+        self.build()
+        why = wordpack.TRACE["piano"]
+        self.assertGreaterEqual(why["length"], 1, dict(why))
+        self.assertGreaterEqual(why["near-duplicate"] + why["same sentence again"], 1, dict(why))
+        self.assertTrue(set(why) <= set(wordpack.STEPS), dict(why))
+
+    def test_nothing_is_counted_without_a_measure(self):
+        self.corpus("it", "en", PIANO_PLAN + FILLER_IT)
+        self.assertIsNone(wordpack.TRACE)
+        self.build()
+        self.assertIsNone(wordpack.TRACE)
+
+
 class WithDictionary(Tree):
     def test_forms_under_headwords_names_and_unknown_words(self):
         self.corpus("it", "en", CANE + FILLER_IT)
