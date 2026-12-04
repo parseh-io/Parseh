@@ -73,7 +73,10 @@ EXPORTS = {
 # what Tatoeba says the links exports from Persian weigh (a HEAD): German and
 # French are worth a pivot, Spanish too small (PIVOT_MIN_BYTES), the rest none
 SIZES = {"pes-deu_links.tsv.bz2": 9000, "pes-fra_links.tsv.bz2": 5000,
-         "pes-spa_links.tsv.bz2": 100}
+         "pes-spa_links.tsv.bz2": 100,
+         # (a middle's links to English are millions: its thinner leg is Persian's)
+         "deu-eng_links.tsv.bz2": 3_500_000, "fra-eng_links.tsv.bz2": 2_700_000,
+         "spa-eng_links.tsv.bz2": 1_700_000}
 
 
 def fake_fetch(url, dest, **kw):
@@ -205,6 +208,32 @@ class Pivot(Case):
         self.assertEqual(getcorpus._candidates(it, G)[:2], ["fra", "deu"])
         self.assertNotIn("ita", getcorpus._candidates(it, G))
 
+    def test_a_pair_and_its_reverse_take_the_same_middles(self):
+        # brief 1.3: sized by the language's own links alone, English-Persian went through Russian
+        # and Italian (English links millions to each: 364 pivoted pairs) and Persian-English through
+        # German and French (6,973), the same sentences read from the other side.  A middle links
+        # as much as its thinner leg.  Sizes as Tatoeba gave them on 2026-12-04
+        legs = {("pes", "deu"): 68115, ("pes", "fra"): 13045, ("pes", "spa"): 1697, ("pes", "por"): 679,
+                ("pes", "rus"): 2005, ("pes", "ita"): 1889, ("pes", "jpn"): 1092,
+                ("eng", "fra"): 2688925, ("eng", "deu"): 3559942, ("eng", "spa"): 1764251,
+                ("eng", "por"): 1867559, ("eng", "rus"): 5049647, ("eng", "ita"): 3818999,
+                ("eng", "jpn"): 1437741}
+
+        def probe(url, *a, **k):
+            a_, b_ = url.rsplit("/", 1)[-1].split("_")[0].split("-")
+            return legs.get((a_, b_)) or legs.get((b_, a_))
+        fa, en = getcorpus._known("fa", "x"), getcorpus._known("en", "x")
+        with patch.object(download, "probe", probe):
+            self.assertEqual(getcorpus._middles(fa, en), (["deu", "fra"], True))
+            self.assertEqual(getcorpus._middles(en, fa), (["deu", "fra"], True))
+        # Hindi (2026-12-04): its largest middle, Japanese, is 1,753 bytes, some 290 links, of which
+        # about 200 are Hindi sentences with no direct English one -- no middle is worth its download
+        hi = {("hin", "fra"): 554, ("hin", "deu"): 835, ("hin", "spa"): 400, ("hin", "por"): 381,
+              ("hin", "rus"): 606, ("hin", "ita"): 279, ("hin", "jpn"): 1753}
+        legs.update(hi)
+        with patch.object(download, "probe", probe):
+            self.assertEqual(getcorpus._middles(getcorpus._known("hi", "x"), en), ([], True))
+
     def test_middle_sentences_are_read_only_where_wanted(self):
         seen = []
         real = getcorpus._sentences
@@ -274,8 +303,8 @@ class Plan(Case):
     def test_an_unmeasured_small_pair_asks_for_its_middles(self):
         sizes = {"ara-eng_links.tsv.bz2": 1000, "ara_sentences_detailed.tsv.bz2": 2000,
                  "eng_sentences_detailed.tsv.bz2": 35000, "ara-deu_links.tsv.bz2": 9000,
-                 "ara-fra_links.tsv.bz2": 5000, "deu-eng_links.tsv.bz2": 300,
-                 "deu_sentences_detailed.tsv.bz2": 400, "fra-eng_links.tsv.bz2": 30,
+                 "ara-fra_links.tsv.bz2": 5000, "deu-eng_links.tsv.bz2": 30000,
+                 "deu_sentences_detailed.tsv.bz2": 400, "fra-eng_links.tsv.bz2": 20000,
                  "fra_sentences_detailed.tsv.bz2": 40}
         with patch.object(download, "probe",
                           side_effect=lambda u, *a, **k: sizes.get(u.rsplit("/", 1)[-1])):

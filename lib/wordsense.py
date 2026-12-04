@@ -64,6 +64,7 @@ MAX_TRANSLATIONS = 6
 FUNCTION_WORDS = 60
 STOP_MIN_CORPUS = 2000
 TOKEN_MEMO = 400000         # unspaced translations kept cut (tokens): 280,000 in en-ja
+_PIECE_SEP, _KEY_SEP = "\x1f", "\x1e"     # (the memo's string: see tokens)
 
 # THE ENGLISH FORMS lib/getsyn.py's stem leaves apart and a translation must
 # not be split on: `essere` is `is` in one sentence and `was` in the next,
@@ -230,15 +231,21 @@ class GlossIndex:
             # AN UNSPACED TRANSLATION IS CUT ONCE.  The cut asks the dictionary about every piece of the
             # sentence, and a pack reads the same translations many times (the gloss pass, each word's
             # candidates and sample, the aligner): en-ja spent 1,012 of its 1,065 s here
+            #
+            # KEPT AS ONE STRING A TRANSLATION (7.3): as a tuple of (surface, key) pairs each cut cost
+            # some 2 KB of Python objects, and en-ja keeps 280,000 of them (1,281 MB at its peak).  The
+            # pieces are joined by a control character no text holds, a key written only where it is
+            # not its surface; it is split again on a hit, which costs far less than the cut
             memo = self.__dict__.setdefault("_cut", {})
             got = memo.get(text)
             if got is not None:
-                return list(got)
+                return [(p, p) if _KEY_SEP not in p else tuple(p.split(_KEY_SEP, 1))
+                        for p in got.split(_PIECE_SEP)] if got else []
             import corpus                                     # noqa: E402
             raw = corpus.words_of(self.G.code, text)
             out = self._tokens_of(raw)
-            if len(memo) < TOKEN_MEMO:
-                memo[text] = tuple(out)
+            if len(memo) < TOKEN_MEMO and not any(_PIECE_SEP in s or _KEY_SEP in s for s, _k in out):
+                memo[text] = _PIECE_SEP.join(s if s == k else s + _KEY_SEP + k for s, k in out)
             return out
         return self._tokens_of(raw)
 
