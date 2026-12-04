@@ -17,6 +17,10 @@ guide and rebuilds the readers by itself.
 
 ## a0.8.0 — not yet released
 
+- **Sync asks no questions.** A thing changed on two computers since they last agreed is settled by itself: the newer change wins, and the version it replaced is kept for a day and written as a diff file. **Settings → Devices → Settled by sync** says so in one line, with **Put this computer’s back**. Opening an editor while another device holds a newer version offers **Take its version** or **Keep editing this one**. [Changed on both](../getting-started/several-computers.md#the-choice).
+- **Deleting with a paired device** asks how: **Delete on every device**, or **Remove from this device only**, which keeps it on the others (and says why when it cannot yet). A deck is deleted as one thing. Deleted on one computer and changed on another — a deck reviewed on the desktop while deleted on the laptop — it comes back whole on both, instead of leaving stray exercises behind. [Deleting with a paired device](../getting-started/several-computers.md#deletions).
+- A sync of many small files — a deck of five hundred new exercises — takes a handful of calls instead of one per file.
+
 ## a0.7.5 — 3 December 2026
 
 - **Work cut off by a restart goes on.** When Parseh stops in the middle of something — closed, a computer turned off, the app stopped by Android — it carries on once it starts again: a download of the reading help (and **Get everything** as a whole), the files another device fetches from a computer, a film being sent to another device (from the last piece that arrived), and loading a backup (only the parts still missing). A job sent to a computer that restarted goes back into the queue for whichever computer takes it. The page of that work says *Resumed after Parseh restarted*, with **Cancel**; a backup whose file has gone offers **Choose the backup again**. [After a restart](../getting-started/working-indicator.md#after-a-restart).

@@ -14,12 +14,17 @@ And back the other way: an edit on B reaches A, A's old version kept for a day.
 The rules (lane C, lib/syncrules.py), with the two computers kept APART by
 freezing one process (SIGSTOP: a computer that answers nothing, as a
 partner that went to sleep does) while the other is edited, then the other
-way round, then both thawed:
-  * a document edited on both -> a question on both -> answered on one ->
-    the same everywhere, the question gone on both, a diff file on both;
-  * a deletion asked, answered "delete" on the computer that did not delete,
-    and another answered "restore" on the computer that deleted;
-  * make this computer identical: the summary, then A takes B's state.
+way round, then both thawed.  Sync asks no questions (a0.8.0):
+  * a document edited on both -> the newer change everywhere, the older kept
+    for a day and as a diff file where it was replaced, one line on Devices;
+  * a document deleted on A -> deleted on B too, unasked, kept there for a day;
+  * a deck deleted on A while B studied it (the resurrection of 2026-12-04: A
+    was left with a lone schedule file, and a question per exercise) -> the
+    whole deck back on both, one line;
+  * make this computer identical: the summary, then A takes B's state;
+  * an editor opening on B is offered A's newer version, and takes it;
+  * the delete box's two buttons: what it offers, and "Remove from this
+    device only".
 """
 import glob
 import http.client
@@ -205,95 +210,145 @@ class EndToEnd(unittest.TestCase):
         until("%s on B" % title, lambda: text(pb) == text(pa))
         return md, pa, pb
 
-    def test_3_edited_on_both_while_apart_asked_on_both_answered_on_one(self):
+    def test_3_edited_on_both_while_apart_the_newer_wins(self):
         md, pa, pb = self.shared_doc("Both sides")
         self.apart(pa, md.replace("Una.", "Una, scritta su A."), pb, md.replace("Due.", "Due, scritta su B."))
         uid = unit_of(self.A, pa)
-
-        def asked(inst):
-            return [q for q in rules(inst, "questions")["questions"] if q["units"][0]["unit"] == uid]
-        qa = until("the question on A", lambda: asked(self.A))
-        qb = until("the question on B", lambda: asked(self.B))
-        self.assertEqual(qa[0]["id"], qb[0]["id"])
-        self.assertEqual(qa[0]["kind"], "choice")
-        self.assertIn("scritta su B", qa[0]["discard_preview"]["theirs"])
-        self.assertEqual(rules(self.B, "question_for", unit=uid)["question"]["id"], qb[0]["id"])
-        # nothing moved while it waits
-        self.assertIn("scritta su A", text(pa))
-        self.assertIn("scritta su B", text(pb))
-        out = rules(self.B, "answer", id=qb[0]["id"], choice="theirs")     # B keeps A's
-        self.assertTrue(out["ok"], out)
-        self.assertTrue(out["diff_id"], out)
-        until("A's version on B", lambda: "scritta su A" in (text(pb) or ""))
-        until("the question gone on A", lambda: not asked(self.A))
-        self.assertFalse(asked(self.B))
-        self.assertEqual(text(pa), text(pb))
-        self.assertNotIn("scritta su B", text(pa))
-        for inst in (self.A, self.B):
-            ds = until("a diff file on %s" % os.path.basename(inst.tree),
-                       lambda: [d for d in rules(inst, "diffs")["diffs"] if d["unit"] == uid])
-            got = rules(inst, "diff", id=ds[0]["id"])["text"]
-            self.assertIn("Due, scritta su B.", got)
-        kept = rules(self.B, "kept")["kept"]
-        self.assertIn(uid, [k["unit"] for k in kept if k["why"] == "choice"])
-        time.sleep(8)                            # and it stays settled: no question comes back
-        self.assertFalse(asked(self.A) or asked(self.B))
+        # B's change is the newer (made after A's): it wins on both, unasked
+        until("B's version on A", lambda: "scritta su B" in (text(pa) or ""))
+        until("the same on both", lambda: text(pa) == text(pb))
+        self.assertNotIn("scritta su A", text(pa))
+        line = until("the line on A", lambda: [e for e in rules(self.A, "settled")["settled"] if e["unit"] == uid])
+        self.assertEqual((line[0]["what"], line[0]["here_won"]), ("newer", False))
+        got = rules(self.A, "diff", id=line[0]["diff"])["text"]
+        self.assertIn("Una, scritta su A.", got)
+        kept = rules(self.A, "kept")["kept"]
+        self.assertIn(line[0]["kept"], [k["id"] for k in kept if k["unit"] == uid and k["why"] == "newer"])
+        st, ov = self.A.dev("overview")
+        self.assertNotIn("questions", ov)
+        time.sleep(8)                            # and it stays settled
         self.assertEqual(text(pa), text(pb))
 
-    def test_4_deletions_asked_and_answered_both_ways(self):
+    def test_4_deletions_go_everywhere_and_an_edit_brings_a_deck_back_whole(self):
         md1, pa1, pb1 = self.shared_doc("Delete me")
-        md2, pa2, pb2 = self.shared_doc("Bring me back")
-        u1, u2 = unit_of(self.A, pa1), unit_of(self.A, pa2)
-        for path in (pa1, pa2):
-            st, out = ask(self.A, "DELETE", "/studio/api/docs/%s" % os.path.basename(os.path.dirname(path)))
-            self.assertEqual(st, 200, out)
-
-        def deletion(inst, uid):
-            return [q for q in rules(inst, "questions")["questions"]
-                    if q["kind"] == "deletion" and uid in [u["unit"] for u in q["units"]]]
-        until("the deletions asked on B", lambda: deletion(self.B, u1) and deletion(self.B, u2))
-        until("the deletions asked on A", lambda: deletion(self.A, u1) and deletion(self.A, u2))
-        self.assertTrue(os.path.isfile(pb1) and os.path.isfile(pb2), "nothing deleted on B before the answer")
-        # one sync may group both: answer each unit on its own ("go through them")
-        out = rules(self.B, "answer", id=deletion(self.B, u1)[0]["id"], choice="delete", unit=u1)
-        self.assertTrue(out["ok"], out)
-        self.assertFalse(os.path.exists(pb1))
-        qa = until("the other deletion still asked on A", lambda: deletion(self.A, u2))
-        out = rules(self.A, "answer", id=qa[0]["id"], choice="restore", unit=u2)
-        self.assertTrue(out["ok"], out)
-        until("restored on A", lambda: text(pa2) is not None and text(pa2) == text(pb2))
-        until("no deletion asked on B", lambda: not deletion(self.B, u1) and not deletion(self.B, u2))
-        until("no deletion asked on A", lambda: not deletion(self.A, u1) and not deletion(self.A, u2))
-        self.assertFalse(os.path.exists(pa1) or os.path.exists(pb1))
+        st, out = ask(self.A, "DELETE", "/studio/api/docs/%s" % os.path.basename(os.path.dirname(pa1)))
+        self.assertEqual(st, 200, out)
+        until("deleted on B, unasked", lambda: not os.path.exists(pb1))
+        u1 = unit_of(self.A, pa1)
         self.assertIn(u1, [k["unit"] for k in rules(self.B, "kept")["kept"] if k["why"] == "deletion"])
+        # THE RESURRECTION OF 2026-12-04: a deck deleted on A while B studies it
+        st, d = ask(self.A, "POST", "/exercises/api/decks", {"name": "Big", "lang": "fa"})
+        self.assertEqual(st, 201, d)
+        folder, slug = d["deck"]["folder"], d["deck"]["slug"]
+        ids = []
+        for i in range(4):
+            st, it = ask(self.A, "POST", "/exercises/api/decks/%s/%s/items" % (folder, slug),
+                         {"markdown": ":::exercise flashcard\nfront: [w%d]{tl}\nback: m%d\n:::" % (i, i)})
+            self.assertEqual(st, 201, it)
+            ids.append(it["item"]["id"])
+        dA, dB = (os.path.join(i.tree, "exercises", folder, slug) for i in (self.A, self.B))
+        until("the deck on B", lambda: len(glob.glob(os.path.join(dB, "items", "*.json"))) == 4)
+        time.sleep(6)
+        freeze(self.B)
+        try:
+            st, out = ask(self.A, "DELETE", "/exercises/api/decks/%s/%s" % (folder, slug))
+            self.assertEqual(st, 200, out)
+            time.sleep(4)
+            freeze(self.A)
+            try:
+                thaw(self.B)
+                st, out = ask(self.B, "POST", "/exercises/api/decks/%s/%s/review" % (folder, slug),
+                              {"item": ids[0], "rating": "good"})
+                self.assertEqual(st, 200, out)
+                time.sleep(4)
+            finally:
+                thaw(self.A)
+        finally:
+            thaw(self.B)
+
+        def whole(d):
+            return (os.path.isfile(os.path.join(d, "deck.json"))
+                    and len(glob.glob(os.path.join(d, "items", "*.json"))) == 4
+                    and os.path.isfile(os.path.join(d, "schedule", ids[0] + ".json")))
+        until("the whole deck back on A", lambda: whole(dA))
+        self.assertTrue(whole(dB))
+        line = until("one line on A", lambda: [e for e in rules(self.A, "settled")["settled"]
+                                               if e["unit"] == "deck:%s/%s" % (folder, slug)])
+        self.assertEqual(len(line), 1)
+        self.assertEqual((line[0]["what"], line[0]["deleted_here"]), ("back", True))
         time.sleep(8)
-        self.assertFalse(os.path.exists(pa1) or os.path.exists(pb1))
-        self.assertEqual(text(pa2), text(pb2))
+        self.assertTrue(whole(dA) and whole(dB))
 
     def test_5_make_this_computer_identical(self):
         md, pa, pb = self.shared_doc("Identical")
-        self.apart(pa, md.replace("Una.", "Una, persa su A."), pb, md.replace("Una.", "Una, da B."))
-        uid = unit_of(self.A, pa)
-        until("the question on A", lambda: rules(self.A, "question_for", unit=uid)["question"])
-        st, state = self.A.dev("state")
-        b_id = state["partners"][0]["id"]
+        freeze(self.B)
+        try:
+            edit_doc(self.A, pa, md.replace("Una.", "Una, persa su A."))
+            time.sleep(4)
+            st, state = self.A.dev("state")
+            b_id = state["partners"][0]["id"]
+        finally:
+            thaw(self.B)
+        # made identical before the next sync: A's own change is what it loses
         s = rules(self.A, "identical_summary", partner=b_id)
-        self.assertGreaterEqual(s["replace"], 1, s)
-        self.assertIn(uid, [x["unit"] for x in s["lost"]])
-        self.assertGreaterEqual(s["questions"], 1)
+        uid = unit_of(self.A, pa)
+        if uid not in [x["unit"] for x in s["lost"]]:
+            self.skipTest("a sync came first")
         before_b = text(pb)
         out = rules(self.A, "make_identical", partner=b_id)
         self.assertTrue(out["ok"], out)
         self.assertEqual(text(pa), before_b)
-        self.assertEqual(text(pb), before_b)                       # the partner unchanged
-        self.assertIsNone(rules(self.A, "question_for", unit=uid)["question"])
-        until("the question gone on B", lambda: not rules(self.B, "question_for", unit=uid)["question"])
         got = rules(self.A, "diff", id=out["diff_id"])["text"]
         self.assertIn("persa su A", got)
         self.assertIn(uid, [k["unit"] for k in rules(self.A, "kept")["kept"] if k["why"] == "identical"])
         time.sleep(8)
         self.assertEqual(text(pa), before_b)
         self.assertEqual(text(pb), before_b)
+
+    def test_6_an_editor_opening_is_offered_the_newer_version(self):
+        md, pa, pb = self.shared_doc("Offered")
+        uid = unit_of(self.A, pa)
+        freeze(self.B)
+        try:
+            edit_doc(self.A, pa, md.replace("Una.", "Una, nuova su A."))
+            time.sleep(3)
+        finally:
+            thaw(self.B)
+        st, got = ask(self.B, "POST", "/settings/api/devices/other-version", {"unit": uid})
+        self.assertEqual(st, 200, got)
+        if not got["others"]:                    # B synced first: the newer version is here already
+            until("A's version on B", lambda: "nuova su A" in (text(pb) or ""))
+            return
+        self.assertEqual(got["others"][0]["state"], "newer")
+        st, out = ask(self.B, "POST", "/settings/api/devices/take-version",
+                      {"unit": uid, "partner": got["others"][0]["partner"]})
+        self.assertEqual(st, 200, out)
+        self.assertIn("nuova su A", text(pb))
+
+    def test_7_the_delete_box_offers_this_device_only(self):
+        md, pa, pb = self.shared_doc("Only here")
+        uid = unit_of(self.A, pa)
+        time.sleep(6)                            # a sync after the take: B's agreement recorded on A
+        st, got = ask(self.A, "POST", "/settings/api/devices/delete-choice", {"unit": uid})
+        self.assertEqual(st, 200, got)
+        self.assertEqual(len(got["partners"]), 1, got)       # the partner's own name: B's machine name
+        last = {}
+
+        def removable():
+            last["r"] = ask(self.A, "POST", "/settings/api/devices/delete-choice",
+                            {"kind": "doc", "id": os.path.basename(os.path.dirname(pa))})[1]
+            return last["r"] if last["r"]["here"]["ok"] else None
+        try:
+            got = until("removable here", removable)
+        except AssertionError as e:
+            raise AssertionError("%s; the last answer: %s" % (e, last.get("r"))) from None
+        self.assertEqual(got["owner"], uid)
+        st, out = ask(self.A, "POST", "/settings/api/devices/remove-here", {"unit": uid})
+        self.assertEqual(st, 200, out)
+        self.assertFalse(os.path.exists(pa))
+        time.sleep(8)
+        self.assertTrue(os.path.isfile(pb), "it stays on B")
+        self.assertFalse(os.path.exists(pa), "and does not come back here")
 
 
 if __name__ == "__main__":

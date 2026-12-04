@@ -1,5 +1,10 @@
 ## [a0.8.0] - unreleased
 ### Added
+- Sync asks no questions: the newer change wins, the other is kept for a day and listed under Settled by sync
+- Delete on every device, or Remove from this device only
+- An editor opening offers another device's newer version
+- A deck deleted on one computer and studied on another comes back whole
+- Many small files sync in a few calls
 
 ## [a0.7.5] - 2026-12-03
 ### Added

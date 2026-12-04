@@ -2,18 +2,20 @@
 // Browser test of Settings -> Devices (a0.7.0, lane E: lib/devicespage.py, lib/syncpage.js) against Parseh's REAL
 // server on a temporary tree (tests/devices_harness.py: every store in the tree, never the checkout's config/), with
 // lane C's syncrules and lane D's syncjobs as the FAKES tests/syncrules_fake.py and tests/syncjobs_fake.py:
-//   a) the hub has the door; the page lists this computer, the partner, the four questions, the jobs and the switches,
-//      what is held, the version kept for a day, the diff file and the build out of date
+//   a) the hub has the door; the page lists this computer, the partner, what sync settled (a0.8.0: no questions), the
+//      jobs and the switches, what is held, the version kept for a day, the diff files and the build out of date
 //   b) pairing: "Show a code" shows the code, the addresses and a QR code; it can be thrown away
-//   c) the banner on a document's page (a choice) and on a book's page (a deletion), and the out-of-date mark
-//   d) the choice page: both sides, the diff each would throw away shown BEFORE pressing; keeping this computer's
-//      offers the diff as a file AFTER, and the file is what was shown
-//   e) a grouped deletion: one question with the list; "go through them" answers one; "delete them all" the rest
+//   c) no banner on a document's page or a book's page any more, and the out-of-date mark
+//   d) "Settled by sync": a line per thing, its diff read, the version it replaced put back, a line dismissed; an
+//      old question's link says there are no more questions
+//   e) the delete box on the studio's library: "Delete on every device" and "Remove from this device only", the
+//      second refused in words (the only copy), Cancel deletes nothing
 //   f) a switch, a job cancelled, a version put back, a diff file deleted -- each from the page
-//   g) the studio editor holds its document while open and lets go when left; while a sync writes the document the
+//   g) the studio editor, opening while the partner has a newer version, offers "Take laptop's version" or "Keep
+//      editing this one"; it holds its document while open and lets go when left; while a sync writes the document the
 //      editor says so and opens by itself a moment later; a deck's options hold the deck while open
 //   h) "make this computer identical": the summary first (counts, what is lost, jobs cancelled), then one button
-//   i) 390 px wide: the door, the choice page's sides stacked, a deletion-edited answered there, no sideways scroll
+//   i) 390 px wide: the door, the settled lines and the delete box whole on the screen, no sideways scroll
 //   j) lane H: the identity made on another machine is told, with a new identity offered (and "the same computer");
 //      a partner that holds little says so; one that removed this computer says so and is removed here too by a
 //      button; the new identity asked in plain words, at 1280 and at 390 px, then given: the partners emptied
@@ -72,8 +74,11 @@ try {
   has(await p.locator('[data-partner="p-laptop"]').textContent(), 'laptop', 'the partner is listed');
   assert(/does not answer now|not tried yet/.test(await p.locator('[data-partner="p-laptop"]').textContent()), 'with whether it answers');
   has(await p.locator('[data-partner="p-laptop"]').textContent(), 'last synced never', 'and when it last synced');
-  eq(await p.locator('[data-questions] [data-q]').count(), 4, 'four questions wait');
-  has(await p.locator('[data-q="q3"]').textContent(), '3 things deleted on laptop', 'the grouped one says how many');
+  eq(await p.locator('[data-questions]').count(), 0, 'no questions');
+  eq(await p.locator('li[data-settled]').count(), 3, 'three lines of what sync settled');
+  has(await p.locator('li[data-settled="s1"]').textContent(), 'laptop’s change is newer, so it replaced this computer’s', 'the newer one won');
+  has(await p.locator('li[data-settled="s2"]').textContent(), 'Demo book came back: it was deleted here and changed on laptop', 'a thing came back');
+  has(await p.locator('li[data-settled="s3"]').textContent(), 'This computer’s change is newer, so it won', 'and this computer’s won');
   eq(await p.locator('[data-switch="send"]').isChecked(), false, 'send is off');
   eq(await p.locator('[data-switch="accept"]').isChecked(), false, 'accept is off');
   has(await p.locator('[data-cap]').textContent(), 'Whisper, LaTeX', 'what this computer can run');
@@ -87,7 +92,7 @@ try {
   await Deno.remove(work + '/both-ways');
   await until(async () => await laptop.locator('[data-sync-progress] progress:visible').count() === 0, 'both meters end', 10000);
   eq(await p.locator('[data-kept="k1"]').count(), 1, 'a version kept for a day');
-  eq(await p.locator('[data-diffs] [data-diff]').count(), 1, 'a diff file');
+  eq(await p.locator('[data-diffs] [data-diff]').count(), 2, 'the diff files');
   assert(await p.locator('[data-ood-section]').isVisible(), 'the out-of-date build is listed');
   eq(await p.locator('[data-hold-lang]').count() > 5, true, 'every language can be left out');
   eq(await p.locator('.sdoor.on').getAttribute('href'), '/settings/devices/', 'the door row marks Devices');
@@ -104,84 +109,66 @@ try {
   await until(async () => (await api('state')).pairing === 0, 'the code was thrown away');
   assert(true, 'throwing the code away is a button');
 
-  // c) the banner and the mark
+  // c) no banner, and the mark
   await p.goto(base + `/studio/doc/${seeded.doc}`);
-  await p.waitForSelector('[data-sync-banner="choice"]');
-  has(await p.locator('[data-sync-banner]').textContent(), 'changed here and on laptop', 'the document says a choice waits');
-  eq(await p.locator('[data-sync-answer]').getAttribute('href'), '/settings/devices/question/q1', 'and links its question');
   await p.waitForSelector('[data-sync-ood]');
   has(await p.locator('[data-sync-ood]').textContent(), 'Out of date', 'the PDF is marked out of date');
   eq(await p.locator('[data-sync-ood] button[data-sync-rebuild]').textContent(), 'Build again', 'with the page’s own build behind a button');
+  eq(await p.locator('[data-sync-banner]').count(), 0, 'no question banner on a document');
   await p.goto(base + '/books/persian/demo/index.html');
-  await p.waitForSelector('[data-sync-banner="deletion"]');
-  has(await p.locator('[data-sync-banner]').textContent(), 'deleted on laptop', 'a book’s page says a deletion waits');
+  await sleep(1500);
+  eq(await p.locator('[data-sync-banner]').count(), 0, 'nor on a book');
 
-  // i) phone width: the door, the choice page stacked, and a deletion-edited answered there
+  // i) phone width: the door, the settled lines, the delete box
   const phone = await browser.newContext({viewport: {width: 390, height: 800}, isMobile: true, hasTouch: true});
   const m = await phone.newPage();
   m.on('pageerror', e => errors.push(e.message));
   await m.goto(base + '/settings/devices/');
   await m.waitForSelector('main[data-loaded]');
+  await m.waitForSelector('li[data-settled="s1"]');
   eq(await m.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true, 'the door fits 390 px');
-  await m.goto(base + '/settings/devices/question/q1');
-  await m.waitForSelector('[data-question] .sides');
-  const [bm, bt] = [await m.locator('[data-side="mine"]').boundingBox(), await m.locator('[data-side="theirs"]').boundingBox()];
-  assert(bm.y + bm.height <= bt.y + 1, 'the two sides stand one above the other');
-  eq(await m.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true, 'the choice page fits 390 px');
-  await m.goto(base + '/settings/devices/question/q4');
-  await m.waitForSelector('[data-answer="send-edited"]');
-  has(await m.locator('[data-answer="send-edited"]').textContent(), 'Send the edited version everywhere', 'deleted there, edited here: send it everywhere');
-  has(await m.locator('[data-answer="delete"]').textContent(), 'Delete it everywhere', 'or delete it everywhere');
-  const bb = await m.locator('[data-answer="send-edited"]').boundingBox();
-  assert(bb.x >= 0 && bb.x + bb.width <= 390, 'the button is whole on the screen');
-  await m.locator('[data-answer="send-edited"]').tap();
-  await m.waitForSelector('[data-done="send-edited"]');
-  eq((await api('overview')).questions.some(q => q.id === 'q4'), false, 'answered at phone width');
-  eq(await m.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true, 'still no sideways scroll');
+  const sb = await m.locator('[data-settled-drop="s1"]').boundingBox();
+  assert(sb.x >= 0 && sb.x + sb.width <= 390, 'a settled line’s button is whole on the screen');
+  await m.goto(base + '/studio/');
+  await m.waitForSelector(`[data-id="${seeded.doc}"] .card-del, .card-del`);
+  await m.locator('.card-del').first().tap();
+  await m.waitForSelector('[data-sync-delete] [data-box="everywhere"]');
+  for (const v of ['everywhere', 'here']) {
+    const bx = await m.locator(`[data-sync-delete] [data-box="${v}"]`).boundingBox();
+    assert(bx.x >= 0 && bx.x + bx.width <= 390 && bx.height >= 44, `the delete box’s “${v}” button is whole at 390 px`);
+  }
+  eq(await m.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true, 'the delete box fits 390 px');
+  await m.locator('[data-sync-delete] [data-box="cancel"]').tap();
   await phone.close();
 
-  // d) the choice page
-  await p.click('[data-sync-answer]');
-  await p.waitForSelector('[data-question] [data-answer="delete"]');
-  has(await p.locator('[data-answer="delete"]').textContent(), 'Delete it here too', 'its link opens the deletion: delete it here too');
-  has(await p.locator('[data-answer="restore"]').textContent(), 'Restore it on laptop', 'or restore it on the partner');
+  // d) settled by sync
+  await p.goto(base + '/settings/devices/');
+  await p.waitForSelector('li[data-settled="s1"]');
+  const dlink = await p.locator('[data-settled-diff]').getAttribute('href');
+  const dtext = await (await fetch(base + dlink)).text();
+  has(dtext, '+The bell rang once.', 'the line’s diff is the version it replaced');
+  eq(await p.locator('li[data-settled="s2"] [data-settled-put-back]').count(), 0, 'nothing to put back where the thing came back');
+  await p.click('[data-settled-put-back="k2"]');
+  await until(async () => !(await api('overview')).kept.some(k => k.id === 'k2'), 'put back from its line');
+  assert(true, 'the version a newer one replaced is put back from its line');
+  await p.click('[data-settled-drop="s3"]');
+  await until(async () => !(await api('overview')).settled.some(e => e.id === 's3'), 'dismissed');
+  assert(true, 'a line is dismissed');
   await p.goto(base + '/settings/devices/question/q1');
-  await p.waitForSelector('[data-question] .sides');
-  const mine = p.locator('[data-side="mine"]'), theirs = p.locator('[data-side="theirs"]');
-  has(await mine.textContent(), 'Keep this computer\u2019s', 'one button keeps this computer\u2019s');
-  has(await theirs.textContent(), 'Keep laptop\u2019s', 'the other keeps the partner\u2019s');
-  has(await p.locator('[data-side="mine"] pre.diff').textContent(), '+The bell rang once.', 'the diff keeping mine throws away is shown before');
-  has(await p.locator('[data-side="theirs"] pre.diff').textContent(), '+The bell rang twice.', 'and the one keeping theirs throws away');
-  eq(await p.locator('[data-side="mine"] pre.diff .add').count() > 0, true, 'additions are coloured');
-  await p.click('[data-side="mine"] [data-answer="mine"]');
-  await p.waitForSelector('[data-done="mine"]');
-  const link = await p.locator('[data-diff-download]').getAttribute('href');
-  assert(link.startsWith('/settings/devices/diff/') && link.endsWith('?download=1'), 'the diff is offered as a file after');
-  const [dl] = await Promise.all([p.waitForEvent('download'), p.click('[data-diff-download]')]);
-  const text = await Deno.readTextFile(await dl.path());
-  has(text, '+The bell rang once.', 'the file is the diff that was shown');
-  eq((await api('overview')).questions.some(q => q.id === 'q1'), false, 'the question is gone');
-  await p.goto(base + `/studio/doc/${seeded.doc}`);
-  await p.waitForSelector('[data-sync-ood]');
-  eq(await p.locator('[data-sync-banner]').count(), 0, 'and so is the banner');
+  has(await p.locator('main').textContent(), 'no more questions', 'an old question’s link says there are none');
 
-  // e) a grouped deletion
-  await p.goto(base + '/settings/devices/question/q3');
-  await p.waitForSelector('[data-question] ul.units');
-  eq(await p.locator('ul.units li').count(), 3, 'one question with the list');
-  has(await p.locator('[data-answer="delete"]').first().textContent(), 'Delete them all here too', 'delete them all');
-  has(await p.locator('[data-answer="restore"]').first().textContent(), 'Restore them all on laptop', 'restore them all');
-  await p.click('[data-through]');
-  await p.waitForSelector('[data-unit="clip:c1"]');
-  await p.click('[data-unit="clip:c1"] [data-answer="delete"]');
-  await until(async () => (await p.locator('[data-unit="clip:c1"]').textContent()).includes('done'), 'one answered');
-  eq((await api('overview')).questions.find(q => q.id === 'q3').units.length, 2, 'going through answers one at a time');
-  await p.goto(base + '/settings/devices/question/q3');
-  await p.waitForSelector('[data-question] ul.units');
-  eq(await p.locator('ul.units li').count(), 2, 'the rest stay asked as one');
-  await p.click('[data-answer="delete"]');
-  await p.waitForSelector('[data-done="delete"]');
-  eq((await api('overview')).questions.some(q => q.id === 'q3'), false, 'delete them all answers the rest');
+  // e) the delete box on the studio's library
+  await p.goto(base + '/studio/');
+  await p.waitForSelector('.card-del');
+  await p.locator('.card-del').first().click();
+  await p.waitForSelector('[data-sync-delete]');
+  has(await p.locator('[data-sync-delete] [data-box="everywhere"]').textContent(), 'Delete on every device', 'delete on every device');
+  has(await p.locator('[data-sync-delete] [data-box="here"]').textContent(), 'Remove from this device only', 'or on this one only');
+  eq(await p.locator('[data-sync-delete] [data-box="here"]').isDisabled(), true, 'which cannot be done here');
+  has(await p.locator('[data-sync-delete] [data-box-note="here"]').textContent(), 'Not possible here: ', 'and the box says why, in words');
+  await p.click('[data-sync-delete] [data-box="cancel"]');
+  eq(await p.locator('[data-sync-delete]').count(), 0, 'Cancel closes it');
+  eq((await api('unit', {unit: seeded.doc_uid})).unit, seeded.doc_uid, 'and deletes nothing');
 
   // f) a switch, a job, a version put back, a diff deleted
   await p.goto(base + '/settings/devices/');
@@ -213,6 +200,12 @@ try {
     ed.on('console', m => console.log('   console', m.text()));
   }
   await ed.goto(base + `/studio/doc/${seeded.doc}/edit`);
+  await ed.waitForSelector('[data-sync-other]');
+  has(await ed.locator('[data-sync-other]').textContent(), 'laptop has a newer version of this document', 'the editor says the partner has a newer version');
+  has(await ed.locator('[data-sync-other] [data-box="take"]').textContent(), 'Take laptop’s version', 'take it');
+  has(await ed.locator('[data-sync-other] [data-box="keep"]').textContent(), 'Keep editing this one', 'or keep editing this one');
+  eq((await api('unit', doc)).editing, 0, 'nothing held while it asks');
+  await ed.click('[data-sync-other] [data-box="keep"]');
   await until(async () => (await api('unit', doc)).editing === 1, 'the editor took its lease');
   assert(true, 'the studio editor holds its document while open');
   await until(() => ed.evaluate(() => !document.getElementById('src').readOnly), 'the editor is open to typing', 10000);
@@ -226,6 +219,7 @@ try {
   await sleep(300);
   const ed2 = await ctx.newPage();
   await ed2.goto(base + `/studio/doc/${seeded.doc}/edit`);
+  await ed2.click('[data-sync-other] [data-box="keep"]');
   await ed2.waitForSelector('[data-sync-busy]');
   has(await ed2.locator('[data-sync-busy]').textContent(), 'Sync is writing this', 'while a sync writes, the editor says so');
   eq(await ed2.locator('#src').evaluate(e => e.readOnly), true, 'and its text cannot be typed in');

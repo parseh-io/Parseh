@@ -8,11 +8,12 @@ shelf in a temporary tree:
   * who may: every route that changes sync is the computer's alone, in the
     setting's own words; what a unit's page asks and the leases are open to a
     device let in
-  * the answers: a choice writes its diff, a grouped deletion answered whole or
-    one unit at a time, an answer the question does not take is refused
+  * what sync settled by itself (a0.8.0: no questions), dismissed; another
+    version offered as an editor opens, and taken; the delete box's two
+    buttons, "Remove from this device only" refused in words
   * the unit a page or an editor names, by its id or by its address
   * the lease: open, keep, close; Busy while a sync writes, in words
-  * the pages: the door, the choice page with both diffs before, a question gone
+  * the pages: the door, an old question's link that says there are none
   * the QR code of the pairing payload
 """
 import importlib
@@ -75,7 +76,7 @@ class Devices(unittest.TestCase):
         return self.D.api(what, body or {}, where)
 
     # ---- who may
-    def test_changing_sync_is_the_computers_and_a_page_s_questions_are_open(self):
+    def test_changing_sync_is_the_computers_and_a_page_s_own_routes_are_open(self):
         mine = [r for r in settingspage.ROUTES if r.startswith("/settings/api/devices/")]
         self.assertGreaterEqual(len(mine), 21)
         for route in mine:
@@ -101,41 +102,75 @@ class Devices(unittest.TestCase):
         code, out = self.api("overview")
         self.assertEqual(code, 200)
         self.assertEqual(out["missing"], [])
-        self.assertEqual([q["id"] for q in out["questions"]], ["q1", "q2", "q3", "q4"])
+        self.assertNotIn("questions", out)
+        self.assertEqual([e["id"] for e in out["settled"]], ["s1", "s2", "s3"])
         self.assertEqual(out["switches"], {"send": False, "accept": False})
         self.assertEqual(len(out["jobs"]), 2)
         self.assertEqual(out["kept"][0]["id"], "k1")
-        self.assertEqual(len(out["diffs"]), 1)
+        self.assertEqual(len(out["diffs"]), 2)
         self.assertEqual(out["out_of_date"][0]["unit"], "doc:persian/the-bell-1a2b3c")
         self.assertIn("persian", [L["folder"] for L in out["languages"]])
 
-    def test_a_choice_writes_the_diff_it_showed(self):
-        code, out = self.api("answer", {"id": "q1", "choice": "mine"})
-        self.assertEqual(code, 200)
-        path = self.D.diff_file(out["diff_id"])[0]
-        with open(path, encoding="utf-8") as fh:
-            self.assertIn("+The bell rang once.", fh.read())
-        self.assertNotIn("q1", [q["id"] for q in self.api("overview")[1]["questions"]])
+    def test_what_sync_settled_is_dismissed_by_the_computer(self):
+        self.assertFalse(settingspage.may_post("/settings/api/devices/settled-drop", network.LAN)[0])
+        code, out = self.api("settled-drop", {"id": "s2"})
+        self.assertEqual((code, out["ok"]), (200, True))
+        self.assertEqual([e["id"] for e in self.api("overview")[1]["settled"]], ["s1", "s3"])
+        self.assertEqual(self.api("answer", {"id": "q1", "choice": "mine"})[0], 404, "no questions any more")
 
-    def test_an_answer_the_question_does_not_take_is_refused(self):
-        code, out = self.api("answer", {"id": "q1", "choice": "delete"})
-        self.assertEqual(code, 400)
-        self.assertIn("mine, theirs", out["error"])
-        code, out = self.api("answer", {"id": "q2", "choice": "mine"})
-        self.assertEqual(code, 400)
-        code, out = self.api("answer", {"id": "q4", "choice": "restore"})
-        self.assertEqual(code, 400)
-        code, out = self.api("answer", {"id": "nope", "choice": "mine"})
-        self.assertEqual(code, 404)
-
-    def test_a_grouped_deletion_whole_or_one_at_a_time(self):
-        code, _ = self.api("answer", {"id": "q3", "choice": "delete", "units": ["clip:c1"]})
+    def test_another_version_as_an_editor_opens(self):
+        uid = "doc:persian/the-bell-1a2b3c"
+        code, out = self.api("other-version", {"unit": uid}, network.LAN)
         self.assertEqual(code, 200)
-        q3 = next(q for q in self.api("overview")[1]["questions"] if q["id"] == "q3")
-        self.assertEqual([u["unit"] for u in q3["units"]], ["clip:c2", "clip:c3"])
-        self.assertEqual(self.api("answer", {"id": "q3", "choice": "restore"})[0], 200)
-        self.assertEqual(syncrules_fake.CALLS[-1], ("q3", "restore", None))
-        self.assertNotIn("q3", [q["id"] for q in self.api("overview")[1]["questions"]])
+        self.assertEqual([(o["name"], o["state"]) for o in out["others"]], [("laptop", "newer")])
+        self.assertEqual(self.api("other-version", {"path": "/settings/"})[1]["others"], [])
+        code, out = self.api("take-version", {"unit": uid, "partner": "nobody"}, network.LAN)
+        self.assertEqual(code, 409)
+        self.assertIn("cannot be reached", out["error"])
+        code, out = self.api("take-version", {"unit": uid, "partner": "p-laptop"}, network.LAN)
+        self.assertEqual((code, out["ok"]), (200, True))
+        self.assertEqual(syncrules_fake.CALLS[-1], ("take-version", uid, "p-laptop"))
+        self.assertEqual(self.api("other-version", {"unit": uid})[1]["others"], [])
+
+    def test_the_delete_box(self):
+        D = self.D
+        self.assertEqual(self.api("delete-choice", {"kind": "doc", "id": "the-bell-1a2b3c"})[1]["partners"], [],
+                         "with no partner the page's own box, unchanged")
+        said = {}
+
+        class B:
+            @staticmethod
+            def can_remove(owner):
+                return said[owner]
+
+            @staticmethod
+            def owner_of(uid):
+                return uid
+
+            @staticmethod
+            def remove_here(owner):
+                return dict(said[owner], removed=[owner]) if said[owner].get("ok") else said[owner]
+        was = (D._partners, D.exchange)
+        D._partners = lambda: [{"id": "p-laptop", "name": "laptop"}]
+        D.exchange = lambda: B
+        try:
+            doc = "doc:persian/the-bell-1a2b3c"
+            said[doc] = {"ok": True}
+            code, out = self.api("delete-choice", {"kind": "doc", "id": "the-bell-1a2b3c"}, network.LAN)
+            self.assertEqual((code, out["owner"], out["partners"], out["here"]), (200, doc, ["laptop"], {"ok": True}))
+            self.assertEqual(self.api("remove-here", {"unit": doc}, network.LAN)[0], 200)
+            said[doc] = {"ok": False, "reason": "pending",
+                         "why": "sync has not finished with it yet: sync first, then try again"}
+            out = self.api("delete-choice", {"unit": doc})[1]
+            self.assertEqual(out["here"]["why"], "Sync has not finished with it yet: sync first, then try again.")
+            code, out = self.api("remove-here", {"unit": doc})
+            self.assertEqual(code, 409)
+            self.assertIn("sync has not finished", out["error"].lower())
+            said[doc] = {"ok": False, "reason": "only-copy"}
+            self.assertIn("only copy", self.api("delete-choice", {"unit": doc})[1]["here"]["why"])
+            self.assertEqual(self.api("remove-here", {"unit": "nothing:here"})[0], 400)
+        finally:
+            D._partners, D.exchange = was
 
     def test_switches_jobs_kept_diffs_and_identical(self):
         self.assertEqual(self.api("switches", {"send": True})[1]["switches"], {"send": True, "accept": False})
@@ -172,11 +207,10 @@ class Devices(unittest.TestCase):
         self.assertEqual(D.unit_at(self.tmp / "library" / "persian" / "the-bell-1a2b3c"),
                          "doc:persian/the-bell-1a2b3c")
         code, out = self.api("unit", {"path": "/books/persian/demo/"}, network.LAN)
-        self.assertEqual(out["question"]["id"], "q2")
-        self.assertFalse(out["may_answer"], "a device let in sees the question, and is told where it is answered")
+        self.assertEqual((code, out["unit"]), (200, "book:persian/demo"))
+        self.assertNotIn("question", out)
         out = self.api("unit", {"unit": "doc:persian/the-bell-1a2b3c"})[1]
         self.assertTrue(out["out_of_date"])
-        self.assertEqual(out["question"]["page"], "/settings/devices/question/q1")
 
     # ---- the lease
     def test_an_editor_holds_its_unit_and_is_told_when_sync_writes_it(self):
@@ -200,20 +234,14 @@ class Devices(unittest.TestCase):
         self.assertEqual(self.api("lease-open", {"path": "/settings/"})[1]["token"], None)
 
     # ---- the pages
-    def test_the_choice_page_shows_both_diffs_before(self):
+    def test_an_old_question_link_says_there_are_none(self):
         page = self.D.question_page("q1", network.SELF)
-        self.assertIn("a question from laptop", page)
-        self.assertIn("+The bell rang once.", page)        # the data the page draws both diffs from
-        self.assertIn("+The bell rang twice.", page)
-        self.assertNotIn("lockline", page.split("<main", 1)[1].split("data-say")[0])
-        gone = self.D.question_page("q9", network.SELF)
-        self.assertIn("answered already", gone)
-        phone = self.D.question_page("q1", network.LAN)
-        self.assertIn('data-lock="sync.devices"', phone)
+        self.assertIn("no more questions", page.lower())
+        self.assertIn("/settings/devices/", page)
 
     def test_the_door(self):
         page = self.D.page(network.SELF)
-        for part in ("data-partners", "data-pair-start", "data-questions", 'data-switch="send"',
+        for part in ("data-partners", "data-pair-start", "data-settled", 'data-switch="send"',
                      'data-switch="accept"', "data-langs", "data-kept", "data-diffs", "data-jobs",
                      "several-computers.html", 'class="sdoor on" href="/settings/devices/"'):
             self.assertIn(part, page)

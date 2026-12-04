@@ -11,6 +11,8 @@
      * the keyboard up in the "Type its code" sheet leaves the form as it was and the field in view;
      * PAIRING BY A PASTED PAYLOAD REALLY PAIRS: the partner's own payload pasted, the question answered, and the
        device's server then lists the partner;
+     * a document changed on the device and on the computer is settled by sync, never asked: one line under Settled
+       by sync, at phone and tablet width;
      * A BACKUP OUT THEN IN ROUND-TRIPS: "Save…" on Everything goes through ParsehApp.saveUrl (never as bytes
        through the page) into downloads/; a document is deleted; the zip is picked (ParsehApp.pickFile), the sheet
        says what it holds, Load, the server's task ends, and the document is back;
@@ -334,7 +336,7 @@ async function pairing() {
                                       document.querySelectorAll('[data-partner]').length));
 }
 
-/* ================================================================ a sync question, as on Settings -> Devices */
+/* ================================================================ changed on both: settled by sync, said in a line (a0.8.0) */
 async function questions() {
   const doc = dev.seeded.docs[0].id;
   // a launcher's documents live beside root/: library/<folder>/<id>/source.md
@@ -352,37 +354,24 @@ async function questions() {
   await Deno.writeTextFile(P, edit(await Deno.readTextFile(P), 'edited on the computer'));
   await sleep(1200);
   await api('/settings/api/devices/sync-now', {});
-  const qs = await until(async () => ((await api('/settings/api/devices/overview', {})).body.questions || []).length, 60000);
-  check('the same line edited on both sides is a question waiting', qs === 1, String(qs));
-  if (!qs) return;
+  const ov = await until(async () => { const b = (await api('/settings/api/devices/overview', {})).body;
+                                       return (b.settled || []).length ? b : null; }, 60000);
+  check('nothing is asked: the overview has no questions', ov && !('questions' in ov), JSON.stringify(Object.keys(ov || {})));
+  check('the same line edited on both sides is settled by sync, in one line', ov && ov.settled.length === 1 && ov.settled[0].what === 'newer',
+        JSON.stringify((ov || {}).settled || []).slice(0, 300));
+  await api('/settings/api/devices/sync-now', {});
+  check('and both sides hold the same version', await until(async () => (await Deno.readTextFile(Dv)) === (await Deno.readTextFile(P)), 30000));
+  if (!ov) return;
   for (const form of ['phone', 'tablet']) {
     await dev.turn(form);
     await openSection('devices');
-    await waitFor(dev.page, () => document.querySelector('#as-devices [data-q]'));
-    await tap(dev.page, '#as-devices [data-q]');
-    await waitFor(dev.page, () => document.querySelectorAll('.dk-sheet.dk-in .as-side').length === 2, null, 8000);
-    const m = await dev.page.evaluate(() => {
-      const sides = [...document.querySelectorAll('.dk-sheet.dk-in .as-side')];
-      const r = sides.map(s => s.getBoundingClientRect());
-      return {n: sides.length, heads: sides.map(s => s.querySelector('h4').textContent),
-              answers: sides.map(s => (s.querySelector('[data-answer]') || {}).textContent),
-              diffs: sides.map(s => (s.querySelector('.as-diff') || {}).textContent || ''),
-              beside: r.length === 2 && Math.abs(r[0].top - r[1].top) < 2 && r[1].left > r[0].right - 1,
-              stacked: r.length === 2 && r[1].top >= r[0].bottom - 1,
-              sideways: Math.round(document.scrollingElement.scrollWidth - innerWidth)};
-    });
-    check(`${form}: the question shows the two versions, each with its Keep and what it throws away`,
-          m.n === 2 && m.heads[0] === 'This device' && /^Keep this device/.test(m.answers[0]) && /^Keep /.test(m.answers[1]) &&
-          m.diffs.join(' ').includes('edited on the'), JSON.stringify(m).slice(0, 400));
-    check(`${form}: ${form === 'phone' ? 'stacked on a phone' : 'side by side on a tablet'}`,
-          form === 'phone' ? m.stacked && !m.beside : m.beside, JSON.stringify({beside: m.beside, stacked: m.stacked}));
-    check(`${form}: the question sheet has no sideways scroll`, m.sideways <= 1, String(m.sideways));
-    await shot('settings-devices-question');
-    if (form === 'tablet') {
-      await tap(dev.page, '.dk-sheet.dk-in [data-answer="mine"]');
-      const gone = await until(async () => ((await api('/settings/api/devices/overview', {})).body.questions || []).length === 0, 20000);
-      check('Keep this device\'s answers it: no question left', gone);
-    } else { await dev.back(); await sleep(400); }
+    const got = await waitFor(dev.page, () => !!document.querySelector('#as-devices [data-settled-card] li[data-settled]'), null, 8000) &&
+      await dev.page.evaluate(() => ({text: document.querySelector('#as-devices [data-settled-card] li[data-settled]').textContent,
+                                      sideways: Math.round(document.scrollingElement.scrollWidth - innerWidth)}));
+    check(`${form}: Settled by sync says what happened in one line`, got && /changed here and on .*(newer)/.test(got.text), JSON.stringify(got));
+    check(`${form}: no sideways scroll`, got && got.sideways <= 1, JSON.stringify(got));
+    await shot('settings-devices-settled');
+    await dev.back(); await sleep(400);
   }
   await dev.turn('phone');
 }

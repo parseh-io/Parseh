@@ -667,6 +667,13 @@ function toast(msg, isErr) {
   }, isErr ? 4200 : 2200);
 }
 
+/* THE DELETE BOX WITH A PAIRED DEVICE (a0.8.0): "Delete on every device" or "Remove from this device only"
+   (lib/syncpage.js askDelete) -> "plain" (no partner: the studio's own question), "everywhere", "here" or null */
+function syncDocDelete(id, title) {
+  if (!window.ParsehSync || !id) return Promise.resolve("plain");
+  return window.ParsehSync.askDelete({kind: "doc", id}, {title, question: `Delete “${title}”?`});
+}
+
 /* Give the keyboard back to what had it before a window opened.  An entry of a menu cannot take it once its menu
    is shut (a0.6.2: the library's actions are entries of menus): the menu's own button takes it instead. */
 function focusBack(el) {
@@ -685,8 +692,13 @@ function focusBack(el) {
    buttons are off while it works, and when it throws the message is toasted
    and the window stays, so a refusal is said where the question was asked
    and the button can be pressed again.  Focus goes back to `opener` (or to
-   what had it) when the window closes. */
-function confirmDialog({title, hint = "", ok = "OK", danger = false, run = null, opener = null}) {
+   what had it) when the window closes.  `now` (a0.8.0): the question was asked
+   already (the delete box of a paired device, syncDocDelete): `run` runs at
+   once, its refusal toasted, and no window opens. */
+function confirmDialog({title, hint = "", ok = "OK", danger = false, run = null, opener = null, now = false}) {
+  if (now) {
+    return Promise.resolve(run ? run() : null).then(() => true, err => { toast(err.message || String(err), true); return false; });
+  }
   const root = $("#modal-root");
   const back = opener || document.activeElement;
   root.innerHTML = "";
@@ -4476,10 +4488,15 @@ function initIndex() {
       }
       $(".card-del", el).addEventListener("click", async e => {
         e.preventDefault(); e.stopPropagation();
+        const opener = e.currentTarget;
+        // with a paired device (a0.8.0): on every device, or on this device only (lib/syncpage.js)
+        const how = await syncDocDelete(d.id, d.title);
+        if (how === null) return;
+        if (how === "here") { toast("Removed from this device: " + d.title); loadDocs(); loadTags(); return; }
         const gone = await confirmDialog({
           title: `Delete “${d.title}”?`,
           hint: "Its builds are deleted too. This cannot be undone.",
-          ok: "Delete document", danger: true, opener: e.currentTarget,
+          ok: "Delete document", danger: true, opener, now: how === "everywhere",
           run: async () => {
             // the card by its id: a list drawn again since the question was
             // asked (after a refusal) made this one a copy nobody sees
@@ -5487,7 +5504,12 @@ function initDoc() {
   $("#btn-delete").addEventListener("click", async e => {
     const menu = e.currentTarget.closest("details");
     if (menu) menu.open = false;
+    // with a paired device (a0.8.0): on every device, or on this device only (lib/syncpage.js)
+    const how = await syncDocDelete(DOC_ID, meta.title);
+    if (how === null) return;
+    if (how === "here") { location.href = BASE + "/"; return; }
     const gone = await confirmDialog({
+      now: how === "everywhere",
       title: `Delete “${meta.title}”?`,
       // review lane F1: on a device a document goes to the bin, as on its shelf (store.delete in the app mode)
       hint: document.documentElement.getAttribute("data-app")

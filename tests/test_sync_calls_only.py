@@ -14,9 +14,9 @@ D's upload.  The rules, the jobs and the stores are the real modules.
 
   * the flag is its own (never inferred from "send only"), and app mode sets it;
   * a document both ways; C's version kept for a day; C's own sync with D says why not;
-  * the choice, answered on C and on D, both answers; what C must tell D waits
-    in its outbox and D collects it (rules.outbox);
-  * deletions asked both ways; progress (the newest latest answer) and additions;
+  * changed on both: the newer wins, whichever side made it (a0.8.0: never asked);
+  * deletions both ways, unasked; deleted on one and edited on the other: the
+    edit comes back; progress (the newest latest answer) and additions;
   * the open-editor rule on C: the sent version waits, then is taken;
   * a send cut halfway, resumed from where it stopped;
   * jobs asked by D: the input put before the offer is taken (a cut piece resumed),
@@ -219,82 +219,78 @@ class CallsOnly(unittest.TestCase):
         self.assertTrue(seen)
         self.assertFalse(any(f.get("first") for f in seen), [f for f in seen if f.get("first")])
 
-    # ---------------------------------------------------------------- the choice
-    def _choice(self, answer_on, choice, winner):
-        uid, rel = self.doc_apart()
+    # ---------------------------------------------------------------- changed on both: the newer wins (a0.8.0)
+    def _newer(self, newer):
+        uid, rel = self.doc_on(self.C)
         self.dsync()
-        qc, qd = self.on(self.C, R.questions), self.on(self.D, R.questions)
-        self.assertEqual(len(qc), 1, qc)
-        self.assertEqual(len(qd), 1, qd)
-        self.assertEqual(qc[0]["id"], qd[0]["id"])
-        self.assertIn("as D wrote it", qc[0]["discard_preview"]["theirs"])
-        self.assertIn(b"as C wrote it", self.C.read(rel))     # nothing moved while it waits
-        self.assertIn(b"as D wrote it", self.D.read(rel))
-        asker = self.C if answer_on == "C" else self.D
-        out = self.on(asker, R.answer, qc[0]["id"], choice)
-        self.assertTrue(out["ok"], out)
-        if asker is self.C and winner == "D":
-            self.assertIn("only calls", out["waiting"][uid])
+        order = (self.C, self.D) if newer == "D" else (self.D, self.C)
+        for inst in order:                                  # each change recorded in its own log, in this order
+            inst.w(rel, DOC.replace("line two", "line two, as %s wrote it" % inst.name))
+            self.units(inst)
+            time.sleep(0.05)
+        got = self.dsync()
+        self.assertEqual(got["held"], [], got)
+        self.assertEqual(got["sent"]["theirs"]["held"], [], got)
         self.dsync()
-        self.dsync()
-        want = b"as C wrote it" if winner == "C" else b"as D wrote it"
-        other = b"as D wrote it" if winner == "C" else b"as C wrote it"
+        want = ("as %s wrote it" % newer).encode()
         for inst in (self.C, self.D):
             self.assertIn(want, inst.read(rel), inst.name)
-            self.assertNotIn(other, inst.read(rel), inst.name)
             with self.w.on(inst):
-                self.assertEqual(R.questions(), [], inst.name)
+                self.assertFalse(hasattr(R, "questions"))
                 self.assertEqual(X.pending(), [], inst.name)
-                self.assertEqual(len(R.diffs()), 1, inst.name)
+        loser = self.C if newer == "D" else self.D
+        with self.w.on(loser):
+            line = [e for e in R.settled() if e["unit"] == uid]
+            self.assertEqual([(e["what"], e["here_won"]) for e in line], [("newer", False)])
+            self.assertEqual(len(R.diffs()), 1)
         self.assertEqual(self.units(self.C), self.units(self.D))
 
-    def test_choice_answered_on_the_computer_its_own(self):
-        self._choice("C", "mine", "C")
+    def test_changed_on_both_the_devices_newer_wins(self):
+        self._newer("D")
 
-    def test_choice_answered_on_the_computer_the_devices(self):
-        self._choice("C", "theirs", "D")
-
-    def test_choice_answered_on_the_device_its_own(self):
-        self._choice("D", "mine", "D")
-
-    def test_choice_answered_on_the_device_the_computers(self):
-        self._choice("D", "theirs", "C")
+    def test_changed_on_both_the_computers_newer_wins(self):
+        self._newer("C")
 
     # ---------------------------------------------------------------- deletions
-    def test_deletions_asked_both_ways(self):
+    def test_deletions_go_both_ways_unasked(self):
         u1, rel1 = self.doc_on(self.C)
         self.dsync()
-        # deleted on C: asked on D, answered "delete" there
-        with self.w.on(self.C):
+        with self.w.on(self.C):                             # deleted on the computer: gone on the device
             store.delete(u1[4:].split("/")[-1])
-        self.dsync()
-        qd = [q for q in self.on(self.D, R.questions) if q["kind"] == "deletion"]
-        self.assertEqual(len(qd), 1, qd)
-        self.assertEqual([q["id"] for q in self.on(self.C, R.questions)], [qd[0]["id"]])
-        self.assertTrue(os.path.isfile(self.D.p(rel1)), "nothing deleted before the answer")
-        self.assertTrue(self.on(self.D, R.answer, qd[0]["id"], "delete")["ok"])
-        self.dsync()
+        got = self.dsync()
+        self.assertEqual(got["held"], [], got)
         self.assertFalse(os.path.exists(self.D.p(rel1)) or os.path.exists(self.C.p(rel1)))
-        for inst in (self.C, self.D):
-            self.assertEqual(self.on(inst, R.questions), [], inst.name)
-        # deleted on D: asked on C (and on D, collected from C's outbox), answered "restore" on C
         u2, rel2 = self.doc_on(self.C)
         self.dsync()
-        with self.w.on(self.D):
+        with self.w.on(self.D):                             # deleted on the device: gone on the computer
             store.delete(u2[4:].split("/")[-1])
-        self.dsync()
-        qc = [q for q in self.on(self.C, R.questions) if q["kind"] == "deletion"]
-        self.assertEqual(len(qc), 1, qc)
-        self.assertEqual([q["id"] for q in self.on(self.D, R.questions)], [qc[0]["id"]],
-                         "D heard of the question in its own call")
-        self.assertTrue(os.path.isfile(self.C.p(rel2)))
-        self.assertTrue(self.on(self.C, R.answer, qc[0]["id"], "restore")["ok"])
-        self.dsync()
-        self.dsync()
-        self.assertEqual(self.C.read(rel2), self.D.read(rel2))
-        for inst in (self.C, self.D):
-            self.assertEqual(self.on(inst, R.questions), [], inst.name)
+        got = self.dsync()
+        self.assertEqual(got["sent"]["theirs"]["held"], [], got)
+        self.assertFalse(os.path.exists(self.D.p(rel2)) or os.path.exists(self.C.p(rel2)))
+        with self.w.on(self.C):
+            self.assertIn(u2, [k["unit"] for k in R.kept() if k["why"] == "deletion"])
         self.assertEqual(self.units(self.C), self.units(self.D))
+
+    def test_deleted_on_one_edited_on_the_other_comes_back(self):
+        for deleter in ("C", "D"):
+            with self.subTest(deleted_on=deleter):
+                uid, rel = self.doc_on(self.C)
+                self.dsync()
+                gone, kept = (self.C, self.D) if deleter == "C" else (self.D, self.C)
+                with self.w.on(gone):
+                    store.delete(uid[4:].split("/")[-1])
+                kept.w(rel, DOC.replace("line two", "line two, edited on " + kept.name))
+                self.units(gone), self.units(kept)
+                self.dsync()
+                self.dsync()
+                for inst in (self.C, self.D):
+                    self.assertIn(("edited on " + kept.name).encode(), inst.read(rel) or b"", inst.name)
+                    with self.w.on(inst):
+                        self.assertEqual(X.pending(), [], inst.name)
+                with self.w.on(gone):
+                    self.assertEqual([(e["what"], e["deleted_here"]) for e in R.settled() if e["unit"] == uid],
+                                     [("back", True)])
+                self.assertEqual(self.units(self.C), self.units(self.D))
 
     # ---------------------------------------------------------------- never asked
     def test_progress_latest_wins_and_additions_combine(self):
@@ -322,7 +318,7 @@ class CallsOnly(unittest.TestCase):
             self.assertIn(b"again", inst.read(base + i1["id"] + ".json"), inst.name)
             self.assertIn(b"easy", inst.read(base + i2["id"] + ".json"), inst.name)
             self.assertEqual(sorted(json.loads(inst.read("youtube/anki/seen.json"))), ["g1", "gC", "gD"])
-            self.assertEqual(self.on(inst, R.questions), [], inst.name)
+            self.assertEqual(self.on(inst, X.pending), [], inst.name)
         # and the other way round: the newer answer made on D wins on C
         self.D.w(base + i1["id"] + ".json", sched("2026-11-25T08:00:00+00:00", "hard"))
         self.C.w(base + i1["id"] + ".json", sched("2026-11-24T12:00:00+00:00", "good"))
@@ -330,6 +326,45 @@ class CallsOnly(unittest.TestCase):
         self.dsync()
         for inst in (self.C, self.D):
             self.assertIn(b"hard", inst.read(base + i1["id"] + ".json"), inst.name)
+        self.assertEqual(self.units(self.C), self.units(self.D))
+
+    # ---------------------------------------------------------------- batched sends (a0.8.0)
+    def _big_deck_on_d(self, n):
+        with self.w.on(self.D):
+            deck = decks.create_deck("Big", "fa")
+            for i in range(n):
+                decks.add_item(deck["folder"], deck["slug"], ":::exercise flashcard\nfront: [w%d]{tl}\nback: m%d\n:::" % (i, i))
+        return deck
+
+    def _ops(self):
+        out = {}
+        for c, t, op in self.w.calls:
+            if c == "D":
+                out[op] = out.get(op, 0) + 1
+        return out
+
+    def test_a_big_deck_is_sent_in_a_handful_of_calls(self):
+        self.dsync()
+        self._big_deck_on_d(250)
+        del self.w.calls[:]
+        got = self.dsync()
+        self.assertEqual(len([u for u in got["sent"]["sent"] if u.startswith("item:")]), 250, got["sent"])
+        ops = self._ops()
+        self.assertEqual(ops.get("sync.put", 0), 0, ops)
+        self.assertLessEqual(ops.get("sync.puts", 0), 3, ops)
+        self.assertLessEqual(sum(ops.values()), 15, ops)
+        self.assertEqual(self.units(self.C), self.units(self.D))
+
+    def test_an_older_computer_is_sent_one_file_at_a_time(self):
+        self.dsync()
+        self._big_deck_on_d(30)
+        self.w.routes.ROUTES.pop("sync.puts")               # as a Parseh before a0.8.0: no such operation
+        del self.w.calls[:]
+        got = self.dsync()
+        self.assertEqual(len([u for u in got["sent"]["sent"] if u.startswith("item:")]), 30, got["sent"])
+        ops = self._ops()
+        self.assertEqual(ops.get("sync.puts"), 1, "asked once, then never again in that send")
+        self.assertGreaterEqual(ops.get("sync.put", 0), 30, ops)
         self.assertEqual(self.units(self.C), self.units(self.D))
 
     # ---------------------------------------------------------------- the open-editor rule
@@ -378,7 +413,9 @@ class CallsOnly(unittest.TestCase):
         self.assertEqual(got["sent"]["blobs"]["bytes"] - sum(os.path.getsize(f) for f in small), 25 * 1024,
                          "only the 25 KB left of the big file were sent again (and the small ones)")
         puts = [c for c in self.w.calls[n:] if c[2] == "sync.put"]
-        self.assertEqual(len(puts), 25 + len(small), puts)
+        self.assertEqual(len(puts), 25, puts)               # the big one in pieces, from where it stopped
+        self.assertEqual(len([c for c in self.w.calls[n:] if c[2] == "sync.puts"]), 1,
+                         "the small ones together (a0.8.0)")
         self.assertEqual(self.C.read("markdown/library/" + uid[4:] + "/images/big.bin"), big)
         self.assertEqual(self.units(self.C), self.units(self.D))
         with self.w.on(self.C):

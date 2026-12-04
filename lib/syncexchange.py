@@ -497,6 +497,8 @@ def fetch(uid, partner, whole=None):
 def _row_out(r):
     out = {"unit": r["unit"], "kind": r["kind"], "hash": r["hash"], "vv": r["vv"],
            "deleted": r["deleted"]}
+    if isinstance(r.get("at"), (int, float)):      # a0.8.0: when, for "the newest change wins" (an older partner ignores it)
+        out["at"] = r["at"]
     if r["deleted"] and r.get("moved_to"):          # a0.7.3: a tombstone a move left (an older partner ignores it)
         out["moved_to"] = r["moved_to"]
     return out
@@ -738,6 +740,107 @@ def op_blob(partner, payload, body):
     return {"ok": True, "size": size, "chunk": hashlib.sha256(data).hexdigest()}, data
 
 
+# ------------------------------------------------------------------ many at once (a0.8.0)
+# A big deck (hundreds of exercises, each a small JSON and perhaps a picture) or a book with many notes made one
+# round trip per unit (sync.unit) and one more per file (sync.blob).  These ask for many in one call; an older
+# partner does not know them, and the caller then goes on one at a time as before.
+UNITS_BATCH = 200            # descriptions in one sync.units
+BLOB_SMALL = CHUNK           # a file at most this big travels whole inside a batch; a bigger one in chunks, alone
+BATCH_BYTES = 8 << 20        # the bytes of files in one sync.blobs or sync.puts (within CHUNK_MAX)
+BLOBS_BATCH = 400            # files named in one sync.blobs
+
+
+def op_units(partner, payload, body):
+    """{units: [uid]} -> {"ok", "units": {uid: what sync.unit answers for it}}."""
+    uids = payload.get("units") if isinstance(payload.get("units"), list) else []
+    _heard(partner, payload, "sending", "sending", item=payload.get("item"), have=0, size=0)
+    return {"ok": True, "units": {str(u): describe(str(u)) for u in uids[:UNITS_BATCH]}}, None
+
+
+def op_blobs(partner, payload, body):
+    """{shas: [sha], max: bytes} -> ({"ok", "files": [{"sha", "size", "chunk"}], "big": [sha], "missing": [sha],
+    "later": [sha]}, the files' bytes one after another in the order of "files").  A file bigger than BLOB_SMALL is
+    named in "big" (fetched in chunks with sync.blob); what does not fit in `max` bytes is "later"."""
+    shas = payload.get("shas") if isinstance(payload.get("shas"), list) else []
+    try:
+        budget = min(BATCH_BYTES, max(1, int(payload.get("max") or BATCH_BYTES)))
+    except (TypeError, ValueError):
+        budget = BATCH_BYTES
+    files, big, missing, later, parts, used = [], [], [], [], [], 0
+    for sha in shas[:BLOBS_BATCH]:
+        if not _is_sha(sha):
+            continue
+        p = local_file(sha)
+        if p is None:
+            try:                                   # lane G: a build's or a drawing's file
+                import syncbuilds
+                p = syncbuilds.local_file(sha)
+            except Exception:                      # noqa: BLE001
+                p = None
+        try:
+            size = os.path.getsize(p) if p else None
+        except OSError:
+            size = None
+        if size is None:
+            missing.append(sha)
+            continue
+        if size > min(BLOB_SMALL, CHUNK):
+            big.append(sha)
+            continue
+        if files and used + size > budget:
+            later.append(sha)
+            continue
+        with open(p, "rb") as fh:
+            data = fh.read(size + 1)
+        files.append({"sha": sha, "size": len(data), "chunk": hashlib.sha256(data).hexdigest()})
+        parts.append(data)
+        used += len(data)
+    _heard(partner, payload, "sending", "sending", item=payload.get("item"), have=used, size=used)
+    return {"ok": True, "files": files, "big": big, "missing": missing, "later": later}, b"".join(parts)
+
+
+def op_puts(partner, payload, body):
+    """Many small files a partner that only calls sends in one call: {files: [{"sha", "size"}]} and their bytes
+    one after another -> {"ok", "done": [sha], "failed": {sha: why}}.  Each is checked by its sha256 and kept
+    with the others it sent (config/sync/uploads/<partner>/), as sync.put keeps a whole file."""
+    rows = payload.get("files") if isinstance(payload.get("files"), list) else []
+    d = _uploads(partner)
+    data = body or b""
+    off, done, failed = 0, [], {}
+    for r in rows:
+        sha = r.get("sha") if isinstance(r, dict) else None
+        try:
+            size = int(r.get("size"))
+        except (TypeError, ValueError, AttributeError):
+            return {"ok": False, "error": "bad request"}, None
+        piece = data[off:off + size]
+        off += size
+        if not _is_sha(sha) or len(piece) != size:
+            failed[str(sha)] = "it did not arrive whole"
+            continue
+        if hashlib.sha256(piece).hexdigest() != sha:
+            failed[sha] = "its content does not match its name"
+            continue
+        final = os.path.join(d, sha)
+        with _UPLOCK:
+            if not os.path.isfile(final):
+                tmp = final + ".%s.tmp" % secrets.token_hex(4)
+                with open(tmp, "wb") as fh:
+                    fh.write(piece)
+                    fh.flush()
+                    os.fsync(fh.fileno())
+                os.replace(tmp, final)
+        done.append(sha)
+    _heard(partner, payload, "receiving", "receiving", item=payload.get("item"), have=off, size=off)
+    return {"ok": True, "done": done, "failed": failed}, None
+
+
+def _unknown_op(e):
+    """A refusal that says the partner does not know the op: an older Parseh."""
+    m = str(e)
+    return "does not know the sync step" in m or "no such operation" in m
+
+
 def op_nudge(partner, payload, body):
     """The partner has just pulled from here: pull from it in turn (never
     from a partner that only calls: it sends in its own call instead).  A
@@ -797,6 +900,8 @@ def _rows_in(payload):
                           "deleted": bool(r.get("deleted"))}
         if out[r["unit"]]["deleted"] and isinstance(r.get("moved_to"), str):
             out[r["unit"]]["moved_to"] = r["moved_to"]
+        if isinstance(r.get("at"), (int, float)) and not isinstance(r.get("at"), bool):
+            out[r["unit"]]["at"] = float(r["at"])
     return out
 
 
@@ -817,6 +922,7 @@ def op_offer(partner, payload, body):
     mine = {r["unit"]: r for r in synclog.rows()}
     holds = holder()
     want = []
+    back = {u for e in comeback(mine, theirs, holds, only).values() for u in e["units"]}
     for uid, t in theirs.items():
         if only and owner_of(uid) != only:
             continue
@@ -824,7 +930,8 @@ def op_offer(partner, payload, body):
             syncunits.locate(uid)
         except KeyError:
             continue
-        if holds(uid) and decide(mine.get(uid), t) not in (None, "adopt"):
+        if holds(uid) and (decide(mine.get(uid), t) not in (None, "adopt")
+                           or (uid in back and _live(t) and not _live(mine.get(uid)))):
             want.append(uid)
     return {"ok": True, "units": sorted(want)}, None
 
@@ -976,7 +1083,7 @@ def op_end(partner, payload, body):
 
 OPS = {"sync.end": op_end, "sync.have": op_have, "sync.unit": op_unit, "sync.blob": op_blob, "sync.nudge": op_nudge,
        "sync.offer": op_offer, "sync.need": op_need, "sync.put": op_put, "sync.apply": op_apply,
-       "sync.alive": op_alive}
+       "sync.alive": op_alive, "sync.units": op_units, "sync.blobs": op_blobs, "sync.puts": op_puts}
 
 
 def register():
@@ -1069,6 +1176,27 @@ class _Moved(Exception):
     """The unit changed here since the exchange looked at it."""
 
 
+def _flush_files(paths, folder):
+    """Every file of `paths` (all in `folder`) on disk: one syncfs of the folder's file system where the system has
+    it (Linux), else one fsync each."""
+    if not paths:
+        return
+    if sys.platform.startswith("linux"):
+        try:
+            import ctypes
+            fd = os.open(folder, os.O_RDONLY)
+            try:
+                if ctypes.CDLL(None, use_errno=True).syncfs(fd) == 0:
+                    return
+            finally:
+                os.close(fd)
+        except (OSError, AttributeError):
+            pass
+    for p in paths:
+        with open(p, "rb+") as fh:
+            os.fsync(fh.fileno())
+
+
 class Pull:
     def __init__(self, partner, transport=None):
         """transport: None (call the partner), or a callable (op, payload) ->
@@ -1081,14 +1209,18 @@ class Pull:
         self.rows = {}
         self.infos = {}
         self.staged = {}
-        self.out = {"partner": partner, "taken": [], "adopted": [], "held": [], "waiting": [], "moved": [],
+        self.batch = transport is None             # a0.8.0: many at once, until the partner says it cannot
+        self.calls = collections.Counter()         # the calls this pull made, by op (the tests count them)
+        self.out = {"partner": partner, "taken": [], "adopted": [], "held": [], "waiting": [], "moved": [], "back": [],
                     "elsewhere": [], "failed": {}, "complete": False, "error": None,
                     "blobs": {"chunks": 0, "bytes": 0, "local": 0}}
 
     def _call(self, op, payload):
+        self.calls[op] += 1
         if self.transport is not None:
             return self.transport(op, payload)
-        if self.work and self.peer_progress and op in ("sync.unit", "sync.blob") and self.work.fields["title"]:
+        if self.work and self.peer_progress and op in ("sync.unit", "sync.blob", "sync.units", "sync.blobs") \
+                and self.work.fields["title"]:
             payload["item"] = {k: self.work.fields[k] for k in ("kind", "title", "done", "total")}
             self.sent_progress = True
         return _call(self.partner, op, payload)
@@ -1101,6 +1233,99 @@ class Pull:
                 raise Failed("%s: %s" % (uid, got.get("error") or "refused"))
             self.infos[uid] = got
         return self.infos[uid]
+
+    # -- many at once (a0.8.0)
+    def _batched(self, op, payload):
+        """One batched call -> its answer, or None when the partner cannot answer it (an older Parseh: from then
+        on this pull goes one at a time)."""
+        if not self.batch:
+            return None
+        try:
+            got = self._call(op, payload)
+        except Failed as e:
+            if not _unknown_op(e):
+                raise
+            self.batch = False
+            return None
+        if not got[0].get("ok"):
+            self.batch = False
+            return None
+        return got
+
+    def prefetch(self, uids):
+        """The descriptions of many units in one call (sync.units), then their small files in a few
+        (sync.blobs), so that take() finds them here: a deck of five hundred exercises no longer makes a
+        thousand round trips.  The writes are take()'s, one unit at a time, as before."""
+        need = [u for u in uids if u not in self.infos]
+        for i in range(0, len(need), UNITS_BATCH):
+            got = self._batched("sync.units", {"units": need[i:i + UNITS_BATCH]})
+            if got is None:
+                return
+            for uid, info in (got[0].get("units") or {}).items():
+                if isinstance(info, dict) and info.get("ok"):
+                    self.infos[uid] = info
+        want, d = [], _incoming()
+        for uid in uids:
+            info = self.infos.get(uid)
+            if not info or info.get("deleted"):
+                continue
+            try:
+                u = syncunits.locate(uid)
+                absent = _absent_for(u, info)
+            except (KeyError, ValueError):
+                continue
+            for k, sha in _all_files(info).items():
+                if k in absent or sha in self.staged or not _is_sha(sha) or _in_place(u, k, sha):
+                    continue
+                final = os.path.join(d, sha)
+                if os.path.isfile(final) or os.path.isfile(final + ".part") or local_file(sha) is not None:
+                    continue                           # stage() finds it here, or goes on from where it stopped
+                want.append(sha)
+        self.prefetch_blobs(list(dict.fromkeys(want)))
+
+    def prefetch_blobs(self, shas):
+        d = _incoming()
+        with _STAGING_GUARD:
+            _STAGING_USERS[self] = d
+        while shas:
+            got = self._batched("sync.blobs", {"shas": shas[:BLOBS_BATCH], "max": BATCH_BYTES})
+            if got is None:
+                return
+            meta, data = got
+            data, off, written = data or b"", 0, []
+            for f in meta.get("files") or []:
+                sha, size = f.get("sha"), int(f.get("size") or 0)
+                piece = data[off:off + size]
+                off += size
+                if not _is_sha(sha) or len(piece) != size or hashlib.sha256(piece).hexdigest() != sha:
+                    continue                           # stage() fetches it again, alone
+                final = os.path.join(d, sha)
+                if not os.path.isfile(final):
+                    tmp = final + ".%s.tmp" % secrets.token_hex(4)
+                    with open(tmp, "wb") as fh:
+                        fh.write(piece)
+                    written.append((tmp, final))
+                self.staged[sha] = final
+                self.out["blobs"]["chunks"] += 1
+                self.out["blobs"]["bytes"] += size
+            # ON DISK ALL AT ONCE (one syncfs where there is one: a file's own fsync costs a tenth of a second on a
+            # slow disk, and a deck brings a thousand), and only then put in place: what is in incoming/ under its
+            # name is whole, as a file fetched alone is
+            _flush_files([t for t, _ in written], d)
+            for tmp, final in written:
+                with _STAGING_GUARD:
+                    lock = _BLOB_LOCKS.get(final)
+                    if lock is None:
+                        lock = _BLOB_LOCKS[final] = threading.Lock()
+                with lock:
+                    if os.path.isfile(final):
+                        os.unlink(tmp)                 # another pull placed the same file meanwhile
+                    else:
+                        os.replace(tmp, final)
+            later = [x for x in meta.get("later") or [] if _is_sha(x)]
+            if not meta.get("files") and later:
+                return                                 # nothing fitted: those go alone
+            shas = later + shas[BLOBS_BATCH:]
 
     # -- files, by content
     def stage(self, files):
@@ -1274,6 +1499,19 @@ class Pull:
             holds = holder()
         seen_pending, there = set(), {}
         todo = []
+        # a0.8.0: where an edit meets a deletion, the edit wins and the whole thing comes back (above, comeback())
+        forced, kept_back = set(), set()
+        for g, e in sorted(comeback(mine, theirs, holds, only).items()):
+            for uid in e["units"]:
+                m, t = mine.get(uid), theirs.get(uid)
+                if _live(m) and _tomb(t):
+                    with contextlib.suppress(KeyError):
+                        synclog.chosen(uid, t.get("vv") or {})     # ahead of the tombstone: it travels back there
+                        kept_back.add(uid)
+                elif not _live(m) and _live(t):
+                    forced.add(uid)                                 # taken back from the partner
+            self.out["back"].append(g)
+            _settled(self.partner, {"what": "back", "unit": g, "units": e["units"], "deleted_here": e["deleted_here"]})
         for uid in sorted(theirs):
             if only and owner_of(uid) != only:
                 continue
@@ -1287,6 +1525,12 @@ class Pull:
             if not holds(uid):
                 if not t.get("deleted"):
                     there[uid] = t.get("hash")
+                continue
+            if uid in kept_back:
+                clear_pending(uid, self.partner)
+                continue
+            if uid in forced:
+                todo.append(uid)
                 continue
             what = decide(m, t)
             if what is None:
@@ -1331,14 +1575,17 @@ class Pull:
         else:
             resumed = False
         current = None
-        for uid in sorted(todo, key=owner_of):
+        order = sorted(todo, key=owner_of)
+        for n, uid in enumerate(order):
+            if n % UNITS_BATCH == 0 and self.batch:
+                self.prefetch(order[n:n + UNITS_BATCH])
             owner = owner_of(uid)
             if self.work and current != owner:
                 _item(self.work, "receiving", owner, positions[owner], len(owners), theirs, resumed)
                 resumed = False
             current = owner
             try:
-                r = self.take(uid)
+                r = self.take(uid, force=uid in forced)
             except Failed as e:
                 if e.transport:
                     raise
@@ -1424,7 +1671,12 @@ def decide(mine, theirs):
     if c in ("same", "ahead"):
         return None
     if c == "behind":
-        return "deletion" if td else "take"
+        # a0.8.0 (the owner's decision 2): a deletion made on the partner, of a unit untouched here since, is TAKEN
+        # like any change -- kept here for a day, never asked.  Words' blocked list alone keeps its entries
+        # against a deletion (the rules' "additions": the union of a list and nothing is the list)
+        if td and syncunits.kind_of(theirs["unit"]) == "wordblock":
+            return "deletion"
+        return "take"
     if md or td:
         return "deletion"
     rule = syncunits.rule_of(theirs["unit"])
@@ -1437,6 +1689,84 @@ def decide(mine, theirs):
     if syncunits.kind_of(theirs["unit"]) == "setting":
         return "setting"
     return "both"
+
+
+# ------------------------------------------------------------------ an edit meets a deletion (a0.8.0)
+# THE EDIT WINS, AND THE WHOLE THING COMES BACK (the owner's decision 3, 2026-12-04).  A thing deleted on one side
+# and changed on the other since they last agreed comes back everywhere -- never in pieces: a deck deleted on one
+# computer while an exercise of it was studied on the other comes back whole, its options, every exercise and their
+# progress, not as a lone schedule file in a folder with no deck (found 2026-12-04 with two real installs: the first
+# answer of an exercise is a NEW progress unit, which the computer that deleted the deck simply took).
+#
+# The group of units that come back together:
+#   * a whole thing (a book and its notes, a video and its notes, a deck and its exercises, a document, an Anki deck)
+#     when its own unit is a tombstone on one side and live on the other;
+#   * else an exercise with its progress (item:<deck>/<id> and progress:<deck>/<id>);
+#   * else the unit alone.
+# A group is in conflict when one side has a tombstone in it and the other side a live unit of it with a change the
+# tombstone's side lacks (a later or concurrent version, or one it never had).  Both computers judge it from the
+# same two lists of rows, so whichever pulls first, they agree: the side that kept it puts its versions ahead of the
+# tombstones (synclog.chosen), the side that deleted it takes the other's versions back.
+COME_BACK_ROOTS = ("book", "video", "doc", "deck", "ankideck")
+# callbacks(partner, entry) for what sync settled by itself, for the line on Settings -> Devices (lane C keeps them):
+# {"what": "back", "unit" (the group), "units", "deleted_here"} from here; {"what": "newer", ...} from the rules
+ON_SETTLED = []
+
+
+def _live(r):
+    return r is not None and not r.get("deleted")
+
+
+def _tomb(r):
+    return r is not None and bool(r.get("deleted"))
+
+
+def _group_of(uid, mine, theirs):
+    owner = owner_of(uid)
+    if syncunits.kind_of(owner) in COME_BACK_ROOTS:
+        m, t = mine.get(owner), theirs.get(owner)
+        if (_tomb(m) and _live(t)) or (_live(m) and _tomb(t)):
+            return owner
+    kind, _, name = uid.partition(":")
+    if kind in ("item", "progress"):
+        return "item:" + name
+    return uid
+
+
+def comeback(mine, theirs, holds=None, only=None):
+    """{group: {"units": [uid], "deleted_here": bool}}: the groups where an edit meets a deletion, between this
+    install's rows `mine` and the partner's `theirs` ({uid: row}).  Pure: nothing is written."""
+    groups = collections.defaultdict(set)
+    for uid in set(mine) | set(theirs):
+        if (only and owner_of(uid) != only) or (holds is not None and not holds(uid)):
+            continue
+        groups[_group_of(uid, mine, theirs)].add(uid)
+
+    def lacks(live, other, other_deleted_some):
+        if other is None:
+            return other_deleted_some              # a unit the deleting side never had: made since, or never sent
+        return _tomb(other) and synclog.compare(live.get("vv"), other.get("vv")) in ("ahead", "both")
+    out = {}
+    for g, uids in groups.items():
+        tomb_here = any(_tomb(mine.get(u)) for u in uids)
+        tomb_there = any(_tomb(theirs.get(u)) for u in uids)
+        if not (tomb_here or tomb_there):
+            continue
+        hit_here = any(_live(mine.get(u)) and not _live(theirs.get(u)) and lacks(mine[u], theirs.get(u), tomb_there)
+                       for u in uids)
+        hit_there = any(_live(theirs.get(u)) and not _live(mine.get(u)) and lacks(theirs[u], mine.get(u), tomb_here)
+                        for u in uids)
+        if hit_here or hit_there:
+            out[g] = {"units": sorted(uids), "deleted_here": bool(tomb_here and hit_there)}
+    return out
+
+
+def _settled(partner, entry):
+    for cb in list(ON_SETTLED):
+        try:
+            cb(partner, entry)
+        except Exception as e:                      # noqa: BLE001 -- a line on a page never stops sync
+            print("!! sync: a settled line failed: %s" % e, flush=True)
 
 
 def _prune(folder, stop):
@@ -2348,16 +2678,18 @@ def push(partner, only=None, why="", work=None):
         blobs = {b["sha"]: b for b in need.get("blobs") or [] if _is_sha(b.get("sha"))}
         owners = sorted(set(map(owner_of, infos)))
         positions = {owner: i for i, owner in enumerate(owners, 1)}
-        current = None
+        current, batch = None, {"on": True}
         for uid in sorted(infos, key=owner_of):
             owner = owner_of(uid)
             if owner != current:
+                _send_small(partner, batch, out, work)  # what this thing's small files left, before the next
                 _item(work, "sending", owner, positions[owner], len(owners), {})
                 current = owner
             for sha in _all_files(infos[uid]).values():
                 b = blobs.pop(sha, None)
                 if b:
-                    _send_blob(partner, b, out, work)
+                    _queue_blob(partner, b, batch, out, work)
+        _send_small(partner, batch, out, work)
         work.update(phase="building", title="", total=0, done=0, bytes_total=0, bytes_done=0)
         done, _ = _call(partner, "sync.apply", {"rows": rows, "infos": infos, "only": only},
                         timeout=APPLY_TIMEOUT)
@@ -2384,6 +2716,68 @@ def push(partner, only=None, why="", work=None):
 
 
 SEND_CUT = None    # a test's seam: fn(sha, offset) may raise Failed, as a link cut mid-send does
+SEND_CALLS = collections.Counter()   # the calls push() made, by op (the tests count them)
+
+
+def _queue_blob(partner, b, batch, out, work):
+    """A file to send: a small one waits to go with others in one sync.puts (a0.8.0); a big one, or any once the
+    partner refused sync.puts (an older Parseh), goes alone in pieces."""
+    p = local_file(b.get("sha")) if _is_sha(b.get("sha")) else None
+    try:
+        size = os.path.getsize(p) if p else None
+    except OSError:
+        size = None
+    if not batch["on"] or size is None or size > min(BLOB_SMALL, CHUNK) or int(b.get("have") or 0):
+        _send_blob(partner, b, out, work)
+        return
+    q = batch.setdefault("q", [])
+    if q and batch.get("bytes", 0) + size > BATCH_BYTES:
+        _send_small(partner, batch, out, work)
+        q = batch.setdefault("q", [])
+    q.append((b, p, size))
+    batch["bytes"] = batch.get("bytes", 0) + size
+
+
+def _send_small(partner, batch, out, work):
+    """The small files waiting, in one sync.puts; one that did not arrive goes again alone."""
+    q = batch.pop("q", [])
+    batch["bytes"] = 0
+    if not q:
+        return
+    rows, parts = [], []
+    for b, p, size in q:
+        try:
+            with open(p, "rb") as fh:
+                data = fh.read(size + 1)
+        except OSError:
+            continue                               # changed here meanwhile: that unit waits for next time
+        if len(data) != size or hashlib.sha256(data).hexdigest() != b["sha"]:
+            continue
+        rows.append({"sha": b["sha"], "size": size})
+        parts.append(data)
+    if not rows:
+        return
+    if SEND_CUT is not None:
+        SEND_CUT(rows[0]["sha"], 0)
+    SEND_CALLS["sync.puts"] += 1
+    try:
+        ans, _ = _call(partner, "sync.puts", {"files": rows,
+                                              "item": {k: work.fields[k] for k in ("title", "kind", "done", "total")}},
+                       body=b"".join(parts))
+    except Failed as e:
+        if not _unknown_op(e):
+            raise
+        batch["on"] = False
+        ans = {"done": []}
+    done = set(ans.get("done") or [])
+    for r in rows:
+        if r["sha"] in done:
+            out["blobs"]["chunks"] += 1
+            out["blobs"]["bytes"] += r["size"]
+            out["blobs"]["files"] += 1
+    for b, p, size in q:
+        if b["sha"] not in done:
+            _send_blob(partner, b, out, work)
 
 
 def _send_blob(partner, b, out, work):
@@ -2406,6 +2800,7 @@ def _send_blob(partner, b, out, work):
                 SEND_CUT(sha, off)
             fh.seek(off)
             data = fh.read(CHUNK)
+            SEND_CALLS["sync.put"] += 1
             ans, _ = _call(partner, "sync.put", {"sha": sha, "offset": off, "size": size,
                                                  "item": {k: work.fields[k] for k in ("title", "kind", "done", "total")},
                                                  "chunk": hashlib.sha256(data).hexdigest()}, body=data)
@@ -2642,7 +3037,7 @@ def can_remove(owner):
     """May this device drop its copy of `owner` (a book and its notes, a video and its notes, a deck and its
     exercises, a document) while it stays on a partner?  Nothing is done -> {"ok": True, "partners": [{"id",
     "name", "at", "reachable"}], "bytes"} or {"ok": False, "why": words, "would_delete": bool, "reason": one of
-    "not-here", "only-copy", "unsent", "question", "editor"}."""
+    "not-here", "only-copy", "unsent", "pending", "editor"}."""
     for r in _owner_rows(owner):                    # what was edited here a moment ago counts
         if not synclock.writing(r["unit"]):
             synclog.refresh(r["unit"])
@@ -2658,7 +3053,8 @@ def can_remove(owner):
         return {"ok": False, "why": "it is not on this device", "would_delete": False, "reason": "not-here"}
     for r in rows:
         if any(p["unit"] == r["unit"] for p in pending()):
-            return {"ok": False, "why": "a question about it is waiting", "would_delete": False, "reason": "question"}
+            return {"ok": False, "why": "sync has not finished with it yet: sync first, then try again",
+                    "would_delete": False, "reason": "pending"}
         if synclock.editing(r["unit"]):
             return {"ok": False, "why": "it is open in an editor: close it first", "would_delete": False,
                     "reason": "editor"}

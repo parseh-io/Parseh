@@ -19,7 +19,10 @@ real modules (the studio store, the decks, the clip tray, prefs):
     and listed in pending(); a rule given in RULES settles one;
   * a left-out book is listed by elsewhere() and fetched on demand;
   * the scheduler: at start, after a change here, when a partner comes
-    back, never two syncs with one partner at once.
+    back, never two syncs with one partner at once;
+  * batched (a0.8.0): a deck of 250 new exercises comes in a handful of calls
+    (sync.units, sync.blobs), and from an older partner that knows neither,
+    one call per unit and per file, as before.
 """
 import json
 import os
@@ -465,7 +468,7 @@ class Exchange(unittest.TestCase):
         with w.on(B):
             self.assertEqual(X.pending(), [])
 
-    def test_both_sides_and_deletions_wait_untouched(self):
+    def test_both_sides_wait_untouched_and_a_deletion_is_taken(self):
         A, B, w = self.A, self.B, self.w
         vid = video(A, "v4", text="base\n")
         c = clip(A, "d.mp3", b"keep")
@@ -480,14 +483,16 @@ class Exchange(unittest.TestCase):
         with w.on(B):
             prefs.set_settings({"bk_rate": {"v": 0.5, "at": time.time() + 2}}, by="t")
         got = self.both(B, A)
-        self.assertEqual(sorted(got["held"]), sorted([vid, c, "setting:bk_rate"]))
-        self.assertEqual(got["taken"], [])
+        # a0.8.0: a deletion of a unit untouched here is taken like any change, never held (kept for a day)
+        self.assertEqual(sorted(got["held"]), sorted([vid, "setting:bk_rate"]))
+        self.assertEqual(got["taken"], [c])
         self.assertEqual(A.read("youtube/videos/persian/v4/transcript.txt"), b"A's\n")
         self.assertEqual(B.read("youtube/videos/persian/v4/transcript.txt"), b"B's\n")
-        self.assertEqual(B.read("clips/d.mp3"), b"keep")
+        self.assertFalse(os.path.exists(B.p("clips/d.mp3")))
         with w.on(B):
+            self.assertIn(c, [e["unit"] for e in synckeep.entries() if e["why"] == "deletion"])
             self.assertEqual(sorted((p["unit"], p["situation"]) for p in X.pending()),
-                             sorted([(vid, "both"), (c, "deletion"), ("setting:bk_rate", "setting")]))
+                             sorted([(vid, "both"), ("setting:bk_rate", "setting")]))
             self.assertEqual(float(prefs.settings()["bk_rate"]["v"]), 0.5)
         with w.on(A):
             self.assertEqual(sorted(p["unit"] for p in X.pending()), sorted([vid, "setting:bk_rate"]))
@@ -508,7 +513,7 @@ class Exchange(unittest.TestCase):
                                                "video.json"])])
         self.assertEqual(B.read("youtube/videos/persian/v4/transcript.txt"), b"A's\n")
         with w.on(B):
-            self.assertEqual(sorted(p["unit"] for p in X.pending()), sorted([c, "setting:bk_rate"]))
+            self.assertEqual(sorted(p["unit"] for p in X.pending()), ["setting:bk_rate"])
             self.assertIn(vid, [e["unit"] for e in synckeep.entries()])
 
     # ---------------------------------------------------------------- holding
@@ -546,6 +551,51 @@ class Exchange(unittest.TestCase):
         finally:
             lock.release()
         self.assertTrue(got["busy"])
+
+    # ---------------------------------------------------------------- batched (a0.8.0)
+    N = 250
+
+    def _big_deck(self):
+        with self.w.on(self.A):
+            deck = decks.create_deck("Big", "fa")
+            for i in range(self.N):
+                decks.add_item(deck["folder"], deck["slug"],
+                               ":::exercise flashcard\nfront: [w%d]{tl}\nback: m%d\n:::" % (i, i))
+        return deck
+
+    def _ops(self, caller):
+        out = {}
+        for c, t, op in self.w.calls:
+            if c == caller:
+                out[op] = out.get(op, 0) + 1
+        return out
+
+    def test_a_big_deck_comes_in_a_handful_of_calls(self):
+        self._big_deck()
+        del self.w.calls[:]
+        got = self.pull(self.B, self.A)
+        self.assertTrue(got["complete"], got)
+        self.assertEqual(len([u for u in got["taken"] if u.startswith("item:")]), self.N)
+        ops = self._ops("B")
+        self.assertEqual(ops.get("sync.unit", 0), 0, ops)
+        self.assertEqual(ops.get("sync.blob", 0), 0, ops)
+        self.assertLessEqual(ops.get("sync.units", 0), 3, ops)       # 251 descriptions, 200 a call
+        self.assertLessEqual(ops.get("sync.blobs", 0), 3, ops)
+        self.assertLessEqual(sum(ops.values()), 10, ops)
+        self.assertEqual(units(self.w, self.A), units(self.w, self.B))
+
+    def test_an_older_partner_is_asked_one_at_a_time(self):
+        self._big_deck()
+        for op in ("sync.units", "sync.blobs"):                       # as a Parseh before a0.8.0: no such operation
+            self.w.routes.ROUTES.pop(op)
+        del self.w.calls[:]
+        got = self.pull(self.B, self.A)
+        self.assertTrue(got["complete"], got)
+        ops = self._ops("B")
+        self.assertEqual(ops.get("sync.units"), 1, "asked once, then never again in that pull")
+        self.assertNotIn("sync.blobs", ops)
+        self.assertGreaterEqual(ops.get("sync.unit", 0), self.N)
+        self.assertEqual(units(self.w, self.A), units(self.w, self.B))
 
     def test_scheduler(self):
         A, B, w = self.A, self.B, self.w

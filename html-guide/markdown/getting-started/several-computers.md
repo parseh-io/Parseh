@@ -2,7 +2,7 @@
 title: Several computers, one shelf
 linkTitle: Several computers
 weight: 9
-description: Pairing two computers in Settings → Devices, what syncs and what does not, the choice when a thing changed on both and the diff of what it throws away, deletions, making one computer identical to another, undo for a day, jobs one computer lends another, and why sync is not a backup.
+description: Pairing two computers in Settings → Devices, what syncs and what does not, what happens when a thing changed on both and the diff of what was replaced, deleting on every device or on this one only, making one computer identical to another, undo for a day, jobs one computer lends another, and why sync is not a backup.
 ---
 
 Each computer with Parseh installed holds its own shelf and works alone.
@@ -133,45 +133,59 @@ of the most recent answer. A word of the Words door does the same, and the
 sentences marked bad on either are joined. A personal setting or a reading place changed on
 both keeps the most recent, with no question.
 
-## The choice
+## Changed on both {#the-choice}
 
 A thing changed on **one** computer goes to the other, with no question.
-When it changed on **both** since they last agreed, sync stops for that one
-thing and asks. It never merges two versions.
+Sync asks no questions at all: when a thing changed on **both** since they
+last agreed, it settles it by itself. It never merges two versions.
 
-- **Two answers only.** **Keep this computer's**, or **keep <partner>'s**.
-  There is no "keep both".
-- **Until you answer.** Each computer keeps working with its own version,
-  and the rest syncs on.
-- **Asked once.** The question comes up on whichever computer you open
-  next, and is settled there for both. It is listed in **Settings → Devices** under
-  **Questions waiting**, and a banner on the thing's own page — the document,
-  the video, the book, the deck — leads to it.
+- **The newer change wins.** The version changed last, by the time of the
+  change, goes everywhere. The other one is kept for a day on the computer
+  where it was replaced, and the difference is written as a **diff file**.
+- **One line says so.** **Settings → Devices → Settled by sync** lists what
+  sync settled — *Lesson 3 was changed here and on laptop. laptop’s change is
+  newer, so it replaced this computer’s, which is kept for a day and as a
+  diff file.* — with **Put this computer’s back**, **Read the diff** and
+  **Dismiss**.
+- **Asked as an editor opens.** When you open a thing in an editor — the
+  studio, a video's phrase editor, an exercise's form — while another device
+  that can be reached holds a newer version of it, a box offers **Take
+  <partner>'s version** or **Keep editing this one**. It waits only a moment
+  for the other devices, and opens the editor anyway when none answers.
 
-**The choice page shows the diff before you press.** Under each of the two
-buttons is what that button would throw away, as git would show it: lines
-taken out in red, lines added in green. Text gets a line-by-line diff,
-structured files the fields that differ, and a picture or a recording the
-name of the file put aside.
+**The diff file** shows what was replaced, as git would show it: lines taken
+out in red, lines added in green. Text gets a line-by-line diff, structured
+files the fields that differ, and a picture or a recording the name of the
+file put aside. It stays in **Settings → Devices → Diff files** until you
+delete it. With it you can copy back by hand whatever you wanted from the
+version that was replaced.
 
-**After you press, the same diff is offered as a file** to download, and it
-stays in **Settings → Devices → Diff files** until you delete it. With it
-you can copy back by hand whatever you wanted from the side you did not keep.
+## Deleting with a paired device {#deletions}
 
-## Deletions are always asked
+With a paired device, deleting a book, a video, a document, a note or a deck
+asks how:
 
-A deletion never travels without a question.
+- **Delete on every device.** It goes here, and from every paired device at
+  its next sync, with no question there. Each keeps it for a day.
+- **Remove from this device only.** It goes from this computer and stays on
+  the others; this computer stops taking it, and lists it as **on
+  <partner>** with a button to fetch it again. When that is not possible
+  yet, the box says why under the button — *Not possible here: sync has not
+  finished with it yet: sync first, then try again.*, or *… this is the only
+  copy: removing it here would delete it.*
 
-- **Deleted on the partner, untouched here.** Delete it here too, or restore
-  it on the partner.
-- **Deleted on the partner, edited here.** Send the edited version
-  everywhere, or delete it everywhere.
-- **Many at once.** Deletions from one sync — the clip tray emptied, say —
-  come as one question with the list: delete them all, restore them all, or
-  go through them one by one.
+A deck is one thing: deleted, it goes whole, its exercises and their
+scheduling with it.
 
-A deleted thing never comes back by accident from a partner that still had
-it.
+**Deleted on one, changed on the other: the change wins.** When a thing was
+deleted on one computer while it was edited or studied on another — a deck
+deleted on the laptop while you reviewed it on the desktop — it is not lost:
+it comes back whole, on both, and **Settled by sync** has one line for it:
+*Big came back: it was deleted here and changed on desktop, so the change
+won and it is on every device again.*
+
+A deleted thing never comes back from a partner that still had it unless it
+was changed there.
 
 ### A video moved to another language {#moves}
 
@@ -182,7 +196,7 @@ video's details and glosses — never its film again) and asks nothing; on
 a third computer the move arrives the same way. Only a copy changed on the
 partner since the two last agreed is not moved silently: the video comes
 under its new language, its film found on that computer rather than sent,
-and the copy under the old language is asked about, as above.
+and the copy under the old language is settled as above.
 
 ## Making this computer identical to another
 
@@ -198,16 +212,15 @@ offered it as its first sync.
   is not changed.
 - **It touches the synced things only.** This computer's own settings, what
   it holds and its partners stay.
-- **Questions and jobs.** Questions waiting here are answered in the
-  partner's favour; jobs this computer had waiting are listed in the summary
-  and cancelled.
+- **Jobs.** Jobs this computer had waiting are listed in the summary and
+  cancelled.
 - **Nothing lost silently.** The lost changes are written as one diff file,
   and everything it replaced is kept for a day.
 
 ## Undo for a day
 
 Every version a sync replaced or deleted on a computer — a change that came
-in, a choice, an answered deletion, "make identical" — is **kept on that
+in, a newer version from the other side, a deletion, "make identical" — is **kept on that
 computer for one day**. **Settings → Devices → Kept for a day** lists them,
 each with **Put back**. Put back, a version becomes this computer's change
 and syncs like any other. After a day it is gone; the diff files stay.
@@ -217,7 +230,7 @@ and syncs like any other. After a day it is gone; the diff files stay.
 A thing open in an editor — the studio editor, a video's phrase editor, a
 note, an exercise's form, a deck's options — **is not touched by sync until
 the editor is closed**. Its incoming change waits; if both sides changed,
-the choice is asked once the editor closes. The other way round, while a
+the newer wins once the editor closes. The other way round, while a
 sync is writing a thing, its editor says *Sync is writing this just now* and
 opens by itself a moment later.
 
@@ -287,7 +300,7 @@ to fetch it, and from then on it is held here again.
 
 ## Sync is not a backup
 
-**A deletion, once answered, travels to every paired computer.** A mistake
+**A deletion on every device travels to every paired computer.** A mistake
 synced is a mistake on both. Keep backups as before — **Settings →
 Backups** and each shelf's own Backup button ([Backups](backups.md)): a
 backup is a copy that nothing changes afterwards, which sync is not.

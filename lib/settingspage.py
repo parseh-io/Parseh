@@ -263,7 +263,7 @@ ROUTES = {
     "/settings/api/devices/new-identity": ("sync.devices",),   # a copied install gets its own identity
     "/settings/api/devices/same-computer": ("sync.devices",),  # ... or says it is not a copy
     # Settings -> Devices, its page (a0.7.0, lane E: lib/devicespage.py): sync now, "make identical", the job
-    # switches, what is held, the answers, a version put back, a diff deleted, a job cancelled -- the computer's
+    # switches, what is held, a settled line dismissed, a version put back, a diff deleted, a job cancelled -- the computer's
     "/settings/api/devices/overview": ("sync.devices",),
     "/settings/api/devices/sync-now": ("sync.devices",),
     "/settings/api/devices/identical-summary": ("sync.devices",),
@@ -271,17 +271,22 @@ ROUTES = {
     "/settings/api/devices/switches": ("sync.devices",),
     "/settings/api/devices/holding": ("sync.devices",),
     "/settings/api/devices/fetch": ("sync.devices",),
-    "/settings/api/devices/answer": ("sync.devices",),
+    "/settings/api/devices/settled-drop": ("sync.devices",),
     "/settings/api/devices/put-back": ("sync.devices",),
     "/settings/api/devices/diff-delete": ("sync.devices",),
     "/settings/api/devices/job-cancel": ("sync.devices",),
-    # ...and NOT settings, so open to every device let in: what a unit's page asks (its question waiting, its build
-    # out of date), and the LEASE an editor holds on its unit while it is open (lib/synclock.py) -- an editor open
+    # ...and NOT settings, so open to every device let in: what a unit's page asks (its build out of date), and the LEASE an editor holds on its unit while it is open (lib/synclock.py) -- an editor open
     # on a phone must hold its unit against sync exactly as one open on the computer
     "/settings/api/devices/unit": READ,
     "/settings/api/devices/lease-open": READ,
     "/settings/api/devices/lease-keep": READ,
     "/settings/api/devices/lease-close": READ,
+    # a0.8.0: as an editor opens, another version on a partner, and taking it; the delete box's "Delete on every
+    # device" / "Remove from this device only" -- what deleting is to whoever may delete, they are to them too
+    "/settings/api/devices/other-version": READ,
+    "/settings/api/devices/take-version": READ,
+    "/settings/api/devices/delete-choice": READ,
+    "/settings/api/devices/remove-here": READ,
     # the reading help: what is there, and what it would cost
     "/lookup/api/status": READ,
     "/lookup/api/plan": READ,
