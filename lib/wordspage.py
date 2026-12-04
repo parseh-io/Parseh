@@ -294,7 +294,33 @@ def pack_state(code, gloss, corpus_built=""):
         except ValueError:
             out["bands"] = []
         out["core"] = core_summary(meta.get("core"))
+    out["few_sentences"] = few_sentences(out["bands"])
     return out
+
+
+# A PAIR WITH FEW SENTENCES (a0.8.0, after the second evaluation, workstream 4): the pair's page says so when fewer
+# than FEW_SENTENCES_LINE of the words of levels 1 to 3 have three sentences or more -- the evaluation's own line.
+# Not getfreq.thin, which is another thing (a pair whose sentences tie most ranks, so a dictionary is offered).
+FEW_SENTENCES_LINE = 0.95
+FEW_SENTENCES_LEVELS = (1, 2, 3)
+
+
+def few_sentences(bands):
+    """{"words", "usable", "levels"} when fewer than FEW_SENTENCES_LINE of the words of levels 1-3 have three
+    sentences or more (the pack's meta `bands`: per level "words" and "usable"), else None; None for a pack
+    whose meta has no bands, or no word in those levels."""
+    words = usable = 0
+    for b in bands or ():
+        try:
+            if int(b.get("level")) not in FEW_SENTENCES_LEVELS:
+                continue
+            words += int(b.get("words") or 0)
+            usable += int(b.get("usable") or 0)
+        except (AttributeError, TypeError, ValueError):
+            continue
+    if not words or usable >= FEW_SENTENCES_LINE * words:
+        return None
+    return {"words": words, "usable": usable, "levels": [FEW_SENTENCES_LEVELS[0], FEW_SENTENCES_LEVELS[-1]]}
 
 
 CORE_SAID = {"deeper": "later", "another meaning": "with another meaning", "left out": "left out",

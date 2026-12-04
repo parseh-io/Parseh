@@ -172,6 +172,14 @@ fewer words with enough sentences, so it has fewer levels — Persian–English
 has three — and its upper levels are thin. A word with no sentence at all
 is still studied, as a card ([Studying](studying.md#which-exercise-a-word-gets)).
 
+When fewer than 95 in 100 of the words of levels 1 to 3 have three
+sentences or more, the pair's page says so in the card **The practice
+pack**, before you start studying: how many of those words have three
+sentences, out of how many, and why — few sentences in that language with
+a translation are free to use. Hindi–English is such a pair. The same line
+is shown on another device that got the pack from a computer. A pair over
+the line says nothing.
+
 A small pair leans on the dictionary more than a large one: with few
 sentences, the dictionary is what tells a word's forms and meanings apart.
 So when such a pair has no dictionary of its language yet, **its build gets
