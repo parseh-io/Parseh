@@ -34,8 +34,7 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 //  k) THE DICTIONARY (7.4 of the improvements brief), against kaikki's stand-in (a local server): an Italian dictionary
 //     without examples is fetched again from "Fetch the dictionary again · size", the job followed until the card
 //     changes and the pack is behind; a thin pair's "Build the practice pack · size" gets Catalan's dictionary first;
-//     Turkish's request is never answered, and that pack is built without it and says why; "Build it on another
-//     computer" says that the computer gets the dictionary first, and its size
+//     Turkish's request is never answered, and that pack is built without it and says why
 //  i) NOTHING WENT WRONG: no page error, no traceback, the checkout's config/ as it was
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
@@ -747,64 +746,19 @@ console.log('h) the hub\'s count');
   await page.close();
 }
 
-/* ====== j) the pack between computers, and a corpus fetched again (lane K) ====== */
-console.log('j) a fetched pack behind, the sheet\'s size and room, a corpus fetched again');
+/* ====== j) no pack between computers, and a corpus fetched again (lane K) ====== */
+console.log('j) a computer asks no other computer for a pack; a corpus fetched again');
 {
-  const page = await open(desk, '/words/fa-en/', 'fa pair');
-  await page.waitForSelector('[data-pack-state]');
-  const st = page.locator('[data-pack-state="behind"][data-pack-action="fetch"]');
-  eq(await st.count(), 1, 'a pack fetched from the office, which has fetched its sentences again since, is behind');
-  const said = await st.textContent();
-  assert(/the office has fetched its sentences again since it built this pack\. It still works; fetch it again/.test(said), 'and says why, and what fits: ' + said);
-  eq(await page.locator('[data-wd-refetch]').textContent(), 'Fetch it again from the office', 'its own button: fetch it again from the computer that built it');
-  await shot(page, 'j1-fetched-behind');
-  await page.locator('[data-wd-refetch]').click();
-  await toast(page, /^Asked the office\./);
-  await page.waitForSelector('[data-wd-job-line]');
-  assert(true, 'asked: the job\'s line is drawn, with Stop');
-  eq((await api('/words/api/build?code=fa&gloss=en')).json.job.args, {lang: 'fa', gloss: 'en'}, 'a words-pack job of the pair');
-  await page.locator('[data-wd-job-stop]').click();
-  await page.waitForSelector('[data-wd-job-end]');
-  // BUILD IT ON ANOTHER COMPUTER: the size and the room left, before anything is asked
-  await page.goto(B + '/words/de-en/');
-  await page.locator('[data-wd-ask]').click();
-  await page.waitForSelector('.wd-sheet [data-pack-size]');
-  eq(await page.locator('.wd-sheet [data-pack-size] [data-dl]').textContent(), '8 MB',
-     'the pack\'s size, from the office\'s 200,000 German–English pairs (8 MB)');
-  assert(/estimated from the sentences the office has/.test(await page.locator('.wd-sheet [data-pack-size]').textContent()), 'said as an estimate, and from what');
-  assert(/^This computer has .* free\.$/.test(await page.locator('.wd-sheet [data-room]').textContent()), 'and the room left here');
-  eq(await page.locator('.wd-sheet [data-ask-to]').textContent(), 'Build it on the office', 'the office offered');
-  assert(/about 8 MB/.test(await page.locator('.wd-sheet [data-ask-to] + span').textContent()), 'with the size beside it');
-  await shot(page, 'j2-sheet-size-room');
-  await page.locator('.wd-sheet .wd-x').click();
-  await page.close();
-}
-{
-  // the same at a phone's width, as the pages are in the app mode: they read it in the cookie `parseh_app` the app
-  // mode's server sets on every answer.  This server is not in the app mode and clears that cookie on every answer,
-  // so the pages are shown it as they read it (document.cookie), before their scripts run
-  const ctx = await ctxOf('phone', 'de');
-  await ctx.addInitScript(() => {
-    const d = Object.getOwnPropertyDescriptor(Document.prototype, 'cookie');
-    Object.defineProperty(document, 'cookie', {configurable: true, set(v) { d.set.call(document, v); },
-      get() { const c = d.get.call(document); return c + (c ? '; ' : '') + 'parseh_app=android'; }});
-  });
-  const page = await open(ctx, '/words/de-en/', 'phone app de');
-  await page.locator('[data-wd-ask]').tap();
-  await page.waitForSelector('.wd-sheet [data-pack-size]');
-  const roomApp = await page.locator('.wd-sheet [data-room]').textContent();
-  assert(/^This device has .* free\.$/.test(roomApp), 'in the app: the room left on this device: ' + roomApp);
-  eq(await page.locator('.wd-sheet [data-pack-size] [data-dl]').textContent(), '8 MB', 'in the app: the pack\'s size');
-  eq(await sideways(page), 0, 'the sheet at 390px: nothing sideways');
-  await shot(page, 'j3-phone-sheet');
-  await page.locator('.wd-x').tap();
+  // a0.8.0, workstream 6: a pack is assembled on a computer, and goes from a computer to a device only (tests/
+  // app_words_pack.mjs drives that); a computer with no sentences gets them and builds, and asks no other computer
+  const page = await open(desk, '/words/de-en/', 'de pair, no sentences');
+  await page.waitForSelector('[data-pack-state="missing"]');
+  eq(await page.locator('[data-wd-ask], [data-wd-refetch], [data-wd-get]').count(), 0, 'no "Build it on another computer", no fetch from one');
+  eq(await page.locator('[data-get-corpus]').count(), 1, 'Get the sentences here… is what it offers');
   await page.goto(B + '/words/fa-en/');
-  const again = page.locator('[data-wd-refetch]');
-  await again.waitFor();
-  const box = await again.boundingBox();
-  assert(box.height >= 47.5, 'in the app: "Fetch it again" is a finger\'s 48 px (' + Math.round(box.height) + ')');
-  eq(await sideways(page), 0, 'the pair at 390px: nothing sideways');
-  await ctx.close();
+  await page.waitForSelector('[data-pack-state]');
+  eq(await page.locator('[data-wd-refetch], [data-wd-ask]').count(), 0, 'a pack once fetched from the office: nothing to fetch again from it');
+  await page.close();
 }
 {
   // A REBUILT CORPUS REBUILDS THE PACK: the reading help's own route, then the pack's build as a task of its own
@@ -839,7 +793,7 @@ console.log('j) a fetched pack behind, the sheet\'s size and room, a corpus fetc
 }
 
 /* ====== k) the dictionary ====== */
-console.log('k) the dictionary: fetched again, fetched first, refused, asked of another computer');
+console.log('k) the dictionary: fetched again, fetched first, refused');
 const dictHas = async (code) => JSON.parse((await run(PY, ['-c', `import sqlite3,os,json;p=os.path.join(${JSON.stringify(TMP)},"dict","${code}.db")
 if not os.path.isfile(p): print("null")
 else:
@@ -906,18 +860,6 @@ else:
   eq(await dictHas('tr'), null, 'and nothing half-made is left as a dictionary');
   assert(await page.locator('[data-wd-build-dict]').count() === 1, 'the offer stays for the next build');
   await shot(page, 'k3-no-network');
-  await page.close();
-}
-{
-  // BUILT ON ANOTHER COMPUTER: that computer gets the dictionary first, and the sheet says so with its size
-  const page = await open(desk, '/words/hi-en/', 'hi ask');
-  await page.locator('[data-wd-ask]').click();
-  await page.waitForSelector('.wd-sheet [data-ask-to]');
-  const said = await page.locator('.wd-sheet [data-ask-dict]').textContent();
-  assert(/^the office first gets the dictionary of Hindi \(\d+ MB, downloaded there/.test(said),
-         'Build it on another computer: the office gets the dictionary first, its size said before anything is asked: ' + said);
-  await shot(page, 'k4-ask-dict');
-  await page.locator('.wd-sheet .wd-x').click();
   await page.close();
 }
 await desk.close();

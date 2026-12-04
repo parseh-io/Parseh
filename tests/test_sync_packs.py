@@ -1,0 +1,315 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Packs assembled on a computer, sent with the sync (a0.8.0, the brief after the second evaluation, workstream 6;
+docs/words.md "The pack on a device", docs/sync.md "Practice packs ride the pull").
+
+    python3 -m unittest discover -s tests -p test_sync_packs.py
+
+Installs in one process (tests/syncfake.py): A a computer, B a DEVICE (the app mode, lib/syncpacks.py is_device,
+answered here for whichever install is on), C another computer.  The real exchange, the real install of a pack
+(wordjobs.install), the real rules.  The pages and two real installs are driven by tests/app_words_pack.mjs.
+
+  * a device never builds: can_build is false, rebuild_after_corpus starts nothing, build_start refuses,
+    pack_state never answers "build" -- even with sentences of its own newer than its pack;
+  * a computer offers its packs on sync.have (sha, size, made_at, format, pair) and serves them by sha; a device
+    offers none;
+  * a pair the device lacks: listed after a sync with the computer's name and size, fetched on a tap (a task),
+    then kept up to date: the computer's newer pack replaces it at the next pull, no question, one line on Devices
+    with the size, a word's schedule untouched;
+  * the rules for large things hold it back (room, mobile data, a language left out), said on Devices and in the
+    pack's state, and the next sync brings it;
+  * a pack removed on the device is not sent again; another computer's newer pack replaces it only on a tap;
+    nothing travels between two computers; a pack the computer itself calls behind is still sent; a sync builds
+    nothing.
+"""
+import json
+import os
+import shutil
+import sqlite3
+import sys
+import tempfile
+import time
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from syncfake import World                     # noqa: E402
+import words_fixture as F                      # noqa: E402
+import corpus                                  # noqa: E402
+import lookuppage                              # noqa: E402
+import metered                                 # noqa: E402
+import syncexchange as X                       # noqa: E402
+import syncid                                  # noqa: E402
+import syncpacks                               # noqa: E402
+import syncrules as R                          # noqa: E402
+import tasks                                   # noqa: E402
+import wordjobs                                # noqa: E402
+import wordpack                                # noqa: E402
+import wordspage                               # noqa: E402
+
+SCHED = json.dumps({"head": "cane", "trans": "", "level": 1, "rank": 10,
+                    "state": {"state": "review", "reps": 1, "last_review": "2026-12-01T10:00:00+00:00",
+                              "due": "2026-12-01T10:00:00+00:00", "interval": 3},
+                    "history": [{"at": "2026-12-01T10:00:00+00:00", "rating": "good", "result": "right"}]})
+
+
+def words_of(path):
+    c = sqlite3.connect("file:%s?mode=ro" % path, uri=True)
+    try:
+        return c.execute("SELECT COUNT(*) FROM word").fetchone()[0]
+    finally:
+        c.close()
+
+
+class Packs(unittest.TestCase):
+    def setUp(self):
+        self.w = World("A", "B", "C").__enter__()
+        self.A, self.B, self.C = self.w.A, self.w.B, self.w.C
+        for inst in (self.A, self.B, self.C):
+            with self.w.on(inst):
+                syncid.set_name({"A": "the office", "B": "my device", "C": "the laptop"}[inst.name])
+        self.w.device(self.B, calls_only=True)
+        self._rules = dict(X.RULES)
+        self._hooks = (list(X.ON_TAKEN), list(X.BEFORE_PULL), list(X.AFTER_PULL), list(X.ON_SETTLED))
+        R.install()
+        self.was = (syncpacks.is_device, tasks.STORE, lookuppage.disk_free, metered.is_metered)
+        syncpacks.is_device = lambda: self.w._stack[-1] is self.B
+        self.tmp = tempfile.mkdtemp(prefix="syncpacks-", dir=os.environ.get("TMPDIR"))
+        tasks.STORE = os.path.join(self.tmp, "tasks")
+        self.free = None
+        real_free = self.was[2]
+        lookuppage.disk_free = lambda p: self.free if self.free is not None else real_free(p)
+        self.builds = []
+        self._build = getattr(wordpack, "build", None)
+        wordpack.build = lambda *a, **k: self.builds.append(a)
+        self.addCleanup(self.restore)
+
+    def restore(self):
+        syncpacks.is_device, tasks.STORE, lookuppage.disk_free, metered.is_metered = self.was
+        if self._build is None:
+            del wordpack.build
+        else:
+            wordpack.build = self._build
+        X.RULES.clear()
+        X.RULES.update(self._rules)
+        X.ON_TAKEN[:], X.BEFORE_PULL[:], X.AFTER_PULL[:], X.ON_SETTLED[:] = self._hooks
+        R.close()
+        self.w.__exit__(None, None, None)
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    # -- helpers
+    def pack(self, inst, extra=(), when=None):
+        """A computer's pack of it-en (the fixture, with `extra` words), its file's time `when`."""
+        path = inst.p("corpus/it-en.words.db")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        tmp = path + ".new"
+        F.italian(tmp, extra=extra).close()
+        os.replace(tmp, path)
+        when = when or time.time()
+        os.utime(path, (when, when))
+        return path
+
+    def pull(self, inst, partner):
+        with self.w.on(inst):
+            return X.sync_from(partner.id)
+
+    def tap(self, partner):
+        """The page's tap.  Its task runs in this thread: the fake transport switches trees for one thread at a
+        time (tests/syncfake.py), so a task's own thread could not call the computer from inside it."""
+        real = tasks._thread
+        tasks._thread = lambda t, fn: tasks._run(t, fn)
+        try:
+            with self.w.on(self.B):
+                tid = syncpacks.start_get("it", "en", partner.id)
+                return tasks.get(tid)
+        finally:
+            tasks._thread = real
+
+    def lines(self, inst):
+        with self.w.on(inst):
+            return [(e["what"], e.get("size"), e.get("why")) for e in R.settled() if e["what"].startswith("pack")]
+
+    def extra(self, n=1):
+        return [F.W("parola" + "abcdefgh"[i], 400 + i, [("word", "word", 2)], pos="noun", gloss="word",
+                    sents=[F.S("Una parola%s nuova." % "abcdefgh"[i], "A new word.", "parola" + "abcdefgh"[i], "word")])
+                for i in range(n)]
+
+    # -- 6.1
+    def test_a_device_never_builds(self):
+        with self.w.on(self.B):
+            c = corpus.create(corpus.path_for("it", "en"))          # the reading help's sentences, on the device
+            c.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('built', '2026-12-09')")
+            c.commit()
+            c.close()
+            F.italian(wordpack.path_for("it", "en")).close()
+            self.assertEqual(wordjobs.can_build("it", "en")[0], False)
+            self.assertFalse(wordspage.can_build())
+            self.assertIsNone(wordspage.rebuild_after_corpus("it", "en"))
+            with self.assertRaises(wordspage.PageError) as e:
+                wordspage.build_start("it", "en")
+            self.assertIn("made on a computer", str(e.exception))
+            st = wordjobs.pack_state("it", "en")
+            self.assertNotEqual(st["action"], "build", st)
+            self.assertEqual(st["state"], "current", st)
+            s = wordspage.state("it", "en")
+            self.assertEqual((s["device"], s["can_build"], s["pack_plan"], s["dict_plan"]), (True, False, None, None))
+        self.assertEqual(self.builds, [], "nothing was built")
+        with self.w.on(self.A):
+            c = corpus.create(corpus.path_for("it", "en"))
+            c.commit()
+            c.close()
+            self.assertEqual(wordjobs.can_build("it", "en"), (True, ""))
+            self.assertTrue(wordspage.can_build())
+            self.assertFalse(wordspage.state("it", "en")["device"])
+
+    # -- the computer's side
+    def test_a_computer_offers_its_packs_and_a_device_none(self):
+        path = self.pack(self.A)
+        with self.w.on(self.A):
+            got, _ = X.op_have(self.B.id, {}, None)
+            row = got["word_packs"]["it-en"]
+            self.assertEqual((row["size"], row["lang"], row["gloss"], row["format"]),
+                             (os.path.getsize(path), "it", "en", str(wordpack.PACK_FORMAT)))
+            self.assertEqual(syncpacks.local_file(row["sha"]), path)
+            meta, data = X.op_blob(self.B.id, {"sha": row["sha"], "offset": 0, "length": 1 << 20}, None)
+            self.assertTrue(meta["ok"], meta)
+            self.assertEqual(data[:16], b"SQLite format 3\x00")
+        self.pack(self.B)
+        with self.w.on(self.B):
+            self.assertNotIn("word_packs", X.op_have(self.A.id, {}, None)[0], "a device offers no pack")
+            self.assertIsNone(syncpacks.local_file(row["sha"]))
+
+    # -- 6.2
+    def test_a_pair_the_device_lacks_is_offered_then_fetched_on_a_tap_then_kept_up_to_date(self):
+        made = self.pack(self.A, when=time.time() - 600)
+        with self.w.on(self.B):
+            self.assertEqual(syncpacks.offers("it", "en"), [], "not heard from yet")
+        self.pull(self.B, self.A)
+        with self.w.on(self.B):
+            self.assertFalse(os.path.exists(wordpack.path_for("it", "en")), "a pair it lacks is not sent by itself")
+            o = syncpacks.offers("it", "en")
+            self.assertEqual([(x["id"], x["name"], x["size"]) for x in o],
+                             [(self.A.id, "A", os.path.getsize(made))])     # its name as the partners' list says it
+            s = wordspage.state("it", "en")
+            self.assertEqual([x["id"] for x in s["offers"]], [self.A.id])
+            self.assertIsNotNone(s["free"])
+        t = self.tap(self.A)
+        self.assertEqual(t["state"], "done", t)
+        with self.w.on(self.B):
+            st = wordjobs.pack_state("it", "en")
+            self.assertEqual((st["state"], st["fetched_from"], st["fetched_from_id"]),
+                             ("current", "A", self.A.id))
+            self.B.w("words/it-en/schedule/cane.json", SCHED)
+            before = words_of(wordpack.path_for("it", "en"))
+        self.assertEqual(self.lines(self.B), [("pack-first", os.path.getsize(made), None)])
+        # the computer builds the pair again; the next pull brings it, unasked
+        made = self.pack(self.A, extra=self.extra(2))
+        got = self.pull(self.B, self.A)
+        self.assertEqual(got.get("packs"), [{"pair": "it-en", "what": "replaced", "size": os.path.getsize(made)}], got)
+        with self.w.on(self.B):
+            self.assertEqual(words_of(wordpack.path_for("it", "en")), before + 2)
+            self.assertEqual(wordjobs.pack_state("it", "en")["state"], "current")
+            self.assertEqual(X.pending(), [], "nothing asked")
+            self.assertEqual(self.B.read("words/it-en/schedule/cane.json").decode(), SCHED, "progress untouched")
+            self.assertEqual([n for n in os.listdir(self.B.p("corpus")) if n.startswith(".")], [])
+            self.assertEqual(os.listdir(os.path.join(X._home(), syncpacks.PARTS)), [], "no part left behind")
+        self.assertIn(("pack", os.path.getsize(made), None), self.lines(self.B))
+        # the same again: nothing to do
+        self.assertEqual(self.pull(self.B, self.A).get("packs"), [])
+
+    def test_the_rules_for_large_things_hold_it_and_the_next_sync_brings_it(self):
+        self.pack(self.A, when=time.time() - 600)
+        self.pull(self.B, self.A)
+        self.tap(self.A)
+        self.pack(self.A, extra=self.extra(1), when=time.time() - 300)
+        # too little room
+        self.free = 1000
+        got = self.pull(self.B, self.A)
+        self.assertEqual([p["what"] for p in got["packs"]], ["held"], got)
+        with self.w.on(self.B):
+            st = wordjobs.pack_state("it", "en")
+            self.assertEqual((st["state"], st["action"]), ("behind", "sync"), st)
+            self.assertIn("too little room", st["why"])
+        self.assertTrue(any(w == "pack-held" and "too little room" in why for w, _s, why in self.lines(self.B)))
+        # mobile data, the setting off
+        self.free = None
+        metered.is_metered = lambda: True
+        got = self.pull(self.B, self.A)
+        self.assertIn("mobile data", got["packs"][0]["why"])
+        # a language this device leaves out
+        metered.is_metered = self.was[3]
+        with self.w.on(self.B):
+            X.set_holding(languages=["italian"])
+        self.assertIn("leaves Italian out", self.pull(self.B, self.A)["packs"][0]["why"])
+        with self.w.on(self.B):
+            X.set_holding(languages=[])
+        # the next sync with nothing in the way brings it, and the held line goes
+        got = self.pull(self.B, self.A)
+        self.assertEqual([p["what"] for p in got["packs"]], ["replaced"], got)
+        whats = [w for w, _s, _y in self.lines(self.B)]
+        self.assertIn("pack", whats)
+        self.assertNotIn("pack-held", whats)
+        with self.w.on(self.B):
+            self.assertEqual(wordjobs.pack_state("it", "en")["state"], "current")
+
+    def test_a_pack_removed_on_the_device_is_not_sent_again(self):
+        self.pack(self.A, when=time.time() - 600)
+        self.pull(self.B, self.A)
+        self.tap(self.A)
+        with self.w.on(self.B):
+            os.unlink(wordpack.path_for("it", "en"))
+        self.pack(self.A, extra=self.extra(1))
+        self.assertEqual(self.pull(self.B, self.A).get("packs"), [])
+        with self.w.on(self.B):
+            self.assertFalse(os.path.exists(wordpack.path_for("it", "en")))
+            self.assertEqual([x["id"] for x in syncpacks.offers("it", "en")], [self.A.id], "offered again, on a tap")
+
+    def test_another_computers_pack_replaces_it_only_on_a_tap(self):
+        self.pack(self.A, when=time.time() - 600)
+        self.pull(self.B, self.A)
+        self.tap(self.A)
+        self.pack(self.C, extra=self.extra(3))                       # newer, on another computer
+        self.assertEqual(self.pull(self.B, self.C).get("packs"), [])
+        with self.w.on(self.B):
+            self.assertEqual(wordjobs.pack_state("it", "en")["fetched_from_id"], self.A.id)
+            ids = [x["id"] for x in wordspage.state("it", "en")["offers"]]
+            self.assertEqual(set(ids), {self.A.id, self.C.id})
+        self.assertEqual(self.tap(self.C)["state"], "done")
+        with self.w.on(self.B):
+            self.assertEqual(wordjobs.pack_state("it", "en")["fetched_from_id"], self.C.id)
+
+    def test_nothing_travels_between_two_computers_and_a_sync_builds_nothing(self):
+        self.pack(self.A)
+        got = self.pull(self.C, self.A)
+        self.assertNotIn("packs", [k for k, v in got.items() if v])
+        with self.w.on(self.C):
+            self.assertFalse(os.path.exists(wordpack.path_for("it", "en")))
+            self.assertEqual(syncpacks.offers("it", "en"), [])
+            with self.assertRaises(ValueError):
+                syncpacks.start_get("it", "en", self.A.id)
+        # the device's pack never goes to a computer: it offers nothing, and a computer's pull takes nothing
+        self.pull(self.B, self.A)
+        self.tap(self.A)
+        with self.w.on(self.A):
+            os.unlink(wordpack.path_for("it", "en"))
+        with self.w.on(self.B):
+            X.sync_with(self.A.id)
+        with self.w.on(self.A):
+            self.assertFalse(os.path.exists(wordpack.path_for("it", "en")))
+        self.assertEqual(self.builds, [])
+
+    def test_a_pack_the_computer_calls_behind_is_still_sent(self):
+        self.pack(self.A, when=time.time() - 600)
+        self.pull(self.B, self.A)
+        self.tap(self.A)
+        self.pack(self.A, extra=self.extra(1))
+        with self.w.on(self.A):                                       # sentences fetched again after it: behind
+            c = corpus.create(corpus.path_for("it", "en"))
+            c.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('built', '2099-01-01')")
+            c.commit()
+            c.close()
+            self.assertEqual(wordjobs.pack_state("it", "en")["state"], "behind")
+        self.assertEqual([p["what"] for p in self.pull(self.B, self.A)["packs"]], ["replaced"])
+        self.assertEqual(self.builds, [], "the sync started no build")
+
+
+if __name__ == "__main__":
+    unittest.main()

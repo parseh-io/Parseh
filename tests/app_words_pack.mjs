@@ -1,0 +1,326 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/* PACKS ASSEMBLED ON A COMPUTER, SENT WITH THE SYNC; WORDS' PROGRESS BOTH WAYS (a0.8.0, the brief after the second
+   evaluation, workstream 6; docs/words.md "The pack on a device", docs/sync.md "Practice packs ride the pull").
+
+   Two REAL installs (tests/applaunch.mjs): a DEVICE in the app mode, its pages at a phone's width, and a COMPUTER
+   beside it over TLS, paired through Settings -> Devices.  The computer's practice pack of Italian-English is
+   tests/words_fixture.py's (no pack is built from the real corpora); "the computer builds it again" is a newer
+   fixture pack put in place with one rename, as its build does.
+
+   6.1  the device offers no build: no "Build" button, no "Get the sentences here", nothing that only serves a
+        build; its build route refuses; a pair no computer has says in one plain line where a pack comes from;
+   6.2  the pair the device lacks is listed under the computer's name with its size and the room left, and
+        fetched on a tap; the computer builds it again: the next sync brings it under an OPEN STUDY PAGE, which
+        goes on answering, with one line on Devices and no question, the words answered before scheduled as
+        they were; too little room holds it back (said on the pair's page and on Devices), and "Sync now" on the
+        pair's page brings it once there is room; with the computer away (SIGSTOP: silence, not refusal) the
+        pair's page still opens at once;
+   6.3  words answered on the device are on the computer after a sync, and back; the same word answered on
+        both: the newest answer holds on both; a sentence flagged bad on the device is blocked on the
+        computer; the pair's settings changed on both: the newer holds on both, nothing asked, one line.
+
+     deno run --allow-all tests/app_words_pack.mjs */
+import { startDevice } from './applaunch.mjs';
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let n = 0;
+function check(value, words) { if (!value) throw Error('FAIL: ' + words); n++; console.log('ok - ' + words); }
+async function until(test, ms, what) {
+  const end = Date.now() + ms;
+  for (;;) {
+    const got = await test().catch(() => null);
+    if (got) return got;
+    if (Date.now() > end) throw Error('FAIL: waited ' + ms + ' ms for ' + what);
+    await sleep(300);
+  }
+}
+const read = async p => { try { return await Deno.readTextFile(p); } catch (_) { return null; } };
+const json = async p => { const t = await read(p); return t == null ? null : JSON.parse(t); };
+async function py(args) {
+  const out = await new Deno.Command(Deno.env.get('PARSEH_PYTHON') || 'python3', {args, stdout: 'piped', stderr: 'piped'}).output();
+  if (!out.success) throw Error(new TextDecoder().decode(out.stderr));
+  return JSON.parse(new TextDecoder().decode(out.stdout).trim().split('\n').pop());
+}
+
+const dev = await startDevice({tree: 'empty', partner: true, form: 'phone', keep: !!Deno.env.get('KEEP_RUN')});
+const PT = dev.run + '/partner', DT = dev.tree;
+const PACK = '/corpus/it-en.words.db', SCHED = '/words/it-en/schedule/';
+let desk;
+try {
+  // the computer's pack, before the pairing
+  const first = await py(['tests/app_device.py', 'words-pack', PT + PACK, '0']);
+  check((await dev.pair()).body.ok, 'paired the device with the computer');
+  const me = (await dev.partnerPost('/settings/api/devices/state')).body.this;
+  const PC = me.name;
+  const devGet = async path => (await fetch(dev.base + path, {headers: {Cookie: 'parseh_app_key=' + dev.key}})).json();
+
+  // ONE SYNC, started by the device as "Sync now" does, waited for to its end
+  async function syncNow() {
+    const before = Date.now() / 1000;
+    const r = await dev.devicePost('/settings/api/devices/sync-now', {});
+    if (r.status !== 200) throw Error('sync-now: ' + JSON.stringify(r));
+    return await until(async () => {
+      const st = (await dev.devicePost('/settings/api/devices/overview')).body.status;
+      const ps = Object.values((st && st.partners) || {});
+      return ps.length && ps.every(p => p.state !== 'running' && (p.last_ok || 0) >= before) ? ps[0] : null;
+    }, 120000, 'a sync to its end');
+  }
+  await syncNow();
+
+  /* ---------------- 6.1: a device never builds ---------------- */
+  console.log('6.1 a device never builds');
+  const page = dev.page || await dev.newPage('phone');
+  dev.page = page;
+  await dev.open('/words/de-en/');
+  await page.waitForSelector('[data-pack-state="missing"]');
+  check(await page.locator('[data-wd-no-offer]').count() === 1,
+    'a pair no computer has: one plain line -- ' + (await page.locator('[data-wd-no-offer]').textContent()));
+  check(/made on a computer.*paired one that has this pair’s sentences/.test(await page.locator('[data-wd-no-offer]').textContent()),
+    'it says that a practice pack is made on a computer and comes from a paired one that has the sentences');
+  for (const sel of ['[data-wd-build]', '[data-get-corpus]', '[data-wd-ask]', '[data-wd-freq-get]', '[data-wd-dict-get]',
+                     '[data-corpus-collections]', '[data-get-again]'])
+    check(await page.locator(sel).count() === 0, 'no ' + sel + ' on the device');
+  const refused = await dev.devicePost('/words/api/build', {code: 'it', gloss: 'en'});
+  check(refused.status === 409 && /made on a computer/.test(refused.body.error), 'its build route refuses: ' + refused.body.error);
+
+  /* ---------------- 6.2: offered, fetched on a tap ---------------- */
+  console.log('6.2 the pack comes from the computer');
+  await dev.open('/words/it-en/');
+  const get = page.locator('[data-wd-get]');
+  await get.waitFor();
+  const label = await get.textContent();
+  check(label.includes('Get it from ' + PC) && /· \d+ KB/.test(label), 'listed under the computer\'s name with its size: "' + label + '"');
+  check(/has [\d.]+ [KMG]?B free/.test(await page.locator('[data-room]').textContent()), 'and the room left: ' +
+    await page.locator('[data-room]').textContent());
+  check(await page.locator('[data-wd-build]').count() === 0, 'and no build');
+  await get.click();
+  await page.waitForSelector('[data-pack-state="current"]', {timeout: 60000});
+  const ready = await page.locator('[data-pack-state="current"]').textContent();
+  check(ready.includes('built on ' + PC), 'the pack is here, said as built on the computer: ' + ready);
+  check(!(await Deno.stat(DT + '/corpus/it-en.db').catch(() => null)), 'the device holds the pack, not the sentences');
+
+  /* ---------------- 6.3: answers both ways ---------------- */
+  console.log('6.3 progress both ways');
+  const cur = pg => pg.evaluate(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current());
+  const seq = pg => pg.evaluate(() => window.ParsehWords && ParsehWords.study ? ParsehWords.study.seq() : 0);
+  async function answer(pg, good = true) {
+    // the exercise on screen, answered as a finger does; -> its unit
+    const r = await until(() => cur(pg), 15000, 'an exercise');
+    const ex = pg.locator('#study-stage .exercise').first();
+    const prim = await ex.getAttribute('data-primitive');
+    if (prim === 'flashcard') {
+      await pg.locator('#btn-show').click();
+      await pg.locator('#rating-bar [data-rating="' + (good ? 'good' : 'again') + '"]').click();
+    } else if (prim === 'choice') {
+      await pg.locator('#study-stage .ex-option[data-correct="' + (good ? 1 : 0) + '"]').first().click();
+      await pg.locator('#btn-check').click();
+    } else if (await pg.locator('#study-stage .ex-bank').count()) {
+      await pg.locator('#study-stage .ex-blank').first().click();
+      const picks = pg.locator('#study-stage .ex-cloud .ex-cloud-pick');
+      await picks.first().waitFor();
+      const words = (await picks.allTextContents()).map(s => s.trim());
+      const i = good ? words.indexOf(r.answer) : words.findIndex(x => x !== r.answer);
+      await picks.nth(Math.max(0, i)).click();
+      await pg.locator('#btn-check').click();
+    } else if (await pg.locator('#study-stage .exercise input[type=text], #study-stage .exercise input:not([type])').count()) {
+      // a typed answer: the word typed in
+      await pg.locator('#study-stage .exercise input[type=text], #study-stage .exercise input:not([type])').first().fill(good ? r.answer : 'zzz');
+      await pg.locator('#btn-check').click();
+    } else {
+      // an exercise a finger answers otherwise (the placement, a typed answer): skipped, as a finger may
+      const n = await seq(pg);
+      await pg.locator('#btn-skip').click();
+      await until(async () => (await seq(pg)) > n, 15000, 'the page after a skipped ' + prim);
+      return null;
+    }
+    await until(() => pg.locator('#study-result').isVisible(), 8000, 'the verdict');
+    return r;
+  }
+  async function next(pg) {
+    const s = await seq(pg);
+    await pg.locator('#btn-next').click();
+    await until(async () => (await seq(pg)) > s && await cur(pg), 15000, 'the next exercise').catch(async e => {
+      console.log('# the page: ' + (await pg.locator('main').innerText()).replace(/\s+/g, ' ').slice(0, 600));
+      throw e;
+    });
+  }
+  const study = page;
+  await dev.open('/words/it-en/study');
+  const onDevice = [];
+  for (let i = 0; i < 12 && onDevice.length < 3; i++) {
+    const r = await answer(study);
+    if (r) { onDevice.push(r.unit); await next(study); }
+  }
+  const fileOf = u => encodeURIComponent(u).replace(/[!'()*~]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase()) + '.json';
+  const devHist = async u => ((await json(DT + SCHED + fileOf(u))) || {}).history || [];
+  const pcHist = async u => ((await json(PT + SCHED + fileOf(u))) || {}).history || [];
+  check((await devHist(onDevice[0])).length === 1, 'answered on the device: ' + onDevice.join(', '));
+  await syncNow();
+  for (const u of onDevice) {
+    const [d, p] = [await devHist(u), await pcHist(u)];
+    check(p.length === d.length && JSON.stringify(p) === JSON.stringify(d), 'on the computer after a sync: ' + u + ' ' + JSON.stringify(p.map(h => h.at)));
+  }
+
+  // the same word on both: the device answers one more word and does not sync yet; the
+  // computer meets that word (new there too) and answers it later: the newest answer
+  let onBoth = null;
+  for (let i = 0; i < 8 && !onBoth; i++) {
+    const r = await answer(study);
+    if (r) onBoth = r.unit;
+  }
+  if (onBoth) {
+    // an answer is kept when the page moves on from it
+    await study.locator('#btn-next').click();
+    await until(async () => (await devHist(onBoth)).length > 0, 8000, 'the device\'s answer to ' + onBoth + ' kept');
+  }
+  check(!!onBoth, 'one more word answered on the device, not synced yet: ' + onBoth);
+  const ctx = await dev.browser.newContext({ignoreHTTPSErrors: true, viewport: {width: 1280, height: 800}});
+  desk = await ctx.newPage();
+  desk.errors = [];
+  desk.on('pageerror', e => desk.errors.push(e.message));
+  const PB = 'https://127.0.0.1:' + dev.partnerPort;
+  await desk.goto(PB + '/words/it-en/study');
+  let onPc = null;
+  for (let i = 0; i < 16 && !onPc; i++) {
+    const r = await until(() => cur(desk), 15000, 'an exercise on the computer');
+    const good = r.unit !== onBoth;
+    const done = await answer(desk, good);
+    if (!done) continue;
+    if (!good) { onPc = r.unit; break; }
+    await next(desk);
+  }
+  check(onPc === onBoth, 'the computer met ' + onBoth + ' and answered it there, later (again)');
+  await desk.locator('#btn-next').click();
+  await until(async () => (await pcHist(onPc)).length > 0, 8000, 'the computer\'s answer to ' + onPc + ' kept');
+  const older = (await devHist(onBoth)).at(-1), newest = (await pcHist(onPc)).at(-1);
+  check(older.at < newest.at && older.rating !== newest.rating, 'two answers to one word: the device\'s ' + older.at + ' ' + older.rating + ', the computer\'s ' + newest.at + ' ' + newest.rating);
+  await syncNow();
+  const both = [await devHist(onPc), await pcHist(onPc)];
+  check(JSON.stringify(both[0].at(-1)) === JSON.stringify(newest) && JSON.stringify(both[1].at(-1)) === JSON.stringify(newest),
+    'the same word answered on both: the newest answer (the computer\'s, ' + newest.at + ', ' + newest.rating + ') holds on both');
+  const pcOnly = [];
+  for (const f of await Array.fromAsync(Deno.readDir(PT + SCHED))) {
+    if (!(await read(DT + SCHED + f.name))) pcOnly.push(f.name);
+  }
+  check(pcOnly.length === 0, 'every word answered on the computer is on the device after a sync');
+
+  // a sentence flagged bad on the device
+  await dev.open('/words/it-en/study');
+  let withSentence = null;
+  for (let i = 0; i < 10 && !withSentence; i++) {
+    const r = await until(() => cur(study), 15000, 'an exercise');
+    if (r.sentence) { withSentence = r; break; }
+    await study.locator('#btn-skip').click();
+    await sleep(400);
+  }
+  check(!!withSentence, 'an exercise made from a sentence, on the device: ' + (withSentence && withSentence.sentence));
+  await study.locator('#btn-origin').click();
+  await study.locator('.wd-sheet [data-bad]').click();
+  await until(() => study.locator('.wd-toast').textContent().then(t => /will not be used again/.test(t)), 8000, 'the bad sentence\'s line');
+  await syncNow();
+  const blocked = (await json(PT + '/words/it-en/blocked.json')) || {};
+  check(Object.keys(blocked.refs || {}).includes(withSentence.sentence), 'the computer\'s list of bad sentences has it: ' + JSON.stringify(Object.keys(blocked.refs || {})));
+  const word = await desk.evaluate(async ([u]) => (await fetch('/words/api/word?code=it&gloss=en&key=' + encodeURIComponent(u))).json(), [withSentence.unit]);
+  check((word.sentences || []).some(s => s.ref === withSentence.sentence && s.blocked), 'and the computer\'s word page shows it blocked: it is gone from its exercises');
+
+  // the pair's settings, changed on both: the newer holds, nothing asked
+  async function setNewPerDay(pg, url, n) {
+    await pg.goto(url);
+    await pg.waitForSelector('.wd-settings');
+    await pg.locator('.wd-settings summary').click();
+    const box = pg.locator('[data-setting="new_per_day"] input');
+    await box.fill(String(n));
+    await box.press('Tab');
+    await until(() => pg.locator('.wd-toast').textContent().then(t => /Saved/.test(t)).catch(() => false), 8000, 'Saved.');
+  }
+  await setNewPerDay(study, dev.base + '/words/it-en/', 7);
+  await sleep(1200);
+  await setNewPerDay(desk, PB + '/words/it-en/', 9);
+  const perDay = async root => ((await json(root + '/words/it-en/pair.json')) || {}).settings?.new_per_day;
+  check(await perDay(DT) === 7 && await perDay(PT) === 9, 'the pair\'s settings changed on both: 7 new words a day on the device, 9 on the computer');
+  await syncNow();
+  check(await perDay(DT) === 9 && await perDay(PT) === 9, 'after a sync the newer (the computer\'s, 9) holds on both');
+  const ov = (await dev.devicePost('/settings/api/devices/overview')).body;
+  check(ov.status.pending === 0, 'nothing asked (no pending case)');
+  const line = (ov.settled || []).find(e => e.unit === 'wordpair:it-en');
+  check(line && line.what === 'newer' && !line.here_won, 'one line under Settled by sync: ' + JSON.stringify(line && {what: line.what, title: line.title}));
+
+  /* ---------------- 6.2: built again; replaced under an open study page ---------------- */
+  console.log('6.2 the computer builds it again: the next sync brings it, under an open study page');
+  const kept = {};
+  for (const u of onDevice) kept[u] = await read(DT + SCHED + fileOf(u));
+  await dev.open('/words/it-en/study');
+  await until(() => cur(study), 15000, 'an exercise on the open study page');
+  study.errors = study.errors || [];
+  const errorsBefore = (study.errors || []).length;
+  const madeBefore = (await devGet('/words/api/state?code=it&gloss=en')).pack;
+  const rebuilt = await py(['tests/app_device.py', 'words-pack', PT + PACK, '3']);
+  await syncNow();
+  const after = (await devGet('/words/api/state?code=it&gloss=en')).pack;
+  check(after.words === madeBefore.words + 3 && after.state === 'current', 'the device has the new pack: ' + madeBefore.words + ' -> ' + after.words + ' words, ' + after.state);
+  const ov2 = (await dev.devicePost('/settings/api/devices/overview')).body;
+  const packLine = (ov2.settled || []).find(e => e.what === 'pack');
+  check(packLine && packLine.size === rebuilt.size, 'one line on Devices with its size: ' + JSON.stringify(packLine && {title: packLine.title, size: packLine.size}));
+  check(ov2.status.pending === 0, 'and no question');
+  // the page open meanwhile goes on: answered, the next one drawn from the new pack
+  await answer(study);
+  await next(study);
+  await answer(study);
+  check((study.errors || []).length === errorsBefore, 'the open study page went on answering across the replacement, with no error');
+  for (const u of onDevice) {
+    const now = JSON.parse(await read(DT + SCHED + fileOf(u)));
+    const was = JSON.parse(kept[u]);
+    check(JSON.stringify(now.history.slice(0, was.history.length)) === JSON.stringify(was.history),
+      'the word answered before keeps its schedule: ' + u);
+  }
+  await dev.open('/m/settings/devices/');
+  const said = page.locator('[data-settled-what="pack"]');
+  await said.waitFor({timeout: 15000});
+  console.log('#', await said.textContent());
+  check(/came from .* in its newer version \(\d+ KB\)/.test(await said.textContent()), 'Settings → Devices on the device says it, with the size');
+
+  /* ---------------- 6.2: too little room ---------------- */
+  console.log('6.2 too little room: held, said, and brought by the next sync');
+  await Deno.writeTextFile(DT + '/free-bytes', '1000');
+  await py(['tests/app_device.py', 'words-pack', PT + PACK, '5']);
+  await syncNow();
+  await dev.open('/words/it-en/');
+  const behind = page.locator('[data-pack-state="behind"]');
+  await behind.waitFor();
+  check(/too little room/.test(await behind.textContent()) && (await behind.getAttribute('data-pack-action')) === 'sync',
+    'the pair\'s page says it is behind, and why: ' + await behind.textContent());
+  const held = ((await dev.devicePost('/settings/api/devices/overview')).body.settled || []).find(e => e.what === 'pack-held');
+  check(held && /too little room/.test(held.why), 'and Devices says it: ' + (held && held.why));
+  check((await devGet('/words/api/state?code=it&gloss=en')).pack.words === after.words, 'the pack here is as it was');
+  await Deno.remove(DT + '/free-bytes');
+  const sn = page.locator('[data-wd-sync]');
+  check((await sn.textContent()) === 'Sync now with ' + PC, 'with "' + await sn.textContent() + '"');
+  await sn.click();
+  await until(async () => (await devGet('/words/api/state?code=it&gloss=en')).pack.words === madeBefore.words + 5, 120000, 'the pack after Sync now');
+  check(true, 'Sync now on the pair\'s page brought it once there was room');
+  // the pack is in place a moment before the sync's step says so on Devices
+  let ov3 = [];
+  await until(async () => {
+    ov3 = (await dev.devicePost('/settings/api/devices/overview')).body.settled || [];
+    return !ov3.some(e => e.what === 'pack-held');
+  }, 15000, 'the held line gone').catch(() => {});
+  check(!ov3.some(e => e.what === 'pack-held'), 'and the held line is gone: ' + JSON.stringify(ov3.map(e => e.what)));
+
+  /* ---------------- the computer away: silence ---------------- */
+  console.log('the computer away (SIGSTOP)');
+  dev.partnerAway();
+  try {
+    const t0 = Date.now();
+    await dev.open('/words/de-en/');
+    await page.waitForSelector('[data-pack-state]', {timeout: 10000});
+    check(Date.now() - t0 < 10000, 'with the computer silent, a pair\'s page still opens at once (' + (Date.now() - t0) + ' ms): it waits on no computer');
+  } finally {
+    dev.partnerBack();
+  }
+  check((page.errors || []).length === 0, 'no page error on the device: ' + JSON.stringify(page.errors || []));
+  check(desk.errors.length === 0, 'no page error on the computer: ' + JSON.stringify(desk.errors));
+  console.log(`\nall ${n} checks passed`);
+} finally {
+  if (desk) await desk.context().close().catch(() => {});
+  await dev.close();
+}

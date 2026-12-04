@@ -32,6 +32,9 @@ tests/cardkit_harness.py serve_it), never the checkout's config/.
         the COMPUTER beside it: tests/sync_harness.py's whole install over TLS
         on 127.0.0.1:<port>, both job switches on (send and accept), Whisper
         and LaTeX as this machine has them.
+    python3 tests/app_device.py words-pack <path> <n>
+        a Words practice pack of Italian glossed in English at <path> (tests/words_fixture.py's, with <n> words
+        more), written beside it and put in place with one rename, as a computer's build does
     python3 tests/app_device.py post <scheme> <port> <route> [<json>] [<key>]
         one POST to an install on 127.0.0.1 (https: its certificate is not
         checked -- it is the partner the launcher started), with the launch key
@@ -252,6 +255,17 @@ def serve_device(tmp, port):
         app_limits.install(str(tmp / "limits.log"))
         stand_in_minter()
     tools_in_tree(tmp)
+    # THE ROOM LEFT, stood in (tests/app_words_pack.mjs): while <tmp>/free-bytes exists, the bytes it holds are what
+    # the device's disk has free (lib/lookuppage.py disk_free, which the practice pack's rules ask)
+    import lookuppage
+    real_free = lookuppage.disk_free
+
+    def free(folder):
+        try:
+            return int((tmp / "free-bytes").read_text())
+        except (OSError, ValueError):
+            return real_free(folder)
+    lookuppage.disk_free = free
     import serve
     serve.TLS_DIR = str(tmp / "tls")
     # the a0.7.5 P4 seams (tests/app_restart.mjs): each is off unless its variable is in the environment
@@ -352,6 +366,18 @@ def post(scheme, port, route, body="{}", key=""):
         c.close()
 
 
+def words_pack(path, n):
+    import words_fixture as F
+    extra = [F.W("parola" + "abcdefghij"[i], 400 + i, [("word", "word", 2)], pos="noun", gloss="word",
+                 sents=[F.S("Una parola%s nuova." % "abcdefghij"[i], "A new word.", "parola" + "abcdefghij"[i],
+                            "word")]) for i in range(n)]
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".new"
+    F.italian(tmp, extra=extra).close()
+    os.replace(tmp, path)
+    print(json.dumps({"path": path, "size": os.path.getsize(path)}))
+
+
 def orphan_watch():
     """APPDEV_PARENT=<pid>: this server ends when the launcher that started it is gone, however it went (a launcher
     killed outright cannot stop its children)."""
@@ -386,6 +412,8 @@ if __name__ == "__main__":
     elif len(sys.argv) == 4 and sys.argv[1] == "partner":
         os.chdir(str(REPO))
         serve_partner(sys.argv[2], int(sys.argv[3]))
+    elif len(sys.argv) == 4 and sys.argv[1] == "words-pack":
+        words_pack(sys.argv[2], int(sys.argv[3]))
     elif len(sys.argv) >= 5 and sys.argv[1] == "post":
         post(*sys.argv[2:7])
     else:

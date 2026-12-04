@@ -836,13 +836,24 @@ SCRIPT = r"""
       box.appendChild(row);
     }).catch(function (e) { box.hidden = true; say(e.message, true); });
   }
+  function mb(n) {
+    return n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, '') + ' MB' :
+      Math.max(1, Math.round(n / 1e3)) + ' KB';
+  }
   function drawSettled(ov) {
     var rows = ov.settled;
     list($('[data-settled]'), rows, rows ? 'Nothing so far.' : 'The rules of sync are not in this version yet.', function (e, li) {
       li.setAttribute('data-settled', e.id);
       li.setAttribute('data-settled-what', e.what);
       var who = e.partner_name || e.partner || 'a partner', line, small = when(e.at);
-      if (e.what === 'back') {
+      if (e.what === 'pack' || e.what === 'pack-first') {
+        // A PRACTICE PACK (lib/syncpacks.py): brought by the sync in its newer version, or fetched on a tap
+        line = (e.title || e.unit) + (e.what === 'pack' ? ' came from ' + who + ' in its newer version' : ' came from ' + who) +
+          (e.size ? ' (' + mb(e.size) + ').' : '.');
+      } else if (e.what === 'pack-held') {
+        line = (e.title || e.unit) + ': ' + who + ' has a newer one, which did not come: ' + (e.why || '') +
+          '. The next sync tries again.';
+      } else if (e.what === 'back') {
         line = (e.title || e.unit) + ' came back: ' + (e.deleted_here ? 'it was deleted here and changed on ' + who
                                                                        : 'it was deleted on ' + who + ' and changed here') +
           ', so the change won and it is on every device again.';

@@ -527,6 +527,11 @@ def op_have(partner, payload, body):
         out.update(syncbuilds.rows())
     except Exception as e:                     # noqa: BLE001 -- the rows travel anyway
         print("!! sync: the builds could not be listed: %s" % e, flush=True)
+    try:                                       # a0.8.0: the practice packs a device may take (lib/syncpacks.py)
+        import syncpacks
+        out.update(syncpacks.rows())
+    except Exception as e:                     # noqa: BLE001 -- the rows travel anyway
+        print("!! sync: the practice packs could not be listed: %s" % e, flush=True)
     return out, None
 
 
@@ -714,6 +719,20 @@ def local_file(sha):
     return None
 
 
+def _local_any(sha):
+    """A file this side serves by its sha256: a synced unit's, a build's or a drawing's (lane G), or a practice
+    pack's (a0.8.0, lib/syncpacks.py: a computer's, for a device)."""
+    p = local_file(sha)
+    for mod in ("syncbuilds", "syncpacks"):
+        if p is not None:
+            break
+        try:
+            p = __import__(mod).local_file(sha)
+        except Exception:                      # noqa: BLE001
+            p = None
+    return p
+
+
 def op_blob(partner, payload, body):
     """One chunk of a file, named by its sha256 -> ({"ok", "size", "chunk":
     sha256 of the bytes}, bytes).  Only a file of a synced unit is served."""
@@ -723,13 +742,7 @@ def op_blob(partner, payload, body):
         length = min(CHUNK_MAX, max(1, int(payload.get("length") or CHUNK)))
     except (TypeError, ValueError):
         return {"ok": False, "error": "bad request"}, None
-    p = local_file(sha)
-    if p is None:
-        try:                                   # lane G: a build's or a drawing's file
-            import syncbuilds
-            p = syncbuilds.local_file(sha)
-        except Exception:                      # noqa: BLE001
-            p = None
+    p = _local_any(sha)
     if p is None:
         return {"ok": False, "error": "no such file"}, None
     with open(p, "rb") as fh:
@@ -770,13 +783,7 @@ def op_blobs(partner, payload, body):
     for sha in shas[:BLOBS_BATCH]:
         if not _is_sha(sha):
             continue
-        p = local_file(sha)
-        if p is None:
-            try:                                   # lane G: a build's or a drawing's file
-                import syncbuilds
-                p = syncbuilds.local_file(sha)
-            except Exception:                      # noqa: BLE001
-                p = None
+        p = _local_any(sha)
         try:
             size = os.path.getsize(p) if p else None
         except OSError:
@@ -1083,7 +1090,8 @@ def op_end(partner, payload, body):
 
 OPS = {"sync.end": op_end, "sync.have": op_have, "sync.unit": op_unit, "sync.blob": op_blob, "sync.nudge": op_nudge,
        "sync.offer": op_offer, "sync.need": op_need, "sync.put": op_put, "sync.apply": op_apply,
-       "sync.alive": op_alive, "sync.units": op_units, "sync.blobs": op_blobs, "sync.puts": op_puts}
+       "sync.alive": op_alive, "sync.units": op_units, "sync.blobs": op_blobs, "sync.puts": op_puts,
+       "sync.packs": lambda partner, payload, body: __import__("syncpacks").op_packs(partner, payload, body)}
 
 
 def register():
@@ -1615,6 +1623,17 @@ class Pull:
             self.out["failed"]["builds"] = str(e)
         except Exception as e:                      # noqa: BLE001 -- builds never stop sync
             self.out["failed"]["builds"] = "%s" % e
+        # a0.8.0: on a device, the computer's newer practice packs of the pairs it came from (lib/syncpacks.py)
+        if only is None and self.transport is None:
+            try:
+                import syncpacks
+                self.out["packs"] = syncpacks.after_pull(self, got)
+            except Failed as e:
+                if e.transport:
+                    raise
+                self.out["failed"]["packs"] = str(e)
+            except Exception as e:                  # noqa: BLE001 -- a pack never stops sync
+                self.out["failed"]["packs"] = "%s" % e
         # a0.7.1, 4A: which units the partner holds at the very hash held here (Remove from this device, freeing)
         self._agreed(theirs, only)
         if only is None:

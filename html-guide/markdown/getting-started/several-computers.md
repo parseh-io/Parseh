@@ -109,8 +109,10 @@ Sync compares **units**, and a unit is always taken whole:
 
 **This computer's own settings never sync**: the zoom, the port, the network
 doors, the certificate, the job switches, what it holds and its partners.
-Caches, downloaded models, dictionaries, sentences and the Words door's
-practice packs never sync either: each computer fetches or builds its own.
+Caches, downloaded models, dictionaries and sentences never sync either:
+each computer fetches its own. Each computer builds its own Words
+practice packs; a device in the app gets a paired computer's with the sync
+([Words on another device](../words/other-devices.md)).
 
 **Pictures, recordings and built pages** are copied whole; they never
 change once written, so they cannot disagree.
