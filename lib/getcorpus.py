@@ -41,9 +41,9 @@ reads (lib/corpus.py says why).
 
 SENTENCES FROM OUTSIDE TATOEBA (the improvements brief 6.8): each computer
 fetches the pair's other collections itself, here, after Tatoeba's -- CoVoST 2,
-the stories (African Storybook, StoryWeaver), Wikivoyage's phrasebooks and
-Global Voices as pairs a person translated (`xpair`), Common Voice's sentences
-and the treebanks as sentences nobody translated (`solo`).  lib/outside/
+the stories (African Storybook, StoryWeaver) and Global Voices as pairs a
+person translated (`xpair`), Common Voice's sentences and the treebanks as
+sentences nobody translated (`solo`).  lib/outside/
 reads each from a fixed address and checks it; plan() lists them with their
 sizes, every one ticked at first, and the pair's page may leave any out (the
 choice is kept beside the corpus, `<pair>.leave.json`).  A collection that
@@ -539,6 +539,19 @@ def collections_for(code, gloss):
     for c in out:
         c["ticked"] = not c["why"] and c["key"] not in gone
     return out
+
+
+def no_longer_offered(code, gloss, keys):
+    """Of the collections a corpus holds or names (`keys`), those the pair is no
+    longer offered: a corpus that has one is a corpus whose collections changed,
+    and the pair's page offers to get the sentences again.  Its translated rows
+    are never drawn into a pack (wordpack reads only corpus.PAIR_GROUPS')."""
+    if not OUTSIDE:
+        return []
+    L = _known(code, "language")
+    G = _known(gloss, "gloss language")
+    have = {c["key"] for c in collect.offered(L.key, G.code)}
+    return sorted(k for k in set(keys) if k != "tatoeba" and k not in have)
 
 
 def plan(code, gloss="en", keep=False, *, probe=True):

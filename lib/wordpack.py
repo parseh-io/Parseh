@@ -64,7 +64,7 @@ SOLO_ORIGIN = "solo"
 NATIVE_BONUS = 1.5
 NATIVE_SKILL = 5
 # THE GROUPS INSIDE A SOURCE (the improvements brief 6.8): source 1's pairs from outside Tatoeba carry their
-# collection's group (corpus.PAIR_GROUPS: CoVoST's and the stories' 0, level with Tatoeba's; the phrasebooks' 1;
+# collection's group (corpus.PAIR_GROUPS: CoVoST's and the stories' 0, level with Tatoeba's;
 # Global Voices' 2).  A later group's sentence only takes a place an earlier one left open: in a word's pool
 # its score counts this much more for each group (a score is about 2 to 9, its costs at most some 20), so
 # it never pushes an earlier group's out, and `choose` takes the groups one after the other.
@@ -793,8 +793,10 @@ class _Builder:
         own: Tatoeba's rows as they are, then the outside ones with their ids moved past Tatoeba's
         (`x_offset`), each pair's words still one run of `tok` in pair order.  `df` gains their counts.  A
         Global Voices pair translated on both sides (`piv`) joins `pivot` instead: source 4.  The corpus file
-        is not written (it is opened read-only); the temporary tables go with the connection."""
+        is not written (it is opened read-only); the temporary tables go with the connection.  A row of a
+        collection corpus.PAIR_GROUPS does not name (one Words no longer uses) is never drawn."""
         c = self.c
+        known = "p.coll IN (%s)" % ", ".join("'%s'" % k for k in sorted(self.corpus.PAIR_GROUPS))
         off = c.execute("SELECT COALESCE(MAX(id), 0) FROM main.pair").fetchone()[0]
         self.x_offset, self.outside = off, True
         nums = ", src_no, dst_no, src_by, dst_by" if self.numbers else ""
@@ -803,19 +805,19 @@ class _Builder:
                   "credit TEXT)")
         c.execute("INSERT INTO temp.pair (id, src, dst%s) SELECT id, src, dst%s FROM main.pair" % (nums, nums))
         c.execute("INSERT INTO temp.pair (id, src, dst, coll, grp, ref, credit) "
-                  "SELECT id + ?, src, dst, coll, grp, ref, credit FROM main.xpair WHERE piv = 0", (off,))
+                  "SELECT id + ?, src, dst, coll, grp, ref, credit FROM main.xpair p WHERE piv = 0 AND " + known, (off,))
         c.execute("CREATE TEMP TABLE tok (word TEXT NOT NULL, pair_id INTEGER NOT NULL)")
         c.execute("INSERT INTO temp.tok (word, pair_id) SELECT word, pair_id FROM main.tok ORDER BY rowid")
         c.execute("INSERT INTO temp.tok (word, pair_id) SELECT t.word, t.xpair_id + ? FROM main.xtok t "
-                  "JOIN main.xpair p ON p.id = t.xpair_id WHERE p.piv = 0 ORDER BY t.rowid", (off,))
+                  "JOIN main.xpair p ON p.id = t.xpair_id WHERE p.piv = 0 AND %s ORDER BY t.rowid" % known, (off,))
         c.execute("CREATE INDEX temp.tok_ix ON tok(word)")
         c.execute("CREATE TEMP TABLE df (word TEXT PRIMARY KEY, n INTEGER NOT NULL)")
         c.execute("INSERT INTO temp.df SELECT word, n FROM main.df")
         c.execute("INSERT INTO temp.df (word, n) SELECT t.word, COUNT(*) FROM main.xtok t "
-                  "JOIN main.xpair p ON p.id = t.xpair_id WHERE p.piv = 0 GROUP BY t.word "
+                  "JOIN main.xpair p ON p.id = t.xpair_id WHERE p.piv = 0 AND " + known + " GROUP BY t.word "
                   "ON CONFLICT(word) DO UPDATE SET n = n + excluded.n")
-        self.xgrp = {pid + off: g for pid, g in c.execute("SELECT id, grp FROM main.xpair WHERE piv = 0 AND grp > 0")}
-        if c.execute("SELECT 1 FROM main.xpair WHERE piv = 1 LIMIT 1").fetchone():
+        self.xgrp = {pid + off: g for pid, g in c.execute("SELECT id, grp FROM main.xpair p WHERE piv = 0 AND grp > 0 AND " + known)}
+        if c.execute("SELECT 1 FROM main.xpair p WHERE piv = 1 AND %s LIMIT 1" % known).fetchone():
             poff = c.execute("SELECT COALESCE(MAX(id), 0) FROM main.pivot").fetchone()[0] if self.pivots else 0
             c.execute("CREATE TEMP TABLE pivot (id INTEGER PRIMARY KEY, src TEXT NOT NULL, dst TEXT NOT NULL, "
                       "src_no INTEGER, dst_no INTEGER, src_by TEXT, dst_by TEXT, via TEXT NOT NULL, mid TEXT NOT NULL, "
@@ -828,10 +830,11 @@ class _Builder:
                           "FROM main.pivot" % ((", mid_by",) * 2 if self.mid_by else ("", "")))
                 c.execute("INSERT INTO temp.ptok SELECT word, pivot_id FROM main.ptok ORDER BY rowid")
             c.execute("INSERT INTO temp.pivot (id, src, dst, via, mid, routes, coll, grp, ref, credit) "
-                      "SELECT id + ?, src, dst, '', '', 1, coll, grp, ref, credit FROM main.xpair WHERE piv = 1",
+                      "SELECT id + ?, src, dst, '', '', 1, coll, grp, ref, credit FROM main.xpair p WHERE piv = 1 "
+                      "AND " + known,
                       (poff,))
             c.execute("INSERT INTO temp.ptok SELECT t.word, t.xpair_id + ? FROM main.xtok t "
-                      "JOIN main.xpair p ON p.id = t.xpair_id WHERE p.piv = 1 ORDER BY t.rowid", (poff,))
+                      "JOIN main.xpair p ON p.id = t.xpair_id WHERE p.piv = 1 AND %s ORDER BY t.rowid" % known, (poff,))
             c.execute("CREATE INDEX temp.ptok_ix ON ptok(word)")
             self.pivots, self.x_piv, self.mid_by = True, True, True
 

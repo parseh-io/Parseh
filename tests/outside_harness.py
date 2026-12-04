@@ -10,11 +10,11 @@ from a LOCAL FAKE SERVER started here (never the network):
     their sizes put in MEASURED so the plan asks nothing;
   * the stories' three archives (lib/outside/storybooks.py), with a Spanish story
     of three pages and its English text, their content digests put in REPOS;
-  * Wikivoyage's Spanish phrasebook is NOT on the fake server: it "could not be
-    had", and the page says so;
-  * Common Voice's Spanish sentences point at the fake server too, which has none:
-    the test leaves them out on the page, so they are never asked for;
-  * Global Voices is not offered (its real reader reads OPUS's zips);
+  * Common Voice's Spanish sentences point at the fake server too, which has
+    none: they "could not be had", and the page says so;
+  * Global Voices is offered as on any computer, and the test leaves it out on
+    the page, so it is never asked for (its address is not the fake server's:
+    asked, it would be refused and said in the log);
   * a Spanish dictionary (horno in the topic "cooking"), the frequency list never
     fetched (getfreq.pack_plan says "here").
 
@@ -171,19 +171,16 @@ def serve_it(tmp, port):
     dl = sum(p.stat().st_size for p in (tmp / "fake" / "tatoeba").rglob("*.bz2"))
     getcorpus.MEASURED[("es", "en")] = (dl, 60_000)
     getcorpus.SOLO_MEASURED[("es", "en")] = 4_000
-    from outside import collect, commonvoice, phrasebook, storybooks
+    from outside import commonvoice, storybooks
     for repo, digest in digests.items():
         slug, commit, _d = storybooks.REPOS[repo]
         storybooks.REPOS[repo] = (slug, commit, digest)
     storybooks.archive_url = lambda repo: "%s/stories/%s.tar.gz" % (base, repo)
-    phrasebook.raw_url = lambda title, revision: "%s/phrasebook/%s" % (base, title.replace(" ", "_"))
     commonvoice.file_url = lambda code: "%s/commonvoice/%s.txt" % (base, code)
     # CoVoST as offered on a computer that has pyarrow (this suite's Python may not): only its place on a
     # Persian pair's page is looked at, never fetched (the address check below refuses any)
     from outside import covost
     covost.available = lambda: (True, "")
-    offered = collect.offered
-    collect.offered = lambda code, gloss: [c for c in offered(code, gloss) if c["key"] != "globalvoices"]
     import getfreq
 
     def no_list(code, gloss):

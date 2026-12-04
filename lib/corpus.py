@@ -114,11 +114,12 @@ def solo_group(coll):
 # THE TRANSLATED COLLECTIONS FROM OUTSIDE TATOEBA (the improvements brief 6.1
 # to 6.5) and their group inside source 1, decided with the owner: Tatoeba's
 # pairs, CoVoST's and the stories' are equals ("keep them level", group 0);
-# then the phrasebooks; then Global Voices.  A sentence of a later group only
-# takes a place the earlier ones left open.  They are kept in `xpair`, never
-# in `pair`, so the reading help never shows one.
+# then Global Voices (2).  A sentence of a later group only takes a place the
+# earlier ones left open.  They are kept in `xpair`, never in `pair`, so the
+# reading help never shows one.  A row of a collection not named here (one
+# Words no longer uses, in a corpus fetched before) is never drawn.
 PAIR_GROUPS = {"tatoeba": 0, "covost": 0, "storybooks": 0, "storyweaver": 0,
-               "phrasebook": 1, "globalvoices": 2}
+               "globalvoices": 2}
 
 SCHEMA = """
 PRAGMA journal_mode = OFF;
@@ -245,8 +246,8 @@ CREATE TABLE coll (
   left_out  TEXT NOT NULL DEFAULT ''
 );
 -- PAIRS A PERSON TRANSLATED, FROM OUTSIDE TATOEBA (lib/outside/: CoVoST 2, the
--- stories, the phrasebooks, Global Voices).  Never in `pair`, so the reading
--- help never shows one; only the Words door reads them (wordpack merges them
+-- stories, Global Voices).  Never in `pair`, so the reading help never
+-- shows one; only the Words door reads them (wordpack merges them
 -- with `pair` for its build).  The same shape as `pair` without Tatoeba's
 -- numbers, plus:
 --   `coll`, `grp`  the collection and its group inside the source (PAIR_GROUPS)

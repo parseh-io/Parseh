@@ -73,7 +73,7 @@ freezing cold!".
 | `lib/wordgen.py` | a unit and its state in, an `:::exercise` block and its origin out; typed-answer judging |
 | `lib/wordstore.py` | `words/<key>-<gloss>/`: schedules, settings, placement, blocked list, the queue, adding |
 | `lib/wordspage.py`, `lib/words.js`, `lib/words.css` | the door's pages and their client |
-| `lib/outside/` | sentences from outside Tatoeba: seven readers, each from a fixed address with its digest (lane E, below) |
+| `lib/outside/` | sentences from outside Tatoeba: six readers, each from a fixed address with its digest (lane E, below) |
 | `lib/getfreq.py` | a language's frequency list, `corpus/<key>.freq.txt` (lane I) |
 | `lib/wordlevels.py` | a CEFR list imported for a language, `corpus/<key>.cefr.txt`, and the names it gives the bands (lane I) |
 | `markdown/exlex/mdparser.py`, `markdown/app/htmlgen.py`, `markdown/app/static/app.js` | typed blank, `translate-sentence` |
@@ -1180,7 +1180,7 @@ The package is `lib/outside/`, not `lib/collections/`: `lib/` is first on `sys.p
 named `collections` would hide Python's own.
 
 Every reader fetches from a fixed address and checks a SHA-256 written in the code (a GitHub commit,
-a wiki revision, a Hugging Face commit, a file of Facebook's), or, where the store gives no digest
+a Hugging Face commit, a file of Facebook's), or, where the store gives no digest
 (the OPUS object store), the size and the ETag. A file that does not match is refused and deleted.
 The User-Agent is `lib/project.py`'s (`Parseh/<version> (+<repository>)`), never a person.
 
@@ -1189,7 +1189,6 @@ The User-Agent is `lib/project.py`'s (`Parseh/<version> (+<repository>)`), never
 | `covost.py` | CoVoST 2 (fa, ca, ar both ways with English) | Parquet files of `fixie-ai/covost2` at a fixed commit, read in parts; the authors' own TSV files | CC0 | pairs, group 0 |
 | `storybooks.py` | African Storybook (Global Storybooks) | three commits of `global-asp`, `sbc-source`, `asp-source` as codeload archives | CC BY 3.0 | pairs page by page, group 0 |
 | `storyweaver.py` | StoryWeaver (Pratham Books) through `global-asp/pb-source` | one codeload archive | CC BY 4.0 | hi-en pairs page by page, group 0 |
-| `phrasebook.py` | Wikivoyage phrasebooks | one revision of each page, raw | CC BY-SA 4.0 | pairs, group 1 |
 | `globalvoices.py` | Global Voices from OPUS (v2018q4) | link files whole; the English zip read in parts | CC BY 3.0 | pairs, group 2 (4 where both sides name a translator: pivoted) |
 | `commonvoice.py` | Common Voice's sentence collector (`server/data/<lang>/sentence-collector.txt` at a commit) | one file per language | CC0 | sentences, solo group 2 |
 | `treebank.py` | UD 2.19 PerDT, Seraji, AnCora | three CoNLL-U files each at the tag's commit | CC BY-SA 4.0 / CC BY 4.0 | sentences with each word's lemma and part, solo group 3 |
@@ -1224,10 +1223,6 @@ adds it." pyarrow is in `environment.yml`, `lib/runtime.py` PACKAGES and on the 
   a page whose sentences do not pair and is too long to be one (a page whose sentences pair one to one
   gives one pair per sentence; otherwise the page is one pair if both sides fit) · not in the
   language's script. Reference `story:<number>:<page>.<sentence>` (`storyweaver:` for StoryWeaver).
-* **Phrasebooks.** Entries from definition lists, `'''bold''':` lines and tables with an English
-  column. Left out: no English · a blank to fill · words to choose among · only a transliteration ·
-  one word · the same entry again. Each phrasing of an entry (a slash, "or", a bracket) is its own
-  pair. Reference `phrasebook:<lang>:<revision>:<entry>.<phrasing>`.
 * **Global Voices.** Left out: a story missing from the files · a story with no author named · not one
   sentence to one sentence · inside a quote · a title, headline or caption · empty · not in the
   language's script · outside the length range · the two sides do not say the same thing · the same
@@ -1277,10 +1272,6 @@ global-asp has no English, so the English comes from sbc-source and asp-source. 
 ten stories read by hand line up page by page, though the English is free and one story's last pages
 are shifted by one.
 
-Phrasebooks (taken / in range): fa 118/61, hi 72/49, ca 105/83, ar 71/17, ar.egy 60/15, it 150/102,
-ja 194/116, fr 286/155, de 152/117, tr 14/4, es 148/103, zh 84/38. The Egyptian Arabic page writes
-its phrases in Arabic script beside a transliteration.
-
 Global Voices (links read → in range → taken at 0.20, pivoted):
 
 | Language | Links | In range | Taken | Pivoted | English read | Seconds |
@@ -1304,11 +1295,12 @@ Treebanks (taken / in range): PerDT 29,033/22,048 (53 MB), Seraji 5,996/2,979 (1
 ### Into the corpus, the pack and the pages (lane E, phase 2; brief 6.8)
 
 **Which collections a pair has** is `outside/collect.py` `offered(code, gloss)`, in drawing order:
-CoVoST 2, African Storybook, StoryWeaver, Wikivoyage, Global Voices (the translated ones), then Mozilla
+CoVoST 2, African Storybook, StoryWeaver, Global Voices (the translated ones), then Mozilla
 Common Voice and the treebanks (the ones nobody translated). Each entry names its licence, where it comes
 from, its download and what it keeps (measured where measured: `DOWNLOAD`, `SENTENCES`, the archives' and
 pages' sizes; `PAIR_BYTES = 350` and `SOLO_BYTES = 220` a kept sentence), and `why` where it cannot be had
-here (CoVoST without pyarrow). A variety gets only its own phrasebook. `fetch(key, ...)` runs the reader.
+here (CoVoST without pyarrow). A variety gets only what is written in it, and none of these is: Egyptian
+Arabic gets nothing from outside. `fetch(key, ...)` runs the reader.
 
 **The person's choice** is `corpus/<pair>.leave.json` (`getcorpus.leave_out`, `left_out`): every collection
 is ticked at first; the pair's page sends the ones unticked with *Get* (`/lookup/api/getcorpus`
@@ -1342,8 +1334,7 @@ is the same for every row and is kept once in `coll.credit`. `outside.origin_fie
 **The practice pack** (`wordpack.Build.merge_outside`) reads `xpair` through TEMP tables named `pair`,
 `tok`, `df` (and `pivot`, `ptok` for Global Voices' pivoted rows) that shadow the read-only corpus's for the
 build, with the outside ids moved past Tatoeba's. `lengths()` reads `main.tok`: the length range stays
-Tatoeba's own. The groups (`corpus.PAIR_GROUPS`: Tatoeba, CoVoST and the stories 0, the phrasebooks 1,
-Global Voices 2; `corpus.SOLO_GROUPS`: Tatoeba 1, Common Voice 2, the treebanks 3) are kept by `choose()`,
+Tatoeba's own. The groups (`corpus.PAIR_GROUPS`: Tatoeba, CoVoST and the stories 0, Global Voices 2; `corpus.SOLO_GROUPS`: Tatoeba 1, Common Voice 2, the treebanks 3) are kept by `choose()`,
 which takes the groups one after another (the long sentences, then the short, of each): **a later group
 only fills a place an earlier one left open**. Outside pairs are source 1 (a pivoted Global Voices pair 4);
 outside solos are source 5. The origin carries `collection`, `group`, `licence`, `credit`, `link`,
@@ -1368,8 +1359,16 @@ unticked and greyed, with its reason; the other collections need only the standa
 
 Tests: `tests/test_outside_corpus.py` (the build, the choice, the plan, the language check),
 `tests/test_outside_pack.py` (the groups, credits, the reading help, the lengths), `tests/words_outside.mjs`
-(the page, driven: a fake server for Tatoeba's exports, the stories and the phrasebook; a word studied from a
-story with its credit).
+(the page, driven: a fake server for Tatoeba's exports, the stories and Common Voice; a word studied from a
+story with its credit), `tests/test_outside_gone.py` (a collection Words dropped: never offered, fetched,
+drawn or named).
+
+**A collection Words dropped** (Wikivoyage's phrasebooks, 2026-12-04, after the second evaluation): its
+reader and every row of it are gone. A corpus fetched with it is a corpus whose collections changed:
+`getcorpus.no_longer_offered` names what it holds that the pair is no longer offered, `wordspage.corpus_state`
+leaves it out of `collections` and says `changed`, and the pair's page says so without naming it
+(`[data-coll-changed]`) and offers *Get the sentences again…*. `merge_outside` reads only the rows of the
+collections `corpus.PAIR_GROUPS` names, so a pack never draws one, whatever corpus it is built from.
 
 ## Units and keys
 

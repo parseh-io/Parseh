@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "lib"))
 import outside                                     # noqa: E402
 from outside import (commonvoice, covost, globalvoices, httpparts,   # noqa: E402
-                     phrasebook, storybooks, storyweaver, treebank)
+                     storybooks, storyweaver, treebank)
 
 try:
     import pyarrow  # noqa: F401
@@ -515,80 +515,8 @@ class Stories(unittest.TestCase):
         self.assertFalse(storyweaver.offered("fa", "en"))
 
 
-# ------------------------------------------------------------ 6.4 phrasebooks
-PAGE = """Intro text.
-
-==Pronunciation==
-; a : not a phrase
-
-==Phrase list==
-{{infobox|Common signs|
-; OPEN : باز
-; CLOSED : بسته}}
-===Basics===
-; Hello : salâm (سَلام)
-; How are you? : hâlè šomâ chetor ast? (حالِ شما چطور است؟)
-; My name is ______ . : esmam ______ ast (اسم من ______ است)
-; Thank you very much.
-: xeyli mamnun (خیلی ممنون)
-: merci (مرسی)
-; I speak only a little.
-: kami harf mizanam
-; I can't speak Persian [well].
-: nemitavânam [xub] Fârsi harf bezanam (نمی‌توانم [خوب] فارسی حرف بزنم)
-'''Good night''': šab bexeyr شب بخیر
-
-==Learning more==
-; After : بعد از این
-"""
-TABLE = """==Hindi Phrases==
-{| class="wikitable"
-!English
-!Hindi
-!Pseudo-phoneticisation
-|-
-|How are you?||आप कैसे हैं?||aap kaise hain
-|-
-|Hello||नमस्ते||nuh-muhss-teh
-|}
-==Learning more==
-"""
-
-
-class Phrasebooks(unittest.TestCase):
-    def test_what_is_taken_and_what_is_left_out(self):
-        c = outside.Counts()
-        got = list(phrasebook.pairs_from("fa", "en", PAGE, "Persian phrasebook", 7, c))
-        self.assertEqual([(p.src, p.dst) for p in got],
-                         [("حالِ شما چطور است؟", "How are you?"),
-                          ("خیلی ممنون", "Thank you very much."),
-                          ("شب بخیر", "Good night")])
-        self.assertEqual(c.left(), {"a one-word entry": 2, "an entry with a blank to fill": 1,
-                                    "an entry with only a transliteration": 1,
-                                    "an entry with words to choose among": 1})
-        self.assertEqual(got[0].group, outside.PHRASEBOOK)
-        self.assertEqual(got[0].credit["licence"], "CC BY-SA 4.0")
-        self.assertEqual(got[0].credit["link"], "https://en.wikivoyage.org/wiki/Persian_phrasebook")
-        self.assertIn("oldid=7", got[0].credit["revision"])
-        back = list(phrasebook.pairs_from("en", "fa", PAGE, "Persian phrasebook", 7))
-        self.assertEqual((back[0].src, back[0].dst), ("How are you?", "حالِ شما چطور است؟"))
-
-    def test_a_table_and_a_latin_page(self):
-        got = list(phrasebook.pairs_from("hi", "en", TABLE, "Hindi phrasebook", 1))
-        self.assertEqual([(p.src, p.dst) for p in got], [("आप कैसे हैं?", "How are you?")])
-        latin = ("==Phrase list==\n; How are you? : Com estàs? (''kohm uhs-TAHS?'') (informal); "
-                 "Com està? (''kohm uhs-TAH?'') (formal)\n; Hello. : Hola. (''OH-lah''). For the formal "
-                 "equivalent see below.\n==Learning more==\n")
-        got = list(phrasebook.pairs_from("ca", "en", latin, "Catalan phrasebook", 1))
-        self.assertEqual([p.src for p in got], ["Com estàs?", "Com està?"])
-
-    def test_a_variety_gets_its_own_page_only(self):
-        self.assertEqual(phrasebook.page_for("ar.egy", "en")[1][0], "Egyptian Arabic phrasebook")
-        self.assertEqual(phrasebook.page_for("ar", "en")[1][0], "Arabic phrasebook")
-        self.assertIsNone(phrasebook.page_for("ar.lev", "en"))
-        self.assertIsNone(phrasebook.page_for("fa", "it"))
-        self.assertEqual(phrasebook.page_for("en", "fa")[0], "fa")
-
+# ------------------------------------------------------------ the agent
+class Agent(unittest.TestCase):
     def test_the_agent_names_the_project_not_a_person(self):
         import project
         self.assertIn(project.GITHUB_URL, outside.UA)

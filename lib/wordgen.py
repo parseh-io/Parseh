@@ -78,7 +78,7 @@ SOURCES = {1: "tatoeba", 2: "wiktionary", 3: "chunk", 4: "pivot", 5: "solo", 6: 
 # THE COLLECTIONS A SENTENCE WITH NO TRANSLATION COMES FROM, by the key its origin names
 # (corpus.SOLO_GROUPS); one an origin names itself ("name") is called so
 COLLECTIONS = {"tatoeba": "Tatoeba", "commonvoice": "Mozilla Common Voice", "covost": "CoVoST 2",
-               "storybooks": "African Storybook", "storyweaver": "StoryWeaver", "phrasebook": "Wikivoyage",
+               "storybooks": "African Storybook", "storyweaver": "StoryWeaver",
                "globalvoices": "Global Voices"}
 # THE MIDDLE LANGUAGES A PIVOT MAY GO THROUGH (getcorpus.PIVOTS), by their ISO 639-3 code as
 # Tatoeba files them: Portuguese and Russian are no language Parseh teaches, so the registry
