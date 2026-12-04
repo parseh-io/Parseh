@@ -1,0 +1,246 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { chromium } from 'npm:playwright-core@1.52.0';
+// Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/words_outside.mjs
+//      WORDS_SHOTS=<dir> saves the screenshots
+//
+// SENTENCES FROM OUTSIDE TATOEBA, FETCHED FROM THE PAGE (the a0.8.0 improvements' 6.8, lane E), on the real hub
+// (tests/outside_harness.py: words_harness.py's tree, the real lib/getcorpus.py, lib/outside/ and lib/wordpack.py,
+// and a LOCAL FAKE SERVER for Tatoeba's exports, the stories' archives, the phrasebook and Common Voice -- never
+// the network), with a mouse at 1280x800 and a finger at 390x844 in the app mode:
+//
+//  0) SETTINGS, READING HELP: the Spanish-English sentences' size line names each collection with its licence
+//  a) "GET THE SENTENCES HERE" lists each collection the pair has, every one ticked, with its licence and its
+//     size; leaving Common Voice out lowers the download said and the Get button's
+//  b) GET: the pair's page names what came from where -- the stories taken, the phrasebook that could not be
+//     had and why, Common Voice left out by you -- and Common Voice was never asked for
+//  c) the practice pack is built from the page, by the real builder, and names the collection it drew on
+//  d) HORNO, whose only usable sentences are a story's, is studied from one on the computer and in the app at
+//     390px; the ⓘ sheet credits the story: its title, author, translator, African Storybook, CC BY 3.0, and
+//     both texts linked
+//  e) "Get the sentences again" (the phrasebook failed) remembers the choice: Common Voice still unticked
+//  f) nothing went wrong: no page error, no traceback, the checkout's config/ as it was
+const root = await Deno.realPath(new URL('..', import.meta.url));
+Deno.chdir(root);
+const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
+const SHOTS = Deno.env.get('WORDS_SHOTS') || '';
+const TMP = await Deno.makeTempDir({prefix: 'parseh-words-outside-'});
+const td = new TextDecoder();
+let passed = 0;
+const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
+const eq = (a, b, m) => {
+  if (JSON.stringify(a) !== JSON.stringify(b)) throw Error(`FAIL: ${m}\n     got  ${JSON.stringify(a)}\n     want ${JSON.stringify(b)}`);
+  passed++;
+  console.log('  ok', m);
+};
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function run(cmd, args) {
+  const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped'}).output();
+  return {code: o.code, out: td.decode(o.stdout), err: td.decode(o.stderr)};
+}
+function freePort() { const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const p = l.addr.port; l.close(); return p; }
+function drain(stream, sink) {
+  (async () => { const r = stream.pipeThrough(new TextDecoderStream()).getReader();
+    for (;;) { const {value, done} = await r.read(); if (done) break; sink.push(value); } })();
+}
+const OWN = 'import sys,hashlib;sys.path.insert(0,"tests");import configguard;s=configguard.snapshot();print(hashlib.sha1(repr(sorted(s.items())).encode()).hexdigest())';
+const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Mobile Safari/537.36';
+
+const configBefore = (await run(PY, ['-c', OWN])).out;
+const built = await run(PY, ['tests/outside_harness.py', 'build', TMP]);
+if (built.code) throw Error('the tree could not be built:\n' + built.err + built.out);
+const log = [];
+const PORT = freePort();
+const hub = new Deno.Command(PY, {args: ['tests/outside_harness.py', 'serve', TMP, String(PORT)], cwd: root, stdout: 'piped', stderr: 'piped'}).spawn();
+drain(hub.stdout, log); drain(hub.stderr, log);
+const B = `http://127.0.0.1:${PORT}`;
+for (const t = Date.now();;) {
+  try { const r = await fetch(B + '/__activity'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
+  if (Date.now() - t > 90000) throw Error('the hub did not start:\n' + log.join(''));
+  await sleep(250);
+}
+const KNOWN = [/\/mt\/(en-en|engine)\/meta\.json/, /Failed to load resource: the server responded with a status of 404/];
+const errors = [];
+function watch(page, label) {
+  page.on('pageerror', e => errors.push(`${label}: pageerror: ${e.message}`));
+  page.on('console', m => { if (m.type() === 'error' && !KNOWN.some(k => k.test(m.text()))) errors.push(`${label}: console: ${m.text()}`); });
+  page.on('response', r => { if (r.status() >= 400 && r.status() !== 404) errors.push(`${label}: ${r.status()} ${r.request().method()} ${r.url()}`); });
+}
+async function shot(page, name) {
+  if (!SHOTS) return;
+  await Deno.mkdir(SHOTS, {recursive: true});
+  await page.screenshot({path: `${SHOTS}/${name}.png`, fullPage: true});
+}
+async function until(f, ms = 10000, what = '') {
+  const t = Date.now();
+  for (;;) { const v = await f(); if (v) return v; if (Date.now() - t > ms) throw Error('FAIL: timed out waiting for ' + what); await sleep(100); }
+}
+let browser, failure;
+async function ctxOf(phone) {
+  const opts = phone ? {viewport: {width: 390, height: 844}, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: ANDROID}
+    : {viewport: {width: 1280, height: 800}};
+  const ctx = await browser.newContext(opts);
+  const mode = phone ? 'mobile' : 'browser';
+  await ctx.addCookies([{name: 'parseh_mode', value: mode, url: B}]);
+  await ctx.addInitScript(m => { try { localStorage.setItem('parseh_mode', m); } catch (e) {} }, mode);
+  if (phone) {
+    // the app mode, as words_door.mjs shows it to the pages: the cookie `parseh_app` its server sets
+    await ctx.addInitScript(() => {
+      const d = Object.getOwnPropertyDescriptor(Document.prototype, 'cookie');
+      Object.defineProperty(document, 'cookie', {configurable: true, set(v) { d.set.call(document, v); },
+        get() { const c = d.get.call(document); return c + (c ? '; ' : '') + 'parseh_app=android'; }});
+    });
+  }
+  return ctx;
+}
+async function open(ctx, path, label) {
+  const page = await ctx.newPage();
+  watch(page, label || path);
+  await page.goto(B + path);
+  return page;
+}
+const sideways = page => page.evaluate(() => document.scrollingElement.scrollWidth - innerWidth);
+const cur = page => page.evaluate(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current());
+async function setting(page, key, value) {
+  const row = page.locator(`.wd-settings [data-setting="${key}"]`);
+  const box = row.locator('input[type="checkbox"]');
+  const resp = page.waitForResponse(r => r.url().endsWith('/words/api/settings') && r.request().method() === 'POST');
+  if (await box.count()) await box.setChecked(!!value);
+  else await row.locator('select').selectOption(String(value));
+  eq((await resp).status(), 200, `setting ${key} = ${value} saved`);
+}
+const studied = async page => {
+  await until(async () => (await cur(page)) || await page.locator('#study-done').isVisible(), 10000, 'an exercise or the end');
+  return await cur(page);
+};
+
+const sheetOf = page => page.locator('.wd-sheet').last();
+async function pairPage(ctx) {
+  const pair = await open(ctx, '/words/es-en/', 'pair es-en');
+  await pair.waitForSelector('[data-status]');
+  return pair;
+}
+
+try {
+browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
+const desk = await ctxOf(false);
+
+console.log('0) Settings, Reading help: the sentences\' size names the collections and their licences');
+{
+  const help = await open(desk, '/settings/reading-help/', 'reading help');
+  const row = help.locator('[data-row="corpus:es-en"]');
+  for (const t = Date.now(); !(await row.count());) {
+    const opener = help.locator('[data-open="es"]');
+    if (await opener.count()) await opener.click();
+    if (Date.now() - t > 15000) throw Error('FAIL: no row for the Spanish-English sentences');
+    await sleep(200);
+  }
+  const text = (await row.innerText()).replace(/\s+/g, ' ');
+  assert(/MB of the download from African Storybook \(CC BY 3\.0\), Wikivoyage \(CC BY-SA 4\.0\), Mozilla Common Voice \(CC0\), for the Words door/.test(text),
+         'the collections, each with its licence, sized apart: ' + text);
+  await help.close();
+}
+
+console.log('a) the collections are listed, every one ticked, with its licence and its size');
+let pair = await pairPage(desk);
+{
+  await pair.locator('[data-get-corpus]').click();
+  const sh = sheetOf(pair);
+  await sh.locator('[data-collections]').waitFor();
+  const boxes = await sh.locator('[data-coll]').evaluateAll(bs => bs.map(b => [b.dataset.coll, b.checked, b.disabled]));
+  eq(boxes, [['storybooks', true, false], ['phrasebook', true, false], ['commonvoice', true, false]],
+     'the stories, the phrasebook and Common Voice, in the order they are drawn from, each ticked');
+  const labels = await sh.locator('.wd-coll').allInnerTexts();
+  assert(/African Storybook \(CC BY 3\.0\)/.test(labels[0]) && /Wikivoyage \(CC BY-SA 4\.0\)/.test(labels[1]) &&
+         /Mozilla Common Voice \(CC0\)/.test(labels[2]), 'each with its licence: ' + labels.join(' | '));
+  assert(labels.every(l => / — [\d.]+ (MB|KB|kB)/.test(l)), 'and its size');
+  const before = await sh.locator('[data-dl]').innerText();
+  const goBefore = await sh.locator('[data-get-go]').innerText();
+  await shot(pair, 'a-collections');
+  await sh.locator('[data-coll="commonvoice"]').uncheck();
+  const after = await sh.locator('[data-dl]').innerText();
+  assert(after !== before, `leaving Common Voice out lowers the download said: ${before} -> ${after}`);
+  const go = await sh.locator('[data-get-go]').innerText();
+  assert(go !== goBefore && go.includes(after), 'and the Get button\'s: ' + go);
+
+  console.log('b) Get: the page says what came from where');
+  await sh.locator('[data-get-go]').click();
+  await pair.locator('[data-corpus-collections]').waitFor({timeout: 60000});
+}
+{
+  const taken = pair.locator('[data-coll-taken="storybooks"]');
+  assert(/African Storybook \(3 translated, CC BY 3\.0\)/.test(await taken.innerText()), 'the stories taken: ' + await taken.innerText());
+  const failed = await pair.locator('[data-coll-failed="phrasebook"]').innerText();
+  assert(/^Wikivoyage could not be had: .*404/.test(failed), 'the phrasebook could not be had, and why: ' + failed);
+  eq(await pair.locator('[data-coll-left]').innerText(), 'Left out by you: Mozilla Common Voice.', 'Common Voice left out by you');
+  assert(await pair.locator('[data-get-again-failed]').isVisible(), 'the sentences can be got again');
+  const choice = JSON.parse(await Deno.readTextFile(`${TMP}/corpus/es-en.leave.json`));
+  assert(JSON.stringify(choice).includes('commonvoice'), 'the choice is kept beside the sentences');
+  const asked = log.join('').split('\n').filter(l => /^fake: /.test(l));
+  assert(asked.some(l => /stories\/global-asp\.tar\.gz/.test(l)), 'the stories were fetched from the fake server');
+  assert(!asked.some(l => /commonvoice/.test(l)), 'Common Voice was never asked for');
+  await shot(pair, 'b-what-came');
+}
+
+console.log('c) the practice pack, built from the page by the real builder');
+{
+  await pair.locator('[data-wd-build]').click();
+  await pair.locator('[data-pack-state="current"]').waitFor({timeout: 90000});
+  const said = await pair.locator('[data-pack-state="current"]').innerText();
+  assert(/African Storybook/.test(said), 'the pack names the collection it drew on: ' + said);
+  await pair.close();
+}
+
+console.log('d) horno, from a story, with the story credited');
+for (const phone of [false, true]) {
+  const ctx = phone ? await ctxOf(true) : desk;
+  const where = phone ? 'in the app at 390px' : 'on the computer';
+  const st = await open(ctx, '/words/es-en/study?topic=cooking', 'study horno ' + where);
+  const r = await studied(st);
+  eq(r && r.unit, 'horno', where + ': horno is studied');
+  assert(/^story:0001:[123]\.0$/.test(r.sentence), where + ': from a page of the story: ' + r.sentence);
+  await st.locator('#btn-origin').click();
+  const credit = st.locator('[data-credit="storybooks"]');
+  await credit.waitFor();
+  const text = await credit.innerText();
+  for (const bit of ['“El horno”', 'Ana Pérez', 'translated by Cy Ruiz', 'African Storybook', 'CC BY 3.0'])
+    assert(text.includes(bit), `${where}: the credit names ${bit}`);
+  const links = await credit.locator('[data-credit-link]').evaluateAll(as => as.map(a => a.getAttribute('href')));
+  eq(await credit.locator('[data-credit-link]').allInnerTexts(), ['The text', 'Its translation'], where + ': each link says what it opens');
+  eq(await credit.evaluate(p => p.scrollWidth <= p.clientWidth), true, where + ': the credit fits its sheet');
+  assert(links.length === 2 && /global-asp\/global-asp\/blob\/.*\/es\/0001_el-horno\.md$/.test(links[0]) &&
+         /global-asp\/sbc-source\/blob\/.*\/en\/0001_the-oven\.md$/.test(links[1]), where + ': both texts linked: ' + links);
+  const sheetText = await st.locator('.wd-sheet, [role="dialog"]').last().innerText();
+  assert(!/written by people on Tatoeba/.test(sheetText), where + ': never called Tatoeba\'s');
+  if (phone) eq(await sideways(st), 0, where + ': nothing sideways');
+  await shot(st, phone ? 'd-origin-phone' : 'd-origin-desk');
+  await st.close();
+  if (phone) await ctx.close();
+}
+
+console.log('e) getting them again remembers the choice');
+{
+  pair = await pairPage(desk);
+  await pair.locator('[data-get-again-failed]').click();
+  const sh = sheetOf(pair);
+  await sh.locator('[data-collections]').waitFor();
+  const boxes = await sh.locator('[data-coll]').evaluateAll(bs => bs.map(b => [b.dataset.coll, b.checked]));
+  eq(boxes, [['storybooks', true], ['phrasebook', true], ['commonvoice', false]], 'Common Voice still left out');
+  await sh.locator('button', {hasText: 'Cancel'}).click();
+  await pair.close();
+}
+
+console.log('f) nothing went wrong');
+eq(errors, [], 'no page error');
+eq(log.join('').match(/Traceback[^]*/)?.[0] || '', '', 'no traceback from the server');
+} catch (e) {
+  failure = e;
+} finally {
+  await browser?.close();
+  try { hub.kill('SIGTERM'); } catch (_) {}
+  await hub.status;
+  const configAfter = (await run(PY, ['-c', OWN])).out;
+  if (configAfter !== configBefore && !failure) failure = Error('FAIL: the checkout\'s config/ changed');
+  await Deno.remove(TMP, {recursive: true}).catch(() => {});
+}
+if (failure) { console.log(failure.message || failure); console.log(`${passed} passed, 1 failed`); Deno.exit(1); }
+console.log(`${passed} passed`);

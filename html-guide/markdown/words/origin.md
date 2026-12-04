@@ -55,6 +55,19 @@ can. **The sentences the door may use**, in the
 6. **The word alone** — the dictionary's meaning, or an ARASAAC pictogram.
    No context at all.
 
+**A sentence from another collection** ([sentences from other
+collections](practice-pack.md#sentences-from-other-collections)) ranks with
+the source it is: a pair a person translated is a source 1 sentence, a
+Global Voices pair whose two stories were each translated from a third
+language is a source 4 one (*check it with care*), and a sentence nobody
+translated is a source 5 one. Its sheet names the collection and what it
+asks to be named, with its licence: for CoVoST 2, *the translation from
+CoVoST 2 (Wang, Wu, Pino, 2020), CC0; the sentence from Mozilla Common
+Voice, CC0*; for a story, its title, author and translator, with links to
+both sides; for Global Voices, both stories, their author and translators,
+with both links; for a phrasebook, its page; for a treebank, the paper it
+asks to be cited.
+
 A pictogram comes with ARASAAC's own credit, in ARASAAC's words, and its
 licence, CC BY-NC-SA. A word or a sentence you typed yourself is named as
 yours, and a word you added by hand says *Added by you on* the day.

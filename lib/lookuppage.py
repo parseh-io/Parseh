@@ -861,6 +861,11 @@ SCRIPT = r"""
       // the sentences nobody translated (getcorpus.plan's `solo`), which only the Words door reads: said apart
       if (r.kind === 'corpus' && p.solo) bits.push((p.solo_measured ? '' : 'about ') + MB(p.solo) +
         ' of it sentences with no translation, for the Words door');
+      // the collections from outside Tatoeba (getcorpus.plan's `collections`, 6.8), which only the Words door reads:
+      // named and sized apart; the Words pair's page is where one is left out
+      var xc = (r.kind === 'corpus' && p.collections || []).filter(function (x) { return x.ticked; });
+      if (xc.length) bits.push(MB(p.outside || 0) + ' of the download from ' + xc.map(function (x) {
+        return esc(x.name) + ' (' + esc(x.licence) + ')'; }).join(', ') + ', for the Words door');
       if (p.disk_peak != null && p.disk_peak > (p.download || 0) * 1.1)
         bits.push('needs about ' + MB(p.disk_peak) + ' free while it builds');
     } else {

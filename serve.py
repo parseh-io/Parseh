@@ -5644,6 +5644,14 @@ class Handler(SimpleHTTPRequestHandler):
         if kind is None:
             return self.send_json({"ok": False, "error": "nothing to POST here"}, 404)
         if what.startswith("get"):
+            if kind == "corpus" and isinstance(body.get("leave"), list) and not reading_check(kind, key)[0]:
+                # THE COLLECTIONS FROM OUTSIDE TATOEBA LEFT OUT on the get-the-sentences sheet (6.8): kept beside the
+                # corpus, so a build resumed after a restart, and the next one, fetch the same; the plan made before
+                # the choice is forgotten
+                import getcorpus
+                code, _, gloss = key.partition("-")
+                getcorpus.leave_out(code, gloss, [str(k) for k in body["leave"]][:64])
+                PLANS.pop((kind, key), None)
             answer, status = reading_start(kind, key)
             return self.send_json(answer, status)
         return self._reading_remove(kind, key)
