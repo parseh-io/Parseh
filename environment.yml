@@ -35,6 +35,10 @@ dependencies:
       - brotli>=1.1       # woff2 compression, required by fonttools
       - zstandard>=0.22   # a modern Anki export is zstd-compressed
       - numpy>=1.24       # estimating timings by the sound of a recording (lib/wavealign.py)
+      # CoVoST 2's sentences for the Words door, read out of the Parquet files
+      # of its copy on Hugging Face, the text only (lib/outside/covost.py).
+      # Without it the Words door builds without CoVoST and says why.
+      - pyarrow>=26.0.1   # Parquet: CoVoST 2's sentences, never its recordings
       # Pictures a page can show but XeLaTeX cannot print, or no browser shows
       # (markdown/app/store.py intake_image): a WebP's or a GIF's PNG for the
       # studio's PDF, and a phone's HEIC turned into a JPEG as it is added.

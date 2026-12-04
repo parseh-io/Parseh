@@ -341,8 +341,25 @@ class Page(unittest.TestCase):
                      getsyn.LICENCE + " (WordNet’s classes of words)", "CC BY-NC-SA 4.0 (the pictograms",
                      "the book or video one of your own chunks is from"):
             self.assertIn(said, re.sub(r"<[^>]+>", "", text))
+        # the Parquet library the installers add (words improvements 6.1), named with its licence
+        for said in ("The Parquet library (pyarrow)", "CoVoST 2", "Apache License 2.0",
+                     "the recordings stored beside them are never downloaded"):
+            self.assertIn(said, re.sub(r"<[^>]+>", "", text))
+        # THE SEVEN COLLECTIONS FROM OUTSIDE TATOEBA (words improvements 6.8): each named with its licence, linked
+        plain = re.sub(r"<[^>]+>", "", text)
+        for name, licence in (("CoVoST 2", "CC0"), ("African Storybook", "CC BY 3.0"), ("StoryWeaver", "CC BY 4.0"),
+                              ("Wikivoyage", "CC BY-SA 4.0"), ("Global Voices", "CC BY 3.0"),
+                              ("Mozilla Common Voice", "CC0"), ("UD_Persian-PerDT", "CC BY-SA 4.0"),
+                              ("UD_Persian-Seraji", "CC BY-SA 4.0"), ("UD_Catalan-AnCora", "CC BY 4.0")):
+            self.assertRegex(plain, re.escape(name) + r"[^\n]*? — " + re.escape(licence), name)
+            named.append(licence)
+        self.assertIn("Parallel Data, Tools and Interfaces in OPUS", plain)
+        self.assertIn("its recordings are never downloaded", plain)
         guide = (ROOT / "html-guide" / "markdown" / "reference" / "licences.md").read_text(encoding="utf-8")
         for said in ("**Words**", "(**CC BY 2.0 FR**)", "(**CC BY-SA 4.0**)", "(**CC BY-NC-SA 4.0**"):
+            self.assertIn(said, guide)
+        for said in ("CoVoST 2", "African Storybook", "StoryWeaver", "Wikivoyage", "Global Voices",
+                     "Mozilla Common Voice", "Universal Dependencies", "**CC0**"):
             self.assertIn(said, guide)
         named += [p["licence"] for p in decomposition.PACKS.values()]
         for licence in named:
@@ -421,7 +438,8 @@ class Served(unittest.TestCase):
         local = sorted(set(re.findall(r'href="(/[^"]*)"', main)))
         self.assertEqual(local, ["/lib/fonts/GUST-FONT-LICENSE.txt", "/lib/fonts/OFL.txt",
                                  "/lib/mathjax/LICENSE", "/licences/LICENSE",
-                                 "/settings/analysis/", "/settings/arasaac/", "/settings/reading-help/", "/settings/speech/"])
+                                 "/settings/analysis/", "/settings/arasaac/", "/settings/reading-help/", "/settings/speech/",
+                                 "/settings/update/"])
         for href in local:
             self.assertEqual(self.get(href)[0], 200, href)
         # and the ones to the licences' own pages are the web's, opened apart.

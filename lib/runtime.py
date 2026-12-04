@@ -78,6 +78,7 @@ PACKAGES = (
     ("numpy", "numpy", "estimating timings by the sound of a recording"),
     ("PIL", "Pillow", "printing a WebP or GIF picture in a studio PDF, and a HEIC turned into a JPEG"),
     ("pillow_heif", "pillow-heif", "reading a phone's HEIC picture"),
+    ("pyarrow", "pyarrow", "reading CoVoST 2's sentences out of their Parquet files, for the Words door"),
 )
 # (the program, the name environment.yml gives it, what it is for): programs
 # the environment carries, so that no machine has to find them for itself

@@ -44,6 +44,13 @@ class TheList(unittest.TestCase):
                          'and every program it carries is in ENV_TOOLS')
         self.assertIn(('python', 'python=3.12'), spec['conda'])
 
+    def test_the_parquet_library_is_on_both_lists(self):
+        # a0.8.0 (words improvements 6.1): CoVoST 2's sentences are read out of
+        # Parquet files; the owner: "let's just add the library for parquet to
+        # parseh installation script"
+        self.assertIn(('pyarrow', 'pyarrow>=26.0.1'), runtime.env_spec()['pip'])
+        self.assertIn('pyarrow', {m for m, _n, _w in runtime.PACKAGES})
+
     def test_the_word_analyzers_are_on_the_list(self):
         mods = {m for m, _n, _w in runtime.PACKAGES}
         for code, backend in segmenter.BACKENDS.items():

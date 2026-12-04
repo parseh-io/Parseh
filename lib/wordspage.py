@@ -146,6 +146,18 @@ def helps(has, code="", lengths=None):
                            else ", Italian's: too few sentences to measure their own"))
     if has.get("helped"):
         out.append("a harder word in %d sentences, its meaning shown on a tap" % has["helped"])
+    colls = has.get("collections")
+    if isinstance(colls, dict) and colls:
+        # THE COLLECTIONS FROM OUTSIDE TATOEBA (6.8): each named, with the sentences the pack keeps from it and
+        # the words that reached three sentences because of it
+        said = []
+        for key, d in sorted(colls.items(), key=lambda kv: -int((kv[1] or {}).get("sentences") or 0)):
+            d = d if isinstance(d, dict) else {}
+            name = wordgen.COLLECTIONS.get(key) or key.replace("_", " ")
+            said.append("%s %d%s" % (name, int(d.get("sentences") or 0),
+                                    " (%d word%s reached three because of it)" % (
+                                        d["reached"], "" if d["reached"] == 1 else "s") if d.get("reached") else ""))
+        out.append("sentences from other collections: " + ", ".join(said))
     return out
 
 
@@ -214,9 +226,25 @@ def corpus_state(code, gloss):
     # AN OLDER FORMAT (corpus.DB_FORMAT): it keeps working, and has no sentences with no translation; the
     # pair's page offers to get the sentences again, its size said first (the improvements' 7.4)
     fmt = c.format_of(code, gloss)
+    # THE COLLECTIONS FROM OUTSIDE TATOEBA it holds, and those it could not have (6.8): named on the pair's page,
+    # with the sentences each gives; one that failed is said with its reason, and the page offers to get the
+    # sentences again
+    try:
+        state = json.loads(meta.get("outside") or "{}")
+    except ValueError:
+        state = {}
+    held = {d["key"]: d for d in c.collections(code, gloss) if d.get("key") != "tatoeba"}
+    colls = []
+    for key, st in sorted(state.items()) if isinstance(state, dict) else ():
+        st = st if isinstance(st, dict) else {}
+        d = held.get(key, {})
+        colls.append({"key": key, "name": st.get("name") or d.get("name") or key, "state": st.get("state", ""),
+                      "why": st.get("why", ""), "sentences": d.get("sentences", st.get("sentences", 0)),
+                      "licence": d.get("licence", ""), "kind": d.get("kind", "")})
     return {"installed": True, "pairs": meta.get("pairs", ""), "built": meta.get("built", ""), "size": size,
             "licence": meta.get("licence", ""), "source": meta.get("source", ""),
-            "format": fmt, "old": bool(fmt and fmt < c.DB_FORMAT), "solo": meta.get("solo", "")}
+            "format": fmt, "old": bool(fmt and fmt < c.DB_FORMAT), "solo": meta.get("solo", ""),
+            "collections": colls}
 
 
 def pack_state(code, gloss, corpus_built=""):

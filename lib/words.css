@@ -116,3 +116,8 @@ html[data-mode=mobile] .wd-sheet{max-width:none;border-radius:14px 14px 0 0;max-
 html[data-mode=mobile] .wd-r{flex-wrap:wrap}
 html[data-mode=mobile] .wd-rcount{flex-basis:100%;order:3}
 @media (max-width:480px){.wd-opts{grid-template-columns:1fr}.wd-r{flex-wrap:wrap}.wd-rcount{flex-basis:100%;order:3}}
+/* the collections from outside Tatoeba on the get-the-sentences sheet (lib/outside/collect.py) */
+.wd-colls{border:1px solid var(--rule,#ddd);border-radius:8px;padding:6px 10px;margin:8px 0}
+.wd-colls legend{padding:0 4px;font-size:.92em}
+.wd-coll{display:block;padding:5px 0;line-height:1.35;overflow-wrap:anywhere}
+.wd-coll input{margin-inline-end:6px}

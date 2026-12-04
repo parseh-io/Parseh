@@ -1,0 +1,590 @@
+{
+ "ar_en": {
+  "test-0": [
+   6972572,
+   "e3872918e83ae9a100b9bbf9f2c69e5012d07330bb6a75dc237a1d7d7f946e3d"
+  ],
+  "test-1": [
+   6793435,
+   "ad5a2b4bfe01765832aef9d0996f597bf3d020b4b38660f7f34a634a72a96db3"
+  ],
+  "test-2": [
+   6401379,
+   "1fda7ffbbbbdbc3b6f597f065ac580e0fd8e91e19583125e8e6c608ea9d9b5b2"
+  ],
+  "test-3": [
+   6494839,
+   "d9236ed317c0886bb185960d94adbafbe152df57fbeb36b1ea7c6040985f70e6"
+  ],
+  "test-4": [
+   6560554,
+   "c1234649b93616af204821090c9a81db24735b61433494f982abb1c76d11f435"
+  ],
+  "test-5": [
+   5773092,
+   "2a5b9c494030b4a1e8c986954163e2cd2a7be317849e82ef52bf6d11c02dd639"
+  ],
+  "test-6": [
+   5872814,
+   "eaaa0d0c2dde276c194e6873e5466de8766cb6001623315c0d4645c18df75250"
+  ],
+  "test-7": [
+   5493358,
+   "8c06f4f3bc6942a7421c7b2231c80832466f52bab6c6f442d2a3db6bf702bbe2"
+  ],
+  "train-0": [
+   7322625,
+   "fcbb208c5392178fece734f78a2204c9b9c6895a21608ed8f3194213e04f45af"
+  ],
+  "train-1": [
+   7304816,
+   "07bab25aa1305d741506244a7ab51aede69c21e342bbe2ca152a2c2b7b65e806"
+  ],
+  "train-2": [
+   7947266,
+   "0e6c6fac5b1e69c2d7cf9f8e79a3709501758eb7e32d4d127803bdf9c1ed2961"
+  ],
+  "train-3": [
+   7904970,
+   "a329b9a755e6e115ff0d8c5172c44b0c83af4c877f22a2534897984a98c6a3bb"
+  ],
+  "train-4": [
+   7597757,
+   "8232e547f1da29f6abc8473d13df6d0b989afd667a50087907d9afd19655b9d1"
+  ],
+  "train-5": [
+   8494492,
+   "96c08ecb1d9ad95687c9538ae0998f919d7a00844bfaeaf97f69c3f69b885e6f"
+  ],
+  "train-6": [
+   7668583,
+   "48a24f7dc6acadb2b39c0252d0079c802d467f816f0208d124cfd7063a37ee4b"
+  ],
+  "train-7": [
+   7461734,
+   "73e029bc584a08e775eeb56a3a10e3f92230010f128fab77964ce78b93fa3259"
+  ],
+  "validation-0": [
+   5900675,
+   "b852e24de15e723fd92528e05126c19d118f94af4cf9cf5812c7db96fe4f0cc8"
+  ],
+  "validation-1": [
+   6079391,
+   "47f6d14bad81d01c9dae53e8efa7e5e9b53616c091928d65f3261dd19032478e"
+  ],
+  "validation-2": [
+   6097530,
+   "e0e4af172b8c0fcf6c088eedc00a39bedaddbabd56c741fd58b7b0a3a4f9d0a6"
+  ],
+  "validation-3": [
+   7084891,
+   "e95e4d30615d2f2139f7e6e8fa682e417d8b715b4ca6d263e04c36ee36d51c14"
+  ],
+  "validation-4": [
+   6195531,
+   "c7c816789208549f9fdd2acceefd3c2d90982df3a7decc59a36cbca1ecd3f8af"
+  ],
+  "validation-5": [
+   5972477,
+   "db2a8fcad92612003bca30870515fb99becb9e794fcd774797fd1b79c01f8768"
+  ],
+  "validation-6": [
+   4963478,
+   "a0aa8383d53f84f1b07af08d70f233cb5196eb8087d2824f9e438eb521d3414b"
+  ],
+  "validation-7": [
+   6110074,
+   "0dcf98c5a0b58d0ab90bd63368158d116c4fa3c1b9f6a87c961ef24a66a5537f"
+  ]
+ },
+ "ca_en": {
+  "test-0": [
+   72045789,
+   "6a018586018bbae122ca854964e626aaaeb0feb7726a2f6bbd4a4f115be329be"
+  ],
+  "test-1": [
+   71169323,
+   "2181e13a310cb3633542a598b21acb3a67da41012b9ff1b87dd14c7840d9c44c"
+  ],
+  "test-2": [
+   73097219,
+   "e80250c7e83c2992abfb00d1bf2f537877a062f73fc45efd34b497e5682e0eae"
+  ],
+  "test-3": [
+   71830262,
+   "44164435f0a6ea9f4e82802e9f5cd6f1bbd0f4dc717de4f0ed103fc204ac5e13"
+  ],
+  "test-4": [
+   69798755,
+   "8d3f3d480d52274d0fa1e72b39ad728167b003d4248f343d068da61fbef1d08e"
+  ],
+  "test-5": [
+   67968889,
+   "e69bc3e3611e7664cfe8a8d8be5ea0abf941799554b5ae3316c04205abb60e52"
+  ],
+  "test-6": [
+   69864755,
+   "e3ee53bf5699196c82c47b8e8914f995768daa046a6a4bce446dfc573ec96a14"
+  ],
+  "test-7": [
+   71314691,
+   "71bcfe250cc8afc2ff104bab66c889d2867eff32fce4bb1206621176d86ea107"
+  ],
+  "train-0": [
+   500072263,
+   "9f45c894a72de6cd8f71ee86cd31875ce042023b364e7a3b34cb0b9a77b7fd91"
+  ],
+  "train-1": [
+   491348274,
+   "0a722ae482d90f7ab4fd8a71132396706e0dcaf0fc732300a85c483c3bc877b7"
+  ],
+  "train-2": [
+   478410383,
+   "1b499f50043cbe08c427ad44d8e603cfe791bec55d924145dd7911187cce87f3"
+  ],
+  "train-3": [
+   481219904,
+   "c3f61764f845d93f8918ff965656b81fdbdc9a7311259845d9d20fa7cfacdfcd"
+  ],
+  "train-4": [
+   500354150,
+   "bd8dd4cdbae64d853fbc832f473c652c7aa1dbea369cbb6b2ee822257c28b297"
+  ],
+  "train-5": [
+   491226349,
+   "8988e3cf4f07ecf71524a43d664d2fd3822d7211dd095b226b59b2c6005973c6"
+  ],
+  "train-6": [
+   466641396,
+   "d1b572719cfa4572fc83414905086c08491e78c9a243253097468e9fdcdc201c"
+  ],
+  "train-7": [
+   444872294,
+   "1d086b4203db4828d974500bbb369dd8ec46572e3dafba9e2ccb8458411e1f9a"
+  ],
+  "validation-0": [
+   66856707,
+   "f46a7eb174f7da1cd080a329615c4881df0dbdc6becfa935170efdbf3c983343"
+  ],
+  "validation-1": [
+   68946159,
+   "3966acb6ea5005cee24615647f7476bd495dda2ff31ed6c085c3cd1799ff870e"
+  ],
+  "validation-2": [
+   65812618,
+   "56a5c19e4ffcb2a00deafc0ae8d7506ca554516368629fd64e3d834207e3bd37"
+  ],
+  "validation-3": [
+   67827825,
+   "74e4e3cb82049034dbecacd0af3287caaf5b5d8fec1bfc2d712bf38b00636ddc"
+  ],
+  "validation-4": [
+   67751438,
+   "e19024e49e9320066d69707ccff2c27eefc9e1cba6fc7fa7a90051361d28aade"
+  ],
+  "validation-5": [
+   65539602,
+   "a35787868434552143aaab549016e761909b16c010df5aad58d13ab236550c98"
+  ],
+  "validation-6": [
+   66519489,
+   "f64281d9ae1b7c108db5e37143f159e0b23f66a21d2d24ae2b11fcc9494d99dd"
+  ],
+  "validation-7": [
+   67284899,
+   "fc5852a9539d1c81b1f738f767aa83ef4dc62ecf047329971590cb1e15ceb1f0"
+  ]
+ },
+ "en_ar": {
+  "test-0": [
+   89870999,
+   "05d4c3ef8277873672c064837756fb950e898a74ae31c4ea792346f355dcfc8b"
+  ],
+  "test-1": [
+   88058946,
+   "1510c0e7de10f9501e9c0a8f07453560f185fb5223447eba26fe0d383638c635"
+  ],
+  "test-2": [
+   87633918,
+   "5a6ea43a1e2f5e8797733873ab6f4f310bf8b3262620b57f7b3fc30ccdb6f77b"
+  ],
+  "test-3": [
+   88712804,
+   "0385c2471654366fb3aa20ddecffd03c7b07e91277e45a3bb9737f0d09e94058"
+  ],
+  "test-4": [
+   86763396,
+   "e332f51a5cc49c9aa0857a08d20524be8c8c7539ffd6c07004715b99b7b6a14a"
+  ],
+  "test-5": [
+   88840520,
+   "b292db1b5b877a9e1e1a7634eec241090f5cbb9f3c94127fc9b3f604a28b5b45"
+  ],
+  "test-6": [
+   88371673,
+   "7290ae09eed48d5cc2715a7bfb9a95c8a098adc4f54c43f424404eb2cb4eea8e"
+  ],
+  "test-7": [
+   89021324,
+   "a83d1cc32be5b4bd749c64e43cfbe6fbe98b1d44fca6eed48258a17d5ec77430"
+  ],
+  "train-0": [
+   1668480251,
+   "a29418672fb2ceb73846eaabd586afbac7eff93243346912f0dfff94abc0f735"
+  ],
+  "train-1": [
+   1602158437,
+   "5cb10b04b0fe6e1c72cf50c5784575a9d1e17f0b01d736a0b3c6d238c1bfe226"
+  ],
+  "train-2": [
+   1563204309,
+   "da52c6bbd40c7be0071bae2d8de4c07501ed850070e6235dc95746f358af8e3e"
+  ],
+  "train-3": [
+   1529098717,
+   "3f6d06414263bba8db4bd0ea3722aabd72274f431432983151477de92bde6916"
+  ],
+  "train-4": [
+   1503332646,
+   "4323fb7dbece203efec488f995375f9933f47cf4e94b8f63d82bc9592b19e385"
+  ],
+  "train-5": [
+   1538712063,
+   "838669c74658547cafb12edcc51b1e7c605a5d3e48612d9036f2ec48c76cbc2f"
+  ],
+  "train-6": [
+   1500712181,
+   "12c62c86fc05fdd72d2ca21dc752820f2b474b52b1b14051248ecd48de41a160"
+  ],
+  "train-7": [
+   1453594802,
+   "b1569fe6a2419b0b766fd1e39d630bf81607184ba7742a98f3200c60aa329dce"
+  ],
+  "validation-0": [
+   90005303,
+   "89732ce94d5f1c3a8cdac0b6e0a3c48d6153ae2f084c5b6345b161d6b4050011"
+  ],
+  "validation-1": [
+   94351747,
+   "b8d13f73df87f934f6a48c40e8db001cd4b0eed988df4c8a4aa61ee6cfdc124a"
+  ],
+  "validation-2": [
+   94313911,
+   "db5fcea7140dabc94c54dbfa60959e5b31f5b54f2cf646bcc2e59e7c18c4ff39"
+  ],
+  "validation-3": [
+   95117900,
+   "633aa326c8d0476103ac358c0912e5feca37400b933891f9bea298abb070eea2"
+  ],
+  "validation-4": [
+   94743433,
+   "22d31fcd81df4926ee26800b2b6cc4438d9c6cb7d0fdd94005e6519212c359a2"
+  ],
+  "validation-5": [
+   95307163,
+   "ed440abdb44758d332825efb1d45cfc25477e2153b5db715a69f34ba3b7166e4"
+  ],
+  "validation-6": [
+   92347262,
+   "ff1c1d6ca53c60c31dbc4ec8c6513fb7a32858c3c4183aaf3251ed156c9f4c73"
+  ],
+  "validation-7": [
+   92956024,
+   "8681b72dc06baf5978d87278c15c95f2ace501eab4f31e7ee17afca817752387"
+  ]
+ },
+ "en_ca": {
+  "test-0": [
+   89861241,
+   "5931271152a88ac2ff335d0759067529200fff2716b82b2bd5fb98da1b8f9588"
+  ],
+  "test-1": [
+   88050354,
+   "02a9218bd8740fd5d0eab2f04e5913c1557e708ec8382e5dd8ad50c7cad3f944"
+  ],
+  "test-2": [
+   87624435,
+   "1b8cda82fc66b3876d994d3e485d78c17aec767443bfebddebe6bf370823bea4"
+  ],
+  "test-3": [
+   88700881,
+   "aa4d819f57a56efdb7556258e08e590ae12239403f9b9523103b8d25e568906f"
+  ],
+  "test-4": [
+   86753620,
+   "e886c93bae85e1d4d30c4f67a4bf388a5a6501c0ec730b7cac2aa2fcdee4e1af"
+  ],
+  "test-5": [
+   88836140,
+   "a08e14a91e0815d5ba28a2f980f014d59b0b0745999729ab1e6979c7ea0eb477"
+  ],
+  "test-6": [
+   88363622,
+   "a683a35a2c0d331878995ae28145b3911629fa3d61e0574f129b0cc052bd7470"
+  ],
+  "test-7": [
+   89013476,
+   "497b68f180e458b0c459e589e0f5468ce2fdb2caeb3f1d0bf5e01bb762980493"
+  ],
+  "train-0": [
+   1668309033,
+   "06c43039e6c964f8ce4aa98e1239eee0e1f0c05c3997417b0cf8175100699449"
+  ],
+  "train-1": [
+   1601997367,
+   "c683d117657be2c9f8cdc2c2c7b31d7f343c131854c2aa1c823e86ba69d33a39"
+  ],
+  "train-2": [
+   1563060219,
+   "43added9c7c01c5daf426c383f83a0dc75ac44050f66b666cf0f57d84c562209"
+  ],
+  "train-3": [
+   1528961242,
+   "bbaecdc4a7b2073fc30b260ab109d45e2e25644f7c56320d482587883407ef40"
+  ],
+  "train-4": [
+   1503202323,
+   "62a72056bffcf3a2fd7dba67b2a2b153f052c85634906b4869f5dc2664acbf8f"
+  ],
+  "train-5": [
+   1538528279,
+   "5d35e57a972dd07cecdf05f53aa93c408d7cef9070864d0ad8fd7754fe04c032"
+  ],
+  "train-6": [
+   1500569513,
+   "cc242e6f8c7f26281858f6ff0866098be2e6679e43ef61368440b92c383034bf"
+  ],
+  "train-7": [
+   1453442359,
+   "c997ea70238926cb0bf593756a3445bc894d89d1820b4230eac0e58986fdfb50"
+  ],
+  "validation-0": [
+   89995034,
+   "7ad97717f1b6a816a85863b0568b5b03bf98f66cd0d35e9223f86ebae2c35a44"
+  ],
+  "validation-1": [
+   94346617,
+   "b86b985d6724a9e8e9a8cfb4e372026a9f6d5dcf03ef4fc1d562e67c30184bc1"
+  ],
+  "validation-2": [
+   94307012,
+   "7ae4ec7d05fdac812ad6938bb7ca2031f27205dcad30363b3413a4f786b7bbe3"
+  ],
+  "validation-3": [
+   95112316,
+   "5eccba5c0485bcea24c22d5f086092b56b5b44ebb9b1bbfe4a084a90dfb629e9"
+  ],
+  "validation-4": [
+   94737657,
+   "6b61e9c86ed179fd099887970fefb30bb3d483fcff0f5e872dcd6c57c64c6aa4"
+  ],
+  "validation-5": [
+   95298166,
+   "a2f32df13a3a959b79a26acb5286f00058cab68f48bf0f432e501fca8f7bbd4a"
+  ],
+  "validation-6": [
+   92340875,
+   "5fb1dccd315490ef31e5f82b7b688981a4672c0bb583fba02a80219f284efad5"
+  ],
+  "validation-7": [
+   92953812,
+   "20f522b8cc4ecf2e80830340a5ba550e0b6e7b75e93ca0e1108ca4e67144b4dd"
+  ]
+ },
+ "en_fa": {
+  "test-0": [
+   89878346,
+   "43a70949963898e1d8d4cdccd1621e6c8b09409ac24803909f5010f3f7c49fd8"
+  ],
+  "test-1": [
+   88066337,
+   "22947b8f16e6282ee75f2d9cee2c5bbfb6fcb1bd2d69d63648ac5feaeb070887"
+  ],
+  "test-2": [
+   87636045,
+   "3e8d7cba89ad7ae23781bc3100297cef138b9d257e7be9d0f59ee46249a47f11"
+  ],
+  "test-3": [
+   88716123,
+   "afd94c507d38a573eb8ff86741382d9e80004e7c743a36034441da444038a77b"
+  ],
+  "test-4": [
+   86770529,
+   "3f46f37bc9812cd5cd884d9558dd9303d0c0998b7af1156cd559c695232921a1"
+  ],
+  "test-5": [
+   88850546,
+   "61cb0f0e573c9cc51af5038f20eb66fa36882555ea873375850d61d41012d5bd"
+  ],
+  "test-6": [
+   88376329,
+   "2e0e84b9357775b548f1ab4a8616a5929ea4a6bc268cbae78dbc2f1237b073bc"
+  ],
+  "test-7": [
+   89029673,
+   "6713f98c3d4f9cb4e1355c7b234cbaf6c767ebccd8b88ca3c1d62c2933fc6617"
+  ],
+  "train-0": [
+   1668571120,
+   "53d713f8718ad258ebbc1b5164dedfe83dbc03464bd0b6272b6b89d8a8aebdde"
+  ],
+  "train-1": [
+   1602271020,
+   "0f1332c41144c8183672892b466475fb506955669df89db31fd408ea519bfffd"
+  ],
+  "train-2": [
+   1563378370,
+   "8c25073760dd9665e965f4bbc2816bf89fc2e2109d613ef8f94e17f09ef9608d"
+  ],
+  "train-3": [
+   1529227357,
+   "d088dc125b934477c7aa20f548d383e344cfd8751a1585b1a78f119d047aa1b3"
+  ],
+  "train-4": [
+   1503460823,
+   "41200a0d4ed097574058cc0326e5737cb9704178b37f41c1ef7f5fa4a249c430"
+  ],
+  "train-5": [
+   1538811787,
+   "82ed7b76c8a31fc40d8f99250ef5d3d064dc036ae9874fc6f7dd30dcec0da7a0"
+  ],
+  "train-6": [
+   1500852260,
+   "83128669a75ff8a21b1583525822515fedae9f6afbdc4545afa428c9247d772e"
+  ],
+  "train-7": [
+   1453706476,
+   "0d2a17e1cd4bf460b7b2122291716119a169d22a6594bd613e50a3fb6c5213cd"
+  ],
+  "validation-0": [
+   90005740,
+   "0caeeb9ace55432fd50ce7bf9bdc79662e214a82b66615241f875430f22c715b"
+  ],
+  "validation-1": [
+   94359071,
+   "7b4b2d7eb4fe2590ce41314f9cadbeb9f43526d8ab75e00205ae8bcfbee38608"
+  ],
+  "validation-2": [
+   94321827,
+   "8734076bca2a3020f441dbea9035fcf0ed8e1ea504aadb1ef6859597e88e16a1"
+  ],
+  "validation-3": [
+   95125547,
+   "de1fd5089c40790c27add616473150851833e8749aad2163628fc49a8e24d84a"
+  ],
+  "validation-4": [
+   94751243,
+   "2fcf2fddd437dd145a8d80ca4e00389ec6675467da2ee7bf92fc9837be622e7f"
+  ],
+  "validation-5": [
+   95312703,
+   "ac6ce2ab8c0d1118002afe82fdd3709f6f19b026ba98628536198419ede5081a"
+  ],
+  "validation-6": [
+   92355582,
+   "29cece5003823a7684a1d59407b63f147474a815e3e02e1ff55b092254042460"
+  ],
+  "validation-7": [
+   92963159,
+   "865609f75f8ef6dc7b4bf66ebc7d1d1127612754b2f86fe0bbfe288ab3c12f45"
+  ]
+ },
+ "fa_en": {
+  "test-0": [
+   17923867,
+   "8e12856e8a68ee0fc4c2e65a130dc43416fba935555c838c8a156730da082c36"
+  ],
+  "test-1": [
+   17538769,
+   "95b1082d47f726289b8c0e56ac0436556bb712062d66c82d4e9a2764d44ebcff"
+  ],
+  "test-2": [
+   17993907,
+   "ab7cd894ee57414bf19d343e1b7607a5da83c8f69692fad79521f1c8da4a3bf3"
+  ],
+  "test-3": [
+   17658360,
+   "d42bcd14f2060a5486d448fa165947e5146b7df307e2d88a1a64948c94c95592"
+  ],
+  "test-4": [
+   17318747,
+   "94ac3d9d5c3df345462c36dcb148f6dfd3c7ecd67e0a80be01bf1b4f485bc45b"
+  ],
+  "test-5": [
+   17148156,
+   "c05f30c7719dff89935a1a39a76b8ba75b5c1cae313e3881d8b5f75fe8789028"
+  ],
+  "test-6": [
+   16866150,
+   "f872b0867916ee34e955cc84608c72ddae503aa7d289a0ff9053987ad1a36667"
+  ],
+  "test-7": [
+   17188534,
+   "a1ea4af3ff019f530036d46ea4f3be7606e02b70431e485254fe6515d5f70f5c"
+  ],
+  "train-0": [
+   210588014,
+   "8d52c9762c0f49165144324cdeded44555ec322c90cc2fe873d5349430024e79"
+  ],
+  "train-1": [
+   182393824,
+   "70c9382a3c40317d8f4c09f414a2268e2aa37fb0c8da7a6c92ace2cd14dee8a6"
+  ],
+  "train-2": [
+   178839051,
+   "6ebcb56817ee3c7bbad176b29fa6d6f2722adbab405532ba51c73858bbe3820f"
+  ],
+  "train-3": [
+   166688034,
+   "7e47056129baea92005b0232df7ebbafdd74bab9d07cf12833c8d56c66068ca6"
+  ],
+  "train-4": [
+   173032172,
+   "fa08b088d7701b10f49f78d92fb42475347a8a6b3cf59462549bc136f5e00098"
+  ],
+  "train-5": [
+   165787235,
+   "79305e35c30138f6e1ef190f2865b6eb1a89ec9247c102828a4110cc6d3fc129"
+  ],
+  "train-6": [
+   158779248,
+   "30ccef67dec7cd54228185394704d0769939be33a5bdb9d76358545e7042b2f6"
+  ],
+  "train-7": [
+   175300549,
+   "7cf8ff3ecb4fcff860bd4eb3c8bbc274c9fc85d10acbb7fd629d24f324a3265a"
+  ],
+  "validation-0": [
+   16865456,
+   "5c0e7543e4d235676e926b6c08c629da6e8c994270890348678440e64de54382"
+  ],
+  "validation-1": [
+   17025839,
+   "27425d2cccfd427cea3b2c9000d4ab4884fccd6fa709f07d4d83ca2c068830db"
+  ],
+  "validation-2": [
+   16374399,
+   "1648a4c3d150a0038f8800e267fe9d43a7201c9007892dfe89453dca5ccc11e7"
+  ],
+  "validation-3": [
+   16152966,
+   "1483473c24f61583ef9f7b0ea5f0cb6d3ea3a36b194d11895a9024e6cfb9416b"
+  ],
+  "validation-4": [
+   15876901,
+   "d0444dc4a1de9fdda537cba623ad0f5663985ff24d06f628097e150c01a6bdfe"
+  ],
+  "validation-5": [
+   15724539,
+   "eb12469c36290b9ebc7b385b83224d390fc7ae4b58ceaee3ae461f0492a2f84b"
+  ],
+  "validation-6": [
+   15432894,
+   "143aa5026a80ed66e15bfb6b1a9313504b9fb8f6b024c439206e1541294b6167"
+  ],
+  "validation-7": [
+   15355829,
+   "4d52dd5428c290bb3ce7282a2477ca43bfb709314d5bb5d4753ed4540557c9e4"
+  ]
+ }
+}

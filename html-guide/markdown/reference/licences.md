@@ -110,13 +110,28 @@ are from. An exercise you keep into a deck keeps its source, so the
 deck's export carries that licence with it
 ([Where an exercise came from](../words/origin.md)).
 
+With a pair's sentences from Tatoeba, each computer also fetches the
+pair's sentences from seven other collections, for the Words door only;
+each can be left out on the pair's page, and each exercise made from one
+names it, as it asks:
+
+- **CoVoST 2.** The translation from CoVoST 2 (Wang, Wu, Pino, 2020) and the sentence from Mozilla Common Voice, both **CC0**; its recordings are never downloaded.
+- **African Storybook.** Global Storybooks' stories marked CC BY, with each story's title, author and translator (**CC BY 3.0**).
+- **StoryWeaver.** Pratham Books' Hindi stories and their English, with title, author, illustrator, translator, publisher and year (**CC BY 4.0**).
+- **Wikivoyage.** Each language's phrasebook, linked (**CC BY-SA 4.0**).
+- **Global Voices.** News stories and their volunteers' translations, from OPUS, with both stories, their author, translators and links (**CC BY 3.0**).
+- **Mozilla Common Voice.** The sentences its contributors wrote, with no translation (**CC0**).
+- **Universal Dependencies.** Two Persian treebanks, PerDT and Seraji (**CC BY-SA 4.0**), and the Catalan AnCora (**CC BY 4.0**), each naming the paper it asks to be cited.
+
 **The linguistic analyzers**, fetched only if you ask on
 [Settings → Linguistic analysis](../lookup-and-languages/linguistic-analysis.md), each keep their own licence: UDPipe
 (MPL-2.0), Farahidi (GPL-3.0-or-later) and Starlang's Turkish morphology (GPL-3.0). UDPipe's **models** are
 **CC BY-NC-SA 4.0**: free for non-commercial use, and shared on the same licence.
 
 The installer fetches micromamba, Python and the packages
-`environment.yml` lists. Each of them is under the licence it comes with.
+`environment.yml` lists. Each of them is under the licence it comes with;
+the Parquet library, **pyarrow**, which reads CoVoST 2's sentences for the
+Words door, is under the Apache License 2.0.
 
 ## What you read with it
 

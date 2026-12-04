@@ -39,6 +39,19 @@ links exports and the middle language's sentences for each of at most two
 middles.  Those pairs are kept in their own table, which only the Words door
 reads (lib/corpus.py says why).
 
+SENTENCES FROM OUTSIDE TATOEBA (the improvements brief 6.8): each computer
+fetches the pair's other collections itself, here, after Tatoeba's -- CoVoST 2,
+the stories (African Storybook, StoryWeaver), Wikivoyage's phrasebooks and
+Global Voices as pairs a person translated (`xpair`), Common Voice's sentences
+and the treebanks as sentences nobody translated (`solo`).  lib/outside/
+reads each from a fixed address and checks it; plan() lists them with their
+sizes, every one ticked at first, and the pair's page may leave any out (the
+choice is kept beside the corpus, `<pair>.leave.json`).  A collection that
+cannot be had does not fail the pair: the corpus says which and why (meta
+`outside`), and the page offers to get the sentences again.  Kept only what
+passes the corpus's length range, a language check and the near-duplicates
+of what is already kept (Tatoeba's first, then each collection in order).
+
 THE INDEX IS BUILT HERE, not asked for at read time.  Two tables: which
 sentences hold which word, and how many sentences hold each word.  The
 second is what makes a match mean anything (lib/corpus.py weights by it),
@@ -63,6 +76,13 @@ import lookup                                                 # noqa: E402
 import version                                                # noqa: E402  who is asking: UA
 import project        # noqa: E402  where Parseh lives, for the line a download introduces itself with: UA
 import download       # noqa: E402  resumable, stoppable, and says how far
+import json                                                   # noqa: E402
+import outside                                                # noqa: E402  the collections from outside Tatoeba
+from outside import collect                                   # noqa: E402
+
+# FETCH THE OUTSIDE COLLECTIONS WITH THE PAIR'S SENTENCES (6.8).  A test that
+# builds a corpus from fake exports turns it off, or names its own collections.
+OUTSIDE = True
 
 SOURCE = "Tatoeba (tatoeba.org)"
 LICENCE = "CC BY 2.0 FR"
@@ -469,6 +489,58 @@ def _download_dir():
     return os.path.join(corpus.CORPUS_DIR, "_dl")
 
 
+# ------------------------------------------------ the collections from outside
+def choice_path(code, gloss):
+    L = languages.get_or_default(code)
+    G = languages.get_or_default(gloss)
+    return os.path.join(corpus.CORPUS_DIR, "%s-%s.leave.json" % (L.key, G.code))
+
+
+def left_out(code, gloss):
+    """The collections the person left out for this pair (the pair's page):
+    a set of keys, empty where nothing was left out."""
+    try:
+        with open(choice_path(code, gloss), encoding="utf-8") as f:
+            got = json.load(f)
+    except (OSError, ValueError):
+        return set()
+    return {k for k in got.get("leave", []) if isinstance(k, str)} if isinstance(got, dict) else set()
+
+
+def leave_out(code, gloss, keys):
+    """Keep the person's choice: these collections are not fetched for the pair
+    (every other one offered is).  An empty list ticks them all again."""
+    keys = sorted({k for k in keys or () if isinstance(k, str)})
+    path = choice_path(code, gloss)
+    if not keys:
+        try:
+            os.unlink(path)
+        except FileNotFoundError:
+            pass
+        return keys
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".part"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump({"leave": keys}, f)
+    os.replace(tmp, path)
+    return keys
+
+
+def collections_for(code, gloss):
+    """The collections offered for the pair, each with `ticked`: every one is
+    ticked at first, but one the person left out and one that cannot be had
+    here (CoVoST without its library)."""
+    if not OUTSIDE:
+        return []
+    L = _known(code, "language")
+    G = _known(gloss, "gloss language")
+    gone = left_out(L.key, G.code)
+    out = collect.offered(L.key, G.code)
+    for c in out:
+        c["ticked"] = not c["why"] and c["key"] not in gone
+    return out
+
+
 def plan(code, gloss="en", keep=False, *, probe=True):
     """What building this corpus will cost, before anything is fetched:
     lib/download.py's plan() shape.  The same arguments as build(), and
@@ -534,9 +606,23 @@ def plan(code, gloss="en", keep=False, *, probe=True):
         peak = max(dl - have, 0) + built
         if keep and kept is not None:
             kept += dl
+    # THE COLLECTIONS FROM OUTSIDE TATOEBA, said apart and one by one (6.8): the
+    # ones ticked join the download and what is kept
+    colls = collections_for(L.key, G.code)
+    xdl = sum(c["download"] or 0 for c in colls if c["ticked"])
+    xkept = sum(c["kept"] or 0 for c in colls if c["ticked"])
+    if dl is not None:
+        dl += xdl
+    if kept is not None:
+        kept += xkept
+    if peak is not None:
+        peak += xdl + xkept
     out = download.plan(dl, measured=measured, kept=kept, have=have, peak=peak)
     out["solo"] = solo
     out["solo_measured"] = solo_measured and solo is not None
+    out["collections"] = colls
+    out["outside"] = xdl
+    out["outside_kept"] = xkept
     return out
 
 
@@ -593,8 +679,12 @@ def _shares(f_src, f_dst, f_links):
 
 
 def build(code, gloss="en", keep=False, say=print, progress=None,
-          cancel=None):
+          cancel=None, collections=None):
     """Download and build corpus/<code>-<gloss>.db.  Returns the pair count.
+
+    `collections`: the keys of the outside collections to fetch (lib/outside/
+    collect.py); None for every one offered and ticked (collections_for: the
+    person's choice on the pair's page).
 
     `progress(done, total, phase)` hears the three downloads as one bar
     ("download") and then the build ("build"); `cancel` stops either, as
@@ -729,11 +819,33 @@ def build(code, gloss="en", keep=False, say=print, progress=None,
     src_want = direct | {a for a, _m, _x, _d in paths}
     dst_want = {b for _a, b in links} | {d for _a, _m, _x, d in paths}
 
+    # THE OUTSIDE COLLECTIONS chosen for this build, and those that cannot be had
+    offered_x = collect.offered(L.key, G.code) if OUTSIDE else []
+    if collections is None:
+        gone = left_out(L.key, G.code)
+        chosen = [c for c in offered_x if not c["why"] and c["key"] not in gone]
+    else:
+        chosen = [c for c in offered_x if c["key"] in set(collections) and not c["why"]]
+    xstate = {c["key"]: {"name": c["name"], "state": "left out by you"} for c in offered_x}
+    for c in offered_x:
+        if c["why"]:
+            xstate[c["key"]] = {"name": c["name"], "state": "cannot be had", "why": c["why"]}
+
     meter = download.Meter(progress, cancel)
-    step, at = [], 0.0
-    for share in _shares(f_srcs, f_dst, f_links):
-        step.append(meter.share(at, at + share))
+    # the bar: Tatoeba's two sentence reads and its pairs, then the outside pairs,
+    # then the sentences with no translation (Tatoeba's, then the outside ones)
+    xp = [c for c in chosen if c["kind"] == "pairs"]
+    xs = [c for c in chosen if c["kind"] == "solo"]
+    shares = _shares(f_srcs, f_dst, f_links)
+    whole_x = 1.0 - (0.35 if xp else 0.0) - (0.05 if xs else 0.0)
+    shares = [x * whole_x for x in shares]
+    order = [shares[0], shares[1], shares[2], 0.35 if xp else 0.0, shares[3], 0.05 if xs else 0.0]
+    bars, at = [], 0.0
+    for share in order:
+        bars.append(meter.share(at, at + share))
         at += share
+    step = [bars[0], bars[1], bars[2], bars[4]]
+    xbar_pairs, xbar_solo = bars[3], bars[5]
     written = _script_of(L)
     src = {}
     for k, f in enumerate(f_srcs):
@@ -756,6 +868,7 @@ def build(code, gloss="en", keep=False, say=print, progress=None,
         hist = {}                           # pairs by their number of words: the corpus's lengths
         have = {}                           # each word's sentences, direct and pivoted
         texts = set()                       # every sentence a pair or a pivot holds (as hashes)
+        wkeys = {}                          # the same by its words, and whose: a near-duplicate is one of them
         t0 = time.time()
         done = set()
         every = float(len(links) + len(paths) or 1)
@@ -777,6 +890,7 @@ def build(code, gloss="en", keep=False, say=print, progress=None,
             new = hash(s[0]) not in texts
             texts.add(hash(s[0]))
             words = corpus.words_of(L.code, s[0])
+            wkeys.setdefault(hash(tuple(words)), "tatoeba")
             if words:
                 c.executemany("INSERT INTO tok (word, pair_id) VALUES (?,?)",
                               [(w, pid) for w in words])
@@ -813,6 +927,7 @@ def build(code, gloss="en", keep=False, say=print, progress=None,
             new = hash(st) not in texts
             texts.add(hash(st))
             words = corpus.words_of(L.code, st)
+            wkeys.setdefault(hash(tuple(words)), "tatoeba")
             for w in words if new else ():
                 have[w] = have.get(w, 0) + 1
             if words:
@@ -820,8 +935,13 @@ def build(code, gloss="en", keep=False, say=print, progress=None,
                               [(w, cur.lastrowid) for w in words])
         pivoted = {a for a, _b, _s, _d, _m, _x, _ms in piv.values()}
         c.executemany("INSERT INTO df (word, n) VALUES (?,?)", sorted(df.items()))
+        import wordpack
+        lens = wordpack.lengths_from(hist)
+        xtaken = _outside_pairs(c, L, G, xp, done, texts, wkeys, have, lens, tmp, xstate,
+                                xbar_pairs, say, cancel)
         solo = _solo(c, L, f_srcs, direct | pivoted, texts, hist, have,
-                     _skills(f_ul, set(_isos(L))) if f_ul else {}, step[3], say, cancel)
+                     _skills(f_ul, set(_isos(L))) if f_ul else {}, step[3], say, cancel, wkeys=wkeys)
+        _outside_solos(c, L, G, xs, solo, texts, wkeys, have, lens, tmp, xstate, xbar_solo, say, cancel)
         for k, v in (("source", SOURCE), ("licence", LICENCE),
                      ("lang", L.code), ("gloss", G.code),
                      ("variety", L.variety or ""),
@@ -829,6 +949,8 @@ def build(code, gloss="en", keep=False, say=print, progress=None,
                      ("pivots", str(len(piv))), ("via", ",".join(vias)),
                      ("solo", str(solo["kept"])), ("solo_native", str(solo["native"])),
                      ("solo_lengths", "%d-%d" % (solo["lo"], solo["hi"])),
+                     ("outside", json.dumps(xstate, sort_keys=True)),
+                     ("outside_pairs", str(xtaken)),
                      ("built", time.strftime("%Y-%m-%d")),
                      ("url", _url(files[0][0], files[0][1]))):
             c.execute("INSERT OR REPLACE INTO meta (key, value) VALUES (?,?)", (k, v))
@@ -888,7 +1010,7 @@ def _user_languages(tmp, say, cancel):
     return dest
 
 
-def _solo(c, L, f_srcs, linked, texts, hist, have, skills, at, say, cancel):
+def _solo(c, L, f_srcs, linked, texts, hist, have, skills, at, say, cancel, wkeys=None):
     """Keep the sentences of the language nobody translated into the gloss
     language: the language's export read once more, each sentence with no
     link (`linked`: the direct links and the pivoted pairs) and not already a
@@ -897,9 +1019,12 @@ def _solo(c, L, f_srcs, linked, texts, hist, have, skills, at, say, cancel):
     Words door uses), in the language's own script, and holding a word that
     has fewer than SOLO_NEED sentences so far (`have`: each word's direct and
     pivoted sentences, which the ones kept here add to).  A sentence written
-    twice is kept once.  A native speaker's sentences are read first, where
-    the authors' levels are known (`skills`), so that a word's places go to
-    them first.  -> {"kept", "native", "lo", "hi"}."""
+    twice is kept once, and so is one with the same words as a sentence already
+    kept (`wkeys`: {hash of its words: whose}).  A native speaker's sentences are
+    read first, where the authors' levels are known (`skills`), so that a word's
+    places go to them first.  -> {"kept", "native", "lo", "hi"}, and for the
+    outside collections after it "seen", "got" and "nid": the texts kept, each
+    word's sentences, the last id."""
     import wordpack
     lens = wordpack.lengths_from(hist)
     lo, hi = lens["short"], lens["max"]
@@ -942,9 +1067,13 @@ def _solo(c, L, f_srcs, linked, texts, hist, have, skills, at, say, cancel):
                 words = corpus.words_of(L.code, text)
                 if not lo <= len(words) <= hi:
                     continue
+                if wkeys is not None and hash(tuple(words)) in wkeys:
+                    continue
                 if not any(got.get(w, 0) < SOLO_NEED for w in words):
                     continue
                 seen.add(h)
+                if wkeys is not None:
+                    wkeys[hash(tuple(words))] = "tatoeba"
                 for w in words:
                     got[w] = got.get(w, 0) + 1
                 nid += 1
@@ -959,7 +1088,205 @@ def _solo(c, L, f_srcs, linked, texts, hist, have, skills, at, say, cancel):
                 if kept % 50000 == 0:
                     say("    %d sentences with no translation (%.0fs)" % (kept, time.time() - t0))
     flush()
-    return {"kept": kept, "native": native, "lo": lo, "hi": hi}
+    return {"kept": kept, "native": native, "lo": lo, "hi": hi, "seen": seen, "got": got, "nid": nid}
+
+
+def _say_n(n):
+    return "{:,}".format(n).replace(",", " ")
+
+
+def _drop_collection(c, key, kind):
+    """A collection that failed half-way leaves nothing of itself in the corpus."""
+    if kind == "pairs":
+        c.execute("DELETE FROM xtok WHERE xpair_id IN (SELECT id FROM xpair WHERE coll = ?)", (key,))
+        c.execute("DELETE FROM xpair WHERE coll = ?", (key,))
+    else:
+        c.execute("DELETE FROM stok WHERE solo_id IN (SELECT id FROM solo WHERE coll = ?)", (key,))
+        c.execute("DELETE FROM solo WHERE coll = ?", (key,))
+
+
+def _coll_row(c, col, L, G, kind, kept, counts, credit):
+    url, sha = collect.where(col["key"], L.key, G.code)
+    grp = col["group"] if kind == "pairs" else corpus.solo_group(col["key"])
+    c.execute("INSERT OR REPLACE INTO coll (key, grp, name, licence, url, sha256, fetched, sentences, kind, "
+              "credit, left_out) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+              (col["key"], grp, col["name"], col["licence"], url, sha, time.strftime("%Y-%m-%d"), kept, kind,
+               json.dumps(credit, sort_keys=True) if credit else "", json.dumps(dict(counts), sort_keys=True)))
+
+
+# A STORY'S AND A GLOBAL VOICES PAIR'S CREDIT NAMES ITS OWN STORY: kept with the
+# row.  The others' is the same for every row, kept once in `coll`.
+PER_ROW_CREDIT = ("storybooks", "storyweaver", "globalvoices")
+
+
+def _outside_pairs(c, L, G, colls, done, texts, wkeys, have, lens, tmp, xstate, bar, say, cancel):
+    """The pairs a person translated, from the chosen outside collections (`colls`,
+    in drawing order), into `xpair`/`xtok`.  Each pair is held to the corpus's
+    length range (`lens`), the language check (outside.wrong_language) and the
+    near-duplicates of what is already kept (`wkeys`: Tatoeba's, then each
+    collection's before it); the pairs a word gains count for SOLO_NEED (`have`).
+    A collection that fails leaves nothing and is said in `xstate`.  -> pairs kept."""
+    if not colls:
+        return 0
+    lo, hi = lens["short"], lens["max"]
+    extra = list(done)                      # Tatoeba's pairs train Global Voices' same-meaning test
+    nid = c.execute("SELECT COALESCE(MAX(id), 0) FROM xpair").fetchone()[0]
+    total = 0
+    for k, col in enumerate(colls):
+        bar(k / float(len(colls)))
+        key, counts, t0 = col["key"], outside.Counts(), time.time()
+        mine, added, kept, credit, meter = {}, {}, 0, None, {}
+        rows, toks = [], []
+
+        def flush():
+            c.executemany("INSERT INTO xpair (id, src, dst, coll, grp, ref, credit, piv) VALUES (?,?,?,?,?,?,?,?)",
+                          rows)
+            c.executemany("INSERT INTO xtok (word, xpair_id) VALUES (?,?)", toks)
+            del rows[:], toks[:]
+
+        say("  %s (%s), from %s" % (col["name"], col["licence"], col["where"]))
+        try:
+            for i, p in enumerate(collect.fetch(
+                    key, L.code, G.code, tmp, counts, say=say, cancel=cancel, extra=extra, meter=meter,
+                    fits=lambda t: lo <= len(corpus.words_of(L.code, t)) <= hi)):
+                if i % 2000 == 0:
+                    download.check(cancel)
+                words = corpus.words_of(L.code, p.src)
+                if not lo <= len(words) <= hi:
+                    counts.leave("outside the corpus's length range")
+                    continue
+                why = outside.wrong_language(L.code, G.code, p.src, p.dst)
+                if why:
+                    counts.leave(why)
+                    continue
+                wk = hash(tuple(words))
+                owner = wkeys.get(wk)
+                if owner is not None and owner != key:
+                    counts.leave("already Tatoeba's" if owner == "tatoeba" else "already in another collection")
+                    continue
+                if (p.src, p.dst) in done:
+                    counts.leave("already Tatoeba's")
+                    continue
+                done.add((p.src, p.dst))
+                new = owner is None
+                mine[wk] = key
+                wkeys[wk] = key
+                if new:
+                    texts.add(hash(p.src))
+                    for w in words:
+                        have[w] = have.get(w, 0) + 1
+                        added[w] = added.get(w, 0) + 1
+                if credit is None:
+                    credit = outside.origin_fields(p.credit)
+                nid += 1
+                piv = 1 if p.group == outside.PIVOTED else 0
+                rows.append((nid, p.src, p.dst, key, col["group"], p.ref,
+                             json.dumps(outside.origin_fields(p.credit), ensure_ascii=False, sort_keys=True)
+                             if key in PER_ROW_CREDIT else "", piv))
+                toks.extend((w, nid) for w in words)
+                kept += 1
+                if len(rows) >= 5000:
+                    flush()
+                    bar((k + min(0.95, kept / float(col.get("sentences") or (kept * 2)))) / float(len(colls)))
+            flush()
+        except download.Cancelled:
+            raise
+        except Exception as e:                         # noqa: BLE001 -- one collection never fails the pair
+            why = str(e) if isinstance(e, outside.Refused) else "%s: %s" % (type(e).__name__, e)
+            say("    %s could not be had: %s" % (col["name"], why))
+            _drop_collection(c, key, "pairs")
+            for w, n in added.items():
+                have[w] -= n
+            for wk in mine:
+                wkeys.pop(wk, None)
+            xstate[key] = {"name": col["name"], "state": "could not be had", "why": why}
+            continue
+        _coll_row(c, col, L, G, "pairs", kept, counts,
+                  {"name": credit.get("name", col["name"]), "licence": col["licence"]}
+                  if key in PER_ROW_CREDIT else credit)
+        xstate[key] = {"name": col["name"], "state": "taken", "sentences": kept,
+                       "seconds": round(time.time() - t0, 1)}
+        if meter:
+            xstate[key]["read"] = sum(int(v.get("bytes") or 0) for v in meter.values() if isinstance(v, dict))
+        say("    %s pairs kept from %s (%.0fs)" % (_say_n(kept), col["name"], time.time() - t0))
+        total += kept
+    bar(1.0)
+    return total
+
+
+def _outside_solos(c, L, G, colls, solo, texts, wkeys, have, lens, tmp, xstate, bar, say, cancel):
+    """The sentences nobody translated, from the chosen outside collections (Common
+    Voice, the treebanks), into `solo`/`stok` after Tatoeba's, under the same rules:
+    the length range, the near-duplicates of what is kept, SOLO_NEED."""
+    if not colls:
+        return 0
+    lo, hi = lens["short"], lens["max"]
+    seen, got, nid = solo["seen"], solo["got"], solo["nid"]
+    total = 0
+    for k, col in enumerate(colls):
+        bar(k / float(len(colls)))
+        key, counts, t0 = col["key"], outside.Counts(), time.time()
+        grp = corpus.solo_group(key)
+        mine, kept, credit = {}, 0, None
+        rows, toks = [], []
+
+        def flush():
+            c.executemany("INSERT INTO solo (id, src, coll, grp, ref, licence, credit, ana) "
+                          "VALUES (?,?,?,?,?,?,?,?)", rows)
+            c.executemany("INSERT INTO stok (word, solo_id) VALUES (?,?)", toks)
+            del rows[:], toks[:]
+
+        say("  %s (%s), from %s" % (col["name"], col["licence"], col["where"]))
+        try:
+            for i, p in enumerate(collect.fetch(key, L.code, G.code, tmp, counts, say=say, cancel=cancel)):
+                if i % 2000 == 0:
+                    download.check(cancel)
+                words = corpus.words_of(L.code, p.text)
+                if not lo <= len(words) <= hi:
+                    counts.leave("outside the corpus's length range")
+                    continue
+                wk = hash(tuple(words))
+                owner = wkeys.get(wk)
+                if owner is not None or hash(p.text) in seen:
+                    counts.leave("already Tatoeba's" if owner in ("tatoeba", None) else
+                                 "the same sentence again" if owner == key else "already in another collection")
+                    continue
+                if not any(got.get(w, 0) < SOLO_NEED for w in words):
+                    counts.leave("no word of it needs another sentence")
+                    continue
+                seen.add(hash(p.text))
+                mine[wk] = key
+                wkeys[wk] = key
+                for w in words:
+                    got[w] = got.get(w, 0) + 1
+                if credit is None:
+                    credit = outside.origin_fields(p.credit)
+                nid += 1
+                rows.append((nid, p.text, key, grp, p.ref, col["licence"], "",
+                             json.dumps([list(w) for w in p.words], ensure_ascii=False) if p.words else ""))
+                toks.extend((w, nid) for w in dict.fromkeys(words))
+                kept += 1
+                if len(rows) >= 5000:
+                    flush()
+            flush()
+        except download.Cancelled:
+            raise
+        except Exception as e:                         # noqa: BLE001 -- one collection never fails the pair
+            why = str(e) if isinstance(e, outside.Refused) else "%s: %s" % (type(e).__name__, e)
+            say("    %s could not be had: %s" % (col["name"], why))
+            _drop_collection(c, key, "solo")
+            for wk in mine:
+                wkeys.pop(wk, None)
+            xstate[key] = {"name": col["name"], "state": "could not be had", "why": why}
+            continue
+        _coll_row(c, col, L, G, "solo", kept, counts, credit)
+        xstate[key] = {"name": col["name"], "state": "taken", "sentences": kept,
+                       "seconds": round(time.time() - t0, 1)}
+        say("    %s sentences kept from %s (%.0fs)" % (_say_n(kept), col["name"], time.time() - t0))
+        total += kept
+    solo["nid"] = nid
+    bar(1.0)
+    return total
 
 
 def status(say=print):

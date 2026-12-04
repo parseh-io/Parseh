@@ -109,6 +109,10 @@ LICENCE_URLS = {
     "BSD-3-Clause": "https://opensource.org/license/bsd-3-clause",
     # the ARASAAC pictograms (lib/getarasaac.py): the deed ARASAAC's own terms page links
     "CC BY-NC-SA 4.0": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+    # the collections from outside Tatoeba (lib/outside/, the Words door)
+    "CC0": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "CC BY 3.0": "https://creativecommons.org/licenses/by/3.0/",
+    "CC BY 4.0": "https://creativecommons.org/licenses/by/4.0/",
 }
 
 
@@ -386,7 +390,56 @@ def fetched():
         "Turkish morphological analysis (GPL-3.0) by Olcay Taner Y&#305;ld&#305;z. A note of whose the "
         "models are is written beside them, in <code>analysis/models/LICENSE-MODELS.txt</code>.",
         *who["analysis"]))
+    out.append(outside_collections())
+    out.append(work(
+        "The Parquet library (pyarrow)",
+        "In Parseh&rsquo;s own Python environment, which the installers make and Settings &rsaquo; "
+        "<a href=\"/settings/update/\">Updating Parseh</a> completes: the Apache Arrow project&rsquo;s "
+        "Python library. Parseh uses it for one thing, reading the sentences of CoVoST 2 out of the "
+        "Parquet files they are published in, a column at a time, so that the recordings stored beside "
+        "them are never downloaded. From <a href=\"https://pypi.org/project/pyarrow/\" rel=\"noopener\" "
+        "target=\"_blank\">PyPI</a>.",
+        "&copy; The Apache Software Foundation",
+        "Apache License 2.0 &mdash; " + licence_link("its text", "Apache-2.0")))
     return "".join(out)
+
+
+def outside_collections():
+    """THE SEVEN COLLECTIONS FROM OUTSIDE TATOEBA (lib/outside/, the a0.8.0 words improvements, 6.1 to
+    6.7): each named with its licence and the credit it asks for, in the words of lib/outside's readers."""
+    from outside import covost, globalvoices, storybooks, storyweaver, phrasebook, commonvoice, treebank
+    rows = [
+        ("CoVoST 2", "pairs of Persian, Catalan and Arabic with English: the translation from CoVoST 2 (Wang, "
+         "Wu, Pino, 2020), CC0; the sentence from Mozilla Common Voice, CC0. Read from the copy "
+         "<code>fixie-ai/covost2</code> on Hugging Face, its sentences only: its recordings are never "
+         "downloaded. Not an endorsement by either.", covost.LICENCE),
+        ("African Storybook", "stories of Global Storybooks (<code>global-asp</code> on GitHub), those marked "
+         "CC BY only, page by page: each sentence names its story&rsquo;s title, author and translator.",
+         storybooks.LICENCE),
+        ("StoryWeaver", "Pratham Books&rsquo; Hindi stories and their English, from the public snapshot "
+         "<code>global-asp/pb-source</code>: each names its title, author, illustrator, translator, the "
+         "publisher, StoryWeaver and the year.", storyweaver.LICENCE),
+        ("Wikivoyage", "the phrasebook of each language (and Egyptian Arabic&rsquo;s), one revision of its "
+         "page: each phrase links to its page.", phrasebook.LICENCE),
+        ("Global Voices", "news stories and their volunteers&rsquo; translations, from OPUS (%s): each sentence "
+         "names both stories, their author and translators, with both links. OPUS: %s."
+         % (esc(globalvoices.RELEASE), esc(globalvoices.OPUS_CITE)), globalvoices.LICENCE),
+        ("Mozilla Common Voice", "the sentences its contributors wrote (the sentence collector&rsquo;s file of "
+         "each language, on GitHub), with no translation.", commonvoice.LICENCE),
+    ]
+    for name, (code, lic, paper, _commit, _files) in treebank.TREEBANKS.items():
+        rows.append((name, "a treebank of Universal Dependencies (%s): sentences with each word&rsquo;s lemma "
+                     "and part of speech, checked by hand, with no translation. Asks to be cited: %s."
+                     % (esc(treebank.RELEASE), esc(paper)), lic))
+    items = "".join("<dt>%s</dt><dd>%s &mdash; %s</dd>\n" % (esc(n), what, licence_link(lic))
+                    for n, what, lic in rows)
+    return ('<section class="work">\n<h3>Words: sentences from other collections</h3>\n'
+            '<p class="what">Fetched by each computer with a pair&rsquo;s sentences from Tatoeba, when the pair '
+            'has them, and kept in <code>corpus/</code> beside Tatoeba&rsquo;s, for the Words door only (the '
+            'reading help never shows them); each can be left out on the pair&rsquo;s page. Every one comes from '
+            'a fixed address, checked against its digest. An exercise made from one says on its &#9432; which '
+            'collection, and what that collection asks to be named.</p>\n'
+            '<dl>%s</dl>\n</section>\n' % items)
 
 
 def page():

@@ -77,7 +77,9 @@ ALONE = 6                     # the word alone: no sentence; "lowest source" 6 a
 SOURCES = {1: "tatoeba", 2: "wiktionary", 3: "chunk", 4: "pivot", 5: "solo", 6: "dictionary"}
 # THE COLLECTIONS A SENTENCE WITH NO TRANSLATION COMES FROM, by the key its origin names
 # (corpus.SOLO_GROUPS); one an origin names itself ("name") is called so
-COLLECTIONS = {"tatoeba": "Tatoeba", "commonvoice": "Mozilla Common Voice"}
+COLLECTIONS = {"tatoeba": "Tatoeba", "commonvoice": "Mozilla Common Voice", "covost": "CoVoST 2",
+               "storybooks": "African Storybook", "storyweaver": "StoryWeaver", "phrasebook": "Wikivoyage",
+               "globalvoices": "Global Voices"}
 # THE MIDDLE LANGUAGES A PIVOT MAY GO THROUGH (getcorpus.PIVOTS), by their ISO 639-3 code as
 # Tatoeba files them: Portuguese and Russian are no language Parseh teaches, so the registry
 # cannot name them, and a sheet that said "through deu" would name nothing a reader knows
@@ -702,7 +704,8 @@ def origin_of(s, added=None, own=False):
             raw = {}
         if isinstance(raw, dict):
             o.update({k: raw[k] for k in ("tatoeba", "via", "mid", "kind", "book", "place", "entry",
-                                          "collection", "group", "name", "credit", "link", "cite", "native")
+                                          "collection", "group", "name", "credit", "link", "link_other", "cite",
+                                          "native", "pivoted")
                       if raw.get(k) not in (None, "", [])})
         if isinstance(o.get("tatoeba"), list):
             o["tatoeba"] = [dict(t, name=language_name(t.get("lang"))) if isinstance(t, dict) else t
@@ -741,7 +744,16 @@ def origin_of(s, added=None, own=False):
             "dictionary": "The word alone, with its meaning from the dictionary.",
             "added": "A sentence you typed yourself.",
         }[src]
-        if src in LICENCES:
+        # A PAIR FROM OUTSIDE TATOEBA (lib/outside/): named, credited and licensed as its collection asks
+        outside = src in ("tatoeba", "pivot") and o.get("collection") not in (None, "", "tatoeba")
+        if outside:
+            o["name"] = o.get("name") or COLLECTIONS.get(o["collection"], o["collection"])
+            o["says"] = ("A sentence and its translation from %s, each translated from a third language by "
+                         "people: check it with care." % o["name"] if src == "pivot" else
+                         "A sentence and its translation, both by people, from %s." % o["name"])
+            if raw.get("licence"):
+                o["licence"] = raw["licence"]
+        elif src in LICENCES:
             o["licence"] = LICENCES[src]
         if src == "added" and own:
             o["says"] = "A sentence and its meaning, both typed by you."
@@ -766,17 +778,19 @@ def _note(o, picture=None):
                                        " (%s)" % (t.get("name") or t["lang"]) if three and t.get("lang") else "")
                          for t in o["tatoeba"] if isinstance(t, dict))
         bits.append("Tatoeba %s" % nums)
-    elif o["source"] in ("tatoeba", "pivot"):
+    elif o["source"] in ("tatoeba", "pivot") and o.get("collection") in (None, "", "tatoeba"):
         bits.append("Tatoeba")
     if o.get("via"):
         bits.append("through %s%s" % (o.get("via_name") or o["via"],
                                       ": %s" % _clean(o["mid"]) if o.get("mid") else ""))
     if o.get("entry"):
         bits.append("Wiktionary, %s" % _clean(o["entry"]))
-    if o.get("source") == "solo" and not o.get("tatoeba"):
+    if (o.get("source") == "solo" or o.get("collection") not in (None, "", "tatoeba")) and not o.get("tatoeba"):
         bits.append(_clean(o.get("credit") or o.get("name") or ""))
         if o.get("link"):
             bits.append(_clean(o["link"]))
+        if o.get("link_other"):
+            bits.append(_clean(o["link_other"]))
         if o.get("cite"):
             bits.append(_clean(o["cite"]))
     if o.get("book"):

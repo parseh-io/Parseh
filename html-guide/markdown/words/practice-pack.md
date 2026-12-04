@@ -28,6 +28,36 @@ They are Tatoeba's, under **CC BY 2.0 FR**.
 A pair that has the sentences already — fetched for the reading help, say —
 skips this step.
 
+### Sentences from other collections
+
+Tatoeba is not the only place people wrote and translated sentences. With
+Tatoeba's, the sheet lists the pair's sentences from **other collections**,
+each with its licence, what it weighs and where it comes from, and **every
+one ticked**. Untick one to leave it out; the size above follows. Your
+choice is kept for the next time the sentences are fetched.
+
+| Collection | What it gives | Pairs that have it |
+|---|---|---|
+| **CoVoST 2** | sentences people read aloud for Common Voice, and their translations by professional translators (only the sentences: the recordings are never downloaded) | Persian, Catalan, Arabic, with English |
+| **African Storybook** | children's stories, page by page | every language with English |
+| **StoryWeaver** | Pratham Books' children's stories | Hindi with English |
+| **Wikivoyage** | the language's phrasebook | every language that has one, with English; Egyptian Arabic has its own |
+| **Global Voices** | news stories and their volunteers' translations | most languages, with English |
+| **Mozilla Common Voice** | sentences people wrote, with no translation | most languages |
+| **Universal Dependencies** | sentences with each word's lemma, checked by hand, with no translation | Persian (two), Catalan |
+
+They are for the Words door only: the reading help never shows them.
+Tatoeba's sentences come first. CoVoST's and the stories' rank level with
+Tatoeba's; a phrasebook's, then Global Voices', only fill a place the ones
+before them left open; and the sentences with no translation come after
+Tatoeba's own. The English side of CoVoST is the large part (about 45 MB of
+reading, some ten minutes); the others take seconds. CoVoST needs a library
+that **Settings → Updating Parseh** adds; without it, the sheet says so and
+leaves it unticked. A collection that cannot be had does not stop the
+rest: the pair's page names it and why, with **Get the sentences again…**.
+Once fetched, the page says how many sentences each collection gave, and
+the pack's card how many of them it uses.
+
 ## Building the practice pack
 
 The sentences of a large pair weigh a lot, and the door needs little of
