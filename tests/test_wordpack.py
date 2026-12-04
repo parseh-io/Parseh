@@ -1573,6 +1573,58 @@ class WhichWord(Tree):
         self.assertEqual(b.regrouped.get("soc"), "ser")
         self.assertEqual(b.contested["soc"], {"soc": 0, "ser": 6})
 
+    def test_a_word_whose_own_spelling_went_to_another_word_takes_no_list_rank_from_it(self):
+        # the list's line of soc is ser's once soc is ser's: the stump, left with its plural, ranks by the corpus
+        self.corpus("ca", "en", self.CA_SOC + self.CA_FILL + [("Hi ha socs al bosc.", "There are stumps in the wood.")])
+        self.dictionary("ca", self.CA_DICT)
+        with open(os.path.join(self.dirs["corpus"], "ca.freq.txt"), "w", encoding="utf-8") as f:
+            f.write("soc\nel\nun\n")
+        with patch.object(wordpack, "FREQ_COVER", 0.0):
+            b = self.loaded("ca")
+        self.assertEqual(b.words["ser"].freq, 1)
+        self.assertIsNone(b.words["soc"].freq)
+        self.assertGreater(b.words["soc"].rank, b.words["ser"].rank)
+
+    def test_a_regrouped_form_is_found_under_its_word_only(self):
+        # the pack's form table gives soc to ser alone: the stump, kept for its plural, is not found by it
+        self.corpus("ca", "en", self.CA_SOC + self.CA_FILL + [("Hi ha socs al bosc.", "There are stumps in the wood."),
+                                                              ("Els socs són vells.", "The stumps are old."),
+                                                              ("Cremem els socs secs.", "We burn the dry stumps.")])
+        self.dictionary("ca", self.CA_DICT)
+        c = self.build("ca", "en")
+        self.assertEqual(sorted(k for (k,) in c.execute("SELECT key FROM form WHERE form = 'soc'")), ["ser"])
+        self.assertEqual(self.key_of(c, "socs"), "soc")
+
+    def test_english_i_is_a_pronoun_and_no_name(self):
+        rows = [("Tom and I went home.", "Tom e io siamo andati a casa."),
+                ("Yesterday I saw a dog.", "Ieri io ho visto un cane."),
+                ("Now I am tired.", "Ora io sono stanco."),
+                ("Today I work at home.", "Oggi io lavoro a casa.")]
+        self.corpus("en", "it", rows + [(e, i) for i, e in FILLER_IT])
+        self.dictionary("en", [(3, "I", "pron", "The speaker or writer", []), (4, "i", "character", "the letter i", [])])
+        add_tables(lookup.path_for("en"), [(3, 0, 0, "the speaker", "it", "io")])
+        c = self.build("en", "it")
+        self.assertIn("i", {k for (k,) in c.execute("SELECT key FROM word")})
+
+    def test_a_headword_in_another_script_groups_no_form_of_the_language(self):
+        # the Chinese dictionary lists 苏 as a form of "so" (a romanised page): a form of the language's own
+        # script is no form of a headword written in another one (3.5); here in Hindi, whose corpus cuts here
+        rows = [("मैं घर जा रहा हूँ।", "I am going home."), ("वह घर पर है।", "He is at home."),
+                ("हमारा घर बड़ा है।", "Our house is big.")]
+        self.corpus("hi", "en", rows)
+        self.dictionary("hi", [(1, "ghar", "romanization", "romanization of घर", ["घर"]),
+                               (2, "so", "noun", "a Latin page", ["घर"])])
+        b = self.loaded("hi")
+        self.assertNotEqual(b.form_key.get("घर"), "so")
+        self.assertNotIn("so", b.words)
+
+    def test_a_word_made_from_an_affix_s_entry_is_written_as_its_word(self):
+        self.corpus("en", "it", [("The gate is open.", "Il cancello è aperto.")])
+        self.dictionary("en", [(1, "-gate", "suffix", "a scandal", []), (2, "gate", "noun", "a door in a fence", [])])
+        b = self.loaded("en", "it")
+        w = b._word_for(1, {})
+        self.assertEqual((w.key, w.head, w.entries), ("gate", "gate", [2]))
+
     def test_a_form_whose_sentences_say_its_own_page_stays_there(self):
         rows = [("Vam tallar el soc vell.", "We cut the old stump."),
                 ("El soc del pi és gran.", "The pine stump is big."),

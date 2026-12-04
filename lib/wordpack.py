@@ -773,6 +773,12 @@ class _Builder:
                     self.not_words.add(f)
                     continue
                 live = live or opts
+                if L.re_chars is not None:
+                    # a headword in another script groups none of the language's own forms (3.5: Chinese 苏
+                    # and 积 were the forms of so and J)
+                    live = [(e, n) for e, n in live if L.has_script(entries[e][0])]
+                    if not live:
+                        continue
                 words_ = [(e, n) for e, n in live if entries[e][1] != "name"]
                 if len(words_) < len(live):
                     self.name_pages.add(f)
@@ -915,7 +921,11 @@ class _Builder:
                     lent.setdefault(nk, set()).add(f)
             for w in words.values():
                 no = lent.get(w.key, ())
-                got = [franks[x] for x in w.forms | {w.key} if x in franks and x not in apart and x not in no]
+                # (the word's own spelling only where the form is the word's: Arabic كبيرة "great sin" kept the
+                # list's line of كبيرة after the form went to كبير "big", 2.1, and stood at level 1 with one
+                # sentence)
+                mine = w.forms | ({w.key} if form_key.get(w.key, w.key) == w.key else set())
+                got = [franks[x] for x in mine if x in franks and x not in apart and x not in no]
                 w.freq = min(got) if got else None
             self.corpus_rank(words, {form_key.get(x) for x in self.split_case})
         self.has["frequency_list"] = bool(franks)
@@ -958,6 +968,9 @@ class _Builder:
                    and entries[x][1] != "name" and x not in self.spelled] or [e]
             w.entries = sorted(ids)
             w.pos = entries[w.entries[0]][1]
+            if entries[e][1] in _NOT_WORDS and w.entries[0] != e:
+                # written as its word's page writes it, not as an affix's (gate, not -gate)
+                w.head = entries[w.entries[0]][0]
         return w
 
     def _route_hits(self, form, rule):
@@ -2856,6 +2869,9 @@ class _Builder:
         its sentences nearly every time is a name."""
         if w.multi or not any(ch.lower() != ch.upper() for ch in w.key):
             return False
+        ents = getattr(self, "entries", None) or {}
+        if any(ents[e][1] == "pron" for e in w.entries if e in ents):
+            return False                 # English I, written with a capital everywhere, is a pronoun
         if self.L.noun_capitals and w.head[:1] != w.head[:1].lower() and (w.pos or "") not in ("", "name"):
             # THE DICTIONARY WRITES IT WITH A CAPITAL AND IT IS NO NAME, in a language that writes every noun
             # so (lib/languages.json noun_capitals): German's Frau, Kind, Haus are written so mid-sentence,
@@ -3074,7 +3090,10 @@ class _Builder:
             rows_word.append((w.key, w.head, w.pos, w.rank, w.level, w.multi, gloss, len(kept)))
             if self.tr_senses and gloss:
                 self.table_glossed.add(w.key)
-            for f in sorted(w.forms | {w.key} | {s["form_f"] for s in kept if s.get("alt")}):
+            # (its key is a form of it only where the form is its own: Arabic أعرف is عرف's, and the
+            # "knowing better" left with another form is not found by it)
+            own = {w.key} if self.form_key.get(w.key, w.key) == w.key else set()
+            for f in sorted(w.forms | own | {s["form_f"] for s in kept if s.get("alt")}):
                 rows_form.append((f, w.key))
             for s in kept:
                 if s["source"] in source_name:
