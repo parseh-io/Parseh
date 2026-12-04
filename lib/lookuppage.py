@@ -858,6 +858,9 @@ SCRIPT = r"""
       if (p.kept != null) dl += ', ' + (r.kind === 'model' || r.kind === 'synonyms' ? 'kept as' : 'built into') +
                               ' about <b>' + MB(p.kept) + '</b>';
       bits.push(dl);
+      // the sentences nobody translated (getcorpus.plan's `solo`), which only the Words door reads: said apart
+      if (r.kind === 'corpus' && p.solo) bits.push((p.solo_measured ? '' : 'about ') + MB(p.solo) +
+        ' of it sentences with no translation, for the Words door');
       if (p.disk_peak != null && p.disk_peak > (p.download || 0) * 1.1)
         bits.push('needs about ' + MB(p.disk_peak) + ' free while it builds');
     } else {

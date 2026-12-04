@@ -24,6 +24,15 @@ corpus.  The DETAILED exports (since a0.8.0) are the plain ones plus each
 sentence's author and dates: CC BY asks that a sentence shown be credited,
 and the Words door shows its number and author (corpus.DB_FORMAT 2).
 
+SENTENCES NOBODY TRANSLATED are kept too (corpus.DB_FORMAT 3): every
+sentence of the language learnt with no link to the gloss language and no
+pivoted pair, inside the corpus's own length range and in the language's own
+script, in a table of their own (`solo`) that only the Words door reads.  The
+language's export is read whole for the links anyway; this keeps what used to
+be thrown away.  Each carries its author's own declared level in the language
+(Tatoeba's `user_languages` export, under a megabyte) so that the door can
+prefer a native speaker's sentence.
+
 A PAIR TATOEBA LINKS TOO RARELY is also linked through a third language
 (Persian -> French -> English), below PIVOT_BELOW direct pairs: two more
 links exports and the middle language's sentences for each of at most two
@@ -39,7 +48,9 @@ import argparse
 import bz2
 import io
 import os
+import re
 import sys
+import tarfile
 import time
 import urllib.error
 
@@ -57,6 +68,19 @@ SOURCE = "Tatoeba (tatoeba.org)"
 LICENCE = "CC BY 2.0 FR"
 BASE = "https://downloads.tatoeba.org/exports/per_language"
 UA = project.agent(version.VERSION)
+
+# EACH MEMBER'S OWN DECLARED LEVEL IN EACH LANGUAGE, one export for all of
+# Tatoeba: `user_languages.csv` in a bzip2 tar, the columns language (ISO
+# 639-3), skill level, username, details (CC BY 2.0 FR; 841 233 bytes on
+# 2026-11-28).  Its download page does not say what the levels mean, so it was
+# read from the file (2026-12-04, 112 007 rows): the levels are 0 to 5, or \N
+# for none given; of the 181 members whose own details call the language their
+# native one ("Native speaker.", "My native language."; not "not native",
+# "semi-native"), 158 declared 5, and of those who call themselves beginners
+# most declared 0 to 2.  So 5 is the native speaker, and the scale rises to it.
+USER_LANGUAGES = "https://downloads.tatoeba.org/exports/user_languages.tar.bz2"
+USER_LANGUAGES_BYTES = 841_233
+NATIVE_SKILL = 5
 
 # WHAT A CORPUS COSTS, MEASURED: (its three exports' download, the built
 # corpus), in bytes, for the pairs somebody has built.  Read by plan(), so
@@ -144,6 +168,35 @@ def offered(key, gloss="en"):
     n = VARIETY_PAIRS.get((key, gloss))
     return (n is not None and n >= VARIETY_FLOOR), n
 
+# WHAT THE SENTENCES WITH NO TRANSLATION ADD to a built corpus (format 3), in
+# bytes: plan() says it apart, before anything is fetched.  Measured on
+# 2026-12-04 (Tatoeba's exports of that week, SOLO_NEED 32), the corpus built
+# in format 3 less the same pair's format-2 corpus of 3 December, with the
+# sentences kept and how many of them a native speaker wrote:
+#   fa-en 15 499 (9 962 native), 6.4 -> 12.9 MB      ca-en 3 059 (1 085), 3.0 -> 4.0
+#   hi-en 1 542 (327), 6.0 -> 6.7                    ar-en 12 598 (8 701), 16.1 -> 19.8
+#   it-en 101 120 (94 027), 201.9 -> 237.6           es-en 96 498 (79 273), 90.6 -> 129.3
+#   tr-en 45 908 (37 163), 206.0 -> 221.2            en-it 313 916 (239 740), 198.0 -> 310.8
+#   en-fa 442 623 (347 564), 3.1 -> 165.5: English has 1.9 million sentences and
+#   Persian links 8 500 of them, so almost every English word is short of
+#   translated ones
+# A pair not measured is estimated from the size of the language's own
+# sentences export: SOLO_PER_BYTE bytes kept for each byte of it (the pairs
+# above give 1.1 to 9.3, 3.2 in the middle; four is said, as a bound).
+SOLO_MEASURED = {("fa", "en"): 6_500_000, ("ca", "en"): 1_000_000, ("hi", "en"): 700_000,
+                 ("ar", "en"): 3_700_000, ("it", "en"): 35_800_000, ("es", "en"): 38_700_000,
+                 ("tr", "en"): 15_300_000, ("en", "it"): 112_900_000, ("en", "fa"): 162_400_000}
+SOLO_PER_BYTE = 4.0
+# ONLY WHAT A WORD CAN USE: a sentence with no translation is kept only while
+# one of its words has fewer than this many sentences (direct, pivoted, and
+# the ones with no translation kept before it).  The Words door weighs that
+# many of a word's sentences before it keeps its best few (wordpack.POOL), and
+# reads these only for a word short of three; a word Tatoeba already gives
+# thirty-two has no use for more.  Without it English glossed in Persian kept
+# all 1 901 049 English sentences with no Persian translation, 644 MB, where
+# 442 158 serve every word to this bound (measured 2026-12-04).
+SOLO_NEED = 32
+
 # NO CORPUS MEASURED BUILT BIGGER THAN ABOUT FIVE TIMES ITS DOWNLOAD
 # (Italian-English 4.8, Turkish-English 5.1: the exports are bzip2, and the
 # index adds a row per word of every sentence kept).  A pair whose size is
@@ -200,6 +253,18 @@ def _lines(path, at=None):
             yield line
 
 
+def _rows(path, at=None):
+    """(id, language, text, author) of every sentence of a Tatoeba sentences
+    export, as written ('' for an author Tatoeba no longer names, and for a
+    plain export's three columns)."""
+    for line in _lines(path, at):
+        parts = line.rstrip("\n").split("\t")
+        if len(parts) < 3:
+            continue
+        by = parts[3].strip() if len(parts) > 3 else ""
+        yield parts[0], parts[1], parts[2].strip(), "" if by == "\\N" else by
+
+
 def _sentences(path, want=None, at=None, written=None):
     """{id: (text, author)} out of a Tatoeba sentences export, keeping only
     `want` (and, given `written`, a compiled pattern, only sentences it finds
@@ -215,19 +280,56 @@ def _sentences(path, want=None, at=None, written=None):
     with no authors: a test's fixture, or Tatoeba changing its mind.
     """
     out = {}
-    for line in _lines(path, at):
-        parts = line.rstrip("\n").split("\t")
-        if len(parts) < 3:
-            continue
-        sid = parts[0]
+    for sid, _lang, text, by in _rows(path, at):
         if want is not None and sid not in want:
             continue
-        text = parts[2].strip()
         if written is not None and not written.search(text):
             continue
         if text and len(text) <= MAX_LEN:
-            by = parts[3].strip() if len(parts) > 3 else ""
-            out[sid] = (text, "" if by == "\\N" else by)
+            out[sid] = (text, by)
+    return out
+
+
+def _own_script(L):
+    """Is a sentence written in the language's own script?  -> a test of a
+    text.  Every letter of it must be the language's: a Persian sentence with
+    a Latin brand name, a Hindi one in Latin letters, an Arabizi line are not,
+    and a sentence nobody translated is read with the dictionary's meanings
+    alone, which a word of another script has none of.  The registry's `chars`
+    where it gives them; Latin letters for a language written in Latin."""
+    import unicodedata
+    if L.chars:
+        mine = re.compile("[%s]" % L.chars)
+
+        def ok(text):
+            return all(not ch.isalpha() or mine.match(ch) for ch in text)
+        return ok
+
+    def latin(text):
+        if text.isascii():
+            return True
+        return all(not ch.isalpha() or ch.isascii()
+                   or unicodedata.name(ch, "").startswith("LATIN") for ch in text)
+    return latin
+
+
+def _skills(path, isos):
+    """{(language, username): declared level} for the languages `isos`, out of
+    Tatoeba's user_languages export (USER_LANGUAGES); {} where it cannot be
+    read.  The file is read inside its archive: nothing is unpacked."""
+    out = {}
+    try:
+        with tarfile.open(path, "r:bz2") as tar:
+            for m in tar.getmembers():
+                if not m.isfile() or not m.name.endswith(".csv"):
+                    continue
+                f = tar.extractfile(m)
+                for raw in io.TextIOWrapper(f, encoding="utf-8", errors="replace"):
+                    parts = raw.rstrip("\n").split("\t")
+                    if len(parts) >= 3 and parts[0] in isos and parts[1].isdigit():
+                        out[(parts[0], parts[2])] = int(parts[1])
+    except (OSError, tarfile.TarError, EOFError):
+        return {}
     return out
 
 
@@ -398,14 +500,32 @@ def plan(code, gloss="en", keep=False, *, probe=True):
             count(_pivot_files(L, G, middles), True)
     if not measured:
         dl = None if None in sizes else sum(sizes)
+    # THE SENTENCES WITH NO TRANSLATION: their own export of the authors'
+    # levels (under a megabyte) to fetch, and what they add to the corpus --
+    # measured, or estimated from the language's own export, said apart
+    ul = os.path.join(_download_dir(), os.path.basename(USER_LANGUAGES))
+    if os.path.isfile(ul):
+        have += os.path.getsize(ul)
+    if dl is not None:
+        dl += USER_LANGUAGES_BYTES
+    solo, solo_measured = SOLO_MEASURED.get((L.key, G.code)), True
+    if solo is None:
+        solo_measured = False
+        own = [x for x, (_i, n) in zip(sizes, _files(L, G)[:-1]) if "_sentences" in n]
+        if own and None not in own:
+            solo = int(SOLO_PER_BYTE * sum(own))
+    if kept is not None and solo is not None:
+        kept += solo
     peak = None
     if dl is not None:
         built = kept if kept is not None else BOUND * dl
         peak = max(dl - have, 0) + built
         if keep and kept is not None:
             kept += dl
-    return download.plan(dl, measured=measured, kept=kept, have=have,
-                         peak=peak)
+    out = download.plan(dl, measured=measured, kept=kept, have=have, peak=peak)
+    out["solo"] = solo
+    out["solo_measured"] = solo_measured and solo is not None
+    return out
 
 
 def discard(code, gloss="en"):
@@ -418,7 +538,8 @@ def discard(code, gloss="en"):
     freed = 0
     # every middle a pivot might have fetched, not only the ones it chose:
     # which those were is not remembered, and a stopped build's are here
-    for _iso, name in _files(L, G) + _pivot_files(L, G, _candidates(L, G)):
+    for _iso, name in (_files(L, G) + _pivot_files(L, G, _candidates(L, G))
+                       + [(None, os.path.basename(USER_LANGUAGES))]):
         dest = os.path.join(_download_dir(), name)
         with download.lock(dest):
             freed += download.leftover(dest)
@@ -440,15 +561,21 @@ def discard(code, gloss="en"):
 WRITE_WEIGHT = 18
 
 
+# THE SENTENCES WITH NO TRANSLATION are the language's export read a second
+# time, each kept one cut into words: about four times the export's own pace.
+SOLO_WEIGHT = 4
+
+
 def _shares(f_src, f_dst, f_links):
     """Each step's share of the build's bar, from the exports' sizes (the
     language's sentences and its links may each be several files: a
-    variety's codes): its sentences read, the gloss language's read, and
-    the pairs written.  (The links are read before the bar, to know whether
-    to pivot; a pivot's middles are read while their bar is the download's.)"""
+    variety's codes): its sentences read, the gloss language's read, the
+    pairs written, and the sentences with no translation read again and
+    written.  (The links are read before the bar, to know whether to pivot;
+    a pivot's middles are read while their bar is the download's.)"""
     def size(f):
         return sum(os.path.getsize(x) for x in f) if isinstance(f, (list, tuple)) else os.path.getsize(f)
-    w = [size(f_src), size(f_dst), WRITE_WEIGHT * size(f_links)]
+    w = [size(f_src), size(f_dst), WRITE_WEIGHT * size(f_links), SOLO_WEIGHT * size(f_src)]
     whole = float(sum(w) or 1)
     return [x / whole for x in w]
 
@@ -536,6 +663,12 @@ def build(code, gloss="en", keep=False, say=print, progress=None,
                          % (L.variety_name or L.name, G.name))
     f_links = [a for a, _b in mine]
     f_srcs = [b for _a, b in mine]
+    # the authors' own levels, for the sentences with no translation: a help,
+    # never a condition -- where Tatoeba does not answer, no author is called
+    # native and the sentences are kept all the same
+    f_ul = _user_languages(tmp, say, cancel)
+    if f_ul:
+        got.append(f_ul)
 
     # THE LINKS ARE READ BEFORE ANYTHING ELSE because how many there are
     # decides whether the pair is pivoted, and so what else to download.  They
@@ -608,6 +741,9 @@ def build(code, gloss="en", keep=False, say=print, progress=None,
     try:
         n = seen_pairs = 0
         df = {}
+        hist = {}                           # pairs by their number of words: the corpus's lengths
+        have = {}                           # each word's sentences, direct and pivoted
+        texts = set()                       # every sentence a pair or a pivot holds (as hashes)
         t0 = time.time()
         done = set()
         every = float(len(links) + len(paths) or 1)
@@ -625,12 +761,18 @@ def build(code, gloss="en", keep=False, say=print, progress=None,
                             " VALUES (?,?,?,?,?,?)",
                             (s[0], d[0], _number(a), _number(b), s[1], d[1]))
             pid = cur.lastrowid
+            # a sentence with several translations is one sentence for SOLO_NEED: counted once
+            new = hash(s[0]) not in texts
+            texts.add(hash(s[0]))
             words = corpus.words_of(L.code, s[0])
             if words:
                 c.executemany("INSERT INTO tok (word, pair_id) VALUES (?,?)",
                               [(w, pid) for w in words])
                 for w in words:
                     df[w] = df.get(w, 0) + 1
+                    if new:
+                        have[w] = have.get(w, 0) + 1
+                hist[len(words)] = hist.get(len(words), 0) + 1
             n += 1
             seen_pairs += 1
             if n % 20000 == 0:
@@ -656,19 +798,32 @@ def build(code, gloss="en", keep=False, say=print, progress=None,
                 " mid_no, routes, mid_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                 (st, dt, _number(a), _number(b), s[1], d[1], m,
                  mid_text[(m, x)][0], _number(x), len(ms), mid_text[(m, x)][1]))
+            new = hash(st) not in texts
+            texts.add(hash(st))
             words = corpus.words_of(L.code, st)
+            for w in words if new else ():
+                have[w] = have.get(w, 0) + 1
             if words:
                 c.executemany("INSERT INTO ptok (word, pivot_id) VALUES (?,?)",
                               [(w, cur.lastrowid) for w in words])
+        pivoted = {a for a, _b, _s, _d, _m, _x, _ms in piv.values()}
         c.executemany("INSERT INTO df (word, n) VALUES (?,?)", sorted(df.items()))
+        solo = _solo(c, L, f_srcs, direct | pivoted, texts, hist, have,
+                     _skills(f_ul, set(_isos(L))) if f_ul else {}, step[3], say, cancel)
         for k, v in (("source", SOURCE), ("licence", LICENCE),
                      ("lang", L.code), ("gloss", G.code),
                      ("variety", L.variety or ""),
                      ("pairs", str(seen_pairs)), ("words", str(len(df))),
                      ("pivots", str(len(piv))), ("via", ",".join(vias)),
+                     ("solo", str(solo["kept"])), ("solo_native", str(solo["native"])),
+                     ("solo_lengths", "%d-%d" % (solo["lo"], solo["hi"])),
                      ("built", time.strftime("%Y-%m-%d")),
                      ("url", _url(files[0][0], files[0][1]))):
             c.execute("INSERT OR REPLACE INTO meta (key, value) VALUES (?,?)", (k, v))
+        c.execute("INSERT INTO coll (key, grp, name, licence, url, fetched, sentences) "
+                  "VALUES (?,?,?,?,?,?,?)",
+                  ("tatoeba", corpus.SOLO_GROUPS["tatoeba"], SOURCE, LICENCE,
+                   _url(files[1][0], files[1][1]), time.strftime("%Y-%m-%d"), solo["kept"]))
         c.commit()
         c.close()
         os.replace(part, db)
@@ -692,11 +847,107 @@ def build(code, gloss="en", keep=False, say=print, progress=None,
             os.rmdir(tmp)
         except OSError:
             pass
-    say("  %s-%s: %s pairs, %s words, %.1f MB"
+    say("  %s-%s: %s pairs, %s words, %s sentences with no translation, %.1f MB"
         % (L.key, G.code, "{:,}".format(seen_pairs).replace(",", " "),
            "{:,}".format(len(df)).replace(",", " "),
+           "{:,}".format(solo["kept"]).replace(",", " "),
            os.path.getsize(db) / 1e6))
     return seen_pairs
+
+
+def _user_languages(tmp, say, cancel):
+    """Tatoeba's export of its members' declared levels, fetched beside the
+    pair's own files -> its path, or None where it could not be had (the
+    sentences are then kept with no level).  A stop is a stop."""
+    dest = os.path.join(tmp, os.path.basename(USER_LANGUAGES))
+    with download.lock(dest):
+        if os.path.isfile(dest):
+            return dest
+        say("    %s" % os.path.basename(dest))
+        try:
+            download.fetch(USER_LANGUAGES, dest, say=say, cancel=cancel,
+                           headers={"User-Agent": UA})
+        except download.Cancelled:
+            raise
+        except (urllib.error.URLError, OSError) as e:
+            say("    the authors' levels could not be had (%s): no sentence is "
+                "called a native speaker's" % e)
+            return None
+    return dest
+
+
+def _solo(c, L, f_srcs, linked, texts, hist, have, skills, at, say, cancel):
+    """Keep the sentences of the language nobody translated into the gloss
+    language: the language's export read once more, each sentence with no
+    link (`linked`: the direct links and the pivoted pairs) and not already a
+    pair's or a pivot's (`texts`, as hashes), inside the corpus's own length
+    range (wordpack.lengths_from of the pairs' lengths `hist`, the range the
+    Words door uses), in the language's own script, and holding a word that
+    has fewer than SOLO_NEED sentences so far (`have`: each word's direct and
+    pivoted sentences, which the ones kept here add to).  A sentence written
+    twice is kept once.  A native speaker's sentences are read first, where
+    the authors' levels are known (`skills`), so that a word's places go to
+    them first.  -> {"kept", "native", "lo", "hi"}."""
+    import wordpack
+    lens = wordpack.lengths_from(hist)
+    lo, hi = lens["short"], lens["max"]
+    mine = _own_script(L)
+    seen = set(texts)
+    got = dict(have)
+    kept = native = 0
+    t0 = time.time()
+    rows, toks = [], []
+    nid = 0
+
+    def flush():
+        c.executemany("INSERT INTO solo (id, src, coll, grp, ref, src_no, src_by, skill, "
+                      "licence) VALUES (?,?,?,?,?,?,?,?,?)", rows)
+        c.executemany("INSERT INTO stok (word, solo_id) VALUES (?,?)", toks)
+        del rows[:], toks[:]
+
+    # the native speakers' sentences first, then the others: two reads of the
+    # export, each sentence cut into words once
+    passes = [True, False] if skills else [None]
+    steps = float(len(passes) * len(f_srcs))
+    for p, natives in enumerate(passes):
+        for k, f in enumerate(f_srcs):
+            say("  reading %s again, for the sentences with no translation%s"
+                % (os.path.basename(f), {True: " (native speakers first)", False: " (the others)",
+                                         None: ""}[natives]))
+            done = (p * len(f_srcs) + k) / steps
+            sub = (lambda x, d=done: at(d + x / steps))
+            for i, (sid, lang, text, by) in enumerate(_rows(f, sub)):
+                if i % 5000 == 0:
+                    download.check(cancel)
+                if sid in linked or not text or len(text) > MAX_LEN:
+                    continue
+                skill = skills.get((lang, by)) if by else None
+                if natives is not None and (skill == NATIVE_SKILL) != natives:
+                    continue
+                h = hash(text)
+                if h in seen or not mine(text):
+                    continue
+                words = corpus.words_of(L.code, text)
+                if not lo <= len(words) <= hi:
+                    continue
+                if not any(got.get(w, 0) < SOLO_NEED for w in words):
+                    continue
+                seen.add(h)
+                for w in words:
+                    got[w] = got.get(w, 0) + 1
+                nid += 1
+                no = _number(sid)
+                native += skill == NATIVE_SKILL
+                rows.append((nid, text, "tatoeba", corpus.SOLO_GROUPS["tatoeba"],
+                             "solo:%s" % (no if no is not None else sid), no, by, skill, LICENCE))
+                toks.extend((w, nid) for w in words)
+                kept += 1
+                if len(rows) >= 5000:
+                    flush()
+                if kept % 50000 == 0:
+                    say("    %d sentences with no translation (%.0fs)" % (kept, time.time() - t0))
+    flush()
+    return {"kept": kept, "native": native, "lo": lo, "hi": hi}
 
 
 def status(say=print):
