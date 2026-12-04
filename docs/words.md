@@ -136,8 +136,17 @@ solo(id INTEGER PRIMARY KEY, src TEXT, coll TEXT /* 'tatoeba'; lane E: 'commonvo
      licence TEXT, credit TEXT /* JSON, {} for Tatoeba */, ana TEXT /* a collection's own analysis, '' */)
 stok(word TEXT, solo_id INTEGER)       -- folded like tok; index stok_ix
 coll(key TEXT PRIMARY KEY, grp INTEGER, name TEXT, licence TEXT, url TEXT, sha256 TEXT, fetched TEXT,
-     sentences INTEGER)                -- one row a collection held: where it came from, how many kept
+     sentences INTEGER, kind TEXT /* 'pairs' | 'solo' */, credit TEXT /* JSON, the collection's own */,
+     left_out TEXT /* JSON, the reader's counts by reason */)
+                                       -- one row a collection held: where it came from, how many kept
+xpair(id INTEGER PRIMARY KEY, src TEXT, dst TEXT, coll TEXT, grp INTEGER, ref TEXT,
+      credit TEXT /* JSON for a story or Global Voices, '' where coll.credit says it */,
+      piv INTEGER /* 1: Global Voices, a translator on both sides */)
+xtok(word TEXT, xpair_id INTEGER)      -- folded like tok; index xtok_ix
 ```
+
+`xpair`/`xtok` hold the pairs a person translated from outside Tatoeba (lane E, below): never in `pair`,
+so the reading help never shows them either.
 
 `SOLO_GROUPS = {"tatoeba": 1, "commonvoice": 2, "treebank": 3}`: the order of groups inside the source
 (brief 6.8); a sentence of a later group only fills a place an earlier one left open. Lane E puts its rows in
@@ -918,13 +927,13 @@ same code (a changed measure is said in its report):
 * `run.sh <tree> <out>` measures the fifteen pairs one at a time (`PAIRS` picks others;
   `--align-both` adds the comparison), then runs `expect.py`.
 
-## Sentences from outside Tatoeba (`lib/outside/`, lane E, phase 1)
+## Sentences from outside Tatoeba (`lib/outside/`, lane E)
 
-Workstream 6 of the improvements brief. Phase 1 is the readers alone: each yields its pairs
+Workstream 6 of the improvements brief. Phase 1 is the readers: each yields its pairs
 (`outside.Pair(src, dst, ref, credit, group)`) or its sentences (`outside.Solo(text, ref, credit,
 words)`) with every check of its section, and counts what it takes and what it leaves out by reason
-(`outside.Counts`: `taken`, `left out: <reason>`, notes). Nothing writes a corpus yet; the plan, the
-tables and the pages are phase 2.
+(`outside.Counts`: `taken`, `left out: <reason>`, notes). Phase 2 (below, *Into the corpus, the pack and
+the pages*) puts them in the corpus.
 
 The package is `lib/outside/`, not `lib/collections/`: `lib/` is first on `sys.path`, and a package
 named `collections` would hide Python's own.
@@ -941,8 +950,8 @@ The User-Agent is `lib/project.py`'s (`Parseh/<version> (+<repository>)`), never
 | `storyweaver.py` | StoryWeaver (Pratham Books) through `global-asp/pb-source` | one codeload archive | CC BY 4.0 | hi-en pairs page by page, group 0 |
 | `phrasebook.py` | Wikivoyage phrasebooks | one revision of each page, raw | CC BY-SA 4.0 | pairs, group 1 |
 | `globalvoices.py` | Global Voices from OPUS (v2018q4) | link files whole; the English zip read in parts | CC BY 3.0 | pairs, group 2 (4 where both sides name a translator: pivoted) |
-| `commonvoice.py` | Common Voice's sentence collector (`server/data/<lang>/sentence-collector.txt` at a commit) | one file per language | CC0 | sentences, solo group 1 |
-| `treebank.py` | UD 2.19 PerDT, Seraji, AnCora | three CoNLL-U files each at the tag's commit | CC BY-SA 4.0 / CC BY 4.0 | sentences with each word's lemma and part, solo group 2 |
+| `commonvoice.py` | Common Voice's sentence collector (`server/data/<lang>/sentence-collector.txt` at a commit) | one file per language | CC0 | sentences, solo group 2 |
+| `treebank.py` | UD 2.19 PerDT, Seraji, AnCora | three CoNLL-U files each at the tag's commit | CC BY-SA 4.0 / CC BY 4.0 | sentences with each word's lemma and part, solo group 3 |
 
 ### Reading a file in parts (`outside/httpparts.py`)
 
@@ -1050,6 +1059,71 @@ tr 47,781/30,088, zh 540/447; files 0.04 to 4.5 MB.
 
 Treebanks (taken / in range): PerDT 29,033/22,048 (53 MB), Seraji 5,996/2,979 (16 MB), AnCora
 16,672/6,984 (51 MB).
+
+### Into the corpus, the pack and the pages (lane E, phase 2; brief 6.8)
+
+**Which collections a pair has** is `outside/collect.py` `offered(code, gloss)`, in drawing order:
+CoVoST 2, African Storybook, StoryWeaver, Wikivoyage, Global Voices (the translated ones), then Mozilla
+Common Voice and the treebanks (the ones nobody translated). Each entry names its licence, where it comes
+from, its download and what it keeps (measured where measured: `DOWNLOAD`, `SENTENCES`, the archives' and
+pages' sizes; `PAIR_BYTES = 350` and `SOLO_BYTES = 220` a kept sentence), and `why` where it cannot be had
+here (CoVoST without pyarrow). A variety gets only its own phrasebook. `fetch(key, ...)` runs the reader.
+
+**The person's choice** is `corpus/<pair>.leave.json` (`getcorpus.leave_out`, `left_out`): every collection
+is ticked at first; the pair's page sends the ones unticked with *Get* (`/lookup/api/getcorpus`
+`{code, gloss, leave: [...]}`), and the next *Get the sentences again* starts from them.
+`getcorpus.collections_for` is `offered` with `ticked`. `plan()` gives `collections`, and adds the ticked
+ones' download and kept size to its own (`outside`, `outside_kept` said apart).
+
+**The build** (`getcorpus.build`, after Tatoeba's pairs and pivots are written):
+
+1. the translated collections, in order, into `xpair`/`xtok` (`_outside_pairs`);
+2. Tatoeba's sentences with no translation (`_solo`), then Common Voice's and the treebanks' into
+   `solo`/`stok` with their `coll`, `grp`, `ref` and the treebank's analysis in `ana` (`_outside_solos`).
+
+Each sentence is held to the corpus's length range (`wordpack.lengths_from` of Tatoeba's pairs), and each
+translated pair to `outside.wrong_language`: **English on both sides** (on a Latin-script language's side,
+a quarter or more of the words, at least two, from `ENGLISH_ONLY`, English words no Latin-script language
+of the registry shares) or **the same text on both sides** (four fifths of the words, at least two).
+**Near-duplicates** are found by the sentence's folded words (`corpus.words_of`) against everything kept
+before it -- Tatoeba's pairs and pivots first, then each collection in turn: "already Tatoeba's", "already
+in another collection", "the same sentence again". A sentence nobody translated is kept only where one of
+its words needs one (`SOLO_NEED`, as Tatoeba's). The reasons and their counts go in `coll.left_out`.
+**A collection that fails never fails the pair**: its rows are removed and `meta.outside` says
+`could not be had` with the reason; `meta.outside` holds, for each collection offered, `{name, state:
+taken | left out by you | could not be had | cannot be had, why, sentences, seconds, read}`. The bar weighs
+the translated collections 0.35 and the solos 0.05 of the build.
+
+The credit of a story's or a Global Voices pair is kept with the row (it names its own story); the others'
+is the same for every row and is kept once in `coll.credit`. `outside.origin_fields(credit)` makes it
+`{name, credit, link, link_other, cite, licence}`, worded as the brief asks.
+
+**The practice pack** (`wordpack.Build.merge_outside`) reads `xpair` through TEMP tables named `pair`,
+`tok`, `df` (and `pivot`, `ptok` for Global Voices' pivoted rows) that shadow the read-only corpus's for the
+build, with the outside ids moved past Tatoeba's. `lengths()` reads `main.tok`: the length range stays
+Tatoeba's own. The groups (`corpus.PAIR_GROUPS`: Tatoeba, CoVoST and the stories 0, the phrasebooks 1,
+Global Voices 2; `corpus.SOLO_GROUPS`: Tatoeba 1, Common Voice 2, the treebanks 3) are kept by `choose()`,
+which takes the groups one after another (the long sentences, then the short, of each): **a later group
+only fills a place an earlier one left open**. Outside pairs are source 1 (a pivoted Global Voices pair 4);
+outside solos are source 5. The origin carries `collection`, `group`, `licence`, `credit`, `link`,
+`link_other`, `cite`. `has.collections` in the pack's `about` is `{collection: {sentences, words, reached}}`:
+the distinct sentences used, the words they serve, and the words that reach three sentences because of them.
+
+**The pages.** The pair's page *Get the sentences here…* sheet lists each collection with a tick, its
+licence, size and source (`[data-coll]`); unticking one lowers the download said. After, the page says
+which collections the sentences came from and how many (`[data-coll-taken]`), which could not be had and
+why (`[data-coll-failed]`, with *Get the sentences again…*), and which were left out
+(`[data-coll-left]`). The ⓘ sheet of a sentence shows its credit and links (`[data-credit]`); the
+footnote and the export say the same; the licences page (`lib/notices.py` "Words: sentences from other
+collections") and the reading-help size line name each collection with its licence.
+
+**Not checked**: whether pyarrow is in the Android app's Python. Where it is missing CoVoST is listed,
+unticked and greyed, with its reason; the other collections need only the standard library.
+
+Tests: `tests/test_outside_corpus.py` (the build, the choice, the plan, the language check),
+`tests/test_outside_pack.py` (the groups, credits, the reading help, the lengths), `tests/words_outside.mjs`
+(the page, driven: a fake server for Tatoeba's exports, the stories and the phrasebook; a word studied from a
+story with its credit).
 
 ## Units and keys
 
