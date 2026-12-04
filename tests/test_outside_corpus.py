@@ -223,6 +223,15 @@ class Offered(unittest.TestCase):
         self.assertEqual([c["key"] for c in collect.offered("en", "fa")][:4], got[:4],
                          "a pair and its reverse use the same pairs")
 
+    def test_a_global_voices_estimate_is_never_more_than_its_zips(self):
+        # (Spanish's link file is 4 MB: 150 bytes of English a link byte would be 1.26 GB of a 366 MB zip)
+        from outside import globalvoices
+        for code in ("es", "fr", "it"):
+            gv = [c for c in collect.offered(code, "en") if c["key"] == "globalvoices"][0]
+            lf = globalvoices.FILES[globalvoices.link_file(code, "en")][0]
+            own = globalvoices.FILES["%s.zip" % globalvoices.opus(code)][0]
+            self.assertLessEqual(gv["download"], lf + own + globalvoices.FILES["en.zip"][0], code)
+
     def test_covost_without_its_library_is_listed_with_the_reason(self):
         from outside import covost
         with patch.object(covost, "available", return_value=(False, "CoVoST 2 is left out: no pyarrow.")):

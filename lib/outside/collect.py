@@ -135,8 +135,11 @@ def offered(code, gloss):
         if dl is None:
             lf = globalvoices.FILES[globalvoices.link_file(code, gloss)][0]
             z = globalvoices.FILES.get("%s.zip" % globalvoices.opus(other))
-            own = z[0] if z and z[2] else CENTRAL_DIRECTORY + GV_PER_LINK_BYTE * lf
-            dl = lf + own + CENTRAL_DIRECTORY + GV_PER_LINK_BYTE * lf
+            # the English stories read, and the language's own (a zip read in parts where it has no digest):
+            # never more than the zip itself -- Spanish's link file promised 1.26 GB of a 366 MB zip
+            en = globalvoices.FILES["en.zip"][0]
+            own = z[0] if z and z[2] else min(CENTRAL_DIRECTORY + GV_PER_LINK_BYTE * lf, z[0] if z else 1 << 62)
+            dl = lf + own + min(CENTRAL_DIRECTORY + GV_PER_LINK_BYTE * lf, en)
         out.append(_entry("globalvoices", "Global Voices", globalvoices.LICENCE,
                           "OPUS's Global Voices %s (only the stories a link names)" % globalvoices.RELEASE,
                           "pairs", outside.GLOBAL_VOICES, dl, SENTENCES.get(("globalvoices", other))))
