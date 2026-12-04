@@ -70,8 +70,13 @@ try {
   check(before.ids.length === 1, 'One record on the device before the kill: ' + JSON.stringify(before.ids));
   await dev.killBySystem();
   // the recovery said from the server's first answers after the start
-  const back = (await recD.lines()).filter(x => !('error' in x) && x.t > (Date.now() / 1000) - 60);
-  const firstAfter = back.find(x => x.t > before.busyFirst && x.work.some(w => w.phase === 'recovering'));
+  // the recorder asks every 200 ms: a page that reopens quickly can come back before its first ask of the new
+  // server, so the lines are read until that answer is in (5 s at most), not once
+  let firstAfter;
+  for (const until = Date.now() + 5000; !firstAfter && Date.now() < until; await sleep(200)) {
+    const back = (await recD.lines()).filter(x => !('error' in x) && x.t > (Date.now() / 1000) - 60);
+    firstAfter = back.find(x => x.t > before.busyFirst && x.work.some(w => w.phase === 'recovering'));
+  }
   check(firstAfter, 'The start\'s recovery is in /__work ("recovering")');
   const file2 = await disk(here + 'z-long/source.txt');
   check(file2.length === file.length && file2.every(b => b === 98), 'The book cut in its write is whole after the start');
