@@ -1257,9 +1257,11 @@ class _Builder:
             p = self.lookup.path_for(self.G.code)
             gc = self._gdict = _ro(p) if self.G.code != self.L.code and os.path.isfile(p) else None
         if gc is not None and " " not in word.strip():
+            # every form: a verb has a few hundred (potere 256, posso after the 200th -- and can was
+            # left out as grammar); the bound only guards against a broken dictionary
             for form, note in gc.execute(
                     "SELECT f.form, f.note FROM form f JOIN entry e ON e.id = f.entry_id WHERE e.headword = ? "
-                    "AND e.pos NOT IN ('name', 'character', 'symbol') LIMIT 200", (word,)):
+                    "AND e.pos NOT IN ('name', 'character', 'symbol') LIMIT 2000", (word,)):
                 # its inflections only: not "whyght", "knowest", "more white"
                 if " " not in form.strip() and form[:1] not in "'’" and len(form) > 1 \
                         and not _STALE_NOTE.search(note or "") \

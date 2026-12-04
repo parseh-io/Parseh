@@ -1935,6 +1935,22 @@ class WhichWord(Tree):
         self.assertIn("know", keys)
         self.assertIn("i", keys)
 
+    def test_a_gloss_verb_s_forms_are_all_read_however_many(self):
+        # potere has 256 forms in the Italian dictionary and posso came after the 200th: can, whose
+        # sentences say posso and puoi, was left out as grammar for its page as a particle
+        rows = [("I can swim.", "Posso nuotare."), ("I can see the sea.", "Posso vedere il mare."),
+                ("Can you help me?", "Puoi aiutarmi?"), ("You can come.", "Puoi venire."),
+                ("I can read the book.", "Posso leggere il libro."),
+                ("You can stay here.", "Puoi restare qui.")]
+        self.corpus("en", "it", rows + [(e, i) for i, e in FILLER_IT])
+        self.dictionary("en", [(1, "can", "verb", "To be able to.", ["could"]),
+                               (2, "can", "particle", "(dialectal) a particle", [])])
+        add_tables(lookup.path_for("en"), [(1, 0, 0, "be able", "it", "potere")])
+        many = ["poter%03d" % i for i in range(300)]
+        self.dictionary("it", [(1, "potere", "verb", "to be able", many + ["posso", "puoi"])])
+        c = self.build("en", "it")
+        self.assertIn("can", {k for (k,) in c.execute("SELECT key FROM word")})
+
     # -- 3.2: the frequency list where the corpus agrees ---------------------------------------------------
     def test_a_list_word_the_corpus_barely_has_ranks_by_the_corpus(self):
         # the list puts t (don't cut at the apostrophe) third; the corpus has it once among words that have
