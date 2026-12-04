@@ -166,6 +166,9 @@ try {
   await page.click('.vl-go');
   assert(await until(() => exists(VIDS + '/persian/' + V + '/video.json'), 20000), 'moved: videos/persian/' + V + '/');
   assert(!(await exists(VIDS + '/english/' + V)), 'and no longer under videos/english/');
+  // the folder is renamed first and its files rewritten after: wait for the rewrite, not only for the address
+  await until(async () => { try { return JSON.parse(await Deno.readTextFile(VIDS + '/persian/' + V + '/video.json')).language === 'fa'; } catch (_) { return false; } }, 10000);
+  await sleep(300);
   const meta = JSON.parse(await Deno.readTextFile(VIDS + '/persian/' + V + '/video.json'));
   assert(meta.language === 'fa' && !('variety' in meta) && meta.title === 'Video ' + V, 'video.json says "fa", no variety, the rest kept');
   const ann = JSON.parse(await Deno.readTextFile(VIDS + '/persian/' + V + '/annotations.json'));
