@@ -94,11 +94,19 @@ def _other(code, gloss):
     return None
 
 
-def _entry(key, name, licence, where, kind, group, download, sentences, why=""):
+# CoVoST's sentences lie between the recordings in large files, so they come in
+# hundreds of small parts: the page says so beside its tick, where the choice is
+# made (owner, 4 December 2026)
+COVOST_SLOW = ("Slow to fetch: its sentences lie between the recordings in large files, so they come in "
+               "hundreds of small parts. Allow several minutes, more the first time a pair with English is "
+               "fetched (its English sentences are then kept here for the next one).")
+
+
+def _entry(key, name, licence, where, kind, group, download, sentences, why="", slow=""):
     kept = (sentences * (PAIR_BYTES if kind == "pairs" else SOLO_BYTES)) if sentences is not None else None
     return {"key": key, "name": name, "licence": licence, "where": where, "kind": kind,
             "group": group, "download": download, "sentences": sentences, "kept": kept,
-            "measured": sentences is not None, "why": why}
+            "measured": sentences is not None, "why": why, "slow": slow}
 
 
 def offered(code, gloss):
@@ -117,7 +125,7 @@ def offered(code, gloss):
                           (DOWNLOAD[("covost", other)] - sum(covost.COPY_BYTES[c] for c, _l in covost.configs(code, gloss))
                            + covost.copy_bytes(code, gloss) if ("covost", other) in DOWNLOAD else None),
                           SENTENCES.get(("covost", other)),
-                          "" if ok else why))
+                          "" if ok else why, slow=COVOST_SLOW))
     if not variety and other:
         out.append(_entry("storybooks", "African Storybook", storybooks.LICENCE,
                           "Global Storybooks' stories on GitHub (global-asp)", "pairs", outside.TATOEBA_LEVEL,

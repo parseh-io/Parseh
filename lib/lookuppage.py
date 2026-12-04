@@ -866,6 +866,9 @@ SCRIPT = r"""
       var xc = (r.kind === 'corpus' && p.collections || []).filter(function (x) { return x.ticked; });
       if (xc.length) bits.push(MB(p.outside || 0) + ' of the download from ' + xc.map(function (x) {
         return esc(x.name) + ' (' + esc(x.licence) + ')'; }).join(', ') + ', for the Words door');
+      // one slow to fetch says so here too (CoVoST); the Words pair's page is where it can be left out
+      xc.forEach(function (x) { if (x.slow) bits.push('<span class="q" data-coll-slow>' + esc(x.name) + ': ' +
+        esc(x.slow) + ' It can be left out on the Words pair’s page.</span>'); });
       if (p.disk_peak != null && p.disk_peak > (p.download || 0) * 1.1)
         bits.push('needs about ' + MB(p.disk_peak) + ' free while it builds');
     } else {

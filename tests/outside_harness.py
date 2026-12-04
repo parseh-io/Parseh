@@ -178,6 +178,10 @@ def serve_it(tmp, port):
     storybooks.archive_url = lambda repo: "%s/stories/%s.tar.gz" % (base, repo)
     phrasebook.raw_url = lambda title, revision: "%s/phrasebook/%s" % (base, title.replace(" ", "_"))
     commonvoice.file_url = lambda code: "%s/commonvoice/%s.txt" % (base, code)
+    # CoVoST as offered on a computer that has pyarrow (this suite's Python may not): only its place on a
+    # Persian pair's page is looked at, never fetched (the address check below refuses any)
+    from outside import covost
+    covost.available = lambda: (True, "")
     offered = collect.offered
     collect.offered = lambda code, gloss: [c for c in offered(code, gloss) if c["key"] != "globalvoices"]
     import getfreq

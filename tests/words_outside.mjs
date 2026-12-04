@@ -153,6 +153,7 @@ let pair = await pairPage(desk);
   assert(/African Storybook \(CC BY 3\.0\)/.test(labels[0]) && /Wikivoyage \(CC BY-SA 4\.0\)/.test(labels[1]) &&
          /Mozilla Common Voice \(CC0\)/.test(labels[2]), 'each with its licence: ' + labels.join(' | '));
   assert(labels.every(l => / — [\d.]+ (MB|KB|kB)/.test(l)), 'and its size');
+  eq(await sh.locator('[data-coll-slow]').count(), 0, 'none of these is slow to fetch, and none says so');
   const before = await sh.locator('[data-dl]').innerText();
   const goBefore = await sh.locator('[data-get-go]').innerText();
   await shot(pair, 'a-collections');
@@ -227,6 +228,23 @@ console.log('e) getting them again remembers the choice');
   eq(boxes, [['storybooks', true], ['phrasebook', true], ['commonvoice', false]], 'Common Voice still left out');
   await sh.locator('button', {hasText: 'Cancel'}).click();
   await pair.close();
+}
+
+console.log('e2) CoVoST says beside its tick that it is slow to fetch');
+{
+  const fa = await open(desk, '/words/fa-en/', 'pair fa-en');
+  await fa.waitForSelector('[data-status]');
+  await fa.locator('[data-get-corpus]').click();
+  const sh = sheetOf(fa);
+  await sh.locator('[data-collections]').waitFor();
+  const cov = sh.locator('.wd-coll', {has: fa.locator('[data-coll="covost"]')});
+  eq(await cov.locator('[data-coll="covost"]').isDisabled(), false, 'CoVoST can be ticked here');
+  const slow = await cov.locator('[data-coll-slow]').innerText();
+  assert(/Slow to fetch/.test(slow) && /several minutes/.test(slow), 'and says it is slow, and why: ' + slow);
+  eq(await sh.locator('[data-coll-slow]').count(), 1, 'it alone');
+  await shot(fa, 'e2-covost-slow');
+  await sh.locator('button', {hasText: 'Cancel'}).click();
+  await fa.close();
 }
 
 console.log('f) nothing went wrong');
