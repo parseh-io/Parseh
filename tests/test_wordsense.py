@@ -47,6 +47,30 @@ class Folding(unittest.TestCase):
         self.assertEqual(gx.fold("chiens"), "chiens")      # merged later, by _prefix_merge
 
 
+class UnspacedMemo(unittest.TestCase):
+    def test_an_unspaced_translation_is_cut_once_and_kept_small(self):
+        # brief 7.3: en-ja keeps some 280,000 cut Japanese translations; as tuples of (surface, key)
+        # pairs they were most of its 1,281 MB.  One string each, split again on a hit
+        import corpus                                                     # noqa: E402
+        from unittest.mock import patch
+        gx = ws.GlossIndex("ja")
+        cuts = []
+
+        def words_of(code, text):
+            cuts.append(text)
+            return ["東京", "に", "Ｔｏｍ", "と", "行く"]
+        with patch.object(corpus, "words_of", words_of):
+            first = gx.tokens("東京にＴｏｍと行く。")
+            again = gx.tokens("東京にＴｏｍと行く。")
+        self.assertEqual(cuts, ["東京にＴｏｍと行く。"])                    # cut once
+        self.assertEqual(again, first)
+        self.assertEqual([s for s, _k in first], ["東京", "に", "Ｔｏｍ", "と", "行く"])
+        self.assertNotEqual(dict(first)["Ｔｏｍ"], "Ｔｏｍ")                  # a key apart from its surface
+        kept = gx._cut["東京にＴｏｍと行く。"]
+        self.assertIsInstance(kept, str)
+        self.assertLess(sys.getsizeof(kept), 200)
+
+
 class CorpusLed(unittest.TestCase):
     def test_two_translations_and_every_sentence_to_the_one_it_holds(self):
         # Italian `riva` and `banca` are both English bank; here the other way
