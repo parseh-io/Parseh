@@ -232,6 +232,7 @@ console.log('e) getting them again remembers the choice');
 console.log('f) nothing went wrong');
 eq(errors, [], 'no page error');
 eq(log.join('').match(/Traceback[^]*/)?.[0] || '', '', 'no traceback from the server');
+eq(log.join('').split('\n').filter(l => /^refused: /.test(l)), [], 'nothing was asked of any address but the fake server');
 } catch (e) {
   failure = e;
 } finally {

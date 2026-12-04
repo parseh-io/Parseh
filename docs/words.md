@@ -1319,6 +1319,11 @@ why (`[data-coll-failed]`, with *Get the sentences again…*), and which were le
 footnote and the export say the same; the licences page (`lib/notices.py` "Words: sentences from other
 collections") and the reading-help size line name each collection with its licence.
 
+**Global Voices' aligner is trained on a bounded sample** (`globalvoices.TRAIN_MAX = 30,000` candidates and
+`EXTRA_MAX = 60,000` Tatoeba pairs, taken at even steps): every pair measured when the floor was fitted
+trains on all of its own. Trained on all of Spanish's (250,000 candidates, 284,000 Tatoeba pairs) the build
+held 5.4 GB. Spanish's Global Voices is also the largest download: 649 MB read for 217,718 pairs.
+
 **Not checked**: whether pyarrow is in the Android app's Python. Where it is missing CoVoST is listed,
 unticked and greyed, with its reason; the other collections need only the standard library.
 

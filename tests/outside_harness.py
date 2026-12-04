@@ -185,6 +185,17 @@ def serve_it(tmp, port):
     def no_list(code, gloss):
         return {"freq": False, "why": "here", "plan": None, "tied": getfreq.tied_share(code, gloss)}
     getfreq.pack_plan = no_list
+    # and nothing else is ever asked: any address but the fake server's is refused, and said in the log
+    import urllib.request
+    real = urllib.request.urlopen
+
+    def local_only(req, *a, **k):
+        url = req.full_url if hasattr(req, "full_url") else str(req)
+        if not url.startswith(base + "/"):
+            print("refused: %s" % url, flush=True)
+            raise OSError("no network in this test: %s" % url)
+        return real(req, *a, **k)
+    urllib.request.urlopen = local_only
     print("fake server at %s" % base, flush=True)
     import cardkit_harness
     cardkit_harness.serve_it(tmp, port, True, "tray")

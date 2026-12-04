@@ -315,6 +315,23 @@ def candidates(code, gloss, link_data, docs_of, counts=None):
     return out
 
 
+# THE ALIGNER IS TRAINED ON A BOUNDED SAMPLE: every candidate and every Tatoeba
+# pair of a pair measured when the floor was fitted (Arabic, the largest: 13,708
+# candidates, 50,849 Tatoeba pairs), an even sample of a larger one.  Trained on
+# all of Spanish's 250,000 candidates and 284,000 Tatoeba pairs it held 5.4 GB.
+TRAIN_MAX = 30_000
+EXTRA_MAX = 60_000
+
+
+def evenly(items, most):
+    """`items` (a list), or `most` of them taken at even steps."""
+    items = list(items)
+    if len(items) <= most:
+        return items
+    step = len(items) / float(most)
+    return [items[int(k * step)] for k in range(most)]
+
+
 def pairs(code, gloss, link_data, docs_of, counts=None, extra=(), fits=None, floor=MEANING_FLOOR):
     """Yield outside.Pair, every check of 6.5 done.  `fits(code, src, gloss,
     dst)` is the corpus's length range: a pair outside it is counted and
@@ -332,7 +349,8 @@ def pairs(code, gloss, link_data, docs_of, counts=None, extra=(), fits=None, flo
         cands = kept
     if not cands:
         return
-    model = train([(c[0], c[1]) for c in cands], code, gloss, extra)
+    model = train(evenly([(c[0], c[1]) for c in cands], TRAIN_MAX), code, gloss,
+                  evenly(sorted(extra), EXTRA_MAX))
     seen = set()
     for src, dst, ref, cred, pivoted in cands:
         if meaning_score(model, code, gloss, src, dst) < floor:

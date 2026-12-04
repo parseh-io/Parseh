@@ -18,6 +18,7 @@ import tarfile
 import tempfile
 import threading
 import unittest
+from unittest.mock import patch
 import zipfile
 from pathlib import Path
 
@@ -583,6 +584,22 @@ class GlobalVoices(unittest.TestCase):
         bad = globalvoices.meaning_score(m, "ca", "en", "la casa és gran", "the dog eats fish")
         self.assertGreater(good, globalvoices.MEANING_FLOOR)
         self.assertLess(bad, globalvoices.MEANING_FLOOR)
+
+    def test_the_aligner_is_trained_on_a_bounded_sample(self):
+        # (Spanish's 250,000 candidates and 284,000 Tatoeba pairs, all trained on, held 5.4 GB)
+        seen = []
+        real = globalvoices.train
+
+        def train(pairs, code, gloss, extra=()):
+            seen.append((len(pairs), len(extra)))
+            return real(pairs, code, gloss, extra)
+        extra = {("el gat %d" % i, "the cat %d" % i) for i in range(50)}
+        with patch.object(globalvoices, "train", train), patch.object(globalvoices, "TRAIN_MAX", 1, create=True), \
+                patch.object(globalvoices, "EXTRA_MAX", 7, create=True):
+            list(globalvoices.pairs("ca", "en", self.LINKS.encode(), self.docs(), extra=extra))
+        self.assertEqual(seen, [(1, 7)])
+        self.assertEqual(globalvoices.evenly(list(range(10)), 4), [0, 2, 5, 7])
+        self.assertEqual(globalvoices.evenly([1, 2], 4), [1, 2])
 
     def test_which_files(self):
         self.assertEqual(globalvoices.link_file("fa", "en"), "en-fa.xml.gz")

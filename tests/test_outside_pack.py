@@ -15,6 +15,7 @@ import os
 import sqlite3
 import sys
 import unittest
+from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -65,6 +66,13 @@ def add_outside(code, gloss, xpairs=(), colls=(), solos=()):
 
 
 class Outside(Tree):
+    def setUp(self):
+        super().setUp()
+        # a build never reaches the network
+        net = patch("urllib.request.urlopen", side_effect=OSError("no network in this test"))
+        net.start()
+        self.addCleanup(net.stop)
+
     def forno(self, gv=GV_FORNO, more=(), tatoeba=TATOEBA_FORNO):
         self.corpus("it", "en", list(tatoeba) + FILLER_IT, solos=[])
         add_outside("it", "en", [(s, d, "globalvoices", 2, "globalvoices:a:%d" % i, GV_CREDIT, 0)

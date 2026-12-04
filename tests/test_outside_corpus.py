@@ -114,7 +114,9 @@ class Case(unittest.TestCase):
                         patch.object(collect, "where", lambda key, code, gloss: ("https://example.org/" + key, "ab")),
                         patch.object(download, "fetch", fake_fetch),
                         patch.object(download, "probe", T.fake_probe),
-                        patch.object(getcorpus, "PIVOT_BELOW", 0)]
+                        patch.object(getcorpus, "PIVOT_BELOW", 0),
+                        # nothing here reaches the network (the authors' levels included)
+                        patch("urllib.request.urlopen", side_effect=OSError("no network in this test"))]
         for p in self.patches:
             p.start()
 
