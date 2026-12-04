@@ -417,6 +417,31 @@ def state(code, gloss, now=None, where=None):
     out.update(level_sources(code, gloss, studyable(ps)))
     out["pack_plan"] = pack_plan(code, gloss) if cs.get("installed") else None
     out["dict_plan"] = dict_plan(code, gloss) if cs.get("installed") else None
+    out["machine"] = machine_state(code, gloss)
+    return out
+
+
+# A MACHINE'S READING (the after-the-second-evaluation brief, 5.2): the pair's page offers the translation model a
+# sentence nobody translated is read with, its size said first, and removes it -- the reading help's own doors
+# (/lookup/api/plan, getmodel, dropmodel), on a computer and on a device.  Through the translators' seam
+# (lib/translators.py): where no translator has the direction (neither language English today; a variety), None,
+# and the page offers nothing and says nothing.
+def machine_state(code, gloss):
+    """{"have", "name", "source", "licence", "size", "plan"} of the translator for code -> gloss, or None."""
+    import translators
+    a, b = languages.get(code).key, languages.get(gloss).code
+    p = translators.offering(a, b)
+    if p is None:
+        return None
+    cr = translators.credit(p)
+    have = translators.serving(a, b) is not None
+    out = {"have": have, "name": cr["name"], "source": cr["source"], "licence": cr["licence"],
+           "size": translators.size(a, b) if have else 0, "plan": None}
+    if not have:
+        try:
+            out["plan"] = p.plan(a, b, probe=False)        # the shipped sizes only: a page looked at asks nobody
+        except Exception:                                   # a size is a courtesy, not a page
+            out["plan"] = None
     return out
 
 
@@ -690,7 +715,7 @@ def exercise_view(code, r, studio_base="/studio"):
            "next_due": r.get("next_due"), "preview": r.get("preview") or {}, "post": r["post"],
            "html": render(code, ex, studio_base)}
     for k in ("form", "graded", "hint", "accept", "near", "judge_lang", "origin", "sentence", "trans", "word",
-              "answer", "markdown", "footnotes", "direction", "help", "cue"):
+              "answer", "markdown", "footnotes", "direction", "help", "cue", "machine"):
         out[k] = ex.get(k)
     out["form_name"] = wordgen.FORMS.get(ex.get("form"), "")
     out["form1"] = bool(r.get("form1"))
@@ -1150,6 +1175,7 @@ STUDY = """<!DOCTYPE html>
 <script src="%(studio)s/static/mathjax.js"></script>
 <script src="/lib/activity.js" async></script>
 <script src="%(studio)s/static/app.js"></script>
+<script src="/lib/mt.js"></script>
 <script src="/lib/words.js"></script>
 </body>
 </html>

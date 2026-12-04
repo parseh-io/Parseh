@@ -66,7 +66,7 @@ sys.path.insert(0, LIB)
 import languages                                               # noqa: E402
 import decomposition                                           # noqa: E402
 import corpus                                                  # noqa: E402
-import getmt                                                   # noqa: E402
+import translators      # noqa: E402  every translation model, whoever provides it (lib/translators.py)
 import getstt                                                  # noqa: E402
 import getsyn                                                  # noqa: E402
 import lookup                                                  # noqa: E402
@@ -198,29 +198,27 @@ def _folder_size(d):
 
 
 def models():
-    """Every language, and which translation models are installed for it."""
+    """Every language, and which translation models are installed for it -- by any translator of the registry
+    (lib/translators.py), each row naming whose it is."""
     out = []
-    have = {}
-    for a, b in getmt.installed():
-        have.setdefault(a, []).append(b)
+    have = translators.models()
     for L in languages.LANGS.values():
         rows = []
-        for g in sorted(have.get(L.code, [])):
-            m = getmt.about(L.code, g) or {}
-            G = languages.get_or_default(g)
-            rows.append({"gloss": g, "gloss_name": G.name,
-                         "size": _folder_size(getmt.path_for(L.code, g)),
-                         "source": m.get("source", ""),
-                         "licence": m.get("licence", ""),
-                         "built": m.get("built", "")})
+        for m in sorted(have.get(L.code, []), key=lambda m: m["gloss"]):
+            G = languages.get_or_default(m["gloss"])
+            rows.append(dict(m, gloss_name=G.name))
+        # only the glosses a model could exist for, each with the translator a get fetches from: a choice that can
+        # only fail is worse than no choice, so a gloss no translator has is said so, in its words (why)
+        can, by, why = [], {}, {}
+        for g in languages.LANGS.values():
+            p = translators.offering(L.code, g.code)
+            if p is not None:
+                can.append(g.code)
+                by[g.code] = p.PROVIDER["id"]
+            elif g.code != L.code:
+                why[g.code] = translators.why_none(L.code, g.code)
         out.append({"code": L.code, "name": L.name, "native": L.native,
-                    "have": rows,
-                    # only the glosses a model could exist for: Mozilla trains
-                    # against English and not against other languages, so
-                    # offering Italian beside Persian is offering a download
-                    # that is not there
-                    "can": [g.code for g in languages.LANGS.values()
-                            if getmt.trainable(L.code, g.code)]})
+                    "have": rows, "can": can, "by": by, "why": why})
     return out
 
 
@@ -257,10 +255,10 @@ def synonym_table():
             "built": meta.get("built", ""), "classes": classes}
 
 
-def engine():
-    """The translation engine every model runs in: here or not, and how big."""
-    return {"have": bool(getmt.engine_ready()), "version": getmt.ENGINE_VERSION,
-            "size": _folder_size(getmt.ENGINE_DIR) if getmt.engine_ready() else 0}
+def engines():
+    """The translation engines the models run in, one per translator that has files of its own: here or not, its
+    version, how big (lib/translators.py engines)."""
+    return translators.engines()
 
 
 def disk_free(folder):
@@ -284,7 +282,7 @@ def glosses():
 # downloader's arguments -- the same for its build() and its plan()
 # (lib/download.py's interface).  serve.py starts them through these.
 MODULES = {"dict": "getdict", "components": "getdecomposition", "corpus": "getcorpus",
-           "model": "getmt", "synonyms": "getsyn", "speech": "getstt", "words": "getwords",
+           "model": "translators", "synonyms": "getsyn", "speech": "getstt", "words": "getwords",
            "freq": "getfreq"}
 
 
@@ -334,7 +332,7 @@ def sizes():
             if gloss == code:
                 continue
             out["corpus:%s-%s" % (code, gloss)] = known_plan("corpus", "%s-%s" % (code, gloss))
-            if getmt.trainable(code, gloss):
+            if translators.can(code, gloss):
                 out["model:%s-%s" % (code, gloss)] = known_plan("model", "%s-%s" % (code, gloss))
     for pack in decomposition.PACKS:
         out["components:" + pack] = known_plan("components", pack)
@@ -413,7 +411,7 @@ def view(state=None, jobs=None, queues=None):
     mods = {m["code"]: m for m in models()}
     packs = {p["source"]: p for p in decomposition.packs()}
     syn = synonym_table()
-    eng = engine()
+    engs = engines()
     wm = word_models()
     langs = []
     for L in languages.LANGS.values():
@@ -430,6 +428,7 @@ def view(state=None, jobs=None, queues=None):
             "corpus_varieties": corp[L.code]["varieties"],
             "needs_dict": corp[L.code]["needs_dict"],
             "models": mods[L.code]["have"], "can_model": mods[L.code]["can"],
+            "model_by": mods[L.code]["by"], "model_why": mods[L.code]["why"],
             "pack": decomposition.PREFERRED.get(L.code),
             "word_models": wm.get(L.code),
             # the Words door's ranks (a0.8.0): a frequency list, where its source has one for the language
@@ -439,14 +438,14 @@ def view(state=None, jobs=None, queues=None):
     kept += sum(r["size"] for c in corp.values() for v in c["varieties"] for r in v["have"])
     kept += sum(r["size"] for m in mods.values() for r in m["have"])
     kept += sum(p.get("size") or 0 for p in packs.values())
-    kept += (syn.get("size") or 0) + (eng.get("size") or 0)
+    kept += (syn.get("size") or 0) + sum(e.get("size") or 0 for e in engs)
     kept += sum((L["freq"] or {}).get("size") or 0 for L in langs)
     try:
         free = disk_free(lookup.DICT_DIR)
     except OSError:
         free = None
     who = notices.credits()
-    return {"languages": langs, "packs": packs, "syn": syn, "engine": eng,
+    return {"languages": langs, "packs": packs, "syn": syn, "engines": engs,
             "speech": getstt.status(),
             "glosses": glosses(), "examples": examples(),
             "parts": PARTS, "synonym": SYNONYM,
@@ -798,14 +797,15 @@ SCRIPT = r"""
       var arrow = nameOf(L.code) + ' → ' + nameOf(gl);
       var r = {kind: 'model', key: L.code + '-' + gl, name: 'Translation model', lang: L.code,
                'for': 'The whole sentence read by a machine, inside the reader. Nothing leaves this computer.',
-               have: !!m, credit: lic.model, pair: arrow, norebuild: true,
+               have: !!m, credit: lic['model:' + (m ? m.provider : (L.model_by || {})[gl])] || lic.model,
+               pair: arrow, norebuild: true,
                facts: m ? arrow + ' · ' + MB(m.size) + ' · a fixed version: nothing to rebuild' : '',
                kept: m ? m.size : 0, get: 'getmodel', drop: 'dropmodel', body: {code: L.code, gloss: gl},
                ex: 'model'};
       if (!m && L.can_model.indexOf(gl) < 0) {
         r.na = true; r.naWord = 'No model';
         r.why = gl === L.code ? 'A translation is between two languages.'
-          : 'Mozilla trains its models to and from English, and ' + arrow + ' is not among them.';
+          : ((L.model_why || {})[gl] || 'No translator Parseh knows has a model for ' + arrow + '.');
       }
       rows.push(r);
     });
@@ -1029,15 +1029,17 @@ SCRIPT = r"""
 
   /* ---- what every language shares */
   function shared() {
-    var e = S.engine, s = S.syn, cj = S.packs.cjkvi || {}, lic = S.credits;
-    var eng = {kind: 'engine', key: '', name: 'The translation engine', have: e.have, norebuild: true,
-               'for': 'What runs every translation model, inside the reader. Fetched with the first model.',
-               facts: 'version ' + esc(e.version) + (e.have ? ' · ' + MB(e.size) : ' · about 5 MB'),
-               credit: lic.engine, job: null};
-    var engRow = '<div class="it"><div class="it-main"><div class="it-head"><span class="it-name">' + esc(eng.name) +
-      '</span>' + (e.have ? pill('ok', '✓', 'Installed') : pill('not', '○', 'Comes with the first model')) +
-      '</div><div class="it-for">' + esc(eng['for']) + '</div><div class="it-facts">' + eng.facts + '</div>' +
-      '<div class="it-lic">' + lic.engine.who + ' · ' + lic.engine.licence + '</div></div><span></span><div class="it-act"></div></div>';
+    var s = S.syn, cj = S.packs.cjkvi || {}, lic = S.credits;
+    // one row per translator whose engine has files of its own (lib/translators.py engines)
+    var engRow = (S.engines || []).map(function (e) {
+      var c = lic['engine:' + e.provider] || {who: esc(e.source || ''), licence: esc(e.licence || '')};
+      return '<div class="it" data-engine="' + esc(e.provider) + '"><div class="it-main"><div class="it-head"><span class="it-name">' +
+        'The translation engine' + ((S.engines || []).length > 1 ? ' · ' + esc(e.name) : '') + '</span>' +
+        (e.have ? pill('ok', '✓', 'Installed') : pill('not', '○', 'Comes with the first model')) +
+        '</div><div class="it-for">What runs its translation models, inside the reader. Fetched with the first model.</div>' +
+        '<div class="it-facts">version ' + esc(e.version) + (e.have ? ' · ' + MB(e.size) : ' · about 5\u00a0MB') + '</div>' +
+        '<div class="it-lic">' + c.who + ' · ' + c.licence + '</div></div><span></span><div class="it-act"></div></div>';
+    }).join('');
     var syn = {kind: 'synonyms', key: '', name: 'English synonyms', lang: 'en', have: s.have,
                'for': 'Lets a machine’s reading be matched to the chunk even where it chose another word.',
                facts: s.have ? num(s.entries) + ' words · ' + MB(s.size) + ' · ' + built(s.built) +

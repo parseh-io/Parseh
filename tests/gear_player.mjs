@@ -232,9 +232,13 @@ async function pageFor(kind, mode = 'browser', storage = {}, {mt = false} = {}) 
       return route.fulfill({body: FAKE_YT, contentType: 'text/javascript'});
     return route.abort();
   });
-  // a translation model on this computer, which is only a pair of meta.json files to the page: the
-  // switch for translated definitions is offered where one is there
-  if (mt) await ctx.route('**/mt/**/meta.json', route => route.fulfill({json: {name: 'a test model'}}));
+  // a translation model on this computer, which to the page is only the translators' answer for the
+  // pair (lib/mt.js asks /mt/api/which): the switch for translated definitions is offered where one is there
+  if (mt) await ctx.route(/\/mt\/api\/which\?/, route => {
+    const q = new URL(route.request().url()).searchParams;
+    return route.fulfill({json: {translator: {provider: 'a-test', name: 'a test model', source: 'a test model',
+                                              runs: 'server', from: q.get('from'), to: q.get('to')}}});
+  });
   const page = await ctx.newPage();
   page.on('pageerror', e => errors.push(mode + ': ' + e.message));
   page.on('console', m => { if (m.type() === 'error' && /ParsehGear|\[gear\]/.test(m.text())) errors.push('console: ' + m.text()); });

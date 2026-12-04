@@ -124,7 +124,7 @@ Its state is a pill with a sign and a word, never a colour alone:
 | **… Waiting its turn** | part of a **Get everything**, waiting for the downloads before it. |
 | **○ Not yet** | not here. Beside it, a small example of what it would add, drawn the way the reader draws it, in the card's own language. |
 | **! Stopped** | a download that did not finish, with why, in words — the line dropped, the source had nothing, you pressed **Stop**. |
-| **– Not available** or **– No model** | this cannot exist, and why: Mozilla trains its models to and from English, so Persian glossed in Italian has none; a language glossed in itself has no sentences to translate. |
+| **– Not available** or **– No model** | this cannot exist, and why, in the translator's words: its models go to and from English, so Persian glossed in Italian has none ([the translation model](translation-model.md)); a language glossed in itself has no sentences to translate. |
 
 ### Sizes before anything is fetched
 
@@ -189,8 +189,8 @@ said in the row, in words.
   nowhere else: kaikki.org for Wiktionary, Tatoeba's export site
   (`downloads.tatoeba.org`), GitHub for the three component sources and the
   frequency lists,
-  Mozilla's model service (the one Firefox gets its own models from), the
-  jsDelivr CDN for the engine's pinned npm release, and Princeton
+  the translator's model service and its engine's pinned release (both named
+  on [the translation model's page](translation-model.md)), and Princeton
   (`wordnetcode.princeton.edu`) for WordNet. **Nothing about what you read
   is ever sent anywhere**: a lookup reads a file on this machine, and the
   translation model runs inside the page. Opening this page sends nothing
@@ -218,8 +218,7 @@ said in the row, in words.
 | Make Me a Hanzi | [Make Me a Hanzi](https://github.com/skishore/makemeahanzi) contributors; derived from Unihan and CJKlib | LGPL-3.0-or-later |
 | CJKVI-IDS | [CJKVI Database](https://github.com/cjkvi/cjkvi-ids), based on the CHISE IDS Database | GPL-2.0 |
 | Translated sentences | [Tatoeba](https://tatoeba.org)'s contributors | CC BY 2.0 FR |
-| Translation models | Mozilla Firefox Translations models | CC BY-SA 4.0 |
-| Translation engine | [bergamot-translator](https://github.com/browsermt/bergamot-translator) 0.4.9 | MPL 2.0 |
+| Translation models and their engine | the translator's: see [the translation model](translation-model.md) and [Licences](../reference/licences.md) | theirs |
 | Frequency lists | Hermit Dave's [FrequencyWords](https://github.com/hermitdave/FrequencyWords), counted from OpenSubtitles 2018 ([OPUS](https://opus.nlpl.eu/)) | CC BY-SA 4.0 |
 | Synonyms | [WordNet 3.1](https://wordnet.princeton.edu/) (Princeton University) | the WordNet 3.0 licence: free redistribution and modification, its notice kept |
 
@@ -255,9 +254,9 @@ reads your sentence. It is not a chat model and there is nothing to
 configure: one job, no prompt, no address, no key, and the same answer
 every time. It runs as WebAssembly *inside the reader*, so the line being
 translated never leaves this machine and Parseh gains no dependency to run
-it. The engine is bergamot-translator, the one Firefox's own translations
-use, and the models are Mozilla's — tens of megabytes a pair, against
-gigabytes for a general model.
+it. Whose engine and models they are is on
+[the translation model's page](translation-model.md): tens of megabytes a
+pair, against gigabytes for a general model.
 
 **It reads the whole sentence, not the chunk.** A chunk is a fragment by
 construction, and a fragment translated alone comes back as one —
@@ -271,9 +270,9 @@ it and named under it — a guess, since the engine offers no word alignment,
 and drawn as one. Nothing is pressed: the reading is already in the panel
 when it opens, because the sentences ahead of you were translated while you
 read. It is labelled *a machine's reading*, and is never written into a
-book. Mozilla trains its pairs **against English** rather than against each
-other, so Persian glossed in English has a model and the same book glossed
-in Italian has none — a pair that cannot exist is never offered one.
+book. Today's translator trains its pairs **against English** rather than
+against each other, so Persian glossed in English has a model and the same
+book glossed in Italian has none — a pair that cannot exist is never offered one.
 
 **Which words of a reading are the chunk's.** The engine gives no word
 alignment, so the panel's guess at which words of a machine's reading are

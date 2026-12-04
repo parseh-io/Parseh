@@ -324,8 +324,8 @@ def optional_parts(root):
         return ", ".join(have) if have else "none"
 
     def translation():
-        import getmt
-        have = ["%s-%s" % p for p in getmt.installed()]
+        import translators
+        have = ["%s-%s" % p for p in translators.installed()]
         return ", ".join(have) if have else "none"
 
     def corpora():

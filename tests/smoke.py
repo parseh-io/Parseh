@@ -3453,10 +3453,12 @@ def test_corpus():
 
     # the glue both readers share, rather than two copies of the dirty part
     mt = io.open(os.path.join(LIB, "mt.js"), encoding="utf-8").read()
-    check("initialize" in mt,
+    # the first translator's engine adapter (lib/getmt.js, loaded by the seam, a0.8.0)
+    adapter = io.open(os.path.join(LIB, "getmt.js"), encoding="utf-8").read()
+    check("initialize" in adapter,
           "the engine is asked to start before it is asked to translate: "
           "without that every later call finds an undefined module")
-    check("/mt/" in mt and "translator-worker.js" in mt,
+    check("/mt/" in mt and "translator-worker.js" in adapter and "files.engine" in adapter,
           "and the worker is made from the directory its wasm sits in, which "
           "is how its own importScripts finds it")
     for name, src in (("the book reader", reader), ("the player", player)):

@@ -11,7 +11,7 @@ reads on a phone, and nothing on it that edits.
 
 WHAT IT LISTS IS NAMED ONCE.  The licences of what the reading help
 downloads are read from the downloaders themselves (getdict, getcorpus,
-getmt, getsyn, and decomposition's PACKS), which also write them into the
+the translators of lib/translators.py, getsyn, and decomposition's PACKS), which also write them into the
 file each builds -- so this page cannot say one thing while the file says
 another.  The fonts are FONTS below, which tests/test_licences.py holds to
 what lib/fonts/ holds, to its README and to OFL.txt.
@@ -293,17 +293,14 @@ def credits():
     the licence beside a download is the licence named here."""
     import getdict
     import getcorpus
-    import getmt
     import getsyn
     import getfreq
     import decomposition
     out = {"dict": (esc(getdict.SOURCE), licence_link(getdict.LICENCE)),
            "corpus": (esc(getcorpus.SOURCE), licence_link(getcorpus.LICENCE)),
-           "model": (esc(getmt.MODEL_SOURCE), licence_link(getmt.MODEL_LICENCE)),
-           "engine": ("bergamot-translator %s" % esc(getmt.ENGINE_VERSION),
-                      licence_link(getmt.ENGINE_LICENCE)),
            "synonyms": (esc(getsyn.SOURCE), licence_link(getsyn.LICENCE, "WordNet")),
            "freq": (esc(getfreq.SOURCE), licence_link(getfreq.LICENCE))}
+    out.update(translator_credits())
     for key, pack in decomposition.PACKS.items():
         out["components:" + key] = (esc(pack["attribution"]), licence_link(pack["licence"]))
     out.update(speech_credits())
@@ -312,6 +309,35 @@ def credits():
     import analysispins
     out["analysis"] = (esc(analysispins.MODEL_CREDIT),
                        licence_link(analysispins.MODEL_LICENCE) + " &mdash; the UDPipe models: free for non-commercial use")
+    return out
+
+
+def translator_credits():
+    """The translators' models and engines, READ FROM THE REGISTRY (lib/translators.py credits): "model:<id>" and
+    "engine:<id>" for each provider, and "model" and "engine" for the first in the registry's order."""
+    import translators
+    out = {}
+    for pid, what, whose, licence in translators.credits():
+        key = "%s:%s" % (what, pid)
+        out[key] = (esc(whose), licence_link(licence))
+        out.setdefault(what, out[key])
+    return out
+
+
+def _translator_works(who):
+    """The licences page's rows for every translator: its models, and its engine where it has one."""
+    import translators
+    out = []
+    for p in translators.providers():
+        P = p.PROVIDER
+        many = len(translators.providers()) > 1
+        where = "<code>mt/</code>" if not many else "<code>mt/</code>, from %s" % esc(P["name"])
+        out.append(work("Translation models" + (" &middot; %s" % esc(P["name"]) if many else ""),
+                        "One per pair of languages, in %s: what translates a chunk, or a sentence "
+                        "of the Words door nobody translated, when you ask." % where, *who["model:" + P["id"]]))
+        if "engine:" + P["id"] in who:
+            out.append(work("The translation engine" + (" &middot; %s" % esc(P["name"]) if many else ""),
+                            "In <code>mt/</code>: what runs the models, inside the page.", *who["engine:" + P["id"]]))
     return out
 
 
@@ -326,10 +352,7 @@ def fetched():
            work("Sentences people have translated", "One file per pair of languages, in "
                 "<code>corpus/</code>: a word shown in use; and one per Arabic dialect Tatoeba has enough of "
                 "(Egyptian and Levantine Arabic, translated into English).", *who["corpus"]),
-           work("Translation models", "One per pair of languages, in <code>mt/</code>: what "
-                "translates a chunk, inside the page.", *who["model"]),
-           work("The translation engine", "In <code>mt/</code>: what runs the models, inside "
-                "the page.", *who["engine"]),
+           *_translator_works(who),
            work("English synonyms", "One file in <code>mt/</code>: how a machine translation "
                 "is matched word by word to the chunk it translates.", *who["synonyms"])]
     for key, pack in decomposition.PACKS.items():

@@ -52,6 +52,9 @@ can. **The sentences the door may use**, in the
    to translate or to build. A word with several meanings gets such a
    sentence only in its reviews, since nothing says which meaning it has;
    the cue is then every meaning.
+
+   Where a translation model of the pair is on your computer or device,
+   such a sentence also has **Show a machine's reading** (see below).
 6. **The word alone** — the dictionary's meaning, or an ARASAAC pictogram.
    No context at all.
 
@@ -66,6 +69,35 @@ CoVoST 2 (Wang, Wu, Pino, 2020), CC0; the sentence from Mozilla Common
 Voice, CC0*; for a story, its title, author and translator, with links to
 both sides; for Global Voices, both stories, their author and translators,
 with both links; for a treebank, the paper it asks to be cited.
+
+## A machine's reading of a sentence nobody translated {#a-machines-reading}
+
+The packs hold no machine translation. A machine's reading is made on
+your own computer or device when you ask for it, and kept nowhere.
+
+On a source 5 sentence — and only there: never on a sentence a person
+translated, never on the word alone — **Show a machine's reading** puts
+the translation model's reading of the sentence under it, marked *A
+machine's reading*. While the model loads, the button says *Reading it…*.
+The page remembers the reading until you close it; nothing else changes:
+not the cue, not the answer, not your record.
+
+- **A blank, from a bank or typed.** The button is there from the start,
+  where a person's translation would be.
+- **The meaning to choose.** It comes after your answer, since the
+  reading would give the answer away.
+
+The ⓘ sheet then names the translator and its licence above the
+sentence's own credit.
+
+The button is offered only when the model from the language you learn
+into your gloss language is installed. The pair's page has a card, **A
+machine's reading**, that says whether it is here: **Get the translation
+model · *size*…** first says what it weighs and the room left, and
+**Remove the translation model** takes it away again; on another device
+too. It is the same model the [reading help](../lookup-and-languages/translation-model.md)
+uses. Where no translator has the pair, nothing is offered and nothing is
+said.
 
 A pictogram comes with ARASAAC's own credit, in ARASAAC's words, and its
 licence, CC BY-NC-SA. A word or a sentence you typed yourself is named as

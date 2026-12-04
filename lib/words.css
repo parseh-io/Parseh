@@ -93,6 +93,13 @@
 .wd-help[aria-expanded=true]{text-decoration-style:solid;color:var(--accent,#a0185a)}
 .wd-help:focus-visible{outline:2px solid var(--accent,#a0185a);outline-offset:1px}
 .wd-help-says{margin:6px 0 0;font-size:.95em;opacity:.9}
+/* a machine's reading of a sentence nobody translated (words.js machineDraw): made on a tap, marked as a machine's */
+.wd-machine{margin:10px 0 0}
+.wd-machine .btn{min-height:40px}
+html[data-mode=mobile] .wd-machine .btn{min-height:48px}
+.wd-machine-line{margin:0;font-size:.95em;font-style:italic}
+.wd-machine-tag{font-style:normal;font-size:.8em;text-transform:uppercase;letter-spacing:.04em;color:var(--dim,#6b5f65);
+  border:1px dashed currentColor;border-radius:4px;padding:0 5px;margin-inline-end:6px}
 /* a finger's 48 px, taken back by a negative margin so the sentence keeps its spacing and its line height;
    a word narrower than 48 px gets the rest from words.js (padHelp) */
 html[data-mode=mobile] .wd-help{display:inline-block;padding:12px 0;margin:-12px 0;min-height:48px;box-sizing:border-box;line-height:inherit}

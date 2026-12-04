@@ -375,13 +375,13 @@ else
   skip "no parallel corpus — the panel lists senses but shows no example sentence"
   say "        get one:    Settings, Reading help, or  python3 lib/getcorpus.py <code>"
 fi
-if python3 -c 'import sys;sys.path.insert(0,"lib");import getmt;sys.exit(0 if getmt.installed() else 1)' 2>/dev/null; then
-  say "  ok    a translation model in the page: $(python3 -c 'import sys;sys.path.insert(0,"lib");import getmt;print(" ".join("%s-%s" % p for p in getmt.installed()))')"
+if python3 -c 'import sys;sys.path.insert(0,"lib");import translators;sys.exit(0 if translators.installed() else 1)' 2>/dev/null; then
+  say "  ok    a translation model: $(python3 -c 'import sys;sys.path.insert(0,"lib");import translators;print(" ".join("%s-%s" % p for p in translators.installed()))')"
   ok=$((ok+1))
 else
   skip "no translation model — the reader cannot translate a line for you"
-  say "        get one:    Settings, Reading help, or  python3 lib/getmt.py <from> <to>"
-  say "                    about 20 MB a pair, and it runs in the page itself"
+  say "        get one:    Settings, Reading help"
+  say "                    about 20 MB a pair, and it runs on this computer itself"
 fi
 if python3 -c 'import sys;sys.path.insert(0,"lib");import getsyn;sys.exit(0 if getsyn.installed() else 1)' 2>/dev/null; then
   say "  ok    a synonym table for the machine's reading (mt/synonyms.en.json)"

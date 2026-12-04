@@ -19,7 +19,10 @@ each word, and nothing else.
 pair the door shows was written or checked by a person: on
 [Tatoeba](https://tatoeba.org), in Wiktionary, or by you, in a book or a
 video you glossed. Every exercise can say where it came from, so you know
-how far to trust it ([Where an exercise came from](origin.md)).
+how far to trust it ([Where an exercise came from](origin.md)). A
+sentence nobody translated can be read by a translation model on your own
+computer or device, when you ask
+([A machine's reading](origin.md#a-machines-reading)); the packs hold none.
 
 ![The hub's Words door, with its count of words due](shots/hub-words.png){width=45 align=center}
 

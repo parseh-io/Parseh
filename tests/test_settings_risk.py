@@ -381,6 +381,15 @@ def fake_downloader(name, plan, steps=20, pause=0.02, log=None, write=None):
     mod.build = build
     mod.get = get
     mod.plan = lambda *args, probe=True, **kw: dict(plan)
+    if hasattr(real, "PROVIDER"):
+        # A TRANSLATOR OF THE REGISTRY (lib/translators.py, a0.8.0): the reading help gets a model through the
+        # registry, which asks its provider whether it has the direction before it plans or builds it
+        mod.can = real.can
+        mod.available = lambda a, b: False
+        mod.installed = lambda: []
+        mod.discard = lambda a, b: 0
+        mod.remove = lambda a, b: 0
+        mod.engine = lambda: None
     return mod
 
 

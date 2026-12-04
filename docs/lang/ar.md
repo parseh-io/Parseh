@@ -362,7 +362,6 @@ The lookup of a text in a variety (`corpus.look_up_variety`) reads the
 dialect's matches first and standard Arabic's after them, as one paged list,
 each pair marked with its `variety`.
 
-**Machine translation: no dialect model.** Mozilla's models are Arabic
-(MSA) to English; there is no dialect pair, and none runs in the browser
-engine Parseh uses. A dialect text is sent to the Arabic model as it is,
+**Machine translation: no dialect model.** The installed translator's models
+(`lib/translators.py`) are Arabic (MSA) to English; there is no dialect pair. A dialect text is sent to the Arabic model as it is,
 and the panel says so under the machine's reading.{{/note}}

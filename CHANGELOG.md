@@ -5,6 +5,8 @@
 - An editor opening offers another device's newer version
 - A deck deleted on one computer and studied on another comes back whole
 - Many small files sync in a few calls
+- Words: Show a machine’s reading on a sentence nobody translated, with the pair’s page getting and removing the model
+- Every translation goes through one list of translators, so another can be added
 
 ## [a0.7.5] - 2026-12-03
 ### Added

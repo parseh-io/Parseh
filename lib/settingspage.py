@@ -107,7 +107,7 @@ SETTINGS = {
     # what.  Removing one changes neither either -- it costs a download, and
     # the page says how big before it asks.  The translation engine is code
     # that runs in the reader, but its bytes are pinned by hash in
-    # lib/getmt.py: fetching it adds nothing the person who installed this
+    # its translator's module (lib/translators.py): fetching it adds nothing the person who installed this
     # Parseh did not already choose.
     "reading.get": (None, "It puts a download on this computer's disk."),
     "reading.remove": (None, "It frees the space a download took."),

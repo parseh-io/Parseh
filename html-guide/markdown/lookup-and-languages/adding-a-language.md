@@ -338,8 +338,9 @@ LLM prompt page, a new exercise deck, the gloss selects. Its chip appears
 on a page as soon as that page has something in it. The
 [reading-help page](reading-help.md) has a row for it in each section:
 its dictionary is fetched from kaikki.org by its English name, its corpus
-from Tatoeba by its `iso3`, and a translation model exists only if Mozilla
-offers one between it and English. (The character components are for
+from Tatoeba by its `iso3`, and a translation model exists only if a
+[translator](translation-model.md) offers one for it (today, between it and
+English). (The character components are for
 Japanese and Chinese alone.)
 
 The quickest proof that it works end to end is a video: **Add a video**,

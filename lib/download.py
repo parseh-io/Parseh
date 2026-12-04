@@ -11,8 +11,8 @@ saying how far it has got.
 EVERY OPTIONAL DOWNLOAD GOES THROUGH HERE -- a dictionary's extract
 (Turkish's is 431 MB, German's a gigabyte), a corpus's three exports, a
 translation model and its engine, WordNet, a component pack -- so that the
-five downloaders (lib/getdict.py, getcorpus.py, getmt.py, getsyn.py,
-getdecomposition.py) do the same four things the same way, and the page that
+five downloaders (lib/getdict.py, getcorpus.py, the translators of
+lib/translators.py, getsyn.py, getdecomposition.py) do the same four things the same way, and the page that
 starts them (Settings, Reading help) can draw one bar for all of them.  Each
 used to carry its own copy of the same read loop, and each copy threw the
 bytes away when the line dropped at 80%.
@@ -48,8 +48,8 @@ line prints and the page shows beside the bar, gets a line every few
 seconds, as the downloaders always printed.
 
 IT IS CHECKED, where Parseh knows what the bytes must be.  `sha256` is the
-digest the file must have -- the translation engine's three files are pinned
-in lib/getmt.py, the component packs' sources in lib/getdecomposition.py,
+digest the file must have -- a translation engine's files are pinned
+in its translator's module (lib/translators.py), the component packs' sources in lib/getdecomposition.py,
 the models' digests come with the records that list them -- and a file that
 does not match is refused (`Mismatch`) and deleted, never renamed into
 place.  A mismatch after a RESUMED download may be the one stitch the checks
