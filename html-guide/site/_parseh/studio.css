@@ -351,6 +351,35 @@ body[data-page="doc"] :is(.pz,.modal-overlay) .la-par:hover,body[data-page="edit
   background: color-mix(in srgb,var(--accent) 4%,var(--sheet-bg));}
 :is(.pz,.modal-overlay) .ex-blank:empty::after{content: attr(data-slot); margin: auto; color: var(--graytx); opacity: .45; font: .72em var(--sans);}
 :is(.pz,.modal-overlay) .ex-bank{min-height: 2.6em; padding: .45em; border-radius: 9px; background: color-mix(in srgb,var(--rulec) 35%,transparent);}
+:is(.pz,.modal-overlay) .ex-typed{display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: .2em; margin: 0 .15em; vertical-align: baseline; max-width: 100%;}
+:is(.pz,.modal-overlay) .ex-typed-input{max-width: 100%; min-width: 3ch; box-sizing: border-box; padding: .15em .35em;
+  font: inherit; font-size: max(1em, 16px); line-height: 1.4; color: var(--ink);
+  border: 1px solid var(--accentlt); border-radius: 7px; background: color-mix(in srgb,var(--accent) 4%,var(--sheet-bg));}
+:is(.pz,.modal-overlay) .ex-typed-input:focus{outline: 2px solid color-mix(in srgb,var(--accent) 45%,transparent); outline-offset: 1px;}
+:is(.pz,.modal-overlay) .ex-typed-input:disabled{color: var(--ink); opacity: 1;}
+:is(.pz,.modal-overlay) .ex-typed.answer-correct,:is(.pz,.modal-overlay) .ex-typed.answer-wrong{border-radius: 8px; padding: 0 .2em;}
+:is(.pz,.modal-overlay) .ex-typed-hint{font: 600 .8em var(--sans); color: var(--accent);}
+:is(.pz,.modal-overlay) .ex-typed-expected{font: .78em var(--sans); color: var(--danger); line-height: 1.3;}
+:is(.pz,.modal-overlay) .ex-typed.answer-typo .ex-typed-expected{color: var(--warn);}
+:is(.pz,.modal-overlay) .ex-typed-bar{margin-top: .4em;}
+:is(.pz,.modal-overlay) .ex-translate-text{margin: .2em 0 .6em; font-size: 1.06em;}
+:is(.pz,.modal-overlay) .ex-translate-input{display: block; width: 100%; box-sizing: border-box; min-height: 4.2em; padding: .45em .6em; resize: vertical;
+  font: inherit; font-size: max(1em, 16px); line-height: 1.5; color: var(--ink);
+  border: 1px solid var(--accentlt); border-radius: 8px; background: color-mix(in srgb,var(--accent) 4%,var(--sheet-bg));}
+:is(.pz,.modal-overlay) .ex-translate-input[readonly]{background: transparent;}
+:is(.pz,.modal-overlay) .ex-translate-bar{margin-top: .5em;}
+:is(.pz,.modal-overlay) .ex-translate-reveal:not([hidden]){display: grid; grid-template-columns: repeat(auto-fit, minmax(14em, 1fr)); gap: .6em 1em; margin-top: .7em;}
+:is(.pz,.modal-overlay) .ex-translate-yours,:is(.pz,.modal-overlay) .ex-translate-known{padding: .5em .7em; border-radius: 8px; border: 1px solid var(--rulec); min-width: 0;}
+:is(.pz,.modal-overlay) .ex-translate-known{border-color: var(--ok); background: color-mix(in srgb,var(--ok) 6%,transparent);}
+:is(.pz,.modal-overlay) .ex-translate-label{display: block; font: 600 .72em var(--sans); color: var(--graytx); text-transform: uppercase; letter-spacing: .04em;}
+:is(.pz,.modal-overlay) .ex-translate-typed,:is(.pz,.modal-overlay) .ex-translate-known ul{margin: .25em 0 0; overflow-wrap: anywhere;}
+:is(.pz,.modal-overlay) .ex-translate-known ul{list-style: none; padding: 0;}
+:is(.pz,.modal-overlay) .ex-translate-known li + li{margin-top: .3em; padding-top: .3em; border-top: 1px solid var(--rulec);}
+:is(.pz,.modal-overlay) .sheet :is(.ex-typed-input, .ex-translate-input){font-family: var(--fa-font); font-size: max(calc(var(--fa-scale) * 1em), 16px);}
+:is(.pz,.modal-overlay) .sheet .ex-translate-typed{font-family: var(--fa-font); font-size: calc(var(--fa-scale) * 1em);}
+:is(.pz,.modal-overlay) .ex-translate-verdict{grid-column: 1 / -1; margin: 0; font: .86em var(--sans); color: var(--graytx);}
+:is(.pz,.modal-overlay) .ex-translate-verdict.success{color: var(--ok); font-weight: 600;}
+:is(.pz,.modal-overlay) .ex-translate-verdict:empty{display: none;}
 :is(.pz,.modal-overlay) .ex-cloud{position: absolute; z-index: 30; left: 0; top: 0;
   display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px;
   width: max-content; max-width: calc(100% - 16px); box-sizing: border-box;
@@ -469,6 +498,7 @@ html[data-mode=mobile] :is(.pz,.modal-overlay) .exercise[data-primitive="matchin
   box-shadow: 0 5px 18px color-mix(in srgb,var(--ink) 8%,transparent);}
 :is(.pz,.modal-overlay) .ex-flashcard:hover{border-color: var(--accentlt);}
 body.ex-hide-transliteration :is(.pz,.modal-overlay) .ex-card-transliteration{display: none !important;}
+:is(.pz,.modal-overlay) .ex-said{margin: .25em 0 .5em; color: var(--graytx); font-size: 92%; unicode-bidi: isolate;}
 :is(.pz,.modal-overlay) .ex-flashcard:focus-visible{outline: 2px solid var(--accent); outline-offset: 3px;}
 :is(.pz,.modal-overlay) .ex-flashcard :is(audio, video, iframe, input, select, textarea){cursor: auto;}
 :is(.pz,.modal-overlay) .ex-card-front,:is(.pz,.modal-overlay) .ex-card-back{display: flex; flex-direction: column; gap: .35em; align-items: center;}

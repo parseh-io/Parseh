@@ -217,10 +217,12 @@ def serve_it(tmp, port):
     kaikki = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Kaikki)
     threading.Thread(target=kaikki.serve_forever, daemon=True).start()
     getdict.URL = "http://127.0.0.1:%d/%%s/kaikki.org-dictionary-%%s.jsonl" % kaikki.server_address[1]
-    refused = socket.socket()
-    refused.bind(("127.0.0.1", 0))
-    getfreq.BASE = "http://127.0.0.1:%d/" % refused.getsockname()[1]
-    refused.close()
+    # -- unless a harness built on this one (tests/words_levels_harness.py) pointed it at its own list first
+    if getfreq.BASE.startswith("https://"):
+        refused = socket.socket()
+        refused.bind(("127.0.0.1", 0))
+        getfreq.BASE = "http://127.0.0.1:%d/" % refused.getsockname()[1]
+        refused.close()
 
     import serve
     # what getting a corpus would cost, said without the network

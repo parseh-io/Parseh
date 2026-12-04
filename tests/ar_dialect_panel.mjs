@@ -510,8 +510,9 @@ try {
     });
   assert(/Sentences people translated · Egyptian Arabic/.test(rows.egy) && /Installed/.test(rows.egy) && /5 sentence pairs/.test(rows.egy),
          'Egyptian\'s sentences: their own row, installed: ' + rows.egy);
-  // 35 MB: the English DETAILED export (numbers and authors, a0.8.0), no longer the plain 25 MB one
-  assert(/Levantine Arabic/.test(rows.lev) && /Get it/.test(rows.lev) && /35 MB to download/.test(rows.lev),
+  // 36 MB: the English DETAILED export (numbers and authors, a0.8.0), no longer the plain 25 MB one,
+  // and the 0.84 MB export of who speaks which language natively (the sentences nobody translated, 5.1)
+  assert(/Levantine Arabic/.test(rows.lev) && /Get it/.test(rows.lev) && /36 MB to download/.test(rows.lev),
          'Levantine\'s: offered, its size said before it starts: ' + rows.lev);
   assert(/Too few yet/.test(rows.gulf) && /only 81 sentences in Gulf Arabic/.test(rows.gulf) && !/Get it/.test(rows.gulf),
          'Gulf\'s: too few, no button, and why: ' + rows.gulf);
