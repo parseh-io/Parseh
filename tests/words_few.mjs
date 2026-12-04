@@ -9,8 +9,10 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 //
 //  a) on a computer: the Hindi pair's page says it, with its figures and the reason, above the Study button;
 //     the Italian pair's says nothing
-//  b) the same in the app mode at 390px
-//  c) nothing went wrong: no page error, the checkout's config/ as it was
+//  b) the same with the pages in the app mode at 390px (the parseh_app cookie), served by the computer
+//  c) ON A DEVICE (the real app mode: PARSEH_APP and its key) whose Hindi pack came from a computer: the same
+//     line under "Ready, built on <computer> and fetched", and the Italian pair says nothing
+//  d) nothing went wrong: no page error, the checkout's config/ as it was
 // The rule's unit half is tests/test_words_few.py.
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
@@ -87,7 +89,7 @@ async function until(f, ms = 10000, what = '') {
   const t = Date.now();
   for (;;) { const v = await f(); if (v) return v; if (Date.now() - t > ms) throw Error('FAIL: timed out waiting for ' + what); await sleep(100); }
 }
-let browser, failure;
+let browser, failure, device;
 async function ctxOf(phone) {
   const opts = phone ? {viewport: {width: 390, height: 844}, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: ANDROID}
     : {viewport: {width: 1280, height: 800}};
@@ -116,7 +118,7 @@ const sideways = page => page.evaluate(() => document.scrollingElement.scrollWid
 try {
 browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
 for (const phone of [false, true]) {
-  const where = phone ? 'app mode, 390px' : 'computer';
+  const where = phone ? 'the app pages at 390px, served by the computer' : 'computer';
   console.log((phone ? 'b' : 'a') + ') ' + where);
   const ctx = await ctxOf(phone);
   const hi = await open(ctx, '/words/hi-en/', where + ' hi-en');
@@ -144,7 +146,64 @@ for (const phone of [false, true]) {
   await ctx.close();
 }
 
-console.log('c) nothing went wrong');
+console.log('c) on a device whose pack came from a computer');
+{
+  // the Hindi pack as a device holds it after the sync brought it (lib/syncpacks.py writes these into its meta)
+  const fetched = await run(PY, ['-c', `
+import sys, sqlite3
+from pathlib import Path
+sys.path.insert(0, "tests")
+import words_harness
+words_harness.point(Path(sys.argv[1]))
+import wordpack
+c = sqlite3.connect(wordpack.path_for("hi", "en"))
+c.executemany("INSERT OR REPLACE INTO meta VALUES (?, ?)", [("fetched_from", "The study computer"),
+    ("fetched_from_id", "f".ljust(32, "0")), ("fetched_at", "2026-12-04T10:00:00"), ("made_at", "2026-12-04T09:00:00")])
+c.commit(); c.close()
+`, TMP]);
+  if (fetched.code) throw Error('the pack could not be marked fetched:\n' + fetched.err);
+  const KEY = 'k'.repeat(40);
+  const DPORT = freePort();
+  device = new Deno.Command(PY, {args: ['tests/words_harness.py', 'serve', TMP, String(DPORT)], cwd: root, stdout: 'piped',
+    stderr: 'piped', env: Object.assign({}, Deno.env.toObject(), {PARSEH_APP: 'android', PARSEH_APP_KEY: KEY})}).spawn();
+  drain(device.stdout, log); drain(device.stderr, log);
+  const D = `http://127.0.0.1:${DPORT}`;
+  for (const t = Date.now();;) {
+    try { const r = await fetch(D + '/__activity', {headers: {cookie: 'parseh_app_key=' + KEY}}); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
+    if (Date.now() - t > 90000) throw Error('the device did not start:\n' + log.join(''));
+    await sleep(250);
+  }
+  const ctx = await browser.newContext({viewport: {width: 390, height: 844}, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
+                                        userAgent: ANDROID});
+  await ctx.addCookies([{name: 'parseh_mode', value: 'mobile', url: D}, {name: 'parseh_app_key', value: KEY, url: D}]);
+  const where = 'device';
+  const hi = await ctx.newPage();
+  watch(hi, 'device hi-en');
+  await hi.goto(D + '/words/hi-en/');
+  await hi.waitForSelector('[data-status] [data-pack-state]');
+  const st = (await hi.locator('[data-status] [data-pack-state]').first().textContent()).replace(/\s+/g, ' ');
+  assert(/^Ready, built on The study computer and fetched/.test(st), where + ': the pack came from a computer: ' + st);
+  eq(await hi.locator('[data-build], [data-get-again]').count(), 0, where + ': a device offers no build (it is one)');
+  const line = hi.locator('[data-status] [data-few-sentences]');
+  eq(await line.count(), 1, where + ': the Hindi pair says it has few sentences');
+  const text = (await line.textContent()).replace(/\s+/g, ' ');
+  assert(/18 of the 20 words of levels 1 to 3 \(90 %\) have three sentences or more/.test(text), where + ': with its figures');
+  assert(/Few sentences in Hindi with a translation are free to use/.test(text), where + ': and the reason');
+  const study = hi.locator('[data-study]');
+  eq(await study.count() > 0 && await line.evaluate((l, s) => !!(l.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING),
+    await study.first().elementHandle()), true, where + ': above the Study button');
+  eq(await sideways(hi), 0, where + ': nothing sideways');
+  await shot(hi, 'c-few-device');
+  await hi.close();
+  const it = await ctx.newPage();
+  watch(it, 'device it-en');
+  await it.goto(D + '/words/it-en/');
+  await it.waitForSelector('[data-status] [data-pack-state]');
+  eq(await it.locator('[data-few-sentences]').count(), 0, where + ': the Italian pair, on the line, says nothing');
+  await ctx.close();
+}
+
+console.log('d) nothing went wrong');
 eq(errors, [], 'no page error');
 eq(log.join('').match(/Traceback[^]*/)?.[0] || '', '', 'no traceback from the server');
 } catch (e) {
@@ -153,6 +212,7 @@ eq(log.join('').match(/Traceback[^]*/)?.[0] || '', '', 'no traceback from the se
   await browser?.close();
   try { hub.kill('SIGTERM'); } catch (_) {}
   await hub.status;
+  if (device) { try { device.kill('SIGTERM'); } catch (_) {} await device.status; }
   const configAfter = (await run(PY, ['-c', OWN])).out;
   if (configAfter !== configBefore && !failure) failure = Error('FAIL: the checkout\'s config/ changed');
   await Deno.remove(TMP, {recursive: true}).catch(() => {});
