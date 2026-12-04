@@ -1608,6 +1608,141 @@ class Meanings(Tree):
         self.assertEqual(self.first(c, "he")[0], "او")          # the one its sentences say
         self.assertEqual(wordpack.about("en", "fa")["has"]["backward_glosses"], 1)
 
+    THINGS = (("un cane", "one dog", "a dog"), ("un libro", "one book", "a book"), ("una mela", "one apple", "an apple"),
+              ("un gatto", "one cat", "a cat"), ("una sedia", "one chair", "a chair"),
+              ("un amico", "one friend", "a friend"), ("una casa", "one house", "a house"),
+              ("un fratello", "one brother", "a brother"))
+
+    VERBS = (("Vedo", "I see"), ("Voglio", "I want"), ("Compro", "I buy"), ("Cerco", "I look for"),
+             ("Disegno", "I draw"), ("Conosco", "I know"), ("Trovo", "I find"), ("Aspetto", "I wait for"))
+
+    def test_a_gloss_no_sentence_writes_does_not_lead_where_they_write_another(self):
+        # en-fa just: عادل "righteous" led with no sentence, where eleven said فقط.  Here solo's
+        # dictionary line is "alone, lonely" and every sentence says "only"
+        rows = [("%s solo %s." % (v, it), "%s only %s." % (e, en)) for (v, e), (it, en, _a) in zip(self.VERBS, self.THINGS)]
+        self.corpus("it", "en", rows + FILLER_IT + CANE)
+        self.dictionary("it", ITALIAN_DICT + [(40, "solo", "adj", "alone, lonely", [])])
+        c = self.build()
+        self.assertEqual(self.first(c, "solo")[0], "only")
+
+    def test_a_translation_of_a_few_of_the_sentences_does_not_displace_the_gloss(self):
+        # en-de is: "tun" in 6 of its 32 sentences did not make werden give up the lead; a third of them must
+        # write another translation (GLOSS_YIELDS_SHARE).  Here three of ten write "merely"
+        rows = [("Io vedo solo un cane nel parco.", "I merely see a dog in the park."),
+                ("Io leggo solo un libro alla settimana.", "I merely read one book a week."),
+                ("Lei canta sempre da sola nella stanza.", "She always sings in the room with nobody."),
+                ("Io compro solo una mela al mercato.", "I merely buy an apple at the market."),
+                ("Io vivo da solo in questa casa adesso.", "I live by myself in this house now."),
+                ("Mio padre viaggia sempre solo in treno.", "My father always travels unaccompanied by train."),
+                ("Io mangio solo la sera dopo il lavoro.", "I eat on my own in the evening after work."),
+                ("Lui è un uomo solo e molto triste.", "He is a solitary and very sad man."),
+                ("Mia sorella lavora da sola in ufficio.", "My sister works independently in the office."),
+                ("Il bambino gioca solo nel giardino oggi.", "The child plays without company in the garden today.")]
+        self.corpus("it", "en", rows + FILLER_IT + CANE)
+        self.dictionary("it", ITALIAN_DICT + [(40, "solo", "adj", "alone, lonely", ["sola"])])
+        c = self.build()
+        self.assertEqual(self.first(c, "solo")[0], "alone")
+
+    def test_a_gloss_no_sentence_writes_gives_way_to_another_of_the_dictionarys_senses_they_write(self):
+        # en-ja go: the gloss was 鳴く (an animal's cry), in none of its sentences; 行く, the dictionary's too,
+        # in three.  Here "alone, lonely" is in none of solo's sentences and "only" in two of eleven
+        rows = [("Io vedo solo un cane nel parco.", "I see only a dog in the park."),
+                ("Io leggo solo un libro alla settimana.", "I read only one book a week."),
+                ("Io vivo da solo in questa casa adesso.", "I live by myself in this house now."),
+                ("Mio padre viaggia sempre solo in treno.", "My father always travels unaccompanied by train."),
+                ("Io mangio solo la sera dopo il lavoro.", "I eat on my own in the evening after work."),
+                ("Lui è un uomo solo e molto triste.", "He is a solitary and very sad man."),
+                ("Mia sorella lavora da sola in ufficio.", "My sister works independently in the office."),
+                ("Il bambino gioca solo nel giardino oggi.", "The child plays without company in the garden today."),
+                ("Lei canta sempre da sola nella stanza.", "She always sings in the room with nobody."),
+                ("Il vecchio cammina solo per la strada.", "The old man walks unescorted along the road."),
+                ("Mio nonno pesca solo sul fiume.", "My grandfather fishes by himself on the river.")]
+        self.corpus("it", "en", rows + FILLER_IT + CANE)
+        self.dictionary("it", ITALIAN_DICT + [(40, "solo", "adj", "alone, lonely\nonly", ["sola"])])
+        c = self.build()
+        self.assertEqual(c.execute("SELECT gloss FROM word WHERE key='solo'").fetchone()[0], "alone, lonely")
+        shown, sense = self.first(c, "solo")
+        self.assertEqual((shown, sense >= 0), ("only", True))
+
+    def test_a_meaning_the_dictionary_names_and_most_sentences_write_keeps_the_lead(self):
+        # under GRAMMAR_RANK, the gloss leads where the sentences are split; where more than half write
+        # another of the dictionary's senses, and twice as many as write the gloss, that one leads
+        rows = [("%s solo %s." % (v, it), "%s only %s." % (e, en)) for (v, e), (it, en, _a) in zip(self.VERBS, self.THINGS)]
+        rows += [("Sono solo a casa %s." % d, "I am alone at home %s." % e) for d, e in (
+            ("oggi", "today"), ("stasera", "tonight"), ("domani", "tomorrow"))]
+        self.corpus("it", "en", rows + FILLER_IT + CANE)
+        self.dictionary("it", ITALIAN_DICT + [(40, "solo", "adj", "alone, lonely\nonly", [])])
+        c = self.build()
+        self.assertEqual(c.execute("SELECT gloss FROM word WHERE key='solo'").fetchone()[0], "alone, lonely")
+        shown, sense = self.first(c, "solo")
+        self.assertEqual((shown, sense >= 0), ("only", True))
+
+    def test_a_closed_class_words_gloss_after_its_colon_may_be_longer_than_the_explanation(self):
+        # Arabic من: "having partitive effect: of, some of, parts of, one of" is "of"; the list after the
+        # colon is longer than the words before it, so the whole line was the gloss and "some of" led
+        rows = [("Penso che %s sia qui." % it, "I think that %s is here." % en) for it, en in (
+            ("Tom", "Tom"), ("il cane", "the dog"), ("mio padre", "my father"), ("la ragazza", "the girl"))]
+        self.corpus("it", "en", rows + FILLER_IT + CANE)
+        self.dictionary("it", ITALIAN_DICT + [(40, "che", "conj", "relative: that, which, who", [])])
+        c = self.build()
+        self.assertEqual(c.execute("SELECT gloss FROM word WHERE key='che'").fetchone()[0], "that, which, who")
+        self.assertEqual(self.first(c, "che")[0], "that")
+
+    def test_the_gloss_counts_the_sentences_sorted_under_it_not_every_one_that_holds_it(self):
+        # en-de me: the gloss ich had 8 sentences, mir (the dictionary's too) 24; 13 hold an "ich", the
+        # subject's, and twice 13 is more than 24, so ich led.  Counted by what is sorted under it, mir leads
+        import languages
+        import wordsense
+        b = wordpack._Builder.__new__(wordpack._Builder)
+        b.ws, b.gx = wordsense, wordsense.GlossIndex("en")
+        b.G = languages.get_or_default("en")
+        me, i = wordsense.Translation("me", 1), wordsense.Translation("i", 0)
+        cands = ([{"dst": "He sees me every day %d." % k, "trans": "me"} for k in range(6)] +
+                 [{"dst": "I think he sees me %d." % k, "trans": "me"} for k in range(3)] +
+                 [{"dst": "I am here %d." % k, "trans": "i"} for k in range(2)])
+        trs, lead = b.lead_with_gloss("I", [(0, "I"), (1, "me")], [me, i], cands)
+        self.assertIs(lead, me)
+        self.assertEqual([t.trans for t in trs], ["me", "i"])
+
+    def test_a_leading_gloss_is_found_in_the_sentences_by_its_forms(self):
+        # en-it is: the gloss essere is in no Italian sentence, which say "è"; counted by the forms the Italian
+        # dictionary gives essere, it holds them, where "fare" (fa freddo, "it is cold") had led
+        rows = [("The dog is big.", "Il cane è grande."), ("My house is near.", "La mia casa è vicina."),
+                ("The book is red.", "Il libro è rosso."), ("It is cold today.", "Oggi fa freddo."),
+                ("It is hot here.", "Qui fa caldo."), ("The dog is old.", "Il cane è vecchio.")]
+        self.corpus("en", "it", rows)
+        self.dictionary("en", [(1, "be", "verb", "To exist", []), (2, "is", "verb", "Used in phrases", []),
+                               (4, "dog", "noun", "A mammal", [])])
+        d = sqlite3.connect(lookup.path_for("en"))
+        d.execute("INSERT INTO form (form, entry_id, note) VALUES ('is', 1, 'present singular third-person')")
+        d.commit()
+        d.close()
+        add_tables(lookup.path_for("en"), [(1, 0, 0, "exist", "it", "essere"), (1, 1, 0, "weather", "it", "fare"),
+                                           (4, 0, 0, "animal", "it", "cane")])
+        self.dictionary("it", [(1, "essere", "verb", "to be", ["è", "sono", "era"]),
+                               (2, "fare", "verb", "to do, make", ["fa", "faccio"]), (3, "cane", "noun", "dog", [])])
+        c = self.build("en", "it")
+        self.assertEqual(tuple(c.execute("SELECT shown, n FROM trans WHERE key='is' ORDER BY rowid LIMIT 1").fetchone()),
+                         ("essere", 4))
+
+    def test_a_spelling_is_no_base_word_and_one_letter_is_read_backwards_only_as_written(self):
+        # en-fa d ("I d" stands for a sentence cut at its apostrophe): Wiktionary files d as a
+        # "pronunciation-spelling" of the (این), and the Persian ر is
+        # the note "D"; neither is a meaning of d
+        rows = [("I d like some tea.", "من چای می‌خواهم."), ("You d better go home.", "بهتر است به خانه بروی."),
+                ("He d never seen a dog.", "او هرگز سگ ندیده بود."), ("The dog is big.", "سگ بزرگ است.")]
+        self.english_words(rows, [(1, "the", "article", "The definite article", []),
+                                  (2, "d", "num", "The fourth numeral symbol", []),
+                                  (3, "D", "noun", "A grade better than failure", []),
+                                  (4, "dog", "noun", "A mammal", [])],
+                           forms=[("d", 1, "pronunciation-spelling spelling")])
+        add_tables(lookup.path_for("en"), [(1, 0, 0, "definite", "fa", "این"), (4, 0, 0, "animal", "fa", "سگ")])
+        self.dictionary("fa", [(1, "ر", "noun", "D, Re (the second note)", []), (2, "سگ", "noun", "dog", [])])
+        c = self.build("en", "fa")
+        self.assertIsNotNone(c.execute("SELECT 1 FROM word WHERE key='d'").fetchone())
+        self.assertEqual([r[0] for r in c.execute("SELECT gloss FROM word WHERE key='d'")], [""])
+        self.assertIsNone(self.first(c, "d"))
+
     def test_a_verb_takes_no_pictogram_from_a_keyword_arasaac_does_not_type(self):
         # 7.1: through English, a verb's picture is one ARASAAC files as a verb; an untyped keyword
         # (13 in the English list of 2026-12-03) passes for a noun only

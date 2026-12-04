@@ -13,6 +13,7 @@ are keyed by words and not by ids, survive every rebuild.
 docs/words.md is the contract: SCHEMA below is it, word for word.
 """
 import builtins
+import collections
 import hashlib
 import heapq
 import io
@@ -411,7 +412,16 @@ GRAMMAR_RANK = 100
 # backward_senses(): the line its one sense stands on, past any entry's own (a translation's dict_sense)
 BACKWARD_LINE = 1000
 _CLOSED_POS = frozenset(("conj", "pron", "det", "num", "particle"))
+# base_entries(): a form row that is a spelling (d of the: "pronunciation-spelling"; d of dick: a
+# clipping) is no inflection, and its headword's tables are not the form's meaning
+_SPELLING_NOTE = re.compile(r"\b(spelling|clipping|slang|contraction)\b", re.I)
 GLOSS_LEAD_RANK = GRAMMAR_RANK
+# lead_with_gloss(): what the sentences must hold for a gloss none of them writes to give up the lead: two
+# of them under another of the dictionary's translations (en-ja go: 行く in 3, en-ja get: もらう in 2; hi
+# कर: "tax" in 1 of 33 is not), or a third of them under one only the corpus names (en-fa just: فقط in 11
+# of its 22, oh: اوه in 1 of 2; en-de is: "tun" in 6 of 32, a stray from "do" questions, is not)
+GLOSS_YIELDS_MIN = 2
+GLOSS_YIELDS_SHARE = 1 / 3
 # "connecting two clauses: and": Wiktionary explains a function word first and gives its gloss after the
 # colon; a gloss that short is the gloss (first_gloss, closed-class words only)
 _AFTER_COLON = re.compile(r"^(.*\S)\s*:\s+(\S.*)$")
@@ -1502,7 +1512,8 @@ class _Builder:
                 continue
             head, pos = self.entries[eid]
             if pos in _NOT_WORDS or pos == "name" or not note or _ABBREV_NOTE.search(note) \
-                    or _STALE_NOTE.search(note) or self.fold_head(head) == w.key:
+                    or _STALE_NOTE.search(note) or _SPELLING_NOTE.search(note) \
+                    or self.fold_head(head) == w.key:
                 continue
             k = (pos not in pos_own, len(re.split(r"[,\s]+", note.strip())), -self.head_df(eid), eid)
             if best is None or k < best[0]:
@@ -1531,10 +1542,11 @@ class _Builder:
         p = self.lookup.path_for(self.G.code)
         if not os.path.isfile(p):
             return
-        want = set()
+        want, heads = set(), set()
         for w in self.words.values():
             want.add(w.key)
             want.add((w.head or "").lower())
+            heads.add(w.head or "")
         c = _ro(p)
         got = {}
         try:
@@ -1548,9 +1560,14 @@ class _Builder:
                     if m:
                         parts += re.split(r"[,;]", m.group(2))
                     for part in parts:
-                        part = " ".join(part.lower().strip(" .:").split())
+                        orig = " ".join(part.strip(" .:").split())
+                        part = orig.lower()
                         if part.startswith("to "):
                             part = part[3:]
+                        if len(part) == 1 and orig not in heads:
+                            # one letter is the word only as it is written: Persian ر is the note
+                            # "D", and no meaning of English d; من "I" is I
+                            continue
                         if part in want:
                             lst = got.setdefault(part, [])
                             if (head, pos) not in lst:
@@ -2017,8 +2034,12 @@ class _Builder:
                 t = self.base_gloss(base) or t
             if closed:
                 m = _AFTER_COLON.match(t)
-                if m and len(m.group(2).split()) < len(m.group(1).split()) and all(
-                        len(p.split()) <= 3 for p in re.split(r"[,;]", m.group(2))):
+                after = re.split(r"[,;]", m.group(2)) if m else []
+                # short after its explanation, or a list of a word or two each (من "having
+                # partitive effect: of, some of, parts of, one of")
+                if m and all(len(p.split()) <= 3 for p in after) and (
+                        len(m.group(2).split()) < len(m.group(1).split())
+                        or all(len(p.split()) <= 2 for p in after)):
                     t = m.group(2).strip(" ;,.")
             if t:
                 plain.append(t)
@@ -2060,6 +2081,30 @@ class _Builder:
         word under GRAMMAR_RANK (GLOSS_LEAD_RANK)."""
         return w.rank <= GLOSS_LEAD_RANK or (w.pos or "") in _CLOSED_POS
 
+    def gloss_forms(self, head):
+        """The forms the gloss language's own dictionary gives a gloss word, as the gloss index keys them
+        (Italian essere: è, sono, era ...) -> a frozenset, empty for English (the index stems it) or where
+        that dictionary is not here.  A gloss that leads is counted in the sentences by them: an English
+        pack glossed in Italian says "è", never "essere"."""
+        if self.G.code == "en":
+            return frozenset()
+        cache = self.__dict__.setdefault("_gforms", {})
+        if head in cache:
+            return cache[head]
+        db = self.__dict__.get("_gdict", False)
+        if db is False:
+            p = self.lookup.path_for(self.G.code)
+            db = self._gdict = _ro(p) if os.path.isfile(p) else None
+        got = set()
+        if db is not None:
+            for (f,) in db.execute("SELECT DISTINCT f.form FROM form f JOIN entry e ON e.id = f.entry_id "
+                                   "WHERE e.headword = ? LIMIT 200", (head,)):
+                toks = self.gx.tokens(f)
+                if len(toks) == 1:
+                    got.add(toks[0][1])
+        cache[head] = frozenset(got)
+        return cache[head]
+
     def lead_with_gloss(self, gloss, senses, trs, cands):
         """Put the dictionary's gloss first among a word's translations: ([Translation] reordered, the
         one that leads), or (trs, None) where the gloss has no short part to lead with.
@@ -2071,7 +2116,17 @@ class _Builder:
         write it, are put under it.  A sentence under another of the dictionary's senses keeps it
         (من "who" is not "of" because "of" is in the sentence).  The rest follow: the dictionary's
         senses, then the corpus's.  The main translation is written first and read first (the pack's
-        row order), whatever its count: a sentence may say "an" where یک is "one"."""
+        row order), whatever its count: a sentence may say "an" where یک is "one".
+
+        ONLY WITH A MEANING THE SENTENCES CARRY, WHEN THEY CARRY ONE (the coordinator, 2026-12-04, from
+        the en-fa readings): where no sentence writes any part of the gloss, and GLOSS_YIELDS_MIN sentences
+        write another of the dictionary's translations (en-ja go: 行く, where the gloss was 鳴く, an
+        animal's cry) or a third of them or more (GLOSS_YIELDS_SHARE) one only the corpus names (just:
+        عادل "righteous" is in no sentence, فقط in 11 of 22; oh: اِی "vocative" in none, اوه in one of
+        two), the gloss does not lead.  A stray translation of the corpus's does not displace it (en-de
+        is: "tun" in 6 of 32), nor one sentence (hi कर: "tax" in 1 of 33).  Where more than half of the
+        word's sorted sentences write a translation the dictionary also names, GLOSS_YIELDS_MIN at least
+        and twice as many as write the gloss, that one leads (en-de me: mir in 24, the gloss ich in 8)."""
         if not gloss or _USAGE.match(gloss):
             return trs, None
         gx = self.gx
@@ -2095,11 +2150,26 @@ class _Builder:
             have = next((t for t in trs if t.trans == whole or (
                 len(toks) == 1 and (t.trans in keys or t.variants & keys))), None)
             if have is None:
-                have = self.ws.Translation(whole, line)
+                have = self.ws.Translation(whole, line,
+                                           variants=self.gloss_forms(part) if len(toks) == 1 else ())
                 have.shown = part
             options.append(have)
         held = [sum(1 for s in cands if self.ws.assign(s["dst"], [t], gx)[0]) for t in options]
-        lead = options[max(range(len(options)), key=lambda i: (held[i], -i))]
+        best = max(range(len(options)), key=lambda i: (held[i], -i))
+        lead = options[best]
+        sorted_ = collections.Counter(s.get("trans", "") for s in cands if s.get("trans"))
+        if held[best] == 0 and any(
+                (t.dict_sense >= 0 and sorted_.get(t.trans, 0) >= GLOSS_YIELDS_MIN)
+                or sorted_.get(t.trans, 0) >= GLOSS_YIELDS_SHARE * len(cands) for t in trs if t not in options):
+            return trs, None                        # the sentences carry another meaning
+        named = [t for t in trs if t.dict_sense >= 0 and t not in options and sorted_.get(t.trans)]
+        if named:
+            top = max(named, key=lambda t: sorted_[t.trans])
+            # the gloss's own count: the sentences sorted under it where the translations had it (en-de me:
+            # ich in 8, though 13 hold an "ich", the subject's), else those that write it
+            own = sorted_.get(lead.trans, 0) if lead in trs else held[best]
+            if sorted_[top.trans] * 2 > sum(sorted_.values()) and sorted_[top.trans] >= max(GLOSS_YIELDS_MIN, 2 * own):
+                lead = top
         if lead.dict_sense < 0:
             lead.dict_sense = line
         open_ = {""} | {t.trans for t in trs if t.dict_sense < 0 and t is not lead}
