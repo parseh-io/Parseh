@@ -237,7 +237,8 @@ class Offered(unittest.TestCase):
         with patch.object(covost, "available", return_value=(False, "CoVoST 2 is left out: no pyarrow.")):
             got = {c["key"]: c for c in collect.offered("ca", "en")}
             self.assertEqual(got["covost"]["why"], "CoVoST 2 is left out: no pyarrow.")
-            with patch.object(corpus, "CORPUS_DIR", tempfile.mkdtemp(prefix="parseh-outside-plan-")):
+            with tempfile.TemporaryDirectory(prefix="parseh-outside-plan-") as tmp, \
+                    patch.object(corpus, "CORPUS_DIR", tmp):
                 self.assertFalse({c["key"]: c for c in getcorpus.collections_for("ca", "en")}["covost"]["ticked"])
 
     def test_hindi_has_storyweaver_and_no_covost(self):
