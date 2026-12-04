@@ -57,8 +57,9 @@ import download                                              # noqa: E402
 
 PLAN_KEYS = {"download", "measured", "disk_peak", "kept", "have"}
 # what getcorpus's plan says beyond the common shape: the share of the corpus that is sentences with no
-# translation (corpus format 3), said apart on the pages before anything is fetched
-EXTRA_KEYS = {"solo", "solo_measured"}
+# translation (corpus format 3), said apart on the pages before anything is fetched, and the collections from
+# outside Tatoeba, one by one (lib/outside/collect.py), with what the ticked ones add
+EXTRA_KEYS = {"solo", "solo_measured", "collections", "outside", "outside_kept"}
 
 
 def sha(data):
@@ -694,8 +695,12 @@ class GetcorpusTests(DownloaderCase):
         # are about the bar and Stop; tests/test_corpus_words.py pivots
         self.no_pivot = patch.object(getcorpus, "PIVOT_BELOW", 0)
         self.no_pivot.start()
+        # nor any collection from outside Tatoeba (tests/test_outside.py builds with them)
+        self.no_outside = patch.object(getcorpus, "OUTSIDE", False)
+        self.no_outside.start()
 
     def tearDown(self):
+        self.no_outside.stop()
         self.no_pivot.stop()
         self.corpora.stop()
         super().tearDown()

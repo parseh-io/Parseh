@@ -145,8 +145,11 @@ def solos_from(name, fname, text, counts=None):
                            cred, [tuple(w) for w in words])
 
 
-def fetch_solos(code, workdir, counts=None, say=None, cancel=None):
+def fetch_solos(code, workdir, counts=None, say=None, cancel=None, names=None):
+    """The sentences of the language's treebanks (`names`: only these)."""
     for name in for_language(code):
+        if names is not None and name not in names:
+            continue
         for fname, (size, sha) in TREEBANKS[name][4].items():
             with outside.fetched(file_url(name, fname), workdir, fname, sha256=sha, say=say,
                                  cancel=cancel, size=size) as p:

@@ -231,3 +231,131 @@ def rtl_order(code, text):
     if not mark or body[-1:] in ".!?؟۔":
         return body
     return body + mark
+
+
+# ---------------------------------------------------- the language of a side
+# ENGLISH WRITTEN WHERE ANOTHER LANGUAGE SHOULD BE.  A pair in a language of
+# the Latin alphabet can have English on both sides (a Catalan Global Voices
+# story quoting an English sentence, read by hand on 2026-12-04): the script
+# check cannot see it.  These are English words that are no common word of
+# the other Latin-alphabet languages Parseh teaches (Catalan, Spanish,
+# Italian, French, German, Turkish): `a`, `i`, `in`, `on`, `he`, `has`, `do`,
+# `can`, `was`, `will`, `her`, `an`, `am` are, and are not listed.
+ENGLISH_ONLY = frozenset("""
+the and of to is are were you she it they we this that with for have be not what from by
+at would there their which who my your his our been does did these those them its
+""".split())
+# a side is English when this share of its words, and at least two, are such words
+ENGLISH_SHARE = 0.25
+
+
+def english_share(text):
+    words = [w.strip(".,;:!?\"'“”‘’()¿¡«»").lower() for w in text.split()]
+    words = [w for w in words if w]
+    if not words:
+        return 0.0, 0
+    n = sum(1 for w in words if w in ENGLISH_ONLY)
+    return n / float(len(words)), n
+
+
+def _latin(code):
+    import languages
+    try:
+        return not languages.get(code.split(".")[0]).chars
+    except Exception:                                  # noqa: BLE001 -- an unknown code: no check
+        return False
+
+
+def wrong_language(code, gloss, src, dst):
+    """Why this pair is not one to learn from, for its languages, or ''.
+
+    * "English on both sides": the side that should be another language of the
+      Latin alphabet reads as English (ENGLISH_ONLY);
+    * "the same text on both sides": the two sides are the same words, whatever
+      the languages (a sentence left untranslated)."""
+    for lang, side in ((code, src), (gloss, dst)):
+        if lang != "en" and _latin(lang):
+            share, n = english_share(side)
+            if n >= 2 and share >= ENGLISH_SHARE:
+                return "English on both sides"
+    a = {w.strip(".,;:!?\"'“”‘’()¿¡«»").lower() for w in src.split()} - {""}
+    b = {w.strip(".,;:!?\"'“”‘’()¿¡«»").lower() for w in dst.split()} - {""}
+    if a and b and len(a & b) >= 0.8 * min(len(a), len(b)) and min(len(a), len(b)) >= 2:
+        return "the same text on both sides"
+    return ""
+
+
+# -------------------------------------------------------- what the pack shows
+def origin_fields(credit):
+    """What a sentence's origin carries for the ⓘ sheet, out of a reader's
+    credit: {"name", "credit", "link", "link_other", "cite", "licence"},
+    each only where it has something to say.  `credit` is one line in the
+    words each collection asks for (the brief's 6.1 to 6.7)."""
+    c = credit or {}
+    coll = c.get("collection", "")
+    lic = c.get("licence", "")
+    out = {}
+    if coll == "CoVoST 2":
+        out["name"] = "CoVoST 2"
+        out["credit"] = "The translation from CoVoST 2 (Wang, Wu, Pino, 2020), CC0; the sentence from Mozilla Common Voice, CC0"
+        out["link"] = c.get("link", "")
+    elif coll in ("Global Storybooks", "StoryWeaver"):
+        bits = ["“%s”" % c["title"]] if c.get("title") else []
+        if c.get("author"):
+            bits.append("by %s" % c["author"])
+        if c.get("illustrator") and coll == "StoryWeaver":
+            bits.append("illustrated by %s" % c["illustrator"])
+        if c.get("translator"):
+            bits.append("translated by %s" % c["translator"])
+        if coll == "StoryWeaver":
+            out["name"] = "StoryWeaver"
+            tail = ["%s (publisher)" % c["publisher"]] if c.get("publisher") else []
+            if c.get("donor"):
+                tail.append("donated by %s" % c["donor"])
+            tail.append(c.get("platform") or "StoryWeaver")
+            if c.get("year"):
+                tail.append(str(c["year"]))
+            out["credit"] = "%s; %s, %s" % (", ".join(bits), ", ".join(tail), lic)
+        else:
+            out["name"] = "African Storybook"
+            out["credit"] = "%s; African Storybook (Global Storybooks), %s" % (", ".join(bits), lic)
+        out["link"] = c.get("link", "")
+        out["link_other"] = c.get("link_other", "")
+    elif coll == "Wikivoyage":
+        out["name"] = "Wikivoyage"
+        out["credit"] = "Wikivoyage, %s, %s" % (c.get("title", "the phrasebook"), lic)
+        out["link"] = c.get("link", "")
+    elif coll == "Global Voices":
+        out["name"] = "Global Voices"
+        bits = []
+        if c.get("title"):
+            bits.append("“%s”" % c["title"])
+        if c.get("author"):
+            bits.append("by %s" % c["author"])
+        if c.get("translator"):
+            bits.append("translated by %s" % c["translator"])
+        other = []
+        if c.get("title_other"):
+            other.append("“%s”" % c["title_other"])
+        if c.get("author_other"):
+            other.append("by %s" % c["author_other"])
+        if c.get("translator_other"):
+            other.append("translated by %s" % c["translator_other"])
+        out["credit"] = "%s%s; Global Voices, %s" % (", ".join(bits), (" — " + ", ".join(other)) if other else "", lic)
+        out["link"] = c.get("link", "")
+        out["link_other"] = c.get("link_other", "")
+    elif coll == "Mozilla Common Voice":
+        out["name"] = "Mozilla Common Voice"
+        out["credit"] = "Mozilla Common Voice, CC0"
+        out["link"] = c.get("link", "")
+    elif c.get("paper"):                                # a treebank
+        out["name"] = coll
+        out["credit"] = "%s (%s), %s" % (coll, c.get("release", ""), lic)
+        out["link"] = c.get("link", "")
+        out["cite"] = c["paper"]
+    else:
+        out["name"] = coll
+        out["link"] = c.get("link", "")
+    if lic:
+        out["licence"] = lic
+    return {k: v for k, v in out.items() if v}

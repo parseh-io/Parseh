@@ -96,6 +96,29 @@ DB_FORMAT = 3
 # readers, which put their rows in the same table with their own `coll`,
 # `grp` and reference kind.  A collection not named here is drawn last.
 SOLO_GROUPS = {"tatoeba": 1, "commonvoice": 2, "treebank": 3}
+# A TREEBANK'S ROWS carry its own name as `coll` (UD_Persian-PerDT), so that
+# each is credited and can be left out on its own; all of them are the group
+# "treebank" names.
+TREEBANK_PREFIX = "UD_"
+
+
+def solo_group(coll):
+    """The group of a collection of sentences with no translation."""
+    if coll in SOLO_GROUPS:
+        return SOLO_GROUPS[coll]
+    if coll.startswith(TREEBANK_PREFIX):
+        return SOLO_GROUPS["treebank"]
+    return max(SOLO_GROUPS.values()) + 1
+
+
+# THE TRANSLATED COLLECTIONS FROM OUTSIDE TATOEBA (the improvements brief 6.1
+# to 6.5) and their group inside source 1, decided with the owner: Tatoeba's
+# pairs, CoVoST's and the stories' are equals ("keep them level", group 0);
+# then the phrasebooks; then Global Voices.  A sentence of a later group only
+# takes a place the earlier ones left open.  They are kept in `xpair`, never
+# in `pair`, so the reading help never shows one.
+PAIR_GROUPS = {"tatoeba": 0, "covost": 0, "storybooks": 0, "storyweaver": 0,
+               "phrasebook": 1, "globalvoices": 2}
 
 SCHEMA = """
 PRAGMA journal_mode = OFF;
@@ -202,7 +225,12 @@ CREATE TABLE stok (
 CREATE INDEX stok_ix ON stok(word);
 -- WHERE EACH COLLECTION CAME FROM, one row a collection the corpus holds: what
 -- stays of a fetched file once it is read (its address, the day, its sha256
--- where the file is fixed) and how many of its sentences were kept.
+-- where the file is fixed: the files' digests joined by commas where it was
+-- several) and how many of its sentences were kept.  `kind`: 'pairs' (in
+-- `xpair`) or 'solo' (in `solo`).  `credit`: what the collection asks to be
+-- named, JSON, for every row of it whose own `credit` is '' (a CoVoST pair's
+-- credit is the same for all of them; a story's names its own title).
+-- `left`: JSON, how many were left out and why (the outside readers' counts).
 CREATE TABLE coll (
   key       TEXT PRIMARY KEY,
   grp       INTEGER NOT NULL,
@@ -211,8 +239,39 @@ CREATE TABLE coll (
   url       TEXT NOT NULL DEFAULT '',
   sha256    TEXT NOT NULL DEFAULT '',
   fetched   TEXT NOT NULL DEFAULT '',
-  sentences INTEGER NOT NULL DEFAULT 0
+  sentences INTEGER NOT NULL DEFAULT 0,
+  kind      TEXT NOT NULL DEFAULT 'solo',
+  credit    TEXT NOT NULL DEFAULT '',
+  left_out  TEXT NOT NULL DEFAULT ''
 );
+-- PAIRS A PERSON TRANSLATED, FROM OUTSIDE TATOEBA (lib/outside/: CoVoST 2, the
+-- stories, the phrasebooks, Global Voices).  Never in `pair`, so the reading
+-- help never shows one; only the Words door reads them (wordpack merges them
+-- with `pair` for its build).  The same shape as `pair` without Tatoeba's
+-- numbers, plus:
+--   `coll`, `grp`  the collection and its group inside the source (PAIR_GROUPS)
+--   `ref`          the pair's own reference (covost:<config>:<recording>, ...)
+--   `credit`       JSON, what this pair's collection asks to be named for it,
+--                  '' where the collection's own (`coll.credit`) says it all
+--   `piv`          1: a pivoted pair (Global Voices, both stories translated
+--                  from a third language: source 4, never source 1)
+CREATE TABLE xpair (
+  id     INTEGER PRIMARY KEY,
+  src    TEXT NOT NULL,
+  dst    TEXT NOT NULL,
+  coll   TEXT NOT NULL,
+  grp    INTEGER NOT NULL DEFAULT 0,
+  ref    TEXT NOT NULL,
+  credit TEXT NOT NULL DEFAULT '',
+  piv    INTEGER NOT NULL DEFAULT 0
+);
+-- the words of an outside pair's source sentence, folded as `tok`'s, in the
+-- order of xpair's ids (the Words door reads a pair's words as one run)
+CREATE TABLE xtok (
+  word     TEXT NOT NULL,
+  xpair_id INTEGER NOT NULL
+);
+CREATE INDEX xtok_ix ON xtok(word);
 """
 
 
@@ -313,6 +372,33 @@ def has_solo(code, gloss):
     the table may be empty)?  False for a corpus of an older format, which
     keeps working everywhere and simply has none."""
     return bool(_columns(code, gloss, "solo"))
+
+
+def has_outside(code, gloss):
+    """Whether this corpus holds pairs from outside Tatoeba (lib/outside/)."""
+    return bool(_columns(code, gloss, "xpair")) and bool(_columns(code, gloss, "xtok"))
+
+
+def collections(code, gloss):
+    """[{key, grp, name, licence, url, fetched, sentences, kind, left_out}] the
+    collections this corpus holds (the `coll` table), Tatoeba's first; [] for a
+    corpus without it."""
+    cols = _columns(code, gloss, "coll")
+    if not cols:
+        return []
+    c = _conn(code, gloss)
+    want = [x for x in ("key", "grp", "name", "licence", "url", "fetched", "sentences", "kind", "left_out")
+            if x in cols]
+    out = []
+    for row in c.execute("SELECT %s FROM coll" % ", ".join(want)):
+        d = dict(zip(want, tuple(row)))
+        try:
+            d["left_out"] = json.loads(d.get("left_out") or "{}")
+        except ValueError:
+            d["left_out"] = {}
+        out.append(d)
+    order = {"tatoeba": -1}
+    return sorted(out, key=lambda d: (order.get(d["key"], 0), d.get("kind") != "pairs", d["grp"], d["key"]))
 
 
 def format_of(code, gloss):
