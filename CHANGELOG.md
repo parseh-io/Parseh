@@ -5,6 +5,8 @@
 - An editor opening offers another device's newer version
 - A deck deleted on one computer and studied on another comes back whole
 - Many small files sync in a few calls
+- Words: a device gets a computer's practice pack on a tap, and the sync keeps it up to date
+- Words: a practice pack is built on a computer only, never on a device
 
 ## [a0.7.5] - 2026-12-03
 ### Added

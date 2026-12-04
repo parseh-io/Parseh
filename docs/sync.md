@@ -140,7 +140,8 @@ and an untouched one is deleted there too.
 | `schedule/<file>.json` (one word or one sense; the file is the key percent-encoded, `cane%7Cdog.json`) | `lib/wordstore.py` (every answer at once, a split, a merge, adding by hand) | **a word's progress in Words** · `wordprog:<pair>/<file>` | progress (the newest answer; between equal answers the newer rest, split or bring-forward) |
 | `pair.json` (the pair's settings, the placement marker) | `wordstore.set_settings`, `placement_done` | **a pair's settings in Words** · `wordpair:<pair>` | choice |
 | `blocked.json` (the sentences flagged as bad) | `wordstore.block` | **the sentences flagged as bad in Words** · `wordblock:<pair>` | additions, a union never asked (not even a deletion) |
-| anything else in a pair's folder; `corpus/<pair>.words.db` (the practice pack) | — | — | never (the pack is derived: built on each device, or fetched by the job `words-pack`) |
+| anything else in a pair's folder | — | — | never |
+| `corpus/<pair>.words.db` (the practice pack) | `lib/wordpack.py` on a computer only | no unit | carried from a computer to a device beside the change log, as builds are ("Practice packs ride the pull", below) |
 
 Titles name the word, never the file: "Words, Italian–English: cane (dog)". docs/words.md "Sync" says why a
 word rested by a split on one device and answered on another loses nothing.
@@ -1093,7 +1094,6 @@ answer (an estimate's times) comes back in `result`.
 | `doc-build` | `scale`, `size`, `mono` (the page's PDF options); the unit is the document | `compilers` holds `xelatex` | the studio's `build_pdf` (`studio.build_lent`, handed in as `DOC_BUILD`), under the document's lock; `build/*.pdf|.tex|.html` come back as files, `meta.json` (which says it was built) through sync, and the asker records the PDF's source (lane J) |
 | `latex-draw` | `blocks`: `[{tex, theme, inline, ck, compiler}]`, every drawing of one page this computer cannot make, ONE job | `compilers` holds a block's compiler | `latexdraw.draw` for each block whose content key the partner resolves to the same `ck`; each drawing's svg/pdf/json/tex/log come back as `<ck>/<name>` and are written by `syncbuilds.put_drawing` -- filed by their content key, as lane G files a drawing sync brought (lane J) |
 
-| `words-pack` (a0.8.0) | `lang`, `gloss` (the pair as its pack's file names it) | `word_corpora` holds `<lang>-<gloss>` (the pairs it has a corpus of) | `wordjobs.build_for_job`: the computer's own practice pack, built first (`wordpack.build`) only when it is missing or behind; a copy comes back as `pack.words.db`, which `APPLY` installs on the asker atomically (`wordjobs.install`). Something that is not this pair's pack ends the job failed, in words (docs/words.md "The pack on a device") |
 
 ### The ops (registered through `syncroutes.register`)
 
@@ -1334,6 +1334,34 @@ script writing a real PDF), `tests/test_sync_jobs.py` `LaneG` (the aligner
 lent, a send-only device, a runner's `True`), `tests/test_sync_jobs_stt.py`
 (the graphics card's choice passed on, and the partner's fallback).
 <!-- end lane G -->
+
+## Practice packs ride the pull (a0.8.0, `lib/syncpacks.py`)
+
+A Words practice pack (`corpus/<pair>.words.db`, docs/words.md) is assembled on a computer only, and a device
+gets its computer's with the sync. It is no unit, for the reasons a build is none: it is derived, has no history
+to compare and nothing to ask, so it needs no version vector, tombstone or day of keeping. It is carried
+**beside the change log**, as builds are:
+
+- A computer's `sync.have` answer carries `"word_packs": {pair: {"sha", "size", "made_at", "format", "lang",
+  "gloss"}}` (`syncpacks.rows()`); `sync.blob` and `sync.blobs` serve a pack by its sha
+  (`syncpacks.local_file`, after a unit's file and a build's). `sync.packs` answers the rows alone, for a
+  device's tap. A device lists none and serves none.
+- **Only a device takes one**, at the end of its own full pull from a computer (`Pull.run`, after
+  `syncbuilds.after_pull`: `syncpacks.after_pull`), and only for a pair it already has **from that computer**
+  (`fetched_from_id` in the pack's meta), when the computer's is newer (`made_at`), of the format it reads and of
+  this very pair. The bytes come by `sync.blob` in chunks into `config/sync/packs/` (resumed from the part), are
+  checked by their sha and installed by `wordjobs.install` (its checks and one `os.replace`). Nothing is asked.
+- **The rules for large things** apply (`syncpacks.refusal`): a language the device leaves out (`holding`), a
+  metered network with the setting off (lib/metered.py), less than twice the size free. A pack held back, or one
+  whose fetch failed, stays as it was and is tried at the next sync; neither is a failure of the sync.
+- **On Devices**, under *Settled by sync*: one line per pack replaced, with its size (`what` `pack`; `pack-first`
+  for one a tap fetched), and one per pack held back, with the reason (`pack-held`, dropped when the pack comes).
+- **Never**: a device's pack to a computer, a pack between two computers, a build started by a sync (a computer
+  sends the pack it has, even one it calls behind), a pair the device does not have (the device's Words page
+  offers it, with its size and the room left, and fetches it on a tap: `syncpacks.start_get`), a pack another
+  computer made replacing the one here by itself (only on a tap).
+
+Tests: `tests/test_sync_packs.py`, `tests/app_words_pack.mjs` (two real installs, the device in the app mode).
 
 <!-- a0.7.1, lane 1D -->
 ## A partner that only calls (a0.7.1, lane 1D)
