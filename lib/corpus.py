@@ -81,7 +81,21 @@ MAX_WORDS = 40
 # sentences linked only through a third language are kept apart, in `pivot`.
 # A format-1 file still reads everywhere (has_numbers() says which it is), but
 # a Parseh before a0.8.0 would carry a rebuilt corpus's new columns blindly.
-DB_FORMAT = 2
+#
+# 3 (a0.8.0, the improvements' workstream 5): sentences a person wrote that
+# nobody translated into the gloss language, in `solo` with their own index
+# `stok`, and the collections they came from in `coll`.  A format-2 file still
+# reads everywhere and simply has none (has_solo() says which it is); the
+# Words pair's page offers to get the sentences again.
+DB_FORMAT = 3
+
+# THE COLLECTIONS OF SENTENCES WITH NO TRANSLATION, in the order the Words
+# door draws them (the improvements brief 6.8, decided with the owner): a
+# sentence of a later group only fills a place the earlier ones left open.
+# Tatoeba's are built here (lib/getcorpus.py); the other two are lane E's
+# readers, which put their rows in the same table with their own `coll`,
+# `grp` and reference kind.  A collection not named here is drawn last.
+SOLO_GROUPS = {"tatoeba": 1, "commonvoice": 2, "treebank": 3}
 
 SCHEMA = """
 PRAGMA journal_mode = OFF;
@@ -147,6 +161,58 @@ CREATE TABLE ptok (
   pivot_id INTEGER NOT NULL
 );
 CREATE INDEX ptok_ix ON ptok(word);
+-- SENTENCES WITH NO TRANSLATION (format 3): a sentence of the language learnt
+-- that has no direct link to the gloss language and no pivoted pair, inside
+-- the corpus's own length range and in the language's own script.  Never in
+-- `pair`, so the reading help, which offers a sentence as what a person
+-- translated it as, never sees one; only the Words door reads this table, and
+-- shows the word's dictionary meaning beside it, never a translation.
+--   `coll`   the collection (`tatoeba`; lane E adds `commonvoice` and the
+--            treebanks), and `grp` its order inside the source (SOLO_GROUPS)
+--   `ref`    the sentence's own reference, of the collection's kind:
+--            `solo:<Tatoeba's number>`, a text hash where a collection has none
+--   `src_no`, `src_by`: Tatoeba's sentence number and author, as `pair`'s
+--            ('' where Tatoeba names nobody; NULL in another collection)
+--   `skill`  the author's own declared level in the language, Tatoeba's
+--            user_languages export: 0 to 5, 5 the native speaker
+--            (getcorpus.NATIVE_SKILL); NULL where the author declared none
+--   `licence`, `credit` (JSON: whatever else the collection asks to be named,
+--            `{}` for Tatoeba, whose number and author say it)
+--   `ana`    a collection's own analysis of the sentence where it has one (the
+--            treebanks' lemma and part of speech, read by the Words door to
+--            tell whose a shared form is): JSON [[form, lemma, upos], ...] or ''
+CREATE TABLE solo (
+  id      INTEGER PRIMARY KEY,
+  src     TEXT NOT NULL,
+  coll    TEXT NOT NULL DEFAULT 'tatoeba',
+  grp     INTEGER NOT NULL DEFAULT 1,
+  ref     TEXT NOT NULL,
+  src_no  INTEGER,
+  src_by  TEXT,
+  skill   INTEGER,
+  licence TEXT NOT NULL DEFAULT '',
+  credit  TEXT NOT NULL DEFAULT '{}',
+  ana     TEXT NOT NULL DEFAULT ''
+);
+-- the words of a sentence with no translation, folded as `tok`'s
+CREATE TABLE stok (
+  word    TEXT NOT NULL,
+  solo_id INTEGER NOT NULL
+);
+CREATE INDEX stok_ix ON stok(word);
+-- WHERE EACH COLLECTION CAME FROM, one row a collection the corpus holds: what
+-- stays of a fetched file once it is read (its address, the day, its sha256
+-- where the file is fixed) and how many of its sentences were kept.
+CREATE TABLE coll (
+  key       TEXT PRIMARY KEY,
+  grp       INTEGER NOT NULL,
+  name      TEXT NOT NULL,
+  licence   TEXT NOT NULL,
+  url       TEXT NOT NULL DEFAULT '',
+  sha256    TEXT NOT NULL DEFAULT '',
+  fetched   TEXT NOT NULL DEFAULT '',
+  sentences INTEGER NOT NULL DEFAULT 0
+);
 """
 
 
@@ -240,6 +306,23 @@ def has_pivots(code, gloss):
     """Does this pair's corpus hold a `pivot` table (it may be empty: a pair
     with enough direct translations is not pivoted)?"""
     return bool(_columns(code, gloss, "pivot"))
+
+
+def has_solo(code, gloss):
+    """Does this pair's corpus hold sentences with no translation (format 3;
+    the table may be empty)?  False for a corpus of an older format, which
+    keeps working everywhere and simply has none."""
+    return bool(_columns(code, gloss, "solo"))
+
+
+def format_of(code, gloss):
+    """The format of this pair's corpus as its tables say it (1, 2 or 3), None
+    with no corpus.  Read from the file, never from a claim in `meta`."""
+    if _conn(code, gloss) is None:
+        return None
+    if has_solo(code, gloss):
+        return 3
+    return 2 if has_numbers(code, gloss) else 1
 
 
 def _columns(code, gloss, table):

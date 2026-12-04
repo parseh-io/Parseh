@@ -22,7 +22,9 @@ and the pictures if you want them. There are two ways to get the pack.
   has the pair's sentences to build the pack and send it here. The sheet
   says how big the pack is (as that computer has it, or estimated from its
   sentences), the room left on the device, which computers can, and why
-  another cannot; the pair's page then shows the work's progress, with
+  another cannot. Where that computer has to get the language's
+  dictionary first (a small pair, as on a computer), the sheet says so,
+  with the dictionary's size, downloaded there and not on the device; the pair's page then shows the work's progress, with
   **Stop**, and says where it was built once it is here. The device keeps
   only the pack, a few tens of megabytes, and never the sentences it was
   made from.

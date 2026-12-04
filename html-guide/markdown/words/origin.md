@@ -2,7 +2,7 @@
 title: Where an exercise came from
 linkTitle: The ⓘ sheet
 weight: 5
-description: The ⓘ of every exercise — the five sources a sentence can come from and how far to trust each, the credits, Bad sentence, and Keep this one, which copies the exercise into a deck.
+description: The ⓘ of every exercise — the six sources a sentence can come from and how far to trust each, the credits, Bad sentence, and Keep this one, which copies the exercise into a deck.
 ---
 
 Every exercise of the door has an **ⓘ** beside its buttons. It opens a
@@ -10,7 +10,7 @@ sheet, **Where this exercise came from**, that says where the sentence was
 found, who wrote it, and under what licence; a link to the word's page; and
 two buttons, **Bad sentence** and **Keep this one**.
 
-## The five sources, and how far to trust each
+## The six sources, and how far to trust each {#the-five-sources-and-how-far-to-trust-each}
 
 The door takes each sentence from the most trusted source that has one for
 the word, even when a sentence lower down would be new to you: a word with
@@ -40,7 +40,19 @@ can. **The sentences the door may use**, in the
    means two things. Used only for a word with nothing from the first three,
    only for blanks and meanings to choose, never for a whole sentence to
    translate.
-5. **The word alone** — the dictionary's meaning, or an ARASAAC pictogram.
+5. **A sentence a person wrote, with no translation** — *the meaning shown
+   is the dictionary's*. Many more sentences were written on Tatoeba than
+   were translated into your language; one of them can still show a word
+   in use. The exercise puts the word's meaning where a translation would
+   be (*The word means: oven*), and every other word of the sentence shows
+   its meaning when you tap it. The sheet gives the sentence's number, a
+   link to Tatoeba, its author and the licence, CC BY 2.0 FR. Used only for
+   a word with too few sentences from the first four, and always after
+   them; only for blanks and meanings to choose, never for a whole sentence
+   to translate or to build. A word with several meanings gets such a
+   sentence only in its reviews, since nothing says which meaning it has;
+   the cue is then every meaning.
+6. **The word alone** — the dictionary's meaning, or an ARASAAC pictogram.
    No context at all.
 
 A pictogram comes with ARASAAC's own credit, in ARASAAC's words, and its

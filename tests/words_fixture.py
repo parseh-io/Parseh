@@ -32,6 +32,35 @@ def S(src, dst, form, trans="", hit="", *, whole=1, source=1, others=(), ref=Non
             "help": [list(h) for h in help]}
 
 
+def SOLO(src, form, no, by="ann", *, sense="one", trans="", help=(), native=False, collection="tatoeba",
+         group=1, ref=None, lang="it", origin=None):
+    """A sentence with no translation (source 5, PACK_FORMAT 3), as docs/words.md pins its row: no `dst`, no
+    `hit`, `whole` 0, `ref` solo:<number>, an origin naming the collection, the number and the author.
+    help: [(word as written, its gloss)] -- every other word the pack can gloss."""
+    o = origin or {"source": "solo", "collection": collection, "group": group, "licence": "CC BY 2.0 FR",
+                   "sense": sense, "tatoeba": [{"no": no, "by": by, "lang": lang}]}
+    if native and "native" not in o:
+        o["native"] = True
+    return S(src, "", form, trans, "", whole=0, source=5, ref=ref or "solo:%d" % no, origin=o, help=help)
+
+
+def solo_words():
+    """Italian words whose sentences have no translation (the improvements' workstream 5):
+    `forno` has ONE meaning and no translated sentence at all (its meaning is the dictionary's gloss);
+    `riva` has two meanings and only unsorted sentences with no translation (reviews only);
+    `gatto`'s own fixture word gets one too, beside its translated pair, in tests that add it."""
+    return [
+        W("forno", 180, [], pos="noun", gloss="oven", topics=["noun.artifact"], sents=[
+            SOLO("Metto la torta nel forno caldo adesso.", "forno", 7001, "lucia", native=True,
+                 help=[("Metto", "I put"), ("torta", "cake"), ("caldo", "hot"), ("adesso", "now")]),
+            SOLO("Il forno della nonna è molto vecchio.", "forno", 7002, "marco",
+                 help=[("nonna", "grandmother"), ("vecchio", "old")])]),
+        W("riva", 190, [("shore", "shore", 2), ("bank", "bank", 2)], pos="noun", gloss="shore",
+          topics=["noun.artifact"], sents=[SOLO("Camminiamo lungo la riva del fiume.", "riva", 7003, "lucia", sense="several",
+                      help=[("fiume", "river")])]),
+    ]
+
+
 _TEMPLATES = {}
 
 
@@ -73,17 +102,19 @@ def _make(path, lang, gloss, words, bands=None):
     c.execute("INSERT INTO meta VALUES ('gloss', ?)", (gloss,))
     c.execute("INSERT INTO meta VALUES ('bands', ?)", (json.dumps(bands or []),))
     # what the pack used, as wordpack counts it: the pair's page says it in words
-    used = {"tatoeba": 0, "examples": 0, "chunks": 0, "pivots": 0}
+    used = {"tatoeba": 0, "examples": 0, "chunks": 0, "pivots": 0, "solo": 0}
     for w in words:
         for s in w["sents"]:
-            k = {1: "tatoeba", 2: "examples", 3: "chunks", 4: "pivots"}.get(s["source"])
+            k = {1: "tatoeba", 2: "examples", 3: "chunks", 4: "pivots", 5: "solo"}.get(s["source"])
             if k:
                 used[k] += 1
     has = {"numbers": True, "dictionary": True, "examples": True, "topics": True,
            "senses_by": "dictionary+corpus" if gloss == "en" else "corpus", "used": used,
            "topics_by": {"wiktionary": 0, "wordnet": sum(1 for w in words if w["topics"]),
                          "arasaac": 0, "shelf": 0},
-           "pictograms": "en" if any(w["pict"] for w in words) and lang != "en" else False}
+           "pictograms": "en" if any(w["pict"] for w in words) and lang != "en" else False,
+           # the words a sentence with no translation helps (the pair's page says how many)
+           "solo_words": sum(1 for w in words if any(s["source"] == 5 for s in w["sents"]))}
     c.execute("INSERT INTO meta VALUES ('has', ?)", (json.dumps(has),))
     n = 0
     for w in words:
@@ -126,9 +157,10 @@ def _make(path, lang, gloss, words, bands=None):
     return c
 
 
-def italian(path):
+def italian(path, extra=()):
     """A small Italian-English pack: animals and food (topics), a word split by
-    translation (banca: bank / bench), synonyms that must never be distractors."""
+    translation (banca: bank / bench), synonyms that must never be distractors.
+    `extra`: more words (solo_words(), sentences with no translation)."""
     words = [
         W("cane", 120, [("dog", "dog", 4)], pos="noun", gloss="dog", forms=("cane", "cani"),
           topics=["noun.animal"], pict=[(2317, 1, 0)], sents=[
@@ -191,7 +223,7 @@ def italian(path):
     ]
     # cagnolino shares the translation "dog" with cane: a synonym, never a distractor
     words[0]["syn"] = ["cagnolino"]
-    return make(path, "it", "en", words)
+    return make(path, "it", "en", words + list(extra))
 
 
 def persian(path):

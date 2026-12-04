@@ -56,6 +56,9 @@ sys.path.insert(0, str(ROOT / "lib"))
 import download                                              # noqa: E402
 
 PLAN_KEYS = {"download", "measured", "disk_peak", "kept", "have"}
+# what getcorpus's plan says beyond the common shape: the share of the corpus that is sentences with no
+# translation (corpus format 3), said apart on the pages before anything is fetched
+EXTRA_KEYS = {"solo", "solo_measured"}
 
 
 def sha(data):
@@ -555,7 +558,7 @@ class DownloaderCase(unittest.TestCase):
         self.tmp.cleanup()
 
     def assertPlan(self, p):
-        self.assertEqual(set(p), PLAN_KEYS, p)
+        self.assertEqual(set(p) - EXTRA_KEYS, PLAN_KEYS, p)
         for k in ("download", "disk_peak", "kept"):
             self.assertTrue(p[k] is None or isinstance(p[k], int), (k, p))
         self.assertIsInstance(p["measured"], bool)
@@ -656,7 +659,19 @@ def _bz2(text):
     return bz2.compress(text.encode("utf-8"))
 
 
+def _tar_bz2(name, text):
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:bz2") as tar:
+        body = text.encode("utf-8")
+        info = tarfile.TarInfo(name)
+        info.size = len(body)
+        tar.addfile(info, io.BytesIO(body))
+    return buf.getvalue()
+
+
 EXPORTS = {
+    # the authors' declared levels (getcorpus.USER_LANGUAGES), fetched with every pair
+    "user_languages.tar.bz2": _tar_bz2("user_languages.csv", "ita\t5\tann\t\n"),
     "ita-eng_links.tsv.bz2": _bz2("1\t11\n2\t12\n3\t13\n"),
     "ita_sentences_detailed.tsv.bz2": _bz2("1\tita\tIl gatto dorme.\n"
                                   "2\tita\tLa casa è grande.\n"
@@ -690,13 +705,14 @@ class GetcorpusTests(DownloaderCase):
         p = g.plan("it", "en", probe=False)
         self.assertPlan(p)
         self.assertEqual((p["download"], p["measured"], p["kept"]),
-                         (g.MEASURED[("it", "en")][0], True, g.MEASURED[("it", "en")][1]))
+                         (g.MEASURED[("it", "en")][0] + g.USER_LANGUAGES_BYTES, True,
+                          g.MEASURED[("it", "en")][1] + (p["solo"] or 0)))
         with patch.object(download, "probe", return_value=1_000_000) as asked:
             p = g.plan("ar", "en")
         self.assertEqual(asked.call_count, 3, "the three exports asked")
-        self.assertEqual((p["download"], p["measured"], p["kept"]),
-                         (3_000_000, False, None))
-        self.assertEqual(p["disk_peak"], 3_000_000 + g.BOUND * 3_000_000)
+        dl = 3_000_000 + g.USER_LANGUAGES_BYTES
+        self.assertEqual((p["download"], p["measured"], p["kept"]), (dl, False, None))
+        self.assertEqual(p["disk_peak"], dl + g.BOUND * dl)
         with patch.object(download, "probe", return_value=None):
             self.assertIsNone(g.plan("ar", "en")["download"])
 
@@ -713,7 +729,7 @@ class GetcorpusTests(DownloaderCase):
         self.assertTrue(all(c[2]["cancel"] == w.cancel for c in fake.calls))
         self.assertEqual(w.phases(), ["download", "build"])
         dl = [c for c in w.calls if c[2] == "download"]
-        whole = sum(sizes.values())
+        whole = sum(v for k, v in sizes.items() if k != "user_languages.tar.bz2")
         self.assertEqual({t for _d, t, _p in dl}, {whole}, "one bar, three files")
         self.assertEqual(dl[-1][0], whole)
         self.assertEqual(w.calls[-1][0], w.calls[-1][1], "the build ends full")

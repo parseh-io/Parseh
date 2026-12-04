@@ -53,15 +53,19 @@ Tatoeba's sentence numbers and authors, Wiktionary's example sentences,
 senses split by translation *with the dictionary's help* or *from the
 sentences alone*, topics and where they come from (Wiktionary's labels,
 WordNet, ARASAAC, your books and videos), ARASAAC's pictograms, sentences
-through a third language, your own glossed chunks — so you can see what
-this pair offers. A source that is installed but gave the pair nothing is
+through a third language, your own glossed chunks, sentences with no
+translation and how many words had too few translated ones — so you can
+see what this pair offers. A source that is installed but gave the pair nothing is
 not named.
 
 **The pack is built from what is installed**, and gains from each:
 
 - **a dictionary** of the language (the reading help's) groups the forms of
   a word under one headword, gives its meaning, adds Wiktionary's example
-  sentences and lets the senses of a word be told apart;
+  sentences and lets the senses of a word be told apart. For the commonest
+  hundred words and the little ones (*and*, *he*, *one*), its meaning is the
+  one shown first: German *und* is *and*, though its sentences say
+  *between* now and then;
 - **the English synonyms** (WordNet) keep a word that would also fit out of
   the wrong answers, and give topics;
 - **the pictograms** of **Settings → Pictograms (ARASAAC)** give pictures.
@@ -84,11 +88,24 @@ until it is done the door goes on studying from the pack it has. If it is
 stopped or fails, the old pack stays, and the card says *The pack is
 behind*, with **Build it again**.
 
+**Sentences fetched before Parseh kept the ones with no translation** still
+work, and the pack made from them still studies; they simply have none of
+them. The card says *The sentences here are of an older kind*, with **Get
+the sentences again…**: its sheet says the size first — and how much of it
+is sentences with no translation — before anything is fetched, and the
+pack is built again from the new sentences afterwards, as above.
+
 A dictionary installed or fetched again after the pack is yours to bring
 in: the card says *The pack is behind*, and why, with **Build it again**.
 A large pack takes minutes, so it is never started behind your back for
 that. Your progress is untouched either way: it is kept by the word, not
 by the pack.
+
+**A dictionary fetched before Parseh kept Wiktionary's examples** gives the
+pack none of them. The card **Where the levels come from** says so, with
+**Fetch the dictionary again · *size*…**: a sheet says what the download
+weighs and the room left before anything is fetched, and the dictionary
+you have is used until the new one is whole. Then build the pack again.
 
 ## A pair glossed in a language other than English
 
@@ -104,6 +121,18 @@ Sentences, levels, topics, pictograms and your own words work the same:
 WordNet's topics, and the pictograms of a language ARASAAC has no list
 for, come through the dictionary's English meanings whatever the gloss.
 
+## English glossed in another language
+
+Wiktionary explains English words in English, so an English word glossed
+in Italian, German, Japanese or Persian takes its meanings from
+Wiktionary's **translation tables** in the English dictionary. A form with
+no table of its own takes its base word's: *is* is glossed as *be*. Where
+neither has one — the tables leave out many common words in some languages
+— the meaning comes from the other language's own dictionary, read
+backwards: the Persian dictionary glosses او *he, she*, so *he* is او.
+That needs the dictionary of the gloss language too; the reading help
+fetches it.
+
 ## A small pair
 
 Tatoeba is large for some pairs and small for others: Italian–English has
@@ -111,3 +140,12 @@ about 720,000 sentence pairs, Persian–English about 8,500. A small pair has
 fewer words with enough sentences, so it has fewer levels — Persian–English
 has three — and its upper levels are thin. A word with no sentence at all
 is still studied, as a card ([Studying](studying.md#which-exercise-a-word-gets)).
+
+A small pair leans on the dictionary more than a large one: with few
+sentences, the dictionary is what tells a word's forms and meanings apart.
+So when such a pair has no dictionary of its language yet, **its build gets
+the dictionary first**, and the card says so before you press the button,
+with the size on it: *Build the practice pack · 96 MB* for Persian, for
+instance (Wiktionary, extracted by kaikki.org, CC BY-SA 4.0). It is the
+same dictionary the reading help fetches. Without a network the pack is
+built without it, and the card says why: build it again once online.

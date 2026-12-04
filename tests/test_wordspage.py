@@ -491,6 +491,68 @@ class Served(unittest.TestCase):
         self.assertEqual((m.group(2), per["it"], per["fa"]), ("%d due" % due, "%d due" % due, "0 due"))
 
 
+class Solo(unittest.TestCase):
+    """Sentences with no translation on the pages (the a0.8.0 improvements' 5.3 and 7.4): the pair's page names
+    the source and how many words it helps, says when its sentences are of an older format, and a word's page
+    shows such a sentence with no translation and where it came from."""
+
+    def setUp(self):
+        import corpus
+        import wordpack
+        import wordstore
+        self.td = tempfile.TemporaryDirectory()
+        tmp = Path(self.td.name)
+        self.patches = [patch.object(corpus, "CORPUS_DIR", str(tmp / "corpus")),
+                        patch.object(wordpack, "CORPUS_DIR", str(tmp / "corpus")),
+                        patch.object(wordstore, "WORDS_DIR", str(tmp / "words"))]
+        for p in self.patches:
+            p.start()
+        wordstore._PACKS.clear()
+        self.corpus = corpus
+
+    def tearDown(self):
+        for p in reversed(self.patches):
+            p.stop()
+        self.td.cleanup()
+
+    def test_the_pair_page_names_the_source_and_the_words_it_helps(self):
+        H = wordspage.helps
+        self.assertIn("sentences with no translation, shown with the dictionary's meaning (41 words had too few "
+                      "translated ones)", H({"used": {"solo": 90}, "solo_words": 41}, "fa"))
+        self.assertEqual(H({"used": {"solo": 0}, "solo_words": 0}, "fa"), [], "none used, none said")
+
+    def test_sentences_of_an_older_format_are_said_so(self):
+        import sqlite3
+        self.assertEqual(wordspage.corpus_state("fa", "en"), {"installed": False})
+        c = self.corpus.create(self.corpus.path_for("fa", "en"))
+        c.execute("INSERT INTO meta VALUES ('solo', '120')")
+        c.commit()
+        c.close()
+        st = wordspage.corpus_state("fa", "en")
+        self.assertEqual((st["format"], st["old"], st["solo"]), (3, False, "120"))
+        # format 2: the same tables less the sentences with no translation
+        path = self.corpus.path_for("fa", "en")
+        c = sqlite3.connect(path)
+        c.executescript("DROP TABLE solo; DROP TABLE stok; DROP TABLE coll;")
+        c.commit()
+        c.close()
+        os.utime(path, (time.time() + 5, time.time() + 5))
+        st = wordspage.corpus_state("fa", "en")
+        self.assertEqual((st["format"], st["old"]), (2, True))
+
+    def test_a_words_page_shows_a_sentence_with_no_translation(self):
+        import wordpack
+        words_fixture.italian(wordpack.path_for("it", "en"), extra=words_fixture.solo_words()).close()
+        page = wordspage.word_page("it", "en", "forno")
+        self.assertEqual(page.count("data-no-translation"), 2)
+        self.assertIn("A sentence a person wrote on Tatoeba, with no translation: the meaning shown is the "
+                      "dictionary&#x27;s.", page)
+        self.assertIn('href="https://tatoeba.org/sentences/show/7001"', page)
+        self.assertIn("by lucia", page)
+        self.assertIn("CC BY 2.0 FR", page)
+        self.assertEqual(page.count("data-keep-ref="), 2)
+
+
 class Lists(unittest.TestCase):
     def test_the_app_mode_lets_the_doors_pages_in(self):
         import appframe

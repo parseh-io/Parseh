@@ -55,13 +55,28 @@ FILLER_IT += [("%s %s." % (a, b), "%s %s." % (c, d)) for a, c in (
     ("beve un caffè al bar", "drinks a coffee at the bar"))]
 
 
-def make_corpus(path, code, rows, numbers=False, pivots=(), mid_by=True):
+def make_corpus(path, code, rows, numbers=False, pivots=(), mid_by=True, solos=None):
     """A corpus as lib/getcorpus.py builds it.  `rows` [(src, dst)] or, with
     `numbers` (format 2), [(src, dst, src_no, dst_no, src_by, dst_by)].
     `pivots` [(src, dst, src_no, dst_no, via, mid, mid_no, routes)] make the
     pivot and ptok tables of docs/words.md; the middle's author is "carla",
-    or, `mid_by` False, a pivot table built before it was kept."""
+    or, `mid_by` False, a pivot table built before it was kept.  `solos`
+    (format 3) [(src, no, by, skill)] or dicts with the `solo` table's columns
+    (coll, grp, ref, licence, credit, ana) are the sentences nobody
+    translated; None makes a corpus of format 2, with no such table."""
     c = corpus.create(path)
+    if solos is None:
+        c.executescript("DROP TABLE IF EXISTS stok; DROP TABLE IF EXISTS solo; DROP TABLE IF EXISTS coll;")
+    for r in solos or ():
+        r = r if isinstance(r, dict) else dict(zip(("src", "src_no", "src_by", "skill"), r))
+        r = dict({"coll": "tatoeba", "grp": 1, "ref": "solo:%s" % r.get("src_no"), "licence": "CC BY 2.0 FR",
+                  "credit": "{}", "ana": "", "src_no": None, "src_by": None, "skill": None}, **r)
+        sid = c.execute("INSERT INTO solo (src, coll, grp, ref, src_no, src_by, skill, licence, credit, ana) "
+                        "VALUES (?,?,?,?,?,?,?,?,?,?)", tuple(r[k] for k in (
+                            "src", "coll", "grp", "ref", "src_no", "src_by", "skill", "licence", "credit",
+                            "ana"))).lastrowid
+        c.executemany("INSERT INTO stok VALUES (?,?)",
+                      [(w, sid) for w in dict.fromkeys(corpus.words_of(code, r["src"]))])
     # corpus.create makes today's format (2: numbers and the pivot tables);
     # a fixture of an older corpus takes away what that one did not have.
     if not numbers:
@@ -832,6 +847,7 @@ class Aligned(Tree):
         self.assertIn("young", got)
         self.assertNotIn("beach", got)
 
+    @patch.object(wordpack, "GLOSS_LEAD_RANK", 0)          # cognome ranks under 100 only in a fixture (4.1)
     def test_a_translation_of_two_words_is_kept_whole(self):
         # cognome is "last name" in its sentences, which no sense of it writes
         rows = [("Qual è il tuo cognome?", "What is your last name?"),
@@ -1196,6 +1212,9 @@ class Tables(Tree):
         self.assertEqual(c.execute("SELECT gloss FROM word WHERE key='dog'").fetchone()[0], "")
         self.assertFalse(wordpack.about("en", "it")["has"]["translation_tables"])
 
+    # every word of a fixture this small ranks under GRAMMAR_RANK, where the dictionary's gloss leads
+    # (4.1); micio, a noun of a real pack, does not
+    @patch.object(wordpack, "GLOSS_LEAD_RANK", 0)
     def test_the_tables_confirm_a_translation_of_few_sentences(self):
         # it-en with the English dictionary here: two sentences say "cat" for micio, fewer than
         # the corpus alone keeps a translation on; cat's table names micio
@@ -2050,6 +2069,413 @@ class WhichWord(Tree):
             self.assertEqual(b.core_moved, ["largo"])
             self.assertEqual([(k, b.words[k].level) for k in ("tavolo", "largo", "pane")],
                              [("tavolo", 2), ("largo", 2), ("pane", 3)])
+
+
+# SENTENCES NOBODY TRANSLATED (lane D, the improvements' 5.2)
+SOLO_DICT = [
+    (1, "il", "article", "the", ["la", "lo", "le"]), (2, "essere", "verb", "to be", ["è", "sono"]),
+    (3, "forno", "noun", "oven", ["forni"]), (4, "nonna", "noun", "grandmother", []),
+    (5, "vecchio", "adj", "old", ["vecchia", "vecchie"]), (6, "molto", "adv", "very", []),
+    (7, "caldo", "adj", "hot", ["calda"]), (8, "adesso", "adv", "now", []),
+    (9, "mettere", "verb", "to put", ["metto"]), (10, "torta", "noun", "cake", []),
+    (11, "nel", "prep", "in the", []), (12, "della", "prep", "of the", ["del"]),
+    (13, "e", "conj", "and", []), (14, "pronto", "adj", "ready", ["pronta"]),
+    (15, "questo", "pron", "this", ["questa"]), (16, "non", "adv", "not", []),
+    (17, "funzionare", "verb", "to work", ["funziona"]), (18, "riva", "noun", "shore\nbank", []),
+    (19, "fiume", "noun", "river", []), (20, "bello", "adj", "beautiful", ["bella"]),
+    (21, "chiesa", "noun", "church", ["chiese"]), (22, "chiedere", "verb", "to ask", ["chiese"]),
+    (23, "cane", "noun", "dog", ["cani"]), (24, "grande", "adj", "big", []),
+    (25, "sulla", "prep", "on the", []), (26, "Roma", "name", "Rome", []),
+]
+SOLO_PAIRS = [
+    ("Il forno è molto caldo adesso.", "The oven is very hot now."),
+    ("La riva del fiume è bella.", "The bank of the river is beautiful."),
+    ("La chiesa è vecchia e bella.", "The church is old and beautiful."),
+    ("Le chiese di Roma sono belle.", "The churches of Rome are beautiful."),
+    ("Il gatto è nel giardino adesso.", "The cat is in the garden now."),
+    ("Il cane è vecchio e molto bello.", "The dog is old and very beautiful."),
+    ("Il cane della nonna è grande.", "Grandmother's dog is big."),
+    ("Questo cane non è molto grande.", "This dog is not very big."),
+    ("La nonna è molto vecchia adesso.", "Grandmother is very old now."),
+    ("La torta è pronta adesso.", "The cake is ready now."),
+    ("Questa torta è molto bella.", "This cake is very beautiful."),
+] + FILLER_IT
+SOLOS = [
+    ("Il forno della nonna è vecchio.", 7001, "lucia", 5),
+    ("Metto la torta nel forno adesso.", 7002, "marco", 3),
+    ("Il forno è caldo e la torta è pronta.", 7003, "", None),
+    ("Questo forno sgangherato non funziona.", 7004, "ann", 5),         # a word the pack does not know
+    ("Il forno!", 7005, "ann", 5),                                                            # too short
+    ("Il forno della nonna è molto vecchio.", 7006, "ann", 3),                      # a near-duplicate
+    ("La nonna è sulla riva del fiume adesso.", 7007, "lucia", 5),
+    ("Le chiese sono molto vecchie.", 7008, "lucia", 5),
+    ("Il cane della nonna è vecchio.", 7009, "lucia", 5),            # cane has three translated already
+]
+
+
+class Solo(Tree):
+    """Sentences a person wrote that nobody translated (source 5): read only for a word short of three,
+    held to the rules of any sentence, a native speaker's preferred, and sorted by the sense rule."""
+
+    def tearDown(self):
+        wordpack.TRACE = None
+        super().tearDown()
+
+    def build_solo(self, solos=SOLOS, **kw):
+        import collections
+        self.corpus("it", "en", SOLO_PAIRS, numbers=False, solos=solos)
+        self.dictionary("it", SOLO_DICT)
+        wordpack.TRACE = collections.defaultdict(collections.Counter)
+        with patch.object(wordpack, "GRAMMAR_RANK", 0):
+            return self.build(**kw)
+
+    def test_a_word_short_of_three_takes_them_after_its_translated_ones(self):
+        c = self.build_solo()
+        got = self.sents(c, "forno")
+        self.assertEqual([s["source"] for s in got], [1, 5, 5, 5], [s["src"] for s in got])
+        solo = got[1:]
+        self.assertEqual({s["ref"] for s in solo}, {"solo:7001", "solo:7002", "solo:7003"})
+        for s in solo:
+            self.assertEqual((s["dst"], s["hit"], s["whole"]), ("", "", 0))
+            self.assertEqual(s["src"][s["at"]:s["at"] + s["len"]], s["form"])
+            self.assertEqual(s["level"], c.execute("SELECT level FROM word WHERE key='forno'").fetchone()[0])
+        o = json.loads(solo[0]["origin"])
+        self.assertEqual((o["source"], o["collection"], o["group"], o["licence"], o["sense"]),
+                         ("solo", "tatoeba", 1, "CC BY 2.0 FR", "one"))
+        self.assertEqual(o["tatoeba"], [{"no": 7001, "by": "lucia", "lang": "it"}])
+        self.assertTrue(o["native"])
+        # a native speaker's first: the same score but for the author (7001 and 7003 are alike in length)
+        self.assertEqual(solo[0]["ref"], "solo:7001")
+        self.assertNotIn("native", json.loads(solo[2]["origin"]))
+        has = wordpack.about("it", "en")["has"]
+        self.assertTrue(has["solo"])
+        self.assertEqual(has["used"]["solo"], len(c.execute("SELECT 1 FROM sent WHERE source=5").fetchall()))
+        keys = {k for (k,) in c.execute("SELECT key FROM sent WHERE source = 5")}
+        self.assertTrue({"forno", "riva"} <= keys, keys)
+        self.assertEqual(has["solo_words"], len(keys))
+
+    def test_one_meaning_goes_to_that_meaning_several_stay_unsorted(self):
+        c = self.build_solo()
+        forno = [s for s in self.sents(c, "forno") if s["source"] == 5]
+        main = c.execute("SELECT trans FROM trans WHERE key='forno' ORDER BY n DESC").fetchone()
+        self.assertEqual({s["trans"] for s in forno}, {main[0] if main else ""})
+        riva = [s for s in self.sents(c, "riva") if s["source"] == 5]
+        self.assertEqual([(s["ref"], s["trans"], json.loads(s["origin"])["sense"]) for s in riva],
+                         [("solo:7007", "", "several")])
+
+    def test_the_rules_of_any_sentence_hold(self):
+        c = self.build_solo()
+        refs = {s["ref"] for s in self.sents(c, "forno")}
+        for no in (7004, 7005, 7006):
+            self.assertNotIn("solo:%d" % no, refs)
+        why = wordpack.TRACE["forno"]
+        self.assertEqual(why["solo: a word not known"], 1, dict(why))
+        self.assertGreaterEqual(why["length"], 1, dict(why))
+        self.assertGreaterEqual(why["near-duplicate"], 1, dict(why))
+        self.assertTrue(set(why) <= set(wordpack.STEPS), dict(why))
+
+    def test_a_word_with_three_translated_reads_none(self):
+        c = self.build_solo()
+        self.assertEqual({s["source"] for s in self.sents(c, "cane")}, {1})
+
+    def test_every_other_word_is_tapped_for_its_meaning(self):
+        c = self.build_solo()
+        s = next(s for s in self.sents(c, "forno") if s["ref"] == "solo:7001")
+        hs = json.loads(s["help"])
+        words = {s["src"][h["at"]:h["at"] + h["len"]]: h["gloss"] for h in hs}
+        self.assertEqual(words.get("nonna"), "grandmother", hs)
+        self.assertEqual(words.get("vecchio"), "old", hs)
+        self.assertNotIn("forno", words)
+
+    def test_a_word_only_the_dictionary_knows_is_the_one_harder_word_glossed_there(self):
+        c = self.build_solo()
+        s = next(s for s in self.sents(c, "forno") if s["ref"] == "solo:7002")
+        words = {s["src"][h["at"]:h["at"] + h["len"]]: h["gloss"] for h in json.loads(s["help"])}
+        self.assertEqual(words.get("Metto"), "to put", words)
+        self.assertEqual(words.get("torta"), "cake", words)
+
+    def test_the_analyzer_says_whose_a_shared_form_is(self):
+        analyzer.reset([Analyzed.Fake({"chiese": lambda prev: ("chiesa", "NOUN") if prev.lower() == "le"
+                                       else ("chiedere", "VERB")})])
+        self.addCleanup(analyzer.reset, ())
+        with patch.object(wordpack, "EXPLAIN_RANK", 0):
+            c = self.build_solo()
+        got = [s["ref"] for s in self.sents(c, "chiesa") if s["source"] == 5]
+        self.assertEqual(got, ["solo:7008"])
+
+    def test_a_form_another_word_shares_needs_someone_to_say_whose(self):
+        c = self.build_solo()
+        self.assertNotIn(5, {s["source"] for s in self.sents(c, "chiesa")})
+        self.assertGreaterEqual(wordpack.TRACE["chiesa"]["solo: a form another word shares"], 1)
+
+    def test_a_collections_own_analysis_says_whose(self):
+        solos = [s for s in SOLOS if s[1] != 7008] + [
+            {"src": "Le chiese sono molto vecchie.", "src_no": None, "coll": "treebank", "grp": 3,
+             "ref": "ud:it_isdt:42", "licence": "CC BY-NC-SA 3.0",
+             "credit": json.dumps({"credit": "Italian ISDT", "link": "https://example.org/isdt"}),
+             "ana": json.dumps([["Le", "il", "DET"], ["chiese", "chiesa", "NOUN"]])}]
+        c = self.build_solo(solos)
+        got = [s for s in self.sents(c, "chiesa") if s["source"] == 5]
+        self.assertEqual([s["ref"] for s in got], ["ud:it_isdt:42"])
+        o = json.loads(got[0]["origin"])
+        self.assertEqual((o["collection"], o["group"], o["licence"], o["credit"], o["link"]),
+                         ("treebank", 3, "CC BY-NC-SA 3.0", "Italian ISDT", "https://example.org/isdt"))
+        self.assertNotIn("tatoeba", o)
+        # and a treebank's sentence the analysis gives to the other word is not chiesa's
+        solos[-1] = dict(solos[-1], ana=json.dumps([["chiese", "chiedere", "VERB"]]))
+        self.tearDown()
+        self.setUp()
+        c = self.build_solo(solos)
+        self.assertNotIn(5, {s["source"] for s in self.sents(c, "chiesa")})
+
+    def test_an_earlier_collection_comes_first(self):
+        solos = [s for s in SOLOS if s[1] not in (7001, 7002, 7003, 7005, 7006)] + [
+            {"src": "Il forno della nonna è vecchio.", "coll": "commonvoice", "grp": 2,
+             "ref": "cv:abc", "licence": "CC0 1.0"},
+            ("Il forno è caldo e la torta è pronta.", 7003, "", None)]
+        c = self.build_solo(solos)
+        got = [s["ref"] for s in self.sents(c, "forno") if s["source"] == 5]
+        self.assertEqual(got, ["solo:7003", "cv:abc"])
+
+    def test_a_corpus_of_format_two_has_none(self):
+        self.corpus("it", "en", SOLO_PAIRS, solos=None)
+        self.dictionary("it", SOLO_DICT)
+        with patch.object(wordpack, "GRAMMAR_RANK", 0):
+            c = self.build()
+        self.assertFalse(c.execute("SELECT 1 FROM sent WHERE source = 5").fetchall())
+        has = wordpack.about("it", "en")["has"]
+        self.assertFalse(has["solo"])
+        self.assertEqual(has["used"]["solo"], 0)
+
+
+class Meanings(Tree):
+    """Workstream 4 of the improvements brief: the translation shown (4.1, 4.2) and 7.1's verbs."""
+
+    def first(self, c, key):
+        return c.execute("SELECT shown, dict_sense FROM trans WHERE key = ? ORDER BY rowid LIMIT 1",
+                         (key,)).fetchone()
+
+    def test_a_closed_class_word_is_shown_by_its_dictionary_gloss(self):
+        # 4.1: e is "and", a word every English sentence has, so the corpus never names it; what it named
+        # led (German und "between", Persian و "number").  Here every sentence of e says "number" too
+        rows = [("Il numero %s e il numero %s." % (a, b), "Number %s and number %s." % (x, y))
+                for a, b, x, y in (("uno", "due", "one", "two"), ("tre", "quattro", "three", "four"),
+                                   ("cinque", "sei", "five", "six"), ("sette", "otto", "seven", "eight"))]
+        self.corpus("it", "en", rows + FILLER_IT + CANE)
+        self.dictionary("it", ITALIAN_DICT + [(40, "e", "conj", "and\nused to join two numbers: plus", [])])
+        c = self.build()
+        self.assertEqual(c.execute("SELECT gloss FROM word WHERE key='e'").fetchone()[0], "and")
+        shown, sense = self.first(c, "e")
+        self.assertEqual(shown, "and")
+        self.assertGreaterEqual(sense, 0)                 # the dictionary names it
+        import wordgen                                    # noqa: E402
+        self.assertEqual(wordgen._trans(c, "e")[0]["shown"], "and")     # the door reads it first too
+
+    def test_a_heading_line_is_no_gloss_and_a_function_words_gloss_follows_its_colon(self):
+        # Persian و: "expressing two elements to be taken together or in addition to each other:" heads
+        # the lines under it, and "connecting words to each other: and" is "and"
+        b = wordpack._Builder.__new__(wordpack._Builder)
+        b.line_tier = {}
+        senses = [(0, "expressing two elements to be taken together or in addition to each other:"),
+                  (1, "connecting words to each other: and"), (2, "combining numbers in addition: plus")]
+        self.assertEqual(b.first_gloss(senses, closed=True), "and")
+        self.assertEqual(b.first_gloss(senses), "connecting words to each other: and")
+        # a content word's explanation after the colon is kept whole
+        self.assertEqual(b.first_gloss([(0, "water: one of the five classical elements")], closed=True),
+                         "water: one of the five classical elements")
+
+    def english_words(self, rows, entries, forms=()):
+        self.corpus("en", "fa", rows)
+        self.dictionary("en", entries)
+        if forms:
+            d = sqlite3.connect(lookup.path_for("en"))
+            d.executemany("INSERT INTO form (form, entry_id, note) VALUES (?,?,?)", forms)
+            d.commit()
+            d.close()
+
+    def test_a_form_takes_the_tables_of_its_base_word(self):
+        # 4.2: "is" has a page of its own and no table; be's table names بودن
+        rows = [("The dog is in the garden.", "سگ در باغ است."), ("My father is at home.", "پدرم در خانه است."),
+                ("The book is on the table.", "کتاب روی میز است."), ("It is very cold today.", "امروز خیلی سرد است."),
+                ("I want to be a doctor.", "می‌خواهم دکتر بشوم.")]
+        self.english_words(rows, [(1, "be", "verb", "To exist", []),
+                                  (2, "is", "verb", "Used in phrases with existential there", []),
+                                  (3, "i", "num", "The Roman numeral one", []),
+                                  (4, "dog", "noun", "A mammal", [])],
+                           forms=[("is", 1, "present singular third-person"), ("is", 3, "plural")])
+        add_tables(lookup.path_for("en"), [(1, 0, 0, "exist", "fa", "بودن"), (3, 0, 0, "numeral", "fa", "یک"),
+                                           (4, 0, 0, "animal", "fa", "سگ")])
+        c = self.build("en", "fa")
+        self.assertEqual(c.execute("SELECT gloss FROM word WHERE key='is'").fetchone()[0], "بودن")
+
+    def test_the_gloss_languages_own_dictionary_read_backwards(self):
+        # 4.2: no table names a Persian "he"; the Persian dictionary glosses او and وی "she, he", وی being
+        # the commoner by the Persian list; نر "male, he-goat" is no "he"
+        rows = [("He is my friend.", "او دوست من است."), ("He works at home.", "او در خانه کار می‌کند."),
+                ("He has a dog.", "او یک سگ دارد."), ("The dog is big.", "سگ بزرگ است.")]
+        self.english_words(rows, [(1, "he", "pron", "A male person", []), (4, "dog", "noun", "A mammal", [])])
+        add_tables(lookup.path_for("en"), [(4, 0, 0, "animal", "fa", "سگ")])
+        self.dictionary("fa", [(1, "او", "pron", "she, he, they (third person)", []),
+                               (2, "وی", "pron", "she, he", []),
+                               (3, "نر", "adj", "male, he-goat", []),
+                               (4, "هه", "noun", "he (a letter)", [])])
+        with open(os.path.join(self.dirs["corpus"], "fa.freq.txt"), "w", encoding="utf-8") as f:
+            f.write("وی\nاو\n")
+        c = self.build("en", "fa")
+        self.assertEqual(c.execute("SELECT gloss FROM word WHERE key='he'").fetchone()[0], "وی, او")
+        self.assertEqual(self.first(c, "he")[0], "او")          # the one its sentences say
+        self.assertEqual(wordpack.about("en", "fa")["has"]["backward_glosses"], 1)
+
+    THINGS = (("un cane", "one dog", "a dog"), ("un libro", "one book", "a book"), ("una mela", "one apple", "an apple"),
+              ("un gatto", "one cat", "a cat"), ("una sedia", "one chair", "a chair"),
+              ("un amico", "one friend", "a friend"), ("una casa", "one house", "a house"),
+              ("un fratello", "one brother", "a brother"))
+
+    VERBS = (("Vedo", "I see"), ("Voglio", "I want"), ("Compro", "I buy"), ("Cerco", "I look for"),
+             ("Disegno", "I draw"), ("Conosco", "I know"), ("Trovo", "I find"), ("Aspetto", "I wait for"))
+
+    def test_a_gloss_no_sentence_writes_does_not_lead_where_they_write_another(self):
+        # en-fa just: عادل "righteous" led with no sentence, where eleven said فقط.  Here solo's
+        # dictionary line is "alone, lonely" and every sentence says "only"
+        rows = [("%s solo %s." % (v, it), "%s only %s." % (e, en)) for (v, e), (it, en, _a) in zip(self.VERBS, self.THINGS)]
+        self.corpus("it", "en", rows + FILLER_IT + CANE)
+        self.dictionary("it", ITALIAN_DICT + [(40, "solo", "adj", "alone, lonely", [])])
+        c = self.build()
+        self.assertEqual(self.first(c, "solo")[0], "only")
+
+    def test_a_translation_of_a_few_of_the_sentences_does_not_displace_the_gloss(self):
+        # en-de is: "tun" in 6 of its 32 sentences did not make werden give up the lead; a third of them must
+        # write another translation (GLOSS_YIELDS_SHARE).  Here three of ten write "merely"
+        rows = [("Io vedo solo un cane nel parco.", "I merely see a dog in the park."),
+                ("Io leggo solo un libro alla settimana.", "I merely read one book a week."),
+                ("Lei canta sempre da sola nella stanza.", "She always sings in the room with nobody."),
+                ("Io compro solo una mela al mercato.", "I merely buy an apple at the market."),
+                ("Io vivo da solo in questa casa adesso.", "I live by myself in this house now."),
+                ("Mio padre viaggia sempre solo in treno.", "My father always travels unaccompanied by train."),
+                ("Io mangio solo la sera dopo il lavoro.", "I eat on my own in the evening after work."),
+                ("Lui è un uomo solo e molto triste.", "He is a solitary and very sad man."),
+                ("Mia sorella lavora da sola in ufficio.", "My sister works independently in the office."),
+                ("Il bambino gioca solo nel giardino oggi.", "The child plays without company in the garden today.")]
+        self.corpus("it", "en", rows + FILLER_IT + CANE)
+        self.dictionary("it", ITALIAN_DICT + [(40, "solo", "adj", "alone, lonely", ["sola"])])
+        c = self.build()
+        self.assertEqual(self.first(c, "solo")[0], "alone")
+
+    def test_a_gloss_no_sentence_writes_gives_way_to_another_of_the_dictionarys_senses_they_write(self):
+        # en-ja go: the gloss was 鳴く (an animal's cry), in none of its sentences; 行く, the dictionary's too,
+        # in three.  Here "alone, lonely" is in none of solo's sentences and "only" in two of eleven
+        rows = [("Io vedo solo un cane nel parco.", "I see only a dog in the park."),
+                ("Io leggo solo un libro alla settimana.", "I read only one book a week."),
+                ("Io vivo da solo in questa casa adesso.", "I live by myself in this house now."),
+                ("Mio padre viaggia sempre solo in treno.", "My father always travels unaccompanied by train."),
+                ("Io mangio solo la sera dopo il lavoro.", "I eat on my own in the evening after work."),
+                ("Lui è un uomo solo e molto triste.", "He is a solitary and very sad man."),
+                ("Mia sorella lavora da sola in ufficio.", "My sister works independently in the office."),
+                ("Il bambino gioca solo nel giardino oggi.", "The child plays without company in the garden today."),
+                ("Lei canta sempre da sola nella stanza.", "She always sings in the room with nobody."),
+                ("Il vecchio cammina solo per la strada.", "The old man walks unescorted along the road."),
+                ("Mio nonno pesca solo sul fiume.", "My grandfather fishes by himself on the river.")]
+        self.corpus("it", "en", rows + FILLER_IT + CANE)
+        self.dictionary("it", ITALIAN_DICT + [(40, "solo", "adj", "alone, lonely\nonly", ["sola"])])
+        c = self.build()
+        self.assertEqual(c.execute("SELECT gloss FROM word WHERE key='solo'").fetchone()[0], "alone, lonely")
+        shown, sense = self.first(c, "solo")
+        self.assertEqual((shown, sense >= 0), ("only", True))
+
+    def test_a_meaning_the_dictionary_names_and_most_sentences_write_keeps_the_lead(self):
+        # under GRAMMAR_RANK, the gloss leads where the sentences are split; where more than half write
+        # another of the dictionary's senses, and twice as many as write the gloss, that one leads
+        rows = [("%s solo %s." % (v, it), "%s only %s." % (e, en)) for (v, e), (it, en, _a) in zip(self.VERBS, self.THINGS)]
+        rows += [("Sono solo a casa %s." % d, "I am alone at home %s." % e) for d, e in (
+            ("oggi", "today"), ("stasera", "tonight"), ("domani", "tomorrow"))]
+        self.corpus("it", "en", rows + FILLER_IT + CANE)
+        self.dictionary("it", ITALIAN_DICT + [(40, "solo", "adj", "alone, lonely\nonly", [])])
+        c = self.build()
+        self.assertEqual(c.execute("SELECT gloss FROM word WHERE key='solo'").fetchone()[0], "alone, lonely")
+        shown, sense = self.first(c, "solo")
+        self.assertEqual((shown, sense >= 0), ("only", True))
+
+    def test_a_closed_class_words_gloss_after_its_colon_may_be_longer_than_the_explanation(self):
+        # Arabic من: "having partitive effect: of, some of, parts of, one of" is "of"; the list after the
+        # colon is longer than the words before it, so the whole line was the gloss and "some of" led
+        rows = [("Penso che %s sia qui." % it, "I think that %s is here." % en) for it, en in (
+            ("Tom", "Tom"), ("il cane", "the dog"), ("mio padre", "my father"), ("la ragazza", "the girl"))]
+        self.corpus("it", "en", rows + FILLER_IT + CANE)
+        self.dictionary("it", ITALIAN_DICT + [(40, "che", "conj", "relative: that, which, who", [])])
+        c = self.build()
+        self.assertEqual(c.execute("SELECT gloss FROM word WHERE key='che'").fetchone()[0], "that, which, who")
+        self.assertEqual(self.first(c, "che")[0], "that")
+
+    def test_the_gloss_counts_the_sentences_sorted_under_it_not_every_one_that_holds_it(self):
+        # en-de me: the gloss ich had 8 sentences, mir (the dictionary's too) 24; 13 hold an "ich", the
+        # subject's, and twice 13 is more than 24, so ich led.  Counted by what is sorted under it, mir leads
+        import languages
+        import wordsense
+        b = wordpack._Builder.__new__(wordpack._Builder)
+        b.ws, b.gx = wordsense, wordsense.GlossIndex("en")
+        b.G = languages.get_or_default("en")
+        me, i = wordsense.Translation("me", 1), wordsense.Translation("i", 0)
+        cands = ([{"dst": "He sees me every day %d." % k, "trans": "me"} for k in range(6)] +
+                 [{"dst": "I think he sees me %d." % k, "trans": "me"} for k in range(3)] +
+                 [{"dst": "I am here %d." % k, "trans": "i"} for k in range(2)])
+        trs, lead = b.lead_with_gloss("I", [(0, "I"), (1, "me")], [me, i], cands)
+        self.assertIs(lead, me)
+        self.assertEqual([t.trans for t in trs], ["me", "i"])
+
+    def test_a_leading_gloss_is_found_in_the_sentences_by_its_forms(self):
+        # en-it is: the gloss essere is in no Italian sentence, which say "è"; counted by the forms the Italian
+        # dictionary gives essere, it holds them, where "fare" (fa freddo, "it is cold") had led
+        rows = [("The dog is big.", "Il cane è grande."), ("My house is near.", "La mia casa è vicina."),
+                ("The book is red.", "Il libro è rosso."), ("It is cold today.", "Oggi fa freddo."),
+                ("It is hot here.", "Qui fa caldo."), ("The dog is old.", "Il cane è vecchio.")]
+        self.corpus("en", "it", rows)
+        self.dictionary("en", [(1, "be", "verb", "To exist", []), (2, "is", "verb", "Used in phrases", []),
+                               (4, "dog", "noun", "A mammal", [])])
+        d = sqlite3.connect(lookup.path_for("en"))
+        d.execute("INSERT INTO form (form, entry_id, note) VALUES ('is', 1, 'present singular third-person')")
+        d.commit()
+        d.close()
+        add_tables(lookup.path_for("en"), [(1, 0, 0, "exist", "it", "essere"), (1, 1, 0, "weather", "it", "fare"),
+                                           (4, 0, 0, "animal", "it", "cane")])
+        self.dictionary("it", [(1, "essere", "verb", "to be", ["è", "sono", "era"]),
+                               (2, "fare", "verb", "to do, make", ["fa", "faccio"]), (3, "cane", "noun", "dog", [])])
+        c = self.build("en", "it")
+        self.assertEqual(tuple(c.execute("SELECT shown, n FROM trans WHERE key='is' ORDER BY rowid LIMIT 1").fetchone()),
+                         ("essere", 4))
+
+    def test_a_spelling_is_no_base_word_and_one_letter_is_read_backwards_only_as_written(self):
+        # en-fa d ("I d" stands for a sentence cut at its apostrophe): Wiktionary files d as a
+        # "pronunciation-spelling" of the (این), and the Persian ر is
+        # the note "D"; neither is a meaning of d
+        rows = [("I d like some tea.", "من چای می‌خواهم."), ("You d better go home.", "بهتر است به خانه بروی."),
+                ("He d never seen a dog.", "او هرگز سگ ندیده بود."), ("The dog is big.", "سگ بزرگ است.")]
+        self.english_words(rows, [(1, "the", "article", "The definite article", []),
+                                  (2, "d", "num", "The fourth numeral symbol", []),
+                                  (3, "D", "noun", "A grade better than failure", []),
+                                  (4, "dog", "noun", "A mammal", [])],
+                           forms=[("d", 1, "pronunciation-spelling spelling")])
+        add_tables(lookup.path_for("en"), [(1, 0, 0, "definite", "fa", "این"), (4, 0, 0, "animal", "fa", "سگ")])
+        self.dictionary("fa", [(1, "ر", "noun", "D, Re (the second note)", []), (2, "سگ", "noun", "dog", [])])
+        c = self.build("en", "fa")
+        self.assertIsNotNone(c.execute("SELECT 1 FROM word WHERE key='d'").fetchone())
+        self.assertEqual([r[0] for r in c.execute("SELECT gloss FROM word WHERE key='d'")], [""])
+        self.assertIsNone(self.first(c, "d"))
+
+    def test_a_verb_takes_no_pictogram_from_a_keyword_arasaac_does_not_type(self):
+        # 7.1: through English, a verb's picture is one ARASAAC files as a verb; an untyped keyword
+        # (13 in the English list of 2026-12-03) passes for a noun only
+        self.corpus("it", "en", CANE + FILLER_IT + [
+            ("Tom corre nel parco ogni mattina presto.", "Tom runs in the park every morning early."),
+            ("Mio fratello corre molto veloce oggi.", "My brother runs very fast today.")])
+        self.dictionary("it", ITALIAN_DICT + [(20, "correre", "verb", "to run", ["corre"])])
+        with open(os.path.join(self.dirs["arasaac"], "index.en.json"), "w", encoding="utf-8") as f:
+            json.dump({"format": 1, "locale": "en", "words": {"10": [{"k": "dog"}], "50": [{"k": "run"}]}}, f)
+        with open(os.path.join(self.dirs["arasaac"], "pictograms.json"), "w", encoding="utf-8") as f:
+            json.dump({"format": 1, "pictograms": {"10": {"f": 0}, "50": {"f": 0}}}, f)
+        c = self.build()
+        got = {k: [p for (p,) in c.execute("SELECT pid FROM pict WHERE key = ?", (k,))] for k in ("cane", "correre")}
+        self.assertEqual(got, {"cane": [10], "correre": []})
+
 
 if __name__ == "__main__":
     unittest.main()

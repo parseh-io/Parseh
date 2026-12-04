@@ -63,7 +63,7 @@ freezing cold!".
 
 | File | What |
 | --- | --- |
-| `lib/corpus.py`, `lib/getcorpus.py` | corpus format 2: Tatoeba numbers and authors; the `pivot` table |
+| `lib/corpus.py`, `lib/getcorpus.py` | corpus format 2: Tatoeba numbers and authors; the `pivot` table; format 3: `solo`, `stok`, `coll` (sentences with no translation) |
 | `lib/getdict.py`, `lib/lookup.py` | the `example` and `topic` tables; small readers for them |
 | `lib/getarasaac.py`, `lib/arasaacsearch.py` | categories kept (`c`); pictures fetched for a list of ids |
 | `lib/getsyn.py` | `mt/lexnames.en.json`, WordNet's coarse classes |
@@ -119,6 +119,76 @@ author not known to this copy of the sentences* (fetching the sentences again na
 through German, 1,232 through French, 20 with two routes), 74.8 MB downloaded instead of 35.8, 6.3 MB
 built; Italian–English 726,229 pairs, 201.9 MB built (182.6 in format 1), not pivoted.
 
+## The corpus, format 3: sentences nobody translated (`DB_FORMAT = 3`, the improvements' workstream 5)
+
+People wrote many more sentences than were translated. A sentence of the language learnt with **no direct
+link to the gloss language and no pivoted pair** is kept in tables of its own, never in `pair`, so the reading
+help (`look_up` reads `pair` only) never shows one; only the Words door reads them, and shows the word's
+dictionary meaning beside them, never a translation:
+
+```
+solo(id INTEGER PRIMARY KEY, src TEXT, coll TEXT /* 'tatoeba'; lane E: 'commonvoice', the treebanks */,
+     grp INTEGER /* the collection's order inside the source: corpus.SOLO_GROUPS */,
+     ref TEXT /* solo:<Tatoeba's number>; a collection's own kind elsewhere */,
+     src_no INTEGER, src_by TEXT /* Tatoeba's number and author, as pair's */,
+     skill INTEGER /* the author's declared level in the language, 0..5, NULL: none declared */,
+     licence TEXT, credit TEXT /* JSON, {} for Tatoeba */, ana TEXT /* a collection's own analysis, '' */)
+stok(word TEXT, solo_id INTEGER)       -- folded like tok; index stok_ix
+coll(key TEXT PRIMARY KEY, grp INTEGER, name TEXT, licence TEXT, url TEXT, sha256 TEXT, fetched TEXT,
+     sentences INTEGER)                -- one row a collection held: where it came from, how many kept
+```
+
+`SOLO_GROUPS = {"tatoeba": 1, "commonvoice": 2, "treebank": 3}`: the order of groups inside the source
+(brief 6.8); a sentence of a later group only fills a place an earlier one left open. Lane E puts its rows in
+the same tables with its own `coll`, `grp`, reference kind, `credit` and `licence`.
+
+Kept (`getcorpus._solo`), read from the language's own `<iso>_sentences_detailed.tsv.bz2`, which the build
+already downloads:
+
+- no link to the gloss language and not the source of a pivot row; a text already kept in `pair` or `pivot`
+  (another sentence number with the same words) is not kept again;
+- the corpus's own length range (`wordpack.lengths_from` of the direct pairs' word counts, as a pack uses
+  it: `meta.solo_lengths`) and the language's own script (`_own_script`: every letter one of the registry's
+  `chars`, or a Latin letter for a Latin-script language);
+- **only what a word can use**: a sentence is kept only if one of its words has fewer than `SOLO_NEED = 32`
+  sentences so far (`wordpack.POOL`: what the pack reads for a word), counting each distinct source sentence
+  of `pair` and `pivot` once and every solo sentence kept. Without the bound English glossed in Persian kept
+  1.9 million sentences (644 MB);
+- **a native speaker's first**: two passes over the export, the sentences of authors who declare the
+  language at level 5 first, then the others. The levels come from Tatoeba's `user_languages.tar.bz2`
+  (`Lang, Skill level, Username, Details`, CC BY 2.0 FR, 0.8 MB, fetched once with the pair's files). Its
+  page does not say what the levels mean; read from the file (2026-12-04): 158 of the 181 members whose
+  details call the language native declare 5, so `NATIVE_SKILL = 5`. A level is a help, never a condition:
+  without the file (offline, refused) every sentence is read in one pass and `skill` is NULL.
+
+`meta` gains `solo` (sentences kept), `solo_native` (of them by a native speaker) and `solo_lengths`
+("lo-hi"). `corpus.has_solo(code, gloss)` says whether the table exists; `corpus.format_of(code, gloss)` reads
+1, 2 or 3 from the file's tables. **A corpus of format 2 keeps working everywhere** and simply has none; the
+Words pair's page then offers *Get the sentences again* (below, *The pages*).
+
+`plan()` says the extra size before the download: the user_languages file joins the download, and the
+kept size gains `solo` (`SOLO_MEASURED` for a measured pair, else `SOLO_PER_BYTE = 4.0` bytes for each byte
+of the language's own sentences export) with `solo_measured`. The build's bar weighs the solo read as
+`SOLO_WEIGHT = 4` times that export.
+
+Measured 2026-12-04 on real data (Tatoeba's exports of that week, the extra is format 3 less the same pair's
+format 2):
+
+| Pair | Kept | Of them native | Range | Built (MB) | Extra (MB) | Build |
+| --- | ---: | ---: | --- | --- | ---: | --- |
+| fa-en | 15,499 | 9,962 | 4–20 | 6.4 → 12.9 | 6.5 | 11.5 s |
+| ca-en | 3,059 | 1,085 | 4–22 | 3.0 → 4.0 | 1.0 | 8.6 s |
+| hi-en | 1,542 | 327 | 4–17 | 6.0 → 6.7 | 0.7 | 6.3 s |
+| ar-en | 12,598 | 8,701 | 3–16 | 16.1 → 19.8 | 3.7 | 14 s |
+| tr-en | 45,908 | 37,163 | | 206.0 → 221.2 | 15.3 | 28 s |
+| es-en | 96,498 | 79,273 | | 90.6 → 129.3 | 38.7 | 18 s |
+| it-en | 101,120 | 94,027 | 4–15 | 201.9 → 237.6 | 35.8 | 26 s |
+| en-it | 313,916 | 239,740 | | 198.0 → 310.8 | 112.9 | 43 s |
+| en-fa | 442,623 | 347,564 | 4–19 | 3.1 → 165.5 | 162.4 | 41 s |
+
+English learnt is where the size goes (Tatoeba's English is huge and little of it is translated into a given
+language); `SOLO_NEED` 12 would keep 276k for en-fa, 64 would keep 594k.
+
 ## The dictionary (`lib/getdict.py`, additive: no format raise)
 
 ```
@@ -128,7 +198,17 @@ topic(entry_id INTEGER, sense INTEGER, topic TEXT)
 
 Examples are kept only with a translation, at most 3 a sense, at most 220 characters. A dictionary built
 before a0.8.0 has neither table; `lookup.examples(code, entry_id)` and `lookup.topics(code, entry_id)` then
-answer `[]`, and the Words page says that rebuilding the dictionary adds them.
+answer `[]`, and the pair's page offers **Fetch the dictionary again · size…** (below, *A thin pair gets a
+missing dictionary first*).
+
+**A subpage is its page's word** (`getdict._page_word`, 4 December 2026). English Wiktionary splits a page too
+long to edit into subpages (`i/languages A to L`, `i/languages M to Z`) and keeps the biggest translation
+tables on `<word>/translations`; wiktextract names an entry by the page it read, so Catalan's *i* ("and") was
+the headword `i/languages A to L` three times and stood at Catalan's level 1 under that name (ca, de, fr,
+it, ja, zh had it; es and tr had `i/languages M to Z`). The entry is kept under the page's word: skipping it,
+as first proposed, would have lost Catalan's commonest word. A slash in a word of its own (*and/or*, *24/7*,
+*AC/DC*, *9/11*: en.db's 193 headwords with a slash) is no subpage and stays. The `/translations` subpages
+need nothing: kaikki joins them to their word already (*he* has 378 rows, *and* 662 in the extract).
 
 A sense's examples go on the line of its last gloss (`_senses` makes a line per gloss, drops repeats,
 and the cap cuts lines; a sense whose lines were all cut loses its examples). `meta.examples` counts them.
@@ -150,7 +230,9 @@ the table's own heading ("animal", "male canine"), a short gloss of its own. wik
 the sense its heading matched (`senses[i].translations`: most of them) or, when it could not, under the
 entry (`translations`); `line` is the entry's line of that sense, found by its gloss as an example's is, or
 -1. Only Parseh's languages are kept (the registry; a variety's kaikki codes; Mandarin's `cmn` as `zh`,
-Cantonese and the other Chinese lects not), the name of a variety ("Dari", "Egyptian Arabic") in `tags`,
+Cantonese and the other Chinese lects not; a code with a region after the language's, `getdict._code_of`:
+`fa-ira`, `fr-ca`, `de-AT`, `ca-val`, `zh-hans` — Classical Persian `fa-cls` and Dari's own `prs` not), the
+name of a variety ("Dari", "Iranian Persian", "Egyptian Arabic") in `tags`,
 Japanese's kana `alt` as a row of its own. Only English entries have tables: an Italian or Persian entry of
 the English Wiktionary has none (cane: 0), so every other dictionary is unchanged.
 `lookup.translations(code, entry_id, lang=None) -> [{"line", "heading", "sense", "lang", "word", "roman",
@@ -159,6 +241,15 @@ the English Wiktionary has none (cane: 0), so every other dictionary is unchange
 Measured: 942 353 rows in en.db (de 161 339, es 146 320, fr 127 829, ja 103 608, it 97 239, zh 94 433,
 ca 57 369, tr 50 599, ar 43 285, hi 37 627, fa 22 705; 90 % on a sense line); en.db 321.8 → 435.5 MB
 (+113.7 MB, +35 %), built in 194 s from the downloaded extract, 343 MB peak.
+
+**Iranian Persian was left out** (found 4 December 2026, improvements brief 4.2). English Wiktionary writes
+Persian's row as "Persian:" with an "Iranian Persian:" line under it, and wiktextract codes that line
+`fa-ira`: 7 893 rows of the extract (beside 23 087 `fa`), among them Persian's only rows for *he* (او),
+*she*, *I* (من), *and* (و) and *do* (کردن). The reader skipped them as a language Parseh does not have.
+Read since: fa rows 22 705 → 30 565 (de +2, fr +4, ca +2, zh +9 from the other regions); en.db 436.7 MB,
+built in 2 min 23 s from the extract (3.43 GB, downloaded in about 6 minutes), 345 MB peak. The hypothesis
+that the commonest words' tables sat on `/translations` subpages the reader did not join was wrong: kaikki
+joins them; *is* simply has no table (Wiktionary keeps them on the lemma, *be*).
 
 ## ARASAAC (`lib/getarasaac.py`)
 
@@ -207,12 +298,13 @@ trans(key TEXT, trans TEXT /* folded gloss-language word */, shown TEXT, n INTEG
       dict_sense INTEGER /* line of the entries' senses, -1 */, split INTEGER /* 1: own unit */)
 syn(key TEXT, other TEXT)    -- target words that share a translation: never a distractor, "another word"
 topic(key TEXT, topic TEXT, source TEXT /* wiktionary|arasaac|wordnet|book:<slug>|video:<id> */)
-sent(id INTEGER PRIMARY KEY, key TEXT, trans TEXT /* '' = unsorted */, source INTEGER /* rank 1..5 */,
+sent(id INTEGER PRIMARY KEY, key TEXT, trans TEXT /* '' = unsorted */, source INTEGER /* rank 1..5, 6 the word alone (not a row) */,
      src TEXT, dst TEXT, form TEXT /* the word as the sentence has it: the answer */,
      at INTEGER, len INTEGER /* where it is in src, in characters */, hit TEXT /* the gloss word matched in dst */,
      level INTEGER, words INTEGER, whole INTEGER /* 1: a whole sentence (form 4 may use it) */,
      ref TEXT /* the stable reference: tatoeba:<src_no>-<dst_no> | pivot:<src_no>-<mid_no>-<dst_no> |
-                 wiktionary:<headword>:<sense>:<n> | chunk:<book or video>:<chunk> | text:<sha1 of src+tab+dst, 12 hex> */,
+                 wiktionary:<headword>:<sense>:<n> | chunk:<book or video>:<chunk> | text:<sha1 of src+tab+dst, 12 hex> |
+                 solo:<number> (a sentence with no translation; lane E's collections their own kind) */,
      origin TEXT /* JSON: what the origin sheet says, see wordgen */,
      others TEXT /* JSON: the folded word keys of the sentence's other words */,
      help TEXT /* '' or JSON [{key, at, len, gloss}]: the sentence's words harder than the word's band,
@@ -230,6 +322,57 @@ that is not a pivot, every `src` the corpus links to it, deduplicated as written
 list longer than that is not read). A `dst` whose only `src` is the kept sentence adds nothing and is not
 written. They are in the pack because a device may hold the pack without the corpus. `meta.has.alternatives`
 counts the rows. `PACK_FORMAT` went to 2 with it: a pack of format 1 is built again.
+
+**The sources** (`wordpack.SOURCE_DIRECT … SOURCE_SOLO = 1 … 5`, `WORD_ALONE = 6`): 1 Tatoeba's direct
+pairs, 2 Wiktionary's examples, 3 the learner's own chunks, 4 pivoted pairs, 5 sentences with no translation,
+6 the word alone (no row). `PACK_FORMAT` is 3 for source 5 and lane E's collections in it.
+
+**A sentence with no translation** (source 5) as a row: no `dst` (`''`) and no `hit`, `whole = 0` (never the
+full sentence), `ref` `solo:<number>` (a collection's own kind elsewhere), `trans` the meaning it was
+sorted to or `''`, `help` every other word of it with its meaning, and `origin`:
+
+```
+{"source": "solo", "collection": "tatoeba", "group": 1, "licence": "CC BY 2.0 FR",
+ "sense": "one" | "several", "native": true?, "tatoeba": [{"no", "by", "lang"}]}
+                 -- lane E adds "credit", "link", "cite", "name" for its collections
+```
+
+`sense` "one": the word has one meaning, the sentence is that meaning's and may introduce the word; "several":
+unsorted, reviews only.
+
+**How the builder takes them** (`_Builder.solo_of`, `whose`, `choose`; lane D, the improvements' 5.2):
+
+- **Only for a word short of three**: `short_of_three` (the dry run of `choose`) after the direct pairs, the
+  examples, the chunks and the pivots; a word of several words (`multi`) has none. A corpus without the
+  `solo` table (format 2) skips all of it (`has.solo` false).
+- **Read**: up to `SOLO_READ = 200` of the word's rows through `stok`, ordered by the collection's group, then
+  a native speaker's (`skill = NATIVE_SKILL`), then the number. Before the read, the word's own forms that its
+  dictionary entries list and no translated sentence holds (and no other headword has) become forms of the
+  word (`own_forms`): *metto* of *mettere*.
+- **The rules of any sentence**: the length range (`length`); every other word known (`solo: a word not
+  known`) — a word of the pack at its level, a form the dictionary reaches through its form rows, headwords
+  or affix rules to a word of the pack (`known_key`: it becomes that word's form), or a word only the
+  dictionary knows, counted as the rarest and glossed by the dictionary (`dict_gloss_of`); a name or a
+  number needs nothing; the band: at most `HELP_WORDS` (one) word harder than the word's band
+  (`solo: another band`), which must have a meaning (`harder word without a meaning`, then at the end
+  `taken out at the end`); names (`is_name` over the translated and the untranslated sentences) and
+  near-duplicates and the caps against every sentence of the word (`choose`).
+- **The score**: as a pivoted pair's (`score`, rarest-first, `HELP_COST` per harder word), less
+  `NATIVE_BONUS = 1.5` for a native speaker's: preferred, never required.
+- **The sense rule** (`solo_meaning`): one dictionary sense line at most and one translation at most named
+  by the word's translated sentences → `sense` "one", `trans` that translation (or `''`, the dictionary's
+  gloss then shown); more → "several", `trans` `''`; neither a gloss nor a translation → none read
+  (`solo: no meaning to show`). A form another headword also has (`form_other`) is used only where the
+  collection's own analysis (`solo.ana`, the treebanks') or the analyzer's lemma (`refine`) says it is this
+  word's (`whose`); without either, `solo: a form another word shares`.
+- **Order in `choose`**: after the translated sentences, the pivots and the second harder word's fallback,
+  as a group of their own (the long ones, then the short ones while the word is short of three).
+- **Help**: every other word of the pack or the dictionary where it can be found in the sentence (`help`
+  entries; a word only the dictionary knows carries its gloss from the build), so each answers a tap; a
+  word with no meaning at the end is simply not tappable, and the sentence goes only where its harder word
+  has none.
+- `sent.level` is the word's, as for sources 1 and 4. `has.used.solo` counts the rows, `has.solo_words`
+  the words with one (both counted again at the end, on what stays).
 
 Rules of the build: sentences 6–15 words (4–5 kept, scored lower, only when a word has fewer than three) for
 Italian, **each corpus its own range** (below, *Sentence lengths*), the word in the sentence's own band or a
@@ -351,7 +494,15 @@ As built (lane C, 3 December 2026), in more detail:
   and the gloss is English). Through English only the pictograms whose ARASAAC type fits the word's
   part of speech (`_PICT_TYPES`: a noun 1, 2, 4, 6; a verb 3; an adjective 2, 4; an adverb 4–6; a grammar
   word only 5–6, AAC's own pictures of because, with, against: از قبیل "like" is no fondness); a keyword
-  with no type passes, an affix or a character gets none. This filter applies to a language with no list
+  with no type passes, except for a verb (4 December 2026, the improvements brief's 7.1: a verb's picture is
+  one ARASAAC files as a verb; the English list of 2026-12-03 has 13 keywords with no type), and an affix or
+  a character gets none. **Read by hand** for 7.1: the first 100 Hindi verbs' pictures (Hindi has no list of
+  its own, so every one comes through English), fetched from ARASAAC's static server: all 100 were typed a
+  verb already, 89 right; the 11 wrong share a picture with another sense of the English word (take:
+  eating; keep, to have: a clock, "last"; make: hands, "prepare"; beat: whisking; save, rescue: a piggy
+  bank; increase: a magnifying glass; lie, fib: lying down; try: a court; choose: turning a page; read: a
+  story told; open: cutting a ribbon). The brief's second rule, a verb only where its gloss is one word,
+  would have taken away 7 of the 11 wrong and 57 of the 89 right, so it was not built. This filter applies to a language with no list
   too: Italian (it-en, English list only) went L1 73.9 → 70.8 %, L2 58.5 → 55.1 %; of 30 words it took a
   pictogram from, about half had a wrong one (stancarsi "to tire": a tyre; traccia: to draw).
   An English word has its own list only. Up to six kept, `names` counts them all, `flags` as ARASAAC's.
@@ -379,6 +530,24 @@ As built (lane C, 3 December 2026), in more detail:
   "Vuole spegnere la televisione"), and is skipped. With table senses an English preposition the tables
   translate is kept as `grammatical` keeps senza "without", so `_GLUE` gains the gloss languages an English
   pack is glossed in (it, de, fa, ja: "into" is no word to learn as in or di).
+  **A form takes its base word's tables** (`base_entries`, 4 December 2026): where the word's own entries
+  have no table in the gloss language, the entries of the word it is a form of are read (the dictionary's
+  form rows: *is* "present singular third-person" of *be*). Of several bases, the one of the word's own part
+  of speech, then the plainest note, then the commonest headword (*them*: *they*'s "objective", not *it*'s
+  "objective plural"; *is*: *be*, not the letter *i*'s plural). A name, a letter, an abbreviation and an
+  alternative or rare spelling are no base, nor a form row that is a spelling, a clipping, slang or a
+  contraction (`_SPELLING_NOTE`): *d* is a "pronunciation-spelling" of *the* in Wiktionary, and en-fa's *d*
+  was glossed این "this" by it.
+  **And then the gloss language's own dictionary, read backwards** (`load_backward`, `backward_senses`):
+  `{English word: [(headword, pos)]}` from every line of `dict/<gloss>.db` one of whose parts *is* the
+  English word ("he"; "to do" for *do*; the part after a colon too: و "connecting two clauses: and"),
+  never a word inside a longer gloss (نر "male, he-goat" is no *he*), and a part of one letter only as it
+  is written (Persian ر is the note "D", no meaning of *d*; من "I" is *I*); only the pack's own words are kept,
+  and only entries of the English word's part of speech (or its base's) are used, commonest first by the
+  gloss language's frequency list. They stand as one sense past the entry's own lines (`BACKWARD_LINE`), and
+  the sentences choose among them as among a table's words. `has.backward` says the reading was there,
+  `has.backward_glosses` how many words it glossed. It works where the English dictionary has no table in
+  that language at all (`en_senses` = tables or the backward reading).
   Measured (3 December 2026, the shared real tree, en.db rebuilt with the tables): **en-it** (no en-de
   corpus exists yet, so en-it only) words with a gloss in Italian 0 → 398 of 482 at level 1, 836 / 1 026 at
   level 2, 1 212 / 1 489 at level 3, 12 288 in all; words with a translation L1 429 → 473, L6 323 → 1 910;
@@ -766,6 +935,32 @@ best-ranked form.
 `path_for(code, gloss)`, `about(code, gloss) -> dict`, `open(code, gloss) -> sqlite3.Connection | None`.
 `python3 lib/wordpack.py <code> <gloss>` builds one from a terminal (for developers).
 
+### A thin pair gets a missing dictionary first (4 December 2026, the improvements brief's 7.4)
+
+A thin pair (`getfreq.thin`, above) leans on the dictionary more than any other: its words are grouped,
+glossed and given examples by it. `wordspage.dict_plan(code, gloss) -> {have, examples, fetch, again, why,
+plan}` (`why`: `thin`, `not thin`, `no examples`), in `state.dict_plan` when the pair has sentences:
+
+- **A thin pair with no dictionary of its language** (`fetch`): the pack card says, before the button, that
+  the build first gets the dictionary, with its download and what it keeps (Wiktionary via kaikki.org,
+  CC BY-SA 4.0), and the button carries the size, summed with the frequency list's when both come
+  (`data-wd-build-dict`; Persian–English: "Build the practice pack · 96 MB"). `_build_work` calls
+  `wordspage.fetch_dict_for_pack` before `getfreq.fetch_for_pack`: `getdict.build` with the build's bar and
+  Stop, the dictionary read before the pack; never a failure (no network: the pack is built without it,
+  its line ends "without a dictionary" and the note says to build again once online). A computer building
+  for another device (`wordjobs.build_for_job`) gets it first too, on its own network; it says the bytes in
+  its capabilities (`packs_here`'s `dict_fetch`, 0 when nothing, None when its size is not known), and the
+  device's **Build it on another computer** sheet says, under that computer's button, that it first gets
+  the dictionary and how big it is (`data-ask-dict`), before anything is asked.
+- **A dictionary without examples** (`again`: no `example` table, a dictionary built before a0.8.0): the
+  card *Where the levels come from* says the pack has none of the dictionary's own sentences, with **Fetch
+  the dictionary again · size…** (`data-wd-dict-get`): the reading help's own sheet and door
+  (`/lookup/api/plan` kind `dict`, then `/lookup/api/getdict`; its job is followed through
+  `/lookup/api/dicts`), the old dictionary used until the new one is whole. The pack is then behind, as for
+  any dictionary fetched again.
+- **The sizes are said without a request**: `getdict.MEASURED` holds every extract's size and every built
+  dictionary's, measured on 4 December 2026 (`plan(probe=False)`), so a page drawn offline still says them.
+
 ## Translations the pack does not trust (2026-12-03)
 
 Measured on the owner's Italian-English corpus and dictionary (11 475 words with three sentences or
@@ -792,6 +987,37 @@ particle: their translations are noise (a `but`, per `do`, に `see`). So senza 
 articles and al/alla/dei, は の を に が で, را به از با go (Italian 32 words, Japanese 88, Persian 42).
 A corpus translation that is itself a gloss-language preposition ("than" for più) is dropped where
 the dictionary names another.
+
+**For a common word the dictionary's gloss leads** (4 December 2026, the owner's decision on the improvements
+brief's 4.1: "for the commonest words the dictionary's gloss leads"). A closed-class word (`_CLOSED_POS`:
+conjunction, pronoun, determiner, numeral, particle) and every word under `GRAMMAR_RANK`
+(`GLOSS_LEAD_RANK`, `gloss_leads`): its translation is among the gloss language's commonest words (*und* is
+"and", which every English sentence holds), so the corpus cannot name it, and what the corpus did name led:
+*und* "between", و "number", یک "boy", من (Arabic) "make", English *and* in Italian `andare`.
+`lead_with_gloss` puts the gloss first: of its parts (split at commas and semicolons, three words at most),
+the one most of the word's sentences write; a part the translations do not have yet is made one (on the
+gloss's own line, so `dict_sense` ≥ 0), and the sentences that were unsorted or under a translation only
+the corpus named, and that write it, are put under it; a sentence under another of the dictionary's senses
+keeps it (من "who" is not "of" because the sentence says "of"). Then the dictionary's other senses, then
+the corpus's. **Only with a meaning the sentences carry, where they carry one** (the coordinator's
+correction of 4 December 2026, from en-fa's readings): where no sentence writes any part of the gloss, and
+two sentences or more (`GLOSS_YIELDS_MIN`) write another of the dictionary's translations (en-ja *go*: the
+gloss 鳴く, an animal's cry, in none, 行く in three) or a third of them or more (`GLOSS_YIELDS_SHARE`) one only
+the corpus names (*just*: عادل "righteous" in none of its 22 sentences, فقط in 11; *oh*: the vocative اِی in
+none, اوه in one of two), the gloss does not lead. A stray translation of the corpus's displaces nothing
+(en-de *is*: "tun" in 6 of 32, from questions with *do*, leaves werden first), nor one sentence (Hindi कर:
+"tax" in 1 of 33 leaves "hand"). And where more than half of the word's sorted sentences write a
+translation the dictionary also names, two at least and twice as many as write the gloss, that one leads
+(en-de *me*: mir in 24, the gloss ich in 8; the gloss is counted by the sentences sorted under it, not by
+every one that holds it: 13 hold an "ich", the subject's). **A gloss is found in the sentences by its
+forms** (`lead_forms`): where the gloss language is not English, the forms its own dictionary gives the
+gloss word count as that word (en-it *is*: essere is in no sentence, "è" in 22; "fare", from *fa freddo*,
+had led). The leading translation is written first, even with no kept sentence of its own, and read
+first: `wordgen._trans` reads a word's translations in the pack's row order (it read them by count). For
+such a word `first_gloss(closed=True)` also takes a line's gloss after its colon ("connecting two clauses:
+and"), where it is shorter than the explanation or a list of a word or two each (Arabic من "having
+partitive effect: of, some of, parts of, one of" is "of": the whole line was its gloss, and "some of" led); for every word a line that ends in a colon heads the lines under it and is no gloss (و's "expressing
+two elements to be taken together or in addition to each other:" was its gloss).
 
 **An expression of the dictionary owns its translation** (`_Builder.expressions`, `expr_keys`):
 where a sentence holds a headword of two to four words that the word stands in, that expression's
@@ -871,7 +1097,8 @@ same code (a changed measure is said in its report):
   that turns a sentence away from a word counts it under its name (`wordpack.STEPS`: length, band,
   harder word unknown, pivot of another band, out of the pool, analyzer: another word's, harder word
   without a meaning, same sentence again, cap per translation, not placed, near-duplicate, taken out
-  at the end); `TRACE` is `None` in Parseh, where each hook is one comparison. It writes, per level:
+  at the end, and for the sentences with no translation solo: another band, solo: a word not known,
+  solo: a form another word shares, solo: no meaning to show); `TRACE` is `None` in Parseh, where each hook is one comparison. It writes, per level:
   usable words (three sentences or more, and with translated sentences only); the words short of
   three split into *not in the data* (their forms, as the pack joins and pivots them, are in fewer
   than three of the corpus's sentences) and *lost to the rules*, with the named steps; the short
@@ -912,7 +1139,7 @@ the state with the newest answer.
  "answer": "the form as written", "accept": [folded answers], "near": [folded synonyms],
  "graded": "auto"|"self", "hint": {"first": "c", "gloss_hit": "dog", "picture": pid|None},
  "sentence": ref|None, "trans": folded translation|"",
- "origin": {"source": "tatoeba"|"wiktionary"|"chunk"|"pivot"|"dictionary"|"pictogram"|"added",
+ "origin": {"source": "tatoeba"|"wiktionary"|"chunk"|"pivot"|"solo"|"dictionary"|"pictogram"|"added",
             "says": "plain words", "licence": "CC BY 2.0 FR", "tatoeba": [{"no", "by", "lang"}],
             "via": "fra", "mid": "…", "book": "…", "place": "…", "entry": "…", "added": "2026-12-03"}}
             -- wordgen.origin_of adds `name` to each Tatoeba sentence and `via_name` (a language by its
@@ -932,7 +1159,19 @@ As built (lane D):
   the unit has** (`_pick_sentence`: the rank first); among that rank's sentences, recent ones are avoided
   softly, from `sched["history"][*]["ref"]`, then ones ever shown, and `known` (word keys) prefers sentences
   whose other words are known. A word with one Tatoeba pair is asked from it each time.
-- `lowest_source` below 5 holds back the word alone (rank 5): forms 6, 7 and 8 are never made, and a word
+- **The trust order**: `_pick_sentence` scores by (rank, the collection's group, then age…), so a translated
+  sentence is always drawn before one with no translation, and Tatoeba's before a later collection's.
+- **A sentence with no translation** (source 5): forms 1, 2 and 5 only (`s["source"] < PIVOT` for forms 3 and
+  4: build the sentence and the full sentence never use one). The meaning choice's answer is `_meaning_here`:
+  the sorted meaning, else the dictionary's gloss for a word of one sense; an unsorted sentence of a word of
+  several meanings asks no meaning choice. Bank cloze and typed cloze carry the word's meaning as the cue
+  where the translation would be: `ex["cue"]` (the sentence's own meaning, else every translation the word
+  shows, else the dictionary's meanings) and the prompt "Complete the sentence. The word means: …". A new
+  word is introduced from such a sentence only when its `origin.sense` is "one". `origin_of` says "A sentence
+  a person wrote on Tatoeba, with no translation: the meaning shown is the dictionary's", with the number,
+  author and licence (a later collection's credit, link and cite in the `[^o]` note).
+- `lowest_source` below 6 holds back the word alone (rank 6), below 5 also the sentences with no
+  translation: forms 6, 7 and 8 are never made below 6, and a word
   with no sentence of an allowed rank gives `None`; `wordstore._new_candidates` leaves such words out of the
   new words (`_Pack.with_source`). A word added by hand with a meaning the learner typed keeps its gloss card
   (form 6): that meaning is the learner's, not the dictionary's.
@@ -1031,7 +1270,8 @@ words/<key>-<gloss>/
 
 Settings keys (sparse over these defaults): `direction` ("production"), `new_per_day` 20,
 `reviews_per_day` 200, `build_sentence` false, `full_sentence` true, `typed` true, `pictures` true,
-`lowest_source` 5, `reading` "cards", `cards` "typed" | "flip".
+`lowest_source` 6 (1 to 6; a pair.json without `source_scale: 6` had the old scale, where 5 was
+everything: its stored 5 is read as 6 and the mark set, `_pair`), `reading` "cards", `cards` "typed" | "flip".
 
 Ratings from outcomes: right → good, right after the hint → hard, wrong or typo → again, near → none (try
 again), right at first sight on a new word → easy, self-rated forms → the learner's rating; an override
@@ -1139,10 +1379,21 @@ As built (lane D). The module docstring lists the API; what a later lane needs t
   exercise's `data-hint-used` is touched, and a right answer after it is still Good. On forms 1, 2 and 5
   only (wordgen: build the sentence's pieces are the controls; the full sentence's target sentence is the
   answer), and the harder word is never one of the bank's or the choice's wrong answers.
+- **Sentences with no translation** (workstream 5): Settings' *lowest source* lists six (5 "… and sentences
+  with no translation, with the dictionary's meaning", 6 "… and the word alone: everything"). The pair's
+  page's *what the pack has* names them and how many words they help ("sentences with no translation, shown
+  with the dictionary's meaning (N words had too few translated ones)", from `used.solo` and
+  `has.solo_words`). A word's page shows such a sentence with "No translation: the exercise shows the
+  meaning from the dictionary." The ⓘ sheet says what it is; Bad sentence blocks it as any other.
+- **A corpus of an older format**: `state`'s corpus carries `format`, `old` (format < `DB_FORMAT`) and
+  `solo`; with `old`, the pair's page says the sentences are of an older kind, with **Get the sentences
+  again…**: the same sheet as getting them, titled so, its size said first and how much of it is sentences
+  with no translation (`plan()`'s `solo`), through the reading help's doors. The reading help's own size line
+  says it too ("X of it sentences with no translation, for the Words door").
 - Not in the offline shell: the door studies against the server (the app mode runs one locally).
 - The door's own data attributes are `data-wd-*` where `lib/parseh.js` listens on the whole document: a
   `[data-build]` button is a book's PDF build there, and posted the pair's page.
-- Tests: `tests/test_wordspage.py`, `tests/words_door.mjs` with `tests/words_harness.py` (the builder is a
+- Tests: `tests/test_wordspage.py`, `tests/words_solo.mjs` (sentences with no translation), `tests/words_door.mjs` with `tests/words_harness.py` (the builder is a
   stand-in there: four steps a second apart writing a fixture pack).
 
 ## Sync
