@@ -2089,6 +2089,10 @@ class _Builder:
         its sentences nearly every time is a name."""
         if w.multi or not any(ch.lower() != ch.upper() for ch in w.key):
             return False
+        if w.head[:1] != w.head[:1].lower() and (w.pos or "") not in ("", "name"):
+            # THE DICTIONARY WRITES IT WITH A CAPITAL AND IT IS NO NAME: every German noun (Frau, Kind,
+            # Haus) is written so mid-sentence, and the test below left the German pack without them
+            return False
         mid = caps = 0
         for s in sents:
             src = s["src"]

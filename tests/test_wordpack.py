@@ -1407,6 +1407,23 @@ class Grouping(Tree):
         self.assertGreater(rank["ها"], rank["کتاب"])
         self.assertGreater(rank["ها"], rank["کار"])
 
+    def test_a_german_noun_written_with_a_capital_is_no_name(self):
+        # every German noun is written with a capital mid-sentence: the name test took Frau, Kind and
+        # Haus out of the German pack (21,028 words; 28,789 with them), and Tom stays a name
+        rows = [("Ich sehe die Frau jeden Tag im Park.", "I see the woman every day in the park."),
+                ("Die alte Frau wohnt neben uns.", "The old woman lives next to us."),
+                ("Er hilft der Frau mit den Taschen.", "He helps the woman with the bags."),
+                ("Heute besucht Tom seine Mutter.", "Today Tom visits his mother."),
+                ("Ich habe Tom gestern gesehen.", "I saw Tom yesterday."),
+                ("Wir warten hier auf Tom.", "We are waiting here for Tom.")]
+        self.corpus("de", "en", rows)
+        self.dictionary("de", [(1, "Frau", "noun", "woman", ["Frauen"]), (2, "Mutter", "noun", "mother", []),
+                               (3, "Tom", "name", "a male given name", [])])
+        c = self.build("de", "en")
+        keys = {k for (k,) in c.execute("SELECT key FROM word")}
+        self.assertIn("frau", keys)
+        self.assertNotIn("tom", keys)
+
     def test_a_name_behind_an_elision_is_kept_and_a_surname_page_is_not_a_name(self):
         # dell'India is one token written small first: the capital after the apostrophe makes it a name, so
         # it is not peeled to indio; dell'acqua is the surname Dell'Acqua's page in the dictionary, and in
