@@ -339,7 +339,7 @@ def about(code, gloss):
 class _Word:
     """One word while the pack is being built."""
     __slots__ = ("key", "head", "pos", "entries", "count", "rank", "level", "multi",
-                 "forms", "pool", "freq")
+                 "forms", "pool", "in_pool", "freq")
 
     def __init__(self, key, head):
         self.key, self.head = key, head
@@ -350,6 +350,7 @@ class _Word:
         self.multi = 0
         self.forms = set()
         self.pool = []
+        self.in_pool = set()        # the `dup` of each sentence in the pool (push)
         self.freq = None
 
 
@@ -1121,10 +1122,25 @@ class _Builder:
         return s
 
     def push(self, w, item):
+        """Weigh a candidate (-score, pid, first, n, dup, form, hard) for the word's pool of POOL.
+        ONE ITEM PER SENTENCE OF THE LANGUAGE LEARNED: the corpus holds one row per translation, and
+        one sentence may have eight (Italian's tu, Lei, voi, masculine, feminine: "Have you ever
+        climbed Mt. Fuji?" is six rows), each with the same words and so the same score.  They
+        filled the pool, and `choose` then kept one of them (en-it: *ever* 3,960 sentences in the
+        corpus, 2 in the pack).  The first row stands for its sentence (one translation is what an
+        exercise shows); the key is its `dup`, the set of its words, which `choose` never keeps twice."""
+        dup = item[4]
+        if dup in w.in_pool:
+            self.lost(w.key, "same sentence again")
+            return
         if len(w.pool) < POOL:
             heapq.heappush(w.pool, item)
+            w.in_pool.add(dup)
         else:
-            heapq.heappushpop(w.pool, item)
+            out = heapq.heappushpop(w.pool, item)
+            if out is not item:
+                w.in_pool.discard(out[4])
+                w.in_pool.add(dup)
             if self.why is not None:
                 self.lost(w.key, "out of the pool")
 

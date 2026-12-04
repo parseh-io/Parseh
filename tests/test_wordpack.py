@@ -247,6 +247,37 @@ class Sentences(Tree):
         srcs = [s["src"].rstrip(".!") for s in got]
         self.assertEqual(len(srcs), len(set(srcs)), srcs)
 
+    def test_the_pool_holds_each_sentence_once_whatever_its_translations(self):
+        # brief 1.1: the corpus holds one row per translation, and one sentence may have many (tu, Lei,
+        # voi...).  Its rows, all of one score, filled the word's pool and `choose` kept one of them:
+        # en-it's *ever* had 3,960 sentences in the corpus and 2 in the pack
+        many = ("Il piano è semplice e lo sappiamo.",)
+        copies = [(many[0], "Variant %d: the plan is simple and we know it." % i)
+                  for i in range(wordpack.POOL + 8)]
+        self.corpus("it", "en", copies + PIANO_PLAN + FILLER_IT)
+        c = self.build()
+        srcs = [s["src"] for s in self.sents(c, "piano")]
+        self.assertEqual(len(srcs), 5, srcs)
+        self.assertIn(many[0], srcs)
+        self.assertEqual(sorted(set(srcs) - set(many)), sorted(x[0] for x in PIANO_PLAN))
+
+    def test_the_pool_takes_a_sentence_once_and_keeps_it_when_it_is_pushed_out(self):
+        # push(): a copy of a sentence already in the pool is turned away; one pushed out of the
+        # pool may come back
+        b = wordpack._Builder.__new__(wordpack._Builder)
+        b.why = None
+        w = wordpack._Word("piano", "piano")
+        with patch.object(wordpack, "POOL", 2):
+            b.push(w, (-1.0, 1, 0, 7, "A", "piano", ()))
+            b.push(w, (-1.0, 2, 0, 7, "A", "piano", ()))      # the same sentence, translated again
+            b.push(w, (-2.0, 3, 0, 7, "B", "piano", ()))
+            self.assertEqual(sorted(x[4] for x in w.pool), ["A", "B"])
+            b.push(w, (-0.5, 4, 0, 7, "C", "piano", ()))      # better: B goes out
+            self.assertEqual(sorted(x[4] for x in w.pool), ["A", "C"])
+            self.assertEqual(w.in_pool, {"A", "C"})
+            b.push(w, (-3.0, 5, 0, 7, "D", "piano", ()))      # worse than both: never in
+            self.assertEqual(w.in_pool, {"A", "C"})
+
     def test_a_sentence_one_word_longer_is_a_near_duplicate(self):
         # a0.8.0 review: "near-duplicate" caught only the same set of words
         rows = PIANO_PLAN + [("Il nostro piano per domani è davvero semplice.",
