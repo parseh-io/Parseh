@@ -33,7 +33,26 @@ import languages                                              # noqa: E402
 CORPUS_DIR = os.path.join(ROOT, "corpus")
 
 # THE SHAPE OF THE PACK.  A pack of another format is built again, never read.
-PACK_FORMAT = 2              # 2: the `alt` table (every human translation of a kept sentence)
+# 2: the `alt` table (every human translation of a kept sentence).
+# 3 (a0.8.0 improvements, workstreams 5 and 6): sentences with no translation, source 5 (SOLO): a row with
+# no `dst` and no `hit`, `whole` 0, a reference of its collection's kind (`solo:<Tatoeba's number>`), an
+# origin naming the collection, the number and the author; the word alone moved from 5 to 6.  Raised once
+# for this and for the outside collections, whose sentences carry their collection in the origin.
+PACK_FORMAT = 3
+
+# THE SOURCES OF A SENTENCE, `sent.source`, most trusted first (wordgen.SOURCES names them, the learner's
+# "lowest source" caps them).  The word alone, with its dictionary meaning or a pictogram, is no sentence
+# row: it is WORD_ALONE only in the settings and wordgen.
+SOURCE_DIRECT, SOURCE_EXAMPLE, SOURCE_CHUNK, SOURCE_PIVOT, SOURCE_SOLO = 1, 2, 3, 4, 5
+WORD_ALONE = 6
+# A SENTENCE WITH NO TRANSLATION (source 5) in the pack, as docs/words.md "Sentences with no translation"
+# pins it: `dst` '', `hit` '', `whole` 0, `ref` the corpus's own (`solo:<number>` for Tatoeba's), `trans`
+# the word's one meaning where it has one (as any sorted sentence) and '' otherwise, `help` every other word
+# of the sentence the pack can gloss, and `origin` {"source": "solo", "collection": "tatoeba", "group": 1,
+# "licence", "sense": "one" | "several", "native": true?, "tatoeba": [{"no", "by", "lang"}]} -- another
+# collection adds its own "credit", "link" and "cite" in place of "tatoeba".  `group` is the collection's
+# order inside the source (corpus.SOLO_GROUPS): a later group's sentence is drawn after an earlier one's.
+SOLO_ORIGIN = "solo"
 
 # Measured 2026-12-03 (docs/words.md): bands of rarity by rank, most common first.
 BAND_EDGES = (500, 1500, 3000, 6000, 12000)

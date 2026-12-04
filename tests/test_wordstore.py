@@ -111,11 +111,30 @@ class Settings(Base):
         with open(os.path.join(wordstore.pair_dir(*self.pair), "pair.json")) as fh:
             self.assertEqual(json.load(fh)["settings"], {"new_per_day": 5, "cards": "flip"})
         for bad in ({"new_per_day": -1}, {"new_per_day": "5"}, {"typed": 1}, {"cards": "both"},
-                    {"lowest_source": 6}, {"colour": "red"}, {"direction": "sideways"}):
+                    {"lowest_source": 7}, {"lowest_source": 0}, {"colour": "red"}, {"direction": "sideways"}):
             with self.assertRaises(wordstore.WordsError, msg=bad):
                 wordstore.set_settings(*self.pair, bad)
         s = wordstore.set_settings(*self.pair, {"new_per_day": None})
         self.assertEqual((s["new_per_day"], s["cards"], s["explicit"]), (20, "flip", ["cards"]))
+
+    def test_the_lowest_source_has_six_and_a_stored_five_was_everything(self):
+        # a0.8.0 improvements: sentences with no translation are source 5, the word alone moved to 6
+        self.assertEqual(wordstore.settings(*self.pair)["lowest_source"], 6, "the default is everything")
+        path = os.path.join(wordstore.pair_dir(*self.pair), "pair.json")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as fh:
+            json.dump({"settings": {"lowest_source": 5, "typed": False}}, fh)       # written on the scale of five
+        self.assertEqual(wordstore.settings(*self.pair)["lowest_source"], 6, "its 5 meant everything")
+        wordstore.set_settings(*self.pair, {"typed": True})
+        with open(path) as fh:
+            got = json.load(fh)
+        self.assertEqual((got["settings"]["lowest_source"], got["source_scale"]), (6, 6), "and is written so")
+        s = wordstore.set_settings(*self.pair, {"lowest_source": 5})
+        self.assertEqual(s["lowest_source"], 5, "a 5 chosen now is sentences with no translation")
+        self.assertEqual(wordstore.settings(*self.pair)["lowest_source"], 5)
+        with open(path, "w") as fh:
+            json.dump({"settings": {"lowest_source": 3}}, fh)
+        self.assertEqual(wordstore.settings(*self.pair)["lowest_source"], 3, "1 to 4 are the same on both scales")
 
 
 class Ratings(unittest.TestCase):
@@ -294,9 +313,26 @@ class Queue(Base):
         wordstore.add_confirm(*self.pair, "zanzara", "mosquito", now=T0)
         r = wordstore.next(*self.pair, {}, T0 + timedelta(minutes=5))
         self.assertEqual((r["unit"], r["exercise"]["form"]), ("zanzara", 6))
-        # rank 5 again: the word alone comes back
-        wordstore.set_settings(*self.pair, {"lowest_source": 5})
+        # rank 6 again: the word alone comes back
+        wordstore.set_settings(*self.pair, {"lowest_source": 6})
         self.assertGreater(wordstore.next(*self.pair, {}, T0 + timedelta(minutes=6))["counts"]["new"], 0)
+
+    def test_sentences_with_no_translation_bring_in_only_a_word_of_one_meaning(self):
+        # source 5: a word whose only sentences have no translation is new at "lowest source" 5 when it has one
+        # meaning (forno), never when it has several (riva: reviews only), and at 4 not at all
+        self.rebuild(lambda c: None)
+        F.italian(wordpack.path_for(*self.pair), extra=F.solo_words()).close()
+        wordstore._PACKS.clear()
+        for lowest, want in ((4, set()), (5, {"forno"})):
+            wordstore.set_settings(*self.pair, {"lowest_source": lowest, "new_per_day": 50})
+            wordstore._PACKS.clear()
+            c = wordstore._open_pack(*self.pair)
+            try:
+                info = wordstore._pack_info(c, *self.pair)
+                got = {k for _l, _r, k in wordstore._new_candidates(info, c, {}, {}, 0, set(), lowest)}
+            finally:
+                c.close()
+            self.assertEqual(got & {"forno", "riva"}, want, lowest)
 
     def test_added_words_come_first_and_outside_the_limit(self):
         wordstore.set_settings(*self.pair, {"new_per_day": 1, "direction": "production"})

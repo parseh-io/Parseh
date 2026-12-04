@@ -567,6 +567,110 @@ class Review(Base):
         self.assertNotIn('dir="ltr"', run.group(1))
 
 
+class Solo(Base):
+    """Sentences with no translation (source 5, the a0.8.0 improvements' workstream 5): the cue is the word's
+    meaning; never the full sentence or the built one; every word tapped; a translated sentence first; the
+    "lowest source" holds them back at 4; the origin sheet says the meaning is the dictionary's."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="wordgen-", dir=os.environ.get("TMPDIR"))
+        gatto_solo = F.SOLO("Il gatto dorme vicino alla finestra.", "gatto", 7010, "lucia",
+                            help=[("finestra", "window")])
+        words = F.solo_words()
+        self.pack = F.italian(os.path.join(self.tmp, "it.db"), extra=words)
+        self.cfg = {"lang": "it", "gloss": "en"}
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.addCleanup(self.pack.close)
+        # gatto: a translated pair and a sentence with no translation
+        self.pack.execute("INSERT INTO sent (key, trans, source, src, dst, form, at, len, hit, level, words, whole, "
+                          "ref, origin, others, help) VALUES ('gatto', '', 5, ?, '', 'gatto', 3, 5, '', 1, 6, 0, "
+                          "'solo:7010', ?, '[]', '')", (gatto_solo["src"], json.dumps(gatto_solo["origin"])))
+        self.pack.commit()
+
+    def test_a_new_word_with_one_meaning_gets_a_bank_cloze_cued_by_its_meaning(self):
+        ex = self.make("forno")
+        self.assertEqual((ex["form"], ex["sentence"][:5]), (1, "solo:"), "it may introduce the word")
+        self.assertEqual(ex["cue"], ["oven"])
+        self.assertIn("The word means: oven.", ex["markdown"])
+        self.assertEqual(errors_of(ex, "it"), [], ex["markdown"])
+
+    def test_typed_cloze_and_meaning_choice(self):
+        ex = self.make("forno", LEARNING, "t")
+        self.assertEqual((ex["form"], ex["cue"]), (2, ["oven"]))
+        ch = self.make("forno", None, "m", direction="comprehension")
+        self.assertEqual((ch["form"], ch["answer"]), (5, "oven"), "the meaning is the dictionary's one")
+        self.assertEqual(errors_of(ch, "it"), [], ch["markdown"])
+
+    def test_every_word_of_it_is_tapped_for_its_meaning(self):
+        ex = self.make("forno", seed="x")
+        got = {h["word"]: h["gloss"] for h in ex["help"]}
+        if ex["sentence"] == "solo:7001":
+            self.assertEqual(got, {"Metto": "I put", "torta": "cake", "caldo": "hot", "adesso": "now"})
+        else:
+            self.assertEqual(got, {"nonna": "grandmother", "vecchio": "old"})
+
+    def test_several_meanings_review_only_with_every_meaning_as_the_cue(self):
+        new = self.make("riva", None, "n")
+        self.assertNotEqual(new["form"], 1, "an unsorted sentence never introduces the word")
+        self.assertIsNone(new["sentence"])
+        ex = self.make("riva", LEARNING, "l")
+        self.assertEqual((ex["form"], ex["sentence"]), (2, "solo:7003"))
+        self.assertEqual(sorted(ex["cue"]), ["bank", "shore"])
+        self.assertIn("The word means: %s." % "; ".join(ex["cue"]), ex["markdown"])
+        ch = self.make("riva", LEARNING, "c", direction="comprehension")
+        self.assertEqual(ch["form"], 1, "no meaning choice: nothing says which meaning it has")
+
+    def test_never_the_full_sentence_nor_the_built_one(self):
+        for i in range(60):
+            for key in ("forno", "riva"):
+                ex = self.make(key, MATURE, "f%d" % i, cfg={"build_sentence": True})
+                self.assertIn(ex["form"], (1, 2), (key, ex["form"]))
+
+    def test_a_translated_sentence_is_always_drawn_first(self):
+        hist = dict(LEARNING, history=[{"ref": r, "at": "2026-12-01T10:00:00+01:00"} for r in
+                                       [x[0] for x in self.pack.execute("SELECT ref FROM sent WHERE key='gatto'")]])
+        for i in range(30):
+            for sched in (None, LEARNING, MATURE, hist):
+                ex = self.make("gatto", sched, "g%d" % i)
+                self.assertFalse((ex["sentence"] or "").startswith("solo:"), (sched, ex["sentence"]))
+
+    def test_an_earlier_collection_is_drawn_first(self):
+        o = json.dumps({"source": "solo", "collection": "commonvoice", "group": 2, "licence": "CC0",
+                        "sense": "one", "credit": "Mozilla Common Voice"})
+        self.pack.execute("UPDATE sent SET origin = ?, ref = 'cv:abc' WHERE ref = 'solo:7001'", (o,))
+        self.pack.commit()
+        for i in range(20):
+            self.assertEqual(self.make("forno", LEARNING, "o%d" % i)["sentence"], "solo:7002")
+        hist = dict(LEARNING, history=[{"ref": "solo:7002", "at": "2026-12-01T10:00:00+01:00"}])
+        self.assertEqual(self.make("forno", hist, "o")["sentence"], "solo:7002",
+                         "the order of collections is trust, before the rotation")
+        ex = self.make("forno", LEARNING, "o", avoid={"solo:7002"})
+        self.assertEqual(ex["sentence"], "cv:abc", "the later collection where the earlier has nothing")
+        self.assertIn("Mozilla Common Voice", ex["origin"]["says"])
+        self.assertEqual(ex["origin"]["licence"], "CC0")
+        self.assertIn("Mozilla Common Voice", ex["footnotes"])
+
+    def test_the_lowest_source_at_4_draws_none(self):
+        for i in range(30):
+            for key in ("forno", "riva"):
+                for d in ("production", "comprehension"):
+                    self.assertIsNone(self.make(key, LEARNING, "w%d" % i, {"lowest_source": 4}, direction=d))
+            self.assertFalse(self.make("gatto", LEARNING, "w%d" % i, {"lowest_source": 4})["sentence"]
+                             .startswith("solo:"))
+        # at 5 they are drawn, and the word alone is not
+        self.assertEqual(self.make("forno", None, "five", {"lowest_source": 5})["form"], 1)
+        self.assertIsNone(self.make("cavallo", None, "five", {"lowest_source": 5}))
+
+    def test_the_origin_sheet(self):
+        ex = self.make("forno", seed="x")
+        o = ex["origin"]
+        self.assertEqual((o["source"], o["collection"], o["licence"]), ("solo", "tatoeba", "CC BY 2.0 FR"))
+        self.assertEqual(o["says"], "A sentence a person wrote on Tatoeba, with no translation: the meaning "
+                                    "shown is the dictionary's.")
+        self.assertEqual(o["tatoeba"][0]["no"], int(ex["sentence"].split(":")[1]))
+        self.assertRegex(ex["footnotes"], r"Tatoeba #700[12] by (lucia|marco); CC BY 2\.0 FR")
+
+
 class OtherLanguages(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="wordgen-", dir=os.environ.get("TMPDIR"))

@@ -44,7 +44,8 @@ sex are never used, and a word that names exactly one pictogram is preferred.
 
 THE ORIGIN.  `sent.origin` in the pack is JSON the builder writes; wordgen reads
 from it `tatoeba` ([{"no", "by", "lang"}]), `via`, `mid`, `kind`, `book`, `place` and
-`entry`, and adds `source`, `says` and `licence` from the sentence's rank, and the
+`entry` (and for a sentence with no translation `collection`, `group`, `name`, `credit`, `link`,
+`cite`, `native`), and adds `source`, `says` and `licence` from the sentence's rank, and the
 languages' names (`name` on each Tatoeba sentence, `via_name`): a sheet says "through
 German", not "through deu".  A Tatoeba author `None` is one the corpus did not keep
 (a pivot table built before the middle's author was), '' one Tatoeba names nobody for.  The
@@ -70,8 +71,13 @@ SEGMENT_MAX = 8               # the longest piece the segmenter of an unspaced s
 OPTIONS = 4                   # a bank, a choice: the answer and three others
 RECENT = 5                    # the last answers whose sentences a review avoids where it can
 PIVOT = 4                     # the source rank of a pivoted pair
+SOLO = 5                      # of a sentence with no translation (wordpack.SOURCE_SOLO)
+ALONE = 6                     # the word alone: no sentence; "lowest source" 6 allows everything
 
-SOURCES = {1: "tatoeba", 2: "wiktionary", 3: "chunk", 4: "pivot", 5: "dictionary"}
+SOURCES = {1: "tatoeba", 2: "wiktionary", 3: "chunk", 4: "pivot", 5: "solo", 6: "dictionary"}
+# THE COLLECTIONS A SENTENCE WITH NO TRANSLATION COMES FROM, by the key its origin names
+# (corpus.SOLO_GROUPS); one an origin names itself ("name") is called so
+COLLECTIONS = {"tatoeba": "Tatoeba", "commonvoice": "Mozilla Common Voice"}
 # THE MIDDLE LANGUAGES A PIVOT MAY GO THROUGH (getcorpus.PIVOTS), by their ISO 639-3 code as
 # Tatoeba files them: Portuguese and Russian are no language Parseh teaches, so the registry
 # cannot name them, and a sheet that said "through deu" would name nothing a reader knows
@@ -458,7 +464,9 @@ def _pick_sentence(cands, history, known, rng):
     def score(s):
         ref = s["ref"]
         age = (RECENT - recent[::-1].index(ref)) if ref in recent else 0
-        return (s["source"], age, 1 if ref in shown else 0, -round(_known_share(s, known), 2),
+        # the source first, so a translated sentence always before one with none; then the collection's
+        # order inside it (Tatoeba's sentences with no translation before another collection's)
+        return (s["source"], _group(s), age, 1 if ref in shown else 0, -round(_known_share(s, known), 2),
                 0 if s["words"] >= 6 else 1, rng.random())
     return min(cands, key=score) if cands else None
 
@@ -581,16 +589,52 @@ def _meaning_answers(meanings, gloss):
     return out
 
 
+def _raw_origin(s):
+    """The sentence's origin as the pack wrote it (a dict), read once."""
+    if s is None:
+        return {}
+    o = s.get("_origin")
+    if o is None:
+        try:
+            o = json.loads(s.get("origin") or "{}")
+        except ValueError:
+            o = {}
+        if not isinstance(o, dict):
+            o = {}
+        s["_origin"] = o
+    return o
+
+
+def _one_sense(s):
+    """Is this a sentence with no translation of a word with ONE meaning (the pack's `sense` "one")?
+    Nothing tells which of several meanings such a sentence has, so only then does it carry a meaning
+    and may it introduce the word; with several it is unsorted, and reviews only."""
+    return s is not None and s.get("source") == SOLO and _raw_origin(s).get("sense") == "one"
+
+
+def _group(s):
+    """The order of a sentence's collection inside its source (corpus.SOLO_GROUPS): 1 first."""
+    try:
+        return int(_raw_origin(s).get("group") or 1)
+    except (TypeError, ValueError):
+        return 1
+
+
 def _meaning_here(s, trans, added, fallback=None):
     """The meaning a sentence carries, as the meaning choice offers it, or None.
 
     A sorted sentence carries its translation (sent.trans); a sentence the learner
     typed carries the meaning they gave; an unsorted one carries a meaning only
-    when the word has a single translation, which is then the one."""
+    when the word has a single translation, which is then the one.  A sentence with
+    no translation of a word with one meaning carries that meaning (`fallback`, the
+    word's first meaning, the dictionary's gloss where the sentences named none)."""
     if s is None:
         return None
     if (s.get("ref") or "").startswith("own:") and added and added.get("meaning"):
         return added["meaning"]
+    if s.get("source") == SOLO and not s.get("trans"):
+        # no translation tells which meaning: one only where the word has one
+        return fallback if _one_sense(s) else None
     if s.get("trans"):
         for t in trans:
             if t["trans"] == s["trans"]:
@@ -601,8 +645,9 @@ def _meaning_here(s, trans, added, fallback=None):
     if not trans and added and added.get("meaning"):
         return added["meaning"]
     # Nothing was found in the sentences.  The dictionary's first gloss is not the meaning of
-    # this sentence (mi's is "the third note"): `fallback` is said only of the word alone.
-    return fallback if s.get("source") == 5 else None
+    # this sentence (mi's is "the third note"): `fallback` is said only of the word alone, and of
+    # a sentence with no translation whose word has that one meaning.
+    return fallback if (s.get("source") == ALONE or _one_sense(s)) else None
 
 
 # ---------------------------------------------------------------- the origin
@@ -653,7 +698,8 @@ def origin_of(s, added=None, own=False):
         except ValueError:
             raw = {}
         if isinstance(raw, dict):
-            o.update({k: raw[k] for k in ("tatoeba", "via", "mid", "kind", "book", "place", "entry")
+            o.update({k: raw[k] for k in ("tatoeba", "via", "mid", "kind", "book", "place", "entry",
+                                          "collection", "group", "name", "credit", "link", "cite", "native")
                       if raw.get(k) not in (None, "", [])})
         if isinstance(o.get("tatoeba"), list):
             o["tatoeba"] = [dict(t, name=language_name(t.get("lang"))) if isinstance(t, dict) else t
@@ -670,6 +716,16 @@ def origin_of(s, added=None, own=False):
         if (s.get("ref") or "").startswith("own:"):
             src = "added"
         o["source"] = src
+        if src == "solo":
+            # a sentence nobody translated: the learner is told the meaning is the dictionary's, and whose
+            # sentence it is (Tatoeba's, or another collection's, named and licensed as it asks)
+            coll = o.get("collection") or "tatoeba"
+            o["collection"] = coll
+            o["name"] = o.get("name") or COLLECTIONS.get(coll, coll)
+            if raw.get("licence"):
+                o["licence"] = raw["licence"]
+            elif coll == "tatoeba":
+                o["licence"] = LICENCES["tatoeba"]
         o["says"] = {
             "tatoeba": "A sentence and its translation, both written by people on Tatoeba.",
             "wiktionary": "An example sentence from the word's Wiktionary entry, with its translation.",
@@ -677,6 +733,8 @@ def origin_of(s, added=None, own=False):
                      % (o["kind"] if o.get("kind") in ("book", "video") else "book or video"),
             "pivot": "Two Tatoeba sentences linked through a third language%s: check it with care."
                      % (" (%s)" % o["via_name"] if o.get("via") else ""),
+            "solo": "A sentence a person wrote on %s, with no translation: the meaning shown is the "
+                    "dictionary's." % o.get("name", ""),
             "dictionary": "The word alone, with its meaning from the dictionary.",
             "added": "A sentence you typed yourself.",
         }[src]
@@ -712,6 +770,12 @@ def _note(o, picture=None):
                                       ": %s" % _clean(o["mid"]) if o.get("mid") else ""))
     if o.get("entry"):
         bits.append("Wiktionary, %s" % _clean(o["entry"]))
+    if o.get("source") == "solo" and not o.get("tatoeba"):
+        bits.append(_clean(o.get("credit") or o.get("name") or ""))
+        if o.get("link"):
+            bits.append(_clean(o["link"]))
+        if o.get("cite"):
+            bits.append(_clean(o["cite"]))
     if o.get("book"):
         bits.append("%s%s%s" % ("the %s " % o["kind"] if o.get("kind") in ("book", "video") else "",
                                 _clean(o["book"]), ", %s" % _clean(o["place"]) if o.get("place") else ""))
@@ -951,7 +1015,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
         meanings = [word["gloss"]]
 
     # the sentences this unit may use
-    lowest = int(cfg.get("lowest_source") or 5)
+    lowest = int(cfg.get("lowest_source") or ALONE)
     avoid = set(avoid or ())
     cands = []
     if pack is not None:
@@ -965,7 +1029,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
                 continue
             if s["trans"] and s["trans"] in u["exclude"]:
                 continue
-            if not s["trans"] and st == "new":
+            if not s["trans"] and st == "new" and not _one_sense(s):
                 continue           # unsorted: may review a word, never introduce one
             cands.append(s)
         if want_trans and not u["trans"]:
@@ -984,12 +1048,12 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
     s = _pick_sentence(cands, sched.get("history"), set(known or ()), rng)
     here = cfg.get("pictured")
     here = None if here is None else set(here)
-    # THE WORD ALONE IS RANK 5 (the specification, "Sources and trust": "The dictionary's gloss,
+    # THE WORD ALONE IS RANK 6 (the specification, "Sources and trust": "The dictionary's gloss,
     # or an ARASAAC pictogram"): forms 6, 7 and 8.  "Lowest source the door may use" set above
     # it holds all three back -- a word with no sentence of an allowed rank is not asked at all
     # (wordstore leaves it out of the new words too).  A meaning the learner typed for a word
     # they added is theirs, not the door's dictionary: such a word keeps its gloss card.
-    alone = lowest >= 5
+    alone = lowest >= ALONE
     pics = _pictures(pack, word["key"], here) if pack is not None and alone else []
     pic = pics[0][0] if pics else None
     one_pic = bool(pics) and pics[0][1] == 1
@@ -1028,10 +1092,12 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
         form = 2 if typed else 1
     else:
         choices = [2] if typed else [1]
-        if typed and cfg.get("full_sentence", True) and s["whole"] and s["source"] != PIVOT \
+        # never from a sentence with no translation: the whole sentence is typed from its translation, and
+        # the sentence is built from it, and it has none
+        if typed and cfg.get("full_sentence", True) and s["whole"] and s["source"] < PIVOT \
                 and s["dst"]:
             choices.append(4)
-        if cfg.get("build_sentence") and s["source"] != PIVOT and s["dst"] \
+        if cfg.get("build_sentence") and s["source"] < PIVOT and s["dst"] \
                 and 2 <= len(build_pieces(pack, code, s["src"])) <= BUILD_MAX_WORDS:
             choices.append(3)
         form = rng.choice(choices)
@@ -1093,8 +1159,18 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
         if form in (1, 2):
             text = "[%s[[w]]%s]{tl}" % (_part(before).lstrip(), _part(after).rstrip())
             what = "Complete the sentence."
-            prompt = "%s %s%s" % (what, ("[%s]{no-bold}" % glossline) if glossline else
-                                  ("(%s)" % _clean(meanings[0]) if meanings else ""), footref)
+            if s["source"] == SOLO:
+                # A SENTENCE WITH NO TRANSLATION: the cue is the word's meaning, where a translated
+                # sentence would be -- the unit's translation for a split word, the dictionary's gloss
+                # otherwise, and every meaning for a sentence of a word with several (nothing says which)
+                here = _meaning_here(s, trans, added, fb)
+                cue = [here] if here else ([t["shown"] for t in trans] or meanings)
+                ex["cue"] = cue
+                prompt = "%s %s%s" % (what, ("The word means: %s." % _gl("; ".join(cue[:6]), G)) if cue else "",
+                                      footref)
+            else:
+                prompt = "%s %s%s" % (what, ("[%s]{no-bold}" % glossline) if glossline else
+                                      ("(%s)" % _clean(meanings[0]) if meanings else ""), footref)
             fields = [("prompt", prompt), ("image", PICTURE % show_pic if show_pic else "")]
             if form == 1:
                 bank = _distractors(pack, word, OPTIONS - 1, rng, mature=st == "mature",

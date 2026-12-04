@@ -1,0 +1,277 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { chromium } from 'npm:playwright-core@1.52.0';
+// Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/words_solo.mjs
+//      WORDS_SHOTS=<dir> saves the screenshots
+//
+// SENTENCES WITH NO TRANSLATION (the a0.8.0 improvements' workstream 5, lane D), driven on the real hub
+// (tests/words_harness.py's tree, with two changes made here: the Italian pack gains `forno`, one meaning, whose
+// only sentences have no translation, and `riva`, two meanings, likewise -- tests/words_fixture.py solo_words();
+// and the pair's corpus is made one of the older format, format 2), with a mouse at 1280x800 and a finger at
+// 390x844 in the app mode:
+//
+//  a) THE PAIR'S PAGE names the source and how many words it helps; "The sentences the door may use" lists six
+//  b) A WORD THAT HAD NO SENTENCE gets a bank cloze from a sentence with no translation, cued by its meaning;
+//     every other word of the sentence answers a tap with its meaning; the ⓘ sheet says the meaning is the
+//     dictionary's, with Tatoeba's number, author and licence; Bad sentence takes it away and the next one is
+//     the word's other sentence
+//  c) and a meaning choice, from the word to its meaning, on the computer and in the app at a phone's width
+//  d) WITH "LOWEST SOURCE" AT 4 none is drawn: the words only such sentences teach are not studied at all
+//  e) SENTENCES OF THE OLDER FORMAT still open; their pair's page says so and offers to get them again, the size
+//     said first (and the part of it that is sentences with no translation), and after, the offer is gone
+//  f) nothing went wrong: no page error, no traceback, the checkout's config/ as it was
+const root = await Deno.realPath(new URL('..', import.meta.url));
+Deno.chdir(root);
+const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
+const SHOTS = Deno.env.get('WORDS_SHOTS') || '';
+const TMP = await Deno.makeTempDir({prefix: 'parseh-words-solo-'});
+const td = new TextDecoder();
+let passed = 0;
+const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
+const eq = (a, b, m) => {
+  if (JSON.stringify(a) !== JSON.stringify(b)) throw Error(`FAIL: ${m}\n     got  ${JSON.stringify(a)}\n     want ${JSON.stringify(b)}`);
+  passed++;
+  console.log('  ok', m);
+};
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function run(cmd, args) {
+  const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped'}).output();
+  return {code: o.code, out: td.decode(o.stdout), err: td.decode(o.stderr)};
+}
+function freePort() { const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const p = l.addr.port; l.close(); return p; }
+function drain(stream, sink) {
+  (async () => { const r = stream.pipeThrough(new TextDecoderStream()).getReader();
+    for (;;) { const {value, done} = await r.read(); if (done) break; sink.push(value); } })();
+}
+const OWN = 'import sys,hashlib;sys.path.insert(0,"tests");import configguard;s=configguard.snapshot();print(hashlib.sha1(repr(sorted(s.items())).encode()).hexdigest())';
+const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Mobile Safari/537.36';
+const SHAPE = `
+import sys, sqlite3, os, time
+from pathlib import Path
+tmp = Path(sys.argv[2])
+sys.path.insert(0, "tests")
+import words_harness
+words_harness.point(tmp)
+import wordpack, corpus, words_fixture as F
+F.italian(wordpack.path_for("it", "en"), extra=F.solo_words()).close()
+# the pair's sentences, as a Parseh before a0.8.0's improvements fetched them: no sentences with no translation
+# (the file older than the pack, as it was when the pack was built)
+path = corpus.path_for("it", "en")
+c = sqlite3.connect(path)
+c.executescript("DROP TABLE solo; DROP TABLE stok; DROP TABLE coll;")
+c.commit(); c.close()
+t = time.time() - 60
+os.utime(path, (t, t))
+`;
+
+const configBefore = (await run(PY, ['-c', OWN])).out;
+const built = await run(PY, ['tests/words_harness.py', 'build', TMP]);
+if (built.code) throw Error('the tree could not be built:\n' + built.err + built.out);
+const shaped = await run(PY, ['-c', SHAPE, 'x', TMP]);
+if (shaped.code) throw Error('the tree could not be shaped:\n' + shaped.err + shaped.out);
+const log = [];
+const PORT = freePort();
+const hub = new Deno.Command(PY, {args: ['tests/words_harness.py', 'serve', TMP, String(PORT)], cwd: root, stdout: 'piped', stderr: 'piped'}).spawn();
+drain(hub.stdout, log); drain(hub.stderr, log);
+const B = `http://127.0.0.1:${PORT}`;
+for (const t = Date.now();;) {
+  try { const r = await fetch(B + '/__activity'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
+  if (Date.now() - t > 90000) throw Error('the hub did not start:\n' + log.join(''));
+  await sleep(250);
+}
+const KNOWN = [/\/mt\/(en-en|engine)\/meta\.json/, /Failed to load resource: the server responded with a status of 404/];
+const errors = [];
+function watch(page, label) {
+  page.on('pageerror', e => errors.push(`${label}: pageerror: ${e.message}`));
+  page.on('console', m => { if (m.type() === 'error' && !KNOWN.some(k => k.test(m.text()))) errors.push(`${label}: console: ${m.text()}`); });
+  page.on('response', r => { if (r.status() >= 400 && r.status() !== 404) errors.push(`${label}: ${r.status()} ${r.request().method()} ${r.url()}`); });
+}
+async function shot(page, name) {
+  if (!SHOTS) return;
+  await Deno.mkdir(SHOTS, {recursive: true});
+  await page.screenshot({path: `${SHOTS}/${name}.png`, fullPage: true});
+}
+async function until(f, ms = 10000, what = '') {
+  const t = Date.now();
+  for (;;) { const v = await f(); if (v) return v; if (Date.now() - t > ms) throw Error('FAIL: timed out waiting for ' + what); await sleep(100); }
+}
+let browser, failure;
+async function ctxOf(phone) {
+  const opts = phone ? {viewport: {width: 390, height: 844}, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: ANDROID}
+    : {viewport: {width: 1280, height: 800}};
+  const ctx = await browser.newContext(opts);
+  const mode = phone ? 'mobile' : 'browser';
+  await ctx.addCookies([{name: 'parseh_mode', value: mode, url: B}]);
+  await ctx.addInitScript(m => { try { localStorage.setItem('parseh_mode', m); } catch (e) {} }, mode);
+  if (phone) {
+    // the app mode, as words_door.mjs shows it to the pages: the cookie `parseh_app` its server sets
+    await ctx.addInitScript(() => {
+      const d = Object.getOwnPropertyDescriptor(Document.prototype, 'cookie');
+      Object.defineProperty(document, 'cookie', {configurable: true, set(v) { d.set.call(document, v); },
+        get() { const c = d.get.call(document); return c + (c ? '; ' : '') + 'parseh_app=android'; }});
+    });
+  }
+  return ctx;
+}
+async function open(ctx, path, label) {
+  const page = await ctx.newPage();
+  watch(page, label || path);
+  await page.goto(B + path);
+  return page;
+}
+const sideways = page => page.evaluate(() => document.scrollingElement.scrollWidth - innerWidth);
+const cur = page => page.evaluate(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current());
+async function setting(page, key, value) {
+  const row = page.locator(`.wd-settings [data-setting="${key}"]`);
+  const box = row.locator('input[type="checkbox"]');
+  const resp = page.waitForResponse(r => r.url().endsWith('/words/api/settings') && r.request().method() === 'POST');
+  if (await box.count()) await box.setChecked(!!value);
+  else await row.locator('select').selectOption(String(value));
+  eq((await resp).status(), 200, `setting ${key} = ${value} saved`);
+}
+const studied = async page => {
+  await until(async () => (await cur(page)) || await page.locator('#study-done').isVisible(), 10000, 'an exercise or the end');
+  return await cur(page);
+};
+async function pairPage(ctx) {
+  const pair = await open(ctx, '/words/it-en/', 'pair it-en');
+  await pair.waitForSelector('.wd-settings');
+  await pair.locator('.wd-settings summary').click();
+  return pair;
+}
+// the sentence's other words, each a button that shows its meaning on a tap
+async function tapsAll(st, where) {
+  const r = await cur(st);
+  const helps = st.locator('#study-stage .wd-help');
+  eq(await helps.count(), r.help.length, where + ': every word the pack can gloss is a button (' + r.help.length + ')');
+  assert(r.help.length >= 2, where + ': and there are several of them, not the one harder word');
+  for (let i = 0; i < r.help.length; i++) {
+    const b = helps.nth(i);
+    await b.click();
+    const word = await b.innerText();
+    const h = r.help.find(x => x.word === word);
+    eq(await st.locator('.wd-help-says').innerText(), word + ' — ' + h.gloss, where + `: “${word}” tapped shows its meaning`);
+  }
+}
+
+try {
+browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
+const desk = await ctxOf(false);
+
+console.log('a) the pair\'s page names the source; the setting lists six');
+{
+  const pair = await pairPage(desk);
+  const said = await pair.locator('[data-pack-state="current"]').innerText();
+  assert(/sentences with no translation, shown with the dictionary’s meaning \(2 words had too few translated ones\)|sentences with no translation, shown with the dictionary's meaning \(2 words had too few translated ones\)/.test(said),
+         'the pack names the sentences with no translation and the words they help: ' + said);
+  const opts = await pair.locator('.wd-settings [data-setting="lowest_source"] option').evaluateAll(os => os.map(o => [o.value, o.textContent]));
+  eq(opts.map(o => o[0]), ['1', '2', '3', '4', '5', '6'], 'six choices');
+  assert(/no translation/.test(opts[4][1]) && /everything/.test(opts[5][1]), 'five is the sentences with no translation, six everything');
+  eq(await pair.locator('.wd-settings [data-setting="lowest_source"] select').inputValue(), '6', 'everything by default');
+  await setting(pair, 'direction', 'production');
+  await shot(pair, 'a-pair-page');
+  await pair.close();
+}
+
+console.log('b) a word that had no sentence: a bank cloze cued by its meaning');
+{
+  const st = await open(desk, '/words/it-en/study?topic=noun.artifact', 'study forno');
+  const r = await studied(st);
+  eq([r && r.unit, r && r.form], ['forno', 1], 'forno, new, as a bank cloze');
+  assert(/^solo:700[12]$/.test(r.sentence), 'from a sentence with no translation: ' + r.sentence);
+  eq(r.cue, ['oven'], 'the cue is the meaning');
+  assert(/The word means: oven\./.test(await st.locator('#study-stage .ex-prompt').innerText()), 'written where a translation would be');
+  await tapsAll(st, 'on the computer');
+  await shot(st, 'b-bank-cloze');
+  await st.locator('#btn-origin').click();
+  const sheetText = await st.locator('.wd-sheet, [role="dialog"]').last().innerText();
+  assert(/with no translation: the meaning shown is the dictionary’s|with no translation: the meaning shown is the dictionary's/.test(sheetText), 'the ⓘ sheet says the meaning is the dictionary\'s');
+  const no = r.sentence.split(':')[1];
+  assert(await st.locator(`a[href="https://tatoeba.org/sentences/show/${no}"]`).count() === 1, 'with Tatoeba\'s number, linked');
+  assert(/by (lucia|marco)/.test(sheetText) && /CC BY 2\.0 FR/.test(sheetText), 'its author and its licence');
+  await shot(st, 'b-origin');
+  const blocked = page => page.waitForResponse(x => x.url().endsWith('/words/api/block'));
+  const resp = blocked(st);
+  await st.locator('[data-bad]').click();
+  eq((await resp).status(), 200, 'Bad sentence: blocked');
+  const first = r.sentence;
+  const again = await until(async () => { const x = await cur(st); return x && x.sentence !== first ? x : null; }, 10000, 'the next exercise');
+  eq(again.unit, 'forno', 'the word again');
+  assert(/^solo:700[12]$/.test(again.sentence) && again.sentence !== first, 'from its other sentence: ' + again.sentence);
+  await st.close();
+}
+
+console.log('c) a meaning choice, on the computer and in the app at 390px');
+{
+  const pair = await pairPage(desk);
+  await setting(pair, 'direction', 'comprehension');
+  await pair.close();
+  for (const phone of [false, true]) {
+    const ctx = phone ? await ctxOf(true) : desk;
+    const where = phone ? 'in the app at 390px' : 'on the computer';
+    const st = await open(ctx, '/words/it-en/study?topic=noun.artifact', 'meaning choice ' + where);
+    const r = await studied(st);
+    eq([r && r.unit, r && r.form, r && r.answer], ['forno', 5, 'oven'], where + ': forno, a meaning choice, its meaning the dictionary\'s');
+    assert(/^solo:/.test(r.sentence), where + ': from a sentence with no translation');
+    eq(await st.locator('#study-stage .seg-colour').allTextContents(), ['forno'], where + ': the word in colour in the sentence');
+    await tapsAll(st, where);
+    if (phone) eq(await sideways(st), 0, where + ': nothing sideways');
+    await shot(st, phone ? 'c-meaning-choice-phone' : 'c-meaning-choice-desk');
+    await st.close();
+    if (phone) await ctx.close();
+  }
+}
+
+console.log('d) "lowest source" at 4: none is drawn');
+{
+  const pair = await pairPage(desk);
+  await setting(pair, 'lowest_source', '4');
+  await pair.close();
+  const st = await open(desk, '/words/it-en/study?topic=noun.artifact', 'lowest 4');
+  eq(await studied(st), null, 'forno and riva have no sentence of the four sources: nothing to study');
+  assert(await st.locator('#study-done').isVisible(), 'the study page says there is nothing to study');
+  await st.close();
+  const all = await open(desk, '/words/it-en/study', 'lowest 4, everything');
+  const r = await studied(all);
+  assert(r && !/^solo:/.test(r.sentence || ''), 'the other words are studied, from translated sentences: ' + (r && r.unit));
+  await all.close();
+  const back = await pairPage(desk);
+  await setting(back, 'lowest_source', '6');
+  await back.close();
+}
+
+console.log('e) sentences of the older format: they open, and the page offers to get them again');
+{
+  // (everything above was studied from a pack made from these very sentences, of the older format)
+  const pair = await open(desk, '/words/it-en/', 'pair it-en, old sentences');
+  await pair.waitForSelector('[data-status]');
+  assert(await pair.locator('[data-pack-state="current"]').isVisible(), 'the sentences open: the pack made from them is ready');
+  const old = pair.locator('[data-corpus-old]');
+  assert(await old.isVisible(), 'and says they are of an older kind');
+  await pair.locator('[data-get-again]').click();
+  const sheet = pair.locator('.wd-sheet, [role="dialog"]').last();
+  await sheet.locator('[data-dl]').waitFor();
+  eq(await sheet.locator('[data-dl]').innerText(), '12 MB', 'the size is said first');
+  assert(/3 MB/.test(await sheet.locator('[data-solo-size]').innerText()), 'and the part that is sentences with no translation');
+  assert(/again/i.test(await sheet.innerText()), 'the sheet is the getting again');
+  await shot(pair, 'e-get-again-sheet');
+  await sheet.locator('[data-get-go]').click();
+  await until(async () => !(await pair.locator('[data-corpus-old]').count()), 20000, 'the offer gone once the sentences are new');
+  assert(true, 'got again: the offer is gone');
+  await pair.close();
+}
+
+console.log('f) nothing went wrong');
+eq(errors, [], 'no page error');
+eq(log.join('').match(/Traceback[^]*/)?.[0] || '', '', 'no traceback from the server');
+} catch (e) {
+  failure = e;
+} finally {
+  await browser?.close();
+  try { hub.kill('SIGTERM'); } catch (_) {}
+  await hub.status;
+  const configAfter = (await run(PY, ['-c', OWN])).out;
+  if (configAfter !== configBefore && !failure) failure = Error('FAIL: the checkout\'s config/ changed');
+  await Deno.remove(TMP, {recursive: true}).catch(() => {});
+}
+if (failure) { console.log(failure.message || failure); console.log(`${passed} passed, 1 failed`); Deno.exit(1); }
+console.log(`${passed} passed`);
