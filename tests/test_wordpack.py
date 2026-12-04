@@ -1392,6 +1392,21 @@ class Grouping(Tree):
         for s in got:
             self.assertEqual(s["src"][s["at"]:s["at"] + s["len"]], "کتاب ها")
 
+    def test_a_word_the_pack_joins_takes_no_rank_from_the_frequency_list(self):
+        # subtitles write ها apart and the list counts it there (22nd in Persian's); the dictionary's
+        # ها "yeah" took the rank of every plural and stood at level 1.  Ranked by the sentences left
+        # it once the plurals are joined, it comes after the words it is written after
+        self.corpus("fa", "en", APART + FA + [("ها، راست می گویی.", "Yeah, you are right.")])
+        self.dictionary("fa", FA_DICT + [(9, "ها", "intj", "yeah", [])])
+        with open(os.path.join(self.dirs["corpus"], "fa.freq.txt"), "w", encoding="utf-8") as f:
+            f.write("\n".join(["ها", "می", "کتاب", "کار", "پدر"]) + "\n")
+        with patch.object(wordpack, "FREQ_COVER", 0.0):
+            c = self.build("fa", "en")
+        rank = dict(c.execute("SELECT key, rank FROM word"))
+        self.assertIn("ها", rank)
+        self.assertGreater(rank["ها"], rank["کتاب"])
+        self.assertGreater(rank["ها"], rank["کار"])
+
     def test_a_name_behind_an_elision_is_kept_and_a_surname_page_is_not_a_name(self):
         # dell'India is one token written small first: the capital after the apostrophe makes it a name, so
         # it is not peeled to indio; dell'acqua is the surname Dell'Acqua's page in the dictionary, and in

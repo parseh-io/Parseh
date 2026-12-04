@@ -726,8 +726,13 @@ class _Builder:
             self.has["frequency_list_cover"] = cover
             if cover < FREQ_COVER:
                 franks = {}
+            # THE WORDS THE PACK JOINS (Persian's ها, می, ای ... written apart) are not ranked by the list:
+            # subtitles write them apart, the list counts them there (ها 22nd, می 34th), and a word
+            # of the dictionary spelt alike (ها "yeah") took the rank of every plural
+            nxt, suf = self._join_rules() if self.dict is not None else (None, frozenset())
+            apart = set(suf) | set(nxt[0] if nxt and nxt[0] else ())
             for w in words.values():
-                got = [franks[x] for x in w.forms | {w.key} if x in franks]
+                got = [franks[x] for x in w.forms | {w.key} if x in franks and x not in apart]
                 w.freq = min(got) if got else None
         self.has["frequency_list"] = bool(franks)
         order = sorted(words.values(), key=lambda w: (
