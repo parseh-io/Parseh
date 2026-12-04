@@ -7,6 +7,7 @@ again or removed after it (lib/wordjobs.py)."""
 import hashlib
 import http.server
 import json
+import sqlite3
 import os
 import shutil
 import sys
@@ -435,6 +436,22 @@ class ThinDictionary(ThinBase):
         self.addCleanup(c.close)
         self.assertEqual(c.execute("SELECT gloss FROM word WHERE key = 'casa'").fetchone()[0], "house, home")
         self.assertFalse(wordspage.dict_plan("it", "en")["fetch"])                   # here now: not again
+
+    def test_a_pack_built_for_another_device_gets_the_dictionary_first_and_its_size_is_said_before(self):
+        import getdict
+        import lookup
+        self.thin_corpus()
+        row = wordjobs.packs_here()["it-en"]
+        self.assertEqual(row["dict_fetch"], getdict.MEASURED["it"][0])      # the device's sheet says it before
+        lines = []
+        out, _res = wordjobs.build_for_job({"lang": "it", "gloss": "en"}, os.path.join(self.tmp, "job"),
+                                           say=lines.append)
+        self.assertTrue(os.path.isfile(lookup.path_for("it")))
+        self.assertTrue(any("Getting the dictionary for Italian" in x for x in lines))
+        c = sqlite3.connect(out)
+        self.addCleanup(c.close)
+        self.assertEqual(c.execute("SELECT gloss FROM word WHERE key = 'casa'").fetchone()[0], "house, home")
+        self.assertEqual(wordjobs.packs_here()["it-en"]["dict_fetch"], 0)    # here now, and the pack current
 
     def test_a_dictionary_refused_leaves_the_list_and_the_build_as_they_were(self):
         import getdict

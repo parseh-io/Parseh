@@ -292,9 +292,11 @@ def pack_job(code, gloss):
 
 def pack_from(code, gloss):
     """The paired computers to offer for building the pack: [{"id", "name", "reachable", "can", "why",
-    "size", "size_how"}], those that can first.  Asked only when the learner opens the sheet: it may ask
-    each computer.  `size` is the pack's size as that computer's answer gives it: its own pack's when it
-    has one ("theirs"), else estimated from its corpus's pairs ("estimate"); None when it said nothing."""
+    "size", "size_how", "dict_fetch"}], those that can first.  Asked only when the learner opens the sheet: it
+    may ask each computer.  `size` is the pack's size as that computer's answer gives it: its own pack's when it
+    has one ("theirs"), else estimated from its corpus's pairs ("estimate"); None when it said nothing.
+    `dict_fetch`: what that computer downloads first, the language's dictionary of a thin pair it does not have
+    (wordjobs.packs_here): bytes, None when its size is not known, 0 when nothing."""
     import syncjobs
     import wordjobs
     out = []
@@ -305,15 +307,18 @@ def pack_from(code, gloss):
         elif p.get("can") is None:
             why = "not heard from yet"
         row = ((syncjobs.heard_caps(p["id"]) or {}).get("word_packs") or {}).get("%s-%s" % (code, gloss))
-        size, how = None, ""
+        size, how, dfetch = None, "", 0
         if isinstance(row, dict):
+            dfetch = row.get("dict_fetch", 0)
+            dfetch = int(dfetch) if isinstance(dfetch, (int, float)) and not isinstance(dfetch, bool) else (
+                None if dfetch is None else 0)
             own = row.get("pack") if isinstance(row.get("pack"), dict) else {}
             if own.get("state") == "current" and own.get("size"):
                 size, how = int(own["size"]), "theirs"
             else:
                 size = wordjobs.estimate_size(code, gloss, row.get("pairs"))
                 how = "estimate" if size else ""
-        out.append(dict(p, why=why, size=size, size_how=how))
+        out.append(dict(p, why=why, size=size, size_how=how, dict_fetch=dfetch))
     out.sort(key=lambda p: (p["can"] is not True, p.get("reachable") is False))
     return out
 
