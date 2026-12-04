@@ -8,8 +8,8 @@ made "is Catalan finished?" a question nobody could answer without reading the
 whole tree.  This walks them all, per language, and says for each feature
 whether the language has it, what it is without it, and what adds it.  It
 reads files and tables and never the network: what a service answers for a
-language (a dictionary at kaikki, a translation model at Mozilla, sentences at
-Tatoeba) is said as what Parseh will ask, not as a promise.
+language (a dictionary at kaikki, a translation model at a translator of
+lib/translators.py, sentences at Tatoeba) is said as what Parseh will ask, not as a promise.
 
 Standard library only, and nothing imported that loads a model.
 
@@ -218,8 +218,13 @@ def features(code):
     else:
         add("analysis", "Linguistic analysis", OPTIONAL, "No analyzer: words are not read in their sentence.",
             "\"analysis\" in the row, and a pinned model (a UDPipe 2.5 treebank, if there is one)")
-    add("translation", "Translation models", ASKED,
-        "Mozilla's models, where Firefox has %s ↔ English (Settings → Reading help)." % L.name)
+    import translators
+    by = sorted({p.PROVIDER["name"] for p in translators.providers()
+                 for g in languages.LANGS if g != code and (translators._safe(p.can, code, g) or translators._safe(p.can, g, code))})
+    add("translation", "Translation models", ASKED if by else MISSING,
+        ("%s, where they have %s (Settings → Reading help)." % (" and ".join(by), L.name)) if by else
+        "No translator Parseh knows has a model to or from %s." % L.name,
+        "" if by else "a translator of lib/translators.py that has it (docs/languages.md, \"Adding a translator\")")
     if L.iso3:
         add("corpus", "Translated sentences", ASKED,
             "Tatoeba's sentences filed under %s (Settings → Reading help)." % L.iso3)

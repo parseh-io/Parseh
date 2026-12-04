@@ -147,7 +147,7 @@ import books as booklib     # noqa: E402  where the books are
 lookup = lazymod.module("lookup")       # noqa: E402  the dictionary behind an unglossed chunk
 decomposition = lazymod.module("decomposition") # noqa: E402  local optional component trees
 corpus = lazymod.module("corpus")       # noqa: E402  and the sentences somebody translated
-getmt = lazymod.module("getmt")         # noqa: E402  and the model that runs in the page
+translators = lazymod.module("translators") # noqa: E402  and what translates a line: the registry of translators
 envpackages = lazymod.module("envpackages") # noqa: E402  the packages Settings > Updating Parseh adds
 segmenter = lazymod.module("segmenter") # noqa: E402  a word analyzer's own models (Reading help)
 getstt = lazymod.module("getstt")       # noqa: E402  speech to text: its program, its models, its processor
@@ -2389,8 +2389,8 @@ def reading_plan(kind, key, fresh=False):
 
 def reading_folder(kind):
     """Where a kind's files go, for the room left on that disk."""
-    return {"dict": lookup.DICT_DIR, "corpus": corpus.CORPUS_DIR, "model": getmt.MT_DIR,
-            "synonyms": getmt.MT_DIR, "components": str(decomposition.DATA_DIR),
+    return {"dict": lookup.DICT_DIR, "corpus": corpus.CORPUS_DIR, "model": translators.MT_DIR,
+            "synonyms": translators.MT_DIR, "components": str(decomposition.DATA_DIR),
             "speech": getstt.STT_DIR, "words": segmenter.pkuseg_home(),
             "freq": corpus.CORPUS_DIR}[kind]
 
@@ -2734,7 +2734,7 @@ def queue_steps(code, gloss):
     if gloss != code and gloss in languages.LANGS:
         if not corpus.available(code, gloss):
             steps.append(("corpus", "%s-%s" % (code, gloss)))
-        if getmt.trainable(code, gloss) and not getmt.available(code, gloss):
+        if translators.can(code, gloss) and not translators.available(code, gloss):
             steps.append(("model", "%s-%s" % (code, gloss)))
     return steps
 
@@ -4594,6 +4594,10 @@ class Handler(SimpleHTTPRequestHandler):
             if method != "POST":
                 return self._method_not_allowed()
             return self._lookup_api(path.split("/api/", 1)[1])
+        # THE TRANSLATORS' SEAM (a0.8.0, lib/translators.py, lib/mt.js): who translates a direction here, the
+        # page-side adapter of one that runs in the page, and a line translated by one that runs on this server
+        if path.startswith("/mt/api/"):
+            return self._mt_api(method, path[len("/mt/api/"):])
         if path.startswith("/anki/"):
             return self._anki(method, path)
         if path == "/clips" or path.startswith("/clips/"):
@@ -5616,7 +5620,7 @@ class Handler(SimpleHTTPRequestHandler):
         if what == "models":
             return self.send_json({"ok": True,
                                    "models": lookuppage.models(),
-                                   "engine": getmt.engine_ready(),
+                                   "engine": translators.engine_ready(),
                                    "jobs": dict(MT_JOBS)})
         if what == "freq":
             # one language's frequency list and its job, for a pair's page of the Words door to poll while it is
@@ -5716,6 +5720,43 @@ class Handler(SimpleHTTPRequestHandler):
                                    free=disk_free(reading_folder(kind)),
                                    room=reading_room(kind, key, plan, named)))
 
+    def _mt_api(self, method, what):
+        """The translators' seam (lib/translators.py):
+
+            GET  /mt/api/which?from=fa&to=en      {"translator": descriptor | null}
+            GET  /mt/api/adapter/<provider>.js    that provider's page-side adapter
+            POST /mt/api/translate                {provider, from, to, texts} -> {"texts": [...]}
+
+        Nothing here is stored and nothing leaves the machine: a translator that runs on this server
+        translates in it."""
+        q = lambda k: str((self.query.get(k) or [""])[0])
+        if what == "which":
+            if method != "GET":
+                return self._method_not_allowed()
+            a, b = q("from"), q("to")
+            if not (re.fullmatch(r"[a-z]{2,3}(\.[a-z0-9_]{1,16})?", a) and re.fullmatch(r"[a-z]{2,3}", b)):
+                return self.send_json({"ok": False, "error": "from and to are language codes"}, 400)
+            return self.send_json({"ok": True, "translator": translators.describe(a, b)})
+        m = re.fullmatch(r"adapter/([a-z][a-z0-9_]{0,31})\.js", what)
+        if m:
+            if method != "GET":
+                return self._method_not_allowed()
+            f = translators.adapter_path(m.group(1))
+            if not f:
+                return self._not_found("no such translator")
+            return self.send_file(f, inline_type="text/javascript; charset=utf-8")
+        if what == "translate":
+            if method != "POST":
+                return self._method_not_allowed()
+            body = self._json_body()
+            try:
+                texts = translators.translate(str(body.get("provider") or ""), str(body.get("from") or ""),
+                                              str(body.get("to") or ""), body.get("texts"))
+            except ValueError as e:
+                return self.send_json({"ok": False, "error": str(e)}, 400)
+            return self.send_json({"ok": True, "texts": texts})
+        return self._not_found()
+
     def _reading_remove(self, kind, key):
         """Throw one away.  Refused while it is being fetched or waits its
         turn, because deleting a file being written is a half-built one that
@@ -5739,11 +5780,7 @@ class Handler(SimpleHTTPRequestHandler):
                 if os.path.isfile(p):
                     os.unlink(p)
             elif kind == "model":
-                d = getmt.path_for(*key.split("-", 1))
-                if os.path.isdir(d):
-                    for n in os.listdir(d):
-                        os.unlink(os.path.join(d, n))
-                    os.rmdir(d)
+                translators.remove(*key.split("-", 1))
             elif kind == "components":
                 decomposition.path_for(key).unlink(missing_ok=True)
             elif kind == "freq":

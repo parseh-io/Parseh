@@ -236,10 +236,10 @@ corpus/*.db
 corpus/*.db.part
 corpus/_dl/
 
-# The translation engine and its models (lib/getmt.py): 5 MB of WebAssembly
-# and about 20 MB per language pair, none of it ours.  The engine is
-# bergamot-translator under the MPL 2.0 and the models are Mozilla's; both
-# are downloaded on request and neither belongs in the repository.
+# The translators' engines and models (lib/translators.py): megabytes of
+# WebAssembly and about 20 MB per language pair, none of it ours, under the
+# licences each translator's module names; downloaded on request and none of
+# it belongs in the repository.
 mt/
 
 # Speech to text (lib/getstt.py): the program that runs the models (a pip

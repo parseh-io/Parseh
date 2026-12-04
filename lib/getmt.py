@@ -505,6 +505,70 @@ def installed():
     return out
 
 
+# ------------------------------------------------ the provider (lib/translators.py)
+# THIS MODULE IS ONE PROVIDER OF THE REGISTRY, the first one: Mozilla's models on
+# bergamot-translator.  Everything else in Parseh asks lib/translators.py, never
+# this module, and never names the engine, the service or the models' maker --
+# those names live here, in this provider's page-side adapter (lib/getmt.js),
+# in its licence entry and in the guide's page about it.  Its files stay where
+# they have been since a0.3.2: mt/engine/ and mt/<a>-<b>/.
+
+PROVIDER = {
+    "id": "mozilla",
+    "name": "Mozilla's translation models",
+    "source": MODEL_SOURCE, "licence": MODEL_LICENCE,
+    "engine": "bergamot",
+    "engine_name": "bergamot-translator %s" % ENGINE_VERSION, "engine_licence": ENGINE_LICENCE,
+    "runs": "page",
+    "script": "lib/getmt.js",
+}
+
+
+def can(a, b):
+    return a in languages.LANGS and b in languages.LANGS and trainable(a, b)
+
+
+def why_none(a, b):
+    if a == b:
+        return "A translation is between two languages."
+    return ("Mozilla trains its models to and from English, and %s \u2192 %s is not among them."
+            % (languages.get_or_default(a).name, languages.get_or_default(b).name))
+
+
+def _folder_size(d):
+    try:
+        return sum(os.path.getsize(os.path.join(d, n)) for n in os.listdir(d))
+    except OSError:
+        return 0
+
+
+def size(a, b):
+    return _folder_size(path_for(a, b))
+
+
+def remove(a, b):
+    """Throw away an installed pair: its folder.  The engine stays, for the other pairs.  -> bytes freed."""
+    d = path_for(a, b)
+    freed = _folder_size(d)
+    if os.path.isdir(d):
+        for n in os.listdir(d):
+            os.unlink(os.path.join(d, n))
+        os.rmdir(d)
+    return freed
+
+
+def engine():
+    """The engine every pair runs in: here or not, its version, how big."""
+    have = engine_ready()
+    return {"have": bool(have), "name": "bergamot-translator", "version": ENGINE_VERSION,
+            "size": _folder_size(ENGINE_DIR) if have else 0, "licence": ENGINE_LICENCE}
+
+
+def files(a, b):
+    """Where the page-side adapter reads a pair and the engine: the addresses mt/ has had since a0.3.2."""
+    return {"model": "/mt/%s-%s/" % (a, b), "engine": "/mt/engine/"}
+
+
 def status(say=print):
     say("Translation models, in %s/" % os.path.relpath(MT_DIR, ROOT))
     say("")

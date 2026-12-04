@@ -2682,41 +2682,79 @@ the same thing.
   Tatoeba does not carry at all offers nothing, which is the same silence a
   language with no dictionary already has.
 
-- **A translation model that runs in the page, and writes nothing anywhere.**
-  `lib/getmt.py` fetches it; `lib/mt.js` is the glue both readers share rather
-  than two copies of the dirty part. It is a **translation** model and not a
-  chat model: one job, no prompt, no endpoint, no key, no conversation, and
-  the same answer every time for the same sentence. It runs as WebAssembly in
-  a Web Worker **inside the reader**, so the line never leaves the machine and
-  the toolbox gains no Python dependency at all.
+- **A translation model that runs on the machine, and writes nothing anywhere.**
+  Everything that translates goes through ONE SEAM (a0.8.0): `lib/translators.py`
+  on the computer, the registry of translators, and `lib/mt.js` in the page,
+  whose one function `ParsehMT.reading(from, to, text)` answers the text and who
+  made it. It is a **translation** model and not a chat model: one job, no
+  prompt, no endpoint, no key, no conversation, and the same answer every time
+  for the same sentence. The line never leaves the machine.
 
-  **The engine is pinned**: bergamot-translator (MPL 2.0), the one Firefox's
-  own translations feature uses, at `getmt.ENGINE_VERSION` = 0.4.9. An
-  unpinned dependency fetched over the network changes under a reader without
-  anybody deciding to change it, so the version is written once and moved by
-  hand. The models are Mozilla's, from the service Firefox itself fetches them
-  from, and they are small — about 20 MB a pair against gigabytes for a
-  general model. Engine and models live in `mt/`, git-ignored for the reason
-  `dict/` is. Every row of the registry has a model to and from English
-  today, Spanish and Chinese included; where a pair has none it is not
-  offered at all rather than offered and broken, which is what `trainable()`
-  is asked before the picker is drawn.
+  **A translator is a provider of the registry**: its name as a person reads it,
+  the engine it runs on, whose models and under which licence, the directions it
+  has, and how a model is sized, fetched, checked and removed. Today there is
+  one, `lib/getmt.py` (its module says whose models and engine they are, and
+  pins the engine's version and bytes). It runs **in the page**, as
+  WebAssembly in a worker (its adapter, `lib/getmt.js`, is loaded by
+  `lib/mt.js` the first time a line is translated). Its quirks stay inside it:
+  only to and from English, and the service's own spelling of a language
+  (`zh-Hans` for the simplified characters Parseh's `zh` teaches) -- a map
+  inside its own module, never a second name in `lib/languages.json`, because a
+  row holds what the language *is* and not one service's habit.
 
-  **The service does not always spell a language the way the registry does.**
-  Mozilla names Chinese by its script — `zh-Hans` for the simplified
-  characters Parseh's `zh` teaches, `zh-Hant` for the traditional ones — so
-  `lib/getmt.py` translates the code on the way out: `_SERVICE` is the map,
-  `service_code()` is the one function that reads it, and both halves of a
-  pair go through it at the one place a record is matched — `_pick` is handed
-  `service_code(A.code)` and `service_code(B.code)`, never the raw codes. It
-  lives in the downloader and **not** in the registry because it is a fact
-  about one service's spelling and not about the language. A `service` field in
-  `lib/languages.json` would be a second name for Chinese sitting beside the
-  real one, true only for as long as this service keeps that habit and
-  meaningless to every other reader of the row — and a row holds what the
-  language *is*. The next service that spells something its own way writes a
-  map inside its own downloader, which is the shape this one is already in,
-  and no row moves.
+  **Which translator serves a direction** is `translators.serving(a, b)`: the
+  first in the registry's order (`ORDER`) that has it installed, unless a
+  preference for that direction (`translators.set_prefer`, written in
+  `mt/translators.json`) names another one that has it. There is no control for
+  the preference: with one provider there is nothing to choose. A get fetches
+  from `translators.offering(a, b)`; a direction no translator has is offered
+  nowhere and said nowhere but in Settings' door (`translators.why_none`).
+
+  **Who goes through it**: the readers' translation of a chunk (`ParsehMT.has`,
+  `ParsehMT.translate`: a reader built before the seam keeps working), Settings'
+  door (`lib/lookuppage.py`: what there is, the sizes, get, remove, one engine
+  row per translator with files of its own), the licences page
+  (`notices.translator_credits`), the fault log, `install.sh`'s report, the
+  language page (`lib/langfeatures.py`), the Words door's machine's reading
+  (`docs/words.md`), and the offline worker (`lib/sw.js` refuses `/mt/` at
+  once: a translation is the computer's). The pages ask the computer three
+  things: `GET /mt/api/which?from=&to=` (the descriptor of the translator that
+  serves the direction, or null), `GET /mt/api/adapter/<id>.js` (a page-run
+  translator's adapter) and `POST /mt/api/translate` (a line translated by a
+  translator that runs on the computer).
+
+  **On disk.** `mt/` has shipped since a0.3.2 with the first translator's files
+  at its root -- `mt/engine/` and `mt/<a>-<b>/` -- and they stay there, so an
+  install that holds models keeps translating without fetching anything again
+  (`tests/test_translators.py` OldInstall, and `tests/mt_seam.mjs` with a real
+  model). Every other translator keeps its files in `mt/<id>/`. The aligner's
+  synonym table (`mt/synonyms.en.json`, below) belongs to no translator.
+
+  **Adding a translator.**
+  1. Write its module in `lib/` with `PROVIDER` (`id`, `name`, `source`,
+     `licence`, `engine`, `engine_name`, `engine_licence`, `runs`: `"page"` or
+     `"server"`, and `script` for a page-run one) and the functions
+     `lib/translators.py`'s docstring lists: `can`, `installed`, `available`,
+     `about`, `size`, `plan`, `build`, `discard`, `remove`, `engine`, `files`
+     (page-run) or `translate` (server-run), and `why_none` if it has a reason
+     to give. Its files go in `mt/<id>/`. Its quirks (a service's spelling of a
+     language, which directions exist) stay in it.
+  2. Add its module's name to `translators.ORDER`, where it should be asked.
+  3. If it runs in the page, write its adapter: a script that calls
+     `ParsehMT.engine(<its engine id>, {translate(desc, texts), load(desc)})`;
+     `desc.files` is what its `files()` answered. If it runs in a runtime of its
+     own on the computer (as speech to text does), `translate(a, b, texts)` is
+     called by `POST /mt/api/translate` and nothing in the page is written.
+  4. Give its models and engine their licence entries: the licences page reads
+     them from `PROVIDER` (`notices.translator_credits`); add the licence's link
+     to `notices.LICENCE_URLS` if it is a new one, and a row to the guide's
+     licences page and a page of the guide about it.
+  5. Nothing else changes: the readers, Settings' door, the licences page and
+     Words find it through the registry. A provider can be tried before it is
+     added by naming its file in the environment variable `PARSEH_TRANSLATORS`
+     -- the tests register a made-up one that way
+     (`tests/fixtures/translators/fixedline.py`, driven in the reading help and
+     in Words by `tests/mt_seam.mjs`).
 
   That Parseh's `zh` teaches the **simplified** characters is settled here,
   and the rest follows from it rather than being decided again: the model
@@ -3020,11 +3058,11 @@ the same thing.
   **A corpus also offers rebuild and a model does not**, and the difference
   is what each is a snapshot of: Tatoeba gains sentences every week, so a
   corpus is worth retaking in place exactly as a dictionary is, while a model
-  is a pinned version (`getmt.ENGINE_VERSION`, and a version per pair) that
+  is a pinned version (its engine's, and a version per pair) that
   would come back byte for byte. The model picker is narrower still: it
-  offers only the glosses a model could exist for, because Mozilla trains its
-  pairs against English rather than against each other, and a choice that can
-  only fail is worse than no choice. `install.sh` reports all three, and says
+  offers only the glosses a model could exist for (`translators.offering`:
+  the first translator, for one, trains its pairs against English rather than
+  against each other), and a choice that can only fail is worse than no choice. `install.sh` reports all three, and says
   for each what is missing and what the machine loses by it.
 
   A FOURTH thing is not per language at all: the synonym table (below) is
@@ -3543,8 +3581,8 @@ the same thing.
   German among the seven built on this machine; `corpus/*.db` the
   parallel corpora, 3 MB for Persian–English, 83 MB for Spanish–English and
   182 MB for Italian–English, because Tatoeba's coverage is that uneven;
-  `mt/` the WebAssembly engine and about 20 MB per language pair of
-  Mozilla's models. A language or a pair with none of them has no lookup, no
+  `mt/` the translators' engines and models, about 20 MB per language pair
+  (`lib/translators.py`). A language or a pair with none of them has no lookup, no
   example sentence and no button, and nothing else about it changes — which
   is what makes ignoring them safe rather than merely tidy.
 - **The preamble's hooks.** Beyond §6, a `lib/lang/<code>.tex` may define

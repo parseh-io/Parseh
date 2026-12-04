@@ -9342,9 +9342,9 @@ function sideDefs() {
 }
 
 // The one renderer for a complete-sentence translation in the Source
-// sidebar.  Bergamot and a pasted chatbot answer both come through here, so
-// they receive the same dictionary-based marks and the same insertion
-// buttons.  `probe` is available from Bergamot; the external answer has no
+// sidebar.  The translator's reading (lib/mt.js) and a pasted chatbot answer
+// both come through here, so they receive the same dictionary-based marks and
+// the same insertion buttons.  `probe` is available from the translator; the external answer has no
 // fragment translation and is aligned from the dictionary rows alone.
 function sideTranslation(box, whole, probe, words, text, sentence) {
   box.textContent = '';
