@@ -116,7 +116,9 @@ deck's export carries that licence with it
 **CC BY-NC-SA 4.0**: free for non-commercial use, and shared on the same licence.
 
 The installer fetches micromamba, Python and the packages
-`environment.yml` lists. Each of them is under the licence it comes with.
+`environment.yml` lists. Each of them is under the licence it comes with;
+the Parquet library, **pyarrow**, which reads CoVoST 2's sentences for the
+Words door, is under the Apache License 2.0.
 
 ## What you read with it
 

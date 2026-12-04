@@ -1,0 +1,92 @@
+{
+ "ar-en.xml.gz": [
+  341774,
+  "07d1e71d538dbbfc274038d59d013116",
+  "cc3b31c9eacbe14012335ed2f38cde330b89b20d2b841aaecd27b2aed601dfde"
+ ],
+ "ar.zip": [
+  13581877,
+  "3b853a113fd5b919bc6c7d2f2147177e",
+  "3fc3d8f6272cf68bfcab90f38285530623f561852434068e8ab6c66f62437fb2"
+ ],
+ "de-en.xml.gz": [
+  395823,
+  "f1342602928cd5de56acb286e2bee6b5",
+  "c3f11e882ce4ad6a32d0ccdd1330bfbe1697908b0d5581ad07b264cb32fea49b"
+ ],
+ "de.zip": [
+  24295135,
+  "4b1355a12b353d681bc8db14f1b9700d",
+  null
+ ],
+ "en-es.xml.gz": [
+  4082911,
+  "2c84367ba7396de8ec62e1ad1f75f818",
+  "a7e928c2751cdfe2ed8ae52848ef7abbd61057b4df5063217f40e74707b8949f"
+ ],
+ "en-fr.xml.gz": [
+  1693015,
+  "d39ba637ceffde73bc8e338b179db3e3",
+  "2eda1355fbc62bb601d997e0743749fcb8729049eabde905b6289b219c323d11"
+ ],
+ "en-hi.xml.gz": [
+  14706,
+  "a3703e4a87c8cdc06c80fa4a8257df2a",
+  "6364d019b2ea93704b5e2d12a09e03f19b366b64387a2c9d22038032f63f2e06"
+ ],
+ "en-it.xml.gz": [
+  654519,
+  "d49e02a4d52268750905d3f3d48ed323",
+  "61e4b95b06bea24eb0922c2c31a0873e79754a447b9ff34d3536e01d8cafd230"
+ ],
+ "en-jp.xml.gz": [
+  318984,
+  "75e592a57f61e354e61f50e6103ed03d",
+  "a97823ce20bcb219957b1aadbed62bbee46178ad4b41a3aeb5e15dcc2cb2e381"
+ ],
+ "en-tr.xml.gz": [
+  40542,
+  "540a3480a6091704c7b15d54fcb87606",
+  "bc7f56d9315ea8c1adeaabbb3fbfceb1e1ae229f109b882e4fb36b88f5ee17e0"
+ ],
+ "en-zhs.xml.gz": [
+  742638,
+  "ed821dc2dbb5027e1b66b7e5d5b05e67",
+  "6ccfbe0060d6ede32d118deb06fe4957e34d80c10333660a5724ca2bb35adcd0"
+ ],
+ "es.zip": [
+  284202868,
+  "74c719f2e739aa081e0c24c556c314e9",
+  null
+ ],
+ "fr.zip": [
+  124208204,
+  "f6bc9e2d261a05ea05717169672c5fba",
+  null
+ ],
+ "hi.zip": [
+  620523,
+  "c8416944e29c76a1d98f525201fd44ef",
+  "9c37fbdab38f6bab7e396dbc70ad87a62ebc87837338fc7e4c8fed20197cc126"
+ ],
+ "it.zip": [
+  39082592,
+  "30fb7ed768ed75a15c0d0e256fb2f73b",
+  null
+ ],
+ "jp.zip": [
+  8462220,
+  "3df7459370c2392759a9f95b52c40f1b",
+  "981292673656bf8755ee4ff9b413ede10b46e8cfb6780023dde9ab5f14ead258"
+ ],
+ "tr.zip": [
+  1239967,
+  "7783ab813fb68d39f0207249e561a4c2",
+  "66b027fc47fc1eed6fd49bc2fcd040d83120643224306b7c71099dec08b0b837"
+ ],
+ "zhs.zip": [
+  18680144,
+  "f023127abdcf11dd9b8cb97530947f98",
+  "c2a697727cc52393c8220149f774c56dc8a4d78a8eca0ab4e8b7d1a1624bbc4e"
+ ]
+}
