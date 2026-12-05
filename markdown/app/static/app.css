@@ -79,7 +79,9 @@
   line-height: 1.2; white-space: nowrap;
 }
 .btn:hover { border-color: var(--accentlt); color: var(--accent); }
-body[data-theme="dark"] .btn:hover { color: var(--accent); }
+/* not on a button that paints its own colour (a0.8.0 UX review, from lane U1): this rule outweighed .btn.primary:hover,
+   and a phone keeps :hover after the tap -- Next and Check went pink words on the pink button in the dark theme */
+body[data-theme="dark"] .btn:not(.primary):not(.danger):hover { color: var(--accent); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
 .btn.primary:hover { filter: brightness(1.12); color: var(--accent-fg); }
 .btn.danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, transparent); }

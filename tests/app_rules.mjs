@@ -434,6 +434,9 @@ async function barPages(p) {
   BAR_PAGES = [
     ['the hub', '/'], ['the books', '/m/books/'], ['the videos', '/m/videos/'], ['a channel', channel],
     ['the decks', '/exercises/'], ['the documents', '/studio/'], ['the words', '/words/'], ['Review later', '/later/'], ['the licences', '/licences/'],
+    // the Words door's other pages (a0.8.0 UX review, finding 1): every language, a pair, a word, studying a pair
+    ['the words, every language', '/words/?all'], ['a pair of words', '/words/it-en/'], ['a word', '/words/it-en/word/cane'],
+    ['studying words', '/words/it-en/study'],
     ['Settings', '/m/settings/'],
     ...['devices', 'jobs', 'holds', 'backups', 'reading', 'languages', 'prompts', 'about'].map(x => ['Settings · ' + x, `/m/settings/${x}/`]),
     ...['fa', 'en', 'ja', 'ar'].map(l => ['a reader (' + l + ')', S.readers[l]]),
@@ -470,6 +473,14 @@ const barScript = `(() => {
       .filter(h => { const q = h.getBoundingClientRect(); return q.top >= r.bottom - 1 && q.top < innerHeight; }).map(h => h.tagName + ' ' + said) : [];
     out.gear = !!b.querySelector('.dk-bar-gear') && vis(b.querySelector('.dk-bar-gear'));
   }
+  /* a0.8.0 UX review, finding 1 (the owner's decision 1): no page's own Parseh bar (the logo, the theme button) under
+     the app's, and no second way back (the study head's ‹) beside the bar's ← */
+  out.own = [...document.querySelectorAll('body > .parseh-bar, body > header.m-topbar, body > header.topbar, [data-parseh-theme], .m-home, a.hublink')]
+    .filter(e => vis(e) && !(b && b.contains(e))).map(e => e.tagName + '.' + (e.className || '').toString().trim().split(/ +/).join('.'));
+  out.backs = [...document.querySelectorAll('.dk-back, .m-back')].filter(e => vis(e) && !(b && b.contains(e)))
+    .map(e => e.textContent.trim().slice(0, 20));
+  out.title = b && b.querySelector('.dk-bar-title') ? b.querySelector('.dk-bar-title').textContent.trim() : '';
+  out.titleShown = !!(b && b.querySelector('.dk-bar-title') && vis(b.querySelector('.dk-bar-title')));
   // review mend P4, T5: no control of the page in a strip of its own under the bar (the player's ⛶)
   out.full = [...document.querySelectorAll('.m-vfull')].filter(vis).filter(e => !e.closest('.dk-bar')).length;
   out.h1 = [...document.querySelectorAll('h1')].filter(vis).map(h => ({t: h.textContent.trim().slice(0, 30), sw: h.scrollWidth, cw: h.clientWidth}))
@@ -492,6 +503,16 @@ async function barWalk(p, form) {
       check(`${where}: P7 the bar's title is not said beside the page's own heading of the same words`,
             !(m.twice || []).length, JSON.stringify(m.twice));
       check(`${where}: P4 the player's ⛶ is in the bar's row, not a strip under it`, !m.full, String(m.full));
+      check(`${where}: UX finding 1, no page's own Parseh bar or theme button beside the app's bar (decision 1 of 2026-12-05)`,
+            !m.own.length, JSON.stringify(m.own));
+      check(`${where}: UX finding 1, no second way back beside the bar's ← (the study head's ‹)`, !m.backs.length, JSON.stringify(m.backs));
+      const WT = {'the words': 'Words', 'the words, every language': 'Words', 'a pair of words': 'Words · Italian',
+                  'a word': 'Words · Italian', 'studying words': 'Words · Italian'}[name];
+      if (WT) {
+        check(`${where}: UX finding 1, the bar says the page's title, "${WT}", at once`, m.title === WT && m.titleShown,
+              JSON.stringify({title: m.title, shown: m.titleShown}));
+        check(`${where}: UX finding 1, the bar ends with ⚙ (the theme is its Colours)`, m.gear, JSON.stringify(m.names));
+      }
       if (/^(the books|the videos|a channel|the decks|the documents|Review later|the licences|Not on this device)$/.test(name))
         check(`${where}: P9 the bar ends with ⚙ (decision 1)`, m.gear, JSON.stringify(m.names));
       check(`${where}: every h1 holds its words, and the page is the form's own width (${W} px)`,

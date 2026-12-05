@@ -45,6 +45,8 @@
   --danger-fg:#ffffff;  
   --ok:       #2e7d4f;
   --warn:     #a8760a;
+  
+  --warn-ink: #80590a;
   --serif: "TeX Gyre Pagella", "Palatino Linotype", Palatino, Georgia, serif;
   --sans:  "TeX Gyre Heros", "Helvetica Neue", Helvetica, Arial, sans-serif;
   
@@ -57,7 +59,7 @@ html[data-app][data-theme="sepia"] :is(.pz,.modal-overlay),html[data-sheet="sepi
   --chrome-line:#d8cfba; --chrome-mut:#7a7057;}
 html[data-app][data-theme="dark"] :is(.pz,.modal-overlay),html[data-sheet="dark"] :is(.pz,.modal-overlay){--sheet-bg:#211a1d; --ink:#e6dade; --boxbg:#2a2024; --rulec:#382c31;
   --graytx:#ac9ba1; --accent:#ee8aa3; --accentlt:#d97c93; --accent-fg:#171214;
-  --danger:#e79b84; --danger-fg:#171214; --ok:#6fbf8b; --warn:#dda653;
+  --danger:#e79b84; --danger-fg:#171214; --ok:#6fbf8b; --warn:#dda653; --warn-ink:#dda653;
   --chrome-bg:#171214; --chrome-panel:#211a1d; --chrome-fg:#dbcdd2;
   --chrome-line:#382c31; --chrome-mut:#ac9ba1;}
 :is(.pz,.modal-overlay) *{box-sizing: border-box;}
@@ -433,7 +435,7 @@ html[data-mode=mobile] :is(.pz,.modal-overlay) .exercise[data-primitive="matchin
 :is(.pz,.modal-overlay) .answer-wrong{border-color: var(--danger) !important; background: color-mix(in srgb,var(--danger) 10%,var(--sheet-bg)) !important;}
 :is(.pz,.modal-overlay) .answer-wrong::after{content: " ✕"; color: var(--danger); font-weight: 700;}
 :is(.pz,.modal-overlay) .answer-missed{border-color: var(--warn) !important; border-style: dashed !important;}
-:is(.pz,.modal-overlay) .answer-missed::after{content: " • correct answer"; color: var(--warn); font: .7em var(--sans);}
+:is(.pz,.modal-overlay) .answer-missed::after{content: " • correct answer"; color: var(--warn-ink); font: .7em var(--sans);}
 :is(.pz,.modal-overlay) .ex-image{margin: .7em 0;}
 :is(.pz,.modal-overlay) .ex-image img{display: block; max-width: 100%; max-height: 22em;
   border-radius: 8px; border: 1px solid var(--rule);}
@@ -998,7 +1000,7 @@ html[data-sheet="dark"] :is(.pz,.modal-overlay) figure.latex img,html[data-sheet
   color: var(--chrome-fg); text-decoration: none; font-size: .88rem;
   line-height: 1.2; white-space: nowrap;}
 :is(.pz,.modal-overlay) .btn:hover{border-color: var(--accentlt); color: var(--accent);}
-html[data-sheet="dark"] :is(.pz,.modal-overlay) .btn:hover{color: var(--accent);}
+html[data-sheet="dark"] :is(.pz,.modal-overlay) .btn:not(.primary):not(.danger):hover{color: var(--accent);}
 :is(.pz,.modal-overlay) .btn.primary{background: var(--accent); border-color: var(--accent); color: var(--accent-fg);}
 :is(.pz,.modal-overlay) .btn.primary:hover{filter: brightness(1.12); color: var(--accent-fg);}
 :is(.pz,.modal-overlay) .btn.danger{color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, transparent);}
