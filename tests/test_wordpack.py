@@ -662,6 +662,20 @@ class WithDictionary(Tree):
         self.assertEqual(s["src"][s["at"]:s["at"] + s["len"]], "diede via")
         self.assertNotIn("via", json.loads(s["others"]))
 
+    def test_a_word_s_key_is_the_same_in_every_pair_of_its_language(self):
+        # the specification, "A stable key, no pair id": a word's key is its folded headword, the same in
+        # Italian in English and Italian in French, so its schedule follows it from one pair to the other
+        self.corpus("it", "en", CANE + FILLER_IT)
+        self.corpus("it", "fr", [(i, "Phrase %d." % n) for n, (i, _e) in enumerate(CANE + FILLER_IT)])
+        self.dictionary("it", ITALIAN_DICT)
+        en = {tuple(r) for r in self.build("it", "en").execute("SELECT key, head FROM word")}
+        fr = {tuple(r) for r in self.build("it", "fr").execute("SELECT key, head FROM word")}
+        self.assertTrue(en)
+        self.assertEqual({k for k, _h in en}, {k for k, _h in fr})
+        for k, head in en:
+            self.assertEqual(k, head.lower())
+            self.assertFalse(any(x in k for x in ("it-en", "it-fr", ":", "#")), k)
+
     def test_wiktionary_examples_when_the_gloss_is_english(self):
         self.corpus("it", "en", PIANO_PLAN + FILLER_IT + CANE[:1])
         ex = [(1, 0, "Il mio cane corre sempre dietro ai gatti.", "My dog always runs after cats.", "Q1"),

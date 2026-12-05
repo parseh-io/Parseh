@@ -284,6 +284,22 @@ class Rules(Base):
         # the motion verbs, written in the answer's inflection where they have one
         self.assertEqual(bank, {"cammino", "salto", "nuoto"})
 
+    def test_distractors_of_similar_rarity(self):
+        # the specification, "Distractors": of similar rarity.  A word with no topic and no part of speech is
+        # set against the words nearest its rank (by steps of 25), whatever the draw
+        import random
+        ranks = sorted(r for (r,) in self.pack.execute("SELECT rank FROM word WHERE rank IS NOT NULL"))
+        self.assertGreater(len(ranks), 6)
+        for at in (ranks[0], ranks[len(ranks) // 2], ranks[-1]):
+            for i in range(20):
+                word = {"key": "zz-none", "head": "zz-none", "pos": "", "rank": at}
+                got = wordgen._distractors(self.pack, word, 3, random.Random(i))
+                self.assertEqual(len(got), 3)
+                far = {k: abs(r - at) // 25 for k, r in self.pack.execute("SELECT key, rank FROM word")}
+                taken = max(far[k] for _v, k in got)
+                left = [far[k] for k in far if k not in {k for _v, k in got}]
+                self.assertLessEqual(taken, min(left), (at, got))
+
     def test_pivot_never_full_sentence_nor_built(self):
         tat = [r[0] for r in self.pack.execute("SELECT ref FROM sent WHERE key='cane' AND source=1")]
         for i in range(60):
