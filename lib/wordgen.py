@@ -11,7 +11,7 @@
 NOTHING IS STORED HERE AND NOTHING IS READ BUT THE PACK.  An exercise is drawn
 fresh every time a word is due, from the practice pack (lib/wordpack.py), and
 written in the studio's own dialect so that the renderer and the study page the
-Exercises door already has draw it -- and so that "Keep this one" can put it into
+Exercises door already has draw it -- and so that "Copy into a deck…" can put it into
 an ordinary deck as it stands (decks.add_item(markdown, footnotes, origin)).
 
 THE EIGHT FORMS (docs/words.md, "The exercise forms"):
@@ -37,7 +37,7 @@ and 5 and makes the cards flip cards.  "Mature" is Anki's: a review interval of
 
 PICTURES are pictograms the studio already copies into documents under the name
 `images/arasaac-<id>.png` (lib/pictograms.js NAMED): an exercise names one that
-way, so it parses as any exercise does and "Keep this one" copies the file as
+way, so it parses as any exercise does and "Copy into a deck…" copies the file as
 the deck already copies a document's.  The door's page serves that name from
 `/studio/arasaac/<id>.png`.  The 170 pictograms ARASAAC flags as violence or
 sex are never used, and a word that names exactly one pictogram is preferred.
@@ -179,6 +179,13 @@ def _tl(text):
     return "[%s]{tl}" % _clean(text)
 
 
+def _asked(word):
+    """The word a prompt asks about, marked as the meaning choice marks it: in colour, inside one
+    target-language run (markdown/exlex/segcolour.py) -- the same in every language, where bold is
+    not read inside a right-to-left run and a Latin word stood plain in its English question."""
+    return "[[[%s]{%s}]]" % (_clean(word), MARK_COLOUR)
+
+
 def _gl(text, G):
     """Gloss-language text: marked right-to-left where the gloss language is."""
     text = _clean(text)
@@ -231,6 +238,49 @@ def _glossline(dst, hit, G):
     if not at:
         return _gl(line, G)
     return "[[%s[%s]{%s}%s]]" % (line[:at[0]], line[at[0]:at[1]], MARK_COLOUR, line[at[1]:])
+
+
+# WHAT AN EXERCISE ASKS, said over it in place of the renderer's subtype name ("Fill the blanks" over a
+# question with no blank was wrong): one label a form, and a card says which way it goes
+LABELS = {1: "Choose the missing word", 2: "Type the missing word", 3: "Build the sentence",
+          4: "Translate the sentence", 5: "Choose the meaning"}
+
+
+def label_of(ex):
+    """The words over an exercise (the study page puts them in the renderer's kicker)."""
+    form, md = ex.get("form"), ex.get("markdown") or ""
+    if form in LABELS:
+        return LABELS[form]
+    flip = md.startswith(":::exercise flashcard")
+    if form == 6:
+        if flip:
+            return "Recall the word" if "direction: reverse" in md else "Recall the meaning"
+        return "Type the meaning" if ex.get("direction") == "comprehension" else "Type the word"
+    if form == 7:
+        return "Name the picture" if flip else "Type the word for the picture"
+    if form == 8:
+        return "Choose the picture" if "![" in md else "Choose the word for the picture"
+    return ""
+
+
+# CHOICES THAT GIVE NOTHING AWAY BY THEIR LOOK: no option ends in a full stop the others lack (a
+# meaning the sentences gave as "bread."), and none is the one capitalised among lower-case ones
+# ("Grandmother" beside "cat" and "dog").  An acronym, a single letter and a language whose nouns
+# are written with a capital (German) keep their case.
+_END_PUNCT = ".,;:!?\u3002\uff0e\uff01\uff1f\u061f\u060c\u061b\u0964\u2026"
+CAPITAL_NOUNS = {"de"}
+
+
+def tidy_options(values, code):
+    """The options of a bank or a choice, as one set: end punctuation off each, and a capital
+    lowered where most options start lower-case.  Values that are not text (a pictogram's id) pass."""
+    out = [v.rstrip(_END_PUNCT).rstrip() or v if isinstance(v, str) else v for v in values]
+    words = [v for v in out if isinstance(v, str) and v[:1].isalpha()]
+    lower = [v for v in words if v[:1].islower()]
+    if languages.get_or_default(code).code.split(".")[0] in CAPITAL_NOUNS or len(lower) * 2 < len(words):
+        return out
+    return [v[:1].lower() + v[1:] if isinstance(v, str) and len(v) > 1 and v[:1].isupper() and v[1:2].islower()
+            else v for v in out]
 
 
 def _block(subtype, fields, rows=()):
@@ -1200,8 +1250,8 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
             if form == 1:
                 bank = _distractors(pack, word, OPTIONS - 1, rng, mature=st == "mature",
                                     right=[answer, word["head"]], code=code, avoid_keys=help_keys)
-                rows = ["- [w] %s" % _tl(answer)] + ["- [ ] %s" % _tl(_like_form(pack, k, v, answer))
-                                                     for v, k in bank]
+                shown = tidy_options([answer] + [_like_form(pack, k, v, answer) for v, k in bank], code)
+                rows = ["- [w] %s" % _tl(shown[0])] + ["- [ ] %s" % _tl(v) for v in shown[1:]]
             else:
                 fields += [("answer-mode", "typed"), ("hint", "first-letter" if hinted else "")]
                 # several rows for one slot are the answers the typed blank accepts
@@ -1253,7 +1303,9 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
             every = [t["shown"] for t in trans] + meanings + ([word["gloss"]] if word.get("gloss") else [])
             others = _distractors(pack, word, OPTIONS - 1, rng, mature=st == "mature", want="gloss",
                                   right=every + [h["gloss"] for h in helps], avoid_keys=help_keys, avoid_trans={t["trans"] for t in trans}, code=code)
-            opts = [(right, True)] + [(v, False) for v, _k in others]
+            said = tidy_options([right] + [v for v, _k in others], gloss)
+            right = said[0]
+            opts = [(right, True)] + [(v, False) for v in said[1:]]
             rng.shuffle(opts)
             rows = ["- [%s] %s" % ("x" if ok else " ", _gl(v, G)) for v, ok in opts]
             fields = [("prompt", "What does the word in colour mean here? %s%s"
@@ -1323,7 +1375,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
         else:
             # comprehension, typed: the meaning is typed, in the gloss language
             ex["markdown"] = _block("fill-blanks", [
-                ("prompt", "What does %s mean? Type it in %s.%s" % (_tl(head), G.name, footref)),
+                ("prompt", "What does %s mean? Type it in %s.%s" % (_asked(head), G.name, footref)),
                 ("answer-mode", "typed"), ("text", "[[w]]")],
                 ["- [w] %s" % _gl(m, G) for m in meanings[:6]])
             ex["answer"] = meanings[0]
@@ -1338,14 +1390,15 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
             opts = [(pic, True)] + [(v, False) for v, _k in others]
             rng.shuffle(opts)
             ex["markdown"] = _block("single-choice", [
-                ("prompt", "Which picture is %s?%s" % (_tl(head), footref))],
+                ("prompt", "Which picture is %s?%s" % (_asked(head), footref))],
                 ["- [%s] ![%s](%s)" % ("x" if ok else " ", "picture %d" % (i + 1), PICTURE % v)
                  for i, (v, ok) in enumerate(opts)])
             ex["answer"] = str(pic)
             ex["accept"] = [str(pic)]
         else:
             others = _distractors(pack, word, OPTIONS - 1, rng, right=[head])
-            opts = [(head, True)] + [(v, False) for v, _k in others]
+            said = tidy_options([head] + [v for v, _k in others], code)
+            opts = [(said[0], True)] + [(v, False) for v in said[1:]]
             rng.shuffle(opts)
             ex["markdown"] = _block("single-choice", [
                 ("prompt", "Which word names this picture?%s" % footref), ("image", PICTURE % pic)],
@@ -1361,6 +1414,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
     # every picture the exercise shows is credited (a picture choice shows four)
     shown = sorted({int(x) for x in re.findall(r"images/arasaac-([0-9]+)\.png", ex["markdown"])})
     ex["footnotes"] = _note(ex["origin"], shown)
+    ex["label"] = label_of(ex)
     if picture_used:
         ex["markdown"] = ex["markdown"].replace(footref, footref + "[^p]", 1)
         ex["origin"]["pictogram"] = {"id": picture_used, "credit": CREDIT_SHORT,

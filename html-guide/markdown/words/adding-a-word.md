@@ -43,9 +43,9 @@ Press **Done** when you have added them all.
   already studying this word*, and offers **Bring its next review
   forward**: it is due at once. A word you added and have not met yet says
   *You added this word already: it comes first in the next session*.
-- **A word you kept on the bank** before you ever studied it (**Keep this
-  word on the bank**, on its page) is not being studied yet: it is added
-  like any other, and stays on the bank.
+- **A word you chose not to type** before you ever studied it (**Let me
+  choose this word, not type it**, on its page) is not being studied yet:
+  it is added like any other, and you still choose it from four.
 
 All your added words make a topic of their own, **Added by me**, on the
 pair's page. The ⓘ sheet of their exercises says *Added by you on* the

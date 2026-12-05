@@ -23,6 +23,11 @@
 - Words: the placement test has one name on its card, button and sheet
 - Words: on a phone, Where the levels come from and A machine's reading fold
 - Words: links in the page's own colour
+- Words: Keep this one is Copy into a deck…, and the word-bank button says what it does
+- Words: each exercise says what it asks, with the asked word in colour in every language
+- Words: a typed answer is typed in the language it expects, and a Persian blank sits in its sentence
+- Words: the mobile study bar is regrouped, and no message or Working pill covers its buttons
+- Words: the ⓘ sheet says a licence once and is dark in a dark theme; no choice stands out by a capital or a full stop
 
 ## [a0.7.5] - 2026-12-03
 ### Added

@@ -19,10 +19,13 @@ From the top:
 - **Schedule**: for the word, or for each of its senses, where it stands —
   new, learning, review — when it is due, its level, how many answers you
   have given, and *added by you* for a word you added by hand. *Not studied
-  yet* for a word you have not met.
+  yet* for a word you have not met. Under it, a line says whether you type
+  the word once you know it a little or choose it from four, and the button
+  beside it changes that: **Let me choose this word, not type it**, or **Ask
+  me to type this word again** ([the ⓘ sheet](origin.md#choose-not-type)).
 - **Sentences**: every sentence the door has for the word, with its
   translation and where it came from, as the [ⓘ sheet](origin.md) says it.
-  Each has **Keep this one**; a sentence you marked bad says so instead.
+  Each has **Copy into a deck…**; a sentence you marked bad says so instead.
   *The door has no sentence for this word: it is studied as a card.*
 - **Topics** the word belongs to.
 

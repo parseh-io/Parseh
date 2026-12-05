@@ -225,6 +225,12 @@ for (const phone of [false, true]) {
          /global-asp\/sbc-source\/blob\/.*\/en\/0001_the-oven\.md$/.test(links[1]), where + ': both texts linked: ' + links);
   const sheetText = await st.locator('.wd-sheet, [role="dialog"]').last().innerText();
   assert(!/written by people on Tatoeba/.test(sheetText), where + ': never called Tatoeba\'s');
+  // the a0.8.0 UI review (finding 17): the licence is said once -- the credit names it, no line repeats it
+  eq((sheetText.match(/CC BY 3\.0/g) || []).length, 1, where + ': the licence is said once: ' + sheetText.replace(/\s+/g, ' '));
+  // and the story's choices give nothing away by their look: no option ends in a full stop, none is the odd capital
+  const opts = (await st.locator('#study-stage .ex-option, #study-stage .ex-bank .ex-item').allInnerTexts()).map(t => t.trim());
+  assert(!opts.some(o => /[.!?;:]$/.test(o)) && opts.filter(o => /^\p{Lu}\p{Ll}/u.test(o)).length !== 1,
+         where + ': the choices look alike: ' + opts.join(' | '));
   if (phone) eq(await sideways(st), 0, where + ': nothing sideways');
   await shot(st, phone ? 'd-origin-phone' : 'd-origin-desk');
   await st.close();
