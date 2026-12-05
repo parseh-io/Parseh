@@ -11,6 +11,10 @@
 - Words: a practice pack is built on a computer only, never on a device
 - Words: a pair with few sentences says so on its page
 
+### Fixed
+- In the app, one bar on every page: the Words pages lose their second Parseh bar and the study page its second back
+- Page headings and the “correct answer” tag are easier to read in every theme
+
 ## [a0.7.5] - 2026-12-03
 ### Added
 - Work cut off by a restart goes on: downloads, files fetched from a computer, jobs, films sent, backup loads
