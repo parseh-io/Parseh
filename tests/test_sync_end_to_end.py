@@ -26,12 +26,14 @@ way round, then both thawed.  Sync asks no questions (a0.8.0):
   * the delete box's two buttons: what it offers, and "Remove from this
     device only".
 """
+import atexit
 import glob
 import http.client
 import json
 import os
 import shutil
 import signal
+import sqlite3
 import sys
 import tempfile
 import time
@@ -65,14 +67,15 @@ def sources(inst):
     return sorted(glob.glob(os.path.join(inst.tree, "library", "*", "*", "source.md")))
 
 
-def until(what, test):
+def until(what, test, said=None):
+    """test() true -> its value; else, after WAIT s, a failure naming `what` (and said(), what the sides hold)."""
     end = time.time() + WAIT
     while time.time() < end:
         got = test()
         if got:
             return got
         time.sleep(0.5)
-    raise AssertionError("waited %d s: %s" % (WAIT, what))
+    raise AssertionError("waited %d s: %s%s" % (WAIT, what, (" -- %s" % (said(),)) if said else ""))
 
 
 def rules(inst, do, **kw):
@@ -111,6 +114,48 @@ def unit_of(inst, path):
     return "doc:" + rel.replace(os.sep, "/")
 
 
+def logged(inst, uid):
+    """`uid`'s row in `inst`'s change log -> (seq, deleted, hash), or None: what the log has recorded, read from its
+    file (the state the rules decide by -- never a time slept on)."""
+    try:
+        c = sqlite3.connect("file:%s?mode=ro" % os.path.join(inst.tree, "config", "sync", "log.sqlite"), uri=True,
+                            timeout=30)
+        try:
+            r = c.execute("SELECT seq, deleted, hash FROM units WHERE unit = ?", (uid,)).fetchone()
+        finally:
+            c.close()
+    except sqlite3.Error:
+        return None
+    return tuple(r) if r else None
+
+
+def logged_like(inst, pattern):
+    """The units of `inst`'s change log whose id is LIKE `pattern`, alive -> [uid]."""
+    try:
+        c = sqlite3.connect("file:%s?mode=ro" % os.path.join(inst.tree, "config", "sync", "log.sqlite"), uri=True,
+                            timeout=30)
+        try:
+            return [r[0] for r in c.execute("SELECT unit FROM units WHERE unit LIKE ? AND deleted = 0", (pattern,))]
+        finally:
+            c.close()
+    except sqlite3.Error:
+        return []
+
+
+def synced(inst):
+    """One sync of `inst` with its partner, started now (Settings -> Devices, "Sync now") and waited for to its end:
+    what a check of "it stays settled" follows, instead of a few seconds slept."""
+    before = time.time()
+    st, out = inst.dev("sync-now", {})
+    assert st == 200, (st, out)
+
+    def done():
+        st, ov = inst.dev("overview")
+        ps = list((((ov or {}).get("status") or {}).get("partners") or {}).values())
+        return bool(ps) and all(p.get("state") != "running" and (p.get("last_ok") or 0) >= before for p in ps)
+    until("a sync of %s to its end" % os.path.basename(inst.tree), done)
+
+
 def freeze(inst):
     os.kill(inst.proc.pid, signal.SIGSTOP)
 
@@ -123,6 +168,13 @@ class EndToEnd(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.base = tempfile.mkdtemp(prefix="sync-e2e-")
+        # a run stopped from outside (a timeout's SIGTERM) still ends through tearDownClass: servers stopped, trees
+        # removed; a SIGKILL cannot be caught, and there the servers die with this process (Install's PDEATHSIG)
+        def stopped(*_):
+            cls.tearDownClass()
+            os._exit(143)                         # not sys.exit: unittest would take SystemExit for a test's error
+        signal.signal(signal.SIGTERM, stopped)
+        atexit.register(cls.tearDownClass)
         cls.A = Install(cls.base, "A")
         cls.B = Install(cls.base, "B")
         try:
@@ -188,16 +240,21 @@ class EndToEnd(unittest.TestCase):
 
     # ---------------------------------------------------------------- the rules (lane C)
     def apart(self, path_a, md_a, path_b, md_b):
-        """Edit on A while B is frozen, then on B while A is frozen; both thawed."""
+        """Edit on A while B is frozen, then on B while A is frozen; both thawed.  Each change is in its own
+        install's change log before that install is frozen (read from the log: the order of the two changes is
+        then the order of the edits, whatever the load -- a change logged only after the thaw would be the newer)."""
+        ua, ub = unit_of(self.A, path_a), unit_of(self.B, path_b)
         freeze(self.B)
         try:
+            was = logged(self.A, ua)
             edit_doc(self.A, path_a, md_a)
-            time.sleep(4)                       # A's change log has it (2 s after the write)
+            until("A's change in A's log", lambda: (logged(self.A, ua) or (0,))[0] > (was or (0,))[0])
             freeze(self.A)
             try:
                 thaw(self.B)
+                was = logged(self.B, ub)
                 edit_doc(self.B, path_b, md_b)
-                time.sleep(4)
+                until("B's change in B's log", lambda: (logged(self.B, ub) or (0,))[0] > (was or (0,))[0])
             finally:
                 thaw(self.A)
         finally:
@@ -226,8 +283,10 @@ class EndToEnd(unittest.TestCase):
         self.assertIn(line[0]["kept"], [k["id"] for k in kept if k["unit"] == uid and k["why"] == "newer"])
         st, ov = self.A.dev("overview")
         self.assertNotIn("questions", ov)
-        time.sleep(8)                            # and it stays settled
+        synced(self.A)                           # and it stays settled, a sync each way later
+        synced(self.B)
         self.assertEqual(text(pa), text(pb))
+        self.assertIn("scritta su B", text(pa))
 
     def test_4_deletions_go_everywhere_and_an_edit_brings_a_deck_back_whole(self):
         md1, pa1, pb1 = self.shared_doc("Delete me")
@@ -248,19 +307,23 @@ class EndToEnd(unittest.TestCase):
             ids.append(it["item"]["id"])
         dA, dB = (os.path.join(i.tree, "exercises", folder, slug) for i in (self.A, self.B))
         until("the deck on B", lambda: len(glob.glob(os.path.join(dB, "items", "*.json"))) == 4)
-        time.sleep(6)
+        deck = "deck:%s/%s" % (folder, slug)
+        until("the deck alike in both logs", lambda: logged(self.A, deck) is not None and
+              (logged(self.A, deck) or ())[2:] == (logged(self.B, deck) or ())[2:])
+        synced(self.A)                           # and A has heard that B has it all
         freeze(self.B)
         try:
             st, out = ask(self.A, "DELETE", "/exercises/api/decks/%s/%s" % (folder, slug))
             self.assertEqual(st, 200, out)
-            time.sleep(4)
+            # the deletion in A's log before A sleeps: B studies a deck that A has DELETED, not one it is deleting
+            until("the deletion in A's log", lambda: (logged(self.A, deck) or (0, 0))[1] == 1)
             freeze(self.A)
             try:
                 thaw(self.B)
                 st, out = ask(self.B, "POST", "/exercises/api/decks/%s/%s/review" % (folder, slug),
                               {"item": ids[0], "rating": "good"})
                 self.assertEqual(st, 200, out)
-                time.sleep(4)
+                until("the answer in B's log", lambda: logged_like(self.B, "progress:%%%s" % ids[0]))
             finally:
                 thaw(self.A)
         finally:
@@ -270,65 +333,81 @@ class EndToEnd(unittest.TestCase):
             return (os.path.isfile(os.path.join(d, "deck.json"))
                     and len(glob.glob(os.path.join(d, "items", "*.json"))) == 4
                     and os.path.isfile(os.path.join(d, "schedule", ids[0] + ".json")))
-        until("the whole deck back on A", lambda: whole(dA))
-        self.assertTrue(whole(dB))
+        def seen():                              # what each side holds, said when a check fails
+            return {i.tree[-1]: {"files": sorted(os.path.relpath(f, d) for f in glob.glob(d + "/**", recursive=True)
+                                                 if os.path.isfile(f)),
+                                 "deck": logged(i, deck), "settled": [e for e in rules(i, "settled")["settled"]
+                                                                       if e["unit"] == deck]}
+                    for i, d in ((self.A, dA), (self.B, dB))}
+        until("the whole deck back on A", lambda: whole(dA), said=seen)
+        # and on B: whole already, or -- when B read A half-way through taking it back and took some exercises'
+        # deletions -- by B's next sync, as every version A took back is ahead of A's deletion
+        until("the whole deck on B", lambda: whole(dB), said=seen)
         line = until("one line on A", lambda: [e for e in rules(self.A, "settled")["settled"]
                                                if e["unit"] == "deck:%s/%s" % (folder, slug)])
         self.assertEqual(len(line), 1)
         self.assertEqual((line[0]["what"], line[0]["deleted_here"]), ("back", True))
-        time.sleep(8)
-        self.assertTrue(whole(dA) and whole(dB))
+        synced(self.A)                           # and it stays whole, a sync each way later
+        synced(self.B)
+        self.assertTrue(whole(dA) and whole(dB), seen())
 
     def test_5_make_this_computer_identical(self):
         md, pa, pb = self.shared_doc("Identical")
-        freeze(self.B)
-        try:
-            edit_doc(self.A, pa, md.replace("Una.", "Una, persa su A."))
-            time.sleep(4)
-            st, state = self.A.dev("state")
-            b_id = state["partners"][0]["id"]
-        finally:
-            thaw(self.B)
-        # made identical before the next sync: A's own change is what it loses
-        s = rules(self.A, "identical_summary", partner=b_id)
         uid = unit_of(self.A, pa)
-        if uid not in [x["unit"] for x in s["lost"]]:
-            self.skipTest("a sync came first")
-        before_b = text(pb)
-        out = rules(self.A, "make_identical", partner=b_id)
+        st, state = self.A.dev("state")
+        b_id = state["partners"][0]["id"]
+        # B has the document open in an editor (its lease): a sync writes nothing of it there, so A's change below
+        # stays A's alone however fast the sync is -- the state the summary is about, made, never raced for
+        st, lease = self.B.dev("lease-open", {"unit": uid, "holder": "e2e"})
+        self.assertTrue(st == 200 and lease.get("token"), lease)
+        try:
+            was = logged(self.A, uid)
+            edit_doc(self.A, pa, md.replace("Una.", "Una, persa su A."))
+            until("A's change in A's log", lambda: (logged(self.A, uid) or (0,))[0] > (was or (0,))[0])
+            before_b = text(pb)
+            self.assertNotIn("persa su A", before_b)
+            # made identical: A's own change is what it loses
+            s = rules(self.A, "identical_summary", partner=b_id)
+            self.assertIn(uid, [x["unit"] for x in s["lost"]], s)
+            out = rules(self.A, "make_identical", partner=b_id)
+        finally:
+            self.B.dev("lease-close", {"token": lease.get("token")})
         self.assertTrue(out["ok"], out)
         self.assertEqual(text(pa), before_b)
         got = rules(self.A, "diff", id=out["diff_id"])["text"]
         self.assertIn("persa su A", got)
         self.assertIn(uid, [k["unit"] for k in rules(self.A, "kept")["kept"] if k["why"] == "identical"])
-        time.sleep(8)
+        synced(self.A)                           # and it stays so, a sync each way later
+        synced(self.B)
         self.assertEqual(text(pa), before_b)
         self.assertEqual(text(pb), before_b)
 
     def test_6_an_editor_opening_is_offered_the_newer_version(self):
         md, pa, pb = self.shared_doc("Offered")
         uid = unit_of(self.A, pa)
-        freeze(self.B)
+        # another editor of it is open on B (its lease): no sync writes A's change there meanwhile, so the editor
+        # opening next is the one to be offered it -- the state, made, never raced for
+        st, lease = self.B.dev("lease-open", {"unit": uid, "holder": "e2e"})
+        self.assertTrue(st == 200 and lease.get("token"), lease)
         try:
+            was = logged(self.A, uid)
             edit_doc(self.A, pa, md.replace("Una.", "Una, nuova su A."))
-            time.sleep(3)
+            until("A's change in A's log", lambda: (logged(self.A, uid) or (0,))[0] > (was or (0,))[0])
+            self.assertNotIn("nuova su A", text(pb))
+            st, got = ask(self.B, "POST", "/settings/api/devices/other-version", {"unit": uid})
+            self.assertEqual(st, 200, got)
+            self.assertEqual([o["state"] for o in got["others"]], ["newer"], got)
         finally:
-            thaw(self.B)
-        st, got = ask(self.B, "POST", "/settings/api/devices/other-version", {"unit": uid})
-        self.assertEqual(st, 200, got)
-        if not got["others"]:                    # B synced first: the newer version is here already
-            until("A's version on B", lambda: "nuova su A" in (text(pb) or ""))
-            return
-        self.assertEqual(got["others"][0]["state"], "newer")
+            self.B.dev("lease-close", {"token": lease.get("token")})
         st, out = ask(self.B, "POST", "/settings/api/devices/take-version",
                       {"unit": uid, "partner": got["others"][0]["partner"]})
         self.assertEqual(st, 200, out)
-        self.assertIn("nuova su A", text(pb))
+        until("A's version on B", lambda: "nuova su A" in (text(pb) or ""))
 
     def test_7_the_delete_box_offers_this_device_only(self):
         md, pa, pb = self.shared_doc("Only here")
         uid = unit_of(self.A, pa)
-        time.sleep(6)                            # a sync after the take: B's agreement recorded on A
+        synced(self.A)                           # a sync after the take: B's agreement recorded on A
         st, got = ask(self.A, "POST", "/settings/api/devices/delete-choice", {"unit": uid})
         self.assertEqual(st, 200, got)
         self.assertEqual(len(got["partners"]), 1, got)       # the partner's own name: B's machine name
@@ -346,7 +425,8 @@ class EndToEnd(unittest.TestCase):
         st, out = ask(self.A, "POST", "/settings/api/devices/remove-here", {"unit": uid})
         self.assertEqual(st, 200, out)
         self.assertFalse(os.path.exists(pa))
-        time.sleep(8)
+        synced(self.A)                           # a sync each way later
+        synced(self.B)
         self.assertTrue(os.path.isfile(pb), "it stays on B")
         self.assertFalse(os.path.exists(pa), "and does not come back here")
 

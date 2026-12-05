@@ -8,7 +8,11 @@
    fixture pack put in place with one rename, as its build does.
 
    6.1  the device offers no build: no "Build" button, no "Get the sentences here", nothing that only serves a
-        build; its build route refuses; a pair no computer has says in one plain line where a pack comes from;
+        build -- though the device holds that pair's sentences (the reading help's), which on the computer draw
+        the build, the collections and "Get the sentences again" (checked there first, so each absence can fail);
+        its build route refuses; a pair no computer has says in one plain line where a pack comes from;
+   W4   the pack the sync brought has few sentences (its meta's figures under the line): the device's pair page
+        says so, as the computer's does; the computer's next pack is over the line, and the line goes with it;
    6.2  the pair the device lacks is listed under the computer's name with its size and the room left, and
         fetched on a tap; the computer builds it again: the next sync brings it under an OPEN STUDY PAGE, which
         goes on answering, with one line on Devices and no question, the words answered before scheduled as
@@ -45,14 +49,24 @@ async function py(args) {
 const dev = await startDevice({tree: 'empty', partner: true, form: 'phone', keep: !!Deno.env.get('KEEP_RUN')});
 const PT = dev.run + '/partner', DT = dev.tree;
 const PACK = '/corpus/it-en.words.db', SCHED = '/words/it-en/schedule/';
+// what only serves a build (lib/words.js status() and sourcesCard()): never on a device's pages (the brief's 6.1)
+const BUILD_ONLY = ['[data-wd-build]', '[data-wd-build-freq]', '[data-wd-build-dict]', '[data-get-corpus]', '[data-get-again]',
+                    '[data-get-again-failed]', '[data-corpus-collections]', '[data-wd-freq-get]', '[data-wd-dict-get]'];
 let desk;
 try {
   // the computer's pack, before the pairing
-  const first = await py(['tests/app_device.py', 'words-pack', PT + PACK, '0']);
+  // (under the line of a pair with few sentences: its builder's figures, 18 of the 20 words of levels 1-3)
+  const first = await py(['tests/app_device.py', 'words-pack', PT + PACK, '0', 'under']);
+  // German's sentences on both, as the reading help fetches them, fetched with a collection Words no longer uses
+  // (lib/wordspage.py corpus_state `changed`): on a computer they draw the build, the collections and "Get the
+  // sentences again"
+  for (const root of [DT, PT])
+    await py(['tests/app_device.py', 'corpus', root + '/corpus/de-en.db', JSON.stringify({wikivoyage: {state: 'taken'}})]);
   check((await dev.pair()).body.ok, 'paired the device with the computer');
   const me = (await dev.partnerPost('/settings/api/devices/state')).body.this;
   const PC = me.name;
   const devGet = async path => (await fetch(dev.base + path, {headers: {Cookie: 'parseh_app_key=' + dev.key}})).json();
+  const PB = 'https://127.0.0.1:' + dev.partnerPort;
 
   // ONE SYNC, started by the device as "Sync now" does, waited for to its end
   async function syncNow() {
@@ -69,6 +83,16 @@ try {
 
   /* ---------------- 6.1: a device never builds ---------------- */
   console.log('6.1 a device never builds');
+  {
+    // first the computer, with the same sentences: what the device must not show is drawn there
+    const pc = await dev.browser.newContext({ignoreHTTPSErrors: true, viewport: {width: 1280, height: 800}});
+    const pcPage = await pc.newPage();
+    await pcPage.goto(PB + '/words/de-en/');
+    await pcPage.waitForSelector('[data-status] [data-pack-state="missing"]');
+    for (const sel of ['[data-wd-build]', '[data-corpus-collections]', '[data-get-again-failed]'])
+      check(await pcPage.locator(sel).count() === 1, 'the computer, with German\'s sentences: ' + sel + ' is drawn there');
+    await pc.close();
+  }
   const page = dev.page || await dev.newPage('phone');
   dev.page = page;
   await dev.open('/words/de-en/');
@@ -77,9 +101,8 @@ try {
     'a pair no computer has: one plain line -- ' + (await page.locator('[data-wd-no-offer]').textContent()));
   check(/made on a computer.*paired one that has this pair’s sentences/.test(await page.locator('[data-wd-no-offer]').textContent()),
     'it says that a practice pack is made on a computer and comes from a paired one that has the sentences');
-  for (const sel of ['[data-wd-build]', '[data-get-corpus]', '[data-wd-ask]', '[data-wd-freq-get]', '[data-wd-dict-get]',
-                     '[data-corpus-collections]', '[data-get-again]'])
-    check(await page.locator(sel).count() === 0, 'no ' + sel + ' on the device');
+  for (const sel of BUILD_ONLY)
+    check(await page.locator(sel).count() === 0, 'no ' + sel + ' on the device, though German\'s sentences are here');
   const refused = await dev.devicePost('/words/api/build', {code: 'it', gloss: 'en'});
   check(refused.status === 409 && /made on a computer/.test(refused.body.error), 'its build route refuses: ' + refused.body.error);
 
@@ -98,6 +121,11 @@ try {
   const ready = await page.locator('[data-pack-state="current"]').textContent();
   check(ready.includes('built on ' + PC), 'the pack is here, said as built on the computer: ' + ready);
   check(!(await Deno.stat(DT + '/corpus/it-en.db').catch(() => null)), 'the device holds the pack, not the sentences');
+  // W4: the pack that came has few sentences (its builder's figures, carried in it): said here as on the computer
+  const few = page.locator('[data-status] [data-few-sentences]');
+  check(await few.count() === 1 && /18 of the 20 words of levels 1 to 3 \(90 %\) have three sentences or more/.test(await few.textContent()),
+    'the pack the sync brought has few sentences, and the device\'s pair page says so: ' + (await few.textContent().catch(() => '')).replace(/\s+/g, ' '));
+  for (const sel of BUILD_ONLY) check(await page.locator(sel).count() === 0, 'with the pack here: still no ' + sel);
 
   /* ---------------- 6.3: answers both ways ---------------- */
   console.log('6.3 progress both ways');
@@ -178,7 +206,6 @@ try {
   desk = await ctx.newPage();
   desk.errors = [];
   desk.on('pageerror', e => desk.errors.push(e.message));
-  const PB = 'https://127.0.0.1:' + dev.partnerPort;
   await desk.goto(PB + '/words/it-en/study');
   let onPc = null;
   for (let i = 0; i < 16 && !onPc; i++) {
@@ -210,8 +237,9 @@ try {
   for (let i = 0; i < 10 && !withSentence; i++) {
     const r = await until(() => cur(study), 15000, 'an exercise');
     if (r.sentence) { withSentence = r; break; }
+    const sq = await seq(study);
     await study.locator('#btn-skip').click();
-    await sleep(400);
+    await until(async () => (await seq(study)) > sq && await cur(study), 15000, 'the exercise after a skip');
   }
   check(!!withSentence, 'an exercise made from a sentence, on the device: ' + (withSentence && withSentence.sentence));
   await study.locator('#btn-origin').click();
@@ -234,7 +262,11 @@ try {
     await until(() => pg.locator('.wd-toast').textContent().then(t => /Saved/.test(t)).catch(() => false), 8000, 'Saved.');
   }
   await setNewPerDay(study, dev.base + '/words/it-en/', 7);
-  await sleep(1200);
+  // the device's change is in its change log before the computer's is made (the editor's check, other-version,
+  // records the unit's change at once: synclog.refresh): which is newer is then the order of the two changes,
+  // never the clock between two processes
+  const ov0 = await dev.devicePost('/settings/api/devices/other-version', {unit: 'wordpair:it-en'});
+  check(ov0.status === 200, 'the device\'s change is recorded in its own log');
   await setNewPerDay(desk, PB + '/words/it-en/', 9);
   const perDay = async root => ((await json(root + '/words/it-en/pair.json')) || {}).settings?.new_per_day;
   check(await perDay(DT) === 7 && await perDay(PT) === 9, 'the pair\'s settings changed on both: 7 new words a day on the device, 9 on the computer');
@@ -254,10 +286,13 @@ try {
   study.errors = study.errors || [];
   const errorsBefore = (study.errors || []).length;
   const madeBefore = (await devGet('/words/api/state?code=it&gloss=en')).pack;
-  const rebuilt = await py(['tests/app_device.py', 'words-pack', PT + PACK, '3']);
+  // (over the line this time: the line goes with the pack it was about)
+  const rebuilt = await py(['tests/app_device.py', 'words-pack', PT + PACK, '3', 'over']);
   await syncNow();
   const after = (await devGet('/words/api/state?code=it&gloss=en')).pack;
   check(after.words === madeBefore.words + 3 && after.state === 'current', 'the device has the new pack: ' + madeBefore.words + ' -> ' + after.words + ' words, ' + after.state);
+  check(madeBefore.few_sentences && madeBefore.few_sentences.usable === 18 && after.few_sentences === null,
+    'the old pack had few sentences, the new one over the line has not: ' + JSON.stringify([madeBefore.few_sentences, after.few_sentences]));
   const ov2 = (await dev.devicePost('/settings/api/devices/overview')).body;
   const packLine = (ov2.settled || []).find(e => e.what === 'pack');
   check(packLine && packLine.size === rebuilt.size, 'one line on Devices with its size: ' + JSON.stringify(packLine && {title: packLine.title, size: packLine.size}));
@@ -289,6 +324,7 @@ try {
   await behind.waitFor();
   check(/too little room/.test(await behind.textContent()) && (await behind.getAttribute('data-pack-action')) === 'sync',
     'the pair\'s page says it is behind, and why: ' + await behind.textContent());
+  check(await page.locator('[data-few-sentences]').count() === 0, 'the pack here, over the line, says nothing of few sentences');
   const held = ((await dev.devicePost('/settings/api/devices/overview')).body.settled || []).find(e => e.what === 'pack-held');
   check(held && /too little room/.test(held.why), 'and Devices says it: ' + (held && held.why));
   check((await devGet('/words/api/state?code=it&gloss=en')).pack.words === after.words, 'the pack here is as it was');

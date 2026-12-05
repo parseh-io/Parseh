@@ -32,9 +32,14 @@ tests/cardkit_harness.py serve_it), never the checkout's config/.
         the COMPUTER beside it: tests/sync_harness.py's whole install over TLS
         on 127.0.0.1:<port>, both job switches on (send and accept), Whisper
         and LaTeX as this machine has them.
-    python3 tests/app_device.py words-pack <path> <n>
+    python3 tests/app_device.py words-pack <path> <n> [under|over]
         a Words practice pack of Italian glossed in English at <path> (tests/words_fixture.py's, with <n> words
-        more), written beside it and put in place with one rename, as a computer's build does
+        more), written beside it and put in place with one rename, as a computer's build does; `under` or `over`:
+        its meta's per-level figures (`bands`, as the builder writes them) under or over the line of a pair with
+        few sentences (lib/wordspage.py few_sentences: 18 of the 20 words of levels 1-3, or all 20)
+    python3 tests/app_device.py corpus <path> <outside-json>
+        a corpus of sentences at <path> (lib/corpus.py's empty one) whose meta `outside` is <outside-json>: the
+        collections from outside Tatoeba it was fetched with, as lib/getcorpus.py writes them
     python3 tests/app_device.py post <scheme> <port> <route> [<json>] [<key>]
         one POST to an install on 127.0.0.1 (https: its certificate is not
         checked -- it is the partner the launcher started), with the launch key
@@ -296,7 +301,8 @@ def serve_device(tmp, port):
                         if (tmp / "continue").exists():
                             break
                         time.sleep(.1)
-            if op in ("sync.blob", "sync.unit"):
+            # a0.8.0 batches a pull (sync.units, sync.blobs): those are requests too, traced the same way
+            if op in ("sync.blob", "sync.unit", "sync.units", "sync.blobs"):
                 with (tmp / "requests.jsonl").open("a", encoding="utf-8") as trace:
                     print(json.dumps([op, payload]), file=trace)
             return real_call(partner, op, payload, **kw)
@@ -366,16 +372,36 @@ def post(scheme, port, route, body="{}", key=""):
         c.close()
 
 
-def words_pack(path, n):
+BANDS = {"under": [{"level": 1, "words": 8, "usable": 8}, {"level": 2, "words": 6, "usable": 5},
+                   {"level": 3, "words": 6, "usable": 5}, {"level": 4, "words": 30, "usable": 30}],
+         "over": [{"level": 1, "words": 8, "usable": 8}, {"level": 2, "words": 6, "usable": 6},
+                  {"level": 3, "words": 6, "usable": 6}, {"level": 4, "words": 30, "usable": 0}]}
+
+
+def words_pack(path, n, bands=None):
     import words_fixture as F
     extra = [F.W("parola" + "abcdefghij"[i], 400 + i, [("word", "word", 2)], pos="noun", gloss="word",
                  sents=[F.S("Una parola%s nuova." % "abcdefghij"[i], "A new word.", "parola" + "abcdefghij"[i],
                             "word")]) for i in range(n)]
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".new"
-    F.italian(tmp, extra=extra).close()
+    c = F.italian(tmp, extra=extra)
+    if bands:
+        c.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('bands', ?)", (json.dumps(BANDS[bands]),))
+        c.commit()
+    c.close()
     os.replace(tmp, path)
     print(json.dumps({"path": path, "size": os.path.getsize(path)}))
+
+
+def a_corpus(path, outside):
+    import corpus
+    c = corpus.create(path)
+    c.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('pairs', '12')")
+    c.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('outside', ?)", (outside,))
+    c.commit()
+    c.close()
+    print(json.dumps({"path": path}))
 
 
 def orphan_watch():
@@ -412,8 +438,10 @@ if __name__ == "__main__":
     elif len(sys.argv) == 4 and sys.argv[1] == "partner":
         os.chdir(str(REPO))
         serve_partner(sys.argv[2], int(sys.argv[3]))
-    elif len(sys.argv) == 4 and sys.argv[1] == "words-pack":
-        words_pack(sys.argv[2], int(sys.argv[3]))
+    elif len(sys.argv) in (4, 5) and sys.argv[1] == "words-pack":
+        words_pack(sys.argv[2], int(sys.argv[3]), sys.argv[4] if len(sys.argv) == 5 else None)
+    elif len(sys.argv) == 4 and sys.argv[1] == "corpus":
+        a_corpus(sys.argv[2], sys.argv[3])
     elif len(sys.argv) >= 5 and sys.argv[1] == "post":
         post(*sys.argv[2:7])
     else:

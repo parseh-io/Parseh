@@ -52,6 +52,17 @@ def free_port():
     return p
 
 
+def _die_with_parent():
+    """In the harness's child, before it runs: the kernel kills it (SIGKILL, which a SIGSTOPped server cannot
+    ignore either) when the test process that started it dies, however it dies -- a run killed or timed out
+    leaves no server behind (review §5)."""
+    try:
+        import ctypes
+        ctypes.CDLL("libc.so.6", use_errno=True).prctl(1, signal.SIGKILL)      # PR_SET_PDEATHSIG
+    except (OSError, AttributeError):
+        pass
+
+
 class Install:
     def __init__(self, base, name, env=None, port=None):
         self.tree = os.path.join(base, name)
@@ -60,7 +71,8 @@ class Install:
         self.log = open(os.path.join(base, name + ".log"), "w")
         self.proc = subprocess.Popen(
             [sys.executable, os.path.join(HERE, "sync_harness.py"), "serve", self.tree, str(self.port)],
-            stdout=self.log, stderr=subprocess.STDOUT, env=dict(os.environ, **(env or {})))
+            stdout=self.log, stderr=subprocess.STDOUT, env=dict(os.environ, **(env or {})),
+            preexec_fn=_die_with_parent if sys.platform.startswith("linux") else None)
 
     def post(self, route, body=None, timeout=30):
         c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=timeout)

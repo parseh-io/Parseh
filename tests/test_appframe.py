@@ -87,6 +87,26 @@ class Lists(unittest.TestCase):
             self.assertFalse(appframe.allowed(s), s)
 
 
+    def test_the_words_door_is_a_mobile_page(self):
+        # S4 "Android and the app mode": the Words door is added to appframe's PAGES and to parseh.js's MOBILE_PAGES.
+        # A link to a Words page followed in the mobile mode (route()) must stay on that page, which carries both
+        # layouts: an entry of MOBILE_PAGES matches it and leads to itself (the first match wins, as in route()).
+        js = (ROOT / "lib/parseh.js").read_text(encoding="utf-8")
+        block = js[js.index("var MOBILE_PAGES = ["):js.index("function modeCookie()")]
+        entries = [(re.compile(m.replace("\\/", "/")), to)
+                   for m, to in re.findall(r"\{ match: /(.*?)/, to: '([^']*)' \}", block)]
+        self.assertGreaterEqual(len(entries), 10, "MOBILE_PAGES read")
+
+        def route(path):
+            for rx, to in entries:
+                if rx.match(path):
+                    return rx.sub(lambda m: re.sub(r"\$(\d)", lambda d: m.group(int(d.group(1))) or "", to), path)
+            return None
+        for p in ("/words/", "/words/it-en/", "/words/it-en/study", "/words/fa-en/word/%D8%B3%DA%AF"):
+            self.assertEqual(route(p), p, p + " is routed as a Words page in the mobile mode")
+            self.assertTrue(appframe.allowed(p), p)
+
+
 class Gate(unittest.TestCase):
     def test_off_nothing(self):
         appmode.reload({})

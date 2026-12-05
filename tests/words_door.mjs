@@ -410,7 +410,8 @@ console.log('g) a phone');
 console.log('j) reading and transliteration, keep on form 1, added first, typed is yours, Japanese build, form 4');
 {
   // A word made mature in the tree, with `k` answers behind it: the exercise's draw is seeded by the word, the
-  // day and the answers, so the suite asks the door (the real next()) which k gives the form it drives.
+  // day and the answers, so the suite asks the door (the real next()) which k gives the form it drives.  The day in
+  // that seed is fixed by tests/words_harness.py (SEED_DAY): the same k is found whatever day the suite runs.
   const old = '2026-01-10T09:00:00+00:00';
   const mature = (head, k) => JSON.stringify({head, trans: '', level: 1, rank: 40, introduced: old,
     state: {state: 'review', due: '2026-01-11T09:00:00+00:00', step: 0, interval: 40, ease: 2.5, reps: 6, lapses: 0, last_review: old},
@@ -423,7 +424,7 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
     for (let k = k0; k < k0 + 60; k++) {
       await Deno.writeTextFile(sched(pair, key), make(key, k));
       const r = (await api('/words/api/next', {code, gloss, filter: {}})).json;
-      if (r && r.unit === key && want(r)) return r;
+      if (r && r.unit === key && want(r)) { console.log(`     (${pair} ${key}: drawn after ${k - k0 + 1} of at most 60 tries)`); return r; }
     }
     throw Error(`FAIL: ${pair} ${key}: the wanted form was never drawn`);
   }
@@ -448,6 +449,10 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
   assert(!(await tl.isVisible()), 'Hide transliterations hides it');
   await page.locator('#study-stage .ex-translit-switch').click();
   assert(await tl.isVisible(), 'and Show transliterations brings it back');
+  // which of the word's two sentences is drawn is seeded by the day (wordstore.next): each is checked as what it
+  // is -- the dog's sentence holds a harder word, the other none -- so neither day passes on an assertion skipped
+  eq((r.help || []).length > 0, /xāb/.test(line), 'Persian: a harder word is marked exactly when the sentence holds one (' +
+     (/xāb/.test(line) ? 'the dog\'s sentence, خواب' : 'the other sentence, none') + ')');
   if ((r.help || []).length) {
     // the dog's sentence holds a harder word, خواب: marked in its right-to-left run, its meaning on a click
     const help = page.locator('#study-stage .wd-help');
@@ -483,12 +488,15 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
   await until(() => kb.textContent().then(t => t === 'Type this word again'), 5000, 'the button turned');
   let w = (await api('/words/api/word?code=it&gloss=en&key=cane')).json;
   assert(w.units.every(u => u.form1), 'kept in the word\'s schedule file');
+  let caneDrawn = 0;
   for (let k = 0; k < 8; k++) {
     await Deno.writeTextFile(sched('it-en', 'cane'), JSON.stringify(Object.assign(JSON.parse(mature('cane', k)),
       {form1: JSON.parse(await Deno.readTextFile(sched('it-en', 'cane'))).form1 || {on: true, at: old}})));
     const x = (await api('/words/api/next', {code: 'it', gloss: 'en', filter: {}})).json;
-    if (x.unit === 'cane') eq(x.form, 1, `a mature word kept on the bank: form 1 (${k} answers behind it)`);
+    if (x.unit === 'cane') { caneDrawn++; eq(x.form, 1, `a mature word kept on the bank: form 1 (${k} answers behind it)`); }
   }
+  // the loop above asserts only when cane is the word drawn: it must have been, or it held nothing
+  eq(caneDrawn, 8, 'cane, the one word due, was drawn each of the 8 times, each time a bank cloze');
   await page.close();
   // one of the learner's own chunks names the video it came from and where in it, on a phone in the app mode (its
   // cookie shown to the page as d) below does) as on the computer; and the pack's card names its sources there too
@@ -627,9 +635,16 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
     page = await studyFirst(ctx || desk, '/words/it-en/study', where + ' inner hint');
     const inner = page.locator('#study-stage .ex-hint');
     eq(await inner.count(), 1, where + ': the typed blank has its own Hint');
-    if (await page.locator('#btn-hint').isVisible()) {
+    // ONE HINT BUTTON FOR ONE HINT: the page's own Hint offers only what the exercise's does not (the meaning in the
+    // translation, a pictogram not shown) -- shown with something to give, hidden with nothing; never the letter
+    const hx = (await cur(page)).hint || {}, rx = await cur(page);
+    const more = !!(hx.gloss_hit && !/<strong>|class="seg-colour/.test(rx.html || '')) ||
+      !!(hx.picture && !(await page.locator('#study-stage img[src*="/arasaac/"]').count()));
+    eq(await page.locator('#btn-hint').isVisible(), more, where + ': the page\'s Hint is shown exactly when it has more than the first letter to give (' + more + ')');
+    if (more) {
       await page.locator('#btn-hint').click();
-      assert(!/It begins with/.test(await page.locator('#wd-hint').textContent()), where + ': the page\'s Hint does not say the first letter twice');
+      const said = await page.locator('#wd-hint').textContent();
+      assert((await page.locator('#wd-hint').innerHTML()).trim() && !/It begins with/.test(said), where + ': the page\'s Hint gives its own and does not say the first letter twice: ' + said);
       await page.reload();
       await until(() => cur(page), 10000, 'the exercise again');
     }
@@ -868,7 +883,9 @@ await desk.close();
 console.log('i) nothing went wrong');
 if (browser) await browser.close();
 try { hub.kill('SIGTERM'); } catch (_) {}
-await sleep(300);
+// its end awaited, not slept on: the log is whole (a traceback printed on the way out is read below) and the
+// server's atexit has removed its copies of the fixture templates (words_fixture.py) before the tree goes
+await hub.status;
 const fails = [];
 try {
   eq(errors, [], 'no page threw or logged an error');

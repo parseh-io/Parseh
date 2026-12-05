@@ -231,8 +231,8 @@ class TwoComputers(Base):
         self.assertEqual(B.read(rel + "/markdown/en/n1/source.md"), b"a note\n")
         self.assertEqual(self.shelf(B), {("fa", "Ch"): ["vidAAAAAAA1"]}, "under its new heading")
         self.assertEqual(self.units(A), self.units(B))
-        for inst in (A, B):
-            self.assertFalse(hasattr(R, "questions"))
+        self.assertFalse(hasattr(R, "questions"))           # the module asks none (a0.8.0)...
+        for inst in (A, B):                                 # ...and neither install holds one
             self.assertEqual(self.on(inst, X.pending), [], inst.name)
         # and nothing more either way
         again = self.pull(A, B)
@@ -314,8 +314,8 @@ class ADevice(Base):
         self.assertEqual(got["sent"]["theirs"]["moved"], [[uid, "video:persian/vidAAAAAAA1"]])
         self.assertEqual(self.shelf(C), {("fa", "Ch"): ["vidAAAAAAA1"]})
         self.assertEqual(C.read("youtube/videos/persian/vidAAAAAAA1/media.mp4"), FILM)
-        for inst in (C, D):
-            self.assertFalse(hasattr(R, "questions"))
+        for inst in (C, D):                                 # neither install holds a question
+            self.assertEqual(self.on(inst, X.pending), [], inst.name)
         self.assertEqual(self.units(C), self.units(D))
         # on the computer: the device's pull renames its own
         self.on(C, vidlang.change, C.p("youtube/videos/persian/vidAAAAAAA1"), "ar")
@@ -323,8 +323,8 @@ class ADevice(Base):
         self.assertEqual(got["moved"], [["video:persian/vidAAAAAAA1", "video:arabic/vidAAAAAAA1"]])
         self.assertLess(got["blobs"]["bytes"], len(FILM) // 4)
         self.assertEqual(self.shelf(D), {("ar", "Ch"): ["vidAAAAAAA1"]})
-        for inst in (C, D):
-            self.assertFalse(hasattr(R, "questions"))
+        for inst in (C, D):                                 # neither install holds a question
+            self.assertEqual(self.on(inst, X.pending), [], inst.name)
         self.assertEqual(self.units(C), self.units(D))
 
 

@@ -31,7 +31,7 @@ import types
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from syncfake import World      # noqa: E402
+from syncfake import World, logged_at      # noqa: E402
 from test_sync_jobs import book, fake_build, fake_words, BOOK, CAN, CANNOT   # noqa: E402
 import clips                    # noqa: E402
 import decks                    # noqa: E402
@@ -224,10 +224,11 @@ class CallsOnly(unittest.TestCase):
         uid, rel = self.doc_on(self.C)
         self.dsync()
         order = (self.C, self.D) if newer == "D" else (self.D, self.C)
-        for inst in order:                                  # each change recorded in its own log, in this order
+        at = time.time() + 60
+        for i, inst in enumerate(order):                    # each change recorded in its own log, in this order:
             inst.w(rel, DOC.replace("line two", "line two, as %s wrote it" % inst.name))
-            self.units(inst)
-            time.sleep(0.05)
+            with logged_at(at + i):                         # its stamp set here, never the clock between two writes
+                self.units(inst)
         got = self.dsync()
         self.assertEqual(got["held"], [], got)
         self.assertEqual(got["sent"]["theirs"]["held"], [], got)

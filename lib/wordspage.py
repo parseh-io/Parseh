@@ -499,7 +499,8 @@ def fetch_dict_for_pack(code, gloss, say=print, progress=None, cancel=None, hold
     size = (dp.get("plan") or {}).get("download") or 0
     if hold:
         hold(size)
-    say("Getting the dictionary for %s (%s): the sentences are too few to group and gloss the words alone"
+    say("Getting the dictionary for %s (%s): the sentences cannot group and gloss the words alone "
+        "(most words appear in one or two of them)"
         % (L.name, download.size_text(size) if size else "its size is not known"))
     try:
         getdict.build(L.key, say=lambda *_a: None, progress=progress, cancel=cancel)
