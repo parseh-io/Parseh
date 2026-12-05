@@ -76,8 +76,12 @@ try {
   const sha = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', file)), x => x.toString(16).padStart(2,'0')).join('');
   const offsets = requests.filter(([op,o]) => op === 'sync.blob' && o.sha === sha).map(([,o]) => o.offset);
   check(JSON.stringify(offsets) === JSON.stringify([0, MiB, 2*MiB, 3*MiB]), 'Committed chunk offsets sent once: ' + offsets);
-  check(requests.filter(([op,o]) => op === 'sync.unit' && o.unit === 'book:english/a-short').length === 1,
-    'The completed book was requested exactly once across both processes');
+  // asked alone (sync.unit) or in a batch (sync.units, a0.8.0): one request in all, across both processes
+  const asks = uid => requests.filter(([op,o]) => (op === 'sync.unit' && o.unit === uid) ||
+                                                 (op === 'sync.units' && (o.units || []).includes(uid))).length;
+  check(asks('book:english/z-long') >= 1, 'The trace sees the books asked for: ' + asks('book:english/z-long'));
+  check(asks('book:english/a-short') === 1,
+    'The completed book was requested exactly once across both processes: ' + asks('book:english/a-short'));
   await dev.page.waitForFunction(async () => !(await (await fetch('/__work')).json()).busy);
   await dev.page.waitForFunction(() => !document.querySelector('[data-sync-progress]:not([hidden]) progress:not([hidden])'));
   const summary = dev.page.locator('[data-sync-progress]:visible').filter({hasText: /received|sent/});

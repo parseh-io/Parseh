@@ -67,6 +67,26 @@ _SHELVES = (("books", "books"), ("videos", "youtube/videos"), ("anki", "youtube/
             ("words", "words"))
 
 
+@contextlib.contextmanager
+def logged_at(when):
+    """Every change a change log records inside this block is stamped `when` (synclog's row `at`, which the rules'
+    "the newest wins" reads).  Two changes made on two installs are then ordered by the test -- `with
+    logged_at(t + 1)` after `with logged_at(t)` -- never by the real clock between two writes."""
+    real = synclog.time
+
+    class Clock:
+        def __getattr__(self, name):
+            return getattr(real, name)
+
+        def time(self):
+            return float(when)
+    synclog.time = Clock()
+    try:
+        yield
+    finally:
+        synclog.time = real
+
+
 class Unreachable(Exception):
     pass
 
@@ -148,13 +168,17 @@ class World:
         syncexchange.ALIVE_EVERY = 0
         syncexchange.register()
         self.installs = []
-        for n in self.names:
-            inst = Install(self, n)
-            setattr(self, n, inst)
-            self.installs.append(inst)
-            with self.on(inst):
-                inst.id = syncid.install_id()
-            self.reachable[inst.id] = True
+        try:
+            for n in self.names:
+                inst = Install(self, n)
+                self.installs.append(inst)                  # listed at once: __exit__ removes its tree
+                setattr(self, n, inst)
+                with self.on(inst):
+                    inst.id = syncid.install_id()
+                self.reachable[inst.id] = True
+        except BaseException:
+            self.__exit__(None, None, None)                 # a World half made leaves no tree behind
+            raise
         return self
 
     def __exit__(self, *exc):

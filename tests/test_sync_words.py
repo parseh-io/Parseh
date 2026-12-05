@@ -31,7 +31,7 @@ from datetime import timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from synctree import SyncTree                  # noqa: E402
-from syncfake import World                     # noqa: E402
+from syncfake import World, logged_at         # noqa: E402
 import test_wordstore as TW                    # noqa: E402
 import words_fixture as F                      # noqa: E402
 import corpus                                  # noqa: E402
@@ -128,17 +128,18 @@ class Units(SyncTree):
 class Rules(unittest.TestCase):
     def setUp(self):
         self.w = World("A", "B").__enter__()
+        self.addCleanup(self.w.__exit__, None, None, None)     # first: its trees go whatever fails after this
         self.A, self.B = self.w.A, self.w.B
         self._rules = dict(X.RULES)
         self._hooks = (list(X.ON_TAKEN), list(X.BEFORE_PULL), list(X.AFTER_PULL))
+        self.addCleanup(self.restore)
         R.install()
 
-    def tearDown(self):
+    def restore(self):
         X.RULES.clear()
         X.RULES.update(self._rules)
         X.ON_TAKEN[:], X.BEFORE_PULL[:], X.AFTER_PULL[:] = self._hooks
         R.close()
-        self.w.__exit__(None, None, None)
 
     def both(self):
         with self.w.on(self.A):
@@ -251,16 +252,39 @@ class Rules(unittest.TestCase):
             self.assertIn("text:abcdef012345", json.loads(inst.read(P))["refs"], inst.name)
         self.quiet()
 
+    def test_a_deletion_against_an_untouched_live_list_keeps_it(self):
+        # S2 (docs/sync.md): a deletion of a unit untouched on the other side since they agreed is TAKEN there --
+        # except Words' blocked list, whose union with nothing is the list (lib/syncexchange.py situation(): the
+        # wordblock "deletion" when the partner is merely behind).  Deleted on A, untouched on B: B keeps it, no
+        # question, and A has it back after the sync.
+        A, B = self.A, self.B
+        P = "words/it-en/blocked.json"
+        A.w(P, json.dumps({"refs": {"tatoeba:1-2": {"at": "2026-12-01T10:00:00+00:00", "src": "uno"}}}))
+        self.both()
+        self.assertEqual(B.read(P), A.read(P))
+        os.unlink(A.p(P))
+        self.units(A)                                               # A's log has the deletion; B's list untouched
+        with self.w.on(B):
+            got = X.sync_with(A.id)
+        self.assertEqual(got["held"], [], got)
+        self.assertIn("tatoeba:1-2", json.loads(B.read(P))["refs"], "the untouched list is kept against the deletion")
+        self.both()
+        for inst in (A, B):
+            self.assertEqual(sorted(json.loads(inst.read(P))["refs"]), ["tatoeba:1-2"], inst.name)
+        self.quiet()
+
     def test_a_pairs_settings_changed_on_both_the_newer_wins(self):
         A, B = self.A, self.B
         P = "words/it-en/pair.json"
         A.w(P, json.dumps({"settings": {}}))
         self.both()
+        at = time.time() + 60                                       # each stamp set here, never the clock between
         A.w(P, json.dumps({"settings": {"new_per_day": 5}}))
-        self.units(A)
-        time.sleep(0.05)
+        with logged_at(at):
+            self.units(A)
         B.w(P, json.dumps({"settings": {"new_per_day": 40}}))       # the newer
-        self.units(B)
+        with logged_at(at + 1):
+            self.units(B)
         with self.w.on(A):
             got = X.sync_with(B.id)
             self.assertEqual(got["held"], [])

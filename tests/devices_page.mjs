@@ -115,9 +115,16 @@ try {
   has(await p.locator('[data-sync-ood]').textContent(), 'Out of date', 'the PDF is marked out of date');
   eq(await p.locator('[data-sync-ood] button[data-sync-rebuild]').textContent(), 'Build again', 'with the page’s own build behind a button');
   eq(await p.locator('[data-sync-banner]').count(), 0, 'no question banner on a document');
-  await p.goto(base + '/books/persian/demo/index.html');
-  await sleep(1500);
-  eq(await p.locator('[data-sync-banner]').count(), 0, 'nor on a book');
+  // nor anywhere: no script of the pages draws a question banner any more (sync asks no questions, a0.8.0), which a
+  // book's page, read after a wait, could only show by a count of nothing -- so the scripts are read instead
+  const banners = [];
+  for (const dir of ['lib', 'markdown/app/static', 'markdown/app/templates', 'youtube/lib']) {
+    for await (const f of Deno.readDir(root + '/' + dir)) {
+      if (!f.isFile || !/\.(js|html|py)$/.test(f.name)) continue;
+      if (/data-sync-banner/.test(await Deno.readTextFile(root + '/' + dir + '/' + f.name))) banners.push(dir + '/' + f.name);
+    }
+  }
+  eq(banners, [], 'nor on a book or any page: no script draws a question banner (data-sync-banner)');
 
   // i) phone width: the door, the settled lines, the delete box
   const phone = await browser.newContext({viewport: {width: 390, height: 800}, isMobile: true, hasTouch: true});
@@ -216,7 +223,7 @@ try {
   assert(true, 'and lets go when it is left');
   await ed.close();
   await Deno.writeTextFile(work + '/hold-write', '1');
-  await sleep(300);
+  await until(async () => !!(await Deno.stat(work + '/hold-write.held').catch(() => null)), 'the sync holds the document', 10000);
   const ed2 = await ctx.newPage();
   await ed2.goto(base + `/studio/doc/${seeded.doc}/edit`);
   await ed2.click('[data-sync-other] [data-box="keep"]');

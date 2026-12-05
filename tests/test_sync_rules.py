@@ -28,7 +28,7 @@ import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from syncfake import World      # noqa: E402
+from syncfake import World, logged_at      # noqa: E402
 import clips                    # noqa: E402
 import decks                    # noqa: E402
 import prefs                    # noqa: E402
@@ -147,11 +147,12 @@ class Rules(unittest.TestCase):
         self.both(A, B)
         A.w("youtube/anki/seen.json", json.dumps({"g1": "2026-11-01", "gA": "2026-11-20"}))
         B.w("youtube/anki/seen.json", json.dumps({"g1": "2026-11-01", "gB": "2026-11-21"}))
-        with w.on(A):
-            clips._write_json(os.path.join(clips.DIR, "k.mp3.json"), {"lang": "fa", "note": "A"})
-        time.sleep(1.1)
-        with w.on(B):
-            clips._write_json(os.path.join(clips.DIR, "k.mp3.json"), {"lang": "fa", "note": "B"})
+        at = time.time() + 60
+        for i, (inst, note) in enumerate(((A, "A"), (B, "B"))):   # B's change the newer, by its log's stamp
+            with logged_at(at + i):
+                with w.on(inst):
+                    clips._write_json(os.path.join(clips.DIR, "k.mp3.json"), {"lang": "fa", "note": note})
+                self.units(inst)
         got = self.both(A, B)
         self.assertEqual(got["held"], [], got)
         self.both(B, A)
@@ -172,10 +173,11 @@ class Rules(unittest.TestCase):
         self.both(A, B)
         rel = "markdown/library/" + uid[4:] + "/source.md"
         order = (A, B) if newer == "B" else (B, A)
-        for inst in order:                                  # each change recorded in its own log, in this order
+        at = time.time() + 60
+        for i, inst in enumerate(order):                    # each change recorded in its own log, in this order:
             inst.w(rel, DOC.replace("line two", "line two, as %s wrote it" % inst.name))
-            self.units(inst)
-            time.sleep(0.05)
+            with logged_at(at + i):                         # its stamp set here, never the clock between two writes
+                self.units(inst)
         a, b = (A, B) if first == "A" else (B, A)
         got = self.both(a, b)
         self.assertEqual(got["held"], [], got)              # never asked

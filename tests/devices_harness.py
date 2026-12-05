@@ -89,13 +89,15 @@ def serve_tree(tmp, port):
     import synclock
 
     def hold():
-        flag = tmp / "hold-write"
+        flag, held = tmp / "hold-write", tmp / "hold-write.held"
         while True:
             if flag.exists():
                 try:
                     with synclock.sync_write(doc_uid):
+                        held.write_text("1")            # said once it holds: the test waits for this, not a time
                         while flag.exists():
                             time.sleep(0.05)
+                        held.unlink()
                 except synclock.Busy:
                     pass
             time.sleep(0.05)
