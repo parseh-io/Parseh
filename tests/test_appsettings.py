@@ -35,6 +35,50 @@ import scratch                                                 # noqa: E402
 DAY = 86400.0
 TMP = Path(os.environ.get("HOME", "/tmp")) / ".cache" / "parseh-tests-tmp"
 
+# Every store of config/ this module's code reaches points at a temporary tree (tests/test_harness_stores.py asks it
+# of every harness). appsettings.summary() reads the sync state since a0.8.0 (syncexchange.status(), syncid.identity(),
+# lib/lastknown.py), and syncid.identity() MAKES an identity when there is none: left at config/, two tests wrote
+# config/sync/{identity.json,exchange.sqlite,log.sqlite}, and the next modules of the run took that identity for this
+# computer's (test_sync_identity, test_wordspage). prefs.STORE is the root synclog.home() and lastknown.STORE fall back
+# to; the two are named as well, so that the tree holds whatever a test sets back.
+# The identity is made with appmode.on() patched true, so syncid.machine() would also be worked out as an app's
+# (" device") and kept for the rest of the process: this module's computer is a machine of its own (syncid.MACHINE),
+# and the process's own is put back as it was (test_sync_identity's copied() reads it after this module).
+_STORES = {}
+
+
+def setUpModule():
+    import lastknown
+    import prefs
+    import synclog
+    import syncid
+    TMP.mkdir(parents=True, exist_ok=True)
+    d = tempfile.mkdtemp(prefix="appsettings-config-", dir=TMP)
+    _STORES.update(dir=d, was=(prefs.STORE, synclog.HOME, lastknown.STORE),
+                   machine=(syncid.MACHINE, dict(syncid._MACHINE)))
+    syncid.MACHINE = lambda: ("b" * 64, "Test computer")
+    prefs.STORE = os.path.join(d, "prefs.json")
+    synclog.HOME = os.path.join(d, "sync")
+    lastknown.STORE = os.path.join(d, "lastknown.json")
+    lastknown.reset()
+
+
+def tearDownModule():
+    import shutil
+    import lastknown
+    import prefs
+    import synclog
+    import syncexchange
+    import syncid
+    synclog.close()
+    syncexchange.close()
+    lastknown.reset()
+    prefs.STORE, synclog.HOME, lastknown.STORE = _STORES["was"]
+    syncid.MACHINE, was = _STORES["machine"]
+    syncid._MACHINE.clear()
+    syncid._MACHINE.update(was)
+    shutil.rmtree(_STORES["dir"], ignore_errors=True)
+
 
 def _zip(path, files):
     with zipfile.ZipFile(path, "w") as zf:
