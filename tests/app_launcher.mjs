@@ -64,6 +64,9 @@ try {
     }
   }
   const quietFrom = dev.calls.length;
+  const launchSaid = dev.calls.filter(c => c.method === 'busy' || c.method === 'idle');
+  if (launchSaid.length) console.log('  (the launch\'s own work, said by the forms\' pages: ' +
+    launchSaid.map(c => c.method + (c.method === 'busy' ? ' ' + (/"line":"([^"]*)"/.exec(c.args) || [])[1] : '')).join(', ') + ')');
   // the page's watcher (lib/syncprogress.js, a worker) asks /__work, hands the answer to the page, then asks again
   // with the answer's cursor: once that second ask is out, the page has been handed its first answer -- read the
   // calls after that, or a check of "said nothing" passes before the page has said anything at all
@@ -85,8 +88,12 @@ try {
   eq([got[0].saved, got[1], got[2], got[3], got[4].shown], [true, 'hourly-wifi', 'hourly-wifi', 'refused', true],
      'save, setBackgroundSync, backgroundSync, a choice refused, notify');
   eq(await Deno.readTextFile(dev.downloads + '/hello.txt'), 'سلام', 'save wrote the bytes into downloads/ beside the tree');
-  eq(dev.calls.map(c => c.method).filter(m => m !== 'version' && m !== 'deviceId'),
-     ['save', 'setBackgroundSync', 'backgroundSync', 'notify'], 'every call was logged (a refused choice never reached it)');
+  // (the calls from the quiet page on: a form's page above may have said the launch's own work, busy, and been
+  // closed before it ended -- its idle then never comes, as a page that goes away leaves it to the next)
+  eq(dev.calls.slice(quietFrom).map(c => c.method).filter(m => m !== 'version' && m !== 'deviceId'),
+     ['save', 'setBackgroundSync', 'backgroundSync', 'notify'], 'every call was logged (a refused choice never reached it)' +
+     (dev.calls.slice(quietFrom).some(c => c.method === 'busy' || c.method === 'idle') ? ': the work said ' +
+      JSON.stringify(dev.calls.slice(quietFrom).filter(c => c.method === 'busy' || c.method === 'idle')) : ''));
 
   // turned without a reload
   await dev.page.evaluate(() => { window.__stillHere = 1; });
