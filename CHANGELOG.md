@@ -21,6 +21,19 @@
 - A practice pack brought by a sync counts as received, and one fetched on a tap is not listed as settled
 - The sync's boxes read in the dark theme
 
+### Changed
+- Words: a device with no practice pack shows only how to get one: the offer, Pair a computer, or the computer that does not answer
+- Words: the language list keeps each language's two names apart, and on a device says which pack is here or offered
+- Words: each tick of a pair's settings sits on one row beside its words, the whole row to tap
+- Words: no pictograms is said in one sentence, with Get the pictures for Words on the pair's page
+- Words: the pack's card says each missing thing once, and its button says what it does
+- Words: the basic-concept check moves into Where the levels come from, closed, in plain words
+- Words: Ready, built with a readable day
+- One size for each download on the Words pages and Settings → Reading help, every size named
+- Words: the placement test has one name on its card, button and sheet
+- Words: on a phone, Where the levels come from and A machine's reading fold
+- Words: links in the page's own colour
+
 ## [a0.7.5] - 2026-12-03
 ### Added
 - Work cut off by a restart goes on: downloads, files fetched from a computer, jobs, films sent, backup loads

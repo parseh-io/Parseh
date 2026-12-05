@@ -153,9 +153,10 @@ for (const phone of [false, true]) {
   // says that (the build gets the frequency list and the dictionary first) in other words than the line's
   const tie = hi.locator('[data-status] [data-wd-build-freq], [data-status] [data-wd-build-dict]');
   eq(await tie.count(), 2, where + ': Hindi\'s sentences tie most words: the build gets the list and the dictionary first');
-  // the frequency list's line says its size before the button is pressed (lib/getfreq.py FILES: hi_full.txt, 428 KB)
+  // the frequency list's line says its size before the button is pressed (lib/getfreq.py FILES: hi_full.txt, 437,828
+  // bytes), as Settings -> Reading help says it: one size function for both (the UI review's finding 15)
   eq((await hi.locator('[data-status] [data-wd-build-freq]').textContent()).match(/gets the frequency list for Hindi \(([^)]*)\)/)?.[1],
-     '428 KB', where + ': the frequency list\'s line says its size');
+     '438 KB', where + ': the frequency list\'s line says its size');
   const freqRow = hi.locator('[data-wd-freq]');
   if (await freqRow.count()) eq(await freqRow.getAttribute('data-freq'), 'none', where + ': the frequency list\'s row is the thin pair\'s');
   for (const t of [...await tie.allTextContents(), ...await freqRow.allTextContents()])

@@ -596,6 +596,22 @@ body.index main.settings.rh{max-width:60rem;padding:22px 16px 60px}
 }
 """
 
+# ONE SIZE FOR A DOWNLOAD, WHEREVER IT IS NAMED (a0.8.0 UI review, finding 15): the Words door's pair page and
+# this page said the same translation model as "26 MB" and "27 MB" (one counted 2^20 bytes, the other 10^6).  Both
+# now draw every size with this one function, in decimal units as lib/download.py size_text does (a plain space before the unit,
+# as the other pages' tests read it): the rows below (ROW_JS, which Settings -> Speech to text and Pictograms share)
+# and lib/wordspage.py, which puts it in the Words door's pages.
+SIZE_JS = r"""
+  window.ParsehSize = function (n) {
+    if (n == null || n === '') return '';
+    n = +n || 0;
+    if (n <= 0) return '0 MB';
+    if (n >= 1e9) return (n / 1e9).toFixed(1) + ' GB';
+    if (n >= 1e6) return Math.round(n / 1e6) + ' MB';
+    return Math.max(1, Math.round(n / 1e3)) + ' KB';
+  };
+"""
+
 # THE ROW HELPERS both pages' scripts share: the time left (worked out from how fast the
 # bytes have been coming), a state's pill, sizes, escaping.  A row is drawn on this page
 # (the dictionaries, the corpora, the models) and on Settings -> Speech to text
@@ -604,11 +620,8 @@ ROW_JS = r"""
   var samples = {};        // how far each job was, and when: the time left is worked out from these
   var esc = function (s) { return String(s == null ? '' : s).replace(/[<>&"]/g, function (c) {
     return {'<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;'}[c]; }); };
-  function MB(n) {
-    if (n == null) return '';
-    if (n >= 1e9) return (n / 1e9).toFixed(1) + ' GB';
-    return Math.max(1, Math.round(n / 1e6)) + ' MB';
-  }
+/*SIZE_JS*/
+  function MB(n) { return n == null ? '' : window.ParsehSize(n); }
   /* ---- the time left: from how fast the bytes have been coming, smoothed,
      rounded so it does not jitter, and not said until there is a rate */
   function sample(id, j) {
@@ -636,7 +649,7 @@ ROW_JS = r"""
   function pill(cls, glyph, word) {
     return '<span class="st ' + cls + '"><i>' + glyph + '</i> ' + esc(word) + '</span>';
   }
-"""
+""".replace("/*SIZE_JS*/", SIZE_JS)
 
 
 SCRIPT = r"""
@@ -1008,6 +1021,13 @@ SCRIPT = r"""
       '</div>' + (q ? ask(q, 'all:' + L.code) : '') + '</div>' +
       rows.map(row).join('') + '</section>';
   }
+  function sizeLabel(r) {
+    var what = {dict: 'dictionary', components: 'character components', corpus: 'sentences', model: 'translation model',
+                words: 'word models', freq: 'frequency list'}[r.kind] || String(r.name || r.kind).toLowerCase();
+    // a variety's row is named "… · Egyptian Arabic": its size says whose it is
+    var v = / · (.+)$/.exec(r.name || '');
+    return v && (r.kind === 'dict' || r.kind === 'corpus') ? what + ', ' + v[1] : what;
+  }
   function oneLine(L) {
     var rows = rowsOf(L), c = counts(rows), bits = [];
     var running = rows.filter(function (r) { return r.job && r.job.running; })[0];
@@ -1017,9 +1037,11 @@ SCRIPT = r"""
       : pill('not', '○', 'Nothing yet');
     if (failed) bits.push(esc(failed.name.toLowerCase()) + ': ' + esc(failed.job.error));
     else rows.forEach(function (r) {
+      // EVERY SIZE SAYS WHAT IT IS (finding 15): the frequency list's and the word models' were bare numbers, and
+      // two dialects' sentences read "sentences 36 MB · sentences 36 MB": each is named by its variety
       var p = size(r.kind, r.key);
       if (!r.have && !r.na && p.measured && p.download != null)
-        bits.push(esc({dict: 'dictionary', components: 'components', corpus: 'sentences', model: 'model'}[r.kind]) + ' ' + MB(p.download));
+        bits.push(esc(sizeLabel(r)) + ' ' + MB(p.download));
     });
     return '<div class="orow" data-other="' + L.code + '"><div class="on1">' + esc(L.name) +
       '<span class="nat" lang="' + L.code + '"' + dirOf(L.code) + '>' + esc(L.native) + '</span></div>' +

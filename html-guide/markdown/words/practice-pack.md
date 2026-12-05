@@ -15,7 +15,7 @@ A pair with no sentences says so on its page: *The door makes its
 exercises from sentences people translated (Tatoeba). There are none for
 Italian glossed in English on this computer yet.*
 
-1. Press **Get them…**. A sheet says what the download weighs, what will be
+1. Press **Get the sentences here · *size*…**. A sheet says what the download weighs, what will be
    kept, and how much room the computer has left, before anything is
    fetched.
 2. Press **Get**. The line under the button follows the download.
@@ -79,7 +79,7 @@ minutes, once:
 (measured on one computer; yours may be slower.)
 
 A build stopped by a restart starts again on its own. When it is done the
-card says **Ready**, the day it was made, and what its words really have —
+card says **Ready, built** and the day (*Ready, built 4 Dec 2026*), and what its words really have —
 Tatoeba's sentence numbers and authors, Wiktionary's example sentences,
 senses split by translation *with the dictionary's help* or *from the
 sentences alone*, topics and where they come from (Wiktionary's labels,
@@ -100,8 +100,10 @@ not named.
 - **the English synonyms** (WordNet) keep a word that would also fit out of
   the wrong answers, and give topics;
 - **the pictograms** of **Settings → Pictograms (ARASAAC)** give pictures.
-  Without them the card says *No pictograms are on this computer: the
-  exercises have no pictures*;
+  Without them the card says, in one sentence, *No pictograms are on this
+  computer, so the exercises have no pictures*, with the way to get them
+  there: **Get the pictures for Words · *size*…** for just the pictures this
+  pack's words name, or **Settings → Pictograms** for every one;
 - **your books and videos** of the pair give sentences of your own and a
   topic each.
 
@@ -128,6 +130,10 @@ pack is built again from the new sentences afterwards, as above.
 
 A dictionary installed or fetched again after the pack is yours to bring
 in: the card says *The pack is behind*, and why, with **Build it again**.
+A pack whose sentences are not on this computer (one brought from
+elsewhere) needs them to be built again: the card says so, and its one
+button is **Get the sentences and build · *size*…** — the pack is built
+again by itself once they are here.
 A large pack takes minutes, so it is never started behind your back for
 that. Your progress is untouched either way: it is kept by the word, not
 by the pack.
@@ -187,4 +193,13 @@ the dictionary first**, and the card says so before you press the button,
 with the size on it: *Build the practice pack · 96 MB* for Persian, for
 instance (Wiktionary, extracted by kaikki.org, CC BY-SA 4.0). It is the
 same dictionary the reading help fetches. Without a network the pack is
-built without it, and the card says why: build it again once online.
+built without it, and the card says so once, in that same line: *The last
+build could not get the dictionary for Turkish (no network answered)…*;
+the next build tries again. The frequency list a small pair's build gets
+first is said the same way.
+
+**Where the levels come from** also says how well the first levels cover
+everyday meanings — water, dog, to eat — under *How many everyday meanings
+the first levels cover*, closed until you open it: how many of the basic
+list's 207 meanings have a word in levels 1 and 2, the words moved up to
+level 2 so that their meaning comes early, and the meanings still missing.

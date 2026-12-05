@@ -211,6 +211,10 @@ assert(await page.evaluate(() => document.documentElement.hasAttribute('data-app
 // a device never builds (a0.8.0, lane D): the frequency list serves a build only, so its row is not shown there
 eq(await page.locator('[data-wd-freq]').getAttribute('data-freq'), 'device', 'the frequency list\'s row is not shown on a device');
 eq(await page.locator('[data-wd-freq-get]').count(), 0, 'and no Get for it');
+// the pair's page shorter on a phone (the UI review's finding 17): the card folds there, and a tap opens it
+eq(await page.locator('details[data-wd-sources]').evaluate(d => d.open), false, 'on a phone the card is folded');
+await page.locator('details[data-wd-sources] > summary').tap();
+eq(await page.locator('details[data-wd-sources]').evaluate(d => d.open), true, 'a tap opens it');
 const got2 = await importList(page);
 assert(/^Read 53 lines/.test(got2.said), 'a list imported by a finger');
 eq(await names(page), ['Level 1 · A1', 'Level 2 · B1', 'Level 3'], 'names the levels in the app too');
