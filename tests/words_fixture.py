@@ -61,38 +61,24 @@ def solo_words():
     ]
 
 
-_TEMPLATES = {}
-
-
-def _forget():
-    for t in _TEMPLATES.values():
-        try:
-            os.unlink(t)
-        except OSError:
-            pass
-
-
-import atexit                                                  # noqa: E402
-atexit.register(_forget)
+_TEMPLATES = {}       # signature -> the pack's bytes: kept in memory, so a killed run leaves no file behind
 
 
 def make(path, lang, gloss, words, bands=None):
     """The pack at `path`.  Creating a pack's tables costs a second on a disk
     that syncs every statement, so each distinct pack is made once per run and
-    copied after."""
+    its bytes written again after."""
     import hashlib
-    import shutil
     import sqlite3
-    import tempfile
     sig = hashlib.sha1(json.dumps([lang, gloss, words, bands], sort_keys=True).encode()).hexdigest()
-    if sig in _TEMPLATES and os.path.isfile(_TEMPLATES[sig]):
+    if sig in _TEMPLATES:
         os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-        shutil.copyfile(_TEMPLATES[sig], path)
+        with open(path, "wb") as f:
+            f.write(_TEMPLATES[sig])
         return sqlite3.connect(path)
     c = _make(path, lang, gloss, words, bands)
-    keep = os.path.join(tempfile.gettempdir(), "words-fixture-%s-%d.db" % (sig[:12], os.getpid()))
-    shutil.copyfile(path, keep)
-    _TEMPLATES[sig] = keep
+    with open(path, "rb") as f:
+        _TEMPLATES[sig] = f.read()
     return c
 
 
