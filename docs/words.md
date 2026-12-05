@@ -591,8 +591,11 @@ As built (lane C, 3 December 2026), in more detail:
   (wordgen forms 6–8, origin `dictionary`), as any word with a gloss and no sentence. `meta.core` (JSON):
   `{list, source, licence, levels, concepts, covered, seeded, moved, missing: [{n, concept, status, word?,
   level?}]}` (`moved`: the words `core_moves` moved up, below);
-  `has.core_seeded`. The pair's page (`wordspage.core_summary`, `pack.core` of the state) shows it under the
-  pack's status as a "Basic concepts: N of 207 have a word in levels 1–2" disclosure.
+  `has.core_seeded`. The pair's page (`wordspage.core_summary`, `pack.core` of the state) shows it inside
+  "Where the levels come from", closed (a builder's check, not the pack's status: the a0.8.0 UI review,
+  decision 4), in plain words: "How many everyday meanings the first levels cover" -- "N of the 207 everyday
+  meanings of a basic list … have a word in levels 1 to 2", the words moved up, those taught as word cards,
+  and the meanings not covered.
   Why this list: the New General Service List (CC BY-SA 4.0, verified on newgeneralservicelist.com) is a
   frequency list of 2 809 words, which is the ranking's business (lane Q), not a set of concepts; the
   Swadesh list is meanings, small, and under the dictionary's own licence (the page's footer: CC BY-SA).
@@ -1614,17 +1617,20 @@ As built (lane D). The module docstring lists the API; what a later lane needs t
   the same language back).
 - The study page after the a0.8.0 UI review (lane U1): a typed field takes the `lang` and `dir` of the language
   its answers are judged in (`judge_lang`: English, left to right, for the meaning of a Persian word); a field
-  that is the whole answer is 44 px high and half the line wide. A fill-in's pieces on one line stay inline
+  that is the whole answer is 48 px high and half the line wide. A fill-in's pieces on one line stay inline
   (`htmlgen._fill_piece`: a Persian sentence's blank sits in its right-to-left run, where the transliteration
   puts it), and on the study page a blank shows no slot name (`w` names the slot for the markdown; an
   author's `[[verb]]` elsewhere stays the hint the guide says it is). The Note under the exercise is set
   flush to the start, unnumbered when single; a footnote mark is a finger's target. On a phone the answer bar is
-  ⓘ and **+ Add a word** on top (folded away while a typed field has the focus), Hint or **I was right** a row
+  ⓘ and **+ Add a word** on top (folded away while the on-screen keyboard is up: a typed field has the focus and the window has shrunk), Hint or **I was right** a row
   of its own, Skip and Check/Next at the foot; the toast and the Working pill stand above it (`--wd-bar-b`,
   `--wd-bar-r`, `words.js liftAbove`), and with a sheet open the toast is the sheet's status line. The ⓘ sheet
   says a licence once (not again after a collection's credit that names it) and the pictogram's credit in
-  plain words (ARASAAC's own line stays in the Note and in a copied exercise).
-- API under `/words/api/`: GET `state`, `overview`, `word`, `decks`, `build`; POST `next`, `judge`,
+  plain words (ARASAAC's own line stays in the Note and in a copied exercise). The study page is the studio's
+  page (app.css, sheet.css): the sheet and its line take the studio's colour names (`--sheet-bg`, `--graytx`,
+  `--rulec`), so they are dark in a dark theme; a choice one missed is tagged "correct answer" after a space,
+  not after a bullet that read as the option's full stop.
+- API under `/words/api/`: GET `state`, `overview`, `word`, `decks`, `build`, `reach`; POST `next`, `judge`,
   `answer`, `add`, `add-confirm`, `bring-forward`, `block`, `keep`, `settings`, `placement`, `placement-done`,
   `build`, `pack-get`, `cefr-import`, `cefr-remove`. `state` carries `pack` (`wordjobs.pack_state`'s state and
   why, plus `has`, `bands`, `pictograms`), `device` (the app mode) and, on a device, `offers`, `free` and
@@ -1633,10 +1639,22 @@ As built (lane D). The module docstring lists the API; what a later lane needs t
   task of kind `words` with `get_from`, which `build` and `state`'s `build` follow as they follow a build. The
   pair's page says the pack's state in words ("Build it again" when behind on a computer; on a device "it
   comes with the next sync", with **Sync now with <computer>**); on a computer it builds when the sentences are
-  here, else offers **Get the sentences here…**; on a device it lists the computers that have the pack
-  (**Get it from <computer> · size**, the room left, a warning under twice the size) or says in one line that
-  a practice pack is made on a computer and comes from a paired one that has this pair's sentences; where
-  ARASAAC has nothing it points to "Pictures for Words only".
+  here, else offers **Get the sentences here · size…** -- **Get the sentences and build · size…** when a pack is
+  here, which the sentences build again (`rebuild_after_corpus`), the card saying so (`state.corpus_plan`: the
+  reading help's measured size, no request); on a device it lists the computers that have the pack
+  (**Get it from <computer> · size**, the room left, a warning under twice the size), or, with no computer
+  paired, **Pair a computer** (to Settings → Your computers), or says that the paired computer offered none.
+  A device with no pack shows that card alone (the UI review's decision 3): no levels, CEFR import, machine's
+  reading, topics, placement test or settings until the pack is here. `GET reach` (`wordspage.reach`: each
+  paired computer's `hello`, all at once, `REACH_WAIT` = 4 s each) is asked after the page is drawn and adds
+  "<computer> does not answer just now", its offer's button off. Where ARASAAC has nothing the card says it in
+  one sentence; a pack that names pictograms gets **Get the pictures for Words · size…** there (`state.pictures`,
+  `wordjobs.pictures_plan`; the Settings job `/settings/api/arasaac/words`), and the path to every pictogram is
+  Settings → Reading help on a device, Settings → Pictograms on a computer. What a build could not get first
+  (`build.missing`: `{"dict"|"freq": reason}`, `wordspage._why_not`) is said once, in the line of what the next
+  build gets first; the build's note says only what came. Every size on the page is `lib/lookuppage.py`
+  `SIZE_JS`, the reading help's own (decimal units); "Get the translation model" carries a size always: a pair
+  not measured yet (`getmt.MEASURED`) shows the range of those that are (`machine.range`).
   A conflict of `answer` is a 409 with its `conflict` reason; a refusal of the store a 400.
 - Who may write: every device that has been let in, as for decks (`serve._gate`); nothing more is asked.
   Building a pack is a task (`lib/tasks.py`, kind `words`, resumed as `wordpack` after a restart) and
@@ -1792,8 +1810,9 @@ as builds are** (docs/sync.md "Practice packs ride the pull"), not as a unit and
   out), with the room left, as **Get it from <computer> · 29 MB**; a tap (`POST /words/api/pack-get {from}`)
   starts a task (`syncpacks.start_get`: `sync.packs` asked afresh, the room checked -- a pressed download is
   never held back for mobile data --, the fetch, the install, one line `pack-first` on Devices). From then on the
-  sync keeps it up to date. With no computer offering it: one plain line, that a practice pack is made on a
-  computer and comes from a paired one that has this pair's sentences.
+  sync keeps it up to date. With no computer offering it: that a practice pack is made on a computer and
+  comes from a paired one -- with **Pair a computer** when none is paired, else that the paired one offered none
+  so far (build it there) and, once asked, that it does not answer just now.
 - **Follows the computer it came from** (the brief's chosen 1): another computer's newer pack of the pair is
   offered on the page (**Take <computer>'s pack instead · size**) and replaces it only on that tap.
 - **Computer to device only.** A computer's pull takes no pack (`after_pull` does nothing off the app mode),

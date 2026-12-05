@@ -57,8 +57,11 @@ From the top:
   today.
 - **Levels** and **Topics**: what there is to learn, and how much of it
   you know ([Levels and topics](levels-and-topics.md)).
-- **Start above level 1**: a short test, so you do not begin with words
+- **The placement test**: a short test, so you do not begin with words
   you already know ([The placement test](placement.md)).
+- **Where the levels come from** and **A machine's reading** say what
+  ranks the words and what reads a sentence nobody translated; on a
+  phone they are folded, and a tap on the heading opens them.
 - **Settings of this pair** ([Settings](settings.md)).
 
 ## What it needs
