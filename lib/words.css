@@ -86,6 +86,10 @@
 .wd-toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:95;max-width:90%;
   background:var(--ink,#241e21);color:var(--bg,#f3eff1);padding:8px 14px;border-radius:8px;font-size:14px}
 .wd-toast.wd-bad{background:var(--danger,#a32a3c);color:#fff}
+/* the study page is the studio's (app.css, sheet.css), whose colours have other names: the sheet and its line take
+   them, so that in a dark theme the sheet is dark too (parseh.css's --card is not on this page) */
+body[data-page=words-study] :is(.wd-sheet-back,.wd-toast){--card:var(--sheet-bg);--bg:var(--sheet-bg);--dim:var(--graytx);
+  --rule:var(--rulec)}
 
 /* the study page: the hint, under the exercise */
 /* a harder word of the sentence, tapped for its meaning (words.js markHelp): one word in the sentence's own run */
@@ -142,6 +146,9 @@ body[data-page=words-study] #parseh-activity{bottom:calc(14px + var(--wd-bar-b,0
 /* A WORDS BLANK SAYS NO NAME: the generator's slot is `w`, a name for the markdown, not a hint (an author's
    `[[verb]]` is one, and keeps it everywhere else) -- a faint Latin letter in a Persian or Japanese sentence */
 .wd-study .ex-blank:empty::after{content:none}
+/* the right choice one missed: "correct answer" set apart by a space, not by a bullet, which at a phone's size reads
+   as the option's full stop ("bank.") -- the review's 17 */
+.wd-study .answer-missed::after{content:"correct answer";margin-inline-start:.6em}
 /* THE NOTE under an exercise: set flush to the start, not justified (a phone's narrow line opened wide gaps),
    and with no number when it is the only one */
 .wd-study #study-stage .footnotes li{text-align:start;hyphens:manual;-webkit-hyphens:manual}

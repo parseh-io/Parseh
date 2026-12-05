@@ -890,11 +890,39 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
     eq(await st.evaluate(() => !!document.querySelector('.wd-sheet .wd-toast')), true, where + ': what it did is said in the sheet');
     eq(await under(st, '.wd-toast'), [], where + ': over none of its buttons');
     await shot(st, 'm3-sheet-' + where);
+    // in the dark theme the sheet is dark too, its buttons with it (the study page is the studio's: its colours have
+    // other names than the Words pages')
+    await st.evaluate(() => document.body.setAttribute('data-theme', 'dark'));
+    eq(await st.evaluate(() => [getComputedStyle(document.querySelector('.wd-sheet')).backgroundColor,
+                                getComputedStyle(document.querySelector('.wd-sheet-acts .wd-btn')).backgroundColor,
+                                getComputedStyle(document.querySelector('.wd-sheet-acts .wd-btn')).color]),
+       ['rgb(33, 26, 29)', 'rgb(33, 26, 29)', 'rgb(230, 218, 222)'], where + ': in the dark theme the sheet and its buttons are dark, their words light');
+    await shot(st, 'm3-sheet-dark-' + where);
+    await st.evaluate(() => document.body.removeAttribute('data-theme'));
     await st.locator('.wd-sheet [data-wd-form1]').tap();
     await until(() => st.locator('.wd-sheet [data-wd-form1]').textContent().then(t => t === 'Let me choose this word, not type it'), 5000, 'and back');
     await st.locator('.wd-sheet .wd-x').tap();
     await ctx.close();
   }
+
+  // m4) THE RIGHT CHOICE ONE MISSED (17): tagged "correct answer" after a space -- no bullet, which at a phone's size
+  //     reads as the option's own full stop ("bank.")
+  const dir0 = (await api('/words/api/state?code=it&gloss=en')).json.settings.direction;
+  await api('/words/api/settings', {code: 'it', gloss: 'en', changes: {direction: 'comprehension'}});
+  r = await drawn('it-en', 'cane', x => x.form === 5);
+  {
+    const ctx = await ctxOf('phone', 'it');
+    const st = await studyFirst(ctx, '/words/it-en/study', 'U1 missed');
+    const c4 = await cur(st);
+    eq([c4.unit, c4.form], ['cane', 5], 'the meaning of cane in its sentence, chosen from four');
+    await st.locator('#btn-check').tap();
+    await verdict(st, /^Not quite\./);
+    eq(await st.locator('#study-stage .ex-option.answer-missed').evaluate(o => getComputedStyle(o, '::after').content),
+       '"correct answer"', 'the right choice is tagged "correct answer", with no bullet');
+    await shot(st, 'm4-missed-phone');
+    await ctx.close();
+  }
+  await api('/words/api/settings', {code: 'it', gloss: 'en', changes: {direction: dir0}});
 }
 
 /* ====== h) the hub's count is the door's ====== */
