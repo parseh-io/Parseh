@@ -711,9 +711,21 @@ class GetcorpusTests(DownloaderCase):
         g = self.getcorpus
         p = g.plan("it", "en", probe=False)
         self.assertPlan(p)
+        # the corpus says apart, before the download, what its sentences with no translation add (5.1) and what
+        # the outside collections do (6.8): a plan without them is not getcorpus's
+        self.assertTrue(EXTRA_KEYS <= set(p), p)
+        solo = g.SOLO_MEASURED[("it", "en")]
+        self.assertEqual((p["solo"], p["solo_measured"]), (solo, True))
         self.assertEqual((p["download"], p["measured"], p["kept"]),
                          (g.MEASURED[("it", "en")][0] + g.USER_LANGUAGES_BYTES, True,
-                          g.MEASURED[("it", "en")][1] + (p["solo"] or 0)))
+                          g.MEASURED[("it", "en")][1] + solo))
+        # a pair whose extra size was not measured: estimated from its own sentences' export, and said so
+        L, G = g._known("ar", "language"), g._known("en", "gloss language")
+        own = sum(1 for _i, n in g._files(L, G)[:-1] if "_sentences" in n)
+        with patch.object(download, "probe", return_value=1_000_000), patch.object(g, "SOLO_MEASURED", {}):
+            p = g.plan("ar", "en")
+        self.assertEqual((p["solo"], p["solo_measured"]), (int(g.SOLO_PER_BYTE * 1_000_000 * own), False))
+        self.assertGreater(p["solo"], 0)
         with patch.object(download, "probe", return_value=1_000_000) as asked:
             p = g.plan("ar", "en")
         self.assertEqual(asked.call_count, 3, "the three exports asked")
