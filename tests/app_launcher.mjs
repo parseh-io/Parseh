@@ -52,11 +52,31 @@ try {
     await page.context().close();
   }
 
-  // the bridge, called from the page: logged, saved into downloads/, the choice kept
+  // the bridge, called from the page: logged, saved into downloads/, the choice kept.
+  // A QUIET DEVICE once the launch's own work is over: the start's steps after the bind are each a record of work
+  // while they run (a0.7.5 P2) and the start's tidying one when it is long, and a page open meanwhile rightly says them
+  // to the shell (busy, then idle) -- so the launch is waited for (tests/app_device.py writes when each is over), and
+  // then a page that comes finds no work and says nothing, idle above all (faa0a1ba: idle only after work was shown)
+  for (const name of ['launch-steps-done', 'launch-tidied']) {
+    for (let i = 0; !(await Deno.stat(dev.tree + '/' + name).then(() => true, () => false)); i++) {
+      if (i > 1800) throw Error('FAIL: the launch\'s own work never ended (' + name + ')');
+      await new Promise(r => setTimeout(r, 100));
+    }
+  }
+  const quietFrom = dev.calls.length;
+  // the page's watcher (lib/syncprogress.js, a worker) asks /__work, hands the answer to the page, then asks again
+  // with the answer's cursor: once that second ask is out, the page has been handed its first answer -- read the
+  // calls after that, or a check of "said nothing" passes before the page has said anything at all
+  const secondAsk = dev.page.context().waitForEvent('request',
+    {predicate: r => /\/__work\?after=/.test(r.url()), timeout: 30000});
   await dev.open('/');
+  await secondAsk;
   const work = await dev.page.evaluate(async () => (await (await fetch('/__work')).json()));
-  assert(!work.busy && work.work.length === 0 && !dev.calls.some(c => c.method === 'busy' || c.method === 'idle'),
-         'a quiet launch exposes an empty work snapshot and makes no work announcement');
+  const announced = dev.calls.slice(quietFrom).filter(c => c.method === 'busy' || c.method === 'idle');
+  assert(!work.busy && work.work.length === 0 && !announced.length,
+         'once the launch\'s own work is over, a page finds an empty work snapshot and makes no work announcement' +
+         (!work.busy && work.work.length === 0 && !announced.length ? '' :
+          ': /__work said ' + JSON.stringify(work) + ', the bridge was called ' + JSON.stringify(announced)));
   const got = await dev.page.evaluate(async () => [
     await ParsehApp.save('hello.txt', 'text/plain', 'سلام'),
     await ParsehApp.setBackgroundSync('hourly-wifi'), await ParsehApp.backgroundSync(),
