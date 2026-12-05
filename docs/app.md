@@ -38,6 +38,48 @@ The first app palette is **Sepia**. A native splash can use the hub’s sepia ba
 The page records `parseh_theme` locally and in the personal settings that sync. A saved palette, including
 *Follow the system*, takes precedence. A fresh computer follows its system appearance.
 
+### The launch: what the last one knew, and the heavy work last (a0.8.0)
+
+A launch is busy: sync's walk of the shelves and its first exchange with each computer, the studio loaded, the
+start's steps after the bind, the tidying. The answers the pages ask for at load came a second or more after the
+page on the computer's emulation of a slow device (`tests/app_launch_measure.mjs`, 1/10 of a computer), and later
+on a real one with a bigger shelf: the hub's doors without their counts, Settings' list without its second lines,
+Devices without its computers, the Words door saying *Loading…*. Three things changed, in the app mode only (the
+computer's pages and start are as they were):
+
+- **The pages draw what the last launch knew** (`lib/lastknown.py`). The server keeps the last answer it gave to
+  each of those — the hub's counts (`/__hub/counts`), Settings' summary and what the device holds
+  (`/m/settings/api/summary`, `holds`), the Words door's languages (`/words/api/overview`) and each pair's state
+  (`/words/api/state`, one per pair, the forty newest) — in `config/lastknown.json` (beside `prefs.json`; never
+  synced, never backed up; an answer written by another version is not used), and writes them into the page it
+  serves next, in `<script type="application/json" id="parseh-last-known">`. The page draws them at once, marked
+  `data-last-known` (a little faded), asks as before, and draws the fresh answer in the same places. Where a tap
+  would act on what is drawn — a Words pair's cards, Devices' computers — the drawing is `inert` until then. It is
+  kept on the device by the server, not in the WebView's storage: a launch on another port (the shell keeps its
+  port when it can) finds that storage empty. **Never drawn from it**: a sync running now and whether a computer
+  can be reached (an offline verdict is reached anew every launch, docs/mobile.md); Settings' line for the
+  computers says the last whole sync, a time that stays true, and Devices leaves reachability to the fresh answer.
+  The first launch after an install has nothing kept, and its pages wait as before.
+- **The heavy work goes last** (`serve.py` `launch_settled`, `LAUNCH`). The start's tidying — the LaTeX drawings'
+  cache above all, which reads every document (`_repair_latex_cache`) — began two seconds after the first page,
+  beside sync's walk, its first exchange and the studio's start-up. It now waits, on its lowered thread, until the
+  start's steps after the bind are done, sync's walk is done, no sync is running and the pages have asked nothing
+  for `LAUNCH_QUIET` (2 s; the work polls do not count), and never longer than `LAUNCH_MOST` (120 s) from the
+  bind. Nothing waits for it.
+- **The launch's sync on the hub** (`lib/syncprogress.js`): a launch syncs in several short sessions, and the
+  meter at the top came and went between them, moving every door, then stayed as *0 received · 0 sent · 0 waiting
+  · 0 failed*. Between two sessions it now stays as it is for three seconds, and a sync that moved nothing leaves
+  no line on the hub.
+
+`tests/app_launch.mjs` holds it on the real app mode with the pages' answers held (`<tree>/hold-answers`, a seam
+of `tests/app_device.py`): the hub, the Words door and a pair, Settings and Devices are drawn from the last launch
+while their answers wait, marked so and never saying a sync running or a computer reachable; the fresh answers
+replace them; the LaTeX drawings' cache starts after all of that, with no sync running, and completes; and the
+hub's meter leaves no line of zeros. `tests/test_lastknown.py` holds the store and the wait, and
+`tests/test_appsettings.py` that a summary taken while a sync runs keeps the last whole sync.
+`tests/app_launch_measure.mjs` writes the timeline of a launch (`tests/launch_timeline.py`: every piece of the
+start's work, its start, end and CPU, and every request) and a screenshot every 250 ms.
+
 ## The bridge
 
 The app and the page meet in three places: the **switch** (the environment above, read by `lib/appmode.py`), the

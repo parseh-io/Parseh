@@ -100,6 +100,7 @@ LEFT_OUT = (
     ("lm-likelihood.json", "the paths of this computer's own interpreter and model files"),
     ("llm.json", "the LLM connection of a0.6.2 and before: no longer read, and it may hold a key"),
     ("backups.json", "the days of this computer's own backups"),
+    ("lastknown.json", "what this device's pages last knew, drawn at its next launch until the fresh answers come"),
 )
 
 # a language's files, as they are named in the zip: lang/<code>.tex, lang/<code>.<piece>.json,

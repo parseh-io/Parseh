@@ -22,6 +22,9 @@ tests/cardkit_harness.py serve_it), never the checkout's config/.
         kept in <tmp> for the gallery).
     python3 tests/app_device.py serve <tmp> <port>
         the DEVICE's server: plain HTTP on 127.0.0.1:<port>, over the tree.
+        While <tmp>/hold-answers exists the answers a page asks for at load
+        wait for it (tests/app_launch.mjs); APPDEV_TIMELINE=<file> writes the
+        start's timeline there (tests/launch_timeline.py).
         The app mode is the environment's (PARSEH_APP, PARSEH_APP_KEY,
         PARSEH_APP_DEVICE, PARSEH_APP_NAME: lib/appmode.py, lane 1A; until it is merged the
         server ignores them).  APPDEV_LIMITS=1 puts a device's limits in
@@ -40,6 +43,8 @@ tests/cardkit_harness.py serve_it), never the checkout's config/.
     python3 tests/app_device.py corpus <path> <outside-json>
         a corpus of sentences at <path> (lib/corpus.py's empty one) whose meta `outside` is <outside-json>: the
         collections from outside Tatoeba it was fetched with, as lib/getcorpus.py writes them
+    python3 tests/app_device.py latex-docs <tmp> <n>
+        <n> studio documents more in the device's tree <tmp>, each with three LaTeX blocks and an inline mark
     python3 tests/app_device.py post <scheme> <port> <route> [<json>] [<key>]
         one POST to an install on 127.0.0.1 (https: its certificate is not
         checked -- it is the partner the launcher started), with the launch key
@@ -311,6 +316,34 @@ def serve_device(tmp, port):
     if os.environ.get("SYNC_APPLY_HOLD") == "1":
         import applyhold                 # a sync's write held, for a kill in the middle of it (a0.7.5)
         applyhold.install(tmp)
+    if os.environ.get("APPDEV_TIMELINE"):
+        import launch_timeline           # the launch's timeline (tests/app_launch.mjs), one JSON line a piece of work
+        launch_timeline.install(os.environ["APPDEV_TIMELINE"], serve)
+    # THE PAGES' ANSWERS HELD (tests/app_launch.mjs): while <tmp>/hold-answers exists, the answers the pages ask for at
+    # load -- the hub's counts, Settings' summary, Devices' state, the Words door's overview and a pair's state -- wait
+    # for it to go (a minute at most), as on a device whose start is busy: what a page shows meanwhile is what it had
+    # without them
+    def held(fn):
+        def run(*a, **k):
+            for _ in range(1200):
+                if not (tmp / "hold-answers").exists():
+                    break
+                time.sleep(.05)
+            return fn(*a, **k)
+        return run
+    import appsettings
+    import wordspage
+    serve.hub_counts = held(serve.hub_counts)
+    appsettings.summary = held(appsettings.summary)
+    wordspage.overview = held(wordspage.overview)
+    wordspage.state = held(wordspage.state)
+    real_devices = serve.Handler._devices_api
+
+    def devices_api(self, method, path):
+        if path.endswith("/state"):
+            held(lambda: None)()
+        return real_devices(self, method, path)
+    serve.Handler._devices_api = devices_api
     real_main = serve.main
 
     def main():
@@ -404,6 +437,18 @@ def a_corpus(path, outside):
     print(json.dumps({"path": path}))
 
 
+def latex_docs(tmp, n):
+    """<n> studio documents more in the device's tree, each with three LaTeX blocks and an inline mark, as a
+    library a person has written over months holds (tests/app_launch.mjs: what the start's repair of the LaTeX
+    drawings' cache reads through)."""
+    texts = []
+    for i in range(int(n)):
+        texts.append("---\ntitle: Notes %d\nlang: en\n---\n\n# Notes %d\n\n" % (i, i) + "".join(
+            "Paragraph %d of the notes, with a [\\textit{mark %d}]{latex}.\n\n::::latex\n\\textbf{block %d.%d} "
+            "$x^{%d}$\n::::\n\n" % (j, j, i, j, j) for j in range(3)))
+    print(json.dumps({"docs": len(documents(Path(tmp), texts))}))
+
+
 def orphan_watch():
     """APPDEV_PARENT=<pid>: this server ends when the launcher that started it is gone, however it went (a launcher
     killed outright cannot stop its children)."""
@@ -442,6 +487,8 @@ if __name__ == "__main__":
         words_pack(sys.argv[2], int(sys.argv[3]), sys.argv[4] if len(sys.argv) == 5 else None)
     elif len(sys.argv) == 4 and sys.argv[1] == "corpus":
         a_corpus(sys.argv[2], sys.argv[3])
+    elif len(sys.argv) == 4 and sys.argv[1] == "latex-docs":
+        latex_docs(sys.argv[2], sys.argv[3])
     elif len(sys.argv) >= 5 and sys.argv[1] == "post":
         post(*sys.argv[2:7])
     else:
