@@ -111,6 +111,19 @@ async function ctxOf(kind, lang) {
   }, [mobile ? 'mobile' : 'browser', lang || '']);
   return ctx;
 }
+// THE TWO NAMES OF A LANGUAGE APART on the door's list (the UI review's finding 2): the gap between the language's
+// own name and its English one, measured as drawn, per row -> the rows whose names touch
+const touching = pg => pg.evaluate(() => [...document.querySelectorAll('.wd-langs a.wd-lang')].map(a => {
+  const n = a.querySelector('.wd-native').getBoundingClientRect(), e = a.querySelector('.wd-name').getBoundingClientRect();
+  return [a.textContent.trim().slice(0, 24), Math.round(e.left - n.right)];
+}).filter(([, gap]) => gap < 4));
+// A TICK OF "SETTINGS OF THIS PAIR" (finding 4): the box and its words on one line, the whole row the tap target
+const ticks = pg => pg.evaluate(() => [...document.querySelectorAll('.wd-settings .wd-check')].map(l => {
+  const b = l.querySelector('input').getBoundingClientRect(), t = l.querySelector('span').getBoundingClientRect();
+  const r = l.getBoundingClientRect();
+  return {row: l.getAttribute('data-setting'), oneLine: b.top < t.bottom && t.top < b.bottom && t.left > b.right,
+          height: Math.round(r.height), box: Math.round(b.width)};
+}));
 async function open(ctx, path, label) {
   const page = await ctx.newPage();
   watch(page, label || path);
@@ -187,10 +200,11 @@ const desk = await ctxOf('desk', 'it');
   await page.waitForSelector('.wd-langs li');
   assert(/\/words\/\?all$/.test(page.url()) && await page.locator('.wd-langs a.wd-lang[href="/words/it-en/"]').count() === 1,
          'up from a pair: every language, Italian among them (' + page.url() + ')');
+  eq(await touching(page), [], 'each language\'s own name and its English one apart, on the computer');
   await page.goto(B + '/words/de-en/');
   await page.locator('[data-get-corpus]').click();
   await page.waitForSelector('.wd-sheet [data-dl]');
-  eq(await page.locator('.wd-sheet [data-dl]').textContent(), '12 MB', 'Get them: the size is said before anything starts (12 MB)');
+  eq(await page.locator('.wd-sheet [data-dl]').textContent(), '13 MB', 'Get them: the size is said before anything starts (the stand-in\'s 12 MiB, said in MB as Settings says it)');
   assert(/This computer has .* free\./.test(await page.locator('.wd-sheet [data-room]').textContent()), 'and the room there is');
   await page.locator('.wd-sheet .wd-x').click();
   await page.goto(B + '/words/ja-en/');
@@ -207,7 +221,17 @@ console.log('c) settings and + Add a word');
 {
   const page = await open(desk, '/words/it-en/', 'pair');
   await page.waitForSelector('.wd-settings');
+  eq(await page.locator('details[data-wd-sources]').evaluate(d => d.open), true, 'on a computer "Where the levels come from" is open');
   await page.locator('.wd-settings summary').click();
+  const tk = await ticks(page);
+  assert(tk.length === 4 && tk.every(t => t.oneLine && t.height >= 44), 'each tick beside its words, the row 44 px: ' + JSON.stringify(tk));
+  // ONE NAME FOR THE PLACEMENT TEST (finding 17): the card, its button and its sheet
+  eq([await page.locator('[data-wd-placement] h2').textContent(), await page.locator('[data-place]').textContent()],
+     ['The placement test', 'Take the placement test'], 'the card and its button call it the placement test');
+  await page.locator('[data-place]').click();
+  await page.waitForSelector('.wd-sheet [data-qq]');
+  eq(await page.locator('.wd-sheet-head h2').textContent(), 'The placement test', 'and so does its sheet');
+  await page.locator('.wd-sheet .wd-x').click();
   await page.locator('[data-setting="cards"] select').selectOption('flip');
   await until(async () => (await api('/words/api/state?code=it&gloss=en')).json.settings.cards === 'flip', 5000, 'the setting');
   assert(true, 'a setting changed on the page is the store\'s (cards: flip)');
@@ -355,6 +379,17 @@ console.log('f) a word\'s page');
   assert(/through French: “Mon frère a un petit chien\.”/.test(piv),
          'a pivoted one says the language it went through, by name, and the middle sentence: ' + piv);
   assert(/#2 by carla \(French\)/.test(piv), 'and the middle sentence\'s number and author: ' + piv);
+  // Tatoeba's numbers in the page's link colour, not the browser's blue (the UI review's finding 17)
+  const linkColours = await page.evaluate(() => {
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--accent)';
+    document.querySelector('.wd-main').appendChild(probe);
+    const want = getComputedStyle(probe).color;
+    probe.remove();
+    return {want, got: [...document.querySelectorAll('.wd-origin a[href*="tatoeba.org"]')].map(a => getComputedStyle(a).color)};
+  });
+  assert(linkColours.got.length > 0 && linkColours.got.every(c => c === linkColours.want),
+         'Tatoeba\'s links are the page\'s accent: ' + JSON.stringify(linkColours));
   await page.locator('[data-keep-ref]').first().click();
   await page.waitForSelector('.wd-sheet [data-keep-go]');
   await page.locator('.wd-sheet [data-keep-go]').click();
@@ -400,6 +435,18 @@ console.log('g) a phone');
   });
   const home = await open(ctx, '/words/?all', 'phone home');
   await home.waitForSelector('.wd-lang');
+  eq(await touching(home), [], 'on a phone too, each language\'s own name and its English one apart (Persian, Japanese, Hindi…)');
+  // THE PAIR'S PAGE SHORTER ON A PHONE (finding 17): "Where the levels come from" and "A machine's reading" fold there
+  eq(await page.locator('details[data-wd-sources]').evaluate(d => d.open), false, 'a phone: "Where the levels come from" folded');
+  const mc = page.locator('details[data-wd-machine-card]');
+  if (await mc.count()) eq(await mc.evaluate(d => d.open), false, 'and "A machine\'s reading"');
+  await page.locator('details[data-wd-sources] > summary').tap();
+  eq(await page.locator('details[data-wd-sources]').evaluate(d => d.open), true, 'a tap opens it');
+  // SETTINGS OF THIS PAIR at 390px (finding 4): each tick and its words one row, the row a finger's height
+  await page.locator('.wd-settings > summary').tap();
+  const tk = await ticks(page);
+  assert(tk.length === 4 && tk.every(t => t.oneLine && t.height >= 44 && t.box >= 18),
+         'every tick beside its words on one row, the row at least 44 px: ' + JSON.stringify(tk));
   for (const [name, pg] of [['the home', home], ['the pair\'s page', page], ['the study page', st]])
     eq(await small(pg), [], name + ' at 390px: every control 48 px tall');
   await ctx.close();
@@ -773,6 +820,15 @@ console.log('j) a computer asks no other computer for a pack; a corpus fetched a
   await page.goto(B + '/words/fa-en/');
   await page.waitForSelector('[data-pack-state]');
   eq(await page.locator('[data-wd-refetch], [data-wd-ask]').count(), 0, 'a pack once fetched from the office: nothing to fetch again from it');
+  // THE TEXT AND THE BUTTON AGREE (the UI review's finding 14): the Persian pack is behind and its sentences are not
+  // here; building it again needs them, and the one button says it gets them and builds, with its size
+  const behind = await page.locator('[data-pack-state="behind"]').textContent();
+  assert(/Building it again needs the sentences, which are not on this computer: the button below gets them, and the pack is built again from them\./.test(behind) &&
+         !/build it again to bring it up to date/.test(behind), 'the Persian card says building needs the sentences first: ' + behind);
+  const fb = await page.locator('[data-get-corpus]').textContent();
+  assert(/^Get the sentences and build · \d+ MB…$/.test(fb) && await page.locator('[data-get-corpus][data-and-build]').count() === 1,
+         'and its one button says so, with the size: ' + fb);
+  eq(await page.locator('[data-wd-build]').count(), 0, 'no Build button that could not build');
   await page.close();
 }
 {
@@ -794,16 +850,31 @@ console.log('j) a computer asks no other computer for a pack; a corpus fetched a
     throw Error('FAIL: the page after the rebuild: ' + await page.locator('[data-status]').textContent() + ' / ' +
                 JSON.stringify((await api('/words/api/state?code=it&gloss=en')).json.pack));
   });
-  assert(/^Ready, made/.test(await page.locator('[data-pack-state="current"]').textContent()) &&
+  // "Ready, built <day>" (finding 14): the day readable and on one line, or where it was built when the pack has no day
+  const ready = await page.locator('[data-pack-state="current"]').textContent();
+  const dayEl = page.locator('[data-pack-state="current"] [data-day]');
+  if (await dayEl.count()) {
+    assert(/^\d{1,2} [A-Z][a-z]{2} \d{4}$/.test(await dayEl.textContent()) &&
+           await dayEl.evaluate(e => getComputedStyle(e).whiteSpace) === 'nowrap', 'its day readable, on one line: ' + await dayEl.textContent());
+  }
+  assert(/^Ready, built (\d{1,2} [A-Z][a-z]{2} \d{4}|on this computer)\./.test(ready) && !/made/.test(ready.split('.')[0]),
+         'ready, built (a day, or here): ' + ready.slice(0, 60));
+  assert(/^Ready, built/.test(await page.locator('[data-pack-state="current"]').textContent()) &&
          await page.locator('[data-levels] li').count() > 0, 'the page draws the pack current again, nothing pressed, its levels there');
-  // C8: the basic-concept check of the pack, under its status, opened by a click
+  // C8: the basic-concept check of the pack -- a builder's check, so not on the pack's card but inside "Where the
+  // levels come from", closed, in plain words (the owner's decision 4), opened by a click
   const core = (await api('/words/api/state?code=it&gloss=en')).json.pack.core;
+  eq(await page.locator('[data-status] [data-core]').count(), 0, 'the pack\'s card says nothing of the basic-concept check');
+  eq(await page.locator('[data-wd-sources] [data-core]').count(), 1, 'it is in "Where the levels come from"');
+  eq(await page.locator('[data-core]').evaluate(d => d.open), false, 'closed at first');
   await page.locator('[data-core] summary').click();
-  const coreText = await page.locator('[data-core]').textContent();
-  assert(core && core.concepts === 207 && new RegExp('Basic concepts: ' + core.covered + ' of 207 have a word in levels 1').test(coreText) &&
+  const coreText = (await page.locator('[data-core]').textContent()).replace(/\s+/g, ' ');
+  assert(core && core.concepts === 207 && coreText.includes(core.covered + ' of the 207 everyday meanings of a basic list') &&
+         coreText.includes('have a word in levels 1 to 2.') &&
          await page.locator('[data-core] li').count() === core.missing.length && /Swadesh/.test(coreText) &&
-         core.moved === 40 && coreText.includes('; 40 of them moved up to level 2'),
-         'the pair\'s page says which basic concepts levels 1-2 have no word for: ' + coreText.slice(0, 160));
+         core.moved === 40 && coreText.includes('40 words were moved up to level 2 from deeper levels') &&
+         coreText.includes('1 more is taught as a word card') && !/Basic concepts|1 more are/.test(coreText),
+         'in plain words, which everyday meanings levels 1-2 have no word for: ' + coreText.slice(0, 200));
   await page.close();
 }
 
@@ -869,9 +940,17 @@ else:
   await page.waitForSelector('[data-wd-build-dict]');
   await page.locator('[data-wd-build]').click();
   await page.waitForSelector('[data-levels] li', {timeout: 60000});
-  const note = await page.locator('[data-wd-build-note]').textContent();
-  assert(/It has no dictionary: the dictionary could not be fetched \(no network answered\)\. Build it again once online/.test(note),
-         'Turkish without a network: the pack is built, and the page says why it has no dictionary: ' + note);
+  // EACH MISSING THING ONCE, WITH ITS REASON (the UI review's finding 14): the line of what the next build gets first
+  // says why the last one could not; the build's own note does not say it again
+  const dictLine = await page.locator('[data-wd-build-dict]').textContent();
+  assert(/^The last build could not get the dictionary for Turkish \(no network answered\), so its words are not grouped and glossed by it\. The next build tries again/.test(dictLine) &&
+         await page.locator('[data-wd-build-dict][data-wd-missed]').count() === 1,
+         'Turkish without a network: the pack is built, and the dictionary\'s line says why it has none: ' + dictLine);
+  const card = (await page.locator('[data-status]').textContent()).replace(/\s+/g, ' ');
+  eq([(card.match(/could not get the dictionary/g) || []).length, (card.match(/could not be fetched|Build it again once online/g) || []).length],
+     [1, 0], 'and says it once: no second line of the same reason on the card');
+  if (await page.locator('[data-wd-build-freq]').count())
+    eq((card.match(/could not get the frequency list/g) || []).length, 1, 'the frequency list\'s reason, once too');
   eq(await dictHas('tr'), null, 'and nothing half-made is left as a dictionary');
   assert(await page.locator('[data-wd-build-dict]').count() === 1, 'the offer stays for the next build');
   await shot(page, 'k3-no-network');

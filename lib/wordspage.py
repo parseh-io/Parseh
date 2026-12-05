@@ -371,6 +371,56 @@ def pack_offers(code, gloss):
     return {"offers": syncpacks.offers(code, gloss), "free": free, "held": syncpacks.held(code, gloss)}
 
 
+def partners_here():
+    """A device's paired computers, [{"id", "name"}] (none on a computer): with none, the pair's page offers to pair
+    one; with one that offered no pack, it says what to do there (the UI review's decision 3)."""
+    if not device():
+        return []
+    try:
+        import syncpeer
+        return [{"id": p["id"], "name": p.get("name") or p["id"][:8]} for p in syncpeer.partners()
+                if isinstance(p, dict) and p.get("id") and not p.get("removed_you")]
+    except Exception:                                          # noqa: BLE001 -- no transport: no partner
+        return []
+
+
+REACH_WAIT = 4.0          # seconds a paired computer has to answer the pair's page; a silent one answers nothing
+
+
+def reach(code, gloss, wait=REACH_WAIT):
+    """Which of a device's paired computers answer just now -> {"partners": [{"id", "name", "answers"}]}: asked by the
+    pair's page AFTER it is drawn, every computer at once, each given `wait` seconds (offline is silence: a computer
+    stopped or out of reach answers nothing, and the page must not wait on it to open)."""
+    import concurrent.futures
+    import syncpeer
+    parts = partners_here()
+
+    def ask(p):
+        try:
+            syncpeer.hello(p["id"], timeout=wait)
+            return True
+        except Exception:                                      # noqa: BLE001 -- no answer, a refusal, a fault
+            return False
+    if not parts:
+        return {"partners": []}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(8, len(parts))) as ex:
+        said = list(ex.map(ask, parts))
+    return {"partners": [dict(p, answers=a) for p, a in zip(parts, said)]}
+
+
+def pictures_for_pack(ps):
+    """What "Get the pictures for Words" fetches, for a pack that names pictograms on a Parseh with none
+    (lib/wordjobs.py pictures_plan: {"ids", "plan"}), else None (the UI review's finding 5)."""
+    if not ps.get("pictograms") or pictograms_here():
+        return None
+    try:
+        import wordjobs
+        got = wordjobs.pictures_plan()
+    except Exception:                                          # noqa: BLE001 -- a size is a courtesy
+        return None
+    return {"ids": got.get("ids") or 0, "plan": got.get("plan")}
+
+
 def can_build():
     """A pack is assembled on a computer only: never on a device, whatever it holds."""
     return callable(getattr(wordpack, "build", None)) and not device()
@@ -412,6 +462,15 @@ def state(code, gloss, now=None, where=None):
     out["dict_plan"] = dict_plan(code, gloss) if cs.get("installed") and not out["device"] else None
     if out["device"]:
         out.update(pack_offers(code, gloss))
+        out["partners"] = partners_here()
+    # what "Get the sentences" costs, said on its button (finding 14): the reading help's measured table, no request
+    if not cs.get("installed") and not out["device"]:
+        try:
+            import lookuppage
+            out["corpus_plan"] = lookuppage.known_plan("corpus", "%s-%s" % (L.key, G.code))
+        except Exception:                                      # noqa: BLE001
+            out["corpus_plan"] = None
+    out["pictures"] = pictures_for_pack(ps)
     out["machine"] = machine_state(code, gloss)
     return out
 
@@ -437,6 +496,12 @@ def machine_state(code, gloss):
             out["plan"] = p.plan(a, b, probe=False)        # the shipped sizes only: a page looked at asks nobody
         except Exception:                                   # a size is a courtesy, not a page
             out["plan"] = None
+        if not (out["plan"] or {}).get("download"):
+            # A PAIR NOT MEASURED YET (German, French...): the button still says a size (the UI review's finding 6),
+            # the range of the models measured; the sheet asks for this one's own before anything is fetched
+            measured = getattr(p, "MEASURED", None)
+            if isinstance(measured, dict) and measured:
+                out["range"] = [min(measured.values()), max(measured.values())]
     return out
 
 
@@ -550,6 +615,7 @@ def overview(glossed=None, now=None):
     """The door's page: every language, the gloss its books are glossed in, and each pair studied with its due count."""
     glossed = glossed or {}
     stats = wordstore.hub_stats(now)
+    dev = device()
     rows = []
     for L in languages.LANGS.values():
         g = glossed.get(L.code) or ("en" if L.code != "en" else "it")
@@ -560,9 +626,26 @@ def overview(glossed=None, now=None):
                 pairs.append({"pair": name, "code": code, "gloss": gl,
                               "gloss_name": languages.get_or_default(gl).name, "due": row["due"],
                               "added": row["added"], "studied": row["studied"]})
-        rows.append(dict(lang_view(L), glossed=g, pairs=pairs, due=sum(p["due"] for p in pairs)))
+        row = dict(lang_view(L), glossed=g, pairs=pairs, due=sum(p["due"] for p in pairs))
+        if dev:
+            row["here"] = _here(L.key, g)
+        rows.append(row)
     return {"ok": True, "languages": rows, "due": stats["due"],
             "glosses": [lang_view(G) for G in languages.LANGS.values()]}
+
+
+def _here(code, gloss):
+    """On a device, what the hub's row of a language says (the UI review's finding 2): {"pack": its pack is here} or
+    {"offered": the paired computer that offers one, "size"}, or None."""
+    try:
+        import wordjobs
+        if wordjobs.pack_state(code, gloss).get("state") in ("current", "behind"):
+            return {"pack": True}
+        import syncpacks
+        offers = syncpacks.offers(code, gloss)
+    except Exception:                                          # noqa: BLE001 -- a row says nothing then
+        return None
+    return {"offered": offers[0]["name"], "size": offers[0]["size"]} if offers else None
 
 
 # ---------------------------------------------------------------- the build
@@ -586,7 +669,9 @@ def build_task(code, gloss):
         return None
     t = max(found, key=lambda t: t.get("at") or 0)
     out = {k: t.get(k) for k in ("id", "state", "line", "done", "total", "error", "at", "get_from")}
-    out["note"] = (t.get("result") or {}).get("note", "") if isinstance(t.get("result"), dict) else ""
+    res = t.get("result") if isinstance(t.get("result"), dict) else {}
+    out["note"] = res.get("note", "")
+    out["missing"] = res.get("missing") or {}
     return out
 
 
@@ -618,22 +703,35 @@ def _build_work(t, code, gloss, resumed=False):
                                                                         ROOT)}
     L = languages.get_or_default(code)
     notes = []
+    # WHAT DID NOT COME is kept apart (`missing`), each with its reason: the pair's page says it ONCE, in the line
+    # of the thing the next build gets first (the UI review's finding 14); the note says only what came
+    missing = {}
     if got_dict == "fetched":
         notes.append("The dictionary for %s came with it: the words are grouped and glossed by it." % L.name)
     elif got_dict:
         out["line"] = "The practice pack is ready, without a dictionary"
-        notes.append("It has no dictionary: %s. Build it again once online to group and gloss its words by the "
-                     "dictionary." % got_dict)
+        missing["dict"] = _why_not(got_dict, "the dictionary")
     if got == "fetched":
         notes.append("The frequency list for %s came with it: the words are ranked by it." % L.name)
     elif got:
         out["line"] = ("The practice pack is ready, ranked by its sentences" if not got_dict or got_dict == "fetched"
                        else out["line"] + " and ranked by its sentences")
-        notes.append("It is ranked by its sentences: %s. Build it again once online to rank its words by the "
-                     "frequency list." % got)
+        missing["freq"] = _why_not(got, "the frequency list")
     if notes:
         out["note"] = " ".join(notes)
+    if missing:
+        out["missing"] = missing
     return out
+
+
+def _why_not(said, what):
+    """"the dictionary could not be fetched (no network answered)" -> "no network answered": the reason alone, as
+    the page puts it after "The last build could not get the dictionary for Turkish"."""
+    import re as _re
+    m = _re.fullmatch(r"%s could not be fetched(?: \((.+)\))?" % _re.escape(what), said or "")
+    if m:
+        return m.group(1) or "it could not be fetched"
+    return said
 
 
 def build_start(code, gloss):
@@ -875,6 +973,7 @@ def _shell(title, where, body, script=True, attrs=""):
 <link rel="stylesheet" href="/lib/mobile.css">
 <link rel="stylesheet" href="/lib/words.css">
 <script src="/lib/parseh.js"></script>
+<script>%(sizejs)s</script>
 %(script)s
 </head><body class="index wd-page" data-mobile-page%(attrs)s>
 <div class="parseh-bar" data-layout="browser">
@@ -898,7 +997,13 @@ def _shell(title, where, body, script=True, attrs=""):
 </body></html>
 """ % {"title": esc(title), "app": APP, "apphead": mobile.app_head(), "modes": mobile.mode_switch(),
        "where": esc(where), "mwhere": esc(title), "body": body, "attrs": attrs,
-       "script": '<script src="/lib/words.js" defer></script>' if script else ""}
+       "script": '<script src="/lib/words.js" defer></script>' if script else "", "sizejs": _size_js()}
+
+
+def _size_js():
+    """The one size function of the reading help (lib/lookuppage.py SIZE_JS), in the Words door's pages too."""
+    import lookuppage
+    return lookuppage.SIZE_JS
 
 
 def _last_known(*keys):
@@ -1234,7 +1339,7 @@ def _route(h, method, path, studio_base, glossed, may_get, started):
     raise PageError("no such page", 404)
 
 
-GETS = ("state", "overview", "word", "decks", "build")
+GETS = ("state", "overview", "word", "decks", "build", "reach")
 POSTS = ("next", "judge", "answer", "add", "add-confirm", "bring-forward", "form1", "block", "keep", "settings",
          "placement", "placement-done", "build", "pack-get", "cefr-import", "cefr-remove")
 
@@ -1258,6 +1363,8 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
         if what == "decks":
             started()
             return h.send_json(decks_of(code))
+        if what == "reach":
+            return h.send_json(dict(reach(code, gloss), ok=True))
         return h.send_json({"ok": True, "build": build_task(code, gloss), "pack": pack_state(code, gloss)})
     if method != "POST" or what not in POSTS:
         if what in GETS or what in POSTS:

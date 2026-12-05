@@ -62,6 +62,34 @@ try {
   // sentences again"
   for (const root of [DT, PT])
     await py(['tests/app_device.py', 'corpus', root + '/corpus/de-en.db', JSON.stringify({wikivoyage: {state: 'taken'}})]);
+  /* ---------------- the device before any pairing: the pack's card only, and the way to pair ---------------- */
+  // (the UI review's decision 3, 2026-12-05): a device with no pack shows the practice pack's card only -- here, with no
+  // computer paired, "Pair a computer" to Settings -> Your computers; none of the cards that need a pack
+  const NEEDS_PACK = ['[data-wd-sources]', '[data-wd-machine-card]', '.wd-settings', '[data-wd-placement]', '[data-levels]', '[data-study]'];
+  {
+    const p0 = dev.page || await dev.newPage('phone');
+    dev.page = p0;
+    await dev.open('/words/it-en/');
+    await p0.waitForSelector('[data-pack-state="missing"]');
+    check(/No computer is paired with this device yet/.test(await p0.locator('[data-wd-unpaired]').textContent()),
+      'unpaired: the card says no computer is paired -- ' + await p0.locator('[data-wd-unpaired]').textContent());
+    const pairBtn = p0.locator('a[data-wd-pair]');
+    check(await pairBtn.textContent() === 'Pair a computer' && await pairBtn.getAttribute('href') === '/m/settings/devices/',
+      'and offers "Pair a computer", to Settings -> Your computers');
+    for (const sel of NEEDS_PACK) check(await p0.locator(sel).count() === 0, 'unpaired, no pack: no ' + sel);
+    check(await p0.locator('[data-no-pictures]').count() === 0, 'nor the pictograms\' line: it waits for the pack too');
+    await pairBtn.tap();
+    await p0.waitForURL(/\/m\/settings\/devices\/$/);
+    await until(() => p0.locator('body').textContent().then(t => /Your computers/.test(t)), 15000, 'Settings -> Your computers');
+    check(true, 'the button opens Settings -> Your computers');
+    // the hub: each language's two names apart, and nothing here yet
+    await dev.open('/words/?all');
+    await p0.waitForSelector('.wd-langs a.wd-lang');
+    const touching = await p0.evaluate(() => [...document.querySelectorAll('.wd-langs a.wd-lang')].map(a =>
+      a.querySelector('.wd-name').getBoundingClientRect().left - a.querySelector('.wd-native').getBoundingClientRect().right).filter(g => g < 4));
+    check(touching.length === 0, 'the hub on a device: each language\'s own name and its English one apart');
+    check(await p0.locator('[data-hub-state]').count() === 0, 'and no row says a pack is here or offered');
+  }
   check((await dev.pair()).body.ok, 'paired the device with the computer');
   const me = (await dev.partnerPost('/settings/api/devices/state')).body.this;
   const PC = me.name;
@@ -99,8 +127,13 @@ try {
   await page.waitForSelector('[data-pack-state="missing"]');
   check(await page.locator('[data-wd-no-offer]').count() === 1,
     'a pair no computer has: one plain line -- ' + (await page.locator('[data-wd-no-offer]').textContent()));
-  check(/made on a computer.*paired one that has this pair’s sentences/.test(await page.locator('[data-wd-no-offer]').textContent()),
-    'it says that a practice pack is made on a computer and comes from a paired one that has the sentences');
+  check(new RegExp('made on a computer, and comes to this device from a paired one\\. ' + PC +
+    ' has offered none for German glossed in English so far: build it there').test(await page.locator('[data-wd-no-offer]').textContent()),
+    'it says that a practice pack is made on a computer, that ' + PC + ' has none for German, and what to do there');
+  await page.waitForResponse(r => /\/words\/api\/reach/.test(r.url()), {timeout: 15000}).catch(() => null);
+  await sleep(300);
+  check(await page.locator('[data-wd-away]').isHidden(), PC + ' answers: nothing says it does not');
+  for (const sel of NEEDS_PACK) check(await page.locator(sel).count() === 0, 'paired, no pack: no ' + sel + ' (the pack\'s card only)');
   for (const sel of BUILD_ONLY)
     check(await page.locator(sel).count() === 0, 'no ' + sel + ' on the device, though German\'s sentences are here');
   const refused = await dev.devicePost('/words/api/build', {code: 'it', gloss: 'en'});
@@ -108,12 +141,17 @@ try {
 
   /* ---------------- 6.2: offered, fetched on a tap ---------------- */
   console.log('6.2 the pack comes from the computer');
+  // the hub first: the Italian row says the computer offers its pack, with its size (the UI review's finding 2)
+  await dev.open('/words/?all');
+  await page.waitForSelector('.wd-langs a.wd-lang');
+  const offRow = await page.locator('a.wd-lang[href="/words/it-en/"] [data-hub-state="offered"]').textContent().catch(() => '');
+  check(offRow.startsWith('a pack on ' + PC + ' · ') && /\d KB$/.test(offRow), 'the hub\'s Italian row: ' + offRow);
   await dev.open('/words/it-en/');
   const get = page.locator('[data-wd-get]');
   await get.waitFor();
   const label = await get.textContent();
   check(label.includes('Get it from ' + PC) && /· \d+ KB/.test(label), 'listed under the computer\'s name with its size: "' + label + '"');
-  check(/has [\d.]+ [KMG]?B free/.test(await page.locator('[data-room]').textContent()), 'and the room left: ' +
+  check(/has [\d.]+\s[KMG]?B free/.test(await page.locator('[data-room]').textContent()), 'and the room left: ' +
     await page.locator('[data-room]').textContent());
   check(await page.locator('[data-wd-build]').count() === 0, 'and no build');
   await get.click();
@@ -126,6 +164,15 @@ try {
   check(await few.count() === 1 && /18 of the 20 words of levels 1 to 3 \(90 %\) have three sentences or more/.test(await few.textContent()),
     'the pack the sync brought has few sentences, and the device\'s pair page says so: ' + (await few.textContent().catch(() => '')).replace(/\s+/g, ' '));
   for (const sel of BUILD_ONLY) check(await page.locator(sel).count() === 0, 'with the pack here: still no ' + sel);
+  for (const sel of ['[data-wd-sources]', '.wd-settings', '[data-wd-placement]', '[data-levels]'])
+    check(await page.locator(sel).count() === 1, 'with the pack here, the cards that need it come: ' + sel);
+  {
+    // the hub says what is here (the UI review's finding 2): the Italian pack
+    await dev.open('/words/?all');
+    await page.waitForSelector('.wd-langs a.wd-lang');
+    check(await page.locator('a.wd-lang[href="/words/it-en/"] [data-hub-state="pack"]').count() === 1,
+      'the hub\'s Italian row says its pack is here: ' + await page.locator('a.wd-lang[href="/words/it-en/"]').textContent());
+  }
 
   /* ---------------- 6.3: answers both ways ---------------- */
   console.log('6.3 progress both ways');
@@ -350,6 +397,10 @@ try {
     await dev.open('/words/de-en/');
     await page.waitForSelector('[data-pack-state]', {timeout: 10000});
     check(Date.now() - t0 < 10000, 'with the computer silent, a pair\'s page still opens at once (' + (Date.now() - t0) + ' ms): it waits on no computer');
+    // and then says the computer does not answer just now (the UI review's decision 3)
+    const away = page.locator('[data-wd-away]');
+    await away.waitFor({state: 'visible', timeout: 15000});
+    check((await away.textContent()).startsWith(PC + ' does not answer just now'), 'and then says so: ' + await away.textContent());
   } finally {
     dev.partnerBack();
   }

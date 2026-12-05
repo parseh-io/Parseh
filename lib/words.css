@@ -42,13 +42,35 @@
 .wd-set{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;
   border-top:1px solid var(--rule,#e3d9dd)}
 .wd-set input[type=number]{width:6em}
-.wd-check{justify-content:flex-start}
+/* a setting that is a tick: the box beside its words on one line, the words wrapping beside it, and the whole row
+   the tap target, a finger's height (the UI review's finding 4) */
+.wd-check{justify-content:flex-start;flex-wrap:nowrap;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+.wd-check input{flex:none;width:20px;height:20px;margin:0;accent-color:var(--accent,#be3455);cursor:pointer}
+.wd-check span{flex:1 1 auto;min-width:0}
+/* a card that folds on a phone (finding 17): its heading is the summary, a finger's height */
+.wd-fold > summary{cursor:pointer;margin:0}
+.wd-fold[open] > summary{margin-bottom:6px}
+html[data-mode=mobile] .wd-fold > summary{padding:12px 0;min-height:48px;box-sizing:border-box;margin:-12px 0}
+.wd-core{margin:8px 0 0;border-top:1px solid var(--rule,#e3d9dd);padding-top:6px}
+.wd-core > summary{cursor:pointer;color:var(--dim,#6b5f65)}
+html[data-mode=mobile] .wd-core > summary{padding:12px 0;min-height:48px;box-sizing:border-box}
+/* a day on one line ("4 Dec 2026"), never broken at the hyphen of an ISO date (finding 14) */
+.wd-nowrap{white-space:nowrap}
+/* the door's links in the page's own colour, never the browser's blue: Pictograms' path, Tatoeba's numbers on a
+   word's page (finding 5, 17) */
+.wd-main a:not(.wd-btn):not(.wd-lang):not(.wd-also):not(.wd-up){color:var(--accent,#be3455)}
+.wd-sheet a{color:var(--accent,#be3455)}
 .wd-progress{display:flex;flex-direction:column;gap:4px}
 .wd-progress progress{width:100%}
 .wd-langs{list-style:none;padding:0;margin:8px 0}
 .wd-langs li{padding:6px 0;border-top:1px solid var(--rule,#e3d9dd)}
 .wd-lang{font-weight:600;color:var(--ink,#241e21);text-decoration:none;margin-right:8px}
 .wd-native{font-size:18px}
+/* the language's own name and its English one apart in every layout: the phone's row is a flex box, where the
+   space between them is lost (the UI review's finding 2) */
+.wd-lang .wd-name{margin-inline-start:.45em}
+.wd-hubstate{font-weight:400;font-size:13.5px;color:var(--dim,#6b5f65);margin-inline-start:.6em}
+html[data-mode=mobile] .wd-lang{flex-wrap:wrap;column-gap:0}
 .wd-also{font-size:13.5px;color:var(--dim,#6b5f65);margin-left:6px}
 .wd-list{padding-left:20px}
 .wd-sent{border-top:1px solid var(--rule,#e3d9dd);padding:8px 0}
