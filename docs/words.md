@@ -634,12 +634,13 @@ These run in `load_words`, where the words and their ranks are made, before any 
   is named in a tenth of it, or in `CONTEST_HITS` where the dictionary's own table inflects the form from it
   (Persian کرد, "Kurd" in none of 60, is کردن's past: a compound verb's translation seldom says "do"). From `CONTEST_FEW = 3` to `CONTEST_MIN = 10` sentences, only all of them together
   decide. Nothing is contested for a form more than `CONTEST_MAX = 4` of the dictionary's readings share (a
-  pronoun's paradigm; headwords whose first meanings meet are one reading, and the affix rules' and the spoken
-  pass's guesses are not counted: Persian نیست, a form of هست, بودن, هستن, است and its own "annihilated", goes
+  pronoun's paradigm; headwords whose first meanings meet are one reading, and the affix rules' guesses are
+  not counted: Persian نیست, a form of هست, بودن, هستن, است and its own "annihilated", goes
   to هست), nor among grammar's words only. Catalan soc, era, estic, vas, pot, sap, vol, tens, he go to ser, estar, anar,
   poder, saber, voler, tenir, haver; Hindi सकता, आया, होता, कर to their verbs; Arabic أعرف, تفعل, نحب;
-  German einen, weiß; English are, longer; French est, une. Persian کنه and توی go to کردن and در (2.3,
-  through `spoken_entry`, never for a name); Arabic وقد to قد (2.4, `peel(f, beyond=True)`). `has` gains
+  German einen, weiß; English are, longer; French est, une. Persian colloquial forms stay words of their own
+  (decided 2026-12-04): the reader's spoken pass (`lib/spoken.py`) is never a candidate, so کنه is کنه's and
+  not کردن's; Arabic وقد goes to قد (2.4, `peel(f, beyond=True)`). `has` gains
   nothing; `_Builder.contested` and `regrouped` hold what was decided, for the evaluation.
 - **German nouns and verb forms by the capital, sentence by sentence** (2.2, `split_by_case`, for a
   language whose `lib/languages.json` entry says `noun_capitals`). Where a form is a capitalised noun's and a
@@ -1361,7 +1362,7 @@ Tests: `tests/test_outside_corpus.py` (the build, the choice, the plan, the lang
 story with its credit), `tests/test_outside_gone.py` (a collection Words dropped: never offered, fetched,
 drawn or named).
 
-**A collection Words dropped** (Wikivoyage's phrasebooks, 2026-12-04, after the second evaluation): its
+**A collection Words dropped** (one was, on 2026-12-04, after the second evaluation; it is named nowhere now): its
 reader and every row of it are gone. A corpus fetched with it is a corpus whose collections changed:
 `getcorpus.no_longer_offered` names what it holds that the pair is no longer offered, `wordspage.corpus_state`
 leaves it out of `collections` and says `changed`, and the pair's page says so without naming it

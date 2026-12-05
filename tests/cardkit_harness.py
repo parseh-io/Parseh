@@ -119,6 +119,26 @@ def build(tmp):
                       "video": VIDEO, "labels": [x.num for x in subs], "times": cuts}))
 
 
+def point_mt(tmp):
+    """THE TRANSLATORS' mt/ (lib/translators.py, its first provider lib/getmt.py, and the aligner's synonyms,
+    lib/getsyn.py): the tree's root/mt, which the hub serves at /mt/ -- never the checkout's own mt/, so what a
+    page served here is offered (a machine's reading, the reading help's translation, the Settings door's
+    models) does not hang on what the checkout happens to hold.  A suite that pointed them at an mt/ of its own
+    first (tests/mt_seam.mjs) keeps it."""
+    import getmt
+    import getsyn
+    import translators
+    checkout = os.path.realpath(str(REPO / "mt"))
+    if os.path.realpath(translators.MT_DIR) == checkout:
+        translators.MT_DIR = str(tmp / "root" / "mt")
+    if os.path.realpath(getmt.MT_DIR) == checkout:
+        getmt.MT_DIR = translators.MT_DIR
+        getmt.ENGINE_DIR = os.path.join(getmt.MT_DIR, "engine")
+    if os.path.realpath(getsyn.MT_DIR) == checkout:
+        getsyn.MT_DIR = translators.MT_DIR
+        getsyn.OUT = os.path.join(getsyn.MT_DIR, "synonyms.en.json")
+
+
 def serve_it(tmp, port, no_ffmpeg, tray):
     import audiofile
     import clips
@@ -177,6 +197,7 @@ def serve_it(tmp, port, no_ffmpeg, tray):
     import corpus, wordpack, wordstore
     corpus.CORPUS_DIR = wordpack.CORPUS_DIR = str(tmp / "corpus")
     wordstore.WORDS_DIR = str(tmp / "words")
+    point_mt(tmp)
     serve.ROOT = str(tmp / "root")
     serve._AtRoot.directory = str(tmp / "root")
     ytpages.VIDEOS = str(tmp / "root" / "youtube" / "videos")

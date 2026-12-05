@@ -70,6 +70,9 @@ def point(tmp):
     lookup.DICT_DIR = str(tmp / "dict")
     getarasaac.ARASAAC_DIR = str(tmp / "arasaac")
     tasks.STORE = str(tmp / "config" / "tasks")
+    # the translators' mt/ (a machine's reading, the reading help's translation): the tree's root/mt
+    import cardkit_harness
+    cardkit_harness.point_mt(tmp)
 
 
 def build(tmp):

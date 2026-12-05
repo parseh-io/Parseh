@@ -14,17 +14,26 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 //     the computer says it serves Italian into English and nothing else; it answers through the server.  The
 //     reading help shows its line under its name; the Words pair's page says the model is here; a cloze from a
 //     sentence nobody translated has "Show a machine's reading" with the sentence, which shows its line marked as
-//     a machine's and names it on the ⓘ sheet beside the sentence's own credit; "Keep this one", the answer and
-//     the word's files hold none of it; a page opened again asks again; a sentence a person translated has no
-//     button; a meaning choice offers it only after the answer
+//     a machine's (under the sentence; "Reading it…" and aria-busy while the translator works) and names it on the
+//     ⓘ sheet beside the sentence's own credit; a page opened again asks again.  NOTHING STORED, read on disk once
+//     the sync's change log has recorded the write: a cloze answered after its reading, the same sentence flagged
+//     bad after it, and a meaning choice answered after it -- no file of the tree (the history, the pair's bad
+//     sentences, the pack, the sync's log and outbox, the deck "Keep this one" wrote) holds the reading.  A
+//     sentence a person translated has no button; a meaning choice offers it only after the answer; the setting
+//     "lowest source" has its six sources and no machine's
 //  b) the same IN THE APP MODE (the real one: PARSEH_APP and its key) at a phone's width
 //  c) THE MODEL NOT HERE: no button and no line in the reader; the pair's page offers it with its size (the
 //     first translator's, Italian into English), its sheet the size and the room, and nothing is fetched
 //  d) AN INSTALL OF BEFORE THE SEAM: mt/ as a0.3.2 to a0.7.5 left it (mt/engine/, mt/it-en/): described at the
 //     same addresses, the button offered; the pair's page removes it and the button is gone
+//  d2) the same install ON A DEVICE (the app mode at a phone's width): the pair's page says it is here, removes it,
+//     and offers it again with its size and the room left
 //  e) (PARSEH_MT_FROM) A REAL MODEL in that layout translates a chunk in the reader, and a sentence nobody
 //     translated in Words, in the app mode at a phone's width
 //  f) nothing went wrong: no page error, no traceback, the checkout's config/ as it was, no request outside
+//
+// Absences are read once the page has heard which translator reads its pair (settled), never after a sleep.  The
+// hub refuses every address but this machine's, and a try at one -- swallowed or not -- fails the suite.
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
@@ -118,17 +127,43 @@ else:
 print(sorted(str(p.relative_to(mt)) for p in mt.rglob("*")))
 `;
 // the hub over the tree (tests/words_harness.py serve), its translators' mt/ the tree's
+// NO NETWORK, AND A TRY AT IT FAILS THE SUITE: whatever thread asks (a page's request, a start step, a task),
+// and whatever the asking code does with the refusal (a handler that swallows it, a try that passes), the hub
+// writes NETWORK_ASKED into its log, which stop() reads.  Only this machine's own addresses are let through
+const NETWORK_ASKED = 'PARSEH-TEST: THE NETWORK WAS ASKED';
 const SERVE = String.raw`
-import sys
+import socket, sys
 from pathlib import Path
 sys.path[:0] = ["tests", "lib", "youtube/lib", "markdown/exlex", "markdown/app", "."]
 tmp, port, mt = Path(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
+LOCAL = {"127.0.0.1", "localhost", "::1", "0.0.0.0", "", None}
+def asked(what):
+    sys.stderr.write("${NETWORK_ASKED}: %r\n" % (what,))
+    sys.stderr.flush()
+    return OSError("the tests' hub reaches no network: %r" % (what,))
+def host_of(address):
+    return address[0] if isinstance(address, tuple) else address
+_connect, _connect_ex, _getaddrinfo = socket.socket.connect, socket.socket.connect_ex, socket.getaddrinfo
+def connect(self, address):
+    if self.family in (socket.AF_INET, socket.AF_INET6) and host_of(address) not in LOCAL:
+        raise asked(address)
+    return _connect(self, address)
+def connect_ex(self, address):
+    if self.family in (socket.AF_INET, socket.AF_INET6) and host_of(address) not in LOCAL:
+        raise asked(address)
+    return _connect_ex(self, address)
+def getaddrinfo(host, *a, **k):
+    h = host.decode() if isinstance(host, bytes) else host
+    if h not in LOCAL:
+        raise asked(h)
+    return _getaddrinfo(host, *a, **k)
+socket.socket.connect, socket.socket.connect_ex, socket.getaddrinfo = connect, connect_ex, getaddrinfo
 import getmt, translators
 getmt.MT_DIR = translators.MT_DIR = mt
 getmt.ENGINE_DIR = mt + "/engine"
 getmt.offered = lambda: None              # the service's list is never read
 def refused(*a, **k):
-    raise SystemExit("the network was asked")
+    raise asked("the translation service's list of models")
 getmt._records = refused
 import words_harness
 words_harness.serve_it(tmp, port)
@@ -166,8 +201,9 @@ async function stop() {
   if (!hub) return;
   try { hub.kill('SIGTERM'); } catch (_) {}
   await hub.status;
-  if (/Traceback/.test(log.join(''))) throw Error('FAIL: the hub printed a traceback:\n' + log.join(''));
   hub = null;
+  if (log.join('').includes(NETWORK_ASKED)) throw Error('FAIL: the hub tried to reach the network:\n' + log.join(''));
+  if (/Traceback/.test(log.join(''))) throw Error('FAIL: the hub printed a traceback:\n' + log.join(''));
 }
 
 const errors = [], outside = [];
@@ -199,8 +235,6 @@ async function ctxOf(phone, app) {
 async function open(ctx, path, label) {
   const page = await ctx.newPage();
   watch(page, label || path);
-  // the study page asks the computer once which translator reads its pair: waited for from before it loads
-  page.which = page.waitForResponse(r => /\/mt\/api\/which\?from=it&to=en$/.test(r.url()), {timeout: 15000}).catch(() => null);
   await page.goto(B + path);
   return page;
 }
@@ -209,9 +243,6 @@ const studied = async page => {
   await until(async () => (await cur(page)) || await page.locator('#study-done').isVisible(), 10000, 'an exercise or the end');
   return await cur(page);
 };
-// the computer has answered the study page's question (which translator), whatever it answered
-const page_asked = page => page.which;
-const asked = async page => { const r = await page.which; if (!r) throw Error('FAIL: the study page never asked which translator'); return r; };
 async function pairPage(ctx) {
   const pair = await open(ctx, '/words/it-en/', 'pair it-en');
   await pair.waitForSelector('.wd-settings');
@@ -224,22 +255,82 @@ async function setting(page, key, value) {
   await row.locator('select').selectOption(String(value));
   eq((await resp).status(), 200, `setting ${key} = ${value} saved`);
 }
-async function wordFiles() {
+// THE PAGE HAS HEARD WHICH TRANSLATOR READS ITS PAIR, and has acted on it: the seam's answer (lib/mt.js
+// ParsehMT.has, one promise per direction, cached) awaited from here resolves after the page's own reaction to it,
+// which was attached first -- the study page's machineOffer runs with the exercise it draws, the reader's at its
+// load.  A state, not a sleep: an absence read after it is the page's decision, however slow the answer was
+const settled = (page, from = 'it', to = 'en') =>
+  page.evaluate(([a, b]) => window.ParsehMT ? ParsehMT.has(a, b).then(d => !!d, () => false) : false, [from, to]);
+
+// the size the reading help's own door says of Italian into English (the first translator's measured model, and
+// its engine), as the pair's page says it
+async function modelMB() {
+  const plan = await (await fetch(B + '/lookup/api/plan', {method: 'POST', body: JSON.stringify({kind: 'model', key: 'it-en'}),
+    headers: {'Content-Type': 'application/json', cookie: 'parseh_app_key=' + KEY}})).json();   // (the app mode's key)
+  assert(plan.download > 30e6 && plan.measured, 'the door knows the size without asking anybody: ' + plan.download);
+  return Math.round(plan.download / 1048576) + ' MB';
+}
+
+// WHAT THE TREE KEEPS: every file of it (the word's schedule and its history, the pair's other files, the practice
+// pack, the sync's change log and its outbox in config/sync, the decks "Keep this one" writes, ...), as text --
+// symbolic links (root/lib) not followed
+async function treeFiles() {
   const out = [];
   async function walk(d) {
     for await (const e of Deno.readDir(d)) {
       const p = `${d}/${e.name}`;
-      if (e.isDirectory) await walk(p); else out.push(await Deno.readTextFile(p).catch(() => ''));
+      if (e.isSymlink) continue;
+      if (e.isDirectory) await walk(p);
+      else out.push([p.slice(TMP.length + 1), td.decode(await Deno.readFile(p).catch(() => new Uint8Array()))]);
     }
   }
-  await walk(`${TMP}/words`).catch(() => {});
-  return out.join('\n');
+  await walk(TMP);
+  return out;
 }
+// the sync's change log (lib/synclog.py, config/sync/log.sqlite in the tree): the last change recorded of each unit
+const LOGQ = String.raw`
+import json, os, sqlite3, sys
+db = os.path.join(sys.argv[1], "config", "sync", "log.sqlite")
+out = {}
+if os.path.isfile(db):
+    c = sqlite3.connect("file:%s?mode=ro" % db, uri=True)
+    try:
+        for u in json.loads(sys.argv[2]):
+            out[u] = c.execute("SELECT max(seq) FROM changes WHERE unit = ?", (u,)).fetchone()[0] or 0
+    except sqlite3.OperationalError:          # the log made a moment ago, its tables not yet: nothing recorded
+        pass
+    c.close()
+print(json.dumps(out))
+`;
+async function logged(units) {
+  const o = await run(PY, ['-c', LOGQ, TMP, JSON.stringify(units)]);
+  if (o.code) throw Error(o.err);
+  const got = JSON.parse(o.out);
+  return Object.fromEntries(units.map(u => [u, got[u] || 0]));
+}
+// NOTHING STORED (S1 5.2, and 6.3 "a machine's reading shown on one leaves nothing for the sync to carry"): once
+// the sync's change log has recorded what was just written (each unit past its mark: the state the sync carries),
+// no file of the tree holds the reading's line.  Each store is named and seen to hold what it should, so the scan
+// cannot pass by reading nothing
+async function storedNowhere(where, mark, line, holds) {
+  await until(async () => { const now = await logged(Object.keys(mark)); return Object.keys(mark).every(u => now[u] > mark[u]); },
+              30000, where + ': the sync\'s change log recording ' + Object.keys(mark).join(', '));
+  const files = await treeFiles();
+  const named = (re, what) => files.filter(([p]) => re.test(p)).map(([, t]) => t).join('\n');
+  for (const [re, want, what] of holds)
+    assert(named(re, what).includes(want), `${where}: ${what} holds ${JSON.stringify(want)}`);
+  eq(files.filter(([, t]) => t.includes(line)).map(([p]) => p), [],
+     `${where}: no file of the tree holds the reading (${files.length} read: the history, the pack, the sync's log and outbox, the decks)`);
+}
+
 // the reader: the reading help switched on, the unglossed chunk hovered, the cloud open
 async function readerCloud(ctx, label) {
   const reader = await open(ctx, `/books/${BOOK}/reader/`, label);
-  await reader.waitForFunction(() => typeof DICT !== 'undefined' && (DICT.ready || MT.ready), null, {timeout: 15000});
-  const mtReady = await reader.evaluate(() => new Promise(r => setTimeout(() => r(!!MT.ready), 1500)));
+  await reader.waitForFunction(() => typeof DICT !== 'undefined' && (DICT.ready || MT.ready || typeof ParsehMT === 'undefined'),
+                               null, {timeout: 15000});
+  // the reader's own answer to "which translator", then its flag (tex2html's ParsehMT.has(...).then, attached first)
+  const mtReady = await reader.evaluate(() => (typeof ParsehMT === 'undefined' ? Promise.resolve() :
+    ParsehMT.has(LANG.code, GLOSS.code).catch(() => null)).then(() => !!MT.ready));
   await reader.evaluate(() => { setHover(true); dictSwitch(DICT, dictBtn, 'dict', true); });
   await reader.locator('.p1 [data-c="0"]').first().hover();
   await reader.waitForFunction(() => cloudC === 0 && !document.querySelector('#cloud').hidden);
@@ -247,24 +338,45 @@ async function readerCloud(ctx, label) {
 }
 
 // the study page's machine's reading, from the button to the ⓘ sheet
-async function readMachine(st, where, want) {
+async function readMachine(st, where, want, hold) {
   const go = st.locator('[data-wd-machine-go]');
   await go.waitFor({timeout: 10000});
   eq(await go.innerText(), 'Show a machine’s reading', where + ': the button says what it does');
   const r = await cur(st);
+  // HOLD: the translator's answer is held back until the page has been seen working (S1 5.2, "the button shows
+  // that it is working")
+  let release = () => {};
+  if (hold) {
+    const gate = new Promise(res => { release = res; });
+    await st.route(/\/mt\/api\/translate$/, async route => { await gate; await route.continue(); });
+  }
   const sent = st.waitForRequest(q => q.url().endsWith('/mt/api/translate') || /\/mt\/(api\/adapter|it-en|engine)\//.test(q.url()), {timeout: 10000});
   await go.click();
   const said = await sent;
-  if (said.url().endsWith('/mt/api/translate'))
-    eq(JSON.parse(said.postData()).texts, [r.machine.text], where + ': the sentence itself is what is asked, through the server');
+  if (said.url().endsWith('/mt/api/translate')) {
+    const asked = JSON.parse(said.postData());
+    eq([asked.texts, asked.from, asked.to], [[r.machine.text], 'it', 'en'],
+       where + ': the sentence itself is what is asked, from the language learned into the gloss, through the server');
+  }
+  if (hold) {
+    eq([await go.innerText(), await go.getAttribute('aria-busy'), await go.isDisabled()], ['Reading it…', 'true', true],
+       where + ': while the translator works the button says so (Reading it…, aria-busy, not pressed twice)');
+    eq(await st.locator('[data-wd-machine-line]').count(), 0, where + ': and no line yet');
+    release();
+  }
   const line = st.locator('[data-wd-machine-line]');
   await line.waitFor({timeout: 60000});
+  if (hold) await st.unroute(/\/mt\/api\/translate$/);
+  eq(await go.count(), 0, where + ': the line took the button\'s place');
   const text = await line.locator('bdi').innerText();
   if (want) eq(text, want, where + ': the line under the sentence is the translator\'s');
   else assert(text.trim().length > 3 && text !== r.machine.text, where + ': the line under the sentence is a reading of it: ' + text);
   eq(await line.locator('.wd-machine-tag').innerText(), 'A MACHINE’S READING', where + ': marked as a machine\'s');
+  // UNDER THE SENTENCE: below the line that holds it (a cloze's sentence, the meaning choice's prompt), in the exercise
   const box = await line.boundingBox(), stage = await st.locator('#study-stage').boundingBox();
-  assert(box && stage && box.y >= stage.y && box.y <= stage.y + stage.height + 4, where + ': under the sentence, in the exercise');
+  const sentence = await st.locator('#study-stage .ex-fill-typed, #study-stage .ex-fill, #study-stage .ex-prompt').first().boundingBox();
+  assert(box && stage && sentence && box.y >= sentence.y + sentence.height - 1 && box.y <= stage.y + stage.height + 4,
+         `${where}: under the sentence (its line ends at ${Math.round(sentence?.y + sentence?.height)}, the reading starts at ${Math.round(box?.y)}), in the exercise`);
   await st.locator('#btn-origin').click();
   const sheet = st.locator('.wd-sheet');
   await sheet.waitFor();
@@ -299,7 +411,7 @@ await start({PARSEH_TRANSLATORS: FAKE}, `${TMP}/mt-a`);
   eq(no.status, 404, 'a translator that runs on the server has none');
   await no.body?.cancel();
 }
-const desk = await ctxOf(false, false);
+let desk = await ctxOf(false, false);
 {
   const {reader, mtReady} = await readerCloud(desk, 'reader, made-up');
   assert(mtReady, 'the reader: the reading help knows a translator is here');
@@ -316,6 +428,13 @@ const desk = await ctxOf(false, false);
   eq(await card.locator('[data-wd-mach-said]').getAttribute('data-mach'), 'here', 'the pair\'s page: the model is here');
   assert((await card.innerText()).includes(NAME) && (await card.innerText()).includes('CC0 (a test fixture)'), 'named, with its licence');
   assert(/packs hold no machine translation/.test(await card.innerText()), 'and it says the packs hold none');
+  // IT IS NO RANK OF "LOWEST SOURCE" (S1 5.2): the setting's six sources, none of them a machine's, as before
+  await pair.locator('.wd-settings summary').click();
+  const ranks = await pair.locator('.wd-settings [data-setting="lowest_source"] select option').evaluateAll(
+    os => os.map(o => [o.value, o.textContent]));
+  eq(ranks.map(([v]) => v), ['1', '2', '3', '4', '5', '6'], 'the sentences the door may use: the six sources, no seventh');
+  eq(ranks.filter(([, t]) => /machine|translator/i.test(t)), [], 'and none of them is a machine\'s reading');
+  await pair.locator('.wd-settings summary').click();
   await setting(pair, 'direction', 'production');
   await shot(pair, 'a-pair');
   await pair.close();
@@ -324,18 +443,24 @@ const desk = await ctxOf(false, false);
   const st = await open(desk, '/words/it-en/study?topic=noun.artifact', 'study forno');
   const r = await studied(st);
   eq([r.unit, r.form, r.machine && r.machine.when], ['forno', 1, 'now'], 'forno, a bank cloze from a sentence nobody translated');
-  const {credit, sheet} = await readMachine(st, 'on the computer', LINE);
+  // THE PAGE'S ONE FUNCTION (S1 5.1): text and language in, the text and who made it out; the caller names no engine
+  const got = await st.evaluate(() => ParsehMT.reading('it', 'en', 'Il forno è caldo.'));
+  eq([got.text, got.by && got.by.provider, got.by && got.by.name], [LINE, 'fixedline', NAME],
+     'ParsehMT.reading answers the text and who made it');
+  const {credit, sheet} = await readMachine(st, 'on the computer', LINE, true);
   assert(credit.includes(NAME) && credit.includes('CC0 (a test fixture)') && /kept nowhere/.test(credit),
          'the ⓘ sheet names the translator and its licence: ' + credit);
   const sheetText = await sheet.innerText();
   assert(/Tatoeba #700[12]/.test(sheetText) && /CC BY 2\.0 FR/.test(sheetText), 'beside the sentence\'s own credit');
   await shot(st, 'a-origin');
-  // KEEP THIS ONE: the deck gets the exercise, and nothing of the reading
-  const kept = st.waitForRequest(q => q.url().endsWith('/words/api/keep'));
+  // KEEP THIS ONE: the deck gets the exercise, and nothing of the reading (the deck itself is read below)
+  const kept = st.waitForResponse(q => q.url().endsWith('/words/api/keep'));
   await sheet.locator('[data-keep]').click();
   await st.locator('[data-keep-go]').click();
-  const keptBody = (await kept).postData() || '';
-  assert(keptBody.length > 50 && !keptBody.includes(LINE) && !/machine/i.test(keptBody), '"Keep this one" keeps none of the reading');
+  const keptAnswer = await kept;
+  const keptBody = keptAnswer.request().postData() || '';
+  eq(keptAnswer.status(), 200, '"Keep this one" wrote the exercise into a deck');
+  assert(keptBody.length > 50 && !keptBody.includes(LINE) && !/machine/i.test(keptBody), '"Keep this one" sends none of the reading');
   await until(async () => !(await st.locator('.wd-sheet').count()), 5000, 'the sheet closed');
   // OPENED AGAIN: asked for again (a mouse's drag off, so the bank is answered through the blank's cloud)
   await st.evaluate(() => { try { localStorage.setItem('parseh_exercise_drag', '0'); } catch (e) {} });
@@ -346,24 +471,60 @@ const desk = await ctxOf(false, false);
   eq(await st.locator('[data-wd-machine-line]').count(), 0, 'its reading is not there until it is asked for again');
   await readMachine(st, 'asked again', LINE);
   await st.keyboard.press('Escape');
+  await until(async () => !(await st.locator('.wd-sheet').count()), 5000, 'the sheet closed');
+  // THE ANSWER, AFTER THE READING (the cloze: the reading is "now", with the sentence), by the page's own controls
+  const mark = await logged(['wordprog:it-en/forno']);
+  await st.locator('#study-stage .ex-blank').first().click();
+  await st.waitForSelector('#study-stage .ex-cloud .ex-cloud-pick');
+  const picks = st.locator('#study-stage .ex-cloud .ex-cloud-pick');
+  await picks.nth((await picks.allTextContents()).map(x => x.trim()).indexOf(again.answer)).click();
+  const answered = st.waitForResponse(q => q.url().endsWith('/words/api/answer'));
+  await st.locator('#btn-check').click();
+  const ans = await answered;
+  eq(ans.status(), 200, 'the cloze answered after its reading, and written');
+  assert(!(ans.request().postData() || '').includes(LINE), 'the answer sent carries none of the reading');
+  await storedNowhere('a cloze answered after its reading', mark, LINE, [
+    [/^words\/it-en\/schedule\/forno\.json$/, again.sentence, 'the word\'s schedule, its history'],
+    [/^corpus\/it-en\.words\.db$/, 'Il forno della nonna', 'the practice pack'],
+    [/^config\/sync\/log\.sqlite/, 'wordprog:it-en/forno', 'the sync\'s change log'],
+    [/^exercises\//, 'forno', 'the deck "Keep this one" wrote']]);
+  // A BAD SENTENCE, FLAGGED AFTER THE READING: the pair's list of bad sentences, which every device gets
+  const flagged = await logged(['wordblock:it-en']);
+  await st.locator('#btn-origin').click();
+  await st.locator('.wd-sheet [data-bad]').waitFor();
+  const blocked = st.waitForResponse(q => q.url().endsWith('/words/api/block'));
+  await st.locator('.wd-sheet [data-bad]').click();
+  eq((await blocked).status(), 200, 'the sentence flagged bad, after its reading');
+  await storedNowhere('a sentence flagged bad after its reading', flagged, LINE, [
+    [/^words\/it-en\/blocked\.json$/, again.sentence, 'the pair\'s bad sentences'],
+    [/^config\/sync\/log\.sqlite/, 'wordblock:it-en', 'the sync\'s change log']]);
   await st.close();
 }
+// a fresh start for the rest: forno not studied, nothing flagged (the pair's settings kept)
+await stop();
+await Deno.remove(`${TMP}/words/it-en/schedule`, {recursive: true});
+await Deno.remove(`${TMP}/words/it-en/blocked.json`);
+await desk.close();
+await start({PARSEH_TRANSLATORS: FAKE}, `${TMP}/mt-a`);
+desk = await ctxOf(false, false);
 {
   // A SENTENCE A PERSON TRANSLATED: no button, in any of the first exercises
   const st = await open(desk, '/words/it-en/study', 'study translated');
-  for (let i = 0; i < 4; i++) {
-    const wait = page_asked(st);
+  let looked = 0;
+  for (let i = 0; i < 8 && looked < 3; i++) {
     const r = await studied(st);
     if (!r) break;
-    if (/^solo:/.test(r.sentence || '')) { await st.locator('#btn-skip').click(); await sleep(300); continue; }
-    await wait;
-    await sleep(300);
-    eq([r.machine, await st.locator('[data-wd-machine-go]').count()], [null, 0],
-       `${r.unit} (form ${r.form}, ${r.sentence || 'the word alone'}): no machine's reading`);
+    if (!/^solo:/.test(r.sentence || '')) {
+      await settled(st);
+      eq([r.machine, await st.locator('[data-wd-machine-go]').count()], [null, 0],
+         `${r.unit} (form ${r.form}, ${r.sentence || 'the word alone'}): no machine's reading`);
+      looked++;
+    }
     const seq = await st.evaluate(() => ParsehWords.study.seq());
     await st.locator('#btn-skip').click();
     await until(async () => (await st.evaluate(() => ParsehWords.study.seq())) > seq, 5000, 'the next exercise');
   }
+  eq(looked, 3, 'three exercises from sentences people translated were looked at');
   await st.close();
 }
 {
@@ -374,21 +535,26 @@ const desk = await ctxOf(false, false);
   const st = await open(desk, '/words/it-en/study?topic=noun.artifact', 'meaning choice');
   const r = await studied(st);
   eq([r.unit, r.form, r.machine && r.machine.when], ['forno', 5, 'after'], 'forno, a meaning choice');
-  await asked(st);
-  await sleep(400);
+  assert(await settled(st), 'the page has heard that a translator reads Italian into English');
   eq(await st.locator('[data-wd-machine-go]').count(), 0, 'no button before the answer');
-  // THE ANSWER, checked and written by the page's own buttons: none of it carries the reading
-  await st.locator('#study-stage .ex-option[data-correct="1"]').first().click();
-  const ans = st.waitForRequest(q => q.url().endsWith('/words/api/answer'));
+  // A WRONG ANSWER, checked by the page's own buttons: the reading is offered, and the answer is written only when
+  // the learner moves on -- after the reading
+  await st.locator('#study-stage .ex-option:not([data-correct="1"])').first().click();
   await st.locator('#btn-check').click();
-  const ansBody = (await ans).postData() || '';
   await readMachine(st, 'after the meaning choice', LINE);
-  assert(ansBody.includes('forno') && !ansBody.includes(LINE), 'the answer written carries none of the reading');
-  await sleep(500);
-  const files = await wordFiles();
-  assert(files.includes('forno') && !files.includes(LINE), 'and the word\'s files on disk hold none of it');
   await st.keyboard.press('Escape');
+  await until(async () => !(await st.locator('.wd-sheet').count()), 5000, 'the sheet closed');
   await shot(st, 'a-after-choice');
+  const mark = await logged(['wordprog:it-en/forno']);
+  const answered = st.waitForResponse(q => q.url().endsWith('/words/api/answer'));
+  await st.locator('#btn-next').click();
+  const ans = await answered;
+  const ansBody = ans.request().postData() || '';
+  eq(ans.status(), 200, 'the meaning choice\'s answer written after its reading');
+  assert(ansBody.includes('forno') && /"wrong"/.test(ansBody) && !ansBody.includes(LINE), 'the answer written carries none of the reading');
+  await storedNowhere('a meaning choice answered after its reading', mark, LINE, [
+    [/^words\/it-en\/schedule\/forno\.json$/, r.sentence, 'the word\'s schedule, its history'],
+    [/^config\/sync\/log\.sqlite/, 'wordprog:it-en/forno', 'the sync\'s change log']]);
   await st.close();
   const back = await pairPage(desk);
   await setting(back, 'direction', 'production');
@@ -431,25 +597,20 @@ await start({PARSEH_TRANSLATORS: FAKE, PARSEH_FIXEDLINE_ABSENT: '1'}, `${TMP}/mt
   const w = await (await fetch(B + '/mt/api/which?from=it&to=en')).json();
   eq(w.translator, null, 'the computer: nothing translates Italian into English here');
   const {reader, mtReady} = await readerCloud(ctx, 'reader, none');
-  assert(!mtReady, 'the reader knows no translator');
-  await sleep(500);
+  assert(!mtReady, 'the reader knows no translator, having heard the computer\'s answer');
   eq(await reader.locator('#cloud .dmt').count(), 0, 'and draws no machine\'s reading');
   await reader.close();
   const st = await open(ctx, '/words/it-en/study?topic=noun.artifact', 'study forno, none');
   const r = await studied(st);
   eq([r.unit, !!r.machine], ['forno', true], 'forno, from a sentence nobody translated');
-  await asked(st);
-  await sleep(400);
+  eq(await settled(st), false, 'the page has heard that nothing here translates Italian into English');
   eq(await st.locator('[data-wd-machine-go]').count(), 0, 'no model: no button');
   await st.close();
   const pair = await pairPage(ctx);
   eq(await pair.locator('[data-wd-mach-said]').getAttribute('data-mach'), 'none', 'the pair\'s page: not here');
   const get = pair.locator('[data-wd-mach-get]');
   // the size the reading help's own door says (the first translator's measured Italian model, and its engine)
-  const plan = await (await fetch(B + '/lookup/api/plan', {method: 'POST', headers: {'Content-Type': 'application/json'},
-                                                          body: JSON.stringify({kind: 'model', key: 'it-en'})})).json();
-  assert(plan.download > 30e6 && plan.measured, 'the door knows the size without asking anybody: ' + plan.download);
-  const mb = Math.round(plan.download / 1048576) + ' MB';
+  const mb = await modelMB();
   eq(await get.innerText(), 'Get the translation model · ' + mb + '…', 'offered with its size');
   await get.click();
   const sheet = pair.locator('.wd-sheet');
@@ -475,9 +636,10 @@ await start({}, `${TMP}/mt-d`);
      '/mt/api/adapter/mozilla.js', 'it-en 1.0'], 'described at the addresses mt/ has always had');
   const ctx = await ctxOf(false, false);
   const st = await open(ctx, '/words/it-en/study?topic=noun.artifact', 'study forno, old install');
-  await studied(st);
+  eq((await studied(st)).unit, 'forno', 'forno');
   await st.locator('[data-wd-machine-go]').waitFor();
-  assert(true, 'the button is offered: the model is installed');
+  eq([await st.locator('[data-wd-machine-go]').count(), await st.locator('[data-wd-machine-go]').innerText()],
+     [1, 'Show a machine’s reading'], 'the button is offered: the model is installed');
   await st.close();
   const pair = await pairPage(ctx);
   eq(await pair.locator('[data-wd-mach-said]').getAttribute('data-mach'), 'here', 'the pair\'s page: here');
@@ -485,17 +647,47 @@ await start({}, `${TMP}/mt-d`);
   await pair.locator('[data-wd-mach-drop]').click();
   await pair.locator('[data-wd-mach-drop-go]').click();
   await until(async () => (await pair.locator('[data-wd-mach-said]').getAttribute('data-mach').catch(() => '')) === 'none', 10000, 'removed');
-  assert(true, 'removed: the page offers to get it again');
+  eq(await pair.locator('[data-wd-mach-get]').innerText(), 'Get the translation model · ' + await modelMB() + '…',
+     'removed: the page offers to get it again, with its size');
   await pair.close();
   eq([await Deno.stat(`${TMP}/mt-d/it-en`).then(() => true, () => false), await Deno.stat(`${TMP}/mt-d/engine`).then(() => true, () => false)],
      [false, true], 'the pair\'s folder is gone, the engine stays');
   const st2 = await open(ctx, '/words/it-en/study?topic=noun.artifact', 'study forno, removed');
-  await studied(st2);
-  await asked(st2);
-  await sleep(400);
+  eq((await studied(st2)).unit, 'forno', 'forno again');
+  eq(await settled(st2), false, 'the page has heard that nothing translates Italian into English any more');
   eq(await st2.locator('[data-wd-machine-go]').count(), 0, 'and the button is gone');
   await st2.close();
   await ctx.close();
+}
+
+console.log('d2) the same on a device, in the app mode at a phone\'s width: here, removed, offered again with its size');
+await Deno.mkdir(`${TMP}/mt-d2`);
+{
+  const o = await run(PY, ['-c', OLD_MT, `${TMP}/mt-d2`, '']);
+  if (o.code) throw Error(o.err);
+}
+await start({PARSEH_APP: 'android', PARSEH_APP_KEY: KEY}, `${TMP}/mt-d2`);
+{
+  const phone = await ctxOf(true, true);
+  const pair = await pairPage(phone);
+  assert(await pair.evaluate(() => document.documentElement.hasAttribute('data-app')), 'the app mode: the page knows it');
+  eq(await pair.locator('[data-wd-mach-said]').getAttribute('data-mach'), 'here', 'the device\'s pair page: the model is here');
+  assert(/\(1 MB\)/.test(await pair.locator('[data-wd-mach-said]').innerText()), 'with its size');
+  await pair.locator('[data-wd-mach-drop]').click();
+  await pair.locator('[data-wd-mach-drop-go]').click();
+  await until(async () => (await pair.locator('[data-wd-mach-said]').getAttribute('data-mach').catch(() => '')) === 'none', 10000, 'removed on the device');
+  const get = pair.locator('[data-wd-mach-get]');
+  eq(await get.innerText(), 'Get the translation model · ' + await modelMB() + '…', 'removed: the device offers to get it again, with its size');
+  await get.click();
+  const sheet = pair.locator('.wd-sheet');
+  await sheet.locator('[data-dl]').waitFor();
+  assert(await sheet.locator('[data-room]').count() === 1, 'its sheet says the size and the room left on the device');
+  await sheet.getByText('Cancel', {exact: true}).click();
+  eq(await pair.evaluate(() => document.scrollingElement.scrollWidth - innerWidth), 0, 'nothing sideways');
+  await shot(pair, 'd2-device-removed');
+  await pair.close();
+  await phone.close();
+  eq(await Deno.stat(`${TMP}/mt-d2/it-en`).then(() => true, () => false), false, 'the device\'s model is gone');
 }
 
 if (REAL) {

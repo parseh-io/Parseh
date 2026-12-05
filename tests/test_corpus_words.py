@@ -189,7 +189,11 @@ class Numbers(Case):
             f.write(body)
         return p
 
-    def test_the_format_was_raised(self):
+    def test_the_format_is_the_one_a_built_corpus_holds(self):
+        # corpus.DB_FORMAT is what a build writes, read from the file's own tables (format_of: 3 holds the
+        # sentences nobody translated), so a corpus of the format before it is called older on the pair's page
+        self.build()
+        self.assertEqual(corpus.format_of("fa", "en"), corpus.DB_FORMAT)
         self.assertEqual(corpus.DB_FORMAT, 3)
 
 
@@ -391,22 +395,22 @@ class FetchedAgain(Case):
             c.close()
         make("2026-12-01")
         ask, said = threading.Event(), []
-        done = threading.Event()
+        first, done = threading.Event(), threading.Event()
 
         def kept_alive():
             said.append(corpus.about("it", "en")["built"])
+            first.set()
             ask.wait(10)
             said.append(corpus.about("it", "en")["built"])
             done.set()
-        t = threading.Thread(target=kept_alive)
+        t = threading.Thread(target=kept_alive, daemon=True)
         t.start()
-        while not said:
-            pass
+        self.assertTrue(first.wait(10), "the kept-alive thread never read the corpus")   # a state, not a spin
         make("2026-12-09")
         self.assertEqual(corpus.about("it", "en")["built"], "2026-12-09")      # another thread sees it first
         ask.set()
-        done.wait(10)
-        t.join()
+        self.assertTrue(done.wait(10))
+        t.join(10)
         self.assertEqual(said, ["2026-12-01", "2026-12-09"])
 
 

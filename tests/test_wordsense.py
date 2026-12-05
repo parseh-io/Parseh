@@ -70,6 +70,24 @@ class UnspacedMemo(unittest.TestCase):
         self.assertIsInstance(kept, str)
         self.assertLess(sys.getsizeof(kept), 200)
 
+    def test_the_memo_keeps_at_most_token_memo_translations(self):
+        # brief 7.3: the memo is bounded; past TOKEN_MEMO a translation is cut each time it is read, never kept
+        import corpus                                                     # noqa: E402
+        from unittest.mock import patch
+        gx = ws.GlossIndex("ja")
+        cuts = []
+
+        def words_of(code, text):
+            cuts.append(text)
+            return [text[:1], text[1:]]
+        texts = ["猫が寝る", "犬が走る", "鳥が鳴く", "魚が泳ぐ"]
+        with patch.object(corpus, "words_of", words_of), patch.object(ws, "TOKEN_MEMO", 2):
+            first = [gx.tokens(t) for t in texts]
+            again = [gx.tokens(t) for t in texts]
+        self.assertEqual(sorted(gx._cut), sorted(texts[:2]))              # two kept, no more
+        self.assertEqual(cuts, texts + texts[2:])                         # the others cut again
+        self.assertEqual(again, first)
+
 
 class CorpusLed(unittest.TestCase):
     def test_two_translations_and_every_sentence_to_the_one_it_holds(self):
@@ -238,10 +256,6 @@ class Persian(unittest.TestCase):
         self.assertEqual(ws.assign(dsts[0], trs, gx), ("کتاب", "کتاب‌ها"))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class UnspacedCutOnce(unittest.TestCase):
     """An unspaced translation is cut once: a pack reads the same Japanese translations many times,
     and en-ja spent 1,012 of its 1,065 s cutting them again."""
@@ -263,3 +277,7 @@ class UnspacedCutOnce(unittest.TestCase):
         self.assertEqual(calls, ["私は猫"])
         self.assertEqual(b, c)
         self.assertEqual([k for _s, k in c], [k for _s, k in b])
+
+
+if __name__ == "__main__":
+    unittest.main()

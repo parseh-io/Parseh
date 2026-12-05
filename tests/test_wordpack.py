@@ -145,6 +145,7 @@ class Tree(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix="parseh-wordpack-")
+        self.addCleanup(self.tmp.cleanup)        # even when setUp or tearDown fails part-way
         t = self.tmp.name
         self.dirs = {k: os.path.join(t, k) for k in ("corpus", "dict", "arasaac", "mt", "books", "videos")}
         for d in self.dirs.values():
@@ -275,6 +276,20 @@ class Sentences(Tree):
         self.assertEqual(len(srcs), 5, srcs)
         self.assertIn(many[0], srcs)
         self.assertEqual(sorted(set(srcs) - set(many)), sorted(x[0] for x in PIANO_PLAN))
+
+    def test_the_pool_holds_each_sentence_once_in_the_other_direction_too(self):
+        # brief 1.1, "check the other direction too": English learned, one English sentence with many Italian
+        # translations (tu, Lei, voi, masculine, feminine), as en-it's "Have you ever climbed Mt. Fuji?"
+        many = "Our plan is simple and we know it."
+        copies = [(many, "Variante %d: il nostro piano è semplice e lo sappiamo." % i)
+                  for i in range(wordpack.POOL + 8)]
+        plan = [(e, i) for i, e in PIANO_PLAN]
+        self.corpus("en", "it", copies + plan + [(e, i) for i, e in FILLER_IT])
+        c = self.build("en", "it")
+        srcs = [s["src"] for s in self.sents(c, "plan")]
+        self.assertEqual(len(srcs), 5, srcs)
+        self.assertEqual(srcs.count(many), 1, srcs)
+        self.assertEqual(sorted(set(srcs) - {many}), sorted(e for e, _i in plan))
 
     def test_the_pool_takes_a_sentence_once_and_keeps_it_when_it_is_pushed_out(self):
         # push(): a copy of a sentence already in the pool is turned away; one pushed out of the
@@ -647,6 +662,20 @@ class WithDictionary(Tree):
         self.assertEqual(s["src"][s["at"]:s["at"] + s["len"]], "diede via")
         self.assertNotIn("via", json.loads(s["others"]))
 
+    def test_a_word_s_key_is_the_same_in_every_pair_of_its_language(self):
+        # the specification, "A stable key, no pair id": a word's key is its folded headword, the same in
+        # Italian in English and Italian in French, so its schedule follows it from one pair to the other
+        self.corpus("it", "en", CANE + FILLER_IT)
+        self.corpus("it", "fr", [(i, "Phrase %d." % n) for n, (i, _e) in enumerate(CANE + FILLER_IT)])
+        self.dictionary("it", ITALIAN_DICT)
+        en = {tuple(r) for r in self.build("it", "en").execute("SELECT key, head FROM word")}
+        fr = {tuple(r) for r in self.build("it", "fr").execute("SELECT key, head FROM word")}
+        self.assertTrue(en)
+        self.assertEqual({k for k, _h in en}, {k for k, _h in fr})
+        for k, head in en:
+            self.assertEqual(k, head.lower())
+            self.assertFalse(any(x in k for x in ("it-en", "it-fr", ":", "#")), k)
+
     def test_wiktionary_examples_when_the_gloss_is_english(self):
         self.corpus("it", "en", PIANO_PLAN + FILLER_IT + CANE[:1])
         ex = [(1, 0, "Il mio cane corre sempre dietro ai gatti.", "My dog always runs after cats.", "Q1"),
@@ -676,7 +705,10 @@ class WithDictionary(Tree):
         # a0.8.0 review, point 8: the example table is installed, but no example was used
         self.assertEqual(wordpack.about("it", "fr")["has"]["used"]["examples"], 0)
 
-    def test_pivots_only_for_a_word_with_nothing_else(self):
+    def test_a_pivot_is_kept_with_its_route_and_its_three_authors(self):
+        # cane has no direct pair here, and essere three: what a pivot keeps (its route, the middle and the
+        # three authors).  Which word reads pivots (1.2: one short of three, after its own) is held by the
+        # test after this one
         piv = [("Il mio cane corre sempre dietro ai gatti.", "My dog always runs after cats.",
                 5, 7, "fra", "Mon chien court toujours après les chats.", 6, 2),
                ("Io sono molto stanco dopo il lavoro di ieri.", "I am very tired after yesterday's work.",
@@ -693,7 +725,8 @@ class WithDictionary(Tree):
         self.assertEqual([x["lang"] for x in o["tatoeba"]], ["it", "fra", "en"])
         # a0.8.0 review, point 7: the middle sentence is credited to its author too
         self.assertEqual([x["by"] for x in o["tatoeba"]], ["ann", "carla", "bob"])
-        # essere has a direct pair: its pivot is never taken
+        # essere has three direct pairs: it reads no pivot (1.2), so its pivot is not taken
+        self.assertGreaterEqual(len(self.sents(c, "essere")), 3)
         self.assertEqual({s["source"] for s in self.sents(c, "essere")}, {1})
         self.assertTrue(wordpack.about("it", "en")["has"]["pivots"])
         self.assertEqual(wordpack.about("it", "en")["has"]["used"]["pivots"], 1)
@@ -785,7 +818,10 @@ class Trust(Tree):
         d.close()
         c = self.build()
         row = c.execute("SELECT gloss FROM word WHERE key='zucchino'").fetchone()
-        self.assertTrue(row is None or row[0] == "", row)
+        # the word stays (two sentences of its own), with no gloss: not the Swiss sense no sentence uses
+        self.assertIsNotNone(row)
+        self.assertEqual(row[0], "")
+        self.assertEqual([k for (k,) in c.execute("SELECT key FROM form WHERE form = 'zucchini'")], ["zucchino"])
 
     def test_an_expression_of_the_dictionary_owns_its_translation(self):
         # orologeria was taught as `time`: its sentences say "bomba a orologeria", a time bomb
@@ -958,10 +994,31 @@ class NoAnalyzer(Tree):
         finally:
             c.close()
 
+    def analyzer_put_back_after(self):
+        """The analyzer's backends as they are now, put back when the test ends: a later test in this
+        process that expects the default backends finds them (reset() alone would leave none, and the
+        defaults marked as loaded)."""
+        was = (dict(analyzer._BACKENDS), analyzer._defaults_loaded)
+
+        def put_back():
+            with analyzer._LOCK:
+                analyzer._BACKENDS.clear()
+                analyzer._BACKENDS.update(was[0])
+                analyzer._defaults_loaded = was[1]
+            analyzer.clear_cache()
+        self.addCleanup(put_back)
+
+    def test_the_stand_in_leaves_the_analyzer_as_it_was(self):
+        was = (dict(analyzer._BACKENDS), analyzer._defaults_loaded)
+        self.analyzer_put_back_after()
+        analyzer.reset([FakeAnalyzer(("it",), {})])
+        self.doCleanups()
+        self.assertEqual((dict(analyzer._BACKENDS), analyzer._defaults_loaded), was)
+
     def same_with_and_without(self, code, rules, keys):
         """Build the pack with no analyzer, then with one made available for `code`: every table equal."""
+        self.analyzer_put_back_after()
         analyzer.reset(())
-        self.addCleanup(analyzer.reset, ())
         with patch.object(wordpack, "EXPLAIN_RANK", 0):
             self.build(code, "en")
             without = self.tables(code)
@@ -1007,13 +1064,32 @@ class NoAnalyzer(Tree):
             "soc": lambda prev: ("soc", "NOUN") if prev.lower() == "al" else ("ser", "AUX"),
             "socs": lambda _p: ("soc", "NOUN")}, ("soc", "ser"))
 
+    def test_the_analyzer_s_step_and_has_analysis_are_gone_from_the_list_the_pages_and_the_docs(self):
+        # S1 W1: "has.analysis leaves the pack and every page and document line that reads it. The lost step
+        # `analyzer: another word's` leaves the list."  The list itself, then what reads a pack's `has`
+        import re
+        self.assertFalse([s for s in wordpack.STEPS if "analy" in s.lower()], wordpack.STEPS)
+        reads = re.compile(r"""has\s*(?:\.\s*analysis\b|\[\s*["']analysis["']\s*\])|["']analysis["']\s*:""")
+        for rel in ("lib/wordpack.py", "lib/wordgen.py", "lib/words.js", "lib/wordspage.py", "lib/wordjobs.py",
+                    "docs/words.md"):
+            with open(os.path.join(ROOT, rel), encoding="utf-8") as fh:
+                text = fh.read()
+            self.assertFalse(reads.findall(text), rel)
+            self.assertNotIn("analyzer: another word", text, rel)
+
     def test_the_builder_never_imports_the_analyzer(self):
         import ast
         import subprocess
-        # driven: a whole build, with a dictionary and a sentence nobody translated, in a Python of its own
-        # (this one has imported the analyzer for the stand-in): the analyzer is never loaded
+        # driven: whole builds, in a Python of its own (this one has imported the analyzer for the stand-in),
+        # of the three languages whose builds read an analyzer before: Italian with a dictionary and a sentence
+        # nobody translated, Persian (its joins and contested forms) and German (the case split).  The
+        # analyzer is never loaded
         self.corpus("it", "en", self.IT_ROWS + FILLER_IT + CANE, solos=self.IT_SOLOS)
         self.dictionary("it", ITALIAN_DICT + self.IT_DICT)
+        self.corpus("fa", "en", FA + [("او دیروز کار را کرد.", "He did the work yesterday.")] * 3)
+        self.dictionary("fa", FA_DICT)
+        self.corpus("de", "en", WhichWord.DE_MACHT)
+        self.dictionary("de", WhichWord.DE_DICT)
         script = (
             "import json, sys\n"
             "sys.path.insert(0, %r); sys.path.insert(0, %r)\n"
@@ -1022,16 +1098,18 @@ class NoAnalyzer(Tree):
             "corpus.CORPUS_DIR = wordpack.CORPUS_DIR = d['corpus']; lookup.DICT_DIR = d['dict']\n"
             "getarasaac.ARASAAC_DIR = d['arasaac']; getsyn.MT_DIR = d['mt']; books.BOOKS_DIR = d['books']\n"
             "ytpages.VIDEOS = d['videos']\n"
-            "wordpack.build('it', 'en', say=lambda *_a: None)\n"
+            "for code in ('it', 'fa', 'de'):\n"
+            "    wordpack.build(code, 'en', say=lambda *_a: None)\n"
             "print(json.dumps([m for m in sys.modules if m.startswith('analy')]))\n"
         ) % (os.path.join(ROOT, "lib"), os.path.join(ROOT, "youtube", "lib"))
         got = subprocess.run([sys.executable, "-c", script, json.dumps(self.dirs)], capture_output=True,
                              text=True, timeout=600, cwd=self.tmp.name)
         self.assertEqual(got.returncode, 0, got.stderr[-2000:])
-        self.assertTrue(os.path.isfile(wordpack.path_for("it", "en")))
+        for code in ("it", "fa", "de"):
+            self.assertTrue(os.path.isfile(wordpack.path_for(code, "en")), code)
         self.assertEqual(json.loads(got.stdout.strip().splitlines()[-1]), [])
-        # and read: no module the build runs names it, not even in a branch the fixture does not reach
-        for mod in ("wordpack", "wordsense", "wordalign", "wordgen"):
+        # and read: no module the build runs names it, not even in a branch the fixtures do not reach
+        for mod in ("wordpack", "wordsense", "wordalign", "wordgen", "corpus"):
             with open(os.path.join(ROOT, "lib", mod + ".py"), encoding="utf-8") as fh:
                 tree = ast.parse(fh.read())
             names = set()
@@ -1040,6 +1118,10 @@ class NoAnalyzer(Tree):
                     names |= {a.name for a in node.names}
                 elif isinstance(node, ast.ImportFrom):
                     names.add(node.module or "")
+                elif isinstance(node, ast.Call) and getattr(node.func, "attr", getattr(node.func, "id", "")) \
+                        in ("import_module", "__import__") and node.args \
+                        and isinstance(node.args[0], ast.Constant):
+                    names.add(str(node.args[0].value))       # importlib.import_module("analyzer") too
             self.assertFalse({n for n in names if n.startswith("analy")}, mod)
 
 
@@ -1879,8 +1961,10 @@ class WhichWord(Tree):
         self.assertEqual(wordpack.about("de", "en")["has"]["split_by_case"], 3)
 
     # -- 2.3, 2.4, 2.5 --------------------------------------------------------------------------------
-    def test_a_persian_colloquial_form_goes_to_its_word_through_the_normaliser(self):
-        # کنه is a tick in the dictionary and "(he) does" in speech: the normaliser's route (kardan) wins
+    def test_a_persian_colloquial_form_stays_a_word_of_its_own(self):
+        # S1 Decided 7 (2026-12-04): Persian colloquial forms stay words of their own; the reader's normaliser
+        # (lib/spoken.py), which reads کنه as کند, groups nothing in a pack.  کنه is "(he) does" in every
+        # sentence here, and still it is کنه's, never کردن's -- the dictionary does not make it a form of کردن
         rows = [("نمی دونم چی کار کنه.", "I don't know what he should do."),
                 ("اون باید این کار رو کنه.", "He has to do this."),
                 ("بذار هر کاری می خواد کنه.", "Let him do whatever he wants.")]
@@ -1888,7 +1972,9 @@ class WhichWord(Tree):
         self.dictionary("fa", [e for e in FA_DICT if e[1] != "کردن"] + [(2, "کردن", "verb", "to do", ["کرد", "کنم", "کند"]),
                                                                 (50, "کنه", "noun", "tick (arachnid)", [])])
         b = self.loaded("fa")
-        self.assertEqual(b.form_key["کنه"], "کردن")
+        self.assertEqual(b.form_key["کنه"], "کنه")
+        self.assertNotIn("کنه", b.regrouped)
+        self.assertNotIn("کردن", b.contested.get("کنه", {}))
 
     # many translations say "do" whatever their Persian is: "to do" is in them by chance as often as not
     FA_DO = [("تو امروز خیلی %s دیدی." % w, "Do you see the %s today?" % w)
@@ -1918,7 +2004,11 @@ class WhichWord(Tree):
                                          (63, "هستن", "verb", "to be", ["نیست"]),
                                          (64, "است", "verb", "is", ["نیست"])])
         b = self.loaded("fa")
-        self.assertIn(b.form_key["نیست"], {"هست", "بودن", "هستن", "است"})
+        # the four "to be" are one reading, named in every sentence; its own page in none
+        self.assertEqual(b.contested["نیست"], {"نیست": 0, "هست": 12, "بودن": 12, "هستن": 12, "است": 12})
+        # and among the one reading's headwords the one the corpus itself writes most (است, in FA) is chosen
+        # (`by_dict`: its own page first, then the headword's count in the corpus, then the dictionary's order)
+        self.assertEqual(b.form_key["نیست"], "است")
 
     def test_an_ok_is_a_social_word(self):
         # باشه "Used to indicate acknowledgement or acceptance. OK" is taught, as yes and hello are
@@ -1967,6 +2057,39 @@ class WhichWord(Tree):
         self.assertEqual(self.key_of(c, "bel"), "bello")
         self.assertIsNone(c.execute("SELECT 1 FROM word WHERE key = 'bel'").fetchone())
         self.assertIn("bel", {s["form"] for s in self.sents(c, "bello")})
+
+    def test_a_spelling_s_page_joins_its_word_in_every_language(self):
+        # 2.5 "For every language": Hindi's nuqtaless forms (the brief's own), Persian's unhamzated one,
+        # English's alternative spelling -- each page's sentences are its word's, and it is no word apart
+        cases = {
+            "hi": ([("मुझे पानी की जरूरत है।", "I need water."), ("उसे मदद की जरूरत है।", "He needs help."),
+                    ("हमें समय की ज़रूरत है।", "We need time."), ("यह घर बड़ा है।", "This house is big."),
+                    ("वह घर पर है।", "He is at home.")],
+                   [(1, "ज़रूरत", "noun", "need, necessity", []), (2, "जरूरत", "noun", "nuqtaless form of ज़रूरत", []),
+                    (3, "घर", "noun", "house, home", [])], "जरूरत", "ज़रूरत"),
+            "fa": ([("این کار استمنا است.", "This act is masturbation."), ("او از استمنا گفت.", "He spoke of masturbation."),
+                    ("کتاب استمناء را خواند.", "He read the book on masturbation."), ("این کتاب خوب است.", "This book is good."),
+                    ("کتاب روی میز است.", "The book is on the table.")],
+                   [(1, "استمناء", "noun", "masturbation", []), (2, "استمنا", "noun", "unhamzated form of استمناء", []),
+                    (3, "کتاب", "noun", "book", [])], "استمنا", "استمناء"),
+            "en": ([("The colour of the sky is blue.", "Il colore del cielo è blu."),
+                    ("What colour is your car?", "Di che colore è la tua macchina?"),
+                    ("I like the color red.", "Mi piace il colore rosso."), ("The sky is blue.", "Il cielo è blu."),
+                    ("My car is red.", "La mia macchina è rossa.")],
+                   [(1, "color", "noun", "The property of light", []), (2, "colour", "noun", "Alternative spelling of color", []),
+                    (3, "sky", "noun", "The air above", [])], "colour", "color")}
+        for code, (rows, entries, form, word) in cases.items():
+            with self.subTest(code):
+                self.tearDown()
+                self.setUp()
+                gloss = "it" if code == "en" else "en"
+                self.corpus(code, gloss, rows)
+                self.dictionary(code, entries)
+                with patch.object(wordpack, "GRAMMAR_RANK", 0):
+                    c = self.build(code, gloss)
+                self.assertEqual(self.key_of(c, form), word)
+                self.assertIsNone(c.execute("SELECT 1 FROM word WHERE key = ?", (form,)).fetchone())
+                self.assertIn(form, {s["form"] for s in self.sents(c, word)})
 
     # -- 3.3: names -------------------------------------------------------------------------------------
     def test_an_english_name_with_a_noun_page_is_a_name(self):
@@ -2040,6 +2163,29 @@ class WhichWord(Tree):
         keys = {k for (k,) in c.execute("SELECT key FROM word")}
         self.assertIn("know", keys)
         self.assertIn("i", keys)
+
+    def test_a_numeral_stays_whatever_its_other_pages_and_up_keeps_its_adverb(self):
+        # 3.1: "A pronoun and a numeral always stay": one also has a particle's page ("a, an"), and every
+        # sentence translates it un/uno, an Italian article -- the grammar line named in each -- and it stays.
+        # up, a preposition and an adverb, stays with sentences that say su (one of 3.1's list: know, can, out,
+        # up, off, one, times)
+        rows = [("I have one dog.", "Ho un cane."), ("Give me one book.", "Dammi un libro."),
+                ("She has one brother.", "Lei ha un fratello."), ("We want one apple.", "Vogliamo una mela."),
+                ("Look up.", "Guarda su."), ("Go up now.", "Vai su adesso."), ("Come up here.", "Vieni su qui."),
+                ("The dog is big.", "Il cane è grande."), ("The book is old.", "Il libro è vecchio.")]
+        self.corpus("en", "it", rows + [(e, i) for i, e in FILLER_IT])
+        self.dictionary("en", [(1, "one", "num", "The number 1.", []),
+                               (2, "one", "particle", "a, an (indefinite)", []),
+                               (3, "up", "prep", "From a lower to a higher point on.", []),
+                               (4, "up", "adv", "To a higher place.", []),
+                               (5, "dog", "noun", "A mammal.", []), (6, "book", "noun", "A collection of pages.", [])])
+        add_tables(lookup.path_for("en"), [(2, 0, 0, "indefinite", "it", "uno"), (2, 0, 0, "indefinite", "it", "un"),
+                                           (4, 0, 0, "higher", "it", "su"), (5, 0, 0, "animal", "it", "cane"),
+                                           (6, 0, 0, "pages", "it", "libro")])
+        c = self.build("en", "it")
+        keys = {k for (k,) in c.execute("SELECT key FROM word")}
+        self.assertIn("one", keys)
+        self.assertIn("up", keys)
 
     def test_a_gloss_verb_s_forms_are_all_read_however_many(self):
         # potere has 256 forms in the Italian dictionary and posso came after the 200th: can, whose
@@ -2145,6 +2291,57 @@ class WhichWord(Tree):
         self.assertIn("boh", b.names)
         self.assertEqual(b.interjections, {"boh"})
         self.assertIn("ciao", b.words)
+
+    def test_a_social_word_stays_whatever_the_gloss_language(self):
+        # 3.7: "read against the dictionary's English meaning whatever the gloss language": Spanish hola and
+        # Catalan adeu glossed in French and in Italian stay; uf ("phew") goes as boh does
+        cases = {("es", "fr"): ([("Hola, ¿cómo estás?", "Salut, comment vas-tu ?"), ("Hola a todos.", "Salut tout le monde."),
+                                 ("Ella me dijo hola.", "Elle m'a dit salut."), ("Uf, qué calor.", "Ouf, quelle chaleur."),
+                                 ("Uf, estoy cansado.", "Ouf, je suis fatigué."), ("Él dijo uf.", "Il a dit ouf."),
+                                 ("El perro duerme.", "Le chien dort."), ("El perro es grande.", "Le chien est grand.")],
+                                [(1, "hola", "intj", "hello", []), (2, "uf", "intj", "phew", []),
+                                 (3, "perro", "noun", "dog", [])], "hola", "uf"),
+                 ("ca", "it"): ([("Adeu, fins demà.", "Ciao, a domani."), ("Adeu a tothom.", "Ciao a tutti."),
+                                 ("Em va dir adeu.", "Mi ha detto ciao."), ("Ui, quin fred.", "Uh, che freddo."),
+                                 ("Ui, estic cansat.", "Uh, sono stanco."), ("Ell va dir ui.", "Lui ha detto uh."),
+                                 ("El gos dorm.", "Il cane dorme."), ("El gos és gran.", "Il cane è grande.")],
+                                [(1, "adeu", "intj", "goodbye", []), (2, "ui", "intj", "ouch, oops", []),
+                                 (3, "gos", "noun", "dog", [])], "adeu", "ui")}
+        for (code, gloss), (rows, entries, social, other) in cases.items():
+            with self.subTest(code + "-" + gloss):
+                self.tearDown()
+                self.setUp()
+                self.corpus(code, gloss, rows)
+                self.dictionary(code, entries)
+                b = self.loaded(code, gloss)
+                self.assertIn(social, b.words)
+                self.assertNotIn(other, b.words)
+                self.assertEqual(b.interjections, {other})
+
+    def test_in_an_english_pack_the_word_itself_is_read_and_a_title_stays(self):
+        # 3.7: hello stays by its own spelling; uh, hmm and wow go; titles (Dr, Miss, Major) stay
+        rows = [("Hello, how are you?", "Ciao, come stai?"), ("Hello everyone!", "Ciao a tutti!"),
+                ("She said hello to me.", "Mi ha detto ciao."),
+                ("Uh, I don't know.", "Ehm, non lo so."), ("Uh, wait a moment.", "Ehm, aspetta un momento."),
+                ("Hmm, let me think.", "Mmm, fammi pensare."), ("Hmm, that is strange.", "Mmm, è strano."),
+                ("Wow, what a view!", "Wow, che vista!"), ("Wow, that is big.", "Wow, è grande."),
+                ("Dr Smith is at the hospital.", "Il dottor Smith è in ospedale."),
+                ("Ask Dr Brown about it.", "Chiedi al dottor Brown."), ("The Dr is busy today.", "Il dottore è occupato oggi."),
+                ("Miss Jones teaches music.", "La signorina Jones insegna musica."),
+                ("Good morning, Miss Lee.", "Buongiorno, signorina Lee."), ("Excuse me, Miss.", "Mi scusi, signorina."),
+                ("Major Brown is here.", "Il maggiore Brown è qui."), ("The Major gave an order.", "Il maggiore diede un ordine."),
+                ("Yes, Major.", "Sì, maggiore.")]
+        self.corpus("en", "it", rows + [(e, i) for i, e in FILLER_IT])
+        self.dictionary("en", [(1, "hello", "intj", "A greeting.", []), (2, "uh", "intj", "Expression of hesitation.", []),
+                               (3, "hmm", "intj", "Expression of thought.", []), (4, "wow", "intj", "Expression of wonder.", []),
+                               (5, "Dr", "noun", "Abbreviation of doctor: a title.", []),
+                               (6, "Miss", "noun", "A title for an unmarried woman.", []),
+                               (7, "major", "noun", "A military rank.", ["Major"])])
+        b = self.loaded("en", "it")
+        self.assertIn("hello", b.words)
+        self.assertEqual(b.interjections, {"uh", "hmm", "wow"})
+        for k in ("dr", "miss", "major"):
+            self.assertIn(k, b.words)
 
     # -- 7.2: a basic concept that sits deeper -----------------------------------------------------------------
     def test_a_basic_concept_s_word_deeper_down_is_moved_to_the_end_of_level_2(self):
@@ -2285,8 +2482,11 @@ class Solo(Tree):
     def test_one_meaning_goes_to_that_meaning_several_stay_unsorted(self):
         c = self.build_solo()
         forno = [s for s in self.sents(c, "forno") if s["source"] == 5]
-        main = c.execute("SELECT trans FROM trans WHERE key='forno' ORDER BY n DESC").fetchone()
-        self.assertEqual({s["trans"] for s in forno}, {main[0] if main else ""})
+        # forno's one meaning, oven (its one translated sentence says it): every sentence nobody translated
+        # is sorted to it, never left unsorted
+        self.assertEqual(c.execute("SELECT trans FROM trans WHERE key='forno' ORDER BY n DESC").fetchone()[0], "oven")
+        self.assertEqual([s["trans"] for s in forno], ["oven"] * len(forno))
+        self.assertEqual(len(forno), 3)
         riva = [s for s in self.sents(c, "riva") if s["source"] == 5]
         self.assertEqual([(s["ref"], s["trans"], json.loads(s["origin"])["sense"]) for s in riva],
                          [("solo:7007", "", "several")])
@@ -2355,6 +2555,39 @@ class Solo(Tree):
         c = self.build_solo(solos)
         got = [s["ref"] for s in self.sents(c, "forno") if s["source"] == 5]
         self.assertEqual(got, ["solo:7003", "cv:abc"])
+
+    # 6.8, source 5's three groups: Tatoeba's (1), then Common Voice's (2), then the treebanks' (3).  The
+    # later groups' sentences here are the best scored (short, every word common, no harder word), so only
+    # the order of the groups puts them after Tatoeba's
+    CV = {"src": "La torta della nonna è nel forno.", "coll": "commonvoice", "grp": 2, "ref": "cv:one",
+          "licence": "CC0 1.0"}
+    UD = {"src": "Il forno del cane è grande.", "coll": "treebank", "grp": 3, "ref": "ud:it_isdt:7",
+          "licence": "CC BY-NC-SA 3.0", "ana": json.dumps([["forno", "forno", "NOUN"]])}
+
+    def test_the_three_groups_of_source_five_come_in_their_order(self):
+        tatoeba = [s for s in SOLOS if s[1] == 7002]           # a harder word, glossed by the dictionary
+        c = self.build_solo([self.UD, self.CV] + tatoeba)
+        got = [s["ref"] for s in self.sents(c, "forno") if s["source"] == 5]
+        self.assertEqual(got, ["solo:7002", "cv:one", "ud:it_isdt:7"])
+
+    def test_a_later_group_never_displaces_an_earlier_one(self):
+        # forno has one translated sentence and room for KEEP_PER_SENSE in its one meaning: Tatoeba's
+        # sentences fill every place left, and Common Voice's and the treebank's, better scored, take none
+        tatoeba = [s for s in SOLOS if s[1] in (7001, 7002, 7003)] + [
+            ("Il forno della nonna è molto grande.", 7010, "lucia", 5),
+            ("Questo forno non è molto caldo adesso.", 7011, "lucia", 5)]
+        c = self.build_solo([self.UD, self.CV] + tatoeba)
+        got = [s["ref"] for s in self.sents(c, "forno") if s["source"] == 5]
+        places = wordpack.KEEP_PER_SENSE - sum(1 for s in self.sents(c, "forno") if s["source"] != 5)
+        self.assertEqual(len(got), places, got)
+        self.assertTrue(all(r.startswith("solo:") for r in got), got)
+        # and with one Tatoeba sentence fewer than the places, the next group takes what is left
+        self.tearDown()
+        self.setUp()
+        c = self.build_solo([self.UD, self.CV] + tatoeba[:places - 1])
+        got = [s["ref"] for s in self.sents(c, "forno") if s["source"] == 5]
+        self.assertEqual(got[-1], "cv:one", got)
+        self.assertNotIn("ud:it_isdt:7", got)
 
     def test_a_corpus_of_format_two_has_none(self):
         self.corpus("it", "en", SOLO_PAIRS, solos=None)
@@ -2597,6 +2830,21 @@ class Meanings(Tree):
         got = {k: [p for (p,) in c.execute("SELECT pid FROM pict WHERE key = ?", (k,))] for k in ("cane", "correre")}
         self.assertEqual(got, {"cane": [10], "correre": []})
 
+    def test_a_verb_takes_the_pictogram_arasaac_files_as_a_verb(self):
+        # 7.1, the other side: the same verb, its English keyword typed a verb (3), takes the picture
+        self.corpus("it", "en", CANE + FILLER_IT + [
+            ("Tom corre nel parco ogni mattina presto.", "Tom runs in the park every morning early."),
+            ("Mio fratello corre molto veloce oggi.", "My brother runs very fast today.")])
+        self.dictionary("it", ITALIAN_DICT + [(20, "correre", "verb", "to run", ["corre"])])
+        with open(os.path.join(self.dirs["arasaac"], "index.en.json"), "w", encoding="utf-8") as f:
+            json.dump({"format": 1, "locale": "en", "words": {"10": [{"k": "dog"}], "50": [{"k": "run", "t": 3}],
+                                                                "51": [{"k": "run", "t": 2}]}}, f)
+        with open(os.path.join(self.dirs["arasaac"], "pictograms.json"), "w", encoding="utf-8") as f:
+            json.dump({"format": 1, "pictograms": {"10": {"f": 0}, "50": {"f": 0}, "51": {"f": 0}}}, f)
+        c = self.build()
+        got = {k: [p for (p,) in c.execute("SELECT pid FROM pict WHERE key = ?", (k,))] for k in ("cane", "correre")}
+        self.assertEqual(got, {"cane": [10], "correre": [50]})        # the verb's, not the noun's (a run)
+
 
 
 class SecondEvaluationFaults(Tree):
@@ -2625,24 +2873,31 @@ class SecondEvaluationFaults(Tree):
         self.corpus("it", "en", rows + FILLER_IT)
         self.dictionary("it", ITALIAN_DICT + [(100 + i, e, "noun", "a thing %d" % i, [])
                                               for i, e in enumerate(self.OTHERS)])
-        # MULTI_BUDGET was the search's budget for every expression together (400,000 sentences, 300 an
-        # expression), lowered here so that a small corpus reaches it as CoVoST's pairs reached it; the search
-        # has no such budget since 2026-12-04, and the patch then only adds a name nobody reads
-        with patch.object(wordpack, "MULTI_BUDGET", 400, create=True):
-            c = self.build()
+        # The search had one budget for every expression together (400,000 sentences, 300 an expression),
+        # which CoVoST's pairs used up; since 2026-12-04 each expression has its own bound only.  A budget
+        # for all of them, under any name, is reached only by a corpus far larger than a fixture, so what is
+        # held here is what it would change: how many sentences this expression reads (`multi_read`) and
+        # which it keeps do not move when the others have thirty times as many
+        b = wordpack._Builder("it", "en", lambda *_a: None, None, None)
+        b.run(wordpack.path_for("it", "en"))
+        c = wordpack.open("it", "en")
         got = [s["dst"] for s in self.sents(c, "dare via")]
         row = c.execute("SELECT rank, level FROM word WHERE key = 'dare via'").fetchone()
         c.close()
-        return got, row
+        return got, row, b.multi_read
 
     def test_an_expression_keeps_its_sentences_however_many_the_others_have(self):
-        few, rank_few = self.expression_build(1)
+        few, rank_few, read_few = self.expression_build(1)
         self.tearDown()
         self.setUp()
-        many, _rank = self.expression_build(30)
+        many, _rank, read_many = self.expression_build(30)
         self.assertEqual(len(few), 4, few)
         self.assertEqual(many, few)
-        self.assertIsNotNone(rank_few)
+        # the expression read the same sentences, and the others read more only by their own bound
+        self.assertEqual(read_many["dare via"], read_few["dare via"])
+        self.assertEqual(set(read_many), set(read_few))
+        self.assertGreater(sum(read_many.values()), sum(read_few.values()))
+        self.assertTrue(all(n <= wordpack.MULTI_SAMPLE for n in read_many.values()), read_many)
 
     def test_an_expression_reads_a_bounded_number_of_sentences(self):
         # the cost stays bounded with no budget for all: each expression reads at most MULTI_SAMPLE sentences
@@ -2726,7 +2981,9 @@ class SecondEvaluationChecks(Tree):
         ("I know the answer.", "So la risposta."),
         ("I can swim.", "So nuotare."),
         ("I know the dog.", "Conosco il cane."),
-        ("You can see the dog.", "Puoi vedere il cane.")]
+        ("You can see the dog.", "Puoi vedere il cane."),
+        ("We’ l see the dog.", "Vedremo il cane."),                    # stand-ins for l and h (below)
+        ("I can h’ see the dog.", "Posso vedere il cane.")]
     EN_CONTRACTIONS = [
         (1, "don't", "verb", "Do not.", []), (2, "didn't", "verb", "Did not.", []),
         (3, "can't", "verb", "Cannot.", []), (4, "you're", "contraction", "You are.", []),
@@ -2739,7 +2996,16 @@ class SecondEvaluationChecks(Tree):
         (18, "s", "character", "The nineteenth letter.", []), (19, "ll", "noun", "lines", []),
         (20, "re", "prep", "Regarding.", []), (21, "know", "verb", "To be certain of.", ["knows"]),
         (22, "i", "pron", "The speaker.", []), (23, "can", "verb", "To be able to.", []),
-        (24, "dog", "noun", "A mammal.", ["dogs"]), (25, "didn", "noun", "A made-up page.", [])]
+        (24, "dog", "noun", "A mammal.", ["dogs"]), (25, "didn", "noun", "A made-up page.", []),
+        # a content page each, so that without the rule every piece would be a word of the pack (as t, d, l and
+        # h were in English in Italian, from the symbols for tonne, penny, litre and hour); re's preposition
+        # alone would leave it out as grammar
+        (26, "t", "noun", "A tonne.", []), (27, "d", "noun", "A penny.", []), (28, "re", "noun", "A musical note.", []),
+        (29, "l", "noun", "A litre.", []), (30, "h", "noun", "An hour.", []),
+        (31, "s", "noun", "A second.", []), (32, "ve", "noun", "A made-up page.", []),
+        # where the real data cut l and h off is not read in this round: an apostrophe's page of the
+        # dictionary says that a piece is one ('l after a word, h' before one), as 'll and 've do
+        (33, "'l", "verb", "Will (eye dialect).", []), (34, "h'", "particle", "A made-up elision.", [])]
 
     def test_what_a_contraction_is_cut_into_is_never_a_headword(self):
         # English in Italian taught t, don, d at levels 2-3 from Global Voices' "didn’ t" and CoVoST's "don t";
@@ -2748,10 +3014,20 @@ class SecondEvaluationChecks(Tree):
         self.dictionary("en", self.EN_CONTRACTIONS)
         c = self.build("en", "it")
         keys = self.keys(c)
-        for k in ("don", "didn", "t", "d", "s", "ll", "ve", "re", "m"):
+        for k in ("don", "didn", "t", "d", "l", "h", "s", "ll", "ve", "re", "m"):
             self.assertNotIn(k, keys)
         for k in ("i", "can", "know", "dog"):
             self.assertIn(k, keys)
+
+    def test_without_the_rule_every_piece_of_the_fixture_would_be_a_word(self):
+        # what makes the test above hold each piece: with contraction_pieces doing nothing, each is a word
+        self.corpus("en", "it", self.EN_CONTRACTED + [(e, i) for i, e in FILLER_IT])
+        self.dictionary("en", self.EN_CONTRACTIONS)
+        with patch.object(wordpack._Builder, "contraction_pieces", lambda *_a: None):
+            c = self.build("en", "it")
+        keys = self.keys(c)
+        self.assertEqual({k for k in ("don", "didn", "t", "d", "l", "h", "s", "ll", "ve", "re", "m") if k not in keys},
+                         set())
 
     def test_an_elided_word_s_piece_is_no_headword_in_another_language(self):
         # every language: French qu’ (que before a vowel), written apart from its word, is no word to learn;
@@ -2778,24 +3054,27 @@ class SecondEvaluationChecks(Tree):
     # -- gasp and groan at level 2: the list's line of a caption ------------------------------------------------
     def test_a_form_s_list_line_ranks_the_word_only_where_the_corpus_writes_the_form(self):
         # the subtitle list counts its captions: gasps (1,144th) and groans (1,314th) gave gasp and groan level 2,
-        # where gasp's own line is the 5,808th.  The corpus writes gasp more than gasps: gasps' line is not
+        # where gasp's own line is the 5,808th (groan's, here, after it).  The corpus writes gasp more than gasps: gasps' line is not
         # gasp's.  walks, which the corpus writes more often than walk, still ranks walk
         filler = ["word%02d" % i for i in range(40)]
         rows = []
         for i, f in enumerate(filler):
             rows += [("%s %s." % (f, f), "%s." % f)] * (60 - i)
         rows += [("gasp gasp.", "gasp.")] * 4 + [("gasps gasps.", "gasps.")]
+        rows += [("groan groan.", "groan.")] * 3 + [("groans groans.", "groans.")]
         rows += [("walks walks.", "walks.")] * 5 + [("walk walk.", "walk.")] * 2
         self.corpus("en", "it", rows)
         self.dictionary("en", [(1, "gasp", "verb", "To draw in the breath suddenly.", ["gasps", "gasped"]),
-                               (2, "walk", "verb", "To move on the feet.", ["walks", "walked"])]
+                               (2, "walk", "verb", "To move on the feet.", ["walks", "walked"]),
+                               (3, "groan", "verb", "To make a low sound of pain.", ["groans", "groaned"])]
                         + [(10 + i, f, "noun", "a thing", []) for i, f in enumerate(filler)])
-        lines = ["word00", "gasps", "walks"] + filler[1:] + ["walk", "gasp"]
+        lines = ["word00", "gasps", "walks", "groans"] + filler[1:] + ["walk", "gasp", "groan"]
         with open(os.path.join(self.dirs["corpus"], "en.freq.txt"), "w", encoding="utf-8") as f:
             f.write("\n".join(lines) + "\n")
         b = WhichWord.loaded(self, "en", "it")
         self.assertEqual(b.words["walk"].freq, lines.index("walks") + 1)
         self.assertEqual(b.words["gasp"].freq, lines.index("gasp") + 1)
+        self.assertEqual(b.words["groan"].freq, lines.index("groan") + 1)
 
     # -- names: scott (English in Italian), molly (German) ------------------------------------------------------
     def test_a_name_seldom_in_the_middle_of_its_sentences_is_told_by_its_translations(self):
@@ -2831,7 +3110,7 @@ class SecondEvaluationChecks(Tree):
         self.assertIn("tennis", self.keys(c))
         self.assertIn("buch", self.keys(c))
 
-    # -- heads that are no words: -gate, -2, n/t (Suffix is a German noun: its check was wrong) -----------------
+    # -- heads that are no words: -gate, -2, n/t (Suffix is a German noun, a word: decided by the owner 2026-12-05) --
     def test_an_affix_s_spelling_a_head_with_no_letter_or_a_slash_is_never_a_head(self):
         rows = [("Will you take me to the gate?", "Mi porti al cancello?"),
                 ("It is time to shut the gate.", "È ora di chiudere il cancello."),
@@ -2871,6 +3150,33 @@ class SecondEvaluationChecks(Tree):
         self.assertNotIn("أوه", self.keys(c))
         self.assertIn("كتاب", self.keys(c))
 
+    # -- grouping: German einen and Hindi खैर are no word's --------------------------------------------------------
+    def test_a_form_of_a_word_left_out_is_no_word_s(self):
+        # S1 2.3 "German einen is no word's (a form of ein)": ein is an article, left out of every pack, and
+        # einen is not the verb einen (to unite) instead.  Hindi खैर is ख़ैर's nuqtaless spelling, and ख़ैर is
+        # first an interjection (well, anyway), left out (3.7): खैर is no word's, not the catechu tree's
+        de = ([("Ich habe einen Hund.", "I have a dog."), ("Er kauft einen Hund.", "He buys a dog."),
+               ("Wir sehen einen Hund.", "We see a dog."), ("Der Hund schläft.", "The dog sleeps."),
+               ("Der Hund ist groß.", "The dog is big.")],
+              [(1, "ein", "article", "a, an", ["einen", "eine", "einem"]),
+               (2, "einen", "verb", "to unite", ["einte"]), (3, "Hund", "noun", "dog", [])], "einen", "Hund")
+        hi = ([("खैर, कोई बात नहीं।", "Well, never mind."), ("खैर, चलो घर चलें।", "Anyway, let's go home."),
+               ("खैर, अब बताओ।", "Well, now tell me."), ("खैर, मैं जाता हूँ।", "Anyway, I am going."),
+               ("ख़ैर, अब बताओ।", "Well, now tell me."), ("यह घर बड़ा है।", "This house is big."),
+               ("वह घर पर है।", "He is at home.")],
+              [(1, "ख़ैर", "intj", "well, anyway", []), (2, "खैर", "noun", "nuqtaless form of ख़ैर", []),
+               (3, "खैर", "noun", "catechu tree", []), (4, "घर", "noun", "house, home", [])], "खैर", "घर")
+        for code, (rows, entries, form, kept) in (("de", de), ("hi", hi)):
+            with self.subTest(code):
+                self.tearDown()
+                self.setUp()
+                self.corpus(code, "en", rows)
+                self.dictionary(code, entries)
+                with patch.object(wordpack, "GRAMMAR_RANK", 0):
+                    c = self.build(code, "en")
+                self.assertEqual([k for (k,) in c.execute("SELECT key FROM form WHERE form = ?", (form,))], [])
+                self.assertIn(kept.lower(), self.keys(c))
+
     # -- another script: so, OK, G in Chinese; AIDS, web, TEL ... in Japanese ------------------------------------
     def test_a_head_written_only_in_another_script_is_no_word(self):
         # Japanese AIDS and web head the katakana エイズ and ウェブ, which the dictionary gives as their spellings;
@@ -2889,6 +3195,34 @@ class SecondEvaluationChecks(Tree):
         heads = self.heads(c)
         self.assertFalse({"AIDS", "web"} & heads, heads)
         self.assertIn("Tシャツ", heads)
+
+    def test_the_brief_s_own_words_with_a_latin_letter_stay_in_chinese_and_japanese(self):
+        # S1 2.3: "A head with Latin letters passes when the dictionary has it as an entry of the language
+        # (T恤, X光, Eメール, PETボトル)"; what remains, so and OK in Chinese (好 and 所 filed only as their
+        # forms here), is no word
+        zh = ([(1, "T恤", "noun", "T-shirt", []), (2, "X光", "noun", "X-ray", []), (3, "OK", "intj", "okay", ["好"]),
+               (4, "so", "noun", "a Latin page", ["所"]), (5, "我", "pron", "I, me", []), (6, "买", "verb", "to buy", []),
+               (7, "红", "adj", "red", []), (8, "医生", "noun", "doctor", [])],
+              [("我买T恤。", "I buy a T-shirt."), ("红T恤。", "A red T-shirt."), ("我的T恤。", "My T-shirt."),
+               ("医生X光。", "The doctor's X-ray."), ("我X光。", "My X-ray."), ("X光好。", "The X-ray is good."),
+               ("好。", "OK."), ("我好。", "I am good."), ("医生好。", "The doctor is good."),
+               ("所好。", "The place is good.")], ("T恤", "X光"))
+        ja = ([(1, "Eメール", "noun", "e-mail", []), (2, "PETボトル", "noun", "PET bottle", []),
+               (3, "私", "pron", "I", []), (4, "赤い", "adj", "red", []), (5, "送る", "verb", "to send", [])],
+              [("私のEメール。", "My e-mail."), ("Eメールを送る。", "I send an e-mail."), ("赤いEメール。", "A red e-mail."),
+               ("私のPETボトル。", "My PET bottle."), ("赤いPETボトル。", "A red PET bottle."),
+               ("PETボトルを送る。", "I send a PET bottle.")], ("Eメール", "PETボトル"))
+        for code, (entries, rows, stay) in (("zh", zh), ("ja", ja)):
+            with self.subTest(code):
+                self.tearDown()
+                self.setUp()
+                self.dictionary(code, entries)
+                self.corpus(code, "en", rows)
+                c = self.build(code, "en")
+                heads = self.heads(c)
+                for h in stay:
+                    self.assertIn(h, heads)
+                self.assertFalse({h for h in heads if not any(ord(ch) > 0x2e7f for ch in h)}, heads)
 
     # -- basic concepts deeper than level 2: French sucer, German breit -------------------------------------------
     def test_a_basic_concept_is_moved_up_though_another_word_s_page_names_it_first(self):
