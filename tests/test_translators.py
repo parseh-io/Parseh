@@ -500,5 +500,44 @@ class Seam(unittest.TestCase):
         for url in list(desc["files"].values()) + [desc["script"]]:
             self.assertTrue(url.startswith(translators.URL), url)
 
+
+class Harnesses(unittest.TestCase):
+    """The harnesses that serve the pages (tests/cardkit_harness.py serve_it, and tests/words_harness.py point,
+    which the Words suites build their trees with) point the translators' mt/ at the tree: a page they serve
+    never reads the checkout's own mt/ (the review's 5)."""
+
+    def test_point_mt_points_every_module_at_the_tree(self):
+        sys.path.insert(0, str(REPO / "tests"))
+        import cardkit_harness
+        import getsyn
+        keep = [mock.patch.object(m, n, getattr(m, n)) for m, n in
+                ((getmt, "MT_DIR"), (getmt, "ENGINE_DIR"), (translators, "MT_DIR"), (getsyn, "MT_DIR"), (getsyn, "OUT"))]
+        for k in keep:
+            k.start()
+            self.addCleanup(k.stop)
+        # as the checkout has them
+        getmt.MT_DIR = translators.MT_DIR = getsyn.MT_DIR = str(REPO / "mt")
+        tmp = Path(TMP_ROOT) / "never-made"
+        cardkit_harness.point_mt(tmp)
+        mt = str(tmp / "root" / "mt")
+        self.assertEqual([getmt.MT_DIR, getmt.ENGINE_DIR, translators.MT_DIR, getsyn.MT_DIR, getsyn.OUT],
+                         [mt, mt + os.sep + "engine", mt, mt, mt + os.sep + "synonyms.en.json"])
+        # a suite that pointed them at its own first keeps it
+        getmt.MT_DIR = translators.MT_DIR = "/elsewhere/mt"
+        getsyn.MT_DIR = str(REPO / "mt")
+        cardkit_harness.point_mt(tmp)
+        self.assertEqual([getmt.MT_DIR, translators.MT_DIR, getsyn.MT_DIR], ["/elsewhere/mt"] * 3)
+
+    def test_the_serving_harnesses_call_it(self):
+        import ast
+
+        def calls(path, func):
+            tree = ast.parse((REPO / "tests" / path).read_text(encoding="utf-8"))
+            fn = [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == func][0]
+            return any(isinstance(c, ast.Call) and getattr(c.func, "attr", getattr(c.func, "id", "")) == "point_mt"
+                       for c in ast.walk(fn))
+        self.assertTrue(calls("cardkit_harness.py", "serve_it"))
+        self.assertTrue(calls("words_harness.py", "point"))
+
 if __name__ == "__main__":
     unittest.main()
