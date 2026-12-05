@@ -10,6 +10,7 @@
 - Words: a device gets a computer's practice pack on a tap, and the sync keeps it up to date
 - Words: a practice pack is built on a computer only, never on a device
 - Words: a pair with few sentences says so on its page
+- In the app, the hub, Settings and Words show what they last knew at once, and the start's tidying comes last
 
 ## [a0.7.5] - 2026-12-03
 ### Added

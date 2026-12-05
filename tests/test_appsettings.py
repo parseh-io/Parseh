@@ -89,6 +89,36 @@ class Reminder(unittest.TestCase):
             self.assertTrue(backup["warn"])
             self.assertEqual(backup["said"], "No backup yet of what you made here")
 
+    def test_a_running_sync_keeps_the_last_good_one_for_the_next_launch(self):
+        """a0.8.0 (lib/lastknown.py): the summary is kept for the next launch's Settings; one taken while a sync runs
+        (its time not known yet) still carries the last good sync, never "not synced yet"."""
+        import synclog
+        import syncexchange
+        import lastknown
+        from concurrent.futures import Future
+        done = Future()
+        done.set_result([])
+        status = {"partners": {"pc": {"state": "done", "last_ok": self.NOW - 600}}}
+        TMP.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=TMP) as d, \
+                mock.patch.object(lastknown, "STORE", os.path.join(d, "lastknown.json")), \
+                mock.patch.object(synclog, "initial_inventory", return_value=done), \
+                mock.patch.object(appmode, "on", return_value=True), \
+                mock.patch.object(appsettings, "_partners", return_value=[{"id": "pc", "name": "the desk"}]), \
+                mock.patch.object(syncexchange, "status", side_effect=lambda: status), \
+                mock.patch("backupdays.days", return_value={}), mock.patch("syncjobs.switches", return_value={}):
+            lastknown.reset()
+            try:
+                _code, first = appsettings.api("GET", appsettings.API + "summary", {}, None)
+                self.assertEqual(first["partners"], [{"id": "pc", "name": "the desk", "last_ok": self.NOW - 600}])
+                status = {"partners": {"pc": {"state": "running", "last_ok": None}}}     # the next launch's sync
+                _code, running = appsettings.api("GET", appsettings.API + "summary", {}, None)
+                self.assertEqual(running["partners"][0]["last_ok"], self.NOW - 600)
+                self.assertEqual(lastknown.recall("settings-summary")["answer"]["partners"][0]["last_ok"],
+                                 self.NOW - 600)
+            finally:
+                lastknown.reset()
+
     def test_a_fresh_hub_reads_neither_a_tls_identity_nor_an_empty_change_log(self):
         import syncid
         import synclog

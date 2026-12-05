@@ -184,6 +184,7 @@ reading = lazymod.module("reading")     # noqa: E402  what somebody decided abou
 import pathlock             # noqa: E402  one writer at a time per book and per video (§3.10)
 import storeguard           # noqa: E402  a damaged store is set aside, never written over (§2.29)
 import prefs                # noqa: E402  the reading place and the settings that follow a person
+import lastknown            # noqa: E402  what the last launch's pages knew, drawn at once on a device (a0.8.0)
 import later                # noqa: E402  the chunks a person flagged to review later: the same file, its own door (a0.5.0)
 import drafts               # noqa: E402  drafts kept on the server as they are typed, in the app mode (a0.7.1, the device kit)
 import answers              # noqa: E402  a chatbot's answer shared to the app, given to the page waiting for it (a0.7.3)
@@ -1484,6 +1485,7 @@ def hub_page():
      phone's copy whichever interface is on, so both need the swap. -->
 <script src="/lib/keep.js" defer></script>
 <script src="/lib/shelfcounts.js" defer></script>
+%(lastknown)s
 </head><body class="index" data-mobile-page>
 <div class="parseh-bar" data-layout="browser">
   <a class="home" href="/"><span class="glyph" lang="fa">&#x67E;</span><span class="word">%(name)s</span></a>
@@ -1700,6 +1702,8 @@ def hub_page():
 </body></html>
 """ % {"name": NAME, "version": version.VERSION, "damaged": damaged_notice(),
        **slots, "modes": mode_switch(), "apphead": mobile.app_head(),
+       # the counts the last launch knew, drawn before the fresh ones come (lib/lastknown.py; app mode only)
+       "lastknown": lastknown.tag("hub-counts"),
        # Settings in the app (a0.7.1, lib/appsettings.py): the app mode's only
        "msettings": appsettings.hub_door(),
        # the Studio door's line (review lane F1, section I): on a device the studio is where documents are written too
@@ -4048,10 +4052,14 @@ class Handler(SimpleHTTPRequestHandler):
             # page is sent to its mobile version, or answered "not on this
             # device"; the keep layer's pages and the install door go to the
             # hub.  Mode off: never anything.
+            asked = False
             if method in ("GET", "HEAD") and appmode.on() and self._app_frame():
                 return
+            asked = _launch_asked(self.path)        # a page's request: the launch's heavy work waits for quiet
             self._dispatch_request(method)
         finally:
+            if asked:
+                _launch_answered()
             if self._act:
                 activity.end(self._act, ok=0 < self._status < 400 and not self._failed)
                 self._act = None
@@ -4276,7 +4284,9 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/__hub/counts":
             if method != "GET":
                 return self._method_not_allowed()
-            return self.send_json(hub_counts())
+            counts = hub_counts()
+            lastknown.remember("hub-counts", counts)    # the next launch's hub draws these at once (app mode)
+            return self.send_json(counts)
         if path == "/__ready":
             if method != "GET":
                 return self._method_not_allowed()
@@ -10179,6 +10189,69 @@ def _repair_latex_cache():
 _lower_this_thread = background.lower_this_thread
 
 
+# THE LAUNCH'S HEAVY WORK GOES LAST (a0.8.0, the owner: "the LaTeX drawing cache on start ... I would do last of all
+# the things that are done on launch").  In the app mode the start's tidying -- the LaTeX drawings' cache above all,
+# which reads every document -- waits until the rest of the launch is over: the first page served, the start's steps
+# after the bind done, sync's walk of the shelves done and no sync running, and the pages quiet for LAUNCH_QUIET
+# seconds (no request but the work polls).  It never waits longer than LAUNCH_MOST seconds from the bind, so a device
+# that syncs for minutes still tidies.  Nothing waits for it.  The computer's start is as it was.
+LAUNCH = {"bound": None, "steps": threading.Event(), "open": 0, "last": 0.0, "lock": threading.Lock()}
+LAUNCH_QUIET = 2.0
+LAUNCH_MOST = 120.0
+LAUNCH_POLLS = ("/__work", "/__activity", "/__ready", "/__network")
+
+
+def _launch_asked(path):
+    """A request begins -> True when it is a page's (counted until it is answered), False for a poll."""
+    if path.startswith(LAUNCH_POLLS):
+        return False
+    with LAUNCH["lock"]:
+        LAUNCH["open"] += 1
+        LAUNCH["last"] = time.monotonic()
+    return True
+
+
+def _launch_answered():
+    with LAUNCH["lock"]:
+        LAUNCH["open"] = max(0, LAUNCH["open"] - 1)
+        LAUNCH["last"] = time.monotonic()
+
+
+def _launch_busy():
+    """What of the launch is still going on -> a short phrase, or "" when it is over."""
+    if not LAUNCH["steps"].is_set():
+        return "the start's steps"
+    try:
+        import synclog
+        initial = synclog.initial_inventory()
+        if initial is not None and not initial.done():
+            return "sync's walk of the shelves"
+        import workstate
+        if any(w.get("what") == "sync" for w in workstate.snapshot()["work"]):
+            return "a sync"
+    except Exception:                               # noqa: BLE001 -- what cannot be asked does not hold the tidying
+        pass
+    with LAUNCH["lock"]:
+        if LAUNCH["open"] or time.monotonic() - LAUNCH["last"] < LAUNCH_QUIET:
+            return "the pages"
+    return ""
+
+
+def launch_settled(tick=0.25):
+    """Wait until the launch's other work is over (see LAUNCH) -> what it waited for last ("" when nothing).  At once
+    when no server was bound in this process (a test calling the tidying itself)."""
+    if LAUNCH["bound"] is None:
+        return ""
+    waited = ""
+    while time.monotonic() - LAUNCH["bound"] < LAUNCH_MOST:
+        busy = _launch_busy()
+        if not busy:
+            return waited
+        waited = busy
+        time.sleep(tick)
+    return waited
+
+
 def shelf_housekeeping(app, check_books=None):
     """The start's tidying, once the first page has been served (synclog.wait_for_page), in both modes: the app mode
     only puts it off -- a device that receives LaTeX drawings through sync still lets go of the previews, the
@@ -10196,6 +10269,8 @@ def shelf_housekeeping(app, check_books=None):
     elif check_books:
         check_books()
     _lower_this_thread()
+    if app:
+        launch_settled()                # last of the launch's work: after the pages, the steps and the start's sync
     # A LONG TIDYING IS WORK THE DEVICE'S NOTIFICATION SHOWS (a0.7.3 P4, GET /__work): said only once it has taken
     # HOUSEKEEPING_LONG seconds, so a start that tidies in a moment shows nothing; the computer's pages, as before
     steps = (("the films and sounds sent and never adopted", filmdoor.sweep),
@@ -10306,6 +10381,7 @@ def _after_bind_steps(steps):
             work.close()
             START_STEPS.append((label, round(time.time() - t, 4), threading.current_thread().name))
         background.breathe()
+    LAUNCH["steps"].set()
 
 
 # START STEPS THAT WAIT FOR THE SOCKET (a0.7.5): run once, after the first bind and before the first answer, so
@@ -10347,6 +10423,7 @@ AFTER_BIND = [
 
 
 def _after_bind():
+    LAUNCH["bound"] = time.monotonic()  # the launch's heavy work counts its longest wait from here (launch_settled)
     metered.bound()                     # the shell can say the network from now: its grace counts from here (a0.7.5)
     tasks.load()                        # cheap and synchronous: /__work's first answer lists the work left open
     try:

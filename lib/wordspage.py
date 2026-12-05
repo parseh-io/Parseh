@@ -901,12 +901,18 @@ def _shell(title, where, body, script=True, attrs=""):
        "script": '<script src="/lib/words.js" defer></script>' if script else ""}
 
 
+def _last_known(*keys):
+    import lastknown
+    return lastknown.tag(*keys)
+
+
 def door_page():
     """/words/: the door; words.js draws the languages, and sends a chosen one to its pair."""
     return _shell("Words", "words", """<h1 class="idx">words</h1>
 <p class="wd-line">Vocabulary by level and topic, from sentences people translated.</p>
 <div id="wd-root" data-words-page="door"><p class="wd-dim">Loading&hellip;</p></div>
-<noscript><p class="sub">This page is drawn by a script, and this browser is not running it.</p></noscript>""")
+<noscript><p class="sub">This page is drawn by a script, and this browser is not running it.</p></noscript>
+%s""" % _last_known("words-overview"))
 
 
 def pair_page(code, gloss):
@@ -918,9 +924,12 @@ def pair_page(code, gloss):
 <div id="wd-root" data-words-page="pair" data-code="%(key)s" data-gloss="%(gloss)s" data-lang-name="%(name)s"
  data-gloss-name="%(gname)s"><p class="wd-dim">Loading&hellip;</p></div>
 <div class="wd-tasks" data-wd-tasks hidden></div>
-<script id="langs-json" type="application/json">%(langs)s</script>""" % {
+<script id="langs-json" type="application/json">%(langs)s</script>
+%(lastknown)s""" % {
         "base": BASE, "code": esc(L.code), "dir": esc(L.dir), "native": esc(L.native), "name": esc(L.name),
         "key": esc(L.key), "gloss": esc(G.code), "gname": esc(G.name),
+        # the pair as the last launch knew it, drawn before the fresh state comes (lib/lastknown.py; app mode only)
+        "lastknown": _last_known("words-state:" + wordstore.pair_name(code, gloss)),
         "langs": json.dumps(languages.chips(), ensure_ascii=False).replace("<", "\\u003c")})
 
 
@@ -1233,11 +1242,16 @@ POSTS = ("next", "judge", "answer", "add", "add-confirm", "bring-forward", "form
 def _api(h, method, what, studio_base, glossed, may_get, started):
     if method == "GET" and what in GETS:
         q = _q(h)
+        import lastknown
         if what == "overview":
-            return h.send_json(overview(glossed()))
+            out = overview(glossed())
+            lastknown.remember("words-overview", out)      # the next launch's door draws these at once (app mode)
+            return h.send_json(out)
         code, gloss = pair_of(q)
         if what == "state":
-            return h.send_json(state(code, gloss))
+            out = state(code, gloss)
+            lastknown.remember("words-state:" + wordstore.pair_name(code, gloss), out)
+            return h.send_json(out)
         if what == "word":
             w = wordstore.word_page(code, gloss, str(q.get("key") or ""))
             return h.send_json(dict(w, ok=w.get("state") != "unknown"), 200 if w.get("state") != "unknown" else 404)
