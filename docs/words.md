@@ -1361,7 +1361,7 @@ Tests: `tests/test_outside_corpus.py` (the build, the choice, the plan, the lang
 story with its credit), `tests/test_outside_gone.py` (a collection Words dropped: never offered, fetched,
 drawn or named).
 
-**A collection Words dropped** (Wikivoyage's phrasebooks, 2026-12-04, after the second evaluation): its
+**A collection Words dropped** (one was, on 2026-12-04, after the second evaluation; it is named nowhere now): its
 reader and every row of it are gone. A corpus fetched with it is a corpus whose collections changed:
 `getcorpus.no_longer_offered` names what it holds that the pair is no longer offered, `wordspage.corpus_state`
 leaves it out of `collections` and says `changed`, and the pair's page says so without naming it

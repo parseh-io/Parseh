@@ -12,9 +12,11 @@ own checks are tests/test_outside.py's).
 """
 import json
 import os
+import re
 import sqlite3
 import sys
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
@@ -25,6 +27,7 @@ import test_corpus_words as T     # noqa: E402
 import corpus                     # noqa: E402
 import download                   # noqa: E402
 import getcorpus                  # noqa: E402
+import languages                  # noqa: E402
 import outside                    # noqa: E402
 from outside import collect        # noqa: E402
 
@@ -157,6 +160,9 @@ class Build(Case):
         self.assertEqual(json.loads(coll["globalvoices"][3])["left out: already in another collection"], 1)
         self.assertEqual(json.loads(coll["globalvoices"][3])["left out: the same text on both sides"], 1)
         self.assertEqual(coll["covost"][4], "https://example.org/covost")
+        # 6.8: what stays of a fetched file is the table of what was taken, with its address, date and sha256
+        kept = self.rows("SELECT url, sha256, fetched FROM coll WHERE key = 'covost'")[0]
+        self.assertEqual(kept, ("https://example.org/covost", "ab", time.strftime("%Y-%m-%d")))
 
     def test_the_sentences_nobody_translated_come_after_tatoebas(self):
         self.build()
@@ -245,6 +251,83 @@ class Offered(unittest.TestCase):
         got = [c["key"] for c in collect.offered("hi", "en")]
         self.assertIn("storyweaver", got)
         self.assertNotIn("covost", got)
+
+
+class EveryLanguage(unittest.TestCase):
+    """Which languages each collection is offered for, held against what the improvements brief names: CoVoST
+    for Persian, Catalan and Arabic, each with English, both ways (6.1); the stories for every language (6.2);
+    Global Voices for every language its files pair with English (6.5); Common Voice for every language that has
+    the file (6.6).  A variety gets none of them (6.8)."""
+
+    LANGS = [c for c in languages.LANGS if c != "en"]
+
+    def keys(self, code, gloss):
+        with patch("outside.covost.available", return_value=(True, "")):
+            return {c["key"] for c in collect.offered(code, gloss)}
+
+    def offered_for(self, key):
+        return {(a, b) for a in languages.LANGS for b in languages.LANGS if a != b and key in self.keys(a, b)}
+
+    def with_english(self, langs):
+        return {(x, "en") for x in langs} | {("en", x) for x in langs}
+
+    def test_covost_persian_catalan_and_arabic_with_english_both_ways(self):
+        self.assertEqual(self.offered_for("covost"), self.with_english({"fa", "ca", "ar"}))
+
+    def test_the_stories_every_language_with_english(self):
+        self.assertEqual(self.offered_for("storybooks"), self.with_english(self.LANGS))
+
+    def test_global_voices_every_language_its_files_pair_with_english(self):
+        from outside import globalvoices
+        paired = {x for x in self.LANGS if globalvoices.link_file(x, "en") in globalvoices.FILES}
+        self.assertTrue({"ar", "ca", "fa", "hi"} <= paired, "the four the brief measured")
+        self.assertEqual(self.offered_for("globalvoices"), self.with_english(paired))
+        for x in paired:            # and each one offered can be fetched: its link file and its stories pinned
+            for name in (globalvoices.link_file(x, "en"), "%s.zip" % globalvoices.opus(x), "en.zip"):
+                size, etag, _sha = globalvoices.FILES[name]
+                self.assertTrue(size > 0 and re.fullmatch(r"[0-9a-f]{32}", etag), (x, name))
+
+    def test_common_voice_every_language_that_has_the_file(self):
+        from outside import commonvoice
+        have = set(commonvoice.FILES)
+        self.assertTrue({"fa", "hi", "ar", "ca"} <= have, "the four the brief counted")
+        self.assertTrue(have <= set(languages.LANGS))
+        # sentences with no translation: offered for the language learned, whatever the gloss language
+        self.assertEqual(self.offered_for("commonvoice"),
+                         {(a, b) for a in have for b in languages.LANGS if a != b})
+        for code, (_folder, size, sha) in commonvoice.FILES.items():
+            self.assertTrue(size > 0 and re.fullmatch(r"[0-9a-f]{64}", sha), code)
+
+    def test_a_variety_gets_none(self):
+        for L in languages.LANGS.values():
+            for v in L.varieties:
+                code = "%s.%s" % (L.code, v["key"])
+                self.assertEqual(self.keys(code, "en") | self.keys("en", code), set(), code)
+
+
+class TickedOnTheRealList(unittest.TestCase):
+    """Decided with the owner (the brief after the second evaluation, 4 and 5): Global Voices and CoVoST are
+    ticked at first, as every collection is, on the list a pair really has -- not a fixture's."""
+
+    def test_every_collection_of_persian_is_ticked_at_first(self):
+        with tempfile.TemporaryDirectory(prefix="parseh-outside-ticked-") as tmp, \
+                patch.object(corpus, "CORPUS_DIR", tmp), patch("outside.covost.available", return_value=(True, "")):
+            got = {c["key"]: c["ticked"] for c in getcorpus.collections_for("fa", "en")}
+            self.assertEqual(got, {"covost": True, "storybooks": True, "globalvoices": True, "commonvoice": True,
+                                   "UD_Persian-PerDT": True, "UD_Persian-Seraji": True})
+            p = getcorpus.plan("fa", "en", probe=False)
+            self.assertTrue(all(c["ticked"] for c in p["collections"]))
+            self.assertEqual(p["outside"], sum(c["download"] for c in p["collections"]))
+
+    def test_where_each_comes_from_is_kept_with_its_digests(self):
+        # collect.where, what the corpus's `coll` table keeps (6.8: "a fixed address ... with the file's sha256")
+        with patch("outside.covost.available", return_value=(True, "")):
+            for code in ("fa", "ca", "hi", "es"):
+                for c in collect.offered(code, "en"):
+                    url, shas = collect.where(c["key"], code, "en")
+                    self.assertTrue(url.startswith("https://"), (code, c["key"], url))
+                    for sha in shas.split(","):
+                        self.assertRegex(sha, r"^[0-9a-f]{64}$", (code, c["key"]))
 
 
 class Language(unittest.TestCase):

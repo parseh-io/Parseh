@@ -361,6 +361,13 @@ class Page(unittest.TestCase):
         for said in ("CoVoST 2", "African Storybook", "StoryWeaver", "Global Voices",
                      "Mozilla Common Voice", "Universal Dependencies", "**CC0**"):
             self.assertIn(said, guide)
+        # and the guide's Words pages (the improvements brief 6.8: "The licences page and the guide's Words pages
+        # name the seven collections", six since the phrasebooks left): the practice pack's page, with what each
+        # gives and for which languages
+        words = (ROOT / "html-guide" / "markdown" / "words" / "practice-pack.md").read_text(encoding="utf-8")
+        for said in ("**CoVoST 2**", "**African Storybook**", "**StoryWeaver**", "**Global Voices**",
+                     "**Mozilla Common Voice**", "**Universal Dependencies**"):
+            self.assertRegex(words, r"\| " + re.escape(said) + r" \|[^\n]+\|", said)
         named += [p["licence"] for p in decomposition.PACKS.values()]
         for licence in named:
             self.assertIn(licence, notices.LICENCE_URLS, licence)
