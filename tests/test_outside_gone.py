@@ -22,6 +22,7 @@ from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import test_outside_corpus as OC                                 # noqa: E402
 import test_outside_pack as P                                    # noqa: E402
 from test_outside_pack import GV_CREDIT, GV_FORNO, TATOEBA_FORNO, add_outside  # noqa: E402
 from test_wordpack import FILLER_IT                              # noqa: E402
@@ -80,15 +81,56 @@ class NeverFetched(unittest.TestCase):
             list(collect.fetch(GONE, "fa", "en", "/nonexistent", outside.Counts()))
         self.assertEqual(collect.where(GONE, "fa", "en"), ("", ""))
 
+
+
+class AChoiceThatNamesIt(OC.Case):
+    """A choice that names it -- the page's own (getcorpus.build's `collections`, from a page open since before the
+    change) or one kept beside the sentences from before it -- fetches nothing of it, and the corpus built says
+    nothing of it.  The build is getcorpus's own, on tests/test_outside_corpus.py's Tatoeba fixtures and readers."""
+
     def test_a_choice_that_names_it_fetches_nothing_of_it(self):
         import getcorpus
-        import tempfile
-        with tempfile.TemporaryDirectory(prefix="parseh-outside-gone-") as tmp, \
-                patch.object(corpus, "CORPUS_DIR", tmp):
-            getcorpus.leave_out("es", "en", ["commonvoice"])
-            got = getcorpus.collections_for("es", "en")
-        self.assertTrue(got)
-        self.assertNotIn(GONE, [c["key"] for c in got])
+        self.build(collections=[GONE, "covost", "commonvoice"])
+        self.assertEqual(sorted({a[0] for a in self.asked}), ["commonvoice", "covost"])
+        state = json.loads(corpus.about("fa", "en")["outside"])
+        self.assertNotIn(GONE, state)
+        self.assertNotRegex(json.dumps(state), NAMES)
+        self.assertEqual(self.rows("SELECT COUNT(*) FROM coll WHERE key = ?", GONE), [(0,)])
+        self.assertEqual(self.rows("SELECT COUNT(*) FROM xpair WHERE coll = ?", GONE), [(0,)])
+        # a choice kept from before the change, naming it among what was left out: every collection offered is
+        # fetched, it is not, and the page's state names it nowhere
+        self.asked.clear()
+        getcorpus.leave_out("fa", "en", [GONE])
+        self.build()
+        self.assertNotIn(GONE, [a[0] for a in self.asked])
+        self.assertEqual(sorted({a[0] for a in self.asked}), sorted(x["key"] for x in OC.OFFERED))
+        self.assertNotRegex(json.dumps(json.loads(corpus.about("fa", "en")["outside"])), NAMES)
+        self.assertEqual([c["key"] for c in getcorpus.collections_for("fa", "en") if not c["ticked"]], [])
+
+
+class NoWikipedia(unittest.TestCase):
+    """The improvements brief 6.9: Wikipedia was taken in and left out the same day ("for now we keep out wikipedia
+    also"); Common Voice's wiki.*.txt, Wikipedia's sentences, are left out with it (6.6)."""
+
+    WIKI = re.compile(r"wiki(pedia|media)|wiki\.", re.I)
+
+    def test_no_pair_is_offered_wikipedia_nor_fetches_it(self):
+        from outside import commonvoice
+        for code, gloss in every_pair():
+            for c in collect.offered(code, gloss):
+                self.assertNotRegex("%s %s %s" % (c["key"], c["name"], c["where"]), self.WIKI, (code, gloss))
+                url, _shas = collect.where(c["key"], code, gloss)
+                self.assertNotRegex(url, self.WIKI, (code, gloss, c["key"]))
+        for key in ("wikipedia", "wiki"):
+            with self.assertRaises(KeyError):
+                list(collect.fetch(key, "fa", "en", "/nonexistent", outside.Counts()))
+        self.assertFalse([p.name for p in (ROOT / "lib" / "outside").iterdir() if self.WIKI.search(p.name)
+                          or p.name.startswith("wiki")])
+        # of Common Voice's folder only sentence-collector.txt, never its wiki.*.txt
+        for code in commonvoice.FILES:
+            self.assertTrue(commonvoice.file_url(code).endswith("/sentence-collector.txt"), code)
+        self.assertNotIn("wikipedia", corpus.PAIR_GROUPS)
+        self.assertNotIn("wikipedia", wordgen.COLLECTIONS)
 
 
 class Built(P.Tree):
@@ -158,9 +200,11 @@ class CollectionsChanged(Built):
 
 
 class NeverNamed(unittest.TestCase):
-    def test_no_page_sheet_licences_page_or_guide_names_one(self):
+    def test_no_page_sheet_licences_page_guide_or_words_doc_names_one(self):
         # what the pages, the sheets and the licences page are made of, and the guide (its source and its site)
-        roots = [ROOT / "lib", ROOT / "html-guide" / "markdown", ROOT / "html-guide" / "site", ROOT / "serve.py"]
+        # and docs/words.md, whose part on it goes (the brief after the second evaluation, workstream 3)
+        roots = [ROOT / "lib", ROOT / "html-guide" / "markdown", ROOT / "html-guide" / "site", ROOT / "serve.py",
+                 ROOT / "docs" / "words.md"]
         hits = []
         for r in roots:
             files = [r] if r.is_file() else [p for p in r.rglob("*") if p.is_file() and p.suffix in
