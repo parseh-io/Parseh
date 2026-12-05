@@ -62,6 +62,7 @@ def words_of(path):
 class Packs(unittest.TestCase):
     def setUp(self):
         self.w = World("A", "B", "C").__enter__()
+        self.addCleanup(self.w.__exit__, None, None, None)     # first: its trees go whatever fails after this
         self.A, self.B, self.C = self.w.A, self.w.B, self.w.C
         for inst in (self.A, self.B, self.C):
             with self.w.on(inst):
@@ -73,6 +74,7 @@ class Packs(unittest.TestCase):
         self.was = (syncpacks.is_device, tasks.STORE, lookuppage.disk_free, metered.is_metered)
         syncpacks.is_device = lambda: self.w._stack[-1] is self.B
         self.tmp = tempfile.mkdtemp(prefix="syncpacks-", dir=os.environ.get("TMPDIR"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
         tasks.STORE = os.path.join(self.tmp, "tasks")
         self.free = None
         real_free = self.was[2]
@@ -92,16 +94,19 @@ class Packs(unittest.TestCase):
         X.RULES.update(self._rules)
         X.ON_TAKEN[:], X.BEFORE_PULL[:], X.AFTER_PULL[:], X.ON_SETTLED[:] = self._hooks
         R.close()
-        self.w.__exit__(None, None, None)
-        shutil.rmtree(self.tmp, ignore_errors=True)
 
     # -- helpers
-    def pack(self, inst, extra=(), when=None):
-        """A computer's pack of it-en (the fixture, with `extra` words), its file's time `when`."""
+    def pack(self, inst, extra=(), when=None, bands=None):
+        """A computer's pack of it-en (the fixture, with `extra` words), its file's time `when`; `bands`, the
+        per-level figures its builder wrote into its meta (the brief's W4), when given."""
         path = inst.p("corpus/it-en.words.db")
         os.makedirs(os.path.dirname(path), exist_ok=True)
         tmp = path + ".new"
-        F.italian(tmp, extra=extra).close()
+        c = F.italian(tmp, extra=extra)
+        if bands is not None:
+            c.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('bands', ?)", (json.dumps(bands),))
+            c.commit()
+        c.close()
         os.replace(tmp, path)
         when = when or time.time()
         os.utime(path, (when, when))
@@ -214,6 +219,35 @@ class Packs(unittest.TestCase):
         self.assertIn(("pack", os.path.getsize(made), None), self.lines(self.B))
         # the same again: nothing to do
         self.assertEqual(self.pull(self.B, self.A).get("packs"), [])
+
+    def test_a_pair_with_few_sentences_says_so_on_the_device_its_pack_came_to(self):
+        # the brief's W4, "and on a device that got the pack from a computer": the line is the pack's own (its meta
+        # `bands`, written by the computer's builder), so it travels with the pack the sync brings -- under the line
+        # it is said, over it nothing -- and the copy's meta is the sync's own (made_at: the computer's file time)
+        under = [{"level": 1, "words": 8, "usable": 8}, {"level": 2, "words": 6, "usable": 5},
+                 {"level": 3, "words": 6, "usable": 5}, {"level": 4, "words": 30, "usable": 30}]
+        over = [{"level": 1, "words": 8, "usable": 8}, {"level": 2, "words": 6, "usable": 6},
+                {"level": 3, "words": 6, "usable": 6}, {"level": 4, "words": 30, "usable": 0}]
+        self.pack(self.A, when=time.time() - 600, bands=over)
+        self.pull(self.B, self.A)
+        self.assertEqual(self.tap(self.A)["state"], "done")
+        with self.w.on(self.B):
+            self.assertIsNone(wordspage.pack_state("it", "en")["few_sentences"], "over the line: nothing said")
+        made = self.pack(self.A, extra=self.extra(1), when=time.time() - 300, bands=under)
+        got = self.pull(self.B, self.A)                              # syncpacks.after_pull, at the pull's end
+        self.assertEqual([p["what"] for p in got["packs"]], ["replaced"], got)
+        with self.w.on(self.B):
+            ps = wordspage.pack_state("it", "en")
+            self.assertEqual((ps["state"], ps["fetched_from_id"]), ("current", self.A.id), ps)
+            self.assertEqual(ps["few_sentences"], {"words": 20, "usable": 18, "levels": [1, 3]})
+            meta = syncpacks._meta(wordpack.path_for("it", "en"))
+            self.assertEqual(float(meta["made_at"]), os.path.getmtime(made), "made_at: the computer's file time")
+            # and the page's state carries it as the computer's does
+            self.assertEqual(wordspage.state("it", "en")["pack"]["few_sentences"]["usable"], 18)
+        self.pack(self.A, extra=self.extra(2), bands=over)
+        self.assertEqual([p["what"] for p in self.pull(self.B, self.A)["packs"]], ["replaced"])
+        with self.w.on(self.B):
+            self.assertIsNone(wordspage.pack_state("it", "en")["few_sentences"], "over the line again: nothing said")
 
     def test_the_rules_for_large_things_hold_it_and_the_next_sync_brings_it(self):
         self.pack(self.A, when=time.time() - 600)

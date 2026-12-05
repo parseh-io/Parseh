@@ -388,10 +388,12 @@ class Queue(Base):
         self.assertEqual((r["on"], r["units"]), (True, [word]))
         self.assertEqual(self.sched(word)["form1"], {"on": True, "at": wordstore._stamp(T0)})
         later = T0 + timedelta(days=30)
+        # production asked for (the choice is about production: comprehension has no bank cloze), so the form is
+        # asserted every time, never under an `if` the draw may skip
+        wordstore.set_settings(*self.pair, {"direction": "production"})
         r = wordstore.next(*self.pair, {"topic": "noun.animal"}, later)
         self.assertEqual((r["unit"], r["form1"]), (word, True))
-        if r["exercise"]["direction"] == "production":
-            self.assertEqual(r["exercise"]["form"], 1)
+        self.assertEqual((r["exercise"]["direction"], r["exercise"]["form"]), ("production", 1))
         wordstore.keep_on_form1(*self.pair, word, False, now=T0 + timedelta(seconds=1))
         self.assertIs(self.sched(word)["form1"]["on"], False)
         # a word never studied: the choice is kept in a file of its own, and the word is still offered as new
@@ -592,9 +594,15 @@ class Splits(Base):
             now += timedelta(hours=1)
         self.assertEqual(a["split"], "banca|bench")
         self.assertEqual(self.sched("banca|bench")["split"], "evidence")
-        r = wordstore.next(*self.pair, {}, now + timedelta(days=1), skip={"banca|bench"})
-        if r.get("unit") == "banca":
-            self.assertNotEqual(r["exercise"]["trans"], "bench")
+        # what is left of banca is drawn (the others skipped until it comes), and never as the sense split off
+        skip = {"banca|bench"}
+        for _ in range(12):
+            r = wordstore.next(*self.pair, {}, now + timedelta(days=1), skip=skip)
+            if r.get("state") != "ok" or r["unit"] == "banca":
+                break
+            skip.add(r["unit"])
+        self.assertEqual((r.get("state"), r.get("unit")), ("ok", "banca"), r)
+        self.assertNotEqual(r["exercise"]["trans"], "bench")
 
 
 class NoPack(Base):

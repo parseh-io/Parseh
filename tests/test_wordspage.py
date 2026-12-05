@@ -43,6 +43,12 @@ class Served(unittest.TestCase):
         import decks
         import getarasaac
         import lookup
+        import analysisconfig
+        import latexthemes
+        import prompts
+        import speechconfig
+        import languages
+        import syncpeer
         cls.serve, cls.network, cls.wordstore, cls.wordpack, cls.decks = serve, network, wordstore, wordpack, decks
         cls._td = tempfile.TemporaryDirectory()
         tmp = Path(cls._td.name)
@@ -60,6 +66,13 @@ class Served(unittest.TestCase):
             patch.object(wordstore, "WORDS_DIR", str(tmp / "words")),
             patch.object(lookup, "DICT_DIR", str(tmp / "dict")),
             patch.object(getarasaac, "ARASAAC_DIR", str(tmp / "arasaac")),
+            # every other store a request may write, at the temporary tree too (never the checkout's config/)
+            patch.object(analysisconfig, "STORE", str(tmp / "config" / "analysis.json")),
+            patch.object(latexthemes, "STORE", str(tmp / "config" / "latex.json")),
+            patch.object(prompts, "STORE", str(tmp / "config" / "prompts.json")),
+            patch.object(speechconfig, "CONFIG", str(tmp / "config" / "speech.json")),
+            patch.object(languages, "PERSONAL", str(tmp / "config" / "languages.json")),
+            patch.object(syncpeer, "STORE", str(tmp / "config" / "peers.json")),
             # the studio's start-up is not this module's to test: its fonts and its library are not needed here
             patch.object(serve, "studio_started", lambda: None),
             # no network: a build here fetches what it lacks first (a dictionary, a frequency list); a unit test
@@ -448,6 +461,44 @@ class Served(unittest.TestCase):
                               lambda c, g: (_ for _ in ()).throw(RuntimeError("no"))):
                 st = corpus_job("fa-en")
             self.assertEqual((st["say"], st["error"], st.get("pack_task")), ("done", "", None))
+
+    def test_a_device_still_gets_sentences_for_the_reading_help_and_builds_nothing(self):
+        # S1 6.1: "A device still gets sentences for the reading help as before; it makes no pack from them."  The
+        # reading help's own route (what the device's Settings -> Reading help posts), in the app mode: the
+        # sentences are fetched and kept, the corpus's job ends well, and no build follows -- though the pair has
+        # a pack (one a computer sent) that a computer would build again after new sentences.
+        import corpus
+        import syncpacks
+        import types
+        ser = self.serve
+        built = []
+
+        def fetch(code, gloss="en", keep=False, say=print, progress=None, cancel=None):
+            c = corpus.create(corpus.path_for(code, gloss))
+            c.execute("INSERT OR REPLACE INTO meta VALUES ('built', '2026-12-10')")
+            c.commit()
+            c.close()
+        path = corpus.path_for("it", "en")
+        self.addCleanup(lambda: os.path.exists(path) and os.unlink(path))
+        pack = Path(self.wordpack.path_for("it", "en")).read_bytes()
+        with patch.object(syncpacks, "is_device", lambda: True), \
+                patch.object(ser, "_reading_module", lambda kind: types.SimpleNamespace(build=fetch)), \
+                patch.object(self.wordpack, "build", lambda *a, **k: built.append(a), create=True):
+            self.assertTrue(self.ask("GET", "/words/api/state?code=it&gloss=en")[1]["device"])
+            st, r, _l = self.ask("POST", "/lookup/api/getcorpus", {"code": "it", "gloss": "en"})
+            self.assertEqual((st, r.get("ok")), (200, True), r)
+            for _ in range(200):
+                job = ser.reading_job("corpus", "it-en") or {}
+                if not job.get("running"):
+                    break
+                time.sleep(0.05)
+            self.assertEqual((job.get("running"), job.get("error"), job.get("say")), (False, "", "done"), job)
+            self.assertTrue(corpus.available("it", "en"), "the sentences are here, for the reading help")
+            self.assertIsNone(job.get("pack_task"), "and no build follows them on a device")
+            b = self.ask("GET", "/words/api/build?code=it&gloss=en")[1]
+            self.assertIsNone(b["build"], b)
+        self.assertEqual(built, [], "nothing was built")
+        self.assertEqual(Path(self.wordpack.path_for("it", "en")).read_bytes(), pack, "the pack here is as it came")
 
     # ------------------------------------------------------------------ the gate
     def test_a_device_not_let_in_is_refused_and_one_let_in_studies(self):

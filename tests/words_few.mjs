@@ -5,15 +5,19 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 //
 // A PAIR WITH FEW SENTENCES SAYS SO (a0.8.0, after the second evaluation, workstream 4), driven on the real hub
 // (tests/words_harness.py's tree) with two fixture packs: Hindi-English under the line (18 of the 20 words of levels
-// 1-3 with three sentences or more) and the harness's Italian-English with its figures set on the line (19 of 20):
+// 1-3 with three sentences or more) and the harness's Italian-English with its figures set over it (20 of 20):
 //
 //  a) on a computer: the Hindi pair's page says it, with its figures and the reason, above the Study button;
-//     the Italian pair's says nothing
+//     the Italian pair's says nothing.  Hindi's sentences are also getfreq.thin (most of their words tie, a
+//     corpus of 600 forms of one sentence each): the page says THAT (the build gets the frequency list and the
+//     dictionary first) without the word "few", which is the few-sentences line's alone (the brief's W4)
 //  b) the same with the pages in the app mode at 390px (the parseh_app cookie), served by the computer
-//  c) ON A DEVICE (the real app mode: PARSEH_APP and its key) whose Hindi pack came from a computer: the same
-//     line under "Ready, built on <computer> and fetched", and the Italian pair says nothing
+//  c) ON A DEVICE (the real app mode: PARSEH_APP and its key) whose Hindi pack came from a computer, put in place
+//     by the device's own installer (wordjobs.install, what lib/syncpacks.py calls when a sync brings one): the
+//     same line under "Ready, built on <computer> and fetched", nothing that only serves a build, and the Italian
+//     pair says nothing.  The pack brought by a REAL sync between two installs: tests/app_words_pack.mjs
 //  d) nothing went wrong: no page error, the checkout's config/ as it was
-// The rule's unit half is tests/test_words_few.py.
+// The rule's unit half is tests/test_words_few.py (and test_sync_packs.py, through syncpacks.after_pull).
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
@@ -47,13 +51,19 @@ tmp = Path(sys.argv[2])
 sys.path.insert(0, "tests")
 import words_harness
 words_harness.point(tmp)
+import corpus
 import wordpack
 from test_words_few import pack, UNDER, OVER
+# Hindi's sentences, getfreq.thin: 600 forms of one sentence each, every rank a tie (as the harness's Catalan)
+c = corpus.create(corpus.path_for("hi", "en"))
+c.execute("INSERT OR REPLACE INTO meta VALUES ('pairs', '12')")
+c.executemany("INSERT INTO df (word, n) VALUES (?, 1)", [("w%d" % i,) for i in range(600)])
+c.commit(); c.close()
 pack(wordpack.path_for("hi", "en"), "hi", "en", UNDER)       # under the line: 18 of 20 (90 %)
-# the harness's Italian pack, its meta's figures set over the line: 19 of 20 (95 %)
+# the harness's Italian pack, its meta's figures set over the line: 20 of 20 (100 %)
 c = sqlite3.connect(wordpack.path_for("it", "en"))
 c.execute("UPDATE meta SET value = ? WHERE key = 'bands'", (json.dumps(
-    [{"level": 1, "words": 8, "usable": 8}, {"level": 2, "words": 6, "usable": 6}, {"level": 3, "words": 6, "usable": 5},
+    [{"level": 1, "words": 8, "usable": 8}, {"level": 2, "words": 6, "usable": 6}, {"level": 3, "words": 6, "usable": 6},
      {"level": 4, "words": 30, "usable": 0}]),))
 c.commit(); c.close()
 `;
@@ -113,6 +123,9 @@ async function open(ctx, path, label) {
   await page.goto(B + path);
   return page;
 }
+// what only serves a build (lib/words.js status() and sourcesCard()): never on a device's pages (the brief's 6.1)
+const BUILD_ONLY = ['[data-wd-build]', '[data-wd-build-freq]', '[data-wd-build-dict]', '[data-get-corpus]', '[data-get-again]',
+                    '[data-get-again-failed]', '[data-corpus-collections]', '[data-wd-freq-get]', '[data-wd-dict-get]'];
 const sideways = page => page.evaluate(() => document.scrollingElement.scrollWidth - innerWidth);
 
 try {
@@ -132,34 +145,49 @@ for (const phone of [false, true]) {
   assert(await line.isVisible(), where + ': the line is shown');
   // before study starts: the line comes before the Study button on the pair's page
   const study = hi.locator('[data-study]');
-  if (await study.count()) {
-    eq(await line.evaluate((l, s) => !!(l.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING),
-      await study.first().elementHandle()), true, where + ': above the Study button');
-  } else assert(true, where + ': no Study button on this page (the line is on the pair page, before study)');
+  // a pair under the line can still be studied: the Study button is there, and the line is above it
+  eq(await study.count() > 0, true, where + ': the pair page has its Study button');
+  eq(await line.evaluate((l, s) => !!(l.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING),
+    await study.first().elementHandle()), true, where + ': above the Study button');
+  // ONE WORD FOR ONE THING (W4): Hindi's sentences are also getfreq.thin -- most of their words tie -- and the page
+  // says that (the build gets the frequency list and the dictionary first) in other words than the line's
+  const tie = hi.locator('[data-status] [data-wd-build-freq], [data-status] [data-wd-build-dict]');
+  eq(await tie.count(), 2, where + ': Hindi\'s sentences tie most words: the build gets the list and the dictionary first');
+  // the frequency list's line says its size before the button is pressed (lib/getfreq.py FILES: hi_full.txt, 428 KB)
+  eq((await hi.locator('[data-status] [data-wd-build-freq]').textContent()).match(/gets the frequency list for Hindi \(([^)]*)\)/)?.[1],
+     '428 KB', where + ': the frequency list\'s line says its size');
+  const freqRow = hi.locator('[data-wd-freq]');
+  if (await freqRow.count()) eq(await freqRow.getAttribute('data-freq'), 'none', where + ': the frequency list\'s row is the thin pair\'s');
+  for (const t of [...await tie.allTextContents(), ...await freqRow.allTextContents()])
+    assert(!/\bfew\b/i.test(t), where + ': getfreq.thin said without the line\'s word "few": ' + t.replace(/\s+/g, ' ').slice(0, 90) + '…');
   if (phone) eq(await sideways(hi), 0, where + ': nothing sideways');
   await shot(hi, phone ? 'a-few-phone' : 'a-few-desk');
   await hi.close();
   const it = await open(ctx, '/words/it-en/', where + ' it-en');
   await it.waitForSelector('[data-status] [data-pack-state]');
-  eq(await it.locator('[data-few-sentences]').count(), 0, where + ': the Italian pair, on the line, says nothing');
+  eq(await it.locator('[data-few-sentences]').count(), 0, where + ': the Italian pair, over the line, says nothing');
   await it.close();
   await ctx.close();
 }
 
 console.log('c) on a device whose pack came from a computer');
 {
-  // the Hindi pack as a device holds it after the sync brought it (lib/syncpacks.py writes these into its meta)
+  // the Hindi pack as a device holds it after a sync brought it: put in place by the device's own installer,
+  // wordjobs.install, with what lib/syncpacks.py _install passes it (the computer's name and id, and made_at: the
+  // computer's file time, a float)
   const fetched = await run(PY, ['-c', `
-import sys, sqlite3
+import os, shutil, sys
 from pathlib import Path
 sys.path.insert(0, "tests")
 import words_harness
 words_harness.point(Path(sys.argv[1]))
-import wordpack
-c = sqlite3.connect(wordpack.path_for("hi", "en"))
-c.executemany("INSERT OR REPLACE INTO meta VALUES (?, ?)", [("fetched_from", "The study computer"),
-    ("fetched_from_id", "f".ljust(32, "0")), ("fetched_at", "2026-12-04T10:00:00"), ("made_at", "2026-12-04T09:00:00")])
-c.commit(); c.close()
+import wordjobs, wordpack
+src = wordpack.path_for("hi", "en")
+sent = str(Path(sys.argv[1]) / "hi-en.sent.db")
+shutil.copyfile(src, sent)
+wordjobs.install(sent, "hi", "en", built_on="The study computer", built_by="f".ljust(32, "0"),
+                 made_at=os.path.getmtime(src))
+os.unlink(sent)
 `, TMP]);
   if (fetched.code) throw Error('the pack could not be marked fetched:\n' + fetched.err);
   const KEY = 'k'.repeat(40);
@@ -183,7 +211,9 @@ c.commit(); c.close()
   await hi.waitForSelector('[data-status] [data-pack-state]');
   const st = (await hi.locator('[data-status] [data-pack-state]').first().textContent()).replace(/\s+/g, ' ');
   assert(/^Ready, built on The study computer and fetched/.test(st), where + ': the pack came from a computer: ' + st);
-  eq(await hi.locator('[data-build], [data-get-again]').count(), 0, where + ': a device offers no build (it is one)');
+  // a device offers no build, nor anything that only serves one, though Hindi's sentences are here (the reading
+  // help's) and would draw them on a computer (a) above)
+  for (const sel of BUILD_ONLY) eq(await hi.locator(sel).count(), 0, where + ': no ' + sel + ' (a device builds nothing)');
   const line = hi.locator('[data-status] [data-few-sentences]');
   eq(await line.count(), 1, where + ': the Hindi pair says it has few sentences');
   const text = (await line.textContent()).replace(/\s+/g, ' ');
@@ -199,7 +229,8 @@ c.commit(); c.close()
   watch(it, 'device it-en');
   await it.goto(D + '/words/it-en/');
   await it.waitForSelector('[data-status] [data-pack-state]');
-  eq(await it.locator('[data-few-sentences]').count(), 0, where + ': the Italian pair, on the line, says nothing');
+  eq(await it.locator('[data-few-sentences]').count(), 0, where + ': the Italian pair, over the line, says nothing');
+  for (const sel of BUILD_ONLY) eq(await it.locator(sel).count(), 0, where + ': Italian: no ' + sel);
   await ctx.close();
 }
 

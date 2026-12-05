@@ -44,9 +44,11 @@ def pack(path, lang, gloss, plan):
 
 
 # under: levels 1-3 hold 20 words, 18 with three sentences (90 %); level 4's 30 words with three would lift the
-# whole pack over the line, and must not count.  over: 20 words, 19 with three (95 %, on the line: not under it)
+# whole pack over the line, and must not count.  over: 20 words, all 20 with three (100 %, over the line, as W4 asks:
+# "one under the line and one over it"), level 4's 30 words with none, which would pull it under if they counted.
+# On the line itself (95 %) is test_the_line's.
 UNDER = [(1, 3)] * 8 + [(2, 3)] * 6 + [(3, 3)] * 4 + [(2, 1), (3, 2)] + [(4, 3)] * 30
-OVER = [(1, 3)] * 8 + [(2, 3)] * 6 + [(3, 3)] * 5 + [(3, 2)] + [(4, 0)] * 30
+OVER = [(1, 3)] * 8 + [(2, 3)] * 6 + [(3, 3)] * 6 + [(4, 0)] * 30
 
 
 class FewSentences(unittest.TestCase):

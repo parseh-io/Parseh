@@ -54,6 +54,7 @@ PNG = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010806000000"
 
 
 OFFICE = "0ff1ce0ff1ce0ff1ce0ff1ce0ff1ce00"      # the stand-in partner's install id
+SEED_DAY = "2026-12-05"                          # the day every exercise is drawn as (serve_it)
 
 
 def point(tmp):
@@ -238,6 +239,18 @@ def serve_it(tmp, port):
             c.close()
     module = serve._reading_module
     serve._reading_module = lambda kind, *a, **k: FakeCorpus if kind == "corpus" else module(kind, *a, **k)
+    # THE DAY IN AN EXERCISE'S DRAW, fixed: wordstore.next seeds wordgen.make by the word, the day and the answers
+    # behind it, so a suite that looks for a form (words_door.mjs drawn()) would find it after more or fewer tries,
+    # or not at all, by the date it runs on.  Only the seed's day is fixed; every clock of the store stays real
+    import re
+    import wordgen
+    real_make = wordgen.make
+
+    def make(*a, **k):
+        if isinstance(k.get("seed"), str):
+            k["seed"] = re.sub(r"\|\d{4}-\d{2}-\d{2}\|", "|" + SEED_DAY + "|", k["seed"])
+        return real_make(*a, **k)
+    wordgen.make = make
     import cardkit_harness
     cardkit_harness.serve_it(tmp, port, True, "tray")
 

@@ -943,7 +943,7 @@ query, cached until the corpus file changes, so the page can afford it.
   The build task (`wordspage._build_work`) and a computer's build for another device
   (`wordjobs.build_for_job`) call `getfreq.fetch_for_pack(...)` before `wordpack.build`: the list's
   download is the task's bar and its Stop (a Stop stops the build). The note `.freq.json` gets
-  `"by": "pack"`; the sources card then says it was fetched by the build because the sentences are too few.
+  `"by": "pack"`; the sources card then says it was fetched by the build because the sentences cannot rank the words.
 - **Offline.** `fetch_for_pack` never fails a build: no network, a refused or changed file and the pack
   is built by its sentences; the task's line ends "ranked by its sentences" and its `note` (shown under
   the build button, `build.note`) says why and to build again once online. Its socket timeout is 30 s
@@ -1664,8 +1664,12 @@ on a computer and on a device that got the pack says it alike: a `[data-few-sent
 card, above Study, with the figures and the reason (few sentences in the language with a translation are free
 to use). One rule for every pair; Hindi-English is the only one under it as the second evaluation measured it.
 The name is not `thin`: `getfreq.thin(code, gloss)` is a pair whose sentences tie most ranks (a frequency list
-and a dictionary are offered for it), another thing. Tests: `tests/test_words_few.py`, `tests/words_few.mjs`
-(two fixture packs, one under the line and one on it).
+and a dictionary are offered for it), another thing, and the pages say it in other words: "few sentences" is the
+line's alone, and a pair whose sentences tie is said as one whose sentences "cannot tell common words from rare
+ones" (most words appear in one or two of them). Tests: `tests/test_words_few.py`, `tests/words_few.mjs` (two
+fixture packs, one under the line and one over it; a Hindi page that is both, its two things in their own
+words), `tests/test_sync_packs.py` and `tests/app_words_pack.mjs` (the line on a device whose pack a sync
+brought, under the line and then over it).
 
 ### A machine's reading of a source 5 sentence (lane C, 4 December 2026; brief 5.2)
 
