@@ -11,7 +11,10 @@ from a LOCAL FAKE SERVER started here (never the network):
   * the stories' three archives (lib/outside/storybooks.py), with a Spanish story
     of three pages and its English text, their content digests put in REPOS;
   * Common Voice's Spanish sentences point at the fake server too, which has
-    none: they "could not be had", and the page says so;
+    none: they "could not be had", and the page says so (and later a file of
+    the right size that is not the one written for: not used, and said);
+  * CoVoST as on a computer with pyarrow, or, while <tmp>/no-pyarrow exists,
+    without it (the library's import refused, the module's own reason);
   * Global Voices is offered as on any computer, and the test leaves it out on
     the page, so it is never asked for (its address is not the fake server's:
     asked, it would be refused and said in the log);
@@ -178,9 +181,23 @@ def serve_it(tmp, port):
     storybooks.archive_url = lambda repo: "%s/stories/%s.tar.gz" % (base, repo)
     commonvoice.file_url = lambda code: "%s/commonvoice/%s.txt" % (base, code)
     # CoVoST as offered on a computer that has pyarrow (this suite's Python may not): only its place on a
-    # Persian pair's page is looked at, never fetched (the address check below refuses any)
+    # Persian pair's page is looked at, never fetched (the address check below refuses any).  While the file
+    # <tmp>/no-pyarrow exists, as on a computer without the library: the reason its own module gives
     from outside import covost
-    covost.available = lambda: (True, "")
+    import builtins
+    real_import = builtins.__import__
+
+    def no_arrow(name, *a, **k):
+        if name.startswith("pyarrow"):
+            raise ImportError(name)
+        return real_import(name, *a, **k)
+    builtins.__import__ = no_arrow                  # once, here, before any thread serves: the module's own reason
+    try:
+        without = covost.available()
+    finally:
+        builtins.__import__ = real_import
+    assert not without[0], without
+    covost.available = lambda: without if (tmp / "no-pyarrow").exists() else (True, "")
     import getfreq
 
     def no_list(code, gloss):

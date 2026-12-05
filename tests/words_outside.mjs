@@ -9,8 +9,8 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 // with a mouse at 1280x800 and a finger at 390x844 in the app mode:
 //
 //  0) SETTINGS, READING HELP: the Spanish-English sentences' size line names each collection with its licence
-//  a) "GET THE SENTENCES HERE" lists each collection the pair has, every one ticked, with its licence and its
-//     size; leaving Global Voices out lowers the download said and the Get button's
+//  a) "GET THE SENTENCES HERE" lists each collection the pair has, every one ticked, with its licence, its
+//     size and where it comes from; leaving Global Voices out lowers the download said and the Get button's
 //  b) GET: the pair's page names what came from where -- the stories taken, Common Voice that could not be
 //     had and why, Global Voices left out by you -- and Global Voices was never asked for
 //  c) the practice pack is built from the page, by the real builder, and names the collection it drew on
@@ -18,9 +18,14 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 //     390px; the ⓘ sheet credits the story: its title, author, translator, African Storybook, CC BY 3.0, and
 //     both texts linked
 //  e) "Get the sentences again" (Common Voice failed) remembers the choice: Global Voices still unticked
+//  e2) CoVoST, ticked at first (decided), says it is slow; on a computer without its library it is unticked,
+//     greyed, and says why
 //  e3) SENTENCES FETCHED WITH A COLLECTION WORDS DROPPED (the brief after the second evaluation, workstream 3:
 //     Wikivoyage's phrasebooks leave Words): the pair's page says its collections changed and offers to get
 //     the sentences again, on the computer and in the app at 390px; neither the page nor the sheet names it
+//  e4) A FILE THAT IS NOT THE ONE WRITTEN FOR (the improvements' 6.8: "a file that does not match is not used,
+//     and the page says so"): Common Voice's file comes, of its size, with other bytes; got again, the page says
+//     it was not used, and none of its sentences was taken
 //  f) nothing went wrong: no page error, no traceback, the checkout's config/ as it was
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
@@ -156,6 +161,8 @@ let pair = await pairPage(desk);
   assert(/African Storybook \(CC BY 3\.0\)/.test(labels[0]) && /Global Voices \(CC BY 3\.0\)/.test(labels[1]) &&
          /Mozilla Common Voice \(CC0\)/.test(labels[2]), 'each with its licence: ' + labels.join(' | '));
   assert(labels.every(l => / — [\d.]+ (MB|KB|kB)/.test(l)), 'and its size');
+  assert(/Global Storybooks.* on GitHub/.test(labels[0]) && /OPUS.*Global Voices v2018q4/.test(labels[1]) &&
+         /Common Voice.* on GitHub/.test(labels[2]), 'and where it comes from: ' + labels.join(' | '));
   eq(await sh.locator('[data-coll-slow]').count(), 0, 'none of these is slow to fetch, and none says so');
   const before = await sh.locator('[data-dl]').innerText();
   const goBefore = await sh.locator('[data-get-go]').innerText();
@@ -245,12 +252,35 @@ console.log('e2) CoVoST says beside its tick that it is slow to fetch');
   await sh.locator('[data-collections]').waitFor();
   const cov = sh.locator('.wd-coll', {has: fa.locator('[data-coll="covost"]')});
   eq(await cov.locator('[data-coll="covost"]').isDisabled(), false, 'CoVoST can be ticked here');
+  eq(await cov.locator('[data-coll="covost"]').isChecked(), true, 'and is ticked at first (decided with the owner)');
+  eq(await sh.locator('[data-coll="globalvoices"]').isChecked(), true, 'as Global Voices is');
   const slow = await cov.locator('[data-coll-slow]').innerText();
   assert(/Slow to fetch/.test(slow) && /several minutes/.test(slow), 'and says it is slow, and why: ' + slow);
   eq(await sh.locator('[data-coll-slow]').count(), 1, 'it alone');
   await shot(fa, 'e2-covost-slow');
   await sh.locator('button', {hasText: 'Cancel'}).click();
   await fa.close();
+  // a computer without the Parquet library: CoVoST is listed, unticked and greyed, with its reason; the rest as
+  // they were (the improvements' 6.1: "CoVoST is left out, the pair's page says why, and nothing else changes").
+  // Arabic's pair, whose plan the server has not yet remembered (serve.py reading_plan keeps one PLAN_FOR seconds)
+  await Deno.writeTextFile(`${TMP}/no-pyarrow`, '');
+  try {
+    const fa2 = await open(desk, '/words/ar-en/', 'pair ar-en, no library');
+    await fa2.waitForSelector('[data-status]');
+    await fa2.locator('[data-get-corpus]').click();
+    const sh2 = sheetOf(fa2);
+    await sh2.locator('[data-collections]').waitFor();
+    const box = sh2.locator('[data-coll="covost"]');
+    eq([await box.isChecked(), await box.isDisabled()], [false, true], 'without the library CoVoST is unticked and greyed');
+    const why = await sh2.locator('.wd-coll', {has: fa2.locator('[data-coll="covost"]')}).locator('[data-coll-why]').innerText();
+    assert(/CoVoST 2 is left out/.test(why) && /Parquet library \(pyarrow\)/.test(why), 'and says why: ' + why);
+    eq(await sh2.locator('[data-coll]:not([data-coll="covost"])').evaluateAll(bs => bs.every(b => b.checked && !b.disabled)),
+       true, 'every other collection as it was: ticked');
+    await sh2.locator('button', {hasText: 'Cancel'}).click();
+    await fa2.close();
+  } finally {
+    await Deno.remove(`${TMP}/no-pyarrow`).catch(() => {});
+  }
 }
 
 console.log('e3) sentences fetched with a collection Words dropped: offered again, never named');
@@ -291,6 +321,35 @@ c.commit()`;
     await pair.close();
     if (phone) await ctx.close();
   }
+}
+
+console.log('e4) a file that is not the one written for: not used, and said');
+{
+  const SIZE = `import sys; sys.path.insert(0, "lib"); from outside import commonvoice; print(commonvoice.FILES["es"][1])`;
+  const n = Number((await run(PY, ['-c', SIZE])).out.trim());
+  assert(n > 0, 'Common Voice\'s Spanish file has its size written: ' + n);
+  const line = 'Una frase que nadie escribe asi.\n';                 // ASCII: one byte a character
+  await Deno.mkdir(`${TMP}/fake/commonvoice`, {recursive: true});
+  await Deno.writeTextFile(`${TMP}/fake/commonvoice/es.txt`, line.repeat(Math.ceil(n / line.length)).slice(0, n));
+  eq((await Deno.stat(`${TMP}/fake/commonvoice/es.txt`)).size, n, 'served: a file of its very size, with other bytes');
+  const asked = () => log.join('').split('\n').filter(l => /^fake: .*commonvoice\/es\.txt.* 200 /.test(l)).length;
+  pair = await pairPage(desk);
+  await pair.locator('[data-get-again-failed]').click();
+  const sh = sheetOf(pair);
+  await sh.locator('[data-collections]').waitFor();
+  await sh.locator('[data-get-go]').click();
+  const failed = await until(async () => {
+    const f = pair.locator('[data-coll-failed="commonvoice"]');
+    const t = (await f.count()) ? await f.innerText() : '';
+    return /not the file this Parseh was written for, so it was not used/.test(t) && t;
+  }, 90000, 'the page to say Common Voice\'s file was not used');
+  assert(/^Mozilla Common Voice could not be had: /.test(failed), 'the page names it and says why: ' + failed);
+  eq(asked(), 1, 'the file was fetched (and answered) once');
+  eq(await pair.locator('[data-coll-taken]').evaluateAll(xs => xs.map(x => x.dataset.collTaken)), ['storybooks'],
+     'none of its sentences was taken; the stories were');
+  assert(await pair.locator('[data-get-again-failed]').isVisible(), 'and the sentences can be got again');
+  await shot(pair, 'e4-not-the-file');
+  await pair.close();
 }
 
 console.log('f) nothing went wrong');
