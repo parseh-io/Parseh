@@ -115,6 +115,22 @@ try {
     await page.goto(B + '/words/it-en/study');
     await page.waitForFunction(() => window.ParsehWords && ParsehWords.study, null, {timeout: 10000}).catch(() => {});
     check((await themed()) === theme, `${theme}: the study page wears the ${theme} theme`, await themed());
+    /* a primary button under the pointer (a phone keeps :hover after the tap): its words on its own colour.  The
+       dark theme's .btn:hover once outweighed .btn.primary:hover and drew pink words on the pink button (lane U1) */
+    const hovered = async (ids, what) => {
+      const id = await page.waitForFunction(l => l.find(i => { const e = document.getElementById(i);
+        return e && e.getClientRects().length; }), ids, {timeout: 8000}).then(h => h.jsonValue(), () => null);
+      if (!id) { check(false, `${theme}: ${what} is on the screen`); return; }
+      const sel = '#' + id, b = page.locator(sel);
+      await b.hover();
+      await page.waitForTimeout(250);                  // the button's transition (.12 s) over
+      const got = await page.evaluate(`(${MEASURE})('${sel}', '')`);
+      check(got.length && got.every(g => g.ratio >= 4.5),
+            `${theme}: ${what} under the pointer, its words at least 4.5 : 1 (${got.map(g => g.ratio + ' : 1, ' + g.fg + ' on ' + g.bg).join('; ')})`);
+    };
+    await page.waitForFunction(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current(), null, {timeout: 10000}).catch(() => {});
+    await hovered(['btn-check', 'btn-show'], 'the primary button (Check or Show answer)');
+    await page.mouse.move(0, 0);
     let tag = null;
     for (let i = 0; i < 25 && !tag; i++) {
       const c = await page.waitForFunction(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current(), null, {timeout: 10000})
@@ -136,6 +152,7 @@ try {
       await page.waitForFunction(n => ParsehWords.study.seq() > n, s, {timeout: 8000}).catch(() => {});
     }
     check(!!tag, `${theme}: a wrong choice put the tag on the right option`);
+    if (tag) await hovered(['btn-next'], 'Next');
     if (tag) {
       if (SHOTS) await page.screenshot({path: `${SHOTS}/${theme}-tag.png`});
       check(/correct answer/.test(tag[0].text) && tag.every(g => g.ratio >= 4.5),

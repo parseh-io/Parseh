@@ -32,6 +32,7 @@
 ### Fixed
 - In the app, one bar on every page: the Words pages lose their second Parseh bar and the study page its second back
 - Page headings and the “correct answer” tag are easier to read in every theme
+- In the dark theme a tapped Next or Check keeps its words visible
 
 ## [a0.7.5] - 2026-12-03
 ### Added
