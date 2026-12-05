@@ -145,6 +145,7 @@ class Tree(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix="parseh-wordpack-")
+        self.addCleanup(self.tmp.cleanup)        # even when setUp or tearDown fails part-way
         t = self.tmp.name
         self.dirs = {k: os.path.join(t, k) for k in ("corpus", "dict", "arasaac", "mt", "books", "videos")}
         for d in self.dirs.values():
@@ -676,7 +677,10 @@ class WithDictionary(Tree):
         # a0.8.0 review, point 8: the example table is installed, but no example was used
         self.assertEqual(wordpack.about("it", "fr")["has"]["used"]["examples"], 0)
 
-    def test_pivots_only_for_a_word_with_nothing_else(self):
+    def test_a_pivot_is_kept_with_its_route_and_its_three_authors(self):
+        # cane has no direct pair here, and essere three: what a pivot keeps (its route, the middle and the
+        # three authors).  Which word reads pivots (1.2: one short of three, after its own) is held by the
+        # test after this one
         piv = [("Il mio cane corre sempre dietro ai gatti.", "My dog always runs after cats.",
                 5, 7, "fra", "Mon chien court toujours après les chats.", 6, 2),
                ("Io sono molto stanco dopo il lavoro di ieri.", "I am very tired after yesterday's work.",
@@ -693,7 +697,8 @@ class WithDictionary(Tree):
         self.assertEqual([x["lang"] for x in o["tatoeba"]], ["it", "fra", "en"])
         # a0.8.0 review, point 7: the middle sentence is credited to its author too
         self.assertEqual([x["by"] for x in o["tatoeba"]], ["ann", "carla", "bob"])
-        # essere has a direct pair: its pivot is never taken
+        # essere has three direct pairs: it reads no pivot (1.2), so its pivot is not taken
+        self.assertGreaterEqual(len(self.sents(c, "essere")), 3)
         self.assertEqual({s["source"] for s in self.sents(c, "essere")}, {1})
         self.assertTrue(wordpack.about("it", "en")["has"]["pivots"])
         self.assertEqual(wordpack.about("it", "en")["has"]["used"]["pivots"], 1)
@@ -785,7 +790,10 @@ class Trust(Tree):
         d.close()
         c = self.build()
         row = c.execute("SELECT gloss FROM word WHERE key='zucchino'").fetchone()
-        self.assertTrue(row is None or row[0] == "", row)
+        # the word stays (two sentences of its own), with no gloss: not the Swiss sense no sentence uses
+        self.assertIsNotNone(row)
+        self.assertEqual(row[0], "")
+        self.assertEqual([k for (k,) in c.execute("SELECT key FROM form WHERE form = 'zucchini'")], ["zucchino"])
 
     def test_an_expression_of_the_dictionary_owns_its_translation(self):
         # orologeria was taught as `time`: its sentences say "bomba a orologeria", a time bomb
@@ -958,10 +966,31 @@ class NoAnalyzer(Tree):
         finally:
             c.close()
 
+    def analyzer_put_back_after(self):
+        """The analyzer's backends as they are now, put back when the test ends: a later test in this
+        process that expects the default backends finds them (reset() alone would leave none, and the
+        defaults marked as loaded)."""
+        was = (dict(analyzer._BACKENDS), analyzer._defaults_loaded)
+
+        def put_back():
+            with analyzer._LOCK:
+                analyzer._BACKENDS.clear()
+                analyzer._BACKENDS.update(was[0])
+                analyzer._defaults_loaded = was[1]
+            analyzer.clear_cache()
+        self.addCleanup(put_back)
+
+    def test_the_stand_in_leaves_the_analyzer_as_it_was(self):
+        was = (dict(analyzer._BACKENDS), analyzer._defaults_loaded)
+        self.analyzer_put_back_after()
+        analyzer.reset([FakeAnalyzer(("it",), {})])
+        self.doCleanups()
+        self.assertEqual((dict(analyzer._BACKENDS), analyzer._defaults_loaded), was)
+
     def same_with_and_without(self, code, rules, keys):
         """Build the pack with no analyzer, then with one made available for `code`: every table equal."""
+        self.analyzer_put_back_after()
         analyzer.reset(())
-        self.addCleanup(analyzer.reset, ())
         with patch.object(wordpack, "EXPLAIN_RANK", 0):
             self.build(code, "en")
             without = self.tables(code)
@@ -1010,10 +1039,16 @@ class NoAnalyzer(Tree):
     def test_the_builder_never_imports_the_analyzer(self):
         import ast
         import subprocess
-        # driven: a whole build, with a dictionary and a sentence nobody translated, in a Python of its own
-        # (this one has imported the analyzer for the stand-in): the analyzer is never loaded
+        # driven: whole builds, in a Python of its own (this one has imported the analyzer for the stand-in),
+        # of the three languages whose builds read an analyzer before: Italian with a dictionary and a sentence
+        # nobody translated, Persian (its joins and contested forms) and German (the case split).  The
+        # analyzer is never loaded
         self.corpus("it", "en", self.IT_ROWS + FILLER_IT + CANE, solos=self.IT_SOLOS)
         self.dictionary("it", ITALIAN_DICT + self.IT_DICT)
+        self.corpus("fa", "en", FA + [("او دیروز کار را کرد.", "He did the work yesterday.")] * 3)
+        self.dictionary("fa", FA_DICT)
+        self.corpus("de", "en", WhichWord.DE_MACHT)
+        self.dictionary("de", WhichWord.DE_DICT)
         script = (
             "import json, sys\n"
             "sys.path.insert(0, %r); sys.path.insert(0, %r)\n"
@@ -1022,16 +1057,18 @@ class NoAnalyzer(Tree):
             "corpus.CORPUS_DIR = wordpack.CORPUS_DIR = d['corpus']; lookup.DICT_DIR = d['dict']\n"
             "getarasaac.ARASAAC_DIR = d['arasaac']; getsyn.MT_DIR = d['mt']; books.BOOKS_DIR = d['books']\n"
             "ytpages.VIDEOS = d['videos']\n"
-            "wordpack.build('it', 'en', say=lambda *_a: None)\n"
+            "for code in ('it', 'fa', 'de'):\n"
+            "    wordpack.build(code, 'en', say=lambda *_a: None)\n"
             "print(json.dumps([m for m in sys.modules if m.startswith('analy')]))\n"
         ) % (os.path.join(ROOT, "lib"), os.path.join(ROOT, "youtube", "lib"))
         got = subprocess.run([sys.executable, "-c", script, json.dumps(self.dirs)], capture_output=True,
                              text=True, timeout=600, cwd=self.tmp.name)
         self.assertEqual(got.returncode, 0, got.stderr[-2000:])
-        self.assertTrue(os.path.isfile(wordpack.path_for("it", "en")))
+        for code in ("it", "fa", "de"):
+            self.assertTrue(os.path.isfile(wordpack.path_for(code, "en")), code)
         self.assertEqual(json.loads(got.stdout.strip().splitlines()[-1]), [])
-        # and read: no module the build runs names it, not even in a branch the fixture does not reach
-        for mod in ("wordpack", "wordsense", "wordalign", "wordgen"):
+        # and read: no module the build runs names it, not even in a branch the fixtures do not reach
+        for mod in ("wordpack", "wordsense", "wordalign", "wordgen", "corpus"):
             with open(os.path.join(ROOT, "lib", mod + ".py"), encoding="utf-8") as fh:
                 tree = ast.parse(fh.read())
             names = set()
@@ -1040,6 +1077,10 @@ class NoAnalyzer(Tree):
                     names |= {a.name for a in node.names}
                 elif isinstance(node, ast.ImportFrom):
                     names.add(node.module or "")
+                elif isinstance(node, ast.Call) and getattr(node.func, "attr", getattr(node.func, "id", "")) \
+                        in ("import_module", "__import__") and node.args \
+                        and isinstance(node.args[0], ast.Constant):
+                    names.add(str(node.args[0].value))       # importlib.import_module("analyzer") too
             self.assertFalse({n for n in names if n.startswith("analy")}, mod)
 
 
@@ -1879,8 +1920,10 @@ class WhichWord(Tree):
         self.assertEqual(wordpack.about("de", "en")["has"]["split_by_case"], 3)
 
     # -- 2.3, 2.4, 2.5 --------------------------------------------------------------------------------
-    def test_a_persian_colloquial_form_goes_to_its_word_through_the_normaliser(self):
-        # کنه is a tick in the dictionary and "(he) does" in speech: the normaliser's route (kardan) wins
+    def test_a_persian_colloquial_form_stays_a_word_of_its_own(self):
+        # S1 Decided 7 (2026-12-04): Persian colloquial forms stay words of their own; the reader's normaliser
+        # (lib/spoken.py), which reads کنه as کند, groups nothing in a pack.  کنه is "(he) does" in every
+        # sentence here, and still it is کنه's, never کردن's -- the dictionary does not make it a form of کردن
         rows = [("نمی دونم چی کار کنه.", "I don't know what he should do."),
                 ("اون باید این کار رو کنه.", "He has to do this."),
                 ("بذار هر کاری می خواد کنه.", "Let him do whatever he wants.")]
@@ -1888,7 +1931,9 @@ class WhichWord(Tree):
         self.dictionary("fa", [e for e in FA_DICT if e[1] != "کردن"] + [(2, "کردن", "verb", "to do", ["کرد", "کنم", "کند"]),
                                                                 (50, "کنه", "noun", "tick (arachnid)", [])])
         b = self.loaded("fa")
-        self.assertEqual(b.form_key["کنه"], "کردن")
+        self.assertEqual(b.form_key["کنه"], "کنه")
+        self.assertNotIn("کنه", b.regrouped)
+        self.assertNotIn("کردن", b.contested.get("کنه", {}))
 
     # many translations say "do" whatever their Persian is: "to do" is in them by chance as often as not
     FA_DO = [("تو امروز خیلی %s دیدی." % w, "Do you see the %s today?" % w)
@@ -1918,7 +1963,11 @@ class WhichWord(Tree):
                                          (63, "هستن", "verb", "to be", ["نیست"]),
                                          (64, "است", "verb", "is", ["نیست"])])
         b = self.loaded("fa")
-        self.assertIn(b.form_key["نیست"], {"هست", "بودن", "هستن", "است"})
+        # the four "to be" are one reading, named in every sentence; its own page in none
+        self.assertEqual(b.contested["نیست"], {"نیست": 0, "هست": 12, "بودن": 12, "هستن": 12, "است": 12})
+        # and among the one reading's headwords the one the corpus itself writes most (است, in FA) is chosen
+        # (`by_dict`: its own page first, then the headword's count in the corpus, then the dictionary's order)
+        self.assertEqual(b.form_key["نیست"], "است")
 
     def test_an_ok_is_a_social_word(self):
         # باشه "Used to indicate acknowledgement or acceptance. OK" is taught, as yes and hello are
@@ -2285,8 +2334,11 @@ class Solo(Tree):
     def test_one_meaning_goes_to_that_meaning_several_stay_unsorted(self):
         c = self.build_solo()
         forno = [s for s in self.sents(c, "forno") if s["source"] == 5]
-        main = c.execute("SELECT trans FROM trans WHERE key='forno' ORDER BY n DESC").fetchone()
-        self.assertEqual({s["trans"] for s in forno}, {main[0] if main else ""})
+        # forno's one meaning, oven (its one translated sentence says it): every sentence nobody translated
+        # is sorted to it, never left unsorted
+        self.assertEqual(c.execute("SELECT trans FROM trans WHERE key='forno' ORDER BY n DESC").fetchone()[0], "oven")
+        self.assertEqual([s["trans"] for s in forno], ["oven"] * len(forno))
+        self.assertEqual(len(forno), 3)
         riva = [s for s in self.sents(c, "riva") if s["source"] == 5]
         self.assertEqual([(s["ref"], s["trans"], json.loads(s["origin"])["sense"]) for s in riva],
                          [("solo:7007", "", "several")])
@@ -2355,6 +2407,39 @@ class Solo(Tree):
         c = self.build_solo(solos)
         got = [s["ref"] for s in self.sents(c, "forno") if s["source"] == 5]
         self.assertEqual(got, ["solo:7003", "cv:abc"])
+
+    # 6.8, source 5's three groups: Tatoeba's (1), then Common Voice's (2), then the treebanks' (3).  The
+    # later groups' sentences here are the best scored (short, every word common, no harder word), so only
+    # the order of the groups puts them after Tatoeba's
+    CV = {"src": "La torta della nonna è nel forno.", "coll": "commonvoice", "grp": 2, "ref": "cv:one",
+          "licence": "CC0 1.0"}
+    UD = {"src": "Il forno del cane è grande.", "coll": "treebank", "grp": 3, "ref": "ud:it_isdt:7",
+          "licence": "CC BY-NC-SA 3.0", "ana": json.dumps([["forno", "forno", "NOUN"]])}
+
+    def test_the_three_groups_of_source_five_come_in_their_order(self):
+        tatoeba = [s for s in SOLOS if s[1] == 7002]           # a harder word, glossed by the dictionary
+        c = self.build_solo([self.UD, self.CV] + tatoeba)
+        got = [s["ref"] for s in self.sents(c, "forno") if s["source"] == 5]
+        self.assertEqual(got, ["solo:7002", "cv:one", "ud:it_isdt:7"])
+
+    def test_a_later_group_never_displaces_an_earlier_one(self):
+        # forno has one translated sentence and room for KEEP_PER_SENSE in its one meaning: Tatoeba's
+        # sentences fill every place left, and Common Voice's and the treebank's, better scored, take none
+        tatoeba = [s for s in SOLOS if s[1] in (7001, 7002, 7003)] + [
+            ("Il forno della nonna è molto grande.", 7010, "lucia", 5),
+            ("Questo forno non è molto caldo adesso.", 7011, "lucia", 5)]
+        c = self.build_solo([self.UD, self.CV] + tatoeba)
+        got = [s["ref"] for s in self.sents(c, "forno") if s["source"] == 5]
+        places = wordpack.KEEP_PER_SENSE - sum(1 for s in self.sents(c, "forno") if s["source"] != 5)
+        self.assertEqual(len(got), places, got)
+        self.assertTrue(all(r.startswith("solo:") for r in got), got)
+        # and with one Tatoeba sentence fewer than the places, the next group takes what is left
+        self.tearDown()
+        self.setUp()
+        c = self.build_solo([self.UD, self.CV] + tatoeba[:places - 1])
+        got = [s["ref"] for s in self.sents(c, "forno") if s["source"] == 5]
+        self.assertEqual(got[-1], "cv:one", got)
+        self.assertNotIn("ud:it_isdt:7", got)
 
     def test_a_corpus_of_format_two_has_none(self):
         self.corpus("it", "en", SOLO_PAIRS, solos=None)
@@ -2625,24 +2710,31 @@ class SecondEvaluationFaults(Tree):
         self.corpus("it", "en", rows + FILLER_IT)
         self.dictionary("it", ITALIAN_DICT + [(100 + i, e, "noun", "a thing %d" % i, [])
                                               for i, e in enumerate(self.OTHERS)])
-        # MULTI_BUDGET was the search's budget for every expression together (400,000 sentences, 300 an
-        # expression), lowered here so that a small corpus reaches it as CoVoST's pairs reached it; the search
-        # has no such budget since 2026-12-04, and the patch then only adds a name nobody reads
-        with patch.object(wordpack, "MULTI_BUDGET", 400, create=True):
-            c = self.build()
+        # The search had one budget for every expression together (400,000 sentences, 300 an expression),
+        # which CoVoST's pairs used up; since 2026-12-04 each expression has its own bound only.  A budget
+        # for all of them, under any name, is reached only by a corpus far larger than a fixture, so what is
+        # held here is what it would change: how many sentences this expression reads (`multi_read`) and
+        # which it keeps do not move when the others have thirty times as many
+        b = wordpack._Builder("it", "en", lambda *_a: None, None, None)
+        b.run(wordpack.path_for("it", "en"))
+        c = wordpack.open("it", "en")
         got = [s["dst"] for s in self.sents(c, "dare via")]
         row = c.execute("SELECT rank, level FROM word WHERE key = 'dare via'").fetchone()
         c.close()
-        return got, row
+        return got, row, b.multi_read
 
     def test_an_expression_keeps_its_sentences_however_many_the_others_have(self):
-        few, rank_few = self.expression_build(1)
+        few, rank_few, read_few = self.expression_build(1)
         self.tearDown()
         self.setUp()
-        many, _rank = self.expression_build(30)
+        many, _rank, read_many = self.expression_build(30)
         self.assertEqual(len(few), 4, few)
         self.assertEqual(many, few)
-        self.assertIsNotNone(rank_few)
+        # the expression read the same sentences, and the others read more only by their own bound
+        self.assertEqual(read_many["dare via"], read_few["dare via"])
+        self.assertEqual(set(read_many), set(read_few))
+        self.assertGreater(sum(read_many.values()), sum(read_few.values()))
+        self.assertTrue(all(n <= wordpack.MULTI_SAMPLE for n in read_many.values()), read_many)
 
     def test_an_expression_reads_a_bounded_number_of_sentences(self):
         # the cost stays bounded with no budget for all: each expression reads at most MULTI_SAMPLE sentences
@@ -2726,7 +2818,9 @@ class SecondEvaluationChecks(Tree):
         ("I know the answer.", "So la risposta."),
         ("I can swim.", "So nuotare."),
         ("I know the dog.", "Conosco il cane."),
-        ("You can see the dog.", "Puoi vedere il cane.")]
+        ("You can see the dog.", "Puoi vedere il cane."),
+        ("We’ l see the dog.", "Vedremo il cane."),                    # stand-ins for l and h (below)
+        ("I can h’ see the dog.", "Posso vedere il cane.")]
     EN_CONTRACTIONS = [
         (1, "don't", "verb", "Do not.", []), (2, "didn't", "verb", "Did not.", []),
         (3, "can't", "verb", "Cannot.", []), (4, "you're", "contraction", "You are.", []),
@@ -2739,7 +2833,16 @@ class SecondEvaluationChecks(Tree):
         (18, "s", "character", "The nineteenth letter.", []), (19, "ll", "noun", "lines", []),
         (20, "re", "prep", "Regarding.", []), (21, "know", "verb", "To be certain of.", ["knows"]),
         (22, "i", "pron", "The speaker.", []), (23, "can", "verb", "To be able to.", []),
-        (24, "dog", "noun", "A mammal.", ["dogs"]), (25, "didn", "noun", "A made-up page.", [])]
+        (24, "dog", "noun", "A mammal.", ["dogs"]), (25, "didn", "noun", "A made-up page.", []),
+        # a content page each, so that without the rule every piece would be a word of the pack (as t, d, l and
+        # h were in English in Italian, from the symbols for tonne, penny, litre and hour); re's preposition
+        # alone would leave it out as grammar
+        (26, "t", "noun", "A tonne.", []), (27, "d", "noun", "A penny.", []), (28, "re", "noun", "A musical note.", []),
+        (29, "l", "noun", "A litre.", []), (30, "h", "noun", "An hour.", []),
+        (31, "s", "noun", "A second.", []), (32, "ve", "noun", "A made-up page.", []),
+        # where the real data cut l and h off is not read in this round: an apostrophe's page of the
+        # dictionary says that a piece is one ('l after a word, h' before one), as 'll and 've do
+        (33, "'l", "verb", "Will (eye dialect).", []), (34, "h'", "particle", "A made-up elision.", [])]
 
     def test_what_a_contraction_is_cut_into_is_never_a_headword(self):
         # English in Italian taught t, don, d at levels 2-3 from Global Voices' "didn’ t" and CoVoST's "don t";
@@ -2748,10 +2851,20 @@ class SecondEvaluationChecks(Tree):
         self.dictionary("en", self.EN_CONTRACTIONS)
         c = self.build("en", "it")
         keys = self.keys(c)
-        for k in ("don", "didn", "t", "d", "s", "ll", "ve", "re", "m"):
+        for k in ("don", "didn", "t", "d", "l", "h", "s", "ll", "ve", "re", "m"):
             self.assertNotIn(k, keys)
         for k in ("i", "can", "know", "dog"):
             self.assertIn(k, keys)
+
+    def test_without_the_rule_every_piece_of_the_fixture_would_be_a_word(self):
+        # what makes the test above hold each piece: with contraction_pieces doing nothing, each is a word
+        self.corpus("en", "it", self.EN_CONTRACTED + [(e, i) for i, e in FILLER_IT])
+        self.dictionary("en", self.EN_CONTRACTIONS)
+        with patch.object(wordpack._Builder, "contraction_pieces", lambda *_a: None):
+            c = self.build("en", "it")
+        keys = self.keys(c)
+        self.assertEqual({k for k in ("don", "didn", "t", "d", "l", "h", "s", "ll", "ve", "re", "m") if k not in keys},
+                         set())
 
     def test_an_elided_word_s_piece_is_no_headword_in_another_language(self):
         # every language: French qu’ (que before a vowel), written apart from its word, is no word to learn;
