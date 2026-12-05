@@ -2267,6 +2267,8 @@ class Session:
         self.wait_partner = False              # its step nudged the partner, which queued its pull back
         self.pulled = False                    # this side has pulled in it: a nudge in it asks nothing more
         self.end_asked = False                 # the partner said its part ended (sync.end, last)
+        self.received = 0                      # what its steps received and sent, all of them: its line says the
+        self.sent = 0                          # whole sync, not only its last step (a0.8.0, UX review 12)
         self.stop = threading.Event()
         self.work = workstate.Work("sync", partner, id=sid, phase=phase, direction="receiving",
                                    partner_name=_name(partner), why=why or "")
@@ -2538,7 +2540,7 @@ def _run(partner, p, only, why, lock, work=None, sid=None):
             if p.work:
                 p.out["first_complete"] = not p.work.fields["first"] or (p.out["complete"] and only is None)
                 line = (p.out["error"] or "%d received · %d waiting · %d failed" % (
-                    _received(p.out), len(p.out["held"]) + len(p.out["waiting"]), len(p.out["failed"])))
+                    _in_session(_received(p.out)), len(p.out["held"]) + len(p.out["waiting"]), len(p.out["failed"])))
                 workstate.result(partner, line)
                 if work is None:
                     if sid:
@@ -2619,13 +2621,38 @@ def sync_with(partner, why="", session=None):
 
 
 def _both_ways(got):
-    """The line a device that only calls leaves when its sync is over: what it received and what it sent."""
+    """The line a device that only calls leaves when its sync is over: what it received and what it sent -- in
+    the whole session (its pull already counted what it received, _in_session)."""
     sent = got.get("sent") or {}
+    s = _cur_session()
+    received = s.received if s is not None else _received(got)
+    n = len(sent.get("sent") or [])
+    if s is not None:
+        s.sent += n
+        n = s.sent
     line = "%d received · %d sent · %d waiting · %d failed" % (
-        _received(got), len(sent.get("sent") or []), len(got["held"]) + len(got["waiting"]), len(got["failed"]))
+        received, n, len(got["held"]) + len(got["waiting"]), len(got["failed"]))
     if sent.get("error"):
-        line = "%d received · not sent: %s" % (_received(got), sent["error"])
+        line = "%d received · not sent: %s" % (received, sent["error"])
     return line
+
+
+def _in_session(received):
+    """What a pull received, added to its session's count -> the session's count (a0.8.0, UX review 12: a sync
+    asked while another runs is that session's next step, ONE record on the pages; its line said only the last
+    step, "0 received" after a first step that brought a practice pack).  Outside a session: the pull's own."""
+    s = _cur_session()
+    if s is None:
+        return received
+    s.received += received
+    return s.received
+
+
+def _cur_session():
+    """The session this thread's step runs in, if it is this install's (a partner's pull run in the same thread,
+    as the tests' transport does, is the partner's own and counts nothing here)."""
+    s = getattr(_CUR, "s", None)
+    return s if s is not None and s.home == _home() else None
 
 
 def _received(out):

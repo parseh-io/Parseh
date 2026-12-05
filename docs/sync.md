@@ -1361,7 +1361,8 @@ to compare and nothing to ask, so it needs no version vector, tombstone or day o
 - **On Devices**, under *Settled by sync*: one line per pack replaced, with its size (`what` `pack`), and one per
   pack held back, with the reason (`pack-held`, dropped when the pack comes; on a device with **What this device
   holds**, the place to make room). A pack fetched on a tap has no line there (nothing was settled: the pair's
-  page says it came). The pull's line counts a pack it brought among what it **received**.
+  page says it came). The pull's line counts a pack it brought among what it **received**, and a session's line counts all its steps
+  (a sync asked while another runs is its next step: one record, one line -- `_in_session`).
 - **Never**: a device's pack to a computer, a pack between two computers, a build started by a sync (a computer
   sends the pack it has, even one it calls behind), a pair the device does not have (the device's Words page
   offers it, with its size and the room left, and fetches it on a tap: `syncpacks.start_get`), a pack another
