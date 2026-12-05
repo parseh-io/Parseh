@@ -88,11 +88,23 @@ try {
   await summary.waitFor();
   console.log('hub after completion:', await summary.innerText());
   check(dev.calls.filter(c => c.method === 'idle').length > 0, 'Shell received idle');
-  // The device's sync is its pull and then its send: the shell is never told idle between the two
-  const signals = dev.calls.slice(resumedAt).filter(c => c.method === 'busy' || c.method === 'idle').map(c => c.method);
-  const idles = signals.filter((m, i) => m === 'idle' && signals[i - 1] !== 'idle').length;
-  check(idles === 1 && signals[signals.length - 1] === 'idle',
-        'The page told the shell idle once, at the end (after the send): ' + idles + ' idle of ' + signals.length + ' signals');
+  // The device's sync is its pull and then its send: the shell is never told idle between the two.  The sync's own
+  // signals are judged: the start's steps after the bind (a0.7.5 P2: "Getting the studio ready" ...) and the start's
+  // tidying (a0.7.3 P4, put after the syncs in a0.8.0) are work of their own, each said busy and then idle, and on a
+  // busy computer the restart's step or its tidying can come after the sync has ended -- a second idle that is not
+  // one in the middle of the sync.  An idle between the sync's first and last busy is one; one after its last is due.
+  const sigs = dev.calls.slice(resumedAt).filter(c => c.method === 'busy' || c.method === 'idle')
+    .map(c => ({m: c.method, sync: c.method === 'busy' && /"what":"sync"/.test(c.args),
+                line: c.method === 'busy' ? (/"line":"([^"]*)"/.exec(c.args) || [])[1] : ''}));
+  const signals = sigs.map(x => x.m);
+  const shown = sigs.map(x => x.m + (x.line ? ' ' + x.line : '') + (x.m === 'busy' && !x.sync ? ' [not the sync]' : ''))
+    .join(' | ');
+  console.log('signals after the restart: ' + shown);
+  const firstSync = sigs.findIndex(x => x.sync), lastSync = sigs.map(x => x.sync).lastIndexOf(true);
+  const between = sigs.filter((x, i) => x.m === 'idle' && i > firstSync && i < lastSync).length;
+  check(firstSync >= 0 && between === 0 && sigs.slice(lastSync + 1).some(x => x.m === 'idle') && signals.at(-1) === 'idle',
+        'The page told the shell idle once the sync was over, never between its pull and its send: ' + between +
+        ' idle in the middle, ' + signals.length + ' signals' + (between ? ': ' + shown : ''));
   // a0.7.5 (P1): /__work itself, every answer, through the paced sync, the kill and the rest of it
   await new Promise(r => setTimeout(r, 3000));
   const d = analyse(await recD.stop()), pc2 = analyse(await recP.stop());
