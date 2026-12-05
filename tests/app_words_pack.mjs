@@ -353,11 +353,15 @@ try {
   const rebuilt = await py(['tests/app_device.py', 'words-pack', PT + PACK, '3', 'over']);
   await syncNow();
   {
-    // the sync that brought it counts it, on the device's own page (UX review 12: it said "0 received")
+    // the sync that brought it counts it, on the device's own page (UX review 12: it said "0 received").  Waited
+    // for as states: the pack here, then that sync's line -- a sync asked earlier (the put-back's "a change here")
+    // may end after the request and be the one syncNow saw, under load
+    await until(async () => (await devGet('/words/api/state?code=it&gloss=en')).pack.words === madeBefore.words + 3,
+                60000, 'the rebuilt pack on the device');
     const look = await dev.newPage('phone');
     await look.goto(dev.base + '/m/settings/devices/');
     const card = look.locator('#as-devices [data-partner]').first();
-    await until(async () => /received/.test(await card.innerText()), 15000, 'the last sync\'s line on the computer\'s card');
+    await until(async () => /\b1 received\b/.test(await card.innerText()), 15000, 'the line of the sync that brought it');
     const rline = (await card.innerText()).replace(/\s+/g, ' ');
     check(/\b1 received\b/.test(rline), 'the computer\'s card counts the pack the sync brought: ' + rline);
     await look.context().close();
