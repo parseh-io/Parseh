@@ -955,7 +955,28 @@ function initDecks() {
     decks = data.decks || [];
     damaged = data.damaged || [];
     cardsEl.replaceChildren(...decks.map(deckCard), ...damaged.map(damagedCard));
+    // this launch's answer replaces the last one's in the same place, and the cards can be tapped again
+    cardsEl.removeAttribute("data-last-known");
+    cardsEl.inert = false;
     strayLine(data.stray || []);
+    refreshChips();
+    applyLangFilter();
+  }
+
+  /* THE DECKS AS THE LAST LAUNCH KNEW THEM (a0.8.0, the app mode only: serve.py writes them into the page,
+     lib/lastknown.py).  A device's first minute loads the studio and reads every exercise; the cards are drawn at
+     once from the last answer, faded and inert (a tap would act on a count that may be old), until load() draws
+     this launch's in their place. */
+  function drawLastKnown() {
+    let known = null;
+    try { known = (JSON.parse(document.getElementById("parseh-last-known").textContent)["decks-list"] || {}).answer; }
+    catch (e) { return; }
+    if (!known || !Array.isArray(known.decks) || decks.length) return;
+    decks = known.decks;
+    damaged = known.damaged || [];
+    cardsEl.replaceChildren(...decks.map(deckCard), ...damaged.map(damagedCard));
+    cardsEl.setAttribute("data-last-known", "");
+    cardsEl.inert = true;
     refreshChips();
     applyLangFilter();
   }
@@ -1104,6 +1125,7 @@ function initDecks() {
   }
 
   applyLangFilter();
+  drawLastKnown();
   load();
 }
 

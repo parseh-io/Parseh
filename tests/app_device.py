@@ -23,8 +23,9 @@ tests/cardkit_harness.py serve_it), never the checkout's config/.
     python3 tests/app_device.py serve <tmp> <port>
         the DEVICE's server: plain HTTP on 127.0.0.1:<port>, over the tree.
         While <tmp>/hold-answers exists the answers a page asks for at load
-        wait for it (tests/app_launch.mjs); APPDEV_TIMELINE=<file> writes the
-        start's timeline there (tests/launch_timeline.py).
+        wait for it (tests/app_launch.mjs), and while <tmp>/hold-studio exists
+        the studio's start-up waits for it (tests/app_doors.mjs); APPDEV_TIMELINE=<file>
+        writes the start's timeline there (tests/launch_timeline.py).
         The app mode is the environment's (PARSEH_APP, PARSEH_APP_KEY,
         PARSEH_APP_DEVICE, PARSEH_APP_NAME: lib/appmode.py, lane 1A; until it is merged the
         server ignores them).  APPDEV_LIMITS=1 puts a device's limits in
@@ -45,6 +46,10 @@ tests/cardkit_harness.py serve_it), never the checkout's config/.
         collections from outside Tatoeba it was fetched with, as lib/getcorpus.py writes them
     python3 tests/app_device.py latex-docs <tmp> <n>
         <n> studio documents more in the device's tree <tmp>, each with three LaTeX blocks and an inline mark
+    python3 tests/app_device.py owner-shelf <tmp> [scale]
+        a shelf the size of the owner's in the device's tree <tmp> (tests/app_doors_measure.mjs, tests/app_doors.mjs):
+        6 books (820 MB of narration, times <scale>), 27 videos in 6 channels, 172 studio documents and 3 decks of
+        3440 exercises
     python3 tests/app_device.py post <scheme> <port> <route> [<json>] [<key>]
         one POST to an install on 127.0.0.1 (https: its certificate is not
         checked -- it is the partner the launcher started), with the launch key
@@ -337,6 +342,20 @@ def serve_device(tmp, port):
     appsettings.summary = held(appsettings.summary)
     wordspage.overview = held(wordspage.overview)
     wordspage.state = held(wordspage.state)
+    # THE STUDIO'S START-UP HELD (tests/app_doors.mjs): while <tmp>/hold-studio exists, the studio's start-up
+    # (serve.studio_started: its fonts, its library brought up to date -- with the studio's load before it, the
+    # launch's heaviest step on a slow device, which the decks door waited for) waits for it to go (two minutes at
+    # most).  The harness loads the studio itself before the bind (cardkit_harness.serve_it points its stores into
+    # the tree), so the load is not what is held here: on a device it comes on top
+    real_started = serve.studio_started
+
+    def held_started():
+        for _ in range(2400):
+            if not (tmp / "hold-studio").exists():
+                break
+            time.sleep(.05)
+        return real_started()
+    serve.studio_started = held_started
     real_devices = serve.Handler._devices_api
 
     def devices_api(self, method, path):
@@ -449,6 +468,75 @@ def latex_docs(tmp, n):
     print(json.dumps({"docs": len(documents(Path(tmp), texts))}))
 
 
+# THE OWNER'S SHELF, IN SIZE (a0.8.0 U5, 2026-12-05): counted read-only in his install -- 6 books, three with their
+# narration (548, 244 and 27 MB), 27 videos (101 MB) in a few channels, 172 studio documents, 3 decks holding 3440
+# exercises.  Made from the seeded shelf's own books and video, the bytes of the recordings random.
+OWNER = {"books": [("english", 548), ("persian", 244), ("persian", 27), ("persian", 4), ("english", 1),
+                   ("english", 2)],
+         "videos": 27, "video_mb": 3.7, "channels": 6, "docs": 172, "decks": (1700, 1500, 240)}
+
+
+def _blob(path, mb):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    left = int(mb * 1024 * 1024)
+    with open(path, "wb") as fh:
+        while left > 0:
+            n = min(left, 4 << 20)
+            fh.write(os.urandom(n))
+            left -= n
+
+
+def owner_shelf(tmp, scale=1.0):
+    """The seeded shelf grown to the size of the owner's (OWNER above); `scale` multiplies the sizes of the
+    recordings only (0 = none)."""
+    tmp = Path(tmp)
+    root = tmp / "root"
+    made = {"books": 0, "videos": 0, "docs": 0, "items": 0}
+    src = {"en": root / "books/english/mini-en", "fa": root / "books/persian/mini-fa"}
+    for i, (folder, mb) in enumerate(OWNER["books"]):
+        lang = "en" if folder == "english" else "fa"
+        to = root / "books" / folder / ("owner-%d" % i)
+        if to.exists():
+            continue
+        shutil.copytree(src[lang], to, symlinks=True)
+        meta = json.loads((to / "book.json").read_text(encoding="utf-8"))
+        meta.update(slug=to.name, title="%s (owner %d)" % (meta.get("title") or to.name, i))
+        meta["language"] = meta.get("language") or lang
+        if mb * scale >= 1:
+            for k in range(max(1, int(mb * scale) // 64)):
+                _blob(str(to / "audio" / ("narration%02d.mp3" % k)), min(64, mb * scale - 64 * k))
+        (to / "book.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+        made["books"] += 1
+    vsrc = root / "youtube/videos/english/street-market-a1b2c3"
+    for i in range(OWNER["videos"] - 1):
+        vid = "owner-video-%02d" % i
+        to = root / "youtube/videos/english" / vid
+        if to.exists():
+            continue
+        shutil.copytree(vsrc, to, symlinks=True)
+        meta = json.loads((to / "video.json").read_text(encoding="utf-8"))
+        meta.update(id=vid, title="Owner video %d" % i, title_native="Owner video %d" % i,
+                    channel="Channel %d" % (i % OWNER["channels"]))
+        (to / "video.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+        if scale:
+            _blob(str(to / "media.mp4"), OWNER["video_mb"] * scale)
+        made["videos"] += 1
+    made["docs"] = len(documents(tmp, ["---\ntitle: Owner note %d\nlang: en\n---\n\n# Owner note %d\n\n%s" % (
+        i, i, "A paragraph of notes about the day. " * 40) for i in range(OWNER["docs"])]))
+    import decks
+    import mobile_harness
+    decks.set_dir(tmp / "exercises")
+    for k, n in enumerate(OWNER["decks"]):
+        d = decks.create_deck("Owner deck %d" % k, "en")
+        for j in range(n):
+            md = mobile_harness.EN_DECK[0].replace("knight", "knight%d-%d" % (k, j))
+            decks.add_item(d["folder"], d["slug"], md)
+        made["items"] += n
+    import mobile_harness as mh
+    mh.library_page(root)
+    print(json.dumps(made))
+
+
 def orphan_watch():
     """APPDEV_PARENT=<pid>: this server ends when the launcher that started it is gone, however it went (a launcher
     killed outright cannot stop its children)."""
@@ -489,6 +577,9 @@ if __name__ == "__main__":
         a_corpus(sys.argv[2], sys.argv[3])
     elif len(sys.argv) == 4 and sys.argv[1] == "latex-docs":
         latex_docs(sys.argv[2], sys.argv[3])
+    elif len(sys.argv) in (3, 4) and sys.argv[1] == "owner-shelf":
+        os.chdir(str(REPO))
+        owner_shelf(sys.argv[2], float(sys.argv[3]) if len(sys.argv) == 4 else 1.0)
     elif len(sys.argv) >= 5 and sys.argv[1] == "post":
         post(*sys.argv[2:7])
     else:

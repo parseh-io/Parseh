@@ -265,6 +265,8 @@ def _studio_ready():
     mod.htmlgen.set_latex(latexdraw.draw, latexdraw.draw_all, settings="/settings/latex/", peek=latexdraw.peek)
     # the studio alone has no books or videos: only this server can say
     mod.deckroutes.set_notes_resolver(notes_library)
+    # the decks page and list as last given, drawn at the next launch before the studio is loaded (app mode only)
+    mod.deckroutes.set_last_known(lastknown.remember, lastknown.tag)
     if STUDIO_SERVER.get("instance") is not None:
         mod.SERVER["instance"] = STUDIO_SERVER["instance"]     # so the studio's stop button works too
     return mod
@@ -4624,6 +4626,8 @@ class Handler(SimpleHTTPRequestHandler):
         if path == decks_base:
             return self._redirect(decks_base + "/")
         if path.startswith(decks_base + "/"):
+            if method == "GET" and path == decks_base + "/" and self._decks_page_before_the_studio():
+                return None
             studio_started()                    # the studio's start-up first (its fonts, its library)
             return studio.deckroutes.dispatch(self, method, path[len(decks_base):])
         # THE WORDS DOOR (a0.8.0, lib/wordspage.py): open to every device let in, as the decks are; a
@@ -5876,8 +5880,34 @@ class Handler(SimpleHTTPRequestHandler):
             "anchor": {"side": side, "kind": kind, "at": str(at)}}})
 
     # ---- the studio, under its prefix
+    # THE DECKS DOOR AT LAUNCH (a0.8.0 U5, the owner: "at launch I could not even open the books door, everything was
+    # unresponsive").  On a device the decks page waited for the studio: loaded (its renderer, the decks, the
+    # exports, under the stand-in's lock) and started (studio_started: its fonts, the library brought up to date --
+    # run by the page itself when it came before the start's own step), and then for every exercise of every deck to
+    # be read, twice.  Until the studio is ready, the app mode answers with the decks page as the last launch gave
+    # it (lib/lastknown.py), and every decks page carries the decks list as the last launch knew it: the cards are
+    # drawn at once, faded and inert, and /api/decks -- which does wait for the studio -- draws this launch's in their
+    # place (static/decks.js).  The first launch ever, and the computer, wait as before.
+    def _decks_page_before_the_studio(self):
+        if studio_ready() or not appmode.on():
+            return False
+        kept = lastknown.recall("decks-page")
+        if not kept or not isinstance(kept.get("answer"), str):
+            return False
+        tag = lastknown.tag("decks-list")
+        html = kept["answer"].replace("</head>", tag + "\n</head>", 1) if tag else kept["answer"]
+        self.send_html(html)
+        return True
+
     def _studio(self, method, sub):
-        studio_started()                        # its start-up, if the first page has not long been served
+        # its start-up, if the first page has not long been served -- but not for the files a page links (its
+        # sheet, its scripts, MathJax, its fonts once written), which never needed it: the decks page served before
+        # the studio is ready (_decks_page_before_the_studio) asks for them at once.  A font not there yet waits: the
+        # start-up writes it
+        if not (method == "GET" and re.match(r"^/(static|lib)/", sub or "") and not (
+                sub.startswith("/static/fonts/") and not os.path.isfile(os.path.join(
+                    STUDIO_APP, "static", "fonts", os.path.basename(urllib.parse.unquote(sub)))))):
+            studio_started()
         sub = sub or "/"
         # a file opened from the computer (a0.5.2): the same routes, on its working copy
         opened = re.match(r"^/open/([0-9a-f]{12})(/.*)?$", sub)
@@ -10305,7 +10335,13 @@ def shelf_housekeeping(app, check_books=None):
 
 HOUSEKEEPING_LONG = 3.0     # seconds the start's tidying runs before a device's notification says it
 
-_STUDIO_START = {"done": False, "lock": threading.Lock()}
+_STUDIO_START = {"done": False, "over": False, "lock": threading.Lock()}
+
+
+def studio_ready():
+    """True once the studio is loaded and its start-up (studio_started) is over: until then a page that needs it
+    would wait for both, and the app mode's decks door answers from what the last launch knew instead."""
+    return _STUDIO_START["over"] and not lazymod.pending(studio)
 
 
 def studio_started():
@@ -10320,21 +10356,28 @@ def studio_started():
         if _STUDIO_START["done"]:
             return
         _STUDIO_START["done"] = True
-        studio.ensure_web_fonts()
-        studio.seed_example()
-        studio.migrate_library()
-        # THE FILES OPENED FROM THE COMPUTER that the last Parseh left (a0.5.2): a
-        # working copy with nothing unsaved is deleted, one that holds something
-        # is kept and the library page offers it back
         try:
-            left = studio.openfile.sweep()
-            if left["kept"]:
-                print("%d file%s opened from the computer still hold%s changes that were never saved: the "
-                      "studio's library page offers %s back"
-                      % (len(left["kept"]), "" if len(left["kept"]) == 1 else "s",
-                         "s" if len(left["kept"]) == 1 else "", "it" if len(left["kept"]) == 1 else "them"))
-        except Exception as e:                  # noqa: BLE001 -- housekeeping never stops Parseh from starting
-            print("!! could not look through the files opened from the computer: %s" % e)
+            _studio_start_up()
+        finally:
+            _STUDIO_START["over"] = True
+
+
+def _studio_start_up():
+    studio.ensure_web_fonts()
+    studio.seed_example()
+    studio.migrate_library()
+    # THE FILES OPENED FROM THE COMPUTER that the last Parseh left (a0.5.2): a
+    # working copy with nothing unsaved is deleted, one that holds something
+    # is kept and the library page offers it back
+    try:
+        left = studio.openfile.sweep()
+        if left["kept"]:
+            print("%d file%s opened from the computer still hold%s changes that were never saved: the "
+                  "studio's library page offers %s back"
+                  % (len(left["kept"]), "" if len(left["kept"]) == 1 else "s",
+                     "s" if len(left["kept"]) == 1 else "", "it" if len(left["kept"]) == 1 else "them"))
+    except Exception as e:                  # noqa: BLE001 -- housekeeping never stops Parseh from starting
+        print("!! could not look through the files opened from the computer: %s" % e)
 
 
 def _sweep_scratch():

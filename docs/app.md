@@ -70,6 +70,25 @@ computer's pages and start are as they were):
   meter at the top came and went between them, moving every door, then stayed as *0 received · 0 sent · 0 waiting
   · 0 failed*. Between two sessions it now stays as it is for three seconds, and a sync that moved nothing leaves
   no line on the hub.
+- **The decks door answers before the studio is ready** (`serve.py` `_decks_page_before_the_studio`,
+  `markdown/app/deckroutes.py`, `static/decks.js` `drawLastKnown`). The owner, on a shelf of 3440 exercises: a
+  tap on the decks door at launch showed nothing for seconds (7 s on the slow emulation, 4–5 s at any time
+  after). The decks page needed the studio loaded (its renderer, the decks, the exports — under the stand-in's
+  lock) and started (`studio_started`: its fonts, the library brought up to date, run by the page itself when it
+  came before the start's own step), and then read every exercise twice: once for the page's language chips,
+  once for `/api/decks`. Now the chips count `deck.json` files only (`decks.count_decks`), the page and the
+  decks list are kept as last given (`decks-page`, `decks-list`), until the studio is ready (`studio_ready`)
+  the decks page is the kept one, and the files it links (the studio's sheet, its scripts) no longer wait for
+  the start-up (only for the studio's load, a fifth of a second here). Every decks page carries the kept list:
+  the cards are drawn from it at once, faded and inert, until `/api/decks` — which still waits for the studio
+  and reads every exercise — draws this launch's in their place. The books and videos doors never waited for
+  the studio.
+
+`tests/app_doors.mjs` holds the doors: with the studio's start-up held (`<tree>/hold-studio`) on a shelf the size of
+the owner's, a tap on the books, the videos and the decks door shows its list within 5 s (a fifth of a second
+here), the decks the last launch's and inert, and this launch's cards replace them once the studio is let go.
+`tests/app_doors_measure.mjs` measures a tap on each door, a book and a video from the bind, at full speed and at
+1/10.
 
 `tests/app_launch.mjs` holds it on the real app mode with the pages' answers held (`<tree>/hold-answers`, a seam
 of `tests/app_device.py`): the hub, the Words door and a pair, Settings and Devices are drawn from the last launch
