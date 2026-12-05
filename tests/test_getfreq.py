@@ -343,6 +343,11 @@ class ThinPair(ThinBase):
         self.assertEqual(getfreq.about("it")["by"], "pack")
         self.assertIn("frequency list", res["note"])
         self.assertTrue(any("Getting the frequency list" in x for x in t.lines))
+        # ONE WORD FOR ONE THING (the a0.8.0 test review, lane R4's leftover): the line the build's progress shows for a
+        # thin pair never says "few", the word of the pair's page's line for a pair under the three-sentence line
+        said = [x for x in t.lines if "Getting the frequency list" in x][0]
+        self.assertNotRegex(said, r"(?i)\bfew\b")
+        self.assertIn("its sentences cannot tell common words from rare ones", said)
         c = wordpack.open("it", "en")
         self.addCleanup(c.close)
         has = json.loads(c.execute("SELECT value FROM meta WHERE key = 'has'").fetchone()[0])
@@ -361,7 +366,10 @@ class ThinPair(ThinBase):
         res = wordspage._build_work(FakeTask(), "it", "en")
         self.assertFalse(getfreq.installed("it"))
         self.assertIn("ranked by its sentences", res["line"])
-        self.assertIn("could not be fetched (no network answered)", res["note"])
+        # the reason kept apart, said once by the pair's page in the line of what the next build gets first (the UI
+        # review's finding 14), never again in the note
+        self.assertEqual(res["missing"], {"freq": "no network answered"})
+        self.assertNotIn("could not", res.get("note", ""))
         c = wordpack.open("it", "en")
         self.addCleanup(c.close)
         self.assertFalse(json.loads(c.execute("SELECT value FROM meta WHERE key = 'has'").fetchone()[0])
@@ -489,7 +497,8 @@ class ThinDictionary(ThinBase):
         res = wordspage._build_work(FakeTask(), "it", "en")
         self.assertTrue(getfreq.installed("it"))
         self.assertIn("without a dictionary", res["line"])
-        self.assertIn("dictionary could not be fetched (no network answered)", res["note"])
+        self.assertEqual(res["missing"], {"dict": "no network answered"})
+        self.assertNotIn("could not", res["note"])
         self.assertIn("frequency list", res["note"])
         self.assertTrue(os.path.isfile(wordpack.path_for("it", "en")))
 

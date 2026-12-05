@@ -331,7 +331,9 @@ def fetch_for_pack(code, gloss, say=print, progress=None, cancel=None, hold=None
     name = languages.get_or_default(code).name
     if hold:
         hold(size)
-    say("Getting the frequency list for %s (%s): the sentences are too few to rank the words"
+    # not "few": that word is the pair's page's own, for a pair under the three-sentence line (lib/wordspage.py
+    # few_sentences); a thin pair is another thing (the a0.8.0 test review, lane R4's leftover)
+    say("Getting the frequency list for %s (%s): its sentences cannot tell common words from rare ones"
         % (name, download.size_text(size)))
     try:
         build(code, say=lambda *_a: None, progress=progress, cancel=cancel, by="pack", timeout=timeout)

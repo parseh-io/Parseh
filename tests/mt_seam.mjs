@@ -268,7 +268,8 @@ async function modelMB() {
   const plan = await (await fetch(B + '/lookup/api/plan', {method: 'POST', body: JSON.stringify({kind: 'model', key: 'it-en'}),
     headers: {'Content-Type': 'application/json', cookie: 'parseh_app_key=' + KEY}})).json();   // (the app mode's key)
   assert(plan.download > 30e6 && plan.measured, 'the door knows the size without asking anybody: ' + plan.download);
-  return Math.round(plan.download / 1048576) + ' MB';
+  // one size function for the pair's page and Settings -> Reading help (the UI review's finding 15): 10^6 bytes
+  return Math.round(plan.download / 1e6) + ' MB';
 }
 
 // WHAT THE TREE KEEPS: every file of it (the word's schedule and its history, the pair's other files, the practice
@@ -572,6 +573,9 @@ await start({PARSEH_TRANSLATORS: FAKE, PARSEH_APP: 'android', PARSEH_APP_KEY: KE
   const pair = await pairPage(phone);
   assert(await pair.evaluate(() => document.documentElement.hasAttribute('data-app')), 'the app mode: the page knows it');
   eq(await pair.locator('[data-wd-mach-said]').getAttribute('data-mach'), 'here', 'the pair\'s page on the device: the model is here');
+  // the card folds on a phone (the UI review's finding 17): a tap opens it, and its words are then read
+  eq(await pair.locator('details[data-wd-machine-card]').evaluate(d => d.open), false, 'folded at a phone\'s width');
+  await pair.locator('details[data-wd-machine-card] > summary').tap();
   assert(/on this device when you ask/.test(await pair.locator('[data-wd-machine-card]').innerText()), 'made on this device, it says');
   eq(await pair.evaluate(() => document.scrollingElement.scrollWidth - innerWidth), 0, 'nothing sideways');
   await shot(pair, 'b-pair-phone');
@@ -643,7 +647,7 @@ await start({}, `${TMP}/mt-d`);
   await st.close();
   const pair = await pairPage(ctx);
   eq(await pair.locator('[data-wd-mach-said]').getAttribute('data-mach'), 'here', 'the pair\'s page: here');
-  assert(/\(1 MB\)/.test(await pair.locator('[data-wd-mach-said]').innerText()), 'with its size');
+  assert(/\(\d+\s[KM]B\)/.test(await pair.locator('[data-wd-mach-said]').innerText()), 'with its size');
   await pair.locator('[data-wd-mach-drop]').click();
   await pair.locator('[data-wd-mach-drop-go]').click();
   await until(async () => (await pair.locator('[data-wd-mach-said]').getAttribute('data-mach').catch(() => '')) === 'none', 10000, 'removed');
@@ -672,7 +676,10 @@ await start({PARSEH_APP: 'android', PARSEH_APP_KEY: KEY}, `${TMP}/mt-d2`);
   const pair = await pairPage(phone);
   assert(await pair.evaluate(() => document.documentElement.hasAttribute('data-app')), 'the app mode: the page knows it');
   eq(await pair.locator('[data-wd-mach-said]').getAttribute('data-mach'), 'here', 'the device\'s pair page: the model is here');
-  assert(/\(1 MB\)/.test(await pair.locator('[data-wd-mach-said]').innerText()), 'with its size');
+  // the card folds on a phone (the UI review's finding 17): a tap opens it
+  eq(await pair.locator('details[data-wd-machine-card]').evaluate(d => d.open), false, 'folded at a phone\'s width');
+  await pair.locator('details[data-wd-machine-card] > summary').tap();
+  assert(/\(\d+\s[KM]B\)/.test(await pair.locator('[data-wd-mach-said]').innerText()), 'with its size');
   await pair.locator('[data-wd-mach-drop]').click();
   await pair.locator('[data-wd-mach-drop-go]').click();
   await until(async () => (await pair.locator('[data-wd-mach-said]').getAttribute('data-mach').catch(() => '')) === 'none', 10000, 'removed on the device');
