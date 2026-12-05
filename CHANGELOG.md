@@ -11,6 +11,19 @@
 - Words: a practice pack is built on a computer only, never on a device
 - Words: a pair with few sentences says so on its page
 
+### Changed
+- Words: a device with no practice pack shows only how to get one: the offer, Pair a computer, or the computer that does not answer
+- Words: the language list keeps each language's two names apart, and on a device says which pack is here or offered
+- Words: each tick of a pair's settings sits on one row beside its words, the whole row to tap
+- Words: no pictograms is said in one sentence, with Get the pictures for Words on the pair's page
+- Words: the pack's card says each missing thing once, and its button says what it does
+- Words: the basic-concept check moves into Where the levels come from, closed, in plain words
+- Words: Ready, built with a readable day
+- One size for each download on the Words pages and Settings → Reading help, every size named
+- Words: the placement test has one name on its card, button and sheet
+- Words: on a phone, Where the levels come from and A machine's reading fold
+- Words: links in the page's own colour
+
 ### Fixed
 - In the app, one bar on every page: the Words pages lose their second Parseh bar and the study page its second back
 - Page headings and the “correct answer” tag are easier to read in every theme

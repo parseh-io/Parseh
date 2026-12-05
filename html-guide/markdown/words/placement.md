@@ -1,12 +1,12 @@
 ---
 title: The placement test
 weight: 3
-description: Start above level 1 — twelve quick meanings to choose, from the commonest words to the rarest, and the one mark it leaves; taking it again, or starting from level 1.
+description: Start above level 1 with the placement test — twelve quick meanings to choose, from the commonest words to the rarest, and the one mark it leaves; taking it again, or starting from level 1.
 ---
 
 If you already know some of the language, the commonest words would only
-waste your time. **Start above level 1**, on the pair's page, finds where
-you begin to miss.
+waste your time. **The placement test**, on the pair's page, finds where
+you begin to miss, so that you start above level 1.
 
 1. Press **Take the placement test**.
 2. Twelve questions follow, one at a time: *What does* a word *mean?*, with

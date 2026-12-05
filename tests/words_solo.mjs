@@ -309,8 +309,8 @@ console.log('e) sentences of the older format: they open, and the page offers to
   await pair.locator('[data-get-again]').click();
   const sheet = pair.locator('.wd-sheet, [role="dialog"]').last();
   await sheet.locator('[data-dl]').waitFor();
-  eq(await sheet.locator('[data-dl]').innerText(), '12 MB', 'the size is said first');
-  assert(/3 MB/.test(await sheet.locator('[data-solo-size]').innerText()), 'and the part that is sentences with no translation');
+  eq(await sheet.locator('[data-dl]').innerText(), '13 MB', 'the size is said first (the stand-in\'s 12 MiB, in MB as Settings says it)');
+  assert(/3\sMB/.test(await sheet.locator('[data-solo-size]').innerText()), 'and the part that is sentences with no translation');
   assert(/again/i.test(await sheet.innerText()), 'the sheet is the getting again');
   await shot(pair, 'e-get-again-sheet');
   await sheet.locator('[data-get-go]').click();

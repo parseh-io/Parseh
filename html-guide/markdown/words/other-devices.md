@@ -26,11 +26,18 @@ the sync keeps it up to date.
   twice the size: the pack arrives beside the old one). Tap one: the page
   shows the progress, and the pack is here. The device keeps only the
   pack, a few tens of megabytes, never the sentences it was made from.
-  A computer is listed once it has synced with the device; with none that
-  has the pack, the page says in one line that a practice pack is made on
-  a computer and comes from a paired one that has this pair's sentences.
-  Build it on that computer ([The sentences and the practice
-  pack](practice-pack.md)), then sync.
+  A computer is listed once it has synced with the device. Until the pack
+  is here, the pair's page shows only its card **The practice pack**: the
+  levels, the CEFR list, a machine's reading, the topics, the placement
+  test and the settings come with the pack. With no computer paired, the
+  card offers **Pair a computer**, which opens **Settings → Your
+  computers**. With a paired computer that has no pack for the pair, the
+  card says so: build it on that computer ([The sentences and the practice
+  pack](practice-pack.md)), and the next sync offers it. A computer that
+  does not answer just now is said too (*bruno's computer does not answer
+  just now*), and its offer waits until it does. The Words page's list of
+  languages says, on each row, whether that pair's pack is here or which
+  computer offers one.
 - **Kept up to date by the sync.** When the computer builds the pack
   again, the next sync brings the new one, with no question; **Settings →
   Devices** says it under *Settled by sync*, with its size. Your words
@@ -49,9 +56,10 @@ the sync keeps it up to date.
 
 **Pictures for Words only.** Every ARASAAC pictogram together is about
 160 MB. A device that wants pictures only for its words can fetch just the
-pictograms its practice packs name: **Settings → Pictograms (ARASAAC)** has
-**Pictures for Words only**, with how many pictures that is and their size
-before anything is fetched. After a new pack, **Update the pictures for
+pictograms its practice packs name: the pair's page, once its pack is
+here, offers **Get the pictures for Words · *size*…**, and **Settings →
+Reading help** has **Pictures for Words only**, each with how many pictures
+that is and their size before anything is fetched. After a new pack, **Update the pictures for
 Words** fetches the ones it added. **Get every pictogram** is still there
 ([Pictograms](../studio/pictograms.md)).
 
