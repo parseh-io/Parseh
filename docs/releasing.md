@@ -136,6 +136,30 @@ Parseh-mine's update from GitHub; everything under *Afterwards*.
   part runs in step 1.
 - **A few hours.** The browser suites alone take about an hour and a half.
 
+## Running suites while building
+
+While a version is being built, by the owner or by agents working side by side, suites run through one script on this
+computer, `~/.cache/parseh-tests-tmp/suite-run.sh <command>`. It gives **four parallel slots** (the owner, 2026-12-05;
+two since a0.7.5): up to four suites at once, **each in its own worktree**. A worktree never runs two at once:
+`tests/decks.mjs` checks that the real `exercises/` and `markdown/library/` are untouched, and a unit run beside it
+rewrites `books/index.html`.
+
+```bash
+~/.cache/parseh-tests-tmp/suite-run.sh deno run --allow-all tests/words_door.mjs
+~/.cache/parseh-tests-tmp/suite-run.sh --alone python3 tests/repeat.py app_words_pack -n 10 --stress 2
+```
+
+`--alone` takes the whole computer, and these always run that way:
+
+- the suites that measure time (latency, bench, responsive, sheet_tap, the tab's sound, smooth scroll, and any
+  measurement of how fast a page or a tap answers);
+- `tests/repeat.py`;
+- the rerun of a suite that was red in a parallel run: it is neither blamed nor called flaky before that rerun;
+- step 1 below, and any run on the integrated branch or in the main checkout.
+
+A suite that is red only when four run at once still has a cause: find it as *Flaky tests* says.
+`PARSEH_SUITE_SLOTS=2` brings the script back to two slots if the computer is busy with something else.
+
 ## The known-red baseline
 
 **There is none: every suite is green** (a0.5.4, 2026-10-26), **and none is
