@@ -178,14 +178,56 @@ class Stale(unittest.TestCase):
         wordlevels.import_list("it", "\n".join("w%d\tA1" % i for i in range(30)), "x", "en")
         self.assertEqual(wordjobs.wordpack_stale("it", "en"), "")
 
-    def test_a_fetched_pack_is_not_called_behind(self):
-        self.pack({})
-        c = __import__("sqlite3").connect(wordpack.path_for("it", "en"))
-        c.execute("INSERT OR REPLACE INTO meta VALUES ('fetched_from', 'desk')")
+    def test_a_device_never_calls_the_pack_it_fetched_behind_its_own_list_or_sentences(self):
+        # The brief after the second evaluation, 6.1/6.2: a pack is assembled on a computer only.  A device's pack
+        # came from a computer (wordjobs.install), and what the device fetches afterwards for its reading help -- the
+        # frequency list, the sentences again, a dictionary -- never makes it "behind": only a newer pack its
+        # computer offered at the last sync does, and the action is the sync, never a build.
+        import time
+        import corpus as corpus_mod
+        import lookup
+        import syncpacks
+        import synclog
+        from unittest import mock
+        for p in (mock.patch.object(syncpacks, "is_device", lambda: True),
+                  mock.patch.object(synclog, "HOME", os.path.join(self.tmp, "sync"))):
+            p.start()
+            self.addCleanup(p.stop)
+        made = os.path.join(self.tmp, "from-the-computer.db")          # built there, with no list
+        c = F.italian(made)
+        c.execute("INSERT OR REPLACE INTO meta VALUES ('has', ?)", (json.dumps({"frequency_list": False}),))
         c.commit()
         c.close()
+        wordjobs.install(made, "it", "en", built_on="the office", built_by="office-id", made_at=time.time() - 600)
+        # then the device gets, for its reading help: the list, its sentences, a dictionary -- all after the pack
         self.freq(later=120)
+        later = os.path.getmtime(wordpack.path_for("it", "en")) + 120
+        cdb = corpus_mod.create(corpus_mod.path_for("it", "en"))
+        cdb.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('built', '2099-01-01')")
+        cdb.commit()
+        cdb.close()
+        d = lookup.create(lookup.path_for("it"))
+        d.execute("INSERT INTO meta VALUES ('built', '2099-01-01')")
+        d.commit()
+        d.close()
+        for p in (corpus_mod.path_for("it", "en"), lookup.path_for("it")):
+            os.utime(p, (later, later))
+        st = wordjobs.pack_state("it", "en")
+        self.assertEqual((st["state"], st["why"], st["action"], st["fetched_from"]),
+                         ("current", "", "", "the office"), st)
         self.assertEqual(wordjobs.wordpack_stale("it", "en"), "")
+        # the same holdings on a computer would put a pack built there behind: they are really there
+        with mock.patch.object(syncpacks, "is_device", lambda: False):
+            self.assertEqual(wordjobs.pack_state("it", "en")["state"], "behind")
+        # and on the device the one thing that does: its computer offered a newer pack at the last sync
+        os.makedirs(synclog.HOME, exist_ok=True)
+        with open(os.path.join(synclog.HOME, syncpacks.HEARD), "w", encoding="utf-8") as fh:
+            json.dump({"heard": {"office-id": {"at": time.time(), "packs": {"it-en": {
+                "lang": "it", "gloss": "en", "format": str(wordpack.PACK_FORMAT), "made_at": time.time(),
+                "size": 1, "sha": "0" * 64}}}}, "held": {}}, fh)
+        st = wordjobs.pack_state("it", "en")
+        self.assertEqual((st["state"], st["action"]), ("behind", "sync"), st)
+        self.assertIn("the office has a newer one", st["why"])
 
 
 # ---------------------------------------------------------------- A3: a thin pair gets its list by default
@@ -244,13 +286,17 @@ class ThinBase(StandIn):
         self.addCleanup(setattr, getdict, "URL", old_url)
         getdict.URL = self.kaikki_url()
 
-    def kaikki_url(self):
+    def refused_port(self):
+        """A port bound here and never listened on, held until the test ends: a connection is refused at once, and
+        no other program can take the port meanwhile (a socket closed before use would leave that race)."""
         import socket
         s = socket.socket()
         s.bind(("127.0.0.1", 0))
-        port = s.getsockname()[1]
-        s.close()
-        return "http://127.0.0.1:%d/%%s/%%s.jsonl" % port            # nothing listens: refused at once
+        self.addCleanup(s.close)
+        return s.getsockname()[1]
+
+    def kaikki_url(self):
+        return "http://127.0.0.1:%d/%%s/%%s.jsonl" % self.refused_port()    # nothing listens: refused at once
 
     def thin_corpus(self):
         self.make_corpus(corpus.path_for("it", "en"), "it", THIN_ROWS)
@@ -309,13 +355,9 @@ class ThinPair(ThinBase):
         self.assertEqual(getfreq.pack_plan("it", "en")["why"], "here")
 
     def test_offline_the_pack_is_built_by_its_sentences_and_says_why(self):
-        import socket
         import wordspage
         self.thin_corpus()
-        s = socket.socket()
-        s.bind(("127.0.0.1", 0))
-        getfreq.BASE = "http://127.0.0.1:%d/" % s.getsockname()[1]        # nothing listens: refused at once
-        s.close()
+        getfreq.BASE = "http://127.0.0.1:%d/" % self.refused_port()        # nothing listens: refused at once
         res = wordspage._build_work(FakeTask(), "it", "en")
         self.assertFalse(getfreq.installed("it"))
         self.assertIn("ranked by its sentences", res["line"])
@@ -362,13 +404,6 @@ class ThinPair(ThinBase):
             wordspage._build_work(FakeTask(), "it", "en", resumed=True)
             self.assertEqual(hold.call_args[0][1], len(self.body))
 
-    def test_a_pack_built_for_another_device_gets_it_too(self):
-        self.thin_corpus()
-        out, _res = wordjobs.build_for_job({"lang": "it", "gloss": "en"}, os.path.join(self.tmp, "job"),
-                                           say=lambda *_: None)
-        self.assertTrue(getfreq.installed("it"))
-        self.assertTrue(os.path.isfile(out))
-
     def test_a_list_cut_into_other_words_is_read_and_left_unused(self):
         # Japanese's subtitles list is cut into kanji and kana pieces: ranked by it, the first levels emptied
         import wordspage
@@ -387,10 +422,19 @@ class ThinPair(ThinBase):
         self.assertEqual(getfreq.pack_plan("ja", "en")["why"], "cut apart")     # so never fetched by default
 
     def test_the_pair_page_says_the_size_before(self):
+        # what the pair's page is given (wordspage.state, the one answer it draws from): the list and its size,
+        # before anything is fetched
         import wordspage
+        import wordstore
+        from unittest import mock
+        pt = mock.patch.object(wordstore, "WORDS_DIR", os.path.join(self.tmp, "words"))
+        pt.start()
+        self.addCleanup(pt.stop)
         self.thin_corpus()
-        pp = wordspage.pack_plan("it", "en")
-        self.assertTrue(pp["freq"])
+        pp = wordspage.state("it", "en")["pack_plan"]
+        self.assertEqual((pp["freq"], pp["why"], pp["plan"]["download"]), (True, "thin", len(self.body)))
+        self.assertFalse(getfreq.installed("it"), "said before: nothing fetched to say it")
+        # the page draws it from there (driving the drawn line is the Words door's suite's, words_door.mjs)
         with open(os.path.join(HERE, "..", "lib", "words.js"), encoding="utf-8") as fh:
             js = fh.read()
         self.assertIn("data-wd-build-freq", js)
@@ -436,22 +480,6 @@ class ThinDictionary(ThinBase):
         self.addCleanup(c.close)
         self.assertEqual(c.execute("SELECT gloss FROM word WHERE key = 'casa'").fetchone()[0], "house, home")
         self.assertFalse(wordspage.dict_plan("it", "en")["fetch"])                   # here now: not again
-
-    def test_a_pack_built_for_another_device_gets_the_dictionary_first_and_its_size_is_said_before(self):
-        import getdict
-        import lookup
-        self.thin_corpus()
-        row = wordjobs.packs_here()["it-en"]
-        self.assertEqual(row["dict_fetch"], getdict.MEASURED["it"][0])      # the device's sheet says it before
-        lines = []
-        out, _res = wordjobs.build_for_job({"lang": "it", "gloss": "en"}, os.path.join(self.tmp, "job"),
-                                           say=lines.append)
-        self.assertTrue(os.path.isfile(lookup.path_for("it")))
-        self.assertTrue(any("Getting the dictionary for Italian" in x for x in lines))
-        c = sqlite3.connect(out)
-        self.addCleanup(c.close)
-        self.assertEqual(c.execute("SELECT gloss FROM word WHERE key = 'casa'").fetchone()[0], "house, home")
-        self.assertEqual(wordjobs.packs_here()["it-en"]["dict_fetch"], 0)    # here now, and the pack current
 
     def test_a_dictionary_refused_leaves_the_list_and_the_build_as_they_were(self):
         import getdict
