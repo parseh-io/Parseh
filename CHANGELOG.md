@@ -10,6 +10,16 @@
 - Words: a device gets a computer's practice pack on a tap, and the sync keeps it up to date
 - Words: a practice pack is built on a computer only, never on a device
 - Words: a pair with few sentences says so on its page
+- The editor's newer-version box says when it changed there and shows the difference before you take it
+
+### Changed
+- Settled by sync reads the same on a computer and a device, with its time, Put back and Show all on a device too
+- The delete box starts on Cancel and says each choice under its own button
+- Settings → Devices lists Paired devices, each a computer or a device
+
+### Fixed
+- A practice pack brought by a sync counts as received, and one fetched on a tap is not listed as settled
+- The sync's boxes read in the dark theme
 
 ## [a0.7.5] - 2026-12-03
 ### Added

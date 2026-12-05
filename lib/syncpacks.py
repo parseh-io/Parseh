@@ -14,7 +14,8 @@ A pack is assembled on a computer only (lib/wordpack.py's build).  A device -- a
                                      every pack here that CAME FROM IT is replaced when its pack is newer (made_at),
                                      of this format and of this very pair -- fetched by sync.blob in chunks, then
                                      wordjobs.install's checks and one os.replace.  No question; one line under
-                                     "Settled by sync" on Devices, with the size; a refusal (room, mobile data, a
+                                     "Settled by sync" on Devices, with the size (a pack fetched on the page's
+                                     tap has none there: nothing was settled); a refusal (room, mobile data, a
                                      language this device leaves out) is one line too, and tried at the next sync.
                      offers(code, gloss)      the paired computers that offered this pair at their last sync,
                                      with the size, for the device's Words page.
@@ -195,7 +196,7 @@ def _unit(code, gloss):
 
 def _title(code, gloss):
     import wordjobs
-    return "The practice pack, %s" % wordjobs.pair_words(code, gloss)
+    return "The %s practice pack" % wordjobs.pair_words(code, gloss)
 
 
 # ------------------------------------------------------------------ the rules for large things
@@ -225,7 +226,7 @@ def refusal(code, gloss, size, pressed=False):
         import syncexchange
         L = languages.get_or_default(code.partition(".")[0])
         if L.folder in syncexchange.holding()["leave_out"]["languages"]:
-            return "this device leaves %s out (Settings → Devices, what this device holds)" % L.name
+            return "this device leaves %s out (Settings → What this device holds)" % L.name
     except Exception:                                   # noqa: BLE001 -- unreadable: nothing is left out
         pass
     if not pressed:
@@ -241,8 +242,8 @@ def refusal(code, gloss, size, pressed=False):
     except OSError:
         free = None
     if free is not None and free < ROOM_FACTOR * int(size or 0):
-        return "there is too little room on this device: the pack needs about %s free while it arrives, and %s " \
-               "are free" % (_size_words(ROOM_FACTOR * int(size or 0)), _size_words(free))
+        return "there is too little room on this device (the pack needs about %s free while it arrives, and %s " \
+               "are free)" % (_size_words(ROOM_FACTOR * int(size or 0)), _size_words(free))
     return ""
 
 
@@ -412,8 +413,9 @@ def _arrived(partner, code, gloss, row, first=False):
         _write(doc)
     unit = _unit(code, gloss)
     _drop_line(partner, unit, "pack-held")
-    _note(partner, {"what": "pack-first" if first else "pack", "unit": unit, "title": _title(code, gloss),
-                    "size": int(row.get("size") or 0)})
+    if first:
+        return      # fetched on a tap: nothing was settled by sync (the pair's page says it came, a0.8.0 UX review 12)
+    _note(partner, {"what": "pack", "unit": unit, "title": _title(code, gloss), "size": int(row.get("size") or 0)})
 
 
 # ------------------------------------------------------------------ the device's Words page

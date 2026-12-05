@@ -1754,12 +1754,14 @@ as builds are** (docs/sync.md "Practice packs ride the pull"), not as a unit and
   pair: fetched by `sync.blob` in chunks into `config/sync/packs/<sha>.part` (a cut fetch goes on from its size),
   checked against its sha, then `wordjobs.install` (the format, the pair, `PRAGMA quick_check`, meta
   `fetched_from`, `fetched_from_id`, `made_at`, `fetched_at`, one `os.replace`). No question. One line under
-  **Settled by sync** on Devices: "The practice pack, Italian–English came from <computer> in its newer
-  version (29 MB)" (`what` `pack`, with `size`).
-- **The rules for large things** (`syncpacks.refusal`): a language this device leaves out (Devices → what this
+  **Settled by sync** on Devices: "The Italian–English practice pack came from <computer> in its newer
+  version (29 MB)." (`what` `pack`, with `size`), counted among what that sync **received**.
+- **The rules for large things** (`syncpacks.refusal`): a language this device leaves out (Settings → What this
   device holds), a metered network with *resume large downloads on mobile data* off (`lib/metered.py`), and
   less than twice the pack's size free where packs go (it arrives beside the old one). A refusal leaves the pack
-  as it is, is one line on Devices (`pack-held`, with the reason), and is the pack's state (`behind`, "<computer>
+  as it is, is one line on Devices (`pack-held`: "The Italian–English practice pack has a newer version on
+  <computer>, which did not come. There is too little room on this device (…). The next sync tries again.", with
+  **What this device holds**), and is the pack's state (`behind`, "<computer>
   has a newer one, which did not come with the last sync: <why>"); the next sync tries again, and the line goes
   when the pack comes. A pack whose fetch fails (the computer rebuilt it meanwhile, a damaged piece) is held the
   same way.
@@ -1767,7 +1769,7 @@ as builds are** (docs/sync.md "Practice packs ride the pull"), not as a unit and
   at their last sync (`syncpacks.offers`: name and size, newest pack first; a computer since forgotten is left
   out), with the room left, as **Get it from <computer> · 29 MB**; a tap (`POST /words/api/pack-get {from}`)
   starts a task (`syncpacks.start_get`: `sync.packs` asked afresh, the room checked -- a pressed download is
-  never held back for mobile data --, the fetch, the install, one line `pack-first` on Devices). From then on the
+  never held back for mobile data --, the fetch, the install; no line on Devices: nothing was settled). From then on the
   sync keeps it up to date. With no computer offering it: one plain line, that a practice pack is made on a
   computer and comes from a paired one that has this pair's sentences.
 - **Follows the computer it came from** (the brief's chosen 1): another computer's newer pack of the pair is
