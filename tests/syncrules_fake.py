@@ -4,7 +4,7 @@ for Settings -> Devices' tests (tests/test_devices_page.py, tests/devices_page.m
 until the real module is merged.  Put in sys.modules["syncrules"] by the tests.
 
     seed(folder, doc=uid, book=uid)   what sync settled, kept versions, diffs and builds the tests look at
-    OTHERS                            {uid: [another version a partner has]}, for "other-version"
+    OTHERS                            {uid: [another version a partner has]}, for "other-version" and "other-diff"
     CALLS                             every call that changes something, for the tests to read
 
 Sync asks no questions since a0.8.0: the page lists what it settled by itself.
@@ -79,6 +79,14 @@ def take_version(uid, partner):
     KEPT.insert(0, {"id": "k%d" % (len(KEPT) + 1), "unit": uid, "title": uid, "why": "newer",
                     "partner": partner, "at": time.time(), "until": time.time() + 86400})
     return {"ok": True, "taken": uid, "kept": KEPT[0]["id"]}
+
+
+def other_diff(uid, partner):
+    CALLS.append(("other-diff", uid, partner))
+    if not any(o["partner"] == partner for o in OTHERS.get(uid, [])):
+        return {"ok": False, "error": "%s cannot be reached now" % partner}
+    return {"ok": True, "text": "# The bell (%s)\n# - here (testbox) · + on laptop\n--- testbox/document.md\n"
+                                "+++ laptop/document.md\n-The bell rang twice.\n+The bell rang once.\n" % uid}
 
 
 def identical_summary(partner_id):

@@ -28,7 +28,7 @@ function start(name, caps) {
   Deno.mkdirSync(tree);
   const log = Deno.openSync(`${TMP}/${name}.log`, {write: true, create: true});
   const proc = new Deno.Command(PY, {args: ['tests/sync_harness.py', 'serve', tree, String(port)],
-    env: {SYNC_JOBS_FAKE: JSON.stringify({...FAKE, caps})}, stdout: log.writable ? 'piped' : 'null',
+    env: {SYNC_JOBS_FAKE: JSON.stringify({...FAKE, caps}), PARSEH_PARENT_PID: String(Deno.pid)}, stdout: log.writable ? 'piped' : 'null',
     stderr: 'piped'}).spawn();
   proc.stdout.pipeTo(log.writable);
   proc.stderr.pipeTo(Deno.openSync(`${TMP}/${name}.err`, {write: true, create: true}).writable);

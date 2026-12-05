@@ -1113,7 +1113,7 @@ SCRIPT = r"""
   }
   function drawBand() {
     var who;
-    if (S.where === 'self') who = 'You are on <b>the computer Parseh runs on</b>. A phone that has been let in may get ' +
+    if (S.where === 'self') who = 'You are on <b>the computer Parseh runs on</b>. Another device that has been let in may get ' +
       'and remove these too; it may not change the Network settings.';
     else who = 'You are on <b>' + esc(S.device || 'another device') + '</b>, ' +
       (S.where === 'vpn' ? 'on a VPN' : 'let in over the Wi-Fi') + '. ' +

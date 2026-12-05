@@ -284,6 +284,7 @@ ROUTES = {
     # a0.8.0: as an editor opens, another version on a partner, and taking it; the delete box's "Delete on every
     # device" / "Remove from this device only" -- what deleting is to whoever may delete, they are to them too
     "/settings/api/devices/other-version": READ,
+    "/settings/api/devices/other-diff": READ,
     "/settings/api/devices/take-version": READ,
     "/settings/api/devices/delete-choice": READ,
     "/settings/api/devices/remove-here": READ,
@@ -591,7 +592,7 @@ DOORS = (
       "network.forget", "network.mobile")),
     # SYNC BETWEEN COMPUTERS (a0.7.0, lib/devicespage.py)
     ("/settings/devices/", "Devices",
-     "Computers paired to share one shelf: pairing, questions, jobs, what this one holds",
+     "Computers and devices paired to share one shelf: pairing, jobs, what this one holds",
      ("sync.devices",)),
     ("/settings/update/", "Updating %s" % NAME,
      "Another version in place of this one: newer, older, or the same again",
@@ -1120,8 +1121,8 @@ def hub(reading_tags="", update_tags="", speech_tags="", arasaac_tags="", analys
   </a>
   <a class="door" href="/settings/devices/">
     <div class="dname">Devices</div>
-    <div class="dwhat">Several computers, one shelf: pair another computer, answer what changed on both, make this
-    one identical to another, lend heavy jobs, and choose what this computer holds.</div>
+    <div class="dwhat">Several computers and devices, one shelf: pair another computer or a device, see what sync
+    settled, make this one identical to another, lend heavy jobs, and choose what this computer holds.</div>
     <div class="tags">%(devices_gate)s</div>
   </a>
   <a class="door" href="/settings/backups/">

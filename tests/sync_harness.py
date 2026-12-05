@@ -28,6 +28,11 @@ text tests/addstt_fakes.py's: the real job and worker, with the faster-whisper
 stand-in of tests/fixtures/stt_runtime -- or no speech to text at all.
 
 The books' shelf is the tree's own (root/books), as the server's pages see it.
+
+PARSEH_PARENT_PID=<pid> (the suites that start this from Deno, which has no preexec: sync_jobs_page,
+sync_jobs_latex_page, sync_jobs_stt_page) makes it die with that process: the kernel kills it (PR_SET_PDEATHSIG,
+SIGKILL) when its parent dies, even while it is SIGSTOPped, as tests/test_sync_pairing.py's Install asks of it
+by its preexec_fn; a parent already gone before the ask is seen at once, and it exits.
 """
 import json
 import time
@@ -217,7 +222,23 @@ def fake_jobs(serve, fake):
         syncjobs.RUNNERS["word-align"] = words
 
 
+def die_with_parent():
+    """PARSEH_PARENT_PID: killed by the kernel when that parent dies (Linux), never left behind by a killed run."""
+    want = os.environ.get("PARSEH_PARENT_PID")
+    if not want or not sys.platform.startswith("linux"):
+        return
+    try:
+        import ctypes
+        import signal
+        ctypes.CDLL("libc.so.6", use_errno=True).prctl(1, signal.SIGKILL)       # PR_SET_PDEATHSIG
+    except (OSError, AttributeError):
+        return
+    if os.getppid() != int(want):
+        os._exit(1)                                      # the parent died before the ask: nothing would kill this
+
+
 if __name__ == "__main__":
     if len(sys.argv) != 4 or sys.argv[1] != "serve":
         sys.exit(__doc__)
+    die_with_parent()
     serve_tree(sys.argv[2], int(sys.argv[3]))

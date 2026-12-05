@@ -1358,8 +1358,10 @@ to compare and nothing to ask, so it needs no version vector, tombstone or day o
 - **The rules for large things** apply (`syncpacks.refusal`): a language the device leaves out (`holding`), a
   metered network with the setting off (lib/metered.py), less than twice the size free. A pack held back, or one
   whose fetch failed, stays as it was and is tried at the next sync; neither is a failure of the sync.
-- **On Devices**, under *Settled by sync*: one line per pack replaced, with its size (`what` `pack`; `pack-first`
-  for one a tap fetched), and one per pack held back, with the reason (`pack-held`, dropped when the pack comes).
+- **On Devices**, under *Settled by sync*: one line per pack replaced, with its size (`what` `pack`), and one per
+  pack held back, with the reason (`pack-held`, dropped when the pack comes; on a device with **What this device
+  holds**, the place to make room). A pack fetched on a tap has no line there (nothing was settled: the pair's
+  page says it came). The pull's line counts a pack it brought among what it **received**.
 - **Never**: a device's pack to a computer, a pack between two computers, a build started by a sync (a computer
   sends the pack it has, even one it calls behind), a pair the device does not have (the device's Words page
   offers it, with its size and the room left, and fetches it on a tap: `syncpacks.start_get`), a pack another

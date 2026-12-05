@@ -575,7 +575,7 @@ through, and to prove that what is theirs survives it.
    - **Pair.** On Parseh-test, **Settings → Devices → Show a code**; at
      `http://localhost:7656/settings/devices/`, type the code and the
      address `127.0.0.1:7655`, and **Pair**. Each lists the other under
-     **Partners**, by its name, as *answers now*.
+     **Paired devices**, by its name, as *a computer · answers now*.
    - **A document changed on one arrives on the other.** Write a short
      document in the studio on 7656, press **Sync now**, and open it on
      Parseh-test. Change a line there, sync, and see the line on 7656.

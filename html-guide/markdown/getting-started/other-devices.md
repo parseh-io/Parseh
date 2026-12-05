@@ -44,7 +44,7 @@ saying why; the doors are opened from the side they protect. What a phone may
 and may not change is decided setting by setting, by one rule: a setting that
 decides who may reach Parseh, what it exposes or what it runs is changed on
 the computer alone. Every part of Network is one of those. Getting a
-dictionary is not, so a phone that has been let in may get and remove
+dictionary is not, so another device that has been let in may get and remove
 anything on the [reading-help page](../lookup-and-languages/reading-help.md).
 Nor is a [LaTeX theme](../dialect/latex-drawings.md#themes): a phone that has
 been let in may make, change and import themes, and get the TeX packages they
