@@ -40,7 +40,15 @@
 
    A finding in a file this suite's lane does not own, not yet mended by its lane, is listed in OWED below with the
    file and the lane: it is said on every run and does not fail it; an OWED entry nothing matches any more is said
-   too, to be dropped. */
+   too, to be dropped.
+
+   THE FIVE FORMS AT ONCE (a0.8.0 F1).  Each form is a page of its own, in a context of its own, on the one device's
+   server and browser, and nothing one form does is seen by another (its insets and its font scale are set on its
+   own page, its zoom and theme are in its own context's storage).  One after another they took about 17 minutes,
+   past the 15 the release's loop gives a suite (docs/releasing.md, step 1); side by side they take about three and a
+   half (212 s alone on the owner's computer, 2026-12-06: each form 204 s, as it took alone, with every check kept).  Each form's lines are kept and printed together when it ends, in the order of the forms, so the log reads
+   as it did.  RULES_PARALLEL=1 runs them one after another again. */
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { startDevice, settle, FORMS } from './applaunch.mjs';
 import { cssProblems, walkScript } from './kitmark.mjs';
 
@@ -50,9 +58,12 @@ const FORM_LIST = (env('RULES_FORMS') || Object.keys(FORMS).join(',')).split(','
 const ONLY = env('RULES_ONLY') ? new RegExp(env('RULES_ONLY')) : null;
 const results = [];
 const owedHits = new Map();
+// the lines of the form being measured (its own buffer while the forms run side by side), else the log at once
+const lines = new AsyncLocalStorage();
+function say(line) { const buf = lines.getStore(); if (buf) buf.push(line); else console.log(line); }
 function check(name, ok, detail = '') {
   results.push({name, ok: !!ok, detail});
-  console.log((ok ? '  ok   ' : '  FAIL ') + name + (detail && !ok ? ' -- ' + detail : ''));
+  say((ok ? '  ok   ' : '  FAIL ') + name + (detail && !ok ? ' -- ' + detail : ''));
   return !!ok;
 }
 
@@ -523,6 +534,18 @@ async function barWalk(p, form) {
 
 /* ---------------- one page in one form ---------------- */
 const INSETS = {upright: {top: 32, bottom: 24, left: 0, right: 0}, sideways: {top: 0, bottom: 24, left: 32, right: 0}};
+const NO_INSETS = {top: 0, bottom: 0, left: 0, right: 0};
+/* what tests/applaunch.mjs's dev.insets and dev.fontScale do to dev.page, done to the form's own page (the forms run
+   side by side, each on a page of its own): the safe-area insets of a notch and a gesture bar (CDP), and Android's
+   font scale as a WebView's text zoom (the default font sizes) */
+async function insetsOn(p, form, on) {
+  const ins = on ? INSETS[FORMS[form].w > FORMS[form].h ? 'sideways' : 'upright'] : NO_INSETS;
+  try { await p.cdp.send('Emulation.setSafeAreaInsetsOverride', {insets: ins}); return 'cdp'; }
+  catch (e) { return 'unsupported: ' + e.message; }
+}
+async function fontScale(p, scale) {
+  await p.cdp.send('Page.setFontSizes', {fontSizes: {standard: Math.round(16 * scale), fixed: Math.round(13 * scale)}});
+}
 async function load(p, st) {
   await openForLayout(p, st.path, 1500);
   if (st.prep) await st.prep(p);
@@ -533,7 +556,7 @@ async function onePage(p, form, st) {
   const ins = INSETS[FORMS[form].w > FORMS[form].h ? 'sideways' : 'upright'];
   // ---- at its own size, insets on
   await p.evaluate(() => { try { localStorage.removeItem('parseh_zoom'); localStorage.removeItem('parseh_theme'); } catch (_) {} });
-  await dev.fontScale(1);
+  await fontScale(p, 1);
   await load(p, st);
   // ---- 3.1 at the page's own size too (review mend LT6: the 48-px walk ran only at font 2 and zoom 200 %, where the
   // study card's 21-px head buttons grew past it; a person at font 1 met them small)
@@ -597,7 +620,7 @@ async function onePage(p, form, st) {
   }
   // ---- 3.12: font scale 2 and zoom 200 % at once, in the three themes
   await p.evaluate(() => { try { localStorage.setItem('parseh_zoom', '200'); } catch (_) {} });
-  await dev.fontScale(2);
+  await fontScale(p, 2);
   await load(p, st);
   const zoom = await p.evaluate(() => window.ParsehZoom && ParsehZoom.shown ? ParsehZoom.shown() : (getComputedStyle(document.documentElement).zoom || '1'));
   for (const theme of ['light', 'dark', 'sepia']) {
@@ -617,7 +640,7 @@ async function onePage(p, form, st) {
     }
   }
   await p.evaluate(() => { try { localStorage.removeItem('parseh_zoom'); localStorage.removeItem('parseh_theme'); } catch (_) {} });
-  await dev.fontScale(1);
+  await fontScale(p, 1);
 }
 
 try {
@@ -629,24 +652,49 @@ try {
     NOTE_PATH = note;
     await p.context().close();
   }
-  for (const form of FORM_LIST) {
-    console.log('\n' + FORMS[form].label + ' (' + FORMS[form].w + 'x' + FORMS[form].h + ')');
-    const p = dev.page = await dev.newPage(form);
-    dev.form = form;
-    await dev.insets(true);
-    check(`${form}: the insets are given to the page (CDP)`, dev.insetsHow === 'cdp', dev.insetsHow);
-    if (!env('RULES_NOBAR')) {
-      await dev.insets(false);
-      await barWalk(p, form);
-      await dev.insets(true);
+  async function oneForm(form) {
+    say('\n' + FORMS[form].label + ' (' + FORMS[form].w + 'x' + FORMS[form].h + ')');
+    const p = await dev.newPage(form);
+    try {
+      const how = await insetsOn(p, form, true);
+      check(`${form}: the insets are given to the page (CDP)`, how === 'cdp', how);
+      if (!env('RULES_NOBAR')) {
+        await insetsOn(p, form, false);
+        await barWalk(p, form);
+        await insetsOn(p, form, true);
+      }
+      for (const st of STATES) {
+        try { await onePage(p, form, st); }
+        catch (e) { check(`${form} · ${st.name}: measured`, false, e.message.split('\n')[0]); }
+      }
+      check(`${form}: no error on the pages`, p.errors.length === 0, [...new Set(p.errors)].join(' | '));
+    } catch (e) {
+      check(`${form}: measured to its end`, false, e.stack || e.message);
+    } finally {
+      await p.context().close().catch(() => {});
     }
-    for (const st of STATES) {
-      try { await onePage(p, form, st); }
-      catch (e) { check(`${form} · ${st.name}: measured`, false, e.message.split('\n')[0]); }
-    }
-    check(`${form}: no error on the pages`, p.errors.length === 0, [...new Set(p.errors)].join(' | '));
+  }
+  // the bar walk's list of pages (the channel's address) is looked up once, before the forms share it
+  if (!env('RULES_NOBAR')) {
+    const p = await dev.newPage('phone');
+    await barPages(p);
     await p.context().close();
   }
+  const width = Math.max(1, Number(env('RULES_PARALLEL')) || FORM_LIST.length);
+  const bufs = FORM_LIST.map(() => []);
+  const done = FORM_LIST.map(() => false);
+  let next = 0, printed = 0;
+  const flush = () => { while (printed < FORM_LIST.length && done[printed]) { for (const l of bufs[printed]) console.log(l); printed++; } };
+  await Promise.all(Array.from({length: Math.min(width, FORM_LIST.length)}, async () => {
+    while (next < FORM_LIST.length) {
+      const i = next++;
+      const t = Date.now();
+      await lines.run(bufs[i], () => oneForm(FORM_LIST[i]));
+      bufs[i].push(`  (${FORM_LIST[i]}: ${Math.round((Date.now() - t) / 1000)} s)`);
+      done[i] = true;
+      flush();
+    }
+  }));
 } catch (e) {
   check('the suite ran to its end', false, e.stack || e.message);
 } finally {
