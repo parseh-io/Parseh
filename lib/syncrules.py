@@ -325,8 +325,8 @@ def note_settled(partner, entry):
 
 
 def settled():
-    """What sync settled by itself, newest first -> [{"id", "what": "back" | "newer" | "pack" | "pack-first" |
-    "pack-held" (a practice pack replaced, fetched on a tap, or held back: lib/syncpacks.py), "unit", "title", "partner",
+    """What sync settled by itself, newest first -> [{"id", "what": "back" | "newer" | "pack" |
+    "pack-held" (a practice pack replaced, or held back: lib/syncpacks.py), "unit", "title", "partner",
     "partner_name", "at", "units"?, "deleted_here"?, "here_won"?, "kept"? (a kept-for-a-day id), "diff"? (a diff
     file's id)}]."""
     with _LOCK:
@@ -819,6 +819,29 @@ def take_version(uid, partner):
         return {"ok": False, "error": {"waiting": "it is open in another editor: close it there first",
                                         "moved": "it changed here a moment ago; try again"}.get(r, str(r))}
     return {"ok": True, "taken": uid, "kept": _kept_id(uid, partner)}
+
+
+def other_diff(uid, partner):
+    """THE EDITOR'S BOX, "Look at the difference" (a0.8.0 UX review 16): what taking the partner's version would
+    replace here, as a diff file says it (diff_of, from this version to the partner's) ->
+    {"ok", "text"} ("" when nothing tells them apart) or {"ok": False, "error"}.  Nothing is written: the partner's
+    files are only fetched into the incoming folder, as a pull stages them."""
+    if partner not in _askable():
+        return {"ok": False, "error": "%s cannot be reached now" % partner_name(partner)}
+    lock = syncexchange._plock(partner)
+    if not lock.acquire(timeout=PLOCK_WAIT):
+        return {"ok": False, "error": "a sync with %s is running; try again in a moment" % partner_name(partner)}
+    try:
+        theirs = _theirs_version(syncexchange.Pull(partner), uid)
+        me, them = _my_name(), partner_name(partner)
+        # from this version to theirs: "-" the lines a take would replace here, "+" the lines it would bring
+        text = diff_of(uid, _mine_version(uid), theirs, me, them).replace(
+            "# kept: %s · discarded: %s\n" % (me, them), "# - here (%s) · + on %s\n" % (me, them), 1)
+    except (syncexchange.Failed, KeyError) as e:
+        return {"ok": False, "error": str(e)}
+    finally:
+        lock.release()
+    return {"ok": True, "text": text}
 
 
 

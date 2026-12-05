@@ -383,6 +383,14 @@ INSERT INTO outbox (partner, op, payload, at) VALUES ('p', 'rules.ask', '{}', 1)
         B.w(rel, DOC + "\nand B too\n")
         got = self.on(B, R.other_versions, uid)
         self.assertEqual([(o["partner"], o["state"]) for o in got], [(A.id, "both")])
+        # "Look at the difference" (UX review 16): the lines a take would replace here, and nothing written
+        before = B.read(rel)
+        diff = self.on(B, R.other_diff, uid, A.id)
+        self.assertTrue(diff["ok"], diff)
+        self.assertIn("\n-and B too\n", diff["text"])               # the line a take replaces here
+        self.assertIn("\n+newer on A\n", diff["text"])              # the line it brings
+        self.assertIn("# - here (", diff["text"])
+        self.assertEqual(B.read(rel), before)
         out = self.on(B, R.take_version, uid, A.id)
         self.assertTrue(out["ok"], out)
         self.assertIn(b"newer on A", B.read(rel))

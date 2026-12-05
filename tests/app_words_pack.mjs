@@ -164,6 +164,9 @@ try {
   check(await few.count() === 1 && /18 of the 20 words of levels 1 to 3 \(90 %\) have three sentences or more/.test(await few.textContent()),
     'the pack the sync brought has few sentences, and the device\'s pair page says so: ' + (await few.textContent().catch(() => '')).replace(/\s+/g, ' '));
   for (const sel of BUILD_ONLY) check(await page.locator(sel).count() === 0, 'with the pack here: still no ' + sel);
+  // UX review 12: a pack fetched on a tap was settled by nobody: no line of it under Settled by sync
+  const tapped = ((await dev.devicePost('/settings/api/devices/overview')).body.settled || []).filter(e => /^pack/.test(e.what));
+  check(tapped.length === 0, 'a pack fetched on a tap has no line under Settled by sync: ' + JSON.stringify(tapped.map(e => e.what)));
   for (const sel of ['[data-wd-sources]', '.wd-settings', '[data-wd-placement]', '[data-levels]'])
     check(await page.locator(sel).count() === 1, 'with the pack here, the cards that need it come: ' + sel);
   {
@@ -323,6 +326,19 @@ try {
   check(ov.status.pending === 0, 'nothing asked (no pending case)');
   const line = (ov.settled || []).find(e => e.unit === 'wordpair:it-en');
   check(line && line.what === 'newer' && !line.here_won, 'one line under Settled by sync: ' + JSON.stringify(line && {what: line.what, title: line.title}));
+  // UX review 12, on the device's page: the line in plain words with its time, and Put this device's back -- which
+  // puts the device's 7 back, as the device's own change, which then syncs like any other
+  await dev.open('/m/settings/devices/');
+  const pairLine = page.locator(`#as-devices li[data-settled="${line.id}"]`);
+  await pairLine.waitFor({timeout: 15000});
+  check(/was changed here and on .*\. The change on .* is newer, so it replaced this device’s, which is kept for a day\./.test(await pairLine.locator('.as-settled-line').textContent()),
+    'the device says it in the computer\'s words: ' + await pairLine.locator('.as-settled-line').textContent());
+  check(/^(today|yesterday) \d\d:\d\d$/.test((await pairLine.locator('[data-settled-at]').textContent()).trim()), 'with a short time');
+  await pairLine.locator('[data-settled-put-back]').click();
+  await until(async () => await perDay(DT) === 7, 15000, 'the device\'s version put back');
+  check(true, 'Put this device\'s back on the device brings its 7 back');
+  await syncNow();
+  check(await perDay(PT) === 7, 'and the computer takes it at the next sync, as the device\'s change');
 
   /* ---------------- 6.2: built again; replaced under an open study page ---------------- */
   console.log('6.2 the computer builds it again: the next sync brings it, under an open study page');
@@ -336,6 +352,20 @@ try {
   // (over the line this time: the line goes with the pack it was about)
   const rebuilt = await py(['tests/app_device.py', 'words-pack', PT + PACK, '3', 'over']);
   await syncNow();
+  {
+    // the sync that brought it counts it, on the device's own page (UX review 12: it said "0 received").  Waited
+    // for as states: the pack here, then that sync's line -- a sync asked earlier (the put-back's "a change here")
+    // may end after the request and be the one syncNow saw, under load
+    await until(async () => (await devGet('/words/api/state?code=it&gloss=en')).pack.words === madeBefore.words + 3,
+                60000, 'the rebuilt pack on the device');
+    const look = await dev.newPage('phone');
+    await look.goto(dev.base + '/m/settings/devices/');
+    const card = look.locator('#as-devices [data-partner]').first();
+    await until(async () => /\b1 received\b/.test(await card.innerText()), 15000, 'the line of the sync that brought it');
+    const rline = (await card.innerText()).replace(/\s+/g, ' ');
+    check(/\b1 received\b/.test(rline), 'the computer\'s card counts the pack the sync brought: ' + rline);
+    await look.context().close();
+  }
   const after = (await devGet('/words/api/state?code=it&gloss=en')).pack;
   check(after.words === madeBefore.words + 3 && after.state === 'current', 'the device has the new pack: ' + madeBefore.words + ' -> ' + after.words + ' words, ' + after.state);
   check(madeBefore.few_sentences && madeBefore.few_sentences.usable === 18 && after.few_sentences === null,
@@ -356,10 +386,12 @@ try {
       'the word answered before keeps its schedule: ' + u);
   }
   await dev.open('/m/settings/devices/');
-  const said = page.locator('[data-settled-what="pack"]');
+  const said = page.locator('#as-devices [data-settled-what="pack"]');
   await said.waitFor({timeout: 15000});
   console.log('#', await said.textContent());
-  check(/came from .* in its newer version \(\d+ KB\)/.test(await said.textContent()), 'Settings → Devices on the device says it, with the size');
+  check(new RegExp('^The Italian–English practice pack came from ' + PC + ' in its newer version \\(\\d+ KB\\)\\.$').test(await said.locator('.as-settled-line').textContent()),
+    'Settings → Your computers on the device says it, with the size: ' + await said.locator('.as-settled-line').textContent());
+  check(await page.locator('#as-devices [data-settled-what^="pack"]').count() === 1, 'one pack line: the tap made none');
 
   /* ---------------- 6.2: too little room ---------------- */
   console.log('6.2 too little room: held, said, and brought by the next sync');
@@ -374,6 +406,17 @@ try {
   check(await page.locator('[data-few-sentences]').count() === 0, 'the pack here, over the line, says nothing of few sentences');
   const held = ((await dev.devicePost('/settings/api/devices/overview')).body.settled || []).find(e => e.what === 'pack-held');
   check(held && /too little room/.test(held.why), 'and Devices says it: ' + (held && held.why));
+  // UX review 12: on the device's page in sentences, not a chain of colons, with the place to make room
+  await dev.open('/m/settings/devices/');
+  const heldLine = page.locator('#as-devices [data-settled-what="pack-held"]');
+  await heldLine.waitFor({timeout: 15000});
+  const heldText = await heldLine.locator('.as-settled-line').textContent();
+  check(new RegExp('^The Italian–English practice pack has a newer version on ' + PC + ', which did not come\\. There is too little room on this device \\(the pack needs about .* free while it arrives, and .* are free\\)\\. The next sync tries again\\.$').test(heldText),
+    'the held line in sentences: ' + heldText);
+  await heldLine.locator('[data-settled-holds]').click();
+  await page.waitForSelector('#as-holds.as-open', {timeout: 10000});
+  check(await page.locator('#as-h-holds').textContent() === 'What this device holds', '“What this device holds” opens the place to make room');
+  await dev.open('/words/it-en/');
   check((await devGet('/words/api/state?code=it&gloss=en')).pack.words === after.words, 'the pack here is as it was');
   await Deno.remove(DT + '/free-bytes');
   const sn = page.locator('[data-wd-sync]');

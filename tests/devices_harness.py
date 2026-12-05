@@ -15,6 +15,9 @@ document, the book come back, this computer's own newer change) and a newer
 version of the document on the partner -- unless DEVICES_REAL=1, which
 leaves the real modules (once merged) in place.
 
+DEVICES_SETTLED_MORE=<n> adds n older lines of what sync settled.  In the app mode (PARSEH_APP, PARSEH_APP_KEY in
+the environment) the same tree is a device's: its Settings -> Your computers.
+
 Prints "SEEDED <json>" (the ids the browser test needs) before the server starts.
 """
 import json
@@ -81,6 +84,12 @@ def serve_tree(tmp, port):
     if os.environ.get("DEVICES_REAL") != "1":
         syncrules_fake.seed(str(tmp / "fake-diffs"), doc=doc_uid, book="book:persian/demo")
         syncjobs_fake.seed()
+        # DEVICES_SETTLED_MORE=<n>: n more lines of what sync settled (older ones), for a list longer than a device
+        # shows at first ("Show all", tests/devices_page.mjs l)
+        for i in range(int(os.environ.get("DEVICES_SETTLED_MORE") or 0)):
+            syncrules_fake.SETTLED.append({"id": "m%d" % i, "what": "newer", "unit": "doc:persian/more-%d" % i,
+                                           "title": "Note %d" % (i + 1), "partner": "p-laptop", "partner_name": "laptop",
+                                           "at": time.time() - 3600 * (i + 1), "here_won": True})
     print("SEEDED " + json.dumps({"doc": doc["id"], "doc_uid": doc_uid, "deck": "%s/%s" % (folder, slug),
                                   "item": item_id}), flush=True)
     # A SYNC WRITING THE DOCUMENT, on the test's word: while <tmp>/hold-write exists, synclock.sync_write holds the

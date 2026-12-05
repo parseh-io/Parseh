@@ -46,8 +46,8 @@ SETTING = "sync.devices"
 
 # the routes this module answers are named in serve.py (DEVICES_MORE), as every /settings/api/ route is;
 # these four are open to every device let in (lib/settingspage.py ROUTES: READ)
-OPEN = ("unit", "lease-open", "lease-keep", "lease-close", "other-version", "take-version", "delete-choice",
-        "remove-here")
+OPEN = ("unit", "lease-open", "lease-keep", "lease-close", "other-version", "other-diff", "take-version",
+        "delete-choice", "remove-here")
 
 # the editors' tickets: a page names its lease before it knows the token, so that leaving at once still lets go
 _TLOCK = threading.Lock()
@@ -181,6 +181,49 @@ def _holds_nothing():
         return False
 
 
+def _here():
+    """"this device" in the app mode, else "this computer": what the lines call the install they are read on."""
+    try:
+        import appmode
+        return "this device" if appmode.on() else "this computer"
+    except Exception:                       # noqa: BLE001
+        return "this computer"
+
+
+def _size(n):
+    n = float(n or 0)
+    if n >= 1e9:
+        return "%.1f GB" % (n / 1e9)
+    if n >= 1e6:
+        return ("%.1f MB" % (n / 1e6)).replace(".0 ", " ")
+    return "%d KB" % max(1, round(n / 1e3))
+
+
+def settled_said(e, here=None):
+    """ONE LINE OF "SETTLED BY SYNC", worded once for the computer's Settings -> Devices and the device's Settings ->
+    Your computers (a0.8.0 UX review 12: the same event said alike), the install it is read on named as `here`
+    ("this computer" | "this device").  A sentence never begins with a partner's name (a lower-case name would
+    start it); a device has no diff files to read, so only a computer's line names one."""
+    here = here or _here()
+    t = e.get("title") or e.get("unit") or "A thing"
+    who = e.get("partner_name") or e.get("partner") or "a paired computer"
+    what = e.get("what")
+    if what == "pack":
+        return "%s came from %s in its newer version%s." % (t, who, " (%s)" % _size(e["size"]) if e.get("size") else "")
+    if what == "pack-held":
+        why = str(e.get("why") or "").strip().rstrip(".")
+        why = (why[:1].upper() + why[1:] + ". ") if why else ""
+        return "%s has a newer version on %s, which did not come. %sThe next sync tries again." % (t, who, why)
+    if what == "back":
+        return "%s came back: it was %s, so the change won and it is on every device again." % (
+            t, ("deleted here and changed on %s" if e.get("deleted_here") else "deleted on %s and changed here") % who)
+    if e.get("here_won"):
+        return "%s was changed here and on %s. The change on %s is newer, so it won; %s keeps its older version " \
+               "for a day." % (t, who, here, who)
+    return "%s was changed here and on %s. The change on %s is newer, so it replaced %s’s, which is kept for a " \
+           "day%s." % (t, who, who, here, " and as a diff file" if e.get("diff") and here == "this computer" else "")
+
+
 def overview():
     C, D, B = rules(), jobs(), exchange()
     names = _names()
@@ -198,7 +241,9 @@ def overview():
                                  partners=[{"id": p, "name": names.get(p, p[:8])} for p in e.get("partners", [])])
                             for e in B.elsewhere()]
     if C:
-        out["settled"] = C.settled()
+        here = _here()
+        # a pack fetched on a tap was never settled by sync (a line an older a0.8.0 build wrote is not shown)
+        out["settled"] = [dict(e, said=settled_said(e, here)) for e in C.settled() if e.get("what") != "pack-first"]
         out["kept"] = C.kept()
         out["diffs"] = C.diffs()
         out["out_of_date"] = C.out_of_date()
@@ -356,6 +401,17 @@ def _api(what, body, where):
         if not got.get("ok"):
             raise Refused(409, got.get("error") or "It could not be taken.")
         return got
+    if what == "other-diff":
+        # THE EDITOR'S BOX, "Look at the difference": what taking the partner's version would replace here, as the
+        # diff files say it (lib/syncrules.py diff_of); nothing is written
+        C = _need(rules(), "the rules")
+        uid = resolve(body)
+        if not uid:
+            raise ValueError("This page names nothing that syncs.")
+        got = C.other_diff(uid, str(body.get("partner") or ""))
+        if not got.get("ok"):
+            raise Refused(409, got.get("error") or "The difference could not be read.")
+        return got
     if what == "delete-choice":
         return delete_choice(body)
     if what == "remove-here":
@@ -483,8 +539,8 @@ def page(where=""):
     main = """<main class="settings dv-page" data-may="%(may)s">
 %(doors)s
 <h1 class="idx">devices</h1>
-<p class="whomay">%(gate)s <span>Paired computers keep one shelf between them. Pairing, the answers and what
-this computer holds are set on the computer %(name)s runs on.</span></p>
+<p class="whomay">%(gate)s <span>Paired computers and devices keep one shelf between them. Pairing, the jobs and
+what this computer holds are set on the computer %(name)s runs on.</span></p>
 %(lock)s
 <div class="dv-say" data-say role="status"></div>
 <div data-first hidden></div>
@@ -509,9 +565,10 @@ still syncs with them. Pair this computer with each of them again.</p>
 </div>
 </section>
 
-<section id="partners"><h2>Partners</h2>
-<p class="why">Each paired computer, whether it answers now, when you last synced with it and what it holds that
-this one leaves out. Sync runs by itself when both are on; &ldquo;Sync now&rdquo; asks for it at once.</p>
+<section id="partners"><h2>Paired devices</h2>
+<p class="why">Each computer or device paired with this one, whether it answers now, when you last synced with it and
+what it holds that this one leaves out. Sync runs by itself when both are on; &ldquo;Sync now&rdquo; asks for it at
+once.</p>
 <div class="dv-sum" data-door-shut role="status"%(door_hidden)s><p><b>Sync from your partners is paused.</b> The
 <a href="/settings/network/">Paired computers door on Network</a> is shut, so no partner can reach this computer;
 what they change waits until it is open again.</p></div>
@@ -520,9 +577,9 @@ what they change waits until it is open again.</p></div>
 <div class="actions"><button type="button" class="plain" data-sync-all>Sync now with every partner</button></div>
 </section>
 
-<section id="pair"><h2>Pair a computer</h2>
-<p class="why">On one computer show a code; on the other type it, with the address shown beside it. The code
-lasts fifteen minutes and is used once. Showing a code, or pairing, opens the Paired computers door on
+<section id="pair"><h2>Pair a computer or a device</h2>
+<p class="why">Show a code here. On another computer, type it with the address shown beside it; on a device, scan
+it in Settings &rarr; Your computers. The code lasts fifteen minutes and is used once. Showing a code, or pairing, opens the Paired computers door on
 <a href="/settings/network/">Network</a>.</p>
 <div class="actions"><button type="button" class="go" data-pair-start>Show a code</button>
 <button type="button" class="plain" data-pair-stop hidden>Throw the code away</button></div>
@@ -568,7 +625,7 @@ computer's change, which then syncs like any other.</p>
 </section>
 
 <section id="diffs"><h2>Diff files</h2>
-<p class="why">What a choice threw away, as git would show it. They stay until you delete them.</p>
+<p class="why">The lines a newer version replaced. They stay until you delete them.</p>
 <div data-diffs></div>
 </section>
 
@@ -671,6 +728,19 @@ SCRIPT = r"""
     if (isNaN(d)) return String(t);
     return d.toLocaleString([], {dateStyle: 'medium', timeStyle: 'short'});
   }
+  // a line's time, short (a0.8.0 UX review 12): "today 04:45", "yesterday 21:10", "3 Dec, 09:02" (the year when
+  // another); the same on the device's Settings -> Your computers (lib/appsettings.js)
+  function short(t) {
+    if (!t) return '';
+    var d = new Date(t * 1000), now = new Date();
+    var hm = d.toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'});
+    var day = function (x) { return new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(); };
+    var n = Math.round((day(now) - day(d)) / 864e5);
+    if (n === 0) return 'today ' + hm;
+    if (n === 1) return 'yesterday ' + hm;
+    return d.toLocaleDateString('en-GB', d.getFullYear() === now.getFullYear() ? {day: 'numeric', month: 'short'}
+      : {day: 'numeric', month: 'short', year: 'numeric'}) + ', ' + hm;
+  }
   function diffPre(text) {
     var pre = el('pre', 'diff');
     String(text || '').split('\n').forEach(function (line, i) {
@@ -725,10 +795,12 @@ SCRIPT = r"""
     var status = (ov.status || {}).partners || {};
     var held = {};
     (ov.elsewhere || []).forEach(function (e) { (e.partners || []).forEach(function (p) { held[p.id] = (held[p.id] || 0) + 1; }); });
-    list($('[data-partners]'), st.partners, 'No partner yet: pair a computer below.', function (p, li) {
+    list($('[data-partners]'), st.partners, 'Nothing is paired yet: pair a computer or a device below.', function (p, li) {
       li.setAttribute('data-partner', p.id);
       var s = status[p.id] || {};
       var dv = p.device || {};
+      // each row says what it is (UX review 13): a device (the app) only calls; a computer answers too
+      li.setAttribute('data-kind', dv.calls_only ? 'device' : 'computer');
       var reach = p.reachable === true ? 'answers now' : p.reachable === false ? 'does not answer now' : 'not tried yet';
       if (dv.calls_only) {
         // a partner that only calls is never called: its silence is "away", never "does not answer"
@@ -748,6 +820,7 @@ SCRIPT = r"""
         bits.unshift((p.removed_you.by || p.name) + ' removed this computer on ' + when(p.removed_you.at) +
                      ': it no longer syncs with it');
       }
+      bits.unshift(dv.calls_only ? 'a device' : 'a computer');
       what(li, p.name, bits.join(' · '));
       var a = acts(li);
       if (p.removed_you) {
@@ -836,35 +909,14 @@ SCRIPT = r"""
       box.appendChild(row);
     }).catch(function (e) { box.hidden = true; say(e.message, true); });
   }
-  function mb(n) {
-    return n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, '') + ' MB' :
-      Math.max(1, Math.round(n / 1e3)) + ' KB';
-  }
   function drawSettled(ov) {
     var rows = ov.settled;
     list($('[data-settled]'), rows, rows ? 'Nothing so far.' : 'The rules of sync are not in this version yet.', function (e, li) {
       li.setAttribute('data-settled', e.id);
       li.setAttribute('data-settled-what', e.what);
-      var who = e.partner_name || e.partner || 'a partner', line, small = when(e.at);
-      if (e.what === 'pack' || e.what === 'pack-first') {
-        // A PRACTICE PACK (lib/syncpacks.py): brought by the sync in its newer version, or fetched on a tap
-        line = (e.title || e.unit) + (e.what === 'pack' ? ' came from ' + who + ' in its newer version' : ' came from ' + who) +
-          (e.size ? ' (' + mb(e.size) + ').' : '.');
-      } else if (e.what === 'pack-held') {
-        line = (e.title || e.unit) + ': ' + who + ' has a newer one, which did not come: ' + (e.why || '') +
-          '. The next sync tries again.';
-      } else if (e.what === 'back') {
-        line = (e.title || e.unit) + ' came back: ' + (e.deleted_here ? 'it was deleted here and changed on ' + who
-                                                                       : 'it was deleted on ' + who + ' and changed here') +
-          ', so the change won and it is on every device again.';
-        if (e.units > 1) small += ' · ' + e.units + ' parts';
-      } else if (e.here_won) {
-        line = (e.title || e.unit) + ' was changed here and on ' + who + '. This computer’s change is newer, so it won; ' +
-          who + ' keeps its older version for a day.';
-      } else {
-        line = (e.title || e.unit) + ' was changed here and on ' + who + '. ' + who + '’s change is newer, so it replaced ' +
-          'this computer’s, which is kept for a day' + (e.diff ? ' and as a diff file.' : '.');
-      }
+      // the words are the server's (devicespage.settled_said), the same as on a device's Settings -> Your computers
+      var line = e.said || (e.title || e.unit), small = short(e.at);
+      if (e.what === 'back' && e.units > 1) small += ' · ' + e.units + ' parts';
       what(li, line, small);
       var a = acts(li);
       var kept = e.kept && (ov.kept || []).some(function (k) { return k.id === e.kept; });

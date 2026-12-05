@@ -2103,6 +2103,7 @@ DEVICES_MORE = {
     "/settings/api/devices/lease-keep": "lease-keep",
     "/settings/api/devices/lease-close": "lease-close",
     "/settings/api/devices/other-version": "other-version",
+    "/settings/api/devices/other-diff": "other-diff",
     "/settings/api/devices/take-version": "take-version",
     "/settings/api/devices/delete-choice": "delete-choice",
     "/settings/api/devices/remove-here": "remove-here",
