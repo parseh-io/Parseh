@@ -285,8 +285,9 @@ def test_theme():
 def _ids_referenced(js):
     ids = set()
     # '#id' selectors, and getElementById('id'); a tag selector ('header',
-    # 'rt') is not an id and is left alone
-    for m in re.finditer(r"""(?:\$|querySelector|\$\$)\(\s*['"]#([A-Za-z][\w-]*)['"]""", js):
+    # 'rt') is not an id and is left alone.  q() and qa() are lib/words.js's
+    # names for querySelector(All), as $ and $$ are the others'
+    for m in re.finditer(r"""(?:\$|querySelector|\$\$|\bqa?)\(\s*['"]#([A-Za-z][\w-]*)['"]""", js):
         ids.add(m.group(1))
     for m in re.finditer(r"""getElementById\(\s*['"]([A-Za-z][\w-]*)['"]""", js):
         ids.add(m.group(1))
@@ -301,6 +302,59 @@ def _ids_defined(*sources):
         for m in re.finditer(r"""\.id\s*=\s*['"]([A-Za-z][\w-]*)['"]""", src):
             ids.add(m.group(1))
     return ids
+
+
+class _AsTheAppServesIt:
+    """WHAT THE SERVER WRITES INTO A PAGE IN THE APP MODE, for the dom-id check.
+
+    lib/lastknown.py's tag() is an element of the page (`<script type="application/json"
+    id="parseh-last-known">`) that no template holds: the server writes it in, in the app mode and once an answer
+    has been kept (a0.8.0), and decks.js, lib/appsettings.js, lib/words.js and lib/shelfcounts.js read it.  So the
+    pages whose scripts read it are rendered here by the server's own functions, in the app mode, with one answer
+    kept for every key they carry, and the check asks of THAT page: a page that stopped writing the element (its
+    `%(lastknown)s` gone, deckroutes' with_last_known no longer called) is a missing id, as it should be.  Off the
+    app mode the element is absent and every reader is guarded for it.
+
+    Inside: appmode.on() is true, and prefs.STORE (the root lib/synclog.py and lib/lastknown.py fall back to),
+    synclog.HOME and lastknown.STORE point at a temporary tree, removed with everything put back on the way out."""
+
+    KEYS = ("decks-list", "settings-summary", "settings-holds", "hub-counts", "words-overview")
+
+    def __enter__(self):
+        from unittest import mock
+        import appmode
+        import deckroutes
+        import lastknown
+        import prefs
+        import synclog
+        self.dir = tempfile.mkdtemp(prefix="smoke-lastknown-")
+        self.was = (prefs.STORE, synclog.HOME, lastknown.STORE, dict(deckroutes._LAST_KNOWN))
+        prefs.STORE = os.path.join(self.dir, "prefs.json")
+        synclog.HOME = os.path.join(self.dir, "sync")
+        lastknown.STORE = os.path.join(self.dir, "lastknown.json")
+        lastknown.reset()
+        self.on = mock.patch.object(appmode, "on", return_value=True)
+        self.on.start()
+        deckroutes.set_last_known(lastknown.remember, lastknown.tag)     # as serve.py registers them
+        return self
+
+    def keep(self, *keys):
+        import lastknown
+        for k in keys:
+            lastknown.remember(k, {"kept": k})
+
+    def __exit__(self, *exc):
+        import deckroutes
+        import lastknown
+        import prefs
+        import synclog
+        self.on.stop()
+        prefs.STORE, synclog.HOME, lastknown.STORE, kept = self.was
+        deckroutes._LAST_KNOWN.clear()
+        deckroutes._LAST_KNOWN.update(kept)
+        lastknown.reset()
+        shutil.rmtree(self.dir, ignore_errors=True)
+        return False
 
 
 def test_reading_place():
@@ -368,10 +422,35 @@ def test_dom():
     missing = [os.path.relpath(p, ROOT) for p in deck_pages + [decks_js] if not os.path.isfile(p)]
     if missing:
         bad("exercise deck pages: every id decks.js asks for exists", "missing " + ", ".join(missing))
-    else:
-        pairs.append(("exercise deck pages (decks, deck, study, cram)",
-                      open(decks_js, encoding="utf-8").read(),
-                      "".join(open(p, encoding="utf-8").read() for p in deck_pages)))
+    # THE PAGES THAT READ WHAT THE LAST LAUNCH KNEW (a0.8.0), as the app mode serves them (_AsTheAppServesIt): the
+    # decks page through deckroutes.with_last_known, Settings, the Words door's pages and the hub through their own
+    # page functions.  None of them is asked of its template alone, where the element never is
+    server_pages = []
+    try:
+        if ROOT not in sys.path:
+            sys.path.insert(0, ROOT)
+        import serve                    # imported before the stores are moved, which it may read as it loads
+        with _AsTheAppServesIt() as app:
+            import appsettings
+            import deckroutes
+            import wordspage
+            import wordstore
+            app.keep(*app.KEYS)
+            app.keep("words-state:" + wordstore.pair_name("ja", "en"))
+            if not missing:
+                html = "".join(deckroutes.with_last_known(open(p, encoding="utf-8").read()) if p.endswith("decks.html")
+                               else open(p, encoding="utf-8").read() for p in deck_pages)
+                pairs.append(("exercise deck pages (decks, deck, study, cram; the app mode)",
+                              open(decks_js, encoding="utf-8").read(), html))
+            server_pages.append(("Settings page (the app mode)", "appsettings.js", appsettings.page("")))
+            server_pages.append(("Words pages (door, pair, study; the app mode)", "words.js",
+                                 wordspage.door_page() + wordspage.pair_page("ja", "en")
+                                 + wordspage.study_page("ja", "en")))
+            server_pages.append(("hub (the app mode)", "shelfcounts.js", serve.hub_page()))
+    except Exception as e:                                          # noqa: BLE001
+        bad("the pages as the app mode serves them: rendered for their ids", "%s: %s" % (type(e).__name__, e))
+    for name, js, html in server_pages:
+        pairs.append((name, open(os.path.join(LIB, js), encoding="utf-8").read(), html))
     pairs.append(("youtube add page", ytpages.ADD_PAGE_JS, ytpages.add_page()))
     for name, js, html in pairs:
         missing = sorted(_ids_referenced(js) - _ids_defined(html, js))
