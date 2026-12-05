@@ -349,20 +349,36 @@ try {
   study.errors = study.errors || [];
   const errorsBefore = (study.errors || []).length;
   const madeBefore = (await devGet('/words/api/state?code=it&gloss=en')).pack;
+  // The device's own page is open BEFORE the computer builds again, and every line its computer's card shows is
+  // written down as it shows (UX review 12: the card said "0 received" for the sync that brought a pack).  Under load
+  // the device's own sync (the put-back's "a change here") may be the one that brings the pack, and the Sync now
+  // asked meanwhile is its session's next step, or a sync of its own after it: the card shows the line when each
+  // session ends -- the session's whole count (syncexchange._in_session) -- so the check waits for that event.
+  const look = await dev.newPage('phone');
+  await look.goto(dev.base + '/m/settings/devices/');
+  const card = look.locator('#as-devices [data-partner]').first();
+  await card.waitFor();
+  // the whole page is watched, the card read afresh each time: it is drawn first from what the last launch knew
+  // (lib/lastknown.py) and drawn again, a new element, by this launch's answer
+  await look.evaluate(() => {
+    window.__cardLines = [];
+    const note = () => { const el = document.querySelector('#as-devices [data-partner]');
+      const t = el ? el.innerText.replace(/\s+/g, ' ') : '';
+      if (t && window.__cardLines[window.__cardLines.length - 1] !== t) window.__cardLines.push(t); };
+    note();
+    new MutationObserver(note).observe(document.body, {subtree: true, childList: true, characterData: true, attributes: true});
+  });
   // (over the line this time: the line goes with the pack it was about)
   const rebuilt = await py(['tests/app_device.py', 'words-pack', PT + PACK, '3', 'over']);
   await syncNow();
   {
-    // the sync that brought it counts it, on the device's own page (UX review 12: it said "0 received").  Waited
-    // for as states: the pack here, then that sync's line -- a sync asked earlier (the put-back's "a change here")
-    // may end after the request and be the one syncNow saw, under load
     await until(async () => (await devGet('/words/api/state?code=it&gloss=en')).pack.words === madeBefore.words + 3,
                 60000, 'the rebuilt pack on the device');
-    const look = await dev.newPage('phone');
-    await look.goto(dev.base + '/m/settings/devices/');
-    const card = look.locator('#as-devices [data-partner]').first();
-    await until(async () => /\b1 received\b/.test(await card.innerText()), 15000, 'the line of the sync that brought it');
-    const rline = (await card.innerText()).replace(/\s+/g, ' ');
+    const shown = () => look.evaluate(() => window.__cardLines);
+    await until(async () => (await shown()).some(t => /\b[1-9]\d* received\b/.test(t)), 30000,
+                'the card showing the line of the sync that brought it').catch(async e => {
+      throw Error(e.message + ': ' + JSON.stringify(await shown())); });
+    const rline = (await shown()).filter(t => /\breceived\b/.test(t)).find(t => !/\b0 received\b/.test(t)).replace(/^.*Forget… /, '');
     check(/\b1 received\b/.test(rline), 'the computer\'s card counts the pack the sync brought: ' + rline);
     await look.context().close();
   }

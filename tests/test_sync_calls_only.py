@@ -198,6 +198,26 @@ class CallsOnly(unittest.TestCase):
             self.assertFalse(workstate.snapshot()["busy"])
         self.assertRegex(line, r"^0 received · 1 sent")
 
+    def test_a_sync_in_two_steps_says_what_both_received(self):
+        """A sync asked while another runs is that session's next step: ONE record on the pages, so its line says
+        the whole of it -- not "0 received" after a first step that brought something (a0.8.0, UX review 12: a
+        practice pack brought by the device's own sync, then a Sync now with nothing left to bring)."""
+        import workstate
+        self.doc_on(self.C)
+        with self.w.on(self.D):
+            s = X._open(self.C.id, "a test", started=True)
+            try:
+                first = X.sync_with(self.C.id, why="a test", session=s)
+                self.assertEqual(len(first["taken"]), 1, first)
+                second = X.sync_with(self.C.id, why="sync now", session=s)
+                self.assertEqual(second["taken"], [], second)
+                line = workstate.snapshot()["last"][self.C.id]
+            finally:
+                X._settle(s)
+            self.assertRegex(line, r"^1 received · 0 sent")
+            # the next sync is a session of its own: its line is its own
+            self.assertRegex(X.sync_with(self.C.id) and workstate.snapshot()["last"][self.C.id], r"^0 received · 0 sent")
+
     def test_the_computer_receiving_a_first_send_does_not_speak_of_a_first_sync(self):
         """"The first sync brings everything this device keeps" is the puller's
         line; the computer applying a device's first send never says it."""

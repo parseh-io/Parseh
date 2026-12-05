@@ -20,7 +20,7 @@
 - Settings → Devices lists Paired devices, each a computer or a device
 
 ### Fixed
-- A practice pack brought by a sync counts as received, and one fetched on a tap is not listed as settled
+- A practice pack brought by a sync counts as received, a sync's line counts all its steps, and a pack fetched on a tap is not listed as settled
 - The sync's boxes read in the dark theme
 
 ### Changed
