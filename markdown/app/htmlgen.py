@@ -1389,6 +1389,17 @@ def _render_exercise_choice(b, preview, ctx):
             % (classes, "multiple" if multiple else "single", "".join(opts)))
 
 
+def _fill_piece(part, text, ctx):
+    """A piece of a fill-in's sentence, between its blanks.  A sentence on one line is one line: the piece
+    after a blank that opens a Persian sentence is target marks alone, which _ex_inline sets as a block of its
+    own -- and the blank stood on a line above the sentence it belongs in.  Inline, the pieces and the blanks
+    are one run in the sentence's direction, the blank where the missing word is read.  A sentence written
+    over several lines (⏎) keeps its lines."""
+    if "⏎" in (text or ""):
+        return _ex_inline(part, ctx)
+    return _ex_inline_text(part, ctx)
+
+
 def _render_exercise_placement(b, preview, ctx):
     items = list(enumerate(b["items"]))
     if b["mode"] == "fill" and _typed_fill(b):
@@ -1403,7 +1414,7 @@ def _render_exercise_placement(b, preview, ctx):
             m = mdparser.SLOT_RE.fullmatch(part)
             if not m:
                 with _field_at("text"):
-                    sentence.append(_ex_inline(part, ctx))
+                    sentence.append(_fill_piece(part, text, ctx))
                 continue
             slot = m.group(1)
             idx, item = by_slot.get(slot, (-1, {"text": ""}))
@@ -1532,7 +1543,7 @@ def _render_typed_fill(b, preview, ctx):
         m = mdparser.SLOT_RE.fullmatch(part)
         if not m:
             with _field_at("text"):
-                sentence.append(_ex_inline(part, ctx))
+                sentence.append(_fill_piece(part, text, ctx))
             continue
         n += 1
         answers = accept.get(m.group(1), [])

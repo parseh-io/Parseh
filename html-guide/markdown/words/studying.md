@@ -43,6 +43,16 @@ choices and cards you meet on a document's page and in a deck.
 Cards 6 and 7 can be **flip cards** instead, which you turn and rate
 yourself: **A word with no sentence** in the [settings](settings.md).
 
+Over each exercise a line says what it asks: **Choose the missing word**,
+**Type the missing word**, **Build the sentence**, **Translate the
+sentence**, **Choose the meaning**, **Type the word** or **Type the
+meaning**, **Recall the word** or **Recall the meaning** on a flip card,
+**Type the word for the picture**, **Name the picture**, **Choose the
+picture** and **Choose the word for the picture**. The word a question asks
+about is in colour, in every language, and a field you type in is set in
+the language it expects: the meaning of a Persian word is typed left to
+right, in English.
+
 ### Which exercise a word gets
 
 It depends on how well you know the word, and on the direction: from the
@@ -143,10 +153,17 @@ you rate it.
 
 - **Skip** leaves the word for now; it comes back next session. After a
   wrong answer, Skip counts the wrong answer first.
-- **ⓘ** says where the exercise came from, and holds **Bad sentence** and
-  **Keep this one** ([Where an exercise came from](origin.md)).
+- **ⓘ** says where the exercise came from, and holds **Bad sentence**,
+  **Let me choose this word, not type it** and **Copy into a deck…**
+  ([Where an exercise came from](origin.md)).
 - **+ Add a word** adds a word without leaving the session
   ([Adding a word](adding-a-word.md)).
+
+On a phone the buttons are a bar at the foot of the screen: **Skip** and
+**Check** (then **Next**) at the bottom, where the thumb is; **Hint** or
+**I was right**, when there is one, a whole row above them; and **ⓘ** and
+**+ Add a word** at the top of the bar. While the keyboard is up, the top
+row folds away, and comes back when you are done typing.
 
 Every answer is written the moment you give it, so closing the page, or a
 phone stopping Parseh, loses nothing.

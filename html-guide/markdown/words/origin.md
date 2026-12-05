@@ -2,13 +2,16 @@
 title: Where an exercise came from
 linkTitle: The ⓘ sheet
 weight: 5
-description: The ⓘ of every exercise — the six sources a sentence can come from and how far to trust each, the credits, Bad sentence, and Keep this one, which copies the exercise into a deck.
+description: The ⓘ of every exercise — the six sources a sentence can come from and how far to trust each, the credits, Bad sentence, choosing a word instead of typing it, and Copy into a deck…, which copies the exercise into a deck.
 ---
 
 Every exercise of the door has an **ⓘ** beside its buttons. It opens a
 sheet, **Where this exercise came from**, that says where the sentence was
 found, who wrote it, and under what licence; a link to the word's page; and
-two buttons, **Bad sentence** and **Keep this one**.
+three buttons: **Bad sentence**, **Let me choose this word, not type it**
+and **Copy into a deck…**. On a phone the sheet comes up from the foot of
+the screen, its buttons one under the other, and what a button did is said
+in the sheet, over them.
 
 ## The six sources, and how far to trust each {#the-five-sources-and-how-far-to-trust-each}
 
@@ -113,15 +116,25 @@ sentence is gone from all of them.
 A word's page lists its sentences, the bad ones too, marked *Marked as a
 bad sentence: never used*.
 
-## Keep this one {#keep-this-one}
+## Let me choose this word, not type it {#choose-not-type}
 
-The door forgets an exercise once it is answered. **Keep this one** copies
+Where typing a word is a barrier — a script you cannot type yet — press
+**Let me choose this word, not type it**. From its next exercise on, the
+word is chosen from four in a sentence, whatever its stage, and never typed.
+The button then says **Ask me to type this word again**, which undoes it.
+The same button is on [the word's page](word-page.md), under its schedule,
+with a line saying which is on now. The choice travels to your other
+devices.
+
+## Copy into a deck… {#keep-this-one}
+
+The door forgets an exercise once it is answered. **Copy into a deck…** copies
 it into a deck of the [Exercises](../exercises/_index.md) door, where it is
 studied, edited and exported like any exercise of yours.
 
 The sheet asks which deck. The first time, it offers **A new deck: Words ·
 Italian** (named for the language), and that deck is offered first
-afterwards. Press **Keep it**.
+afterwards. Press **Copy it**.
 
 The copy keeps **where it came from** as a footnote: the source, the
 sentence numbers and authors, the licence, and a pictogram's credit. When
@@ -129,5 +142,5 @@ the deck is exported, the licence goes with it — for a pictogram that
 means CC BY-NC-SA: not for commercial use, and shared on the same terms
 ([Licences](../reference/licences.md)).
 
-**Keep this one** is also beside every sentence on [a word's
+**Copy into a deck…** is also beside every sentence on [a word's
 page](word-page.md).

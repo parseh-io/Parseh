@@ -95,6 +95,6 @@ A deck of the **Exercises** door holds exercises you wrote or copied, and
 schedules each exercise. **Words** holds no exercises: it schedules each
 word, and makes a fresh exercise for it every time it is due, usually from
 another sentence. Its limits and counts are its own, not the decks'. An
-exercise you like can still go into a deck: **Keep this one**
+exercise you like can still go into a deck: **Copy into a deck…**
 ([Where an exercise came from](origin.md#keep-this-one)).
 {{< /details >}}
