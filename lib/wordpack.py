@@ -181,15 +181,16 @@ PEEL_NAME_MIN = 3
 # long: a short word of such a language stands alone somewhere in its sentences, and one that never does was
 # found by coincidence (Persian لغزش as لغز + ش, کوید as کو + ید, المانی as الم + انی: 7 of 10 such in a sample)
 PEEL_NEW_MIN = 4
-# A FORM WITH MORE THAN ONE POSSIBLE WORD (its own page, the words it is a form of, what the affix rules and the
-# spoken pass reach) is given the one its sentences name (contest, 2.1): over CONTEST_SAMPLE of them, the
-# candidate whose own meanings the translations name in at least CONTEST_HITS sentences, more than twice as often
-# as any other reading, and CONTEST_Z deviations above chance (how often the corpus's translations name those
-# meanings at all), wins.  The dictionary's first is given up without such a winner only where none of the
-# sample names it (or one sentence, from CONTEST_OUT on) and another is named in a tenth (Catalan soc "stump" in
-# 60 sentences of "I am").  From CONTEST_FEW to CONTEST_MIN sentences only all of them together decide (Persian
-# برم "I go" in three; Catalan nena, girl, in 9, is not the doll nina's).  Never for a form more than CONTEST_MAX
-# words share (a pronoun paradigm), nor among grammar's words only.  Else the dictionary's order stands.
+# A FORM WITH MORE THAN ONE POSSIBLE WORD (its own page, the words it is a form of, what the affix rules reach;
+# never the reader's spoken pass: a colloquial form is a word of its own, S1 Decided 7) is given the one its
+# sentences name (contest, 2.1): over CONTEST_SAMPLE of them, the candidate whose own meanings the translations
+# name in at least CONTEST_HITS sentences, more than twice as often as any other reading, and CONTEST_Z
+# deviations above chance (how often the corpus's translations name those meanings at all), wins.  The
+# dictionary's first is given up without such a winner only where none of the sample names it (or one sentence,
+# from CONTEST_OUT on) and another is named in a tenth (Catalan soc "stump" in 60 sentences of "I am").  From
+# CONTEST_FEW to CONTEST_MIN sentences only all of them together decide (Catalan nena, girl, in 9, is not the
+# doll nina's).  Never for a form more than CONTEST_MAX words share (a pronoun paradigm), nor among grammar's
+# words only.  Else the dictionary's order stands.
 CONTEST_SAMPLE = 60
 CONTEST_FEW = 3
 CONTEST_MIN = 10
@@ -1002,13 +1003,15 @@ class _Builder:
                     order.insert(0, first_k)
                     ids_of.setdefault(first_k, [best[0]])
                 if self.L.spaced and df.get(f, 0) >= CONTEST_FEW:
-                    for how, e in (("affix", self.peel(f, beyond=True)), ("spoken", self.spoken_entry(f))):
-                        k = self.fold_head(entries[e][0]) if e is not None else None
-                        if k and k not in ids_of and not self.form_is_name(f):
-                            ids_of[k] = [x for x in self.by_head.get(k, ()) if entries[x][1] not in _NOT_WORDS
-                                         and entries[x][1] != "name"] or [e]
-                            order.append(k)
-                            routes[k] = how
+                    # the affix rules only: a spoken form is a word of its own (S1 Decided 7, 2026-12-04:
+                    # Persian کنه stays کنه, never کردن's through the reader's normaliser, lib/spoken.py)
+                    e = self.peel(f, beyond=True)
+                    k = self.fold_head(entries[e][0]) if e is not None else None
+                    if k and k not in ids_of and not self.form_is_name(f):
+                        ids_of[k] = [x for x in self.by_head.get(k, ()) if entries[x][1] not in _NOT_WORDS
+                                     and entries[x][1] != "name"] or [e]
+                        order.append(k)
+                        routes[k] = "affix"
                 if self.L.spaced and len(order) > 1:
                     k = self.contest(f, order, ids_of, routes)
                     if k != first_k:
@@ -1472,12 +1475,12 @@ class _Builder:
             return order[0]
         mk = {k: self.meaning_keys(k, ids_of[k]) for k in order}
         same = {k: {x for x in order if x == k or (mk[k][0] & mk[x][0])} for k in order}
-        # the dictionary's readings are counted, not its headwords (the affix rules' and the spoken pass's
-        # guesses are not a paradigm's): Persian نیست is a form of بودن, هستن and هست, all "to be", of است
+        # the dictionary's readings are counted, not its headwords (the affix rules' guesses are not a
+        # paradigm's): Persian نیست is a form of بودن, هستن and هست, all "to be", of است
         # and of its own page "annihilated"
         blocks = []
         for k in order:
-            if (routes or {}).get(k) in ("affix", "spoken"):
+            if (routes or {}).get(k) == "affix":
                 continue
             if not any(k in b for b in blocks):
                 blocks.append(same[k])
@@ -1518,7 +1521,7 @@ class _Builder:
         if mk[first][1] and (hits[first] == 0 or (n >= CONTEST_OUT and hits[first] <= 1)):
             # THE DICTIONARY'S FIRST IS NAMED NOWHERE (or once, by chance: Hindi कर "tax" in 60 sentences of
             # कर "having done"): the reading the sentences do name, in a tenth of them, among the words the
-            # dictionary makes this a form of and the spoken pass's readings -- never a guess of the affix
+            # dictionary makes this a form of -- never a guess of the affix
             # rules alone (Turkish işte "here is" is no locative of iş "work" for "work" in 15 of 60)
             # -- or, where the first is named in none, a reading the dictionary's own table inflects the form
             # from, named in CONTEST_HITS: Persian کرد, "Kurd" in none of 60, is the past of کردن, whose "to do"
@@ -1529,34 +1532,6 @@ class _Builder:
             if left:
                 return max(left, key=lambda k: (hits[k], -order.index(k)))
         return first
-
-    def spoken_entry(self, f):
-        """The entry the language's spoken pass reads a form as (lib/spoken.py: Persian's کنه is کند, a
-        form of کردن; برم is بروم), or None: the normaliser's first reading that is a word of the
-        dictionary, never a name, a letter or an affix's page."""
-        S = self.__dict__.get("_spoken", False)
-        if S is False:
-            S = None
-            if self.L.spaced:
-                try:
-                    import spoken                             # noqa: E402
-                    S = spoken.rules(self.lookup, self.L)
-                except Exception:                             # noqa: BLE001 -- never stops a build
-                    S = None
-            self._spoken = S
-        if S is None:
-            return None
-        try:
-            ctx = S.context(self.lookup, self.lk_conn, self.L, [f], "")
-            r = S.augment(self.lookup, self.lk_conn, self.L,
-                          {"word": f, "hits": [], "via": "", "tried": [], "kind": ""}, ctx, 0)
-        except Exception:                                     # noqa: BLE001
-            return None
-        for h in r.get("hits") or ():
-            e = h.get("entry")
-            if e in self.entries and self.entries[e][1] not in _NOT_WORDS and self.entries[e][1] != "name":
-                return e
-        return None
 
     def corpus_rank(self, words, split):
         """3.2: THE LIST'S RANK IS BELIEVED ONLY WHERE THE CORPUS AGREES.  The list cuts at the apostrophe (don't

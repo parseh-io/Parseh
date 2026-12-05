@@ -18,12 +18,6 @@ import decks                                                   # noqa: E402
 import mdparser                                                # noqa: E402
 import wordgen                                                 # noqa: E402
 
-# The renderer's typed blank and the translate-sentence form are lane B's
-# (a0.8.0) and are merged after this lane: until then the parser does not know
-# them, and the two checks that need them say so instead of failing.
-LANE_B = "translate-sentence" in getattr(mdparser, "EXERCISE_TYPES", {})
-LANE_B_WHY = "the typed blank and translate-sentence are lane B's renderer work, not merged in this tree yet"
-
 LEARNING = {"state": {"state": "learning", "step": 0, "due": None}, "history": []}
 MATURE = {"state": {"state": "review", "interval": 40, "ease": 2.5, "due": None, "reps": 6}, "history": []}
 
@@ -46,10 +40,10 @@ def errors_of(ex, code):
 class Base(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="wordgen-", dir=os.environ.get("TMPDIR"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)          # before the build: a failed one leaves nothing
         self.pack = F.italian(os.path.join(self.tmp, "it.db"))
+        self.addCleanup(self.pack.close)                         # (run first: cleanups run last-in first-out)
         self.cfg = {"lang": "it", "gloss": "en"}
-        self.addCleanup(shutil.rmtree, self.tmp, True)
-        self.addCleanup(self.pack.close)
 
     def make(self, unit, sched=None, seed="s", cfg=None, **kw):
         return wordgen.make(self.pack, unit, sched, dict(self.cfg, **(cfg or {})), kw.pop("known", set()),
@@ -67,10 +61,11 @@ class Base(unittest.TestCase):
 
 
 class Forms(Base):
-    def check(self, ex, lane_b=False):
+    def check(self, ex):
+        # the typed blank and translate-sentence are the parser's own since a0.8.0's lanes were merged:
+        # a complaint about them is a failure, never a skip
+        self.assertIn("translate-sentence", mdparser.EXERCISE_TYPES)
         errs = errors_of(ex, "it")
-        if errs and lane_b and not LANE_B:
-            self.skipTest(LANE_B_WHY + ": " + "; ".join(errs))
         self.assertEqual(errs, [], ex["markdown"])
 
     def test_1_bank_cloze_new_word(self):
@@ -113,7 +108,7 @@ class Forms(Base):
         self.assertIn(":::exercise translate-sentence", ex["markdown"])
         self.assertRegex(ex["markdown"], r"(?m)^text: .+$")
         self.assertRegex(ex["markdown"], r"(?m)^- \[x\] \[.+\]\{tl\}$")
-        self.check(ex, lane_b=True)
+        self.check(ex)
 
     def test_4_full_sentence_accepts_every_human_translation(self):
         # a0.8.0 review, point 12: the pack's `alt` holds the corpus's other translations of the gloss sentence
@@ -126,7 +121,7 @@ class Forms(Base):
         self.assertIn("- [x] [%s]{tl}" % other, again["markdown"])
         self.assertIn(wordgen.fold_text(other, "it"), again["accept"])
         self.assertEqual(len(again["accept"]), len(set(again["accept"])))
-        self.check(again, lane_b=True)
+        self.check(again)
 
     def test_5_meaning_choice(self):
         ex = self.make("cane", LEARNING, direction="comprehension")
@@ -175,7 +170,7 @@ class Forms(Base):
         self.assertEqual(ex["form"], 6)
         self.assertIn("answer-mode: typed", ex["markdown"])
         self.assertIn("text: [[[w]]]{tl}", ex["markdown"])
-        self.check(ex, lane_b=True)
+        self.check(ex)
         flip = self.make("cavallo", cfg={"cards": "flip"})
         self.assertEqual((flip["form"], flip["graded"]), (6, "self"))
         self.assertIn("card-type: vocab", flip["markdown"])
@@ -184,14 +179,14 @@ class Forms(Base):
         rev = self.make("cavallo", direction="comprehension")
         self.assertEqual((rev["form"], rev["judge_lang"]), (6, "en"))
         self.assertIn("- [w] horse", rev["markdown"])
-        self.check(rev, lane_b=True)
+        self.check(rev)
 
     def test_6_reversed_with_several_meanings_lists_each(self):
         # banca, new: its sorted sentences may introduce it, so leave them all out
         ex = self.make({"key": "banca", "exclude": ["bank", "bench"]}, None, direction="comprehension")
         self.assertEqual(ex["form"], 6, "unsorted sentences never introduce a word")
         self.assertEqual(re.findall(r"^- \[w\] (.*)$", ex["markdown"], re.M), ["bank", "bench"])
-        self.check(ex, lane_b=True)
+        self.check(ex)
 
     def test_7_picture_card(self):
         ex = self.find(7, "mela")
@@ -288,6 +283,22 @@ class Rules(Base):
         bank = set(re.findall(r"^- \[ \] \[([^\]]*)\]\{tl\}$", ex["markdown"], re.M))
         # the motion verbs, written in the answer's inflection where they have one
         self.assertEqual(bank, {"cammino", "salto", "nuoto"})
+
+    def test_distractors_of_similar_rarity(self):
+        # the specification, "Distractors": of similar rarity.  A word with no topic and no part of speech is
+        # set against the words nearest its rank (by steps of 25), whatever the draw
+        import random
+        ranks = sorted(r for (r,) in self.pack.execute("SELECT rank FROM word WHERE rank IS NOT NULL"))
+        self.assertGreater(len(ranks), 6)
+        for at in (ranks[0], ranks[len(ranks) // 2], ranks[-1]):
+            for i in range(20):
+                word = {"key": "zz-none", "head": "zz-none", "pos": "", "rank": at}
+                got = wordgen._distractors(self.pack, word, 3, random.Random(i))
+                self.assertEqual(len(got), 3)
+                far = {k: abs(r - at) // 25 for k, r in self.pack.execute("SELECT key, rank FROM word")}
+                taken = max(far[k] for _v, k in got)
+                left = [far[k] for k in far if k not in {k for _v, k in got}]
+                self.assertLessEqual(taken, min(left), (at, got))
 
     def test_pivot_never_full_sentence_nor_built(self):
         tat = [r[0] for r in self.pack.execute("SELECT ref FROM sent WHERE key='cane' AND source=1")]
@@ -463,9 +474,10 @@ class Review(Base):
     setting, the picture card's card and a mature word's harder distractors."""
 
     def test_the_lowest_source_holds_back_the_word_alone(self):
-        # "A setting caps how far down the list the door may go"; rank 5 is "The word alone: the
-        # dictionary's gloss, or an ARASAAC pictogram" -- forms 6, 7 and 8
-        for lowest in (1, 2, 3, 4):
+        # "A setting caps how far down the list the door may go".  The scale is 1-6 since the improvements
+        # brief's 5.2: 5 is a sentence nobody translated, and 6 "The word alone: the dictionary's gloss, or
+        # an ARASAAC pictogram" -- forms 6, 7 and 8
+        for lowest in (1, 2, 3, 4, 5):
             for direction in ("production", "comprehension"):
                 for i in range(30):
                     for key in ("mela", "cavallo"):           # no sentence: a gloss and a pictogram
@@ -473,9 +485,11 @@ class Review(Base):
                                                     direction=direction), (key, lowest, direction))
                     ex = self.make("cane", None, "w%d" % i, {"lowest_source": lowest}, direction=direction)
                     self.assertNotIn(ex["form"], (6, 7, 8), (lowest, direction))
-        # rank 5, the default: the word alone is still taught
-        self.assertEqual(self.find(7, "mela")["form"], 7)
-        self.assertEqual(self.find(8, "mela", direction="comprehension")["form"], 8)
+        # rank 6, set or the default (wordgen.ALONE): the word alone is still taught
+        self.assertEqual(wordgen.ALONE, 6)
+        for cfg in (None, {"lowest_source": 6}):
+            self.assertEqual(self.find(7, "mela", cfg=cfg)["form"], 7)
+            self.assertEqual(self.find(8, "mela", cfg=cfg, direction="comprehension")["form"], 8)
 
     def test_the_most_trusted_source_comes_first(self):
         # "An exercise is built from the most trusted source that has something for the word": a
@@ -574,13 +588,13 @@ class Solo(Base):
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="wordgen-", dir=os.environ.get("TMPDIR"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)          # before the build: a failed one leaves nothing
         gatto_solo = F.SOLO("Il gatto dorme vicino alla finestra.", "gatto", 7010, "lucia",
                             help=[("finestra", "window")])
         words = F.solo_words()
         self.pack = F.italian(os.path.join(self.tmp, "it.db"), extra=words)
-        self.cfg = {"lang": "it", "gloss": "en"}
-        self.addCleanup(shutil.rmtree, self.tmp, True)
         self.addCleanup(self.pack.close)
+        self.cfg = {"lang": "it", "gloss": "en"}
         # gatto: a translated pair and a sentence with no translation
         self.pack.execute("INSERT INTO sent (key, trans, source, src, dst, form, at, len, hit, level, words, whole, "
                           "ref, origin, others, help) VALUES ('gatto', '', 5, ?, '', 'gatto', 3, 5, '', 1, 6, 0, "
