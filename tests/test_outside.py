@@ -12,6 +12,7 @@ import hashlib
 import http.server
 import io
 import os
+import re
 import socketserver
 import sys
 import tarfile
@@ -238,13 +239,27 @@ class Fetched(Served):
 # ------------------------------------------------------------ 6.1 CoVoST
 class CoVoST(unittest.TestCase):
     def test_which_configs_a_pair_reads(self):
-        self.assertEqual(covost.configs("fa", "en"), [("fa_en", "sentence"), ("en_fa", "translation")])
-        self.assertEqual(covost.configs("en", "fa"), [("fa_en", "translation"), ("en_fa", "sentence")])
+        # 6.1: Persian, Catalan and Arabic, each with English, both directions; the copy's configs fa_en, en_fa,
+        # ca_en, en_ca, ar_en, en_ar
+        for lang in ("fa", "ca", "ar"):
+            self.assertEqual(covost.configs(lang, "en"), [("%s_en" % lang, "sentence"), ("en_%s" % lang, "translation")])
+            self.assertEqual(covost.configs("en", lang), [("%s_en" % lang, "translation"), ("en_%s" % lang, "sentence")])
         self.assertEqual(covost.configs("hi", "en"), [])
         self.assertEqual(covost.configs("ca", "it"), [])
-        self.assertEqual(len(covost.FILES), 6)
+        self.assertEqual(covost.configs("ar.egy", "en"), [], "a variety is not CoVoST's standard Arabic")
+        named = {"fa_en", "en_fa", "ca_en", "en_ca", "ar_en", "en_ar"}
+        self.assertEqual(set(covost.FILES), named)
+        self.assertEqual(set(covost.OWN_SHA256), named)
+        # every file the reader asks for (file_url: each split's shards) has its size and digest, and no other
         for cfg, files in covost.FILES.items():
-            self.assertEqual(len(files), 24, cfg)
+            self.assertEqual(set(files), {"%s-%d" % (sp, n) for sp in covost.SPLITS for n in range(covost.SHARDS)}, cfg)
+            for name, (size, sha) in files.items():
+                self.assertTrue(size > 0 and re.fullmatch(r"[0-9a-f]{64}", sha), (cfg, name))
+        # "Persian into English has eight files a split", at the fixed commit
+        self.assertEqual(covost.SHARDS, 8)
+        self.assertEqual(covost.file_url("fa_en", "train", 7),
+                         "https://huggingface.co/datasets/fixie-ai/covost2/resolve/"
+                         "17c8c81e331e7a6929118121771a58c7ef7331d8/fa_en/train-00007-of-00008.parquet")
 
     def rows(self):
         return {
@@ -514,6 +529,91 @@ class Stories(unittest.TestCase):
         self.assertEqual(list(storyweaver.pairs_from("fa", "en", {})), [])
         self.assertFalse(storyweaver.offered("fa", "en"))
 
+    def test_storyweaver_is_read_from_the_snapshot_at_its_commit_never_the_site(self):
+        # 6.3: global-asp/pb-source at a fixed commit, its content digest written; never storyweaver.org
+        self.assertRegex(storyweaver.archive_url(),
+                         r"^https://codeload\.github\.com/global-asp/pb-source/tar\.gz/[0-9a-f]{40}$")
+        self.assertRegex(storyweaver.DIGEST, r"^[0-9a-f]{64}$")
+        self.assertNotIn("storyweaver.org", storyweaver.archive_url() + storyweaver.story_url("hi", "x.md"))
+        for repo in storybooks.REPOS:
+            self.assertRegex(storybooks.archive_url(repo), r"^https://codeload\.github\.com/global-asp/[a-z-]+/tar\.gz/[0-9a-f]{40}$")
+
+
+class StoriesFetched(Served):
+    """6.8: "a file that does not match is not used": the stories' archives are checked by their content digest
+    (GitHub makes its archives anew, so not by their bytes)."""
+
+    def serve(self, digest_of):
+        archives = {"global-asp": {"global-asp-c/fa/0001_x.md": STORY_FA},
+                    "sbc-source": {"sbc-source-c/en/0001_y.md": STORY_EN},
+                    "asp-source": {"asp-source-c/en/0002_z.md": STORY_EN.replace("tall", "small")}}
+        repos = {}
+        for repo, files in archives.items():
+            _Files.files["/%s.tar.gz" % repo] = _tar(files)
+            slug, commit, _d = storybooks.REPOS[repo]
+            repos[repo] = (slug, commit, digest_of(repo, files))
+        return [patch.object(storybooks, "REPOS", repos),
+                patch.object(storybooks, "archive_url", lambda repo: "%s/%s.tar.gz" % (self.base, repo))]
+
+    def fetch(self, patches):
+        for p in patches:
+            p.start()
+            self.addCleanup(p.stop)
+        with tempfile.TemporaryDirectory() as td:
+            try:
+                return list(storybooks.fetch_pairs("fa", "en", td)), None
+            except outside.Refused as e:
+                return None, str(e)
+            finally:
+                self.assertEqual(os.listdir(td), [], "nothing fetched is kept")
+
+    @staticmethod
+    def right(repo, files):
+        return storybooks.content_digest([(n.split("/", 1)[1], t.encode()) for n, t in files.items()])
+
+    def test_the_archives_written_for_are_used(self):
+        got, why = self.fetch(self.serve(self.right))
+        self.assertIsNone(why)
+        self.assertEqual(got[0].src, "او خیلی بلند بود.")
+
+    def test_an_archive_that_is_not_the_one_written_for_is_not_used_and_the_page_is_told(self):
+        got, why = self.fetch(self.serve(lambda repo, files: "0" * 64 if repo == "sbc-source" else self.right(repo, files)))
+        self.assertIsNone(got, "none of its stories is used")
+        self.assertEqual(why, "the stories of global-asp/sbc-source are not the ones this Parseh was written for, "
+                              "so they were not used")
+
+    def test_storyweavers_snapshot_that_is_not_the_one_written_for_is_not_used(self):
+        hi = STORY_FA.replace("Language: fa", "Language: hi")
+        _Files.files["/pb.tar.gz"] = _tar({"pb-source-c/hi/0001_h.md": hi, "pb-source-c/en/0001_e.md": STORY_EN})
+        with patch.object(storyweaver, "archive_url", lambda: self.base + "/pb.tar.gz"), \
+                tempfile.TemporaryDirectory() as td:
+            with self.assertRaises(outside.Refused) as e:
+                list(storyweaver.fetch_pairs("hi", "en", td))
+            self.assertEqual(os.listdir(td), [])
+        self.assertIn("are not the ones this Parseh was written for, so they were not used", str(e.exception))
+
+
+class Templates(Served):
+    def test_catalans_template_sentences_come_from_their_two_files_each_checked(self):
+        # 6.1: a CoVoST pair whose Catalan sentence is in frases_agenda.txt or wikidata_sentences.txt is left out;
+        # the two files are Common Voice's, at its commit, each checked by its digest
+        from outside import commonvoice
+        a, b = "Dilluns  a les  cinc.\n\nLa reunió és a les cinc.\n", "Barcelona és una ciutat.\n"
+        _Files.files["/ca/frases_agenda.txt"] = a.encode()
+        _Files.files["/ca/wikidata_sentences.txt"] = b.encode()
+        files = {"frases_agenda.txt": (len(a.encode()), hashlib.sha256(a.encode()).hexdigest()),
+                 "wikidata_sentences.txt": (len(b.encode()), hashlib.sha256(b.encode()).hexdigest())}
+        with patch.object(commonvoice, "RAW", self.base + "/"), patch.object(commonvoice, "TEMPLATES", files), \
+                tempfile.TemporaryDirectory() as td:
+            got = commonvoice.template_sentences(td)
+            self.assertEqual(got, {"Dilluns a les cinc.", "La reunió és a les cinc.", "Barcelona és una ciutat."})
+            self.assertEqual(os.listdir(td), [])
+            files["wikidata_sentences.txt"] = (len(b.encode()), "0" * 64)
+            with self.assertRaises(outside.Refused):
+                commonvoice.template_sentences(td)
+        self.assertTrue(commonvoice.RAW.startswith("https://raw.githubusercontent.com/common-voice/common-voice/"
+                                                   + commonvoice.COMMIT))
+
 
 # ------------------------------------------------------------ the agent
 class Agent(unittest.TestCase):
@@ -612,6 +712,21 @@ class GlobalVoices(unittest.TestCase):
         bad = globalvoices.meaning_score(m, "ca", "en", "la casa és gran", "the dog eats fish")
         self.assertGreater(good, globalvoices.MEANING_FLOOR)
         self.assertLess(bad, globalvoices.MEANING_FLOOR)
+
+    def test_a_pair_whose_sides_the_aligner_finds_saying_other_things_is_left_out(self):
+        # 6.5: "a pair is used only when the pack's own aligner finds that the two sides say the same thing";
+        # the score itself is test_the_same_meaning_test's, its use here
+        scored = []
+
+        def score(model, code, gloss, src, dst):
+            scored.append((src, dst))
+            return 0.9 if src.startswith("La pluja") else globalvoices.MEANING_FLOOR - 0.01
+        c = outside.Counts()
+        with patch.object(globalvoices, "meaning_score", score):
+            got = list(globalvoices.pairs("ca", "en", self.LINKS.encode(), self.docs(), c))
+        self.assertEqual(sorted(scored), [("La pluja va caure.", "The rain fell."), ("Va sortir el sol.", "The sun came.")])
+        self.assertEqual([(p.src, p.dst) for p in got], [("La pluja va caure.", "The rain fell.")])
+        self.assertEqual(c.left().get("the two sides do not say the same thing"), 1)
 
     def test_the_aligner_is_trained_on_a_bounded_sample(self):
         # (Spanish's 250,000 candidates and 284,000 Tatoeba pairs, all trained on, held 5.4 GB)
