@@ -1905,3 +1905,4 @@ html.pg-sheet :is(.pz,.modal-overlay) .kp-bar{display:none}
 :is(.pz,.modal-overlay) .make-state .make-say{font-size: 13px; color: var(--chrome-mut, var(--dim, #635358));}
 :is(.pz,.modal-overlay) .make-state [hidden]{display: none !important;}
 :is(.pz,.modal-overlay) .ex-check-row{margin: 10px 0 2px;}
+:is(.pz,.modal-overlay) .dk-cards[data-last-known]{opacity: .85; transition: opacity .2s;}
