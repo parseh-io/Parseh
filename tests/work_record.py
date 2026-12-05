@@ -117,11 +117,27 @@ def load(path):
         return [json.loads(x) for x in fh if x.strip()]
 
 
+def _current(answers):
+    """The answers that say the state as it was when they came (a0.8.0): the snapshot and the long poll run at once,
+    so a snapshot asked a moment before a change can arrive just after the poll's answer that says the change; its
+    cursor (<epoch>-<revision>, lib/workstate.py) is then older than one already written, and it is left out -- the
+    state it says had already passed (it read as "idle for an instant" at a sync's start, 2 runs in 12 under load)."""
+    seen, out = {}, []
+    for x in answers:
+        epoch, _, rev = str(x.get("cursor") or "").rpartition("-")
+        if epoch and rev.isdigit():
+            if int(rev) < seen.get(epoch, -1):
+                continue
+            seen[epoch] = max(int(rev), seen.get(epoch, -1))
+        out.append(x)
+    return out
+
+
 def analyse(lines, what=("sync",)):
     """-> {"answers": n, "errors": n, "busy_first": t (the first answer with a record of `what`), "idle_after": [t of
     each busy -> idle after it], "end_busy": bool,
     "ids": [the ids of the records of kind `what`, in the order first seen]}"""
-    answers = sorted((x for x in lines if "error" not in x), key=lambda x: x["t"])
+    answers = _current(sorted((x for x in lines if "error" not in x), key=lambda x: x["t"]))
     out = {"answers": len(answers), "errors": sum(1 for x in lines if "error" in x), "busy_first": None,
            "idle_after": [], "end_busy": False, "ids": []}
     # ... and up to the answer after the last one that shows it: other work after its end is not its either

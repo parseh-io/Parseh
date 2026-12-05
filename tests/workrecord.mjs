@@ -35,10 +35,26 @@ export async function recordWork(base, out, {key = null, devices = false} = {}) 
   };
 }
 
+/* The answers that say the state as it was when they came (a0.8.0): the snapshot and the long poll run at once, so a
+   snapshot asked a moment before a change can arrive just after the poll's answer that says the change; its cursor
+   (<epoch>-<revision>, lib/workstate.py) is then older than one already written, and it is left out -- the state it
+   says had already passed (it read as "idle for an instant" at a sync's start, 2 runs in 12 under load). */
+function current(answers) {
+  const seen = {};
+  return answers.filter(x => {
+    const m = /^(.*)-(\d+)$/.exec(String(x.cursor || ''));
+    if (!m) return true;
+    const rev = Number(m[2]);
+    if (rev < (seen[m[1]] ?? -1)) return false;
+    seen[m[1]] = Math.max(rev, seen[m[1]] ?? -1);
+    return true;
+  });
+}
+
 /* The answers in time order: when the first one showing a record of `what` came, each busy -> idle after it, whether it ended busy,
    the ids of the records of the kinds `what` in the order first seen, and their phases in order (each change). */
 export function analyse(lines, what = ['sync']) {
-  const answers = lines.filter(x => !('error' in x)).sort((a, b) => a.t - b.t);
+  const answers = current(lines.filter(x => !('error' in x)).sort((a, b) => a.t - b.t));
   const out = {answers: answers.length, errors: lines.length - answers.length, busyFirst: null, idleAfter: [],
                endBusy: false, ids: [], phases: []};
   // ... and up to the answer after the last one that shows it: other work after its end is not its either
