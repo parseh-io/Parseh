@@ -935,6 +935,24 @@ def _variety_of(L, variety):
     return v
 
 
+def count_decks():
+    """{lang code: decks} -- the folders with a readable deck.json, nothing more read (the decks page's chips: the
+    page answers at once, and every exercise is read only by /api/decks, a0.8.0 U5)."""
+    out = {}
+    if not DIR.is_dir():
+        return out
+    for L in languages.LANGS.values():
+        try:
+            names = os.listdir(DIR / L.folder)
+        except OSError:
+            continue
+        for name in names:
+            d = DIR / L.folder / name
+            if not name.startswith(".") and SLUG_RE.fullmatch(name) and _read_deck(d) is not None:
+                out[L.code] = out.get(L.code, 0) + 1
+    return out
+
+
 def list_decks(lang=None, now=None, damaged=None, stray=None, hub=False):
     """Every deck (of one language, when given), by name.  Reads only: DIR
     is never created, dot directories (.trash, an import being staged) and

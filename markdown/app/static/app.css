@@ -1637,3 +1637,7 @@ html.pg-sheet .kp-bar{display:none}
 
 /* CHECK AS I ANSWER (a0.5.7): the Check button of an exercise that has no end of its own */
 .ex-check-row { margin: 10px 0 2px; }
+
+/* the decks as the last launch knew them, until this launch's answer comes (static/decks.js drawLastKnown, a0.8.0):
+   faded as lib/parseh.css fades every last-known drawing, .85, so the ink stays 4.5 : 1 in light, dark and sepia */
+.dk-cards[data-last-known] { opacity: .85; transition: opacity .2s; }

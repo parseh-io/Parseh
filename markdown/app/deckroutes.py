@@ -47,6 +47,9 @@ BASE = "/exercises"
 STUDIO = ""
 _SHUTDOWN = {"fn": None}
 _NOTES = {"fn": None}
+# WHAT THE LAST LAUNCH KNEW (a0.8.0; serve.py's lib/lastknown.py, app mode only): `remember(key, answer)` and
+# `tag(*keys)`, registered by serve.py; the studio run alone has neither and its decks page is as it was
+_LAST_KNOWN = {"remember": None, "tag": None}
 
 # a client that goes away mid-answer is ordinary traffic: the server above
 # decides what to do with it, never a 500 here
@@ -67,6 +70,23 @@ def set_shutdown(fn):
     """The callable POST /api/shutdown runs with the handler (the studio's
     own api_shutdown, which stops whichever server is running)."""
     _SHUTDOWN["fn"] = fn
+
+
+def set_last_known(remember, tag):
+    """serve.py's lib/lastknown.py: the decks page and the decks list are kept as last given, and the page carries
+    the list's last answer, which static/decks.js draws (faded, inert) until /api/decks answers (docs/app.md)."""
+    _LAST_KNOWN.update(remember=remember, tag=tag)
+
+
+def _remember(key, answer):
+    if _LAST_KNOWN["remember"] is not None:
+        _LAST_KNOWN["remember"](key, answer)
+
+
+def with_last_known(html):
+    """The decks page with the decks list as the last launch knew it, in its head (nothing without a tag)."""
+    tag = _LAST_KNOWN["tag"]("decks-list") if _LAST_KNOWN["tag"] is not None else ""
+    return html.replace("</head>", tag + "\n</head>", 1) if tag else html
 
 
 def set_notes_resolver(fn):
@@ -296,13 +316,19 @@ def _render(folder, slug, item, preview):
 
 # ---------------------------------------------------------------- pages
 
-def page_decks(h):
-    counts = {}
-    for deck in decks.list_decks():
-        counts[deck["lang"]] = counts.get(deck["lang"], 0) + 1
+def decks_page_html():
+    # the decks per language for the chips: deck.json alone, never every exercise (decks.count_decks); the cards
+    # themselves are /api/decks', which static/decks.js asks for
+    counts = decks.count_decks()
     m = _page_mapping("Exercises", counts)
     m["LANG_CHIPS"] = languages.chips_html(counts)
-    h.send_html(render_template("decks.html", m))
+    return render_template("decks.html", m)
+
+
+def page_decks(h):
+    html = decks_page_html()
+    _remember("decks-page", html)          # what the next launch shows before the studio is loaded (app mode)
+    h.send_html(with_last_known(html))
 
 
 def _page_deck_summary(h, folder, slug):
@@ -350,10 +376,14 @@ def serve_audio(h, folder, slug, name):
 
 def api_decks_list(h):
     damaged, stray = [], []
-    found = decks.list_decks(_q1(h, "lang") or None, damaged=damaged, stray=stray)
+    lang = _q1(h, "lang") or None
+    found = decks.list_decks(lang, damaged=damaged, stray=stray)
     # "damaged" and "stray" only when there is one: the answer is otherwise as it was
-    h.send_json(dict({"ok": True, "decks": found}, **({"damaged": damaged} if damaged else {}),
-                     **({"stray": stray} if stray else {})))
+    out = dict({"ok": True, "decks": found}, **({"damaged": damaged} if damaged else {}),
+               **({"stray": stray} if stray else {}))
+    if not lang:
+        _remember("decks-list", out)       # the next decks page draws it at once (app mode)
+    h.send_json(out)
 
 
 def api_decks_create(h):
