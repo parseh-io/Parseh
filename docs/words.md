@@ -591,8 +591,11 @@ As built (lane C, 3 December 2026), in more detail:
   (wordgen forms 6–8, origin `dictionary`), as any word with a gloss and no sentence. `meta.core` (JSON):
   `{list, source, licence, levels, concepts, covered, seeded, moved, missing: [{n, concept, status, word?,
   level?}]}` (`moved`: the words `core_moves` moved up, below);
-  `has.core_seeded`. The pair's page (`wordspage.core_summary`, `pack.core` of the state) shows it under the
-  pack's status as a "Basic concepts: N of 207 have a word in levels 1–2" disclosure.
+  `has.core_seeded`. The pair's page (`wordspage.core_summary`, `pack.core` of the state) shows it inside
+  "Where the levels come from", closed (a builder's check, not the pack's status: the a0.8.0 UI review,
+  decision 4), in plain words: "How many everyday meanings the first levels cover" -- "N of the 207 everyday
+  meanings of a basic list … have a word in levels 1 to 2", the words moved up, those taught as word cards,
+  and the meanings not covered.
   Why this list: the New General Service List (CC BY-SA 4.0, verified on newgeneralservicelist.com) is a
   frequency list of 2 809 words, which is the ranking's business (lane Q), not a set of concepts; the
   Swadesh list is meanings, small, and under the dictionary's own licence (the page's footer: CC BY-SA).
@@ -1601,7 +1604,7 @@ As built (lane D). The module docstring lists the API; what a later lane needs t
   `app.js`, as a deck's study page). `/words/` sends the hub's chosen language to its pair at once;
   `/words/?all` lists every language, and a pair's heading links there (not to `/words/`, which would send
   the same language back).
-- API under `/words/api/`: GET `state`, `overview`, `word`, `decks`, `build`; POST `next`, `judge`,
+- API under `/words/api/`: GET `state`, `overview`, `word`, `decks`, `build`, `reach`; POST `next`, `judge`,
   `answer`, `add`, `add-confirm`, `bring-forward`, `block`, `keep`, `settings`, `placement`, `placement-done`,
   `build`, `pack-get`, `cefr-import`, `cefr-remove`. `state` carries `pack` (`wordjobs.pack_state`'s state and
   why, plus `has`, `bands`, `pictograms`), `device` (the app mode) and, on a device, `offers`, `free` and
@@ -1610,10 +1613,22 @@ As built (lane D). The module docstring lists the API; what a later lane needs t
   task of kind `words` with `get_from`, which `build` and `state`'s `build` follow as they follow a build. The
   pair's page says the pack's state in words ("Build it again" when behind on a computer; on a device "it
   comes with the next sync", with **Sync now with <computer>**); on a computer it builds when the sentences are
-  here, else offers **Get the sentences here…**; on a device it lists the computers that have the pack
-  (**Get it from <computer> · size**, the room left, a warning under twice the size) or says in one line that
-  a practice pack is made on a computer and comes from a paired one that has this pair's sentences; where
-  ARASAAC has nothing it points to "Pictures for Words only".
+  here, else offers **Get the sentences here · size…** -- **Get the sentences and build · size…** when a pack is
+  here, which the sentences build again (`rebuild_after_corpus`), the card saying so (`state.corpus_plan`: the
+  reading help's measured size, no request); on a device it lists the computers that have the pack
+  (**Get it from <computer> · size**, the room left, a warning under twice the size), or, with no computer
+  paired, **Pair a computer** (to Settings → Your computers), or says that the paired computer offered none.
+  A device with no pack shows that card alone (the UI review's decision 3): no levels, CEFR import, machine's
+  reading, topics, placement test or settings until the pack is here. `GET reach` (`wordspage.reach`: each
+  paired computer's `hello`, all at once, `REACH_WAIT` = 4 s each) is asked after the page is drawn and adds
+  "<computer> does not answer just now", its offer's button off. Where ARASAAC has nothing the card says it in
+  one sentence; a pack that names pictograms gets **Get the pictures for Words · size…** there (`state.pictures`,
+  `wordjobs.pictures_plan`; the Settings job `/settings/api/arasaac/words`), and the path to every pictogram is
+  Settings → Reading help on a device, Settings → Pictograms on a computer. What a build could not get first
+  (`build.missing`: `{"dict"|"freq": reason}`, `wordspage._why_not`) is said once, in the line of what the next
+  build gets first; the build's note says only what came. Every size on the page is `lib/lookuppage.py`
+  `SIZE_JS`, the reading help's own (decimal units); "Get the translation model" carries a size always: a pair
+  not measured yet (`getmt.MEASURED`) shows the range of those that are (`machine.range`).
   A conflict of `answer` is a 409 with its `conflict` reason; a refusal of the store a 400.
 - Who may write: every device that has been let in, as for decks (`serve._gate`); nothing more is asked.
   Building a pack is a task (`lib/tasks.py`, kind `words`, resumed as `wordpack` after a restart) and
@@ -1768,8 +1783,9 @@ as builds are** (docs/sync.md "Practice packs ride the pull"), not as a unit and
   out), with the room left, as **Get it from <computer> · 29 MB**; a tap (`POST /words/api/pack-get {from}`)
   starts a task (`syncpacks.start_get`: `sync.packs` asked afresh, the room checked -- a pressed download is
   never held back for mobile data --, the fetch, the install, one line `pack-first` on Devices). From then on the
-  sync keeps it up to date. With no computer offering it: one plain line, that a practice pack is made on a
-  computer and comes from a paired one that has this pair's sentences.
+  sync keeps it up to date. With no computer offering it: that a practice pack is made on a computer and
+  comes from a paired one -- with **Pair a computer** when none is paired, else that the paired one offered none
+  so far (build it there) and, once asked, that it does not answer just now.
 - **Follows the computer it came from** (the brief's chosen 1): another computer's newer pack of the pair is
   offered on the page (**Take <computer>'s pack instead · size**) and replaces it only on that tap.
 - **Computer to device only.** A computer's pull takes no pack (`after_pull` does nothing off the app mode),

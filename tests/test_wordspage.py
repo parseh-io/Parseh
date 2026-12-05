@@ -500,6 +500,72 @@ class Served(unittest.TestCase):
         self.assertEqual(built, [], "nothing was built")
         self.assertEqual(Path(self.wordpack.path_for("it", "en")).read_bytes(), pack, "the pack here is as it came")
 
+    # ------------------------------------------------------------------ the a0.8.0 UI review (lane U2)
+    def test_a_device_says_its_paired_computers_and_which_answer_just_now(self):
+        # decision 3: a device with no pack shows "Pair a computer" with none paired, and "<computer> does not
+        # answer just now" when it is away -- asked after the page is drawn, each computer given a few seconds
+        import syncpacks
+        import syncpeer
+        on, off = "a" * 32, "b" * 32
+        parts = [{"id": on, "name": "laptop"}, {"id": off, "name": "office"}, {"id": "c" * 32, "name": "gone",
+                                                                               "removed_you": {"at": 1}}]
+
+        def hello(pid, timeout=10.0):
+            self.assertLessEqual(timeout, wordspage.REACH_WAIT)
+            if pid == off:
+                raise syncpeer.Unreachable("silence")
+            return {}
+        self.assertEqual(self.ask("GET", "/words/api/reach?code=it&gloss=en")[1]["partners"], [], "a computer asks nobody")
+        with patch.object(syncpacks, "is_device", lambda: True), patch.object(syncpeer, "partners", lambda: parts), \
+                patch.object(syncpeer, "hello", hello):
+            st = self.ask("GET", "/words/api/state?code=de&gloss=en")[1]
+            self.assertEqual(st["partners"], [{"id": on, "name": "laptop"}, {"id": off, "name": "office"}],
+                             "the computers paired with it, never one that removed it")
+            r = self.ask("GET", "/words/api/reach?code=de&gloss=en")[1]
+            self.assertEqual([(p["name"], p["answers"]) for p in r["partners"]], [("laptop", True), ("office", False)])
+        with patch.object(syncpacks, "is_device", lambda: True), patch.object(syncpeer, "partners", lambda: []):
+            self.assertEqual(self.ask("GET", "/words/api/state?code=de&gloss=en")[1]["partners"], [], "none paired")
+
+    def test_the_hub_on_a_device_says_which_pack_is_here_or_offered(self):
+        # finding 2: a device's hub row says the pack is here, or which paired computer offers one
+        import syncpacks
+        self.assertNotIn("here", [L for L in self.ask("GET", "/words/api/overview")[1]["languages"]
+                                  if L["code"] == "it"][0], "a computer's rows say nothing of it")
+        offers = lambda code, gloss: [{"id": "a" * 32, "name": "laptop", "size": 92000}] if code == "de" else []
+        with patch.object(syncpacks, "is_device", lambda: True), patch.object(syncpacks, "offers", offers):
+            rows = {L["code"]: L.get("here") for L in self.ask("GET", "/words/api/overview")[1]["languages"]}
+        self.assertEqual(rows["it"], {"pack": True})
+        self.assertEqual(rows["de"], {"offered": "laptop", "size": 92000})
+        self.assertIsNone(rows["fr"])
+
+    def test_one_size_function_for_the_pair_page_and_the_reading_help(self):
+        # finding 15: the pair's page and Settings -> Reading help draw a size with the same function
+        import lookuppage
+        page = self.ask("GET", "/words/it-en/")[1]
+        self.assertIn(lookuppage.SIZE_JS.strip(), page)
+        self.assertIn(lookuppage.SIZE_JS.strip(), lookuppage.ROW_JS)
+        self.assertNotIn("1048576", lookuppage.ROW_JS + Path(ROOT / "lib" / "words.js").read_text(encoding="utf-8"),
+                         "nothing counts in 2^20 bytes beside it")
+
+    def test_the_pair_page_has_what_its_buttons_say_they_cost(self):
+        # findings 6 and 14: "Get the sentences and build" carries the sentences' size; "Get the translation model"
+        # always has one -- for a pair not measured yet, the range the measured models span
+        import getmt
+        st = self.ask("GET", "/words/api/state?code=it&gloss=en")[1]
+        self.assertFalse(st["corpus"]["installed"])
+        self.assertIn("download", st["corpus_plan"])
+        m = wordspage.machine_state("de", "en")
+        if m and not m["have"] and not (m["plan"] or {}).get("download"):
+            self.assertEqual(m["range"], [min(getmt.MEASURED.values()), max(getmt.MEASURED.values())])
+
+    def test_the_build_keeps_what_did_not_come_apart_with_its_reason(self):
+        # finding 14: each missing thing said once, by the line of what the next build gets first
+        self.assertEqual(wordspage._why_not("the dictionary could not be fetched (no network answered)", "the dictionary"),
+                         "no network answered")
+        self.assertEqual(wordspage._why_not("the frequency list could not be fetched", "the frequency list"),
+                         "it could not be fetched")
+        self.assertEqual(wordspage._why_not("its server said no", "the dictionary"), "its server said no")
+
     # ------------------------------------------------------------------ the gate
     def test_a_device_not_let_in_is_refused_and_one_let_in_studies(self):
         net = self.network
