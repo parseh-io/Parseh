@@ -762,9 +762,17 @@ async function cloudBeside(page, target, trigger, cloudSel) {
   await sleep(450);
   const cb = await page.locator(cloudSel).first().boundingBox();
   const f = (await state(page)).factor, [W, H] = await glass(page);
-  const above = cb.y + cb.height <= tb.y + 1;
-  return {dx: (cb.x - tb.x) / f, gap: (above ? tb.y - (cb.y + cb.height) : cb.y - (tb.y + tb.height)) / f, above, w: cb.width / f,
-          inside: cb.x >= -0.5 && cb.y >= -0.5 && cb.x + cb.width <= W + 0.5 && cb.y + cb.height <= H + 0.5, cb};
+  // A BLANK'S CLOUD UNDER ITS SENTENCE (app.js placeCloud, since a0.2.0): when the sentence ends a line or two below
+  // the blank, the cloud stands under the whole sentence (class "apart", no tip) so that it covers none of it; it is
+  // then beside the sentence, and its gap is measured from the sentence's foot, not from the blank's
+  const apart = await page.locator(cloudSel).first().evaluate(c => c.classList.contains('apart'));
+  const vb = apart ? await target.evaluate(el => {
+    const r = el.closest('.ex-fill, .ex-pairs').getBoundingClientRect(), f = ParsehZoom.factor();
+    return {y: r.top * f, height: r.height * f};
+  }) : tb;
+  const above = cb.y + cb.height <= vb.y + 1;
+  return {dx: (cb.x - tb.x) / f, gap: (above ? vb.y - (cb.y + cb.height) : cb.y - (vb.y + vb.height)) / f, above, apart,
+          w: cb.width / f, inside: cb.x >= -0.5 && cb.y >= -0.5 && cb.x + cb.width <= W + 0.5 && cb.y + cb.height <= H + 0.5, cb};
 }
 async function partClouds() {
   console.log('\n== clouds beside what they are about');
@@ -791,12 +799,13 @@ async function partClouds() {
       const target = await c.pick(page);
       const m = await cloudBeside(page, target, pt => c.go(page, pt), c.cloud);
       assert(m.inside, `${c.name} at ${z} %: inside the window (${J([m.cb.x, m.cb.y, m.cb.width, m.cb.height].map(v => Math.round(v)))})`);
-      assert(m.gap >= -1 && m.gap <= 16, `${c.name} at ${z} %: beside what it is about, ${m.above ? 'above' : 'below'}, ${m.gap.toFixed(1)} px of the page away`);
+      assert(m.gap >= -1 && m.gap <= 16, `${c.name} at ${z} %: beside what it is about, ${m.above ? 'above' : 'below'}` +
+             `${m.apart ? ' the sentence' : ''}, ${m.gap.toFixed(1)} px of the page away`);
       if (z === 100) ref = m;
       else {
         assert(near(m.dx, ref.dx, c.tol) && near(m.w, ref.w, 6),
                `${c.name} at ${z} %: ${m.dx.toFixed(1)} px of the page across from it as at 100 % (${ref.dx.toFixed(1)}), as wide (${m.w.toFixed(0)} against ${ref.w.toFixed(0)})`);
-        assert(near(m.gap, ref.gap, c.tol + 0.5) || m.above !== ref.above,
+        assert(near(m.gap, ref.gap, c.tol + 0.5) || m.above !== ref.above || m.apart !== ref.apart,
                `${c.name} at ${z} %: ${m.gap.toFixed(1)} px away on its side as at 100 % (${ref.gap.toFixed(1)})`);
       }
       if (z === 150) await shot(page, 'cloud-' + slug(c.name) + '-150');
