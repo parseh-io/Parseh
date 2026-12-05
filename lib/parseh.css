@@ -880,5 +880,7 @@ body:not(.chunkflow) .pass.p2>.fvoc{display:none}
 .awaiting-glosses a.book [data-glossed]{visibility:hidden}
 
 /* WHAT THE LAST LAUNCH KNEW (a0.8.0, lib/lastknown.py): drawn at once, a little faded, until this launch's answer
-   replaces it in the same place */
-[data-last-known] { opacity: .6; transition: opacity .2s; }
+   replaces it in the same place.  Faded no further than it still reads (UX lane U4, tests/app_launch.mjs): at .85 the
+   ink keeps 4.5 : 1 and the dim lines 3 : 1 in light, dark and sepia; at .6 sepia's dim lines were 2.3 : 1, and at
+   .8 the kit's 7.2 : 1 grey fell to 4.45 : 1 on the light paper */
+[data-last-known] { opacity: .85; transition: opacity .2s; }
