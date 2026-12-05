@@ -179,6 +179,22 @@ class ExerciseDialectTests(unittest.TestCase):
             paper = texgen.generate(fm, blocks)
             self.assertIn("\\rule{5em}{0.4pt}", paper)
 
+    def test_a_blank_that_opens_a_persian_sentence_stays_in_its_line(self):
+        """The a0.8.0 UI review (finding 11): `[[[w]] من در خانه است.]{tl}` drew its blank on a line of its own
+        above the sentence -- the piece after the blank was target marks alone, which an exercise's prose sets
+        as a block.  A sentence on one line is one line: its pieces are inline, in the fill's right-to-left
+        run, typed or picked; a sentence written over two lines keeps its lines."""
+        for extra, rows in (("", "\n- [w] [سگ]{tl}\n- [ ] [گربه]{tl}"), ("answer-mode: typed\n", "\n- [w] [سگ]{tl}")):
+            md = document({"fill-blanks": "%stext: [[[w]] من در خانه است.]{tl}%s" % (extra, rows)})
+            html = htmlgen.render_document(md)["html"]
+            fill = re.search(r'<div class="ex-fill.*?</div>', html, re.S).group(0)
+            self.assertIn('dir="rtl" lang="fa"', fill[:120], extra)
+            self.assertNotIn("ex-target-block", fill, extra)
+            self.assertIn("من در خانه است.", fill)
+        md = document({"fill-blanks": "text: [من در خانه]{tl}⏎[[[w]] است.]{tl}\n- [w] [سگ]{tl}"})
+        html = htmlgen.render_document(md)["html"]
+        self.assertIn("ex-target-block", re.search(r'<div class="ex-fill.*?</div>', html, re.S).group(0))
+
     def test_a_sentence_of_the_target_is_laid_out_in_its_own_direction(self):
         """A blank after a Persian phrase, drawn in a left-to-right row of
         boxes, is drawn to its RIGHT -- which reads as the blank coming

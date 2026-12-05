@@ -333,7 +333,8 @@ Placement start
 
 Origin sheet
 : The ⓘ of an exercise of the Words door: where its sentence came from,
-  its authors and licence, with **Bad sentence** and **Keep this one**
+  its authors and licence, with **Bad sentence**, **Let me choose this word,
+  not type it** and **Copy into a deck…**
   ([Where an exercise came from](../words/origin.md)).
 
 ## The toolbox

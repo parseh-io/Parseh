@@ -19,22 +19,26 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 //  d) STUDYING: the added word first (a flip card: Show answer, the four ratings with their intervals); then new
 //     words -- a bank cloze answered through the blank's cloud, a meaning choice -- each verdict the server's;
 //     a wrong answer is said with the answer and "I was right" counts it as right in one tap
-//  e) THE ⓘ SHEET: Tatoeba's numbers as links to tatoeba.org, the licence, the word's page; Keep this one lands the
+//  e) THE ⓘ SHEET: Tatoeba's numbers as links to tatoeba.org, the licence, the word's page; Copy into a deck… lands the
 //     exercise in a deck of the Exercises door named for Words in Italian; Bad sentence takes the pair off for good
-//  f) A WORD'S PAGE: its senses, its sentences with their origin (a pivot's middle sentence), Keep this one
+//  f) A WORD'S PAGE: its senses, its sentences with their origin (a pivot's middle sentence), Copy into a deck…
 //  g) A PHONE: the pair and the study page at 390px, nothing sideways, the sheet from the foot of the screen
 //  h) THE HUB'S COUNT is the door's: the Words door says what the pair's page says is due
 //  j) THE REVIEW'S POINTS: a Persian sentence's transliteration and a Japanese one's kana under it, a gap at the blank,
-//     Hide transliterations; a second human translation accepted on the full sentence; Keep this word on the bank
+//     Hide transliterations; a second human translation accepted on the full sentence; Let me choose this word, not type it
 //     (the word's page, the ⓘ sheet on a phone); an added word first, before a review due, its typed meaning named
 //     as the learner's; build the sentence in Japanese, cut into its pieces
-//  l) THE REVIEW'S POINTS OF LANE L: the exercise's own Hint makes a right answer Hard; a word kept on the bank
+//  l) THE REVIEW'S POINTS OF LANE L: the exercise's own Hint makes a right answer Hard; a word chosen, not typed,
 //     before it was studied can be added; "already" after a plain Add offers to bring the review forward, and does;
 //     "level 2" holds for the reviews and the counts; the full sentence stays in view above the keyboard (app, 390px)
 //  k) THE DICTIONARY (7.4 of the improvements brief), against kaikki's stand-in (a local server): an Italian dictionary
 //     without examples is fetched again from "Fetch the dictionary again · size", the job followed until the card
 //     changes and the pack is behind; a thin pair's "Build the practice pack · size" gets Catalan's dictionary first;
 //     Turkish's request is never answered, and that pack is built without it and says why
+//  m) THE UI REVIEW'S STUDY PAGE (lane U1): what each exercise asks over it, the asked word in colour, the field in the
+//     language it expects (a Persian word's meaning typed left to right), the Persian blank in its sentence with no
+//     slot letter, the phone's bar (ⓘ and + Add a word, "I was right" a row, Next where Check was, the top row folded
+//     with the keyboard up), no toast or Working pill on a button, the ⓘ sheet's three buttons and plain credits
 //  i) NOTHING WENT WRONG: no page error, no traceback, the checkout's config/ as it was
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
@@ -335,7 +339,7 @@ console.log('d) studying');
   eq([...met].sort(), ['bank', 'choice', 'flashcard'], 'a flip card, a bank cloze and a meaning choice were met and answered');
 
   /* ====== e) the ⓘ sheet ====== */
-  console.log('e) the origin sheet, Keep this one, Bad sentence');
+  console.log('e) the origin sheet, Copy into a deck…, Bad sentence');
   r = await nextOne(page);
   for (let n = 0; n < 5 && !r.sentence; n++) { await page.locator('#btn-skip').click(); await sleep(300); r = await until(() => cur(page), 8000, 'an exercise'); }
   assert(!!r.sentence, 'an exercise made from a sentence');
@@ -348,9 +352,9 @@ console.log('d) studying');
   await shot(page, 'e1-origin');
   await page.locator('.wd-sheet [data-keep]').click();
   await page.waitForSelector('.wd-sheet [data-deck]');
-  eq(await page.locator('.wd-sheet [data-deck] option').first().textContent(), 'A new deck: Words · Italian', 'Keep this one: a deck named for Words in Italian by default');
+  eq(await page.locator('.wd-sheet [data-deck] option').first().textContent(), 'A new deck: Words · Italian', 'Copy into a deck…: a deck named for Words in Italian by default');
   await page.locator('.wd-sheet [data-keep-go]').click();
-  await toast(page, /^Kept in Words · Italian\.$/);
+  await toast(page, /^Copied into Words · Italian\.$/);
   const decks = (await api('/exercises/api/decks')).json;
   const wd = (decks.decks || decks).filter(d => d.name === 'Words · Italian');
   eq([wd.length, wd[0] && wd[0].lang, wd[0] && wd[0].counts.total], [1, 'it', 1], 'it is an exercise of an ordinary Italian deck of the Exercises door');
@@ -393,8 +397,8 @@ console.log('f) a word\'s page');
   await page.locator('[data-keep-ref]').first().click();
   await page.waitForSelector('.wd-sheet [data-keep-go]');
   await page.locator('.wd-sheet [data-keep-go]').click();
-  await toast(page, /^Kept in Words · Italian\.$/);
-  assert(true, 'Keep this one from the word\'s page goes into the same deck');
+  await toast(page, /^Copied into Words · Italian\.$/);
+  assert(true, 'Copy into a deck… from the word\'s page goes into the same deck');
   await page.close();
 }
 
@@ -530,9 +534,11 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
   // KEEP ON FORM 1, on the word's page: production stays on the bank cloze, whatever the stage
   page = await open(desk, '/words/it-en/word/cane', 'word form1');
   const kb = page.locator('[data-wd-form1]');
-  eq(await kb.textContent(), 'Keep this word on the bank', 'the word\'s page offers to keep it on the bank');
+  eq(await kb.textContent(), 'Let me choose this word, not type it', 'the word\'s page offers to choose the word, not type it');
+  eq(await page.locator('[data-wd-form1-say]').textContent(), 'You type this word once you know it a little.', 'and says what is on now');
   await kb.click();
-  await until(() => kb.textContent().then(t => t === 'Type this word again'), 5000, 'the button turned');
+  await until(() => kb.textContent().then(t => t === 'Ask me to type this word again'), 5000, 'the button turned');
+  eq(await page.locator('[data-wd-form1-say]').textContent(), 'You choose this word from four, and never type it.', 'the line says what is on now');
   let w = (await api('/words/api/word?code=it&gloss=en&key=cane')).json;
   assert(w.units.every(u => u.form1), 'kept in the word\'s schedule file');
   let caneDrawn = 0;
@@ -576,7 +582,7 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
     eq(await sideways(st), 0, 'at 390px: nothing sideways');
     await st.locator('#btn-origin').tap();
     const b = st.locator('.wd-sheet [data-wd-form1]');
-    eq(await b.textContent(), 'Type this word again', 'the ⓘ sheet says the word is kept on the bank');
+    eq(await b.textContent(), 'Ask me to type this word again', 'the ⓘ sheet offers to type the word again');
     await b.tap();
     await toast(st, /type this word again/i);
     w = (await api('/words/api/word?code=it&gloss=en&key=cane')).json;
@@ -723,7 +729,7 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
   assert(fresh, 'a word never studied: ' + fresh);
   page = await open(desk, '/words/it-en/word/' + fresh, 'word form1 fresh');
   await page.locator('[data-wd-form1]').click();
-  await until(() => page.locator('[data-wd-form1]').textContent().then(t => t === 'Type this word again'), 5000, 'kept on the bank');
+  await until(() => page.locator('[data-wd-form1]').textContent().then(t => t === 'Ask me to type this word again'), 5000, 'chosen, not typed');
   await page.goto(B + '/words/it-en/');
   const addOne = async (word, own) => {
     await page.locator('[data-add-q]').fill(word);
@@ -795,6 +801,175 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
     await shot(st, 'l1-phone-form4-keyboard');
     await ctx.close();
   }
+
+  /* ====== m) THE a0.8.0 UI REVIEW, LANE U1: the study page and its ⓘ sheet, driven on the computer, on a phone in
+     the mobile mode and in the app (findings 3, 7, 8, 9, 10, 11 and 17's study points) ====== */
+  console.log('m) the study page after the UI review: what is asked, the field\'s language, the Persian blank, the bar, the sheet');
+  const rect = (pg, sel) => pg.locator(sel).first().evaluate(e => { const b = e.getBoundingClientRect(); return {x: b.x, y: b.y, w: b.width, h: b.height}; });
+  const meets = (a, b) => !(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y);
+  // every visible button of the answer bar (or of the open sheet) a box lies on
+  const under = (pg, sel) => pg.evaluate(s => {
+    const t = document.querySelector(s).getBoundingClientRect();
+    const sheet = document.querySelector('.wd-sheet');
+    return [...document.querySelectorAll(sheet ? '.wd-sheet-acts .wd-btn, .wd-sheet .wd-x' : '.dk-answerbar .btn')]
+      .filter(x => x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden')
+      .filter(x => { const r = x.getBoundingClientRect(); return !(r.right <= t.left || r.left >= t.right || r.bottom <= t.top || r.top >= t.bottom); })
+      .map(x => x.textContent.trim());
+  }, sel);
+  // m1) THE MEANING OF A PERSIAN WORD IS TYPED IN ENGLISH, LEFT TO RIGHT (3); the exercise says "Type the meaning",
+  //     the Persian word in colour as an Italian one is (10); one Note, unnumbered and flush to the start (17)
+  await api('/words/api/settings', {code: 'fa', gloss: 'en', changes: {direction: 'comprehension', typed: true, cards: 'typed'}});
+  r = await drawn('fa-en', 'گربه', x => x.form === 6 && x.judge_lang === 'en');
+  for (const where of ['computer', 'mobile', 'app']) {
+    const ctx = where === 'computer' ? null : where === 'app' ? await appPhone('fa') : await ctxOf('phone', 'fa');
+    const page = await studyFirst(ctx || desk, '/words/fa-en/study', 'U1 meaning ' + where);
+    eq([(await cur(page)).unit, (await cur(page)).form], ['گربه', 6], where + ': the Persian word\'s meaning, typed');
+    eq(await page.locator('#study-stage .ex-kicker').textContent(), 'Type the meaning', where + ': the exercise says what it asks');
+    eq(await page.locator('#study-stage .ex-prompt .seg-colour').textContent(), 'گربه', where + ': the asked word in colour');
+    const f = page.locator('#study-stage .ex-typed-input');
+    eq(await f.evaluate(i => [i.lang, i.dir, getComputedStyle(i).direction]), ['en', 'ltr', 'ltr'],
+       where + ': the field is English, left to right, though the sentence\'s language is Persian');
+    const li = page.locator('#study-stage .footnotes li');
+    eq([await li.count(), await li.evaluate(e => [getComputedStyle(e).listStyleType, getComputedStyle(e).textAlign])],
+       [1, ['none', 'start']], where + ': the one Note, unnumbered and flush to the start');
+    if (where !== 'computer') {
+      // a finger's field, half the line wide (17); the footnote's mark a finger's target too
+      const fb = await rect(page, '#study-stage .ex-typed-input'), lb = await rect(page, '#study-stage .ex-fill-typed');
+      assert(fb.h >= 47.5 && fb.w >= lb.w / 2 - 1, where + ': the field is 48 px high and half the line wide: ' + JSON.stringify([fb, lb.w]));
+      const mk = await rect(page, '#study-stage .fnref');
+      assert(mk.h >= 43.5 && mk.w >= 43.5, where + ': the footnote\'s mark is a finger\'s target: ' + JSON.stringify(mk));
+      // the bar (7): ⓘ and + Add a word one row of two equal cells, over Skip and Check -- shown though the field has
+      // the focus, for no keyboard came with it
+      const info = await rect(page, '#btn-origin'), add = await rect(page, '.dk-answerbar [data-wd-add]');
+      eq(await page.locator('.dk-answerbar [data-wd-add]').textContent(), '+ Add a word', where + ': + Add a word says what it adds');
+      assert(Math.abs(info.y - add.y) < 1 && Math.abs(info.w - add.w) < 1.5 && add.w >= 150,
+             where + ': ⓘ and + Add a word share a row in two equal cells: ' + JSON.stringify([info, add]));
+      const check = await rect(page, '#btn-check');
+      assert(check.y > info.y + info.h - 1, where + ': Check is under them, at the foot');
+      // a line said with no sheet open stands above the bar (9)
+      await page.locator('#btn-check').tap();
+      await toast(page, /^Type your answer first\.$/);
+      eq(await under(page, '.wd-toast'), [], where + ': "Type your answer first." covers no button of the bar');
+      // the Working pill stands above it too (9)
+      await page.evaluate(() => { window.__u1 = ParsehActivity.local('Building the practice pack'); });
+      await page.locator('#parseh-activity .pa-pill').waitFor({state: 'visible'});
+      eq(await under(page, '#parseh-activity .pa-pill'), [], where + ': the Working pill covers no button of the bar');
+      await page.evaluate(() => window.__u1.end(true));
+      // THE KEYBOARD UP (17): the page left 360 px high with the field focused; ⓘ and + Add a word fold away, Check stays
+      await f.focus();
+      await page.setViewportSize({width: 390, height: 360});
+      await until(() => page.locator('#btn-origin').isHidden(), 4000, 'the top row folded');
+      assert(await page.locator('.dk-answerbar [data-wd-add]').isHidden() && await page.locator('#btn-check').isVisible(),
+             where + ': with the keyboard up, ⓘ and + Add a word fold away and Check stays');
+      await page.setViewportSize({width: 390, height: 844});
+      await f.blur();
+      await until(() => page.locator('#btn-origin').isVisible(), 4000, 'the top row back');
+      // a wrong answer: "I was right" a whole row of its own, padded, and Next where Check was (7)
+      await f.fill('xyz.');
+      const before = await rect(page, '#btn-check');
+      await page.locator('#btn-check').tap();
+      await verdict(page, /^Not quite\./);
+      const ov = await rect(page, '#btn-override'), bar = await rect(page, '.dk-answerbar'), nx = await rect(page, '#btn-next');
+      assert(ov.w >= bar.w - 40 && await page.locator('#btn-override').evaluate(b => { const g = document.createRange(); g.selectNodeContents(b); const t = g.getBoundingClientRect(), o = b.getBoundingClientRect(); return t.left - o.left >= 12 && o.right - t.right >= 12; }),
+             where + ': "I was right" is a whole row, its text clear of its edges: ' + JSON.stringify([ov.w, bar.w]));
+      assert(Math.abs(nx.x - before.x) < 1 && Math.abs(nx.y - before.y) < 1 && Math.abs(nx.w - before.w) < 1,
+             where + ': Next is where Check was: ' + JSON.stringify([before, nx]));
+      eq(await sideways(page), 0, where + ': nothing sideways');
+      await shot(page, 'm1-meaning-' + where);
+      // the title is never cut at 390 px (17): long counts go to a line of their own
+      await page.evaluate(() => { document.querySelector('#study-counts').textContent = '12 reviews · 3 learning · 4 added by you · 10 new'; });
+      eq(await page.locator('#study-name').evaluate(t => t.scrollWidth <= t.clientWidth), true, where + ': the title is not cut');
+      eq(await sideways(page), 0, where + ': and nothing goes sideways');
+    }
+    await page.close();
+    if (ctx) await ctx.close();
+  }
+  await Deno.remove(sched('fa-en', 'گربه'));
+
+  // m2) THE PERSIAN BLANK IN ITS SENTENCE (11), no Latin letter in it (10): the sentence opens with the missing word,
+  //     so the blank stands at the right end of the right-to-left line, on that line -- where the transliteration under
+  //     it puts its gap first
+  await api('/words/api/settings', {code: 'fa', gloss: 'en', changes: {direction: 'production', typed: false}});
+  r = await drawn('fa-en', 'سگ', x => x.form === 1 && /^text: \[\[\[w\]\]/m.test(x.markdown), 0, learning);
+  for (const where of ['computer', 'mobile']) {
+    const ctx = where === 'computer' ? null : await ctxOf('phone', 'fa');
+    const page = await studyFirst(ctx || desk, '/words/fa-en/study', 'U1 blank ' + where);
+    eq([(await cur(page)).unit, (await cur(page)).form], ['سگ', 1], where + ': the Persian bank cloze');
+    eq(await page.locator('#study-stage .ex-kicker').textContent(), 'Choose the missing word', where + ': it says what it asks');
+    // the sentence's FIRST line (a long one wraps at 390 px): the blank is on it, right of its words
+    const blank = await rect(page, '#study-stage .ex-blank');
+    const run = await page.locator('#study-stage .ex-fill [data-tl-kind]').first().evaluate(e => {
+      const b = e.getClientRects()[0]; return {x: b.x, y: b.y, w: b.width, h: b.height}; });
+    assert(blank.y < run.y + run.h && run.y < blank.y + blank.h, where + ': the blank is on the sentence\'s first line: ' + JSON.stringify([blank, run]));
+    assert(blank.x >= run.x + run.w - 2, where + ': at its right end, where a Persian sentence starts: ' + JSON.stringify([blank, run]));
+    assert(/^___ /.test(await page.locator('#study-stage .ex-said.ex-card-transliteration').textContent()),
+           where + ': as the transliteration puts the gap first');
+    eq(await page.locator('#study-stage .ex-blank').evaluate(b => getComputedStyle(b, '::after').content), 'none',
+       where + ': the one blank shows no slot letter');
+    await shot(page, 'm2-persian-blank-' + where);
+    await page.close();
+    if (ctx) await ctx.close();
+  }
+  await api('/words/api/settings', {code: 'fa', gloss: 'en', changes: {typed: true}});
+
+  // m3) THE ⓘ SHEET ON A PHONE (8, 9, 17): three buttons that say what they do, one under the other; what the toggle
+  //     did is said in the sheet, over no button; the pictogram's credit in plain words, its licence once
+  r = await drawn('it-en', 'cane', x => !!(x.origin && x.origin.pictogram), 0, learning);
+  for (const where of ['mobile', 'app']) {
+    const ctx = where === 'app' ? await appPhone('it') : await ctxOf('phone', 'it');
+    const st = await studyFirst(ctx, '/words/it-en/study', 'U1 sheet ' + where);
+    eq((await cur(st)).unit, 'cane', where + ': cane, with its pictogram');
+    await st.locator('#btn-origin').tap();
+    await st.waitForSelector('.wd-sheet');
+    eq(await st.locator('.wd-sheet-acts .wd-btn').allTextContents(), ['Bad sentence', 'Let me choose this word, not type it', 'Copy into a deck…'],
+       where + ': the sheet\'s three buttons say what they do');
+    const acts = await st.locator('.wd-sheet-acts .wd-btn').evaluateAll(bs => bs.map(b => { const r = b.getBoundingClientRect(); return [r.x, r.y, r.width]; }));
+    const sw = (await rect(st, '.wd-sheet')).w;
+    assert(acts.every(a => a[2] >= sw - 40) && acts[1][1] > acts[0][1] && acts[2][1] > acts[1][1],
+           where + ': one under the other, the whole width: ' + JSON.stringify(acts));
+    const text = await st.locator('.wd-sheet-body').innerText();
+    assert(/The pictogram is by Sergio Palao, from ARASAAC/.test(text) && !/Pictograms author|License/.test(text),
+           where + ': the pictogram\'s credit in plain words: ' + text.replace(/\s+/g, ' '));
+    eq((text.match(/CC BY-NC-SA/g) || []).length, 1, where + ': its licence said once');
+    await st.locator('.wd-sheet [data-wd-form1]').tap();
+    await until(() => st.locator('.wd-sheet [data-wd-form1]').textContent().then(t => t === 'Ask me to type this word again'), 5000, 'the toggle turned');
+    await toast(st, /^From its next exercise on, you choose this word from four\.$/);
+    eq(await st.evaluate(() => !!document.querySelector('.wd-sheet .wd-toast')), true, where + ': what it did is said in the sheet');
+    eq(await under(st, '.wd-toast'), [], where + ': over none of its buttons');
+    await shot(st, 'm3-sheet-' + where);
+    // in the dark theme the sheet is dark too, its buttons with it (the study page is the studio's: its colours have
+    // other names than the Words pages')
+    await st.evaluate(() => document.body.setAttribute('data-theme', 'dark'));
+    eq(await st.evaluate(() => [getComputedStyle(document.querySelector('.wd-sheet')).backgroundColor,
+                                getComputedStyle(document.querySelector('.wd-sheet-acts .wd-btn')).backgroundColor,
+                                getComputedStyle(document.querySelector('.wd-sheet-acts .wd-btn')).color]),
+       ['rgb(33, 26, 29)', 'rgb(33, 26, 29)', 'rgb(230, 218, 222)'], where + ': in the dark theme the sheet and its buttons are dark, their words light');
+    await shot(st, 'm3-sheet-dark-' + where);
+    await st.evaluate(() => document.body.removeAttribute('data-theme'));
+    await st.locator('.wd-sheet [data-wd-form1]').tap();
+    await until(() => st.locator('.wd-sheet [data-wd-form1]').textContent().then(t => t === 'Let me choose this word, not type it'), 5000, 'and back');
+    await st.locator('.wd-sheet .wd-x').tap();
+    await ctx.close();
+  }
+
+  // m4) THE RIGHT CHOICE ONE MISSED (17): tagged "correct answer" after a space -- no bullet, which at a phone's size
+  //     reads as the option's own full stop ("bank.")
+  const dir0 = (await api('/words/api/state?code=it&gloss=en')).json.settings.direction;
+  await api('/words/api/settings', {code: 'it', gloss: 'en', changes: {direction: 'comprehension'}});
+  r = await drawn('it-en', 'cane', x => x.form === 5);
+  {
+    const ctx = await ctxOf('phone', 'it');
+    const st = await studyFirst(ctx, '/words/it-en/study', 'U1 missed');
+    const c4 = await cur(st);
+    eq([c4.unit, c4.form], ['cane', 5], 'the meaning of cane in its sentence, chosen from four');
+    await st.locator('#btn-check').tap();
+    await verdict(st, /^Not quite\./);
+    eq(await st.locator('#study-stage .ex-option.answer-missed').evaluate(o => getComputedStyle(o, '::after').content),
+       '"correct answer"', 'the right choice is tagged "correct answer", with no bullet');
+    await shot(st, 'm4-missed-phone');
+    await ctx.close();
+  }
+  await api('/words/api/settings', {code: 'it', gloss: 'en', changes: {direction: dir0}});
 }
 
 /* ====== h) the hub's count is the door's ====== */

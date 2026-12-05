@@ -801,7 +801,7 @@ def exercise_view(code, r, studio_base="/studio"):
            "next_due": r.get("next_due"), "preview": r.get("preview") or {}, "post": r["post"],
            "html": render(code, ex, studio_base)}
     for k in ("form", "graded", "hint", "accept", "near", "judge_lang", "origin", "sentence", "trans", "word",
-              "answer", "markdown", "footnotes", "direction", "help", "cue", "machine"):
+              "answer", "markdown", "footnotes", "direction", "help", "cue", "machine", "label"):
         out[k] = ex.get(k)
     out["form_name"] = wordgen.FORMS.get(ex.get("form"), "")
     out["form1"] = bool(r.get("form1"))
@@ -840,7 +840,7 @@ def _filter_of(q):
     return f
 
 
-# ---------------------------------------------------------------- keep this one
+# ---------------------------------------------------------------- copy into a deck (Keep this one before a0.8.0)
 
 def decks_of(code):
     import decks
@@ -936,7 +936,7 @@ def keep(code, gloss, body):
 
 
 def exercise_for_sentence(code, gloss, unit, ref):
-    """An exercise of `unit` made from the one sentence `ref` (a word's page's Keep this one): every other
+    """An exercise of `unit` made from the one sentence `ref` (a word's page's Copy into a deck…): every other
     sentence of the word is avoided, so wordgen has that one to use."""
     word = wordstore._base(unit)
     c = wordstore._open_pack(code, gloss)
@@ -1106,7 +1106,7 @@ def word_page(code, gloss, key):
                      % (" wd-blocked" if s.get("blocked") else "", esc(s["ref"]), tl, esc(s["src"]),
                         dst, origin_html(o),
                         "Marked as a bad sentence: never used." if s.get("blocked") else
-                        '<button type="button" class="wd-btn" data-keep-ref="%s" data-unit="%s">Keep this one</button>'
+                        '<button type="button" class="wd-btn" data-keep-ref="%s" data-unit="%s">Copy into a deck…</button>'
                         % (esc(s["ref"]), esc(unit))))
     topics = w.get("topics") or []
     if topics:
@@ -1118,11 +1118,12 @@ def word_page(code, gloss, key):
 
 
 def form1_line(word, on):
-    """Keep this word on the bank cloze, or type it again: one button, saying what it does (words.js binds
-    [data-wd-form1]; the ⓘ sheet of the study page has the same)."""
-    say = ("Kept on the word bank: you pick this word from four, and never type it."
+    """Choose this word from the bank cloze, or type it again: the line says what is on now, the button the
+    change it makes (words.js binds [data-wd-form1] and FORM1_LABEL/FORM1_SAY say the same; the ⓘ sheet of the
+    study page has the button too).  "The bank" is the author's word, never the learner's."""
+    say = ("You choose this word from four, and never type it."
            if on else "You type this word once you know it a little.")
-    label = "Type this word again" if on else "Keep this word on the bank"
+    label = "Ask me to type this word again" if on else "Let me choose this word, not type it"
     return ('<p class="wd-line" data-wd-form1-line><span data-wd-form1-say>%s</span> '
             '<button type="button" class="wd-btn" data-wd-form1="%d" data-word="%s">%s</button></p>'
             % (esc(say), 0 if on else 1, esc(word), esc(label)))
@@ -1246,7 +1247,7 @@ STUDY = """<!DOCTYPE html>
     <span class="dk-grow"></span>
     <button type="button" class="btn" id="btn-origin" title="Where this exercise came from" aria-label="Where this exercise came from">&#9432;</button>
     <button type="button" class="btn" id="btn-skip" title="Leave it for now; it comes back next session">Skip</button>
-    <button type="button" class="btn" data-wd-add data-layout="mobile">+ Add</button>
+    <button type="button" class="btn" data-wd-add data-layout="mobile">+ Add a word</button>
   </div>
   <div id="rating-bar" class="dk-rating" role="group" aria-label="How well did you know it?" hidden>
     <button type="button" class="btn dk-rate" data-rating="again"><span class="dk-key">1</span><span class="dk-word">Again</span><span class="dk-ivl"></span></button>
@@ -1296,7 +1297,7 @@ def _q(h):
 def route(h, method, path, studio_base="/studio", glossed=None, may_get=None, started=None):
     """Answer one request under /words.  `glossed`: a function -> {code: gloss} (serve.py _glossed_in);
     `may_get`: a function -> (ok, why) for building a pack (the reading help's "reading.get");
-    `started`: the studio's start-up, which the study page and Keep this one need (its renderer, its decks)."""
+    `started`: the studio's start-up, which the study page and Copy into a deck… need (its renderer, its decks)."""
     try:
         return _route(h, method, path, studio_base, glossed or (lambda: {}), may_get, started or (lambda: None))
     except PageError as e:
