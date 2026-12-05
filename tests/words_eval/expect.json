@@ -35,9 +35,9 @@
   {"item": "2.2", "pair": "de-en", "kind": "nsent_min", "word": "sucht", "n": 3},
   {"item": "2.2", "pair": "de-en", "kind": "nsent_min", "word": "jünger", "n": 3},
 
-  {"item": "2.3", "pair": "fa-en", "kind": "key", "form": "کنه", "word": "کردن"},
+  {"item": "2.3", "pair": "fa-en", "kind": "not_key", "form": "کنه", "word": "کردن", "note": "decided 2026-12-04 (S1 Decided 7): Persian colloquial forms stay words of their own; the normaliser does not group them, so کنه is not کردن's"},
   {"item": "2.3", "pair": "fa-en", "kind": "not_key", "form": "توی", "word": "طوی"},
-  {"item": "2.3", "pair": "fa-en", "kind": "key", "form": "برم", "word": "رفتن"},
+  {"item": "2.3", "pair": "fa-en", "kind": "not_key", "form": "برم", "word": "رفتن", "note": "decided 2026-12-04 (S1 Decided 7): Persian colloquial forms stay words of their own; the normaliser does not group them, so برم is not رفتن's"},
   {"item": "2.3", "pair": "fa-en", "kind": "key", "form": "هستن", "word": "هستن", "note": "decided 2026-12-04 (the owner): Persian colloquial forms stay words of their own; the normaliser does not group them"},
 
   {"item": "2.4", "pair": "ar-en", "kind": "not_key", "form": "وقد", "word": "وقد"},
