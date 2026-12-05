@@ -67,14 +67,15 @@ def sources(inst):
     return sorted(glob.glob(os.path.join(inst.tree, "library", "*", "*", "source.md")))
 
 
-def until(what, test):
+def until(what, test, said=None):
+    """test() true -> its value; else, after WAIT s, a failure naming `what` (and said(), what the sides hold)."""
     end = time.time() + WAIT
     while time.time() < end:
         got = test()
         if got:
             return got
         time.sleep(0.5)
-    raise AssertionError("waited %d s: %s" % (WAIT, what))
+    raise AssertionError("waited %d s: %s%s" % (WAIT, what, (" -- %s" % (said(),)) if said else ""))
 
 
 def rules(inst, do, **kw):
@@ -338,8 +339,10 @@ class EndToEnd(unittest.TestCase):
                                  "deck": logged(i, deck), "settled": [e for e in rules(i, "settled")["settled"]
                                                                        if e["unit"] == deck]}
                     for i, d in ((self.A, dA), (self.B, dB))}
-        until("the whole deck back on A", lambda: whole(dA))
-        self.assertTrue(whole(dB), seen())
+        until("the whole deck back on A", lambda: whole(dA), said=seen)
+        # and on B: whole already, or -- when B read A half-way through taking it back and took some exercises'
+        # deletions -- by B's next sync, as every version A took back is ahead of A's deletion
+        until("the whole deck on B", lambda: whole(dB), said=seen)
         line = until("one line on A", lambda: [e for e in rules(self.A, "settled")["settled"]
                                                if e["unit"] == "deck:%s/%s" % (folder, slug)])
         self.assertEqual(len(line), 1)
