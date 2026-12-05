@@ -922,7 +922,7 @@ changes, and a device names its fetched pack by its own list. `wordspage.state` 
 
 ### A thin pair gets its frequency list by default (lane Q, the owner's A3, 3 December 2026)
 
-A pair with few sentences ranks by `df`, and a few thousand sentences give most words a df of 1–3:
+A pair ranks its words by `df` (in how many sentences each appears), and a few thousand sentences give most words a df of 1–3:
 Persian–English has 1,377 forms tied at df 2 where its third band ends and 4,826 at df 1. Inside a tie
 the order is the words' keys, so the band edges and the band rule fall by chance. **Thin** is measured,
 not guessed (`getfreq.tied_share(code, gloss)`): of the corpus's first `THIN_RANKS = 3000` ranks (by
