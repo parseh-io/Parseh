@@ -14,11 +14,13 @@
         load, the launch's heaviest work on a slow device, which the decks door waited for, and then for every
         exercise read twice:
         a tap on the books, the videos and the decks door each shows its list within BOUND_MS of the tap; the decks
-        are the last launch's, faded and inert (data-last-known), and the studio is still held when they show
+        are the last launch's, faded and inert (data-last-known), still read in light, dark and sepia (U4's
+        contrast rule, tests/faded_contrast.mjs), and the studio is still held when they show
      R  the studio let go: the decks page draws this launch's cards in the same place, live again
 
    The bound is generous (a door answers in a fifth of a second here) and far below the hold (two minutes). */
 import { startDevice } from './applaunch.mjs';
+import { fadedContrast } from './faded_contrast.mjs';
 
 const BOUND_MS = 5000;
 const tally = {passed: 0, failed: 0};
@@ -89,6 +91,12 @@ try {
       check('the decks drawn are the last launch\'s: faded and inert until this launch\'s answer',
             marks && marks.lastKnown && marks.inert && marks.n >= 3, JSON.stringify(marks));
       check('and the studio\'s start-up was still held when they showed', await exists(HOLD));
+      // the faded cards still READ (U4's rule, tests/faded_contrast.mjs): every text run 4.5 : 1 where it is the ink
+      for (const theme of ['light', 'dark', 'sepia']) {
+        const low = await page.evaluate(fadedContrast, theme);
+        check(`the faded decks read in ${theme} (${low.n} runs, lowest ${low.min} : 1)`,
+              low.n > 0 && !low.bad.length, JSON.stringify(low.bad.slice(0, 4)));
+      }
     } else await page.close();
   }
 
