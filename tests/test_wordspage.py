@@ -148,6 +148,15 @@ class Served(unittest.TestCase):
         # a0.8.0 review, point 7: the middle sentence's author, and its language by name
         self.assertIn('#2</a> by carla (French)', page)
         self.assertEqual(page.count("data-keep-ref="), 4)
+        # the a0.8.0 UI review (finding 8): each sentence's button says what it does, and the word's line says
+        # what is on now while its button names the change, in the learner's words (never "the bank")
+        self.assertEqual(page.count(">Copy into a deck…</button>"), 4)
+        self.assertNotIn("Keep this", page)
+        self.assertIn("You type this word once you know it a little.", page)
+        self.assertIn(">Let me choose this word, not type it</button>", page)
+        self.assertNotIn("bank", re.sub(r"<[^>]+>", "", page).replace("Bank", ""))
+        self.assertIn(">Ask me to type this word again</button>", wordspage.form1_line("cane", True))
+        self.assertIn("You choose this word from four, and never type it.", wordspage.form1_line("cane", True))
         self.assertEqual(self.ask("GET", "/words/it-en/word/nonesuch")[0], 404)
         # one of the learner's own chunks says whether it came from a book or a video, and where in it
         st, page, _l = self.ask("GET", "/words/it-en/word/topo")
@@ -238,6 +247,11 @@ class Served(unittest.TestCase):
         self.assertIn('<section class="exercise"', r["html"])
         for k in ("accept", "near", "judge_lang", "origin", "post", "preview", "markdown", "footnotes", "word_url"):
             self.assertIn(k, r)
+        # what the exercise asks, for the study page to say over it (the a0.8.0 UI review, finding 10)
+        self.assertIn(r["label"], ("Choose the missing word", "Type the missing word", "Choose the meaning",
+                                   "Type the word", "Type the meaning", "Recall the word", "Recall the meaning",
+                                   "Type the word for the picture", "Name the picture", "Choose the picture",
+                                   "Choose the word for the picture", "Build the sentence", "Translate the sentence"))
         st, a, _l = self.post("answer", unit=r["unit"], reps=r["post"]["reps"],
                               outcome=dict(r["post"], result="wrong", typed="x"))
         self.assertEqual((st, a["rating"]), (200, "again"))

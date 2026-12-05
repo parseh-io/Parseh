@@ -1444,10 +1444,19 @@ As built (lane D):
   mature words each: look-alike ratio of the distractors 0.30 → 0.60 (it), 0.26 → 0.56 (fa), 0.04 → 0.27
   (ja); same part of speech 95–97% → 98%.
 - The result also has `"footnotes"` (the definition lines `[^o]: …` and, with a pictogram, `[^p]: …` in
-  ARASAAC's words — what a deck item keeps beside its markdown, so **Keep this one** is
+  ARASAAC's words — what a deck item keeps beside its markdown, so **Copy into a deck…** is
   `decks.add_item(markdown, footnotes, origin)`), `"unit"`, `"judge_lang"` (the language `accept` and `near`
   are in: the gloss language for a meaning typed or chosen) and `"word"` (`key`, `head`, `level`, `rank`).
   `None` when the word is in neither the pack nor the learner's own words.
+- `"label"` (`label_of`): what the exercise asks, which the study page sets over it in place of the renderer's
+  subtype name — "Choose the missing word" (1), "Type the missing word" (2), "Build the sentence" (3),
+  "Translate the sentence" (4), "Choose the meaning" (5), "Type the word" / "Type the meaning" (6 typed),
+  "Recall the word" / "Recall the meaning" (6 flip), "Type the word for the picture" / "Name the picture" (7),
+  "Choose the picture" / "Choose the word for the picture" (8). The word a prompt asks about is marked as the
+  meaning choice marks it, in colour inside one target run (`_asked`), in every language.
+- The options of a bank or a choice are one set (`tidy_options`): no end punctuation, and a capital lowered
+  where most options start lower-case (never in German, whose nouns have one; never an acronym or a single
+  letter) — no option stands out by its look.
 - Pictures are named `images/arasaac-<id>.png`, the name the studio gives a pictogram it copies
   (`lib/pictograms.js` NAMED), so the block parses as any exercise and a deck copies the file. **The door's
   page serves that name from `/studio/arasaac/<id>.png`.**
@@ -1575,7 +1584,9 @@ As built (lane D). The module docstring lists the API; what a later lane needs t
   word on form 1"). Written into every file of the word; a part split later inherits it; a word never studied
   gets a file holding only the choice (`_choice_only`: still offered as new). wordgen then gives form 1 in
   production at every stage and flip cards for a word with no sentence; comprehension is unchanged. `next()`
-  says `form1` for the ⓘ sheet's button; the word's page has the same button. Sync: `form1.at` is a change
+  says `form1` for the ⓘ sheet's button; the word's page has the same button, with a line saying which is on.
+  The button names the change it makes, in the learner's words (never "the bank"): **Let me choose this word,
+  not type it** / **Ask me to type this word again** (`words.js` FORM1_LABEL, `wordspage.form1_line`). Sync: `form1.at` is a change
   that is not an answer (`syncrules._latest_change`), so between two versions with the same latest answer
   the newer choice wins.
 - An added word is the first of the next session, before the reviews due (several in the order added).
@@ -1601,6 +1612,18 @@ As built (lane D). The module docstring lists the API; what a later lane needs t
   `app.js`, as a deck's study page). `/words/` sends the hub's chosen language to its pair at once;
   `/words/?all` lists every language, and a pair's heading links there (not to `/words/`, which would send
   the same language back).
+- The study page after the a0.8.0 UI review (lane U1): a typed field takes the `lang` and `dir` of the language
+  its answers are judged in (`judge_lang`: English, left to right, for the meaning of a Persian word); a field
+  that is the whole answer is 44 px high and half the line wide. A fill-in's pieces on one line stay inline
+  (`htmlgen._fill_piece`: a Persian sentence's blank sits in its right-to-left run, where the transliteration
+  puts it), and on the study page a blank shows no slot name (`w` names the slot for the markdown; an
+  author's `[[verb]]` elsewhere stays the hint the guide says it is). The Note under the exercise is set
+  flush to the start, unnumbered when single; a footnote mark is a finger's target. On a phone the answer bar is
+  ⓘ and **+ Add a word** on top (folded away while a typed field has the focus), Hint or **I was right** a row
+  of its own, Skip and Check/Next at the foot; the toast and the Working pill stand above it (`--wd-bar-b`,
+  `--wd-bar-r`, `words.js liftAbove`), and with a sheet open the toast is the sheet's status line. The ⓘ sheet
+  says a licence once (not again after a collection's credit that names it) and the pictogram's credit in
+  plain words (ARASAAC's own line stays in the Note and in a copied exercise).
 - API under `/words/api/`: GET `state`, `overview`, `word`, `decks`, `build`; POST `next`, `judge`,
   `answer`, `add`, `add-confirm`, `bring-forward`, `block`, `keep`, `settings`, `placement`, `placement-done`,
   `build`, `pack-get`, `cefr-import`, `cefr-remove`. `state` carries `pack` (`wordjobs.pack_state`'s state and
@@ -1621,7 +1644,8 @@ As built (lane D). The module docstring lists the API; what a later lane needs t
   absent, 409 while the pair has no sentences. Getting the
   sentences goes through the reading help's own doors (`/lookup/api/plan`, `/lookup/api/getcorpus`) and
   their gate.
-- Keep this one: the exercise (with its `[^o]` origin and `[^p]` credit as footnotes, its pictograms copied
+- **Copy into a deck…** (named "Keep this one" before the a0.8.0 review; the guide's anchor
+  `words/origin.md#keep-this-one` kept): the exercise (with its `[^o]` origin and `[^p]` credit as footnotes, its pictograms copied
   in; an `image:` whose picture is not on this computer is dropped and the credit names only the copied ones,
   and an exercise that is only its pictures is refused with 409) goes into an ordinary deck of the Exercises door, by default a new one named `Words · <Language>`.
 - The hub has six doors on both layouts, in the same order (Books, Videos, Studio, Exercises, Words,

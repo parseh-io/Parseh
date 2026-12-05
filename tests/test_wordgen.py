@@ -685,6 +685,74 @@ class Solo(Base):
         self.assertRegex(ex["footnotes"], r"Tatoeba #700[12] by (lucia|marco); CC BY 2\.0 FR")
 
 
+class StudyPageWords(Base):
+    """The a0.8.0 UI review (lane U1): what an exercise says over it, the asked word marked, choices alike."""
+
+    def test_every_form_says_what_it_asks(self):
+        self.assertEqual(self.make("cane")["label"], "Choose the missing word")
+        self.assertEqual(self.make("cane", LEARNING)["label"], "Type the missing word")
+        self.assertEqual(self.find(4, "cane", MATURE)["label"], "Translate the sentence")
+        self.assertEqual(self.find(3, "cane", MATURE, cfg={"build_sentence": True})["label"], "Build the sentence")
+        self.assertEqual(self.make("cane", LEARNING, direction="comprehension")["label"], "Choose the meaning")
+        self.assertEqual(self.make("cavallo")["label"], "Type the word")
+        self.assertEqual(self.make("cavallo", direction="comprehension")["label"], "Type the meaning")
+        self.assertEqual(self.make("cavallo", cfg={"cards": "flip"})["label"], "Recall the word")
+        self.assertEqual(self.make("cavallo", cfg={"cards": "flip"}, direction="comprehension")["label"],
+                         "Recall the meaning")
+        self.assertEqual(self.find(7, "mela")["label"], "Type the word for the picture")
+        self.assertEqual(self.find(7, "mela", cfg={"cards": "flip"})["label"], "Name the picture")
+        shapes = set()
+        for i in range(80):
+            ex = self.make("mela", None, "p%d" % i, direction="comprehension")
+            if ex["form"] == 8:
+                shapes.add(ex["label"])
+        self.assertEqual(shapes, {"Choose the picture", "Choose the word for the picture"})
+
+    def test_the_asked_word_is_in_colour_in_every_language(self):
+        # the meaning typed: "What does cavallo mean?" -- the word in colour, as a meaning choice marks it
+        ex = self.make("cavallo", direction="comprehension")
+        self.assertIn("What does [[[cavallo]{crimson}]] mean? Type it in English.", ex["markdown"])
+        self.assertEqual(errors_of(ex, "it"), [])
+        for i in range(80):
+            ex = self.make("mela", None, "p%d" % i, direction="comprehension")
+            if ex["form"] == 8 and "Which picture" in ex["markdown"]:
+                self.assertIn("Which picture is [[[mela]{crimson}]]?", ex["markdown"])
+                break
+        else:
+            self.fail("no picture choice of pictures drawn")
+        tmp = tempfile.mkdtemp(prefix="wordgen-", dir=os.environ.get("TMPDIR"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        c = F.persian(os.path.join(tmp, "fa.db"))
+        self.addCleanup(c.close)
+        for key in ("گربه", "نان"):                       # words with no sentence: form 6 every time
+            ex = wordgen.make(c, key, None, {"lang": "fa", "gloss": "en"}, set(), "q", direction="comprehension")
+            self.assertEqual(ex["form"], 6)
+            self.assertIn("What does [[[%s]{crimson}]] mean?" % key, ex["markdown"])
+            self.assertEqual(errors_of(ex, "fa"), [])
+            html = decks.render_item({"lang": "fa"}, {"markdown": ex["markdown"], "footnotes": ""}, lambda p: None)
+            self.assertRegex(html, r'class="seg-colour[^"]*"[^>]*>%s<' % key)
+
+    def test_options_give_nothing_away_by_their_look(self):
+        T = wordgen.tidy_options
+        self.assertEqual(T(["bread.", "cat", "Grandmother", "dog"], "en"), ["bread", "cat", "grandmother", "dog"])
+        # most start with a capital (a sentence's first word, matched by its bank): the case is kept
+        self.assertEqual(T(["Cane", "Gatto", "Topo", "pane"], "it"), ["Cane", "Gatto", "Topo", "pane"])
+        # German writes its nouns with a capital; an acronym and "I" keep theirs
+        self.assertEqual(T(["Brot.", "Katze", "Hund", "laufen"], "de"), ["Brot", "Katze", "Hund", "laufen"])
+        self.assertEqual(T(["CEO", "cat", "dog", "I do"], "en"), ["CEO", "cat", "dog", "I do"])
+        # the end punctuation of every script, and a value that is no text (a pictogram's id) passes
+        self.assertEqual(T(["گربه؟", "سگ.", "نان"], "fa"), ["گربه", "سگ", "نان"])
+        self.assertEqual(T(["いぬ。", "ねこ", "うま！"], "ja"), ["いぬ", "ねこ", "うま"])
+        self.assertEqual(T(["कुत्ता।", "बिल्ली"], "hi"), ["कुत्ता", "बिल्ली"])
+        self.assertEqual(T([2317, 2400], "it"), [2317, 2400])
+        # what the generator puts in a choice: no option ends in a full stop, none the odd capital
+        for i in range(30):
+            ex = self.make("cane", LEARNING, "o%d" % i, direction="comprehension")
+            opts = re.findall(r"^- \[[x ]\] (.*)$", ex["markdown"], re.M)
+            self.assertFalse([o for o in opts if o[-1:] in ".!?;:"], opts)
+            self.assertFalse([o for o in opts if o[:1].isupper() and o[1:2].islower()], opts)
+
+
 class OtherLanguages(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="wordgen-", dir=os.environ.get("TMPDIR"))
