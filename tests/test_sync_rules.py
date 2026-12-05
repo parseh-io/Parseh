@@ -463,5 +463,68 @@ INSERT INTO outbox (partner, op, payload, at) VALUES ('p', 'rules.ask', '{}', 1)
             self.assertEqual(R.diffs(), [])
 
 
+class ThreeInstalls(unittest.TestCase):
+    """A deck deleted on A, studied on B, and the deletion already taken by C: once A takes the deck back from
+    B, C must take it back from A.  Found in test_sync_end_to_end (2026-12-05): A took B's versions back with
+    no more than its own tombstone's vector, so a partner that had read A half-way through (or, as here, before)
+    held a tombstone "the same" as A's live deck, and never took it back."""
+
+    def setUp(self):
+        self.w = World("A", "B", "C").__enter__()
+        self.addCleanup(self.w.__exit__, None, None, None)
+        rules, hooks = dict(X.RULES), (list(X.ON_TAKEN), list(X.BEFORE_PULL), list(X.AFTER_PULL))
+
+        def restore():
+            X.RULES.clear()
+            X.RULES.update(rules)
+            X.ON_TAKEN[:], X.BEFORE_PULL[:], X.AFTER_PULL[:] = hooks
+            R.close()
+        R.install()
+        self.addCleanup(restore)
+
+    def sync(self, a, b):
+        with self.w.on(a):
+            got = X.sync_with(b.id)
+        self.assertTrue(got.get("complete", True), got)
+        return got
+
+    def test_a_deck_taken_back_is_taken_back_by_a_partner_that_took_its_deletion(self):
+        A, B, C, w = self.w.A, self.w.B, self.w.C, self.w
+        with w.on(A):
+            deck = decks.create_deck("Words", "fa")
+            items = [decks.add_item(deck["folder"], deck["slug"], FLASH.replace("cat", "cat %d" % i))
+                     for i in range(3)]
+        self.sync(B, A)
+        self.sync(C, A)
+        base = "exercises/%s/%s/" % (deck["folder"], deck["slug"])
+        with w.on(A):
+            decks.delete_deck(deck["folder"], deck["slug"])
+        self.sync(C, A)                                       # C takes the deletion: nothing of it was touched there
+        self.assertFalse(os.path.exists(C.p(base + "deck.json")))
+        with w.on(B):
+            decks.review(deck["folder"], deck["slug"], items[0]["id"], "good")
+        self.sync(A, B)                                       # the edit wins: A takes the deck back from B
+        self.assertTrue(os.path.isfile(A.p(base + "deck.json")))
+        uid = "deck:%s/%s" % (deck["folder"], deck["slug"])
+        with w.on(A):
+            live = synclog.get(uid)
+        with w.on(C):
+            tomb = synclog.get(uid)
+        self.assertEqual(synclog.compare(live["vv"], tomb["vv"]), "ahead",
+                         "the deck taken back is a version newer than the deletion: %s" % [live["vv"], tomb["vv"]])
+        self.sync(C, A)
+        self.sync(A, C)
+        for inst in (A, B, C):
+            self.assertTrue(os.path.isfile(inst.p(base + "deck.json")), inst.name)
+            for it in items:
+                self.assertTrue(os.path.isfile(inst.p(base + "items/%s.json" % it["id"])), inst.name)
+        with w.on(A):
+            synclog.scan()
+            mine = {r["unit"]: r["hash"] for r in synclog.rows("", deleted=False)}
+        with w.on(C):
+            synclog.scan()
+            self.assertEqual({r["unit"]: r["hash"] for r in synclog.rows("", deleted=False)}, mine)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

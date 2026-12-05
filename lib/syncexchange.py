@@ -1600,6 +1600,13 @@ class Pull:
                 self.out["failed"][uid] = str(e)
                 continue
             if r == "taken":
+                if uid in forced and _tomb(mine.get(uid)):
+                    # taken BACK over this install's own deletion: the version it had would carry no more than the
+                    # tombstone's vector (both of this install), and a partner holding that tombstone -- one that
+                    # read this side half-way through the comeback -- would see the two as the same version.  So
+                    # the version taken back is put ahead of the tombstone, as the side that kept it does above
+                    with contextlib.suppress(KeyError):
+                        synclog.chosen(uid, mine[uid].get("vv") or {})
                 self.out["taken"].append(uid)
                 clear_pending(uid, self.partner)
                 with _LOCK:

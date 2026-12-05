@@ -632,7 +632,11 @@ unit in it has a change the deleting side lacks (its vector is ahead, or the
 deleting side never had it — an exercise's first answer, say). Then the edit
 wins for the WHOLE group: a unit live here is put ahead of the tombstone
 (`synclog.chosen`) so it travels back; a unit live there is taken even over a
-tombstone here (`take(force=True)`). One entry per group in the summary's
+tombstone here (`take(force=True)`) and then put ahead of that tombstone too
+(`synclog.chosen`): taken back with no more than the deletion's vector, it would look
+"the same" as the deletion to a partner that read this side half-way through the
+comeback and took the deletion of some of its units, which then never came back
+there (a0.8.0 review, 2026-12-05). One entry per group in the summary's
 `"back"` and one line through `ON_SETTLED` (`what: "back"`). Before a0.8.0 a
 deck deleted on one computer while studied on the other left the deleter with a
 lone `schedule/<id>.json` and no `deck.json`, and both computers asked a

@@ -332,15 +332,21 @@ class EndToEnd(unittest.TestCase):
             return (os.path.isfile(os.path.join(d, "deck.json"))
                     and len(glob.glob(os.path.join(d, "items", "*.json"))) == 4
                     and os.path.isfile(os.path.join(d, "schedule", ids[0] + ".json")))
+        def seen():                              # what each side holds, said when a check fails
+            return {i.tree[-1]: {"files": sorted(os.path.relpath(f, d) for f in glob.glob(d + "/**", recursive=True)
+                                                 if os.path.isfile(f)),
+                                 "deck": logged(i, deck), "settled": [e for e in rules(i, "settled")["settled"]
+                                                                       if e["unit"] == deck]}
+                    for i, d in ((self.A, dA), (self.B, dB))}
         until("the whole deck back on A", lambda: whole(dA))
-        self.assertTrue(whole(dB))
+        self.assertTrue(whole(dB), seen())
         line = until("one line on A", lambda: [e for e in rules(self.A, "settled")["settled"]
                                                if e["unit"] == "deck:%s/%s" % (folder, slug)])
         self.assertEqual(len(line), 1)
         self.assertEqual((line[0]["what"], line[0]["deleted_here"]), ("back", True))
         synced(self.A)                           # and it stays whole, a sync each way later
         synced(self.B)
-        self.assertTrue(whole(dA) and whole(dB))
+        self.assertTrue(whole(dA) and whole(dB), seen())
 
     def test_5_make_this_computer_identical(self):
         md, pa, pb = self.shared_doc("Identical")
