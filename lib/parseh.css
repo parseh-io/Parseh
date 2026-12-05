@@ -878,3 +878,7 @@ body:not(.chunkflow) .pass.p2>.fvoc{display:none}
 .hub .brand+template[data-hub-count="row"]:not([data-filled]){margin:-16px 0 30px}
 
 .awaiting-glosses a.book [data-glossed]{visibility:hidden}
+
+/* WHAT THE LAST LAUNCH KNEW (a0.8.0, lib/lastknown.py): drawn at once, a little faded, until this launch's answer
+   replaces it in the same place */
+[data-last-known] { opacity: .6; transition: opacity .2s; }

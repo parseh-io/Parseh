@@ -47,6 +47,18 @@ Neither waits for anything: a page that is still waiting on your device's
 Parseh — a list that has not come, a prompt being made — is left at once,
 and what you had typed is kept and there when you come back.
 
+### In the Android app: as it was when you last opened it {#last-known}
+
+The app has a lot to do when it opens — sync with your computers above all
+— so the hub's counts, Settings' lines, your computers under **Settings →
+Your computers** and the Words pages are first shown as they were the last
+time you opened the app, a little faded, and become today's in the same
+place a moment later. Until then a faded card that a tap would change does
+nothing. Whether a computer can be reached, and whether a sync is running,
+are never taken from the last time: they wait for today's answer. The tidying
+the app does when it opens (the LaTeX drawings' store among it) comes last,
+once all of that is done.
+
 ## The language chips
 
 Under the name, one chip for each language you have something in — its

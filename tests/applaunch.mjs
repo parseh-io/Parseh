@@ -82,6 +82,7 @@ class Server {
     Object.assign(this, {name, args, env, logPath, ready});
   }
   async start() {
+    this.spawnedAt = Date.now();       // when the process was asked for (tests/app_launch.mjs: a launch's zero)
     this.log = await Deno.open(this.logPath, {write: true, create: true, append: true});
     this.proc = new Deno.Command(PY, {args: this.args, cwd: ROOT, env: {...this.env, APPDEV_PARENT: String(Deno.pid)}, stdout: 'piped', stderr: 'piped'})
       .spawn();
@@ -158,6 +159,8 @@ export async function startDevice(opts = {}) {
     PARSEH_APP_NAME: /^tablet/.test(o.form || '') ? 'Launcher tablet' : 'Launcher phone'});
   // the folder the app's share receiver writes into (docs/app.md, PARSEH_APP_INBOX): the app's own, outside the tree
   if (o.threads) env.APPDEV_THREADS = o.threads;      // tests/app_latency.mjs: SIGUSR1 dumps every thread there
+  if (o.timeline) env.APPDEV_TIMELINE = o.timeline;   // tests/app_launch.mjs: every piece of the start's work, timed
+  if (o.env) Object.assign(env, o.env);               // more of the device's environment, as a suite needs it
   dev.inbox = run + '/inbox';
   await Deno.mkdir(dev.inbox, {recursive: true});
   env.PARSEH_APP_INBOX = dev.inbox;

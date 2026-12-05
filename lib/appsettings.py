@@ -287,9 +287,32 @@ def summary(now=None, wait=None):
         send = bool(syncjobs.switches().get("send"))
     except Exception:                                   # noqa: BLE001
         pass
+    # the last whole sync with each computer (a time, true whenever it is read) and this device's name: what a page
+    # drawn from the last launch's summary (lib/lastknown.py) says before this launch's sync has said anything
+    try:
+        import syncexchange
+        st = syncexchange.status().get("partners", {})
+    except Exception:                                   # noqa: BLE001
+        st = {}
+    try:
+        import syncid
+        me = syncid.identity().get("name") or ""
+    except Exception:                                   # noqa: BLE001
+        me = ""
+
+    # (a sync running now has no time of its own yet: the last one known stands until it ends)
+    import lastknown
+    before = {p.get("id"): p.get("last_ok") for p in ((lastknown.recall("settings-summary") or {}).get("answer") or {})
+              .get("partners") or [] if isinstance(p, dict)}
+
+    def last_ok(pid):
+        for v in ((st.get(pid) or {}).get("last_ok"), before.get(pid)):
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                return float(v)
+        return None
     return {"ok": True, "version": settingspage.parseh_version(), "sync": sync_line(now),
-            "partners": [{"id": p["id"], "name": p.get("name") or ""} for p in ps],
-            "backup": rem, "send": send, "pending": pending}
+            "partners": [{"id": p["id"], "name": p.get("name") or "", "last_ok": last_ok(p["id"])} for p in ps],
+            "me": me, "backup": rem, "send": send, "pending": pending}
 
 
 # ------------------------------------------------------------------------------------------------ the levels
@@ -650,13 +673,21 @@ def api(method, path, query, body):
     has the spooled body; everything else is here."""
     what = path[len(API):]
     if what == "summary" and method == "GET":
-        return 200, summary()
+        out = summary()
+        import lastknown
+        # the next launch's Settings and Devices draw this at once (app mode); never a summary the walk still holds
+        if not out.get("pending"):
+            lastknown.remember("settings-summary", out)
+        return 200, out
     if what == "free" and method == "GET":
         return 200, {"ok": True, "free": free()}
     if what == "sizes" and method == "GET":
         return 200, {"ok": True, "sizes": backup_sizes(), "free": free()}
     if what == "holds" and method == "GET":
-        return 200, dict(holds(), ok=True)
+        out = dict(holds(), ok=True)
+        import lastknown
+        lastknown.remember("settings-holds", {"total": out.get("total")})
+        return 200, out
     if what == "levels" and method == "GET":
         return 200, levels()
     if what == "fault" and method == "GET":
@@ -716,8 +747,11 @@ def page(section=""):
     for sid, name in SECTIONS:
         rows.append('<li><a class="as-row" href="/m/settings/%s/" data-go="%s"><span class="as-rname">%s</span>'
                     '<span class="as-rsaid" data-said="%s"></span></a></li>' % (sid, sid, esc(name), sid))
+    import lastknown
     return TEMPLATE % {"head": mobile.app_head(), "rows": "\n    ".join(rows), "open": esc(section or ""),
-                       "bar": mobile.bar("Settings")}
+                       "bar": mobile.bar("Settings"),
+                       # the lines and the computers the last launch knew, drawn before the fresh ones come
+                       "lastknown": lastknown.tag("settings-summary", "settings-holds")}
 
 
 TEMPLATE = """<!doctype html>
@@ -744,6 +778,7 @@ TEMPLATE = """<!doctype html>
 <div data-pane="b"><div class="as-inner" id="as-sections" aria-live="polite"></div></div>
 </div>
 </main>
+%(lastknown)s
 <script src="/lib/appsettings.js"></script>
 </body></html>
 """

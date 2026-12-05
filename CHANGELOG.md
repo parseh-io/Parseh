@@ -11,6 +11,7 @@
 - Words: a practice pack is built on a computer only, never on a device
 - Words: a pair with few sentences says so on its page
 - The editor's newer-version box says when it changed there and shows the difference before you take it
+- In the app, the hub, Settings and Words show what they last knew at once, and the start's tidying comes last
 
 ### Changed
 - Settled by sync reads the same on a computer and a device, with its time, Put back and Show all on a device too
