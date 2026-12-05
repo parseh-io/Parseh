@@ -7,6 +7,14 @@
 /* ---------------- the pages' own bars, put away: the bar's ← · title · actions · ⚙ say all of it */
 html.ab:is(.ab-hub,.ab-books,.ab-videos,.ab-channel,.ab-later,.ab-licences,.ab-settings) body > .parseh-bar.m-bar,
 html.ab:is(.ab-library,.ab-decks,.ab-doc,.ab-deck) body > header.m-topbar{display:none!important}
+/* a0.8.0 UX review, finding 1 (the owner's decision 1 of 2026-12-05): on EVERY page the bar draws, the page's own
+   Parseh bar (the logo and the theme button) is put away -- the Words door's four pages kept theirs, a second bar
+   under the app's.  The theme is the ⚙'s Colours and Settings → Languages and look.  The reader's and the player's
+   header is the bar's home: not this rule's (above) */
+html.ab:not(.ab-reader):not(.ab-player) body > :is(.parseh-bar,header.m-topbar,header.topbar){display:none!important}
+/* the door's own heading said "words" under a bar that says "Words"; a pair's and a word's heading stays: it names
+   the language in its own script and the word, and links up to every language and to the pair */
+html.ab-words main.wd-main > h1.idx{display:none}
 /* the reader's and the player's header stays (it slides away on the way down, and the listening line is drawn in it):
    its first line is the bar's now -- the two homes, Aa, the page's own gear and "?", the player's title */
 html.ab-reader body > header > .hrow > :is(a.home,#toc,#typo,[data-parseh-theme],.pg-gear,.later-btn),
@@ -20,8 +28,12 @@ html.ab:is(.ab-reader,.ab-player)[data-form=short] body > header > .dk-bar{min-h
 /* studying and cramming: the way back and the gear were the head row's; its counts stay there */
 html.ab-study .dk-bar{position:relative}
 html.ab-study .dk-studyhead > :is(.dk-back,.pg-gear){display:none!important}
-html.ab-study .dk-studyhead{min-height:0}
-html.ab-study .dk-studyhead:not(:has(.dk-study-counts:not(:empty))){display:none}
+html.ab:is(.ab-study,.ab-wordstudy) .dk-studyhead{min-height:0}
+html.ab:is(.ab-study,.ab-wordstudy) .dk-studyhead:not(:has(.dk-study-counts:not(:empty))){display:none}
+/* studying words (finding 1): the head row's ‹ was a second way back under the bar's ←, and its title the bar's
+   again ("Words: Italian" twice); the row keeps the counts, at its end as on a deck's study page */
+html.ab-wordstudy .dk-studyhead > :is(.dk-back,.m-back,.pg-gear,.dk-title){display:none!important}
+html.ab-wordstudy .dk-studyhead .dk-study-counts{margin-inline-start:auto}
 /* Settings: the "‹ Settings" inside a section is the bar's ← now */
 html.ab-settings .as-back{display:none!important}
 /* "?" (lib/explain.js) is a row at the end of the ⚙ sheet in the app (the owner's decision 1): never in a bar */

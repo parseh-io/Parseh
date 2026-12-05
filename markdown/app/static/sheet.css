@@ -82,6 +82,9 @@
   --danger-fg:#ffffff;  /* text laid ON danger; flips with it in the dark theme */
   --ok:       #2e7d4f;
   --warn:     #a8760a;
+  /* --warn as small TEXT: #a8760a is 4.0 : 1 on the white sheet; this one is 6.3 : 1 there and 5.1 : 1 on sepia's
+     boxes (a0.8.0 UX review, finding 18).  The dark theme's --warn reads at 7.3 : 1 and is used as it is */
+  --warn-ink: #80590a;
   --serif: "TeX Gyre Pagella", "Palatino Linotype", Palatino, Georgia, serif;
   --sans:  "TeX Gyre Heros", "Helvetica Neue", Helvetica, Arial, sans-serif;
   /* the default face is Persian's (the toolbox's first language); the
@@ -106,7 +109,7 @@ html[data-app][data-theme="sepia"], body[data-theme="sepia"] {
 html[data-app][data-theme="dark"], body[data-theme="dark"] {
   --sheet-bg:#211a1d; --ink:#e6dade; --boxbg:#2a2024; --rulec:#382c31;
   --graytx:#ac9ba1; --accent:#ee8aa3; --accentlt:#d97c93; --accent-fg:#171214;
-  --danger:#e79b84; --danger-fg:#171214; --ok:#6fbf8b; --warn:#dda653;
+  --danger:#e79b84; --danger-fg:#171214; --ok:#6fbf8b; --warn:#dda653; --warn-ink:#dda653;
   --chrome-bg:#171214; --chrome-panel:#211a1d; --chrome-fg:#dbcdd2;
   --chrome-line:#382c31; --chrome-mut:#ac9ba1;
 }
@@ -738,7 +741,7 @@ html[data-mode=mobile] .exercise[data-primitive="matching"] .ex-match-drop:empty
 .answer-wrong { border-color: var(--danger) !important; background: color-mix(in srgb,var(--danger) 10%,var(--sheet-bg)) !important; }
 .answer-wrong::after { content: " ✕"; color: var(--danger); font-weight: 700; }
 .answer-missed { border-color: var(--warn) !important; border-style: dashed !important; }
-.answer-missed::after { content: " • correct answer"; color: var(--warn); font: .7em var(--sans); }
+.answer-missed::after { content: " • correct answer"; color: var(--warn-ink); font: .7em var(--sans); }
 /* The picture an exercise carries: with its question, and the one the
    author kept for the answer, which app.js shows when the exercise has been
    answered (right or wrong), above the explanations. */

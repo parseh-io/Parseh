@@ -3817,6 +3817,14 @@ reproduced; each is mended, with a check in the suite of its surface (after shot
 * **P9.** The shelves, *Review later*, the licences and *Not on this device* mount a gear of their own from
   `lib/appbar.js` (Zoom, Colours, *The guide to this page*, *Explain the buttons*), so their bar ends with ⚙. The hub
   keeps its brand and no ⚙.
+* **The Words door (a0.8.0 UX review, finding 1; the owner's decision 1 of 2026-12-05).** No page under the bar keeps
+  its own Parseh bar (the logo and the theme button): `lib/appbar.css` puts away `body > .parseh-bar`,
+  `header.m-topbar` and `header.topbar` on every page the bar draws, the reader's and the player's header (the bar's
+  home) apart. The Words door's pages say their title at once: *Words* on the door, *Words · Italian* on a pair, a word
+  and studying; they get the shelves' gear (Zoom, Colours), so the theme is one tap away there as it is in Settings →
+  Languages and look. Studying words, the head row under the bar drops its ‹ and its title and keeps the counts, at
+  its end, as a deck's study page does. `tests/app_rules.mjs` walks every bar page for a second bar, a theme button
+  or a second way back.
 * **P8, T9, LT9.** *Not on this device* (`lib/appframe.py`) draws no header of its own; `<html data-app-absent>`
   gives it the app bar (← *Back to the hub* · its title · ⚙).
 * **P7.** `Devkit.bar(…).setBig(el)`: Settings' bar title is drawn once the list's h1, or a section's h2, has gone
