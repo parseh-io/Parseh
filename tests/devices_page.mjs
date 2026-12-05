@@ -20,15 +20,22 @@
 //      a partner that holds little says so; one that removed this computer says so and is removed here too by a
 //      button; the new identity asked in plain words, at 1280 and at 390 px, then given: the partners emptied
 //   k) lane I: the third Network door (Paired computers): the paused note on Devices, the switch at 1280 and 390 px
+//   l) a device's Settings -> Your computers (the app mode): Settled by sync in the computer's words, with a short
+//      time, Put this device's back, Dismiss and "Show all n"; the delete box and the editor's box on a device
 //   CHROME_BIN=... PARSEH_PYTHON=python3 deno run --allow-all tests/devices_page.mjs
 import {chromium} from 'npm:playwright-core@1.52.0';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
 const python = Deno.env.get('PARSEH_PYTHON') || 'python3';
 let passed = 0;
-const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
-const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw Error(`FAIL: ${m} (got ${JSON.stringify(a)}, want ${JSON.stringify(b)})`); assert(true, m); };
-const has = (t, p, m) => { if (!String(t).includes(p)) throw Error(`FAIL: ${m} (wanted ${JSON.stringify(p)} in ${JSON.stringify(String(t).slice(0, 600))})`); assert(true, m); };
+// GO_ON=1 (a red run: the suite against code without what it holds) says every failing check and goes on
+const GO_ON = Deno.env.get('GO_ON') === '1', failed = [];
+const assert = (v, m) => {
+  if (!v) { if (!GO_ON) throw Error('FAIL: ' + m); failed.push(m); console.log('FAIL: ' + m); return; }
+  passed++; console.log('  ok', m);
+};
+const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) return assert(false, `${m} (got ${JSON.stringify(a)}, want ${JSON.stringify(b)})`); assert(true, m); };
+const has = (t, p, m) => { if (!String(t).includes(p)) return assert(false, `${m} (wanted ${JSON.stringify(p)} in ${JSON.stringify(String(t).slice(0, 600))})`); assert(true, m); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function until(fn, what, ms = 20000) {
   const end = Date.now() + ms;
@@ -36,6 +43,7 @@ async function until(fn, what, ms = 20000) {
     let v;
     try { v = await fn(); } catch (_) { v = false; }
     if (v) return v;
+    if (Date.now() > end && GO_ON) { failed.push('timed out: ' + what); console.log('FAIL: timed out: ' + what); return null; }
     if (Date.now() > end) throw Error('FAIL: timed out: ' + what + '\n' + (globalThis.SERVER_LOG ? globalThis.SERVER_LOG().split('\n').filter(l => /lease|Traceback|Error/.test(l)).slice(-12).join('\n') : ''));
     await sleep(80);
   }
@@ -58,6 +66,7 @@ await until(async () => (await fetch(base + '/settings/api/ping')).ok, 'the serv
 const api = async (route, body) => (await fetch(base + '/settings/api/devices/' + route, {method: 'POST',
   headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body || {})})).json();
 
+let appProc = null, appWork = null;
 const browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), args: ['--no-sandbox']});
 try {
   const ctx = await browser.newContext({acceptDownloads: true, viewport: {width: 1280, height: 900}});
@@ -68,6 +77,19 @@ try {
   // a) the door
   await p.goto(base + '/settings/');
   assert(await p.locator('a.door[href="/settings/devices/"]').count() === 1, 'the hub has a Devices door');
+  // UX review 13: the card asks nothing ("questions" is gone since a0.8.0) and names devices too
+  const card = await p.locator('a.door[href="/settings/devices/"]').innerText();
+  assert(!/question|answer what/i.test(card) && /computers and devices/i.test(card), 'the Devices card names no questions: ' + JSON.stringify(card));
+  // and the door row every Settings page carries says it the same way
+  await p.goto(base + '/settings/devices/');
+  const strip = await p.locator('a.sdoor[href="/settings/devices/"]').getAttribute('title').catch(() => null) ||
+                await p.locator('a.sdoor[href="/settings/devices/"]').innerText();
+  assert(!/question/i.test(strip || ''), 'the door row asks no questions either: ' + JSON.stringify(strip));
+  // Reading help says "another device", never "a phone", for one let in (the house rule)
+  await p.goto(base + '/settings/reading-help/');
+  await until(async () => /has been let in/.test(await p.locator('main').innerText()), 'Reading help draws its band');
+  const band = await p.locator('main').innerText();
+  assert(/Another device that has been let in/.test(band) && !/phone/i.test(band), 'Reading help says another device, not a phone');
   await p.goto(base + '/settings/devices/');
   await p.waitForSelector('main[data-loaded]');
   eq(await p.locator('[data-name]').inputValue() !== '', true, 'this computer has a name in the box');
@@ -76,9 +98,20 @@ try {
   has(await p.locator('[data-partner="p-laptop"]').textContent(), 'last synced never', 'and when it last synced');
   eq(await p.locator('[data-questions]').count(), 0, 'no questions');
   eq(await p.locator('li[data-settled]').count(), 3, 'three lines of what sync settled');
-  has(await p.locator('li[data-settled="s1"]').textContent(), 'laptop’s change is newer, so it replaced this computer’s', 'the newer one won');
+  has(await p.locator('li[data-settled="s1"]').textContent(), 'The change on laptop is newer, so it replaced this computer’s, which is kept for a day and as a diff file.', 'the newer one won');
+  assert(/^(today|yesterday) \d\d:\d\d$/.test((await p.locator('li[data-settled="s1"] .what small').textContent()).trim()), 'with its time, short: today hh:mm');
   has(await p.locator('li[data-settled="s2"]').textContent(), 'Demo book came back: it was deleted here and changed on laptop', 'a thing came back');
-  has(await p.locator('li[data-settled="s3"]').textContent(), 'This computer’s change is newer, so it won', 'and this computer’s won');
+  has(await p.locator('li[data-settled="s3"]').textContent(), 'The change on this computer is newer, so it won; laptop keeps its older version for a day.', 'and this computer’s won');
+  // UX review 13: the list is of paired devices, each row saying what it is; pairing names both kinds; the diffs
+  // say what they hold in the learner's words
+  eq(await p.locator('#partners h2').textContent(), 'Paired devices', 'the list is “Paired devices”');
+  eq(await p.locator('[data-partner="p-laptop"]').getAttribute('data-kind'), 'computer', 'the laptop is a computer');
+  assert((await p.locator('[data-partner="p-laptop"] .what small').textContent()).startsWith('a computer · '), 'and its row says so');
+  eq(await p.locator('[data-partner="p-phone"]').getAttribute('data-kind'), 'device', 'a partner that only calls is a device');
+  assert((await p.locator('[data-partner="p-phone"] .what small').textContent()).startsWith('a device · '), 'and its row says so');
+  eq(await p.locator('#pair h2').textContent(), 'Pair a computer or a device', 'pairing names both kinds');
+  has(await p.locator('#diffs .why').textContent(), 'The lines a newer version replaced.', 'the diff files say what they are');
+  assert(!/git/.test(await p.locator('main').innerText()), 'and git is not named on the page');
   eq(await p.locator('[data-switch="send"]').isChecked(), false, 'send is off');
   eq(await p.locator('[data-switch="accept"]').isChecked(), false, 'accept is off');
   has(await p.locator('[data-cap]').textContent(), 'Whisper, LaTeX', 'what this computer can run');
@@ -140,9 +173,12 @@ try {
   await m.waitForSelector(`[data-id="${seeded.doc}"] .card-del, .card-del`);
   await m.locator('.card-del').first().tap();
   await m.waitForSelector('[data-sync-delete] [data-box="everywhere"]');
-  for (const v of ['everywhere', 'here']) {
+  const dialogBox = await m.locator('[data-sync-delete] [role=dialog]').boundingBox();
+  for (const v of ['everywhere', 'here', 'cancel']) {
     const bx = await m.locator(`[data-sync-delete] [data-box="${v}"]`).boundingBox();
     assert(bx.x >= 0 && bx.x + bx.width <= 390 && bx.height >= 44, `the delete box’s “${v}” button is whole at 390 px`);
+    // UX review 16: full width on a phone (the dialog's width less its padding)
+    assert(bx.width >= dialogBox.width - 40, `and as wide as the box: ${Math.round(bx.width)} of ${Math.round(dialogBox.width)}`);
   }
   eq(await m.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true, 'the delete box fits 390 px');
   await m.locator('[data-sync-delete] [data-box="cancel"]').tap();
@@ -173,6 +209,19 @@ try {
   has(await p.locator('[data-sync-delete] [data-box="here"]').textContent(), 'Remove from this device only', 'or on this one only');
   eq(await p.locator('[data-sync-delete] [data-box="here"]').isDisabled(), true, 'which cannot be done here');
   has(await p.locator('[data-sync-delete] [data-box-note="here"]').textContent(), 'Not possible here: ', 'and the box says why, in words');
+  // UX review 16: each explanation is under its own button, and the keyboard starts on Cancel, never on a deletion
+  has(await p.locator('[data-sync-delete] [data-box-note="everywhere"]').textContent(), 'It goes to the trash here and on the other devices at the next sync.', 'what “every device” does is said with it');
+  for (const v of ['everywhere', 'here']) {
+    const b = await p.locator(`[data-sync-delete] [data-box="${v}"]`).boundingBox();
+    const n = await p.locator(`[data-sync-delete] [data-box-note="${v}"]`).boundingBox();
+    assert(n.y >= b.y + b.height - 1 && n.y - (b.y + b.height) < 12 && Math.abs(n.x - b.x) < 2, `the note of “${v}” sits right under its button`);
+  }
+  eq(await p.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-box')), 'cancel', 'the focus is on Cancel');
+  await p.keyboard.press('Enter');
+  eq(await p.locator('[data-sync-delete]').count(), 0, 'Enter at once is Cancel: it closes the box');
+  eq((await api('unit', {unit: seeded.doc_uid})).unit, seeded.doc_uid, 'and deletes nothing');
+  await p.locator('.card-del').first().click();
+  await p.waitForSelector('[data-sync-delete]');
   await p.click('[data-sync-delete] [data-box="cancel"]');
   eq(await p.locator('[data-sync-delete]').count(), 0, 'Cancel closes it');
   eq((await api('unit', {unit: seeded.doc_uid})).unit, seeded.doc_uid, 'and deletes nothing');
@@ -208,9 +257,21 @@ try {
   }
   await ed.goto(base + `/studio/doc/${seeded.doc}/edit`);
   await ed.waitForSelector('[data-sync-other]');
-  has(await ed.locator('[data-sync-other]').textContent(), 'laptop has a newer version of this document', 'the editor says the partner has a newer version');
+  // UX review 16: when and where it changed, the partner's name set apart, the "kept for a day" said in this case
+  // too, a look at the difference, and the focus on the choice that changes nothing
+  const lead = (await ed.locator('[data-sync-other] [role=dialog] p').first().textContent()).trim();
+  assert(/^A newer version of this document is on laptop: changed there (today|yesterday) \d\d:\d\d\.$/.test(lead), 'the editor says where and when it changed: ' + lead);
+  eq(await ed.locator('[data-sync-other] [role=dialog] p').first().locator('b').textContent(), 'laptop', 'the partner’s name set apart');
   has(await ed.locator('[data-sync-other] [data-box="take"]').textContent(), 'Take laptop’s version', 'take it');
+  has(await ed.locator('[data-sync-other] [data-box-note="take"]').textContent(), 'this computer’s is kept for a day', 'saying the version here is kept for a day');
   has(await ed.locator('[data-sync-other] [data-box="keep"]').textContent(), 'Keep editing this one', 'or keep editing this one');
+  eq(await ed.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-box')), 'keep', 'the focus is on “Keep editing this one”');
+  await ed.click('[data-sync-other] [data-box="look"]');
+  await ed.waitForSelector('[data-sync-other] [data-box-diff]');
+  const look = await ed.locator('[data-sync-other] [data-box-diff]').textContent();
+  assert(look.includes('\n-The bell rang twice.\n') && look.includes('\n+The bell rang once.\n'), 'Look at the difference shows the lines a take replaces and brings: ' + JSON.stringify(look));
+  eq(await ed.locator('[data-sync-other] [data-box-diff] .del').textContent(), '-The bell rang twice.\n', 'the line replaced is marked');
+  eq(await ed.locator('[data-sync-other]').count(), 1, 'and the box stays open');
   eq((await api('unit', doc)).editing, 0, 'nothing held while it asks');
   await ed.click('[data-sync-other] [data-box="keep"]');
   await until(async () => (await api('unit', doc)).editing === 1, 'the editor took its lease');
@@ -237,6 +298,28 @@ try {
   await ed2.goto(base + '/settings/');
   await until(async () => (await api('unit', doc)).editing === 0, 'the second editor let go');
   await ed2.close();
+  // the box in the dark theme reads (it took a white ground under the page's light ink before: the studio names
+  // no --bg); every text of it at least 4.5:1 on its ground
+  const dark = await browser.newContext({viewport: {width: 390, height: 844}, colorScheme: 'dark', isMobile: true, hasTouch: true});
+  await dark.addInitScript(() => { try { localStorage.setItem('parseh_theme', 'dark'); } catch (e) {} });
+  const dk = await dark.newPage();
+  await dk.goto(base + `/studio/doc/${seeded.doc}/edit`);
+  await dk.waitForSelector('[data-sync-other]');
+  const ratios = await dk.evaluate(() => {
+    const rgb = c => (/(\d+)\D+(\d+)\D+(\d+)/.exec(c) || []).slice(1).map(Number);
+    const lum = c => { const v = rgb(c).map(x => { x /= 255; return x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4); });
+                       return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
+    const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+    const box = document.querySelector('[data-sync-other] [role=dialog]'), ground = getComputedStyle(box).backgroundColor;
+    return [Math.round(lum(ground) * 100) / 100, ...[...box.querySelectorAll('p, small, button')].map(e => {
+      const own = getComputedStyle(e).backgroundColor, bg = /rgba\(.*, 0\)|transparent/.test(own) ? ground : own;
+      return [e.textContent.trim().slice(0, 30), Math.round(ratio(getComputedStyle(e).color, bg) * 10) / 10];
+    })];
+  });
+  const groundLum = ratios.shift();
+  assert(groundLum < 0.2, 'the box is on a dark ground in the dark theme: ' + groundLum);
+  assert(ratios.length >= 7 && ratios.every(([, r]) => r >= 4.5), 'the editor’s box reads in the dark theme: ' + JSON.stringify(ratios));
+  await dark.close();
   const deckUnit = {unit: 'deck:' + seeded.deck};
   await p.goto(base + `/exercises/deck/${seeded.deck}/`);
   await p.click('#btn-options');
@@ -371,14 +454,81 @@ try {
   const st = await api('state');
   assert(st.this.install !== '0123456789abcdef'.repeat(2) && /^[0-9a-f]{32}$/.test(st.this.install), 'a new install id');
   eq(st.partners, [], 'no partner left');
-  await until(async () => (await p.locator('[data-partners]').textContent()).includes('No partner yet'), 'the page shows none');
+  await until(async () => (await p.locator('[data-partners]').textContent()).includes('Nothing is paired yet'), 'the page shows none');
   assert(true, 'the page shows none');
+
+  // l) a DEVICE's Settings -> Your computers (the app mode, 390 x 844, touch), on a tree of its own: the lines of
+  // Settled by sync in the computer's words with "this device", plain sentences with a short time, Put this
+  // device's back where something was replaced, Dismiss, the first five and "Show all n"; the two boxes as on a
+  // phone (a0.8.0 UX review 12, 16)
+  {
+    const KEY = 'k'.repeat(43);
+    appWork = await Deno.makeTempDir({prefix: 'parseh-devices-app-'});
+    const aport = 20000 + Math.floor(Math.random() * 20000);
+    const abase = `http://127.0.0.1:${aport}`;
+    appProc = new Deno.Command(python, {args: [root + '/tests/devices_harness.py', 'serve', appWork, String(aport)], cwd: root,
+      env: {PARSEH_APP: 'android', PARSEH_APP_KEY: KEY, DEVICES_SETTLED_MORE: '4'}, stdin: 'null', stdout: 'piped', stderr: 'piped'}).spawn();
+    const alog = [];
+    for (const st of [appProc.stdout, appProc.stderr]) (async () => {
+      const r = st.pipeThrough(new TextDecoderStream()).getReader();
+      for (;;) { const {value, done} = await r.read(); if (done) break; alog.push(value); }
+    })();
+    const aseed = await until(() => { const l = alog.join('').split('\n').find(x => x.startsWith('SEEDED ')); return l && JSON.parse(l.slice(7)); },
+                              'the app tree is seeded', 60000);
+    const aapi = async (route, body) => (await fetch(abase + '/settings/api/devices/' + route, {method: 'POST',
+      headers: {'Content-Type': 'application/json', Cookie: 'parseh_app_key=' + KEY}, body: JSON.stringify(body || {})})).json();
+    await until(async () => (await aapi('state')).this, 'the device answers', 60000);
+    const actx = await browser.newContext({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true});
+    await actx.addCookies([{name: 'parseh_app_key', value: KEY, url: abase}, {name: 'parseh_mode', value: 'mobile', url: abase}]);
+    const a = await actx.newPage();
+    a.on('pageerror', e => errors.push('app: ' + e.message));
+    await a.goto(abase + '/m/settings/devices/');
+    await a.waitForSelector('#as-devices [data-settled-card] li[data-settled]', {timeout: 20000});
+    const card = a.locator('#as-devices [data-settled-card]');
+    has(await card.locator('h3').textContent(), 'Settled by sync · 7', 'the device’s card counts every line');
+    eq(await card.locator('li[data-settled]').count(), 5, 'and shows the first five');
+    eq(await card.locator('[data-settled-all]').textContent(), 'Show all 7', 'with “Show all 7”');
+    const s1 = card.locator('li[data-settled="s1"]');
+    eq((await s1.locator('.as-settled-line').textContent()), 'The bell was changed here and on laptop. The change on laptop is newer, so it replaced this device’s, which is kept for a day.',
+       'the computer’s words, with “this device” (no diff file named: a device reads none)');
+    eq(await s1.locator('.as-settled-line').evaluate(e => getComputedStyle(e).fontWeight), '400', 'a plain sentence, never set in bold');
+    assert(/^(today|yesterday) \d\d:\d\d$/.test((await s1.locator('[data-settled-at]').textContent()).trim()), 'with its time, short');
+    eq(await card.locator('li[data-settled="s2"] [data-settled-put-back]').count(), 0, 'nothing to put back where a thing came back');
+    await card.locator('[data-settled-all]').tap();
+    await until(async () => await card.locator('li[data-settled]').count() === 7, 'Show all draws every line');
+    assert(true, '“Show all 7” draws the seven');
+    await s1.locator('[data-settled-put-back="k2"]').tap();
+    await until(async () => !(await aapi('overview')).kept.some(k => k.id === 'k2'), 'put back on the device');
+    assert(true, 'Put this device’s back, from its line on the device');
+    await card.locator('[data-settled-drop="s3"]').tap();
+    await until(async () => !(await aapi('overview')).settled.some(e => e.id === 's3'), 'dismissed on the device');
+    assert(true, 'a line is dismissed on the device');
+    eq(await a.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true, 'no sideways scroll');
+    // the boxes in the app mode
+    a.evaluate(u => window.ParsehSync.askDelete({unit: u}, {title: 'The bell'}), aseed.doc_uid).catch(() => {});
+    await a.waitForSelector('[data-sync-delete] [data-box="cancel"]');
+    eq(await a.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-box')), 'cancel', 'the device’s delete box starts on Cancel');
+    const dbox = await a.locator('[data-sync-delete] [role=dialog]').boundingBox();
+    const ev = await a.locator('[data-sync-delete] [data-box="everywhere"]').boundingBox();
+    assert(ev.width >= dbox.width - 40, 'its buttons are as wide as the box on a device');
+    await a.locator('[data-sync-delete] [data-box="cancel"]').tap();
+    a.evaluate(u => window.ParsehSync.otherVersion({unit: u}), aseed.doc_uid).catch(() => {});
+    await a.waitForSelector('[data-sync-other] [data-box-note="take"]');
+    has(await a.locator('[data-sync-other] [data-box-note="take"]').textContent(), 'this device’s is kept for a day (Settings → Your computers can put it back)',
+        'the editor’s box on a device names the device and where to put it back');
+    await a.locator('[data-sync-other] [data-box="keep"]').tap();
+    await actx.close();
+  }
 
   eq(errors, [], 'no page threw');
 } finally {
   await browser.close();
-  try { proc.kill('SIGTERM'); } catch (_) {}
-  await proc.status;
-  await Deno.remove(work, {recursive: true}).catch(() => {});
+  for (const [pr, w] of [[proc, work], [appProc, appWork]]) {
+    if (!pr) continue;
+    try { pr.kill('SIGTERM'); } catch (_) {}
+    await pr.status;
+    if (w) await Deno.remove(w, {recursive: true}).catch(() => {});
+  }
 }
-console.log(`devices_page: ${passed} checks passed`);
+console.log(`devices_page: ${passed} checks passed` + (failed.length ? `, ${failed.length} FAILED` : ''));
+if (failed.length) Deno.exit(1);

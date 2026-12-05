@@ -204,12 +204,17 @@ class Packs(unittest.TestCase):
                              ("current", "A", self.A.id))
             self.B.w("words/it-en/schedule/cane.json", SCHED)
             before = words_of(wordpack.path_for("it", "en"))
-        self.assertEqual(self.lines(self.B), [("pack-first", os.path.getsize(made), None)])
+        # fetched on a tap: nothing was settled by sync, so Settings -> Devices has no line of it (UX review 12)
+        self.assertEqual(self.lines(self.B), [])
         # the computer builds the pair again; the next pull brings it, unasked
         made = self.pack(self.A, extra=self.extra(2))
         got = self.pull(self.B, self.A)
         self.assertEqual(got.get("packs"), [{"pair": "it-en", "what": "replaced", "size": os.path.getsize(made)}], got)
         with self.w.on(self.B):
+            # the pull's line on the pages counts the pack it brought (UX review 12: it said "0 received")
+            import workstate
+            self.assertTrue(workstate.snapshot()["last"][self.A.id].startswith("1 received"),
+                            workstate.snapshot()["last"])
             self.assertEqual(words_of(wordpack.path_for("it", "en")), before + 2)
             self.assertEqual(wordjobs.pack_state("it", "en")["state"], "current")
             self.assertEqual(X.pending(), [], "nothing asked")

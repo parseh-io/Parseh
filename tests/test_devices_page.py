@@ -118,6 +118,39 @@ class Devices(unittest.TestCase):
         self.assertEqual([e["id"] for e in self.api("overview")[1]["settled"]], ["s1", "s3"])
         self.assertEqual(self.api("answer", {"id": "q1", "choice": "mine"})[0], 404, "no questions any more")
 
+    def test_settled_by_sync_is_worded_once_for_the_computer_and_the_device(self):
+        # UX review 12: the same event said alike on a computer's Devices and a device's Your computers, the install
+        # named as it is; no sentence begins with a partner's name; a held pack in sentences, with why
+        S = self.D.settled_said
+        e = {"what": "newer", "title": "The bell", "partner_name": "laptop", "kept": "k2", "diff": "d1"}
+        self.assertEqual(S(e, "this computer"), "The bell was changed here and on laptop. The change on laptop is newer, "
+                         "so it replaced this computer’s, which is kept for a day and as a diff file.")
+        self.assertEqual(S(e, "this device"), "The bell was changed here and on laptop. The change on laptop is newer, "
+                         "so it replaced this device’s, which is kept for a day.", "a device has no diff file to read")
+        self.assertEqual(S(dict(e, here_won=True), "this device"), "The bell was changed here and on laptop. The change "
+                         "on this device is newer, so it won; laptop keeps its older version for a day.")
+        pack = {"what": "pack", "title": "The Italian–English practice pack", "partner_name": "bruno-kubuntu", "size": 102400}
+        self.assertEqual(S(pack, "this device"), "The Italian–English practice pack came from bruno-kubuntu in its newer "
+                         "version (102 KB).")
+        held = dict(pack, what="pack-held", why="there is too little room on this device (the pack needs about 204.8 KB "
+                                                "free while it arrives, and 1 KB are free)")
+        self.assertEqual(S(held, "this device"), "The Italian–English practice pack has a newer version on bruno-kubuntu, "
+                         "which did not come. There is too little room on this device (the pack needs about 204.8 KB free "
+                         "while it arrives, and 1 KB are free). The next sync tries again.")
+        for line in (S(e, "this computer"), S(held, "this device")):
+            self.assertNotIn(": there", line, "no chain of colons")
+        code, out = self.api("overview")
+        self.assertEqual([x["said"] for x in out["settled"]][0], S(out["settled"][0], "this computer"),
+                         "the overview carries each line's words")
+
+    def test_the_difference_is_looked_at_before_taking_and_nothing_is_taken(self):
+        uid = "doc:persian/the-bell-1a2b3c"
+        code, out = self.api("other-diff", {"unit": uid, "partner": "p-laptop"}, network.LAN)
+        self.assertEqual(code, 200, out)
+        self.assertIn("-The bell rang twice.", out["text"])
+        self.assertNotIn(("take-version", uid, "p-laptop"), syncrules_fake.CALLS)
+        self.assertEqual(self.api("other-diff", {"unit": uid, "partner": "p-nobody"})[0], 409)
+
     def test_another_version_as_an_editor_opens(self):
         uid = "doc:persian/the-bell-1a2b3c"
         code, out = self.api("other-version", {"unit": uid}, network.LAN)

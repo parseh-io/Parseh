@@ -52,15 +52,26 @@ try {
 
   recD = await recordWork(dev.base, dev.run + '/device-work.jsonl', {key: dev.key});
   recP = await recordWork('https://127.0.0.1:' + dev.partnerPort, dev.run + '/partner-work.jsonl', {devices: true});
-  await sleep(1500);
-  check(!(await recD.lines()).some(x => x.busy), 'The device is idle before the pairing');
+  // the start's own work (a0.7.5 P2: "Getting the studio ready", "Clearing what an earlier transcription left") is
+  // the device's to say, and under load it lasts beyond a fixed wait: its end is waited for, as a state -- idle in
+  // every answer of a whole second -- and then no sync has shown yet (a0.8.0: it was a 1.5 s sleep, red 1 run in 5)
+  const sync = x => x.work.some(w => w.what === 'sync');
+  let quiet = false;
+  for (let i = 0; i < 300 && !quiet; i++) {
+    const lines = (await recD.lines()).filter(x => !('error' in x)), now = Date.now() / 1000;
+    const recent = lines.filter(x => x.t > now - 1);
+    quiet = recent.length > 3 && recent.every(x => !x.busy);
+    if (!quiet) await sleep(200);
+  }
+  const early = await recD.lines();
+  check(quiet && !early.some(x => !('error' in x) && sync(x)), 'The device is idle before the pairing, and no sync showed');
 
   // (a) the pairing alone starts the first sync
   await dev.open('/');
   check((await dev.pair()).body.ok, 'Paired the two temporary installs (nobody presses Sync now)');
   const pairedAt = Date.now() / 1000;
   await disk(here + 'a-short/main.tex');
-  const firstBusy = (await recD.lines()).find(x => x.busy);
+  const firstBusy = (await recD.lines()).find(x => !('error' in x) && x.busy && sync(x));
   check(firstBusy && firstBusy.t - pairedAt < 1.5,
         'The device says the sync within 1.5 s of the pairing (not at the scheduler\'s next look): ' +
         (firstBusy ? (firstBusy.t - pairedAt).toFixed(2) + ' s' : 'never'));

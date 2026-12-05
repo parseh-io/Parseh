@@ -145,17 +145,22 @@ last agreed, it settles it by itself. It never merges two versions.
   change, goes everywhere. The other one is kept for a day on the computer
   where it was replaced, and the difference is written as a **diff file**.
 - **One line says so.** **Settings → Devices → Settled by sync** lists what
-  sync settled — *Lesson 3 was changed here and on laptop. laptop’s change is
-  newer, so it replaced this computer’s, which is kept for a day and as a
-  diff file.* — with **Put this computer’s back**, **Read the diff** and
-  **Dismiss**.
+  sync settled, with its time — *Lesson 3 was changed here and on laptop.
+  The change on laptop is newer, so it replaced this computer’s, which is
+  kept for a day and as a diff file.* — with **Put this computer’s back**,
+  **Read the diff** and **Dismiss**. On a device the same lines are under
+  **Settings → Your computers**, with **Put this device’s back** and
+  **Dismiss**; the first five are shown, and **Show all** shows the rest.
 - **Asked as an editor opens.** When you open a thing in an editor — the
   studio, a video's phrase editor, an exercise's form — while another device
-  that can be reached holds a newer version of it, a box offers **Take
-  <partner>'s version** or **Keep editing this one**. It waits only a moment
-  for the other devices, and opens the editor anyway when none answers.
+  that can be reached holds a newer version of it, a box says when it
+  changed there and offers **Take <partner>'s version** (the version here is
+  kept for a day), **Look at the difference** (the lines taking it would
+  replace and bring, nothing changed) or **Keep editing this one**. It waits
+  only a moment for the other devices, and opens the editor anyway when none
+  answers.
 
-**The diff file** shows what was replaced, as git would show it: lines taken
+**The diff file** shows the lines a newer version replaced: lines taken
 out in red, lines added in green. Text gets a line-by-line diff, structured
 files the fields that differ, and a picture or a recording the name of the
 file put aside. It stays in **Settings → Devices → Diff files** until you
@@ -165,7 +170,8 @@ version that was replaced.
 ## Deleting with a paired device {#deletions}
 
 With a paired device, deleting a book, a video, a document, a note or a deck
-asks how:
+asks how, each choice explained under its button (the box starts on
+**Cancel**, so Enter alone deletes nothing):
 
 - **Delete on every device.** It goes here, and from every paired device at
   its next sync, with no question there. Each keeps it for a day.

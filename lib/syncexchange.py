@@ -2529,7 +2529,7 @@ def _run(partner, p, only, why, lock, work=None, sid=None):
             p.run(only=only)
             if p.sent_progress:
                 with contextlib.suppress(Failed):
-                    _call(partner, "sync.end", {"received": len(p.out["taken"])}, timeout=3)
+                    _call(partner, "sync.end", {"received": _received(p.out)}, timeout=3)
         except Failed as e:
             p.out["error"] = str(e)
     finally:
@@ -2538,7 +2538,7 @@ def _run(partner, p, only, why, lock, work=None, sid=None):
             if p.work:
                 p.out["first_complete"] = not p.work.fields["first"] or (p.out["complete"] and only is None)
                 line = (p.out["error"] or "%d received · %d waiting · %d failed" % (
-                    len(p.out["taken"]), len(p.out["held"]) + len(p.out["waiting"]), len(p.out["failed"])))
+                    _received(p.out), len(p.out["held"]) + len(p.out["waiting"]), len(p.out["failed"])))
                 workstate.result(partner, line)
                 if work is None:
                     if sid:
@@ -2622,10 +2622,17 @@ def _both_ways(got):
     """The line a device that only calls leaves when its sync is over: what it received and what it sent."""
     sent = got.get("sent") or {}
     line = "%d received · %d sent · %d waiting · %d failed" % (
-        len(got["taken"]), len(sent.get("sent") or []), len(got["held"]) + len(got["waiting"]), len(got["failed"]))
+        _received(got), len(sent.get("sent") or []), len(got["held"]) + len(got["waiting"]), len(got["failed"]))
     if sent.get("error"):
-        line = "%d received · not sent: %s" % (len(got["taken"]), sent["error"])
+        line = "%d received · not sent: %s" % (_received(got), sent["error"])
     return line
+
+
+def _received(out):
+    """What a pull brought: the units it took, and the practice packs it brought in their newer version (a0.8.0:
+    a pack is no unit of the change log, but it came all the same, and "0 received" after it would be untrue)."""
+    packs = out.get("packs") if isinstance(out.get("packs"), list) else []
+    return len(out["taken"]) + sum(1 for x in packs if isinstance(x, dict) and x.get("what") == "replaced")
 
 
 # ------------------------------------------------------------------ the send direction: the caller's side
