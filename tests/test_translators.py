@@ -22,6 +22,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -170,6 +171,84 @@ class OldInstall(Tree):
         self.assertEqual([(e["provider"], e["have"]) for e in eng], [("mozilla", True)])
 
 
+class Fetch(Tree):
+    """THE REGISTRY GETS AND CHECKS a direction (S1 5.1, "how a model is ... fetched, checked"): translators.build
+    fetches the first provider's engine and model from a stand-in of the service on 127.0.0.1 (its list of records,
+    the attachments and the engine pinned by their SHA-256), each file checked against its digest; a file whose
+    bytes are not the record's is refused and nothing is installed."""
+
+    def setUp(self):
+        super().setUp()
+        import hashlib
+        import http.server
+        import threading
+        files = {}
+        self.engine = {}
+        for f in getmt.ENGINE_FILES:
+            body = ("// the engine's %s" % f).encode()
+            files["/engine/" + f] = body
+            self.engine[f] = (hashlib.sha256(body).hexdigest(), len(body))
+        self.records = []
+        for kind, name in (("model", "model.iten.bin"), ("lex", "lex.iten.bin"), ("vocab", "vocab.iten.spm")):
+            body = ("%s of it-en " % kind).encode() * 50
+            files["/att/it-en/" + name] = body
+            self.records.append({"fromLang": "it", "toLang": "en", "fileType": kind, "version": "1.0",
+                                 "attachment": {"location": "it-en/" + name, "filename": name, "size": len(body),
+                                                "hash": hashlib.sha256(body).hexdigest()}})
+        self.files, self.asked = files, []
+        test = self
+
+        class Service(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *_a):
+                pass
+
+            def do_GET(self):
+                test.asked.append(self.path)
+                body = test.files.get(self.path)
+                if body is None:
+                    self.send_error(404)
+                    return
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+        self.srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Service)
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.addCleanup(self.srv.server_close)
+        self.addCleanup(self.srv.shutdown)
+        base = "http://127.0.0.1:%d" % self.srv.server_address[1]
+        for q in (mock.patch.object(getmt, "ATTACH", base + "/att/"),
+                  mock.patch.object(getmt, "ENGINE_BASE", base + "/engine"),
+                  mock.patch.object(getmt, "ENGINE_SHA256", self.engine),
+                  mock.patch.object(getmt, "_records", lambda say=print: list(self.records))):
+            q.start()
+            self.addCleanup(q.stop)
+
+    def test_got_through_the_registry_each_file_checked(self):
+        self.assertFalse(translators.available("it", "en"))
+        got = translators.build("it", "en", say=lambda *_a: None)
+        self.assertTrue(translators.available("it", "en"))
+        self.assertIs(translators.serving("it", "en"), getmt)
+        whole = sum(len(b) for k, b in self.files.items() if k.startswith("/att/"))
+        self.assertEqual(translators.size("it", "en"), got)
+        self.assertGreaterEqual(got, whole)
+        self.assertTrue(getmt.engine_ready() and getmt.engine_matches(), "the engine, checked against its pins")
+        self.assertEqual(translators.describe("it", "en")["model"], "it-en 1.0")
+        self.assertEqual(sorted(self.asked), sorted(self.files))
+
+    def test_a_file_that_is_not_the_records_is_refused_and_nothing_installed(self):
+        self.files["/att/it-en/lex.iten.bin"] = b"some other bytes" * 50
+        with self.assertRaises(SystemExit) as e:
+            translators.build("it", "en", say=lambda *_a: None)
+        self.assertIn("SHA-256", str(e.exception))
+        self.assertFalse(translators.available("it", "en"))
+        self.assertEqual(translators.installed(), [])
+        self.assertFalse((self.mt / "it-en").exists(), "nothing renamed into place")
+        # and a direction no provider has is never fetched at all
+        with self.assertRaises(SystemExit):
+            translators.build("fa", "it", say=lambda *_a: None)
+
+
 class Preference(Tree):
     def test_first_installed_in_order_then_the_preference(self):
         old_install(self.mt)
@@ -216,32 +295,38 @@ class MadeUp(Tree):
         self.fake()
         import notices
         import langfeatures
-        page = notices.page() if hasattr(notices, "page") else ""
+        page = notices.page()                    # the licences page as /licences serves it (serve.py)
         cr = notices.credits()
         self.assertIn("model:fixedline", cr)
         self.assertIn("The made-up translator of the tests", cr["model:fixedline"][0])
         self.assertIn("model:mozilla", cr)
         works = "".join(notices.fetched() if isinstance(notices.fetched(), str) else map(str, notices.fetched()))
         self.assertIn("The made-up translator of the tests", works)
-        self.assertIsInstance(page, str)
+        # the page itself names it, with its licence, beside the first provider's models
+        self.assertIn("The made-up translator of the tests", page)
+        self.assertIn("CC0 (a test fixture)", page)
         it = [f for f in langfeatures.features("it") if f.key == "translation"][0]
         self.assertIn("The made-up translator of the tests", it.says)
         fa = [f for f in langfeatures.features("fa") if f.key == "translation"][0]
         self.assertNotIn("made-up", fa.says)
 
     def test_it_is_known_nowhere_but_the_registry_and_its_file(self):
-        """Nothing outside the registry and the made-up provider's own files knows it: no file of Parseh names it."""
-        hits = []
-        for top in ("lib", "youtube/lib", "markdown", "serve.py", "install.sh"):
-            base = REPO / top
-            for p in ([base] if base.is_file() else base.rglob("*")):
-                if p.is_file() and p.suffix in (".py", ".js", ".md", ".html", ".json", ".css"):
-                    if "fixedline" in p.read_text(encoding="utf-8", errors="replace"):
-                        hits.append(str(p.relative_to(REPO)))
+        """Nothing outside the registry and the made-up provider's own files knows it: no file of Parseh names it
+        (every text file of the repository but the tests, as the three names' scan below reads them).  A document
+        that tells how the tests register it (docs/languages.md, docs/words.md) makes nothing so: Markdown is not
+        read for it."""
+        hits = [rel for rel, text in scanned_files() if "fixedline" in text and not rel.endswith(".md")]
         self.assertEqual(hits, [])
 
 
 # ---------------------------------------------------------------- the three names
+# S1 5.1: "Find them all: `getmt`, `mt.js`, `/mt/`, "bergamot", "Mozilla", "Firefox".  Afterwards those three names
+# appear only in the provider's own module, its licence entry and the guide's page about it."  THE THREE NAMES are
+# the last three, the ones the brief quotes as names: the engine, the models' maker, the browser whose service they
+# come from.  The first three are search words for finding the users, and the brief itself keeps them where they
+# are -- `/mt/` "has shipped" and stays (5.1, "On disk"), lib/mt.js is the page's one function (5.1, "today the
+# bergamot worker of lib/mt.js"), getmt "becomes that provider's module".  That every user reaches them only through
+# the seam is Seam below.
 NAMES = re.compile(r"bergamot|mozilla|firefox", re.I)
 # where they may stand: the provider's own module and page-side adapter, its licence entries (lib/notices.py's
 # table of licence links, the guide's licences page) and the guide's page about it
@@ -249,21 +334,66 @@ ALLOWED = {"lib/getmt.py", "lib/getmt.js", "html-guide/markdown/lookup-and-langu
            "html-guide/markdown/reference/licences.md"}
 # HISTORY, not a user of the translator: what earlier releases did, in their own words
 HISTORY = {"CHANGELOG.md", "html-guide/markdown/reference/whats-new.md"}
-# the same words in other senses: Mozilla's Common Voice (a collection of sentences), the Data Collective, the MPL's
-# address, a browser's user agent -- and Firefox the browser, which is a name of the translator only beside one
-OTHER = re.compile(r"Mozilla\s+Common\s+Voice|Mozilla\s+Data\s+Collective|mozilla\.org/MPL|Mozilla/5\.0", re.I)
-# the models' maker is the translator's beside a word of translating (on its line or the next or the last); the
-# browser only on its own line, since "engine" there may be the browser's own
-NEAR_MAKER = re.compile(r"translat|\bmodels?\b|\bengine\b|\bpairs?\b|\btrains\b|\bmt\b|getmt", re.I)
+# NOT PARSEH'S OWN WORDS, or made from files that are scanned: the tests (they name the provider they test, and
+# browsers' user agents -- this file is one), the guide's site (built by html-guide/build.py from
+# html-guide/markdown, which is scanned), what others wrote and Parseh carries (MathJax, the fonts, the speech
+# models' assets), and the folders of a person's things that a checkout may hold beside the software
+NOT_SCANNED = ("tests/", "html-guide/site/", "lib/mathjax/", "lib/fonts/", "lib/speechmodel-assets/",
+               "node_modules/", "__pycache__/", ".git/", ".claude/")
+# a checkout with no git (a copy, an unpacked release): every file but these folders, where a person's things are
+DATA = ("books", "config", "corpus", "dict", "mt", "words", "exercises", "clips", "arasaac", "texmf", "anki",
+        "markdown/library", "markdown/latex", "youtube/videos", "youtube/anki", ".tmp", ".tls")
+# the same words in other senses: Mozilla's Common Voice (a collection of sentences) and the terms it is published
+# under, the Data Collective, the MPL's address, a browser's user agent -- and Firefox the browser, which is a name
+# of the translator only beside a word of translating on its own line ("engine" there may be the browser's own).
+# Mozilla is the MODELS' MAKER everywhere else, with or without a word of translating beside it.
+OTHER = re.compile(r"Mozilla\s+Common\s+Voice|Mozilla\s+Data\s+Collective|mozilla\.org/MPL|Mozilla/5\.0"
+                   r"|Mozilla's\s+request\s+not\s+to\s+re-share\s+its\s+datasets", re.I)
 NEAR_BROWSER = re.compile(r"translat|\bmodels?\b|\bservice\b", re.I)
-SCAN = ("lib", "youtube/lib", "youtube/README.md", "markdown/app", "markdown/exlex", "docs", "html-guide/markdown",
-        "serve.py", "install.sh", ".gitignore", "README.md", "CHANGELOG.md")
-SKIP_DIRS = ("lib/mathjax", "lib/fonts", "lib/speechmodel-assets", "__pycache__", "node_modules")
+
+
+def repository_files():
+    """Every file of the repository by its path from REPO: git's list (tracked, and new files git does not
+    ignore), or with no git every file outside DATA and the dot-folders."""
+    try:
+        got = subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "-z"], cwd=str(REPO),
+                             capture_output=True, check=True).stdout.decode("utf-8", "replace")
+        names = [n for n in got.split("\0") if n]
+    except (OSError, subprocess.CalledProcessError):
+        names = []
+        for p in REPO.rglob("*"):
+            rel = p.relative_to(REPO).as_posix()
+            if any(rel == d or rel.startswith(d + "/") for d in DATA) or rel.startswith("."):
+                continue
+            names.append(rel)
+    return sorted(n for n in names if (REPO / n).is_file())
+
+
+def text_of(rel):
+    """The file's text, or None for a file that is not text (a NUL in it)."""
+    try:
+        raw = (REPO / rel).read_bytes()
+    except OSError:
+        return None
+    return None if b"\0" in raw else raw.decode("utf-8", errors="replace")
+
+
+def scanned_files():
+    """[(path, text)] of every text file of Parseh's own that is not ALLOWED or HISTORY."""
+    out = []
+    for rel in repository_files():
+        if rel in ALLOWED or rel in HISTORY or rel.startswith(NOT_SCANNED) or \
+                any(("/" + d) in rel for d in NOT_SCANNED[-4:-2]):
+            continue
+        text = text_of(rel)
+        if text is not None:
+            out.append((rel, text))
+    return out
 
 
 def is_mention(lines, i):
-    """Does line i name the translator?  The engine's name always does; the models' maker or the browser when no
-    other sense holds the word (OTHER, which may run over a line's end) and a word of translating is near."""
+    """Does line i name the translator?  The engine's name always does; the models' maker wherever no other sense
+    holds the word (OTHER, which may run over a line's end); the browser beside a word of translating."""
     line = lines[i]
     if re.search(r"bergamot", line, re.I):
         return True
@@ -272,35 +402,25 @@ def is_mention(lines, i):
     window = prev + " " + line + " " + nxt
     at = len(prev) + 1
     spans = [m.span() for m in OTHER.finditer(window)]
-    bare = OTHER.sub(" ", window)
     for m in NAMES.finditer(line):
         pos = at + m.start()
         if any(a <= pos < b for a, b in spans):
             continue
-        if m.group(0).lower() == "mozilla" and NEAR_MAKER.search(bare):
+        if m.group(0).lower() == "mozilla":
             return True
         if m.group(0).lower() == "firefox" and NEAR_BROWSER.search(OTHER.sub(" ", line)):
             return True
     return False
 
 
-def translator_mentions():
+def translator_mentions(files=None):
     """[(file, line number, line)] where the three names stand as the translator's."""
     out = []
-    for top in SCAN:
-        base = REPO / top
-        if not base.exists():
-            continue
-        for p in ([base] if base.is_file() else sorted(base.rglob("*"))):
-            rel = str(p.relative_to(REPO))
-            if not p.is_file() or any(s in rel for s in SKIP_DIRS) or rel in ALLOWED or rel in HISTORY:
-                continue
-            if p.suffix not in ("", ".py", ".js", ".md", ".html", ".json", ".css", ".sh", ".txt", ".lua", ".tex"):
-                continue
-            lines = p.read_text(encoding="utf-8", errors="replace").split("\n")
-            for i, line in enumerate(lines):
-                if NAMES.search(line) and is_mention(lines, i):
-                    out.append((rel, i + 1, line.strip()))
+    for rel, text in (scanned_files() if files is None else files):
+        lines = text.split("\n")
+        for i, line in enumerate(lines):
+            if NAMES.search(line) and is_mention(lines, i):
+                out.append((rel, i + 1, line.strip()))
     return out
 
 
@@ -311,17 +431,113 @@ class TheNames(unittest.TestCase):
                          "\n".join("  %s:%d  %s" % f for f in found))
 
     def test_the_rule_notices_a_mention(self):
-        """The scan is not blind: a line naming the engine, or the models' maker beside a translation, is found."""
-        with tempfile.TemporaryDirectory(dir=TMP_ROOT) as d:
-            p = Path(d) / "x.md"
-            p.write_text("one\nThe models are Mozilla's, about 20 MB a pair.\nthe engine is bergamot\n"
-                         "Mozilla Common Voice sentences are translated by CoVoST.\nIt was tried in Firefox.\n",
-                         encoding="utf-8")
-            with mock.patch.object(sys.modules[__name__], "SCAN", (str(p),)), \
-                    mock.patch.object(sys.modules[__name__], "REPO", Path("/")):
-                got = [n for _f, n, _l in translator_mentions()]
-        self.assertEqual(got, [2, 3])
+        """The scan is not blind: a line naming the engine, the models' maker with or without a word of translating
+        beside it, or the browser beside one, is found; Common Voice, the MPL and the browser alone are not."""
+        text = ("one\nThe models are Mozilla's, about 20 MB a pair.\nthe engine is bergamot\n"
+                "Mozilla Common Voice sentences are translated by CoVoST.\nIt was tried in Firefox.\n"
+                "# Get the files from Mozilla.\nsee https://www.mozilla.org/MPL/2.0/\n"
+                "the service Firefox Translations uses\n")
+        got = [n for _f, n, _l in translator_mentions([("x.md", text)])]
+        self.assertEqual(got, [2, 3, 6, 8])
 
+    def test_every_text_file_of_parseh_is_scanned(self):
+        """The places the review found unscanned are scanned: the video door's server, the root page, the guide's
+        engine and assets, the workflows, environment.yml, a .yml or an .svg -- and the provider's files are not."""
+        names = {rel for rel, _t in scanned_files()}
+        for rel in ("youtube/serve.py", "index.html", "html-guide/engine/site.py", "html-guide/assets/guide.js",
+                    "environment.yml", ".github/workflows/release.yml", "html-guide/assets/favicon.svg",
+                    "lib/lookuppage.py", "lib/sw.js", "lib/mt.js", "lib/translators.py", "serve.py"):
+            if (REPO / rel).is_file():
+                self.assertIn(rel, names)
+        self.assertGreater(len(names), 600, "the whole repository, not a list of folders")
+        for rel in ALLOWED | HISTORY:
+            self.assertNotIn(rel, names)
+        self.assertFalse([n for n in names if n.startswith(("tests/", "html-guide/site/"))])
+
+
+
+class Seam(unittest.TestCase):
+    """EVERY USER GOES THROUGH THE SEAM (S1 5.1): no file of Parseh but the registry reaches the provider's module
+    or its page-side adapter by name; the pages translate only through lib/mt.js (ParsehMT), the offline worker
+    refuses the seam's whole address, and a page never names an engine."""
+
+    def test_only_the_registry_imports_the_provider(self):
+        imports = re.compile(r"^\s*(?:import\s+[\w\s,]*\bgetmt\b|from\s+getmt\s+import)|importlib\.import_module\(\s*[\"']getmt",
+                             re.M)
+        hits = [rel for rel, text in scanned_files() if rel.endswith(".py") and imports.search(text)]
+        self.assertEqual(hits, [], "a module that reaches the first provider without the registry")
+        self.assertIn("getmt", translators.ORDER)
+
+    def test_no_page_loads_the_adapter_or_names_an_engine(self):
+        """A page loads the seam (lib/mt.js) and nothing of a provider's: the adapter is served by the seam's own
+        address (/mt/api/adapter/<id>.js, from the registry's descriptor), never written in a page; and no script
+        outside the seam and the adapters calls ParsehMT.engine or names a provider's id."""
+        ids = [p.PROVIDER["id"] for p in translators.providers()]
+        engines = [p.PROVIDER["engine"] for p in translators.providers()]
+        word = re.compile(r"getmt\.js|ParsehMT\.engine\(|['\"](?:%s)['\"]" % "|".join(map(re.escape, ids + engines)))
+        hits = []
+        for rel, text in scanned_files():
+            if rel in ("lib/mt.js", "lib/translators.py", "serve.py") or not rel.endswith((".js", ".html", ".py")):
+                continue
+            for i, line in enumerate(text.split("\n"), 1):
+                if word.search(line):
+                    hits.append("%s:%d  %s" % (rel, i, line.strip()))
+        self.assertEqual(hits, [])
+
+    def test_the_offline_worker_refuses_the_seams_address(self):
+        """lib/sw.js keeps nothing of a translator and names none: its one rule refuses the seam's address (mt/,
+        translators.URL) offline, which every translator's model, adapter and answer is under."""
+        sw = (REPO / "lib" / "sw.js").read_text(encoding="utf-8")
+        block = sw[sw.index("const NEEDS_COMPUTER = ["):]
+        block = block[:block.index("];")]
+        self.assertIn(r"/\/mt\//", block)
+        self.assertEqual(translators.URL, "/mt/")
+        with tempfile.TemporaryDirectory(dir=TMP_ROOT) as d, \
+                mock.patch.object(getmt, "MT_DIR", d), mock.patch.object(getmt, "ENGINE_DIR", d + "/engine"), \
+                mock.patch.object(translators, "MT_DIR", d), mock.patch.dict(os.environ, {translators.ENV: ""}):
+            old_install(Path(d))
+            desc = translators.describe("it", "en")
+        for url in list(desc["files"].values()) + [desc["script"]]:
+            self.assertTrue(url.startswith(translators.URL), url)
+
+
+class Harnesses(unittest.TestCase):
+    """The harnesses that serve the pages (tests/cardkit_harness.py serve_it, and tests/words_harness.py point,
+    which the Words suites build their trees with) point the translators' mt/ at the tree: a page they serve
+    never reads the checkout's own mt/ (the review's 5)."""
+
+    def test_point_mt_points_every_module_at_the_tree(self):
+        sys.path.insert(0, str(REPO / "tests"))
+        import cardkit_harness
+        import getsyn
+        keep = [mock.patch.object(m, n, getattr(m, n)) for m, n in
+                ((getmt, "MT_DIR"), (getmt, "ENGINE_DIR"), (translators, "MT_DIR"), (getsyn, "MT_DIR"), (getsyn, "OUT"))]
+        for k in keep:
+            k.start()
+            self.addCleanup(k.stop)
+        # as the checkout has them
+        getmt.MT_DIR = translators.MT_DIR = getsyn.MT_DIR = str(REPO / "mt")
+        tmp = Path(TMP_ROOT) / "never-made"
+        cardkit_harness.point_mt(tmp)
+        mt = str(tmp / "root" / "mt")
+        self.assertEqual([getmt.MT_DIR, getmt.ENGINE_DIR, translators.MT_DIR, getsyn.MT_DIR, getsyn.OUT],
+                         [mt, mt + os.sep + "engine", mt, mt, mt + os.sep + "synonyms.en.json"])
+        # a suite that pointed them at its own first keeps it
+        getmt.MT_DIR = translators.MT_DIR = "/elsewhere/mt"
+        getsyn.MT_DIR = str(REPO / "mt")
+        cardkit_harness.point_mt(tmp)
+        self.assertEqual([getmt.MT_DIR, translators.MT_DIR, getsyn.MT_DIR], ["/elsewhere/mt"] * 3)
+
+    def test_the_serving_harnesses_call_it(self):
+        import ast
+
+        def calls(path, func):
+            tree = ast.parse((REPO / "tests" / path).read_text(encoding="utf-8"))
+            fn = [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == func][0]
+            return any(isinstance(c, ast.Call) and getattr(c.func, "attr", getattr(c.func, "id", "")) == "point_mt"
+                       for c in ast.walk(fn))
+        self.assertTrue(calls("cardkit_harness.py", "serve_it"))
+        self.assertTrue(calls("words_harness.py", "point"))
 
 if __name__ == "__main__":
     unittest.main()
