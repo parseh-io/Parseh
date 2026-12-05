@@ -156,6 +156,9 @@ class PairPage(unittest.TestCase):
         import wordspage
         self.assertIsNone(wordspage.machine_state("fa", "it"))
         self.assertIsNone(wordspage.machine_state("it", "fa"))
+        # a variety: Egyptian Arabic has no model, though Arabic has one
+        self.assertIsNone(wordspage.machine_state("ar.egy", "en"))
+        self.assertIsNotNone(wordspage.machine_state("ar", "en"))
 
     def test_the_made_up_translator_answers_through_the_seam(self):
         import wordspage
@@ -164,6 +167,22 @@ class PairPage(unittest.TestCase):
         self.assertTrue(m["have"])
         self.assertEqual(m["name"], "The made-up translator of the tests")
 
+
+
+class Guide(unittest.TestCase):
+    """S1 5.2: "The guide's Words pages say it as built: the packs hold no machine translation; a machine's reading
+    is made on your own computer or device when you ask for it, and kept nowhere."  Read from the guide's source
+    (html-guide/markdown/words), the page that tells a machine's reading, and the door's first page."""
+
+    def test_the_words_pages_say_it(self):
+        words = REPO / "html-guide" / "markdown" / "words"
+        origin = " ".join((words / "origin.md").read_text(encoding="utf-8").split())
+        self.assertIn("The packs hold no machine translation. A machine's reading is made on your own computer or "
+                      "device when you ask for it, and kept nowhere.", origin)
+        self.assertIn("never on a sentence a person translated, never on the word alone", origin)
+        self.assertIn("Show a machine's reading", origin)
+        first = " ".join((words / "_index.md").read_text(encoding="utf-8").split())
+        self.assertIn("the packs hold none", first)
 
 if __name__ == "__main__":
     unittest.main()
