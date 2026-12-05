@@ -63,6 +63,9 @@ def run(ch):
     if k == "not_key":
         ks = key_of(c, ch["form"])
         return ("PASS" if w not in ks else "FAIL"), "is %s" % (ks or "no word's")
+    if k == "no_word":
+        ks = key_of(c, ch["form"])
+        return ("PASS" if not ks else "FAIL"), "is %s" % (ks or "no word's")
     if k == "absent":
         r = word(c, w)
         return ("PASS" if not r else "FAIL"), ("level %s, %s sentences" % (r[2], r[3]) if r else "absent")
@@ -85,6 +88,8 @@ def run(ch):
         ok = bool(r and (r[4] or m))
         return ("PASS" if ok else "FAIL"), ("gloss %r, main %r" % (r[4][:30], m) if r else "absent")
     if k == "no_affix_heads":
+        # only a head written as an affix (-gate, de-): German Suffix, das Suffix, is an ordinary noun and a
+        # word (decided by the owner 2026-12-05), whatever its gloss says
         bad = [h for (h,) in c.execute("SELECT head FROM word") if len(h) > 1 and (h.startswith("-") or h.endswith("-"))]
         return ("PASS" if not bad else "FAIL"), "%d: %s" % (len(bad), bad[:8])
     if k == "no_other_script":

@@ -183,6 +183,24 @@ class Pages(Case):
         c.close()
         self.assertEqual(lookup.headwords("it", "i")[0]["senses"], ["and"])
 
+    def test_a_translations_subpage_is_joined_to_its_word(self):
+        # 4.2: English Wiktionary keeps the biggest tables on "water/translations"; the reader files them
+        # under water, where the pack reads its word's tables
+        db = lookup.path_for("en")
+        build(db, [{"word": "water", "pos": "noun", "senses": [{"glosses": ["A clear liquid"]}]},
+                   {"word": "water/translations", "pos": "noun", "senses": [{"glosses": ["A clear liquid"]}],
+                    "translations": [{"lang": "Italian", "code": "it", "sense": "liquid", "word": "acqua"},
+                                     {"lang": "Persian", "code": "fa", "sense": "liquid", "word": "آب"}]}],
+              code="en")
+        heads = lookup.headwords("en", "water")
+        self.assertTrue(heads)
+        self.assertEqual({h["headword"] for h in heads}, {"water"})
+        got = [(t["lang"], t["word"]) for h in heads for t in lookup.translations("en", h["entry"])]
+        self.assertEqual(sorted(got), [("fa", "آب"), ("it", "acqua")])
+        c = sqlite3.connect(db)
+        self.assertFalse(c.execute("SELECT 1 FROM entry WHERE headword LIKE '%/%'").fetchall())
+        c.close()
+
     def test_a_row_filed_under_a_region_is_its_languages(self):
         # "he" and "and" have their Persian rows only under "Iranian Persian" (fa-ira); Classical Persian
         # (fa-cls) and Dari (prs, a code of its own) stay out

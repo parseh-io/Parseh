@@ -277,6 +277,20 @@ class Sentences(Tree):
         self.assertIn(many[0], srcs)
         self.assertEqual(sorted(set(srcs) - set(many)), sorted(x[0] for x in PIANO_PLAN))
 
+    def test_the_pool_holds_each_sentence_once_in_the_other_direction_too(self):
+        # brief 1.1, "check the other direction too": English learned, one English sentence with many Italian
+        # translations (tu, Lei, voi, masculine, feminine), as en-it's "Have you ever climbed Mt. Fuji?"
+        many = "Our plan is simple and we know it."
+        copies = [(many, "Variante %d: il nostro piano è semplice e lo sappiamo." % i)
+                  for i in range(wordpack.POOL + 8)]
+        plan = [(e, i) for i, e in PIANO_PLAN]
+        self.corpus("en", "it", copies + plan + [(e, i) for i, e in FILLER_IT])
+        c = self.build("en", "it")
+        srcs = [s["src"] for s in self.sents(c, "plan")]
+        self.assertEqual(len(srcs), 5, srcs)
+        self.assertEqual(srcs.count(many), 1, srcs)
+        self.assertEqual(sorted(set(srcs) - {many}), sorted(e for e, _i in plan))
+
     def test_the_pool_takes_a_sentence_once_and_keeps_it_when_it_is_pushed_out(self):
         # push(): a copy of a sentence already in the pool is turned away; one pushed out of the
         # pool may come back
@@ -1035,6 +1049,19 @@ class NoAnalyzer(Tree):
         self.same_with_and_without("ca", {
             "soc": lambda prev: ("soc", "NOUN") if prev.lower() == "al" else ("ser", "AUX"),
             "socs": lambda _p: ("soc", "NOUN")}, ("soc", "ser"))
+
+    def test_the_analyzer_s_step_and_has_analysis_are_gone_from_the_list_the_pages_and_the_docs(self):
+        # S1 W1: "has.analysis leaves the pack and every page and document line that reads it. The lost step
+        # `analyzer: another word's` leaves the list."  The list itself, then what reads a pack's `has`
+        import re
+        self.assertFalse([s for s in wordpack.STEPS if "analy" in s.lower()], wordpack.STEPS)
+        reads = re.compile(r"""has\s*(?:\.\s*analysis\b|\[\s*["']analysis["']\s*\])|["']analysis["']\s*:""")
+        for rel in ("lib/wordpack.py", "lib/wordgen.py", "lib/words.js", "lib/wordspage.py", "lib/wordjobs.py",
+                    "docs/words.md"):
+            with open(os.path.join(ROOT, rel), encoding="utf-8") as fh:
+                text = fh.read()
+            self.assertFalse(reads.findall(text), rel)
+            self.assertNotIn("analyzer: another word", text, rel)
 
     def test_the_builder_never_imports_the_analyzer(self):
         import ast
@@ -2017,6 +2044,39 @@ class WhichWord(Tree):
         self.assertIsNone(c.execute("SELECT 1 FROM word WHERE key = 'bel'").fetchone())
         self.assertIn("bel", {s["form"] for s in self.sents(c, "bello")})
 
+    def test_a_spelling_s_page_joins_its_word_in_every_language(self):
+        # 2.5 "For every language": Hindi's nuqtaless forms (the brief's own), Persian's unhamzated one,
+        # English's alternative spelling -- each page's sentences are its word's, and it is no word apart
+        cases = {
+            "hi": ([("मुझे पानी की जरूरत है।", "I need water."), ("उसे मदद की जरूरत है।", "He needs help."),
+                    ("हमें समय की ज़रूरत है।", "We need time."), ("यह घर बड़ा है।", "This house is big."),
+                    ("वह घर पर है।", "He is at home.")],
+                   [(1, "ज़रूरत", "noun", "need, necessity", []), (2, "जरूरत", "noun", "nuqtaless form of ज़रूरत", []),
+                    (3, "घर", "noun", "house, home", [])], "जरूरत", "ज़रूरत"),
+            "fa": ([("این کار استمنا است.", "This act is masturbation."), ("او از استمنا گفت.", "He spoke of masturbation."),
+                    ("کتاب استمناء را خواند.", "He read the book on masturbation."), ("این کتاب خوب است.", "This book is good."),
+                    ("کتاب روی میز است.", "The book is on the table.")],
+                   [(1, "استمناء", "noun", "masturbation", []), (2, "استمنا", "noun", "unhamzated form of استمناء", []),
+                    (3, "کتاب", "noun", "book", [])], "استمنا", "استمناء"),
+            "en": ([("The colour of the sky is blue.", "Il colore del cielo è blu."),
+                    ("What colour is your car?", "Di che colore è la tua macchina?"),
+                    ("I like the color red.", "Mi piace il colore rosso."), ("The sky is blue.", "Il cielo è blu."),
+                    ("My car is red.", "La mia macchina è rossa.")],
+                   [(1, "color", "noun", "The property of light", []), (2, "colour", "noun", "Alternative spelling of color", []),
+                    (3, "sky", "noun", "The air above", [])], "colour", "color")}
+        for code, (rows, entries, form, word) in cases.items():
+            with self.subTest(code):
+                self.tearDown()
+                self.setUp()
+                gloss = "it" if code == "en" else "en"
+                self.corpus(code, gloss, rows)
+                self.dictionary(code, entries)
+                with patch.object(wordpack, "GRAMMAR_RANK", 0):
+                    c = self.build(code, gloss)
+                self.assertEqual(self.key_of(c, form), word)
+                self.assertIsNone(c.execute("SELECT 1 FROM word WHERE key = ?", (form,)).fetchone())
+                self.assertIn(form, {s["form"] for s in self.sents(c, word)})
+
     # -- 3.3: names -------------------------------------------------------------------------------------
     def test_an_english_name_with_a_noun_page_is_a_name(self):
         # George has a page as a noun too (a slang word); English does not write its nouns with a capital, so
@@ -2089,6 +2149,29 @@ class WhichWord(Tree):
         keys = {k for (k,) in c.execute("SELECT key FROM word")}
         self.assertIn("know", keys)
         self.assertIn("i", keys)
+
+    def test_a_numeral_stays_whatever_its_other_pages_and_up_keeps_its_adverb(self):
+        # 3.1: "A pronoun and a numeral always stay": one also has a particle's page ("a, an"), and every
+        # sentence translates it un/uno, an Italian article -- the grammar line named in each -- and it stays.
+        # up, a preposition and an adverb, stays with sentences that say su (one of 3.1's list: know, can, out,
+        # up, off, one, times)
+        rows = [("I have one dog.", "Ho un cane."), ("Give me one book.", "Dammi un libro."),
+                ("She has one brother.", "Lei ha un fratello."), ("We want one apple.", "Vogliamo una mela."),
+                ("Look up.", "Guarda su."), ("Go up now.", "Vai su adesso."), ("Come up here.", "Vieni su qui."),
+                ("The dog is big.", "Il cane è grande."), ("The book is old.", "Il libro è vecchio.")]
+        self.corpus("en", "it", rows + [(e, i) for i, e in FILLER_IT])
+        self.dictionary("en", [(1, "one", "num", "The number 1.", []),
+                               (2, "one", "particle", "a, an (indefinite)", []),
+                               (3, "up", "prep", "From a lower to a higher point on.", []),
+                               (4, "up", "adv", "To a higher place.", []),
+                               (5, "dog", "noun", "A mammal.", []), (6, "book", "noun", "A collection of pages.", [])])
+        add_tables(lookup.path_for("en"), [(2, 0, 0, "indefinite", "it", "uno"), (2, 0, 0, "indefinite", "it", "un"),
+                                           (4, 0, 0, "higher", "it", "su"), (5, 0, 0, "animal", "it", "cane"),
+                                           (6, 0, 0, "pages", "it", "libro")])
+        c = self.build("en", "it")
+        keys = {k for (k,) in c.execute("SELECT key FROM word")}
+        self.assertIn("one", keys)
+        self.assertIn("up", keys)
 
     def test_a_gloss_verb_s_forms_are_all_read_however_many(self):
         # potere has 256 forms in the Italian dictionary and posso came after the 200th: can, whose
@@ -2194,6 +2277,57 @@ class WhichWord(Tree):
         self.assertIn("boh", b.names)
         self.assertEqual(b.interjections, {"boh"})
         self.assertIn("ciao", b.words)
+
+    def test_a_social_word_stays_whatever_the_gloss_language(self):
+        # 3.7: "read against the dictionary's English meaning whatever the gloss language": Spanish hola and
+        # Catalan adeu glossed in French and in Italian stay; uf ("phew") goes as boh does
+        cases = {("es", "fr"): ([("Hola, ¿cómo estás?", "Salut, comment vas-tu ?"), ("Hola a todos.", "Salut tout le monde."),
+                                 ("Ella me dijo hola.", "Elle m'a dit salut."), ("Uf, qué calor.", "Ouf, quelle chaleur."),
+                                 ("Uf, estoy cansado.", "Ouf, je suis fatigué."), ("Él dijo uf.", "Il a dit ouf."),
+                                 ("El perro duerme.", "Le chien dort."), ("El perro es grande.", "Le chien est grand.")],
+                                [(1, "hola", "intj", "hello", []), (2, "uf", "intj", "phew", []),
+                                 (3, "perro", "noun", "dog", [])], "hola", "uf"),
+                 ("ca", "it"): ([("Adeu, fins demà.", "Ciao, a domani."), ("Adeu a tothom.", "Ciao a tutti."),
+                                 ("Em va dir adeu.", "Mi ha detto ciao."), ("Ui, quin fred.", "Uh, che freddo."),
+                                 ("Ui, estic cansat.", "Uh, sono stanco."), ("Ell va dir ui.", "Lui ha detto uh."),
+                                 ("El gos dorm.", "Il cane dorme."), ("El gos és gran.", "Il cane è grande.")],
+                                [(1, "adeu", "intj", "goodbye", []), (2, "ui", "intj", "ouch, oops", []),
+                                 (3, "gos", "noun", "dog", [])], "adeu", "ui")}
+        for (code, gloss), (rows, entries, social, other) in cases.items():
+            with self.subTest(code + "-" + gloss):
+                self.tearDown()
+                self.setUp()
+                self.corpus(code, gloss, rows)
+                self.dictionary(code, entries)
+                b = self.loaded(code, gloss)
+                self.assertIn(social, b.words)
+                self.assertNotIn(other, b.words)
+                self.assertEqual(b.interjections, {other})
+
+    def test_in_an_english_pack_the_word_itself_is_read_and_a_title_stays(self):
+        # 3.7: hello stays by its own spelling; uh, hmm and wow go; titles (Dr, Miss, Major) stay
+        rows = [("Hello, how are you?", "Ciao, come stai?"), ("Hello everyone!", "Ciao a tutti!"),
+                ("She said hello to me.", "Mi ha detto ciao."),
+                ("Uh, I don't know.", "Ehm, non lo so."), ("Uh, wait a moment.", "Ehm, aspetta un momento."),
+                ("Hmm, let me think.", "Mmm, fammi pensare."), ("Hmm, that is strange.", "Mmm, è strano."),
+                ("Wow, what a view!", "Wow, che vista!"), ("Wow, that is big.", "Wow, è grande."),
+                ("Dr Smith is at the hospital.", "Il dottor Smith è in ospedale."),
+                ("Ask Dr Brown about it.", "Chiedi al dottor Brown."), ("The Dr is busy today.", "Il dottore è occupato oggi."),
+                ("Miss Jones teaches music.", "La signorina Jones insegna musica."),
+                ("Good morning, Miss Lee.", "Buongiorno, signorina Lee."), ("Excuse me, Miss.", "Mi scusi, signorina."),
+                ("Major Brown is here.", "Il maggiore Brown è qui."), ("The Major gave an order.", "Il maggiore diede un ordine."),
+                ("Yes, Major.", "Sì, maggiore.")]
+        self.corpus("en", "it", rows + [(e, i) for i, e in FILLER_IT])
+        self.dictionary("en", [(1, "hello", "intj", "A greeting.", []), (2, "uh", "intj", "Expression of hesitation.", []),
+                               (3, "hmm", "intj", "Expression of thought.", []), (4, "wow", "intj", "Expression of wonder.", []),
+                               (5, "Dr", "noun", "Abbreviation of doctor: a title.", []),
+                               (6, "Miss", "noun", "A title for an unmarried woman.", []),
+                               (7, "major", "noun", "A military rank.", ["Major"])])
+        b = self.loaded("en", "it")
+        self.assertIn("hello", b.words)
+        self.assertEqual(b.interjections, {"uh", "hmm", "wow"})
+        for k in ("dr", "miss", "major"):
+            self.assertIn(k, b.words)
 
     # -- 7.2: a basic concept that sits deeper -----------------------------------------------------------------
     def test_a_basic_concept_s_word_deeper_down_is_moved_to_the_end_of_level_2(self):
@@ -2682,6 +2816,21 @@ class Meanings(Tree):
         got = {k: [p for (p,) in c.execute("SELECT pid FROM pict WHERE key = ?", (k,))] for k in ("cane", "correre")}
         self.assertEqual(got, {"cane": [10], "correre": []})
 
+    def test_a_verb_takes_the_pictogram_arasaac_files_as_a_verb(self):
+        # 7.1, the other side: the same verb, its English keyword typed a verb (3), takes the picture
+        self.corpus("it", "en", CANE + FILLER_IT + [
+            ("Tom corre nel parco ogni mattina presto.", "Tom runs in the park every morning early."),
+            ("Mio fratello corre molto veloce oggi.", "My brother runs very fast today.")])
+        self.dictionary("it", ITALIAN_DICT + [(20, "correre", "verb", "to run", ["corre"])])
+        with open(os.path.join(self.dirs["arasaac"], "index.en.json"), "w", encoding="utf-8") as f:
+            json.dump({"format": 1, "locale": "en", "words": {"10": [{"k": "dog"}], "50": [{"k": "run", "t": 3}],
+                                                                "51": [{"k": "run", "t": 2}]}}, f)
+        with open(os.path.join(self.dirs["arasaac"], "pictograms.json"), "w", encoding="utf-8") as f:
+            json.dump({"format": 1, "pictograms": {"10": {"f": 0}, "50": {"f": 0}, "51": {"f": 0}}}, f)
+        c = self.build()
+        got = {k: [p for (p,) in c.execute("SELECT pid FROM pict WHERE key = ?", (k,))] for k in ("cane", "correre")}
+        self.assertEqual(got, {"cane": [10], "correre": [50]})        # the verb's, not the noun's (a run)
+
 
 
 class SecondEvaluationFaults(Tree):
@@ -2891,24 +3040,27 @@ class SecondEvaluationChecks(Tree):
     # -- gasp and groan at level 2: the list's line of a caption ------------------------------------------------
     def test_a_form_s_list_line_ranks_the_word_only_where_the_corpus_writes_the_form(self):
         # the subtitle list counts its captions: gasps (1,144th) and groans (1,314th) gave gasp and groan level 2,
-        # where gasp's own line is the 5,808th.  The corpus writes gasp more than gasps: gasps' line is not
+        # where gasp's own line is the 5,808th (groan's, here, after it).  The corpus writes gasp more than gasps: gasps' line is not
         # gasp's.  walks, which the corpus writes more often than walk, still ranks walk
         filler = ["word%02d" % i for i in range(40)]
         rows = []
         for i, f in enumerate(filler):
             rows += [("%s %s." % (f, f), "%s." % f)] * (60 - i)
         rows += [("gasp gasp.", "gasp.")] * 4 + [("gasps gasps.", "gasps.")]
+        rows += [("groan groan.", "groan.")] * 3 + [("groans groans.", "groans.")]
         rows += [("walks walks.", "walks.")] * 5 + [("walk walk.", "walk.")] * 2
         self.corpus("en", "it", rows)
         self.dictionary("en", [(1, "gasp", "verb", "To draw in the breath suddenly.", ["gasps", "gasped"]),
-                               (2, "walk", "verb", "To move on the feet.", ["walks", "walked"])]
+                               (2, "walk", "verb", "To move on the feet.", ["walks", "walked"]),
+                               (3, "groan", "verb", "To make a low sound of pain.", ["groans", "groaned"])]
                         + [(10 + i, f, "noun", "a thing", []) for i, f in enumerate(filler)])
-        lines = ["word00", "gasps", "walks"] + filler[1:] + ["walk", "gasp"]
+        lines = ["word00", "gasps", "walks", "groans"] + filler[1:] + ["walk", "gasp", "groan"]
         with open(os.path.join(self.dirs["corpus"], "en.freq.txt"), "w", encoding="utf-8") as f:
             f.write("\n".join(lines) + "\n")
         b = WhichWord.loaded(self, "en", "it")
         self.assertEqual(b.words["walk"].freq, lines.index("walks") + 1)
         self.assertEqual(b.words["gasp"].freq, lines.index("gasp") + 1)
+        self.assertEqual(b.words["groan"].freq, lines.index("groan") + 1)
 
     # -- names: scott (English in Italian), molly (German) ------------------------------------------------------
     def test_a_name_seldom_in_the_middle_of_its_sentences_is_told_by_its_translations(self):
@@ -2944,7 +3096,7 @@ class SecondEvaluationChecks(Tree):
         self.assertIn("tennis", self.keys(c))
         self.assertIn("buch", self.keys(c))
 
-    # -- heads that are no words: -gate, -2, n/t (Suffix is a German noun: its check was wrong) -----------------
+    # -- heads that are no words: -gate, -2, n/t (Suffix is a German noun, a word: decided by the owner 2026-12-05) --
     def test_an_affix_s_spelling_a_head_with_no_letter_or_a_slash_is_never_a_head(self):
         rows = [("Will you take me to the gate?", "Mi porti al cancello?"),
                 ("It is time to shut the gate.", "È ora di chiudere il cancello."),
@@ -2984,6 +3136,33 @@ class SecondEvaluationChecks(Tree):
         self.assertNotIn("أوه", self.keys(c))
         self.assertIn("كتاب", self.keys(c))
 
+    # -- grouping: German einen and Hindi खैर are no word's --------------------------------------------------------
+    def test_a_form_of_a_word_left_out_is_no_word_s(self):
+        # S1 2.3 "German einen is no word's (a form of ein)": ein is an article, left out of every pack, and
+        # einen is not the verb einen (to unite) instead.  Hindi खैर is ख़ैर's nuqtaless spelling, and ख़ैर is
+        # first an interjection (well, anyway), left out (3.7): खैर is no word's, not the catechu tree's
+        de = ([("Ich habe einen Hund.", "I have a dog."), ("Er kauft einen Hund.", "He buys a dog."),
+               ("Wir sehen einen Hund.", "We see a dog."), ("Der Hund schläft.", "The dog sleeps."),
+               ("Der Hund ist groß.", "The dog is big.")],
+              [(1, "ein", "article", "a, an", ["einen", "eine", "einem"]),
+               (2, "einen", "verb", "to unite", ["einte"]), (3, "Hund", "noun", "dog", [])], "einen", "Hund")
+        hi = ([("खैर, कोई बात नहीं।", "Well, never mind."), ("खैर, चलो घर चलें।", "Anyway, let's go home."),
+               ("खैर, अब बताओ।", "Well, now tell me."), ("खैर, मैं जाता हूँ।", "Anyway, I am going."),
+               ("ख़ैर, अब बताओ।", "Well, now tell me."), ("यह घर बड़ा है।", "This house is big."),
+               ("वह घर पर है।", "He is at home.")],
+              [(1, "ख़ैर", "intj", "well, anyway", []), (2, "खैर", "noun", "nuqtaless form of ख़ैर", []),
+               (3, "खैर", "noun", "catechu tree", []), (4, "घर", "noun", "house, home", [])], "खैर", "घर")
+        for code, (rows, entries, form, kept) in (("de", de), ("hi", hi)):
+            with self.subTest(code):
+                self.tearDown()
+                self.setUp()
+                self.corpus(code, "en", rows)
+                self.dictionary(code, entries)
+                with patch.object(wordpack, "GRAMMAR_RANK", 0):
+                    c = self.build(code, "en")
+                self.assertEqual([k for (k,) in c.execute("SELECT key FROM form WHERE form = ?", (form,))], [])
+                self.assertIn(kept.lower(), self.keys(c))
+
     # -- another script: so, OK, G in Chinese; AIDS, web, TEL ... in Japanese ------------------------------------
     def test_a_head_written_only_in_another_script_is_no_word(self):
         # Japanese AIDS and web head the katakana エイズ and ウェブ, which the dictionary gives as their spellings;
@@ -3002,6 +3181,34 @@ class SecondEvaluationChecks(Tree):
         heads = self.heads(c)
         self.assertFalse({"AIDS", "web"} & heads, heads)
         self.assertIn("Tシャツ", heads)
+
+    def test_the_brief_s_own_words_with_a_latin_letter_stay_in_chinese_and_japanese(self):
+        # S1 2.3: "A head with Latin letters passes when the dictionary has it as an entry of the language
+        # (T恤, X光, Eメール, PETボトル)"; what remains, so and OK in Chinese (好 and 所 filed only as their
+        # forms here), is no word
+        zh = ([(1, "T恤", "noun", "T-shirt", []), (2, "X光", "noun", "X-ray", []), (3, "OK", "intj", "okay", ["好"]),
+               (4, "so", "noun", "a Latin page", ["所"]), (5, "我", "pron", "I, me", []), (6, "买", "verb", "to buy", []),
+               (7, "红", "adj", "red", []), (8, "医生", "noun", "doctor", [])],
+              [("我买T恤。", "I buy a T-shirt."), ("红T恤。", "A red T-shirt."), ("我的T恤。", "My T-shirt."),
+               ("医生X光。", "The doctor's X-ray."), ("我X光。", "My X-ray."), ("X光好。", "The X-ray is good."),
+               ("好。", "OK."), ("我好。", "I am good."), ("医生好。", "The doctor is good."),
+               ("所好。", "The place is good.")], ("T恤", "X光"))
+        ja = ([(1, "Eメール", "noun", "e-mail", []), (2, "PETボトル", "noun", "PET bottle", []),
+               (3, "私", "pron", "I", []), (4, "赤い", "adj", "red", []), (5, "送る", "verb", "to send", [])],
+              [("私のEメール。", "My e-mail."), ("Eメールを送る。", "I send an e-mail."), ("赤いEメール。", "A red e-mail."),
+               ("私のPETボトル。", "My PET bottle."), ("赤いPETボトル。", "A red PET bottle."),
+               ("PETボトルを送る。", "I send a PET bottle.")], ("Eメール", "PETボトル"))
+        for code, (entries, rows, stay) in (("zh", zh), ("ja", ja)):
+            with self.subTest(code):
+                self.tearDown()
+                self.setUp()
+                self.dictionary(code, entries)
+                self.corpus(code, "en", rows)
+                c = self.build(code, "en")
+                heads = self.heads(c)
+                for h in stay:
+                    self.assertIn(h, heads)
+                self.assertFalse({h for h in heads if not any(ord(ch) > 0x2e7f for ch in h)}, heads)
 
     # -- basic concepts deeper than level 2: French sucer, German breit -------------------------------------------
     def test_a_basic_concept_is_moved_up_though_another_word_s_page_names_it_first(self):
