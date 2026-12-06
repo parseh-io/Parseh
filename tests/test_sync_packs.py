@@ -72,6 +72,10 @@ class Packs(unittest.TestCase):
         self._hooks = (list(X.ON_TAKEN), list(X.BEFORE_PULL), list(X.AFTER_PULL), list(X.ON_SETTLED))
         R.install()
         self.was = (syncpacks.is_device, tasks.STORE, lookuppage.disk_free, metered.is_metered)
+        # the tasks this test runs live in tasks' memory too, which outlives the folder: they go with it (a fetched
+        # pack's "words" task for it-en, left in memory, was the next module's build -- test_wordspage, a0.8.0 F1)
+        with tasks._LOCK:
+            self._tasks_was = dict(tasks._TASKS)
         syncpacks.is_device = lambda: self.w._stack[-1] is self.B
         self.tmp = tempfile.mkdtemp(prefix="syncpacks-", dir=os.environ.get("TMPDIR"))
         self.addCleanup(shutil.rmtree, self.tmp, True)
@@ -86,6 +90,9 @@ class Packs(unittest.TestCase):
 
     def restore(self):
         syncpacks.is_device, tasks.STORE, lookuppage.disk_free, metered.is_metered = self.was
+        with tasks._LOCK:
+            tasks._TASKS.clear()
+            tasks._TASKS.update(self._tasks_was)
         if self._build is None:
             del wordpack.build
         else:
