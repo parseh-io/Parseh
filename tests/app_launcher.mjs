@@ -52,11 +52,34 @@ try {
     await page.context().close();
   }
 
-  // the bridge, called from the page: logged, saved into downloads/, the choice kept
+  // the bridge, called from the page: logged, saved into downloads/, the choice kept.
+  // A QUIET DEVICE once the launch's own work is over: the start's steps after the bind are each a record of work
+  // while they run (a0.7.5 P2) and the start's tidying one when it is long, and a page open meanwhile rightly says them
+  // to the shell (busy, then idle) -- so the launch is waited for (tests/app_device.py writes when each is over), and
+  // then a page that comes finds no work and says nothing, idle above all (faa0a1ba: idle only after work was shown)
+  for (const name of ['launch-steps-done', 'launch-tidied']) {
+    for (let i = 0; !(await Deno.stat(dev.tree + '/' + name).then(() => true, () => false)); i++) {
+      if (i > 1800) throw Error('FAIL: the launch\'s own work never ended (' + name + ')');
+      await new Promise(r => setTimeout(r, 100));
+    }
+  }
+  const quietFrom = dev.calls.length;
+  const launchSaid = dev.calls.filter(c => c.method === 'busy' || c.method === 'idle');
+  if (launchSaid.length) console.log('  (the launch\'s own work, said by the forms\' pages: ' +
+    launchSaid.map(c => c.method + (c.method === 'busy' ? ' ' + (/"line":"([^"]*)"/.exec(c.args) || [])[1] : '')).join(', ') + ')');
+  // the page's watcher (lib/syncprogress.js, a worker) asks /__work, hands the answer to the page, then asks again
+  // with the answer's cursor: once that second ask is out, the page has been handed its first answer -- read the
+  // calls after that, or a check of "said nothing" passes before the page has said anything at all
+  const secondAsk = dev.page.context().waitForEvent('request',
+    {predicate: r => /\/__work\?after=/.test(r.url()), timeout: 30000});
   await dev.open('/');
+  await secondAsk;
   const work = await dev.page.evaluate(async () => (await (await fetch('/__work')).json()));
-  assert(!work.busy && work.work.length === 0 && !dev.calls.some(c => c.method === 'busy' || c.method === 'idle'),
-         'a quiet launch exposes an empty work snapshot and makes no work announcement');
+  const announced = dev.calls.slice(quietFrom).filter(c => c.method === 'busy' || c.method === 'idle');
+  assert(!work.busy && work.work.length === 0 && !announced.length,
+         'once the launch\'s own work is over, a page finds an empty work snapshot and makes no work announcement' +
+         (!work.busy && work.work.length === 0 && !announced.length ? '' :
+          ': /__work said ' + JSON.stringify(work) + ', the bridge was called ' + JSON.stringify(announced)));
   const got = await dev.page.evaluate(async () => [
     await ParsehApp.save('hello.txt', 'text/plain', 'سلام'),
     await ParsehApp.setBackgroundSync('hourly-wifi'), await ParsehApp.backgroundSync(),
@@ -65,8 +88,12 @@ try {
   eq([got[0].saved, got[1], got[2], got[3], got[4].shown], [true, 'hourly-wifi', 'hourly-wifi', 'refused', true],
      'save, setBackgroundSync, backgroundSync, a choice refused, notify');
   eq(await Deno.readTextFile(dev.downloads + '/hello.txt'), 'سلام', 'save wrote the bytes into downloads/ beside the tree');
-  eq(dev.calls.map(c => c.method).filter(m => m !== 'version' && m !== 'deviceId'),
-     ['save', 'setBackgroundSync', 'backgroundSync', 'notify'], 'every call was logged (a refused choice never reached it)');
+  // (the calls from the quiet page on: a form's page above may have said the launch's own work, busy, and been
+  // closed before it ended -- its idle then never comes, as a page that goes away leaves it to the next)
+  eq(dev.calls.slice(quietFrom).map(c => c.method).filter(m => m !== 'version' && m !== 'deviceId'),
+     ['save', 'setBackgroundSync', 'backgroundSync', 'notify'], 'every call was logged (a refused choice never reached it)' +
+     (dev.calls.slice(quietFrom).some(c => c.method === 'busy' || c.method === 'idle') ? ': the work said ' +
+      JSON.stringify(dev.calls.slice(quietFrom).filter(c => c.method === 'busy' || c.method === 'idle')) : ''));
 
   // turned without a reload
   await dev.page.evaluate(() => { window.__stillHere = 1; });

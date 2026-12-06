@@ -356,6 +356,21 @@ def serve_device(tmp, port):
             time.sleep(.05)
         return real_started()
     serve.studio_started = held_started
+    # THE LAUNCH'S OWN WORK OVER (tests/app_launcher.mjs): <tmp>/launch-steps-done once the start's steps after the
+    # bind have run (each is a record of work while it runs, a0.7.5 P2), <tmp>/launch-tidied once the start's tidying
+    # has (shelf_housekeeping, put last by serve.launch_settled) -- so a check of a quiet device waits for the state,
+    # not for a time
+    def noted(fn, name):
+        def run(*a, **k):
+            try:
+                return fn(*a, **k)
+            finally:
+                (tmp / name).write_text("done")
+        return run
+    for name in ("launch-steps-done", "launch-tidied"):       # a restart's launch is a launch of its own
+        (tmp / name).unlink(missing_ok=True)
+    serve._after_bind_steps = noted(serve._after_bind_steps, "launch-steps-done")
+    serve.shelf_housekeeping = noted(serve.shelf_housekeeping, "launch-tidied")
     real_devices = serve.Handler._devices_api
 
     def devices_api(self, method, path):
