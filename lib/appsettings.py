@@ -288,12 +288,16 @@ def summary(now=None, wait=None):
     except Exception:                                   # noqa: BLE001
         pass
     # the last whole sync with each computer (a time, true whenever it is read) and this device's name: what a page
-    # drawn from the last launch's summary (lib/lastknown.py) says before this launch's sync has said anything
-    try:
-        import syncexchange
-        st = syncexchange.status().get("partners", {})
-    except Exception:                                   # noqa: BLE001
-        st = {}
+    # drawn from the last launch's summary (lib/lastknown.py) says before this launch's sync has said anything.
+    # With no partner there is nothing to read, and the exchange's database is not opened for it (as sync_line):
+    # opening it the first time took 1-4 s on a spinning disk, and the summary answers at once (a0.7.3)
+    st = {}
+    if ps:
+        try:
+            import syncexchange
+            st = syncexchange.status().get("partners", {})
+        except Exception:                               # noqa: BLE001
+            st = {}
     try:
         import syncid
         me = syncid.identity().get("name") or ""
