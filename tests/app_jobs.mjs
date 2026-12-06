@@ -48,10 +48,27 @@ async function rect(sel) {
   return await p.evaluate(s => { const e = [...document.querySelectorAll(s)].find(x => x.getClientRects().length && !x.closest('[hidden]'));
     if (!e) return null; e.scrollIntoView({block: 'center'}); const r = e.getBoundingClientRect(); return {x: r.x, y: r.y, w: r.width, h: r.height}; }, sel);
 }
+// WHAT IS TAPPED STANDS STILL FIRST.  A sheet slides in, and a finger that comes down while it slides ends the slide
+// at once (lib/devkit.js, "a tap while it slides in"): a point read while it moved -- two reads 60 ms apart both can
+// be, on a busy computer -- is no longer the button's, and the tap falls on nothing (the send never sent, the
+// "Save, then go on" never saved).  Measured once it has kept its place for six frames and its sheet is in, as
+// tests/app_restart.mjs does
+async function still(sel) {
+  const ok = await p.evaluate(sel => new Promise(done => {
+    const at = () => { const e = [...document.querySelectorAll(sel)].find(x => x.getClientRects().length && !x.closest('[hidden]'));
+                       if (!e) return ''; const sh = e.closest('.dk-sheet'); if (sh && !sh.classList.contains('dk-in')) return '';
+                       const b = e.getBoundingClientRect(); return [b.x, b.y, b.width, b.height].join(','); };
+    let last = at(), same = 0, frames = 0;
+    const look = () => { const now = at(); same = now && now === last ? same + 1 : 0; last = now;
+                         if (same >= 6) done(true); else if (++frames > 1200) done(false); else requestAnimationFrame(look); };
+    requestAnimationFrame(look);
+  }), sel).catch(() => false);
+  if (!ok) throw Error('never stood still: ' + sel + ' on ' + p.url());
+}
 async function tap(sel) {
   const r = await rect(sel);
   if (!r || !r.w) throw Error('nothing to tap: ' + sel + ' on ' + p.url());
-  await sleep(60);
+  await still(sel);
   const r2 = await rect(sel);
   await p.touchscreen.tap(r2.x + r2.w / 2, r2.y + r2.h / 2);
   await sleep(200);
@@ -72,6 +89,13 @@ async function waitFor(fn, arg, ms = 30000, what = '') {
     if (Date.now() - t > ms) throw Error('waited ' + ms + ' ms for ' + (what || String(fn)) + ' on ' + p.url());
     await sleep(200);
   }
+}
+// what a wait for a job's end saw: the PDF sheet's words and the device's jobs, each as it stands
+async function jobsSeen() {
+  const sheet = await p.evaluate(() => ((document.querySelector('.dk-pdf-sheet') || {}).textContent || '').replace(/\s+/g, ' ').slice(0, 300)).catch(e => String(e));
+  const open = await p.evaluate(() => [...document.querySelectorAll('.dk-sheet.dk-in')].map(e => e.className.replace(/\s+/g, '.') + ': ' + e.textContent.replace(/\s+/g, ' ').slice(0, 80))).catch(e => String(e));
+  const jobs = ((await get('/__jobs/list').catch(() => ({json: null}))).json || {}).jobs || [];
+  return 'saw the sheet: ' + JSON.stringify(sheet) + '; sheets open: ' + JSON.stringify(open) + '; jobs: ' + JSON.stringify(jobs.slice(0, 4)).slice(0, 2000);
 }
 async function get(path) {
   const r = await fetch(dev.base + path, {headers: {Cookie: 'parseh_app_key=' + dev.key}});
@@ -425,8 +449,14 @@ async function partB() {
   await waitFor(() => !!document.querySelector('.dk-sheet .dk-job'), null, 8000, 'the job\'s sheet');
   await shot('b07-job-sheet', 'A job\'s sheet in Settings.');
   await tapText('.dk-sheet-foot button', 'Remove from the list');
-  await sleep(1200);
-  check('Remove from the list', await p.evaluate(() => !document.querySelector('[data-jobs-done] .as-jobrow[data-state=failed]')));
+  // the list drawn again without it: waited for, and what it holds said if it does not come
+  let removed = true;
+  try { await waitFor(() => !document.querySelector('[data-jobs-done] .as-jobrow[data-state=failed]'), null, 15000, 'the failed row gone'); }
+  catch (e) { removed = false; }
+  check('Remove from the list', removed, removed ? '' : JSON.stringify(await p.evaluate(() => ({
+    rows: [...document.querySelectorAll('[data-jobs-done] .as-jobrow')].map(r => r.dataset.state + ' ' + r.dataset.job + ' ' + r.textContent.replace(/\s+/g, ' ').slice(0, 60)),
+    sheets: [...document.querySelectorAll('.dk-sheet.dk-in')].map(e => e.textContent.replace(/\s+/g, ' ').slice(0, 80))}))) +
+    ' jobs: ' + JSON.stringify((((await get('/__jobs/list')).json || {}).jobs || []).map(j => [j.id, j.kind, j.state])));
 
   // a document's LaTeX drawing, drawn there
   const made = await dev.devicePost('/studio/api/docs', {markdown: '---\ntitle: Drawn there\nlang: en\n---\n# Drawn there\n\n::::latex\n\\fbox{\\Large drawn there: $x^2+y^2=1$}\n::::\n'});
@@ -459,7 +489,7 @@ async function partB() {
     await waitFor(() => !!document.querySelector('.dk-send-sheet .dk-sheet-foot .dk-primary'), null, 15000, 'the PDF send sheet');
     await tap('.dk-send-sheet .dk-sheet-foot .dk-primary');
     let here = true;
-    try { await waitFor(() => !!document.querySelector('.dk-pdf-sheet .dk-pdf-here'), null, 240000, 'the PDF here'); } catch (e) { here = false; console.log('    ' + e.message); }
+    try { await waitFor(() => !!document.querySelector('.dk-pdf-sheet .dk-pdf-here'), null, 240000, 'the PDF here'); } catch (e) { here = false; console.log('    ' + e.message + ' -- ' + await jobsSeen()); }
     check('the document\'s PDF made there and back here', here);
     if (here) {
       const u = await p.evaluate(() => (document.querySelector('.dk-pdf-sheet .dk-send-sub') || {}).textContent);
@@ -522,7 +552,8 @@ async function editorJobs() {
   await waitFor(() => !!document.querySelector('.dk-sheet.dk-dialog.dk-in'), null, 8000, 'Save first?');
   check('unsaved changes: "Save the changes first?" is asked', /Save the changes first/.test(await p.textContent('.dk-sheet.dk-dialog.dk-in')));
   await tapText('.dk-sheet.dk-dialog.dk-in button', 'Save, then go on');
-  await waitFor(() => !!document.querySelector('.dk-pdf-sheet .dk-tile'), null, 20000, 'the PDF sheet');
+  try { await waitFor(() => !!document.querySelector('.dk-pdf-sheet .dk-tile'), null, 20000, 'the PDF sheet'); }
+  catch (e) { throw Error(e.message + ' -- ' + await jobsSeen()); }
   check('… saved, then the PDF sheet: not made here, a tile to have it made',
         /drawn from the editor/.test(((await get('/studio/api/docs/' + id)).json || {}).markdown || '') &&
         await p.evaluate(() => !!document.querySelector('.dk-pdf-sheet .dk-pdf-none')));
@@ -531,7 +562,7 @@ async function editorJobs() {
   await waitFor(() => !!document.querySelector('.dk-send-sheet.dk-in .dk-sheet-foot .dk-primary'), null, 15000, 'the PDF send sheet');
   await tap('.dk-send-sheet.dk-in .dk-sheet-foot .dk-primary');
   let here = true;
-  try { await waitFor(() => !!document.querySelector('.dk-pdf-sheet .dk-pdf-here'), null, 240000, 'the PDF here'); } catch (e) { here = false; console.log('    ' + e.message); }
+  try { await waitFor(() => !!document.querySelector('.dk-pdf-sheet .dk-pdf-here'), null, 240000, 'the PDF here'); } catch (e) { here = false; console.log('    ' + e.message + ' -- ' + await jobsSeen()); }
   const pdfr = await get('/studio/pdf/' + id);
   check('the document\'s PDF, asked from the editor, made there and kept here', here && pdfr.status === 200 && pdfr.text.startsWith('%PDF'), String(pdfr.status));
   await shot('b18-editor-pdf-here', 'The editor: its PDF is here.');
@@ -619,7 +650,7 @@ async function bookPdf() {
   }
   await open(book + '?pdf=1');
   let bh = true;
-  try { await waitFor(() => !!document.querySelector('.dk-pdf-sheet .dk-pdf-here'), null, 120000, 'the book\'s PDF here'); } catch (e) { bh = false; console.log('    ' + e.message); }
+  try { await waitFor(() => !!document.querySelector('.dk-pdf-sheet .dk-pdf-here'), null, 120000, 'the book\'s PDF here'); } catch (e) { bh = false; console.log('    ' + e.message + ' -- ' + await jobsSeen()); }
   check('the book\'s PDF made there and kept with the book here', bh);
   await waitForWork(s => !s.busy);
   const busyIndex = dev.calls.findIndex((c, i) => i >= sentAt && c.method === 'busy' && c.args.includes('book-build'));
