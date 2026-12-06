@@ -367,11 +367,11 @@ try {
   // ...and only that one.  The other waits: for Wi-Fi when the computer has asked for its film (lib/syncjobs.py
   // _wifi_wait), or -- when the computer, busy with the first, answers that it is transcribing something else and
   // asks for nothing -- for the computer (syncjobs: "it waits for one, not for Wi-Fi"); which of the two depends on
-  // whether its offer reached the computer before or after the first was taken.  Either way it is neither taken nor
-  // being sent
+  // whether its offer reached the computer before or after the first was taken (lib/syncjobs.py says the computer busy
+  // in two ways: its speech to text busy, or a job already taken).  Either way it is neither taken nor being sent
   check('...and only that one: the other still waits, for Wi-Fi or for the busy computer, its film not sent',
         stillTwo.state === 'waiting' && !stillTwo.taken_by && stillTwo.stage !== 'sending' &&
-        (stillTwo.wifi || /^waiting for a computer: .+ is transcribing something else$/.test(stillTwo.say)), JSON.stringify(stillTwo));
+        (stillTwo.wifi || /^waiting for a computer: .+ is (transcribing something else|busy with another job)$/.test(stillTwo.say)), JSON.stringify(stillTwo));
   check('Wi-Fi again: 204', await post('/__network', {metered: false}) === 204);
   const sentTwo = await until(async () => { const j = await jobOf(jobs.two); return j.state !== 'waiting' && j; },
                               'the other film sent', 40000).catch(() => null);
@@ -441,7 +441,9 @@ try {
   await page.reload();
   check('turned on, said, and kept over a reload', await page.locator(sw).isChecked());
   await click(page, sw);
-  await sleep(600);
+  // the reload once the server holds it off (its answer), not 600 ms later: a busy computer saves later than that
+  await until(async () => (await page.evaluate(() => fetch('/settings/api/mobile-data', {cache: 'no-store'}).then(r => r.json()))).on === false,
+              'saved off', 10000).catch(() => {});
   await page.reload();
   check('turned off again', !(await page.locator(sw).isChecked()));
   check('the network report is the app mode\'s alone: none on a computer', await cpost('/__network', {metered: true}) === 404);
