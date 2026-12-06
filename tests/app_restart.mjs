@@ -36,7 +36,6 @@ function check(words, ok, detail = '') {
 const MB = 1 << 20;
 const SIZE = 6 * MB;
 const RATE = 2 * MB;            // bytes a second the test's server sends
-const SLACK = MB;               // what one kill may cost: bytes in flight
 
 /* ---------------- the test's own file server: ETag, Range, a rate, every byte counted ---------------- */
 const files = {}, sent = {}, asks = [];
@@ -58,7 +57,8 @@ const fileServer = Deno.serve({port: 0, hostname: '127.0.0.1', onListen() {}}, r
   let start = 0;
   const rng = req.headers.get('range'), ifr = req.headers.get('if-range');
   if (rng && rng.startsWith('bytes=') && (!ifr || ifr === etags[name])) start = parseInt(rng.slice(6)) || 0;
-  asks.push([name, start]);
+  const ask = [name, start, 0];          // [file, first byte asked, bytes sent in answer to this ask]
+  asks.push(ask);
   const headers = {'ETag': etags[name], 'Accept-Ranges': 'bytes', 'Content-Length': String(data.length - start)};
   if (start) headers['Content-Range'] = `bytes ${start}-${data.length - 1}/${data.length}`;
   if (req.method === 'HEAD') return new Response(null, {status: start ? 206 : 200, headers});
@@ -69,6 +69,7 @@ const fileServer = Deno.serve({port: 0, hostname: '127.0.0.1', onListen() {}}, r
       const chunk = data.subarray(pos, pos + 32768);
       pos += chunk.length;
       sent[name] += chunk.length;
+      ask[2] += chunk.length;
       await sleep(1000 * chunk.length / RATE);
       c.enqueue(chunk);
     },
@@ -105,6 +106,34 @@ async function tap(p, sel) {
   await sleep(120);
   await p.touchscreen.tap(r.x + r.w / 2, r.y + r.h / 2);
   await sleep(200);
+}
+// A SHEET'S BUTTON, TAPPED WHERE IT STANDS: a sheet slides in, and on a busy computer its slide is long; a button
+// measured while it moves is tapped where it was (a finger that comes down ends the slide at once, devkit's "a tap
+// while it slides in", and the sheet is then elsewhere under it).  Measured once it has stood still for six frames
+async function still(p, sel) {
+  // (page.evaluate awaits the page's promise; a waitForFunction given one would take the promise itself for a yes)
+  const ok = await p.evaluate(sel => new Promise(done => {
+    const at = () => { const e = document.querySelector(sel); if (!e) return ''; const b = e.getBoundingClientRect();
+                       return [b.x, b.y, b.width, b.height].join(','); };
+    let last = at(), same = 0, frames = 0;
+    const look = () => { const now = at(); same = now && now === last ? same + 1 : 0; last = now;
+                         if (same >= 6) done(true); else if (++frames > 1200) done(false); else requestAnimationFrame(look); };
+    requestAnimationFrame(look);
+  }), sel);
+  if (!ok) throw Error('never stood still: ' + sel);
+}
+async function tapStill(p, sel) {
+  await p.evaluate(s => document.querySelector(s).scrollIntoView({block: 'center'}), sel);
+  await still(p, sel);
+  await tap(p, sel);
+}
+// the Load of a backup's sheet tapped, and the load seen asked for (its answer), not trusted to have landed
+async function tapLoad(p) {
+  const asked = p.waitForResponse(r => r.url().endsWith('/m/settings/api/backup-load'), {timeout: 20000});
+  await tapStill(p, '[data-t-load]');
+  const r = await asked.catch(() => null);
+  if (!r) throw Error('the Load was tapped and no load was asked for');
+  return r;
 }
 async function click(p, sel) {
   await p.locator(sel).first().scrollIntoViewIfNeeded();
@@ -162,8 +191,9 @@ try {
   for (const code of ['de', 'fr']) check('a dictionary started from the page: ' + code, await post('/lookup/api/getdict', {code}) === 200);
   await until(async () => await size(fetched + '/de.bin.part') >= 0.3 * SIZE && await size(fetched + '/fr.bin.part') >= 0.3 * SIZE,
               'both a third fetched');
-  await killedAndStarted();
-  const keptDe = await size(fetched + '/de.bin.part'), keptFr = await size(fetched + '/fr.bin.part');
+  // what the kill left on the disk, read while Parseh is down: the resume asks from there
+  let keptDe = 0, keptFr = 0;
+  await killedAndStarted(async () => { keptDe = await size(fetched + '/de.bin.part'); keptFr = await size(fetched + '/fr.bin.part'); });
   check('the shell says the network is metered: 204', await post('/__network', {metered: true}) === 204);
   await section('reading');
   const waiting = await until(async () => { const r = await rows(dev.page); return r.length === 2 && r.every(x => x.state === 'waiting') && r; },
@@ -189,10 +219,15 @@ try {
         going && going.say.startsWith('Resumed after Parseh restarted') && JSON.stringify(going.offers) === '["Cancel"]', JSON.stringify(going));
   await until(async () => await size(fetched + '/de.bin') === SIZE, 'German whole', 60000);
   check('German whole: its hash', await hex(await Deno.readFile(fetched + '/de.bin')) === await hex(files['de.bin']));
-  const deAsks = asks.filter(a => a[0] === 'de.bin').map(a => a[1]);
-  check('German asked twice, the second from where the kill left it', deAsks.length === 2 && Math.abs(deAsks[1] - keptDe) <= SLACK,
-        JSON.stringify({deAsks, keptDe}));
-  check('every byte of German fetched once (within what was in flight)', sent['de.bin'] <= SIZE + SLACK, sent['de.bin']);
+  // EVERY BYTE KEPT IS FETCHED ONCE: the second ask begins at the last byte the kill left on the disk, and only the rest
+  // is sent.  What the first ask's answer had sent beyond that was in flight when Parseh was killed -- in the sockets'
+  // buffers, which on a busy computer hold seconds of a stream (Linux lets a loopback socket grow to 32 MB) -- and is
+  // never on the disk to be kept: it is said, not bounded by a guess
+  const deAsks = asks.filter(a => a[0] === 'de.bin');
+  check('German asked twice, the second from the very byte the kill left on the disk',
+        deAsks.length === 2 && deAsks[1][1] === keptDe, JSON.stringify({deAsks, keptDe}));
+  check('every byte of German after it fetched once (' + ((deAsks[0] || [])[2] - keptDe) + ' bytes were in flight at the kill)',
+        deAsks.length === 2 && deAsks[1][2] === SIZE - keptDe, JSON.stringify({deAsks, keptDe}));
   check('French stopped: no more of it asked after Cancel', asks.filter(a => a[0] === 'fr.bin').length === 1 &&
         await size(fetched + '/fr.bin.part') === keptFr && !(await size(fetched + '/fr.bin')));
   const over = await until(async () => { const r = await rowFor(dev.page, 'German'); return r && r.state === 'done' && r; },
@@ -233,7 +268,7 @@ try {
                                    null, {timeout: 20000});
     await dev.page.evaluate(() => [...document.querySelectorAll('.dk-sheet.dk-in button')].find(b => /^Load ·/.test(b.textContent))
       .setAttribute('data-t-load', '1'));
-    await tap(dev.page, '[data-t-load]');
+    await tapLoad(dev.page);
     return await until(async () => (await records()).find(r => (r.resume || {}).kind === 'backup-load' && r.state === 'running'), 'the load running');
   }
   let rec = await startLoad();
@@ -254,8 +289,10 @@ try {
                                  null, {timeout: 20000});
   await dev.page.evaluate(() => [...document.querySelectorAll('.dk-sheet.dk-in button')].find(b => /^Load ·/.test(b.textContent))
     .setAttribute('data-t-load', '1'));
-  await tap(dev.page, '[data-t-load]');
-  await until(async () => (await records()).find(r => r.id === rec.id).state === 'done', 'the load done', 30000);
+  await tapLoad(dev.page);
+  await until(async () => (await records()).find(r => r.id === rec.id).state === 'done', 'the load done', 30000)
+    .catch(async e => { throw Error(e.message + ': ' + JSON.stringify((await records()).find(r => r.id === rec.id)).slice(0, 1500) +
+                                    ' rows ' + JSON.stringify(await rows(dev.page).catch(() => null))); });
   const restored = (await Deno.readTextFile(tree + '/restored.log')).split('\n').filter(Boolean);
   check('Choose the backup again: only the two missing parts loaded, each once',
         JSON.stringify(restored) === JSON.stringify(['books', 'videos', 'studio', 'decks']), JSON.stringify(restored));
@@ -306,7 +343,7 @@ try {
     await dev.page.waitForSelector(`.as-jobrow[data-job="${id}"]`, {timeout: 20000});
     await tap(dev.page, `.as-jobrow[data-job="${id}"]`);
     await dev.page.waitForSelector('.dk-sheet.dk-in', {timeout: 10000});
-    await sleep(500);
+    await still(dev.page, '.dk-sheet.dk-in');
     return dev.page.evaluate(() => { const s = document.querySelector('.dk-sheet.dk-in');
       return {said: (s.querySelector('[data-job-resumed]') || {}).textContent || '',
               buttons: [...s.querySelectorAll('button')].map(b => b.textContent.trim())}; });
@@ -318,7 +355,7 @@ try {
   await dev.page.evaluate(() => [...document.querySelectorAll('.dk-sheet.dk-in button')].find(b => b.textContent.trim() === 'Go on over mobile data')
     .setAttribute('data-t-go', '1'));
   const acted = dev.page.waitForResponse(r => r.url().endsWith('/settings/api/tasks/act'), {timeout: 10000}).catch(() => null);
-  await tap(dev.page, '[data-t-go]');
+  await tapStill(dev.page, '[data-t-go]');
   const resp = await acted;
   check('Go on over mobile data on a job: taken (200)', resp && resp.status() === 200 && (await resp.json()).ok === true);
   const sentOne = await until(async () => { const j = await jobOf(jobs.one); return j.state !== 'waiting' && j; },
@@ -327,7 +364,14 @@ try {
         JSON.stringify(sentOne));
   await sleep(2500);
   const stillTwo = await jobOf(jobs.two);
-  check('...and only that one: the other still waits for Wi-Fi', stillTwo.state === 'waiting' && stillTwo.wifi, JSON.stringify(stillTwo));
+  // ...and only that one.  The other waits: for Wi-Fi when the computer has asked for its film (lib/syncjobs.py
+  // _wifi_wait), or -- when the computer, busy with the first, answers that it is transcribing something else and
+  // asks for nothing -- for the computer (syncjobs: "it waits for one, not for Wi-Fi"); which of the two depends on
+  // whether its offer reached the computer before or after the first was taken.  Either way it is neither taken nor
+  // being sent
+  check('...and only that one: the other still waits, for Wi-Fi or for the busy computer, its film not sent',
+        stillTwo.state === 'waiting' && !stillTwo.taken_by && stillTwo.stage !== 'sending' &&
+        (stillTwo.wifi || /^waiting for a computer: .+ is transcribing something else$/.test(stillTwo.say)), JSON.stringify(stillTwo));
   check('Wi-Fi again: 204', await post('/__network', {metered: false}) === 204);
   const sentTwo = await until(async () => { const j = await jobOf(jobs.two); return j.state !== 'waiting' && j; },
                               'the other film sent', 40000).catch(() => null);
@@ -383,9 +427,10 @@ try {
         r && r.say.startsWith('Resumed after Parseh restarted') && r.state === 'running' && JSON.stringify(r.offers) === '["Cancel"]', JSON.stringify(r));
   await until(async () => await size(ctree + '/fake-reading/it.bin') === SIZE, 'Italian whole', 60000);
   check('computer: Italian whole, its hash', await hex(await Deno.readFile(ctree + '/fake-reading/it.bin')) === await hex(files['it.bin']));
-  const itAsks = asks.filter(a => a[0] === 'it.bin').map(a => a[1]);
-  check('computer: asked again from where the kill left it, every byte once', itAsks.length === 2 &&
-        Math.abs(itAsks[1] - kept) <= SLACK && sent['it.bin'] <= SIZE + SLACK, JSON.stringify({itAsks, kept, sent: sent['it.bin']}));
+  const itAsks = asks.filter(a => a[0] === 'it.bin');
+  check('computer: asked again from the very byte the kill left, every byte after it once (' +
+        ((itAsks[0] || [])[2] - kept) + ' bytes were in flight at the kill)',
+        itAsks.length === 2 && itAsks[1][1] === kept && itAsks[1][2] === SIZE - kept, JSON.stringify({itAsks, kept}));
 
   await page.goto(base + '/settings/network/');
   const sw = '[data-mobile-resume]';
