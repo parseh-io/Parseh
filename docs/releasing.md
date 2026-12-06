@@ -338,7 +338,7 @@ red mended afterwards begins again here, as 4 says.
    and a half):
 
    ```bash
-   mkdir -p ../parseh-suites && : > ../parseh-suites/results.txt && python3 tests/configguard.py save ../parseh-suites/config.before && for t in tests/*.mjs; do n=$(basename "$t" .mjs); NO_COLOR=1 timeout 900 deno run --allow-all "$t" > "../parseh-suites/$n.log" 2>&1; echo "$n $?" | tee -a ../parseh-suites/results.txt; done; python3 tests/configguard.py check ../parseh-suites/config.before
+   mkdir -p ../parseh-suites && : > ../parseh-suites/results.txt && python3 tests/configguard.py save ../parseh-suites/config.before && for t in tests/*.mjs; do n=$(basename "$t" .mjs); if head -12 "$t" | grep -q "Not a suite"; then echo "$n not a suite" | tee -a ../parseh-suites/results.txt; continue; fi; NO_COLOR=1 timeout 900 deno run --allow-all "$t" > "../parseh-suites/$n.log" 2>&1; echo "$n $?" | tee -a ../parseh-suites/results.txt; done; python3 tests/configguard.py check ../parseh-suites/config.before
    ```
 
    The last line must say that `config/` is as it was. The browser suites
@@ -347,6 +347,11 @@ red mended afterwards begins again here, as 4 says.
    and when each file was written, and the suite that ran then is the one
    whose log has that time (`ls -l --time-style=full-iso
    ../parseh-suites/*.log`).
+
+   A file whose header says "Not a suite" is skipped and listed as such: it is a step of a build or a measurement
+   that needs its own arguments (`tests/nastaliq_words_shape.mjs`, a step of the Nastaliq words' font since a0.7.3,
+   fails without them; `tests/app_launch_measure.mjs` and `tests/app_doors_measure.mjs` check nothing). A new helper
+   of that kind says so in its first lines.
 
    (`tests/guide_shots.mjs` is among them, and saves nothing of the guide's
    unless `GUIDE_SHOTS_WRITE=1` is set: it only takes the pictures into a
