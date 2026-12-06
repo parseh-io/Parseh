@@ -15,7 +15,7 @@ change. A new version comes in from **Settings → Updating Parseh**
 ([Updating Parseh](../getting-started/updating.md)), which compiles this
 guide and rebuilds the readers by itself.
 
-## a0.8.0 — not yet released
+## a0.8.0 — 6 December 2026
 
 - **Words, a new door.** It teaches a language's most frequent words, level by level, from real sentences a person translated — on Tatoeba, in Wiktionary, or in a book or video you glossed — with no chatbot and no machine translation in what it shows. Your computer builds a **practice pack** for each pair of languages from free collections, with levels, topics and pictograms; each word due comes back as one of eight kinds of exercise, and a placement test says where to start. Any exercise can be copied into a deck with **Copy into a deck…**. [Words](../words/_index.md) · [The practice pack](../words/practice-pack.md) · [Studying words](../words/studying.md).
 - **A machine's reading** of a sentence nobody translated, when you ask for it: a translation model on your own computer or device reads it, and nothing of it is kept or synced. [A machine's reading](../words/origin.md#a-machines-reading).

@@ -1,4 +1,4 @@
-## [a0.8.0] - unreleased
+## [a0.8.0] - 2026-12-06
 ### Added
 - Words: a door to learn a language's frequent words, level by level, from real sentences people translated
 - Words: a practice pack built on a computer from free collections, with levels, topics and pictograms
