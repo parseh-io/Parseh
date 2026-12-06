@@ -51,7 +51,8 @@ function check(name, ok, detail = '') {
   return !!ok;
 }
 const HOME = Deno.env.get('HOME');
-const RUN = HOME + '/.cache/parseh-tests-tmp/a071-3e/media-edit-run';
+// a folder of its own for each run, so that copies of the suite can run at once (tests/repeat.py; docs/releasing.md)
+const RUN = await Deno.makeTempDir({dir: (Deno.env.get('TMPDIR') || HOME + '/.cache/parseh-tests-tmp'), prefix: 'app-media-edit-'});
 const SHOTS = Deno.env.get('E3_SHOTS') || '';
 const ONLY = (Deno.env.get('E3_ONLY') || '').split(',').filter(Boolean);
 const want = part => !ONLY.length || ONLY.includes(part);
@@ -122,6 +123,23 @@ async function rect(sel) {
   return await p.evaluate(s => { const e = [...document.querySelectorAll(s)].find(x => x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden');
     if (!e) return null; const r = e.getBoundingClientRect(); return {x: r.x, y: r.y, w: r.width, h: r.height, top: r.top, bottom: r.bottom, left: r.left, right: r.right}; }, sel);
 }
+// WHAT IS TAPPED STANDS STILL FIRST.  A sheet slides in (devkit: a finger that comes down while it slides ends the slide
+// at once, so a point measured while it moved is no longer the button's), a page scrolled to a chunk may still be
+// scrolling, a sheet grows when the server's preview comes: on a busy computer a rectangle read too early is tapped
+// where the thing no longer is, and nothing happens.  Measured once it has kept its place for six frames (and, in a
+// sheet, once that sheet is in), as tests/app_restart.mjs does
+async function still(sel) {
+  const ok = await p.evaluate(sel => new Promise(done => {
+    const at = () => { const e = [...document.querySelectorAll(sel)].find(x => x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden');
+                       if (!e) return ''; const sh = e.closest('.dk-sheet'); if (sh && !sh.classList.contains('dk-in')) return '';
+                       const b = e.getBoundingClientRect(); return [b.x, b.y, b.width, b.height].join(','); };
+    let last = at(), same = 0, frames = 0;
+    const look = () => { const now = at(); same = now && now === last ? same + 1 : 0; last = now;
+                         if (same >= 6) done(true); else if (++frames > 1200) done(false); else requestAnimationFrame(look); };
+    requestAnimationFrame(look);
+  }), sel).catch(() => false);
+  if (!ok) throw Error('never stood still: ' + sel + ' on ' + p.url());
+}
 async function tap(sel, {scroll = false} = {}) {
   if (scroll) await p.evaluate(s => { const e = document.querySelector(s); if (e) e.scrollIntoView({block: 'center'}); }, sel);
   await sleep(80);
@@ -139,12 +157,12 @@ async function hold(sel, ms = 750) {
   await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
   await cdp.detach(); await sleep(300);
 }
-async function waitFor(fn, arg, ms = 15000, what = '') {
+async function waitFor(fn, arg, ms = 15000, what = '', seen = null) {
   const t = Date.now();
   for (;;) {
     let v = false; try { v = await p.evaluate(fn, arg); } catch (_) {}
     if (v) return v;
-    if (Date.now() - t > ms) throw Error('waited ' + ms + ' ms for ' + (what || String(fn)) + ' on ' + p.url());
+    if (Date.now() - t > ms) throw Error('waited ' + ms + ' ms for ' + (what || String(fn)) + ' on ' + p.url() + (seen ? ' -- saw ' + JSON.stringify(seen()) : ''));
     await sleep(150);
   }
 }
@@ -232,6 +250,7 @@ async function markBlock(sel) {
     const cover = c && c.getBoundingClientRect ? c.getBoundingClientRect().bottom : q.y;
     window.scrollBy(0, -(cover + 16 - q.y)); return true; }, sel);
   if (hidden) await sleep(350);
+  await still(sel);
   // an inline phrase or chunk may wrap: its first line's box
   const r = await p.evaluate(s => { const e = [...document.querySelectorAll(s)].find(x => x.getClientRects().length); const q = e.getClientRects()[0];
     return {x: q.x, y: q.y, w: q.width, h: q.height}; }, sel);
@@ -245,6 +264,7 @@ async function markBlock(sel) {
 async function openSheet(sel) {
   await markBlock(sel);
   await waitFor(() => { const e = document.querySelector('.dk-pencil'); return e && !e.hidden; }, null, 5000, 'the ✎');
+  await still('.dk-pencil');
   await tap('.dk-pencil');
   await waitFor(() => document.querySelector('.am-chunk.dk-in'), null, 8000, 'the chunk sheet');
   await sleep(350);
@@ -253,8 +273,12 @@ async function sheetButton(label, scope = '.dk-sheet.dk-in') {
   const id = await p.evaluate(([l, sc]) => { const all = [...document.querySelectorAll(sc)]; const s = all[all.length - 1]; if (!s) return null;
     const b = [...s.querySelectorAll('button')].find(x => x.textContent.trim().startsWith(l)); if (!b) return null; b.id = b.id || 'e3-' + Math.random().toString(36).slice(2); b.scrollIntoView({block: 'nearest'}); return b.id; }, [label, scope]);
   if (!id) throw Error('no button “' + label + '” in ' + scope);
+  await still('#' + id);
   await tap('#' + id);
+  lastSheetTap = await p.evaluate(id => { const b = document.getElementById(id); if (!b) return {gone: true}; const r = b.getBoundingClientRect(), s = b.closest('.dk-sheet');
+    return {label: b.textContent.trim(), disabled: b.disabled, y: Math.round(r.y), said: ((s && s.querySelector('.am-said')) || {}).textContent, open: !!(s && s.classList.contains('dk-in'))}; }, id).catch(e => ({reloading: String(e).slice(0, 80)}));
 }
+let lastSheetTap = null;
 async function typeIn(k, text, {replace = true} = {}) {
   const sel = `.dk-sheet.dk-in [data-k="${k}"]`;
   await p.evaluate(s => document.querySelector(s).scrollIntoView({block: 'center'}), sel);
@@ -471,7 +495,7 @@ async function divide() {
   await sheetButton('More…', '.am-chunk'); await sheetButton('✂ Cut in two', '.am-more');
   await waitFor(() => document.querySelector('.am-divide .am-cut[aria-pressed=true]'), null, 8000, 'the cut');
   await sheetButton('Cut it here', '.am-divide');
-  await waitFor(() => window.ParsehAppMedia.state.divided, null, 10000, 'cut');
+  await waitFor(() => window.ParsehAppMedia.state.divided, null, 10000, 'cut', () => lastSheetTap);
   check('video: cut in two, written', (await ann()).segments[2].chunks.length === n0 + 1);
   check('video: the transcript drawn again, the mode kept', await p.evaluate(n => document.querySelectorAll('#segs .seg[data-i="2"] .fa .w').length === n + 1 || document.querySelectorAll('#segs .seg[data-i="2"] .w[data-j]').length >= n + 1, n0) && await p.evaluate(() => document.documentElement.classList.contains('am-on')));
   await openSheet(VBLOCK(2, 0));
@@ -480,7 +504,7 @@ async function divide() {
   await shot('video-12-join--phone', 'join: the joined fields');
   await p.evaluate(() => { window.ParsehAppMedia.state.divided = null; });
   await sheetButton('Join them', '.am-divide');
-  await waitFor(() => window.ParsehAppMedia.state.divided, null, 10000, 'joined');
+  await waitFor(() => window.ParsehAppMedia.state.divided, null, 10000, 'joined', () => lastSheetTap);
   check('video: joined again, written', (await ann()).segments[2].chunks.length === n0);
   // the book: the page reloads itself at the same chunk, back in the edit mode (decision 9)
   await openPage(BURL); await enter();
@@ -490,7 +514,7 @@ async function divide() {
   await sheetButton('More…', '.am-chunk'); await sheetButton('✂ Cut in two', '.am-more');
   await waitFor(() => document.querySelector('.am-divide .am-cut[aria-pressed=true]'), null, 8000, 'the cut');
   await sheetButton('Cut it here', '.am-divide');
-  await waitFor(() => window.ParsehAppMedia && ParsehAppMedia.ready && ParsehAppMedia.state.cameBack, null, 20000, 'the reader back');
+  await waitFor(() => window.ParsehAppMedia && ParsehAppMedia.ready && ParsehAppMedia.state.cameBack, null, 20000, 'the reader back', () => lastSheetTap);
   await sleep(800);
   const back = await p.evaluate(n => { const e = document.querySelector('main [data-c="' + n + '"]'), r = e && e.getBoundingClientRect();
     return {len: SRC.length, on: document.documentElement.classList.contains('am-on'), said: ParsehAppMedia.state.cameBack.said, inView: !!r && r.top >= 0 && r.bottom <= innerHeight}; }, n);
@@ -501,7 +525,7 @@ async function divide() {
   await sheetButton('More…', '.am-chunk'); await sheetButton('Join it to the next', '.am-more');
   await waitFor(() => document.querySelector('.am-divide [data-k=en]'), null, 8000, 'the join');
   await sheetButton('Join them', '.am-divide');
-  await waitFor(() => window.ParsehAppMedia && ParsehAppMedia.ready && ParsehAppMedia.state.cameBack && ParsehAppMedia.state.cameBack.said === 'Joined', null, 20000, 'the reader back');
+  await waitFor(() => window.ParsehAppMedia && ParsehAppMedia.ready && ParsehAppMedia.state.cameBack && ParsehAppMedia.state.cameBack.said === 'Joined', null, 20000, 'the reader back', () => lastSheetTap);
   check('book: joined again', await p.evaluate(() => SRC.length) === len0);
 }
 
@@ -541,7 +565,7 @@ async function llm() {
       check('video: the answer filled into annotations.json', JSON.stringify(a.segments.slice(1, 3)).includes('LLM FILLED 0'));
       check('video: the page holds what was written (the captions drawn again, no reload)', await p.evaluate(() => JSON.stringify(ParsehPlayer.edit.segs().slice(1, 3)).includes('LLM FILLED 0') && !ParsehAppMedia.state.cameBack));
     } else {
-      await waitFor(() => window.ParsehAppMedia && ParsehAppMedia.ready && ParsehAppMedia.state.cameBack, null, 20000, 'the reader back');
+      await waitFor(() => window.ParsehAppMedia && ParsehAppMedia.ready && ParsehAppMedia.state.cameBack, null, 20000, 'the reader back', () => lastSheetTap);
       check('book: the answer filled into the .tex, the reader reloaded in the edit mode (decision 9)', (await texOf()).includes('LLM FILLED 0') && await p.evaluate(() => document.documentElement.classList.contains('am-on')));
     }
   }
@@ -566,7 +590,7 @@ async function info() {
   await waitFor(() => document.querySelector('.am-info.dk-in'), null, 5000, 'the details');
   await typeIn('year', '1999');
   await sheetButton('Save', '.am-info');
-  await waitFor(() => window.ParsehAppMedia && ParsehAppMedia.ready && ParsehAppMedia.state.cameBack, null, 20000, 'the reader back');
+  await waitFor(() => window.ParsehAppMedia && ParsehAppMedia.ready && ParsehAppMedia.state.cameBack, null, 20000, 'the reader back', () => lastSheetTap);
   check('book: the year saved, the reader rebuilt and reloaded (decision 9)', await p.evaluate(() => META.editable.year === '1999') && await treeHas(BD, '1999'));
 }
 async function chapter() {
@@ -587,7 +611,7 @@ async function chapter() {
   await p.keyboard.insertText('فصل آزمایشی');
   await shot('book-16-chapter-name--phone', 'a chapter’s name');
   await sheetButton('Save', '.dk-dialog');
-  await waitFor(() => window.ParsehAppMedia && ParsehAppMedia.ready && ParsehAppMedia.state.cameBack, null, 20000, 'the reader back');
+  await waitFor(() => window.ParsehAppMedia && ParsehAppMedia.ready && ParsehAppMedia.state.cameBack, null, 20000, 'the reader back', () => lastSheetTap);
   check('book: the chapter named, in the contents after the reload', await p.evaluate(() => [...document.querySelectorAll('#tocwrap .tocchn')].some(e => e.textContent.includes('فصل آزمایشی'))));
   check('book: the chapter’s name in its .tex', (await texOf()).includes('فصل آزمایشی'));
 }
@@ -1260,6 +1284,7 @@ img{max-width:300px;max-height:420px;border:1px solid #ccc;background:#fff}figca
   }
   await dev.close();
   const bad = results.filter(r => !r.ok);
+  if (!bad.length) { try { await Deno.remove(RUN, {recursive: true}); } catch (_) {} }   // a red keeps its photographs
   console.log(`\n${results.length - bad.length} passed, ${bad.length} failed`);
   Deno.exit(bad.length ? 1 : 0);
 }
