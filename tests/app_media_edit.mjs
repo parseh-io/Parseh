@@ -919,6 +919,12 @@ async function float() {
   check('the top bar scrolled away while the video plays: a ✎ floats within reach, 48 px, on top, on the screen',
         st.barGone && st.float && st.w >= 48 && st.h >= 48 && st.onTop && st.bottom <= st.ih, JSON.stringify(st));
   await shot('video-25-float--phone', 'the top bar scrolled away: the ✎ within reach');
+  // and it covers none of the dock's buttons -- 1×, ⏯, 10 ↻ (lane G: on a tablet it sat over 1× and 10 ↻)
+  const over = await p.evaluate(() => { const f = document.querySelector('#am-edit-float').getBoundingClientRect();
+    return [...document.querySelectorAll('.nc-dock button')].filter(b => b.getClientRects().length).filter(b => {
+      const r = b.getBoundingClientRect(); return r.left < f.right && f.left < r.right && r.top < f.bottom && f.top < r.bottom; })
+      .map(b => b.textContent.trim()); });
+  check('the floating ✎ covers no button of the dock', over.length === 0, JSON.stringify(over));
   await tap('#am-edit-float', {scroll: false});
   await waitFor(() => document.documentElement.classList.contains('am-on') && document.querySelector('.dk-band'), null, 8000, 'the edit mode');
   check('a tap on it turns the edit mode on (the video paused), and it goes', await p.evaluate(() => ParsehPlayer.paused() && !(document.querySelector('#am-edit-float').getClientRects().length)));
