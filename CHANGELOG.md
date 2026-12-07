@@ -1,5 +1,21 @@
 ## [a0.8.1] - unreleased
 ### Added
+- Words: the sentence, its translation and its cue each on a line, and the translation shown after the answer
+- Words: a tap on a word of the sentence opens its entry; Copy the sentence, Copy the translation
+- Words: Types of exercise, per pair, with Match and Match with pictures
+- Words: recall, a way of practising chosen per pair
+- Words: several levels at once, also inside a topic, and a book's or video's own sentences as questions
+- Another device asks at pairing whether everything comes or only what you choose, with one list of what it holds
+- On this device in the ⚙ of a phone's or tablet's browser
+
+### Changed
+- Words: a pair is two languages, never one twice; topics folded, with a search, everyday ones first
+- Words: a word is taught only with a meaning its sentence's translation gives, and compound verbs are found in all their forms
+
+### Fixed
+- A book's narration and a video's film play from the line tapped on an iPad
+- In the app, back closes a word's cloud, and the answer bar and ✎ keep clear of the system's bars
+- Settings → Devices no longer scrolls sideways on a narrow screen
 
 ## [a0.8.0] - 2026-12-06
 ### Added
