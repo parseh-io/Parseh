@@ -118,13 +118,6 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
    holds (driven, playwright-core 1.52: resolved after 10 ms on `async () =>
    false`).  So a wait on the caches -- which can only be asked with an await --
    is a loop out here, and it fails when it runs out. */
-// The theme that holds the Browser|Mobile switch: Interface, or On this device where the page can be kept on this
-// device (keep.js's group, which takes Interface in, a0.8.1) -- read from the gear as it was made, since a group
-// that arrives while the panel is up joins it only at the next ⚙
-async function ifaceTheme(page) {
-  return page.evaluate(() => document.querySelector('.pg-panel [data-pg-group=ondevice]') ? 'ondevice' : 'interface');
-}
-
 async function until(page, fn, arg, timeout = 60000, every = 250) {
   for (const t = Date.now();;) {
     const v = await page.evaluate(fn, arg);
@@ -250,10 +243,9 @@ const tap = async (page, sel) => { const l = page.locator(sel).first(); if (page
 async function gearMode(page, mode) {
   await tap(page, '.m-topbar [data-parseh-gear]');
   await page.waitForSelector('.pg-panel:not([hidden])');
-  const ifc = await ifaceTheme(page);
-  await page.evaluate(g => ParsehGear.mounted().open(g), ifc);
+  await page.evaluate(() => ParsehGear.mounted().open('interface'));
   await sleep(150);
-  await tap(page, `.pg-panel [data-pg-group=${ifc}] .pg-chip:text-is("${mode === 'browser' ? 'Browser' : 'Mobile'}")`);
+  await tap(page, `.pg-panel [data-pg-group=interface] .pg-chip:text-is("${mode === 'browser' ? 'Browser' : 'Mobile'}")`);
 }
 // The toolbox keeps the reading place for every device (§4.9): a book opened
 // on a device that has not read it is ASKED whether to go to the place
@@ -596,10 +588,8 @@ async function partReader() {
       await shot(page, `reader-${code}-${tag}-gear`);
       const groups = await page.evaluate(() => [...document.querySelectorAll('.pg-panel [data-pg-group]')]
         .filter(g => !g.hidden).map(g => g.getAttribute('data-pg-group')).filter(g => g !== 'zoom'));
-      // where this phone can keep the book, On this device has taken Interface in (a0.8.1, lib/keep.js)
-      const ifc = await ifaceTheme(page);
-      eq(groups, code === 'en' ? ['levels', 'listening', 'looking', 'text', 'colours', ifc]
-                               : ['levels', 'looking', 'text', 'colours', ifc],
+      eq(groups, code === 'en' ? ['levels', 'listening', 'looking', 'text', 'colours', 'interface']
+                               : ['levels', 'looking', 'text', 'colours', 'interface'],
          `${code}: the gear opens the groups this book has`);
       eq(await page.evaluate(() => document.querySelector('[data-parseh-gear]').getAttribute('aria-expanded')), 'true',
          `${code}: and says it is open`);
@@ -625,7 +615,7 @@ async function partReader() {
       allFit(await targets(page, '.pg-panel button, .pg-panel select, .pg-panel .pg-lvcheck'),
              `${code}: every control in the sheet at least 48px, on the screen, reached by a tap`);
       for (const w of WRITES) assert(!(await isDrawn(page, w)), `${code}: still no ${w}`);
-      await gearOpen(page, ifc);
+      await gearOpen(page, 'interface');
       eq(await page.evaluate(() => [...document.querySelectorAll('.pg-panel [data-pg-row=mode] button')]
         .map(b => b.getAttribute('aria-pressed'))), ['false', 'true'], `${code}: the switch is there, Mobile pressed`);
       await gearOpen(page, 'levels');
@@ -769,7 +759,7 @@ async function partReader() {
   await page.waitForFunction(() => document.querySelector('#audio').paused);
   // ---- f) back to the browser mode
   await reveal(page);
-  await gearOpen(page, await ifaceTheme(page));
+  await gearOpen(page, 'interface');
   await page.locator('.pg-panel [data-pg-row=mode] button:text-is("Browser")').click();
   await gearClose(page);
   eq(await page.evaluate(() => document.documentElement.getAttribute('data-mode')), 'browser', 'Browser pressed in the gear of the reader');
@@ -1334,7 +1324,7 @@ async function partVideo() {
   // (the sheet draws one theme at a time: what the page offers is what is not `hidden`, and what its index lists)
   eq(await page.evaluate(() => [...document.querySelectorAll('.pg-panel[data-pg-page=video] [data-pg-group]')]
        .filter(e => !e.hidden).map(e => e.getAttribute('data-pg-group'))),
-     ['watching', 'looking', 'playback', 'text'].concat(await page.evaluate(() => window.ParsehZoom ? ['zoom'] : []), ['colours', 'thisvideo', await ifaceTheme(page)]),
+     ['watching', 'looking', 'playback', 'text'].concat(await page.evaluate(() => window.ParsehZoom ? ['zoom'] : []), ['colours', 'thisvideo', 'interface']),
      'the gear opens the groups this page has');
   await tap(page, 'header > button.pg-gear');
 
@@ -2639,13 +2629,13 @@ async function partOffline() {
 
   // ---- b) Keep on this phone, with the recording picked (§19.1, §19.2)
   await reveal(page);
-  await gearOpen(page, 'ondevice');
+  await gearOpen(page, 'interface');
   await page.waitForSelector('.kp-keep');
   // TWO BUTTONS SHARE THE LINE NOW (the owner's 4, 2026-09-23), so `.kp-btn`
   // is the WRAPPER and `.kp-keep` is the button it holds: reading the
   // wrapper's text would read both of them at once, and tapping the wrapper
   // would tap neither.
-  eq(await page.textContent('.kp-keep'), 'Keep on this phone', 'the button in the gear\'s On this device says what it does');
+  eq(await page.textContent('.kp-keep'), 'Keep on this phone', 'the button in the gear\'s last group says what it does');
   assert(!(await isDrawn(page, '.kp-drop')),
          'and with nothing kept there is nothing to remove: the first button has the line');
   await tap(page, '.kp-keep');
@@ -2901,7 +2891,7 @@ async function partOffline() {
                              null, {timeout: 30000});
   await answerPlace(page);
   await reveal(page);
-  await gearOpen(page, 'ondevice');
+  await gearOpen(page, 'interface');
   await page.waitForSelector('.kp-btn');
   await tap(page, '.kp-btn');
   await page.waitForSelector('.kp-sheet');
@@ -3847,7 +3837,7 @@ async function partBackground() {
   }
   async function sheet(page) {
     await reveal(page);
-    await gearOpen(page, 'ondevice');
+    await gearOpen(page, 'interface');
     await page.waitForFunction(() => { const b = document.querySelector('.kp-keep'); return !!b && !b.disabled; },
                                null, {timeout: 30000});
     await tap(page, '.kp-keep');
@@ -4645,11 +4635,11 @@ async function partUpdate() {
     await page.waitForFunction(() => !document.documentElement.hasAttribute('data-parseh-away'),
                                null, {timeout: 30000});
     await reveal(page);
-    // the Keep buttons live in the gear's group *On this device* wherever the page has a gear (a book's reader and
-    // a video's page; a0.8.1, where the app has it): brought into the sheet while its theme is on stage (a0.5.4:
-    // the sheet opens on the index of themes, and a tap enters it); under ⋯ where the page has none
+    // the Keep buttons live in the last group of the gear's sheet wherever the page has a gear (a book's reader and
+    // a video's page, a0.5.0): brought into the sheet while its theme is on stage (a0.5.4: the sheet opens on the
+    // index of themes, and a tap enters Interface); under ⋯ where the page has none
     if (await page.evaluate(() => document.documentElement.classList.contains('pg-reader')) || await page.$('button.pg-gear'))
-      await gearOpen(page, 'ondevice');
+      await gearOpen(page, 'interface');
     else if ((await page.getAttribute('.m-rmore', 'aria-expanded')) !== 'true') await tap(page, '.m-rmore');
     await page.waitForFunction(() => { const b = document.querySelector('.kp-keep'); return !!b && !b.disabled; },
                                null, {timeout: 60000});

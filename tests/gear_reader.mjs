@@ -481,9 +481,8 @@ try {
     await page.locator('.pg-panel [data-pg-row=mode] button:text-is("Mobile")').click();
     eq(await page.evaluate(() => [document.documentElement.getAttribute('data-mode'), localStorage.getItem('parseh_mode'), document.querySelector('[data-parseh-gear]').classList.contains('pg-mobile')]),
        ['mobile', 'mobile', true], 'Interface: Mobile is the toolbox\'s own switch, and the gear takes its phone dress');
-    // the open popover became the phone's sheet, on its index: the theme is entered again -- On this device now,
-    // which has taken Interface in where this phone can keep the book (a0.8.1)
-    await gearOpen(page, await page.evaluate(() => document.querySelector('.pg-panel [data-pg-group=ondevice]') ? 'ondevice' : 'interface'));
+    // the open popover became the phone's sheet, on its index: the theme is entered again
+    await gearOpen(page, 'interface');
     await page.locator('.pg-panel [data-pg-row=mode] button:text-is("Browser")').click();
     eq(await page.evaluate(() => document.documentElement.getAttribute('data-mode')), 'browser', 'and Browser brings the page back');
     await page.context().close();
@@ -708,7 +707,7 @@ try {
     const idx = await page.evaluate(() => [...document.querySelectorAll('.pg-panel .pg-irow')].filter(r => r.getClientRects().length).map(r =>
       [r.dataset.pgIndex, r.querySelector('.pg-iname').textContent, r.querySelector('.pg-isum').textContent, Math.round(r.getBoundingClientRect().height)]));
     console.log('  index:', JSON.stringify(idx));
-    eq(idx.map(r => r[0]), ['levels', 'listening', 'looking', 'text', 'zoom', 'colours', 'ondevice'], 'the themes, in the plan\'s order: levels, listening, looking, text, zoom, colours, and On this device, which holds Interface\'s choice too (a0.8.1, where the app has it)');
+    eq(idx.map(r => r[0]), ['levels', 'listening', 'looking', 'text', 'zoom', 'colours', 'interface'], 'the themes, in the plan\'s order: levels, listening, looking, text, zoom, colours, interface');
     eq(idx.map(r => r[1]), ['Levels & reading', 'Listening', 'Looking a word up', 'Text', 'Zoom', 'Colours', 'On this device'], 'each says its name');
     assert(idx.every(r => r[3] >= 48), 'every row of the index is a finger high (' + idx.map(r => r[3]).join(',') + 'px)');
     const fit = await page.evaluate(() => { const b = document.querySelector('.pg-panel .pg-body').getBoundingClientRect(), rows = [...document.querySelectorAll('.pg-panel .pg-irow')].filter(r => r.getClientRects().length);
@@ -719,7 +718,7 @@ try {
     assert(/^1×, skip 10 s\b/.test(sum.listening), `Listening says the speed and the skip: "${sum.listening}"`);
     eq(sum.looking, 'get one →', 'Looking a word up says "get one" while nothing is installed');
     assert(/^English text \d+(\.\d+)? px$/.test(sum.text), `Text says the first slider's value: "${sum.text}"`);
-    eq([sum.zoom, sum.colours, sum.ondevice], ['100 %', 'Follow my device', 'not kept here · Mobile pages'],
+    eq([sum.zoom, sum.colours, sum.interface], ['100 %', 'Follow my device', 'not kept here · Mobile pages'],
        'Zoom, Colours (the scheme chosen) and On this device (what is kept here, then Interface\'s Mobile pages)');
     await shot(page, 'phone-index');
     // every row a finger high, in the theme on stage
@@ -738,13 +737,13 @@ try {
     // the Keep row, in the theme On this device (a0.8.1, where the app has it): the buttons stand in it only while
     // it is on stage
     eq(await page.evaluate(() => !!document.querySelector('.pg-panel .kp-btn')), false, 'the Keep buttons are on the page, not in the sheet, while another theme is on stage');
-    await gearOpen(page, 'ondevice');
+    await gearOpen(page, 'interface');
     const keep = await page.evaluate(() => { const r = document.querySelector('.pg-panel [data-pg-row=keep]'); return r ? [r.hidden, !!r.querySelector('.kp-btn'), r.querySelector('.kp-keep') ? r.querySelector('.kp-keep').textContent : null] : null; });
     eq(keep, [false, true, 'Keep on this phone'], 'the Keep buttons stand in the last theme\'s row while it is on stage');
     await tap(page, '.pg-panel .pg-back');
     await sleep(300);
     eq(await page.evaluate(() => [!!document.querySelector('.pg-panel .kp-btn'), !!document.querySelector('header .hrow > .kp-btn')]), [false, true], 'and ‹ sends them home to the header');
-    await gearOpen(page, 'ondevice');
+    await gearOpen(page, 'interface');
     await gearClose(page);
     eq(await page.evaluate(() => [!!document.querySelector('header .hrow > .kp-btn'), document.querySelector('.kp-btn').getClientRects().length > 0]), [true, false], 'and they are back in the header, out of sight, when it is shut');
     // closes by ✕, Esc, back

@@ -727,11 +727,8 @@ async function partD() {
   await sleep(300);
   eq(await page.evaluate(() => [document.documentElement.getAttribute('data-mode'), !document.querySelector('.m-rmore')]), ['mobile', true], 'Mobile: the page is in the mobile layout, and has no ⋯');
   assert(await gearUp(page), 'and the panel stayed up while the page changed under it');
-  // it became the phone's sheet, on its index: the theme again -- On this device where the phone can keep the video,
-  // which has taken Interface in (a0.8.1)
-  const modeTheme = await page.evaluate(() => document.querySelector('.pg-panel [data-pg-group=ondevice]') ? 'ondevice' : 'interface');
-  await openGear(page, modeTheme);
-  await page.locator(ROW(modeTheme, 'mode') + ' button', {hasText: 'Browser'}).click();
+  await openGear(page, 'interface');                    // it became the phone's sheet, on its index: the theme again
+  await page.locator(ROW('interface', 'mode') + ' button', {hasText: 'Browser'}).click();
   await page.waitForFunction(() => document.documentElement.getAttribute('data-mode') === 'browser');
   await page.context().close();
 }
@@ -1081,7 +1078,8 @@ async function partI() {
   assert(/^1×, skip \d+ s$/.test(said.playback), 'Playback says its speed and its skip: "' + said.playback + '"');
   eq(said.looking.length > 0, true, 'Looking a word up says whether a dictionary is used: "' + said.looking + '"');
   assert(/^English text \d+(\.\d+)? px$/.test(said.text), 'Text says its first slider\'s value: "' + said.text + '"');
-  eq(said.ondevice || said.interface, (said.ondevice ? 'not kept here · ' : '') + 'Mobile pages', 'Interface (On this device, where the video can be kept) says Mobile pages');
+  const kp0 = await page.evaluate(() => document.querySelectorAll('.kp-btn').length);
+  eq(said.interface, (kp0 ? 'not kept here · ' : '') + 'Mobile pages', 'Interface says Mobile pages' + (kp0 ? ', after what On this device says is kept here' : ''));
   await shot(page, 'i-sheet-index');
   await enterTheme(page, 'watching');
   await shot(page, 'i-sheet-watching');
@@ -1094,7 +1092,7 @@ async function partI() {
   eq(rows.watching, ['follow', 'hoverpause', 'below', 'flow', 'sbs', 'pin', 'size', 'lines'], 'Watching & reading on a phone gains «show the lines around», and has the glosses below the line and how its phrases are laid out');
   eq(rows.playback, ['skip', 'speed'], 'Playback gains the speed: the page has a control of its own for it, the dock');
   eq(rows.text, ['fa', 'sub', 'gl', 'width', 'lead', 'reset'], 'Text gains the subtitles\' size');
-  if (kp) eq(rows.ondevice.slice(0, 3), ['ondevice', 'keep', 'mode'], 'On this device holds what is kept here, the Keep buttons and the Browser | Mobile choice: ' + JSON.stringify(rows.ondevice));
+  if (kp) eq(rows.interface.slice(0, 3), ['ondevice', 'keep', 'mode'], 'On this device holds what is kept here, the Keep buttons and the Browser | Mobile choice: ' + JSON.stringify(rows.interface));
   else assert(rows.interface[0] === 'mode', 'Interface holds the Browser | Mobile choice: ' + JSON.stringify(rows.interface));
   // every drawn row is a finger's, and the page above the sheet is the page
   const small = await page.evaluate(sel => [...document.querySelectorAll(sel + ' [data-pg-group=watching] [data-pg-row]')].filter(r => r.getClientRects().length && r.getBoundingClientRect().height < 48).map(r => r.dataset.pgRow), PANEL);
@@ -1178,7 +1176,7 @@ async function partI() {
   // -- the Keep buttons: in the sheet's group On this device while it is up, and where they were when it is not
   if (kp) {
     eq(await page.evaluate(sel => [!!document.querySelector(sel + ' [data-pg-row=keep] .kp-btn'), !!document.querySelector('header .kp-btn')], PANEL), [false, true], 'the Keep buttons stay on the page while another theme is on stage');
-    await enterTheme(page, 'ondevice');
+    await enterTheme(page, 'interface');
     eq(await page.evaluate(sel => [!!document.querySelector(sel + ' [data-pg-row=keep] .kp-btn'), !!document.querySelector('header .kp-btn')], PANEL), [true, false], 'the Keep buttons stand in On this device while its theme is on stage');
     await shot(page, 'i-sheet-ondevice');
     await page.evaluate(() => ParsehGear.mounted().close());
