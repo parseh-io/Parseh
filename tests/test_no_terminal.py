@@ -41,7 +41,7 @@ class TheReader(unittest.TestCase):
         src = _source("lib/tex2html.py")
         self.assertIn("needs this page opened from Parseh while it runs; nothing was written", src)
         self.assertIn("start Parseh again the way you started it before and reload this page", src)
-        self.assertIn("open this book from ' +\n      'Parseh’s library", src)
+        self.assertIn("'open it from Parseh’s library, '", src)   # a0.8.1: said with why a jump failed
 
 
 class MissingPackages(unittest.TestCase):
