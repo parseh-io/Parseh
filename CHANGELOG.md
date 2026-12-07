@@ -16,6 +16,7 @@
 - A book's narration and a video's film play from the line tapped on an iPad
 - In the app, back closes a word's cloud, and the answer bar and ✎ keep clear of the system's bars
 - Settings → Devices no longer scrolls sideways on a narrow screen
+- A computer that no longer counts another as its partner says so, instead of seeming not to answer
 
 ## [a0.8.0] - 2026-12-06
 ### Added

@@ -27,6 +27,7 @@ guide and rebuilds the readers by itself.
 - **On an iPad**, a book's narration plays from the line tapped and jumps where you tap, and a video's film too. The red line under a narration comes only when a jump really failed, and says why. A book built before gets this when its reader is rebuilt, which an update does. [Troubleshooting](troubleshooting.md).
 - In a phone's or tablet's browser, the **⚙**'s last theme, **On this device**, says what of a book or video is kept there, its recordings and their sizes, with **Keep on this phone**. [Phone and tablet](../getting-started/mobile-mode.md#the-books).
 - In the app, Android's back closes a word's cloud instead of leaving the exercise, and the answer bar and the floating ✎ keep clear of the system's bars and the reader's dock. **Settings → Devices** no longer scrolls sideways on a narrow screen.
+- A computer that no longer counts another as its partner says so — *pair them again* — instead of now and then seeming not to answer at all.
 
 ## a0.8.0 — 6 December 2026
 
