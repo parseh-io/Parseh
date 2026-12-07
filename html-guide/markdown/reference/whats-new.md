@@ -15,7 +15,7 @@ change. A new version comes in from **Settings → Updating Parseh**
 ([Updating Parseh](../getting-started/updating.md)), which compiles this
 guide and rebuilds the readers by itself.
 
-## a0.8.1 — not yet released
+## a0.8.1 — 7 December 2026
 
 - **Words: the sentence and its translation.** The sentence, its translation and the cue each stand on a line of their own, and the translation a person wrote is shown after you answer. A tap on a word of the sentence opens its entry, even with the computer away, and **Copy the sentence** and **Copy the translation** are two buttons. A compound — *دوست داشتن*, *anrufen … an* — is asked as one thing: every piece of it is marked, and closed until the answer. [The sentence, its words and its translation](../words/studying.md#the-sentence).
 - **Words: the meanings are right.** A word is taught only with a meaning its sentence's translation actually gives (*باشه* is *OK* only where it answers someone), a verb's helpers are no longer taught as *be* (*شد*, *دارم*), and compound verbs are found in all their forms. A practice pack built before this is called *behind* on its pair's page, with **Build it again**; another device gets the new pack with the next sync. [When the pack is out of date](../words/practice-pack.md#when-the-pack-is-out-of-date).

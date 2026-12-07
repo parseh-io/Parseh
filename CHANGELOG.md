@@ -1,4 +1,4 @@
-## [a0.8.1] - unreleased
+## [a0.8.1] - 2026-12-07
 ### Added
 - Words: the sentence, its translation and its cue each on a line, and the translation shown after the answer
 - Words: a tap on a word of the sentence opens its entry; Copy the sentence, Copy the translation
