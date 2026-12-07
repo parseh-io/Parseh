@@ -250,7 +250,7 @@ PAIR_STATES = ("pack", "old", "build", "get", "offered", "computer", "none")
 def gloss_state(code, gloss, on_device=None):
     """What the pair (code, gloss) is here, for the chooser -> {"state", "say"}: "pack" (a practice pack is here),
     "old" (one of an older version), "build" (the sentences are here: one can be built), "get" (the sentences can
-    be fetched first), "offered" (a device: a paired computer offers it), "computer" (a device: a pack is made on
+    be fetched first), "offered" (a paired computer offers it), "computer" (a device: a pack is made on
     a computer), "none" (no sentences exist for it: a dialect glossed in anything but English)."""
     import corpus
     import wordjobs
@@ -272,6 +272,14 @@ def gloss_state(code, gloss, on_device=None):
         return {"state": "computer", "say": "a pack comes from a computer"}
     if ps == "old format":
         return {"state": "old", "say": "an older pack: build it again"}
+    # A COMPUTER, TOO, MAY TAKE A PAIRED COMPUTER'S PACK (a0.8.2): said before "build" or "get", being the quickest
+    try:
+        import syncpacks
+        offers = syncpacks.offers(code, gloss)
+    except Exception:                                          # noqa: BLE001
+        offers = []
+    if offers:
+        return {"state": "offered", "say": "a pack on %s" % offers[0]["name"]}
     if corpus.available(code, gloss):
         return {"state": "build", "say": "sentences here, a pack to build"}
     if "." in code:
@@ -447,7 +455,7 @@ def device():
 
 
 def pack_offers(code, gloss):
-    """What a device's pair page offers (the brief's 6.1 and 6.2): {"offers": the paired computers that have this
+    """What a pair's page offers (a device's since a0.8.0, a computer's too since a0.8.2) (the brief's 6.1 and 6.2): {"offers": the paired computers that have this
     pair's pack, with its size (syncpacks.offers), "free": the room left where packs go, "held": why the last sync
     did not bring a newer pack, or None, "getting": a tap's fetch of it, running}."""
     import lookuppage
@@ -550,8 +558,10 @@ def state(code, gloss, now=None, where=None):
     # what only serves a build is not said on a device (its sentences serve the reading help alone)
     out["pack_plan"] = pack_plan(code, gloss) if cs.get("installed") and not out["device"] else None
     out["dict_plan"] = dict_plan(code, gloss) if cs.get("installed") and not out["device"] else None
+    # the paired computers that offer this pair's pack: on a device, and (a0.8.2) on a computer, which may take one
+    # instead of building its own
+    out.update(pack_offers(code, gloss))
     if out["device"]:
-        out.update(pack_offers(code, gloss))
         out["partners"] = partners_here()
     # what "Get the sentences" costs, said on its button (finding 14): the reading help's measured table, no request
     if not cs.get("installed") and not out["device"]:
@@ -1644,7 +1654,7 @@ def _route(h, method, path, studio_base, glossed, may_get, started):
 
 GETS = ("state", "overview", "pairs", "word", "decks", "build", "reach")
 POSTS = ("next", "judge", "answer", "add", "add-confirm", "bring-forward", "form1", "block", "keep", "settings",
-         "placement", "placement-done", "build", "pack-get", "cefr-import", "cefr-remove", "look", "types-check", "found")
+         "placement", "placement-done", "build", "pack-get", "pack-delete", "cefr-import", "cefr-remove", "look", "types-check", "found")
 
 
 def _api(h, method, what, studio_base, glossed, may_get, started):
@@ -1785,4 +1795,17 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
             if not ok:
                 return h.send_json({"ok": False, "error": why}, 403)
         return h.send_json({"ok": True, "task": build_start(code, gloss)})
+    if what == "pack-delete":
+        # DELETING THE PACK (a0.8.2, the owner): only the pack goes; progress, settings and sentences stay.  Under
+        # the same gate as building one, which writes the same file
+        if may_get is not None:
+            ok, why = may_get()
+            if not ok:
+                return h.send_json({"ok": False, "error": why}, 403)
+        import wordjobs
+        try:
+            freed = wordjobs.delete(code, gloss)
+        except wordjobs.WordsJobError as e:
+            raise PageError(str(e)[:1].upper() + str(e)[1:] + ".", 409)
+        return h.send_json({"ok": True, "freed": freed})
     raise PageError("nothing here", 404)                       # pragma: no cover

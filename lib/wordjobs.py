@@ -173,8 +173,10 @@ def pack_state(code, gloss):
             out["words"] = c.execute("SELECT COUNT(*) FROM word").fetchone()[0]
         finally:
             c.close()
-    if _device():
-        # a device never builds: its pack is behind only the newer one its computer offered (lib/syncpacks.py)
+    if _device() or meta.get("fetched_from_id"):
+        # a device never builds: its pack is behind only the newer one its computer offered (lib/syncpacks.py).  So
+        # is a pack a computer FETCHED from another (a0.8.2): it follows the computer that made it, and what this
+        # computer's own sentences or dictionary say of it is beside the point -- it was not made from them
         import syncpacks
         why, action = syncpacks.newer(code, gloss, meta), "sync"
     else:
@@ -212,8 +214,40 @@ def can_build(code, gloss):
     return True, ""
 
 
+# ------------------------------------------------------------------ deleting a pack (a0.8.2)
+def delete(code, gloss):
+    """The pair's practice pack removed from this Parseh -> the bytes freed (0 when there was none).  The owner
+    (a0.8.2): "another missing thing is the ability to delete a built [pack] (currently we can only rebuild it)".
+
+    Only the pack goes.  A word's progress is kept by the word (wordstore), the pair's settings and its sentences
+    (the corpus, which the reading help uses too) stay, so building it again -- or getting it again from a computer
+    -- takes the study up where it was.  On a device it is then a pair the device does not have: the sync brings
+    it back only on a tap (lib/syncpacks.py).  WordsJobError while the pack is being built or fetched."""
+    code, gloss = check_pair(code, gloss)
+    import syncpacks
+    import tasks
+    import wordstore
+    pair = wordstore.pair_name(code, gloss)
+    for t in tasks.find(kind="words", pair=pair):
+        if t.get("state") in ("running", "waiting"):
+            raise WordsJobError("the pack is being %s: wait for it to end, or cancel it, then delete it"
+                                % ("fetched" if t.get("get_from") else "built"))
+    path = wordpack.path_for(code, gloss)
+    try:
+        size = os.path.getsize(path)
+    except OSError:
+        return 0
+    try:
+        os.remove(path)
+    except OSError as e:
+        raise WordsJobError("the pack could not be deleted (%s): close what studies it and try again"
+                            % (e.strerror or e))
+    syncpacks.forget_held(code, gloss)
+    return size
+
+
 # ------------------------------------------------------------------ the device's side: installing it
-def install(src, code, gloss, built_on="", built_by="", made_at=0):
+def install(src, code, gloss, built_on="", built_by="", made_at=0, source_sha=""):
     """A pack fetched from another computer, put where this device's door reads
     it -> its path.  Checked first (a pack of this format, of this very pair,
     whole), then copied beside the old one under a hidden name, told where it
@@ -244,6 +278,9 @@ def install(src, code, gloss, built_on="", built_by="", made_at=0):
                           (("fetched_from", built_on or "another computer"),
                            ("fetched_from_id", str(built_by or "")),
                            ("made_at", str(made_at or "")),
+                           # the sha of the pack its maker built: this copy's own bytes differ (this meta), and
+                           # a copy is known as the same pack by it (lib/syncpacks.py offers, a0.8.2)
+                           ("source_sha", str(source_sha or "")),
                            ("fetched_at", time.strftime("%Y-%m-%d %H:%M"))))
             c.commit()
         finally:

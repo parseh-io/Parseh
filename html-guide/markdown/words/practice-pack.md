@@ -130,8 +130,7 @@ pack is built again from the new sentences afterwards, as above.
 
 A dictionary installed or fetched again after the pack is yours to bring
 in: the card says *The pack is behind*, and why, with **Build it again**.
-A pack whose sentences are not on this computer (one brought from
-elsewhere) needs them to be built again: the card says so, and its one
+A pack whose sentences are no longer on this computer needs them to be built again: the card says so, and its one
 button is **Get the sentences and build · *size*…** — the pack is built
 again by itself once they are here.
 A large pack takes minutes, so it is never started behind your back for
@@ -143,6 +142,18 @@ pack none of them. The card **Where the levels come from** says so, with
 **Fetch the dictionary again · *size*…**: a sheet says what the download
 weighs and the room left before anything is fetched, and the dictionary
 you have is used until the new one is whole. Then build the pack again.
+
+## Deleting the pack
+
+A pack you no longer use can go: **Delete the practice pack…**, on the
+card whenever a pack is here and nothing is building it. A sheet says
+what stays — what you learned (it is kept by the word), the pair's
+settings, and on a computer the sentences, with the reading help — and
+asks **Keep it** or **Delete it**. Then the card says how much room came
+back, and offers the pack again: **Build the practice pack**, or **Get it
+from …** when a paired computer has one. A sync never brings a deleted
+pack back by itself. While the pack is being built or fetched it cannot be
+deleted: wait for it, or cancel it.
 
 ## A pair glossed in a language other than English
 

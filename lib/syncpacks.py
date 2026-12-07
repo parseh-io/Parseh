@@ -3,13 +3,17 @@
 ride the pull", docs/words.md "The pack on a device").
 
 A pack is assembled on a computer only (lib/wordpack.py's build).  A device -- an install in the app mode
-(lib/appmode.py) -- never builds one: it gets the pack of a computer it is paired with.
+(lib/appmode.py) -- never builds one: it gets the pack of a computer it is paired with.  A computer may get one too
+(a0.8.2, the owner: "a computer connected to another who built [a pack] should be able to acquire it the same way an
+android device would"): on the same tap, and from then on that pack follows the computer it came from exactly as
+a device's does.  A pack a computer built itself never follows anybody: it is replaced only by a tap of the owner's
+(Take <computer>'s pack instead) or by building it again.
 
     COMPUTER SIDE    offered()       {pair: {"sha", "size", "made_at", "format", "lang", "gloss"}} of every pack
                                      here this Parseh reads; rides sync.have's answer as "word_packs" and answers
                                      the small op sync.packs.  {} on a device: never a device's pack to anyone.
                      local_file(sha) the pack here whose content has that sha256, for sync.blob / sync.blobs.
-    DEVICE SIDE      after_pull(pull, have)   at the end of every pull from a computer (lib/syncexchange.py
+    RECEIVING SIDE   after_pull(pull, have)   (a device, or a computer since a0.8.2) at the end of every pull from a computer (lib/syncexchange.py
                                      Pull.run, after the builds): what that computer offers is written down, and
                                      every pack here that CAME FROM IT is replaced when its pack is newer (made_at),
                                      of this format and of this very pair -- fetched by sync.blob in chunks, then
@@ -23,8 +27,8 @@ A pack is assembled on a computer only (lib/wordpack.py's build).  A device -- a
                                      fetches its pack and installs it.  From then on the sync keeps it up to date.
                      newer(code, gloss, meta) why the pack here is behind its computer's, or "" (wordjobs.pack_state).
 
-Never: a device's pack to a computer (a device offers nothing, and a computer's pull takes nothing), a pack
-between two computers (after_pull does nothing off the app mode), a build started by a sync (the computer's pack
+Never: a device's pack to anybody (a device offers nothing), a pack a computer built replaced by a sync (only a
+pack that came from a computer follows it: meta `fetched_from_id`), a build started by a sync (the computer's pack
 is sent as it is -- even one it calls behind -- and none is made for the asking).  A pair removed on the device
 is a pair it does not have: nothing replaces it by itself.  A word's schedule is keyed by the word, so a
 replaced pack leaves progress as it was.
@@ -112,7 +116,16 @@ def offered():
             if not meta or meta.get("format") != str(wordpack.PACK_FORMAT):
                 continue
             code, _, gloss = name.rpartition("-")
-            out[name] = {"sha": _sha(path), "size": os.path.getsize(path), "made_at": os.path.getmtime(path),
+            # A PACK THIS COMPUTER FETCHED is offered at the time the computer that MADE it wrote it (its meta
+            # made_at), not at the time it arrived here: else its copy would look newer than the maker's own
+            # pack to every partner, and a device or computer would be told to take it in its place
+            made = _made(meta) if meta.get("fetched_from_id") else 0.0
+            sha = _sha(path)
+            # `origin_sha`: the sha of the pack as its maker built it (a copy's own bytes differ: its meta says where
+            # it came from), by which every install knows a copy for the same pack (offers)
+            out[name] = {"sha": sha, "origin_sha": (meta.get("source_sha") if made else "") or sha,
+                         "size": os.path.getsize(path),
+                         "made_at": made or os.path.getmtime(path),
                          "format": meta.get("format"), "lang": code, "gloss": gloss}
     return out
 
@@ -216,6 +229,10 @@ def _size_words(n):
     return "%d bytes" % n
 
 
+def _here():
+    return "this device" if is_device() else "this computer"
+
+
 def refusal(code, gloss, size, pressed=False):
     """Why a pack of `size` bytes may not come now, in words, or "".  The rules sync already has for large things:
     what this device holds (a language it leaves out), mobile data (lib/metered.py: never by itself over a metered
@@ -226,14 +243,15 @@ def refusal(code, gloss, size, pressed=False):
         import syncexchange
         L = languages.get_or_default(code.partition(".")[0])
         if L.folder in syncexchange.holding()["leave_out"]["languages"]:
-            return "this device leaves %s out (Settings → What this device holds)" % L.name
+            return "%s leaves %s out (Settings → %s)" % (
+                _here(), L.name, "What this device holds" if is_device() else "Devices, What this computer holds")
     except Exception:                                   # noqa: BLE001 -- unreadable: nothing is left out
         pass
     if not pressed:
         try:
             import metered
             if metered.is_metered() and not metered.allowed():
-                return "this device is on mobile data, and large downloads wait for Wi-Fi " \
+                return _here() + " is on mobile data, and large downloads wait for Wi-Fi " \
                        "(Settings → Network, resume large downloads on mobile data)"
         except Exception:                               # noqa: BLE001
             pass
@@ -242,8 +260,8 @@ def refusal(code, gloss, size, pressed=False):
     except OSError:
         free = None
     if free is not None and free < ROOM_FACTOR * int(size or 0):
-        return "there is too little room on this device (the pack needs about %s free while it arrives, and %s " \
-               "are free)" % (_size_words(ROOM_FACTOR * int(size or 0)), _size_words(free))
+        return "there is too little room on %s (the pack needs about %s free while it arrives, and %s " \
+               "are free)" % (_here(), _size_words(ROOM_FACTOR * int(size or 0)), _size_words(free))
     return ""
 
 
@@ -294,7 +312,8 @@ def _install(path, code, gloss, partner, row):
     import syncrules
     try:
         return wordjobs.install(path, code, gloss, built_on=syncrules.partner_name(partner), built_by=partner,
-                                made_at=row.get("made_at") or 0)
+                                made_at=row.get("made_at") or 0,
+                                source_sha=row.get("origin_sha") or row.get("sha") or "")
     finally:
         with contextlib.suppress(OSError):
             os.unlink(path)
@@ -343,9 +362,8 @@ def newer(code, gloss, meta):
 
 
 def after_pull(pull, have):
-    """The device's step at the end of a pull from a computer -> [{"pair", "what": "replaced" | "held", ...}]."""
-    if not is_device():
-        return []
+    """The step at the end of a pull from a computer, on a device and (a0.8.2) on a computer alike -> [{"pair",
+    "what": "replaced" | "held", ...}].  Only a pack that came from that computer is replaced; one built here never is."""
     import syncexchange as X
     import wordjobs
     partner = pull.partner
@@ -406,6 +424,17 @@ def _hold(partner, code, gloss, row, why):
                     "size": int(row.get("size") or 0), "why": why})
 
 
+def forget_held(code, gloss):
+    """A pack deleted here (wordjobs.delete): no line says any more that its newer version did not come."""
+    with _LOCK:
+        doc = _read()
+        gone = doc["held"].pop(_pair_name(code, gloss), None)
+        if gone is not None:
+            _write(doc)
+    if gone and gone.get("partner"):
+        _drop_line(gone["partner"], _unit(code, gloss), "pack-held")
+
+
 def _arrived(partner, code, gloss, row, first=False):
     with _LOCK:
         doc = _read()
@@ -420,11 +449,17 @@ def _arrived(partner, code, gloss, row, first=False):
 
 # ------------------------------------------------------------------ the device's Words page
 def offers(code, gloss):
-    """The paired computers that offered this pair's pack at their last sync with this device, newest pack first
-    -> [{"id", "name", "size", "made_at", "heard_at"}] (only on a device; [] elsewhere)."""
-    if not is_device():
-        return []
+    """The paired computers that offered this pair's pack at their last sync with this install, newest pack first
+    -> [{"id", "name", "size", "made_at", "heard_at"}] -- on a device and (a0.8.2) on a computer.  A computer that
+    offers the very pack here (the same content: the one this computer built and another fetched from it, say) is
+    left out: there is nothing to take."""
     import syncrules
+    import wordpack
+    mine = set()
+    with contextlib.suppress(OSError, sqlite3.Error):
+        path = wordpack.path_for(code, gloss)
+        if os.path.isfile(path):
+            mine = {_sha(path), (_meta(path) or {}).get("source_sha") or ""} - {""}
     try:
         import syncpeer
         paired = {p.get("id") for p in syncpeer.partners() if isinstance(p, dict)}
@@ -435,7 +470,7 @@ def offers(code, gloss):
         if paired is not None and pid not in paired:
             continue                                    # a computer forgotten since
         row = (rec.get("packs") or {}).get(_pair_name(code, gloss))
-        if _fits(row, code, gloss):
+        if _fits(row, code, gloss) and not ({row.get("sha"), row.get("origin_sha")} & mine):
             out.append({"id": pid, "name": syncrules.partner_name(pid), "size": int(row.get("size") or 0),
                         "made_at": row.get("made_at"), "heard_at": rec.get("at")})
     out.sort(key=lambda r: -float(r.get("made_at") or 0))
@@ -453,8 +488,6 @@ def start_get(code, gloss, partner):
     import tasks
     import wordjobs
     import wordstore
-    if not is_device():
-        raise ValueError("a computer makes its own practice pack: only a device gets one from a computer")
     code, gloss = wordjobs.check_pair(code, gloss)
     if not any(o["id"] == partner for o in offers(code, gloss)):
         raise ValueError("that computer has not offered this pack: sync with it first")

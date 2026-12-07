@@ -1,5 +1,7 @@
 ## [a0.8.2] - unreleased
 ### Added
+- Words: a computer gets a paired computer's practice pack, kept up to date by the sync
+- Words: Delete the practice pack
 
 ## [a0.8.1] - 2026-12-07
 ### Added

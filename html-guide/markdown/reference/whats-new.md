@@ -17,6 +17,9 @@ guide and rebuilds the readers by itself.
 
 ## a0.8.2 — not yet released
 
+- **Words: a computer takes another's practice pack.** A computer paired with one that already built a pair's pack no longer has to build its own: the pair's card offers **Get it from …** first, and from then on the sync keeps that pack up to date, as in the app. A pack a computer built itself is still replaced only on a tap. [From another computer](../words/other-devices.md#from-another-computer).
+- **Words: delete a practice pack.** **Delete the practice pack…** on a pair's card gives its room back; what you learned, the pair's settings and the sentences stay, and the pack can be built or fetched again. [Deleting the pack](../words/practice-pack.md#deleting-the-pack).
+
 ## a0.8.1 — 7 December 2026
 
 - **Words: the sentence and its translation.** The sentence, its translation and the cue each stand on a line of their own, and the translation a person wrote is shown after you answer. A tap on a word of the sentence opens its entry, even with the computer away, and **Copy the sentence** and **Copy the translation** are two buttons. A compound — *دوست داشتن*, *anrufen … an* — is asked as one thing: every piece of it is marked, and closed until the answer. [The sentence, its words and its translation](../words/studying.md#the-sentence).

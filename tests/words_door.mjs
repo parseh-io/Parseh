@@ -1002,7 +1002,7 @@ console.log('j) a computer asks no other computer for a pack; a corpus fetched a
   eq(await page.locator('[data-get-corpus]').count(), 1, 'Get the sentences here… is what it offers');
   await page.goto(B + '/words/fa-en/');
   await page.waitForSelector('[data-pack-state]');
-  eq(await page.locator('[data-wd-refetch], [data-wd-ask]').count(), 0, 'a pack once fetched from the office: nothing to fetch again from it');
+  eq(await page.locator('[data-wd-refetch], [data-wd-ask], [data-wd-get]').count(), 0, 'a pack built here, no partner: nothing to fetch from another computer');
   // THE TEXT AND THE BUTTON AGREE (the UI review's finding 14): the Persian pack is behind and its sentences are not
   // here; building it again needs them, and the one button says it gets them and builds, with its size
   const behind = await page.locator('[data-pack-state="behind"]').textContent();

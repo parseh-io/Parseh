@@ -336,19 +336,19 @@ class Served(unittest.TestCase):
         self.assertEqual(st, 409)
         self.assertIn("not on this computer", r["error"])
 
-    def test_a_computer_without_sentences_asks_no_other_computer_for_a_pack(self):
-        # a0.8.0, workstream 6: a pack is assembled on a computer, and goes from a computer to a device only --
-        # nothing between two computers.  The job "words-pack" and its sheet ("Build it on another computer")
-        # are gone; a computer's page offers to get the sentences here, and a device's tap is refused here
+    def test_a_computer_without_sentences_asks_no_other_computer_to_build_a_pack(self):
+        # a0.8.0, workstream 6: the job "words-pack" and its sheet ("Build it on another computer") are gone.  Since
+        # a0.8.2 a computer takes a pack another computer already built, as a device does (tests/test_sync_packs.py):
+        # its state lists the offers -- none here, no partner -- and a tap for a computer that offered none is refused
         st, s, _l = self.ask("GET", "/words/api/state?code=de&gloss=en")
         self.assertEqual((s["pack"]["state"], s["corpus"]["installed"], s["device"]), ("missing", False, False))
         self.assertNotIn("job", s)
-        self.assertNotIn("offers", s)
+        self.assertEqual(s["offers"], [])
         self.assertEqual(self.ask("GET", "/words/api/from?code=de&gloss=en")[0], 404)
         self.assertEqual(self.post("pack-ask", code="de")[0], 404)
         st, r, _l = self.post("pack-get", code="de", **{"from": "0" * 32})
         self.assertEqual(st, 409, r)
-        self.assertIn("only a device", r["error"])
+        self.assertIn("has not offered this pack", r["error"])
 
     def test_the_build_runs_as_a_task_and_says_how_far_it_has_got(self):
         import corpus

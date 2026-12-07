@@ -2215,7 +2215,7 @@ as builds are** (docs/sync.md "Practice packs ride the pull"), not as a unit and
   "gloss"}}`, every pack of the format this version reads (`syncpacks.offered()`; `made_at` is the file's time,
   the sha cached per version of the file), and `sync.blob`/`sync.blobs` serve a pack by its sha
   (`syncpacks.local_file`). A device offers none, and serves none. `sync.packs` answers the same rows alone.
-- At the end of every full pull **of a device** from a computer (`syncexchange.Pull.run`, after the builds:
+- At the end of every full pull **of a device** (and, since a0.8.2, of a computer) from a computer (`syncexchange.Pull.run`, after the builds:
   `syncpacks.after_pull`), what that computer offered is written down (`config/sync/word-packs.json`,
   `heard`), and each pack here **that came from that computer** (`fetched_from_id`) is replaced when the
   computer's is newer (`made_at` greater than the one kept in this copy's meta), of this format and of this very
@@ -2243,13 +2243,51 @@ as builds are** (docs/sync.md "Practice packs ride the pull"), not as a unit and
   so far (build it there) and, once asked, that it does not answer just now.
 - **Follows the computer it came from** (the brief's chosen 1): another computer's newer pack of the pair is
   offered on the page (**Take <computer>'s pack instead · size**) and replaces it only on that tap.
-- **Computer to device only.** A computer's pull takes no pack (`after_pull` does nothing off the app mode),
-  a device offers none, and nothing travels between two computers. **A sync starts no build**: the computer's
-  pack is sent as it is, even one it calls behind; building is the computer's own affair.
+- **A sync starts no build**: the computer's pack is sent as it is, even one it calls behind; building is the
+  computer's own affair. A device's pack goes to nobody (a device offers none).
 - **Removed on the device** is a pair the device does not have: not sent again by itself, offered again on a tap.
 - **While studying**: `wordstore` reads the pack per request and keeps what it built of a pack by the file's
   time and size, so a pack swapped in under an open study page is read at the next exercise; a word's schedule
   is keyed by the word, so progress is untouched by a replacement (driven: `tests/app_words_pack.mjs`).
+
+### A computer gets one too (a0.8.2)
+
+The owner: "shouldn't a computer connected to another who built a deck in the words door, be able to sync
+(basically acquire) that built deck the same way an android device would?" Since a0.8.2 a computer takes a paired
+computer's pack exactly as a device does, by the same code (`syncpacks.after_pull`, `offers`, `start_get` no longer
+ask `is_device()`):
+
+- A computer without the pack sees, on the pair's page, **Get it from <computer> · 29 MB** as the primary button,
+  first, with "get the sentences and build one here" beside it, not primary. The tap fetches it; from then on the
+  sync keeps it up to date, with the same lines on Devices and the same rules for large things ("this computer",
+  and a language left out points to Devices, What this computer holds).
+- **A fetched pack follows its maker, not this computer's sentences.** `pack_state` judges a pack whose meta has
+  `fetched_from_id` by `syncpacks.newer` (action `sync`), on a computer too: what its own corpus or dictionary
+  say of it is beside the point -- it was not made from them. When the maker's newer pack was held back, the
+  card has **Sync now with <computer>**.
+- **A pack this computer built never follows anybody**: a sync never replaces it; another computer's newer one
+  is offered (**Take <computer>'s pack instead**) and replaces it only on that tap, or "Build it again".
+- **A copy is the same pack.** `wordjobs.install` writes meta `source_sha` (the sha of the pack as its maker built
+  it: a copy's own bytes differ by its meta), and `offered()` gives a fetched pack's row `origin_sha` and the
+  maker's `made_at`, not its arrival time. `offers()` leaves out a partner whose row has the sha or origin sha of
+  the pack here, so a copy is never offered back to its maker, nor two copies of one pack to each other, and a
+  copy never looks newer than its maker's own.
+- A computer's copy is offered on to others (a third computer, a device) like any pack it holds.
+
+### Deleting a pack (a0.8.2)
+
+The owner: "another missing thing is the ability to delete a built deck (currently we can only rebuild it)". The
+card has **Delete the practice pack…** on its own button whenever a pack is here (current, behind or of an old
+format) and nothing builds or fetches it. A sheet says what goes and what stays: "Delete the practice pack?",
+what you learned stays (a word's progress is keyed by the word), the pair's settings stay, and on a computer with
+sentences that they stay too, with the reading help -- **Keep it** / **Delete it**. Then: "The practice pack is
+deleted: 102 KB freed."
+
+`POST /words/api/pack-delete {code, gloss}` -> `{"ok", "freed"}` (`wordjobs.delete`; behind the same gate as a
+get), 409 while a words task of the pair is running or waiting ("the pack is being built / fetched: wait for it
+to end, or cancel it"). Only the file goes: progress, `pair.json`, `blocked.json` and the corpus stay, and
+`syncpacks.forget_held` drops a "did not come" line. A deleted pack is a pair this install does not have: no
+sync brings it back by itself, and the page offers it again (**Get it from <computer>**, or build it here).
 
 A pack built here on a computer is `behind` when the pack's `corpus_built`/`dict_built` differ from the corpus's
 and the dictionary's `built` now, or their files are newer than the pack (a corpus fetched again the same day
@@ -2271,19 +2309,21 @@ from…"), its capabilities `word_corpora`/`word_packs` and `wordjobs.build_for_
 
 ```
 syncpacks.is_device() -> bool                         the app mode
-syncpacks.offered() -> {pair: {"sha", "size", "made_at", "format", "lang", "gloss"}}   {} on a device
+syncpacks.offered() -> {pair: {"sha", "origin_sha", "size", "made_at", "format", "lang", "gloss"}}   {} on a device
 syncpacks.local_file(sha) -> path | None              a computer's pack by its content
-syncpacks.after_pull(pull, have) -> [{"pair", "what": "replaced" | "held", "size" | "why"}]   the device's step
-syncpacks.offers(code, gloss) -> [{"id", "name", "size", "made_at", "heard_at"}]
+syncpacks.after_pull(pull, have) -> [{"pair", "what": "replaced" | "held", "size" | "why"}]   a device's or a computer's step
+syncpacks.offers(code, gloss) -> [{"id", "name", "size", "made_at", "heard_at"}]   not the pack here, nor its copy
 syncpacks.held(code, gloss) -> {"why", "partner", "size", "at"} | None
 syncpacks.newer(code, gloss, meta) -> "" | why        the pack here is behind its computer's
-syncpacks.start_get(code, gloss, partner) -> task id  ValueError in words off a device or when not offered
-wordspage.pack_offers(code, gloss) -> {"offers", "free", "held"}   in state() on a device
+syncpacks.start_get(code, gloss, partner) -> task id  ValueError in words when not offered
+syncpacks.forget_held(code, gloss)                    a deleted pack: its "did not come" line goes
+wordspage.pack_offers(code, gloss) -> {"offers", "free", "held"}   in state() on every install
+wordjobs.delete(code, gloss) -> bytes freed           WordsJobError while built or fetched
 wordjobs.pack_state(code, gloss) -> {"state": "missing"|"old format"|"current"|"behind", "why": "" | words,
     "action": ""|"build"|"sync", "built", "size", "words", "fetched_from", "fetched_from_id", "fetched_at",
     "corpus": bool}
 wordjobs.can_build(code, gloss) -> (bool, why)        never on a device
-wordjobs.install(src, code, gloss, built_on, built_by, made_at) -> path
+wordjobs.install(src, code, gloss, built_on, built_by, made_at, source_sha) -> path
 wordspage.rebuild_after_corpus(code, gloss) -> task id | None  (serve._reading_work; None on a device)
 wordjobs.wordpack_stale(code, gloss) -> "" | why        "" also for a missing pack (missing is not behind)
 wordjobs.pair_words(code, gloss) -> "Italian–English"

@@ -8,9 +8,10 @@ tree) over an empty shelf, with what the Words door is driven on:
     a word split by translation, a pivoted sentence), and a corpus file for the
     pair, so the pair's page has its sentences and its pack;
   * a PERSIAN-ENGLISH PACK with no corpus beside it: right to left, a word with
-    the zero-width non-joiner.  It names a computer it was fetched from, "the
-    office" -- which this computer, not being a device, never asks for a pack
-    (a0.8.0, workstream 6: nothing between two computers);
+    the zero-width non-joiner.  It was built on this computer from sentences
+    since gone, so building it again needs them (a pack FETCHED from another
+    computer follows that computer instead, since a0.8.2: tests/
+    words_pack_computers.mjs);
   * "Rebuild" of a corpus (the reading help's own route) runs a stand-in for
     lib/getcorpus.py that writes the corpus a second later: no network;
   * a PERSIAN DICTIONARY of ten words with their sounds, which the target sentence's
@@ -53,7 +54,6 @@ PNG = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010806000000"
                     "1f15c4890000000d49444154789c6360f8cf00000301010018dd8db00000000049454e44ae426082")
 
 
-OFFICE = "0ff1ce0ff1ce0ff1ce0ff1ce0ff1ce00"      # the stand-in partner's install id
 SEED_DAY = "2026-12-05"                          # the day every exercise is drawn as (serve_it)
 
 
@@ -125,8 +125,7 @@ def build(tmp):
     d.commit()
     d.close()
     c = words_fixture.persian(wordpack.path_for("fa", "en"))
-    for k, v in (("corpus_built", "2026-11-01"), ("fetched_from", "the office"), ("fetched_from_id", OFFICE),
-                 ("made_at", "1000"), ("fetched_at", "2026-11-02 10:00")):
+    for k, v in (("corpus_built", "2026-11-01"),):
         c.execute("INSERT OR REPLACE INTO meta VALUES (?, ?)", (k, v))
     c.commit()
     c.close()

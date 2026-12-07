@@ -1,7 +1,7 @@
 ---
 title: Words on another device
 weight: 9
-description: Studying words from another device, in the app (where the practice pack comes from a paired computer), pictures for Words only, and what sync carries between devices — your words, a pair's settings, the bad sentences and a device's pack.
+description: Studying words from another device, in the app (where the practice pack comes from a paired computer), a computer that takes another's pack, pictures for Words only, and what sync carries between devices — your words, a pair's settings, the bad sentences and the packs.
 ---
 
 ## From another device
@@ -54,6 +54,28 @@ the sync keeps it up to date.
   no pack from them, and the Words page shows nothing that only serves a
   build there.
 
+## From another computer
+
+A computer does not have to build a pack of its own: it can take one a
+paired computer already built, the same way the app does. On a pair this
+computer has no pack for, once the two have synced, the pair's card says
+that the other computer has one already built, and its first button is
+**Get it from … · *size***; **Get the sentences here** (and build one
+here) stays beside it. Tap **Get it from …**: the pack comes, and the card
+says *Ready, built on … and fetched* and the day. No sentences are needed
+for it.
+
+From then on the pack follows the computer it came from, as in the app:
+when that computer builds it again, the next sync brings the new one, with
+no question, and **Settings → Devices** says it. When it cannot come — too
+little room, a language this computer leaves out — the card says *The
+pack is behind* and why, with **Sync now with …**.
+
+A pack a computer **built itself** is never replaced by a sync. Another
+computer's newer pack is offered on its card as **Take … 's pack
+instead**, and replaces it only when you tap it; or press **Build it
+again**. A pack is never offered back to the computer it came from.
+
 **Pictures for Words only.** Every ARASAAC pictogram together is about
 160 MB. A device that wants pictures only for its words can fetch just the
 pictograms its practice packs name: the pair's page, once its pack is
@@ -79,9 +101,8 @@ cane (dog)*, *…: the settings*, *…: the sentences flagged as bad*.
 
 **What does not travel** as such: the sentences. Each device fetches its
 own, at its own date, as it fetches its own dictionaries. A computer
-builds its own pack from its sentences; a device gets a computer's pack
-(above), never the other way, and nothing goes from one computer's pack
-to another's. Two computers may therefore hold slightly different
+builds its own pack from its sentences, or takes another computer's
+(above); a device gets a computer's pack, never the other way. Two computers may therefore hold slightly different
 sentences, counts and senses. That is why a word is known by the word
 itself, not by anything in the pack, why a word keeps the level it had
 when you first met it, and why a bad sentence is marked by its Tatoeba

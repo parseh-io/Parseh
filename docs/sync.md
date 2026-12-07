@@ -141,7 +141,7 @@ and an untouched one is deleted there too.
 | `pair.json` (the pair's settings, the placement marker) | `wordstore.set_settings`, `placement_done` | **a pair's settings in Words** · `wordpair:<pair>` | choice |
 | `blocked.json` (the sentences flagged as bad) | `wordstore.block` | **the sentences flagged as bad in Words** · `wordblock:<pair>` | additions, a union never asked (not even a deletion) |
 | anything else in a pair's folder | — | — | never |
-| `corpus/<pair>.words.db` (the practice pack) | `lib/wordpack.py` on a computer only | no unit | carried from a computer to a device beside the change log, as builds are ("Practice packs ride the pull", below) |
+| `corpus/<pair>.words.db` (the practice pack) | `lib/wordpack.py` on a computer only | no unit | carried from a computer to a device or another computer beside the change log, as builds are ("Practice packs ride the pull", below) |
 
 Titles name the word, never the file: "Words, Italian–English: cane (dog)". docs/words.md "Sync" says why a
 word rested by a split on one device and answered on another loses nothing.
@@ -1342,7 +1342,7 @@ lent, a send-only device, a runner's `True`), `tests/test_sync_jobs_stt.py`
 ## Practice packs ride the pull (a0.8.0, `lib/syncpacks.py`)
 
 A Words practice pack (`corpus/<pair>.words.db`, docs/words.md) is assembled on a computer only, and a device
-gets its computer's with the sync. It is no unit, for the reasons a build is none: it is derived, has no history
+gets its computer's with the sync -- and, since a0.8.2, so may a computer that has not built its own. It is no unit, for the reasons a build is none: it is derived, has no history
 to compare and nothing to ask, so it needs no version vector, tombstone or day of keeping. It is carried
 **beside the change log**, as builds are:
 
@@ -1350,7 +1350,7 @@ to compare and nothing to ask, so it needs no version vector, tombstone or day o
   "gloss"}}` (`syncpacks.rows()`); `sync.blob` and `sync.blobs` serve a pack by its sha
   (`syncpacks.local_file`, after a unit's file and a build's). `sync.packs` answers the rows alone, for a
   device's tap. A device lists none and serves none.
-- **Only a device takes one**, at the end of its own full pull from a computer (`Pull.run`, after
+- **A device or a computer takes one**, at the end of its own full pull from a computer (`Pull.run`, after
   `syncbuilds.after_pull`: `syncpacks.after_pull`), and only for a pair it already has **from that computer**
   (`fetched_from_id` in the pack's meta), when the computer's is newer (`made_at`), of the format it reads and of
   this very pair. The bytes come by `sync.blob` in chunks into `config/sync/packs/` (resumed from the part), are
@@ -1363,12 +1363,15 @@ to compare and nothing to ask, so it needs no version vector, tombstone or day o
   holds**, the place to make room). A pack fetched on a tap has no line there (nothing was settled: the pair's
   page says it came). The pull's line counts a pack it brought among what it **received**, and a session's line counts all its steps
   (a sync asked while another runs is its next step: one record, one line -- `_in_session`).
-- **Never**: a device's pack to a computer, a pack between two computers, a build started by a sync (a computer
-  sends the pack it has, even one it calls behind), a pair the device does not have (the device's Words page
-  offers it, with its size and the room left, and fetches it on a tap: `syncpacks.start_get`), a pack another
-  computer made replacing the one here by itself (only on a tap).
+- **A copy is the same pack**: a fetched pack is offered on with its maker's `made_at` and `origin_sha` (meta
+  `source_sha`), and a partner offering the pack here or a copy of it is not offered (a0.8.2).
+- **Never**: a device's pack to anybody, a pack a computer built replaced by a sync, a build started by a sync (a
+  computer sends the pack it has, even one it calls behind), a pair the install does not have (its Words page
+  offers it, with its size and the room left, and fetches it on a tap: `syncpacks.start_get`; a pack deleted
+  there is such a pair), a pack another computer made replacing the one here by itself (only on a tap).
 
-Tests: `tests/test_sync_packs.py`, `tests/app_words_pack.mjs` (two real installs, the device in the app mode).
+Tests: `tests/test_sync_packs.py`, `tests/app_words_pack.mjs` (two real installs, the device in the app mode),
+`tests/words_pack_computers.mjs` (two real computers).
 
 <!-- a0.7.1, lane 1D -->
 ## A partner that only calls (a0.7.1, lane 1D)

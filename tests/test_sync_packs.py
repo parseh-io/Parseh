@@ -18,8 +18,11 @@ answered here for whichever install is on), C another computer.  The real exchan
   * the rules for large things hold it back (room, mobile data, a language left out), said on Devices and in the
     pack's state, and the next sync brings it;
   * a pack removed on the device is not sent again; another computer's newer pack replaces it only on a tap;
-    nothing travels between two computers; a pack the computer itself calls behind is still sent; a sync builds
-    nothing.
+    a pack the computer itself calls behind is still sent; a sync builds nothing; a device's pack goes nowhere;
+  * a computer gets another computer's pack the same way (a0.8.2, the owner): offered after a sync, fetched on a
+    tap, then kept up to date -- while a pack a computer BUILT is never replaced by a sync, a copy is offered at
+    its maker's time and never back to its maker;
+  * a pack deleted (a0.8.2) leaves the word's progress, is not sent again by itself, and is offered again.
 """
 import json
 import os
@@ -123,13 +126,14 @@ class Packs(unittest.TestCase):
         with self.w.on(inst):
             return X.sync_from(partner.id)
 
-    def tap(self, partner):
-        """The page's tap.  Its task runs in this thread: the fake transport switches trees for one thread at a
-        time (tests/syncfake.py), so a task's own thread could not call the computer from inside it."""
+    def tap(self, partner, inst=None):
+        """The page's tap on `inst` (the device B unless said).  Its task runs in this thread: the fake transport
+        switches trees for one thread at a time (tests/syncfake.py), so a task's own thread could not call the
+        computer from inside it."""
         real = tasks._thread
         tasks._thread = lambda t, fn: tasks._run(t, fn)
         try:
-            with self.w.on(self.B):
+            with self.w.on(inst or self.B):
                 tid = syncpacks.start_get("it", "en", partner.id)
                 return tasks.get(tid)
         finally:
@@ -317,30 +321,147 @@ class Packs(unittest.TestCase):
         with self.w.on(self.B):
             self.assertEqual(wordjobs.pack_state("it", "en")["fetched_from_id"], self.A.id)
             ids = [x["id"] for x in wordspage.state("it", "en")["offers"]]
-            self.assertEqual(set(ids), {self.A.id, self.C.id})
+            # A offers the very pack here (a0.8.2: a copy is known by its maker's sha), so only C's is offered
+            self.assertEqual(set(ids), {self.C.id})
         self.assertEqual(self.tap(self.C)["state"], "done")
         with self.w.on(self.B):
             self.assertEqual(wordjobs.pack_state("it", "en")["fetched_from_id"], self.C.id)
 
-    def test_nothing_travels_between_two_computers_and_a_sync_builds_nothing(self):
-        self.pack(self.A)
-        got = self.pull(self.C, self.A)
-        self.assertNotIn("packs", [k for k, v in got.items() if v])
-        with self.w.on(self.C):
-            self.assertFalse(os.path.exists(wordpack.path_for("it", "en")))
-            self.assertEqual(syncpacks.offers("it", "en"), [])
-            with self.assertRaises(ValueError):
-                syncpacks.start_get("it", "en", self.A.id)
-        # the device's pack never goes to a computer: it offers nothing, and a computer's pull takes nothing
+    def test_a_devices_pack_goes_nowhere_and_a_sync_builds_nothing(self):
+        self.pack(self.A, when=time.time() - 600)
         self.pull(self.B, self.A)
         self.tap(self.A)
         with self.w.on(self.A):
             os.unlink(wordpack.path_for("it", "en"))
         with self.w.on(self.B):
             X.sync_with(self.A.id)
+            self.assertEqual(syncpacks.offered(), {}, "a device offers nothing")
         with self.w.on(self.A):
             self.assertFalse(os.path.exists(wordpack.path_for("it", "en")))
+            self.assertEqual(syncpacks.offers("it", "en"), [])
         self.assertEqual(self.builds, [])
+
+    # -- a0.8.2: a computer, too, gets a paired computer's pack
+    def test_a_computer_gets_another_computers_pack_on_a_tap_then_kept_up_to_date(self):
+        made = self.pack(self.A, when=time.time() - 600)
+        got = self.pull(self.C, self.A)
+        self.assertEqual(got.get("packs"), [], "a pair the computer lacks is not sent by itself")
+        with self.w.on(self.C):
+            self.assertFalse(os.path.exists(wordpack.path_for("it", "en")))
+            self.assertEqual([(x["id"], x["size"]) for x in syncpacks.offers("it", "en")],
+                             [(self.A.id, os.path.getsize(made))])
+            s = wordspage.state("it", "en")
+            self.assertFalse(s["device"])
+            self.assertEqual([x["id"] for x in s["offers"]], [self.A.id], "the computer's page offers it")
+            self.assertEqual(wordspage.gloss_state("it", "en")["state"], "offered")
+        t = self.tap(self.A, self.C)
+        self.assertEqual(t["state"], "done", t)
+        with self.w.on(self.C):
+            st = wordjobs.pack_state("it", "en")
+            self.assertEqual((st["state"], st["fetched_from_id"]), ("current", self.A.id))
+            self.C.w("words/it-en/schedule/cane.json", SCHED)
+            before = words_of(wordpack.path_for("it", "en"))
+        # A builds the pair again: C is told its copy is behind, with "sync", and the next pull brings it
+        made = self.pack(self.A, extra=self.extra(2))
+        got = self.pull(self.C, self.A)
+        self.assertEqual(got.get("packs"), [{"pair": "it-en", "what": "replaced", "size": os.path.getsize(made)}], got)
+        with self.w.on(self.C):
+            self.assertEqual(words_of(wordpack.path_for("it", "en")), before + 2)
+            self.assertEqual(wordjobs.pack_state("it", "en")["state"], "current")
+            self.assertEqual(self.C.read("words/it-en/schedule/cane.json").decode(), SCHED, "progress untouched")
+        self.assertIn(("pack", os.path.getsize(made), None), self.lines(self.C))
+        self.assertEqual(self.builds, [], "the sync started no build")
+
+    def test_a_computers_fetched_pack_is_behind_its_maker_not_its_own_sentences(self):
+        self.pack(self.A, when=time.time() - 600)
+        self.pull(self.C, self.A)
+        self.tap(self.A, self.C)
+        with self.w.on(self.C):                     # C has sentences of its own, newer than the pack: beside the point
+            c = corpus.create(corpus.path_for("it", "en"))
+            c.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('built', '2099-01-01')")
+            c.commit()
+            c.close()
+            self.assertEqual(wordjobs.pack_state("it", "en")["state"], "current")
+        # A builds again; C's next pull hears it but has no room for it: its copy is behind its MAKER, to be
+        # brought by a sync (not built here), and the computer's page says why
+        self.pack(self.A, extra=self.extra(1))
+        self.free = 1
+        got = self.pull(self.C, self.A)
+        self.assertEqual([p["what"] for p in got["packs"]], ["held"], got)
+        with self.w.on(self.C):
+            st = wordjobs.pack_state("it", "en")
+            self.assertEqual((st["state"], st["action"]), ("behind", "sync"), st)
+            self.assertIn("too little room on this computer", st["why"])
+
+    def test_a_pack_a_computer_built_is_never_replaced_by_a_sync(self):
+        own = self.pack(self.C, when=time.time() - 600)
+        mine = words_of(own)
+        self.pack(self.A, extra=self.extra(3))                       # newer, on the other computer
+        self.assertEqual(self.pull(self.C, self.A).get("packs"), [])
+        with self.w.on(self.C):
+            self.assertEqual(words_of(wordpack.path_for("it", "en")), mine, "its own pack stays")
+            self.assertEqual(wordjobs.pack_state("it", "en")["fetched_from_id"], "")
+            self.assertEqual([x["id"] for x in wordspage.state("it", "en")["offers"]], [self.A.id],
+                             "offered as Take A's pack instead, on a tap only")
+        self.assertEqual(self.tap(self.A, self.C)["state"], "done")
+        with self.w.on(self.C):
+            self.assertEqual(wordjobs.pack_state("it", "en")["fetched_from_id"], self.A.id)
+            self.assertEqual(words_of(wordpack.path_for("it", "en")), mine + 3)
+
+    def test_a_copy_is_offered_at_its_makers_time_and_never_back_to_its_maker(self):
+        made = self.pack(self.A, when=time.time() - 600)
+        self.pull(self.C, self.A)
+        self.tap(self.A, self.C)
+        with self.w.on(self.A):
+            theirs = syncpacks.offered()["it-en"]
+        with self.w.on(self.C):
+            copy = syncpacks.offered()["it-en"]
+        self.assertNotEqual(copy["sha"], theirs["sha"], "the copy's meta says where it came from")
+        self.assertEqual(copy["origin_sha"], theirs["sha"], "known as the same pack by its maker's sha")
+        self.assertAlmostEqual(copy["made_at"], os.path.getmtime(made), places=3)
+        self.pull(self.A, self.C)
+        with self.w.on(self.A):
+            self.assertEqual(syncpacks.offers("it", "en"), [], "the very pack here is not offered back")
+            self.assertEqual(wordjobs.pack_state("it", "en")["fetched_from_id"], "")
+        # a device paired with C alone is told C's copy is as new as A's own
+        self.pull(self.B, self.C)
+        with self.w.on(self.B):
+            o = syncpacks.offers("it", "en")
+            self.assertEqual([(x["id"], round(float(x["made_at"]), 3)) for x in o],
+                             [(self.C.id, round(os.path.getmtime(made), 3))])
+
+    # -- a0.8.2: deleting a pack
+    def test_deleting_a_pack_keeps_progress_and_it_is_offered_again(self):
+        self.pack(self.A, when=time.time() - 600)
+        self.pull(self.C, self.A)
+        self.tap(self.A, self.C)
+        with self.w.on(self.C):
+            self.C.w("words/it-en/schedule/cane.json", SCHED)
+            size = os.path.getsize(wordpack.path_for("it", "en"))
+            self.assertEqual(wordjobs.delete("it", "en"), size)
+            self.assertFalse(os.path.exists(wordpack.path_for("it", "en")))
+            self.assertEqual(self.C.read("words/it-en/schedule/cane.json").decode(), SCHED, "progress kept")
+            self.assertEqual(wordjobs.delete("it", "en"), 0, "nothing left: nothing to free")
+        self.pack(self.A, extra=self.extra(1))
+        self.assertEqual(self.pull(self.C, self.A).get("packs"), [], "not sent again by itself")
+        with self.w.on(self.C):
+            self.assertFalse(os.path.exists(wordpack.path_for("it", "en")))
+            self.assertEqual([x["id"] for x in syncpacks.offers("it", "en")], [self.A.id], "offered again")
+
+    def test_a_pack_being_fetched_is_not_deleted(self):
+        self.pack(self.A)
+        self.pull(self.B, self.A)
+        with self.w.on(self.B):
+            pair = "it-en"
+            tid = tasks.start("words", "fetching", lambda t: time.sleep(0.5), pair=pair, get_from=self.A.id)
+            try:
+                with self.assertRaises(wordjobs.WordsJobError) as cm:
+                    wordjobs.delete("it", "en")
+                self.assertIn("being fetched", str(cm.exception))
+            finally:
+                deadline = time.time() + 5
+                while (tasks.get(tid) or {}).get("state") in ("running", "waiting") and time.time() < deadline:
+                    time.sleep(0.05)
 
     def test_a_pack_the_computer_calls_behind_is_still_sent(self):
         self.pack(self.A, when=time.time() - 600)
