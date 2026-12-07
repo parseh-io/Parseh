@@ -232,7 +232,9 @@ html[data-mode=mobile] body[data-page=words-study] .dk-study-page{padding-bottom
 @media (orientation:landscape) and (min-width:600px){
   html[data-mode=mobile] body[data-page=words-study] .dk-answerbar{grid-template-rows:none;align-content:end}
   html[data-mode=mobile] body[data-page=words-study] .dk-answerbar #btn-origin{grid-row:1;grid-column:1}
-  html[data-mode=mobile] body[data-page=words-study] .dk-answerbar [data-wd-add]{grid-row:1;grid-column:2}
+  /* its cell is half a 196 px column: the words wrap onto two lines rather than run out of it */
+  html[data-mode=mobile] body[data-page=words-study] .dk-answerbar [data-wd-add]{grid-row:1;grid-column:2;
+    white-space:normal;line-height:1.15;padding-inline:6px;text-align:center}
   html[data-mode=mobile] body[data-page=words-study] .dk-answerbar :is(#btn-hint,#btn-override){grid-row:2;grid-column:1 / -1}
   html[data-mode=mobile] body[data-page=words-study] .dk-answerbar #btn-skip{grid-row:3;grid-column:1 / -1}
   html[data-mode=mobile] body[data-page=words-study] .dk-answerbar :is([data-rating=again],[data-rating=hard]){grid-row:4}

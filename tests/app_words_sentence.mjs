@@ -61,6 +61,16 @@ try {
     const b = document.querySelector('#btn-check').getBoundingClientRect().bottom; return innerHeight - b; });
   check(barGap >= 30, 'the answer bar stands above the system\'s bars (' + Math.round(barGap) + ' px from the bottom, the bars 30)');
   await page.evaluate(() => ParsehPage.setInsets({top: 0, right: 0, bottom: 0, left: 0}));
+  // held sideways (a tablet, or a phone turned) the bar is a column 196 px wide: every button's words inside it
+  // (lane G: "+ Add a word" ran out of its cell on a tablet)
+  const vp = page.viewportSize();
+  await page.setViewportSize({width: 1280, height: 800});
+  await sleep(400);
+  const spill = await page.evaluate(() => [...document.querySelectorAll('.dk-answerbar .btn')].filter(b => b.getClientRects().length)
+    .filter(b => b.scrollWidth > b.clientWidth + 1).map(b => b.textContent.trim() + ' ' + b.scrollWidth + '>' + b.clientWidth));
+  check(spill.length === 0, 'held sideways, every button of the bar holds its words: ' + JSON.stringify(spill));
+  await page.setViewportSize(vp);
+  await sleep(300);
   // a word of the sentence the dictionary knows, the pack's or not
   const words = await page.locator('#study-stage [data-wd-sentence] .wd-w').allTextContents();
   const known = ['il', 'Il', 'La', 'la', 'di', 'sul', 'dorme', 'rosso'].find(w => words.includes(w)) || words[0];
