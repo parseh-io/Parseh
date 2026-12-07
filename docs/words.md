@@ -1239,10 +1239,9 @@ says the rules a pack was built by: a computer calls a pack of older rules behin
 so its page offers *Build it again*; a device gets the rebuilt pack with the sync.
 
 Not done: Japanese and Chinese expressions (`multis` runs for a spaced language only, so 勉強する is not
-found as one); a gloss language other than English has no helper table; the study page's
-`wordgen._meaning_here` still gives an unsorted sentence of a one-translation word that translation (lane D's
-file: a pack built now holds no unsorted sentence of a form shared with another word, inside an expression or
-standing as a helper, but other unsorted ones remain, loosely translated).
+found as one); a gloss language other than English has no helper table. (`wordgen._meaning_here` giving an
+unsorted sentence of a one-translation word that translation was closed on the page side, lane F: see "A compound
+on the study page".)
 
 Tests: `tests/test_wordpack_meaning.py` (باشه, باز شد, دارم می‌روم, دوستت دارم and دوست ندارم, German anrufen …
 an, Italian sale, Turkish yüz; each failed on the builder before).
@@ -1888,6 +1887,37 @@ nowhere: the page remembers it in `MACH` until it is closed.
 - Tests: `tests/words_sentence.mjs` (`tests/words_sentence_harness.py`: English glossed in Persian and in Italian,
   Japanese, dictionaries with the short words), `tests/app_words_sentence.mjs` (a device whose computer is
   SIGSTOPped: the cloud from the device's dictionary, the copy, the translation).
+
+### A compound on the study page (a0.8.1, lane F: workstream 3's page side)
+
+The builder's contract above (`span`) read by the study page, one rule for every language:
+
+- **Every piece marked.** `wordgen.pieces_of(pack, s)` reads the `span` rows as `wordpack.spans` does (without
+  importing the builder: a device draws exercises too), `[(at, len)]` for a sentence with none and for a pack built
+  before the table. `sentence_view(s, code, pieces)` gives a mark per piece (دوستت and دارم, "rufe" and "an"), so the
+  meaning choice colours each (`marked_run`), and the sentence after the answer of forms 3, 4 and 9 marks each
+  (`words.js markedSentence`).
+- **The cloze blanks the compound whole.** Where its words stand together, `sent.at/len` already covers them: one gap
+  (دوستت دارم). A piece standing apart gets a blank of its own (`_gaps`): `text: [Ich [[w]] dich morgen früh wieder
+  [[w2]].]{tl}` with `- [w2] [an]{tl}`; the bank offers each piece among the wrong words; typed, the page joins the
+  fields in order and `accept` is the pieces joined ("rufe an"); the answer said after a wrong one is "rufe … an".
+  The reading or transliteration line has a gap for every piece (`sentence_reading` takes a list of blanks). **Copy
+  the sentence** gives a gap a piece apart ("Ich ___ dich morgen früh wieder ___."), one for pieces together.
+- **The tap.** Before the answer each piece is the word asked: it says "opens after the answer", and none is a word
+  of its own to open. After the answer a tap on any piece (a coloured word, a filled gap) sends `key` with the text
+  to `/words/api/look`, and `wordspage.look_word(..., key)` answers with the pack's entry of that word alone: the
+  compound's (دوست داشتن: like, love), never a piece's (دوست "friend").
+- **Never a harder word.** `help_of(s, pieces)` leaves out a harder word that overlaps any piece (the builder already
+  keeps them out; a pack's `help` is not trusted to).
+- **The meaning a sentence carries, in a pack of lane C's rules.** `wordgen._strict(pack)` (meta `rules` >= 1): an
+  unsorted sentence of a word with one translation carries no meaning (`_meaning_here(..., strict)` gives None), so
+  no meaning choice is asked of it; the builder read its translation and found none of the word's meanings there. A
+  pack of older rules reads as before. The cloze may still review the word from it.
+
+Tests: `tests/test_wordgen_compound.py` (packs built from fixtures: دوستت دارم, دوست ندارم, anrufen, give up; five of
+its six failed on 39960c32), `tests/words_compound.mjs` (the study page driven: the marks, the closed and opened
+taps, the two fields, the copy, the bank's one gap; Chromium on a computer and a phone, WebKit on a phone and a
+tablet; failed on 39960c32).
 
 ## The types of exercise (a0.8.1, lane D: workstream 6)
 

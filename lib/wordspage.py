@@ -989,7 +989,7 @@ LOOK_ENTRIES = 4           # entries a cloud shows at most
 LOOK_MEANINGS = 6          # meanings of one entry
 
 
-def look_word(code, gloss, text, closed=""):
+def look_word(code, gloss, text, closed="", key=""):
     """A WORD OF THE EXERCISE'S SENTENCE, TAPPED (a0.8.1, workstream 5): what the reading help shows of it -- the
     headword, its part of speech, its meanings in the gloss language -- from what THIS install holds: the pair's
     practice pack first (its meanings are the gloss language's, as the door teaches them), then the dictionary
@@ -999,6 +999,9 @@ def look_word(code, gloss, text, closed=""):
 
     `closed`: the key of the word the exercise asks, while it is open -- a tap that lands on it (by any of its forms)
     answers {"state": "closed"} and shows nothing, so the cloud never gives the answer away.
+
+    `key`: the card's own word, tapped after the answer on any of its pieces -- the pack's entry of that word and
+    nothing else, so a piece of a compound opens the compound (دوست داشتن, "to love"), not the piece's own word.
 
     -> {"state": "ok"|"closed"|"none", "word": text, "entries": [{"head", "translit", "pos", "meanings", "from":
        "pack"|"dictionary", "key"?, "in": the meanings' language}], "dictionary": bool}"""
@@ -1020,6 +1023,10 @@ def look_word(code, gloss, text, closed=""):
     c = wordstore._open_pack(code, gloss)
     dictionary = False
     try:
+        if c is not None and key:
+            pack_entry(c, key)
+            if entries:
+                return {"state": "ok", "word": text, "entries": entries, "dictionary": bool(lookup_available(code))}
         if c is not None:
             k = wordstore._pack_key(c, text, code)
             pack_entry(c, k)
@@ -1053,6 +1060,14 @@ def look_word(code, gloss, text, closed=""):
         return {"state": "closed", "word": text, "entries": [], "dictionary": dictionary}
     return {"state": "ok" if entries else "none", "word": text, "entries": entries[:LOOK_ENTRIES],
             "dictionary": dictionary}
+
+
+def lookup_available(code):
+    try:
+        import lookup
+        return lookup.available(code)
+    except Exception:                                         # noqa: BLE001 -- the dictionary is a help, never a fault
+        return False
 
 
 def _dictionary_meanings(code, gloss, hit):
@@ -1694,8 +1709,8 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
             raise PageError("off must be a list of the types of exercise")
         return h.send_json(dict(types_left_out(code, gloss, off), ok=True))
     if what == "look":
-        return h.send_json(dict(look_word(code, gloss, str(body.get("text") or ""), str(body.get("closed") or "")),
-                                ok=True))
+        return h.send_json(dict(look_word(code, gloss, str(body.get("text") or ""), str(body.get("closed") or ""),
+                                          str(body.get("key") or "")), ok=True))
     if what == "add":
         return h.send_json(dict(wordstore.add_word(code, gloss, str(body.get("text") or "")), ok=True))
     if what == "add-confirm":
