@@ -581,6 +581,19 @@ body.noaudio :is(.nc-skip,.nc-chip,.nc-dock){display:none!important}
   min-height:0;padding:0;border:0;border-radius:0;background:none;cursor:auto}
 .kp-btn > .kp-keep,.kp-btn > .kp-drop{flex:1 1 0;min-width:0;
   white-space:normal;line-height:1.25}
+/* THE GEAR'S *On this device* IN A BROWSER (a0.8.1; lib/keep.js, onDevice): what is kept here, every recording
+   with its size and whether it is here, in the app group's own shape -- a bold line, a dim one under it.  Written
+   in English in every book, so laid out left to right inside a Persian or an Arabic reader too. */
+.kp-ondevice{direction:ltr;text-align:left;display:flex;flex-direction:column;gap:8px;font-size:15px;line-height:1.4}
+.kp-odlabel{font-weight:600}
+.kp-odline,.kp-odhow{font-size:14px;opacity:.78;margin:0}
+.kp-odrecs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.kp-odrec{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;padding:6px 0;
+  border-bottom:1px solid rgba(127,127,127,.22);font-size:14px}
+.kp-odrec:last-child{border-bottom:0}
+.kp-odname{min-width:0;overflow-wrap:anywhere}
+.kp-odsize{opacity:.78;white-space:nowrap}
+.kp-odhere .kp-odsize{opacity:1;font-weight:600}
 /* what the buttons say when the page has no toast of its own (the studio's):
    a line of its own under the pair, never squeezed in beside it */
 .kp-said{flex:1 0 100%;margin:6px 0 0;font-size:13.5px;line-height:1.4;color:var(--dim)}

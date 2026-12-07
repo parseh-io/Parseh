@@ -1458,6 +1458,19 @@ html[data-app] .dk-worded { flex-wrap: wrap; row-gap: 0; }
    asks which recordings to keep, the line that says what is kept is older
    than the computer's, and the chip that says the computer cannot be reached
    at all (TO-DO §19, and §0 for 2026-09-23). */
+/* THE GEAR'S *On this device* IN A BROWSER (a0.8.1; lib/keep.js, onDevice): what is kept here, every recording
+   with its size and whether it is here, in the app group's own shape -- a bold line, a dim one under it.  Written
+   in English in every book, so laid out left to right inside a Persian or an Arabic reader too. */
+.kp-ondevice{direction:ltr;text-align:left;display:flex;flex-direction:column;gap:8px;font-size:15px;line-height:1.4}
+.kp-odlabel{font-weight:600}
+.kp-odline,.kp-odhow{font-size:14px;opacity:.78;margin:0}
+.kp-odrecs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.kp-odrec{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;padding:6px 0;
+  border-bottom:1px solid rgba(127,127,127,.22);font-size:14px}
+.kp-odrec:last-child{border-bottom:0}
+.kp-odname{min-width:0;overflow-wrap:anywhere}
+.kp-odsize{opacity:.78;white-space:nowrap}
+.kp-odhere .kp-odsize{opacity:1;font-weight:600}
 .kp-keep,.kp-drop{font:inherit;font-size:15px;min-height:48px;padding:6px 12px;
   border:1px solid var(--rulec);border-radius:10px;background:var(--chrome-panel);color:var(--chrome-fg);
   cursor:pointer}

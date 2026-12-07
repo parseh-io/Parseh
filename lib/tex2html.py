@@ -3266,9 +3266,13 @@ function useFile(i) {
   if (typeof want !== 'string' || !want || want === loadedSrc) return false;
   loadedSrc = want;
   A.src = want;
-  A.load();                 // readyState 0: seekTo will hold the seek for it
+  loadNow();                // readyState 0: seekTo will hold the seek for it
   return true;
 }
+// the sound this page last asked the element to load: a press asks once for a sound, never again for one
+// already coming (a slow tunnel would otherwise be made to start again at every tap)
+let askedLoad = '';
+function loadNow() { askedLoad = A.getAttribute('src') || A.currentSrc || ''; A.load(); }
 
 /* ---------- seeking, done defensively -----------------------------------
    Setting currentTime while readyState < 1 is silently DISCARDED and the
@@ -3278,6 +3282,25 @@ function useFile(i) {
    the wrong thing.                                                        */
 let pending = null, tries = 0;
 
+/* AND THE VERDICT IS GIVEN ON EVIDENCE, NOT ON THE FIRST MOMENT (a0.8.1, workstream 1: a book's narration on an
+   iPad).  The page used to look once, when the metadata arrived, and call a sound whose whole could not be
+   reached THEN unseekable for good: the red warning went up and the seek it was holding was dropped, so the
+   line tapped never played.  WebKit -- Safari's engine, an iPad's -- often has neither a duration nor a
+   seekable range at that moment: driven in Playwright's WebKit, a sound that seeks perfectly well arrives with
+   a duration of 0 and nothing seekable whenever its loading was started by a press (as on an iPad, which loads
+   nothing before one) and on a second load of the same sound, served by Parseh with every range it was asked
+   for.  So:
+     - a place is sought once it can be REACHED (`reach`), and until then the seek waits -- for the duration,
+       the seekable ranges, the data -- for a few seconds;
+     - then it is tried whatever they say, and checked (`verify`): a seek that lands is all the proof wanted;
+     - the warning is for a sound that has really been tried and would not move, and it says why in the words
+       that fit where the sound came from (`cannotMove`) -- never "a plain file server" for a book Parseh
+       served, which answers every range.
+   AND A PRESS IS WHAT LOADS IT ON AN iPAD.  Safari on an iPhone or an iPad ignores `preload`: nothing of the
+   sound comes until a press asks for it, so a tap on a line held its seek for metadata that never came, and
+   nothing at all happened.  The press that holds a seek now also asks for the sound (`loadNow`) -- a load
+   asked for inside a press is what WebKit lets go on, and play after it. */
+const HOLD_MS = 8000;
 function seekable() {
   try {
     if (!A.seekable.length) return false;
@@ -3290,34 +3313,81 @@ function seekable() {
     return end > 60 || (A.duration > 0 && end >= A.duration - 1);
   } catch (_) { return false; }
 }
-function diagnose() {
-  if (A.readyState >= 1 && !seekable()) {
+// can the place t be reached now: inside a seekable range, or a sound whose whole is seekable
+function reach(t) {
+  try {
+    for (let i = 0; i < A.seekable.length; i++)
+      if (A.seekable.start(i) <= t + 0.05 && t <= A.seekable.end(i)) return true;
+  } catch (_) {}
+  return seekable() && A.duration > 0 && isFinite(A.duration) && t < A.duration;
+}
+function unwarn() { $('#warn').style.display = 'none'; }
+// THE WORDS, by where the sound came from: a file opened from the disk, a server that answers no ranges (asked
+// once, the way a browser asks: bytes=0-1), or a sound Parseh served whole and this browser still would not
+// move in.  Only the second is a server's fault, and only there is a server named.
+let whyAsked = null;
+function cannotMove() {
+  const say = (why, how) => {
     $('#warn').style.display = 'inline';
-    $('#warn').innerHTML = 'audio cannot be seeked — open this book from ' +
-      'Parseh’s library (a plain file server cannot jump in the sound), ' +
+    $('#warn').innerHTML = 'the sound cannot be moved in — ' + why + '; ' + how +
       'or <label style="text-decoration:underline;cursor:pointer">pick the file' +
       '<input id="pick" type="file" accept="audio/*" hidden></label>';
     bindPick();
-    return false;
+  };
+  const src = A.currentSrc || A.src || '';
+  if (location.protocol === 'file:' || /^file:/.test(src)) {
+    say('this book was opened as a file', 'open it from Parseh’s library, ');
+    return;
   }
-  return true;
+  if (/^(blob|data):/.test(src)) { say('this browser could not jump in the file picked', ''); return; }
+  if (!whyAsked)
+    whyAsked = fetch(src, {headers: {Range: 'bytes=0-1'}, cache: 'no-store'})
+      .then(r => { try { r.body && r.body.cancel(); } catch (_) {} return r.status; }, () => 0);
+  whyAsked.then(status => {
+    if (status === 200)
+      say('the server this book comes from does not answer for a part of a file', 'open it from Parseh’s library, ');
+    else
+      say('this browser would not jump in it, though it was served whole', 'reload the page, ');
+  });
 }
-function seekTo(t, done) {
-  if (A.readyState < 1) { pending = {t, done}; return; }
-  if (!diagnose()) return;
+// a seek waiting for its place to be reachable; the clock looks again while one waits, since a sound that is
+// not playing may say nothing more of itself
+let held = null, holdClock = 0;
+function hold(t, done) {
+  held = {t, done, since: held && held.t === t ? held.since : Date.now()};
+  if (!holdClock) holdClock = setInterval(holdOn, 400);
+}
+function holdOn() {
+  if (!held) { clearInterval(holdClock); holdClock = 0; return; }
+  if (A.readyState < 1) return;
+  if (reach(held.t) || Date.now() - held.since > HOLD_MS) { const h = held; held = null; seekTo(h.t, h.done, true); }
+}
+['durationchange', 'progress', 'canplay', 'canplaythrough', 'loadeddata'].forEach(ev => A.addEventListener(ev, holdOn));
+function seekTo(t, done, tried) {
+  if (A.readyState < 1) {
+    pending = {t, done};
+    // this press asks for the sound, once (an iPad loads nothing before a press, whatever `preload` says, and
+    // calls a sound that waits for one "loading" all the same)
+    const src = A.getAttribute('src') || A.currentSrc || '';
+    if (src && askedLoad !== src) loadNow();
+    return;
+  }
+  if (!tried && !reach(t)) { hold(t, done); return; }
+  held = null;
   tries = 0;
-  const target = Math.max(0, Math.min(t, (A.duration || 1e9) - 0.05));
+  const target = Math.max(0, Math.min(t, (A.duration > 0 && isFinite(A.duration) ? A.duration : 1e9) - 0.05));
   const verify = () => {
     if (Math.abs(A.currentTime - target) > 1.0 && tries < 4) {
       tries++; A.currentTime = target; setTimeout(verify, 220); return;
     }
+    if (Math.abs(A.currentTime - target) > 1.0) { cannotMove(); return; }   // tried, and it would not move
+    unwarn();
     if (done) done();
   };
   A.currentTime = target;
   setTimeout(verify, 220);
 }
 A.addEventListener('loadedmetadata', () => {
-  diagnose();
   if (pending) { const p = pending; pending = null; seekTo(p.t, p.done); }
 });
 
