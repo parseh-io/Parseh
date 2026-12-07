@@ -801,8 +801,12 @@ def exercise_view(code, r, studio_base="/studio"):
            "next_due": r.get("next_due"), "preview": r.get("preview") or {}, "post": r["post"],
            "html": render(code, ex, studio_base)}
     for k in ("form", "graded", "hint", "accept", "near", "judge_lang", "origin", "sentence", "trans", "word",
-              "answer", "markdown", "footnotes", "direction", "help", "cue", "machine", "label"):
+              "answer", "markdown", "footnotes", "direction", "help", "cue", "machine", "label", "sentence_view"):
         out[k] = ex.get(k)
+    # a0.8.1, workstream 4 (lane D): the sentence's translation, drawn in the decks' explanation block, which the page
+    # puts in the exercise only once the answer is checked -- never in the page before it
+    tr = ex.get("translation")
+    out["translation"] = dict(tr, html=translation_html(code, tr, studio_base)) if tr else None
     out["form_name"] = wordgen.FORMS.get(ex.get("form"), "")
     out["form1"] = bool(r.get("form1"))
     word = (ex.get("word") or {}).get("key") or wordstore._base(r["unit"])
@@ -810,6 +814,115 @@ def exercise_view(code, r, studio_base="/studio"):
     if ex.get("graded") == "self":
         out["solution"] = render(code, ex, studio_base, solved=True)
     return out
+
+
+# ---------------------------------------------------------------- a0.8.1 lane D: the sentence's translation
+
+_EXPLANATION_RE = re.compile(r'<div class="ex-explanation[^"]*"[^>]*>.*?</div>', re.S)
+
+
+def translation_html(code, tr, studio_base="/studio"):
+    """THE DECKS' EXPLANATION BLOCK, NOT A COPY OF IT (a0.8.1, workstream 4): the translation is written as an
+    exercise's `explanation-correct` and drawn by the renderer that draws a deck's (htmlgen._ex_explanations), shown
+    as it shows one after either result; the block is taken out of that drawing and given the translation's own
+    language and direction.  The page holds it in memory and puts it in the exercise after the check."""
+    G = languages.get_or_default(tr["lang"])
+    text = wordgen._gl(tr["text"], G)
+    md = ":::exercise single-choice\nprompt: .\nexplanation-correct: %s\n- [x] .\n:::\n" % text
+    html = render(code, {"markdown": md}, studio_base, solved=True)
+    m = _EXPLANATION_RE.search(html)
+    if not m:
+        return ""
+    return m.group(0).replace("<div ", '<div lang="%s" dir="%s" data-wd-translation ' % (G.code, G.dir), 1)
+
+
+# ---------------------------------------------------------------- a0.8.1 lane D: a word of the sentence, tapped
+
+LOOK_ENTRIES = 4           # entries a cloud shows at most
+LOOK_MEANINGS = 6          # meanings of one entry
+
+
+def look_word(code, gloss, text, closed=""):
+    """A WORD OF THE EXERCISE'S SENTENCE, TAPPED (a0.8.1, workstream 5): what the reading help shows of it -- the
+    headword, its part of speech, its meanings in the gloss language -- from what THIS install holds: the pair's
+    practice pack first (its meanings are the gloss language's, as the door teaches them), then the dictionary
+    through the reading help's own lookup (lib/lookup.py look_up: an inflected form found under its headword, a
+    word an unspaced script joins to its neighbours, a short common word the pack leaves out).  Nothing is asked of
+    another computer, so a device answers with its computer unreachable.
+
+    `closed`: the key of the word the exercise asks, while it is open -- a tap that lands on it (by any of its forms)
+    answers {"state": "closed"} and shows nothing, so the cloud never gives the answer away.
+
+    -> {"state": "ok"|"closed"|"none", "word": text, "entries": [{"head", "translit", "pos", "meanings", "from":
+       "pack"|"dictionary", "key"?, "in": the meanings' language}], "dictionary": bool}"""
+    text = (text or "").strip()[:80]
+    if not text:
+        raise PageError("Which word?")
+    G = languages.get_or_default(gloss)
+    entries, keys = [], set()
+
+    def pack_entry(c, k):
+        w = wordgen._word(c, k)
+        if not w or k in keys:
+            return
+        keys.add(k)
+        meanings = [t["shown"] for t in wordgen._trans(c, k)] or ([w["gloss"]] if w.get("gloss") else [])
+        entries.append({"head": w["head"], "translit": "", "pos": w.get("pos") or "", "key": k,
+                        "meanings": meanings[:LOOK_MEANINGS], "from": "pack", "in": G.code})
+
+    c = wordstore._open_pack(code, gloss)
+    dictionary = False
+    try:
+        if c is not None:
+            k = wordstore._pack_key(c, text, code)
+            pack_entry(c, k)
+        try:
+            import lookup
+            dictionary = bool(lookup.available(code))
+            res = (lookup.look_up(code, text) or {}) if dictionary else {}
+        except Exception:                                     # noqa: BLE001 -- the dictionary is a help, never a fault
+            res = {}
+        for w in res.get("words") or ():
+            for h in (w.get("hits") or ())[:LOOK_ENTRIES]:
+                head = h.get("headword") or ""
+                k = wordstore._pack_key(c, head, code) if c is not None else ""
+                if c is not None and c.execute("SELECT 1 FROM word WHERE key = ?", (k,)).fetchone():
+                    before = len(entries)
+                    pack_entry(c, k)
+                    if len(entries) > before and h.get("translit"):
+                        entries[-1]["translit"] = h["translit"]
+                    if len(entries) > before and not entries[-1]["pos"]:
+                        entries[-1]["pos"] = h.get("pos") or ""
+                    continue
+                meanings, said_in = _dictionary_meanings(code, gloss, h)
+                if any(e["head"] == head and e["pos"] == (h.get("pos") or "") for e in entries):
+                    continue
+                entries.append({"head": head, "translit": h.get("translit") or "", "pos": h.get("pos") or "",
+                                "meanings": meanings[:LOOK_MEANINGS], "from": "dictionary", "in": said_in})
+    finally:
+        if c is not None:
+            c.close()
+    if closed and (closed in keys or wordstore._base(closed) in keys):
+        return {"state": "closed", "word": text, "entries": [], "dictionary": dictionary}
+    return {"state": "ok" if entries else "none", "word": text, "entries": entries[:LOOK_ENTRIES],
+            "dictionary": dictionary}
+
+
+def _dictionary_meanings(code, gloss, hit):
+    """A dictionary entry's meanings in the gloss language where the dictionary has them: its senses when they are
+    written in it (Wiktionary's are English), an English entry's translation table into the gloss language (C10),
+    else its senses as they are, with the language they are in said (`in`)."""
+    import lookup
+    said = lookup.senses_language(code) or "en"
+    G = languages.get_or_default(gloss)
+    if said.split("-")[0] != G.code.split("-")[0] and hit.get("entry") is not None:
+        words = []
+        for t in lookup.translations(code, hit["entry"], G.code):
+            if t["word"] not in words:
+                words.append(t["word"])
+        if words:
+            return words, G.code
+    return list(hit.get("senses") or []), said
 
 
 def word_href(pair, key):
@@ -1279,6 +1392,7 @@ STUDY = """<!DOCTYPE html>
 <script src="/lib/activity.js" async></script>
 <script src="%(studio)s/static/app.js"></script>
 <script src="/lib/mt.js"></script>
+<script src="/lib/roundtrip.js"></script>
 <script src="/lib/words.js"></script>
 </body>
 </html>
@@ -1342,7 +1456,7 @@ def _route(h, method, path, studio_base, glossed, may_get, started):
 
 GETS = ("state", "overview", "word", "decks", "build", "reach")
 POSTS = ("next", "judge", "answer", "add", "add-confirm", "bring-forward", "form1", "block", "keep", "settings",
-         "placement", "placement-done", "build", "pack-get", "cefr-import", "cefr-remove")
+         "placement", "placement-done", "build", "pack-get", "cefr-import", "cefr-remove", "look")
 
 
 def _api(h, method, what, studio_base, glossed, may_get, started):
@@ -1405,6 +1519,9 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
             r = {"state": "ok", "rating": r["rating"], "split": r.get("split"),
                  "due": s["state"].get("due"), "stage": wordgen.stage(s)}
         return h.send_json(dict(r, ok=True))
+    if what == "look":
+        return h.send_json(dict(look_word(code, gloss, str(body.get("text") or ""), str(body.get("closed") or "")),
+                                ok=True))
     if what == "add":
         return h.send_json(dict(wordstore.add_word(code, gloss, str(body.get("text") or "")), ok=True))
     if what == "add-confirm":

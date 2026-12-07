@@ -1738,6 +1738,51 @@ nowhere: the page remembers it in `MACH` until it is closed.
   `tests/fixtures/translators/fixedline.py`, in the app mode at 390 px; with `PARSEH_MT_FROM=<an mt/>` also a
   real model, never fetched).
 
+### The exercise's sentence, its words and its translation (a0.8.1, lane D: workstreams 4 and 5)
+
+- **Data** (`wordgen.make`, forms 1 to 5): `ex["sentence_view"]` = `sentence_view(s, code)` = `{"text", "lang", "dir",
+  "marks": [[start, length], ...]}` -- the sentence as the exercise writes it (`_clean`ed) and the spans that are the
+  card's word, in UTF-16 units (the page's).  A list of spans, so a word of several pieces (the compound verbs of
+  workstream 3) needs no new shape: `wordgen.marked_run(view)` (the meaning choice's coloured run) and `words.js`
+  `markedSentence(view)` / `gapped(view)` are the one place each side draws the marks.  `ex["translation"]` =
+  `translation_of(s, gloss)` = `{"text", "lang", "dir"}` for a sentence a person translated (`dst`), None for a
+  source 5 sentence (no `dst`) and for forms 6 to 8; a pivoted pair's is shown plainly, as the cue shows it (the
+  ⓘ sheet says it came through a third language).  `exercise_view` adds `translation.html` =
+  `wordspage.translation_html`: the translation written as an `explanation-correct` and drawn by the renderer
+  (`htmlgen._ex_explanations`, the decks' block, `.ex-explanation ex-explanation-neutral`), taken out of that drawing
+  and given `lang`, `dir` and `data-wd-translation`.  A cloze's cue for a sentence with no translation is a mark of
+  its own: `The word means: [meaning]{no-bold}`.
+- **Blocks** (`words.js` `layoutBlocks`): the prompt keeps the instruction; the prompt's `{no-bold}` run (the
+  translation, a cue) moves into `div.wd-gloss[data-wd-gloss|data-wd-cue]` with the gloss language's `lang`/`dir`;
+  the meaning choice's target run moves into `div.wd-sentence[data-wd-sentence]` with the target's; a cloze's
+  `.ex-fill` (already its own line with `lang`/`dir`) is marked `data-wd-sentence`; the full sentence's
+  `.ex-translate-text` gets the gloss's `lang`/`dir`.  A wrong verdict's answer is `[data-wd-answer]`, a line of its
+  own in `judge_lang`.  After the check (`afterAnswer`, right or wrong): `translation.html` is appended to the
+  exercise, after any explanation of its own; forms 3 and 4 get the sentence under the body (`markedSentence`).
+  Before the check the translation is in the page only where the form shows it as the question (1 to 4).
+- **A tap on a word** (`wordsInto`: `Intl.Segmenter` word segments, else a letters regex, each a
+  `span.wd-w[role=button]`; the gap, the word in colour, a harder word's button, the transliteration left out).
+  POST `/words/api/look {code, gloss, text, closed}` -> `wordspage.look_word`: the pack's entry by the form
+  (`wordstore._pack_key`), then `lookup.look_up(code, text)` (inflected forms, unspaced scripts, short words the pack
+  leaves out), a headword the pack has given the pack's meanings (gloss language), else the dictionary's
+  (`_dictionary_meanings`: senses in the gloss language, an English entry's translation table, else its senses with
+  `in` saying their language).  `closed` = the asked word's key while the exercise is open: a word that resolves to
+  it answers `{"state": "closed"}`.  The asked word in colour is `[data-wd-asked]`, a control that says "opens after
+  the answer" (left plain, Chrome's touch adjustment moved a finger's tap to the neighbouring word and opened it);
+  after the check it and a cloze's gap open (`data-wd-asked-open`).  The answered body is inert except the cloze's
+  line (`lockBody`: its fields read-only, a tap on its gap taken by the page's capture listener).  The cloud
+  (`[data-wd-cloud]`) says where its entry came from and offers **Add to my words…** (`addWord(null, head)`: the
+  door's own Add a word, opened on the word).  It counts as nothing: no hint, no answer.  `.sheet .fa:hover` (the
+  renderer's, which lit the whole sentence and stayed lit after a tap on a touch screen) is off on the study page;
+  a harder word's button is no longer widened sideways inside a sentence (its neighbours are controls now).
+- **Copy** (`lib/roundtrip.js` `RT.copy`: the app's `ParsehApp.copyText`, read back; else the browser's clipboard;
+  else `execCommand`): **Copy the sentence** (`data-wd-copy`) before the answer on forms 1, 2 (with `___` for the
+  gap) and 5, after it on every form with a sentence (whole); **Copy the translation** (`data-wd-copy-tr`) after the
+  answer where there is one.
+- Tests: `tests/words_sentence.mjs` (`tests/words_sentence_harness.py`: English glossed in Persian and in Italian,
+  Japanese, dictionaries with the short words), `tests/app_words_sentence.mjs` (a device whose computer is
+  SIGSTOPped: the cloud from the device's dictionary, the copy, the translation).
+
 ## Sync
 
 `words/<pair>/schedule/<file>.json` is a `progress` unit (`wordprog:`), newest answer wins, never asked;

@@ -197,6 +197,11 @@ def serve_it(tmp, port, no_ffmpeg, tray):
     import corpus, wordpack, wordstore
     corpus.CORPUS_DIR = wordpack.CORPUS_DIR = str(tmp / "corpus")
     wordstore.WORDS_DIR = str(tmp / "words")
+    # and the reading help's dictionaries, where the tree holds a dict/ of its own (a0.8.1, lane D: a device's
+    # dictionary, which a tap on a word of the Words study page reads) -- a tree without one reads as before
+    if (tmp / "dict").is_dir():
+        import lookup
+        lookup.DICT_DIR = str(tmp / "dict")
     point_mt(tmp)
     serve.ROOT = str(tmp / "root")
     serve._AtRoot.directory = str(tmp / "root")

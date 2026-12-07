@@ -1,0 +1,406 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { chromium } from 'npm:playwright-core@1.52.0';
+// Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/words_sentence.mjs
+//      WORDS_SHOTS=<dir> saves the screenshots
+//
+// THE EXERCISE'S SENTENCE ON THE WORDS STUDY PAGE (a0.8.1, lane D), DRIVEN on the REAL hub
+// (tests/words_sentence_harness.py: tests/words_harness.py's tree, with English glossed in Persian and in Italian, a
+// Japanese pack, and dictionaries that know the short words the packs leave out), with a mouse at 1280x800 and a
+// finger at 390x844:
+//
+//  W4  in every form (meaning choice, bank cloze, typed cloze, build the sentence, the full sentence), Persian-English,
+//      Italian-English and English-Persian: the question, the sentence and its translation are blocks of their own,
+//      each with its `lang` and `dir`, and the question holds neither; a cloze's cue (a sentence nobody translated)
+//      the same.  After the check, right or wrong, the sentence's translation as a person wrote it is in the
+//      exercise, in the decks' explanation block (.ex-explanation), in its language and direction; before the check
+//      of a meaning choice it is nowhere in the page; a sentence with no translation shows none
+//  W5  a tap on a word of the sentence opens a cloud with its entry -- the practice pack's, the dictionary's for a
+//      short word the pack leaves out (sul), an inflected form under its headword (dorme: dormire), a Japanese word
+//      inside its unspaced sentence; a word nobody knows says so -- and the whole sentence is never lit; before the
+//      check the word asked does not open; after it, it does; a tap is no hint (a right answer stays Right);
+//      "Copy the sentence" puts exactly the sentence on the clipboard (a cloze's with its gap before the answer,
+//      whole after it), read back from the clipboard; "Copy the translation" its translation
+//  i)  nothing went wrong: no page error, the checkout's config/ as it was
+const root = await Deno.realPath(new URL('..', import.meta.url));
+Deno.chdir(root);
+const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
+const SHOTS = Deno.env.get('WORDS_SHOTS') || '';
+const TMP = await Deno.makeTempDir({prefix: 'parseh-wsent-'});
+const td = new TextDecoder();
+let passed = 0;
+const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
+const eq = (a, b, m) => {
+  if (JSON.stringify(a) !== JSON.stringify(b)) throw Error(`FAIL: ${m}\n     got  ${JSON.stringify(a)}\n     want ${JSON.stringify(b)}`);
+  passed++;
+  console.log('  ok', m);
+};
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function run(cmd, args) {
+  const o = await new Deno.Command(cmd, {args, cwd: root, stdout: 'piped', stderr: 'piped'}).output();
+  return {code: o.code, out: td.decode(o.stdout), err: td.decode(o.stderr)};
+}
+function freePort() { const l = Deno.listen({hostname: '127.0.0.1', port: 0}); const p = l.addr.port; l.close(); return p; }
+function drain(stream, sink) {
+  (async () => { const r = stream.pipeThrough(new TextDecoderStream()).getReader();
+    for (;;) { const {value, done} = await r.read(); if (done) break; sink.push(value); } })();
+}
+const OWN = 'import sys,hashlib;sys.path.insert(0,"tests");import configguard;s=configguard.snapshot();print(hashlib.sha1(repr(sorted(s.items())).encode()).hexdigest())';
+const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Mobile Safari/537.36';
+
+const configBefore = (await run(PY, ['-c', OWN])).out;
+const built = await run(PY, ['tests/words_sentence_harness.py', 'build', TMP]);
+if (built.code) throw Error('the tree could not be built:\n' + built.err + built.out);
+const log = [];
+const PORT = freePort();
+const hub = new Deno.Command(PY, {args: ['tests/words_sentence_harness.py', 'serve', TMP, String(PORT)], cwd: root,
+                                  stdout: 'piped', stderr: 'piped'}).spawn();
+drain(hub.stdout, log); drain(hub.stderr, log);
+const B = `http://127.0.0.1:${PORT}`;
+for (const t = Date.now();;) {
+  try { const r = await fetch(B + '/__activity'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
+  if (Date.now() - t > 90000) throw Error('the hub did not start:\n' + log.join(''));
+  await sleep(250);
+}
+const KNOWN = [/\/mt\/(en-en|engine)\/meta\.json/, /Failed to load resource: the server responded with a status of 404/];
+const errors = [];
+function watch(page, label) {
+  page.on('pageerror', e => errors.push(`${label}: pageerror: ${e.message}`));
+  page.on('console', m => { if (m.type() === 'error' && !KNOWN.some(k => k.test(m.text()))) errors.push(`${label}: console: ${m.text()}`); });
+  page.on('response', r => { if (r.status() >= 400 && r.status() !== 404) errors.push(`${label}: ${r.status()} ${r.request().method()} ${r.url()}`); });
+}
+async function shot(page, name) {
+  if (!SHOTS) return;
+  await Deno.mkdir(SHOTS, {recursive: true});
+  await page.screenshot({path: `${SHOTS}/${name}.png`, fullPage: true});
+}
+async function api(path, body) {
+  const r = await fetch(B + path, body ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : {});
+  return {status: r.status, json: await r.json().catch(() => null)};
+}
+async function until(f, ms = 10000, what = '') {
+  const t = Date.now();
+  for (;;) { const v = await f(); if (v) return v; if (Date.now() - t > ms) throw Error('FAIL: timed out waiting for ' + what); await sleep(100); }
+}
+const cur = page => page.evaluate(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current());
+const verdict = (page, re) => until(() => page.locator('#study-result').textContent().then(t => re.test(t)).catch(() => false), 8000, 'the verdict ' + re);
+const old = '2026-01-10T09:00:00+00:00';
+const SCHED = {
+  mature: (head, k) => ({head, trans: '', level: 1, rank: 40, introduced: old,
+    state: {state: 'review', due: '2026-01-11T09:00:00+00:00', step: 0, interval: 40, ease: 2.5, reps: 6, lapses: 0, last_review: old},
+    history: Array.from({length: k}, () => ({at: old, rating: 'good', result: 'right', before: 'review', form: 2, ref: '', trans: ''}))}),
+  learning: (head, k) => ({head, trans: '', level: 1, rank: 40, introduced: old,
+    state: {state: 'learning', due: '2026-01-11T09:00:00+00:00', step: 1, interval: 0, ease: 2.5, reps: 1, lapses: 0, last_review: old},
+    history: Array.from({length: k + 1}, () => ({at: old, rating: 'good', result: 'right', before: 'new', form: 1, ref: '', trans: ''}))}),
+};
+// a word kept on the bank cloze (wordstore.keep_on_form1): asked as form 1 at every stage, whichever word the curriculum
+// would have brought first
+SCHED.kept = (head, k) => Object.assign(SCHED.mature(head, k), {form1: {on: true, at: old}});
+const schedPath = (pair, key) => `${TMP}/words/${pair}/schedule/${encodeURIComponent(key)}.json`;
+// a pair's words folder emptied: each case starts from a pair with no schedule
+async function fresh(pair) { try { await Deno.remove(`${TMP}/words/${pair}/schedule`, {recursive: true}); } catch (_) {} }
+// THE FORM WANTED, DRAWN: the draw is seeded by the word, the (fixed) day and the answers behind it, so the
+// schedule is written with more answers behind it until the server's own `next` gives what is wanted
+async function drawn(pair, key, want, make) {
+  const [code, gloss] = pair.split('-');
+  await Deno.mkdir(`${TMP}/words/${pair}/schedule`, {recursive: true});
+  for (let k = 0; k < 60; k++) {
+    if (make) await Deno.writeTextFile(schedPath(pair, key), JSON.stringify(make(key, k)));
+    const r = (await api('/words/api/next', {code, gloss, filter: {}})).json;
+    if (r && r.unit === key && want(r)) return r;
+    if (!make) break;
+  }
+  throw Error(`FAIL: ${pair} ${key}: the wanted exercise was never drawn`);
+}
+
+const bin = Deno.env.get('CHROME_BIN');
+let browser, failure;
+async function ctxOf(kind) {
+  const phone = kind === 'phone';
+  const ctx = await browser.newContext(phone ? {viewport: {width: 390, height: 844}, deviceScaleFactor: 2, isMobile: true,
+                                                hasTouch: true, userAgent: ANDROID} : {viewport: {width: 1280, height: 800}});
+  await ctx.addCookies([{name: 'parseh_mode', value: phone ? 'mobile' : 'browser', url: B}]);
+  await ctx.addInitScript(m => { try { localStorage.setItem('parseh_mode', m); } catch (e) {} }, phone ? 'mobile' : 'browser');
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], {origin: B});
+  return ctx;
+}
+async function study(ctx, pair, label) {
+  const page = await ctx.newPage();
+  watch(page, label);
+  await page.goto(`${B}/words/${pair}/study`);
+  await until(() => cur(page), 10000, 'the first exercise of ' + label);
+  return page;
+}
+// WHAT THE PAGE HOLDS, read from it: the question, the blocks, and whether the translation is in it at all
+const blocks = page => page.evaluate(() => {
+  const ex = document.querySelector('#study-stage .exercise'), r = ParsehWords.study.current();
+  const attrs = x => x && {lang: x.getAttribute('lang'), dir: x.getAttribute('dir'), text: x.textContent.replace(/\s+/g, ' ').trim()};
+  const sb = ex.querySelector('[data-wd-sentence]'), gb = ex.querySelector('[data-wd-gloss], [data-wd-cue]');
+  const tr = ex.querySelector('[data-wd-translation]');
+  return {prompt: (ex.querySelector('.ex-prompt') || {}).textContent || '', sentence: attrs(sb), gloss: attrs(gb),
+          nested: !!(sb && gb && (sb.contains(gb) || gb.contains(sb))),
+          inPage: !!(r.translation && document.documentElement.innerHTML.includes(r.translation.text)),
+          translation: tr && Object.assign(attrs(tr), {shown: !tr.hidden && tr.getBoundingClientRect().height > 0,
+                                                       block: tr.classList.contains('ex-explanation'), inEx: ex.contains(tr)}),
+          copy: [...document.querySelectorAll('#study-stage [data-wd-copyrow] button')].map(b => b.textContent)};
+});
+const clip = page => page.evaluate(() => navigator.clipboard.readText());
+async function copied(page, sel, want, what) {
+  await page.keyboard.press('Escape');            // a cloud open over the button is closed first, as a person would
+  await page.evaluate(() => navigator.clipboard.writeText('(nothing)'));
+  await page.locator(`#study-stage ${sel}`).click();
+  await until(async () => (await clip(page)) === want, 5000, what + ' on the clipboard: ' + JSON.stringify(want));
+  eq(await clip(page), want, what + ', read back from the clipboard');
+}
+// a wrong answer, whatever the form
+async function answerWrong(page, r) {
+  if (r.form === 5) await page.locator('#study-stage .ex-option[data-correct="0"]').first().click();
+  else if (r.form === 2) await page.locator('#study-stage .ex-typed-input').fill('zzz');
+  else if (r.form === 4) await page.locator('#study-stage .ex-translate-input').fill('zzz');
+  await page.locator('#btn-check').click();
+  if (r.form === 4) await until(() => page.locator('#rating-bar').isVisible(), 8000, 'the ratings of the full sentence');
+  else await verdict(page, /^(Not quite|One letter off|Right)/);
+}
+const TARGET = {fa: /[؀-ۿ]/, it: /\b(il|la|cane|dorme|banca|cani)\b/i, en: /\b(dog|sleeps|sofa)\b/};
+
+try {
+  browser = await chromium.launch({executablePath: bin, headless: true});
+  const desk = await ctxOf('desk');
+  const phone = await ctxOf('phone');
+
+  /* ---------------- W4: every form, three pairs ---------------- */
+  console.log('W4  the sentence, the question and the translation, each a block of its own');
+  const CASES = [
+    // pair, word, form, settings, schedule, extra condition, how it is answered
+    ['fa-en', 'سگ', 5, {direction: 'comprehension'}, null, 'right'],
+    ['fa-en', 'سگ', 1, {direction: 'production'}, null, 'wrong'],
+    ['fa-en', 'سگ', 2, {direction: 'production'}, 'learning', 'wrong'],
+    ['it-en', 'cane', 5, {direction: 'comprehension'}, 'mature', 'wrong'],
+    ['it-en', 'cane', 1, {direction: 'production'}, 'kept', 'wrong'],
+    ['it-en', 'cane', 2, {direction: 'production'}, 'learning', 'wrong'],
+    ['it-en', 'cane', 3, {direction: 'production', build_sentence: true, typed: false}, 'mature', 'wrong'],
+    ['it-en', 'cane', 4, {direction: 'production', build_sentence: false, typed: true}, 'mature', 'wrong'],
+    ['en-fa', 'dog', 5, {direction: 'comprehension'}, null, 'wrong'],
+    ['en-fa', 'dog', 1, {direction: 'production'}, null, 'wrong'],
+  ];
+  for (const [pair, key, form, settings, sch, how] of CASES) {
+    const [code, gloss] = pair.split('-');
+    await api('/words/api/settings', {code, gloss, changes: Object.assign({build_sentence: null, typed: null}, settings)});
+    const label = `${pair} form ${form}`;
+    for (const [where, ctx] of [['computer', desk], ['phone', phone]]) {
+      // drawn afresh for each: an answer on the computer moved the word on
+      await fresh(pair);
+      const r = await drawn(pair, key, x => x.form === form, sch && SCHED[sch]);
+      const page = await study(ctx, pair, label + ' ' + where);
+      eq([(await cur(page)).unit, (await cur(page)).form], [key, form], `${label} (${where}): the page draws the form the server drew`);
+      const b = await blocks(page);
+      const sv = r.sentence_view, tr = r.translation;
+      assert(sv && tr, `${label}: the exercise carries its sentence and the translation a person wrote`);
+      if ([1, 2, 5].includes(form)) {
+        eq([b.sentence && b.sentence.lang, b.sentence && b.sentence.dir], [sv.lang, sv.dir],
+           `${label} (${where}): the sentence is a block of its own, in its language and direction`);
+        const plain = sv.text.slice(sv.marks[0][0] + sv.marks[0][1]).trim().split(' ').slice(-1)[0];
+        assert(b.sentence.text.includes(plain), `${label} (${where}): the block holds the sentence (“${plain}”)`);
+      } else eq(b.sentence, null, `${label} (${where}): the sentence is not in the page before the answer (it is the answer)`);
+      assert(!TARGET[code].test(b.prompt), `${label} (${where}): the question holds no word of the language learned: “${b.prompt}”`);
+      assert(!b.prompt.includes(tr.text.slice(0, 12)), `${label} (${where}): nor the translation`);
+      if ([1, 2, 3, 4].includes(form)) {
+        eq([b.gloss && b.gloss.lang, b.gloss && b.gloss.dir], [tr.lang, tr.dir],
+           `${label} (${where}): the translation is the question's cue, a block of its own in its language and direction`);
+        eq(b.gloss.text, tr.text, `${label} (${where}): and it is the translation, whole`);
+        assert(!b.nested, `${label} (${where}): the two blocks are apart`);
+      } else {
+        eq(b.inPage, false, `${label} (${where}): before the answer the translation is nowhere in the page`);
+      }
+      eq(b.translation, null, `${label} (${where}): no translation block before the answer`);
+      await shot(page, `w4-${pair}-form${form}-${where}-before`);
+      if (where === 'computer' || form === 5) {
+        if (how === 'right' && form === 5) {
+          await page.locator('#study-stage .ex-option[data-correct="1"]').click();
+          await page.locator('#btn-check').click();
+          await verdict(page, /^Right/);
+        } else await answerWrong(page, r);
+        const a = await blocks(page);
+        assert(a.translation && a.translation.shown && a.translation.block && a.translation.inEx,
+               `${label} (${where}): after a ${how} answer the translation is shown, in the decks' explanation block, in the exercise`);
+        eq([a.translation.text, a.translation.lang, a.translation.dir], [tr.text, tr.lang, tr.dir],
+           `${label} (${where}): the whole translation, in its language and direction`);
+        if ([3, 4].includes(form)) {
+          eq([a.sentence && a.sentence.text, a.sentence && a.sentence.lang, a.sentence && a.sentence.dir], [sv.text, sv.lang, sv.dir],
+             `${label} (${where}): after the answer the sentence is a block of its own`);
+          const marked = await page.locator('#study-stage [data-wd-sentence] .wd-asked').allTextContents();
+          eq(marked, sv.marks.map(m => sv.text.slice(m[0], m[0] + m[1])), `${label}: with the card's word marked`);
+        }
+        if (form !== 4) {
+          const res = await page.evaluate(() => { const a = document.querySelector('#study-result [data-wd-answer]');
+            return a ? {lang: a.lang, dir: a.dir} : null; });
+          if (how !== 'right') eq(res, {lang: r.judge_lang, dir: r.judge_lang === 'fa' ? 'rtl' : 'ltr'},
+                                  `${label}: the answer said after a wrong one is a line of its own, in its language`);
+        }
+        await shot(page, `w4-${pair}-form${form}-${where}-after`);
+      }
+      await page.close();
+    }
+  }
+
+  // a sentence nobody translated: its cue is a block of its own; after the answer no translation is shown
+  {
+    await fresh('en-it');
+    await api('/words/api/settings', {code: 'en', gloss: 'it', changes: {direction: 'production'}});
+    const r = await drawn('en-it', 'window', x => x.form === 1 || x.form === 2, SCHED.mature);
+    eq(r.translation, null, 'a sentence with no translation carries none');
+    const page = await study(desk, 'en-it', 'solo');
+    const b = await blocks(page);
+    eq([b.gloss && b.gloss.lang, b.gloss && b.gloss.dir], ['it', 'ltr'], 'its cue (the word\'s meaning) is a block of its own, in Italian');
+    assert(!/finestra/.test(b.prompt), 'and the question does not hold it: “' + b.prompt + '”');
+    await answerWrong(page, r);
+    eq((await blocks(page)).translation, null, 'after the answer: no translation, none made up');
+    await page.close();
+    await fresh('en-it');
+  }
+
+  /* ---------------- W5: a tap on a word, the copy buttons ---------------- */
+  console.log('W5  a tap on a word opens its entry; the copy buttons');
+  await fresh('fa-en');
+  await api('/words/api/settings', {code: 'fa', gloss: 'en', changes: {direction: 'comprehension'}});
+  {
+    // THE OWNER'S CASE: Persian, the meaning choice, on a phone: a tap on a black word opens its entry
+    const r = await drawn('fa-en', 'سگ', x => x.form === 5 && /خانه/.test(x.sentence_view.text));
+    const page = await study(phone, 'fa-en', 'owner\'s case');
+    const w = page.locator('#study-stage [data-wd-sentence] .wd-w', {hasText: 'خانه'});
+    await w.tap();
+    const cloud = page.locator('[data-wd-cloud]');
+    await until(() => cloud.locator('[data-wd-entry]').count(), 5000, 'the cloud\'s entry');
+    eq(await cloud.locator('.wd-cloud-word').first().textContent(), 'خانه', 'a tap on a black word opens its entry: the headword');
+    eq(await cloud.locator('.wd-cloud-means li').first().textContent(), 'a word', 'with its meaning, from the dictionary on this computer');
+    eq(await cloud.locator('.wd-cloud-word').first().getAttribute('dir'), 'rtl', 'the headword right to left');
+    const lit = await page.evaluate(() => {
+      const run = document.querySelector('#study-stage [data-wd-sentence] .fa');
+      return getComputedStyle(run).backgroundColor;
+    });
+    assert(/rgba\(0, 0, 0, 0\)|transparent/.test(lit), 'the whole sentence is not lit by the tap (' + lit + ')');
+    eq(await page.evaluate(() => String(getSelection())), '', 'nor selected');
+    await shot(page, 'w5-fa-en-form5-phone-cloud');
+    // a tap elsewhere closes it
+    await page.locator('#study-stage .ex-kicker').tap();
+    await until(async () => !(await cloud.count()), 3000, 'the cloud closed');
+    assert(true, 'a tap elsewhere closes it');
+    // the word asked does not open before the answer: it is no control, and the server refuses it anyway
+    eq(await page.locator('#study-stage [data-wd-sentence] .seg-colour.wd-w, #study-stage [data-wd-sentence] .seg-colour[data-wd-asked-open]').count(), 0,
+       'before the answer the word asked does not open');
+    await page.locator('#study-stage [data-wd-sentence] .seg-colour').tap();
+    await until(() => cloud.count(), 3000, 'the asked word\'s cloud');
+    eq([await cloud.locator('[data-wd-entry]').count(), await cloud.locator('[data-wd-cloud-closed]').textContent()],
+       [0, 'This is the word the exercise asks: it opens after the answer.'],
+       'a tap on it says so, and opens no entry (nor a neighbour\'s, where a finger\'s tap used to be moved to)');
+    await page.locator('#study-stage .ex-kicker').tap();
+    eq((await api('/words/api/look', {code: 'fa', gloss: 'en', text: 'سگ', closed: 'سگ'})).json.state, 'closed',
+       'the server refuses the word asked while it is open, by any of its forms');
+    // copy: the meaning choice shows the sentence whole before the answer
+    await copied(page, '[data-wd-copy]', r.sentence_view.text, 'Copy the sentence (a meaning choice, before the answer: the sentence as shown)');
+    // a tap is no hint: the right answer is Right
+    await page.locator('#study-stage .ex-option[data-correct="1"]').tap();
+    await page.locator('#btn-check').tap();
+    await verdict(page, /^Right\./);
+    assert(!/after the hint/.test(await page.locator('#study-result').textContent()), 'the taps counted as no hint: Right');
+    await page.locator('#study-stage [data-wd-sentence] .seg-colour').tap();
+    await until(() => cloud.locator('[data-wd-entry]').count(), 5000, 'the asked word\'s entry after the answer');
+    eq(await cloud.locator('.wd-cloud-word').first().textContent(), 'سگ', 'after the answer the word asked opens too');
+    eq(await cloud.locator('.wd-cloud-means li').first().textContent(), 'dog', 'with the pack\'s meaning');
+    await shot(page, 'w5-fa-en-form5-phone-after');
+    await copied(page, '[data-wd-copy-tr]', r.translation.text, 'Copy the translation');
+    await page.close();
+  }
+  {
+    // ITALIAN, THE BANK CLOZE, on the computer: the short words the pack leaves out, an inflected form, the gap copied
+    await fresh('it-en');
+    await api('/words/api/settings', {code: 'it', gloss: 'en', changes: {direction: 'production', build_sentence: null, typed: null}});
+    const r = await drawn('it-en', 'cane', x => x.form === 1 && /dorme sul/.test(x.sentence_view.text), SCHED.kept);
+    const page = await study(desk, 'it-en', 'it cloze');
+    const open = async (word, head, mean, what) => {
+      await page.locator('#study-stage [data-wd-sentence] .wd-w', {hasText: new RegExp('^' + word + '$')}).click();
+      const cloud = page.locator('[data-wd-cloud]');
+      await until(() => cloud.locator('[data-wd-entry], [data-wd-cloud-none]').count(), 5000, 'the cloud of ' + word);
+      eq([await cloud.locator('.wd-cloud-word').first().textContent(), await cloud.locator('.wd-cloud-means li').first().textContent()],
+         [head, mean], what);
+      return cloud;
+    };
+    // THE WHOLE SENTENCE WAS LIT: the renderer's hover on a run of the language learned (.sheet .fa:hover), which a touch
+    // screen keeps after a tap.  Now only the word under the pointer is
+    await page.locator('#study-stage [data-wd-sentence] .wd-w', {hasText: /^sul$/}).hover();
+    const bg = await page.evaluate(() => [document.querySelector('#study-stage [data-wd-sentence] .fa'),
+      [...document.querySelectorAll('#study-stage [data-wd-sentence] .wd-w')].find(w => w.textContent === 'sul')]
+      .map(x => getComputedStyle(x).backgroundColor));
+    assert(/rgba\(0, 0, 0, 0\)/.test(bg[0]) && !/rgba\(0, 0, 0, 0\)/.test(bg[1]),
+           'the pointer on a word lights that word, not the whole sentence: ' + JSON.stringify(bg));
+    await open('sul', 'su', 'on', 'a short common word the pack leaves out opens from the dictionary (sul: su, on)');
+    await open('dorme', 'dormire', 'to sleep', 'an inflected form opens under its headword (dorme: dormire)');
+    const c = await open('rosso', 'rosso', 'red', 'a word of the dictionary (rosso: red)');
+    eq(await c.locator('[data-wd-cloud-add]').textContent(), 'Add to my words…', 'the cloud offers the door\'s own Add a word');
+    await shot(page, 'w5-it-en-form1-computer-cloud');
+    await c.locator('[data-wd-cloud-add]').click();
+    await until(() => page.locator('.wd-sheet [data-add-found] .wd-chip, .wd-sheet [data-add-found] [data-add-go]').count(), 5000, 'Add a word, looked up');
+    eq(await page.locator('.wd-sheet [data-add-q]').inputValue(), 'rosso', 'which opens on that word, looked up');
+    await page.keyboard.press('Escape');
+    eq(await page.locator('#study-stage [data-wd-sentence] .ex-blank.wd-w').count(), 0, 'the gap is no control before the answer');
+    await copied(page, '[data-wd-copy]', 'Il ___ dorme sul divano rosso.', 'Copy the sentence in a cloze before the answer: the sentence with its gap');
+    await answerWrong(page, r);
+    await copied(page, '[data-wd-copy]', 'Il cane dorme sul divano rosso.', 'after the answer: the sentence whole');
+    // the answer locked, the sentence still read: its words open, and so does the gap, now the card's word
+    await open('rosso', 'rosso', 'red', 'after the answer the cloze\'s words still open (the line is not inert)');
+    await page.keyboard.press('Escape');
+    await page.locator('#study-stage [data-wd-sentence] .ex-blank').click();
+    await until(() => page.locator('[data-wd-cloud] [data-wd-entry]').count(), 5000, 'the gap\'s cloud');
+    eq(await page.locator('[data-wd-cloud] .wd-cloud-word').first().textContent(), 'cane', 'and the gap opens the word asked');
+    eq(await page.locator('#study-stage .ex-bank').evaluate(b => b.inert || !!b.closest('[inert]')), true, 'while the bank stays locked');
+    await page.close();
+  }
+  {
+    // A WORD NOBODY KNOWS says so; a full sentence's copy waits for the answer
+    await fresh('it-en');
+    await api('/words/api/settings', {code: 'it', gloss: 'en', changes: {direction: 'production', build_sentence: false, typed: true}});
+    const r = await drawn('it-en', 'cane', x => x.form === 4, SCHED.mature);
+    const page = await study(desk, 'it-en', 'it full');
+    eq((await blocks(page)).copy, [], 'the full sentence: no copy button before the answer (the sentence is the answer)');
+    await answerWrong(page, r);
+    eq((await blocks(page)).copy, ['Copy the sentence', 'Copy the translation'], 'after it, Copy the sentence and Copy the translation');
+    await copied(page, '[data-wd-copy]', r.sentence_view.text, 'the full sentence copied after the answer');
+    const unknown = r.sentence_view.text.split(' ').find(x => /^(abbaiano|tutta|notte\.?|chiude)$/.test(x)) || '';
+    if (unknown) {
+      await page.locator('#study-stage [data-wd-sentence] .wd-w', {hasText: new RegExp('^' + unknown.replace('.', '') + '$')}).click();
+      await until(() => page.locator('[data-wd-cloud-none]').count(), 5000, 'the cloud of a word nobody knows');
+      eq(await page.locator('[data-wd-cloud-none]').textContent(), 'Neither the practice pack nor the dictionary knows this word.',
+         'a word nothing knows says so in the cloud');
+    }
+    await page.close();
+  }
+  {
+    // JAPANESE: a word inside its unspaced sentence
+    await fresh('ja-en');
+    await api('/words/api/settings', {code: 'ja', gloss: 'en', changes: {direction: 'comprehension'}});
+    await drawn('ja-en', '犬', x => x.form === 5);
+    const page = await study(phone, 'ja-en', 'ja');
+    // (庭 is the sentence's harder word, with its own button: the particle は is a word the pack never teaches)
+    const w = page.locator('#study-stage [data-wd-sentence] .wd-w', {hasText: /^は$/});
+    eq(await w.count(), 1, 'Japanese: は is a word of its own inside 犬は庭で寝ています。');
+    await w.tap();
+    await until(() => page.locator('[data-wd-cloud] [data-wd-entry]').count(), 5000, 'the cloud of は');
+    eq(await page.locator('[data-wd-cloud] .wd-cloud-means li').first().textContent(), 'topic marker', 'and opens its entry from the dictionary');
+    await shot(page, 'w5-ja-en-form5-phone-cloud');
+    await page.close();
+  }
+
+  eq(errors, [], 'no page error, no failed request');
+  eq((await run(PY, ['-c', OWN])).out, configBefore, 'the checkout\'s config/ is as it was');
+} catch (e) {
+  failure = e;
+} finally {
+  try { await browser?.close(); } catch (_) {}
+  try { hub.kill('SIGTERM'); await hub.status; } catch (_) {}
+  try { await Deno.remove(TMP, {recursive: true}); } catch (_) {}
+}
+if (failure) {
+  console.log(log.join('').split('\n').slice(-30).join('\n'));
+  console.error(failure.message);
+  Deno.exit(1);
+}
+console.log(`words_sentence: ${passed} passed`);

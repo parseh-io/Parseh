@@ -630,7 +630,14 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
       const help = st.locator('#study-stage .wd-help');
       eq([await help.count(), await help.textContent()], [1, '庭'], 'Japanese: the harder word 庭 is marked in the sentence');
       const box = await help.boundingBox();
-      assert(box.width >= 47.5 && box.height >= 47.5, 'its tap area is 48 px: ' + JSON.stringify(box));
+      // a0.8.1 (workstream 5): every word of the sentence is a control now, so the harder word is 48 px tall but no
+      // wider than itself -- widened, it took the taps of the characters beside it (は, で), which open their own entry
+      const overlap = await st.evaluate(() => {
+        const h = document.querySelector('#study-stage .wd-help').getBoundingClientRect();
+        return [...document.querySelectorAll('#study-stage .wd-w')].map(w => w.getBoundingClientRect())
+          .filter(r => r.top < h.bottom && h.top < r.bottom && r.left < h.right - 0.5 && h.left < r.right - 0.5).length;
+      });
+      assert(box.height >= 47.5 && overlap === 0, 'its tap area is 48 px tall and takes no neighbour\'s: ' + JSON.stringify(box));
       assert(await st.locator('#study-stage .wd-help-says').isHidden(), 'its meaning waits for a tap');
       await help.tap();
       eq([await st.locator('#study-stage .wd-help-says').textContent(), await help.getAttribute('aria-expanded')],

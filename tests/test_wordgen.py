@@ -605,7 +605,7 @@ class Solo(Base):
         ex = self.make("forno")
         self.assertEqual((ex["form"], ex["sentence"][:5]), (1, "solo:"), "it may introduce the word")
         self.assertEqual(ex["cue"], ["oven"])
-        self.assertIn("The word means: oven.", ex["markdown"])
+        self.assertIn("The word means: [oven]{no-bold}", ex["markdown"])
         self.assertEqual(errors_of(ex, "it"), [], ex["markdown"])
 
     def test_typed_cloze_and_meaning_choice(self):
@@ -630,7 +630,7 @@ class Solo(Base):
         ex = self.make("riva", LEARNING, "l")
         self.assertEqual((ex["form"], ex["sentence"]), (2, "solo:7003"))
         self.assertEqual(sorted(ex["cue"]), ["bank", "shore"])
-        self.assertIn("The word means: %s." % "; ".join(ex["cue"]), ex["markdown"])
+        self.assertIn("The word means: [%s]{no-bold}" % "; ".join(ex["cue"]), ex["markdown"])
         ch = self.make("riva", LEARNING, "c", direction="comprehension")
         self.assertEqual(ch["form"], 1, "no meaning choice: nothing says which meaning it has")
 

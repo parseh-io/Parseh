@@ -238,7 +238,9 @@ console.log('b) a word that had no sentence: a bank cloze cued by its meaning');
   eq([r && r.unit, r && r.form], ['forno', 1], 'forno, new, as a bank cloze');
   assert(/^solo:700[12]$/.test(r.sentence), 'from a sentence with no translation: ' + r.sentence);
   eq(r.cue, ['oven'], 'the cue is the meaning');
-  assert(/The word means: oven\./.test(await st.locator('#study-stage .ex-prompt').innerText()), 'written where a translation would be');
+  // (a0.8.1, workstream 4: the cue a block of its own under the question, in the gloss language)
+  assert(/The word means:(?![^]*oven)/.test(await st.locator('#study-stage .ex-prompt').innerText()) &&
+         (await st.locator('#study-stage [data-wd-cue]').innerText()).trim() === 'oven', 'written where a translation would be');
   await tapsAll(st, 'on the computer');
   await shot(st, 'b-bank-cloze');
   await st.locator('#btn-origin').click();
@@ -341,7 +343,8 @@ console.log('g) a pack the real builder made: horno, whose only usable sentences
     eq([r && r.unit, r && r.form], ['horno', 1], where + ': horno, new, as a bank cloze');
     assert(/^solo:800[123]$/.test(r.sentence), where + ': from a sentence nobody translated: ' + r.sentence);
     eq(r.cue, ['oven'], where + ': cued by its meaning');
-    assert(/The word means: oven\./.test(await st.locator('#study-stage .ex-prompt').innerText()), where + ': written where a translation would be');
+    assert(/The word means:(?![^]*oven)/.test(await st.locator('#study-stage .ex-prompt').innerText()) &&
+           (await st.locator('#study-stage [data-wd-cue]').innerText()).trim() === 'oven', where + ': written where a translation would be');
     await tapsAll(st, where + ', bank cloze');
     if (phone) eq(await sideways(st), 0, where + ': nothing sideways');
     await shot(st, phone ? 'g-real-cloze-phone' : 'g-real-cloze-desk');

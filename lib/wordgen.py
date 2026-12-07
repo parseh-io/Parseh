@@ -240,6 +240,52 @@ def _glossline(dst, hit, G):
     return "[[%s[%s]{%s}%s]]" % (line[:at[0]], line[at[0]:at[1]], MARK_COLOUR, line[at[1]:])
 
 
+def sentence_view(s, code):
+    """THE SENTENCE IN THE LANGUAGE LEARNED, AS THE STUDY PAGE SETS IT IN A BLOCK OF ITS OWN (a0.8.1, workstream 4):
+    {"text", "lang", "dir", "marks": [[start, length], ...]} -- the sentence as the exercise writes it (cleaned as
+    a field is), and the spans of it that are the card's word.  A LIST OF SPANS, not one: the word of a compound
+    (a verb written in two pieces) will be several, and the page draws every span the same way (words.js
+    markedSentence).  Positions count UTF-16 code units, as the page's strings do."""
+    src = s["src"] or ""
+    at, n = int(s["at"] or 0), int(s["len"] or 0)
+    before, word, after = _part(src[:at]).lstrip(), _clean(src[at:at + n]), _part(src[at + n:]).rstrip()
+    L = languages.get_or_default(code)
+
+    def u16(t):
+        return len(t.encode("utf-16-le")) // 2
+    return {"text": before + word + after, "lang": L.code, "dir": L.dir,
+            "marks": [[u16(before), u16(word)]] if word else []}
+
+
+def marked_run(view):
+    """The sentence as one target-language run with every span of the card's word in colour (a segmented colour
+    run, `[[before[word]{crimson}after]]`): the meaning choice's sentence.  ONE FUNCTION FOR THE MARKING, over the
+    view's list of spans, so a word of several pieces is coloured in each."""
+    text, out, end = view["text"], [], 0
+    u = text.encode("utf-16-le")
+
+    def cut(a, b):
+        return u[a * 2:b * 2].decode("utf-16-le")
+    for at, n in sorted(view["marks"]):
+        out.append(cut(end, at))
+        out.append("[%s]{%s}" % (cut(at, at + n), MARK_COLOUR))
+        end = at + n
+    out.append(cut(end, len(u) // 2))
+    return "[[%s]]" % "".join(out)
+
+
+def translation_of(s, gloss):
+    """The whole sentence's translation as a person wrote it, shown after the answer (a0.8.1, workstream 4), or
+    None: a sentence with no translation (source 5) has none, and nothing else stands in for it.  A pivoted pair's
+    translation is shown as the door shows it everywhere, plainly; the ⓘ sheet says it came through a third
+    language."""
+    dst = _clean(s.get("dst") or "")
+    if not dst or s.get("source") == SOLO:
+        return None
+    G = languages.get_or_default(gloss)
+    return {"text": dst, "lang": G.code, "dir": G.dir}
+
+
 # WHAT AN EXERCISE ASKS, said over it in place of the renderer's subtype name ("Fill the blanks" over a
 # question with no blank was wrong): one label a form, and a card says which way it goes
 LABELS = {1: "Choose the missing word", 2: "Type the missing word", 3: "Build the sentence",
@@ -1241,8 +1287,10 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
                 here = _meaning_here(s, trans, added, fb)
                 cue = [here] if here else ([t["shown"] for t in trans] or meanings)
                 ex["cue"] = cue
-                prompt = "%s %s%s" % (what, ("The word means: %s." % _gl("; ".join(cue[:6]), G)) if cue else "",
-                                      footref)
+                # the cue is a mark of its own ({no-bold}), as a translation is: the study page sets it on a line of
+                # its own, in the gloss language's direction (workstream 4 of a0.8.1)
+                prompt = "%s %s%s" % (what, ("The word means: [%s]{no-bold}" % _gl("; ".join(cue[:6]), G))
+                                      if cue else "", footref)
             else:
                 prompt = "%s %s%s" % (what, ("[%s]{no-bold}" % glossline) if glossline else
                                       ("(%s)" % _clean(meanings[0]) if meanings else ""), footref)
@@ -1297,8 +1345,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
             # holding a coloured piece (markdown/exlex/segcolour.py), so a right-to-left
             # sentence stays one run in its own order.  Bold (**…**) is not read inside a
             # […]{tl} run and was shown as asterisks.
-            marked = "[[%s[%s]{%s}%s]]" % (_part(before).lstrip(), _clean(answer), MARK_COLOUR,
-                                           _part(after).rstrip())
+            marked = marked_run(sentence_view(s, code))
             right = _meaning_here(s, trans, added, fb)
             every = [t["shown"] for t in trans] + meanings + ([word["gloss"]] if word.get("gloss") else [])
             others = _distractors(pack, word, OPTIONS - 1, rng, mature=st == "mature", want="gloss",
@@ -1415,6 +1462,11 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
     shown = sorted({int(x) for x in re.findall(r"images/arasaac-([0-9]+)\.png", ex["markdown"])})
     ex["footnotes"] = _note(ex["origin"], shown)
     ex["label"] = label_of(ex)
+    # THE SENTENCE AND ITS TRANSLATION, AS DATA (a0.8.1, workstreams 4 and 5): what the study page sets in blocks of
+    # their own, opens a word of on a tap and copies.  Only for the forms that hold a sentence; the translation only
+    # where a person wrote one (a sentence with no translation has none, and a machine's reading is never this)
+    ex["sentence_view"] = sentence_view(s, code) if s is not None and form in (1, 2, 3, 4, 5) else None
+    ex["translation"] = translation_of(s, gloss) if s is not None and form in (1, 2, 3, 4, 5) else None
     if picture_used:
         ex["markdown"] = ex["markdown"].replace(footref, footref + "[^p]", 1)
         ex["origin"]["pictogram"] = {"id": picture_used, "credit": CREDIT_SHORT,

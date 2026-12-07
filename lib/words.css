@@ -223,3 +223,32 @@ html[data-mode=mobile] body[data-page=words-study] .dk-study-page{padding-bottom
 }
 /* the ⓘ sheet's buttons on a phone: one under the other, the whole width, each saying all it does */
 html[data-mode=mobile] .wd-sheet-acts{flex-direction:column;align-items:stretch}
+
+/* a0.8.1 lane D, workstreams 4 and 5: the sentence, its translation and a cloze's cue each a block of its own, in its
+   own language and direction (the renderer's ex-prompt keeps the instruction alone); the sentence a size above the
+   translation, as the door's target runs already are */
+body[data-page=words-study] .wd-sentence{display:block;font-size:1.12em;margin:.35em 0 .2em}
+body[data-page=words-study] .ex-fill.wd-sentence{font-size:inherit}
+body[data-page=words-study] .wd-gloss{display:block;margin:.25em 0 .35em;color:var(--graytx,#555)}
+body[data-page=words-study] .wd-gloss .ex-no-bold{font-weight:normal}
+body[data-page=words-study] .wd-sentence-after{margin:.6em 0 .3em}
+body[data-page=words-study] .wd-answer{display:block;margin-top:.2em;font-weight:600}
+/* the renderer's hover on a target run lit the whole sentence (and stayed lit after a tap on a touch screen): here a
+   word is the control, and only the word tapped is marked */
+body[data-page=words-study] #study-stage .fa:hover{background:none}
+body[data-page=words-study] .wd-w{cursor:pointer;border-radius:3px;-webkit-tap-highlight-color:transparent}
+body[data-page=words-study] .wd-w:hover,body[data-page=words-study] [data-wd-asked-open]:hover{background:color-mix(in srgb,var(--accentlt,#d77) 18%,transparent)}
+body[data-page=words-study] .wd-w[aria-expanded=true],body[data-page=words-study] [data-wd-asked-open][aria-expanded=true]{background:color-mix(in srgb,var(--accentlt,#d77) 30%,transparent)}
+body[data-page=words-study] .wd-w:focus-visible{outline:2px solid var(--accent,#a0185a);outline-offset:1px}
+body[data-page=words-study] [data-wd-asked-open]{cursor:pointer}
+.wd-cloud{position:absolute;z-index:60;box-sizing:border-box;padding:10px 12px;border:1px solid var(--rulec,#ccc);border-radius:10px;
+  background:var(--sheet-bg,#fff);color:inherit;box-shadow:0 6px 24px rgba(0,0,0,.18);font-size:.95rem;line-height:1.4}
+.wd-cloud p{margin:0 0 6px}
+.wd-cloud-entry+.wd-cloud-entry{border-top:1px solid var(--rulec,#ddd);padding-top:6px;margin-top:4px}
+.wd-cloud-word{font-weight:600;font-size:1.1em}
+.wd-cloud-sound,.wd-cloud-pos{color:var(--graytx,#666)}
+.wd-cloud-means{margin:2px 0 6px;padding-inline-start:1.4em}
+.wd-cloud-from{font-size:.85em}
+.wd-copyrow{display:flex;flex-wrap:wrap;gap:8px;margin:.4em 0}
+html[data-mode=mobile] .wd-copyrow .btn,html[data-app] .wd-copyrow .btn{min-height:44px}
+html[data-mode=mobile] .wd-cloud [data-wd-cloud-add]{min-height:44px}

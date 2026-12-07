@@ -79,6 +79,48 @@ only ever uses a whole sentence translated directly, never one that went
 through a third language or a passage cut from a longer text. The picture
 cards leave out the pictograms ARASAAC marks as violence or sex.
 
+## The sentence, its words and its translation {#the-sentence}
+
+The sentence in the language you learn always stands **on a line of its
+own**, set in its own direction: a Persian sentence starts at the right, an
+English one at the left, whatever the question around it is written in.
+The question is a line of its own above it, and the translation that cues
+a blank — or, for a sentence nobody translated, the word's meaning — is a
+line of its own too, in the gloss language. No line holds the two
+languages.
+
+**Tap a word** of the sentence (click it, on a computer) and a small cloud
+opens on it with what the reading help says of it: the headword, its part
+of speech, and its meanings. They come from the practice pack and, for a
+word the pack does not teach (*il*, *sul*, *که*), from the dictionary
+installed on this computer or device — so it works on a device whose
+computer is away. An inflected form is found under its headword (*dorme*
+under *dormire*); a word of a Japanese or Chinese sentence is found inside
+it. **Add to my words…** in the cloud opens [Adding a word](adding-a-word.md)
+on that word. A tap elsewhere, or Esc, closes it. A tap is never an answer,
+a hint or a mistake.
+
+Nothing opens that would give the answer away. Before you answer:
+
+| Exercise | What opens before the answer | After |
+|---|---|---|
+| The meaning | every word but the one in colour | every word |
+| A blank, from a bank or typed | every word of the sentence; the blank does not | every word, and the blank opens the word it asked |
+| Build the sentence, the whole sentence | nothing: the sentence is the answer | the sentence, shown under the exercise, every word |
+
+**Copy the sentence** copies the sentence as plain text — to ask a chatbot
+about its grammar, say. Before you answer it copies what is shown: a
+blank's sentence with its gap (`Il ___ dorme sul divano rosso.`). Where the
+sentence is not shown before the answer, the button comes with the answer.
+
+**After the answer**, right or wrong, the sentence's own translation — the
+one a person wrote for it — appears under the exercise, in the same box a
+deck's explanation appears in, with **Copy the translation** beside **Copy
+the sentence**. It is never in the page before the answer of **the
+meaning**, where it would say what the word means. A sentence with no
+translation shows none: its meaning stays the dictionary's, and a
+machine's reading, if you ask for one, stays marked as a machine's.
+
 ## Typed answers
 
 A field you type in has the keyboard's **autocorrect, capitals, spell check
@@ -117,7 +159,7 @@ Arabic).
 | Right, without the hint | *Right.* | Good |
 | Right, after the hint | *Right, after the hint.* | Hard |
 | Right at first sight, a new word | *Right.* | Easy: it waits long before it comes back |
-| Wrong | *Not quite. The answer: …* | Again |
+| Wrong | *Not quite. The answer:* and the answer on a line of its own | Again |
 | One letter off | *One letter off — counted as wrong. The answer: …* | Again |
 | Another word that also fits | *Right, but another word is wanted here: try again.* | nothing yet: you try again |
 
