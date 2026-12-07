@@ -1952,7 +1952,7 @@ tablet, light and dark; WebKit phone and tablet).
 
 One menu on the pair's page, **Types of exercise** (`typesCard` in `lib/words.js`, `details[data-wd-types]`, a block
 of its own after "Settings of this pair"): a box per type, in `wordgen.TYPES` order, each with its name and a line on
-what it is. The ten types are what a learner tells apart, not the forms: a form asked the other way round, or by a
+what it is. The ten types (twelve with the match's two, a0.8.1 lane F, below) are what a learner tells apart, not the forms: a form asked the other way round, or by a
 picture, is a type of its own.
 
 | id | name | drawn as (`wordgen.TYPE_FORMS`) |
@@ -1993,6 +1993,41 @@ could be asked." under the list.
 
 In the app the menu is the same page, the count comes from the pack the device holds, and the choice syncs as the
 pair's settings do.
+
+### The match (a0.8.1, lane F: workstream 11)
+
+**Form 10**, two types of `wordgen.TYPES` (and two lines of the menu above, ticked by default): `match` (**Match**,
+the meanings) and `match_pictures` (**Match with pictures**). `wordgen.MATCH_TYPES` names them; `wordgen.LADDER_IDS`
+is every other type, and the rule "one type stays ticked" (`set_settings`, the menu's disabled last box) counts only
+those: a match is never the only way a word could be asked.
+
+**Drawn** (`wordgen._match`) in `make()` before the hint, for a word already answered (a schedule not new), when the
+store passes `cfg["met"]` (`wordstore._next_once`: the keys with an answer in their history), not in recall, not for
+a word kept on form 1 (its own choice stays the bank), not with "only sentences from this book/video": with its own generator (`seed|key|match`) so the other draws are unchanged,
+`MATCH_SHARE` = 0.2 of those exercises. The others are `MATCH_N - 1` = 3 words **met already**, never new ones: of the
+filter's topic first where the word is in it, else the word's topics in `topicorder.order`; the first topic with three
+met words wins; with none, the topic with most is filled up with other met words and no topic is named. Fewer than
+three rows, or two alike in head or meaning: no match. **Pictures** where every row has a pictogram on this computer
+(`_pictures(…, here)`, ARASAAC's flagged ones left out as for form 8), all distinct, and `match_pictures` ticked;
+else the meanings, if `match` is ticked; else none.
+
+**Made with the studio's matching engine**: the markdown is `:::exercise match-translations`, a row `- [head]{tl} =>
+meaning` (or `![picture N](images/arasaac-<id>.png)`); comprehension sets `direction: translation-to-target` so the
+words are the fixed side. The prompt names the topic ("Words of the topic “food”."); the footnotes credit the topic
+and, for pictures, every pictogram shown with `CREDIT_SHORT`, as form 8 does; `origin` carries `licence`. The answer
+has `ex["match"] = {topic, pictures, rows: [{key, head, meaning, card}]}` (`exercise_view` passes it) and `answer` =
+"head — meaning" of the card's word; the label is "Match the pictures" or "Match the meanings".
+
+**Graded and scheduled per word** (`words.js checkMatch`): Check asks for every place filled ("Put a word in every
+place first."), runs the engine's own judge, and reads the card row's mark: **the card's word** is right or wrong by
+its own row and written to its schedule as any answer (history `form: 10`). **The other three** were not due and
+their places can be found by elimination: their schedules are not written; a wrong row of theirs is said under the
+verdict ("Of the others, not right: … They were not due, and wait as they were."). Recall never draws a match.
+
+On a device the match is the same page: the pictures come as form 8's do (the pack's pictures on the device, served
+under `/studio/arasaac/`). Tests: `tests/test_wordmatch.py`; `tests/words_match.mjs` (place-first taps, a drag on a
+computer, a wrong row of another word, the menu's lines, Arabic right to left beside English, light and dark, a phone
+and a tablet).
 
 ## Recall, a way of practising chosen per pair (a0.8.1, lane D: workstream 7)
 

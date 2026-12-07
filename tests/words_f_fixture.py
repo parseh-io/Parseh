@@ -57,3 +57,28 @@ def spanish(path):
     c.execute("INSERT OR REPLACE INTO meta VALUES ('rules', '1')")
     c.commit()
     return c
+
+
+# ARABIC GLOSSED IN ENGLISH, right to left beside left to right: six words of "food", each with a pictogram and a
+# sentence, and twenty more of food with none (a topic is offered from twenty words)
+ARABIC = [("خبز", "bread"), ("ماء", "water"), ("تفاح", "apple"), ("حليب", "milk"), ("أرز", "rice"), ("شاي", "tea")]
+
+
+def arabic(path):
+    words = []
+    for i, (w, mean) in enumerate(ARABIC, 1):
+        words.append(W(w, i * 10, [(mean, mean, 1)], pos="noun", gloss=mean, topics=["food"],
+                       sents=[S("أنا أحب %s كثيرا." % w, "I like %s a lot." % mean, w, mean, mean,
+                                ref="tatoeba:%d-%d" % (900 + i, 950 + i))],
+                       pict=[(PICTS[i - 1], 1)], level=1))
+    # twenty more words of food without a picture, so the topic is offered on the pair's page
+    for i in range(1, 21):
+        w = "كلمة" + "ابتثجحخدذرزسشصضطظعغف"[i - 1]
+        words.append(W(w, 100 + i, [("thing %d" % i, "thing %d" % i, 1)], pos="noun", gloss="thing %d" % i,
+                       topics=["food"], sents=[S("هذه %s جديدة." % w, "This is a new thing %d." % i, w,
+                                                 "thing %d" % i, "thing %d" % i, ref="tatoeba:%d-%d" % (1000 + i, 1100 + i))],
+                       level=1))
+    c = make(path, "ar", "en", words, bands=[{"level": 1, "words": 26, "usable": 26, "ready": True}])
+    c.execute("INSERT OR REPLACE INTO meta VALUES ('rules', '1')")
+    c.commit()
+    return c

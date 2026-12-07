@@ -350,7 +350,8 @@ def set_settings(code, gloss, changes):
                 cur[k] = _check(k, v)
         # AT LEAST ONE TYPE OF EXERCISE STAYS (workstream 6): the page's last box does not untick, and this says why
         # to any other caller
-        if not set(wordgen.TYPE_IDS) - wordgen.types_off(dict(DEFAULTS, **cur)):
+        # (a match is never the only way a word is asked: it does not count as the type that stays)
+        if not set(wordgen.LADDER_IDS) - wordgen.types_off(dict(DEFAULTS, **cur)):
             raise WordsError("At least one type of exercise stays ticked: with none, no word could be asked.")
         data["settings"] = cur
         _write_json(os.path.join(d, "pair.json"), data)
@@ -1206,6 +1207,10 @@ def _next_once(c, code, gloss, flt, now, skip):
         sched = scheds.get(pick)
         direction = cfg["direction"]
         gcfg = gen_cfg(cfg)
+        # A MATCH (workstream 11) takes its other words among those met already, of the filter's topic first
+        gcfg["met"] = sorted(_studied(scheds))
+        if flt.get("topic"):
+            gcfg["topic"] = flt["topic"]
         sh = shelf_of(flt)
         if sh:
             # A BOOK'S OR A VIDEO'S TOPIC (workstream 10.2): its own sentences first where the word has some there,

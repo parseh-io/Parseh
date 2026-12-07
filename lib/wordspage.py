@@ -894,7 +894,8 @@ def exercise_view(code, r, studio_base="/studio"):
            "next_due": r.get("next_due"), "preview": r.get("preview") or {}, "post": r["post"],
            "html": render(code, ex, studio_base), "filter": r.get("filter")}
     for k in ("form", "graded", "hint", "accept", "near", "judge_lang", "origin", "sentence", "trans", "word",
-              "answer", "markdown", "footnotes", "direction", "help", "cue", "machine", "label", "sentence_view", "recall"):
+              "answer", "markdown", "footnotes", "direction", "help", "cue", "machine", "label", "sentence_view", "recall",
+              "match"):
         out[k] = ex.get(k)
     # a0.8.1, workstream 4 (lane D): the sentence's translation, drawn in the decks' explanation block, which the page
     # puts in the exercise only once the answer is checked -- never in the page before it
@@ -937,7 +938,8 @@ def types_view(code, gloss, cfg=None):
     moved here from the settings); the rest are `types_off`."""
     cfg = cfg or wordstore.settings(code, gloss)
     off = wordgen.types_off(cfg)
-    return {"list": [{"id": i, "name": n, "says": s, "on": i not in off} for i, n, s in wordgen.TYPES]}
+    return {"list": [{"id": i, "name": n, "says": s, "on": i not in off, "extra": i in wordgen.MATCH_TYPES}
+                     for i, n, s in wordgen.TYPES]}
 
 
 def types_left_out(code, gloss, off):

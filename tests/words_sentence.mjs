@@ -410,7 +410,8 @@ try {
         id: l.getAttribute('data-type'), on: l.querySelector('input').checked, name: l.querySelector('b').textContent,
         says: l.querySelector('small').textContent, h: Math.round(l.getBoundingClientRect().height)})));
       eq(rows.map(r => r.id), ['meaning', 'bank', 'typed', 'build', 'whole', 'word', 'word_meaning', 'picture_word',
-                               'picture_choice', 'picture_name'], `W6 ${label}: "Types of exercise", a box per type`);
+                               'picture_choice', 'picture_name', 'match', 'match_pictures'],
+         `W6 ${label}: "Types of exercise", a box per type (a0.8.1's two lines of the match last)`);
       eq(rows.filter(r => !r.on).map(r => r.id), ['build'], `W6 ${label}: all ticked but "Build the sentence", off as the door had it`);
       assert(rows.every(r => r.name && r.says && r.h >= 44), `W6 ${label}: each with its name and what it is, the row 44 px or more`);
       eq(await page.locator('.wd-settings [data-setting="build_sentence"], .wd-settings [data-setting="full_sentence"]').count(), 0,
@@ -447,11 +448,11 @@ try {
          'word_meaning', 'picture_word', 'picture_choice', 'picture_name'], full_sentence: false}})).status, 400,
          'W6: the server refuses it too');
       await page.locator('[data-wd-types-undo]').click();
-      eq(await page.locator('[data-wd-types] [data-type] input:checked').count(), 4, 'W6: "Put it back" puts back what was kept');
+      eq(await page.locator('[data-wd-types] [data-type] input:checked').count(), 6, 'W6: "Put it back" puts back what was kept (and the match\'s two lines)');
       eq(await page.locator('[data-wd-types-last]').isVisible(), false, 'W6: and the line goes');
       // the study page asks nothing of an unticked type: only "Type the missing word" ticked
       await api('/words/api/settings', {code: 'it', gloss: 'en', changes: {types_off: ['meaning', 'bank', 'word', 'word_meaning',
-        'picture_word', 'picture_choice', 'picture_name'], full_sentence: false, build_sentence: false, direction: 'production'}});
+        'picture_word', 'picture_choice', 'picture_name', 'match', 'match_pictures'], full_sentence: false, build_sentence: false, direction: 'production'}});
       await fresh('it-en');
       const st = await study(desk, 'it-en', 'types study');
       const got = [];

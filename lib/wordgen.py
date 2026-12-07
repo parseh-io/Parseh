@@ -279,8 +279,17 @@ TYPES = (
     ("picture_word", "The word for a picture", "a pictogram; type the word, or recall it on a flip card"),
     ("picture_choice", "Choose the picture", "a word; pick its pictogram from four"),
     ("picture_name", "Choose the word for a picture", "a pictogram; pick its word from four"),
+    # a0.8.1, lane F (workstream 11): several words met already, of one topic, matched at once.  Not a step of any
+    # word's ladder: drawn now and then in place of a word's own exercise, never the only way a word is asked
+    ("match", "Match", "about four words you have met, of one topic; match each with its meaning"),
+    ("match_pictures", "Match with pictures", "about four words you have met, of one topic; match each with its "
+                                              "pictogram"),
 )
 TYPE_IDS = tuple(t[0] for t in TYPES)
+MATCH_TYPES = ("match", "match_pictures")
+LADDER_IDS = tuple(t for t in TYPE_IDS if t not in MATCH_TYPES)
+MATCH_N = 4                   # the words of a match: the card's and three others
+MATCH_SHARE = 0.2             # how often a word met already is asked in a match instead of its own exercise
 # what each type is drawn as: (form, direction, the picture choice's way round)
 TYPE_FORMS = {"bank": (1, "production", None), "typed": (2, "production", None), "build": (3, "production", None),
               "whole": (4, "production", None), "meaning": (5, "comprehension", None),
@@ -466,6 +475,8 @@ def label_of(ex):
         return "Name the picture" if flip else "Type the word for the picture"
     if form == 8:
         return "Choose the picture" if "![" in md else "Choose the word for the picture"
+    if form == 10:
+        return "Match the pictures" if "![" in md else "Match the meanings"
     return ""
 
 
@@ -1244,6 +1255,117 @@ def sentence_reading(code, text, blank=None):
 
 # ---------------------------------------------------------------- make
 
+def topic_said(pack, topic):
+    """A topic as a person reads it: a book's or a video's title (the pack's meta `shelf`), WordNet's "noun.food" as
+    "food" (words.js topicName), else as written."""
+    if topic.startswith(("book:", "video:")):
+        try:
+            return json.loads((pack.execute("SELECT value FROM meta WHERE key='shelf'").fetchone() or ["{}"])[0]
+                              ).get(topic) or topic
+        except Exception:                                    # noqa: BLE001 -- a pack before the titles
+            return topic
+    m = re.match(r"^(noun|verb|adj|adv)\.([a-z_]+)$", topic)
+    return (m.group(2).replace("_", " ") + ("" if m.group(1) == "noun" else " (%ss)" % m.group(1))) if m else topic
+
+
+def _match(pack, word, cfg, direction, off, here, code, gloss, mrng, added=None):
+    """A MATCH OF ABOUT FOUR WORDS OF ONE TOPIC (a0.8.1, workstream 11; the owner: "it should mainly try to use
+    topic-related words"), the card's word among them, or None.
+
+    Drawn for MATCH_SHARE of a met word's exercises, where a type of it is ticked.  The others are words already met
+    (cfg["met"]: an answer in their history), never new ones.  Their topic: the filter's (cfg["topic"]) where the word
+    is in it, else the card word's topics in the door's order (lib/topicorder.py: everyday ones first, a sensitive
+    kind last); the first with enough met words; only when none has three others are met words of no shared topic
+    added, and the match names its topic.  With a pictogram on this computer for each word (and "Match with
+    pictures" ticked) the pictures, else the meanings.  Made with the studio's own matching engine
+    (match-translations): a picture is an entry of a row."""
+    if mrng.random() >= MATCH_SHARE:
+        return None
+    can_pics, can_means = "match_pictures" not in off, "match" not in off
+    if not (can_pics or can_means):
+        return None
+    met = set(cfg.get("met") or ()) - {word["key"]}
+    if not met:
+        return None
+    import topicorder
+
+    def meaning_of(k):
+        tr = _trans(pack, k)
+        if tr:
+            return tr[0]["shown"]
+        w = _word(pack, k)
+        return (w or {}).get("gloss") if w and w.get("gloss") and not _NOTE.match(w["gloss"]) else ""
+
+    def pic_of(k):
+        p = _pictures(pack, k, here)
+        return p[0][0] if p else None
+
+    mine = _topics(pack, word["key"])
+    want = cfg.get("topic") if cfg.get("topic") in mine else None
+    order = [r["topic"] for r in topicorder.order([{"topic": t, "name": topic_said(pack, t)} for t in mine])]
+    if want:
+        order = [want] + [t for t in order if t != want]
+    best, best_topic = [], None
+    for t in order:
+        keys = sorted(met & {r[0] for r in pack.execute("SELECT key FROM topic WHERE topic = ?", (t,))})
+        if len(keys) > len(best):
+            best, best_topic = keys, t
+        if len(keys) >= MATCH_N - 1:
+            break
+    others = mrng.sample(best, min(MATCH_N - 1, len(best)))
+    if len(others) < MATCH_N - 1:
+        rest = sorted(met - set(others))
+        others += mrng.sample(rest, min(MATCH_N - 1 - len(others), len(rest)))
+    rows, seen = [], set()
+    for k in [word["key"]] + others:
+        w = word if k == word["key"] else _word(pack, k)
+        mean = meaning_of(k) or (added or {}).get("meaning") if k == word["key"] else meaning_of(k)
+        if not w or not mean or fold(mean, gloss) in seen or fold(w["head"], code) in seen:
+            if k == word["key"]:
+                return None
+            continue
+        seen |= {fold(mean, gloss), fold(w["head"], code)}
+        rows.append({"key": k, "head": w["head"], "meaning": mean, "pic": pic_of(k), "card": k == word["key"]})
+    if len(rows) < 3:
+        return None
+    pics = can_pics and all(r["pic"] for r in rows) and len({r["pic"] for r in rows}) == len(rows)
+    if not pics and not can_means:
+        return None
+    mrng.shuffle(rows)
+    G = languages.get_or_default(gloss)
+    topic = topic_said(pack, best_topic) if best_topic and len(set(others) & set(best)) >= 1 else ""
+    production = direction != "comprehension"
+    what = "picture" if pics else "meaning"
+    prompt = ("Match each %s with its word" % what if production else "Match each word with its %s" % what) + \
+        (". Words of the topic “%s”." % _clean(topic) if topic else ".")
+    items = ["- %s => %s" % (_tl(r["head"]), "![picture %d](%s)" % (i + 1, PICTURE % r["pic"]) if pics
+                            else _gl(r["meaning"], G)) for i, r in enumerate(rows)]
+    card = [r for r in rows if r["card"]][0]
+    ex = {"form": 10, "direction": "production" if production else "comprehension", "graded": "auto",
+          "hint": {"first": "", "gloss_hit": "", "picture": None}, "sentence": None, "trans": "",
+          "unit": word["key"], "judge_lang": code, "near": [], "accept": [], "help": [],
+          "word": {"key": word["key"], "head": word["head"], "level": word["level"], "rank": word["rank"]},
+          "answer": "%s — %s" % (card["head"], card["meaning"]),
+          "match": {"topic": topic, "pictures": pics,
+                    "rows": [{"key": r["key"], "head": r["head"], "meaning": r["meaning"], "card": r["card"]}
+                             for r in rows]},
+          "markdown": _block("match-translations", [
+              ("prompt", prompt + "[^o]" + ("[^p]" if pics else "")),
+              ("direction", "translation-to-target" if production else "target-to-translation")], items)}
+    o = dict(origin_of(None, added), source="pictogram" if pics else "dictionary",
+             says=("Words you have met%s, matched with %s." % (
+                 " of the topic “%s”" % topic if topic else "",
+                 "ARASAAC pictograms" if pics else "the meanings this pack gives them")))
+    if pics:
+        o["licence"] = "CC BY-NC-SA 4.0"
+        o["pictogram"] = {"id": card["pic"], "credit": CREDIT_SHORT, "licence": "CC BY-NC-SA 4.0"}
+    ex["origin"] = o
+    ex["footnotes"] = _note(o, sorted(r["pic"] for r in rows) if pics else [])
+    ex["label"] = label_of(ex)
+    ex["sentence_view"] = ex["translation"] = None
+    return ex
+
+
 def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
     """One exercise for `unit`.
 
@@ -1436,6 +1558,15 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
             if shelf and shelf.get("only"):
                 return None            # only the book's sentences were asked for: never the word alone instead
             s, meanings = None, (meanings if alone else typed_meaning)
+    # A MATCH (a0.8.1, workstream 11), now and then, for a word met already: drawn with a generator of its own, so
+    # every other draw is the one it was (tests/test_wordgen.py), and only where the store says which words were met;
+    # never for a word kept on form 1 (its own choice: always the bank, words_door's "kept on the bank")
+    if not recall and cfg.get("met") is not None and pack is not None and st != "new" and not form1 and not \
+            (shelf and shelf.get("only")):
+        m = _match(pack, word, cfg, direction, off, here, code, gloss,
+                   random.Random("%s|%s|match" % (seed, u["key"])), added)
+        if m is not None:
+            return m
     hinted = form == 1 or (form == 2 and st != "mature") or (form == 5 and st != "mature")
     # "cards": a reading or transliteration on the cards, as a deck's vocab card has
     # them; "always": also after a meaning choice; "off": nowhere.
