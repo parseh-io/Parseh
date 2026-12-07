@@ -532,7 +532,7 @@ class RegistryTests(unittest.TestCase):
         tex2html = (ROOT / 'lib' / 'tex2html.py').read_text(encoding='utf-8')
         for decl in ('let cur = -1, loop = false, cont = true, stopAt = null, gap = 0, waiting = null;',
                      'let listening = false, afterFold = null, seeking = false;', 'let previewing = false;',
-                     'function subAtTime(t) {', 'function seekTo(t, done) {', 'function armListen() {',
+                     'function subAtTime(t) {', 'function seekTo(t, done, tried) {', 'function armListen() {',
                      'function hl(i, mayScroll) {', 'function save() {'):
             self.assertIn('\n' + decl, tex2html)
         # a book with no narration has nothing to move: no dock, no row

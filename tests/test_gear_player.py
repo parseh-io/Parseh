@@ -231,8 +231,14 @@ class TheRowsTests(unittest.TestCase):
         self.assertIn("Parseh.typo({key: 'yt_typo'", JS.read_text(encoding="utf-8"))
 
     def test_the_keep_buttons_are_brought_into_the_last_group_of_the_phones_sheet(self):
-        self.assertIn("iface.rows.push({id: 'keep', kind: 'node', layouts: 'mobile'", self.src)
-        self.assertIn("document.querySelector('.kp-btn')", self.src)
+        # a0.8.1: by On this device, which lib/parseh.js registers before any gear is mounted and which takes
+        # Interface in (one rule for every kind that can be kept); the player no longer adds a row of its own
+        self.assertNotIn("iface.rows.push({id: 'keep'", self.src)
+        parseh = (ROOT / 'lib' / 'parseh.js').read_text(encoding='utf-8')
+        self.assertIn("id: 'keephere', takes: 'interface',", parseh)
+        self.assertIn("{id: 'keep', kind: 'node', layouts: 'mobile', when: on,", parseh)
+        keep = (ROOT / 'lib' / 'keep.js').read_text(encoding='utf-8')
+        self.assertIn("var b = document.querySelector('.kp-btn');", keep)
 
     def test_a_row_is_pressed_through_the_pages_own_button(self):
         for button in ("#follow", "#hoverpause", "#aloud", "#sbs", "#pin", "#dictmode", "#defmode", "#defmt"):
