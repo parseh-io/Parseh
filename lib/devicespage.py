@@ -723,6 +723,7 @@ STYLE = r"""
 .dv-page .dv-cap{font-size:13.5px;color:var(--dim)}
 .dv-page .dv-sum{border:1px solid var(--accent);border-radius:8px;padding:.7rem .9rem;margin:.8rem 0;background:var(--card)}
 .dv-page .dv-also{list-style:none;padding:0;margin:.4rem 0}.dv-page .dv-also li{padding:.25rem 0}
+.dv-page .addr{overflow-wrap:anywhere}
 .dv-page .dv-sum ul{margin:.3rem 0;padding-inline-start:1.2rem}
 .dv-page pre.diff{max-height:22rem;overflow:auto;font:12.5px/1.45 ui-monospace,monospace;background:var(--boxbg,#8881);border:1px solid var(--rule);border-radius:6px;padding:.5rem .6rem;white-space:pre-wrap;overflow-wrap:anywhere;margin:.4rem 0}
 .dv-page pre.diff .add{color:var(--ok,#287a3e)}
