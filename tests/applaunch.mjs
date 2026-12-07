@@ -461,7 +461,11 @@ export async function startDevice(opts = {}) {
   };
 
   /* THE PARTNER */
+  /* a0.8.1: a device's first pairing ASKS what comes (docs/sync.md "Choosing what a device holds"); the suites
+     written before it pair as a person who answers *Everything* -- dev.pair({ask: true}) leaves the question open */
   dev.pair = async (payload) => {
+    let ask = false;
+    if (payload && typeof payload === 'object') { ask = !!payload.ask; payload = payload.payload; }
     if (!dev.partner && !payload) throw Error('no partner to pair with (start with partner: true)');
     const qr = payload || (await partnerPost('/settings/api/devices/pair-start')).body.qr;
     const m = /^parseh-pair:\d+\?(.*)$/.exec(qr || '');
@@ -471,6 +475,7 @@ export async function startDevice(opts = {}) {
     const got = await dev.devicePost('/settings/api/devices/pair-enter',
                                      {code: q.get('code'), address, fingerprint: q.get('fp')});
     say('paired with ' + address + ': ' + got.status + ' ' + JSON.stringify(got.body).slice(0, 200));
+    if (got.status === 200 && !ask) await dev.devicePost('/m/holds/api/mode', {mode: 'all'});
     return got;
   };
   /* SHARED INTO PARSEH, as the app's share receiver does it (docs/app.md, "Shared into Review later"): the

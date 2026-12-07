@@ -2109,6 +2109,9 @@ DEVICES_MORE = {
     "/settings/api/devices/take-version": "take-version",
     "/settings/api/devices/delete-choice": "delete-choice",
     "/settings/api/devices/remove-here": "remove-here",
+    # a0.8.1, lane B: "Also on <device>" -- what this computer holds and whether the device has it; the wish itself
+    "/settings/api/devices/wish-list": "wish-list",
+    "/settings/api/devices/wish": "wish",
 }
 ARASAAC_PAGE = "/settings/arasaac/"
 # a picture of the pictograms, for the picker's thumbnails and preview: read-only, the same file for every

@@ -7,6 +7,7 @@ The app mode's only: `/m/holds/api/<what>` for lib/appholds.js (the shelves' "on
 7: nothing of it is written here).  The mechanics are lib/syncexchange.py's and lib/syncheavy.py's.
 """
 import json
+import contextlib
 import os
 import re
 import threading
@@ -116,7 +117,15 @@ def here():
                 held = bool(X.agreed(r["unit"]))
             except Exception:                           # noqa: BLE001
                 held = False
-            out.append({"owner": r["unit"], "kind": r["kind"], "href": href_of(r["unit"]), "held": held})
+            # a0.8.1 (decision 10): its state in the words every page uses, for the line on its shelf card
+            try:
+                heavy = _H().listing(r["unit"])
+                code, words = state_words(r["kind"], sum(1 for f in heavy if f["here"]), len(heavy))
+                made = bool(_H().made_here(r["unit"]))
+            except Exception:                           # noqa: BLE001
+                code, words, made = "whole", "On this device", False
+            out.append({"owner": r["unit"], "kind": r["kind"], "href": href_of(r["unit"]), "held": held,
+                        "state": code, "words": words, "made_here": made})
     # a document made here a moment ago, before the log has seen it (fix A): the studio's library selects it too,
     # and Remove then says it is the only copy
     try:
@@ -338,19 +347,11 @@ def kinds():
         here_n = sum(1 for f in heavy if f["here"])
         heavy_bytes = sum((f["size"] or 0) for f in heavy if f["here"])
         made = H.made_here(r["unit"])
-        if made:
-            state = "made on this device: kept whole"
-        elif not heavy:
-            state = ""
-        elif here_n == len(heavy):
-            state = "%d of %d recordings" % (here_n, len(heavy)) if r["kind"] != "video" else "with its film"
-        elif here_n == 0:
-            state = "without its recordings" if r["kind"] != "video" else "without its film"
-        else:
-            state = "%d of %d recordings" % (here_n, len(heavy))
+        code, state = state_words(r["kind"], here_n, len(heavy))
         ag = H.agreed_partners(r["unit"])
         by[r["kind"]].append({"owner": r["unit"], "title": title, "bytes": size, "heavy_here": heavy_bytes,
-                              "heavy_n": len(heavy), "heavy_here_n": here_n, "state": state, "made_here": made,
+                              "heavy_n": len(heavy), "heavy_here_n": here_n, "state": state, "code": code,
+                              "made_here": made, "lang": X.language_of(r["unit"]) or "", "href": href_of(r["unit"]),
                               "can_free": (not made) and bool(ag) and heavy_bytes > 0,
                               "partner": names.get(ag[0][0], "") if ag else ""})
     out = []
@@ -359,10 +360,151 @@ def kinds():
         out.append({"kind": k, "label": label, "n": len(things), "elsewhere": els.get(k, 0),
                     "bytes": sum(t["bytes"] for t in things), "things": things})
     h = X.holding()
-    return {"kinds": out, "light": h["light"]["kinds"], "languages": h["leave_out"]["languages"],
+    wp = words()
+    return {"kinds": out, "light": h["light"]["kinds"], "languages": h["leave_out"]["languages"], "words": wp,
+            "mode": h["mode"], "offered": bool(h.get("offered")),
+            "total": sum(k["bytes"] for k in out) + sum(w["bytes"] for w in wp if w["here"]),
+            "on_partner": [dict(c, state="On " + (c["partners"][0]["name"] if c["partners"] else "your computer"))
+                           for c in elsewhere()["cards"]],
             "partners": [{"id": p, "name": n} for p, n in names.items()],
             "fetching": [dict(j, title=_title(j["unit"])) for j in H.fetching() if j["state"] != "done"],
             "tasks": tasks()}
+
+
+# ------------------------------------------------------------------ a0.8.1: choosing what this device holds
+def state_words(kind, here_n, heavy_n):
+    """ONE SET OF STATES, the same words on every page and for every kind (docs/sync.md "Choosing what a device
+    holds", decision 10) -> (code, words): "whole" On this device | "light" On this device, without its recordings
+    (a video: without its film).  A thing with some of its recordings here is "light": the words name what is not
+    all here.  The third state, On <computer>, is a card's (elsewhere()); "Made on this device" is a mark."""
+    if heavy_n and here_n < heavy_n:
+        return "light", "On this device, without its film" if kind == "video" else "On this device, without its recordings"
+    return "whole", "On this device"
+
+
+def words():
+    """Decision 15: the Words pairs in the one list -> [{"pair", "code", "gloss", "title", "here", "bytes", "state",
+    "words", "behind", "partner", "partner_id", "href"}].  A pack here: "On this device" (and why it is behind its
+    computer's, which the next sync mends by itself); a pair a paired computer offered at its last sync and this
+    device has not: "On <computer>" with its size, taken on a tap (the Words page's own door, pack-get).  Pairs stay
+    as they are: updated by the sync alone, never chosen by the rules."""
+    out, here = [], set()
+    try:
+        import syncpacks
+        import wordjobs
+    except Exception:                                   # noqa: BLE001
+        return out
+    for name, path in wordjobs._packs():
+        code, _, gloss = name.rpartition("-")
+        try:
+            size = os.path.getsize(path)
+            title = wordjobs.pair_words(code, gloss)
+        except Exception:                               # noqa: BLE001
+            continue
+        behind = ""
+        with contextlib.suppress(Exception):
+            behind = syncpacks.newer(code, gloss, syncpacks._meta(path) or {})
+        here.add(name)
+        out.append({"pair": name, "code": code, "gloss": gloss, "title": title, "here": True, "bytes": size,
+                    "state": "whole", "words": "On this device", "behind": behind or "", "partner": "",
+                    "partner_id": "", "href": "/words/%s/" % name})
+    with contextlib.suppress(Exception):
+        import syncrules
+        offered = {}
+        for pid, rec in syncpacks.heard().items():
+            for name, row in (rec.get("packs") or {}).items():
+                if name in here or not isinstance(row, dict):
+                    continue
+                code, gloss = str(row.get("lang") or ""), str(row.get("gloss") or "")
+                if not syncpacks._fits(row, code, gloss):
+                    continue
+                if name not in offered or float(row.get("made_at") or 0) > float(offered[name][1].get("made_at") or 0):
+                    offered[name] = (pid, row)
+        for name, (pid, row) in sorted(offered.items()):
+            code, gloss = str(row["lang"]), str(row["gloss"])
+            P = syncrules.partner_name(pid)
+            out.append({"pair": name, "code": code, "gloss": gloss, "title": wordjobs.pair_words(code, gloss),
+                        "here": False, "bytes": int(row.get("size") or 0), "state": "elsewhere", "words": "On " + P,
+                        "behind": "", "partner": P, "partner_id": pid, "href": "/words/%s/" % name})
+    return out
+
+
+def _lang_names():
+    try:
+        import languages
+        return {L.folder: L.name for L in languages.LANGS.values()}
+    except Exception:                                   # noqa: BLE001
+        return {}
+
+
+def choices():
+    """Settings -> What this device holds, *Choose what comes*: the mode, the rules, and per language what the
+    computers hold and what is here, per kind, with sizes."""
+    import synclog
+    X = _X()
+    h = X.holding()
+    names = _lang_names()
+    langs = {}
+
+    def slot(lang, kind):
+        L = langs.setdefault(lang, {"lang": lang, "name": names.get(lang, lang),
+                                    "kinds": {k: {"n": 0, "here": 0, "bytes": 0} for k in X.RULE_KINDS}})
+        return L["kinds"][kind]
+    for c in elsewhere()["cards"]:
+        k = slot(c["lang"] or "", c["kind"])
+        k["n"] += 1
+        k["bytes"] += (c.get("light") or 0)
+    for r in synclog.rows(deleted=False):
+        if r["kind"] in X.RULE_KINDS:
+            k = slot(X.language_of(r["unit"]) or "", r["kind"])
+            k["n"] += 1
+            k["here"] += 1
+    out = sorted(langs.values(), key=lambda L: (-sum(k["n"] for k in L["kinds"].values()), L["name"]))
+    return {"mode": h["mode"], "rules": h["rules"], "languages": out,
+            "partner": (next(iter(_names().values()), "") or "your computer")}
+
+
+def offer():
+    """The figures the pairing's question says (decision 1): what the paired computer holds, from its rows of the
+    first sync (taken in the mode "ask": nothing of the library came) -> {"ready", "n", "light", "heavy",
+    "partner", "mode"}.  `ready` is False until a sync with it has ended."""
+    X = _X()
+    st = X.status().get("partners") or {}
+    ready = any((v or {}).get("last_ok") and (v or {}).get("state") != "running" for v in st.values())
+    cards = elsewhere()["cards"]
+    k = kinds()
+    here_n = sum(x["n"] for x in k["kinds"])
+    return {"ready": ready, "n": len(cards) + here_n, "light": sum((c.get("light") or 0) for c in cards) + k["total"],
+            "heavy": sum((c.get("heavy") or 0) for c in cards), "partner": next(iter(_names().values()), ""),
+            "mode": X.holding()["mode"]}
+
+
+def new():
+    """N new on <computer> (decision 9) -> {"n", "owners", "partner"}."""
+    X = _X()
+    got = X.new_on_partners()
+    names = _names()
+    pid = (got[0]["partners"] or [None])[0] if got else None
+    return {"n": len(got), "owners": [e["unit"] for e in got],
+            "by_kind": {k: sum(1 for e in got if e["kind"] == k) for k in X.RULE_KINDS},
+            "partner": names.get(pid, next(iter(names.values()), "")) if names else ""}
+
+
+def set_mode(mode):
+    """The pairing's answer, or Settings' Change: nothing is taken away (decision 5); "chosen" for the first time
+    ticks the rule *Every language · Decks* (decision 8); what is on the computer now is not "new" (decision 9)."""
+    X = _X()
+    h = X.holding()
+    kw = {"mode": mode, "seen": time.time(), "offered": True}
+    if mode == "chosen" and h["mode"] != "chosen" and not h["rules"]:
+        kw["rules"] = [{"lang": "*", "kind": "deck"}]
+    if mode == "chosen" and h["mode"] == "all":
+        # what is here stays, each thing marked as chosen by itself
+        kw["take"] = [o for o in X.present_owners() if __import__("syncunits").kind_of(o) in X.RULE_KINDS]
+    got = X.set_holding(**kw)
+    with __import__("contextlib").suppress(Exception):
+        X.request(why="what this device holds changed")
+    return got
 
 
 def _title(uid):
@@ -389,6 +531,12 @@ def api(method, path, query, body):
                 return 200, dict(unit(q("owner")), ok=True)
             if what == "kinds":
                 return 200, dict(kinds(), ok=True)
+            if what == "choices":
+                return 200, dict(choices(), ok=True)
+            if what == "offer":
+                return 200, dict(offer(), ok=True)
+            if what == "new":
+                return 200, dict(new(), ok=True)
             if what == "fetching":
                 return 200, {"ok": True, "fetching": H.fetching(), "tasks": tasks()}
             if what == "task":
@@ -452,6 +600,21 @@ def api(method, path, query, body):
         if what == "light":
             kinds_ = {k: bool(v) for k, v in (body.get("kinds") or {}).items()}
             return 200, {"ok": True, "holding": X.set_holding(light={"kinds": kinds_})}
+        if what == "mode":
+            return 200, {"ok": True, "holding": set_mode(str(body.get("mode") or ""))}
+        if what == "rules":
+            got = X.set_holding(rules=list(body.get("rules") or []))
+            try:
+                X.request(why="what this device holds changed")
+            except Exception:                           # noqa: BLE001
+                pass
+            return 200, {"ok": True, "holding": got}
+        if what == "forget":
+            return 200, {"ok": True, "holding": X.set_holding(forget=[_owner_of_page(o) for o in body.get("owners") or []])}
+        if what == "seen":
+            return 200, {"ok": True, "holding": X.mark_seen()}
+        if what == "offered":
+            return 200, {"ok": True, "holding": X.set_holding(offered=True)}
         if what == "languages":
             langs = body.get("languages")
             return 200, {"ok": True, "holding": X.set_holding(languages=langs if isinstance(langs, list) else None)}

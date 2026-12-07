@@ -569,7 +569,7 @@
       {label: 'Export…', id: 'ad-export', note: 'A .zip another Parseh can import', run: exportSheet},
       {label: 'Copy exercises from a document…', id: 'ad-fromdoc', note: 'The add flow, with this deck chosen', run: function () {
         location.href = '/m/decks/add/?way=doc&deck=' + encodeURIComponent(deck.path); }},
-      window.AppHolds ? {label: 'Remove from this device…', id: 'ad-rmdeck', note: 'It stays on your computers; Fetch brings it back',
+      window.AppHolds ? {label: 'Where it is…', id: 'ad-rmdeck', note: 'On this device and on your computer: Leave it there, Take brings it back',
         run: function () { var t = {}; t['deck:' + deck.path] = deck.name;
           AppHolds.removeFlow(['deck:' + deck.path], function (gone) { if (gone && gone.length) location.href = '/exercises/'; }, t); }} : null,
       {label: 'Delete the deck…', id: 'ad-deldeck', danger: true, run: deleteDeck}], 'ad-decksheet');

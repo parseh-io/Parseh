@@ -268,6 +268,8 @@ ROUTES = {
     "/settings/api/devices/sync-now": ("sync.devices",),
     "/settings/api/devices/identical-summary": ("sync.devices",),
     "/settings/api/devices/make-identical": ("sync.devices",),
+    "/settings/api/devices/wish-list": ("sync.devices",),     # a0.8.1, lane B: Also on <device>, the computer's alone
+    "/settings/api/devices/wish": ("sync.devices",),
     "/settings/api/devices/switches": ("sync.devices",),
     "/settings/api/devices/holding": ("sync.devices",),
     "/settings/api/devices/fetch": ("sync.devices",),

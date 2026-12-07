@@ -175,7 +175,8 @@ asks how, each choice explained under its button (the box starts on
 
 - **Delete on every device.** It goes here, and from every paired device at
   its next sync, with no question there. Each keeps it for a day.
-- **Remove from this device only.** It goes from this computer and stays on
+- **Remove from this device only** (on a computer; a device in the app has
+  [Leave on <computer>](#choosing) instead). It goes from this computer and stays on
   the others; this computer stops taking it, and lists it as **on
   <partner>** with a button to fetch it again. When that is not possible
   yet, the box says why under the button — *Not possible here: sync has not
@@ -305,6 +306,45 @@ A computer holds everything by default. Under **What this computer holds**
 you can leave a language out: nothing is deleted here, but this computer
 stops taking it. A thing left out shows as **on <partner>**, with a button
 to fetch it, and from then on it is held here again.
+
+## What a device holds {#choosing}
+
+A computer holds everything. A device in the Parseh app chooses.
+
+**Asked once, at pairing.** Before anything of the library comes, the app asks
+**What comes onto this device?** with the computer’s figures, for example *Desk
+computer holds 41 things: 98 MB, and 352 MB more of recordings and films*, and the
+room free on the device. **What I choose** brings nothing yet: the shelves show
+what is on the computer, and you take what you want. **Everything** brings it all
+and keeps it up to date. Either can be changed later in **Settings → What this
+device holds**, and a change takes nothing away.
+
+**Three states, the same words everywhere.** A thing is **On this device**, **On
+this device, without its recordings** (a video: *without its film*), or **On Desk
+computer**. A card *On Desk computer* has **Take**; a thing here has **Where it
+is…** (in the shelf’s select bar, the ⚙ of its page, a deck’s ⋯, and Settings),
+which says where it is and holds **Leave on Desk computer**: it frees the room
+here and deletes nothing anywhere. A thing made on the device and not yet on a
+computer stays: the sheet says *Only on this device*.
+
+**Rules.** With **What I choose**, Settings has a grid of languages and kinds:
+tick *Persian · Books* and every Persian book comes, now and when the computer
+gains one. Decks of every language are ticked to begin with. Unticking takes
+nothing away. A thing outside every rule is said, not sent: the shelf shows
+**1 new on Desk computer** and marks its card *New*.
+
+**One list.** Settings → What this device holds lists every thing here by kind
+with its state and size, the total and the room free, then what is **On Desk
+computer only**, each with **Take**.
+
+**From the computer.** Settings → Devices says what each device holds (*holds 12
+of 41 · 230 MB*) and has **Also on <device>…**: what you tick there is taken
+by the device at its next sync.
+
+On a device the delete box only deletes (**Delete on every device**); to make
+room without deleting, use **Where it is → Leave on Desk computer**. The
+browser’s **Kept on this phone** is something else: a copy of pages kept in a
+browser for when the computer is away ([Mobile mode](mobile-mode.md)).
 
 ## Sync is not a backup
 

@@ -326,7 +326,9 @@ frees the deck. After that, whatever that phone had not sent cannot be
 applied — the deck lists it instead, so you can see what was lost.
 
 **Kept on this phone** (in the hub, or from the **offline** chip that appears
-when the computer cannot be reached) lists everything kept, what each takes
+when the computer cannot be reached) keeps pages of the computer’s Parseh in this
+browser for when it is away; the Parseh app holds a library of its own instead
+([What a device holds](several-computers.md#choosing)). It lists everything kept, what each takes
 and how much room is left, opens each, and gives the room back with *Remove
 from this phone*. A book still coming onto the phone is there too, as *coming
 — 43%*, with **Stop** in place of *Remove*: it does what Cancel on the
