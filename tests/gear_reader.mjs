@@ -719,7 +719,8 @@ try {
     assert(/^1×, skip 10 s\b/.test(sum.listening), `Listening says the speed and the skip: "${sum.listening}"`);
     eq(sum.looking, 'get one →', 'Looking a word up says "get one" while nothing is installed');
     assert(/^English text \d+(\.\d+)? px$/.test(sum.text), `Text says the first slider's value: "${sum.text}"`);
-    eq([sum.zoom, sum.colours, sum.interface], ['100 %', 'Follow my device', 'Mobile pages'], 'Zoom, Colours (the scheme chosen) and Interface (Mobile pages)');
+    eq([sum.zoom, sum.colours, sum.ondevice], ['100 %', 'Follow my device', 'not kept here · Mobile pages'],
+       'Zoom, Colours (the scheme chosen) and On this device (what is kept here, then Interface\'s Mobile pages)');
     await shot(page, 'phone-index');
     // every row a finger high, in the theme on stage
     await gearOpen(page, 'levels');
