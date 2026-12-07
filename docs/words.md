@@ -323,6 +323,10 @@ sent(id INTEGER PRIMARY KEY, key TEXT, trans TEXT /* '' = unsorted */, source IN
 pict(key TEXT, pid INTEGER, names INTEGER /* how many pictograms the word names */, flags INTEGER)
 alt(dst TEXT /* a gloss sentence of a kept whole sentence */, src TEXT /* a target sentence the corpus links to it */)
                              -- index alt_ix; PACK_FORMAT 2 (a0.8.0 review)
+span(sent INTEGER /* sent.id */, at INTEGER, len INTEGER /* a piece of the card's word(s) in src, characters */)
+                             -- index span_ix; a0.8.1, additive (no format raise): see "A sentence goes to a
+                             -- meaning only when its translation supports it" below
+   -- meta gains `rules` (wordpack.PACK_RULES; a pack built before has none, read as 0)
 ```
 
 `alt` holds **every known human translation** the full sentence (form 4) accepts (the specification's table:
@@ -1140,6 +1144,91 @@ never loads it). The second evaluation measured it before it was taken out: −8
 levels 1–3 a pair, the same named checks passing, builds one to eight times longer. What stays is a
 collection's own analysis: a treebank sentence's lemma (`solo.ana`) still says whose a shared form is
 (`whose`). The reading help's analyzer is untouched.
+
+### A sentence goes to a meaning only when its translation supports it (lane C, a0.8.1, workstream 3)
+
+The owner's Persian pack taught باشه "OK" on *کرده باشه* ("may have done"), شد "be" on *باز شد* ("it opened"),
+داشتم and دارم "be", and marked only دوست of *دوست داشتن*. Followed on his pack (`fa-en.words.db`, built
+2026-12-06, read only):
+
+- **Where the sentence's own translation stopped being read.** The builder did read it: `wordsense.assign`
+  found no "OK" in "I doubt if he had ever once thought of it before" and left the sentence UNSORTED (`trans`
+  `''`); `choose` kept it all the same (`KEEP_UNSORTED`, five a word), as a sentence of the spelling باشه. Then
+  `wordgen._meaning_here` gives an unsorted sentence of a word with ONE translation that translation ("an
+  unsorted one carries a meaning only when the word has a single translation"): the meaning choice asked "OK"
+  of it. So the meaning was settled for the spelling at the study page, not for the spelling in this sentence.
+  All five sentences of باشه in the pack were unsorted; its seven "OK" replies were short (4–5 words) and lost
+  to the longer unsorted ones, since an unsorted sentence counted towards the three that close the short ones.
+- **The fault is general** for a word of one translation, in every language: its unsorted sentences are shown
+  with that meaning (fa-en levels 1–3: 820, 2,006 and 3,583 such sentences; en-it 660, 1,174, 1,441). A word
+  of several translations is not asked a meaning on an unsorted sentence.
+- **شد and دارم "be" came from the translation read too simply**: "be" was a dictionary line of both (شدن's
+  second, داشتن's "to be (doing something)", which Wiktionary tags `auxiliary`), and every English helper
+  ("they ARE separated", "I AM proud", "I AM going") named it. شدن had be 167, become 82; داشتن have 226,
+  be 67. And شدن's "be" led because it had just over twice become's sentences (`lead_with_gloss`).
+- **دوست داشتن was known and drawn wrongly**: the dictionary has it with 30 forms, but `multis` looked only for
+  the headword and the first three form rows written together (a spelling with marks, a romanization, the
+  present stem دوست دار), never دوست دارم and never دوستت دارم or دوست ندارم. It found no sentence, so it is no
+  word of the pack, and its sentences went to دوست as "like" (41, a translation only the corpus named) and to
+  داشتن as "be".
+
+What the builder does now (`_Builder.keep_to_meaning`, after each sentence's translation is read and before
+the sentences are chosen; one rule for every language, nothing named for Persian, no analyzer):
+
+- **A form that is another word's too.** A sentence whose translation names none of the word's meanings,
+  while its form is also, in the dictionary's form rows, a form of another one-word headword (`form_also`: not
+  an archaic, poetic, literary or alternative spelling), is left out for the word (`another word's form`). It
+  is not given to the other word: forms are not grouped (decided 2026-12-04). باشه keeps its replies, with
+  "OK" in their translation; the verb's sentences go.
+- **A helper of another verb.** `wordsense.helper_keys(dst)`: the English words that stand in a translation
+  only as helpers (be + -ing / a participle / *to*, have + a participle, do + *not* or a subject). A
+  translation that is one of them is not found there (`assign`), and a sentence whose only reading was such
+  a helper is left out (`a helper of another verb`). A dictionary line tagged `auxiliary` is no meaning to
+  teach (`senses_of` skips it); its gloss word ("be") stands for that helper. A pack of English learned
+  reads its own sentences the same way (*have* in "I have eaten" is not taught as *avere*). Only English is
+  described: it glosses nearly every pack; another gloss language is read as before. So داشتن is "have" and
+  *دارم می‌روم* teaches it nothing; شدن's "be" keeps only the sentences where "be" is no helper, and "become"
+  leads.
+- **Inside an expression.** A word standing as a piece of a dictionary expression in a sentence
+  (`in_expressions`) leaves the sentence to the expression, unless the translation names a meaning of the
+  word's own that the expression does not have (`inside an expression`): *باز شد* is باز شدن's, *دوست دارم*
+  دوست داشتن's, and دوست keeps "friend" only.
+- **Expressions found by their words.** `expression_list`: a headword of two to four words, and a one-word
+  headword whose form rows hold its pieces apart (a separable verb: anrufen's "rufe an"; never a verb's own
+  form with its helper, as کرده است). Each is found where its pieces' WORDS stand in order (any form the pack
+  groups under each piece: دوستت is دوست, ندارم داشتن), at most `MULTI_GAP` = 4 words between two (`seq_at`),
+  every multi-word form row read. A find that is not one of the dictionary's spellings written together
+  (`BY_KEYS`, or apart) is kept only where the translation names the expression (`expression not in the
+  translation`). A separable verb whose infinitive no sentence writes is a word of its own.
+- Then a word left with fewer than three sentences falls under the rules the pack had (a later sentence
+  takes its place, or the word alone); nothing new. `meta.has.left_to_meaning` counts the sentences each
+  rule left out, `has.spans` the sentences with pieces.
+
+**Which words of a sentence are the card's** (the contract for the study page's marking, a later step after
+lanes C and D merge). `sent.at`, `sent.len`, `sent.form` stay the card's place, what a cloze blanks and asks: the
+whole expression where its words stand together (باز شد, دوستت دارم), else its FIRST piece ("rufe" of "rufe dich
+morgen an"). The `span` table lists EVERY piece where the card is more than one word: one row per piece, `at`
+and `len` in `src` characters, as `at` is. `wordpack.spans(pack, sent_id, at, len) -> [(at, len)]` reads them in
+order, and gives `[(at, len)]` for a sentence with no rows and for a pack built before the table. The page
+must: mark every piece of `spans()` as the asked word (each in the colour `_asked` gives one word), treat the
+pieces as one thing in the cloze, the tap and the feedback, and never offer a piece as a harder word (the
+builder already keeps them out of `help`). `word.multi` is 1 for an expression of several headword words; a
+separable verb (anrufen) is `multi` 0 with pieces.
+
+`PACK_FORMAT` stays 3: the table is additive and every reader asks for it (as for `help`), so a pack built
+before keeps working, and one built now is read by a0.8.0 as before. Instead `meta.rules` (`PACK_RULES` = 1)
+says the rules a pack was built by: a computer calls a pack of older rules behind
+(`wordjobs._behind`: "it was built before Parseh kept each sentence to the meaning its translation gives"),
+so its page offers *Build it again*; a device gets the rebuilt pack with the sync.
+
+Not done: Japanese and Chinese expressions (`multis` runs for a spaced language only, so 勉強する is not
+found as one); a gloss language other than English has no helper table; the study page's
+`wordgen._meaning_here` still gives an unsorted sentence of a one-translation word that translation (lane D's
+file: a pack built now holds no unsorted sentence of a form shared with another word, inside an expression or
+standing as a helper, but other unsorted ones remain, loosely translated).
+
+Tests: `tests/test_wordpack_meaning.py` (باشه, باز شد, دارم می‌روم, دوستت دارم and دوست ندارم, German anrufen …
+an, Italian sale, Turkish yüz; each failed on the builder before).
 
 ### Measuring the packs (`tests/words_eval/`, the evaluations of 4 December 2026 and after)
 
