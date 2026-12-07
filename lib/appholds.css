@@ -69,6 +69,7 @@
 .ah-grid{border-collapse:collapse;width:100%;font-size:14px}
 .ah-grid th,.ah-grid td{padding:4px 2px;text-align:center}
 .ah-grid tr > th:first-child{text-align:start;font-weight:600}
-.ah-grid input{width:28px;height:28px;margin:10px;accent-color:var(--dk-accent,#be3455)}
+.ah-grid input{width:28px;height:28px;margin:0;accent-color:var(--dk-accent,#be3455)}
+.ah-grid .ah-cell{display:inline-flex;align-items:center;justify-content:center;min-width:48px;min-height:48px;cursor:pointer}
 .ah-gridn{display:none}
 .ah-modes{margin:6px 0 10px}

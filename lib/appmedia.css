@@ -76,6 +76,10 @@ html[data-app] .am-editfloat{position:fixed;z-index:980;right:calc(14px + env(sa
   bottom:calc(88px + env(safe-area-inset-bottom,0px));min-width:56px;min-height:56px;border-radius:50%;font-size:22px;
   box-shadow:0 4px 16px rgba(0,0,0,.25);background:var(--card,#fff);color:var(--ink,#222)}
 html[data-app] .am-editfloat[hidden],html[data-app].am-on .am-editfloat{display:none!important}
+/* above the reader's and the player's dock (lib/mobile.css .nc-dock: 10 px up, its right column 1× over ⏯ and 10 ↻,
+   about 112 px): at 88 px it sat over 1× and 10 ↻ (lane G, a tablet) */
+html[data-app] body:has(.nc-dock) .am-editfloat{
+  bottom:calc(136px + max(env(safe-area-inset-bottom,0px),var(--app-inset-bottom,0px)))}
 /* fix D: the word line's strip, its targets 48 px; Look it up's rows */
 .am-sheet .am-words{margin:0 0 12px}
 .am-sheet .wordstrip button{min-height:48px;min-width:48px}

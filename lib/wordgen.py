@@ -1072,7 +1072,9 @@ def _note(o, picture=None):
                                 _clean(o["book"]), ", %s" % _clean(o["place"]) if o.get("place") else ""))
     if o.get("licence"):
         bits.append(o["licence"])
-    line = "[^o]: %s%s" % (o["says"], (" " + "; ".join(bits) + ".") if bits else "")
+    # the bits follow the full stop of "says", so the first begins as a sentence does ("… you saved. The video …")
+    tail = "; ".join(bits)
+    line = "[^o]: %s%s" % (o["says"], (" " + tail[:1].upper() + tail[1:] + ".") if tail else "")
     pics = [picture] if isinstance(picture, int) else list(picture or ())
     if pics:
         line += "\n[^p]: Pictogram%s %s. %s" % ("s" if len(pics) > 1 else "", ", ".join(str(p) for p in pics),

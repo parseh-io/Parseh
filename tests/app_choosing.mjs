@@ -26,6 +26,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const GALLERY = Deno.args[0] || '';
 if (GALLERY) await Deno.mkdir(GALLERY, {recursive: true});
 const dec = new TextDecoder();
+const Dir = new URL('..', import.meta.url).pathname;
 function sh(cmd) {
   const o = new Deno.Command('bash', {args: ['-c', cmd]}).outputSync();
   if (!o.success) throw Error(cmd + ': ' + dec.decode(o.stderr));
@@ -57,6 +58,8 @@ try {
   sh(`mkdir -p ${Pt}/root/youtube/videos/english; V=$(ls -d ${D}/root/youtube/videos/english/*/ | head -1)
       for i in 1 2 3 4 5 6; do cp -r "$V" ${Pt}/root/youtube/videos/english/far-v$i-c0ffee; rm -f ${Pt}/root/youtube/videos/english/far-v$i-c0ffee/media.*
         ${PY} -c "import json,sys; f=sys.argv[1]+'/video.json'; m=json.load(open(f)); m.update(id='far-v$i-c0ffee', title='Video $i'); json.dump(m,open(f,'w'))" ${Pt}/root/youtube/videos/english/far-v$i-c0ffee; done`);
+  // a Words pair the computer offers (lane G: Take from the one list is followed until the pack is here)
+  sh(`cd ${Dir} && ${PY} tests/app_device.py words-pack ${Pt}/corpus/it-en.words.db 0`);
   const paired = await dev.pair({ask: true});
   eq(paired.status, 200, 'paired with the real partner, the question left open');
   const st0 = (await dev.devicePost('/settings/api/devices/state')).body;
@@ -114,6 +117,10 @@ try {
   eq(n, 24, 'the books\' shelf shows the 24 books of the computer, each On <computer>');
   const line = await page.evaluate(() => document.querySelector('.app-else[data-owner="book:persian/fa-01"] [data-ah-state]')?.textContent || '');
   assert(new RegExp('^⇣ On ' + pname + ' · \\d+ (KB|MB)').test(line), 'the third state in its words: ' + line);
+  // lane G (seen in the Android app): a title of a computer's card has its language and direction, as the shelf's own
+  const ti = await page.evaluate(() => { const t = document.querySelector('.app-else[data-owner="book:persian/fa-01"] .m-btitle');
+    return t && [t.getAttribute('lang'), getComputedStyle(t).direction]; });
+  eq(ti, ['fa', 'rtl'], 'a Persian card On <computer> is laid out right to left, its language said');
   await shot('shelf-on-computer');
   await tap('.app-else[data-owner="book:persian/fa-01"] .ah-fetch');
   const ts = await sheetText();
@@ -138,6 +145,10 @@ try {
   await page.evaluate(() => document.querySelector('[data-ah-rules]').scrollIntoView({block: 'start'}));
   await sleep(300);
   await shot('settings-choose');
+  // lane G: each tick takes a finger on its whole cell, 48 px or more, not only on its 28 px box
+  const cells = await page.evaluate(() => [...document.querySelectorAll('[data-ah-rule]')].map(i => {
+    const c = i.closest('label') || i; const b = c.getBoundingClientRect(); return Math.min(b.width, b.height); }));
+  assert(cells.length > 0 && cells.every(v => v >= 48), 'every tick of the grid is a target of 48 px or more: ' + cells.join(','));
   await tap('[data-ah-rule="persian:book"]');
   await until(() => page.evaluate(() => fetch('/m/holds/api/choices').then(r => r.json()).then(j => j.rules.some(r => r.lang === 'persian' && r.kind === 'book'))), 10000);
   await syncNow();
@@ -193,6 +204,15 @@ try {
            'the delete box on a device: Delete on every device, no "Remove from this device only", and where room is made: ' + dt.slice(0, 200));
     await shot('delete-box');
   }
+  console.log('\n== a Words pair taken from the one list');
+  await dev.open('/m/settings/holds/');
+  await until(() => page.evaluate(() => !!document.querySelector('[data-ah-take-pair="it-en"]')), 20000);
+  await tap('.ah-kind[data-ah-kind="words"]');
+  await tap('[data-ah-take-pair="it-en"]');
+  const came = await until(() => page.evaluate(() => { const li = document.querySelector('[data-ah-pair="it-en"]');
+    return li && /On this device/.test(li.textContent) && !li.querySelector('[data-ah-take-pair]') ? li.textContent : ''; }), 30000);
+  assert(came && (() => { try { return Deno.statSync(dev.tree + '/corpus/it-en.words.db').size > 0; } catch (_) { return false; } })(), 'a pair taken from the list is drawn On this device once its pack is here: ' + came);
+  await shot('words-pair-taken');
   eq(errors.filter(e => /appholds|devkit|AppHolds|syncpage/.test(e)), [], 'no page error from the scripts');
 } catch (e) {
   fails.push('the suite stopped: ' + (e.stack || e));

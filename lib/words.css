@@ -185,7 +185,7 @@ html[data-mode=mobile] .wd-rcount{flex-basis:100%;order:3}
 .wd-toast.wd-in-sheet{position:static;transform:none;max-width:none;margin:0 16px 4px;bottom:auto;left:auto;
   background:var(--boxbg,#f7f1f3);color:var(--ink,#241e21);border-left:3px solid var(--accent,#be3455);border-radius:4px}
 .wd-toast.wd-in-sheet.wd-bad{background:var(--boxbg,#f7f1f3);color:var(--danger,#a32a3c);border-left-color:var(--danger,#a32a3c)}
-body[data-page=words-study] #parseh-activity{bottom:calc(14px + var(--wd-bar-b,0px) + env(safe-area-inset-bottom,0px));
+body[data-page=words-study] #parseh-activity{bottom:calc(14px + var(--wd-bar-b,0px) + max(env(safe-area-inset-bottom,0px),var(--app-inset-bottom,0px)));
   right:calc(14px + var(--wd-bar-r,0px))}
 /* A WORDS BLANK SAYS NO NAME: the generator's slot is `w`, a name for the markdown, not a hint (an author's
    `[[verb]]` is one, and keeps it everywhere else) -- a faint Latin letter in a Persian or Japanese sentence */
@@ -232,7 +232,9 @@ html[data-mode=mobile] body[data-page=words-study] .dk-study-page{padding-bottom
 @media (orientation:landscape) and (min-width:600px){
   html[data-mode=mobile] body[data-page=words-study] .dk-answerbar{grid-template-rows:none;align-content:end}
   html[data-mode=mobile] body[data-page=words-study] .dk-answerbar #btn-origin{grid-row:1;grid-column:1}
-  html[data-mode=mobile] body[data-page=words-study] .dk-answerbar [data-wd-add]{grid-row:1;grid-column:2}
+  /* its cell is half a 196 px column: the words wrap onto two lines rather than run out of it */
+  html[data-mode=mobile] body[data-page=words-study] .dk-answerbar [data-wd-add]{grid-row:1;grid-column:2;
+    white-space:normal;line-height:1.15;padding-inline:6px;text-align:center}
   html[data-mode=mobile] body[data-page=words-study] .dk-answerbar :is(#btn-hint,#btn-override){grid-row:2;grid-column:1 / -1}
   html[data-mode=mobile] body[data-page=words-study] .dk-answerbar #btn-skip{grid-row:3;grid-column:1 / -1}
   html[data-mode=mobile] body[data-page=words-study] .dk-answerbar :is([data-rating=again],[data-rating=hard]){grid-row:4}
