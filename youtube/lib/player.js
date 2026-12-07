@@ -7918,11 +7918,9 @@
       help: 'Sets every size, the width and the spacing above back to the usual.',
       onClick: function () { typoApi.reset(); }});
 
-    /* ---- the last group of the phone's sheet holds the Keep buttons (lib/keep.js), brought in as they are ---- */
+    /* the Keep buttons (lib/keep.js) are in the gear's own group *On this device*, which lib/keep.js adds to every
+       gear of a thing it keeps -- a book, a video, a document, a deck -- in the place the app has it (a0.8.1) */
     var iface = Gear.std['interface']();
-    iface.rows.push({id: 'keep', kind: 'node', layouts: 'mobile', label: 'Use it without the computer',
-      help: 'Keep this video on this phone, so it still works when the computer cannot be reached.',
-      el: function () { return document.querySelector('.kp-btn'); }});
     // the vocabulary list (vocabStart, below): its door is in the header on a computer and here on a phone
     // (and in a window under 1480px wide, whose header has no room for the door: youtube/lib/style.css)
     iface.rows.push({id: 'vocab', kind: 'action', label: 'Vocabulary',

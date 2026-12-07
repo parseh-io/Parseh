@@ -733,15 +733,16 @@ try {
     await tap(page, '.pg-panel [data-pg-row=cont] button.pg-switch');
     eq(await page.evaluate(() => [document.getElementById('cont').classList.contains('on'), localStorage.getItem('bk_cont')]), [false, '0'], 'a tap on a row presses the page\'s own control: keep going off, remembered');
     await tap(page, '.pg-panel [data-pg-row=cont] button.pg-switch');
-    // the Keep row, in the last theme: the buttons stand in it only while it is on stage
+    // the Keep row, in the theme On this device (a0.8.1, where the app has it): the buttons stand in it only while
+    // it is on stage
     eq(await page.evaluate(() => !!document.querySelector('.pg-panel .kp-btn')), false, 'the Keep buttons are on the page, not in the sheet, while another theme is on stage');
-    await gearOpen(page, 'interface');
+    await gearOpen(page, 'ondevice');
     const keep = await page.evaluate(() => { const r = document.querySelector('.pg-panel [data-pg-row=keep]'); return r ? [r.hidden, !!r.querySelector('.kp-btn'), r.querySelector('.kp-keep') ? r.querySelector('.kp-keep').textContent : null] : null; });
     eq(keep, [false, true, 'Keep on this phone'], 'the Keep buttons stand in the last theme\'s row while it is on stage');
     await tap(page, '.pg-panel .pg-back');
     await sleep(300);
     eq(await page.evaluate(() => [!!document.querySelector('.pg-panel .kp-btn'), !!document.querySelector('header .hrow > .kp-btn')]), [false, true], 'and ‹ sends them home to the header');
-    await gearOpen(page, 'interface');
+    await gearOpen(page, 'ondevice');
     await gearClose(page);
     eq(await page.evaluate(() => [!!document.querySelector('header .hrow > .kp-btn'), document.querySelector('.kp-btn').getClientRects().length > 0]), [true, false], 'and they are back in the header, out of sight, when it is shut');
     // closes by ✕, Esc, back

@@ -2629,13 +2629,13 @@ async function partOffline() {
 
   // ---- b) Keep on this phone, with the recording picked (§19.1, §19.2)
   await reveal(page);
-  await gearOpen(page, 'interface');
+  await gearOpen(page, 'ondevice');
   await page.waitForSelector('.kp-keep');
   // TWO BUTTONS SHARE THE LINE NOW (the owner's 4, 2026-09-23), so `.kp-btn`
   // is the WRAPPER and `.kp-keep` is the button it holds: reading the
   // wrapper's text would read both of them at once, and tapping the wrapper
   // would tap neither.
-  eq(await page.textContent('.kp-keep'), 'Keep on this phone', 'the button in the gear\'s last group says what it does');
+  eq(await page.textContent('.kp-keep'), 'Keep on this phone', 'the button in the gear\'s On this device says what it does');
   assert(!(await isDrawn(page, '.kp-drop')),
          'and with nothing kept there is nothing to remove: the first button has the line');
   await tap(page, '.kp-keep');
@@ -2891,7 +2891,7 @@ async function partOffline() {
                              null, {timeout: 30000});
   await answerPlace(page);
   await reveal(page);
-  await gearOpen(page, 'interface');
+  await gearOpen(page, 'ondevice');
   await page.waitForSelector('.kp-btn');
   await tap(page, '.kp-btn');
   await page.waitForSelector('.kp-sheet');
@@ -3837,7 +3837,7 @@ async function partBackground() {
   }
   async function sheet(page) {
     await reveal(page);
-    await gearOpen(page, 'interface');
+    await gearOpen(page, 'ondevice');
     await page.waitForFunction(() => { const b = document.querySelector('.kp-keep'); return !!b && !b.disabled; },
                                null, {timeout: 30000});
     await tap(page, '.kp-keep');
@@ -4635,11 +4635,11 @@ async function partUpdate() {
     await page.waitForFunction(() => !document.documentElement.hasAttribute('data-parseh-away'),
                                null, {timeout: 30000});
     await reveal(page);
-    // the Keep buttons live in the last group of the gear's sheet wherever the page has a gear (a book's reader and
-    // a video's page, a0.5.0): brought into the sheet while its theme is on stage (a0.5.4: the sheet opens on the
-    // index of themes, and a tap enters Interface); under ⋯ where the page has none
+    // the Keep buttons live in the gear's group *On this device* wherever the page has a gear (a book's reader and
+    // a video's page; a0.8.1, where the app has it): brought into the sheet while its theme is on stage (a0.5.4:
+    // the sheet opens on the index of themes, and a tap enters it); under ⋯ where the page has none
     if (await page.evaluate(() => document.documentElement.classList.contains('pg-reader')) || await page.$('button.pg-gear'))
-      await gearOpen(page, 'interface');
+      await gearOpen(page, 'ondevice');
     else if ((await page.getAttribute('.m-rmore', 'aria-expanded')) !== 'true') await tap(page, '.m-rmore');
     await page.waitForFunction(() => { const b = document.querySelector('.kp-keep'); return !!b && !b.disabled; },
                                null, {timeout: 60000});

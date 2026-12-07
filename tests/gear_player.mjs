@@ -1084,13 +1084,15 @@ async function partI() {
   await shot(page, 'i-sheet-watching');
   const groups = await drawnGroups(page);
   const zoom = await page.evaluate(() => !!window.ParsehZoom);
-  eq(groups.map(g => g[1]), ['Watching & reading', 'Looking a word up', 'Playback', 'Text'].concat(zoom ? ['Zoom'] : [], ['Colours', 'This video', 'Interface']), 'the same groups, in the same order');
   const kp = await page.evaluate(() => document.querySelectorAll('.kp-btn').length);
+  // a0.8.1: where lib/keep.js keeps the video, the gear ends with its group On this device, as the app's does
+  eq(groups.map(g => g[1]), ['Watching & reading', 'Looking a word up', 'Playback', 'Text'].concat(zoom ? ['Zoom'] : [], ['Colours', 'This video', 'Interface'], kp ? ['On this device'] : []), 'the same groups, in the same order');
   const rows = Object.fromEntries(groups.map(g => [g[0], g[2]]));
   eq(rows.watching, ['follow', 'hoverpause', 'below', 'flow', 'sbs', 'pin', 'size', 'lines'], 'Watching & reading on a phone gains «show the lines around», and has the glosses below the line and how its phrases are laid out');
   eq(rows.playback, ['skip', 'speed'], 'Playback gains the speed: the page has a control of its own for it, the dock');
   eq(rows.text, ['fa', 'sub', 'gl', 'width', 'lead', 'reset'], 'Text gains the subtitles\' size');
-  assert(rows.interface[0] === 'mode' && (kp ? rows.interface[1] === 'keep' : true), 'Interface holds the Browser | Mobile choice' + (kp ? ' and the Keep buttons' : ' (no Keep buttons on this page)') + ': ' + JSON.stringify(rows.interface));
+  assert(rows.interface[0] === 'mode' && !rows.interface.includes('keep'), 'Interface holds the Browser | Mobile choice: ' + JSON.stringify(rows.interface));
+  if (kp) eq(rows.ondevice, ['ondevice', 'keep'], 'On this device holds what is kept here and the Keep buttons');
   // every drawn row is a finger's, and the page above the sheet is the page
   const small = await page.evaluate(sel => [...document.querySelectorAll(sel + ' [data-pg-group=watching] [data-pg-row]')].filter(r => r.getClientRects().length && r.getBoundingClientRect().height < 48).map(r => r.dataset.pgRow), PANEL);
   eq(small, [], 'no row is under 48px high');
@@ -1170,12 +1172,12 @@ async function partI() {
   eq(await page.evaluate(() => [ParsehGear.mounted().isOpen(), ParsehGear.mounted().stage()]), [true, 'text'], 'pressed while another theme is on stage, Aa brings Text and does not shut the sheet');
   await page.evaluate(sel => { const i = document.querySelector(sel + ' input[type=range]'); i.value = '30'; i.dispatchEvent(new Event('input', {bubbles: true})); }, ROW('text', 'sub'));
   eq(await page.evaluate(() => JSON.parse(localStorage.getItem('yt_typo')).sub), 30, 'the subtitles\' size, kept in yt_typo');
-  // -- the Keep buttons: in the sheet's last group while it is up, and where they were when it is not
+  // -- the Keep buttons: in the sheet's group On this device while it is up, and where they were when it is not
   if (kp) {
     eq(await page.evaluate(sel => [!!document.querySelector(sel + ' [data-pg-row=keep] .kp-btn'), !!document.querySelector('header .kp-btn')], PANEL), [false, true], 'the Keep buttons stay on the page while another theme is on stage');
-    await enterTheme(page, 'interface');
-    eq(await page.evaluate(sel => [!!document.querySelector(sel + ' [data-pg-row=keep] .kp-btn'), !!document.querySelector('header .kp-btn')], PANEL), [true, false], 'the Keep buttons stand in the last group while its theme is on stage');
-    await shot(page, 'i-sheet-interface');
+    await enterTheme(page, 'ondevice');
+    eq(await page.evaluate(sel => [!!document.querySelector(sel + ' [data-pg-row=keep] .kp-btn'), !!document.querySelector('header .kp-btn')], PANEL), [true, false], 'the Keep buttons stand in On this device while its theme is on stage');
+    await shot(page, 'i-sheet-ondevice');
     await page.evaluate(() => ParsehGear.mounted().close());
     eq(await page.evaluate(() => [!!document.querySelector('.pg-panel .kp-btn'), !!document.querySelector('header .kp-btn')]), [false, true], 'and are back on the page when it is shut');
   }
