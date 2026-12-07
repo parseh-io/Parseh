@@ -237,6 +237,13 @@ def overview():
     if B:
         out["holding"] = B.holding()
         out["status"] = B.status()
+        # a0.8.1: what each device said it holds (its offer), and what this computer asked it to take
+        out["device_holds"] = {pid: dict(B.device_holds(pid) or {}, wishes=B.wishes(pid)) for pid in names}
+        try:
+            import synclog
+            out["whole_n"] = len({B.owner_of(r["unit"]) for r in synclog.rows(deleted=False) if r["kind"] in B.RULE_KINDS})
+        except Exception:                   # noqa: BLE001
+            pass
         out["elsewhere"] = [dict(e, title=title_of(e["unit"]),
                                  partners=[{"id": p, "name": names.get(p, p[:8])} for p in e.get("partners", [])])
                             for e in B.elsewhere()]
@@ -293,6 +300,29 @@ def _api(what, body, where):
     if what == "make-identical":
         C = _need(rules(), "the rules")
         return C.make_identical(_partner(body))
+    if what == "wish-list":
+        # a0.8.1, "Also on <device>": every whole thing this computer holds, and whether that device has it
+        B = _need(exchange(), "the exchange")
+        pid = _partner(body)
+        has = set((B.device_holds(pid) or {}).get("owners") or [])
+        asked = set(B.wishes(pid))
+        seen, things = set(), []
+        import synclog
+        for r in synclog.rows(deleted=False):
+            o = B.owner_of(r["unit"])
+            if o in seen or o != r["unit"] or r["kind"] not in B.RULE_KINDS:
+                continue
+            seen.add(o)
+            things.append({"owner": o, "kind": r["kind"], "title": title_of(o), "lang": B.language_of(o) or "",
+                           "there": o in has, "asked": o in asked})
+        things.sort(key=lambda t: (t["kind"], t["lang"], t["title"].lower()))
+        return {"things": things}
+    if what == "wish":
+        B = _need(exchange(), "the exchange")
+        try:
+            return {"wishes": B.wish(_partner(body), [str(o) for o in body.get("owners") or []])}
+        except ValueError as e:
+            raise Refused(400, str(e)) from e
     if what == "switches":
         D = _need(jobs(), "the jobs")
         kw = {k: bool(body[k]) for k in ("send", "accept") if k in body}
@@ -485,6 +515,15 @@ def delete_choice(body):
     owner = _owner(body)
     B = exchange()
     out = {"owner": owner, "partners": names}
+    # a0.8.1 (decision 13): ON A DEVICE the box is a deletion only.  Taking a thing off this device is "Leave on
+    # <computer>" in its *Where it is* sheet, never one choice inside the deletion's box
+    try:
+        import syncid
+        if syncid.device().get("holds_little"):
+            out.update(here={"ok": False, "why": "", "reason": "device"}, device=True)
+            return out
+    except Exception:                               # noqa: BLE001
+        pass
     if not owner or not B:
         out["here"] = {"ok": False, "why": "This cannot be removed from this device alone."}
         return out
@@ -683,6 +722,7 @@ STYLE = r"""
 .dv-page .dv-langs label{display:inline-flex;gap:.3rem;align-items:center;margin:.2rem .9rem .2rem 0;font-size:14px}
 .dv-page .dv-cap{font-size:13.5px;color:var(--dim)}
 .dv-page .dv-sum{border:1px solid var(--accent);border-radius:8px;padding:.7rem .9rem;margin:.8rem 0;background:var(--card)}
+.dv-page .dv-also{list-style:none;padding:0;margin:.4rem 0}.dv-page .dv-also li{padding:.25rem 0}
 .dv-page .dv-sum ul{margin:.3rem 0;padding-inline-start:1.2rem}
 .dv-page pre.diff{max-height:22rem;overflow:auto;font:12.5px/1.45 ui-monospace,monospace;background:var(--boxbg,#8881);border:1px solid var(--rule);border-radius:6px;padding:.5rem .6rem;white-space:pre-wrap;overflow-wrap:anywhere;margin:.4rem 0}
 .dv-page pre.diff .add{color:var(--ok,#287a3e)}
@@ -722,6 +762,7 @@ SCRIPT = r"""
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) {
         if (!r.ok || j.ok === false) throw new Error(j.error || ('HTTP ' + r.status)); return j; }); });
   }
+  function size(n) { return n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : n >= 1e6 ? Math.max(1, Math.round(n / 1e6)) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB'; }
   function when(t) {
     if (!t) return 'never';
     var d = new Date(typeof t === 'number' ? t * 1000 : t);
@@ -791,6 +832,35 @@ SCRIPT = r"""
     $('[data-door-shut]').hidden = st.door !== false || !(st.partners || []).length;
     return st;
   }
+  function alsoOn(p, li) {
+    var old = li.querySelector('[data-also-box]');
+    if (old) { old.remove(); return; }
+    var box = el('div', 'dv-sum');
+    box.setAttribute('data-also-box', p.id);
+    box.appendChild(el('p', '', 'Tick what ' + p.name + ' takes at its next call. What it holds already is ticked and greyed.'));
+    li.appendChild(box);
+    post('wish-list', {partner: p.id}).then(function (j) {
+      var ul = el('ul', 'dv-also');
+      (j.things || []).forEach(function (t) {
+        var lab = el('label');
+        var i = el('input'); i.type = 'checkbox'; i.value = t.owner; i.checked = t.there || t.asked; i.disabled = t.there;
+        i.setAttribute('data-also', t.owner);
+        lab.appendChild(i);
+        lab.appendChild(document.createTextNode(' ' + t.title + ' · ' + t.kind + (t.lang ? ' · ' + t.lang : '') + (t.there ? ' · on ' + p.name : t.asked ? ' · at its next call' : '')));
+        var row = el('li'); row.appendChild(lab); ul.appendChild(row);
+      });
+      if (!(j.things || []).length) ul.appendChild(el('li', '', 'This computer holds no book, video, document or deck yet.'));
+      box.appendChild(ul);
+      var row = el('div', 'actions');
+      row.appendChild(btn('Put them on ' + p.name, 'go', function () {
+        var owners = Array.prototype.map.call(box.querySelectorAll('input[data-also]:checked:not(:disabled)'), function (i) { return i.value; });
+        post('wish', {partner: p.id, owners: owners}).then(function (r) {
+          say(owners.length + ' go to ' + p.name + ' at its next call.'); box.remove(); load();
+        }).catch(function (e) { say(e.message, true); });
+      }, ['data-also-go', p.id]));
+      box.appendChild(row);
+    }).catch(function (e) { say(e.message, true); });
+  }
   function drawPartners(st, ov) {
     var status = (ov.status || {}).partners || {};
     var held = {};
@@ -815,6 +885,10 @@ SCRIPT = r"""
       if (s.last_error) bits.push('last error: ' + s.last_error);
       if (dv.send_only) bits.push('send only: it never takes jobs');
       if (dv.holds_little) bits.push('holds little: it leaves things out unless asked');
+      // a0.8.1: what the device said it holds at its last call, and what waits for its next one
+      var dh = (ov.device_holds || {})[p.id] || {};
+      if (dh.n != null) bits.push('holds ' + dh.n + ' of ' + (ov.whole_n || dh.n) + ' · ' + size(dh.bytes || 0));
+      if ((dh.wishes || []).length) bits.push(dh.wishes.length + ' to take at its next call');
       if (p.removed_you) {
         li.setAttribute('data-removed-you', '');
         bits.unshift((p.removed_you.by || p.name) + ' removed this computer on ' + when(p.removed_you.at) +
@@ -832,6 +906,8 @@ SCRIPT = r"""
         return;
       }
       if (dv.calls_only) {
+        // a0.8.1: "Also on <device>…" -- what this computer puts on it, taken at its next call
+        a.appendChild(btn('Also on ' + p.name + '…', 'plain', function () { alsoOn(p, li); }, ['data-also-on', p.id]));
         // nothing here calls it: no "Sync now", no "make identical" (both ask it first)
         a.appendChild(btn('Remove', 'danger', function () {
           if (!confirm('Remove ' + p.name + '? It can no longer sync with this computer until you pair them again. ' +
