@@ -185,7 +185,7 @@ html[data-mode=mobile] .wd-rcount{flex-basis:100%;order:3}
 .wd-toast.wd-in-sheet{position:static;transform:none;max-width:none;margin:0 16px 4px;bottom:auto;left:auto;
   background:var(--boxbg,#f7f1f3);color:var(--ink,#241e21);border-left:3px solid var(--accent,#be3455);border-radius:4px}
 .wd-toast.wd-in-sheet.wd-bad{background:var(--boxbg,#f7f1f3);color:var(--danger,#a32a3c);border-left-color:var(--danger,#a32a3c)}
-body[data-page=words-study] #parseh-activity{bottom:calc(14px + var(--wd-bar-b,0px) + env(safe-area-inset-bottom,0px));
+body[data-page=words-study] #parseh-activity{bottom:calc(14px + var(--wd-bar-b,0px) + max(env(safe-area-inset-bottom,0px),var(--app-inset-bottom,0px)));
   right:calc(14px + var(--wd-bar-r,0px))}
 /* A WORDS BLANK SAYS NO NAME: the generator's slot is `w`, a name for the markdown, not a hint (an author's
    `[[verb]]` is one, and keeps it everywhere else) -- a faint Latin letter in a Persian or Japanese sentence */
