@@ -59,6 +59,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, "markdown", "app"))
 import languages                                              # noqa: E402
+import topicorder                                             # noqa: E402
 import wordgen                                                # noqa: E402
 import wordsense                                              # noqa: E402
 import wordpack                                               # noqa: E402
@@ -128,6 +129,20 @@ def _stamp(now):
 def pair_name(code, gloss):
     """`it-en`, `ar.egy-en`: the folder of a pair, named as its pack is."""
     return "%s-%s" % (languages.get_or_default(code).key, languages.get_or_default(gloss).code)
+
+
+def pair_ok(name):
+    """Whether a folder's name is a pair this Parseh can study: two languages of the registry, not one twice
+    (`en-en`, `ar.egy-ar`), named as pair_name names it.  The door, the hub's count and the sync's walker skip
+    every other folder and leave it as it is (a0.8.1, workstream 8; docs/words.md "Choosing the pair")."""
+    code, _, gloss = (name or "").rpartition("-")
+    if not code:
+        return False
+    try:
+        L, G = languages.get(code), languages.get(gloss)
+    except KeyError:
+        return False
+    return L.code != G.code and pair_name(code, gloss) == name
 
 
 def pair_dir(code, gloss):
@@ -398,15 +413,18 @@ class _Pack:
         self.by_rank.sort()
         self.ranks = [r for r, _k in self.by_rank]
         self.topics = None
+        self.topic_sources = {}       # topic -> the sources that tagged it (wiktionary, arasaac, wordnet, book:…)
         self.sources = {}             # lowest source -> the keys with a sentence that high (with_source)
         self.index = None             # the curriculum's sentence index, built on first need
         self.lock = threading.Lock()
 
     def topic_map(self, c):
         if self.topics is None:
-            t = {}
-            for key, topic in c.execute("SELECT key, topic FROM topic"):
+            t, src = {}, {}
+            for key, topic, source in c.execute("SELECT key, topic, source FROM topic"):
                 t.setdefault(topic, set()).add(key)
+                src.setdefault(topic, set()).add(source or "")
+            self.topic_sources = {k: sorted(v) for k, v in src.items()}
             self.topics = t
         return self.topics
 
@@ -943,9 +961,9 @@ def hub_stats(now=None):
     for name in names:
         if not os.path.isdir(os.path.join(WORDS_DIR, name, "schedule")):
             continue
+        if not pair_ok(name):
+            continue                    # one language twice, or a language since removed: never counted (a0.8.1)
         code, _, gloss = name.rpartition("-")
-        if not code:
-            continue
         row = hub_counts(code, gloss, now)
         out["by_pair"][name] = row
         out["pairs"] += 1
@@ -1038,17 +1056,24 @@ def topics(code, gloss, now=None, min_words=TOPIC_MIN):
         b = _base(k)
         if stage.get(b) != "learning":
             stage[b] = st
-    rows, hidden = [], 0
+    rows, hidden, common = [], 0, {}
     for name, keys in sorted(tmap.items()):
         withs = sum(1 for k in keys if info.words.get(k, (0, 0, 0))[2])
         if withs < min_words:
             hidden += 1
             continue
         r = {"topic": name, "name": titles.get(name) or name, "words": len(keys), "with_sentences": withs,
-             "new": 0, "learning": 0, "known": 0}
+             "new": 0, "learning": 0, "known": 0, "sources": info.topic_sources.get(name, [])}
         for k in keys:
             r[stage.get(k, "new")] += 1
+        # HOW COMMON ITS WORDS ARE: the median rank of those that have one (lib/topicorder.py orders by it)
+        ranks = sorted(info.words[k][0] for k in keys if info.words.get(k, (0,))[0])
+        if ranks:
+            common[name] = ranks[len(ranks) // 2]
         rows.append(r)
+    # THE ORDER IS MADE HERE, AT READ TIME (a0.8.1, workstream 9): everyday topics first, a sensitive kind never
+    # among the first, by one rule for every language; a pack built before shows it with no rebuild
+    rows = topicorder.order(rows, common)
     added = [s for s in scheds.values() if isinstance(s.get("added"), dict)]
     if added:
         r = {"topic": "added", "name": "Added by me", "words": len(added), "with_sentences": None,

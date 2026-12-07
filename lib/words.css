@@ -31,7 +31,18 @@
 .wd-lab{display:block;margin:8px 0;color:var(--dim,#6b5f65);font-size:13.5px}
 .wd-lab .wd-in{display:block;width:100%;box-sizing:border-box;margin-top:3px;color:var(--ink,#241e21)}
 .wd-lab .wd-row .wd-in{display:inline-block;width:auto;flex:1;min-width:0;margin:0}
-.wd-chooser label{margin-right:10px;white-space:nowrap}
+/* THE PAIR'S CHOOSER (a0.8.1, workstream 8): each side on a row of its own, its words before it; on a phone the words
+   above the select, the select a finger's height and the whole width */
+.wd-ch-now{margin:0}
+.wd-ch-change{color:var(--accent,#be3455);margin-left:6px;white-space:nowrap}
+.wd-ch-row{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;margin:8px 0}
+.wd-ch-row > span{flex:0 0 17em;color:var(--dim,#6b5f65)}
+.wd-ch-row .wd-in{flex:1 1 14em;min-width:0;min-height:36px}
+html[data-mode=mobile] .wd-ch-row > span,html[data-app] .wd-ch-row > span{flex-basis:100%}
+html[data-mode=mobile] .wd-ch-row .wd-in,html[data-app] .wd-ch-row .wd-in{flex-basis:100%;min-height:48px}
+html[data-mode=mobile] .wd-chooser .wd-btn,html[data-app] .wd-chooser .wd-btn{min-height:48px;width:100%;box-sizing:border-box}
+.wd-btn.wd-off{opacity:.55;cursor:default}
+.wd-ch-h{margin-top:18px}
 .wd-rows{list-style:none;margin:6px 0;padding:0}
 .wd-r{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--rule,#e3d9dd)}
 .wd-r:first-child{border-top:0}
@@ -266,3 +277,31 @@ html[data-mode=mobile] .wd-types summary{padding:12px 0;min-height:48px;box-sizi
 .wd-reach{margin:.2em 0 0;padding-inline-start:1.2em;font-size:.92em}
 .wd-found{margin:.4em 0 0;font-size:.95em}
 .wd-found[data-wd-found=yes]{color:var(--ok,#2e7d32)}
+
+/* THE TOPICS' MENU (a0.8.1, workstream 9.3): folded on arrival, its heading a button the whole width that says how
+   many; the topic chosen for "Study these" beside it with its own Drop; opened, a search box and a list that scrolls
+   inside itself (as the door's sheets do), so a long list never pushes the rest of the page away */
+.wd-tp-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.wd-tp-toggle{font:inherit;color:inherit;background:none;border:0;padding:4px 0;margin:0;cursor:pointer;display:inline-flex;
+  align-items:baseline;gap:6px;text-align:start;min-height:34px}
+.wd-tp-toggle .wd-h2{margin:0}
+.wd-tp-arrow::before{content:"\25B8";display:inline-block;width:1em;color:var(--dim,#6b5f65)}
+.wd-topics.wd-open .wd-tp-arrow::before{content:"\25BE"}
+.wd-tp-n{color:var(--dim,#6b5f65)}
+.wd-tp-toggle:focus-visible{outline:2px solid var(--accent,#be3455);outline-offset:2px;border-radius:4px}
+.wd-tp-chosen{color:var(--dim,#6b5f65);font-size:14px}
+.wd-tp-chosen b{color:var(--ink,#241e21)}
+.wd-tp-panel{margin-top:8px}
+.wd-tp-find{width:100%;box-sizing:border-box;min-height:36px;margin:0 0 6px}
+.wd-tp-list{max-height:24em;overflow-y:auto;overscroll-behavior:contain;border-top:1px solid var(--rule,#e3d9dd);
+  border-bottom:1px solid var(--rule,#e3d9dd);padding:0 4px 0 0}
+html[data-mode=mobile] .wd-tp-toggle,html[data-app] .wd-tp-toggle{min-height:48px;flex:1 1 auto}
+html[data-mode=mobile] .wd-tp-find,html[data-app] .wd-tp-find{min-height:48px;font-size:16px}
+html[data-mode=mobile] .wd-tp-chosen .wd-btn,html[data-app] .wd-tp-chosen .wd-btn{min-height:44px}
+html[data-mode=mobile] .wd-tp-list,html[data-app] .wd-tp-list{max-height:26em}
+/* A SELECT OF THE DOOR DRAWS ITS OWN FACE (a0.8.1): WebKit (Safari's engine) painted the native one light grey in
+   the dark theme, its text all but invisible on the pair's chooser and the Levels card; the arrow is two gradients in
+   the dim colour, so it follows the theme */
+select.wd-in{-webkit-appearance:none;appearance:none;padding-right:30px;
+  background-image:linear-gradient(45deg,transparent 50%,var(--dim,#6b5f65) 50%),linear-gradient(135deg,var(--dim,#6b5f65) 50%,transparent 50%);
+  background-position:calc(100% - 16px) 55%,calc(100% - 11px) 55%;background-size:5px 5px,5px 5px;background-repeat:no-repeat}

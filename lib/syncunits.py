@@ -353,6 +353,17 @@ _WORD_PAIR = re.compile(r"[a-z][a-z0-9.\-]{0,40}-[a-z][a-z0-9]{1,8}")   # it-en,
 _WORD_STEM = re.compile(r"(?:[A-Za-z0-9]|%[0-9A-Fa-f]{2}){1,600}")
 
 
+def word_pair_ok(pair):
+    """A pair's folder sync carries: named as a pair, and never one language twice (`en-en`, `ar.egy-ar`).
+    Such a folder, left by an older version, is never offered, and one a partner offers is never taken (locate
+    refuses it): the partner's own files stay as they are there (a0.8.1, workstream 8).  The registry is not
+    asked, so a language this Parseh lacks still travels between two that have it."""
+    if not _WORD_PAIR.fullmatch(pair or ""):
+        return False
+    code, _, gloss = pair.rpartition("-")
+    return code.partition(".")[0] != gloss and code.rpartition("-")[2] != gloss
+
+
 def _word_stem_ok(stem):
     """A schedule file's name as lib/wordstore.file_of makes it: ASCII letters,
     digits and the %XX of a key's other UTF-8 bytes, which must decode."""
@@ -369,7 +380,7 @@ def _word_stem_ok(stem):
 def _words(within=None):
     root = SHELVES["words"]
     for pair in _dirs(root):
-        if not _WORD_PAIR.fullmatch(pair):
+        if not word_pair_ok(pair):
             continue
         d = os.path.join(root, pair)
         if not _want(d, within):
@@ -721,9 +732,9 @@ def locate(uid):
         return unit(uid, os.path.join(S["anki"], parts[0], parts[1]))
     if kind in ("ankinotetypes", "ankiseen") and not name:
         return unit(uid, S["anki"])
-    if kind in ("wordpair", "wordblock") and len(parts) == 1 and _WORD_PAIR.fullmatch(parts[0]):
+    if kind in ("wordpair", "wordblock") and len(parts) == 1 and word_pair_ok(parts[0]):
         return unit(uid, os.path.join(S["words"], parts[0]))
-    if kind == "wordprog" and len(parts) == 2 and _WORD_PAIR.fullmatch(parts[0]) and _word_stem_ok(parts[1]):
+    if kind == "wordprog" and len(parts) == 2 and word_pair_ok(parts[0]) and _word_stem_ok(parts[1]):
         return unit(uid, os.path.join(S["words"], parts[0]))
     files = config_files()
     if kind == "setting":

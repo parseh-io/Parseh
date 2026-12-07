@@ -296,6 +296,25 @@ class Rules(unittest.TestCase):
             self.assertEqual(json.loads(inst.read(P))["settings"], {"new_per_day": 40}, inst.name)
         self.quiet()
 
+    def test_a_pair_of_one_language_twice_is_neither_taken_nor_sent(self):
+        # a0.8.1, workstream 8: an install of before (or a partner that still has one) holds words/en-en/; the
+        # sync never takes it here and never sends it, and the partner's own files stay exactly as they were
+        A, B = self.A, self.B
+        A.w("words/en-en/pair.json", json.dumps({"settings": {"new_per_day": 7}}))
+        A.w("words/en-en/schedule/dog.json", sched("2026-12-01T10:00:00+00:00"))
+        A.w("words/it-en/pair.json", json.dumps({"settings": {"new_per_day": 9}}))
+        before = (A.read("words/en-en/pair.json"), A.read("words/en-en/schedule/dog.json"))
+        self.assertNotIn("wordpair:en-en", self.units(A), "an install never offers it")
+        for uid in ("wordpair:en-en", "wordblock:en-en", "wordprog:en-en/dog", "wordpair:ar.egy-ar"):
+            with self.assertRaises(KeyError, msg=uid):
+                syncunits.locate(uid)
+        self.both()
+        self.assertEqual(json.loads(B.read("words/it-en/pair.json"))["settings"], {"new_per_day": 9})
+        self.assertFalse(os.path.exists(B.p("words/en-en")), "never taken")
+        self.assertEqual((A.read("words/en-en/pair.json"), A.read("words/en-en/schedule/dog.json")), before,
+                         "the partner's own is not harmed")
+        self.quiet()
+
 
 # ------------------------------------------------------------------ the store, after sync brought another device's file
 class Store(TW.Base):
