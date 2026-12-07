@@ -116,6 +116,29 @@ A topic is offered when it has at least twenty words with sentences in the
 pair; a line under the list says how many smaller ones were left out. Each
 row has the same counts as a level, and its own **Study**.
 
+**The order.** The topics a beginner needs come first, in one order for
+every language: basic concepts, food, family, the body, the house, time,
+numbers, colours, travel, work, then clothes, feelings, animals, nature
+and the weather, school, leisure, common verbs and the little words of
+grammar — the first of each of these, then the second, so the first ten
+are ten different things. Then your own books and videos, by their titles;
+then every other topic, those whose words are commoner first, not those
+with the most words. Last come religions, politics and war, sex and
+offensive words, drugs, death and disease, peoples and nations, and narrow
+fields such as heraldry or Wiktionary's anatomy: nothing is hidden, and each
+works as any topic does. The list of **topic** under the levels is in the
+same order.
+
+**The menu.** The topics are many — a large pair has more than two hundred
+— so the card is folded when the page opens, its heading saying how many:
+**Topics · 260**. A tap or **Enter** on the heading opens it, and it stays
+open on this device the next time. When a topic is chosen for **Study
+these**, the folded heading names it, with **Drop it** beside it. Opened,
+**Find a topic** narrows the list as you type, whatever the case or the
+accents (*cien anos* finds *Cien años de soledad*, a book's title); it says
+so when nothing matches, and **Esc** empties it. The list scrolls inside
+the card.
+
 Topics also choose the wrong answers. In a meaning to choose or a word to
 pick, the other options come from the same topic as the
 right one, and of about the same rarity, so they are not given away by being odd.

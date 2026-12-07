@@ -38,10 +38,29 @@ glossed in English and Italian glossed in French are two pairs, each with
 its own sentences, its own words and its own schedule. Every language
 Parseh teaches can be either side of a pair.
 
-The door opens on the pair of the language you picked on the hub. At the
-top of a pair's page, **Learning** and **glossed in** change it. Its
-heading leads to the list of every language, with how many words each pair
-has due.
+The door opens on the pair of the language you picked on the hub, its
+meanings in the language your books and videos of it are glossed in (in
+English when that is the language itself: an English book glossed in
+English opens English with its meanings in Italian).
+
+**Choosing the pair.** At the top of a pair's page, one line says the pair
+as it stands — *Italian, its meanings shown in English* — and a tap on
+**Change the pair** opens the two choices, each saying what it is: **The
+language I learn**, and **The language the meanings are shown in**, which
+never offers the language you learn. Choosing to learn the language the
+meanings were in swaps the two. Each language of the meanings says what is
+here for the pair: *a pack is here*, *sentences here, a pack to build*,
+*sentences to fetch first*, or, on another device, *a pack on* the
+computer that has one.
+
+Nothing changes until you press **Open …**, which names the pair it opens.
+The door's own page, `/words/?all`, starts with the same choice, above the
+list of every language with how many words each pair has due; a pair's
+heading leads there.
+
+A pair of one language twice cannot be chosen. If an address, or an older
+version of Parseh, asks for one (English with its meanings in English), the
+door shows the choice with a line saying why, and nothing of it is kept.
 
 ## What a pair's page holds
 

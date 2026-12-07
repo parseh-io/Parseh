@@ -1601,7 +1601,7 @@ As built (lane D). The module docstring lists the API; what a later lane needs t
 - Counts: `hub_counts` (`due` = learning + reviews due today within the limit, `added`, `new_room`,
   `next_due`), `hub_stats(now)` over every pair, `levels` (`words`, `with_sentences`, `new`, `learning`,
   `known` = mature, `placed`, `ready`), `topics` (offered at `TOPIC_MIN = 20` words with sentences, with
-  `hidden` = how many were too small; "Added by me" first, key `added`).
+  `hidden` = how many were too small; "Added by me" first, key `added`; the rest in the order of "The order of the topics", below).
 - Placement: `placement_items` gives 12 meaning choices at log-spaced ranks; `placement_done(answers=[{"rank",
   "right"}])` sets the marker at the last right answer before two misses in three; `[]` clears it.
 - Measured (`tests/words_bench.py`, 20,000 words, 80,000 sentences, 2,000 schedule files, this computer):
@@ -1737,6 +1737,90 @@ nowhere: the page remembers it in `MACH` until it is closed.
 - Tests: `tests/test_words_machine.py`, `tests/mt_seam.mjs` (the made-up translator of
   `tests/fixtures/translators/fixedline.py`, in the app mode at 390 px; with `PARSEH_MT_FROM=<an mt/>` also a
   real model, never fetched).
+
+### Choosing the pair (a0.8.1, lane E; brief workstream 8)
+
+What the owner met (8.1, reproduced on the real hub at 1280 and 390 px, `tests/words_pair_topics.mjs`): an English
+book glossed in English (a monolingual reader) made `serve._glossed_in()` say English is glossed in English;
+`overview()` took that as the row's pair, so the door's English row and `/words/` with the stored language
+(`parseh_lang` = en) went to `/words/en-en/`, which answered serve's bare "not found" (no chooser, no link to the door's
+list); `/words/` sent the stored language straight back there, and only `/words/?all` typed by hand got out. The pair's
+own chooser could show en/en too (an error after the fact, the selects left as they were). A folder of a language since
+removed (`words/xx-en/`) was listed as Persian's (`languages.get_or_default`), and a `words/en-en/` folder counted in the
+hub's due count and synced like any other.
+
+As built:
+
+- **One judge of what a pair is.** `wordstore.pair_ok(name)`: two languages of the registry, not one twice (`en-en`,
+  `ar.egy-ar`), named as `pair_name` names them. `wordspage.refusal(name)` says why not in the learner's words ("English
+  cannot be learned with its meanings shown in English: …", "This Parseh has no language with the code “xx” …");
+  `parse_pair` raises it. `hub_stats` and `overview` skip every other folder and leave it on disk as it is.
+- **The door's own default** (`wordspage.first_gloss`): the gloss of the language's books and videos unless it is the
+  language itself, else the first pair of it studied here, else English (Italian for English). Never the language.
+- **A pair that cannot be, at any address of it** (`/words/en-en/`, `/words/en-en/study`, `/words/xx-en/word/…`) is
+  answered with the door's page at that address (200, `data-why`, `data-want`): the chooser with the line saying why,
+  starting from the language asked to learn. Nothing is stored and nothing redirected (a redirect to `/words/` would send
+  the stored language back). The API refuses the same pair with 404 and the same sentence.
+- **The chooser** (`words.js` `pairChooser`, its own block; CSS `.wd-ch-*`): **The language I learn** and **The language
+  the meanings are shown in**, each a select with its words before it (above it on a phone, 48 px). The second never
+  offers the first; choosing the first's value from the second's swaps the two. Each language of the meanings says its
+  state, from `GET /words/api/pairs?code=<key>` (`wordspage.pair_choices`, `gloss_state`): "a pack is here",
+  "sentences here, a pack to build", "sentences to fetch first", "an older pack: build it again", on a device "a pack on
+  <computer>" or "a pack comes from a computer"; "too few sentences exist" (a dialect glossed in anything but English,
+  `getcorpus.offered`) is offered disabled. Nothing moves until **Open <language>, its meanings in <language>** (a link,
+  so the arrow keys on a select never leave the page). On the door it is the first card ("Choose the pair"), above
+  "Every language"; on a pair's page it is folded to one line, "<language>, its meanings shown in <language> · Change the
+  pair", and the Open button shows only once another pair is chosen. When the pair's state cannot be had, the pair's page
+  draws the chooser (open) with the error as its line; when the overview cannot be had, the door does, from the registry
+  written into the page (`#langs-json`).
+- **The stored language** (`parseh_lang`): `/words/` sends it to its row's pair only when that pair is two languages,
+  never on a refused address; an overview the app mode's last launch kept from before (`lastknown`) is held to the same
+  rule.
+- **Sync** (`syncunits.word_pair_ok`): a pair folder of one language twice is never offered and one a partner offers is
+  never taken (`locate` refuses it, so the exchange skips it); the partner's own files stay as they are. The registry is
+  not asked there: a language this Parseh lacks still travels between two that have it.
+- Every page of the door reaches the chooser: the door and a pair's page carry it, a word's page and the study page lead
+  to their pair's page (the heading, ← <language>).
+- Tests: `tests/test_words_pair_topics.py`, `tests/test_sync_words.py`
+  (`test_a_pair_of_one_language_twice_is_neither_taken_nor_sent`), `tests/words_pair_topics.mjs` with
+  `tests/words_pair_harness.py` (an English book glossed in English, `words/en-en/` and `words/xx-en/` left on disk).
+
+### The order of the topics, and their menu (a0.8.1, lane E; brief workstream 9)
+
+`wordstore.topics()` listed the topics `sorted()` by name, where a capital sorts before every small letter: Persian
+opened with Wiktionary's "Islam" (108 words) before ARASAAC's "accessories" and WordNet's "act"; the page drew them in
+that order on the Topics card and the Levels card's topic select, on a computer and a phone alike.
+
+As built, the order is made at READ time (`lib/topicorder.py` `order`, called by `wordstore.topics`), so a pack built in
+a0.8.0 shows it with no rebuild, by one rule for every language:
+
+1. "Added by me" first (as before);
+2. the EVERYDAY topics, from the fixed rows of `topicorder.EVERYDAY` (basic concepts, food, family, the body, the house,
+   time, numbers, colours, travel, work, then clothes, feelings, animals, nature and weather, school, leisure, common
+   verbs, the little words of grammar), each row's names being the sources' own (ARASAAC's categories, WordNet's
+   classes, Wiktionary's labels), taken IN TURN: the first topic the pack has of each row, then the second of each, so
+   the first ten are ten things and not thirteen of ARASAAC's "core vocabulary-…";
+3. the learner's own books and videos (`book:`, `video:`), by title: right after the everyday ones (before a0.8.1 they
+   sorted by their key among the b's and v's); never moved down as sensitive, whatever their title says;
+4. every other topic by how common its words are: the median rank of its words (`word.rank`), never by how many were
+   tagged;
+5. last, the topics of a sensitive kind, by the same commonness: ONE list, `topicorder.SENSITIVE` (religions and their
+   branches; politics, ideologies, war and the military; sexuality, vulgar and offensive terms, slurs; drugs; death and
+   disease; ethnic and national groups; narrow specialist fields such as heraldry, mythology, taxonomy, a science's
+   nomenclature, a sport's jargon, Wiktionary's "anatomy").
+
+Nothing is hidden: such a topic keeps its name and works as a filter; vulgar terms keep what the door already did with
+them. A row of `topics()` now also carries `sources` (the sources that tagged it). Names are compared folded (lower case,
+WordNet's `noun.` dropped, hyphens as spaces). The same order on the Topics card and the Levels card's topic select, on
+a computer and on the phone's pages and the app (the door's hub lists no topics).
+
+The menu (`words.js` `topicsCard`, `topicChosen`; CSS `.wd-tp-*`): folded on arrival, its heading a button ("Topics ·
+N", `aria-expanded`); left open, it opens again on that device only (`localStorage` `parseh_words_topics_open`). The
+topic chosen for **Study these** (the Levels card's select) is named beside the folded heading with **Drop it**, which
+empties the select. Opened: **Find a topic**, which narrows the rows as one types by the name as shown (a book's or
+a video's title included), case and accents folded (`topicFold`: NFD less the marks, Arabic's vowel marks and the
+half-space, ı = i, Arabic and Persian kaf and yeh as one); "No topic matches “…”." when none does; Esc empties the box.
+The list scrolls inside itself (24 em, 26 em on a phone). The smaller topics stay a line under the list, as before.
 
 ## Sync
 
