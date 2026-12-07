@@ -137,7 +137,10 @@ async function measure(label) {
       if (!el.getClientRects().length || cs.visibility === 'hidden' || el.type === 'hidden' || cs.display === 'none') continue;
       if (el.closest('[aria-hidden=true], .pa-pill, .dk-keybar[hidden], .exa-preview .exercise, .ad-pv .exercise')) continue;  // the rendered exercise is today's (studying stays as it is)
       if (el.tagName === 'A' && el.parentElement.closest('p') && !el.classList.contains('dk-btn')) continue;
-      const r = (el.closest('label.dk-select-box') || el).getBoundingClientRect();
+      // a tick or a radio inside its label is tapped anywhere on the label (as app_jobs, app_add and app_settings measure it):
+      // the holds page's "Everything / What I choose" rows are 56 px tall around a 24 px radio
+      const lab = (el.type === 'checkbox' || el.type === 'radio') ? el.closest('label') : el.closest('label.dk-select-box');
+      const r = (lab || el).getBoundingClientRect();
       if (r.bottom < 0 || r.top > innerHeight) continue;          // off the screen in a scroller: measured where it is seen
       if (r.width < 47.5 || r.height < 47.5) small.push((el.id || el.className || el.tagName) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height));
     }
