@@ -1,3 +1,6 @@
+## [a0.8.2] - unreleased
+### Added
+
 ## [a0.8.1] - 2026-12-07
 ### Added
 - Words: the sentence, its translation and its cue each on a line, and the translation shown after the answer
