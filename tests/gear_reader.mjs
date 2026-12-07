@@ -483,7 +483,7 @@ try {
        ['mobile', 'mobile', true], 'Interface: Mobile is the toolbox\'s own switch, and the gear takes its phone dress');
     // the open popover became the phone's sheet, on its index: the theme is entered again -- On this device now,
     // which has taken Interface in where this phone can keep the book (a0.8.1)
-    await gearOpen(page, 'ondevice');
+    await gearOpen(page, await page.evaluate(() => document.querySelector('.pg-panel [data-pg-group=ondevice]') ? 'ondevice' : 'interface'));
     await page.locator('.pg-panel [data-pg-row=mode] button:text-is("Browser")').click();
     eq(await page.evaluate(() => document.documentElement.getAttribute('data-mode')), 'browser', 'and Browser brings the page back');
     await page.context().close();

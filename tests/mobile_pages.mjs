@@ -119,9 +119,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
    false`).  So a wait on the caches -- which can only be asked with an await --
    is a loop out here, and it fails when it runs out. */
 // The theme that holds the Browser|Mobile switch: Interface, or On this device where the page can be kept on this
-// device (keep.js draws its Keep button), which then takes Interface in (a0.8.1)
+// device (keep.js's group, which takes Interface in, a0.8.1) -- read from the gear as it was made, since a group
+// that arrives while the panel is up joins it only at the next ⚙
 async function ifaceTheme(page) {
-  return page.evaluate(() => document.querySelector('.kp-btn') ? 'ondevice' : 'interface');
+  return page.evaluate(() => document.querySelector('.pg-panel [data-pg-group=ondevice]') ? 'ondevice' : 'interface');
 }
 
 async function until(page, fn, arg, timeout = 60000, every = 250) {

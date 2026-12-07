@@ -729,7 +729,7 @@ async function partD() {
   assert(await gearUp(page), 'and the panel stayed up while the page changed under it');
   // it became the phone's sheet, on its index: the theme again -- On this device where the phone can keep the video,
   // which has taken Interface in (a0.8.1)
-  const modeTheme = await page.evaluate(() => document.querySelector('.kp-btn') ? 'ondevice' : 'interface');
+  const modeTheme = await page.evaluate(() => document.querySelector('.pg-panel [data-pg-group=ondevice]') ? 'ondevice' : 'interface');
   await openGear(page, modeTheme);
   await page.locator(ROW(modeTheme, 'mode') + ' button', {hasText: 'Browser'}).click();
   await page.waitForFunction(() => document.documentElement.getAttribute('data-mode') === 'browser');
