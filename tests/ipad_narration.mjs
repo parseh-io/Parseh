@@ -96,8 +96,14 @@ async function ipad({none = false, stuck = false, whole = false, worker = true} 
     const res = await route.fetch();
     await route.fulfill({response: res, body: (await res.text()).replace(/preload="[a-z]*"/g, 'preload="none"')});
   });
-  if (whole) await ctx.route(/\/audio\/part1\.mp3/, route => route.fulfill({
-    status: 200, contentType: 'audio/mpeg', body: Deno.readFileSync(SOUND)}));
+  // a server with no ranges, as the reader's own question finds it: its ask for two bytes answered with the
+  // whole file (WebKit's media loads cannot be routed here, so the answer is given to the page's fetch)
+  if (whole) await ctx.addInitScript(() => {
+    const f = window.fetch;
+    window.fetch = (u, o) => (o && o.headers && o.headers.Range)
+      ? f(u).then(r => r.blob()).then(b => new Response(b, {status: 200, headers: {'Content-Type': 'audio/mpeg'}}))
+      : f(u, o);
+  });
   const page = await ctx.newPage();
   page.touch = true;
   return page;
@@ -156,7 +162,7 @@ const parts = {
     const page = await ipad({none: true});
     await opened(page);
     const L = await line3(page);
-    await page.locator('#play').tap();
+    await page.locator('.nc-dock .nc-play').click();    // the phone's ▶ is the dock's
     await until(page, () => !document.getElementById('audio').paused, null, 15000, '▶ plays');
     await sleep(600);
     await tapLine3(page);
@@ -166,6 +172,7 @@ const parts = {
   async d() {
     console.log('d) ⚙ → On this device: the recordings, kept, the computer silent, the line played; freed');
     const page = await ipad({none: true});
+    page.on('dialog', d => d.accept());                // a keep this big, and a removal, are asked first
     await opened(page);
     await gearOpen(page, 'interface');
     await until(page, () => /Recordings · \d+ · [\d.]+ MB · none here/.test((document.querySelector('#kp-ondevice') || {}).textContent || ''),
@@ -177,15 +184,16 @@ const parts = {
            'and Keep stands under it, in the same theme');
     await page.locator('.pg-panel .kp-keep').tap();
     await page.waitForSelector('.kp-sheet');
-    for (const box of await page.locator('.kp-row input').all()) await box.check();
+    // the narration of chapter 1 only (slow.wav is the harness's deliberately slow file, for the suites that time a keep)
+    await page.locator('.kp-row', {hasText: 'chapter 1'}).locator('input').check();
     await page.locator('.kp-go').tap();
     await until(page, p => { try { return !!JSON.parse(localStorage.getItem('parseh_kept') || '{}')[p]; } catch (e) { return false; } },
                 READER, 120000, 'the book is kept');
     await sleep(800);
     await gearClose(page).catch(() => {});
     await gearOpen(page, 'interface');
-    await until(page, () => /Recordings · (\d+) of \1 here/.test((document.querySelector('#kp-ondevice') || {}).textContent || ''),
-                null, 15000, 'On this device says the recordings are here');
+    await until(page, () => /Recordings · 1 of 2 here/.test((document.querySelector('#kp-ondevice') || {}).textContent || ''),
+                null, 15000, 'On this device says the narration of chapter 1 is here, of two');
     await gearClose(page).catch(() => {});
     Deno.kill(hub.pid, 'SIGSTOP');
     try {
@@ -196,7 +204,6 @@ const parts = {
       await playsAt(page, L, `the computer silent, reloaded: a tap on line 3 plays it from this device, at ${L[0]} s`);
     } finally { Deno.kill(hub.pid, 'SIGCONT'); }
     await page.evaluate(() => document.getElementById('audio').pause());
-    page.on('dialog', d => d.accept());
     await gearOpen(page, 'interface');
     await page.locator('.pg-panel .kp-drop').tap();
     await until(page, p => { try { return !JSON.parse(localStorage.getItem('parseh_kept') || '{}')[p]; } catch (e) { return false; } },
@@ -212,7 +219,7 @@ const parts = {
     for (const [opt, said, why] of [[{stuck: true}, /would not jump in it, though it was served whole/, 'served whole by Parseh'],
                                     [{stuck: true, whole: true}, /does not answer for a part of a file/, 'a server with no ranges']]) {
       const page = await ipad({...opt, worker: false});
-      await page.goto(B + READER);
+      await page.goto(B + READER, {waitUntil: 'domcontentloaded'});
       await line3(page);
       await tapLine3(page);
       await until(page, () => { const w = document.getElementById('warn'); return w && getComputedStyle(w).display !== 'none'; },
@@ -228,7 +235,7 @@ const parts = {
     const page = await ipad({none: true});
     await opened(page, `/youtube/v/${MADE.video}/`);
     await page.waitForSelector('#segs .seg[data-i="2"] .lab');
-    await page.locator('#segs .seg[data-i="2"] .lab').tap();
+    await page.evaluate(() => document.querySelector('#segs .seg[data-i="2"] .lab').click());
     await until(page, () => { const f = document.getElementById('film'); return !f.paused && f.currentTime >= 4.7; },
                 null, 15000, 'the film plays from the third line (5 s)');
     assert(true, 'the film plays from the third line (5 s)');

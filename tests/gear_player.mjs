@@ -1187,7 +1187,7 @@ async function partI() {
   await page.waitForFunction(() => ParsehGear.mounted().isOpen());
   eq(await page.evaluate(sel => [...document.querySelectorAll(sel + ' [data-pg-row=mode] button')].map(b => [b.textContent, b.getAttribute('aria-pressed')]), PANEL),
      [['Browser', 'false'], ['Mobile', 'true']], 'the Browser | Mobile choice, Mobile in force');
-  eq(await page.evaluate(sel => document.querySelector(sel + ' .pg-irow[data-pg-index=interface] .pg-isum').textContent, PANEL), 'Mobile pages', 'and the index says it');
+  eq(await page.evaluate(sel => document.querySelector(sel + ' .pg-irow[data-pg-index=interface] .pg-isum').textContent, PANEL), (kp ? 'not kept here · ' : '') + 'Mobile pages', 'and the index says it');
   await page.context().close();
 }
 
