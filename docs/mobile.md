@@ -295,7 +295,9 @@ mobile mode:
   repeat and the pause between repeats, wait at each new chapter, pause while a gloss is
   open, how far ↺ and ↻ move, the speed, listen on its own), *Looking a word up* (the
   dictionary, its definitions and the way to get one), *Text*, *Zoom*, *Colours* and
-  *Interface* (the switch, and the Keep buttons: *Away from the computer*). A group with
+  *On this device* where the book can be kept (a0.8.1: what is kept here, the recordings with their sizes,
+  the Keep buttons, then *Interface*'s switch -- `lib/parseh.js` registers it with `takes: 'interface'`, `lib/keep.js`
+  draws it). A group with
   nothing this book offers is not drawn. While listening on its own, a second line under
   the first holds highlight, keep in view, where the recording is (0:12 / 3:40) and the seek.
 * **The dock: the recording, under the thumb** (`lib/narrctl.js`, the owner's
@@ -635,8 +637,8 @@ book's reader has one:
   and ⚙ opens the rest as one sheet from the foot, as in a book's reader
   (a0.5.0; the same two stages, a0.5.4): *Watching & reading* (keep in view, pause while a gloss is open, the
   reading, Diacritics, keep the video in view, the lines around), *Looking a word up*,
-  *Playback* (the skip, the speed), *Text*, *Zoom*, *Colours*, *Interface* (the switch and
-  *Use it without the computer*). **Aa**, the text size, is on the first line as it is
+  *Playback* (the skip, the speed), *Text*, *Zoom*, *Colours*, *On this device* (a0.8.1, as
+  a book's: what is kept, the Keep buttons, the switch). **Aa**, the text size, is on the first line as it is
   in a book's reader, one tap, and opens the sheet at *Text*. What writes the video or administers
   it is not there at all: its details, the caption timings, the download, the
   dictionary setup, stop, and the cloud's card, edit and colour marks
@@ -958,8 +960,18 @@ so a book works with the computer asleep, off, or a train away.
   until 2026-09-23, because `.webm` is a film's extension.
 * **Keep on this phone** (`lib/keep.js`) sits in the row the page names with
   `data-keep-slot` — the deck's actions, the document's toolbar; in the gear's last
-  group where a page names none (*Away from the computer* in a reader, *Use it without
-  the computer* in a player). The slot's value is the
+  group where a page names none (a reader's and a player's). THAT GROUP IS *On this
+  device* (a0.8.1), the same words and place as the app's: the browser's is registered by
+  `lib/parseh.js` before any page mounts its gear (keep.js arrives later, and a group added
+  to a mounted gear makes it again under the page that holds it) and drawn by `lib/keep.js`
+  (`ParsehKeep.onDevice`, `drawOnDevice`) on every kind that can be kept, in Mobile —
+  where it stands, whether the recordings are here, each with its size — and it TAKES
+  *Interface* IN (`takes` in `lib/pagesettings.js`: the half sheet's index has no room for
+  a ninth theme), keeping Interface's id, its caption and its switch as the last row; where
+  there is nothing to keep, or on a computer, the theme is Interface as before. Nothing reads
+  the user agent: an iPad's Safari, which says *Macintosh*, is the person's Mobile choice
+  like any other device. In app mode `lib/keep.js` stands aside and the app's *On this device* (`lib/appholds.js`)
+  is the one. The slot's value is the
   class that page dresses its own buttons in, so the buttons stand in the row
   looking like the ones beside them. It says what the text costs, lists the
   recordings to pick one by one — a narrated book is hundreds of megabytes,

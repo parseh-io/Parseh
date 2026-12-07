@@ -157,8 +157,10 @@ the names are what the panel says.
 | **Colours** — follows you | **Colour scheme** | [below](#colours) |
 | **Interface** — this device | **Browser or mobile pages** | [below](#interface) |
 
-On a phone the last group also holds **Away from the computer**, which keeps
-the book on the phone for when the computer cannot be reached ([Browser and
+On a phone or a tablet — an iPad too — in Mobile, the last group is **On this device**: it
+says whether the book is kept on this device, lists its recordings with their sizes and
+where each one is, holds *Keep on this phone* (or *Change what is kept* and *Remove from
+this phone*), and still has the **Browser | Mobile** switch under them ([Browser and
 Mobile](mobile-mode.md#the-books)).
 
 The page's own header keeps the buttons you reach for while reading —
@@ -188,7 +190,7 @@ panel. [The reader](../books/reader.md) lists the header.
 | | **Playback speed** | on a phone: the speeds the player offers, as the chip in the dock at the foot does |
 | **Text** — this device | ***Persian* text size**, **Subtitle size**, **Gloss size**, **Text width**, **Line spacing**, **Space between characters**, **Furigana contrast**, **Furigana size** | as a book's; **Subtitle size** is only on a phone's layout, and is the size of the subtitles over a video that fills the screen |
 | | **Put the text back to normal** | the sizes, the width and the spacing |
-| **Zoom**, **Colours**, **Interface** | | as a book's. On a phone, **Interface** also holds **Use it without the computer** |
+| **Zoom**, **Colours**, **Interface** | | as a book's. On a phone or a tablet in Mobile, **Interface** is **On this device**: the video kept or not, its film with its size, *Keep on this phone*, and the switch |
 
 ## A document's gear, and the editor's
 

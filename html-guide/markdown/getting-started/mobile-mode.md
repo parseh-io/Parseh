@@ -165,8 +165,8 @@ reading** (the levels, **Diacritics** in Persian and Arabic, **Glosses**, **Chun
 (**Keep playing into the next line**, **Repeat this line**, **Wait at each new chapter**,
 **Pause while a gloss is open** — the narration waits while a gloss is open —,
 **Skip distance**, **Playback speed**, **Listen on its own**), **Looking a word up** where a
-dictionary is installed, **Text**, **Zoom**, **Colours**, and **Interface**, which
-holds the **Browser | Mobile** switch and **Away from the computer**. While listening on
+dictionary is installed, **Text**, **Zoom**, **Colours**, and **On this device**, which
+says what of the book is kept here and holds *Keep on this phone* and the **Browser | Mobile** switch. While listening on
 its own is on, a second line under the header holds **highlight**, **keep in view**, where the
 narration has got to — *0:12 / 3:40* — and the seek bar.
 
@@ -216,8 +216,12 @@ under *The guide to this page*. A band under the bar says the page is
 explaining, and the page moves down to make room for it, so every button stays
 there to be tapped; **Done ✓** on it, or **back**, ends it.
 
-**Keep a book on this phone** — in the ⚙ sheet's last theme, **Interface**, under **Away from the computer**, the
-button *Keep on this phone* (a video's, **Use it without the computer**). It says
+**Keep a book on this phone** — on a phone and on a tablet alike (an iPad's Safari included), **⚙** → the
+sheet's last theme, **On this device**. It says first where the book is (*On the computer*, *On this device*, or
+*On this device, without its recordings*), then lists the recordings, each with its size and whether it is
+here, and under them the button *Keep on this phone* — the same place in a video. A document and a deck
+have the button on the page itself, in the toolbar and in the row of actions, and their **⚙** says the same
+**On this device**. The button says
 what the text costs, and lists the recordings so you pick the ones you want
 (a narrated book can be hundreds of megabytes). Each one says **where it is
 in the book** — *chapter 2 · Sustainability · Water Resources*, or *chapters
