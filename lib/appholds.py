@@ -93,7 +93,12 @@ def elsewhere():
             continue
         ps = sorted(e["partners"], key=lambda p: -(e["about"].get(p, {}).get("at") or 0))
         about = next((e["about"][p] for p in ps if e["about"].get(p, {}).get("title")), {})
-        cards.append({"owner": e["unit"], "kind": e["kind"], "lang": X.language_of(e["unit"]) or "",
+        folder = X.language_of(e["unit"]) or ""
+        # the title's own language and direction, as the shelf's own cards have them (an Arabic title laid out right
+        # to left), from the folder the thing sits in
+        L = _language(folder)
+        cards.append({"owner": e["unit"], "kind": e["kind"], "lang": folder,
+                      "code": L.code if L else "", "dir": L.dir if L else "",
                       "title": about.get("title") or e["unit"].split("/")[-1], "latin": about.get("latin") or "",
                       "light": about.get("light"), "heavy": about.get("heavy"), "heavy_n": about.get("heavy_n"),
                       "channel": _channel_slug(about.get("channel")) if e["kind"] == "video" else "",
@@ -427,6 +432,14 @@ def words():
                         "here": False, "bytes": int(row.get("size") or 0), "state": "elsewhere", "words": "On " + P,
                         "behind": "", "partner": P, "partner_id": pid, "href": "/words/%s/" % name})
     return out
+
+
+def _language(folder):
+    try:
+        import languages
+        return languages.by_folder(folder)
+    except Exception:                                   # noqa: BLE001
+        return None
 
 
 def _lang_names():
