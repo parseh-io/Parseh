@@ -90,6 +90,11 @@ def serve_tree(tmp, port):
             syncrules_fake.SETTLED.append({"id": "m%d" % i, "what": "newer", "unit": "doc:persian/more-%d" % i,
                                            "title": "Note %d" % (i + 1), "partner": "p-laptop", "partner_name": "laptop",
                                            "at": time.time() - 3600 * (i + 1), "here_won": True})
+    # a0.8.1, lane B: DEVICES_HOLDS=1 -- the device "phone" said at its last call that it holds the document (what
+    # the computer's row says: holds n of m · size; Also on phone…); nothing of it otherwise
+    if os.environ.get("DEVICES_HOLDS") == "1":
+        import syncexchange
+        syncexchange._note_device_holds("p-phone", {"mode": "chosen", "n": 1, "bytes": 23456, "owners": [doc_uid]})
     print("SEEDED " + json.dumps({"doc": doc["id"], "doc_uid": doc_uid, "deck": "%s/%s" % (folder, slug),
                                   "item": item_id}), flush=True)
     # A SYNC WRITING THE DOCUMENT, on the test's word: while <tmp>/hold-write exists, synclock.sync_write holds the

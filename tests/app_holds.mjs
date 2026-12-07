@@ -299,23 +299,23 @@ w.close(); print('1')`, Pt);
   await dev.open('/books/english/mini-far/reader/');
   await sleep(1500);
   await openGroup();
-  await tap('#ah-gear button:has-text("Remove from this device")');
+  await tap('#ah-gear button:has-text("Where it is")');
   await sleep(1200);
   const dlg = await page.evaluate(() => ([...document.querySelectorAll('.dk-sheet')].pop() || {}).textContent || '');
-  assert(/Remove “A Book Far Away” from this device\?/.test(dlg) && /It stays on .* \(as of its sync/.test(dlg) && /Nobody is asked anything/.test(dlg),
-         'the dialog says it stays on the partner, as of its sync, and that nobody is asked: ' + dlg.slice(0, 140));
+  assert(/“A Book Far Away” · where it is/.test(dlg) && /and on .* \(as of its sync/.test(dlg) && /nothing deleted anywhere/.test(dlg),
+         'a0.8.1: Where it is says it is here and on the partner, as of its sync, and that Leave deletes nothing: ' + dlg.slice(0, 140));
   await shot('remove-dialog');
   const partnerBefore = sql(Pt + '/config/sync/log.sqlite', `SELECT hash, vv, deleted FROM units WHERE unit='${BOOK}'`);
   // the remove syncs with the partner first (syncexchange.remove_here): its answer, which comes after the folder is
   // gone, is what is waited for, then the shelf the page goes to -- never a time (15-20 s were seen; the old 20 + 1.5 s lost the race)
-  const rmBook = await removeAnswered(() => tap('.dk-sheet button:has-text("Remove")'));
+  const rmBook = await removeAnswered(() => tap('.dk-sheet button:has-text("Leave on")'));
   assert(rmBook.status === 200, 'the remove was answered (' + rmBook.status + ', ' + rmBook.took + ' s)');
   assert(await until(() => page.evaluate(() => location.pathname === '/m/books/' && document.readyState === 'complete'), 30000),
          'the page went to the books\' shelf after the answer');
   if (!assert(!has('books/english/mini-far'), 'the device\'s copy went'))
     console.log('left in the folder:', sh(`find ${D}/root/books/english/mini-far | head -40`));
   const cardTxt = await until(() => page.evaluate(() => document.querySelector('.app-else[data-owner="book:english/mini-far"]')?.textContent || ''), 10000);
-  assert(/on .* · \d+ (kB|MB), 6 recordings \d+ (kB|MB)/.test(cardTxt), 'the shelf shows it as a dashed "on <partner>" card with both sizes (decision 1): ' + cardTxt.replace(/\s+/g, ' ').slice(0, 120));
+  assert(/On .* · \d+ (KB|MB), 6 recordings \d+ (KB|MB)/.test(cardTxt), 'the shelf shows it as a dashed "on <partner>" card with both sizes (decision 1): ' + cardTxt.replace(/\s+/g, ' ').slice(0, 120));
   await shot('shelf-elsewhere');
   await syncNow();
   await syncNow();
@@ -331,7 +331,7 @@ w.close(); print('1')`, Pt);
   await tap('.app-else[data-owner="book:english/mini-far"] .ah-fetch');
   await sleep(800);
   const fsheet = await page.evaluate(() => ([...document.querySelectorAll('.dk-sheet')].pop() || {}).textContent || '');
-  assert(/With everything/.test(fsheet) && /Fetch · /.test(fsheet) && /free on this device/.test(fsheet), 'Fetch\'s sheet: what comes, what stays, the room free: ' + fsheet.slice(0, 120));
+  assert(/Take with everything/.test(fsheet) && /Take · /.test(fsheet) && /free on this device/.test(fsheet), 'Fetch\'s sheet: what comes, what stays, the room free: ' + fsheet.slice(0, 120));
   await shot('fetch-sheet');
   // the card goes when the page has seen the fetch's task done (it asks every 0.7 s) and drawn the shelf again
   // (lib/appholds.js track -> location.reload); book.json lands midway through the fetch, so that reload and the
@@ -364,11 +364,11 @@ w.close(); print('1')`, Pt);
   console.log('\n== Settings -> What this device holds');
   await dev.open('/m/settings/holds/');
   // drawn when the page has heard what is held: waited for, not a fixed 2.5 s (too few once, after other suites)
-  await until(() => page.evaluate(() => document.querySelectorAll('.ah-kind').length === 4 && !!document.querySelector('[data-light]')), 20000);
-  const st = await page.evaluate(() => ({kinds: [...document.querySelectorAll('.ah-kind')].map(b => b.textContent),
+  await until(() => page.evaluate(() => document.querySelectorAll('.ah-kind:not([data-ah-kind=elsewhere])').length === 4 && !!document.querySelector('[data-light]')), 20000);
+  const st = await page.evaluate(() => ({kinds: [...document.querySelectorAll('.ah-kind:not([data-ah-kind=elsewhere])')].map(b => b.textContent),
     sw: [...document.querySelectorAll('[data-light]')].map(i => [i.getAttribute('data-light'), i.checked]),
     bins: !!document.querySelector('.ah-binhead') && document.querySelector('.ah-binhead').compareDocumentPosition(document.querySelector('[data-bin]')) === 4}));
-  assert(st.kinds.length === 4 && /^Books · \d+ here/.test(st.kinds[0]), 'by kind: ' + st.kinds.join(' | '));
+  assert(st.kinds.length === 4 && /^Books · \d+ · /.test(st.kinds[0]), 'by kind: ' + st.kinds.join(' | '));
   eq(st.sw, [['book', true], ['video', true], ['doc', true]], 'the three switches, on by default on a device (decision 2)');
   assert(st.bins, 'the bins come under "Recently deleted, for 30 days"');
   await tap('.ah-kind:has-text("Books")');
@@ -439,30 +439,30 @@ print(json.dumps(re.sub(r'[^a-z0-9]+','-',n.lower()).strip('-')[:60]))`, D);
     await until(() => page.evaluate(d => !!document.querySelector(`article[data-path="${d}"][data-ah-item]`), DECK), 10000);
     await hold(`article[data-path="${DECK}"] .badges`);
     const dbar = await page.evaluate(() => [...document.querySelectorAll('.dk-actionbar')].filter(b => !b.hidden).map(b => b.textContent).join('|'));
-    assert(/1 selected/.test(dbar) && /Remove from this device/.test(dbar), 'the decks\' shelf: a hold selects, with Remove from this device: ' + dbar);
-    await tap('.dk-actionbar:not([hidden]) button:has-text("Remove from this device")');
+    assert(/1 selected/.test(dbar) && /Where it is/.test(dbar) && !/Remove from this device/.test(dbar), 'the decks\' shelf: a hold selects, with Where it is… (a0.8.1): ' + dbar);
+    await tap('.dk-actionbar:not([hidden]) button:has-text("Where it is")');
     const sheetText = () => until(() => page.evaluate(() => ([...document.querySelectorAll('.dk-sheet.dk-in')].pop() || {}).textContent || ''), 90000, 300);
     const said = () => page.evaluate(() => [...document.querySelectorAll('[aria-live]')].map(s => s.textContent).filter(Boolean).join(' | '));
     const dd = await sheetText();       // can-remove looks at every row of the deck first: it may take a moment
-    assert(/Remove “Everyday English” from this device\?/.test(dd) && /It stays on/.test(dd), 'the decks\' shelf: 4A\'s dialog, named: ' + dd.slice(0, 120) + (dd ? '' : ' / said: ' + await said()));
+    assert(/“Everyday English” · where it is/.test(dd) && /and on /.test(dd), 'the decks\' shelf: 4A\'s dialog, named: ' + dd.slice(0, 120) + (dd ? '' : ' / said: ' + await said()));
     await shot('decks-remove');
     // the select bar reloads the shelf once the remove is answered (after a sync with the partner): both waited for
     await markPage();
-    const rmDeck = await removeAnswered(() => tap('.dk-sheet button:has-text("Remove")'));
+    const rmDeck = await removeAnswered(() => tap('.dk-sheet button:has-text("Leave on")'));
     assert(rmDeck.status === 200 && await reloaded(), 'the deck\'s remove was answered (' + rmDeck.status + ', ' + rmDeck.took + ' s) and the shelf drawn again');
     assert(!onDevice('exercises/' + DECK + '/deck.json'), 'the deck left the device');
     assert(onPartner('exercises/' + DECK + '/deck.json'), 'and stays on the partner');
     await dev.open('/exercises/');
     const dcard = await until(() => page.evaluate(() => document.querySelector('.app-else[data-owner="deck:english/everyday-english"]')?.textContent || ''), 10000);
-    assert(/on /.test(dcard || ''), 'the decks\' shelf shows it "on <partner>": ' + (dcard || '').replace(/\s+/g, ' ').slice(0, 80));
+    assert(/On /.test(dcard || ''), 'the decks\' shelf shows it "On <partner>": ' + (dcard || '').replace(/\s+/g, ' ').slice(0, 80));
     // a deck's own ⋯
     await dev.open('/exercises/deck/persian/persian-words/');
     await sleep(1500);
     await tap('#ad-deckmore');
     await tap('#ad-rmdeck');
-    await until(async () => /from this device\?/.test(await page.evaluate(() => ([...document.querySelectorAll('.dk-sheet.dk-in')].pop() || {}).textContent || '')), 20000, 300);
+    await until(async () => /where it is/.test(await page.evaluate(() => ([...document.querySelectorAll('.dk-sheet.dk-in')].pop() || {}).textContent || '')), 20000, 300);
     const pd = await page.evaluate(() => ([...document.querySelectorAll('.dk-sheet.dk-in')].pop() || {}).textContent || '');
-    assert(/Remove “Persian words” from this device\?/.test(pd), 'a deck\'s ⋯ has Remove from this device…, the same dialog: ' + pd.slice(0, 100));
+    assert(/“Persian words” · where it is/.test(pd), 'a deck\'s ⋯ has Where it is…, the same sheet: ' + pd.slice(0, 100));
     await tap('.dk-sheet button:has-text("Keep it")');
     assert(onDevice('exercises/persian/persian-words/deck.json'), 'Keep it keeps it');
     // the studio's library: a hold, then Remove from this device
@@ -470,15 +470,15 @@ print(json.dumps(re.sub(r'[^a-z0-9]+','-',n.lower()).strip('-')[:60]))`, D);
     await until(() => page.evaluate(d => !!document.querySelector(`#cards a.card[data-id="${d}"][data-ah-item]`), DOC), 10000);
     await hold(`#cards a.card[data-id="${DOC}"]`);
     const bar = await page.evaluate(() => [...document.querySelectorAll('.dk-actionbar')].filter(b => !b.hidden).map(b => b.textContent).join('|'));
-    assert(/1 selected/.test(bar) && /Remove from this device/.test(bar) && new URL(page.url()).pathname === '/studio/',
-           'the studio\'s library: a hold selects, with Remove from this device: ' + bar);
+    assert(/1 selected/.test(bar) && /Where it is/.test(bar) && new URL(page.url()).pathname === '/studio/',
+           'the studio\'s library: a hold selects, with Where it is…: ' + bar);
     await shot('studio-select');
-    await tap('.dk-actionbar:not([hidden]) button:has-text("Remove from this device")');
+    await tap('.dk-actionbar:not([hidden]) button:has-text("Where it is")');
     await sheetText();
     // the library reloads once the remove is answered (8-15 s, a sync with the partner first): both waited for, so
     // that what follows is asked of the page drawn again, not of one going away
     await markPage();
-    const rmDoc = await removeAnswered(() => tap('.dk-sheet button:has-text("Remove")'));
+    const rmDoc = await removeAnswered(() => tap('.dk-sheet button:has-text("Leave on")'));
     assert(rmDoc.status === 200 && await reloaded(), 'the document\'s remove was answered (' + rmDoc.status + ', ' + rmDoc.took + ' s) and the library drawn again');
     assert(!onDevice(docRel), 'the document left the device');
     assert(onPartner(docRel), 'and stays on the partner');
@@ -491,9 +491,9 @@ print(json.dumps(re.sub(r'[^a-z0-9]+','-',n.lower()).strip('-')[:60]))`, D);
     await hold(`#cards a.card[data-id="${newId}"]`);
     // review lane F1 (decision 2): Remove from this device is live only for a thing a computer holds; a document
     // no computer has yet greys it, and Delete… (to the bin) is the door that applies
-    const only = await page.evaluate(() => { const r = document.querySelector('#ah-sel-remove'), d = document.querySelector('#ah-sel-delete');
+    const only = await page.evaluate(() => { const r = document.querySelector('#ah-sel-where'), d = document.querySelector('#ah-sel-delete');
       return {remove: r && r.disabled, del: d && !d.disabled, first: [...document.querySelectorAll('.dk-actionbar')].find(b => !b.hidden).firstElementChild.getAttribute('data-dk')}; });
-    eq(only, {remove: true, del: true, first: 'seldone'}, 'a document no computer has yet: Remove greyed, Delete… live, Done first');
+    eq(only, {remove: true, del: true, first: 'seldone'}, 'a document no computer has yet: Where it is greyed, Delete… live, Done first');
     await shot('studio-only-copy');
     // the only-copy dialog is still what a thing's own page says (a deck's ⋯ above, Settings' Remove…)
     const said1 = await page.evaluate(id => fetch('/m/holds/api/can-remove', {method: 'POST', headers: {'Content-Type': 'application/json'},
@@ -524,8 +524,8 @@ print(json.dumps(re.sub(r'[^a-z0-9]+','-',n.lower()).strip('-')[:60]))`, D);
     // C5: the card of a book with no reader is a button and opens its sheet
     await tap(`.m-book[data-unbuilt][data-book="${UNB}"]`);
     const c5 = await until(() => page.evaluate(() => { const s = document.querySelector('.app-unbuilt-sheet.dk-in'); return s && /built yet/.test(s.textContent) && s.querySelector('#app-unbuilt-remove') ? s.textContent : ''; }), 10000);
-    assert(c5 && /Remove from this device/.test(c5) && /This device does not build a reader/.test(c5),
-           'C5: a book without its reader opens a sheet saying what this device cannot do, with Remove from this device: ' + (c5 || '').slice(0, 200));
+    assert(c5 && /Where it is/.test(c5) && /This device does not build a reader/.test(c5),
+           'C5: a book without its reader opens a sheet saying what this device cannot do, with Where it is…: ' + (c5 || '').slice(0, 200));
     const canBuild = await page.evaluate(() => !!document.querySelector('#app-build'));
     assert(canBuild ? /Have .* build it/.test(c5) : /cannot build it either/.test(c5),
            'C5: Have <partner> build it when the partner can, else the reason it cannot: ' + c5.slice(0, 200));
@@ -543,8 +543,8 @@ print(json.dumps(re.sub(r'[^a-z0-9]+','-',n.lower()).strip('-')[:60]))`, D);
               text: b.textContent, filled: b.querySelectorAll('.dk-primary').length, oneRow: b.getBoundingClientRect().height < 90,
               fits: b.scrollWidth <= b.clientWidth + 1 && [...b.children].filter(c => c.getClientRects().length).every((c, i, k) => !i ||
                 (c.getBoundingClientRect().left >= k[i - 1].getBoundingClientRect().right - 0.5 && k[i - 1].scrollWidth <= k[i - 1].clientWidth + 1))}; });
-    assert(sbar.order[0] === 'seldone' && /Remove from this device/.test(sbar.text) && /Delete…/.test(sbar.text) && sbar.filled === 0 && sbar.oneRow && sbar.fits,
-           'the books\' select bar: Done first, Remove from this device, Delete…, neither filled, one row: ' + JSON.stringify(sbar));
+    assert(sbar.order[0] === 'seldone' && /Where it is/.test(sbar.text) && !/Remove from this device/.test(sbar.text) && /Delete…/.test(sbar.text) && sbar.filled === 0 && sbar.oneRow && sbar.fits,
+           'the books\' select bar: Done first, Where it is…, Delete…, neither filled, one row: ' + JSON.stringify(sbar));
     await shot('books-select');
     eq(await page.evaluate(() => [...document.querySelectorAll('.app-add-fab')].filter(e => e.getBoundingClientRect().height).length), 0,
        'section I: the floating "+ Add" is not drawn behind the select bar');
