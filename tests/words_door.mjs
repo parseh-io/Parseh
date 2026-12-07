@@ -258,7 +258,7 @@ console.log('c) settings and + Add a word');
   assert(/comes first in the next session/.test(await page.locator('.wd-cand [data-already]').textContent()) &&
          !(await page.locator('[data-bring]').count()), 'typed again: "you added this word already", first in the next session');
   await page.locator('.wd-sheet-acts button').click();
-  await page.waitForSelector('[data-topics] li[data-topic="added"]');
+  await page.waitForSelector('[data-topics] li[data-topic="added"]', {state: 'attached'});      // in the folded menu (a0.8.1)
   assert(/^1 word/.test(await page.locator('[data-topics] li[data-topic="added"] .wd-rcount').textContent()), '"Added by me" is a topic of its own');
   await page.close();
 }
