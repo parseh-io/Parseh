@@ -60,8 +60,9 @@ asks, a box for each, with a line on what it is: **Choose the meaning**,
 **Choose the missing word**, **Type the missing word**, **Build the
 sentence**, **Translate the whole sentence**, **The word from its
 meaning**, **The meaning of a word**, **The word for a picture**, **Choose
-the picture** and **Choose the word for a picture**. All are ticked at
-first but **Build the sentence**, which is off until you turn it on (it and
+the picture**, **Choose the word for a picture**, and the two of the
+[match](studying.md#the-match), **Match** and **Match with pictures**. All
+are ticked at first but **Build the sentence**, which is off until you turn it on (it and
 the whole sentence were settings of their own before; they are these two
 boxes now).
 
@@ -75,7 +76,9 @@ boxes now).
   out, of how many: **Keep this choice** saves it, **Put it back** undoes
   it.
 - **The last box** cannot be unticked: with no type, no word could be
-  asked. The menu says so under the list.
+  asked. The menu says so under the list. The match's two lines do not
+  count here: a match only comes back to a word asked before by another
+  type.
 
 The choice is the pair's own, kept with its other settings. While a pair
 is practised for [recall](#recall), it asks only its own two (the missing

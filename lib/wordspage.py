@@ -892,9 +892,10 @@ def exercise_view(code, r, studio_base="/studio"):
     ex = r["exercise"]
     out = {"ok": True, "state": "ok", "kind": r["kind"], "unit": r["unit"], "counts": r["counts"],
            "next_due": r.get("next_due"), "preview": r.get("preview") or {}, "post": r["post"],
-           "html": render(code, ex, studio_base)}
+           "html": render(code, ex, studio_base), "filter": r.get("filter")}
     for k in ("form", "graded", "hint", "accept", "near", "judge_lang", "origin", "sentence", "trans", "word",
-              "answer", "markdown", "footnotes", "direction", "help", "cue", "machine", "label", "sentence_view", "recall"):
+              "answer", "markdown", "footnotes", "direction", "help", "cue", "machine", "label", "sentence_view", "recall",
+              "match"):
         out[k] = ex.get(k)
     # a0.8.1, workstream 4 (lane D): the sentence's translation, drawn in the decks' explanation block, which the page
     # puts in the exercise only once the answer is checked -- never in the page before it
@@ -937,7 +938,8 @@ def types_view(code, gloss, cfg=None):
     moved here from the settings); the rest are `types_off`."""
     cfg = cfg or wordstore.settings(code, gloss)
     off = wordgen.types_off(cfg)
-    return {"list": [{"id": i, "name": n, "says": s, "on": i not in off} for i, n, s in wordgen.TYPES]}
+    return {"list": [{"id": i, "name": n, "says": s, "on": i not in off, "extra": i in wordgen.MATCH_TYPES}
+                     for i, n, s in wordgen.TYPES]}
 
 
 def types_left_out(code, gloss, off):
@@ -989,7 +991,7 @@ LOOK_ENTRIES = 4           # entries a cloud shows at most
 LOOK_MEANINGS = 6          # meanings of one entry
 
 
-def look_word(code, gloss, text, closed=""):
+def look_word(code, gloss, text, closed="", key=""):
     """A WORD OF THE EXERCISE'S SENTENCE, TAPPED (a0.8.1, workstream 5): what the reading help shows of it -- the
     headword, its part of speech, its meanings in the gloss language -- from what THIS install holds: the pair's
     practice pack first (its meanings are the gloss language's, as the door teaches them), then the dictionary
@@ -999,6 +1001,9 @@ def look_word(code, gloss, text, closed=""):
 
     `closed`: the key of the word the exercise asks, while it is open -- a tap that lands on it (by any of its forms)
     answers {"state": "closed"} and shows nothing, so the cloud never gives the answer away.
+
+    `key`: the card's own word, tapped after the answer on any of its pieces -- the pack's entry of that word and
+    nothing else, so a piece of a compound opens the compound (دوست داشتن, "to love"), not the piece's own word.
 
     -> {"state": "ok"|"closed"|"none", "word": text, "entries": [{"head", "translit", "pos", "meanings", "from":
        "pack"|"dictionary", "key"?, "in": the meanings' language}], "dictionary": bool}"""
@@ -1020,6 +1025,10 @@ def look_word(code, gloss, text, closed=""):
     c = wordstore._open_pack(code, gloss)
     dictionary = False
     try:
+        if c is not None and key:
+            pack_entry(c, key)
+            if entries:
+                return {"state": "ok", "word": text, "entries": entries, "dictionary": bool(lookup_available(code))}
         if c is not None:
             k = wordstore._pack_key(c, text, code)
             pack_entry(c, k)
@@ -1055,6 +1064,14 @@ def look_word(code, gloss, text, closed=""):
             "dictionary": dictionary}
 
 
+def lookup_available(code):
+    try:
+        import lookup
+        return lookup.available(code)
+    except Exception:                                         # noqa: BLE001 -- the dictionary is a help, never a fault
+        return False
+
+
 def _dictionary_meanings(code, gloss, hit):
     """A dictionary entry's meanings in the gloss language where the dictionary has them: its senses when they are
     written in it (Wiktionary's are English), an English entry's translation table into the gloss language (C10),
@@ -1078,16 +1095,25 @@ def word_href(pair, key):
 
 
 def _filter_of(q):
-    """A study filter from a request: level, levels "2-3", topic, added, below."""
+    """A study filter from a request: level, levels ("2-3", or the levels ticked: "1,3", a list), topic, added,
+    below, only (a book's or a video's topic asked only with its own sentences, a0.8.1 workstream 10)."""
     f = {}
     lv = str(q.get("level") or "").strip()
     if re.fullmatch(r"[1-9]", lv):
         f["level"] = int(lv)
-    rng = re.fullmatch(r"([1-9])-([1-9])", str(q.get("levels") or "").strip())
+    raw = q.get("levels")
+    raw = ",".join(str(x) for x in raw) if isinstance(raw, list) else str(raw or "").strip()
+    rng = re.fullmatch(r"([1-9])-([1-9])", raw)
     if rng:
         a, b = sorted((int(rng.group(1)), int(rng.group(2))))
         f.pop("level", None)
         f["levels"] = list(range(a, b + 1))
+    elif re.fullmatch(r"[1-9](,[1-9])*", raw):
+        # THE LEVELS TICKED, several at once (the owner, 7 December): none ticked is no `levels` at all, every level
+        f.pop("level", None)
+        f["levels"] = sorted({int(x) for x in raw.split(",")})
+    if q.get("only") in (True, "1", 1):
+        f["only"] = True
     topic = str(q.get("topic") or "").strip()
     if topic == "added":
         f["added"] = True
@@ -1495,6 +1521,7 @@ STUDY = """<!DOCTYPE html>
     <h1 class="dk-title" id="study-name">%(title)s</h1>
     <div id="study-counts" class="dk-study-counts" aria-live="polite"></div>
   </div>
+  <p id="study-filter" class="wd-study-filter" data-wd-filter hidden></p>
   <article id="study-stage" class="sheet dk-sheet" data-lang="%(code)s">
     <p class="pv-status">Loading the next word&hellip;</p>
   </article>
@@ -1694,8 +1721,8 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
             raise PageError("off must be a list of the types of exercise")
         return h.send_json(dict(types_left_out(code, gloss, off), ok=True))
     if what == "look":
-        return h.send_json(dict(look_word(code, gloss, str(body.get("text") or ""), str(body.get("closed") or "")),
-                                ok=True))
+        return h.send_json(dict(look_word(code, gloss, str(body.get("text") or ""), str(body.get("closed") or ""),
+                                          str(body.get("key") or "")), ok=True))
     if what == "add":
         return h.send_json(dict(wordstore.add_word(code, gloss, str(body.get("text") or "")), ok=True))
     if what == "add-confirm":

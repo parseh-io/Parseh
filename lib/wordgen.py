@@ -279,8 +279,17 @@ TYPES = (
     ("picture_word", "The word for a picture", "a pictogram; type the word, or recall it on a flip card"),
     ("picture_choice", "Choose the picture", "a word; pick its pictogram from four"),
     ("picture_name", "Choose the word for a picture", "a pictogram; pick its word from four"),
+    # a0.8.1, lane F (workstream 11): several words met already, of one topic, matched at once.  Not a step of any
+    # word's ladder: drawn now and then in place of a word's own exercise, never the only way a word is asked
+    ("match", "Match", "about four words you have met, of one topic; match each with its meaning"),
+    ("match_pictures", "Match with pictures", "about four words you have met, of one topic; match each with its "
+                                              "pictogram"),
 )
 TYPE_IDS = tuple(t[0] for t in TYPES)
+MATCH_TYPES = ("match", "match_pictures")
+LADDER_IDS = tuple(t for t in TYPE_IDS if t not in MATCH_TYPES)
+MATCH_N = 4                   # the words of a match: the card's and three others
+MATCH_SHARE = 0.2             # how often a word met already is asked in a match instead of its own exercise
 # what each type is drawn as: (form, direction, the picture choice's way round)
 TYPE_FORMS = {"bank": (1, "production", None), "typed": (2, "production", None), "build": (3, "production", None),
               "whole": (4, "production", None), "meaning": (5, "comprehension", None),
@@ -334,33 +343,87 @@ def type_of(form, direction, variant8=None):
     return {1: "bank", 2: "typed", 3: "build", 4: "whole", 5: "meaning", 7: "picture_word"}.get(form)
 
 
-def _can(s, cands, trans, added, fb, typed, pack, code, alone_meanings, pic, one_pic):
+def _can(s, cands, trans, added, fb, typed, pack, code, alone_meanings, pic, one_pic, strict=False):
     """Which types this word can be asked in, from what it has: a sentence, a translated one (built or typed whole),
     a meaning a sentence carries, a meaning alone, a picture."""
     whole_ok = s is not None and s["source"] < PIVOT and bool(s["dst"])
     return {"bank": s is not None, "typed": s is not None and typed,
             "build": whole_ok and 2 <= len(build_pieces(pack, code, s["src"])) <= BUILD_MAX_WORDS,
             "whole": typed and whole_ok and bool(s["whole"]),
-            "meaning": s is not None and any(_meaning_here(x, trans, added, fb) is not None for x in cands),
+            "meaning": s is not None and any(_meaning_here(x, trans, added, fb, strict) is not None for x in cands),
             "word": bool(alone_meanings), "word_meaning": bool(alone_meanings), "picture_word": bool(pic),
             "picture_choice": bool(pic and one_pic), "picture_name": bool(pic and one_pic)}
 
 
-def sentence_view(s, code):
+def _strict(pack):
+    """Was the pack built by the rules that keep each sentence to the meaning its translation gives (meta `rules`
+    >= 1, wordpack.PACK_RULES; lane C of a0.8.1)?  Read here from the pack's own meta, not through lib/wordpack.py,
+    which a device generating an exercise does not need."""
+    if pack is None:
+        return False
+    try:
+        row = pack.execute("SELECT value FROM meta WHERE key = 'rules'").fetchone()
+        return int(row[0]) >= 1 if row and row[0] else False
+    except (Exception,):                                       # noqa: BLE001 -- a pack of no rules reads as older
+        return False
+
+
+def pieces_of(pack, s):
+    """EVERY PIECE OF THE CARD'S WORD IN ITS SENTENCE, [(at, len)] in `src` order (the builder's `span` table, the
+    contract of docs/words.md "Which words of a sentence are the card's"): دوستت and دارم of دوستت دارم, "ruft" and
+    "an" of "ruft seine Mutter an".  A sentence with no rows, one typed by the learner and every sentence of a pack
+    built before the table is its one piece (`at`, `len`).  Read here as lib/wordpack.py spans() reads it."""
+    if s is None:
+        return []
+    one = [(int(s["at"] or 0), int(s["len"] or 0))]
+    if pack is None or not s.get("id"):
+        return one
+    try:
+        got = [(int(a), int(n)) for a, n in pack.execute("SELECT at, len FROM span WHERE sent = ? ORDER BY at",
+                                                         (s["id"],))]
+    except Exception:                                          # noqa: BLE001 -- a pack before the table
+        got = []
+    return got or one
+
+
+def _gaps(s, pieces):
+    """The places a cloze blanks: the card's place (`at`, `len`: the whole expression where its words stand
+    together, دوستت دارم) and every piece that stands outside it ("an" of "rufe dich morgen an"), in order.  A
+    compound is one thing: every piece of it is a gap, never one left in view to give the rest away."""
+    at, n = int(s["at"] or 0), int(s["len"] or 0)
+    out = [(at, n)] + [(a, m) for a, m in pieces if a + m <= at or a >= at + n]
+    return sorted(set(out))
+
+
+def sentence_view(s, code, pieces=None):
     """THE SENTENCE IN THE LANGUAGE LEARNED, AS THE STUDY PAGE SETS IT IN A BLOCK OF ITS OWN (a0.8.1, workstream 4):
     {"text", "lang", "dir", "marks": [[start, length], ...]} -- the sentence as the exercise writes it (cleaned as
     a field is), and the spans of it that are the card's word.  A LIST OF SPANS, not one: the word of a compound
-    (a verb written in two pieces) will be several, and the page draws every span the same way (words.js
-    markedSentence).  Positions count UTF-16 code units, as the page's strings do."""
+    (a verb written in two pieces) is several -- `pieces`, [(at, len)] in `src` (pieces_of) -- and the page draws
+    every span the same way (words.js markedSentence).  Positions count UTF-16 code units, as the page's strings
+    do."""
     src = s["src"] or ""
     at, n = int(s["at"] or 0), int(s["len"] or 0)
-    before, word, after = _part(src[:at]).lstrip(), _clean(src[at:at + n]), _part(src[at + n:]).rstrip()
+    pieces = sorted(p for p in (pieces or [(at, n)]) if p[1] > 0)
     L = languages.get_or_default(code)
 
     def u16(t):
         return len(t.encode("utf-16-le")) // 2
-    return {"text": before + word + after, "lang": L.code, "dir": L.dir,
-            "marks": [[u16(before), u16(word)]] if word else []}
+    if not pieces:
+        return {"text": _clean(src), "lang": L.code, "dir": L.dir, "marks": []}
+    # the text between the pieces cleaned as a field is (its edge spaces kept), each piece as a word is
+    text, marks, end = "", [], 0
+    for k, (a, m) in enumerate(pieces):
+        a = max(a, end)
+        gap = _part(src[end:a])
+        text += gap.lstrip() if k == 0 else gap
+        word = _clean(src[a:a + m])
+        if word:
+            marks.append([u16(text), u16(word)])
+        text += word
+        end = max(end, a + m)
+    text += _part(src[end:]).rstrip()
+    return {"text": text, "lang": L.code, "dir": L.dir, "marks": marks}
 
 
 def marked_run(view):
@@ -412,6 +475,8 @@ def label_of(ex):
         return "Name the picture" if flip else "Type the word for the picture"
     if form == 8:
         return "Choose the picture" if "![" in md else "Choose the word for the picture"
+    if form == 10:
+        return "Match the pictures" if "![" in md else "Match the meanings"
     return ""
 
 
@@ -585,7 +650,7 @@ def _sentences(pack, key):
         "SELECT %s FROM sent WHERE key = ? ORDER BY id" % ", ".join(cols), (key,))]
 
 
-def help_of(s):
+def help_of(s, pieces=()):
     """The sentence's harder words the study page glosses on a tap, as the page finds
     them: [{"key", "word": as written, "gloss", "side": "before"|"after" the word asked
     about, "nth": which occurrence of `word` on that side, from 0}].  The page counts
@@ -601,6 +666,8 @@ def help_of(s):
         word = s["src"][h["at"]:h["at"] + h["len"]]
         if not word.strip() or not h.get("gloss"):
             continue
+        if any(h["at"] < a + n and h["at"] + h["len"] > a for a, n in pieces):
+            continue                      # (a piece of the card's own compound: never offered as a harder word)
         if h["at"] + h["len"] <= s["at"]:
             side, text = "before", s["src"][:h["at"]]
         elif h["at"] >= end:
@@ -827,14 +894,19 @@ def _group(s):
         return 1
 
 
-def _meaning_here(s, trans, added, fallback=None):
+def _meaning_here(s, trans, added, fallback=None, strict=False):
     """The meaning a sentence carries, as the meaning choice offers it, or None.
 
     A sorted sentence carries its translation (sent.trans); a sentence the learner
     typed carries the meaning they gave; an unsorted one carries a meaning only
     when the word has a single translation, which is then the one.  A sentence with
     no translation of a word with one meaning carries that meaning (`fallback`, the
-    word's first meaning, the dictionary's gloss where the sentences named none)."""
+    word's first meaning, the dictionary's gloss where the sentences named none).
+
+    `strict` (a pack built by lane C's rules, `_strict`): an unsorted sentence is one whose translation named NONE of
+    the word's meanings -- the builder read it and found nothing -- so it carries no meaning, even of a word with
+    one translation (باشه "OK" was asked of *کرده باشه*, "may have done", that way).  It may still review the word
+    in a cloze, where no meaning is asked."""
     if s is None:
         return None
     if (s.get("ref") or "").startswith("own:") and added and added.get("meaning"):
@@ -847,7 +919,7 @@ def _meaning_here(s, trans, added, fallback=None):
             if t["trans"] == s["trans"]:
                 return t["shown"]
         return None
-    if len(trans) == 1:
+    if len(trans) == 1 and not strict:
         return trans[0]["shown"]
     if not trans and added and added.get("meaning"):
         return added["meaning"]
@@ -1100,13 +1172,17 @@ def sentence_tokens(code, text):
 def sentence_reading(code, text, blank=None):
     """{"reading", "translit"} of a target sentence, each one line or "": the words'
     readings (kana) and transliterations, the punctuation of the sentence kept between
-    them.  `blank` = (at, len): the words that overlap the blank are one gap instead,
-    so a cloze's line never says the answer.  A transliteration that knows fewer than
+    them.  `blank` = (at, len), or a list of them (every piece of a compound a cloze
+    blanks): the words that overlap a blank are one gap instead, so a cloze's line
+    never says the answer.  A transliteration that knows fewer than
     two words in three is no help and is not given."""
     toks = sentence_tokens(code, text) or []
     if not toks:
         return {"reading": "", "translit": ""}
-    lo, hi = (blank[0], blank[0] + blank[1]) if blank else (-1, -1)
+    blanks = ([tuple(blank)] if blank and not isinstance(blank[0], (list, tuple)) else list(blank or ()))
+
+    def blanked(a, b):
+        return any(a < x + n and b > x for x, n in blanks)
     reading, translit, known, words_n, gap = [], [], 0, 0, False
 
     def between(lo_at, hi_at):
@@ -1115,7 +1191,7 @@ def sentence_reading(code, text, blank=None):
         nonlocal words_n, known, gap
         for m in re.finditer(r"\S+", text[lo_at:hi_at]):
             piece = m.group(0)
-            if blank and lo_at + m.start() < hi and lo_at + m.end() > lo:
+            if blanks and blanked(lo_at + m.start(), lo_at + m.end()):
                 if not gap:
                     reading.append(BLANK_READING)
                     translit.append(BLANK_TRANSLIT)
@@ -1143,7 +1219,7 @@ def sentence_reading(code, text, blank=None):
     for start, end, rd, tr in toks:
         between(prev, start)
         prev = end
-        if blank and start < hi and end > lo:
+        if blanks and blanked(start, end):
             if not gap:
                 reading.append(BLANK_READING)
                 translit.append(BLANK_TRANSLIT)
@@ -1179,6 +1255,117 @@ def sentence_reading(code, text, blank=None):
 
 # ---------------------------------------------------------------- make
 
+def topic_said(pack, topic):
+    """A topic as a person reads it: a book's or a video's title (the pack's meta `shelf`), WordNet's "noun.food" as
+    "food" (words.js topicName), else as written."""
+    if topic.startswith(("book:", "video:")):
+        try:
+            return json.loads((pack.execute("SELECT value FROM meta WHERE key='shelf'").fetchone() or ["{}"])[0]
+                              ).get(topic) or topic
+        except Exception:                                    # noqa: BLE001 -- a pack before the titles
+            return topic
+    m = re.match(r"^(noun|verb|adj|adv)\.([a-z_]+)$", topic)
+    return (m.group(2).replace("_", " ") + ("" if m.group(1) == "noun" else " (%ss)" % m.group(1))) if m else topic
+
+
+def _match(pack, word, cfg, direction, off, here, code, gloss, mrng, added=None):
+    """A MATCH OF ABOUT FOUR WORDS OF ONE TOPIC (a0.8.1, workstream 11; the owner: "it should mainly try to use
+    topic-related words"), the card's word among them, or None.
+
+    Drawn for MATCH_SHARE of a met word's exercises, where a type of it is ticked.  The others are words already met
+    (cfg["met"]: an answer in their history), never new ones.  Their topic: the filter's (cfg["topic"]) where the word
+    is in it, else the card word's topics in the door's order (lib/topicorder.py: everyday ones first, a sensitive
+    kind last); the first with enough met words; only when none has three others are met words of no shared topic
+    added, and the match names its topic.  With a pictogram on this computer for each word (and "Match with
+    pictures" ticked) the pictures, else the meanings.  Made with the studio's own matching engine
+    (match-translations): a picture is an entry of a row."""
+    if mrng.random() >= MATCH_SHARE:
+        return None
+    can_pics, can_means = "match_pictures" not in off, "match" not in off
+    if not (can_pics or can_means):
+        return None
+    met = set(cfg.get("met") or ()) - {word["key"]}
+    if not met:
+        return None
+    import topicorder
+
+    def meaning_of(k):
+        tr = _trans(pack, k)
+        if tr:
+            return tr[0]["shown"]
+        w = _word(pack, k)
+        return (w or {}).get("gloss") if w and w.get("gloss") and not _NOTE.match(w["gloss"]) else ""
+
+    def pic_of(k):
+        p = _pictures(pack, k, here)
+        return p[0][0] if p else None
+
+    mine = _topics(pack, word["key"])
+    want = cfg.get("topic") if cfg.get("topic") in mine else None
+    order = [r["topic"] for r in topicorder.order([{"topic": t, "name": topic_said(pack, t)} for t in mine])]
+    if want:
+        order = [want] + [t for t in order if t != want]
+    best, best_topic = [], None
+    for t in order:
+        keys = sorted(met & {r[0] for r in pack.execute("SELECT key FROM topic WHERE topic = ?", (t,))})
+        if len(keys) > len(best):
+            best, best_topic = keys, t
+        if len(keys) >= MATCH_N - 1:
+            break
+    others = mrng.sample(best, min(MATCH_N - 1, len(best)))
+    if len(others) < MATCH_N - 1:
+        rest = sorted(met - set(others))
+        others += mrng.sample(rest, min(MATCH_N - 1 - len(others), len(rest)))
+    rows, seen = [], set()
+    for k in [word["key"]] + others:
+        w = word if k == word["key"] else _word(pack, k)
+        mean = meaning_of(k) or (added or {}).get("meaning") if k == word["key"] else meaning_of(k)
+        if not w or not mean or fold(mean, gloss) in seen or fold(w["head"], code) in seen:
+            if k == word["key"]:
+                return None
+            continue
+        seen |= {fold(mean, gloss), fold(w["head"], code)}
+        rows.append({"key": k, "head": w["head"], "meaning": mean, "pic": pic_of(k), "card": k == word["key"]})
+    if len(rows) < 3:
+        return None
+    pics = can_pics and all(r["pic"] for r in rows) and len({r["pic"] for r in rows}) == len(rows)
+    if not pics and not can_means:
+        return None
+    mrng.shuffle(rows)
+    G = languages.get_or_default(gloss)
+    topic = topic_said(pack, best_topic) if best_topic and len(set(others) & set(best)) >= 1 else ""
+    production = direction != "comprehension"
+    what = "picture" if pics else "meaning"
+    prompt = ("Match each %s with its word" % what if production else "Match each word with its %s" % what) + \
+        (". Words of the topic “%s”." % _clean(topic) if topic else ".")
+    items = ["- %s => %s" % (_tl(r["head"]), "![picture %d](%s)" % (i + 1, PICTURE % r["pic"]) if pics
+                            else _gl(r["meaning"], G)) for i, r in enumerate(rows)]
+    card = [r for r in rows if r["card"]][0]
+    ex = {"form": 10, "direction": "production" if production else "comprehension", "graded": "auto",
+          "hint": {"first": "", "gloss_hit": "", "picture": None}, "sentence": None, "trans": "",
+          "unit": word["key"], "judge_lang": code, "near": [], "accept": [], "help": [],
+          "word": {"key": word["key"], "head": word["head"], "level": word["level"], "rank": word["rank"]},
+          "answer": "%s — %s" % (card["head"], card["meaning"]),
+          "match": {"topic": topic, "pictures": pics,
+                    "rows": [{"key": r["key"], "head": r["head"], "meaning": r["meaning"], "card": r["card"]}
+                             for r in rows]},
+          "markdown": _block("match-translations", [
+              ("prompt", prompt + "[^o]" + ("[^p]" if pics else "")),
+              ("direction", "translation-to-target" if production else "target-to-translation")], items)}
+    o = dict(origin_of(None, added), source="pictogram" if pics else "dictionary",
+             says=("Words you have met%s, matched with %s." % (
+                 " of the topic “%s”" % topic if topic else "",
+                 "ARASAAC pictograms" if pics else "the meanings this pack gives them")))
+    if pics:
+        o["licence"] = "CC BY-NC-SA 4.0"
+        o["pictogram"] = {"id": card["pic"], "credit": CREDIT_SHORT, "licence": "CC BY-NC-SA 4.0"}
+    ex["origin"] = o
+    ex["footnotes"] = _note(o, sorted(r["pic"] for r in rows) if pics else [])
+    ex["label"] = label_of(ex)
+    ex["sentence_view"] = ex["translation"] = None
+    return ex
+
+
 def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
     """One exercise for `unit`.
 
@@ -1210,6 +1397,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
     if recall:
         direction = "production"
     st = stage(sched)
+    strict = _strict(pack)
     typed = cfg.get("typed", True)
     # KEPT ON FORM 1 (the word's own choice, wordstore.keep_on_form1): where typing the target
     # script is a barrier, the word is asked from the bank in production, whatever its stage;
@@ -1258,6 +1446,15 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
         if want_trans and not u["trans"]:
             chosen = [s for s in cands if s["trans"] == want_trans]
             cands = chosen or cands
+    shelf = cfg.get("shelf") if isinstance(cfg.get("shelf"), dict) else None
+    if shelf and shelf.get("name"):
+        # A BOOK'S OR A VIDEO'S TOPIC (a0.8.1, workstream 10.2): its own chunks first where the word has some there
+        # (they are what the person is reading or watching); asked "only sentences from this book", only them, and a
+        # word with none is not asked (wordstore counts it, and the study page says how many)
+        mine = [x for x in cands if (x.get("ref") or "").startswith("chunk:%s:" % shelf["name"])]
+        if shelf.get("only") and not mine:
+            return None
+        cands = mine or cands
     if recall:
         # only a sentence a person translated: a word with none is not asked in recall (wordstore leaves it out of
         # the new words, and the pair's page counts it), never taught another way inside it
@@ -1310,12 +1507,12 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
             return None
     elif direction == "comprehension":
         form = 8 if st == "new" and pic and one_pic and rng.random() < 0.34 else 5
-        if form == 5 and _meaning_here(s, trans, added, fb) is None:
+        if form == 5 and _meaning_here(s, trans, added, fb, strict) is None:
             # THE RIGHT MEANING IS THE ONE THIS SENTENCE CARRIES (banca is "bench" on the
             # park's banca, not the word's first translation).  An unsorted sentence of a
             # word with several translations carries none we know: another sentence, or
             # the word is asked the other way.
-            sorted_ = [x for x in cands if _meaning_here(x, trans, added, fb) is not None]
+            sorted_ = [x for x in cands if _meaning_here(x, trans, added, fb, strict) is not None]
             if sorted_:
                 s = _pick_sentence(sorted_, sched.get("history"), set(known or ()), rng)
             else:
@@ -1335,7 +1532,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
                 and 2 <= len(build_pieces(pack, code, s["src"])) <= BUILD_MAX_WORDS:
             choices.append(3)
         form = rng.choice(choices)
-    if form == 5 and not meanings and _meaning_here(s, trans, added, fb) is None:
+    if form == 5 and not meanings and _meaning_here(s, trans, added, fb, strict) is None:
         form = 1
     # the picture choice's two ways round, drawn here rather than in its branch below (where it was drawn, with the
     # same number from the same generator: nothing drawn changes) so its type is known before it is made
@@ -1348,16 +1545,28 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
     off = types_off(cfg) if not recall else set()
     ty = type_of(form, direction, variant8)
     if ty in off:
-        can = _can(s, cands, trans, added, fb, typed, pack, code, meanings if alone else typed_meaning, pic, one_pic)
+        can = _can(s, cands, trans, added, fb, typed, pack, code, meanings if alone else typed_meaning, pic, one_pic,
+                   strict)
         pick = next((x for x in NEAREST[ty] if x not in off and can.get(x)), None)
         if pick is None:
             return None
         form, direction, variant8 = TYPE_FORMS[pick]
-        if form == 5 and _meaning_here(s, trans, added, fb) is None:
-            s = _pick_sentence([x for x in cands if _meaning_here(x, trans, added, fb) is not None],
+        if form == 5 and _meaning_here(s, trans, added, fb, strict) is None:
+            s = _pick_sentence([x for x in cands if _meaning_here(x, trans, added, fb, strict) is not None],
                                sched.get("history"), set(known or ()), rng)
         if form in (6, 7, 8) and s is not None:
+            if shelf and shelf.get("only"):
+                return None            # only the book's sentences were asked for: never the word alone instead
             s, meanings = None, (meanings if alone else typed_meaning)
+    # A MATCH (a0.8.1, workstream 11), now and then, for a word met already: drawn with a generator of its own, so
+    # every other draw is the one it was (tests/test_wordgen.py), and only where the store says which words were met;
+    # never for a word kept on form 1 (its own choice: always the bank, words_door's "kept on the bank")
+    if not recall and cfg.get("met") is not None and pack is not None and st != "new" and not form1 and not \
+            (shelf and shelf.get("only")):
+        m = _match(pack, word, cfg, direction, off, here, code, gloss,
+                   random.Random("%s|%s|match" % (seed, u["key"])), added)
+        if m is not None:
+            return m
     hinted = form == 1 or (form == 2 and st != "mature") or (form == 5 and st != "mature")
     # "cards": a reading or transliteration on the cards, as a deck's vocab card has
     # them; "always": also after a meaning choice; "off": nowhere.
@@ -1381,13 +1590,17 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
     if form in (1, 2, 3, 4, 5, 9):
         answer = s["form"]
         src = s["src"]
+        # A COMPOUND IS ONE THING (a0.8.1, workstream 3's page side): every piece of the card's word, wherever it
+        # stands -- دوستت and دارم, "rufe" and "an" -- is marked, blanked and kept out of the harder words alike
+        pieces = pieces_of(pack, s)
+        gaps = _gaps(s, pieces) if form in (1, 2) else [(s["at"], s["len"])]
         # A HARDER WORD THE SENTENCE HOLDS (docs/words.md, "help"): its meaning on a tap, where the
         # sentence is drawn as written -- the blanks and the meaning choice.  Not on build the
         # sentence, whose pieces are the controls and whose translation is shown, and never on the
         # full sentence, whose target sentence is the answer: a word of it would be given away.
         # The harder word is never one of the bank's or the choice's wrong answers either: a tap
         # would name that option.
-        helps = help_of(s) if form in (1, 2, 5) else []
+        helps = help_of(s, pieces) if form in (1, 2, 5) else []
         ex["help"] = [{"word": h["word"], "gloss": h["gloss"], "side": h["side"], "nth": h["nth"]}
                       for h in helps]
         help_keys = [h["key"] for h in helps]
@@ -1402,7 +1615,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
         # whole sentence have none (it would give the order, or the answer, away).
         said = {"reading": "", "translit": ""}
         if form in (1, 2, 5) and cfg.get("reading", "cards") != "off" and L.script != "latin":
-            said = sentence_reading(code, src, (s["at"], s["len"]) if form in (1, 2) else None)
+            said = sentence_reading(code, src, gaps if form in (1, 2) else None)
         read_fields = [("reading", said["reading"]), ("transliteration", said["translit"])]
         # THE WORD WRITTEN WITH OR WITHOUT ITS SPACE IS THE SAME ANSWER: a sentence writing می کنم (the verb
         # prefix apart, as much of the Web does) accepts میکنم and می‌کنم, and one writing the word joined
@@ -1420,13 +1633,29 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
             # a person translated, and building and the whole sentence never take a sentence with no translation.
             ex["machine"] = {"text": _clean(src), "when": "now" if form in (1, 2) else "after"}
         if form in (1, 2):
-            text = "[%s[[w]]%s]{tl}" % (_part(before).lstrip(), _part(after).rstrip())
+            # one blank a place: the card's own `w`, and `w2`, `w3` for a piece standing apart (the renderer reads each
+            # as a blank, and the typed ones are joined in their order: "rufe an")
+            names, text, end, more = {}, "", 0, 1
+            for k, (a, n) in enumerate(gaps):
+                if a == s["at"]:
+                    names[(a, n)] = "w"
+                else:
+                    more += 1
+                    names[(a, n)] = "w%d" % more
+                text += (_part(src[end:a]).lstrip() if k == 0 else _part(src[end:a])) + "[[%s]]" % names[(a, n)]
+                end = a + n
+            text = "[%s%s]{tl}" % (text, _part(src[end:]).rstrip())
+            # the pieces' own rows, and the answer said and judged as the compound written whole: "rufe … an"
+            # shown, "rufe an" typed (the page joins its fields in their order)
+            extra_rows = [(names[g], _clean(src[g[0]:g[0] + g[1]])) for g in gaps if names[g] != "w"]
+            said_whole = " … ".join(_clean(src[a:a + n]) for a, n in gaps)
+            typed_whole = " ".join(_clean(src[a:a + n]) for a, n in gaps)
             what = "Complete the sentence."
             if s["source"] == SOLO:
                 # A SENTENCE WITH NO TRANSLATION: the cue is the word's meaning, where a translated
                 # sentence would be -- the unit's translation for a split word, the dictionary's gloss
                 # otherwise, and every meaning for a sentence of a word with several (nothing says which)
-                here = _meaning_here(s, trans, added, fb)
+                here = _meaning_here(s, trans, added, fb, strict)
                 cue = [here] if here else ([t["shown"] for t in trans] or meanings)
                 ex["cue"] = cue
                 # the cue is a mark of its own ({no-bold}), as a translation is: the study page sets it on a line of
@@ -1440,18 +1669,21 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
             if form == 1:
                 bank = _distractors(pack, word, OPTIONS - 1, rng, mature=st == "mature",
                                     right=[answer, word["head"]], code=code, avoid_keys=help_keys)
-                shown = tidy_options([answer] + [_like_form(pack, k, v, answer) for v, k in bank], code)
-                rows = ["- [w] %s" % _tl(shown[0])] + ["- [ ] %s" % _tl(v) for v in shown[1:]]
+                shown = tidy_options([answer] + [x for _n, x in extra_rows] +
+                                     [_like_form(pack, k, v, answer) for v, k in bank], code)
+                rows = ["- [w] %s" % _tl(shown[0])] + ["- [%s] %s" % (nm, _tl(x)) for (nm, _x), x in zip(
+                    extra_rows, shown[1:])] + ["- [ ] %s" % _tl(v) for v in shown[1 + len(extra_rows):]]
             else:
                 fields += [("answer-mode", "typed"), ("hint", "first-letter" if hinted else "")]
                 # several rows for one slot are the answers the typed blank accepts
-                rows = ["- [w] %s" % _tl(x) for x in [answer] + same]
+                rows = ["- [w] %s" % _tl(x) for x in [answer] + same] + ["- [%s] %s" % (nm, _tl(x))
+                                                                         for nm, x in extra_rows]
                 ex["hint"]["first"] = fold(answer, code)[:1] if hinted else ""
             fields.append(("text", text))
             fields += read_fields
             ex["markdown"] = _block("fill-blanks", fields, rows)
-            ex["answer"] = answer
-            ex["accept"] = [fold(answer, code)] + same
+            ex["answer"] = said_whole if extra_rows else answer
+            ex["accept"] = [fold(typed_whole, code)] if extra_rows else [fold(answer, code)] + same
             ex["near"] = sorted({fold(f, code) for f in _forms(pack, word["key"])} - set(ex["accept"])
                                 | {fold(n, code) for n in near_words}) if form == 2 else []
             ex["hint"]["gloss_hit"] = s["hit"] if hit else ""
@@ -1493,8 +1725,8 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
             # holding a coloured piece (markdown/exlex/segcolour.py), so a right-to-left
             # sentence stays one run in its own order.  Bold (**…**) is not read inside a
             # […]{tl} run and was shown as asterisks.
-            marked = marked_run(sentence_view(s, code))
-            right = _meaning_here(s, trans, added, fb)
+            marked = marked_run(sentence_view(s, code, pieces))
+            right = _meaning_here(s, trans, added, fb, strict)
             every = [t["shown"] for t in trans] + meanings + ([word["gloss"]] if word.get("gloss") else [])
             others = _distractors(pack, word, OPTIONS - 1, rng, mature=st == "mature", want="gloss",
                                   right=every + [h["gloss"] for h in helps], avoid_keys=help_keys, avoid_trans={t["trans"] for t in trans}, code=code)
@@ -1613,7 +1845,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
     # THE SENTENCE AND ITS TRANSLATION, AS DATA (a0.8.1, workstreams 4 and 5): what the study page sets in blocks of
     # their own, opens a word of on a tap and copies.  Only for the forms that hold a sentence; the translation only
     # where a person wrote one (a sentence with no translation has none, and a machine's reading is never this)
-    ex["sentence_view"] = sentence_view(s, code) if s is not None and form in (1, 2, 3, 4, 5, 9) else None
+    ex["sentence_view"] = sentence_view(s, code, pieces_of(pack, s)) if s is not None and form in (1, 2, 3, 4, 5, 9) else None
     ex["translation"] = translation_of(s, gloss) if s is not None and form in (1, 2, 3, 4, 5, 9) else None
     if picture_used:
         ex["markdown"] = ex["markdown"].replace(footref, footref + "[^p]", 1)

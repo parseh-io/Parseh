@@ -87,9 +87,11 @@ class Draws(TG.Base):
         self.assertEqual(a, b)
 
     def test_type_of_names_every_form(self):
-        self.assertEqual({wordgen.type_of(*v) for v in wordgen.TYPE_FORMS.values()}, set(wordgen.TYPE_IDS))
-        for t in wordgen.TYPE_IDS:
-            self.assertEqual(set(wordgen.NEAREST[t]), set(wordgen.TYPE_IDS) - {t}, t)
+        # the ladder's types (a0.8.1 lane F: the match's two are no form of the ladder, and never a nearest one)
+        self.assertEqual({wordgen.type_of(*v) for v in wordgen.TYPE_FORMS.values()}, set(wordgen.LADDER_IDS))
+        self.assertEqual(set(wordgen.TYPE_IDS), set(wordgen.LADDER_IDS) | set(wordgen.MATCH_TYPES))
+        for t in wordgen.LADDER_IDS:
+            self.assertEqual(set(wordgen.NEAREST[t]), set(wordgen.LADDER_IDS) - {t}, t)
 
 
 class Store(TW.Base):

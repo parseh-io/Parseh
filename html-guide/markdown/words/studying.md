@@ -1,7 +1,7 @@
 ---
 title: Studying words
 weight: 4
-description: The study page — the eight kinds of exercise and which one a word gets, typed answers and the hint, one letter off, another word wanted, I was right, rating a translation or a flip card, and Skip.
+description: The study page — the kinds of exercise and which one a word gets, the match of words met, typed answers and the hint, one letter off, another word wanted, I was right, rating a translation or a flip card, and Skip.
 ---
 
 **Study**, on the pair's page, opens the study page. It shows one word at
@@ -24,7 +24,7 @@ learning, added by you, new.
 When nothing is left, the page says **Nothing more to study now**, and when
 the next word is due.
 
-## The eight kinds of exercise
+## The kinds of exercise
 
 The door draws its exercises with the studio's own: the same blanks,
 choices and cards you meet on a document's page and in a deck.
@@ -39,6 +39,7 @@ choices and cards you meet on a document's page and in a deck.
 | 6 | **The word card** | the meaning; type the word. Turned round, the word; type the meaning |
 | 7 | **The picture card** | an ARASAAC pictogram; type the word. No gloss language is involved |
 | 8 | **The picture choice** | the word and four pictograms; or one pictogram and four words |
+| 10 | **The match** | about four words you have already met, of one topic, and their pictograms, or their meanings where a word has none; put each in its place |
 
 Cards 6 and 7 can be **flip cards** instead, which you turn and rate
 yourself: **A word with no sentence** in the [settings](settings.md).
@@ -48,7 +49,8 @@ Over each exercise a line says what it asks: **Choose the missing word**,
 sentence**, **Choose the meaning**, **Type the word** or **Type the
 meaning**, **Recall the word** or **Recall the meaning** on a flip card,
 **Type the word for the picture**, **Name the picture**, **Choose the
-picture** and **Choose the word for the picture**. The word a question asks
+picture**, **Choose the word for the picture**, **Match the pictures** and
+**Match the meanings**. The word a question asks
 about is in colour, in every language, and a field you type in is set in
 the language it expects: the meaning of a Persian word is typed left to
 right, in English.
@@ -78,6 +80,30 @@ always comes first. **The whole sentence**
 only ever uses a whole sentence translated directly, never one that went
 through a third language or a passage cut from a longer text. The picture
 cards leave out the pictograms ARASAAC marks as violence or sex.
+
+### The match {#the-match}
+
+Now and then, when a word you have already answered comes back, the door
+asks it in a **match** instead: the word and about three others **you have
+met before**, all of one topic (the topic you chose to study first, else the
+most everyday one), and their pictures. If one of the four has no
+pictogram, the match is of their meanings. The topic is named over the
+match, and the pictograms are credited under it, as on the picture
+choice. The words go in the order of your direction: from the meaning to
+the word, you put each word beside its picture or meaning; from the word
+to the meaning, each picture or meaning beside its word.
+
+- **Fill a place.** Tap a place, then the word in the list that opens; or
+  tap a word, then its place. On a computer you can also drag it there.
+  **Check** asks for every place to be filled.
+- **Only the word that was due counts.** Its row is the answer: right or
+  wrong, it is scheduled as any other answer. The other words were not
+  due, and their places can be guessed by elimination, so their schedules
+  do not change; the verdict says which of them you put in the wrong place.
+- **Two lines in Types of exercise**, **Match** and **Match with
+  pictures**, both ticked at first. Untick **Match with pictures** and the
+  match is always of meanings; untick both and it is never asked.
+  [Recall](settings.md#recall) never asks a match.
 
 ## The sentence, its words and its translation {#the-sentence}
 

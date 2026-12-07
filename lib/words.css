@@ -49,6 +49,17 @@ html[data-mode=mobile] .wd-chooser .wd-btn,html[data-app] .wd-chooser .wd-btn{mi
 .wd-rname{font-weight:600;min-width:7em}
 .wd-rcount{flex:1;color:var(--dim,#6b5f65);font-size:13.5px}
 .wd-range{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+/* a0.8.1 lane F (workstream 10): the levels ticked, several at once; the filter named over the exercise */
+.wd-lv-pick{border:0;margin:0;padding:0;min-width:0}
+.wd-lv-legend{padding:0;margin:4px 0 0;font-size:13.5px;color:var(--dim,#6b5f65)}
+.wd-lv-box{display:flex;align-items:center;gap:10px;min-height:48px;cursor:pointer}
+.wd-lv-box input{width:20px;height:20px;margin:0;accent-color:var(--accent,#bd3050)}
+.wd-lv-none .wd-lv-box{cursor:default;opacity:.55}
+.wd-lv-only{display:flex;align-items:center;gap:8px;min-height:48px}
+.wd-lv-only input{width:20px;height:20px;margin:0;accent-color:var(--accent,#bd3050)}
+.wd-lv-only[hidden]{display:none}
+.wd-lv-says{flex-basis:100%;margin:2px 0;font-size:14px}
+.wd-study-filter{margin:-4px 0 10px;font-size:14px;color:var(--dim,#6b5f65)}
 .wd-settings summary{cursor:pointer}
 .wd-set{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;
   border-top:1px solid var(--rule,#e3d9dd)}
