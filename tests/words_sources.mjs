@@ -188,7 +188,9 @@ for (const phone of [false, true]) {
   const st = await open(ctx, '/words/en-fa/study', 'study en-fa ' + where);
   const r = await studied(st);
   eq([r && r.unit, r && r.form], ['dog', 1], where + ': dog, new, as a bank cloze');
-  const hit = st.locator('#study-stage .ex-prompt .seg-colour');
+  // the gloss line is a block of its own since a0.8.1 (lane D, workstream 4): [data-wd-gloss], in its language and direction
+  const hit = st.locator('#study-stage [data-wd-gloss] .seg-colour');
+  eq(await st.locator('#study-stage [data-wd-gloss]').evaluate(e => [e.lang, e.dir]), ['fa', 'rtl'], where + ': the Persian gloss line right to left');
   eq(await hit.allTextContents(), ['سگ'], where + ': the Persian gloss word coloured in its line');
   assert(await st.locator('#btn-hint').isHidden(), where + ': no Hint is offered for what the line already shows');
   if (phone) eq(await sideways(st), 0, where + ': nothing sideways');

@@ -1844,6 +1844,148 @@ nowhere: the page remembers it in `MACH` until it is closed.
   `tests/fixtures/translators/fixedline.py`, in the app mode at 390 px; with `PARSEH_MT_FROM=<an mt/>` also a
   real model, never fetched).
 
+### The exercise's sentence, its words and its translation (a0.8.1, lane D: workstreams 4 and 5)
+
+- **Data** (`wordgen.make`, forms 1 to 5): `ex["sentence_view"]` = `sentence_view(s, code)` = `{"text", "lang", "dir",
+  "marks": [[start, length], ...]}` -- the sentence as the exercise writes it (`_clean`ed) and the spans that are the
+  card's word, in UTF-16 units (the page's).  A list of spans, so a word of several pieces (the compound verbs of
+  workstream 3) needs no new shape: `wordgen.marked_run(view)` (the meaning choice's coloured run) and `words.js`
+  `markedSentence(view)` / `gapped(view)` are the one place each side draws the marks.  `ex["translation"]` =
+  `translation_of(s, gloss)` = `{"text", "lang", "dir"}` for a sentence a person translated (`dst`), None for a
+  source 5 sentence (no `dst`) and for forms 6 to 8; a pivoted pair's is shown plainly, as the cue shows it (the
+  ⓘ sheet says it came through a third language).  `exercise_view` adds `translation.html` =
+  `wordspage.translation_html`: the translation written as an `explanation-correct` and drawn by the renderer
+  (`htmlgen._ex_explanations`, the decks' block, `.ex-explanation ex-explanation-neutral`), taken out of that drawing
+  and given `lang`, `dir` and `data-wd-translation`.  A cloze's cue for a sentence with no translation is a mark of
+  its own: `The word means: [meaning]{no-bold}`.
+- **Blocks** (`words.js` `layoutBlocks`): the prompt keeps the instruction; the prompt's `{no-bold}` run (the
+  translation, a cue) moves into `div.wd-gloss[data-wd-gloss|data-wd-cue]` with the gloss language's `lang`/`dir`;
+  the meaning choice's target run moves into `div.wd-sentence[data-wd-sentence]` with the target's; a cloze's
+  `.ex-fill` (already its own line with `lang`/`dir`) is marked `data-wd-sentence`; the full sentence's
+  `.ex-translate-text` gets the gloss's `lang`/`dir`.  A wrong verdict's answer is `[data-wd-answer]`, a line of its
+  own in `judge_lang`.  After the check (`afterAnswer`, right or wrong): `translation.html` is appended to the
+  exercise, after any explanation of its own; forms 3 and 4 get the sentence under the body (`markedSentence`).
+  Before the check the translation is in the page only where the form shows it as the question (1 to 4).
+- **A tap on a word** (`wordsInto`: `Intl.Segmenter` word segments, else a letters regex, each a
+  `span.wd-w[role=button]`; the gap, the word in colour, a harder word's button, the transliteration left out).
+  POST `/words/api/look {code, gloss, text, closed}` -> `wordspage.look_word`: the pack's entry by the form
+  (`wordstore._pack_key`), then `lookup.look_up(code, text)` (inflected forms, unspaced scripts, short words the pack
+  leaves out), a headword the pack has given the pack's meanings (gloss language), else the dictionary's
+  (`_dictionary_meanings`: senses in the gloss language, an English entry's translation table, else its senses with
+  `in` saying their language).  `closed` = the asked word's key while the exercise is open: a word that resolves to
+  it answers `{"state": "closed"}`.  The asked word in colour is `[data-wd-asked]`, a control that says "opens after
+  the answer" (left plain, Chrome's touch adjustment moved a finger's tap to the neighbouring word and opened it);
+  after the check it and a cloze's gap open (`data-wd-asked-open`).  The answered body is inert except the cloze's
+  line (`lockBody`: its fields read-only, a tap on its gap taken by the page's capture listener).  The cloud
+  (`[data-wd-cloud]`) says where its entry came from and offers **Add to my words…** (`addWord(null, head)`: the
+  door's own Add a word, opened on the word).  It counts as nothing: no hint, no answer.  `.sheet .fa:hover` (the
+  renderer's, which lit the whole sentence and stayed lit after a tap on a touch screen) is off on the study page;
+  a harder word's button is no longer widened sideways inside a sentence (its neighbours are controls now).
+- **Copy** (`lib/roundtrip.js` `RT.copy`: the app's `ParsehApp.copyText`, read back; else the browser's clipboard;
+  else `execCommand`): **Copy the sentence** (`data-wd-copy`) before the answer on forms 1, 2 (with `___` for the
+  gap) and 5, after it on every form with a sentence (whole); **Copy the translation** (`data-wd-copy-tr`) after the
+  answer where there is one.
+- Tests: `tests/words_sentence.mjs` (`tests/words_sentence_harness.py`: English glossed in Persian and in Italian,
+  Japanese, dictionaries with the short words), `tests/app_words_sentence.mjs` (a device whose computer is
+  SIGSTOPped: the cloud from the device's dictionary, the copy, the translation).
+
+## The types of exercise (a0.8.1, lane D: workstream 6)
+
+One menu on the pair's page, **Types of exercise** (`typesCard` in `lib/words.js`, `details[data-wd-types]`, a block
+of its own after "Settings of this pair"): a box per type, in `wordgen.TYPES` order, each with its name and a line on
+what it is. The ten types are what a learner tells apart, not the forms: a form asked the other way round, or by a
+picture, is a type of its own.
+
+| id | name | drawn as (`wordgen.TYPE_FORMS`) |
+|---|---|---|
+| `meaning` | Choose the meaning | form 5 |
+| `bank` | Choose the missing word | form 1 |
+| `typed` | Type the missing word | form 2 |
+| `build` | Build the sentence | form 3 |
+| `whole` | Translate the whole sentence | form 4 |
+| `word` | The word from its meaning | form 6, production |
+| `word_meaning` | The meaning of a word | form 6, comprehension |
+| `picture_word` | The word for a picture | form 7 |
+| `picture_choice` | Choose the picture | form 8, the pictures as options |
+| `picture_name` | Choose the word for a picture | form 8, the words as options |
+
+**Stored.** `build` and `whole` are the settings `build_sentence` (default off) and `full_sentence` (default on): their
+two rows left "Settings of this pair" for this menu, and their stored values did not move. Every other unticked type
+is in the new setting `types_off` (a list of ids, kept in `wordgen.TYPE_IDS` order; default `[]`), in `pair.json`
+with the rest, so it travels in the pair's `wordpair:` unit like any setting (the newest wins). `wordgen.types_off(cfg)`
+is the union. `wordstore.set_settings` refuses a change that would leave no type on ("At least one type of exercise
+stays ticked: with none, no word could be asked.", 400).
+
+**Drawn.** `make()` draws the form as it always did; then, if its type (`wordgen.type_of`) is off, the word gets the
+first type of `wordgen.NEAREST[type]` that is on and that the word's material allows (`_can`: a sentence, a
+translated sentence of a direct source for build and whole, a sentence that carries a meaning, a meaning alone, a
+pictogram, a single-name one for the choices). Moving to form 5 re-picks a sentence that carries its meaning; moving
+to forms 6–8 drops the sentence. No type fits: `make()` returns None and the word is not asked (it waits). The
+picture choice's two ways round are drawn before this (`variant8`), with the same number from the same generator as
+before, so with every type on nothing drawn changes and no extra number is drawn (`tests/test_wordgen.py` passes
+unchanged, and `tests/test_wordtypes.py` compares the draws with `types_off: []`).
+
+**Said before it is kept.** A change in the menu is not saved at once: `POST /words/api/types-check {off}` answers
+`{left_out, of}` (`wordspage.types_left_out`: the pack's words, within the pair's lowest source, that none of the types
+left on can ask; it counts from the pack's tables, so a word whose only sentence carries no sorted meaning may be
+counted as askable by "Choose the meaning"), and the menu says "This leaves out N words of M: …" with **Keep this
+choice** and **Put it back**. The last ticked box is disabled, with the line "One type stays ticked: with none, no word
+could be asked." under the list.
+
+In the app the menu is the same page, the count comes from the pack the device holds, and the choice syncs as the
+pair's settings do.
+
+## Recall, a way of practising chosen per pair (a0.8.1, lane D: workstream 7)
+
+The owner's case: Persian glossed in English is learned the door's own way; English glossed in Italian is practised
+for **recall** -- he reads and hears English like a native and wants the words to come when he writes and speaks.
+
+**The setting.** `practice`: `"door"` (the default) or `"recall"`, in `pair.json` with the pair's other settings (so
+in its `wordpair:` sync unit; another pair is untouched). On the pair's page, "How this pair is practised"
+(`practiceCard`, `section[data-wd-practice]`, a block of its own before "Types of exercise"): two radio rows, each
+with a sentence on what it is for, saved at once.
+
+**What recall asks** (`wordgen.make`, `recall = cfg["practice"] == "recall"`):
+
+- always from the language of the glosses to the language practised: `direction` is "production" whatever the pair's
+  own direction (which stays stored, for the door's way);
+- only sentences a person translated, directly (`wordgen.recall_ok`: source 1-3 with a `dst` -- Tatoeba, Wiktionary's
+  examples, the person's own glossed chunks; never a pivot, a sentence with no translation, a machine's reading, nor a
+  word's own sentence added by hand with no translation). A word with none gives None: it is not asked, and
+  `wordstore._new_candidates(recall=True)` never brings it in as new (`_Info.recallable`);
+- **the lighter step**: a word never answered (stage "new") is asked once in the typed cloze (form 2; form 1 where
+  typing is off), its sentence's translation as the cue; from its next showing on it is the **recall card** (form 9).
+  A word already met -- learned the door's way -- is a recall card at once, when it is next due;
+- the types of exercise (workstream 6) are not consulted: recall is the set {Type the missing word, the recall card};
+  the menu says so while recall is on and keeps the door's choice for when the pair goes back.
+
+**The recall card (form 9, "Recall the sentence").** A `translate-sentence` block like form 4, its prompt "Say it in
+<language>: write the sentence, or think it, then show the answer.", the translation as the text with the card's
+word marked in it (`hit`). `graded: "self"`; `recall.forms` = the word's head, the sentence's form and the pack's
+forms. On the study page the button is **Show the answer**, typing is optional, and the renderer's own Compare is
+taken off (it would judge the sentence). After it: "Compare yours with the sentence, and grade how well the word
+came."; the line `[data-wd-found]` -- `POST /words/api/found {forms, typed}` (`wordgen.found_in`: a whole word of what
+was typed, folded as a typed answer is; a run of it in an unspaced script) says "The word is in what you wrote:
+“ran”." or "“run” is not in what you wrote, in any of its forms.", or "Nothing typed: compare the sentence you thought
+of."; the sentence with the word marked, what was typed still in its field, the translations people wrote, and the
+rating bar. The machine never marks the sentence right; the person's grade schedules the word (`result: "self"`).
+Everything of workstreams 4 and 5 holds: the blocks, a tap on a word after the answer, Copy the sentence / the
+translation.
+
+**Switching** changes no schedule file. A word learned the door's way gets its first recall card at its existing due
+date and is scheduled by that grade from then on; a word met in recall, back on the door's way, is drawn by its stage
+as any word (its recall answers are ordinary answers in its history, `form: 9`).
+
+**What recall can reach**, on the pair's page under the two ways: `wordstore.recall_reach` per level, "Level 5: 531 of
+5419 words cannot be practised for recall: no translated sentence." Measured on the owner's own pack
+(`Parseh-mine/corpus/en-it.words.db`, read-only, 2026-12-07): words with a directly translated sentence, level 4 2,665
+of 2,764 (96 %), level 5 4,888 of 5,419 (90 %), level 6 26,236 of 28,696 (91 %). The second evaluation's builds
+(`data/levels.json`, s4a: words with three or more usable translated sentences, a lower bound) give for levels 4/5/6:
+en-it 81/51/20 %, en-de 87/66/27 %, en-ja 78/48/18 %, en-fa 93/78/31 %.
+
+In the app the device asks recall from the pack it holds and judges "found" on its own server: it works with its
+computer away (`tests/app_words_sentence.mjs`, with the setting made on the computer and brought by the sync).
+
 ## Sync
 
 `words/<pair>/schedule/<file>.json` is a `progress` unit (`wordprog:`), newest answer wins, never asked;

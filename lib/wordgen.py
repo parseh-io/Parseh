@@ -64,7 +64,8 @@ sys.path.insert(0, HERE)
 import languages                                              # noqa: E402
 
 FORMS = {1: "bank cloze", 2: "typed cloze", 3: "build the sentence", 4: "full sentence",
-         5: "meaning choice", 6: "gloss card", 7: "picture card", 8: "picture choice"}
+         5: "meaning choice", 6: "gloss card", 7: "picture card", 8: "picture choice",
+         9: "recall card"}
 MATURE_DAYS = 21              # Anki's line between young and mature
 BUILD_MAX_WORDS = 8           # "short sentences only" for form 3: words, or an unspaced script's segments
 SEGMENT_MAX = 8               # the longest piece the segmenter of an unspaced script tries (as lookup's)
@@ -102,6 +103,29 @@ def fold(word, code):
     import lookup                                              # noqa: E402  (heavy only on first use)
     L = languages.get_or_default(code)
     return lookup._fold(lookup._bare(word or "", L), L)
+
+
+def found_in(typed, forms, code):
+    """RECALL'S ONE MACHINE JUDGEMENT (a0.8.1, workstream 7): whether the card's word, in any of its `forms`, is in
+    the sentence the person typed -- a whole word of it (folded as the door folds a typed answer), or for an unspaced
+    language a run of it.  The form found, as the list gives it, or None.  The sentence as a whole is never judged."""
+    L = languages.get_or_default(code)
+    have = fold_text(typed, code)
+    if not have:
+        return None
+    padded = " %s " % have
+    for f in forms:
+        want = fold_text(f, code)
+        if want and ((" %s " % want) in padded if L.spaced else want in have):
+            return f
+    return None
+
+
+def recall_ok(s):
+    """A sentence recall may ask (workstream 7): one a person translated, directly, into the language of the glosses
+    -- Tatoeba's direct translations, Wiktionary's examples, the person's own glossed chunks; never a translation
+    through a third language, a sentence with no translation, nor a machine's reading."""
+    return s is not None and s["source"] < PIVOT and bool(s.get("dst"))
 
 
 def fold_text(text, code):
@@ -240,10 +264,138 @@ def _glossline(dst, hit, G):
     return "[[%s[%s]{%s}%s]]" % (line[:at[0]], line[at[0]:at[1]], MARK_COLOUR, line[at[1]:])
 
 
+# ---------------------------------------------------------------- the types of exercise (a0.8.1, workstream 6)
+
+# EVERY TYPE THE DOOR DRAWS, AS A LEARNER TELLS THEM APART: a form asked the other way round, or by a picture, is a
+# type of its own.  (id, name, what it is) in the order the pair's page lists them.
+TYPES = (
+    ("meaning", "Choose the meaning", "a word in colour in its sentence; pick what it means from four"),
+    ("bank", "Choose the missing word", "a sentence with a gap; pick the word from four"),
+    ("typed", "Type the missing word", "a sentence with a gap; type the word"),
+    ("build", "Build the sentence", "the translation; put the sentence's words in order"),
+    ("whole", "Translate the whole sentence", "the translation; type the whole sentence"),
+    ("word", "The word from its meaning", "the meaning alone; type the word, or recall it on a flip card"),
+    ("word_meaning", "The meaning of a word", "the word alone; type its meaning, or recall it on a flip card"),
+    ("picture_word", "The word for a picture", "a pictogram; type the word, or recall it on a flip card"),
+    ("picture_choice", "Choose the picture", "a word; pick its pictogram from four"),
+    ("picture_name", "Choose the word for a picture", "a pictogram; pick its word from four"),
+)
+TYPE_IDS = tuple(t[0] for t in TYPES)
+# what each type is drawn as: (form, direction, the picture choice's way round)
+TYPE_FORMS = {"bank": (1, "production", None), "typed": (2, "production", None), "build": (3, "production", None),
+              "whole": (4, "production", None), "meaning": (5, "comprehension", None),
+              "word": (6, "production", None), "word_meaning": (6, "comprehension", None),
+              "picture_word": (7, "production", None), "picture_choice": (8, "comprehension", True),
+              "picture_name": (8, "comprehension", False)}
+# THE NEAREST TYPE, for a word whose exercise would have been of an unticked one: the same thing asked in a
+# sentence first (the easier before the harder where the ladder has one), then the same way round without one,
+# then the rest
+NEAREST = {
+    "bank": ("typed", "meaning", "build", "whole", "picture_name", "word", "picture_choice", "word_meaning",
+             "picture_word"),
+    "typed": ("bank", "whole", "build", "meaning", "word", "picture_word", "word_meaning", "picture_name",
+              "picture_choice"),
+    "build": ("whole", "typed", "bank", "meaning", "word", "picture_word", "word_meaning", "picture_name",
+              "picture_choice"),
+    "whole": ("build", "typed", "bank", "meaning", "word", "picture_word", "word_meaning", "picture_name",
+              "picture_choice"),
+    "meaning": ("bank", "picture_choice", "word_meaning", "typed", "picture_name", "build", "whole", "word",
+                "picture_word"),
+    "word": ("word_meaning", "picture_word", "typed", "bank", "whole", "build", "meaning", "picture_name",
+             "picture_choice"),
+    "word_meaning": ("word", "meaning", "picture_choice", "picture_name", "bank", "typed", "picture_word", "build",
+                     "whole"),
+    "picture_word": ("picture_name", "word", "picture_choice", "word_meaning", "typed", "bank", "meaning", "build",
+                     "whole"),
+    "picture_choice": ("picture_name", "picture_word", "meaning", "word_meaning", "bank", "word", "typed", "build",
+                       "whole"),
+    "picture_name": ("picture_choice", "picture_word", "bank", "word", "meaning", "word_meaning", "typed", "build",
+                     "whole"),
+}
+
+
+def types_off(cfg):
+    """The types a pair does not use: those the person unticked (`types_off`), and build the sentence and the whole
+    sentence where their own settings (`build_sentence`, `full_sentence`, the menu's two rows) are off."""
+    off = {t for t in (cfg.get("types_off") or ()) if t in TYPE_IDS}
+    if not cfg.get("build_sentence"):
+        off.add("build")
+    if not cfg.get("full_sentence", True):
+        off.add("whole")
+    return off
+
+
+def type_of(form, direction, variant8=None):
+    """The type an exercise of `form` is, as the menu names it."""
+    if form == 6:
+        return "word" if direction == "production" else "word_meaning"
+    if form == 8:
+        return "picture_choice" if variant8 else "picture_name"
+    return {1: "bank", 2: "typed", 3: "build", 4: "whole", 5: "meaning", 7: "picture_word"}.get(form)
+
+
+def _can(s, cands, trans, added, fb, typed, pack, code, alone_meanings, pic, one_pic):
+    """Which types this word can be asked in, from what it has: a sentence, a translated one (built or typed whole),
+    a meaning a sentence carries, a meaning alone, a picture."""
+    whole_ok = s is not None and s["source"] < PIVOT and bool(s["dst"])
+    return {"bank": s is not None, "typed": s is not None and typed,
+            "build": whole_ok and 2 <= len(build_pieces(pack, code, s["src"])) <= BUILD_MAX_WORDS,
+            "whole": typed and whole_ok and bool(s["whole"]),
+            "meaning": s is not None and any(_meaning_here(x, trans, added, fb) is not None for x in cands),
+            "word": bool(alone_meanings), "word_meaning": bool(alone_meanings), "picture_word": bool(pic),
+            "picture_choice": bool(pic and one_pic), "picture_name": bool(pic and one_pic)}
+
+
+def sentence_view(s, code):
+    """THE SENTENCE IN THE LANGUAGE LEARNED, AS THE STUDY PAGE SETS IT IN A BLOCK OF ITS OWN (a0.8.1, workstream 4):
+    {"text", "lang", "dir", "marks": [[start, length], ...]} -- the sentence as the exercise writes it (cleaned as
+    a field is), and the spans of it that are the card's word.  A LIST OF SPANS, not one: the word of a compound
+    (a verb written in two pieces) will be several, and the page draws every span the same way (words.js
+    markedSentence).  Positions count UTF-16 code units, as the page's strings do."""
+    src = s["src"] or ""
+    at, n = int(s["at"] or 0), int(s["len"] or 0)
+    before, word, after = _part(src[:at]).lstrip(), _clean(src[at:at + n]), _part(src[at + n:]).rstrip()
+    L = languages.get_or_default(code)
+
+    def u16(t):
+        return len(t.encode("utf-16-le")) // 2
+    return {"text": before + word + after, "lang": L.code, "dir": L.dir,
+            "marks": [[u16(before), u16(word)]] if word else []}
+
+
+def marked_run(view):
+    """The sentence as one target-language run with every span of the card's word in colour (a segmented colour
+    run, `[[before[word]{crimson}after]]`): the meaning choice's sentence.  ONE FUNCTION FOR THE MARKING, over the
+    view's list of spans, so a word of several pieces is coloured in each."""
+    text, out, end = view["text"], [], 0
+    u = text.encode("utf-16-le")
+
+    def cut(a, b):
+        return u[a * 2:b * 2].decode("utf-16-le")
+    for at, n in sorted(view["marks"]):
+        out.append(cut(end, at))
+        out.append("[%s]{%s}" % (cut(at, at + n), MARK_COLOUR))
+        end = at + n
+    out.append(cut(end, len(u) // 2))
+    return "[[%s]]" % "".join(out)
+
+
+def translation_of(s, gloss):
+    """The whole sentence's translation as a person wrote it, shown after the answer (a0.8.1, workstream 4), or
+    None: a sentence with no translation (source 5) has none, and nothing else stands in for it.  A pivoted pair's
+    translation is shown as the door shows it everywhere, plainly; the ⓘ sheet says it came through a third
+    language."""
+    dst = _clean(s.get("dst") or "")
+    if not dst or s.get("source") == SOLO:
+        return None
+    G = languages.get_or_default(gloss)
+    return {"text": dst, "lang": G.code, "dir": G.dir}
+
+
 # WHAT AN EXERCISE ASKS, said over it in place of the renderer's subtype name ("Fill the blanks" over a
 # question with no blank was wrong): one label a form, and a card says which way it goes
 LABELS = {1: "Choose the missing word", 2: "Type the missing word", 3: "Build the sentence",
-          4: "Translate the sentence", 5: "Choose the meaning"}
+          4: "Translate the sentence", 5: "Choose the meaning", 9: "Recall the sentence"}
 
 
 def label_of(ex):
@@ -1053,6 +1205,10 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
     added = sched.get("added") if isinstance(sched.get("added"), dict) else None
     rng = random.Random("%s|%s" % (seed, u["key"]))
     direction = direction or cfg.get("direction") or "production"
+    # RECALL (a0.8.1, workstream 7): always from the language of the glosses to the language practised
+    recall = cfg.get("practice") == "recall"
+    if recall:
+        direction = "production"
     st = stage(sched)
     typed = cfg.get("typed", True)
     # KEPT ON FORM 1 (the word's own choice, wordstore.keep_on_form1): where typing the target
@@ -1102,7 +1258,11 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
         if want_trans and not u["trans"]:
             chosen = [s for s in cands if s["trans"] == want_trans]
             cands = chosen or cands
-    if added and added.get("sentence") and not cands:
+    if recall:
+        # only a sentence a person translated: a word with none is not asked in recall (wordstore leaves it out of
+        # the new words, and the pair's page counts it), never taught another way inside it
+        cands = [x for x in cands if recall_ok(x)]
+    if added and added.get("sentence") and not cands and not recall:
         own = _clean(added["sentence"])
         at = own.casefold().find(word["head"].casefold())
         if at >= 0:
@@ -1131,7 +1291,14 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
 
     fb = meanings[0] if meanings else None
     # which form
-    if s is None:
+    if recall:
+        # THE LIGHTER STEP FIRST: a word met for the first time is asked in the typed cloze, its sentence's
+        # translation as the cue (the bank where typing is off); from its next showing on it is the recall card.
+        # A word that already has answers -- learned the door's way -- is a recall card at once, when it is due.
+        if s is None:
+            return None
+        form = (2 if typed else 1) if st == "new" else 9
+    elif s is None:
         meanings = meanings if alone else typed_meaning
         if direction == "production":
             form = 7 if pic and (not meanings or (one_pic and rng.random() < 0.5)) else 6
@@ -1170,6 +1337,27 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
         form = rng.choice(choices)
     if form == 5 and not meanings and _meaning_here(s, trans, added, fb) is None:
         form = 1
+    # the picture choice's two ways round, drawn here rather than in its branch below (where it was drawn, with the
+    # same number from the same generator: nothing drawn changes) so its type is known before it is made
+    variant8 = rng.random() < 0.5 if form == 8 else None
+    if recall:
+        variant8 = None
+    # THE TYPES OF EXERCISE THE PERSON LEFT TICKED (a0.8.1, workstream 6): a form whose type is unticked gives way to
+    # the nearest ticked type this word can be asked in (NEAREST); the word is never held back for it.  None of
+    # this runs, nor draws a number, while every type the door draws today is ticked.
+    off = types_off(cfg) if not recall else set()
+    ty = type_of(form, direction, variant8)
+    if ty in off:
+        can = _can(s, cands, trans, added, fb, typed, pack, code, meanings if alone else typed_meaning, pic, one_pic)
+        pick = next((x for x in NEAREST[ty] if x not in off and can.get(x)), None)
+        if pick is None:
+            return None
+        form, direction, variant8 = TYPE_FORMS[pick]
+        if form == 5 and _meaning_here(s, trans, added, fb) is None:
+            s = _pick_sentence([x for x in cands if _meaning_here(x, trans, added, fb) is not None],
+                               sched.get("history"), set(known or ()), rng)
+        if form in (6, 7, 8) and s is not None:
+            s, meanings = None, (meanings if alone else typed_meaning)
     hinted = form == 1 or (form == 2 and st != "mature") or (form == 5 and st != "mature")
     # "cards": a reading or transliteration on the cards, as a deck's vocab card has
     # them; "always": also after a meaning choice; "off": nowhere.
@@ -1190,7 +1378,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
             w2 = _word(pack, k)
             if w2:
                 near_words.add(w2["head"])
-    if form in (1, 2, 3, 4, 5):
+    if form in (1, 2, 3, 4, 5, 9):
         answer = s["form"]
         src = s["src"]
         # A HARDER WORD THE SENTENCE HOLDS (docs/words.md, "help"): its meaning on a tap, where the
@@ -1205,7 +1393,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
         help_keys = [h["key"] for h in helps]
         before, after = src[:s["at"]], src[s["at"] + s["len"]:]
         show_pic = hint_pic if hinted and form in (1, 2, 5) else None
-        hit = s["hit"] if (form == 1 or (form == 2 and hinted)) else ""
+        hit = s["hit"] if (form in (1, 9) or (form == 2 and hinted)) else ""
         glossline = _glossline(s["dst"], hit, G)
         # THE TARGET SENTENCE'S READING OR TRANSLITERATION (the specification's modifiers: "where the
         # language has one"; the setting: "as the cards already do"): a line under the sentence, drawn as
@@ -1241,8 +1429,10 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
                 here = _meaning_here(s, trans, added, fb)
                 cue = [here] if here else ([t["shown"] for t in trans] or meanings)
                 ex["cue"] = cue
-                prompt = "%s %s%s" % (what, ("The word means: %s." % _gl("; ".join(cue[:6]), G)) if cue else "",
-                                      footref)
+                # the cue is a mark of its own ({no-bold}), as a translation is: the study page sets it on a line of
+                # its own, in the gloss language's direction (workstream 4 of a0.8.1)
+                prompt = "%s %s%s" % (what, ("The word means: [%s]{no-bold}" % _gl("; ".join(cue[:6]), G))
+                                      if cue else "", footref)
             else:
                 prompt = "%s %s%s" % (what, ("[%s]{no-bold}" % glossline) if glossline else
                                       ("(%s)" % _clean(meanings[0]) if meanings else ""), footref)
@@ -1274,7 +1464,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
                 ("prompt", "Build the sentence. [%s]{no-bold}%s" % (glossline, footref))], rows)
             ex["answer"] = _clean(src)
             ex["accept"] = [fold_text(src, code)]
-        elif form == 4:
+        elif form in (4, 9):
             # "Compared with every known human translation" (the specification's table): the other
             # sentences of the corpus linked to the same gloss sentence, which the pack keeps in
             # `alt`, and this word's other sentences with that gloss sentence
@@ -1286,19 +1476,24 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
                 if f and f not in seen:
                     seen.add(f)
                     alts.append(a)
+            prompt = "Translate into %s." % kind if form == 4 else (
+                "Say it in %s: write the sentence, or think it, then show the answer." % kind)
             ex["markdown"] = _block("translate-sentence", [
-                ("prompt", "Translate into %s.%s" % (kind, footref)), ("text", glossline)],
+                ("prompt", prompt + footref), ("text", glossline)],
                 ["- [x] %s" % _tl(a) for a in alts])
             ex["answer"] = _clean(src)
             ex["accept"] = [fold_text(a, code) for a in alts]
             ex["graded"] = "self"
+            if form == 9:
+                # the one thing a machine says of a recalled sentence: whether the word is in it, in any of its forms
+                ex["recall"] = {"forms": sorted({word["head"], answer} | set(
+                    _forms(pack, word["key"]) if pack is not None else ()), key=lambda f: (-len(f), f))}
         else:  # 5
             # The word is marked in colour inside the sentence: one target-language run
             # holding a coloured piece (markdown/exlex/segcolour.py), so a right-to-left
             # sentence stays one run in its own order.  Bold (**…**) is not read inside a
             # […]{tl} run and was shown as asterisks.
-            marked = "[[%s[%s]{%s}%s]]" % (_part(before).lstrip(), _clean(answer), MARK_COLOUR,
-                                           _part(after).rstrip())
+            marked = marked_run(sentence_view(s, code))
             right = _meaning_here(s, trans, added, fb)
             every = [t["shown"] for t in trans] + meanings + ([word["gloss"]] if word.get("gloss") else [])
             others = _distractors(pack, word, OPTIONS - 1, rng, mature=st == "mature", want="gloss",
@@ -1385,7 +1580,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
         head = word["head"]
         ex["origin"] = dict(origin_of(None, added), source="pictogram",
                             says="The word alone, with ARASAAC pictograms.", licence="CC BY-NC-SA 4.0")
-        if rng.random() < 0.5:
+        if variant8:
             others = _distractors(pack, word, OPTIONS - 1, rng, want="pict", right=[pic], here=here)
             opts = [(pic, True)] + [(v, False) for v, _k in others]
             rng.shuffle(opts)
@@ -1415,6 +1610,11 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
     shown = sorted({int(x) for x in re.findall(r"images/arasaac-([0-9]+)\.png", ex["markdown"])})
     ex["footnotes"] = _note(ex["origin"], shown)
     ex["label"] = label_of(ex)
+    # THE SENTENCE AND ITS TRANSLATION, AS DATA (a0.8.1, workstreams 4 and 5): what the study page sets in blocks of
+    # their own, opens a word of on a tap and copies.  Only for the forms that hold a sentence; the translation only
+    # where a person wrote one (a sentence with no translation has none, and a machine's reading is never this)
+    ex["sentence_view"] = sentence_view(s, code) if s is not None and form in (1, 2, 3, 4, 5, 9) else None
+    ex["translation"] = translation_of(s, gloss) if s is not None and form in (1, 2, 3, 4, 5, 9) else None
     if picture_used:
         ex["markdown"] = ex["markdown"].replace(footref, footref + "[^p]", 1)
         ex["origin"]["pictogram"] = {"id": picture_used, "credit": CREDIT_SHORT,

@@ -446,6 +446,8 @@ def state(code, gloss, now=None, where=None):
                NOT_ENGLISH_TABLES if ps.get("table_senses") else NOT_ENGLISH) % G.name,
            "pictograms": pictograms_here(),
            "settings": _public_settings(wordstore.settings(code, gloss)),
+           "types": types_view(code, gloss),
+           "recall_reach": wordstore.recall_reach(code, gloss),
            "counts": wordstore.hub_counts(code, gloss, now)}
     if studyable(ps):
         lv = wordstore.levels(code, gloss, now)
@@ -801,8 +803,12 @@ def exercise_view(code, r, studio_base="/studio"):
            "next_due": r.get("next_due"), "preview": r.get("preview") or {}, "post": r["post"],
            "html": render(code, ex, studio_base)}
     for k in ("form", "graded", "hint", "accept", "near", "judge_lang", "origin", "sentence", "trans", "word",
-              "answer", "markdown", "footnotes", "direction", "help", "cue", "machine", "label"):
+              "answer", "markdown", "footnotes", "direction", "help", "cue", "machine", "label", "sentence_view", "recall"):
         out[k] = ex.get(k)
+    # a0.8.1, workstream 4 (lane D): the sentence's translation, drawn in the decks' explanation block, which the page
+    # puts in the exercise only once the answer is checked -- never in the page before it
+    tr = ex.get("translation")
+    out["translation"] = dict(tr, html=translation_html(code, tr, studio_base)) if tr else None
     out["form_name"] = wordgen.FORMS.get(ex.get("form"), "")
     out["form1"] = bool(r.get("form1"))
     word = (ex.get("word") or {}).get("key") or wordstore._base(r["unit"])
@@ -810,6 +816,169 @@ def exercise_view(code, r, studio_base="/studio"):
     if ex.get("graded") == "self":
         out["solution"] = render(code, ex, studio_base, solved=True)
     return out
+
+
+# ---------------------------------------------------------------- a0.8.1 lane D: the sentence's translation
+
+_EXPLANATION_RE = re.compile(r'<div class="ex-explanation[^"]*"[^>]*>.*?</div>', re.S)
+
+
+def translation_html(code, tr, studio_base="/studio"):
+    """THE DECKS' EXPLANATION BLOCK, NOT A COPY OF IT (a0.8.1, workstream 4): the translation is written as an
+    exercise's `explanation-correct` and drawn by the renderer that draws a deck's (htmlgen._ex_explanations), shown
+    as it shows one after either result; the block is taken out of that drawing and given the translation's own
+    language and direction.  The page holds it in memory and puts it in the exercise after the check."""
+    G = languages.get_or_default(tr["lang"])
+    text = wordgen._gl(tr["text"], G)
+    md = ":::exercise single-choice\nprompt: .\nexplanation-correct: %s\n- [x] .\n:::\n" % text
+    html = render(code, {"markdown": md}, studio_base, solved=True)
+    m = _EXPLANATION_RE.search(html)
+    if not m:
+        return ""
+    return m.group(0).replace("<div ", '<div lang="%s" dir="%s" data-wd-translation ' % (G.code, G.dir), 1)
+
+
+# ---------------------------------------------------------------- a0.8.1 lane D: the types of exercise
+
+def types_view(code, gloss, cfg=None):
+    """The pair's "Types of exercise" menu (workstream 6): every type with its name and what it is, and which are
+    off.  Build the sentence and the whole sentence are the settings `build_sentence` and `full_sentence` (their rows
+    moved here from the settings); the rest are `types_off`."""
+    cfg = cfg or wordstore.settings(code, gloss)
+    off = wordgen.types_off(cfg)
+    return {"list": [{"id": i, "name": n, "says": s, "on": i not in off} for i, n, s in wordgen.TYPES]}
+
+
+def types_left_out(code, gloss, off):
+    """HOW MANY WORDS A CHOICE LEAVES OUT, said before it is made: the words of the pack (within the pair's lowest
+    source) that none of the types left ticked can ask -- a word with no sentence when only the sentence's types are
+    ticked, a word with no pictogram when only the pictures' are.  -> {"left_out", "of"}."""
+    cfg = wordstore.settings(code, gloss)
+    off = set(off)
+    on = set(wordgen.TYPE_IDS) - off
+    typed = cfg.get("typed", True)
+    lowest = int(cfg.get("lowest_source") or wordgen.ALONE)
+    alone = lowest >= wordgen.ALONE
+    c = wordstore._open_pack(code, gloss)
+    if c is None:
+        return {"left_out": 0, "of": 0}
+    try:
+        sent = {}
+        for key, src, has_dst, whole in c.execute(
+                "SELECT key, min(source), max(dst != '' AND source < ?), max(whole = 1 AND dst != '' AND source < ?) "
+                "FROM sent WHERE source <= ? GROUP BY key", (wordgen.PIVOT, wordgen.PIVOT, lowest)):
+            sent[key] = (has_dst, whole)
+        meant = {k for (k,) in c.execute("SELECT DISTINCT key FROM trans")} | \
+            {k for (k,) in c.execute("SELECT key FROM word WHERE gloss != ''")}
+        pics = {}
+        for key, names in c.execute("SELECT key, min(names) FROM pict WHERE (flags & ?) = 0 GROUP BY key",
+                                    (wordgen.SENSITIVE,)):
+            pics[key] = names
+        total = left = 0
+        for (key,) in c.execute("SELECT key FROM word"):
+            total += 1
+            s = sent.get(key)
+            ok = False
+            if s is not None:
+                ok = bool(on & {"bank", "meaning"}) or ("typed" in on and typed) or \
+                    ("build" in on and s[0]) or ("whole" in on and typed and s[1])
+            if not ok and alone:
+                ok = (bool(on & {"word", "word_meaning"}) and key in meant) or ("picture_word" in on and key in pics) \
+                    or (bool(on & {"picture_choice", "picture_name"}) and pics.get(key) == 1)
+            if not ok:
+                left += 1
+        return {"left_out": left, "of": total}
+    finally:
+        c.close()
+
+
+# ---------------------------------------------------------------- a0.8.1 lane D: a word of the sentence, tapped
+
+LOOK_ENTRIES = 4           # entries a cloud shows at most
+LOOK_MEANINGS = 6          # meanings of one entry
+
+
+def look_word(code, gloss, text, closed=""):
+    """A WORD OF THE EXERCISE'S SENTENCE, TAPPED (a0.8.1, workstream 5): what the reading help shows of it -- the
+    headword, its part of speech, its meanings in the gloss language -- from what THIS install holds: the pair's
+    practice pack first (its meanings are the gloss language's, as the door teaches them), then the dictionary
+    through the reading help's own lookup (lib/lookup.py look_up: an inflected form found under its headword, a
+    word an unspaced script joins to its neighbours, a short common word the pack leaves out).  Nothing is asked of
+    another computer, so a device answers with its computer unreachable.
+
+    `closed`: the key of the word the exercise asks, while it is open -- a tap that lands on it (by any of its forms)
+    answers {"state": "closed"} and shows nothing, so the cloud never gives the answer away.
+
+    -> {"state": "ok"|"closed"|"none", "word": text, "entries": [{"head", "translit", "pos", "meanings", "from":
+       "pack"|"dictionary", "key"?, "in": the meanings' language}], "dictionary": bool}"""
+    text = (text or "").strip()[:80]
+    if not text:
+        raise PageError("Which word?")
+    G = languages.get_or_default(gloss)
+    entries, keys = [], set()
+
+    def pack_entry(c, k):
+        w = wordgen._word(c, k)
+        if not w or k in keys:
+            return
+        keys.add(k)
+        meanings = [t["shown"] for t in wordgen._trans(c, k)] or ([w["gloss"]] if w.get("gloss") else [])
+        entries.append({"head": w["head"], "translit": "", "pos": w.get("pos") or "", "key": k,
+                        "meanings": meanings[:LOOK_MEANINGS], "from": "pack", "in": G.code})
+
+    c = wordstore._open_pack(code, gloss)
+    dictionary = False
+    try:
+        if c is not None:
+            k = wordstore._pack_key(c, text, code)
+            pack_entry(c, k)
+        try:
+            import lookup
+            dictionary = bool(lookup.available(code))
+            res = (lookup.look_up(code, text) or {}) if dictionary else {}
+        except Exception:                                     # noqa: BLE001 -- the dictionary is a help, never a fault
+            res = {}
+        for w in res.get("words") or ():
+            for h in (w.get("hits") or ())[:LOOK_ENTRIES]:
+                head = h.get("headword") or ""
+                k = wordstore._pack_key(c, head, code) if c is not None else ""
+                if c is not None and c.execute("SELECT 1 FROM word WHERE key = ?", (k,)).fetchone():
+                    before = len(entries)
+                    pack_entry(c, k)
+                    if len(entries) > before and h.get("translit"):
+                        entries[-1]["translit"] = h["translit"]
+                    if len(entries) > before and not entries[-1]["pos"]:
+                        entries[-1]["pos"] = h.get("pos") or ""
+                    continue
+                meanings, said_in = _dictionary_meanings(code, gloss, h)
+                if any(e["head"] == head and e["pos"] == (h.get("pos") or "") for e in entries):
+                    continue
+                entries.append({"head": head, "translit": h.get("translit") or "", "pos": h.get("pos") or "",
+                                "meanings": meanings[:LOOK_MEANINGS], "from": "dictionary", "in": said_in})
+    finally:
+        if c is not None:
+            c.close()
+    if closed and (closed in keys or wordstore._base(closed) in keys):
+        return {"state": "closed", "word": text, "entries": [], "dictionary": dictionary}
+    return {"state": "ok" if entries else "none", "word": text, "entries": entries[:LOOK_ENTRIES],
+            "dictionary": dictionary}
+
+
+def _dictionary_meanings(code, gloss, hit):
+    """A dictionary entry's meanings in the gloss language where the dictionary has them: its senses when they are
+    written in it (Wiktionary's are English), an English entry's translation table into the gloss language (C10),
+    else its senses as they are, with the language they are in said (`in`)."""
+    import lookup
+    said = lookup.senses_language(code) or "en"
+    G = languages.get_or_default(gloss)
+    if said.split("-")[0] != G.code.split("-")[0] and hit.get("entry") is not None:
+        words = []
+        for t in lookup.translations(code, hit["entry"], G.code):
+            if t["word"] not in words:
+                words.append(t["word"])
+        if words:
+            return words, G.code
+    return list(hit.get("senses") or []), said
 
 
 def word_href(pair, key):
@@ -1279,6 +1448,7 @@ STUDY = """<!DOCTYPE html>
 <script src="/lib/activity.js" async></script>
 <script src="%(studio)s/static/app.js"></script>
 <script src="/lib/mt.js"></script>
+<script src="/lib/roundtrip.js"></script>
 <script src="/lib/words.js"></script>
 </body>
 </html>
@@ -1342,7 +1512,7 @@ def _route(h, method, path, studio_base, glossed, may_get, started):
 
 GETS = ("state", "overview", "word", "decks", "build", "reach")
 POSTS = ("next", "judge", "answer", "add", "add-confirm", "bring-forward", "form1", "block", "keep", "settings",
-         "placement", "placement-done", "build", "pack-get", "cefr-import", "cefr-remove")
+         "placement", "placement-done", "build", "pack-get", "cefr-import", "cefr-remove", "look", "types-check", "found")
 
 
 def _api(h, method, what, studio_base, glossed, may_get, started):
@@ -1405,6 +1575,20 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
             r = {"state": "ok", "rating": r["rating"], "split": r.get("split"),
                  "due": s["state"].get("due"), "stage": wordgen.stage(s)}
         return h.send_json(dict(r, ok=True))
+    if what == "found":
+        # recall's one machine judgement (workstream 7): the card's word, in any of its forms, in what was typed
+        forms, typed = body.get("forms"), body.get("typed")
+        if not isinstance(forms, list) or not all(isinstance(f, str) for f in forms) or not isinstance(typed, str):
+            raise PageError("forms must be a list of words and typed a sentence")
+        return h.send_json({"ok": True, "found": wordgen.found_in(typed[:2000], forms[:200], code)})
+    if what == "types-check":
+        off = body.get("off")
+        if not isinstance(off, list) or any(x not in wordgen.TYPE_IDS for x in off):
+            raise PageError("off must be a list of the types of exercise")
+        return h.send_json(dict(types_left_out(code, gloss, off), ok=True))
+    if what == "look":
+        return h.send_json(dict(look_word(code, gloss, str(body.get("text") or ""), str(body.get("closed") or "")),
+                                ok=True))
     if what == "add":
         return h.send_json(dict(wordstore.add_word(code, gloss, str(body.get("text") or "")), ok=True))
     if what == "add-confirm":
