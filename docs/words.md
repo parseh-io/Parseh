@@ -1829,6 +1829,57 @@ could be asked." under the list.
 In the app the menu is the same page, the count comes from the pack the device holds, and the choice syncs as the
 pair's settings do.
 
+## Recall, a way of practising chosen per pair (a0.8.1, lane D: workstream 7)
+
+The owner's case: Persian glossed in English is learned the door's own way; English glossed in Italian is practised
+for **recall** -- he reads and hears English like a native and wants the words to come when he writes and speaks.
+
+**The setting.** `practice`: `"door"` (the default) or `"recall"`, in `pair.json` with the pair's other settings (so
+in its `wordpair:` sync unit; another pair is untouched). On the pair's page, "How this pair is practised"
+(`practiceCard`, `section[data-wd-practice]`, a block of its own before "Types of exercise"): two radio rows, each
+with a sentence on what it is for, saved at once.
+
+**What recall asks** (`wordgen.make`, `recall = cfg["practice"] == "recall"`):
+
+- always from the language of the glosses to the language practised: `direction` is "production" whatever the pair's
+  own direction (which stays stored, for the door's way);
+- only sentences a person translated, directly (`wordgen.recall_ok`: source 1-3 with a `dst` -- Tatoeba, Wiktionary's
+  examples, the person's own glossed chunks; never a pivot, a sentence with no translation, a machine's reading, nor a
+  word's own sentence added by hand with no translation). A word with none gives None: it is not asked, and
+  `wordstore._new_candidates(recall=True)` never brings it in as new (`_Info.recallable`);
+- **the lighter step**: a word never answered (stage "new") is asked once in the typed cloze (form 2; form 1 where
+  typing is off), its sentence's translation as the cue; from its next showing on it is the **recall card** (form 9).
+  A word already met -- learned the door's way -- is a recall card at once, when it is next due;
+- the types of exercise (workstream 6) are not consulted: recall is the set {Type the missing word, the recall card};
+  the menu says so while recall is on and keeps the door's choice for when the pair goes back.
+
+**The recall card (form 9, "Recall the sentence").** A `translate-sentence` block like form 4, its prompt "Say it in
+<language>: write the sentence, or think it, then show the answer.", the translation as the text with the card's
+word marked in it (`hit`). `graded: "self"`; `recall.forms` = the word's head, the sentence's form and the pack's
+forms. On the study page the button is **Show the answer**, typing is optional, and the renderer's own Compare is
+taken off (it would judge the sentence). After it: "Compare yours with the sentence, and grade how well the word
+came."; the line `[data-wd-found]` -- `POST /words/api/found {forms, typed}` (`wordgen.found_in`: a whole word of what
+was typed, folded as a typed answer is; a run of it in an unspaced script) says "The word is in what you wrote:
+“ran”." or "“run” is not in what you wrote, in any of its forms.", or "Nothing typed: compare the sentence you thought
+of."; the sentence with the word marked, what was typed still in its field, the translations people wrote, and the
+rating bar. The machine never marks the sentence right; the person's grade schedules the word (`result: "self"`).
+Everything of workstreams 4 and 5 holds: the blocks, a tap on a word after the answer, Copy the sentence / the
+translation.
+
+**Switching** changes no schedule file. A word learned the door's way gets its first recall card at its existing due
+date and is scheduled by that grade from then on; a word met in recall, back on the door's way, is drawn by its stage
+as any word (its recall answers are ordinary answers in its history, `form: 9`).
+
+**What recall can reach**, on the pair's page under the two ways: `wordstore.recall_reach` per level, "Level 5: 531 of
+5419 words cannot be practised for recall: no translated sentence." Measured on the owner's own pack
+(`Parseh-mine/corpus/en-it.words.db`, read-only, 2026-12-07): words with a directly translated sentence, level 4 2,665
+of 2,764 (96 %), level 5 4,888 of 5,419 (90 %), level 6 26,236 of 28,696 (91 %). The second evaluation's builds
+(`data/levels.json`, s4a: words with three or more usable translated sentences, a lower bound) give for levels 4/5/6:
+en-it 81/51/20 %, en-de 87/66/27 %, en-ja 78/48/18 %, en-fa 93/78/31 %.
+
+In the app the device asks recall from the pack it holds and judges "found" on its own server: it works with its
+computer away (`tests/app_words_sentence.mjs`, with the setting made on the computer and brought by the sync).
+
 ## Sync
 
 `words/<pair>/schedule/<file>.json` is a `progress` unit (`wordprog:`), newest answer wins, never asked;

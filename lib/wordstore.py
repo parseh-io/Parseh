@@ -75,13 +75,15 @@ DEFAULTS = {"direction": "production", "new_per_day": 20, "reviews_per_day": 200
             "build_sentence": False, "full_sentence": True, "typed": True, "pictures": True,
             "lowest_source": 6, "reading": "cards", "cards": "typed",
             # a0.8.1, lane D: the types of exercise unticked on the pair's page (workstream 6; wordgen.TYPES)
-            "types_off": []}
+            "types_off": [],
+            # a0.8.1, lane D: how the pair is practised (workstream 7): the door's own way, or recall
+            "practice": "door"}
 # THE SCALE A STORED "lowest source" IS ON: 6 since sentences with no translation came in as source 5
 # (a0.8.0 improvements), when the word alone moved from 5 to 6.  A pair file without this mark was written
 # on the older scale of five, where a stored 5 meant "everything": it is read as 6.
 SOURCE_SCALE = 6
 _CHOICES = {"direction": ("production", "comprehension"), "reading": ("cards", "always", "off"),
-            "cards": ("typed", "flip")}
+            "cards": ("typed", "flip"), "practice": ("door", "recall")}
 _BOOLS = ("build_sentence", "full_sentence", "typed", "pictures")
 
 RESULTS = ("right", "hint", "wrong", "typo", "near", "self")
@@ -427,6 +429,16 @@ class _Pack:
             self.sources[lowest] = got
         return got
 
+    def recallable(self, c):
+        """The keys recall can ask (a0.8.1, workstream 7): those with a sentence a person translated directly
+        (wordgen.recall_ok).  Built on first need, as the topics are."""
+        got = self.sources.get("recall")
+        if got is None:
+            got = {k for (k,) in c.execute("SELECT DISTINCT key FROM sent WHERE source < ? AND dst != ''",
+                                           (wordgen.PIVOT,))}
+            self.sources["recall"] = got
+        return got
+
     def placed(self, rank):
         """The keys below the placement marker."""
         return {k for _r, k in self.by_rank[:bisect.bisect_right(self.ranks, rank)]} if rank else set()
@@ -567,13 +579,37 @@ def _filter_units(info, c, flt):
     return ok
 
 
-def _new_candidates(info, c, flt, scheds, placement, skip, lowest=wordgen.ALONE):
+def recall_reach(code, gloss):
+    """HOW MUCH OF EACH LEVEL RECALL CAN REACH (workstream 7), for the pair's page: per level of the pack, its words
+    and those with no sentence a person translated (recall leaves them for later).  [] with no pack."""
+    c = _open_pack(code, gloss)
+    if c is None:
+        return []
+    try:
+        info = _pack_info(c, code, gloss)
+        rc = info.recallable(c)
+        by = {}
+        for key, level in c.execute("SELECT key, level FROM word"):
+            row = by.setdefault(level, [0, 0])
+            row[0] += 1
+            if key not in rc:
+                row[1] += 1
+        return [{"level": lv, "words": n, "without": w} for lv, (n, w) in sorted(by.items())]
+    finally:
+        c.close()
+
+
+def _new_candidates(info, c, flt, scheds, placement, skip, lowest=wordgen.ALONE, recall=False):
     have = {_base(k) for k, s in scheds.items() if not _choice_only(s)}
     below = bool((flt or {}).get("below"))
     # "Lowest source the door may use" above rank 6 (the word alone, wordgen.make): a word with no
     # sentence of an allowed rank has no exercise, and is not brought in as new at all -- rather
     # than counted among today's new words and skipped one by one when its turn comes
     allowed = info.with_source(c, lowest) if lowest < wordgen.ALONE else None
+    if recall:
+        # recall brings in only a word with a sentence a person translated (workstream 7)
+        rc = info.recallable(c)
+        allowed = rc if allowed is None else allowed & rc
     out = []
     for lvl, rank, key in _filter_keys(info, c, flt, scheds):
         if key in have or key in skip or (allowed is not None and key not in allowed):
@@ -1084,7 +1120,8 @@ def _next_once(c, code, gloss, flt, now, skip):
                 cands = []
             else:
                 cands = _new_candidates(info, c, flt, scheds, placement, skip,
-                                        int(cfg.get("lowest_source") or wordgen.ALONE))
+                                        int(cfg.get("lowest_source") or wordgen.ALONE),
+                                        recall=cfg.get("practice") == "recall")
             room = max(0, cfg["new_per_day"] - done["new"])
             counts = {"review": q["counts"]["review"], "learning": q["counts"]["learning"],
                       "new": min(room, len(cands)), "added": len(added)}

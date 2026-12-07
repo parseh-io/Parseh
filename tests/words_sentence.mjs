@@ -23,6 +23,10 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 //  W6  "Types of exercise" on the pair's page: a box per type, all ticked but Build; what a choice leaves out said
 //      before it is kept; the last box cannot be unticked and the menu says why; the choice is the pair's; the study
 //      page then asks nothing of an unticked type
+//  W7  recall on English glossed in Italian: "How this pair is practised" and what recall reaches per level; a new
+//      word in the typed cloze; the recall card -- the Italian shown, an English sentence typed or not, the answer
+//      with the word marked, the word found (ran, inflected) or not said truly, the person's grade written; a
+//      Persian prompt right to left; another pair keeps its way; switching back loses nothing
 //  i)  nothing went wrong: no page error, the checkout's config/ as it was
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
@@ -462,6 +466,91 @@ try {
       await st.close();
       await page.close();
     }
+  }
+
+  // ---------------------------------------------------------------- W7 recall, per pair (the owner's case: English glossed in Italian)
+  {
+    const state = async (c, g) => (await api(`/words/api/state?code=${c}&gloss=${g}`)).json;
+    eq((await state('en', 'it')).settings.practice, 'door', 'W7: a pair is practised the door\'s own way until it is changed');
+    await fresh('en-it');
+    const page = await desk.newPage();
+    watch(page, 'recall pair');
+    await page.goto(`${B}/words/en-it/`);
+    await page.waitForSelector('[data-wd-practice]');
+    eq(await page.locator('[data-wd-practice] [data-practice]').evaluateAll(ls => ls.map(l => [l.getAttribute('data-practice'),
+       l.querySelector('input').checked, !!l.querySelector('small').textContent])), [['door', true, true], ['recall', false, true]],
+       'W7: "How this pair is practised": the door\'s own way (chosen) and recall, each with what it is for');
+    eq(await page.locator('[data-wd-reach] li').evaluateAll(ls => ls.map(l => l.textContent)),
+       ['Level 1: 2 of 5 words cannot be practised for recall: no translated sentence.'],
+       'W7: the pair\'s page says how much of each level recall can reach');
+    await page.locator('[data-practice="recall"] input').check();
+    await until(async () => (await state('en', 'it')).settings.practice === 'recall', 5000, 'recall saved');
+    eq((await state('it', 'en')).settings.practice, 'door', 'W7: another pair keeps its own way');
+    await page.waitForSelector('[data-wd-types-recall]', {state: 'attached'});
+    assert(true, 'W7: the types menu says recall asks its own two, and keeps the door\'s choice for later');
+    await shot(page, 'w7-practice-desk');
+    await page.close();
+    // a new word: the typed cloze, the Italian translation its cue
+    const st = await study(desk, 'en-it', 'recall study');
+    let r = await cur(st);
+    assert(r.form === 2 && ['run', 'table', 'water'].includes(r.unit), 'W7: a word met for the first time in recall is the typed cloze: ' + r.unit + ' ' + r.form);
+    assert(await st.locator('#study-stage [data-wd-gloss]').isVisible(), 'W7: its cue the translation a person wrote');
+    await st.close();
+    // a word already met: the recall card
+    await fresh('en-it');
+    r = await drawn('en-it', 'run', x => x.form === 9, SCHED.mature);
+    for (const [ctx, label, typed, found] of [[desk, 'desk', 'Yesterday she ran home.', 'yes'], [desk, 'desk2', 'She jogs to school.', 'no'],
+                                               [phone, 'phone', '', 'none']]) {
+      const p = await study(ctx, 'en-it', 'recall card ' + label);
+      r = await cur(p);
+      eq([r.form, r.direction, r.label], [9, 'production', 'Recall the sentence'], `W7 ${label}: the recall card`);
+      const tr = await p.locator('#study-stage [data-wd-gloss]').textContent();
+      assert(['Lei corre a scuola ogni mattina.', 'Corro nel parco la domenica.'].includes(tr.trim()), `W7 ${label}: the Italian sentence shown: ${tr}`);
+      // (the renderer keeps a translate-sentence's accepted answers in an attribute, as for the door's own form 4: read
+      // by nothing shown)
+      const shown = await p.locator('#study-stage').innerText();
+      assert(!shown.includes(r.answer), `W7 ${label}: the English sentence nowhere on the page before the answer`);
+      eq(await p.locator('#btn-check').textContent(), 'Show the answer', `W7 ${label}: "Show the answer", typing optional`);
+      eq(await p.locator('#study-stage .ex-translate-check').count(), 0, `W7 ${label}: no Compare that would judge the sentence`);
+      if (typed) await p.locator('#study-stage textarea, #study-stage input[type=text]').first().fill(typed);
+      if (label === 'phone') await shot(p, 'w7-recall-phone-before');
+      await p.locator('#btn-check').click();
+      await until(() => p.locator('[data-wd-found]:not([data-wd-found=""])').getAttribute('data-wd-found').then(v => v && v !== ''), 5000, 'the word found or not');
+      eq(await p.locator('[data-wd-found]').getAttribute('data-wd-found'), found, `W7 ${label}: the word ${found === 'yes' ? 'found, in an inflected form' : found === 'no' ? 'not found, said' : 'not looked for: nothing typed'}`);
+      const fl = await p.locator('[data-wd-found]').textContent();
+      assert(found === 'yes' ? fl === 'The word is in what you wrote: “ran”.' : found === 'no' ? fl === '“run” is not in what you wrote, in any of its forms.' :
+             fl === 'Nothing typed: compare the sentence you thought of.', `W7 ${label}: ${fl}`);
+      eq(await p.locator('#study-stage [data-wd-sentence] .wd-asked').first().textContent(), r.sentence_view.text.substr(r.sentence_view.marks[0][0], r.sentence_view.marks[0][1]),
+         `W7 ${label}: the sentence shown with the card's word marked`);
+      if (typed) eq(await p.locator('#study-stage textarea, #study-stage input[type=text]').first().inputValue(), typed, `W7 ${label}: what was typed beside it`);
+      assert(await p.locator('#rating-bar').isVisible(), `W7 ${label}: the person grades it with the door's grades`);
+      assert(!/Right\./.test(await p.locator('#study-result').textContent()), `W7 ${label}: the machine never marks the sentence right`);
+      await shot(p, `w7-recall-${label}-after`);
+      if (label === 'desk') {
+        await p.locator('[data-rating="good"]').click();
+        await until(async () => (JSON.parse(await Deno.readTextFile(schedPath('en-it', 'run'))).history || []).some(h => h.form === 9), 5000, 'the grade written');
+        const s = JSON.parse(await Deno.readTextFile(schedPath('en-it', 'run')));
+        const last = s.history[s.history.length - 1];
+        eq([last.form, last.rating], [9, 'good'], 'W7: the word scheduled by the person\'s grade');
+        await drawn('en-it', 'run', x => x.form === 9, SCHED.mature);
+      }
+      await p.close();
+    }
+    // English glossed in Persian: the prompt right to left
+    await api('/words/api/settings', {code: 'en', gloss: 'fa', changes: {practice: 'recall'}});
+    await fresh('en-fa');
+    await drawn('en-fa', 'dog', x => x.form === 9, SCHED.mature);
+    const pf = await study(phone, 'en-fa', 'recall en-fa');
+    eq(await pf.locator('#study-stage [data-wd-gloss]').evaluate(e => [e.getAttribute('lang'), e.getAttribute('dir')]), ['fa', 'rtl'],
+       'W7: a Persian prompt is set right to left');
+    await shot(pf, 'w7-recall-en-fa-phone-before');
+    await pf.close();
+    await api('/words/api/settings', {code: 'en', gloss: 'fa', changes: {practice: null}});
+    // switching back loses nothing
+    const before = await Deno.readTextFile(schedPath('en-it', 'run'));
+    await api('/words/api/settings', {code: 'en', gloss: 'it', changes: {practice: 'door'}});
+    eq(await Deno.readTextFile(schedPath('en-it', 'run')), before, 'W7: switching back to the door\'s way leaves the schedule as it was');
+    await api('/words/api/settings', {code: 'en', gloss: 'it', changes: {practice: null}});
   }
 
   eq(errors, [], 'no page error, no failed request');

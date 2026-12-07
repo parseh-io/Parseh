@@ -8,7 +8,9 @@
 
      - a tap on a word of the sentence opens its cloud, from the device's own dictionary (sul: su, "on"), at once;
      - "Copy the sentence" puts the sentence with its gap on the clipboard, read back from it;
-     - the answer is checked and the translation appears in its block, all with the computer silent.
+     - the answer is checked and the translation appears in its block, all with the computer silent;
+     - (workstream 7) recall chosen on the computer for Italian-English reaches the device with the sync, Persian-
+       English keeps the door's way, and the device asks Italian-English from the translation, the computer silent.
 
      deno run --allow-all tests/app_words_sentence.mjs */
 import { startDevice } from './applaunch.mjs';
@@ -72,6 +74,29 @@ try {
   check((await page.locator('#study-stage [data-wd-translation]').textContent()) === r.translation.text,
         'after the answer the translation is shown in its block, the computer still silent');
   await page.screenshot({path: (Deno.env.get('WORDS_SHOTS') || dev.run) + '/app-w5-computer-away.png', fullPage: true});
+
+  // WORKSTREAM 7: recall set on the COMPUTER for Italian-English reaches the device with the sync, for that pair only;
+  // the device then asks the pair from the translation, its computer silent again
+  dev.partnerBack();
+  const set2 = await dev.partnerPost('/words/api/settings', {code: 'it', gloss: 'en', changes: {practice: 'recall'}});
+  check(set2.status === 200 || (set2.body && set2.body.ok), 'recall chosen for Italian-English on the computer: ' + JSON.stringify(set2).slice(0, 200));
+  await dev.devicePost('/settings/api/devices/sync-now', {});
+  await until(async () => {
+    const s = await page.evaluate(() => fetch('/words/api/state?code=it&gloss=en').then(r => r.json()));
+    return s.settings && s.settings.practice === 'recall';
+  }, 60000, 'the setting on the device');
+  check(true, 'the sync brought the choice to the device');
+  const fa = await page.evaluate(() => fetch('/words/api/state?code=fa&gloss=en').then(r => r.json()));
+  check(fa.settings.practice === 'door', 'Persian-English on the device keeps the door\'s own way');
+  check(dev.partnerAway(), 'the computer stopped again');
+  await page.evaluate(() => fetch('/words/api/settings', {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({code: 'it', gloss: 'en', changes: {direction: 'comprehension'}})}));
+  await dev.open('/words/it-en/study');
+  const r2 = await until(() => page.evaluate(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current()), 15000, 'a recall exercise');
+  check([2, 9].includes(r2.form) && r2.direction === 'production',
+        'in recall the device asks from the translation to Italian, whatever the direction set: form ' + r2.form);
+  check(await page.locator('#study-stage [data-wd-gloss]').isVisible(), 'the translation a person wrote is its cue');
+  await page.screenshot({path: (Deno.env.get('WORDS_SHOTS') || dev.run) + '/app-w7-recall-computer-away.png', fullPage: true});
 } finally {
   try { dev.partnerBack && dev.partnerBack(); } catch (_) {}
   await dev.close();

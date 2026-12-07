@@ -447,6 +447,7 @@ def state(code, gloss, now=None, where=None):
            "pictograms": pictograms_here(),
            "settings": _public_settings(wordstore.settings(code, gloss)),
            "types": types_view(code, gloss),
+           "recall_reach": wordstore.recall_reach(code, gloss),
            "counts": wordstore.hub_counts(code, gloss, now)}
     if studyable(ps):
         lv = wordstore.levels(code, gloss, now)
@@ -802,7 +803,7 @@ def exercise_view(code, r, studio_base="/studio"):
            "next_due": r.get("next_due"), "preview": r.get("preview") or {}, "post": r["post"],
            "html": render(code, ex, studio_base)}
     for k in ("form", "graded", "hint", "accept", "near", "judge_lang", "origin", "sentence", "trans", "word",
-              "answer", "markdown", "footnotes", "direction", "help", "cue", "machine", "label", "sentence_view"):
+              "answer", "markdown", "footnotes", "direction", "help", "cue", "machine", "label", "sentence_view", "recall"):
         out[k] = ex.get(k)
     # a0.8.1, workstream 4 (lane D): the sentence's translation, drawn in the decks' explanation block, which the page
     # puts in the exercise only once the answer is checked -- never in the page before it
@@ -1511,7 +1512,7 @@ def _route(h, method, path, studio_base, glossed, may_get, started):
 
 GETS = ("state", "overview", "word", "decks", "build", "reach")
 POSTS = ("next", "judge", "answer", "add", "add-confirm", "bring-forward", "form1", "block", "keep", "settings",
-         "placement", "placement-done", "build", "pack-get", "cefr-import", "cefr-remove", "look", "types-check")
+         "placement", "placement-done", "build", "pack-get", "cefr-import", "cefr-remove", "look", "types-check", "found")
 
 
 def _api(h, method, what, studio_base, glossed, may_get, started):
@@ -1574,6 +1575,12 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
             r = {"state": "ok", "rating": r["rating"], "split": r.get("split"),
                  "due": s["state"].get("due"), "stage": wordgen.stage(s)}
         return h.send_json(dict(r, ok=True))
+    if what == "found":
+        # recall's one machine judgement (workstream 7): the card's word, in any of its forms, in what was typed
+        forms, typed = body.get("forms"), body.get("typed")
+        if not isinstance(forms, list) or not all(isinstance(f, str) for f in forms) or not isinstance(typed, str):
+            raise PageError("forms must be a list of words and typed a sentence")
+        return h.send_json({"ok": True, "found": wordgen.found_in(typed[:2000], forms[:200], code)})
     if what == "types-check":
         off = body.get("off")
         if not isinstance(off, list) or any(x not in wordgen.TYPE_IDS for x in off):
