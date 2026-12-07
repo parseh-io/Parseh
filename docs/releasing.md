@@ -96,6 +96,11 @@ Parseh-mine's update from GitHub; everything under *Afterwards*.
 
   (Any Chrome or Chromium the system has does as well:
   `export CHROME_BIN=/usr/bin/chromium`, say.)
+- **A WebKit** (Safari's engine) for `tests/ipad_narration.mjs` alone (a0.8.1): Playwright's own, version 1.52's
+  build, in a folder named by `PLAYWRIGHT_BROWSERS_PATH`. On a Linux newer than Playwright knows, it is launched as
+  Ubuntu 24.04's (`PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-x64`,
+  `PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=1`), with the libraries it lacks copied into its own `sys/lib`.
+  Without it the suite says so and is red: an iPad's narration is held by nothing else.
 - **A temporary folder with room.** The browser suites write big
   temporary files — a 200 MB download the phone is made to keep, a
   browser profile per suite — into `TMPDIR`. Where `/tmp` is a memory disk

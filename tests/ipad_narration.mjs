@@ -78,7 +78,15 @@ for (const t = Date.now();;) {
 
 let browser;
 try { browser = await webkit.launch(); }
-catch (e) { console.error('WebKit did not launch (PLAYWRIGHT_BROWSERS_PATH, a081-rules.md): ' + e.message); Deno.exit(2); }
+catch (e) {
+  // the hub is already up: stopped here, or it outlives the suite holding suite-run.sh's lock (it once kept every
+  // later suite waiting an hour)
+  try { hub.kill('SIGTERM'); } catch (_) {}
+  await hub.status.catch(() => {});
+  await Deno.remove(WORK, {recursive: true}).catch(() => {});
+  console.error('WebKit did not launch -- this suite needs Playwright\'s WebKit (docs/releasing.md, "Before you start"): ' + e.message);
+  Deno.exit(2);
+}
 
 /* an iPad: WebKit's Mac user agent, touch, five touch points, a tablet's size, the Mobile pages chosen.
    `none` serves the reader and the player's film with nothing preloaded, as iOS does with any preload;
