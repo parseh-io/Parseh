@@ -1783,6 +1783,52 @@ nowhere: the page remembers it in `MACH` until it is closed.
   Japanese, dictionaries with the short words), `tests/app_words_sentence.mjs` (a device whose computer is
   SIGSTOPped: the cloud from the device's dictionary, the copy, the translation).
 
+## The types of exercise (a0.8.1, lane D: workstream 6)
+
+One menu on the pair's page, **Types of exercise** (`typesCard` in `lib/words.js`, `details[data-wd-types]`, a block
+of its own after "Settings of this pair"): a box per type, in `wordgen.TYPES` order, each with its name and a line on
+what it is. The ten types are what a learner tells apart, not the forms: a form asked the other way round, or by a
+picture, is a type of its own.
+
+| id | name | drawn as (`wordgen.TYPE_FORMS`) |
+|---|---|---|
+| `meaning` | Choose the meaning | form 5 |
+| `bank` | Choose the missing word | form 1 |
+| `typed` | Type the missing word | form 2 |
+| `build` | Build the sentence | form 3 |
+| `whole` | Translate the whole sentence | form 4 |
+| `word` | The word from its meaning | form 6, production |
+| `word_meaning` | The meaning of a word | form 6, comprehension |
+| `picture_word` | The word for a picture | form 7 |
+| `picture_choice` | Choose the picture | form 8, the pictures as options |
+| `picture_name` | Choose the word for a picture | form 8, the words as options |
+
+**Stored.** `build` and `whole` are the settings `build_sentence` (default off) and `full_sentence` (default on): their
+two rows left "Settings of this pair" for this menu, and their stored values did not move. Every other unticked type
+is in the new setting `types_off` (a list of ids, kept in `wordgen.TYPE_IDS` order; default `[]`), in `pair.json`
+with the rest, so it travels in the pair's `wordpair:` unit like any setting (the newest wins). `wordgen.types_off(cfg)`
+is the union. `wordstore.set_settings` refuses a change that would leave no type on ("At least one type of exercise
+stays ticked: with none, no word could be asked.", 400).
+
+**Drawn.** `make()` draws the form as it always did; then, if its type (`wordgen.type_of`) is off, the word gets the
+first type of `wordgen.NEAREST[type]` that is on and that the word's material allows (`_can`: a sentence, a
+translated sentence of a direct source for build and whole, a sentence that carries a meaning, a meaning alone, a
+pictogram, a single-name one for the choices). Moving to form 5 re-picks a sentence that carries its meaning; moving
+to forms 6–8 drops the sentence. No type fits: `make()` returns None and the word is not asked (it waits). The
+picture choice's two ways round are drawn before this (`variant8`), with the same number from the same generator as
+before, so with every type on nothing drawn changes and no extra number is drawn (`tests/test_wordgen.py` passes
+unchanged, and `tests/test_wordtypes.py` compares the draws with `types_off: []`).
+
+**Said before it is kept.** A change in the menu is not saved at once: `POST /words/api/types-check {off}` answers
+`{left_out, of}` (`wordspage.types_left_out`: the pack's words, within the pair's lowest source, that none of the types
+left on can ask; it counts from the pack's tables, so a word whose only sentence carries no sorted meaning may be
+counted as askable by "Choose the meaning"), and the menu says "This leaves out N words of M: …" with **Keep this
+choice** and **Put it back**. The last ticked box is disabled, with the line "One type stays ticked: with none, no word
+could be asked." under the list.
+
+In the app the menu is the same page, the count comes from the pack the device holds, and the choice syncs as the
+pair's settings do.
+
 ## Sync
 
 `words/<pair>/schedule/<file>.json` is a `progress` unit (`wordprog:`), newest answer wins, never asked;

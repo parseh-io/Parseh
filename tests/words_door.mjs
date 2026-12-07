@@ -228,7 +228,8 @@ console.log('c) settings and + Add a word');
   eq(await page.locator('details[data-wd-sources]').evaluate(d => d.open), true, 'on a computer "Where the levels come from" is open');
   await page.locator('.wd-settings summary').click();
   const tk = await ticks(page);
-  assert(tk.length === 4 && tk.every(t => t.oneLine && t.height >= 44), 'each tick beside its words, the row 44 px: ' + JSON.stringify(tk));
+  // two ticks: "Build the sentence" and "the whole sentence" are rows of "Types of exercise" since a0.8.1 (lane D, WS6)
+  assert(tk.length === 2 && tk.every(t => t.oneLine && t.height >= 44), 'each tick beside its words, the row 44 px: ' + JSON.stringify(tk));
   // ONE NAME FOR THE PLACEMENT TEST (finding 17): the card, its button and its sheet
   eq([await page.locator('[data-wd-placement] h2').textContent(), await page.locator('[data-place]').textContent()],
      ['The placement test', 'Take the placement test'], 'the card and its button call it the placement test');
@@ -449,7 +450,7 @@ console.log('g) a phone');
   // SETTINGS OF THIS PAIR at 390px (finding 4): each tick and its words one row, the row a finger's height
   await page.locator('.wd-settings > summary').tap();
   const tk = await ticks(page);
-  assert(tk.length === 4 && tk.every(t => t.oneLine && t.height >= 44 && t.box >= 18),
+  assert(tk.length === 2 && tk.every(t => t.oneLine && t.height >= 44 && t.box >= 18),
          'every tick beside its words on one row, the row at least 44 px: ' + JSON.stringify(tk));
   for (const [name, pg] of [['the home', home], ['the pair\'s page', page], ['the study page', st]])
     eq(await small(pg), [], name + ' at 390px: every control 48 px tall');

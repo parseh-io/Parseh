@@ -20,6 +20,9 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 //      check the word asked does not open; after it, it does; a tap is no hint (a right answer stays Right);
 //      "Copy the sentence" puts exactly the sentence on the clipboard (a cloze's with its gap before the answer,
 //      whole after it), read back from the clipboard; "Copy the translation" its translation
+//  W6  "Types of exercise" on the pair's page: a box per type, all ticked but Build; what a choice leaves out said
+//      before it is kept; the last box cannot be unticked and the menu says why; the choice is the pair's; the study
+//      page then asks nothing of an unticked type
 //  i)  nothing went wrong: no page error, the checkout's config/ as it was
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
@@ -387,6 +390,78 @@ try {
     eq(await page.locator('[data-wd-cloud] .wd-cloud-means li').first().textContent(), 'topic marker', 'and opens its entry from the dictionary');
     await shot(page, 'w5-ja-en-form5-phone-cloud');
     await page.close();
+  }
+
+  // ---------------------------------------------------------------- W6 the types of exercise
+  {
+    const state = async (c = 'it', g = 'en') => (await api(`/words/api/state?code=${c}&gloss=${g}`)).json;
+    eq((await state()).settings.types_off, [], 'W6: every type ticked by default');
+    for (const [ctx, label] of [[desk, 'desk'], [phone, 'phone']]) {
+      const page = await ctx.newPage();
+      watch(page, 'types ' + label);
+      await page.goto(`${B}/words/it-en/`);
+      await page.waitForSelector('[data-wd-types]');
+      await page.locator('[data-wd-types] > summary').click();
+      const rows = await page.locator('[data-wd-types] [data-type]').evaluateAll(ls => ls.map(l => ({
+        id: l.getAttribute('data-type'), on: l.querySelector('input').checked, name: l.querySelector('b').textContent,
+        says: l.querySelector('small').textContent, h: Math.round(l.getBoundingClientRect().height)})));
+      eq(rows.map(r => r.id), ['meaning', 'bank', 'typed', 'build', 'whole', 'word', 'word_meaning', 'picture_word',
+                               'picture_choice', 'picture_name'], `W6 ${label}: "Types of exercise", a box per type`);
+      eq(rows.filter(r => !r.on).map(r => r.id), ['build'], `W6 ${label}: all ticked but "Build the sentence", off as the door had it`);
+      assert(rows.every(r => r.name && r.says && r.h >= 44), `W6 ${label}: each with its name and what it is, the row 44 px or more`);
+      eq(await page.locator('.wd-settings [data-setting="build_sentence"], .wd-settings [data-setting="full_sentence"]').count(), 0,
+         `W6 ${label}: the two rows are no longer in "Settings of this pair" (one place for a type)`);
+      if (label === 'phone') { await shot(page, 'w6-types-phone'); await page.close(); continue; }
+      // the word alone unticked (its two types and the pictures'): what it leaves out is said (the words with no
+      // sentence), and nothing is saved before the choice is kept
+      for (const id of ['word', 'word_meaning', 'picture_word', 'picture_choice', 'picture_name'])
+        await page.locator(`[data-wd-types] [data-type="${id}"] input`).click();
+      const want = (await api('/words/api/types-check', {code: 'it', gloss: 'en',
+        off: ['build', 'word', 'word_meaning', 'picture_word', 'picture_choice', 'picture_name']})).json;
+      await until(() => page.locator('[data-wd-types-says][data-left-out]').count(), 5000, 'the count');
+      const says = await page.locator('[data-wd-types-says]').textContent();
+      assert(want.left_out > 0 && says.startsWith(`This leaves out ${want.left_out} word`) && says.includes(` of ${want.of}`),
+             'W6: before it is kept, the menu says how many words the choice leaves out: ' + says);
+      eq((await state()).settings.types_off, [], 'W6: and nothing is saved yet');
+      await shot(page, 'w6-types-desk-count');
+      await page.locator('[data-wd-types-save]').click();
+      await until(async () => (await state()).settings.types_off.length === 5, 5000, 'the choice saved');
+      eq((await state()).settings.types_off, ['word', 'word_meaning', 'picture_word', 'picture_choice', 'picture_name'], 'W6: "Keep this choice" saves it for the pair');
+      eq((await state('fa', 'en')).settings.types_off, [], 'W6: another pair keeps its own (every type ticked)');
+      // every box but one unticked: the last cannot be, and the menu says why
+      for (const id of ['meaning', 'bank', 'whole'])
+        await page.locator(`[data-wd-types] [data-type="${id}"] input`).click();
+      const last = page.locator('[data-wd-types] [data-type="typed"] input');
+      eq(await last.isDisabled(), true, 'W6: the last ticked box cannot be unticked');
+      await last.click({force: true});
+      eq(await last.isChecked(), true, 'W6: a click on it leaves it ticked');
+      eq(await page.locator('[data-wd-types-last]').textContent(), 'One type stays ticked: with none, no word could be asked.',
+         'W6: and the menu says why');
+      assert(await page.locator('[data-wd-types-last]').isVisible(), 'W6: where it can be read');
+      await shot(page, 'w6-types-desk-last');
+      eq((await api('/words/api/settings', {code: 'it', gloss: 'en', changes: {types_off: ['meaning', 'bank', 'typed', 'word',
+         'word_meaning', 'picture_word', 'picture_choice', 'picture_name'], full_sentence: false}})).status, 400,
+         'W6: the server refuses it too');
+      await page.locator('[data-wd-types-undo]').click();
+      eq(await page.locator('[data-wd-types] [data-type] input:checked').count(), 4, 'W6: "Put it back" puts back what was kept');
+      eq(await page.locator('[data-wd-types-last]').isVisible(), false, 'W6: and the line goes');
+      // the study page asks nothing of an unticked type: only "Type the missing word" ticked
+      await api('/words/api/settings', {code: 'it', gloss: 'en', changes: {types_off: ['meaning', 'bank', 'word', 'word_meaning',
+        'picture_word', 'picture_choice', 'picture_name'], full_sentence: false, build_sentence: false, direction: 'production'}});
+      await fresh('it-en');
+      const st = await study(desk, 'it-en', 'types study');
+      const got = [];
+      for (let i = 0; i < 4; i++) {
+        const r = await cur(st);
+        got.push(r.form);
+        await st.locator('#btn-skip').click();
+        await until(async () => { const n = await cur(st); return n && n !== r && n.unit !== r.unit; }, 5000, 'the next word').catch(() => null);
+      }
+      eq([...new Set(got)], [2], 'W6: with only "Type the missing word" ticked, a new word is typed in its sentence, never chosen: ' + got);
+      await api('/words/api/settings', {code: 'it', gloss: 'en', changes: {types_off: null, full_sentence: null, build_sentence: null, direction: null}});
+      await st.close();
+      await page.close();
+    }
   }
 
   eq(errors, [], 'no page error, no failed request');

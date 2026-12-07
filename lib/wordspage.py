@@ -446,6 +446,7 @@ def state(code, gloss, now=None, where=None):
                NOT_ENGLISH_TABLES if ps.get("table_senses") else NOT_ENGLISH) % G.name,
            "pictograms": pictograms_here(),
            "settings": _public_settings(wordstore.settings(code, gloss)),
+           "types": types_view(code, gloss),
            "counts": wordstore.hub_counts(code, gloss, now)}
     if studyable(ps):
         lv = wordstore.levels(code, gloss, now)
@@ -834,6 +835,60 @@ def translation_html(code, tr, studio_base="/studio"):
     if not m:
         return ""
     return m.group(0).replace("<div ", '<div lang="%s" dir="%s" data-wd-translation ' % (G.code, G.dir), 1)
+
+
+# ---------------------------------------------------------------- a0.8.1 lane D: the types of exercise
+
+def types_view(code, gloss, cfg=None):
+    """The pair's "Types of exercise" menu (workstream 6): every type with its name and what it is, and which are
+    off.  Build the sentence and the whole sentence are the settings `build_sentence` and `full_sentence` (their rows
+    moved here from the settings); the rest are `types_off`."""
+    cfg = cfg or wordstore.settings(code, gloss)
+    off = wordgen.types_off(cfg)
+    return {"list": [{"id": i, "name": n, "says": s, "on": i not in off} for i, n, s in wordgen.TYPES]}
+
+
+def types_left_out(code, gloss, off):
+    """HOW MANY WORDS A CHOICE LEAVES OUT, said before it is made: the words of the pack (within the pair's lowest
+    source) that none of the types left ticked can ask -- a word with no sentence when only the sentence's types are
+    ticked, a word with no pictogram when only the pictures' are.  -> {"left_out", "of"}."""
+    cfg = wordstore.settings(code, gloss)
+    off = set(off)
+    on = set(wordgen.TYPE_IDS) - off
+    typed = cfg.get("typed", True)
+    lowest = int(cfg.get("lowest_source") or wordgen.ALONE)
+    alone = lowest >= wordgen.ALONE
+    c = wordstore._open_pack(code, gloss)
+    if c is None:
+        return {"left_out": 0, "of": 0}
+    try:
+        sent = {}
+        for key, src, has_dst, whole in c.execute(
+                "SELECT key, min(source), max(dst != '' AND source < ?), max(whole = 1 AND dst != '' AND source < ?) "
+                "FROM sent WHERE source <= ? GROUP BY key", (wordgen.PIVOT, wordgen.PIVOT, lowest)):
+            sent[key] = (has_dst, whole)
+        meant = {k for (k,) in c.execute("SELECT DISTINCT key FROM trans")} | \
+            {k for (k,) in c.execute("SELECT key FROM word WHERE gloss != ''")}
+        pics = {}
+        for key, names in c.execute("SELECT key, min(names) FROM pict WHERE (flags & ?) = 0 GROUP BY key",
+                                    (wordgen.SENSITIVE,)):
+            pics[key] = names
+        total = left = 0
+        for (key,) in c.execute("SELECT key FROM word"):
+            total += 1
+            s = sent.get(key)
+            ok = False
+            if s is not None:
+                ok = bool(on & {"bank", "meaning"}) or ("typed" in on and typed) or \
+                    ("build" in on and s[0]) or ("whole" in on and typed and s[1])
+            if not ok and alone:
+                ok = (bool(on & {"word", "word_meaning"}) and key in meant) or ("picture_word" in on and key in pics) \
+                    or (bool(on & {"picture_choice", "picture_name"}) and pics.get(key) == 1)
+            if not ok:
+                left += 1
+        return {"left_out": left, "of": total}
+    finally:
+        c.close()
 
 
 # ---------------------------------------------------------------- a0.8.1 lane D: a word of the sentence, tapped
@@ -1456,7 +1511,7 @@ def _route(h, method, path, studio_base, glossed, may_get, started):
 
 GETS = ("state", "overview", "word", "decks", "build", "reach")
 POSTS = ("next", "judge", "answer", "add", "add-confirm", "bring-forward", "form1", "block", "keep", "settings",
-         "placement", "placement-done", "build", "pack-get", "cefr-import", "cefr-remove", "look")
+         "placement", "placement-done", "build", "pack-get", "cefr-import", "cefr-remove", "look", "types-check")
 
 
 def _api(h, method, what, studio_base, glossed, may_get, started):
@@ -1519,6 +1574,11 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
             r = {"state": "ok", "rating": r["rating"], "split": r.get("split"),
                  "due": s["state"].get("due"), "stage": wordgen.stage(s)}
         return h.send_json(dict(r, ok=True))
+    if what == "types-check":
+        off = body.get("off")
+        if not isinstance(off, list) or any(x not in wordgen.TYPE_IDS for x in off):
+            raise PageError("off must be a list of the types of exercise")
+        return h.send_json(dict(types_left_out(code, gloss, off), ok=True))
     if what == "look":
         return h.send_json(dict(look_word(code, gloss, str(body.get("text") or ""), str(body.get("closed") or "")),
                                 ok=True))

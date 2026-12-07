@@ -73,7 +73,9 @@ WORDS_DIR = os.path.join(ROOT, "words")
 
 DEFAULTS = {"direction": "production", "new_per_day": 20, "reviews_per_day": 200,
             "build_sentence": False, "full_sentence": True, "typed": True, "pictures": True,
-            "lowest_source": 6, "reading": "cards", "cards": "typed"}
+            "lowest_source": 6, "reading": "cards", "cards": "typed",
+            # a0.8.1, lane D: the types of exercise unticked on the pair's page (workstream 6; wordgen.TYPES)
+            "types_off": []}
 # THE SCALE A STORED "lowest source" IS ON: 6 since sentences with no translation came in as source 5
 # (a0.8.0 improvements), when the word alone moved from 5 to 6.  A pair file without this mark was written
 # on the older scale of five, where a stored 5 meant "everything": it is read as 6.
@@ -286,6 +288,10 @@ def _check(key, value):
     elif key == "lowest_source":
         if not isinstance(value, int) or isinstance(value, bool) or not 1 <= value <= SOURCE_SCALE:
             raise WordsError("lowest_source must be a whole number from 1 to 6")
+    elif key == "types_off":
+        if not isinstance(value, list) or any(v not in wordgen.TYPE_IDS for v in value):
+            raise WordsError("types_off must be a list of the types of exercise (%s)" % ", ".join(wordgen.TYPE_IDS))
+        value = [v for v in wordgen.TYPE_IDS if v in value]
     elif key in ("new_per_day", "reviews_per_day"):
         try:
             srs.settings({key: value})
@@ -325,6 +331,10 @@ def set_settings(code, gloss, changes):
                 cur.pop(k, None)
             else:
                 cur[k] = _check(k, v)
+        # AT LEAST ONE TYPE OF EXERCISE STAYS (workstream 6): the page's last box does not untick, and this says why
+        # to any other caller
+        if not set(wordgen.TYPE_IDS) - wordgen.types_off(dict(DEFAULTS, **cur)):
+            raise WordsError("At least one type of exercise stays ticked: with none, no word could be asked.")
         data["settings"] = cur
         _write_json(os.path.join(d, "pair.json"), data)
     return settings(code, gloss)

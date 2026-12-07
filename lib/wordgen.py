@@ -240,6 +240,88 @@ def _glossline(dst, hit, G):
     return "[[%s[%s]{%s}%s]]" % (line[:at[0]], line[at[0]:at[1]], MARK_COLOUR, line[at[1]:])
 
 
+# ---------------------------------------------------------------- the types of exercise (a0.8.1, workstream 6)
+
+# EVERY TYPE THE DOOR DRAWS, AS A LEARNER TELLS THEM APART: a form asked the other way round, or by a picture, is a
+# type of its own.  (id, name, what it is) in the order the pair's page lists them.
+TYPES = (
+    ("meaning", "Choose the meaning", "a word in colour in its sentence; pick what it means from four"),
+    ("bank", "Choose the missing word", "a sentence with a gap; pick the word from four"),
+    ("typed", "Type the missing word", "a sentence with a gap; type the word"),
+    ("build", "Build the sentence", "the translation; put the sentence's words in order"),
+    ("whole", "Translate the whole sentence", "the translation; type the whole sentence"),
+    ("word", "The word from its meaning", "the meaning alone; type the word, or recall it on a flip card"),
+    ("word_meaning", "The meaning of a word", "the word alone; type its meaning, or recall it on a flip card"),
+    ("picture_word", "The word for a picture", "a pictogram; type the word, or recall it on a flip card"),
+    ("picture_choice", "Choose the picture", "a word; pick its pictogram from four"),
+    ("picture_name", "Choose the word for a picture", "a pictogram; pick its word from four"),
+)
+TYPE_IDS = tuple(t[0] for t in TYPES)
+# what each type is drawn as: (form, direction, the picture choice's way round)
+TYPE_FORMS = {"bank": (1, "production", None), "typed": (2, "production", None), "build": (3, "production", None),
+              "whole": (4, "production", None), "meaning": (5, "comprehension", None),
+              "word": (6, "production", None), "word_meaning": (6, "comprehension", None),
+              "picture_word": (7, "production", None), "picture_choice": (8, "comprehension", True),
+              "picture_name": (8, "comprehension", False)}
+# THE NEAREST TYPE, for a word whose exercise would have been of an unticked one: the same thing asked in a
+# sentence first (the easier before the harder where the ladder has one), then the same way round without one,
+# then the rest
+NEAREST = {
+    "bank": ("typed", "meaning", "build", "whole", "picture_name", "word", "picture_choice", "word_meaning",
+             "picture_word"),
+    "typed": ("bank", "whole", "build", "meaning", "word", "picture_word", "word_meaning", "picture_name",
+              "picture_choice"),
+    "build": ("whole", "typed", "bank", "meaning", "word", "picture_word", "word_meaning", "picture_name",
+              "picture_choice"),
+    "whole": ("build", "typed", "bank", "meaning", "word", "picture_word", "word_meaning", "picture_name",
+              "picture_choice"),
+    "meaning": ("bank", "picture_choice", "word_meaning", "typed", "picture_name", "build", "whole", "word",
+                "picture_word"),
+    "word": ("word_meaning", "picture_word", "typed", "bank", "whole", "build", "meaning", "picture_name",
+             "picture_choice"),
+    "word_meaning": ("word", "meaning", "picture_choice", "picture_name", "bank", "typed", "picture_word", "build",
+                     "whole"),
+    "picture_word": ("picture_name", "word", "picture_choice", "word_meaning", "typed", "bank", "meaning", "build",
+                     "whole"),
+    "picture_choice": ("picture_name", "picture_word", "meaning", "word_meaning", "bank", "word", "typed", "build",
+                       "whole"),
+    "picture_name": ("picture_choice", "picture_word", "bank", "word", "meaning", "word_meaning", "typed", "build",
+                     "whole"),
+}
+
+
+def types_off(cfg):
+    """The types a pair does not use: those the person unticked (`types_off`), and build the sentence and the whole
+    sentence where their own settings (`build_sentence`, `full_sentence`, the menu's two rows) are off."""
+    off = {t for t in (cfg.get("types_off") or ()) if t in TYPE_IDS}
+    if not cfg.get("build_sentence"):
+        off.add("build")
+    if not cfg.get("full_sentence", True):
+        off.add("whole")
+    return off
+
+
+def type_of(form, direction, variant8=None):
+    """The type an exercise of `form` is, as the menu names it."""
+    if form == 6:
+        return "word" if direction == "production" else "word_meaning"
+    if form == 8:
+        return "picture_choice" if variant8 else "picture_name"
+    return {1: "bank", 2: "typed", 3: "build", 4: "whole", 5: "meaning", 7: "picture_word"}.get(form)
+
+
+def _can(s, cands, trans, added, fb, typed, pack, code, alone_meanings, pic, one_pic):
+    """Which types this word can be asked in, from what it has: a sentence, a translated one (built or typed whole),
+    a meaning a sentence carries, a meaning alone, a picture."""
+    whole_ok = s is not None and s["source"] < PIVOT and bool(s["dst"])
+    return {"bank": s is not None, "typed": s is not None and typed,
+            "build": whole_ok and 2 <= len(build_pieces(pack, code, s["src"])) <= BUILD_MAX_WORDS,
+            "whole": typed and whole_ok and bool(s["whole"]),
+            "meaning": s is not None and any(_meaning_here(x, trans, added, fb) is not None for x in cands),
+            "word": bool(alone_meanings), "word_meaning": bool(alone_meanings), "picture_word": bool(pic),
+            "picture_choice": bool(pic and one_pic), "picture_name": bool(pic and one_pic)}
+
+
 def sentence_view(s, code):
     """THE SENTENCE IN THE LANGUAGE LEARNED, AS THE STUDY PAGE SETS IT IN A BLOCK OF ITS OWN (a0.8.1, workstream 4):
     {"text", "lang", "dir", "marks": [[start, length], ...]} -- the sentence as the exercise writes it (cleaned as
@@ -1216,6 +1298,25 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
         form = rng.choice(choices)
     if form == 5 and not meanings and _meaning_here(s, trans, added, fb) is None:
         form = 1
+    # the picture choice's two ways round, drawn here rather than in its branch below (where it was drawn, with the
+    # same number from the same generator: nothing drawn changes) so its type is known before it is made
+    variant8 = rng.random() < 0.5 if form == 8 else None
+    # THE TYPES OF EXERCISE THE PERSON LEFT TICKED (a0.8.1, workstream 6): a form whose type is unticked gives way to
+    # the nearest ticked type this word can be asked in (NEAREST); the word is never held back for it.  None of
+    # this runs, nor draws a number, while every type the door draws today is ticked.
+    off = types_off(cfg)
+    ty = type_of(form, direction, variant8)
+    if ty in off:
+        can = _can(s, cands, trans, added, fb, typed, pack, code, meanings if alone else typed_meaning, pic, one_pic)
+        pick = next((x for x in NEAREST[ty] if x not in off and can.get(x)), None)
+        if pick is None:
+            return None
+        form, direction, variant8 = TYPE_FORMS[pick]
+        if form == 5 and _meaning_here(s, trans, added, fb) is None:
+            s = _pick_sentence([x for x in cands if _meaning_here(x, trans, added, fb) is not None],
+                               sched.get("history"), set(known or ()), rng)
+        if form in (6, 7, 8) and s is not None:
+            s, meanings = None, (meanings if alone else typed_meaning)
     hinted = form == 1 or (form == 2 and st != "mature") or (form == 5 and st != "mature")
     # "cards": a reading or transliteration on the cards, as a deck's vocab card has
     # them; "always": also after a meaning choice; "off": nowhere.
@@ -1432,7 +1533,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
         head = word["head"]
         ex["origin"] = dict(origin_of(None, added), source="pictogram",
                             says="The word alone, with ARASAAC pictograms.", licence="CC BY-NC-SA 4.0")
-        if rng.random() < 0.5:
+        if variant8:
             others = _distractors(pack, word, OPTIONS - 1, rng, want="pict", right=[pic], here=here)
             opts = [(pic, True)] + [(v, False) for v, _k in others]
             rng.shuffle(opts)

@@ -252,3 +252,11 @@ body[data-page=words-study] [data-wd-asked-open]{cursor:pointer}
 .wd-copyrow{display:flex;flex-wrap:wrap;gap:8px;margin:.4em 0}
 html[data-mode=mobile] .wd-copyrow .btn,html[data-app] .wd-copyrow .btn{min-height:44px}
 html[data-mode=mobile] .wd-cloud [data-wd-cloud-add]{min-height:44px}
+/* the types of exercise (a0.8.1, lane D, workstream 6): a box per type, its name and what it is under it */
+.wd-type span b{font-weight:600}
+.wd-type span small{display:block;font-size:.85em;line-height:1.35}
+.wd-type input:disabled{opacity:.55;cursor:not-allowed}
+.wd-types-ask{margin:.6em 0 0;padding:.6em .8em;border-inline-start:3px solid var(--accent,#be3455);background:color-mix(in srgb,var(--accent,#be3455) 6%,transparent)}
+.wd-types-ask p{margin:0 0 .5em}
+.wd-types summary{cursor:pointer}
+html[data-mode=mobile] .wd-types summary{padding:12px 0;min-height:48px;box-sizing:border-box}
