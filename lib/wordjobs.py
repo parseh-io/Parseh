@@ -102,6 +102,10 @@ def _mtime(path):
 def _behind(code, gloss, meta, pack_time):
     """Why a pack built HERE is behind what is installed here now, or ""."""
     import corpus
+    if wordpack.rules_of(meta) < wordpack.PACK_RULES:
+        # BUILT BY OLDER RULES (wordpack.PACK_RULES): the same format, read as it is, but a word may be taught
+        # there with a meaning its sentence does not have (a0.8.1, workstream 3)
+        return "it was built before Parseh kept each sentence to the meaning its translation gives"
     cpath = corpus.path_for(code, gloss)
     if os.path.isfile(cpath):
         built = (corpus.about(code, gloss) or {}).get("built", "")

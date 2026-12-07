@@ -43,6 +43,13 @@ CORPUS_DIR = os.path.join(ROOT, "corpus")
 # origin naming the collection, the number and the author; the word alone moved from 5 to 6.  Raised once
 # for this and for the outside collections, whose sentences carry their collection in the origin.
 PACK_FORMAT = 3
+# WHAT A PACK'S RULES ARE, apart from what it holds (meta `rules`).  A pack of the same format built by older
+# rules is read as it is, and a computer calls it behind so that it is built again (lib/wordjobs.py _behind).
+# 1 (a0.8.1, workstream 3): a sentence goes to a meaning only when its translation supports it -- a spelling
+# that is also another word's form keeps only the sentences that name its own meaning, a word standing as
+# the helper of another verb is not taught there, and a compound verb takes its sentences from its parts,
+# every piece of it written in `span`.  A pack built before has no `rules` (read as 0) and no `span` table.
+PACK_RULES = 1
 
 # THE SOURCES OF A SENTENCE, `sent.source`, most trusted first (wordgen.SOURCES names them, the learner's
 # "lowest source" caps them).  The word alone, with its dictionary meaning or a pictogram, is no sentence
@@ -157,7 +164,13 @@ STEPS = ("length", "band", "harder word unknown", "pivot of another band", "out 
          # say it is this word's;
          # the word has no meaning to show beside it (no dictionary gloss, no translation)
          "solo: another band", "solo: a word not known", "solo: a form another word shares",
-         "solo: no meaning to show")
+         "solo: no meaning to show",
+         # a0.8.1 (workstream 3): a sentence whose translation names none of the word's meanings while its form is
+         # another headword's too; the word only helps another verb there (an auxiliary); the word stands inside a
+         # compound whose meaning the translation names; an expression found by its pieces where the
+         # translation does not name it
+         "another word's form", "a helper of another verb", "inside an expression",
+         "expression not in the translation")
 
 
 def _available_mb():
@@ -206,6 +219,13 @@ CONTEST_MAX = 4
 # finds depends on its own sentences only; the cost is bounded per expression.
 MULTI_SAMPLE = 300
 MULTI_ENOUGH = 2 * POOL
+# THE WORDS OF AN EXPRESSION MAY STAND APART (a0.8.1): Persian دوستت دارم and دوست ندارم are دوست داشتن with
+# a clitic or a negation on its pieces, German "ruft dich morgen an" is anrufen, English "gave it up" is give
+# up.  An expression is found by its pieces' WORDS (any form of each, as the pack groups forms), in order,
+# with at most this many words between two of them; a find that is not one of the dictionary's own spellings
+# written together is kept only where the translation names the expression's meaning
+MULTI_GAP = 4
+BY_KEYS = -2                 # a pool item's `first` for such a find (a direct pair's is its first tok row)
 # Pictograms kept per word (`names` still counts them all).
 PICT_KEEP = 6
 _TABLE_NOT_A_WORD = re.compile(r"[.!?;:()\[\]]")     # a translation table's row that is a sentence
@@ -273,6 +293,7 @@ CREATE TABLE sent (
 );
 CREATE TABLE pict (key TEXT NOT NULL, pid INTEGER NOT NULL, names INTEGER NOT NULL, flags INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE alt (dst TEXT NOT NULL, src TEXT NOT NULL);
+CREATE TABLE span (sent INTEGER NOT NULL, at INTEGER NOT NULL, len INTEGER NOT NULL);
 CREATE INDEX form_ix ON form(form);
 CREATE INDEX form_key_ix ON form(key);
 CREATE INDEX trans_ix ON trans(key);
@@ -283,6 +304,7 @@ CREATE INDEX sent_ix ON sent(key);
 CREATE INDEX sent_ref_ix ON sent(ref);
 CREATE INDEX pict_ix ON pict(key);
 CREATE INDEX alt_ix ON alt(dst);
+CREATE INDEX span_ix ON span(sent);
 CREATE INDEX word_level_ix ON word(level, rank);
 """
 
@@ -346,7 +368,28 @@ def create(path):
     c.execute("PRAGMA synchronous = OFF")
     c.executescript(SCHEMA)
     c.execute("INSERT INTO meta VALUES ('format', ?)", (str(PACK_FORMAT),))
+    c.execute("INSERT INTO meta VALUES ('rules', ?)", (str(PACK_RULES),))
     return c
+
+
+def rules_of(meta):
+    """The rules a pack was built by (PACK_RULES), from its meta: 0 for a pack built before they were counted."""
+    try:
+        return int((meta or {}).get("rules") or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def spans(pack, sent_id, at=None, length=None):
+    """[(at, len)] in the sentence's `src`, in order: every piece of the card's word(s) in the sentence.  A
+    sentence of an expression whose pieces stand apart or are written as words of their own (دوستت دارم,
+    "ruft ... an") has a row per piece in `span`; any other sentence, and every sentence of a pack built
+    before the table, is the one piece (`at`, `len`)."""
+    try:
+        got = [(a, n) for a, n in pack.execute("SELECT at, len FROM span WHERE sent = ? ORDER BY at", (sent_id,))]
+    except sqlite3.Error:
+        got = []
+    return got or ([(at, length)] if at is not None else [])
 
 
 def available(code, gloss):
@@ -579,6 +622,8 @@ class _Builder:
         self.own_trans = {}
         self.model, self.al = None, {}
         self.form_other = {}
+        self.form_also = {}
+        self.left_to_meaning, self.spanned = {}, 0        # keep_to_meaning's counts; sentences with a `span`
         self.line_pos, self.line_tier = {}, {}
         self.grammar_left_out = 0
         self.interjections_by_translation = 0
@@ -637,13 +682,14 @@ class _Builder:
         commoner = len(self.counts) - bisect.bisect_right(self.counts, n)
         return level_of(commoner + 1)
 
-    def locate(self, src, form, seq=None, forms=None):
+    def locate(self, src, form, seq=None, forms=None, start=0):
         """(at, len) of `form` (folded) in `src`, as written; None where it
         is not there.  In a spaced language on word edges.  In an unspaced
         one by the sentence's own pieces (`seq`, its folded words in the order
         they first appear, as the index holds them): walking them in order
         finds `は` where it is a word and not inside `はな`.  `forms`
-        instead of `form`: the first of any of them."""
+        instead of `form`: the first of any of them.  `start`: not before
+        that character of `src` (an expression's next piece)."""
         chars, idx = [], []
         lk, L, cc = self.lookup, self.L, self._char_cache
         for i, ch in enumerate(src):
@@ -672,13 +718,15 @@ class _Builder:
         for f in sorted(want, key=lambda x: (-len(x), x)):
             if not f:
                 continue
-            start = 0
+            at = 0
             while True:
-                j = folded.find(f, start)
+                j = folded.find(f, at)
                 if j < 0:
                     break
-                start = j + 1
+                at = j + 1
                 a, b = idx[j], idx[j + len(f) - 1] + 1
+                if a < start:
+                    continue
                 if L.spaced:
                     # on a word's edge: no letter of a longer word beside it.  A mark that folds
                     # away (Persian's tanvin in کاملاً, which is کاملا folded) is no other letter:
@@ -1027,6 +1075,14 @@ class _Builder:
                                | {e for k in order if k != key for e in ids_of[k]})
                 if other:
                     self.form_other[f] = tuple(other[:8])
+                # ANOTHER WORD'S FORM AS WELL (a0.8.1, keep_to_meaning): a form row of another one-word headword
+                # that is a reading of the form today -- not an archaic, poetic, literary or alternative
+                # spelling (که is کاه "straw" only in poetry), and not a phrase whose one word this is
+                also = {self.fold_head(entries[e][0]) for e, n in words_
+                        if self.fold_head(entries[e][0]) != key and " " not in self.fold_head(entries[e][0])
+                        and not _STALE_NOTE.search(n or "")}
+                if also:
+                    self.form_also[f] = also
             self.peel_rest(df, words, form_key, names)
             if self.case_split:
                 self.split_by_case(df, words, form_key)
@@ -2087,43 +2143,127 @@ class _Builder:
         if bag:
             done(cur_pid, first, bag)
 
-    def multis(self, at):
-        """Headwords of several words (give up), found where they stand
-        together in a sentence.  Bounded per expression, never for all of them
-        together: each is looked for in at most MULTI_SAMPLE sentences of its
-        rarest word, and no more once MULTI_ENOUGH of them hold it (or, for an
-        expression whose rarest word is too rare to lift it above the last level,
-        once POOL do: its count changes nothing).  What one finds does not depend
-        on what the others have.  `multi_read` {expression: sentences read}."""
-        df = self.df
-        heads, variants = {}, {}
+    def part_key(self, p):
+        """The word of the pack a piece of an expression (folded) is a form of: داشتن for دارم, rufen for rufe;
+        the piece itself where the pack groups it under none."""
+        return p if p in self.words else self.form_key.get(p, p)
+
+    def expression_list(self):
+        """[(key, head, entry ids, multi, [(piece keys, ...)], {spellings written together})]: every expression
+        the dictionary has, built once.  A headword of two to four words (دوست داشتن, give up, luna di miele) is
+        an expression of its own (multi 1); a one-word headword whose form rows hold its pieces apart, none of
+        them a form of the headword itself (German anrufen's "rufe an", "ruft an"), is an expression of that
+        word (multi 0).  A verb's own forms with a helper (Persian کرده است of کردن, "خواهم کرد") are no
+        expression: one of their pieces is the verb."""
+        if getattr(self, "_expr_list", None) is not None:
+            return self._expr_list
+        df, entries = self.df, self.entries
+        heads = {}
         for fh, ids in self.by_head.items():
             if " " not in fh:
                 continue
-            ids = [e for e in ids if self.entries[e][1] not in _NOT_WORDS
-                   and self.entries[e][1] != "name"]
+            ids = [e for e in ids if entries[e][1] not in _NOT_WORDS and entries[e][1] != "name"]
             if ids and len(fh.split()) <= 4:
-                heads[fh] = ids
-                variants[fh] = {fh}
-        # the multi-word forms of those entries (diede via), where listed
-        want = {e: fh for fh, ids in heads.items() for e in ids}
-        if want:
-            ids = sorted(want)
-            for k in range(0, len(ids), 500):
-                chunk = ids[k:k + 500]
-                for form, eid in self.dict.execute(
-                        "SELECT form, entry_id FROM form WHERE entry_id IN (%s)"
-                        % ",".join("?" * len(chunk)), chunk):
-                    f = self.fold_head(form)
-                    if 1 < len(f.split()) <= 4 and len(variants[want[eid]]) < 4:
-                        variants[want[eid]].add(f)
-        # only the spellings whose every word is in the corpus can be there
-        for fh in list(heads):
-            variants[fh] = {v for v in variants[fh] if all(p in df for p in v.split())}
-            if not variants[fh]:
-                del heads[fh]
-        order = sorted(heads, key=lambda fh: (
-            -max(min(df[p] for p in v.split()) for v in variants[fh]), fh))
+                heads[fh] = [fh, entries[ids[0]][0], ids, 1, set(), {fh}]
+        want = {e: fh for fh, h in heads.items() for e in h[2]}
+        single = {}
+        for form, eid in self.dict.execute("SELECT form, entry_id FROM form WHERE instr(form, ' ') > 0"):
+            f = self.fold_head(form)
+            parts = f.split()
+            if not 1 < len(parts) <= 4 or not all(p in df for p in parts):
+                continue
+            if eid in want:
+                heads[want[eid]][5].add(f)
+                continue
+            if eid not in entries or entries[eid][1] in _NOT_WORDS or entries[eid][1] == "name":
+                continue
+            hk = self.fold_head(entries[eid][0])
+            if not hk or " " in hk:
+                continue
+            if any(p == hk or self.part_key(p) == hk for p in parts):
+                continue          # the verb's own form with its helper, not a separable verb's pieces
+            h = single.get(hk)
+            if h is None:
+                h = single[hk] = [hk, entries[eid][0], [eid], 0, set(), set()]
+            h[5].add(f)
+        out = []
+        for h in list(heads.values()) + list(single.values()):
+            spellings = {v for v in h[5] if all(p in df for p in v.split())}
+            seqs = {tuple(self.part_key(p) for p in v.split()) for v in spellings}
+            if h[3]:
+                seqs.add(tuple(self.part_key(p) for p in h[0].split()))
+            if not seqs:
+                continue
+            h[4], h[5] = sorted(seqs), spellings
+            out.append(tuple(h))
+        self._expr_list = out
+        self._expr_ids = {e[0]: tuple(e[2]) for e in out}
+        # each word's expressions, by the word of each piece: which of a sentence's words belong to one
+        self._expr_by_key = {}
+        for e in out:
+            for seq in e[4]:
+                for k in set(seq):
+                    self._expr_by_key.setdefault(k, []).append((e[0], seq))
+        return out
+
+    def seq_at(self, toks, seq, gap=MULTI_GAP):
+        """The indexes of an expression's pieces (`seq`, piece keys) in `toks` (a sentence's folded words, in
+        order), each a word whose key or spelling is the piece's, at most `gap` words between two; None."""
+        pk = self.part_key
+        n = len(toks)
+        for i in range(n):
+            if toks[i] != seq[0] and pk(toks[i]) != seq[0]:
+                continue
+            idx = [i]
+            for want in seq[1:]:
+                j = idx[-1]
+                nxt = next((x for x in range(j + 1, min(j + 2 + gap, n))
+                            if toks[x] == want or pk(toks[x]) == want), None)
+                if nxt is None:
+                    break
+                idx.append(nxt)
+            else:
+                return idx
+        return None
+
+    def in_expressions(self, src, w):
+        """[(expression key, the indexes of its pieces)] for the expressions of the dictionary a word stands
+        in, in a sentence: دوست in "تو را دوست دارم" stands in دوست داشتن."""
+        self.expression_list()
+        mine = self._expr_by_key.get(w.key)
+        if not mine:
+            return []
+        toks = [x for x in (self.fold(t) for t in src.split()) if x]
+        out = []
+        for ek, seq in mine:
+            if ek == w.key:
+                continue
+            idx = self.seq_at(toks, seq)
+            if idx and any(toks[i] in w.forms or self.part_key(toks[i]) == w.key for i in idx):
+                out.append((ek, idx))
+        return out
+
+    def multis(self, at):
+        """The dictionary's expressions, found in the sentences (give up, دوست داشتن, anrufen's pieces).
+        Bounded per expression, never for all of them together: each is looked for in at most MULTI_SAMPLE
+        sentences of its rarest piece's word (any of its forms), and no more once MULTI_ENOUGH of them hold it
+        (or, for an expression whose rarest piece is too rare to lift it above the last level, once POOL do:
+        its count changes nothing).  What one finds does not depend on what the others have.  A sentence
+        holds an expression where its pieces' words stand in order, at most MULTI_GAP words between two
+        (seq_at); the find is marked BY_KEYS where it is not one of the dictionary's own spellings written
+        together, and such a sentence is kept only where its translation names the expression (per_word).
+        `multi_read` {expression: sentences read}."""
+        df = self.df
+        exprs = self.expression_list()
+
+        def forms_of(k):
+            w = self.words.get(k)
+            return sorted((w.forms | {k}) & set(df)) if w is not None else ([k] if k in df else [])
+
+        def bound_of(e):
+            return max(min(sum(df.get(f, 0) for f in forms_of(k)) for k in seq) for seq in e[4])
+
+        order = sorted(exprs, key=lambda e: (-bound_of(e), e[0]))
         flevel, frank = self.flevel, self.frank
         # the count a word needs to rank above the last level: an expression whose rarest word has fewer
         # sentences is of the last level whatever its count
@@ -2131,53 +2271,74 @@ class _Builder:
         last_count = self.counts[-edge] if len(self.counts) >= edge else 0
         self.multi_read = {}
         found = 0
-        for i, fh in enumerate(order):
+        for i, e in enumerate(order):
+            ek, head, ids, multi, seqs, spellings = e
             if i % 50 == 0:
-                at(i / float(len(order)))
-            seen_pairs = {}
-            checked = 0
-            bound = max(min(df[p] for p in v.split()) for v in variants[fh])
+                at(i / float(len(order) or 1))
+            bound = bound_of(e)
+            if not bound:
+                continue
             enough = MULTI_ENOUGH if bound >= last_count else POOL
-            for v in sorted(variants[fh]):
+            pats = [re.compile(r"(?:^|\s)" + r"\s+".join(re.escape(p) for p in v.split()) + r"(?=\s|$)")
+                    for v in sorted(spellings)]
+            seen_pairs, read, checked = {}, set(), 0
+            for seq in seqs:
                 if len(seen_pairs) >= enough or checked >= MULTI_SAMPLE:
                     break
-                parts = v.split()
-                rare = min(parts, key=lambda p: df[p])
-                pat = re.compile(r"(?:^|\s)" + r"\s+".join(re.escape(p) for p in parts) + r"(?=\s|$)")
+                rare = min(seq, key=lambda k: sum(df.get(f, 0) for f in forms_of(k)))
+                fs = forms_of(rare)
+                if not fs:
+                    continue
                 for pid, src in self.c.execute(
-                        "SELECT p.id, p.src FROM tok t JOIN pair p ON p.id = t.pair_id "
-                        "WHERE t.word = ? LIMIT ?", (rare, MULTI_SAMPLE - checked)):
+                        "SELECT p.id, p.src FROM tok t JOIN pair p ON p.id = t.pair_id WHERE t.word IN (%s) "
+                        "LIMIT ?" % ",".join("?" * len(fs)), fs + [MULTI_SAMPLE - checked]):
+                    if pid in read:
+                        continue
+                    read.add(pid)
                     checked += 1
-                    toks = [self.fold(t) for t in src.split()]
-                    if pat.search(" ".join(toks)):
-                        seen_pairs[pid] = (src, toks, v)
-                        if len(seen_pairs) >= enough:
-                            break
-            self.multi_read[fh] = checked
-            if len(seen_pairs) < 1:
+                    toks = [x for x in (self.fold(t) for t in src.split()) if x]
+                    joined = " ".join(toks)
+                    lit = next((p for p in pats if p.search(joined)), None)
+                    if lit is not None:
+                        m = lit.search(joined)
+                        v = m.group(0).strip()
+                        # (a one-word headword's pieces are asked of the translation always: its form rows
+                        # hold more than separable verbs)
+                        seen_pairs[pid] = (src, toks, v, set(v.split()), not multi)
+                    else:
+                        idx = self.seq_at(toks, seq)
+                        if idx is None:
+                            continue
+                        parts = tuple(toks[x] for x in idx)
+                        together = idx == list(range(idx[0], idx[0] + len(idx)))
+                        seen_pairs[pid] = (src, toks, " ".join(parts) if together else parts, set(parts), True)
+                    if len(seen_pairs) >= enough:
+                        break
+            self.multi_read[ek] = checked
+            if not seen_pairs:
                 continue
-            w = _Word(fh, self.entries[heads[fh][0]][0])
-            w.multi = 1
-            w.entries = sorted(heads[fh])
-            w.pos = self.entries[w.entries[0]][1]
-            w.forms = set(variants[fh])
-            rare_df = max(min(df[p] for p in v.split()) for v in variants[fh])
-            w.count = max(1, int(round(len(seen_pairs) * rare_df / float(max(checked, 1)))))
-            w.rank = len(self.counts) - bisect.bisect_right(self.counts, w.count) + 1
-            w.level = level_of(w.rank)
-            for pid, (src, toks, v) in seen_pairs.items():
-                toks = [t for t in toks if t]
-                n = len(toks) - len(v.split()) + 1
+            w = self.words.get(ek) if not multi else None
+            if w is None:
+                # (a separable verb whose infinitive no sentence writes, anrufen, is a word of its own too)
+                w = _Word(ek, head)
+                w.multi = multi
+                w.entries = sorted(ids)
+                w.pos = self.entries[w.entries[0]][1]
+                w.forms = set(spellings) if multi else {ek}
+                w.count = max(1, int(round(len(seen_pairs) * bound / float(max(checked, 1)))))
+                w.rank = len(self.counts) - bisect.bisect_right(self.counts, w.count) + 1
+                w.level = level_of(w.rank)
+            for pid, (src, toks, v, vparts, by_keys) in seen_pairs.items():
+                n = len(toks) - len(vparts) + 1
                 if n < self.lens["short"] or n > self.lens["max"]:
                     continue
-                vparts = set(v.split())
                 rest = [t for t in toks if t not in vparts]
                 if any(flevel.get(t, LEVELS) > w.level for t in rest):
                     continue
                 s = self.score([frank.get(t, 1 << 20) for t in rest], n)
-                self.push(w, (-s, pid, -1, n, hash(frozenset(toks)), v, ()))
-            if w.pool:
-                self.words[fh] = w
+                self.push(w, (-s, pid, BY_KEYS if by_keys else -1, n, hash(frozenset(toks)), v, ()))
+            if w.pool and ek not in self.words:
+                self.words[ek] = w
                 found += 1
         self.has["multi"] = found
 
@@ -2605,6 +2766,7 @@ class _Builder:
         out, line = [], 0
         # each line's part of speech and tier, for grammatical() and first_gloss()
         self.line_pos, self.line_tier = {}, {}
+        self.aux_here = set()
         q = "SELECT id, sense, %s, pos FROM entry WHERE id IN (%s) ORDER BY id" % (
             "sense_tags" if "sense_tags" in self._entry_cols() else "''",
             ",".join("?" * len(w.entries)))
@@ -2613,6 +2775,15 @@ class _Builder:
             tl = (tags or "").split("\n")
             for i, text in enumerate(lines):
                 t = tl[i] if i < len(tl) else ""
+                if "auxiliary" in (x.strip() for x in t.split(",")):
+                    # A LINE THE DICTIONARY TAGS AS AN AUXILIARY'S is the word helping another verb, no meaning
+                    # to teach (a0.8.1): داشتن's "to be (doing something)" is the progressive's helper, and
+                    # named "be" in every "I am going".  Its gloss word is kept aside: a sentence whose
+                    # translation holds it only as a helper is that use, and left out (keep_to_meaning)
+                    head = [k for _s, k in self.gx.tokens(_PAREN_RE.sub(" ", text)) if k not in ("to",)]
+                    if head:
+                        self.aux_here.add(head[0])
+                    continue
                 tier = self.lookup._sense_rank(t)
                 if tier == 0 and _MARKED_HERE.search(t):
                     tier = 1
@@ -3551,7 +3722,8 @@ class _Builder:
         else:
             ws = [x for x in (self.fold(t) for t in s["src"].split()) if x]
         out, seen = [], set()
-        skip = set(s["form_f"].split()) if w.multi else ()
+        skip = set(s["form_f"]) if isinstance(s["form_f"], tuple) else (
+            set(s["form_f"].split()) if w.multi else ())
         for f in ws:
             if f in w.forms or f in skip:
                 continue
@@ -3676,6 +3848,7 @@ class _Builder:
         words = sorted(self.words.values(), key=lambda w: w.rank)
         total = float(len(words) or 1)
         rows_word, rows_form, rows_trans, rows_sent, rows_topic, rows_pict = [], [], [], [], [], []
+        rows_span = []
         self.trans_of = {}
         # WHAT THE PACK ENDED UP WITH, not what was installed: a dictionary's example table is there
         # whatever the gloss, a pivot table may be empty, and a topic source may name no word of
@@ -3688,7 +3861,7 @@ class _Builder:
         for i, w in enumerate(words):
             if i % 200 == 0:
                 at(i / total)
-                self.flush(rows_word, rows_form, rows_trans, rows_sent, rows_topic, rows_pict)
+                self.flush(rows_word, rows_form, rows_trans, rows_sent, rows_topic, rows_pict, rows_span)
             cands = self.tatoeba(w)
             if not w.multi and self.is_name(w, cands):
                 continue
@@ -3706,7 +3879,7 @@ class _Builder:
                     short = self.short_of_three(cands, w) if self.solo else False
             if not w.multi and self.gloss_name(w, cands):
                 continue
-            self.line_pos, self.line_tier = {}, {}
+            self.line_pos, self.line_tier, self.aux_here = {}, {}, set()
             senses = (self.senses_of(w) if self.dict_gloss
                       else self.table_senses(w) if self.en_senses else [])
             sample = self.sample(w)
@@ -3768,6 +3941,10 @@ class _Builder:
             lead = None
             if leads and gloss:
                 trs, lead = self.lead_with_gloss(gloss, senses, trs, cands)
+            # A SENTENCE GOES TO A MEANING ONLY WHEN ITS TRANSLATION SUPPORTS IT (a0.8.1, workstream 3)
+            cands = self.keep_to_meaning(w, cands, trs, senses)
+            for t in trs:
+                t.n = sum(1 for s in cands if s["trans"] == t.trans)
             if not picts and not gloss and self.pict_by_en:
                 # no dictionary gloss: the English list through the translation the sentences name
                 picts = self.pictograms_of(w, gloss, trs)
@@ -3810,6 +3987,9 @@ class _Builder:
                                   if s.get("help") else ""))
                 if s["source"] == SOURCE_SOLO:
                     self.solo_need[sid] = {self.form_key[f] for f in s.get("hard") or ()}
+                if len(s.get("span") or ()) >= 2:
+                    rows_span.extend((sid, a, n) for a, n in s["span"])
+                    self.spanned += 1
             rows_word.append((w.key, w.head, w.pos, w.rank, w.level, w.multi, gloss, len(kept)))
             if self.tr_senses and gloss:
                 self.table_glossed.add(w.key)
@@ -3833,10 +4013,84 @@ class _Builder:
             names = len(picts)
             for pid in picts[:PICT_KEEP]:
                 rows_pict.append((w.key, pid, names, self.flags_of(pid)))
-        self.flush(rows_word, rows_form, rows_trans, rows_sent, rows_topic, rows_pict)
+        self.flush(rows_word, rows_form, rows_trans, rows_sent, rows_topic, rows_pict, rows_span)
         self.has["used"], self.has["topics_by"] = used, topics_by
         self.has["solo_words"] = solo_words
         at(1.0)
+
+    def expr_keys_of(self, ek):
+        """The gloss keys an expression's dictionary senses name (function words off)."""
+        self.expression_list()
+        ids = self._expr_ids.get(ek)
+        return self.entry_keys(ids) if ids else frozenset()
+
+    def keep_to_meaning(self, w, cands, trs, senses=()):
+        """The candidates a word keeps once each translated sentence's own translation has been read
+        (a0.8.1, workstream 3).  Read sentence by sentence, never settled for the spelling:
+
+        - A FORM THAT IS ANOTHER WORD'S TOO.  Persian باشه is "OK" on its own page and the spoken form of
+          باشد (بودن's subjunctive) in a form row; its spelling made every sentence of the verb a sentence of
+          "OK" ("کرده باشه", "may have done"), and the study page, reading a word of one translation, said "OK"
+          of them all.  A sentence whose translation names none of the word's meanings, while its form is also
+          another headword's (`form_other`), is left out for the word: nothing in it says it is this word.
+          It is not given to the other word either: the forms are not grouped (decided 2026-12-04).
+        - A HELPER OF ANOTHER VERB.  A sentence whose only reading was a gloss-language helper ("I AM going",
+          "they ARE separated": wordsense.helper_keys) teaches no meaning of the word, and is left out; so is a
+          sentence of an English word (a pack of English learned) that stands there as a helper itself.
+        - INSIDE AN EXPRESSION.  دوست in "تو را دوست دارم" ("I love you") stands in دوست داشتن, شد in "در باز شد"
+          ("the door opened") in باز شدن: the sentence is the expression's, and a piece keeps it only where the
+          translation names a meaning of the piece's own that the expression does not have.  Persian's
+          light verbs stand in such compounds in most of their sentences, and taught there they were "be"
+          and "do" in sentences that said "opened" and "lives".
+        - AN EXPRESSION FOUND BY ITS PIECES (BY_KEYS, or apart) is kept only where the translation names it:
+          "دوست من کتاب دارد" ("my friend has a book") holds دوست and a form of داشتن, and is no "like"."""
+        gx = self.gx
+        mine = {t.trans for t in trs} | getattr(self, "aux_here", set())
+        # every word of the word's own dictionary lines, function words too: essere's "to be" is named by
+        # "I am very tired" though "be" is too common to be a translation of its own
+        said_own = set()
+        for _line, text in senses or ():
+            said_own |= gx.keys(_PAREN_RE.sub(" ", text))
+        said_own -= gx.noise()
+        out = []
+        for s in cands:
+            dst = s.get("dst") or ""
+            why = None
+            apart = isinstance(s.get("form_f"), tuple) or s.get("first") == BY_KEYS
+            if not dst:
+                pass                    # a sentence nobody translated: its own rules (solo_of)
+            elif apart:
+                if not s["trans"]:
+                    why = "expression not in the translation"
+            elif not s["trans"] and mine & self.ws.helper_keys(dst, gx):
+                why = "a helper of another verb"
+            elif self.L.code == "en" and self.en_helper_here(s):
+                why = "a helper of another verb"
+            elif not s["trans"] and s.get("form_f") in self.form_also and not (
+                    said_own & (gx.keys(dst) - self.ws.helper_keys(dst, gx))):
+                why = "another word's form"
+            elif self.dict is not None and self.L.spaced and not w.multi:
+                for ek, _idx in self.in_expressions(s["src"], w):
+                    # the expression's sentence, unless the translation names a meaning of the word's own
+                    # that the expression does not have ("my friend has a book": دوست is "friend" there)
+                    if not s["trans"] or s["trans"] in self.expr_keys_of(ek):
+                        why = "inside an expression"
+                        break
+            if why:
+                self.lost(w.key, why)
+                self.left_to_meaning[why] = self.left_to_meaning.get(why, 0) + 1
+                continue
+            out.append(s)
+        return out
+
+    def en_helper_here(self, s):
+        """Is the word, in an English sentence of the language learned, a helper of the verb after it?"""
+        f = s.get("form_f")
+        if not isinstance(f, str) or f not in ("be", "is", "am", "are", "was", "were", "been", "being", "have",
+                                               "has", "had", "having", "do", "does", "did"):
+            return False
+        words = self.ws.en_words(s["src"])
+        return any(x == f and self.ws.en_helper(words, i) for i, x in enumerate(words))
 
     def flush(self, *lists):
         o = self.out
@@ -3846,7 +4100,8 @@ class _Builder:
                  "INSERT INTO trans VALUES (?,?,?,?,?,?)",
                  "INSERT INTO sent VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                  "INSERT INTO topic VALUES (?,?,?)",
-                 "INSERT INTO pict VALUES (?,?,?,?)"), lists):
+                 "INSERT INTO pict VALUES (?,?,?,?)",
+                 "INSERT INTO span VALUES (?,?,?)"), lists):
             if rows:
                 o.executemany(sql, rows)
                 del rows[:]
@@ -3859,11 +4114,35 @@ class _Builder:
             s["words"] = self.joined(s["pid"], [r[0] for r in self.c.execute(
                 "SELECT word FROM tok WHERE rowid >= ? AND rowid < ? AND pair_id = ?",
                 (s["first"], s["first"] + s["n"], s["pid"]))])
-        got = self.locate(s["src"], s["form_f"], s.get("words"))
-        if got is None:
-            got = self.locate(s["src"], None, None, w.forms)
-        if got is None:
-            return False
+        s["span"] = []
+        if isinstance(s["form_f"], tuple):
+            # AN EXPRESSION WHOSE PIECES STAND APART ("ruft dich morgen an"): each piece where it stands, in
+            # order; the card's place (`at`, `len`, `form`, what a cloze asks) is the first piece, and `span`
+            # every piece, which the study page marks
+            start = 0
+            for p in s["form_f"]:
+                got = self.locate(s["src"], p, s.get("words"), start=start)
+                if got is None:
+                    return False
+                s["span"].append(got)
+                start = got[0] + got[1]
+            got = s["span"][0]
+        else:
+            got = self.locate(s["src"], s["form_f"], s.get("words"))
+            if got is None:
+                got = self.locate(s["src"], None, None, w.forms)
+            if got is None:
+                return False
+            if w.multi and self.L.spaced and " " in s["form_f"]:
+                # an expression written together (باز شد, دوستت دارم): one place, and each of its words a piece
+                start = got[0]
+                for p in s["form_f"].split():
+                    at = self.locate(s["src"], p, s.get("words"), start=start)
+                    if at is None or at[0] >= got[0] + got[1]:
+                        s["span"] = []
+                        break
+                    s["span"].append(at)
+                    start = at[0] + at[1]
         s["at"], s["len"] = got
         s["form"] = s["src"][got[0]:got[0] + got[1]]
         # the harder words the study page glosses on a tap, where they stand: a sentence kept
@@ -3896,6 +4175,11 @@ class _Builder:
                     or any(h["at"] < at[0] + at[1] and at[0] < h["at"] + h["len"] for h in s["help"]):
                 continue
             s["help"].append({"key": self.form_key[f], "at": at[0], "len": at[1]})
+        if s["span"]:
+            # a piece of the expression is the card's own word, never a word tapped for its meaning
+            pieces = s["span"]
+            s["help"] = [h for h in s["help"] if not any(
+                a < h["at"] + h["len"] and h["at"] < a + n for a, n in pieces)]
         s["help"].sort(key=lambda h: h["at"])
         return True
 
@@ -4438,6 +4722,7 @@ class _Builder:
                 fixed.append(("", sid))
         o.executemany("UPDATE sent SET help = ? WHERE id = ?", fixed)
         o.executemany("DELETE FROM sent WHERE id = ?", [(sid,) for sid, _k in gone])
+        o.executemany("DELETE FROM span WHERE sent = ?", [(sid,) for sid, _k in gone])
         for _sid, k in gone:
             self.lost(k, "taken out at the end")
         for key in {k for _s, k in gone}:
@@ -4498,6 +4783,10 @@ class _Builder:
                             rows.append((a, b))
         o.executemany("INSERT INTO syn VALUES (?,?)", sorted(set(rows)))
         self.help_glosses()
+        # what keeping each sentence to its own meaning left out, by reason, and the sentences whose card is
+        # more than one piece (a0.8.1): for the evaluation and the pair's page
+        self.has["left_to_meaning"] = dict(sorted(self.left_to_meaning.items()))
+        self.has["spans"] = o.execute("SELECT COUNT(DISTINCT sent) FROM span").fetchone()[0]
         self.collections_used()
         if self.interjections_by_translation:
             self.has["interjections_by_translation"] = self.interjections_by_translation

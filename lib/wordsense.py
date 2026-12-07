@@ -584,6 +584,104 @@ def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_k
     return out[:MAX_TRANSLATIONS]
 
 
+# AN AUXILIARY NAMES NO MEANING (a0.8.1, workstream 3).  English writes "I AM going", "it WAS opened", "I HAVE
+# eaten": there `am`, `was` and `have` only help the verb after them and say nothing of what the word of the
+# other language means.  Taken for a meaning they taught Persian داشتن (the progressive's helper: "دارم
+# می‌روم", "I am going") and شدن ("از هم باز شد", "they are separated") as "be".  So a translation that is one
+# of these, standing only as a helper in the sentence, is not found there; the same test reads the sentence of
+# a pack whose LEARNED language is English (en-it's *have* in "I have eaten" is no "avere").  Only English is
+# described: it glosses nearly every pack, and a gloss language with no table here is read as before.
+_EN_AUX_BE = frozenset("be is am are was were been being 's 're 'm".split())
+_EN_AUX_HAVE = frozenset("have has had having 've".split())
+_EN_AUX_DO = frozenset("do does did".split())
+# what may stand between a helper and its verb ("is not going", "have already eaten", "are all gone")
+_EN_AUX_GAP = frozenset("not n't never always also just still already really often ever only all both "
+                        "even yet soon then now".split())
+_EN_SUBJECT = frozenset("i you he she it we they".split())
+# the past participles English does not write with -ed (the commonest irregular verbs')
+_EN_PARTICIPLES = frozenset((
+    "been done gone seen given taken made born known written broken spoken told found left kept held brought "
+    "bought thought built sent spent lost paid said put set cut hit shut let read run come become begun sung "
+    "drunk swum eaten fallen forgotten gotten got hidden ridden risen shaken stolen chosen frozen driven worn "
+    "torn thrown grown drawn flown shown blown sold taught caught fought sought felt meant met slept won "
+    "understood stood heard hung led fed fled bent lent dealt dug struck stuck sat spun hurt quit beaten "
+    "bitten forbidden forgiven mistaken woken sworn laid lain sunk shrunk swept wept woven burnt learnt").split())
+# words in -ing and -ed that are no verb form ("there is nothing", "it is a wedding", "he is hundred")
+_EN_NOT_VERB = frozenset(("nothing something anything everything morning evening ceiling building wedding "
+                          "meeting during king ring spring string thing sing bring wing sibling darling "
+                          "pudding shilling ending feeling indeed hundred bed red need seed speed").split())
+
+
+def _en_verb_after(words, i, have=False):
+    """Is the verb form after `i` (words between allowed) one the word at `i` helps?"""
+    j = i + 1
+    while j < len(words) and words[j] in _EN_AUX_GAP:
+        j += 1
+    if j >= len(words):
+        return False
+    nxt = words[j]
+    if nxt in ("been", "being"):
+        return True                 # "has been", "is being": a helper of a helper
+    if nxt in _EN_NOT_VERB:
+        return False
+    if nxt in _EN_PARTICIPLES or (len(nxt) > 4 and nxt.endswith("ed")):
+        return True                 # "was opened", "have eaten", "are separated"
+    if not have and len(nxt) > 4 and nxt.endswith("ing"):
+        return True                 # "am going", "was running"
+    return not have and nxt == "to" and j + 1 < len(words)     # "is to be done", "was to leave"
+
+
+def en_helper(words, i):
+    """True where the English word at `i` of `words` (lower case, in order, as _en_words cuts them) only
+    helps a verb after it: be + -ing / participle / to, have + participle, do + not / a subject
+    ("don't know", "did you see")."""
+    w = words[i]
+    if w in _EN_AUX_BE:
+        return _en_verb_after(words, i)
+    if w in _EN_AUX_HAVE:
+        return _en_verb_after(words, i, have=True)
+    if w in _EN_AUX_DO:
+        return i + 1 < len(words) and (words[i + 1] in ("not", "n't") or words[i + 1] in _EN_SUBJECT)
+    return False
+
+
+def en_words(text):
+    """The words of an English sentence, lower case, in order: "I'm" is i, 'm; "don't" is do, n't."""
+    out = []
+    for raw in re.findall(r"[A-Za-z]+(?:['’][A-Za-z]+)?", text or ""):
+        low = raw.lower().replace("’", "'")
+        if "'" not in low:
+            out.append(low)
+            continue
+        head, tail = low.split("'", 1)
+        if tail == "t" and head.endswith("n") and head not in ("can", "won", "shan"):
+            out += [head[:-1], "n't"]
+        elif tail == "t":
+            out += [{"won": "will", "shan": "shall"}.get(head, head), "n't"]
+        else:
+            out += [head, "'" + tail]
+    return out
+
+
+_EN_CLITIC_KEY = {"'s": "be", "'re": "be", "'m": "be", "'ve": "have"}
+
+
+def helper_keys(dst, gx):
+    """The keys of a translation that stand in it ONLY as helpers of another verb: a translation with such
+    a key is not found there.  Empty for a gloss language with no table (English alone has one)."""
+    if not getattr(gx, "english", False) or not dst:
+        return frozenset()
+    words = en_words(dst)
+    helper, other = set(), set()
+    for i, w in enumerate(words):
+        if w == "n't":
+            continue
+        k = _EN_CLITIC_KEY.get(w, "") if w.startswith("'") else gx.fold(w)
+        if k:
+            (helper if en_helper(words, i) else other).add(k)
+    return frozenset(helper - other)
+
+
 def assign(dst, translations, gx, aligned=None):
     """(trans, hit) for one sentence: the first translation it holds and the
     gloss word as the sentence writes it (what the page highlights), or
@@ -591,7 +689,11 @@ def assign(dst, translations, gx, aligned=None):
     written) from word alignment, only what is aligned to the word counts:
     a sentence that holds `beach` because it is about spiaggia is not
     novello's `beach`; a translation a dictionary sense named is then still
-    looked for in the whole sentence."""
+    looked for in the whole sentence.  A translation standing in the sentence
+    only as a helper of another verb (helper_keys) is not found there."""
+    helpers = helper_keys(dst, gx)
+    if helpers:
+        translations = [t for t in translations if t.trans not in helpers]
     if aligned:
         keys, phrases, written = aligned
         for t in translations:
