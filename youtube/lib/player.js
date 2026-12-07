@@ -4716,8 +4716,16 @@
       }
     }
   }
+  /* A FILM NOTHING HAS BEEN LOADED OF (a0.8.1).  An iPad loads nothing of a film
+     before a gesture, whatever `preload` says, so a film of this machine is not
+     `ready` (no loadedmetadata) when its first line is tapped -- and the tap used to
+     do nothing at all.  The tap itself starts the film, which is what makes an iPad
+     fetch it, and the line is gone to once the film says how long it is (below,
+     on loadedmetadata).  A YouTube video is ready by its own player and is not this. */
+  var seekWhenReady = null;
   function seek(t) {
-    if (player && ready && player.seekTo) { player.seekTo(t, true); player.playVideo(); }
+    if (player && ready && player.seekTo) { player.seekTo(t, true); player.playVideo(); return; }
+    if (player && CFG.media && player.playVideo) { seekWhenReady = t; player.playVideo(); }
   }
   ['wheel', 'touchmove'].forEach(function (ev) {
     window.addEventListener(ev, function () { lastUserScroll = Date.now(); },
@@ -7363,6 +7371,7 @@
     };
     film.addEventListener('loadedmetadata', function () {
       ready = true; $('#novid').hidden = true; measure(); jumpToHash();
+      if (seekWhenReady !== null) { var w = seekWhenReady; seekWhenReady = null; player.seekTo(w, true); player.playVideo(); }
       // as the YouTube player does on its own ready: the controls outside this
       // script learn there is something to drive (lib/narrctl.js)
       saidState();

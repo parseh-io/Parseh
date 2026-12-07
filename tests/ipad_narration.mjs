@@ -55,6 +55,14 @@ const READER = MADE.readers.en;
 const SOUND = `${WORK}/root${READER.replace(/reader\/$/, '')}audio/part1.mp3`;
 await run('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=frequency=330:duration=900:sample_rate=44100',
                      '-ac', '1', '-b:a', '96k', '-metadata', 'title=narration', SOUND]);
+// THE FILM, as WebM under its own name: Playwright's WebKit on Linux has no H.264 or AAC (the harness's film says
+// MEDIA_ERR_SRC_NOT_SUPPORTED), and what is driven here is the player's seek, not a codec a real iPad has
+{
+  const film = `${WORK}/root/youtube/videos/english/${MADE.video}/media.mp4`;
+  await Deno.rename(film, film + '.h264');
+  await run('ffmpeg', ['-y', '-loglevel', 'error', '-i', film + '.h264', '-c:v', 'libvpx', '-b:v', '200k', '-c:a', 'libvorbis',
+                       '-f', 'webm', film]);
+}
 const port = freePort();
 const log = [];
 const hub = new Deno.Command(PY, {args: ['tests/mobile_harness.py', 'serve', WORK, String(port)], cwd: root,
@@ -121,6 +129,13 @@ async function line3(page) {
   return page.evaluate(() => { const s = [...document.querySelectorAll('.sub[data-s]')]; return SUBS[+(s[2] || s[0]).dataset.s]; });
 }
 // a press on the line, as the books' suites press one (the reader plays a line on its click)
+// the bars hide while the page is read or played; a small scroll up brings them back (tests/mobile_pages.mjs)
+async function reveal(page) {
+  if (!(await page.evaluate(() => document.body.classList.contains('barhidden')))) return;
+  await page.evaluate(() => scrollBy(0, -12));
+  await page.waitForFunction(() => !document.body.classList.contains('barhidden'));
+  await sleep(250);
+}
 const tapLine3 = page => page.locator('main .sub[data-s]').nth(2).click();
 async function opened(page, path = READER) {
   await page.goto(B + path);
@@ -171,7 +186,9 @@ const parts = {
   },
   async d() {
     console.log('d) ⚙ → On this device: the recordings, kept, the computer silent, the line played; freed');
-    const page = await ipad({none: true});
+    // as built (a route on the page would stand between the worker and what it keeps); (b) and (c) hold the
+    // preload an iPad refuses
+    const page = await ipad();
     page.on('dialog', d => d.accept());                // a keep this big, and a removal, are asked first
     await opened(page);
     await gearOpen(page, 'interface');
@@ -204,11 +221,13 @@ const parts = {
       await playsAt(page, L, `the computer silent, reloaded: a tap on line 3 plays it from this device, at ${L[0]} s`);
     } finally { Deno.kill(hub.pid, 'SIGCONT'); }
     await page.evaluate(() => document.getElementById('audio').pause());
+    await reveal(page);
     await gearOpen(page, 'interface');
     await page.locator('.pg-panel .kp-drop').tap();
     await until(page, p => { try { return !JSON.parse(localStorage.getItem('parseh_kept') || '{}')[p]; } catch (e) { return false; } },
                 READER, 60000, 'Remove from this phone frees it');
     await gearClose(page).catch(() => {});
+    await reveal(page);
     await gearOpen(page, 'interface');
     await until(page, () => /none here/.test((document.querySelector('#kp-ondevice') || {}).textContent || ''),
                 null, 15000, 'and On this device says the recording is on the computer again');
