@@ -710,6 +710,32 @@ def wants_network():
     return code_live() or has_partners()
 
 
+def _close_refused(sock, linger=1.0, most=8 << 20):
+    """Close a connection whose handshake failed so the refusal reaches the
+    caller.  TLS 1.3 lets a client send its whole request before the server
+    has judged its certificate; the alert is already on its way, but closing
+    with that request unread makes the kernel answer with a reset, which can
+    overtake the alert -- and the caller says "did not answer" where it should
+    say "pair them again".  So: our side ends (FIN after the alert), what the
+    caller sent is read and dropped, for a second and a few MB at most, then
+    the socket is closed with nothing unread."""
+    try:
+        sock.shutdown(socket.SHUT_WR)
+        sock.settimeout(0.2)
+        end, got = time.monotonic() + linger, 0
+        while time.monotonic() < end and got < most:
+            chunk = sock.recv(1 << 16)
+            if not chunk:
+                break
+            got += len(chunk)
+    except OSError:
+        pass
+    try:
+        sock.close()
+    except OSError:
+        pass
+
+
 def serve(server, request, client_address):
     """One partner's connection, after the ClientHello asked for SNI: the
     handshake in the partners' context, then serve.py's own Handler (whose
@@ -721,10 +747,13 @@ def serve(server, request, client_address):
         tls.settimeout(30)
         tls.do_handshake()
     except (ssl.SSLError, OSError, Refused):
-        try:
-            (tls or request).close()
-        except OSError:
-            pass
+        raw = request
+        if tls is not None:             # wrap_socket took the descriptor: read and close it as a plain socket
+            try:
+                raw = socket.socket(fileno=tls.detach())
+            except OSError:
+                raw = tls
+        _close_refused(raw)
         return
     try:
         server.RequestHandlerClass(tls, client_address, server)

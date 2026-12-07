@@ -276,6 +276,13 @@ class Pairing(unittest.TestCase):
         with self.assertRaises(syncpeer.Refused) as cm:
             syncpeer.call(self.a["install"], "echo", {}, timeout=10)
         self.assertIn("no longer counts this computer as a partner", cm.exception.reason)
+        # ... and refused in words when it had already sent a whole request.  TLS 1.3 lets a client send before the
+        # server has judged its certificate; A closing with that request unread reset the connection, and the reset
+        # could overtake the refusal ("did not answer", seen once in a whole unit run).  A big body makes the
+        # unread request certain.
+        with self.assertRaises(syncpeer.Refused) as cm:
+            syncpeer.call(self.a["install"], "echo", {}, body=b"x" * (4 << 20), timeout=10)
+        self.assertIn("no longer counts this computer as a partner", cm.exception.reason)
         # the handshake itself is refused at A: a stranger's certificate never reaches a handler
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
         ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE
