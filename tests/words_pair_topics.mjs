@@ -67,7 +67,9 @@ for (const t = Date.now();;) {
 const KNOWN = [/\/mt\/(en-en|engine)\/meta\.json/, /Failed to load resource: the server responded with a status of (404|500)/];
 const errors = [];
 function watch(page, label) {
-  page.on('pageerror', e => errors.push(`${label}: pageerror: ${e.message}`));
+  // WebKit says a request a navigation cut off -- lib/prefs.js's /__prefs, whose promise is caught -- as a page error
+  // "… due to access control checks."; it is no fault of the page (Chromium says nothing)
+  page.on('pageerror', e => { if (!/__prefs due to access control checks/.test(e.message)) errors.push(`${label}: pageerror: ${e.message}`); });
   page.on('console', m => { if (m.type() === 'error' && !KNOWN.some(k => k.test(m.text()))) errors.push(`${label}: console: ${m.text()}`); });
 }
 async function shot(page, name, full = false) {
@@ -82,17 +84,20 @@ async function until(f, ms = 10000, what = '') {
 }
 const bin = Deno.env.get('CHROME_BIN');
 let browser, failure;
-async function ctxOf(engine, kind, lang, noWorker) {
-  const phone = kind === 'phone';
-  const opts = phone ? {viewport: {width: 390, height: 844}, deviceScaleFactor: 2, isMobile: engine === browser, hasTouch: true,
+async function ctxOf(engine, kind, lang, noWorker, dark) {
+  // a phone and a tablet are both the mobile mode, a finger on a touch screen
+  const phone = kind === 'phone' || kind === 'tablet';
+  const opts = phone ? {viewport: kind === 'tablet' ? {width: 820, height: 1180} : {width: 390, height: 844},
+    deviceScaleFactor: 2, isMobile: engine === browser, hasTouch: true,
     userAgent: engine === browser ? ANDROID : undefined} : {viewport: {width: 1280, height: 800}};
   if (!opts.userAgent) delete opts.userAgent;
   if (noWorker) opts.serviceWorkers = 'block';
+  if (dark) opts.colorScheme = 'dark';
   const ctx = await engine.newContext(opts);
   await ctx.addCookies([{name: 'parseh_mode', value: phone ? 'mobile' : 'browser', url: B}]);
-  await ctx.addInitScript(([m, l]) => {
-    try { localStorage.setItem('parseh_mode', m); if (l && !localStorage.getItem('parseh_lang')) localStorage.setItem('parseh_lang', l); } catch (e) {}
-  }, [phone ? 'mobile' : 'browser', lang || '']);
+  await ctx.addInitScript(([m, l, d]) => {
+    try { localStorage.setItem('parseh_mode', m); if (d) localStorage.setItem('parseh_theme', 'dark'); if (l && !localStorage.getItem('parseh_lang')) localStorage.setItem('parseh_lang', l); } catch (e) {}
+  }, [phone ? 'mobile' : 'browser', lang || '', !!dark]);
   return ctx;
 }
 async function open(ctx, path, label) {
@@ -143,7 +148,7 @@ async function pairs(engine, kind, tag) {
   await chooserReady(page);
   const said = await page.$eval('[data-ch-gloss]', s => [...s.options].find(o => o.value === 'en').textContent);
   eq(said, 'English — a pack is here', 'a language of the meanings says what is here for the pair');
-  if (kind !== 'phone') {
+  if (kind === 'desk') {
     // the keyboard alone: the arrows move the choice, never the page
     await page.focus('[data-ch-lang]');
     await page.keyboard.press('ArrowDown');
@@ -233,12 +238,12 @@ async function topics(engine, kind, tag) {
   eq(await page.inputValue('select[data-topic]'), '', 'its own button drops it');
   assert(await page.isHidden('[data-wd-tp-chosen]'), 'and the heading says no topic');
   assert(!(await page.getAttribute('[data-range]', 'href')).includes('topic=Islam'), 'Study these takes every topic again');
-  if (kind === 'phone') await page.tap('[data-wd-tp-toggle]');
+  if (kind !== 'desk') await page.tap('[data-wd-tp-toggle]');
   else { await page.focus('[data-wd-tp-toggle]'); await page.keyboard.press('Enter'); }
-  assert(await page.isVisible('[data-wd-tp-find]'), kind === 'phone' ? 'a tap opens it' : 'the keyboard alone opens it');
+  assert(await page.isVisible('[data-wd-tp-find]'), kind !== 'desk' ? 'a tap opens it' : 'the keyboard alone opens it');
   const list = await page.$eval('.wd-tp-list', u => getComputedStyle(u).overflowY);
   eq(list, 'auto', 'a long list scrolls inside itself');
-  if (kind !== 'phone') { await page.keyboard.press('Tab'); eq(await page.evaluate(() => document.activeElement.getAttribute('data-wd-tp-find')), '', 'the search is the next stop of the keyboard'); }
+  if (kind === 'desk') { await page.keyboard.press('Tab'); eq(await page.evaluate(() => document.activeElement.getAttribute('data-wd-tp-find')), '', 'the search is the next stop of the keyboard'); }
   else await page.tap('[data-wd-tp-find]');
   const shown = () => page.$$eval('[data-wd-topics-card] li[data-topic]:not([hidden]) .wd-rname', ls => ls.map(l => l.textContent));
   await page.keyboard.type('isl');
@@ -255,7 +260,7 @@ async function topics(engine, kind, tag) {
   await page.keyboard.press('Escape');
   eq((await shown()).length, 9, 'Escape empties the box: the whole list back');
   eq(await sideways(page), 0, 'nothing sideways');
-  if (kind === 'phone') {
+  if (kind !== 'desk') {
     const h = await page.$eval('[data-wd-tp-toggle]', b => b.getBoundingClientRect().height);
     assert(h >= 44, 'the heading is a finger\'s height (' + h + ')');
   }
@@ -277,6 +282,31 @@ async function topics(engine, kind, tag) {
   await ctx.close();
 }
 
+// THE LOOK IN THE DARK, a right-to-left pair beside a left-to-right one: the chooser on Persian's page, opened and
+// swapped, and the topics' menu folded, opened and searched -- read by a person, not asserted
+async function looks(engine, kind, tag) {
+  console.log(`e) the look, dark (${tag})`);
+  const ctx = await ctxOf(engine, kind, '', false, true);
+  const page = await open(ctx, '/words/fa-en/', 'dark fa ' + tag);
+  await page.waitForSelector('[data-wd-chooser] summary');
+  await page.click('[data-wd-chooser] summary');
+  await page.selectOption('[data-ch-lang]', 'en');
+  eq([await page.inputValue('[data-ch-lang]'), await page.inputValue('[data-ch-gloss]')], ['en', 'fa'], 'Persian\'s page, dark: the swap');
+  eq(await sideways(page), 0, 'nothing sideways');
+  await shot(page, `e-dark-rtl-chooser-${tag}`);
+  await page.goto(B + '/words/es-en/');
+  await page.waitForSelector('[data-wd-topics-card]');
+  await page.locator('[data-wd-topics-card]').scrollIntoViewIfNeeded();
+  await shot(page, `e-dark-topics-folded-${tag}`);
+  await page.tap('[data-wd-tp-toggle]');
+  await page.locator('[data-wd-topics-card]').scrollIntoViewIfNeeded();
+  await shot(page, `e-dark-topics-open-${tag}`);
+  await page.fill('[data-wd-tp-find]', 'soledad');
+  eq(await page.$$eval('[data-wd-topics-card] li[data-topic]:not([hidden])', l => l.length), 1, 'searched in the dark too');
+  await shot(page, `e-dark-topics-search-${tag}`);
+  await ctx.close();
+}
+
 try {
   browser = await chromium.launch({executablePath: bin || undefined});
   // the hub's Words count leaves out the refused folder (en-en holds a word due)
@@ -292,7 +322,13 @@ try {
     if (wk) {
       const save = browser;
       browser = wk;
-      try { await pairs(wk, 'phone', 'webkit'); await topics(wk, 'phone', 'webkit'); } finally { browser = save; await wk.close(); }
+      try {
+        for (const kind of ['phone', 'tablet']) {
+          await pairs(wk, kind, 'webkit-' + kind);
+          await topics(wk, kind, 'webkit-' + kind);
+          await looks(wk, kind, 'webkit-' + kind);
+        }
+      } finally { browser = save; await wk.close(); }
     }
   }
 } catch (e) { failure = e; }

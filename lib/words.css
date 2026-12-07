@@ -255,3 +255,9 @@ html[data-mode=mobile] .wd-tp-toggle,html[data-app] .wd-tp-toggle{min-height:48p
 html[data-mode=mobile] .wd-tp-find,html[data-app] .wd-tp-find{min-height:48px;font-size:16px}
 html[data-mode=mobile] .wd-tp-chosen .wd-btn,html[data-app] .wd-tp-chosen .wd-btn{min-height:44px}
 html[data-mode=mobile] .wd-tp-list,html[data-app] .wd-tp-list{max-height:26em}
+/* A SELECT OF THE DOOR DRAWS ITS OWN FACE (a0.8.1): WebKit (Safari's engine) painted the native one light grey in
+   the dark theme, its text all but invisible on the pair's chooser and the Levels card; the arrow is two gradients in
+   the dim colour, so it follows the theme */
+select.wd-in{-webkit-appearance:none;appearance:none;padding-right:30px;
+  background-image:linear-gradient(45deg,transparent 50%,var(--dim,#6b5f65) 50%),linear-gradient(135deg,var(--dim,#6b5f65) 50%,transparent 50%);
+  background-position:calc(100% - 16px) 55%,calc(100% - 11px) 55%;background-size:5px 5px,5px 5px;background-repeat:no-repeat}
