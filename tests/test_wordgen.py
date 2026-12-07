@@ -332,7 +332,9 @@ class Rules(Base):
                 {"source": "chunk", "kind": kind, "book": "Un titolo", "slug": "x", "place": place})})
             self.assertIn(says, o["says"])
             self.assertEqual(o["place"], where)
-            self.assertIn("the %s Un titolo, %s" % (kind, where), wordgen._note(o))
+            # after the full stop of "says" the place begins as a sentence does (driven in the app, a0.8.1 lane G:
+            # "… with the meaning you saved. the video Mi vídeo, line 2, chunk 1.")
+            self.assertIn("you saved. The %s Un titolo, %s." % (kind, where), wordgen._note(o))
 
     def test_blocked_and_lowest_source(self):
         refs = [r[0] for r in self.pack.execute("SELECT ref FROM sent WHERE key='cane'")]
