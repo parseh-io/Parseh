@@ -31,7 +31,18 @@
 .wd-lab{display:block;margin:8px 0;color:var(--dim,#6b5f65);font-size:13.5px}
 .wd-lab .wd-in{display:block;width:100%;box-sizing:border-box;margin-top:3px;color:var(--ink,#241e21)}
 .wd-lab .wd-row .wd-in{display:inline-block;width:auto;flex:1;min-width:0;margin:0}
-.wd-chooser label{margin-right:10px;white-space:nowrap}
+/* THE PAIR'S CHOOSER (a0.8.1, workstream 8): each side on a row of its own, its words before it; on a phone the words
+   above the select, the select a finger's height and the whole width */
+.wd-ch-now{margin:0}
+.wd-ch-change{color:var(--accent,#be3455);margin-left:6px;white-space:nowrap}
+.wd-ch-row{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;margin:8px 0}
+.wd-ch-row > span{flex:0 0 17em;color:var(--dim,#6b5f65)}
+.wd-ch-row .wd-in{flex:1 1 14em;min-width:0;min-height:36px}
+html[data-mode=mobile] .wd-ch-row > span,html[data-app] .wd-ch-row > span{flex-basis:100%}
+html[data-mode=mobile] .wd-ch-row .wd-in,html[data-app] .wd-ch-row .wd-in{flex-basis:100%;min-height:48px}
+html[data-mode=mobile] .wd-chooser .wd-btn,html[data-app] .wd-chooser .wd-btn{min-height:48px;width:100%;box-sizing:border-box}
+.wd-btn.wd-off{opacity:.55;cursor:default}
+.wd-ch-h{margin-top:18px}
 .wd-rows{list-style:none;margin:6px 0;padding:0}
 .wd-r{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--rule,#e3d9dd)}
 .wd-r:first-child{border-top:0}

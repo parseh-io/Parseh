@@ -126,6 +126,20 @@ def pair_name(code, gloss):
     return "%s-%s" % (languages.get_or_default(code).key, languages.get_or_default(gloss).code)
 
 
+def pair_ok(name):
+    """Whether a folder's name is a pair this Parseh can study: two languages of the registry, not one twice
+    (`en-en`, `ar.egy-ar`), named as pair_name names it.  The door, the hub's count and the sync's walker skip
+    every other folder and leave it as it is (a0.8.1, workstream 8; docs/words.md "Choosing the pair")."""
+    code, _, gloss = (name or "").rpartition("-")
+    if not code:
+        return False
+    try:
+        L, G = languages.get(code), languages.get(gloss)
+    except KeyError:
+        return False
+    return L.code != G.code and pair_name(code, gloss) == name
+
+
 def pair_dir(code, gloss):
     return os.path.join(WORDS_DIR, pair_name(code, gloss))
 
@@ -897,9 +911,9 @@ def hub_stats(now=None):
     for name in names:
         if not os.path.isdir(os.path.join(WORDS_DIR, name, "schedule")):
             continue
+        if not pair_ok(name):
+            continue                    # one language twice, or a language since removed: never counted (a0.8.1)
         code, _, gloss = name.rpartition("-")
-        if not code:
-            continue
         row = hub_counts(code, gloss, now)
         out["by_pair"][name] = row
         out["pairs"] += 1

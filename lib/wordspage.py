@@ -6,7 +6,7 @@
     /words/<pair>/                  one pair: its corpus and pack, levels, topics, placement, settings, + Add a word
     /words/<pair>/study             studying: today's reviews, then the words added by hand, then new words
     /words/<pair>/word/<file>       a word's page: its senses, its schedule, its sentences and their origin
-    GET  /words/api/state|overview|word|decks|build      reads
+    GET  /words/api/state|overview|pairs|word|decks|build      reads
     POST /words/api/next|judge|answer|add|add-confirm|bring-forward|form1|block|keep|settings|placement|
                     placement-done|build                 the door's own writes
 
@@ -180,20 +180,13 @@ def lang_view(L):
 
 
 def parse_pair(name):
-    """(code, gloss) of `it-en`, or PageError: a language that is not here, or a pair of one language."""
-    m = PAIR_RE.match(name or "")
-    if not m:
-        raise PageError("no such pair of languages", 404)
-    code, gloss = m.group(1), m.group(2)
-    try:
-        L, G = languages.get(code), languages.get(gloss)
-    except KeyError:
-        raise PageError("no such language", 404)
-    if L.code == G.code:
-        raise PageError("a language is not glossed in itself", 404)
-    if wordstore.pair_name(code, gloss) != name:
-        raise PageError("no such pair of languages", 404)
-    return code, gloss
+    """(code, gloss) of `it-en`, or PageError: a language that is not here, or a pair of one language.
+    The message is said to the learner on the door's chooser (`refusal`), so it is in their words."""
+    why = refusal(name)
+    if why:
+        raise PageError(why, 404)
+    m = PAIR_RE.match(name)
+    return m.group(1), m.group(2)
 
 
 def pair_of(q):
@@ -207,6 +200,101 @@ def pair_of(q):
 
 def pair_url(code, gloss, rest=""):
     return "%s/%s/%s" % (BASE, wordstore.pair_name(code, gloss), rest)
+
+
+# ---------------------------------------------------------------- choosing the pair (a0.8.1, workstream 8)
+#
+# THE PAIR IS TWO LANGUAGES, NEVER ONE TWICE.  The owner entered the door as English glossed in English and could
+# leave only by writing an address by hand: an English book glossed in English made the door's row for English
+# point at /words/en-en/, that address answered a bare "not found" with nothing to choose, and /words/ sent the
+# stored language straight back to it.  So a pair that cannot be is refused WHERE IT IS READ (an address, the
+# door's own default, a folder on disk, a sync: syncunits.word_pair_ok) and the refusal is the door's chooser with
+# a line saying why -- never a page with no way out.  Nothing is stored of a refused pair.
+
+def refusal(name):
+    """Why `name` (`it-en`, `ar.egy-en`) cannot be a pair, in the learner's words, or None when it can."""
+    m = PAIR_RE.match(name or "")
+    if not m:
+        return "“%s” is not a pair of languages." % (name or "")
+    code, gloss = m.group(1), m.group(2)
+    for c in (code, gloss):
+        try:
+            languages.get(c)
+        except KeyError:
+            return ("This Parseh has no language with the code “%s” (it may have been removed): "
+                    "choose the pair again." % c)
+    L, G = languages.get(code), languages.get(gloss)
+    if L.code == G.code:
+        return ("%s cannot be learned with its meanings shown in %s: choose another language for the meanings."
+                % (L.name, G.name))
+    if wordstore.pair_name(code, gloss) != name:
+        return "“%s” is not a pair of languages." % name
+    return None
+
+
+def first_gloss(code, books=None, studied=()):
+    """The language the door shows `code`'s meanings in first: what its books and videos are glossed in, unless
+    that is the language itself (a monolingual reader: an English book glossed in English); else the first pair of
+    it already studied here; else English (Italian for English).  Never `code` itself."""
+    L = languages.get(code)
+    for g in [books] + [name.rpartition("-")[2] for name in studied]:
+        if g and g != L.code and g in languages.LANGS:
+            return g
+    return "en" if L.code != "en" else "it"
+
+
+# what each state is called on the chooser (words.js CHOOSE_SAID draws them)
+PAIR_STATES = ("pack", "old", "build", "get", "offered", "computer", "none")
+
+
+def gloss_state(code, gloss, on_device=None):
+    """What the pair (code, gloss) is here, for the chooser -> {"state", "say"}: "pack" (a practice pack is here),
+    "old" (one of an older version), "build" (the sentences are here: one can be built), "get" (the sentences can
+    be fetched first), "offered" (a device: a paired computer offers it), "computer" (a device: a pack is made on
+    a computer), "none" (no sentences exist for it: a dialect glossed in anything but English)."""
+    import corpus
+    import wordjobs
+    dev = device() if on_device is None else on_device
+    try:
+        ps = wordjobs.pack_state(code, gloss).get("state")
+    except Exception:                                          # noqa: BLE001 -- a state is a courtesy
+        ps = "missing"
+    if ps in ("current", "behind"):
+        return {"state": "pack", "say": "a pack is here"}
+    if dev:
+        try:
+            import syncpacks
+            offers = syncpacks.offers(code, gloss)
+        except Exception:                                      # noqa: BLE001
+            offers = []
+        if offers:
+            return {"state": "offered", "say": "a pack on %s" % offers[0]["name"]}
+        return {"state": "computer", "say": "a pack comes from a computer"}
+    if ps == "old format":
+        return {"state": "old", "say": "an older pack: build it again"}
+    if corpus.available(code, gloss):
+        return {"state": "build", "say": "sentences here, a pack to build"}
+    if "." in code:
+        import getcorpus
+        if not getcorpus.offered(code, gloss)[0]:
+            return {"state": "none", "say": "too few sentences exist"}
+    return {"state": "get", "say": "sentences to fetch first"}
+
+
+def pair_choices(code):
+    """GET /words/api/pairs?code=fa: every language `code`'s meanings can be shown in -- never `code` itself --
+    each with its state (gloss_state), in the registry's order."""
+    try:
+        L = languages.get(code)
+    except KeyError:
+        raise PageError(refusal("%s-en" % code) or "no such language", 404)
+    dev = device()
+    out = []
+    for G in languages.LANGS.values():
+        if G.code == L.code:
+            continue
+        out.append(dict(lang_view(G), **gloss_state(L.key, G.code, dev)))
+    return {"ok": True, "lang": lang_view(L), "glosses": out}
 
 
 def _corpus():
@@ -617,15 +705,18 @@ def overview(glossed=None, now=None):
     stats = wordstore.hub_stats(now)
     dev = device()
     rows = []
+    # a folder that is no pair (one language twice, a language since removed: refusal) is never listed: its
+    # link would be a page with nothing to study (workstream 8); it stays on disk, untouched
+    studied = sorted(n for n in stats["by_pair"] if not refusal(n))
     for L in languages.LANGS.values():
-        g = glossed.get(L.code) or ("en" if L.code != "en" else "it")
+        mine = [n for n in studied if languages.get(n.rpartition("-")[0]).code == L.code]
+        g = first_gloss(L.code, glossed.get(L.code), mine)
         pairs = []
-        for name, row in sorted(stats["by_pair"].items()):
+        for name in mine:
+            row = stats["by_pair"][name]
             code, _, gl = name.rpartition("-")
-            if languages.get_or_default(code).code == L.code:
-                pairs.append({"pair": name, "code": code, "gloss": gl,
-                              "gloss_name": languages.get_or_default(gl).name, "due": row["due"],
-                              "added": row["added"], "studied": row["studied"]})
+            pairs.append({"pair": name, "code": code, "gloss": gl, "gloss_name": languages.get(gl).name,
+                          "due": row["due"], "added": row["added"], "studied": row["studied"]})
         row = dict(lang_view(L), glossed=g, pairs=pairs, due=sum(p["due"] for p in pairs))
         if dev:
             row["here"] = _here(L.key, g)
@@ -1011,13 +1102,20 @@ def _last_known(*keys):
     return lastknown.tag(*keys)
 
 
-def door_page():
-    """/words/: the door; words.js draws the languages, and sends a chosen one to its pair."""
+def door_page(why="", want=""):
+    """/words/: the door; words.js draws the chooser and the languages, and sends a chosen one to its pair.
+    `why`: the address asked for a pair that cannot be (refusal); the door then stays, its chooser first with
+    that line above it, starting from `want` (the language the address asked to learn, when it is one)."""
+    attrs = ""
+    if why:
+        attrs = ' data-why="%s" data-want="%s"' % (esc(why), esc(want))
     return _shell("Words", "words", """<h1 class="idx">words</h1>
 <p class="wd-line">Vocabulary by level and topic, from sentences people translated.</p>
-<div id="wd-root" data-words-page="door"><p class="wd-dim">Loading&hellip;</p></div>
+<div id="wd-root" data-words-page="door"%s><p class="wd-dim">Loading&hellip;</p></div>
 <noscript><p class="sub">This page is drawn by a script, and this browser is not running it.</p></noscript>
-%s""" % _last_known("words-overview"))
+<script id="langs-json" type="application/json">%s</script>
+%s""" % (attrs, json.dumps(languages.chips(), ensure_ascii=False).replace("<", "\\u003c"),
+         _last_known("words-overview")))
 
 
 def pair_page(code, gloss):
@@ -1322,6 +1420,12 @@ def _route(h, method, path, studio_base, glossed, may_get, started):
     m = PAGE_RE.match(path)
     if not m:
         raise PageError("no such page", 404)
+    why = refusal(m.group(1))
+    if why:
+        # A PAIR THAT CANNOT BE, ON ANY PAGE OF IT: the door's chooser with the line saying why, at the address
+        # itself -- nothing is stored, nothing sent elsewhere that could send it back (workstream 8.3)
+        want = m.group(1).rpartition("-")[0]
+        return h.send_html(door_page(why, want if want in languages.LANGS else ""))
     code, gloss = parse_pair(m.group(1))
     rest = m.group(2) or ""
     if rest == "":
@@ -1340,7 +1444,7 @@ def _route(h, method, path, studio_base, glossed, may_get, started):
     raise PageError("no such page", 404)
 
 
-GETS = ("state", "overview", "word", "decks", "build", "reach")
+GETS = ("state", "overview", "pairs", "word", "decks", "build", "reach")
 POSTS = ("next", "judge", "answer", "add", "add-confirm", "bring-forward", "form1", "block", "keep", "settings",
          "placement", "placement-done", "build", "pack-get", "cefr-import", "cefr-remove")
 
@@ -1349,6 +1453,8 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
     if method == "GET" and what in GETS:
         q = _q(h)
         import lastknown
+        if what == "pairs":
+            return h.send_json(pair_choices(str(q.get("code") or "").strip()))
         if what == "overview":
             out = overview(glossed())
             lastknown.remember("words-overview", out)      # the next launch's door draws these at once (app mode)
