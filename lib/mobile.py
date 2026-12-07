@@ -887,6 +887,8 @@ def kept_page():
   <h1 class="m-h1">Kept on this phone</h1>
   <p class="m-tagline">These work with the computer asleep, off, or a train away. Everything
   else needs it.</p>
+  <p class="m-small" data-kept-why>This keeps pages of the computer's Parseh in this browser for when it is away.
+  The Parseh app holds a library of its own instead.</p>
   <p id="m-room" class="m-small">&nbsp;</p>
   <div class="m-shelf" id="m-keptlist"></div>
   <div class="m-empty" id="m-keptnone" hidden>
