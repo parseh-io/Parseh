@@ -1758,7 +1758,7 @@ As built:
 - **The door's own default** (`wordspage.first_gloss`): the gloss of the language's books and videos unless it is the
   language itself, else the first pair of it studied here, else English (Italian for English). Never the language.
 - **A pair that cannot be, at any address of it** (`/words/en-en/`, `/words/en-en/study`, `/words/xx-en/word/…`) is
-  answered with the door's page at that address (200, `data-why`, `data-want`): the chooser with the line saying why,
+  answered with the door's page at that address (status 404, `data-why`, `data-want`): the chooser with the line saying why,
   starting from the language asked to learn. Nothing is stored and nothing redirected (a redirect to `/words/` would send
   the stored language back). The API refuses the same pair with 404 and the same sentence.
 - **The chooser** (`words.js` `pairChooser`, its own block; CSS `.wd-ch-*`): **The language I learn** and **The language

@@ -1423,9 +1423,10 @@ def _route(h, method, path, studio_base, glossed, may_get, started):
     why = refusal(m.group(1))
     if why:
         # A PAIR THAT CANNOT BE, ON ANY PAGE OF IT: the door's chooser with the line saying why, at the address
-        # itself -- nothing is stored, nothing sent elsewhere that could send it back (workstream 8.3)
+        # itself -- nothing is stored, nothing sent elsewhere that could send it back (workstream 8.3).  Still a 404:
+        # there is no such pair, and nothing (the offline worker, a cache) keeps the answer as a page of one
         want = m.group(1).rpartition("-")[0]
-        return h.send_html(door_page(why, want if want in languages.LANGS else ""))
+        return h.send_html(door_page(why, want if want in languages.LANGS else ""), 404)
     code, gloss = parse_pair(m.group(1))
     rest = m.group(2) or ""
     if rest == "":

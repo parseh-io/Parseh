@@ -43,6 +43,12 @@ class Refused(TW.Base):
         self.assertTrue(syncunits.word_pair_ok("xx-en"))
         self.assertTrue(wordstore.pair_ok("it-en") and syncunits.word_pair_ok("it-en"))
 
+    def test_the_refusal_is_the_doors_page_with_its_line(self):
+        page = wordspage.door_page(wordspage.refusal("en-en"), "en")
+        self.assertIn('data-words-page="door" data-why="English cannot be learned', page)
+        self.assertIn('data-want="en"', page)
+        self.assertIn('id="langs-json"', page, "the chooser can be drawn even when the overview cannot be had")
+
     def test_the_door_never_offers_a_language_in_itself(self):
         # an English book glossed in English (a monolingual reader): the door once sent English to /words/en-en/
         os.makedirs(os.path.join(wordstore.WORDS_DIR, "en-en", "schedule"))
