@@ -108,6 +108,15 @@ class NetworkTest(unittest.TestCase):
         said = json.loads(self.store.read_text(encoding="utf-8"))
         self.assertIn(token, said["devices"])
 
+    def test_parseh_s_own_app_is_named_the_parseh_app_not_the_browser_it_borrows(self):
+        # driven in the app on an emulator (a0.8.1 lane G): the tablet said "On Android phone · Chrome you were at
+        # 2.2" of the phone's app, a WebView that never was Chrome
+        wv = ("Mozilla/5.0 (Linux; Android 16; sdk_gphone64_x86_64 Build/BE2A.250530.026.F3; wv) AppleWebKit/537.36 "
+              "(KHTML, like Gecko) Version/4.0 Chrome/133.0.6943.137 Mobile Safari/537.36")
+        self.assertEqual("Android phone · Parseh app", network.name_from_agent(wv))
+        self.assertEqual("Android tablet · Parseh app", network.name_from_agent(wv.replace(" Mobile", "")))
+        self.assertEqual("Android phone · Chrome", network.name_from_agent(wv.replace("; wv", "")))
+
     def test_a_code_lets_one_device_in_and_is_then_spent(self):
         c = network.code()["code"]
         token, _ = network.check_code(c)

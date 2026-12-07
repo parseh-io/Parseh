@@ -498,7 +498,8 @@ def name_from_agent(ua):
             else "Chromebook" if re.search(r"CrOS", ua, re.I)
             else "Linux computer" if re.search(r"Linux", ua, re.I)
             else "a device")
-    who = ("Edge" if "Edg/" in ua else "Opera" if "OPR/" in ua
+    # Parseh's own app (an Android WebView says "; wv)") is not the browser whose engine it borrows
+    who = ("Parseh app" if "; wv)" in ua else "Edge" if "Edg/" in ua else "Opera" if "OPR/" in ua
            else "Firefox" if "Firefox/" in ua else "Chrome" if "Chrome/" in ua
            else "Safari" if "Safari/" in ua else "")
     return "%s · %s" % (what, who) if who else what
