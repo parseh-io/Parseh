@@ -1177,7 +1177,9 @@ the sentences are chosen; one rule for every language, nothing named for Persian
 
 - **A form that is another word's too.** A sentence whose translation names none of the word's meanings,
   while its form is also, in the dictionary's form rows, a form of another one-word headword (`form_also`: not
-  an archaic, poetic, literary or alternative spelling), is left out for the word (`another word's form`). It
+  an archaic, poetic, literary or alternative spelling), is left out for the word (`another word's form`); a
+  word of the word's own dictionary lines counts too, function words included (essere's "to be" in "I am
+  very tired", not as a helper). It
   is not given to the other word: forms are not grouped (decided 2026-12-04). باشه keeps its replies, with
   "OK" in their translation; the verb's sentences go.
 - **A helper of another verb.** `wordsense.helper_keys(dst)`: the English words that stand in a translation
@@ -1200,6 +1202,21 @@ the sentences are chosen; one rule for every language, nothing named for Persian
   every multi-word form row read. A find that is not one of the dictionary's spellings written together
   (`BY_KEYS`, or apart) is kept only where the translation names the expression (`expression not in the
   translation`). A separable verb whose infinitive no sentence writes is a word of its own.
+- Measured on the owner's pack, each kept sentence put to the rules as `keep_to_meaning` reads it (no pack
+  built from the real corpus, so no sentence that would take a freed place is counted): `another word's form`
+  leaves out 1,216 of the 3,572 sentences of the 363 level 1–3 words concerned (95 · 123 · 145 a level; 46
+  words would fall under three before any refill): باشه's five, بره (رفتن's "let her out"), بیا (آمدن),
+  مرده (مردن), گذشته (گذشتن), روی (روی دادن), and loose translations of grammar words (با, در, که).
+  The light verbs, sentences kept / in a dictionary compound / of those naming none of the verb's meanings /
+  kept after: شدن 16 / 5 / 0 / 12, کردن 10 / 9 / 4 / 2, زدن 7 / 3 / 3 / 4, دادن 8 / 3 / 3 / 5, گرفتن
+  17 / 7 / 5 / 12, داشتن 16 / 9 / 4 / 10 (داشتن's remaining "be" goes with its auxiliary line); the
+  dictionary has 84, 448, 63, 68, 37 and 28 compounds of each, 51, 283, 31, 48, 25 and 10 of them words of
+  the pack; the pack has 94 words of several words at levels 1–3 (996 in all). Turkish's dictionary has 228
+  compounds in *etmek* and 48 in *olmak*, found the same way (no Turkish pack is on this computer to count);
+  Hindi has no data here; Japanese する compounds (178 headwords) are written as one word and not handled.
+  Italian *sale*: 425 of its 438 pairs say "salt", 6 "goes up / rises": the real it.db lists no form row of
+  salire for it, so those six stay unsorted under *sale* (the fixture, with the row, is held). Turkish *yüz*:
+  hundred 468, face 92, swim 4, the swims left out by yüzmek's imperative rows.
 - Then a word left with fewer than three sentences falls under the rules the pack had (a later sentence
   takes its place, or the word alone); nothing new. `meta.has.left_to_meaning` counts the sentences each
   rule left out, `has.spans` the sentences with pieces.

@@ -3942,7 +3942,7 @@ class _Builder:
             if leads and gloss:
                 trs, lead = self.lead_with_gloss(gloss, senses, trs, cands)
             # A SENTENCE GOES TO A MEANING ONLY WHEN ITS TRANSLATION SUPPORTS IT (a0.8.1, workstream 3)
-            cands = self.keep_to_meaning(w, cands, trs)
+            cands = self.keep_to_meaning(w, cands, trs, senses)
             for t in trs:
                 t.n = sum(1 for s in cands if s["trans"] == t.trans)
             if not picts and not gloss and self.pict_by_en:
@@ -4024,7 +4024,7 @@ class _Builder:
         ids = self._expr_ids.get(ek)
         return self.entry_keys(ids) if ids else frozenset()
 
-    def keep_to_meaning(self, w, cands, trs):
+    def keep_to_meaning(self, w, cands, trs, senses=()):
         """The candidates a word keeps once each translated sentence's own translation has been read
         (a0.8.1, workstream 3).  Read sentence by sentence, never settled for the spelling:
 
@@ -4046,6 +4046,12 @@ class _Builder:
           "دوست من کتاب دارد" ("my friend has a book") holds دوست and a form of داشتن, and is no "like"."""
         gx = self.gx
         mine = {t.trans for t in trs} | getattr(self, "aux_here", set())
+        # every word of the word's own dictionary lines, function words too: essere's "to be" is named by
+        # "I am very tired" though "be" is too common to be a translation of its own
+        said_own = set()
+        for _line, text in senses or ():
+            said_own |= gx.keys(_PAREN_RE.sub(" ", text))
+        said_own -= gx.noise()
         out = []
         for s in cands:
             dst = s.get("dst") or ""
@@ -4060,7 +4066,8 @@ class _Builder:
                 why = "a helper of another verb"
             elif self.L.code == "en" and self.en_helper_here(s):
                 why = "a helper of another verb"
-            elif not s["trans"] and s.get("form_f") in self.form_also:
+            elif not s["trans"] and s.get("form_f") in self.form_also and not (
+                    said_own & (gx.keys(dst) - self.ws.helper_keys(dst, gx))):
                 why = "another word's form"
             elif self.dict is not None and self.L.spaced and not w.multi:
                 for ek, _idx in self.in_expressions(s["src"], w):
