@@ -2041,7 +2041,10 @@ nothing) and **froze** the things of that language already here (the computer's 
     a pair's settings and blocked sentences), and **a deck's progress goes with its deck**: it is the deck's
     (`owner_of`), so it does not reach a device that does not hold the deck, comes when the deck is taken, and a
     device's study travels back as before.
-15. **Words pairs stay as they are** (updated by the sync, a new pair taken on a tap).
+15. **Words pairs stay as they are** (updated by the sync alone, a new pair taken on a tap) and join the one list:
+    *Words pairs · n · size*, each pair *On this device* with its pack's size (and why it is behind, which the next
+    sync mends), or *On Desk computer* with its size and *Take* (the Words page's door `pack-get`). No rule takes or
+    keeps a pair (`appholds.words()`).
 16. **Also on <device> from the computer**: Settings → Devices, on a device's row, *Also on <device>…* lists what
     the computer holds, ticked and greyed for what the device has; the ticked ones are taken at the device's next
     call (a computer never calls a device). The row says *holds 12 of 41 · 230 MB*, from the device's last offer.
@@ -2130,7 +2133,9 @@ thing with its sizes; asked at pairing, then *Everything*; one book taken light,
 deck and back; *Persian · Books* takes what is there and what comes later, an Italian one is *new*; a thing left
 under a rule stays unchanged on both sides after two syncs both ways; unticking or a language left out freezes
 nothing; a thing made on the device is refused with its reason; format 1 reads as before; a wish arrives once and
-`device_holds` is kept; the summary's bytes are the files'. `tests/app_choosing.mjs` (the app mode, two real
+`device_holds` is kept; the summary's bytes are the files'. `tests/test_sync_choosing_words.py` (the fixture of
+`tests/test_sync_packs.py`): a pair offered is in the list *On A* with its size, taken it is *On this device* and
+counted in the total, and the computer's newer pack changes its size by the sync alone. `tests/app_choosing.mjs` (the app mode, two real
 installs, a phone's width): the question with the figures, thirty things and nothing taken, Take and read with
 the computer stopped (SIGSTOP), *Persian · Books* and a later one, *1 new*, the list adding up, *Where it is…*
 beside *Delete…* and never the pair, the delete box. The harness (`tests/applaunch.mjs` `dev.pair`) answers

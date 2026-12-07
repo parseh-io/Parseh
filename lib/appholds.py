@@ -7,6 +7,7 @@ The app mode's only: `/m/holds/api/<what>` for lib/appholds.js (the shelves' "on
 7: nothing of it is written here).  The mechanics are lib/syncexchange.py's and lib/syncheavy.py's.
 """
 import json
+import contextlib
 import os
 import re
 import threading
@@ -359,8 +360,10 @@ def kinds():
         out.append({"kind": k, "label": label, "n": len(things), "elsewhere": els.get(k, 0),
                     "bytes": sum(t["bytes"] for t in things), "things": things})
     h = X.holding()
-    return {"kinds": out, "light": h["light"]["kinds"], "languages": h["leave_out"]["languages"],
-            "mode": h["mode"], "offered": bool(h.get("offered")), "total": sum(k["bytes"] for k in out),
+    wp = words()
+    return {"kinds": out, "light": h["light"]["kinds"], "languages": h["leave_out"]["languages"], "words": wp,
+            "mode": h["mode"], "offered": bool(h.get("offered")),
+            "total": sum(k["bytes"] for k in out) + sum(w["bytes"] for w in wp if w["here"]),
             "on_partner": [dict(c, state="On " + (c["partners"][0]["name"] if c["partners"] else "your computer"))
                            for c in elsewhere()["cards"]],
             "partners": [{"id": p, "name": n} for p, n in names.items()],
@@ -377,6 +380,53 @@ def state_words(kind, here_n, heavy_n):
     if heavy_n and here_n < heavy_n:
         return "light", "On this device, without its film" if kind == "video" else "On this device, without its recordings"
     return "whole", "On this device"
+
+
+def words():
+    """Decision 15: the Words pairs in the one list -> [{"pair", "code", "gloss", "title", "here", "bytes", "state",
+    "words", "behind", "partner", "partner_id", "href"}].  A pack here: "On this device" (and why it is behind its
+    computer's, which the next sync mends by itself); a pair a paired computer offered at its last sync and this
+    device has not: "On <computer>" with its size, taken on a tap (the Words page's own door, pack-get).  Pairs stay
+    as they are: updated by the sync alone, never chosen by the rules."""
+    out, here = [], set()
+    try:
+        import syncpacks
+        import wordjobs
+    except Exception:                                   # noqa: BLE001
+        return out
+    for name, path in wordjobs._packs():
+        code, _, gloss = name.rpartition("-")
+        try:
+            size = os.path.getsize(path)
+            title = wordjobs.pair_words(code, gloss)
+        except Exception:                               # noqa: BLE001
+            continue
+        behind = ""
+        with contextlib.suppress(Exception):
+            behind = syncpacks.newer(code, gloss, syncpacks._meta(path) or {})
+        here.add(name)
+        out.append({"pair": name, "code": code, "gloss": gloss, "title": title, "here": True, "bytes": size,
+                    "state": "whole", "words": "On this device", "behind": behind or "", "partner": "",
+                    "partner_id": "", "href": "/words/%s/" % name})
+    with contextlib.suppress(Exception):
+        import syncrules
+        offered = {}
+        for pid, rec in syncpacks.heard().items():
+            for name, row in (rec.get("packs") or {}).items():
+                if name in here or not isinstance(row, dict):
+                    continue
+                code, gloss = str(row.get("lang") or ""), str(row.get("gloss") or "")
+                if not syncpacks._fits(row, code, gloss):
+                    continue
+                if name not in offered or float(row.get("made_at") or 0) > float(offered[name][1].get("made_at") or 0):
+                    offered[name] = (pid, row)
+        for name, (pid, row) in sorted(offered.items()):
+            code, gloss = str(row["lang"]), str(row["gloss"])
+            P = syncrules.partner_name(pid)
+            out.append({"pair": name, "code": code, "gloss": gloss, "title": wordjobs.pair_words(code, gloss),
+                        "here": False, "bytes": int(row.get("size") or 0), "state": "elsewhere", "words": "On " + P,
+                        "behind": "", "partner": P, "partner_id": pid, "href": "/words/%s/" % name})
+    return out
 
 
 def _lang_names():
