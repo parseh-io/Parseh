@@ -190,6 +190,9 @@ CREATE TABLE IF NOT EXISTS fetched (unit TEXT PRIMARY KEY, at REAL);
 CREATE TABLE IF NOT EXISTS runs (partner TEXT PRIMARY KEY, doc TEXT);
 CREATE TABLE IF NOT EXISTS agreed (unit TEXT, partner TEXT, hash TEXT, at REAL, PRIMARY KEY (unit, partner));
 CREATE TABLE IF NOT EXISTS elsewhere_info (unit TEXT, partner TEXT, doc TEXT, PRIMARY KEY (unit, partner));
+CREATE TABLE IF NOT EXISTS first_seen (unit TEXT PRIMARY KEY, at REAL);
+CREATE TABLE IF NOT EXISTS wishes (partner TEXT, owner TEXT, at REAL, PRIMARY KEY (partner, owner));
+CREATE TABLE IF NOT EXISTS device_holds (partner TEXT PRIMARY KEY, doc TEXT);
 """)
         _CONN.update(path=path, conn=conn)
     return _CONN["conn"]
@@ -284,6 +287,11 @@ def _holding_path():
 
 
 _LIGHT_KINDS = ("book", "video", "doc")
+# a0.8.1: what a person chooses, whole things of these kinds; everything else (the small things: places, Review
+# later, clips, settings, Words) is never a choice and always held
+CHOOSABLE = ("book", "video", "doc", "deck", "ankideck")
+RULE_KINDS = ("book", "video", "doc", "deck")
+MODES = ("all", "chosen", "ask")
 
 
 def _holds_little():
@@ -294,46 +302,108 @@ def _holds_little():
         return False
 
 
-def holding():
-    """This device's choice of what it holds -> {"leave_out": {"languages":
-    [language folders], "units": [book/video/deck/doc/ankideck ids]},
-    "light": {"kinds": {"book", "video", "doc": bool}, "units": {owner: bool}}}
-    (a0.7.1, 4A: what comes without its heavy files; kinds default to all true
-    on a device that holds little, all false on a computer)."""
+def _read_holding():
     try:
         with open(_holding_path(), encoding="utf-8") as fh:
             doc = json.load(fh)
     except (OSError, ValueError):
         doc = {}
-    lo = doc.get("leave_out") if isinstance(doc, dict) else None
-    lo = lo if isinstance(lo, dict) else {}
-    li = doc.get("light") if isinstance(doc, dict) else None
-    li = li if isinstance(li, dict) else {}
+    return doc if isinstance(doc, dict) else {}
+
+
+def holding():
+    """This device's choice of what it holds (a0.8.1, format 2; docs/sync.md "Choosing what a device holds") ->
+    {"format": 2, "mode": "all" | "chosen" | "ask", "rules": [{"lang", "kind"}], "units": {owner: "take"|"leave"},
+     "languages": [folders left out, "all" only], "light": {"kinds", "units"}, "seen", "offered", "set",
+     "leave_out": {"languages", "units"} (format 1's shape, derived, for the callers that read it)}.
+    Format 1 ({"leave_out", "light"}) is read as mode "all" with its languages and its units left out; the
+    `fetched` table's owners count as taken.  A file never written is mode "all": a computer, and a device paired
+    before a0.8.1, hold everything as they did."""
+    doc = _read_holding()
+    two = doc.get("format") == 2
+    lo = doc.get("leave_out") if isinstance(doc.get("leave_out"), dict) else {}
+    li = doc.get("light") if isinstance(doc.get("light"), dict) else {}
     dflt = _holds_little()
     kinds = li.get("kinds") if isinstance(li.get("kinds"), dict) else {}
-    units = li.get("units") if isinstance(li.get("units"), dict) else {}
-    return {"leave_out": {"languages": sorted(set(lo.get("languages") or [])),
-                          "units": sorted(set(lo.get("units") or []))},
+    lunits = li.get("units") if isinstance(li.get("units"), dict) else {}
+    mode = doc.get("mode") if doc.get("mode") in MODES else "all"
+    units = {}
+    if two:
+        for k, v in (doc.get("units") or {}).items():
+            if v in ("take", "leave") and syncunits.kind_of(str(k)) in CHOOSABLE:
+                units[str(k)] = v
+        langs = sorted({str(x) for x in (doc.get("languages") or []) if x})
+    else:
+        for u in lo.get("units") or []:
+            units[str(u)] = "leave"
+        langs = sorted({str(x) for x in (lo.get("languages") or []) if x})
+    rules = []
+    for r in doc.get("rules") or []:
+        if isinstance(r, dict) and r.get("kind") in RULE_KINDS + ("*",) and r.get("lang"):
+            rr = {"lang": str(r["lang"]), "kind": r["kind"]}
+            if rr not in rules:
+                rules.append(rr)
+    return {"format": 2, "mode": mode, "rules": rules, "units": dict(sorted(units.items())),
+            "languages": langs if mode == "all" else [],
             "light": {"kinds": {k: bool(kinds.get(k, dflt)) for k in _LIGHT_KINDS},
-                      "units": {str(k): bool(v) for k, v in sorted(units.items())}}}
+                      "units": {str(k): bool(v) for k, v in sorted(lunits.items())}},
+            "seen": doc.get("seen") if isinstance(doc.get("seen"), (int, float)) else 0,
+            "offered": bool(doc.get("offered")) or two, "set": bool(doc.get("set")),
+            "leave_out": {"languages": langs if mode == "all" else [],
+                          "units": sorted(u for u, v in units.items() if v == "leave")}}
 
 
-def set_holding(languages=None, units=None, light=None):
-    """Leave out these language folders and these whole things (None keeps
-    what is set) -> holding().  Leaving something out deletes nothing here.
-    light: {"kinds": {kind: bool}, "units": {owner: bool or None (None: the kind's)}},
-    merged into what is set."""
+def _write_holding(h):
+    storeguard.write_json(_holding_path(), {
+        "format": 2, "mode": h["mode"], "rules": h["rules"], "units": h["units"], "languages": h["languages"],
+        "light": h["light"], "seen": h.get("seen") or 0, "offered": bool(h.get("offered")), "set": bool(h.get("set"))})
+
+
+def set_holding(languages=None, units=None, light=None, mode=None, rules=None, take=None, leave=None,
+                forget=None, seen=None, offered=None):
+    """Change this device's choice (None keeps what is set) -> holding().  Nothing here deletes or fetches:
+    a thing already on this device stays held whatever the rules say (holds = present or chosen), and only
+    remove_here takes one off.
+    languages   the folders left out in mode "all" (format 1's leave_out.languages)
+    units       format 1's leave_out.units: the whole set of things left out ("leave"); takes stay
+    light       {"kinds": {kind: bool}, "units": {owner: bool or None}}, merged
+    mode        "all" | "chosen" | "ask" (asked at pairing, unanswered: nothing of the library comes)
+    rules       [{"lang": folder or "*", "kind": book|video|doc|deck or "*"}], the standing choices
+    take/leave  owners chosen by themselves / left on the computer; forget: owners back to the rules"""
     h = holding()
-    cur, li = h["leave_out"], h["light"]
     if languages is not None:
-        cur["languages"] = sorted({str(x) for x in languages if x})
+        h["languages"] = sorted({str(x) for x in languages if x})
     if units is not None:
         bad = [u for u in units if syncunits.kind_of(u) not in _HOLD_KINDS]
         if bad:
             raise ValueError("only a whole book, video, deck, document or Anki deck can be left out: %s"
                              % ", ".join(bad))
-        cur["units"] = sorted(set(units))
+        h["units"] = {k: v for k, v in h["units"].items() if v == "take"}
+        for u in units:
+            h["units"][str(u)] = "leave"
+    for group, word in ((take, "take"), (leave, "leave")):
+        for u in group or []:
+            if syncunits.kind_of(u) not in CHOOSABLE:
+                raise ValueError("only a whole book, video, deck or document is chosen: %s" % u)
+            h["units"][str(u)] = word
+    for u in forget or []:
+        h["units"].pop(str(u), None)
+    if mode is not None:
+        if mode not in MODES:
+            raise ValueError("a device holds everything (all), only what is chosen (chosen), or is asked (ask)")
+        h["mode"] = mode
+        h["set"] = True
+    if rules is not None:
+        clean = []
+        for r in rules:
+            if not isinstance(r, dict) or r.get("kind") not in RULE_KINDS + ("*",) or not r.get("lang"):
+                raise ValueError("a rule is a language (or *) and a kind (book, video, doc, deck or *)")
+            rr = {"lang": str(r["lang"]), "kind": r["kind"]}
+            if rr not in clean:
+                clean.append(rr)
+        h["rules"] = clean
     if light is not None:
+        li = h["light"]
         for k, v in (light.get("kinds") or {}).items():
             if k not in _LIGHT_KINDS:
                 raise ValueError("only books, videos and documents come without their recordings: %s" % k)
@@ -345,8 +415,153 @@ def set_holding(languages=None, units=None, light=None):
                 li["units"].pop(k, None)
             else:
                 li["units"][k] = bool(v)
-    storeguard.write_json(_holding_path(), {"leave_out": cur, "light": li})
+    if seen is not None:
+        h["seen"] = float(seen)
+    if offered is not None:
+        h["offered"] = bool(offered)
+    if h["mode"] != "all":
+        h["languages"] = []
+    _write_holding(h)
     return holding()
+
+
+def _rule_match(rules, owner):
+    lang, kind = language_of(owner), syncunits.kind_of(owner)
+    return any((r["lang"] == "*" or r["lang"] == lang) and (r["kind"] == "*" or r["kind"] == kind) for r in rules)
+
+
+def chosen(uid, h=None):
+    """Is this unit's whole thing chosen for this device (a0.8.1)?  The small things always are; a thing taken or
+    left by itself is as it was set; otherwise mode "all" takes what its language does not leave out, mode
+    "chosen" what a rule covers, and mode "ask" (the pairing's question unanswered) nothing."""
+    h = h or holding()
+    owner = owner_of(uid)
+    kind = syncunits.kind_of(owner)
+    if kind not in CHOOSABLE:
+        return True
+    v = h["units"].get(owner)
+    if v:
+        return v == "take"
+    if h["mode"] == "all":
+        return language_of(uid) not in set(h["languages"])
+    if h["mode"] == "chosen":
+        return kind in RULE_KINDS and _rule_match(h["rules"], owner)
+    return False
+
+
+def present_owners():
+    """The whole things this install has now: the owners of its live rows."""
+    return {owner_of(r["unit"]) for r in synclog.rows(deleted=False)}
+
+
+def holder():
+    """holds() as a function over one reading of the setting (for a whole run).  a0.8.1: what is HERE stays held
+    -- kept up to date and its deletions taken -- whatever the rules say, unless it was left on a computer by hand
+    (then it is not here any more); what is not here comes when it is chosen.  Before a0.8.1 a language left out
+    after its things had arrived froze them: neither the computer's edits nor its new things came."""
+    h = holding()
+    with _LOCK:
+        fetched = {r[0] for r in _db().execute("SELECT unit FROM fetched")}
+    if h["mode"] == "all" and not h["languages"] and not h["units"] and not fetched:
+        return lambda uid: True                         # a computer, or a device holding everything: as in a0.8.0
+    present = present_owners()
+
+    def holds_(uid):
+        owner = owner_of(uid)
+        if syncunits.kind_of(owner) not in CHOOSABLE:
+            return True
+        v = h["units"].get(owner)
+        if v == "take" or owner in fetched:
+            return True
+        if v == "leave":
+            return False
+        if owner in present:
+            return True
+        return chosen(uid, h)
+    return holds_
+
+
+def holds(uid):
+    """True when this device takes this unit from its partners."""
+    return holder()(uid)
+
+
+def holding_summary():
+    """What this device holds, said to a computer with its offer (a0.8.1): {"mode", "n", "bytes", "owners"}; the
+    bytes are those of every file of every unit of those things here (a deck's exercises and progress too)."""
+    h = holding()
+    owners, size = set(), 0
+    for r in synclog.rows(deleted=False):
+        o = owner_of(r["unit"])
+        if syncunits.kind_of(o) not in RULE_KINDS:
+            continue
+        owners.add(o)
+        try:
+            for f in syncunits.files_of(syncunits.locate(r["unit"])).values():
+                with contextlib.suppress(OSError):
+                    size += os.path.getsize(f)
+        except (KeyError, ValueError):
+            continue
+    return {"mode": h["mode"], "n": len(owners), "bytes": size, "owners": sorted(owners)}
+
+
+def new_on_partners():
+    """The things a computer holds that this device does not, first seen after the person last looked (a0.8.1)
+    -> [{"unit", "kind", "partners", "about", "first_seen"}] (owners only, newest first)."""
+    seen = holding()["seen"]
+    with _LOCK:
+        first = dict(_db().execute("SELECT unit, at FROM first_seen").fetchall())
+    out = [dict(e, first_seen=first.get(e["unit"], 0)) for e in elsewhere()
+           if e["unit"] == e["owner"] and e["kind"] in RULE_KINDS and first.get(e["unit"], 0) > seen]
+    return sorted(out, key=lambda e: -e["first_seen"])
+
+
+def mark_seen(at=None):
+    return set_holding(seen=at if at is not None else time.time())
+
+
+def wish(partner, owners):
+    """The computer's "Also on <device>": these things are taken by that device at its next sync (a0.8.1)."""
+    now = time.time()
+    with _one_write() as conn:
+        for o in owners:
+            if syncunits.kind_of(o) not in RULE_KINDS:
+                raise ValueError("only a whole book, video, document or deck goes to a device: %s" % o)
+            conn.execute("INSERT OR REPLACE INTO wishes VALUES (?,?,?)", (partner, o, now))
+    return wishes(partner)
+
+
+def wishes(partner):
+    with _LOCK:
+        return [r[0] for r in _db().execute("SELECT owner FROM wishes WHERE partner=? ORDER BY owner", (partner,))]
+
+
+def device_holds(partner):
+    """What a device said it holds at its last offer (a0.8.1) -> holding_summary()'s shape with "at", or None."""
+    with _LOCK:
+        r = _db().execute("SELECT doc FROM device_holds WHERE partner=?", (partner,)).fetchone()
+    try:
+        return json.loads(r[0]) if r else None
+    except ValueError:
+        return None
+
+
+def _note_device_holds(partner, doc):
+    if not isinstance(doc, dict) or not isinstance(doc.get("owners"), list):
+        return
+    doc = {"mode": str(doc.get("mode") or ""), "n": int(doc.get("n") or 0), "bytes": int(doc.get("bytes") or 0),
+           "owners": [str(o) for o in doc["owners"]][:100000], "at": time.time()}
+    with _one_write() as conn:
+        conn.execute("INSERT OR REPLACE INTO device_holds VALUES (?,?)", (partner, json.dumps(doc)))
+        for o in doc["owners"]:                         # a wish the device now holds is spent
+            conn.execute("DELETE FROM wishes WHERE partner=? AND owner=?", (partner, o))
+
+
+def _take_wishes(owners):
+    """A computer's wishes, at the start of this device's pull: each becomes a thing chosen by itself."""
+    owners = [o for o in owners or [] if isinstance(o, str) and syncunits.kind_of(o) in RULE_KINDS]
+    if owners:
+        set_holding(take=owners)
 
 
 def owner_of(uid):
@@ -374,26 +589,6 @@ def language_of(uid):
     if kind == "doc" and len(p) == 2:
         return p[0]
     return None
-
-
-def holder():
-    """holds() as a function over one reading of the setting (for a whole run)."""
-    lo = holding()["leave_out"]
-    units, langs = set(lo["units"]), set(lo["languages"])
-    with _LOCK:
-        fetched = {r[0] for r in _db().execute("SELECT unit FROM fetched")}
-
-    def holds_(uid):
-        owner = owner_of(uid)
-        if owner in fetched:
-            return True
-        return owner not in units and language_of(uid) not in langs
-    return holds_
-
-
-def holds(uid):
-    """True when this device takes this unit from its partners."""
-    return holder()(uid)
 
 
 def elsewhere(partner=None):
@@ -483,9 +678,8 @@ def fetch(uid, partner, whole=None):
     device (holding's light.units), False takes it without them, None: the
     kind's choice."""
     owner = owner_of(uid)
-    lo = holding()["leave_out"]
-    if owner in lo["units"]:
-        set_holding(units=[u for u in lo["units"] if u != owner])
+    if syncunits.kind_of(owner) in CHOOSABLE:
+        set_holding(take=[owner])                   # a0.8.1: chosen by itself from then on (Take)
     if whole is not None and syncunits.kind_of(owner) in _LIGHT_KINDS:
         set_holding(light={"units": {owner: not whole}})
     with _LOCK:
@@ -522,6 +716,10 @@ def op_have(partner, payload, body):
         if not r["deleted"]:
             by_owner[owner_of(r["unit"])].append(r)
     out = {"ok": True, "install": _me(), "progress": True, "rows": [_with_about(_row_out(r), r, by_owner) for r in rows]}
+    if partner:
+        w = wishes(partner)                    # a0.8.1: "Also on <device>", taken at that device's pull
+        if w:
+            out["wishes"] = w
     try:                                       # lane G: the builds and drawings here, by their source
         import syncbuilds
         out.update(syncbuilds.rows())
@@ -918,6 +1116,8 @@ def op_offer(partner, payload, body):
     descriptions and files it then needs."""
     theirs = _rows_in(payload)
     only = payload.get("only") or None
+    if payload.get("holding") is not None:
+        _note_device_holds(partner, payload.get("holding"))
     seen = _Heard(partner, payload, "receiving")
     seen.update(phase="asking")
     if not wait_recovered(RECOVERY_WAIT):
@@ -1497,6 +1697,8 @@ class Pull:
         mine = {r["unit"]: r for r in synclog.rows()}
         self.rows = theirs
         self.peer_progress = got.get("progress") is True
+        if self.transport is None and only is None:
+            _take_wishes(got.get("wishes"))         # a0.8.1: the computer's "Also on <device>"
         holds = holder()
         # a0.7.3: the partner's MOVES first (a video whose language changed there), carried out here by renaming
         # the folder, so that what follows sees the new id as the next version of what is here and the old id's
@@ -1566,6 +1768,8 @@ class Pull:
             for uid, h in there.items():
                 conn.execute("INSERT OR REPLACE INTO elsewhere VALUES (?,?,?,?)",
                              (uid, self.partner, h, time.time()))
+                # a0.8.1: when this device first heard of it, for "N new on <computer>"
+                conn.execute("INSERT OR IGNORE INTO first_seen VALUES (?,?)", (uid, time.time()))
                 if isinstance(theirs[uid].get("about"), dict):
                     conn.execute("INSERT OR REPLACE INTO elsewhere_info VALUES (?,?,?)",
                                  (uid, self.partner, json.dumps(theirs[uid]["about"], ensure_ascii=False)))
@@ -1579,7 +1783,7 @@ class Pull:
             counts = collections.Counter(r["kind"] for uid, r in theirs.items() if holds(uid) and
                                          not r.get("deleted") and r["kind"] in ("book", "video", "doc", "deck"))
             resumed = any(self.partner in row["vv"] for row in mine.values())
-            self.work.update(counts=dict(counts), resumed=resumed)
+            self.work.update(counts=dict(counts), resumed=resumed, chosen=holding()["mode"] != "all")
         else:
             resumed = False
         current = None
@@ -1968,16 +2172,15 @@ def rename_owner(old, new):
     """A whole thing's id changed here (a move): what this device chose for it follows it -- left out, held
     without its heavy files, fetched -- and what a partner was known to hold of it is forgotten."""
     h = holding()
-    lo, li = h["leave_out"], h["light"]
     changed = False
-    if old in lo["units"]:
-        lo["units"] = sorted((set(lo["units"]) - {old}) | {new})
+    if old in h["units"]:
+        h["units"][new] = h["units"].pop(old)
         changed = True
-    if old in li["units"]:
-        li["units"][new] = li["units"].pop(old)
+    if old in h["light"]["units"]:
+        h["light"]["units"][new] = h["light"]["units"].pop(old)
         changed = True
     if changed:
-        storeguard.write_json(_holding_path(), {"leave_out": lo, "light": li})
+        _write_holding(h)
     with _one_write() as conn:
         if conn.execute("DELETE FROM fetched WHERE unit=?", (old,)).rowcount:
             conn.execute("INSERT OR REPLACE INTO fetched VALUES (?,?)", (new, time.time()))
@@ -2707,7 +2910,11 @@ def push(partner, only=None, why="", work=None):
         rows = [_row_out(r) for r in synclog.rows() if not only or owner_of(r["unit"]) == only]
         work.update(phase="asking")
         out["offered"] = len(rows)
-        got, _ = _call(partner, "sync.offer", {"rows": rows, "only": only})
+        offer = {"rows": rows, "only": only}
+        if only is None:
+            with contextlib.suppress(Exception):     # a0.8.1: what this device holds, for the computer's page
+                offer["holding"] = holding_summary()
+        got, _ = _call(partner, "sync.offer", offer)
         for _ in range(BUSY_TRIES):
             # a0.7.5: the computer is finishing a write a crash cut off (its start's recovery): asked again
             if got.get("ok") or not got.get("busy"):
@@ -2715,7 +2922,7 @@ def push(partner, only=None, why="", work=None):
             work.update(phase=_waiting(partner))
             time.sleep(BUSY_PAUSE)
             work.update(phase="asking")
-            got, _ = _call(partner, "sync.offer", {"rows": rows, "only": only})
+            got, _ = _call(partner, "sync.offer", offer)
         if not got.get("ok"):
             raise Failed(got.get("error") or "refused")
         infos = {}
@@ -2951,10 +3158,30 @@ def _heard_lately(pid, within=None):
     return bool(ok) and time.time() - ok < (within if within is not None else 3 * TICK + 5)
 
 
+def ask_at_pairing(pid):
+    """A device that holds little, paired for the first time and never told what to hold, is ASKED (a0.8.1): until
+    the person answers on the pairing sheet, its mode is "ask" and the first sync brings the small things and what
+    the computer holds as "on <computer>" with its sizes -- nothing of the library.  -> True when it is asked."""
+    try:
+        import syncpeer
+        h = holding()
+        if not _holds_little() or h["set"] or calls_only(pid):
+            return False
+        if any(p["id"] != pid for p in syncpeer.partners()):
+            return False                           # paired before: it keeps what it has (offered the choice once)
+        set_holding(mode="ask")
+        return True
+    except Exception as e:                         # noqa: BLE001 -- never a failed pairing
+        print("!! sync: the pairing's question: %s" % e, flush=True)
+        return False
+
+
 def _paired(rec):
     """A partner just paired (lib/syncpeer.py ON_PAIRED): its first sync is asked for at once, not at the
     scheduler's next look (a0.7.5)."""
     pid = (rec or {}).get("id")
+    if pid:
+        ask_at_pairing(pid)
     if not pid or not (_SCHED["thread"] is not None and _SCHED["thread"].is_alive()):
         return
     if calls_only(pid) or _removed_us(pid):
@@ -3145,7 +3372,7 @@ def can_remove(owner):
 
 def remove_here(owner, sync_first=True):
     """Drop this device's copy of `owner`; it stays on the partners that agreed with it.  No tombstone, no change,
-    no call, no question: the owner is left out (holding's leave_out.units), its folder goes, its log rows are
+    no call, no question: the owner is left out (holding's units: "leave"), its folder goes, its log rows are
     dropped (synclog.drop), and it is shown "on <partner>" at once.  A reachable partner is synced with first.
     -> {"ok": True, "partners": [...]} or can_remove's refusal."""
     if sync_first:
@@ -3174,8 +3401,7 @@ def remove_here(owner, sync_first=True):
         except synclock.Busy:
             return {"ok": False, "why": "it is open in an editor: close it first", "would_delete": False,
                     "reason": "editor"}
-        lo = holding()["leave_out"]
-        set_holding(units=sorted(set(lo["units"]) | {owner}))
+        set_holding(leave=[owner])                  # a0.8.1: left on the computer, whatever the rules say
         with _LOCK:
             _db().execute("DELETE FROM fetched WHERE unit=?", (owner,))
         u = syncunits.locate(owner)
