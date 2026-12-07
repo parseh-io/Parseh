@@ -727,8 +727,11 @@ async function partD() {
   await sleep(300);
   eq(await page.evaluate(() => [document.documentElement.getAttribute('data-mode'), !document.querySelector('.m-rmore')]), ['mobile', true], 'Mobile: the page is in the mobile layout, and has no ⋯');
   assert(await gearUp(page), 'and the panel stayed up while the page changed under it');
-  await openGear(page, 'interface');                    // it became the phone's sheet, on its index: the theme again
-  await page.locator(ROW('interface', 'mode') + ' button', {hasText: 'Browser'}).click();
+  // it became the phone's sheet, on its index: the theme again -- On this device where the phone can keep the video,
+  // which has taken Interface in (a0.8.1)
+  const modeTheme = await page.evaluate(() => document.querySelector('.kp-btn') ? 'ondevice' : 'interface');
+  await openGear(page, modeTheme);
+  await page.locator(ROW(modeTheme, 'mode') + ' button', {hasText: 'Browser'}).click();
   await page.waitForFunction(() => document.documentElement.getAttribute('data-mode') === 'browser');
   await page.context().close();
 }
@@ -1078,7 +1081,7 @@ async function partI() {
   assert(/^1×, skip \d+ s$/.test(said.playback), 'Playback says its speed and its skip: "' + said.playback + '"');
   eq(said.looking.length > 0, true, 'Looking a word up says whether a dictionary is used: "' + said.looking + '"');
   assert(/^English text \d+(\.\d+)? px$/.test(said.text), 'Text says its first slider\'s value: "' + said.text + '"');
-  eq(said.interface, 'Mobile pages', 'Interface says Mobile pages');
+  eq(said.ondevice || said.interface, (said.ondevice ? 'not kept here · ' : '') + 'Mobile pages', 'Interface (On this device, where the video can be kept) says Mobile pages');
   await shot(page, 'i-sheet-index');
   await enterTheme(page, 'watching');
   await shot(page, 'i-sheet-watching');
@@ -1086,13 +1089,13 @@ async function partI() {
   const zoom = await page.evaluate(() => !!window.ParsehZoom);
   const kp = await page.evaluate(() => document.querySelectorAll('.kp-btn').length);
   // a0.8.1: where lib/keep.js keeps the video, the gear ends with its group On this device, as the app's does
-  eq(groups.map(g => g[1]), ['Watching & reading', 'Looking a word up', 'Playback', 'Text'].concat(zoom ? ['Zoom'] : [], ['Colours', 'This video', 'Interface'], kp ? ['On this device'] : []), 'the same groups, in the same order');
+  eq(groups.map(g => g[1]), ['Watching & reading', 'Looking a word up', 'Playback', 'Text'].concat(zoom ? ['Zoom'] : [], ['Colours', 'This video', kp ? 'On this device' : 'Interface']), 'the same groups, in the same order');
   const rows = Object.fromEntries(groups.map(g => [g[0], g[2]]));
   eq(rows.watching, ['follow', 'hoverpause', 'below', 'flow', 'sbs', 'pin', 'size', 'lines'], 'Watching & reading on a phone gains «show the lines around», and has the glosses below the line and how its phrases are laid out');
   eq(rows.playback, ['skip', 'speed'], 'Playback gains the speed: the page has a control of its own for it, the dock');
   eq(rows.text, ['fa', 'sub', 'gl', 'width', 'lead', 'reset'], 'Text gains the subtitles\' size');
-  assert(rows.interface[0] === 'mode' && !rows.interface.includes('keep'), 'Interface holds the Browser | Mobile choice: ' + JSON.stringify(rows.interface));
-  if (kp) eq(rows.ondevice, ['ondevice', 'keep'], 'On this device holds what is kept here and the Keep buttons');
+  if (kp) eq(rows.ondevice.slice(0, 3), ['ondevice', 'keep', 'mode'], 'On this device holds what is kept here, the Keep buttons and the Browser | Mobile choice: ' + JSON.stringify(rows.ondevice));
+  else assert(rows.interface[0] === 'mode', 'Interface holds the Browser | Mobile choice: ' + JSON.stringify(rows.interface));
   // every drawn row is a finger's, and the page above the sheet is the page
   const small = await page.evaluate(sel => [...document.querySelectorAll(sel + ' [data-pg-group=watching] [data-pg-row]')].filter(r => r.getClientRects().length && r.getBoundingClientRect().height < 48).map(r => r.dataset.pgRow), PANEL);
   eq(small, [], 'no row is under 48px high');

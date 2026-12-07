@@ -481,8 +481,9 @@ try {
     await page.locator('.pg-panel [data-pg-row=mode] button:text-is("Mobile")').click();
     eq(await page.evaluate(() => [document.documentElement.getAttribute('data-mode'), localStorage.getItem('parseh_mode'), document.querySelector('[data-parseh-gear]').classList.contains('pg-mobile')]),
        ['mobile', 'mobile', true], 'Interface: Mobile is the toolbox\'s own switch, and the gear takes its phone dress');
-    // the open popover became the phone's sheet, on its index: the theme is entered again
-    await gearOpen(page, 'interface');
+    // the open popover became the phone's sheet, on its index: the theme is entered again -- On this device now,
+    // which has taken Interface in where this phone can keep the book (a0.8.1)
+    await gearOpen(page, 'ondevice');
     await page.locator('.pg-panel [data-pg-row=mode] button:text-is("Browser")').click();
     eq(await page.evaluate(() => document.documentElement.getAttribute('data-mode')), 'browser', 'and Browser brings the page back');
     await page.context().close();
@@ -707,8 +708,8 @@ try {
     const idx = await page.evaluate(() => [...document.querySelectorAll('.pg-panel .pg-irow')].filter(r => r.getClientRects().length).map(r =>
       [r.dataset.pgIndex, r.querySelector('.pg-iname').textContent, r.querySelector('.pg-isum').textContent, Math.round(r.getBoundingClientRect().height)]));
     console.log('  index:', JSON.stringify(idx));
-    eq(idx.map(r => r[0]), ['levels', 'listening', 'looking', 'text', 'zoom', 'colours', 'interface'], 'the themes, in the plan\'s order: levels, listening, looking, text, zoom, colours, interface');
-    eq(idx.map(r => r[1]), ['Levels & reading', 'Listening', 'Looking a word up', 'Text', 'Zoom', 'Colours', 'Interface'], 'each says its name');
+    eq(idx.map(r => r[0]), ['levels', 'listening', 'looking', 'text', 'zoom', 'colours', 'ondevice'], 'the themes, in the plan\'s order: levels, listening, looking, text, zoom, colours, and On this device, which holds Interface\'s choice too (a0.8.1, where the app has it)');
+    eq(idx.map(r => r[1]), ['Levels & reading', 'Listening', 'Looking a word up', 'Text', 'Zoom', 'Colours', 'On this device'], 'each says its name');
     assert(idx.every(r => r[3] >= 48), 'every row of the index is a finger high (' + idx.map(r => r[3]).join(',') + 'px)');
     const fit = await page.evaluate(() => { const b = document.querySelector('.pg-panel .pg-body').getBoundingClientRect(), rows = [...document.querySelectorAll('.pg-panel .pg-irow')].filter(r => r.getClientRects().length);
       return rows.every(r => { const q = r.getBoundingClientRect(); return q.top >= b.top - 0.5 && q.bottom <= b.bottom + 0.5; }); });
