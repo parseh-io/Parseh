@@ -56,3 +56,19 @@
 /* review lane F1: what a deletion from a shelf said, once the shelf came back; the bins of books and documents */
 .ah-toast{position:fixed;z-index:1003;left:50%;transform:translateX(-50%);top:calc(72px + var(--dk-safe-t,0px));
   background:#222;color:#fff;padding:10px 16px;border-radius:10px;font-size:15px;max-width:90vw;pointer-events:none}
+
+/* a0.8.1, lane B (docs/sync.md "Choosing what a device holds"): the state line of a thing here (a button that opens
+   Where it is), the "N new on <computer>" line above a shelf, the New mark, the language x kind grid */
+.ah-here{display:flex;align-items:center;min-height:48px;margin-top:4px;padding:0 12px;border:1px solid var(--dk-rule,#d9cdd2);
+  border-radius:24px;background:transparent;color:var(--dk-dim,#635358);font:inherit;font-size:14px;align-self:flex-start;cursor:pointer}
+.dk-selecting .ah-here{pointer-events:none}
+.ah-newline{display:inline-flex;align-items:center;min-height:48px;margin:4px 0 12px}
+.ah-newmark{align-self:flex-start;font-size:12px;font-weight:600;padding:2px 8px;border-radius:10px;
+  background:var(--dk-accent,#b8324f);color:#fff;letter-spacing:.02em}
+.ah-rules{margin:8px 0 12px}
+.ah-grid{border-collapse:collapse;width:100%;font-size:14px}
+.ah-grid th,.ah-grid td{padding:4px 2px;text-align:center}
+.ah-grid tr > th:first-child{text-align:start;font-weight:600}
+.ah-grid input{width:28px;height:28px;margin:10px}
+.ah-gridn{display:none}
+.ah-modes{margin:6px 0 10px}
