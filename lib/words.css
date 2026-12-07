@@ -234,3 +234,24 @@ html[data-mode=mobile] body[data-page=words-study] .dk-study-page{padding-bottom
 }
 /* the ⓘ sheet's buttons on a phone: one under the other, the whole width, each saying all it does */
 html[data-mode=mobile] .wd-sheet-acts{flex-direction:column;align-items:stretch}
+/* THE TOPICS' MENU (a0.8.1, workstream 9.3): folded on arrival, its heading a button the whole width that says how
+   many; the topic chosen for "Study these" beside it with its own Drop; opened, a search box and a list that scrolls
+   inside itself (as the door's sheets do), so a long list never pushes the rest of the page away */
+.wd-tp-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.wd-tp-toggle{font:inherit;color:inherit;background:none;border:0;padding:4px 0;margin:0;cursor:pointer;display:inline-flex;
+  align-items:baseline;gap:6px;text-align:start;min-height:34px}
+.wd-tp-toggle .wd-h2{margin:0}
+.wd-tp-arrow::before{content:"\25B8";display:inline-block;width:1em;color:var(--dim,#6b5f65)}
+.wd-topics.wd-open .wd-tp-arrow::before{content:"\25BE"}
+.wd-tp-n{color:var(--dim,#6b5f65)}
+.wd-tp-toggle:focus-visible{outline:2px solid var(--accent,#be3455);outline-offset:2px;border-radius:4px}
+.wd-tp-chosen{color:var(--dim,#6b5f65);font-size:14px}
+.wd-tp-chosen b{color:var(--ink,#241e21)}
+.wd-tp-panel{margin-top:8px}
+.wd-tp-find{width:100%;box-sizing:border-box;min-height:36px;margin:0 0 6px}
+.wd-tp-list{max-height:24em;overflow-y:auto;overscroll-behavior:contain;border-top:1px solid var(--rule,#e3d9dd);
+  border-bottom:1px solid var(--rule,#e3d9dd);padding:0 4px 0 0}
+html[data-mode=mobile] .wd-tp-toggle,html[data-app] .wd-tp-toggle{min-height:48px;flex:1 1 auto}
+html[data-mode=mobile] .wd-tp-find,html[data-app] .wd-tp-find{min-height:48px;font-size:16px}
+html[data-mode=mobile] .wd-tp-chosen .wd-btn,html[data-app] .wd-tp-chosen .wd-btn{min-height:44px}
+html[data-mode=mobile] .wd-tp-list,html[data-app] .wd-tp-list{max-height:26em}

@@ -41,6 +41,7 @@ SPANISH_TOPICS = (
 
 
 def spanish(path):
+    """The Spanish-English pack (SPANISH_TOPICS), its connection open: words_fixture's builders do the same."""
     import words_fixture
     W, S = words_fixture.W, words_fixture.S
     words, tags = [], []
@@ -54,13 +55,13 @@ def spanish(path):
     c.executemany("INSERT INTO topic VALUES (?,?,?)", tags)
     c.execute("INSERT OR REPLACE INTO meta VALUES ('shelf', ?)", (json.dumps({"book:cien": "Cien años de soledad"}),))
     c.commit()
-    c.close()
+    return c
 
 
 def build(tmp):
     words_harness.build(tmp)
     import wordpack
-    spanish(wordpack.path_for("es", "en"))
+    spanish(wordpack.path_for("es", "en")).close()
     book = tmp / "root" / "books" / "english" / "env-book"
     book.mkdir(parents=True)
     (book / "book.json").write_text(json.dumps({"slug": "env-book", "language": "en", "gloss": "en",
