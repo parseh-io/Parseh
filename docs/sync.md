@@ -1988,137 +1988,70 @@ recommendation. 4A builds them as written.
      and a recording is fetched before it is heard.
 <!-- end a0.7.1, lane 2D -->
 
-<!-- a0.8.1, lane B: workstream 2 (design) -->
-## Choosing what a device holds (a0.8.1, design)
+<!-- a0.8.1, lane B: workstream 2 -->
+## Choosing what a device holds (a0.8.1)
 
-**A design awaiting the owner. Nothing below is built.** It was written after driving a0.8.1's opening
-(`77f26918`) as a person meets it: a computer with a library of forty things in seven languages, and a device in
-the app mode at a phone's width, paired for the first time (the hand-over of lane B lists what the pages showed).
-It builds on "What a device holds" (a0.7.1) above and changes nothing for an install that never chooses: two
-computers that hold everything sync as in a0.8.0, and a device set to *everything* behaves as today, with the
-words of the states below.
+Settled with the owner on 2026-12-07 (he accepted the eighteen recommendations of lane B's design as they stood).
+It builds on "What a device holds" (a0.7.1) above. Two computers that hold everything sync exactly as in a0.8.0;
+a device set to *Everything* behaves as before, with the words of the states below.
 
-### What was found (2.1, abridged)
+What a0.8.1 found when it was driven (lane B, 2.1): the first sync took everything without a word about how
+much; the only bulk choice, *+ Leave a language there…*, asked for a folder name (its own example `ja` did
+nothing) and **froze** the things of that language already here (the computer's later edits never reached them);
+*Remove from this device* sat beside *Delete…*; every page said the states in its own words.
 
-- **The first sync takes everything, unannounced.** The pairing sheet says only *"The two will keep one shelf. This
-  device calls it; it never listens."* The first sync then starts at once and says, while it runs, *"The first
-  sync brings everything this device keeps"*. Nothing says how much, or offers another way. With forty things
-  (352 MB on the computer) it took 15 s and 1.4 MB on the device: every book, video and document arrived
-  without its recordings and films (16 records `.held-without.json`), every deck whole, the Words pair's settings
-  without its pack.
-- **The only choice is a clean-up after**, one thing at a time: *Remove from this device* (a book's sheet, the
-  shelves' select bar, a deck's ⋯, a document in the studio's select bar, the gear's *On this device* group, the
-  rows of Settings → What this device holds). In bulk there is only *+ Leave a language there…*, a dialog that
-  asks for "the language's folder (as on the shelf), e.g. ja" in a text field: typing `ja`, as it suggests, does
-  nothing (the folders are `japanese`, …), and typing the folder stops future things *and freezes* those of that
-  language already here: they stay, and the computer's later edits never reach them (driven: a Japanese book
-  edited twice on the computer kept the first edit on the device; a new Japanese book did not come).
-- **The states have no common words.** The shelf card says nothing of what is on the device; the gear says
-  *Recordings · 0 of 6 here*; Settings says *without its recordings*, *without its film*, *n of m recordings*,
-  *made on this device: kept whole*; the player says *The film is on <computer> · 42 MB*, *Watch from …*, *Fetch
-  the film*; a thing taken off is a dashed card *⇣ on <computer> · 76 kB, 1 recording 21 MB · Fetch*, not counted in
-  its language's chip (*فارسی 3* beside four Persian cards); the computer's
-  Devices page says *on <partner>* only for what *it* leaves out. "KB" and "kB" sit on one page.
-- **Remove and Delete sit side by side.** The books' select bar has *Remove from this device* beside *Delete…*;
-  the delete box, with a partner, offers *Delete on every device* (red) above *Remove from this device only*.
-  The same words name the safe act and one choice inside the dangerous one, and the remove dialog's *Remove*
-  button has the deletion's filled accent colour.
-- **A thing taken off stays off; a new one comes by itself.** Removed, then edited on the computer: not sent to
-  the device, the card keeps saying *on <computer>*. A book and a video added on the computer: on the device at
-  the next sync, unannounced.
-- **"Kept on this phone" does not exist in the app** (`/m/kept/` is the home page there); it is met only in a
-  browser on a phone, which has no sync. The confusion is a person who has both: the app on one device and a
-  browser on another.
+### The decisions
 
-### What the person sees, and what is promised
-
-**Two ways a device can hold the library, asked once, at pairing.** Before the first sync starts, the pairing
-sheet asks *What should this device hold?*, with the computer's own figures (its `sync.have` rows carry each
-thing's sizes since a0.7.1):
-
-> **Only what I choose** — *Nothing comes by itself. Your shelves show the 41 things on Desk computer, each with
-> its size and **Take**.*
-> **Everything** — *All 41 things: 98 MB now, 352 MB with every recording and film.*
-
-The first sync waits for the answer. On a device (`holds_little`) *Only what I choose* is the one pre-selected; a
-computer pairing with a computer is not asked and holds everything. The choice is changed later in Settings →
-Your computers (*What this device holds: everything · only what I choose · Change…*) and changing it **takes
-nothing away**: from *everything* to *only what I choose*, what is here stays, each thing marked as chosen by
-itself; from *only what I choose* to *everything*, the sheet says the size first and the rest comes at the next
-sync.
-
-**Three states, the same words on every page and for every kind:**
-
-| state | the words | where it can be |
-|---|---|---|
-| on the device whole | **On this device** | every kind |
-| on the device, its heavy files left on the computer | **On this device, without its recordings** (a video: **without its film**) | book, video, document, note |
-| not on the device | **On Desk computer** (the partner's name; several: *On Desk computer and Laptop*) | every kind |
-
-and one mark that is not a state: **Made on this device**, which is never taken off by a choice. While a thing
-comes, its state says **Coming… 40 %**. Each thing shows its state on its shelf card (a small line under its title,
-the same place for books, videos, documents and decks) and on its own page (the ⚙'s *On this device* group,
-already there for books, videos and documents, added for decks).
-
-**One control, the same everywhere: *Where it is*.** Tapping the state, on the card or in the ⚙, opens one sheet
-with the three states as choices, each with its size, the present one ticked:
-
-> ● **On this device** · 45 MB   ○ **Without its recordings** · 1 MB   ○ **Only on Desk computer** · frees 46 MB
-
-A thing on the computer only has the same sheet with **Take** (whole or without its recordings). The
-shelves' select mode has **Take** and **Leave on Desk computer** for many at once.
-
-**Taking a thing off never reads as deleting it, and cannot delete it.**
-- Its words are **Leave on Desk computer**: they name where the thing stays. *Remove from this device* is retired
-  from every page of a device, and *Remove* with it.
-- It is never in the same bar, sheet or menu as *Delete…*: the select bar of a shelf shows *Take* /
-  *Leave on <computer>* (the holding pair) or *Delete…*, chosen by a switch at the bar's start (*Where it is ·
-  Delete*), never both at once; the delete box on a device says only *Delete on every device* and, under it, one
-  plain line *To make room without deleting, use Where it is → Leave on Desk computer*.
-- Its look is the kit's ordinary button, never the red of a deletion, never a trash icon.
-- It is offered only when a computer holds that very version (as today, `can_remove`); otherwise the sheet says
-  why in words (*a change made here has not reached Desk computer yet: sync first*), and *Made on this device*
-  things say *This exists only here: it stays*.
-
-**Per thing, and in bulk; a bulk choice is standing.** Settings → **What this device holds** gains *Choose what
-comes* (only in *only what I choose*): a list of the computer's languages, each a row with its count and size, and
-under it four chips **Books · Videos · Documents · Decks**; a row's own switch takes all of that language. A last
-row, **Every language**, has the same four chips (all books, …). A tick is a **rule**: what is on the computer now
-and falls under it comes at the next sync, and so does what is added there later. A thing left on the computer
-by hand while a rule covers it is an **exception**, listed under its rule with *Take it again*. A thing taken by
-hand outside every rule stays until it is left on the computer.
-
-**What is new on the computer is said, not sent.** A thing outside every rule does not arrive. Each shelf's
-language group, the shelf's top and the Settings row say **2 new on Desk computer** after a sync that found
-them; tapping opens that shelf scrolled to them. The mark goes once the person has seen the shelf.
-
-**One list of what the device holds.** Settings → What this device holds: every thing on the device, biggest
-first, with its size and its state, grouped by kind; the total; the space free on the device (`ParsehApp.freeSpace`,
-said only where the platform tells it); and *On Desk computer only*: the things not here, with their sizes. Every
-row has the same *Where it is*. This is where a person frees space; the figures add up to the bytes of the files.
-
-**The small things are not a choice.** The reading places, Review later, the clip tray, the settings that follow
-the person, a word's progress in Words, a pair's settings and its blocked sentences sync whatever is chosen. So
-does a change made on the device to a thing it holds. An exercise's progress belongs to its deck: it comes with
-the deck and goes with it (the deck's progress stays whole on the computer).
-
-**Words pairs stay as they are**: a pair the device has is updated by the sync; a new pair is offered on the Words
-page with its size and taken on a tap. They appear in the one list, under *Words*, with *Leave on Desk computer*
-(their progress keeps syncing).
-
-**Sync and "Kept on this phone" are not confused.** The app has no *Kept on this phone*: its shelves are its own
-and work with the computer away, which is all *Kept* gives a browser. In a browser on a phone the button keeps
-its words, and the *Kept* page opens with one line: *This keeps pages of the computer's Parseh in this browser for
-when it is away. The Parseh app holds a library of its own instead.* The guide's pages on the phone and on
-sync each say the other in one sentence.
-
-**From the computer.** A thing's ⋯ on the computer (books, videos, documents, decks) has **Also on <device>** for
-each device paired with *only what I choose*, applied at that device's next sync (a computer never calls a device);
-the computer's Settings → Devices shows, per device, *holds 12 of 41 things · 230 MB*, from what the device said at
-its last sync.
-
-**An install already paired keeps what it has.** When a0.8.1 arrives, a device already paired is set to
-*everything* (what it did before), and Settings → Your computers offers once *Choose what this device holds*.
+1. **Asked at pairing, with this library's figures.** A device's first pairing (it `holds_little`, never chose,
+   has no other partner, and the partner is a computer) puts it in the mode `"ask"`: its first sync takes the
+   small things and **nothing of the library**, and fills `elsewhere` with every thing's sizes. The pairing sheet
+   then asks *What comes onto this device?*: *Desk computer holds 41 things: 98 MB, and 352 MB more of recordings
+   and films*, the room free, and two answers, **What I choose** and **Everything**. While it is unanswered,
+   Settings → What this device holds shows the same question as a card.
+2. **What I choose** is the pre-selected answer on a device (the sheet's filled button); nothing is taken
+   before an answer.
+3. **Any install may choose**; only a device is asked at pairing. A computer pairing with a computer is never
+   asked and holds everything.
+4. **An install already paired keeps what it has**: a format-1 `holding.json` reads as *Everything* with its old
+   language and unit exceptions.
+5. **Changing the choice takes nothing away.** *Everything* → *What I choose*: every thing here is marked as
+   chosen by itself. *What I choose* → *Everything*: the rest comes at the next sync.
+6. **Standing rules by language × kind** (*Persian · Books*, *Every language · Decks*): what falls under a rule
+   comes at the next sync, and so does what the computer gains later.
+7. **Unticking a rule freezes and removes nothing.** A thing here stays and is kept up to date until it is left
+   on the computer (`holds = present or chosen`, below). This is the fix of the frozen language.
+8. **Decks are chosen like the rest**; choosing *What I choose* for the first time ticks *Every language · Decks*.
+9. **New things outside every rule are said, not sent**: *1 new on Desk computer* above the shelf, the card
+   marked *New*; a tap scrolls to it; the mark goes once the shelf has been seen. No notification.
+10. **One set of states, the same words on every page and kind**: **On this device** · **On this device, without
+    its recordings** (a video: *without its film*) · **On Desk computer**. *Made on this device* is a mark, never a
+    state a choice can change.
+11. **Leave on <computer>** takes a thing off (nothing is deleted anywhere) and **Take** brings it; *Remove from
+    this device* is retired on a device, and *Fetch* with it.
+12. **One control, *Where it is…***, from the shelves' select bar, the ⚙ of a thing's page, a deck's ⋯, the
+    sheet of a book without its reader and every row of Settings' list: one sheet that says the state, that it is
+    also on the computer (as of its sync), and holds *Leave on <computer>* (or says in words why it stays: *Only on
+    this device*, *not yet on <computer>* with *Sync now, then leave it there*). A card *On <computer>* has *Take*
+    (and *Take with everything*).
+13. **The delete box on a device has no *Remove from this device only***: it asks *Delete on every device* or
+    Cancel, under the line *To make room without deleting, use Where it is → Leave on <computer>*. The select bar
+    never has the holding pair beside *Delete…*: it has *Where it is…* and *Delete…*. A computer's delete box is
+    a0.8.0's.
+14. **The small things sync whatever is chosen** (reading places, Review later, clips, settings, Words progress,
+    a pair's settings and blocked sentences), and **a deck's progress goes with its deck**: it is the deck's
+    (`owner_of`), so it does not reach a device that does not hold the deck, comes when the deck is taken, and a
+    device's study travels back as before.
+15. **Words pairs stay as they are** (updated by the sync, a new pair taken on a tap).
+16. **Also on <device> from the computer**: Settings → Devices, on a device's row, *Also on <device>…* lists what
+    the computer holds, ticked and greyed for what the device has; the ticked ones are taken at the device's next
+    call (a computer never calls a device). The row says *holds 12 of 41 · 230 MB*, from the device's last offer.
+17. **"Kept on this phone" keeps its name** (it exists only in a browser) and its page says: *This keeps pages of
+    the computer's Parseh in this browser for when it is away. The Parseh app holds a library of its own instead.*
+18. **One list**, Settings → What this device holds: each kind with its count and size, opened to its things,
+    each with its state, its size and *Where it is…*; *Together 230 MB · 3.1 GB free on this device*; *On Desk
+    computer only*, each with its sizes and *Take*. The *Leave a language there…* field is gone. Under it, *What
+    comes from Desk computer*: *Everything* | *What I choose* (with the language × kind grid), and a0.7.1's three
+    switches for coming without recordings or films.
 
 ### The model: `holding.json`, format 2
 
@@ -2126,111 +2059,80 @@ its last sync.
 {"format": 2, "mode": "chosen",
  "rules": [{"lang": "persian", "kind": "book"}, {"lang": "*", "kind": "deck"}],
  "units": {"book:italian/it-two": "take", "book:persian/fa-two": "leave"},
- "light": {"kinds": {"book": true, "video": true, "doc": true}, "units": {}},
- "seen": 1796618746.9}
+ "languages": [], "light": {"kinds": {"book": true, "video": true, "doc": true}, "units": {}},
+ "seen": 1796618746.9, "offered": true, "set": true}
 ```
 
-- `mode`: `"all"` (what a0.8.0 does; the default of a computer and of an already paired device) or `"chosen"`.
-- `rules`: language folder or `"*"`, kind (`book`, `video`, `doc`, `deck`) or `"*"`. A note follows its book
-  or video (`owner_of`); an exercise, its progress and its files follow the deck.
-- `units[owner]`: `"take"` (chosen by itself, or under a rule and taken back) or `"leave"` (an exception, or a
-  thing taken off by hand); absent, the rules decide.
-- `light` as in a0.7.1; `seen` is when the person last saw what is new.
-- Format 1 (`leave_out.languages`, `leave_out.units`, the `fetched` table) is read as `mode: "all"` with those
-  languages and units as `"leave"`; it is written back as format 2 at the first change.
+- `mode`: `"all"` (a computer, an install that never chose), `"chosen"`, or `"ask"` (a device just paired,
+  the question unanswered: as `"chosen"` with no rule).
+- `rules`: a language folder or `"*"` × `book`, `video`, `doc` or `deck`. A note follows its book or video, an
+  exercise, its progress and its files their deck (`owner_of`).
+- `units[owner]`: `"take"` (Take, a wish of the computer, or every thing here when *What I choose* was chosen) or
+  `"leave"` (Leave on <computer>). `"leave"` always wins.
+- `languages`: format 1's languages left out, kept only in `"all"`; `light` as in a0.7.1; `seen` is when the shelf
+  last showed what is new; `set` that the person chose (a device is asked at pairing only while it is false).
+- Format 1 (`leave_out.languages`, `leave_out.units`, the `fetched` table) is read as `"all"` with those
+  languages and units as `"leave"`, and written as format 2 at the first change. `holding()` still returns a
+  derived `leave_out` for the callers of a0.8.0.
 
-`syncexchange.chosen(uid) -> bool` is the one predicate of the choice:
+`chosen(uid)` is the one predicate of the choice: a unit that is not a book's, video's, document's or deck's is
+chosen; then `"leave"` → no, `"take"` or the `fetched` table → yes; `"all"` → yes unless its language is left out;
+otherwise any rule matching its language and kind. And **`holds(uid) = present(owner) or chosen(uid)`**, where
+present is "this install has a live row of the owner": a thing here is kept up to date whatever the rules say,
+and only Leave on <computer> takes one off. With `"all"`, no language, no unit and no fetch, `holder()` is the
+constant yes of a0.8.0.
 
-```
-owner = owner_of(uid)
-kind not in (book, video, doc, deck, note, item, progress, deckfile)  -> True   (the small things, Words, settings)
-units[owner] == "leave" -> False;  units[owner] == "take" -> True
-mode == "all"  -> True
-mode == "chosen" -> any rule matches (language_of(owner), kind_of(owner))
-```
+### Where "only what is chosen counts as present" matters
 
-and **`holds(uid)` becomes `present(owner) or chosen(uid)`**: a thing already here is kept up to date whatever
-the rules say, so unticking a rule never freezes anything (today's fault with a language left out), and only
-*Leave on <computer>* takes a thing off. `present(owner)` is "this install has a live row of the owner".
+A thing not held is never an edit, a deletion or a reason to send anything, and the computer's copy cannot be
+touched by it, as a missing heavy file in a0.7.1.
 
-### Where "only what is chosen counts as present" matters, place by place
-
-A thing not chosen is never an edit, never a deletion, never a reason to send anything, and the computer's copy
-cannot be touched by it, exactly as a missing heavy file today.
-
-| place | what must be true |
+| place | what is true |
 |---|---|
-| `holder()` / `holds()` | `present or chosen` as above, over one reading of `holding.json` per run |
-| `Pull.run`, the loop over the partner's rows | not held: no take, no adopt, no case; its row goes to `elsewhere` with `about` (both sizes) and a new `first_seen`, so *N new on <computer>* is `first_seen > seen`. Held: as today |
-| `Pull.run`, the first sync's counts | counts only what is held: in `chosen` with no rule the line says *Nothing comes by itself: choose on the shelves* |
-| `comeback()` | already takes `holds`: a deletion meeting an edit of a thing not here brings nothing here |
-| `decide()` | unchanged; it is never reached for a thing not held |
-| `push` / `sync.offer` / `op_offer` | the device offers its own rows only: a thing never taken has none; one left on the computer has none since `remove_here` drops them (`synclog.drop`); nothing to change |
-| `remove_here` (becomes *Leave on <computer>*) | writes `units[owner] = "leave"` instead of `leave_out.units`; the rest as built (rows dropped, folder removed, `elsewhere` written, nothing kept, no call) |
-| `fetch` (becomes *Take*) | writes `units[owner] = "take"` and the light choice, then `sync_from(partner, only=owner)` as now |
-| a rule ticked | `request()` a sync: what falls under it comes; nothing is fetched by the page itself |
-| a rule unticked, `mode` changed to `chosen` | nothing taken away: what is present stays held (`present`) |
-| `_carry_moves` | a move of a thing not here is not carried; its `elsewhere` row is rewritten under the new id at the next pull |
-| `syncbuilds.after_pull` | already skips what is not held |
-| `syncpacks` | the language rules never hold a pack back: `refusal` reads `leave_out` languages only in `mode: "all"` |
-| `identical_summary` / `make_identical` | count and take only what is held; a thing not chosen is never "add" nor "lost" |
-| `syncheavy` | unchanged: a thing taken comes light or whole by `light` |
-| `syncjobs` | unchanged: a device asks a job only about a thing it holds |
-| backups made on a device | hold what is present; the page says *not in this backup: 29 things on Desk computer* |
-| `can_remove` | unchanged; a thing *Made on this device* and held nowhere else is refused in words |
-| `sync.offer` payload (new, optional) | `"holding": {"mode", "n", "bytes", "owners": [...]}` so the computer's Devices page can say what the device holds; an older computer ignores it; kept in `peers.json` (`holds`), never a unit |
-| `sync.have` answer to a device (new, optional) | `"wishes": [owners]`: the computer's *Also on <device>*; the device turns each into `units[owner] = "take"` and the computer drops the wish once the device's `holding.owners` lists it |
-| a deletion on the computer of a thing not here | its tombstone meets no row here: the `elsewhere` row goes at the next pull, nothing asked (as today) |
-| the editors, leases, `other_versions` | never reached for a thing not here |
+| `holder()` / `holds()` | present or chosen, over one reading of `holding.json` per run |
+| `Pull.run`, the partner's rows | a row not held: no take, no adopt, no case; it goes to `elsewhere` with both sizes, and `first_seen` gets its first sight (*N new* is `first_seen > seen`) |
+| `Pull.run`, the first sync's counts | count only what is held; the progress line says *what this device holds and what you chose* when the mode is not `"all"` |
+| `Pull.run`, a pull from a computer | the answer's `wishes` become `units[owner] = "take"` before the rows are read |
+| `comeback()` | takes `holds`: a deletion meeting an edit of a thing not here brings nothing |
+| `decide()` | never reached for a thing not held |
+| `push` / `sync.offer` / `op_offer` | the device offers its own rows only (a thing left there has none: `remove_here` drops them); the offer carries `holding` = `holding_summary()`, which the computer keeps in `device_holds` and which ends the wishes it lists |
+| `sync.have` (op_have) | to a device, the computer adds `wishes`; an older device ignores it |
+| `remove_here` (Leave on <computer>) | writes `units[owner] = "leave"`; the rest as in a0.7.1 (rows dropped, folder removed, `elsewhere` written, no tombstone) |
+| `fetch` (Take) | writes `units[owner] = "take"` and the light choice, then a sync with only that owner |
+| a rule ticked or the mode changed | a sync is requested; nothing is fetched by the page itself; nothing is taken away |
+| `_carry_moves` | a move of a thing not here is not carried; its `elsewhere` row follows at the next pull |
+| `syncbuilds.after_pull` | skips what is not held |
+| `syncpacks.refusal` | reads the derived `leave_out` languages, empty unless the mode is `"all"` |
+| `syncheavy` | a thing taken comes light or whole by `light` |
+| `can_remove` | a thing made here and held nowhere else is refused in words (*Only on this device*) |
+| a deletion on the computer of a thing not here | its tombstone meets no row: the `elsewhere` row goes at the next pull, nothing asked |
+| `ask_at_pairing` (in `_paired`) | the one place the mode `"ask"` is set |
 
-### The pages, and their modules
+### Pages and doors
 
-- `lib/appsettings.js` pairing: a second step in `pairPayload` and `typeSheet` (the question), answered before
-  `pair-enter`'s first sync is requested; the figures from a new door `/m/holds/api/offer?partner=` (the partner's
-  `sync.have` rows summed by kind and language).
-- `lib/appholds.js`: the state line on every shelf card, *Where it is* (one sheet, used by the cards, the ⚙, the
-  list and the select bar), *Choose what comes*, the *N new* marks; `lib/appholds.py` the doors (`state`,
-  `where`, `rules`, `mode`, `new-seen`).
-- `lib/syncpage.js` `askDelete`: on a device, the delete box without its *Remove from this device only*.
-- `lib/devicespage.py` (the computer): *Also on <device>* through a thing's ⋯ and the device's line.
-- `lib/mobile.py` / `lib/keep.js`: the *Kept* page's line in a browser.
+- `lib/syncexchange.py`: format 2 (`holding`, `set_holding`, `chosen`, `holds`, `present_owners`,
+  `holding_summary`, `new_on_partners`, `mark_seen`, `wish`, `wishes`, `device_holds`, `ask_at_pairing`), the
+  tables `first_seen`, `wishes`, `device_holds` in `exchange.sqlite`.
+- `lib/appholds.py` (app mode only): `state_words` (decision 10), the doors `GET choices | offer | new` and
+  `POST mode | rules | forget | seen | offered` under `/m/holds/api/`.
+- `lib/appholds.js`: the shelf cards (*On <computer>*, *Take*, *New*, *N new on <computer>*), *Where it is…*,
+  the ⚙'s state row, the pairing question (`AppHolds.pairQuestion`, called by `lib/appsettings.js` after a
+  pairing), the one list and *What comes from <computer>*.
+- `lib/syncpage.js` `askDelete` and `lib/devicespage.py` `delete_choice` (`device: true`): decision 13.
+- `lib/devicespage.py` (a computer's Settings → Devices): *holds n of m · size*, *Also on <device>…* (doors
+  `wish-list`, `wish`).
+- `lib/mobile.py`: the *Kept* page's line (decision 17).
 
-### The tests the build writes
+### Tests
 
-Through `tests/syncfake.py` (`tests/test_sync_choosing.py`): a device in `chosen` holds nothing after its first
-pull and lists every thing in `elsewhere` with sizes; a rule takes what is there and what is added later, not the
-rest; *Leave* under a rule is an exception that survives two syncs both ways with the computer's row unchanged and
-its later edit not sent; a rule unticked freezes nothing; a format-1 `holding.json` reads as before; a wish from the
-computer arrives once. In the app mode at a phone's width (`tests/app_choosing.mjs`, two real installs): the
-pairing question, a thirty-thing library with nothing taken, one book taken and read with the computer stopped
-(SIGSTOP), its progress on the computer, *All Persian books* and the *1 new* mark, the list adding up to the
-files, the delete box and *Where it is* never side by side. Two computers set to everything: every a0.8.0 sync
-suite green unchanged.
-
-### Questions for the owner (each with the recommendation)
-
-The brief's own defaults (1–6) and those added by this design (7–14); each is open until he answers.
-
-1. **Is the choice offered to any install, a second computer too, asked at pairing only on a device?**
-   Recommended: yes.
-2. **An install already paired keeps what it has (mode "all"), and is offered the choice once?** Recommended: yes.
-3. **Bulk choices by language and by kind (and the two crossed: all Persian books), not by tag, folder or date?**
-   Recommended: yes.
-4. **"Also on <device>" from the computer, applied at the device's next sync?** Recommended: yes.
-5. **Decks chosen like everything else?** Recommended: yes, one rule *Every language · Decks* ticked by default in
-   *only what I choose*, since decks are small and studied offline.
-6. **Words pairs stay as they are, and only join the one list and the words?** Recommended: yes.
-7. **Which is pre-selected at pairing on a device?** Recommended: *Only what I choose*.
-8. **The words for taking off: "Leave on <computer>" (and "Take" to bring), retiring "Remove from this device"?**
-   Recommended: yes.
-9. **The delete box on a device loses "Remove from this device only"** (a line points to *Where it is*)? On a
-   computer it stays as decided in a0.8.0. Recommended: yes.
-10. **Unticking a rule or switching to "only what I choose" freezes and removes nothing (a thing here stays
-    held and updated until left on the computer)?** This also fixes today's frozen language. Recommended: yes.
-11. **A deck's progress goes with the deck** (not synced to a device that does not hold the deck)? Recommended: yes.
-12. **"N new on <computer>": on the shelf and the Settings row only, no notification?** Recommended: yes.
-13. **The browser's "Kept on this phone" keeps its name and gains one line saying what it is and that the app holds
-    a library of its own?** Recommended: yes (renaming it would move every phone's habit for little).
-14. **The first sync waits for the pairing answer, and a device paired before a0.8.1 is not asked again**
-    beyond the one offer of 2? Recommended: yes.
+`tests/test_sync_choosing.py` (through `tests/syncfake.py`): a device in `"chosen"` holds nothing and lists every
+thing with its sizes; asked at pairing, then *Everything*; one book taken light, a deck's progress going with its
+deck and back; *Persian · Books* takes what is there and what comes later, an Italian one is *new*; a thing left
+under a rule stays unchanged on both sides after two syncs both ways; unticking or a language left out freezes
+nothing; a thing made on the device is refused with its reason; format 1 reads as before; a wish arrives once and
+`device_holds` is kept; the summary's bytes are the files'. `tests/app_choosing.mjs` (the app mode, two real
+installs, a phone's width): the question with the figures, thirty things and nothing taken, Take and read with
+the computer stopped (SIGSTOP), *Persian · Books* and a later one, *1 new*, the list adding up, *Where it is…*
+beside *Delete…* and never the pair, the delete box. The harness (`tests/applaunch.mjs` `dev.pair`) answers
+*Everything* for the suites written before, so they run unchanged.
 <!-- end a0.8.1, lane B -->
