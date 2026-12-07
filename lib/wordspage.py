@@ -892,7 +892,7 @@ def exercise_view(code, r, studio_base="/studio"):
     ex = r["exercise"]
     out = {"ok": True, "state": "ok", "kind": r["kind"], "unit": r["unit"], "counts": r["counts"],
            "next_due": r.get("next_due"), "preview": r.get("preview") or {}, "post": r["post"],
-           "html": render(code, ex, studio_base)}
+           "html": render(code, ex, studio_base), "filter": r.get("filter")}
     for k in ("form", "graded", "hint", "accept", "near", "judge_lang", "origin", "sentence", "trans", "word",
               "answer", "markdown", "footnotes", "direction", "help", "cue", "machine", "label", "sentence_view", "recall"):
         out[k] = ex.get(k)
@@ -1093,16 +1093,25 @@ def word_href(pair, key):
 
 
 def _filter_of(q):
-    """A study filter from a request: level, levels "2-3", topic, added, below."""
+    """A study filter from a request: level, levels ("2-3", or the levels ticked: "1,3", a list), topic, added,
+    below, only (a book's or a video's topic asked only with its own sentences, a0.8.1 workstream 10)."""
     f = {}
     lv = str(q.get("level") or "").strip()
     if re.fullmatch(r"[1-9]", lv):
         f["level"] = int(lv)
-    rng = re.fullmatch(r"([1-9])-([1-9])", str(q.get("levels") or "").strip())
+    raw = q.get("levels")
+    raw = ",".join(str(x) for x in raw) if isinstance(raw, list) else str(raw or "").strip()
+    rng = re.fullmatch(r"([1-9])-([1-9])", raw)
     if rng:
         a, b = sorted((int(rng.group(1)), int(rng.group(2))))
         f.pop("level", None)
         f["levels"] = list(range(a, b + 1))
+    elif re.fullmatch(r"[1-9](,[1-9])*", raw):
+        # THE LEVELS TICKED, several at once (the owner, 7 December): none ticked is no `levels` at all, every level
+        f.pop("level", None)
+        f["levels"] = sorted({int(x) for x in raw.split(",")})
+    if q.get("only") in (True, "1", 1):
+        f["only"] = True
     topic = str(q.get("topic") or "").strip()
     if topic == "added":
         f["added"] = True
@@ -1510,6 +1519,7 @@ STUDY = """<!DOCTYPE html>
     <h1 class="dk-title" id="study-name">%(title)s</h1>
     <div id="study-counts" class="dk-study-counts" aria-live="polite"></div>
   </div>
+  <p id="study-filter" class="wd-study-filter" data-wd-filter hidden></p>
   <article id="study-stage" class="sheet dk-sheet" data-lang="%(code)s">
     <p class="pv-status">Loading the next word&hellip;</p>
   </article>

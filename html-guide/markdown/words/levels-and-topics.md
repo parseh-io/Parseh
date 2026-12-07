@@ -1,7 +1,7 @@
 ---
 title: Levels and topics
 weight: 2
-description: Level 1 to Level 6, bands of rarity counted on the pair's own sentences; topics, a filter over the same words; and studying a level, a range of levels or a topic.
+description: Level 1 to Level 6, bands of rarity counted on the pair's own sentences; topics, a filter over the same words; and studying the levels you tick, inside a topic or not, a book's own sentences among them.
 ---
 
 The words of a pair can be studied all together, by level, or by topic.
@@ -83,18 +83,32 @@ know.
 its own sentences and could rank the word a little differently; the level
 stays the one it had when you met it.
 
-Each row of **Levels** says how many words the level has, and how many of
-them are new, learning and known (a word is *known* once it waits three
-weeks or more between reviews). After a [placement test](placement.md) it
-also says how many are below your start. **Study** on a row studies that
-level alone: its reviews, the words of it you are learning, then its new
-words — and the line at the top of the study page counts only those. The
-words you have just [added by hand](adding-a-word.md) still come first,
-whatever you chose.
+Each row of **Levels** has a box to tick and says how many words the level
+has, and how many of them are new, learning and known (a word is *known*
+once it waits three weeks or more between reviews). After a
+[placement test](placement.md) it also says how many are below your start.
 
-Under the rows, **From**, **to** and **topic** choose a range — Levels 2 to
-3, say, and only the topic *food* — and **Study these** studies it, the
-same way: its reviews, then its new words.
+**Tick the levels to study**, as many as you like: levels 1 and 3, say. A
+line under the rows says what will be studied — *Studying levels 1 and 3.*
+— and **Study these** studies it: its reviews, the words of it you are
+learning, then its new words, and the line at the top of the study page
+counts only those. With no box ticked every level is studied, and the line
+says so. The words you have just [added by hand](adding-a-word.md) still
+come first, whatever you chose.
+
+**A level inside a topic.** Under the rows, **Topic** chooses one of the
+topics below; each level's row then counts that topic's words (*8 words in
+food*), and a level the topic has none of cannot be ticked. *Food, levels 2
+and 3* studies only the food words of those two levels. For a **book or a
+video of your shelf**, a box **Only sentences from this book** (or *video*)
+appears, unticked: unticked, its words are asked with the book's own
+sentences first wherever they have one there, and with the pair's other
+sentences otherwise; ticked, only with the book's, and a word that has none
+there is not asked — the study page says how many: *Only its own
+sentences: 10 of its 20 words have none there and are not asked here.*
+
+What you ticked and chose is remembered on this device for the pair. The
+study page says it over the exercise: *Studying: food · Levels 2 and 3.*
 
 ## Topics
 

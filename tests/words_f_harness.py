@@ -5,7 +5,9 @@
 
   * PERSIAN-ENGLISH from tests/test_wordpack_meaning.py's دوست داشتن fixture: دوستت دارم ("I love you"), دوست ندارم,
     دوست "friend" -- the compound a pack of lane C's rules knows, with a `span` row for each of its words;
-  * GERMAN-ENGLISH with the separable verb anrufen ("Ich rufe dich morgen früh wieder an": two pieces apart).
+  * GERMAN-ENGLISH with the separable verb anrufen ("Ich rufe dich morgen früh wieder an": two pieces apart);
+  * SPANISH-ENGLISH made by hand (tests/words_f_fixture.py): levels 1-3, the topic "food", a video's topic "Mi vídeo"
+    whose words have its chunks or not, pictograms for eight words (each a PNG in the tree's arasaac/).
 
     python3 tests/words_f_harness.py build <tmp>
     python3 tests/words_f_harness.py serve <tmp> <port>
@@ -55,6 +57,13 @@ def build(tmp):
     make_corpus(corpus.path_for("de", "en"), "de", ANRUFEN)
     for code in ("fa", "de"):
         wordpack.build(code, "en", say=lambda *_a: None)
+    import words_f_fixture
+    words_f_fixture.spanish(wordpack.path_for("es", "en")).close()
+    pics = tmp / "arasaac" / "pictograms"
+    pics.mkdir(parents=True, exist_ok=True)
+    for pid in words_f_fixture.PICTS:
+        if not (pics / ("%d.png" % pid)).exists():
+            (pics / ("%d.png" % pid)).write_bytes(words_harness.PNG)
     print("{}")
 
 

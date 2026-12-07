@@ -1919,6 +1919,35 @@ its six failed on 39960c32), `tests/words_compound.mjs` (the study page driven: 
 taps, the two fields, the copy, the bank's one gap; Chromium on a computer and a phone, WebKit on a phone and a
 tablet; failed on 39960c32).
 
+### A level inside a topic; a book's or a video's sentences as the questions (a0.8.1, lane F: workstream 10)
+
+- **The filter.** `wordspage._filter_of` reads `levels` as a range ("2-3", as before), the levels ticked ("1,3") or a
+  list, and `only` ("1"). `wordstore._filter_keys`/`_filter_units` already took a topic and levels together.
+  `wordstore.topics()` gives each topic its words per level (`levels: [{level, words}]`) and `shelf: true` for a
+  book's or a video's. `wordstore.filter_said` -> `filter` in `next`'s answer (and in "done"): `{topic, name,
+  levels, only: {words, without}}`.
+- **The page** (`words.js levelsCard`): a checkbox a level (the from/to selects and each row's Study are gone); a
+  topic chosen in **Topic**, the counts are that topic's and a level with none is disabled; none ticked = every
+  level, said ("No level ticked: every level is studied."; a default chosen by the lane, open to the owner); a shelf
+  topic shows **Only sentences from this book|video** (default off). The choice is kept on the device, per pair
+  (`localStorage parseh_words_filter_<code>-<gloss>`). The folded topics card now sits right after the levels card.
+  The study page names the filter (`#study-filter`).
+- **A book's own sentences** (`wordgen.make`, `cfg["shelf"] = {name, only}`, set by `wordstore._next_once` for a
+  `book:`/`video:` topic): the word's chunks of that book (`ref chunk:<slug|id>:…`) are its only candidates where it
+  has some (only off), or always (only on: none -> None, and never the word alone; `wordstore.shelf_keys` keeps the
+  words with none out of the new words and the reviews, and counts them).
+- **The builder keeps one chunk of each book or video that holds the word** (`_Builder.choose`, before the Tatoeba
+  group, within the caps): before, a chunk (source 3) came after every Tatoeba pair and lost its place in a word
+  Tatoeba fills. Fixture (`tests/test_wordfilter.py Builder`): of a video's two words, 1 had its chunk kept before
+  (gatto), 2 after (cane too). The owner's fa-en pack (built 2026-12-06, read only): 12,612 chunks read, 131 kept;
+  of بوف کور's 2,201 topic words 53 have a chunk; of the other 18 shelf topics 0–16 each. It takes a rebuild.
+- **Chunks added later** reach the pack only when it is built again: there is no "own chunks" side file; the builder
+  reads the shelf (`load_chunks`) at build time, and `wordjobs._behind` does not look at the shelf, so nothing says
+  the pack is behind when a book gains chunks. A device gets them with the rebuilt pack by the sync.
+
+Tests: `tests/test_wordfilter.py` (all six failed on 39960c32+F1), `tests/words_filter.mjs` (Chromium computer, phone,
+tablet, light and dark; WebKit phone and tablet).
+
 ## The types of exercise (a0.8.1, lane D: workstream 6)
 
 One menu on the pair's page, **Types of exercise** (`typesCard` in `lib/words.js`, `details[data-wd-types]`, a block

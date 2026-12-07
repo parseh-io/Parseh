@@ -1324,6 +1324,15 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
         if want_trans and not u["trans"]:
             chosen = [s for s in cands if s["trans"] == want_trans]
             cands = chosen or cands
+    shelf = cfg.get("shelf") if isinstance(cfg.get("shelf"), dict) else None
+    if shelf and shelf.get("name"):
+        # A BOOK'S OR A VIDEO'S TOPIC (a0.8.1, workstream 10.2): its own chunks first where the word has some there
+        # (they are what the person is reading or watching); asked "only sentences from this book", only them, and a
+        # word with none is not asked (wordstore counts it, and the study page says how many)
+        mine = [x for x in cands if (x.get("ref") or "").startswith("chunk:%s:" % shelf["name"])]
+        if shelf.get("only") and not mine:
+            return None
+        cands = mine or cands
     if recall:
         # only a sentence a person translated: a word with none is not asked in recall (wordstore leaves it out of
         # the new words, and the pair's page counts it), never taught another way inside it
@@ -1424,6 +1433,8 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
             s = _pick_sentence([x for x in cands if _meaning_here(x, trans, added, fb, strict) is not None],
                                sched.get("history"), set(known or ()), rng)
         if form in (6, 7, 8) and s is not None:
+            if shelf and shelf.get("only"):
+                return None            # only the book's sentences were asked for: never the word alone instead
             s, meanings = None, (meanings if alone else typed_meaning)
     hinted = form == 1 or (form == 2 and st != "mature") or (form == 5 and st != "mature")
     # "cards": a reading or transliteration on the cards, as a deck's vocab card has

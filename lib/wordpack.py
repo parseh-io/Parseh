@@ -4210,6 +4210,8 @@ class _Builder:
 
         def take(s):
             cap = KEEP_PER_SENSE if s["trans"] else KEEP_UNSORTED
+            if any(k is s for k in kept):
+                return False                  # (a chunk taken first, met again in its group)
             if s["dup"] in dups or s["src"] in srcs:
                 self.lost(w.key, "same sentence again")
                 return False
@@ -4230,6 +4232,21 @@ class _Builder:
             kept.append(s)
             return True
 
+        # A BOOK'S OR A VIDEO'S OWN SENTENCE FIRST (a0.8.1, workstream 10.2): a chunk of the shelf that holds the word
+        # is what the person is reading or watching, and a book's topic asks its words with it.  Ranked by source
+        # (chunks are 3), it came after every Tatoeba pair and lost its place to them in a word Tatoeba fills; now
+        # the best chunk of each book or video takes its place first (a long one before a short one), then the rest
+        # as before.  The caps hold: it is one of the word's places, not one more
+        firsts = {}
+        for s in rest:
+            if s["source"] == 3:
+                firsts.setdefault(s["ref"].rsplit(":", 1)[0], []).append(s)
+        for item in sorted(firsts):
+            for s in sorted(firsts[item], key=lambda s: s["n"] < mn):
+                if take(s):
+                    break
+        if enough and sum(1 for k in kept if self.sure(k)) >= enough:
+            return kept
         for group in groups:
             for s in group:
                 if s["n"] >= mn:

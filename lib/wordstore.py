@@ -581,6 +581,9 @@ def _filter_units(info, c, flt):
     elif flt.get("levels"):
         levels = {int(x) for x in flt["levels"]}
     keys = info.topic_map(c).get(flt["topic"], set()) if flt.get("topic") else None
+    sh = shelf_of(flt)
+    if keys is not None and sh and flt.get("only"):
+        keys = keys & shelf_keys(c, sh["name"])          # only the book's sentences: only the words it has some for
     added = bool(flt.get("added"))
     if levels is None and keys is None and not added:
         return None
@@ -617,6 +620,20 @@ def recall_reach(code, gloss):
         c.close()
 
 
+def shelf_of(flt):
+    """The book or the video a filter's topic is (`book:<slug>`, `video:<id>`), as {"topic", "name"}, or None."""
+    t = str((flt or {}).get("topic") or "")
+    kind, _sep, name = t.partition(":")
+    return {"topic": t, "name": name, "kind": kind} if kind in ("book", "video") and name else None
+
+
+def shelf_keys(c, name):
+    """The words that have a sentence of this book or video among their sentences in the pack (its chunks:
+    ref `chunk:<slug|id>:<place>`)."""
+    like = "chunk:%s:%%" % name.replace("%", "").replace("_", "")
+    return {r[0] for r in c.execute("SELECT DISTINCT key FROM sent WHERE source = 3 AND ref LIKE ?", (like,))}
+
+
 def _new_candidates(info, c, flt, scheds, placement, skip, lowest=wordgen.ALONE, recall=False):
     have = {_base(k) for k, s in scheds.items() if not _choice_only(s)}
     below = bool((flt or {}).get("below"))
@@ -628,6 +645,12 @@ def _new_candidates(info, c, flt, scheds, placement, skip, lowest=wordgen.ALONE,
         # recall brings in only a word with a sentence a person translated (workstream 7)
         rc = info.recallable(c)
         allowed = rc if allowed is None else allowed & rc
+    sh = shelf_of(flt)
+    if sh and (flt or {}).get("only"):
+        # ONLY SENTENCES FROM THIS BOOK (workstream 10.2): a word with none of its sentences there is not brought in;
+        # the study page counts it and says so
+        mine = shelf_keys(c, sh["name"])
+        allowed = mine if allowed is None else allowed & mine
     out = []
     for lvl, rank, key in _filter_keys(info, c, flt, scheds):
         if key in have or key in skip or (allowed is not None and key not in allowed):
@@ -1064,8 +1087,16 @@ def topics(code, gloss, now=None, min_words=TOPIC_MIN):
             continue
         r = {"topic": name, "name": titles.get(name) or name, "words": len(keys), "with_sentences": withs,
              "new": 0, "learning": 0, "known": 0, "sources": info.topic_sources.get(name, [])}
+        # A LEVEL INSIDE A TOPIC (a0.8.1, workstream 10): the topic's words of each level, for its checkboxes
+        by_level = {}
         for k in keys:
             r[stage.get(k, "new")] += 1
+            lv = info.words.get(k, (0, 0, 0))[1]
+            if lv:
+                by_level[lv] = by_level.get(lv, 0) + 1
+        r["levels"] = [{"level": lv, "words": n} for lv, n in sorted(by_level.items())]
+        if name.startswith(("book:", "video:")):
+            r["shelf"] = True
         # HOW COMMON ITS WORDS ARE: the median rank of those that have one (lib/topicorder.py orders by it)
         ranks = sorted(info.words[k][0] for k in keys if info.words.get(k, (0,))[0])
         if ranks:
@@ -1166,16 +1197,23 @@ def _next_once(c, code, gloss, flt, now, skip):
             elif q["next"] is not None:
                 pick, kind = q["next"], "ahead"
             if pick is None:
-                return {"state": "done", "counts": counts, "next_due": q["next_due"]}
+                return {"state": "done", "counts": counts, "next_due": q["next_due"],
+                        "filter": filter_said(info, c, flt)}
             # a word about to be shown is split or merged first; then ask again
             if kind != "new" and _reconcile(d, c, _base(pick), now):
                 continue
             break
         sched = scheds.get(pick)
         direction = cfg["direction"]
+        gcfg = gen_cfg(cfg)
+        sh = shelf_of(flt)
+        if sh:
+            # A BOOK'S OR A VIDEO'S TOPIC (workstream 10.2): its own sentences first where the word has some there,
+            # or, asked so, only them
+            gcfg["shelf"] = {"name": sh["name"], "only": bool(flt.get("only"))}
         if "direction" not in cfg["explicit"] and _fresh(every):
             direction = "comprehension"     # a pair never studied starts with recognising (see _start_direction)
-        ex = wordgen.make(c, _unit_for(scheds, pick), sched, gen_cfg(cfg), known,
+        ex = wordgen.make(c, _unit_for(scheds, pick), sched, gcfg, known,
                           seed="%s|%s|%d" % (pick, now.date().isoformat(),
                                              len((sched or {}).get("history") or [])),
                           direction=direction, avoid=set(_blocked_refs(d)))
@@ -1188,8 +1226,39 @@ def _next_once(c, code, gloss, flt, now, skip):
                 # a part split off its word inherits its state with no answers of its own: seen, not new
                 "first_sight": not (sched or {}).get("history") and state.get("state", "new") == "new"}
         return {"state": "ok", "unit": pick, "kind": kind, "exercise": ex, "post": post, "form1": on_form1(sched),
-                "counts": counts, "next_due": q["next_due"],
+                "counts": counts, "next_due": q["next_due"], "filter": filter_said(info, c, flt),
                 "preview": {k: v["label"] for k, v in srs.preview(state, now, scfg, seed=pick).items()}}
+
+
+def filter_said(info, c, flt):
+    """WHAT THE STUDY PAGE NAMES OVER THE EXERCISE (workstream 10): the topic by its name, the levels ticked, and for
+    a book's or a video's topic asked only with its own sentences, how many of its words have none there (they are
+    not asked).  None with no filter."""
+    flt = flt or {}
+    out = {}
+    if flt.get("topic"):
+        t = flt["topic"]
+        try:
+            titles = json.loads((c.execute("SELECT value FROM meta WHERE key='shelf'").fetchone() or ["{}"])[0])
+        except (sqlite3.Error, ValueError):
+            titles = {}
+        out["topic"] = t
+        out["name"] = titles.get(t) or t
+    if flt.get("added"):
+        out["topic"], out["name"] = "added", "Added by me"
+    if flt.get("level") is not None:
+        out["levels"] = [int(flt["level"])]
+    elif flt.get("levels"):
+        out["levels"] = sorted({int(x) for x in flt["levels"]})
+    sh = shelf_of(flt)
+    if sh and flt.get("only"):
+        keys = info.topic_map(c).get(sh["topic"], set())
+        lv = set(out.get("levels") or ())
+        if lv:
+            keys = {k for k in keys if info.words.get(k, (0, 0, 0))[1] in lv}
+        mine = shelf_keys(c, sh["name"])
+        out["only"] = {"words": len(keys), "without": len(keys - mine)}
+    return out or None
 
 
 def _fresh(every):
