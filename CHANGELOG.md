@@ -1,3 +1,6 @@
+## [a0.8.3] - unreleased
+### Added
+
 ## [a0.8.2] - 2026-12-07
 ### Added
 - Words: a computer gets a paired computer's practice pack, kept up to date by the sync

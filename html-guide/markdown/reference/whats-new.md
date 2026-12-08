@@ -15,6 +15,8 @@ change. A new version comes in from **Settings → Updating Parseh**
 ([Updating Parseh](../getting-started/updating.md)), which compiles this
 guide and rebuilds the readers by itself.
 
+## a0.8.3 — not yet released
+
 ## a0.8.2 — 7 December 2026
 
 - **Words: a computer takes another's practice pack.** A computer paired with one that already built a pair's pack no longer has to build its own: the pair's card offers **Get it from …** first, and from then on the sync keeps that pack up to date, as in the app. A pack a computer built itself is still replaced only on a tap. [From another computer](../words/other-devices.md#from-another-computer).
