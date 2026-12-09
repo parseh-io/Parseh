@@ -1302,7 +1302,7 @@ def _match(pack, word, cfg, direction, off, here, code, gloss, mrng, added=None)
         p = _pictures(pack, k, here)
         return p[0][0] if p else None
 
-    mine = _topics(pack, word["key"])
+    mine = _topics(pack, word["key"]) - set(cfg.get("shelf_off") or ())
     want = cfg.get("topic") if cfg.get("topic") in mine else None
     order = [r["topic"] for r in topicorder.order([{"topic": t, "name": topic_said(pack, t)} for t in mine])]
     if want:
@@ -1368,6 +1368,12 @@ def _match(pack, word, cfg, direction, off, here, code, gloss, mrng, added=None)
     return ex
 
 
+def shelf_off_prefixes(cfg):
+    """The `ref` beginnings of the chunks of the books and videos the pair switched off (cfg["shelf_off"], their
+    topics `book:<slug>` / `video:<id>`; a0.8.3, item 8), as a tuple for str.startswith; () with none."""
+    return tuple("chunk:%s:" % t.partition(":")[2] for t in (cfg.get("shelf_off") or ()) if ":" in t)
+
+
 def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
     """One exercise for `unit`.
 
@@ -1430,11 +1436,14 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
     # the sentences this unit may use
     lowest = int(cfg.get("lowest_source") or ALONE)
     avoid = set(avoid or ())
+    off = shelf_off_prefixes(cfg)
     cands = []
     if pack is not None:
         for s in _sentences(pack, word["key"]):
             if s["source"] > lowest or s["ref"] in avoid:
                 continue
+            if off and (s["ref"] or "").startswith(off):
+                continue           # a book or a video switched off (a0.8.3, item 8): never asked
             if u["trans"] and s["trans"] != u["trans"] and not (
                     s["trans"] == "" and st != "new" and direction == "production"):
                 # a part's own sentences; and in review, from the meaning to the word, the

@@ -30,6 +30,7 @@ import getsyn        # noqa: E402
 import lookup        # noqa: E402
 import analyzer  # noqa: E402
 import wordpack      # noqa: E402
+import wordstore     # noqa: E402
 import ytpages       # noqa: E402
 
 FILLER_IT = [
@@ -147,7 +148,7 @@ class Tree(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory(prefix="parseh-wordpack-")
         self.addCleanup(self.tmp.cleanup)        # even when setUp or tearDown fails part-way
         t = self.tmp.name
-        self.dirs = {k: os.path.join(t, k) for k in ("corpus", "dict", "arasaac", "mt", "books", "videos")}
+        self.dirs = {k: os.path.join(t, k) for k in ("corpus", "dict", "arasaac", "mt", "books", "videos", "words")}
         for d in self.dirs.values():
             os.makedirs(d)
         self.patches = [patch.object(corpus, "CORPUS_DIR", self.dirs["corpus"]),
@@ -156,7 +157,9 @@ class Tree(unittest.TestCase):
                         patch.object(getarasaac, "ARASAAC_DIR", self.dirs["arasaac"]),
                         patch.object(getsyn, "MT_DIR", self.dirs["mt"]),
                         patch.object(books, "BOOKS_DIR", self.dirs["books"]),
-                        patch.object(ytpages, "VIDEOS", self.dirs["videos"])]
+                        patch.object(ytpages, "VIDEOS", self.dirs["videos"]),
+                        # the build reads the pair's choice of books and videos (a0.8.3): this tree's, never the checkout's
+                        patch.object(wordstore, "WORDS_DIR", self.dirs["words"])]
         for p in self.patches:
             p.start()
 

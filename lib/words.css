@@ -284,6 +284,13 @@ html[data-mode=mobile] .wd-cloud [data-wd-cloud-add]{min-height:44px}
 .wd-types-ask p{margin:0 0 .5em}
 .wd-types summary{cursor:pointer}
 html[data-mode=mobile] .wd-types summary{padding:12px 0;min-height:48px;box-sizing:border-box}
+/* your books and videos (a0.8.3, item 8): two parts, a box a book or video */
+.wd-shelf summary{cursor:pointer}
+html[data-mode=mobile] .wd-shelf summary{padding:12px 0;min-height:48px;box-sizing:border-box}
+.wd-shelf .wd-h3{font-size:1em;font-weight:600;margin:1em 0 .3em}
+.wd-shelf-row span b{font-weight:600;overflow-wrap:anywhere}
+.wd-shelf-row span small{display:block;font-size:.85em;line-height:1.35}
+.wd-shelf-row input:disabled{opacity:.55;cursor:not-allowed}
 /* how the pair is practised (a0.8.1, lane D, workstream 7) */
 .wd-way span b{font-weight:600}
 .wd-way span small{display:block;font-size:.85em;line-height:1.35}

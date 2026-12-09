@@ -354,6 +354,98 @@ def path_for(code, gloss):
     return os.path.join(CORPUS_DIR, "%s-%s.words.db" % (L.key, G.code))
 
 
+# WHICH BOOKS AND VIDEOS A PACK USES (a0.8.3, item 8; docs/words.md): a pair's choice, at the build (`shelf_build`)
+# and at study time (`shelf_study`), is {"off": [topic, ...], "videos": bool}; a topic is `book:<slug>` or
+# `video:<id>`.  videos false is "Books only": every video left out, one added later too.
+SHELF_ALL = {"off": [], "videos": True}
+
+
+def shelf_choice(value):
+    """A choice as stored, made sure of: {"off": sorted topics once each, "videos": bool}.  ValueError when it is
+    not one."""
+    if not isinstance(value, dict) or set(value) - {"off", "videos"}:
+        raise ValueError("a choice of books and videos is {\"off\": [topics], \"videos\": true|false}")
+    off, videos = value.get("off", []), value.get("videos", True)
+    if not isinstance(off, list) or len(off) > 5000 or not isinstance(videos, bool) or any(
+            not isinstance(t, str) or t.partition(":")[0] not in ("book", "video") or not t.partition(":")[2]
+            for t in off):
+        raise ValueError("off lists books and videos as book:<slug> and video:<id>")
+    return {"off": sorted(set(off)), "videos": videos}
+
+
+def shelf_left_out(choice, topic):
+    """Whether a choice leaves this book or video (`book:<slug>`, `video:<id>`) out."""
+    choice = choice or SHELF_ALL
+    if topic.startswith("video:") and choice.get("videos") is False:
+        return True
+    return topic in (choice.get("off") or ())
+
+
+def shelf_items(lcode, gcode, say=None):
+    """The glossed books and videos on the shelf in this language glossed in this gloss language:
+    yields (kind, name, title, items), items [(place, src, dst, first)]."""
+    say = say or (lambda *_a: None)
+    try:
+        import books as booklib                           # noqa: E402
+        import texesc                                     # noqa: E402
+        import vocab                                      # noqa: E402
+        dirs = booklib.book_dirs(booklib.BOOKS_DIR)
+    except Exception:
+        dirs = []
+    for d in dirs:
+        try:
+            b = booklib.Book(d)
+            if b.language != lcode or b.gloss != gcode:
+                continue
+            items, last_sub = [], None
+            for n, _ci, _ch, s, c in vocab.book_chunks(d):
+                first = s is not last_sub
+                last_sub = s
+                if getattr(c, "glossed", True):
+                    items.append((n, texesc.unescape(c.fa or ""),
+                                  texesc.unescape(c.en or ""), first))
+            yield "book", b.slug, b.meta.get("title") or b.slug, items
+        except Exception as e:                            # a book that cannot be read
+            say("    (book %s skipped: %s)" % (os.path.basename(d), e))
+    ylib = os.path.join(ROOT, "youtube", "lib")
+    try:
+        if ylib not in sys.path:
+            sys.path.insert(0, ylib)
+        import ytpages                                    # noqa: E402
+        vids = list(ytpages.video_dirs() or ())
+    except Exception:
+        vids = []
+    for _folder, vid, path in vids:
+        try:
+            with builtins.open(os.path.join(path, "video.json"), encoding="utf-8") as fh:
+                meta = json.load(fh)
+            if meta.get("language") != lcode or (meta.get("gloss") or "en") != gcode:
+                continue
+            with builtins.open(os.path.join(path, "annotations.json"), encoding="utf-8") as fh:
+                ann = json.load(fh)
+            items = []
+            for si, seg in enumerate(ann.get("segments") or ()):
+                for ci, ch in enumerate(seg.get("chunks") or ()):
+                    items.append(("%d.%d" % (si, ci), ch.get("fa") or "", ch.get("en") or "",
+                                  ci == 0))
+            yield "video", meta.get("id") or vid, meta.get("title") or vid, items
+        except (OSError, ValueError, AttributeError) as e:
+            say("    (video %s skipped: %s)" % (vid, e))
+
+
+def shelf_list(code, gloss):
+    """What the pair's page lists under "At the next build": [{"topic", "kind", "title", "chunks"}], the glossed books
+    and videos on the shelf in this pair, books first, each with its chunks that have a meaning."""
+    L, G = languages.get_or_default(code), languages.get_or_default(gloss)
+    out = []
+    for kind, name, title, items in shelf_items(L.code, G.code):
+        n = sum(1 for _p, src, dst, _f in items if (src or "").strip() and
+                _TEX_MACRO.sub("", dst or "").replace("{", "").replace("}", "").strip())
+        out.append({"topic": "%s:%s" % (kind, name), "kind": kind, "title": title or name, "chunks": n})
+    out.sort(key=lambda r: (r["kind"] != "book", r["title"].casefold()))
+    return out
+
+
 def create(path):
     """A new, empty pack (the builder's start, and the tests' fixtures)."""
     d = os.path.dirname(os.path.abspath(path))
@@ -2685,8 +2777,18 @@ class _Builder:
         # what each of those topics is called on the page: the book's or the video's own
         # title, since `book:<slug>` is an address and not a name (meta "shelf")
         self.shelf_titles = {}
+        # THE PAIR'S CHOICE AT THE BUILD (a0.8.3, item 8): a book or a video it leaves out gives no chunk and no topic
+        self.shelf_off = {}
+        try:
+            import wordstore                                  # noqa: E402  (it imports this module)
+            choice = wordstore.settings(self.L.key, self.G.code).get("shelf_build")
+        except Exception:                                     # noqa: BLE001 -- no store: everything is used
+            choice = None
         for kind, name, title, items in self._shelf():
             topic = "%s:%s" % (kind, name)
+            if shelf_left_out(choice, topic):
+                self.shelf_off[topic] = title or name
+                continue
             self.shelf_titles[topic] = title or name
             seen = self.shelf.setdefault(topic, set())
             prev_end = True
@@ -2710,53 +2812,7 @@ class _Builder:
         self.has["chunks"] = len(self.chunks)
 
     def _shelf(self):
-        L, G = self.L, self.G
-        try:
-            import books as booklib                           # noqa: E402
-            import texesc                                     # noqa: E402
-            import vocab                                      # noqa: E402
-            dirs = booklib.book_dirs(booklib.BOOKS_DIR)
-        except Exception:
-            dirs = []
-        for d in dirs:
-            try:
-                b = booklib.Book(d)
-                if b.language != L.code or b.gloss != G.code:
-                    continue
-                items, last_sub = [], None
-                for n, _ci, _ch, s, c in vocab.book_chunks(d):
-                    first = s is not last_sub
-                    last_sub = s
-                    if getattr(c, "glossed", True):
-                        items.append((n, texesc.unescape(c.fa or ""),
-                                      texesc.unescape(c.en or ""), first))
-                yield "book", b.slug, b.meta.get("title") or b.slug, items
-            except Exception as e:                            # a book that cannot be read
-                self.say("    (book %s skipped: %s)" % (os.path.basename(d), e))
-        ylib = os.path.join(ROOT, "youtube", "lib")
-        try:
-            if ylib not in sys.path:
-                sys.path.insert(0, ylib)
-            import ytpages                                    # noqa: E402
-            vids = list(ytpages.video_dirs() or ())
-        except Exception:
-            vids = []
-        for _folder, vid, path in vids:
-            try:
-                with builtins.open(os.path.join(path, "video.json"), encoding="utf-8") as fh:
-                    meta = json.load(fh)
-                if meta.get("language") != L.code or (meta.get("gloss") or "en") != G.code:
-                    continue
-                with builtins.open(os.path.join(path, "annotations.json"), encoding="utf-8") as fh:
-                    ann = json.load(fh)
-                items = []
-                for si, seg in enumerate(ann.get("segments") or ()):
-                    for ci, ch in enumerate(seg.get("chunks") or ()):
-                        items.append(("%d.%d" % (si, ci), ch.get("fa") or "", ch.get("en") or "",
-                                      ci == 0))
-                yield "video", meta.get("id") or vid, meta.get("title") or vid, items
-            except (OSError, ValueError, AttributeError) as e:
-                self.say("    (video %s skipped: %s)" % (vid, e))
+        return shelf_items(self.L.code, self.G.code, self.say)
 
     # -- one word at a time -----------------------------------------------
     def senses_of(self, w):
@@ -4842,7 +4898,8 @@ class _Builder:
                      ("lengths", json.dumps(self.lens, sort_keys=True)),
                      ("has", json.dumps(self.has, sort_keys=True)),
                      ("core", json.dumps(core, ensure_ascii=False, sort_keys=True) if core else ""),
-                     ("shelf", json.dumps(self.shelf_titles, ensure_ascii=False, sort_keys=True))):
+                     ("shelf", json.dumps(self.shelf_titles, ensure_ascii=False, sort_keys=True)),
+                     ("shelf_off", json.dumps(getattr(self, "shelf_off", {}), ensure_ascii=False, sort_keys=True))):
             o.execute("INSERT OR REPLACE INTO meta VALUES (?,?)", (k, v))
 
 

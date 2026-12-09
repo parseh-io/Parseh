@@ -40,15 +40,16 @@ export async function until(f, ms = 10000, what = '') {
   for (;;) { const v = await f(); if (v) return v; if (Date.now() - t > ms) throw Error('FAIL: timed out waiting for ' + what); await sleep(100); }
 }
 
-/* The hub over a tree built by the harness; `env.close()` stops it and removes the tree. */
-export async function hubUp(prefix) {
+/* The hub over a tree built by the harness (words_f_harness.py, or the one named); `env.close()` stops it and removes
+   the tree. */
+export async function hubUp(prefix, harness = 'tests/words_f_harness.py') {
   const TMP = await Deno.makeTempDir({prefix});
   const configBefore = (await run(PY, ['-c', OWN])).out;
-  const built = await run(PY, ['tests/words_f_harness.py', 'build', TMP]);
+  const built = await run(PY, [harness, 'build', TMP]);
   if (built.code) throw Error('the tree could not be built:\n' + built.err + built.out);
   const log = [];
   const PORT = freePort();
-  const hub = new Deno.Command(PY, {args: ['tests/words_f_harness.py', 'serve', TMP, String(PORT)], cwd: root,
+  const hub = new Deno.Command(PY, {args: [harness, 'serve', TMP, String(PORT)], cwd: root,
                                     stdout: 'piped', stderr: 'piped'}).spawn();
   drain(hub.stdout, log); drain(hub.stderr, log);
   const B = `http://127.0.0.1:${PORT}`;
