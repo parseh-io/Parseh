@@ -540,8 +540,10 @@ def fetch_models(code, say=print):
     """Download what `code`'s analyzer would otherwise fetch for itself the
     first time it is asked (lib/segmenter.py MODELS) -> True when every model
     is on disk afterwards.  The installers call this, so that no request of
-    the server is ever the one that waits for forty megabytes."""
-    if not available(code):
+    the server is ever the one that waits for forty megabytes.  The packages are
+    asked, not available(): in the app mode that is False until the word model is
+    here, the very thing this fetches (a0.8.3, TO-DO §4)."""
+    if not (rules(code) and segmenter.installed(code)):
         say("no analyzer for %s in %s: pip install %s"
             % (code, sys.executable, segmenter.about(code).get("packages", "")))
         return False

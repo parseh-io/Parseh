@@ -299,7 +299,7 @@ class WordModels(unittest.TestCase):
         from unittest import mock
         import getwords
         import segmenter
-        with mock.patch.object(segmenter, "available", lambda code: False):
+        with mock.patch.object(segmenter, "installed", lambda code: False):
             with self.assertRaises(SystemExit) as e:
                 getwords.build("zh", say=lambda m: None)
         self.assertNotRegex(str(e.exception), COMMAND)

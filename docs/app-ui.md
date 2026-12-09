@@ -1006,6 +1006,22 @@ with its dictionary, translated sentences, translation model (run in the page, `
 Chinese, character parts; **other languages** folded under one row; **shared by every language** (English synonyms,
 character components); and **Pictograms (ARASAAC)**, with its two sizes and its licence.
 
+**The same offers as the computer's page** (a0.8.3, TO-DO §4). Each language's fold opens on a *Glossed in* picker
+(every language, as `/settings/reading-help/`), its first choice what the shelf is glossed in, English where nothing
+is; under it that page's rows for the pair picked: the dictionary and those of its varieties, the translated
+sentences of the pair (and of every other pair already here, to remove) and of its varieties, the translation model,
+character parts, word models (Chinese) and the frequency list. A row that cannot be got says so in the page's words
+(*Not available*, *No model*, *Too few yet*, *After the dictionary*, *None to get*) with its reason, and no button.
+The pictograms offer every language ARASAAC has words in, as boxes (English ticked where none is here; one that is
+here has its *Remove*; Japanese and Hindi say why they are not offered), and both sizes; *Get* asks the server's plan
+for what is ticked. Before a0.8.3 the fold had one pair (English studied gave English glossed in English: nothing)
+and the pictograms were English only. `tests/app_reading_pairs.mjs` compares the two pages' lists, every language
+by every gloss, and the pictograms' languages and sizes.
+
+Chinese's word models are offered when the analyzer's packages are here (`segmenter.installed`), not when it can
+already cut (`segmenter.available`, which in the app mode waits for the word model): asking the latter made the
+models impossible to get on a device.
+
 * Every *Get* opens a sheet first: the size (*61 MB*), the room left on the device, and *on mobile data it counts
   against your plan*; then *Get · 61 MB*. The row then shows its progress, which goes on in the background.
 * *Remove* asks first: what is removed is large to fetch again.

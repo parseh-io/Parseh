@@ -43,7 +43,7 @@ def build(code, say=print, progress=None, cancel=None):
     import words
     if code not in segmenter.MODELS:
         raise SystemExit("there are no word models to fetch for this language")
-    if not segmenter.available(code):
+    if not segmenter.installed(code):
         raise SystemExit("the word analyzer for this language (%s) is not installed: "
                          "Settings > Updating Parseh adds it"
                          % segmenter.about(code).get("packages", ""))

@@ -387,7 +387,7 @@ def word_models():
     out = {}
     for code in getwords.languages():
         ms = segmenter.models(code)
-        out[code] = {"have": all(m["have"] for m in ms), "analyzer": segmenter.available(code),
+        out[code] = {"have": all(m["have"] for m in ms), "analyzer": segmenter.installed(code),
                      "packages": segmenter.about(code).get("packages", ""),
                      "size": sum(m["size_mb"] for m in ms) * 1_000_000,
                      "models": [{"what": m["what"], "size_mb": m["size_mb"], "have": m["have"]}
