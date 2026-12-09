@@ -17,6 +17,13 @@ guide and rebuilds the readers by itself.
 
 ## a0.8.3 — not yet released
 
+- **Words: choose your books and videos.** A pair's page has a card, **Your books and videos**: untick a badly glossed video to stop its sentences at once, with no rebuild, or leave it out of every later build; **Books only** leaves out every video, a later one too, and the card counts the words left with no sentence. [Choosing your books and videos](../words/practice-pack.md#choosing-your-books-and-videos).
+- **Finding what is on your computer, in the app.** Every list of what a device can take has the same bar: find by title or language, filter by language and by where a thing is, see what is new, with the lists grouped by language and folded; you come back to the same place. In the studio, **Take all N shown** brings every document shown at once. [What a device holds](../getting-started/several-computers.md#choosing).
+- **Every download has a bar, Stop and Start again**: the reading help, the ARASAAC pictograms, a practice pack from your computer, the files a device takes. Stop keeps what arrived, Start again goes on from there, and a download goes on when you leave its page or Parseh restarts. [Downloads](../getting-started/working-indicator.md#downloads).
+- **The app's reading help offers every pair** the computer's page offers, through a **Glossed in** picker on each language (English glossed in Italian, for one), and the pictograms come in every language ARASAAC has words in.
+- **Settings → Devices says how each sync ended**: when it went through and what came, or why it failed and when the one before succeeded. A good sync clears the old error; the app's **Your computers** says the same. [Watching a sync](../getting-started/several-computers.md#watching-a-sync).
+- On a tablet or phone held sideways, the Words study page no longer has the answer column over the exercise. A practice pack fetched from a computer no longer fails when you leave its page, nor starts again from zero.
+
 ## a0.8.2 — 7 December 2026
 
 - **Words: a computer takes another's practice pack.** A computer paired with one that already built a pair's pack no longer has to build its own: the pair's card offers **Get it from …** first, and from then on the sync keeps that pack up to date, as in the app. A pack a computer built itself is still replaced only on a tap. [From another computer](../words/other-devices.md#from-another-computer).

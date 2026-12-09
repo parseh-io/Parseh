@@ -1,5 +1,18 @@
 ## [a0.8.3] - unreleased
 ### Added
+- Words: choose which books and videos a pack is built from
+- Words: switch a book or video off at study time, no rebuild; Books only
+- App: one search and filter bar over what a device can take, in every door
+- App: Take all N shown, in the studio
+- Every download: a bar, Stop and Start again, ARASAAC included
+### Changed
+- App: the reading help offers every pair, with a Glossed in picker, and pictograms in every language
+- Devices: each partner says how its last sync ended
+### Fixed
+- Words: the study page keeps clear of the answer column when held sideways
+- A practice pack fetched from a computer finishes when its page is left, and a cut one goes on from what arrived
+- App: Chinese word models can be got on a device
+- Words: a pack builds when a word has no forms
 
 ## [a0.8.2] - 2026-12-07
 ### Added
