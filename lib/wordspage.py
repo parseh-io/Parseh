@@ -39,6 +39,7 @@ import json
 import os
 import re
 import sys
+import sqlite3
 import threading
 import urllib.parse
 
@@ -995,6 +996,65 @@ def types_left_out(code, gloss, off):
         c.close()
 
 
+# ---------------------------------------------------------------- a0.8.3, item 8: which books and videos a pack uses
+
+def _by_title(rows):
+    return sorted(rows, key=lambda r: (r["kind"] != "book", r["title"].casefold()))
+
+
+def shelf_view(code, gloss):
+    """What the pair's card "Your books and videos" draws (docs/words.md "Which books and videos a pack uses"):
+    {"ok", "study": choice, "build": choice, "device",
+     "held": [{"topic", "kind", "title", "sentences", "words", "on"}]   the books and videos the pack holds,
+     "gone": words with no sentence left now, "build_gone": the same for the build's choice, on the pack as it is,
+     "shelf": [{"topic", "kind", "title", "chunks", "in_pack", "on"}] | None (on a device),
+     "rebuild": true when the pack was built with another choice}."""
+    cfg = wordstore.settings(code, gloss)
+    out = {"ok": True, "study": cfg["shelf_study"], "build": cfg["shelf_build"], "device": device(),
+           "held": [], "gone": 0, "build_gone": 0, "shelf": None, "rebuild": False, "pack": False}
+    built_off = None
+    c = wordstore._open_pack(code, gloss)
+    if c is not None:
+        try:
+            out["pack"] = True
+            held = wordstore.shelf_held(c)
+            sents, words = {}, {}
+            for key, ref in c.execute("SELECT key, ref FROM sent WHERE ref LIKE 'chunk:%'"):
+                n = wordstore._chunk_name(ref)
+                sents[n] = sents.get(n, 0) + 1
+                words.setdefault(n, set()).add(key)
+            off = wordstore.shelf_off(c, cfg)
+            out["held"] = _by_title([{"topic": t, "kind": t.partition(":")[0], "title": title,
+                                      "sentences": sents.get(t.partition(":")[2], 0),
+                                      "words": len(words.get(t.partition(":")[2], ())), "on": t not in off}
+                                     for t, title in held.items()])
+            out["gone"] = len(wordstore.shelf_gone(c, cfg, off))
+            out["build_gone"] = len(wordstore.shelf_gone(c, cfg, wordstore.shelf_off(c, cfg, cfg["shelf_build"])))
+            try:
+                built_off = json.loads((c.execute("SELECT value FROM meta WHERE key='shelf_off'").fetchone()
+                                        or ["{}"])[0] or "{}")
+            except (ValueError, sqlite3.Error):
+                built_off = {}
+            held_topics = set(held)
+        finally:
+            c.close()
+    else:
+        held_topics = set()
+    if not out["device"]:
+        rows = wordpack.shelf_list(code, gloss)
+        for r in rows:
+            r["in_pack"] = r["topic"] in held_topics
+            r["on"] = not wordpack.shelf_left_out(cfg["shelf_build"], r["topic"])
+        out["shelf"] = rows
+        if built_off is not None:
+            want = {r["topic"] for r in rows if not r["on"]}
+            # the shelf as the pack was built from it: a book in the pack, or left out by the build
+            was = {r["topic"] for r in rows if r["topic"] in built_off or r["topic"] in held_topics}
+            out["rebuild"] = want != set(built_off) & {r["topic"] for r in rows} or bool(
+                {r["topic"] for r in rows if r["on"]} - was)
+    return out
+
+
 # ---------------------------------------------------------------- a0.8.1 lane D: a word of the sentence, tapped
 
 LOOK_ENTRIES = 4           # entries a cloud shows at most
@@ -1406,9 +1466,12 @@ def word_page(code, gloss, key):
                'exercise shows the meaning from the dictionary.</p>')
         parts.append('<div class="wd-sent%s" data-ref="%s"><p %s class="wd-src">%s</p>%s'
                      '<p class="wd-origin">%s</p><p class="wd-acts">%s</p></div>'
-                     % (" wd-blocked" if s.get("blocked") else "", esc(s["ref"]), tl, esc(s["src"]),
-                        dst, origin_html(o),
+                     % (" wd-blocked" if s.get("blocked") or s.get("left_out") else "", esc(s["ref"]), tl,
+                        esc(s["src"]), dst, origin_html(o),
                         "Marked as a bad sentence: never used." if s.get("blocked") else
+                        # a book or a video switched off on the pair's page (a0.8.3, item 8)
+                        '<span data-left-out>Left out with “%s”: never asked while it is off.</span>'
+                        % esc(s["left_out"]) if s.get("left_out") else
                         '<button type="button" class="wd-btn" data-keep-ref="%s" data-unit="%s">Copy into a deck…</button>'
                         % (esc(s["ref"]), esc(unit))))
     topics = w.get("topics") or []
@@ -1652,7 +1715,7 @@ def _route(h, method, path, studio_base, glossed, may_get, started):
     raise PageError("no such page", 404)
 
 
-GETS = ("state", "overview", "pairs", "word", "decks", "build", "reach")
+GETS = ("state", "overview", "pairs", "word", "decks", "build", "reach", "shelf")
 POSTS = ("next", "judge", "answer", "add", "add-confirm", "bring-forward", "form1", "block", "keep", "settings",
          "placement", "placement-done", "build", "pack-get", "pack-delete", "cefr-import", "cefr-remove", "look", "types-check", "found")
 
@@ -1680,6 +1743,8 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
             return h.send_json(decks_of(code))
         if what == "reach":
             return h.send_json(dict(reach(code, gloss), ok=True))
+        if what == "shelf":
+            return h.send_json(shelf_view(code, gloss))
         return h.send_json({"ok": True, "build": build_task(code, gloss), "pack": pack_state(code, gloss)})
     if method != "POST" or what not in POSTS:
         if what in GETS or what in POSTS:

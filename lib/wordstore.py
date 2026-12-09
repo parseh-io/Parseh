@@ -78,7 +78,10 @@ DEFAULTS = {"direction": "production", "new_per_day": 20, "reviews_per_day": 200
             # a0.8.1, lane D: the types of exercise unticked on the pair's page (workstream 6; wordgen.TYPES)
             "types_off": [],
             # a0.8.1, lane D: how the pair is practised (workstream 7): the door's own way, or recall
-            "practice": "door"}
+            "practice": "door",
+            # a0.8.3, item 8: which glossed books and videos the build uses, and which of those the pack holds the
+            # study uses (wordpack.shelf_choice; docs/words.md "Which books and videos a pack uses")
+            "shelf_build": wordpack.SHELF_ALL, "shelf_study": wordpack.SHELF_ALL}
 # THE SCALE A STORED "lowest source" IS ON: 6 since sentences with no translation came in as source 5
 # (a0.8.0 improvements), when the word alone moved from 5 to 6.  A pair file without this mark was written
 # on the older scale of five, where a stored 5 meant "everything": it is read as 6.
@@ -309,6 +312,11 @@ def _check(key, value):
         if not isinstance(value, list) or any(v not in wordgen.TYPE_IDS for v in value):
             raise WordsError("types_off must be a list of the types of exercise (%s)" % ", ".join(wordgen.TYPE_IDS))
         value = [v for v in wordgen.TYPE_IDS if v in value]
+    elif key in ("shelf_build", "shelf_study"):
+        try:
+            value = wordpack.shelf_choice(value)
+        except ValueError as e:
+            raise WordsError("%s: %s" % (key, e))
     elif key in ("new_per_day", "reviews_per_day"):
         try:
             srs.settings({key: value})
@@ -324,6 +332,8 @@ def settings(code, gloss):
     `lang` and `gloss` (what wordgen.make needs) and `explicit` (the keys set)."""
     raw = _pair(code, gloss)["settings"]
     out = dict(DEFAULTS)
+    for k in ("shelf_build", "shelf_study"):
+        out[k] = {"off": [], "videos": True}
     for k, v in raw.items():
         try:
             out[k] = _check(k, v)
@@ -635,7 +645,50 @@ def shelf_keys(c, name):
     return {r[0] for r in c.execute("SELECT DISTINCT key FROM sent WHERE source = 3 AND ref LIKE ?", (like,))}
 
 
-def _new_candidates(info, c, flt, scheds, placement, skip, lowest=wordgen.ALONE, recall=False):
+def shelf_held(c):
+    """The books and videos the pack holds, {topic: title}: its meta "shelf", and the `book:`/`video:` topics of a
+    pack built before that meta."""
+    try:
+        titles = json.loads((c.execute("SELECT value FROM meta WHERE key='shelf'").fetchone() or ["{}"])[0] or "{}")
+    except (sqlite3.Error, ValueError):
+        titles = {}
+    out = dict(titles) if isinstance(titles, dict) else {}
+    for (t,) in c.execute("SELECT DISTINCT topic FROM topic WHERE topic LIKE 'book:%' OR topic LIKE 'video:%'"):
+        out.setdefault(t, t.partition(":")[2])
+    return out
+
+
+def shelf_off(c, cfg, choice=None):
+    """WHICH BOOKS AND VIDEOS THE STUDY LEAVES OUT (a0.8.3, item 8): of those the pack holds, the topics the pair's
+    `shelf_study` (or `choice`) leaves out."""
+    choice = choice if choice is not None else (cfg or {}).get("shelf_study")
+    return {t for t in shelf_held(c) if wordpack.shelf_left_out(choice, t)}
+
+
+def _chunk_name(ref):
+    """`chunk:<slug|id>:<place>` -> the book's or video's name, else ''."""
+    if not ref or not ref.startswith("chunk:"):
+        return ""
+    return ref[6:].rpartition(":")[0]
+
+
+def shelf_gone(c, cfg, off):
+    """The words left with no sentence the pair may use (within its lowest source) once the books and videos `off`
+    (topics) are left out: every one of their sentences came from those."""
+    names = {t.partition(":")[2] for t in off}
+    if not names:
+        return set()
+    lowest = int((cfg or {}).get("lowest_source") or wordgen.ALONE)
+    hit, kept = set(), set()
+    for key, ref in c.execute("SELECT key, ref FROM sent WHERE source <= ?", (lowest,)):
+        if _chunk_name(ref) in names:
+            hit.add(key)
+        else:
+            kept.add(key)
+    return hit - kept
+
+
+def _new_candidates(info, c, flt, scheds, placement, skip, lowest=wordgen.ALONE, recall=False, gone=()):
     have = {_base(k) for k, s in scheds.items() if not _choice_only(s)}
     below = bool((flt or {}).get("below"))
     # "Lowest source the door may use" above rank 6 (the word alone, wordgen.make): a word with no
@@ -652,6 +705,10 @@ def _new_candidates(info, c, flt, scheds, placement, skip, lowest=wordgen.ALONE,
         # the study page counts it and says so
         mine = shelf_keys(c, sh["name"])
         allowed = mine if allowed is None else allowed & mine
+    if gone and allowed is not None:
+        # A WORD WHOSE SENTENCES ALL CAME FROM A BOOK OR VIDEO LEFT OUT (a0.8.3, item 8) has none of an allowed rank
+        # left: it is not brought in, as any word with none (where the word alone is allowed, it is asked alone)
+        allowed = allowed - set(gone)
     out = []
     for lvl, rank, key in _filter_keys(info, c, flt, scheds):
         if key in have or key in skip or (allowed is not None and key not in allowed):
@@ -1063,6 +1120,8 @@ def topics(code, gloss, now=None, min_words=TOPIC_MIN):
     try:
         info = _pack_info(c, code, gloss)
         tmap = info.topic_map(c)
+        # a book or a video switched off (a0.8.3, item 8) gives no topic
+        off = shelf_off(c, settings(code, gloss))
         # a book's or a video's topic is shown by its title, which the pack keeps (meta "shelf");
         # a pack built before it had none, and shows the address as it always did
         try:
@@ -1082,6 +1141,8 @@ def topics(code, gloss, now=None, min_words=TOPIC_MIN):
             stage[b] = st
     rows, hidden, common = [], 0, {}
     for name, keys in sorted(tmap.items()):
+        if name in off:
+            continue
         withs = sum(1 for k in keys if info.words.get(k, (0, 0, 0))[2])
         if withs < min_words:
             hidden += 1
@@ -1139,7 +1200,12 @@ def next(code, gloss, filter=None, now=None, skip=()):          # noqa: A001  (t
     if c is None:
         return _no_pack(code, gloss)
     try:
-        return _next(c, code, gloss, filter or {}, now, set(skip or ()))
+        flt = dict(filter or {})
+        if flt.get("topic") and flt["topic"] in shelf_off(c, settings(code, gloss)):
+            # a book or a video switched off has no topic: a filter that still names it studies everything
+            flt.pop("topic", None)
+            flt.pop("only", None)
+        return _next(c, code, gloss, flt, now, set(skip or ()))
     finally:
         c.close()
 
@@ -1173,12 +1239,13 @@ def _next_once(c, code, gloss, flt, now, skip):
                        now, scfg, skip, every)
             done = _today(every, now, scfg)
             added = _added_waiting(scheds, skip)
+            off = shelf_off(c, cfg)
             if flt.get("added"):
                 cands = []
             else:
                 cands = _new_candidates(info, c, flt, scheds, placement, skip,
                                         int(cfg.get("lowest_source") or wordgen.ALONE),
-                                        recall=cfg.get("practice") == "recall")
+                                        recall=cfg.get("practice") == "recall", gone=shelf_gone(c, cfg, off))
             room = max(0, cfg["new_per_day"] - done["new"])
             counts = {"review": q["counts"]["review"], "learning": q["counts"]["learning"],
                       "new": min(room, len(cands)), "added": len(added)}
@@ -1209,6 +1276,9 @@ def _next_once(c, code, gloss, flt, now, skip):
         gcfg = gen_cfg(cfg)
         # A MATCH (workstream 11) takes its other words among those met already, of the filter's topic first
         gcfg["met"] = sorted(_studied(scheds))
+        if off:
+            # THE BOOKS AND VIDEOS SWITCHED OFF (a0.8.3, item 8): their sentences never asked, their topics no match's
+            gcfg["shelf_off"] = sorted(off)
         if flt.get("topic"):
             gcfg["topic"] = flt["topic"]
         sh = shelf_of(flt)
@@ -1742,14 +1812,19 @@ def word_page(code, gloss, key):
         if w is None and not units:
             return {"state": "unknown", "key": word, "units": []}
         bl = _blocked_refs(d)
+        held = shelf_held(c)
+        off = {t.partition(":")[2]: held[t] for t in shelf_off(c, settings(code, gloss))}
         active = {u["key"] for u in units if not u["retired"]}
         senses = [dict(t, unit=("%s|%s" % (word, t["trans"])) if "%s|%s" % (word, t["trans"]) in active
                        else word) for t in wordgen._trans(c, word)]
         sents = [{"ref": s["ref"], "src": s["src"], "dst": s["dst"], "trans": s["trans"],
-                  "source": s["source"], "origin": wordgen.origin_of(s), "blocked": s["ref"] in bl}
+                  "source": s["source"], "origin": wordgen.origin_of(s), "blocked": s["ref"] in bl,
+                  # from a book or a video switched off (a0.8.3, item 8): its title, and never asked
+                  "left_out": off.get(_chunk_name(s["ref"])) or ""}
                  for s in wordgen._sentences(c, word)]
         out = {"state": "ok", "key": word, "units": units, "senses": senses, "sentences": sents,
-               "topics": sorted(wordgen._topics(c, word)),
+               "topics": sorted(t for t in wordgen._topics(c, word)
+                                if not (t.startswith(("book:", "video:")) and t.partition(":")[2] in off)),
                "pictograms": [p for p, _n in wordgen._pictures(c, word)]}
         out.update({k: (w or {}).get(k) for k in ("head", "pos", "rank", "level", "gloss")})
         if w is None:
