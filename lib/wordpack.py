@@ -710,7 +710,9 @@ class _Builder:
                 if p == form:
                     return idx[j], idx[j + len(p) - 1] + 1 - idx[j]
                 cursor = j + len(p)
-        want = set(forms or (form,))
+        # nothing empty is looked for: a word with no forms (`place`'s second try passes w.forms) put None here,
+        # and sorting it by length stopped the whole build (de-en, every outside collection ticked: a0.8.2)
+        want = {f for f in (forms or (form,)) if f}
         # a word the sentence writes in two (Persian's می کنم, کتاب ها) is found as written: the joined form
         # the pack holds stands for its spellings with the space
         for x in list(want):

@@ -1703,6 +1703,16 @@ class Grouping(Tree):
         self.assertEqual(src[at:at + n], "می کنم")
         self.assertIsNone(b.locate(src, "میخورم"))
 
+    def test_locate_with_no_forms_finds_nothing(self):
+        # place()'s second try passes the word's forms, which may be none: that stopped a whole de-en build
+        # (every outside collection ticked, a0.8.2) on sorting None by its length
+        b = wordpack._Builder("de", "en", None, None, None)
+        b.apart = {}
+        self.assertIsNone(b.locate("Ich gehe nach Hause.", None, None, []))
+        self.assertIsNone(b.locate("Ich gehe nach Hause.", None, None, ()))
+        at, n = b.locate("Ich gehe nach Hause.", None, None, ["", "gehe"])
+        self.assertEqual((at, n), (4, 4))
+
     def test_a_plural_written_apart_is_read_with_its_word(self):
         # کتاب ها is کتابها, as the reader's spoken pass reads it (spoken.join.suffix_words)
         self.corpus("fa", "en", APART + FA)
