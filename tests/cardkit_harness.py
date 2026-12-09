@@ -202,6 +202,12 @@ def serve_it(tmp, port, no_ffmpeg, tray):
     if (tmp / "dict").is_dir():
         import lookup
         lookup.DICT_DIR = str(tmp / "dict")
+    # and the ARASAAC pictograms (a0.8.3): a device whose ARASAAC hosts are stood in for (tests/app_device.py,
+    # TEST_ARASAAC_FAKE) fetched into the checkout's own arasaac/, and every later suite's device then found English
+    # there -- the tree's, unless a harness pointed it at its own already (tests/words_harness.py)
+    import getarasaac
+    if os.path.abspath(getarasaac.ARASAAC_DIR) == os.path.join(os.path.abspath(getarasaac.ROOT), "arasaac"):
+        getarasaac.ARASAAC_DIR = str(tmp / "arasaac")
     point_mt(tmp)
     serve.ROOT = str(tmp / "root")
     serve._AtRoot.directory = str(tmp / "root")

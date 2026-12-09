@@ -268,8 +268,13 @@ SCRIPT = r"""
     sayBox.textContent = text || '';
   }
   var GONE = 'Parseh did not answer. Is it still running on the computer?';
+  // only the newest answer is drawn: two choices made in a row ask twice, and the first answer, come late, drew the
+  // older choice over the newer one (the preview of Show gone at once: tests/analysis_door.mjs, a0.8.3's run)
+  var asked = 0;
   function refresh() {
-    return post('state').then(function (v) { misses = 0; st = v; draw(); }, function () {
+    var n = ++asked;
+    return post('state').then(function (v) { if (n !== asked) return; misses = 0; st = v; draw(); }, function () {
+      if (n !== asked) return;
       // one dropped answer ends nothing: a job goes on whether or not this page heard about it
       misses++;
       clearTimeout(timer);

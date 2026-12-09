@@ -77,6 +77,9 @@ const heads = page => shown(page, '[data-find-head]');
 const said = page => page.evaluate(() => (document.querySelector('.sf-say') || {}).textContent || '');
 async function type(page, text) {
   await page.fill('.sf-q', text);
+  // the search is drawn at the next frame (lib/shelffind.js): a page still busy just after it loaded drew it 700 ms
+  // later, after a fixed wait had read the list (seen on main and on a0.8.3's branch alike); two frames are after it
+  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
   await page.waitForTimeout(120);
 }
 const vid = (chan, i) => MADE.videos.filter(v => v.channel === chan)[i].id;

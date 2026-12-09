@@ -165,10 +165,16 @@ try {
         await tap('.tb-item:not(.tb-out) .ah-fetch');
         await until(() => page.evaluate(() => !!document.querySelector('.dk-sheet.dk-in')), 10000);
         await shot(door + '-take');
+        await page.evaluate(() => { window.__tbBeforeTake = true; });
         await tap('.dk-sheet.dk-in button:has-text("Take ·")');
         const here = await until(() => page.evaluate(o => fetch('/m/holds/api/here').then(r => r.json()).then(j => j.things.some(t => t.owner === o)), owner), 60000, 700);
         assert(here, door + ': taken: ' + owner + ' is on this device');
-        await until(() => page.evaluate(() => !!document.querySelector('.tb-bar') && document.readyState === 'complete'), 20000);
+        // the page draws the list again by a reload once its task is done and the shelf's page has the thing
+        // (lib/appholds.js, up to 15 s on /m/): the checks below are on the NEW page, not on the old one the reload
+        // then replaces (seen in a0.8.3's integrated run: the filter tapped on the old page, the scroll restored late)
+        const reloaded = await until(() => page.evaluate(() => !window.__tbBeforeTake && !!document.querySelector('.tb-bar') &&
+                                                           document.readyState === 'complete'), 30000);
+        assert(reloaded, door + ': after the Take the list is drawn again (the page reloaded)');
         await sleep(1500);
         await tap('[data-tb-where="here"]');
         const now = await shown();
