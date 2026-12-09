@@ -187,6 +187,7 @@ Parseh&rsquo;s name and nothing of yours. Any device that has been let in may ge
 page. Whoever presses the button, only ARASAAC&rsquo;s own word lists and pictures can be fetched, from the two
 hosts named below.</span></p>
 <div id="ar-band" class="band"></div>
+<div id="ar-left" data-tasks-left hidden></div>
 <div id="ar"><p class="rh-wait">Reading what is here&hellip;</p></div>
 <p class="foot">What is fetched here lives in the <code>arasaac/</code> folder &mdash; <code>pictograms/</code> for
 the pictures, <code>index.&lt;language&gt;.json</code> for the words, and <code>LICENSE-ARASAAC.txt</code>, which
@@ -196,7 +197,11 @@ once it is here, everything works with no connection. Every licence is also on t
 <a href="/licences/">licences</a> page. <a href="%(guide)s" data-guide>How the pictograms are used</a>, in the
 guide.</p>
 </main>""" % {"doors": settingspage.settings_doors(PAGE), "gate": settingspage.gate(KEYS), "guide": esc(GUIDE)}
-    script = ('<script id="ar-state" type="application/json">%s</script>\n<script>%s</script>'
+    # a0.8.3 item 6: a fetch that stopped or failed -- or that a restart cut -- with Start again (lib/tasklist.js);
+    # the running one is this page's own row
+    script = ('<script id="ar-state" type="application/json">%s</script>\n<script>%s</script>\n'
+              '<script src="/lib/tasklist.js"></script>\n'
+              '<script>ParsehTasks.mount(document.getElementById("ar-left"), ["arasaac"], {live: false});</script>'
               % (settingspage._in_script(v), SCRIPT))
     return settingspage.frame("Pictograms (ARASAAC) &mdash; %s settings" % settingspage.NAME,
                               '<a href="/settings/">settings</a> &middot; pictograms (ARASAAC)',

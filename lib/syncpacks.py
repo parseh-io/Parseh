@@ -49,6 +49,8 @@ ROOM_FACTOR = 2                # a pack arrives beside the old one: twice its si
 _LOCK = threading.Lock()
 _SHAS = {}                     # path -> ((mtime_ns, size), sha): a 30 MB pack is hashed once per version
 _GETTING = {}                  # pair -> task id of a tap's fetch running now
+_FETCHING = set()              # the shas whose part is being written now: never swept under the fetch (a0.8.3)
+RESUME_KIND = "words-pack-get" # a tap's fetch a restart cut goes on by itself, from its part (lib/tasks.py)
 
 
 # ------------------------------------------------------------------ which side
@@ -279,6 +281,17 @@ def _fetch(call, row, progress=None, cancel=None):
     if os.path.isfile(final):
         return final
     part = os.path.join(d, sha + ".part")
+    with _LOCK:
+        _FETCHING.add(sha)
+    try:
+        return _fetch_part(call, sha, part, final, progress, cancel)
+    finally:
+        with _LOCK:
+            _FETCHING.discard(sha)
+
+
+def _fetch_part(call, sha, part, final, progress, cancel):
+    import syncexchange as X
     offset = os.path.getsize(part) if os.path.isfile(part) else 0
     size = None
     with open(part, "ab") as fh:
@@ -320,11 +333,22 @@ def _install(path, code, gloss, partner, row):
 
 
 def _sweep_parts(keep=()):
+    """The parts no computer offers any more go.  A part being written now, and one of a pack a computer still
+    offers (a tap's fetch cut by a restart or a Stop goes on from it), stay: a0.8.3 item 7 -- a pull in the middle
+    of a tap's fetch (the app syncs when a page is left) swept the part under it, so the fetch failed and the next
+    tap began from zero."""
     d = os.path.join(_home(), PARTS)
     try:
         names = os.listdir(d)
     except OSError:
         return
+    keep = set(keep)
+    with _LOCK:
+        keep |= _FETCHING
+        for rec in _read()["heard"].values():
+            for row in ((rec or {}).get("packs") or {}).values():
+                if isinstance(row, dict) and row.get("sha"):
+                    keep.add(str(row["sha"]))
     for n in names:
         if n.split(".")[0] not in keep:
             with contextlib.suppress(OSError):
@@ -497,23 +521,41 @@ def start_get(code, gloss, partner):
         tid = _GETTING.get(name)
         if tid and (tasks.get(tid) or {}).get("state") in ("running", "waiting"):
             return tid
+        # one record per fetch: a stopped or failed one of this pair and computer goes on, under its id, from its part
+        old = [r for r in tasks.find(kind="words", pair=wordstore.pair_name(code, gloss), get_from=partner)
+               if r.get("state") in ("stopped", "failed") and not r.get("dismissed")
+               and (r.get("resume") or {}).get("kind") == RESUME_KIND]
+    if old:
+        again = tasks.again(max(old, key=lambda r: r.get("at") or 0)["id"])
+        if again:
+            return again["id"]
     import syncrules
     who = syncrules.partner_name(partner)
-
-    def work(t):
-        try:
-            return _get(t, code, gloss, partner, who)
-        finally:
-            with _LOCK:
-                if _GETTING.get(name) == t.record.get("id"):
-                    _GETTING.pop(name, None)
     label = "Getting the practice pack from %s: %s" % (who, wordjobs.pair_words(code, gloss))
     rel = os.path.relpath(wordpack.path_for(code, gloss), os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    tid = tasks.start("words", "Asking %s" % who, work, expect=rel, label=label, pair=wordstore.pair_name(code, gloss),
-                      get_from=partner)
+    # its recipe (a0.8.3 item 7): a restart that cut it goes on by itself, Stop and Start again go on from the part
+    tid = tasks.start("words", "Asking %s" % who, resume_get, expect=rel, label=label,
+                      resume={"kind": RESUME_KIND, "code": code, "gloss": gloss, "partner": partner},
+                      pair=wordstore.pair_name(code, gloss), get_from=partner, unit="bytes")
     with _LOCK:
         _GETTING[name] = tid
     return tid
+
+
+def resume_get(t):
+    """The work of a tap's fetch, at its start, after a restart and on Start again (lib/tasks.py resumer)."""
+    import syncrules
+    a = t.args
+    code, gloss, partner = a.get("code"), a.get("gloss"), a.get("partner")
+    name = _pair_name(code, gloss)
+    with _LOCK:
+        _GETTING[name] = t.id
+    try:
+        return _get(t, code, gloss, partner, syncrules.partner_name(partner))
+    finally:
+        with _LOCK:
+            if _GETTING.get(name) == t.id:
+                _GETTING.pop(name, None)
 
 
 def _get(t, code, gloss, partner, who):

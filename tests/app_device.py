@@ -37,6 +37,7 @@ tests/cardkit_harness.py serve_it), never the checkout's config/.
         on 127.0.0.1:<port>, both job switches on (send and accept), Whisper
         and LaTeX as this machine has them.
     python3 tests/app_device.py words-pack <path> <n> [under|over]
+    python3 tests/app_device.py words-pack-padded <path> <n> <MB>   (the same, <MB> of random bytes beside it)
         a Words practice pack of Italian glossed in English at <path> (tests/words_fixture.py's, with <n> words
         more), written beside it and put in place with one rename, as a computer's build does; `under` or `over`:
         its meta's per-level figures (`bands`, as the builder writes them) under or over the line of a pair with
@@ -399,6 +400,22 @@ def serve_partner(tmp, port):
     import serve
     import sync_harness
     real_main = serve.main
+    # A SLOW LINE FOR ONE FILE AT A TIME (tests/app_downloads.mjs, a0.8.3 item 7): with <tmp>/blob-delay holding
+    # seconds, each chunk of a file this computer serves waits that long first, so a device's fetch of a practice
+    # pack lasts while the suite leaves its page, syncs and comes back.  The marker read at each chunk: removed, the
+    # line is fast again.
+    import syncexchange
+    real_blob = syncexchange.op_blob
+
+    def slow_blob(partner, payload, body):
+        try:
+            import time
+            time.sleep(float((tmp / "blob-delay").read_text()))
+        except (OSError, ValueError):
+            pass
+        return real_blob(partner, payload, body)
+    syncexchange.op_blob = slow_blob
+    syncexchange.OPS["sync.blob"] = slow_blob
 
     def main():
         import syncjobs
@@ -445,7 +462,7 @@ BANDS = {"under": [{"level": 1, "words": 8, "usable": 8}, {"level": 2, "words": 
                   {"level": 3, "words": 6, "usable": 6}, {"level": 4, "words": 30, "usable": 0}]}
 
 
-def words_pack(path, n, bands=None):
+def words_pack(path, n, bands=None, pad_mb=0):
     import words_fixture as F
     extra = [F.W("parola" + "abcdefghij"[i], 400 + i, [("word", "word", 2)], pos="noun", gloss="word",
                  sents=[F.S("Una parola%s nuova." % "abcdefghij"[i], "A new word.", "parola" + "abcdefghij"[i],
@@ -455,6 +472,12 @@ def words_pack(path, n, bands=None):
     c = F.italian(tmp, extra=extra)
     if bands:
         c.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('bands', ?)", (json.dumps(BANDS[bands]),))
+        c.commit()
+    if pad_mb:
+        # a pack the size of a real one (a fetch in many chunks): random bytes in a table of their own
+        c.execute("CREATE TABLE pad (b BLOB)")
+        for _ in range(int(pad_mb)):
+            c.execute("INSERT INTO pad (b) VALUES (?)", (os.urandom(1 << 20),))
         c.commit()
     c.close()
     os.replace(tmp, path)
@@ -588,6 +611,8 @@ if __name__ == "__main__":
         serve_partner(sys.argv[2], int(sys.argv[3]))
     elif len(sys.argv) in (4, 5) and sys.argv[1] == "words-pack":
         words_pack(sys.argv[2], int(sys.argv[3]), sys.argv[4] if len(sys.argv) == 5 else None)
+    elif len(sys.argv) == 5 and sys.argv[1] == "words-pack-padded":
+        words_pack(sys.argv[2], int(sys.argv[3]), None, int(sys.argv[4]))
     elif len(sys.argv) == 4 and sys.argv[1] == "corpus":
         a_corpus(sys.argv[2], sys.argv[3])
     elif len(sys.argv) == 4 and sys.argv[1] == "latex-docs":

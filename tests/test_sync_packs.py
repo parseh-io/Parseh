@@ -477,6 +477,69 @@ class Packs(unittest.TestCase):
         self.assertEqual([p["what"] for p in self.pull(self.B, self.A)["packs"]], ["replaced"])
         self.assertEqual(self.builds, [], "the sync started no build")
 
+    # -- a0.8.3 item 7: a tap's fetch outlives the page, and a cut one goes on from its part
+    def _wrap_fetch(self, on_chunk):
+        """syncpacks._fetch in chunks of 4 KB, `on_chunk(done, total)` after each, the offsets asked recorded."""
+        real, chunk = syncpacks._fetch, X.CHUNK
+        X.CHUNK = 4096
+        self.offsets = []
+
+        def fetch(call, row, progress=None, cancel=None):
+            def calling(op, payload):
+                if op == "sync.blob":
+                    self.offsets.append(payload["offset"])
+                return call(op, payload)
+
+            def prog(done, total):
+                on_chunk(done, total)
+                if progress:
+                    progress(done, total)
+            return real(calling, row, prog, cancel)
+        syncpacks._fetch = fetch
+
+        def undo():
+            syncpacks._fetch, X.CHUNK = real, chunk
+        self.addCleanup(undo)
+
+    def test_a_sync_in_the_middle_of_a_taps_fetch_leaves_it_going(self):
+        # the app syncs when a page is left (a change here, the app's wake): that pull swept the part being written
+        self.pack(self.A, extra=self.extra(8))
+        self.pull(self.B, self.A)
+        fired = []
+
+        def on_chunk(done, total):
+            if not fired:
+                fired.append(done)
+                self.pull(self.B, self.A)
+        self._wrap_fetch(on_chunk)
+        t = self.tap(self.A)
+        self.assertTrue(fired and len(self.offsets) > 2, self.offsets)
+        self.assertEqual(t["state"], "done", t)
+        with self.w.on(self.B):
+            self.assertEqual(wordjobs.pack_state("it", "en")["state"], "current")
+
+    def test_a_cut_fetch_goes_on_from_what_arrived_even_after_a_sync(self):
+        self.pack(self.A, extra=self.extra(8))
+        self.pull(self.B, self.A)
+        cut = []
+
+        def on_chunk(done, total):
+            if not cut and done >= 3 * 4096:
+                cut.append(done)
+                raise RuntimeError("the app stopped")
+        self._wrap_fetch(on_chunk)
+        t = self.tap(self.A)
+        self.assertEqual(t["state"], "failed", t)
+        self.pull(self.B, self.A)                          # the sync at the app's next start
+        self.offsets = []
+        t = self.tap(self.A)
+        self.assertEqual(t["state"], "done", t)
+        self.assertEqual(self.offsets[0], cut[0], "it went on from what arrived, not from zero: %s" % self.offsets[:3])
+        with self.w.on(self.B):
+            self.assertEqual(os.listdir(os.path.join(X._home(), syncpacks.PARTS)), [], "no part left behind")
+            # a restart that cut it: its recipe says how it goes on (lib/tasks.py resumer)
+            self.assertEqual(tasks.get(t["id"])["resume"]["kind"], syncpacks.RESUME_KIND)
+
 
 if __name__ == "__main__":
     unittest.main()
