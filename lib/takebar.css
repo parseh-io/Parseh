@@ -57,3 +57,5 @@ a.tb-sub::after { content: ' ›'; }
 #cards > .app-else, #deck-cards > .app-else { padding: .8rem 1rem; border-radius: 14px; display: flex; flex-direction: column; gap: .3rem; }
 /* the Take all task's buttons (lib/tasklist.js) take the finger too */
 .tb-tasks .parseh-btn { min-height: 48px; padding: 0 1rem; }
+/* from a tablet's width the chips wrap: all of them in sight, none scrolled away */
+@media (min-width: 600px) { .tb-chips { flex-wrap: wrap; overflow-x: visible; } }
