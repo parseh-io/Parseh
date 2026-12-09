@@ -186,7 +186,11 @@ try {
         const openNow = await page.evaluate(k => { const n = [...document.querySelectorAll('.tb-item')].find(x => x._tb && x._tb.key === k); return n && !n.classList.contains('tb-folded'); }, target);
         assert(openNow, door + ': with the search cleared its language stays open (chosen by the filter)');
         await page.evaluate(k => { const n = [...document.querySelectorAll('.tb-item')].find(x => x._tb && x._tb.key === k);
-          window.scrollTo(0, n.getBoundingClientRect().top + scrollY - 200); }, target);
+          // the window, or the panel the list sits in (Settings beside its list on a tablet)
+          let sc = null;
+          for (let e = n.parentElement; e && e !== document.body; e = e.parentElement) {
+            const oy = getComputedStyle(e).overflowY; if ((oy === 'auto' || oy === 'scroll') && e.scrollHeight > e.clientHeight + 1) { sc = e; break; } }
+          if (sc) sc.scrollTop += n.getBoundingClientRect().top - 200; else window.scrollTo(0, n.getBoundingClientRect().top + scrollY - 200); }, target);
         await sleep(900);
         const before = await page.evaluate(k => Math.round([...document.querySelectorAll('.tb-item')].find(x => x._tb && x._tb.key === k).getBoundingClientRect().top), target);
         await page.goto(dev.base + '/m/', {waitUntil: 'domcontentloaded'});
