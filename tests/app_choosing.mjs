@@ -184,7 +184,9 @@ try {
   await shot('settings-one-list');
   await dev.open('/m/books/');
   await until(() => page.evaluate(() => !!document.querySelector('.tb-shelf [data-ah-del][data-ah-item="book:persian/fa-02"]')), 15000);
-  if (await page.evaluate(() => document.querySelector('[data-ah-item="book:persian/fa-02"]').classList.contains('tb-folded'))) await tap('.tb-head[data-tb-group="fa"]');
+  // its group opened (the take bar's: the book's own language, which this suite's copies leave as the seeded book's)
+  const grp = await page.evaluate(() => { const n = document.querySelector('[data-ah-item="book:persian/fa-02"]'); return n.classList.contains('tb-folded') ? n._tbg : null; });
+  if (grp !== null) await tap('.tb-head[data-tb-group="' + grp + '"]');
   await hold('.tb-shelf [data-ah-item="book:persian/fa-02"]');
   const bar = await page.evaluate(() => [...document.querySelectorAll('.dk-actionbar')].filter(b => !b.hidden).map(b => b.textContent).join('|'));
   assert(/Where it is/.test(bar) && /Delete…/.test(bar) && !/Remove from this device|Leave on|Take/.test(bar),
