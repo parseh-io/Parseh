@@ -96,11 +96,11 @@ Parseh-mine's update from GitHub; everything under *Afterwards*.
 
   (Any Chrome or Chromium the system has does as well:
   `export CHROME_BIN=/usr/bin/chromium`, say.)
-- **A WebKit** (Safari's engine) for `tests/ipad_narration.mjs` alone (a0.8.1): Playwright's own, version 1.52's
+- **A WebKit** (Safari's engine) for `tests/ipad_narration.mjs` (a0.8.1) and `tests/words_ipad.mjs` (a0.8.3): Playwright's own, version 1.52's
   build, in a folder named by `PLAYWRIGHT_BROWSERS_PATH`. On a Linux newer than Playwright knows, it is launched as
   Ubuntu 24.04's (`PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-x64`,
   `PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=1`), with the libraries it lacks copied into its own `sys/lib`.
-  Without it the suite says so and is red: an iPad's narration is held by nothing else.
+  Without it the suites say so and are red: an iPad's narration and its Words page held sideways are held by nothing else.
 - **A temporary folder with room.** The browser suites write big
   temporary files — a 200 MB download the phone is made to keep, a
   browser profile per suite — into `TMPDIR`. Where `/tmp` is a memory disk
@@ -331,8 +331,8 @@ red mended afterwards begins again here, as 4 says.
    installs and pair them), `tests/test_devices_page.py` (also once more
    as `DEVICES_REAL=1 python3 -m unittest tests/test_devices_page.py`,
    with the real lanes in place of the fakes) and `tests/test_localhttp.py`.
-   Their browser suites, `tests/devices_page.mjs`, `tests/sync_jobs_page.mjs`
-   and `tests/localhost_move.mjs`, run in 3.
+   Their browser suites, `tests/devices_page.mjs`, `tests/devices_sync_outcome.mjs`,
+   `tests/sync_jobs_page.mjs` and `tests/localhost_move.mjs`, run in 3.
 2. The smoke test:
 
    ```bash
