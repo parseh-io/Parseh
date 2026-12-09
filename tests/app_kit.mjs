@@ -28,7 +28,9 @@
 import { startDevice, settle, FORMS } from './applaunch.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const EXPECT = {'phone': 'narrow', 'phone-sideways': 'short', 'tablet': 'medium', 'tablet-sideways': 'wide', 'split': 'medium'};
+const EXPECT = {'phone': 'narrow', 'phone-sideways': 'short', 'tablet': 'medium', 'tablet-sideways': 'wide', 'split': 'medium',
+               // the take bar's widths (a0.8.3 item 5, applaunch.mjs `extra`): a small tablet upright, an iPad mini sideways
+               'tablet-768': 'medium', 'tablet-1133': 'wide'};
 const results = [];
 let UNDER_BROKEN = false;     // a broken kit's checks are expected to fail: said as such, then counted as one
 function check(name, ok, detail = '') {
