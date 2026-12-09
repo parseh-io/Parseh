@@ -37,7 +37,7 @@ def say(t):
     state = t.get("state")
     again_label = t.get("again_label") or LABELS["again"]
     if _download(t) and state in tasks.LIVE and not (state == "waiting" and t.get("unmetered")):
-        return t.get("line") or "", [("stop", LABELS["stop"])]
+        return ("Resumed after Parseh restarted" if t.get("resumed") else t.get("line") or ""), [("stop", LABELS["stop"])]
     if state == "waiting" and t.get("unmetered"):
         return t.get("line") or "Waiting for Wi-Fi", [("mobile", LABELS["mobile"]), ("cancel", LABELS["cancel"])]
     if state in tasks.LIVE:

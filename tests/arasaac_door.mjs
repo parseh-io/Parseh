@@ -9,7 +9,8 @@
 //   b) the size line follows a tick and a size, from the server's plan
 //   c) fetching: Get it -> a bar that moves (the word list, then the pictures by number), Stop, the
 //      controls shut while it runs, then Installed with its counts, Update and Remove…
-//   d) Stop keeps the promise: stopped, not failed, kept, and Carry on fetches only the rest
+//   d) Stop keeps the promise: stopped, not failed, kept, and Carry on fetches only the rest; the piece every
+//      download has (a0.8.3) shows it stopped, with its bar, and its Start again fetches only the rest
 //   e) a host that fails is said in a sentence and Try again works
 //   f) installed: Remove… asks first; Keep it keeps; one language's words go and the pictures stay;
 //      everything goes and the page is as it was
@@ -255,6 +256,18 @@ async function suite(phone) {
       assert((await stats()).files > 0, 'files are on the disk');
       const kept = (await stats()).files;
       eq(await page.locator('#ar [data-get]').textContent(), 'Carry on', 'the button says Carry on');
+      // EVERY DOWNLOAD'S PIECE (a0.8.3 item 6, lib/tasklist.js): the stopped fetch is a task kept for Start again,
+      // which goes on from the pictures here (a restart that cut it goes on by itself the same way)
+      await until(async () => (await page.locator('#ar-left [data-task-state="stopped"]').count()) === 1, 'the piece has the stopped fetch', 20000);
+      has(await text('#ar-left .ptask-say'), 'Stopped: ' + kept + ' of 80 are here and are kept', 'it says what is kept');
+      eq(await page.locator('#ar-left progress.ptask-bar').count(), 1, 'with its bar');
+      eq(await page.locator('#ar-left [data-task-do="go-on"]').textContent(), 'Start again', 'and Start again');
+      await shot('d-stopped-piece');
+      await h.send({cmd: 'reset_stats'});
+      await page.click('#ar-left [data-task-do="go-on"]');
+      await installed();
+      eq((await stats()).pictures, 80 - kept, 'Start again fetched only the pictures that were not here');
+      await until(async () => (await page.locator('#ar-left [data-task]').count()) === 0, 'and the piece is empty once done', 20000);
       await h.send({cmd: 'slow', seconds: 0});
       await h.send({cmd: 'clear'}).catch(() => {});
     });

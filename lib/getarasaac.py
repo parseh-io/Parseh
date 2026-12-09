@@ -788,7 +788,7 @@ def _as_task(cancel, locales, resolution, update, ids=None, refresh=False):
     with _LOCK:
         started = JOB.get("started")
     tid = tasks.start("arasaac", "starting…", lambda t: _task(t, cancel), resume=recipe, label=label, act=None,
-                      shown_as="arasaac:get@%.3f" % (started or 0), unit="items")
+                      shown_as="arasaac:get@%.3f" % (started or 0), unit="items", same=TASK_KIND)
     with _LOCK:
         JOB["task"] = tid
 

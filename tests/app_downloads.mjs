@@ -128,10 +128,18 @@ try {
   /* ---------------- 7: the app stopped in the middle ---------------- */
   console.log('7 a fetch cut by the app stopped goes on by itself');
   const before = partSize();
+  let low = Infinity, watching = true;
+  (async () => { while (watching) { const s = partSize(); if (s) low = Math.min(low, s); await sleep(50); } })();
   await dev.killBySystem();
   await until(async () => partSize() > before + 1e6 || partSize() === 0, 60000, 'the fetch going on after the start');
+  watching = false;
+  check(low >= before, 'after the start it went on from the part (never under ' + before + ': ' + low + ')');
   await dev.open('/words/it-en/');
-  await page.waitForSelector('[data-pack-state="current"]', {timeout: 90000});
+  await page.waitForSelector('[data-pack-state="current"]', {timeout: 90000}).catch(async e => {
+    await page.screenshot({path: SHOTS + '/7-after-kill-FAILED.png'});
+    console.log((await page.locator('body').innerText()).slice(0, 1500));
+    throw e;
+  });
   check(true, 'after the kill, it went on by itself from ' + before + ' bytes and the pack came');
   await page.setViewportSize({width: 1280, height: 800});
   await page.screenshot({path: SHOTS + '/7-done-wide.png'});

@@ -277,7 +277,37 @@ def _thread(t, fn):
     th.start()
 
 
+def _same(t):
+    """What work a record is (a0.8.3 item 6): its `same` field, else its recipe without `fresh`."""
+    if t.get("same"):
+        return str(t["same"])
+    r = t.get("resume")
+    if not isinstance(r, dict):
+        return None
+    return json.dumps({k: v for k, v in r.items() if k != "fresh"}, sort_keys=True)
+
+
+def _replace_ended(same):
+    """The same work started anew: its stopped or failed records leave the pages (no Start again beside a running
+    one).  Each is dismissed, not cancelled: nothing of what arrived is thrown away."""
+    if not same:
+        return
+    with _LOCK:
+        mem = {k: v for k, v in _TASKS.items()}
+    seen = set()
+    for t in list(mem.values()) + _records():
+        if t["id"] in seen:
+            continue
+        seen.add(t["id"])
+        t = mem.get(t["id"], t)
+        if t.get("state") in ("stopped", "failed") and not t.get("dismissed") and _same(t) == same:
+            with _LOCK:
+                t["dismissed"] = True
+            _write(t)
+
+
 def start(kind, line, work, expect=None, resume=None, label=None, act="install", **fields):
+    _replace_ended(_same(dict(fields, resume=resume)))
     tid = secrets.token_hex(8)
     t = dict(fields)
     t.update(id=tid, kind=kind, state="running", line=line, label=label or line, done=0, total=0, at=time.time(),
