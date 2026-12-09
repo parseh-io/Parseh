@@ -352,7 +352,7 @@ w.close(); print('1')`, Pt);
   const drawn = await reloaded(60000) && await until(() => navAt && elseAt.some(t => t > navAt), 20000);
   page.off('framenavigated', onNav);
   page.off('response', onElse);
-  const cardNow = () => until(() => page.evaluate(() => ({plain: !!document.querySelector('.m-shelf .m-book[data-book="english/mini-far"]'),
+  const cardNow = () => until(() => page.evaluate(() => ({plain: !!document.querySelector('.tb-shelf .m-book[data-book="english/mini-far"], .m-shelf .m-book[data-book="english/mini-far"]'),
     dashed: !!document.querySelector('.app-else[data-owner="book:english/mini-far"]')})).then(c => c.plain && !c.dashed ? c : null), 10000);
   const became = drawn && await cardNow();
   if (!assert(became, 'its card became an ordinary card (the shelf drawn again ' + ((Date.now() - t3) / 1000).toFixed(1) + ' s after its book.json came' +
