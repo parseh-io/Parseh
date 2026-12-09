@@ -76,6 +76,9 @@ From the top:
   today.
 - **Levels** and **Topics**: what there is to learn, and how much of it
   you know ([Levels and topics](levels-and-topics.md)).
+- **Your books and videos**: which of your glossed books and videos the
+  pack uses, now and at the next build
+  ([Choosing your books and videos](practice-pack.md#choosing-your-books-and-videos)).
 - **The placement test**: a short test, so you do not begin with words
   you already know ([The placement test](placement.md)).
 - **Where the levels come from** and **A machine's reading** say what
