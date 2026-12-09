@@ -2655,8 +2655,27 @@ def _plock(partner):
 def _note(partner, **kw):
     with _LOCK:
         st = _STATUS.setdefault((_home(), partner), {"partner": partner, "state": "idle", "last_ok": None,
-                                                     "last_error": None, "last": None, "why": None})
+                                                     "last_error": None, "last_error_at": None, "last": None,
+                                                     "why": None})
+        if kw.get("state") == "running":
+            st["ok_before"] = st.get("last_ok")
         st.update(kw)
+
+
+def _ended(partner, at, error=None, sending=False, **kw):
+    """How a sync with `partner` ended, for the pages (a0.8.3): a good one clears the error of an earlier one;
+    a failed one keeps the time of the last good one ("the one before succeeded at ...").  `sending`: the send
+    that follows a device's good pull failed, so the whole sync did: the good one is the one before that pull."""
+    _note(partner, **kw)
+    with _LOCK:
+        st = _STATUS[(_home(), partner)]
+        if error:
+            st["last_error"], st["last_error_at"] = error, at
+            if sending:
+                st["last_ok"] = st.get("ok_before")
+        else:
+            st["last_ok"], st["last_error"], st["last_error_at"] = at, None, None
+        return st.get("last_ok")
 
 
 def sync_from(partner, only=None, why="", wait=True, work=None, sid=None):
@@ -2751,11 +2770,12 @@ def _run(partner, p, only, why, lock, work=None, sid=None):
                         # here waits for its next call or its end, the same id, never idle in between
                         workstate.remote(partner, sid, _waiting(partner), None, have=0, size=0)
                     p.work.close()
-            _note(partner, state="idle", last=p.out,
-                  **({"last_ok": p.out["at"]} if p.out["complete"] else {"last_error": p.out["error"]}))
+            ok = _ended(partner, p.out["at"], None if p.out["complete"] else (p.out["error"] or "it stopped"),
+                        state="idle", last=p.out)
+            doc = dict(p.out, ok_before=ok) if not p.out["complete"] else p.out
             with _LOCK:
                 _db().execute("INSERT OR REPLACE INTO runs VALUES (?,?)",
-                              (partner, json.dumps(p.out, ensure_ascii=False)))
+                              (partner, json.dumps(doc, ensure_ascii=False)))
         finally:
             with _STAGING_GUARD:
                 _STAGING_USERS.pop(p, None)
@@ -2978,7 +2998,10 @@ def push(partner, only=None, why="", work=None):
             work.close()
         lock.release()
     _hooks(AFTER_PUSH, partner, out)
-    _note(partner, sent=out)
+    if out["error"]:
+        _ended(partner, out["at"], "not sent: %s" % out["error"], sending=True, sent=out)
+    else:
+        _note(partner, sent=out)
     return out
 
 
@@ -3087,7 +3110,8 @@ def _send_blob(partner, b, out, work):
 
 def status():
     """For the pages: {"running" (the scheduler), "partners": {id: {"state"
-    idle|running, "last_ok", "last_error", "last" (the last summary), "why",
+    idle|running, "last_ok" (the last sync that went through), "last_error" and "last_error_at" (the
+    last one's failure, None once a later one went through), "last" (the last pull's summary), "why",
     "progress" {"receiving"?, "sending"?} (the live work, by direction)}},
     "pending": count, "elsewhere": count}."""
     home = _home()
@@ -3096,9 +3120,11 @@ def status():
         for partner, doc in _db().execute("SELECT partner, doc FROM runs").fetchall():
             if partner not in parts:
                 last = json.loads(doc)
+                bad = not last.get("complete")
                 parts[partner] = {"partner": partner, "state": "idle", "last": last,
-                                  "last_ok": last.get("at") if last.get("complete") else None,
-                                  "last_error": last.get("error"), "why": None}
+                                  "last_ok": last.get("ok_before") if bad else last.get("at"),
+                                  "last_error": (last.get("error") or "it stopped") if bad else None,
+                                  "last_error_at": last.get("at") if bad else None, "why": None}
     for progress in workstate.snapshot()["work"]:
         if progress["what"] == "sync" and progress.get("partner"):   # a0.7.5: a recovery of no partner's is no row
             # both directions at once (this computer pulling from B while B pulls from it): one entry each
@@ -3234,7 +3260,7 @@ def start(tick=None, change_debounce=None):
         try:
             sync_with(pid, why=why, session=s)
         except Exception as e:                         # noqa: BLE001 -- never stops Parseh
-            _note(pid, state="idle", last_error="%s" % e)
+            _ended(pid, time.time(), "%s" % e, state="idle")
             print("!! sync with %s: %s" % (pid, e), flush=True)
         finally:
             if s is not None:
