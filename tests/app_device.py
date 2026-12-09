@@ -559,12 +559,13 @@ def take_library(dtmp, ptmp, scale=1.0):
             to = ptmp / "root/youtube/videos" / folder / vid
             shutil.copytree(vsrc, to, symlinks=True, ignore=shutil.ignore_patterns("media.*"))
             meta = json.loads((to / "video.json").read_text(encoding="utf-8"))
-            meta.update(id=vid, title=title, title_native=title, channel="%s channel %d" % (word, i % 2 + 1))
+            meta.update(id=vid, title=title, title_native=title, channel="%s channel %d" % (word, i % 2 + 1), language=code)
             (to / "video.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
             made["video"] += 1
         for i in range(n["doc"]):
             title = TAKE_FIND["doc"][1] if (code, i) == (TAKE_FIND["doc"][0], 5) else "%s · lesson %d" % (word, i + 1)
-            texts.append("---\ntitle: %s\nlang: %s\n---\n\n# %s\n\n%s" % (title, code, title, "A paragraph of notes. " * 30))
+            texts.append("---\ntitle: %s\nlang: %s\ntarget: %s\n---\n\n# %s\n\n%s" % (title, code, code, title,
+                                                                                    "A paragraph of notes. " * 30))
         for i in range(n["deck"]):
             title = TAKE_FIND["deck"][1] if (code, i) == (TAKE_FIND["deck"][0], 2) else "%s · deck %d" % (word, i + 1)
             d = decks.create_deck(title, code)

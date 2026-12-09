@@ -364,16 +364,19 @@ w.close(); print('1')`, Pt);
   console.log('\n== Settings -> What this device holds');
   await dev.open('/m/settings/holds/');
   // drawn when the page has heard what is held: waited for, not a fixed 2.5 s (too few once, after other suites)
-  await until(() => page.evaluate(() => document.querySelectorAll('.ah-kind:not([data-ah-kind=elsewhere])').length === 4 && !!document.querySelector('[data-light]')), 20000);
-  const st = await page.evaluate(() => ({kinds: [...document.querySelectorAll('.ah-kind:not([data-ah-kind=elsewhere])')].map(b => b.textContent),
+  // a0.8.3 item 5: one list under the take bar, its Kind filter standing for the rows by kind
+  await until(() => page.evaluate(() => !!document.querySelector('.ah-holdlist .tb-item') && !!document.querySelector('[data-light]')), 20000);
+  const st = await page.evaluate(() => ({kinds: [...document.querySelectorAll('select[data-tb-f="kind"] option')].map(b => b.textContent),
     sw: [...document.querySelectorAll('[data-light]')].map(i => [i.getAttribute('data-light'), i.checked]),
     bins: !!document.querySelector('.ah-binhead') && document.querySelector('.ah-binhead').compareDocumentPosition(document.querySelector('[data-bin]')) === 4}));
-  assert(st.kinds.length === 4 && /^Books · \d+ · /.test(st.kinds[0]), 'by kind: ' + st.kinds.join(' | '));
+  assert(st.kinds.length >= 4 && /^Every kind · \d+$/.test(st.kinds[0]) && st.kinds.some(k => /^Books · \d+$/.test(k)), 'by kind: ' + st.kinds.join(' | '));
   eq(st.sw, [['book', true], ['video', true], ['doc', true]], 'the three switches, on by default on a device (decision 2)');
   assert(st.bins, 'the bins come under "Recently deleted, for 30 days"');
-  await tap('.ah-kind:has-text("Books")');
-  const order = await page.evaluate(() => [...document.querySelectorAll('.ah-things:not([hidden]) .ah-thing .as-dim')].map(x => x.textContent));
-  assert(order.length >= 2, 'the books open, each with its size and state: ' + order.join(' | '));
+  await page.locator('select[data-tb-f="kind"]').selectOption('book');
+  await sleep(400);
+  const order = await page.evaluate(() => [...document.querySelectorAll('.ah-holdlist .ah-thing:not(.tb-out):not(.tb-folded) .as-dim')].map(x => x.textContent));
+  assert(order.length >= 2 && order.every(x => /^Book · /.test(x)), 'the books shown, each with its size and state: ' + order.join(' | '));
+  await page.locator('select[data-tb-f="kind"]').selectOption('');
   await shot('settings-holds');
 
   console.log('\n== the hub\'s Studio door (review lane F1, section I)');

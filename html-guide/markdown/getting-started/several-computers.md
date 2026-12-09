@@ -340,9 +340,33 @@ gains one. Decks of every language are ticked to begin with. Unticking takes
 nothing away. A thing outside every rule is said, not sent: the shelf shows
 **1 new on Desk computer** and marks its card *New*.
 
-**One list.** Settings → What this device holds lists every thing here by kind
-with its state and size, the total and the room free, then what is **On Desk
-computer only**, each with **Take**.
+**One list.** Settings → What this device holds lists every thing, here and on
+the computer, with its state and size, the total and the room free; what is
+**On Desk computer** has **Take**.
+
+**Finding your way in a big library.** Every list of things a device can take —
+the books, the videos, the studio’s documents, the exercise decks, the Words
+pairs and Settings → What this device holds — has the same bar at its head:
+
+- **Find by title or language.** Type: the list shows only what matches, as you
+  type. A language’s name in English or in its own script finds its things.
+- **The chips.** **Every language ▾** picks one language; in Settings,
+  **Every kind ▾** picks books, videos, documents, decks or Words pairs. **On this
+  device**, **Without its recordings** (a video: *Without its film*) and **On Desk
+  computer** show one state; tap the chip again to show them all. **3 new on Desk
+  computer** shows what came onto the computer since you last looked. Each chip
+  says how many it would show.
+- **Grouped by language.** Each language is a heading with its counts (*2 here ·
+  14 on Desk computer*); a long list starts folded, and a tap on a heading opens
+  or shuts it. A search or a filter opens the groups where it finds something.
+  **Show all** clears the search and the chips.
+- **Kept.** Open a thing, go back: the list is as you left it, the same search,
+  chips and open groups, at the same place.
+- **Take all, in the studio.** Under the bar, **Take all 37 shown · 12 MB** takes
+  every document the search and the chips show that is still on the computer.
+  It says the count and the size, and the room left on the device, before
+  anything is fetched. Its bar has **Stop** and **Start again**, and a download
+  cut by closing the app goes on when Parseh starts again.
 
 **From the computer.** Settings → Devices says what each device holds (*holds 12
 of 41 · 230 MB*) and has **Also on <device>…**: what you tick there is taken

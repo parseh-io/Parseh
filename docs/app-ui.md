@@ -879,6 +879,55 @@ folded the same way and given the same orders.
   row on a wide screen, the field on its own row under 540 px; 44-px targets on a touch screen, 48 px in the app.
 * **Offline**: the two files are in the app's shell (`lib/offline.py SHELL_EXTRA`).
 
+### Finding what is on <computer> (a0.8.3, item 5)
+
+The owner, 2026-12-08: with a large library the "On <computer>" cards could not be used (the studio least of all:
+every document of the computer's in one long list after the device's own). His answers of 2026-12-09: one shared
+bar, built at once, the same control in the same words and place in every door that lists things a device can take;
+*Take all N shown* in the studio only. The data and the routes stay as they were; one route is added for Take all.
+
+* **One piece**: `lib/takebar.js` and `lib/takebar.css` (`ParsehTakeBar.mount`), knowing no door. `lib/appholds.js`
+  loads them and mounts the bar on each door, in the app mode only and only with a computer paired: the books
+  (`/m/books/`), the videos (`/m/videos/`, its things under their channels' names) and a channel's page, the studio's
+  documents (`/studio/`), the decks (`/exercises/`), the Words pairs (`/words/`, the list of every language) and
+  Settings -> What this device holds.
+* **The bar**, top to bottom: **Find by title or language** (filters as typed, folded as `lib/shelffind.js` folds,
+  the language's English name, own name and code found too); the chips in one row that scrolls sideways --
+  **Every language ▾** (a select: each language with its count), **Every kind ▾** (only where there are several:
+  Settings), **On this device** · **Without its recordings** (*Without its film* on the videos; absent where a kind
+  has none: decks, Words pairs) · **On <computer>**, one at a time, tapped again to clear, and **N new on
+  <computer>** when there is something new since the last look (the shelf's *New* mark, `/m/holds/api/new`); then a
+  line saying what is shown (*12 of 360 documents shown* · **Show all**). Every chip says how many it would show.
+* **The list**: grouped by language in the registry's order, each group a 56 px heading (*▸ PERSIAN فارسی*, under it
+  *2 here · 14 on Desk computer*) that folds it; within a language what is here first, then what is on the computer,
+  and on the videos each channel's things together under its name (a link to the channel's page). A list of more
+  than 24 things starts folded; a search, a filter or a language chosen opens the groups that hold something. A
+  list where every language holds one thing (the Words pairs) stays flat. One column on a phone, two from 600 px,
+  three from 1000 px.
+* **Kept per door on this device** (`localStorage parseh_takebar:<door>`): the search, the chips, the open groups,
+  and the place -- the thing at the top of the screen and its offset, written on a scroll, a tap on a thing and
+  leaving the page. Coming back (Back, the hub, a restart) finds the list as it was, at that thing.
+* **What stands down**: on the shelves the page's cards are moved into the bar's list and the shelf's own find bar
+  (`lib/shelffind.js`: its search and order), its language headings and the head's language chips are hidden; on the
+  studio and the decks the head's language chips are hidden (the page's `hidden` is overruled inside the list) and
+  their lists stay the page's own, grouped in place and grouped again when the page redraws them. The *N new on
+  <computer>* button over the shelf is the bar's chip now. The studio's 🔍 (its server search, *in the text too*)
+  stays.
+* **Take all N shown · size** (studio only): under the bar, counting the documents the search and the chips show
+  that are on the computer (one already on the device is not counted). Its sheet says the count, the size together
+  and the room free and left after, before anything is fetched; refused when it will not fit. Then ONE task of the
+  device's, `POST /m/holds/api/take-all {owners}` (`lib/appholds.py take_all`: each document chosen at once, as a
+  Take chooses it, then fetched light one after the other), drawn under the bar by `lib/tasklist.js` (its bar, Stop,
+  Start again); a restart goes on with what is not here yet (resumer `take-all`, `serve.py`). When it ends the list
+  is drawn again, the place kept.
+* **Settings -> What this device holds**: the rows by kind and *On <computer> only* became one list of every thing,
+  here and on the computer, under the bar (the Kind filter stands for the rows by kind); each row says its kind,
+  state and size and keeps its buttons (Free, Where it is…, Take, Open).
+* **The finger**: every chip, heading and button 48 px or more; *Take all* keeps the gesture bar's inset below it.
+* **Seen** (`tests/app_takebar.mjs`): a computer holding 360 things in nine languages (`tests/app_device.py
+  take-library`), at 390, 768 and 1133 px: in each door one thing found by search, narrowed by a filter, taken, and
+  the place found again after going away and back.
+
 ### The keyboard, back, the background
 
 * **Keyboard:** the shelves' one field is the find bar's (a0.7.3, above; `/` reaches it); Add hides while the

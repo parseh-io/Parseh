@@ -47,6 +47,10 @@ export const FORMS = {
   'tablet':          {w: 800,  h: 1280, dsf: 2,     kb: 0.33, ua: UA_TABLET, label: 'tablet, upright'},
   'tablet-sideways': {w: 1280, h: 800,  dsf: 2,     kb: 0.45, ua: UA_TABLET, label: 'tablet, sideways'},
   'split':           {w: 600,  h: 900,  dsf: 2,     kb: 0.38, ua: UA_TABLET, label: 'tablet, split screen'},
+  // the owner's widths for a0.8.3 item 5 (tests/app_takebar.mjs): a small tablet upright, an iPad mini sideways;
+  // `extra`: not among dev.shots' forms
+  'tablet-768':      {w: 768,  h: 1024, dsf: 2,     kb: 0.33, ua: UA_TABLET, label: 'tablet, upright, 768', extra: true},
+  'tablet-1133':     {w: 1133, h: 744,  dsf: 2,     kb: 0.45, ua: UA_TABLET, label: 'tablet, sideways, 1133', extra: true},
 };
 // a notch (or a camera hole) at the top edge as the device is held, and the gesture bar at the bottom edge
 const INSETS = {upright: {top: 32, bottom: 24, left: 0, right: 0}, sideways: {top: 0, bottom: 24, left: 32, right: 0}};
@@ -445,7 +449,7 @@ export async function startDevice(opts = {}) {
     await Deno.mkdir(dir, {recursive: true});
     const url = dev.page.url();
     const out = [];
-    for (const form of Object.keys(FORMS)) {
+    for (const form of Object.keys(FORMS).filter(f => !FORMS[f].extra)) {
       const p = await dev.newPage(form);
       try {
         await p.goto(url, {timeout: 60000});

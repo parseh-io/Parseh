@@ -28,9 +28,11 @@
 .tb-tasks:empty { display: none; }
 
 /* the list: one column on a phone, two from a tablet upright, three sideways; the headings across */
-.tb-list.tb-list { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 10px; row-gap: 10px; align-items: start; }
-@media (min-width: 600px) { .tb-list.tb-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (min-width: 1000px) { .tb-list.tb-list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.tb-list.tb-list { display: grid !important; grid-template-columns: minmax(0, 1fr) !important; column-gap: 10px; row-gap: 10px;
+                   align-items: stretch; flex-direction: initial; }
+@media (min-width: 600px) { .tb-list.tb-list { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
+@media (min-width: 1000px) { .tb-list.tb-list { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; } }
+.tb-list > .tb-item { width: auto !important; max-width: none; min-width: 0; }
 .tb-list > * { margin-top: 0; margin-bottom: 0; }
 .tb-list > .tb-item[hidden] { display: block; }
 .tb-list > .tb-item.tb-out, .tb-list > .tb-item.tb-folded { display: none !important; }
@@ -50,3 +52,8 @@ a.tb-sub { min-height: 48px; text-decoration: none; }
 a.tb-sub::after { content: ' ›'; }
 .tb-sub[hidden] { display: none; }
 .tb-flat > .tb-item { grid-column: 1 / -1; }
+.ah-holdlist.tb-list.tb-list { grid-template-columns: minmax(0, 1fr) !important; }
+/* the documents' and the decks' lists have no shelf card padding of their own (lib/mobile.css gives the shelves') */
+#cards > .app-else, #deck-cards > .app-else { padding: .8rem 1rem; border-radius: 14px; display: flex; flex-direction: column; gap: .3rem; }
+/* the Take all task's buttons (lib/tasklist.js) take the finger too */
+.tb-tasks .parseh-btn { min-height: 48px; padding: 0 1rem; }

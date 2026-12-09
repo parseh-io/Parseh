@@ -335,38 +335,56 @@ def take_all(owners):
 
 
 def take_all_work(t):
-    """The work of take_all, at its start, after a restart and on Start again: what is still elsewhere, one by one."""
+    """The work of take_all, at its start, after a restart and on Start again: what is still elsewhere, brought by ONE
+    pull from the computer (each is chosen, so the pull takes them all at once: a document by document fetch is a
+    whole exchange each, minutes for a few dozen); the bar follows them as they arrive."""
     X = _X()
     owners = list(t.args.get("owners") or [])
     cards = {c["owner"]: c for c in elsewhere()["cards"]}
-    total = sum((cards.get(o) or {}).get("light") or 0 for o in owners) or t.record.get("total") or 0
+    light = {o: (cards.get(o) or {}).get("light") or 0 for o in owners}
+    total = sum(light.values()) or t.record.get("total") or 0
     todo = [o for o in owners if o in cards]
-    done = total - sum(cards[o].get("light") or 0 for o in todo)
-    t("Taking %d of %d" % (len(owners) - len(todo) + 1 if todo else len(owners), len(owners)), done=done, total=total)
-    for i, o in enumerate(todo):
-        t.check()
-        c = cards[o]
-        pid = c["partners"][0]["id"] if c["partners"] else None
-        P = c["partners"][0]["name"] if c["partners"] else "your computer"
-        t("Taking “%s” · %d of %d" % (c.get("title") or o, len(owners) - len(todo) + i + 1, len(owners)), done=done)
-        for _try in range(30):                      # a sync running meanwhile: this one waits its turn
-            got = X.fetch(o, pid, whole=False)
-            if not got.get("busy") or got.get("complete"):
-                break
-            t.check()
-            time.sleep(2)
-        err = got.get("error") or ("" if got.get("complete") else "it did not finish")
-        if not err and o in (got.get("failed") or {}):
-            err = got["failed"][o]
-        if err:
-            if "Unreachable" in err or "nothing answered" in err or "cannot be reached" in err:
-                err = "%s could not be reached" % P
-            raise RuntimeError("Stopped at “%s”: %s. What came stays; Start again goes on from there."
-                               % (c.get("title") or o, err))
-        done += c.get("light") or 0
-        t("Taken “%s”" % (c.get("title") or o), done=min(done, total) if total else done)
-    return {"line": "Taken: %d of %d" % (len(owners), len(owners)), "owners": owners}
+    if not todo:                                # all here already (a sync the choice asked for brought them)
+        t("Taken: %d of %d" % (len(owners), len(owners)), done=total, total=total)
+        return {"line": "Taken: %d of %d" % (len(owners), len(owners)), "owners": owners}
+    X.set_holding(take=todo)                    # chosen again: a record from before a0.8.3 item 5 had not
+    c0 = cards[todo[0]]
+    pid = c0["partners"][0]["id"] if c0["partners"] else None
+    P = c0["partners"][0]["name"] if c0["partners"] else "your computer"
 
+    def said():
+        left = {c["owner"] for c in elsewhere()["cards"]}
+        here = [o for o in owners if o not in left]
+        t("Taken %d of %d from %s" % (len(here), len(owners), P), done=min(total, sum(light[o] for o in here)) if total else None,
+          total=total or None)
+        return [o for o in owners if o in left]
+    said()
+    stop = threading.Event()
+
+    def watch():
+        while not stop.wait(1.0):
+            try:
+                said()
+            except Exception:                           # noqa: BLE001
+                pass
+    threading.Thread(target=watch, daemon=True).start()
+    try:
+        for _try in range(30):                      # a sync running meanwhile: this one waits its turn
+            t.check()
+            got = X.sync_from(pid, why="Take all")
+            if not got.get("busy"):
+                break
+            time.sleep(2)
+    finally:
+        stop.set()
+    left = said()
+    if left:
+        err = got.get("error") or "%d did not come" % len(left)
+        if "Unreachable" in err or "nothing answered" in err or "cannot be reached" in err:
+            err = "%s could not be reached" % P
+        raise RuntimeError("%d of %d taken: %s. What came stays; Start again goes on from there."
+                           % (len(owners) - len(left), len(owners), err))
+    return {"line": "Taken: %d of %d" % (len(owners), len(owners)), "owners": owners}
 
 # ------------------------------------------------------------------ Settings: by kind, biggest first
 def _tree(folder):
