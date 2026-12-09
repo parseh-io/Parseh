@@ -8,7 +8,7 @@
      R  two dictionaries being fetched, the server killed, the shell's report "metered": each row says "Waiting for
         Wi-Fi — N MB left" with Go on over mobile data and Cancel; /__work/pending needs an unmetered network;
         Cancel takes one away and its bytes stop; Go on over mobile data lets the other go -- "Resumed after Parseh
-        restarted" -- and it ends whole (its hash), every byte fetched once (the test's server counts them)
+        restarted", with Stop (a0.8.3) -- and it ends whole (its hash), every byte fetched once (the test's server counts them)
      M  Your computers: Resume large downloads on mobile data, off, turned on and off by touch, kept over a reload
      B  a backup of everything loaded from Settings → Backups, killed after two of its four parts and its file taken
         away: the row says which parts were loaded, Choose the backup again picks the file and loads the other two
@@ -19,7 +19,7 @@
         restarted" with no such button
    ON A COMPUTER (the app mode off, tests/appmode_harness.py with --http --local):
      C  a dictionary being fetched, the server killed: Settings → Reading help says "Resumed after Parseh restarted"
-        with Cancel (a computer cannot tell the network: it never waits for Wi-Fi), and it ends whole; Settings →
+        with Stop (a computer cannot tell the network: it never waits for Wi-Fi), and it ends whole; Settings →
         Network's Resume large downloads on mobile data turned on and off and kept; the word analyzers' install
         stopped by a kill on Settings → Linguistic analysis (a computer's page: a device installs none): the plain
         sentence, Install again (a stand-in that installs nothing: APPTEST_FAKE_ANALYSIS), and Cancel on another */
@@ -215,8 +215,9 @@ try {
   await tap(dev.page, btn(de.id, 'mobile'));
   const going = await until(async () => { const r = await rowFor(dev.page, 'German'); return r && r.state === 'running' && r; },
                             'German going on', 20000).catch(() => null);
-  check('Go on over mobile data: "Resumed after Parseh restarted", with Cancel only',
-        going && going.say.startsWith('Resumed after Parseh restarted') && JSON.stringify(going.offers) === '["Cancel"]', JSON.stringify(going));
+  // a download going on: Stop, which keeps what arrived for Start again (a0.8.3 item 6)
+  check('Go on over mobile data: "Resumed after Parseh restarted", with Stop only',
+        going && going.say.startsWith('Resumed after Parseh restarted') && JSON.stringify(going.offers) === '["Stop"]', JSON.stringify(going));
   await until(async () => await size(fetched + '/de.bin') === SIZE, 'German whole', 60000);
   check('German whole: its hash', await hex(await Deno.readFile(fetched + '/de.bin')) === await hex(files['de.bin']));
   // EVERY BYTE KEPT IS FETCHED ONCE: the second ask begins at the last byte the kill left on the disk, and only the rest
@@ -423,8 +424,8 @@ try {
   await bootComputer();
   await page.goto(base + '/settings/reading-help/');
   const r = await until(async () => await rowFor(page, 'Italian'), 'the resumed row', 20000).catch(() => null);
-  check('computer: "Resumed after Parseh restarted" with Cancel (never waiting for Wi-Fi)',
-        r && r.say.startsWith('Resumed after Parseh restarted') && r.state === 'running' && JSON.stringify(r.offers) === '["Cancel"]', JSON.stringify(r));
+  check('computer: "Resumed after Parseh restarted" with Stop (never waiting for Wi-Fi)',
+        r && r.say.startsWith('Resumed after Parseh restarted') && r.state === 'running' && JSON.stringify(r.offers) === '["Stop"]', JSON.stringify(r));
   await until(async () => await size(ctree + '/fake-reading/it.bin') === SIZE, 'Italian whole', 60000);
   check('computer: Italian whole, its hash', await hex(await Deno.readFile(ctree + '/fake-reading/it.bin')) === await hex(files['it.bin']));
   const itAsks = asks.filter(a => a[0] === 'it.bin');

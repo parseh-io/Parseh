@@ -24,7 +24,9 @@ the sync keeps it up to date.
   lists the paired computers that have one, each with the pack's size,
   and the room left on the device (with a warning when there is less than
   twice the size: the pack arrives beside the old one). Tap one: the page
-  shows the progress, and the pack is here. The device keeps only the
+  shows its bar, and the pack is here. It goes on if you leave the page
+  or close the app; **Stop** keeps what arrived, and **Start again** goes
+  on from there. The device keeps only the
   pack, a few tens of megabytes, never the sentences it was made from.
   A computer is listed once it has synced with the device. Until the pack
   is here, the pair's page shows only its card **The practice pack**: the

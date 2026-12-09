@@ -130,10 +130,20 @@ belongs to says so, with a button for each thing you can do:
 
 | It says | You can |
 |---|---|
-| *Resumed after Parseh restarted* | **Cancel** |
+| *Resumed after Parseh restarted* | **Cancel** (a download: **Stop**) |
 | *Waiting for Wi-Fi — 340 MB left* | **Go on over mobile data**, **Cancel** |
 | *Stopped when Parseh closed — 40 % was done* | **Go on**, **Cancel** |
+| *Stopped: 12 MB of 40 MB arrived and are kept* | **Start again**, **Cancel** |
+| *It did not finish:* and why | **Start again**, **Cancel** |
 | *Loaded the books and the videos; … were not loaded: the backup file is not here any more.* | **Choose the backup again**, **Cancel** |
+
+**Every download** — the reading help's dictionaries, sentences, models and
+frequency lists, the ARASAAC pictograms, a practice pack from a computer,
+the files a device takes from a computer — has the same piece on the page
+that started it: a bar with how much has arrived of how much, and **Stop**.
+What arrived is kept: **Start again** goes on from there, never from zero,
+on that page or after Parseh restarted. The bar is in this list too. A
+download goes on when you leave its page.
 
 **Choose the backup again** asks for the same file and loads only the parts
 that are missing. An install of the linguistic analyzers cannot go on from

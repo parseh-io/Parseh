@@ -2238,7 +2238,13 @@ as builds are** (docs/sync.md "Practice packs ride the pull"), not as a unit and
   out), with the room left, as **Get it from <computer> · 29 MB**; a tap (`POST /words/api/pack-get {from}`)
   starts a task (`syncpacks.start_get`: `sync.packs` asked afresh, the room checked -- a pressed download is
   never held back for mobile data --, the fetch, the install; no line on Devices: nothing was settled). From then on the
-  sync keeps it up to date. With no computer offering it: that a practice pack is made on a computer and
+  sync keeps it up to date.  **The fetch outlives its page** (a0.8.3 items 6 and 7): it is a task with a recipe
+  (`words-pack-get`, `syncpacks.resume_get`), so a restart that cut it goes on by itself; the page draws it with
+  every download's piece (lib/tasklist.js: bar, sizes, **Stop**, **Start again**), and a press of Get on a stopped or
+  failed one goes on under the same record (`tasks.again`).  It writes `config/sync/packs/<sha>.part` and goes on
+  from its size; a pull's sweep (`_sweep_parts`) leaves every part being written (`_FETCHING`) and every part of a
+  pack a heard computer still offers -- before a0.8.3 a sync in the middle (the app syncs when a page is left) swept
+  the part under the fetch, which then failed, and the next tap began from zero. With no computer offering it: that a practice pack is made on a computer and
   comes from a paired one -- with **Pair a computer** when none is paired, else that the paired one offered none
   so far (build it there) and, once asked, that it does not answer just now.
 - **Follows the computer it came from** (the brief's chosen 1): another computer's newer pack of the pair is
