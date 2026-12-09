@@ -28,6 +28,9 @@ THE API
     wake(reason, tid=None)   wakes the tasks waiting for `reason` (or the one `tid`, whatever it waits for).
     pending()                {"pending": n, "needs_unmetered": bool}: GET /__work/pending.
     sweep(now=None)          records that ended more than KEEP_DAYS ago go.
+    stop(tid)                **Stop** (a0.8.3 item 6): a live task is asked to stop as Cancel asks it, but it ends
+                             `stopped`, not dismissed, its leftovers kept: what arrived stays where it resumes, and
+                             the page offers **Start again** (again()), which goes on from there.
     cancel(tid)              **Cancel**: a live task is asked to stop (t.cancelled() answers True, a wait wakes and
                              raises Cancelled); an ended one is dismissed (no page offers it again).  Either way the
                              canceller its recipe names (canceller(name, fn), fn(record)) throws its leftovers away.
@@ -169,7 +172,9 @@ class Task(object):
                 t["done"] = done
             if total is not None:
                 t["total"] = total
-        activity.progress(t.get("_act"), stage=line)
+        # the Working… indicator's bar (a0.8.3 item 6): a download's bytes, or a count, wherever a total is known
+        activity.progress(t.get("_act"), stage=line, done=t.get("done") if t.get("total") else None,
+                          total=t.get("total") or None)
         _write(t)
         _changed()
 
@@ -209,7 +214,8 @@ class Task(object):
 
 def _run(t, fn):
     background.lower_this_thread()      # long work gives way to the pages (a0.7.5 P2, lib/background.py)
-    act = (activity.begin(t.get("act") or "install", t.get("label") or t.get("line") or "", stage="starting")
+    act = (activity.begin(t.get("act") or "install", t.get("label") or t.get("line") or "", stage="starting",
+                          unit=t.get("unit") if t.get("unit") in ("bytes", "items") else None)
            if t.get("act") is not None else None)
     with _LOCK:
         t["_act"] = act
@@ -224,9 +230,14 @@ def _run(t, fn):
             t.update(state="done", result=res, line=res.get("line") or "Done", done=t.get("total") or 1,
                      total=t.get("total") or 1)
     except Cancelled:
-        with _LOCK:
-            t.update(state="stopped", line="Cancelled", error="Cancelled", cancelled=True, dismissed=True)
-        _cleanup(t)
+        if t.get("_stop"):
+            # **Stop**: kept, with what arrived, for Start again (no canceller throws the parts away)
+            with _LOCK:
+                t.update(state="stopped", line=_stopped_line(t), stopped=True)
+        else:
+            with _LOCK:
+                t.update(state="stopped", line="Cancelled", error="Cancelled", cancelled=True, dismissed=True)
+            _cleanup(t)
     except Stopped as e:
         with _LOCK:
             t.update(state="stopped", line=str(e), error=str(e), stopped=True, **e.fields)
@@ -243,6 +254,7 @@ def _run(t, fn):
         with _LOCK:
             t.pop("_act", None)
             t.pop("_cancel", None)
+            t.pop("_stop", None)
             t["ended"] = time.time()
         activity.end(act, ok=t["state"] == "done")
         _write(t)
@@ -265,7 +277,37 @@ def _thread(t, fn):
     th.start()
 
 
+def _same(t):
+    """What work a record is (a0.8.3 item 6): its `same` field, else its recipe without `fresh`."""
+    if t.get("same"):
+        return str(t["same"])
+    r = t.get("resume")
+    if not isinstance(r, dict):
+        return None
+    return json.dumps({k: v for k, v in r.items() if k != "fresh"}, sort_keys=True)
+
+
+def _replace_ended(same):
+    """The same work started anew: its stopped or failed records leave the pages (no Start again beside a running
+    one).  Each is dismissed, not cancelled: nothing of what arrived is thrown away."""
+    if not same:
+        return
+    with _LOCK:
+        mem = {k: v for k, v in _TASKS.items()}
+    seen = set()
+    for t in list(mem.values()) + _records():
+        if t["id"] in seen:
+            continue
+        seen.add(t["id"])
+        t = mem.get(t["id"], t)
+        if t.get("state") in ("stopped", "failed") and not t.get("dismissed") and _same(t) == same:
+            with _LOCK:
+                t["dismissed"] = True
+            _write(t)
+
+
 def start(kind, line, work, expect=None, resume=None, label=None, act="install", **fields):
+    _replace_ended(_same(dict(fields, resume=resume)))
     tid = secrets.token_hex(8)
     t = dict(fields)
     t.update(id=tid, kind=kind, state="running", line=line, label=label or line, done=0, total=0, at=time.time(),
@@ -329,6 +371,7 @@ def load():
                     continue
                 if _auto(t):
                     t.update(resumed=True, _pending=True)
+                    t.pop("again", None)            # a restart, not a press (a resumer reads which)
                     _TASKS[t["id"]] = t
                     continue
             _close(t)
@@ -405,6 +448,35 @@ def wake(reason, tid=None):
         if n:
             _COND.notify_all()
     return n
+
+
+def _stopped_line(t):
+    done, total = t.get("done") or 0, t.get("total") or 0
+    if t.get("unit") == "bytes" and done:
+        return "Stopped: %s of %s arrived and are kept" % (activity.size(done), activity.size(total)) \
+            if total else "Stopped: %s arrived and are kept" % activity.size(done)
+    if done and total:
+        return "Stopped: %d of %d are here and are kept" % (done, total)
+    return "Stopped"
+
+
+def stop(tid):
+    """**Stop** -> the record, or None when it is not running here.  The work sees it as Cancel (t.check(),
+    t.cancelled(), a wait woken, its own `_on_cancel` hook) and ends `stopped`, kept for again()."""
+    with _COND:
+        t = _TASKS.get(tid)
+        if not t or t.get("state") not in LIVE:
+            return None
+        t["_stop"] = True
+        t["_cancel"] = True
+        _COND.notify_all()
+        hook = t.get("_on_cancel")
+    if hook:
+        try:
+            hook()
+        except Exception:                   # noqa: BLE001
+            pass
+    return _clean(t)
 
 
 def cancel(tid):

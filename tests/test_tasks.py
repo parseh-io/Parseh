@@ -269,6 +269,62 @@ class Waiting(Base):
         self.assertEqual(tasks.pending(), {"pending": 1, "needs_unmetered": True}, "read from disk")
 
 
+class StopAndStartAgain(Base):
+    """a0.8.3 item 6: **Stop** keeps the task (stopped, not dismissed, its leftovers not thrown away) for **Start
+    again**, which goes on from what arrived; the same work started anew replaces its stopped record; the page's
+    piece (lib/tasksay.py) offers Stop while it runs and Start again once stopped or failed."""
+
+    def test_stop_keeps_it_and_start_again_goes_on_from_what_arrived(self):
+        import tasksay
+        thrown = []
+        tasks.canceller("fetch-file", lambda rec: thrown.append(rec["id"]))
+        got = {"n": 0}
+
+        def work(t):
+            while got["n"] < 50:
+                t.check()
+                got["n"] += 1
+                t("Fetching", got["n"] * 1000, 50000)
+                time.sleep(0.01)
+            return {"line": "Done"}
+        tasks.resumer("fetch-file", work)
+        tid = tasks.start("fetch", "Fetching", work, resume={"kind": "fetch-file", "url": "u"}, unit="bytes")
+        while got["n"] < 5:
+            time.sleep(0.01)
+        line, offers = tasksay.say(tasks.get(tid))
+        self.assertEqual([d for d, _ in offers], ["stop"])
+        self.assertEqual(tasksay.act(tid, "stop")[0], 200)
+        t = self.until(tid, "stopped")
+        self.assertFalse(t.get("dismissed"), t)
+        self.assertEqual(thrown, [], "Stop throws nothing away")
+        self.assertRegex(t["line"], r"^Stopped: [\d.]+ kB of 50 kB arrived and are kept$")
+        line, offers = tasksay.say(t)
+        self.assertEqual(offers, [("go-on", "Start again"), ("cancel", "Cancel")])
+        self.assertEqual([x["id"] for x in tasksay.view(["fetch-file"])], [tid], "shown, for Start again")
+        at = got["n"]
+        self.assertEqual(tasksay.act(tid, "go-on")[0], 200)
+        self.until(tid, "done")
+        self.assertEqual(got["n"], 50)
+        self.assertGreater(at, 0, "it went on from %d, not from zero" % at)
+
+    def test_a_failure_offers_start_again_and_a_new_start_replaces_it(self):
+        import tasksay
+
+        def work(t):
+            t("Fetching", 10, 100)
+            raise RuntimeError("the host did not answer")
+        tasks.resumer("fetch-file", work)
+        tid = tasks.start("fetch", "Fetching", work, resume={"kind": "fetch-file", "url": "u"}, unit="bytes")
+        t = self.until(tid, "failed")
+        v = tasksay.view(["fetch-file"])
+        self.assertEqual((v[0]["say"], v[0]["failed"]), ("the host did not answer", True))
+        self.assertEqual([o["label"] for o in v[0]["offers"]], ["Start again", "Cancel"])
+        tid2 = tasks.start("fetch", "Fetching", lambda t: {}, resume={"kind": "fetch-file", "url": "u"}, unit="bytes")
+        self.until(tid2, "done")
+        self.assertTrue(tasks.get(tid)["dismissed"], "the same work started anew: the failed record leaves the page")
+        self.assertEqual(tasksay.view(["fetch-file"]), [])
+
+
 class Sweep(Base):
     def test_ended_records_go_after_keep_days_live_ones_stay(self):
         self.dir.mkdir(parents=True)

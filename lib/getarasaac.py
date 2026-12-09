@@ -73,6 +73,7 @@ only, like the rest of lib/: this runs inside serve.py's threads and from the
 command line alike.
 """
 import argparse
+import contextlib
 import email.utils
 import http.client
 import json
@@ -740,8 +741,7 @@ def start(locales, resolution=DEFAULT_RESOLUTION, update=False, ids=None, refres
             JOB.update(running=True, say="starting…", error="", stopped=False, started=time.time(), finished=None,
                        phase="words", done=0, total=None, fetched=0, same=0, missing=0, update=bool(refresh),
                        locales=list(locales), resolution=resolution, ids=len(ids))
-        threading.Thread(target=_work, args=(locales, resolution, False, cancel, ids, bool(refresh)),
-                         daemon=True).start()
+        _as_task(cancel, locales, resolution, False, ids, bool(refresh))
         return {"ok": True}, 200
     if update:
         locales = tuple(locales_here()) or locales
@@ -769,17 +769,97 @@ def start(locales, resolution=DEFAULT_RESOLUTION, update=False, ids=None, refres
         JOB.update(running=True, say="starting…", error="", stopped=False, started=time.time(), finished=None,
                    phase="words", done=0, total=None, fetched=0, same=0, missing=0, update=bool(update),
                    locales=list(locales), resolution=resolution)
-    threading.Thread(target=_work, args=(locales, resolution, update, cancel), daemon=True).start()
+    _as_task(cancel, locales, resolution, update)
     return {"ok": True}, 200
 
 
-def _work(locales, resolution, update, cancel, ids=None, refresh=False):
+# A TASK (a0.8.3 item 6, lib/tasks.py): the job outlives the page and, cut by a restart, goes on by itself; **Stop**
+# keeps every picture that arrived and **Start again** goes on from them (the pictures here are skipped), from the
+# page's own row and from every download's piece (lib/tasklist.js).  JOB stays what the pages and the Working…
+# indicator read (activity_entries), so the task registers no activity entry of its own.
+TASK_KIND = "arasaac"
+
+
+def _as_task(cancel, locales, resolution, update, ids=None, refresh=False):
+    import tasks
+    recipe = {"kind": TASK_KIND, "locales": list(locales), "resolution": resolution, "update": bool(update),
+              "ids": list(ids) if ids is not None else None, "refresh": bool(refresh)}
+    label = ("Getting the pictures for Words" if ids is not None else
+             "Updating the ARASAAC pictograms" if update else "Getting the ARASAAC pictograms")
+    with _LOCK:
+        started = JOB.get("started")
+    tid = tasks.start("arasaac", "starting…", lambda t: _task(t, cancel), resume=recipe, label=label, act=None,
+                      shown_as="arasaac:get@%.3f" % (started or 0), unit="items", same=TASK_KIND)
+    with _LOCK:
+        JOB["task"] = tid
+
+
+def _task(t, cancel):
+    import tasks
+    a = t.args
+    t.record["_on_cancel"] = cancel.set
+    last = [0.0]
+
+    def heard():
+        # the record follows the job, at most twice a second (a picture at a time would write it thousands of times)
+        now = time.monotonic()
+        if now - last[0] < 0.5:
+            return
+        last[0] = now
+        j = job()
+        t.update(line=j.get("say") or "", done=j.get("done") or 0, total=j.get("total") or 0,
+                 unit=j.get("unit") or "items")
+    _work(a.get("locales") or [], a.get("resolution") or DEFAULT_RESOLUTION, bool(a.get("update")), cancel,
+          a.get("ids"), bool(a.get("refresh")), heard=heard)
+    j = job()
+    done, total = j.get("done") or 0, j.get("total") or 0
+    if j.get("stopped") and a.get("ids") is None and not a.get("update") and j.get("phase") == "pictures":
+        # what is on the disk, not the bar's last tick (a quarter-second behind): "Stopped: 12 of 80 are here"
+        with contextlib.suppress(Exception):
+            st = status()
+            done, total = max(0, st["pictograms"] - st["pending"]), st["pictograms"] or total
+    t.update(done=done, total=total, unit=j.get("unit") or "items")
+    if j.get("stopped"):
+        if t.cancelled():
+            raise tasks.Cancelled("Cancelled")         # Stop (kept, Start again) or Cancel, as the task was asked
+        raise tasks.Stopped("Stopped when Parseh closed; what arrived is kept")
+    if j.get("error"):
+        raise RuntimeError(j["error"])
+    return {"line": "The pictograms are here"}
+
+
+def resume(t):
+    """A job a restart cut, or Start again: the job back in its table, then on from what is here."""
+    import tasks
+    a = t.args
+    with _LOCK:
+        if JOB.get("running"):
+            raise tasks.Stopped("The pictograms are being fetched already")
+        cancel = threading.Event()
+        _CANCEL["event"] = cancel
+        JOB.clear()
+        JOB.update(running=True, say="starting…", error="", stopped=False, started=time.time(), finished=None,
+                   phase="words", done=0, total=None, fetched=0, same=0, missing=0, update=bool(a.get("update")),
+                   locales=list(a.get("locales") or []), resolution=a.get("resolution") or DEFAULT_RESOLUTION,
+                   task=t.id)
+        if a.get("ids") is not None:
+            JOB["ids"] = len(a["ids"])
+    return _task(t, cancel)
+
+
+def _work(locales, resolution, update, cancel, ids=None, refresh=False, heard=None):
     def say(text):
         _note(say=str(text).strip())
+        if heard:
+            heard()
 
     def progress(done, total=None, phase="words"):
         # (lib/download.py calls a fetch's own phase "download": here it is the word lists)
-        _note(done=done, total=total, phase="words" if phase == "download" else phase)
+        # (bytes while a word list downloads; records or pictures counted otherwise: the bar says which)
+        _note(done=done, total=total, phase="words" if phase == "download" else phase,
+              unit="bytes" if phase == "download" else "items")
+        if heard:
+            heard()
     try:
         if ids is not None:
             get_pictures(ids, locales or (BASE_LOCALE,), resolution, refresh=refresh, say=say, progress=progress,
@@ -809,8 +889,11 @@ def stop():
         event = _CANCEL.get("event")
         if event is None or not JOB.get("running"):
             return False
+        tid = JOB.get("task")
+    import tasks
+    if not (tid and tasks.stop(tid)):          # Stop through its task: it ends stopped, kept, for Start again
         event.set()
-        return True
+    return True
 
 
 def stop_all(wait=2.0):
@@ -1272,6 +1355,7 @@ def activity_entries(entry, keep, now=None):
                   "Updating the ARASAAC pictograms" if j.get("update") else "Getting the ARASAAC pictograms",
                   j["started"], done=j.get("done") if not over else None, total=j.get("total") if not over else None,
                   stage=None if over else j.get("say") or None, page=SETTINGS_PAGE,
+                  unit=None if over else j.get("unit") or None,
                   finished=j.get("finished") if over else None,
                   ok=not j.get("error") and not j.get("stopped"))]
 

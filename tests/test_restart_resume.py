@@ -89,7 +89,8 @@ class ReadingHelpDownload(unittest.TestCase):
             row = [t for t in out["tasks"] if t["label"] == self.label]
             self.assertEqual(len(row), 1, out)
             self.assertIn(row[0]["say"], ("Resumed after Parseh restarted",), row)
-            self.assertEqual([o["do"] for o in row[0]["offers"]], ["cancel"])
+            # a download resumed: Stop, which keeps what arrived for Start again (a0.8.3 item 6), not Cancel
+            self.assertEqual([o["do"] for o in row[0]["offers"]], ["stop"])
         until(lambda: self.dest.exists(), limit=60, what="the whole file")
         self.assertEqual(hashlib.sha256(self.dest.read_bytes()).hexdigest(), hashlib.sha256(self.data).hexdigest())
         starts = [s for n, s in self.files.asks if n == "de.bin"]

@@ -325,6 +325,9 @@ def _queue_work(t, resumed=False):
     with _LOCK:
         _RUN["thread"] = threading.current_thread()
         _RUN["task"] = t
+    # its Stop and Cancel reach the files at once (a0.8.3 item 6: set only on a resume before, so a queue just
+    # started ran to its end)
+    t.record["_on_cancel"] = _stop_all
     try:
         _save()
         _drain(t)
@@ -334,6 +337,11 @@ def _queue_work(t, resumed=False):
             if _RUN["thread"] is threading.current_thread():
                 _RUN["thread"] = None
     if t.cancelled():
+        # what stopped stays in the record, each from its part, for Start again (resume)
+        with _LOCK:
+            kept = [{k: j.get(k) for k in ("unit", "inner", "sha", "size", "partner", "bg")}
+                    for j in _Q if j.get("stopped_all")]
+        t.update(queue=kept)
         raise tasks.Cancelled("Cancelled")
     return {"line": "Done"}
 
@@ -346,6 +354,8 @@ def resume(t):
         _RUN["thread"] = threading.current_thread()
         _RUN["task"] = t                    # a press while it waits for Wi-Fi forces it (fetch_file)
         known ={(j["unit"], j["inner"]) for j in _Q if j["state"] in ("waiting", "fetching", "editor")}
+        for j in _Q:
+            j.pop("stopped_all", None)      # a Stop's files come back below, from the record, once
         for e in t.record.get("queue") or []:
             if (e.get("unit"), e.get("inner")) in known or not e.get("sha"):
                 continue
@@ -367,7 +377,7 @@ def _stop_all():
     with _LOCK:
         for j in _Q:
             if j["state"] in ("waiting", "fetching", "editor"):
-                j.update(state="failed", error="stopped", stopped=True)
+                j.update(state="failed", error="stopped", stopped=True, stopped_all=True)
 
 
 def _drain(t=None):

@@ -31,7 +31,8 @@ moment of asking, in the shape entry() makes, so nothing is kept twice.
               compile, lookup, job (lent to a paired computer: lib/syncjobs.py) --
               what the page may draw beside it
     unit      only where `done` and `total` do not count bytes: "items" (a share
-              of work, in drawings made; lib/latexbatch.py)
+              of work, in drawings made; lib/latexbatch.py), or "bytes" (a0.8.3): a
+              download whose stage is a sentence, its bar drawn all the same
     label     what is happening, in words: "Building the PDF of ..."
     started   when, in the server's seconds (time.time())
     done      bytes so far, or None where nothing is counted
@@ -137,12 +138,13 @@ def entry(id, kind, label, started, done=None, total=None, stage=None,
     return out
 
 
-def begin(kind, label, page=None, job=None, total=None, stage=None, now=None):
-    """Something long has started -> the name to report on it by."""
+def begin(kind, label, page=None, job=None, total=None, stage=None, now=None, unit=None):
+    """Something long has started -> the name to report on it by.  `unit` "bytes" (a0.8.3 item 6): a download
+    whose stage is a sentence of its own, whose bar is drawn all the same."""
     tok = "r%d" % next(_NEXT)
     with LOCK:
         _RUNNING[tok] = entry(tok, kind, label, time.time() if now is None else now,
-                              total=total, stage=stage, page=page, job=clean_job(job))
+                              total=total, stage=stage, page=page, job=clean_job(job), unit=unit)
     return tok
 
 

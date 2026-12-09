@@ -7,6 +7,8 @@ device's Settings, the add page, Your computers -- with ONE sentence and its own
     "Resumed after Parseh restarted"                          Cancel
     "Waiting for Wi-Fi — 340 MB left"                         Go on over mobile data · Cancel
     "Stopped when Parseh closed — 40 % was done"              Go on · Cancel        (it can go on from where it was)
+    "Fetching … — 12 MB of 40 MB"   (a bar)                   Stop                  (a0.8.3 item 6: a download)
+    "Stopped: 12 MB of 40 MB arrived and are kept"            Start again · Cancel  (it goes on from what arrived)
     "... It stopped when Parseh closed."                      Install again · Cancel (it cannot: a pip install)
     "Loaded 3 of 5 parts; the backup file is not here any more."   Choose the backup again · Cancel
 
@@ -15,7 +17,7 @@ offers.  lib/tasklist.js draws them.
 """
 import tasks
 
-LABELS = {"go-on": "Go on", "again": "Start again", "mobile": "Go on over mobile data", "cancel": "Cancel",
+LABELS = {"go-on": "Go on", "again": "Start again", "stop": "Stop", "mobile": "Go on over mobile data", "cancel": "Cancel",
           "choose": "Choose the backup again"}
 
 
@@ -24,10 +26,18 @@ def _resumable(t):
     return isinstance(r, dict) and r.get("kind") in tasks._RESUMERS
 
 
+def _download(t):
+    """A download (a0.8.3 item 6): it counts bytes or items and goes on from what arrived -- Stop, then Start
+    again, which goes on from there."""
+    return _resumable(t) and not (t.get("resume") or {}).get("manual") and t.get("unit") in ("bytes", "items")
+
+
 def say(t):
     """-> (sentence, [(do, label)])."""
     state = t.get("state")
     again_label = t.get("again_label") or LABELS["again"]
+    if _download(t) and state in tasks.LIVE and not (state == "waiting" and t.get("unmetered")):
+        return ("Resumed after Parseh restarted" if t.get("resumed") else t.get("line") or ""), [("stop", LABELS["stop"])]
     if state == "waiting" and t.get("unmetered"):
         return t.get("line") or "Waiting for Wi-Fi", [("mobile", LABELS["mobile"]), ("cancel", LABELS["cancel"])]
     if state in tasks.LIVE:
@@ -43,7 +53,7 @@ def say(t):
         if t.get("fresh_only"):
             offers.append(("again", again_label))
         else:
-            offers.append(("go-on", LABELS["go-on"]))
+            offers.append(("go-on", LABELS["again"] if _download(t) else LABELS["go-on"]))
     offers.append(("cancel", LABELS["cancel"]))
     return t.get("line") or "Stopped when Parseh closed", offers
 
@@ -53,7 +63,8 @@ def view(kinds=None):
     for t in tasks.shown(kinds):
         line, offers = say(t)
         out.append({"id": t["id"], "kind": (t.get("resume") or {}).get("kind"), "label": t.get("label") or "",
-                    "state": t.get("state"), "say": line, "resumed": bool(t.get("resumed")),
+                    "state": t.get("state"), "say": line, "failed": t.get("state") == "failed", "pair": t.get("pair") or "",
+                    "key": (t.get("resume") or {}).get("key") or "", "resumed": bool(t.get("resumed")),
                     "done": t.get("done") or 0, "total": t.get("total") or 0, "unit": t.get("unit") or "",
                     "offers": [{"do": d, "label": lab} for d, lab in offers],
                     "missing": t.get("missing") or [], "loaded": t.get("loaded") or []})
@@ -78,6 +89,10 @@ def act(tid, do):
     if do == "mobile":
         if not metered.force(tid):
             # not waiting (any more): forced anyway, so a wait that is about to begin does not
+            return 200, {"ok": True, "already": True}
+        return 200, {"ok": True}
+    if do == "stop":
+        if not tasks.stop(tid):
             return 200, {"ok": True, "already": True}
         return 200, {"ok": True}
     if do == "cancel":

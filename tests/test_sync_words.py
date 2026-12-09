@@ -483,13 +483,20 @@ class Stale(unittest.TestCase):
             got.update(ids=ids, refresh=refresh)
             done.set()
             return len(ids)
-        old = (getarasaac.get_pictures, getarasaac.ARASAAC_DIR)
+        import tasks
+        from test_getarasaac import REAL_TASKS, settle_tasks
+        had = os.path.isdir(REAL_TASKS)
+        old = (getarasaac.get_pictures, getarasaac.ARASAAC_DIR, tasks.STORE)
         getarasaac.get_pictures = fake_get
         getarasaac.ARASAAC_DIR = os.path.join(self.tmp, "arasaac")
+        # the job is a task since a0.8.3: its record goes to the temporary tree, never the checkout's config/
+        tasks.STORE = os.path.join(self.tmp, "config", "tasks")
         os.makedirs(getarasaac.ARASAAC_DIR)
 
         def back():
-            getarasaac.get_pictures, getarasaac.ARASAAC_DIR = old
+            settle_tasks()
+            getarasaac.get_pictures, getarasaac.ARASAAC_DIR, tasks.STORE = old
+            self.assertTrue(had or not os.path.isdir(REAL_TASKS), "a test wrote into the checkout's config/tasks/")
         self.addCleanup(back)
         answer, status = getarasaac.start(["en"], 300, ids=[2318, 2317], refresh=True)
         self.assertEqual(status, 200, answer)

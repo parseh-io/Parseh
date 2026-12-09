@@ -2215,7 +2215,7 @@ def update_fetch(info):
     counting the bytes for the page and the activity list."""
     cancel = threading.Event()
     act = activity.begin("download", "Downloading %s %s" % (NAME, info["version"]),
-                         page=UPDATE_PAGE, total=info.get("size"))
+                         page=UPDATE_PAGE, total=info.get("size"), unit="bytes")
     with UPDATE_LOCK:
         UPDATE_FETCH.clear()
         UPDATE_FETCH.update(running=True, done=0, total=info.get("size"), error="", detail="",
@@ -2640,14 +2640,16 @@ def _reading_resume(t):
     t.update(shown_as="lookup:%s:%s@%.3f" % (kind, key, started), done=plan.get("have") or 0,
              total=plan.get("download") or 0)
     state = _reading_put(kind, key, {
-        "running": True, "say": "resumed after Parseh restarted", "error": "", "started": started,
+        "running": True, "say": "going on from what arrived" if t.record.get("again") else "resumed after Parseh restarted",
+        "error": "", "started": started,
         "phase": "download", "done": plan.get("have") or 0, "total": plan.get("download"),
         "stopped": False, "queue": None, "waiting": False, "task": t.id, "resumed": True})
     cancel = threading.Event()
     CANCELS[(kind, key)] = cancel
     left = max(0, (plan.get("download") or 0) - (plan.get("have") or 0))
     try:
-        metered.hold(t, left)
+        if not t.record.get("again"):              # Start again was pressed: it goes at once, as a Get does
+            metered.hold(t, left)
     except tasks.Cancelled:
         _reading_drop(kind, key)
         CANCELS.pop((kind, key), None)
@@ -2658,6 +2660,10 @@ def _reading_resume(t):
 tasks.resumer("reading", _reading_resume)
 # a Words practice pack whose build a restart stopped is built again (lib/wordspage.py, a0.8.0)
 tasks.resumer("wordpack", lambda t: wordspage.build_resume(t))
+# a pack fetched from a computer on a tap goes on from its part after a restart, and on Start again (a0.8.3 item 7)
+tasks.resumer("words-pack-get", lambda t: __import__("syncpacks").resume_get(t))
+# the ARASAAC pictograms a restart cut go on from the pictures here; Stop then Start again too (a0.8.3 item 6)
+tasks.resumer("arasaac", lambda t: __import__("getarasaac").resume(t))
 # **Install again** on the word analyzers a kill stopped (lib/getanalysis.py, imported only when it is pressed)
 tasks.resumer("analysis-install", lambda t: __import__("getanalysis")._again(t))
 # a film a device sent for its words is let go when its job ends (lib/jobsdoors.py, a0.7.5 P4.2)
@@ -2703,8 +2709,9 @@ def reading_stop(kind, key):
             return True
     job = reading_job(kind, key) or {}
     if job.get("task") and job.get("running"):
-        # a task (a0.7.5): its Cancel is this Stop, and wakes it from a wait for Wi-Fi too
-        tasks.cancel(job["task"])
+        # a task (a0.7.5): its Stop (a0.8.3 item 6: kept, with Start again, not dismissed), which wakes it from a
+        # wait for Wi-Fi too
+        tasks.stop(job["task"])
     cancel = CANCELS.get((kind, key))
     if cancel is None:
         return bool(job.get("task"))
@@ -3368,6 +3375,8 @@ def activity_now():
                 done=job.get("done") if running else None,
                 total=job.get("total") if running else None,
                 stage=job.get("say") or None,
+                # its bar in the Working… indicator while the bytes come (a0.8.3 item 6)
+                unit="bytes" if running and job.get("phase") in (None, "download") and job.get("total") else None,
                 page=SPEECH_PAGE if name == "speech" else READING_HELP,
                 finished=None if running else job.get("finished"),
                 # a download the person stopped did not fail, and did not
