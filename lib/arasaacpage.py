@@ -201,7 +201,8 @@ guide.</p>
     # the running one is this page's own row
     script = ('<script id="ar-state" type="application/json">%s</script>\n<script>%s</script>\n'
               '<script src="/lib/tasklist.js"></script>\n'
-              '<script>ParsehTasks.mount(document.getElementById("ar-left"), ["arasaac"], {live: false});</script>'
+              '<script>ParsehTasks.mount(document.getElementById("ar-left"), ["arasaac"], {live: false, '
+              'acted: function () { if (window.ArasaacPage) ArasaacPage.kick(); }});</script>'
               % (settingspage._in_script(v), SCRIPT))
     return settingspage.frame("Pictograms (ARASAAC) &mdash; %s settings" % settingspage.NAME,
                               '<a href="/settings/">settings</a> &middot; pictograms (ARASAAC)',
@@ -582,6 +583,8 @@ SCRIPT = r"""
     refresh().then(function () { schedule(1000); });
   }
   function lost() { asking = {kind: 'bad', said: 'The server did not answer.'}; drawn = null; draw(); }
+  // the piece every download has (lib/tasklist.js, a0.8.3 item 6): its Start again makes this page follow the job
+  window.ArasaacPage = {kick: kick};
 
   /* ---- looking through them: the picker (lib/pictograms.js) with nothing to add, over this page.  The script is fetched
      when the button is pressed, as the studio's pages fetch it: no tag of this page asks for it, so nothing of the page waits

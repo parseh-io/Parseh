@@ -40,7 +40,9 @@ async function py(args) {
 const SHOTS = Deno.env.get('HOME') + '/.cache/parseh-tests-tmp/a083-shots/C';
 await Deno.mkdir(SHOTS, {recursive: true});
 
-const dev = await startDevice({tree: 'empty', partner: true, form: 'phone', keep: !!Deno.env.get('KEEP_RUN')});
+// the ARASAAC hosts stood in for on the device (tests/app_device.py): 60 pictograms, a tenth of a second each
+const dev = await startDevice({tree: 'empty', partner: true, form: 'phone', keep: !!Deno.env.get('KEEP_RUN'),
+                               env: {TEST_ARASAAC_FAKE: '60,0.1'}});
 const PT = dev.run + '/partner', DT = dev.tree;
 const PARTS = DT + '/config/sync/packs';
 function partSize() {
@@ -143,6 +145,35 @@ try {
   check(true, 'after the kill, it went on by itself from ' + before + ' bytes and the pack came');
   await page.setViewportSize({width: 1280, height: 800});
   await page.screenshot({path: SHOTS + '/7-done-wide.png'});
+  await page.setViewportSize({width: 390, height: 844});
+
+  /* ---------------- 6: ARASAAC on the device: the piece, Stop, Start again ---------------- */
+  console.log('6 ARASAAC in the app: bar, Stop, Start again');
+  await dev.open('/m/settings/reading/');
+  const small = page.locator('[data-arasaac] [data-get-arasaac]').first();
+  await small.waitFor({timeout: 20000});
+  await small.click();
+  await page.locator('button', {hasText: /^Get ·/}).last().click();
+  const ar = page.locator('[data-tasks-left] [data-task]');
+  await until(async () => /\d+ of 60$/.test(await page.locator('[data-tasks-left] .ptask-say').textContent()) &&
+    (await ar.getAttribute('data-task-state')) === 'running', 30000, 'the pictures counted');
+  check(await page.locator('[data-tasks-left] progress.ptask-bar').count() === 1, 'the pictograms have a bar on the device: ' +
+    await page.locator('[data-tasks-left] .ptask-say').textContent());
+  await page.screenshot({path: SHOTS + '/6-arasaac-fetching-phone.png'});
+  const pill = await (await fetch(dev.base + '/__activity', {headers: {Cookie: 'parseh_app_key=' + dev.key}})).json();
+  const arAct = (pill.running || []).find(e => /ARASAAC/.test(e.label));
+  check(arAct && arAct.unit === 'items' && arAct.total === 60, 'and in the Working… indicator, counted: ' + JSON.stringify(arAct));
+  await page.locator('[data-tasks-left] [data-task-do="stop"]').click();
+  await until(async () => (await ar.getAttribute('data-task-state')) === 'stopped', 20000, 'the pictograms stopped');
+  const arSaid = await page.locator('[data-tasks-left] .ptask-say').textContent();
+  const arHere = /^Stopped: (\d+) of 60 are here and are kept$/.exec(arSaid);
+  check(arHere && +arHere[1] > 0 && +arHere[1] < 60, 'Stop kept what arrived: ' + arSaid);
+  await page.screenshot({path: SHOTS + '/6-arasaac-stopped-phone.png'});
+  await page.locator('[data-tasks-left] [data-task-do="go-on"]').click();
+  await until(async () => (await page.locator('[data-tasks-left] [data-task]').count()) === 0 ||
+    (await ar.getAttribute('data-task-state')) === 'done', 60000, 'the pictograms finished');
+  const st = (await dev.devicePost('/settings/api/arasaac/state', {})).body.arasaac;
+  check(st.state === 'installed' && st.pictograms === 60, 'Start again finished them: ' + st.state + ', ' + st.pictograms);
   console.log('\n' + n + ' checks passed');
 } finally {
   await Deno.remove(PT + '/blob-delay').catch(() => {});

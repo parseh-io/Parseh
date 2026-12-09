@@ -259,14 +259,16 @@ async function suite(phone) {
       // EVERY DOWNLOAD'S PIECE (a0.8.3 item 6, lib/tasklist.js): the stopped fetch is a task kept for Start again,
       // which goes on from the pictures here (a restart that cut it goes on by itself the same way)
       await until(async () => (await page.locator('#ar-left [data-task-state="stopped"]').count()) === 1, 'the piece has the stopped fetch', 20000);
-      has(await text('#ar-left .ptask-say'), 'Stopped: ' + kept + ' of 80 are here and are kept', 'it says what is kept');
+      const said = /Stopped: (\d+) of 80 are here and are kept/.exec(await text('#ar-left .ptask-say'));
+      assert(said && +said[1] > 0, 'it says what is kept: ' + (said && said[0]));
+      const here = +said[1];                       // the pictures (the files count the word list and the manifest too)
       eq(await page.locator('#ar-left progress.ptask-bar').count(), 1, 'with its bar');
       eq(await page.locator('#ar-left [data-task-do="go-on"]').textContent(), 'Start again', 'and Start again');
       await shot('d-stopped-piece');
       await h.send({cmd: 'reset_stats'});
       await page.click('#ar-left [data-task-do="go-on"]');
       await installed();
-      eq((await stats()).pictures, 80 - kept, 'Start again fetched only the pictures that were not here');
+      eq((await stats()).pictures, 80 - here, 'Start again fetched only the pictures that were not here');
       await until(async () => (await page.locator('#ar-left [data-task]').count()) === 0, 'and the piece is empty once done', 20000);
       await h.send({cmd: 'slow', seconds: 0});
       await h.send({cmd: 'clear'}).catch(() => {});

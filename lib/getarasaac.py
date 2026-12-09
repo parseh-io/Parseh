@@ -73,6 +73,7 @@ only, like the rest of lib/: this runs inside serve.py's threads and from the
 command line alike.
 """
 import argparse
+import contextlib
 import email.utils
 import http.client
 import json
@@ -811,7 +812,13 @@ def _task(t, cancel):
     _work(a.get("locales") or [], a.get("resolution") or DEFAULT_RESOLUTION, bool(a.get("update")), cancel,
           a.get("ids"), bool(a.get("refresh")), heard=heard)
     j = job()
-    t.update(done=j.get("done") or 0, total=j.get("total") or 0)
+    done, total = j.get("done") or 0, j.get("total") or 0
+    if j.get("stopped") and a.get("ids") is None and not a.get("update") and j.get("phase") == "pictures":
+        # what is on the disk, not the bar's last tick (a quarter-second behind): "Stopped: 12 of 80 are here"
+        with contextlib.suppress(Exception):
+            st = status()
+            done, total = max(0, st["pictograms"] - st["pending"]), st["pictograms"] or total
+    t.update(done=done, total=total, unit=j.get("unit") or "items")
     if j.get("stopped"):
         if t.cancelled():
             raise tasks.Cancelled("Cancelled")         # Stop (kept, Start again) or Cancel, as the task was asked

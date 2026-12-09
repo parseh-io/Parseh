@@ -242,6 +242,17 @@ def serve_device(tmp, port):
                 time.sleep(.1)
         syncheavy.FETCH_CUT = hold_fetch
 
+    # THE TWO ARASAAC HOSTS STOOD IN FOR (tests/arasaac_fake.py; tests/app_downloads.mjs, a0.8.3 item 6): with
+    # TEST_ARASAAC_FAKE="<n>,<seconds>", n pictograms in English, each answer that many seconds late; never the internet
+    if os.environ.get("TEST_ARASAAC_FAKE"):
+        import arasaac_fake
+        import getarasaac
+        n, _, delay = os.environ["TEST_ARASAAC_FAKE"].partition(",")
+        fake = arasaac_fake.Fake(arasaac_fake.World(int(n), ("en",)))
+        fake.world.delay = float(delay or 0)
+        getarasaac.API, getarasaac.STATIC = fake.api, fake.static
+        getarasaac.MIN_RECORDS = 5                     # a test world is small (as tests/arasaac_harness.py)
+
     # A BIG SHELF ON A SLOW DEVICE, for the start's walk alone (tests/app_latency.mjs): with <tmp>/walk-delay holding
     # seconds, the walk the server makes of the shelves when it starts (synclog's initial _scan, the one with a
     # pause) takes that long more for each thing it looks at; a sync's own scans are untouched
