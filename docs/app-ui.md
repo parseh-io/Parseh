@@ -912,12 +912,14 @@ bar, built at once, the same control in the same words and place in every door t
   studio and the decks the head's language chips are hidden (the page's `hidden` is overruled inside the list) and
   their lists stay the page's own, grouped in place and grouped again when the page redraws them. The *N new on
   <computer>* button over the shelf is the bar's chip now. The studio's 🔍 (its server search, *in the text too*)
-  stays.
+  stays. A video whose computer named no channel stands under *No channel*. A thing taken on a shelf: the page is
+  reloaded once the shelf's page has it (before, a reload could come first and show it nowhere).
 * **Take all N shown · size** (studio only): under the bar, counting the documents the search and the chips show
   that are on the computer (one already on the device is not counted). Its sheet says the count, the size together
   and the room free and left after, before anything is fetched; refused when it will not fit. Then ONE task of the
   device's, `POST /m/holds/api/take-all {owners}` (`lib/appholds.py take_all`: each document chosen at once, as a
-  Take chooses it, then fetched light one after the other), drawn under the bar by `lib/tasklist.js` (its bar, Stop,
+  Take chooses it, then all brought light by ONE pull from the computer -- one exchange per document took minutes
+  for a few dozen), drawn under the bar by `lib/tasklist.js` (its bar, Stop,
   Start again); a restart goes on with what is not here yet (resumer `take-all`, `serve.py`). When it ends the list
   is drawn again, the place kept.
 * **Settings -> What this device holds**: the rows by kind and *On <computer> only* became one list of every thing,
