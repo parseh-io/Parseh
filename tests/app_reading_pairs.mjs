@@ -1,0 +1,247 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/* THE APP OFFERS WHAT THE BROWSER OFFERS (a0.8.3, TO-DO §4): every pair of the reading help and every ARASAAC
+   download.  The app's Settings → Reading help (lib/appsettings.js drawReading) drew one pair per language -- the one
+   its shelf is glossed in, English where none -- with no picker, so English glossed in Italian (and every pair but
+   one) could not be had, nor the dictionaries and sentences of Arabic's varieties, Chinese's word models or the
+   CJKVI components; its pictograms were English only.  Driven through the launcher's harness (tests/applaunch.mjs):
+
+     * at a phone's width, by touch: English unfolded, "Glossed in" Italian picked, the English–Italian sentences
+       offered with their size, Get opens the sheet and asks the server for {code: en, gloss: it}; the pictograms'
+       Italian ticked, Get asks for the Italian words;
+     * THE TWO LISTS COMPARED for every language of lib/languages.json and every language it can be glossed in: the
+       app's rows (/m/settings/reading/ on the device, app mode on) against the computer's page
+       (/settings/reading-help/ on a second server, app mode OFF, over a copy of the same tree) -- the same rows, each
+       in the same state (here, to get, after the dictionary, not available), and each one not available says why
+       in words; the same for the shared rows, and for ARASAAC's languages and sizes;
+     * the suite's own proof: the comparison finds a row the app leaves out.
+
+     CHROME_BIN=… PARSEH_PYTHON=… deno run --allow-all tests/app_reading_pairs.mjs      (SHOTS=<dir> for screenshots) */
+import { startDevice, Server, ROOT, PY, freePort } from './applaunch.mjs';
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const SHOTS = Deno.env.get('SHOTS') || '';
+const HOME = Deno.env.get('HOME');
+const results = [];
+function check(name, ok, detail = '') {
+  results.push({name, ok: !!ok, detail});
+  console.log((ok ? '  ok   ' : '  FAIL ') + name + (detail && !ok ? ' -- ' + String(detail).slice(0, 900) : ''));
+  return !!ok;
+}
+async function waitFor(p, fn, arg, ms = 15000) {
+  try { await p.waitForFunction(fn, arg, {timeout: ms}); return true; } catch (_) { return false; }
+}
+async function tap(p, sel) {
+  const r = await p.evaluate(s => { const e = document.querySelector(s); if (!e) return null;
+    e.scrollIntoView({block: 'center'}); const b = e.getBoundingClientRect(); return {x: b.x, y: b.y, w: b.width, h: b.height}; }, sel);
+  if (!r || !r.w) throw Error('nothing to tap: ' + sel);
+  await sleep(80);
+  await p.touchscreen.tap(r.x + r.w / 2, r.y + r.h / 2);
+  await sleep(250);
+}
+async function shot(p, name) {
+  if (!SHOTS) return;
+  await Deno.mkdir(SHOTS, {recursive: true});
+  await p.screenshot({path: `${SHOTS}/${name}.png`, fullPage: true});
+}
+
+const run = HOME + '/.cache/parseh-tests-tmp/a083-B/reading-pairs-run';
+const dev = await startDevice({form: 'phone', partner: false, headless: true, run, keep: !!Deno.env.get('KEEP')});
+let computer = null;
+try {
+  /* ---------------- the computer: app mode off, over a copy of the device's tree ---------------- */
+  const ctree = run + '/computer';
+  try { await Deno.remove(ctree, {recursive: true}); } catch (_) {}
+  const made = await new Deno.Command(PY, {args: ['tests/app_device.py', 'build', ctree, 'copy:' + dev.tree], cwd: ROOT}).output();
+  if (!made.success) throw Error('the copy failed: ' + new TextDecoder().decode(made.stderr).slice(-600));
+  const cport = freePort();
+  const cenv = {...Deno.env.toObject()};
+  for (const k of Object.keys(cenv)) if (/^(PARSEH_APP|APPDEV_)/.test(k)) delete cenv[k];
+  const cbase = `http://127.0.0.1:${cport}`;
+  computer = new Server('the computer', ['tests/app_device.py', 'serve', ctree, String(cport)], cenv, run + '/computer.log',
+    async () => { const r = await fetch(cbase + '/__ready'); await r.body?.cancel(); return r.ok; });
+  await computer.start();
+  const cpage = await dev.browser.newPage({viewport: {width: 1280, height: 900}});
+
+  /* ---------------- the app, at a phone's width, by touch: English glossed in Italian ---------------- */
+  const asked = [];
+  await dev.page.route('**/lookup/api/getcorpus', r => { asked.push(r.request().postDataJSON());
+    return r.fulfill({status: 200, contentType: 'application/json', body: '{"ok":true}'}); });
+  await dev.page.route('**/settings/api/arasaac/get', r => { asked.push(r.request().postDataJSON());
+    return r.fulfill({status: 200, contentType: 'application/json', body: '{"ok":true}'}); });
+  const openReading = async () => {
+    await dev.open('/m/settings/reading/');
+    await waitFor(dev.page, () => document.querySelector('#as-reading [data-lang-card="en"]') &&
+                                  document.querySelector('#as-reading [data-ar-pick] [data-ar-go] button'), null, 20000);
+    await sleep(500);
+  };
+  await openReading();
+  if (!(await dev.page.evaluate(() => document.querySelector('[data-lang-card="en"]').open)))
+    await tap(dev.page, '[data-lang-card="en"] > summary');
+  const before = await dev.page.evaluate(() => [...document.querySelectorAll('[data-lang-card="en"] [data-item]')].map(e => e.dataset.item));
+  await dev.page.selectOption('[data-lang-card="en"] select[data-gloss="en"]', 'it');
+  await sleep(300);
+  const enit = await dev.page.evaluate(() => {
+    const c = document.querySelector('[data-lang-card="en"]');
+    const li = c.querySelector('[data-item="corpus:en-it"]');
+    return {open: c.open, items: [...c.querySelectorAll('[data-item]')].map(e => e.dataset.item),
+            text: li ? li.textContent.replace(/\s+/g, ' ').trim() : '', get: !!(li && li.querySelector('[data-get]')),
+            model: !!c.querySelector('[data-item="model:en-it"]'),
+            wide: document.documentElement.scrollWidth > window.innerWidth + 1};
+  });
+  check('en-it: English glossed in English offered no sentences (the picker was the way): ' + before.join(' '), true);
+  check('en-it: after "Glossed in" Italian, the English–Italian sentences are offered, with their size and a Get',
+    enit.open && enit.get && /English–Italian/.test(enit.text) && /MB/.test(enit.text) && enit.model && !enit.wide, JSON.stringify(enit));
+  await shot(dev.page, 'app-reading-en-it');
+  dev.setFree(16e9);
+  await tap(dev.page, '[data-item="corpus:en-it"] [data-get]');
+  await waitFor(dev.page, () => document.querySelector('.dk-sheet.dk-in [data-room]'), null, 5000);
+  const sheet = await dev.page.evaluate(() => document.querySelector('.dk-sheet.dk-in').textContent.replace(/\s+/g, ' '));
+  await shot(dev.page, 'app-reading-en-it-sheet');
+  await sleep(450);
+  await dev.page.evaluate(() => [...document.querySelectorAll('.dk-sheet.dk-in button')].find(b => /^Get/.test(b.textContent.trim())).setAttribute('data-t', '1'));
+  await tap(dev.page, '.dk-sheet.dk-in [data-t]');
+  await sleep(600);
+  check('en-it: the sheet says the size, and Get asks the server for {code: "en", gloss: "it"}',
+    /MB/.test(sheet) && asked.some(b => b && b.code === 'en' && b.gloss === 'it'), sheet.slice(0, 200) + ' | ' + JSON.stringify(asked));
+
+  // the pictograms: Italian ticked as well as English, Get asks for both
+  await openReading();
+  await dev.page.evaluate(() => document.querySelector('[data-ar-pick]').scrollIntoView({block: 'start'}));
+  await tap(dev.page, '[data-ar-lang="it"] label');
+  await waitFor(dev.page, () => document.querySelector('[data-ar-tick="it"]').checked &&
+                                document.querySelector('[data-ar-go] [data-get-arasaac]'), null, 8000);
+  await sleep(600);
+  await shot(dev.page, 'app-reading-pictograms');
+  await tap(dev.page, '[data-ar-go] [data-get-arasaac]');
+  await waitFor(dev.page, () => document.querySelector('.dk-sheet.dk-in [data-room]'), null, 5000);
+  await sleep(450);
+  await dev.page.evaluate(() => [...document.querySelectorAll('.dk-sheet.dk-in button')].find(b => /^Get/.test(b.textContent.trim())).setAttribute('data-t', '1'));
+  await tap(dev.page, '.dk-sheet.dk-in [data-t]');
+  await sleep(600);
+  const arGet = asked.find(b => b && Array.isArray(b.locales));
+  check('pictograms: Italian ticked, Get asks for the English and the Italian words',
+    arGet && arGet.locales.includes('it') && arGet.locales.includes('en'), JSON.stringify(asked));
+
+  /* ---------------- the two lists, every language, every gloss ---------------- */
+  const LANGS = Object.keys(JSON.parse(await Deno.readTextFile(ROOT + '/lib/languages.json'))).filter(k => !k.startsWith('_'));
+  await openReading();
+  // every card unfolded, "Other languages" too
+  await dev.page.evaluate(() => { document.querySelector('[data-other]').open = true;
+    document.querySelectorAll('[data-lang-card]').forEach(c => { c.open = true; }); });
+  const appRows = await dev.page.evaluate(async langs => {
+    const out = {};
+    const state = li => li.hasAttribute('data-na') ? 'na' : li.hasAttribute('data-after') ? 'after'
+      : li.querySelector('.as-progress') ? 'busy' : li.querySelector('.as-ok') ? 'have' : li.querySelector('[data-get]') ? 'get' : '?';
+    const glosses = [...document.querySelector('select[data-gloss]').options].map(o => o.value);
+    for (const code of langs) {
+      for (const g of glosses) {
+        const sel = document.querySelector(`select[data-gloss="${code}"]`);
+        if (!sel) { out[code + '/' + g] = null; continue; }
+        sel.value = g;
+        sel.dispatchEvent(new Event('change', {bubbles: true}));
+        const card = document.querySelector(`[data-lang-card="${code}"]`);
+        const rows = {};
+        card.querySelectorAll('[data-item]').forEach(li => {
+          const why = (li.querySelector('[data-why]') || {}).textContent || '';
+          rows[li.dataset.item] = state(li) + (state(li) === 'na' || state(li) === 'after' ? (why.trim() ? '+why' : '-why') : '');
+        });
+        out[code + '/' + g] = rows;
+      }
+    }
+    const shared = {};
+    document.querySelectorAll('[data-shared] [data-item]').forEach(li => { shared[li.dataset.item] = state(li); });
+    const ar = {langs: {}, sizes: [...document.querySelectorAll('[data-ar-px]')].map(r => Number(r.value))};
+    document.querySelectorAll('[data-ar-lang]').forEach(li => {
+      ar.langs[li.dataset.arLang] = li.hasAttribute('data-na') ? ((li.querySelector('[data-why]') || {}).textContent.trim() ? 'na+why' : 'na-why')
+        : li.querySelector('[data-ar-tick]') ? 'offer' : 'here';
+    });
+    return {rows: out, shared, ar, glosses};
+  }, LANGS);
+  await shot(dev.page, 'app-reading-all');
+
+  await cpage.goto(cbase + '/settings/reading-help/');
+  await waitFor(cpage, () => document.querySelector('select[data-gloss]'), null, 20000);
+  // each Open redraws the page: opened one at a time, until none is left
+  await cpage.evaluate(() => { for (let b, n = 0; (b = document.querySelector('[data-open]')) && n < 50; n++) b.click(); });
+  await sleep(500);
+  const webRows = await cpage.evaluate(async ([langs, glosses]) => {
+    const out = {};
+    const state = r => {
+      const st = r.querySelector('.st');
+      if (st && st.classList.contains('na')) return 'na';
+      if (st && (st.classList.contains('ok') || st.classList.contains('old'))) return 'have';
+      if (r.classList.contains('busy')) return 'busy';
+      if (r.querySelector('[data-get]')) return 'get';
+      return 'after';
+    };
+    for (const code of langs) {
+      for (const g of glosses) {
+        const sel = document.querySelector(`select[data-gloss="${code}"]`);
+        if (!sel) { out[code + '/' + g] = null; continue; }
+        sel.value = g;
+        sel.dispatchEvent(new Event('change', {bubbles: true}));
+        const rows = {};
+        document.querySelectorAll(`#lang-${code} [data-row]`).forEach(r => {
+          const s = state(r), why = (r.querySelector('.note') || {}).textContent || '';
+          rows[r.dataset.row] = s + (s === 'na' || s === 'after' ? (why.trim() ? '+why' : '-why') : '');
+        });
+        out[code + '/' + g] = rows;
+      }
+    }
+    const shared = {};
+    document.querySelectorAll('.shared [data-row]').forEach(r => { shared[r.dataset.row] = state(r); });
+    return {rows: out, shared};
+  }, [LANGS, appRows.glosses]);
+
+  await cpage.goto(cbase + '/settings/arasaac/');
+  await waitFor(cpage, () => document.querySelector('[data-lang]') && document.querySelector('[data-px]'), null, 20000);
+  const webAr = await cpage.evaluate(() => {
+    const langs = {};
+    document.querySelectorAll('.lang[data-lang]').forEach(d => {
+      langs[d.dataset.lang] = d.classList.contains('no') ? ((d.querySelector('.facts') || {}).textContent.trim() ? 'na+why' : 'na-why')
+        : d.querySelector('[data-tick]') ? 'offer' : 'here';
+    });
+    return {langs, sizes: [...document.querySelectorAll('[data-px]')].map(r => Number(r.value))};
+  });
+  await cpage.close();
+
+  function compare(app, web) {
+    const diffs = [];
+    const keys = new Set([...Object.keys(app), ...Object.keys(web)]);
+    for (const k of keys) {
+      const a = app[k], w = web[k];
+      if (!a || !w) { diffs.push(`${k}: app ${a ? 'drawn' : 'MISSING'}, browser ${w ? 'drawn' : 'MISSING'}`); continue; }
+      for (const id of new Set([...Object.keys(a), ...Object.keys(w)]))
+        if (a[id] !== w[id]) diffs.push(`${k} ${id}: app ${a[id] || 'absent'}, browser ${w[id] || 'absent'}`);
+    }
+    return diffs;
+  }
+  const d1 = compare(appRows.rows, webRows.rows);
+  const combos = Object.keys(webRows.rows).length;
+  check(`READING HELP: the app's rows and states equal the browser's for all ${LANGS.length} languages × ${appRows.glosses.length} glosses (${combos} pairs)`,
+    d1.length === 0 && combos === LANGS.length * appRows.glosses.length && LANGS.length >= 12, d1.slice(0, 12).join(' | '));
+  check('READING HELP: no row the app cannot get is left without its reason in words',
+    !JSON.stringify(appRows.rows).includes('-why'), JSON.stringify(appRows.rows).match(/"[^"]+":"[a-z]+-why"/g));
+  const en = appRows.rows['en/it'] || {};
+  check('READING HELP: en-it in the app: the sentences and the model to get', en['corpus:en-it'] === 'get' && /get|have/.test(en['model:en-it'] || ''),
+    JSON.stringify(en));
+  const d2 = compare({shared: appRows.shared}, {shared: webRows.shared});
+  check('READING HELP: the rows shared by every language are the same (English synonyms, CJKVI components)', d2.length === 0, d2.join(' | '));
+  const d3 = compare({ar: appRows.ar.langs}, {ar: webAr.langs});
+  check(`ARASAAC: the app offers the same languages as the browser, each in the same state (${Object.keys(webAr.langs).length} languages)`,
+    d3.length === 0 && Object.keys(webAr.langs).length === LANGS.length, d3.join(' | '));
+  check('ARASAAC: the same sizes of picture', JSON.stringify(appRows.ar.sizes) === JSON.stringify(webAr.sizes),
+    JSON.stringify([appRows.ar.sizes, webAr.sizes]));
+  check('ARASAAC: a language not offered says why, in words', !Object.values(appRows.ar.langs).includes('na-why'), JSON.stringify(appRows.ar.langs));
+
+  // the suite's own proof: a row the app left out (as before a0.8.3, the en-it sentences) is found
+  const broken = JSON.parse(JSON.stringify(appRows.rows));
+  delete broken['en/it']['corpus:en-it'];
+  check('BROKEN: the comparison finds the en-it sentences left out of the app', compare(broken, webRows.rows).some(x => /en\/it corpus:en-it: app absent/.test(x)));
+} finally {
+  if (computer) await computer.stop();
+  await dev.close();
+}
+const failed = results.filter(r => !r.ok);
+console.log(`\n${results.length - failed.length} of ${results.length} checks passed`);
+Deno.exit(failed.length ? 1 : 0);

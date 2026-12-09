@@ -77,6 +77,17 @@ def available(code):
         return False
     if code == "zh" and appmode.on() and not model_ready(code, "spacy_ontonotes"):
         return False                     # a limited APK may have the wheel but lack its offline model
+    return installed(code)
+
+
+def installed(code):
+    """Are `code`'s analyzer's packages in this Python -> bool, whether or not the models it downloads for itself
+    are here yet.  What Settings > Reading help asks before it offers those models (lib/getwords.py): in the app
+    mode available() is False until the word model is here, and asking it there made the models impossible to get
+    (a0.8.3, TO-DO §4)."""
+    b = BACKENDS.get(code)
+    if not b:
+        return False
     # find_spec remembers a miss; a package installed after startup must be
     # seen, which is the bug lib/lookup.py's connection cache once had
     importlib.invalidate_caches()

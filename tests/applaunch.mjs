@@ -77,7 +77,7 @@ async function py(args, opts = {}) {
 async function exists(p) { try { await Deno.stat(p); return true; } catch (_) { return false; } }
 
 /* AN INSTALL'S SERVER: a child process, its output kept, waited for. */
-class Server {
+export class Server {
   constructor(name, args, env, logPath, ready) {
     Object.assign(this, {name, args, env, logPath, ready});
   }
