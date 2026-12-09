@@ -216,9 +216,14 @@ class Stale(unittest.TestCase):
         self.assertEqual((st["state"], st["why"], st["action"], st["fetched_from"]),
                          ("current", "", "", "the office"), st)
         self.assertEqual(wordjobs.wordpack_stale("it", "en"), "")
-        # the same holdings on a computer would put a pack built there behind: they are really there
+        # on a computer the same pack, fetched from another computer, follows the computer that made it (a0.8.2):
+        # not behind either; but the same holdings put a pack BUILT there behind -- they are really there
         with mock.patch.object(syncpacks, "is_device", lambda: False):
-            self.assertEqual(wordjobs.pack_state("it", "en")["state"], "behind")
+            self.assertEqual(wordjobs.pack_state("it", "en")["state"], "current")
+            real_meta = wordjobs._meta
+            with mock.patch.object(wordjobs, "_meta", lambda p: {k: v for k, v in (real_meta(p) or {}).items()
+                                                               if k not in ("fetched_from", "fetched_from_id")}):
+                self.assertEqual(wordjobs.pack_state("it", "en")["state"], "behind")
         # and on the device the one thing that does: its computer offered a newer pack at the last sync
         os.makedirs(synclog.HOME, exist_ok=True)
         with open(os.path.join(synclog.HOME, syncpacks.HEARD), "w", encoding="utf-8") as fh:

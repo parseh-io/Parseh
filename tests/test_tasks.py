@@ -225,6 +225,11 @@ class Waiting(Base):
         tid = tasks.start("fetch", "Fetching a film", work, resume={"kind": "fetch-film"})
         t = self.until(tid, "waiting")
         self.assertEqual((t["waiting"], t["unmetered"]), ("waiting for Wi-Fi", True))
+        # the record says `waiting` in memory a moment before it is written (Task.wait): under load the file was
+        # read in that moment (seen in a0.8.3's full run), so the file is given the moment, and must then say it
+        end = time.time() + 5
+        while self.on_disk(tid)["state"] != "waiting" and time.time() < end:
+            time.sleep(0.02)
         self.assertEqual(self.on_disk(tid)["state"], "waiting")
         self.assertEqual(tasks.pending(), {"pending": 1, "needs_unmetered": True})
         snap = workstate.snapshot()
