@@ -1008,11 +1008,10 @@ def shelf_view(code, gloss):
      "held": [{"topic", "kind", "title", "sentences", "words", "on"}]   the books and videos the pack holds,
      "gone": words with no sentence left now, "build_gone": the same for the build's choice, on the pack as it is,
      "shelf": [{"topic", "kind", "title", "chunks", "in_pack", "on"}] | None (on a device),
-     "rebuild": true when the pack was built with another choice}."""
+     "rebuild": true when the pack and the build's choice disagree}."""
     cfg = wordstore.settings(code, gloss)
     out = {"ok": True, "study": cfg["shelf_study"], "build": cfg["shelf_build"], "device": device(),
            "held": [], "gone": 0, "build_gone": 0, "shelf": None, "rebuild": False, "pack": False}
-    built_off = None
     c = wordstore._open_pack(code, gloss)
     if c is not None:
         try:
@@ -1030,11 +1029,6 @@ def shelf_view(code, gloss):
                                      for t, title in held.items()])
             out["gone"] = len(wordstore.shelf_gone(c, cfg, off))
             out["build_gone"] = len(wordstore.shelf_gone(c, cfg, wordstore.shelf_off(c, cfg, cfg["shelf_build"])))
-            try:
-                built_off = json.loads((c.execute("SELECT value FROM meta WHERE key='shelf_off'").fetchone()
-                                        or ["{}"])[0] or "{}")
-            except (ValueError, sqlite3.Error):
-                built_off = {}
             held_topics = set(held)
         finally:
             c.close()
@@ -1046,12 +1040,10 @@ def shelf_view(code, gloss):
             r["in_pack"] = r["topic"] in held_topics
             r["on"] = not wordpack.shelf_left_out(cfg["shelf_build"], r["topic"])
         out["shelf"] = rows
-        if built_off is not None:
-            want = {r["topic"] for r in rows if not r["on"]}
-            # the shelf as the pack was built from it: a book in the pack, or left out by the build
-            was = {r["topic"] for r in rows if r["topic"] in built_off or r["topic"] in held_topics}
-            out["rebuild"] = want != set(built_off) & {r["topic"] for r in rows} or bool(
-                {r["topic"] for r in rows if r["on"]} - was)
+        if out["pack"]:
+            # BUILD AGAIN when the pack and the choice disagree: a book or video ticked that the pack does not hold, or
+            # one unticked that it holds (a video glossed later under Books only is out either way: nothing to do)
+            out["rebuild"] = any(r["on"] != (r["topic"] in held_topics) for r in rows)
     return out
 
 

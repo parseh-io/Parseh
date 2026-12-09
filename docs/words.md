@@ -1969,8 +1969,9 @@ newer change wins); no new unit, no format raise (`PACK_FORMAT` stays 3).
   it gives no topic. Every build reads it, the automatic rebuild after the sentences are fetched again
   (`wordspage.rebuild_after_corpus`) included. The pack says what it left out: `meta.shelf_off` (JSON `{topic: title}`,
   additive; a pack built before has none, read as nothing left out). Changing the choice does not make the pack
-  behind (`wordjobs._behind` does not look at it): the page says "Build again to use this choice" while what the
-  choice leaves out of the shelf differs from `meta.shelf_off`.
+  behind (`wordjobs._behind` does not look at it): the page offers **Build again** ("The pack does not follow this
+  choice yet.") while a book or video ticked is not in the pack or one unticked is (a video glossed later under Books
+  only is out either way).
 - **Afterwards: `shelf_study`** (default the same). A filter at study time over the pack as it is, as the bad-sentence
   list is: no rebuild, and it holds from the next exercise. For each book or video the pack holds (`meta.shelf` and its
   `book:`/`video:` topics) that the choice leaves out (`wordstore.shelf_off(c, cfg)`): its chunks (`ref
@@ -1987,8 +1988,7 @@ newer change wins); no new unit, no format raise (`PACK_FORMAT` stays 3).
   **Use every video**, and the count of words with no sentence left; a change is saved at once (`settings`
   `shelf_study`) and counted again. On a computer, **At the next build** lists the glossed books and videos on the
   shelf in this pair (`wordpack.shelf_list`: each with its glossed chunks, and whether the pack holds it), a box each,
-  the same two buttons, saved at once (`shelf_build`), and **Build again** when the pack was built with another
-  choice. A device shows only the first part (it builds nothing). With Books only on, each part says "A video you
+  the same two buttons, saved at once (`shelf_build`), and **Build again** when the pack does not follow it. A device shows only the first part (it builds nothing). With Books only on, each part says "A video you
   gloss later is left out too."
 - Tests: `tests/test_wordshelf.py` (the choice, the build, the filter, the count, `pair.json` through the sync),
   `tests/words_shelf.mjs` (`tests/words_shelf_harness.py`: Italian–English built by the real builder with a book and
