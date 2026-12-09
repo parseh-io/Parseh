@@ -102,11 +102,12 @@ def elsewhere():
                       "title": about.get("title") or e["unit"].split("/")[-1], "latin": about.get("latin") or "",
                       "light": about.get("light"), "heavy": about.get("heavy"), "heavy_n": about.get("heavy_n"),
                       "channel": _channel_slug(about.get("channel")) if e["kind"] == "video" else "",
+                      "channel_name": (about.get("channel") or "") if e["kind"] == "video" else "",
                       "partners": [{"id": p, "name": names.get(p, p[:8]), "reachable": reach.get(p, False)}
                                    for p in ps],
                       "as_of": max((e["about"].get(p, {}).get("at") or 0) for p in ps) if ps else None})
     return {"partners": [{"id": p, "name": n, "reachable": reach.get(p, False)} for p, n in names.items()],
-            "cards": cards}
+            "cards": cards, "languages": registry()}
 
 
 def here():
@@ -308,6 +309,65 @@ def fetch(owner, partner=None, whole=False):
     return tid
 
 
+# ------------------------------------------------------------------ a0.8.3 item 5: Take all N shown (the studio)
+TAKE_ALL = "take-all"
+
+
+def take_all(owners):
+    """The studio's *Take all N shown*: every one of `owners` still "On <computer>" taken onto this device, light, one
+    after the other, as ONE task of lib/tasks.py (its bar, Stop and Start again: lib/tasklist.js) -> its id.  Each is
+    chosen at once (syncexchange.set_holding take), as a Take chooses it: a cut fetch is brought by the next sync in
+    any case, and the task's resumer goes on after a restart with what is not here yet."""
+    import tasks
+    cards = {c["owner"]: c for c in elsewhere()["cards"]}
+    todo = [o for o in dict.fromkeys(_owner_of_page(str(o)) for o in owners or []) if o in cards]
+    if not todo:
+        raise ValueError("everything shown is on this device already")
+    for t in tasks.each():
+        if (t.get("resume") or {}).get("kind") == TAKE_ALL and t.get("state") in tasks.LIVE:
+            raise ValueError("a Take all is running already: wait for it, or stop it")
+    _X().set_holding(take=todo)
+    P = cards[todo[0]]["partners"][0]["name"] if cards[todo[0]]["partners"] else "your computer"
+    label = "Taking %d from %s" % (len(todo), P)
+    return tasks.start("holds", label, take_all_work, label=label, act=None, unit="bytes",
+                       resume={"kind": TAKE_ALL, "owners": todo},
+                       total=sum(cards[o].get("light") or 0 for o in todo))
+
+
+def take_all_work(t):
+    """The work of take_all, at its start, after a restart and on Start again: what is still elsewhere, one by one."""
+    X = _X()
+    owners = list(t.args.get("owners") or [])
+    cards = {c["owner"]: c for c in elsewhere()["cards"]}
+    total = sum((cards.get(o) or {}).get("light") or 0 for o in owners) or t.record.get("total") or 0
+    todo = [o for o in owners if o in cards]
+    done = total - sum(cards[o].get("light") or 0 for o in todo)
+    t("Taking %d of %d" % (len(owners) - len(todo) + 1 if todo else len(owners), len(owners)), done=done, total=total)
+    for i, o in enumerate(todo):
+        t.check()
+        c = cards[o]
+        pid = c["partners"][0]["id"] if c["partners"] else None
+        P = c["partners"][0]["name"] if c["partners"] else "your computer"
+        t("Taking “%s” · %d of %d" % (c.get("title") or o, len(owners) - len(todo) + i + 1, len(owners)), done=done)
+        for _try in range(30):                      # a sync running meanwhile: this one waits its turn
+            got = X.fetch(o, pid, whole=False)
+            if not got.get("busy") or got.get("complete"):
+                break
+            t.check()
+            time.sleep(2)
+        err = got.get("error") or ("" if got.get("complete") else "it did not finish")
+        if not err and o in (got.get("failed") or {}):
+            err = got["failed"][o]
+        if err:
+            if "Unreachable" in err or "nothing answered" in err or "cannot be reached" in err:
+                err = "%s could not be reached" % P
+            raise RuntimeError("Stopped at “%s”: %s. What came stays; Start again goes on from there."
+                               % (c.get("title") or o, err))
+        done += c.get("light") or 0
+        t("Taken “%s”" % (c.get("title") or o), done=min(done, total) if total else done)
+    return {"line": "Taken: %d of %d" % (len(owners), len(owners)), "owners": owners}
+
+
 # ------------------------------------------------------------------ Settings: by kind, biggest first
 def _tree(folder):
     n = 0
@@ -371,7 +431,7 @@ def kinds():
             "total": sum(k["bytes"] for k in out) + sum(w["bytes"] for w in wp if w["here"]),
             "on_partner": [dict(c, state="On " + (c["partners"][0]["name"] if c["partners"] else "your computer"))
                            for c in elsewhere()["cards"]],
-            "partners": [{"id": p, "name": n} for p, n in names.items()],
+            "partners": [{"id": p, "name": n} for p, n in names.items()], "registry": registry(),
             "fetching": [dict(j, title=_title(j["unit"])) for j in H.fetching() if j["state"] != "done"],
             "tasks": tasks()}
 
@@ -440,6 +500,17 @@ def _language(folder):
         return languages.by_folder(folder)
     except Exception:                                   # noqa: BLE001
         return None
+
+
+def registry():
+    """The languages in the registry's order, for the take bar's groups and its Language filter (lib/takebar.js):
+    [{"folder", "code", "name", "native", "dir"}]."""
+    try:
+        import languages
+        return [{"folder": L.folder, "code": L.code, "name": L.name, "native": L.native, "dir": L.dir}
+                for L in languages.LANGS.values()]
+    except Exception:                                   # noqa: BLE001
+        return []
 
 
 def _lang_names():
@@ -604,6 +675,8 @@ def api(method, path, query, body):
             return 200, {"ok": True, "answers": out}
         if what == "bin-restore":
             return 200, {"ok": True, "restored": bin_restore(str(body.get("kind") or ""), str(body.get("name") or ""))}
+        if what == "take-all":
+            return 200, {"ok": True, "task": take_all(body.get("owners") or [])}
         if what == "keep-all":
             owner = _owner_of_page(str(body.get("owner") or ""))
             on = bool(body.get("on"))

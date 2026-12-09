@@ -51,6 +51,10 @@ tests/cardkit_harness.py serve_it), never the checkout's config/.
         a shelf the size of the owner's in the device's tree <tmp> (tests/app_doors_measure.mjs, tests/app_doors.mjs):
         6 books (820 MB of narration, times <scale>), 27 videos in 6 channels, 172 studio documents and 3 decks of
         3440 exercises
+    python3 tests/app_device.py take-library <device tmp> <partner tmp> [scale]
+        a computer's library of a few hundred things over several languages (a0.8.3 item 5, tests/app_takebar.mjs):
+        books, videos in channels, studio documents and decks in nine languages, made in the partner's tree from the
+        device's seeded book and video; `scale` multiplies the counts (1 = about 360 things)
     python3 tests/app_device.py post <scheme> <port> <route> [<json>] [<key>]
         one POST to an install on 127.0.0.1 (https: its certificate is not
         checked -- it is the partner the launcher started), with the launch key
@@ -520,6 +524,56 @@ def latex_docs(tmp, n):
 # THE OWNER'S SHELF, IN SIZE (a0.8.0 U5, 2026-12-05): counted read-only in his install -- 6 books, three with their
 # narration (548, 244 and 27 MB), 27 videos (101 MB) in a few channels, 172 studio documents, 3 decks holding 3440
 # exercises.  Made from the seeded shelf's own books and video, the bytes of the recordings random.
+# a0.8.3 item 5: the library a device is to find its way through, "On <computer>"
+TAKE_LANGS = (("fa", "persian", "داستان"), ("ar", "arabic", "قصة"), ("it", "italian", "Racconto"),
+              ("fr", "french", "Conte"), ("de", "german", "Geschichte"), ("tr", "turkish", "Hikâye"),
+              ("en", "english", "Story"), ("es", "spanish", "Cuento"), ("ja", "japanese", "物語"))
+# one thing of each kind that a search is to find among the hundreds
+TAKE_FIND = {"book": ("it", "La bicicletta rossa"), "video": ("fr", "Le marché du dimanche"),
+             "doc": ("fa", "سفر به شیراز"), "deck": ("de", "Die kleine Raupe")}
+
+
+def take_library(dtmp, ptmp, scale=1.0):
+    dtmp, ptmp = Path(dtmp), Path(ptmp)
+    made = {"book": 0, "video": 0, "doc": 0, "deck": 0}
+    n = {"book": max(1, int(16 * scale)), "video": max(1, int(6 * scale)), "doc": max(1, int(12 * scale)),
+         "deck": max(1, int(6 * scale))}
+    bsrc = dtmp / "root/books/english/mini-en"
+    vsrc = next(p for p in sorted((dtmp / "root/youtube/videos/english").iterdir()) if (p / "video.json").is_file())
+    texts = []
+    import decks
+    import mobile_harness
+    decks.set_dir(ptmp / "exercises")
+    for code, folder, word in TAKE_LANGS:
+        for i in range(n["book"]):
+            title = TAKE_FIND["book"][1] if (code, i) == (TAKE_FIND["book"][0], 7) else "%s %d" % (word, i + 1)
+            to = ptmp / "root/books" / folder / ("take-%s-%02d" % (code, i))
+            shutil.copytree(bsrc, to, symlinks=True, ignore=shutil.ignore_patterns("reader", "slow.wav"))
+            meta = json.loads((to / "book.json").read_text(encoding="utf-8"))
+            meta.update(slug=to.name, title=title, title_latin=title, language=code)
+            (to / "book.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+            made["book"] += 1
+        for i in range(n["video"]):
+            title = TAKE_FIND["video"][1] if (code, i) == (TAKE_FIND["video"][0], 3) else "%s · video %d" % (word, i + 1)
+            vid = "take-%s-v%02d-c0ffee" % (code, i)
+            to = ptmp / "root/youtube/videos" / folder / vid
+            shutil.copytree(vsrc, to, symlinks=True, ignore=shutil.ignore_patterns("media.*"))
+            meta = json.loads((to / "video.json").read_text(encoding="utf-8"))
+            meta.update(id=vid, title=title, title_native=title, channel="%s channel %d" % (word, i % 2 + 1))
+            (to / "video.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+            made["video"] += 1
+        for i in range(n["doc"]):
+            title = TAKE_FIND["doc"][1] if (code, i) == (TAKE_FIND["doc"][0], 5) else "%s · lesson %d" % (word, i + 1)
+            texts.append("---\ntitle: %s\nlang: %s\n---\n\n# %s\n\n%s" % (title, code, title, "A paragraph of notes. " * 30))
+        for i in range(n["deck"]):
+            title = TAKE_FIND["deck"][1] if (code, i) == (TAKE_FIND["deck"][0], 2) else "%s · deck %d" % (word, i + 1)
+            d = decks.create_deck(title, code)
+            decks.add_item(d["folder"], d["slug"], mobile_harness.EN_DECK[0])
+            made["deck"] += 1
+    made["doc"] = len(documents(ptmp, texts))
+    print(json.dumps(made))
+
+
 OWNER = {"books": [("english", 548), ("persian", 244), ("persian", 27), ("persian", 4), ("english", 1),
                    ("english", 2)],
          "videos": 27, "video_mb": 3.7, "channels": 6, "docs": 172, "decks": (1700, 1500, 240)}
@@ -631,6 +685,9 @@ if __name__ == "__main__":
     elif len(sys.argv) in (3, 4) and sys.argv[1] == "owner-shelf":
         os.chdir(str(REPO))
         owner_shelf(sys.argv[2], float(sys.argv[3]) if len(sys.argv) == 4 else 1.0)
+    elif len(sys.argv) in (4, 5) and sys.argv[1] == "take-library":
+        os.chdir(str(REPO))
+        take_library(sys.argv[2], sys.argv[3], float(sys.argv[4]) if len(sys.argv) == 5 else 1.0)
     elif len(sys.argv) >= 5 and sys.argv[1] == "post":
         post(*sys.argv[2:7])
     else:

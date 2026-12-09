@@ -671,7 +671,7 @@ STATIC_FILES = {"/lib/words.js", "/lib/words.css",  # the Words door's pages (li
                 # and the way a film or a sound is SENT when it is not named by a path
                 "/youtube/lib/subtitletracks.js", "/youtube/lib/addfilm.js", "/youtube/lib/addfilm.css"}
 # what a device holds (a0.7.1, 4A: lib/appholds.py's page side; appbridge.js loads it in the app mode only)
-STATIC_FILES |= {"/lib/appholds.js", "/lib/appholds.css", "/lib/syncprogress.js"}
+STATIC_FILES |= {"/lib/appholds.js", "/lib/appholds.css", "/lib/syncprogress.js", "/lib/takebar.js", "/lib/takebar.css"}
 # a video's language: the question before it is filed and the change afterwards (a0.7.3, P2), on the add pages
 # and the player, the computer's and a device's
 STATIC_FILES |= {"/lib/vidlang.js"}
@@ -2662,6 +2662,7 @@ tasks.resumer("reading", _reading_resume)
 tasks.resumer("wordpack", lambda t: wordspage.build_resume(t))
 # a pack fetched from a computer on a tap goes on from its part after a restart, and on Start again (a0.8.3 item 7)
 tasks.resumer("words-pack-get", lambda t: __import__("syncpacks").resume_get(t))
+tasks.resumer("take-all", lambda t: __import__("appholds").take_all_work(t))      # a0.8.3 item 5: the studio's Take all
 # the ARASAAC pictograms a restart cut go on from the pictures here; Stop then Start again too (a0.8.3 item 6)
 tasks.resumer("arasaac", lambda t: __import__("getarasaac").resume(t))
 # **Install again** on the word analyzers a kill stopped (lib/getanalysis.py, imported only when it is pressed)
