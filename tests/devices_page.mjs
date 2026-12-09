@@ -95,7 +95,7 @@ try {
   eq(await p.locator('[data-name]').inputValue() !== '', true, 'this computer has a name in the box');
   has(await p.locator('[data-partner="p-laptop"]').textContent(), 'laptop', 'the partner is listed');
   assert(/does not answer now|not tried yet/.test(await p.locator('[data-partner="p-laptop"]').textContent()), 'with whether it answers');
-  has(await p.locator('[data-partner="p-laptop"]').textContent(), 'last synced never', 'and when it last synced');
+  has(await p.locator('[data-partner="p-laptop"]').textContent(), 'not synced yet', 'and that it has not synced yet');
   eq(await p.locator('[data-questions]').count(), 0, 'no questions');
   eq(await p.locator('li[data-settled]').count(), 3, 'three lines of what sync settled');
   has(await p.locator('li[data-settled="s1"]').textContent(), 'The change on laptop is newer, so it replaced this computer’s, which is kept for a day and as a diff file.', 'the newer one won');

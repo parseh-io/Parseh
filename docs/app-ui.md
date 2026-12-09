@@ -944,7 +944,8 @@ Sheets and dialogs are the kit's. The QR scanner is **the app's own screen**, fu
 
 * **This device**: its name, which partners see, with *Rename*. *Give it its own identity* is absent: the app gives
   the identity (`PARSEH_APP_DEVICE`).
-* **Each partner**: a card with its state (*reachable*, *cannot be reached*, *away since …*), when it last synced,
+* **Each partner**: a card with its state (*reachable*, *cannot be reached*, *away since …*), how its last sync
+  ended (*synced 5 min ago*, or *the last sync failed 2 min ago: <why> · the one before succeeded 1 h ago*),
   what it holds that this device leaves out; *Sync now*, and *Forget…* (a dialog: nothing is deleted on either).
   *Sync now with every computer* when there are several.
 * **Syncing in the background**: drawn **only when `ParsehApp.backgroundSync` is there and a partner is paired**.

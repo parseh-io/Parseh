@@ -230,6 +230,11 @@ html[data-mode=mobile] body[data-page=words-study] :is(.dk-answerbar,#cram-actio
 html[data-mode=mobile] body[data-page=words-study] .dk-study-page{padding-bottom:260px}
 /* a phone held sideways: the bar is a column (mobile.css); the Words door's buttons above Skip, in its order */
 @media (orientation:landscape) and (min-width:600px){
+  /* the page keeps clear of that column, as a deck's study page does (mobile.css names body[data-page=study] and
+     cram only): without it the page stayed centred at its own width, and the column's white band lay over the
+     exercise box's right edge -- 54 px of it on an iPad mini held sideways, 180 px on a phone (a0.8.3) */
+  html[data-mode=mobile] body[data-page=words-study] .dk-study-page:has(#study-actions:not([hidden])){
+    max-width:none;margin:0;padding-inline:16px calc(var(--rail,196px) + 16px)}
   html[data-mode=mobile] body[data-page=words-study] .dk-answerbar{grid-template-rows:none;align-content:end}
   html[data-mode=mobile] body[data-page=words-study] .dk-answerbar #btn-origin{grid-row:1;grid-column:1}
   /* its cell is half a 196 px column: the words wrap onto two lines rather than run out of it */

@@ -815,9 +815,16 @@ sync_now(partner=None, wait=False)  # "sync now"; wait=True -> {partner: summary
 sync_from(partner, only=None, why="", wait=True) -> summary   # one pull
 sync_with(partner, why="") -> summary                           # pull, then nudge (a device that only calls: pull,
                                                                 # then send, in ONE live record: never idle between)
-status() -> {"running", "partners": {id: {"state","last_ok","last_error","last","why",
+status() -> {"running", "partners": {id: {"state","last_ok","last_error","last_error_at","last","why",
               "progress"? {"receiving"?, "sending"?}}}, "pending", "elsewhere"}
 ```
+
+How the last sync ended (a0.8.3): `last_ok` is the time of the last sync that went through; `last_error` and
+`last_error_at` are the newest failure, and a later good sync clears both. A device's send that fails after a good
+pull makes the whole sync a failure: its `last_ok` goes back to the one before. A failed pull's stored summary
+(`runs`) carries `ok_before`, so after a restart the page still says when the one before succeeded. Settings →
+Devices and the app's *Your computers* draw it as one phrase: *synced today 10:42 · all received*, or *the last
+sync failed today 10:40: <why> · the one before succeeded …* (the why without its list of addresses).
 
 A summary is `{"partner", "taken", "adopted", "held", "waiting", "elsewhere",
 "failed" {uid: reason}, "complete", "error", "blobs" {"chunks", "bytes",

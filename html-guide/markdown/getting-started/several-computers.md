@@ -79,6 +79,12 @@ says what it waits for: **Getting ready to sync…**, **Waiting for the other co
 earlier…** while Parseh puts the last write right; its pages open meanwhile, and the next sync
 waits for it.
 
+Each partner's row also says how its last sync ended. After a good one it says *synced today
+10:42 · all received*, or what is still waiting. After one that failed it says why and when the
+one before went through, for example *the last sync failed today 10:40: Unreachable: laptop did
+not answer within 30 s · the one before succeeded yesterday 21:10*. The next good sync replaces
+that line.
+
 ### In the app's notification
 
 On a phone or tablet, the Android app shows what Parseh does in the background in a notification

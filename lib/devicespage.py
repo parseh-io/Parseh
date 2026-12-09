@@ -862,6 +862,23 @@ SCRIPT = r"""
       box.appendChild(row);
     }).catch(function (e) { say(e.message, true); });
   }
+  // how the last sync with a partner ended, in words (a0.8.3): a good one says what came, a failed one says why and
+  // when the one before went through; a good sync clears an earlier failure (syncexchange.status: "last_ok" is the
+  // last that went through, "last_error"/"last_error_at" the newest failure, gone once a later one went through)
+  function ended(s) {
+    var ok = typeof s.last_ok === 'number' ? s.last_ok : null;
+    var badAt = typeof s.last_error_at === 'number' ? s.last_error_at : null;
+    if (s.last_error && (!ok || !badAt || badAt >= ok)) {
+      return ['the last sync failed' + (badAt ? ' ' + short(badAt) : '') + ': ' + String(s.last_error).replace(/ \(.*\)$/, '').replace(/\.$/, ''),
+              ok ? 'the one before succeeded ' + short(ok) : 'none has succeeded yet'];
+    }
+    if (!ok) return ['not synced yet'];
+    var l = s.last || {}, left = [];
+    var waiting = (l.held || []).length + (l.waiting || []).length, failed = Object.keys(l.failed || {}).length;
+    if (waiting) left.push(waiting + ' waiting');
+    if (failed) left.push(failed + ' not taken');
+    return ['synced ' + short(ok) + ' · ' + (left.length ? left.join(', ') : 'all received')];
+  }
   function drawPartners(st, ov) {
     var status = (ov.status || {}).partners || {};
     var held = {};
@@ -880,10 +897,9 @@ SCRIPT = r"""
         reach = (p.away ? 'away: it last called ' : 'it called ') + when(p.last_seen) +
                 ' · it only calls: it syncs when it calls this computer';
       }
-      var bits = [reach, 'last synced ' + when(s.last_ok || p.last_ok)];
+      var bits = [reach].concat(ended(s));
       if (s.state === 'running') bits.push('syncing now');
       if (held[p.id]) bits.push('holds ' + held[p.id] + ' thing' + (held[p.id] === 1 ? '' : 's') + ' this computer leaves out');
-      if (s.last_error) bits.push('last error: ' + s.last_error);
       if (dv.send_only) bits.push('send only: it never takes jobs');
       if (dv.holds_little) bits.push('holds little: it leaves things out unless asked');
       // a0.8.1: what the device said it holds at its last call, and what waits for its next one
