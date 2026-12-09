@@ -299,6 +299,8 @@ meta(key TEXT PRIMARY KEY, value TEXT)
    -- lengths (JSON: the sentence lengths this corpus's pack used, {short, min, max, mid: [lo, hi], by: corpus|default,
    --          pairs}; about() decodes it; a pack built before it has none: read as 4, 6-15)
    -- core (JSON: the basic-concept check, C8; '' or absent in a pack built before)
+   -- shelf (JSON {topic: title}: the books and videos whose chunks and topics it holds)
+   -- shelf_off (JSON {topic: title}: those the pair's `shelf_build` left out; a0.8.3, additive, absent before)
 word(key TEXT PRIMARY KEY,   -- the unit key of the whole word: the folded headword
      head TEXT,              -- the headword as written
      pos TEXT, rank INTEGER, level INTEGER, multi INTEGER /* 1: several words, give up */,
@@ -1646,6 +1648,8 @@ Settings keys (sparse over these defaults): `direction` ("production"), `new_per
 `reviews_per_day` 200, `build_sentence` false, `full_sentence` true, `typed` true, `pictures` true,
 `lowest_source` 6 (1 to 6; a pair.json without `source_scale: 6` had the old scale, where 5 was
 everything: its stored 5 is read as 6 and the mark set, `_pair`), `reading` "cards", `cards` "typed" | "flip".
+`shelf_build` and `shelf_study` `{"off": [], "videos": true}` (a0.8.3: which books and videos the build uses, and which
+the study uses of those the pack holds; "Which books and videos a pack uses", below).
 
 Ratings from outcomes: right → good, right after the hint → hard, wrong or typo → again, near → none (try
 again), right at first sight on a new word → easy, self-rated forms → the learner's rating; an override
