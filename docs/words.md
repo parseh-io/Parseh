@@ -1952,6 +1952,48 @@ tablet; failed on 39960c32).
 Tests: `tests/test_wordfilter.py` (all six failed on 39960c32+F1), `tests/words_filter.mjs` (Chromium computer, phone,
 tablet, light and dark; WebKit phone and tablet).
 
+### Which books and videos a pack uses (a0.8.3, item 8)
+
+The owner (2026-12-08): a badly glossed video teaches wrong meanings, and videos are often glossed worse than books. A
+pair chooses which of its glossed books and videos the pack uses, at the build and afterwards. Both choices are the
+pair's settings (`pair.json`), so they are kept per pair and synced with the pair's other settings (`wordpair:`, the
+newer change wins); no new unit, no format raise (`PACK_FORMAT` stays 3).
+
+- **A choice** (`wordpack.shelf_choice`, `wordpack.shelf_left_out(choice, topic)`): `{"off": [topic, …], "videos":
+  true|false}`. A topic is the pack's own `book:<slug>` / `video:<id>`. `videos: false` is **Books only**: every video
+  is left out, one added later too, whatever `off` says; its opposite (**Use every video**) sets `videos: true` and
+  takes every `video:` out of `off`. A book or video not named is used: for a new pair everything glossed is ticked
+  (the owner, 2026-12-09: "Books only" is not the default). `wordstore._check` keeps the topics sorted, once each.
+- **At the build: `shelf_build`** (default `{"off": [], "videos": true}`). `_Builder.load_chunks` reads it
+  (`wordstore.settings`) and skips a left-out book or video whole: none of its chunks is a sentence of the pack, and
+  it gives no topic. Every build reads it, the automatic rebuild after the sentences are fetched again
+  (`wordspage.rebuild_after_corpus`) included. The pack says what it left out: `meta.shelf_off` (JSON `{topic: title}`,
+  additive; a pack built before has none, read as nothing left out). Changing the choice does not make the pack
+  behind (`wordjobs._behind` does not look at it): the page says "Build again to use this choice" while what the
+  choice leaves out of the shelf differs from `meta.shelf_off`.
+- **Afterwards: `shelf_study`** (default the same). A filter at study time over the pack as it is, as the bad-sentence
+  list is: no rebuild, and it holds from the next exercise. For each book or video the pack holds (`meta.shelf` and its
+  `book:`/`video:` topics) that the choice leaves out (`wordstore.shelf_off(c, cfg)`): its chunks (`ref
+  chunk:<slug|id>:…`) are never asked (`wordgen.make`'s `cfg["shelf_off"]`, the names), and shown on the word's page
+  as "Left out: <title>" (not as an example); its topic is not offered (`wordstore.topics`), is no topic of a match,
+  and a filter naming it is read as no topic (`wordstore.next`). Switching it back on returns all of it.
+- **What it leaves** (`wordstore.shelf_gone(c, cfg, choice)`): a word whose every sentence the pair may use (within
+  its lowest source) came from left-out books or videos falls back to its other sentences, or, with none, is asked as
+  any word with no sentence: alone where the pair's lowest source allows the word alone, else not at all (it is not
+  brought in as new: `_new_candidates`). The page counts these words: "12 words have no sentence left".
+- **The page** (`words.js shelfCard`, a folded card "Your books and videos" after the topics on the pair's page; its
+  data from `GET /words/api/shelf`, `wordspage.shelf_view`): **In the pack now** lists the books and videos the pack
+  holds, a box each (ticked = used), with the sentences it gives in the pack, **Books only: leave out every video** /
+  **Use every video**, and the count of words with no sentence left; a change is saved at once (`settings`
+  `shelf_study`) and counted again. On a computer, **At the next build** lists the glossed books and videos on the
+  shelf in this pair (`wordpack.shelf_list`: each with its glossed chunks, and whether the pack holds it), a box each,
+  the same two buttons, saved at once (`shelf_build`), and **Build again** when the pack was built with another
+  choice. A device shows only the first part (it builds nothing). With Books only on, each part says "A video you
+  gloss later is left out too."
+- Tests: `tests/test_wordshelf.py` (the choice, the build, the filter, the count, `pair.json` through the sync),
+  `tests/words_shelf.mjs` (`tests/words_shelf_harness.py`: Italian–English built by the real builder with a book and
+  two videos, one badly glossed; each step read in the study page's exercises).
+
 ## The types of exercise (a0.8.1, lane D: workstream 6)
 
 One menu on the pair's page, **Types of exercise** (`typesCard` in `lib/words.js`, `details[data-wd-types]`, a block
