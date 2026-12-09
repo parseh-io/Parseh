@@ -405,9 +405,10 @@ print(json.dumps(re.sub(r'[^a-z0-9]+','-',n.lower()).strip('-')[:60]))`, D);
       await sleep(600); return await page.evaluate(() => [...document.querySelectorAll('.app-else')].map(c => c.getAttribute('data-owner')).sort()); };
     eq(await cards('/m/videos/'), [VID, OTHER].sort(), '/m/videos/: every video on the partner is shown');
     // review lane F1 (D2, decision 3): the shelf shows the videos themselves under their channel's heading
-    const d2 = await page.evaluate(() => ({cards: document.querySelectorAll('.m-shelf .m-book[data-video]').length,
-      chancards: document.querySelectorAll('.m-chancard').length, heads: [...document.querySelectorAll('.m-chead')].map(h => h.textContent.replace(/\s+/g, ' ').trim()),
-      links: [...document.querySelectorAll('.m-chead a')].map(a => a.getAttribute('href')), text: document.body.innerText}));
+    const d2 = await page.evaluate(() => ({cards: document.querySelectorAll('.tb-shelf .m-book[data-video], .m-shelf .m-book[data-video]').length,
+      chancards: document.querySelectorAll('.m-chancard').length, heads: [...document.querySelectorAll('.m-chead, .tb-sub')].filter(h => h.getClientRects().length).map(h => h.textContent.replace(/\s+/g, ' ').trim()),
+      // a0.8.3 item 5: with a computer paired the take bar draws the channels' names (.tb-sub), links to their pages
+      links: [...document.querySelectorAll('.m-chead a, a.tb-sub')].map(a => a.getAttribute('href')), text: document.body.innerText}));
     // (here the device's own videos name no channel, so they stand under no heading of their own: the headings are
     // tests/test_app_shelves_review.py's and the after shots')
     assert(d2.cards >= 1 && d2.chancards === 0 && d2.links.every(h => /^\/m\/videos\/[^/]+\/$/.test(h)) && !/Unknown channel/.test(d2.text),

@@ -15,7 +15,7 @@
 .tb-chip[aria-pressed="true"], .tb-pick.tb-on { background: var(--accent, #c0304f); border-color: var(--accent, #c0304f); color: #fff; }
 .tb-pick { position: relative; padding: 0; }
 .tb-pick select { appearance: none; -webkit-appearance: none; border: 0; background: transparent; color: inherit; font: inherit;
-                  min-height: 46px; padding: 0 2rem 0 1rem; border-radius: 24px; cursor: pointer; max-width: 16rem; }
+                  min-height: 48px; padding: 0 2rem 0 1rem; border-radius: 24px; cursor: pointer; max-width: 16rem; }
 .tb-pick::after { content: '▾'; position: absolute; right: .8rem; pointer-events: none; }
 .tb-pick select:focus-visible, .tb-chip:focus-visible, .tb-head:focus-visible { outline: 2px solid var(--accent, #c0304f); outline-offset: 2px; }
 .tb-new { border-style: dashed; }
