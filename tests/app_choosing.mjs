@@ -122,6 +122,8 @@ try {
     return t && [t.getAttribute('lang'), getComputedStyle(t).direction]; });
   eq(ti, ['fa', 'rtl'], 'a Persian card On <computer> is laid out right to left, its language said');
   await shot('shelf-on-computer');
+  // a0.8.3 item 5: the shelf is grouped by language and a long one starts folded: Persian opened first
+  await tap('.tb-head[data-tb-group="fa"]');
   await tap('.app-else[data-owner="book:persian/fa-01"] .ah-fetch');
   const ts = await sheetText();
   assert(/Take · /.test(ts) && new RegExp('On ' + pname + ' · not on this device').test(ts), 'Take\'s sheet says where it is: ' + ts.slice(0, 160));
@@ -160,7 +162,7 @@ try {
   assert(has('books/persian/fa-17/book.json'), 'a later Persian book came by itself at the next sync');
   assert(!has('books/italian/it-09'), 'a later Italian one did not');
   await dev.open('/m/books/');
-  const nl = await until(() => page.evaluate(() => document.querySelector('.ah-newline')?.textContent || ''), 15000);
+  const nl = await until(() => page.evaluate(() => document.querySelector('[data-tb-new]:not([hidden])')?.textContent || ''), 15000);
   eq(nl, '1 new on ' + pname, 'the shelf says "1 new on <computer>"');
   eq(await page.evaluate(() => [...document.querySelectorAll('.app-else[data-ah-new]')].map(c => c.getAttribute('data-owner'))), ['book:italian/it-09'],
      'the Italian one\'s card is marked New');
@@ -174,14 +176,18 @@ try {
     elsewhere: document.querySelectorAll('[data-ah-elsewhere]').length, langField: /Leave a language there/.test(document.body.textContent)}));
   assert(sum.lines === sum.total && sum.total > 0, 'the list adds up: the lines\' sizes sum to the total (' + sum.lines + ' = ' + sum.total + ')');
   const head = await page.evaluate(() => document.querySelector('[data-used]')?.closest('.as-card')?.textContent || '');
-  assert(/^Together \d+ (KB|MB|GB), the files of the things below\.$/.test(sum.said) && /used by Parseh · .* free on this device/.test(head) &&
+  assert(/^Together \d+ (KB|MB|GB), the files of the things on this device\.$/.test(sum.said) && /used by Parseh · .* free on this device/.test(head) &&
          !/Exercise decks/.test(head), 'the total, and the room free above it, said once (the kinds only in the one list): ' + sum.said + ' / ' + head.slice(0, 120));
   eq([sum.elsewhere, sum.langField], [15, false], 'On <computer> only lists the 15 not here (9 Italian books, 6 videos), each with Take; the language field is gone');
-  await tap('.ah-kind[data-ah-kind="book"]');
+  await page.locator('select[data-tb-f="kind"]').selectOption('book');
+  await sleep(400);
   await shot('settings-one-list');
   await dev.open('/m/books/');
-  await until(() => page.evaluate(() => !!document.querySelector('.m-shelf [data-ah-del][data-ah-item="book:persian/fa-02"]')), 15000);
-  await hold('.m-shelf [data-ah-item="book:persian/fa-02"]');
+  await until(() => page.evaluate(() => !!document.querySelector('.tb-shelf [data-ah-del][data-ah-item="book:persian/fa-02"]')), 15000);
+  // its group opened (the take bar's: the book's own language, which this suite's copies leave as the seeded book's)
+  const grp = await page.evaluate(() => { const n = document.querySelector('[data-ah-item="book:persian/fa-02"]'); return n.classList.contains('tb-folded') ? n._tbg : null; });
+  if (grp !== null) await tap('.tb-head[data-tb-group="' + grp + '"]');
+  await hold('.tb-shelf [data-ah-item="book:persian/fa-02"]');
   const bar = await page.evaluate(() => [...document.querySelectorAll('.dk-actionbar')].filter(b => !b.hidden).map(b => b.textContent).join('|'));
   assert(/Where it is/.test(bar) && /Delete…/.test(bar) && !/Remove from this device|Leave on|Take/.test(bar),
          'the select bar: Where it is… and Delete…, never the holding pair beside Delete: ' + bar);
@@ -207,7 +213,8 @@ try {
   console.log('\n== a Words pair taken from the one list');
   await dev.open('/m/settings/holds/');
   await until(() => page.evaluate(() => !!document.querySelector('[data-ah-take-pair="it-en"]')), 20000);
-  await tap('.ah-kind[data-ah-kind="words"]');
+  await page.locator('select[data-tb-f="kind"]').selectOption('pair');
+  await sleep(400);
   await tap('[data-ah-take-pair="it-en"]');
   const came = await until(() => page.evaluate(() => { const li = document.querySelector('[data-ah-pair="it-en"]');
     return li && /On this device/.test(li.textContent) && !li.querySelector('[data-ah-take-pair]') ? li.textContent : ''; }), 30000);

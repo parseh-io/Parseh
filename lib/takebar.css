@@ -1,0 +1,61 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* THE TAKE BAR (a0.8.3 item 5; lib/takebar.js; docs/app-ui.md "Finding what is on <computer>").  The app mode only.
+   Made for a finger: every target 48 px, the chips one row that scrolls sideways at a phone's width, nothing under
+   the system bars (the Take all button keeps the gesture bar's inset below it). */
+.tb-bar { margin: 0 0 .8rem; display: flex; flex-direction: column; gap: .5rem; }
+.tb-q { box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 .9rem; font: inherit; font-size: 1.05rem;
+        border: 1px solid var(--line, #d8cfbf); border-radius: 12px; background: var(--card, #fbf6ec); color: inherit; }
+.tb-q:focus { outline: 2px solid var(--accent, #c0304f); outline-offset: 1px; }
+.tb-chips { display: flex; gap: .5rem; overflow-x: auto; scrollbar-width: none; padding: 2px 1px 4px;
+            -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+.tb-chips::-webkit-scrollbar { display: none; }
+.tb-chip { flex: 0 0 auto; box-sizing: border-box; min-height: 48px; padding: 0 1rem; border-radius: 24px;
+           border: 1px solid var(--line, #d8cfbf); background: var(--card, #fbf6ec); color: inherit; font: inherit;
+           font-size: .95rem; display: inline-flex; align-items: center; white-space: nowrap; cursor: pointer; }
+.tb-chip[aria-pressed="true"], .tb-pick.tb-on { background: var(--accent, #c0304f); border-color: var(--accent, #c0304f); color: #fff; }
+.tb-pick { position: relative; padding: 0; }
+.tb-pick select { appearance: none; -webkit-appearance: none; border: 0; background: transparent; color: inherit; font: inherit;
+                  min-height: 48px; padding: 0 2rem 0 1rem; border-radius: 24px; cursor: pointer; max-width: 16rem; }
+.tb-pick::after { content: '▾'; position: absolute; right: .8rem; pointer-events: none; }
+.tb-pick select:focus-visible, .tb-chip:focus-visible, .tb-head:focus-visible { outline: 2px solid var(--accent, #c0304f); outline-offset: 2px; }
+.tb-new { border-style: dashed; }
+.tb-said { margin: 0; font-size: .9rem; opacity: .8; display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.tb-clear { min-height: 48px; padding: 0 .8rem; border: 0; background: none; color: var(--accent, #c0304f); font: inherit;
+            text-decoration: underline; cursor: pointer; }
+.tb-takeall { min-height: 52px; border-radius: 14px; border: 0; background: var(--accent, #c0304f); color: #fff; font: inherit;
+              font-weight: 600; font-size: 1.02rem; padding: 0 1rem; cursor: pointer;
+              margin-bottom: env(safe-area-inset-bottom, 0px); }
+.tb-tasks:empty { display: none; }
+
+/* the list: one column on a phone, two from a tablet upright, three sideways; the headings across */
+.tb-list.tb-list { display: grid !important; grid-template-columns: minmax(0, 1fr) !important; column-gap: 10px; row-gap: 10px;
+                   align-items: stretch; flex-direction: initial; }
+@media (min-width: 600px) { .tb-list.tb-list { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
+@media (min-width: 1000px) { .tb-list.tb-list { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; } }
+.tb-list > .tb-item { width: auto !important; max-width: none; min-width: 0; }
+.tb-list > * { margin-top: 0; margin-bottom: 0; }
+.tb-list > .tb-item[hidden] { display: block; }
+.tb-list > .tb-item.tb-out, .tb-list > .tb-item.tb-folded { display: none !important; }
+.tb-head { grid-column: 1 / -1; box-sizing: border-box; min-height: 56px; width: 100%; margin: .3rem 0 0; padding: .4rem .9rem;
+           display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: .1rem; text-align: start;
+           border: 1px solid var(--line, #d8cfbf); border-radius: 12px; background: var(--card, #fbf6ec); color: inherit;
+           font: inherit; cursor: pointer; }
+.tb-head[hidden] { display: none; }
+.tb-hname { display: inline-flex; align-items: baseline; gap: .55rem; min-width: 0; }
+.tb-fold { width: 1em; flex: 0 0 auto; opacity: .7; }
+.tb-hen { font-weight: 700; letter-spacing: .04em; text-transform: uppercase; font-size: .9rem; }
+.tb-hnative { font-size: 1.05rem; }
+.tb-hn { font-size: .88rem; opacity: .75; padding-inline-start: 1.55em; }
+.tb-sub { grid-column: 1 / -1; margin: .2rem 0 -.2rem .4rem; font-size: .9rem; font-weight: 600; opacity: .8;
+          min-height: 32px; display: flex; align-items: center; color: inherit; }
+a.tb-sub { min-height: 48px; text-decoration: none; }
+a.tb-sub::after { content: ' ›'; }
+.tb-sub[hidden] { display: none; }
+.tb-flat > .tb-item { grid-column: 1 / -1; }
+.ah-holdlist.tb-list.tb-list { grid-template-columns: minmax(0, 1fr) !important; }
+/* the documents' and the decks' lists have no shelf card padding of their own (lib/mobile.css gives the shelves') */
+#cards > .app-else, #deck-cards > .app-else { padding: .8rem 1rem; border-radius: 14px; display: flex; flex-direction: column; gap: .3rem; }
+/* the Take all task's buttons (lib/tasklist.js) take the finger too */
+.tb-tasks .parseh-btn { min-height: 48px; padding: 0 1rem; }
+/* from a tablet's width the chips wrap: all of them in sight, none scrolled away */
+@media (min-width: 600px) { .tb-chips { flex-wrap: wrap; overflow-x: visible; } }

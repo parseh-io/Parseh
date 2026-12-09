@@ -352,7 +352,7 @@ w.close(); print('1')`, Pt);
   const drawn = await reloaded(60000) && await until(() => navAt && elseAt.some(t => t > navAt), 20000);
   page.off('framenavigated', onNav);
   page.off('response', onElse);
-  const cardNow = () => until(() => page.evaluate(() => ({plain: !!document.querySelector('.m-shelf .m-book[data-book="english/mini-far"]'),
+  const cardNow = () => until(() => page.evaluate(() => ({plain: !!document.querySelector('.tb-shelf .m-book[data-book="english/mini-far"], .m-shelf .m-book[data-book="english/mini-far"]'),
     dashed: !!document.querySelector('.app-else[data-owner="book:english/mini-far"]')})).then(c => c.plain && !c.dashed ? c : null), 10000);
   const became = drawn && await cardNow();
   if (!assert(became, 'its card became an ordinary card (the shelf drawn again ' + ((Date.now() - t3) / 1000).toFixed(1) + ' s after its book.json came' +
@@ -364,16 +364,19 @@ w.close(); print('1')`, Pt);
   console.log('\n== Settings -> What this device holds');
   await dev.open('/m/settings/holds/');
   // drawn when the page has heard what is held: waited for, not a fixed 2.5 s (too few once, after other suites)
-  await until(() => page.evaluate(() => document.querySelectorAll('.ah-kind:not([data-ah-kind=elsewhere])').length === 4 && !!document.querySelector('[data-light]')), 20000);
-  const st = await page.evaluate(() => ({kinds: [...document.querySelectorAll('.ah-kind:not([data-ah-kind=elsewhere])')].map(b => b.textContent),
+  // a0.8.3 item 5: one list under the take bar, its Kind filter standing for the rows by kind
+  await until(() => page.evaluate(() => !!document.querySelector('.ah-holdlist .tb-item') && !!document.querySelector('[data-light]')), 20000);
+  const st = await page.evaluate(() => ({kinds: [...document.querySelectorAll('select[data-tb-f="kind"] option')].map(b => b.textContent),
     sw: [...document.querySelectorAll('[data-light]')].map(i => [i.getAttribute('data-light'), i.checked]),
     bins: !!document.querySelector('.ah-binhead') && document.querySelector('.ah-binhead').compareDocumentPosition(document.querySelector('[data-bin]')) === 4}));
-  assert(st.kinds.length === 4 && /^Books · \d+ · /.test(st.kinds[0]), 'by kind: ' + st.kinds.join(' | '));
+  assert(st.kinds.length >= 4 && /^Every kind · \d+$/.test(st.kinds[0]) && st.kinds.some(k => /^Books · \d+$/.test(k)), 'by kind: ' + st.kinds.join(' | '));
   eq(st.sw, [['book', true], ['video', true], ['doc', true]], 'the three switches, on by default on a device (decision 2)');
   assert(st.bins, 'the bins come under "Recently deleted, for 30 days"');
-  await tap('.ah-kind:has-text("Books")');
-  const order = await page.evaluate(() => [...document.querySelectorAll('.ah-things:not([hidden]) .ah-thing .as-dim')].map(x => x.textContent));
-  assert(order.length >= 2, 'the books open, each with its size and state: ' + order.join(' | '));
+  await page.locator('select[data-tb-f="kind"]').selectOption('book');
+  await sleep(400);
+  const order = await page.evaluate(() => [...document.querySelectorAll('.ah-holdlist .ah-thing:not(.tb-out):not(.tb-folded) .as-dim')].map(x => x.textContent));
+  assert(order.length >= 2 && order.every(x => /^Book · /.test(x)), 'the books shown, each with its size and state: ' + order.join(' | '));
+  await page.locator('select[data-tb-f="kind"]').selectOption('');
   await shot('settings-holds');
 
   console.log('\n== the hub\'s Studio door (review lane F1, section I)');
@@ -402,9 +405,10 @@ print(json.dumps(re.sub(r'[^a-z0-9]+','-',n.lower()).strip('-')[:60]))`, D);
       await sleep(600); return await page.evaluate(() => [...document.querySelectorAll('.app-else')].map(c => c.getAttribute('data-owner')).sort()); };
     eq(await cards('/m/videos/'), [VID, OTHER].sort(), '/m/videos/: every video on the partner is shown');
     // review lane F1 (D2, decision 3): the shelf shows the videos themselves under their channel's heading
-    const d2 = await page.evaluate(() => ({cards: document.querySelectorAll('.m-shelf .m-book[data-video]').length,
-      chancards: document.querySelectorAll('.m-chancard').length, heads: [...document.querySelectorAll('.m-chead')].map(h => h.textContent.replace(/\s+/g, ' ').trim()),
-      links: [...document.querySelectorAll('.m-chead a')].map(a => a.getAttribute('href')), text: document.body.innerText}));
+    const d2 = await page.evaluate(() => ({cards: document.querySelectorAll('.tb-shelf .m-book[data-video], .m-shelf .m-book[data-video]').length,
+      chancards: document.querySelectorAll('.m-chancard').length, heads: [...document.querySelectorAll('.m-chead, .tb-sub')].filter(h => h.getClientRects().length).map(h => h.textContent.replace(/\s+/g, ' ').trim()),
+      // a0.8.3 item 5: with a computer paired the take bar draws the channels' names (.tb-sub), links to their pages
+      links: [...document.querySelectorAll('.m-chead a, a.tb-sub')].map(a => a.getAttribute('href')), text: document.body.innerText}));
     // (here the device's own videos name no channel, so they stand under no heading of their own: the headings are
     // tests/test_app_shelves_review.py's and the after shots')
     assert(d2.cards >= 1 && d2.chancards === 0 && d2.links.every(h => /^\/m\/videos\/[^/]+\/$/.test(h)) && !/Unknown channel/.test(d2.text),

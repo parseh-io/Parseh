@@ -73,3 +73,7 @@
 .ah-grid .ah-cell{display:inline-flex;align-items:center;justify-content:center;min-width:48px;min-height:48px;cursor:pointer}
 .ah-gridn{display:none}
 .ah-modes{margin:6px 0 10px}
+
+/* a0.8.3 item 5: Settings -> What this device holds, one list under the take bar (lib/takebar.js): rows, one column */
+.ah-holdlist.tb-list.tb-list { grid-template-columns: minmax(0, 1fr); row-gap: 0; }
+.ah-holdlist > .tb-head { margin-top: .5rem; }
