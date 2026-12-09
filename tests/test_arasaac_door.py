@@ -37,6 +37,9 @@ for p in ("markdown/exlex", "markdown/app", "lib", "youtube/lib", ".", "tests"):
 import network                                                     # noqa: E402
 import getarasaac as ga                                            # noqa: E402
 import arasaac_fake                                                # noqa: E402
+import os                                                           # noqa: E402
+import tasks                                                        # noqa: E402
+from test_getarasaac import REAL_TASKS, settle_tasks                # noqa: E402
 
 
 class Served(unittest.TestCase):
@@ -55,7 +58,10 @@ class Served(unittest.TestCase):
             patch.object(ga, "ARASAAC_DIR", str(cls.tmp / "arasaac")),
             patch.object(ga, "API", cls.fake.api), patch.object(ga, "STATIC", cls.fake.static),
             patch.object(ga, "MIN_RECORDS", 5), patch.object(ga, "PAUSE", 0.0), patch.object(ga, "RETRIES", (0, 0, 0)),
+            # a job is a task since a0.8.3 (lib/tasks.py): its records go to the temporary tree, never config/
+            patch.object(tasks, "STORE", str(cls.tmp / "config" / "tasks")),
         ]
+        cls._had_tasks = os.path.isdir(REAL_TASKS)
         for p in cls.patches:
             p.start()
         network._CACHE.update({"key": None, "doc": None})
@@ -65,10 +71,13 @@ class Served(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         ga.stop_all(3)
+        settle_tasks()
         cls.srv.shutdown()
         cls.srv.server_close()
         for p in reversed(cls.patches):
             p.stop()
+        if not cls._had_tasks:
+            assert not os.path.isdir(REAL_TASKS), "a test wrote into the checkout's config/tasks/"
         cls.fake.stop()
         network._CACHE.update({"key": None, "doc": None})
         cls._td.cleanup()

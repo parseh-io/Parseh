@@ -41,6 +41,23 @@ import download                                                    # noqa: E402
 import getarasaac as ga                                            # noqa: E402
 import getstt                                                      # noqa: E402
 import arasaac_fake                                                # noqa: E402
+import tasks                                                       # noqa: E402
+
+
+REAL_TASKS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config", "tasks")
+
+
+def settle_tasks(limit=5.0):
+    """The job's task writes its last record after the job ends: waited for while the store is still the temp one."""
+    end = time.time() + limit
+    while time.time() < end:
+        with tasks._LOCK:
+            th = [t.get("_thread") for t in tasks._TASKS.values() if t.get("kind") == "arasaac"]
+        th = [x for x in th if x is not None and x.is_alive()]
+        if not th:
+            return
+        for x in th:
+            x.join(max(0.0, end - time.time()))
 
 
 class Tree(unittest.TestCase):
@@ -62,7 +79,10 @@ class Tree(unittest.TestCase):
             mock.patch.object(ga, "MIN_RECORDS", 5),
             mock.patch.object(ga, "PAUSE", 0.0),
             mock.patch.object(ga, "RETRIES", (0, 0, 0)),
+            # a job is a task since a0.8.3 (lib/tasks.py): its records go to the temporary tree, never config/
+            mock.patch.object(tasks, "STORE", str(self.tmp / "config" / "tasks")),
         ]
+        self._had_tasks = os.path.isdir(REAL_TASKS)
         for p in self.patches:
             p.start()
         ga._FACTS.clear()
@@ -71,8 +91,11 @@ class Tree(unittest.TestCase):
 
     def tearDown(self):
         ga.stop_all(3)
+        settle_tasks()
         for p in reversed(self.patches):
             p.stop()
+        if not self._had_tasks:
+            self.assertFalse(os.path.isdir(REAL_TASKS), "a test wrote into the checkout's config/tasks/")
         self.fake.stop()
         ga._FACTS.clear()
         ga.JOB.clear()
