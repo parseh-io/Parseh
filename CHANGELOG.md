@@ -13,6 +13,7 @@
 - A practice pack fetched from a computer finishes when its page is left, and a cut one goes on from what arrived
 - App: Chinese word models can be got on a device
 - Words: a pack builds when a word has no forms
+- Settings → Linguistic analyzers: two choices in a row no longer show the older one
 
 ## [a0.8.2] - 2026-12-07
 ### Added
