@@ -54,6 +54,10 @@ import unicodedata
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 
+# fixes.md 3 translit (a): a form whose first row has no romanisation takes the first later row's that has one
+# (form_sound), never one of a register the language refuses (`roman.refuse` in lib/lang/<code>.ipa.json)
+RULE_FORM_SOUND_LATER_ROW = True
+
 # The independent vowels, which stand alone at the head of a word.
 VOWELS = {
     "अ": "a", "आ": "ā", "इ": "i", "ई": "ī", "उ": "u", "ऊ": "ū",
@@ -355,6 +359,15 @@ def form_sound(code, romans, ipas=(), words=False, head=""):
                 return tidy_roman(code, r, head)
     if got and got[0]:
         return tidy_roman(code, got[0], head)
+    if RULE_FORM_SOUND_LATER_ROW:
+        # A LATER ROW'S ROMANISATION, where the first row has none (fixes.md 3 translit (a)): بودند's first
+        # row is the bare one and its second says `budand`; printing the lemma's budan instead said "to be"
+        # for "they were".  Not a row in a register the language does not write (`roman.refuse`): Persian's
+        # Dari rows (بدهید `bídihēd` behind an empty one) stay unsaid, as the first-row rule meant them to.
+        refuse = _pattern(R.get("refuse") or "")
+        for r in got[1:]:
+            if r and not (refuse is not None and refuse.search(unicodedata.normalize("NFC", r))):
+                return tidy_roman(code, r, head)
     if any(got):
         return ""
     for ipa in ipas:

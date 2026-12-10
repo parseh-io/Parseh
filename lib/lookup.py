@@ -66,6 +66,10 @@ sys.path.insert(0, LIB)
 import languages                                               # noqa: E402
 import translit                                                # noqa: E402
 
+# fixes.md 3 translit (a): a form is said by its own rows unless it IS the headword (spelt so), not whenever one of
+# its rows is bare
+RULE_OWN_ROW_IS_HEADWORD = True
+
 # How many of each to hand back.  A dictionary page for a common word runs to
 # forty senses; a cloud over a line of text has room for a few, and a reader
 # who needs the forty has a dictionary of their own.
@@ -1091,7 +1095,9 @@ def _hits_for(c, form, prefer=()):
         # THE FORM'S OWN SOUND, and none at all where the form IS the
         # headword, whose sound is the lemma's (`said`): which row says it
         # is translit.form_sound's business, and a language's ipa.json's.
-        own = got[i]["bare"] or got[i]["named"]
+        # The word is the headword when it is spelt so (`words`): a bare row alone is not that -- بودند is a
+        # bare row of بودن as well as its `budand` row, and was said as the lemma (fixes.md 3 translit (a))
+        own = (i in words) if RULE_OWN_ROW_IS_HEADWORD else (got[i]["bare"] or got[i]["named"])
         of_form = "" if own else translit.form_sound(_sound_code(c), romans[i], ipas[i],
                                                      " " in form, head=form)
         hit = _hit(c, full[i], notes[i], of_form,

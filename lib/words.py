@@ -135,10 +135,18 @@ def _japanese_words(text, R):
 
 
 def _japanese(text, R):
+    # A WORD STANDING ALONE THAT THE ANALYZER READS IN ANOTHER REGISTER (fixes.md 3 translit): SudachiPy's lexicon
+    # files 私 as three pronouns, アタシ, ワタクシ and ワタシ, with nothing that says which is the everyday one, and
+    # its costs pick the formal ワタクシ every time (私たち it reads ワタシタチ).  No rule of the lexicon tells the
+    # everyday reading from the others, so the language's file names it (`alone`, lib/lang/ja.words.json): a table,
+    # used only where the whole word is the entry -- 私たち, 私的 and the rest keep the analyzer's own reading.
+    alone = R.get("alone") or {}
     out = []
     for s, r, oov, _said in _japanese_words(text, R):
         has_han = bool(wordline.HAN.search(s))
         keep = has_han and not (oov and not R.get("oov_reading"))
+        if keep and s in alone:
+            r = alone[s]
         out.append((s, r if keep else ""))
     return out
 

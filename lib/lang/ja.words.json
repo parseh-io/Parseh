@@ -20,6 +20,9 @@
   "reading": "hiragana",
   "_reading": "Sudachi's reading_form is katakana, and docs/lang/ja.md writes readings in hiragana, particles and long vowels as written -- which reading_form already does (は stays は). Only a word holding a kanji is given a reading: a kana word needs no ruby, and a katakana word read back as hiragana (テレビ as てれび) would be wrong.",
 
+  "alone": {"私": "わたし"},
+  "_alone": "A word that is the whole of a cut piece, read as it is commonly said where the analyzer's lexicon holds several readings of the same part of speech and its costs pick another register: 私 is listed as アタシ, ワタクシ and ワタシ and always comes back the formal ワタクシ (fixes.md 3; わたくし stood in 378 of 2,423 kana lines of the a0.8.2 evaluation). Nothing in the lexicon tells the everyday reading apart, so this is a table and not a rule. Only the piece that is exactly the key: 私たち keeps the analyzer's ワタシタチ.",
+
   "oov_reading": false,
   "_oov_reading": "An out-of-vocabulary token's reading is invented -- 2024 comes back ニレイニシ, 15 as イチゴ -- so none is proposed for it."
 }
