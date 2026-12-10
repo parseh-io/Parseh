@@ -120,6 +120,10 @@ const DICTS = {
        ['bag', '', 'noun', 'a soft carrier']],
   fa: [['هیچ', 'hič', 'det', 'no, none'], ['جا', 'jā', 'noun', 'place']],
 };
+// a film of this machine (a0.8.3): no notice under it -- its file is a few bytes no browser plays, which is all it needs
+const FILM = {folder: 'english', id: 'en-film-a9b8c7', lang: 'en', title: 'A film here', film: true, caps: [
+  {start: 0, text: 'One line.', chunks: [['One line.', 'one line']]}]};
+VIDEOS.push(FILM);
 
 // ---- the hub: the real one, on a temporary tree with nothing of this machine's in it
 const WORK = await Deno.makeTempDir({prefix: 'parseh-gear-player-'});
@@ -177,6 +181,12 @@ for v in json.loads(sys.argv[4]):
         segs.append({'start': s['start'], 'text': s['text'], 'chunks': chunks})
     (dst / 'annotations.json').write_text(json.dumps(
         {'video': v['id'], 'language': v['lang'], 'segments': segs}, ensure_ascii=False), encoding='utf-8')
+    if v.get('film'):
+        # a film of this machine: its file beside it, and no address on YouTube
+        meta = json.loads((dst / 'video.json').read_text(encoding='utf-8'))
+        meta['url'] = ''
+        (dst / 'video.json').write_text(json.dumps(meta), encoding='utf-8')
+        (dst / 'media.mp4').write_bytes(b'not a film')
 import cardkit_harness
 cardkit_harness.serve_it(tmp, port, False, 'tray')
 `;
@@ -344,6 +354,131 @@ async function flip(page, g, r) {
   await sleep(120);
 }
 const store = (page, k) => page.evaluate(k => localStorage.getItem(k), k);
+
+// o) THE NOTICE UNDER THE EMBEDDED PLAYER (a0.8.3): its fixed words, "why?" by keyboard, the link (which pauses Parseh's
+//    player and does nothing else), "hide" for this video and the link kept in the ⚙; on a phone, not on the whole screen;
+//    one link to YouTube when the player could not be had; none in the app, none for a film of this machine
+const NOTE_LEAD = "Plays here most likely earn this video’s maker nothing.";
+const NOTE_WHY = "YouTube pays a video’s maker from the ads it shows. In its player outside YouTube, it shows ads only on sites " +
+  'it has reviewed, and in Parseh, which runs on your own computer, it showed none when we tested (December 2026). So a ' +
+  'play here most likely earns the maker nothing, while a viewing on YouTube itself can. We think that is wrong, and we ' +
+  'are still looking for a way around it inside Parseh.';
+const note = page => page.evaluate(() => {
+  const n = document.getElementById('ytnote');
+  if (!n) return null;
+  const a = n.querySelector('a.ytn-out'), why = n.querySelector('.ytn-whybtn'), text = document.getElementById('ytnote-why');
+  const vr = document.getElementById('vid').getBoundingClientRect(), nr = n.getBoundingClientRect();
+  return {lead: n.querySelector('.ytn-lead').textContent, line: n.querySelector('.ytn-line').textContent,
+          href: a.getAttribute('href'), target: a.target, rel: a.rel, linkSeen: !!a.getClientRects().length,
+          expanded: why.getAttribute('aria-expanded'), controls: why.getAttribute('aria-controls'),
+          open: !text.hidden && !!text.getClientRects().length, text: text.textContent,
+          outsideFrame: !document.getElementById('vid').contains(n) && nr.top >= vr.bottom - 1,
+          seen: !!nr.height && getComputedStyle(n).display !== 'none'};
+});
+async function partO() {
+  console.log('o) the notice under the embedded player');
+  const desk = await pageFor(DESK);
+  await open(desk, FA);
+  let n = await note(desk);
+  eq(n && [n.lead, n.line], [NOTE_LEAD, NOTE_LEAD + ' Watch it on YouTube ↗ · why? hide'],
+     'a YouTube video in the embedded player has the line, in its fixed words');
+  eq(n && [n.href, n.target, n.rel], ['https://www.youtube.com/watch?v=' + FA.id, '_blank', 'noreferrer'],
+     'the link goes to the video on YouTube from its start, in a new tab, as giveUp\'s does');
+  assert(n.outsideFrame && n.seen, 'under the frame, outside it');
+  eq([n.expanded, n.controls, n.open], ['false', 'ytnote-why', false], '"why?" is shut, and says what it opens');
+  await shot(desk, 'o-notice-closed');
+  await desk.focus('#ytnote .ytn-whybtn');
+  await desk.keyboard.press('Enter');
+  n = await note(desk);
+  eq([n.expanded, n.open, n.text], ['true', true, NOTE_WHY], 'Enter on "why?" opens the text in place, in its fixed words');
+  await shot(desk, 'o-notice-why');
+  await desk.keyboard.press('Space');
+  n = await note(desk);
+  eq([n.expanded, n.open], ['false', false], 'and closes it again');
+  // the link: Parseh's own player pauses, a tab opens, and nothing else
+  await desk.evaluate(() => { ParsehPlayer && window.__yt && (window.__yt.state = 1); window.__yt.calls.length = 0; });
+  const [tab, req] = await Promise.all([desk.context().waitForEvent('page'),
+                                        desk.context().waitForEvent('request', r => r.url().startsWith('https://www.youtube.com/watch')),
+                                        desk.click('#ytnote a.ytn-out')]);
+  eq([req.url(), tab !== desk, await desk.evaluate(() => window.__yt.calls)],
+     ['https://www.youtube.com/watch?v=' + FA.id, true, [['pause']]], 'a click on the link opens a tab and pauses Parseh\'s player, and does nothing else');
+  await tab.close();
+  const stored = await desk.evaluate(() => Object.keys(localStorage).filter(k => /notice|ytnote/.test(k)));
+  eq(stored, [], 'nothing is written about the click');
+  // hide: for this video, in this browser; the link stays in the gear
+  await desk.click('#ytnote .ytn-hide');
+  eq(await note(desk), null, '"hide" takes the line away');
+  await open(desk, FA);
+  eq(await note(desk), null, 'and it stays away for this video after a reload');
+  eq(await desk.evaluate(() => localStorage.getItem('yt_notice_hidden:video:fa:fa-marks-a1b2c3')), '1',
+     'remembered the way the door remembers a video\'s own things in the browser');
+  await openGear(desk);
+  const rows = await desk.evaluate(s => [...document.querySelectorAll(s + ' [data-pg-row]')].filter(e => !e.hidden && e.getClientRects().length)
+    .map(e => [e.dataset.pgRow, e.querySelector('.pg-link, .pg-btn') && e.querySelector('.pg-link, .pg-btn').textContent]), GROUP('thisvideo'));
+  assert(rows.some(r => r[0] === 'ytnote-out' && r[1] === 'Watch it on YouTube ↗') && rows.some(r => r[0] === 'ytnote-show'),
+         'the link to YouTube is in the ⚙\'s This video once the line is hidden: ' + JSON.stringify(rows));
+  await desk.evaluate(() => { window.__yt.state = 1; window.__yt.calls.length = 0; });
+  const [tab2, asked] = await Promise.all([desk.context().waitForEvent('page'),
+                                           desk.context().waitForEvent('request', r => r.url().startsWith('https://www.youtube.com/watch')),
+                                           desk.click(ROW('thisvideo', 'ytnote-out') + ' .pg-link')]);
+  eq([asked.url(), tab2 !== desk, await desk.evaluate(() => window.__yt.calls)],
+     ['https://www.youtube.com/watch?v=' + FA.id, true, [['pause']]], 'and it opens the video on YouTube in a tab of its own, pausing Parseh\'s player');
+  await tab2.close();
+  await openGear(desk);
+  await desk.click(ROW('thisvideo', 'ytnote-show') + ' button');
+  assert((await note(desk)) && (await note(desk)).seen, '"Show the note under the video again" brings it back');
+  await shutGear(desk);
+  await open(desk, FAPLAIN);
+  assert(!!(await note(desk)), 'another video has its own line');
+  await open(desk, FILM, false);
+  await desk.waitForFunction(() => !!document.getElementById('film'));
+  eq(await note(desk), null, 'a film of this machine has none');
+  await desk.context().close();
+
+  // one link to YouTube when the player could not be had
+  const off = await pageFor(DESK);
+  await off.route('https://www.youtube.com/iframe_api', r => r.abort());
+  await open(off, EN, false);
+  await off.waitForFunction(() => !document.getElementById('novid').hidden);
+  n = await note(off);
+  eq([n && n.lead, n && n.linkSeen, await off.evaluate(() => [...document.querySelectorAll('#novid a.novid-out')].filter(a => /youtube\.com\/watch/.test(a.href) && a.getClientRects().length).length)],
+     [NOTE_LEAD, false, 1], 'the player could not be had: giveUp\'s link is the one link, the line stays without its own');
+  await off.context().close();
+
+  // the phone: under the video, and not on the whole screen
+  const phone = await pageFor(PHONE, 'mobile');
+  await open(phone, FA);
+  n = await note(phone);
+  assert(n && n.seen && n.outsideFrame, 'on a phone the line is under the video');
+  await shot(phone, 'o-notice-phone');
+  await phone.context().close();
+  const land = await pageFor(LAND, 'mobile');
+  await open(land, FA);
+  await land.waitForFunction(() => document.querySelector('.m-vfull') && !document.querySelector('.m-vfull').hidden);
+  assert((await note(land)).seen, 'held sideways, under the video');
+  await tap(land, '.m-vfull');
+  await land.waitForFunction(() => document.documentElement.classList.contains('m-vfullon'));
+  eq((await note(land)).seen, false, 'and not on the whole screen');
+  await land.context().close();
+
+  // the app: none of it
+  // (the app's own doors -- its bar, its devices -- are not this hub's: what they ask of it and do not get is not this
+  // part's to judge, so the errors of this one page are let go)
+  const errorsBefore = errors.length;
+  const app = await pageFor(PHONE, 'mobile');
+  // what the app's server says on every answer (lib/appmode.py): this hub is not in the app mode and clears the cookie
+  // (Path=/) on every answer, so it is given here on the door's own path, which that clearing does not reach
+  await app.context().addCookies([{name: 'parseh_app', value: 'android', domain: '127.0.0.1', path: '/youtube/v/'}]);
+  await open(app, FA);
+  eq([await app.evaluate(() => document.documentElement.getAttribute('data-app')), await note(app)], ['android', null],
+     'in the app there is no line, no link and no "why?"');
+  await app.evaluate(() => ParsehGear.mounted().open('thisvideo'));
+  await app.waitForFunction(() => ParsehGear.mounted().isOpen());
+  eq(await app.evaluate(s => [...document.querySelectorAll(s + ' [data-pg-row^="ytnote"]')].filter(e => !e.hidden).length, GROUP('thisvideo')), 0,
+     'nor in its ⚙');
+  await app.context().close();
+  errors.splice(errorsBefore);
+}
 
 // ================================================================== a) the page's own bar
 async function partA() {
@@ -1538,6 +1673,7 @@ const RUN = {a: partA, b: partB, c: partC, d: partD, e: partE, f: partF, g: part
              n: partN};
 // every part runs, whatever the one before it did: a part that fails says where and the next goes on,
 // so that one run tells everything that is wrong and not only the first thing
+RUN.o = partO;
 const failed = [];
 try {
   for (const [k, fn] of Object.entries(RUN)) {

@@ -353,6 +353,33 @@ An address ending in `#t=` and a number of seconds —
 second. The cards you make from a video carry such a link back to the
 moment they were made at.
 
+## Watch it on YouTube {#watch-it-on-youtube}
+
+Under a YouTube video that plays in the player inside Parseh, one quiet line
+says:
+
+> **Plays here most likely earn this video’s maker nothing.** Watch it on YouTube ↗ · why?
+
+**Watch it on YouTube ↗** opens the video on YouTube, from its start, in a new
+tab, and pauses the player here so that two sounds do not play at once. It does
+nothing else. **why?** opens this text under the line, and closes it again:
+
+> YouTube pays a video’s maker from the ads it shows. In its player outside
+> YouTube, it shows ads only on sites it has reviewed, and in Parseh, which runs
+> on your own computer, it showed none when we tested (December 2026). So a play
+> here most likely earns the maker nothing, while a viewing on YouTube itself
+> can. We think that is wrong, and we are still looking for a way around it
+> inside Parseh.
+
+**hide** puts the line away for this video, in this browser. The link stays
+in the **⚙**, under **This video**, with **Show the note under the video
+again**. Nothing records whether you followed the link.
+
+The line is shown on a computer and in a phone's browser, but not on the whole
+screen, not under a film or a sound of this machine, and not in the Android
+app. When the player cannot be had, the box over it offers **Watch it on
+YouTube** and the line keeps its words without a second link.
+
 ## When the video cannot play
 
 - **A YouTube video that will not start**: the video's place says what

@@ -861,6 +861,10 @@ html.m-player.m-vfullon[data-mode=mobile] body #vid{width:min(100%,calc(100vh * 
   max-height:100dvh;margin:0;border:none;border-radius:0}
 html.m-player.m-vfullon[data-mode=mobile] body #vid :is(iframe,video){max-height:none}
 html.m-player.m-vfullon[data-mode=mobile] body #grip{display:none}
+/* the notice under the embedded player (a0.8.3) is the page's and not the picture's: not on the whole screen */
+html.m-player.m-vfullon[data-mode=mobile] body #ytnote{display:none}
+/* ...and on a phone its link, "why?" and "hide" are a finger's targets, the line keeping its own height */
+html.m-player[data-mode=mobile] #ytnote :is(a,button){display:inline-block;padding:12px 6px;margin:-12px 0}
 /* the way out, in the corner the dock does not own; it fades with the dock
    and is whole again at the first touch (lib/narrctl.js keeps the clock) */
 html.m-player[data-mode=mobile] .m-vout{position:absolute;z-index:6;

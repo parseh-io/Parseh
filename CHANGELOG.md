@@ -1,5 +1,6 @@
 ## [a0.8.3] - unreleased
 ### Added
+- Videos: Watch it on YouTube under the player, with why a play in Parseh most likely earns its maker nothing
 - Words: choose which books and videos a pack is built from
 - Words: switch a book or video off at study time, no rebuild; Books only
 - App: one search and filter bar over what a device can take, in every door

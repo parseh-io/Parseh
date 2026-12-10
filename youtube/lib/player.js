@@ -7324,6 +7324,153 @@
     });
   }
 
+  /* ---- THE NOTICE UNDER THE EMBEDDED PLAYER (a0.8.3, yt-notice) ----
+     Where a YouTube video plays in YouTube's player embedded here, one quiet line under the frame says what a play
+     here earns the video's maker, with a link to watch it on YouTube and "why?".  It invites a real
+     viewing by a person and nothing else: it never opens YouTube by itself, never holds the video back, and nothing
+     of what the person does with it is recorded, counted or synced.
+
+     THE WORDS ARE FIXED, and kept here and only here, so that they can be changed when the test is repeated.  The
+     "why?" text is a list of sentences and a `tail`, its last sentence, drawn into an element of its own
+     (#ytnote-tail), with an empty #ytnote-after behind it: the one place where something may be added to the text
+     (a later version's other way to watch, and its button) without touching what is here. */
+  var YT_NOTICE = {
+    lead: 'Plays here most likely earn this video’s maker nothing.',
+    link: 'Watch it on YouTube ↗',
+    why: 'why?',
+    hide: 'hide',
+    text: ['YouTube pays a video’s maker from the ads it shows.',
+           'In its player outside YouTube, it shows ads only on sites it has reviewed, and in Parseh, which runs on ' +
+           'your own computer, it showed none when we tested (December 2026).',
+           'So a play here most likely earns the maker nothing, while a viewing on YouTube itself can.'],
+    tail: 'We think that is wrong, and we are still looking for a way around it inside Parseh.',
+    // NOT IN THE ANDROID APP, FOR NOW: the one switch that would show it there
+    inApp: false
+  };
+  var ytNote = null;            // {el, hidden} once the door has built the embedded player and decided
+  var YT_NOTICE_KEY = 'yt_notice_hidden:video:' + L.code + ':' + CFG.id;
+  // SHOWN OR NOT, decided in one place.  It is asked only where the door builds YouTube's embedded player (the
+  // branch below), so a door that builds none -- a film or a sound of this machine, or a video played elsewhere --
+  // never shows it; and never in the app mode unless YT_NOTICE.inApp says so
+  function ytNoticeWanted() {
+    if (!CFG.id || CFG.local || CFG.media) return false;
+    if (document.documentElement.getAttribute('data-app') && !YT_NOTICE.inApp) return false;
+    return true;
+  }
+  function ytNoticeHiddenHere() {
+    try { return localStorage.getItem(YT_NOTICE_KEY) === '1'; } catch (e) { return false; }
+  }
+  function ytWatchUrl() { return 'https://www.youtube.com/watch?v=' + encodeURIComponent(CFG.id); }
+  // the link's one side effect: Parseh's own player stops, so that two sounds do not play at once
+  function ytNoticePause() {
+    try { if (player && ready && player.pauseVideo) player.pauseVideo(); } catch (e) {}
+  }
+  function ytNoticeBuild() {
+    if (ytNote || !ytNoticeWanted()) return;
+    ytNote = {el: null, hidden: ytNoticeHiddenHere()};
+    if (ytNote.hidden) return;
+    var vid = $('#vid');
+    if (!vid || !vid.parentNode) return;
+    var box = document.createElement('div');
+    box.id = 'ytnote';
+    box.className = 'ytnote';
+    box.setAttribute('role', 'note');
+    var line = document.createElement('div');
+    line.className = 'ytn-line';
+    var lead = document.createElement('strong');
+    lead.className = 'ytn-lead';
+    lead.textContent = YT_NOTICE.lead;
+    var out = document.createElement('a');
+    out.className = 'ytn-out';
+    out.href = ytWatchUrl();
+    out.rel = 'noreferrer';
+    out.target = '_blank';
+    out.textContent = YT_NOTICE.link;
+    out.addEventListener('click', ytNoticePause);
+    var sep = document.createElement('span');
+    sep.className = 'ytn-sep';
+    sep.textContent = ' · ';
+    var why = document.createElement('button');
+    why.type = 'button';
+    why.className = 'ytn-whybtn';
+    why.textContent = YT_NOTICE.why;
+    why.setAttribute('aria-expanded', 'false');
+    why.setAttribute('aria-controls', 'ytnote-why');
+    var hide = document.createElement('button');
+    hide.type = 'button';
+    hide.className = 'ytn-hide';
+    hide.textContent = YT_NOTICE.hide;
+    hide.title = 'hide this line for this video, in this browser — the link to YouTube stays in the ⚙, under This video';
+    line.appendChild(lead);
+    line.appendChild(document.createTextNode(' '));
+    line.appendChild(out);
+    line.appendChild(sep);
+    line.appendChild(why);
+    line.appendChild(document.createTextNode(' '));
+    line.appendChild(hide);
+    var text = document.createElement('div');
+    text.id = 'ytnote-why';
+    text.className = 'ytn-why';
+    text.hidden = true;
+    var p = document.createElement('p');
+    var body = document.createElement('span');
+    body.id = 'ytnote-body';
+    body.textContent = YT_NOTICE.text.join(' ');
+    var tail = document.createElement('span');
+    tail.id = 'ytnote-tail';
+    tail.textContent = YT_NOTICE.tail;
+    var after = document.createElement('span');
+    after.id = 'ytnote-after';
+    p.appendChild(body);
+    p.appendChild(document.createTextNode(' '));
+    p.appendChild(tail);
+    p.appendChild(after);
+    text.appendChild(p);
+    box.appendChild(line);
+    box.appendChild(text);
+    why.addEventListener('click', function () {
+      var open = text.hidden;
+      text.hidden = !open;
+      why.setAttribute('aria-expanded', open ? 'true' : 'false');
+      measure();
+    });
+    hide.addEventListener('click', function () {
+      try { localStorage.setItem(YT_NOTICE_KEY, '1'); } catch (e) {}
+      ytNote.hidden = true;
+      ytNote.el = null;
+      if (box.parentNode) box.parentNode.removeChild(box);
+      measure();
+    });
+    vid.parentNode.insertBefore(box, vid.nextSibling);
+    ytNote.el = box;
+  }
+  function ytNoticeShowAgain() {
+    try { localStorage.removeItem(YT_NOTICE_KEY); } catch (e) {}
+    ytNote = null;
+    ytNoticeBuild();
+    measure();
+  }
+  // the link, from the ⚙ once the line is hidden: opened as the line's own link is, by the person's own click
+  function ytNoticeOpenOut() {
+    ytNoticePause();
+    var a = document.createElement('a');
+    a.href = ytWatchUrl();
+    a.rel = 'noreferrer';
+    a.target = '_blank';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }
+  // for the layers that come after this one: the words, whether the line is shown, and where it is
+  window.ParsehYtNotice = {
+    words: YT_NOTICE,
+    shown: function () { return !!(ytNote && ytNote.el && ytNote.el.isConnected); },
+    hidden: function () { return !!(ytNote && ytNote.hidden); },
+    el: function () { return ytNote && ytNote.el; },
+    tail: function () { return document.getElementById('ytnote-tail'); },
+    after: function () { return document.getElementById('ytnote-after'); }
+  };
+
   if (CFG.media) {
     // A SOUND is an <audio> and is still `#film`: everything that asks the film
     // for its time, its rate or its sound asks it as before.  What fills the
@@ -7423,6 +7570,9 @@
     $('#novid').hidden = false;
     sendAgain($('#novid'));
   } else {
+    // the notice under the embedded player: built with the frame's place and not with YouTube's answer, so that it is
+    // there whether or not YouTube's script ever arrives
+    ytNoticeBuild();
     // The IFrame API calls a global when it is ready.  If it never loads
     // (offline), say so in the frame; the transcript works regardless.
     window.onYouTubeIframeAPIReady = function () {
@@ -7954,6 +8104,16 @@
     }
 
     var header = document.querySelector('header');
+    // THE NOTE UNDER THE VIDEO, ONCE HIDDEN (a0.8.3): its link to YouTube is here from then on, and the note can come
+    // back.  Only where the note was offered at all: never for a film of this machine, never in the app
+    thisVideo.rows.push({id: 'ytnote-out', kind: 'link', label: YT_NOTICE.link,
+      help: 'This video on YouTube, from its start, in a new tab.',
+      when: function () { return !!(ytNote && ytNote.hidden); },
+      onClick: function () { if (gear) gear.close(); ytNoticeOpenOut(); }});
+    thisVideo.rows.push({id: 'ytnote-show', kind: 'action', label: 'Show the note under the video again',
+      help: 'The line under the video that says why, in this browser.',
+      when: function () { return !!(ytNote && ytNote.hidden); },
+      onClick: function () { ytNoticeShowAgain(); }});
     try {
       gear = Gear.mount({page: 'video', host: {browser: header, mobile: header},
                          groups: [watching, looking, playback, text, Gear.std.zoom(), Gear.std.colours(), thisVideo, iface]});

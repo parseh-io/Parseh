@@ -134,6 +134,21 @@ body.sized #vid iframe,body.sized #vid video,body.sized:not(.nopin) #vid iframe,
 /* while dragging, the iframe must not swallow the pointer */
 body.resizing #vid iframe,body.resizing #vid video{pointer-events:none}
 
+/* THE NOTICE UNDER THE EMBEDDED PLAYER (a0.8.3, player.js YT_NOTICE): one quiet line under the frame, outside it and
+   never over the picture; "why?" opens its text under the line, and "hide" puts the line away for this video */
+#ytnote{max-width:760px;margin:6px auto 0;color:var(--dim);font-size:12.5px;line-height:1.45;text-align:center}
+#ytnote .ytn-lead{font-weight:600}
+#ytnote .ytn-out{color:var(--accent)}
+#ytnote button{font:inherit;font-size:inherit;background:none;border:0;padding:0 2px;margin:0;color:var(--accent);
+  text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+#ytnote button.ytn-hide{color:var(--dim);margin-left:8px}
+#ytnote .ytn-why{max-width:62ch;margin:4px auto 0;text-align:start;color:var(--ink)}
+#ytnote .ytn-why p{margin:0}
+#ytnote .ytn-why[hidden]{display:none}
+/* ONE LINK TO YOUTUBE AT A TIME: when the player could not be had, the box over it offers "Watch it on YouTube"
+   (giveUp), and the line's own link steps aside while it does */
+#playerwrap:has(#novid:not([hidden]) a.novid-out[href^="https://www.youtube.com/watch"]) #ytnote :is(.ytn-out,.ytn-sep){display:none}
+
 /* ---------------- a SOUND in the video's place ----------------
    html[data-kind=audio]: the media is a sound alone (video.json's "kind"), so
    there is no frame to matte on black.  A bar fills the place -- the shape of
