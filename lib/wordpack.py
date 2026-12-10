@@ -441,7 +441,11 @@ CREATE TABLE sent (
   others TEXT NOT NULL DEFAULT '[]',
   help   TEXT NOT NULL DEFAULT ''
 );
-CREATE TABLE pict (key TEXT NOT NULL, pid INTEGER NOT NULL, names INTEGER NOT NULL, flags INTEGER NOT NULL DEFAULT 0);
+-- spelled, fits, first (fixes.md 6, read by wordgen's order R, a0.8.3): 1 where the keyword the word met is the word
+-- as written (no fold of accents or hamza), where the pictogram's ARASAAC type fits the word's part of speech, where
+-- the word is the pictogram's first keyword; a pack of a0.8.2 has none of the three
+CREATE TABLE pict (key TEXT NOT NULL, pid INTEGER NOT NULL, names INTEGER NOT NULL, flags INTEGER NOT NULL DEFAULT 0,
+                   spelled INTEGER NOT NULL DEFAULT 0, fits INTEGER NOT NULL DEFAULT 0, first INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE alt (dst TEXT NOT NULL, src TEXT NOT NULL);
 CREATE TABLE span (sent INTEGER NOT NULL, at INTEGER NOT NULL, len INTEGER NOT NULL);
 -- fixes.md 29: what the dictionary says of a word's register (vulgar, offensive, slur, derogatory), for the word
@@ -2809,6 +2813,7 @@ class _Builder:
         self.pict_via_en = False
         self.pict_en_keys = set()
         self.pfacts = {}
+        self.pict_first, self.pict_exact = {}, {}
         try:
             import getarasaac as ga                           # noqa: E402
             import arasaacsearch as asr                       # noqa: E402
@@ -2819,13 +2824,19 @@ class _Builder:
 
         def index(loc, types=False):
             # folded keyword -> {pictogram: {keyword type}}; the own list also keeps each keyword as written
-            # (exact_form), for RULE_PICT_AS_WRITTEN (fixes.md 6 G)
-            by = {}
+            # (exact_form), for RULE_PICT_AS_WRITTEN (fixes.md 6 G); and each pictogram's first keyword, folded
+            # (the pack's `first` column)
+            by, first, exact = {}, self.pict_first.setdefault(loc, {}), self.pict_exact.setdefault(loc, {})
             for pid, entries in (ga.words(loc) or {}).items():
+                head = next((e.get("k") for e in entries if isinstance(e, dict) and e.get("k")), None)
+                if head:
+                    first[int(pid)] = asr.fold(head)
                 for e in entries:
                     if not isinstance(e, dict):
                         continue
                     for k in (e.get("k"), e.get("p")):
+                        if k:
+                            exact.setdefault(int(pid), set()).add(_exact_form(k))
                         f = asr.fold(k)
                         if f and types:
                             by.setdefault(f, {}).setdefault(int(pid), set()).add(e.get("t"))
@@ -4536,7 +4547,8 @@ class _Builder:
                 topics_by[k] += 1
             names = len(picts)
             for pid in picts[:PICT_KEEP]:
-                rows_pict.append((w.key, pid, names, self.flags_of(pid)))
+                sp, fi, fr = (getattr(self, "pict_facts", None) or {}).get(pid, (0, 0, 0))
+                rows_pict.append((w.key, pid, names, self.flags_of(pid), sp, fi, fr))
         self.flush(rows_word, rows_form, rows_trans, rows_sent, rows_topic, rows_pict, rows_span)
         if rows_register:
             self.out.executemany("INSERT INTO register VALUES (?,?,?,?)", rows_register)
@@ -4626,7 +4638,7 @@ class _Builder:
                  "INSERT INTO trans VALUES (?,?,?,?,?,?)",
                  "INSERT INTO sent VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                  "INSERT INTO topic VALUES (?,?,?)",
-                 "INSERT INTO pict VALUES (?,?,?,?)",
+                 "INSERT INTO pict VALUES (?,?,?,?,?,?,?)",
                  "INSERT INTO span VALUES (?,?,?)"), lists):
             if rows:
                 o.executemany(sql, rows)
@@ -4902,6 +4914,18 @@ class _Builder:
         whatever the gloss); a word with no dictionary gloss goes through its commonest English
         translation from the sentences, when the gloss language is English."""
         pos = (w.pos or "").lower()
+        # what the pack's pict row says of each pictogram found (spelled, fits, first: fixes.md 6, wordgen's order R)
+        self.pict_facts = facts = {}
+
+        def note(pid, types, form, loc, written):
+            row = facts.setdefault(pid, [0, 0, 0])
+            if _exact_form(written) in self.pict_exact.get(loc, {}).get(pid, ()):
+                row[0] = 1                    # the keyword met is the word as written
+            want = _PICT_TYPES.get(pos)
+            if want and {t for t in types if t} & want:
+                row[1] = 1                    # its ARASAAC type fits the word's part of speech
+            if self.pict_first.get(loc, {}).get(pid) == self.afold(form):
+                row[2] = 1                    # the word is the pictogram's first keyword
         if RULE_PICT_FUNCTION_WORDS and pos in _PICT_FUNCTION:
             return []           # fixes.md 6 I: a word that names no thing gets no picture of a thing
         got = set()
@@ -4918,6 +4942,7 @@ class _Builder:
                     if not keys or not _pict_types_fit(pos, ts, want_own):
                         continue
                     got.add(pid)
+                    note(pid, ts, f, self.L.code, w.head or w.key)
         if got or not self.pict_by_en:
             return sorted(got)
         if self.G.code != "en":
@@ -4963,6 +4988,8 @@ class _Builder:
                and not (RULE_PICT_TYPE56 and {t for t in ts if t} and {t for t in ts if t} <= {5, 6})}
         if got:
             self.pict_en_keys.add(w.key)
+            for pid in got:
+                note(pid, found.get(pid) or set(), head, "en", head)
         return sorted(got)
 
     def spelled_forms(self, w):

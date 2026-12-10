@@ -322,7 +322,11 @@ sent(id INTEGER PRIMARY KEY, key TEXT, trans TEXT /* '' = unsorted */, source IN
      others TEXT /* JSON: the folded word keys of the sentence's other words */,
      help TEXT /* '' or JSON [{key, at, len, gloss}]: the sentence's words harder than the word's band,
                   where they stand in src (characters) and the meaning the study page shows on a tap */)
-pict(key TEXT, pid INTEGER, names INTEGER /* how many pictograms the word names */, flags INTEGER)
+pict(key TEXT, pid INTEGER, names INTEGER /* how many pictograms the word names */, flags INTEGER,
+     spelled INTEGER /* 1: the keyword met is the word as written, no fold of accents or hamza */,
+     fits INTEGER /* 1: the pictogram's ARASAAC type fits the word's part of speech */,
+     first INTEGER /* 1: the word is the pictogram's first keyword; all three a0.8.3, fixes.md 6, read by
+                      wordgen's order R where the pack has them; an a0.8.2 pack has none */)
 alt(dst TEXT /* a gloss sentence of a kept whole sentence */, src TEXT /* a target sentence the corpus links to it */)
                              -- index alt_ix; PACK_FORMAT 2 (a0.8.0 review)
 span(sent INTEGER /* sent.id */, at INTEGER, len INTEGER /* a piece of the card's word(s) in src, characters */)

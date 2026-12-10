@@ -118,7 +118,7 @@ def _make(path, lang, gloss, words, bands=None):
             c.execute("INSERT INTO topic VALUES (?,?,?)", (w["key"], t, "wordnet"))
         for p in w["pict"]:
             p = tuple(p)
-            c.execute("INSERT INTO pict VALUES (?,?,?,?)", (w["key"], p[0], p[1] if len(p) > 1 else 1,
+            c.execute("INSERT INTO pict (key, pid, names, flags) VALUES (?,?,?,?)", (w["key"], p[0], p[1] if len(p) > 1 else 1,
                                                              p[2] if len(p) > 2 else 0))
         for s in w["sents"]:
             n += 1
