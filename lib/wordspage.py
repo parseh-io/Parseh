@@ -354,9 +354,13 @@ def pack_state(code, gloss, corpus_built=""):
     | "current" | "behind", "why", "built", "size", "words", "fetched_from", "fetched_at",
     "corpus"}) and what it holds ("has": the helps in words, "bands").
 
-    One judge of a pack's state for the page, the device's job and the store: a pack
-    fetched from another computer is never "behind" here (nothing here made it), one built
-    here is behind when the sentences or the dictionary were fetched again after it.
+    One judge of a pack's state for the page, the device's job and the store.  A pack built
+    here is behind when the sentences or the dictionary were fetched again after it, or when
+    it was built by older rules (wordpack.PACK_RULES); a pack fetched from another computer
+    is behind when that computer offers a newer one (action "sync"), or, when it offers none
+    and the pack was built by older rules, it is behind all the same (a0.8.3): on a computer
+    it can be built again here (action "build"), on a device the computer that made it must
+    assemble it again (action "maker", which the page says in a plain sentence, no button).
     `corpus_built` is kept for callers of the older signature and not read."""
     import sqlite3
     import wordjobs
