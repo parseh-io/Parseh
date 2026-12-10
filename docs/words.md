@@ -1696,6 +1696,20 @@ As built (lane D):
   `footnotes_before`, the same line without a Wiktionary entry's name, a collection's credit (a story's title) and
   the links and citation -- the collection's name and the licence stay; `footnotes` is the full line, for after the
   answer and for a deck.
+- **The study page's side of these** (a0.8.3, lane 3): `wordspage.exercise_view` passes `after`, `self_rate` and
+  `footnotes_before`, draws the exercise's `html` with `footnotes_before` (where the exercise has it), and, where the
+  full line differs, adds `after.notes_html` (`wordspage.notes_html`: `footnotes` drawn by the decks' renderer, every
+  label of it, so a picture held back from the meaning choice is credited too). Once answered, the page puts
+  `after.notes_html` in place of the drawn `.footnotes`, and `after.picture` under the verdict
+  (`[data-wd-after-picture]`). After a "wrong" with `self_rate` it says when "I was right" applies
+  (`[data-wd-self-rate]`: another word that fills the gap, another order of the sentence). `/words/api/judge`
+  answers `{"verdict", "spelling"}` (`judge_detail`); a right answer with `spelling` is "Right — mind the spelling",
+  the answer shown as written, counted as right. The match's empty `topic` is not read by the page: the prompt is
+  the generator's. A machine's reading (`[data-wd-machine-line]`) carries "Often wrong: …" (`[data-wd-machine-warn]`,
+  fixes.md 24), as do the pair's card and the ⓘ sheet's credit. The first value of `lowest_source` is labelled
+  "Only sentences a person translated directly" (fixes.md 11 (c): source 1 is every collection a person
+  translated, not Tatoeba's alone). Driven by `tests/words_fixes_page.mjs`, `tests/mt_seam.mjs` and
+  `tests/test_wordspage.py` (`ExerciseView`).
 - **A match names no topic and holds no two words of one meaning** (a0.8.3, fixes.md 8 `match-topic`,
   `RULE_MATCH_NO_TOPIC`, `RULE_MATCH_NO_SYNONYMS`, on): the words are still drawn from one topic, but no topic is
   named (`match.topic` ""); a pack synonym of a word already in the match, or a word sharing a translation with one,
