@@ -537,6 +537,11 @@ class PictureMatch(Tree):
         with open(os.path.join(self.dirs["arasaac"], "pictograms.json"), "w", encoding="utf-8") as f:
             json.dump({"format": 1, "pictograms": facts}, f)
 
+    def test_e_is_off_by_default(self):
+        self.assertFalse(wordpack.RULE_PICT_EN_PLAIN_NOUN)
+        got = self.picts()
+        self.assertEqual((got["cane"], got["correre"]), ([10], [11]))
+
     def picts(self, **off):
         self.corpus("it", "en", self.ROWS + FILLER_IT)
         self.dictionary("it", self.DICT)
@@ -578,7 +583,7 @@ class PictureMatch(Tree):
         self.assertEqual(got[("cane", 10)], (1, 1, 1))         # through the English gloss's head, dog
 
     def test_each_rule(self):
-        on = self.picts()
+        on = self.picts(RULE_PICT_EN_PLAIN_NOUN=True)      # E is built but off by default (the owner, 2026-12-10)
         self.assertEqual(on["cane"], [])          # E: "dog, male dog" is no plain sense
         self.assertEqual(on["correre"], [])       # E: a verb does not go through English
         self.assertEqual(on["perché"], [])        # I: a conjunction

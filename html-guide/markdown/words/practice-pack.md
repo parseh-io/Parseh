@@ -107,11 +107,11 @@ not named.
 - **the English synonyms** (WordNet) keep a word that would also fit out of
   the wrong answers, and give topics;
 - **the pictograms** of **Settings → Pictograms (ARASAAC)** give pictures.
-  A word gets one only by a strict match — its spelling as it is written
-  in ARASAAC's list of the language, or, through the English meaning, a
-  noun or a name of one plain sense — and never a little word (an adverb,
-  a pronoun, a preposition…), so far fewer words have a picture than
-  before a0.8.3, and fewer show the wrong one. Without them the card says, in one sentence, *No pictograms are on this
+  A word gets one only by a stricter match — its spelling as it is written
+  in ARASAAC's list of the language, or its English meaning, of the same
+  part of speech — and never a little word (an adverb, a pronoun, a
+  preposition…), so fewer words have a picture than before a0.8.3, and
+  fewer show the wrong one. Without them the card says, in one sentence, *No pictograms are on this
   computer, so the exercises have no pictures*, with the way to get them
   there: **Get the pictures for Words · *size*…** for just the pictures this
   pack's words name, or **Settings → Pictograms** for every one;

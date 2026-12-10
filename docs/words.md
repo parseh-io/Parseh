@@ -2592,7 +2592,8 @@ The block list (29) always removes.
   form that no other headword and no name shares (`shared_form`, `RULE_SOLO_OWN_FORM`).
 
 **Pictograms** (6). `pictograms_of`: (E) through the English gloss only for a noun or a name whose gloss is one plain
-sense, no comma, semicolon, colon or bracket (`RULE_PICT_EN_PLAIN_NOUN`); (F) the part-of-speech test on the
+sense, no comma, semicolon, colon or bracket (`RULE_PICT_EN_PLAIN_NOUN`) -- built, and OFF by the owner's decision of
+2026-12-10: it took 37 to 60 % of the pictured words of Arabic, Chinese, Japanese and Hindi; (F) the part-of-speech test on the
 language's own list as on the English one (`RULE_PICT_OWN_POS`); (G) the own list by the spelling as written --
 case, width and Arabic vowel marks folded, not accents, hamza or final letters; Chinese as before
 (`RULE_PICT_AS_WRITTEN`, `_exact_form`); (I) none for an adverb, a preposition, a conjunction, a determiner, a

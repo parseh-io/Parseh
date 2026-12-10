@@ -160,8 +160,9 @@ RULE_SOLO_OWN_FORM = True
 # G: the own list by the spelling as written (case, width and Arabic vowel marks folded, not accents, hamza or
 # final letters; Chinese and Japanese as before).  I: no pictogram for an adverb, a preposition, a conjunction, a
 # determiner, a pronoun, a particle or an interjection.  J: none by a keyword of ARASAAC's types 5 and 6 only.
-# (R, another order among a word's pictures, is the generator's.)
-RULE_PICT_EN_PLAIN_NOUN = True
+# (R, another order among a word's pictures, is the generator's.)  E is OFF: the owner's choice of 2026-12-10, after
+# the measure of section 6 (it took 37 to 60 % of the pictured words of Arabic, Chinese, Japanese and Hindi).
+RULE_PICT_EN_PLAIN_NOUN = False
 RULE_PICT_OWN_POS = True
 RULE_PICT_AS_WRITTEN = True
 RULE_PICT_FUNCTION_WORDS = True
