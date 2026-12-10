@@ -8,16 +8,24 @@
 - App: Take all N shown, in the studio
 - Every download: a bar, Stop and Start again, ARASAAC included
 - Videos: the channel's name opens the channel on YouTube
+- Words: Right, mind the spelling; keyboard variants of a letter and spoken twins no longer wrong
+- Words: after a miss on a typed gap or a built sentence, the page says when I was right applies
+- Words: a pack built by older rules says so, and is built again from the page
 ### Changed
 - App: the reading help offers every pair, with a Glossed in picker, and pictograms in every language
 - Devices: each partner says how its last sync ended
 - In the Android app, a video plays in a player of its own that tells YouTube which app it is in
+- Words: the fixes of the Words evaluation: stricter meanings, pictures and sentences, a pack rebuilt by them
+- Words: Choose the meaning shows its picture after the answer; a word of several meanings has no hint picture
+- Words: a match names no topic; the credit line names the answer only after it
+- Words: a machine's reading is said to be often wrong
 ### Fixed
 - Words: the study page keeps clear of the answer column when held sideways
 - A practice pack fetched from a computer finishes when its page is left, and a cut one goes on from what arrived
 - App: Chinese word models can be got on a device
 - Words: a pack builds when a word has no forms
 - Settings → Linguistic analyzers: two choices in a row no longer show the older one
+- Words: the lowest sentences the door may use, the CoVoST and Global Voices credits, said truly
 
 ## [a0.8.2] - 2026-12-07
 ### Added
