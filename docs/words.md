@@ -1657,6 +1657,13 @@ As built (lane D):
   `RULE_SHOWN_OWN_WORD`): a dictionary line's translation is shown as its own word, the shortest spelling of it
   the sentences write (snore, not snored), a joiner not counted; a meaning only the sentences gave keeps its
   commonest spelling.
+- **The wrong options in the right one's form** (a0.8.3, fixes.md 19 `option-form`, `RULE_OPTION_FORM`, on): in
+  a meaning choice glossed in English, the right meaning's form is read by its ending (`form_tag`: a phrase,
+  -ing, -ed, -s, the base), and each wrong option is the other word's translation in that form where it has one
+  (`_distractors(like=…)`); three such words are taken where they exist, else the options are a0.8.2's (each
+  word's first translation). Measured before building on the a0.8.2 packs (600 sorted sentences a pair): three
+  exist in 94.0 to 98.7 % of the meaning choices of the eleven pairs glossed in English, and today's options hold
+  one in another form in 59.7 to 73.7 %. Other gloss languages: no form is read, nothing changes.
 - **A typed card takes the ordinary right answers** (a0.8.3, fixes.md 12 `typed-meaning`, three constants, on):
   (A) on "Type the word" and "Type the word for the picture" (forms 6 and 7, production) `near` is moved into
   `accept` (`RULE_TYPED_CARD_NEAR_RIGHT`): another form or a synonym of the word is the word; (C) "Type the

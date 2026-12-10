@@ -370,5 +370,42 @@ class PictureOrder(Tmp):
         self.assertEqual(got, [2320, 2390, 2310])                                  # a0.8.2: 2310 first
 
 
+# ---------------------------------------------------------------- 19 option-form
+
+class OptionForm(Tmp):
+    """fixes.md 19 `option-form`: a meaning choice's wrong options in the right one's form (English glosses), where
+    three other words have a translation in it; else today's (each word's first translation)."""
+
+    def pack_of(self, others):
+        words = [F.W("correre", 600, [("run", "running", 3)], pos="verb", gloss="to run", sents=[
+            F.S("Ogni giorno corro nel parco vicino.", "Every day I am running in the park.", "corro", "run",
+                "running")])]
+        for i, (k, en) in enumerate(others):
+            words.append(F.W(k, 601 + i, [(en, en, 3), (en + "ing", en + "ing", 1)], pos="verb", gloss="to " + en))
+        return self.pack(lambda path: F.make(path, "it", "en", words), "of%d.db" % len(others))
+
+    def options(self, c):
+        ex = wordgen.make(c, "correre", LEARNING, {"lang": "it", "gloss": "en"}, set(), "s", direction="comprehension")
+        self.assertEqual(ex["form"], 5)
+        import re
+        return sorted(re.findall(r"^- \[ \] (.*)$", ex["markdown"], re.M))
+
+    def test_three_in_the_right_ones_form(self):
+        c = self.pack_of([("camminare", "walk"), ("saltare", "jump"), ("nuotare", "swim")])
+        self.assertEqual(self.options(c), ["jumping", "swiming", "walking"])         # a0.8.2: jump, swim, walk
+        old = wordgen.RULE_OPTION_FORM
+        self.addCleanup(setattr, wordgen, "RULE_OPTION_FORM", old)
+        wordgen.RULE_OPTION_FORM = False
+        self.assertEqual(self.options(c), ["jump", "swim", "walk"])
+
+    def test_fewer_than_three_keep_todays(self):
+        words = [("camminare", "walk"), ("saltare", "jump")]
+        c = self.pack_of(words)
+        c.execute("INSERT INTO word VALUES ('nuotare', 'nuotare', 'verb', 603, 1, 0, 'to swim', 0)")
+        c.execute("INSERT INTO trans VALUES ('nuotare', 'swim', 'swim', 3, -1, 0)")
+        c.commit()
+        self.assertEqual(self.options(c), ["jump", "swim", "walk"])
+
+
 if __name__ == "__main__":
     unittest.main()

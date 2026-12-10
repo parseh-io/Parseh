@@ -104,6 +104,9 @@ RULE_HINT_ONE_MEANING = True
 RULE_HINT_GLOSS_MEANING = False
 # fixes.md 6 picture-match R: another order among a word's pictures, no removal (_pictures)
 RULE_PICTURE_ORDER = True
+# fixes.md 19 option-form: a meaning choice's wrong options in the right one's form (English glosses, by their ending)
+# where three exist, else today's
+RULE_OPTION_FORM = True
 # fixes.md 12 typed-meaning (A): on a typed word card ("Type the word", "Type the word for the picture") another
 # form or a synonym of the word ("another word is wanted") is right
 RULE_TYPED_CARD_NEAR_RIGHT = True
@@ -1022,8 +1025,25 @@ def _pick_sentence(cands, history, known, rng):
     return min(cands, key=score) if cands else None
 
 
+def form_tag(text):
+    """THE FORM OF AN ENGLISH MEANING, read by its ending (fixes.md 19 `option-form`): "phrase", "ing", "ed", "s" or
+    "base".  Only English: no other gloss language has its form read here."""
+    w = (text or "").strip().lower().rstrip(_END_PUNCT)
+    if not w:
+        return ""
+    if " " in w:
+        return "phrase"
+    if w.endswith("ing") and len(w) > 4:
+        return "ing"
+    if w.endswith("ed") and len(w) > 3:
+        return "ed"
+    if w.endswith("s") and not w.endswith("ss") and len(w) > 3:
+        return "s"
+    return "base"
+
+
 def _distractors(pack, word, n, rng, *, mature=False, want="head", avoid_keys=(), right=(), avoid_trans=(),
-                 here=None, code=""):
+                 here=None, code="", like=None):
     """`n` other words for a bank or a choice: of similar rarity, of the same topic
     where possible and the same part of speech where known; never a word sharing
     a translation with the answer (a synonym would also fit), never one of the
@@ -1050,6 +1070,12 @@ def _distractors(pack, word, n, rng, *, mature=False, want="head", avoid_keys=()
     head0 = fold(word.get("head") or key, code) if code else (word.get("head") or key).casefold()
     win = 200
     seen, got = set(), []
+    # IN THE RIGHT ONE'S FORM (fixes.md 19, RULE_OPTION_FORM): `like`, the right meaning of a meaning choice in an
+    # English gloss -- each wrong option is then the other word's translation in that form where it has one, and
+    # three such words are taken where they exist (measured on the a0.8.2 packs: 94 to 99 % of meaning choices,
+    # report of lane 2); where they do not, the options are today's
+    want_tag = form_tag(like) if RULE_OPTION_FORM and want == "gloss" and like else ""
+    alike_of = {}
     for _round in range(4):
         rows = pack.execute(
             "SELECT key, head, pos, rank, gloss FROM word WHERE rank BETWEEN ? AND ? "
@@ -1064,6 +1090,12 @@ def _distractors(pack, word, n, rng, *, mature=False, want="head", avoid_keys=()
                 # stands out among four words and gives the answer away
                 t = _trans(pack, k)
                 val = t[0]["shown"] if t else ""
+                if want_tag:
+                    alike = next((x["shown"] for x in t if form_tag(x["shown"]) == want_tag and x["shown"]
+                                  and x["shown"].casefold() not in right and x["trans"] not in avoid_trans
+                                  and trans_ok(x)), "")
+                    if alike:
+                        alike_of[k] = alike
                 if not val or val.casefold() in right or t[0]["trans"] in avoid_trans:
                     continue
             elif want == "pict":
@@ -1092,6 +1124,10 @@ def _distractors(pack, word, n, rng, *, mature=False, want="head", avoid_keys=()
             break
         win *= 3
     got.sort()
+    if want_tag:
+        alike = [g[:4] + (alike_of[g[5]], g[5]) for g in got if g[5] in alike_of]
+        if len({g[4].casefold() for g in alike}) >= n:
+            got = alike
     out, vals = [], set()
     for g in got:
         v = g[4]
@@ -2139,7 +2175,9 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
             right = _meaning_here(s, trans, added, fb, strict)
             every = [t["shown"] for t in trans] + meanings + ([word["gloss"]] if word.get("gloss") else [])
             others = _distractors(pack, word, OPTIONS - 1, rng, mature=st == "mature", want="gloss",
-                                  right=every + [h["gloss"] for h in helps], avoid_keys=help_keys, avoid_trans={t["trans"] for t in trans}, code=code)
+                                  right=every + [h["gloss"] for h in helps], avoid_keys=help_keys,
+                                  avoid_trans={t["trans"] for t in trans}, code=code,
+                                  like=right if G.code.split(".")[0] == "en" else None)
             said = tidy_options([right] + [v for v, _k in others], gloss)
             right = said[0]
             opts = [(right, True)] + [(v, False) for v in said[1:]]
