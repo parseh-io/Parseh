@@ -438,5 +438,175 @@ class Recall(Tmp):
         self.assertEqual(ex["form"], 9)
 
 
+# ---------------------------------------------------------------- 4 picture-meaning
+
+class PictureMeaning(Tmp):
+    """fixes.md 4 `picture-meaning`, the generator's side: no pictogram beside "Choose the meaning" before the answer;
+    it is sent in `after.picture`, for the page to show with the feedback."""
+
+    def test_the_picture_comes_after(self):
+        c = self.pack(F.italian, "it.db")
+        cfg = {"lang": "it", "gloss": "en"}
+        ex = wordgen.make(c, "cane", LEARNING, cfg, set(), "s", direction="comprehension")
+        self.assertEqual(ex["form"], 5)
+        self.assertIsNone(ex["hint"]["picture"])                                   # a0.8.2: 2317
+        self.assertNotIn("arasaac-2317", ex["markdown"])
+        self.assertEqual(ex["after"]["picture"], 2317)
+        self.assertIn("2317", ex["footnotes"])                                     # credited, as it is shown
+        self.addCleanup(setattr, wordgen, "RULE_MEANING_PICTURE_AFTER", wordgen.RULE_MEANING_PICTURE_AFTER)
+        wordgen.RULE_MEANING_PICTURE_AFTER = False
+        ex = wordgen.make(c, "cane", LEARNING, cfg, set(), "s", direction="comprehension")
+        self.assertEqual((ex["hint"]["picture"], ex["after"]["picture"]), (2317, None))
+
+
+# ---------------------------------------------------------------- 14 self-rate
+
+class SelfRate(Tmp):
+    """fixes.md 14 `self-rate`: "Type the missing word" and "Build the sentence" say the learner may rate the answer
+    after a miss (`self_rate`); a pack synonym's inflected forms are "another word"; a mature word's cloze keeps the
+    marked word and the first letter."""
+
+    def setUp(self):
+        super().setUp()
+        self.c = self.pack(F.italian, "it.db")
+        self.c.execute("INSERT INTO form (form, key) VALUES ('cagnolini', 'cagnolino')")
+        self.c.commit()
+        self.cfg = {"lang": "it", "gloss": "en"}
+
+    def find(self, form, sched, cfg=None):
+        for i in range(200):
+            ex = wordgen.make(self.c, "cane", sched, dict(self.cfg, **(cfg or {})), set(), "f%d" % i)
+            if ex and ex["form"] == form:
+                return ex
+        self.fail("no form %d" % form)
+
+    def test_the_gap_and_the_order_may_be_rated(self):
+        self.assertEqual(self.find(2, LEARNING).get("self_rate"), "gap")
+        self.assertEqual(self.find(3, MATURE, {"build_sentence": True}).get("self_rate"), "order")
+        self.assertIsNone(self.find(1, None).get("self_rate"))
+
+    def test_a_synonyms_forms_are_another_word(self):
+        ex = self.find(2, LEARNING)
+        self.assertIn("cagnolini", ex["near"])
+        self.assertEqual(wordgen.judge("it", ex["accept"], ex["near"], "cagnolini"), "near")
+
+    def test_a_mature_cloze_keeps_its_hint(self):
+        ex = self.find(2, MATURE, {"full_sentence": False})
+        self.assertIn("hint: first-letter", ex["markdown"])
+        self.assertRegex(ex["markdown"], r"\*\*dogs?\*\*")
+        self.assertEqual(ex["hint"]["first"], "c")
+        self.assertIsNone(ex["hint"]["picture"])
+
+
+# ---------------------------------------------------------------- 16 cue
+
+class Cue(Tmp):
+    """fixes.md 16 `cue`: the cue of a sentence with no translation is the dictionary's gloss; failing that, a line
+    of the dictionary with three sentences or more -- never a row only the sentences gave."""
+
+    def test_the_gloss_is_the_cue(self):
+        c = self.pack(lambda path: F.italian(path, F.solo_words()), "it.db")
+        ex = wordgen.make(c, "riva", LEARNING, {"lang": "it", "gloss": "en"}, set(), "l")
+        self.assertEqual(ex["cue"], ["shore"])                                     # a0.8.2: shore and bank
+
+    def test_no_gloss_a_dictionary_row_with_three(self):
+        c = self.pack(lambda path: F.italian(path, F.solo_words()), "it.db")
+        c.execute("UPDATE word SET gloss = '' WHERE key = 'riva'")
+        c.execute("UPDATE trans SET dict_sense = 0, n = 3 WHERE key = 'riva' AND trans = 'bank'")
+        c.execute("UPDATE trans SET dict_sense = -1 WHERE key = 'riva' AND trans = 'shore'")
+        c.commit()
+        ex = wordgen.make(c, "riva", LEARNING, {"lang": "it", "gloss": "en"}, set(), "l")
+        self.assertEqual(ex["cue"], ["bank"])
+
+
+# ---------------------------------------------------------------- 18 source-note
+
+class SourceNote(Tmp):
+    """fixes.md 18 `source-note`: the line under the exercise before the answer (`footnotes_before`) holds no
+    Wiktionary entry's name, title or link; `footnotes` keeps them, for after the answer and for a deck."""
+
+    def test_the_entry_and_the_links_wait(self):
+        o = {"source": "wiktionary", "says": "A sentence from a dictionary.", "entry": "cane",
+             "licence": "CC BY-SA 4.0"}
+        self.assertNotIn("cane", wordgen._note(o, before=True))
+        self.assertIn("Wiktionary, cane", wordgen._note(o))
+        o = {"source": "solo", "collection": "gutenberg", "says": "A sentence of a book.", "name": "Project Gutenberg",
+             "credit": "Il cane nero, by A. Writer", "link": "https://example.org/b/1", "licence": "Public domain"}
+        before = wordgen._note(o, before=True)
+        for bit in ("Il cane nero", "example.org"):
+            self.assertNotIn(bit, before)
+            self.assertIn(bit, wordgen._note(o))
+        self.assertIn("Project Gutenberg", before)
+
+    def test_the_exercise_sends_both(self):
+        c = self.pack(F.italian, "it.db")
+        ex = wordgen.make(c, "cane", LEARNING, {"lang": "it", "gloss": "en"}, set(), "s")
+        self.assertIn("footnotes_before", ex)
+        self.assertTrue(ex["footnotes_before"].startswith("[^o]:"))
+
+
+# ---------------------------------------------------------------- 8 match-topic
+
+class MatchTopic(Tmp):
+    """fixes.md 8 `match-topic`: no topic named over a match; two pack synonyms or two words of one translation are
+    never in one match."""
+
+    def matches(self, c, met):
+        cfg = {"lang": "it", "gloss": "en", "pictured": None, "met": sorted(met)}
+        sched = {"state": {"state": "review", "interval": 30}}
+        return [ex for ex in (wordgen.make(c, "cane", sched, cfg, (), "m%d" % i) for i in range(150))
+                if ex and ex["form"] == 10]
+
+    def test_no_synonyms_and_no_topic(self):
+        c = self.pack(F.italian, "it.db")
+        got = self.matches(c, {"cane", "cagnolino", "gatto", "topo", "cavallo", "lupo"})
+        self.assertTrue(got)
+        for ex in got:
+            keys = {r["key"] for r in ex["match"]["rows"]}
+            self.assertNotIn("cagnolino", keys)                                    # a0.8.2: now and then beside cane
+            self.assertEqual(ex["match"].get("topic") or "", "")
+            self.assertNotIn("“", ex["markdown"].split("\n")[1])
+
+
+# ---------------------------------------------------------------- 29 block-list
+
+class BlockList(Tmp):
+    """fixes.md 29 `block-list`: a gloss or a translation the dictionary tags vulgar, offensive or a slur is never a
+    meaning, an option or a cue (read from `word.gloss_tags` and `trans.tags`, absent in a0.8.2's packs); ARASAAC's
+    categories of violence and sex join its flags."""
+
+    def test_tagged_rows_are_never_shown(self):
+        c = self.pack(F.italian, "it.db")
+        c.execute("ALTER TABLE trans ADD COLUMN tags TEXT NOT NULL DEFAULT ''")
+        c.execute("ALTER TABLE word ADD COLUMN gloss_tags TEXT NOT NULL DEFAULT ''")
+        c.execute("INSERT INTO trans (key, trans, shown, n, dict_sense, split, tags) "
+                  "VALUES ('gatto', 'brute', 'brute', 9, 0, 0, 'vulgar')")
+        c.execute("UPDATE trans SET rowid = -rowid WHERE key = 'gatto' AND trans = 'brute'")
+        c.commit()
+        self.assertEqual(wordgen._trans(c, "gatto")[0]["shown"], "brute")
+        cfg = {"lang": "it", "gloss": "en"}
+        for i in range(60):
+            for key in ("gatto", "cane"):
+                ex = wordgen.make(c, key, LEARNING, cfg, set(), "b%d" % i, direction="comprehension")
+                self.assertNotIn("brute", ex["markdown"])
+                self.assertNotIn("brute", ex.get("cue") or [])
+
+    def test_a_tagged_gloss_is_no_meaning(self):
+        self.assertFalse(wordgen.gloss_ok({"gloss": "x", "gloss_tags": "offensive, slang"}))
+        self.assertTrue(wordgen.gloss_ok({"gloss": "x"}))
+        self.assertFalse(wordgen.trans_ok({"tags": "slur"}))
+        self.assertTrue(wordgen.trans_ok({"tags": "informal"}))
+
+    def test_a_category_of_violence_is_left_out(self):
+        c = self.pack(F.italian, "it.db")
+        with mock.patch.object(wordgen, "picture_categories", lambda pid: ["war"] if pid == 2317 else [],
+                               create=True):
+            self.assertEqual(wordgen._pictures(c, "cane"), [])
+        c.execute("UPDATE pict SET flags = ? WHERE key = 'gatto'", (wordgen.CATEGORY_FLAG if hasattr(
+            wordgen, "CATEGORY_FLAG") else 1 << 7,))
+        c.commit()
+        self.assertEqual(wordgen._pictures(c, "gatto"), [])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1664,6 +1664,37 @@ As built (lane D):
   word's first translation). Measured before building on the a0.8.2 packs (600 sorted sentences a pair): three
   exist in 94.0 to 98.7 % of the meaning choices of the eleven pairs glossed in English, and today's options hold
   one in another form in 59.7 to 73.7 %. Other gloss languages: no form is read, nothing changes.
+- **No picture beside "Choose the meaning" before the answer** (a0.8.3, fixes.md 4 `picture-meaning`,
+  `RULE_MEANING_PICTURE_AFTER`, on): the hint pictogram of a meaning choice (form 5) is not in its markdown and
+  `hint.picture` is None; it is sent as `after.picture` (every exercise carries `after: {"picture": id | None}`),
+  for the page to show with the feedback, and credited in `footnotes` (not in `footnotes_before`). An a0.8.2 page,
+  which does not read `after`, simply shows no picture there.
+- **After a miss the learner may rate the answer** (a0.8.3, fixes.md 14 `self-rate`, `RULE_SELF_RATE_AFTER_MISS`,
+  on): "Type the missing word" (form 2) sends `self_rate: "gap"` (a gap has several fillers, one is stored), "Build
+  the sentence" (form 3) `self_rate: "order"` (a sentence has several orders); the page says so beside its "I was
+  right". The inflected forms of the pack's synonyms are in `near` (`RULE_SYNONYM_FORMS_NEAR`), and a mature word's
+  cloze keeps the marked word and the first letter (`RULE_MATURE_CLOZE_HINT`; the hint picture stays a learning
+  word's).
+- **The cue of a sentence with no translation** (a0.8.3, fixes.md 16 `cue`, `RULE_CUE_GLOSS`, on): the dictionary's
+  gloss; where it has none (or a note), the dictionary's lines (`dict_sense` >= 0) with three sentences or more; a
+  word with neither keeps a0.8.2's cue. Never a row only the sentences gave. A split unit's translation and the
+  learner's own meaning stay the cue as before.
+- **The line under the exercise before the answer** (a0.8.3, fixes.md 18 `source-note`, `RULE_NOTE_AFTER`, on):
+  `footnotes_before`, the same line without a Wiktionary entry's name, a collection's credit (a story's title) and
+  the links and citation -- the collection's name and the licence stay; `footnotes` is the full line, for after the
+  answer and for a deck.
+- **A match names no topic and holds no two words of one meaning** (a0.8.3, fixes.md 8 `match-topic`,
+  `RULE_MATCH_NO_TOPIC`, `RULE_MATCH_NO_SYNONYMS`, on): the words are still drawn from one topic, but no topic is
+  named (`match.topic` ""); a pack synonym of a word already in the match, or a word sharing a translation with one,
+  is passed over for another met word.
+- **Never a word the dictionary tags vulgar, offensive or a slur** (a0.8.3, fixes.md 29 `block-list`,
+  `RULE_BLOCK_TAGGED_GLOSS`, `BLOCKED_TAGS`): read from `word.gloss_tags` and `trans.tags` (the dictionary's tags,
+  comma-separated, written by the builder from a0.8.3; absent in a0.8.2's packs, where nothing changes), such a gloss
+  or translation is never a meaning, a cue, an option, a match card or an answer (`gloss_ok`, `trans_ok`). And
+  ARASAAC's categories of violence and sex (`SENSITIVE_CATEGORIES`, `RULE_SENSITIVE_CATEGORIES`) join its violence and
+  sex flags: by the pack's `pict.flags` bit `CATEGORY_FLAG` (1 << 7) where the builder set it, else by the
+  categories ARASAAC gave this computer. Measured on the a0.8.2 packs: 37 to 183 pictured words a pair lose a
+  picture, 20 to 124 are left with none.
 - **A typed card takes the ordinary right answers** (a0.8.3, fixes.md 12 `typed-meaning`, three constants, on):
   (A) on "Type the word" and "Type the word for the picture" (forms 6 and 7, production) `near` is moved into
   `accept` (`RULE_TYPED_CARD_NEAR_RIGHT`): another form or a synonym of the word is the word; (C) "Type the

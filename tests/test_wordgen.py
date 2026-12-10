@@ -89,6 +89,15 @@ class Forms(Base):
         self.check(ex)
 
     def test_2_typed_cloze_mature_has_no_hint(self):
+        # a0.8.3, fixes.md 14: a mature word's cloze keeps the marked word and the first letter (never the picture);
+        # with RULE_MATURE_CLOZE_HINT off it has neither, as in a0.8.2
+        ex = self.find(2, "cane", MATURE, {"full_sentence": False})
+        for hint in ("hint: first-letter", "**"):
+            self.assertIn(hint, ex["markdown"])
+        self.assertNotIn("image:", ex["markdown"])
+        self.check(ex)
+        self.addCleanup(setattr, wordgen, "RULE_MATURE_CLOZE_HINT", wordgen.RULE_MATURE_CLOZE_HINT)
+        wordgen.RULE_MATURE_CLOZE_HINT = False
         ex = self.find(2, "cane", MATURE, {"full_sentence": False})
         for hint in ("hint:", "**", "image:"):
             self.assertNotIn(hint, ex["markdown"])
@@ -568,6 +577,9 @@ class Review(Base):
         cfg = {"lang": "en", "gloss": "fa"}
         new = wordgen.make(c, "dog", None, cfg, set(), "s")
         learning = wordgen.make(c, "dog", LEARNING, cfg, set(), "s")
+        # (a0.8.3, fixes.md 14: a mature word's cloze keeps the marked word; with the rule off it has none)
+        self.addCleanup(setattr, wordgen, "RULE_MATURE_CLOZE_HINT", wordgen.RULE_MATURE_CLOZE_HINT)
+        wordgen.RULE_MATURE_CLOZE_HINT = False
         mature = wordgen.make(c, "dog", MATURE, dict(cfg, full_sentence=False), set(), "s")
         self.assertEqual((new["form"], learning["form"], mature["form"]), (1, 2, 2))
         for ex in (new, learning):
@@ -633,8 +645,15 @@ class Solo(Base):
         self.assertIsNone(new["sentence"])
         ex = self.make("riva", LEARNING, "l")
         self.assertEqual((ex["form"], ex["sentence"]), (2, "solo:7003"))
+        # a0.8.3, fixes.md 16: the dictionary's gloss is the cue; with RULE_CUE_GLOSS off, every meaning as in a0.8.2
+        self.assertEqual(ex["cue"], ["shore"])
+        self.assertIn("The word means: [shore]{no-bold}", ex["markdown"])
+        self.addCleanup(setattr, wordgen, "RULE_CUE_GLOSS", wordgen.RULE_CUE_GLOSS)
+        wordgen.RULE_CUE_GLOSS = False
+        ex = self.make("riva", LEARNING, "l")
         self.assertEqual(sorted(ex["cue"]), ["bank", "shore"])
         self.assertIn("The word means: [%s]{no-bold}" % "; ".join(ex["cue"]), ex["markdown"])
+        wordgen.RULE_CUE_GLOSS = True
         ch = self.make("riva", LEARNING, "c", direction="comprehension")
         self.assertEqual(ch["form"], 1, "no meaning choice: nothing says which meaning it has")
 

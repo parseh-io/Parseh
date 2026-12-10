@@ -51,7 +51,8 @@ class Match(TW.Base):
             self.assertTrue(ex["match"]["pictures"])
             self.assertTrue(ex["markdown"].startswith(":::exercise match-translations"))
             self.assertEqual(len(re.findall(r"!\[picture \d\]\(images/arasaac-\d+\.png\)", ex["markdown"])), 4)
-            self.assertIn("“food”", ex["markdown"], "the match names its topic")
+            # a0.8.3, fixes.md 8: no topic is named over a match (RULE_MATCH_NO_TOPIC; a0.8.2 named “food”)
+            self.assertNotIn("“food”", ex["markdown"], "the match names no topic")
             self.assertEqual(ex["label"], "Match the pictures")
             # every pictogram shown is credited, as form 8 credits its four
             self.assertRegex(ex["footnotes"], r"\[\^p\]: Pictograms \d+, \d+, \d+, \d+\. Pictograms author: Sergio Palao")
@@ -91,7 +92,7 @@ class Match(TW.Base):
         met = {W(i) for i in range(13, 25)}
         for ex in self.matches(W(13), met, topic="video:v1"):
             self.assertTrue({r["key"] for r in ex["match"]["rows"]} <= VIDEO)
-            self.assertIn("“Mi vídeo”", ex["markdown"])
+            self.assertNotIn("“Mi vídeo”", ex["markdown"])                # a0.8.3, fixes.md 8: no topic named
         # no topic with three met words of its own: others are added, and no topic is named
         got = self.matches(W(1), {W(1), W(9), W(10), W(11)})
         self.assertTrue(got)

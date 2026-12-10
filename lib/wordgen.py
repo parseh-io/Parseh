@@ -110,6 +110,35 @@ RULE_OPTION_FORM = True
 # fixes.md 25 recall, measured and built as a rank (no removal): recall asks first from the sentences where the word is
 # the usual equivalent of the marked gloss word (recall_usual), from the others only when the word has none
 RULE_RECALL_USUAL_FIRST = True
+# fixes.md 29 block-list: a gloss or a translation the dictionary tags vulgar, offensive or a slur is never a
+# meaning, a cue, an option or an answer (read from the pack's `word.gloss_tags` and `trans.tags`, lane 1's)
+RULE_BLOCK_TAGGED_GLOSS = True
+BLOCKED_TAGS = frozenset(("vulgar", "offensive", "slur"))
+# fixes.md 29 block-list: ARASAAC's categories of violence and sex join its violence and sex flags (SENSITIVE)
+RULE_SENSITIVE_CATEGORIES = True
+SENSITIVE_CATEGORIES = frozenset(("gender violence", "sexual crime", "sexual practice", "crime", "war", "weapon"))
+# the bit of `pict.flags` the builder sets for a pictogram in one of SENSITIVE_CATEGORIES (proposed to lane 1: one
+# past getarasaac.FLAGS's seven)
+CATEGORY_FLAG = 1 << 7
+# fixes.md 4 picture-meaning: no pictogram beside "Choose the meaning" before the answer; it is sent in `after`
+RULE_MEANING_PICTURE_AFTER = True
+# fixes.md 14 self-rate: after a miss on "Type the missing word" and "Build the sentence" the learner may rate the
+# answer, and is told so (`self_rate`)
+RULE_SELF_RATE_AFTER_MISS = True
+# fixes.md 14 self-rate: the inflected forms of the pack's synonyms are "another word is wanted"
+RULE_SYNONYM_FORMS_NEAR = True
+# fixes.md 14 self-rate: the cloze of a mature word keeps the marked word and the first letter
+RULE_MATURE_CLOZE_HINT = True
+# fixes.md 16 cue: the cue of a sentence with no translation is the dictionary's gloss, never a row only the sentences
+# gave nor one with fewer than three sentences
+RULE_CUE_GLOSS = True
+# fixes.md 18 source-note: the entry's name, a title and the links are out of the line under the exercise until the
+# answer is given (`footnotes_before`; the full line stays `footnotes`)
+RULE_NOTE_AFTER = True
+# fixes.md 8 match-topic: no topic is named over a match
+RULE_MATCH_NO_TOPIC = True
+# fixes.md 8 match-topic: two pack synonyms, or two words that share a translation, are never in one match
+RULE_MATCH_NO_SYNONYMS = True
 # fixes.md 12 typed-meaning (A): on a typed word card ("Type the word", "Type the word for the picture") another
 # form or a synonym of the word ("another word is wanted") is right
 RULE_TYPED_CARD_NEAR_RIGHT = True
@@ -760,21 +789,32 @@ def _block(subtype, fields, rows=()):
 
 # ---------------------------------------------------------------- the pack
 
+def _has_col(pack, table, col):
+    try:
+        return any(r[1] == col for r in pack.execute("PRAGMA table_info(%s)" % table))
+    except Exception:                                          # noqa: BLE001
+        return False
+
+
 def _word(pack, key):
-    r = pack.execute("SELECT key, head, pos, rank, level, multi, gloss, nsent FROM word WHERE key = ?",
-                     (key,)).fetchone()
+    # `gloss_tags` (fixes.md 29, written by the builder from a0.8.3 on): the dictionary's tags of the gloss
+    tags = _has_col(pack, "word", "gloss_tags")
+    r = pack.execute("SELECT key, head, pos, rank, level, multi, gloss, nsent%s FROM word WHERE key = ?"
+                     % (", gloss_tags" if tags else ""), (key,)).fetchone()
     if not r:
         return None
-    return dict(zip(("key", "head", "pos", "rank", "level", "multi", "gloss", "nsent"), r))
+    return dict(zip(("key", "head", "pos", "rank", "level", "multi", "gloss", "nsent", "gloss_tags"), r))
 
 
 def _trans(pack, key):
     # IN THE ORDER THE PACK WROTE THEM, its main translation first: the builder orders a word's
     # translations by its wider sample and puts a common word's dictionary gloss first (wordpack
-    # lead_with_gloss: und is "and" though fewer kept sentences say "and" than "between")
-    return [dict(zip(("trans", "shown", "n", "dict_sense", "split"), r)) for r in pack.execute(
-        "SELECT trans, shown, n, dict_sense, split FROM trans WHERE key = ? ORDER BY rowid",
-        (key,))]
+    # lead_with_gloss: und is "and" though fewer kept sentences say "and" than "between").
+    # `tags` (fixes.md 29, from a0.8.3 on): the dictionary's tags of the sense a translation is a line of
+    tags = _has_col(pack, "trans", "tags")
+    return [dict(zip(("trans", "shown", "n", "dict_sense", "split", "tags"), r)) for r in pack.execute(
+        "SELECT trans, shown, n, dict_sense, split%s FROM trans WHERE key = ? ORDER BY rowid"
+        % (", tags" if tags else ""), (key,))]
 
 
 def _syn(pack, key):
@@ -823,7 +863,8 @@ def _pictures(pack, key, here=None, head=None, code=""):
     cols = _pict_cols(pack) if RULE_PICTURE_ORDER else ()
     rows = pack.execute("SELECT pid, names, flags%s FROM pict WHERE key = ? ORDER BY names, pid"
                         % "".join(", " + c for c in cols), (key,)).fetchall()
-    rows = [r for r in rows if not (r[2] or 0) & SENSITIVE and (here is None or r[0] in here)]
+    rows = [r for r in rows if not (r[2] or 0) & SENSITIVE and (here is None or r[0] in here)
+            and not sensitive_category(r[0], r[2])]
     if RULE_PICTURE_ORDER and len(rows) > 1:
         if cols:
             ix = {c: 3 + i for i, c in enumerate(cols)}
@@ -842,6 +883,27 @@ def _pictures(pack, key, here=None, head=None, code=""):
                     return (0 if spelled else 1, 0, 0 if first else 1, r[0])
                 rows.sort(key=order)
     return [(r[0], r[1]) for r in rows]
+
+
+def sensitive_category(pid, flags=0):
+    """Is the pictogram in one of ARASAAC's categories of violence or sex (fixes.md 29, RULE_SENSITIVE_CATEGORIES)?
+    By the pack's CATEGORY_FLAG where the builder set it, else by the categories ARASAAC gave this computer
+    (`picture_categories`); never on a pack and a computer with neither."""
+    if not RULE_SENSITIVE_CATEGORIES:
+        return False
+    if (flags or 0) & CATEGORY_FLAG:
+        return True
+    return bool(set(picture_categories(pid)) & SENSITIVE_CATEGORIES)
+
+
+def picture_categories(pid):
+    """ARASAAC's categories of a pictogram on this computer (lib/arasaacsearch.py categories), [] where they are not
+    here.  Tests replace this."""
+    try:
+        import arasaacsearch                                   # noqa: E402
+        return [str(c).lower() for c in arasaacsearch.categories(int(pid)) or ()]
+    except Exception:                                          # noqa: BLE001 -- a help, never a fault
+        return []
 
 
 def picture_entries(pid, code):
@@ -1109,7 +1171,7 @@ def _distractors(pack, word, n, rng, *, mature=False, want="head", avoid_keys=()
                 # a meaning the sentences gave, as the right one is: a dictionary's gloss line
                 # ("The name of the Latin script letter E/e", "chief executive officer, CEO")
                 # stands out among four words and gives the answer away
-                t = _trans(pack, k)
+                t = [x for x in _trans(pack, k) if trans_ok(x)]
                 val = t[0]["shown"] if t else ""
                 if want_tag:
                     alike = next((x["shown"] for x in t if form_tag(x["shown"]) == want_tag and x["shown"]
@@ -1268,15 +1330,23 @@ def word_alone_meanings(word, trans, meanings, u, added=None):
     return out or meanings
 
 
+def _tagged(tags):
+    """Does a pack's tag list (a comma- or space-separated text of the dictionary's tags) hold one of BLOCKED_TAGS?"""
+    return bool(set(t.strip().lower() for t in re.split(r"[,\s]+", tags or "") if t.strip()) & BLOCKED_TAGS)
+
+
 def gloss_ok(word):
-    """May the word's dictionary gloss be shown (fixes.md 29: not one the dictionary tags vulgar, offensive or a
-    slur)?  True for a pack that carries no tags."""
-    return True
+    """May the word's dictionary gloss be shown as its meaning, a cue or an answer (fixes.md 29 `block-list`,
+    RULE_BLOCK_TAGGED_GLOSS)?  Not where the dictionary tags it vulgar, offensive or a slur (`word.gloss_tags`).  True
+    for a pack that carries no tags (a0.8.2's)."""
+    return not (RULE_BLOCK_TAGGED_GLOSS and _tagged((word or {}).get("gloss_tags")))
 
 
 def trans_ok(t):
-    """May this translation row be shown as a meaning (fixes.md 29)?  True for a pack that carries no tags."""
-    return True
+    """May this translation row be shown as a meaning, a cue, an option or an answer (fixes.md 29)?  Not where the
+    dictionary tags the sense it is a line of vulgar, offensive or a slur (`trans.tags`).  True for a pack that
+    carries no tags."""
+    return not (RULE_BLOCK_TAGGED_GLOSS and _tagged((t or {}).get("tags")))
 
 
 def _raw_origin(s):
@@ -1457,9 +1527,15 @@ def origin_of(s, added=None, own=False):
     return o
 
 
-def _note(o, picture=None):
-    """The origin in one footnote line, and the pictogram's credit in ARASAAC's words."""
+def _note(o, picture=None, before=False):
+    """The origin in one footnote line, and the pictogram's credit in ARASAAC's words.
+
+    `before` (fixes.md 18 `source-note`, RULE_NOTE_AFTER): the line drawn under the exercise BEFORE the answer, with
+    nothing that may name it -- a Wiktionary entry's name (the missing word, in 70 % of its gaps), a story's title (in
+    a collection's credit) and the links and citation; the collection's name and the licence stay.  The full line is
+    the exercise's `footnotes`, shown once the answer is given and copied into a deck."""
     bits = []
+    before = before and RULE_NOTE_AFTER
     if o.get("tatoeba"):
         # a pivot's three sentences are told apart by their languages; a direct pair's two need not be
         three = len(o["tatoeba"]) > 2
@@ -1474,22 +1550,25 @@ def _note(o, picture=None):
         bits.append("through %s%s" % (o.get("via_name") or o["via"],
                                       ": %s" % _clean(o["mid"]) if o.get("mid") else ""))
     if o.get("entry"):
-        bits.append("Wiktionary, %s" % _clean(o["entry"]))
+        bits.append("Wiktionary" if before else "Wiktionary, %s" % _clean(o["entry"]))
     if (o.get("source") == "solo" or o.get("collection") not in (None, "", "tatoeba")) and not o.get("tatoeba"):
-        bits.append(_clean(o.get("credit") or o.get("name") or ""))
-        if o.get("link"):
-            bits.append(_clean(o["link"]))
-        if o.get("link_other"):
-            bits.append(_clean(o["link_other"]))
-        if o.get("cite"):
-            bits.append(_clean(o["cite"]))
+        if before:
+            bits.append(_clean(o.get("name") or COLLECTIONS.get(o.get("collection") or "", "") or ""))
+        else:
+            bits.append(_clean(o.get("credit") or o.get("name") or ""))
+            if o.get("link"):
+                bits.append(_clean(o["link"]))
+            if o.get("link_other"):
+                bits.append(_clean(o["link_other"]))
+            if o.get("cite"):
+                bits.append(_clean(o["cite"]))
     if o.get("book"):
         bits.append("%s%s%s" % ("the %s " % o["kind"] if o.get("kind") in ("book", "video") else "",
                                 _clean(o["book"]), ", %s" % _clean(o["place"]) if o.get("place") else ""))
     if o.get("licence"):
         bits.append(o["licence"])
     # the bits follow the full stop of "says", so the first begins as a sentence does ("… you saved. The video …")
-    tail = "; ".join(bits)
+    tail = "; ".join(b for b in bits if b)
     line = "[^o]: %s%s" % (o["says"], (" " + tail[:1].upper() + tail[1:] + ".") if tail else "")
     pics = [picture] if isinstance(picture, int) else list(picture or ())
     if pics:
@@ -1726,7 +1805,7 @@ def _match(pack, word, cfg, direction, off, here, code, gloss, mrng, added=None)
     import topicorder
 
     def meaning_of(k):
-        tr = _trans(pack, k)
+        tr = [t for t in _trans(pack, k) if trans_ok(t)]
         if RULE_GLOSS_FIRST:
             # a word on its own in a match, as on its card (fixes.md 7): the dictionary's gloss first
             w = _word(pack, k)
@@ -1736,7 +1815,8 @@ def _match(pack, word, cfg, direction, off, here, code, gloss, mrng, added=None)
         if tr:
             return tr[0]["shown"]
         w = _word(pack, k)
-        return (w or {}).get("gloss") if w and w.get("gloss") and not _NOTE.match(w["gloss"]) else ""
+        return (w or {}).get("gloss") if w and w.get("gloss") and not _NOTE.match(w["gloss"]) and gloss_ok(w) \
+            else ""
 
     def pic_of(k):
         p = _pictures(pack, k, here, (_word(pack, k) or {}).get("head"), code)
@@ -1759,7 +1839,19 @@ def _match(pack, word, cfg, direction, off, here, code, gloss, mrng, added=None)
         rest = sorted(met - set(others))
         others += mrng.sample(rest, min(MATCH_N - 1 - len(others), len(rest)))
     rows, seen = [], set()
-    for k in [word["key"]] + others:
+    # NO TWO WORDS OF ONE MEANING (fixes.md 8, RULE_MATCH_NO_SYNONYMS): a pack synonym of a word already in the match,
+    # or a word sharing a translation with one, would match either card; another met word takes its place
+    spare = [k for k in sorted(best) + sorted(met - set(best)) if k not in others] if RULE_MATCH_NO_SYNONYMS else []
+    taken_syn, taken_trans = set(), set()
+    for k in [word["key"]] + others + spare:
+        if len(rows) >= MATCH_N:
+            break
+        if k in spare and len(rows) >= len(others) + 1:
+            break
+        if RULE_MATCH_NO_SYNONYMS:
+            tk = {t["trans"] for t in _trans(pack, k)}
+            if k != word["key"] and (k in taken_syn or tk & taken_trans):
+                continue
         w = word if k == word["key"] else _word(pack, k)
         mean = meaning_of(k) or (added or {}).get("meaning") if k == word["key"] else meaning_of(k)
         if not w or not mean or fold(mean, gloss) in seen or fold(w["head"], code) in seen:
@@ -1767,6 +1859,9 @@ def _match(pack, word, cfg, direction, off, here, code, gloss, mrng, added=None)
                 return None
             continue
         seen |= {fold(mean, gloss), fold(w["head"], code)}
+        if RULE_MATCH_NO_SYNONYMS:
+            taken_syn |= _syn(pack, k) | {k}
+            taken_trans |= tk
         rows.append({"key": k, "head": w["head"], "meaning": mean, "pic": pic_of(k), "card": k == word["key"]})
     if len(rows) < 3:
         return None
@@ -1776,6 +1871,10 @@ def _match(pack, word, cfg, direction, off, here, code, gloss, mrng, added=None)
     mrng.shuffle(rows)
     G = languages.get_or_default(gloss)
     topic = topic_said(pack, best_topic) if best_topic and len(set(others) & set(best)) >= 1 else ""
+    if RULE_MATCH_NO_TOPIC:
+        # NO TOPIC IS NAMED OVER A MATCH (fixes.md 8): it is the topic of one sense of a word, and the cards show the
+        # meaning the sentences gave; the words are still drawn from one topic
+        topic = ""
     production = direction != "comprehension"
     what = "picture" if pics else "meaning"
     prompt = ("Match each %s with its word" % what if production else "Match each word with its %s" % what) + \
@@ -1803,6 +1902,7 @@ def _match(pack, word, cfg, direction, off, here, code, gloss, mrng, added=None)
         o["pictogram"] = {"id": card["pic"], "credit": CREDIT_SHORT, "licence": "CC BY-NC-SA 4.0"}
     ex["origin"] = o
     ex["footnotes"] = _note(o, sorted(r["pic"] for r in rows) if pics else [])
+    ex["footnotes_before"] = _note(o, sorted(r["pic"] for r in rows) if pics else [], before=True)
     ex["label"] = label_of(ex)
     ex["sentence_view"] = ex["translation"] = None
     return ex
@@ -1853,6 +1953,8 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
     # target script and is unchanged.
     form1 = isinstance(sched.get("form1"), dict) and bool(sched["form1"].get("on"))
     word = _word(pack, u["word"]) if pack is not None else None
+    if word is not None and not gloss_ok(word):
+        word = dict(word, gloss="")            # a gloss the dictionary tags vulgar, offensive or a slur (fixes.md 29)
     door_gloss = (word or {}).get("gloss") or ""
     if word is None:
         if not added:
@@ -1862,7 +1964,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
                 "nsent": 0}
     G = languages.get_or_default(gloss)
     L = languages.get_or_default(code)
-    trans = _trans(pack, word["key"]) if pack is not None else []
+    trans = [t for t in _trans(pack, word["key"]) if trans_ok(t)] if pack is not None else []
     own = own_meaning(added, trans, door_gloss, gloss)
     want_trans = u["trans"] or (fold(added["meaning"], gloss) if added and added.get("meaning") else "")
     meanings = [t["shown"] for t in trans if not u["trans"] or t["trans"] == u["trans"]]
@@ -2031,6 +2133,10 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
         if m is not None:
             return m
     hinted = form == 1 or (form == 2 and st != "mature") or (form == 5 and st != "mature")
+    # THE CLOZE OF A MATURE WORD KEEPS THE MARKED WORD AND THE FIRST LETTER (fixes.md 14, RULE_MATURE_CLOZE_HINT): a
+    # gap has several fillers, and without them a blind solver's own right answer was refused in 27.5 % (8 to 9 % with
+    # them).  The hint picture stays a learning word's.
+    cloze_hint = form == 2 and (st != "mature" or RULE_MATURE_CLOZE_HINT)
     # "cards": a reading or transliteration on the cards, as a deck's vocab card has
     # them; "always": also after a meaning choice; "off": nowhere.
     reading = reading_of(code, word["head"]) if cfg.get("reading", "cards") != "off" else {}
@@ -2040,7 +2146,9 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
           "sentence": s["ref"] if s else None, "trans": (s["trans"] if s else want_trans) or "",
           "unit": u["key"], "judge_lang": code, "near": [], "accept": [],
           "word": {"key": word["key"], "head": word["head"], "level": word["level"], "rank": word["rank"]},
-          "origin": origin_of(s, added, own), "help": []}
+          "origin": origin_of(s, added, own), "help": [],
+          # WHAT THE PAGE SHOWS ONLY ONCE THE ANSWER IS GIVEN (a0.8.3): `picture`, a pictogram held back (fixes.md 4)
+          "after": {"picture": None}}
     picture_used = None
     kind = L.name
     footref = "[^o]"
@@ -2050,6 +2158,9 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
             w2 = _word(pack, k)
             if w2:
                 near_words.add(w2["head"])
+                if RULE_SYNONYM_FORMS_NEAR:
+                    # its inflected forms too (fixes.md 14): "cagnolini" in a gap of "cani" is another word wanted
+                    near_words |= _forms(pack, k)
     if form in (1, 2, 3, 4, 5, 9):
         answer = s["form"]
         src = s["src"]
@@ -2076,7 +2187,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
             first = [t["trans"] for t in trans if t.get("dict_sense") == 0]
             if first and s["trans"] not in first:
                 show_pic = None
-        hit = s["hit"] if (form in (1, 9) or (form == 2 and hinted)) else ""
+        hit = s["hit"] if (form in (1, 9) or (form == 2 and cloze_hint)) else ""
         glossline = _glossline(s["dst"], hit, G)
         # THE TARGET SENTENCE'S READING OR TRANSLITERATION (the specification's modifiers: "where the
         # language has one"; the setting: "as the cards already do"): a line under the sentence, drawn as
@@ -2127,6 +2238,14 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
                 # otherwise, and every meaning for a sentence of a word with several (nothing says which)
                 here = _meaning_here(s, trans, added, fb, strict)
                 cue = [here] if here else ([t["shown"] for t in trans] or meanings)
+                if RULE_CUE_GLOSS and not u["trans"] and not (added and added.get("meaning")):
+                    # THE DICTIONARY'S GLOSS IS THE CUE (fixes.md 16): never a row only the sentences gave, nor one
+                    # with fewer than three sentences -- the cue was faulted in 69.7 % where it was such a row.  A
+                    # word with neither keeps today's cue.
+                    g = door_gloss if door_gloss and not _NOTE.match(door_gloss) else ""
+                    rows = [t["shown"] for t in trans if t.get("dict_sense") is not None and t["dict_sense"] >= 0
+                            and (t.get("n") or 0) >= 3]
+                    cue = ([g] if g else rows) or cue
                 ex["cue"] = cue
                 # the cue is a mark of its own ({no-bold}), as a translation is: the study page sets it on a line of
                 # its own, in the gloss language's direction (workstream 4 of a0.8.1)
@@ -2144,11 +2263,11 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
                 rows = ["- [w] %s" % _tl(shown[0])] + ["- [%s] %s" % (nm, _tl(x)) for (nm, _x), x in zip(
                     extra_rows, shown[1:])] + ["- [ ] %s" % _tl(v) for v in shown[1 + len(extra_rows):]]
             else:
-                fields += [("answer-mode", "typed"), ("hint", "first-letter" if hinted else "")]
+                fields += [("answer-mode", "typed"), ("hint", "first-letter" if cloze_hint else "")]
                 # several rows for one slot are the answers the typed blank accepts
                 rows = ["- [w] %s" % _tl(x) for x in [answer] + same] + ["- [%s] %s" % (nm, _tl(x))
                                                                          for nm, x in extra_rows]
-                ex["hint"]["first"] = fold(answer, code)[:1] if hinted else ""
+                ex["hint"]["first"] = fold(answer, code)[:1] if cloze_hint else ""
             fields.append(("text", text))
             fields += read_fields
             ex["markdown"] = _block("fill-blanks", fields, rows)
@@ -2161,6 +2280,10 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
             ex["hint"]["gloss_hit"] = s["hit"] if hit else ""
             ex["hint"]["picture"] = show_pic
             picture_used = show_pic
+            if form == 2 and RULE_SELF_RATE_AFTER_MISS:
+                # AFTER A MISS THE LEARNER MAY RATE THE ANSWER (fixes.md 14): a gap has several fillers and one is
+                # stored, so "I was right" is offered and the page says why
+                ex["self_rate"] = "gap"
         elif form == 3:
             toks = build_pieces(pack, code, src)
             rows = ["- [%d] %s" % (i + 1, _tl(t)) for i, t in enumerate(toks)]
@@ -2168,6 +2291,9 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
                 ("prompt", "Build the sentence. [%s]{no-bold}%s" % (glossline, footref))], rows)
             ex["answer"] = _clean(src)
             ex["accept"] = [fold_text(src, code)]
+            if RULE_SELF_RATE_AFTER_MISS:
+                # a sentence has several orders and one is stored (fixes.md 14): "I was right" after a miss, said why
+                ex["self_rate"] = "order"
         elif form in (4, 9):
             # "Compared with every known human translation" (the specification's table): the other
             # sentences of the corpus linked to the same gloss sentence, which the pack keeps in
@@ -2193,6 +2319,11 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
                 ex["recall"] = {"forms": sorted({word["head"], answer} | set(
                     _forms(pack, word["key"]) if pack is not None else ()), key=lambda f: (-len(f), f))}
         else:  # 5
+            # NO PICTOGRAM BESIDE "CHOOSE THE MEANING" BEFORE THE ANSWER (fixes.md 4, RULE_MEANING_PICTURE_AFTER): beside
+            # four meanings it is either the answer or a wrong one.  It is held, and shown with the feedback (`after`)
+            held_pic = None
+            if show_pic and RULE_MEANING_PICTURE_AFTER:
+                held_pic, show_pic = show_pic, None
             # The word is marked in colour inside the sentence: one target-language run
             # holding a coloured piece (markdown/exlex/segcolour.py), so a right-to-left
             # sentence stays one run in its own order.  Bold (**…**) is not read inside a
@@ -2220,6 +2351,8 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
             ex["answer"] = right
             ex["accept"] = [fold(right, gloss)]
             ex["judge_lang"] = gloss
+            if held_pic:
+                ex["after"]["picture"] = held_pic
             ex["hint"]["picture"] = show_pic
             picture_used = show_pic
     elif form in (6, 7):
@@ -2324,7 +2457,11 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
         ex["origin"]["says"] += " The meaning \u201c%s\u201d is the one you typed." % _clean(added["meaning"])
     # every picture the exercise shows is credited (a picture choice shows four)
     shown = sorted({int(x) for x in re.findall(r"images/arasaac-([0-9]+)\.png", ex["markdown"])})
-    ex["footnotes"] = _note(ex["origin"], shown)
+    # the line under the exercise before the answer (fixes.md 18): `footnotes` once it is given.  A picture held for
+    # after the answer (fixes.md 4) is credited in that full line only, as it is shown only then
+    ex["footnotes_before"] = _note(ex["origin"], shown, before=True)
+    held = (ex.get("after") or {}).get("picture")
+    ex["footnotes"] = _note(ex["origin"], sorted(set(shown) | {held}) if held else shown)
     ex["label"] = label_of(ex)
     # THE SENTENCE AND ITS TRANSLATION, AS DATA (a0.8.1, workstreams 4 and 5): what the study page sets in blocks of
     # their own, opens a word of on a tap and copies.  Only for the forms that hold a sentence; the translation only
