@@ -862,6 +862,8 @@ _GENERIC_LEXNAMES = frozenset(("noun.Tops", "adj.all", "adj.pert", "adv.all", "a
 
 
 class _Builder:
+    blocked = frozenset()                  # fixes.md 29: set in run(); empty for a builder a test drives directly
+
     def __init__(self, code, gloss, say, progress, cancel):
         import corpus                                         # noqa: E402
         import download                                       # noqa: E402
@@ -4636,7 +4638,7 @@ class _Builder:
         verb's form, in "Margarita Ester Zavala"), or standing beside a word written with a capital in
         mid-sentence, the three carried over unchanged into the translation ("Rio Grande do Norte").  A German
         noun, a pronoun and an expression are not judged."""
-        if w.multi or self.L.re_chars is not None or not any(ch.lower() != ch.upper() for ch in w.key):
+        if w is None or w.multi or self.L.re_chars is not None or not any(ch.lower() != ch.upper() for ch in w.key):
             return False
         src, at, n = s["src"], s.get("at", -1), s.get("len", 0)
         if at < 0 or not n or (w.pos or "") in ("pron", "name"):
@@ -4871,7 +4873,7 @@ class _Builder:
         than LEVEL1_MAX_WORDS different words (RULE_LEVEL1_LENGTH); a dictionary example with more words harder than
         its word's band than a sentence may hold glossed (RULE_EXAMPLE_LEVEL: held to its word's level, as every
         other sentence is).  A book's or a video's own chunk is the learner's text, and is not judged."""
-        if s.get("source") == 3:
+        if s.get("source") == 3 or w is None:              # no word: choose() asked of sentences alone
             return ""
         if RULE_LEVEL1_LENGTH and w.level == 1 and (s.get("n") or 0) > LEVEL1_MAX_WORDS:
             return "level1-length"

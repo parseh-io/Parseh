@@ -43,6 +43,7 @@ class Built(Tree):
 class Unquote(Built):
     """fixes.md 22 unquote: a CoVoST field the corpus kept wrapped in quotation marks is unquoted in the pack."""
 
+    @patch.object(wordpack, "RULE_NO_MEANING_FEW", False)   # (fixes.md 28: its words have no meaning and few sentences)
     def test_a_quoted_field_in_a_corpus_fetched_before_is_unquoted(self):
         self.outside([("La nonna dice: il forno è caldo, sì.", '"Grandma says ""the oven is hot"", yes."',
                        "covost", 0, "covost:it_en:q1", None, 0)], tatoeba=TATOEBA_FORNO[:1])
