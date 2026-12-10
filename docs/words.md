@@ -1601,7 +1601,17 @@ As built (lane D):
   `{"reading", "translit"}`, fields `reading:` / `transliteration:` (the renderer: docs/studio-exercises.md).
   `sentence_tokens(code, text)` gives each word's reading and sound: lib/words.py's proposal for Japanese
   (kana) and Chinese (pinyin, its transliteration), else the dictionary word by word (`look_up`, each hit's
-  `translit`, the form's own sound); [] where neither is here (a device without them: no line). A cloze's
+  `translit`, the form's own sound); [] where neither is here (a device without them: no line). **A word's
+  sound is its own or nothing** (a0.8.3, fixes.md 3 `translit`; `own_sound`): a spoken form's own sound where
+  the spoken pass gave one; a gap (`…`) for a word reached by taking an affix off (`kind` "affix": نکرد was
+  printed `kard`, "did"; `RULE_TRANSLIT_PEELED_GAP`) and for a word that is not its headword and has no
+  romanisation of its own (هستند was printed `budan`, "to be"; `RULE_TRANSLIT_LEMMA_GAP`); both on. The
+  dictionary side: a form whose first row has no romanisation takes a later row's, never one in a register the
+  language refuses (`roman.refuse` in `lib/lang/fa.ipa.json`, the Dari letters; `translit.form_sound`,
+  `RULE_FORM_SOUND_LATER_ROW`), and a bare row no longer makes a form its headword (`lookup._hits_for`,
+  `RULE_OWN_ROW_IS_HEADWORD`): بودند is `budand`. Japanese: a piece that is exactly a key of `alone` in
+  `lib/lang/ja.words.json` takes that reading (私 alone is わたし; SudachiPy's lexicon has three pronoun
+  readings of it and picks わたくし, and nothing in it tells the everyday one: a table, not a rule). A cloze's
   words that overlap the blank are one gap (`＿＿`, `___`): the line never says the answer. A
   transliteration knowing fewer than two words in three is not given. Forms 3 and 4 have none: it would give
   the order or the answer away.

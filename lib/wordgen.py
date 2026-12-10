@@ -93,6 +93,13 @@ LICENCES = {"tatoeba": "CC BY 2.0 FR", "pivot": "CC BY 2.0 FR", "wiktionary": "C
 # and a device generating an exercise needs none of it; tests check they agree.
 SENSITIVE = (1 << 5) | (1 << 6)
 PICTURE = "images/arasaac-%d.png"
+
+# fixes.md 3 translit (b): the transliteration line prints a gap for a word reached by taking affixes off, not the
+# sound of what was left (own_sound)
+RULE_TRANSLIT_PEELED_GAP = True
+# fixes.md 3 translit (b), its second half: a gap, not the lemma's sound, for a form the dictionary lists with no
+# romanisation of its own (the evaluation's class B, 22.7 % of the flagged Persian words; not in its dry run)
+RULE_TRANSLIT_LEMMA_GAP = True
 MARK_COLOUR = "crimson"        # the word asked about in a meaning choice (a segmented colour run)
 
 
@@ -1160,7 +1167,7 @@ def sentence_tokens(code, text):
                 same = hits and fold(h.get("headword"), code) == fold(word, code)
                 out.append((i, at, (h.get("reading") if same else "") or word, ""))
             else:
-                sound = h.get("translit") or ""
+                sound = own_sound(w, h, code)
                 # a "sound" in the language's own script is the source's spelling, not a transliteration
                 # (Wiktionary leaves که as it is): that word is unknown to the line
                 if any(L.has_script(ch) for ch in sound):
@@ -1169,6 +1176,24 @@ def sentence_tokens(code, text):
     except Exception:                                            # a reading is a help, never a fault
         return []
     return out
+
+
+def own_sound(w, h, code):
+    """THE SOUND OF THE WORD AS WRITTEN IN THE SENTENCE, from lookup's answer for it (`w`, one of look_up's words, and
+    `h`, its first hit), or "" -- a gap in the line -- where the dictionary says only another form's sound
+    (fixes.md 3 translit): a spoken form's own sound where the spoken pass gave one; nothing for a word reached by
+    taking an affix off (نکرد printed `kard`, "did", for "did not"; بيتك `bayt`; RULE_TRANSLIT_PEELED_GAP); and for a
+    word that is not its headword, only the form's own romanisation, never the lemma's (هستند printed `budan`,
+    "to be"; RULE_TRANSLIT_LEMMA_GAP)."""
+    sp = h.get("spoken") or {}
+    if sp.get("sound_kind") == "spoken" and sp.get("sound"):
+        return sp["sound"]
+    if RULE_TRANSLIT_PEELED_GAP and w.get("kind") == "affix":
+        return ""
+    if RULE_TRANSLIT_LEMMA_GAP and "of_form" in h and not h.get("of_form") \
+            and fold(w.get("word") or "", code) != fold(h.get("spelled") or h.get("headword") or "", code):
+        return ""
+    return h.get("translit") or ""
 
 
 def sentence_reading(code, text, blank=None):
