@@ -2379,8 +2379,7 @@ folded headword, or `headword|translation` after a split ("Units and keys"); a h
 lower or left out keeps its ref, or is gone with it). So: a split the new pack no longer marks is merged back and
 the whole word takes the newest state (`wordstore._reconcile`); a sentence no longer filed under a meaning is still
 offered, unsorted; a blocked ref is never offered whether the new pack holds it or not; a word that loses its
-picture keeps its schedule and its history; a word the new pack leaves out keeps its file, which is offered again
-if a later pack has the word. Driven by `tests/test_words_fixes_progress.py` (a store written against a rules-1
+picture keeps its schedule and its history; no schedule file is deleted by a new pack. Driven by `tests/test_words_fixes_progress.py` (a store written against a rules-1
 pack, opened against the rules-2 pack of the same pair).
 
 ### The API
