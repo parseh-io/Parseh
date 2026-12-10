@@ -571,17 +571,19 @@ class MatchTopic(Tmp):
 # ---------------------------------------------------------------- 29 block-list
 
 class BlockList(Tmp):
-    """fixes.md 29 `block-list`: a gloss or a translation the dictionary tags vulgar, offensive or a slur is never a
-    meaning, an option or a cue (read from `word.gloss_tags` and `trans.tags`, absent in a0.8.2's packs); ARASAAC's
-    categories of violence and sex join its flags."""
+    """fixes.md 29 `block-list`: a translation the gloss language's dictionary tags vulgar, offensive or a slur, and a
+    word's gloss where every sense is so tagged, are never a meaning, an option or a cue (read from the pack's table
+    `register`, absent in a0.8.2's packs); ARASAAC's categories of violence and sex join its flags."""
+
+    REGISTER = "CREATE TABLE register (key TEXT NOT NULL, trans TEXT NOT NULL DEFAULT '', tags TEXT NOT NULL, " \
+               "every INTEGER NOT NULL DEFAULT 0)"
 
     def test_tagged_rows_are_never_shown(self):
         c = self.pack(F.italian, "it.db")
-        c.execute("ALTER TABLE trans ADD COLUMN tags TEXT NOT NULL DEFAULT ''")
-        c.execute("ALTER TABLE word ADD COLUMN gloss_tags TEXT NOT NULL DEFAULT ''")
-        c.execute("INSERT INTO trans (key, trans, shown, n, dict_sense, split, tags) "
-                  "VALUES ('gatto', 'brute', 'brute', 9, 0, 0, 'vulgar')")
+        c.execute(self.REGISTER)
+        c.execute("INSERT INTO trans (key, trans, shown, n, dict_sense, split) VALUES ('gatto', 'brute', 'brute', 9, 0, 0)")
         c.execute("UPDATE trans SET rowid = -rowid WHERE key = 'gatto' AND trans = 'brute'")
+        c.execute("INSERT INTO register VALUES ('gatto', 'brute', 'offensive,vulgar', 0)")
         c.commit()
         self.assertEqual(wordgen._trans(c, "gatto")[0]["shown"], "brute")
         cfg = {"lang": "it", "gloss": "en"}
@@ -591,21 +593,29 @@ class BlockList(Tmp):
                 self.assertNotIn("brute", ex["markdown"])
                 self.assertNotIn("brute", ex.get("cue") or [])
 
-    def test_a_tagged_gloss_is_no_meaning(self):
-        self.assertFalse(wordgen.gloss_ok({"gloss": "x", "gloss_tags": "offensive, slang"}))
+    def test_the_gloss_only_where_every_sense_is_tagged(self):
+        c = self.pack(lambda path: F.italian(path, F.solo_words()), "it.db")
+        c.execute(self.REGISTER)
+        c.execute("INSERT INTO register VALUES ('riva', '', 'vulgar', 0)")
+        c.commit()
+        cfg = {"lang": "it", "gloss": "en"}
+        self.assertEqual(wordgen.make(c, "riva", LEARNING, cfg, set(), "l")["cue"], ["shore"])     # one sense: kept
+        c.execute("UPDATE register SET every = 1")
+        c.commit()
+        self.assertNotEqual(wordgen.make(c, "riva", LEARNING, cfg, set(), "l")["cue"], ["shore"])
+
+    def test_no_table_no_change(self):
         self.assertTrue(wordgen.gloss_ok({"gloss": "x"}))
-        self.assertFalse(wordgen.trans_ok({"tags": "slur"}))
-        self.assertTrue(wordgen.trans_ok({"tags": "informal"}))
+        self.assertTrue(wordgen.trans_ok({"trans": "x"}))
+        self.assertFalse(wordgen.trans_ok({"register": ("derogatory,ethnic slur", 0)}))
+        self.assertTrue(wordgen.trans_ok({"register": ("informal", 1)}))
 
     def test_a_category_of_violence_is_left_out(self):
         c = self.pack(F.italian, "it.db")
         with mock.patch.object(wordgen, "picture_categories", lambda pid: ["war"] if pid == 2317 else [],
                                create=True):
             self.assertEqual(wordgen._pictures(c, "cane"), [])
-        c.execute("UPDATE pict SET flags = ? WHERE key = 'gatto'", (wordgen.CATEGORY_FLAG if hasattr(
-            wordgen, "CATEGORY_FLAG") else 1 << 7,))
-        c.commit()
-        self.assertEqual(wordgen._pictures(c, "gatto"), [])
+            self.assertNotEqual(wordgen._pictures(c, "gatto"), [])
 
 
 if __name__ == "__main__":

@@ -1688,11 +1688,13 @@ As built (lane D):
   named (`match.topic` ""); a pack synonym of a word already in the match, or a word sharing a translation with one,
   is passed over for another met word.
 - **Never a word the dictionary tags vulgar, offensive or a slur** (a0.8.3, fixes.md 29 `block-list`,
-  `RULE_BLOCK_TAGGED_GLOSS`, `BLOCKED_TAGS`): read from `word.gloss_tags` and `trans.tags` (the dictionary's tags,
-  comma-separated, written by the builder from a0.8.3; absent in a0.8.2's packs, where nothing changes), such a gloss
-  or translation is never a meaning, a cue, an option, a match card or an answer (`gloss_ok`, `trans_ok`). And
-  ARASAAC's categories of violence and sex (`SENSITIVE_CATEGORIES`, `RULE_SENSITIVE_CATEGORIES`) join its violence and
-  sex flags: by the pack's `pict.flags` bit `CATEGORY_FLAG` (1 << 7) where the builder set it, else by the
+  `RULE_BLOCK_TAGGED_GLOSS`, `BLOCKED_TAGS`): read from the pack's table `register` (wordpack `RULE_REGISTER_TAGS`;
+  absent in a0.8.2's packs, where nothing changes): a translation row whose word the gloss language's dictionary tags
+  so in any sense (`register.trans` = the row's), and a word's own gloss where its dictionary tags every sense
+  (`trans` '', `every` 1), are never a meaning, a cue, an option, a match card or an answer (`gloss_ok`,
+  `trans_ok`). And ARASAAC's categories of violence and sex (`SENSITIVE_CATEGORIES`, `RULE_SENSITIVE_CATEGORIES`)
+  join its violence and sex flags: the builder sets the flags for three of them (wordpack `_CATEGORY_FLAGS`); the
+  generator also checks the
   categories ARASAAC gave this computer. Measured on the a0.8.2 packs: 37 to 183 pictured words a pair lose a
   picture, 20 to 124 are left with none.
 - **A typed card takes the ordinary right answers** (a0.8.3, fixes.md 12 `typed-meaning`, three constants, on):

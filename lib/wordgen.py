@@ -111,15 +111,13 @@ RULE_OPTION_FORM = True
 # the usual equivalent of the marked gloss word (recall_usual), from the others only when the word has none
 RULE_RECALL_USUAL_FIRST = True
 # fixes.md 29 block-list: a gloss or a translation the dictionary tags vulgar, offensive or a slur is never a
-# meaning, a cue, an option or an answer (read from the pack's `word.gloss_tags` and `trans.tags`, lane 1's)
+# meaning, a cue, an option or an answer (read from the pack's table `register`, wordpack RULE_REGISTER_TAGS: a
+# translation row on any sense so tagged, the word's own gloss only where every sense is)
 RULE_BLOCK_TAGGED_GLOSS = True
-BLOCKED_TAGS = frozenset(("vulgar", "offensive", "slur"))
+BLOCKED_TAGS = frozenset(("vulgar", "offensive", "slur", "ethnic slur"))
 # fixes.md 29 block-list: ARASAAC's categories of violence and sex join its violence and sex flags (SENSITIVE)
 RULE_SENSITIVE_CATEGORIES = True
 SENSITIVE_CATEGORIES = frozenset(("gender violence", "sexual crime", "sexual practice", "crime", "war", "weapon"))
-# the bit of `pict.flags` the builder sets for a pictogram in one of SENSITIVE_CATEGORIES (proposed to lane 1: one
-# past getarasaac.FLAGS's seven)
-CATEGORY_FLAG = 1 << 7
 # fixes.md 4 picture-meaning: no pictogram beside "Choose the meaning" before the answer; it is sent in `after`
 RULE_MEANING_PICTURE_AFTER = True
 # fixes.md 14 self-rate: after a miss on "Type the missing word" and "Build the sentence" the learner may rate the
@@ -789,32 +787,37 @@ def _block(subtype, fields, rows=()):
 
 # ---------------------------------------------------------------- the pack
 
-def _has_col(pack, table, col):
+def _register(pack, key):
+    """{trans: (tags, every)} of a word from the pack's table `register` (fixes.md 29; wordpack RULE_REGISTER_TAGS:
+    trans '' is the word itself, from its own language's dictionary; a translation row's, from the gloss language's;
+    `every` 1 where every sense is tagged).  {} for a pack without the table (a0.8.2's)."""
     try:
-        return any(r[1] == col for r in pack.execute("PRAGMA table_info(%s)" % table))
-    except Exception:                                          # noqa: BLE001
-        return False
+        return {t: (tags or "", every or 0) for t, tags, every in
+                pack.execute("SELECT trans, tags, every FROM register WHERE key = ?", (key,))}
+    except Exception:                                          # noqa: BLE001 -- no table: today's behaviour
+        return {}
 
 
 def _word(pack, key):
-    # `gloss_tags` (fixes.md 29, written by the builder from a0.8.3 on): the dictionary's tags of the gloss
-    tags = _has_col(pack, "word", "gloss_tags")
-    r = pack.execute("SELECT key, head, pos, rank, level, multi, gloss, nsent%s FROM word WHERE key = ?"
-                     % (", gloss_tags" if tags else ""), (key,)).fetchone()
+    r = pack.execute("SELECT key, head, pos, rank, level, multi, gloss, nsent FROM word WHERE key = ?",
+                     (key,)).fetchone()
     if not r:
         return None
-    return dict(zip(("key", "head", "pos", "rank", "level", "multi", "gloss", "nsent", "gloss_tags"), r))
+    out = dict(zip(("key", "head", "pos", "rank", "level", "multi", "gloss", "nsent"), r))
+    # the word's own register (fixes.md 29): its tags, and whether every sense has one
+    out["register"] = _register(pack, key).get("", ("", 0))
+    return out
 
 
 def _trans(pack, key):
     # IN THE ORDER THE PACK WROTE THEM, its main translation first: the builder orders a word's
     # translations by its wider sample and puts a common word's dictionary gloss first (wordpack
     # lead_with_gloss: und is "and" though fewer kept sentences say "and" than "between").
-    # `tags` (fixes.md 29, from a0.8.3 on): the dictionary's tags of the sense a translation is a line of
-    tags = _has_col(pack, "trans", "tags")
-    return [dict(zip(("trans", "shown", "n", "dict_sense", "split", "tags"), r)) for r in pack.execute(
-        "SELECT trans, shown, n, dict_sense, split%s FROM trans WHERE key = ? ORDER BY rowid"
-        % (", tags" if tags else ""), (key,))]
+    # `register` (fixes.md 29): the gloss language's dictionary's tags of the row's word, and whether every sense has
+    reg = _register(pack, key)
+    return [dict(zip(("trans", "shown", "n", "dict_sense", "split"), r), register=reg.get(r[0], ("", 0)))
+            for r in pack.execute(
+                "SELECT trans, shown, n, dict_sense, split FROM trans WHERE key = ? ORDER BY rowid", (key,))]
 
 
 def _syn(pack, key):
@@ -887,12 +890,11 @@ def _pictures(pack, key, here=None, head=None, code=""):
 
 def sensitive_category(pid, flags=0):
     """Is the pictogram in one of ARASAAC's categories of violence or sex (fixes.md 29, RULE_SENSITIVE_CATEGORIES)?
-    By the pack's CATEGORY_FLAG where the builder set it, else by the categories ARASAAC gave this computer
-    (`picture_categories`); never on a pack and a computer with neither."""
+    By the categories ARASAAC gave this computer (`picture_categories`).  The builder of a0.8.3 already sets the
+    violence and sex flags (SENSITIVE) for three of them (wordpack _CATEGORY_FLAGS); this covers the rest and a
+    pack built before.  Never on a computer without ARASAAC's categories."""
     if not RULE_SENSITIVE_CATEGORIES:
         return False
-    if (flags or 0) & CATEGORY_FLAG:
-        return True
     return bool(set(picture_categories(pid)) & SENSITIVE_CATEGORIES)
 
 
@@ -1331,22 +1333,25 @@ def word_alone_meanings(word, trans, meanings, u, added=None):
 
 
 def _tagged(tags):
-    """Does a pack's tag list (a comma- or space-separated text of the dictionary's tags) hold one of BLOCKED_TAGS?"""
-    return bool(set(t.strip().lower() for t in re.split(r"[,\s]+", tags or "") if t.strip()) & BLOCKED_TAGS)
+    """Does a register's tag list (comma-joined, wordpack register_of) hold one of BLOCKED_TAGS?"""
+    return bool({t.strip().lower() for t in (tags or "").split(",") if t.strip()} & BLOCKED_TAGS)
 
 
 def gloss_ok(word):
     """May the word's dictionary gloss be shown as its meaning, a cue or an answer (fixes.md 29 `block-list`,
-    RULE_BLOCK_TAGGED_GLOSS)?  Not where the dictionary tags it vulgar, offensive or a slur (`word.gloss_tags`).  True
-    for a pack that carries no tags (a0.8.2's)."""
-    return not (RULE_BLOCK_TAGGED_GLOSS and _tagged((word or {}).get("gloss_tags")))
+    RULE_BLOCK_TAGGED_GLOSS)?  Not where its own dictionary tags EVERY sense of the word vulgar, offensive or a slur
+    (`register` row trans '', `every` 1): a word with one such sense among others keeps its gloss.  True for a pack
+    without the table (a0.8.2's)."""
+    tags, every = (word or {}).get("register") or ("", 0)
+    return not (RULE_BLOCK_TAGGED_GLOSS and every and _tagged(tags))
 
 
 def trans_ok(t):
     """May this translation row be shown as a meaning, a cue, an option or an answer (fixes.md 29)?  Not where the
-    dictionary tags the sense it is a line of vulgar, offensive or a slur (`trans.tags`).  True for a pack that
-    carries no tags."""
-    return not (RULE_BLOCK_TAGGED_GLOSS and _tagged((t or {}).get("tags")))
+    gloss language's dictionary tags the row's word so in ANY sense: it is also the wrong option of other words, where
+    nothing says which sense is meant.  True for a pack without the table."""
+    tags, _every = (t or {}).get("register") or ("", 0)
+    return not (RULE_BLOCK_TAGGED_GLOSS and _tagged(tags))
 
 
 def _raw_origin(s):
