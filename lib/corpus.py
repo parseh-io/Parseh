@@ -120,6 +120,11 @@ def solo_group(coll):
 # Words no longer uses, in a corpus fetched before) is never drawn.
 PAIR_GROUPS = {"tatoeba": 0, "covost": 0, "storybooks": 0, "storyweaver": 0,
                "globalvoices": 2}
+# THE HALF OF CoVoST WHOSE STUDIED SIDE IS ITS TRANSLATION (a0.8.3, fixes.md 2 covost-rank): its own group, after
+# every other of source 1 -- a translation from English is used only where nothing written in the language
+# exists.  The corpus keeps CoVoST's rows in group 0; the pack moves them (wordpack RULE_COVOST_RANK), by the
+# half its ref names (outside.covost.studied_is_translation), so a corpus fetched before a0.8.3 is ranked too.
+COVOST_TRANSLATED_GROUP = 3
 
 SCHEMA = """
 PRAGMA journal_mode = OFF;

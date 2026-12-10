@@ -1,0 +1,215 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""a0.8.3, the fixes of the Words evaluation (TODOs/PROMPT-a0.8.3-words-fixes.md), lane 1: the build.  One class
+per entry of the evaluation's fixes.md, named by its key, each at the rule it changes, on a corpus and a dictionary
+made here (tests/test_wordpack.py's Tree); nothing is downloaded.
+
+    python3 -m unittest tests.test_words_fixes_build
+"""
+import json
+import os
+import sys
+import unittest
+from unittest.mock import patch
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from test_wordpack import CANE, FILLER_IT, ITALIAN_DICT, PIANO_PLAN, Tree   # noqa: E402
+from test_outside_pack import COVOST_CREDIT, GV_CREDIT, TATOEBA_FORNO, add_outside   # noqa: E402
+import wordpack      # noqa: E402
+
+GV_COLL = ("globalvoices", 2, "Global Voices", "CC BY 3.0", "pairs", {"name": "Global Voices",
+                                                                       "licence": "CC BY 3.0"})
+COVOST_COLL = ("covost", 0, "CoVoST 2", "CC0", "pairs", COVOST_CREDIT)
+
+
+class Built(Tree):
+    def setUp(self):
+        super().setUp()
+        net = patch("urllib.request.urlopen", side_effect=OSError("no network in this test"))
+        net.start()
+        self.addCleanup(net.stop)
+
+    def outside(self, xpairs, tatoeba=TATOEBA_FORNO, colls=(GV_COLL, COVOST_COLL), code="it", gloss="en",
+                filler=FILLER_IT):
+        self.corpus(code, gloss, list(tatoeba) + list(filler), solos=[])
+        add_outside(code, gloss, xpairs, colls)
+
+    def refs(self, key, **kw):
+        return [s["ref"] for s in self.sents(self.build(**kw), key)]
+
+
+class Unquote(Built):
+    """fixes.md 22 unquote: a CoVoST field the corpus kept wrapped in quotation marks is unquoted in the pack."""
+
+    def test_a_quoted_field_in_a_corpus_fetched_before_is_unquoted(self):
+        self.outside([("La nonna dice: il forno è caldo, sì.", '"Grandma says ""the oven is hot"", yes."',
+                       "covost", 0, "covost:it_en:q1", None, 0)], tatoeba=TATOEBA_FORNO[:1])
+        got = {s["ref"]: s for s in self.sents(self.build(), "forno")}
+        self.assertEqual(got["covost:it_en:q1"]["dst"], 'Grandma says "the oven is hot", yes.')
+
+
+class GlobalVoicesCut(Built):
+    """fixes.md 20 gv-cut: a Global Voices pair that ends in a colon or a comma is ranked last (RULE_GV_CUT), taken
+    only while the word has fewer than three sentences; the split apostrophe is closed."""
+    CUT = ("Il forno della casa nuova è grande e dice:", "The oven of the new house is big and says:")
+
+    def test_ranked_last_while_the_word_has_three(self):
+        self.outside([self.CUT + ("globalvoices", 2, "globalvoices:a:1", GV_CREDIT, 0)])
+        self.assertNotIn("globalvoices:a:1", self.refs("forno"))
+        with patch.object(wordpack, "RULE_GV_CUT", False):
+            self.assertIn("globalvoices:a:1", self.refs("forno"))
+
+    def test_kept_for_a_word_it_would_leave_short_of_three(self):
+        self.outside([self.CUT + ("globalvoices", 2, "globalvoices:a:1", GV_CREDIT, 0)], tatoeba=TATOEBA_FORNO[:1])
+        self.assertIn("globalvoices:a:1", self.refs("forno"))
+
+    def test_the_split_apostrophe_is_closed(self):
+        from outside import globalvoices
+        self.assertEqual(globalvoices.close_apostrophe("It didn’ t last for Syria’ s sake"),
+                         "It didn’t last for Syria’s sake")
+        self.assertEqual(globalvoices.close_apostrophe("dicendo ‘mondo’ sto"), "dicendo ‘mondo’ sto")
+        self.assertTrue(globalvoices.cut_off("他的故事也没有被拍成好莱坞电影（当然，"))
+        self.assertTrue(globalvoices.cut_off('He said: "'))
+        self.assertFalse(globalvoices.cut_off("He said."))
+        self.outside([("Il forno di mia nonna non è caldo oggi.", "Grandma’ s oven isn’ t hot today.",
+                       "globalvoices", 2, "globalvoices:a:2", GV_CREDIT, 0)], tatoeba=TATOEBA_FORNO[:1])
+        got = {s["ref"]: s for s in self.sents(self.build(), "forno")}
+        self.assertEqual(got["globalvoices:a:2"]["dst"], "Grandma’s oven isn’t hot today.")
+
+    def test_an_english_sentence_is_read_again_and_no_piece_of_a_contraction_is_a_word(self):
+        filler = [(d, s) for s, d in FILLER_IT]
+        tat = [("The old oven isn't hot now.", "Il vecchio forno non è caldo ora."),
+               ("My mother's oven is very old.", "Il forno di mia madre è molto vecchio."),
+               ("The oven is in the kitchen.", "Il forno è in cucina.")]
+        self.outside([("Grandma’ s oven isn’ t hot today at all.", "Il forno della nonna non è caldo oggi.",
+                       "globalvoices", 2, "globalvoices:e:1", GV_CREDIT, 0)], tatoeba=tat, code="en", gloss="it",
+                     filler=filler)
+        c = self.build("en", "it")
+        self.assertIsNone(c.execute("SELECT 1 FROM word WHERE key = 'isn'").fetchone())
+        srcs = [r[0] for r in c.execute("SELECT src FROM sent WHERE ref = 'globalvoices:e:1'")]
+        self.assertTrue(srcs and all(s == "Grandma’s oven isn’t hot today at all." for s in srcs), srcs)
+
+
+
+class DatedExamples(Built):
+    """fixes.md 23 dated-examples: an example dated before 1900 is ranked last (RULE_DATED_EXAMPLES); Wiktionary's
+    placeholder is no translation (getdict.placeholder), here and in a dictionary built before."""
+    EX = [(1, 0, "Il mio cane corre sempre dietro ai gatti.", "My dog always runs after cats.",
+           "1321, Dante Alighieri, La divina commedia"),
+          (1, 0, "Il cane del nonno dorme vicino al fuoco.", "(please add an English translation of this quotation)",
+           "2001, Someone, A novel"),
+          (1, 0, "Quel cane nero abbaia a tutti i passanti.", "That black dog barks at everyone passing.",
+           "2010, Someone, A newspaper")]
+
+    def refs_of(self, tatoeba, **kw):
+        self.corpus("it", "en", PIANO_PLAN + FILLER_IT + list(tatoeba))
+        self.dictionary("it", ITALIAN_DICT, examples=self.EX)
+        return self.refs("cane", **kw)
+
+    def test_the_date_and_the_placeholder_are_read(self):
+        import getdict
+        self.assertTrue(getdict.dated("1321, Dante Alighieri"))
+        self.assertTrue(getdict.dated("The Analects of Confucius, c. 475 – 221 BCE"))
+        self.assertTrue(getdict.dated("c. 1260s, Rumi"))
+        self.assertFalse(getdict.dated("2010, Der Spiegel"))
+        self.assertFalse(getdict.dated("Justice Bao"))                   # no date: not refused (Cantonese's)
+        self.assertTrue(getdict.placeholder("(please add an English translation of this example)"))
+        o = {"senses": [{"glosses": ["dog"], "examples": [
+            {"text": "Il cane dorme.", "english": "(please add an English translation of this example)"},
+            {"text": "Il cane abbaia.", "english": "The dog barks."}]}]}
+        ex, _top = getdict._sense_extras(o, [("dog", "")])
+        self.assertEqual([e[1] for e in ex], ["Il cane abbaia."])
+
+    def test_ranked_last_while_the_word_has_three_and_the_placeholder_never_used(self):
+        refs = self.refs_of(CANE)
+        self.assertNotIn("wiktionary:cane:0:0", refs, refs)              # dated, and the word has three
+        self.assertNotIn("wiktionary:cane:0:1", refs, refs)              # the placeholder
+        self.assertIn("wiktionary:cane:0:2", refs, refs)                 # refs never move
+        with patch.object(wordpack, "RULE_DATED_EXAMPLES", False):
+            self.assertIn("wiktionary:cane:0:0", self.refs("cane"))
+
+    def test_kept_for_a_word_it_would_leave_short_of_three(self):
+        refs = self.refs_of(CANE[:1])
+        self.assertIn("wiktionary:cane:0:0", refs, refs)
+        self.assertNotIn("wiktionary:cane:0:1", refs, refs)
+
+
+
+class Credits(Built):
+    """fixes.md 11 credits (a) and (b): CoVoST's credit the right way round for the half whose studied side is its
+    translation; a Global Voices original no longer credited with the other side's translator."""
+
+    def test_covost_says_which_side_is_its_translation(self):
+        import outside
+        from outside import covost
+        self.assertTrue(covost.studied_is_translation("fa", "en", "covost:en_fa:common_voice_en_1"))
+        self.assertFalse(covost.studied_is_translation("fa", "en", "covost:fa_en:common_voice_fa_1"))
+        self.assertTrue(covost.studied_is_translation("en", "fa", "covost:fa_en:common_voice_fa_1"))
+        rows = {"ca_en": [], "en_ca": [{"file": "common_voice_en_9.mp3", "sentence": "I like tea.",
+                                        "translation": "M'agrada el te."}]}
+        own = {"ca_en": {}, "en_ca": {"common_voice_en_9.mp3": "M'agrada el te."}}
+        got = list(covost.pairs("ca", "en", lambda cfg: iter(rows[cfg]), lambda cfg: own[cfg]))
+        self.assertEqual(outside.origin_fields(got[0].credit)["credit"], outside.COVOST_CREDIT_TRANSLATED)
+        # and in the pack, from a corpus whose collection row holds the old credit for every row
+        self.outside([("La nonna mette la torta nel forno caldo.", "Grandma puts the cake in the hot oven.",
+                       "covost", 0, "covost:en_it:x1", None, 0),
+                      ("Il forno della cucina è sempre caldo.", "The kitchen oven is always hot.",
+                       "covost", 0, "covost:it_en:x2", None, 0)], tatoeba=TATOEBA_FORNO[:1])
+        with patch("outside.covost.configs", lambda c, g: [("it_en", "sentence"), ("en_it", "translation")]):
+            got = {s["ref"]: json.loads(s["origin"]) for s in self.sents(self.build(), "forno")}
+        self.assertEqual(got["covost:en_it:x1"]["credit"], outside.COVOST_CREDIT_TRANSLATED)
+        self.assertEqual(got["covost:it_en:x2"]["credit"], outside.COVOST_CREDIT)
+
+    def test_a_global_voices_original_names_no_translator(self):
+        from outside import globalvoices
+        old = ("“Il forno”, by Cy, translated by Di — “The oven”, by Cy, translated by Di; Global Voices, CC BY 3.0")
+        self.assertEqual(globalvoices.mend_credit(old),
+                         "“Il forno”, by Cy — “The oven”, by Cy, translated by Di; Global Voices, CC BY 3.0")
+        right = "“Il forno”, by Cy, translated by Di — “The oven”, by Cy; Global Voices, CC BY 3.0"
+        self.assertEqual(globalvoices.mend_credit(right), right)
+        cred = {"name": "Global Voices", "credit": old, "licence": "CC BY 3.0"}
+        self.outside([("Il forno della cucina è sempre caldo.", "The kitchen oven is always hot.",
+                       "globalvoices", 2, "globalvoices:a:1", cred, 0)], tatoeba=TATOEBA_FORNO[:1])
+        got = {s["ref"]: json.loads(s["origin"]) for s in self.sents(self.build(), "forno")}
+        self.assertNotIn("Cy, translated by Di —", got["globalvoices:a:1"]["credit"])
+        # and the reader no longer writes it: the translator of this side only
+        story = '<text><TITLE><s id="t"><w>T</w></s></TITLE><AUTHOR name="Cy"/><P><s id="1"><w>Ciao</w></s></P></text>'
+        other = ('<text><TITLE><s id="t"><w>T</w></s></TITLE><AUTHOR name="Cy"/><TRANSLATOR name="Di"/>'
+                 '<P><s id="1"><w>Hello</w></s></P></text>')
+        docs = {"it": {"it/a.xml.gz": globalvoices.story(story.encode())},
+                "en": {"en/a.xml.gz": globalvoices.story(other.encode())}}
+        links = ('<cesAlign><linkGrp fromDoc="en/a.xml.gz" toDoc="it/a.xml.gz"><link xtargets="1;1"/>'
+                 '</linkGrp></cesAlign>').encode()
+        got = globalvoices.candidates("it", "en", links, lambda lang, names: docs.get(lang, {}))
+        self.assertEqual((got[0][3]["translator"], got[0][3]["translator_other"]), ("", "Di"))
+
+
+
+class CovostRank(Built):
+    """fixes.md 2 covost-rank: the half of CoVoST whose studied side is its translation is a group of its own, after
+    Global Voices (RULE_COVOST_RANK); the other half stays level with Tatoeba's."""
+
+    def test_the_translated_half_comes_after_everything_written_in_the_language(self):
+        import corpus
+        gv = ("Oggi il forno è molto caldo e bello.", "Today the oven is very hot and nice.")
+        self.outside([gv + ("globalvoices", 2, "globalvoices:a:1", GV_CREDIT, 0),
+                      ("La nonna mette la torta nel forno caldo.", "Grandma puts the cake in the hot oven.",
+                       "covost", 0, "covost:en_it:x1", None, 0),
+                      ("Il forno della cucina è sempre caldo.", "The kitchen oven is always hot.",
+                       "covost", 0, "covost:it_en:x2", None, 0)], tatoeba=TATOEBA_FORNO[:1])
+        cfg = patch("outside.covost.configs", lambda c, g: [("it_en", "sentence"), ("en_it", "translation")])
+        with cfg:
+            got = self.sents(self.build(), "forno")
+        refs = [s["ref"] for s in got]
+        self.assertLess(refs.index("covost:it_en:x2"), refs.index("globalvoices:a:1"), refs)
+        self.assertLess(refs.index("globalvoices:a:1"), refs.index("covost:en_it:x1"), refs)
+        groups = {s["ref"]: json.loads(s["origin"]).get("group") for s in got}
+        self.assertEqual((groups["covost:en_it:x1"], groups["covost:it_en:x2"]),
+                         (corpus.COVOST_TRANSLATED_GROUP, 0))
+        with cfg, patch.object(wordpack, "RULE_COVOST_RANK", False):
+            refs = self.refs("forno")
+        self.assertLess(refs.index("covost:en_it:x1"), refs.index("globalvoices:a:1"), refs)
+
+
+if __name__ == "__main__":
+    unittest.main()

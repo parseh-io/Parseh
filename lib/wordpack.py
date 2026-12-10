@@ -90,6 +90,25 @@ NATIVE_SKILL = 5
 # its score counts this much more for each group (a score is about 2 to 9, its costs at most some 20), so
 # it never pushes an earlier group's out, and `choose` takes the groups one after the other.
 GROUP_STEP = 100.0
+# A SENTENCE A RULE OF THE a0.8.3 FIXES REFUSES IS RANKED LAST, not removed (the brief's section 2, rule 2: "a rank
+# before a removal"): `choose` takes it only while the word has fewer than three sentences, so a word the rule
+# would leave with fewer than three, or with none, keeps it.  In a word's pool it scores this much more.
+LOW_STEP = 10 * GROUP_STEP
+# fixes.md 20 gv-cut: a Global Voices pair one of whose sides ends in a colon or a comma (a lead-in to a quotation
+# the import dropped, or Chinese cut at a comma) is ranked last (merge_outside, mend_outside)
+RULE_GV_CUT = True
+# fixes.md 2 covost-rank: the half of CoVoST 2 whose studied side is CoVoST's translation (a Persian, Arabic or
+# Catalan sentence translated from Common Voice's English; for English learners, Common Voice's own Persian, Arabic
+# or Catalan beside an English translation is the other half) goes to a group of its own, after every sentence
+# written in the language (corpus.COVOST_TRANSLATED_GROUP): a rank, not a removal.  It reverses the rank decided
+# with the owner in a0.8.0 ("keep them level"), which he asked to reverse knowing it (the brief, 4.1).
+RULE_COVOST_RANK = True
+# fixes.md 23 dated-examples: a dictionary example dated before 1900 (getdict.dated: Classical Chinese, Rumi, Dante)
+# is ranked last (`examples`); and Wiktionary's placeholder "(please add an English translation of this example)"
+# is no translation, so the example is not used (a dictionary built before a0.8.3 still holds it).  The
+# placeholder is never ranked: shown, it would be the translation.
+RULE_DATED_EXAMPLES = True
+RULE_EXAMPLE_PLACEHOLDER = True
 # how many of a word's sentences with no translation are read from the corpus (best groups and native
 # speakers first) before the rules weigh them: the same bound as the pivoted pairs'
 SOLO_READ = 200
@@ -184,7 +203,11 @@ STEPS = ("length", "band", "harder word unknown", "pivot of another band", "out 
          # compound whose meaning the translation names; an expression found by its pieces where the
          # translation does not name it
          "another word's form", "a helper of another verb", "inside an expression",
-         "expression not in the translation")
+         "expression not in the translation",
+         # a0.8.3, the fixes of the Words evaluation: a sentence a rule refuses is ranked last (LOW_STEP), and
+         # taken only for a word the rest leave short of three -- counted either way, by the rule's name
+         "ranked last: gv-cut", "kept though ranked last: gv-cut", "ranked last: dated",
+         "kept though ranked last: dated", "example: no translation but a placeholder")
 
 
 def _available_mb():
@@ -890,6 +913,9 @@ class _Builder:
         self.solo_need, self._dkey = {}, {}
         # PAIRS FROM OUTSIDE TATOEBA (lib/outside/, corpus `xpair`): merged with Tatoeba's for this build
         self.outside, self.x_offset, self.xgrp, self.x_piv, self.xcredit = False, 0, {}, False, {}
+        # A SENTENCE A RULE REFUSES, RANKED LAST (the a0.8.3 fixes' rank before removal): {pair id: rule}, taken
+        # by `choose` only while the word has fewer than three sentences (`low`)
+        self.xlow = {}
         if {"xpair", "xtok"} <= tabs and self.c.execute("SELECT 1 FROM xpair LIMIT 1").fetchone():
             self.merge_outside()
         if "coll" in tabs and "credit" in _cols(self.c, "coll"):
@@ -977,13 +1003,15 @@ class _Builder:
         c.execute("INSERT INTO temp.tok (word, pair_id) SELECT word, pair_id FROM main.tok ORDER BY rowid")
         c.execute("INSERT INTO temp.tok (word, pair_id) SELECT t.word, t.xpair_id + ? FROM main.xtok t "
                   "JOIN main.xpair p ON p.id = t.xpair_id WHERE p.piv = 0 AND %s ORDER BY t.rowid" % known, (off,))
-        c.execute("CREATE INDEX temp.tok_ix ON tok(word)")
         c.execute("CREATE TEMP TABLE df (word TEXT PRIMARY KEY, n INTEGER NOT NULL)")
         c.execute("INSERT INTO temp.df SELECT word, n FROM main.df")
         c.execute("INSERT INTO temp.df (word, n) SELECT t.word, COUNT(*) FROM main.xtok t "
                   "JOIN main.xpair p ON p.id = t.xpair_id WHERE p.piv = 0 AND " + known + " GROUP BY t.word "
                   "ON CONFLICT(word) DO UPDATE SET n = n + excluded.n")
-        self.xgrp = {pid + off: g for pid, g in c.execute("SELECT id, grp FROM main.xpair p WHERE piv = 0 AND grp > 0 AND " + known)}
+        self.mend_outside("pair")
+        c.execute("CREATE INDEX temp.tok_ix ON tok(word)")
+        # read from the build's own copy: mend_outside may have moved a pair to another group (fixes.md 2)
+        self.xgrp = {pid: g for pid, g in c.execute("SELECT id, grp FROM temp.pair WHERE coll IS NOT NULL AND grp > 0")}
         if c.execute("SELECT 1 FROM main.xpair p WHERE piv = 1 AND %s LIMIT 1" % known).fetchone():
             poff = c.execute("SELECT COALESCE(MAX(id), 0) FROM main.pivot").fetchone()[0] if self.pivots else 0
             c.execute("CREATE TEMP TABLE pivot (id INTEGER PRIMARY KEY, src TEXT NOT NULL, dst TEXT NOT NULL, "
@@ -1004,16 +1032,69 @@ class _Builder:
                       "JOIN main.xpair p ON p.id = t.xpair_id WHERE p.piv = 1 AND %s ORDER BY t.rowid" % known, (poff,))
             c.execute("CREATE INDEX temp.ptok_ix ON ptok(word)")
             self.pivots, self.x_piv, self.mid_by = True, True, True
+            self.mend_outside("pivot")
 
-    def outside_origin(self, coll, grp, credit, source):
+    def mend_outside(self, table):
+        """WHAT A COLLECTION'S ROWS NEED BEFORE THEY ARE READ (the a0.8.3 fixes), on the build's temporary copy:
+        the corpus file is never written, so a corpus fetched before a0.8.3 is mended as well as a new one.
+          * CoVoST: a field wrapped in quotation marks is unquoted (fixes.md 22 `unquote`).
+          * Global Voices: the split apostrophe of English ("haven’ t") is closed, and the sentence's words read
+            again (fixes.md 20); a pair one of whose sides ends in a colon or a comma, a lead-in or a cut, is
+            ranked last (RULE_GV_CUT, `xlow`).
+          * CoVoST: the half whose studied side is CoVoST's translation (named by its ref) goes to a group of its
+            own after everything written in the language (RULE_COVOST_RANK, corpus.COVOST_TRANSLATED_GROUP).
+        `table` is "pair" (its words in `tok`, read again here) or "pivot" (read by its text, words_of)."""
+        from outside import covost as _cov, globalvoices as _gv
+        c = self.c
+        fixes, retok, regroup = [], {}, []
+        for pid, coll, src, dst, ref in c.execute(
+                "SELECT id, coll, src, dst, ref FROM temp.%s WHERE coll IN ('covost', 'globalvoices')"
+                % table).fetchall():
+            if coll == "covost":
+                s2, d2 = _cov.unquote(src), _cov.unquote(dst)
+                if RULE_COVOST_RANK and _cov.studied_is_translation(self.L.code, self.G.code, ref):
+                    regroup.append((self.corpus.COVOST_TRANSLATED_GROUP, pid))
+            else:
+                s2, d2 = _gv.close_apostrophe(src), _gv.close_apostrophe(dst)
+                if RULE_GV_CUT and (_gv.cut_off(s2) or _gv.cut_off(d2)):
+                    self.xlow[pid if table == "pair" else ("pivot", pid)] = "gv-cut"
+            if (s2, d2) != (src, dst):
+                fixes.append((s2, d2, pid))
+                if table == "pair" and s2 != src:
+                    retok[pid] = s2
+        c.executemany("UPDATE temp.%s SET src = ?, dst = ? WHERE id = ?" % table, fixes)
+        c.executemany("UPDATE temp.%s SET grp = ? WHERE id = ?" % table, regroup)
+        for pid, text in retok.items():
+            old = [w for (w,) in c.execute("SELECT word FROM temp.tok WHERE pair_id = ? ORDER BY rowid", (pid,))]
+            new = self.corpus.words_of(self.L.code, text)
+            if new == old:
+                continue
+            # the pair's words as one run again (scan reads a pair's words by its first rowid and their number)
+            c.execute("DELETE FROM temp.tok WHERE pair_id = ?", (pid,))
+            c.executemany("INSERT INTO temp.tok (word, pair_id) VALUES (?, ?)", [(w, pid) for w in new])
+            c.executemany("UPDATE temp.df SET n = n - 1 WHERE word = ?", [(w,) for w in old])
+            c.executemany("INSERT INTO temp.df (word, n) VALUES (?, 1) ON CONFLICT(word) DO UPDATE SET n = n + 1",
+                          [(w,) for w in new])
+
+    def outside_origin(self, coll, grp, credit, source, ref=""):
         """The origin of a pair from outside Tatoeba: its collection, group, licence and what it asks to be
-        named (its own credit, else its collection's)."""
+        named (its own credit, else its collection's).  The a0.8.3 fixes (fixes.md 11): CoVoST's credit the
+        right way round for the half whose studied side is its translation (named by the ref), and a Global
+        Voices original no longer credited with the other side's translator -- mended here too, for a corpus
+        fetched before."""
         try:
             extra = json.loads(credit) if credit else {}
         except ValueError:
             extra = {}
         if not extra:
             extra = self.xcredit.get(coll, {})
+        if coll == "covost" and extra.get("credit"):
+            from outside import covost as _cov
+            import outside as _out
+            extra = dict(extra, credit=_out.covost_credit(_cov.studied_is_translation(self.L.code, self.G.code, ref)))
+        elif coll == "globalvoices" and source != "pivot" and extra.get("credit"):
+            from outside import globalvoices as _gv
+            extra = dict(extra, credit=_gv.mend_credit(extra["credit"]))
         o = {"source": source, "collection": coll, "group": grp or 0}
         for k in ("name", "credit", "link", "link_other", "cite", "licence"):
             if extra.get(k):
@@ -2193,7 +2274,7 @@ class _Builder:
         cur_pid, first, bag = None, 0, []
 
         short_n, max_n = self.lens["short"], self.lens["max"]
-        xgrp = self.xgrp
+        xgrp, xlow = self.xgrp, self.xlow
 
         def done(pid, first, bag):
             n = len(bag)
@@ -2240,6 +2321,8 @@ class _Builder:
                     s = self.score(others, n) + cost + (0.0 if frank.get(f) == rarest else RAREST_FIRST)
                     if xgrp:
                         s += GROUP_STEP * xgrp.get(pid, 0)
+                    if pid in xlow:
+                        s += LOW_STEP
                     self.push(words[k], (-s, pid, first, n, dup, f, hard))
                     offered.add(k)
                 hard = hard + tuple(f for f, x in zip(bag, lv) if x == band)
@@ -3414,9 +3497,11 @@ class _Builder:
             if self.outside and r[7]:
                 # A PAIR FROM OUTSIDE TATOEBA: its collection named, its group kept for `choose`
                 grp = r[8] or 0
-                out.append({"src": src, "dst": dst, "form_f": form, "score": -negs - GROUP_STEP * grp, "n": n,
+                out.append({"src": src, "dst": dst, "form_f": form, "score": -negs - GROUP_STEP * grp
+                            - (LOW_STEP if pid in self.xlow else 0.0), "n": n,
                             "dup": dup, "source": 1, "grp": grp, "whole": 1, "pid": pid, "first": first,
-                            "hard": hard, "ref": r[9], "origin": self.outside_origin(r[7], grp, r[10], "tatoeba")})
+                            "hard": hard, "ref": r[9], "origin": self.outside_origin(r[7], grp, r[10], "tatoeba", r[9]),
+                            "low": self.xlow.get(pid, "")})
                 continue
             origin = {"source": "tatoeba", "licence": TATOEBA_LICENCE}
             nos = None
@@ -3464,9 +3549,13 @@ class _Builder:
             rows = self.dict.execute(q, w.entries).fetchall()
         except sqlite3.Error:
             return []
+        import getdict
         for eid, sense, text, trans, ref in rows:
             key = (eid, sense)
             counter[key] = counter.get(key, 0) + 1
+            if RULE_EXAMPLE_PLACEHOLDER and getdict.placeholder(trans):
+                self.lost(w.key, "example: no translation but a placeholder")
+                continue
             if not text or not trans:
                 continue
             ws = self.words_of(text)
@@ -3478,12 +3567,14 @@ class _Builder:
             lv, ranks, _keys = self.level_of_words(ws, w)
             s = self.score(ranks, len(ws)) + (1.0 if lv > w.level else 0.0)
             head = self.entries[eid][0]
-            out.append({"src": text, "dst": trans, "form_f": hit[0], "score": s, "n": len(ws),
+            low = "dated" if RULE_DATED_EXAMPLES and getdict.dated(ref) else ""
+            out.append({"src": text, "dst": trans, "form_f": hit[0], "score": s + (LOW_STEP if low else 0.0),
+                        "n": len(ws),
                         "dup": hash(frozenset(ws)), "source": 2, "whole": 1, "words": ws,
                         "hard": self.harder(ws, w), "hard_optional": True,
                         "ref": "wiktionary:%s:%d:%d" % (head, sense, counter[key] - 1),
                         "origin": {"source": "wiktionary", "licence": self.dict_licence,
-                                   "entry": head, "ref": ref or ""}})
+                                   "entry": head, "ref": ref or ""}, "low": low})
         return out
 
     def own_chunks(self, w):
@@ -3546,7 +3637,8 @@ class _Builder:
                 out.append({"src": src, "dst": dst, "form_f": hit[0], "score": s, "n": len(ws),
                             "dup": hash(frozenset(ws)), "source": 4, "grp": xgrp or 0, "whole": 0, "words": ws,
                             "hard": hard, "ref": xref,
-                            "origin": dict(self.outside_origin(xcoll, xgrp, xcred, "pivot"), pivoted=True)})
+                            "origin": dict(self.outside_origin(xcoll, xgrp, xcred, "pivot", xref), pivoted=True),
+                            "low": self.xlow.get(("pivot", pid), "")})
                 continue
             origin = {"source": "pivot", "licence": TATOEBA_LICENCE, "via": via or "",
                       "mid": mid or "", "routes": routes or 1}
@@ -4276,6 +4368,10 @@ class _Builder:
         cands = sorted(cands, key=lambda s: (s["source"], s.get("grp", 0), s["score"], s["ref"]))
         kept, dups, srcs, per, bags = [], set(), set(), {}, []
         mn = self.lens["min"]
+        # A SENTENCE A RULE RANKED LAST (`low`: the a0.8.3 fixes' rank before removal) only after all the rest, and
+        # only while the word has fewer than three
+        low = [s for s in cands if s.get("low")]
+        cands = [s for s in cands if not s.get("low")]
         fall = [s for s in cands if self.fallback(s)]
         rest = [s for s in cands if not self.fallback(s)]
         # each group of a source after the one before it (6.8): a later group's sentence, long or short, only
@@ -4356,6 +4452,12 @@ class _Builder:
                 if sum(1 for k in kept if self.sure(k)) >= 3:
                     break
                 take(s)
+        # last of all, what a rule refused, for a word everything else leaves short of three (or with none)
+        for s in sorted(low, key=lambda s: s["n"] < mn):
+            if sum(1 for k in kept if self.sure(k)) >= 3:
+                self.lost(w.key, "ranked last: " + s["low"])
+            elif take(s):
+                self.lost(w.key, "kept though ranked last: " + s["low"])
         return kept
 
     @staticmethod

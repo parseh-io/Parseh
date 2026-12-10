@@ -264,15 +264,28 @@ def pairs(code, gloss, rows_of, own_of, templates=frozenset(), counts=None):
             seen.add(key)
             counts.take()
             yield outside.Pair(src, dst, "covost:%s:%s" % (config, name[:-4] if name.endswith(".mp3") else name),
-                               credit(config), outside.TATOEBA_LEVEL)
+                               credit(config, learned), outside.TATOEBA_LEVEL)
 
 
-def credit(config):
+def credit(config, learned="sentence"):
+    """What a pair of `config` asks to be named.  `studied`: which side of CoVoST's row the learner studies -- the
+    Common Voice sentence ("sentence") or CoVoST's translation of it ("translation"); the credit line says it the
+    right way round (outside.covost_credit, fixes.md 11)."""
+    mine = learned == "translation"
     return {"collection": NAME, "licence": LICENCE,
-            "translation": "CoVoST 2 (Wang, Wu, Pino, 2020), CC0",
-            "sentence": "Mozilla Common Voice, CC0",
+            "translation": "Mozilla Common Voice, CC0" if mine else "CoVoST 2 (Wang, Wu, Pino, 2020), CC0",
+            "sentence": "CoVoST 2 (Wang, Wu, Pino, 2020), CC0" if mine else "Mozilla Common Voice, CC0",
             "link": "https://github.com/facebookresearch/covost",
-            "config": config}
+            "config": config, "studied": learned}
+
+
+def studied_is_translation(code, gloss, ref):
+    """Whether a CoVoST pair's `ref` (covost:<config>:<recording>) is of the half whose studied side is CoVoST's
+    translation, for the pair (code, gloss): the half fixes.md 2 ranks down and 11 credits the other way round."""
+    parts = (ref or "").split(":")
+    if len(parts) < 3 or parts[0] != "covost":
+        return False
+    return dict(configs(code, gloss)).get(parts[1]) == "translation"
 
 
 # ------------------------------------------------------------ English, read once
