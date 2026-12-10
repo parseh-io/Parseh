@@ -1,7 +1,7 @@
 ---
 title: Studying words
 weight: 4
-description: The study page — the kinds of exercise and which one a word gets, the match of words met, typed answers and the hint, one letter off, another word wanted, I was right, rating a translation or a flip card, and Skip.
+description: The study page — the kinds of exercise and which one a word gets, the match of words met, typed answers and the hint, right but mind the spelling, one letter off, another word wanted, I was right, rating a translation or a flip card, and Skip.
 ---
 
 **Study**, on the pair's page, opens the study page. It shows one word at
@@ -35,11 +35,11 @@ choices and cards you meet on a document's page and in a deck.
 | 2 | **A blank, typed** | the same, but you type the word |
 | 3 | **Build the sentence** | the gloss sentence, and the words of the other sentence shuffled; put them in order. Short sentences only — eight words at most, or eight pieces of a Japanese or Chinese sentence — and off unless you turn it on |
 | 4 | **The whole sentence** | the gloss sentence; type the whole translation |
-| 5 | **The meaning** | a sentence with the word in colour; pick its meaning from four |
-| 6 | **The word card** | the meaning; type the word. Turned round, the word; type the meaning |
+| 5 | **The meaning** | a sentence with the word in colour; pick its meaning from four. Its pictogram, where it has one, comes with the answer, never before: beside four meanings it would be either the answer or a wrong one |
+| 6 | **The word card** | the meaning; type the word. Turned round, the word; type the meaning. The meaning shown first is the dictionary's own, not a word taken from a sentence |
 | 7 | **The picture card** | an ARASAAC pictogram; type the word. No gloss language is involved |
 | 8 | **The picture choice** | the word and four pictograms; or one pictogram and four words |
-| 10 | **The match** | about four words you have already met, of one topic, and their pictograms, or their meanings where a word has none; put each in its place |
+| 10 | **The match** | about four words you have already met, and their pictograms, or their meanings where a word has none; put each in its place |
 
 Cards 6 and 7 can be **flip cards** instead, which you turn and rate
 yourself: **A word with no sentence** in the [settings](settings.md).
@@ -65,7 +65,7 @@ meaning (**comprehension**).
 |---|---|---|
 | new | 1, a blank from a bank | 5, the meaning; 8, the picture choice |
 | being learned | 2, a blank typed, with the hint | 5, the meaning |
-| known well | 2, a blank typed, without the hint; 4, the whole sentence; 3, if turned on | 5, the meaning, with harder wrong answers: the meanings of words that look like it |
+| known well | 2, a blank typed, the word it matches in the translation still marked and its first letter behind **Hint**, but no picture; 4, the whole sentence; 3, if turned on | 5, the meaning, with harder wrong answers: the meanings of words that look like it |
 | without any sentence | 6, the word card; 7, the picture card | 6 turned round; 8, the picture choice |
 
 A pair you have never studied starts **from the word to the meaning**: a
@@ -79,17 +79,21 @@ sentence from a [more trusted source](origin.md#the-five-sources-and-how-far-to-
 always comes first. **The whole sentence**
 only ever uses a whole sentence translated directly, never one that went
 through a third language or a passage cut from a longer text. The picture
-cards leave out the pictograms ARASAAC marks as violence or sex.
+cards leave out the pictograms ARASAAC marks as violence or sex, or files
+under a category of them, and no meaning, option or answer is a word the
+dictionary marks as vulgar, offensive or a slur.
 
 ### The match {#the-match}
 
 Now and then, when a word you have already answered comes back, the door
 asks it in a **match** instead: the word and about three others **you have
-met before**, all of one topic (the topic you chose to study first, else the
-most everyday one), and their pictures. If one of the four has no
-pictogram, the match is of their meanings. The topic is named over the
-match, and the pictograms are credited under it, as on the picture
-choice. The words go in the order of your direction: from the meaning to
+met before**, drawn from one topic (the topic you chose to study first, else
+the most everyday one), and their pictures. If one of the four has no
+pictogram, the match is of their meanings. **No topic is named** over the
+match: a topic belongs to one sense of a word, and the cards show the
+meaning its sentences gave. Two words of the same meaning — two synonyms,
+or two words with a translation in common — are never in one match. The
+pictograms are credited under it, as on the picture choice. The words go in the order of your direction: from the meaning to
 the word, you put each word beside its picture or meaning; from the word
 to the meaning, each picture or meaning beside its word.
 
@@ -145,7 +149,8 @@ deck's explanation appears in, with **Copy the translation** beside **Copy
 the sentence**. It is never in the page before the answer of **the
 meaning**, where it would say what the word means. A sentence with no
 translation shows none: its meaning stays the dictionary's, and a
-machine's reading, if you ask for one, stays marked as a machine's.
+machine's reading, if you ask for one, stays marked as a machine's, with a
+line that says it is often wrong.
 
 ## Typed answers
 
@@ -157,9 +162,24 @@ the field, and the field above the buttons at the foot of the screen.
 
 **What counts as the same** is what the dictionary counts: capitals, a full
 stop or quotes round the word, Arabic's short-vowel marks, Persian's
-zero-width non-joiner and the like make no difference. The answer is the
+zero-width non-joiner and the like make no difference. So do the ways a
+keyboard writes one letter: the Arabic ي and ك in a Persian word (and the
+Persian ی and ک in an Arabic one), full-width letters, either apostrophe,
+German *ae*, *oe*, *ue* for *ä*, *ö*, *ü*, and French *oe* for *œ*. A
+Chinese answer may be typed in the other script, and a Japanese one in
+kana where this computer can read the word. The answer is the
 word **as the sentence has it** — *cani*, not *cane*, if the sentence says
 *cani*.
+
+**Right, mind the spelling.** An answer right but for an accent (*citta*
+for *città*), a hamza's seat, ة for ه, the nukta, or Turkish's dotless ı
+counts as right, and the page says *Right — mind the spelling* with the
+answer as it is written.
+
+**A spoken form is another word, not a wrong one.** The spoken form of a
+written Persian word (*کارخونه* for *کارخانه*), or the other way round, and
+a Turkish verb in its spoken -yor (*geliyom* for *geliyorum*), get
+*Right, but another word is wanted here*: try again.
 
 If typing in the language's script is hard for you yet, turn **Typed
 answers** off in the settings: every blank is then picked from a bank.
@@ -168,7 +188,10 @@ answers** off in the settings: every blank is then picked from a bank.
 
 **Hint** shows what helps without giving the word away: its **first
 letter**, the **word it matches** in the translation, and its
-**pictogram** where there is one. A typed blank has its own **Hint**
+**pictogram** where there is one. A word with two or more meanings in the
+pack has no hint picture: its pictograms are filed by the word, not by the
+meaning, and would as often show the other one. Its picture cards keep
+them. A typed blank has its own **Hint**
 beside it, which writes the first letter in the blank; then the page's
 **Hint** offers only the rest. A right answer after either hint is counted
 as **Hard**.
@@ -183,6 +206,7 @@ Arabic).
 | What happened | What the page says | How it is counted |
 |---|---|---|
 | Right, without the hint | *Right.* | Good |
+| Right but for the spelling | *Right — mind the spelling.* and the answer as it is written | as right |
 | Right, after the hint | *Right, after the hint.* | Hard |
 | Right at first sight, a new word | *Right.* | Easy: it waits long before it comes back |
 | Wrong | *Not quite. The answer:* and the answer on a line of its own | Again |
@@ -193,7 +217,8 @@ Arabic).
 side by side swapped. It is shown as such, so you see it was a slip, but it
 is counted as wrong: a slip in a word is often a word not yet learned.
 
-**Another word wanted.** You typed a synonym, or another form of the word.
+**Another word wanted.** You typed a synonym, another form of the word,
+or a form of a synonym.
 It is not wrong, so nothing is counted: try again. If you are sure it is
 what the sentence needs, **I meant this one** counts it as right.
 
@@ -201,6 +226,14 @@ what the sentence needs, **I meant this one** counts it as right.
 a translation it does not hold — **I was right** counts the answer as right.
 The change is kept with the answer, so you can see it later on the word's
 page. **Next**, or Enter, accepts the verdict and goes on.
+
+Two exercises have more than one right answer and the door knows one, so
+after a miss there the page says when **I was right** is for you:
+
+- **Type the missing word**: *More than one word can often fill a gap* —
+  if yours fits the sentence too, press **I was right**.
+- **Build the sentence**: *A sentence can often be built in more than one
+  order* — if yours says the same, press **I was right**.
 
 After each answer the line says how it was counted and when the word comes
 back: *Right. Good — back in 3 days.*

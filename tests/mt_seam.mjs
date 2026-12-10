@@ -373,6 +373,9 @@ async function readMachine(st, where, want, hold) {
   if (want) eq(text, want, where + ': the line under the sentence is the translator\'s');
   else assert(text.trim().length > 3 && text !== r.machine.text, where + ': the line under the sentence is a reading of it: ' + text);
   eq(await line.locator('.wd-machine-tag').innerText(), 'A MACHINE’S READING', where + ': marked as a machine\'s');
+  // fixes.md 24 machine-label (a0.8.3): where the reading is shown, the page says it is often wrong
+  assert(/^Often wrong\b/.test(await line.locator('[data-wd-machine-warn]').innerText()),
+         where + ': and said to be often wrong: ' + await line.locator('[data-wd-machine-warn]').innerText().catch(() => ''));
   // UNDER THE SENTENCE: below the line that holds it (a cloze's sentence, the meaning choice's prompt), in the exercise
   const box = await line.boundingBox(), stage = await st.locator('#study-stage').boundingBox();
   const sentence = await st.locator('#study-stage .ex-fill-typed, #study-stage .ex-fill, #study-stage .ex-prompt').first().boundingBox();
@@ -429,11 +432,14 @@ let desk = await ctxOf(false, false);
   eq(await card.locator('[data-wd-mach-said]').getAttribute('data-mach'), 'here', 'the pair\'s page: the model is here');
   assert((await card.innerText()).includes(NAME) && (await card.innerText()).includes('CC0 (a test fixture)'), 'named, with its licence');
   assert(/packs hold no machine translation/.test(await card.innerText()), 'and it says the packs hold none');
+  assert(/often wrong/.test(await card.locator('[data-wd-machine-warn]').innerText()), 'and that a machine\'s reading is often wrong (fixes.md 24)');
   // IT IS NO RANK OF "LOWEST SOURCE" (S1 5.2): the setting's six sources, none of them a machine's, as before
   await pair.locator('.wd-settings summary').click();
   const ranks = await pair.locator('.wd-settings [data-setting="lowest_source"] select option').evaluateAll(
     os => os.map(o => [o.value, o.textContent]));
   eq(ranks.map(([v]) => v), ['1', '2', '3', '4', '5', '6'], 'the sentences the door may use: the six sources, no seventh');
+  // fixes.md 11 (c) credits (a0.8.3): the lowest value covers every collection a person translated, not Tatoeba's alone
+  eq(ranks[0][1], 'Only sentences a person translated directly', 'its first value says what it holds, not "Tatoeba’s direct translations only"');
   eq(ranks.filter(([, t]) => /machine|translator/i.test(t)), [], 'and none of them is a machine\'s reading');
   await pair.locator('.wd-settings summary').click();
   await setting(pair, 'direction', 'production');
@@ -449,8 +455,8 @@ let desk = await ctxOf(false, false);
   eq([got.text, got.by && got.by.provider, got.by && got.by.name], [LINE, 'fixedline', NAME],
      'ParsehMT.reading answers the text and who made it');
   const {credit, sheet} = await readMachine(st, 'on the computer', LINE, true);
-  assert(credit.includes(NAME) && credit.includes('CC0 (a test fixture)') && /kept nowhere/.test(credit),
-         'the ⓘ sheet names the translator and its licence: ' + credit);
+  assert(credit.includes(NAME) && credit.includes('CC0 (a test fixture)') && /kept nowhere/.test(credit) && /Often wrong/.test(credit),
+         'the ⓘ sheet names the translator and its licence, and says it is often wrong: ' + credit);
   const sheetText = await sheet.innerText();
   assert(/Tatoeba #700[12]/.test(sheetText) && /CC BY 2\.0 FR/.test(sheetText), 'beside the sentence\'s own credit');
   await shot(st, 'a-origin');

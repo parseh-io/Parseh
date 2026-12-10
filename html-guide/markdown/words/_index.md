@@ -22,7 +22,8 @@ video you glossed. Every exercise can say where it came from, so you know
 how far to trust it ([Where an exercise came from](origin.md)). A
 sentence nobody translated can be read by a translation model on your own
 computer or device, when you ask
-([A machine's reading](origin.md#a-machines-reading)); the packs hold none.
+([A machine's reading](origin.md#a-machines-reading)); the packs hold none,
+and the page says the reading is often wrong.
 
 ![The hub's Words door, with its count of words due](shots/hub-words.png){width=45 align=center}
 
