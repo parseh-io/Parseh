@@ -5,6 +5,7 @@ made here (tests/test_wordpack.py's Tree); nothing is downloaded.
 
     python3 -m unittest tests.test_words_fixes_build
 """
+import contextlib
 import json
 import os
 import sys
@@ -458,6 +459,63 @@ class Level1Length(Built):
         with patch.object(wordpack, "RULE_EXAMPLE_LEVEL", False):
             self.assertEqual(b.too_hard(ex, w), "")
         self.assertEqual(b.too_hard({"source": 3, "n": 20}, w), "")                       # the learner's own text
+
+
+
+class PictureMatch(Tree):
+    """fixes.md 6 picture-match: E, F, G, I and J, each on its constant (pictograms_of)."""
+    ROWS = [("Il mio cane corre sempre nel parco.", "My dog always runs in the park."),
+            ("Il cane della nonna dorme sul divano.", "Grandma's dog sleeps on the sofa."),
+            ("Tom corre nel parco ogni mattina presto.", "Tom runs in the park every morning early."),
+            ("Mio fratello corre molto veloce oggi.", "My brother runs very fast today."),
+            ("Resto a casa perché piove molto forte.", "I stay home because it is raining hard."),
+            ("Mangio perché ho molta fame stasera.", "I eat because I am very hungry tonight."),
+            ("Il gatto è sul tetto della casa.", "The cat is on the roof of the house."),
+            ("Il gatto dorme sempre sul divano.", "The cat always sleeps on the sofa."),
+            ("Il tè è caldo e buono oggi.", "The tea is hot and good today."),
+            ("Bevo il tè ogni mattina con la nonna.", "I drink tea every morning with grandma.")]
+    DICT = [(1, "cane", "noun", "dog, male dog", []), (2, "correre", "verb", "to run", ["corre"]),
+            (3, "perché", "conj", "because", []), (4, "gatto", "noun", "cat", []),
+            (5, "tè", "noun", "tea", []), (6, "Tom", "name", "Tom (a name)", [])]
+
+    def arasaac(self, locale, words, facts):
+        with open(os.path.join(self.dirs["arasaac"], "index.%s.json" % locale), "w", encoding="utf-8") as f:
+            json.dump({"format": 1, "locale": locale, "words": words}, f)
+        with open(os.path.join(self.dirs["arasaac"], "pictograms.json"), "w", encoding="utf-8") as f:
+            json.dump({"format": 1, "pictograms": facts}, f)
+
+    def picts(self, **off):
+        self.corpus("it", "en", self.ROWS + FILLER_IT)
+        self.dictionary("it", self.DICT)
+        facts = {str(n): {"f": 0} for n in range(10, 100)}
+        # the own list: gatto (a noun, and the verb's picture of the same spelling), te (a pronoun, not tè), perché
+        self.arasaac("it", {"20": [{"k": "gatto", "t": 2}], "21": [{"k": "gatto", "t": 3}],
+                            "22": [{"k": "te", "t": 2}], "23": [{"k": "tè", "t": 2}],
+                            "24": [{"k": "perché", "t": 6}], "25": [{"k": "gatto", "t": 6}]}, facts)
+        self.arasaac("en", {"10": [{"k": "dog", "t": 2}], "11": [{"k": "run", "t": 3}],
+                            "12": [{"k": "because", "t": 6}]}, facts)
+        with contextlib.ExitStack() as st:
+            for name, value in off.items():
+                st.enter_context(patch.object(wordpack, name, value))
+            c = self.build()
+        return {k: sorted(p for (p,) in c.execute("SELECT pid FROM pict WHERE key = ?", (k,)))
+                for k in ("cane", "correre", "perché", "gatto", "tè")}
+
+    def test_each_rule(self):
+        on = self.picts()
+        self.assertEqual(on["cane"], [])          # E: "dog, male dog" is no plain sense
+        self.assertEqual(on["correre"], [])       # E: a verb does not go through English
+        self.assertEqual(on["perché"], [])        # I: a conjunction
+        self.assertEqual(on["gatto"], [20])       # F: not the verb's 21; J: not 25, of type 6 only
+        self.assertEqual(on["tè"], [23])          # G: tè, not te
+
+    def test_each_rule_off(self):
+        got = self.picts(RULE_PICT_EN_PLAIN_NOUN=False)
+        self.assertEqual((got["cane"], got["correre"]), ([10], [11]))
+        self.assertEqual(self.picts(RULE_PICT_FUNCTION_WORDS=False, RULE_PICT_TYPE56=False)["perché"], [24])
+        self.assertEqual(self.picts(RULE_PICT_OWN_POS=False)["gatto"], [20, 21])
+        self.assertEqual(self.picts(RULE_PICT_TYPE56=False)["gatto"], [20, 25])
+        self.assertEqual(self.picts(RULE_PICT_AS_WRITTEN=False)["tè"], [22, 23])
 
 
 if __name__ == "__main__":

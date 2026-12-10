@@ -100,6 +100,42 @@ RULE_GV_CUT = True
 # fixes.md 10 compound-verb: an aligned phrase that is a verb of two words in the gloss language keeps both
 # (aligned_for, gloss_verb): Persian's light verb, Hindi's, Turkish's, Japanese's する, English's particle.
 RULE_COMPOUND_VERB = True
+# fixes.md 6 picture-match: a stricter match of a word to ARASAAC's pictograms (pictograms_of), five rules each on
+# its constant.  E: through the English gloss only for a noun (or a name) whose gloss is one plain sense (no comma,
+# semicolon, colon or bracket).  F: the part-of-speech test on the language's own list as on the English one.
+# G: the own list by the spelling as written (case, width and Arabic vowel marks folded, not accents, hamza or
+# final letters; Chinese and Japanese as before).  I: no pictogram for an adverb, a preposition, a conjunction, a
+# determiner, a pronoun, a particle or an interjection.  J: none by a keyword of ARASAAC's types 5 and 6 only.
+# (R, another order among a word's pictures, is the generator's.)
+RULE_PICT_EN_PLAIN_NOUN = True
+RULE_PICT_OWN_POS = True
+RULE_PICT_AS_WRITTEN = True
+RULE_PICT_FUNCTION_WORDS = True
+RULE_PICT_TYPE56 = True
+_PICT_FUNCTION = frozenset(("adv", "prep", "postp", "conj", "det", "pron", "particle", "intj", "contraction"))
+_TASHKIL = re.compile("[\u064b-\u0652\u0670\u0640]")
+
+
+def _exact_form(s):
+    """A keyword or a form as written, for RULE_PICT_AS_WRITTEN: case and width folded, Arabic vowel marks
+    dropped, a half-space a space -- nothing else (accents, hamza seats and final letters kept)."""
+    import unicodedata
+    return _TASHKIL.sub("", unicodedata.normalize("NFKC", s or "").casefold()).replace("\u200c", " ").strip()
+
+
+def _pict_types_fit(pos, ts, want):
+    """Fit of a pictogram's keyword types `ts` to a part of speech, on the own list: F's test (want: the
+    part of speech's _PICT_TYPES, None for no test) and J's."""
+    known = {t for t in ts if t}
+    if RULE_PICT_TYPE56 and known and known <= {5, 6}:
+        return False
+    if not want:
+        return True
+    if not known:
+        return pos != "verb"
+    return bool(known & want)
+
+
 # fixes.md 9 level1-length: at level 1 a sentence of more than LEVEL1_MAX_WORDS different words is ranked last (the
 # entry measured 8 and 10), and a dictionary example is held to its word's level (more words harder than the word's
 # band than HELP_WORDS: ranked last), as any other sentence is.  Rank before removal: a word they would leave
@@ -2663,6 +2699,8 @@ class _Builder:
         here = ga.locales_here() if os.path.isdir(ga.folder()) else []
 
         def index(loc, types=False):
+            # folded keyword -> {pictogram: {keyword type}}; the own list also keeps each keyword as written
+            # (exact_form), for RULE_PICT_AS_WRITTEN (fixes.md 6 G)
             by = {}
             for pid, entries in (ga.words(loc) or {}).items():
                 for e in entries:
@@ -2673,7 +2711,7 @@ class _Builder:
                         if f and types:
                             by.setdefault(f, {}).setdefault(int(pid), set()).add(e.get("t"))
                         elif f:
-                            by.setdefault(f, set()).add(int(pid))
+                            by.setdefault(f, {}).setdefault(int(pid), set()).add((e.get("t"), _exact_form(k)))
             return by
         own = self.L.code in here
         # the English list through the English gloss needs the dictionary (its meanings are English
@@ -4622,10 +4660,23 @@ class _Builder:
         pack's when the gloss language is English, else the dictionary's first meaning (English
         whatever the gloss); a word with no dictionary gloss goes through its commonest English
         translation from the sentences, when the gloss language is English."""
+        pos = (w.pos or "").lower()
+        if RULE_PICT_FUNCTION_WORDS and pos in _PICT_FUNCTION:
+            return []           # fixes.md 6 I: a word that names no thing gets no picture of a thing
         got = set()
         if self.pict_by:
+            # the own list: by the forms (fixes.md 6 G: as written, not folded, but in Chinese), with the part of
+            # speech's types (F) and not by a keyword of types 5 and 6 only (J)
+            want_own = _PICT_TYPES.get(pos) if RULE_PICT_OWN_POS else None
+            exact = RULE_PICT_AS_WRITTEN and self.L.code not in _CHARACTER_WORDS
             for f in {w.key} | {self.fold(w.head)} | self.spelled_forms(w):
-                got |= self.pict_by.get(self.afold(f), set())
+                for pid, keys in self.pict_by.get(self.afold(f), {}).items():
+                    if exact:
+                        keys = {(t, k) for t, k in keys if k == _exact_form(f)}
+                    ts = {t for t, _k in keys}
+                    if not keys or not _pict_types_fit(pos, ts, want_own):
+                        continue
+                    got.add(pid)
         if got or not self.pict_by_en:
             return sorted(got)
         if self.G.code != "en":
@@ -4639,6 +4690,10 @@ class _Builder:
             gloss = (best.shown or best.trans) if best else ""
         if not gloss:
             return []
+        if RULE_PICT_EN_PLAIN_NOUN and (pos not in ("noun", "name") or re.search(r"[;,(:]", gloss)):
+            # fixes.md 6 E: through English only a noun whose gloss is one plain sense (در حال "in the middle of,
+            # in the process of" took the picture of a middle)
+            return []
         # the head of the gloss: up to its first comma, semicolon, colon or bracket ("water: one of
         # the five classical elements", "a box: a container with a lid")
         head = re.split(r"[;,:(]", gloss)[0].strip()
@@ -4650,7 +4705,6 @@ class _Builder:
         # "to aerate", nor a mark (a grade) one of "to draw".  ARASAAC types each keyword (2 a noun,
         # 3 a verb, 4 a describing word), so a word whose part of speech the dictionary gives keeps
         # the pictograms of the types that fit it (_PICT_TYPES) only, and none where there is none
-        pos = (w.pos or "").lower()
         if pos == "character" and self.L.code in _CHARACTER_WORDS:
             # a Chinese character is a word ("說": to say); Wiktionary files it under "character"
             pos = "verb" if re.match(r"to\s", gloss, re.I) else "noun"
@@ -4664,7 +4718,8 @@ class _Builder:
         # Keeping only verbs whose gloss is one word would have taken away 7 of the 11 wrong and 57 of
         # the 89 right, so it was not done
         loose = pos != "verb"
-        got = {pid for pid, ts in found.items() if not want or (loose and None in ts) or ts & want}
+        got = {pid for pid, ts in found.items() if (not want or (loose and None in ts) or ts & want)
+               and not (RULE_PICT_TYPE56 and {t for t in ts if t} and {t for t in ts if t} <= {5, 6})}
         if got:
             self.pict_en_keys.add(w.key)
         return sorted(got)

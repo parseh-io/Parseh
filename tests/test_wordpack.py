@@ -1130,6 +1130,18 @@ class NoAnalyzer(Tree):
 
 
 class Helps(Tree):
+    # the match as a0.8.2 made it: fixes.md 6's five rules off here (tests/test_words_fixes_build.py PictureMatch
+    # holds each of them on)
+    PICT_RULES = ("RULE_PICT_EN_PLAIN_NOUN", "RULE_PICT_OWN_POS", "RULE_PICT_AS_WRITTEN",
+                  "RULE_PICT_FUNCTION_WORDS", "RULE_PICT_TYPE56")
+
+    def setUp(self):
+        super().setUp()
+        for name in self.PICT_RULES:
+            p = patch.object(wordpack, name, False)
+            p.start()
+            self.addCleanup(p.stop)
+
     def arasaac(self, locale, words, facts):
         with open(os.path.join(self.dirs["arasaac"], "index.%s.json" % locale), "w", encoding="utf-8") as f:
             json.dump({"format": 1, "locale": locale, "words": words}, f)
@@ -2831,6 +2843,7 @@ class Meanings(Tree):
         self.assertEqual([r[0] for r in c.execute("SELECT gloss FROM word WHERE key='the'")], [])
         self.assertIsNone(self.first(c, "d"))
 
+    @patch.object(wordpack, "RULE_PICT_EN_PLAIN_NOUN", False)     # (a verb through English: fixes.md 6 E off)
     def test_a_verb_takes_no_pictogram_from_a_keyword_arasaac_does_not_type(self):
         # 7.1: through English, a verb's picture is one ARASAAC files as a verb; an untyped keyword
         # (13 in the English list of 2026-12-03) passes for a noun only
@@ -2846,6 +2859,7 @@ class Meanings(Tree):
         got = {k: [p for (p,) in c.execute("SELECT pid FROM pict WHERE key = ?", (k,))] for k in ("cane", "correre")}
         self.assertEqual(got, {"cane": [10], "correre": []})
 
+    @patch.object(wordpack, "RULE_PICT_EN_PLAIN_NOUN", False)     # (a verb through English: fixes.md 6 E off)
     def test_a_verb_takes_the_pictogram_arasaac_files_as_a_verb(self):
         # 7.1, the other side: the same verb, its English keyword typed a verb (3), takes the picture
         self.corpus("it", "en", CANE + FILLER_IT + [
