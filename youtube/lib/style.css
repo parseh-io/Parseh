@@ -154,6 +154,14 @@ html.ytl-lent #yt.ytl{visibility:hidden}
 /* the notice's install link (player.js ytNoticeLinkEnd): a plain link, in the notice's accent */
 #ytnote .ytn-install{color:var(--accent);font-weight:600}
 
+/* IN THE ANDROID APP'S OWN PLAYER (a0.8.3, youtube/lib/ytapp.js) the picture is in a WebView underneath this
+   page: the box paints nothing and nor does anything behind it, so it shows through.  The page's own colour is
+   the app's, behind both (the app paints its window in the page's --bg); the black around the picture on the
+   whole screen is drawn as a shadow of the box, so it stops at the box's edge. */
+html.yta,html.yta body,html.yta #playerwrap,html.yta #vid,html.yta #yt{background:transparent!important}
+html.yta #yt{position:absolute;inset:0}
+html.yta.m-vfullon[data-mode=mobile] body #vid{box-shadow:0 0 0 200vmax #000}
+
 /* while dragging, the iframe must not swallow the pointer */
 body.resizing #vid iframe,body.resizing #vid video{pointer-events:none}
 

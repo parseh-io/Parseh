@@ -815,6 +815,9 @@ def _a_run(chs):
 # videos answer, and a "/youtube" written out here would be a second copy of
 # that decision.
 PLAYER_FILES = ("/lib/style.css", "/lib/tabcapture.js", "/lib/ytlink.js", "/lib/player.js")
+# and a fifth in the head: the Android app's own player (a0.8.3, youtube/lib/ytapp.js), which a kept video needs
+# on a device
+PLAYER_FILES += ("/lib/ytapp.js",)
 
 
 def _player_entry(url_base, rel):

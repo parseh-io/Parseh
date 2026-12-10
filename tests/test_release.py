@@ -83,7 +83,7 @@ KEPT = ("clips/README.md", "exercises/README.md", "config/.gitkeep", "dict/.gitk
         "markdown/library/persian/.gitkeep", "youtube/anki/README.md",
         "html-guide/index.html", "html-guide/site/showcase.html",
         "html-guide/site/images/flashcard.gif", "docs/lang/persian.md", "docs/notes.md",
-        "lib/icons/icon.svg", "youtube/docs/conventions.md", "youtube/lib/player.js",
+        "lib/icons/icon.svg", "youtube/docs/conventions.md", "youtube/lib/player.js", "youtube/lib/appplayer.html",
         "lib/fonts/OFL.txt", "lib/fonts/GUST-FONT-LICENSE.txt", "lib/mathjax/tex-svg.js",
         "LICENSE", "VERSION", "README.md", "CHANGELOG.md", "environment.yml",
         "install.bat", "serve.bat", "lib/env.sh", "lib/release.py", "lib/runtime.py",

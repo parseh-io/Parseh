@@ -197,6 +197,8 @@ MUST_SHIP = ("LICENSE", VERSION_FILE, "environment.yml", "install.sh", "install.
              "serve.sh", "serve.bat", "serve.py", "html-guide/index.html",
              "lib/fonts/OFL.txt", "lib/fonts/GUST-FONT-LICENSE.txt",
              "clips/README.md", "exercises/README.md", "config/.gitkeep", "dict/.gitkeep")
+# the Android app's own YouTube player page, which the app reads from the tree and loads itself (a0.8.3)
+MUST_SHIP += ("youtube/lib/appplayer.html",)
 # what a person runs by name or by a double click: executable, when shipped
 RUNNABLE = ("install.sh", "serve.sh", "build.sh", "Parseh.command", "serve.py")
 # where a person's own things live: a release carries only the scaffolding

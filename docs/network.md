@@ -329,6 +329,26 @@ written to disk, so nothing outlives a start):
   `config/` (sync's identity and log among them), and the shelves are folders of
   that tree.
 
+## In the app, the video door's player tells YouTube the app's ID (a0.8.3)
+
+Inside the Android app, a YouTube video in the video door plays in a WebView the app makes for it, underneath
+the page, and not in a frame of the loopback page. The app loads Parseh's player page
+(`youtube/lib/appplayer.html`, read from the tree) with `loadDataWithBaseURL("https://<application id>/", …)`,
+so YouTube receives `https://io.parseh.app/` as the Referer of the embed request, and the IFrame API names that
+same origin as the player's `origin`. **The loopback address is never sent to YouTube**: nothing in that WebView
+is on it, the player page passes no `origin`, `widget_referrer` or other parameter of its own, and the app
+answers any request from that WebView to `127.0.0.1` or `localhost` with `403`.
+
+`.app` is a real top-level domain, so the app's ID could be somebody's host: **no request for it reaches the
+network**. The app answers every request for that host inside itself (`404`, the favicon the WebView asks for
+by itself included); the player page uses absolute YouTube addresses only. That WebView cannot leave its page:
+a navigation of its main frame (YouTube's logo, a title, an end-screen link) is cancelled and opened outside
+the app, as any outside link is. Its only door to the app is one message listener for its own origin and main
+frame (YouTube's frame never gets it), with a fixed list of commands whose values are checked and passed as
+data; it has none of `ParsehApp`'s other abilities. The page's own bridge stays on the loopback origin. The
+app's address is in nothing Parseh stores, syncs or exports: the page never learns it (docs/app.md,
+`ParsehApp.player`).
+
 ## The Parseh link extension talks to two tabs and nothing else (a0.8.3)
 
 In Firefox on this computer, a YouTube video can play on YouTube's own page in a tab beside the video door,

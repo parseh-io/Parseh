@@ -681,6 +681,8 @@ STATIC_FILES |= {"/lib/vidlang.js"}
 # a YouTube video played in a YouTube tab beside the player, linked by the Parseh link extension (a0.8.3):
 # the player's YT.Player-shaped stand-in, and the player's side of the link
 STATIC_FILES |= {"/lib/ytbridge.js", "/youtube/lib/ytlink.js"}
+# in the Android app, the video door's YouTube player in a WebView of the app's own, under the page (a0.8.3)
+STATIC_FILES |= {"/youtube/lib/ytapp.js"}
 BODY_METHODS = ("POST", "PUT", "PATCH", "DELETE")
 MAX_BODY = 32 * 1024 * 1024             # a JSON body: an edit, a chunk, an answer
 

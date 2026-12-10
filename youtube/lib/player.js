@@ -7642,7 +7642,8 @@
     window.onYouTubeIframeAPIReady = function () {
       // a0.8.3: in a YouTube tab beside this page (youtube/lib/ytlink.js), the same player behind the same
       // calls, with no frame of YouTube's here
-      player = new ((LINK && LINK.on() && LINK.Player) || YT.Player)('yt', {
+      // a0.8.3: in the Android app, the app's own player underneath this page (youtube/lib/ytapp.js)
+      player = new ((APP && APP.on() && APP.Player) || (LINK && LINK.on() && LINK.Player) || YT.Player)('yt', {
         videoId: CFG.id,
         // YOUTUBE'S OWN ⛶ IS NOT ON A PHONE (the owner's choice, 2026-09-23).
         // The mobile interface has a whole screen of its own -- the page, laid
@@ -7764,7 +7765,20 @@
       box.appendChild(document.createTextNode('— the transcript below still works'));
       box.hidden = false;
     }
+    // a0.8.3: the Android app's own player (youtube/lib/ytapp.js), where the app offers it
+    var APP = window.ParsehYtApp || null;
     function loadApi() {
+      // there, YouTube's script is loaded by the app's player page and not here; what failed is said the same
+      if (APP && APP.on()) {
+        if (!player) window.onYouTubeIframeAPIReady();
+        APP.watch(function (why) {
+          if (ready) return;
+          giveUp(why === 'fetch' ? 'YouTube’s player could not be fetched — Parseh itself is answering, ' +
+                                   'so it is YouTube this phone cannot reach.'
+                                 : 'YouTube’s player has not arrived yet.');
+        });
+        return;
+      }
       if (window.YT && window.YT.Player) { window.onYouTubeIframeAPIReady(); return; }
       var tag = document.createElement('script');
       tag.src = 'https://www.youtube.com/iframe_api';

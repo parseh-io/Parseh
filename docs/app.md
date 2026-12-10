@@ -129,6 +129,7 @@ launcher's door to a real phone) the page does what it does in a browser. Pages 
 | `version()` | `string`, **at once** | the app's own version (Parseh's is the server's) | `""` |
 | `backgroundSync()` | `Promise<"hourly-wifi" \| "hourly-any" \| "open-only">` | the person's choice (3A); the app always syncs at once when opened | `null` |
 | `setBackgroundSync(choice)` | `Promise<choice>` | stores the choice and schedules by it; anything else rejects | rejects: only the app syncs in the background |
+| `player` | an object, or absent | the video door's YouTube player in a WebView of the app's own (a0.8.3, *The video door's player*, below); absent in an app that does not offer it | absent: the door embeds YouTube in the page, as before |
 
 `bytes` is a `Blob`, an `ArrayBuffer`, a typed array or a string (UTF-8 text). The request/response calls except `deviceId()` and
 `version()` answer a Promise, because on Android each crosses to Kotlin and back (`@JavascriptInterface` plus a
@@ -249,6 +250,39 @@ server's (a backup, a narration's export, a video's `.zip`, `lib/devicespage.py`
 hands them to `ParsehApp.save`, with the name from `download`, `Content-Disposition` or the path. Other `blob:`
 URLs in Parseh (`lib/cardkit.js`, `youtube/lib/tabcapture.js`, `markdown/app/static/export.js`,
 `lib/tex2html.py`) play or run something and are not downloads.
+
+### The video door's player (a0.8.3)
+
+**`ParsehApp.player` is there only when the app offers it**: the Android shell does when the installed Parseh
+carries `youtube/lib/appplayer.html`. Without it — an older app, the internal launcher, every browser — the door
+embeds YouTube in the page exactly as before. With it, a YouTube video's player (never a film or a sound of the
+device, never the transcript editor's, the recordings' or the studio's) is a WebView the app makes underneath the
+page, loaded with the player page and the base URL `https://<application id>/` (docs/network.md). The door
+(`youtube/lib/ytapp.js`) makes its player with a `lib/ytbridge.js` handle of `YT.Player`'s shape, so
+`youtube/lib/player.js`, `ParsehPlayer`, `lib/narrctl.js` and `lib/appmedia.js` do not know the difference.
+
+| call | answers | what it does |
+|---|---|---|
+| `open(video, fs)` | `Promise<true>` | makes the player WebView (one per page; a second `open` replaces it) and loads the video, an 11-character id; `fs` `1` turns YouTube's own ⛶ on, `0` (a phone) off |
+| `send(command)` | `Promise<boolean>` | one of `{cmd: 'play'}`, `'pause'`, `'seek'` with `t` (s), `'rate'` with `r`, `'mute'`, `'unmute'`, `'volume'` with `v` (0–100), each with its `seq`; anything else rejects. `false`: a `play` before any touch or key since the player opened, which the app refuses — the player never starts without the person |
+| `place(box, over)` | `Promise` | the door's box `{x, y, w, h}` in CSS px of the page's viewport (`w` or `h` 0: hidden), and the rectangles of what the page draws over it; the app lays the player out under the box and, when a finger goes down, gives the whole gesture to the player only in the box and outside those rectangles |
+| `close()` | `Promise` | takes the player away; the app also does when the page goes (a navigation, the page's WebView ended, the activity's end) |
+| `listen(fn)` | — | the one channel back: `fn({kind: 'ready' \| 'state', snap})` with `snap = {t, d, state, rate, muted, volume, rates, ack}` (`ack` the `seq` of the last command carried out), sent on every change and about every 100 ms while it plays; `{kind: 'error', code}` YouTube's `onError`; `{kind: 'failed'}` YouTube's script could not be fetched; `{kind: 'gone'}` the player's renderer ended |
+
+**The see-through box.** With the player offered the page puts `yta` on `<html>`: `#yt` (the same place, size
+and id) paints nothing, nor do `html`, `body`, `#playerwrap` and `#vid`, and every child of `<body>` that lies
+below `#playerwrap` (the transcript under the pinned video, the page under the whole-screen layout) has the box
+cut out of it with a `clip-path`, kept in step as the page moves. The app paints its window in the page's
+`--bg`, so the page looks as before; on the whole screen the black around the picture is a shadow of `#vid`.
+What lies over the box is what `document.elementFromPoint` finds there, sampled every 16 px: the line being
+said, ⛶, the dock, a word's cloud, a sheet. The door says it again on a resize, a scroll, a mutation of the
+page, the end of a transition, and, looked at twice a second, only when it changed.
+
+**What is said when it does not start** is the door's own, as before, over the box: *YouTube's player could not
+be fetched* on `failed`, *YouTube's player has not arrived yet* after 25 s without `ready`, YouTube's error
+codes in the same words; **Try again** opens the player anew.
+
+The app's address never reaches the page, so nothing Parseh stores, syncs or exports holds it.
 
 ### `window.ParsehPage`: what the app may ask of the page
 

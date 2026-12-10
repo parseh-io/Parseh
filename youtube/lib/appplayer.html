@@ -1,0 +1,112 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Parseh — the Android app's own YouTube player page (a0.8.3).
+
+     The app reads this file from Parseh's tree and loads it in a WebView of its own, underneath the page, with
+     loadDataWithBaseURL("https://<the app's ID>/", ...): YouTube then learns which app it is in from the Referer,
+     and nothing in that WebView is on the loopback address.  The video door (youtube/lib/player.js, through
+     youtube/lib/ytapp.js) drives it through the app; the page never starts playback by itself.
+
+     ONE CHANNEL: window.ParsehPlayerHost, which the app gives this page's main frame alone.
+       to the app    {kind: 'hello'}                         once, when this page is there
+                     {kind: 'ready', snap} / {kind: 'state', snap}
+                                                             snap = {t, d, state, rate, muted, volume, rates, ack}
+                     {kind: 'error', code}                   YouTube's onError
+                     {kind: 'failed'}                        YouTube's script could not be fetched
+       from the app  {cmd: 'load', id, fs}                   once: the video, and whether YouTube's own ⛶ is on
+                     {cmd: 'play'|'pause'|'seek'|'rate'|'mute'|'unmute'|'volume', t|r|v, seq}
+     Every value arrives as data and is used as data: nothing here is written into HTML or script. -->
+<html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#p{display:block;width:100%;height:100%;border:0}</style>
+</head><body><div id="p"></div><script>
+(function () {
+  'use strict';
+  var host = window.ParsehPlayerHost;
+  if (!host || window.top !== window) return;
+  var ID = /^[A-Za-z0-9_-]{11}$/;
+  var player = null, ready = false, ack = 0, timer = null, loaded = false;
+  // what was asked before YouTube's player was ready, carried out when it is
+  var early = {};
+
+  function num(x) { return typeof x === 'number' && isFinite(x); }
+  function say(m) { try { host.postMessage(JSON.stringify(m)); } catch (e) {} }
+  function snap() {
+    var s = {ack: ack};
+    try {
+      s.t = player.getCurrentTime() || 0;
+      s.d = player.getDuration() || 0;
+      s.state = player.getPlayerState();
+      s.rate = player.getPlaybackRate() || 1;
+      s.muted = !!player.isMuted();
+      s.volume = player.getVolume();
+      var r = player.getAvailablePlaybackRates();
+      if (r && r.length) s.rates = r;
+    } catch (e) {}
+    return s;
+  }
+  function report(kind) { if (player && ready) say({kind: kind || 'state', snap: snap()}); }
+  // about every 100 ms while it plays, and at every change
+  function follow(state) {
+    clearInterval(timer);
+    timer = state === 1 || state === 3 ? setInterval(report, 100) : null;
+  }
+
+  function apply(c) {
+    switch (c.cmd) {
+      case 'play': player.playVideo(); break;
+      case 'pause': player.pauseVideo(); break;
+      case 'seek': player.seekTo(c.t, true); break;
+      case 'rate': player.setPlaybackRate(c.r); break;
+      case 'mute': player.mute(); break;
+      case 'unmute': player.unMute(); break;
+      case 'volume': player.setVolume(c.v); break;
+      default: return;
+    }
+    if (num(c.seq) && c.seq > ack) ack = c.seq;
+    report();
+  }
+
+  function load(id, fs) {
+    if (loaded || !ID.test(id)) return;
+    loaded = true;
+    window.onYouTubeIframeAPIReady = function () {
+      player = new YT.Player('p', {
+        width: '100%', height: '100%', videoId: id,
+        // the door's own player vars; YouTube's ⛶ only where the door has it on
+        playerVars: {rel: 0, playsinline: 1, fs: fs ? 1 : 0},
+        events: {
+          onReady: function () {
+            ready = true;
+            var keep = early;
+            early = {};
+            ['volume', 'mute', 'rate', 'seek', 'pause', 'play'].forEach(function (k) { if (keep[k]) apply(keep[k]); });
+            report('ready');
+          },
+          onStateChange: function (e) { follow(e.data); report(); },
+          onPlaybackRateChange: function () { report(); },
+          onError: function (e) { say({kind: 'error', code: e && num(e.data) ? e.data : 0}); }
+        }
+      });
+    };
+    var s = document.createElement('script');
+    s.src = 'https://www.youtube.com/iframe_api';
+    s.onerror = function () { say({kind: 'failed'}); };
+    document.head.appendChild(s);
+  }
+
+  host.onmessage = function (e) {
+    var c;
+    try { c = JSON.parse(e.data); } catch (x) { return; }
+    if (!c || typeof c.cmd !== 'string') return;
+    if (c.cmd === 'load') { load(String(c.id), c.fs === 1); return; }
+    if (player && ready) { apply(c); return; }
+    // before ready: the last of each kind, a play and a pause cancelling each other
+    var k = c.cmd === 'unmute' ? 'mute' : c.cmd;
+    if (k === 'play') delete early.pause;
+    if (k === 'pause') delete early.play;
+    early[k] = c;
+  };
+  say({kind: 'hello'});
+})();
+</script></body></html>
