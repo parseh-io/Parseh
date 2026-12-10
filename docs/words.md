@@ -1636,6 +1636,15 @@ As built (lane D):
 - "Mature" is Anki's: a review interval of 21 days or more. `reading`: `cards` (on the cards), `always`
   (also after a meaning choice), `off`.
 - `judge`'s `near` holds the synonyms (`syn`) and the word's other forms: right, but another word is wanted.
+- **A word on its own shows the dictionary's gloss first** (a0.8.3, fixes.md 7 `gloss-first`,
+  `RULE_GLOSS_FIRST`, on): forms 6 to 8 and a match's meaning (`word_alone_meanings`): `word.gloss` (never a
+  usage note), then the translations that are a dictionary line's (`trans.dict_sense` >= 0) and not already a
+  part of the gloss; never a meaning only the sentences gave. A split unit, a word added with the learner's
+  meaning, and a word the rule would leave with nothing keep the translations in pack order. A typed meaning is
+  still right if it is any meaning of the pack (`pack_meanings`). On the pack's side (`wordsense.shown_forms`,
+  `RULE_SHOWN_OWN_WORD`): a dictionary line's translation is shown as its own word, the shortest spelling of it
+  the sentences write (snore, not snored), a joiner not counted; a meaning only the sentences gave keeps its
+  commonest spelling.
 - **A typed card takes the ordinary right answers** (a0.8.3, fixes.md 12 `typed-meaning`, three constants, on):
   (A) on "Type the word" and "Type the word for the picture" (forms 6 and 7, production) `near` is moved into
   `accept` (`RULE_TYPED_CARD_NEAR_RIGHT`): another form or a synonym of the word is the word; (C) "Type the

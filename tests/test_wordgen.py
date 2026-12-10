@@ -183,6 +183,8 @@ class Forms(Base):
 
     def test_6_reversed_with_several_meanings_lists_each(self):
         # banca, new: its sorted sentences may introduce it, so leave them all out
+        # (both are a dictionary line's: a0.8.3, fixes.md 7, shows a word alone by its dictionary's lines only)
+        self.pack.execute("UPDATE trans SET dict_sense = 0 WHERE key = 'banca'")
         ex = self.make({"key": "banca", "exclude": ["bank", "bench"]}, None, direction="comprehension")
         self.assertEqual(ex["form"], 6, "unsorted sentences never introduce a word")
         self.assertEqual(re.findall(r"^- \[w\] (.*)$", ex["markdown"], re.M), ["bank", "bench"])

@@ -199,7 +199,7 @@ class TypedMeaning(Tmp):
 
     def test_C_the_dictionary_gloss_and_a_leading_to(self):
         ex = self.card("russare", 6, "comprehension")
-        self.assertEqual(ex["answer"], "snored")
+        self.assertIn(ex["answer"], ("snored", "to snore, to wheeze (of a dog)"))   # (entry 7: the gloss first)
         for typed in ("snore", "to snore", "wheeze", "snored", "to snored"):
             self.assertEqual(wordgen.judge("en", ex["accept"], ex["near"], typed), "right", typed)
         old = wordgen.RULE_TYPED_MEANING_GLOSS
@@ -246,6 +246,55 @@ class SpokenNear(unittest.TestCase):
         wordgen.RULE_SPOKEN_NEAR = False
         self.assertEqual(wordgen.judge("fa", ["کارخانه"], [], "کارخونه"), "typo")
         self.assertEqual(wordgen.judge("tr", ["geliyorum"], [], "geliyom"), "wrong")
+
+
+# ---------------------------------------------------------------- 7 gloss-first
+
+class GlossFirst(Tmp):
+    """fixes.md 7 `gloss-first`: a word on its own shows the dictionary's gloss first, and a translation row only
+    where it is a dictionary line's; a dictionary line's translation is shown as its own word (wordsense)."""
+
+    def setUp(self):
+        super().setUp()
+        self.p = self.pack(F.italian, "it.db", [
+            F.W("russare", 640, [("snore", "snored", 2), ("noise", "noise", 2)], pos="verb", gloss="to snore",
+                forms=("russare", "russo"))])
+        self.p.execute("UPDATE trans SET dict_sense = 0 WHERE key = 'russare' AND trans = 'snore'")
+
+    def test_the_card_shows_the_gloss_then_the_dictionarys_lines(self):
+        for i in range(60):
+            ex = wordgen.make(self.p, "russare", None, {"lang": "it", "gloss": "en"}, set(), "s%d" % i,
+                              direction="production")
+            if ex["form"] == 6:
+                break
+        self.assertIn("Type the Italian word for: to snore; snored", ex["markdown"])   # a0.8.2: snored; noise
+        self.assertNotIn("noise", ex["markdown"])
+        self.assertEqual(wordgen.word_alone_meanings({"gloss": "to snore"}, [], ["x"], {"trans": "x"}), ["x"])
+
+    def test_a_match_shows_the_gloss(self):
+        got = None
+        for i in range(200):
+            ex = wordgen.make(self.p, "russare", LEARNING, {"lang": "it", "gloss": "en",
+                                                           "met": ["cane", "gatto", "topo", "pane"]},
+                              set(), "m%d" % i)
+            if ex and ex["form"] == 10:
+                got = ex
+                break
+        self.assertIsNotNone(got)
+        mine = [r for r in got["match"]["rows"] if r["card"]][0]
+        self.assertEqual(mine["meaning"], "to snore")                                    # a0.8.2: snored
+
+    def test_shown_forms_the_dictionary_lines_own_word(self):
+        import wordsense as ws
+        from test_wordsense import BACKGROUND_EN, index
+        dsts = ["He snored all night.", "She snored loudly.", "Do not snore!", "The dog snored."]
+        gx = index("en", BACKGROUND_EN + dsts)
+        t = ws.Translation("snore", 0)
+        ws.shown_forms([("snore", "snored"), ("snore", "snored"), ("snore", "snore"), ("snore", "snored")], [t], gx)
+        self.assertEqual(t.shown, "snore")                                               # a0.8.2: snored
+        t2 = ws.Translation("snore", -1)
+        ws.shown_forms([("snore", "snored"), ("snore", "snored"), ("snore", "snore")], [t2], gx)
+        self.assertEqual(t2.shown, "snored")                                             # the sentences' own
 
 
 if __name__ == "__main__":

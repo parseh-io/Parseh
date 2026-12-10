@@ -43,6 +43,10 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import languages                                              # noqa: E402
 
+# fixes.md 7 gloss-first (lane 2's one change to this file, in shown_forms): a dictionary line's translation is shown
+# as its own word -- the shortest spelling of it the sentences write (snore, not snored) -- not its commonest
+RULE_SHOWN_OWN_WORD = True
+
 # A gloss word is a translation when at least this share of the word's
 # sentences hold it (and never fewer than two of them) ...
 MIN_SHARE = 0.15
@@ -759,7 +763,19 @@ def shown_forms(dsts_hits, translations, gx=None):
         lower = {}
         for h, c in got.items():
             lower[h.lower()] = lower.get(h.lower(), 0) + c
-        best = sorted(lower.items(), key=lambda kv: (-kv[1], len(kv[0]), kv[0]))[0][0]
+        # A DICTIONARY LINE'S TRANSLATION IS SHOWN AS ITS OWN WORD (fixes.md 7 `gloss-first`): a word on its own was
+        # given the inflection its sentences use most -- "snored", "dogs" -- for a word whose dictionary says "to
+        # snore", "dog".  Among the spellings of the translation's own word (folded to it) the shortest is the one
+        # with no ending; a meaning only the sentences gave keeps its commonest spelling.
+        own_word = RULE_SHOWN_OWN_WORD and t.dict_sense >= 0 and gx is not None
+        if own_word:
+            mine = {h: c for h, c in lower.items() if gx.fold(h) == t.trans}
+            if mine:
+                lower = mine
+        # (a joiner is no ending: Persian's می‌خواهم and میخواهم are one length, and the commoner is shown)
+        best = sorted(lower.items(), key=lambda kv: ((len(kv[0].replace("\u200c", "").replace("\u200d", "")),
+                                                      -kv[1], kv[0]) if own_word
+                                                     else (-kv[1], len(kv[0]), kv[0])))[0][0]
         if best not in got:
             # never written in lower case: a capital that is not the start of
             # a sentence (English `I`, German nouns) is kept as written

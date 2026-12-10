@@ -94,6 +94,9 @@ LICENCES = {"tatoeba": "CC BY 2.0 FR", "pivot": "CC BY 2.0 FR", "wiktionary": "C
 SENSITIVE = (1 << 5) | (1 << 6)
 PICTURE = "images/arasaac-%d.png"
 
+# fixes.md 7 gloss-first: a word on its own (a card, a match) shows the dictionary's gloss first, and a translation
+# row only where it is a dictionary line's (word_alone_meanings)
+RULE_GLOSS_FIRST = True
 # fixes.md 12 typed-meaning (A): on a typed word card ("Type the word", "Type the word for the picture") another
 # form or a synonym of the word ("another word is wanted") is right
 RULE_TYPED_CARD_NEAR_RIGHT = True
@@ -1127,6 +1130,40 @@ def picture_keywords(pid, code):
         return []
 
 
+def word_alone_meanings(word, trans, meanings, u, added=None):
+    """WHAT A WORD ON ITS OWN MEANS, as its cards show it (fixes.md 7 `gloss-first`, RULE_GLOSS_FIRST): the
+    dictionary's gloss first, then the pack's translations that are a dictionary line's (`dict_sense` >= 0) and not
+    already one of the gloss's parts -- never a meaning only the sentences gave, which was faulted in 62.9 % of the
+    read word cards against 27.8 % for the gloss.  A unit split by translation, a word the learner added with a
+    meaning, a word whose gloss is a usage note, and a word left with nothing by the rule keep `meanings` (today's:
+    the translations in pack order, the gloss where there are none)."""
+    if not RULE_GLOSS_FIRST or u.get("trans") or (added and added.get("meaning")):
+        return meanings
+    gloss = (word or {}).get("gloss") or ""
+    out = []
+    if gloss and not _NOTE.match(gloss) and gloss_ok(word):
+        out.append(gloss)
+    parts = {p.strip().casefold() for g in out for p in re.split(r"[,;]", re.sub(r"\([^)]*\)", "", g))}
+    parts |= {re.sub(r"^to ", "", p) for p in parts}             # "snore" is the gloss "to snore" already
+    for t in trans:
+        if (t.get("dict_sense") if t.get("dict_sense") is not None else -1) >= 0 and t.get("shown") \
+                and t["shown"].casefold() not in parts and trans_ok(t):
+            parts.add(t["shown"].casefold())
+            out.append(t["shown"])
+    return out or meanings
+
+
+def gloss_ok(word):
+    """May the word's dictionary gloss be shown (fixes.md 29: not one the dictionary tags vulgar, offensive or a
+    slur)?  True for a pack that carries no tags."""
+    return True
+
+
+def trans_ok(t):
+    """May this translation row be shown as a meaning (fixes.md 29)?  True for a pack that carries no tags."""
+    return True
+
+
 def _raw_origin(s):
     """The sentence's origin as the pack wrote it (a dict), read once."""
     if s is None:
@@ -1575,6 +1612,12 @@ def _match(pack, word, cfg, direction, off, here, code, gloss, mrng, added=None)
 
     def meaning_of(k):
         tr = _trans(pack, k)
+        if RULE_GLOSS_FIRST:
+            # a word on its own in a match, as on its card (fixes.md 7): the dictionary's gloss first
+            w = _word(pack, k)
+            got = word_alone_meanings(w, tr, [t["shown"] for t in tr], {"trans": ""}) if w else []
+            if got:
+                return got[0]
         if tr:
             return tr[0]["shown"]
         w = _word(pack, k)
@@ -1780,6 +1823,8 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
     hint_pic = pic if cfg.get("pictures", True) else None
 
     fb = meanings[0] if meanings else None
+    # every meaning the pack gives, whatever a card shows of them: a typed meaning is right if it is any of them
+    pack_meanings = list(meanings)
     # which form
     if recall:
         # THE LIGHTER STEP FIRST: a word met for the first time is asked in the typed cloze, its sentence's
@@ -1789,7 +1834,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
             return None
         form = (2 if typed else 1) if st == "new" else 9
     elif s is None:
-        meanings = meanings if alone else typed_meaning
+        meanings = word_alone_meanings(word, trans, meanings, u, added) if alone else typed_meaning
         if direction == "production":
             form = 7 if pic and (not meanings or (one_pic and rng.random() < 0.5)) else 6
         else:
@@ -1850,7 +1895,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
         if form in (6, 7, 8) and s is not None:
             if shelf and shelf.get("only"):
                 return None            # only the book's sentences were asked for: never the word alone instead
-            s, meanings = None, (meanings if alone else typed_meaning)
+            s, meanings = None, (word_alone_meanings(word, trans, meanings, u, added) if alone else typed_meaning)
     # A MATCH (a0.8.1, workstream 11), now and then, for a word met already: drawn with a generator of its own, so
     # every other draw is the one it was (tests/test_wordgen.py), and only where the store says which words were met;
     # never for a word kept on form 1 (its own choice: always the bank, words_door's "kept on the bank")
@@ -2076,7 +2121,8 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
                     ("direction", "reverse" if production else "forward")])
             ex["answer"] = head if production or form == 7 else meanings[0]
             ex["accept"] = [fold(head, code)] if production or form == 7 else \
-                _meaning_answers(meanings, gloss, door_gloss if alone else "")
+                _meaning_answers(meanings + [m for m in pack_meanings if m not in meanings], gloss,
+                                 door_gloss if alone else "")
             if not (production or form == 7):
                 ex["judge_lang"] = gloss
         elif form == 7 or production:
@@ -2109,7 +2155,8 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
                 ("answer-mode", "typed"), ("text", "[[w]]")],
                 ["- [w] %s" % _gl(m, G) for m in meanings[:6]])
             ex["answer"] = meanings[0]
-            ex["accept"] = _meaning_answers(meanings, gloss, door_gloss if alone else "")
+            ex["accept"] = _meaning_answers(meanings + [m for m in pack_meanings if m not in meanings], gloss,
+                                 door_gloss if alone else "")
             ex["judge_lang"] = gloss
     else:  # 8, picture choice
         head = word["head"]
