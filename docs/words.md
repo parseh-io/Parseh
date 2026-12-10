@@ -1631,6 +1631,14 @@ As built (lane D):
 - "Mature" is Anki's: a review interval of 21 days or more. `reading`: `cards` (on the cards), `always`
   (also after a meaning choice), `off`.
 - `judge`'s `near` holds the synonyms (`syn`) and the word's other forms: right, but another word is wanted.
+- **A typed card takes the ordinary right answers** (a0.8.3, fixes.md 12 `typed-meaning`, three constants, on):
+  (A) on "Type the word" and "Type the word for the picture" (forms 6 and 7, production) `near` is moved into
+  `accept` (`RULE_TYPED_CARD_NEAR_RIGHT`): another form or a synonym of the word is the word; (C) "Type the
+  meaning" (and the flip card's `accept`) adds the parts of the dictionary's gloss (`word.gloss`, never a usage
+  note), each with its bracketed note left off, and in an English gloss a leading "to" (`_meaning_answers`,
+  `RULE_TYPED_MEANING_GLOSS`); (D) "Type the word for the picture" accepts the pictogram's other names
+  (`picture_names`: the other pack words with the same `pict.pid`, and ARASAAC's keywords and plurals of it in
+  the language where its words are installed, `picture_keywords`; `RULE_PICTURE_WORD_NAMES`).
 - `"help"`: the sentence's harder words with their meanings, `[{word, gloss, side: before|after, nth}]`
   (`help_of(s)` from `sent.help`; a pack without the column has none), on forms 1, 2 and 5; [] on the
   others. The harder word's key is passed to `_distractors` as `avoid_keys` and its meaning kept out of the

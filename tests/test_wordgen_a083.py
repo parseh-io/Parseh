@@ -165,10 +165,60 @@ class Fold(Tmp):
         self.assertEqual(wordgen.judge("zh", ex["accept"], ex["near"], "什么"), "right")
         j = F.japanese(os.path.join(self.tmp, "ja.db"))
         self.addCleanup(j.close)
-        with mock.patch.object(wordgen, "kana_of", lambda text, code: {"犬": "いぬ"}.get(text, "")):
+        with mock.patch.object(wordgen, "kana_of", lambda text, code: {"犬": "いぬ"}.get(text, ""), create=True):
             ex = wordgen.make(j, "犬", LEARNING, {"lang": "ja", "gloss": "en"}, set(), "s")
             self.assertEqual(ex["form"], 2)
             self.assertEqual(wordgen.judge("ja", ex["accept"], ex["near"], "いぬ"), "right")
+
+
+# ---------------------------------------------------------------- 12 typed-meaning
+
+class TypedMeaning(Tmp):
+    """fixes.md 12 `typed-meaning`: (A) another form or a synonym is right on a typed word card; (C) "Type the
+    meaning" takes the parts of the dictionary's gloss and a leading "to"; (D) "Type the word for the picture" takes
+    the pictogram's other names."""
+
+    def setUp(self):
+        super().setUp()
+        self.p = self.pack(F.italian, "it.db", [
+            F.W("russare", 640, [("snore", "snored", 2)], pos="verb", gloss="to snore, to wheeze (of a dog)",
+                forms=("russare", "russo")),
+            F.W("pomo", 650, [("apple", "apple", 1)], pos="noun", gloss="apple", pict=[(2500, 1, 0)])])
+        self.cfg = {"lang": "it", "gloss": "en"}
+
+    def card(self, key, form, direction, sched=LEARNING):
+        for i in range(200):
+            ex = wordgen.make(self.p, key, sched, self.cfg, set(), "s%d" % i, direction=direction)
+            if ex and ex["form"] == form:
+                return ex
+        self.fail("form %d never drawn for %s" % (form, key))
+
+    def test_A_another_form_is_right_on_a_word_card(self):
+        ex = self.card("cavallo", 6, "production")
+        self.assertEqual(wordgen.judge("it", ex["accept"], ex["near"], "cavalli"), "right")   # a0.8.2: near
+
+    def test_C_the_dictionary_gloss_and_a_leading_to(self):
+        ex = self.card("russare", 6, "comprehension")
+        self.assertEqual(ex["answer"], "snored")
+        for typed in ("snore", "to snore", "wheeze", "snored", "to snored"):
+            self.assertEqual(wordgen.judge("en", ex["accept"], ex["near"], typed), "right", typed)
+        old = wordgen.RULE_TYPED_MEANING_GLOSS
+        self.addCleanup(setattr, wordgen, "RULE_TYPED_MEANING_GLOSS", old)
+        wordgen.RULE_TYPED_MEANING_GLOSS = False
+        ex = self.card("russare", 6, "comprehension")
+        self.assertEqual(wordgen.judge("en", ex["accept"], ex["near"], "wheeze"), "wrong")
+
+    def test_D_the_pictures_other_names(self):
+        with mock.patch.object(wordgen, "picture_keywords", lambda pid, code: ["melo"] if pid == 2500 else [],
+                               create=True):
+            ex = self.card("mela", 7, "production")
+            self.assertEqual(wordgen.judge("it", ex["accept"], ex["near"], "pomo"), "right")  # a0.8.2: wrong
+            self.assertEqual(wordgen.judge("it", ex["accept"], ex["near"], "melo"), "right")
+            old = wordgen.RULE_PICTURE_WORD_NAMES
+            self.addCleanup(setattr, wordgen, "RULE_PICTURE_WORD_NAMES", old)
+            wordgen.RULE_PICTURE_WORD_NAMES = False
+            ex = self.card("mela", 7, "production")
+            self.assertEqual(wordgen.judge("it", ex["accept"], ex["near"], "pomo"), "wrong")
 
 
 if __name__ == "__main__":

@@ -94,6 +94,15 @@ LICENCES = {"tatoeba": "CC BY 2.0 FR", "pivot": "CC BY 2.0 FR", "wiktionary": "C
 SENSITIVE = (1 << 5) | (1 << 6)
 PICTURE = "images/arasaac-%d.png"
 
+# fixes.md 12 typed-meaning (A): on a typed word card ("Type the word", "Type the word for the picture") another
+# form or a synonym of the word ("another word is wanted") is right
+RULE_TYPED_CARD_NEAR_RIGHT = True
+# fixes.md 12 typed-meaning (C): "Type the meaning" accepts the parts of the dictionary's gloss and a leading "to"
+RULE_TYPED_MEANING_GLOSS = True
+# fixes.md 12 typed-meaning (D): "Type the word for the picture" accepts the other words of the pack the pictogram
+# shown stands for, and ARASAAC's keywords of it in the language
+RULE_PICTURE_WORD_NAMES = True
+
 # fixes.md 3 translit (b): the transliteration line prints a gap for a word reached by taking affixes off, not the
 # sound of what was left (own_sound)
 RULE_TRANSLIT_PEELED_GAP = True
@@ -995,17 +1004,65 @@ _NOTE = re.compile(r"(Used|Denotes|Forms|Expresses|Indicates|Introduces|Marks|Fo
                    r"(?i:the name of the latin script letter)")
 
 
-def _meaning_answers(meanings, gloss):
+def _meaning_answers(meanings, gloss, dictionary=""):
     """What a typed meaning may be: each meaning, and each of its glosses ("to; toward",
-    "dog, male dog"), with and without an infinitive's "to"."""
+    "dog, male dog"), with and without an infinitive's "to".
+
+    `dictionary`: the word's gloss in the dictionary.  With RULE_TYPED_MEANING_GLOSS (fixes.md 12 (C)) each of its
+    parts is a right meaning too, a part's note in brackets left off ("hammer (of a gun)" is "hammer"), and in an
+    English gloss a typed leading "to" is the infinitive's ("to snore" for "snored"'s word, whose gloss is "to
+    snore"; "to go" for "go")."""
     out = []
-    for m in meanings:
-        for part in [m] + re.split(r"[,;]", m):
+    extra = [dictionary] if RULE_TYPED_MEANING_GLOSS and dictionary and not _NOTE.match(dictionary) else []
+    en = languages.get_or_default(gloss).code.split(".")[0] == "en"
+    for m in list(meanings) + extra:
+        parts = [m] + re.split(r"[,;]", m)
+        if RULE_TYPED_MEANING_GLOSS:
+            parts += [re.sub(r"\s*\([^)]*\)", "", p) for p in parts]
+        for part in parts:
             f = fold_text(part, gloss)
-            for v in (f, re.sub(r"^to ", "", f)):
+            vs = [f, re.sub(r"^to ", "", f)]
+            if RULE_TYPED_MEANING_GLOSS and en and f and not f.startswith("to "):
+                vs.append("to " + f)
+            for v in vs:
                 if v and v not in out:
                     out.append(v)
     return out
+
+
+def picture_names(pack, pid, code, key):
+    """THE OTHER NAMES OF THE PICTOGRAM SHOWN (fixes.md 12 (D)), folded: the other words of the pack it stands for
+    (pict rows of the same number), and ARASAAC's own keywords of it, with their plurals, in the language
+    (`picture_keywords`).  Nothing where the rule is off."""
+    if not RULE_PICTURE_WORD_NAMES or pid is None:
+        return []
+    out = []
+    if pack is not None:
+        for (k,) in pack.execute("SELECT DISTINCT key FROM pict WHERE pid = ? AND key != ?", (pid, key)):
+            w = _word(pack, k)
+            if w:
+                out.append(fold(w["head"], code))
+    out += [fold(k, code) for k in picture_keywords(pid, code)]
+    seen, uniq = set(), []
+    for f in out:
+        if f and f not in seen:
+            seen.add(f)
+            uniq.append(f)
+    return uniq
+
+
+def picture_keywords(pid, code):
+    """ARASAAC's keywords of a pictogram in a language, and their plurals, where its words are installed here
+    (lib/getarasaac.py words); [] on a device or a computer without them.  Tests replace this."""
+    try:
+        import arasaacsearch                                   # noqa: E402
+        idx = arasaacsearch._index(languages.get_or_default(code).code.split(".")[0])
+        if idx is None:
+            return []
+        return [w for e in idx.words.get(int(pid)) or () if isinstance(e, dict)
+                for w in (e.get("k"), e.get("p")) if w]
+    except Exception:                                          # noqa: BLE001 -- a help, never a fault
+        return []
 
 
 def _raw_origin(s):
@@ -1957,7 +2014,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
                     ("direction", "reverse" if production else "forward")])
             ex["answer"] = head if production or form == 7 else meanings[0]
             ex["accept"] = [fold(head, code)] if production or form == 7 else \
-                _meaning_answers(meanings, gloss)
+                _meaning_answers(meanings, gloss, door_gloss if alone else "")
             if not (production or form == 7):
                 ex["judge_lang"] = gloss
         elif form == 7 or production:
@@ -1974,6 +2031,13 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
                                                  if f != fold(head, code)]
             ex["near"] = sorted(({fold(f, code) for f in _forms(pack, word["key"])} if pack else set())
                                 - set(ex["accept"]) | {fold(n, code) for n in near_words})
+            if form == 7:
+                # the pictogram's other names are right (fixes.md 12 (D)): the picture is all the card shows
+                ex["accept"] += [f for f in picture_names(pack, pic, code, word["key"]) if f not in ex["accept"]]
+            if RULE_TYPED_CARD_NEAR_RIGHT:
+                # a word card asks for the word, and another form or a synonym of it is that word (fixes.md 12 (A))
+                ex["accept"] += [f for f in ex["near"] if f not in ex["accept"]]
+                ex["near"] = []
             ex["hint"]["first"] = fold(head, code)[:1] if st != "mature" else ""
             ex["hint"]["picture"] = picture_used
         else:
@@ -1983,7 +2047,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
                 ("answer-mode", "typed"), ("text", "[[w]]")],
                 ["- [w] %s" % _gl(m, G) for m in meanings[:6]])
             ex["answer"] = meanings[0]
-            ex["accept"] = _meaning_answers(meanings, gloss)
+            ex["accept"] = _meaning_answers(meanings, gloss, door_gloss if alone else "")
             ex["judge_lang"] = gloss
     else:  # 8, picture choice
         head = word["head"]
