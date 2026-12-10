@@ -291,6 +291,8 @@ ALIGN_MIN_PAIRS = 2000
 # {key: Counter} before a build, and each step that turns a sentence away from a word counts it there under
 # the step's name (STEPS).  None in Parseh itself, where every call below is one comparison
 TRACE = None
+# what the a0.8.3 fixes' rules did in the last build of this process (_Builder.rule_counts), for a measurement
+RULE_COUNTS = None
 STEPS = ("length", "band", "harder word unknown", "pivot of another band", "out of the pool",
          "harder word without a meaning", "same sentence again",
          "cap per translation", "not placed", "near-duplicate", "taken out at the end",
@@ -1029,6 +1031,8 @@ class _Builder:
         # WHAT EACH RULE OF THE a0.8.3 FIXES DID IN THIS BUILD, for a measurement (never written to the pack):
         # "sorter A" (a sentence left unsorted), "kept though ranked last: <rule>", ...
         self.rule_counts = collections.Counter()
+        global RULE_COUNTS
+        RULE_COUNTS = self.rule_counts
         self.blocked = blocked_sentences(L.code) if RULE_BLOCK_LIST else frozenset()
         if {"xpair", "xtok"} <= tabs and self.c.execute("SELECT 1 FROM xpair LIMIT 1").fetchone():
             self.merge_outside()

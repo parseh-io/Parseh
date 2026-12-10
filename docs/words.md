@@ -2382,6 +2382,88 @@ offered, unsorted; a blocked ref is never offered whether the new pack holds it 
 picture keeps its schedule and its history; no schedule file is deleted by a new pack. Driven by `tests/test_words_fixes_progress.py` (a store written against a rules-1
 pack, opened against the rules-2 pack of the same pair).
 
+### The rules of the build after the Words evaluation (a0.8.3)
+
+Each rule that removes or hides something is one constant `RULE_<WHAT>`, default on, at the top of the module
+that applies it, with the `fixes.md` entry it comes from; turning it off builds as a0.8.2 did. A rule's counts in
+a build are in `_Builder.rule_counts` (`wordpack.RULE_COUNTS` after it), never in the pack; a sentence a rule turns
+away is counted in `TRACE` under its step (`STEPS`).
+
+**Rank before removal.** A sentence refused by the rules of entries 9, 20 and 23 is not thrown away: it is marked
+`low` with the rule's name and `LOW_STEP` (`10 * GROUP_STEP`) on its score, and `choose` takes it after every
+other sentence, the solos included, only while the word has fewer than three ("kept though ranked last: <rule>").
+The block list (29) always removes.
+
+**Sentences.**
+
+- **CoVoST, unquoted** (22): `covost.unquote` takes off the quotation marks a whole field is wrapped in (its inner
+  quotes doubled), at import and again when a pack is built from an older corpus (`mend_outside`).
+- **Global Voices** (20): the split apostrophe of a contraction is closed (`globalvoices.close_apostrophe`); a
+  sentence that ends in a colon or a comma, a lead-in cut from its quotation, is ranked last
+  (`globalvoices.cut_off`, `RULE_GV_CUT`). Its credit names a translator only on the translated side
+  (`globalvoices.mend_credit`).
+- **CoVoST's translated half** (2): where the studied language is the side CoVoST 2 translated (from English), the
+  pair is in group `corpus.COVOST_TRANSLATED_GROUP` (3), after everything written in the language
+  (`covost.studied_is_translation`, `RULE_COVOST_RANK`), and its credit says so (`COVOST_CREDIT_TRANSLATED`).
+- **Dictionary examples** (23): an example dated before `getdict.DATED_BEFORE` (1900) by its reference is ranked
+  last (`getdict.dated`, `RULE_DATED_EXAMPLES`); Wiktionary's placeholder translation ("(please add an English
+  translation of this quotation)") is no translation, and the example is left out (`getdict.placeholder`,
+  `RULE_EXAMPLE_PLACEHOLDER`; its number still counts, so every ref stays).
+- **Level 1** (9): a sentence of more than `LEVEL1_MAX_WORDS` (8) different words is ranked last
+  (`RULE_LEVEL1_LENGTH`); a dictionary example with more words harder than its word's band than `HELP_WORDS` is
+  ranked last at any level (`RULE_EXAMPLE_LEVEL`). A book's or a video's own chunk is not judged (`too_hard`).
+- **Expressions and names** (26): an expression that is no verb is found only where its pieces stand side by side
+  (`multis`, `RULE_EXPRESSION_ADJACENT`; a verb's pieces may stand apart: "ruft dich morgen an", a Persian
+  compound verb with its object between); a word is refused in a sentence where it is part of a name -- a capital
+  in mid-sentence where the word is written small, or a neighbour with a capital carried over unchanged into the
+  translation (`name_here`, `RULE_NAME_PER_SENTENCE`).
+- **The block list** (29): `lib/words-blocked.json` lists, by language and text, the sentences the evaluation's
+  readers settled to block (the one place a fix names sentences); `choose` never uses one, whatever collection
+  holds it, matched by `blocked_key` (NFKC, case folded, spaces collapsed) so a rebuilt pack leaves it out too
+  (`RULE_BLOCK_LIST`).
+
+**Meanings.**
+
+- **The sorter** (1, `lib/wordsense.py`): after `keep_to_meaning`, `strict_sort` leaves a sentence unsorted (kept,
+  no meaning shown, nothing highlighted) where (A) its highlighted words are not the meaning's own (`own_hit`; a
+  compound verb's form counts as its own: `RULE_SORT_HIGHLIGHT`), (B) its meaning is one only the sentences gave,
+  for a word whose dictionary named a meaning the sentences have (`RULE_SORT_DICTIONARY_ONLY`), (C) its meaning's
+  key is one of the gloss language's commonest words or, in English, of its closed classes and be, have, do, go
+  (`RULE_SORT_NOT_COMMON`). B and C also drop the meaning from the word's translations. An unsorted sentence counts
+  under the cap of the meaning it had (`was`), so the word keeps as many.
+- **The light verb** (10): where the gloss language's dictionary has a verb of two to four words that the aligned
+  words are a form of (بالا رفتن for "بالا بروید", "give up" for "gave up"), the translation is that verb and the
+  light verb is not cut off the end (`gloss_verb`, `aligned_for`, `RULE_COMPOUND_VERB`); the highlight stays the
+  sentence's own words.
+- **Interjections** (21): a form of an interjection left out stays the form of another word the dictionary makes
+  it a form of (Spanish vamos, ir) -- never a name's, an abbreviation's or a symbol's page
+  (`interjection_fallback`, `RULE_INTERJECTION_FALLBACK`).
+- **A word with no meaning** (28): a word with no gloss, no translation and fewer than three sentences is left out
+  (`RULE_NO_MEANING_FEW`).
+- **Register** (29): the table `register (key, trans, tags, every)` carries the dictionary's tags vulgar,
+  offensive, slur and derogatory (`REGISTER_TAGS`): for the word itself (`trans` '') from its own language's
+  dictionary, for a translation row from the gloss language's; `every` is 1 where every sense has one
+  (`register_of`, `RULE_REGISTER_TAGS`). It hides nothing; the study page says it.
+
+**Sentences with no translation** (source 5).
+
+- **Help** (17): only the one harder word is glossed, as on a translated sentence, never a form with a capital in
+  mid-sentence or a word of a closed class (`no_help_here`, `RULE_SOLO_ONE_HELP`).
+- **The cue** (16): such a sentence is filed under a translation only where the word's translated sentences named
+  it `SOLO_CUE_MIN` (3) times or more; else it is unsorted and the cue the study page shows is the dictionary's gloss;
+  a word with neither has no such sentence (`solo_meaning`, `RULE_SOLO_CUE_FROM_DICT`). It is admitted only for a
+  form that no other headword and no name shares (`shared_form`, `RULE_SOLO_OWN_FORM`).
+
+**Pictograms** (6). `pictograms_of`: (E) through the English gloss only for a noun or a name whose gloss is one plain
+sense, no comma, semicolon, colon or bracket (`RULE_PICT_EN_PLAIN_NOUN`); (F) the part-of-speech test on the
+language's own list as on the English one (`RULE_PICT_OWN_POS`); (G) the own list by the spelling as written --
+case, width and Arabic vowel marks folded, not accents, hamza or final letters; Chinese as before
+(`RULE_PICT_AS_WRITTEN`, `_exact_form`); (I) none for an adverb, a preposition, a conjunction, a determiner, a
+pronoun, a particle or an interjection (`RULE_PICT_FUNCTION_WORDS`); (J) none by a keyword of ARASAAC's types 5 and 6
+only (`RULE_PICT_TYPE56`). ARASAAC's categories join its flags: "gender violence" the violence bit, "sexual
+practice" the sex bit, "sexual crime" both (`flags_of`, `RULE_PICT_CATEGORY_FLAGS`), and the generator never shows a
+flagged picture (`wordgen.SENSITIVE`).
+
 ### The API
 
 ```
