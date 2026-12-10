@@ -5,7 +5,7 @@
 // A MATCH IN WORDS (a0.8.1, workstream 11, lane F), DRIVEN on the real hub over tests/words_f_fixture.py's packs:
 //
 //  a) Spanish: eight words of "food" met, the card's word due: the server draws a match now and then; the study page
-//     shows the studio's matching engine with four pictures, the topic named, the pictograms credited; filled by the
+//     shows the studio's matching engine with four pictures, no topic named (a0.8.3, fixes.md 8), the pictograms credited; filled by the
 //     place first (a tap on a place, then the word in its cloud) -- and on a computer one by dragging -- it is Right;
 //     only the card's word is written in its schedule, the others' files untouched
 //  b) a wrong row of another word: the card's word Right, "Of the others, not right: …", nothing of theirs changed
@@ -79,7 +79,7 @@ try {
     console.log(`a)  ${kind}: a match with pictures, right`);
     const r = await drawnMatch('es-en', W(1), FOODMET);
     assert(r, `${kind}: the server draws a match for a word met, now and then`);
-    eq([r.form, r.match.pictures, r.match.rows.length, r.match.topic], [10, true, 4, 'food'], `${kind}: four words of food, with pictures`);
+    eq([r.form, r.match.pictures, r.match.rows.length, r.match.topic], [10, true, 4, ''], `${kind}: four words of food, with pictures, no topic named (fixes.md 8)`);
     const ctx = await ctxOf(browser, B, kind);
     const page = await study(ctx, 'es-en', 'match ' + kind);
     eq(await page.locator('#study-stage .exercise').getAttribute('data-primitive'), 'matching', `${kind}: the studio's matching engine`);
@@ -87,7 +87,7 @@ try {
     eq(await page.locator('#study-stage .ex-pair-left img').count(), 4, `${kind}: four pictures`);
     await until(() => page.locator('#study-stage .ex-pair-left img').evaluateAll(xs => xs.every(x => x.complete && x.naturalWidth > 1)), 5000, 'the pictures loaded');
     assert(true, `${kind}: the four pictures loaded`);
-    assert((await page.locator('#study-stage .ex-prompt').textContent()).includes('food'), `${kind}: the topic named`);
+    assert(!(await page.locator('#study-stage .ex-prompt').textContent()).includes('food'), `${kind}: no topic named (fixes.md 8)`);
     assert(/Sergio Palao/.test(await page.locator('#study-stage').textContent()), `${kind}: the pictograms credited`);
     const before = {};
     for (const k of FOODMET) if (k !== W(1)) before[k] = await schedOf('es-en', k);
