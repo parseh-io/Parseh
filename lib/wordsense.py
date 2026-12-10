@@ -66,6 +66,79 @@ STOP_MIN_CORPUS = 2000
 TOKEN_MEMO = 400000         # unspaced translations kept cut (tokens): 280,000 in en-ja
 _PIECE_SEP, _KEY_SEP = "\x1f", "\x1e"     # (the memo's string: see tokens)
 
+# THE SORTER'S STRICTER RULES (a0.8.3, fixes.md 1 `sorter`, the evaluation's dry run built as measured; each on its
+# own constant, all on).  A sentence a rule touches is KEPT, unsorted: it shows no meaning and nothing highlighted.
+# (A) a sentence stays under a meaning only where its highlighted word is that meaning's own word -- not another
+#     word of the same dictionary line or a synonym that stood for it ("do" under make, "want" under joy);
+RULE_SORT_HIGHLIGHT = True
+# (B) no meaning only the sentences gave (dict_sense -1): what recurs in translations is as often a collocate, an
+#     auxiliary or one inflected form as the word's meaning.  Falls hardest on the pairs that teach English (62 % of
+#     the sorted sentences of English for Persian speakers in the dry run);
+RULE_SORT_DICTIONARY_ONLY = True
+# (C) no meaning whose key is one of the gloss language's commonest words (GlossIndex.stop) or, in English, of its
+#     closed classes and be, have, do, go: "come out" became `out`, "over, gone" `go`.
+RULE_SORT_NOT_COMMON = True
+
+
+def own_hit(trans, hit, gx, verb_of=None):
+    """Whether the highlighted word `hit` is the translation's own word (fixes.md 1 (A)), as the evaluation's dry run
+    read it: its key is the translation's; for a phrase, every word of the phrase is among the hit's; outside
+    English (no stemmer), the same word but for a short ending; `verb_of(hit)` names a verb of the gloss language
+    whose keys are the phrase's (fixes.md 10: بالا بروید is بالا رفتن's).  True where there is no hit to judge."""
+    if not trans or not hit:
+        return True
+    if " " in trans:
+        noise = gx.noise()
+        ks = [k for _s, k in gx.tokens(hit) if k not in noise]
+        if all(x in ks for x in trans.split(" ")):
+            return True
+        head = verb_of(hit) if verb_of else None
+        return bool(head) and " ".join(k for _s, k in gx.tokens(head)) == trans
+    toks = gx.tokens(hit)
+    hk = toks[0][1] if len(toks) == 1 else gx.fold(hit)
+    if hk == trans:
+        return True
+    return (not gx.english and len(trans) >= 4 and (
+        (hk.startswith(trans[:max(4, len(trans) - 1)]) and 0 <= len(hk) - len(trans) <= 3)
+        or (trans.startswith(hk[:max(4, len(hk) - 1)]) and 0 <= len(trans) - len(hk) <= 3)))
+
+
+def common_keys(gx):
+    """The keys rule (C) keeps no meaning of: the gloss language's commonest words, and in English its closed
+    classes and the bases of be, have, do, go (and not)."""
+    got = set(gx.stop())
+    if gx.english:
+        got |= {gx.fold(w) for w in _EN_CLOSED} | _EN_CLOSED | set(_EN_BASE.values())
+    return frozenset(got)
+
+
+def strict_sort(cands, translations, gx, verb_of=None, lost=None):
+    """The sorter's stricter rules on a word's assigned sentences (fixes.md 1): -> the translations kept.  Each
+    sentence of `cands` ({"trans", "hit"}) that a rule touches is unsorted in place (trans and hit ''); a
+    translation (B) or (C) leaves out is dropped from the list.  `lost(rule)` is told each sentence touched."""
+    drop = set()
+    if RULE_SORT_DICTIONARY_ONLY:
+        drop |= {t.trans for t in translations if t.dict_sense < 0}
+    if RULE_SORT_NOT_COMMON:
+        common = common_keys(gx)
+        drop |= {t.trans for t in translations if t.trans in common}
+    for s in cands:
+        t = s.get("trans")
+        if not t:
+            continue
+        why = ("B" if t in drop and RULE_SORT_DICTIONARY_ONLY and any(
+                   x.trans == t and x.dict_sense < 0 for x in translations)
+               else "C" if t in drop
+               else "A" if RULE_SORT_HIGHLIGHT and not own_hit(t, s.get("hit"), gx, verb_of)
+               else "")
+        if why:
+            # kept: the builder still counts it under the meaning it had (its cap), and shows none
+            s["trans"], s["hit"], s["was"] = "", "", t
+            if lost:
+                lost(why)
+    return [t for t in translations if t.trans not in drop]
+
+
 # THE ENGLISH FORMS lib/getsyn.py's stem leaves apart and a translation must
 # not be split on: `essere` is `is` in one sentence and `was` in the next,
 # and those are one meaning in two tenses.  Kept here, not in getsyn.stem,

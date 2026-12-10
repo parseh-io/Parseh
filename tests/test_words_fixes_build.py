@@ -287,5 +287,80 @@ class CompoundVerb(unittest.TestCase):
         self.assertEqual(b.aligned_for({"pid": 1, "dst": dst}, w)[1], frozenset())
 
 
+
+class Sorter(unittest.TestCase):
+    """fixes.md 1 sorter: (A) a sentence whose highlighted word is not its meaning's own, (B) a meaning only the
+    sentences gave, (C) a meaning that is one of the gloss language's commonest words -- each on its constant; a
+    sentence touched is kept, unsorted."""
+
+    class Gx:
+        english = True
+
+        def noise(self):
+            return frozenset(("the", "a"))
+
+        def stop(self):
+            return frozenset(("the", "a", "out", "of"))
+
+        def fold(self, w):
+            return w.lower()
+
+        def tokens(self, text):
+            return [(w, w.lower()) for w in text.split()]
+
+    def sort(self, **rules):
+        import wordsense
+        T = wordsense.Translation
+        trs = [T("make", 0), T("joy", 1), T("money", -1), T("out", 2)]
+        cands = [{"dst": "I make bread", "trans": "make", "hit": "make"},
+                 {"dst": "I do my bed", "trans": "make", "hit": "do"},          # (A) another word stood for it
+                 {"dst": "They want joy", "trans": "joy", "hit": "joy"},
+                 {"dst": "pocket money", "trans": "money", "hit": "money"},     # (B) only the sentences gave it
+                 {"dst": "come out", "trans": "out", "hit": "out"}]             # (C) a commonest word
+        import contextlib
+        with patch.multiple(wordsense, **rules) if rules else contextlib.nullcontext():
+            kept = wordsense.strict_sort(cands, trs, self.Gx())
+        return [t.trans for t in kept], [(c["trans"], c["hit"]) for c in cands]
+
+    def test_each_rule_and_its_constant(self):
+        kept, sents = self.sort()
+        self.assertEqual(kept, ["make", "joy"])
+        self.assertEqual(sents, [("make", "make"), ("", ""), ("joy", "joy"), ("", ""), ("", "")])
+        self.assertEqual(len(sents), 5, "a sentence touched is kept")
+        kept, sents = self.sort(RULE_SORT_HIGHLIGHT=False, RULE_SORT_DICTIONARY_ONLY=False, RULE_SORT_NOT_COMMON=False)
+        self.assertEqual((kept, sents[1]), (["make", "joy", "money", "out"], ("make", "do")))
+        self.assertEqual(self.sort(RULE_SORT_HIGHLIGHT=False)[1][1], ("make", "do"))
+        self.assertIn("money", self.sort(RULE_SORT_DICTIONARY_ONLY=False)[0])
+        self.assertIn("out", self.sort(RULE_SORT_NOT_COMMON=False)[0])
+
+    def test_a_compound_verb_is_its_own_word_and_a_gloss_with_no_stemmer_keeps_its_ending(self):
+        import wordsense
+        gx = self.Gx()
+        gx.english = False
+        self.assertTrue(wordsense.own_hit("بالا رفتن", "بالا بروید", gx, lambda h: "بالا رفتن"))
+        self.assertFalse(wordsense.own_hit("بالا رفتن", "بالا بروید", gx))
+        self.assertTrue(wordsense.own_hit("riempire", "riempi", gx))
+
+
+
+class SorterBuilt(Built):
+    def test_the_build_keeps_a_touched_sentence_unsorted(self):
+        # (B) on a built pack, no dictionary: every meaning is one the sentences gave; none is kept, and the
+        # word keeps its sentences, unsorted
+        import wordsense
+        from test_wordpack import PIANO_FLOOR
+        self.corpus("it", "en", PIANO_PLAN + PIANO_FLOOR + FILLER_IT)
+        with patch.object(wordsense, "RULE_SORT_DICTIONARY_ONLY", False):
+            c = self.build()
+            before = [s["trans"] for s in self.sents(c, "piano")]
+            rows = c.execute("SELECT COUNT(*) FROM trans WHERE key = 'piano'").fetchone()[0]
+        self.assertTrue(rows and any(before), before)
+        c = self.build()
+        after = [s["trans"] for s in self.sents(c, "piano")]
+        self.assertEqual(len(after), len(before))
+        self.assertFalse(any(after), after)
+        self.assertEqual(c.execute("SELECT COUNT(*) FROM trans WHERE key = 'piano'").fetchone()[0], 0)
+
+
 if __name__ == "__main__":
     unittest.main()

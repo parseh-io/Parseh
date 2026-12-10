@@ -209,8 +209,7 @@ STEPS = ("length", "band", "harder word unknown", "pivot of another band", "out 
          "expression not in the translation",
          # a0.8.3, the fixes of the Words evaluation: a sentence a rule refuses is ranked last (LOW_STEP), and
          # taken only for a word the rest leave short of three -- counted either way, by the rule's name
-         "ranked last: gv-cut", "kept though ranked last: gv-cut", "ranked last: dated",
-         "kept though ranked last: dated", "example: no translation but a placeholder")
+         "ranked last: gv-cut", "ranked last: dated", "example: no translation but a placeholder")
 
 
 def _available_mb():
@@ -919,6 +918,9 @@ class _Builder:
         # A SENTENCE A RULE REFUSES, RANKED LAST (the a0.8.3 fixes' rank before removal): {pair id: rule}, taken
         # by `choose` only while the word has fewer than three sentences (`low`)
         self.xlow = {}
+        # WHAT EACH RULE OF THE a0.8.3 FIXES DID IN THIS BUILD, for a measurement (never written to the pack):
+        # "sorter A" (a sentence left unsorted), "kept though ranked last: <rule>", ...
+        self.rule_counts = collections.Counter()
         if {"xpair", "xtok"} <= tabs and self.c.execute("SELECT 1 FROM xpair LIMIT 1").fetchone():
             self.merge_outside()
         if "coll" in tabs and "credit" in _cols(self.c, "coll"):
@@ -4174,6 +4176,13 @@ class _Builder:
                 trs, lead = self.lead_with_gloss(gloss, senses, trs, cands)
             # A SENTENCE GOES TO A MEANING ONLY WHEN ITS TRANSLATION SUPPORTS IT (a0.8.1, workstream 3)
             cands = self.keep_to_meaning(w, cands, trs, senses)
+            # THE SORTER'S STRICTER RULES (fixes.md 1, wordsense RULE_SORT_*): a sentence whose highlighted word
+            # is not its meaning's own, or under a meaning only the sentences gave or one of the gloss
+            # language's commonest words, is kept unsorted, and such a meaning is not kept
+            trs = ws_mod.strict_sort(cands, trs, gx, self.gloss_verb,
+                                     lambda rule: self.rule_counts.update(("sorter " + rule,)))
+            if lead is not None and lead not in trs:
+                lead = None
             for t in trs:
                 t.n = sum(1 for s in cands if s["trans"] == t.trans)
             if not picts and not gloss and self.pict_by_en:
@@ -4444,13 +4453,16 @@ class _Builder:
             return any(len(bag & b) >= NEAR_DUP * len(bag | b) for b in bags)
 
         def take(s):
-            cap = KEEP_PER_SENSE if s["trans"] else KEEP_UNSORTED
+            # (a sentence the sorter's stricter rules left unsorted counts under the meaning it had: kept as before,
+            # showing none -- fixes.md 1)
+            pk = s["trans"] or ("\x00" + s["was"] if s.get("was") else "")
+            cap = KEEP_PER_SENSE if pk else KEEP_UNSORTED
             if any(k is s for k in kept):
                 return False                  # (a chunk taken first, met again in its group)
             if s["dup"] in dups or s["src"] in srcs:
                 self.lost(w.key, "same sentence again")
                 return False
-            if per.get(s["trans"], 0) >= cap:
+            if per.get(pk, 0) >= cap:
                 self.lost(w.key, "cap per translation")
                 return False
             if not self.place(s, w):          # (it reads a direct pair's words as well)
@@ -4463,7 +4475,7 @@ class _Builder:
             bags.append(bag)
             dups.add(s["dup"])
             srcs.add(s["src"])
-            per[s["trans"]] = per.get(s["trans"], 0) + 1
+            per[pk] = per.get(pk, 0) + 1
             kept.append(s)
             return True
 
@@ -4514,7 +4526,7 @@ class _Builder:
             if sum(1 for k in kept if self.sure(k)) >= 3:
                 self.lost(w.key, "ranked last: " + s["low"])
             elif take(s):
-                self.lost(w.key, "kept though ranked last: " + s["low"])
+                self.rule_counts["kept though ranked last: " + s["low"]] += 1
         return kept
 
     @staticmethod
