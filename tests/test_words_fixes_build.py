@@ -390,5 +390,36 @@ class InterjectionFallback(Built):
         self.assertIsNone(self.form_of("eh"))
 
 
+
+class Helps(Tree):
+    """fixes.md 17 helps: on a sentence with no translation only its one harder word is helped (RULE_SOLO_ONE_HELP),
+    and never a form with a capital in mid-sentence nor a word of a closed class."""
+
+    def tearDown(self):
+        wordpack.TRACE = None
+        super().tearDown()
+
+    def helps(self, ref, **kw):
+        from test_wordpack import Solo
+        c = Solo.build_solo(self, **kw)
+        s = next(s for s in self.sents(c, "forno") if s["ref"] == ref)
+        return {s["src"][h["at"]:h["at"] + h["len"]]: h["gloss"] for h in json.loads(s["help"] or "[]")}
+
+    def test_one_harder_word_not_every_word(self):
+        self.assertEqual(self.helps("solo:7002"), {"Metto": "to put"})    # the harder word only, not torta
+        self.assertEqual(self.helps("solo:7001"), {})                     # nonna, vecchio: none is harder
+
+    def test_no_capital_in_mid_sentence_and_no_closed_class(self):
+        import types
+        b = object.__new__(wordpack._Builder)
+        b.words = {"la": types.SimpleNamespace(pos="det"), "torta": types.SimpleNamespace(pos="noun")}
+        src = "Ieri Tom ha messo la torta nel forno. Metto"
+        self.assertTrue(b.no_help_here(src, {"at": src.index("Tom"), "key": "tom"}))
+        self.assertTrue(b.no_help_here(src, {"at": src.index("la "), "key": "la"}))
+        self.assertFalse(b.no_help_here(src, {"at": src.index("torta"), "key": "torta"}))
+        self.assertFalse(b.no_help_here(src, {"at": src.index("Metto"), "key": "mettere"}))  # after a full stop
+        self.assertFalse(b.no_help_here("Metto la torta.", {"at": 0, "key": "mettere"}))
+
+
 if __name__ == "__main__":
     unittest.main()

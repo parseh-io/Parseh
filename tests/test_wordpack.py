@@ -2520,7 +2520,9 @@ class Solo(Tree):
         self.assertEqual({s["source"] for s in self.sents(c, "cane")}, {1})
 
     def test_every_other_word_is_tapped_for_its_meaning(self):
-        c = self.build_solo()
+        # (a0.8.2's help, kept behind fixes.md 17's constant; tests/test_words_fixes_build.py Helps holds the new)
+        with patch.object(wordpack, "RULE_SOLO_ONE_HELP", False):
+            c = self.build_solo()
         s = next(s for s in self.sents(c, "forno") if s["ref"] == "solo:7001")
         hs = json.loads(s["help"])
         words = {s["src"][h["at"]:h["at"] + h["len"]]: h["gloss"] for h in hs}
@@ -2529,7 +2531,8 @@ class Solo(Tree):
         self.assertNotIn("forno", words)
 
     def test_a_word_only_the_dictionary_knows_is_the_one_harder_word_glossed_there(self):
-        c = self.build_solo()
+        with patch.object(wordpack, "RULE_SOLO_ONE_HELP", False):
+            c = self.build_solo()
         s = next(s for s in self.sents(c, "forno") if s["ref"] == "solo:7002")
         words = {s["src"][h["at"]:h["at"] + h["len"]]: h["gloss"] for h in json.loads(s["help"])}
         self.assertEqual(words.get("Metto"), "to put", words)

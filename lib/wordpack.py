@@ -100,6 +100,11 @@ RULE_GV_CUT = True
 # fixes.md 10 compound-verb: an aligned phrase that is a verb of two words in the gloss language keeps both
 # (aligned_for, gloss_verb): Persian's light verb, Hindi's, Turkish's, Japanese's する, English's particle.
 RULE_COMPOUND_VERB = True
+# fixes.md 17 helps: on a sentence with no translation (source 5) only its one harder word is helped, as on a
+# translated sentence -- not every other word by its card's first meaning -- and never a form written with a
+# capital in mid-sentence nor a word of a closed class (solo_of, place, no_help_here)
+RULE_SOLO_ONE_HELP = True
+_CLOSED_POS = frozenset(("pron", "det", "article", "prep", "postp", "conj", "particle", "intj", "contraction"))
 # fixes.md 21 interjection-fallback: a form of an interjection left out (3.7) that the dictionary also makes a form
 # of another word of the pack stays that word's (Spanish vamos, ir), instead of being counted a name's
 # (leave_out_interjections, interjection_fallback).  Never a name's, an abbreviation's or a symbol's page.
@@ -3925,9 +3930,12 @@ class _Builder:
             item = {"src": src, "dst": "", "hit": "", "trans": trans, "form_f": (mine or hit)[0],
                     "score": score, "n": len(ws), "dup": hash(frozenset(ws)), "source": SOURCE_SOLO,
                     "grp": grp, "whole": 0, "words": ws, "hard": hard, "ana": ana or "",
-                    "help_more": tuple(f for f in others if f in self.form_key and f not in hard),
+                    # ONE HARDER WORD HELPED, as on a translated sentence (fixes.md 17 helps, RULE_SOLO_ONE_HELP):
+                    # every other word glossed by its card's first meaning was wrong somewhere in 88 % of them
+                    "help_more": () if RULE_SOLO_ONE_HELP else
+                    tuple(f for f in others if f in self.form_key and f not in hard),
                     "help_dict": tuple(x for x in by_dict if x[0] in harder),
-                    "help_dict_more": tuple(x for x in by_dict if x[0] not in harder),
+                    "help_dict_more": () if RULE_SOLO_ONE_HELP else tuple(x for x in by_dict if x[0] not in harder),
                     "ref": ref, "origin": origin}
             (shared if mine else out).append(item)
         if shared:
@@ -4452,6 +4460,10 @@ class _Builder:
                     or any(h["at"] < at[0] + at[1] and at[0] < h["at"] + h["len"] for h in s["help"]):
                 continue
             s["help"].append({"key": self.form_key[f], "at": at[0], "len": at[1]})
+        if RULE_SOLO_ONE_HELP and s["source"] == SOURCE_SOLO and s["help"]:
+            # no help on a form written with a capital in mid-sentence (a name: Tom is no tomcat) or on a word of a
+            # closed class, whose card's first meaning is seldom the one the sentence uses (fixes.md 17)
+            s["help"] = [h for h in s["help"] if not self.no_help_here(s["src"], h)]
         if s["span"]:
             # a piece of the expression is the card's own word, never a word tapped for its meaning
             pieces = s["span"]
@@ -4938,6 +4950,17 @@ class _Builder:
                 if (head, pos) not in lst and len(lst) < 8:
                     lst.append((head, pos))
         return self._core_heads
+
+    def no_help_here(self, src, h):
+        """A help a sentence with no translation does not give (fixes.md 17): a word written with a capital in
+        mid-sentence, in a script with capitals, or a word of a closed class (_CLOSED_POS)."""
+        at = h["at"]
+        ch = src[at:at + 1]
+        if ch and ch != ch.lower() and any(c.isalpha() for c in src[:at]) \
+                and not re.search(r"[.!?…:]\s*[\"'“”«»]?\s*$", src[:at]):
+            return True
+        w = self.words.get(h["key"])
+        return bool(w is not None and w.pos in _CLOSED_POS)
 
     def early_meaning(self, key):
         """A harder word's meaning before its own turn (the words are built commonest first, so a
