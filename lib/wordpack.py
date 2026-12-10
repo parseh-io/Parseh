@@ -97,6 +97,9 @@ LOW_STEP = 10 * GROUP_STEP
 # fixes.md 20 gv-cut: a Global Voices pair one of whose sides ends in a colon or a comma (a lead-in to a quotation
 # the import dropped, or Chinese cut at a comma) is ranked last (merge_outside, mend_outside)
 RULE_GV_CUT = True
+# fixes.md 10 compound-verb: an aligned phrase that is a verb of two words in the gloss language keeps both
+# (aligned_for, gloss_verb): Persian's light verb, Hindi's, Turkish's, Japanese's する, English's particle.
+RULE_COMPOUND_VERB = True
 # fixes.md 2 covost-rank: the half of CoVoST 2 whose studied side is CoVoST's translation (a Persian, Arabic or
 # Catalan sentence translated from Common Voice's English; for English learners, Common Voice's own Persian, Arabic
 # or Catalan beside an English translation is the other half) goes to a group of its own, after every sentence
@@ -3097,15 +3100,67 @@ class _Builder:
             # the very common words come off a phrase's ends: "slapped my" is `slapped`
             while run and dt[run[0]][1] in closed:
                 run = run[1:]
+            # A VERB OF TWO WORDS KEEPS BOTH (fixes.md 10 compound-verb): the light verb of a Persian compound
+            # verb (بالا رفتن, چشمک زدن), Hindi's करना, Turkish's etmek, Japanese's する are among the gloss
+            # language's commonest words, and English's particle ("give up") is a closed word: taken off the end,
+            # they left بالا "up" as the meaning of climb.  Where the phrase is a form of a verb of two to four
+            # words in the gloss language's dictionary, the phrase is that verb, as the dictionary writes it;
+            # else, outside English (whose closed verbs are auxiliaries), a common word at the end that is a
+            # form of a verb stays on.
+            head = self.gloss_verb(self.ws._span(s["dst"], dt, run[0], run[-1])) \
+                if RULE_COMPOUND_VERB and 2 <= len(run) <= 4 else None
+            if head:
+                pk = " ".join(k for _w, k in self.gx.tokens(head))
+                phrases.add(pk)
+                written[pk] = head
+                if j is not None:
+                    run = [j]
+                continue
             while run and dt[run[-1]][1] in closed:
+                if RULE_COMPOUND_VERB and len(run) >= 2 and not self.gx.english \
+                        and self.gloss_verb(dt[run[-1]][0], whole=False):
+                    break
                 run = run[:-1]
             if 2 <= len(run) <= 4:
                 pk = " ".join(dt[x][1] for x in run)
+                span = self.ws._span(s["dst"], dt, run[0], run[-1])
+                head = self.gloss_verb(span) if RULE_COMPOUND_VERB else None
+                if head:
+                    pk = " ".join(k for _w, k in self.gx.tokens(head))
                 phrases.add(pk)
-                written[pk] = self.ws._span(s["dst"], dt, run[0], run[-1])
+                written[pk] = head or span
             if j is not None:
                 run = [j]
         return frozenset(keys), frozenset(phrases), written
+
+    def gloss_verb(self, written, whole=True):
+        """The verb of the gloss language's own dictionary that `written` is a form of (fixes.md 10): with `whole`,
+        a headword of two to four words (بالا رفتن for بالا بروید, give up for gave up), its headword; else any verb
+        (کرد, する, करना: a light verb), True.  None where that dictionary is not here.  Cached."""
+        cache = self.__dict__.setdefault("_gverb", {})
+        k = (written, whole)
+        if k in cache:
+            return cache[k]
+        db = self.__dict__.get("_gdict", False)
+        if db is False:
+            p = self.lookup.path_for(self.G.code)
+            db = self._gdict = _ro(p) if self.G.code != self.L.code and os.path.isfile(p) else None
+        got = None
+        w = (written or "").strip()
+        if db is not None and w and (" " in w) == whole:
+            for f in dict.fromkeys((w, w.lower(), w.replace("\u200c", " "), w.replace("\u200c", ""))):
+                try:
+                    row = db.execute("SELECT e.headword FROM form f JOIN entry e ON e.id = f.entry_id "
+                                     "WHERE f.form = ? AND e.pos = 'verb' LIMIT 1", (f,)).fetchone()
+                except sqlite3.Error:
+                    row = None
+                if row:
+                    got = row[0] if whole else True
+                    break
+            if whole and got and not 2 <= len(got.split()) <= 4:
+                got = None
+        cache[k] = got
+        return got
 
     def expressions(self):
         """{word: [(its words, entry ids)]} of the dictionary's headwords of two to four

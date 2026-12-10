@@ -211,5 +211,80 @@ class CovostRank(Built):
         self.assertLess(refs.index("covost:en_it:x1"), refs.index("globalvoices:a:1"), refs)
 
 
+
+class CompoundVerb(unittest.TestCase):
+    """fixes.md 10 compound-verb: an aligned phrase that is a verb of two words in the gloss language keeps both
+    (wordpack aligned_for, gloss_verb): English for Persian speakers' climb is بالا رفتن, not بالا "up"."""
+
+    class Gx:
+        def __init__(self, english, closed):
+            self.english, self._closed = english, frozenset(closed)
+
+        def noise(self):
+            return frozenset()
+
+        def closed(self):
+            return self._closed
+
+        def tokens(self, text):
+            return [(w, w.lower()) for w in text.split()]
+
+    class Model:
+        def __init__(self, links):
+            self.links = links
+
+        def align(self, src, dst):
+            return self.links
+
+    def builder(self, gloss, closed, forms, links):
+        import sqlite3
+        import tempfile
+        import wordsense
+        from test_wordpack import make_dict
+        td = tempfile.mkdtemp(prefix="words-fixes-cv-", dir=os.environ.get("TMPDIR"))
+        self.addCleanup(__import__("shutil").rmtree, td, True)
+        make_dict(os.path.join(td, "g.db"), [(i + 1, head, "verb", "x", fs) for i, (head, fs) in enumerate(forms)])
+        b = object.__new__(wordpack._Builder)
+        b.model, b.al, b.ws = self.Model(links), {}, wordsense
+        b.gx, b.form_key = self.Gx(gloss == "en", closed), {}
+        b._gdict = sqlite3.connect(os.path.join(td, "g.db"))
+        self.addCleanup(b._gdict.close)
+        return b
+
+    def test_the_light_verb_stays_and_the_dictionary_writes_the_verb(self):
+        dst = "از آن بالا بروید و بخوابید"
+        toks = [(w, w) for w in dst.split()]
+        b = self.builder("fa", {"از", "آن", "بروید", "و"}, [("رفتن", ["بروید", "رفت"])], [(0, 2), (0, 3)])
+        s = {"pid": 1, "dst": dst}
+        b.al[1] = (["climb", "into", "it"], toks)
+        w = type("W", (), {"multi": 0, "key": "climb"})()
+        keys, phrases, written = b.aligned_for(s, w)
+        self.assertEqual(phrases, {"بالا بروید"})
+        self.assertEqual(written["بالا بروید"], "بالا بروید")
+        # where the dictionary's table holds the compound verb, it is the meaning as the dictionary writes it
+        b = self.builder("fa", {"از", "آن", "بروید", "و"}, [("رفتن", ["بروید"]), ("بالا رفتن", ["بالا بروید"])],
+                         [(0, 2), (0, 3)])
+        b.al[1] = (["climb", "into", "it"], toks)
+        keys, phrases, written = b.aligned_for(s, w)
+        self.assertEqual((phrases, written["بالا رفتن"]), ({"بالا رفتن"}, "بالا رفتن"))
+        with patch.object(wordpack, "RULE_COMPOUND_VERB", False):
+            b = self.builder("fa", {"از", "آن", "بروید", "و"}, [("رفتن", ["بروید"])], [(0, 2), (0, 3)])
+            b.al[1] = (["climb", "into", "it"], toks)
+            self.assertEqual(b.aligned_for(s, w)[1], frozenset())          # a0.8.2: بالا alone
+
+    def test_an_english_particle_verb_is_the_dictionarys(self):
+        dst = "He gave up smoking"
+        b = self.builder("en", {"he", "up"}, [("give up", ["gave up", "gives up"])], [(0, 1), (0, 2)])
+        b.al[1] = (["aufgeben"], [(x, x.lower()) for x in dst.split()])
+        w = type("W", (), {"multi": 0, "key": "aufgeben"})()
+        _k, phrases, written = b.aligned_for({"pid": 1, "dst": dst}, w)
+        self.assertEqual((phrases, written.get("give up")), ({"give up"}, "give up"))
+        # and an English auxiliary is still no part of a phrase
+        b = self.builder("en", {"very", "is"}, [("be", ["is"])], [(0, 1), (0, 2)])
+        dst = "very tired is"
+        b.al[1] = (["aufgeben"], [(x, x.lower()) for x in dst.split()])
+        self.assertEqual(b.aligned_for({"pid": 1, "dst": dst}, w)[1], frozenset())
+
+
 if __name__ == "__main__":
     unittest.main()
