@@ -28,7 +28,10 @@ can. **The sentences the door may use**, in the
    trusted source, though an author is not always a native speaker.
 2. **An example under the word's Wiktionary entry**, with its translation.
    The sheet names the entry, a link, under CC BY-SA. Chosen by the
-   dictionary's editors for that very sense; English glosses only.
+   dictionary's editors for that very sense; English glosses only. An
+   example dated before 1900 comes after every other sentence of the
+   word, and one whose translation is Wiktionary's *please add a
+   translation* is not used.
 3. **A passage of your own book or video**, with the meaning you saved for
    it. The sheet says whether it came from a book or a video, names it,
    and gives the place in it (*chunk 12* of a book, *line 2, chunk 1* of a
@@ -46,9 +49,10 @@ can. **The sentences the door may use**, in the
 5. **A sentence a person wrote, with no translation** — *the meaning shown
    is the dictionary's*. Many more sentences were written on Tatoeba than
    were translated into your language; one of them can still show a word
-   in use. The exercise puts the word's meaning where a translation would
-   be (*The word means: oven*), and every other word of the sentence shows
-   its meaning when you tap it. The sheet gives the sentence's number, a
+   in use. The exercise puts the dictionary's meaning of the word where a
+   translation would be (*The word means: oven*), and its one harder word,
+   if it has one, shows its meaning when you tap it, as on a translated
+   sentence. The sheet gives the sentence's number, a
    link to Tatoeba, its author and the licence, CC BY 2.0 FR. Used only for
    a word with too few sentences from the first four, and always after
    them; only for blanks and meanings to choose, never for a whole sentence
@@ -69,19 +73,52 @@ language is a source 4 one (*check it with care*), and a sentence nobody
 translated is a source 5 one. Its sheet names the collection and what it
 asks to be named, with its licence: for CoVoST 2, *the translation from
 CoVoST 2 (Wang, Wu, Pino, 2020), CC0; the sentence from Mozilla Common
-Voice, CC0*; for a story, its title, author and translator, with links to
-both sides; for Global Voices, both stories, their author and translators,
-with both links; for a treebank, the paper it asks to be cited.
+Voice, CC0* — and where the sentence you study is the side CoVoST
+translated from English, it says so: *The sentence is CoVoST 2's
+translation … of the one beside it*; for a story, its title, author and
+translator, with links to both sides; for Global Voices, both stories,
+their author, and the translator of the side that was translated, with
+both links; for a treebank, the paper it asks to be cited.
+
+Within a source, some sentences **come last**, used for a word only when it
+has fewer than three others:
+
+- **CoVoST 2 where the language you study is the translated side** (the
+  sentence was written in English, then translated): it comes after every
+  sentence written in the language — Tatoeba's, Wiktionary's, the
+  stories', your own;
+- **a Global Voices sentence that ends in a colon or a comma**, half of a
+  sentence cut from its quotation;
+- **a long sentence at Level 1** ([Levels](levels-and-topics.md)) and a
+  Wiktionary example dated before 1900.
+
+**Some sentences are never used**: a short list of sentences readers of
+Parseh's own evaluation found unfit to teach, in any collection, and none
+whose meaning would be a word the dictionary marks as vulgar, offensive or
+a slur.
+
+**A sentence is filed under a meaning** only where the word marked in its
+translation is that meaning's own, the meaning is one the dictionary gives
+(where the dictionary names the word's meanings), and it is no little
+everyday word such as *be* or *the*. Any other sentence is still used,
+with no meaning shown for it and nothing marked in its translation. A
+meaning that is a verb of several words keeps them all: a Persian
+compound verb keeps its light verb (*بالا رفتن*, not *بالا*), and *give
+up* stays *give up*.
 
 ## A machine's reading of a sentence nobody translated {#a-machines-reading}
 
 The packs hold no machine translation. A machine's reading is made on
-your own computer or device when you ask for it, and kept nowhere.
+your own computer or device when you ask for it, and kept nowhere. **It is
+often wrong**: a small model's guess, which no person checked — Parseh's
+own evaluation faulted more than half of them — and the page says so under
+every reading it shows, on the pair's card and on the ⓘ sheet.
 
 On a source 5 sentence — and only there: never on a sentence a person
 translated, never on the word alone — **Show a machine's reading** puts
 the translation model's reading of the sentence under it, marked *A
-machine's reading*. While the model loads, the button says *Reading it…*.
+machine's reading*, with *Often wrong: a small model made it, and no
+person checked it* under it. While the model loads, the button says *Reading it…*.
 The page remembers the reading until you close it; nothing else changes:
 not the cue, not the answer, not your record.
 
@@ -101,6 +138,15 @@ model · *size*…** first says what it weighs and the room left, and
 too. It is the same model the [reading help](../lookup-and-languages/translation-model.md)
 uses. Where no translator has the pair, nothing is offered and nothing is
 said.
+
+## The credit line under the exercise
+
+Under each exercise a line says where it came from. **Before you answer**
+it names the collection and the licence only: a Wiktionary example's
+entry is the missing word, and a story's title or a link can say it too.
+**Once you have answered**, the whole line takes its place: the entry,
+the title, the links, the citation, and the credit of a pictogram shown
+with the answer. The ⓘ sheet always has all of it.
 
 A pictogram comes with ARASAAC's own credit, in ARASAAC's words, and its
 licence, CC BY-NC-SA. A word or a sentence you typed yourself is named as
