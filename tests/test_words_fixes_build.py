@@ -554,6 +554,29 @@ class PictureMatch(Tree):
         return {k: sorted(p for (p,) in c.execute("SELECT pid FROM pict WHERE key = ?", (k,)))
                 for k in ("cane", "correre", "perché", "gatto", "tè")}
 
+    def test_a_built_pack_says_spelled_fits_first(self):
+        """The pack's pict rows carry what wordgen's order R reads (fixes.md 6): the keyword met is the word as
+        written, the type fits the part of speech, the word is the pictogram's first keyword."""
+        self.corpus("it", "en", self.ROWS + FILLER_IT)
+        self.dictionary("it", self.DICT)
+        facts = {str(n): {"f": 0} for n in range(10, 100)}
+        self.arasaac("it", {"20": [{"k": "gatto", "t": 2}], "21": [{"k": "gatto", "t": 3}],
+                            "26": [{"k": "micio", "t": 2}, {"k": "gatto", "t": 2}],
+                            "22": [{"k": "te", "t": 2}], "23": [{"k": "tè", "t": 2}]}, facts)
+        self.arasaac("en", {"10": [{"k": "dog", "t": 2}]}, facts)
+        # (G, F and E off: te and the verb's picture are kept, and cane's two-sense gloss goes through English)
+        with patch.object(wordpack, "RULE_PICT_AS_WRITTEN", False), patch.object(wordpack, "RULE_PICT_OWN_POS", False), \
+                patch.object(wordpack, "RULE_PICT_EN_PLAIN_NOUN", False):
+            c = self.build()
+        self.assertEqual({"spelled", "fits", "first"} - {r[1] for r in c.execute("PRAGMA table_info(pict)")}, set())
+        got = {(k, p): (sp, fi, fr) for k, p, sp, fi, fr in c.execute("SELECT key, pid, spelled, fits, first FROM pict")}
+        self.assertEqual(got[("gatto", 20)], (1, 1, 1))
+        self.assertEqual(got[("gatto", 21)], (1, 0, 1))        # a verb's picture: the type does not fit a noun
+        self.assertEqual(got[("gatto", 26)], (1, 1, 0))        # gatto is its second keyword
+        self.assertEqual(got[("tè", 23)], (1, 1, 1))
+        self.assertEqual(got[("tè", 22)], (0, 1, 1))           # te met by the fold, not as written
+        self.assertEqual(got[("cane", 10)], (1, 1, 1))         # through the English gloss's head, dog
+
     def test_each_rule(self):
         on = self.picts()
         self.assertEqual(on["cane"], [])          # E: "dog, male dog" is no plain sense

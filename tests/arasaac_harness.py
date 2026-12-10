@@ -171,7 +171,7 @@ def command(line):
         db.execute("INSERT INTO meta VALUES ('lang', 'it')")
         db.execute("INSERT INTO meta VALUES ('gloss', 'en')")
         for n, i in enumerate(c.get("ids") or []):
-            db.execute("INSERT INTO pict VALUES (?, ?, 1, 0)", ("word%d" % n, ids[int(i)]))
+            db.execute("INSERT INTO pict (key, pid, names, flags) VALUES (?, ?, 1, 0)", ("word%d" % n, ids[int(i)]))
         db.commit()
         db.close()
     elif what == "nocats":                 # an install fetched before a0.8.0: its records carry no categories
