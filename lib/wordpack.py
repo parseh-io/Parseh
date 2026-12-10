@@ -141,8 +141,8 @@ _CATEGORY_FLAGS = {"gender violence": 1 << 5, "sexual crime": (1 << 5) | (1 << 6
 # fixes.md 27 spoken-candidate (the owner, 2026-12-10, reversing the decision of 2026-12-04 that kept the reader's
 # normaliser out of the Words builder): a form the dictionary does not hold is first asked of the spoken pass
 # (lib/spoken.py), and its reading is the form's word before the affix rules peel endings (peel_rest,
-# spoken_entry); never for a form the door's own test takes for a name.  Persian only: no other language has spoken
-# rules -- RULE_SPOKEN_CANDIDATE
+# spoken_entry); never for a form the door's own test takes for a name, nor one in another script (a romanisation
+# in the text).  Persian only: no other language has spoken rules -- RULE_SPOKEN_CANDIDATE
 RULE_SPOKEN_CANDIDATE = True
 # fixes.md 28 no-meaning-words: a word with no meaning (no gloss, no translation) and fewer than three sentences is
 # left out of the pack (per_word) -- RULE_NO_MEANING_FEW
@@ -2251,7 +2251,7 @@ class _Builder:
                                    and self.df.get(f, 0) >= PEEL_NAME_MIN
                                    and self.peel(f) is not None and not self.form_is_name(f)):
                 continue
-            if RULE_SPOKEN_CANDIDATE and f not in names:
+            if RULE_SPOKEN_CANDIDATE and f not in names and (self.L.re_chars is None or self.L.has_script(f)):
                 # THE NORMALISER'S READING BEFORE THE AFFIX RULES (fixes.md 27, the owner 2026-12-10): a spoken form
                 # the dictionary does not hold is the word the reader's spoken pass reads it as (نشیم: نشویم, شدن),
                 # not what peeling endings reaches (نشی, a north-east wind); never for a name

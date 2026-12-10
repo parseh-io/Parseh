@@ -53,6 +53,17 @@ class Unquote(Built):
 class GlobalVoicesCut(Built):
     """fixes.md 20 gv-cut: a Global Voices pair that ends in a colon or a comma is ranked last (RULE_GV_CUT), taken
     only while the word has fewer than three sentences; the split apostrophe is closed."""
+    # (the other rules that rank or leave out off: the fixture's words have no meaning of their own and few
+    # sentences, which fixes.md 28 leaves out, and this class measures its own rule alone)
+    ISOLATE = ('RULE_NO_MEANING_FEW', 'RULE_LEVEL1_LENGTH')
+
+    def setUp(self):
+        super().setUp()
+        for name in self.ISOLATE:
+            p = patch.object(wordpack, name, False)
+            p.start()
+            self.addCleanup(p.stop)
+
     CUT = ("Il forno della casa nuova è grande e dice:", "The oven of the new house is big and says:")
 
     def test_ranked_last_while_the_word_has_three(self):
@@ -96,6 +107,17 @@ class GlobalVoicesCut(Built):
 class DatedExamples(Built):
     """fixes.md 23 dated-examples: an example dated before 1900 is ranked last (RULE_DATED_EXAMPLES); Wiktionary's
     placeholder is no translation (getdict.placeholder), here and in a dictionary built before."""
+    # (the other rules that rank or leave out off: the fixture's words have no meaning of their own and few
+    # sentences, which fixes.md 28 leaves out, and this class measures its own rule alone)
+    ISOLATE = ('RULE_NO_MEANING_FEW', 'RULE_EXAMPLE_LEVEL')
+
+    def setUp(self):
+        super().setUp()
+        for name in self.ISOLATE:
+            p = patch.object(wordpack, name, False)
+            p.start()
+            self.addCleanup(p.stop)
+
     EX = [(1, 0, "Il mio cane corre sempre dietro ai gatti.", "My dog always runs after cats.",
            "1321, Dante Alighieri, La divina commedia"),
           (1, 0, "Il cane del nonno dorme vicino al fuoco.", "(please add an English translation of this quotation)",
@@ -140,6 +162,17 @@ class DatedExamples(Built):
 class Credits(Built):
     """fixes.md 11 credits (a) and (b): CoVoST's credit the right way round for the half whose studied side is its
     translation; a Global Voices original no longer credited with the other side's translator."""
+    # (the other rules that rank or leave out off: the fixture's words have no meaning of their own and few
+    # sentences, which fixes.md 28 leaves out, and this class measures its own rule alone)
+    ISOLATE = ('RULE_NO_MEANING_FEW',)
+
+    def setUp(self):
+        super().setUp()
+        for name in self.ISOLATE:
+            p = patch.object(wordpack, name, False)
+            p.start()
+            self.addCleanup(p.stop)
+
 
     def test_covost_says_which_side_is_its_translation(self):
         import outside
@@ -435,6 +468,17 @@ class Level1Length(Built):
     """fixes.md 9 level1-length: at level 1 a sentence of more than eight different words is ranked last
     (RULE_LEVEL1_LENGTH, LEVEL1_MAX_WORDS), and a dictionary example is held to its word's level
     (RULE_EXAMPLE_LEVEL); a word they would leave with fewer than three keeps them."""
+    # (the other rules that rank or leave out off: the fixture's words have no meaning of their own and few
+    # sentences, which fixes.md 28 leaves out, and this class measures its own rule alone)
+    ISOLATE = ('RULE_NO_MEANING_FEW',)
+
+    def setUp(self):
+        super().setUp()
+        for name in self.ISOLATE:
+            p = patch.object(wordpack, name, False)
+            p.start()
+            self.addCleanup(p.stop)
+
     SHORT = [("Il forno è caldo oggi.", "The oven is hot today."),
              ("Il forno è molto vecchio.", "The oven is very old."),
              ("Apri il forno adesso, per favore.", "Open the oven now, please.")]
