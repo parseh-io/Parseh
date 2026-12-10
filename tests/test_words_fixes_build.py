@@ -266,7 +266,8 @@ class CompoundVerb(unittest.TestCase):
                          [(0, 2), (0, 3)])
         b.al[1] = (["climb", "into", "it"], toks)
         keys, phrases, written = b.aligned_for(s, w)
-        self.assertEqual((phrases, written["بالا رفتن"]), ({"بالا رفتن"}, "بالا رفتن"))
+        # (keyed by the dictionary's verb, every form of it one meaning; highlighted as the sentence writes it)
+        self.assertEqual((phrases, written["بالا رفتن"]), ({"بالا رفتن"}, "بالا بروید"))
         with patch.object(wordpack, "RULE_COMPOUND_VERB", False):
             b = self.builder("fa", {"از", "آن", "بروید", "و"}, [("رفتن", ["بروید"])], [(0, 2), (0, 3)])
             b.al[1] = (["climb", "into", "it"], toks)
@@ -278,7 +279,7 @@ class CompoundVerb(unittest.TestCase):
         b.al[1] = (["aufgeben"], [(x, x.lower()) for x in dst.split()])
         w = type("W", (), {"multi": 0, "key": "aufgeben"})()
         _k, phrases, written = b.aligned_for({"pid": 1, "dst": dst}, w)
-        self.assertEqual((phrases, written.get("give up")), ({"give up"}, "give up"))
+        self.assertEqual((phrases, written.get("give up")), ({"give up"}, "gave up"))
         # and an English auxiliary is still no part of a phrase
         b = self.builder("en", {"very", "is"}, [("be", ["is"])], [(0, 1), (0, 2)])
         dst = "very tired is"

@@ -3107,12 +3107,14 @@ class _Builder:
             # words in the gloss language's dictionary, the phrase is that verb, as the dictionary writes it;
             # else, outside English (whose closed verbs are auxiliaries), a common word at the end that is a
             # form of a verb stays on.
-            head = self.gloss_verb(self.ws._span(s["dst"], dt, run[0], run[-1])) \
-                if RULE_COMPOUND_VERB and 2 <= len(run) <= 4 else None
+            span = self.ws._span(s["dst"], dt, run[0], run[-1]) if run else ""
+            head = self.gloss_verb(span) if RULE_COMPOUND_VERB and 2 <= len(run) <= 4 else None
             if head:
+                # its key is the dictionary's verb (every form of it one meaning); what the page highlights is
+                # the sentence's own words
                 pk = " ".join(k for _w, k in self.gx.tokens(head))
                 phrases.add(pk)
-                written[pk] = head
+                written[pk] = span
                 if j is not None:
                     run = [j]
                 continue
@@ -3128,7 +3130,7 @@ class _Builder:
                 if head:
                     pk = " ".join(k for _w, k in self.gx.tokens(head))
                 phrases.add(pk)
-                written[pk] = head or span
+                written[pk] = span
             if j is not None:
                 run = [j]
         return frozenset(keys), frozenset(phrases), written
