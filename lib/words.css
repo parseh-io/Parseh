@@ -148,6 +148,8 @@ html[data-mode=mobile] .wd-machine .btn{min-height:48px}
 .wd-machine-line{margin:0;font-size:.95em;font-style:italic}
 .wd-machine-tag{font-style:normal;font-size:.8em;text-transform:uppercase;letter-spacing:.04em;color:var(--dim,#6b5f65);
   border:1px dashed currentColor;border-radius:4px;padding:0 5px;margin-inline-end:6px}
+/* fixes.md 24: the reading is often wrong, said on a line of its own under it, in the page's own voice */
+.wd-machine-warn{display:block;font-style:normal;font-size:.85em;color:var(--dim,#6b5f65)}
 /* a finger's 48 px, taken back by a negative margin so the sentence keeps its spacing and its line height;
    a word narrower than 48 px gets the rest from words.js (padHelp) */
 html[data-mode=mobile] .wd-help{display:inline-block;padding:12px 0;margin:-12px 0;min-height:48px;box-sizing:border-box;line-height:inherit}
