@@ -75,9 +75,12 @@ class Words(unittest.TestCase):
         src = read(PLAYER)
         self.assertEqual(src.count("function ytNoticeWanted("), 1)
         self.assertEqual(len(re.findall(r"(?<!function )\bytNoticeWanted\(\)", src)), 1, "asked once, by the builder")
-        self.assertEqual(len(re.findall(r"\bytNoticeBuild\(\);", src)), 2, "built in the embed's branch, and again on Show")
+        # a0.8.3, yt-firefox-link: a third, where the door with the Parseh link extension decides on the embed
+        self.assertEqual(len(re.findall(r"\bytNoticeBuild\(\);", src)), 3,
+                         "built in the embed's branch, again on Show, and where the link's door chooses the embed")
+        self.assertIn("LINK.start({embed: function () { ytNoticeBuild();", src)
         embed = src.index("window.onYouTubeIframeAPIReady = function () {")
-        build = src.index("    ytNoticeBuild();\n    // The IFrame API calls a global")
+        build = src.index("    if (!(LINK && LINK.possible())) ytNoticeBuild();\n    // The IFrame API calls a global")
         self.assertLess(build, embed)
         self.assertGreater(build, src.index("} else if (CFG.local) {"), "in the branch that builds YouTube's player")
         self.assertIn("if (!CFG.id || CFG.local || CFG.media) return false;", src)

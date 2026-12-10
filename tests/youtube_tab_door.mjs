@@ -19,7 +19,10 @@
 //      a film of this machine: nothing new at all, with or without the extension;
 //   e) the signed file: served as application/x-xpinstall when it is there, 404 when it is not or is not
 //      signed; the install link only in Firefox on this computer without the extension, "Update the
-//      extension" when the extension is older, and never in the app mode.
+//      extension" when the extension is older, and never in the app mode;
+//   f) the notice under the embedded player (yt-notice): none while the video plays in a YouTube tab; with the
+//      signed file here, its "why?" ends with the way around it, in every browser, and the install link
+//      follows only in Firefox on this computer without the extension; without the file, its own words.
 import {chromium} from 'npm:playwright-core@1.52.0';
 
 const root = await Deno.realPath(new URL('..', import.meta.url));
@@ -376,7 +379,37 @@ try {
   ({ctx, page} = await open({host: 'localhost', app: true}));
   eq(await gearRow(page, 'Install the Parseh link'), null, 'the app mode: not offered');
   await ctx.close();
+
+  /* ====================================================== f) the notice, once the extension exists */
+  console.log('f) the notice');
+  const LINK_TAIL = 'We think that is wrong. The best way around it is Firefox on your own computer with the Parseh ' +
+    'link extension: the video then plays on YouTube’s own page, in a tab beside Parseh, and Parseh still follows ' +
+    'it. Everywhere else we are still looking for a way.';
+  const note = page => page.evaluate(() => {
+    const N = window.ParsehYtNotice, a = N && N.after() && N.after().querySelector('a');
+    return {shown: !!(N && N.shown()), tail: N && N.tail() ? N.tail().textContent : null,
+            install: a ? [a.textContent, a.getAttribute('href')] : null};
+  });
+  ({ctx, page} = await open({ext: {}}));
+  eq(await note(page), {shown: false, tail: null, install: null}, 'in a YouTube tab: no notice');
+  await ctx.close();
+  ({ctx, page} = await open({}));
+  eq(await note(page), {shown: true, tail: LINK_TAIL, install: ['Install the Parseh link extension', '/extensions/parseh-link.xpi']},
+     'Firefox on this computer without the extension: the way around it, and the install link after it');
+  await page.click('#ytnote button.ytn-whybtn');
+  await shot(page, 'd-door-notice-install');
+  await ctx.close();
+  ({ctx, page} = await open({ua: null}));
+  eq(await note(page), {shown: true, tail: LINK_TAIL, install: null}, 'another browser: the same words, no link');
+  await ctx.close();
+  ({ctx, page} = await open({ext: {}, storage: {yt_play_in: 'here'}}));
+  eq(await note(page), {shown: true, tail: LINK_TAIL, install: null}, 'the extension here, played here: the words, no link');
+  await ctx.close();
   await Deno.remove(SIGNED);
+  ({ctx, page} = await open({}));
+  eq(await note(page), {shown: true, tail: 'We think that is wrong, and we are still looking for a way around it inside Parseh.', install: null},
+     'no signed file: the notice\'s own last sentence');
+  await ctx.close();
   eq(errors, [], 'no page error');
 } finally {
   await browser.close();

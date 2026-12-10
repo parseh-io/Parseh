@@ -7498,6 +7498,41 @@
     after: function () { return document.getElementById('ytnote-after'); }
   };
 
+  /* ---- THE NOTICE, ONCE THE PARSEH LINK EXTENSION EXISTS (a0.8.3, yt-firefox-link) ----
+     Where this Parseh carries the signed extension (CFG.link_xpi), the "why?" text ends with the way around it
+     instead of its own last sentence, in every browser; and in Firefox on this computer, outside the app, while
+     the extension has not said hello, the install link follows it (youtube/lib/ytlink.js's offer()).  Drawn
+     through the notice's own hook, into #ytnote-tail and #ytnote-after, whenever the line is (re)built and
+     whenever the extension speaks.  Fixed words, like the notice's. */
+  var YT_NOTICE_LINK_TAIL = 'We think that is wrong. The best way around it is Firefox on your own computer with ' +
+    'the Parseh link extension: the video then plays on YouTube’s own page, in a tab beside Parseh, and Parseh ' +
+    'still follows it. Everywhere else we are still looking for a way.';
+  function ytNoticeLinkEnd() {
+    var N = window.ParsehYtNotice, tail = N && N.tail(), after = N && N.after();
+    if (!tail || !after || !CFG.link_xpi || !CFG.link_xpi.url) return;
+    if (tail.textContent !== YT_NOTICE_LINK_TAIL) tail.textContent = YT_NOTICE_LINK_TAIL;
+    var o = LINK && LINK.offer ? LINK.offer() : null;
+    var a = after.querySelector('a.ytn-install');
+    if (o && o.kind === 'install') {
+      if (a) return;
+      after.appendChild(document.createTextNode(' '));
+      a = document.createElement('a');
+      a.className = 'ytn-install';
+      a.href = o.href;
+      a.textContent = o.label;
+      after.appendChild(a);
+    } else if (a) {
+      while (after.firstChild) after.removeChild(after.firstChild);
+    }
+  }
+  (function () {
+    var vid = $('#vid');
+    if (vid && vid.parentNode && window.MutationObserver) {
+      new MutationObserver(ytNoticeLinkEnd).observe(vid.parentNode, {childList: true});
+    }
+    if (LINK && LINK.onHello) LINK.onHello(ytNoticeLinkEnd);
+  })();
+
   if (CFG.media) {
     // A SOUND is an <audio> and is still `#film`: everything that asks the film
     // for its time, its rate or its sound asks it as before.  What fills the
@@ -7599,7 +7634,9 @@
   } else {
     // the notice under the embedded player: built with the frame's place and not with YouTube's answer, so that it is
     // there whether or not YouTube's script ever arrives
-    ytNoticeBuild();
+    // a0.8.3: not where the video may play in a YouTube tab beside this page -- there the line comes with the
+    // embedded player, if that is what start() decides (yt-firefox-link, below)
+    if (!(LINK && LINK.possible())) ytNoticeBuild();
     // The IFrame API calls a global when it is ready.  If it never loads
     // (offline), say so in the frame; the transcript works regardless.
     window.onYouTubeIframeAPIReady = function () {
@@ -7753,7 +7790,9 @@
     }
     // a0.8.3: Firefox on this computer, with the Parseh link extension, plays the video in a YouTube tab, and
     // then YouTube's player is not loaded here at all (youtube/lib/ytlink.js decides, once)
-    if (LINK && LINK.possible()) LINK.start({embed: loadApi, tab: window.onYouTubeIframeAPIReady});
+    if (LINK && LINK.possible()) {
+      LINK.start({embed: function () { ytNoticeBuild(); measure(); loadApi(); }, tab: window.onYouTubeIframeAPIReady});
+    }
     else loadApi();
   }
   setInterval(tick, 250);

@@ -21,7 +21,8 @@ player inside the page.
 Open a YouTube video's page in Parseh, in Firefox, at the address Parseh
 gives on this computer (`http://localhost:7654/…`). Where this Parseh
 carries the extension, the **⚙** panel's **Playback** group has the row
-**Install the Parseh link extension**. Press it, and answer Firefox's
+**Install the Parseh link extension**, and so does the end of the
+**why?** text under YouTube's player. Press it, and answer Firefox's
 questions: it says what the extension may do — read YouTube's pages and
 Parseh's pages on this computer — and asks you to confirm. Mozilla has
 signed the extension; it is not in Mozilla's store.

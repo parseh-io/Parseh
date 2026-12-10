@@ -30,6 +30,7 @@
      ParsehYtLink.lend()               -> Promise<{player, done()}>: an embedded player for one job
      ParsehYtLink.gearRows()           the rows the gear's Playback group gets
      ParsehYtLink.offer()              {href, label} of the install (or update) link, or null
+     ParsehYtLink.onHello(fn)          fn() each time the extension says hello
      ParsehYtLink.announced()          {version, access} the extension said, or null */
 (function () {
   'use strict';
@@ -58,7 +59,7 @@
   function placeOk() { return firefox() && loopback() && !appMode(); }
 
   /* ---- the extension's hello, asked as early as this script runs ---- */
-  var hello = null, helloFns = [], fns = [];
+  var hello = null, helloFns = [], fns = [], heard = [];
   function toExt(m) { m.to = 'parseh-link'; window.postMessage(m, location.origin); }
   window.addEventListener('message', function (e) {
     if (e.source !== window || e.origin !== location.origin) return;
@@ -69,6 +70,7 @@
       hello = {version: String(d.version || ''), access: d.access !== false};
       store(SEEN, hello.version);
       helloFns.splice(0).forEach(function (f) { f(); });
+      heard.forEach(function (f) { try { f(); } catch (x) {} });
       return;
     }
     fns.forEach(function (f) { try { f(d); } catch (x) {} });
@@ -311,6 +313,8 @@
     possible: possible, start: start, Player: Player,
     on: function () { return mode === 'tab'; },
     lend: lend, offer: offer, gearRows: gearRows,
+    // fn() at every hello, however late: what was offered while the extension had not spoken can be taken back
+    onHello: function (fn) { heard.push(fn); },
     announced: function () { return hello ? {version: hello.version, access: hello.access} : null; },
     choice: choice, setChoice: setChoice,
     // the link's own state, for the tests and for whoever draws it elsewhere

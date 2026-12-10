@@ -151,6 +151,8 @@ html.ytl-tab #grip{display:none}
 html.ytl-tab.ytl-lent #vid{aspect-ratio:16/9;background:#000}
 html.ytl-lent #yt.ytl{visibility:hidden}
 .ytl-job{position:absolute;inset:0}
+/* the notice's install link (player.js ytNoticeLinkEnd): a plain link, in the notice's accent */
+#ytnote .ytn-install{color:var(--accent);font-weight:600}
 
 /* while dragging, the iframe must not swallow the pointer */
 body.resizing #vid iframe,body.resizing #vid video{pointer-events:none}
