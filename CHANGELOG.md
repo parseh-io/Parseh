@@ -4,6 +4,7 @@
 - Words: choose which books and videos a pack is built from
 - Words: switch a book or video off at study time, no rebuild; Books only
 - App: one search and filter bar over what a device can take, in every door
+- Videos: in Firefox on this computer, a YouTube video plays on YouTube's own page in a tab beside Parseh, followed and driven from the transcript, with the Parseh link extension
 - App: Take all N shown, in the studio
 - Every download: a bar, Stop and Start again, ARASAAC included
 - Videos: the channel's name opens the channel on YouTube

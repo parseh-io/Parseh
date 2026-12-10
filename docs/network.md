@@ -329,6 +329,19 @@ written to disk, so nothing outlives a start):
   `config/` (sync's identity and log among them), and the shelves are folders of
   that tree.
 
+## The Parseh link extension talks to two tabs and nothing else (a0.8.3)
+
+In Firefox on this computer, a YouTube video can play on YouTube's own page in a tab beside the video door,
+linked by the Parseh link extension (`extensions/parseh-link/`, its README). The extension opens no
+connection of its own: its content scripts run on `https://www.youtube.com/*` and on Parseh's pages at the
+loopback names (`localhost`, `127.0.0.1`, `[::1]`, any port), and its background script carries messages
+between one such Parseh tab and one such YouTube tab, inside the browser. It sends nothing to any server,
+Parseh's included, keeps nothing, and accepts a command only from a Parseh page at a loopback address. A
+page that reaches Parseh over the network is not one of those, so it never sees the extension and keeps
+YouTube's embedded player. The one thing Parseh's server adds is the signed file itself, at
+`/extensions/parseh-link.xpi` (`lib/linkext.py`), answered only when the file Mozilla signed is in this
+Parseh.
+
 ## What this is not
 
 It is not authentication *between* the people using one Parseh: there is one

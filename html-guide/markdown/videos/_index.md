@@ -58,6 +58,9 @@ the videos have no mobile version of their own yet.
   shelf.
 - [The video player](the-player.md) — every control in the bar and the ⚙ panel, reading a
   transcript, the glosses below the line in rows or side by side, beside the text, the grip, review later, phones.
+- [A YouTube video beside Parseh, in Firefox](firefox-link.md) — the video on
+  YouTube's own page in a tab of its own, linked by the Parseh link extension,
+  with the transcript still following it.
 - [Reading help](reading-help.md) — the dictionary under a phrase nobody
   has glossed, the definitions, the readings of Japanese and Chinese, and
   **Decompose Kanji**.
