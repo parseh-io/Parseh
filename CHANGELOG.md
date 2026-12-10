@@ -11,6 +11,7 @@
 ### Changed
 - App: the reading help offers every pair, with a Glossed in picker, and pictograms in every language
 - Devices: each partner says how its last sync ended
+- In the Android app, a video plays in a player of its own that tells YouTube which app it is in
 ### Fixed
 - Words: the study page keeps clear of the answer column when held sideways
 - A practice pack fetched from a computer finishes when its page is left, and a cut one goes on from what arrived
