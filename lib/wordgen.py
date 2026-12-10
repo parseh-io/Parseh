@@ -2275,8 +2275,12 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
             ex["accept"] = [fold(typed_whole, code)] if extra_rows else \
                 [fold(answer, code)] + same + [f for f in script_twins(pack, word["key"], answer, code)
                                                if f not in same and f != fold(answer, code)]
+            # (a piece of a compound's answer -- "rufe" of "rufe … an" -- is never "another word", though a synonym
+            # has it among its forms: it is half the answer, and wrong)
+            pieces_typed = {fold(x, code) for x in re.split(r"\s+|…", answer) if x.strip()}
             ex["near"] = sorted({fold(f, code) for f in _forms(pack, word["key"])} - set(ex["accept"])
-                                | {fold(n, code) for n in near_words}) if form == 2 else []
+                                | ({fold(n, code) for n in near_words} - pieces_typed - set(ex["accept"]))) \
+                if form == 2 else []
             ex["hint"]["gloss_hit"] = s["hit"] if hit else ""
             ex["hint"]["picture"] = show_pic
             picture_used = show_pic

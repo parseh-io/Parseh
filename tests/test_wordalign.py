@@ -96,7 +96,8 @@ class EndToEnd(unittest.TestCase):
     @unittest.skipUnless(words.available("ja"), "no Japanese analyzer in this Python")
     def test_japanese(self):
         text = "私は毎朝コーヒーを飲みます"
-        self.assertIn("私(わたくし)", words.line(text, "ja"))
+        # a0.8.3, fixes.md 3 `translit`: 私 alone is read わたし (lib/lang/ja.words.json "alone"), no longer わたくし
+        self.assertIn("私(わたし)", words.line(text, "ja"))
         self.assertIn("私(わたし)", words.line(text, "ja", "わたしはまいあさコーヒーをのみます"))
 
     @unittest.skipUnless(words.available("zh"), "no Chinese analyzer in this Python")
