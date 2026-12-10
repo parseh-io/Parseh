@@ -362,5 +362,33 @@ class SorterBuilt(Built):
         self.assertEqual(c.execute("SELECT COUNT(*) FROM trans WHERE key = 'piano'").fetchone()[0], 0)
 
 
+
+class InterjectionFallback(Built):
+    """fixes.md 21 interjection-fallback: an interjection left out leaves its form under the other word it is a form
+    of (RULE_INTERJECTION_FALLBACK), never a name's or an abbreviation's."""
+    DICT = ITALIAN_DICT + [(9, "dai", "intj", "come on!", []), (10, "dare", "verb", "to give", ["dai"]),
+                           (11, "eh", "intj", "eh?", []), (12, "EH", "abbrev", "a road sign", ["eh"])]
+    ROWS = [("Dai, vieni con noi al mare oggi!", "Come on, come with us to the sea today!"),
+            ("Dai il libro a tuo fratello adesso.", "Give the book to your brother now."),
+            ("Tu dai sempre una mano agli amici.", "You always give a hand to your friends."),
+            ("Eh, non lo so davvero, amico mio.", "Eh, I really don't know, my friend."),
+            ("Eh, che cosa hai detto prima?", "Eh, what did you say before?"),
+            ("Mio padre dà il pane al cane.", "My father gives the bread to the dog.")]
+
+    def form_of(self, form, **kw):
+        self.corpus("it", "en", self.ROWS + FILLER_IT)
+        self.dictionary("it", self.DICT)
+        r = self.build(**kw).execute("SELECT key FROM form WHERE form = ?", (form,)).fetchone()
+        return r[0] if r else None
+
+    def test_the_form_stays_the_other_words(self):
+        self.assertEqual(self.form_of("dai"), "dare")
+        with patch.object(wordpack, "RULE_INTERJECTION_FALLBACK", False):
+            self.assertIsNone(self.form_of("dai"))
+
+    def test_never_an_abbreviations(self):
+        self.assertIsNone(self.form_of("eh"))
+
+
 if __name__ == "__main__":
     unittest.main()

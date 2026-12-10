@@ -100,6 +100,10 @@ RULE_GV_CUT = True
 # fixes.md 10 compound-verb: an aligned phrase that is a verb of two words in the gloss language keeps both
 # (aligned_for, gloss_verb): Persian's light verb, Hindi's, Turkish's, Japanese's する, English's particle.
 RULE_COMPOUND_VERB = True
+# fixes.md 21 interjection-fallback: a form of an interjection left out (3.7) that the dictionary also makes a form
+# of another word of the pack stays that word's (Spanish vamos, ir), instead of being counted a name's
+# (leave_out_interjections, interjection_fallback).  Never a name's, an abbreviation's or a symbol's page.
+RULE_INTERJECTION_FALLBACK = True
 # fixes.md 2 covost-rank: the half of CoVoST 2 whose studied side is CoVoST's translation (a Persian, Arabic or
 # Catalan sentence translated from Common Voice's English; for English learners, Common Voice's own Persian, Arabic
 # or Catalan beside an English translation is the other half) goes to a group of its own, after every sentence
@@ -785,6 +789,7 @@ class _Builder:
         # forms that are no word of the pack (3.4 an affix's or a symbol's page only, 3.5 another script) and
         # the interjections left out (3.7)
         self.not_words, self.interjections = set(), set()
+        self.interjection_forms_kept = 0          # fixes.md 21: forms an interjection left that stay another word's
         self.lens = lengths_from({})          # Italian's, until the corpus's own are read
         self._early = {}
         self.why = TRACE
@@ -1172,6 +1177,7 @@ class _Builder:
                         and not _a_symbol(f, entries[eid][0], note):
                     cands.setdefault(f, []).append((sp.get(eid, eid), note or ""))
             at(0.8)
+            self._form_cands = cands              # (leave_out_interjections' fallback, fixes.md 21; dropped there)
             head_df = self.head_df
             for f, opts in cands.items():
                 if f in self.not_words:
@@ -1995,16 +2001,47 @@ class _Builder:
         harder."""
         if self.dict is None:
             return
-        for k, w in list(words.items()):
-            if w.multi or not self.interjection(w) or self.social(w):
-                continue
+        out = [k for k, w in words.items() if not w.multi and self.interjection(w) and not self.social(w)]
+        gone = set(out)
+        for k in out:
+            w = words[k]
             for f in w.forms | {k}:
                 if form_key.get(f) == k:
                     del form_key[f]
-                    names.add(f)
+                    other = self.interjection_fallback(f, k, words, gone) if RULE_INTERJECTION_FALLBACK else None
+                    if other:
+                        words[other].forms.add(f)
+                        form_key[f] = other
+                        self.interjection_forms_kept += 1
+                    else:
+                        names.add(f)
             self.interjections.add(k)
             del words[k]
+        self.__dict__.pop("_form_cands", None)
         self.has["interjections_left_out"] = len(self.interjections)
+
+    def interjection_fallback(self, f, k, words, gone):
+        """THE OTHER WORD AN INTERJECTION'S FORM BELONGS TO (fixes.md 21 interjection-fallback): Spanish vamos,
+        whose first page is the interjection, is also a form of ir, and stays ir's instead of being added to the
+        names (3,274 sentences counted it as a name).  The other headword is one the dictionary makes the form a
+        form of, in its own order (the form's own page first, a stale spelling last, the commoner word first),
+        a word of the pack -- never a name's page, an abbreviation's or a symbol's, nor another interjection left
+        out -- and not where the form's own sentences take it for a name.  None: the form goes to the names, as
+        before."""
+        opts = (self.__dict__.get("_form_cands") or {}).get(f) or ()
+        entries = self.entries
+        live = sorted(((e, n) for e, n in opts
+                       if entries[e][1] not in _NOT_WORDS and entries[e][1] not in ("name", "intj")
+                       and not _ABBREV_NOTE.search(n or "") and not _a_symbol(f, entries[e][0], n)),
+                      key=lambda en: (bool(_STALE_NOTE.search(en[1] or "")), -self.head_df(en[0]), en[0]))
+        for e, _n in live:
+            key = self.fold_head(entries[e][0])
+            if key == k or key in gone or key not in words or words[key].multi:
+                continue
+            if f in self.name_pages or self.form_is_name(f):
+                return None
+            return key
+        return None
 
     def form_is_name(self, f):
         """Is this form a name, by the tests a word is put to (is_name for a
