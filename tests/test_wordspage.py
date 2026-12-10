@@ -268,6 +268,14 @@ class Served(unittest.TestCase):
             self.assertEqual((st, v["verdict"]), (200, want), typed)
         self.assertEqual(self.ask("POST", "/words/api/judge", {"lang": "it", "accept": "cane", "typed": "x"})[0], 400)
 
+    def test_the_judge_says_right_mind_the_spelling(self):
+        """fixes.md 13 `fold` (a0.8.3): the route returns judge_detail's `spelling` -- right but for an accent -- for the
+        page's "Right — mind the spelling"; a plain right answer says false."""
+        st, v, _l = self.ask("POST", "/words/api/judge", {"lang": "it", "accept": ["città"], "near": [], "typed": "citta"})
+        self.assertEqual((st, v["verdict"], v.get("spelling")), (200, "right", True))
+        st, v, _l = self.ask("POST", "/words/api/judge", {"lang": "it", "accept": ["città"], "near": [], "typed": "città"})
+        self.assertEqual((st, v["verdict"], v.get("spelling")), (200, "right", False))
+
     def test_a_word_added_by_hand_and_added_again(self):
         st, r, _l = self.post("add", text="uva")
         self.assertEqual(st, 200)
@@ -684,6 +692,41 @@ class Solo(unittest.TestCase):
         self.assertIn("by lucia", page)
         self.assertIn("CC BY 2.0 FR", page)
         self.assertEqual(page.count("data-keep-ref="), 2)
+
+
+class ExerciseView(unittest.TestCase):
+    """What the study page reads of an exercise (a0.8.3, the page's side of fixes.md 4, 14 and 18): exercise_view
+    passes `after`, `self_rate` and `footnotes_before`; the exercise is drawn with the line made for before the
+    answer, and the full line is drawn for after it, a picture held back from "Choose the meaning" credited there."""
+
+    MD = (":::exercise single-choice\nprompt: Choose the meaning. [Yo veo tilo hoy.]{tl}[^o]\n"
+          "- [x] lime tree\n- [ ] oven\n:::\n")
+
+    def view(self, **ex):
+        base = {"form": 5, "graded": "auto", "markdown": self.MD, "word": {"key": "tilo"}, "origin": {}}
+        base.update(ex)
+        return wordspage.exercise_view("es", {"state": "ok", "kind": "review", "unit": "tilo", "counts": {},
+                                              "post": {}, "exercise": base})
+
+    def test_the_line_before_and_after_the_answer(self):
+        r = self.view(footnotes="[^o]: An example sentence. Wiktionary, tilo; CC BY-SA 4.0.\n"
+                                "[^p]: Pictogram 2317. Pictograms author: Sergio Palao.",
+                      footnotes_before="[^o]: An example sentence. Wiktionary; CC BY-SA 4.0.",
+                      after={"picture": 2317}, self_rate=None)
+        notes = re.search(r'<section class="footnotes">.*?</section>', r["html"], re.S).group(0)
+        self.assertIn("Wiktionary; CC BY-SA 4.0", notes)
+        self.assertNotIn("tilo", notes, "the entry's name waits for the answer")
+        self.assertEqual(r["after"]["picture"], 2317)
+        self.assertIn("Wiktionary, tilo", r["after"]["notes_html"])
+        self.assertIn("Pictogram 2317", r["after"]["notes_html"], "the picture held back is credited after the answer")
+        self.assertTrue(r["after"]["notes_html"].startswith('<section class="footnotes">'))
+        self.assertEqual(r["footnotes_before"], "[^o]: An example sentence. Wiktionary; CC BY-SA 4.0.")
+
+    def test_self_rate_passed_and_an_older_exercise_unchanged(self):
+        self.assertEqual(self.view(form=2, self_rate="gap", footnotes="[^o]: x.")["self_rate"], "gap")
+        r = self.view(footnotes="[^o]: Tatoeba #1.")
+        self.assertEqual(r["after"], {"picture": None})
+        self.assertIn("Tatoeba #1", r["html"])
 
 
 class Lists(unittest.TestCase):

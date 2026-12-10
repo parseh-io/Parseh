@@ -889,11 +889,31 @@ def asset_url(studio_base):
     return url
 
 
-def render(code, ex, studio_base="/studio", solved=False):
+def render(code, ex, studio_base="/studio", solved=False, before=False):
+    """The exercise drawn as a deck draws it.  `before` (a0.8.3, fixes.md 18 `source-note`): with the line under it
+    that the generator made for before the answer (`footnotes_before`: no Wiktionary entry's name, no story's title,
+    no links), where the exercise has one."""
     import decks
+    notes = ex.get("footnotes_before") if before and ex.get("footnotes_before") is not None else ex.get("footnotes")
     return decks.render_item({"lang": languages.get_or_default(code).code},
-                             {"markdown": ex["markdown"], "footnotes": ex.get("footnotes") or ""},
+                             {"markdown": ex["markdown"], "footnotes": notes or ""},
                              asset_url(studio_base), preview=solved)
+
+
+_NOTES_RE = re.compile(r'<section class="footnotes">.*?</section>', re.S)
+
+
+def notes_html(code, footnotes, studio_base="/studio"):
+    """THE FULL LINE UNDER THE EXERCISE, FOR AFTER THE ANSWER (a0.8.3, fixes.md 18 `source-note` and 4
+    `picture-meaning`): the exercise's `footnotes` drawn by the renderer that draws a deck's notes, every label of it
+    -- the credit of a pictogram held back until the answer too, which the exercise's own markdown does not mark.
+    The page puts it in place of the line it drew before the answer.  "" with no notes."""
+    labels = re.findall(r"^\[\^([^\]\s]+)\]:", footnotes or "", re.M)
+    if not labels:
+        return ""
+    md = ":::exercise single-choice\nprompt: .%s\n- [x] .\n:::\n" % "".join("[^%s]" % x for x in labels)
+    m = _NOTES_RE.search(render(code, {"markdown": md, "footnotes": footnotes}, studio_base, solved=True))
+    return m.group(0) if m else ""
 
 
 def exercise_view(code, r, studio_base="/studio"):
@@ -903,11 +923,18 @@ def exercise_view(code, r, studio_base="/studio"):
     ex = r["exercise"]
     out = {"ok": True, "state": "ok", "kind": r["kind"], "unit": r["unit"], "counts": r["counts"],
            "next_due": r.get("next_due"), "preview": r.get("preview") or {}, "post": r["post"],
-           "html": render(code, ex, studio_base), "filter": r.get("filter")}
+           "html": render(code, ex, studio_base, before=True), "filter": r.get("filter")}
     for k in ("form", "graded", "hint", "accept", "near", "judge_lang", "origin", "sentence", "trans", "word",
               "answer", "markdown", "footnotes", "direction", "help", "cue", "machine", "label", "sentence_view", "recall",
-              "match"):
+              "match", "footnotes_before", "self_rate"):
         out[k] = ex.get(k)
+    # a0.8.3: WHAT THE PAGE SHOWS ONLY ONCE THE ANSWER IS GIVEN -- a pictogram held back from "Choose the meaning"
+    # (`after.picture`, fixes.md 4) and the full line under the exercise (fixes.md 18), drawn as the deck draws it
+    after = dict(ex.get("after") or {})
+    after.setdefault("picture", None)
+    if ex.get("footnotes_before") is not None and ex.get("footnotes_before") != ex.get("footnotes"):
+        after["notes_html"] = notes_html(code, ex.get("footnotes"), studio_base)
+    out["after"] = after
     # a0.8.1, workstream 4 (lane D): the sentence's translation, drawn in the decks' explanation block, which the page
     # puts in the exercise only once the answer is checked -- never in the page before it
     tr = ex.get("translation")
@@ -1757,8 +1784,10 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
         if not isinstance(accept, list) or not isinstance(near, list) or not isinstance(typed, str) \
                 or len(typed) > 500 or len(accept) > 50 or len(near) > 200:
             raise PageError("judge needs accept, near and typed")
-        return h.send_json({"ok": True, "verdict": wordgen.judge(lang, [str(a) for a in accept],
-                                                                 [str(n) for n in near], typed)})
+        # {"verdict", "spelling"} (a0.8.3, fixes.md 13 `fold`): `spelling` true is "right, mind the spelling" -- right
+        # but for an accent, a hamza's seat, ة, the nukta or Turkish's dotless ı; the page says so with the answer
+        d = wordgen.judge_detail(lang, [str(a) for a in accept], [str(n) for n in near], typed)
+        return h.send_json({"ok": True, "verdict": d["verdict"], "spelling": bool(d.get("spelling"))})
     code, gloss = pair_of(body)
     if what == "next":
         started()
