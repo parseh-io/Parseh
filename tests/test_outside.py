@@ -238,6 +238,25 @@ class Fetched(Served):
 
 # ------------------------------------------------------------ 6.1 CoVoST
 class CoVoST(unittest.TestCase):
+    def test_a_field_wrapped_in_quotes_is_unquoted(self):
+        # fixes.md 22 unquote: the copy's sentence and the authors' translation hold a field as the tab-separated
+        # file wrote it
+        self.assertEqual(covost.unquote('"""We have killed him""-you and I."'), '"We have killed him"-you and I.')
+        self.assertEqual(covost.unquote('"Yes, sir"'), "Yes, sir")
+        self.assertEqual(covost.unquote('"Hello."'), '"Hello."')
+        self.assertEqual(covost.unquote('"Hi," he said, "bye."'), '"Hi," he said, "bye."')
+        rows = {"fa_en": [], "en_fa": [{"file": "common_voice_en_1.mp3",
+                                        "sentence": '"""In a way, so am I,"" he said."',
+                                        "translation": "از جهتی من هم همین‌طور، او گفت."}]}
+        own = {"fa_en": {}, "en_fa": {"common_voice_en_1.mp3": "از جهتی من هم همین‌طور، او گفت."}}
+        got = list(covost.pairs("fa", "en", lambda cfg: iter(rows[cfg]), lambda cfg: own[cfg]))
+        self.assertEqual(got[0].dst, '"In a way, so am I," he said.')
+        rows = {"ca_en": [{"file": "common_voice_ca_1.mp3", "sentence": "Sí, senyor.", "translation": "Yes, sir."}],
+                "en_ca": []}
+        own = {"ca_en": {"common_voice_ca_1.mp3": '"Yes, sir."'}, "en_ca": {}}
+        got = list(covost.pairs("ca", "en", lambda cfg: iter(rows[cfg]), lambda cfg: own[cfg]))
+        self.assertEqual([p.dst for p in got], ["Yes, sir."], "the authors' quoted field is the same translation")
+
     def test_which_configs_a_pair_reads(self):
         # 6.1: Persian, Catalan and Arabic, each with English, both directions; the copy's configs fa_en, en_fa,
         # ca_en, en_ca, ar_en, en_ar

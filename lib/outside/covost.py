@@ -201,8 +201,25 @@ def own_translations(path):
     return out
 
 
+def unquote(text):
+    '''A field left as the tab-separated file wrote it, wrapped in double quotes with every inner quote doubled
+    (`"""We have killed him""-you and I."`), read back as the sentence it stands for (`"We have killed him"-you
+    and I.`) -- fixes.md 22 `unquote`: 3 to 6 % of CoVoST's English, in the copy's `sentence` column and in the
+    authors' file, which is read with QUOTE_NONE.  Only a field a writer would have quoted: wrapped whole, every
+    inner quote doubled, and some reason to quote it (a doubled quote, a comma, a tab).  A sentence that is
+    itself one quotation with none of these (`"Hello."`) keeps its marks.'''
+    if len(text) < 2 or text[0] != '"' or text[-1] != '"':
+        return text
+    inner = text[1:-1]
+    if '"' in inner.replace('""', ""):
+        return text                                    # a lone quote inside: not a quoted field
+    if '""' not in inner and "," not in inner and "\t" not in inner:
+        return text
+    return inner.replace('""', '"')
+
+
 def _norm(text):
-    return outside.clean(text)
+    return outside.clean(unquote(outside.clean(text)))
 
 
 # ------------------------------------------------------------ the reader
