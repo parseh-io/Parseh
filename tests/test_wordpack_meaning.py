@@ -17,7 +17,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.dirname(HERE))
-from test_wordpack import FA, Tree      # noqa: E402
+from test_wordpack import FA, OLD_SORTER, Tree      # noqa: E402
 import lookup                            # noqa: E402
 import wordpack                          # noqa: E402
 
@@ -132,6 +132,7 @@ class Helpers(Tree):
             pieces = wordpack.spans(c, s["id"], s["at"], s["len"])
             self.assertEqual([s["src"][a:a + n] for a, n in pieces], ["باز", "شد"])
 
+    @OLD_SORTER     # (a0.8.2's sorter: fixes.md 1's rules A, B, C off)
     def test_dashtan_is_have_and_the_progressive_teaches_nothing(self):
         self.corpus("fa", "en", DASHTAN + FA)
         self.dictionary("fa", DASHTAN_DICT)

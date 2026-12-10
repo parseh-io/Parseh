@@ -117,7 +117,8 @@ def strict_sort(cands, translations, gx, verb_of=None, lost=None):
     sentence of `cands` ({"trans", "hit"}) that a rule touches is unsorted in place (trans and hit ''); a
     translation (B) or (C) leaves out is dropped from the list.  `lost(rule)` is told each sentence touched."""
     drop = set()
-    if RULE_SORT_DICTIONARY_ONLY:
+    if RULE_SORT_DICTIONARY_ONLY and any(t.dict_sense >= 0 for t in translations):
+        # (as the dry run measured it: only for a word whose dictionary named a meaning the sentences have)
         drop |= {t.trans for t in translations if t.dict_sense < 0}
     if RULE_SORT_NOT_COMMON:
         common = common_keys(gx)

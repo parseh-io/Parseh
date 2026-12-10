@@ -100,6 +100,54 @@ RULE_GV_CUT = True
 # fixes.md 10 compound-verb: an aligned phrase that is a verb of two words in the gloss language keeps both
 # (aligned_for, gloss_verb): Persian's light verb, Hindi's, Turkish's, Japanese's する, English's particle.
 RULE_COMPOUND_VERB = True
+# fixes.md 26 matcher, the parts the a0.8.2 packs reproduced: an expression that is no verb only where its pieces
+# stand side by side (multis; a verb's pieces may stand apart: "ruft dich morgen an", "put this fire out", a Persian
+# compound verb with its object between) -- RULE_EXPRESSION_ADJACENT; and a name told sentence by sentence, not
+# only word by word (name_here) -- RULE_NAME_PER_SENTENCE
+RULE_EXPRESSION_ADJACENT = True
+RULE_NAME_PER_SENTENCE = True
+# fixes.md 29 block-list: the sentences the evaluation's readers settled to block, listed by language and text in
+# lib/words-blocked.json (the one place a fix names sentences), are never used, whatever collection holds them and
+# however the pack is rebuilt (choose) -- RULE_BLOCK_LIST.  Always removed, never ranked.
+RULE_BLOCK_LIST = True
+BLOCKED_FILE = os.path.join(HERE, "words-blocked.json")
+
+
+def blocked_key(text):
+    """A sentence as the block list matches it: NFKC, case folded, its spaces one space."""
+    import unicodedata
+    return " ".join(unicodedata.normalize("NFKC", text or "").casefold().split())
+
+
+def blocked_sentences(code):
+    """The block list's keys for a language (frozenset); empty without the file."""
+    try:
+        with builtins.open(BLOCKED_FILE, encoding="utf-8") as fh:
+            rows = json.load(fh).get("sentences") or []
+    except (OSError, ValueError):
+        return frozenset()
+    return frozenset(blocked_key(r.get("src")) for r in rows if isinstance(r, dict) and r.get("lang") == code)
+
+
+# and the dictionary's register tags carried in the pack, for the study page to say (the table `register`) --
+# RULE_REGISTER_TAGS; it hides nothing itself
+RULE_REGISTER_TAGS = True
+REGISTER_TAGS = frozenset(("vulgar", "offensive", "slur", "derogatory", "ethnic slur"))
+# and ARASAAC's categories joined to its violence and sex flags (getarasaac.FLAGS bits 5 and 6), measured on the
+# list of 2026-12: "gender violence" gives 13 pictograms the violence flag, "sexual practice" 1 the sex flag
+# (flags_of) -- RULE_PICT_CATEGORY_FLAGS
+RULE_PICT_CATEGORY_FLAGS = True
+_CATEGORY_FLAGS = {"gender violence": 1 << 5, "sexual crime": (1 << 5) | (1 << 6), "sexual practice": 1 << 6}
+# fixes.md 28 no-meaning-words: a word with no meaning (no gloss, no translation) and fewer than three sentences is
+# left out of the pack (per_word) -- RULE_NO_MEANING_FEW
+RULE_NO_MEANING_FEW = True
+# fixes.md 16 cue, the pack's side: a sentence with no translation is filed under a translation only where its
+# sentences named it SOLO_CUE_MIN times or more, else it goes unsorted and the cue is the dictionary's gloss (a word
+# with neither has none: no such sentence) -- RULE_SOLO_CUE_FROM_DICT, solo_meaning; and such a sentence is
+# admitted only for a form no other headword and no name shares -- RULE_SOLO_OWN_FORM, solo_of, shared_form
+RULE_SOLO_CUE_FROM_DICT = True
+SOLO_CUE_MIN = 3
+RULE_SOLO_OWN_FORM = True
 # fixes.md 6 picture-match: a stricter match of a word to ARASAAC's pictograms (pictograms_of), five rules each on
 # its constant.  E: through the English gloss only for a noun (or a name) whose gloss is one plain sense (no comma,
 # semicolon, colon or bracket).  F: the part-of-speech test on the language's own list as on the English one.
@@ -251,7 +299,9 @@ STEPS = ("length", "band", "harder word unknown", "pivot of another band", "out 
          # its meaning); the word's form is another headword's too and the collection's own analysis does not
          # say it is this word's;
          # the word has no meaning to show beside it (no dictionary gloss, no translation)
-         "solo: another band", "solo: a word not known", "solo: a form another word shares",
+         "solo: another band", "solo: a word not known",
+         "solo: a form another word or a name shares", "a name in this sentence",
+         "no meaning and fewer than three", "blocked", "solo: a form another word shares",
          "solo: no meaning to show",
          # a0.8.1 (workstream 3): a sentence whose translation names none of the word's meanings while its form is
          # another headword's too; the word only helps another verb there (an auxiliary); the word stands inside a
@@ -386,6 +436,10 @@ CREATE TABLE sent (
 CREATE TABLE pict (key TEXT NOT NULL, pid INTEGER NOT NULL, names INTEGER NOT NULL, flags INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE alt (dst TEXT NOT NULL, src TEXT NOT NULL);
 CREATE TABLE span (sent INTEGER NOT NULL, at INTEGER NOT NULL, len INTEGER NOT NULL);
+-- fixes.md 29: what the dictionary says of a word's register (vulgar, offensive, slur, derogatory), for the word
+-- itself (trans '') from its own language's dictionary, and for a translation row (trans = trans.trans) from the
+-- gloss language's: `tags` the tags met on any of its senses, comma-joined, `every` 1 where every sense has one
+CREATE TABLE register (key TEXT NOT NULL, trans TEXT NOT NULL DEFAULT '', tags TEXT NOT NULL, every INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX form_ix ON form(form);
 CREATE INDEX form_key_ix ON form(key);
 CREATE INDEX trans_ix ON trans(key);
@@ -975,6 +1029,7 @@ class _Builder:
         # WHAT EACH RULE OF THE a0.8.3 FIXES DID IN THIS BUILD, for a measurement (never written to the pack):
         # "sorter A" (a sentence left unsorted), "kept though ranked last: <rule>", ...
         self.rule_counts = collections.Counter()
+        self.blocked = blocked_sentences(L.code) if RULE_BLOCK_LIST else frozenset()
         if {"xpair", "xtok"} <= tabs and self.c.execute("SELECT 1 FROM xpair LIMIT 1").fetchone():
             self.merge_outside()
         if "coll" in tabs and "credit" in _cols(self.c, "coll"):
@@ -2603,6 +2658,12 @@ class _Builder:
                             continue
                         parts = tuple(toks[x] for x in idx)
                         together = idx == list(range(idx[0], idx[0] + len(idx)))
+                        if not together and RULE_EXPRESSION_ADJACENT and multi and not any(
+                                self.entries.get(x, ("", ""))[1] == "verb" for x in ids):
+                            # fixes.md 26: the pieces of an expression that is no verb only side by side ("fire"
+                            # and "out" in "a fire broke out", "es" and "que" in "no es importante que")
+                            self.rule_counts["expression apart: not a verb"] += 1
+                            continue
                         seen_pairs[pid] = (src, toks, " ".join(parts) if together else parts, set(parts), True)
                     if len(seen_pairs) >= enough:
                         break
@@ -3225,6 +3286,42 @@ class _Builder:
                 run = [j]
         return frozenset(keys), frozenset(phrases), written
 
+    def register_of(self, db, written):
+        """(tags, every) of a headword in `db` (fixes.md 29): the register tags (REGISTER_TAGS) met on its senses'
+        tags (entry.sense_tags, a line a sense), and whether every sense of its pages (a name's aside) has one;
+        ("", 0) for none or a dictionary without the column.  Cached per database."""
+        cache = self.__dict__.setdefault("_register", {})
+        k = (id(db), written)
+        if k in cache:
+            return cache[k]
+        got = ("", 0)
+        w = (written or "").strip()
+        if db is not None and w:
+            try:
+                rows = db.execute("SELECT sense_tags, sense FROM entry WHERE headword = ? AND pos != 'name'",
+                                  (w,)).fetchall()
+            except sqlite3.Error:
+                rows = []
+            met, lines, tagged = set(), 0, 0
+            for tags, sense in rows:
+                tls = (tags or "").split("\n")
+                for i, _line in enumerate((sense or "").split("\n")):
+                    t = {x.strip() for x in (tls[i] if i < len(tls) else "").split(",")} & REGISTER_TAGS
+                    lines += 1
+                    tagged += bool(t)
+                    met |= t
+            if met:
+                got = (",".join(sorted(met)), int(tagged == lines))
+        cache[k] = got
+        return got
+
+    def gloss_db(self):
+        db = self.__dict__.get("_gdict", False)
+        if db is False:
+            p = self.lookup.path_for(self.G.code)
+            db = self._gdict = _ro(p) if self.G.code != self.L.code and os.path.isfile(p) else None
+        return db
+
     def gloss_verb(self, written, whole=True):
         """The verb of the gloss language's own dictionary that `written` is a form of (fixes.md 10): with `whole`,
         a headword of two to four words (بالا رفتن for بالا بروید, give up for gave up), its headword; else any verb
@@ -3808,11 +3905,26 @@ class _Builder:
         (unsorted: a review, never a word's first sentence), None where the word has no meaning to show
         beside it at all."""
         tr_n = [t for t in trs if t.n]
+        if RULE_SOLO_CUE_FROM_DICT:
+            # THE CUE IS THE DICTIONARY'S GLOSS (fixes.md 16 cue): a translation the sentences named fewer than
+            # SOLO_CUE_MIN times is no meaning to file the sentence under (it is shown as the cue): the sentence
+            # goes unsorted, and the study page says the word's gloss; a word with neither has nothing to say
+            sure = [t for t in tr_n if t.n >= SOLO_CUE_MIN]
+            if not named and not sure:
+                return None
+            if len(named) <= 1 and len(tr_n) <= 1:
+                return "one", (sure[0].trans if sure else "")
+            return "several", ""
         if not named and not tr_n:
             return None
         if len(named) <= 1 and len(tr_n) <= 1:
             return "one", (tr_n[0].trans if tr_n else "")
         return "several", ""
+
+    def shared_form(self, f):
+        """Is the form one that another headword or a name shares (fixes.md 16, RULE_SOLO_OWN_FORM): another
+        headword's form too (form_other, form_also), a name's page, or a name in its own sentences?"""
+        return bool(f in self.form_other or f in self.form_also or f in self.name_pages or self.form_is_name(f))
 
     def known_key(self, f):
         """The pack word a form belongs to: the pack's own (`form_key`), else, for a form no translated
@@ -3922,6 +4034,10 @@ class _Builder:
                 continue
             hit = [f for f in ws if f in w.forms]
             if not hit:
+                continue
+            if RULE_SOLO_OWN_FORM and any(self.shared_form(f) for f in hit):
+                # fixes.md 16: no translation can say whose a form is that another headword or a name shares
+                self.lost(w.key, "solo: a form another word or a name shares")
                 continue
             others = [f for f in dict.fromkeys(ws) if f not in w.forms]
             # EVERY OTHER WORD KNOWN, to the pack or to the dictionary, so that each can be tapped for its
@@ -4173,6 +4289,7 @@ class _Builder:
         total = float(len(words) or 1)
         rows_word, rows_form, rows_trans, rows_sent, rows_topic, rows_pict = [], [], [], [], [], []
         rows_span = []
+        rows_register = []
         self.trans_of = {}
         # WHAT THE PACK ENDED UP WITH, not what was installed: a dictionary's example table is there
         # whatever the gloss, a pivot table may be empty, and a topic source may name no word of
@@ -4286,6 +4403,13 @@ class _Builder:
                 continue
             cands = self.helpable(cands + solos, w.key)
             kept = self.choose(cands, w)
+            if RULE_NO_MEANING_FEW and not gloss and lead is None and len(kept) < 3 \
+                    and not any(t.n for t in trs):
+                # fixes.md 28: a word with no meaning to show and fewer than three sentences teaches nothing (en-fa:
+                # 39,197 such words at level 6, CoVoST's rare English words, whose English definitions are no gloss)
+                self.rule_counts["no meaning and fewer than three: left out"] += 1
+                self.lost(w.key, "no meaning and fewer than three", len(kept) or 1)
+                continue
             kept_by = {}
             for s in kept:
                 kept_by[s["trans"]] = kept_by.get(s["trans"], 0) + 1
@@ -4322,6 +4446,17 @@ class _Builder:
                     rows_span.extend((sid, a, n) for a, n in s["span"])
                     self.spanned += 1
             rows_word.append((w.key, w.head, w.pos, w.rank, w.level, w.multi, gloss, len(kept)))
+            if RULE_REGISTER_TAGS:
+                tags, every = self.register_of(self.dict, w.head)
+                if tags:
+                    rows_register.append((w.key, "", tags, every))
+                gdb = self.gloss_db()
+                for t in trs:
+                    if t.n == 0 and t is not lead:
+                        continue
+                    tags, every = self.register_of(gdb, t.shown or t.trans) if gdb is not None else ("", 0)
+                    if tags:
+                        rows_register.append((w.key, t.trans, tags, every))
             if self.tr_senses and gloss:
                 self.table_glossed.add(w.key)
             if gloss and senses and senses[0][0] == BACKWARD_LINE:
@@ -4345,6 +4480,8 @@ class _Builder:
             for pid in picts[:PICT_KEEP]:
                 rows_pict.append((w.key, pid, names, self.flags_of(pid)))
         self.flush(rows_word, rows_form, rows_trans, rows_sent, rows_topic, rows_pict, rows_span)
+        if rows_register:
+            self.out.executemany("INSERT INTO register VALUES (?,?,?,?)", rows_register)
         self.has["used"], self.has["topics_by"] = used, topics_by
         self.has["solo_words"] = solo_words
         at(1.0)
@@ -4437,6 +4574,43 @@ class _Builder:
                 o.executemany(sql, rows)
                 del rows[:]
 
+    def name_here(self, s, w):
+        """Is the word, where this sentence has it, part of a name (fixes.md 26, RULE_NAME_PER_SENTENCE)?  In a
+        script with capitals: written with a capital in mid-sentence where the word is written small (Ester, a
+        verb's form, in "Margarita Ester Zavala"), or standing beside a word written with a capital in
+        mid-sentence, the three carried over unchanged into the translation ("Rio Grande do Norte").  A German
+        noun, a pronoun and an expression are not judged."""
+        if w.multi or self.L.re_chars is not None or not any(ch.lower() != ch.upper() for ch in w.key):
+            return False
+        src, at, n = s["src"], s.get("at", -1), s.get("len", 0)
+        if at < 0 or not n or (w.pos or "") in ("pron", "name"):
+            return False
+        if w.head[:1] != w.head[:1].lower():
+            return False
+        form = src[at:at + n]
+        before = src[:at].rstrip()
+
+        def mid(text_before):
+            t = text_before.rstrip()
+            return bool(t) and not _SENT_END.search(t) and t[-1] not in "\"'“«:—-("
+
+        if form[:1] != form[:1].lower() and mid(before) and not (self.L.noun_capitals and w.pos == "noun"):
+            return True
+        dst = s.get("dst") or ""
+        if not dst:
+            return False
+        left = re.search(r"(\S+)\s+$", src[:at])
+        right = re.match(r"\s+(\S+)", src[at + n:])
+        for nb, phrase, nb_at in ((left, (left.group(1) + " " + form) if left else "", left.start(1) if left else 0),
+                                  (right, (form + " " + right.group(1)) if right else "", at + n)):
+            if nb is None:
+                continue
+            word = nb.group(1)
+            if word[:1] != word[:1].lower() and mid(src[:nb_at] if nb is left else src[:at]) \
+                    and re.search(r"(?<!\w)" + re.escape(phrase) + r"(?!\w)", dst):
+                return True
+        return False
+
     def place(self, s, w):
         """Where the word stands in the sentence, as the sentence writes it
         (the answer): s["at"], s["len"], s["form"].  False where it cannot be
@@ -4526,6 +4700,12 @@ class _Builder:
         with a second harder word (`fallback`),
         the others' short ones too: they are read for a word those leave short of three.
         `enough`: stop once that many sure ones are kept (short_of_three's dry run)."""
+        if RULE_BLOCK_LIST and self.blocked:
+            keep = [s for s in cands if blocked_key(s["src"]) not in self.blocked]
+            if len(keep) < len(cands):
+                self.rule_counts["blocked (lib/words-blocked.json)"] += len(cands) - len(keep)
+                self.lost(w.key, "blocked", len(cands) - len(keep))
+                cands = keep
         for s in cands:
             if not s.get("low"):
                 s["low"] = self.too_hard(s, w)
@@ -4565,6 +4745,9 @@ class _Builder:
                 return False
             if not self.place(s, w):          # (it reads a direct pair's words as well)
                 self.lost(w.key, "not placed")
+                return False
+            if RULE_NAME_PER_SENTENCE and self.name_here(s, w):
+                self.lost(w.key, "a name in this sentence")
                 return False
             bag = frozenset(s.get("words") or ())
             if bag and near(bag):
@@ -4752,7 +4935,15 @@ class _Builder:
 
     def flags_of(self, pid):
         f = self.pfacts.get(pid) or self.pfacts.get(str(pid)) or {}
-        return int(f.get("f") or 0) if isinstance(f, dict) else 0
+        if not isinstance(f, dict):
+            return 0
+        bits = int(f.get("f") or 0)
+        if RULE_PICT_CATEGORY_FLAGS:
+            # fixes.md 29: ARASAAC's categories join its own flags (4714, "attack with a stick", is filed under
+            # "gender violence" without the violence flag): the generator never shows either (wordgen.SENSITIVE)
+            for c in f.get("c") or ():
+                bits |= _CATEGORY_FLAGS.get(c, 0)
+        return bits
 
     def topics_of(self, w, gloss, picts):
         out = set()

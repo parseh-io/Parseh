@@ -17,6 +17,7 @@ sys.path.insert(0, HERE)
 from test_wordpack import CANE, FILLER_IT, ITALIAN_DICT, PIANO_PLAN, Tree   # noqa: E402
 from test_outside_pack import COVOST_CREDIT, GV_CREDIT, TATOEBA_FORNO, add_outside   # noqa: E402
 import wordpack      # noqa: E402
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 GV_COLL = ("globalvoices", 2, "Global Voices", "CC BY 3.0", "pairs", {"name": "Global Voices",
                                                                        "licence": "CC BY 3.0"})
@@ -346,21 +347,28 @@ class Sorter(unittest.TestCase):
 
 class SorterBuilt(Built):
     def test_the_build_keeps_a_touched_sentence_unsorted(self):
-        # (B) on a built pack, no dictionary: every meaning is one the sentences gave; none is kept, and the
-        # word keeps its sentences, unsorted
+        # (B) on a built pack: the dictionary names piano "plan" and not "floor"; the meaning only the sentences
+        # gave (floor) is not kept, and its sentences stay, unsorted.  A word whose dictionary names no meaning
+        # the sentences have is not touched (as the dry run measured B)
         import wordsense
         from test_wordpack import PIANO_FLOOR
         self.corpus("it", "en", PIANO_PLAN + PIANO_FLOOR + FILLER_IT)
+        self.dictionary("it", [d for d in ITALIAN_DICT if d[1] != "piano"] + [(4, "piano", "noun", "plan, project", ["piani"])])
         with patch.object(wordsense, "RULE_SORT_DICTIONARY_ONLY", False):
             c = self.build()
-            before = [s["trans"] for s in self.sents(c, "piano")]
-            rows = c.execute("SELECT COUNT(*) FROM trans WHERE key = 'piano'").fetchone()[0]
-        self.assertTrue(rows and any(before), before)
+            before = {s["src"]: s["trans"] for s in self.sents(c, "piano")}
+            rows = {t for (t,) in c.execute("SELECT trans FROM trans WHERE key = 'piano'")}
+        self.assertIn("floor", rows)
         c = self.build()
-        after = [s["trans"] for s in self.sents(c, "piano")]
-        self.assertEqual(len(after), len(before))
-        self.assertFalse(any(after), after)
-        self.assertEqual(c.execute("SELECT COUNT(*) FROM trans WHERE key = 'piano'").fetchone()[0], 0)
+        after = {s["src"]: s["trans"] for s in self.sents(c, "piano")}
+        self.assertEqual(set(after), set(before))
+        self.assertEqual({t for t in after.values()} - {""}, {"plan"})
+        self.assertNotIn("floor", {t for (t,) in c.execute("SELECT trans FROM trans WHERE key = 'piano'")})
+        # no dictionary: B touches nothing
+        self.tearDown()
+        self.setUp()
+        self.corpus("it", "en", PIANO_PLAN + PIANO_FLOOR + FILLER_IT)
+        self.assertIn("floor", {s["trans"] for s in self.sents(self.build(), "piano")})
 
 
 
@@ -516,6 +524,203 @@ class PictureMatch(Tree):
         self.assertEqual(self.picts(RULE_PICT_OWN_POS=False)["gatto"], [20, 21])
         self.assertEqual(self.picts(RULE_PICT_TYPE56=False)["gatto"], [20, 25])
         self.assertEqual(self.picts(RULE_PICT_AS_WRITTEN=False)["tè"], [22, 23])
+
+
+
+class SoloCue(Tree):
+    """fixes.md 16 cue, the pack's side: a sentence with no translation filed under a translation only where its
+    sentences named it three times (RULE_SOLO_CUE_FROM_DICT), and admitted only for a form no other headword and
+    no name shares (RULE_SOLO_OWN_FORM)."""
+
+    def tearDown(self):
+        wordpack.TRACE = None
+        super().tearDown()
+
+    def build(self, *a, **kw):
+        from test_wordpack import Solo
+        return Solo.build_solo(self, *a, **kw)
+
+    def test_a_translation_of_one_sentence_is_no_meaning_to_file_it_under(self):
+        forno = [s for s in self.sents(self.build(), "forno") if s["source"] == 5]
+        self.assertEqual([s["trans"] for s in forno], ["", "", ""])       # oven: one translated sentence
+        self.assertEqual({json.loads(s["origin"])["sense"] for s in forno}, {"one"})
+        with patch.object(wordpack, "SOLO_CUE_MIN", 1):
+            forno = [s for s in self.sents(self.build(), "forno") if s["source"] == 5]
+            self.assertEqual([s["trans"] for s in forno], ["oven"] * 3)
+
+    def test_a_word_with_no_gloss_and_few_sentences_has_none(self):
+        meaning = wordpack._Builder.solo_meaning
+        import types
+        few = [types.SimpleNamespace(trans="oven", n=1)]
+        self.assertIsNone(meaning(few, []))
+        self.assertEqual(meaning(few, [("x", "oven")]), ("one", ""))
+        self.assertEqual(meaning([types.SimpleNamespace(trans="oven", n=3)], []), ("one", "oven"))
+        with patch.object(wordpack, "RULE_SOLO_CUE_FROM_DICT", False):
+            self.assertEqual(meaning(few, []), ("one", "oven"))
+
+    def test_only_a_form_nobody_else_has(self):
+        from test_wordpack import SOLOS
+        solos = [s for s in SOLOS if s[1] != 7008] + [
+            {"src": "Le chiese sono molto vecchie.", "src_no": None, "coll": "treebank", "grp": 3,
+             "ref": "ud:it_isdt:42", "licence": "CC BY-NC-SA 3.0",
+             "ana": json.dumps([["Le", "il", "DET"], ["chiese", "chiesa", "NOUN"]])}]
+        c = self.build(solos)
+        self.assertNotIn(5, {s["source"] for s in self.sents(c, "chiesa")})
+        self.assertGreaterEqual(wordpack.TRACE["chiesa"]["solo: a form another word or a name shares"], 1)
+        with patch.object(wordpack, "RULE_SOLO_OWN_FORM", False):
+            self.tearDown()
+            self.setUp()
+            c = self.build(solos)
+            self.assertIn(5, {s["source"] for s in self.sents(c, "chiesa")})
+
+
+
+class Matcher(Built):
+    """fixes.md 26 matcher: an expression that is no verb only where its pieces stand side by side
+    (RULE_EXPRESSION_ADJACENT); a name told in each sentence (RULE_NAME_PER_SENTENCE)."""
+    APART = [("Non ho tanto tempo, figurati meno soldi.", "I have little time, let alone money."),
+             ("Lui non ha tanto pane, figurati meno vino.", "He has little bread, let alone wine."),
+             ("Non ho tanto sonno, figurati meno fame.", "I am not sleepy, let alone hungry.")]
+    VERB = [("Tom diede tutto via ai poveri.", "Tom gave everything away to the poor."),
+            ("Lei diede subito via la bici.", "She gave away the bike at once."),
+            ("Mio nonno diede via la sua casa al mare.", "My grandfather gave away his house by the sea.")]
+    DICT = ITALIAN_DICT + [(30, "tanto meno", "adv", "let alone", []), (31, "tanto", "adv", "so much", []),
+                           (32, "meno", "adv", "less", [])]
+
+    def found(self, key, **kw):
+        self.corpus("it", "en", self.APART + self.VERB + FILLER_IT)
+        self.dictionary("it", self.DICT)
+        with contextlib.ExitStack() as st:
+            for name, value in kw.items():
+                st.enter_context(patch.object(wordpack, name, value))
+            return [s["src"] for s in self.sents(self.build(), key)]
+
+    def test_an_expression_that_is_no_verb_only_side_by_side(self):
+        self.assertEqual(self.found("tanto meno"), [])
+        self.assertTrue(self.found("tanto meno", RULE_EXPRESSION_ADJACENT=False))
+
+    def test_a_verbs_pieces_may_stand_apart(self):
+        self.assertIn(self.VERB[0][0], self.found("dare via"))
+
+    def test_a_name_in_one_sentence(self):
+        import types
+        b = object.__new__(wordpack._Builder)
+        b.L = types.SimpleNamespace(re_chars=None, noun_capitals=False)
+        w = types.SimpleNamespace(multi=0, key="ester", head="ester", pos="verb")
+
+        def at(src, form, dst=""):
+            return {"src": src, "at": src.index(form), "len": len(form), "dst": dst}
+        self.assertTrue(b.name_here(at("Margarita Ester Zavala era candidata.", "Ester"), w))
+        self.assertFalse(b.name_here(at("Ester è un verbo raro.", "Ester"), w))                  # a sentence's start
+        self.assertFalse(b.name_here(at("Mi piace ester qui.", "ester"), w))
+        do = types.SimpleNamespace(multi=0, key="do", head="do", pos="verb")
+        self.assertTrue(b.name_here(at("Festa a Natal, Rio Grande do Norte.", "do",
+                                       "A party in Natal, Rio Grande do Norte."), do))
+        self.assertFalse(b.name_here(at("Ti do il libro.", "do", "I give you the book."), do))
+        noun = types.SimpleNamespace(multi=0, key="frau", head="frau", pos="noun")
+        b.L.noun_capitals = True
+        self.assertFalse(b.name_here(at("Die alte Frau schläft.", "Frau"), noun))
+
+    def test_a_name_in_one_sentence_is_not_used(self):
+        rows = [("Margarita Ester Zavala era candidata alle elezioni.", "Margarita Ester Zavala was a candidate."),
+                ("Bisogna ester pronti a tutto oggi.", "One must be ready for anything today."),
+                ("Voglio ester qui con te domani.", "I want to be here with you tomorrow."),
+                ("Puoi ester sicuro di questo, amico.", "You can be sure of this, friend.")]
+        self.corpus("it", "en", rows + FILLER_IT)
+        self.dictionary("it", ITALIAN_DICT + [(40, "ester", "verb", "to be", [])])
+        self.assertNotIn(rows[0][0], [s["src"] for s in self.sents(self.build(), "ester")])
+        with patch.object(wordpack, "RULE_NAME_PER_SENTENCE", False):
+            self.assertIn(rows[0][0], [s["src"] for s in self.sents(self.build(), "ester")])
+
+
+
+class NoMeaningWords(Built):
+    """fixes.md 28 no-meaning-words: a word with no meaning and fewer than three sentences is left out
+    (RULE_NO_MEANING_FEW)."""
+    ROWS = [("Lo zeppelin vola sopra la città.", "The airship flies over the city.")]
+
+    def keys(self, **kw):
+        self.corpus("it", "en", PIANO_PLAN + self.ROWS + FILLER_IT)
+        self.dictionary("it", ITALIAN_DICT + [(50, "zeppelin", "noun", "", [])])
+        with contextlib.ExitStack() as st:
+            for name, value in kw.items():
+                st.enter_context(patch.object(wordpack, name, value))
+            c = self.build()
+        return {k for (k,) in c.execute("SELECT key FROM word")}, c
+
+    def test_left_out(self):
+        keys, c = self.keys()
+        self.assertIn("piano", keys)
+        self.assertNotIn("zeppelin", keys)
+        keys, c = self.keys(RULE_NO_MEANING_FEW=False)
+        self.assertIn("zeppelin", keys)
+        self.assertEqual(c.execute("SELECT gloss FROM word WHERE key='zeppelin'").fetchone()[0], "")
+        self.assertIsNone(c.execute("SELECT 1 FROM trans WHERE key='zeppelin'").fetchone())
+
+
+
+class BlockList(Built):
+    """fixes.md 29 block-list: the listed sentences never used (RULE_BLOCK_LIST, lib/words-blocked.json), the
+    dictionary's register tags in the pack (RULE_REGISTER_TAGS, table `register`), ARASAAC's categories joined to its
+    flags (RULE_PICT_CATEGORY_FLAGS)."""
+
+    def setUp(self):
+        super().setUp()
+        self.listed = os.path.join(self.tmp.name, "blocked.json")
+        with open(self.listed, "w", encoding="utf-8") as f:
+            json.dump({"format": 1, "sentences": [{"lang": "it", "src": PIANO_PLAN[1][0].upper()},
+                                                  {"lang": "fr", "src": PIANO_PLAN[2][0]}]}, f)
+        p = patch.object(wordpack, "BLOCKED_FILE", self.listed)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def srcs(self, **kw):
+        self.corpus("it", "en", PIANO_PLAN + FILLER_IT)
+        with contextlib.ExitStack() as st:
+            for name, value in kw.items():
+                st.enter_context(patch.object(wordpack, name, value))
+            return [s["src"] for s in self.sents(self.build(), "piano")]
+
+    def test_a_listed_sentence_is_never_used_whatever_its_case_and_spaces(self):
+        got = self.srcs()
+        self.assertNotIn(PIANO_PLAN[1][0], got)            # listed for Italian (in capitals)
+        self.assertIn(PIANO_PLAN[2][0], got)               # listed for another language only
+        self.assertIn(PIANO_PLAN[1][0], self.srcs(RULE_BLOCK_LIST=False))
+        self.assertEqual(wordpack.blocked_key("  Il  CANE\u00a0dorme "), "il cane dorme")
+
+    def test_the_repos_list(self):
+        with open(os.path.join(ROOT, "lib", "words-blocked.json"), encoding="utf-8") as f:
+            rows = json.load(f)["sentences"]
+        self.assertEqual(len(rows), 36)
+        self.assertEqual(len({(r["lang"], wordpack.blocked_key(r["src"])) for r in rows}), 36)
+
+    def test_register_tags(self):
+        import sqlite3
+        import lookup
+        self.corpus("it", "en", PIANO_PLAN + FILLER_IT)
+        self.dictionary("it", ITALIAN_DICT)
+        self.dictionary("en", [(1, "plan", "noun", "A drawing\nA scheme\nA rude word", [])])
+        for code, head, tags in (("it", "piano", "\nvulgar\n"), ("en", "plan", "\n\nderogatory,vulgar")):
+            d = sqlite3.connect(lookup.path_for(code))
+            d.execute("UPDATE entry SET sense_tags = ? WHERE headword = ?", (tags, head))
+            d.commit()
+            d.close()
+        c = self.build()
+        got = {(k, t): (tags, every) for k, t, tags, every in c.execute("SELECT * FROM register")}
+        self.assertEqual(got.get(("piano", "")), ("vulgar", 0))
+        self.assertEqual(got.get(("piano", "plan")), ("derogatory,vulgar", 0))
+        with patch.object(wordpack, "RULE_REGISTER_TAGS", False):
+            self.assertEqual(self.build().execute("SELECT COUNT(*) FROM register").fetchone()[0], 0)
+
+    def test_arasaacs_categories_join_its_flags(self):
+        b = object.__new__(wordpack._Builder)
+        b.pfacts = {"4714": {"f": 24, "c": ["verb", "gender violence"]}, "1": {"f": 0, "c": ["sexual practice"]},
+                    "2": {"f": 0, "c": ["animal"]}}
+        self.assertEqual(b.flags_of(4714), 24 | 32)
+        self.assertEqual(b.flags_of(1), 64)
+        self.assertEqual(b.flags_of(2), 0)
+        with patch.object(wordpack, "RULE_PICT_CATEGORY_FLAGS", False):
+            self.assertEqual(b.flags_of(4714), 24)
 
 
 if __name__ == "__main__":
