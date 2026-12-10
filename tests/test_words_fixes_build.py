@@ -723,5 +723,33 @@ class BlockList(Built):
             self.assertEqual(b.flags_of(4714), 24)
 
 
+
+class SpokenCandidate(Built):
+    """fixes.md 27 spoken-candidate: a Persian form the dictionary does not hold is the word the reader's spoken pass
+    reads it as, before the affix rules peel endings (RULE_SPOKEN_CANDIDATE)."""
+    ROWS = [("بیا امروز دیر نشیم و زود برویم.", "Let's not be late today and go early."),
+            ("اگر زود برویم دیر نشیم.", "If we go early we won't be late."),
+            ("امشب خسته نشیم بهتر است.", "Better we don't get tired tonight."),
+            ("ما امروز زود به خانه برویم.", "Let's go home early today.")]
+    DICT = [(1, "شدن", "verb", "to become", ["نشویم", "شد", "شوید"]), (2, "نشی", "noun", "north-east wind", []),
+            (3, "رفتن", "verb", "to go", ["برویم"]), (4, "امروز", "adv", "today", []), (5, "زود", "adv", "early", []),
+            (6, "دیر", "adj", "late", []), (7, "خسته", "adj", "tired", []), (8, "خانه", "noun", "house", [])]
+
+    def form(self, **kw):
+        import spoken
+        spoken.forget()
+        self.corpus("fa", "en", self.ROWS)
+        self.dictionary("fa", self.DICT)
+        with contextlib.ExitStack() as st:
+            for name, value in kw.items():
+                st.enter_context(patch.object(wordpack, name, value))
+            r = self.build("fa", "en").execute("SELECT key FROM form WHERE form = 'نشیم'").fetchone()
+        return r[0] if r else None
+
+    def test_the_spoken_reading_before_the_affix_rules(self):
+        self.assertEqual(self.form(), "شدن")
+        self.assertNotEqual(self.form(RULE_SPOKEN_CANDIDATE=False), "شدن")    # (نشی + م, or nothing)
+
+
 if __name__ == "__main__":
     unittest.main()

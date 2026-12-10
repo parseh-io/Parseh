@@ -138,6 +138,12 @@ REGISTER_TAGS = frozenset(("vulgar", "offensive", "slur", "derogatory", "ethnic 
 # (flags_of) -- RULE_PICT_CATEGORY_FLAGS
 RULE_PICT_CATEGORY_FLAGS = True
 _CATEGORY_FLAGS = {"gender violence": 1 << 5, "sexual crime": (1 << 5) | (1 << 6), "sexual practice": 1 << 6}
+# fixes.md 27 spoken-candidate (the owner, 2026-12-10, reversing the decision of 2026-12-04 that kept the reader's
+# normaliser out of the Words builder): a form the dictionary does not hold is first asked of the spoken pass
+# (lib/spoken.py), and its reading is the form's word before the affix rules peel endings (peel_rest,
+# spoken_entry); never for a form the door's own test takes for a name.  Persian only: no other language has spoken
+# rules -- RULE_SPOKEN_CANDIDATE
+RULE_SPOKEN_CANDIDATE = True
 # fixes.md 28 no-meaning-words: a word with no meaning (no gloss, no translation) and fewer than three sentences is
 # left out of the pack (per_word) -- RULE_NO_MEANING_FEW
 RULE_NO_MEANING_FEW = True
@@ -2178,6 +2184,40 @@ class _Builder:
             return self.is_name(w2, ws)
         return False
 
+    def spoken_entry(self, f):
+        """The dictionary entry the reader's spoken pass (lib/spoken.py, through lookup.look_up) reads a form as, for a
+        language with spoken rules (Persian today), or None: the first hit the pass itself made (it carries `spoken`),
+        on a headword of the dictionary that is no name's page and no piece's.  Cached."""
+        cache = self.__dict__.setdefault("_spoken_entry", {})
+        if f in cache:
+            return cache[f]
+        got = None
+        lk = self.lookup
+        if "has_spoken" not in self.__dict__:
+            try:
+                import spoken
+                self.has_spoken = bool(spoken.rules(lk, self.L))
+            except Exception:
+                self.has_spoken = False
+        if self.has_spoken:
+            try:
+                rows = (lk.look_up(self.L.code, f) or {}).get("words") or []
+            except Exception:
+                rows = []
+            for row in rows[:1]:
+                for h in row.get("hits") or ():
+                    if not h.get("spoken") or (h["spoken"].get("kind") == "entry"):
+                        continue
+                    ids = [e for e in self.by_head.get(self.fold_head(h.get("headword") or ""), ())
+                           if self.entries[e][1] not in _NOT_WORDS and self.entries[e][1] != "name"]
+                    pos = h.get("pos")
+                    ids = [e for e in ids if self.entries[e][1] == pos] or ids
+                    if ids:
+                        got = ids[0]
+                        break
+        cache[f] = got
+        return got
+
     def peel_rest(self, df, words, form_key, names):
         """A1: every corpus form the dictionary names under no headword and in
         no form row is given the headword the reader's affix rules reach
@@ -2211,6 +2251,18 @@ class _Builder:
                                    and self.df.get(f, 0) >= PEEL_NAME_MIN
                                    and self.peel(f) is not None and not self.form_is_name(f)):
                 continue
+            if RULE_SPOKEN_CANDIDATE and f not in names:
+                # THE NORMALISER'S READING BEFORE THE AFFIX RULES (fixes.md 27, the owner 2026-12-10): a spoken form
+                # the dictionary does not hold is the word the reader's spoken pass reads it as (نشیم: نشویم, شدن),
+                # not what peeling endings reaches (نشی, a north-east wind); never for a name
+                e = self.spoken_entry(f)
+                if e is not None and not self.form_is_name(f):
+                    w = self._word_for(e, words)
+                    w.forms.add(f)
+                    form_key[f] = w.key
+                    self.peeled[f] = "spoken"
+                    self.rule_counts["spoken candidate taken"] += 1
+                    continue
             e = self.peel(f)
             if e is None:
                 continue

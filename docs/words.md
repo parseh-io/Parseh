@@ -647,9 +647,13 @@ These run in `load_words`, where the words and their ranks are made, before any 
   not counted: Persian نیست, a form of هست, بودن, هستن, است and its own "annihilated", goes
   to هست), nor among grammar's words only. Catalan soc, era, estic, vas, pot, sap, vol, tens, he go to ser, estar, anar,
   poder, saber, voler, tenir, haver; Hindi सकता, आया, होता, कर to their verbs; Arabic أعرف, تفعل, نحب;
-  German einen, weiß; English are, longer; French est, une. Persian colloquial forms stay words of their own
-  (decided 2026-12-04): the reader's spoken pass (`lib/spoken.py`) is never a candidate, so کنه is کنه's and
-  not کردن's; Arabic وقد goes to قد (2.4, `peel(f, beyond=True)`). `has` gains
+  German einen, weiß; English are, longer; French est, une. A Persian colloquial form the dictionary holds
+  stays as the dictionary and its sentences decide (کنه is کنه's or کردن's by the contest); one the dictionary
+  does not hold is read by the reader's spoken pass (`lib/spoken.py`) before the affix rules peel endings, so
+  نشیم is شدن's (نشویم) and not the north-east wind نشی (decided by the owner on 2026-12-10, reversing the decision
+  of 2026-12-04 that kept the spoken pass out of the builder: `peel_rest`, `spoken_entry`,
+  `RULE_SPOKEN_CANDIDATE`; never for a form the door's name test takes for a name); Arabic وقد goes to قد
+  (2.4, `peel(f, beyond=True)`). `has` gains
   nothing; `_Builder.contested` and `regrouped` hold what was decided, for the evaluation.
 - **German nouns and verb forms by the capital, sentence by sentence** (2.2, `split_by_case`, for a
   language whose `lib/languages.json` entry says `noun_capitals`). Where a form is a capitalised noun's and a
@@ -1136,7 +1140,7 @@ Italian 48 s at 460 MB, Japanese 92 s at 666 MB, both finished. A phone's core i
 slower, so a phone builds Italian in about two to three minutes and Japanese in three to six; a
 real phone is the owner's to try.
 
-### The builder uses no analyzer (decided 2026-12-04)
+### The builder uses no analyzer (decided 2026-12-04); Persian's spoken pass is a candidate (decided 2026-12-10)
 
 A pack is built the same whether Settings → Linguistic analysis has installed an analyzer or not, for
 every language, Persian included: `lib/wordpack.py` never imports `analyzer` (held by
@@ -1146,6 +1150,15 @@ never loads it). The second evaluation measured it before it was taken out: −8
 levels 1–3 a pair, the same named checks passing, builds one to eight times longer. What stays is a
 collection's own analysis: a treebank sentence's lemma (`solo.ana`) still says whose a shared form is
 (`whose`). The reading help's analyzer is untouched.
+
+The reader's spoken pass (`lib/spoken.py`, the colloquial normaliser, which is no analyzer and ships with Parseh)
+was kept out of the builder by the same decision of 2026-12-04. The owner reversed that part on 2026-12-10 (the
+Words evaluation, `fixes.md` 27: بهت and نشیم taught as the words the affix rules happened to reach): a Persian form
+the dictionary does not hold is first asked of the spoken pass, and its reading is the form's word before the affix
+rules peel endings (`spoken_entry`, `peel_rest`, `RULE_SPOKEN_CANDIDATE`, default on). It is asked only for such a
+form, and never for one the door's own name test takes for a name: the pass was wrong on names and misspellings
+in translated text. A form the dictionary holds (بهت, its own page "consternation") is still the dictionary's and
+its sentences'.
 
 ### A sentence goes to a meaning only when its translation supports it (lane C, a0.8.1, workstream 3)
 
@@ -2438,6 +2451,8 @@ The block list (29) always removes.
 - **Interjections** (21): a form of an interjection left out stays the form of another word the dictionary makes
   it a form of (Spanish vamos, ir) -- never a name's, an abbreviation's or a symbol's page
   (`interjection_fallback`, `RULE_INTERJECTION_FALLBACK`).
+- **Persian spoken forms** (27): a form the dictionary does not hold is read by the spoken pass before the affix
+  rules peel it (`spoken_entry`, `RULE_SPOKEN_CANDIDATE`; see "The builder uses no analyzer" below).
 - **A word with no meaning** (28): a word with no gloss, no translation and fewer than three sentences is left out
   (`RULE_NO_MEANING_FEW`).
 - **Register** (29): the table `register (key, trans, tags, every)` carries the dictionary's tags vulgar,
