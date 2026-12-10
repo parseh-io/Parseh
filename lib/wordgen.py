@@ -271,6 +271,65 @@ def script_twins(pack, key, answer, code):
     return [fold(f, code) for f in out]
 
 
+# fixes.md 15 spoken-near: a typed spoken form of a written answer, or the written form of a spoken one, is "another
+# word is wanted" (a second try), not one letter off or wrong
+RULE_SPOKEN_NEAR = True
+# THE TURKISH SPOKEN PRESENT (fixes.md 15): -iyorum said and typed -iyom, -iyorsun -iyon, -iyoruz -iyoz, -iyor -iyo
+# before anything else.  Both sides are brought to the spoken form and compared.
+_TR_YOR = ((re.compile(r"yorsunuz"), "yonuz"), (re.compile(r"yorsun"), "yon"), (re.compile(r"yorum"), "yom"),
+           (re.compile(r"yoruz"), "yoz"), (re.compile(r"yor"), "yo"))
+
+
+def _tr_spoken(w):
+    for pat, rep in _TR_YOR:
+        w = pat.sub(rep, w)
+    return w
+
+
+def spoken_formal(word, code):
+    """The written forms a spoken word stands for, folded as judge_fold folds (fixes.md 15): Persian, from its tables
+    (lib/lang/fa.spoken.words.tsv, a word's row; lib/lang/fa.spoken.verbs.tsv through lib/spokenverb.py, a verb's
+    forms) -- the same tables the reader's spoken pass reads; {} for a language with no such tables."""
+    import lookup                                              # noqa: E402
+    L = languages.get_or_default(code)
+    try:
+        import spoken as spoken_module                         # noqa: E402
+        R = spoken_module.rules(lookup, L)
+    except Exception:                                          # noqa: BLE001 -- the tables are a help, never a fault
+        R = None
+    if R is None:
+        return set()
+    key = lookup._fold(lookup._bare(word or "", L), L)
+    out = set()
+    for row in R.words.get(key, ()):
+        if row.kind in ("word", "phrase"):
+            out.add(judge_fold(row.formal, code))
+    if R.verbs is not None:
+        try:
+            out |= {judge_fold(vf.formal, code) for vf in R.verbs.analyze(word)}
+        except Exception:                                      # noqa: BLE001
+            pass
+    out.discard("")
+    return out
+
+
+def spoken_twin(typed, answers, code):
+    """Is `typed` the spoken twin of one of `answers`, or the written twin of a spoken one (fixes.md 15)?  Persian by
+    its tables (spoken_formal), Turkish by the rule for -yor; no other language has either."""
+    if not RULE_SPOKEN_NEAR or not typed:
+        return False
+    base = _base(code)
+    t = judge_fold(typed, code)
+    acc = [judge_fold(a, code) for a in answers if a]
+    if base == "tr":
+        return any(a != t and _tr_spoken(a) == _tr_spoken(t) for a in acc)
+    if base == "fa":
+        if acc and spoken_formal(t, code) & set(acc):
+            return True
+        return any(t in spoken_formal(a, code) for a in acc)
+    return False
+
+
 def _edits1(a, b):
     """Whether a and b are exactly one edit apart (insert, delete, change, swap)."""
     if a == b:
@@ -332,6 +391,9 @@ def judge_detail(code, accept, near, typed):
         if st in {spelling_fold(a, code) for a in near or () if a}:
             out["verdict"] = "near"
             return out
+    if spoken_twin(typed, list(accept or ()), code):
+        out["verdict"] = "near"
+        return out
     if any(len(a) >= 3 and _edits1(t, a) for a in acc):
         out["verdict"] = "typo"
     return out

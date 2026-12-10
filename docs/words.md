@@ -1528,7 +1528,12 @@ the analyzer). **Right, mind the spelling** (`RULE_FOLD_SPELLING`, `SPELLING`, `
 but for the accents of fr es ca it de tr en, the hamza's seats, ة for ه or ى for ي (Arabic; Persian the seats
 and ة), the nukta (Hindi) or Turkish's dotless ı is `{"verdict": "right", "spelling": true}`: it counts as
 right, and the page says "Right — mind the spelling" with the answer as written. Order: right, near, right
-but for the spelling, near but for the spelling (near), typo, wrong. `found_in` (recall) folds as `judge_fold`.
+but for the spelling, near but for the spelling (near), a spoken twin (near), typo, wrong. `found_in` (recall) folds as `judge_fold`.
+**A spoken twin is "another word is wanted"** (a0.8.3, fixes.md 15 `spoken-near`, `RULE_SPOKEN_NEAR`, on):
+`spoken_twin` -- Persian by the tables the reader's spoken pass reads (`spoken_formal`: a word's row of
+`lib/lang/fa.spoken.words.tsv`, a verb's forms through `lib/spokenverb.py`), both ways (کارخونه typed for
+کارخانه, یک typed for یه); Turkish by the rule for -yor (`_tr_spoken`: geliyom for geliyorum). No other
+language has such tables: nothing changes there.
 The dictionary's own fold (`lookup._fold`) is unchanged: the pack's keys are made with it.
 
 As built (lane D):

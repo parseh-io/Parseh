@@ -221,5 +221,32 @@ class TypedMeaning(Tmp):
             self.assertEqual(wordgen.judge("it", ex["accept"], ex["near"], "pomo"), "wrong")
 
 
+# ---------------------------------------------------------------- 15 spoken-near
+
+class SpokenNear(unittest.TestCase):
+    """fixes.md 15 `spoken-near`: a typed spoken twin of a written answer, and the written twin of a spoken one, is
+    "another word is wanted": Persian from lib/lang/fa.spoken.*.tsv, Turkish by the rule for -yor."""
+
+    def test_persian_both_ways(self):
+        self.assertEqual(wordgen.judge("fa", ["کارخانه"], [], "کارخونه"), "near")    # a0.8.2: typo
+        self.assertEqual(wordgen.judge("fa", ["متشکرم"], [], "مچکرم"), "near")       # a0.8.2: wrong
+        self.assertEqual(wordgen.judge("fa", ["دارد"], [], "داره"), "near")          # a verb, by its table
+        self.assertEqual(wordgen.judge("fa", ["یه"], [], "یک"), "near")              # the written twin
+        self.assertEqual(wordgen.judge("fa", ["کارخانه"], [], "مدرسه"), "wrong")
+
+    def test_turkish_yor(self):
+        self.assertEqual(wordgen.judge("tr", ["geliyorum"], [], "geliyom"), "near")
+        self.assertEqual(wordgen.judge("tr", ["gidiyorsun"], [], "gidiyon"), "near")
+        self.assertEqual(wordgen.judge("tr", ["geliyo"], [], "geliyor"), "near")
+
+    def test_no_other_language_and_the_constant(self):
+        self.assertEqual(wordgen.judge("it", ["dorme"], [], "dormo"), "typo")
+        old = wordgen.RULE_SPOKEN_NEAR
+        self.addCleanup(setattr, wordgen, "RULE_SPOKEN_NEAR", old)
+        wordgen.RULE_SPOKEN_NEAR = False
+        self.assertEqual(wordgen.judge("fa", ["کارخانه"], [], "کارخونه"), "typo")
+        self.assertEqual(wordgen.judge("tr", ["geliyorum"], [], "geliyom"), "wrong")
+
+
 if __name__ == "__main__":
     unittest.main()
