@@ -2157,6 +2157,13 @@ with a sentence on what it is for, saved at once.
   examples, the person's own glossed chunks; never a pivot, a sentence with no translation, a machine's reading, nor a
   word's own sentence added by hand with no translation). A word with none gives None: it is not asked, and
   `wordstore._new_candidates(recall=True)` never brings it in as new (`_Info.recallable`);
+- **the usual equivalent first** (a0.8.3, fixes.md 25 `recall`, `RULE_RECALL_USUAL_FIRST`, on): among those, the
+  sentences filed under a translation of which the word has at least half as many sentences as the pack's commonest
+  word for it (`recall_usual`; an unsorted sentence marks no word and is not one of them) are asked first; the others
+  only for a word that has none. A rank, not a removal: measured on the a0.8.2 packs, keeping only the usual
+  equivalent would have left 30 to 64 % of the recall sentences (strict: 22 to 54 %) and taken recall away from 8 to
+  31 % of the words of levels 1 to 3 (strict: 21 to 47 %), against a fault the evaluation found in 15.9 % of recall
+  exercises. `recallable` (which words recall may bring in) is unchanged;
 - **the lighter step**: a word never answered (stage "new") is asked once in the typed cloze (form 2; form 1 where
   typing is off), its sentence's translation as the cue; from its next showing on it is the **recall card** (form 9).
   A word already met -- learned the door's way -- is a recall card at once, when it is next due;

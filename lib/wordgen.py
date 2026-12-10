@@ -107,6 +107,9 @@ RULE_PICTURE_ORDER = True
 # fixes.md 19 option-form: a meaning choice's wrong options in the right one's form (English glosses, by their ending)
 # where three exist, else today's
 RULE_OPTION_FORM = True
+# fixes.md 25 recall, measured and built as a rank (no removal): recall asks first from the sentences where the word is
+# the usual equivalent of the marked gloss word (recall_usual), from the others only when the word has none
+RULE_RECALL_USUAL_FIRST = True
 # fixes.md 12 typed-meaning (A): on a typed word card ("Type the word", "Type the word for the picture") another
 # form or a synonym of the word ("another word is wanted") is right
 RULE_TYPED_CARD_NEAR_RIGHT = True
@@ -155,6 +158,24 @@ def recall_ok(s):
     -- Tatoeba's direct translations, Wiktionary's examples, the person's own glossed chunks; never a translation
     through a third language, a sentence with no translation, nor a machine's reading."""
     return s is not None and s["source"] < PIVOT and bool(s.get("dst"))
+
+
+def recall_usual(pack, key, cands):
+    """The sentences of `cands` in which the word is the usual equivalent of the marked gloss word (fixes.md 25
+    `recall`): filed under a translation (`trans`) of which the word has at least half as many sentences as the pack's
+    word with the most.  A sentence filed under none marks no word, and is not one of them."""
+    mine = {t: n or 0 for t, n in pack.execute("SELECT trans, n FROM trans WHERE key = ?", (key,))}
+    best, out = {}, []
+    for x in cands:
+        t = x.get("trans")
+        if not t or t not in mine:
+            continue
+        if t not in best:
+            row = pack.execute("SELECT max(n) FROM trans WHERE trans = ?", (t,)).fetchone()
+            best[t] = (row[0] or 0) if row else 0
+        if best[t] and mine[t] * 2 >= best[t]:
+            out.append(x)
+    return out
 
 
 def fold_text(text, code):
@@ -1889,6 +1910,11 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
         # only a sentence a person translated: a word with none is not asked in recall (wordstore leaves it out of
         # the new words, and the pair's page counts it), never taught another way inside it
         cands = [x for x in cands if recall_ok(x)]
+        if RULE_RECALL_USUAL_FIRST and pack is not None:
+            # A RANK, NOT A REMOVAL (fixes.md 25, measured): the sentences where the word is the usual equivalent of
+            # the marked gloss word first, the others only for a word that has none of them
+            usual = recall_usual(pack, word["key"], cands)
+            cands = usual or cands
     if added and added.get("sentence") and not cands and not recall:
         own = _clean(added["sentence"])
         at = own.casefold().find(word["head"].casefold())

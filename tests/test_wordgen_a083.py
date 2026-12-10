@@ -407,5 +407,36 @@ class OptionForm(Tmp):
         self.assertEqual(self.options(c), ["jump", "swim", "walk"])
 
 
+# ---------------------------------------------------------------- 25 recall
+
+class Recall(Tmp):
+    """fixes.md 25 `recall`, built as a rank: recall asks first where the word is the usual equivalent of the marked
+    gloss word (at least half the sentences of the pack's commonest word for that translation)."""
+
+    def test_the_usual_equivalent_first(self):
+        c = self.pack(lambda path: F.make(path, "it", "en", [
+            F.W("cagnolino", 300, [("dog", "dog", 1), ("puppy", "puppy", 4)], pos="noun", gloss="puppy", sents=[
+                F.S("Il cagnolino dorme qui.", "The dog sleeps here.", "cagnolino", "dog", "dog"),
+                F.S("Il cagnolino gioca ora.", "The puppy plays now.", "cagnolino", "puppy", "puppy")]),
+            F.W("cane", 120, [("dog", "dog", 10)], pos="noun", gloss="dog")]))
+        cfg = {"lang": "it", "gloss": "en", "practice": "recall"}
+
+        def drawn():
+            return {wordgen.make(c, "cagnolino", MATURE, cfg, set(), "r%d" % i)["trans"] for i in range(40)}
+        self.assertEqual(drawn(), {"puppy"})                                             # a0.8.2: dog and puppy
+        old = wordgen.RULE_RECALL_USUAL_FIRST
+        self.addCleanup(setattr, wordgen, "RULE_RECALL_USUAL_FIRST", old)
+        wordgen.RULE_RECALL_USUAL_FIRST = False
+        self.assertEqual(drawn(), {"dog", "puppy"})
+
+    def test_a_word_with_none_keeps_its_recall(self):
+        c = self.pack(lambda path: F.make(path, "it", "en", [
+            F.W("cagnolino", 300, [("dog", "dog", 1)], pos="noun", gloss="puppy", sents=[
+                F.S("Il cagnolino dorme qui.", "The dog sleeps here.", "cagnolino", "dog", "dog")]),
+            F.W("cane", 120, [("dog", "dog", 10)], pos="noun", gloss="dog")]), "b.db")
+        ex = wordgen.make(c, "cagnolino", MATURE, {"lang": "it", "gloss": "en", "practice": "recall"}, set(), "s")
+        self.assertEqual(ex["form"], 9)
+
+
 if __name__ == "__main__":
     unittest.main()
