@@ -97,6 +97,13 @@ PICTURE = "images/arasaac-%d.png"
 # fixes.md 7 gloss-first: a word on its own (a card, a match) shows the dictionary's gloss first, and a translation
 # row only where it is a dictionary line's (word_alone_meanings)
 RULE_GLOSS_FIRST = True
+# fixes.md 5 picture-per-meaning (a): no hint picture (forms 1, 2, 5) for a word with two or more meanings in the pack
+RULE_HINT_ONE_MEANING = True
+# fixes.md 5 picture-per-meaning (b): in a pair glossed in English, no hint picture beside a sentence filed under
+# another meaning than the gloss begins with.  Off, as the brief says.
+RULE_HINT_GLOSS_MEANING = False
+# fixes.md 6 picture-match R: another order among a word's pictures, no removal (_pictures)
+RULE_PICTURE_ORDER = True
 # fixes.md 12 typed-meaning (A): on a typed word card ("Type the word", "Type the word for the picture") another
 # form or a synonym of the word ("another word is wanted") is right
 RULE_TYPED_CARD_NEAR_RIGHT = True
@@ -761,18 +768,69 @@ def _topics(pack, key):
     return {r[0] for r in pack.execute("SELECT topic FROM topic WHERE key = ?", (key,))}
 
 
-def _pictures(pack, key, here=None):
+_PICT_COLS = {}
+
+
+def _pict_cols(pack):
+    """The optional columns of the pack's `pict` table that order a word's pictures (fixes.md 6 R), as lane 1's
+    builder may write them: `spelled` (1: the keyword is the word as written, no fold of accents or hamza), `fits` (1:
+    the pictogram's ARASAAC type fits the word's part of speech), `first` (1: the word is the pictogram's first
+    keyword).  A pack without them (every a0.8.2 pack) has none."""
+    try:
+        have = {r[1] for r in pack.execute("PRAGMA table_info(pict)")}
+    except Exception:                                          # noqa: BLE001
+        return ()
+    return tuple(c for c in ("spelled", "fits", "first") if c in have)
+
+
+def _pictures(pack, key, here=None, head=None, code=""):
     """The pictograms a word may be shown with, the best first: never a flagged
     one; a word naming exactly one pictogram before a word naming several.
 
     `here`: the pictures on this disk (arasaacsearch.pictured()), or None not to
     ask.  A pack names the pictograms of its words whether or not their pictures
     were fetched -- a device holds a pack a computer built -- and an exercise
-    showing a picture that is not here shows a broken image."""
-    rows = pack.execute("SELECT pid, names, flags FROM pict WHERE key = ? ORDER BY names, pid",
-                        (key,)).fetchall()
-    return [(pid, names) for pid, names, flags in rows if not (flags or 0) & SENSITIVE
-            and (here is None or pid in here)]
+    showing a picture that is not here shows a broken image.
+
+    THE ORDER R (fixes.md 6, RULE_PICTURE_ORDER, no removal): the word's spelling as written, a type that fits, the
+    word as the picture's first keyword, then the number -- from the pack's own columns where it has them
+    (_pict_cols), else, for `head`, the spelling and the first keyword from ARASAAC's words where they are installed
+    here (picture_entries); a pack and a computer with neither keep a0.8.2's order (names, then the number)."""
+    cols = _pict_cols(pack) if RULE_PICTURE_ORDER else ()
+    rows = pack.execute("SELECT pid, names, flags%s FROM pict WHERE key = ? ORDER BY names, pid"
+                        % "".join(", " + c for c in cols), (key,)).fetchall()
+    rows = [r for r in rows if not (r[2] or 0) & SENSITIVE and (here is None or r[0] in here)]
+    if RULE_PICTURE_ORDER and len(rows) > 1:
+        if cols:
+            ix = {c: 3 + i for i, c in enumerate(cols)}
+            rows.sort(key=lambda r: tuple(-(r[ix[c]] or 0) if c in ix else 0
+                                          for c in ("spelled", "fits", "first")) + (r[0],))
+        elif head:
+            facts = {r[0]: picture_entries(r[0], code) for r in rows}
+            if any(facts.values()):
+                want = (head or "").casefold()
+                folded = fold(head, code) if code else want
+
+                def order(r):
+                    ents = facts.get(r[0]) or []
+                    spelled = any((k or "").casefold() == want for k, _t in ents)
+                    first = bool(ents) and fold(ents[0][0] or "", code) == folded
+                    return (0 if spelled else 1, 0, 0 if first else 1, r[0])
+                rows.sort(key=order)
+    return [(r[0], r[1]) for r in rows]
+
+
+def picture_entries(pid, code):
+    """ARASAAC's keywords of a pictogram in a language, in its own order, as [(keyword, type)]; [] where its words are
+    not installed here.  Tests replace this."""
+    try:
+        import arasaacsearch                                   # noqa: E402
+        idx = arasaacsearch._index(languages.get_or_default(code).code.split(".")[0])
+        if idx is None:
+            return []
+        return [(e.get("k") or "", e.get("t")) for e in idx.words.get(int(pid)) or () if isinstance(e, dict)]
+    except Exception:                                          # noqa: BLE001 -- a help, never a fault
+        return []
 
 
 def _script(ch):
@@ -1009,7 +1067,7 @@ def _distractors(pack, word, n, rng, *, mature=False, want="head", avoid_keys=()
                 if not val or val.casefold() in right or t[0]["trans"] in avoid_trans:
                     continue
             elif want == "pict":
-                p = _pictures(pack, k, here)
+                p = _pictures(pack, k, here, head, code)
                 if not p:
                     continue
                 val = p[0][0]
@@ -1624,7 +1682,7 @@ def _match(pack, word, cfg, direction, off, here, code, gloss, mrng, added=None)
         return (w or {}).get("gloss") if w and w.get("gloss") and not _NOTE.match(w["gloss"]) else ""
 
     def pic_of(k):
-        p = _pictures(pack, k, here)
+        p = _pictures(pack, k, here, (_word(pack, k) or {}).get("head"), code)
         return p[0][0] if p else None
 
     mine = _topics(pack, word["key"]) - set(cfg.get("shelf_off") or ())
@@ -1814,13 +1872,18 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
     # (wordstore leaves it out of the new words too).  A meaning the learner typed for a word
     # they added is theirs, not the door's dictionary: such a word keeps its gloss card.
     alone = lowest >= ALONE
-    pics = _pictures(pack, word["key"], here) if pack is not None and alone else []
+    pics = _pictures(pack, word["key"], here, word.get("head"), code) if pack is not None and alone else []
     pic = pics[0][0] if pics else None
     one_pic = bool(pics) and pics[0][1] == 1
     typed_meaning = [added["meaning"]] if added and added.get("meaning") else []
     # "Pictograms as hints" is the setting's whole meaning: off, it takes the picture off forms
     # 1, 2 and 5 only.  Forms 7 and 8, where the picture is the question, stay.
     hint_pic = pic if cfg.get("pictures", True) else None
+    if hint_pic and RULE_HINT_ONE_MEANING and len({t["trans"] for t in trans}) >= 2:
+        # A WORD OF SEVERAL MEANINGS HAS NO HINT PICTURE (fixes.md 5 (a)): its pictograms are the word's, not a
+        # meaning's, and beside a sentence of another meaning the picture shows the wrong one.  The picture
+        # exercises keep it: there the picture is the question.
+        hint_pic = None
 
     fb = meanings[0] if meanings else None
     # every meaning the pack gives, whatever a card shows of them: a typed meaning is right if it is any of them
@@ -1944,6 +2007,13 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
         help_keys = [h["key"] for h in helps]
         before, after = src[:s["at"]], src[s["at"] + s["len"]:]
         show_pic = hint_pic if hinted and form in (1, 2, 5) else None
+        if show_pic and RULE_HINT_GLOSS_MEANING and s.get("trans") \
+                and languages.get_or_default(gloss).code.split(".")[0] == "en":
+            # fixes.md 5 (b), off by default: in a pair glossed in English, none beside a sentence filed under another
+            # meaning than the one the dictionary's gloss begins with (its first line's translation, dict_sense 0)
+            first = [t["trans"] for t in trans if t.get("dict_sense") == 0]
+            if first and s["trans"] not in first:
+                show_pic = None
         hit = s["hit"] if (form in (1, 9) or (form == 2 and hinted)) else ""
         glossline = _glossline(s["dst"], hit, G)
         # THE TARGET SENTENCE'S READING OR TRANSLITERATION (the specification's modifiers: "where the

@@ -297,5 +297,78 @@ class GlossFirst(Tmp):
         self.assertEqual(t2.shown, "snored")                                             # the sentences' own
 
 
+# ---------------------------------------------------------------- 5 picture-per-meaning, and 6's order R
+
+class PicturePerMeaning(Tmp):
+    """fixes.md 5 `picture-per-meaning`: (a) no hint picture for a word with two or more meanings in the pack; (b),
+    off by default, none beside a sentence of another meaning than the gloss begins with.  The picture exercises keep
+    the picture."""
+
+    def setUp(self):
+        super().setUp()
+        self.p = self.pack(F.italian, "it.db")
+        self.p.execute("INSERT INTO pict VALUES ('banca', 3000, 1, 0)")
+        self.p.execute("UPDATE trans SET dict_sense = 0 WHERE key = 'banca' AND trans = 'bank'")
+        self.p.commit()
+        self.cfg = {"lang": "it", "gloss": "en"}
+
+    def test_a_no_hint_for_a_word_of_two_meanings(self):
+        ex = wordgen.make(self.p, "banca", None, self.cfg, set(), "s")
+        self.assertEqual(ex["form"], 1)
+        self.assertIsNone(ex["hint"]["picture"])                                   # a0.8.2: 3000
+        self.assertNotIn("arasaac-3000", ex["markdown"])
+        one = wordgen.make(self.p, "cane", None, self.cfg, set(), "s")
+        self.assertEqual(one["hint"]["picture"], 2317)                             # one meaning: kept
+        old = wordgen.RULE_HINT_ONE_MEANING
+        self.addCleanup(setattr, wordgen, "RULE_HINT_ONE_MEANING", old)
+        wordgen.RULE_HINT_ONE_MEANING = False
+        self.assertEqual(wordgen.make(self.p, "banca", None, self.cfg, set(), "s")["hint"]["picture"], 3000)
+
+    def test_b_off_by_default_and_what_it_does_on(self):
+        self.assertFalse(wordgen.RULE_HINT_GLOSS_MEANING)
+        for name, value in (("RULE_HINT_ONE_MEANING", False), ("RULE_HINT_GLOSS_MEANING", True)):
+            self.addCleanup(setattr, wordgen, name, getattr(wordgen, name))
+            setattr(wordgen, name, value)
+        got = {}
+        for i in range(80):
+            ex = wordgen.make(self.p, "banca", None, self.cfg, set(), "b%d" % i)
+            if ex["form"] == 1:
+                got[ex["trans"]] = ex["hint"]["picture"]
+        self.assertEqual(got.get("bench", "never"), None)
+        self.assertEqual(got.get("bank"), 3000)
+
+
+class PictureOrder(Tmp):
+    """fixes.md 6 `picture-match`, its order R (no removal): the spelling as written, a type that fits, the word as
+    the picture's first keyword, then the number -- from the pack's columns where it has them, else from ARASAAC's
+    words installed here."""
+
+    def setUp(self):
+        super().setUp()
+        self.p = self.pack(F.italian, "it.db")
+        # cavallo: 2320 (names 2) and 9999 (sensitive, never); add 2390 and 2310 (names 1, lower number)
+        self.p.execute("INSERT INTO pict VALUES ('cavallo', 2390, 1, 0)")
+        self.p.execute("INSERT INTO pict VALUES ('cavallo', 2310, 1, 0)")
+        self.p.commit()
+
+    def test_columns_of_the_pack(self):
+        self.assertEqual([p for p, _n in wordgen._pictures(self.p, "cavallo")], [2310, 2390, 2320])   # a0.8.2
+        for col in ("spelled", "fits", "first"):
+            self.p.execute("ALTER TABLE pict ADD COLUMN %s INTEGER NOT NULL DEFAULT 0" % col)
+        self.p.execute("UPDATE pict SET spelled = 1 WHERE key = 'cavallo' AND pid IN (2320, 2390)")
+        self.p.execute("UPDATE pict SET first = 1 WHERE key = 'cavallo' AND pid = 2390")
+        self.assertEqual([p for p, _n in wordgen._pictures(self.p, "cavallo")], [2390, 2320, 2310])
+        old = wordgen.RULE_PICTURE_ORDER
+        self.addCleanup(setattr, wordgen, "RULE_PICTURE_ORDER", old)
+        wordgen.RULE_PICTURE_ORDER = False
+        self.assertEqual([p for p, _n in wordgen._pictures(self.p, "cavallo")], [2310, 2390, 2320])
+
+    def test_arasaacs_words_where_the_pack_has_no_columns(self):
+        words = {2310: [("cavalla", 2)], 2390: [("Cavallo", 2)], 2320: [("cavallo", 2), ("destriero", 2)]}
+        with mock.patch.object(wordgen, "picture_entries", lambda pid, code: words.get(pid, []), create=True):
+            got = [p for p, _n in wordgen._pictures(self.p, "cavallo", None, "cavallo", "it")]
+        self.assertEqual(got, [2320, 2390, 2310])                                  # a0.8.2: 2310 first
+
+
 if __name__ == "__main__":
     unittest.main()

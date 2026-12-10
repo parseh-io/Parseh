@@ -1561,6 +1561,18 @@ As built (lane D):
   new words (`_Pack.with_source`). A word added by hand with a meaning the learner typed keeps its gloss card
   (form 6): that meaning is the learner's, not the dictionary's.
 - `pictures` false takes the pictogram off forms 1, 2 and 5 (the hint) only: forms 7 and 8 stay.
+- **A hint picture only for a word of one meaning** (a0.8.3, fixes.md 5 `picture-per-meaning`): a word's
+  pictograms are stored per word, not per meaning, so a word with two or more translations in the pack has no
+  hint picture on forms 1, 2 and 5 (`RULE_HINT_ONE_MEANING`, on); its picture exercises (7, 8, a match) keep
+  it. Rule (b), `RULE_HINT_GLOSS_MEANING`, off: in a pair glossed in English, no hint beside a sentence filed
+  under another meaning than the dictionary's first line's (`trans.dict_sense` 0). The guide no longer says
+  the hint picture tells the sense apart.
+- **The order of a word's pictures** (a0.8.3, fixes.md 6 R, `RULE_PICTURE_ORDER`, on; no picture is removed by
+  it): `_pictures` orders by the word's spelling as written, a type that fits, the word as the picture's first
+  keyword, then the number -- from the pack's optional `pict` columns `spelled`, `fits`, `first` (INTEGER 0/1,
+  written by the builder where it has them), else, with no such columns, the spelling and the first keyword from
+  ARASAAC's words installed on this computer (`picture_entries`); with neither, a0.8.2's order (`names`, then the
+  number).
 - The matched gloss word (`sent.hit`) is highlighted on form 1 and on form 2 while hinted: bold in a
   left-to-right gloss, and in a right-to-left gloss (one `{rtl}` run, where bold is not read) the line becomes
   one segmented colour run, `[[before[hit]{crimson}after]]` (`_glossline`). The page's Hint offers the
