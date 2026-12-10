@@ -13,6 +13,7 @@ import os
 import sqlite3
 import sys
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -124,6 +125,8 @@ class Compound(Tree):
         self.assertIn("[rufe]{crimson}", ex["markdown"])
         self.assertIn("[an]{crimson}", ex["markdown"])
 
+    # its fixture's words have no meaning and fewer than three sentences: fixes.md 28 would leave them out
+    @mock.patch.object(wordpack, "RULE_NO_MEANING_FEW", False)
     def test_english_give_up(self):
         self.corpus("en", "it", GIVE_UP)
         self.dictionary("en", GIVE_UP_DICT)
