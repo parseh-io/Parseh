@@ -986,6 +986,9 @@ html.m-player.pg-sheet[data-mode=mobile] :is(.pf-bar,.kp-bar){display:none}
 html.m-player.pg-sheet[data-mode=mobile]{scroll-padding-bottom:max(240px,55vh)}
 html.m-player.pg-sheet[data-mode=mobile] body main{padding-bottom:calc(max(240px,55vh) + 24px)!important}
 html.m-player[data-mode=mobile] .m-vfull{font-size:19px;line-height:1}
+/* a0.8.3: a YouTube video playing in a YouTube tab (youtube/lib/ytlink.js) has no picture here to fill the
+   screen with, so the whole screen and the words over the picture are not offered */
+html.ytl-tab .m-vfull{display:none!important}
 html.m-player[data-mode=mobile] .m-vfull[aria-pressed=true]{background:var(--hl);
   border-color:var(--accent);color:var(--accent)}
 

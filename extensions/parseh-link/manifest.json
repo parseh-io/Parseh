@@ -1,0 +1,48 @@
+{
+  "manifest_version": 3,
+  "name": "Parseh link",
+  "version": "0.8.3",
+  "description": "Links Parseh's video page, on this computer, to the video's own page on YouTube in another tab: Parseh's transcript follows the video and drives it. It reads and talks to those two tabs only.",
+  "homepage_url": "https://parseh.io/guide/site/videos/firefox-link.html",
+  "author": "Parseh",
+  "icons": {
+    "48": "icons/parseh-48.png",
+    "96": "icons/parseh-96.png"
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "link@parseh.io",
+      "strict_min_version": "142.0",
+      "data_collection_permissions": {
+        "required": ["none"]
+      }
+    }
+  },
+  "permissions": [],
+  "host_permissions": [
+    "https://www.youtube.com/*",
+    "*://localhost/*",
+    "*://127.0.0.1/*",
+    "*://[::1]/*"
+  ],
+  "background": {
+    "scripts": ["common.js", "background.js"]
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.youtube.com/*"],
+      "js": ["common.js", "youtube.js"],
+      "run_at": "document_idle",
+      "all_frames": false
+    },
+    {
+      "matches": ["*://localhost/*", "*://127.0.0.1/*", "*://[::1]/*"],
+      "js": ["common.js", "parseh.js"],
+      "run_at": "document_start",
+      "all_frames": false
+    }
+  ],
+  "options_ui": {
+    "page": "access.html"
+  }
+}

@@ -687,6 +687,12 @@ def player_page(vid):
     # inside a <script>, the one sequence that could end it early
     if not film:
         _streamed(cfg, meta)
+    # a0.8.3: the Parseh link extension's signed file, where this Parseh carries one (lib/linkext.py): the
+    # door offers to install it in Firefox on this computer (youtube/lib/ytlink.js).  A YouTube video's only:
+    # a film or a sound of this machine is told nothing new
+    if not cfg["local"] and not cfg["media"]:
+        import linkext
+        cfg["link_xpi"] = linkext.offer()
     cfg_js = json.dumps(cfg, ensure_ascii=False).replace("</", "<\\/")
     for key, val in (("__ID__", meta.get("id", vid)),
                      ("__DIR__", meta["_dir"]),

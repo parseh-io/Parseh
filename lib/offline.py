@@ -130,6 +130,7 @@ SHARED = (
     # for every book on the shelf (the owner, in airplane mode, 2026-09-23).
     "/lib/mt.js",
     "/lib/vidlang.js",                 # a video's language, changed from the player's gear (a0.7.3)
+    "/lib/ytbridge.js",                # the player's YT.Player-shaped stand-in (a0.8.3: a YouTube tab beside it)
     # a vocabulary line in the books' macros, drawn by the first and written
     # with the buttons of the second, on the player's page and in every reader
     "/lib/vocline.js", "/lib/vocbuttons.js",
@@ -803,16 +804,17 @@ def _a_run(chs):
 
 
 # WHAT THE PLAYER'S PAGE LOADS FROM ITS OWN MOUNT.  youtube/lib/player.html
-# links exactly three files that are not the toolbox's: the player's
+# links exactly four files that are not the toolbox's: the player's
 # stylesheet and the tab-capture script (the share of this tab and the
-# recording of its sound, which the add page uses too), both in the head, and
-# the player itself, the last tag of the body.  A fourth would be missing from
+# recording of its sound, which the add page uses too), both in the head, the
+# link to a YouTube tab (a0.8.3, youtube/lib/ytlink.js), also in the head, and
+# the player itself, the last tag of the body.  A fifth would be missing from
 # a kept video the same way: tests/test_tabcapture.py holds this list to what
 # the page links.  Named relative to the video mount for the same reason
 # STUDIO_FILES is named relative to the studio's -- serve.py decides where the
 # videos answer, and a "/youtube" written out here would be a second copy of
 # that decision.
-PLAYER_FILES = ("/lib/style.css", "/lib/tabcapture.js", "/lib/player.js")
+PLAYER_FILES = ("/lib/style.css", "/lib/tabcapture.js", "/lib/ytlink.js", "/lib/player.js")
 
 
 def _player_entry(url_base, rel):

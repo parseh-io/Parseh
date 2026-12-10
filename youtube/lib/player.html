@@ -49,6 +49,11 @@
      "draw the sound" stands on (and the add page's transcript, which is why it
      is not in player.js) -->
 <script src="__BASE__/lib/tabcapture.js"></script>
+<!-- a0.8.3: in Firefox on this computer, with the Parseh link extension, the video plays in a YouTube tab
+     beside this page, behind a player of YT.Player's shape (lib/ytbridge.js); youtube/lib/ytlink.js asks the
+     extension whether it is here as early as it can, and decides -->
+<script src="/lib/ytbridge.js"></script>
+<script src="__BASE__/lib/ytlink.js"></script>
 </head><body>
 <!-- The page's chrome is English and left-to-right whatever the video
      speaks, so <html> keeps lang="en" and no dir; the language of the

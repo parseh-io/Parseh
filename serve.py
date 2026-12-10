@@ -36,6 +36,8 @@ What is mounted where -- one address, one port, one process:
     /guide/           the guide: html-guide/'s front page and its compiled pages
                       (lib/guidebuild.py), compiled from the page's own button
     /guide.pdf        where the PDF manual was: on to /guide/, which is the manual
+    /extensions/parseh-link.xpi   the Parseh link extension for Firefox, when this
+                      Parseh carries the file Mozilla signed (lib/linkext.py); else 404
     /licences/        the licences: Parseh's (GPL-3.0-or-later, its text at
                       /licences/LICENSE), and those of the fonts, MathJax and
                       the data the reading help downloads (lib/notices.py)
@@ -172,6 +174,7 @@ notices = lazymod.module("notices")     # noqa: E402  the licences page: Parseh'
 newbook = lazymod.module("newbook")     # noqa: E402  the "add a book" recipe page
 anki_store = lazymod.module("anki_store") # noqa: E402  the shared card store
 import ytpages              # noqa: E402  the video player's pages + Anki endpoints
+import linkext              # noqa: E402  the Parseh link extension's signed file (a0.8.3)
 filmdoor = lazymod.module("filmdoor")   # noqa: E402  a film or a sound SENT, and the picture of its sound (youtube/lib/filmdoor.py)
 tstamp = lazymod.module("timestamp")    # noqa: E402  the aligner: its transcript parser, for the panel
 bundle = lazymod.module("bundle")       # noqa: E402  a book or a video as one file, out and back
@@ -675,6 +678,9 @@ STATIC_FILES |= {"/lib/appholds.js", "/lib/appholds.css", "/lib/syncprogress.js"
 # a video's language: the question before it is filed and the change afterwards (a0.7.3, P2), on the add pages
 # and the player, the computer's and a device's
 STATIC_FILES |= {"/lib/vidlang.js"}
+# a YouTube video played in a YouTube tab beside the player, linked by the Parseh link extension (a0.8.3):
+# the player's YT.Player-shaped stand-in, and the player's side of the link
+STATIC_FILES |= {"/lib/ytbridge.js", "/youtube/lib/ytlink.js"}
 BODY_METHODS = ("POST", "PUT", "PATCH", "DELETE")
 MAX_BODY = 32 * 1024 * 1024             # a JSON body: an edit, a chunk, an answer
 
@@ -4584,6 +4590,16 @@ class Handler(SimpleHTTPRequestHandler):
             # the PDF manual's old address, kept in somebody's bookmarks: the
             # manual is the guide now, and there is no PDF of it
             return self._redirect("/guide/")
+        if path == linkext.URL:
+            # the Parseh link extension, signed by Mozilla, for Firefox to install (a0.8.3, lib/linkext.py):
+            # only a signed file is ever answered, and none is a 404
+            if method != "GET":
+                return self._method_not_allowed()
+            f = linkext.signed_file()
+            if not f:
+                return self._not_found("this Parseh carries no signed Parseh link extension")
+            with open(f["path"], "rb") as fh:
+                return self.send_bytes(fh.read(), linkext.CTYPE, 200, {"Cache-Control": "no-cache"})
         # the licences (lib/notices.py): the page, and the GPL's own text from
         # the file at the top of the checkout -- nothing else of the checkout
         # is served by this, whatever follows /licences/

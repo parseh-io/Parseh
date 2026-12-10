@@ -348,7 +348,11 @@ DATA = ("books", "config", "corpus", "dict", "mt", "words", "exercises", "clips"
 # of the translator only beside a word of translating on its own line ("engine" there may be the browser's own).
 # Mozilla is the MODELS' MAKER everywhere else, with or without a word of translating beside it.
 OTHER = re.compile(r"Mozilla\s+Common\s+Voice|Mozilla\s+Data\s+Collective|mozilla\.org/MPL|Mozilla/5\.0"
-                   r"|Mozilla's\s+request\s+not\s+to\s+re-share\s+its\s+datasets", re.I)
+                   r"|Mozilla's\s+request\s+not\s+to\s+re-share\s+its\s+datasets"
+                   # a0.8.3, yt-firefox-link: Mozilla as the Parseh link extension's signer, its store and its tool
+                   r"|Mozilla\s+(?:has\s+)?sign(?:s|ed)\b|signed\s+by\s+Mozilla|with\s+Mozilla\b"
+                   r"|Mozilla(?:'s)?\s+signature|Mozilla's[\s#]+(?:store|tool|declaration)"
+                   r"|addons\.mozilla\.org|mozilla\\?\.rsa", re.I)
 NEAR_BROWSER = re.compile(r"translat|\bmodels?\b|\bservice\b", re.I)
 
 

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Parseh link</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 34em; margin: 1.5em auto; padding: 0 1em; }
+  button { font: inherit; padding: .35em .9em; }
+  .ok { color: #2a7a2a; } .no { color: #a33; }
+</style>
+</head>
+<body>
+<h1>Parseh link</h1>
+<p>This extension links Parseh's video page, on this computer, to the video's own page on YouTube in
+another tab, so that Parseh's transcript follows the video and drives it. It reads YouTube's video element
+and carries out play, pause, a jump and a speed; it adds nothing to YouTube's page, and it sends nothing
+anywhere.</p>
+<p id="state">Checking its access to YouTube's pages…</p>
+<p><button id="grant" type="button" hidden>Allow access to YouTube's pages</button></p>
+<script src="access.js"></script>
+</body>
+</html>

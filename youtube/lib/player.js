@@ -4931,6 +4931,19 @@
   // the tab's share and the recording of its sound (youtube/lib/tabcapture.js),
   // which the add page uses too
   var TC = window.ParsehTabCapture || null;
+  /* A0.8.3, THE VIDEO IN A YOUTUBE TAB (youtube/lib/ytlink.js).  There, the picture and the sound are in the
+     other tab, and the YouTube tab itself is never recorded: a job that needs them in this tab -- a card's
+     sound, a card's frame, the waveform -- runs on an embedded player borrowed for the job alone (the
+     YouTube tab paused first, the embed taken away after, the tab left where it was).  `run(p)` is given the
+     player to use; anywhere else it is this page's own. */
+  var LINK = window.ParsehYtLink || null;
+  function lendFor(run) {
+    if (!(LINK && LINK.on()) || CFG.media) return Promise.resolve().then(function () { return run(player); });
+    return LINK.lend().then(function (l) {
+      return Promise.resolve().then(function () { return run(l.player); })
+        .then(function (v) { l.done(); return v; }, function (e) { l.done(); throw e; });
+    });
+  }
   var TC_GONE = 'the tab capture (youtube/lib/tabcapture.js) did not load: reload the page';
   // the sheet's head and its button, per destination
   var TARGET_TITLE = { anki: 'anki card', deck: 'exercise card', md: 'card markdown' };
@@ -5319,19 +5332,23 @@
     // sheet does not close itself under it (closeSoon)
     cutting++;
     clearTimeout(closeTimer);
-    KIT.cut({
+    lendFor(function (pl) { return KIT.cut({
       source: CFG.media
         ? { kind: 'film', src: CFG.media, cutUrl: '/youtube/api/clip',
             peaksUrl: '/youtube/api/peaks', video: CFG.id }
-        : { kind: 'tab', video: CFG.id, player: player, stream: shareTab },
+        : { kind: 'tab', video: CFG.id, player: pl, stream: shareTab },
       context: plan.context, guess: plan.guess,
       lang: L.code, hint: word, label: fmt(plan.context[0]), text: word
-    }).then(function (clip) {
+    }); }).then(function (clip) {
       cutting--;
       if (!clip) return;
       // a clip used for a sheet no longer open is on nobody's card
       if (ankiOpen && seq === sheetSeq) setClip(clip); else forgetTray(clip.name);
-    }, function () { cutting--; });
+    }, function (e) {
+      cutting--;
+      // the embed a job borrows can fail (YouTube refused it): said, where the cut editor would have
+      if (e && e.message && LINK && LINK.on()) A.stat.textContent = e.message;
+    });
   };
 
   // `reading`, for a word of the chunk's word line: the line's own reading
@@ -5692,7 +5709,17 @@
     A.hint.hidden = !!CFG.media;
   }
 
+  // in a YouTube tab, the frame is taken from an embed borrowed for it, which is `player` meanwhile
   $('#ashot').onclick = function () {
+    if (!(LINK && LINK.on()) || CFG.media || noShot()) return shoot();
+    A.stat.textContent = 'capturing…';
+    var own = player;
+    return lendFor(function (pl) {
+      player = pl;
+      return shoot();
+    }).catch(shotFailed).then(function () { player = own; });
+  };
+  function shoot() {
     var why = noShot();
     if (why) { A.stat.textContent = why; paintShot(); return; }
     A.stat.textContent = 'capturing…';
@@ -5718,7 +5745,7 @@
     // Promise.resolve() first: ensureCapture must not be able to fail
     // synchronously past the chain (that is how the button once managed
     // to "do nothing" on an insecure origin)
-    Promise.resolve().then(ensureCapture).then(function () {
+    return Promise.resolve().then(ensureCapture).then(function () {
       if (player && ready && player.getPlayerState() !== 1) {
         rolled = true;
         wasMuted = player.isMuted();
@@ -5767,7 +5794,7 @@
         if (!wasMuted) player.unMute();
       }
     });
-  };
+  }
 
   // one gatherer for saving AND previewing, so they can never disagree
   function collectCard() {
@@ -6360,13 +6387,13 @@
     var why = KIT && KIT.tabProblem ? KIT.tabProblem() : '';
     if (why) return Promise.reject(new Error(why));
     if (!TC) return Promise.reject(new Error(TC_GONE));
-    return TC.record({
-      player: player, wave: true, keepShare: true,
+    return lendFor(function (pl) { return TC.record({
+      player: pl, wave: true, keepShare: true,
       onStart: function () {
         if (onTick) onTick(0, 'listening… the video plays once, the whole way through');
       },
       onProgress: function (t, dur) { if (onTick) onTick(t / dur); }
-    }).promise.then(function (w) {
+    }).promise; }).then(function (w) {
       if (!w || !w.peaks) return w;
       if (onTick) onTick(1, 'keeping it…');
       return fetch('/youtube/api/waveform', {
@@ -7576,7 +7603,9 @@
     // The IFrame API calls a global when it is ready.  If it never loads
     // (offline), say so in the frame; the transcript works regardless.
     window.onYouTubeIframeAPIReady = function () {
-      player = new YT.Player('yt', {
+      // a0.8.3: in a YouTube tab beside this page (youtube/lib/ytlink.js), the same player behind the same
+      // calls, with no frame of YouTube's here
+      player = new ((LINK && LINK.on() && LINK.Player) || YT.Player)('yt', {
         videoId: CFG.id,
         // YOUTUBE'S OWN ⛶ IS NOT ON A PHONE (the owner's choice, 2026-09-23).
         // The mobile interface has a whole screen of its own -- the page, laid
@@ -7722,7 +7751,10 @@
         if (!player && !window.YT) giveUp('YouTube’s player has not arrived yet.');
       }, 25000);
     }
-    loadApi();
+    // a0.8.3: Firefox on this computer, with the Parseh link extension, plays the video in a YouTube tab, and
+    // then YouTube's player is not loaded here at all (youtube/lib/ytlink.js decides, once)
+    if (LINK && LINK.possible()) LINK.start({embed: loadApi, tab: window.onYouTubeIframeAPIReady});
+    else loadApi();
   }
   setInterval(tick, 250);
   measure();
@@ -8015,7 +8047,9 @@
          format: function (v) { return narr() && narr().say ? narr().say(v) : v + '×'; },
          def: 1, reset: function () { narr().setRate(1); }, resetLabel: 'Back to 1×',
          watch: function (cb) { return window.ParsehPlayer && ParsehPlayer.onChange ? ParsehPlayer.onChange(cb) : function () {}; }}
-      ]
+      // a0.8.3: where a YouTube video plays, in Firefox on this computer, and the Parseh link extension's
+      // install (youtube/lib/ytlink.js says when each is drawn)
+      ].concat(LINK && LINK.gearRows ? LINK.gearRows() : [])
     };
 
     // "1×, skip 10 s" (the speed only where the page has a control of its own for it)

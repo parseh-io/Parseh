@@ -131,6 +131,27 @@ body.sized #vid iframe,body.sized #vid video,body.sized:not(.nopin) #vid iframe,
   background:radial-gradient(circle,var(--dim) 1.6px,transparent 2.1px) 0 50% / 10px 4px repeat-x}
 #grip:hover{border-color:var(--accent)}
 #grip:hover::before{background-image:radial-gradient(circle,var(--accent) 1.6px,transparent 2.1px)}
+/* ---------------- a0.8.3: THE VIDEO IN A YOUTUBE TAB (youtube/lib/ytlink.js) ----------------
+   html.ytl-tab: the picture is in the other tab, so the box is a small panel in the page's own colours, its
+   height its words', and the grip that sizes a picture has nothing to size.  html.ytl-lent: a job (a card's
+   sound or frame, the waveform) has borrowed an embedded player, which fills the box as the video would. */
+html.ytl-tab #vid,html.ytl-tab body:not(.nopin) #vid,html.ytl-tab body.sized #vid{aspect-ratio:auto;max-height:none;
+  height:auto;background:var(--card);color:var(--ink)}
+html.ytl-tab #grip{display:none}
+#yt.ytl{padding:10px 14px;font-size:14px;line-height:1.5;text-align:center}
+#yt.ytl p{margin:4px 0}
+#yt.ytl .ytl-say{font-variant-numeric:tabular-nums}
+#yt.ytl .ytl-say[hidden],#yt.ytl .ytl-open[hidden],#yt.ytl .ytl-hint[hidden]{display:none}
+#yt.ytl .ytl-hint{color:var(--dim);font-size:13px}
+#yt.ytl .ytl-open,#yt.ytl .ytl-here{display:inline-block;font:inherit;min-height:36px;padding:6px 14px;margin:2px 4px;
+  border:1px solid var(--rule);border-radius:9px;background:var(--bg);color:var(--ink);cursor:pointer;
+  text-decoration:none;line-height:22px}
+#yt.ytl .ytl-open{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+#yt.ytl .ytl-here:hover{border-color:var(--accent)}
+html.ytl-tab.ytl-lent #vid{aspect-ratio:16/9;background:#000}
+html.ytl-lent #yt.ytl{visibility:hidden}
+.ytl-job{position:absolute;inset:0}
+
 /* while dragging, the iframe must not swallow the pointer */
 body.resizing #vid iframe,body.resizing #vid video{pointer-events:none}
 
