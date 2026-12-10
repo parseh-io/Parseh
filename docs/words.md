@@ -1518,6 +1518,19 @@ the state with the newest answer.
 `wordgen.judge(code, accept, near, typed) -> "right"|"typo"|"near"|"wrong"`: folded as the dictionary folds
 (`lookup._fold(lookup._bare(…))`), typo = one edit away and counted as wrong.
 
+`wordgen.judge_detail(code, accept, near, typed) -> {"verdict": …, "spelling": bool}` (a0.8.3, fixes.md 13
+`fold`); `judge` is its verdict alone, so the a0.8.2 study page keeps working. Both sides are also folded as a
+keyboard writes them (`judge_fold`, `RULE_FOLD_KEYBOARD`): NFKC (full-width letters), one apostrophe, and ONE
+TABLE PER LANGUAGE (`KEYBOARD`): Persian ي ى ك → ی ک, Arabic ی ک → ي ك, German ä ö ü ↔ ae oe ue, French
+œ æ. `make` accepts besides (`script_twins`): a Chinese answer in the other script (a form of the pack of the
+answer's length) and the kana of a Japanese answer (`kana_of`, lib/words.py's reading; none on a device without
+the analyzer). **Right, mind the spelling** (`RULE_FOLD_SPELLING`, `SPELLING`, `ACCENTED`): an answer right
+but for the accents of fr es ca it de tr en, the hamza's seats, ة for ه or ى for ي (Arabic; Persian the seats
+and ة), the nukta (Hindi) or Turkish's dotless ı is `{"verdict": "right", "spelling": true}`: it counts as
+right, and the page says "Right — mind the spelling" with the answer as written. Order: right, near, right
+but for the spelling, near but for the spelling (near), typo, wrong. `found_in` (recall) folds as `judge_fold`.
+The dictionary's own fold (`lookup._fold`) is unchanged: the pack's keys are made with it.
+
 As built (lane D):
 
 - `cfg` is `wordstore.settings(code, gloss)`: the settings plus `lang` and `gloss`. `unit` is a key or

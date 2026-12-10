@@ -102,5 +102,74 @@ class Translit(Tmp):
             self.assertEqual(words._japanese("私は私たち", R), [("私", "わたし"), ("は", ""), ("私たち", "わたしたち")])
 
 
+# ---------------------------------------------------------------- 13 fold
+
+class Fold(Tmp):
+    """fixes.md 13 `fold`: a keyboard's variant of a letter is the same answer, on both sides, one table per language;
+    an accent, a hamza seat, ة, ى, the nukta or ı is "right, mind the spelling" (judge_detail's `spelling`)."""
+
+    def v(self, code, accept, typed, near=()):
+        d = wordgen.judge_detail(code, accept, list(near), typed)
+        return d["verdict"] + ("+spelling" if d["spelling"] else "")
+
+    def test_keyboard_variants_are_right(self):
+        self.assertEqual(self.v("fa", ["زندگی"], "زندگي"), "right")              # Arabic yeh (a0.8.2: typo)
+        self.assertEqual(self.v("fa", ["زندگي"], "زندگی"), "right")              # both sides
+        self.assertEqual(self.v("fa", ["کتاب"], "كتاب"), "right")                # Arabic kaf
+        self.assertEqual(self.v("ar", ["كتاب"], "کتاب"), "right")                # Persian kaf for Arabic
+        self.assertEqual(self.v("de", ["böse"], "boese"), "right")
+        self.assertEqual(self.v("en", ["cane"], "ｃａｎｅ"), "right")              # full-width
+        self.assertEqual(self.v("it", ["l'acqua"], "l’acqua"), "right")
+        self.assertEqual(self.v("fr", ["cœur"], "coeur"), "right")
+        # one table per language: a Persian yeh in an Arabic answer is the Arabic keyboard's, and German's ae
+        # is no Italian rule
+        self.assertEqual(self.v("it", ["pàe"], "paee"), "wrong")
+
+    def test_spelling_is_right_mind_the_spelling(self):
+        self.assertEqual(self.v("fr", ["élève"], "eleve"), "right+spelling")
+        self.assertEqual(self.v("es", ["está"], "esta"), "right+spelling")
+        self.assertEqual(self.v("ca", ["però"], "pero"), "right+spelling")
+        self.assertEqual(self.v("de", ["böse"], "bose"), "right+spelling")
+        self.assertEqual(self.v("ar", ["مدرسة"], "مدرسه"), "right+spelling")    # ة typed ه
+        self.assertEqual(self.v("ar", ["أكبر"], "اكبر"), "right+spelling")      # the hamza's seat
+        self.assertEqual(self.v("ar", ["في"], "فى"), "right+spelling")
+        self.assertEqual(self.v("hi", ["ज़मीन"], "जमीन"), "right+spelling")      # the nukta
+        self.assertEqual(self.v("tr", ["ılık"], "ilik"), "right+spelling")
+        self.assertEqual(self.v("it", ["cane"], "cani", ["cani"]), "near")     # unchanged
+        self.assertEqual(self.v("it", ["cane"], "cnae"), "typo")
+        self.assertEqual(wordgen.judge("fr", ["élève"], [], "eleve"), "right")  # what the a0.8.2 page reads
+        old = wordgen.RULE_FOLD_SPELLING
+        self.addCleanup(setattr, wordgen, "RULE_FOLD_SPELLING", old)
+        wordgen.RULE_FOLD_SPELLING = False
+        self.assertEqual(self.v("fr", ["élève"], "eleve"), "wrong")
+        wordgen.RULE_FOLD_SPELLING = old
+        old = wordgen.RULE_FOLD_KEYBOARD
+        self.addCleanup(setattr, wordgen, "RULE_FOLD_KEYBOARD", old)
+        wordgen.RULE_FOLD_KEYBOARD = False
+        self.assertEqual(self.v("fa", ["زندگی"], "زندگي"), "typo")
+
+    def test_recall_finds_the_word_typed_on_another_keyboard(self):
+        self.assertEqual(wordgen.found_in("من زندگي خوبی دارم", ["زندگی"], "fa"), "زندگی")
+
+    def test_the_other_chinese_script_and_the_kana_of_a_japanese_answer(self):
+        c = F.make(os.path.join(self.tmp, "zh.db"), "zh", "en", [
+            F.W("什麼", 10, [("what", "what", 3)], gloss="what", forms=("什麼", "什么", "什麽"), sents=[
+                F.S("你在做什麼呢？", "What are you doing?", "什麼", "what", "What")]),
+            F.W("我", 11, [("i", "I", 3)], gloss="I"), F.W("你", 12, [("you", "you", 3)], gloss="you"),
+            F.W("好", 13, [("good", "good", 3)], gloss="good")])
+        self.addCleanup(c.close)
+        ex = wordgen.make(c, "什麼", LEARNING, {"lang": "zh", "gloss": "en"}, set(), "s")
+        self.assertEqual(ex["form"], 2)
+        self.assertIn("什么", ex["accept"])                                       # a0.8.2: in `near`
+        self.assertNotIn("什么", ex["near"])
+        self.assertEqual(wordgen.judge("zh", ex["accept"], ex["near"], "什么"), "right")
+        j = F.japanese(os.path.join(self.tmp, "ja.db"))
+        self.addCleanup(j.close)
+        with mock.patch.object(wordgen, "kana_of", lambda text, code: {"犬": "いぬ"}.get(text, "")):
+            ex = wordgen.make(j, "犬", LEARNING, {"lang": "ja", "gloss": "en"}, set(), "s")
+            self.assertEqual(ex["form"], 2)
+            self.assertEqual(wordgen.judge("ja", ex["accept"], ex["near"], "いぬ"), "right")
+
+
 if __name__ == "__main__":
     unittest.main()

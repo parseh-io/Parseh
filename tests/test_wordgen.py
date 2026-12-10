@@ -889,8 +889,12 @@ class OtherLanguages(unittest.TestCase):
         self.assertEqual(ex["accept"], ["ılık"])
         self.assertEqual(errors_of(ex, "tr"), [])
         self.assertEqual(wordgen.judge("tr", ex["accept"], [], "ILIK"), "right")
-        self.assertEqual(wordgen.judge("tr", ex["accept"], [], "ilik"), "wrong")   # two letters off
-        self.assertEqual(wordgen.judge("tr", ex["accept"], [], "ılik"), "typo")
+        # the dotless ı typed as i is spelling, "right, mind the spelling" (a0.8.3, fixes.md 13 fold; a0.8.2 said
+        # "wrong" for two of them and "one letter off" for one)
+        self.assertEqual(wordgen.judge_detail("tr", ex["accept"], [], "ilik"), {"verdict": "right", "spelling": True})
+        self.assertEqual(wordgen.judge_detail("tr", ex["accept"], [], "ılik"), {"verdict": "right", "spelling": True})
+        self.assertEqual(wordgen.judge("tr", ex["accept"], [], "ılk"), "typo")
+        self.assertEqual(wordgen.judge("tr", ex["accept"], [], "ekmek"), "wrong")
         self.assertEqual(wordgen.judge("tr", ["istanbul"], [], "İSTANBUL"), "right")
 
 

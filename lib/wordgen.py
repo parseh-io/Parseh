@@ -117,12 +117,12 @@ def found_in(typed, forms, code):
     the sentence the person typed -- a whole word of it (folded as the door folds a typed answer), or for an unspaced
     language a run of it.  The form found, as the list gives it, or None.  The sentence as a whole is never judged."""
     L = languages.get_or_default(code)
-    have = fold_text(typed, code)
+    have = judge_fold(typed, code)
     if not have:
         return None
     padded = " %s " % have
     for f in forms:
-        want = fold_text(f, code)
+        want = judge_fold(f, code)
         if want and ((" %s " % want) in padded if L.spaced else want in have):
             return f
     return None
@@ -147,6 +147,121 @@ def fold_text(text, code):
     return ("" if not L.spaced else " ").join(words)
 
 
+# ---------------------------------------------------------------- the keyboard and the spelling (fixes.md 13 fold)
+
+# fixes.md 13 fold: the keyboard variants of a letter are one answer on both sides of a typed answer (judge_fold)
+RULE_FOLD_KEYBOARD = True
+# fixes.md 13 fold: an answer right but for its accents, hamza seats, ة, ى, the nukta or ı is "right, mind the
+# spelling" (judge_detail's `spelling`), not "one letter off" or wrong
+RULE_FOLD_SPELLING = True
+
+# ONE TABLE PER LANGUAGE, by the language's code (a variety, ar.egy, takes its language's): what a keyboard writes
+# for the letter the answer has, folded on both sides after the dictionary's fold (lowercase already).  Every
+# language also gets NFKC (a full-width ｃａｎｅ is cane, half-width kana are kana) and one apostrophe.
+APOSTROPHES = {"\u2019": "'", "\u2018": "'", "\u02bc": "'", "\u02b9": "'", "`": "'", "\u00b4": "'"}
+KEYBOARD = {
+    # the Arabic keyboard's yeh, alef maksura and kaf for Persian's ی and ک (382 of 382 such answers refused)
+    "fa": {"\u064a": "\u06cc", "\u0649": "\u06cc", "\u0643": "\u06a9", "\u06c0": "\u0647\u0654"},
+    # the Persian keyboard's ی and ک for Arabic's ي and ك
+    "ar": {"\u06cc": "\u064a", "\u06a9": "\u0643"},
+    # ae, oe, ue for a keyboard with no umlaut (145 of 145 refused); ß is ss in the dictionary's fold already
+    "de": {"\u00e4": "ae", "\u00f6": "oe", "\u00fc": "ue"},
+    "fr": {"\u0153": "oe", "\u00e6": "ae"},
+}
+# what is "right, mind the spelling": compared after KEYBOARD, on top of it
+SPELLING = {
+    # the hamza's seats, ة and ى (Arabic 212 of 216 ة typed ه refused; hamza seats 132 of 137)
+    "ar": {"\u0623": "\u0627", "\u0625": "\u0627", "\u0622": "\u0627", "\u0671": "\u0627",
+           "\u0624": "\u0648", "\u0626": "\u064a", "\u0621": "", "\u0629": "\u0647", "\u0649": "\u064a",
+           "\u0654": "", "\u0655": ""},
+    "fa": {"\u0623": "\u0627", "\u0625": "\u0627", "\u0622": "\u0627", "\u0624": "\u0648",
+           "\u0626": "\u06cc", "\u0621": "", "\u0629": "\u0647", "\u0654": ""},
+    # the nukta (क़ ख़ ग़ ज़ फ़ ड़ ढ़ are written with or without it)
+    "hi": {"\u093c": ""},
+    # the dotless ı for i, and the language's accents (ğ ş ç ö ü) below
+    "tr": {"\u0131": "i"},
+}
+# the languages whose accents are spelling, taken off (NFD, the combining marks dropped) when SPELLING compares:
+# accents left out were refused in French 270 of 282, Spanish 182 of 195, Catalan 234 of 234
+ACCENTED = {"fr", "es", "ca", "it", "de", "tr", "en"}
+
+
+def _base(code):
+    return (code or "").split(".")[0]
+
+
+def judge_fold(text, code):
+    """A typed answer, or an accepted one, folded as `judge` compares them: the dictionary's fold (fold_text), then,
+    with RULE_FOLD_KEYBOARD, full-width forms and the apostrophes, and the language's KEYBOARD table."""
+    text = unicodedata.normalize("NFKC", text or "") if RULE_FOLD_KEYBOARD else (text or "")
+    t = fold_text(text, code)
+    if not RULE_FOLD_KEYBOARD or not t:
+        return t
+    t = "".join(APOSTROPHES.get(ch, ch) for ch in t)
+    table = KEYBOARD.get(_base(code))
+    if table:
+        t = "".join(table.get(ch, ch) for ch in t)
+    return t
+
+
+def spelling_fold(text, code):
+    """A typed or accepted answer folded with what SPELLING calls spelling taken off: the dictionary's fold, the
+    language's SPELLING table, the accents of a language in ACCENTED, and then judge_fold's keyboard tables -- so
+    German's bose meets böse (bose) while boese is right before this is asked."""
+    base = _base(code)
+    t = unicodedata.normalize("NFD", fold_text(unicodedata.normalize("NFKC", text or ""), code))
+    table = SPELLING.get(base) or {}
+    t = "".join(table.get(ch, ch) for ch in t)
+    if base in ACCENTED:
+        t = "".join(ch for ch in t if not unicodedata.category(ch).startswith("M"))
+    t = unicodedata.normalize("NFC", t)
+    if not RULE_FOLD_KEYBOARD:
+        return t
+    t = "".join(APOSTROPHES.get(ch, ch) for ch in t)
+    kb = KEYBOARD.get(base) or {}
+    return "".join(kb.get(ch, ch) for ch in t)
+
+
+def kana_of(text, code):
+    """The kana of a Japanese answer as a learner types it with no kanji (fixes.md 13 `fold`: 521 of 742 such answers
+    were refused): lib/words.py's reading of each piece, a kana piece as written; "" for another language, where the
+    analyzer is not here (a device), or where a piece with a kanji has no reading.  Tests replace this."""
+    L = languages.get_or_default(code)
+    if not L.reading_label or not text:
+        return ""
+    try:
+        import words as wordcut                                  # noqa: E402
+        if not wordcut.available(L.code):
+            return ""
+        pairs = wordcut.propose(text, L.code)
+    except Exception:                                            # a reading is a help, never a fault
+        return ""
+    out = ""
+    for surface, reading in pairs or ():
+        if not reading and any(_script(ch) == "CJK" for ch in surface):
+            return ""
+        out += reading or surface
+    return out if out != text else ""
+
+
+def script_twins(pack, key, answer, code):
+    """The answer written another way a keyboard gives (fixes.md 13 `fold`, RULE_FOLD_KEYBOARD), accepted as it is:
+    Chinese, its spelling in the other script -- a Chinese pack's forms of a word are the dictionary's Simplified and
+    variant rows, never an inflection, so a form of the answer's length is the answer in another script (516 of 535
+    were "another word is wanted"); Japanese, the kana of its reading (kana_of).  Folded, as `accept` is."""
+    if not RULE_FOLD_KEYBOARD or not answer:
+        return []
+    base = _base(code)
+    out = []
+    if base == "zh" and pack is not None:
+        out = [f for f in sorted(_forms(pack, key)) if len(f) == len(answer) and f != answer
+               and any(_script(ch) == "CJK" for ch in f)]
+    elif base == "ja":
+        k = kana_of(answer, code)
+        out = [k] if k else []
+    return [fold(f, code) for f in out]
+
+
 def _edits1(a, b):
     """Whether a and b are exactly one edit apart (insert, delete, change, swap)."""
     if a == b:
@@ -169,25 +284,48 @@ def _edits1(a, b):
 
 
 def judge(code, accept, near, typed):
-    """right | typo | near | wrong for what the learner typed.
+    """right | typo | near | wrong for what the learner typed (judge_detail's verdict: an answer right but for its
+    spelling is "right" here, as the a0.8.2 study page reads it)."""
+    return judge_detail(code, accept, near, typed)["verdict"]
+
+
+def judge_detail(code, accept, near, typed):
+    """{"verdict": "right"|"typo"|"near"|"wrong", "spelling": bool} for what the learner typed.
 
     Both sides are folded as the dictionary folds a word, so Persian's joiner,
     Arabic's vowel marks, a capital at the start or Turkish's dotted capital do
-    not make a right answer wrong.  A typo is one edit from a right answer (and
-    the answer is at least three letters, else one edit is another word): it is
-    shown as such and counted as wrong.  `near` holds the other words that would
-    also fit -- a synonym, another form of the word -- and asks for another try."""
-    t = fold_text(typed, code)
+    not make a right answer wrong; and as a keyboard writes it (KEYBOARD, fixes.md 13 `fold`): the Arabic ي and ك of
+    a Persian word, a full-width letter, the other apostrophe, German's ae for ä are the same answer.  A typo is one
+    edit from a right answer (and the answer is at least three letters, else one edit is another word): it is shown
+    as such and counted as wrong.  `near` holds the other words that would also fit -- a synonym, another form of
+    the word -- and asks for another try.
+
+    "spelling" (SPELLING, RULE_FOLD_SPELLING): right but for an accent, a hamza's seat, ة for ه, ى for ي, the nukta
+    or Turkish's dotless ı -- spelling a course may want to teach.  The verdict is then "right" (it counts as right)
+    and `spelling` is true: the page says "right, mind the spelling" and shows the answer as written."""
+    out = {"verdict": "wrong", "spelling": False}
+    t = judge_fold(typed, code)
     if not t:
-        return "wrong"
-    acc = {fold_text(a, code) for a in accept or () if a}
+        return out
+    acc = {judge_fold(a, code) for a in accept or () if a}
     if t in acc:
-        return "right"
-    if t in {fold_text(a, code) for a in near or () if a}:
-        return "near"
+        out["verdict"] = "right"
+        return out
+    nr = {judge_fold(a, code) for a in near or () if a}
+    if t in nr:
+        out["verdict"] = "near"
+        return out
+    if RULE_FOLD_SPELLING:
+        st = spelling_fold(typed, code)
+        if st in {spelling_fold(a, code) for a in accept or () if a}:
+            out.update(verdict="right", spelling=True)
+            return out
+        if st in {spelling_fold(a, code) for a in near or () if a}:
+            out["verdict"] = "near"
+            return out
     if any(len(a) >= 3 and _edits1(t, a) for a in acc):
-        return "typo"
-    return "wrong"
+        out["verdict"] = "typo"
+    return out
 
 
 # ---------------------------------------------------------------- the dialect
@@ -1719,7 +1857,9 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
             fields += read_fields
             ex["markdown"] = _block("fill-blanks", fields, rows)
             ex["answer"] = said_whole if extra_rows else answer
-            ex["accept"] = [fold(typed_whole, code)] if extra_rows else [fold(answer, code)] + same
+            ex["accept"] = [fold(typed_whole, code)] if extra_rows else \
+                [fold(answer, code)] + same + [f for f in script_twins(pack, word["key"], answer, code)
+                                               if f not in same and f != fold(answer, code)]
             ex["near"] = sorted({fold(f, code) for f in _forms(pack, word["key"])} - set(ex["accept"])
                                 | {fold(n, code) for n in near_words}) if form == 2 else []
             ex["hint"]["gloss_hit"] = s["hit"] if hit else ""
@@ -1830,9 +1970,10 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
                 ("answer-mode", "typed"), ("hint", "first-letter" if st != "mature" else ""),
                 ("text", "[[[w]]]{tl}")], ["- [w] %s" % _tl(head)])
             ex["answer"] = head
-            ex["accept"] = [fold(head, code)]
+            ex["accept"] = [fold(head, code)] + [f for f in script_twins(pack, word["key"], head, code)
+                                                 if f != fold(head, code)]
             ex["near"] = sorted(({fold(f, code) for f in _forms(pack, word["key"])} if pack else set())
-                                - {fold(head, code)} | {fold(n, code) for n in near_words})
+                                - set(ex["accept"]) | {fold(n, code) for n in near_words})
             ex["hint"]["first"] = fold(head, code)[:1] if st != "mature" else ""
             ex["hint"]["picture"] = picture_used
         else:
