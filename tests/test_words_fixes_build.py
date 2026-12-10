@@ -580,16 +580,16 @@ class SoloCue(Tree):
         wordpack.TRACE = None
         super().tearDown()
 
-    def build(self, *a, **kw):
+    def solo(self, *a, **kw):
         from test_wordpack import Solo
         return Solo.build_solo(self, *a, **kw)
 
     def test_a_translation_of_one_sentence_is_no_meaning_to_file_it_under(self):
-        forno = [s for s in self.sents(self.build(), "forno") if s["source"] == 5]
+        forno = [s for s in self.sents(self.solo(), "forno") if s["source"] == 5]
         self.assertEqual([s["trans"] for s in forno], ["", "", ""])       # oven: one translated sentence
         self.assertEqual({json.loads(s["origin"])["sense"] for s in forno}, {"one"})
         with patch.object(wordpack, "SOLO_CUE_MIN", 1):
-            forno = [s for s in self.sents(self.build(), "forno") if s["source"] == 5]
+            forno = [s for s in self.sents(self.solo(), "forno") if s["source"] == 5]
             self.assertEqual([s["trans"] for s in forno], ["oven"] * 3)
 
     def test_a_word_with_no_gloss_and_few_sentences_has_none(self):
@@ -608,13 +608,13 @@ class SoloCue(Tree):
             {"src": "Le chiese sono molto vecchie.", "src_no": None, "coll": "treebank", "grp": 3,
              "ref": "ud:it_isdt:42", "licence": "CC BY-NC-SA 3.0",
              "ana": json.dumps([["Le", "il", "DET"], ["chiese", "chiesa", "NOUN"]])}]
-        c = self.build(solos)
+        c = self.solo(solos)
         self.assertNotIn(5, {s["source"] for s in self.sents(c, "chiesa")})
         self.assertGreaterEqual(wordpack.TRACE["chiesa"]["solo: a form another word or a name shares"], 1)
         with patch.object(wordpack, "RULE_SOLO_OWN_FORM", False):
             self.tearDown()
             self.setUp()
-            c = self.build(solos)
+            c = self.solo(solos)
             self.assertIn(5, {s["source"] for s in self.sents(c, "chiesa")})
 
 
