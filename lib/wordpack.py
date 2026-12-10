@@ -49,7 +49,21 @@ PACK_FORMAT = 3
 # that is also another word's form keeps only the sentences that name its own meaning, a word standing as
 # the helper of another verb is not taught there, and a compound verb takes its sentences from its parts,
 # every piece of it written in `span`.  A pack built before has no `rules` (read as 0) and no `span` table.
-PACK_RULES = 1
+# 2 (a0.8.3, the fixes of the Words evaluation, TODOs/PROMPT-a0.8.3-words-fixes.md): a sentence is filed under a
+# meaning only where its highlighted word is that meaning's own and a meaning only the sentences gave is kept no
+# more (the RULE_SORT_* constants of lib/wordsense.py), a Persian compound verb keeps its light verb, CoVoST's
+# translated half ranks below what was written in the language, Global Voices' cut sentences and dated or
+# untranslated dictionary examples are refused, a level-1 sentence is short and a dictionary example is held to
+# its word's level, a pictogram is matched more strictly (RULE_PICT_*), the blocked sentences of the block list
+# are left out and the dictionary's vulgar, offensive and slur tags are carried (gloss `tags`).  Nothing of the
+# schema changed: a pack of rules 1 is read as it is, and called behind.
+PACK_RULES = 2
+# WHAT A PACK BUILT BY OLDER RULES LACKS, in the learner's words: one sentence per rules number it is below
+# (wordjobs.pack_state's "why").  Joined when it lacks more than one.
+RULES_LACKED = {
+    1: "before Parseh kept each sentence to the meaning its translation gives",
+    2: "before Parseh's a0.8.3 rules for meanings, sentences and pictures",
+}
 
 # THE SOURCES OF A SENTENCE, `sent.source`, most trusted first (wordgen.SOURCES names them, the learner's
 # "lowest source" caps them).  The word alone, with its dictionary meaning or a pictogram, is no sentence
@@ -470,6 +484,16 @@ def rules_of(meta):
         return int((meta or {}).get("rules") or 0)
     except (TypeError, ValueError):
         return 0
+
+
+def rules_lacked(meta):
+    """"" for a pack built by this version's rules, else why it is old, in words: "it was built before Parseh
+    kept each sentence to the meaning its translation gives, and before Parseh's a0.8.3 rules for ..." --
+    one clause per rules number it lacks (RULES_LACKED).  Read from the pack's own meta, so a pack carried by
+    sync (wordjobs.install keeps the maker's meta) says it as well as the one built here."""
+    have = rules_of(meta)
+    lack = [RULES_LACKED[n] for n in sorted(RULES_LACKED) if have < n <= PACK_RULES]
+    return ("it was built " + ", and ".join(lack)) if lack else ""
 
 
 def spans(pack, sent_id, at=None, length=None):

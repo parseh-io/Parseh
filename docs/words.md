@@ -2357,6 +2357,32 @@ Replaced (a0.8.0, before release): the job `words-pack` ("Build it on another co
 from…"), its capabilities `word_corpora`/`word_packs` and `wordjobs.build_for_job`, `packs_here`,
 `estimate_size`: a device asked a computer to build, and a computer with no sentences could ask another.
 
+### A pack built by older rules, and the progress kept across it (a0.8.3, the fixes of the Words evaluation)
+
+**The mark.** A pack's meta `rules` (`wordpack.PACK_RULES`) says which rules of the build made it, apart from its
+format: 1 since a0.8.1 (a sentence kept to the meaning its translation gives), 2 since a0.8.3 (the fixes of the
+Words evaluation: the sorter's rules, the light verb, CoVoST's translated half ranked down, the refused sentences
+and examples, the level-1 length, the stricter pictograms, the block list and the gloss tags). A pack of an older
+rules number is read as it is and called `behind`, with one clause per rules number it lacks
+(`wordpack.rules_lacked`, `RULES_LACKED`): "it was built before Parseh's a0.8.3 rules for meanings, sentences and
+pictures". The mark travels inside the pack: `wordjobs.install` copies the maker's file whole and adds only its own
+`fetched_*` rows, so a pack carried by sync says what its maker's says. `pack_state` asks, in this order: a pack
+built here -- `_behind`, the rules first, action `build` (the page's **Build it again**); a fetched pack --
+`syncpacks.newer` first (the computer offers a newer one: action `sync`); when it offers none and the pack is of
+older rules, on a computer the action is `build` (build it again here, from its own sentences, or get them first),
+and on a device `maker`: the why ends "<computer> must assemble it again, and the new one comes with the sync",
+and the page offers no button (nothing on the device can do it).
+
+**Progress across a new pack.** Nothing of the study is keyed on what the rules change. A schedule is keyed by the
+folded headword, or `headword|translation` after a split ("Units and keys"); a history row and "Bad sentence"
+(`blocked.json`) by the sentence's `ref`, which no rule of the build changes (a sentence moved out of a meaning, ranked
+lower or left out keeps its ref, or is gone with it). So: a split the new pack no longer marks is merged back and
+the whole word takes the newest state (`wordstore._reconcile`); a sentence no longer filed under a meaning is still
+offered, unsorted; a blocked ref is never offered whether the new pack holds it or not; a word that loses its
+picture keeps its schedule and its history; a word the new pack leaves out keeps its file, which is offered again
+if a later pack has the word. Driven by `tests/test_words_fixes_progress.py` (a store written against a rules-1
+pack, opened against the rules-2 pack of the same pair).
+
 ### The API
 
 ```
