@@ -860,7 +860,7 @@ def _pictures(pack, key, here=None, head=None, code=""):
     showing a picture that is not here shows a broken image.
 
     THE ORDER R (fixes.md 6, RULE_PICTURE_ORDER, no removal): the word's spelling as written, a type that fits, the
-    word as the picture's first keyword, then the number -- from the pack's own columns where it has them
+    word as the picture's first keyword, then a0.8.2's order (names, the number) -- from the pack's own columns where it has them
     (_pict_cols), else, for `head`, the spelling and the first keyword from ARASAAC's words where they are installed
     here (picture_entries); a pack and a computer with neither keep a0.8.2's order (names, then the number)."""
     cols = _pict_cols(pack) if RULE_PICTURE_ORDER else ()
@@ -872,7 +872,7 @@ def _pictures(pack, key, here=None, head=None, code=""):
         if cols:
             ix = {c: 3 + i for i, c in enumerate(cols)}
             rows.sort(key=lambda r: tuple(-(r[ix[c]] or 0) if c in ix else 0
-                                          for c in ("spelled", "fits", "first")) + (r[0],))
+                                          for c in ("spelled", "fits", "first")) + (r[1], r[0]))   # then a0.8.2's
         elif head:
             facts = {r[0]: picture_entries(r[0], code) for r in rows}
             if any(facts.values()):

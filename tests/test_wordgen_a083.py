@@ -307,7 +307,7 @@ class PicturePerMeaning(Tmp):
     def setUp(self):
         super().setUp()
         self.p = self.pack(F.italian, "it.db")
-        self.p.execute("INSERT INTO pict VALUES ('banca', 3000, 1, 0)")
+        self.p.execute("INSERT INTO pict (key, pid, names, flags) VALUES ('banca', 3000, 1, 0)")
         self.p.execute("UPDATE trans SET dict_sense = 0 WHERE key = 'banca' AND trans = 'bank'")
         self.p.commit()
         self.cfg = {"lang": "it", "gloss": "en"}
@@ -347,14 +347,16 @@ class PictureOrder(Tmp):
         super().setUp()
         self.p = self.pack(F.italian, "it.db")
         # cavallo: 2320 (names 2) and 9999 (sensitive, never); add 2390 and 2310 (names 1, lower number)
-        self.p.execute("INSERT INTO pict VALUES ('cavallo', 2390, 1, 0)")
-        self.p.execute("INSERT INTO pict VALUES ('cavallo', 2310, 1, 0)")
+        self.p.execute("INSERT INTO pict (key, pid, names, flags) VALUES ('cavallo', 2390, 1, 0)")
+        self.p.execute("INSERT INTO pict (key, pid, names, flags) VALUES ('cavallo', 2310, 1, 0)")
         self.p.commit()
 
     def test_columns_of_the_pack(self):
         self.assertEqual([p for p, _n in wordgen._pictures(self.p, "cavallo")], [2310, 2390, 2320])   # a0.8.2
+        have = {r[1] for r in self.p.execute("PRAGMA table_info(pict)")}      # a0.8.3's packs have them already
         for col in ("spelled", "fits", "first"):
-            self.p.execute("ALTER TABLE pict ADD COLUMN %s INTEGER NOT NULL DEFAULT 0" % col)
+            if col not in have:
+                self.p.execute("ALTER TABLE pict ADD COLUMN %s INTEGER NOT NULL DEFAULT 0" % col)
         self.p.execute("UPDATE pict SET spelled = 1 WHERE key = 'cavallo' AND pid IN (2320, 2390)")
         self.p.execute("UPDATE pict SET first = 1 WHERE key = 'cavallo' AND pid = 2390")
         self.assertEqual([p for p, _n in wordgen._pictures(self.p, "cavallo")], [2390, 2320, 2310])
@@ -364,6 +366,9 @@ class PictureOrder(Tmp):
         self.assertEqual([p for p, _n in wordgen._pictures(self.p, "cavallo")], [2310, 2390, 2320])
 
     def test_arasaacs_words_where_the_pack_has_no_columns(self):
+        # a0.8.2's shape of the table: no spelled, fits, first (the fixture's builder writes them since a0.8.3)
+        self.p.executescript("CREATE TABLE p2 AS SELECT key, pid, names, flags FROM pict; DROP TABLE pict; "
+                             "ALTER TABLE p2 RENAME TO pict;")
         words = {2310: [("cavalla", 2)], 2390: [("Cavallo", 2)], 2320: [("cavallo", 2), ("destriero", 2)]}
         with mock.patch.object(wordgen, "picture_entries", lambda pid, code: words.get(pid, []), create=True):
             got = [p for p, _n in wordgen._pictures(self.p, "cavallo", None, "cavallo", "it")]
@@ -575,7 +580,7 @@ class BlockList(Tmp):
     word's gloss where every sense is so tagged, are never a meaning, an option or a cue (read from the pack's table
     `register`, absent in a0.8.2's packs); ARASAAC's categories of violence and sex join its flags."""
 
-    REGISTER = "CREATE TABLE register (key TEXT NOT NULL, trans TEXT NOT NULL DEFAULT '', tags TEXT NOT NULL, " \
+    REGISTER = "CREATE TABLE IF NOT EXISTS register (key TEXT NOT NULL, trans TEXT NOT NULL DEFAULT '', tags TEXT NOT NULL, " \
                "every INTEGER NOT NULL DEFAULT 0)"
 
     def test_tagged_rows_are_never_shown(self):
