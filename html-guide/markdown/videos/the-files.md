@@ -44,6 +44,7 @@ needed; the others appear when there is something to put in them.
 | `title` | the title in Latin letters |
 | `title_native` | a short title in the video's own language, for its card (older files spell it `title_fa`, which is still read) |
 | `channel` | the channel it is filed under — the only place a channel exists |
+| `channel_url` | the channel's own page on YouTube, as YouTube gave it when the video was added (only an `https://www.youtube.com/…` address is kept); absent until it is known, and then the channel's name is shown without a link. A video added before the field gets it the next time its page is opened, if YouTube answers |
 | `language` | the language it **teaches**, a registry code: `fa`, `ar`, `it`, `ja`, `fr`, `de`, `tr`, `en`, `hi`, `es`, `zh` |
 | `gloss` | the language its meanings are **written** in; English when absent |
 | `level` | `beginner`, `lower-intermediate`, `intermediate`, `upper-intermediate` or `advanced` |

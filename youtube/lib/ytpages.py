@@ -33,6 +33,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unicodedata
 import uuid
@@ -679,6 +680,10 @@ def player_page(vid):
                        "level": meta.get("level", ""),
                        "blurb": meta.get("blurb", ""),
                        "reorders": bool(meta.get("reorders"))}}
+    # THE CHANNEL ON YOUTUBE (a0.8.3): its own page, where video.json knows it and the video is YouTube's --
+    # the header's credit links it, and the phone, whose header has no room for the credit, has it in the gear
+    chan_url = "" if cfg["local"] else channel_url_ok(meta.get("channel_url"))
+    cfg["channel_url"] = chan_url
     # inside a <script>, the one sequence that could end it early
     if not film:
         _streamed(cfg, meta)
@@ -696,6 +701,11 @@ def player_page(vid):
                      ("__KIND__", cfg["kind"]),
                      ("__GLOSS_NAME__", G.name)):
         page = page.replace(key, esc(val))
+    chan = esc(meta.get("channel", ""))
+    if chan and chan_url:
+        chan = ('<a class="chanyt" href="%s" target="_blank" rel="noreferrer" title="%s on YouTube">%s</a>'
+                % (esc(chan_url), chan, chan))
+    page = page.replace("__CHANNEL_CREDIT__", chan)
     return (page.replace("__YTFRANK__", cfg_js)
                 .replace("__BASE__", BASE).replace("__APP__", APP_NAME))
 
@@ -1068,6 +1078,76 @@ def local_target(data, taken=None):
     return path, ext, local_id(seed, taken)
 
 
+def channel_url_ok(url):
+    """A channel's address as the door may link it (a0.8.3): `url` when it is https on www.youtube.com and
+    nothing else, "" otherwise -- oEmbed's author_url is somebody else's answer, and the door turns it into a
+    link a person clicks."""
+    if not isinstance(url, str):
+        return ""
+    url = url.strip()
+    if not url or any(c.isspace() or ord(c) < 32 or ord(c) == 127 for c in url):
+        return ""
+    try:
+        p = urllib.parse.urlsplit(url)
+        port = p.port
+    except ValueError:
+        return ""
+    if p.scheme != "https" or p.hostname != "www.youtube.com" or port not in (None, 443) \
+            or p.username is not None or p.password is not None or "@" in p.netloc:
+        return ""
+    return url
+
+
+# THE CHANNEL'S ADDRESS OF A VIDEO ADDED BEFORE IT WAS KEPT (a0.8.3): asked of oEmbed once per video per run,
+# in a thread of its own after the door has been answered, and written into video.json if YouTube gives one.
+# Nothing waits on it and nothing says it failed: until it is known the channel is a name without a link.
+_BACKFILL_ASKED = set()
+_BACKFILL_GUARD = threading.Lock()
+
+
+def channel_backfill(vid):
+    """Start the one background ask for this video's channel address, if it is a YouTube video whose video.json
+    has none and this run has not asked yet -> the thread, or None when there was nothing to ask."""
+    try:
+        meta, path = find_video(vid)
+        if meta is None or meta.get("channel_url") or bundle.film_at(path):
+            return None
+    except Exception:           # noqa: BLE001 -- the page is answered; this never says anything
+        return None
+    vid = meta.get("id") or vid
+    if not YT_ID.match(vid or "") or is_local_id(vid):
+        return None
+    with _BACKFILL_GUARD:
+        if vid in _BACKFILL_ASKED:
+            return None
+        _BACKFILL_ASKED.add(vid)
+
+    def ask():
+        try:
+            got = oembed(vid)
+            url = channel_url_ok(got.get("channel_url"))
+            if not url:
+                return
+            with pathlock.held(path):
+                mpath = os.path.join(path, "video.json")
+                with open(mpath, encoding="utf-8") as f:
+                    text = f.read()
+                doc = json.loads(text)
+                if not isinstance(doc, dict) or doc.get("channel_url"):
+                    return
+                doc["channel_url"] = url
+                tmp = pathlock.tmp(mpath)
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump(doc, f, ensure_ascii=False, indent=2)
+                    f.write("\n")
+                os.replace(tmp, mpath)
+        except Exception:       # noqa: BLE001 -- best effort, and silent: the name stays a name
+            pass
+    t = threading.Thread(target=ask, name="channel-url-" + vid, daemon=True)
+    t.start()
+    return t
+
+
 def oembed(vid):
     """The real title and channel, from YouTube's oEmbed answer (best effort)."""
     return oembed_why(vid)[0]
@@ -1086,6 +1166,11 @@ def oembed_why(vid):
             d = json.loads(r.read().decode("utf-8"))
         got = {"title": str(d.get("title") or ""),
                "channel": str(d.get("author_name") or "")}
+        # THE CHANNEL'S OWN PAGE (a0.8.3), from author_url: kept only when it is YouTube's, and
+        # written only when it is -- a missing key is what "not known yet" says (channel_backfill)
+        url = channel_url_ok(d.get("author_url"))
+        if url:
+            got["channel_url"] = url
         return (got, "") if got["title"] or got["channel"] else ({}, "refused")
     except urllib.error.HTTPError:
         return {}, "refused"
@@ -2470,6 +2555,10 @@ def api_add(h):
         "title": pick("title", stem, vid),
         "title_native": pick("title_native"),
         "channel": pick("channel", "on this machine" if film else "Unknown channel"),
+        # the channel's own page on YouTube (a0.8.3), from the oEmbed answer alone and only when it is
+        # YouTube's; unknown is no key at all, which an older Parseh ignores like "reorders"
+        **({} if film or not channel_url_ok(fetched.get("channel_url"))
+           else {"channel_url": channel_url_ok(fetched.get("channel_url"))}),
         "language": L.code,
         # beside it and never confusable with it: "language" is what the
         # video TEACHES, "gloss" what its meanings are WRITTEN in.  Written

@@ -108,7 +108,11 @@ const FLOW = {folder: 'persian', id: 'fa-flow-c4d5e6', lang: 'fa', title: 'Side 
   // phrases of one and two letters: the narrowest columns there are, for a finger
   {start: 10, text: 'من و تو به خانه', chunks: [['من', 'I', '', 'man'], ['و', 'and', '', 'o'], ['تو', 'you', '', 'to'], ['به', 'to', '', 'be'], ['خانه', 'home', '', 'xāne']]},
 ]};
-const VIDEOS = [FA, AR, FAPLAIN, EN, JA, ZH, FLOW];
+// a YouTube video whose video.json knows its channel's page (a0.8.3): the credit links it
+const CHAN = {folder: 'english', id: 'en-chan-f1a2b3', lang: 'en', title: 'A channel linked', channel: 'Some Channel',
+  channel_url: 'https://www.youtube.com/@SomeChannel', caps: [
+  {start: 0, text: 'One line.', chunks: [['One line.', 'one line']]}]};
+const VIDEOS = [FA, AR, FAPLAIN, EN, JA, ZH, FLOW, CHAN];
 // what the dictionaries hold: English's senses are English definitions (the switches under the
 // dictionary are offered only for it), Persian's are translations
 const DICTS = {
@@ -153,7 +157,8 @@ for v in json.loads(sys.argv[4]):
     # a video YouTube plays: no film of its own
     (dst / 'video.json').write_text(json.dumps(
         {'id': v['id'], 'url': 'https://www.youtube.com/watch?v=' + v['id'], 'title': v['title'],
-         'title_native': v['title'], 'channel': '', 'language': v['lang'], 'gloss': 'en', 'duration': '0:10'}),
+         'title_native': v['title'], 'channel': v.get('channel', ''), 'language': v['lang'], 'gloss': 'en',
+         'duration': '0:10', **({'channel_url': v['channel_url']} if v.get('channel_url') else {})}),
         encoding='utf-8')
     segs = []
     for s in v['caps']:
@@ -1492,7 +1497,45 @@ async function partM() {
   await land.context().close();
 }
 
-const RUN = {a: partA, b: partB, c: partC, d: partD, e: partE, f: partF, g: partG, h: partH, i: partI, j: partJ, k: partK, l: partL, m: partM};
+// n) THE CHANNEL ON YOUTUBE (a0.8.3): the header's credit links it on a computer, the gear's This video on a phone, and
+//    only there; a video whose video.json does not know the address shows the name alone, as before
+async function partN() {
+  console.log('n) the channel on YouTube: the credit, linked, in one place per layout');
+  const desk = await pageFor(DESK);
+  await open(desk, CHAN);
+  const a = await desk.evaluate(() => [...document.querySelectorAll('a.chanyt')].map(e => ({
+    href: e.getAttribute('href'), target: e.target, rel: e.rel, title: e.title, text: e.textContent,
+    inCredit: !!e.closest('header .ttl .lat'), seen: !!e.getClientRects().length})));
+  eq(a, [{href: CHAN.channel_url, target: '_blank', rel: 'noreferrer', title: 'Some Channel on YouTube', text: 'Some Channel',
+          inCredit: true, seen: true}], 'on a computer the header\'s credit is the one link to the channel, opened outside');
+  eq(await desk.evaluate(() => document.querySelector('header a.home:not(.glyph):not(#dl)').getAttribute('href')),
+     '/youtube/c/some-channel/', 'and ▤, Parseh\'s own page of the channel, stays as it was');
+  await openGear(desk);
+  eq(await desk.evaluate(s => { const e = document.querySelector(s); return !!e && !e.hidden && !!e.getClientRects().length; },
+                         ROW('thisvideo', 'channel')), false, 'the gear does not say it a second time on a computer');
+  await shutGear(desk);
+  await open(desk, EN);
+  eq(await desk.evaluate(() => document.querySelectorAll('a.chanyt').length), 0, 'a video that does not know the address has no link');
+  const phone = await pageFor(PHONE, 'mobile');
+  await open(phone, CHAN);
+  eq(await phone.evaluate(() => [...document.querySelectorAll('a.chanyt')].filter(e => e.getClientRects().length).length), 0,
+     'a phone\'s header has no room for the credit');
+  await openGear(phone, 'thisvideo');
+  const row = await phone.evaluate(s => { const e = document.querySelector(s + ' a.pg-link'); return e && {href: e.getAttribute('href'), target: e.target, text: e.textContent}; },
+                                   ROW('thisvideo', 'channel'));
+  eq(row, {href: CHAN.channel_url, target: '_blank', text: 'Some Channel on YouTube ↗'}, 'so the phone has it in the gear\'s This video, opened outside');
+  await shot(phone, 'n-phone-channel');
+  await shutGear(phone);
+  await open(phone, EN);
+  await openGear(phone, 'thisvideo');
+  eq(await phone.evaluate(s => { const e = document.querySelector(s); return !!e && !e.hidden; }, ROW('thisvideo', 'channel')), false,
+     'and none for a video that does not know it');
+  await desk.context().close();
+  await phone.context().close();
+}
+
+const RUN = {a: partA, b: partB, c: partC, d: partD, e: partE, f: partF, g: partG, h: partH, i: partI, j: partJ, k: partK, l: partL, m: partM,
+             n: partN};
 // every part runs, whatever the one before it did: a part that fails says where and the next goes on,
 // so that one run tells everything that is wrong and not only the first thing
 const failed = [];

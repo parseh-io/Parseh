@@ -823,7 +823,7 @@ def _level(level):
 def video_from_transcript(transcript, lang, gloss="", video_id=None, url="",
                           title="", title_native="", channel="",
                           level="beginner", blurb="", into=None,
-                          how=chunker.DEFAULT_WAY, variety=""):
+                          how=chunker.DEFAULT_WAY, variety="", channel_url=""):
     """A video's three files, drafted from the transcript YouTube shows.
 
     `transcript` is that panel pasted whole, timestamps and all -- it is the
@@ -955,6 +955,9 @@ def video_from_transcript(transcript, lang, gloss="", video_id=None, url="",
         "title": (title or "").strip() or vid,
         "title_native": (title_native or "").strip(),
         "channel": (channel or "").strip() or "Unknown channel",
+        # the channel's page on YouTube, when the oEmbed answer gave one (a0.8.3); none is no key at all
+        **({"channel_url": ytpages.channel_url_ok(channel_url)}
+           if ytpages.channel_url_ok(channel_url) and not ytpages.is_local_id(vid) else {}),
         "language": L.code,
         "gloss": G.code,                # what the glosses are written IN
         **_variety(L, variety),

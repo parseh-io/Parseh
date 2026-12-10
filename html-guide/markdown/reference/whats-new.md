@@ -22,6 +22,7 @@ guide and rebuilds the readers by itself.
 - **Every download has a bar, Stop and Start again**: the reading help, the ARASAAC pictograms, a practice pack from your computer, the files a device takes. Stop keeps what arrived, Start again goes on from there, and a download goes on when you leave its page or Parseh restarts. [Downloads](../getting-started/working-indicator.md#downloads).
 - **The app's reading help offers every pair** the computer's page offers, through a **Glossed in** picker on each language (English glossed in Italian, for one), and the pictograms come in every language ARASAAC has words in.
 - **Settings → Devices says how each sync ended**: when it went through and what came, or why it failed and when the one before succeeded. A good sync clears the old error; the app's **Your computers** says the same. [Watching a sync](../getting-started/several-computers.md#watching-a-sync).
+- **The channel on YouTube.** On a YouTube video's page, the channel's name beside the title opens the channel on YouTube, in a new tab; on a phone it is in the **⚙**'s **This video**. A video added before learns the address the next time its page is opened, if YouTube answers; until then the name is shown without a link. [The player](../videos/the-player.md).
 - On a tablet or phone held sideways, the Words study page no longer has the answer column over the exercise. A practice pack fetched from a computer no longer fails when you leave its page, nor starts again from zero.
 
 ## a0.8.2 — 7 December 2026

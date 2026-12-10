@@ -7944,6 +7944,14 @@
         help: 'Move this video to another language’s videos, if it was filed under the wrong one.',
         when: function () { return !!window.ParsehVidLang; },
         onClick: function () { if (gear) gear.close(); changeLanguage(); }}]};
+    // THE CHANNEL ON YOUTUBE (a0.8.3): the computer's header carries the credit, linked; a phone's header has no
+    // room for it, so on a phone the credit is here, and only here.  Opened outside, as the header's link is
+    // (in the app, the shell opens every link that leaves Parseh in the browser)
+    if (CFG.channel_url) {
+      thisVideo.rows.unshift({id: 'channel', kind: 'link', layouts: 'mobile', href: CFG.channel_url, newTab: true,
+        label: ((CFG.editable && CFG.editable.channel) || 'The channel') + ' on YouTube ↗',
+        help: 'The channel this video comes from, on YouTube.'});
+    }
 
     var header = document.querySelector('header');
     try {

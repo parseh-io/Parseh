@@ -6139,7 +6139,11 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_html(ytpages.not_found_page(
                     "no such video: no youtube/videos/<language>/%s/video.json" % vid,
                     ytpages.BASE + "/", "all channels"), 404)
-            return self.send_html(page)
+            self.send_html(page)
+            # a video added before its channel's address was kept asks YouTube for it now, in the background,
+            # once per run; this page has its answer already and does not wait for that one (a0.8.3)
+            ytpages.channel_backfill(vid)
+            return None
         if sub.startswith(("/lib/", "/videos/")):
             return self._static(ytpages.BASE + sub)
         self._not_found()
@@ -7423,7 +7427,8 @@ class Handler(SimpleHTTPRequestHandler):
                 channel=said["channel"] or fetched.get("channel") or "",
                 level=body.get("level") or "beginner",
                 blurb=body.get("blurb") or "", into=ytpages.VIDEOS,
-                how=chunk_way(body), variety=body.get("variety") or "")
+                how=chunk_way(body), variety=body.get("variety") or "",
+                channel_url=fetched.get("channel_url") or "")
         except ValueError as e:
             return self.send_json({"ok": False, "error": str(e)}, 400)
         r["fetch_note"] = ytpages.FETCH_SAID.get(unfetched, "")

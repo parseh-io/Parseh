@@ -5,6 +5,7 @@
 - App: one search and filter bar over what a device can take, in every door
 - App: Take all N shown, in the studio
 - Every download: a bar, Stop and Start again, ARASAAC included
+- Videos: the channel's name opens the channel on YouTube
 ### Changed
 - App: the reading help offers every pair, with a Glossed in picker, and pictograms in every language
 - Devices: each partner says how its last sync ended
