@@ -421,5 +421,44 @@ class Helps(Tree):
         self.assertFalse(b.no_help_here("Metto la torta.", {"at": 0, "key": "mettere"}))
 
 
+
+class Level1Length(Built):
+    """fixes.md 9 level1-length: at level 1 a sentence of more than eight different words is ranked last
+    (RULE_LEVEL1_LENGTH, LEVEL1_MAX_WORDS), and a dictionary example is held to its word's level
+    (RULE_EXAMPLE_LEVEL); a word they would leave with fewer than three keeps them."""
+    SHORT = [("Il forno è caldo oggi.", "The oven is hot today."),
+             ("Il forno è molto vecchio.", "The oven is very old."),
+             ("Apri il forno adesso, per favore.", "Open the oven now, please.")]
+    LONG = [("Mia madre ha messo la torta di mele nel forno caldo stamattina.",
+             "My mother put the apple cake in the hot oven this morning.")]
+
+    def test_ranked_last_at_level_1(self):
+        self.corpus("it", "en", self.SHORT + self.LONG + FILLER_IT)
+        c = self.build()
+        self.assertEqual(c.execute("SELECT level FROM word WHERE key = 'forno'").fetchone()[0], 1)
+        srcs = [s["src"] for s in self.sents(c, "forno")]
+        self.assertNotIn(self.LONG[0][0], srcs)
+        with patch.object(wordpack, "RULE_LEVEL1_LENGTH", False):
+            self.assertIn(self.LONG[0][0], [s["src"] for s in self.sents(self.build(), "forno")])
+        with patch.object(wordpack, "LEVEL1_MAX_WORDS", 12):
+            self.assertIn(self.LONG[0][0], [s["src"] for s in self.sents(self.build(), "forno")])
+
+    def test_kept_for_a_word_it_would_leave_short_of_three(self):
+        self.corpus("it", "en", self.SHORT[:1] + self.LONG + FILLER_IT)
+        self.assertIn(self.LONG[0][0], [s["src"] for s in self.sents(self.build(), "forno")])
+
+    def test_an_example_is_held_to_its_words_level(self):
+        import types
+        b = object.__new__(wordpack._Builder)
+        b.flevel = {"cane": 1, "rarissimo": 5, "arcaico": 6, "il": 1}
+        w = types.SimpleNamespace(level=1, forms={"cane"})
+        ex = {"source": wordpack.SOURCE_EXAMPLE, "n": 4, "words": ["il", "cane", "rarissimo", "arcaico"]}
+        self.assertEqual(b.too_hard(ex, w), "example-level")
+        self.assertEqual(b.too_hard(dict(ex, words=["il", "cane", "rarissimo"]), w), "")   # one harder: glossed
+        with patch.object(wordpack, "RULE_EXAMPLE_LEVEL", False):
+            self.assertEqual(b.too_hard(ex, w), "")
+        self.assertEqual(b.too_hard({"source": 3, "n": 20}, w), "")                       # the learner's own text
+
+
 if __name__ == "__main__":
     unittest.main()

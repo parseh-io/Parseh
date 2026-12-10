@@ -100,6 +100,13 @@ RULE_GV_CUT = True
 # fixes.md 10 compound-verb: an aligned phrase that is a verb of two words in the gloss language keeps both
 # (aligned_for, gloss_verb): Persian's light verb, Hindi's, Turkish's, Japanese's する, English's particle.
 RULE_COMPOUND_VERB = True
+# fixes.md 9 level1-length: at level 1 a sentence of more than LEVEL1_MAX_WORDS different words is ranked last (the
+# entry measured 8 and 10), and a dictionary example is held to its word's level (more words harder than the word's
+# band than HELP_WORDS: ranked last), as any other sentence is.  Rank before removal: a word they would leave
+# with fewer than three keeps them (choose, too_hard).  A book's or a video's own chunk is not judged.
+RULE_LEVEL1_LENGTH = True
+LEVEL1_MAX_WORDS = 8
+RULE_EXAMPLE_LEVEL = True
 # fixes.md 17 helps: on a sentence with no translation (source 5) only its one harder word is helped, as on a
 # translated sentence -- not every other word by its card's first meaning -- and never a form written with a
 # capital in mid-sentence nor a word of a closed class (solo_of, place, no_help_here)
@@ -218,7 +225,8 @@ STEPS = ("length", "band", "harder word unknown", "pivot of another band", "out 
          "expression not in the translation",
          # a0.8.3, the fixes of the Words evaluation: a sentence a rule refuses is ranked last (LOW_STEP), and
          # taken only for a word the rest leave short of three -- counted either way, by the rule's name
-         "ranked last: gv-cut", "ranked last: dated", "example: no translation but a placeholder")
+         "ranked last: gv-cut", "ranked last: dated", "ranked last: level1-length", "ranked last: example-level",
+         "example: no translation but a placeholder")
 
 
 def _available_mb():
@@ -2368,7 +2376,7 @@ class _Builder:
                     s = self.score(others, n) + cost + (0.0 if frank.get(f) == rarest else RAREST_FIRST)
                     if xgrp:
                         s += GROUP_STEP * xgrp.get(pid, 0)
-                    if pid in xlow:
+                    if pid in xlow or (RULE_LEVEL1_LENGTH and band == 1 and n > LEVEL1_MAX_WORDS):
                         s += LOW_STEP
                     self.push(words[k], (-s, pid, first, n, dup, f, hard))
                     offered.add(k)
@@ -4480,6 +4488,9 @@ class _Builder:
         with a second harder word (`fallback`),
         the others' short ones too: they are read for a word those leave short of three.
         `enough`: stop once that many sure ones are kept (short_of_three's dry run)."""
+        for s in cands:
+            if not s.get("low"):
+                s["low"] = self.too_hard(s, w)
         cands = sorted(cands, key=lambda s: (s["source"], s.get("grp", 0), s["score"], s["ref"]))
         kept, dups, srcs, per, bags = [], set(), set(), {}, []
         mn = self.lens["min"]
@@ -4577,6 +4588,22 @@ class _Builder:
             elif take(s):
                 self.rule_counts["kept though ranked last: " + s["low"]] += 1
         return kept
+
+    def too_hard(self, s, w):
+        """Why a sentence is ranked last for its word's level (fixes.md 9 level1-length), or "": at level 1 one of more
+        than LEVEL1_MAX_WORDS different words (RULE_LEVEL1_LENGTH); a dictionary example with more words harder than
+        its word's band than a sentence may hold glossed (RULE_EXAMPLE_LEVEL: held to its word's level, as every
+        other sentence is).  A book's or a video's own chunk is the learner's text, and is not judged."""
+        if s.get("source") == 3:
+            return ""
+        if RULE_LEVEL1_LENGTH and w.level == 1 and (s.get("n") or 0) > LEVEL1_MAX_WORDS:
+            return "level1-length"
+        if RULE_EXAMPLE_LEVEL and s.get("source") == SOURCE_EXAMPLE and s.get("words"):
+            harder = [f for f in dict.fromkeys(s["words"])
+                      if f not in w.forms and self.flevel.get(f, LEVELS) > w.level]
+            if len(harder) > HELP_WORDS:
+                return "example-level"
+        return ""
 
     @staticmethod
     def fallback(s):
