@@ -235,6 +235,16 @@ after a miss there the page says when **I was right** is for you:
 - **Build the sentence**: *A sentence can often be built in more than one
   order* — if yours says the same, press **I was right**.
 
+**Other words that fit.** Once a **Type the missing word** is answered —
+right or not — a button **Other words that fit** opens a list of the
+pack's other words of the same meaning, each with its meaning, and the
+form that would fit the gap where the pack knows it. It is there to learn
+synonyms from, and it changes nothing of your answer or its rating; if
+the word you typed is one of them, it says *yours*. Not every word of the
+list suits every sentence: the pack knows that they share a meaning, not
+that they fit this one. It is never shown before you answer, and where the
+pack has no other word of the meaning there is no button.
+
 After each answer the line says how it was counted and when the word comes
 back: *Right. Good — back in 3 days.*
 

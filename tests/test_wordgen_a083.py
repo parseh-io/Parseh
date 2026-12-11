@@ -563,6 +563,77 @@ class SelfRate(Tmp):
         self.assertIsNone(ex["hint"]["picture"])
 
 
+class GapOthers(Tmp):
+    """The owner's answers of 2026-12-11, workstream B: after a typed gap, the pack's other words of the same meaning
+    (`after.others`), words with their meaning, the word asked left out, whatever letter they begin with; not in the
+    exercise's markdown, never in `near`'s raw forms only."""
+
+    def setUp(self):
+        super().setUp()
+        extra = [F.W("segugio", 700, [("dog", "hound", 3)], pos="noun", gloss="hound", forms=("segugio", "segugi")),
+                 F.W("botolo", 710, [("dog", "mutt", 3)], pos="noun", gloss="mutt", forms=("botolo", "botoli")),
+                 # shares another meaning of no sentence here: not of the gap's meaning
+                 F.W("gattone", 720, [("tomcat", "tomcat", 3)], pos="noun", gloss="tomcat")]
+        self.c = self.pack(lambda p: F.italian(p, extra=extra), "it.db")
+        self.c.executemany("INSERT INTO syn VALUES (?,?)", [("cane", "segugio"), ("cane", "botolo"),
+                                                            ("cane", "gattone")])
+        self.c.commit()
+        self.cfg = {"lang": "it", "gloss": "en"}
+
+    def find(self, form, sched, want=None, cfg=None):
+        for i in range(300):
+            ex = wordgen.make(self.c, "cane", sched, dict(self.cfg, **(cfg or {})), set(), "g%d" % i)
+            if ex and ex["form"] == form and (want is None or want(ex)):
+                return ex
+        self.fail("no form %d" % form)
+
+    def test_every_other_word_of_the_meaning_whatever_its_first_letter(self):
+        ex = self.find(2, LEARNING)
+        others = ex["after"]["others"]
+        words = [o["word"] for o in others]
+        self.assertEqual(sorted(words), ["botolo", "cagnolino", "segugio"])
+        self.assertNotIn("cane", words)
+        self.assertEqual({o["word"]: o["meaning"] for o in others},
+                         {"segugio": "hound", "botolo": "mutt", "cagnolino": "puppy"})
+        self.assertEqual({w[0] for w in words}, {"b", "c", "s"}, "not only the hint's letter")
+        self.assertEqual(ex["hint"]["first"] or "c", "c")
+        # the same list with or without the hint shown (the mature cloze keeps its first letter)
+        mature = self.find(2, MATURE, cfg={"full_sentence": False})
+        self.assertEqual(sorted(o["word"] for o in mature["after"]["others"]), sorted(words))
+
+    def test_the_form_that_agrees_beside_the_word(self):
+        ex = self.find(2, LEARNING, want=lambda e: e["answer"] == "cani")
+        got = {o["word"]: o["form"] for o in ex["after"]["others"]}
+        self.assertEqual(got["segugio"], "segugi")
+        self.assertEqual(got["botolo"], "botoli")
+        self.assertEqual(got["cagnolino"], "", "the pack holds no plural of it: the word alone")
+        ex = self.find(2, LEARNING, want=lambda e: e["answer"] == "cane")
+        self.assertEqual({o["form"] for o in ex["after"]["others"]}, {""}, "asked as its headword: the words alone")
+
+    def test_the_page_can_mark_the_word_the_learner_typed(self):
+        ex = self.find(2, LEARNING, want=lambda e: e["answer"] == "cani")
+        keys = {o["word"]: o["keys"] for o in ex["after"]["others"]}
+        self.assertIn("segugi", keys["segugio"])
+        self.assertEqual(wordgen.judge("it", ex["accept"], ex["near"], "segugi"), "near", "the marking is as it was")
+
+    def test_nothing_of_it_before_the_answer_and_only_on_the_typed_gap(self):
+        ex = self.find(2, LEARNING)
+        for o in ex["after"]["others"]:
+            self.assertNotIn(o["word"], ex["markdown"])
+            self.assertNotIn(o["meaning"], ex["markdown"])
+        self.assertNotIn("others", self.find(1, None)["after"])
+        with mock.patch.object(wordgen, "RULE_GAP_OTHER_WORDS", False):
+            self.assertNotIn("others", self.find(2, LEARNING)["after"])
+
+    def test_no_list_where_there_is_no_other_word(self):
+        for i in range(200):
+            ex = wordgen.make(self.c, "pane", LEARNING, self.cfg, set(), "p%d" % i)
+            if ex and ex["form"] == 2:
+                self.assertNotIn("others", ex["after"])
+                return
+        self.skipTest("no typed gap of pane")
+
+
 # ---------------------------------------------------------------- 16 cue
 
 class Cue(Tmp):

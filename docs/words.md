@@ -1692,6 +1692,23 @@ As built (lane D):
   right". The inflected forms of the pack's synonyms are in `near` (`RULE_SYNONYM_FORMS_NEAR`), and a mature word's
   cloze keeps the marked word and the first letter (`RULE_MATURE_CLOZE_HINT`; the hint picture stays a learning
   word's).
+- **After a typed gap, the other words that fit** (the owner's answers of 2026-12-11, workstream B,
+  `RULE_GAP_OTHER_WORDS`, on; `GAP_OTHERS_MAX` 12): the marking and the hint of "Type the missing word" are as they
+  were; form 2 also sends `after.others` = `gap_others(pack, key, trans, answer, code)`: the pack's words of the same
+  meaning (`syn`, words that share a translation, kept to those sharing the exercise's `trans`; a sentence filed
+  under no meaning takes the word's every meaning), the word asked left out, a tagged meaning (`trans_ok`) never one,
+  the commonest meaning first -- `[{"key", "word", "meaning", "form", "keys"}]`. Words, not forms: `near` keeps the
+  raw forms for the marking. `form` is the synonym's form that agrees with the one asked (`_like_form`, as the wrong
+  options of entry 19 are chosen), "" where the answer is the headword or the synonym has no such form; `keys` its
+  folded forms (at most `GAP_OTHERS_FORMS`). Nothing of it is in the markdown or the page's document before the
+  answer. Once answered, whatever the outcome (right, after the hint, wrong, one letter off, "I was right", "I meant
+  this one"), the page (`words.js` `othersOffer`) draws **Other words that fit** (`[data-wd-others-go]`,
+  `aria-expanded`), closed; a press opens the list (`[data-wd-others-list]`: each word with its meaning and the agreeing
+  form in brackets, and the line "The pack's other words of the same meaning. Not every one suits every sentence.").
+  The word the learner typed, if one of them, is marked "yours" (`[data-wd-other-mine]`: the judge door asked with
+  the word's `keys`, so the marking's own folds decide). Opening it posts nothing and changes no rating. Where the
+  list is empty there is no control. Only "Type the missing word"; the typed word cards are not part of it. Tests:
+  `test_wordgen_a083.GapOthers`, `tests/words_fixes_page.mjs` part j (on a computer and at a phone's width).
 - **The cue of a sentence with no translation** (a0.8.3, fixes.md 16 `cue`, `RULE_CUE_GLOSS`, on): the dictionary's
   gloss; where it has none (or a note), the dictionary's lines (`dict_sense` >= 0) with three sentences or more; a
   word with neither keeps a0.8.2's cue. Never a row only the sentences gave. A split unit's translation and the
@@ -1709,8 +1726,9 @@ As built (lane D):
   (`[data-wd-self-rate]`: another word that fills the gap, another order of the sentence). `/words/api/judge`
   answers `{"verdict", "spelling"}` (`judge_detail`); a right answer with `spelling` is "Right — mind the spelling",
   the answer shown as written, counted as right. The match's empty `topic` is not read by the page: the prompt is
-  the generator's. A machine's reading (`[data-wd-machine-line]`) carries "Often wrong: …" (`[data-wd-machine-warn]`,
-  fixes.md 24), as do the pair's card and the ⓘ sheet's credit. The first value of `lowest_source` is labelled
+  the generator's. A machine's reading (`[data-wd-machine-line]`) carries what its translator says of its
+  reliability, "Often wrong: …" for the first one (`[data-wd-machine-warn]`, fixes.md 24; workstream D), as do the
+  pair's card and the ⓘ sheet's credit. The first value of `lowest_source` is labelled
   "Only sentences a person translated directly" (fixes.md 11 (c): source 1 is every collection a person
   translated, not Tatoeba's alone). Driven by `tests/words_fixes_page.mjs`, `tests/mt_seam.mjs` and
   `tests/test_wordspage.py` (`ExerciseView`).

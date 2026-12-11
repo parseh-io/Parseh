@@ -20,6 +20,10 @@
 //     of `hablar`, fixes.md 12 (A)) is marked -- the judge door took 50, and the card was left with a toast
 //  i) an answer the door will not mark (one past its bound: 600 characters typed) is said so in words a learner can
 //     act on, its answer shown, and the learner grades it on the bar -- never a dead card and the door's own words
+//  j) the owner's answers of 2026-12-11, B: after a typed gap, "Other words that fit" -- nothing of it in the page or
+//     the exercise's markdown before the answer; after a right answer after the hint, the control, closed; on a press
+//     the pack's other words of the meaning (whatever their first letter), the rating the answer earned and nothing
+//     posted; after another word of them typed and meant, the list marks it as the learner's; at a phone's width too
 //  g) nothing went wrong: no page error, the checkout's config/ as it was (but the one refusal i) asks for)
 //
 // Every part runs, and every failed check is listed at the end (a run on the old page shows each of them).
@@ -225,6 +229,77 @@ try {
     const asked = e => e.startsWith('refused: ') && (/400 POST .*\/words\/api\/judge$/.test(e) || /status of 400/.test(e));
     check(env.errors.filter(asked).length >= 1, 'the refusal was seen as the page saw it');
     env.errors.splice(0, env.errors.length, ...env.errors.filter(e => !asked(e)));
+  });
+
+  await part('j) after a typed gap, the other words that fit (the owner\'s answers of 2026-12-11, B)', async () => {
+    for (const kind of ['desk', 'phone']) {
+      const c = kind === 'desk' ? ctx : await ctxOf(browser, B, 'phone');
+      await only(['typed']);
+      const page = await study(c, 'others ' + kind);
+      const posted = [];
+      page.on('request', q => { if (q.url().endsWith('/words/api/answer')) posted.push(q.postData()); });
+      const r = await cur(page);
+      check(r.form === 2 && r.unit === 'mama', `${kind}: a typed gap of mama (form ${r.form}, ${r.unit})`);
+      const others = ((r.after || {}).others || []).map(o => o.word).sort();
+      check(JSON.stringify(others) === JSON.stringify(['lumo', 'rizo']), `${kind}: the server holds its other words for after the answer: ${others}`);
+      // NOTHING OF IT BEFORE THE ANSWER: not in the page's document, not in the exercise's markdown
+      const html = await page.evaluate(() => document.documentElement.outerHTML);
+      check(!/\brizo\b|\blumo\b/.test(html) && !/rizo|lumo/.test(r.markdown || ''),
+            `${kind}: before the answer no word of the list is in the page or the markdown`);
+      check(await page.locator('[data-wd-others]').count() === 0, `${kind}: and no control`);
+      // the hint, then the right word: right after the hint
+      // the exercise's own Hint where its blank has one, else the page's
+      const inner = page.locator('#study-stage .ex-hint');
+      if (await inner.count() && await inner.first().isVisible()) await inner.first().click();
+      else await page.locator('#btn-hint').click();
+      await page.locator('#study-stage input').first().fill('mama');
+      await page.locator('#btn-check').click();
+      check(await verdictIs(page, /^Right, after the hint/), `${kind}: right after the hint: ` + await resultText(page));
+      const go = page.locator('[data-wd-others-go]');
+      await go.waitFor({timeout: 5000}).catch(() => {});
+      check(await go.count() === 1 && (await go.textContent()) === 'Other words that fit', `${kind}: after it, the control says what it opens`);
+      check(await go.getAttribute('aria-expanded') === 'false' && await page.locator('[data-wd-others-list]').count() === 0,
+            `${kind}: closed until asked`);
+      if (kind === 'phone') {
+        const gb = await go.boundingBox();
+        check(gb && gb.height >= 47, `${kind}: a finger high: ${gb && gb.height}`);
+      }
+      const sched = await Deno.readTextFile(`${TMP}/words/es-en/schedule/${fileOf('mama')}`);
+      const last = JSON.parse(sched).history.slice(-1)[0];
+      check(last.result === 'hint', `${kind}: the rating sent is the one the answer earned (${last.result})`);
+      const before = posted.length;
+      await go.click();
+      const items = page.locator('[data-wd-others-list] li');
+      await items.first().waitFor({timeout: 5000}).catch(() => {});
+      const words = (await page.locator('[data-wd-others-list] .wd-other-word').allTextContents()).sort();
+      check(JSON.stringify(words) === JSON.stringify(['lumo', 'rizo']), `${kind}: on a press, the other words, not only the hint's letter: ${words}`);
+      check(!words.includes('mama'), `${kind}: the word asked left out`);
+      check(/meaning 1/.test(await items.first().textContent()), `${kind}: each with its meaning`);
+      check(/Not every one suits every sentence/.test(await page.locator('[data-wd-others-said]').textContent().catch(() => '')),
+            `${kind}: and the line that says what they are`);
+      await page.waitForTimeout(300);
+      check(posted.length === before && await Deno.readTextFile(`${TMP}/words/es-en/schedule/${fileOf('mama')}`) === sched,
+            `${kind}: opening it posts nothing and changes no schedule`);
+      check(await page.evaluate(() => document.scrollingElement.scrollWidth - innerWidth) === 0, `${kind}: nothing sideways`);
+      await shot(page, 'others-' + kind);
+      await page.close();
+      if (kind === 'phone') await c.close();
+    }
+    // ANOTHER WORD OF THEM, TYPED AND MEANT: "another word is wanted" (the marking as it was), then "I meant this one"
+    await only(['typed']);
+    const page = await study(ctx, 'others typed');
+    check((await cur(page)).unit === 'mama', 'mama again');
+    await page.locator('#study-stage input').first().fill('rizo');
+    await page.locator('#btn-check').click();
+    check(await verdictIs(page, /another word is wanted/), 'rizo: another word is wanted, as before: ' + await resultText(page));
+    check(await page.locator('[data-wd-others]').count() === 0, 'not answered yet: no control');
+    await page.locator('#btn-override').click();
+    check(await verdictIs(page, /Counted as right/), 'I meant this one: counted as right');
+    await page.locator('[data-wd-others-go]').click();
+    const mine = page.locator('[data-wd-others-list] li:has([data-wd-other-mine])');
+    await mine.first().waitFor({timeout: 5000}).catch(() => {});
+    check(await mine.count() === 1 && /rizo/.test(await mine.textContent()), 'the word the learner typed is marked as theirs');
+    await page.close();
   });
 
   console.log('g) nothing went wrong');

@@ -302,6 +302,14 @@ html[data-mode=mobile] .wd-shelf summary{padding:12px 0;min-height:48px;box-sizi
 .wd-way span b{font-weight:600}
 .wd-way span small{display:block;font-size:.85em;line-height:1.35}
 .wd-reach{margin:.2em 0 0;padding-inline-start:1.2em;font-size:.92em}
+/* after a typed gap, the other words that fit (workstream B of the owner's answers of 2026-12-11) */
+.wd-others{margin:.5em 0 0}
+.wd-others .btn{min-height:40px}
+html[data-mode=mobile] .wd-others .btn{min-height:48px}
+.wd-others-list ul{margin:.3em 0 0;padding-inline-start:1.2em}
+.wd-others-list li{margin:.15em 0;overflow-wrap:anywhere}
+.wd-other-form,.wd-other-meaning{color:var(--dim,#6b5f65)}
+.wd-other-mine{font-weight:600;color:var(--ok,#2e7d32)}
 .wd-found{margin:.4em 0 0;font-size:.95em}
 .wd-found[data-wd-found=yes]{color:var(--ok,#2e7d32)}
 

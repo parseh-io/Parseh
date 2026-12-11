@@ -127,6 +127,13 @@ RULE_SELF_RATE_AFTER_MISS = True
 RULE_SYNONYM_FORMS_NEAR = True
 # fixes.md 14 self-rate: the cloze of a mature word keeps the marked word and the first letter
 RULE_MATURE_CLOZE_HINT = True
+# AFTER A TYPED GAP, THE OTHER WORDS THAT FIT (the owner's answers of 2026-12-11, workstream B): "Type the missing
+# word" keeps its marking and its hint; once answered, whatever the outcome, the page offers a control that opens the
+# pack's other words of the same meaning (`after.others`, gap_others), to learn synonyms from.  Not a hint: nothing of
+# it is in the page before the answer.  At most GAP_OTHERS_MAX words, the commonest meaning's first.
+RULE_GAP_OTHER_WORDS = True
+GAP_OTHERS_MAX = 12
+GAP_OTHERS_FORMS = 60           # the folded forms of each word the page compares the typed answer with
 # fixes.md 16 cue: the cue of a sentence with no translation is the dictionary's gloss, never a row only the sentences
 # gave nor one with fewer than three sentences
 RULE_CUE_GLOSS = True
@@ -879,6 +886,48 @@ def _syn(pack, key):
 
 def _forms(pack, key):
     return {r[0] for r in pack.execute("SELECT form FROM form WHERE key = ?", (key,))}
+
+
+def gap_others(pack, key, trans, answer, code):
+    """THE OTHER WORDS THAT FIT A TYPED GAP (RULE_GAP_OTHER_WORDS): the pack's words of the same meaning as the word
+    asked, the word asked left out -> [{"key", "word": its headword, "meaning": the meaning they share as the pack
+    shows it, "form": the synonym's form that agrees with the one asked ("" where the pack cannot tell, or where it
+    is the headword), "keys": its folded forms, for the page to mark the one the learner typed}].
+
+    Words, not forms: `near` (the marking) already holds the synonyms' inflected forms and the word's own other
+    forms; this is what a learner reads.  "The same meaning": the words sharing the exercise's meaning `trans` (the
+    pack's `syn` is built from shared translations); a sentence filed under no meaning takes the word's every
+    meaning.  A meaning a dictionary tags vulgar, offensive or a slur (trans_ok) is never one.  Nothing in the pack
+    proves that a word of it suits this sentence: the page says so."""
+    if pack is None or not RULE_GAP_OTHER_WORDS:
+        return []
+    mine = [t for t in _trans(pack, key) if trans_ok(t)]
+    want = {trans} if trans else {t["trans"] for t in mine}
+    asked = fold(answer or "", code)
+    me = _word(pack, key)
+    head_asked = fold(me["head"], code) if me else ""
+    pieces = {fold(x, code) for x in re.split(r"\s+|\u2026", answer or "") if x.strip()}
+    got = []
+    for k in _syn(pack, key):
+        w2 = _word(pack, k)
+        if not w2 or not gloss_ok(w2):
+            continue
+        shared = [t for t in _trans(pack, k) if t["trans"] in want and trans_ok(t)]
+        if not shared:
+            continue
+        forms = _forms(pack, k)
+        folded = sorted({fold(f, code) for f in forms | {w2["head"]}} - {""})
+        if asked in folded or fold(w2["head"], code) in pieces:
+            continue                      # the word asked written the same way, or a piece of a compound's answer
+        t = max(shared, key=lambda x: x.get("n") or 0)
+        # the agreeing form only where the answer is itself inflected: asked as its headword, the headword answers
+        form = _like_form(pack, k, w2["head"], answer) if answer and asked != head_asked else w2["head"]
+        got.append((-(t.get("n") or 0), w2["rank"] or 0, w2["head"], {
+            "key": k, "word": w2["head"], "meaning": t["shown"] or t["trans"],
+            "form": form if fold(form, code) != fold(w2["head"], code) else "",
+            "keys": folded[:GAP_OTHERS_FORMS]}))
+    got.sort(key=lambda x: x[:3])
+    return [x[3] for x in got[:GAP_OTHERS_MAX]]
 
 
 def _topics(pack, key):
@@ -2339,6 +2388,11 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
             ex["hint"]["gloss_hit"] = s["hit"] if hit else ""
             ex["hint"]["picture"] = show_pic
             picture_used = show_pic
+            if form == 2 and RULE_GAP_OTHER_WORDS:
+                # the other words that fit, shown only once answered (`after`, as the meaning choice's picture)
+                others = gap_others(pack, word["key"], ex["trans"], answer, code)
+                if others:
+                    ex["after"]["others"] = others
             if form == 2 and RULE_SELF_RATE_AFTER_MISS:
                 # AFTER A MISS THE LEARNER MAY RATE THE ANSWER (fixes.md 14): a gap has several fillers and one is
                 # stored, so "I was right" is offered and the page says why
