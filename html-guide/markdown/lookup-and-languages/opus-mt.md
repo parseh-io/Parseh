@@ -54,7 +54,7 @@ says so in one sentence and has no button.
 | Chinese → English | `parseh/opus-mt-zhx-en` | 364 MB | Apache-2.0 |
 | English → Chinese | `parseh/opus-mt-en-zh` | 365 MB | CC-BY-4.0 |
 
-English → Hindi is offered only if Parseh publishes its model. A model that
+A model that
 is not published yet is listed with a sentence saying so, and no button.
 
 ## Getting and removing it

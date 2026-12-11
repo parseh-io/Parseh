@@ -6,7 +6,7 @@ lib/opusmtpins.py.
     python3 -m unittest discover -s tests -p test_opusmt.py
 
   * the pins: well formed, and the very ones the conversion wrote (../Parseh-translator-models/pins.json, where that
-    folder is beside the checkout); every revision empty until the owner uploads; English to Hindi the optional one;
+    folder is beside the checkout); every revision empty until the owner uploads; English to Hindi one of the set;
   * the directions: each of the eleven languages walked both ways with English, and every pair without English --
     each one offered, or refused in a sentence; Japanese refused; nothing offered before the upload, said so;
   * present only in the app mode; registered in the seam, `needs: "app"`, `sentences`;
@@ -91,8 +91,9 @@ class Pins(unittest.TestCase):
         every = [d for pin in opusmtpins.PINS.values() for d in pin["directions"]]
         self.assertEqual(len(every), len(set(every)))
 
-    def test_english_to_hindi_is_the_optional_one(self):
-        self.assertEqual([f for f, p in opusmtpins.PINS.items() if p["optional"]], ["opus-mt-deu_eng_fra_por_spa-inc"])
+    def test_english_to_hindi_is_one_of_the_set(self):
+        # the owner, 2026-12-11: "Yes, upload it too" -- no model is optional
+        self.assertFalse(any("optional" in p for p in opusmtpins.PINS.values()))
         self.assertEqual(opusmtpins.PINS["opus-mt-deu_eng_fra_por_spa-inc"]["directions"], {"en-hi": ">>hin<<"})
 
     def test_licences_are_the_source_models(self):
@@ -111,7 +112,6 @@ class Pins(unittest.TestCase):
         for folder, pin in opusmtpins.PINS.items():
             t = theirs["parseh/" + folder]
             self.assertEqual(pin["licence"], t["licence"])
-            self.assertEqual(pin["optional"], t["optional"])
             self.assertEqual(pin["directions"], t["directions"])
             self.assertEqual({f: (v["sha256"], v["size"]) for f, v in t["files"].items()},
                              {f: tuple(v) for f, v in pin["files"].items()})
@@ -188,7 +188,7 @@ class Directions(Base):
         self.assertEqual(getopusmt._url("opus-mt-roa-en", "meta.json"),
                          "https://huggingface.co/parseh/opus-mt-roa-en/resolve/" + "0" * 40 + "/meta.json")
 
-    def test_the_optional_one_is_offered_only_once_published(self):
+    def test_english_to_hindi_is_offered_once_published_like_the_others(self):
         self.assertFalse(getopusmt.can("en", "hi"))
         opusmtpins.PINS["opus-mt-deu_eng_fra_por_spa-inc"] = dict(
             opusmtpins.PINS["opus-mt-deu_eng_fra_por_spa-inc"], revision="1" * 40)

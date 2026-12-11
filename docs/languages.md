@@ -2791,8 +2791,8 @@ the same thing.
   "app"`, `sentences`; the device's server gets, lists and removes the files
   (`mt/opusmt/<model>/`), and the adapter hands the app the model's folder and
   its `spec` (`docs/app.md`, *The app's translator*). Only to and from
-  English, never Japanese; English to Hindi only if its model is published
-  (`optional` in the pins). Before the upload, `PARSEH_OPUSMT_FROM=<folder>`
+  English, never Japanese; English to Hindi is one of the set (the owner,
+  2026-12-11). Before the upload, `PARSEH_OPUSMT_FROM=<folder>`
   names a local folder of `<model>/` folders laid out as the repositories
   will be: the files are got from there through the same `lib/download.py`
   path (file:// addresses) and the same hash checks. Tests:

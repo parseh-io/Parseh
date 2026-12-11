@@ -110,7 +110,7 @@ source's licence, its `LICENSE` and a `NOTICE` of the changes:
 | `parseh/opus-mt-tr-en` | Turkish → English | CC-BY-4.0 |
 | `parseh/opus-mt-en-tr` | English → Turkish | CC-BY-4.0 |
 | `parseh/opus-mt-inc-en` | Hindi → English | Apache-2.0 |
-| `parseh/opus-mt-deu_eng_fra_por_spa-inc` | English → Hindi, if published | Apache-2.0 |
+| `parseh/opus-mt-deu_eng_fra_por_spa-inc` | English → Hindi | Apache-2.0 |
 | `parseh/opus-mt-zhx-en` | Chinese → English | Apache-2.0 |
 | `parseh/opus-mt-en-zh` | English → Chinese | CC-BY-4.0 |
 

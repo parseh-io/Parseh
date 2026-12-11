@@ -18,9 +18,9 @@ the translator passes it by (lib/mt.js).  The page sends sentences (lib/mt.js cu
 gets sentences; the tokenising and the search for the output are the app's, from the facts of the model's own
 meta.json, which files() turns into the `spec` the app receives.
 
-WHICH DIRECTIONS.  Only to and from English, and not Japanese (the owner's brief: nothing was converted for it).  English to Hindi is a
-model the owner uploads only if he wants it (`optional` in the pins): until its revision is filled it is not offered,
-like every model not yet uploaded.  The models' own names and pairs are Helsinki-NLP's, kept in lib/opusmtpins.py.
+WHICH DIRECTIONS.  Only to and from English, and not Japanese (the owner's brief: nothing was converted for it).  English to Hindi is
+one of the set (the owner, 2026-12-11: "Yes, upload it too").  A model whose revision is not filled yet is not
+offered.  The models' own names and pairs are Helsinki-NLP's, kept in lib/opusmtpins.py.
 
 ONE MODEL MAY SERVE SEVERAL DIRECTIONS.  `opus-mt-roa-en` reads French, Italian and Catalan into English; `-itc`
 writes Italian and Catalan from English.  Such a model is fetched ONCE into mt/opusmt/<folder>/, kept once and
@@ -444,8 +444,8 @@ def licences():
         dirs = ", ".join("%s → %s" % tuple(languages.get_or_default(c).name for c in d.split("-"))
                          for d in pin["directions"])
         out.append(("OPUS-MT · %s" % folder,
-                    "%s, in <code>mt/%s/%s/</code>, run by the Parseh app%s." % (
-                        dirs, ID, folder, " (offered only if Parseh publishes it)" if pin["optional"] else ""),
+                    "%s, in <code>mt/%s/%s/</code>, run by the Parseh app." % (
+                        dirs, ID, folder),
                     "Helsinki-NLP (OPUS-MT, Tatoeba-MT); converted to ONNX, 8-bit, by Parseh as %s" % (REPO % folder),
                     LICENCES[pin["licence"]]))
     return out
@@ -457,8 +457,7 @@ def status(say=print):
     for folder, pin in sorted(opusmtpins.PINS.items()):
         dirs = " ".join(pin["directions"])
         state = ("here" if whole(folder) else "can be got" if published(folder) else "not published yet")
-        say("  %-36s %-18s %7.1f MB  %s%s" % (folder, dirs, _pinned_bytes(folder) / 1e6, state,
-                                             "  (optional)" if pin["optional"] else ""))
+        say("  %-36s %-18s %7.1f MB  %s" % (folder, dirs, _pinned_bytes(folder) / 1e6, state))
 
 
 def main():
