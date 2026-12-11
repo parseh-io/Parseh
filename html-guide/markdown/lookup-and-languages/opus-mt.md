@@ -33,25 +33,25 @@ To and from English only. Japanese is not offered, and a pair without
 English, such as Persian glossed in Italian, has none of its models: the row
 says so in one sentence and has no button.
 
-| Directions | Model | Size, licence |
-|---|---|---|
-| Persian → English | `parseh/opus-mt-ira-deu_eng_fra_por_spa` | 372 MB, Apache‑2.0 |
-| English → Persian | `parseh/opus-mt-deu_eng_fra_por_spa-iir` | 376 MB, Apache‑2.0 |
-| Arabic → English | `parseh/opus-mt-ar-en` | 373 MB, CC‑BY‑4.0 |
-| English → Arabic | `parseh/opus-mt-en-ar` | 373 MB, CC‑BY‑4.0 |
-| French → English, Italian → English, Catalan → English | `parseh/opus-mt-roa-en` | 355 MB, Apache‑2.0 |
-| English → Italian, English → Catalan | `parseh/opus-mt-deu_eng_fra_por_spa-itc` | 323 MB, Apache‑2.0 |
-| English → French | `parseh/opus-mt-en-fr` | 347 MB, CC‑BY‑4.0 |
-| German → English | `parseh/opus-mt-gmw-en` | 352 MB, Apache‑2.0 |
-| English → German | `parseh/opus-mt-en-de` | 384 MB, CC‑BY‑4.0 |
-| Spanish → English | `parseh/opus-mt-cat_oci_spa-en` | 352 MB, CC‑BY‑4.0 |
-| English → Spanish | `parseh/opus-mt-en-es` | 353 MB, CC‑BY‑4.0 |
-| Turkish → English | `parseh/opus-mt-tr-en` | 360 MB, CC‑BY‑4.0 |
-| English → Turkish | `parseh/opus-mt-en-tr` | 360 MB, CC‑BY‑4.0 |
-| Hindi → English | `parseh/opus-mt-inc-en` | 376 MB, Apache‑2.0 |
-| English → Hindi | `parseh/opus-mt-deu_eng_fra_por_spa-inc` | 375 MB, Apache‑2.0 |
-| Chinese → English | `parseh/opus-mt-zhx-en` | 364 MB, Apache‑2.0 |
-| English → Chinese | `parseh/opus-mt-en-zh` | 365 MB, CC‑BY‑4.0 |
+| Directions, and the model | Size, licence |
+|---|---|
+| Persian → English: `parseh/opus-mt-ira-deu_eng_fra_por_spa` | 372 MB, Apache‑2.0 |
+| English → Persian: `parseh/opus-mt-deu_eng_fra_por_spa-iir` | 376 MB, Apache‑2.0 |
+| Arabic → English: `parseh/opus-mt-ar-en` | 373 MB, CC‑BY‑4.0 |
+| English → Arabic: `parseh/opus-mt-en-ar` | 373 MB, CC‑BY‑4.0 |
+| French → English, Italian → English, Catalan → English: `parseh/opus-mt-roa-en` | 355 MB, Apache‑2.0 |
+| English → Italian, English → Catalan: `parseh/opus-mt-deu_eng_fra_por_spa-itc` | 323 MB, Apache‑2.0 |
+| English → French: `parseh/opus-mt-en-fr` | 347 MB, CC‑BY‑4.0 |
+| German → English: `parseh/opus-mt-gmw-en` | 352 MB, Apache‑2.0 |
+| English → German: `parseh/opus-mt-en-de` | 384 MB, CC‑BY‑4.0 |
+| Spanish → English: `parseh/opus-mt-cat_oci_spa-en` | 352 MB, CC‑BY‑4.0 |
+| English → Spanish: `parseh/opus-mt-en-es` | 353 MB, CC‑BY‑4.0 |
+| Turkish → English: `parseh/opus-mt-tr-en` | 360 MB, CC‑BY‑4.0 |
+| English → Turkish: `parseh/opus-mt-en-tr` | 360 MB, CC‑BY‑4.0 |
+| Hindi → English: `parseh/opus-mt-inc-en` | 376 MB, Apache‑2.0 |
+| English → Hindi: `parseh/opus-mt-deu_eng_fra_por_spa-inc` | 375 MB, Apache‑2.0 |
+| Chinese → English: `parseh/opus-mt-zhx-en` | 364 MB, Apache‑2.0 |
+| English → Chinese: `parseh/opus-mt-en-zh` | 365 MB, CC‑BY‑4.0 |
 
 ## Getting and removing it
 
