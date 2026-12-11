@@ -12,6 +12,8 @@ a computer whose models are missing, by this -- the page's *Get it*, where
 there used to be `python3 lib/words.py --fetch zh` to type.  SudachiPy
 (Japanese) downloads nothing: its dictionary is a package of its own.
 """
+import os
+
 import segmenter
 
 
@@ -59,3 +61,28 @@ def build(code, say=print, progress=None, cancel=None):
         raise SystemExit(lines[-1] if lines else "the models could not be fetched")
     if progress:
         progress(total, total, "download")
+
+
+def remove(code):
+    """**Remove** on the app's Reading help (a0.8.3 phase 2, review-settings 8): the models taken off this
+    device -> the bytes freed.  Only in the app mode: there the analyzer does nothing without its word model
+    (segmenter.available), so nothing fetches them back behind the person's back; on a computer they stay with
+    the analyzer, which would fetch them again the next time it is asked."""
+    import shutil
+    import appmode
+    if not appmode.on():
+        raise ValueError("On a computer the word models stay with the analyzer.")
+    if code not in segmenter.MODELS:
+        raise ValueError("there are no word models for this language")
+    freed = 0
+    home = segmenter.pkuseg_home()
+    for m in segmenter.models(code):
+        for p in (m["path"], os.path.join(home, m["name"] + ".zip")):
+            if os.path.isdir(p):
+                for root, _dirs, files in os.walk(p):
+                    freed += sum(os.path.getsize(os.path.join(root, f)) for f in files)
+                shutil.rmtree(p, ignore_errors=True)
+            elif os.path.isfile(p):
+                freed += os.path.getsize(p)
+                os.remove(p)
+    return freed

@@ -308,6 +308,7 @@ ROUTES = {
     "/lookup/api/getsyn": ("reading.get",),
     "/lookup/api/getdecomposition": ("reading.get",),
     "/lookup/api/getwords": ("reading.get",),
+    "/lookup/api/dropwords": ("reading.remove",),
     "/lookup/api/getfreq": ("reading.get",),
     "/lookup/api/getall": ("reading.get",),
     # removing

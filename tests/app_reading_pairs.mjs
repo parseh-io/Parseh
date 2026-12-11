@@ -45,7 +45,17 @@ async function shot(p, name) {
 }
 
 const run = HOME + '/.cache/parseh-tests-tmp/a083-B/reading-pairs-run';
-const dev = await startDevice({form: 'phone', partner: false, headless: true, run, keep: !!Deno.env.get('KEEP')});
+// CHINESE'S WORD MODELS IN THE RUN'S OWN TREE (a0.8.3 phase 2, review-settings 8): pkuseg's folder is PKUSEG_HOME, never
+// the person's ~/.pkuseg, which the app's Remove would empty; two stand-in models, as lib/segmenter.py looks for them
+const pku = run + '-pkuseg';
+try { await Deno.remove(pku, {recursive: true}); } catch (_) {}
+for (const [name, files] of [['spacy_ontonotes', ['features.msgpack', 'weights.npz']], ['postag', ['features.pkl', 'weights.npz']]]) {
+  await Deno.mkdir(pku + '/' + name, {recursive: true});
+  await Deno.writeTextFile(pku + '/' + name + '.zip', 'a stand-in');
+  for (const f of files) await Deno.writeTextFile(pku + '/' + name + '/' + f, 'a stand-in');
+}
+const dev = await startDevice({form: 'phone', partner: false, headless: true, run, keep: !!Deno.env.get('KEEP'),
+                               env: {PKUSEG_HOME: pku}});
 let computer = null;
 try {
   /* ---------------- the computer: app mode off, over a copy of the device's tree ---------------- */
@@ -56,6 +66,7 @@ try {
   const cport = freePort();
   const cenv = {...Deno.env.toObject()};
   for (const k of Object.keys(cenv)) if (/^(PARSEH_APP|APPDEV_)/.test(k)) delete cenv[k];
+  cenv.PKUSEG_HOME = pku;
   const cbase = `http://127.0.0.1:${cport}`;
   computer = new Server('the computer', ['tests/app_device.py', 'serve', ctree, String(cport)], cenv, run + '/computer.log',
     async () => { const r = await fetch(cbase + '/__ready'); await r.body?.cancel(); return r.ok; });
@@ -101,6 +112,8 @@ try {
   await dev.page.evaluate(() => [...document.querySelectorAll('.dk-sheet.dk-in button')].find(b => /^Get/.test(b.textContent.trim())).setAttribute('data-t', '1'));
   await tap(dev.page, '.dk-sheet.dk-in [data-t]');
   await sleep(600);
+  // its title keeps the names' capitals (review-settings 4): never "Get translated sentences · english–italian"
+  check('en-it: the sheet\'s title is "Get translated sentences · English–Italian"', /Get translated sentences · English–Italian/.test(sheet), sheet.slice(0, 120));
   check('en-it: the sheet says the size, and Get asks the server for {code: "en", gloss: "it"}',
     /MB/.test(sheet) && asked.some(b => b && b.code === 'en' && b.gloss === 'it'), sheet.slice(0, 200) + ' | ' + JSON.stringify(asked));
 
@@ -121,6 +134,56 @@ try {
   const arGet = asked.find(b => b && Array.isArray(b.locales));
   check('pictograms: Italian ticked, Get asks for the English and the Italian words',
     arGet && arGet.locales.includes('it') && arGet.locales.includes('en'), JSON.stringify(asked));
+
+  /* ---------------- a0.8.3 phase 2 (TODOs/phase2/review-settings.md 7, 8) ---------------- */
+  await openReading();
+  // a row's "· 55 MB" or "· No model" stays with its word: never a "·" ending one line and its word on the next
+  const split = await dev.page.evaluate(() => [...document.querySelectorAll('#as-reading [data-lang-card] .as-nw')]
+    .filter(e => e.getClientRects().length > 1).map(e => e.closest('li').textContent.replace(/\s+/g, ' ').slice(0, 60)));
+  check('rows: no "·" left at the end of a line, its word on the next', split.length === 0, split.join(' | '));
+  // Chinese's word models have their Remove, as every row that is here; it asks first, and takes them off the device
+  await dev.page.evaluate(() => { const o = document.querySelector('[data-other]'); if (o) o.open = true;
+    const c = document.querySelector('[data-lang-card="zh"]'); if (c) c.open = true; });
+  await sleep(300);
+  const wm = '[data-lang-card="zh"] [data-item="words:zh"]';
+  const hasRemove = await dev.page.evaluate(s => !!document.querySelector(s + ' [data-drop]'), wm);
+  check('Chinese: Word models, here, have a Remove', hasRemove, await dev.page.evaluate(s => (document.querySelector(s) || {}).textContent, wm));
+  if (hasRemove) {
+    await tap(dev.page, wm + ' [data-drop]');
+    await waitFor(dev.page, () => [...document.querySelectorAll('.dk-sheet.dk-in button, .dk-dialog button, [role=dialog] button')]
+      .some(b => b.textContent.trim() === 'Remove'), null, 5000);
+    const asks = await dev.page.evaluate(() => (document.querySelector('.dk-sheet.dk-in, [role=dialog]') || {}).textContent || '');
+    await dev.page.evaluate(() => [...document.querySelectorAll('.dk-sheet.dk-in button, .dk-dialog button, [role=dialog] button')]
+      .find(b => b.textContent.trim() === 'Remove').setAttribute('data-t', '1'));
+    await tap(dev.page, '[data-t="1"]');
+    await waitFor(dev.page, s => document.querySelector(s + ' [data-get]'), wm, 15000).catch(() => {});
+    let gone = true;
+    try { await Deno.stat(pku + '/spacy_ontonotes.zip'); gone = false; } catch (_) {}
+    check('Chinese: Remove asked first, saying what goes with them, then took the models off the device and offers Get',
+      /divided by hand/.test(asks) && gone && await dev.page.evaluate(s => !!document.querySelector(s + ' [data-get]'), wm), asks.slice(0, 160));
+  }
+
+  // review-settings 10: in dark, an unticked box takes the palette (color-scheme dark), never a bright white square
+  await dev.page.emulateMedia({colorScheme: 'dark'});
+  await dev.page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
+  await sleep(300);
+  const boxes = await dev.page.evaluate(() => [...document.querySelectorAll('#as-reading [data-ar-pick] input[type=checkbox]')]
+    .filter(b => !b.checked).slice(0, 3).map(b => getComputedStyle(b).colorScheme));
+  check('dark: the unticked pictogram boxes are drawn dark (' + boxes.join(', ') + ')', boxes.length > 0 && boxes.every(c => /dark/.test(c)), boxes.join(','));
+  await dev.page.emulateMedia({colorScheme: 'light'});
+  await dev.page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'));
+  // review-settings 34: on a tablet sideways (two panes) the bar says the page's title, never "←" alone
+  const vp = dev.page.viewportSize();
+  await dev.page.setViewportSize({width: 1280, height: 800});
+  await waitFor(dev.page, () => document.querySelector('#as-panes.dk-two'), null, 8000).catch(() => {});
+  await sleep(800);
+  const barTitle = await dev.page.evaluate(() => {
+    const b = document.querySelector('.dk-bar'), t = b && b.querySelector('.dk-bar-title');
+    return t && getComputedStyle(t).visibility !== 'hidden' && t.getBoundingClientRect().width > 0 ? t.textContent.trim() : '';
+  });
+  check('tablet sideways: the bar shows a title (' + barTitle + ')', barTitle.length > 0, barTitle);
+  await dev.page.setViewportSize(vp);
+  await sleep(500);
 
   /* ---------------- the two lists, every language, every gloss ---------------- */
   const LANGS = Object.keys(JSON.parse(await Deno.readTextFile(ROOT + '/lib/languages.json'))).filter(k => !k.startsWith('_'));
