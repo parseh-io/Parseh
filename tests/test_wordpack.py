@@ -980,9 +980,36 @@ class FakeAnalyzer:
                                sentences=(("s0", 0, len(text)),), tokens=tuple(tokens))
 
 
+class ArabicStandIn(FakeAnalyzer):
+    """A stand-in for Farahidi: each word of `vowelled` {surface: [(vocalized, stem, upos, clitics)]} gets those
+    candidates, chosen by the sentence (CONTEXTUAL); every other word nothing."""
+    name = "farahidi"
+
+    def __init__(self, vowelled):
+        super().__init__(("ar",), {})
+        self.vowelled = vowelled
+
+    def analyze(self, code, text, syntax=False, context=""):
+        tokens = []
+        for i, (a, b) in enumerate(analyzer.source_tokens(text)):
+            surface = text[a:b]
+            cands = tuple(analyzer.Candidate(source="farahidi", rank=n, lemma=st, vocalized=v, stem=st, upos=u,
+                                             clitics=tuple({"kind": k, "form": f} for k, f in cl))
+                          for n, (v, st, u, cl) in enumerate(self.vowelled.get(surface, ())))
+            sel = analyzer.Selection(source="farahidi", lemma=cands[0].lemma,
+                                     lemma_status=analyzer.CONTEXTUAL) if cands else None
+            tokens.append(analyzer.Token(id="t%d" % i, start=a, end=b, surface=surface, sentence="s0",
+                                         candidates=cands, selection=sel))
+        return analyzer.Result(language=code, text=text, outcome=analyzer.OK, backend="farahidi",
+                               sentences=(("s0", 0, len(text)),), tokens=tuple(tokens))
+
+
 class NoAnalyzer(Tree):
-    """The after-second-evaluation brief, workstream 1: the builder uses no analyzer, for any language.  A
-    pack built where one is installed is the pack built where none is; the builder never imports it."""
+    """The after-second-evaluation brief, workstream 1, as the owner's answers of 2026-12-11 changed it
+    (TODOs/PROMPT-a0.8.3-words-readings-and-other-answers.md §3.3): the builder asks the analyzer for nothing but the
+    reading of the words the transliteration line leaves unread.  A pack built where one is installed has the same
+    rows in every table as the pack built where none is, but the one that keeps the readings (`reading`); for a
+    language the analyzer does not read the line of, that one too; the builder never imports it there."""
 
     # the fixtures the analyzer used to act on: a form two headwords share (chiese), a word that is its
     # own headword (soldi), a noun and an adverb (piano), a sentence with no translation whose form is shared
@@ -1041,14 +1068,15 @@ class NoAnalyzer(Tree):
         self.doCleanups()
         self.assertEqual((dict(analyzer._BACKENDS), analyzer._defaults_loaded), was)
 
-    def same_with_and_without(self, code, rules, keys):
-        """Build the pack with no analyzer, then with one made available for `code`: every table equal."""
+    def same_with_and_without(self, code, rules, keys, backend=None):
+        """Build the pack with no analyzer, then with one made available for `code`: every table equal but
+        `reading` -> (its rows without, its rows with)."""
         self.analyzer_put_back_after()
         analyzer.reset(())
         with patch.object(wordpack, "EXPLAIN_RANK", 0):
             self.build(code, "en")
             without = self.tables(code)
-            analyzer.reset([FakeAnalyzer((code,), rules)])
+            analyzer.reset([backend or FakeAnalyzer((code,), rules)])
             self.assertTrue(analyzer.available(code))
             self.build(code, "en")
             with_one = self.tables(code)
@@ -1057,13 +1085,48 @@ class NoAnalyzer(Tree):
         self.assertTrue(without["sent"])
         self.assertEqual(sorted(without), sorted(with_one))
         for t in sorted(without):
-            self.assertEqual(without[t], with_one[t], "table %s differs" % t)
+            if t != "reading":
+                self.assertEqual(without[t], with_one[t], "table %s differs" % t)
         self.assertNotIn("analysis", json.loads(dict(without["meta"])["has"]))
+        return without["reading"], with_one["reading"]
 
     def test_an_italian_pack_is_the_same_with_an_analyzer_installed(self):
         self.corpus("it", "en", self.IT_ROWS + FILLER_IT + CANE, solos=self.IT_SOLOS)
         self.dictionary("it", ITALIAN_DICT + self.IT_DICT)
-        self.same_with_and_without("it", self.IT_RULES, ("chiesa", "soldi", "piano"))
+        self.assertEqual(self.same_with_and_without("it", self.IT_RULES, ("chiesa", "soldi", "piano")), ([], []))
+
+    AR_ROWS = [("هذا الكتاب جديد.", "This book is new."), ("قرأت الكتاب أمس.", "I read the book yesterday."),
+               ("الكتاب على الطاولة.", "The book is on the table.")] + [
+        ("قرأ الولد الكتاب رقم %s." % n, "The boy read book number %s." % n)
+        for n in ("واحد", "اثنان", "ثلاثة", "أربعة", "خمسة", "ستة", "سبعة", "ثمانية", "تسعة", "عشرة")]
+
+    def test_an_arabic_pack_differs_only_by_the_analyzer_s_readings(self):
+        # the owner's decision of 2026-12-11: the analyzer reads the words the line leaves unread, and nothing else
+        # of the pack changes.  Here the dictionary gives no sound at all, so every word is unread; the stand-in
+        # reads الكتاب (al-kitāb, without its case ending) and the article's sun letter of الطاولة
+        self.dictionary("en", [(2, "book", "noun", "A collection of sheets.", [])])
+        self.corpus("ar", "en", self.AR_ROWS)
+        self.dictionary("ar", [(2, "كتاب", "noun", "book", ["الكتاب"]), (3, "ولد", "noun", "boy", ["الولد"])])
+        art = (("proclitic", "ال"),)
+        stand_in = ArabicStandIn({"الكتاب": [("الْكِتَابُ", "كِتَاب", "NOUN", art), ("الْكِتَابَ", "كِتَاب", "NOUN", art)],
+                                  "الطاولة": [("الطَّاوِلَةِ", "طَاوِلَة", "NOUN", art)]})
+        without, with_one = self.same_with_and_without("ar", {}, ("كتاب",), stand_in)
+        self.assertTrue(without)
+        self.assertEqual([r[:3] for r in without], [r[:3] for r in with_one])       # the same words, unread
+        self.assertEqual({r[3] for r in without}, {""})
+        import wordgen
+        srcs = {wordgen.sentence_hash(a): a for a, _b in self.AR_ROWS}
+        read = {(srcs[r[0]][r[1]:r[1] + r[2]], r[3]) for r in with_one if r[3]}
+        self.assertIn(("الكتاب", "al-kitāb"), read)
+        self.assertLessEqual(read, {("الكتاب", "al-kitāb"), ("الطاولة", "aṭ-ṭāwila")})
+
+    def test_a_persian_pack_is_the_same_with_an_analyzer_installed(self):
+        # UDPipe reads no Persian sound the table of affix sounds does not (lib/wordsound.py): not asked at all
+        self.corpus("fa", "en", FA + [("او دیروز کار را کرد.", "He did the work yesterday.")] * 3)
+        self.dictionary("fa", FA_DICT)
+        without, with_one = self.same_with_and_without("fa", {}, ("پدر",))
+        self.assertTrue(without)
+        self.assertEqual(without, with_one)
 
     def test_a_german_pack_is_the_same_with_an_analyzer_installed(self):
         # 2.2's noun split from a verb form: a sentence's first Macht went by the analyzer's part of speech
@@ -1134,21 +1197,33 @@ class NoAnalyzer(Tree):
         for code in ("it", "fa", "de"):
             self.assertTrue(os.path.isfile(wordpack.path_for(code, "en")), code)
         self.assertEqual(json.loads(got.stdout.strip().splitlines()[-1]), [])
-        # and read: no module the build runs names it, not even in a branch the fixtures do not reach
-        for mod in ("wordpack", "wordsense", "wordalign", "wordgen", "corpus"):
+        # and read: no module the build runs names it, not even in a branch the fixtures do not reach -- but where the
+        # owner's answers of 2026-12-11 let it in: the readings of the line's unread words (wordpack's `readings`,
+        # which asks only a language whose analyzer reads the line, and lib/wordsound.py's reading of an answer)
+        allowed = {"wordpack": {"readings"}, "wordsound": {"taken", "analyzer_readings"}}
+        for mod in ("wordpack", "wordsense", "wordalign", "wordgen", "corpus", "wordsound"):
             with open(os.path.join(ROOT, "lib", mod + ".py"), encoding="utf-8") as fh:
                 tree = ast.parse(fh.read())
             names = set()
-            for node in ast.walk(tree):
+
+            def walk(node, where):
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    where = node.name
+                got = set()
                 if isinstance(node, ast.Import):
-                    names |= {a.name for a in node.names}
+                    got = {a.name for a in node.names}
                 elif isinstance(node, ast.ImportFrom):
-                    names.add(node.module or "")
+                    got = {node.module or ""}
                 elif isinstance(node, ast.Call) and getattr(node.func, "attr", getattr(node.func, "id", "")) \
                         in ("import_module", "__import__") and node.args \
                         and isinstance(node.args[0], ast.Constant):
-                    names.add(str(node.args[0].value))       # importlib.import_module("analyzer") too
-            self.assertFalse({n for n in names if n.startswith("analy")}, mod)
+                    got = {str(node.args[0].value)}          # importlib.import_module("analyzer") too
+                names.update((n, where) for n in got)
+                for child in ast.iter_child_nodes(node):
+                    walk(child, where)
+            walk(tree, "")
+            self.assertFalse({(n, w) for n, w in names if n.startswith("analy") and w not in allowed.get(mod, ())},
+                             mod)
 
 
 

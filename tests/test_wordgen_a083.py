@@ -83,6 +83,10 @@ class Translit(Tmp):
         self.assertEqual(hit["translit"], "budand")                              # a0.8.2: budan, "to be"
 
     def test_the_line_has_a_gap_for_a_peeled_word_and_an_unromanised_form(self):
+        # the gaps of a0.8.3, without the table of affix sounds that came after them (Readings, below: نکرد nakard)
+        old = wordgen.RULE_TRANSLIT_AFFIX_SOUNDS
+        self.addCleanup(setattr, wordgen, "RULE_TRANSLIT_AFFIX_SOUNDS", old)
+        wordgen.RULE_TRANSLIT_AFFIX_SOUNDS = False
         toks = wordgen.sentence_tokens("fa", "آنها نکرد هستند بودند")
         said = [tr for _a, _b, _r, tr in toks]
         self.assertEqual(said, ["ānhā", "", "", "budand"])                       # a0.8.2: ānhā kard budan budan
@@ -752,6 +756,236 @@ class BlockList(Tmp):
                                create=True):
             self.assertEqual(wordgen._pictures(c, "cane"), [])
             self.assertNotEqual(wordgen._pictures(c, "gatto"), [])
+
+
+# ---------------------------------------------------------------- the owner's answers of 2026-12-11, A: readings
+
+class Readings(Tmp):
+    """Workstream A (TODOs/PROMPT-a0.8.3-words-readings-and-other-answers.md, §3): a word the dictionary leaves unread is
+    read by the closed table of affix sounds (lib/wordsound.py affix_sound) and, before it, by the analyzer's reading
+    the pack keeps (`reading`); a word still unread keeps one gap at its place; a word's sound is its own or nothing.
+    Stand-in dictionaries and a stand-in analyzer: no test reads a real pack, the network or an installed analyzer."""
+
+    FA = [("کردن", "kardan", "verb", "to do", [("کرد", "past stem", "kard")]),
+          ("دادن", "dādan", "verb", "to give", [("ده", "present stem", "dah")]),
+          ("نیرو", "niru", "noun", "force", []),
+          ("پست", "", "noun", "post", []),
+          ("پس", "pas", "adv", "then", []),
+          ("آنها", "ānhā", "pron", "they", []),
+          ("کتاب", "ketāb", "noun", "book", []),
+          ("خانه", "xāne", "noun", "house", [])]
+    AR = [("بيت", "bayt", "noun", "house", [("البيت", "definite", "al-bayt")]),
+          ("شمس", "šams", "noun", "sun", [("الشمس", "definite", "aš-šams")]),
+          ("مدرسة", "madrasa", "noun", "school", []),
+          ("كتب", "kataba", "verb", "to write", []),
+          ("كيلو", "", "noun", "kilo", []),
+          ("في", "fī", "prep", "in", [])]
+
+    def setUp(self):
+        super().setUp()
+        p = mock.patch.object(lookup, "DICT_DIR", self.tmp)
+        p.start()
+        self.addCleanup(p.stop)
+        self.addCleanup(lookup._CONNS.__dict__.clear)
+        lookup._CONNS.__dict__.clear()
+        dictionary(lookup.path_for("fa"), [(h, t, pos, sense, [(h, "", "")] + forms) for h, t, pos, sense, forms in self.FA])
+        dictionary(lookup.path_for("ar"), [(h, t, pos, sense, [(h, "", "")] + forms) for h, t, pos, sense, forms in self.AR])
+
+    def line(self, code, text, **kw):
+        return [tr for _a, _b, _r, tr in wordgen.sentence_tokens(code, text, **kw)]
+
+    def constant(self, mod, name, value):
+        old = getattr(mod, name)
+        self.addCleanup(setattr, mod, name, old)
+        setattr(mod, name, value)
+
+    def test_persian_affixes_put_back_on_the_stem_s_own_sound(self):
+        zw = "\u200c"
+        text = "آنها نکرد می" + zw + "دهد نیروهای کتابش خانه" + zw + "ها"
+        self.assertEqual(self.line("fa", text), ["ānhā", "nakard", "mi-dahad", "", "ketābaš", "xānehā"])
+        self.constant(wordgen, "RULE_TRANSLIT_AFFIX_SOUNDS", False)                    # a0.8.3: the gaps
+        self.assertEqual(self.line("fa", text), ["ānhā", "", "", "", "", ""])
+
+    def test_a_word_of_its_own_is_not_another_word_with_an_ending(self):
+        # پست is a word the dictionary holds with no sound: not پس "pas" with -at put back
+        self.assertEqual(self.line("fa", "آنها پست"), ["ānhā", ""])
+        import wordsound
+        self.assertEqual(wordsound.affix_sound("fa", "پست"), "pasat")                 # the table alone would say it
+        self.assertEqual(wordsound.affix_sound("fa", "پست", {"another entry"}), "")
+
+    def test_the_ezafe_and_a_vowel_s_enclitic(self):
+        import wordsound
+        # a ی after a vowel: the ezafe's glide or the indefinite, written alike; its sound would need the ezafe
+        self.assertEqual(wordsound.affix_sound("fa", "نیروی"), "")
+        self.assertEqual(wordsound.affix_sound("fa", "نیروها"), "niruhā")
+        self.assertEqual(wordsound.affix_sound("fa", "خانه" + "\u200c" + "ای"), "")
+        self.assertEqual(wordsound.affix_sound("fa", "نیروش"), "")                   # -aš after a vowel: a gap
+
+    def test_arabic_clitics_and_the_article(self):
+        self.assertEqual(self.line("ar", "وبيتها بالبيت والشمس لمدرستها"),
+                         ["wa-bayt-hā", "bi-l-bayt", "wa-š-šams", "li-madrasat-hā"])
+        # bi- and ka- never stand on a verb (كيلو is not ka- + a verb): its own word with no sound stays a gap
+        self.assertEqual(self.line("ar", "كيلو في"), ["", "fī"])
+
+    def test_the_line_keeps_one_gap_per_unread_word_and_the_two_in_three_rule(self):
+        said = wordgen.sentence_reading("fa", "آنها نکرد زیبا کتاب.")["translit"]
+        self.assertEqual(said, "ānhā nakard … ketāb.")
+        self.assertEqual(wordgen.sentence_reading("fa", "زیبا زیبا زیبا کتاب.")["translit"], "")   # 1 of 4: withheld
+        blanked = wordgen.sentence_reading("fa", "آنها نکرد زیبا کتاب.", (0, 4))["translit"]
+        self.assertEqual(blanked, "___ nakard … ketāb.")                               # the answer's gap stays apart
+
+    def test_the_pack_s_reading_comes_first_then_the_table(self):
+        text = "آنها نکرد زیبا کتاب."
+        at = text.index("زیبا")
+        self.assertEqual(wordgen.sentence_reading("fa", text, None, {at: "zibā"})["translit"], "ānhā nakard zibā ketāb.")
+        self.constant(wordgen, "RULE_TRANSLIT_PACK_READINGS", False)
+        self.assertEqual(wordgen.sentence_reading("fa", text, None, {at: "zibā"})["translit"], "ānhā nakard … ketāb.")
+
+    def test_unread_words_are_what_neither_reads(self):
+        text = "آنها نکرد زیبا کتابش."
+        self.assertEqual([text[a:b] for a, b in wordgen.unread_words("fa", text)], ["زیبا"])
+        self.assertEqual(wordgen.unread_words("ja", "犬は庭で寝ています。"), [])
+
+    def test_pack_readings_and_an_older_pack(self):
+        import sqlite3
+        c = sqlite3.connect(os.path.join(self.tmp, "p.db"))
+        self.addCleanup(c.close)
+        self.assertEqual(wordgen.pack_readings(c, "x"), {})                            # no table: before a0.8.3
+        c.execute("CREATE TABLE reading (src_h INTEGER NOT NULL, at INTEGER NOT NULL, len INTEGER NOT NULL, "
+                  "sound TEXT NOT NULL DEFAULT '')")
+        h = wordgen.sentence_hash("s")
+        c.executemany("INSERT INTO reading VALUES (?,?,?,?)", [(h, 3, 2, "ab"), (h, 7, 2, ""),
+                                                               (wordgen.sentence_hash("t"), 3, 2, "cd")])
+        self.assertEqual(wordgen.pack_readings(c, "s"), {3: "ab"})
+        self.assertNotEqual(wordgen.sentence_hash("s"), wordgen.sentence_hash("t"))
+
+
+class VowelledArabic(unittest.TestCase):
+    """The sound of a fully vowelled Arabic word, by rule (lib/wordsound.py vowelled_ar), and its pausal end."""
+
+    def test_the_rule(self):
+        import wordsound
+        for written, said in (("الشَّمْسُ", "aš-šamsu"), ("الْكِتَابُ", "al-kitābu"), ("كِتَابٌ", "kitābun"),
+                              ("مَدْرَسَةٌ", "madrasatun"), ("كَتَبُوا", "katabū"), ("أَكَلَ", "akala"),
+                              ("سَأَلَ", "saʾala"), ("الِاجْتِمَاعِيُّ", "al-ijtimāʿiyyu"), ("هَذَا", "hāḏā"),
+                              ("لَكِنَّ", "lākinna"), ("شُكْرًا", "šukran"), ("مُسْتَشْفًى", "mustašfan")):
+            self.assertEqual(wordsound.vowelled_ar(written), said, written)
+        self.assertEqual(wordsound.vowelled_ar("كتب"), "")                             # unvowelled: nothing said
+
+    def test_the_pausal_end(self):
+        import wordsound
+        for full, pause in (("kitābun", "kitāb"), ("al-kitābi", "al-kitāb"), ("kataba", "katab"),
+                            ("al-ijtimāʿiyyu", "al-ijtimāʿī"), ("katabū", "katabū"), ("šukran", "šukran")):
+            self.assertEqual(wordsound.ar_pausal(full), pause, full)
+
+
+class StandInAnalyzer(unittest.TestCase):
+    """What the analyzer's reading of a word is (lib/wordsound.py token_sounds, taken): a stand-in token of the
+    analyzer's own classes, never an installed analyzer."""
+
+    def token(self, status, cands, lemma="بَيْت"):
+        import analyzer
+        cs = [analyzer.Candidate(source="farahidi", rank=i, lemma=lemma, vocalized=v, stem=st, upos=u,
+                                 clitics=tuple({"kind": k, "form": f} for k, f in cl))
+              for i, (v, st, u, cl) in enumerate(cands)]
+        return analyzer.Token(id="t0", start=0, end=6, surface="وبيتها", sentence="s0", candidates=tuple(cs),
+                              selection=analyzer.Selection(source="farahidi", lemma=lemma, lemma_status=status))
+
+    def test_chosen_by_the_sentence_and_one_sound(self):
+        import analyzer
+        import wordsound
+        cl = (("proclitic", "وَ"), ("enclitic", "هَا"))
+        cases = [("وَبَيْتُهَا", "بَيْت", "NOUN", cl), ("وَبَيْتِهَا", "بَيْت", "NOUN", cl)]   # the case: not said
+        st, sounds = wordsound.token_sounds("ar", self.token(analyzer.CONTEXTUAL, cases))
+        self.assertEqual(sounds, ["wa-bayt-hā", "wa-bayt-hā"])
+        self.assertEqual(wordsound.taken(st, sounds), "wa-bayt-hā")
+        st, sounds = wordsound.token_sounds("ar", self.token(analyzer.LEXICAL, cases))
+        self.assertEqual(wordsound.taken(st, sounds), "")                              # chosen by frequency: a gap
+        self.assertEqual(wordsound.taken(st, sounds, first=True), "wa-bayt-hā")
+
+    def test_candidates_that_sound_differently_leave_a_gap_unless_relaxed(self):
+        import analyzer
+        import wordsound
+        cl = (("proclitic", "وَ"),)
+        cases = [("وَكَتَبُوا", "كَتَبُوا", "VERB", cl), ("وَكُتِبُوا", "كُتِبُوا", "VERB", cl)]
+        st, sounds = wordsound.token_sounds("ar", self.token(analyzer.CONTEXTUAL, cases, "كَتَبَ"))
+        self.assertEqual(sounds, ["wa-katabū", "wa-kutibū"])
+        self.assertEqual(wordsound.taken(st, sounds), "")
+        old = wordsound.READING_FIRST_CANDIDATE
+        self.addCleanup(setattr, wordsound, "READING_FIRST_CANDIDATE", old)
+        wordsound.READING_FIRST_CANDIDATE = True
+        self.assertEqual(wordsound.taken(st, sounds), "wa-katabū")
+
+    def test_a_verb_keeps_its_vowel_before_its_pronoun_and_ta_marbuta(self):
+        import analyzer
+        import wordsound
+        st, s = wordsound.token_sounds("ar", self.token(analyzer.CONTEXTUAL, [
+            ("كَتَبَهَا", "كَتَبَ", "VERB", (("enclitic", "هَا"),))], "كَتَبَ"))
+        self.assertEqual(s, ["katabahā"])
+        st, s = wordsound.token_sounds("ar", self.token(analyzer.CONTEXTUAL, [
+            ("بِنَصِيحَتِهِ", "نَصِيحَة", "NOUN", (("proclitic", "بِ"), ("enclitic", "هِ")))], "نَصِيحَة"))
+        self.assertEqual(s, ["bi-naṣīḥat-hi"])
+        st, s = wordsound.token_sounds("ar", self.token(analyzer.CONTEXTUAL, [
+            ("وَالطَّرِيقَةُ", "طَرِيقَة", "NOUN", (("proclitic", "وَال"),))], "طَرِيقَة"))
+        self.assertEqual(s, ["wa-ṭ-ṭarīqa"])
+
+    def test_a_root_s_own_n_is_no_tanwin(self):
+        import analyzer
+        import wordsound
+        for voc, lemma, upos, said in (("الْمُزْمِنُ", "مُزْمِن", "ADJ", "al-muzmin"), ("مَازِنٌ", "مَازِن", "PROPN", "māzin"),
+                                       ("كِتَابٌ", "كِتَاب", "NOUN", "kitāb"), ("الِاجْتِمَاعِيُّ", "اِجْتِمَاعِيّ", "ADJ",
+                                                                           "al-ijtimāʿī"),
+                                       ("يَكْتُبُ", "كَتَبَ", "VERB", "yaktub")):
+            art = (("proclitic", "ال"),) if voc.startswith("ال") else ()
+            st, s = wordsound.token_sounds("ar", self.token(analyzer.CONTEXTUAL, [(voc, lemma, upos, art)], lemma))
+            self.assertEqual(s, [said], voc)
+
+    def test_only_arabic(self):
+        import wordsound
+        self.assertTrue(wordsound.reads_by_analyzer("ar"))
+        self.assertFalse(wordsound.reads_by_analyzer("fa"))
+        self.assertEqual(wordsound.analyzer_readings("fa", "x", [(0, 1)]), {})
+
+
+class PairPageLine(Tmp):
+    """The pair's page says, for a Persian or Arabic pack, how many of its sentences keep a word the line cannot read
+    and, where the analyzer would read more (Arabic, a pack built without it), the way there (wordjobs._unread)."""
+
+    def pack_with(self, code, rows):
+        import wordpack
+        c = wordpack.create(os.path.join(self.tmp, code + ".db"))
+        self.addCleanup(c.close)
+        for i, src in enumerate(("s1", "s2", "s3")):
+            c.execute("INSERT INTO sent (key, source, src, dst, form, at, len, level, words, ref) "
+                      "VALUES ('k', 1, ?, '', '', 0, 1, 1, 5, ?)", (src, "r%d" % i))
+        c.executemany("INSERT INTO reading VALUES (?,?,?,?)", [(wordgen.sentence_hash(r[0]),) + r[1:] for r in rows])
+        return c
+
+    def test_the_counts_and_the_analyzer(self):
+        import analyzer
+        import wordjobs
+        c = self.pack_with("ar", [("s1", 0, 2, ""), ("s1", 3, 2, ""), ("s2", 0, 2, "")])
+        with mock.patch.object(analyzer, "available", lambda code, *a, **k: False):
+            self.assertEqual(wordjobs._unread(c, "ar"), {"lines": 2, "of": 3, "by_analyzer": 0,
+                                                          "analyzer": "not installed"})
+        with mock.patch.object(analyzer, "available", lambda code, *a, **k: True):
+            self.assertEqual(wordjobs._unread(c, "ar")["analyzer"], "installed")
+        c.execute("UPDATE reading SET sound = 'x' WHERE src_h = ?", (wordgen.sentence_hash("s2"),))
+        self.assertEqual(wordjobs._unread(c, "ar"), {"lines": 1, "of": 3, "by_analyzer": 1, "analyzer": ""})
+        fa = self.pack_with("fa", [("s1", 0, 2, "")])
+        self.assertEqual(wordjobs._unread(fa, "fa"), {"lines": 1, "of": 3, "by_analyzer": 0, "analyzer": ""})
+        it = self.pack_with("it", [])
+        self.assertIsNone(wordjobs._unread(it, "it"))
+
+    def test_an_older_pack_says_nothing_and_is_behind(self):
+        import sqlite3
+        import wordjobs
+        import wordpack
+        c = sqlite3.connect(os.path.join(self.tmp, "old.db"))
+        self.addCleanup(c.close)
+        c.execute("CREATE TABLE sent (src TEXT)")
+        self.assertIsNone(wordjobs._unread(c, "ar"))
+        self.assertIn("read more of the words in the transliteration line", wordpack.rules_lacked({"rules": "2"}))
 
 
 if __name__ == "__main__":

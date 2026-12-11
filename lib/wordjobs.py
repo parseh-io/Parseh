@@ -147,11 +147,35 @@ def _behind(code, gloss, meta, pack_time):
     return ""
 
 
+def _unread(c, code):
+    """THE SENTENCES WHOSE TRANSLITERATION LINE KEEPS A GAP (a0.8.3, workstream A), for the pair's page: a Persian or
+    Arabic pack's `reading` table -> {"lines", "of", "by_analyzer", "analyzer": "" | "installed" | "not installed"}, or
+    None for a pack without the table (another language, or built before it).  `analyzer` is said only where the
+    language's analyzer reads the line's words (lib/wordsound.py: Arabic) and the pack was built without it."""
+    import wordsound
+    try:
+        lines = c.execute("SELECT COUNT(DISTINCT src_h) FROM reading WHERE sound = ''").fetchone()[0]
+        read = c.execute("SELECT COUNT(*) FROM reading WHERE sound != ''").fetchone()[0]
+    except sqlite3.Error:
+        return None
+    if not wordsound.has_table(code):
+        return None
+    of = c.execute("SELECT COUNT(DISTINCT src) FROM sent").fetchone()[0]
+    out = {"lines": lines, "of": of, "by_analyzer": read, "analyzer": ""}
+    if wordsound.reads_by_analyzer(code) and not read and lines:
+        try:
+            import analyzer
+            out["analyzer"] = "installed" if analyzer.available(code) else "not installed"
+        except Exception:
+            out["analyzer"] = "not installed"
+    return out
+
+
 def pack_state(code, gloss):
     """What the pack of a pair is here ->
     {"state": "missing" | "old format" | "current" | "behind",
      "why": "" or a sentence, "action": "" | "build" | "sync", "built", "size", "words",
-     "fetched_from", "fetched_from_id", "fetched_at", "corpus": bool}
+     "fetched_from", "fetched_from_id", "fetched_at", "corpus": bool, "unread": _unread's (a computer's only)}
 
     `corpus` says whether this Parseh has the pair's sentences; `fetched_from` names the computer a device's pack
     came from (and `fetched_from_id` is its install id); `action` is what brings a pack that is behind up to date:
@@ -176,6 +200,8 @@ def pack_state(code, gloss):
         c = sqlite3.connect("file:%s?mode=ro" % path, uri=True)
         try:
             out["words"] = c.execute("SELECT COUNT(*) FROM word").fetchone()[0]
+            if not _device():
+                out["unread"] = _unread(c, code)
         finally:
             c.close()
     if _device() or meta.get("fetched_from_id"):

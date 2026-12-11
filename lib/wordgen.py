@@ -159,6 +159,11 @@ RULE_TRANSLIT_PEELED_GAP = True
 # fixes.md 3 translit (b), its second half: a gap, not the lemma's sound, for a form the dictionary lists with no
 # romanisation of its own (the evaluation's class B, 22.7 % of the flagged Persian words; not in its dry run)
 RULE_TRANSLIT_LEMMA_GAP = True
+# a0.8.3 readings (TODOs/PROMPT-a0.8.3-words-readings-and-other-answers.md, workstream A): a word the dictionary leaves
+# unread is read by the closed table of affix sounds (lib/wordsound.py affix_sound: می‌دهد mi-dahad, بيتها bayt-hā)
+RULE_TRANSLIT_AFFIX_SOUNDS = True
+# ... and, before the table, by the reading the analyzer gave it when the pack was assembled (the pack's `reading`)
+RULE_TRANSLIT_PACK_READINGS = True
 MARK_COLOUR = "crimson"        # the word asked about in a meaning choice (a segmented colour run)
 
 
@@ -1711,10 +1716,14 @@ BLANK_READING = "＿＿"
 BLANK_TRANSLIT = "___"
 
 
-def sentence_tokens(code, text):
+def sentence_tokens(code, text, readings=None):
     """The words of a target sentence with their reading and transliteration:
     [(start, end, reading, translit)] over `text`, in order, or [] where nothing here
     can say (no dictionary, no analyzer).  Tests replace this.
+
+    `readings`, {start of the word in `text`: sound}, are the analyzer's of the words the
+    dictionary leaves unread, kept in the pack (pack_readings); a word they do not read is
+    read by the closed table of affix sounds (lib/wordsound.py), else it stays a gap.
 
     Where they come from is where the rest of Parseh gets them: a Japanese or Chinese
     sentence is cut and read by lib/words.py (SudachiPy's kana, pypinyin's pinyin: the
@@ -1764,10 +1773,88 @@ def sentence_tokens(code, text):
                 # (Wiktionary leaves که as it is): that word is unknown to the line
                 if any(L.has_script(ch) for ch in sound):
                     sound = ""
+                if not sound:
+                    sound = unread_sound(code, text, i, w, readings)
                 out.append((i, at, "", sound))
     except Exception:                                            # a reading is a help, never a fault
         return []
     return out
+
+
+def unread_sound(code, text, i, w, readings=None, table=None):
+    """THE SOUND OF A WORD THE DICTIONARY LEAVES UNREAD (`w`, one of look_up's words, at `i` in `text`), or "": the
+    analyzer's reading kept in the pack (`readings`, RULE_TRANSLIT_PACK_READINGS), else the closed table of affix
+    sounds' (RULE_TRANSLIT_AFFIX_SOUNDS; `table` False leaves it out).  A word's sound is its own or nothing."""
+    word = w.get("word") or ""
+    if RULE_TRANSLIT_PACK_READINGS and readings:
+        import lookup                                            # noqa: E402
+        bare = lookup._bare(word, languages.get_or_default(code))
+        at = i + max(0, word.find(bare)) if bare else i
+        if readings.get(at):
+            return readings[at]
+    if RULE_TRANSLIT_AFFIX_SOUNDS and table is not False:
+        try:
+            import wordsound                                     # noqa: E402
+            hits = w.get("hits") or ()
+            return wordsound.affix_sound(code, word, {h.get("entry") for h in hits} if hits else None)
+        except Exception:                                        # a reading is a help, never a fault
+            return ""
+    return ""
+
+
+def unread_words(code, text):
+    """[(start, end)] of the words of a target sentence the dictionary and the table of affix sounds leave
+    unread: what the pack's builder asks the analyzer about (lib/wordpack.py `readings`), and what it counts."""
+    L = languages.get_or_default(code)
+    if L.words:
+        return []
+    import lookup                                                # noqa: E402
+    if not lookup.available(L.code):
+        return []
+    out = []
+    try:
+        res = lookup.look_up(L.code, text) or {}
+    except Exception:
+        return []
+    at = 0
+    for w in res.get("words") or ():
+        word = w.get("word") or ""
+        i = text.find(word, at)
+        if not word or i < 0:
+            continue
+        at = i + len(word)
+        bare = lookup._bare(word, L)
+        if not bare:
+            continue
+        hits = w.get("hits") or ()
+        sound = own_sound(w, hits[0] if hits else {}, code)
+        if any(L.has_script(ch) for ch in sound):
+            sound = ""
+        if not sound:
+            sound = unread_sound(code, text, i, w)
+        if not sound:
+            b = i + word.find(bare)
+            out.append((b, b + len(bare)))
+    return out
+
+
+def sentence_hash(src):
+    """The key of a sentence in the pack's `reading` table: the first eight bytes of the SHA-1 of its text, as a
+    signed 64-bit integer (the text itself, once per unread word, made an Arabic pack a sixth larger)."""
+    import hashlib
+    return int.from_bytes(hashlib.sha1(src.encode("utf-8")).digest()[:8], "big", signed=True)
+
+
+def pack_readings(pack, src):
+    """{start: sound} the analyzer read at assembly for the words of sentence `src` the dictionary leaves unread
+    (the pack's `reading` table; {} for a pack assembled without the analyzer, or before a0.8.3's readings)."""
+    if pack is None or not RULE_TRANSLIT_PACK_READINGS:
+        return {}
+    try:
+        return {at: sound for at, sound in pack.execute(
+            "SELECT at, sound FROM reading WHERE src_h = ? AND sound != ''", (sentence_hash(src),))}
+    except Exception:                                            # an older pack has no such table
+        return {}
 
 
 def own_sound(w, h, code):
@@ -1788,14 +1875,14 @@ def own_sound(w, h, code):
     return h.get("translit") or ""
 
 
-def sentence_reading(code, text, blank=None):
+def sentence_reading(code, text, blank=None, readings=None):
     """{"reading", "translit"} of a target sentence, each one line or "": the words'
     readings (kana) and transliterations, the punctuation of the sentence kept between
     them.  `blank` = (at, len), or a list of them (every piece of a compound a cloze
     blanks): the words that overlap a blank are one gap instead, so a cloze's line
     never says the answer.  A transliteration that knows fewer than
     two words in three is no help and is not given."""
-    toks = sentence_tokens(code, text) or []
+    toks = (sentence_tokens(code, text, readings) if readings else sentence_tokens(code, text)) or []
     if not toks:
         return {"reading": "", "translit": ""}
     blanks = ([tuple(blank)] if blank and not isinstance(blank[0], (list, tuple)) else list(blank or ()))
@@ -2300,7 +2387,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
         # whole sentence have none (it would give the order, or the answer, away).
         said = {"reading": "", "translit": ""}
         if form in (1, 2, 5) and cfg.get("reading", "cards") != "off" and L.script != "latin":
-            said = sentence_reading(code, src, gaps if form in (1, 2) else None)
+            said = sentence_reading(code, src, gaps if form in (1, 2) else None, pack_readings(pack, src))
         read_fields = [("reading", said["reading"]), ("transliteration", said["translit"])]
         # THE WORD WRITTEN WITH OR WITHOUT ITS SPACE IS THE SAME ANSWER: a sentence writing می کنم (the verb
         # prefix apart, as much of the Web does) accepts میکنم and می‌کنم, and one writing the word joined

@@ -333,6 +333,11 @@ span(sent INTEGER /* sent.id */, at INTEGER, len INTEGER /* a piece of the card'
                              -- index span_ix; a0.8.1, additive (no format raise): see "A sentence goes to a
                              -- meaning only when its translation supports it" below
    -- meta gains `rules` (wordpack.PACK_RULES; a pack built before has none, read as 0)
+reading(src_h INTEGER /* a sentence of the pack: wordgen.sentence_hash(src), 64 bits of its SHA-1 */,
+        at INTEGER, len INTEGER /* a word of it the line leaves unread */,
+        sound TEXT /* the analyzer's reading of it at assembly, '' where none */)
+                             -- index reading_ix; a0.8.3, rules 3 (no format raise): a Persian or Arabic pack
+                             -- only; see "The transliteration line reads more words" below
 ```
 
 `alt` holds **every known human translation** the full sentence (form 4) accepts (the specification's table:
@@ -1144,13 +1149,17 @@ Italian 48 s at 460 MB, Japanese 92 s at 666 MB, both finished. A phone's core i
 slower, so a phone builds Italian in about two to three minutes and Japanese in three to six; a
 real phone is the owner's to try.
 
-### The builder uses no analyzer (decided 2026-12-04); Persian's spoken pass is a candidate (decided 2026-12-10)
+### The builder uses no analyzer (decided 2026-12-04), but for the line's readings (2026-12-11); Persian's spoken pass is a candidate (decided 2026-12-10)
 
 A pack is built the same whether Settings → Linguistic analysis has installed an analyzer or not, for
-every language, Persian included: `lib/wordpack.py` never imports `analyzer` (held by
-`tests/test_wordpack.py`, `NoAnalyzer`: the fixtures' packs of three languages built with a stand-in
-analyzer made available and without have the same rows in every table, and a build in a Python of its own
-never loads it). The second evaluation measured it before it was taken out: −8 to +6 usable words of
+every language, Persian included, **but for one table**: the owner's decision of 2026-12-11 lets the builder ask the
+analyzer for the sound of the words a sentence's transliteration line leaves unread, and for nothing else
+(`_Builder.readings`, the table `reading`; "The transliteration line reads more words", under Generating). Held by
+`tests/test_wordpack.py`, `NoAnalyzer`: the fixtures' packs built with a stand-in analyzer made available and
+without have the same rows in every table but `reading` (Italian, German, Catalan: that one too; Persian: that one
+too, as no Persian sound is read by its analyzer; Arabic: the same words unread, the stand-in's readings in it),
+a build of Italian, Persian and German in a Python of its own never loads the analyzer, and no module of the build
+names it outside `readings` and lib/wordsound.py's reading of an answer. The second evaluation measured it before it was taken out: −8 to +6 usable words of
 levels 1–3 a pair, the same named checks passing, builds one to eight times longer. What stays is a
 collection's own analysis: a treebank sentence's lemma (`solo.ana`) still says whose a shared form is
 (`whose`). The reading help's analyzer is untouched.
@@ -1661,7 +1670,49 @@ As built (lane D):
   readings of it and picks わたくし, and nothing in it tells the everyday one: a table, not a rule). A cloze's
   words that overlap the blank are one gap (`＿＿`, `___`): the line never says the answer. A
   transliteration knowing fewer than two words in three is not given. Forms 3 and 4 have none: it would give
-  the order or the answer away.
+  the order or the answer away. **The line reads more words** (a0.8.3, the owner's answers of 2026-12-11): below.
+- **The transliteration line reads more words** (TODOs/PROMPT-a0.8.3-words-readings-and-other-answers.md, workstream
+  A; lib/wordsound.py). A word `own_sound` leaves a gap is read, in this order, by (1) the analyzer's reading the
+  pack keeps for that word of that sentence (`pack_readings`, the table `reading`; `RULE_TRANSLIT_PACK_READINGS`),
+  made at assembly where the language's analyzer was installed, so every install the pack reaches draws the same
+  line and an exercise never waits for an analyzer; (2) **the closed table of affix sounds**
+  (`wordsound.affix_sound`, `affix_sounds` in `lib/lang/fa.lookup.json` and `ar.lookup.json`;
+  `RULE_TRANSLIT_AFFIX_SOUNDS`): the word taken apart by the table alone (three affixes at most, one prefix), the
+  shallowest way that reaches a form whose own sound the dictionary holds (a headword, or a form row with its own
+  romanisation: the present stem ده `dah`), that sound with the affixes' sounds put back -- نکرد `nakard`,
+  می‌دهد `mi-dahad`, نیروها `niruhā`, بيتها `bayt-hā`, والشمس `wa-š-šams`. Only through an entry the lookup found
+  the word under, where it found one (پست, a word with no sound, is not پس `pas` with -at put back); two sounds at
+  that depth, or a sound the table cannot say there (an enclitic after a vowel; a ی after a vowel, the ezafe's
+  glide or the indefinite, written alike), leave the gap. Persian has no ezafe in the line (a word written with
+  its glide, نیروهای, keeps its gap: a sound without the ی is a word whose last letter is not said, and the
+  evaluation's check counts it so); Arabic has no case endings (a hyphen stands where the case vowel before a
+  pronoun is not said: bayt-hā; Arabic's -ī and -ka/-ki are not in the table, being too often no pronoun or
+  unvowelled). (3) Otherwise one gap `…` at the word's place, distinct from the answer's `＿＿`/`___`; the study page
+  puts a title on it (`words.js` `markUnread`, `[data-wd-unread]`: "A word not read: neither the dictionary nor the
+  analyzer gives its own sound."). The two-in-three rule stays. Japanese, Chinese and Hindi are untouched (their
+  line does not come from here, or has no table).
+  - **The analyzer's reading** (`wordsound.analyzer_readings`; only Arabic: `reads_by_analyzer`). Farahidi gives a
+    candidate's vowelled form (`Candidate.vocalized`) and its clitics; the sound follows letter by letter
+    (`vowelled_ar`: vowelled Arabic is written as said; held against the Arabic dictionary's own pairs of vowelled
+    form and romanisation, 1,262,288 of 1,267,777 single words give exactly its sound, the rest loanwords whose
+    vowels the script does not write) with the case vowel left out, at the end as at a pause (`ar_pausal`:
+    kitābun > kitāb, madrasatun > madrasa) and before a pronoun (bayt-hā; a verb keeps its own vowel there:
+    katabahā). A reading is taken only where the analyzer chose the word by the sentence (`CONTEXTUAL`) and every
+    candidate of the lemma it chose sounds the same; `wordsound.READING_FIRST_CANDIDATE` takes the first candidate
+    instead. Persian is not read by its analyzer: UDPipe gives a lemma and features and no vowels, so a sound is
+    the dictionary's stem with the affixes' sounds -- what the table does already; counted on the Persian pack, the
+    analyzer would read at most 9 % of the unread words the table leaves (the hand-over,
+    `TODOs/words-evaluation/rerun/IMPLEMENTED-2.md`).
+  - **At assembly** (`_Builder.readings`, `wordpack.RULE_READINGS`; a language with a table of affix sounds only):
+    every sentence of the pack, its words neither the dictionary nor the table reads (`wordgen.unread_words`) into
+    `reading`, with the analyzer's reading where it reads one. The pair's page says, for such a pack, how many of
+    its sentences keep a gap, and for Arabic built without the analyzer that installing it (Settings → Linguistic
+    analysis, linked) and building again reads more (`wordjobs._unread`, `[data-pack-unread]`; a computer's page
+    only). A device adds nothing: its line is drawn where it was before. `PACK_RULES` stays 3 (raised for the
+    sorter's rule B the same day): a pack of rules 2 is behind, and has no `reading`; its line has the table.
+  - Tests: `tests/test_wordgen_a083.py` `Readings`, `VowelledArabic`, `StandInAnalyzer`, `PairPageLine`;
+    `tests/test_wordpack.py` `NoAnalyzer`; `tests/words_readings_page.mjs` (the study page at a desk and at a
+    phone's width, the pair pages).
 - "Mature" is Anki's: a review interval of 21 days or more. `reading`: `cards` (on the cards), `always`
   (also after a meaning choice), `off`.
 - `judge`'s `near` holds the synonyms (`syn`) and the word's other forms: right, but another word is wanted.

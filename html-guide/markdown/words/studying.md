@@ -138,6 +138,15 @@ Nothing opens that would give the answer away. Before you answer:
 | A blank, from a bank or typed | every word of the sentence; the blank does not | every word, and the blank opens the word it asked |
 | Build the sentence, the whole sentence | nothing: the sentence is the answer | the sentence, shown under the exercise, every word |
 
+**The transliteration line** under a Persian or Arabic sentence (see
+[Settings](settings.md)) says each word's own sound, from the dictionary,
+with a prefix or an ending put back where the dictionary holds the word
+without it (*nakard*, *mi-dahad*, *wa-bayt-hā*). Arabic is said as at a
+pause, without case endings, and Persian without the ezafe. A word whose
+sound nothing gives keeps a gap, **…**, at its place: hover or long-press
+it and it says so. It is never the answer's gap (**___**), and a line that
+would know fewer than two words in three is not shown.
+
 **Copy the sentence** copies the sentence as plain text — to ask a chatbot
 about its grammar, say. Before you answer it copies what is shown: a
 blank's sentence with its gap (`Il ___ dorme sul divano rosso.`). Where the

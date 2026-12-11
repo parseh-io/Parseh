@@ -56,10 +56,16 @@ Each is off until you change it, and each can be set by itself. The page says in
   it, or why none does. Nothing of it is ever stored with a gloss. Your own prompts keep the rule too. After turning this on, download
   the `parseh-gloss` skill again, as **Settings → Skills for your chatbot** reminds you.
 
+- **Words: the transliteration line of Arabic sentences.** Installed, the Arabic analyzer reads, as a
+  [practice pack](../words/practice-pack.md) is built, the words whose sound the dictionary does not
+  give, and the pack keeps what it read: the line under an Arabic sentence has fewer gaps on every
+  device. It is asked for nothing else in the pack, and only where it chose the word by the sentence
+  and every reading of it sounds the same. Build the pack again after installing it.
+
 A book being made in place by an agent can ask too: while the gloss prompts' choice is on, the book's
 instructions tell the agent about a helper that reads a sentence and writes nothing.
 
-None of the three is used for a book or a video written in an Arabic dialect (Egyptian, Levantine,
+None of the first three is used for a book or a video written in an Arabic dialect (Egyptian, Levantine,
 Gulf or Moroccan): the analyzers read standard Arabic, and their reading of a dialect word is often
 another word. Its new text is cut by the rules alone, and its gloss prompt carries no analysis; the
 sheet says so. See [Arabic dialects](dictionaries.md#arabic-dialects).

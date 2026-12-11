@@ -20,6 +20,7 @@
 - Words: Choose the meaning shows its picture after the answer; a word of several meanings has no hint picture
 - Words: a match names no topic; the credit line names the answer only after it
 - Words: a machine's reading is said to be often wrong
+- Words: the transliteration line reads more Persian and Arabic words; the gap says what it is
 ### Fixed
 - Words: the study page keeps clear of the answer column when held sideways
 - A practice pack fetched from a computer finishes when its page is left, and a cut one goes on from what arrived

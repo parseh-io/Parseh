@@ -183,6 +183,14 @@ across the new pack: a word keeps its schedule and its answers when a
 sentence of it moves, is ranked lower or goes, when a meaning is added or
 taken away, or when the word loses its picture, and a sentence you marked
 bad stays bad.
+**Words the transliteration line cannot read.** The pair's page of a
+Persian or Arabic pack says how many of its sentences keep a word whose
+sound the line cannot give (**…**). An Arabic pack built before Settings →
+[Linguistic analysis](../lookup-and-languages/linguistic-analysis.md) installed the analyzer says
+that installing it and building the pack again reads more of them, with
+the way there: the analyzer reads them as the pack is built, so the line
+is the same on every device the pack reaches.
+
 A pack whose sentences are no longer on this computer needs them to be built again: the card says so, and its one
 button is **Get the sentences and build · *size*…** — the pack is built
 again by itself once they are here.

@@ -58,14 +58,18 @@ PACK_FORMAT = 3
 # are left out and the dictionary's vulgar, offensive and slur tags are carried (gloss `tags`).  Nothing of the
 # schema changed: a pack of rules 1 is read as it is, and called behind.
 # 3 since the owner's answers of 2026-12-11 (TODOs/PROMPT-a0.8.3-words-readings-and-other-answers.md): the sorter's
-# rule B is off, so the meanings only the sentences gave come back.
+# rule B is off, so the meanings only the sentences gave come back; and a Persian or Arabic pack keeps, in its
+# `reading` table, the words of its sentences the transliteration line leaves unread, with the analyzer's reading
+# of them where the analyzer was installed (RULE_READINGS).  A pack of rules 2 has no such table and is read as it
+# is: its line has the table of affix sounds and no analyzer's readings.
 PACK_RULES = 3
 # WHAT A PACK BUILT BY OLDER RULES LACKS, in the learner's words: one sentence per rules number it is below
 # (wordjobs.pack_state's "why").  Joined when it lacks more than one.
 RULES_LACKED = {
     1: "before Parseh kept each sentence to the meaning its translation gives",
     2: "before Parseh's a0.8.3 rules for meanings, sentences and pictures",
-    3: "before Parseh gave back the meanings that only the sentences show",
+    3: "before Parseh gave back the meanings that only the sentences show and read more of the words in the "
+       "transliteration line",
 }
 
 # THE SOURCES OF A SENTENCE, `sent.source`, most trusted first (wordgen.SOURCES names them, the learner's
@@ -113,6 +117,11 @@ RULE_NAME_PER_SENTENCE = True
 # lib/words-blocked.json (the one place a fix names sentences), are never used, whatever collection holds them and
 # however the pack is rebuilt (choose) -- RULE_BLOCK_LIST.  Always removed, never ranked.
 RULE_BLOCK_LIST = True
+# a0.8.3 readings (TODOs/PROMPT-a0.8.3-words-readings-and-other-answers.md, workstream A; the owner's decision that the
+# builder may use the analyzer for this, and for this only): a Persian or Arabic pack keeps the words its sentences'
+# transliteration line leaves unread (the `reading` table), and the analyzer's reading of each where the language's
+# analyzer is installed and reads it (lib/wordsound.py analyzer_readings: Arabic).  Nothing else of the pack changes.
+RULE_READINGS = True
 BLOCKED_FILE = os.path.join(HERE, "words-blocked.json")
 
 
@@ -456,6 +465,11 @@ CREATE TABLE span (sent INTEGER NOT NULL, at INTEGER NOT NULL, len INTEGER NOT N
 -- itself (trans '') from its own language's dictionary, and for a translation row (trans = trans.trans) from the
 -- gloss language's: `tags` the tags met on any of its senses, comma-joined, `every` 1 where every sense has one
 CREATE TABLE register (key TEXT NOT NULL, trans TEXT NOT NULL DEFAULT '', tags TEXT NOT NULL, every INTEGER NOT NULL DEFAULT 0);
+-- a0.8.3 (the transliteration line of a Persian or Arabic pack): per sentence (`src_h`, wordgen.sentence_hash of its
+-- src: the text itself would make an Arabic pack a sixth larger), each word the dictionary and the table of affix
+-- sounds leave unread (`at`, `len` in src), with the analyzer's reading of it in `sound`, '' where the analyzer was
+-- not installed or did not read it (wordgen.pack_readings; RULE_READINGS)
+CREATE TABLE reading (src_h INTEGER NOT NULL, at INTEGER NOT NULL, len INTEGER NOT NULL, sound TEXT NOT NULL DEFAULT '');
 CREATE INDEX form_ix ON form(form);
 CREATE INDEX form_key_ix ON form(key);
 CREATE INDEX trans_ix ON trans(key);
@@ -468,6 +482,7 @@ CREATE INDEX pict_ix ON pict(key);
 CREATE INDEX alt_ix ON alt(dst);
 CREATE INDEX span_ix ON span(sent);
 CREATE INDEX word_level_ix ON word(level, rank);
+CREATE INDEX reading_ix ON reading(src_h);
 """
 
 
@@ -5462,6 +5477,48 @@ class _Builder:
         if per or self.outside:
             self.has["collections"] = per
 
+    def readings(self):
+        """THE WORDS THE TRANSLITERATION LINE LEAVES UNREAD, and the analyzer's reading of them (RULE_READINGS): for
+        each sentence of the pack, the words neither the dictionary nor the table of affix sounds reads
+        (wordgen.unread_words), into `reading`; where the language's analyzer is installed, its reading of each
+        (lib/wordsound.py analyzer_readings), taken by the rule written there.  Only a language with a table of
+        affix sounds (Persian, Arabic: where the line has gaps to speak of).  The analyzer changes nothing else:
+        not a word, a lemma, a level, a meaning or a sentence."""
+        if not RULE_READINGS:
+            return
+        import wordgen                                           # noqa: E402
+        import wordsound                                         # noqa: E402
+        code = self.L.key
+        if not wordsound.has_table(code):
+            return
+        ask = False
+        if wordsound.reads_by_analyzer(code):
+            try:
+                import analyzer                                  # noqa: E402
+                ask = analyzer.available(code)
+            except Exception:
+                ask = False
+        o = self.out
+        t0 = time.time()
+        srcs = [r[0] for r in o.execute("SELECT DISTINCT src FROM sent ORDER BY src")]
+        self.say("  the transliteration line's unread words, %d sentences%s" % (
+            len(srcs), ", read by the analyzer" if ask else ""))
+        rows = []
+        for n, src in enumerate(srcs):
+            if n % 500 == 0:
+                self.download.check(self.cancel)
+            unread = wordgen.unread_words(code, src)
+            if not unread:
+                continue
+            said = wordsound.analyzer_readings(code, src, unread) if ask else {}
+            h = wordgen.sentence_hash(src)
+            rows += [(h, a, b - a, said.get((a, b), "")) for a, b in unread]
+            if len(rows) >= 5000:
+                o.executemany("INSERT INTO reading VALUES (?,?,?,?)", rows)
+                rows = []
+        o.executemany("INSERT INTO reading VALUES (?,?,?,?)", rows)
+        self.rule_counts["readings: seconds"] = round(time.time() - t0, 1)
+
     def finish(self, cmeta):
         o = self.out
         # target words sharing a translation: "another word", never a distractor
@@ -5479,6 +5536,7 @@ class _Builder:
         # more than one piece (a0.8.1): for the evaluation and the pair's page
         self.has["left_to_meaning"] = dict(sorted(self.left_to_meaning.items()))
         self.has["spans"] = o.execute("SELECT COUNT(DISTINCT sent) FROM span").fetchone()[0]
+        self.readings()
         self.collections_used()
         if self.interjections_by_translation:
             self.has["interjections_by_translation"] = self.interjections_by_translation
