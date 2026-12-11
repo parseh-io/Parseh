@@ -2719,7 +2719,17 @@ the same thing.
   nowhere and said nowhere but in Settings' door (`translators.why_none`).
   `translators.rows(a, b)` (`GET /mt/api/rows`) is what the Reading help page
   draws: one row per translator of this machine, with what it can, whether it
-  is installed, its size, and which one is in use and chosen.
+  is installed, its size, which one is in use and chosen, and whether its
+  licence allows non-commercial use only (`translators.noncommercial`, read
+  from the licence's name). `translators.kept()` is what every translator
+  keeps, a `shared` one counted once. **The page learns of a change**: after a
+  choice, a get or a removal the Reading help (the computer's and the
+  device's) calls `ParsehMT.forget(from, to)` (no direction: every one), which
+  drops the page's answer and tells every other page of the browser that
+  loaded `lib/mt.js` (a `BroadcastChannel`, and the event `parseh:mt-forget`
+  on which the readers and the player let go of the lines they had read);
+  `ParsehMT.madeBy(from, to)` names the translator that made the last line, so
+  a reader credits the one that stood in when the one in use failed.
 
   **A translator that fails gives way.** The descriptor of the one in use
   names every other installed one as `fallbacks`; `lib/mt.js` asks them in
@@ -2735,7 +2745,10 @@ the same thing.
   text's answers again (with a space, or with none in a language written
   without spaces). A list of texts is always translated as a list.
 
-  **Who goes through it**: the readers' translation of a chunk (`ParsehMT.has`,
+  **Who goes through it** (each held by a test with two translators for one
+  direction, one run in the page and one on the server, the line the chosen
+  one's: `tests/mt_choice.mjs`, `tests/app_translators.mjs`,
+  `tests/test_translator_callers.py`): the readers' translation of a chunk (`ParsehMT.has`,
   `ParsehMT.translate`: a reader built before the seam keeps working), Settings'
   door (`lib/lookuppage.py`: what there is, the sizes, get, remove, one engine
   row per translator with files of its own), the licences page

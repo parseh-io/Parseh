@@ -1070,6 +1070,35 @@ for what is ticked. Before a0.8.3 the fold had one pair (English studied gave En
 and the pictograms were English only. `tests/app_reading_pairs.mjs` compares the two pages' lists, every language
 by every gloss, and the pictograms' languages and sizes.
 
+**The translators, as built (a0.8.3, more translators; no design stop, by the owner's word "Yes, pictures after").**
+Where there was one *Translation model* row for the pair picked there is one row per translator the device has, in
+the registry's order (`lib/translators.py` `rows`; `/lookup/api/status` carries each pair's `translators` per
+language, what changes with the pair, and `translators` once, what does not), drawn as the computer's page draws
+them (`lib/lookuppage.py` `translatorRows`, `lib/appsettings.js` `trRow`), each `data-item="model:<a>-<b>~<id>"`:
+
+* *<name> · Italian → English*, then ✓ and its size where it is here, or its size to get (*1.4 GB*); under it where
+  it runs (*Runs inside the reader itself.*, *Runs on the computer Parseh runs on.*, *Runs in the Parseh app, on this
+  device.*), *One download for every pair it translates.* for a `shared` one, *Needs about 2.4 GB of memory while it
+  works.* where its `memory` is given; its maker and licence (the licences page's own credit), and *Its licence
+  allows non-commercial use only.* where the licence is (`translators.noncommercial`).
+* **Get** (the same sheet: size, room, mobile data) and **Remove** (the dialog says first, for a `shared` one, that
+  it goes for every pair), through `getmodel` / `dropmodel` with `provider`.
+* Where two or more are here for the direction, the one in use says *● In use* (*, as you chose* after a choice),
+  and each other one has **Use this one** (`POST /mt/api/prefer`).
+* A translator that cannot have the pair: *– No model* and its `why_none` (the first translator's: its models go to
+  and from English only), no button.
+* A pair beside the one picked is listed for what it keeps: its installed translators only, to remove; a `shared`
+  one is the pair picked's (`model_more` leaves it out). A card's counts take the translator a *get everything*
+  fetches (`model_by`); an installed `shared` one is counted once in what is kept.
+* A translator that needs the app (`needs: "app"`) is listed only where `ParsehApp.translator` is there.
+* After a choice, a get or a removal the page calls `ParsehMT.forget` (the device's settings page loads
+  `/lib/mt.js`), which every open page hears (a `BroadcastChannel`, `parseh:mt-forget`): a reader drops the lines it
+  had and asks again who translates.
+
+The four forms draw the same rows (each row's line wraps; nothing sideways); pictures of a pair with one translator,
+with three and a pair without English are made by `tests/app_translators.mjs` (`SHOTS=<dir>`) and, for the
+computer's page, `tests/mt_choice.mjs` (`MT_SHOTS=<dir>`).
+
 Chinese's word models are offered when the analyzer's packages are here (`segmenter.installed`), not when it can
 already cut (`segmenter.available`, which in the app mode waits for the word model): asking the latter made the
 models impossible to get on a device.

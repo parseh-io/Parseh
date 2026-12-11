@@ -84,7 +84,7 @@ Each language can have up to six things, and each is installed on its own:
 | **Dictionary**, one per language | every word of the chunk looked up: headword, how it is said, part of speech, senses, and how the word on the page was reached from it | a download of 30 MB for a small language to over a gigabyte for a large one; `dict/<code>.db` |
 | **Character components**, Japanese (KanjiVG) and Chinese (Make Me a Hanzi) | a character taken apart, as a tree | KanjiVG about 24 MB, the others about 3 MB each; `components/<pack>.db` |
 | **Sentences people translated**, one per pair of languages | a real sentence and a person's translation of it, chosen because it shares the chunk's rare words | from a few megabytes (Persian–English) to 180 MB (Italian–English); `corpus/<code>-<gloss>.db` |
-| **Translation model**, one per pair, always to or from English | the whole sentence read by a machine, inside the reader, with the chunk's share of it marked | 20 to 55 MB a pair, plus a 5 MB engine once; `mt/<code>-<gloss>/` and `mt/engine/` |
+| **Translation models**, one row per translator this computer has, under the pair picked | the whole sentence read by a machine, with the chunk's share of it marked | each translator says its own size, where it runs and the memory it needs; the first translator's models are 20 to 55 MB a pair, plus a 5 MB engine once, in `mt/<code>-<gloss>/` and `mt/engine/`; every other translator keeps its files in `mt/<its name>/` |
 | **English synonyms**, one file for every language | a table that helps the model's mark find its words | about a megabyte, from a 16 MB download; `mt/synonyms.en.json` |
 | **Frequency list**, one per language | how often each word is said in film and television subtitles: the Words door ranks the language's words by it rather than by Tatoeba's sentences ([Levels and topics](../words/levels-and-topics.md)) | under a megabyte; `corpus/<code>.freq.txt` |
 | **Word models**, Chinese only | what cuts Chinese into words and names each word's part of speech, in the chunk editor and the word strip; the installer fetches them, and this row fetches them where they are missing | about 76 MB; pkuseg's own folder, `~/.pkuseg` |
@@ -124,7 +124,41 @@ Its state is a pill with a sign and a word, never a colour alone:
 | **… Waiting its turn** | part of a **Get everything**, waiting for the downloads before it. |
 | **○ Not yet** | not here. Beside it, a small example of what it would add, drawn the way the reader draws it, in the card's own language. |
 | **! Stopped** | a download that did not finish, with why, in words — the line dropped, the source had nothing, you pressed **Stop**. |
-| **– Not available** or **– No model** | this cannot exist, and why, in the translator's words: its models go to and from English, so Persian glossed in Italian has none ([the translation model](translation-model.md)); a language glossed in itself has no sentences to translate. |
+| **– Not available** or **– No model** | this cannot exist, and why, in the translator's own words: a translator whose models go only to and from English has none for Persian glossed in Italian ([the translation model](translation-model.md)); a language glossed in itself has no sentences to translate. |
+
+## The translators
+
+A pair can have more than one translator: Parseh shows one row for each
+translator this computer has, in the same order everywhere, under the pair
+the card's picker names. Each row says:
+
+- **Its name and whose models it uses.** The last line names the maker and
+  links its licence.
+- **Where it runs.** Inside the reader itself, or on the computer Parseh runs
+  on, or, on a device, in the Parseh app. Either way the sentence stays on
+  your own machines.
+- **Its size before anything is fetched, and the memory it needs.** A
+  translator whose one download serves every pair says so on each pair's row:
+  it is the same download, fetched once and counted once in what the page
+  says is kept.
+- **Its licence, plainly.** A licence that allows non-commercial use only is
+  said on the row in those words.
+- **Get it and Remove.** They work as on every other row: the size first, a
+  download you can stop and carry on. Removing a translator whose one download
+  serves every pair says first that it goes for every pair.
+
+A translator that cannot have the pair says why in one sentence and has no
+button. Nothing on the page ranks the translators: they are described by
+their size, where they run, their languages and their licence.
+
+**Which one reads.** When two or more are here for a pair, the row of the one
+in use says **● In use**, and each other one has **Use this one**. Pressing it
+makes that translator read the pair from then on, everywhere Parseh reads
+a sentence by machine: the reader and the player, Words' **Show a machine's
+reading**, and the rest. A reader already open in another tab takes the new
+one for its next line. Until you choose, the one you got last is in use;
+remove the one in use and the next one here takes over. Each reading names
+the translator that made it.
 
 ### Sizes before anything is fetched
 

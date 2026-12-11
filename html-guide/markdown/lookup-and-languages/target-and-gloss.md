@@ -67,8 +67,9 @@ so).
 - **The reading help.** A [corpus](translated-sentences.md) and a
   [translation model](translation-model.md) are pairs: the reader asks for
   the one matching its own gloss language, so a Persian book glossed in
-  Italian needs a Persian–Italian corpus, and can have no model at all,
-  since the translator's pairs all go through English. The
+  Italian needs a Persian–Italian corpus, and a translator that has
+  Persian–Italian: one whose models go only to and from English has none,
+  and Settings → Reading help says under the pair which translators can. The
   [dictionaries](dictionaries.md) explain every word in English whatever
   the gloss language, and a verb entry the dictionary drafts for a book not
   glossed in English leaves the meaning empty for you to write.

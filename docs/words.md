@@ -2049,9 +2049,13 @@ nowhere: the page remembers it in `MACH` until it is closed.
   machine's reading*, the gloss in a `<bdi lang>`. The ⓘ sheet puts `data-wd-machine-credit` (the translator's
   name and model, its licence) above the sentence's own credit. The study page loads `/lib/mt.js`.
 - **The pair's page**: `state()["machine"]` = `wordspage.machine_state(code, gloss)` = `{have, name, source,
-  licence, size, plan}` or null where no translator can have the pair. The card `data-wd-machine-card` gets the
-  model (`/lookup/api/plan` then `/lookup/api/getmodel`, the reading help's own doors, so also on another
-  device) and removes it (`/lookup/api/dropmodel`).
+  licence, size, plan, provider, shared, others}` or null where no translator can have the pair: the translator in
+  use (a0.8.3: more than one may be here; Settings → Reading help chooses). The card `data-wd-machine-card` gets
+  the model (`/lookup/api/plan` then `/lookup/api/getmodel`, the reading help's own doors, so also on another
+  device: the translator a get fetches, `translators.offering`) and removes **the one in use alone**
+  (`/lookup/api/dropmodel` with its `provider`); its sheet names it, names the one that reads after it
+  (`others`), and says first that a `shared` one goes for every pair. A get or a removal here calls
+  `ParsehMT.forget`, so every open page asks again who translates.
 - **What is said of its reliability is the translator's own** (the owner's answers of 2026-12-11, workstream D):
   the line under a reading (`data-wd-machine-warn`), the card's sentence and the ⓘ sheet's are the serving
   translator's `reliability`, `reliability_card` and `reliability_credit` (`translators.reliability`, carried by
@@ -2062,7 +2066,9 @@ nowhere: the page remembers it in `MACH` until it is closed.
 - Tests: `tests/test_words_machine.py`, `tests/test_translators.py` (`Preference`), `tests/mt_seam.mjs` (the
   made-up translator of `tests/fixtures/translators/fixedline.py`, also preferred over the first one for the same
   direction (part a2), in the app mode at 390 px; with `PARSEH_MT_FROM=<an mt/>` also a real model, never
-  fetched).
+  fetched), `tests/mt_choice.mjs` (two made-up translators for Italian into English, one run in the page and one on
+  the server: the line is the chosen one's, then the other's after the choice changes; the pair's Remove) and
+  `tests/test_translator_callers.py`.
 
 ### The exercise's sentence, its words and its translation (a0.8.1, lane D: workstreams 4 and 5)
 
