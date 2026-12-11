@@ -297,6 +297,10 @@ class SpokenNear(unittest.TestCase):
         self.assertEqual(wordgen.judge("fa", ["دارد"], [], "داره"), "near")          # a verb, by its table
         self.assertEqual(wordgen.judge("fa", ["یه"], [], "یک"), "near")              # the written twin
         self.assertEqual(wordgen.judge("fa", ["کارخانه"], [], "مدرسه"), "wrong")
+        # the same word as it is said, never "another word" (the phase-2 review's A 2): the page is told
+        self.assertTrue(wordgen.judge_detail("fa", ["نان"], [], "نون").get("spoken"))
+        self.assertTrue(wordgen.judge_detail("fa", ["یه"], [], "یک").get("spoken"))
+        self.assertFalse(wordgen.judge_detail("fa", ["نان"], ["خوراک"], "خوراک").get("spoken"))
 
     def test_turkish_yor(self):
         self.assertEqual(wordgen.judge("tr", ["geliyorum"], [], "geliyom"), "near")
@@ -820,6 +824,16 @@ class Readings(Tmp):
         self.assertEqual(wordsound.affix_sound("fa", "نیروها"), "niruhā")
         self.assertEqual(wordsound.affix_sound("fa", "خانه" + "\u200c" + "ای"), "")
         self.assertEqual(wordsound.affix_sound("fa", "نیروش"), "")                   # -aš after a vowel: a gap
+
+    def test_the_conjunction_wa_is_not_the_letter_s_name(self):
+        # phase-2 review B 19: و is the letter wāw (pos character), its numeral (pos symbol) and the conjunction wa,
+        # in Wiktionary's order; a word in running text is the conjunction, never a letter's name or numeral
+        dictionary(lookup.path_for("ar"), [("و", "wāw", "character", "the letter", [("و", "", "")]),
+                                           ("و", "wāw", "symbol", "the numeral six", [("و", "", "")]),
+                                           ("و", "wa", "conj", "and", [("و", "", "")]),
+                                           ("في", "fī", "prep", "in", [("في", "", "")])])
+        lookup._CONNS.__dict__.clear()
+        self.assertEqual(self.line("ar", "في و"), ["fī", "wa"])
 
     def test_arabic_clitics_and_the_article(self):
         self.assertEqual(self.line("ar", "وبيتها بالبيت والشمس لمدرستها"),
