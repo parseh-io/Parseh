@@ -297,7 +297,48 @@ def load_media(np, spec):
         raise Refused("film-undecodable")
     if getattr(audio, "ndim", 1) != 1:
         audio = np.asarray(audio, dtype=np.float32).reshape(-1)
+    # a0.8.3: A SOUND THAT DID NOT DECODE WHOLE IS NOT LISTENED TO.  PyAV skips what it
+    # cannot read and stops where the data stops, so a damaged or cut film decodes as a
+    # shorter sound: Whisper would make a transcript of the wrong length on the wrong clock
+    said = claimed_seconds(path)
+    got = len(audio) / float(SAMPLE_RATE)
+    if said and got < said - max(SHORT_SLACK, SHORT_SHARE * said):
+        raise Refused("film-short", "The film's sound is %s long, but only %s of it could be read: "
+                      "the file is damaged or cut short from there. Check that it plays to its end, "
+                      "or transcribe a whole copy." % (clock(said), clock(got)))
     return audio
+
+
+SHORT_SLACK = 5.0       # seconds a film's sound may fall short of what the file says, at least
+SHORT_SHARE = 0.02      # and this share of it: a sound track a little shorter than its film
+
+
+def clock(seconds):
+    n = max(0, int(seconds))
+    return "%d:%02d:%02d" % (n // 3600, n // 60 % 60, n % 60) if n >= 3600 \
+        else "%d:%02d" % (n // 60, n % 60)
+
+
+def claimed_seconds(path):
+    """How long the film's file says its sound is (PyAV, which faster-whisper
+    brings: the sound stream's own length, else the file's) -> seconds, or None
+    where it does not say."""
+    try:
+        import av
+    except ImportError:
+        return None
+    try:
+        with av.open(path) as c:
+            sound = next((s for s in c.streams if getattr(s, "type", "") == "audio"), None)
+            if sound is None:
+                return None
+            if sound.duration and sound.time_base:
+                return float(sound.duration * sound.time_base)
+            if c.duration:
+                return float(c.duration) / 1e6
+    except Exception as e:                                   # noqa: BLE001 -- the decoder says the rest
+        log("the film's length could not be read", e)
+    return None
 
 
 # ---------------------------------------------------------------- the failing

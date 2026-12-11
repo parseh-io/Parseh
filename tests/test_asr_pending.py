@@ -102,6 +102,37 @@ class Pending(unittest.TestCase):
         with self.assertRaises(ValueError):asrpending.load(self.token)
         self.assertTrue(p.exists())
 
+    def test_a_review_as_long_as_a_film_of_an_hour_and_forty_minutes_is_kept(self):
+        # a0.8.3: the owner's 1 h 40 min film's review came back at about 17 MiB, over the
+        # 16 MiB a review could weigh, and was never saved
+        self.job['notes'] = ['x' * (40 << 20)]
+        asrpending.save(self.job)
+        self.assertEqual(asrpending.load(self.token)['job']['notes'], self.job['notes'])
+
+    def test_a_review_that_could_not_be_kept_stays_under_its_page_and_its_film_plays(self):
+        # a0.8.3: unsaved, the review was forgotten KEEP seconds after it was done: the film's
+        # next piece was refused ("video playback error") and the page said the transcription
+        # was not here any more
+        film = Path(self.temp.name) / 'film.mp4'; film.write_bytes(b'\0' * 64)
+        st = film.stat()
+        self.job.update(kind='film', source={'kind': 'film', 'path': str(film)},
+                        film=[st.st_size, st.st_mtime_ns, st.st_ino])
+        with mock.patch.object(asrpending, 'LIMIT', 1):
+            sttjobs._save_pending(self.job)
+        said = self.job['draft_save_error']
+        self.assertIn('could not be saved to disk: this pending review is too large to save', said)
+        self.assertIn('Save & pause again', said)
+        self.assertFalse(asrpending.path(self.token).exists())
+        self.job['finished'] = time.time() - sttjobs.KEEP - 600
+        self.assertIs(sttjobs._job(self.token), self.job)
+        self.assertEqual(sttjobs.review_media(self.token), str(film))
+        # kept on disk at last, it is forgotten as before and comes back from there
+        sttjobs._save_pending(self.job)
+        self.assertNotIn('draft_save_error', self.job)
+        sttjobs._expire()
+        self.assertNotIn(self.token, sttjobs.JOBS)
+        self.assertEqual(sttjobs.review_media(self.token), str(film))
+
     def test_storage_budget_does_not_delete_existing_draft(self):
         asrpending.save(self.job)
         with mock.patch.object(asrpending, 'TOTAL_LIMIT', 1):
