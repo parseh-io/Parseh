@@ -301,9 +301,53 @@ memory are the app's.
 | call | answers | what it does |
 |---|---|---|
 | `about()` | `Promise<{engine, version, kinds}>` | what the app can run: `engine` `"onnxruntime"`, its `version`, `kinds` the model kinds it can decode (`["marian"]`) |
-| `load(model, spec)` | `Promise<true>` | loads one model ahead of its first sentence. `model` is the model's folder **relative to Parseh's home on the device** (`mt/opusmt/<id>`), which the app reads from disk itself (the files never cross the bridge); `spec` is the model's facts, from the `meta.json` in that folder: `kind` (`"marian"`), the file names of the encoder, the decoder, the SentencePiece models and the vocabulary, `pad_id`, `eos_id`, `decoder_start_id` (the pad token: it is barred from the output), the target-language token where the model is multilingual (`">>fas<<"`, else `""`), `max_ratio` (the output's length cap, in tokens per token of input, with `max_len` beside it), `beams`, `no_repeat_ngram`. **One model in memory at a time**: loading another lets the first go |
-| `translate(model, spec, texts)` | `Promise<string[]>` | translates each string of `texts` (each one sentence), loading the model first if it is not loaded; one answer per text, in order, `""` for an empty text. Never on the main thread; one call at a time (a second waits for the first). The same sentence gives the same answer every time (beam search, no sampling) |
+| `load(model, spec)` | `Promise<true>` | loads one model ahead of its first sentence. `model` is the model's folder **relative to Parseh's home on the device** (`mt/opusmt/<folder>`, e.g. `mt/opusmt/opus-mt-roa-en`), which the app reads from disk itself (the files never cross the bridge); `spec` is the model's facts for one direction (below). **One model in memory at a time**: loading another lets the first go |
+| `translate(model, spec, texts)` | `Promise<string[]>` | translates each string of `texts` (each one sentence), loading the model first if it is not loaded; one answer per text, in order, `""` for an empty text. Never on the main thread; one call at a time (a second waits for the first). The same sentence gives the same answer every time (no sampling) |
 | `unload()` | `Promise` | lets the model go. The app also does on its own when the system asks for memory, and after `idle` minutes unused (10) |
+
+**The `spec`** is built by the provider (`lib/getopusmt.py` `spec()`) from the model's own `meta.json` (written by
+the conversion, `../Parseh-translator-models/`, and pinned by its hash like every other file of the model), plus
+Parseh's choices of decoding. It is the same object for every direction of a model but for `direction` and the
+target token. Every key is always there:
+
+| key | example | what it is |
+|---|---|---|
+| `kind` | `"marian"` | the model kind (`about().kinds`) |
+| `format` | `1` | the `format` of `meta.json` this spec was read from |
+| `direction` | `"en-it"` | Parseh's direction, `<from>-<to>` |
+| `encoder` | `"encoder_model.int8.onnx"` | the encoder, in the model's folder: inputs `input_ids`, `attention_mask` (int64 `[1, n]`), output `last_hidden_state` (float32 `[1, n, d_model]`) |
+| `decoder` | `"decoder_model_merged.int8.onnx"` | the decoder, ONE graph for every step (`decoder_form`) |
+| `decoder_form` | `"merged"` | optimum's merged decoder with past key values (below) |
+| `source_spm`, `target_spm`, `vocab` | `"source.spm"`, `"target.spm"`, `"vocab.json"` | the two SentencePiece models and the one vocabulary (piece → id) both sides share |
+| `vocab_size` | `45448` | the logits' last dimension |
+| `pad_id`, `eos_id`, `unk_id` | `45447`, `458`, `716` | the pad, end and unknown ids |
+| `decoder_start_id` | `45447` | the decoder's first input: Marian's is the pad id |
+| `bar_ids` | `[45447]` | ids never chosen: set their logits to -inf at every step (the pad: chosen, it loops) |
+| `target_token`, `target_token_id` | `">>ita<<"`, `754` | the target-language token a multilingual model needs, put FIRST in the input; `""` and `null` where the model has one target language |
+| `layers`, `heads`, `head_dim`, `d_model` | `6`, `16`, `64`, `1024` | the decoder's layers, attention heads, size of a head, and the model's width: the past key values' shapes |
+| `max_len` | `512` | the model's longest output, in tokens |
+| `max_ratio`, `max_extra` | `2.0`, `10` | the output's length cap: at most `min(max_len, floor(max_ratio × n) + max_extra)` tokens, `n` the input's ids (target token and end included) |
+| `beams` | `1` | `1`: greedy, the highest logit at each step. More than one: beam search of that width. Never sampling |
+| `no_repeat_ngram` | `0` | `0`: off. `k > 0`: an id that would repeat a `k`-gram already in the output is barred |
+
+**Encoding one sentence**: `target_token_id` first where there is one; then the sentence cut by `source_spm` into
+pieces (SentencePiece's encode as pieces, no normalisation added), each piece mapped to its id by `vocab` (a piece
+not in it is `unk_id`); then `eos_id`. `attention_mask` is all 1.
+
+**Decoding** with the merged decoder. Its inputs: `input_ids` (int64 `[1, 1]`), `encoder_hidden_states` (the
+encoder's output), `encoder_attention_mask`, `use_cache_branch` (bool `[1]`), and for each layer `i` of `layers`
+`past_key_values.<i>.decoder.key`, `.decoder.value`, `.encoder.key`, `.encoder.value` (float32 `[1, heads, t,
+head_dim]`). Its outputs: `logits` (`[1, 1, vocab_size]`) and `present.<i>.decoder.key`/`value`,
+`present.<i>.encoder.key`/`value`.
+- Step 0: `use_cache_branch = [false]`, `input_ids = [[decoder_start_id]]`, every `past_key_values.*` an EMPTY
+  float32 tensor `[1, heads, 0, head_dim]`.
+- Step n > 0: `use_cache_branch = [true]`, `input_ids = [[the id chosen last]]`, `past_key_values.<i>.decoder.*` =
+  `present.<i>.decoder.*` of the step before, `past_key_values.<i>.encoder.*` = `present.<i>.encoder.*` of step 0
+  (the cross-attention's keys and values, computed once).
+- Every step: the logits of `bar_ids` set to -inf (and `no_repeat_ngram`'s, where on), then the choice by `beams`;
+  stop at `eos_id` or at the length cap.
+- The text: the chosen ids, without `pad_id`, `eos_id` and any `>>xx<<` token, mapped back to pieces by `vocab`
+  (inverted) and joined by `target_spm` (decode pieces).
 
 **When it fails** each call rejects with an `Error` whose `message` is a sentence a person can read and whose
 `code` says why: `"memory"` (not enough free memory to load it: the device's page says so, and nothing is
@@ -311,8 +355,17 @@ loaded), `"files"` (a file missing or unreadable: the Reading help offers to get
 (anything else). The page's seam writes the failure in the log (`POST /mt/api/fault`) and asks the next installed
 translator.
 
+**The files** are Parseh's to get, list and remove, not the app's: the device's Reading help gets a model through
+the device's own server (`lib/getopusmt.py`, `lib/download.py`, each file checked against the SHA-256 Parseh pins in
+`lib/opusmtpins.py`) into `mt/opusmt/<folder>/`: `encoder_model.int8.onnx`, `decoder_model_merged.int8.onnx`,
+`source.spm`, `target.spm`, `vocab.json`, `meta.json`, `LICENSE`, `NOTICE`. A folder the app is given is whole (it
+appears by one rename when its last file is in). One folder may serve several directions (`opus-mt-roa-en`: French,
+Italian and Catalan into English): the `model` is the same, the `spec`'s `direction` and target token are each
+direction's. The app never fetches, moves or deletes these files.
+
 The launcher's stand-in (`tests/app_bridge.js`) offers `translator` only when its test asks for it, and answers
-from a table the test gives, so that the whole Parseh side is tested without the app.
+from a table the test gives, so that the whole Parseh side is tested without the app; it refuses a `spec` without
+every key above, as the app would (`tests/app_opusmt.mjs`, `tests/app_translators.mjs`).
 
 ### `window.ParsehPage`: what the app may ask of the page
 

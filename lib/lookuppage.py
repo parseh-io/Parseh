@@ -236,7 +236,7 @@ def models():
 # what a page is told of each translator for a pair (lib/translators.py rows) -- what changes from pair to pair;
 # what does not is said once per translator (translator_facts).  No reliability lines: the Reading help does not
 # draw them (it compares nothing)
-ROW_KEYS = ("provider", "can", "why_none", "installed", "size", "in_use", "chosen")
+ROW_KEYS = ("provider", "can", "why_none", "installed", "size", "in_use", "chosen", "keeps_for")
 FACT_KEYS = ("provider", "name", "source", "licence", "runs", "needs", "shared", "memory", "noncommercial")
 
 
