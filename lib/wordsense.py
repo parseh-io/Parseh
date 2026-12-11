@@ -71,14 +71,19 @@ TOKEN_MEMO = 400000         # unspaced translations kept cut (tokens): 280,000 i
 _PIECE_SEP, _KEY_SEP = "\x1f", "\x1e"     # (the memo's string: see tokens)
 
 # THE SORTER'S STRICTER RULES (a0.8.3, fixes.md 1 `sorter`, the evaluation's dry run built as measured; each on its
-# own constant, all on).  A sentence a rule touches is KEPT, unsorted: it shows no meaning and nothing highlighted.
+# own constant; A and C on, B off).  A sentence a rule touches is KEPT, unsorted: it shows no meaning and nothing highlighted.
 # (A) a sentence stays under a meaning only where its highlighted word is that meaning's own word -- not another
 #     word of the same dictionary line or a synonym that stood for it ("do" under make, "want" under joy);
 RULE_SORT_HIGHLIGHT = True
-# (B) no meaning only the sentences gave (dict_sense -1): what recurs in translations is as often a collocate, an
-#     auxiliary or one inflected form as the word's meaning.  Falls hardest on the pairs that teach English (62 % of
-#     the sorted sentences of English for Persian speakers in the dry run);
-RULE_SORT_DICTIONARY_ONLY = True
+# (B) no meaning only the sentences gave (dict_sense -1), for a word whose dictionary names a meaning the sentences
+#     have: what recurs in translations is as often a collocate, an auxiliary or one inflected form as the word's
+#     meaning.  BUILT, AND OFF BY THE OWNER'S DECISION OF 2026-12-11 (after the Words evaluation's second run): on the
+#     first run's readings, the meanings it drops were 90 right for 35 wrong (28 % faulted, against 13.5 % for the
+#     dictionary's own); with A and C on it takes wrong meanings from 15.8 % to 15.0 % per condition, but doubles
+#     the sorted sentences left with no meaning (8.4 % to 16.9 %) and raises the words with no sorted sentence from
+#     2.4 % to 3.3 %.  Nothing the pack knows of a meaning separates the right ones from the wrong ones, so no
+#     selective form, and not the wide one (every meaning only the sentences gave), is built;
+RULE_SORT_DICTIONARY_ONLY = False
 # (C) no meaning whose key is one of the gloss language's commonest words (GlossIndex.stop) or, in English, of its
 #     closed classes and be, have, do, go: "come out" became `out`, "over, gone" `go`.
 RULE_SORT_NOT_COMMON = True

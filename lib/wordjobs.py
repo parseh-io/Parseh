@@ -106,7 +106,8 @@ def _behind(code, gloss, meta, pack_time):
     if old:
         # BUILT BY OLDER RULES (wordpack.PACK_RULES): the same format, read as it is, but a word may be taught
         # there with a meaning its sentence does not have (rules 1, a0.8.1, workstream 3), or with what the
-        # a0.8.3 fixes of the Words evaluation took out (rules 2)
+        # a0.8.3 fixes of the Words evaluation took out (rules 2), or without what the owner's answers of
+        # 2026-12-11 gave back (rules 3)
         return old
     cpath = corpus.path_for(code, gloss)
     if os.path.isfile(cpath):

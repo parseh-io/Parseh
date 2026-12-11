@@ -58,8 +58,10 @@ class Root(unittest.TestCase):
 
 class OldRulesSaySo(Root):
     def test_the_rules_lacked_are_named_one_clause_each(self):
-        self.assertEqual(wordpack.PACK_RULES, 2)
-        self.assertEqual(wordpack.rules_lacked({"rules": "2"}), "")
+        self.assertEqual(wordpack.PACK_RULES, 3)
+        self.assertEqual(wordpack.rules_lacked({"rules": "3"}), "")
+        self.assertIn("meanings that only the sentences show", wordpack.rules_lacked({"rules": "2"}))
+        self.assertNotIn("a0.8.3 rules", wordpack.rules_lacked({"rules": "2"}))
         one = wordpack.rules_lacked({"rules": "1"})
         self.assertIn("a0.8.3 rules for meanings, sentences and pictures", one)
         self.assertNotIn("translation gives", one)

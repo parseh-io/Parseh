@@ -180,8 +180,9 @@ it can build it again here, and a device says that the computer it came
 from must build it again, after which the sync brings the new one
 ([Words on another device](other-devices.md)). What you learned is kept
 across the new pack: a word keeps its schedule and its answers when a
-sentence of it moves, is ranked lower or goes, or when the word loses its
-picture, and a sentence you marked bad stays bad.
+sentence of it moves, is ranked lower or goes, when a meaning is added or
+taken away, or when the word loses its picture, and a sentence you marked
+bad stays bad.
 A pack whose sentences are no longer on this computer needs them to be built again: the card says so, and its one
 button is **Get the sentences and build · *size*…** — the pack is built
 again by itself once they are here.

@@ -57,12 +57,15 @@ PACK_FORMAT = 3
 # its word's level, a pictogram is matched more strictly (RULE_PICT_*), the blocked sentences of the block list
 # are left out and the dictionary's vulgar, offensive and slur tags are carried (gloss `tags`).  Nothing of the
 # schema changed: a pack of rules 1 is read as it is, and called behind.
-PACK_RULES = 2
+# 3 since the owner's answers of 2026-12-11 (TODOs/PROMPT-a0.8.3-words-readings-and-other-answers.md): the sorter's
+# rule B is off, so the meanings only the sentences gave come back.
+PACK_RULES = 3
 # WHAT A PACK BUILT BY OLDER RULES LACKS, in the learner's words: one sentence per rules number it is below
 # (wordjobs.pack_state's "why").  Joined when it lacks more than one.
 RULES_LACKED = {
     1: "before Parseh kept each sentence to the meaning its translation gives",
     2: "before Parseh's a0.8.3 rules for meanings, sentences and pictures",
+    3: "before Parseh gave back the meanings that only the sentences show",
 }
 
 # THE SOURCES OF A SENTENCE, `sent.source`, most trusted first (wordgen.SOURCES names them, the learner's

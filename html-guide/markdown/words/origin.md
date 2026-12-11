@@ -98,9 +98,9 @@ whose meaning would be a word the dictionary marks as vulgar, offensive or
 a slur.
 
 **A sentence is filed under a meaning** only where the word marked in its
-translation is that meaning's own, the meaning is one the dictionary gives
-(where the dictionary names the word's meanings), and it is no little
-everyday word such as *be* or *the*. Any other sentence is still used,
+translation is that meaning's own and it is no little everyday word such
+as *be* or *the*. A meaning may be the dictionary's, or one the
+translations keep giving that the dictionary does not list. Any other sentence is still used,
 with no meaning shown for it and nothing marked in its translation. A
 meaning that is a verb of several words keeps them all: a Persian
 compound verb keeps its light verb (*بالا رفتن*, not *بالا*), and *give

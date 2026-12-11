@@ -359,7 +359,8 @@ class Sorter(unittest.TestCase):
         return [t.trans for t in kept], [(c["trans"], c["hit"]) for c in cands]
 
     def test_each_rule_and_its_constant(self):
-        kept, sents = self.sort()
+        # (B on: the rule as built, off by default since 2026-12-11)
+        kept, sents = self.sort(RULE_SORT_DICTIONARY_ONLY=True)
         self.assertEqual(kept, ["make", "joy"])
         self.assertEqual(sents, [("make", "make"), ("", ""), ("joy", "joy"), ("", ""), ("", "")])
         self.assertEqual(len(sents), 5, "a sentence touched is kept")
@@ -367,7 +368,17 @@ class Sorter(unittest.TestCase):
         self.assertEqual((kept, sents[1]), (["make", "joy", "money", "out"], ("make", "do")))
         self.assertEqual(self.sort(RULE_SORT_HIGHLIGHT=False)[1][1], ("make", "do"))
         self.assertIn("money", self.sort(RULE_SORT_DICTIONARY_ONLY=False)[0])
-        self.assertIn("out", self.sort(RULE_SORT_NOT_COMMON=False)[0])
+        self.assertIn("out", self.sort(RULE_SORT_NOT_COMMON=False, RULE_SORT_DICTIONARY_ONLY=True)[0])
+
+    def test_b_is_off_by_default_and_a_and_c_stay_on(self):
+        # The owner's decision of 2026-12-11: a word whose dictionary names a meaning the sentences have (make, joy)
+        # keeps the meaning only the sentences gave (money), and its sentence stays filed under it
+        import wordsense
+        self.assertFalse(wordsense.RULE_SORT_DICTIONARY_ONLY)
+        self.assertTrue(wordsense.RULE_SORT_HIGHLIGHT and wordsense.RULE_SORT_NOT_COMMON)
+        kept, sents = self.sort()
+        self.assertEqual(kept, ["make", "joy", "money"])
+        self.assertEqual(sents, [("make", "make"), ("", ""), ("joy", "joy"), ("money", "money"), ("", "")])
 
     def test_a_compound_verb_is_its_own_word_and_a_gloss_with_no_stemmer_keeps_its_ending(self):
         import wordsense
@@ -388,21 +399,69 @@ class SorterBuilt(Built):
         from test_wordpack import PIANO_FLOOR
         self.corpus("it", "en", PIANO_PLAN + PIANO_FLOOR + FILLER_IT)
         self.dictionary("it", [d for d in ITALIAN_DICT if d[1] != "piano"] + [(4, "piano", "noun", "plan, project", ["piani"])])
-        with patch.object(wordsense, "RULE_SORT_DICTIONARY_ONLY", False):
-            c = self.build()
-            before = {s["src"]: s["trans"] for s in self.sents(c, "piano")}
-            rows = {t for (t,) in c.execute("SELECT trans FROM trans WHERE key = 'piano'")}
-        self.assertIn("floor", rows)
         c = self.build()
-        after = {s["src"]: s["trans"] for s in self.sents(c, "piano")}
-        self.assertEqual(set(after), set(before))
-        self.assertEqual({t for t in after.values()} - {""}, {"plan"})
-        self.assertNotIn("floor", {t for (t,) in c.execute("SELECT trans FROM trans WHERE key = 'piano'")})
-        # no dictionary: B touches nothing
-        self.tearDown()
-        self.setUp()
+        before = {s["src"]: s["trans"] for s in self.sents(c, "piano")}
+        rows = {t for (t,) in c.execute("SELECT trans FROM trans WHERE key = 'piano'")}
+        self.assertIn("floor", rows, "B is off by default: the meaning only the sentences gave stays")
+        self.assertIn("floor", set(before.values()))
+        with patch.object(wordsense, "RULE_SORT_DICTIONARY_ONLY", True):
+            c = self.build()
+            after = {s["src"]: s["trans"] for s in self.sents(c, "piano")}
+            self.assertEqual(set(after), set(before))
+            self.assertEqual({t for t in after.values()} - {""}, {"plan"})
+            self.assertNotIn("floor", {t for (t,) in c.execute("SELECT trans FROM trans WHERE key = 'piano'")})
+            # no dictionary: B touches nothing
+            self.tearDown()
+            self.setUp()
+            self.corpus("it", "en", PIANO_PLAN + PIANO_FLOOR + FILLER_IT)
+            self.assertIn("floor", {s["trans"] for s in self.sents(self.build(), "piano")})
+
+    def test_progress_survives_the_meanings_that_come_back(self):
+        # A store written against a pack assembled with B on (piano's "floor" sentences unsorted, the word one unit),
+        # opened against the pack assembled with B off (floor is a meaning again, and the word splits): no card is
+        # orphaned or doubled, the parts inherit the word's state, the history and its refs stay
+        import wordsense
+        import wordstore
+        from datetime import datetime, timedelta, timezone
+        from test_wordpack import PIANO_FLOOR
+        now = datetime(2026, 12, 11, 10, 0, tzinfo=timezone.utc)
         self.corpus("it", "en", PIANO_PLAN + PIANO_FLOOR + FILLER_IT)
-        self.assertIn("floor", {s["trans"] for s in self.sents(self.build(), "piano")})
+        self.dictionary("it", [d for d in ITALIAN_DICT if d[1] != "piano"] + [(4, "piano", "noun", "plan, project", ["piani"])])
+        wordstore._SCHED.clear()
+        wordstore._PACKS.clear()
+        with patch.object(wordsense, "RULE_SORT_DICTIONARY_ONLY", True):
+            c = self.build()
+            floor_refs = [s["ref"] for s in self.sents(c, "piano") if s["src"] in dict(PIANO_FLOOR)]
+            self.assertTrue(floor_refs)
+            self.assertEqual({s["trans"] for s in self.sents(c, "piano") if s["ref"] in floor_refs}, {""})
+            c.close()
+        wordstore.answer("it", "en", "piano", {"form": 1, "result": "right", "ref": floor_refs[0]}, now)
+        wordstore.answer("it", "en", "piano", {"form": 1, "result": "right", "ref": floor_refs[1]},
+                         now + timedelta(days=2))
+        d = wordstore.pair_dir("it", "en")
+        before = wordstore._read_sched(d, "piano")
+        # the pack assembled again with B off (its default)
+        c = self.build()
+        self.assertEqual({s["trans"] for s in self.sents(c, "piano") if s["ref"] in floor_refs}, {"floor"})
+        c.close()
+        wordstore._SCHED.clear()
+        wordstore._PACKS.clear()
+        later = now + timedelta(days=30)
+        wordstore.answer("it", "en", "piano", {"form": 1, "result": "right", "ref": floor_refs[2]}, later)
+        page = wordstore.word_page("it", "en", "piano")
+        scheds = {k: v for k, v in wordstore._schedules(d).items() if k.split("|")[0] == "piano"}
+        active = {k: v for k, v in scheds.items() if not v.get("retired")}
+        trans = {v.get("trans", "") for v in active.values()}
+        self.assertEqual(len(trans), len(active), "two live cards for one meaning: %s" % sorted(active))
+        self.assertTrue(before["state"])
+        if "piano" in active:
+            self.assertEqual(set(active), {"piano"})
+        else:
+            self.assertEqual(scheds["piano"].get("retired"), "split")
+            self.assertEqual({k for k in active}, {"piano|plan", "piano|floor"})
+        self.assertEqual([h["ref"] for h in scheds["piano"]["history"]][:2], floor_refs[:2])
+        self.assertIn(floor_refs[2], [h["ref"] for v in scheds.values() for h in v.get("history") or []])
+        self.assertTrue(page["units"])
 
 
 

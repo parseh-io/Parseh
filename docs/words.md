@@ -2509,7 +2509,8 @@ from…"), its capabilities `word_corpora`/`word_packs` and `wordjobs.build_for_
 **The mark.** A pack's meta `rules` (`wordpack.PACK_RULES`) says which rules of the build made it, apart from its
 format: 1 since a0.8.1 (a sentence kept to the meaning its translation gives), 2 since a0.8.3 (the fixes of the
 Words evaluation: the sorter's rules, the light verb, CoVoST's translated half ranked down, the refused sentences
-and examples, the level-1 length, the stricter pictograms, the block list and the gloss tags). A pack of an older
+and examples, the level-1 length, the stricter pictograms, the block list and the gloss tags), 3 since the owner's
+answers of 2026-12-11 (the sorter's rule B off, so the meanings only the sentences gave come back). A pack of an older
 rules number is read as it is and called `behind`, with one clause per rules number it lacks
 (`wordpack.rules_lacked`, `RULES_LACKED`): "it was built before Parseh's a0.8.3 rules for meanings, sentences and
 pictures". The mark travels inside the pack: `wordjobs.install` copies the maker's file whole and adds only its own
@@ -2527,7 +2528,10 @@ lower or left out keeps its ref, or is gone with it). So: a split the new pack n
 the whole word takes the newest state (`wordstore._reconcile`); a sentence no longer filed under a meaning is still
 offered, unsorted; a blocked ref is never offered whether the new pack holds it or not; a word that loses its
 picture keeps its schedule and its history; no schedule file is deleted by a new pack. Driven by `tests/test_words_fixes_progress.py` (a store written against a rules-1
-pack, opened against the rules-2 pack of the same pair).
+pack, opened against the rules-2 pack of the same pair) and, the other way, by `test_words_fixes_build.SorterBuilt`
+`test_progress_survives_the_meanings_that_come_back` (a store written against a pack assembled with rule B on,
+opened against one with it off: the meaning that comes back splits the word, each part takes the word's state, one
+live card per meaning, the history and its refs kept).
 
 ### The rules of the build after the Words evaluation (a0.8.3)
 
@@ -2573,11 +2577,15 @@ The block list (29) always removes.
 
 - **The sorter** (1, `lib/wordsense.py`): after `keep_to_meaning`, `strict_sort` leaves a sentence unsorted (kept,
   no meaning shown, nothing highlighted) where (A) its highlighted words are not the meaning's own (`own_hit`; a
-  compound verb's form counts as its own: `RULE_SORT_HIGHLIGHT`), (B) its meaning is one only the sentences gave,
-  for a word whose dictionary named a meaning the sentences have (`RULE_SORT_DICTIONARY_ONLY`), (C) its meaning's
+  compound verb's form counts as its own: `RULE_SORT_HIGHLIGHT`), (C) its meaning's
   key is one of the gloss language's commonest words or, in English, of its closed classes and be, have, do, go
-  (`RULE_SORT_NOT_COMMON`). B and C also drop the meaning from the word's translations. An unsorted sentence counts
-  under the cap of the meaning it had (`was`), so the word keeps as many.
+  (`RULE_SORT_NOT_COMMON`). C also drops the meaning from the word's translations. An unsorted sentence counts
+  under the cap of the meaning it had (`was`), so the word keeps as many. Rule (B), no meaning only the sentences
+  gave for a word whose dictionary named a meaning the sentences have (`RULE_SORT_DICTIONARY_ONLY`), is built and
+  OFF by the owner's decision of 2026-12-11: on the evaluation's readings it dropped 90 right meanings for 35 wrong
+  ones; with A and C on it took wrong meanings from 15.8 % to 15.0 % but doubled the sorted sentences left with no
+  meaning (8.4 % to 16.9 %). No selective form, and not the wide one, is built: nothing the pack knows of a
+  meaning separated the right ones from the wrong ones. Packs are `rules` 3 since (below).
 - **The light verb** (10): where the gloss language's dictionary has a verb of two to four words that the aligned
   words are a form of (بالا رفتن for "بالا بروید", "give up" for "gave up"), the translation is that verb and the
   light verb is not cut off the end (`gloss_verb`, `aligned_for`, `RULE_COMPOUND_VERB`); the highlight stays the
