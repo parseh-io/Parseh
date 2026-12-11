@@ -22,7 +22,7 @@
    Part B, ONE REAL MODEL (OPUSMT_REAL=<a folder of dist-like model folders>, e.g. ../Parseh-translator-models/dist;
    OPUSMT_REAL_MODEL, default the smallest, opus-mt-deu_eng_fra_por_spa-itc): got by the real pins through the same
    path into the device's temporary tree, its spec read from its real meta.json, then removed.  Nothing is fetched from
-   the network.
+   the network -- unless OPUSMT_FROM_HF=1, which gets it from Hugging Face as a person's device does (by hand).
 
      CHROME_BIN=… PARSEH_PYTHON=… deno run --allow-all tests/app_opusmt.mjs     (OPUSMT_REAL=… for part B) */
 import { startDevice, ROOT } from './applaunch.mjs';
@@ -33,6 +33,9 @@ const RUN = HOME + '/.cache/parseh-tests-tmp/tr-lane4';
 const FIX = ROOT + '/tests/fixtures/translators';
 const REAL = Deno.env.get('OPUSMT_REAL') || '';
 const REAL_MODEL = Deno.env.get('OPUSMT_REAL_MODEL') || 'opus-mt-deu_eng_fra_por_spa-itc';
+// OPUSMT_FROM_HF=1: part B gets the model from HUGGING FACE (no PARSEH_OPUSMT_FROM), as a person's device does;
+// OPUSMT_REAL still names a folder holding its meta.json, to compare the spec with.  Run by hand: it fetches.
+const FROM_HF = Deno.env.get('OPUSMT_FROM_HF') === '1';
 const results = [];
 function check(name, ok, detail = '') {
   results.push({name, ok: !!ok, detail});
@@ -315,7 +318,7 @@ try {
 /* ================================================================ part B: one real model */
 if (REAL) {
   dev = await startDevice({form: 'phone', headless: true, run: RUN + '/app-opusmt-real',
-    env: {PARSEH_TRANSLATORS: '', PARSEH_OPUSMT_FROM: REAL}});
+    env: {PARSEH_TRANSLATORS: '', PARSEH_OPUSMT_FROM: FROM_HF ? '' : REAL}});
   try {
     const mt = dev.tree + '/root/mt';
     await Deno.remove(mt + '/opusmt', {recursive: true}).catch(() => {});
@@ -339,6 +342,7 @@ if (REAL) {
     const here = `${mt}/opusmt/${REAL_MODEL}`;
     const bytes = await folderBytes(here).catch(() => 0);
     check(`b2 the folder holds the pinned bytes (${bytes})`, bytes > 300e6, String(bytes));
+    console.log('       from: ' + (FROM_HF ? 'Hugging Face, parseh/' + REAL_MODEL + ' at its pinned revision' : REAL));
     const r = await page.evaluate(([a, b]) => ParsehMT.reading(a, b, 'One. Two. Three.').then(r => [r.text, r.by.provider]), [a, b]);
     check('b3 the line comes through the adapter from the app', r[1] === 'opusmt' && /One\./.test(r[0]), JSON.stringify(r));
     const calls = await page.evaluate(() => window.__parsehTranslatorCalls || []);
