@@ -473,8 +473,13 @@ def plan(a, b, *, probe=True):
         except SystemExit:
             model = None                  # no such pair, or the list is out of reach
     dl = None if model is None else model + engine
-    return download.plan(dl, measured=measured, kept=dl, have=have,
-                         peak=None if dl is None else max(dl - have, 0))
+    out = download.plan(dl, measured=measured, kept=dl, have=have,
+                        peak=None if dl is None else max(dl - have, 0))
+    # the engine's share, said apart by the pages (as ct2translate.plan's program): the first model's size is the
+    # engine's too, and a page where the engine is here already says the model's alone (37 MB against 42 MB for
+    # Italian -> English, phase-2 review fault 7)
+    out["program"] = out["program_kept"] = int(engine)
+    return out
 
 
 def discard(a, b):
@@ -515,7 +520,7 @@ def installed():
 
 PROVIDER = {
     "id": "mozilla",
-    "name": "Mozilla's translation models",
+    "name": "Mozilla’s translation models",
     "source": MODEL_SOURCE, "licence": MODEL_LICENCE,
     "engine": "bergamot",
     "engine_name": "bergamot-translator %s" % ENGINE_VERSION, "engine_licence": ENGINE_LICENCE,

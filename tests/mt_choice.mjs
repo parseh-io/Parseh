@@ -50,7 +50,7 @@ const PLINE = 'THE PAGE LINE OF THE MADE-UP TRANSLATOR';
 const NAME = 'The made-up translator of the tests';
 const PNAME = 'The made-up translator that runs in the page';
 const ENAME = 'The made-up translator of every pair';
-const MOZ_NAME = 'Mozilla\'s translation models';
+const MOZ_NAME = 'Mozilla’s translation models';
 let passed = 0;
 const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
 const eq = (a, b, m) => {
@@ -533,6 +533,125 @@ if (SHOTS) {
   eq(await p.evaluate(() => document.scrollingElement.scrollWidth - innerWidth), 0, 'at a phone\'s width: nothing sideways');
   await c.close();
 } else console.log('  (MT_SHOTS names no folder: no pictures)');
+
+console.log('i) the phase-2 mends (a0.8.3): what the rows, the reader and the Words pair say');
+{
+  // the contrast of a text against what it stands on, as a person sees it (WCAG's relative luminance)
+  const contrast = (page, sel) => page.evaluate(sel => {
+    const el = document.querySelector(sel);
+    if (!el) return 0;
+    const rgb = c => (c.match(/[\d.]+/g) || []).map(Number);
+    const lum = ([r, g, b]) => [r, g, b].map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; })
+      .reduce((a, v, i) => a + v * [.2126, .7152, .0722][i], 0);
+    let bg = null;
+    for (let e = el; e && !bg; e = e.parentElement) { const c = rgb(getComputedStyle(e).backgroundColor); if (c.length === 3 || (c.length === 4 && c[3] > .5)) bg = c.slice(0, 3); }
+    bg = bg || [255, 255, 255];
+    const [a, b] = [lum(rgb(getComputedStyle(el).color).slice(0, 3)), lum(bg)].sort((x, y) => y - x);
+    return (a + .05) / (b + .05);
+  }, sel);
+  const theme = (page, t) => page.evaluate(t => document.documentElement.setAttribute('data-theme', t), t).then(() =>
+    page.emulateMedia({colorScheme: t}));
+  // ONE TRANSLATOR (fault 2): Mozilla's Italian model alone, the made-up ones not registered: it says it is in use
+  const one = `${TMP}/mt-p2-one`;
+  await Deno.mkdir(one);
+  { const o = await run(PY, ['-c', OLD_MT, one]); if (o.code) throw Error(o.err); }
+  await start({}, one);
+  let c = await ctxOf(false);
+  let p = await readingHelp(c, 'p2, one');
+  await pick(p, 'it', 'en');
+  let rows = byRow(await trRows(p, 'it', 'en'));
+  const m = rows['model:it-en~mozilla'];
+  assert(m.state.includes('● In use') && m.inUse && /In use for Italian → English\./.test(m.text) && !m.buttons.includes('Use this one'),
+         'one translator here: it says it is in use, with nothing to choose: ' + m.text);
+  // THE PROGRAM'S SHARE SAID (fault 6): quickmt's size names the program that runs it, which comes with the first
+  // model; the source line names no "<from>-<to>"
+  const q = rows['model:it-en~quickmt'];
+  if (q && q.buttons.includes('Get it')) {
+    assert(/the program that runs it, got with the first model that needs it/.test(q.text), 'quickmt\'s size says the program\'s share: ' + q.text);
+    assert(!/<from>|<to>/.test(q.text), 'quickmt\'s source line names no placeholder: ' + q.text);
+  }
+  // THE SOURCE AND LICENCE LINE READABLE (fault 10), light and dark
+  for (const t of ['light', 'dark']) {
+    await theme(p, t);
+    const k = await contrast(p, '#lang-it [data-row="model:it-en~mozilla"] .it-lic');
+    assert(k >= 4.5, `${t}: the row's source and licence line reads at ${k.toFixed(2)}:1 (>= 4.5)`);
+  }
+  await theme(p, 'light');
+  // A PAIR BESIDE THE ONE PICKED UNDER ITS OWN HEADING (fault 5): Persian glossed in Italian, Mozilla's Persian →
+  // English here: its row under "Kept for Persian → English", not counted in the card's "N of M"
+  await pick(p, 'fa', 'it');
+  const head = p.locator('#lang-fa [data-beside="fa-en"]');
+  eq(await head.count(), 1, 'Persian–Italian: the pair beside it has a heading');
+  assert((await head.innerText()).includes('Kept for Persian → English'), 'naming the pair: ' + await head.innerText());
+  const order = await p.evaluate(() => [...document.querySelectorAll('#lang-fa [data-beside], #lang-fa [data-row^="model:fa-en"]')].map(e => e.dataset.beside ? 'head' : e.dataset.row));
+  eq(order[0], 'head', 'the heading comes before the rows it names: ' + order.join(', '));
+  // THE EXAMPLE IN THE PAIR'S LANGUAGE OR NONE (fault 4): no English line under a pair glossed in Italian
+  eq(await p.locator('#lang-fa [data-row="corpus:fa-it"] .vig, #lang-fa [data-row^="model:fa-it"] .vig').count(), 0,
+     'Persian glossed in Italian: no English example beside its rows');
+  await pick(p, 'fa', 'en');
+  assert(await p.locator('#lang-fa [data-row^="model:fa-en~quickmt"] .vig').count() <= 1, 'glossed in English the example stays');
+  // OTHER LANGUAGES (fault 22): a translator's size names it, and a shared one says it is one download
+  const de = await p.locator('[data-other="de"] .sum').innerText().catch(() => '');
+  if (de) {
+    assert(!/translation model \d/.test(de), 'Other languages: no bare "translation model" size: ' + de);
+    assert(de.includes(MOZ_NAME) || de.includes('quickmt'), 'each translator named by its size: ' + de);
+  }
+  await c.close();
+  // THE ONE IN USE REMOVED (fault 27): the question says who reads the pair after it, or that nothing does
+  const two = `${TMP}/mt-p2-two`;
+  await Deno.mkdir(two);
+  { const o = await run(PY, ['-c', OLD_MT, two]); if (o.code) throw Error(o.err); }
+  await start({PARSEH_TRANSLATORS: `${FIX}/fixedline.py`}, two);
+  c = await ctxOf(false);
+  p = await readingHelp(c, 'p2, two');
+  await pick(p, 'it', 'en');
+  rows = byRow(await trRows(p, 'it', 'en'));
+  const used = Object.values(rows).find(r => r.inUse && r.buttons.some(b => /Remove/.test(b)));
+  const other = Object.values(rows).find(r => r !== used && r.state.includes('✓ Installed'));
+  await p.locator(`[data-row="${used.row}"] [data-remove]`).click();
+  let said = await p.locator(`[data-row="${used.row}"] .ask .said`).innerText();
+  assert(said.includes(other.name + ' reads Italian → English after it.'), 'removing the one in use says which reads after it: ' + said);
+  await p.locator(`[data-row="${used.row}"] [data-cancel]`).click();
+  // the made-up one alone (the first's model removed): nothing reads after it
+  await p.locator('[data-row="model:it-en~mozilla"] [data-remove]').click();
+  await p.locator('[data-row="model:it-en~mozilla"] [data-yes]').click();
+  await until(async () => (byRow(await trRows(p, 'it', 'en'))['model:it-en~mozilla'] || {}).buttons?.includes('Get it'), 10000, 'Mozilla\'s removed');
+  await p.locator('[data-row="model:it-en~fixedline"] [data-remove]').click();
+  said = await p.locator('[data-row="model:it-en~fixedline"] .ask .said').innerText();
+  assert(/After it Italian → English has no machine’s reading/.test(said), 'the last one: the pair will have no machine\'s reading: ' + said);
+  await p.locator('[data-row="model:it-en~fixedline"] [data-cancel]').click();
+  // THE READER AT 1280 (fault 1): the cloud over the first chunk shows its machine's reading and the translator's
+  // name, not cut off above the chunk; the credit readable in both palettes (fault 9)
+  const rd = await openReader(c);
+  await rd.setViewportSize({width: 1280, height: 900});
+  for (const t of ['light', 'dark']) {
+    await rd.reload();
+    await rd.waitForFunction(() => typeof DICT !== 'undefined' && typeof ParsehMT !== 'undefined', null, {timeout: 15000});
+    await rd.evaluate(() => ParsehMT.has(LANG.code, GLOSS.code).catch(() => null));
+    await rd.evaluate(() => { setHover(true); dictSwitch(DICT, dictBtn, 'dict', true); });
+    await theme(rd, t);
+    const got = await readerLine(rd);
+    eq(got.line, LINE, `${t}: the reader's line is the made-up translator's`);
+    await sleep(300);
+    const seen = await rd.evaluate(() => {
+      const s = document.querySelector('#cloud .dmt .dsrc'), r = s.getBoundingClientRect();
+      const at = document.elementFromPoint(r.left + Math.min(20, r.width / 2), r.top + r.height / 2);
+      return {top: r.top, bottom: r.bottom, vh: innerHeight, hit: !!(at && s.contains(at) || at === s)};
+    });
+    assert(seen.hit && seen.top >= 0 && seen.bottom <= seen.vh, `${t}: at 1280 the credit under the machine's reading is in sight: ` + JSON.stringify(seen));
+    const k = await contrast(rd, '#cloud .dmt .dsrc');
+    assert(k >= 4.5, `${t}: the credit under the reader's machine's reading reads at ${k.toFixed(2)}:1 (>= 4.5)`);
+  }
+  await rd.close();
+  // THE WORDS PAIR'S CARD NAMES ITS TRANSLATOR (fault 14), and its Remove says which
+  const pair = await open(c, '/words/it-en/', 'p2 pair');
+  await pair.waitForSelector('[data-wd-mach-drop]');
+  const said2 = await pair.locator('[data-wd-mach-said]').innerText(), btn = await pair.locator('[data-wd-mach-drop]').innerText();
+  assert(said2.startsWith(NAME + ' reads Italian into English here'), 'the card names the translator in use: ' + said2);
+  eq(btn, 'Remove ' + NAME + ' for Italian → English…', 'its Remove names what goes');
+  await pair.close();
+  await c.close();
+}
 
 await stop();
 console.log('h) nothing went wrong');

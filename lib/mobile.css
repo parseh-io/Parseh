@@ -600,6 +600,8 @@ html:is(.m-reader,.m-player)[data-mode=mobile] .m-dsheet :is(.dnone,.dwait){colo
   font-size:14px;margin:2px 0}
 html:is(.m-reader,.m-player)[data-mode=mobile] .m-dsheet .dsrc{font-size:12px;color:var(--faint);
   font-style:italic;margin-top:6px}
+/* the translator credited under its machine's reading: readable (>= 4.5:1) */
+html:is(.m-reader,.m-player)[data-mode=mobile] .m-dsheet .dmt .dsrc{color:var(--dim)}
 html:is(.m-reader,.m-player)[data-mode=mobile] .m-dsheet .mtout{color:var(--ink)}
 html:is(.m-reader,.m-player)[data-mode=mobile] .m-dsheet .mtout .mthere{color:var(--accent);font-weight:600}
 html:is(.m-reader,.m-player)[data-mode=mobile] .m-dsheet .mtout .mthere.mtmaybe{font-weight:400;color:var(--ink);

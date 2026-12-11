@@ -577,8 +577,11 @@ body.index main.settings.rh{max-width:60rem;padding:22px 16px 60px}
 .rh .it-for{color:var(--dim);font-size:13px;margin-top:1px}
 .rh .it-facts{font-size:13px;margin-top:4px;font-variant-numeric:tabular-nums}
 .rh .it-facts .q{color:var(--faint)}
-.rh .it-lic{font-size:12px;color:var(--faint);margin-top:2px}
-.rh .it-lic a{color:var(--dim)}
+.rh .it-lic{font-size:12px;color:var(--dim);margin-top:2px}
+.rh .it-lic a{color:var(--dim);white-space:nowrap}
+.rh .nw{white-space:nowrap}
+.rh .it-pair{padding:14px 16px 6px;border-top:1px solid var(--rule);background:var(--hl)}
+.rh .it-pair .it-name{font-size:14px}
 .rh .it-act{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .rh .it.busy{background:var(--hl)}
 .rh .it .note{font-size:12.5px;color:var(--dim);margin-top:4px}
@@ -818,7 +821,7 @@ SCRIPT = r"""
                have: !!c, credit: lic.corpus, pair: pair,
                facts: c ? pair + ' · ' + num(c.pairs) + ' sentence pairs · ' + MB(c.size) + ' · ' + built(c.built) : '',
                kept: c ? c.size : 0, get: 'getcorpus', drop: 'dropcorpus', body: {code: L.code, gloss: gl},
-               ex: 'corpus'};
+               gloss: gl, ex: 'corpus'};
       if (!c && gl === L.code) { r.na = true; r.naWord = 'Not available';
         r.why = 'A language glossed in itself has nothing to translate: pick what its glosses are written in above.'; }
       else if (!c && L.needs_dict) { r.after = true;
@@ -863,10 +866,23 @@ SCRIPT = r"""
                    why: 'A translation is between two languages.'});
         return;
       }
-      // a pair beside the one picked is there for what it keeps: its installed translators alone, to remove
-      translatorRows(L, gl, arrow).forEach(function (r) { if (gl === g || r.have) rows.push(r); });
+      // a pair beside the one picked is there for what it keeps: its installed translators alone, to remove --
+      // under a heading that names the pair (the review's fault 5: the same translator twice in one card, the second set
+      // unnamed), never a shared one (one download for every pair: it is a row of the pair picked already) and never
+      // counted in the card's "N of M" (it is not what the pair picked can have)
+      var ts = translatorRows(L, gl, arrow);
+      if (gl !== g) {
+        ts = ts.filter(function (r) { return r.have && !r.shared; });
+        if (!ts.length) return;
+        rows.push({kind: 'head', key: L.code + '-' + gl, pair: arrow,
+                   name: 'Kept for ' + arrow,
+                   'for': 'Translators this computer keeps for ' + arrow + ', another pair of ' + L.name +
+                          ': there to read it, or to remove.'});
+        ts.forEach(function (r) { r.beside = true; });
+      }
+      ts.forEach(function (r) { rows.push(r); });
     });
-    rows.forEach(function (r) { r.job = r.kind === 'model' && r.provider ? modelJob(r) : job(r.kind, r.key); });
+    rows.forEach(function (r) { r.job = r.kind === 'head' ? null : r.kind === 'model' && r.provider ? modelJob(r) : job(r.kind, r.key); });
     return rows;
   }
 
@@ -909,7 +925,9 @@ SCRIPT = r"""
                body: {code: L.code, gloss: gl, provider: t.provider}, ex: 'model',
                // not the one a "get everything" fetches for the pair: counted apart from the card's own (counts)
                alt: t.provider !== by,
-               inUse: here.length > 1 && t.in_use, chosen: !!t.chosen,
+               // THE ONE IN USE SAYS SO, ALONE OR AMONG OTHERS (the review's fault 2: with one installed the page
+               // never said that it makes the pair's reading); "Use this one" only where there is a choice
+               inUse: !!(t.can && t.installed && t.in_use), chosen: here.length > 1 && !!t.chosen,
                choose: here.length > 1 && t.installed && !t.in_use};
       var bits = [];
       if (t.shared) bits.push('one download for every pair it translates');
@@ -942,6 +960,10 @@ SCRIPT = r"""
   function vignette(r) {
     var X = S.examples[r.lang] || {}, dir = dirOf(r.lang);
     if ((r.ex === 'dict' || r.ex === 'corpus' || r.ex === 'model') && !X[r.ex]) return '';
+    // THE EXAMPLE IN THE PAIR'S OWN LANGUAGE, OR NONE (the review's fault 4): the registry's examples of a sentence
+    // translated and of a machine's reading are in English; a pair glossed in another language is shown none
+    // rather than an English line under an Italian pair
+    if ((r.ex === 'corpus' || r.ex === 'model') && r.gloss && r.gloss !== 'en') return '';
     if (r.ex === 'dict') {
       var e = X.dict;
       return '<figure class="vig" aria-label="what it adds"><div class="lab">dictionary</div>' +
@@ -983,6 +1005,12 @@ SCRIPT = r"""
       if (p.kept != null) dl += ', ' + (r.kind === 'model' || r.kind === 'synonyms' ? 'kept as' : 'built into') +
                               ' about <b>' + MB(p.kept) + '</b>';
       bits.push(dl);
+      // THE PROGRAM THAT RUNS IT, SAID APART (the review's fault 6: "1.5 GB to download, kept as about 1.8 GB" before,
+      // "1.4 GB" once here): a CTranslate2 translator's first download carries the program (ct2translate.plan
+      // `program`), got once for every translator that needs it and for speech, and not removed with the model
+      if (r.kind === 'model' && p.program) bits.push('of it ' + (p.program_kept && p.program_kept !== p.program
+        ? MB(p.program) + ' (kept as ' + MB(p.program_kept) + ')' : MB(p.program)) +
+        ' the program that runs it, got with the first model that needs it');
       // the sentences nobody translated (getcorpus.plan's `solo`), which only the Words door reads: said apart
       if (r.kind === 'corpus' && p.solo) bits.push((p.solo_measured ? '' : 'about ') + MB(p.solo) +
         ' of it sentences with no translation, for the Words door');
@@ -1004,8 +1032,13 @@ SCRIPT = r"""
     return bits.join(' · ');
   }
 
+  // a pair "Persian → Italian" kept on one line: never an arrow starting a line (the review's fault 21)
+  function nw(s) { return esc(s).replace(/(\S+ → \S+)/g, '<span class="nw">$1</span>'); }
   /* ---- one row */
   function row(r) {
+    // a pair beside the one picked: its heading, over the translators it keeps
+    if (r.kind === 'head') return '<div class="it-pair" data-beside="' + esc(r.key) + '"><div class="it-name">' + esc(r.name) +
+      '</div><div class="it-for">' + esc(r['for']) + '</div></div>';
     var st = stateOf(r), j = r.job || {}, id = r.kind + ':' + r.key, facts, note = '', act = '';
     var q = asking[id];
     if (j.running) {
@@ -1039,7 +1072,7 @@ SCRIPT = r"""
       if (!r.noremove) act += '<button class="plain" type="button" data-remove="' + esc(id) + '">Remove…</button>';
     } else if (r.na) {
       facts = r.pair ? esc(r.pair) : '';
-      note = '<div class="note">' + esc(r.why) +
+      note = '<div class="note">' + nw(r.why) +
         (r.door ? ' <a href="' + esc(r.door) + '">Open it</a>' : '') + '</div>';
     } else {
       facts = sizeLine(r);
@@ -1060,7 +1093,7 @@ SCRIPT = r"""
     // THE TRANSLATOR IN USE, AND THE CHOICE (a0.8.3): only where two or more are here for the direction
     if (r.inUse) note += '<div class="note" data-in-use>In use for ' + esc(r.pair) + (r.chosen ? ', as you chose.' : '.') + '</div>';
     if (r.choose && !j.running && !j.waiting) {
-      note += '<div class="note" data-not-in-use>Here, not in use for ' + esc(r.pair) + '.</div>';
+      note += '<div class="note" data-not-in-use>Installed, not in use for ' + esc(r.pair) + '.</div>';
       if (may('reading.get')) act = '<button class="go" type="button" data-prefer="' + esc(id) + '">Use this one</button>' + act;
     }
     if (r.nc) note += '<div class="note" data-nc>Its licence allows non-commercial use only.</div>';
@@ -1092,7 +1125,7 @@ SCRIPT = r"""
   /* ---- a language's card */
   function counts(rows) {
     // a translator other than the one the pair's "get everything" fetches is an alternative: not counted
-    var can = rows.filter(function (r) { return !r.na && !r.alt; });
+    var can = rows.filter(function (r) { return !r.na && !r.alt && !r.beside && r.kind !== 'head'; });
     var have = can.filter(function (r) { return r.have; }).length;
     var busy = can.filter(function (r) { return r.job && (r.job.running || r.job.waiting); }).length;
     return {all: can.length, have: have, busy: busy,
@@ -1152,6 +1185,8 @@ SCRIPT = r"""
       rows.map(row).join('') + '</section>';
   }
   function sizeLabel(r) {
+    // a translator's size names it (the review's fault 22: "translation model 60 MB · translation model 539 MB")
+    if (r.kind === 'model' && r.provider) return r.name + (r.shared ? ', one download for every pair' : '');
     var what = {dict: 'dictionary', components: 'character components', corpus: 'sentences', model: 'translation model',
                 words: 'word models', freq: 'frequency list'}[r.kind] || String(r.name || r.kind).toLowerCase();
     // a variety's row is named "… · Egyptian Arabic": its size says whose it is
@@ -1170,8 +1205,8 @@ SCRIPT = r"""
       // EVERY SIZE SAYS WHAT IT IS (finding 15): the frequency list's and the word models' were bare numbers, and
       // two dialects' sentences read "sentences 36 MB · sentences 36 MB": each is named by its variety
       var p = size(r.kind, r.key);
-      if (!r.have && !r.na && p.measured && p.download != null)
-        bits.push(esc(sizeLabel(r)) + ' ' + MB(p.download));
+      if (!r.have && !r.na && !r.beside && r.kind !== 'head' && p.measured && p.download != null)
+        bits.push('<span class="nw">' + esc(sizeLabel(r)) + ' ' + MB(p.download) + '</span>');
     });
     return '<div class="orow" data-other="' + L.code + '"><div class="on1">' + esc(L.name) +
       '<span class="nat" lang="' + L.code + '"' + dirOf(L.code) + '>' + esc(L.native) + '</span></div>' +
@@ -1330,11 +1365,21 @@ SCRIPT = r"""
       : r.kind === 'model' && r.shared ? r.name
       : r.kind === 'model' && r.provider ? 'the ' + r.pair + ' model of ' + r.name
       : r.kind === 'model' ? 'the ' + r.pair + ' model' : r.name;
-    var back = p.download != null && p.measured ? 'getting it back is a ' + MB(p.download) + ' download'
+    // the program that runs a translator stays when its model goes: getting it back is the model alone
+    var again = p.download != null ? p.download - (r.kind === 'model' ? p.program || 0 : 0) : null;
+    var back = again != null && p.measured ? 'getting it back is a ' + MB(again) + ' download'
       : 'getting it back means downloading it again';
+    // THE TRANSLATOR IN USE: who reads the pair after it, or that nothing does (the review's fault 27)
+    var next = '';
+    if (r.kind === 'model' && r.provider && r.inUse) {
+      var L = langOf(r.code), other = (L ? translatorRows(L, r.gloss, r.pair) : []).filter(function (x) {
+        return x.have && x.provider !== r.provider; })[0];
+      next = other ? ' ' + esc(other.name) + ' reads ' + esc(r.pair) + ' after it.'
+        : ' After it ' + esc(r.pair) + ' has no machine’s reading until a translator is got again.';
+    }
     // A SHARED TRANSLATOR is one download for every pair: said before it is removed, since it goes for them all
     var all = r.kind === 'model' && r.shared ? ' It is one download for every pair it translates: removing it here removes it for every pair.' : '';
-    asking[id] = {kind: 'remove', said: 'Remove ' + esc(what) + '?' + all + ' It frees ' + (MB(r.kept) || 'a little room') + '; ' + back + '.'};
+    asking[id] = {kind: 'remove', said: 'Remove ' + esc(what) + '?' + all + next + ' It frees ' + (MB(r.kept) || 'a little room') + '; ' + back + '.'};
     draw();
   }
   /* ---- the choice of a translator for a direction (POST /mt/api/prefer), and every page told to ask again who

@@ -104,6 +104,28 @@ try {
       /One download for every pair/.test(by.everypair.text) && /non-commercial use only/.test(by.everypair.text) &&
       /1\.4 GB/.test(by.everypair.text) && by.everypair.get, by.everypair.text);
     check(`${form}: nothing sideways`, !(await wide(page)));
+    // PHASE-2 MENDS (a0.8.3): the buttons of an installed row in one column at its end, Remove under "Use this
+    // one" on the right (fault 15); the card's "here" every byte it holds (fault 3: "under 1 KB here" with 21 MB
+    // and 560 MB beside it); the licence link drawn as its text, not the browser's blue (fault 16)
+    const lay = await page.evaluate(() => {
+      const li = document.querySelector('[data-item="model:it-en~appline"]'), u = li.querySelector('[data-prefer]'), d = li.querySelector('[data-drop]');
+      const a = u.getBoundingClientRect(), b = d.getBoundingClientRect();
+      return {sameRight: Math.abs(a.right - b.right) < 2, under: b.top >= a.bottom - 1, h: Math.min(a.height, b.height),
+              rightHalf: b.left > li.getBoundingClientRect().left + li.getBoundingClientRect().width / 2};
+    });
+    check(`${form}: an installed row's Use this one and Remove in one column at its end, each >= 44 px`,
+      lay.sameRight && lay.under && lay.rightHalf && lay.h >= 44, JSON.stringify(lay));
+    const fold = await page.locator('[data-lang-card="it"] [data-fold-said]').innerText();
+    const here = /([\d.]+) (KB|MB|GB) here/.exec(fold);
+    check(`${form}: the card's summary counts every translator here: ${fold}`,
+      here && Number(here[1]) * {KB: 1e3, MB: 1e6, GB: 1e9}[here[2]] >= 560e6, fold);
+    const link = await page.evaluate(() => {
+      const a = document.querySelector('[data-item="model:it-en~mozilla"] [data-lic] a');
+      if (!a) return null;
+      const s = getComputedStyle(a), p = getComputedStyle(a.parentElement);
+      return {color: s.color, parent: p.color};
+    });
+    check(`${form}: Mozilla's licence link is drawn as the text it stands in`, link && link.color === link.parent && link.color !== 'rgb(0, 0, 238)', JSON.stringify(link));
     await picture(page, 'it', `device-${form}-five-translators-it-en`);
     if (form === 'phone') {
       // "Use this one": the page-run one, then the app's own -- each makes the page's next line
@@ -127,6 +149,7 @@ try {
     const fa = Object.fromEntries(rows.map(r => [r.item.split('~')[1], r]));
     check(`${form}: Persian → Italian (no English): the first translator says why, the shared one is offered`,
       fa.mozilla && fa.mozilla.na && /to and from English/.test(fa.mozilla.text) && fa.everypair && fa.everypair.get, JSON.stringify(rows));
+    check(`${form}: Persian → Italian: no "where to turn" while a translator here can have it`, !fa.none, JSON.stringify(rows));
     await picture(page, 'fa', `device-${form}-no-english-fa-it`);
     check(`${form}: no page error`, !errs.length, errs.join(' | '));
     await ctx.close();
@@ -136,7 +159,7 @@ try {
 }
 
 /* ---------------- the pictures: one translator, and three ---------------- */
-if (SHOTS) {
+{
   for (const [label, env] of [['one-translator', {}],
                               ['three-translators', {PARSEH_TRANSLATORS: [`${FIX}/fixedline.py`, `${FIX}/everypair.py`].join(':')}]]) {
     dev = await startDevice({form: 'phone', headless: true, run: HOME + '/.cache/parseh-tests-tmp/tr-lane2/app-pictures-' + label, env});
@@ -168,6 +191,16 @@ for n in names.values():
         await reading(dev, page, 'it', 'en');
         const n = (await rowsOf(page, 'it', 'en')).length;
         check(`pictures, ${label}, ${form}: ${n} rows for Italian → English`, n === (label === 'one-translator' ? 1 : 3));
+        if (label === 'one-translator') {
+          // ONE TRANSLATOR HERE SAYS IT IS IN USE (fault 2), with nothing to choose
+          const r1 = (await rowsOf(page, 'it', 'en'))[0];
+          check(`${form}: one translator here: "In use", no "Use this one"`, r1 && r1.inUse && /In use/.test(r1.text) && !r1.use, JSON.stringify(r1));
+          // A PAIR NO TRANSLATOR HERE HAS (fault 18): where to turn, said once, with no button
+          await reading(dev, page, 'fa', 'it');
+          const fr = await rowsOf(page, 'fa', 'it'), none = fr.find(r => r.item.endsWith('~none'));
+          check(`${form}: Persian → Italian with no translator for it: where to turn, no button`,
+            none && none.na && /Where to turn/.test(none.text) && /any two of its languages/.test(none.text) && !none.get, JSON.stringify(fr));
+        }
         await picture(page, 'it', `device-${form}-${label}-it-en`);
         if (label === 'three-translators') {
           await reading(dev, page, 'fa', 'it');

@@ -915,7 +915,13 @@ const PICS = {
       await page.waitForSelector('.rh .card, .rh section', {timeout: 15000});
       await page.evaluate(() => document.fonts.ready);
       await sleep(1200);
-      await save(page, 'reading-help', {x: 0, y: 0, width: 960, height: 1722});         // down to the end of the Japanese card
+      // down to the end of Persian's first two translators (a0.8.3: one row per translator, each by name); the cards
+      // grew with the translators and the frequency list, so the end is measured, not a number
+      const end = await page.evaluate(() => {
+        const r = document.querySelector('#lang-fa [data-row="model:fa-en~quickmt"]') || document.querySelector('#lang-fa');
+        return Math.ceil(r.getBoundingClientRect().bottom + scrollY) + 8;
+      });
+      await save(page, 'reading-help', {x: 0, y: 0, width: 960, height: Math.min(end, 1880)});
       await ctx.close();
     } finally { try { proc.kill('SIGTERM'); } catch (_) {} await proc.status.catch(() => {}); await Deno.remove(COPY, {recursive: true}).catch(() => {}); }
   },

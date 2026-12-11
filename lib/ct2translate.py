@@ -436,8 +436,12 @@ def plan(folder, files):
     if rt_dl is None:
         return download.plan(None)
     kept = files_size(files) + (rt_kept or 0)
-    return download.plan(size + rt_dl, measured=True, kept=kept, have=have,
-                         peak=max(size - have, 0) + (rt_dl or 0) + (rt_kept or 0))
+    out = download.plan(size + rt_dl, measured=True, kept=kept, have=have,
+                        peak=max(size - have, 0) + (rt_dl or 0) + (rt_kept or 0))
+    # the program's share, said apart by the pages (lookuppage sizeLine): got once for every translator that needs
+    # it and for speech, and not removed with a model -- so getting a model back is the model alone
+    out["program"], out["program_kept"] = int(rt_dl or 0), int(rt_kept or 0)
+    return out
 
 
 def build(folder, repo, revision, files, meta, say=print, progress=None, cancel=None):

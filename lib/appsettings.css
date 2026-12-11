@@ -43,6 +43,11 @@ html[data-theme=dark] .as-page{--as-amber:#e8b25e;--as-ok:#6fc98a}
 .as-line .as-grow{flex:1 1 180px;min-width:0;overflow-wrap:anywhere}
 .as-line b{font-weight:600}
 .as-dim{color:var(--dim);font-size:14px}
+/* the translators' rows (a0.8.3 phase-2 mends): the buttons in one column at the row's end; a licence linked like
+   the text it stands in, never the browser's blue; the heading of a pair beside the one picked */
+.as-acts{display:flex;flex-direction:column;gap:8px;align-items:stretch}
+.as-list [data-lic] a{color:inherit;text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
+.as-list>li.as-beside{padding-top:14px}
 .as-ok{color:var(--as-ok)}
 .as-away{color:var(--as-amber)}
 .as-list{list-style:none;margin:0;padding:0}

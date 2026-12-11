@@ -145,11 +145,16 @@ body[data-page=words-study] :is(.wd-sheet-back,.wd-toast){--card:var(--sheet-bg)
 .wd-machine{margin:10px 0 0}
 .wd-machine .btn{min-height:40px}
 html[data-mode=mobile] .wd-machine .btn{min-height:48px}
-.wd-machine-line{margin:0;font-size:.95em;font-style:italic}
-.wd-machine-tag{font-style:normal;font-size:.8em;text-transform:uppercase;letter-spacing:.04em;color:var(--dim,#6b5f65);
-  border:1px dashed currentColor;border-radius:4px;padding:0 5px;margin-inline-end:6px}
+/* phase-2 mends: the line never justified (gaps in "THE   FIXED" at 390); the tag a box of its own height, so its
+   dashed border runs round the letters, not through them; its grey the study page's own (--graytx, >= 4.5:1 in
+   light and dark: the bare fallback measured 2.5:1 on the dark card), else the reader pages' --dim */
+.wd-machine-line{margin:0;font-size:.95em;font-style:italic;text-align:start;--wd-mdim:var(--graytx,var(--dim,#6b5f65))}
+.wd-machine-tag{display:inline-block;line-height:1.35;font-style:normal;font-size:.8em;text-transform:uppercase;letter-spacing:.04em;
+  color:var(--wd-mdim);border:1px dashed currentColor;border-radius:4px;padding:1px 6px;margin-inline-end:6px;vertical-align:baseline}
+/* the translator that made it, named where the line is shown, as the readers and the players do */
+.wd-machine-by{display:block;font-style:normal;font-size:.85em;color:var(--wd-mdim)}
 /* fixes.md 24: the reading is often wrong, said on a line of its own under it, in the page's own voice */
-.wd-machine-warn{display:block;font-style:normal;font-size:.85em;color:var(--dim,#6b5f65)}
+.wd-machine-warn{display:block;font-style:normal;font-size:.85em;color:var(--wd-mdim)}
 /* a finger's 48 px, taken back by a negative margin so the sentence keeps its spacing and its line height;
    a word narrower than 48 px gets the rest from words.js (padHelp) */
 html[data-mode=mobile] .wd-help{display:inline-block;padding:12px 0;margin:-12px 0;min-height:48px;box-sizing:border-box;line-height:inherit}

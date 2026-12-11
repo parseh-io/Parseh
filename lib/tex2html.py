@@ -1262,6 +1262,8 @@ body.hovermode .p1 .w:hover,body.hovermode .p1 .w.hot{background:var(--card);
 #cloud .dict .pwhy{color:var(--faint);font-size:10.5px;font-style:italic}
 #cloud .dict .dsrc{font-size:10.5px;color:var(--faint);margin-top:5px;
   font-style:italic}
+/* the translator credited under its machine's reading: readable (>= 4.5:1; --faint measured 2.3:1) */
+#cloud .dict .dmt .dsrc{color:var(--dim)}
 #cloud .dict .dmore{display:block;margin:7px auto 0;font:inherit;font-size:11.5px;
   color:var(--dim);background:var(--bg);border:1px solid var(--rule);
   border-radius:5px;padding:3px 10px;cursor:pointer}
@@ -5546,7 +5548,13 @@ function placeCloud(target, again) {
   // the top of the viewport so that the cloud would bury it; placed again,
   // it stays on the side it is on
   let below;
-  if (again && least <= (was ? down : up)) below = was;
+  // placed again, it stays on its side -- unless that side would cut its
+  // panel while the other side holds the whole of it (a0.8.3 phase 2,
+  // fault 1: at 1280x900 the filled cloud kept to the 200px above the
+  // first chunk, its panel cut, and the machine's reading at the panel's
+  // end, with its translator's name, never showed)
+  if (again && least <= (was ? down : up) &&
+      (chh <= (was ? down : up) || chh > (was ? up : down))) below = was;
   else if (chh <= up) below = false;
   else if (chh <= down) below = true;
   else if (least <= up) below = false;

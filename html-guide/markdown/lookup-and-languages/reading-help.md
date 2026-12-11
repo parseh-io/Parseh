@@ -11,7 +11,7 @@ in the meantime. It is the same page for books and for videos, and it is
 laid out by language: a card for each language on your shelf, saying what
 it has and what it could have.
 
-![The top of the reading-help page: the doors of Settings, the space kept and the space free, and the cards of two languages on the shelf — Persian with everything installed, Japanese with a dictionary built by an older Parseh, its character components installed, and two rows not yet installed, each beside an example of what it adds](shots/reading-help.png)
+![The top of the reading-help page: the doors of Settings, the space kept and the space free, and the card of Persian, a language on the shelf — its dictionary and one translator's models installed and in use, and the rows not yet installed (the frequency list, the sentences people translated, another translator), each with its size and beside an example of what it adds](shots/reading-help.png)
 
 ## Getting there
 
@@ -252,7 +252,7 @@ said in the row, in words.
 | Make Me a Hanzi | [Make Me a Hanzi](https://github.com/skishore/makemeahanzi) contributors; derived from Unihan and CJKlib | LGPL-3.0-or-later |
 | CJKVI-IDS | [CJKVI Database](https://github.com/cjkvi/cjkvi-ids), based on the CHISE IDS Database | GPL-2.0 |
 | Translated sentences | [Tatoeba](https://tatoeba.org)'s contributors | CC BY 2.0 FR |
-| Translation models and their engine | the translator's: see [the translation model](translation-model.md) and [Licences](../reference/licences.md) | theirs |
+| Translation models and their engine | the translator's: see [the translation model](translation-model.md) and [Licences](../reference/licences.md) | each its own, said on its row; one of them allows **non-commercial use only** (CC-BY-NC-4.0), and its row says so |
 | Frequency lists | Hermit Dave's [FrequencyWords](https://github.com/hermitdave/FrequencyWords), counted from OpenSubtitles 2018 ([OPUS](https://opus.nlpl.eu/)) | CC BY-SA 4.0 |
 | Synonyms | [WordNet 3.1](https://wordnet.princeton.edu/) (Princeton University) | the WordNet 3.0 licence: free redistribution and modification, its notice kept |
 

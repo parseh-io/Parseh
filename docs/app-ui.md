@@ -1086,13 +1086,21 @@ them (`lib/lookuppage.py` `translatorRows`, `lib/appsettings.js` `trRow`), each 
   (OPUS-MT's, `lib/getopusmt.py`): the sheet of a second direction says *nothing to download: its files are on this
   device already, for another of its directions*, and Remove says first *Its files stay on this device for French →
   English, which the same model translates.* (the row's `keeps_for`) in place of the size to download again.
-* Where two or more are here for the direction, the one in use says *● In use* (*, as you chose* after a choice),
-  and each other one has **Use this one** (`POST /mt/api/prefer`).
+* The one in use says *● In use*, alone or among others (a0.8.3 phase 2: with one installed the page never said
+  that it makes the pair's reading); where two or more are here for the direction, *, as you chose* after a choice,
+  and each other one has **Use this one** (`POST /mt/api/prefer`). An installed row's buttons stand in one column at
+  its end (`.as-acts`: **Use this one** over **Remove**), in every form.
+* A licence is a link wherever it names one the licences page links (`notices.licence_links`: OPUS-MT's *CC-BY-4.0
+  or Apache-2.0, by model* links both), drawn as the text it stands in, underlined, never the browser's blue.
+* No translator the device has can have the pair picked (Persian glossed in Italian in the app): one more row,
+  *A machine’s reading · Persian → Italian · Where to turn*, says so and where to turn (a gloss one of them has; a
+  computer's Parseh, which can get a translator for any two of its languages).
 * A translator that cannot have the pair: *– No model* and its `why_none` (the first translator's: its models go to
   and from English only), no button.
-* A pair beside the one picked is listed for what it keeps: its installed translators only, to remove; a `shared`
-  one is the pair picked's (`model_more` leaves it out). A card's counts take the translator a *get everything*
-  fetches (`model_by`); an installed `shared` one is counted once in what is kept.
+* A pair beside the one picked is listed for what it keeps, under its own heading (*Kept for Persian → English*,
+  `data-beside`): its installed translators only, to remove; a `shared` one is the pair picked's and is not listed
+  again. A card's *N of M* takes the translator a *get everything* fetches for the pair picked (`model_by`); its
+  *… here* is every byte the card holds -- every installed translator, a pair beside included, a `shared` one once.
 * A translator that needs the app (`needs: "app"`) is listed only where `ParsehApp.translator` is there.
 * After a choice, a get or a removal the page calls `ParsehMT.forget` (the device's settings page loads
   `/lib/mt.js`), which every open page hears (a `BroadcastChannel`, `parseh:mt-forget`): a reader drops the lines it

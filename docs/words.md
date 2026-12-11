@@ -2046,14 +2046,18 @@ nowhere: the page remembers it in `MACH` until it is closed.
 - **The page** (`words.js` `machineOffer`/`machineDraw`): only where `ParsehMT.has(code, gloss)` names a
   translator; otherwise nothing is drawn and nothing is said. **Show a machine's reading** (`data-wd-machine-go`)
   says *Reading it…* with `aria-busy` while the model loads; the line `data-wd-machine-line` is tagged *A
-  machine's reading*, the gloss in a `<bdi lang>`. The ⓘ sheet puts `data-wd-machine-credit` (the translator's
-  name and model, its licence) above the sentence's own credit. The study page loads `/lib/mt.js`.
+  machine's reading*, the gloss in a `<bdi lang>`, then *Made by <the translator's name>.* (`data-wd-machine-by`,
+  a0.8.3 phase 2: credited where it is shown, as the readers and the players credit theirs). The ⓘ sheet puts
+  `data-wd-machine-credit` (the translator's name and its licence; never the model's internal id) above the
+  sentence's own credit. The study page loads `/lib/mt.js`.
 - **The pair's page**: `state()["machine"]` = `wordspage.machine_state(code, gloss)` = `{have, name, source,
   licence, size, plan, provider, shared, others}` or null where no translator can have the pair: the translator in
   use (a0.8.3: more than one may be here; Settings → Reading help chooses). The card `data-wd-machine-card` gets
   the model (`/lookup/api/plan` then `/lookup/api/getmodel`, the reading help's own doors, so also on another
   device: the translator a get fetches, `translators.offering`) and removes **the one in use alone**
-  (`/lookup/api/dropmodel` with its `provider`); its sheet names it, names the one that reads after it
+  (`/lookup/api/dropmodel` with its `provider`). The card names it (*<its name> reads Italian into English here
+  (42 MB)*, the one in use alone) and its button says what goes (**Remove <its name> for Italian → English…**; a
+  `shared` one's names it alone); its sheet names it, names the one that reads after it
   (`others`), and says first that a `shared` one goes for every pair. A get or a removal here calls
   `ParsehMT.forget`, so every open page asks again who translates.
 - **What is said of its reliability is the translator's own** (the owner's answers of 2026-12-11, workstream D):

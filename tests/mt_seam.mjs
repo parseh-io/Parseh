@@ -52,7 +52,7 @@ const NAME = 'The made-up translator of the tests';
 // WHAT EACH TRANSLATOR SAYS OF ITS RELIABILITY (lib/translators.py `reliability`, the owner's answers of 2026-12-11,
 // workstream D): the made-up one's own line, and the first translator's sentences, which are a0.8.3's
 const OWN_LINE = 'THE MADE-UP TRANSLATOR\'S OWN LINE ON ITS RELIABILITY.';
-const MOZ_NAME = 'Mozilla\'s translation models';
+const MOZ_NAME = 'Mozilla’s translation models';
 const MOZ_LINE = 'Often wrong: a small model made it, and no person checked it.';
 const MOZ_CARD = 'A machine’s reading is often wrong: it is a small model’s guess, and no person checked it.';
 const MOZ_CREDIT = 'Often wrong: no person checked it.';
@@ -386,6 +386,47 @@ async function readMachine(st, where, want, hold, warn = OWN_LINE) {
   // fixes.md 24 machine-label (a0.8.3): where the reading is shown, the page says what the translator says of its
   // reliability -- its own line (workstream D, 2026-12-11), the first translator's "Often wrong ..."
   eq(await line.locator('[data-wd-machine-warn]').innerText(), warn, where + ': and what the translator says of its reliability');
+  // CREDITED WHERE IT IS SHOWN (a0.8.3 phase 2, fault 12): the line names the translator that made it
+  const byName = await line.locator('[data-wd-machine-by]').innerText();
+  assert(/^Made by .+\.$/.test(byName) && !/a translator\.$/.test(byName), where + ': the line names its translator: ' + byName);
+  // readable in both palettes (fault 9: the tag and the lines under it measured 2.5:1 on the dark card), and the
+  // tag's dashed box taller than its letters (fault 11)
+  for (const t of ['light', 'dark']) {
+    // the palette as the page's own switch sets it (the studio's sheet reads it on <html data-app> or <body>)
+    await st.evaluate(t => { document.documentElement.setAttribute('data-theme', t); document.body.setAttribute('data-theme', t); }, t);
+    await st.emulateMedia({colorScheme: t});
+    await sleep(300);
+    const k = await st.evaluate(() => {
+      // every colour as the canvas reads it (rgb, oklch, color-mix alike), the background composited from the
+      // first opaque one up through the translucent ones over it, as a person sees it
+      const cv = document.createElement('canvas').getContext('2d', {willReadFrequently: true});
+      const rgba = c => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = '#000'; cv.fillStyle = c; cv.fillRect(0, 0, 1, 1);
+        const d = cv.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; };
+      const lum = ([r, g, b]) => [r, g, b].map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; })
+        .reduce((a, v, i) => a + v * [.2126, .7152, .0722][i], 0);
+      const on = el => {
+        const layers = [];
+        for (let e = el; e; e = e.parentElement) { const c = rgba(getComputedStyle(e).backgroundColor); if (c[3] > 0) { layers.push(c); if (c[3] >= 1) break; } }
+        let bg = [255, 255, 255];
+        for (const c of layers.reverse()) bg = bg.map((v, i) => v * (1 - c[3]) + c[i] * c[3]);
+        return bg;
+      };
+      return ['.wd-machine-tag', '[data-wd-machine-by]', '[data-wd-machine-warn]'].map(s => {
+        const el = document.querySelector('[data-wd-machine-line] ' + s);
+        if (!el) return 0;
+        const b = on(el), f = rgba(getComputedStyle(el).color), fg = b.map((v, i) => v * (1 - f[3]) + f[i] * f[3]);
+        const [x, y] = [lum(fg), lum(b)].sort((p, q) => q - p);
+        return (x + .05) / (y + .05);
+      });
+    });
+    assert(k.every(x => x >= 4.5), `${where}, ${t}: the tag, the credit and the translator's own line read at ${k.map(x => x.toFixed(2)).join(', ')}:1 (>= 4.5)`);
+  }
+  await st.evaluate(() => { document.documentElement.removeAttribute('data-theme'); document.body.removeAttribute('data-theme'); });
+  await st.emulateMedia({colorScheme: 'light'});
+  const tag = await line.locator('.wd-machine-tag').evaluate(e => ({box: e.getBoundingClientRect().height,
+    font: parseFloat(getComputedStyle(e).fontSize), disp: getComputedStyle(e).display}));
+  assert(tag.disp === 'inline-block' && tag.box >= tag.font * 1.3, where + ': the tag\'s box holds its letters: ' + JSON.stringify(tag));
+
   // UNDER THE SENTENCE: below the line that holds it (a cloze's sentence, the meaning choice's prompt), in the exercise
   const box = await line.boundingBox(), stage = await st.locator('#study-stage').boundingBox();
   const sentence = await st.locator('#study-stage .ex-fill-typed, #study-stage .ex-fill, #study-stage .ex-prompt').first().boundingBox();
@@ -395,6 +436,8 @@ async function readMachine(st, where, want, hold, warn = OWN_LINE) {
   const sheet = st.locator('.wd-sheet');
   await sheet.waitFor();
   const credit = await sheet.locator('[data-wd-machine-credit]').innerText();
+  // no model's internal id on the sheet (fault 13: "(it-en 1)")
+  assert(!/\([a-z]{2}-[a-z]{2}\b[^)]*\)/.test(credit), where + ': the sheet names no internal model id: ' + credit);
   return {r, text, credit, sheet};
 }
 

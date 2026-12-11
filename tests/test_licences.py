@@ -386,6 +386,14 @@ class Page(unittest.TestCase):
                 self.assertIn('(source)', licence)
                 self.assertIn(notices.licence_link(package_licence) + ' (CTranslate2 package)', licence)
 
+    def test_a_licence_naming_two_links_both(self):
+        # a0.8.3 phase 2 (fault 16): OPUS-MT's "CC-BY-4.0 or Apache-2.0, by model" was plain text beside Mozilla's link
+        import notices
+        got = notices.licence_links("CC-BY-4.0 or Apache-2.0, by model")
+        self.assertEqual(got, notices.licence_link("CC-BY-4.0") + " or " + notices.licence_link("Apache-2.0") + ", by model")
+        self.assertEqual(notices.licence_links("CC BY-SA 4.0"), notices.licence_link("CC BY-SA 4.0"))
+        self.assertEqual(notices.licence_links("a test fixture's own"), "a test fixture&#x27;s own")
+
 
 def hub_html():
     import serve

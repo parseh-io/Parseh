@@ -131,6 +131,20 @@ def licence_link(name, key=None):
     return '<a href="%s"%s>%s</a>' % (esc(url), ext, esc(name))
 
 
+def licence_links(text):
+    """licence_link for a text that may name more than one licence ("CC-BY-4.0 or Apache-2.0, by model", OPUS-MT's):
+    each licence named in it linked, so that no translator's licence is plain text beside another's link."""
+    if text in LICENCE_URLS:
+        return licence_link(text)
+    names = sorted((n for n in LICENCE_URLS if n in text), key=len, reverse=True)
+    # only where it names two or more ("… or …"): one licence with words of its own around it stays as it was
+    if len(names) < 2:
+        return licence_link(text)
+    import re
+    parts = re.split("(%s)" % "|".join(re.escape(n) for n in names), text)
+    return "".join(licence_link(x) if x in LICENCE_URLS else esc(x) for x in parts)
+
+
 def work(title, what, who, licence):
     """One work: its name, what it is to Parseh, whose it is, its licence --
     `licence` already HTML."""
@@ -323,7 +337,7 @@ def translator_credits():
     for pid, what, whose, licence in translators.credits():
         key = "%s:%s" % (what, pid)
         note = notes.get(pid) if what == "model" else ""
-        out[key] = (esc(whose), licence_link(licence) + (" &mdash; %s" % esc(note[:1].lower() + note[1:]) if note else ""))
+        out[key] = (esc(whose), licence_links(licence) + (" &mdash; %s" % esc(note[:1].lower() + note[1:]) if note else ""))
         out.setdefault(what, out[key])
     return out
 
@@ -371,7 +385,7 @@ def fetched():
     who = credits()
     out = [work("Dictionaries", "One per language, in <code>dict/</code>: what the words of "
                 "a chunk nobody has glossed mean.", *who["dict"]),
-           work("Sentences people have translated", "One file per pair of languages, in "
+           work("Sentences people translated", "One file per pair of languages, in "
                 "<code>corpus/</code>: a word shown in use; and one per Arabic dialect Tatoeba has enough of "
                 "(Egyptian and Levantine Arabic, translated into English).", *who["corpus"]),
            *_translator_works(who),

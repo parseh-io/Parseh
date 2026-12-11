@@ -2724,6 +2724,20 @@ the same thing.
   from the licence's name). `translators.kept()` is what every translator
   keeps, a `shared` one counted once.
 
+  **What the rows say** (a0.8.3 phase 2): the one in use says so even when it
+  is the only one installed; *Use this one* only where two or more are. A
+  plan's `program` and `program_kept` (`ct2translate.plan`, and the first
+  provider's engine in `getmt.plan`) are the share of the download that is the
+  program running the models, got with the first model that needs it and not
+  removed with a model: the row says it apart, and the Remove question's
+  "getting it back" is the model alone. Removing the one in use says first
+  which translator reads the pair after it, or that the pair will have no
+  machine's reading. A pair beside the one picked is shown under a heading
+  naming it, its installed translators only, never a `shared` one again, and
+  is not counted in the card's *N of M*. The examples beside a row not yet
+  installed (the registry's `examples`) are in English: a pair glossed in
+  another language is shown none.
+
   **One download for SOME of a translator's directions** (a0.8.3, OPUS-MT in
   the app, `lib/getopusmt.py`): a multilingual model that serves several
   directions but not every one (French, Italian and Catalan into English) is
@@ -2855,8 +2869,10 @@ the same thing.
      is wrong. Say only what is known: the first translator's "often
      wrong" is the Words evaluation's figure for the models of 2026-12 (about
      one reading in three misleads, `TODOs/words-evaluation/`, warning 24);
-     a translator nobody measured says that a machine made the line, that no
-     person checked it, and that Parseh has not measured it. **No page, guide
+     a translator nobody measured says that a machine made the line and that
+     no person checked it, and nothing about measuring (the owner, 2026-12-11:
+     "remove the "and Parseh has not measured how often is wrong" as well as
+     "Parseh has not measured this translator""). **No page, guide
      or changelog line says one translator is better, more accurate or more
      reliable than another**: they are described by size, by where they run,
      by their languages and by their licence.
