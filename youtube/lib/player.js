@@ -7396,7 +7396,8 @@
   var YT_NOTICE_KEY = 'yt_notice_hidden:video:' + L.code + ':' + CFG.id;
   // SHOWN OR NOT, decided in one place.  It is asked only where the door builds YouTube's embedded player (the
   // branch below), so a door that builds none -- a film or a sound of this machine, or a video played elsewhere --
-  // never shows it; and never in the app mode unless YT_NOTICE.inApp says so
+  // never shows it; and never in the app mode unless YT_NOTICE.inApp says so.  (The gear's "This video" caption
+  // reads the same answer to name the note only where there is one; it builds nothing.)
   function ytNoticeWanted() {
     if (!CFG.id || CFG.local || CFG.media) return false;
     if (document.documentElement.getAttribute('data-app') && !YT_NOTICE.inApp) return false;

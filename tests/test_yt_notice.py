@@ -74,7 +74,12 @@ class Words(unittest.TestCase):
     def test_one_decision_asked_where_the_embed_is_built(self):
         src = read(PLAYER)
         self.assertEqual(src.count("function ytNoticeWanted("), 1)
-        self.assertEqual(len(re.findall(r"(?<!function )\bytNoticeWanted\(\)", src)), 1, "asked once, by the builder")
+        # the notice is built only by the builder; the one other reader of the decision is the gear's "This video"
+        # caption, which only names the note where there is one (a0.8.3 look, 4133bbc1) and builds nothing
+        self.assertEqual(len(re.findall(r"(?<!function )\bytNoticeWanted\(\)", src)), 2,
+                         "asked by the builder, and read by the caption")
+        self.assertEqual(src.count("if (ytNote || !ytNoticeWanted()) return;"), 1, "the builder asks it")
+        self.assertEqual(src.count("caption: ytNoticeWanted() ? "), 1, "the caption reads it, and builds nothing")
         # a0.8.3, yt-firefox-link: a third, where the door with the Parseh link extension decides on the embed
         self.assertEqual(len(re.findall(r"\bytNoticeBuild\(\);", src)), 3,
                          "built in the embed's branch, again on Show, and where the link's door chooses the embed")
