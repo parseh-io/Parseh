@@ -60,6 +60,9 @@ PLAN_KEYS = {"download", "measured", "disk_peak", "kept", "have"}
 # translation (corpus format 3), said apart on the pages before anything is fetched, and the collections from
 # outside Tatoeba, one by one (lib/outside/collect.py), with what the ticked ones add
 EXTRA_KEYS = {"solo", "solo_measured", "collections", "outside", "outside_kept"}
+# what a translator's plan says beyond it (a0.8.3 phase 2, docs/languages.md "What the rows say"): the share of the
+# download that is the program running the models -- getmt's first provider's engine -- said apart on the row
+PROGRAM_KEYS = {"program", "program_kept"}
 
 
 def sha(data):
@@ -559,7 +562,7 @@ class DownloaderCase(unittest.TestCase):
         self.tmp.cleanup()
 
     def assertPlan(self, p):
-        self.assertEqual(set(p) - EXTRA_KEYS, PLAN_KEYS, p)
+        self.assertEqual(set(p) - EXTRA_KEYS - PROGRAM_KEYS, PLAN_KEYS, p)
         for k in ("download", "disk_peak", "kept"):
             self.assertTrue(p[k] is None or isinstance(p[k], int), (k, p))
         self.assertIsInstance(p["measured"], bool)
@@ -835,6 +838,7 @@ class GetmtTests(DownloaderCase):
         engine = sum(size for _d, size in g.ENGINE_SHA256.values())
         self.assertEqual((p["download"], p["measured"]),
                          (21_900_000 + engine, True), "the engine counted once")
+        self.assertEqual((p["program"], p["program_kept"]), (engine, engine), "the engine's share, said apart")
         self.engine_here()
         p = g.plan("fa", "en", probe=False)
         self.assertEqual(p["download"], p["kept"])
