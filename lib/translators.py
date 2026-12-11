@@ -20,7 +20,15 @@ asked.  A provider is a module of lib/ that has
       "engine_name": "the engine, its version",  "engine_licence": "...",
       "runs":    "page" | "server",               in the page (a worker), or through this server
       "script":  "lib/....js",                    runs == "page": the adapter the page loads
+      "reliability": "a short line",              what a reader should know of how far its readings can be
+                                                  trusted, shown under every reading it makes (the Words door's
+                                                  line under a machine's reading); measured, not hoped for
+      "reliability_card": "...",                  optional: the same said as a sentence, on the Words pair's card
+      "reliability_credit": "...",                optional: the same, beside its name on the Words ⓘ sheet
     }
+
+A provider that says nothing of its reliability is not refused: the page shows RELIABILITY_UNKNOWN, a line that
+claims nothing of how often it is wrong.  The two optional ones fall back to `reliability`.
 
 and the functions
 
@@ -80,6 +88,10 @@ PREFS = "translators.json"          # in MT_DIR: {"prefer": {"<a>-<b>": "<provid
 URL = "/mt/"                        # where mt/ is served (serve.py STATIC_PREFIXES)
 
 _EXTRA = {}                         # path -> module, loaded once
+
+# WHAT IS SAID OF A TRANSLATOR THAT SAYS NOTHING OF ITS RELIABILITY (the owner's answers of 2026-12-11, workstream
+# D): no size of its faults, since nobody measured them -- only that a machine made it and no person checked it
+RELIABILITY_UNKNOWN = "A machine made it, and no person checked it."
 
 
 def _extra():
@@ -224,11 +236,23 @@ def why_none(a, b):
 
 # ---------------------------------------------------------------- what a page is told
 
-def credit(p):
-    """{"provider", "name", "source", "licence", "engine", "engine_licence"} of one provider."""
+def reliability(p):
+    """{"reliability", "reliability_card", "reliability_credit"}: what a reader is told of how far this provider's
+    readings can be trusted, each its own sentence where the provider gives one, else its `reliability`, else
+    RELIABILITY_UNKNOWN."""
     P = p.PROVIDER
-    return {"provider": P["id"], "name": P["name"], "source": P.get("source", ""), "licence": P.get("licence", ""),
-            "engine": P.get("engine_name", ""), "engine_licence": P.get("engine_licence", "")}
+    line = str(P.get("reliability") or "").strip() or RELIABILITY_UNKNOWN
+    return {"reliability": line,
+            "reliability_card": str(P.get("reliability_card") or "").strip() or line,
+            "reliability_credit": str(P.get("reliability_credit") or "").strip() or line}
+
+
+def credit(p):
+    """{"provider", "name", "source", "licence", "engine", "engine_licence", "reliability", "reliability_card",
+    "reliability_credit"} of one provider."""
+    P = p.PROVIDER
+    return dict({"provider": P["id"], "name": P["name"], "source": P.get("source", ""), "licence": P.get("licence", ""),
+                 "engine": P.get("engine_name", ""), "engine_licence": P.get("engine_licence", "")}, **reliability(p))
 
 
 def describe(a, b):

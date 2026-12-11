@@ -166,6 +166,23 @@ class PairPage(unittest.TestCase):
             m = wordspage.machine_state("it", "en")
         self.assertTrue(m["have"])
         self.assertEqual(m["name"], "The made-up translator of the tests")
+        # what the pair's card says of its reliability is its own (workstream D, 2026-12-11)
+        self.assertEqual((m["reliability"], m["reliability_card"]),
+                         ("THE MADE-UP TRANSLATOR'S OWN LINE ON ITS RELIABILITY.",) * 2)
+
+    def test_the_first_translator_says_what_a083_said(self):
+        # nothing a learner sees with today's translator changes: its words are a0.8.3's, now its own
+        import wordspage
+        m = wordspage.machine_state("it", "en")
+        self.assertEqual(m["reliability_card"],
+                         "A machine\u2019s reading is often wrong: it is a small model\u2019s guess, and no person checked it.")
+        self.assertEqual(m["reliability"], "Often wrong: a small model made it, and no person checked it.")
+
+    def test_the_words_door_names_no_model_of_its_own(self):
+        # the page takes every word of a reading's reliability from the translator: none of today's sentences is in it
+        js = (REPO / "lib" / "words.js").read_text(encoding="utf-8")
+        for said in ("small model", "Often wrong", "often wrong"):
+            self.assertNotIn(said, js)
 
 
 

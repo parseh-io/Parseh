@@ -112,7 +112,9 @@ The packs hold no machine translation. A machine's reading is made on
 your own computer or device when you ask for it, and kept nowhere. **It is
 often wrong**: a small model's guess, which no person checked — Parseh's
 own evaluation faulted more than half of them — and the page says so under
-every reading it shows, on the pair's card and on the ⓘ sheet.
+every reading it shows, on the pair's card and on the ⓘ sheet. What it says
+there is the translator's own: a translation model added to Parseh later
+says what is known of its own readings, and the page shows that.
 
 On a source 5 sentence — and only there: never on a sentence a person
 translated, never on the word alone — **Show a machine's reading** puts

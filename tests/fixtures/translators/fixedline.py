@@ -12,6 +12,9 @@ the test says otherwise with PARSEH_FIXEDLINE_ABSENT=1.
 import os
 
 LINE = "THE FIXED LINE OF THE MADE-UP TRANSLATOR"
+# ITS OWN WORDS ON ITS RELIABILITY (lib/translators.py `reliability`): the Words door shows these, not the first
+# translator's "often wrong" -- one line, which the card and the sheet fall back to
+RELIABILITY = "THE MADE-UP TRANSLATOR'S OWN LINE ON ITS RELIABILITY."
 
 PROVIDER = {
     "id": "fixedline",
@@ -19,6 +22,7 @@ PROVIDER = {
     "source": "The made-up translator of the tests", "licence": "CC0 (a test fixture)",
     "engine": "fixedline", "engine_name": "", "engine_licence": "",
     "runs": "server",
+    "reliability": RELIABILITY,
 }
 
 ASKED = []                                  # every list of lines it was asked, in this process

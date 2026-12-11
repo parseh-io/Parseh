@@ -521,6 +521,13 @@ PROVIDER = {
     "engine_name": "bergamot-translator %s" % ENGINE_VERSION, "engine_licence": ENGINE_LICENCE,
     "runs": "page",
     "script": "lib/getmt.js",
+    # WHAT A READER SHOULD KNOW OF ITS RELIABILITY (lib/translators.py): the Words evaluation of 2026-12 faulted
+    # 57 % of these models' readings of the sentences nobody translated, about one in three gravely
+    # (TODOs/words-evaluation/, warning 24).  The Words door says it where a reading is shown.
+    "reliability": "Often wrong: a small model made it, and no person checked it.",
+    "reliability_card": "A machine\u2019s reading is often wrong: it is a small model\u2019s guess, and no person "
+                        "checked it.",
+    "reliability_credit": "Often wrong: no person checked it.",
 }
 
 

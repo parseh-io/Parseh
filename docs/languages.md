@@ -2749,7 +2749,28 @@ the same thing.
      them from `PROVIDER` (`notices.translator_credits`); add the licence's link
      to `notices.LICENCE_URLS` if it is a new one, and a row to the guide's
      licences page and a page of the guide about it.
-  5. Nothing else changes: the readers, Settings' door, the licences page and
+  5. Say in its `PROVIDER` what a reader should know of its reliability:
+     `reliability`, a short line (and, if it wants other words for them,
+     `reliability_card` and `reliability_credit`). The Words door shows the
+     line of the translator that made a reading, under the reading, on the
+     pair's card and on the ⓘ sheet; a translator that says nothing gets
+     `translators.RELIABILITY_UNKNOWN`, which claims nothing of how often it
+     is wrong. Measure before you write it: the first translator's "often
+     wrong" is the Words evaluation's figure for the models of 2026-12 (about
+     one reading in three misleads, `TODOs/words-evaluation/`, warning 24),
+     and no line may say a new translator is better until its readings have
+     been counted the same way.
+  6. **The Words door, by itself.** A sentence nobody translated gets **Show a
+     machine's reading**, the reading's line is made through `ParsehMT.reading`,
+     its credit goes on the ⓘ sheet, and the pair's card offers, names and
+     removes the model -- all through the registry, with nothing written in
+     the Words door (`docs/words.md`, *A machine's reading of a source 5
+     sentence*). What proves it: `tests/mt_seam.mjs` (a made-up translator, also
+     preferred over the first one for the same direction: the button, the line,
+     its reliability, the ⓘ sheet and the pair's card are all its own) and
+     `tests/test_words_machine.py` (the pair's card's state, and that
+     `lib/words.js` names no model). Run both when a translator is added.
+  7. Nothing else changes: the readers, Settings' door, the licences page and
      Words find it through the registry. A provider can be tried before it is
      added by naming its file in the environment variable `PARSEH_TRANSLATORS`
      -- the tests register a made-up one that way

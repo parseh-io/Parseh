@@ -46,6 +46,13 @@ const td = new TextDecoder();
 const FAKE = `${root}/tests/fixtures/translators/fixedline.py`;
 const LINE = 'THE FIXED LINE OF THE MADE-UP TRANSLATOR';
 const NAME = 'The made-up translator of the tests';
+// WHAT EACH TRANSLATOR SAYS OF ITS RELIABILITY (lib/translators.py `reliability`, the owner's answers of 2026-12-11,
+// workstream D): the made-up one's own line, and the first translator's sentences, which are a0.8.3's
+const OWN_LINE = 'THE MADE-UP TRANSLATOR\'S OWN LINE ON ITS RELIABILITY.';
+const MOZ_NAME = 'Mozilla\'s translation models';
+const MOZ_LINE = 'Often wrong: a small model made it, and no person checked it.';
+const MOZ_CARD = 'A machine’s reading is often wrong: it is a small model’s guess, and no person checked it.';
+const MOZ_CREDIT = 'Often wrong: no person checked it.';
 const KEY = 'k'.repeat(40);
 let passed = 0;
 const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
@@ -339,7 +346,7 @@ async function readerCloud(ctx, label) {
 }
 
 // the study page's machine's reading, from the button to the ⓘ sheet
-async function readMachine(st, where, want, hold) {
+async function readMachine(st, where, want, hold, warn = OWN_LINE) {
   const go = st.locator('[data-wd-machine-go]');
   await go.waitFor({timeout: 10000});
   eq(await go.innerText(), 'Show a machine’s reading', where + ': the button says what it does');
@@ -373,9 +380,9 @@ async function readMachine(st, where, want, hold) {
   if (want) eq(text, want, where + ': the line under the sentence is the translator\'s');
   else assert(text.trim().length > 3 && text !== r.machine.text, where + ': the line under the sentence is a reading of it: ' + text);
   eq(await line.locator('.wd-machine-tag').innerText(), 'A MACHINE’S READING', where + ': marked as a machine\'s');
-  // fixes.md 24 machine-label (a0.8.3): where the reading is shown, the page says it is often wrong
-  assert(/^Often wrong\b/.test(await line.locator('[data-wd-machine-warn]').innerText()),
-         where + ': and said to be often wrong: ' + await line.locator('[data-wd-machine-warn]').innerText().catch(() => ''));
+  // fixes.md 24 machine-label (a0.8.3): where the reading is shown, the page says what the translator says of its
+  // reliability -- its own line (workstream D, 2026-12-11), the first translator's "Often wrong ..."
+  eq(await line.locator('[data-wd-machine-warn]').innerText(), warn, where + ': and what the translator says of its reliability');
   // UNDER THE SENTENCE: below the line that holds it (a cloze's sentence, the meaning choice's prompt), in the exercise
   const box = await line.boundingBox(), stage = await st.locator('#study-stage').boundingBox();
   const sentence = await st.locator('#study-stage .ex-fill-typed, #study-stage .ex-fill, #study-stage .ex-prompt').first().boundingBox();
@@ -432,7 +439,7 @@ let desk = await ctxOf(false, false);
   eq(await card.locator('[data-wd-mach-said]').getAttribute('data-mach'), 'here', 'the pair\'s page: the model is here');
   assert((await card.innerText()).includes(NAME) && (await card.innerText()).includes('CC0 (a test fixture)'), 'named, with its licence');
   assert(/packs hold no machine translation/.test(await card.innerText()), 'and it says the packs hold none');
-  assert(/often wrong/.test(await card.locator('[data-wd-machine-warn]').innerText()), 'and that a machine\'s reading is often wrong (fixes.md 24)');
+  eq(await card.locator('[data-wd-machine-warn]').innerText(), OWN_LINE, 'and what the translator says of its reliability, in its own words (fixes.md 24, D)');
   // IT IS NO RANK OF "LOWEST SOURCE" (S1 5.2): the setting's six sources, none of them a machine's, as before
   await pair.locator('.wd-settings summary').click();
   const ranks = await pair.locator('.wd-settings [data-setting="lowest_source"] select option').evaluateAll(
@@ -455,8 +462,9 @@ let desk = await ctxOf(false, false);
   eq([got.text, got.by && got.by.provider, got.by && got.by.name], [LINE, 'fixedline', NAME],
      'ParsehMT.reading answers the text and who made it');
   const {credit, sheet} = await readMachine(st, 'on the computer', LINE, true);
-  assert(credit.includes(NAME) && credit.includes('CC0 (a test fixture)') && /kept nowhere/.test(credit) && /Often wrong/.test(credit),
-         'the ⓘ sheet names the translator and its licence, and says it is often wrong: ' + credit);
+  assert(credit.includes(NAME) && credit.includes('CC0 (a test fixture)') && /kept nowhere/.test(credit) && credit.includes(OWN_LINE)
+         && !/often wrong|small model/i.test(credit),
+         'the ⓘ sheet names the translator and its licence, and says what it says of its reliability: ' + credit);
   const sheetText = await sheet.innerText();
   assert(/Tatoeba #700[12]/.test(sheetText) && /CC BY 2\.0 FR/.test(sheetText), 'beside the sentence\'s own credit');
   await shot(st, 'a-origin');
@@ -600,6 +608,47 @@ await start({PARSEH_TRANSLATORS: FAKE, PARSEH_APP: 'android', PARSEH_APP_KEY: KE
   await phone.close();
 }
 
+console.log('a2) two translators for Italian into English, the made-up one preferred: every part of Words is its');
+// the first translator's install (its bytes made up: its adapter never runs here) and the made-up one registered;
+// mt/translators.json prefers the made-up one for the direction (lib/translators.py prefer)
+await Deno.mkdir(`${TMP}/mt-a2`);
+{
+  const o = await run(PY, ['-c', OLD_MT, `${TMP}/mt-a2`, '']);
+  if (o.code) throw Error(o.err);
+}
+// forno not studied yet, as in b): its first exercise is the bank cloze, read with the sentence
+for await (const e of Deno.readDir(`${TMP}/words`)) if (e.isDirectory)
+  await Deno.remove(`${TMP}/words/${e.name}/schedule`, {recursive: true}).catch(() => {});
+for (const preferred of [false, true]) {
+  if (preferred) await Deno.writeTextFile(`${TMP}/mt-a2/translators.json`, JSON.stringify({prefer: {'it-en': 'fixedline'}}));
+  await start({PARSEH_TRANSLATORS: FAKE}, `${TMP}/mt-a2`);
+  const who = preferred ? 'preferred' : 'not preferred';
+  const w = (await (await fetch(B + '/mt/api/which?from=it&to=en')).json()).translator;
+  eq(w.provider, preferred ? 'fixedline' : 'mozilla', `${who}: the computer names the ${preferred ? 'preferred' : 'first'} translator`);
+  const ctx = await ctxOf(false, false);
+  const pair = await pairPage(ctx);
+  const card = pair.locator('[data-wd-machine-card]');
+  eq(await card.locator('[data-wd-mach-said]').getAttribute('data-mach'), 'here', `${who}: the pair's page, the model is here`);
+  const cardText = await card.innerText();
+  assert(cardText.includes(preferred ? NAME : MOZ_NAME) && !cardText.includes(preferred ? MOZ_NAME : NAME),
+         `${who}: the pair's card names ${preferred ? 'the made-up' : 'the first'} translator alone`);
+  eq(await card.locator('[data-wd-machine-warn]').innerText(), preferred ? OWN_LINE : MOZ_CARD,
+     `${who}: and says what that translator says of its reliability`);
+  await pair.close();
+  if (preferred) {
+    // the button, the line, its warning and the ⓘ sheet: the preferred translator's (the first one's adapter, its
+    // bytes made up, is never loaded: the request goes to the server, which the made-up one runs on)
+    const st = await open(ctx, '/words/it-en/study?topic=noun.artifact', 'study forno, preferred');
+    eq((await studied(st)).unit, 'forno', 'forno');
+    const {credit} = await readMachine(st, 'preferred', LINE);
+    assert(credit.includes(NAME) && credit.includes(OWN_LINE) && !credit.includes(MOZ_NAME) && !credit.includes(MOZ_CREDIT),
+           'the ⓘ sheet names the preferred translator and its own line: ' + credit);
+    await st.keyboard.press('Escape');
+    await st.close();
+  }
+  await ctx.close();
+}
+
 console.log('c) the model not here: nothing offered on the exercise, the pair\'s page offers it with its size');
 await start({PARSEH_TRANSLATORS: FAKE, PARSEH_FIXEDLINE_ABSENT: '1'}, `${TMP}/mt-a`);
 {
@@ -644,6 +693,8 @@ await start({}, `${TMP}/mt-d`);
   const w = (await (await fetch(B + '/mt/api/which?from=it&to=en')).json()).translator;
   eq([w.provider, w.runs, w.files, w.script, w.model], ['mozilla', 'page', {model: '/mt/it-en/', engine: '/mt/engine/'},
      '/mt/api/adapter/mozilla.js', 'it-en 1.0'], 'described at the addresses mt/ has always had');
+  eq([w.reliability, w.reliability_card, w.reliability_credit], [MOZ_LINE, MOZ_CARD, MOZ_CREDIT],
+     'its descriptor carries what it says of its reliability');
   const ctx = await ctxOf(false, false);
   const st = await open(ctx, '/words/it-en/study?topic=noun.artifact', 'study forno, old install');
   eq((await studied(st)).unit, 'forno', 'forno');
@@ -654,6 +705,8 @@ await start({}, `${TMP}/mt-d`);
   const pair = await pairPage(ctx);
   eq(await pair.locator('[data-wd-mach-said]').getAttribute('data-mach'), 'here', 'the pair\'s page: here');
   assert(/\(\d+\s[KM]B\)/.test(await pair.locator('[data-wd-mach-said]').innerText()), 'with its size');
+  eq(await pair.locator('[data-wd-machine-card] [data-wd-machine-warn]').innerText(), MOZ_CARD,
+     'the first translator\'s card says what a0.8.3 said, now in its own words');
   await pair.locator('[data-wd-mach-drop]').click();
   await pair.locator('[data-wd-mach-drop-go]').click();
   await until(async () => (await pair.locator('[data-wd-mach-said]').getAttribute('data-mach').catch(() => '')) === 'none', 10000, 'removed');
@@ -732,7 +785,8 @@ if (REAL) {
   const st = await open(phone, '/words/it-en/study?topic=noun.artifact', 'study forno, real, app');
   const r = await studied(st);
   eq(r.unit, 'forno', 'forno');
-  const {text, credit} = await readMachine(st, 'the real model in the app at 390px', null);
+  const {text, credit} = await readMachine(st, 'the real model in the app at 390px', null, false, MOZ_LINE);
+  assert(credit.includes(MOZ_CREDIT), 'the ⓘ sheet says what a0.8.3 said: ' + credit);
   assert(/oven|cake|grandmother/i.test(text), 'read: ' + text);
   assert(/Mozilla/.test(credit), 'the ⓘ sheet names it: ' + credit);
   await shot(st, 'e-words-real-phone');

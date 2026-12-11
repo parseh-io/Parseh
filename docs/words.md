@@ -1983,9 +1983,17 @@ nowhere: the page remembers it in `MACH` until it is closed.
   licence, size, plan}` or null where no translator can have the pair. The card `data-wd-machine-card` gets the
   model (`/lookup/api/plan` then `/lookup/api/getmodel`, the reading help's own doors, so also on another
   device) and removes it (`/lookup/api/dropmodel`).
-- Tests: `tests/test_words_machine.py`, `tests/mt_seam.mjs` (the made-up translator of
-  `tests/fixtures/translators/fixedline.py`, in the app mode at 390 px; with `PARSEH_MT_FROM=<an mt/>` also a
-  real model, never fetched).
+- **What is said of its reliability is the translator's own** (the owner's answers of 2026-12-11, workstream D):
+  the line under a reading (`data-wd-machine-warn`), the card's sentence and the ⓘ sheet's are the serving
+  translator's `reliability`, `reliability_card` and `reliability_credit` (`translators.reliability`, carried by
+  `describe`, `ParsehMT`'s `by` and `machine_state`); `lib/words.js` names no model. The first translator's are
+  a0.8.3's words ("Often wrong: a small model made it, and no person checked it."); one that says nothing gets
+  `translators.RELIABILITY_UNKNOWN`, which claims nothing of its size. The reading stays as it is, so that better
+  translators serve it the day they are added: `docs/languages.md`, *Adding a translator*, step 6.
+- Tests: `tests/test_words_machine.py`, `tests/test_translators.py` (`Preference`), `tests/mt_seam.mjs` (the
+  made-up translator of `tests/fixtures/translators/fixedline.py`, also preferred over the first one for the same
+  direction (part a2), in the app mode at 390 px; with `PARSEH_MT_FROM=<an mt/>` also a real model, never
+  fetched).
 
 ### The exercise's sentence, its words and its translation (a0.8.1, lane D: workstreams 4 and 5)
 

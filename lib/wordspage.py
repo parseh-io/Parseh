@@ -586,7 +586,9 @@ def state(code, gloss, now=None, where=None):
 # (lib/translators.py): where no translator has the direction (neither language English today; a variety), None,
 # and the page offers nothing and says nothing.
 def machine_state(code, gloss):
-    """{"have", "name", "source", "licence", "size", "plan"} of the translator for code -> gloss, or None."""
+    """{"have", "name", "source", "licence", "reliability", "reliability_card", "size", "plan"} of the translator
+    for code -> gloss, or None.  `reliability*` are the translator's own words (translators.reliability): the page
+    names no model."""
     import translators
     a, b = languages.get(code).key, languages.get(gloss).code
     p = translators.offering(a, b)
@@ -595,6 +597,7 @@ def machine_state(code, gloss):
     cr = translators.credit(p)
     have = translators.serving(a, b) is not None
     out = {"have": have, "name": cr["name"], "source": cr["source"], "licence": cr["licence"],
+           "reliability": cr["reliability"], "reliability_card": cr["reliability_card"],
            "size": translators.size(a, b) if have else 0, "plan": None}
     if not have:
         try:

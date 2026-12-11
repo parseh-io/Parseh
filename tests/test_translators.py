@@ -266,6 +266,31 @@ class Preference(Tree):
         with self.assertRaises(ValueError):
             translators.set_prefer("it", "en", "nobody")
 
+    def test_whose_reliability_is_said_follows_the_provider_that_serves(self):
+        # workstream D of the owner's answers of 2026-12-11: what a page says of a reading's reliability is the
+        # serving translator's own line, carried by its descriptor; the first provider's are a0.8.3's sentences
+        old_install(self.mt)
+        self.fake()
+        d = translators.describe("it", "en")
+        self.assertEqual(d["reliability"], getmt.PROVIDER["reliability"])
+        self.assertEqual(d["reliability_card"], getmt.PROVIDER["reliability_card"])
+        self.assertTrue(d["reliability"].startswith("Often wrong"))
+        translators.set_prefer("it", "en", "fixedline")
+        d = translators.describe("it", "en")
+        self.assertEqual([d[k] for k in ("reliability", "reliability_card", "reliability_credit")],
+                         ["THE MADE-UP TRANSLATOR'S OWN LINE ON ITS RELIABILITY."] * 3,
+                         "its one line, which the card and the sheet fall back to")
+
+    def test_a_provider_that_says_nothing_of_its_reliability_claims_nothing(self):
+        self.fake()
+        p = translators.get("fixedline")
+        with mock.patch.dict(p.PROVIDER):
+            del p.PROVIDER["reliability"]
+            d = translators.describe("it", "en")
+        self.assertEqual([d[k] for k in ("reliability", "reliability_card", "reliability_credit")],
+                         [translators.RELIABILITY_UNKNOWN] * 3)
+        self.assertNotRegex(translators.RELIABILITY_UNKNOWN.lower(), r"often|small|rarely|seldom|always|never|wrong")
+
     def test_a_preferred_provider_not_installed_gives_way(self):
         old_install(self.mt)
         self.fake(absent=True)
