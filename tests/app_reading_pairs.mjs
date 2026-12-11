@@ -85,7 +85,7 @@ try {
     const li = c.querySelector('[data-item="corpus:en-it"]');
     return {open: c.open, items: [...c.querySelectorAll('[data-item]')].map(e => e.dataset.item),
             text: li ? li.textContent.replace(/\s+/g, ' ').trim() : '', get: !!(li && li.querySelector('[data-get]')),
-            model: !!c.querySelector('[data-item="model:en-it"]'),
+            model: !!c.querySelector('[data-item^="model:en-it"]'),
             wide: document.documentElement.scrollWidth > window.innerWidth + 1};
   });
   check('en-it: English glossed in English offered no sentences (the picker was the way): ' + before.join(' '), true);
@@ -223,7 +223,7 @@ try {
   check('READING HELP: no row the app cannot get is left without its reason in words',
     !JSON.stringify(appRows.rows).includes('-why'), JSON.stringify(appRows.rows).match(/"[^"]+":"[a-z]+-why"/g));
   const en = appRows.rows['en/it'] || {};
-  check('READING HELP: en-it in the app: the sentences and the model to get', en['corpus:en-it'] === 'get' && /get|have/.test(en['model:en-it'] || ''),
+  check('READING HELP: en-it in the app: the sentences and the model to get', en['corpus:en-it'] === 'get' && /get|have/.test(en['model:en-it~mozilla'] || ''),
     JSON.stringify(en));
   const d2 = compare({shared: appRows.shared}, {shared: webRows.shared});
   check('READING HELP: the rows shared by every language are the same (English synonyms, CJKVI components)', d2.length === 0, d2.join(' | '));
