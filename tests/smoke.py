@@ -4783,8 +4783,67 @@ def test_getsyn():
           ("begin", "started", "cities", "colour", "colours", "centre",
            "realise", "goalless", "careful", "grey", "women", "went")]
     check(got == ["begin", "start", "citi", "color", "color", "center",
-                  "realiz", "goal", "car", "grai", "woman", "go"],
+                  "realiz", "goal", "care", "grai", "woman", "go"],
           "stem, on its own known answers", repr(got))
+    # A SHORT WORD KEEPS ITS e (the owner's answer W1 of 2026-12-11): care
+    # was `car`, and so رعاية shared سيارة's translation in a pack
+    want = {"care": "care", "caring": "care", "cares": "care", "cared": "care",
+            "careful": "care", "careless": "care", "car": "car", "cars": "car",
+            "dare": "dare", "dared": "dare", "daring": "dare", "share": "share",
+            "shared": "share", "sharing": "share", "scare": "scare", "scared": "scare",
+            "scar": "scar", "scars": "scar", "scarred": "scar", "bare": "bare",
+            "bar": "bar", "bars": "bar", "barred": "bar", "fare": "fare", "far": "far",
+            "hope": "hope", "hoped": "hope", "hoping": "hope", "hop": "hop",
+            "hopping": "hop", "make": "make", "making": "make", "made": "make",
+            "write": "write", "writing": "write", "wrote": "write", "stopped": "stop",
+            "running": "run", "sizes": "size", "size": "size", "bus": "bus",
+            "buses": "bus", "gas": "gas", "gases": "gas", "tour": "tor", "touring": "tor",
+            "create": "creat", "creating": "creat", "looking": "look", "played": "plai",
+            "fixed": "fix", "boxes": "box"}
+    got = {w: getsyn.stem(w) for w in want}
+    check(got == want, "stem: care, dare, share, scare, bare, fare keep their e "
+          "and stay apart from car, dar, scar, bar, far; cars, caring still fold",
+          repr({w: g for w, g in got.items() if g != want[w]}))
+    # a table keyed by the old stems (no `stem` in it) is read under today's
+    old = {"synonyms": {"car": ["auto"], "mak": ["do"], "begin": ["start"]}}
+    now = getsyn.keyed_now(old)
+    check(now.get("care") == ["auto"] and now.get("car") == ["auto"]
+          and now.get("make") == ["do"] and now.get("begin") == ["start"]
+          and getsyn.keyed_now(dict(old, stem=getsyn.STEM_RULES)) is old["synonyms"],
+          "a synonym table built before the e rule keeps its matches; one "
+          "built after it is read as it is", json.dumps(now))
+    # THE TWO STEMMERS AGREE, here without a browser: lib/mt.js under deno,
+    # on the same words (tests/mtcheck.py --align checks it in a page)
+    deno = (shutil.which("deno") or _runtime.tool("deno", _runtime.find_env()[0])
+            or os.path.expanduser("~/miniconda3/envs/ilya-frank/bin/deno"))
+    words = sorted(want) + ("begin started cities colour centres realised goalless "
+                            "flies fried happier children's dog's don't rises prizes "
+                            "staring stared star starring rate rated rat rats").split()
+    if not os.path.exists(deno):
+        skip("no deno: lib/mt.js's stem not compared with getsyn's")
+    else:
+        js = """
+(0, eval)(Deno.readTextFileSync(%s));
+const M = globalThis.ParsehMT, W = %s;
+console.log(JSON.stringify([W.map((w) => M._stem(w, true)), M._keyedNow(%s)]));
+Deno.exit(0);
+""" % (json.dumps(os.path.join(LIB, "mt.js")), json.dumps(words), json.dumps(old))
+        with tempfile.NamedTemporaryFile("w", suffix=".mjs", delete=False, encoding="utf-8") as f:
+            f.write(js)
+            script = f.name
+        try:
+            rc, out = run([deno, "run", "--quiet", "--allow-read", script], timeout=120)
+        finally:
+            os.unlink(script)
+        try:
+            jstems, jnow = json.loads(out.strip().split("\n")[-1])
+        except (ValueError, IndexError):
+            jstems, jnow = None, None
+        py = [getsyn.stem(w) for w in words]
+        check(jstems == py, "lib/getsyn.py's stem and lib/mt.js's agree on %d words" % len(words),
+              repr([(w, p_, j) for w, p_, j in zip(words, py, jstems or [None] * len(words)) if p_ != j]
+                   if jstems else out[-400:]))
+        check(jnow == now, "and read an old synonym table the same way", repr(jnow))
 
     # --- install / rebuild / remove, with the network calls replaced --
     # a downloaded archive is the one thing this test does not have to
@@ -4802,7 +4861,7 @@ def test_getsyn():
             check(getsyn.get() is False,
                   "and does nothing the second time, without --rebuild")
             meta = json.load(io.open(getsyn.OUT, encoding="utf-8"))
-            check(set(meta) >= {"source", "licence", "built", "synonyms"}
+            check(set(meta) >= {"source", "licence", "built", "synonyms", "stem"}
                   and meta["synonyms"].get("begin") == ["start"],
                   "the file on disk carries its own source and licence beside "
                   "the table", json.dumps(list(meta))[:200])

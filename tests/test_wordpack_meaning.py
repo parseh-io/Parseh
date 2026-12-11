@@ -159,7 +159,7 @@ class Compounds(Tree):
         self.assertGreaterEqual(len(compound), 3, "دوست داشتن found in its sentences")
         marked = {}
         for s in compound:
-            self.assertIn(s["trans"], ("lik", "lov"))
+            self.assertIn(s["trans"], ("like", "love"))
             pieces = wordpack.spans(c, s["id"], s["at"], s["len"])
             marked[s["src"]] = [s["src"][a:a + n] for a, n in pieces]
         self.assertEqual(marked.get("دوستت دارم و همیشه با تو هستم."), ["دوستت", "دارم"])
@@ -238,7 +238,7 @@ class OtherLanguages(Tree):
         got = self.sents(c, "yüz")
         self.assertTrue(got)
         self.assertFalse([s for s in got if "swim" in s["dst"]], [s["src"] for s in got])
-        self.assertTrue({s["trans"] for s in got} <= {"hundr", "fac"}, [(s["trans"], s["src"]) for s in got])
+        self.assertTrue({s["trans"] for s in got} <= {"hundr", "face"}, [(s["trans"], s["src"]) for s in got])
 
 
 if __name__ == "__main__":
