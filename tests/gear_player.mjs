@@ -112,7 +112,10 @@ const FLOW = {folder: 'persian', id: 'fa-flow-c4d5e6', lang: 'fa', title: 'Side 
 const CHAN = {folder: 'english', id: 'en-chan-f1a2b3', lang: 'en', title: 'A channel linked', channel: 'Some Channel',
   channel_url: 'https://www.youtube.com/@SomeChannel', caps: [
   {start: 0, text: 'One line.', chunks: [['One line.', 'one line']]}]};
-const VIDEOS = [FA, AR, FAPLAIN, EN, JA, ZH, FLOW, CHAN];
+// ...and one whose channel is named and its page not known yet: the name, without a link, on every layout
+const CHANNO = {folder: 'english', id: 'en-chno-d4e5f6', lang: 'en', title: 'A channel not linked', channel: 'Nobody Known', caps: [
+  {start: 0, text: 'One line.', chunks: [['One line.', 'one line']]}]};
+const VIDEOS = [FA, AR, FAPLAIN, EN, JA, ZH, FLOW, CHAN, CHANNO];
 // what the dictionaries hold: English's senses are English definitions (the switches under the
 // dictionary are offered only for it), Persian's are translations
 const DICTS = {
@@ -225,7 +228,9 @@ window.YT = {Player: function (el, o) {
   this.setPlaybackRate = function (r) { Y.calls.push(['rate', +r]); Y.rate = +r; };
   this.getAvailablePlaybackRates = function () { return Y.rates.slice(); };
   this.mute = function () {}; this.unMute = function () {}; this.isMuted = function () { return false; };
-  setTimeout(function () { if (o.events && o.events.onReady) o.events.onReady({target: self}); }, 20);
+  setTimeout(function () { if (o.events && o.events.onReady) o.events.onReady({target: self});
+    // a refusal YouTube would make, where a test asks for one (window.__ytError: 150 = the owner's)
+    if (window.__ytError && o.events && o.events.onError) setTimeout(function () { o.events.onError({data: window.__ytError}); }, 20); }, 20);
 }};
 if (window.onYouTubeIframeAPIReady) window.onYouTubeIframeAPIReady();`;
 
@@ -1640,9 +1645,27 @@ async function partN() {
   await open(desk, CHAN);
   const a = await desk.evaluate(() => [...document.querySelectorAll('a.chanyt')].map(e => ({
     href: e.getAttribute('href'), target: e.target, rel: e.rel, title: e.title, text: e.textContent,
-    inCredit: !!e.closest('header .ttl .lat'), seen: !!e.getClientRects().length})));
+    inCredit: !!e.closest('header .ttl .chan'), seen: !!e.getClientRects().length})));
   eq(a, [{href: CHAN.channel_url, target: '_blank', rel: 'noreferrer', title: 'Some Channel on YouTube', text: 'Some Channel',
           inCredit: true, seen: true}], 'on a computer the header\'s credit is the one link to the channel, opened outside');
+  // SEEN AND REACHED, not only there (a0.8.3 review): at 1280px and at 800px the title had some 160px of the bar and
+  // the link began past its end, clipped away.  The title has a line of its own there: the link's whole name is
+  // inside the header and inside its own box, the point at its middle is the link, and the title has room to read
+  for (const w of [1280, 800]) {
+    await desk.setViewportSize({width: w, height: 800});
+    await sleep(150);
+    const at = await desk.evaluate(() => {
+      const a = document.querySelector('a.chanyt'), box = a.closest('.chan').getBoundingClientRect(), r = a.getBoundingClientRect();
+      const h = document.querySelector('header').getBoundingClientRect(), t = document.querySelector('header .ttl').getBoundingClientRect();
+      const x = Math.min(r.left + r.width / 2, box.right - 4), y = r.top + r.height / 2;
+      return {inside: r.left >= box.left - 1 && r.left < box.right - 20 && r.top >= h.top && r.bottom <= h.bottom + 1 && r.left >= 0 && r.right <= innerWidth + 1,
+              hit: document.elementFromPoint(x, y) === a, titleRoom: t.width >= 300,
+              accent: getComputedStyle(a).color === getComputedStyle(document.documentElement).getPropertyValue('--accent').trim().replace(/^#(..)(..)(..)$/, (m, r, g, b) => `rgb(${parseInt(r, 16)}, ${parseInt(g, 16)}, ${parseInt(b, 16)})`)};
+    });
+    eq(at, {inside: true, hit: true, titleRoom: true, accent: true},
+       `at ${w}px the channel's link is inside the header and its own box, a click at its middle reaches it, the title has room, and it is in the accent at rest (a link without a hover)`);
+  }
+  await desk.setViewportSize(DESK.viewport);
   eq(await desk.evaluate(() => document.querySelector('header a.home:not(.glyph):not(#dl)').getAttribute('href')),
      '/youtube/c/some-channel/', 'and ▤, Parseh\'s own page of the channel, stays as it was');
   await openGear(desk);
@@ -1658,19 +1681,129 @@ async function partN() {
   await openGear(phone, 'thisvideo');
   const row = await phone.evaluate(s => { const e = document.querySelector(s + ' a.pg-link'); return e && {href: e.getAttribute('href'), target: e.target, text: e.textContent}; },
                                    ROW('thisvideo', 'channel'));
-  eq(row, {href: CHAN.channel_url, target: '_blank', text: 'Some Channel on YouTube ↗'}, 'so the phone has it in the gear\'s This video, opened outside');
+  // (a no-break space before the ↗, so that it never goes down a line alone: a0.8.3 review)
+  eq(row, {href: CHAN.channel_url, target: '_blank', text: 'Some Channel on YouTube\u00a0↗'}, 'so the phone has it in the gear\'s This video, opened outside');
   await shot(phone, 'n-phone-channel');
   await shutGear(phone);
   await open(phone, EN);
   await openGear(phone, 'thisvideo');
   eq(await phone.evaluate(s => { const e = document.querySelector(s); return !!e && !e.hidden; }, ROW('thisvideo', 'channel')), false,
-     'and none for a video that does not know it');
+     'and none for a video that names no channel');
+  await shutGear(phone);
+  // A NAMED CHANNEL WHOSE PAGE IS NOT KNOWN (a0.8.3 review): its name, without a link -- the phone showed nothing
+  await open(phone, CHANNO);
+  await openGear(phone, 'thisvideo');
+  eq(await phone.evaluate(s => { const e = document.querySelector(s); return e && !e.hidden && e.getClientRects().length ? [e.dataset.pgKind, e.textContent, !!e.querySelector('a')] : null; },
+                          ROW('thisvideo', 'channel')),
+     ['note', 'Channel: Nobody Known (its page on YouTube is not known yet)', false],
+     'a channel whose page is not known: the phone\'s This video names it, without a link');
+  await open(desk, CHANNO);
+  eq(await desk.evaluate(() => { const c = document.querySelector('header .ttl .chan'); return [c.textContent, !!c.querySelector('a'), c.getClientRects().length > 0]; }),
+     ['Nobody Known', false, true], 'and the computer\'s header names it beside the title, without a link');
   await desk.context().close();
   await phone.context().close();
 }
 
+// p) THE a0.8.3 REVIEW'S SMALL THINGS on the video page: a finger's targets under the player, the time kept apart from a
+//    line read left to right, the channel's field in its own direction, the ⚙'s foot, This video's words, offline
+async function partP() {
+  console.log('p) the a0.8.3 review: targets, the time and the line, the channel\'s field, the ⚙, offline');
+  // THE BOX OVER THE PLAYER WHEN IT CANNOT BE HAD (a0.8.3 review)
+  const off = await pageFor(DESK);
+  await off.route('https://www.youtube.com/iframe_api', r => r.abort());
+  await open(off, EN, false);
+  await off.waitForFunction(() => !document.getElementById('novid').hidden);
+  let n = await note(off);
+  eq([n && n.lead, n && n.seen, await off.evaluate(() => [...document.querySelectorAll('#novid a.novid-out')].filter(a => /youtube\.com\/watch/.test(a.href) && a.getClientRects().length).length)],
+     [NOTE_LEAD, false, 1], 'the player could not be had: giveUp\'s link is the one link, and the line, which speaks of plays here, steps aside');
+  // WHAT THE BOX SAYS, AS A PERSON SEES IT (a0.8.3 review): on the computer itself never "this phone" nor the tunnel's
+  // DNS; its link is the page's kind of link, with the ↗; Try again and the link on one line
+  const boxSays = page => page.evaluate(() => {
+    const b = document.getElementById('novid'), br = b.getBoundingClientRect(), r = document.createRange();
+    r.selectNodeContents(b.querySelector('.novid-why') || b);
+    const first = r.getClientRects()[0], again = b.querySelector('.novid-again'), out = b.querySelector('a.novid-out[href*="watch"]');
+    return {text: b.innerText.replace(/\s+/g, ' ').trim(), firstLineInside: !!first && first.top >= br.top - 1,
+            sameLine: !!again && !!out && Math.abs(again.getBoundingClientRect().top + again.offsetHeight / 2 - out.getBoundingClientRect().top - out.offsetHeight / 2) < 4,
+            outText: out && out.textContent, outColour: out && getComputedStyle(out).color};
+  });
+  let said = await boxSays(off);
+  eq([/this phone/.test(said.text), /Tailscale/.test(said.text), said.outText, said.sameLine, said.outColour, said.firstLineInside],
+     [false, false, 'Watch it on YouTube ↗', true, 'rgb(238, 138, 163)', true],
+     'on the computer the box speaks of no phone and no tunnel; its link is the accent\'s with its ↗, beside Try again');
+  await off.context().close();
+  // ...and on a phone, where the box is taller than the picture: its first line, the reason, is inside the box
+  const offPhone = await pageFor(PHONE, 'mobile');
+  await offPhone.route('https://www.youtube.com/iframe_api', r => r.abort());
+  await open(offPhone, EN, false);
+  await offPhone.waitForFunction(() => !document.getElementById('novid').hidden);
+  said = await boxSays(offPhone);
+  eq([said.firstLineInside, /could not be fetched/.test(said.text), /still works/.test(said.text)], [true, true, true],
+     'on a phone the reason is inside the box (it scrolls, where it cut its own first line away) and so is the last line');
+  await offPhone.context().close();
+  // an owner's refusal: "it can still be watched on youtube.com", and the way there in the box itself
+  const owner = await pageFor(DESK);
+  await owner.addInitScript(() => { window.__ytError = 150; });
+  await open(owner, EN);
+  await owner.waitForFunction(() => !document.getElementById('novid').hidden);
+  said = await boxSays(owner);
+  eq([/does not allow it/.test(said.text), said.outText, (await note(owner) || {}).seen], [true, 'Watch it on YouTube ↗', false],
+     'the owner refuses: the box says it can be watched on youtube.com and has the link to it; the line steps aside');
+  await owner.context().close();
+  const phone = await pageFor(PHONE, 'mobile');
+  await open(phone, FA);
+  eq(await phone.evaluate(() => [...document.querySelectorAll('#ytnote :is(a,button)')].filter(e => e.getClientRects().length)
+       .map(e => Math.round(e.getBoundingClientRect().height) >= 44)), [true, true, true],
+     'on a phone "Watch it on YouTube ↗", "why?" and "hide" are 44px for a finger');
+  await phone.context().close();
+  const desk = await pageFor(DESK);
+  await open(desk, CHAN);
+  // a line read left to right: a gap after the time, and its second line starts where its first did
+  await desk.evaluate(() => { const f = document.querySelector('#segs .seg .fa'); f.textContent = 'One line, long enough to wrap: ' + 'word '.repeat(60); });
+  eq(await desk.evaluate(() => {
+    const s = document.querySelector('#segs .seg'), lab = s.querySelector('.lab').getBoundingClientRect(), f = s.querySelector('.fa');
+    const r = document.createRange(); r.selectNodeContents(f); const lines = [...r.getClientRects()];
+    const lefts = [...new Set(lines.map(x => Math.round(x.left)))];
+    return [Math.round(lines[0].left - lab.right) >= 6, lefts.length === 1];
+  }), [true, true], 'the time and a left-to-right line have a gap between them, and a wrapped line keeps to the line\'s edge');
+  // the channel's field is set in the channel's own direction
+  eq(await desk.evaluate(() => document.getElementById('vmchannel').getAttribute('dir')), 'auto', 'the channel\'s field takes its text\'s direction');
+  // the ⚙'s foot: its two links start at one edge when they are on two lines
+  await openGear(desk);
+  eq(await desk.evaluate(() => { const ls = [...document.querySelectorAll('.pg-panel .pg-foot a.pg-footlink')].map(a => a.getBoundingClientRect());
+    return ls.length < 2 || Math.abs(ls[0].top - ls[1].top) < 2 || Math.abs(ls[0].left - ls[1].left) < 2; }), true,
+     'the ⚙\'s foot: "The guide to this page" is not indented under the link above it');
+  eq(await desk.evaluate(s => { const g = document.querySelector(s); const c = g && g.querySelector('.pg-caption, .pg-groupcap, p'); return g ? g.textContent : ''; }, GROUP('thisvideo'))
+       .then(t => [/on every device it syncs with/.test(t.split('Language')[0]), /Its language, its channel and the note under it\./.test(t)]),
+     [false, true], 'This video does not claim that everything in it syncs: its language\'s row says so');
+  await shutGear(desk);
+  // OFFLINE: the chip and ↻ end the title's line, and the bar keeps its height
+  const h0 = await desk.evaluate(() => document.querySelector('header').offsetHeight);
+  await desk.context().setOffline(true);
+  await desk.waitForFunction(() => !!document.querySelector('header .kp-off'), null, {timeout: 60000});
+  await sleep(300);
+  eq(await desk.evaluate(h0 => {
+    const h = document.querySelector('header'), c = document.querySelector('.kp-off'), t = document.querySelector('header .ttl');
+    const cs = getComputedStyle(c);
+    return [h.offsetHeight === h0, Math.abs(c.getBoundingClientRect().top - t.getBoundingClientRect().top) < 12, cs.color];
+  }, h0), [true, true, 'rgb(23, 18, 20)'], 'offline: the chip ends the title\'s line, the bar is no taller, and its words are dark ink on the amber');
+  await desk.context().setOffline(false);
+  await desk.context().close();
+  const phoneOff = await pageFor(PHONE, 'mobile', {parseh_theme: 'dark'});
+  await open(phoneOff, FA);
+  await phoneOff.context().setOffline(true);
+  await phoneOff.waitForFunction(() => !!document.querySelector('header .kp-off') && !!document.querySelector('header .kp-again'), null, {timeout: 60000});
+  await sleep(300);
+  eq(await phoneOff.evaluate(() => {
+    const c = document.querySelector('.kp-off').getBoundingClientRect(), a = document.querySelector('.kp-again').getBoundingClientRect();
+    const t = document.querySelector('header .ttl').getBoundingClientRect();
+    return [Math.abs(c.top + c.height / 2 - a.top - a.height / 2) < 4, t.width >= 60, c.height >= 44 && a.height >= 44];
+  }), [true, true, true], 'offline on a phone: the chip and ↻ on one line together, for a finger, and the title keeps its room');
+  await phoneOff.context().setOffline(false);
+  await phoneOff.context().close();
+}
+
 const RUN = {a: partA, b: partB, c: partC, d: partD, e: partE, f: partF, g: partG, h: partH, i: partI, j: partJ, k: partK, l: partL, m: partM,
-             n: partN};
+             n: partN, p: partP};
 // every part runs, whatever the one before it did: a part that fails says where and the next goes on,
 // so that one run tells everything that is wrong and not only the first thing
 RUN.o = partO;

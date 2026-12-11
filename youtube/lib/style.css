@@ -41,10 +41,28 @@ header .ttl .fa-ttl:empty{display:none}
    of the transcript the height of one. */
 header .ttl .lat{color:var(--dim);font-size:12.5px;white-space:nowrap;
   min-width:0;overflow:hidden;text-overflow:ellipsis}
-/* the channel's name, linked to its page on YouTube where video.json knows it (a0.8.3): the credit's own words,
-   underlined on a hover, so that it reads as the credit it is and not as one more control of the bar */
-header .ttl .lat a.chanyt{color:inherit;text-decoration:none}
-header .ttl .lat a.chanyt:hover,header .ttl .lat a.chanyt:focus-visible{color:var(--accent);text-decoration:underline}
+/* THE CHANNEL, AN ITEM OF ITS OWN (a0.8.3 review): it was the end of the title's line, so a long title's ellipsis
+   took it away, link and all.  Beside the title it gives way last and is cut on its own, never to nothing */
+header .ttl .chan{color:var(--dim);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  flex:0 .15 auto;min-width:min(7em,40%);max-width:45%;unicode-bidi:plaintext}
+header .ttl .chan:empty{display:none}
+header .ttl .chan::before{content:"— ";color:var(--dim)}
+header .ttl .fa-ttl,header .ttl .lat{flex:0 1 auto}
+header .ttl .fa-ttl{min-width:min(5em,30%);padding-inline:3px}
+/* the channel's name, linked to its page on YouTube where video.json knows it (a0.8.3): in the accent at rest, as
+   a link is, so that it is seen to be one without a pointer to rest on it (a touch screen has none); underlined
+   on a hover or a focus */
+header .ttl .chan a.chanyt{color:var(--accent);text-decoration:none}
+header .ttl .chan a.chanyt:hover,header .ttl .chan a.chanyt:focus-visible{text-decoration:underline}
+/* THE TITLE ON A LINE OF ITS OWN where the bar has no room for it (a0.8.3 review): at 1280px the buttons left it
+   some 160px -- two words of a Persian title, and the channel's link off the end.  Under 1700px the title and
+   the channel are the header's last line, the whole width; the transcript gives up that line's height */
+@media (max-width:1699px){
+  html:not([data-mode=mobile]) header .ttl{order:90;flex:1 1 70%;min-width:70%}
+  /* ...and offline, the chip and ↻ (lib/keep.js) end that line, after the title, where they cost the bar no line
+     of its own (a0.8.3 review: they pushed a button down, and the taller bar cut the top of the player) */
+  html:not([data-mode=mobile]) header :is(.kp-off,.kp-again,.kp-wait){order:91;min-height:30px;padding-block:2px}
+}
 header .sp{flex:1}
 header button{font:inherit;font-size:13px;padding:5px 9px;
   border:1px solid var(--rule);background:var(--bg);color:var(--ink);
@@ -105,11 +123,24 @@ body.nopin #playerwrap{position:static;box-shadow:none}
 #novid{position:absolute;inset:0;display:flex;flex-direction:column;
   align-items:center;justify-content:center;gap:8px;
   color:#bbb;font-size:14px;text-align:center;
-  padding:12px;line-height:1.5}
+  padding:12px;line-height:1.5;background:#000}
+/* TALLER THAN THE PICTURE (a phone, the app: a0.8.3 review) it scrolls from its first line, where centring it cut
+   that line -- the reason -- away above the box's top edge */
+#novid{justify-content:safe center;overflow-y:auto;overscroll-behavior:contain}
+#novid p{margin:0;max-width:100%}
+#novid .novid-acts{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 16px}
 #novid .novid-again{font:inherit;font-size:14px;min-height:44px;padding:8px 16px;
   border:1px solid #666;border-radius:9px;background:#1a1a1a;color:#eee;cursor:pointer}
 #novid .novid-again:hover{border-color:#bbb;color:#fff}
-#novid .novid-out{color:#9cf}
+/* a link of Parseh's on the box's own black: the dark palette's accent, whichever palette the page wears (the
+   light one's is too dark on black), underlined as links are; 44px for a finger */
+#novid .novid-out{color:#ee8aa3;text-decoration:underline;text-underline-offset:3px;display:inline-flex;
+  align-items:center;min-height:44px}
+#novid .novid-still{color:#bbb}
+@media (max-width:560px){#novid{gap:4px;padding:8px 10px;font-size:13.5px;line-height:1.4}}
+/* NOTHING PLAYS HERE while the box says why: the note under the player, which speaks of plays here, steps aside
+   with its link -- the box has its own (a0.8.3 review: the two contradicted each other) */
+#playerwrap:has(#novid:not([hidden])) #ytnote{display:none}
 /* an ID rule beats the UA's [hidden]{display:none}, so say it again --
    without this the offline note sits over the video permanently */
 #novid[hidden]{display:none}
@@ -179,6 +210,7 @@ body.resizing #vid iframe,body.resizing #vid video{pointer-events:none}
 /* ONE LINK TO YOUTUBE AT A TIME: when the player could not be had, the box over it offers "Watch it on YouTube"
    (giveUp), and the line's own link steps aside while it does */
 #playerwrap:has(#novid:not([hidden]) a.novid-out[href^="https://www.youtube.com/watch"]) #ytnote :is(.ytn-out,.ytn-sep){display:none}
+/* (and since the a0.8.3 review the whole note steps aside while the box is up: see #novid above) */
 
 /* ---------------- a SOUND in the video's place ----------------
    html[data-kind=audio]: the media is a sound alone (video.json's "kind"), so
@@ -203,7 +235,7 @@ html[data-kind="audio"] #vid audio{display:block;width:100%;height:42px;margin-t
   border-radius:6px}
 .sndsay{position:absolute;inset:auto 0 8px 0;text-align:center;font-size:11.5px;
   color:var(--faint);pointer-events:none}
-html[data-kind="audio"] #novid{position:static;padding:6px 8px;color:var(--dim)}
+html[data-kind="audio"] #novid{position:static;padding:6px 8px;color:var(--dim);background:none}
 html[data-kind="audio"] #grip,html[data-kind="audio"] #sbs,
 html[data-kind="audio"] #ashotrow{display:none}
 /* the film or sound that is not there any more, and the way to send it again */
@@ -222,6 +254,11 @@ main{max-width:var(--yt-width,760px);margin:0 auto;padding:14px 14px 60vh;overfl
   font-size:12px;color:var(--faint);background:none;border:none;
   cursor:pointer;padding:6px 4px 2px}
 .seg .lab:hover{color:var(--accent)}
+/* THE TIME AND THE LINE KEPT APART (a0.8.3 review): a line read left to right began against the time ("0:00Ciao"),
+   and its second line went back under the time's column.  A gap after the time, and the line a box of its own
+   beside it, so every line of it starts at one edge (a line read right to left was always apart from it) */
+.seg .lab{margin-right:6px}
+.seg .fa{display:flow-root}
 /* the transcript line: the language's face, and its direction from the
    dir attribute player.js sets (text-align:start follows it) */
 .seg .fa{font-family:var(--tl-font,serif);font-size:var(--yt-fa,20px);

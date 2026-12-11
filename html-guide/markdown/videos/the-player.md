@@ -176,7 +176,7 @@ watching; the rest is in the **⚙ page** panel, at the right end
 | **ش** | back to the hub |
 | **▤** | the channel's page: all its videos |
 | **⤓** | download the video as one zip another Parseh can install — its tooltip gives the size when the zip carries a film ([Taking videos away](downloads-and-backups.md)) |
-| the title | the title in the video's language, then in Latin letters, and the channel |
+| the title | the title in the video's language, then in Latin letters, and the channel — in the accent when it opens the channel on YouTube. In a window narrower than 1700 pixels the title and the channel are a line of their own under the buttons |
 | **video info** | the title, the channel, the level and the blurb, edited ([Video info](video-info-and-drafts.md)) |
 | **the timings** | moves where each caption starts, opening at the caption you are on ([The timings](the-timings.md)) |
 | **move text** | moves words from one line to the line before or after it, so that lines end where sentences do ([Moving text between lines](moving-text.md)); drawn in a window 1480 pixels wide or more — below that it is the ⚙ panel's row and the **M** key; not on a phone |
@@ -378,19 +378,20 @@ again**. Nothing records whether you followed the link.
 The line is shown on a computer and in a phone's browser, but not on the whole
 screen, not under a film or a sound of this machine, and not in the Android
 app. When the player cannot be had, the box over it offers **Watch it on
-YouTube** and the line keeps its words without a second link.
+YouTube ↗** and the line under it steps aside until the video plays here.
 
 ## When the video cannot play
 
 - **A YouTube video that will not start**: the video's place says what
   actually happened — *YouTube's player could not be fetched*, or *was
   fetched but never started* — with **Try again**, which retries without
-  reloading the page, and **Watch it on YouTube**. It no longer blames your
+  reloading the page, and **Watch it on YouTube ↗**. It no longer blames your
   connection for something it has not tested: a slow tunnel is not a missing
   internet, and the wait is given twenty seconds before anything is said. The
   transcript works throughout: the glosses, the clouds and everything you
-  write are on this machine. **On a phone over Tailscale this is usually
-  DNS**, not a broken connection, and the box says where to read about it:
+  write are on this machine. **On another device over Tailscale this is usually
+  DNS**, not a broken connection, and the box says where to read about it
+  (on the computer Parseh runs on it is not said, as it cannot be the cause):
   [a phone on Tailscale that cannot reach the
   internet](../getting-started/other-devices.md#a-phone-on-tailscale-that-cannot-reach-the-internet).
 - **A film or a sound on this machine** needs no internet at all. If its file

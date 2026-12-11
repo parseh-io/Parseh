@@ -177,7 +177,9 @@ class Stored(unittest.TestCase):
         with mock.patch.object(ytpages, "oembed", mock.Mock(side_effect=AssertionError("no network"))):
             page = ytpages.player_page("eN5wX7zA9bC")
         self.assertNotIn('class="chanyt"', page)
-        self.assertIn("— %s</span>" % ytpages.esc(meta["channel"]), page, "the name without a link, as before")
+        # the name without a link, as before -- in its own item beside the title, which draws the dash before it
+        self.assertIn('<span class="chan" title="%s">%s</span>' % ((ytpages.esc(meta["channel"]),) * 2), page,
+                      "the name without a link, as before")
         # an address that is not YouTube's, written by hand, is not linked either
         meta["channel_url"] = "https://evil.example/"
         write_json(Path(self.videos, "english", "eN5wX7zA9bC"), meta)
