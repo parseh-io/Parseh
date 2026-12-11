@@ -208,7 +208,10 @@ class TranslationPairs(unittest.TestCase):
 
             def __exit__(self, *a):
                 return False
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(getmt, "MT_DIR", tmp):
+        import translators
+        # THE FIRST TRANSLATOR'S LIST alone: the others of a computer (quickmt, NLLB, a0.8.3) have pairs of their own
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(getmt, "MT_DIR", tmp), \
+                mock.patch.object(translators, "ORDER", ("getmt",)):
             # before the list was ever read: the rule
             self.assertIsNone(getmt.offered())
             self.assertTrue(getmt.trainable("en", "fa"))

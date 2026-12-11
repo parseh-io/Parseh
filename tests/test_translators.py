@@ -105,8 +105,8 @@ class Tree(unittest.TestCase):
 
 class Registry(Tree):
     def test_the_registry_s_order(self):
-        """The first provider, then the two that run in CTranslate2 on a computer (a0.8.3)."""
-        self.assertEqual(ORDER, ("getmt", "getquickmt", "getnllb"))
+        """The first provider, then the two that run in CTranslate2 on a computer and the app's own (a0.8.3)."""
+        self.assertEqual(ORDER, ("getmt", "getquickmt", "getnllb", "getopusmt"))
 
     def test_the_first_provider_is_the_one_that_shipped(self):
         self.assertEqual([p.PROVIDER["id"] for p in translators.providers()], ["mozilla"])
