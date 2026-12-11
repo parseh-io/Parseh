@@ -142,7 +142,9 @@ class Units(SyncTree):
         out = syncpeer.remove_telling("b" * 32, timeout=2)
         self.assertLess(time.monotonic() - t0, 5)
         self.assertEqual((out["removed"], out["told"]), (True, False))
-        self.assertIn("laptop did not answer", out["why"])
+        # worded by what its addresses did (a0.8.3 phase 2, docs/sync.md "Said once, in words that agree"): the fake
+        # partner's one address refuses, so nothing is listening there
+        self.assertIn("laptop could not be reached: none of its addresses answered", out["why"])
         self.assertEqual(syncpeer.partners(), [])
         self.assertEqual(syncpeer.remove_telling("b" * 32)["removed"], False)
 
