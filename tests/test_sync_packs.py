@@ -488,6 +488,8 @@ class Packs(unittest.TestCase):
             def calling(op, payload):
                 if op == "sync.blob":
                     self.offsets.append(payload["offset"])
+                    if getattr(self, "on_blob", None):
+                        self.on_blob()
                 return call(op, payload)
 
             def prog(done, total):
@@ -532,13 +534,44 @@ class Packs(unittest.TestCase):
         self.assertEqual(t["state"], "failed", t)
         self.pull(self.B, self.A)                          # the sync at the app's next start
         self.offsets = []
+        said = []
+
+        def on_blob():
+            # what the task says before the first piece of the second try arrives (the phase-2 review's B 1)
+            if not said:
+                tid = syncpacks._GETTING.get(syncpacks._pair_name("it", "en"))
+                said.append(tasks.get(tid)["done"])
+        self.on_blob = on_blob
+        self.addCleanup(setattr, self, "on_blob", None)
         t = self.tap(self.A)
         self.assertEqual(t["state"], "done", t)
         self.assertEqual(self.offsets[0], cut[0], "it went on from what arrived, not from zero: %s" % self.offsets[:3])
+        self.assertEqual(said, [cut[0]], "the line counts what arrived from the start, never 0 of the size")
         with self.w.on(self.B):
             self.assertEqual(os.listdir(os.path.join(X._home(), syncpacks.PARTS)), [], "no part left behind")
             # a restart that cut it: its recipe says how it goes on (lib/tasks.py resumer)
             self.assertEqual(tasks.get(t["id"])["resume"]["kind"], syncpacks.RESUME_KIND)
+
+    def test_a_computer_that_falls_silent_is_said(self):
+        # the phase-2 review's B 5: an unreachable computer answers nothing; the line says so after SILENT_SAY s
+        self.pack(self.A, extra=self.extra(2))
+        self.pull(self.B, self.A)
+        self._wrap_fetch(lambda done, total: None)
+        old = syncpacks.SILENT_SAY
+        syncpacks.SILENT_SAY = 1
+        self.addCleanup(setattr, syncpacks, "SILENT_SAY", old)
+        said = []
+
+        def on_blob():
+            if len(self.offsets) == 2 and not said:     # the second piece: the computer silent for a while
+                tid = syncpacks._GETTING.get(syncpacks._pair_name("it", "en"))
+                time.sleep(2.6)
+                said.append(tasks.get(tid)["line"])
+        self.on_blob = on_blob
+        self.addCleanup(setattr, self, "on_blob", None)
+        t = self.tap(self.A)
+        self.assertEqual(t["state"], "done", t)
+        self.assertTrue(said and "has not answered for" in said[0] and "what arrived is kept" in said[0], said)
 
 
 if __name__ == "__main__":
