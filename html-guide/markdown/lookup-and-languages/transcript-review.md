@@ -149,7 +149,10 @@ corrections, locks, section and pasted answer drafts on disk. **Continue pending
 transcription** on Videos or Add Video restores them without running anything.
 This works across browser and server restarts. **Use this transcript** or
 discarding the review removes its temporary disk draft. Audio is not retained; a
-local source video must still exist at its original path.
+local source video must still exist at its original path. A review of a video of
+several hours is kept like a short one. If a review cannot be kept on disk, the
+page says why under the transcript and the review stays open while Parseh runs:
+use the transcript, or make room and press **Save & pause** again.
 
 ## Use an external chatbot
 

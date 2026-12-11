@@ -10,8 +10,11 @@ import shutil
 import threading
 
 FORMAT = 1
-LIMIT = 16 << 20
-TOTAL_LIMIT = 256 << 20
+# a0.8.3: one review may be as long as the longest recording (sttjobs.MAX_SAMPLES, twelve hours).
+# 16 MiB was a review of about an hour and a half: a 1 h 40 min film's came back from a paired
+# computer at about 17 MiB, could not be kept, and was then forgotten under the page that showed it
+LIMIT = 256 << 20
+TOTAL_LIMIT = 2 << 30
 RECORD_LIMIT = 100
 TOTAL_AUDIO_LIMIT = 2 << 30
 TOKEN = re.compile(r'^[A-Za-z0-9_-]{16}\Z')
@@ -98,7 +101,7 @@ def save(job):
         record['wave'] = {'rate': wave[0], 'peaks': wave[1]}
     raw = json.dumps(record, ensure_ascii=False, allow_nan=False).encode('utf-8')
     if len(raw) > LIMIT:
-        raise ValueError('This pending review is too large to save')
+        raise ValueError('This pending review is too large to save (%d MB)' % (len(raw) >> 20))
     p = path(job['id'])
     with LOCK:
         p.parent.mkdir(parents=True, exist_ok=True)

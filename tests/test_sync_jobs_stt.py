@@ -215,6 +215,48 @@ class LentTranscription(Lent):
             self.assertEqual(sttjobs.review_media(got["job"]), film, "the review plays the film here")
 
 
+    def lend_film(self, film):
+        with self.on(self.B):
+            got = sttjobs.start({"kind": "film", "path": film}, "fa", TURBO, "auto", lend_to=self.A.id)
+            job = sttjobs.JOBS[got["job"]]
+            self.assertTrue(sttjobs.lend_ask(job))
+        return got["job"], job
+
+    def test_a_loop_that_comes_back_from_an_older_partner_is_not_offered_here(self):
+        # a0.8.3: the partner of the owner's job was at a0.8.2, which has no rule against a
+        # transcript that is one line over and over: the asker applies it where it arrives
+        stt_fakes.configure(self.root, fake={"segments": [[0.5, 4.0, " سلام دنیا"]] + [
+            [5.0 + 3 * i, 7.5 + 3 * i, " خداحافظ"] for i in range(30)]})
+        tok, job = self.lend_film(stt_fakes.write_wav(os.path.join(self.w.B.root, "talk.wav"), 100))
+        with mock.patch.object(sttjobs, "LOOP_RUN", 10 ** 6):        # A applies no rule
+            self.step(self.B, 2)
+        self.assertTrue(self.look(job))
+        st = self.status(tok)
+        self.assertEqual((st["state"], st["code"]), ("failed", "transcript-loops"), st)
+        self.assertIn("the same line again and again", st["error"])
+
+    def test_a_loop_made_on_the_partner_comes_back_in_words(self):
+        stt_fakes.configure(self.root, fake={"segments": [[0.5, 4.0, " سلام دنیا"]] + [
+            [5.0 + 3 * i, 7.5 + 3 * i, " خداحافظ"] for i in range(30)]})
+        tok, job = self.lend_film(stt_fakes.write_wav(os.path.join(self.w.B.root, "talk.wav"), 100))
+        self.step(self.B, 3)
+        self.assertTrue(self.look(job))
+        st = self.status(tok)
+        self.assertEqual(st["state"], "failed", st)
+        self.assertIn("the same line again and again", st["error"])
+
+    def test_a_film_whose_sound_stops_short_is_said_by_the_partner_in_words(self):
+        film = stt_fakes.write_wav(os.path.join(self.w.B.root, "talk.wav"), 60)
+        with open(film, "r+b") as f:
+            f.truncate(44 + 10 * 16000 * 2)
+        tok, job = self.lend_film(film)
+        self.step(self.B, 3)
+        self.assertTrue(self.look(job))
+        st = self.status(tok)
+        self.assertEqual(st["state"], "failed", st)
+        self.assertIn("only 0:10 of it could be read", st["error"])
+
+
 class PartnerSide(Lent):
     def test_the_partner_runs_its_own_pipeline_and_keeps_nothing(self):
         pcm_path = os.path.join(self.w.A.root, "in.pcm")

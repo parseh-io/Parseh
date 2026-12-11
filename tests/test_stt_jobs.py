@@ -613,6 +613,42 @@ class Films(Base):
         self.assertIn("Invalid data", self.log.getvalue())
         self.assertNotIn("Invalid data", json.dumps(s))
 
+    def test_a_film_whose_sound_stops_short_of_what_its_file_says_is_not_transcribed(self):
+        # a0.8.3: a film that did not arrive whole (the header names a minute, the data
+        # stops at ten seconds) is said in words where it is read, and no transcript of
+        # the wrong length is made of it
+        film = self.film(seconds=60)
+        with open(film, "r+b") as f:
+            f.truncate(44 + 10 * 16000 * 2)
+        got = sttjobs.start({"kind": "film", "path": film}, "fa", TURBO, "cpu")
+        s = self.done(got["job"])
+        self.assertEqual((s["state"], s["code"]), ("failed", "film-short"), s)
+        self.assertIn("1:00 long, but only 0:10 of it could be read", s["error"])
+        self.assertEqual(self.records("transcribe"), [], "Whisper never heard it")
+
+    def test_a_film_whose_sound_is_whole_is_heard_as_before(self):
+        s = self.done(self.start_film(seconds=12)["job"])
+        self.assertEqual(s["state"], "done")
+
+    def test_a_transcript_that_is_one_line_over_and_over_is_not_offered(self):
+        # a0.8.3: the owner's 1 h 40 min film came back as real speech for twelve
+        # minutes and then the same line for the rest of the hour
+        segs = [[0.9, 6.0, " inspiring change to deliver a better water future"],
+                [7.0, 12.0, " good morning everyone good evening"]]
+        segs += [[12.0 + 5 * i, 16.0 + 5 * i, " Thank you for watching."] for i in range(40)]
+        self.fake(segments=segs)
+        s = self.done(self.start_film(seconds=220)["job"])
+        self.assertEqual((s["state"], s["code"]), ("failed", "transcript-loops"), s)
+        self.assertIn("From 0:12 to 3:31 the transcript is the same line again and again", s["error"])
+        self.assertIn("Thank you for watching.", s["error"])
+        self.assertIn("40 times", s["error"])
+
+    def test_a_line_said_a_few_times_is_still_a_transcript(self):
+        segs = [[0, 2, " hello there"]] + [[2 + 2 * i, 4 + 2 * i, " yes"] for i in range(6)] \
+            + [[14 + 2 * i, 16 + 2 * i, " and something else %d" % i] for i in range(20)]
+        self.assertIsNone(sttjobs.looping([{"start": a, "end": b, "text": t} for a, b, t in segs], 60))
+        self.assertIsNotNone(sttjobs.looping([{"start": a, "end": b, "text": t} for a, b, t in segs[:7]], 14))
+
     def test_a_film_with_no_sound_is_said(self):
         got = self.start_film(seconds=0)
         s = self.done(got["job"])
@@ -1184,7 +1220,7 @@ class Answers(Base):
             status, body = self.refused(fn, "Z" * 16, *args)
             self.assertEqual((status, body["code"], body["error"]),
                              (404, "no-such-job", "That transcription is not here any more "
-                              "(Parseh may have been restarted)."), name)
+                              "(Parseh may have been restarted): transcribe the video again."), name)
 
     def test_an_unforeseen_failure_is_a_sentence_and_never_a_traceback(self):
         with mock.patch.object(sttjobs, "_tmp", side_effect=RuntimeError("Traceback (most recent "

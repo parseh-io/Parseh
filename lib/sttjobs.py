@@ -89,9 +89,13 @@ MIN_SAMPLES = SAMPLE_RATE // 2              # under half a second is no recordin
 FREE_TO_START = 256 << 20                   # bytes free before a capture may begin
 FREE_TO_GO_ON = 64 << 20                    # and that must remain after each piece
 IDLE = 600.0                                # seconds without a piece: abandoned
-KEEP = 900.0                                # a finished job's answer, in seconds
+KEEP = 900.0                                # a finished job's answer, in seconds (one whose review
+                                            # is kept on disk comes back from there; one whose review
+                                            # could not be kept is never forgotten while Parseh runs)
 KEEP_CANCELLED = 300.0                      # the token of a cancelled one
 MAX_LINE = 64 << 20                         # a line of the worker's, at most
+LOOP_RUN = 5                                # the same line this many times in a row is a loop
+LOOP_SHARE = 0.5                            # and loops over this share of the recording are no transcript
 FELL_BACK = "The graphics card could not start this model, so Parseh continued on the CPU."
 PAGE = "/youtube/add/"
 
@@ -232,7 +236,7 @@ def _named(token, ext):
     itself, so nothing the client sends is ever part of it."""
     if not isinstance(token, str) or not TOKEN_RE.match(token):
         raise Refusal("no-such-job", "That transcription is not here any more "
-                      "(Parseh may have been restarted).", 404)
+                      "(Parseh may have been restarted): transcribe the video again.", 404)
     base = os.path.abspath(_tmp())
     path = os.path.abspath(os.path.join(base, "stt-%s%s" % (token, ext)))
     if os.path.dirname(path) != base:
@@ -285,7 +289,7 @@ def _job(token, missing=True):
     table is looked in; an unknown one is `no-such-job`, or None."""
     if not isinstance(token, str) or not TOKEN_RE.match(token):
         raise Refusal("no-such-job", "That transcription is not here any more "
-                      "(Parseh may have been restarted).", 404)
+                      "(Parseh may have been restarted): transcribe the video again.", 404)
     with LOCK:
         _expire()
         job = JOBS.get(token)
@@ -296,7 +300,7 @@ def _job(token, missing=True):
         if cancelled:
             raise Refusal("cancelled", "Recording was cancelled.", 409)
         raise Refusal("no-such-job", "That transcription is not here any more "
-                      "(Parseh may have been restarted).", 404)
+                      "(Parseh may have been restarted): transcribe the video again.", 404)
     return job
 
 
@@ -363,6 +367,11 @@ def _expire():
     now = _now()
     for token, job in list(JOBS.items()):
         if job["state"] in (DONE, FAILED, REVIEW_CHOICE) and now - (job["finished"] or now) > KEEP:
+            if job.get("draft_save_error") and job["state"] != FAILED:
+                # a0.8.3: ITS REVIEW IS NOWHERE ELSE.  Forgetting it would take the review
+                # away from the page that shows it, and the film with it (the player's
+                # next piece is refused): it stays until it is used, discarded or kept
+                continue
             del JOBS[token]
         elif job["state"] in RECORDING and now - job.get("touched", now) > IDLE:
             _end(job, FAILED, "abandoned", "No sound arrived for %d minutes, so this "
@@ -809,7 +818,7 @@ def status(token):
         tomb = TOMBS.get(token) if isinstance(token, str) else None
     if tomb is None:
         raise Refusal("no-such-job", "That transcription is not here any more "
-                      "(Parseh may have been restarted).", 404)
+                      "(Parseh may have been restarted): transcribe the video again.", 404)
     youtube = tomb["kind"] == "youtube"
     return {"state": CANCELLED, "say": "Recording was cancelled." if youtube
             else "Transcription was cancelled.", "pct": None, "done": 0, "total": None,
@@ -873,7 +882,7 @@ def result(token):
             if isinstance(token, str) and token in TOMBS:
                 raise Refusal("cancelled", "Recording was cancelled.", 409)
         raise Refusal("no-such-job", "That transcription is not here any more "
-                      "(Parseh may have been restarted).", 404)
+                      "(Parseh may have been restarted): transcribe the video again.", 404)
     with LOCK:
         state = job["state"]
         if state == FAILED and job["error"]:
@@ -911,8 +920,12 @@ def _save_pending(job):
         import asrpending
         asrpending.save(job)
         job.pop("draft_save_error", None)
-    except (OSError, ValueError):
-        job["draft_save_error"] = "The pending review could not be saved to disk. Keep this page open; free disk space or use/discard older pending reviews before pausing."
+    except (OSError, ValueError) as e:
+        why = str(e) if isinstance(e, ValueError) else "the disk refused it (%s)" % (e.strerror or e)
+        job["draft_save_error"] = ("The pending review could not be saved to disk: %s. It stays on this "
+                                   "page while Parseh runs. Use the transcript, or free disk space or "
+                                   "use/discard older pending reviews and press Save & pause again."
+                                   % (why[:1].lower() + why[1:]).rstrip("."))
 
 
 def _restore_pending(token):
@@ -2070,10 +2083,64 @@ def _second_pass_incomplete(job):
     p['done'], p['failed'] = len(job['second_pass_completed']), len(p['failures'])
 
 
+def looping(segments, total=None):
+    """A transcript that is one line said over and over -> where it loops, or None.
+
+    THE RULE (a0.8.3, docs/sync.md "Jobs"): LOOP_RUN or more segments in a row
+    with the same words (case, spaces and punctuation aside) make a run; when the
+    runs together cover LOOP_SHARE or more of the recording, the result is not a
+    transcript of the sound -- Whisper given a sound that stops, noise or silence
+    repeats itself -- and it is never offered as one.  `segments`: dicts with
+    start, end, text; `total`: the recording's seconds (else the last end)."""
+    rows = []
+    for s in segments or []:
+        if not isinstance(s, dict) or not isinstance(s.get("text"), str):
+            continue
+        a, b = _num(s.get("start")), _num(s.get("end"))
+        if a is None:
+            continue
+        rows.append((a, b if b is not None else a, s["text"]))
+    if not rows:
+        return None
+    length = max(_num(total) or 0.0, max(r[1] for r in rows))
+    if length <= 0:
+        return None
+
+    def key(text):
+        return " ".join(re.findall(r"\w+", text.casefold()))
+
+    runs, i = [], 0
+    while i < len(rows):
+        k, j = key(rows[i][2]), i + 1
+        while j < len(rows) and k and key(rows[j][2]) == k:
+            j += 1
+        if k and j - i >= LOOP_RUN:
+            runs.append((rows[i][0], rows[j - 1][1], rows[i][2].strip(), j - i))
+        i = j
+    covered = sum(max(0.0, b - a) for a, b, _t, _n in runs)
+    if not runs or covered < LOOP_SHARE * length:
+        return None
+    longest = max(runs, key=lambda r: r[3])
+    return {"start": runs[0][0], "end": runs[-1][1], "text": longest[2], "times": sum(r[3] for r in runs),
+            "covered": covered, "length": length}
+
+
+def loop_say(found):
+    line = found["text"] if len(found["text"]) <= 80 else found["text"][:77].rstrip() + "…"
+    return ("From %s to %s the transcript is the same line again and again (\u201c%s\u201d, %d times): "
+            "that is not a transcript of the sound, so it was not kept. Check that the video plays to its "
+            "end with its sound, then transcribe it again, if need be with another model."
+            % (_clock(found["start"]), _clock(found["end"]), line, found["times"]))
+
+
 def _finish(job, msg):
     """Both Whisper stages ended; retain source text and offer explicit review."""
     import sttpanel
     segs = _segments(job, msg)
+    found = looping(segs, job.get("total"))
+    if found:
+        _end(job, FAILED, "transcript-loops", loop_say(found))
+        return
     text, notes = sttpanel.segments_to_panel(segs)
     facts = sttpanel.facts(text, job["lang"]) if text.strip() else {"captions": 0}
     if not facts["captions"]:
@@ -2410,6 +2477,13 @@ def _adopt(job, record):
     got = record.get("job") or {}
     if not isinstance(got.get("text"), str) or not got.get("review_evidence"):
         _end(job, FAILED, "lent-lost", "The transcript that came back could not be read.")
+        return
+    # the rule again where it arrives: a partner of an older Parseh does not apply it
+    source = got.get("whisper_source") if isinstance(got.get("whisper_source"), dict) else {}
+    found = looping(source.get("segments") or (got.get("review_evidence") or {}).get("segments"),
+                    got.get("total"))
+    if found:
+        _end(job, FAILED, "transcript-loops", loop_say(found))
         return
     timings = record.get("timings")
     if isinstance(timings, dict):

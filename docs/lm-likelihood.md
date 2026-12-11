@@ -240,9 +240,11 @@ skips locks, incomplete mandatory coverage and top-score ties, and changes only
 the draft. Manual and accepted edits survive switching methods.
 
 Pending reviews are atomically saved under
-`youtube/videos/.pending-transcriptions/`, with a versioned format and a 16 MiB
-record bound, a 256 MiB total budget and a 100-record limit. Existing drafts
-are never deleted to make room; a full store is reported. Only allowlisted source/evidence/review fields, held timing,
+`youtube/videos/.pending-transcriptions/`, with a versioned format and a 256 MiB
+record bound (a0.8.3: it was 16 MiB, under a 1 h 40 min film's review), a 2 GiB
+total budget and a 100-record limit. Existing drafts
+are never deleted to make room; a full store is reported, with the reason, and
+the review it could not keep stays in memory while Parseh runs (docs/sync.md, Jobs). Only allowlisted source/evidence/review fields, held timing,
 waveform peaks and browser draft data are retained, never temporary audio,
 credentials, executables or processes. The directory is protected from static
 HTTP serving and excluded from Git. At most 100 drafts are listed; each draft
