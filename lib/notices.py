@@ -345,6 +345,13 @@ def _translator_works(who):
                 "on the computer Parseh runs on" if P.get("runs") == "server" else "inside the page")
         # the title is escaped by work(): the name goes in as it is written (it was escaped twice, and read
         # "&middot;" and an escaped apostrophe on the page, once there were two translators)
+        own = getattr(p, "licences", None)
+        if own is not None:
+            # A PROVIDER WHOSE MODELS ARE UNDER DIFFERENT LICENCES names each (lib/translators.py licences())
+            for title, what, whose, licence in translators._safe(own, default=[]) or []:
+                out.append(work(title, what + " What translates a chunk, or a sentence of the Words door nobody "
+                                "translated, when you ask.", esc(whose), licence_link(licence)))
+            continue
         out.append(work("Translation models" + (" \u00b7 %s" % P["name"] if many else ""),
                         "%s, in %s: what translates a chunk, or a sentence of the Words door nobody "
                         "translated, when you ask." % (each, folder), *who["model:" + P["id"]]))

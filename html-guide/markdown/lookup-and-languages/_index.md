@@ -39,7 +39,8 @@ its script, its fonts, its passes, its transliteration.
    words of your chunk.
 5. [A translation model in the page](translation-model.md) — the whole
    sentence read by a machine, inside your browser, with your chunk's share
-   of it marked.
+   of it marked. In the Parseh app, [OPUS-MT's large models](opus-mt.md)
+   are one more translator, run by the app on the device.
 6. [Synonyms for the machine's reading](synonyms.md) — how the mark finds
    *begin* where the dictionary said *start*.
 

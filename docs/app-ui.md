@@ -1082,7 +1082,10 @@ them (`lib/lookuppage.py` `translatorRows`, `lib/appsettings.js` `trRow`), each 
   works.* where its `memory` is given; its maker and licence (the licences page's own credit), and *Its licence
   allows non-commercial use only.* where the licence is (`translators.noncommercial`).
 * **Get** (the same sheet: size, room, mobile data) and **Remove** (the dialog says first, for a `shared` one, that
-  it goes for every pair), through `getmodel` / `dropmodel` with `provider`.
+  it goes for every pair), through `getmodel` / `dropmodel` with `provider`. A model that serves several directions
+  (OPUS-MT's, `lib/getopusmt.py`): the sheet of a second direction says *nothing to download: its files are on this
+  device already, for another of its directions*, and Remove says first *Its files stay on this device for French →
+  English, which the same model translates.* (the row's `keeps_for`) in place of the size to download again.
 * Where two or more are here for the direction, the one in use says *● In use* (*, as you chose* after a choice),
   and each other one has **Use this one** (`POST /mt/api/prefer`).
 * A translator that cannot have the pair: *– No model* and its `why_none` (the first translator's: its models go to

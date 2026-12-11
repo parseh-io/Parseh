@@ -34,8 +34,10 @@
                                                 translation}, fail: "" | "memory" | "files" | "runtime"}.  about,
                                                 load, translate, unload answer from that table, in the page; a
                                                 sentence not in it answers "[<model>] <sentence>"; `fail` makes
-                                                load and translate reject with that code.  Every call is written
-                                                in window.__parsehTranslatorCalls
+                                                load and translate reject with that code.  A `spec` without every
+                                                key docs/app.md lists is refused.  Every call is written in
+                                                window.__parsehTranslatorCalls: ['load', model, spec],
+                                                ['translate', model, texts, spec], ['unload', model]
 
    `bytes` may be a Blob, an ArrayBuffer, a typed array, or a string (UTF-8 text). */
 (function () {
@@ -98,18 +100,31 @@
       e.code = code;
       return Promise.reject(e);
     }
-    function spec(s) { return s && typeof s === 'object' && s.kind ? null : 'a model\'s spec has a kind'; }
+    // THE SPEC AS docs/app.md DESCRIBES IT, every key there: a page that sends less is refused, as the app would
+    var KEYS = ['kind', 'format', 'direction', 'encoder', 'decoder', 'decoder_form', 'source_spm', 'target_spm', 'vocab',
+                'vocab_size', 'pad_id', 'eos_id', 'unk_id', 'decoder_start_id', 'bar_ids', 'target_token',
+                'target_token_id', 'layers', 'heads', 'head_dim', 'd_model', 'max_len', 'max_ratio', 'max_extra',
+                'beams', 'no_repeat_ngram'];
+    function spec(s) {
+      if (!s || typeof s !== 'object' || s.kind !== 'marian') return 'a model\'s spec has the kind "marian"';
+      var missing = KEYS.filter(function (k) { return !(k in s); });
+      if (missing.length) return 'a model\'s spec lacks ' + missing.join(', ');
+      if (s.decoder_form !== 'merged') return 'the decoder is the merged one';
+      if (!Array.isArray(s.bar_ids) || s.bar_ids.indexOf(s.pad_id) < 0) return 'the pad id is barred from the output';
+      if ((s.target_token === '') !== (s.target_token_id === null)) return 'a target token comes with its id';
+      return null;
+    }
     return Object.freeze({
       about: function () { calls.push(['about']); return Promise.resolve({engine: 'onnxruntime', version: 'launcher', kinds: ['marian']}); },
       load: function (model, s) {
-        calls.push(['load', model]);
+        calls.push(['load', model, s]);
         if (spec(s)) return Promise.reject(new Error(spec(s)));
         if (t.fail) return refuse(t.fail);
         loaded = String(model);
         return Promise.resolve(true);
       },
       translate: function (model, s, texts) {
-        calls.push(['translate', model, (texts || []).slice()]);
+        calls.push(['translate', model, (texts || []).slice(), s]);
         if (spec(s)) return Promise.reject(new Error(spec(s)));
         if (!Array.isArray(texts)) return Promise.reject(new Error('texts is a list of strings'));
         if (t.fail) return refuse(t.fail);

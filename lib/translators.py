@@ -62,6 +62,14 @@ and the functions
                            that runs a program of its own is not there in the app mode, one the app runs is
                            there only in it.  A provider that is not present is not listed, not offered, not
                            credited on this machine
+    kept()                 bytes it keeps here (optional): for a provider one of whose downloads serves SOME of
+                           its directions (a model for French, Italian and Catalan into English), each download
+                           counted once; without it, `shared` counts the largest once and the others add up
+                           direction by direction
+    shares(a, b)           [(x, y)] the other directions installed here that the same download serves (optional,
+                           with kept()): removing a -> b keeps the files for them, and the page says so
+    licences()             [(title, what, whose, licence)] one licences-page entry per model (optional), for a
+                           provider whose models are under different licences; else PROVIDER's one entry
 
 The first one, lib/getmt.py, has shipped since a0.3.2; lib/getquickmt.py and lib/getnllb.py (a0.8.3) run in
 CTranslate2 on a computer (lib/ct2translate.py).  ADDING ONE is docs/languages.md's "Adding a
@@ -108,7 +116,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 # THE REGISTRY: the providers' modules, in the order they are asked
-ORDER = ("getmt", "getquickmt", "getnllb")
+ORDER = ("getmt", "getquickmt", "getnllb", "getopusmt")
 ENV = "PARSEH_TRANSLATORS"
 
 MT_DIR = os.path.join(ROOT, "mt")
@@ -491,6 +499,8 @@ def rows(a, b):
     [{"provider", "name", "source", "licence", "runs", "needs", "shared", "memory", "can", "why_none",
     "installed", "size", "in_use", "chosen", "noncommercial", "reliability"...}], in the registry's order.
     "in_use": the one that makes the line today; "chosen": the person chose it for this direction;
+    "keeps_for": the other directions got here whose model is this direction's too (its `shares(a, b)`), for which
+    a removal keeps the files;
     "noncommercial": its licence allows non-commercial use only (said plainly on the row)."""
     use = serving(a, b)
     want = prefer(a, b)
@@ -500,7 +510,9 @@ def rows(a, b):
         ok = bool(a and b and a != b and _safe(p.can, a, b))
         have = ok and _safe(p.available, a, b)
         f = getattr(p, "why_none", None)
-        out.append(dict(credit(p), runs=P.get("runs", "page"), needs=str(P.get("needs") or ""),
+        sh = getattr(p, "shares", None)
+        keeps = ["%s-%s" % d for d in (_safe(sh, a, b, default=[]) or [])] if (have and sh) else []
+        out.append(dict(credit(p), runs=P.get("runs", "page"), needs=str(P.get("needs") or ""), keeps_for=keeps,
                         shared=bool(P.get("shared")), memory=int(P.get("memory") or 0), can=ok,
                         why_none="" if ok else (_safe(f, a, b, default="") if f else ""),
                         installed=bool(have), size=_safe(p.size, a, b, default=0) if have else 0,
@@ -523,6 +535,10 @@ def kept():
     direction (`shared`) is counted once however many directions it has, the others direction by direction."""
     total = 0
     for p in providers():
+        own = getattr(p, "kept", None)
+        if own is not None:
+            total += _safe(own, default=0) or 0
+            continue
         sizes = [_safe(p.size, a, b, default=0) or 0 for a, b in _safe(p.installed, default=[])]
         total += (max(sizes) if sizes else 0) if p.PROVIDER.get("shared") else sum(sizes)
     return total
