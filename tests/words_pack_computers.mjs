@@ -149,6 +149,26 @@ try {
     const after = await until(async () => { const s = await state(B); return s.pack.words === before + 2 ? s : null; }, 30000,
       "A's newer pack on B");
     check(after.pack.state === 'current' && after.pack.fetched_from_id === aId, "the next sync brought A's newer pack, unasked");
+    // c2 (a0.8.3, the brief's section 3): the pack A made was built by older rules (its meta `rules`, carried inside
+    // it) and A offers nothing newer: B, a computer, can build it again from sentences of its own -- the page says why
+    // and offers it on a button (B has no sentences: "Get the sentences and build", primary), never a command
+    const rulesOf = v => py(['-c', 'import sqlite3, sys; c = sqlite3.connect(sys.argv[1]); ' +
+      'c.execute("UPDATE meta SET value = ? WHERE key = \'rules\'", (sys.argv[2],)); c.commit()', PACK, String(v)]);
+    await rulesOf(1);
+    await page.reload();
+    const old = page.locator('[data-pack-state="behind"]');
+    await old.waitFor({timeout: 20000});
+    const oldSaid = await old.innerText();
+    check(await old.getAttribute('data-pack-action') === 'build' && /a0\.8\.3 rules/.test(oldSaid) &&
+      /needs the sentences/.test(oldSaid), 'a pack A built by older rules: behind, built again here, and why: ' + oldSaid);
+    const again = page.locator('[data-status] [data-get-corpus][data-and-build]');
+    check(await again.count() === 1 && await again.evaluate(b => b.tagName === 'BUTTON' && b.classList.contains('wd-primary')),
+      'the way to build it again is a button on the page, the primary one: ' + await again.innerText().catch(() => ''));
+    check(!/python|install\.sh|\$ /.test(await page.locator('[data-status]').innerText()), 'and no command to copy');
+    if (SHOTS) await page.screenshot({path: `${SHOTS}/${form}-c2-old-rules.png`, fullPage: true});
+    const rulesNow = await new Deno.Command(PY, {args: ['-c', 'import sys; sys.path.insert(0, "lib"); import wordpack; print(wordpack.PACK_RULES)'],
+      stdout: 'piped'}).output();
+    await rulesOf(new TextDecoder().decode(rulesNow.stdout).trim());
     // d
     Deno.mkdirSync(`${B.tree}/words/it-en/schedule`, {recursive: true});
     const SCHED = `${B.tree}/words/it-en/schedule/cane.json`;

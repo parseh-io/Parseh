@@ -186,6 +186,41 @@ def detokenize(words):
     return out
 
 
+# THE SPLIT APOSTROPHE (fixes.md 20): OPUS cut English's contractions at the apostrophe and the words were joined
+# with a space after it ("haven’ t", "Syria’ s"), which made "haven" a word to learn.  Only English's own endings
+# after a letter: a closing quotation mark followed by a word ("‘mondo’ sto") is left alone.
+_SPLIT_APOSTROPHE = re.compile(r"(?<=[A-Za-z])([\u2019'])\s+(s|t|d|ll|re|ve|m)\b", re.I)
+# A SENTENCE THAT ENDS IN A COLON OR A COMMA (fixes.md 20): the lead-in of a quotation the import left out, or a
+# sentence cut at a comma (Chinese's ， and 、, Arabic's ،).  Ranked last by the pack (wordpack RULE_GV_CUT).
+_CUT_ENDS = (":", ",", "\uff1a", "\uff0c", "\u3001", "\u060c")
+
+
+def mend_credit(line):
+    """A credit line kept by a corpus fetched before a0.8.3 (fixes.md 11 (b)), which named the other side's
+    translator on an original: "“T”, by A, translated by Y — “T2”, by B, translated by Y; ..." -> the first half
+    without it.  A pair of one translation (not pivoted) has a translator on one side only, so a name on both is
+    the old mistake."""
+    head, sep, rest = (line or "").partition(" — ")
+    if not sep:
+        return line
+    mine = re.search(r", translated by ([^,;—]+)$", head)
+    other = re.search(r", translated by ([^,;—]+?)(?:;|$)", rest)
+    if mine and other and mine.group(1).strip() == other.group(1).strip():
+        return head[:mine.start()] + sep + rest
+    return line
+
+
+def close_apostrophe(text):
+    """English's split contraction closed: "haven’ t" -> "haven’t"; anything else as it is."""
+    return _SPLIT_APOSTROPHE.sub(r"\1\2", text or "") if text else text
+
+
+def cut_off(text):
+    """Whether a sentence ends in a colon or a comma (a closing quotation mark or bracket after it counted too)."""
+    t = (text or "").rstrip().rstrip("\"'\u201d\u2019\u00bb)]").rstrip()
+    return t.endswith(_CUT_ENDS)
+
+
 def _text(s, spaced=True):
     """A sentence's words joined as they were written: a word whose closing
     tag is followed by a space had a space after it.  In a file that kept no
@@ -193,12 +228,12 @@ def _text(s, spaced=True):
     written against a word put back against it."""
     words = [w.text or "" for w in s.iter("w")]
     if not spaced:
-        return outside.clean(detokenize(words))
+        return close_apostrophe(outside.clean(detokenize(words)))
     out = []
     for w in s.iter("w"):
         out.append(w.text or "")
         out.append(" " if (w.tail or "").startswith(" ") else "")
-    return outside.clean("".join(out))
+    return close_apostrophe(outside.clean("".join(out)))
 
 
 # ------------------------------------------------------------ meaning
@@ -305,7 +340,9 @@ def candidates(code, gloss, link_data, docs_of, counts=None):
             pivoted = bool(s_src["translator"] and s_dst["translator"])
             cred = {"collection": NAME, "licence": LICENCE,
                     "title": s_src["title"], "author": s_src["author"],
-                    "translator": s_src["translator"] or s_dst["translator"],
+                    # the translator of THIS side only (fixes.md 11 credits (b)): an original names none, and
+                    # the other side's translator is named with the other side
+                    "translator": s_src["translator"],
                     "title_other": s_dst["title"], "author_other": s_dst["author"],
                     "translator_other": s_dst["translator"],
                     "link": s_src["url"], "link_other": s_dst["url"]}

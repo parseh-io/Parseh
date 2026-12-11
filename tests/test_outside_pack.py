@@ -81,6 +81,8 @@ class Outside(Tree):
                                                                                  "licence": "CC BY 3.0"}),
                      ("covost", 0, "CoVoST 2", "CC0", "pairs", COVOST_CREDIT)])
 
+    @patch.object(wordpack, "RULE_NO_MEANING_FEW", False)   # (fixes.md 28: its words have no meaning and few sentences)
+    @patch.object(wordpack, "RULE_LEVEL1_LENGTH", False)    # (fixes.md 9: its level-1 sentences are long)
     def test_a_later_group_takes_only_the_places_left_open(self):
         # Global Voices' sentences come after Tatoeba's three, the short one too, which a long sentence of a
         # later group would otherwise have pushed out (a 4-word sentence only while the word is short of three)
@@ -91,6 +93,8 @@ class Outside(Tree):
         self.assertEqual(sorted(srcs[3:]), sorted(s for s, _d in GV_FORNO), srcs)
         self.assertEqual([json.loads(s["origin"]).get("collection") for s in got[3:]], ["globalvoices"] * 2)
 
+    @patch.object(wordpack, "RULE_NO_MEANING_FEW", False)   # (fixes.md 28: its words have no meaning and few sentences)
+    @patch.object(wordpack, "RULE_LEVEL1_LENGTH", False)    # (fixes.md 9: its level-1 sentences are long)
     def test_a_pair_from_outside_names_its_collection_and_its_credit(self):
         self.forno(more=[("Ieri la torta nel forno era buona per tutti.", "Yesterday the cake in the oven was good "
                           "for everyone.", "covost", 0, "covost:it_en:x1", None, 0),
@@ -121,6 +125,7 @@ class Outside(Tree):
         self.assertGreaterEqual(used["globalvoices"]["sentences"], 1)
         self.assertGreaterEqual(used["covost"]["words"], 1)
 
+    @patch.object(wordpack, "RULE_NO_MEANING_FEW", False)   # (fixes.md 28: its words have no meaning and few sentences)
     def test_a_global_voices_pair_translated_on_both_sides_is_pivoted(self):
         # (a pivoted pair is read for a word its direct ones leave short of three)
         self.forno(gv=[], more=[(GV_FORNO[0][0], GV_FORNO[0][1], "globalvoices", 2, "globalvoices:p:1", GV_CREDIT, 1)],

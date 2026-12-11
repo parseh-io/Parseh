@@ -62,6 +62,8 @@ HARNESSES = {
     "words_f_harness.py": "words_harness.py",
     # a0.8.3: which books and videos a pack uses (tests/words_shelf.mjs); it also points the shelf at its tree
     "words_shelf_harness.py": "words_harness.py",
+    # a0.8.3: the Words evaluation's fixes on the page (tests/words_fixes_page.mjs)
+    "words_fixes_page_harness.py": "words_f_harness.py",
     # a0.8.0 6.8: the outside collections' fake server and a Spanish-English tree (tests/words_outside.mjs)
     "outside_harness.py": "cardkit_harness.py",
     "decks_harness.py": "redirects",

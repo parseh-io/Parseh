@@ -15,6 +15,7 @@ import sys
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, HERE)
 from words_fixture import S, W, make                       # noqa: E402
+import wordpack                                                # noqa: E402
 
 SYL = ["ma", "pe", "lo", "si", "ru", "ta", "no", "ve"]
 PICTS = [2317, 2400, 2500, 2501, 2502, 2503, 2504, 2505]
@@ -54,7 +55,7 @@ def spanish(path):
     c = make(path, "es", "en", spanish_words(),
              bands=[{"level": lv, "words": 12, "usable": 12, "ready": True} for lv in (1, 2, 3)])
     c.execute("INSERT OR REPLACE INTO meta VALUES ('shelf', ?)", (json.dumps({"video:v1": "Mi vídeo"}),))
-    c.execute("INSERT OR REPLACE INTO meta VALUES ('rules', '1')")
+    c.execute("INSERT OR REPLACE INTO meta VALUES ('rules', ?)", (str(wordpack.PACK_RULES),))
     c.commit()
     return c
 
@@ -79,6 +80,6 @@ def arabic(path):
                                                  "thing %d" % i, "thing %d" % i, ref="tatoeba:%d-%d" % (1000 + i, 1100 + i))],
                        level=1))
     c = make(path, "ar", "en", words, bands=[{"level": 1, "words": 26, "usable": 26, "ready": True}])
-    c.execute("INSERT OR REPLACE INTO meta VALUES ('rules', '1')")
+    c.execute("INSERT OR REPLACE INTO meta VALUES ('rules', ?)", (str(wordpack.PACK_RULES),))
     c.commit()
     return c

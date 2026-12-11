@@ -102,10 +102,12 @@ def _mtime(path):
 def _behind(code, gloss, meta, pack_time):
     """Why a pack built HERE is behind what is installed here now, or ""."""
     import corpus
-    if wordpack.rules_of(meta) < wordpack.PACK_RULES:
+    old = wordpack.rules_lacked(meta)
+    if old:
         # BUILT BY OLDER RULES (wordpack.PACK_RULES): the same format, read as it is, but a word may be taught
-        # there with a meaning its sentence does not have (a0.8.1, workstream 3)
-        return "it was built before Parseh kept each sentence to the meaning its translation gives"
+        # there with a meaning its sentence does not have (rules 1, a0.8.1, workstream 3), or with what the
+        # a0.8.3 fixes of the Words evaluation took out (rules 2)
+        return old
     cpath = corpus.path_for(code, gloss)
     if os.path.isfile(cpath):
         built = (corpus.about(code, gloss) or {}).get("built", "")
@@ -152,7 +154,9 @@ def pack_state(code, gloss):
 
     `corpus` says whether this Parseh has the pair's sentences; `fetched_from` names the computer a device's pack
     came from (and `fetched_from_id` is its install id); `action` is what brings a pack that is behind up to date:
-    built again here (a computer), or the next sync with that computer (a device, which never builds)."""
+    built again here (a computer), the next sync with that computer (a device, which never builds), or -- a
+    fetched pack built by older rules (wordpack.PACK_RULES) whose computer offers nothing newer, on a device --
+    "maker": that computer must assemble it again (a0.8.3)."""
     import corpus
     code, gloss = check_pair(code, gloss)
     path = wordpack.path_for(code, gloss)
@@ -179,6 +183,16 @@ def pack_state(code, gloss):
         # computer's own sentences or dictionary say of it is beside the point -- it was not made from them
         import syncpacks
         why, action = syncpacks.newer(code, gloss, meta), "sync"
+        old = "" if why else wordpack.rules_lacked(meta)
+        if old and _device():
+            # A FETCHED PACK BUILT BY OLDER RULES (a0.8.3), whose computer offers nothing newer: the rules travel
+            # inside the pack's meta, so the copy says what its maker's would.  A device cannot build: the
+            # computer that made it must assemble it again (action "maker"), and the sync then brings it
+            why, action = "%s; %s must assemble it again, and the new one comes with the sync" % (
+                old, meta.get("fetched_from") or "the computer it came from"), "maker"
+        elif old:
+            # a computer that fetched it can build it again here, from its own sentences
+            why, action = old, "build"
     else:
         why, action = _behind(code, gloss, meta, _mtime(path)), "build"
     out.update(state="behind" if why else "current", why=why, action=action if why else "")

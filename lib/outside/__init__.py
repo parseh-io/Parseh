@@ -283,6 +283,19 @@ def wrong_language(code, gloss, src, dst):
 
 
 # -------------------------------------------------------- what the pack shows
+# CoVoST's credit, by the side the learner studies (fixes.md 11 credits (a)): in the half of CoVoST whose sentence
+# is the language learned (`fa_en` for Persian), the translation beside it is CoVoST's; in the other half (`en_fa`),
+# the sentence studied is CoVoST's translation of a Common Voice sentence, which stands beside it.  Before a0.8.3
+# every row said the first, the reverse of the truth on 89 % of the Persian pack's sentences.
+COVOST_CREDIT = "The translation from CoVoST 2 (Wang, Wu, Pino, 2020), CC0; the sentence from Mozilla Common Voice, CC0"
+COVOST_CREDIT_TRANSLATED = ("The sentence is CoVoST 2's translation (Wang, Wu, Pino, 2020), CC0, of the one beside "
+                            "it, from Mozilla Common Voice, CC0")
+
+
+def covost_credit(studied_is_translation):
+    return COVOST_CREDIT_TRANSLATED if studied_is_translation else COVOST_CREDIT
+
+
 def origin_fields(credit):
     """What a sentence's origin carries for the ⓘ sheet, out of a reader's
     credit: {"name", "credit", "link", "link_other", "cite", "licence"},
@@ -294,7 +307,7 @@ def origin_fields(credit):
     out = {}
     if coll == "CoVoST 2":
         out["name"] = "CoVoST 2"
-        out["credit"] = "The translation from CoVoST 2 (Wang, Wu, Pino, 2020), CC0; the sentence from Mozilla Common Voice, CC0"
+        out["credit"] = covost_credit(c.get("studied") == "translation")
         out["link"] = c.get("link", "")
     elif coll in ("Global Storybooks", "StoryWeaver"):
         bits = ["“%s”" % c["title"]] if c.get("title") else []

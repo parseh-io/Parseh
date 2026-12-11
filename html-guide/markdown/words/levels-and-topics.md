@@ -75,6 +75,12 @@ teaches. The other words of the sentence are commoner, so a sentence of
 Level 2 asks you to know Level 1. Among a word's sentences, the door
 prefers those whose other words you have already studied.
 
+**Level 1 sentences are short**: eight different words at most. A longer
+one is used for a word of Level 1 only when it has fewer than three
+sentences otherwise, and after all of them. A Wiktionary example is held
+to its word's level the same way: one with more harder words than a
+sentence of that level may hold comes last.
+
 **New words come in a useful order.** Inside a level, the door first
 teaches the word that makes the most sentences readable, given what you
 know.

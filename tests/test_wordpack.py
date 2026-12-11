@@ -30,6 +30,7 @@ import getsyn        # noqa: E402
 import lookup        # noqa: E402
 import analyzer  # noqa: E402
 import wordpack      # noqa: E402
+import wordsense     # noqa: E402
 import wordstore     # noqa: E402
 import ytpages       # noqa: E402
 
@@ -141,6 +142,11 @@ def make_dict(path, entries, examples=None, topics=None, meta=None):
     c.close()
 
 
+# the meanings as a0.8.2's sorter kept them (fixes.md 1 holds the new rules: tests/test_words_fixes_build.py)
+OLD_SORTER = patch.multiple(wordsense, RULE_SORT_HIGHLIGHT=False, RULE_SORT_DICTIONARY_ONLY=False,
+                            RULE_SORT_NOT_COMMON=False)
+
+
 class Tree(unittest.TestCase):
     """A temporary Parseh tree every module is pointed at."""
 
@@ -199,6 +205,7 @@ PIANO_FLOOR = [
 
 
 class Sentences(Tree):
+    @patch.object(wordpack, "RULE_LEVEL1_LENGTH", False)     # (fixes.md 9 off: the caps are tested)
     def test_senses_split_by_translation_with_the_word_as_written(self):
         self.corpus("it", "en", PIANO_PLAN + PIANO_FLOOR + FILLER_IT)
         c = self.build()
@@ -254,6 +261,7 @@ class Sentences(Tree):
         self.assertEqual(wordpack.about("it", "en")["has"]["alternatives"],
                          c.execute("SELECT COUNT(*) FROM alt").fetchone()[0])
 
+    @patch.object(wordpack, "RULE_LEVEL1_LENGTH", False)     # (fixes.md 9 off: the caps are tested)
     def test_near_duplicates_and_the_cap_of_five(self):
         rows = list(PIANO_PLAN)
         rows.append(("Il nostro piano per domani è molto semplice!", "Our plan for tomorrow is very simple!"))
@@ -321,6 +329,7 @@ class Sentences(Tree):
         self.assertEqual(sum(1 for x in srcs if x.startswith("Il nostro piano per domani")), 1, srcs)
         self.assertEqual(len(srcs), 4, srcs)
 
+    @patch.object(wordpack, "RULE_NO_MEANING_FEW", False)   # (fixes.md 28: its words have no meaning and few sentences)
     def test_a_sentence_whose_rarest_word_it_is_comes_first(self):
         # a0.8.0 review: the word being taught is the rarest of its sentence where the sentences allow
         a = ("Il gatto vede il topo nel giardino.", "The cat sees the mouse in the garden.")
@@ -335,6 +344,8 @@ class Sentences(Tree):
         self.assertEqual([s["src"] for s in self.sents(c, "gatto")], [b[0], a[0]])
         self.assertEqual([s["src"] for s in self.sents(c, "topo")], [a[0]])
 
+    @patch.object(wordpack, "RULE_NO_MEANING_FEW", False)   # (fixes.md 28: its words have no meaning and few sentences)
+    @patch.object(wordpack, "RULE_LEVEL1_LENGTH", False)    # (fixes.md 9: its level-1 sentences are long)
     def test_short_sentences_only_to_reach_three(self):
         rows = [("Il piano è pronto.", "The plan is ready."),
                 ("Ecco il piano.", "Here is the plan."),
@@ -348,6 +359,7 @@ class Sentences(Tree):
         self.assertTrue(all(s["words"] >= wordpack.SENT_SHORT_WORDS for s in got))
         self.assertNotIn("Ecco il piano.", [s["src"] for s in got])   # 3 words: never
 
+    @patch.object(wordpack, "RULE_NO_MEANING_FEW", False)   # (fixes.md 28: its words have no meaning and few sentences)
     def test_a_word_is_taught_only_in_its_own_band(self):
         rare = ("Il piano di Tom prevede uno zeppelin argentato.",
                 "Tom's plan includes a silver zeppelin.")
@@ -379,6 +391,7 @@ class Sentences(Tree):
             f.write("\n".join(common) + "\n")
         return len(common)
 
+    @OLD_SORTER     # (a0.8.2's sorter: fixes.md 1's rules A, B, C off)
     def test_one_harder_word_lets_a_sentence_serve_a_commoner_word_glossed(self):
         # A5: a sentence with ONE word harder than piano's band serves piano, after piano's own-band
         # sentences, and says which word to gloss, where, and with the meaning the pack gives it;
@@ -422,6 +435,7 @@ class Sentences(Tree):
         # zeppelin's own sentences need no help
         self.assertTrue(all(x["help"] == "" for x in self.sents(c, "zeppelin")))
 
+    @OLD_SORTER     # (a0.8.2's sorter: fixes.md 1's rules A, B, C off)
     def test_a_second_harder_word_only_for_a_word_short_of_three(self):
         # brief 1.4 (the owner, 2026-12-04): a sentence with two harder words serves a word every other
         # sentence leaves short of three, after them, both words glossed on a tap; a word with three
@@ -521,6 +535,7 @@ class Sentences(Tree):
                                 wordpack.LENGTH_FLOOR)
         self.assertEqual(wordpack.lengths_from({8: 100})["by"], "default")
 
+    @patch.object(wordpack, "RULE_NO_MEANING_FEW", False)   # (fixes.md 28: its words have no meaning and few sentences)
     def test_names_written_with_a_capital_are_not_words(self):
         rows = [("Ieri %s è andato al mercato con sua madre." % "Marco", "Yesterday Marco went to the market with his mother."),
                 ("Domani anche Marco viene alla festa da noi.", "Tomorrow Marco is coming to the party too."),
@@ -568,6 +583,7 @@ class Sentences(Tree):
             self.build()
         self.assertTrue(wordpack.about("it", "en")["bands"][0]["ready"])
 
+    @patch.object(wordpack, "RULE_NO_MEANING_FEW", False)   # (fixes.md 28: its words have no meaning and few sentences)
     def test_a_frequency_list_sets_the_rank(self):
         self.corpus("it", "en", PIANO_PLAN + FILLER_IT)
         # a list holds the corpus's words, as a real one does (FREQ_COVER: a list of other words is left unused)
@@ -665,6 +681,7 @@ class WithDictionary(Tree):
         self.assertEqual(s["src"][s["at"]:s["at"] + s["len"]], "diede via")
         self.assertNotIn("via", json.loads(s["others"]))
 
+    @patch.object(wordpack, "RULE_NO_MEANING_FEW", False)   # (fixes.md 28: its words have no meaning and few sentences)
     def test_a_word_s_key_is_the_same_in_every_pair_of_its_language(self):
         # the specification, "A stable key, no pair id": a word's key is its folded headword, the same in
         # Italian in English and Italian in French, so its schedule follows it from one pair to the other
@@ -697,6 +714,7 @@ class WithDictionary(Tree):
         has = wordpack.about("it", "en")["has"]
         self.assertTrue(has["examples"] and has["topics"])
 
+    @patch.object(wordpack, "RULE_NO_MEANING_FEW", False)   # (fixes.md 28: its words have no meaning and few sentences)
     def test_no_examples_for_another_gloss_and_older_dictionaries(self):
         self.corpus("it", "fr", [("Il mio cane corre sempre dietro ai gatti.", "Mon chien court toujours après les chats.")])
         ex = [(1, 0, "Il mio cane dorme sempre sul divano.", "My dog always sleeps on the sofa.", "")]
@@ -735,6 +753,7 @@ class WithDictionary(Tree):
         self.assertEqual(wordpack.about("it", "en")["has"]["used"]["pivots"], 1)
 
 
+    @patch.object(wordpack, "RULE_LEVEL1_LENGTH", False)     # (fixes.md 9 off: the caps are tested)
     def test_pivots_for_a_word_short_of_three_after_its_direct_pairs(self):
         # brief 1.2: pivoted pairs were read only for a word with no sentence at all (Persian used 970
         # of its corpus's 6,973).  Now a word the direct pairs leave short of three reads them, after
@@ -787,6 +806,7 @@ class Trust(Tree):
     """The checks that keep a wrong translation out (2026-12-03, measured on the owner's
     Italian-English: docs/words.md "Translations the pack does not trust")."""
 
+    @OLD_SORTER     # (a0.8.2's sorter: fixes.md 1's rules A, B, C off)
     def test_articles_and_grammatical_prepositions_are_left_out(self):
         rows = [("Il libro di Tom è senza copertina.", "Tom's book is without a cover."),
                 ("Il gatto di Maria dorme senza paura.", "Maria's cat sleeps without fear."),
@@ -808,6 +828,7 @@ class Trust(Tree):
         for k, t in (("senza", "without"), ("sotto", "under")):
             self.assertEqual(c.execute("SELECT shown FROM trans WHERE key=?", (k,)).fetchone()[0], t)
 
+    @patch.object(wordpack, "RULE_NO_MEANING_FEW", False)   # (fixes.md 28: its words have no meaning and few sentences)
     def test_a_marked_sense_no_sentence_uses_is_no_gloss(self):
         rows = [("Gli zucchini sono verdi.", "Courgettes are green."),
                 ("Mangio gli zucchini ogni giorno.", "I eat courgettes every day.")] + FILLER_IT + CANE
@@ -872,6 +893,7 @@ class Aligned(Tree):
     def trans(self, c, key):
         return [r[0] for r in c.execute("SELECT shown FROM trans WHERE key=? ORDER BY rowid", (key,))]
 
+    @OLD_SORTER     # (a0.8.2's sorter: fixes.md 1's rules A, B, C off)
     def test_a_neighbours_word_is_not_the_words_translation(self):
         # novello's sentences are all about the beach, and none says the dictionary's "newly
         # made": `young` is novello's, `beach` spiaggia's
@@ -893,6 +915,7 @@ class Aligned(Tree):
         self.assertNotIn("beach", got)
 
     @patch.object(wordpack, "GLOSS_LEAD_RANK", 0)          # cognome ranks under 100 only in a fixture (4.1)
+    @OLD_SORTER     # (a0.8.2's sorter: fixes.md 1's rules A, B, C off)
     def test_a_translation_of_two_words_is_kept_whole(self):
         # cognome is "last name" in its sentences, which no sense of it writes
         rows = [("Qual è il tuo cognome?", "What is your last name?"),
@@ -1130,6 +1153,18 @@ class NoAnalyzer(Tree):
 
 
 class Helps(Tree):
+    # the match as a0.8.2 made it: fixes.md 6's five rules off here (tests/test_words_fixes_build.py PictureMatch
+    # holds each of them on)
+    PICT_RULES = ("RULE_PICT_EN_PLAIN_NOUN", "RULE_PICT_OWN_POS", "RULE_PICT_AS_WRITTEN",
+                  "RULE_PICT_FUNCTION_WORDS", "RULE_PICT_TYPE56")
+
+    def setUp(self):
+        super().setUp()
+        for name in self.PICT_RULES:
+            p = patch.object(wordpack, name, False)
+            p.start()
+            self.addCleanup(p.stop)
+
     def arasaac(self, locale, words, facts):
         with open(os.path.join(self.dirs["arasaac"], "index.%s.json" % locale), "w", encoding="utf-8") as f:
             json.dump({"format": 1, "locale": locale, "words": words}, f)
@@ -1166,6 +1201,7 @@ class Helps(Tree):
         self.assertGreaterEqual(has["topics_by"]["arasaac"], 1)
         self.assertEqual(has["topics_by"]["wiktionary"], 0)
 
+    @patch.object(wordpack, "RULE_NO_MEANING_FEW", False)   # (fixes.md 28: its words have no meaning and few sentences)
     def test_pictograms_through_english_for_another_gloss(self):
         # glossed in French, a word has no English gloss of its own; the dictionary's meanings are
         # English whatever the gloss, so the pictograms (and WordNet's topics) come through them
@@ -1371,6 +1407,7 @@ class Tables(Tree):
         self.assertEqual(has["senses_by"], "tables+corpus")
         self.assertEqual(has["table_glosses"], 1)
 
+    @patch.object(wordpack, "RULE_NO_MEANING_FEW", False)   # (fixes.md 28: its words have no meaning and few sentences)
     def test_an_older_english_dictionary_builds_as_before(self):
         rows = [("The dog sleeps on the sofa every day.", "Il cane dorme sul divano ogni giorno.")]
         self.corpus("en", "it", rows)
@@ -1386,6 +1423,7 @@ class Tables(Tree):
     # every word of a fixture this small ranks under GRAMMAR_RANK, where the dictionary's gloss leads
     # (4.1); micio, a noun of a real pack, does not
     @patch.object(wordpack, "GLOSS_LEAD_RANK", 0)
+    @OLD_SORTER     # (a0.8.2's sorter: fixes.md 1's rules A, B, C off)
     def test_the_tables_confirm_a_translation_of_few_sentences(self):
         # it-en with the English dictionary here: two sentences say "cat" for micio, fewer than
         # the corpus alone keeps a translation on; cat's table names micio
@@ -1436,6 +1474,7 @@ class Tables(Tree):
         self.assertIn(helped[0][0], mine)
         self.assertEqual([h["gloss"] for h in json.loads(mine[helped[0][0]])], ["dirigibile"])
 
+    @patch.object(wordpack, "RULE_NO_MEANING_FEW", False)   # (fixes.md 28: its words have no meaning and few sentences)
     def test_a_symbol_filed_as_an_alternative_groups_nothing(self):
         # Wiktionary files mR / mr as an "alternative" form of milliroentgen: Mr. was level 1's
         # "milliroentgen" in every English pack.  An alternative spelling of like length still groups
@@ -1508,6 +1547,7 @@ class CoreConcepts(Tree):
 
 
 class OtherScripts(Tree):
+    @patch.object(wordpack, "RULE_NO_MEANING_FEW", False)   # (fixes.md 28: its words have no meaning and few sentences)
     def test_persian_keeps_the_zwnj_in_the_answer(self):
         self.corpus("fa", "en", FA)
         c = self.build("fa", "en")
@@ -2492,6 +2532,7 @@ class Solo(Tree):
         self.assertTrue({"forno", "riva"} <= keys, keys)
         self.assertEqual(has["solo_words"], len(keys))
 
+    @patch.object(wordpack, "RULE_SOLO_CUE_FROM_DICT", False)     # (a0.8.2's rule: fixes.md 16 off)
     def test_one_meaning_goes_to_that_meaning_several_stay_unsorted(self):
         c = self.build_solo()
         forno = [s for s in self.sents(c, "forno") if s["source"] == 5]
@@ -2520,7 +2561,9 @@ class Solo(Tree):
         self.assertEqual({s["source"] for s in self.sents(c, "cane")}, {1})
 
     def test_every_other_word_is_tapped_for_its_meaning(self):
-        c = self.build_solo()
+        # (a0.8.2's help, kept behind fixes.md 17's constant; tests/test_words_fixes_build.py Helps holds the new)
+        with patch.object(wordpack, "RULE_SOLO_ONE_HELP", False):
+            c = self.build_solo()
         s = next(s for s in self.sents(c, "forno") if s["ref"] == "solo:7001")
         hs = json.loads(s["help"])
         words = {s["src"][h["at"]:h["at"] + h["len"]]: h["gloss"] for h in hs}
@@ -2529,17 +2572,20 @@ class Solo(Tree):
         self.assertNotIn("forno", words)
 
     def test_a_word_only_the_dictionary_knows_is_the_one_harder_word_glossed_there(self):
-        c = self.build_solo()
+        with patch.object(wordpack, "RULE_SOLO_ONE_HELP", False):
+            c = self.build_solo()
         s = next(s for s in self.sents(c, "forno") if s["ref"] == "solo:7002")
         words = {s["src"][h["at"]:h["at"] + h["len"]]: h["gloss"] for h in json.loads(s["help"])}
         self.assertEqual(words.get("Metto"), "to put", words)
         self.assertEqual(words.get("torta"), "cake", words)
 
+    @patch.object(wordpack, "RULE_SOLO_OWN_FORM", False)     # (a0.8.2's rule: fixes.md 16 off)
     def test_a_form_another_word_shares_needs_someone_to_say_whose(self):
         c = self.build_solo()
         self.assertNotIn(5, {s["source"] for s in self.sents(c, "chiesa")})
         self.assertGreaterEqual(wordpack.TRACE["chiesa"]["solo: a form another word shares"], 1)
 
+    @patch.object(wordpack, "RULE_SOLO_OWN_FORM", False)     # (a0.8.2's rule: fixes.md 16 off)
     def test_a_collections_own_analysis_says_whose(self):
         solos = [s for s in SOLOS if s[1] != 7008] + [
             {"src": "Le chiese sono molto vecchie.", "src_no": None, "coll": "treebank", "grp": 3,
@@ -2583,6 +2629,7 @@ class Solo(Tree):
         got = [s["ref"] for s in self.sents(c, "forno") if s["source"] == 5]
         self.assertEqual(got, ["solo:7002", "cv:one", "ud:it_isdt:7"])
 
+    @patch.object(wordpack, "RULE_SOLO_CUE_FROM_DICT", False)     # (a0.8.2's rule: fixes.md 16 off)
     def test_a_later_group_never_displaces_an_earlier_one(self):
         # forno has one translated sentence and room for KEEP_PER_SENSE in its one meaning: Tatoeba's
         # sentences fill every place left, and Common Voice's and the treebank's, better scored, take none
@@ -2620,6 +2667,7 @@ class Meanings(Tree):
         return c.execute("SELECT shown, dict_sense FROM trans WHERE key = ? ORDER BY rowid LIMIT 1",
                          (key,)).fetchone()
 
+    @OLD_SORTER     # (a0.8.2's sorter: fixes.md 1's rules A, B, C off)
     def test_a_closed_class_word_is_shown_by_its_dictionary_gloss(self):
         # 4.1: e is "and", a word every English sentence has, so the corpus never names it; what it named
         # led (German und "between", Persian و "number").  Here every sentence of e says "number" too
@@ -2699,6 +2747,7 @@ class Meanings(Tree):
     VERBS = (("Vedo", "I see"), ("Voglio", "I want"), ("Compro", "I buy"), ("Cerco", "I look for"),
              ("Disegno", "I draw"), ("Conosco", "I know"), ("Trovo", "I find"), ("Aspetto", "I wait for"))
 
+    @OLD_SORTER     # (a0.8.2's sorter: fixes.md 1's rules A, B, C off)
     def test_a_gloss_no_sentence_writes_does_not_lead_where_they_write_another(self):
         # en-fa just: عادل "righteous" led with no sentence, where eleven said فقط.  Here solo's
         # dictionary line is "alone, lonely" and every sentence says "only"
@@ -2760,6 +2809,7 @@ class Meanings(Tree):
         shown, sense = self.first(c, "solo")
         self.assertEqual((shown, sense >= 0), ("only", True))
 
+    @OLD_SORTER     # (a0.8.2's sorter: fixes.md 1's rules A, B, C off)
     def test_a_closed_class_words_gloss_after_its_colon_may_be_longer_than_the_explanation(self):
         # Arabic من: "having partitive effect: of, some of, parts of, one of" is "of"; the list after the
         # colon is longer than the words before it, so the whole line was the gloss and "some of" led
@@ -2787,6 +2837,7 @@ class Meanings(Tree):
         self.assertIs(lead, me)
         self.assertEqual([t.trans for t in trs], ["me", "i"])
 
+    @OLD_SORTER     # (a0.8.2's sorter: fixes.md 1's rules A, B, C off)
     def test_a_leading_gloss_is_found_in_the_sentences_by_its_forms(self):
         # en-it is: the gloss essere is in no Italian sentence, which say "è"; counted by the forms the Italian
         # dictionary gives essere, it holds them, where "fare" (fa freddo, "it is cold") had led
@@ -2828,6 +2879,7 @@ class Meanings(Tree):
         self.assertEqual([r[0] for r in c.execute("SELECT gloss FROM word WHERE key='the'")], [])
         self.assertIsNone(self.first(c, "d"))
 
+    @patch.object(wordpack, "RULE_PICT_EN_PLAIN_NOUN", False)     # (a verb through English: fixes.md 6 E off)
     def test_a_verb_takes_no_pictogram_from_a_keyword_arasaac_does_not_type(self):
         # 7.1: through English, a verb's picture is one ARASAAC files as a verb; an untyped keyword
         # (13 in the English list of 2026-12-03) passes for a noun only
@@ -2843,6 +2895,7 @@ class Meanings(Tree):
         got = {k: [p for (p,) in c.execute("SELECT pid FROM pict WHERE key = ?", (k,))] for k in ("cane", "correre")}
         self.assertEqual(got, {"cane": [10], "correre": []})
 
+    @patch.object(wordpack, "RULE_PICT_EN_PLAIN_NOUN", False)     # (a verb through English: fixes.md 6 E off)
     def test_a_verb_takes_the_pictogram_arasaac_files_as_a_verb(self):
         # 7.1, the other side: the same verb, its English keyword typed a verb (3), takes the picture
         self.corpus("it", "en", CANE + FILLER_IT + [
@@ -3032,6 +3085,7 @@ class SecondEvaluationChecks(Tree):
         for k in ("i", "can", "know", "dog"):
             self.assertIn(k, keys)
 
+    @patch.object(wordpack, "RULE_NO_MEANING_FEW", False)   # (fixes.md 28: its words have no meaning and few sentences)
     def test_without_the_rule_every_piece_of_the_fixture_would_be_a_word(self):
         # what makes the test above hold each piece: with contraction_pieces doing nothing, each is a word
         self.corpus("en", "it", self.EN_CONTRACTED + [(e, i) for i, e in FILLER_IT])
@@ -3090,6 +3144,7 @@ class SecondEvaluationChecks(Tree):
         self.assertEqual(b.words["groan"].freq, lines.index("groan") + 1)
 
     # -- names: scott (English in Italian), molly (German) ------------------------------------------------------
+    @patch.object(wordpack, "RULE_NO_MEANING_FEW", False)   # (fixes.md 28: its words have no meaning and few sentences)
     def test_a_name_seldom_in_the_middle_of_its_sentences_is_told_by_its_translations(self):
         # English Scott has a name's page and a capitalised noun's (the stamp catalogue); two of its three
         # sentences start with it, so the capital mid-sentence cannot say; the translations keep it as it is

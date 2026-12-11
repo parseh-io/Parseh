@@ -164,6 +164,27 @@ try {
   check(await few.count() === 1 && /18 of the 20 words of levels 1 to 3 \(90 %\) have three sentences or more/.test(await few.textContent()),
     'the pack the sync brought has few sentences, and the device\'s pair page says so: ' + (await few.textContent().catch(() => '')).replace(/\s+/g, ' '));
   for (const sel of BUILD_ONLY) check(await page.locator(sel).count() === 0, 'with the pack here: still no ' + sel);
+  {
+    // A PACK BUILT BY OLDER RULES (a0.8.3, the brief's section 3; wordjobs.pack_state action "maker"): the rules travel
+    // inside the pack's meta, the computer offers nothing newer, and a device cannot build -- the page says in a plain
+    // sentence that the computer must assemble it again, and offers no button for it
+    const rules = v => py(['-c', 'import sqlite3, sys; sys.path.insert(0, "lib"); import wordpack; ' +
+      'c = sqlite3.connect(sys.argv[1]); c.execute("UPDATE meta SET value = ? WHERE key = \'rules\'", ' +
+      '(sys.argv[2] or str(wordpack.PACK_RULES),)); c.commit(); print("{}")', DT + PACK, v]);
+    await rules('1');
+    await dev.open('/words/it-en/');
+    const old = page.locator('[data-pack-state="behind"]');
+    await old.waitFor();
+    const said = (await old.textContent()).replace(/\s+/g, ' ');
+    check(await old.getAttribute('data-pack-action') === 'maker' && /a0\.8\.3 rules/.test(said) &&
+      said.includes(PC + ' must assemble it again, and the new one comes with the sync. It still works.'),
+      'a pack its computer built by older rules: the device says the computer must assemble it again: ' + said);
+    const buttons = await page.locator('[data-status] button').evaluateAll(bs => bs.map(b => b.textContent.trim()));
+    check(!buttons.some(t => /build|assemble|sync/i.test(t)) && await page.locator('[data-wd-sync]').count() === 0,
+      'and offers no button for it: ' + JSON.stringify(buttons));
+    for (const sel of BUILD_ONLY) check(await page.locator(sel).count() === 0, 'nor anything of a build: ' + sel);
+    await rules('');
+  }
   // UX review 12: a pack fetched on a tap was settled by nobody: no line of it under Settled by sync
   const tapped = ((await dev.devicePost('/settings/api/devices/overview')).body.settled || []).filter(e => /^pack/.test(e.what));
   check(tapped.length === 0, 'a pack fetched on a tap has no line under Settled by sync: ' + JSON.stringify(tapped.map(e => e.what)));

@@ -201,8 +201,25 @@ def own_translations(path):
     return out
 
 
+def unquote(text):
+    '''A field left as the tab-separated file wrote it, wrapped in double quotes with every inner quote doubled
+    (`"""We have killed him""-you and I."`), read back as the sentence it stands for (`"We have killed him"-you
+    and I.`) -- fixes.md 22 `unquote`: 3 to 6 % of CoVoST's English, in the copy's `sentence` column and in the
+    authors' file, which is read with QUOTE_NONE.  Only a field a writer would have quoted: wrapped whole, every
+    inner quote doubled, and some reason to quote it (a doubled quote, a comma, a tab).  A sentence that is
+    itself one quotation with none of these (`"Hello."`) keeps its marks.'''
+    if len(text) < 2 or text[0] != '"' or text[-1] != '"':
+        return text
+    inner = text[1:-1]
+    if '"' in inner.replace('""', ""):
+        return text                                    # a lone quote inside: not a quoted field
+    if '""' not in inner and "," not in inner and "\t" not in inner:
+        return text
+    return inner.replace('""', '"')
+
+
 def _norm(text):
-    return outside.clean(text)
+    return outside.clean(unquote(outside.clean(text)))
 
 
 # ------------------------------------------------------------ the reader
@@ -247,15 +264,28 @@ def pairs(code, gloss, rows_of, own_of, templates=frozenset(), counts=None):
             seen.add(key)
             counts.take()
             yield outside.Pair(src, dst, "covost:%s:%s" % (config, name[:-4] if name.endswith(".mp3") else name),
-                               credit(config), outside.TATOEBA_LEVEL)
+                               credit(config, learned), outside.TATOEBA_LEVEL)
 
 
-def credit(config):
+def credit(config, learned="sentence"):
+    """What a pair of `config` asks to be named.  `studied`: which side of CoVoST's row the learner studies -- the
+    Common Voice sentence ("sentence") or CoVoST's translation of it ("translation"); the credit line says it the
+    right way round (outside.covost_credit, fixes.md 11)."""
+    mine = learned == "translation"
     return {"collection": NAME, "licence": LICENCE,
-            "translation": "CoVoST 2 (Wang, Wu, Pino, 2020), CC0",
-            "sentence": "Mozilla Common Voice, CC0",
+            "translation": "Mozilla Common Voice, CC0" if mine else "CoVoST 2 (Wang, Wu, Pino, 2020), CC0",
+            "sentence": "CoVoST 2 (Wang, Wu, Pino, 2020), CC0" if mine else "Mozilla Common Voice, CC0",
             "link": "https://github.com/facebookresearch/covost",
-            "config": config}
+            "config": config, "studied": learned}
+
+
+def studied_is_translation(code, gloss, ref):
+    """Whether a CoVoST pair's `ref` (covost:<config>:<recording>) is of the half whose studied side is CoVoST's
+    translation, for the pair (code, gloss): the half fixes.md 2 ranks down and 11 credits the other way round."""
+    parts = (ref or "").split(":")
+    if len(parts) < 3 or parts[0] != "covost":
+        return False
+    return dict(configs(code, gloss)).get(parts[1]) == "translation"
 
 
 # ------------------------------------------------------------ English, read once

@@ -160,6 +160,9 @@ async function fake(phone) {
     row = (await ask('Männer', 'Die Männer gehen'))[0];
     eq(row.hits.length, 0, 'off: the answer is what it was');
     assert(!row.machine, 'and says nothing of any analyzer');
+    // the page, not only the hub, has drawn Off: else the preview of the choice before it (Find) is still there for
+    // the wait below to find, and Off's late drawing takes it away under the next line (a0.8.3, 3 red of 8 stressed)
+    await until(async () => !(await page.$('.preview')), 'and the page draws Off');
     // the choice shows what it does
     await page.selectOption('select[data-use="lookup"]', 'show');
     await page.waitForSelector('.preview .dfits');

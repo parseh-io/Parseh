@@ -21,7 +21,7 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 //  g) A PACK THE REAL BUILDER MADE (lib/wordpack.py, not a fixture row): Spanish glossed in English, from a
 //     corpus of format 3 and a dictionary made here, where horno's one translated sentence is too short to use;
 //     the builder reads the sentences nobody translated for it, and horno is studied from them -- a bank cloze
-//     cued by its meaning and a meaning choice, every other word tapped, on the computer and in the app at 390px
+//     cued by its meaning and a meaning choice, its one harder word at most tapped (a0.8.3), on the computer and in the app at 390px
 //  f) nothing went wrong: no page error, no traceback, the checkout's config/ as it was
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
@@ -198,11 +198,14 @@ async function pairPage(ctx) {
   return pair;
 }
 // the sentence's other words, each a button that shows its meaning on a tap
-async function tapsAll(st, where) {
+// built=true: a pack the real builder made, where a sentence nobody translated is helped as a translated one is,
+// by at most its one harder word, never a closed-class word (fixes.md 17, RULE_SOLO_ONE_HELP, a0.8.3)
+async function tapsAll(st, where, built = false) {
   const r = await cur(st);
   const helps = st.locator('#study-stage .wd-help');
   eq(await helps.count(), r.help.length, where + ': every word the pack can gloss is a button (' + r.help.length + ')');
-  assert(r.help.length >= 2, where + ': and there are several of them, not the one harder word');
+  if (built) assert(r.help.length <= 1, where + ': at most the one harder word (' + r.help.map(h => h.word) + ')');
+  else assert(r.help.length >= 2, where + ': and there are several of them, not the one harder word');
   for (let i = 0; i < r.help.length; i++) {
     const b = helps.nth(i);
     await b.click();
@@ -345,7 +348,7 @@ console.log('g) a pack the real builder made: horno, whose only usable sentences
     eq(r.cue, ['oven'], where + ': cued by its meaning');
     assert(/The word means:(?![^]*oven)/.test(await st.locator('#study-stage .ex-prompt').innerText()) &&
            (await st.locator('#study-stage [data-wd-cue]').innerText()).trim() === 'oven', where + ': written where a translation would be');
-    await tapsAll(st, where + ', bank cloze');
+    await tapsAll(st, where + ', bank cloze', true);
     if (phone) eq(await sideways(st), 0, where + ': nothing sideways');
     await shot(st, phone ? 'g-real-cloze-phone' : 'g-real-cloze-desk');
     await st.close();
@@ -363,7 +366,7 @@ console.log('g) a pack the real builder made: horno, whose only usable sentences
     const r = await studied(st);
     eq([r && r.unit, r && r.form, r && r.answer], ['horno', 5, 'oven'], where + ': horno, a meaning choice, its meaning the dictionary\'s');
     assert(/^solo:800[123]$/.test(r.sentence), where + ': from a sentence nobody translated');
-    await tapsAll(st, where + ', meaning choice');
+    await tapsAll(st, where + ', meaning choice', true);
     if (phone) eq(await sideways(st), 0, where + ': nothing sideways');
     await shot(st, phone ? 'g-real-choice-phone' : 'g-real-choice-desk');
     await st.close();

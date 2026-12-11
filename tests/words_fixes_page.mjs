@@ -1,0 +1,185 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/words_fixes_page.mjs
+//      WORDS_SHOTS=<dir> saves the screenshots
+//
+// THE STUDY PAGE'S SIDE OF THE WORDS EVALUATION'S FIXES (a0.8.3, TODOs/words-evaluation/report/fixes.md), DRIVEN on
+// the real hub over tests/words_fixes_page_harness.py's tree (tests/words_f_fixture.py's Spanish pack, its pictograms,
+// and `tilo`, whose one sentence is an example of its Wiktionary entry).  Each part fails on the a0.8.2 page:
+//
+//  a) 11 credits (c): the lowest value of "The sentences the door may use" says what it holds -- every sentence a
+//     person translated directly, not "Tatoeba's direct translations only"
+//  b) 4 picture-meaning: "Choose the meaning" shows no pictogram before the answer; it comes with the feedback, and
+//     its credit with the line under the exercise
+//  c) 18 source-note: the line under a Wiktionary example names the collection, not the entry (the missing word),
+//     until the answer; then the full line
+//  d) 14 self-rate: after a miss on "Type the missing word" the page says when "I was right" applies (a gap may take
+//     another word), and "I was right" counts it
+//  e) 13 fold: a typed answer right but for an accent is "Right — mind the spelling", the answer shown as written
+//  f) 14 self-rate: after a miss on "Build the sentence", the same for another order
+//  g) nothing went wrong: no page error, the checkout's config/ as it was
+//
+// Every part runs, and every failed check is listed at the end (a run on the old page shows each of them).
+import { counter, hubUp, browserUp, ctxOf, shot, cur, until, SCHED, fileOf } from './words_f_common.mjs';
+
+const env = await hubUp('parseh-wfixp-', 'tests/words_fixes_page_harness.py');
+const {B, TMP} = env;
+const failed = [];
+const check = (v, m) => { if (v) { counter.passed++; console.log('  ok', m); } else { failed.push(m); console.log('  FAIL', m); } };
+const ALL = ['meaning', 'bank', 'typed', 'build', 'whole', 'word', 'word_meaning', 'picture_word', 'picture_choice',
+             'picture_name', 'match', 'match_pictures'];
+const PAIR = {code: 'es', gloss: 'en'};
+let browser;
+
+// only the types asked, the rest unticked; the schedules emptied (every word new again) and, where asked, one word due
+async function only(types, extra = {}, due = null) {
+  const r = await env.api('/words/api/settings', {...PAIR, changes: {types_off: ALL.filter(t => !types.includes(t)),
+                                                                     direction: 'production', ...extra}});
+  if (r.status !== 200) throw Error('the settings were refused: ' + JSON.stringify(r.json));
+  const dir = `${TMP}/words/es-en/schedule`;
+  try { await Deno.remove(dir, {recursive: true}); } catch (_) {}
+  await Deno.mkdir(dir, {recursive: true});
+  if (due) await Deno.writeTextFile(`${dir}/${fileOf(due)}`, JSON.stringify(SCHED.learning(due, 1)));
+}
+async function study(ctx, label) {
+  const page = await ctx.newPage();
+  env.watch(page, label);
+  await page.goto(`${B}/words/es-en/study`);
+  await until(() => cur(page), 10000, 'the first exercise of ' + label);
+  return page;
+}
+const resultText = page => page.locator('#study-result').textContent().catch(() => '');
+async function verdictIs(page, re) {
+  try {
+    await until(() => resultText(page).then(t => re.test(t)), 8000, 'the verdict ' + re);
+    return true;
+  } catch (_) { return false; }
+}
+async function part(name, f) {
+  console.log(name);
+  try { await f(); } catch (e) { failed.push(name + ': ' + e.message); console.log('  FAIL', e.message); }
+}
+
+try {
+  browser = await browserUp();
+  const ctx = await ctxOf(browser, B, 'desk');
+
+  await part('a) 11 credits (c): the lowest sentences the door may use, said truly', async () => {
+    const page = await ctx.newPage();
+    env.watch(page, 'pair page');
+    await page.goto(`${B}/words/es-en/`);
+    await page.locator('.wd-settings summary').click();
+    const first = await page.locator('.wd-settings [data-setting="lowest_source"] select option').first().textContent();
+    check(first === 'Only sentences a person translated directly', 'its first value is every direct translation by a person: ' + first);
+    check(!/Tatoeba/.test(first), 'and does not name Tatoeba alone');
+    await page.close();
+  });
+
+  await part('b) 4 picture-meaning: no pictogram beside "Choose the meaning" before the answer; it comes after', async () => {
+    await only(['meaning']);
+    const page = await study(ctx, 'meaning');
+    const r = await cur(page);
+    check(r.form === 5 && r.unit === 'mama', `mama, a meaning choice (form ${r.form}, ${r.unit})`);
+    check(r.after && r.after.picture === 2317, 'the server holds its pictogram for after the answer: ' + JSON.stringify(r.after && r.after.picture));
+    check(await page.locator('#study-stage img[src*="/arasaac/"]').count() === 0, 'no pictogram in the exercise before the answer');
+    check(await page.locator('[data-wd-after-picture]').count() === 0, 'none beside it either');
+    check(!/Pictogram 2317/.test(await page.locator('#study-stage .footnotes').textContent().catch(() => '')),
+          'and the line under it credits none yet');
+    await shot(page, 'fixes-b-before');
+    await page.locator('#study-stage .ex-option').first().click();
+    await page.locator('#btn-check').click();
+    await until(() => page.locator('#study-result').isVisible(), 8000, 'the verdict');
+    const pic = page.locator('[data-wd-after-picture] img');
+    check(await pic.count() === 1 && /\/arasaac\/2317\.png$/.test(await pic.getAttribute('src') || ''), 'after the answer: its pictogram, with the feedback');
+    if (await pic.count()) {
+      await until(() => pic.evaluate(x => x.complete && x.naturalWidth > 1), 5000, 'the picture loaded');
+      const pb = await pic.boundingBox(), rb = await page.locator('#study-result').boundingBox();
+      check(pb && rb && pb.y >= rb.y + rb.height - 1, 'under the verdict');
+    }
+    check(/Pictogram 2317/.test(await page.locator('#study-stage .footnotes').textContent().catch(() => '')),
+          'and the line under the exercise credits it now');
+    await shot(page, 'fixes-b-after');
+    await page.close();
+  });
+
+  await part('c) 18 source-note: the entry\'s name waits for the answer', async () => {
+    await only(['bank'], {}, 'tilo');
+    const page = await study(ctx, 'source note');
+    const r = await cur(page);
+    check(r.unit === 'tilo' && r.form === 1, `tilo, a blank from a bank (form ${r.form}, ${r.unit})`);
+    const before = await page.locator('#study-stage .footnotes').textContent().catch(() => '');
+    check(/Wiktionary/.test(before) && !/tilo/.test(before), 'before the answer the line names Wiktionary, not the entry: ' + before.trim());
+    await page.locator('#btn-check').click();
+    await until(() => page.locator('#study-result').isVisible(), 8000, 'the verdict');
+    const after = await page.locator('#study-stage .footnotes').textContent().catch(() => '');
+    check(/Wiktionary, tilo/.test(after), 'after it, the full line: ' + after.trim());
+    check(await page.locator('#study-stage .footnotes').count() === 1, 'one line, put in place of the first');
+    await page.close();
+  });
+
+  await part('d) 14 self-rate: a typed gap missed -- when "I was right" applies, said', async () => {
+    await only(['typed']);
+    const page = await study(ctx, 'typed gap');
+    const r = await cur(page);
+    check(r.form === 2 && r.self_rate === 'gap', `a typed gap, rated by the learner after a miss (form ${r.form}, ${r.self_rate})`);
+    await page.locator('#study-stage input').first().fill('zzzz');
+    await page.locator('#btn-check').click();
+    check(await verdictIs(page, /Not quite/), 'Not quite');
+    const said = page.locator('[data-wd-self-rate="gap"]');
+    check(await said.count() === 1 && /“I was right”/.test(await said.textContent()) && /gap/.test(await said.textContent()),
+          'the page says another word may fill the gap, and that "I was right" is for it: ' + await said.textContent().catch(() => ''));
+    check(await page.locator('#btn-override').isVisible() && await page.locator('#btn-override').textContent() === 'I was right',
+          '"I was right" is offered');
+    await shot(page, 'fixes-d-gap');
+    await page.locator('#btn-override').click();
+    check(await verdictIs(page, /Counted as right/), 'and it counts the answer as right');
+    check(await said.count() === 1, 'the line stays until the next exercise');
+    await page.locator('#btn-next').click();
+    await until(async () => (await cur(page))?.unit !== 'mama', 8000, 'the next exercise');
+    check(await page.locator('[data-wd-self-rate]').count() === 0, 'and goes with it');
+    await page.close();
+  });
+
+  await part('e) 13 fold: right but for an accent -- "Right — mind the spelling", the answer as written', async () => {
+    await only(['typed']);
+    const page = await study(ctx, 'spelling');
+    const r = await cur(page);
+    check(r.form === 2 && r.answer === 'mama', `a typed gap, mama (form ${r.form}, ${r.answer})`);
+    await page.locator('#study-stage input').first().fill('mamá');
+    await page.locator('#btn-check').click();
+    check(await verdictIs(page, /^Right — mind the spelling\./), 'Right — mind the spelling: ' + await resultText(page));
+    check(await page.locator('#study-result [data-wd-answer]').textContent().catch(() => '') === 'mama', 'the answer shown as it is written');
+    check(await page.locator('#study-result').getAttribute('class').then(c => /\bok\b/.test(c)), 'counted as right');
+    const sched = JSON.parse(await Deno.readTextFile(`${TMP}/words/es-en/schedule/${fileOf('mama')}`));
+    const last = sched.history[sched.history.length - 1];
+    check(last.result === 'right', 'written as right: ' + last.result);
+    await shot(page, 'fixes-e-spelling');
+    await page.close();
+  });
+
+  await part('f) 14 self-rate: a sentence built in another order -- "I was right" said', async () => {
+    await only(['build'], {build_sentence: true});
+    const page = await study(ctx, 'build');
+    const r = await cur(page);
+    check(r.form === 3 && r.self_rate === 'order', `build the sentence, rated by the learner after a miss (form ${r.form}, ${r.self_rate})`);
+    // the pieces put in the order they are drawn, last first: not the stored order
+    await page.locator('#btn-check').click();
+    check(await verdictIs(page, /Not quite/), 'Not quite: ' + await resultText(page));
+    const said = page.locator('[data-wd-self-rate="order"]');
+    check(await said.count() === 1 && /order/.test(await said.textContent()) && /“I was right”/.test(await said.textContent()),
+          'the page says a sentence may be built in another order, and that "I was right" is for it: ' + await said.textContent().catch(() => ''));
+    await shot(page, 'fixes-f-order');
+    await page.close();
+  });
+
+  console.log('g) nothing went wrong');
+  check(env.errors.length === 0, 'no page error, no failed request' + (env.errors.length ? ': ' + env.errors.join(' | ') : ''));
+  check(await env.configSame(), 'the checkout\'s config/ as it was');
+} finally {
+  try { await browser?.close(); } catch (_) {}
+  await env.close();
+}
+if (failed.length) {
+  console.log(`\n${failed.length} FAILED:\n  ` + failed.join('\n  '));
+  Deno.exit(1);
+}
+console.log(`\nall ${counter.passed} checks passed`);

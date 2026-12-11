@@ -322,7 +322,11 @@ sent(id INTEGER PRIMARY KEY, key TEXT, trans TEXT /* '' = unsorted */, source IN
      others TEXT /* JSON: the folded word keys of the sentence's other words */,
      help TEXT /* '' or JSON [{key, at, len, gloss}]: the sentence's words harder than the word's band,
                   where they stand in src (characters) and the meaning the study page shows on a tap */)
-pict(key TEXT, pid INTEGER, names INTEGER /* how many pictograms the word names */, flags INTEGER)
+pict(key TEXT, pid INTEGER, names INTEGER /* how many pictograms the word names */, flags INTEGER,
+     spelled INTEGER /* 1: the keyword met is the word as written, no fold of accents or hamza */,
+     fits INTEGER /* 1: the pictogram's ARASAAC type fits the word's part of speech */,
+     first INTEGER /* 1: the word is the pictogram's first keyword; all three a0.8.3, fixes.md 6, read by
+                      wordgen's order R where the pack has them; an a0.8.2 pack has none */)
 alt(dst TEXT /* a gloss sentence of a kept whole sentence */, src TEXT /* a target sentence the corpus links to it */)
                              -- index alt_ix; PACK_FORMAT 2 (a0.8.0 review)
 span(sent INTEGER /* sent.id */, at INTEGER, len INTEGER /* a piece of the card's word(s) in src, characters */)
@@ -647,9 +651,13 @@ These run in `load_words`, where the words and their ranks are made, before any 
   not counted: Persian نیست, a form of هست, بودن, هستن, است and its own "annihilated", goes
   to هست), nor among grammar's words only. Catalan soc, era, estic, vas, pot, sap, vol, tens, he go to ser, estar, anar,
   poder, saber, voler, tenir, haver; Hindi सकता, आया, होता, कर to their verbs; Arabic أعرف, تفعل, نحب;
-  German einen, weiß; English are, longer; French est, une. Persian colloquial forms stay words of their own
-  (decided 2026-12-04): the reader's spoken pass (`lib/spoken.py`) is never a candidate, so کنه is کنه's and
-  not کردن's; Arabic وقد goes to قد (2.4, `peel(f, beyond=True)`). `has` gains
+  German einen, weiß; English are, longer; French est, une. A Persian colloquial form the dictionary holds
+  stays as the dictionary and its sentences decide (کنه is کنه's or کردن's by the contest); one the dictionary
+  does not hold is read by the reader's spoken pass (`lib/spoken.py`) before the affix rules peel endings, so
+  نشیم is شدن's (نشویم) and not the north-east wind نشی (decided by the owner on 2026-12-10, reversing the decision
+  of 2026-12-04 that kept the spoken pass out of the builder: `peel_rest`, `spoken_entry`,
+  `RULE_SPOKEN_CANDIDATE`; never for a form the door's name test takes for a name); Arabic وقد goes to قد
+  (2.4, `peel(f, beyond=True)`). `has` gains
   nothing; `_Builder.contested` and `regrouped` hold what was decided, for the evaluation.
 - **German nouns and verb forms by the capital, sentence by sentence** (2.2, `split_by_case`, for a
   language whose `lib/languages.json` entry says `noun_capitals`). Where a form is a capitalised noun's and a
@@ -1136,7 +1144,7 @@ Italian 48 s at 460 MB, Japanese 92 s at 666 MB, both finished. A phone's core i
 slower, so a phone builds Italian in about two to three minutes and Japanese in three to six; a
 real phone is the owner's to try.
 
-### The builder uses no analyzer (decided 2026-12-04)
+### The builder uses no analyzer (decided 2026-12-04); Persian's spoken pass is a candidate (decided 2026-12-10)
 
 A pack is built the same whether Settings → Linguistic analysis has installed an analyzer or not, for
 every language, Persian included: `lib/wordpack.py` never imports `analyzer` (held by
@@ -1146,6 +1154,15 @@ never loads it). The second evaluation measured it before it was taken out: −8
 levels 1–3 a pair, the same named checks passing, builds one to eight times longer. What stays is a
 collection's own analysis: a treebank sentence's lemma (`solo.ana`) still says whose a shared form is
 (`whose`). The reading help's analyzer is untouched.
+
+The reader's spoken pass (`lib/spoken.py`, the colloquial normaliser, which is no analyzer and ships with Parseh)
+was kept out of the builder by the same decision of 2026-12-04. The owner reversed that part on 2026-12-10 (the
+Words evaluation, `fixes.md` 27: بهت and نشیم taught as the words the affix rules happened to reach): a Persian form
+the dictionary does not hold is first asked of the spoken pass, and its reading is the form's word before the affix
+rules peel endings (`spoken_entry`, `peel_rest`, `RULE_SPOKEN_CANDIDATE`, default on). It is asked only for such a
+form, and never for one the door's own name test takes for a name: the pass was wrong on names and misspellings
+in translated text. A form the dictionary holds (بهت, its own page "consternation") is still the dictionary's and
+its sentences'.
 
 ### A sentence goes to a meaning only when its translation supports it (lane C, a0.8.1, workstream 3)
 
@@ -1518,6 +1535,24 @@ the state with the newest answer.
 `wordgen.judge(code, accept, near, typed) -> "right"|"typo"|"near"|"wrong"`: folded as the dictionary folds
 (`lookup._fold(lookup._bare(…))`), typo = one edit away and counted as wrong.
 
+`wordgen.judge_detail(code, accept, near, typed) -> {"verdict": …, "spelling": bool}` (a0.8.3, fixes.md 13
+`fold`); `judge` is its verdict alone, so the a0.8.2 study page keeps working. Both sides are also folded as a
+keyboard writes them (`judge_fold`, `RULE_FOLD_KEYBOARD`): NFKC (full-width letters), one apostrophe, and ONE
+TABLE PER LANGUAGE (`KEYBOARD`): Persian ي ى ك → ی ک, Arabic ی ک → ي ك, German ä ö ü ↔ ae oe ue, French
+œ æ. `make` accepts besides (`script_twins`): a Chinese answer in the other script (a form of the pack of the
+answer's length) and the kana of a Japanese answer (`kana_of`, lib/words.py's reading; none on a device without
+the analyzer). **Right, mind the spelling** (`RULE_FOLD_SPELLING`, `SPELLING`, `ACCENTED`): an answer right
+but for the accents of fr es ca it de tr en, the hamza's seats, ة for ه or ى for ي (Arabic; Persian the seats
+and ة), the nukta (Hindi) or Turkish's dotless ı is `{"verdict": "right", "spelling": true}`: it counts as
+right, and the page says "Right — mind the spelling" with the answer as written. Order: right, near, right
+but for the spelling, near but for the spelling (near), a spoken twin (near), typo, wrong. `found_in` (recall) folds as `judge_fold`.
+**A spoken twin is "another word is wanted"** (a0.8.3, fixes.md 15 `spoken-near`, `RULE_SPOKEN_NEAR`, on):
+`spoken_twin` -- Persian by the tables the reader's spoken pass reads (`spoken_formal`: a word's row of
+`lib/lang/fa.spoken.words.tsv`, a verb's forms through `lib/spokenverb.py`), both ways (کارخونه typed for
+کارخانه, یک typed for یه); Turkish by the rule for -yor (`_tr_spoken`: geliyom for geliyorum). No other
+language has such tables: nothing changes there.
+The dictionary's own fold (`lookup._fold`) is unchanged: the pack's keys are made with it.
+
 As built (lane D):
 
 - `cfg` is `wordstore.settings(code, gloss)`: the settings plus `lang` and `gloss`. `unit` is a key or
@@ -1543,6 +1578,18 @@ As built (lane D):
   new words (`_Pack.with_source`). A word added by hand with a meaning the learner typed keeps its gloss card
   (form 6): that meaning is the learner's, not the dictionary's.
 - `pictures` false takes the pictogram off forms 1, 2 and 5 (the hint) only: forms 7 and 8 stay.
+- **A hint picture only for a word of one meaning** (a0.8.3, fixes.md 5 `picture-per-meaning`): a word's
+  pictograms are stored per word, not per meaning, so a word with two or more translations in the pack has no
+  hint picture on forms 1, 2 and 5 (`RULE_HINT_ONE_MEANING`, on); its picture exercises (7, 8, a match) keep
+  it. Rule (b), `RULE_HINT_GLOSS_MEANING`, off: in a pair glossed in English, no hint beside a sentence filed
+  under another meaning than the dictionary's first line's (`trans.dict_sense` 0). The guide no longer says
+  the hint picture tells the sense apart.
+- **The order of a word's pictures** (a0.8.3, fixes.md 6 R, `RULE_PICTURE_ORDER`, on; no picture is removed by
+  it): `_pictures` orders by the word's spelling as written, a type that fits, the word as the picture's first
+  keyword, then the number -- from the pack's optional `pict` columns `spelled`, `fits`, `first` (INTEGER 0/1,
+  written by the builder where it has them), else, with no such columns, the spelling and the first keyword from
+  ARASAAC's words installed on this computer (`picture_entries`); with neither, a0.8.2's order (`names`, then the
+  number).
 - The matched gloss word (`sent.hit`) is highlighted on form 1 and on form 2 while hinted: bold in a
   left-to-right gloss, and in a right-to-left gloss (one `{rtl}` run, where bold is not read) the line becomes
   one segmented colour run, `[[before[hit]{crimson}after]]` (`_glossline`). The page's Hint offers the
@@ -1601,13 +1648,94 @@ As built (lane D):
   `{"reading", "translit"}`, fields `reading:` / `transliteration:` (the renderer: docs/studio-exercises.md).
   `sentence_tokens(code, text)` gives each word's reading and sound: lib/words.py's proposal for Japanese
   (kana) and Chinese (pinyin, its transliteration), else the dictionary word by word (`look_up`, each hit's
-  `translit`, the form's own sound); [] where neither is here (a device without them: no line). A cloze's
+  `translit`, the form's own sound); [] where neither is here (a device without them: no line). **A word's
+  sound is its own or nothing** (a0.8.3, fixes.md 3 `translit`; `own_sound`): a spoken form's own sound where
+  the spoken pass gave one; a gap (`…`) for a word reached by taking an affix off (`kind` "affix": نکرد was
+  printed `kard`, "did"; `RULE_TRANSLIT_PEELED_GAP`) and for a word that is not its headword and has no
+  romanisation of its own (هستند was printed `budan`, "to be"; `RULE_TRANSLIT_LEMMA_GAP`); both on. The
+  dictionary side: a form whose first row has no romanisation takes a later row's, never one in a register the
+  language refuses (`roman.refuse` in `lib/lang/fa.ipa.json`, the Dari letters; `translit.form_sound`,
+  `RULE_FORM_SOUND_LATER_ROW`), and a bare row no longer makes a form its headword (`lookup._hits_for`,
+  `RULE_OWN_ROW_IS_HEADWORD`): بودند is `budand`. Japanese: a piece that is exactly a key of `alone` in
+  `lib/lang/ja.words.json` takes that reading (私 alone is わたし; SudachiPy's lexicon has three pronoun
+  readings of it and picks わたくし, and nothing in it tells the everyday one: a table, not a rule). A cloze's
   words that overlap the blank are one gap (`＿＿`, `___`): the line never says the answer. A
   transliteration knowing fewer than two words in three is not given. Forms 3 and 4 have none: it would give
   the order or the answer away.
 - "Mature" is Anki's: a review interval of 21 days or more. `reading`: `cards` (on the cards), `always`
   (also after a meaning choice), `off`.
 - `judge`'s `near` holds the synonyms (`syn`) and the word's other forms: right, but another word is wanted.
+- **A word on its own shows the dictionary's gloss first** (a0.8.3, fixes.md 7 `gloss-first`,
+  `RULE_GLOSS_FIRST`, on): forms 6 to 8 and a match's meaning (`word_alone_meanings`): `word.gloss` (never a
+  usage note), then the translations that are a dictionary line's (`trans.dict_sense` >= 0) and not already a
+  part of the gloss; never a meaning only the sentences gave. A split unit, a word added with the learner's
+  meaning, and a word the rule would leave with nothing keep the translations in pack order. A typed meaning is
+  still right if it is any meaning of the pack (`pack_meanings`). On the pack's side (`wordsense.shown_forms`,
+  `RULE_SHOWN_OWN_WORD`): a dictionary line's translation is shown as its own word, the shortest spelling of it
+  the sentences write (snore, not snored), a joiner not counted; a meaning only the sentences gave keeps its
+  commonest spelling.
+- **The wrong options in the right one's form** (a0.8.3, fixes.md 19 `option-form`, `RULE_OPTION_FORM`, on): in
+  a meaning choice glossed in English, the right meaning's form is read by its ending (`form_tag`: a phrase,
+  -ing, -ed, -s, the base), and each wrong option is the other word's translation in that form where it has one
+  (`_distractors(like=…)`); three such words are taken where they exist, else the options are a0.8.2's (each
+  word's first translation). Measured before building on the a0.8.2 packs (600 sorted sentences a pair): three
+  exist in 94.0 to 98.7 % of the meaning choices of the eleven pairs glossed in English, and today's options hold
+  one in another form in 59.7 to 73.7 %. Other gloss languages: no form is read, nothing changes.
+- **No picture beside "Choose the meaning" before the answer** (a0.8.3, fixes.md 4 `picture-meaning`,
+  `RULE_MEANING_PICTURE_AFTER`, on): the hint pictogram of a meaning choice (form 5) is not in its markdown and
+  `hint.picture` is None; it is sent as `after.picture` (every exercise carries `after: {"picture": id | None}`),
+  for the page to show with the feedback, and credited in `footnotes` (not in `footnotes_before`). An a0.8.2 page,
+  which does not read `after`, simply shows no picture there.
+- **After a miss the learner may rate the answer** (a0.8.3, fixes.md 14 `self-rate`, `RULE_SELF_RATE_AFTER_MISS`,
+  on): "Type the missing word" (form 2) sends `self_rate: "gap"` (a gap has several fillers, one is stored), "Build
+  the sentence" (form 3) `self_rate: "order"` (a sentence has several orders); the page says so beside its "I was
+  right". The inflected forms of the pack's synonyms are in `near` (`RULE_SYNONYM_FORMS_NEAR`), and a mature word's
+  cloze keeps the marked word and the first letter (`RULE_MATURE_CLOZE_HINT`; the hint picture stays a learning
+  word's).
+- **The cue of a sentence with no translation** (a0.8.3, fixes.md 16 `cue`, `RULE_CUE_GLOSS`, on): the dictionary's
+  gloss; where it has none (or a note), the dictionary's lines (`dict_sense` >= 0) with three sentences or more; a
+  word with neither keeps a0.8.2's cue. Never a row only the sentences gave. A split unit's translation and the
+  learner's own meaning stay the cue as before.
+- **The line under the exercise before the answer** (a0.8.3, fixes.md 18 `source-note`, `RULE_NOTE_AFTER`, on):
+  `footnotes_before`, the same line without a Wiktionary entry's name, a collection's credit (a story's title) and
+  the links and citation -- the collection's name and the licence stay; `footnotes` is the full line, for after the
+  answer and for a deck.
+- **The study page's side of these** (a0.8.3, lane 3): `wordspage.exercise_view` passes `after`, `self_rate` and
+  `footnotes_before`, draws the exercise's `html` with `footnotes_before` (where the exercise has it), and, where the
+  full line differs, adds `after.notes_html` (`wordspage.notes_html`: `footnotes` drawn by the decks' renderer, every
+  label of it, so a picture held back from the meaning choice is credited too). Once answered, the page puts
+  `after.notes_html` in place of the drawn `.footnotes`, and `after.picture` under the verdict
+  (`[data-wd-after-picture]`). After a "wrong" with `self_rate` it says when "I was right" applies
+  (`[data-wd-self-rate]`: another word that fills the gap, another order of the sentence). `/words/api/judge`
+  answers `{"verdict", "spelling"}` (`judge_detail`); a right answer with `spelling` is "Right — mind the spelling",
+  the answer shown as written, counted as right. The match's empty `topic` is not read by the page: the prompt is
+  the generator's. A machine's reading (`[data-wd-machine-line]`) carries "Often wrong: …" (`[data-wd-machine-warn]`,
+  fixes.md 24), as do the pair's card and the ⓘ sheet's credit. The first value of `lowest_source` is labelled
+  "Only sentences a person translated directly" (fixes.md 11 (c): source 1 is every collection a person
+  translated, not Tatoeba's alone). Driven by `tests/words_fixes_page.mjs`, `tests/mt_seam.mjs` and
+  `tests/test_wordspage.py` (`ExerciseView`).
+- **A match names no topic and holds no two words of one meaning** (a0.8.3, fixes.md 8 `match-topic`,
+  `RULE_MATCH_NO_TOPIC`, `RULE_MATCH_NO_SYNONYMS`, on): the words are still drawn from one topic, but no topic is
+  named (`match.topic` ""); a pack synonym of a word already in the match, or a word sharing a translation with one,
+  is passed over for another met word.
+- **Never a word the dictionary tags vulgar, offensive or a slur** (a0.8.3, fixes.md 29 `block-list`,
+  `RULE_BLOCK_TAGGED_GLOSS`, `BLOCKED_TAGS`): read from the pack's table `register` (wordpack `RULE_REGISTER_TAGS`;
+  absent in a0.8.2's packs, where nothing changes): a translation row whose word the gloss language's dictionary tags
+  so in any sense (`register.trans` = the row's), and a word's own gloss where its dictionary tags every sense
+  (`trans` '', `every` 1), are never a meaning, a cue, an option, a match card or an answer (`gloss_ok`,
+  `trans_ok`). And ARASAAC's categories of violence and sex (`SENSITIVE_CATEGORIES`, `RULE_SENSITIVE_CATEGORIES`)
+  join its violence and sex flags: the builder sets the flags for three of them (wordpack `_CATEGORY_FLAGS`); the
+  generator also checks the
+  categories ARASAAC gave this computer. Measured on the a0.8.2 packs: 37 to 183 pictured words a pair lose a
+  picture, 20 to 124 are left with none.
+- **A typed card takes the ordinary right answers** (a0.8.3, fixes.md 12 `typed-meaning`, three constants, on):
+  (A) on "Type the word" and "Type the word for the picture" (forms 6 and 7, production) `near` is moved into
+  `accept` (`RULE_TYPED_CARD_NEAR_RIGHT`): another form or a synonym of the word is the word; (C) "Type the
+  meaning" (and the flip card's `accept`) adds the parts of the dictionary's gloss (`word.gloss`, never a usage
+  note), each with its bracketed note left off, and in an English gloss a leading "to" (`_meaning_answers`,
+  `RULE_TYPED_MEANING_GLOSS`); (D) "Type the word for the picture" accepts the pictogram's other names
+  (`picture_names`: the other pack words with the same `pict.pid`, and ARASAAC's keywords and plurals of it in
+  the language where its words are installed, `picture_keywords`; `RULE_PICTURE_WORD_NAMES`).
 - `"help"`: the sentence's harder words with their meanings, `[{word, gloss, side: before|after, nth}]`
   (`help_of(s)` from `sent.help`; a pack without the column has none), on forms 1, 2 and 5; [] on the
   others. The harder word's key is passed to `_distractors` as `avoid_keys` and its meaning kept out of the
@@ -2093,6 +2221,13 @@ with a sentence on what it is for, saved at once.
   examples, the person's own glossed chunks; never a pivot, a sentence with no translation, a machine's reading, nor a
   word's own sentence added by hand with no translation). A word with none gives None: it is not asked, and
   `wordstore._new_candidates(recall=True)` never brings it in as new (`_Info.recallable`);
+- **the usual equivalent first** (a0.8.3, fixes.md 25 `recall`, `RULE_RECALL_USUAL_FIRST`, on): among those, the
+  sentences filed under a translation of which the word has at least half as many sentences as the pack's commonest
+  word for it (`recall_usual`; an unsorted sentence marks no word and is not one of them) are asked first; the others
+  only for a word that has none. A rank, not a removal: measured on the a0.8.2 packs, keeping only the usual
+  equivalent would have left 30 to 64 % of the recall sentences (strict: 22 to 54 %) and taken recall away from 8 to
+  31 % of the words of levels 1 to 3 (strict: 21 to 47 %), against a fault the evaluation found in 15.9 % of recall
+  exercises. `recallable` (which words recall may bring in) is unchanged;
 - **the lighter step**: a word never answered (stage "new") is asked once in the typed cloze (form 2; form 1 where
   typing is off), its sentence's translation as the cue; from its next showing on it is the **recall card** (form 9).
   A word already met -- learned the door's way -- is a recall card at once, when it is next due;
@@ -2356,6 +2491,116 @@ compared (the pack's `has` says what it had; a rebuild adds them).
 Replaced (a0.8.0, before release): the job `words-pack` ("Build it on another computer…", "Fetch it again
 from…"), its capabilities `word_corpora`/`word_packs` and `wordjobs.build_for_job`, `packs_here`,
 `estimate_size`: a device asked a computer to build, and a computer with no sentences could ask another.
+
+### A pack built by older rules, and the progress kept across it (a0.8.3, the fixes of the Words evaluation)
+
+**The mark.** A pack's meta `rules` (`wordpack.PACK_RULES`) says which rules of the build made it, apart from its
+format: 1 since a0.8.1 (a sentence kept to the meaning its translation gives), 2 since a0.8.3 (the fixes of the
+Words evaluation: the sorter's rules, the light verb, CoVoST's translated half ranked down, the refused sentences
+and examples, the level-1 length, the stricter pictograms, the block list and the gloss tags). A pack of an older
+rules number is read as it is and called `behind`, with one clause per rules number it lacks
+(`wordpack.rules_lacked`, `RULES_LACKED`): "it was built before Parseh's a0.8.3 rules for meanings, sentences and
+pictures". The mark travels inside the pack: `wordjobs.install` copies the maker's file whole and adds only its own
+`fetched_*` rows, so a pack carried by sync says what its maker's says. `pack_state` asks, in this order: a pack
+built here -- `_behind`, the rules first, action `build` (the page's **Build it again**); a fetched pack --
+`syncpacks.newer` first (the computer offers a newer one: action `sync`); when it offers none and the pack is of
+older rules, on a computer the action is `build` (build it again here, from its own sentences, or get them first),
+and on a device `maker`: the why ends "<computer> must assemble it again, and the new one comes with the sync",
+and the page offers no button (nothing on the device can do it).
+
+**Progress across a new pack.** Nothing of the study is keyed on what the rules change. A schedule is keyed by the
+folded headword, or `headword|translation` after a split ("Units and keys"); a history row and "Bad sentence"
+(`blocked.json`) by the sentence's `ref`, which no rule of the build changes (a sentence moved out of a meaning, ranked
+lower or left out keeps its ref, or is gone with it). So: a split the new pack no longer marks is merged back and
+the whole word takes the newest state (`wordstore._reconcile`); a sentence no longer filed under a meaning is still
+offered, unsorted; a blocked ref is never offered whether the new pack holds it or not; a word that loses its
+picture keeps its schedule and its history; no schedule file is deleted by a new pack. Driven by `tests/test_words_fixes_progress.py` (a store written against a rules-1
+pack, opened against the rules-2 pack of the same pair).
+
+### The rules of the build after the Words evaluation (a0.8.3)
+
+Each rule that removes or hides something is one constant `RULE_<WHAT>`, default on, at the top of the module
+that applies it, with the `fixes.md` entry it comes from; turning it off builds as a0.8.2 did. A rule's counts in
+a build are in `_Builder.rule_counts` (`wordpack.RULE_COUNTS` after it), never in the pack; a sentence a rule turns
+away is counted in `TRACE` under its step (`STEPS`).
+
+**Rank before removal.** A sentence refused by the rules of entries 9, 20 and 23 is not thrown away: it is marked
+`low` with the rule's name and `LOW_STEP` (`10 * GROUP_STEP`) on its score, and `choose` takes it after every
+other sentence, the solos included, only while the word has fewer than three ("kept though ranked last: <rule>").
+The block list (29) always removes.
+
+**Sentences.**
+
+- **CoVoST, unquoted** (22): `covost.unquote` takes off the quotation marks a whole field is wrapped in (its inner
+  quotes doubled), at import and again when a pack is built from an older corpus (`mend_outside`).
+- **Global Voices** (20): the split apostrophe of a contraction is closed (`globalvoices.close_apostrophe`); a
+  sentence that ends in a colon or a comma, a lead-in cut from its quotation, is ranked last
+  (`globalvoices.cut_off`, `RULE_GV_CUT`). Its credit names a translator only on the translated side
+  (`globalvoices.mend_credit`).
+- **CoVoST's translated half** (2): where the studied language is the side CoVoST 2 translated (from English), the
+  pair is in group `corpus.COVOST_TRANSLATED_GROUP` (3), after everything written in the language
+  (`covost.studied_is_translation`, `RULE_COVOST_RANK`), and its credit says so (`COVOST_CREDIT_TRANSLATED`).
+- **Dictionary examples** (23): an example dated before `getdict.DATED_BEFORE` (1900) by its reference is ranked
+  last (`getdict.dated`, `RULE_DATED_EXAMPLES`); Wiktionary's placeholder translation ("(please add an English
+  translation of this quotation)") is no translation, and the example is left out (`getdict.placeholder`,
+  `RULE_EXAMPLE_PLACEHOLDER`; its number still counts, so every ref stays).
+- **Level 1** (9): a sentence of more than `LEVEL1_MAX_WORDS` (8) different words is ranked last
+  (`RULE_LEVEL1_LENGTH`); a dictionary example with more words harder than its word's band than `HELP_WORDS` is
+  ranked last at any level (`RULE_EXAMPLE_LEVEL`). A book's or a video's own chunk is not judged (`too_hard`).
+- **Expressions and names** (26): an expression that is no verb is found only where its pieces stand side by side
+  (`multis`, `RULE_EXPRESSION_ADJACENT`; a verb's pieces may stand apart: "ruft dich morgen an", a Persian
+  compound verb with its object between); a word is refused in a sentence where it is part of a name -- a capital
+  in mid-sentence where the word is written small, or a neighbour with a capital carried over unchanged into the
+  translation (`name_here`, `RULE_NAME_PER_SENTENCE`).
+- **The block list** (29): `lib/words-blocked.json` lists, by language and text, the sentences the evaluation's
+  readers settled to block (the one place a fix names sentences); `choose` never uses one, whatever collection
+  holds it, matched by `blocked_key` (NFKC, case folded, spaces collapsed) so a rebuilt pack leaves it out too
+  (`RULE_BLOCK_LIST`).
+
+**Meanings.**
+
+- **The sorter** (1, `lib/wordsense.py`): after `keep_to_meaning`, `strict_sort` leaves a sentence unsorted (kept,
+  no meaning shown, nothing highlighted) where (A) its highlighted words are not the meaning's own (`own_hit`; a
+  compound verb's form counts as its own: `RULE_SORT_HIGHLIGHT`), (B) its meaning is one only the sentences gave,
+  for a word whose dictionary named a meaning the sentences have (`RULE_SORT_DICTIONARY_ONLY`), (C) its meaning's
+  key is one of the gloss language's commonest words or, in English, of its closed classes and be, have, do, go
+  (`RULE_SORT_NOT_COMMON`). B and C also drop the meaning from the word's translations. An unsorted sentence counts
+  under the cap of the meaning it had (`was`), so the word keeps as many.
+- **The light verb** (10): where the gloss language's dictionary has a verb of two to four words that the aligned
+  words are a form of (بالا رفتن for "بالا بروید", "give up" for "gave up"), the translation is that verb and the
+  light verb is not cut off the end (`gloss_verb`, `aligned_for`, `RULE_COMPOUND_VERB`); the highlight stays the
+  sentence's own words.
+- **Interjections** (21): a form of an interjection left out stays the form of another word the dictionary makes
+  it a form of (Spanish vamos, ir) -- never a name's, an abbreviation's or a symbol's page
+  (`interjection_fallback`, `RULE_INTERJECTION_FALLBACK`).
+- **Persian spoken forms** (27): a form the dictionary does not hold is read by the spoken pass before the affix
+  rules peel it (`spoken_entry`, `RULE_SPOKEN_CANDIDATE`; see "The builder uses no analyzer" below).
+- **A word with no meaning** (28): a word with no gloss, no translation and fewer than three sentences is left out
+  (`RULE_NO_MEANING_FEW`).
+- **Register** (29): the table `register (key, trans, tags, every)` carries the dictionary's tags vulgar,
+  offensive, slur and derogatory (`REGISTER_TAGS`): for the word itself (`trans` '') from its own language's
+  dictionary, for a translation row from the gloss language's; `every` is 1 where every sense has one
+  (`register_of`, `RULE_REGISTER_TAGS`). It hides nothing; the study page says it.
+
+**Sentences with no translation** (source 5).
+
+- **Help** (17): only the one harder word is glossed, as on a translated sentence, never a form with a capital in
+  mid-sentence or a word of a closed class (`no_help_here`, `RULE_SOLO_ONE_HELP`).
+- **The cue** (16): such a sentence is filed under a translation only where the word's translated sentences named
+  it `SOLO_CUE_MIN` (3) times or more; else it is unsorted and the cue the study page shows is the dictionary's gloss;
+  a word with neither has no such sentence (`solo_meaning`, `RULE_SOLO_CUE_FROM_DICT`). It is admitted only for a
+  form that no other headword and no name shares (`shared_form`, `RULE_SOLO_OWN_FORM`).
+
+**Pictograms** (6). `pictograms_of`: (E) through the English gloss only for a noun or a name whose gloss is one plain
+sense, no comma, semicolon, colon or bracket (`RULE_PICT_EN_PLAIN_NOUN`) -- built, and OFF by the owner's decision of
+2026-12-10: it took 37 to 60 % of the pictured words of Arabic, Chinese, Japanese and Hindi; (F) the part-of-speech test on the
+language's own list as on the English one (`RULE_PICT_OWN_POS`); (G) the own list by the spelling as written --
+case, width and Arabic vowel marks folded, not accents, hamza or final letters; Chinese as before
+(`RULE_PICT_AS_WRITTEN`, `_exact_form`); (I) none for an adverb, a preposition, a conjunction, a determiner, a
+pronoun, a particle or an interjection (`RULE_PICT_FUNCTION_WORDS`); (J) none by a keyword of ARASAAC's types 5 and 6
+only (`RULE_PICT_TYPE56`). ARASAAC's categories join its flags: "gender violence" the violence bit, "sexual
+practice" the sex bit, "sexual crime" both (`flags_of`, `RULE_PICT_CATEGORY_FLAGS`), and the generator never shows a
+flagged picture (`wordgen.SENSITIVE`).
 
 ### The API
 

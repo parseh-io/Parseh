@@ -52,6 +52,12 @@ the sync keeps it up to date.
   resume there, not with too little room, not for a language the device
   leaves out. The pair's page says *The pack is behind*, and why, with
   **Sync now with …**; Devices says it too, and the next sync tries again.
+- **A pack built by older rules.** A pack the computer built before
+  a0.8.3's rules for meanings, sentences and pictures still works. The
+  pair's page says *The pack is behind*, and that the computer must
+  assemble it again: press **Build it again** on that computer's page of
+  the pair, and the next sync brings the new one here. There is no button
+  for it on the device, which builds nothing.
 - The device may fetch sentences for its reading help as before; it makes
   no pack from them, and the Words page shows nothing that only serves a
   build there.
@@ -71,7 +77,11 @@ From then on the pack follows the computer it came from, as in the app:
 when that computer builds it again, the next sync brings the new one, with
 no question, and **Settings → Devices** says it. When it cannot come — too
 little room, a language this computer leaves out — the card says *The
-pack is behind* and why, with **Sync now with …**.
+pack is behind* and why, with **Sync now with …**. A pack the other
+computer built by older rules, which it has not built again, is behind
+too, and this computer can build it again itself: **Build it again**, or
+**Get the sentences and build · *size*…** where its sentences are not
+here.
 
 A pack a computer **built itself** is never replaced by a sync. Another
 computer's newer pack is offered on its card as **Take … 's pack

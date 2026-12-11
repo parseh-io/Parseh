@@ -1,0 +1,627 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""a0.8.3, the Words fixes of lane 2 (TODOs/PROMPT-a0.8.3-words-fixes.md): the exercise and its marking.
+
+One class per entry of the evaluation's fixes.md, named by its key.  Each test fails on a0.8.2's code (532abf17) and
+passes on this; where a rule has a constant, the test sets it both ways where that is cheap.  Packs are made by hand
+(tests/words_fixture.py), dictionaries by lookup.create and INSERTs: no test reads a real pack or the network."""
+import json
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import words_fixture as F                                      # noqa: E402
+import lookup                                                  # noqa: E402
+import translit                                                # noqa: E402
+import wordgen                                                 # noqa: E402
+
+LEARNING = {"state": {"state": "learning", "step": 0, "due": None}, "history": []}
+MATURE = {"state": {"state": "review", "interval": 40, "ease": 2.5, "due": None, "reps": 6}, "history": []}
+
+
+class Tmp(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="wordgen-a083-", dir=os.environ.get("TMPDIR"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+
+    def pack(self, maker, name="p.db", *a):
+        c = maker(os.path.join(self.tmp, name), *a)
+        self.addCleanup(c.close)
+        return c
+
+
+def dictionary(path, entries):
+    """A dictionary file of lookup's schema: entries = [(headword, translit, pos, sense, [(form, note, roman)])]."""
+    c = lookup.create(path)
+    for i, (head, tr, pos, sense, forms) in enumerate(entries, 1):
+        c.execute("INSERT INTO entry (id, headword, translit, pos, sense) VALUES (?,?,?,?,?)",
+                  (i, head, tr, pos, sense))
+        for form, note, roman in forms:
+            c.execute("INSERT INTO form (form, entry_id, note, roman) VALUES (?,?,?,?)", (form, i, note, roman))
+    c.commit()
+    c.close()
+
+
+# ---------------------------------------------------------------- 3 translit
+
+class Translit(Tmp):
+    """fixes.md 3 `translit`: (a) a form's romanisation from a later row where the first has none, and a form is the
+    headword only when spelt so; (b) a gap in the sentence's line for a word reached by taking affixes off, and for a
+    form the dictionary does not romanise; 私 alone read わたし."""
+
+    def setUp(self):
+        super().setUp()
+        p = mock.patch.object(lookup, "DICT_DIR", self.tmp)
+        p.start()
+        self.addCleanup(p.stop)
+        self.addCleanup(lookup._CONNS.__dict__.clear)
+        lookup._CONNS.__dict__.clear()
+        dictionary(lookup.path_for("fa"), [
+            ("بودن", "budan", "verb", "to be", [("بودن", "", ""), ("بودند", "", ""),
+                                                ("بودند", "indicative, past, plural, third-person", "budand"),
+                                                ("هستند", "present", "")]),
+            ("کردن", "kardan", "verb", "to do", [("کردن", "", ""), ("کرد", "past, third-person", "kard")]),
+            ("او", "u", "pron", "he, she", [("او", "", "")]),
+            ("آنها", "ānhā", "pron", "they", [("آنها", "", "")]),
+        ])
+
+    def test_a_later_row_says_the_form_unless_its_register_is_refused(self):
+        self.assertEqual(translit.form_sound("fa", ["", "budand"]), "budand")
+        self.assertEqual(translit.form_sound("fa", ["", "bídihēd"]), "")        # Dari: refused, as before
+        old = translit.RULE_FORM_SOUND_LATER_ROW
+        self.addCleanup(setattr, translit, "RULE_FORM_SOUND_LATER_ROW", old)
+        translit.RULE_FORM_SOUND_LATER_ROW = False
+        self.assertEqual(translit.form_sound("fa", ["", "budand"]), "")
+
+    def test_a_bare_row_does_not_make_a_form_its_headword(self):
+        res = lookup.look_up("fa", "بودند")
+        hit = res["words"][0]["hits"][0]
+        self.assertEqual(hit["headword"], "بودن")
+        self.assertEqual(hit["translit"], "budand")                              # a0.8.2: budan, "to be"
+
+    def test_the_line_has_a_gap_for_a_peeled_word_and_an_unromanised_form(self):
+        toks = wordgen.sentence_tokens("fa", "آنها نکرد هستند بودند")
+        said = [tr for _a, _b, _r, tr in toks]
+        self.assertEqual(said, ["ānhā", "", "", "budand"])                       # a0.8.2: ānhā kard budan budan
+        for name in ("RULE_TRANSLIT_PEELED_GAP", "RULE_TRANSLIT_LEMMA_GAP"):
+            old = getattr(wordgen, name)
+            self.addCleanup(setattr, wordgen, name, old)
+            setattr(wordgen, name, False)
+        said = [tr for _a, _b, _r, tr in wordgen.sentence_tokens("fa", "آنها نکرد هستند بودند")]
+        self.assertEqual(said, ["ānhā", "kard", "budan", "budand"])
+
+    def test_watashi_alone(self):
+        import words
+        R = words.rules("ja")
+        self.assertEqual((R.get("alone") or {}).get("私"), "わたし")
+        fake = [["私", "わたくし", False, []], ["は", "は", False, []], ["私たち", "わたしたち", False, []]]
+        with mock.patch.object(words, "_japanese_words", lambda text, R: [list(x) for x in fake]):
+            self.assertEqual(words._japanese("私は私たち", R), [("私", "わたし"), ("は", ""), ("私たち", "わたしたち")])
+
+
+# ---------------------------------------------------------------- 13 fold
+
+class Fold(Tmp):
+    """fixes.md 13 `fold`: a keyboard's variant of a letter is the same answer, on both sides, one table per language;
+    an accent, a hamza seat, ة, ى, the nukta or ı is "right, mind the spelling" (judge_detail's `spelling`)."""
+
+    def v(self, code, accept, typed, near=()):
+        d = wordgen.judge_detail(code, accept, list(near), typed)
+        return d["verdict"] + ("+spelling" if d["spelling"] else "")
+
+    def test_keyboard_variants_are_right(self):
+        self.assertEqual(self.v("fa", ["زندگی"], "زندگي"), "right")              # Arabic yeh (a0.8.2: typo)
+        self.assertEqual(self.v("fa", ["زندگي"], "زندگی"), "right")              # both sides
+        self.assertEqual(self.v("fa", ["کتاب"], "كتاب"), "right")                # Arabic kaf
+        self.assertEqual(self.v("ar", ["كتاب"], "کتاب"), "right")                # Persian kaf for Arabic
+        self.assertEqual(self.v("de", ["böse"], "boese"), "right")
+        self.assertEqual(self.v("en", ["cane"], "ｃａｎｅ"), "right")              # full-width
+        self.assertEqual(self.v("it", ["l'acqua"], "l’acqua"), "right")
+        self.assertEqual(self.v("fr", ["cœur"], "coeur"), "right")
+        # one table per language: a Persian yeh in an Arabic answer is the Arabic keyboard's, and German's ae
+        # is no Italian rule
+        self.assertEqual(self.v("it", ["pàe"], "paee"), "wrong")
+
+    def test_spelling_is_right_mind_the_spelling(self):
+        self.assertEqual(self.v("fr", ["élève"], "eleve"), "right+spelling")
+        self.assertEqual(self.v("es", ["está"], "esta"), "right+spelling")
+        self.assertEqual(self.v("ca", ["però"], "pero"), "right+spelling")
+        self.assertEqual(self.v("de", ["böse"], "bose"), "right+spelling")
+        self.assertEqual(self.v("ar", ["مدرسة"], "مدرسه"), "right+spelling")    # ة typed ه
+        self.assertEqual(self.v("ar", ["أكبر"], "اكبر"), "right+spelling")      # the hamza's seat
+        self.assertEqual(self.v("ar", ["في"], "فى"), "right+spelling")
+        self.assertEqual(self.v("hi", ["ज़मीन"], "जमीन"), "right+spelling")      # the nukta
+        self.assertEqual(self.v("tr", ["ılık"], "ilik"), "right+spelling")
+        self.assertEqual(self.v("it", ["cane"], "cani", ["cani"]), "near")     # unchanged
+        self.assertEqual(self.v("it", ["cane"], "cnae"), "typo")
+        self.assertEqual(wordgen.judge("fr", ["élève"], [], "eleve"), "right")  # what the a0.8.2 page reads
+        old = wordgen.RULE_FOLD_SPELLING
+        self.addCleanup(setattr, wordgen, "RULE_FOLD_SPELLING", old)
+        wordgen.RULE_FOLD_SPELLING = False
+        self.assertEqual(self.v("fr", ["élève"], "eleve"), "wrong")
+        wordgen.RULE_FOLD_SPELLING = old
+        old = wordgen.RULE_FOLD_KEYBOARD
+        self.addCleanup(setattr, wordgen, "RULE_FOLD_KEYBOARD", old)
+        wordgen.RULE_FOLD_KEYBOARD = False
+        self.assertEqual(self.v("fa", ["زندگی"], "زندگي"), "typo")
+
+    def test_recall_finds_the_word_typed_on_another_keyboard(self):
+        self.assertEqual(wordgen.found_in("من زندگي خوبی دارم", ["زندگی"], "fa"), "زندگی")
+
+    def test_the_other_chinese_script_and_the_kana_of_a_japanese_answer(self):
+        c = F.make(os.path.join(self.tmp, "zh.db"), "zh", "en", [
+            F.W("什麼", 10, [("what", "what", 3)], gloss="what", forms=("什麼", "什么", "什麽"), sents=[
+                F.S("你在做什麼呢？", "What are you doing?", "什麼", "what", "What")]),
+            F.W("我", 11, [("i", "I", 3)], gloss="I"), F.W("你", 12, [("you", "you", 3)], gloss="you"),
+            F.W("好", 13, [("good", "good", 3)], gloss="good")])
+        self.addCleanup(c.close)
+        ex = wordgen.make(c, "什麼", LEARNING, {"lang": "zh", "gloss": "en"}, set(), "s")
+        self.assertEqual(ex["form"], 2)
+        self.assertIn("什么", ex["accept"])                                       # a0.8.2: in `near`
+        self.assertNotIn("什么", ex["near"])
+        self.assertEqual(wordgen.judge("zh", ex["accept"], ex["near"], "什么"), "right")
+        j = F.japanese(os.path.join(self.tmp, "ja.db"))
+        self.addCleanup(j.close)
+        with mock.patch.object(wordgen, "kana_of", lambda text, code: {"犬": "いぬ"}.get(text, ""), create=True):
+            ex = wordgen.make(j, "犬", LEARNING, {"lang": "ja", "gloss": "en"}, set(), "s")
+            self.assertEqual(ex["form"], 2)
+            self.assertEqual(wordgen.judge("ja", ex["accept"], ex["near"], "いぬ"), "right")
+
+
+# ---------------------------------------------------------------- 12 typed-meaning
+
+class TypedMeaning(Tmp):
+    """fixes.md 12 `typed-meaning`: (A) another form or a synonym is right on a typed word card; (C) "Type the
+    meaning" takes the parts of the dictionary's gloss and a leading "to"; (D) "Type the word for the picture" takes
+    the pictogram's other names."""
+
+    def setUp(self):
+        super().setUp()
+        self.p = self.pack(F.italian, "it.db", [
+            F.W("russare", 640, [("snore", "snored", 2)], pos="verb", gloss="to snore, to wheeze (of a dog)",
+                forms=("russare", "russo")),
+            F.W("pomo", 650, [("apple", "apple", 1)], pos="noun", gloss="apple", pict=[(2500, 1, 0)])])
+        self.cfg = {"lang": "it", "gloss": "en"}
+
+    def card(self, key, form, direction, sched=LEARNING):
+        for i in range(200):
+            ex = wordgen.make(self.p, key, sched, self.cfg, set(), "s%d" % i, direction=direction)
+            if ex and ex["form"] == form:
+                return ex
+        self.fail("form %d never drawn for %s" % (form, key))
+
+    def test_A_another_form_is_right_on_a_word_card(self):
+        ex = self.card("cavallo", 6, "production")
+        self.assertEqual(wordgen.judge("it", ex["accept"], ex["near"], "cavalli"), "right")   # a0.8.2: near
+
+    def test_C_the_dictionary_gloss_and_a_leading_to(self):
+        ex = self.card("russare", 6, "comprehension")
+        self.assertIn(ex["answer"], ("snored", "to snore, to wheeze (of a dog)"))   # (entry 7: the gloss first)
+        for typed in ("snore", "to snore", "wheeze", "snored", "to snored"):
+            self.assertEqual(wordgen.judge("en", ex["accept"], ex["near"], typed), "right", typed)
+        old = wordgen.RULE_TYPED_MEANING_GLOSS
+        self.addCleanup(setattr, wordgen, "RULE_TYPED_MEANING_GLOSS", old)
+        wordgen.RULE_TYPED_MEANING_GLOSS = False
+        ex = self.card("russare", 6, "comprehension")
+        self.assertEqual(wordgen.judge("en", ex["accept"], ex["near"], "wheeze"), "wrong")
+
+    def test_D_the_pictures_other_names(self):
+        with mock.patch.object(wordgen, "picture_keywords", lambda pid, code: ["melo"] if pid == 2500 else [],
+                               create=True):
+            ex = self.card("mela", 7, "production")
+            self.assertEqual(wordgen.judge("it", ex["accept"], ex["near"], "pomo"), "right")  # a0.8.2: wrong
+            self.assertEqual(wordgen.judge("it", ex["accept"], ex["near"], "melo"), "right")
+            old = wordgen.RULE_PICTURE_WORD_NAMES
+            self.addCleanup(setattr, wordgen, "RULE_PICTURE_WORD_NAMES", old)
+            wordgen.RULE_PICTURE_WORD_NAMES = False
+            ex = self.card("mela", 7, "production")
+            self.assertEqual(wordgen.judge("it", ex["accept"], ex["near"], "pomo"), "wrong")
+
+
+# ---------------------------------------------------------------- 15 spoken-near
+
+class SpokenNear(unittest.TestCase):
+    """fixes.md 15 `spoken-near`: a typed spoken twin of a written answer, and the written twin of a spoken one, is
+    "another word is wanted": Persian from lib/lang/fa.spoken.*.tsv, Turkish by the rule for -yor."""
+
+    def test_persian_both_ways(self):
+        self.assertEqual(wordgen.judge("fa", ["کارخانه"], [], "کارخونه"), "near")    # a0.8.2: typo
+        self.assertEqual(wordgen.judge("fa", ["متشکرم"], [], "مچکرم"), "near")       # a0.8.2: wrong
+        self.assertEqual(wordgen.judge("fa", ["دارد"], [], "داره"), "near")          # a verb, by its table
+        self.assertEqual(wordgen.judge("fa", ["یه"], [], "یک"), "near")              # the written twin
+        self.assertEqual(wordgen.judge("fa", ["کارخانه"], [], "مدرسه"), "wrong")
+
+    def test_turkish_yor(self):
+        self.assertEqual(wordgen.judge("tr", ["geliyorum"], [], "geliyom"), "near")
+        self.assertEqual(wordgen.judge("tr", ["gidiyorsun"], [], "gidiyon"), "near")
+        self.assertEqual(wordgen.judge("tr", ["geliyo"], [], "geliyor"), "near")
+
+    def test_no_other_language_and_the_constant(self):
+        self.assertEqual(wordgen.judge("it", ["dorme"], [], "dormo"), "typo")
+        old = wordgen.RULE_SPOKEN_NEAR
+        self.addCleanup(setattr, wordgen, "RULE_SPOKEN_NEAR", old)
+        wordgen.RULE_SPOKEN_NEAR = False
+        self.assertEqual(wordgen.judge("fa", ["کارخانه"], [], "کارخونه"), "typo")
+        self.assertEqual(wordgen.judge("tr", ["geliyorum"], [], "geliyom"), "wrong")
+
+
+# ---------------------------------------------------------------- 7 gloss-first
+
+class GlossFirst(Tmp):
+    """fixes.md 7 `gloss-first`: a word on its own shows the dictionary's gloss first, and a translation row only
+    where it is a dictionary line's; a dictionary line's translation is shown as its own word (wordsense)."""
+
+    def setUp(self):
+        super().setUp()
+        self.p = self.pack(F.italian, "it.db", [
+            F.W("russare", 640, [("snore", "snored", 2), ("noise", "noise", 2)], pos="verb", gloss="to snore",
+                forms=("russare", "russo"))])
+        self.p.execute("UPDATE trans SET dict_sense = 0 WHERE key = 'russare' AND trans = 'snore'")
+
+    def test_the_card_shows_the_gloss_then_the_dictionarys_lines(self):
+        for i in range(60):
+            ex = wordgen.make(self.p, "russare", None, {"lang": "it", "gloss": "en"}, set(), "s%d" % i,
+                              direction="production")
+            if ex["form"] == 6:
+                break
+        self.assertIn("Type the Italian word for: to snore; snored", ex["markdown"])   # a0.8.2: snored; noise
+        self.assertNotIn("noise", ex["markdown"])
+        self.assertEqual(wordgen.word_alone_meanings({"gloss": "to snore"}, [], ["x"], {"trans": "x"}), ["x"])
+
+    def test_a_match_shows_the_gloss(self):
+        got = None
+        for i in range(200):
+            ex = wordgen.make(self.p, "russare", LEARNING, {"lang": "it", "gloss": "en",
+                                                           "met": ["cane", "gatto", "topo", "pane"]},
+                              set(), "m%d" % i)
+            if ex and ex["form"] == 10:
+                got = ex
+                break
+        self.assertIsNotNone(got)
+        mine = [r for r in got["match"]["rows"] if r["card"]][0]
+        self.assertEqual(mine["meaning"], "to snore")                                    # a0.8.2: snored
+
+    def test_shown_forms_the_dictionary_lines_own_word(self):
+        import wordsense as ws
+        from test_wordsense import BACKGROUND_EN, index
+        dsts = ["He snored all night.", "She snored loudly.", "Do not snore!", "The dog snored."]
+        gx = index("en", BACKGROUND_EN + dsts)
+        t = ws.Translation("snore", 0)
+        ws.shown_forms([("snore", "snored"), ("snore", "snored"), ("snore", "snore"), ("snore", "snored")], [t], gx)
+        self.assertEqual(t.shown, "snore")                                               # a0.8.2: snored
+        t2 = ws.Translation("snore", -1)
+        ws.shown_forms([("snore", "snored"), ("snore", "snored"), ("snore", "snore")], [t2], gx)
+        self.assertEqual(t2.shown, "snored")                                             # the sentences' own
+
+
+# ---------------------------------------------------------------- 5 picture-per-meaning, and 6's order R
+
+class PicturePerMeaning(Tmp):
+    """fixes.md 5 `picture-per-meaning`: (a) no hint picture for a word with two or more meanings in the pack; (b),
+    off by default, none beside a sentence of another meaning than the gloss begins with.  The picture exercises keep
+    the picture."""
+
+    def setUp(self):
+        super().setUp()
+        self.p = self.pack(F.italian, "it.db")
+        self.p.execute("INSERT INTO pict (key, pid, names, flags) VALUES ('banca', 3000, 1, 0)")
+        self.p.execute("UPDATE trans SET dict_sense = 0 WHERE key = 'banca' AND trans = 'bank'")
+        self.p.commit()
+        self.cfg = {"lang": "it", "gloss": "en"}
+
+    def test_a_no_hint_for_a_word_of_two_meanings(self):
+        ex = wordgen.make(self.p, "banca", None, self.cfg, set(), "s")
+        self.assertEqual(ex["form"], 1)
+        self.assertIsNone(ex["hint"]["picture"])                                   # a0.8.2: 3000
+        self.assertNotIn("arasaac-3000", ex["markdown"])
+        one = wordgen.make(self.p, "cane", None, self.cfg, set(), "s")
+        self.assertEqual(one["hint"]["picture"], 2317)                             # one meaning: kept
+        old = wordgen.RULE_HINT_ONE_MEANING
+        self.addCleanup(setattr, wordgen, "RULE_HINT_ONE_MEANING", old)
+        wordgen.RULE_HINT_ONE_MEANING = False
+        self.assertEqual(wordgen.make(self.p, "banca", None, self.cfg, set(), "s")["hint"]["picture"], 3000)
+
+    def test_b_off_by_default_and_what_it_does_on(self):
+        self.assertFalse(wordgen.RULE_HINT_GLOSS_MEANING)
+        for name, value in (("RULE_HINT_ONE_MEANING", False), ("RULE_HINT_GLOSS_MEANING", True)):
+            self.addCleanup(setattr, wordgen, name, getattr(wordgen, name))
+            setattr(wordgen, name, value)
+        got = {}
+        for i in range(80):
+            ex = wordgen.make(self.p, "banca", None, self.cfg, set(), "b%d" % i)
+            if ex["form"] == 1:
+                got[ex["trans"]] = ex["hint"]["picture"]
+        self.assertEqual(got.get("bench", "never"), None)
+        self.assertEqual(got.get("bank"), 3000)
+
+
+class PictureOrder(Tmp):
+    """fixes.md 6 `picture-match`, its order R (no removal): the spelling as written, a type that fits, the word as
+    the picture's first keyword, then the number -- from the pack's columns where it has them, else from ARASAAC's
+    words installed here."""
+
+    def setUp(self):
+        super().setUp()
+        self.p = self.pack(F.italian, "it.db")
+        # cavallo: 2320 (names 2) and 9999 (sensitive, never); add 2390 and 2310 (names 1, lower number)
+        self.p.execute("INSERT INTO pict (key, pid, names, flags) VALUES ('cavallo', 2390, 1, 0)")
+        self.p.execute("INSERT INTO pict (key, pid, names, flags) VALUES ('cavallo', 2310, 1, 0)")
+        self.p.commit()
+
+    def test_columns_of_the_pack(self):
+        self.assertEqual([p for p, _n in wordgen._pictures(self.p, "cavallo")], [2310, 2390, 2320])   # a0.8.2
+        have = {r[1] for r in self.p.execute("PRAGMA table_info(pict)")}      # a0.8.3's packs have them already
+        for col in ("spelled", "fits", "first"):
+            if col not in have:
+                self.p.execute("ALTER TABLE pict ADD COLUMN %s INTEGER NOT NULL DEFAULT 0" % col)
+        self.p.execute("UPDATE pict SET spelled = 1 WHERE key = 'cavallo' AND pid IN (2320, 2390)")
+        self.p.execute("UPDATE pict SET first = 1 WHERE key = 'cavallo' AND pid = 2390")
+        self.assertEqual([p for p, _n in wordgen._pictures(self.p, "cavallo")], [2390, 2320, 2310])
+        old = wordgen.RULE_PICTURE_ORDER
+        self.addCleanup(setattr, wordgen, "RULE_PICTURE_ORDER", old)
+        wordgen.RULE_PICTURE_ORDER = False
+        self.assertEqual([p for p, _n in wordgen._pictures(self.p, "cavallo")], [2310, 2390, 2320])
+
+    def test_arasaacs_words_where_the_pack_has_no_columns(self):
+        # a0.8.2's shape of the table: no spelled, fits, first (the fixture's builder writes them since a0.8.3)
+        self.p.executescript("CREATE TABLE p2 AS SELECT key, pid, names, flags FROM pict; DROP TABLE pict; "
+                             "ALTER TABLE p2 RENAME TO pict;")
+        words = {2310: [("cavalla", 2)], 2390: [("Cavallo", 2)], 2320: [("cavallo", 2), ("destriero", 2)]}
+        with mock.patch.object(wordgen, "picture_entries", lambda pid, code: words.get(pid, []), create=True):
+            got = [p for p, _n in wordgen._pictures(self.p, "cavallo", None, "cavallo", "it")]
+        self.assertEqual(got, [2320, 2390, 2310])                                  # a0.8.2: 2310 first
+
+
+# ---------------------------------------------------------------- 19 option-form
+
+class OptionForm(Tmp):
+    """fixes.md 19 `option-form`: a meaning choice's wrong options in the right one's form (English glosses), where
+    three other words have a translation in it; else today's (each word's first translation)."""
+
+    def pack_of(self, others):
+        words = [F.W("correre", 600, [("run", "running", 3)], pos="verb", gloss="to run", sents=[
+            F.S("Ogni giorno corro nel parco vicino.", "Every day I am running in the park.", "corro", "run",
+                "running")])]
+        for i, (k, en) in enumerate(others):
+            words.append(F.W(k, 601 + i, [(en, en, 3), (en + "ing", en + "ing", 1)], pos="verb", gloss="to " + en))
+        return self.pack(lambda path: F.make(path, "it", "en", words), "of%d.db" % len(others))
+
+    def options(self, c):
+        ex = wordgen.make(c, "correre", LEARNING, {"lang": "it", "gloss": "en"}, set(), "s", direction="comprehension")
+        self.assertEqual(ex["form"], 5)
+        import re
+        return sorted(re.findall(r"^- \[ \] (.*)$", ex["markdown"], re.M))
+
+    def test_three_in_the_right_ones_form(self):
+        c = self.pack_of([("camminare", "walk"), ("saltare", "jump"), ("nuotare", "swim")])
+        self.assertEqual(self.options(c), ["jumping", "swiming", "walking"])         # a0.8.2: jump, swim, walk
+        old = wordgen.RULE_OPTION_FORM
+        self.addCleanup(setattr, wordgen, "RULE_OPTION_FORM", old)
+        wordgen.RULE_OPTION_FORM = False
+        self.assertEqual(self.options(c), ["jump", "swim", "walk"])
+
+    def test_fewer_than_three_keep_todays(self):
+        words = [("camminare", "walk"), ("saltare", "jump")]
+        c = self.pack_of(words)
+        c.execute("INSERT INTO word VALUES ('nuotare', 'nuotare', 'verb', 603, 1, 0, 'to swim', 0)")
+        c.execute("INSERT INTO trans VALUES ('nuotare', 'swim', 'swim', 3, -1, 0)")
+        c.commit()
+        self.assertEqual(self.options(c), ["jump", "swim", "walk"])
+
+
+# ---------------------------------------------------------------- 25 recall
+
+class Recall(Tmp):
+    """fixes.md 25 `recall`, built as a rank: recall asks first where the word is the usual equivalent of the marked
+    gloss word (at least half the sentences of the pack's commonest word for that translation)."""
+
+    def test_the_usual_equivalent_first(self):
+        c = self.pack(lambda path: F.make(path, "it", "en", [
+            F.W("cagnolino", 300, [("dog", "dog", 1), ("puppy", "puppy", 4)], pos="noun", gloss="puppy", sents=[
+                F.S("Il cagnolino dorme qui.", "The dog sleeps here.", "cagnolino", "dog", "dog"),
+                F.S("Il cagnolino gioca ora.", "The puppy plays now.", "cagnolino", "puppy", "puppy")]),
+            F.W("cane", 120, [("dog", "dog", 10)], pos="noun", gloss="dog")]))
+        cfg = {"lang": "it", "gloss": "en", "practice": "recall"}
+
+        def drawn():
+            return {wordgen.make(c, "cagnolino", MATURE, cfg, set(), "r%d" % i)["trans"] for i in range(40)}
+        self.assertEqual(drawn(), {"puppy"})                                             # a0.8.2: dog and puppy
+        old = wordgen.RULE_RECALL_USUAL_FIRST
+        self.addCleanup(setattr, wordgen, "RULE_RECALL_USUAL_FIRST", old)
+        wordgen.RULE_RECALL_USUAL_FIRST = False
+        self.assertEqual(drawn(), {"dog", "puppy"})
+
+    def test_a_word_with_none_keeps_its_recall(self):
+        c = self.pack(lambda path: F.make(path, "it", "en", [
+            F.W("cagnolino", 300, [("dog", "dog", 1)], pos="noun", gloss="puppy", sents=[
+                F.S("Il cagnolino dorme qui.", "The dog sleeps here.", "cagnolino", "dog", "dog")]),
+            F.W("cane", 120, [("dog", "dog", 10)], pos="noun", gloss="dog")]), "b.db")
+        ex = wordgen.make(c, "cagnolino", MATURE, {"lang": "it", "gloss": "en", "practice": "recall"}, set(), "s")
+        self.assertEqual(ex["form"], 9)
+
+
+# ---------------------------------------------------------------- 4 picture-meaning
+
+class PictureMeaning(Tmp):
+    """fixes.md 4 `picture-meaning`, the generator's side: no pictogram beside "Choose the meaning" before the answer;
+    it is sent in `after.picture`, for the page to show with the feedback."""
+
+    def test_the_picture_comes_after(self):
+        c = self.pack(F.italian, "it.db")
+        cfg = {"lang": "it", "gloss": "en"}
+        ex = wordgen.make(c, "cane", LEARNING, cfg, set(), "s", direction="comprehension")
+        self.assertEqual(ex["form"], 5)
+        self.assertIsNone(ex["hint"]["picture"])                                   # a0.8.2: 2317
+        self.assertNotIn("arasaac-2317", ex["markdown"])
+        self.assertEqual(ex["after"]["picture"], 2317)
+        self.assertIn("2317", ex["footnotes"])                                     # credited, as it is shown
+        self.addCleanup(setattr, wordgen, "RULE_MEANING_PICTURE_AFTER", wordgen.RULE_MEANING_PICTURE_AFTER)
+        wordgen.RULE_MEANING_PICTURE_AFTER = False
+        ex = wordgen.make(c, "cane", LEARNING, cfg, set(), "s", direction="comprehension")
+        self.assertEqual((ex["hint"]["picture"], ex["after"]["picture"]), (2317, None))
+
+
+# ---------------------------------------------------------------- 14 self-rate
+
+class SelfRate(Tmp):
+    """fixes.md 14 `self-rate`: "Type the missing word" and "Build the sentence" say the learner may rate the answer
+    after a miss (`self_rate`); a pack synonym's inflected forms are "another word"; a mature word's cloze keeps the
+    marked word and the first letter."""
+
+    def setUp(self):
+        super().setUp()
+        self.c = self.pack(F.italian, "it.db")
+        self.c.execute("INSERT INTO form (form, key) VALUES ('cagnolini', 'cagnolino')")
+        self.c.commit()
+        self.cfg = {"lang": "it", "gloss": "en"}
+
+    def find(self, form, sched, cfg=None):
+        for i in range(200):
+            ex = wordgen.make(self.c, "cane", sched, dict(self.cfg, **(cfg or {})), set(), "f%d" % i)
+            if ex and ex["form"] == form:
+                return ex
+        self.fail("no form %d" % form)
+
+    def test_the_gap_and_the_order_may_be_rated(self):
+        self.assertEqual(self.find(2, LEARNING).get("self_rate"), "gap")
+        self.assertEqual(self.find(3, MATURE, {"build_sentence": True}).get("self_rate"), "order")
+        self.assertIsNone(self.find(1, None).get("self_rate"))
+
+    def test_a_synonyms_forms_are_another_word(self):
+        ex = self.find(2, LEARNING)
+        self.assertIn("cagnolini", ex["near"])
+        self.assertEqual(wordgen.judge("it", ex["accept"], ex["near"], "cagnolini"), "near")
+
+    def test_a_mature_cloze_keeps_its_hint(self):
+        ex = self.find(2, MATURE, {"full_sentence": False})
+        self.assertIn("hint: first-letter", ex["markdown"])
+        self.assertRegex(ex["markdown"], r"\*\*dogs?\*\*")
+        self.assertEqual(ex["hint"]["first"], "c")
+        self.assertIsNone(ex["hint"]["picture"])
+
+
+# ---------------------------------------------------------------- 16 cue
+
+class Cue(Tmp):
+    """fixes.md 16 `cue`: the cue of a sentence with no translation is the dictionary's gloss; failing that, a line
+    of the dictionary with three sentences or more -- never a row only the sentences gave."""
+
+    def test_the_gloss_is_the_cue(self):
+        c = self.pack(lambda path: F.italian(path, F.solo_words()), "it.db")
+        ex = wordgen.make(c, "riva", LEARNING, {"lang": "it", "gloss": "en"}, set(), "l")
+        self.assertEqual(ex["cue"], ["shore"])                                     # a0.8.2: shore and bank
+
+    def test_no_gloss_a_dictionary_row_with_three(self):
+        c = self.pack(lambda path: F.italian(path, F.solo_words()), "it.db")
+        c.execute("UPDATE word SET gloss = '' WHERE key = 'riva'")
+        c.execute("UPDATE trans SET dict_sense = 0, n = 3 WHERE key = 'riva' AND trans = 'bank'")
+        c.execute("UPDATE trans SET dict_sense = -1 WHERE key = 'riva' AND trans = 'shore'")
+        c.commit()
+        ex = wordgen.make(c, "riva", LEARNING, {"lang": "it", "gloss": "en"}, set(), "l")
+        self.assertEqual(ex["cue"], ["bank"])
+
+
+# ---------------------------------------------------------------- 18 source-note
+
+class SourceNote(Tmp):
+    """fixes.md 18 `source-note`: the line under the exercise before the answer (`footnotes_before`) holds no
+    Wiktionary entry's name, title or link; `footnotes` keeps them, for after the answer and for a deck."""
+
+    def test_the_entry_and_the_links_wait(self):
+        o = {"source": "wiktionary", "says": "A sentence from a dictionary.", "entry": "cane",
+             "licence": "CC BY-SA 4.0"}
+        self.assertNotIn("cane", wordgen._note(o, before=True))
+        self.assertIn("Wiktionary, cane", wordgen._note(o))
+        o = {"source": "solo", "collection": "gutenberg", "says": "A sentence of a book.", "name": "Project Gutenberg",
+             "credit": "Il cane nero, by A. Writer", "link": "https://example.org/b/1", "licence": "Public domain"}
+        before = wordgen._note(o, before=True)
+        for bit in ("Il cane nero", "example.org"):
+            self.assertNotIn(bit, before)
+            self.assertIn(bit, wordgen._note(o))
+        self.assertIn("Project Gutenberg", before)
+
+    def test_the_exercise_sends_both(self):
+        c = self.pack(F.italian, "it.db")
+        ex = wordgen.make(c, "cane", LEARNING, {"lang": "it", "gloss": "en"}, set(), "s")
+        self.assertIn("footnotes_before", ex)
+        self.assertTrue(ex["footnotes_before"].startswith("[^o]:"))
+
+
+# ---------------------------------------------------------------- 8 match-topic
+
+class MatchTopic(Tmp):
+    """fixes.md 8 `match-topic`: no topic named over a match; two pack synonyms or two words of one translation are
+    never in one match."""
+
+    def matches(self, c, met):
+        cfg = {"lang": "it", "gloss": "en", "pictured": None, "met": sorted(met)}
+        sched = {"state": {"state": "review", "interval": 30}}
+        return [ex for ex in (wordgen.make(c, "cane", sched, cfg, (), "m%d" % i) for i in range(150))
+                if ex and ex["form"] == 10]
+
+    def test_no_synonyms_and_no_topic(self):
+        c = self.pack(F.italian, "it.db")
+        got = self.matches(c, {"cane", "cagnolino", "gatto", "topo", "cavallo", "lupo"})
+        self.assertTrue(got)
+        for ex in got:
+            keys = {r["key"] for r in ex["match"]["rows"]}
+            self.assertNotIn("cagnolino", keys)                                    # a0.8.2: now and then beside cane
+            self.assertEqual(ex["match"].get("topic") or "", "")
+            self.assertNotIn("“", ex["markdown"].split("\n")[1])
+
+
+# ---------------------------------------------------------------- 29 block-list
+
+class BlockList(Tmp):
+    """fixes.md 29 `block-list`: a translation the gloss language's dictionary tags vulgar, offensive or a slur, and a
+    word's gloss where every sense is so tagged, are never a meaning, an option or a cue (read from the pack's table
+    `register`, absent in a0.8.2's packs); ARASAAC's categories of violence and sex join its flags."""
+
+    REGISTER = "CREATE TABLE IF NOT EXISTS register (key TEXT NOT NULL, trans TEXT NOT NULL DEFAULT '', tags TEXT NOT NULL, " \
+               "every INTEGER NOT NULL DEFAULT 0)"
+
+    def test_tagged_rows_are_never_shown(self):
+        c = self.pack(F.italian, "it.db")
+        c.execute(self.REGISTER)
+        c.execute("INSERT INTO trans (key, trans, shown, n, dict_sense, split) VALUES ('gatto', 'brute', 'brute', 9, 0, 0)")
+        c.execute("UPDATE trans SET rowid = -rowid WHERE key = 'gatto' AND trans = 'brute'")
+        c.execute("INSERT INTO register VALUES ('gatto', 'brute', 'offensive,vulgar', 0)")
+        c.commit()
+        self.assertEqual(wordgen._trans(c, "gatto")[0]["shown"], "brute")
+        cfg = {"lang": "it", "gloss": "en"}
+        for i in range(60):
+            for key in ("gatto", "cane"):
+                ex = wordgen.make(c, key, LEARNING, cfg, set(), "b%d" % i, direction="comprehension")
+                self.assertNotIn("brute", ex["markdown"])
+                self.assertNotIn("brute", ex.get("cue") or [])
+
+    def test_the_gloss_only_where_every_sense_is_tagged(self):
+        c = self.pack(lambda path: F.italian(path, F.solo_words()), "it.db")
+        c.execute(self.REGISTER)
+        c.execute("INSERT INTO register VALUES ('riva', '', 'vulgar', 0)")
+        c.commit()
+        cfg = {"lang": "it", "gloss": "en"}
+        self.assertEqual(wordgen.make(c, "riva", LEARNING, cfg, set(), "l")["cue"], ["shore"])     # one sense: kept
+        c.execute("UPDATE register SET every = 1")
+        c.commit()
+        self.assertNotEqual(wordgen.make(c, "riva", LEARNING, cfg, set(), "l")["cue"], ["shore"])
+
+    def test_no_table_no_change(self):
+        self.assertTrue(wordgen.gloss_ok({"gloss": "x"}))
+        self.assertTrue(wordgen.trans_ok({"trans": "x"}))
+        self.assertFalse(wordgen.trans_ok({"register": ("derogatory,ethnic slur", 0)}))
+        self.assertTrue(wordgen.trans_ok({"register": ("informal", 1)}))
+
+    def test_a_category_of_violence_is_left_out(self):
+        c = self.pack(F.italian, "it.db")
+        with mock.patch.object(wordgen, "picture_categories", lambda pid: ["war"] if pid == 2317 else [],
+                               create=True):
+            self.assertEqual(wordgen._pictures(c, "cane"), [])
+            self.assertNotEqual(wordgen._pictures(c, "gatto"), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

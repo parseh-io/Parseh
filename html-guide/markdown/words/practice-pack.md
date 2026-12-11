@@ -46,10 +46,14 @@ choice is kept for the next time the sentences are fetched.
 | **Universal Dependencies** | sentences with each word's lemma, checked by hand, with no translation | Persian (two), Catalan |
 
 They are for the Words door only: the reading help never shows them.
-Tatoeba's sentences come first. CoVoST's and the stories' rank level with
-Tatoeba's; Global Voices' only fill a place the ones before them left
-open; and the sentences with no translation come after
-Tatoeba's own. The English side of CoVoST is the large part (about 45 MB of
+Tatoeba's sentences come first. The stories' rank level with Tatoeba's,
+and so do CoVoST's where the language you study is the side read aloud;
+where it is the side CoVoST translated from English (Persian, Catalan and
+Arabic glossed in English), they come after every sentence written in the
+language. Global Voices' only fill a place the ones before them left
+open, and one that ends in a colon or a comma — half a sentence, cut from
+its quotation — comes last; the sentences with no translation come after
+Tatoeba's own ([Where an exercise came from](origin.md)). The English side of CoVoST is the large part (about 45 MB of
 reading, some ten minutes); the others take seconds. CoVoST needs a library
 that **Settings → Updating Parseh** adds; without it, the sheet says so and
 leaves it unticked. A collection that cannot be had does not stop the
@@ -92,7 +96,10 @@ not named.
 **The pack is built from what is installed**, and gains from each:
 
 - **a dictionary** of the language (the reading help's) groups the forms of
-  a word under one headword, gives its meaning, adds Wiktionary's example
+  a word under one headword (a Persian spoken form it does not hold — *نشیم*
+  — goes under the word the reading help's spoken pass reads in it, *شدن*,
+  rather than under whatever taking its endings off would reach), gives its
+  meaning, adds Wiktionary's example
   sentences and lets the senses of a word be told apart. For the commonest
   hundred words and the little ones (*and*, *he*, *one*), its meaning is the
   one shown first: German *und* is *and*, though its sentences say
@@ -100,7 +107,11 @@ not named.
 - **the English synonyms** (WordNet) keep a word that would also fit out of
   the wrong answers, and give topics;
 - **the pictograms** of **Settings → Pictograms (ARASAAC)** give pictures.
-  Without them the card says, in one sentence, *No pictograms are on this
+  A word gets one only by a stricter match — its spelling as it is written
+  in ARASAAC's list of the language, or its English meaning, of the same
+  part of speech — and never a little word (an adverb, a pronoun, a
+  preposition…), so fewer words have a picture than before a0.8.3, and
+  fewer show the wrong one. Without them the card says, in one sentence, *No pictograms are on this
   computer, so the exercises have no pictures*, with the way to get them
   there: **Get the pictures for Words · *size*…** for just the pictures this
   pack's words name, or **Settings → Pictograms** for every one;
@@ -159,6 +170,18 @@ pack is built again from the new sentences afterwards, as above.
 
 A dictionary installed or fetched again after the pack is yours to bring
 in: the card says *The pack is behind*, and why, with **Build it again**.
+
+**A pack built by older rules** — before a0.8.3's rules for meanings,
+sentences and pictures — still works, and is behind: the card says *The
+pack is behind: it was built before Parseh's a0.8.3 rules for meanings,
+sentences and pictures*, with **Build it again**. The mark is inside the
+pack, so a pack another computer built says it too: a computer that took
+it can build it again here, and a device says that the computer it came
+from must build it again, after which the sync brings the new one
+([Words on another device](other-devices.md)). What you learned is kept
+across the new pack: a word keeps its schedule and its answers when a
+sentence of it moves, is ranked lower or goes, or when the word loses its
+picture, and a sentence you marked bad stays bad.
 A pack whose sentences are no longer on this computer needs them to be built again: the card says so, and its one
 button is **Get the sentences and build · *size*…** — the pack is built
 again by itself once they are here.

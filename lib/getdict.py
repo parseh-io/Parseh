@@ -484,6 +484,59 @@ def _senses(o):
 # sentence, not a paragraph of a novel.
 EXAMPLES_PER_SENSE = 3
 EXAMPLE_MAX = 220
+# WIKTIONARY'S PLACEHOLDER IS NO TRANSLATION (fixes.md 23 dated-examples): an example whose translation is
+# "(please add an English translation of this example)" -- or "of this quotation" -- has none, and is not kept
+# (here, and by lib/wordpack.py for a dictionary built before a0.8.3).  Always on: a placeholder shown as the
+# translation is a bug, and an example with no translation was never kept.
+_PLACEHOLDER = re.compile(r"\(please add an English translation of this (?:example|quotation)\)", re.I)
+# AN EXAMPLE'S DATE (fixes.md 23): Wiktionary's `ref` begins with it ("1880, ...", "c. 1260s, ...", "a. 1333",
+# "609–632 CE", "c. 3rd century", "500 BCE").  lib/wordpack.py ranks an example dated before DATED_BEFORE last:
+# Classical Chinese filed under Chinese, Rumi, Dante.  A `ref` that names no date (Cantonese's) is not dated.
+DATED_BEFORE = 1900
+_REF_CENTURY = re.compile(r"^\W*(?:c\.|ca\.|circa|a\.|p\.)?\s*(?:the\s+)?(\d{1,2})(?:st|nd|rd|th|ᵗʰ|ˢᵗ|ⁿᵈ|ʳᵈ)?"
+                          r"\s+(?:century|centuries)", re.I)
+_REF_YEAR = re.compile(r"^\W*(?:c\.|ca\.|circa|a\.|p\.)?\s*(\d{1,4})(?:s\b|\b)", re.I)
+_ANY_CENTURY = re.compile(r"\b(\d{1,2})(?:st|nd|rd|th|ᵗʰ|ˢᵗ|ⁿᵈ|ʳᵈ)\s+centur(?:y|ies)\b", re.I)
+_ANY_CIRCA = re.compile(r"(?:\bc\.|\bca\.|\bcirca)\s*(\d{3,4})\b", re.I)
+_ANY_BCE = re.compile(r"\d\s*(?:BCE|BC|B\.C\.|ʙᴄᴇ)\b|\bcenturies\s+(?:BCE|BC)\b", re.I)
+_REF_BCE = re.compile(r"^[^,]{0,40}\b(?:BCE|BC|B\.C\.|ʙᴄᴇ)", re.I)
+
+
+def placeholder(trans):
+    """Whether an example's translation is Wiktionary's request for one, not a translation."""
+    return bool(trans) and bool(_PLACEHOLDER.search(trans))
+
+
+def example_year(ref):
+    """The year an example's `ref` dates it to (a century's first year; before the era, negative), or None."""
+    ref = (ref or "").strip()
+    if not ref:
+        return None
+    if _REF_BCE.match(ref):
+        m = _REF_YEAR.match(ref) or _REF_CENTURY.match(ref)
+        return -int(m.group(1)) if m else -1
+    m = _REF_CENTURY.match(ref)
+    if m:
+        return (int(m.group(1)) - 1) * 100
+    m = _REF_YEAR.match(ref)
+    if m and len(m.group(1)) >= 3:
+        return int(m.group(1))
+    # further on: "Ballad of Mulan, circa 6th century CE", "The Analects of Confucius, c. 475 – 221 BCE"
+    if _ANY_BCE.search(ref):
+        return -1
+    m = _ANY_CENTURY.search(ref)
+    if m:
+        return (int(m.group(1)) - 1) * 100
+    m = _ANY_CIRCA.search(ref)
+    if m:
+        return int(m.group(1))
+    return None
+
+
+def dated(ref):
+    """Whether an example is dated before DATED_BEFORE (fixes.md 23)."""
+    y = example_year(ref)
+    return y is not None and y < DATED_BEFORE
 
 
 def _sense_extras(o, keep):
@@ -511,6 +564,8 @@ def _sense_extras(o, keep):
                 continue
             text = (e.get("text") or "").strip()
             trans = (e.get("english") or e.get("translation") or "").strip()
+            if placeholder(trans):
+                trans = ""
             if (not text or not trans or len(text) > EXAMPLE_MAX
                     or len(trans) > EXAMPLE_MAX or (line, text) in seen
                     or per.get(line, 0) >= EXAMPLES_PER_SENSE):
