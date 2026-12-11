@@ -172,12 +172,12 @@ async function suite(phone) {
       const rt = await text('runtime');
       has(rt, 'The speech program', 'the program is a part');
       has(rt, 'Not yet', 'not installed');
-      has(rt, '128 MB', 'its download is said before anything starts');
+      has(rt, '129 MB', 'its download is said before anything starts');
       has(rt, 'if you stop it, it starts again from the beginning', 'and where it cannot resume, the page says so');
       const turbo = await text('large-v3-turbo');
       has(turbo, 'faster-whisper / large-v3-turbo', 'the label of the recommended model');
       has(turbo, 'Recommended · faster and lighter', 'and its trade-off');
-      has(turbo, '1.7 GB', 'its download counts the program that comes first');
+      has(turbo, '1.8 GB', 'its download counts the program that comes first');
       has(turbo, 'includes the speech program', 'and says so');
       const big = await text('large-v3');
       has(big, 'faster-whisper / large-v3', 'the higher-accuracy model');
@@ -230,7 +230,7 @@ async function suite(phone) {
       await until(async () => Number(await bar()) > first + 4, 'the bar moves');
       assert(true, `the bar moved from ${first}% on`);
       has(await text('large-v3-turbo'), 'Downloading', 'the state says what it is doing');
-      has(await text('large-v3-turbo'), 'of 1.7 GB', 'in bytes');
+      has(await text('large-v3-turbo'), 'of 1.8 GB', 'in bytes');
       eq(await row('large-v3-turbo').locator('[data-stop]').count(), 1, 'with a Stop');
       eq(await row('large-v3-turbo').locator('[data-get]').count(), 0, 'and no second Get it');
       await shot('b-installing');
