@@ -76,7 +76,11 @@ try {
     }, 300000, 700);
   }
   assert(await syncNow(), 'the first sync ran');
-  const P = (await dev.devicePost('/settings/api/devices/state')).body.partners[0].name;
+  // T5 (the owner, 2026-12-11): the pairing's answer came before the first sync, as here; what the computer held at
+  // the pairing is still not "new" at the first look
+  const nFirst = await (await fetch(dev.base + '/m/holds/api/new', {headers: {Cookie: 'parseh_app_key=' + dev.key}})).json();
+  assert(nFirst.ok && nFirst.n === 0, 'right after the pairing nothing on the computer is "new": ' + nFirst.n);
+  const P =(await dev.devicePost('/settings/api/devices/state')).body.partners[0].name;
 
   for (const form of FORMS_RUN) {
     console.log('\n######## ' + form);

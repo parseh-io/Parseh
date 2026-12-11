@@ -1761,6 +1761,9 @@ class Pull:
                     self.out["held"].append(uid)
                 else:
                     clear_pending(uid, self.partner)
+        # a0.8.3 (the owner, 2026-12-11): what the partner holds when this install first pulls from it was there at
+        # the pairing, never "new": heard at time 0, before any "seen" the pairing's answer sets
+        heard = 0.0 if self.work is not None and self.work.fields.get("first") else time.time()
         with _one_write() as conn:
             if only is None:
                 conn.execute("DELETE FROM elsewhere WHERE partner=?", (self.partner,))
@@ -1769,7 +1772,7 @@ class Pull:
                 conn.execute("INSERT OR REPLACE INTO elsewhere VALUES (?,?,?,?)",
                              (uid, self.partner, h, time.time()))
                 # a0.8.1: when this device first heard of it, for "N new on <computer>"
-                conn.execute("INSERT OR IGNORE INTO first_seen VALUES (?,?)", (uid, time.time()))
+                conn.execute("INSERT OR IGNORE INTO first_seen VALUES (?,?)", (uid, heard))
                 if isinstance(theirs[uid].get("about"), dict):
                     conn.execute("INSERT OR REPLACE INTO elsewhere_info VALUES (?,?,?)",
                                  (uid, self.partner, json.dumps(theirs[uid]["about"], ensure_ascii=False)))
