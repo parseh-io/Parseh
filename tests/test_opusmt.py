@@ -6,7 +6,7 @@ lib/opusmtpins.py.
     python3 -m unittest discover -s tests -p test_opusmt.py
 
   * the pins: well formed, and the very ones the conversion wrote (../Parseh-translator-models/pins.json, where that
-    folder is beside the checkout); every revision empty until the owner uploads; English to Hindi one of the set;
+    folder is beside the checkout); every revision pinned (the owner's upload, 2026-12-11); English to Hindi one of the set;
   * the directions: each of the eleven languages walked both ways with English, and every pair without English --
     each one offered, or refused in a sentence; Japanese refused; nothing offered before the upload, said so;
   * present only in the app mode; registered in the seam, `needs: "app"`, `sentences`;
@@ -73,7 +73,7 @@ class Pins(unittest.TestCase):
         self.assertEqual(len(opusmtpins.PINS), 17)
         for folder, pin in opusmtpins.PINS.items():
             self.assertRegex(folder, r"^opus-mt-[a-z_]+-[a-z_]+$")
-            self.assertEqual(pin["revision"], "", "filled only after the owner's upload, in a commit of its own")
+            self.assertRegex(pin["revision"], r"^[0-9a-f]{40}$", "the commit of the owner's upload")
             self.assertIn(pin["licence"], getopusmt.LICENCES)
             self.assertEqual(set(pin["files"]), set(opusmtpins.FILES))
             for f, (sha, size) in pin["files"].items():
@@ -142,8 +142,12 @@ class Base(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def local(self, *folders):
-        """A local folder with tiny files for these models, pinned by their own hashes."""
+        """A local folder with tiny files for these models, pinned by their own hashes.  Every revision is emptied
+        first, as tests/fixtures/translators/opusmt_tiny.py does: a model the folder does not hold is then not
+        published, so no test fetches from the network."""
         os.environ[getopusmt.FROM_ENV] = str(self.src)
+        for folder in opusmtpins.PINS:
+            opusmtpins.PINS[folder] = dict(opusmtpins.PINS[folder], revision="")
         for folder in folders:
             d = self.src / folder
             d.mkdir(parents=True, exist_ok=True)
@@ -157,8 +161,10 @@ class Base(unittest.TestCase):
 
 class Directions(Base):
     def test_every_language_both_ways_offered_or_refused_in_words(self):
-        """Before the upload nothing is offered, and each direction says why; the model table covers every language
-        but Japanese both ways with English."""
+        """A model not published (its revision empty) is not offered, and each direction says why; the model table
+        covers every language but Japanese both ways with English."""
+        for folder in opusmtpins.PINS:
+            opusmtpins.PINS[folder] = dict(opusmtpins.PINS[folder], revision="")
         for x in OURS:
             for a, b in ((x, "en"), ("en", x)):
                 self.assertFalse(getopusmt.can(a, b), (a, b))
@@ -188,13 +194,19 @@ class Directions(Base):
         self.assertEqual(getopusmt._url("opus-mt-roa-en", "meta.json"),
                          "https://huggingface.co/parseh/opus-mt-roa-en/resolve/" + "0" * 40 + "/meta.json")
 
-    def test_english_to_hindi_is_offered_once_published_like_the_others(self):
-        self.assertFalse(getopusmt.can("en", "hi"))
-        opusmtpins.PINS["opus-mt-deu_eng_fra_por_spa-inc"] = dict(
-            opusmtpins.PINS["opus-mt-deu_eng_fra_por_spa-inc"], revision="1" * 40)
+    def test_english_to_hindi_is_offered_like_the_others(self):
         self.assertTrue(getopusmt.can("en", "hi"))
+        self.assertTrue(getopusmt._url("opus-mt-deu_eng_fra_por_spa-inc", "meta.json").startswith(
+            "https://huggingface.co/parseh/opus-mt-deu_eng_fra_por_spa-inc/resolve/c78910eee0558b2b8bda838a8d5d46b0828f6db0/"))
 
-    def test_not_listed_as_broken_before_the_upload(self):
+    def test_published_offered_without_the_local_folder(self):
+        """The owner's upload: with no PARSEH_OPUSMT_FROM every direction of the table can be got, from Hugging Face."""
+        rows = {r["provider"]: r for r in translators.rows("it", "en")}
+        self.assertTrue(rows["opusmt"]["can"])
+        self.assertTrue(getopusmt._url("opus-mt-roa-en", "meta.json").startswith("https://huggingface.co/parseh/opus-mt-roa-en/resolve/"))
+
+    def test_not_listed_as_broken_when_not_published(self):
+        opusmtpins.PINS["opus-mt-roa-en"] = dict(opusmtpins.PINS["opus-mt-roa-en"], revision="")
         rows = {r["provider"]: r for r in translators.rows("it", "en")}
         self.assertIn("opusmt", rows)
         self.assertFalse(rows["opusmt"]["can"])

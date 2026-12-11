@@ -7,10 +7,11 @@ target-language token each needs (None: the model has one target language), its 
 Apache-2.0 for Helsinki-NLP's 2024 "tc-bible" models, CC-BY-4.0 for the others), and each file the app reads with its SHA-256 and bytes, as
 converted on 2026-12-11 (../Parseh-translator-models/pins.json, PUBLISH.md).
 
-`revision` is the commit of the repository after the owner's upload, and it is EMPTY until he has uploaded: a
-model whose revision is empty is not offered (lib/getopusmt.py says so in words), unless the environment names a
-local folder holding the files (PARSEH_OPUSMT_FROM, for building and testing before the upload).  Filling the
-revisions is one small commit after the upload, and nothing else changes: the hashes are the files'.
+`revision` is the commit of the repository: the owner uploaded all 17 on 2026-12-11, and each pin was proven from
+its public address (no token) the same day -- the revision exists, the repository is public and ungated, and every
+file the app fetches has the size and SHA-256 below.  The files come from Hugging Face at that revision.  A model
+whose revision is empty would not be offered (lib/getopusmt.py says so in words); PARSEH_OPUSMT_FROM, a local folder
+holding the files, is a development override only (building and testing without the network).
 """
 
 # the files the app reads, in the order they are fetched (the two big ones first: a cut download resumes there)
@@ -20,7 +21,7 @@ FILES = ('encoder_model.int8.onnx', 'decoder_model_merged.int8.onnx', 'source.sp
 #            "files": {file: (sha256, bytes)}}
 PINS = {
  'opus-mt-ar-en': {
-  "revision": "", "licence": 'cc-by-4.0',
+  "revision": "32b96aa9ee5612180e2354fb99b44806086c637f", "licence": 'cc-by-4.0',
   "directions": {'ar-en': None},
   "files": {
    'encoder_model.int8.onnx': ('42ffd7a6f18f5668949895a7b3497ce285dac5d9832eef72c7c2a4625e19a7d8', 139889263),
@@ -33,7 +34,7 @@ PINS = {
    'NOTICE': ('3a248a9f4d3d4a88d9639964a70f34dbf1d669b5615607dc9b78a00dbe4a4d98', 1062),
   }},
  'opus-mt-cat_oci_spa-en': {
-  "revision": "", "licence": 'cc-by-4.0',
+  "revision": "d2fc61e016f7c76e9a22f712e3a68ce98b9c4957", "licence": 'cc-by-4.0',
   "directions": {'es-en': None},
   "files": {
    'encoder_model.int8.onnx': ('a0e484ce737337392dc050525909403f8088f7d4459d557bbc2d60a80137cf58', 133355914),
@@ -46,7 +47,7 @@ PINS = {
    'NOTICE': ('aa8e85004d6d9fef0dfd03ef07785eb2ec8ecb5adfddc7654cdb5c9fd838b255', 1088),
   }},
  'opus-mt-deu_eng_fra_por_spa-iir': {
-  "revision": "", "licence": 'apache-2.0',
+  "revision": "577d72e2525cf04b2fa5c12012c626610d7e30ea", "licence": 'apache-2.0',
   "directions": {'en-fa': '>>fas<<'},
   "files": {
    'encoder_model.int8.onnx': ('0cbd6352a144348b6cf56011322a6044d76648d2e674486ed4e03e86148439db', 140893488),
@@ -59,7 +60,7 @@ PINS = {
    'NOTICE': ('302ba89b5cd68d7ce1ac42c9e38ac4afbbb22c89f745491b32b5343ba9b3ef1c', 1091),
   }},
  'opus-mt-deu_eng_fra_por_spa-itc': {
-  "revision": "", "licence": 'apache-2.0',
+  "revision": "94036e50bd2afae8e08671142e3ca0cb76b70302", "licence": 'apache-2.0',
   "directions": {'en-it': '>>ita<<', 'en-ca': '>>cat<<'},
   "files": {
    'encoder_model.int8.onnx': ('e9a03ac329065c137d2e48fd7742f98734ed48aa63ccf41f479c7ad2876e8e7e', 123852136),
@@ -72,7 +73,7 @@ PINS = {
    'NOTICE': ('d649ab7848da6ee1059e37c93de6f41c1de1702422fadb4196a813b4e12aba74', 1091),
   }},
  'opus-mt-en-ar': {
-  "revision": "", "licence": 'cc-by-4.0',
+  "revision": "d1f49a2fb644531216cfe9c657cd16c9f4dec203", "licence": 'cc-by-4.0',
   "directions": {'en-ar': '>>ara<<'},
   "files": {
    'encoder_model.int8.onnx': ('7a1e24329e9afcdc6008bf7697dc4b70c3af36afd684ae8a658899e9d05fa986', 140030489),
@@ -85,7 +86,7 @@ PINS = {
    'NOTICE': ('8ce6f45ec9693ca730b5f09ba5caa4ae9faeba2cc7749adcb23fe7e24ae42afe', 1062),
   }},
  'opus-mt-en-de': {
-  "revision": "", "licence": 'cc-by-4.0',
+  "revision": "57ac5c4bdb67a531f10803c97a4388c87d9d0565", "licence": 'cc-by-4.0',
   "directions": {'en-de': None},
   "files": {
    'encoder_model.int8.onnx': ('df8781c074dcf62e4eaf5ca0ed12c725cdedf08b9eb9be6ef799bf0d08b9bd41', 143874477),
@@ -98,7 +99,7 @@ PINS = {
    'NOTICE': ('54cc4966905dd22da3bd72bcbb3edcf37bc3fe8715df7fae4b27b922f5093aaa', 1070),
   }},
  'opus-mt-en-es': {
-  "revision": "", "licence": 'cc-by-4.0',
+  "revision": "1c096473d890164ceec47dddae4674801f5665c4", "licence": 'cc-by-4.0',
   "directions": {'en-es': None},
   "files": {
    'encoder_model.int8.onnx': ('a41636c94f60e3eff740a7735f832bb977198744957a634bf9098bb17cd1f664', 133661294),
@@ -111,7 +112,7 @@ PINS = {
    'NOTICE': ('c48d645959067901718cb2a083b73dac1c805c213db835c17bc700c150073f06', 1062),
   }},
  'opus-mt-en-fr': {
-  "revision": "", "licence": 'cc-by-4.0',
+  "revision": "460f072552c5bc7637ac6c74b5ffb8393afe8108", "licence": 'cc-by-4.0',
   "directions": {'en-fr': None},
   "files": {
    'encoder_model.int8.onnx': ('80d29b86b5dd4859f42f8a73f8da7ac5cb123b270b41fd92f00a5aefa5145068', 131602943),
@@ -124,7 +125,7 @@ PINS = {
    'NOTICE': ('78206a7c3c0f6fabd08b51324b5d28f7f94ba44543507bf9b0ac8781bfab9a4e', 1062),
   }},
  'opus-mt-en-tr': {
-  "revision": "", "licence": 'cc-by-4.0',
+  "revision": "d167401ccacadfe1dc1aecd8f491784e1ac679da", "licence": 'cc-by-4.0',
   "directions": {'en-tr': None},
   "files": {
    'encoder_model.int8.onnx': ('26e689dd9fb50f6d5605f518465915c3960b6bbd981227ff7e3203cb738beb1e', 135743127),
@@ -137,7 +138,7 @@ PINS = {
    'NOTICE': ('fcc49044f302c3dddcff0deb89cf640809a5e59ceb0c3a54ef0c377334893839', 1062),
   }},
  'opus-mt-en-zh': {
-  "revision": "", "licence": 'cc-by-4.0',
+  "revision": "f5d2b92b56e7df785ffb5b7ab796b44687b7e3bd", "licence": 'cc-by-4.0',
   "directions": {'en-zh': '>>cmn_Hans<<'},
   "files": {
    'encoder_model.int8.onnx': ('b4e2a69cbcf73a499347ca1a71aa005e6fb9e39f7cfa91494c628834a95ffac6', 137516386),
@@ -150,7 +151,7 @@ PINS = {
    'NOTICE': ('04dcd4c2124917df22943c9546cc7224e7a541518b37a1ee49b59ef2821788dd', 1086),
   }},
  'opus-mt-gmw-en': {
-  "revision": "", "licence": 'apache-2.0',
+  "revision": "7354af3b94844caf10ce2e6c4f344631856f0612", "licence": 'apache-2.0',
   "directions": {'de-en': None},
   "files": {
    'encoder_model.int8.onnx': ('4cf5fa63dc2b10ff94a5b35d9320d54338152fd777c2061741c7a2adf3c1226c', 133328325),
@@ -163,7 +164,7 @@ PINS = {
    'NOTICE': ('9306db2aff7572170fc4216b3b05c30a1e81e13e9f28a8363d971878566ddc72', 1041),
   }},
  'opus-mt-inc-en': {
-  "revision": "", "licence": 'apache-2.0',
+  "revision": "d09a232eb100cd2074e163692b29afe27d25433d", "licence": 'apache-2.0',
   "directions": {'hi-en': None},
   "files": {
    'encoder_model.int8.onnx': ('19aa41c63a34ef750763e0a21d9a659af229561a5fc9267c718ee96732c9f68d', 140827990),
@@ -176,7 +177,7 @@ PINS = {
    'NOTICE': ('03f14f52d527ab5ced4e74f960466edf8441ea06fa802d1931b657a087cfa6ae', 1041),
   }},
  'opus-mt-ira-deu_eng_fra_por_spa': {
-  "revision": "", "licence": 'apache-2.0',
+  "revision": "062d1c2bd56929c86a348b93e8f6a635e0beeade", "licence": 'apache-2.0',
   "directions": {'fa-en': '>>eng<<'},
   "files": {
    'encoder_model.int8.onnx': ('0968226f3f907ace326a1191f247b632c8a031fc2a59e4e0aca719760a085384', 139732307),
@@ -189,7 +190,7 @@ PINS = {
    'NOTICE': ('da989a50665f43302f1f265bd985404bc4f80921137b4e8f201a70f89f57421c', 1091),
   }},
  'opus-mt-roa-en': {
-  "revision": "", "licence": 'apache-2.0',
+  "revision": "e54182be71d3fda7191e265b8d4b641b4317939a", "licence": 'apache-2.0',
   "directions": {'fr-en': None, 'it-en': None, 'ca-en': None},
   "files": {
    'encoder_model.int8.onnx': ('289e5ad5c88f6bed7b6aaf068113680782dca5585a791014e3267cfa9da5c40d', 134168915),
@@ -202,7 +203,7 @@ PINS = {
    'NOTICE': ('1714fdaa0f8c94b94255a0c7d4db38343d356ae100e4d21ca51a88e550d1b6a5', 1041),
   }},
  'opus-mt-tr-en': {
-  "revision": "", "licence": 'cc-by-4.0',
+  "revision": "40af50cf853c1c97fe4caaa69d1fd1fc1cc160e0", "licence": 'cc-by-4.0',
   "directions": {'tr-en': None},
   "files": {
    'encoder_model.int8.onnx': ('ed7823d1b963f0dc35c7fc683e985420ee85368127d14e7a4855d08f4ebc7cbc', 135742936),
@@ -215,7 +216,7 @@ PINS = {
    'NOTICE': ('202fda2d643120b95d978e54486cec76d11c4790fed3e0ed21492e848528ef40', 1062),
   }},
  'opus-mt-zhx-en': {
-  "revision": "", "licence": 'apache-2.0',
+  "revision": "5922a3271e62264ae778624836f0fefb9e52df18", "licence": 'apache-2.0',
   "directions": {'zh-en': None},
   "files": {
    'encoder_model.int8.onnx': ('09bcaae12bafe433df8d58f380dc7179a4570dae1c9c7e1b277859fbb0a13e30', 137311738),
@@ -228,7 +229,7 @@ PINS = {
    'NOTICE': ('92e7b3bb7ca55e29090a2214882cd4315b2316466c76187dcc5925ae98a9dca1', 1041),
   }},
  'opus-mt-deu_eng_fra_por_spa-inc': {
-  "revision": "", "licence": 'apache-2.0',
+  "revision": "c78910eee0558b2b8bda838a8d5d46b0828f6db0", "licence": 'apache-2.0',
   "directions": {'en-hi': '>>hin<<'},
   "files": {
    'encoder_model.int8.onnx': ('33ecbe37b5b406bcecb4eb34e44c0d13f327b3665e6aad1228f9635fa64aaca0', 140705363),

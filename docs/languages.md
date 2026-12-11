@@ -2785,16 +2785,17 @@ the same thing.
   **The app's translator** (a0.8.3, `lib/getopusmt.py`, `lib/getopusmt.js`):
   OPUS-MT's large models, converted once to 8-bit ONNX and published by the
   owner as `parseh/<model>` on Hugging Face (`lib/opusmtpins.py` pins every
-  file by its SHA-256 and bytes; each repository's `revision` stays empty
-  until he has uploaded, and a model without one is not offered: *not
-  published for Parseh yet*). `present()` only in the app mode, `needs:
+  file by its SHA-256 and bytes, and each repository's `revision`: all 17
+  uploaded on 2026-12-11 and proven from the public address that day; a
+  model without a revision would not be offered: *not published for Parseh
+  yet*). The files come from Hugging Face at that revision. `present()` only in the app mode, `needs:
   "app"`, `sentences`; the device's server gets, lists and removes the files
   (`mt/opusmt/<model>/`), and the adapter hands the app the model's folder and
   its `spec` (`docs/app.md`, *The app's translator*). Only to and from
   English, never Japanese; English to Hindi is one of the set (the owner,
-  2026-12-11). Before the upload, `PARSEH_OPUSMT_FROM=<folder>`
+  2026-12-11). A development override only, `PARSEH_OPUSMT_FROM=<folder>`
   names a local folder of `<model>/` folders laid out as the repositories
-  will be: the files are got from there through the same `lib/download.py`
+  are: the files are got from there through the same `lib/download.py`
   path (file:// addresses) and the same hash checks. Tests:
   `tests/test_opusmt.py`, `tests/app_opusmt.mjs` (`OPUSMT_REAL=<folder>` for
   one real model, `tests/fixtures/translators/opusmt_tiny.py` for tiny

@@ -9,6 +9,9 @@ real hashes, the SHA-256 and bytes of the files the folder holds at that moment,
 through lib/download.py from file:// addresses, the hash check (a file changed after the load is refused), the
 rename into mt/opusmt/<folder>/, the spec read from the folder's meta.json.
 
+A model the folder does NOT hold has its revision EMPTIED, as if not published: a test never fetches from the
+network, and the page's "not published" sentence stays drivable now that the real models are (2026-12-11).
+
 It is not a translator itself: present() is False, so it is never listed, offered or credited.
 """
 import hashlib
@@ -34,6 +37,7 @@ def _pin():
     for folder in sorted(opusmtpins.PINS):
         d = os.path.join(base, folder)
         if not all(os.path.isfile(os.path.join(d, f)) for f in opusmtpins.FILES):
+            opusmtpins.PINS[folder] = dict(opusmtpins.PINS[folder], revision="")
             continue
         files = {}
         for f in opusmtpins.FILES:

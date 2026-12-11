@@ -357,7 +357,7 @@ translator.
 
 **The files** are Parseh's to get, list and remove, not the app's: the device's Reading help gets a model through
 the device's own server (`lib/getopusmt.py`, `lib/download.py`, each file checked against the SHA-256 Parseh pins in
-`lib/opusmtpins.py`) into `mt/opusmt/<folder>/`: `encoder_model.int8.onnx`, `decoder_model_merged.int8.onnx`,
+`lib/opusmtpins.py`, fetched from Hugging Face, `parseh/<folder>` at the pinned revision) into `mt/opusmt/<folder>/`: `encoder_model.int8.onnx`, `decoder_model_merged.int8.onnx`,
 `source.spm`, `target.spm`, `vocab.json`, `meta.json`, `LICENSE`, `NOTICE`. A folder the app is given is whole (it
 appears by one rename when its last file is in). One folder may serve several directions (`opus-mt-roa-en`: French,
 Italian and Catalan into English): the `model` is the same, the `spec`'s `direction` and target token are each

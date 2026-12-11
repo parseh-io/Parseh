@@ -54,9 +54,6 @@ says so in one sentence and has no button.
 | Chinese → English | `parseh/opus-mt-zhx-en` | 364 MB | Apache-2.0 |
 | English → Chinese | `parseh/opus-mt-en-zh` | 365 MB | CC-BY-4.0 |
 
-A model that
-is not published yet is listed with a sentence saying so, and no button.
-
 ## Getting and removing it
 
 - **Where.** On the device, Settings → Reading help, the language's card, the
@@ -64,7 +61,8 @@ is not published yet is listed with a sentence saying so, and no button.
 - **What it costs.** The size above, said before anything is fetched, and
   about 750 MB of memory while it works. That figure was measured on a
   computer; a phone's own may differ.
-- **The download.** It is checked file by file against the hashes Parseh
+- **The download.** It comes from Hugging Face, from Parseh's own copy of
+  the model (`parseh/<model>`, at the version Parseh names). It is checked file by file against the hashes Parseh
   ships, can be stopped and carried on, and goes on if you leave Parseh, as
   every download of the page does. A file that is not the expected one is
   refused and nothing is installed.

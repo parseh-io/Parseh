@@ -88,12 +88,12 @@ try {
     rows = await rowsOf(page, 'it', 'en');
     const ids = rows.map(r => r.item.split('~')[1]);
     check(`${form}: Italian → English, one row per translator, the app's own among them`,
-      // OPUS-MT's large models (lib/getopusmt.py), the registry's second, the app's own too: listed, and not offered
-      // until its models are published (no PARSEH_OPUSMT_FROM here)
+      // OPUS-MT's large models (lib/getopusmt.py), the app's own too: listed, and offered (published 2026-12-11;
+      // no PARSEH_OPUSMT_FROM here, so its Get would fetch from Hugging Face: never pressed in this suite)
       JSON.stringify(ids) === JSON.stringify(['mozilla', 'opusmt', 'fixedline', 'pageline', 'everypair', 'appline']), JSON.stringify(ids));
     const by = Object.fromEntries(rows.map(r => [r.item.split('~')[1], r]));
-    check(`${form}: OPUS-MT's row says it is not published yet, with no button`,
-      by.opusmt && by.opusmt.na && /not published/.test(by.opusmt.text) && !by.opusmt.get, by.opusmt && by.opusmt.text);
+    check(`${form}: OPUS-MT's row offers its Get, with its size, and no "not published"`,
+      by.opusmt && !by.opusmt.na && by.opusmt.get && /MB/.test(by.opusmt.text) && !/not published/.test(by.opusmt.text), by.opusmt && by.opusmt.text);
     check(`${form}: the one in use says so, the others here offer "Use this one"`,
       by.fixedline.inUse && /In use/.test(by.fixedline.text) && by.pageline.use && by.appline.use && !by.fixedline.use,
       JSON.stringify(rows));

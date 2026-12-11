@@ -19,8 +19,7 @@ gets sentences; the tokenising and the search for the output are the app's, from
 meta.json, which files() turns into the `spec` the app receives.
 
 WHICH DIRECTIONS.  Only to and from English, and not Japanese (the owner's brief: nothing was converted for it).  English to Hindi is
-one of the set (the owner, 2026-12-11: "Yes, upload it too").  A model whose revision is not filled yet is not
-offered.  The models' own names and pairs are Helsinki-NLP's, kept in lib/opusmtpins.py.
+one of the set (the owner, 2026-12-11: "Yes, upload it too").  The models' own names and pairs are Helsinki-NLP's, kept in lib/opusmtpins.py.
 
 ONE MODEL MAY SERVE SEVERAL DIRECTIONS.  `opus-mt-roa-en` reads French, Italian and Catalan into English; `-itc`
 writes Italian and Catalan from English.  Such a model is fetched ONCE into mt/opusmt/<folder>/, kept once and
@@ -29,11 +28,12 @@ direction of a model already here fetches nothing, and REMOVING ONE DIRECTION RE
 files stay while another direction got on this device still uses them, and go with the last one.  So removing
 Italian to English never takes French to English away (the choice, written down: docs/languages.md).
 
-BEFORE THE OWNER HAS UPLOADED.  The pins' revisions are empty until he has, and a model with no revision is not
-offered: can() is False, and why_none() says that it is not published yet -- it is not listed as broken.  For
-building and testing before then, the environment variable PARSEH_OPUSMT_FROM names a local folder holding
-`<folder>/` subfolders laid out as the repositories will be (../Parseh-translator-models/dist/): the files are then
-got from there, through the same get (lib/download.py, file:// addresses) and the same hash checks.
+WHERE THE FILES COME FROM.  Hugging Face, `parseh/<folder>` at the pinned revision (the owner's upload of
+2026-12-11, every pin proven from the public address that day).  A model with no revision would not be offered:
+can() is False, and why_none() says that it is not published yet -- it is not listed as broken.  As a DEVELOPMENT
+OVERRIDE only, the environment variable PARSEH_OPUSMT_FROM names a local folder holding `<folder>/` subfolders laid
+out as the repositories are (../Parseh-translator-models/dist/): the files are then got from there, through the
+same get (lib/download.py, file:// addresses) and the same hash checks; the tests use it so as never to fetch.
 """
 import argparse
 import io
