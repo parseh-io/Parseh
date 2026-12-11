@@ -247,7 +247,8 @@ STYLE = r"""
 }
 /* a finger's target on a touch screen (a0.8.3 phase 2, review-settings 32): every button and every box's line 44 px */
 @media (pointer:coarse),(max-width:640px){
-  .an button,.an select{min-height:44px}
+  /* as strong as the rules they raise (.an .use select; .settings :is(button,a).go / .plain) */
+  main.an button,main.an select,main.an .use select,main.an :is(button,a).go,main.an :is(button,a).plain{min-height:44px}
   .an .pick{min-height:44px}
   .an .pick input{width:24px;height:24px}
 }
