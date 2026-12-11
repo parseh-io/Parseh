@@ -461,8 +461,11 @@ async function barPages(p) {
 }
 let NOTE_PATH = null;
 const barScript = `(() => {
+  /* a heading kept for a screen reader only (1 px, clipped: Settings' list heading on two panes, docs/app-ui.md
+     "the list's own heading kept for a screen reader") is not on the screen: neither said twice (P7) nor cut (h1) */
   const vis = e => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
-    return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none'; };
+    const srOnly = r.width <= 1 && r.height <= 1 && (cs.clipPath === 'inset(50%)' || /rect\\(0px,? 0px,? 0px,? 0px\\)/.test(cs.clip));
+    return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && !srOnly; };
   const bars = [...document.querySelectorAll('.dk-bar')].filter(vis);
   const b = bars[0];
   const out = {n: bars.length, iw: innerWidth, sw: document.scrollingElement.scrollWidth};

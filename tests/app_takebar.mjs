@@ -401,12 +401,29 @@ try {
     await sleep(400);
 
     console.log('\n== review 18: the search field');
-    const field = await page.evaluate(() => { const q = document.querySelector('.tb-q'); q.value = 'x';
-      const c = getComputedStyle(q, '::-webkit-search-cancel-button');
-      return {spell: q.spellcheck, mask: (c.webkitMaskImage || c.maskImage || '').slice(0, 30), bg: c.backgroundColor,
-              dim: getComputedStyle(document.querySelector('.tb-bar')).getPropertyValue('--tb-dim').trim()}; });
-    // Chromium's own clear button is a blue image; the bar's is a mask painted in its dim ink
-    assert(field.spell === false && /svg/.test(field.mask), 'no spell-checker under a title; the clear button drawn in the page\'s colour: ' + JSON.stringify(field));
+    // Chromium's own clear button is a blue image; the bar's is a mask painted in its dim ink. What is drawn is read
+    // from the field's picture: getComputedStyle cannot read `::-webkit-search-cancel-button` (Chromium 151 answers
+    // the input's own style, mask "none", whatever the page's CSS), so the old check was red with the page right
+    await page.evaluate(() => { const q = document.querySelector('.tb-q'); q.value = 'x'; q.focus(); });
+    await sleep(200);
+    const pic = (await page.locator('.tb-q').screenshot()).toString('base64');
+    const field = await page.evaluate(async src => {
+      const q = document.querySelector('.tb-q');
+      const t = document.createElement('i'); t.style.color = getComputedStyle(document.querySelector('.tb-bar')).getPropertyValue('--tb-dim');
+      document.body.appendChild(t); const dim = getComputedStyle(t).color.match(/\d+/g).map(Number); t.remove();
+      const im = new Image(); im.src = 'data:image/png;base64,' + src; await im.decode();
+      const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0);
+      // the field's end, where the clear button sits (its 'x' typed is at the start)
+      const w = Math.min(im.width, Math.round(64 * devicePixelRatio));
+      const d = x.getImageData(im.width - w, 0, w, im.height).data; let blue = 0, ink = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 2] > d[i] + 40) blue++;
+        else if (Math.abs(d[i] - dim[0]) + Math.abs(d[i + 1] - dim[1]) + Math.abs(d[i + 2] - dim[2]) < 60) ink++;
+      }
+      q.blur();
+      return {spell: q.spellcheck, blue, ink, dim: dim.join(',')};
+    }, pic);
+    assert(field.spell === false && field.blue === 0 && field.ink >= 20, 'no spell-checker under a title; the clear button drawn in the page\'s colour: ' + JSON.stringify(field));
 
     console.log('\n== review 20: the rows of What this device holds, apart');
     await opened('/m/settings/holds/');
