@@ -92,7 +92,28 @@ def device(tree):
     (tree / "dict").mkdir(parents=True, exist_ok=True)
     words_fixture.italian(str(tree / "corpus" / "it-en.words.db")).close()
     italian_words(str(tree / "dict" / "it.db"))
+    every_word(str(tree / "corpus" / "it-en.words.db"), str(tree / "dict" / "it.db"))
     print("{}")
+
+
+def every_word(pack, path):
+    """Every word of the pack's sentences into the dictionary at `path`, as an entry of its own where no form has it:
+    the test taps a word of whichever cloze the day's schedule brings, and a sentence of none of the dictionary's
+    words ("Ci sediamo sulla banca del parco.") had nothing to find (red on 2026-12-11, green the day before)."""
+    import re
+    import sqlite3
+    p = sqlite3.connect(pack)
+    words = {w.lower() for (src,) in p.execute("SELECT src FROM sent") for w in re.findall(r"\w+", src)}
+    p.close()
+    d = sqlite3.connect(path)
+    have = {f for (f,) in d.execute("SELECT form FROM form")}
+    eid = d.execute("SELECT MAX(id) FROM entry").fetchone()[0]
+    for w in sorted(words - have):
+        eid += 1
+        d.execute("INSERT INTO entry (id, headword, pos, sense) VALUES (?, ?, 'word', 'a word of the test')", (eid, w))
+        d.execute("INSERT INTO form (form, entry_id) VALUES (?, ?)", (w, eid))
+    d.commit()
+    d.close()
 
 
 def build(tmp):
