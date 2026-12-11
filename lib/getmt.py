@@ -528,11 +528,12 @@ PROVIDER = {
     "script": "lib/getmt.js",
     # WHAT A READER SHOULD KNOW OF ITS RELIABILITY (lib/translators.py): the Words evaluation of 2026-12 faulted
     # 57 % of these models' readings of the sentences nobody translated, about one in three gravely
-    # (TODOs/words-evaluation/, warning 24).  The Words door says it where a reading is shown.
+    # (TODOs/words-evaluation/, warning 24).  The Words door says it where a reading is shown: ONE WORDING, the
+    # long one, both under the sentence and beside its name on the ⓘ sheet (the owner's answer W3 of 2026-12-11),
+    # so no `reliability_credit` of its own (lib/translators.py reliability gives this line in its place).
     "reliability": "Often wrong: a small model made it, and no person checked it.",
     "reliability_card": "A machine\u2019s reading is often wrong: it is a small model\u2019s guess, and no person "
                         "checked it.",
-    "reliability_credit": "Often wrong: no person checked it.",
 }
 
 
