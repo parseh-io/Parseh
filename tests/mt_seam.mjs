@@ -55,7 +55,8 @@ const OWN_LINE = 'THE MADE-UP TRANSLATOR\'S OWN LINE ON ITS RELIABILITY.';
 const MOZ_NAME = 'Mozilla’s translation models';
 const MOZ_LINE = 'Often wrong: a small model made it, and no person checked it.';
 const MOZ_CARD = 'A machine’s reading is often wrong: it is a small model’s guess, and no person checked it.';
-const MOZ_CREDIT = 'Often wrong: no person checked it.';
+// beside its name on the ⓘ sheet: the same long line (the owner's answer W3 of 2026-12-11: one wording, the long one)
+const MOZ_CREDIT = MOZ_LINE;
 const KEY = 'k'.repeat(40);
 let passed = 0;
 const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
@@ -863,7 +864,8 @@ if (REAL) {
   const r = await studied(st);
   eq(r.unit, 'forno', 'forno');
   const {text, credit} = await readMachine(st, 'the real model in the app at 390px', null, false, MOZ_LINE);
-  assert(credit.includes(MOZ_CREDIT), 'the ⓘ sheet says what a0.8.3 said: ' + credit);
+  assert(credit.includes(MOZ_CREDIT) && !credit.includes('Often wrong: no person checked it.'),
+         'the ⓘ sheet says the one long wording: ' + credit);
   assert(/oven|cake|grandmother/i.test(text), 'read: ' + text);
   assert(/Mozilla/.test(credit), 'the ⓘ sheet names it: ' + credit);
   await shot(st, 'e-words-real-phone');

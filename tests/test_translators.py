@@ -284,6 +284,8 @@ class Preference(Tree):
         self.assertEqual(d["reliability"], getmt.PROVIDER["reliability"])
         self.assertEqual(d["reliability_card"], getmt.PROVIDER["reliability_card"])
         self.assertTrue(d["reliability"].startswith("Often wrong"))
+        # one wording, the long one, beside its name on the ⓘ sheet too (the owner's answer W3 of 2026-12-11)
+        self.assertEqual(d["reliability_credit"], "Often wrong: a small model made it, and no person checked it.")
         translators.set_prefer("it", "en", "fixedline")
         d = translators.describe("it", "en")
         self.assertEqual([d[k] for k in ("reliability", "reliability_card", "reliability_credit")],

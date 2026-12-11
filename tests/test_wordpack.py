@@ -3388,5 +3388,43 @@ class SecondEvaluationChecks(Tree):
             self.assertEqual(b.words["largo"].level, 2)
 
 
+# رعاية "care" and سيارة "car": the English stem made care, caring and cared `car`, so the two shared one
+# translation and the pack made them synonyms (TODOs/phase2/mend-words.md A3; the owner's answer W1 of
+# 2026-12-11: a short word keeps its e, lib/getsyn.py SHORT_CVC)
+AR_CARE = [("المستشفى يقدم رعاية جيدة للمرضى.", "The hospital gives good care to the sick."),
+           ("تحتاج أمي إلى رعاية طبية كل يوم.", "My mother needs medical care every day."),
+           ("رعاية الأطفال عمل مهم جدا.", "Caring for children is very important work."),
+           ("شكرا على رعاية القطط في غيابي.", "Thank you for caring for the cats while I was away."),
+           ("هي تعمل في رعاية كبار السن.", "She works in the care of old people."),
+           ("لقد تلقى رعاية ممتازة في المستشفى.", "He received excellent care in the hospital.")]
+AR_CAR = [("اشترى أخي سيارة جديدة أمس.", "My brother bought a new car yesterday."),
+          ("سيارة أبي حمراء وكبيرة.", "My father's car is red and big."),
+          ("لدينا سيارة صغيرة في البيت.", "We have a small car at home."),
+          ("أين سيارة المدير الآن؟", "Where is the manager's car now?"),
+          ("هذه سيارة سريعة جدا.", "This is a very fast car."),
+          ("ركبنا سيارة صديقي إلى المدينة.", "We rode in my friend's car to the city.")]
+AR_FILLER = [("ذهبت إلى السوق مع صديقي.", "I went to the market with my friend."),
+             ("الجو جميل اليوم في المدينة.", "The weather is nice today in the city."),
+             ("أكلنا الخبز والجبن في الصباح.", "We ate bread and cheese in the morning."),
+             ("قرأ الطالب الكتاب في المكتبة.", "The student read the book in the library.")]
+
+
+class CareIsNotCar(Tree):
+    def test_care_and_car_are_two_translations_and_no_synonyms(self):
+        self.corpus("ar", "en", AR_CARE + AR_CAR + AR_FILLER)
+        self.dictionary("ar", [(1, "رعاية", "noun", "care", []), (2, "سيارة", "noun", "car", [])])
+        c = self.build("ar", "en")
+        keys = {r[0]: r[1] for r in c.execute("SELECT head, key FROM word")}
+        care, car = keys["رعاية"], keys["سيارة"]
+        trans = {k: {r[0] for r in c.execute("SELECT trans FROM trans WHERE key = ? AND trans != ''", (k,))}
+                 for k in (care, car)}
+        self.assertIn("care", trans[care])
+        self.assertIn("car", trans[car])
+        self.assertFalse(trans[care] & trans[car], trans)
+        syn = {tuple(r) for r in c.execute("SELECT key, other FROM syn")}
+        self.assertNotIn((care, car), syn)
+        self.assertNotIn((car, care), syn)
+
+
 if __name__ == "__main__":
     unittest.main()

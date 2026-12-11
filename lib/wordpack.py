@@ -2810,7 +2810,12 @@ class _Builder:
             p = os.path.join(mt, "synonyms.en.json")
             if os.path.isfile(p):
                 with builtins.open(p, encoding="utf-8") as fh:
-                    self.synonyms = json.load(fh).get("synonyms") or {}
+                    doc = json.load(fh)
+                try:
+                    import getsyn                             # noqa: E402
+                    self.synonyms = getsyn.keyed_now(doc)     # a table keyed before care left car
+                except Exception:
+                    self.synonyms = doc.get("synonyms") or {}
         p = os.path.join(mt, "lexnames.en.json")
         if os.path.isfile(p) and self.dict:
             with builtins.open(p, encoding="utf-8") as fh:

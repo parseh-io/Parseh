@@ -204,9 +204,9 @@ class DictionaryLed(unittest.TestCase):
                 "The lake is calm.", "A boat on the lake.", "Near the shore of the lake.",
                 "Swans on the lake.", "The lake froze.", "The lake is deep.", "The shore is far."]
         gx = index("en", BACKGROUND_EN + dsts)
-        self.assertEqual([t.trans for t in ws.find(dsts[:5], gx, senses)], ["shor"])
+        self.assertEqual([t.trans for t in ws.find(dsts[:5], gx, senses)], ["shore"])
         got = [t.trans for t in ws.find(dsts, gx, senses)]
-        self.assertEqual(sorted(got), ["lak", "shor"])  # most of the sentences: a sense
+        self.assertEqual(sorted(got), ["lake", "shore"])  # most of the sentences: a sense
 
 
 class Trust(unittest.TestCase):

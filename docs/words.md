@@ -506,7 +506,8 @@ As built (lane C, 3 December 2026), in more detail:
   collocate). Dictionary-led where the dictionary's senses are in the gloss language: each sense line's
   words (brackets and usage notes left out, widened by `mt/synonyms.en.json`) and its translation is the
   one the sentences use most; then a corpus-only translation needs 30%. `trans` is the folded word, for
-  an English gloss also getsyn's stem with be/have/do/go forms joined (`hous` for house, `be` for is):
+  an English gloss also getsyn's stem with be/have/do/go forms joined (`hous` for house, `be` for is; `care` for
+  care, caring and cared, apart from `car`: a short word keeps its e, decided with the owner 2026-12-11, below):
   stable across rebuilds; `shown` is the spelling the sentences use. A gloss language with no stemmer
   joins a word and the same word plus a short ending (chien, chiens). `dict_sense` is the line number
   in the word's entries' `sense` lines taken in entry-id order as one list. `n` = candidate sentences
@@ -2068,7 +2069,10 @@ nowhere: the page remembers it in `MACH` until it is closed.
   the line under a reading (`data-wd-machine-warn`), the card's sentence and the ⓘ sheet's are the serving
   translator's `reliability`, `reliability_card` and `reliability_credit` (`translators.reliability`, carried by
   `describe`, `ParsehMT`'s `by` and `machine_state`); `lib/words.js` names no model. The first translator's are
-  a0.8.3's words ("Often wrong: a small model made it, and no person checked it."); one that says nothing gets
+  a0.8.3's words ("Often wrong: a small model made it, and no person checked it."), in that one wording under the
+  reading and beside its name on the ⓘ sheet (no `reliability_credit` of its own: answer W3 below); the card keeps
+  its sentence ("A machine’s reading is often wrong: it is a small model’s guess, and no person checked it."), which
+  says the same; one that says nothing gets
   `translators.RELIABILITY_UNKNOWN`, which claims nothing of its size. The reading stays as it is, so that better
   translators serve it the day they are added: `docs/languages.md`, *Adding a translator*, step 6.
 - Tests: `tests/test_words_machine.py`, `tests/test_translators.py` (`Preference`), `tests/mt_seam.mjs` (the
@@ -2605,7 +2609,9 @@ from…"), its capabilities `word_corpora`/`word_packs` and `wordjobs.build_for_
 format: 1 since a0.8.1 (a sentence kept to the meaning its translation gives), 2 since a0.8.3 (the fixes of the
 Words evaluation: the sorter's rules, the light verb, CoVoST's translated half ranked down, the refused sentences
 and examples, the level-1 length, the stricter pictograms, the block list and the gloss tags), 3 since the owner's
-answers of 2026-12-11 (the sorter's rule B off, so the meanings only the sentences gave come back). A pack of an older
+answers of 2026-12-11 (the sorter's rule B off, so the meanings only the sentences gave come back; and the English
+stem that keeps a short word's e, so care is no longer `car`: answer W1 below, which raised nothing more, the same
+rules 3 covering it). A pack of an older
 rules number is read as it is and called `behind`, with one clause per rules number it lacks
 (`wordpack.rules_lacked`, `RULES_LACKED`): "it was built before Parseh's a0.8.3 rules for meanings, sentences and
 pictures". The mark travels inside the pack: `wordjobs.install` copies the maker's file whole and adds only its own
@@ -2662,6 +2668,31 @@ live card per meaning, the history and its refs kept).
   `letter` in a language written with spaces -- Arabic و read "wāw" (the numeral six) for the conjunction "wa".
 - **A quoted title in its own direction** (B 30): each “title” of a collection's credit on the ⓘ sheet is isolated
   (`<bdi dir="auto">`), the quotation marks outside it.
+
+### Decided with the owner, 2026-12-11 (the phase-2 questions W1 to W3)
+
+The owner's answer to all three: "Yes, all fourteen" (`TODOs/phase2/QUESTIONS-for-owner.md`; the evidence in
+`TODOs/phase2/mend-words.md`).
+
+- **W1. The English stem keeps a short word's e: mended in a0.8.3.** `getsyn.stem` and `lib/mt.js`'s `stem` (the
+  same rule, `SHORT_CVC`) took the e off care, caring, cares and cared, and made them `car`: in the Arabic–English
+  pack رعاية ("care") shared سيارة's translation `car`, so "Other words that fit" listed care-words for "cars" and
+  typing رعاية there was told "another word is wanted". Now a one-syllable word ending consonant-vowel-consonant
+  keeps its e, and gets it back when -ing, -ed or -es came off: care, caring, cared, careful -> `care`; car, cars ->
+  `car`; dare, share, scare, bare, fare the same. The rule, what it parts and joins among the 50,000 commonest
+  English words, and how a synonym file built before it is read: `docs/languages.md`, *A short word keeps its e*.
+  **No raise of the packs' rules**: `PACK_RULES` was 1 in the released a0.8.2 and is already 3 in a0.8.3, so every
+  English-glossed pack is built again once anyway, and rules 3 includes this stem ("one raise of the packs' rules for
+  the version"). Tests: `tests/smoke.py` `test_getsyn` (the stem's answers, an old table, Python against
+  `lib/mt.js` under deno), `tests/test_wordpack.py` `CareIsNotCar` (رعاية and سيارة built by the real builder: two
+  translations, no synonyms), `tests/mtcheck.py --align`.
+- **W2. Both names stay.** **I was right** after a miss and **I meant this one** after "another word is wanted" both
+  count the answer as right; each names its own case, so neither is renamed.
+- **W3. One wording, the long one.** The first translator's caution reads "Often wrong: a small model made it, and no person
+  checked it." under the sentence and beside its name on the ⓘ sheet alike; the short "Often wrong: no person checked
+  it." is gone (`lib/getmt.py`'s `PROVIDER` has no `reliability_credit`, and `translators.reliability` gives the
+  line in its place). The pair card's sentence is unchanged, as are the other translators' lines. Tests:
+  `tests/mt_seam.mjs`, `tests/test_translators.py`, `tests/test_words_machine.py`.
 
 ### The rules of the build after the Words evaluation (a0.8.3)
 

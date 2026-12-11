@@ -160,6 +160,53 @@ _IRREGULAR_PAIRS = (
 IRREGULAR = dict(p.split(":") for p in _IRREGULAR_PAIRS)
 
 
+# A SHORT WORD KEEPS ITS e (the owner's answer W1 of 2026-12-11).  The last
+# rule took the e off every word longer than three letters, so that make and
+# making, hope and hoped share one key -- and so care, caring, cares and cared
+# all became `car`, filed with car and cars (and dare/dar, share/shar,
+# scare/scar, bare/bar, fare/far, hate/hat, note/not...).  Porter's answer:
+# a word of one syllable that ends consonant-vowel-consonant (not s, w, x, y)
+# keeps the e it has, and gets it back when -ing or -ed came off without a
+# doubled consonant: care, caring, cared -> care; car, cars -> car; stopped
+# -> stop (doubled), hoped -> hope, hopping -> hop; and after -es, which a
+# z-word takes with its e: sizes -> size.  Not after an s, which would part
+# bus from buses and gas from gases (case, cases -> cas, as before); and not
+# where "our" became "or" (tour, touring -> tor, never tore).  Longer words
+# lose the e as before (create, creating -> creat).  lib/mt.js runs the same
+# rule.
+SHORT_CVC = re.compile(r"^[^aeiou]*[^aeiou][aeiouy][^aeiouswxy]$")
+# THE STEM RULES A TABLE WAS KEYED BY, written into it as `stem`.  A table
+# built before the rule above (no `stem`: 1) keys care under `car` and make
+# under `mak`; it is read through `keyed_now`, which gives each of its keys
+# and words the stems they may be now (car -> car and care), so an installed
+# table keeps every match it made until it is built again (Settings: get the
+# synonyms again), and only a table built anew parts care from car.
+STEM_RULES = 2
+
+
+def _then_now(k):
+    """The stems an old (rules 1) stem may be now: itself, and with its e
+    back where the rule above keeps one."""
+    return (k, k + "e") if len(k) >= 3 and SHORT_CVC.search(k) else (k,)
+
+
+def keyed_now(doc):
+    """The {stem: [stem, ...]} of a synonym file's document, keyed by the
+    stem rules of today (see STEM_RULES).  lib/mt.js's synLoad does the
+    same."""
+    doc = doc or {}
+    table = doc.get("synonyms") or {}
+    if (doc.get("stem") or 1) >= STEM_RULES:
+        return table
+    out = {}
+    for k, vs in table.items():
+        now = [n for v in vs for n in _then_now(v)]
+        for nk in _then_now(k):
+            got = out.setdefault(nk, [])
+            got.extend(n for n in now if n != nk and n not in got)
+    return out
+
+
 def stem(word):
     """The same word lib/mt.js's `stem(w, true)` would compute -- the key
     both the aligner's live matching and this table use.  Ported by hand,
@@ -171,10 +218,13 @@ def stem(word):
         return w
     if w in IRREGULAR:
         w = IRREGULAR[w]
-    w = re.sub(r"our(?=(s|ed|ing|ful|less)?$)", "or", w)
+    ours = re.sub(r"our(?=(s|ed|ing|ful|less)?$)", "or", w)
+    short = ours == w                         # tour/tor is no cvc word: never toure
+    w = ours
     w = re.sub(r"([^aeiou])tre(?=s?$)", r"\1ter", w)
     w = re.sub(r"is(?=(e|es|ed|ing|ation|ations)$)", "iz", w)
     s = w
+    cut = False                               # -ing, -ed or -es came off
     if re.search(r"(ness|less)$", s) and len(s) > 6:
         s = s[:-4]
     elif re.search(r"ful$", s) and len(s) > 5:
@@ -184,18 +234,20 @@ def stem(word):
     elif re.search(r"ied$", s) and len(s) > 4:
         s = s[:-3] + "y"
     elif re.search(r"ing$", s) and len(s) > 5:
-        s = s[:-3]
+        s, cut = s[:-3], True
     elif re.search(r"ed$", s) and len(s) > 4:
-        s = s[:-2]
+        s, cut = s[:-2], True
     elif re.search(r"(ss|sh|ch|x|z)es$", s) and len(s) > 4:
-        s = s[:-2]
+        s, cut = s[:-2], True
     elif re.search(r"[^s]s$", s) and len(s) > 3:
         s = s[:-1]
     if s != w and re.search(r"([^aeiouls])\1$", s):
         s = s[:-1]
+    elif cut and short and SHORT_CVC.search(s):
+        s += "e"                              # car(ing), car(ed) -> care; siz(es) -> size
     if re.search(r"y$", s) and len(s) > 3:
         s = s[:-1] + "i"
-    if re.search(r"e$", s) and len(s) > 3:
+    if re.search(r"e$", s) and len(s) > 3 and not (short and SHORT_CVC.search(s[:-1])):
         s = s[:-1]
     return s
 
@@ -461,7 +513,7 @@ def get(say=print, force=False, progress=None, cancel=None):
     say("  %d lemmas in WordNet's classes" % len(classes))
     built = time.strftime("%Y-%m-%d")
     _write(OUT, {"source": SOURCE, "licence": LICENCE, "built": built,
-                 "synonyms": table})
+                 "stem": STEM_RULES, "synonyms": table})
     _write(lex_out(), {"source": SOURCE, "licence": LICENCE, "built": built,
                        "classes": classes})
     try:

@@ -195,6 +195,10 @@ class PairPage(unittest.TestCase):
         self.assertEqual(m["reliability_card"],
                          "A machine\u2019s reading is often wrong: it is a small model\u2019s guess, and no person checked it.")
         self.assertEqual(m["reliability"], "Often wrong: a small model made it, and no person checked it.")
+        # and the same long line beside its name on the ⓘ sheet: one wording (the owner's answer W3 of 2026-12-11)
+        import getmt
+        import translators
+        self.assertEqual(translators.reliability(getmt)["reliability_credit"], m["reliability"])
 
     def test_the_words_door_names_no_model_of_its_own(self):
         # the page takes every word of a reading's reliability from the translator: none of today's sentences is in it

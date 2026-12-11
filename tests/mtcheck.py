@@ -858,7 +858,8 @@ def synonyms(sync_playwright):
             words = ("begin started starting starts liked likes liking dogs boxes "
                      "buzzes running stopped fallen fell rebuild rebuilt colour "
                      "colours coloured centre centres theatre realise realised "
-                     "realising organise happiness goalless careful careless flies "
+                     "realising organise happiness goalless careful careless care caring "
+                     "cared cares car cars dare share scare bare fare far sizes flies "
                      "fried tried cities parties boys toys grey gray happier "
                      "happiest women children mice geese went gone getting "
                      "children's dog's cat's don't can't").split()
