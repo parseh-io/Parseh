@@ -16,6 +16,8 @@ asked.  A provider is a module of lib/ that has
       "id":      "a short id, letters only",      what the page and a preference name it by
       "name":    "what a person reads",           shown under every machine's reading it makes
       "source":  "whose models",  "licence": "their licence",
+      "licence_note": "...",                      optional: what the licence asks, in a sentence, said beside it
+                                                  wherever it is ("For non-commercial use only.")
       "engine":  "the engine's id",               which adapter of lib/mt.js runs it
       "engine_name": "the engine, its version",  "engine_licence": "...",
       "runs":    "page" | "server",               in the page (a worker), or through this server
@@ -61,7 +63,8 @@ and the functions
                            there only in it.  A provider that is not present is not listed, not offered, not
                            credited on this machine
 
-The first one, lib/getmt.py, has shipped since a0.3.2.  ADDING ONE is docs/languages.md's "Adding a
+The first one, lib/getmt.py, has shipped since a0.3.2; lib/getquickmt.py and lib/getnllb.py (a0.8.3) run in
+CTranslate2 on a computer (lib/ct2translate.py).  ADDING ONE is docs/languages.md's "Adding a
 translator": its module, its line in ORDER, its adapter if it runs in the page,
 its licence entry (lib/notices.py reads credits() here) -- and nothing else.
 
@@ -104,7 +107,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 # THE REGISTRY: the providers' modules, in the order they are asked
-ORDER = ("getmt",)
+ORDER = ("getmt", "getquickmt", "getnllb")
 ENV = "PARSEH_TRANSLATORS"
 
 MT_DIR = os.path.join(ROOT, "mt")
@@ -327,10 +330,11 @@ def reliability(p):
 
 
 def credit(p):
-    """{"provider", "name", "source", "licence", "engine", "engine_licence", "reliability", "reliability_card",
+    """{"provider", "name", "source", "licence", "licence_note", "engine", "engine_licence", "reliability", "reliability_card",
     "reliability_credit"} of one provider."""
     P = p.PROVIDER
     return dict({"provider": P["id"], "name": P["name"], "source": P.get("source", ""), "licence": P.get("licence", ""),
+                 "licence_note": P.get("licence_note", ""),
                  "engine": P.get("engine_name", ""), "engine_licence": P.get("engine_licence", "")}, **reliability(p))
 
 

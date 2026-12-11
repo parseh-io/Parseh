@@ -35,6 +35,7 @@ import getmt                                                    # noqa: E402
 import translators                                              # noqa: E402
 
 FAKE = str(REPO / "tests" / "fixtures" / "translators" / "fixedline.py")
+ORDER = translators.ORDER                                       # the registry as shipped, before any test narrows it
 TMP_ROOT = os.path.join(os.path.expanduser("~"), ".cache", "parseh-tests-tmp")
 
 
@@ -70,7 +71,11 @@ class Tree(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp(prefix="translators-", dir=TMP_ROOT))
         self.mt = self.tmp / "mt"
         self.mt.mkdir()
-        self.patches = [mock.patch.object(getmt, "MT_DIR", str(self.mt)),
+        self.patches = [# THE SEAM'S OWN TESTS keep the registry to its first provider (and the made-up one where a test
+                        # registers it); the providers that run in CTranslate2 (a0.8.3) are tests/test_ct2translators.py's,
+                        # and one that is present here would fetch a program and a model for a pair the first has not
+                        mock.patch.object(translators, "ORDER", ("getmt",)),
+                        mock.patch.object(getmt, "MT_DIR", str(self.mt)),
                         mock.patch.object(getmt, "ENGINE_DIR", str(self.mt / "engine")),
                         mock.patch.object(translators, "MT_DIR", str(self.mt)),
                         mock.patch.dict(os.environ, {translators.ENV: ""}),
@@ -99,6 +104,10 @@ class Tree(unittest.TestCase):
 
 
 class Registry(Tree):
+    def test_the_registry_s_order(self):
+        """The first provider, then the two that run in CTranslate2 on a computer (a0.8.3)."""
+        self.assertEqual(ORDER, ("getmt", "getquickmt", "getnllb"))
+
     def test_the_first_provider_is_the_one_that_shipped(self):
         self.assertEqual([p.PROVIDER["id"] for p in translators.providers()], ["mozilla"])
         self.assertIs(translators.providers()[0], getmt)
@@ -622,8 +631,11 @@ class Seam(unittest.TestCase):
         engines = [p.PROVIDER["engine"] for p in translators.providers()]
         word = re.compile(r"getmt\.js|ParsehMT\.engine\(|['\"](?:%s)['\"]" % "|".join(map(re.escape, ids + engines)))
         hits = []
+        # a provider's own module names itself (docs/languages.md, "Adding a translator", step 1)
+        own = {"lib/%s.py" % name for name in translators.ORDER}
         for rel, text in scanned_files():
-            if rel in ("lib/mt.js", "lib/translators.py", "serve.py") or not rel.endswith((".js", ".html", ".py")):
+            if rel in ("lib/mt.js", "lib/translators.py", "serve.py") or rel in own or \
+                    not rel.endswith((".js", ".html", ".py")):
                 continue
             for i, line in enumerate(text.split("\n"), 1):
                 if word.search(line):

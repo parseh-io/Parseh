@@ -99,6 +99,8 @@ LICENCE_URLS = {
     "CC BY-SA 4.0": "https://creativecommons.org/licenses/by-sa/4.0/",
     "CC-BY-4.0": "https://creativecommons.org/licenses/by/4.0/",
     "CC-BY-NC-SA-4.0": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+    # a translator's model for non-commercial use only (lib/getnllb.py)
+    "CC-BY-NC-4.0": "https://creativecommons.org/licenses/by-nc/4.0/",
     "CC BY-SA 3.0": "https://creativecommons.org/licenses/by-sa/3.0/",
     "CC BY 2.0 FR": "https://creativecommons.org/licenses/by/2.0/fr/deed.en",
     "MPL 2.0": "https://www.mozilla.org/MPL/2.0/",
@@ -317,9 +319,11 @@ def translator_credits():
     "engine:<id>" for each provider, and "model" and "engine" for the first in the registry's order."""
     import translators
     out = {}
+    notes = {p.PROVIDER["id"]: p.PROVIDER.get("licence_note", "") for p in translators.providers()}
     for pid, what, whose, licence in translators.credits():
         key = "%s:%s" % (what, pid)
-        out[key] = (esc(whose), licence_link(licence))
+        note = notes.get(pid) if what == "model" else ""
+        out[key] = (esc(whose), licence_link(licence) + (" &mdash; %s" % esc(note[:1].lower() + note[1:]) if note else ""))
         out.setdefault(what, out[key])
     return out
 
@@ -328,16 +332,21 @@ def _translator_works(who):
     """The licences page's rows for every translator: its models, and its engine where it has one."""
     import translators
     out = []
-    for p in translators.providers():
+    for i, p in enumerate(translators.providers()):
         P = p.PROVIDER
         many = len(translators.providers()) > 1
-        where = "<code>mt/</code>" if not many else "<code>mt/</code>, from %s" % esc(P["name"])
+        # the first provider's files have been at mt/'s root since a0.3.2; every other one's are in mt/<id>/
+        folder = "<code>mt/</code>" if i == 0 and p is translators.every()[0] else "<code>mt/%s/</code>" % esc(P["id"])
+        where = folder if not many else "%s, from %s" % (folder, esc(P["name"]))
+        what = ("One for every pair of languages it has, in %s" if P.get("shared") else "One per pair of languages, in %s")
         out.append(work("Translation models" + (" &middot; %s" % esc(P["name"]) if many else ""),
-                        "One per pair of languages, in %s: what translates a chunk, or a sentence "
-                        "of the Words door nobody translated, when you ask." % where, *who["model:" + P["id"]]))
+                        what % where + ": what translates a chunk, or a sentence of the Words door nobody "
+                        "translated, when you ask.", *who["model:" + P["id"]]))
         if "engine:" + P["id"] in who:
+            run = ("On this computer, in a program of its own: what runs the models." if P.get("runs") == "server"
+                   else "In <code>mt/</code>: what runs the models, inside the page.")
             out.append(work("The translation engine" + (" &middot; %s" % esc(P["name"]) if many else ""),
-                            "In <code>mt/</code>: what runs the models, inside the page.", *who["engine:" + P["id"]]))
+                            run, *who["engine:" + P["id"]]))
     return out
 
 

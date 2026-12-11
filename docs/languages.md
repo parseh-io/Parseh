@@ -2770,14 +2770,25 @@ the same thing.
      has: it is listed under each pair as the same download, and removed
      everywhere at once), `needs` (`"app"`: the page must have the app's own
      translator, `docs/app.md`), `memory` (bytes it needs while it works, said
-     before a get). Its files go in `mt/<id>/`. Its quirks (a service's
-     spelling of a language, which directions exist) stay in it.
+     before a get), `licence_note` (what its licence asks, in a sentence,
+     said beside the licence wherever it is: "For non-commercial use
+     only."). Its files go in `mt/<id>/`. Its quirks (a service's
+     spelling of a language, which directions exist) stay in it, and it
+     may name itself there: the rule that no file names a provider's id
+     (`tests/test_translators.py`, *Seam*) passes over the providers' own
+     modules.
   2. Add its module's name to `translators.ORDER`, where it should be asked.
   3. If it runs in the page, write its adapter: a script that calls
      `ParsehMT.engine(<its engine id>, {translate(desc, texts), load(desc)})`;
      `desc.files` is what its `files()` answered. If it runs in a runtime of its
      own on the computer (as speech to text does), `translate(a, b, texts)` is
-     called by `POST /mt/api/translate` and nothing in the page is written. If
+     called by `POST /mt/api/translate` and nothing in the page is written.
+     A model CTranslate2 runs needs only its folder and its style:
+     `lib/ct2translate.py` has the rest (the speech program it runs in, got
+     with the first model where it is not here; the worker that holds one
+     model at a time, refuses where the memory is short and lets go when
+     idle; the pinned files' get), as `lib/getquickmt.py` and
+     `lib/getnllb.py` use it. If
      the app runs it, its adapter calls `window.ParsehApp.translator`
      (`docs/app.md`, *The app's translator*) and nothing else.
   4. Give its models and engine their licence entries: the licences page reads

@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The program that runs a translation model in CTranslate2: ONE MODEL, for as long as it lives.
+
+    <python> -B -u lib/ct2worker.py          started by lib/ct2translate.py, never by hand
+
+Run by the server with Parseh's own Python and PYTHONPATH pointing at the speech program's folder
+(stt/runtime/..., lib/getstt.py), where CTranslate2, SentencePiece and the tokenizers live.  THE SERVER NEVER
+IMPORTS THEM, for the reasons lib/sttworker.py gives: the program brings its own numpy, and a native library
+that falls over must take down this child and not the server.  It is also what gives the memory back: the
+server lets a model go by ending this program.
+
+WHAT IT SPEAKS, one JSON object a line each way, ASCII only (json.dumps escapes the rest):
+
+    the first line in      {"folder", "style": "pieces" | "tokenizer", "threads", "compute", "beam",
+                            "ratio", "extra", "cap", "no_repeat", "max_input", "copy_guard"}
+    and its answer         {"ok": true, "loaded": true}  or  {"ok": false, "error": "..."}
+    then, for each ask     {"sentences": [...], "source_prefix": [...], "target_prefix": [...]}
+    its answer             {"ok": true, "texts": [...]}  or  {"ok": false, "error": "..."}
+
+THE TWO STYLES of model it knows, each as its makers' own code reads it:
+
+  * "pieces": a SentencePiece model for each side (src.spm.model, tgt.spm.model) or one for both
+    (joint.spm.model); the sentence's pieces and "</s>" go in, the target's pieces come out and are joined
+    by the target's SentencePiece -- quickmt's own library (quickmt/translator.py) does exactly this;
+  * "tokenizer": one tokenizer.json for every language; the source language's code, the pieces and "</s>" go
+    in, the target language's code is the start of the answer and is taken off it -- CTranslate2's guide
+    for multilingual models.
+
+ONE SENTENCE AT A TIME, beam search, a fixed number of threads, a cap on the answer's length in proportion to
+the sentence's, no run of `no_repeat` pieces twice, and (`copy_guard`) the first answer of the beam that is not
+the sentence copied with its translation beside it: the same answer every time for the same sentence.
+Every number comes from the server (lib/ct2translate.py, where they are written with their defaults) and is
+checked again here against what is allowed.
+"""
+import json
+import os
+import sys
+
+STYLES = ("pieces", "tokenizer")
+COMPUTE = ("int8", "int8_float32", "float32")
+
+
+def say(out, obj):
+    out.write(json.dumps(obj, ensure_ascii=True) + "\n")
+    out.flush()
+
+
+def _int(spec, key, lo, hi):
+    v = spec.get(key)
+    if not isinstance(v, int) or isinstance(v, bool) or not lo <= v <= hi:
+        raise ValueError("%s is not a number from %d to %d" % (key, lo, hi))
+    return v
+
+
+def load(spec):
+    """(translate one sentence: (pieces in) -> pieces out, encode, decode) for the model `spec` names."""
+    folder = spec.get("folder")
+    if not isinstance(folder, str) or not os.path.isfile(os.path.join(folder, "model.bin")):
+        raise ValueError("there is no model in that folder")
+    style = spec.get("style")
+    if style not in STYLES:
+        raise ValueError("no such style of model")
+    compute = spec.get("compute")
+    if compute not in COMPUTE:
+        raise ValueError("no such precision")
+    threads = _int(spec, "threads", 1, 64)
+    beam = _int(spec, "beam", 1, 16)
+    extra = _int(spec, "extra", 0, 256)
+    cap = _int(spec, "cap", 8, 2048)
+    no_repeat = _int(spec, "no_repeat", 0, 16)
+    max_input = _int(spec, "max_input", 8, 2048)
+    copy_guard = spec.get("copy_guard", True)
+    if not isinstance(copy_guard, bool):
+        raise ValueError("copy_guard is true or false")
+    ratio = spec.get("ratio")
+    if not isinstance(ratio, (int, float)) or isinstance(ratio, bool) or not 0.5 <= ratio <= 8:
+        raise ValueError("ratio is not a number from 0.5 to 8")
+
+    import ctranslate2
+    translator = ctranslate2.Translator(folder, device="cpu", compute_type=compute,
+                                        inter_threads=1, intra_threads=threads)
+    if style == "pieces":
+        import sentencepiece
+        joint = os.path.join(folder, "joint.spm.model")
+        if os.path.isfile(joint):
+            src = tgt = sentencepiece.SentencePieceProcessor(model_file=joint)
+        else:
+            src = sentencepiece.SentencePieceProcessor(model_file=os.path.join(folder, "src.spm.model"))
+            tgt = sentencepiece.SentencePieceProcessor(model_file=os.path.join(folder, "tgt.spm.model"))
+
+        def encode(text):
+            return list(src.encode(text, out_type=str))
+
+        def decode(pieces):
+            return tgt.decode(list(pieces))
+    else:
+        from tokenizers import Tokenizer
+        tok = Tokenizer.from_file(os.path.join(folder, "tokenizer.json"))
+
+        def encode(text):
+            return list(tok.encode(text, add_special_tokens=False).tokens)
+
+        def decode(pieces):
+            ids = [tok.token_to_id(p) for p in pieces]
+            return tok.decode([i for i in ids if i is not None], skip_special_tokens=True)
+
+    def one(sentence, source_prefix, target_prefix):
+        pieces = encode(sentence)[:max_input]
+        if not pieces:
+            return ""
+        source = list(source_prefix) + pieces + ["</s>"]
+        longest = min(cap, int(len(pieces) * ratio) + extra) + len(target_prefix)
+        result = translator.translate_batch(
+            [source], target_prefix=[list(target_prefix)] if target_prefix else None,
+            beam_size=beam, num_hypotheses=beam if copy_guard else 1, max_decoding_length=longest,
+            no_repeat_ngram_size=no_repeat, disable_unk=True, max_batch_size=1)
+        answers = []
+        for hyp in result[0].hypotheses:
+            out = list(hyp)
+            if target_prefix and out[:len(target_prefix)] == list(target_prefix):
+                out = out[len(target_prefix):]
+            answers.append(decode(out).strip())
+        if not copy_guard:
+            return answers[0]
+        # AN ANSWER THAT IS THE SENTENCE ITSELF WITH MORE BESIDE IT (the sentence copied, then translated: a
+        # fault of these models on short input, seen in English to Japanese) gives way to the next of the beam,
+        # in the beam's order; if every one does, the copy is taken out of the first
+        said = " ".join(sentence.split()).casefold()
+        for a in answers:
+            if not copies(said, a):
+                return a
+        first = answers[0]
+        at = " ".join(first.split()).casefold().find(said)
+        flat = " ".join(first.split())
+        return (flat[:at] + flat[at + len(said):]).strip() if at >= 0 else first
+
+    return one
+
+
+def copies(said, answer):
+    """Is `answer` the sentence `said` (spaces collapsed, case folded) with more beside it?  An answer that IS the
+    sentence (a name, a word both languages write alike) is not a copy."""
+    flat = " ".join(answer.split()).casefold()
+    return len(said) >= 4 and said in flat and len(flat) > len(said)
+
+
+def _codes(v):
+    if v is None:
+        return []
+    if not isinstance(v, list) or len(v) > 4 or not all(isinstance(x, str) and 0 < len(x) <= 32 for x in v):
+        raise ValueError("a prefix is a short list of codes")
+    return v
+
+
+def serve(stdin, stdout):
+    try:
+        one = load(json.loads(stdin.readline() or "{}"))
+    except Exception as e:                       # noqa: BLE001 -- told to the server, in place of a silent pipe
+        say(stdout, {"ok": False, "error": "%s: %s" % (type(e).__name__, e)})
+        return 1
+    say(stdout, {"ok": True, "loaded": True})
+    for line in stdin:
+        out = {"ok": False, "error": "no such request"}
+        try:
+            ask = json.loads(line)
+            sentences = ask.get("sentences")
+            if not isinstance(sentences, list) or not all(isinstance(s, str) for s in sentences):
+                raise ValueError("sentences must be a list of strings")
+            sp, tp = _codes(ask.get("source_prefix")), _codes(ask.get("target_prefix"))
+            out = {"ok": True, "texts": [one(s, sp, tp) for s in sentences]}
+        except Exception as e:                   # noqa: BLE001
+            out = {"ok": False, "error": "%s: %s" % (type(e).__name__, e)}
+        say(stdout, out)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(serve(sys.stdin, sys.stdout))
