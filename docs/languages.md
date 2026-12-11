@@ -2872,7 +2872,11 @@ the same thing.
      a translator nobody measured says that a machine made the line and that
      no person checked it, and nothing about measuring (the owner, 2026-12-11:
      "remove the "and Parseh has not measured how often is wrong" as well as
-     "Parseh has not measured this translator""). **No page, guide
+     "Parseh has not measured this translator""). The first translator says
+     it in one wording, the long one, under the reading and beside its name
+     on the ⓘ sheet alike: its `PROVIDER` has no `reliability_credit`
+     (decided with the owner, 2026-12-11, W3: "one wording, the long one").
+     **No page, guide
      or changelog line says one translator is better, more accurate or more
      reliable than another**: they are described by size, by where they run,
      by their languages and by their licence.
@@ -3053,7 +3057,40 @@ the same thing.
   sentence, measured. `stem` is ported by hand into `lib/getsyn.py`
   (`tests/mtcheck.py --align`'s `synonyms()` checks the two agree on the
   same word list; `tests/smoke.py`'s `test_getsyn` builds a table from a
-  synthetic archive and checks the mutual-first-sense rule on its own).
+  synthetic archive and checks the mutual-first-sense rule on its own, and
+  runs `lib/mt.js`'s `stem` under deno against `getsyn.stem` on its words).
+
+  **A SHORT WORD KEEPS ITS e** (decided with the owner, 2026-12-11, W1 of
+  `TODOs/phase2/QUESTIONS-for-owner.md`: "mend it in a0.8.3"). The stem took
+  the e off every word longer than three letters, so care, caring, cares and
+  cared were `car`, filed with car and cars (dare/dar, share/shar,
+  scare/scar, bare/bar, fare/far, hate/hat, note/not, the same). Now, as in
+  Porter's stemmer, a one-syllable word that ends consonant-vowel-consonant
+  (the last not s, w, x or y: `SHORT_CVC`, the same in both files) keeps its
+  e, and gets it back when -ing, -ed or -es came off without a doubled
+  consonant: care, caring, cared, careful -> `care`; car, cars -> `car`;
+  hoped -> `hope`, hopping -> `hop`; sizes -> `size`. Not after an s (bus and
+  buses, gas and gases stay one) and not where "our" became "or" (tour,
+  touring -> `tor`). Measured on the 50,000 commonest English words of the
+  corpora (`corpus/en.freq.txt`): 1,330 words change key, 313 old groups
+  part (care/car, here/her, hope/hop, win/wine, rate/rat, plan/plane...) and 5
+  join (pure/puree, sire/siree: rare spellings); `bits` parts from `bit`,
+  which the irregular list makes bite. Python and JavaScript agree on all
+  50,000. The synonym file now says the stem rules it was keyed by
+  (`"stem": 2`, `getsyn.STEM_RULES`); one built before has none and is read
+  through `getsyn.keyed_now` and `mt.js`'s `keyedNow`, which give each of its
+  stems the ones it may be now (`car` -> car and care), so an installed table
+  keeps every match it made, care's and car's synonyms still shared, until
+  it is fetched again (remove it and get it in Settings → Reading help).
+  What a reader sees: the aligner's marks change only where a short word
+  is concerned. `meet` gives an exact stem 1 and a stem that begins another
+  (four letters up) 0.8, so a stem one letter longer meets other words:
+  among the 5,000 commonest words 112 pairs stop meeting (car/care,
+  her/here, hop/hope, plane/plant, share/sharp, stare/start, prove/provide;
+  bit/bits and scare/scary too) and 68 start (late/later, love/lovely,
+  safe/safely, state/statement; care/career, gene/general, tale/talent,
+  live/liver too). The Words door's packs are keyed by it through
+  `wordsense.GlossIndex.fold` (`docs/words.md`).
 
   Measured on the fixtures' 393 chunks and a further Tatoeba sample against
   their human glosses: adding synonyms changed 3 of 508 chunks once the
