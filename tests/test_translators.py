@@ -621,9 +621,12 @@ class Seam(unittest.TestCase):
         ids = [p.PROVIDER["id"] for p in translators.providers()]
         engines = [p.PROVIDER["engine"] for p in translators.providers()]
         word = re.compile(r"getmt\.js|ParsehMT\.engine\(|['\"](?:%s)['\"]" % "|".join(map(re.escape, ids + engines)))
+        # the adapters themselves: every provider's page-side script, present on this machine or not
+        adapters = {p.PROVIDER["script"] for p in translators.every() if p.PROVIDER.get("script")}
         hits = []
         for rel, text in scanned_files():
-            if rel in ("lib/mt.js", "lib/translators.py", "serve.py") or not rel.endswith((".js", ".html", ".py")):
+            if rel in ("lib/mt.js", "lib/translators.py", "serve.py") or rel in adapters \
+                    or not rel.endswith((".js", ".html", ".py")):
                 continue
             for i, line in enumerate(text.split("\n"), 1):
                 if word.search(line):
