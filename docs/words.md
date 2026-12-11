@@ -1714,6 +1714,18 @@ As built (lane D):
   "Only sentences a person translated directly" (fixes.md 11 (c): source 1 is every collection a person
   translated, not Tatoeba's alone). Driven by `tests/words_fixes_page.mjs`, `tests/mt_seam.mjs` and
   `tests/test_wordspage.py` (`ExerciseView`).
+- **Every card is marked: the marker's bound** (a0.8.3, after the second measurement of these fixes). One bound, in
+  `wordgen`: `JUDGE_MAX_ANSWERS` (3000 entries of `accept` and `near` together, and of recall's `forms`),
+  `JUDGE_MAX_BYTES` (128 KiB, their UTF-8 together), `JUDGE_MAX_TYPED` (500 characters). `/words/api/judge` refuses
+  a request past it (`judge_fits`), `/words/api/found` reads that many forms, and `make` never draws an exercise past
+  it (`judge_bound`, at its end: `accept` keeps its order and its answer first, `near` has the room left). The door
+  took 50 accepted and 200 near until then, and rule (A) of `typed-meaning` outgrew it: a typed word card holds every
+  form and synonym, up to 1,362 in the measured packs (Turkish), so such a card answered 400 and could not be marked.
+  An answer the door still refuses (600 characters pasted, say) is said on the page -- "This answer could not be
+  marked here: compare it with the answer, and say how well you knew it." (`[data-wd-unmarked]`), the answer shown --
+  and the learner grades it on the bar (`result: "self"`); a computer that cannot be reached is said, and Check tried
+  again. Driven by `tests/words_fixes_page.mjs` (h, i), `tests/test_wordgen_a083.py` (`JudgeBound`) and
+  `tests/test_wordspage.py`.
 - **A match names no topic and holds no two words of one meaning** (a0.8.3, fixes.md 8 `match-topic`,
   `RULE_MATCH_NO_TOPIC`, `RULE_MATCH_NO_SYNONYMS`, on): the words are still drawn from one topic, but no topic is
   named (`match.topic` ""); a pack synonym of a word already in the match, or a word sharing a translation with one,

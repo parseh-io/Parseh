@@ -16,7 +16,11 @@
 //     another word), and "I was right" counts it
 //  e) 13 fold: a typed answer right but for an accent is "Right — mind the spelling", the answer shown as written
 //  f) 14 self-rate: after a miss on "Build the sentence", the same for another order
-//  g) nothing went wrong: no page error, the checkout's config/ as it was
+//  h) the marker's bound (after the second measurement): a "Type the word" card that accepts 126 answers (every form
+//     of `hablar`, fixes.md 12 (A)) is marked -- the judge door took 50, and the card was left with a toast
+//  i) an answer the door will not mark (one past its bound: 600 characters typed) is said so in words a learner can
+//     act on, its answer shown, and the learner grades it on the bar -- never a dead card and the door's own words
+//  g) nothing went wrong: no page error, the checkout's config/ as it was (but the one refusal i) asks for)
 //
 // Every part runs, and every failed check is listed at the end (a run on the old page shows each of them).
 import { counter, hubUp, browserUp, ctxOf, shot, cur, until, SCHED, fileOf } from './words_f_common.mjs';
@@ -169,6 +173,58 @@ try {
           'the page says a sentence may be built in another order, and that "I was right" is for it: ' + await said.textContent().catch(() => ''));
     await shot(page, 'fixes-f-order');
     await page.close();
+  });
+
+  await part('h) the marker\'s bound: "Type the word" with 126 accepted answers is marked', async () => {
+    await only(['word'], {}, 'hablar');
+    const page = await study(ctx, 'many answers');
+    const r = await cur(page);
+    const n = (r.accept || []).length;
+    check(r.form === 6 && r.answer === 'hablar' && n > 50, `"Type the word" for hablar, ${n} accepted (form ${r.form}, ${r.answer})`);
+    const judged = page.waitForResponse(x => x.url().endsWith('/words/api/judge'));
+    await page.locator('#study-stage input').first().fill('rehablamos');
+    await page.locator('#btn-check').click();
+    const res = await judged;
+    check(res.status() === 200, 'the door marks it: ' + res.status());
+    check(await verdictIs(page, /^Right\./), 'Right: ' + await resultText(page));
+    check(!(await page.locator('.wd-toast').isVisible().catch(() => false)), 'no toast');
+    const sched = JSON.parse(await Deno.readTextFile(`${TMP}/words/es-en/schedule/${fileOf('hablar')}`));
+    const last = sched.history[sched.history.length - 1];
+    check(last.result === 'right', 'written as right: ' + last.result);
+    await shot(page, 'fixes-h-many-answers');
+    await page.close();
+  });
+
+  await part('i) an answer the door will not mark: said so, the answer shown, graded by the learner', async () => {
+    await only(['word'], {}, 'hablar');
+    const page = await study(ctx, 'refused');
+    const r = await cur(page);
+    check(r.form === 6 && r.answer === 'hablar', `"Type the word" for hablar (form ${r.form}, ${r.answer})`);
+    const judged = page.waitForResponse(x => x.url().endsWith('/words/api/judge'));
+    await page.locator('#study-stage input').first().fill('hablo '.repeat(100));     // 600 characters: past the bound
+    await page.locator('#btn-check').click();
+    const res = await judged;
+    check(res.status() === 400, 'the door refuses it: ' + res.status());
+    check(await verdictIs(page, /could not be marked here: compare it with the answer, and say how well you knew it/),
+          'the page says so: ' + await resultText(page));
+    check(await page.locator('#study-result[data-wd-unmarked]').count() === 1, 'the line says it is unmarked');
+    check(await page.locator('#study-result [data-wd-answer]').textContent().catch(() => '') === 'hablar', 'the answer shown');
+    const toast = await page.locator('.wd-toast').isVisible().catch(() => false) ?
+      await page.locator('.wd-toast').textContent() : '';
+    check(!/judge|accept|near/.test(toast), 'not the door\'s own words: ' + JSON.stringify(toast));
+    check(await page.locator('#rating-bar [data-rating="good"]').isVisible(), 'the bar to grade it');
+    check(await page.locator('#btn-check').isHidden(), 'Check put away: the card is answered');
+    await page.locator('#rating-bar [data-rating="good"]').click();
+    check(await verdictIs(page, /^Good/), 'graded Good: ' + await resultText(page));
+    const sched = JSON.parse(await Deno.readTextFile(`${TMP}/words/es-en/schedule/${fileOf('hablar')}`));
+    const last = sched.history[sched.history.length - 1];
+    check(last.result === 'self' && last.rating === 'good', `written as the learner graded it: ${last.result}, ${last.rating}`);
+    await shot(page, 'fixes-i-unmarked');
+    await page.close();
+    // the one refusal this part asks for is not an error of the page: taken off the list, and only it
+    const asked = e => e.startsWith('refused: ') && (/400 POST .*\/words\/api\/judge$/.test(e) || /status of 400/.test(e));
+    check(env.errors.filter(asked).length >= 1, 'the refusal was seen as the page saw it');
+    env.errors.splice(0, env.errors.length, ...env.errors.filter(e => !asked(e)));
   });
 
   console.log('g) nothing went wrong');
