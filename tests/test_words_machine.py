@@ -153,12 +153,30 @@ class PairPage(unittest.TestCase):
         self.assertEqual(m["plan"]["download"] > 0, True, "its size said first: %r" % (m["plan"],))
 
     def test_nothing_where_none_has_it(self):
+        import translators
         import wordspage
+        # the first translator alone (a0.8.3: the bigger one has every pair, test below)
+        p = mock.patch.object(translators, "ORDER", ("getmt",))
+        p.start()
+        self.addCleanup(p.stop)
         self.assertIsNone(wordspage.machine_state("fa", "it"))
         self.assertIsNone(wordspage.machine_state("it", "fa"))
         # a variety: Egyptian Arabic has no model, though Arabic has one
         self.assertIsNone(wordspage.machine_state("ar.egy", "en"))
         self.assertIsNotNone(wordspage.machine_state("ar", "en"))
+
+    def test_a_pair_without_english_is_offered_where_a_translator_has_it(self):
+        """a0.8.3: NLLB-200 translates between any two of the languages, so a Persian pack glossed in Italian is
+        offered a machine's reading, with its size said first -- and nothing is fetched to say it."""
+        import ct2translate
+        import wordspage
+        with mock.patch.object(ct2translate, "app_mode", lambda: False), \
+                mock.patch.object(ct2translate, "runtime_plan", lambda: (0, 0)), \
+                mock.patch.object(ct2translate, "why_not", lambda: ""):
+            m = wordspage.machine_state("fa", "it")
+        self.assertFalse(m["have"])
+        self.assertEqual(m["name"], "NLLB-200 distilled 1.3B")
+        self.assertGreater(m["plan"]["download"], 1_300_000_000)
 
     def test_the_made_up_translator_answers_through_the_seam(self):
         import wordspage

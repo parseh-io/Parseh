@@ -3245,9 +3245,11 @@ LOOKUP_WORK = (
 
 def _lang_pair(key):
     """"fa-en" -> "Persian-English", "fa" -> "Persian"; a code the registry
-    does not know is shown as it is."""
+    does not know is shown as it is.  A model's key that names its translator
+    ("fa-it~nllb", a0.8.3) says the translator's name after the pair."""
+    key, _, who = str(key).partition("~")
     names = []
-    for code in str(key).split("-"):
+    for code in key.split("-"):
         if "." in code and languages.LANGS.get(code.partition(".")[0]):
             V = languages.LANGS[code.partition(".")[0]].with_variety(code.partition(".")[2])
             if V.variety:                      # a variety: "Egyptian Arabic"
@@ -3260,6 +3262,9 @@ def _lang_pair(key):
             except KeyError:
                 L = None
         names.append(L.name if L else code)
+    if who:
+        p = translators.get(who)
+        return "%s (%s)" % ("\u2013".join(names), p.PROVIDER["name"] if p else who)
     return "\u2013".join(names)
 
 

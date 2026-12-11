@@ -99,6 +99,8 @@ LICENCE_URLS = {
     "CC BY-SA 4.0": "https://creativecommons.org/licenses/by-sa/4.0/",
     "CC-BY-4.0": "https://creativecommons.org/licenses/by/4.0/",
     "CC-BY-NC-SA-4.0": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+    # a translator's model for non-commercial use only (lib/getnllb.py)
+    "CC-BY-NC-4.0": "https://creativecommons.org/licenses/by-nc/4.0/",
     "CC BY-SA 3.0": "https://creativecommons.org/licenses/by-sa/3.0/",
     "CC BY 2.0 FR": "https://creativecommons.org/licenses/by/2.0/fr/deed.en",
     "MPL 2.0": "https://www.mozilla.org/MPL/2.0/",
@@ -317,9 +319,11 @@ def translator_credits():
     "engine:<id>" for each provider, and "model" and "engine" for the first in the registry's order."""
     import translators
     out = {}
+    notes = {p.PROVIDER["id"]: p.PROVIDER.get("licence_note", "") for p in translators.providers()}
     for pid, what, whose, licence in translators.credits():
         key = "%s:%s" % (what, pid)
-        out[key] = (esc(whose), licence_link(licence))
+        note = notes.get(pid) if what == "model" else ""
+        out[key] = (esc(whose), licence_link(licence) + (" &mdash; %s" % esc(note[:1].lower() + note[1:]) if note else ""))
         out.setdefault(what, out[key])
     return out
 
@@ -345,8 +349,10 @@ def _translator_works(who):
                         "%s, in %s: what translates a chunk, or a sentence of the Words door nobody "
                         "translated, when you ask." % (each, folder), *who["model:" + P["id"]]))
         if "engine:" + P["id"] in who:
+            said = ("On this computer, in a program of its own: what runs the models." if P.get("runs") == "server"
+                    and P.get("needs") != "app" else "In %s: what runs the models, %s." % (folder, runs))
             out.append(work("The translation engine" + (" \u00b7 %s" % P["name"] if many else ""),
-                            "In %s: what runs the models, %s." % (folder, runs), *who["engine:" + P["id"]]))
+                            said, *who["engine:" + P["id"]]))
     return out
 
 

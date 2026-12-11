@@ -147,14 +147,16 @@ VIDEOS = ytpages.VIDEOS
 NOT_TEXT = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\ud800-\udfff]")
 
 # Where a sentence ends, in every script the toolbox sets: the ASCII three,
-# the ellipsis, the Arabic question mark and full stop, and the CJK full stop
-# with its full-width companions.  This is a fact about SCRIPTS and not about
+# the ellipsis, the Arabic question mark and full stop, the Devanagari danda
+# and double danda (a0.8.3: Hindi's full stop, missing until a translator that
+# takes one sentence at a time was handed three Hindi sentences as one and
+# dropped the third), and the CJK full stop with its full-width companions.  This is a fact about SCRIPTS and not about
 # languages -- Italian and French end a sentence with the same character, and
 # the registry has no field for it because a language does not decide it --
 # so the class is written once and applied to every language, the way
 # lib/tex2html.py's trimPunct is (docs/languages.md section 1: what a
 # language decides comes from the registry; this is not one of those things).
-SENT_END = ".!?…؟۔"
+SENT_END = ".!?…؟۔।॥"
 # The full-width ones are kept apart because they need no space after them.
 # A space or the end of the text is what tells a full stop from a decimal
 # point in every script that has spaces -- but a language written without

@@ -168,9 +168,10 @@ class Pins(unittest.TestCase):
     def test_the_markers_choose_one_set_of_lines_for_each_kind_of_computer(self):
         from packaging.markers import Marker
         rows = requirement_lines()
-        kinds = {"linux x86_64": ("linux", "x86_64", 23), "linux aarch64": ("linux", "aarch64", 23),
-                 "macOS arm64": ("darwin", "arm64", 23), "macOS x86_64": ("darwin", "x86_64", 27),
-                 "windows amd64": ("win32", "AMD64", 24)}
+        # (a0.8.3: one more on each, SentencePiece, the translators' addition)
+        kinds = {"linux x86_64": ("linux", "x86_64", 24), "linux aarch64": ("linux", "aarch64", 24),
+                 "macOS arm64": ("darwin", "arm64", 24), "macOS x86_64": ("darwin", "x86_64", 28),
+                 "windows amd64": ("win32", "AMD64", 25)}
         for kind, (plat, machine, want) in kinds.items():
             env = {"sys_platform": plat, "platform_machine": machine, "python_version": "3.12",
                    "os_name": "nt" if plat == "win32" else "posix", "implementation_name": "cpython",
@@ -227,7 +228,8 @@ class Pins(unittest.TestCase):
         self.assertEqual(set(getstt.MEASURED["runtime kept"]), kinds)
         for k in kinds:
             self.assertGreater(getstt.MEASURED["runtime kept"][k], getstt.MEASURED["runtime"][k], k)
-        self.assertEqual(getstt.MEASURED["runtime"]["linux x86_64"], 127879938)
+        # what a real install on Linux x86_64 fetched: the speech program's wheels and, since a0.8.3, SentencePiece's
+        self.assertEqual(getstt.MEASURED["runtime"]["linux x86_64"], 127879938 + 1397736)
 
     def test_the_graphics_card_needs_are_one_table_and_the_words_come_from_it(self):
         self.assertEqual(getstt.GPU_NEEDS, {"driver": True, "cublas": "12", "cudnn": None})
@@ -332,7 +334,9 @@ class NormalParseh(unittest.TestCase):
         # numpy IN THE SERVER: only the two children (the probe and the worker) may.  Every
         # module the server can load is read, and not a list of the few it is known to load
         children = {ROOT / "lib" / "sttworker.py", ROOT / "lib" / "sttprobe.py",
-                    ROOT / "lib" / "ctcalign.py"}
+                    ROOT / "lib" / "ctcalign.py",
+                    # a0.8.3: the translators' worker, a child of lib/ct2translate.py
+                    ROOT / "lib" / "ct2worker.py"}
         files = [ROOT / "serve.py"] + [p for d in ("lib", "youtube/lib", "markdown", "html-guide/engine")
                                        for p in sorted((ROOT / d).rglob("*.py"))]
         self.assertGreater(len(files), 100, "the scan found the server's modules")

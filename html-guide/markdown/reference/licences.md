@@ -96,6 +96,18 @@ Name them wherever you use them (the credit is written, word for word, in
 `arasaac/LICENSE-ARASAAC.txt`), never use them for commercial purposes, and
 share what you make with them on the same licence.
 
+**Two translators that run on the computer**, each got from the
+reading-help page, run in the program speech to text runs in
+(CTranslate2, under the **MIT** licence, from PyPI) and keep their own
+licence:
+
+- **quickmt.** One model for each direction, from the quickmt project's
+  repositories on Hugging Face, under **CC BY 4.0**
+  ([quickmt](../lookup-and-languages/translator-quickmt.md)).
+- **NLLB-200 distilled 1.3B.** One model for every pair, Meta's, converted
+  by OpenNMT, from Hugging Face, under **CC BY-NC 4.0**: for
+  non-commercial use only ([NLLB-200](../lookup-and-languages/translator-nllb.md)).
+
 **Words**, the door that teaches vocabulary, ships nothing and fetches
 nothing of its own. It makes a small practice pack for each pair of
 languages (`corpus/it-en.words.db`) from what is already installed, and
