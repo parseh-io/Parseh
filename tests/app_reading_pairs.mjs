@@ -112,8 +112,8 @@ try {
   await dev.page.evaluate(() => [...document.querySelectorAll('.dk-sheet.dk-in button')].find(b => /^Get/.test(b.textContent.trim())).setAttribute('data-t', '1'));
   await tap(dev.page, '.dk-sheet.dk-in [data-t]');
   await sleep(600);
-  // its title keeps the names' capitals (review-settings 4): never "Get translated sentences · english–italian"
-  check('en-it: the sheet\'s title is "Get translated sentences · English–Italian"', /Get translated sentences · English–Italian/.test(sheet), sheet.slice(0, 120));
+  // its title keeps the names' capitals (review-settings 4): never "Get sentences people translated · english–italian"
+  check('en-it: the sheet\'s title is "Get sentences people translated · English–Italian"', /Get sentences people translated · English–Italian/.test(sheet), sheet.slice(0, 120));
   check('en-it: the sheet says the size, and Get asks the server for {code: "en", gloss: "it"}',
     /MB/.test(sheet) && asked.some(b => b && b.code === 'en' && b.gloss === 'it'), sheet.slice(0, 200) + ' | ' + JSON.stringify(asked));
 
