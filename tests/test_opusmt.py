@@ -232,10 +232,12 @@ class Presence(Base):
         self.assertGreater(P["memory"], 600_000_000)
         self.assertIsNone(getopusmt.engine())
         self.assertFalse(translators.noncommercial(P["licence"]))
-        # the reliability line claims nothing: a machine, no person, not measured
+        # the reliability line claims nothing: a machine, no person -- and nothing about measuring, in any form (the
+        # owner, 2026-12-11, phase 2: "remove ... "Parseh has not measured this translator"")
         line = translators.reliability(getopusmt)["reliability"]
         self.assertIn("no person checked it", line)
-        self.assertIn("not measured", line)
+        for v in translators.reliability(getopusmt).values():
+            self.assertNotIn("measured", v)
         for word in ("better", "accurate", "more reliable", "often wrong"):
             self.assertNotIn(word, json.dumps(P))
 

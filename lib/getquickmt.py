@@ -35,7 +35,7 @@ import ct2translate                                           # noqa: E402
 import languages                                              # noqa: E402
 
 REPO = "quickmt/quickmt-%s-%s"
-SOURCE = "quickmt (Hugging Face: quickmt/quickmt-<from>-<to>)"
+SOURCE = "quickmt’s models (Hugging Face: quickmt, one repository for each direction)"
 LICENCE = "CC-BY-4.0"
 ENGINE_NAME = "CTranslate2 4.8.2"
 ENGINE_LICENCE = "MIT"
@@ -219,7 +219,9 @@ PROVIDER = {
     "sentences": True,
     "memory": MEMORY,
     # WHAT A READER SHOULD KNOW OF ITS RELIABILITY: only what is known (the brief's default 10)
-    "reliability": "A machine made it, no person checked it, and Parseh has not measured this translator.",
+    # the owner, 2026-12-11: "remove the "and Parseh has not measured how often is wrong" as well as "Parseh has not
+    # measured this translator"" -- the line says only that a machine made it and no person checked it
+    "reliability": "A machine made it, and no person checked it.",
 }
 
 

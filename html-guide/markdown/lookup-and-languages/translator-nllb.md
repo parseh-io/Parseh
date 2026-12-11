@@ -58,8 +58,7 @@ the app runs none.
 
 ## How far to trust it
 
-A machine made the line, no person checked it, and Parseh has not measured
-this translator. Take what it says as what the sentence is *about*.
+A machine made the line, and no person checked it. Take what it says as what the sentence is *about*.
 
 ## Whose work it is
 

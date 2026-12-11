@@ -364,6 +364,9 @@ class Files(Tree):
             p = translators.plan("fa", "en", provider_id="quickmt")
             self.assertEqual(p["download"], ct2translate.files_size(files) + 130_000_000)
             self.assertEqual(p["kept"], ct2translate.files_size(files) + 434_000_000)
+            # the program's share is said apart (phase-2 review, fault 6): the page names it, and a model removed
+            # and got back is the model alone
+            self.assertEqual((p["program"], p["program_kept"]), (130_000_000, 434_000_000))
         with mock.patch.object(ct2translate, "runtime_plan", lambda: (None, None)):
             self.assertIsNone(translators.plan("fa", "en", provider_id="quickmt")["download"])
         with self.assertRaises(SystemExit):
@@ -597,8 +600,10 @@ class Said(unittest.TestCase):
     def test_the_reliability_line_claims_nothing(self):
         for p in (getquickmt, getnllb):
             line = translators.reliability(p)["reliability"]
-            self.assertEqual(line, "A machine made it, no person checked it, and Parseh has not measured "
-                                   "this translator.")
+            # the owner, 2026-12-11 (phase 2): nothing about measuring, in any form
+            self.assertEqual(line, "A machine made it, and no person checked it.")
+            for v in translators.reliability(p).values():
+                self.assertNotIn("measured", v)
 
     def test_nothing_compares_the_translators(self):
         files = [REPO / "lib" / n for n in ("getquickmt.py", "getnllb.py", "ct2translate.py", "ct2worker.py")] + \

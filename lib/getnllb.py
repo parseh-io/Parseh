@@ -72,7 +72,9 @@ PROVIDER = {
     "shared": True,
     "memory": MEMORY,
     # WHAT A READER SHOULD KNOW OF ITS RELIABILITY: only what is known (the brief's default 10)
-    "reliability": "A machine made it, no person checked it, and Parseh has not measured this translator.",
+    # the owner, 2026-12-11: "remove the "and Parseh has not measured how often is wrong" as well as "Parseh has not
+    # measured this translator"" -- the line says only that a machine made it and no person checked it
+    "reliability": "A machine made it, and no person checked it.",
 }
 
 
