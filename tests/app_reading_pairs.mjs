@@ -205,6 +205,10 @@ try {
   });
   await cpage.close();
 
+  // THE TRANSLATORS THAT RUN A PROGRAM OF THEIR OWN exist on a computer only (lib/translators.py present(): an
+  // embedded Python starts no other program), so the browser's page has rows the app's has not: they are left out
+  // of the comparison, and the app is held to drawing none of them below
+  const COMPUTER_ONLY = /^model:.*~(quickmt|nllb)$/;
   function compare(app, web) {
     const diffs = [];
     const keys = new Set([...Object.keys(app), ...Object.keys(web)]);
@@ -212,7 +216,8 @@ try {
       const a = app[k], w = web[k];
       if (!a || !w) { diffs.push(`${k}: app ${a ? 'drawn' : 'MISSING'}, browser ${w ? 'drawn' : 'MISSING'}`); continue; }
       for (const id of new Set([...Object.keys(a), ...Object.keys(w)]))
-        if (a[id] !== w[id]) diffs.push(`${k} ${id}: app ${a[id] || 'absent'}, browser ${w[id] || 'absent'}`);
+        if (COMPUTER_ONLY.test(id) && !a[id] && w[id]) continue;
+        else if (a[id] !== w[id]) diffs.push(`${k} ${id}: app ${a[id] || 'absent'}, browser ${w[id] || 'absent'}`);
     }
     return diffs;
   }
@@ -220,6 +225,9 @@ try {
   const combos = Object.keys(webRows.rows).length;
   check(`READING HELP: the app's rows and states equal the browser's for all ${LANGS.length} languages × ${appRows.glosses.length} glosses (${combos} pairs)`,
     d1.length === 0 && combos === LANGS.length * appRows.glosses.length && LANGS.length >= 12, d1.slice(0, 12).join(' | '));
+  check('READING HELP: the app draws no row of a translator that runs on a computer only, and the browser does',
+    !Object.values(appRows.rows).some(r => Object.keys(r).some(id => COMPUTER_ONLY.test(id))) &&
+    Object.values(webRows.rows).some(r => Object.keys(r).some(id => COMPUTER_ONLY.test(id))));
   check('READING HELP: no row the app cannot get is left without its reason in words',
     !JSON.stringify(appRows.rows).includes('-why'), JSON.stringify(appRows.rows).match(/"[^"]+":"[a-z]+-why"/g));
   const en = appRows.rows['en/it'] || {};

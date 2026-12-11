@@ -355,9 +355,17 @@ const rh = await readingHelp(desk);
 await pick(rh, 'it', 'en');
 {
   const rows = byRow(await trRows(rh, 'it', 'en'));
-  eq(Object.keys(rows), ['model:it-en~mozilla', 'model:it-en~fixedline', 'model:it-en~pageline', 'model:it-en~everypair'],
+  // the real translators of a computer (lib/translators.py ORDER: Mozilla's, quickmt, NLLB), then the made-up ones
+  eq(Object.keys(rows), ['model:it-en~mozilla', 'model:it-en~quickmt', 'model:it-en~nllb', 'model:it-en~fixedline',
+                         'model:it-en~pageline', 'model:it-en~everypair'],
      'Italian → English: one row per translator, in the registry\'s order');
-  const [m, f, p, e] = Object.values(rows);
+  const [m, f, p, e] = ['mozilla', 'fixedline', 'pageline', 'everypair'].map(id => rows['model:it-en~' + id]);
+  // the real computer's translators: offered with their size, where they run, and NLLB's licence said plainly
+  const q = rows['model:it-en~quickmt'], nl = rows['model:it-en~nllb'];
+  assert(q.buttons.includes('Get it') && /MB to download/.test(q.text) && /Runs on the computer Parseh runs on/.test(q.text),
+         'quickmt, not here: its size before anything is fetched, where it runs, Get it: ' + q.text);
+  assert(nl.buttons.includes('Get it') && /GB to download/.test(nl.text) && nl.nc && /non-commercial use only/.test(nl.text),
+         'NLLB, not here: its size, and non-commercial use said plainly: ' + nl.text);
   eq([m.name, f.name, p.name, e.name], [MOZ_NAME, NAME, PNAME, ENAME], 'each named');
   assert(/MB to download/.test(m.text) && m.buttons.includes('Get it'), 'the first, not here: its size before anything is fetched, and Get it: ' + m.text);
   assert(/Runs inside the reader itself/.test(m.text) && /Runs inside the reader itself/.test(p.text), 'the page-run ones say where they run');
