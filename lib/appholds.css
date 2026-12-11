@@ -64,7 +64,7 @@
 .dk-selecting .ah-here{pointer-events:none}
 .ah-newline{display:inline-flex;align-items:center;min-height:48px;margin:4px 0 12px}
 .ah-newmark{align-self:flex-start;font-size:12px;font-weight:600;padding:2px 8px;border-radius:10px;
-  background:var(--dk-accent,#b8324f);color:#fff;letter-spacing:.02em}
+  background:var(--dk-accent,#b8324f);color:var(--dk-accent-fg,#fff);letter-spacing:.02em}
 .ah-rules{margin:8px 0 12px}
 .ah-grid{border-collapse:collapse;width:100%;font-size:14px}
 .ah-grid th,.ah-grid td{padding:4px 2px;text-align:center}

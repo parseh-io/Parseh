@@ -114,6 +114,19 @@ try {
                door + ': ' + first.items + ' things grouped by language, each heading with its counts (' + first.heads[0] + ')');
         assert(first.folded > first.items / 2, door + ': a long list starts folded (' + first.folded + ' of ' + first.items + ' folded)');
       } else assert(first.items >= 10, 'words: every language listed (' + first.items + ')');
+      // review 15: the Exercises door counts "exercise decks", the word Settings' Kind filter uses
+      if (door === 'decks') assert(/ exercise decks$/.test(first.said), 'decks: the Exercises door counts exercise decks: ' + first.said);
+      // review 9: the studio's own count under its list ("2 documents") stands down under the bar's line
+      if (door === 'studio') assert(await page.evaluate(() => { const s = document.querySelector('#statusline'); return !s || !s.offsetParent; }),
+                                    'studio: its own count line under the list is not shown beside the bar\'s');
+      // review 13: every language's row says what there is for it, and a pack on the computer has its Take in the row
+      if (door === 'words' && form === 'phone') {
+        const rows = await page.evaluate(() => [...document.querySelectorAll('.tb-item')].map(n => ({t: n.textContent.replace(/\s+/g, ' '),
+          take: (b => b && b.offsetParent ? Math.round(b.getBoundingClientRect().height) : 0)(n.querySelector('[data-tb-take]'))})));
+        assert(rows.every(r => /pack/.test(r.t)), 'words: every row says what there is for its language: ' + JSON.stringify(rows.slice(0, 2).map(r => r.t)));
+        const it = rows.find(r => /Italian/.test(r.t));
+        assert(it && it.take >= 48 && /Take · \d+ KB/.test(it.t), 'words: the Italian row (a pack on the computer) has its Take in the row, 48 px: ' + JSON.stringify(it));
+      }
       assert((await small()).length === 0, door + ': every target of the bar is 48 px or more ' + JSON.stringify(await small()));
       await shot(door);
 
@@ -135,16 +148,19 @@ try {
       assert(narrowed.length === 1 && narrowed[0].includes(TITLE), door + ': narrowed by its language and where it is to exactly it: ' + JSON.stringify(narrowed));
       const said = await page.evaluate(() => document.querySelector('.tb-said').textContent);
       assert(/^1 of \d+ .* shown/.test(said), door + ': the line says what is shown: ' + said);
+      // review 4: every filter that is on is named in that line (a chip scrolled out of sight on a phone still shows)
+      const onSaid = await page.evaluate(() => (document.querySelector('[data-tb-on]') || {}).textContent || '');
+      const langName = await page.evaluate(() => { const s = document.querySelector('select[data-tb-f="lang"]'); return s.options[s.selectedIndex].text.split(' · ')[0]; });
+      const whereName = door === 'words' && form !== 'phone' ? 'On this device' : 'On ' + P;
+      assert(onSaid.includes(langName) && onSaid.includes(whereName), door + ': the line names the filters that are on: ' + onSaid);
       await shot(door + '-found');
 
       // take it
       if (door === 'words') {
         if (form === 'phone') {
-          await tap('.tb-item:not(.tb-out) a.wd-lang');
-          await until(() => page.evaluate(() => /\/words\/it-/.test(location.pathname)), 20000);
-          const got = await until(() => page.evaluate(() => !!document.querySelector('[data-wd-get]')), 20000);
-          assert(got, 'words: the pair\'s page offers the computer\'s pack');
-          await tap('[data-wd-get]');
+          // review 13: the row's own Take asks for the pack and opens the pair's page, where its coming is drawn
+          await tap('.tb-item:not(.tb-out) [data-tb-take]');
+          assert(await until(() => page.evaluate(() => /\/words\/it-/.test(location.pathname)), 20000), 'words: the row\'s Take opens the pair\'s page');
           assert(await until(() => page.evaluate(() => fetch('/words/api/state?code=it&gloss=en').then(r => r.json()).then(s => !!s.levels)), 90000, 1000),
                  'words: the pack taken is on this device');
           await open(F.path);
@@ -160,10 +176,18 @@ try {
         await tap('.tb-item:not(.tb-out) button:has-text("Take")');
         const ok = await until(() => page.evaluate(o => !!document.querySelector('[data-ah-owner="' + o + '"]'), owner), 60000, 500);
         assert(ok, 'holds: Take in the list, followed until it is here, then the row is drawn On this device (' + owner + ')');
+        await sleep(1200);
+        // review 3: the row just taken stays in sight under "On <computer>" (it left the list: "Nothing found among 374 things")
+        const st = await page.evaluate(o => ({shown: !!document.querySelector('.tb-item[data-ah-owner="' + o + '"]:not(.tb-out)'),
+          said: document.querySelector('.tb-said').textContent}), owner);
+        assert(st.shown && !/Nothing found/.test(st.said), 'holds: after its Take the row is still in sight under the filter chosen: ' + JSON.stringify(st));
       } else {
         const owner = await page.evaluate(() => document.querySelector('.tb-item:not(.tb-out)').getAttribute('data-owner'));
         await tap('.tb-item:not(.tb-out) .ah-fetch');
         await until(() => page.evaluate(() => !!document.querySelector('.dk-sheet.dk-in')), 10000);
+        // review 17: no sentence of the sheet ends on a bare ⚙ (on a phone it stood alone on a line)
+        const sheetText = await page.evaluate(() => document.querySelector('.dk-sheet.dk-in').textContent);
+        assert(!sheetText.includes('⚙'), door + ': the Take sheet says where a recording comes from in words: ' + sheetText.slice(0, 160));
         await shot(door + '-take');
         await page.evaluate(() => { window.__tbBeforeTake = true; });
         await tap('.dk-sheet.dk-in button:has-text("Take ·")');
@@ -176,6 +200,17 @@ try {
                                                            document.readyState === 'complete'), 30000);
         assert(reloaded, door + ': after the Take the list is drawn again (the page reloaded)');
         await sleep(1500);
+        // review 3, 21: the filter the person chose stays as it was, and what was taken under it stays in sight there
+        const kept = await page.evaluate(() => ({where: (document.querySelector('[data-tb-where][aria-pressed="true"]') || {}).dataset?.tbWhere,
+          shown: [...document.querySelectorAll('.tb-item')].filter(n => !n.classList.contains('tb-out')).map(n => (n.querySelector('h3, .m-btitle, b') || n).textContent.trim()),
+          said: document.querySelector('.tb-said').textContent}));
+        assert(kept.where === 'away' && kept.shown.length === 1 && kept.shown[0].includes(TITLE) && !/Nothing found/.test(kept.said),
+               door + ': after the Take, "On <computer>" is still the filter and the thing taken is still in sight: ' + JSON.stringify(kept));
+        if (door === 'books' && form === 'phone') {
+          // review 16: the shelf's card does not say its title again under it ("La bicicletta rossa — a fable" twice)
+          const again = await page.evaluate(() => [...document.querySelectorAll('.tb-item:not(.tb-out) .m-blat')].filter(x => x.offsetParent).map(x => x.textContent));
+          assert(again.length === 0, 'books: the taken book\'s card shows its title once: ' + JSON.stringify(again));
+        }
         await tap('[data-tb-where="here"]');
         const now = await shown();
         assert(now.length === 1 && now[0].includes(TITLE), door + ': the list drawn again keeps the search; On this device shows it: ' + JSON.stringify(now));
@@ -228,6 +263,9 @@ try {
       await sleep(600);
       const label = await page.evaluate(() => { const b = document.querySelector('[data-tb-takeall]'); return b && !b.hidden ? b.textContent : ''; });
       assert(/^Take all 4 shown · \d+ KB$/.test(label), 'Take all counts what the search and the filter show on the computer: ' + label);
+      // review 8: the line over it says how many of what is shown are on the computer (Take all's count)
+      const saidTA = await page.evaluate(() => document.querySelector('.tb-said').textContent);
+      assert(saidTA.includes('· 4 on ' + P), 'the line says the 4 of them on the computer: ' + saidTA);
       await shot('studio-takeall');
       const before = (await page.evaluate(() => fetch('/m/holds/api/here').then(r => r.json()))).things.length;
       await tap('[data-tb-takeall]');
@@ -265,6 +303,12 @@ try {
       await shot('studio-takeall-running');
       const taskBox = await page.evaluate(() => (document.querySelector('.tb-tasks') || {}).textContent || '');
       assert(/Stop/.test(taskBox), 'the task is drawn under the bar with Stop (lib/tasklist.js): ' + taskBox.slice(0, 120));
+      // review 10: its line says how far it is, not its title again; its Stop is a button of the bar's (48 px, rounded)
+      const task = await page.evaluate(() => { const r = document.querySelector('.tb-tasks .ptask'); const b = r && r.querySelector('[data-task-do]');
+        return r && {title: r.querySelector('b').textContent, line: r.querySelector('.ptask-say').textContent,
+                     stop: b && {h: Math.round(b.getBoundingClientRect().height), r: parseFloat(getComputedStyle(b).borderTopLeftRadius)}}; });
+      assert(task && task.line !== task.title && /\d+ of 12/.test(task.line), 'the running Take all says how many have come: ' + JSON.stringify(task));
+      assert(task && task.stop && task.stop.h >= 48 && task.stop.r >= 10, 'its Stop is the bar\'s own button, 48 px and rounded: ' + JSON.stringify(task && task.stop));
       await dev.killBySystem();
       await dev.partnerBack();
       const deDocs = () => page.evaluate(() => fetch('/m/holds/api/elsewhere').then(r => r.json()).then(j => j.cards.filter(c => c.kind === 'doc' && c.code === 'de').length));
@@ -272,7 +316,143 @@ try {
       const rec = await page.evaluate(() => fetch('/settings/api/tasks/state?kinds=take-all').then(r => r.json()));
       console.log('   tasks:', JSON.stringify((rec.tasks || []).map(t => [t.state, t.say, t.resumed])));
     }
+    if (form === 'phone' && ['books', 'studio', 'decks', 'holds'].every(d => DOORS_RUN.includes(d))) await review(page, tap, open, shot, vis);
     if (form !== 'phone') await page.context().close();
+  }
+
+  /* PHASE 2's REVIEW OF THE PICTURES (TODOs/phase2/review-takebar.md): what a fresh pair of eyes found, each driven as
+     a person meets it, at a phone's width */
+  async function review(page, tap, open, shot, vis) {
+    const lum = c => { const m = c.match(/[\d.]+/g).map(Number); const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; };
+      return .2126 * f(m[0]) + .7152 * f(m[1]) + .0722 * f(m[2]); };
+    const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+    const opened = async path => { await page.goto(dev.base + '/m/', {waitUntil: 'domcontentloaded'});
+      await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('parseh_takebar:')).forEach(k => localStorage.removeItem(k)));
+      assert(await open(path), path + ': the take bar is drawn'); await sleep(800); };
+
+    console.log('\n== review 6, 5: "N new on <computer>" means new since the last look, and a phone shows it');
+    await opened('/m/books/');
+    await sleep(5500);                                   // the shelf looked at
+    await page.goto(dev.base + '/m/', {waitUntil: 'domcontentloaded'});
+    const n0 = await page.evaluate(() => fetch('/m/holds/api/new').then(r => r.json()).then(j => j.n));
+    assert(n0 === 0, 'once the books were looked at, nothing on the computer is new any more: ' + n0);
+    for (const [slug, title, code, folder] of [['take-new-one', 'Il libro nuovo arrivato dopo', 'it', 'italian'],
+        ['take-long-title', "La straordinaria e lunghissima storia della bicicletta rossa che attraversò tutta l'Italia da Bolzano fino a Lampedusa senza mai fermarsi", 'it', 'italian'],
+        ['take-fa-long', 'داستانِ بسیار بلندِ مسافرتِ خانوادگی به شیراز و اصفهان در بهارِ هزار و چهارصد و دو', 'fa', 'persian']])
+      sh(`cd ${Dir} && ${PY} tests/app_device.py take-add-book ${Pt} ${slug} '${title.replace(/'/g, "'\\''")}' ${code} ${folder}`);
+    assert(await syncNow(), 'three books added on the computer, a sync');
+    await opened('/m/books/');
+    const nw = await page.evaluate(() => { const b = document.querySelector('[data-tb-new]'); const r = b.getBoundingClientRect();
+      return {text: b.hidden ? '' : b.textContent, left: Math.round(r.left), marks: document.querySelectorAll('.tb-item [data-ah-new], .tb-item.app-else[data-ah-new]').length}; });
+    assert(nw.text === '3 new on ' + P && nw.marks === 3, 'the chip and the New marks count only the three added since the last look: ' + JSON.stringify(nw));
+    assert(nw.left < 390 - 60, 'the "new" chip is in sight on a phone held upright (its left at ' + nw.left + ' px)');
+    await shot('review-new');
+
+    console.log('\n== review 16, 7: a long title, and the floating Add');
+    await vis('.tb-q').tap();
+    await page.keyboard.type('lunghissima', {delay: 20});
+    await sleep(700);
+    const long = await page.evaluate(() => { const t = document.querySelector('.tb-item:not(.tb-out) .m-btitle'); const lh = parseFloat(getComputedStyle(t).lineHeight);
+      return {lines: Math.round(t.getBoundingClientRect().height / lh), again: [...document.querySelectorAll('.tb-item:not(.tb-out) .m-blat')].filter(x => x.offsetParent).length,
+              label: t.title}; });
+    assert(long.lines <= 3 && long.again === 0 && /fermarsi$/.test(long.label), 'a long title takes three lines at most, said once, the whole of it in its label: ' + JSON.stringify(long));
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await sleep(500);
+    const over = await page.evaluate(() => { const a = document.querySelector('.tb-item:not(.tb-out) .ah-fetch').getBoundingClientRect(), f = document.querySelector('.dk-fab').getBoundingClientRect();
+      return !(a.right <= f.left || a.left >= f.right || a.bottom <= f.top || a.top >= f.bottom); });
+    assert(!over, 'scrolled to the end, the last card\'s Take is out from under the floating Add');
+    await shot('review-long');
+
+    console.log('\n== review 12: Persian at the right');
+    await page.locator('.tb-q').fill('');
+    await vis('.tb-q').tap();
+    await page.keyboard.type('شیراز', {delay: 20});
+    await sleep(700);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const atRight = () => page.evaluate(sel => [...document.querySelectorAll(sel)].filter(t => t.offsetParent && /[؀-ۿ]/.test(t.textContent)).map(t => {
+      const r = document.createRange(); r.selectNodeContents(t); const tr = r.getBoundingClientRect(), br = t.getBoundingClientRect();
+      return Math.round(br.right - tr.right); }), '.tb-item:not(.tb-out) :is(.m-btitle, .m-blat, h3)');
+    const fa1 = await atRight();
+    assert(fa1.length && fa1.every(d => d <= 24), 'a Persian title on the books door sits at the right: ' + JSON.stringify(fa1));
+    await page.locator('.tb-q').fill('');
+    await opened('/studio/');
+    await page.locator('select[data-tb-f="lang"]').selectOption('fa');
+    await sleep(600);
+    const fa2 = await atRight();
+    assert(fa2.length >= 2 && fa2.every(d => d <= 24), 'and a Persian document\'s title in the studio, here or on the computer: ' + JSON.stringify(fa2));
+    // review 11: the Persian name keeps to itself in the Language filter ("Persian · 14 · فارسی")
+    const opt = await page.evaluate(() => [...document.querySelectorAll('select[data-tb-f="lang"] option')].find(o => o.value === 'fa').text);
+    assert(opt.includes('⁨فارسی⁩ · '), 'the Persian name is isolated, its count after it: ' + JSON.stringify(opt));
+    await shot('review-persian');
+
+    console.log('\n== review 22: the room before and after a Take all, figures that differ');
+    dev.setFree(2e6);
+    await tap('[data-tb-takeall]');
+    const room = await until(() => page.evaluate(() => (document.querySelector('.dk-sheet.dk-in [data-tb-room]') || {}).textContent || ''), 10000);
+    const fig = room.match(/^(.+) free on this device · (.+) left after$/);
+    assert(fig && fig[1] !== fig[2], 'the room says two different figures: ' + room);
+    await shot('review-room');
+    dev.setFree(16 * 1024 ** 3);
+    await page.keyboard.press('Escape');
+    await sleep(400);
+
+    console.log('\n== review 18: the search field');
+    const field = await page.evaluate(() => { const q = document.querySelector('.tb-q'); q.value = 'x';
+      const c = getComputedStyle(q, '::-webkit-search-cancel-button');
+      return {spell: q.spellcheck, mask: (c.webkitMaskImage || c.maskImage || '').slice(0, 30), bg: c.backgroundColor,
+              dim: getComputedStyle(document.querySelector('.tb-bar')).getPropertyValue('--tb-dim').trim()}; });
+    // Chromium's own clear button is a blue image; the bar's is a mask painted in its dim ink
+    assert(field.spell === false && /svg/.test(field.mask), 'no spell-checker under a title; the clear button drawn in the page\'s colour: ' + JSON.stringify(field));
+
+    console.log('\n== review 20: the rows of What this device holds, apart');
+    await opened('/m/settings/holds/');
+    await page.locator('select[data-tb-f="lang"]').selectOption('it');
+    await sleep(600);
+    const gaps = await page.evaluate(() => { const rows = [...document.querySelectorAll('.ah-holdlist > .ah-thing:not(.tb-out)')].slice(0, 6);
+      return rows.slice(1).map((r, i) => Math.round(r.querySelector('b').getBoundingClientRect().top - rows[i].querySelector('.as-dim').getBoundingClientRect().bottom)); });
+    assert(gaps.length >= 3 && gaps.every(g => g >= 12), 'a row\'s last line and the next title stand apart (px): ' + JSON.stringify(gaps));
+    const lone = await page.evaluate(() => [...document.querySelectorAll('.ah-holdlist .ah-thing:not(.tb-out) .as-dim')].some(d => {
+      const r = document.createRange(); r.selectNodeContents(d); const lines = [...r.getClientRects()]; const last = lines[lines.length - 1];
+      return lines.length > 1 && /^\s*·?\s*[\d.]+\s*[KMG]B\s*$/.test(d.textContent.slice(-12)) && last.width < 70; }));
+    assert(!lone, 'no size stands alone on a line of its own');
+    await shot('review-holds');
+
+    console.log('\n== review 2: the computer cannot be reached');
+    dev.partnerAway();
+    try {
+      await opened('/m/books/');
+      const note = await until(() => page.evaluate(() => { const n = document.querySelector('[data-tb-note]'); return n && !n.hidden ? n.textContent : ''; }), 20000);
+      assert(note.includes(P + ' cannot be reached'), 'the bar says the computer cannot be reached: ' + note);
+      const off = await page.evaluate(() => [...document.querySelectorAll('.tb-item.app-else .ah-fetch')].slice(0, 5).every(b => b.disabled));
+      assert(off, 'and its things\' Take wait');
+      await shot('review-away');
+    } finally { dev.partnerBack(); }
+    // back: Try again (unless its own ask every 20 s found it first)
+    if (await page.evaluate(() => { const n = document.querySelector('[data-tb-note]'); return !!n && !n.hidden && !!document.querySelector('[data-tb-note-do]'); })) await tap('[data-tb-note-do]');
+    assert(await until(() => page.evaluate(() => { const n = document.querySelector('[data-tb-note]'); return !!n && n.hidden; }), 20000), 'back, Try again takes the line away');
+    assert(await page.evaluate(() => [...document.querySelectorAll('.tb-item.app-else .ah-fetch')].slice(0, 5).every(b => !b.disabled)), 'and Take is offered again');
+
+    console.log('\n== review 1: dark, chosen in Settings, on the documents and the decks');
+    await page.goto(dev.base + '/m/settings/languages/', {waitUntil: 'domcontentloaded'});
+    await until(() => page.evaluate(() => !!document.querySelector('[data-theme-set]')), 20000);
+    const was = await page.evaluate(() => (document.querySelector('[data-theme-set][aria-checked="true"]') || {}).dataset?.themeSet || 'auto');
+    await tap('[data-theme-set="dark"]');
+    for (const path of ['/studio/', '/exercises/']) {
+      await opened(path);
+      const look = await page.evaluate(() => { const g = e => { const c = getComputedStyle(e); return [c.color, c.backgroundColor]; };
+        const t = document.querySelector('[data-tb-takeall]');
+        return {page: getComputedStyle(document.body).backgroundColor, chip: g(document.querySelector('.tb-chip.tb-where')),
+                head: g(document.querySelector('.tb-head')), field: g(document.querySelector('.tb-q')), take: t && !t.hidden ? g(t) : null}; });
+      const dark = c => lum(c) < .1;
+      assert(dark(look.page) && dark(look.chip[1]) && dark(look.head[1]) && dark(look.field[1]),
+             path + ': in dark the bar\'s chips, headings and field are dark with the page: ' + JSON.stringify(look));
+      assert([look.chip, look.head, look.field].concat(look.take ? [look.take] : []).every(x => contrast(x[0], x[1]) >= 4.5),
+             path + ': every text of the bar reads at 4.5 : 1 or more');
+      await shot('review-dark-' + path.replace(/\//g, ''));
+    }
+    await page.goto(dev.base + '/m/settings/languages/', {waitUntil: 'domcontentloaded'});
+    await until(() => page.evaluate(() => !!document.querySelector('[data-theme-set]')), 20000);
+    await tap('[data-theme-set="' + was + '"]');
   }
 } catch (e) {
   fails.push('crashed: ' + (e.stack || e));

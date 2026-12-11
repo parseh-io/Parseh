@@ -55,6 +55,8 @@ tests/cardkit_harness.py serve_it), never the checkout's config/.
         a computer's library of a few hundred things over several languages (a0.8.3 item 5, tests/app_takebar.mjs):
         books, videos in channels, studio documents and decks in nine languages, made in the partner's tree from the
         device's seeded book and video; `scale` multiplies the counts (1 = about 360 things)
+    python3 tests/app_device.py take-add-book <partner tmp> <slug> <title> <code> <folder>
+        one more book on that computer, a copy of one of its books under another slug and title
     python3 tests/app_device.py post <scheme> <port> <route> [<json>] [<key>]
         one POST to an install on 127.0.0.1 (https: its certificate is not
         checked -- it is the partner the launcher started), with the launch key
@@ -533,6 +535,19 @@ TAKE_FIND = {"book": ("it", "La bicicletta rossa"), "video": ("fr", "Le marché 
              "doc": ("fa", "سفر به شیراز"), "deck": ("de", "Die kleine Raupe")}
 
 
+def take_add_book(ptmp, slug, title, code, folder):
+    """One more book on the computer of take_library (tests/app_takebar.mjs: new since the last look, a long title,
+    a Persian one), a copy of one of its books under another slug and title."""
+    ptmp = Path(ptmp)
+    src = next(d for d in sorted((ptmp / "root/books").glob("*/take-*")) if (d / "book.json").is_file())
+    to = ptmp / "root/books" / folder / slug
+    shutil.copytree(src, to, symlinks=True)
+    meta = json.loads((to / "book.json").read_text(encoding="utf-8"))
+    meta.update(slug=slug, title=title, title_latin=title, language=code)
+    (to / "book.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+    print(to)
+
+
 def take_library(dtmp, ptmp, scale=1.0):
     dtmp, ptmp = Path(dtmp), Path(ptmp)
     made = {"book": 0, "video": 0, "doc": 0, "deck": 0}
@@ -689,6 +704,8 @@ if __name__ == "__main__":
     elif len(sys.argv) in (4, 5) and sys.argv[1] == "take-library":
         os.chdir(str(REPO))
         take_library(sys.argv[2], sys.argv[3], float(sys.argv[4]) if len(sys.argv) == 5 else 1.0)
+    elif len(sys.argv) == 7 and sys.argv[1] == "take-add-book":
+        take_add_book(*sys.argv[2:7])
     elif len(sys.argv) >= 5 and sys.argv[1] == "post":
         post(*sys.argv[2:7])
     else:
