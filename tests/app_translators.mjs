@@ -88,8 +88,12 @@ try {
     rows = await rowsOf(page, 'it', 'en');
     const ids = rows.map(r => r.item.split('~')[1]);
     check(`${form}: Italian → English, one row per translator, the app's own among them`,
-      JSON.stringify(ids) === JSON.stringify(['mozilla', 'fixedline', 'pageline', 'everypair', 'appline']), JSON.stringify(ids));
+      // OPUS-MT's large models (lib/getopusmt.py), the registry's second, the app's own too: listed, and not offered
+      // until its models are published (no PARSEH_OPUSMT_FROM here)
+      JSON.stringify(ids) === JSON.stringify(['mozilla', 'opusmt', 'fixedline', 'pageline', 'everypair', 'appline']), JSON.stringify(ids));
     const by = Object.fromEntries(rows.map(r => [r.item.split('~')[1], r]));
+    check(`${form}: OPUS-MT's row says it is not published yet, with no button`,
+      by.opusmt && by.opusmt.na && /not published/.test(by.opusmt.text) && !by.opusmt.get, by.opusmt && by.opusmt.text);
     check(`${form}: the one in use says so, the others here offer "Use this one"`,
       by.fixedline.inUse && /In use/.test(by.fixedline.text) && by.pageline.use && by.appline.use && !by.fixedline.use,
       JSON.stringify(rows));
