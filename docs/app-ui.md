@@ -892,12 +892,26 @@ bar, built at once, the same control in the same words and place in every door t
   documents (`/studio/`), the decks (`/exercises/`), the Words pairs (`/words/`, the list of every language) and
   Settings -> What this device holds.
 * **The bar**, top to bottom: **Find by title or language** (filters as typed, folded as `lib/shelffind.js` folds,
-  the language's English name, own name and code found too); the chips in one row that scrolls sideways --
-  **Every language ▾** (a select: each language with its count), **Every kind ▾** (only where there are several:
-  Settings), **On this device** · **Without its recordings** (*Without its film* on the videos; absent where a kind
-  has none: decks, Words pairs) · **On <computer>**, one at a time, tapped again to clear, and **N new on
-  <computer>** when there is something new since the last look (the shelf's *New* mark, `/m/holds/api/new`); then a
-  line saying what is shown (*12 of 360 documents shown* · **Show all**). Every chip says how many it would show.
+  the language's English name, own name and code found too; no spell-checker, its clear button in the page's
+  colours); the chips in one row that scrolls sideways, its ends fading where more chips are out of sight --
+  **Every language ▾** (a select: each language with its count, its own name isolated so a right-to-left one keeps
+  to itself: *Persian · فارسی · 14*), **Every kind ▾** (only where there are several: Settings), **N new on
+  <computer>** when there is something new since the last look (the shelf's *New* mark, `/m/holds/api/new`; next to
+  the selects, where a phone held upright still shows it), **On this device** · **Without its recordings** (*Without
+  its film* on the videos; absent where a kind has none: decks, Words pairs) · **On <computer>**, one at a time,
+  tapped again to clear; then a line saying what is shown and naming every filter that is on (*1 of 151 books
+  shown: Italian · On Desk computer* · **Show all**), so a chip scrolled out of sight still says itself. Every chip
+  says how many it would show. The colours are the kit's (`--dk-*`, worked out on `<body>`), so the bar takes the
+  palette chosen in Settings on every door, the studio's documents and decks too.
+* **New since the last look**: a door with the bar tells the device it was looked at 4 s after its list is drawn
+  (`POST /m/holds/api/seen`), so at the next look only what came since is *new* (decision 9).
+* **The computer away**: a door asks at once whether its computer answers (`/m/holds/api/reach`, one cheap ask, 4 s)
+  and again every 20 s while it does not, and when the app comes back; while it does not, a line over the list says
+  *<computer> cannot be reached now: what is on it can be taken when it answers again* with **Try again**, and every
+  card's Take waits.
+* **What is taken stays in sight**: a thing taken while **On <computer>** is the filter stays in the list, drawn as
+  it is now (on this device), until the person changes a filter or the search; the filter the person chose is never
+  changed for them.
 * **The list**: grouped by language in the registry's order, each group a 56 px heading (*▸ PERSIAN فارسی*, under it
   *2 here · 14 on Desk computer*) that folds it; within a language what is here first, then what is on the computer,
   and on the videos each channel's things together under its name (a link to the channel's page). A list of more
@@ -907,28 +921,42 @@ bar, built at once, the same control in the same words and place in every door t
 * **Kept per door on this device** (`localStorage parseh_takebar:<door>`): the search, the chips, the open groups,
   and the place -- the thing at the top of the screen and its offset, written on a scroll, a tap on a thing and
   leaving the page. Coming back (Back, the hub, a restart) finds the list as it was, at that thing.
+* **The items**: each line of an item set the way its own words run (a Persian title or description at the right),
+  where the page gave it no direction; the shelf card's second line stands down when it only repeats the title and
+  the author; a thing of the computer's shows its title in three lines at most (the whole of it in its label); a page
+  with the floating **+ Add** keeps room under its list for the last card's Take. On the Words door every language's
+  row says what there is for it (*practice pack here*, *a pack on <computer> · size* with its own **Take · size** --
+  the pack asked for, then its pair's page, where its coming is drawn -- or *no pack here or on <computer>*). The
+  Exercises door counts *exercise decks*.
 * **What stands down**: on the shelves the page's cards are moved into the bar's list and the shelf's own find bar
   (`lib/shelffind.js`: its search and order), its language headings and the head's language chips are hidden; on the
   studio and the decks the head's language chips are hidden (the page's `hidden` is overruled inside the list) and
-  their lists stay the page's own, grouped in place and grouped again when the page redraws them. The *N new on
+  their lists stay the page's own, grouped in place and grouped again when the page redraws them; the studio's own
+  count under its list (*2 documents*, the ones here) stands down for the bar's line. The *N new on
   <computer>* button over the shelf is the bar's chip now. The studio's 🔍 (its server search, *in the text too*)
   stays. A video whose computer named no channel stands under *No channel*. A thing taken on a shelf: the page is
   reloaded once the shelf's page has it (before, a reload could come first and show it nowhere).
 * **Take all N shown · size** (studio only): under the bar, counting the documents the search and the chips show
-  that are on the computer (one already on the device is not counted). Its sheet says the count, the size together
-  and the room free and left after, before anything is fetched; refused when it will not fit. Then ONE task of the
+  that are on the computer (one already on the device is not counted); the line over it says how many of what is
+  shown that is (*14 of 110 documents shown: Persian · 12 on Desk computer*). Its sheet says the count, the size
+  together and the room free and left after, before anything is fetched, in figures fine enough to differ (*2 MB
+  free · 1.99 MB left after*); refused when it will not fit. Then ONE task of the
   device's, `POST /m/holds/api/take-all {owners}` (`lib/appholds.py take_all`: each document chosen at once, as a
   Take chooses it, then all brought light by ONE pull from the computer -- one exchange per document took minutes
   for a few dozen), drawn under the bar by `lib/tasklist.js` (its bar, Stop,
-  Start again); a restart goes on with what is not here yet (resumer `take-all`, `serve.py`). When it ends the list
+  Start again, in the bar's own buttons; its line says how many have come, *Taken 3 of 12 from Desk computer*, from
+  the first moment); a restart goes on with what is not here yet (resumer `take-all`, `serve.py`). When it ends the list
   is drawn again, the place kept.
 * **Settings -> What this device holds**: the rows by kind and *On <computer> only* became one list of every thing,
   here and on the computer, under the bar (the Kind filter stands for the rows by kind); each row says its kind,
-  state and size and keeps its buttons (Free, Where it is…, Take, Open).
+  state and size (the size never alone on a line) and keeps its buttons (Free, Where it is…, Take, Open); the rows
+  stand apart, each under a rule.
 * **The finger**: every chip, heading and button 48 px or more; *Take all* keeps the gesture bar's inset below it.
 * **Seen** (`tests/app_takebar.mjs`): a computer holding 360 things in nine languages (`tests/app_device.py
   take-library`), at 390, 768 and 1133 px: in each door one thing found by search, narrowed by a filter, taken, and
-  the place found again after going away and back.
+  the place found again after going away and back; at 390 px, a fresh review of its pictures:
+  new since the last look, a long title, Persian at the right, the room's figures,
+  the field, the Settings rows, the computer away, dark chosen in Settings on the documents and the decks.
 
 ### The keyboard, back, the background
 

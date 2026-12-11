@@ -329,7 +329,10 @@ def take_all(owners):
     _X().set_holding(take=todo)
     P = cards[todo[0]]["partners"][0]["name"] if cards[todo[0]]["partners"] else "your computer"
     label = "Taking %d from %s" % (len(todo), P)
-    return tasks.start("holds", label, take_all_work, label=label, act=None, unit="bytes",
+    # review 10: the line under the title says how far it is from the first moment (it said the title again until
+    # the work's first word, and with the computer silent that never came)
+    line = "Taken 0 of %d from %s" % (len(todo), P)
+    return tasks.start("holds", line, take_all_work, label=label, act=None, unit="bytes",
                        resume={"kind": TAKE_ALL, "owners": todo},
                        total=sum(cards[o].get("light") or 0 for o in todo))
 

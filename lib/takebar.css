@@ -2,27 +2,37 @@
 /* THE TAKE BAR (a0.8.3 item 5; lib/takebar.js; docs/app-ui.md "Finding what is on <computer>").  The app mode only.
    Made for a finger: every target 48 px, the chips one row that scrolls sideways at a phone's width, nothing under
    the system bars (the Take all button keeps the gesture bar's inset below it). */
+/* phase 2 (review-takebar 1): the colours are the kit's (lib/devkit.css --dk-*), worked out on <body>: the studio's pages
+   put their theme there, and their own tokens have other names (--chrome-*); the bar's own fallbacks were the light
+   palette's, so on the documents and the decks in dark the bar stayed cream under the page's pale text */
+.tb-bar, .tb-list { --tb-bg: var(--dk-bg, #fbf6ec); --tb-rule: var(--dk-rule, #d8cfbf); --tb-ink: var(--dk-ink, inherit);
+                    --tb-dim: var(--dk-dim, #635358); --tb-accent: var(--dk-accent, #c0304f); --tb-on: var(--dk-accent-fg, #fff); }
 .tb-bar { margin: 0 0 .8rem; display: flex; flex-direction: column; gap: .5rem; }
 .tb-q { box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 .9rem; font: inherit; font-size: 1.05rem;
-        border: 1px solid var(--line, #d8cfbf); border-radius: 12px; background: var(--card, #fbf6ec); color: inherit; }
-.tb-q:focus { outline: 2px solid var(--accent, #c0304f); outline-offset: 1px; }
+        border: 1px solid var(--tb-rule); border-radius: 12px; background: var(--tb-bg); color: var(--tb-ink); }
+.tb-q:focus { outline: 2px solid var(--tb-accent); outline-offset: 1px; }
+/* review 18: the field's own clear button in the page's colours (Chromium's is blue, the app's only blue), 48 px wide */
+.tb-q::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; width: 22px; height: 22px; margin-inline-start: 8px;
+  cursor: pointer; background: var(--tb-dim);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 6l12 12M18 6L6 18' stroke='black' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 6l12 12M18 6L6 18' stroke='black' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat; }
 .tb-chips { display: flex; gap: .5rem; overflow-x: auto; scrollbar-width: none; padding: 2px 1px 4px;
             -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
 .tb-chips::-webkit-scrollbar { display: none; }
 .tb-chip { flex: 0 0 auto; box-sizing: border-box; min-height: 48px; padding: 0 1rem; border-radius: 24px;
-           border: 1px solid var(--line, #d8cfbf); background: var(--card, #fbf6ec); color: inherit; font: inherit;
+           border: 1px solid var(--tb-rule); background: var(--tb-bg); color: var(--tb-ink); font: inherit;
            font-size: .95rem; display: inline-flex; align-items: center; white-space: nowrap; cursor: pointer; }
-.tb-chip[aria-pressed="true"], .tb-pick.tb-on { background: var(--accent, #c0304f); border-color: var(--accent, #c0304f); color: #fff; }
+.tb-chip[aria-pressed="true"], .tb-pick.tb-on { background: var(--tb-accent); border-color: var(--tb-accent); color: var(--tb-on); }
 .tb-pick { position: relative; padding: 0; }
 .tb-pick select { appearance: none; -webkit-appearance: none; border: 0; background: transparent; color: inherit; font: inherit;
                   min-height: 48px; padding: 0 2rem 0 1rem; border-radius: 24px; cursor: pointer; max-width: 16rem; }
 .tb-pick::after { content: '▾'; position: absolute; right: .8rem; pointer-events: none; }
-.tb-pick select:focus-visible, .tb-chip:focus-visible, .tb-head:focus-visible { outline: 2px solid var(--accent, #c0304f); outline-offset: 2px; }
+.tb-pick select:focus-visible, .tb-chip:focus-visible, .tb-head:focus-visible { outline: 2px solid var(--tb-accent); outline-offset: 2px; }
 .tb-new { border-style: dashed; }
-.tb-said { margin: 0; font-size: .9rem; opacity: .8; display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
-.tb-clear { min-height: 48px; padding: 0 .8rem; border: 0; background: none; color: var(--accent, #c0304f); font: inherit;
+.tb-said { margin: 0; font-size: .9rem; color: var(--tb-dim); display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.tb-clear { min-height: 48px; padding: 0 .8rem 0 0; border: 0; background: none; color: var(--tb-accent); font: inherit;
             text-decoration: underline; cursor: pointer; }
-.tb-takeall { min-height: 52px; border-radius: 14px; border: 0; background: var(--accent, #c0304f); color: #fff; font: inherit;
+.tb-takeall { min-height: 52px; border-radius: 14px; border: 0; background: var(--tb-accent); color: var(--tb-on); font: inherit;
               font-weight: 600; font-size: 1.02rem; padding: 0 1rem; cursor: pointer;
               margin-bottom: env(safe-area-inset-bottom, 0px); }
 .tb-tasks:empty { display: none; }
@@ -38,15 +48,15 @@
 .tb-list > .tb-item.tb-out, .tb-list > .tb-item.tb-folded { display: none !important; }
 .tb-head { grid-column: 1 / -1; box-sizing: border-box; min-height: 56px; width: 100%; margin: .3rem 0 0; padding: .4rem .9rem;
            display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: .1rem; text-align: start;
-           border: 1px solid var(--line, #d8cfbf); border-radius: 12px; background: var(--card, #fbf6ec); color: inherit;
+           border: 1px solid var(--tb-rule); border-radius: 12px; background: var(--tb-bg); color: var(--tb-ink);
            font: inherit; cursor: pointer; }
 .tb-head[hidden] { display: none; }
 .tb-hname { display: inline-flex; align-items: baseline; gap: .55rem; min-width: 0; }
 .tb-fold { width: 1em; flex: 0 0 auto; opacity: .7; }
 .tb-hen { font-weight: 700; letter-spacing: .04em; text-transform: uppercase; font-size: .9rem; }
 .tb-hnative { font-size: 1.05rem; }
-.tb-hn { font-size: .88rem; opacity: .75; padding-inline-start: 1.55em; }
-.tb-sub { grid-column: 1 / -1; margin: .2rem 0 -.2rem .4rem; font-size: .9rem; font-weight: 600; opacity: .8;
+.tb-hn { font-size: .88rem; color: var(--tb-dim); padding-inline-start: 1.55em; }
+.tb-sub { grid-column: 1 / -1; margin: .2rem 0 -.2rem .4rem; font-size: .9rem; font-weight: 600; color: var(--tb-dim);
           min-height: 32px; display: flex; align-items: center; color: inherit; }
 a.tb-sub { min-height: 48px; text-decoration: none; }
 a.tb-sub::after { content: ' ›'; }
@@ -56,6 +66,39 @@ a.tb-sub::after { content: ' ›'; }
 /* the documents' and the decks' lists have no shelf card padding of their own (lib/mobile.css gives the shelves') */
 #cards > .app-else, #deck-cards > .app-else { padding: .8rem 1rem; border-radius: 14px; display: flex; flex-direction: column; gap: .3rem; }
 /* the Take all task's buttons (lib/tasklist.js) take the finger too */
-.tb-tasks .parseh-btn { min-height: 48px; padding: 0 1rem; }
+.tb-tasks .parseh-btn { min-height: 48px; padding: 0 1.1rem; border: 1px solid var(--tb-rule); border-radius: 12px;
+                        background: var(--tb-bg); color: var(--tb-ink); font: inherit; cursor: pointer; }
+.tb-tasks .ptask { border-color: var(--tb-rule); border-radius: 12px; background: var(--tb-bg); color: var(--tb-ink); }
 /* from a tablet's width the chips wrap: all of them in sight, none scrolled away */
 @media (min-width: 600px) { .tb-chips { flex-wrap: wrap; overflow-x: visible; } }
+
+/* review 4, 5: at a phone's width the row scrolls sideways; its ends fade where there is more (never a chip cut
+   mid-word with nothing to say so), and the line under it names every filter that is on, so a chip scrolled away
+   still shows (lib/takebar.js) */
+.tb-chips.tb-more-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent);
+                              mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent); }
+.tb-chips.tb-more-l { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 44px), transparent);
+                              mask-image: linear-gradient(to left, #000 calc(100% - 44px), transparent); }
+.tb-chips.tb-more-l.tb-more-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 44px, #000 calc(100% - 44px), transparent);
+                                        mask-image: linear-gradient(to right, transparent, #000 44px, #000 calc(100% - 44px), transparent); }
+.tb-on-said { color: var(--tb-ink); font-weight: 600; }
+/* review 2: the computer cannot be reached -- said once, over the list, with the way to ask again */
+.tb-note { margin: 0; padding: .55rem .9rem; border: 1px solid var(--tb-rule); border-radius: 12px; background: var(--tb-bg);
+           color: var(--tb-ink); display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; font-size: .95rem; }
+.tb-note[hidden] { display: none; }
+.tb-note .tb-clear { min-height: 48px; }
+/* review 7: a page with the floating Add keeps room under its list, so the last card's Take can come out from under it */
+body:has(.dk-fab) .tb-list.tb-list { padding-bottom: calc(88px + var(--dk-safe-b, 0px)); }
+/* review 9: the studio's own count under its list ("2 documents", the documents here) stands down: the bar's line says it */
+.tb-list ~ .statusline { display: none; }
+/* review 16: a thing of the computer's -- its title at most three lines (the whole of it in its label); the shelf's
+   own card's second line when it only says the title again (lib/takebar.js marks it) */
+.tb-item.app-else .m-btitle { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+.tb-item .tb-same { display: none; }
+/* review 20: the rows of Settings -> What this device holds, apart: each its own line under a rule */
+.ah-holdlist > .ah-thing { padding: .6rem 0; border-bottom: 1px solid var(--tb-rule); }
+.ah-holdlist > .tb-head + .ah-thing, .ah-holdlist > .tb-head { margin-bottom: .2rem; }
+.ah-holdlist .tb-size { white-space: nowrap; }
+/* review 13: the Words door's row of a pack on the computer: its Take, at the row's end */
+.tb-wtake { display: flex; justify-content: flex-end; padding: .2rem 0 .4rem; }
+.tb-wtake .dk-btn { min-height: 48px; }
