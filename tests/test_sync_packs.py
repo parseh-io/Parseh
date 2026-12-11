@@ -541,12 +541,15 @@ class Packs(unittest.TestCase):
             if not said:
                 tid = syncpacks._GETTING.get(syncpacks._pair_name("it", "en"))
                 said.append(tasks.get(tid)["done"])
+                said.append(tasks.get(tid)["line"])
         self.on_blob = on_blob
         self.addCleanup(setattr, self, "on_blob", None)
         t = self.tap(self.A)
         self.assertEqual(t["state"], "done", t)
         self.assertEqual(self.offsets[0], cut[0], "it went on from what arrived, not from zero: %s" % self.offsets[:3])
-        self.assertEqual(said, [cut[0]], "the line counts what arrived from the start, never 0 of the size")
+        self.assertEqual(said, [cut[0], "Arriving"],
+                         "the line counts what arrived from the start, never 0 of the size; under its heading it says "
+                         "only what is new (B 8: not \"Fetching the practice pack from …\" twice)")
         with self.w.on(self.B):
             self.assertEqual(os.listdir(os.path.join(X._home(), syncpacks.PARTS)), [], "no part left behind")
             # a restart that cut it: its recipe says how it goes on (lib/tasks.py resumer)

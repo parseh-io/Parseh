@@ -2631,7 +2631,7 @@ live card per meaning, the history and its refs kept).
 - **A press is never lost** (A 1): the answer is written by the server (`/words/api/answer`), which takes a moment on
   a big pack (1.3 s, once 6 s, measured on the evaluation's Persian pack). Meanwhile **I was right** / **I meant this
   one** is disabled and `aria-busy` (taken, not pressed twice), and a **Next** pressed before the answer is written
-  goes on once it is (`cur.nextAfter`); the line on when "I was right" applies goes once it was pressed.
+  goes on once it is (`cur.nextAfter`).
 - **The verdict in view** (A 6, B 25): after Check the page scrolls so that the verdict and the lines after it (the
   correction, the line on "I was right", the picture after the answer) end above the answer bar, fixed on a phone
   (`verdictInView`), never so far that the verdict's first line leaves the top.

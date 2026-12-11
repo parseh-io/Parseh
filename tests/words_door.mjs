@@ -744,6 +744,26 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
     await page.locator('#study-stage .ex-typed-input').fill('qqq');
     await page.locator('#btn-check').click();
     await verdict(page, /^Not quite\./);
+    // THE STUDY PAGE'S GREY (the phase-2 review's A 18): "The pack's other words…" and their glosses are drawn in
+    // the sheet's secondary grey of the palette (--graytx), not the light theme's grey the door's --dim fell back on
+    if (await page.locator('[data-wd-others-go]').count()) {
+      await page.locator('[data-wd-others-go]').click();
+      for (const t of ['light', 'dark']) {
+        await page.evaluate(t => { document.documentElement.setAttribute('data-theme', t); document.body.setAttribute('data-theme', t); }, t);
+        await page.emulateMedia({colorScheme: t});
+        const c = await page.evaluate(() => {
+          const probe = document.createElement('span');
+          probe.style.color = 'var(--graytx)';
+          document.querySelector('.dk-study-page, body').appendChild(probe);
+          const want = getComputedStyle(probe).color;
+          probe.remove();
+          return [getComputedStyle(document.querySelector('[data-wd-others-said]')).color, want];
+        });
+        eq(c[0], c[1], t + ': the other words\' line is in the study page\'s own grey');
+      }
+      await page.evaluate(() => { document.documentElement.removeAttribute('data-theme'); document.body.removeAttribute('data-theme'); });
+      await page.emulateMedia({colorScheme: 'light'});
+    } else console.log('     (no other words for this exercise: the grey not checked here)');
     await page.route('**/words/api/answer', async route => { await sleep(1500); await route.continue(); });
     const s0 = await seqOf(page);
     await page.locator('#btn-override').click();
@@ -775,6 +795,7 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
   // THE VERDICT IN VIEW ON A PHONE (the phase-2 review's A 6, B 25): after Check the verdict, the answer and the line on
   // "I was right" end above the fixed answer bar (they stayed under it: scrollIntoView left 170 px for a 205 px bar)
   {
+    const was = await Deno.readTextFile(sched('it-en', 'cane')).catch(() => null);
     r = await drawn('it-en', 'cane', x => x.form === 2, 0, learning);
     const ctx = await ctxOf('phone', 'it');
     page = await studyFirst(ctx, '/words/it-en/study', 'the verdict in view');
@@ -791,6 +812,9 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
     assert(m.end <= m.bar && m.res >= 0, 'phone: the verdict and the line under it end above the answer bar: ' + JSON.stringify(m));
     await page.close();
     await ctx.close();
+    // the miss left cane due again: put back what it was, the checks below draw their own words
+    if (was === null) await Deno.remove(sched('it-en', 'cane')).catch(() => {});
+    else await Deno.writeTextFile(sched('it-en', 'cane'), was);
   }
 
   // ADDING A WORD KEPT ON THE BANK BEFORE IT WAS EVER STUDIED (point 4a)
