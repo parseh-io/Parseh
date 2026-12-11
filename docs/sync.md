@@ -1220,6 +1220,28 @@ always and the RECORDING TRAVELS:
 - A partner silent past `DEADLINE` gives it back; nobody reachable, it waits.
   A restart of the asker cancels its open transcriptions (the recording was a
   temporary file).
+- **What arrives whole, and what is no transcript (a0.8.3).** Every input and
+  output travels by sha256, each piece and the whole (`_fetch_file`): a file
+  damaged or cut on the way is refused where it arrives. A film is further
+  checked where it is READ (`sttworker.load_media`): a decoded sound shorter
+  than the file says (PyAV: the sound stream's length, else the file's) by more
+  than `SHORT_SLACK` (5 s) and `SHORT_SHARE` (2 %) fails `film-short`, "The
+  film's sound is 1:40:14 long, but only 0:12:03 of it could be read: …".
+  A result whose segments are one line over and over is not a transcript
+  (`sttjobs.looping`): `LOOP_RUN` (5) or more segments in a row with the same
+  words make a run, and runs covering `LOOP_SHARE` (half) of the recording or
+  more fail `transcript-loops`, "From 0:12:03 to 1:40:14 the transcript is the
+  same line again and again (“…”, N times): …". The rule runs where Whisper
+  ends (`_finish`) AND where a lent result arrives (`_adopt`), since a partner
+  of an older Parseh does not apply it.
+- **The review of a long video is kept (a0.8.3).** A pending review
+  (`lib/asrpending.py`) may weigh `LIMIT` 256 MiB (the twelve-hour longest
+  recording; a 1 h 40 min film's is about 17 MiB, over the 16 MiB of before),
+  all of them `TOTAL_LIMIT` 2 GiB. A done job is forgotten `KEEP` (15 min)
+  after it ended and comes back from disk when asked; one whose review could
+  NOT be kept (`draft_save_error`, which says why and what to do) is never
+  forgotten while Parseh runs, so its page, and the film it plays through
+  `/youtube/api/transcribe/media`, keep working.
 
 Tests: `tests/test_sync_jobs_stt.py` (two installs through `tests/syncfake.py`,
 the real pipeline on the partner with the faster-whisper stand-in),
