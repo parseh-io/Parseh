@@ -7721,8 +7721,18 @@
                     ? 'the owner of this video does not allow it to be played ' +
                       'outside YouTube —<br>it can still be watched on youtube.com'
                     : 'YouTube would not play this video (error ' + esc(String(code)) + ')';
-            $('#novid').innerHTML = why + '<br>— the transcript below still works';
-            $('#novid').hidden = false;
+            var box = $('#novid');
+            box.innerHTML = '<p class="novid-why">' + why + '</p>';
+            // where it can still be watched on youtube.com, the way there is in the box that says so (a0.8.3
+            // review: in the app, which shows no note under the player, the box said it and offered nothing)
+            if (code === 5 || code === 101 || code === 150) {
+              var acts = document.createElement('p');
+              acts.className = 'novid-acts';
+              acts.appendChild(novidOut());
+              box.appendChild(acts);
+            }
+            box.appendChild(novidStill());
+            box.hidden = false;
           }
         }
       });
@@ -7738,13 +7748,42 @@
        waiting says it is waiting, and only a real failure says so -- with
        what failed, a way to try again, and a way to watch it where it is. */
     var apiSaid = false;
+    /* THE BOX'S PARTS (a0.8.3 review).  The box is a column: each part a line of its own, the two things to press
+       on one line together, and the box scrolls rather than cutting its own first line away where it is taller
+       than the picture (a phone, the app) -- style.css, #novid.  Its link is a link of Parseh's, in the accent
+       the black box can carry, with the ↗ every link to YouTube has */
+    function novidOut() {
+      var out = document.createElement('a');
+      out.className = 'novid-out';
+      out.href = 'https://www.youtube.com/watch?v=' + encodeURIComponent(CFG.id);
+      out.rel = 'noreferrer';
+      out.target = '_blank';
+      out.textContent = 'Watch it on YouTube ↗';
+      return out;
+    }
+    function novidStill() {
+      var still = document.createElement('p');
+      still.className = 'novid-still';
+      still.textContent = '— the transcript below still works';
+      return still;
+    }
+    // the page reached from another device, or the app: the one case where Tailscale's DNS can be what failed.  On
+    // the computer itself, at its own address, it cannot, and the line would send its reader looking for nothing
+    function novidTunnel() {
+      if (document.documentElement.hasAttribute('data-app') || window.ParsehApp) return true;
+      return ['localhost', '127.0.0.1', '[::1]'].indexOf(location.hostname) < 0;
+    }
     function giveUp(why) {
       if (apiSaid) return;
       apiSaid = true;
       var box = $('#novid');
       box.innerHTML = '';
-      box.appendChild(document.createTextNode(why));
-      box.appendChild(document.createElement('br'));
+      var said = document.createElement('p');
+      said.className = 'novid-why';
+      said.textContent = why;
+      box.appendChild(said);
+      var acts = document.createElement('p');
+      acts.className = 'novid-acts';
       var again = document.createElement('button');
       again.type = 'button';
       again.className = 'novid-again';
@@ -7754,33 +7793,27 @@
         apiSaid = false;
         loadApi();
       });
-      box.appendChild(again);
-      if (CFG.id && !CFG.media) {
-        var out = document.createElement('a');
-        out.className = 'novid-out';
-        out.href = 'https://www.youtube.com/watch?v=' + encodeURIComponent(CFG.id);
-        out.rel = 'noreferrer';
-        out.target = '_blank';
-        out.textContent = 'Watch it on YouTube';
-        box.appendChild(document.createTextNode(' · '));
-        box.appendChild(out);
-      }
-      /* AND WHERE TO LOOK WHEN IT IS THE TUNNEL.  A phone on Tailscale can
+      acts.appendChild(again);
+      if (CFG.id && !CFG.media) acts.appendChild(novidOut());
+      box.appendChild(acts);
+      /* AND WHERE TO LOOK WHEN IT IS THE TUNNEL.  A device on Tailscale can
          reach Parseh perfectly and not the open internet at all -- MagicDNS
-         answers the tailnet's names and the phone cannot reach the resolver
+         answers the tailnet's names and the device cannot reach the resolver
          that would answer the rest -- and then every video fails here while
          everything else about Parseh works.  It is not something this page
          can mend, and it is not something anybody would guess, so the page
          says where it is written down. */
-      var help = document.createElement('a');
-      help.className = 'novid-out';
-      help.href = '/guide/site/getting-started/other-devices.html' +
-                  '#a-phone-on-tailscale-that-cannot-reach-the-internet';
-      help.textContent = 'On a phone over Tailscale, this is usually DNS — what to change';
-      box.appendChild(document.createElement('br'));
-      box.appendChild(help);
-      box.appendChild(document.createElement('br'));
-      box.appendChild(document.createTextNode('— the transcript below still works'));
+      if (novidTunnel()) {
+        var help = document.createElement('a');
+        help.className = 'novid-out novid-help';
+        help.href = '/guide/site/getting-started/other-devices.html' +
+                    '#a-phone-on-tailscale-that-cannot-reach-the-internet';
+        help.textContent = 'Over Tailscale, this is usually DNS — what to change';
+        var hp = document.createElement('p');
+        hp.appendChild(help);
+        box.appendChild(hp);
+      }
+      box.appendChild(novidStill());
       box.hidden = false;
     }
     // a0.8.3: the Android app's own player (youtube/lib/ytapp.js), where the app offers it
@@ -7792,7 +7825,7 @@
         APP.watch(function (why) {
           if (ready) return;
           giveUp(why === 'fetch' ? 'YouTube’s player could not be fetched — Parseh itself is answering, ' +
-                                   'so it is YouTube this phone cannot reach.'
+                                   'so it is YouTube that cannot be reached from here.'
                                  : 'YouTube’s player has not arrived yet.');
         });
         return;
@@ -7803,7 +7836,7 @@
       // the script itself failing is the one thing that IS a network answer
       tag.onerror = function () {
         giveUp('YouTube’s player could not be fetched — Parseh itself is answering, ' +
-               'so it is YouTube this phone cannot reach.');
+               'so it is YouTube that cannot be reached from here.');
       };
       // it arrived: from here on the wait is YouTube's own, and a wait is not
       // a failure -- the player is given a long, honest grace
@@ -8193,10 +8226,14 @@
       onClick: function () { if (vocabPanel) ParsehVocab.openAfter(vocabPanel, function () { if (gear) gear.close(); }); }});
     // THE VIDEO ITSELF (a0.7.3): its language, on a device as on the computer -- a phone has no info sheet, so the
     // gear is its door; a group of its own, since the app shows no Interface group
-    var thisVideo = {id: 'thisvideo', title: 'This video', caption: 'Changed for this video, on every device it syncs with.',
+    // (its caption says what the group holds and not that everything in it syncs: the note under the video is this
+    // browser's, and a link changes nothing -- each row says where it holds; a0.8.3 review)
+    var thisVideo = {id: 'thisvideo', title: 'This video',
+      caption: ytNoticeWanted() ? 'Its language, its channel and the note under it.' : 'Its language and its channel.',
       summary: function () { return L.name || L.code; },
       rows: [{id: 'language', kind: 'action', label: 'Language: ' + (L.name || L.code) + ' — change…',
-        help: 'Move this video to another language’s videos, if it was filed under the wrong one.',
+        help: 'Move this video to another language’s videos, if it was filed under the wrong one: changed on ' +
+              'every device it syncs with.',
         when: function () { return !!window.ParsehVidLang; },
         onClick: function () { if (gear) gear.close(); changeLanguage(); }}]};
     // THE CHANNEL ON YOUTUBE (a0.8.3): the computer's header carries the credit, linked; a phone's header has no
@@ -8204,8 +8241,13 @@
     // (in the app, the shell opens every link that leaves Parseh in the browser)
     if (CFG.channel_url) {
       thisVideo.rows.unshift({id: 'channel', kind: 'link', layouts: 'mobile', href: CFG.channel_url, newTab: true,
-        label: ((CFG.editable && CFG.editable.channel) || 'The channel') + ' on YouTube ↗',
+        label: ((CFG.editable && CFG.editable.channel) || 'The channel') + ' on YouTube\u00a0↗',
         help: 'The channel this video comes from, on YouTube.'});
+    } else if (CFG.id && !CFG.local && CFG.editable && CFG.editable.channel) {
+      // ...and where its address is not known, its name without a link, as the computer's header has it (a0.8.3
+      // review: the phone and the app showed no channel at all)
+      thisVideo.rows.unshift({id: 'channel', kind: 'note', layouts: 'mobile',
+        text: 'Channel: ' + CFG.editable.channel + ' (its page on YouTube is not known yet)'});
     }
 
     var header = document.querySelector('header');

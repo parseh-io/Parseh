@@ -699,7 +699,7 @@ html.m-player[data-mode=mobile] header a.home.glyph{order:1}
 html.m-player[data-mode=mobile] header a.home:not(.glyph){order:2}
 html.m-player[data-mode=mobile] header .ttl{order:3;flex:1 1 0;min-width:0;font-size:14px;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-html.m-player[data-mode=mobile] header .ttl .lat{display:none}
+html.m-player[data-mode=mobile] header .ttl :is(.lat,.chan){display:none}
 /* the app mode, Android's font scale and the zoom at once (3.12): the title is never squeezed to a sliver and cut;
    it takes a line of its own if it must, and wraps */
 html.m-player[data-app][data-mode=mobile] header .ttl{min-width:min(8em,100%)}
@@ -723,7 +723,10 @@ html.m-player[data-mode=mobile] header .later-btn .lb-word{display:none}
 @media (max-width:359px){
   html.m-player[data-mode=mobile] header:has(.later-btn:not([hidden])){column-gap:3px;padding-inline:6px}
 }
-html.m-player[data-mode=mobile] header :is(.kp-off,.kp-again,.kp-wait){order:7}
+/* OFFLINE ON A PHONE (a0.8.3 review): the chip and ↻ on the first line squeezed the title to one letter and sent ↻
+   down alone.  They take a line of their own under it, together: an empty item the line's whole width before them */
+html.m-player[data-mode=mobile] header :is(.kp-off,.kp-again,.kp-wait){order:8;min-height:48px}
+html.m-player[data-mode=mobile] header:has(:is(.kp-off,.kp-wait))::after{content:"";order:7;flex:1 1 100%;height:0}
 html.m-player[data-mode=mobile] header .m-rmore{order:6;margin-inline-start:auto;font-size:20px;
   line-height:1;letter-spacing:.06em}
 /* THE GEAR TAKES ⋯'S PLACE: the last thing on the line, pushed to its end.  Everything the old
@@ -866,7 +869,8 @@ html.m-player.m-vfullon[data-mode=mobile] body #grip{display:none}
 /* the notice under the embedded player (a0.8.3) is the page's and not the picture's: not on the whole screen */
 html.m-player.m-vfullon[data-mode=mobile] body #ytnote{display:none}
 /* ...and on a phone its link, "why?" and "hide" are a finger's targets, the line keeping its own height */
-html.m-player[data-mode=mobile] #ytnote :is(a,button){display:inline-block;padding:12px 6px;margin:-12px 0}
+html.m-player[data-mode=mobile] #ytnote :is(a,button){display:inline-block;padding:13px 8px;margin:-13px 0;
+  min-height:44px;box-sizing:border-box}
 /* the way out, in the corner the dock does not own; it fades with the dock
    and is whole again at the first touch (lib/narrctl.js keeps the clock) */
 html.m-player[data-mode=mobile] .m-vout{position:absolute;z-index:6;

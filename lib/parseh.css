@@ -682,7 +682,9 @@ body.noaudio :is(.nc-skip,.nc-chip,.nc-dock){display:none!important}
 .kp-news .kp-newsline.kp-bad{color:var(--warn)}
 .kp-news .kp-no{margin-left:auto}
 .kp-off{display:inline-flex;align-items:center;min-height:36px;padding:4px 12px;border-radius:20px;
-  background:var(--warn);color:#fff;font-size:13px;text-decoration:none;white-space:nowrap}
+  background:var(--warn);color:#171214;font-size:13px;text-decoration:none;white-space:nowrap}
+/* (dark ink on the amber, in both palettes: white was 4.0:1 on the light one's and 2:1 on the dark one's; this is
+   4.5:1 and 8.4:1 -- a0.8.3 review) */
 .kp-off:hover{opacity:.9}
 /* ↻ BESIDE THE CHIP (the owner, 2026-09-24): a button of its own, which opens
    the page afresh -- and a refresh never inherits what the page before found
@@ -691,7 +693,7 @@ body.noaudio :is(.nc-skip,.nc-chip,.nc-dock){display:none!important}
   min-width:36px;padding:0 10px;margin-inline-start:6px;border:1px solid var(--warn);
   border-radius:20px;background:none;color:var(--warn);font:inherit;font-size:17px;line-height:1;
   cursor:pointer}
-.kp-again:hover{background:var(--warn);color:#fff}
+.kp-again:hover{background:var(--warn);color:#171214}
 /* "CHECKING…": the computer has not answered yet.  Slow is online, so it is
    quiet -- no fill, no link -- where the offline chip would stand. */
 .kp-wait{display:inline-flex;align-items:center;min-height:36px;padding:4px 12px;border-radius:20px;

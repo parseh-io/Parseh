@@ -217,6 +217,11 @@ try {
   await until(() => A(page, () => !document.querySelector('#novid').hidden), 'the error said');
   assert(/does not allow it to be played outside YouTube/.test(await A(page, () => document.querySelector('#novid').textContent)),
          'error 150: the owner does not allow it outside YouTube');
+  // ...and the way to youtube.com that the box speaks of is in the box: the app shows no note under the player, so the
+  // box was a dead end (a0.8.3 review).  Seen on the box's black, the see-through box notwithstanding
+  eq(await A(page, () => { const a = document.querySelector('#novid a.novid-out[href*="youtube.com/watch"]'), b = document.querySelector('#novid');
+    return a && [a.textContent, a.target, !!a.getClientRects().length, getComputedStyle(b).backgroundColor]; }),
+     ['Watch it on YouTube ↗', '_blank', true, 'rgb(0, 0, 0)'], 'with the link to watch it on YouTube, on the box\'s own black');
   await A(page, () => window.__app.tell({kind: 'error', code: 100}));
   await sleep(100);
   assert(/gone from YouTube/.test(await A(page, () => document.querySelector('#novid').textContent)), 'error 100: gone from YouTube');
@@ -234,6 +239,9 @@ try {
   await until(() => A(page, () => !document.querySelector('#novid').hidden), 'the fetch failure said');
   assert(/could not be fetched/.test(await A(page, () => document.querySelector('#novid').textContent)),
          'YouTube\'s script not fetched: said as before, over the box');
+  // the app is a device: its words say no phone (a computer is not one either), and the tunnel's DNS is offered here
+  eq(await A(page, () => { const t = document.querySelector('#novid').innerText; return [/this phone/.test(t), /Over Tailscale, this is usually DNS/.test(t)]; }),
+     [false, true], 'the box speaks of no "phone", and says where to read about DNS over Tailscale');
   eq(await A(page, () => !!document.querySelector('#novid .novid-again')), true, 'with Try again');
   await A(page, () => document.querySelector('#novid .novid-again').click());
   await until(() => A(page, () => window.__app.opened.length === 2), 'opened again');

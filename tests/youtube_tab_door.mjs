@@ -192,13 +192,18 @@ try {
   await shot(page, 'd-door-before-link');
   // synchronous getters, and a seek read back before anything has answered
   eq(await page.evaluate(() => { ParsehPlayer.seek(12); return [ParsehPlayer.time(), ParsehPlayer.duration(), ParsehPlayer.paused()]; }),
-     [12, 0, true], 'the handle answers at once, and a seek reads back its target');
+     [12, 45, true], 'the handle answers at once, a seek reads back its target, and the length is video.json\'s until the tab says');
+  // the header's clock has the length too, as every other state of the door's has (a0.8.3 review: "0:00" alone)
+  await until(() => page.evaluate(() => / \/ 0:45/.test(document.getElementById('pos').textContent)), 'the clock with the length');
+  assert(true, 'the header clock shows the length before the tab has answered');
   const href = await page.evaluate(() => { const a = document.querySelector('.ytl-open'); a.dispatchEvent(new MouseEvent('mousedown')); return a.href; });
   eq(href, `https://www.youtube.com/watch?v=${ID}&t=12s`, 'Play on YouTube opens the watch page at the place the page is at');
   eq(await page.evaluate(() => [document.querySelector('.ytl-open').target, document.querySelector('.ytl-open').rel]), ['_blank', 'noreferrer'],
      'in a new tab, as a plain link');
   await page.click('.ytl-open');
   await until(() => popups.length > 0, 'the new tab');
+  // the press is seen: the panel says what it waits for (a0.8.3 review: it stood as it was)
+  eq((await panel(page)).say, 'Opened on YouTube — waiting for that tab to answer…', 'after the press the panel says it waits for the tab');
   eq(popups[0], `https://www.youtube.com/watch?v=${ID}&t=12s`, 'the click opens YouTube\'s page there, in a new tab');
   for (const p of ctx.pages()) if (p !== page) await p.close();
   // linked: the page adopts the tab's own place
@@ -247,7 +252,7 @@ try {
   eq([api.length, await page.evaluate(() => document.querySelectorAll('#vid iframe').length)], [0, 0], 'and nothing starts by itself');
   await page.evaluate(() => __ext.reply({kind: 'lost', why: 'moved'}));
   await until(async () => /another video/.test((await panel(page)).say), 'moved');
-  assert(true, 'a tab gone to another video is said so');
+  eq((await panel(page)).open, 'Open this video on YouTube ↗', 'a tab gone to another video is said so, and the link is to this video (that tab is still open: not "again")');
   await shot(page, 'd-door-lost');
   const gr = await gearRow(page, 'YouTube videos play');
   assert(gr && gr.on === 'in a YouTube tab', 'the gear says YouTube videos play in a YouTube tab');
@@ -325,6 +330,14 @@ try {
   assert(api.length === 1 && await page.evaluate(() => !!document.querySelector('#vid iframe.fake-yt') &&
          !document.documentElement.classList.contains('ytl-tab') && !document.querySelector('.ytl')),
          'Firefox without the extension: YouTube\'s player, as before');
+  await ctx.close();
+  // the extension here without its access to YouTube's pages: the video plays here, and the gear does not say "in a
+  // YouTube tab" over it (a0.8.3 review); its note says why
+  ({ctx, page, api} = await open({ext: {access: false}}));
+  assert(api.length === 1 && await page.evaluate(() => !document.documentElement.classList.contains('ytl-tab')),
+         'the extension without access: YouTube\'s player here');
+  eq(await gearRow(page, 'YouTube videos play'), null, 'the choice is not offered where a YouTube tab cannot be had');
+  assert(/may not read YouTube/.test((await gearRow(page, 'Parseh link') || {}).text || ''), 'the gear\'s note says why it plays here');
   await ctx.close();
   ({ctx, page, api} = await open({ua: null, ext: {}}));
   assert(api.length === 1 && await page.evaluate(() => !document.querySelector('.ytl') && window.__ext.sent.length === 0),

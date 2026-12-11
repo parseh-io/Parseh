@@ -85,7 +85,10 @@
      title="download this video as a bundle: one zip another Parseh can install">⤓</a>
   <span class="ttl">
     <bdi class="fa-ttl" lang="__LANG__" dir="__LANG_DIR__">__TITLE_NATIVE__</bdi>
-    <span class="lat" title="__TITLE__ — __CHANNEL__">__TITLE__ — __CHANNEL_CREDIT__</span>
+    <span class="lat" title="__TITLE__ — __CHANNEL__">__TITLE__</span>
+    <!-- the channel, an item of its own beside the title and not the end of the title's line: a long title is cut
+         short with an ellipsis, and the credit at its end went with it (a0.8.3 review) -->
+    <span class="chan" title="__CHANNEL__">__CHANNEL_CREDIT__</span>
   </span>
   <button id="vidinfo" title="edit the title, the channel and the other details this video is filed under">video info</button>
   <!-- where each caption starts, moved over a picture of the sound: the
@@ -453,7 +456,8 @@
     <div class="actl"><span id="vmlang">__LANG_NAME__</span>
       <button type="button" id="vmlangchange" title="move this video to another language's videos">change…</button></div></div>
   <div class="arow"><label class="alab" for="vmchannel">channel</label>
-    <div class="actl"><input id="vmchannel"></div></div>
+    <!-- a channel is named in any script: its direction is its own text's (a0.8.3 review: a Persian name set left to right) -->
+    <div class="actl"><input id="vmchannel" dir="auto"></div></div>
   <div class="arow"><span class="alab">level</span>
     <div class="actl"><select id="vmlevel">
       <option value="">unset</option>

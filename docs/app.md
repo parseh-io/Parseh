@@ -281,7 +281,11 @@ page, the end of a transition, and, looked at twice a second, only when it chang
 
 **What is said when it does not start** is the door's own, as before, over the box: *YouTube's player could not
 be fetched* on `failed`, *YouTube's player has not arrived yet* after 25 s without `ready`, YouTube's error
-codes in the same words; **Try again** opens the player anew.
+codes in the same words; **Try again** opens the player anew. The box (`#novid`) paints its own black over the
+see-through box, so its words are read whatever the player shows under it; it scrolls where it is taller than the
+picture; where YouTube's error says the video can still be watched on youtube.com (codes 5, 101, 150) it carries
+**Watch it on YouTube ↗** — the app shows no note under the player, so the box is the way there — and the line
+about Tailscale's DNS is in it, as on every device that is not the computer itself (a0.8.3 review).
 
 The app's address never reaches the page, so nothing Parseh stores, syncs or exports holds it.
 
