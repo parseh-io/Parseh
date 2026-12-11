@@ -6,8 +6,8 @@
 //      brief says it (the CPU already works), no lock and no dead button, the pill that says
 //      any device let in, and every language in its own script, right-to-left ones included
 //   b) installing: Get it -> a bar that moves (aria-valuenow), Stop, then Installed
-//   c) Stop keeps the promise: stopped, not failed, and Carry on
-//   d) an error is said in a sentence and Try again works
+//   c) Stop keeps the promise: stopped, not failed, and Start again
+//   d) an error is said in a sentence, badged "Did not finish" (not "Stopped"), and Start again works
 //   e) installed, then Remove… asks first, Keep it keeps, Remove frees it
 //   f) the states of a program made by another Parseh or another Python, with ONE button
 //   f2) an installed program that cannot run here can still be removed; f3) no build of it: no size said
@@ -257,24 +257,29 @@ async function suite(phone) {
       await until(async () => (await text('large-v3')).includes('You stopped it'), 'stopped, and said so', 15000);
       has(await text('large-v3'), 'Stopped', 'the state is Stopped');
       lacks(await text('large-v3'), 'The last try stopped', 'not a failure');
-      eq(await row('large-v3').locator('[data-get]').innerText(), 'Carry on', 'and the button says what it will do');
+      // one name for one action on every download (a0.8.3 phase 2, review-settings 13)
+      eq(await row('large-v3').locator('[data-get]').innerText(), 'Start again', 'and the button says Start again, as every download');
+      has(await text('large-v3'), 'Start again goes on from there', 'and the sentence names that button');
 
     });
 
     await section('d) an error', async () => {
       await world(NONE);
-      const said = 'Parseh could not reach the package server (pypi.org). Check the connection and press it again; nothing was installed.';
+      const said = 'Parseh could not reach the package server (pypi.org). Check the connection and press Start again; nothing was installed.';
       await h.send({cmd: 'build', steps: 6, pause: 0.05, fail: said});
       await door();
       await page.click('[data-row="runtime"] [data-get]');
       await page.waitForSelector('[data-row="runtime"] .note.bad');
       has(await text('runtime'), said, 'the sentence, not a class name');
-      eq(await row('runtime').locator('[data-get]').innerText(), 'Try again', 'with Try again');
+      eq(await row('runtime').locator('[data-get]').innerText(), 'Start again', 'with Start again, the button its sentence names');
+      // a failure is not a stop the person made (review-settings 19)
+      lacks(await row('runtime').locator('.st').first().innerText(), 'Stopped', 'its badge does not say Stopped');
+      has(await text('runtime'), 'Did not finish', 'its badge says it did not finish');
       lacks(await text('runtime'), 'getstt:', "and not the program's prefix");
       await shot('d-error');
       await h.send({cmd: 'build', steps: 6, pause: 0.05, fail: null});
       await row('runtime').locator('[data-get]').click();
-      await until(async () => (await text('runtime')).includes('Installed'), 'and Try again works', 20000);
+      await until(async () => (await text('runtime')).includes('Installed'), 'and Start again works', 20000);
 
     });
 

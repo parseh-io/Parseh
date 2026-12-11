@@ -81,6 +81,7 @@ try {
   const get = page.locator('[data-wd-get]');
   await get.waitFor();
   check((await get.textContent()).includes('Get it from ' + PC), 'offered: ' + await get.textContent());
+  const offeredMB = (/· (\d+) MB/.exec(await get.textContent()) || [])[1];
   await get.click();
   await until(async () => partSize() > 0, 20000, 'the first bytes');
   const row = page.locator('[data-wd-get-task] [data-task]');
@@ -88,6 +89,11 @@ try {
   await until(async () => await page.locator('[data-wd-get-task] progress.ptask-bar').count() === 1, 10000, 'its bar');
   const said = await page.locator('[data-wd-get-task] .ptask-say').textContent();
   check(/of 1\d MB/.test(said), 'the piece says how far, in sizes: ' + said);
+  // one size for one pack (a0.8.3 phase 2, review-settings 14): the piece and the button it came from say the same
+  check(said.includes('of ' + offeredMB + ' MB'), 'the piece\'s size is the button\'s (' + offeredMB + ' MB): ' + said);
+  // a finger's target in the app (review-settings 16)
+  const tall = await page.locator('[data-wd-get-task] [data-task-do="stop"]').evaluate(b => b.getBoundingClientRect().height);
+  check(tall >= 44, 'Stop is 44 px tall at least: ' + tall);
   check(await page.locator('[data-wd-get-task] [data-task-do="stop"]').textContent() === 'Stop', 'and offers Stop');
   await page.screenshot({path: SHOTS + '/7-fetching-phone.png'});
   // the Working… indicator draws the same bar (lib/activity.js, unit "bytes")
@@ -116,6 +122,14 @@ try {
   const sayStopped = await page.locator('[data-wd-get-task] .ptask-say').textContent();
   check(kept > 3e6 && /^Stopped: [\d.]+ MB of 1\d MB arrived and are kept/.test(sayStopped), 'Stop kept what arrived (' + kept + ' bytes): ' + sayStopped);
   check(await page.locator('[data-wd-get-task] [data-task-do="go-on"]').textContent() === 'Start again', 'and offers Start again');
+  // review-settings 14, 16, 11: one way in (no "Get it from …" beside its Start again), its buttons a finger's size,
+  // its heading the thing's name
+  await until(async () => !(await page.locator('[data-wd-get]').first().isVisible().catch(() => false)), 10000,
+              'no "Get it from" beside the stopped fetch');
+  const hs = await page.locator('[data-wd-get-task] [data-task-do]').evaluateAll(l => l.map(b => b.getBoundingClientRect().height));
+  check(hs.length === 2 && hs.every(h => h >= 44), 'Start again and Close are 44 px tall at least: ' + hs.join(', '));
+  check(await page.locator('[data-wd-get-task] [data-task-do="cancel"]').textContent() === 'Close', 'its other button is Close, not Cancel');
+  check(/^The practice pack from /.test(await page.locator('[data-wd-get-task] .ptask-name').textContent()), 'the heading names it, without "Getting"');
   await page.screenshot({path: SHOTS + '/6-stopped-phone.png'});
   await sleep(1500);
   check(partSize() === kept, 'nothing more arrives once stopped');
@@ -133,6 +147,18 @@ try {
   let low = Infinity, watching = true;
   (async () => { while (watching) { const s = partSize(); if (s) low = Math.min(low, s); await sleep(50); } })();
   await dev.killBySystem();
+  // the Done pill (review-settings 17): watched from here on, as a person would see it when the pack comes
+  let doneSaid = null, watchingDone = true;
+  (async () => {
+    while (watchingDone) {
+      const d = await page.evaluate(() => {
+        const e = document.querySelector('#parseh-activity .pa-say');
+        return e && /^Done/.test(e.textContent) && e.getBoundingClientRect().width > 2 ? {t: e.textContent, cut: e.scrollHeight > e.clientHeight + 1} : null;
+      }).catch(() => null);
+      if (d && !doneSaid) doneSaid = d;
+      await sleep(150);
+    }
+  })();
   await until(async () => partSize() > before + 1e6 || partSize() === 0, 60000, 'the fetch going on after the start');
   watching = false;
   check(low >= before, 'after the start it went on from the part (never under ' + before + ': ' + low + ')');
@@ -143,6 +169,10 @@ try {
     throw e;
   });
   check(true, 'after the kill, it went on by itself from ' + before + ' bytes and the pack came');
+  await until(async () => doneSaid, 8000, 'the Done pill').catch(() => {});
+  watchingDone = false;
+  check(doneSaid && /^Done: the practice pack from /.test(doneSaid.t) && !doneSaid.cut,
+        'the Done pill names the pack, whole, and not "Done: Getting…": ' + JSON.stringify(doneSaid));
   await page.setViewportSize({width: 1280, height: 800});
   await page.screenshot({path: SHOTS + '/7-done-wide.png'});
   await page.setViewportSize({width: 390, height: 844});
@@ -150,28 +180,42 @@ try {
   /* ---------------- 6: ARASAAC on the device: the piece, Stop, Start again ---------------- */
   console.log('6 ARASAAC in the app: bar, Stop, Start again');
   await dev.open('/m/settings/reading/');
+  // one wording for one button (review-settings 18): Reading help says "Get the pictures for Words · …", as Words does
+  const wordsOnly = page.locator('[data-arasaac] [data-get-words]');
+  if (await wordsOnly.count()) check(/^Get the pictures for Words · \d+ (KB|MB)…$/.test((await wordsOnly.textContent()).trim()),
+                                     'the pictures for Words, worded as on the Words page: ' + await wordsOnly.textContent());
   const small = page.locator('[data-arasaac] [data-get-arasaac]').first();
   await small.waitFor({timeout: 20000});
   await small.click();
   await page.locator('button', {hasText: /^Get ·/}).last().click();
-  const ar = page.locator('[data-tasks-left] [data-task]');
-  await until(async () => /\d+ of 60$/.test(await page.locator('[data-tasks-left] .ptask-say').textContent()) &&
+  // the piece every download has, in the pictograms' own card where Get was tapped (review-settings 15)
+  const piece = '[data-arasaac] [data-ar-task]';
+  const ar = page.locator(piece + ' [data-task]');
+  await until(async () => /\d+ of 60$/.test(await page.locator(piece + ' .ptask-say').textContent()) &&
     (await ar.getAttribute('data-task-state')) === 'running', 30000, 'the pictures counted');
-  check(await page.locator('[data-tasks-left] progress.ptask-bar').count() === 1, 'the pictograms have a bar on the device: ' +
-    await page.locator('[data-tasks-left] .ptask-say').textContent());
+  check(await page.locator(piece + ' progress.ptask-bar').count() === 1, 'the pictograms have a bar on the device, in their card: ' +
+    await page.locator(piece + ' .ptask-say').textContent());
+  await until(async () => (await page.locator('[data-arasaac] [data-get-arasaac]').count()) === 0, 10000, 'no Get while it fetches');
+  check(true, 'while it fetches, the card has no Get beside its bar');
+  const arStop = await page.locator(piece + ' [data-task-do="stop"]').evaluate(b => {
+    const c = getComputedStyle(b); return {h: b.getBoundingClientRect().height, min: c.minHeight, d: c.display, box: c.boxSizing}; });
+  check(arStop.h >= 44, 'its Stop is 44 px tall: ' + JSON.stringify(arStop));
   await page.screenshot({path: SHOTS + '/6-arasaac-fetching-phone.png'});
   const pill = await (await fetch(dev.base + '/__activity', {headers: {Cookie: 'parseh_app_key=' + dev.key}})).json();
   const arAct = (pill.running || []).find(e => /ARASAAC/.test(e.label));
   check(arAct && arAct.unit === 'items' && arAct.total === 60, 'and in the Working… indicator, counted: ' + JSON.stringify(arAct));
-  await page.locator('[data-tasks-left] [data-task-do="stop"]').click();
+  await page.locator(piece + ' [data-task-do="stop"]').click();
   await until(async () => (await ar.getAttribute('data-task-state')) === 'stopped', 20000, 'the pictograms stopped');
-  const arSaid = await page.locator('[data-tasks-left] .ptask-say').textContent();
+  const arSaid = await page.locator(piece + ' .ptask-say').textContent();
   const arHere = /^Stopped: (\d+) of 60 are here and are kept$/.exec(arSaid);
   check(arHere && +arHere[1] > 0 && +arHere[1] < 60, 'Stop kept what arrived: ' + arSaid);
+  check(await page.locator(piece + ' .ptask-name').textContent() === 'The ARASAAC pictograms', 'stopped, its heading no longer says "Getting"');
   await page.screenshot({path: SHOTS + '/6-arasaac-stopped-phone.png'});
-  await page.locator('[data-tasks-left] [data-task-do="go-on"]').click();
-  await until(async () => (await page.locator('[data-tasks-left] [data-task]').count()) === 0 ||
-    (await ar.getAttribute('data-task-state')) === 'done', 60000, 'the pictograms finished');
+  await page.locator(piece + ' [data-task-do="go-on"]').click();
+  // (the card is drawn anew when the fetch goes live again, its piece empty until its first answer: the server says
+  // when it is over)
+  await until(async () => (await dev.devicePost('/settings/api/arasaac/state', {})).body.arasaac.state === 'installed',
+    60000, 'the pictograms finished');
   const st = (await dev.devicePost('/settings/api/arasaac/state', {})).body.arasaac;
   check(st.state === 'installed' && st.pictograms === 60, 'Start again finished them: ' + st.state + ', ' + st.pictograms);
   console.log('\n' + n + ' checks passed');

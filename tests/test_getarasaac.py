@@ -475,7 +475,7 @@ class Trouble(Tree):
                 self.build(("en",), 300)
         self.assertEqual(slept, [2, 5, 15, 40])
         self.assertIn("after 5 tries", str(cm.exception))
-        self.assertIn("press it again", str(cm.exception))
+        self.assertIn("Start again goes on from there", str(cm.exception))
         self.assertEqual(self.files(), sorted(self.world.dates)[:1], "what came before is kept")
         self.assertFalse(ga.manifest()["complete"])
         self.assertEqual(ga.status()["pending"], self.n - 1)

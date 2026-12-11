@@ -2517,7 +2517,9 @@ as builds are** (docs/sync.md "Practice packs ride the pull"), not as a unit and
   sync keeps it up to date.  **The fetch outlives its page** (a0.8.3 items 6 and 7): it is a task with a recipe
   (`words-pack-get`, `syncpacks.resume_get`), so a restart that cut it goes on by itself; the page draws it with
   every download's piece (lib/tasklist.js: bar, sizes, **Stop**, **Start again**), and a press of Get on a stopped or
-  failed one goes on under the same record (`tasks.again`).  It writes `config/sync/packs/<sha>.part` and goes on
+  failed one goes on under the same record (`tasks.again`).  While a fetch stands stopped or failed its piece's
+  **Start again** is the one way on: the *Get it from …* offers are hidden beside it (a0.8.3 phase 2), and the piece
+  and the button say a size the same way (decimal units, `ParsehSize`).  It writes `config/sync/packs/<sha>.part` and goes on
   from its size; a pull's sweep (`_sweep_parts`) leaves every part being written (`_FETCHING`) and every part of a
   pack a heard computer still offers -- before a0.8.3 a sync in the middle (the app syncs when a page is left) swept
   the part under the fetch, which then failed, and the next tap began from zero. With no computer offering it: that a practice pack is made on a computer and

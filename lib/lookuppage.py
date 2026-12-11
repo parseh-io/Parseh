@@ -1047,11 +1047,12 @@ SCRIPT = r"""
         note = '<div class="note">' + esc(r.why) + '</div>';
       } else if (j.stopped) {
         note = '<div class="note bad">You stopped it' + (j.done ? ' at ' + MB(j.done) : '') +
-          '. Getting it again carries on from there, where the source allows it.</div>';
-        act = '<button class="go" type="button" data-get="' + esc(id) + '">Carry on</button>';
+          '. Start again goes on from there, where the source allows it.</div>';
+        // one name for one action on every download (a0.8.3 phase 2, review-settings 13; lib/tasksay.py)
+        act = '<button class="go" type="button" data-get="' + esc(id) + '">Start again</button>';
       } else if (j.error) {
         note = '<div class="note bad">' + esc(j.error) + '</div>';
-        act = '<button class="go" type="button" data-get="' + esc(id) + '">Try again</button>';
+        act = '<button class="go" type="button" data-get="' + esc(id) + '">Start again</button>';
       } else {
         act = '<button class="go" type="button" data-get="' + esc(id) + '">Get it</button>';
       }

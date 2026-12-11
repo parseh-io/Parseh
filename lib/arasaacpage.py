@@ -20,9 +20,9 @@ words in (Japanese), or hardly any (Hindi: one, and it is Spanish), is shown, an
 offered, so that nobody wonders where it went.
 
 THE ROWS AND THE BAR ARE THE READING HELP'S (lib/lookuppage.py ROW_JS and STYLE): a state that is a
-glyph, a word and a colour; a bar that moves with the time left; Get it, Carry on, Stop, Remove.  One
-button says what pressing it does, and a different fact is a different button: *Get it* (or *Carry on*,
-or *Add the languages ticked*) fetches; *Update* looks for what ARASAAC has changed; *Remove…* is one
+glyph, a word and a colour; a bar that moves with the time left; Get it, Start again, Stop, Remove.  One
+button says what pressing it does, and a different fact is a different button: *Get it* (or *Start again*,
+the one name every download gives it, or *Add the languages ticked*) fetches; *Update* looks for what ARASAAC has changed; *Remove…* is one
 language's words or the whole folder; changing the size of the pictures is its own question, because
 it replaces every picture.
 """
@@ -202,7 +202,8 @@ guide.</p>
     script = ('<script id="ar-state" type="application/json">%s</script>\n<script>%s</script>\n'
               '<script src="/lib/tasklist.js"></script>\n'
               '<script>ParsehTasks.mount(document.getElementById("ar-left"), ["arasaac"], {live: false, '
-              'acted: function () { if (window.ArasaacPage) ArasaacPage.kick(); }});</script>'
+              'acted: function () { if (window.ArasaacPage) ArasaacPage.kick(); }, '
+              'changed: function (l) { if (window.ArasaacPage) ArasaacPage.left(l); }});</script>'
               % (settingspage._in_script(v), SCRIPT))
     return settingspage.frame("Pictograms (ARASAAC) &mdash; %s settings" % settingspage.NAME,
                               '<a href="/settings/">settings</a> &middot; pictograms (ARASAAC)',
@@ -259,6 +260,12 @@ STYLE = r"""
   .ar .go-row button,.ar .go-row a{flex:1 1 auto}
   .ar .pickline,.ar .size label{min-height:44px}
   .ar .pickline input,.ar .size input{width:24px;height:24px}
+}
+/* a finger's target on a touch screen (a0.8.3 phase 2, review-settings 32): every button and every box's line 44 px */
+@media (pointer:coarse),(max-width:640px){
+  .ar button{min-height:44px}
+  .ar .pickline,.ar .size label{min-height:44px}
+  .ar .pickline input{width:24px;height:24px}
 }
 """
 
@@ -411,7 +418,11 @@ SCRIPT = r"""
     var more = [];
     if (files) more.push('takes ' + minutes(files) + ', one picture at a time');
     if (p.kept != null) more.push('kept as about ' + size(p.kept));
-    if (p.have) more.push(size(p.have) + ' of the pictures are here already');
+    // the pictures already here counted as the state above counts them ("12 of 80"), never a second measure
+    // (a0.8.3 phase 2, review-settings 12)
+    var haveN = p.pictures && p.pictures.have;
+    if (haveN) more.push(num(haveN) + (haveN === 1 ? ' picture is' : ' pictures are') + ' here already');
+    else if (p.have) more.push(size(p.have) + ' of the pictures are here already');
     return '<div class="plan' + (stale ? ' stale' : '') + '">' + lead + '.<span class="small">' + more.join(' · ') + '</span>' +
       (p.replaces ? '<span class="small">The pictures that are here are replaced: they are all of one size.</span>' : '') +
       (room ? '<span class="small bad">' + esc(room) + '</span>' : '') + '</div>';
@@ -455,9 +466,12 @@ SCRIPT = r"""
     if (q && q.kind === 'bad') {
       out += '<div class="ask bad"><span class="said">' + esc(q.said) + '</span><button class="plain" type="button" data-cancel>All right</button></div>';
     }
-    if (j.error) note = '<div class="note bad">The last try stopped: ' + esc(said(j.error)) + '</div>';
-    else if (j.stopped) note = '<div class="note">You stopped it' + (j.done && j.phase === 'pictures' ? ' at ' + num(j.done) + ' pictures' : '') +
-      '; what came is kept, and pressing it again carries on from there.</div>';
+    // A FETCH THAT STOPPED OR FAILED IS SAID ONCE (a0.8.3 phase 2, review-settings 12, 13): the piece every
+    // download has (#ar-left, lib/tasklist.js) says it, with its count and Start again; this note and its button
+    // speak only when that piece has nothing to say (it was closed)
+    if (leftShown) note = '';
+    else if (j.error) note = '<div class="note bad">The last try stopped: ' + esc(said(j.error)) + '</div>';
+    else if (j.stopped) note = '<div class="note">You stopped it; what came is kept, and Start again goes on from there.</div>';
     var go = '', extra = ticked().filter(function (c) { return !here(c); });
     var resized = s.resolution && s.resolution !== pick.px;
     if (may('arasaac.get')) {
@@ -468,12 +482,14 @@ SCRIPT = r"""
         go = '<button class="go" type="button" data-words-update title="Fetch the pictures of every practice pack here, and look again at those already here">' +
           'Update the pictures for Words</button><button class="plain" type="button" data-get>Get every pictogram</button>';
       } else if (s.state === 'absent' || s.state === 'other') {
+        // with nothing here, Get it fetches what is ticked now; a failed fetch's Start again is its piece's (above),
+        // and says so there -- here it is that name only when no piece says it
         go = '<button class="go" type="button" data-get ' + (ticked().length ? '' : 'disabled ') + 'aria-label="Get it: the pictograms">' +
-          (j.error ? 'Try again' : 'Get it') + '</button>';
+          (j.error && !leftShown ? 'Start again' : 'Get it') + '</button>';
         if (wv.ids) go += '<button class="plain" type="button" data-words title="Only the pictograms the practice packs of Words name">' +
           'Pictures for Words only &middot; ' + num(wv.ids) + ' pictures, ' + size((wv.plan && wv.plan.download) || 0) + '</button>';
       } else if (s.state === 'partial') {
-        go = '<button class="go" type="button" data-get>' + (j.error ? 'Try again' : 'Carry on') + '</button>';
+        go = leftShown ? '' : '<button class="go" type="button" data-get>Start again</button>';
       } else if (resized) {
         go = '<button class="go" type="button" data-resize>Fetch again at ' + pick.px + ' pixels…</button>';
       } else if (extra.length) {
@@ -584,7 +600,13 @@ SCRIPT = r"""
   }
   function lost() { asking = {kind: 'bad', said: 'The server did not answer.'}; drawn = null; draw(); }
   // the piece every download has (lib/tasklist.js, a0.8.3 item 6): its Start again makes this page follow the job
-  window.ArasaacPage = {kick: kick};
+  // what the piece shows (its `changed`): while it says a stopped or failed fetch, the page's own note and button
+  // for it stay away -- one place, one count, one name
+  var leftShown = false;
+  window.ArasaacPage = {kick: kick, left: function (list) {
+    var now = list.some(function (t) { return t.state === 'stopped' || t.state === 'failed'; });
+    if (now !== leftShown) { leftShown = now; drawn = null; draw(); }
+  }};
 
   /* ---- looking through them: the picker (lib/pictograms.js) with nothing to add, over this page.  The script is fetched
      when the button is pressed, as the studio's pages fetch it: no tag of this page asks for it, so nothing of the page waits

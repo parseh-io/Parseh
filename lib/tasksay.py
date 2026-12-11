@@ -8,8 +8,14 @@ device's Settings, the add page, Your computers -- with ONE sentence and its own
     "Waiting for Wi-Fi — 340 MB left"                         Go on over mobile data · Cancel
     "Stopped when Parseh closed — 40 % was done"              Go on · Cancel        (it can go on from where it was)
     "Fetching … — 12 MB of 40 MB"   (a bar)                   Stop                  (a0.8.3 item 6: a download)
-    "Stopped: 12 MB of 40 MB arrived and are kept"            Start again · Cancel  (it goes on from what arrived)
-    "... It stopped when Parseh closed."                      Install again · Cancel (it cannot: a pip install)
+    "Stopped: 12 MB of 40 MB arrived and are kept"            Start again · Close   (it goes on from what arrived)
+    "... It stopped when Parseh closed."                      Start again · Cancel  (a pip install: from the start)
+
+ONE NAME PER ACTION (a0.8.3 phase 2, review-settings 13): what goes on with an unfinished download or install is
+**Start again** on every page (the pieces here, Settings -> Pictograms, Speech to text, Linguistic analysis, the app's
+Reading help, the Words door) -- never "Carry on", "Try again" or "Install again".  A stopped download's other button
+is **Close**: the piece goes away and what arrived stays (it is not "Cancel", which sat beside "Remove…" and read as
+throwing it away).
     "Loaded 3 of 5 parts; the backup file is not here any more."   Choose the backup again · Cancel
 
 GET /settings/api/tasks/state?kinds=a,b answers view(); POST /settings/api/tasks/act {"task", "do"} does one of the
@@ -18,7 +24,7 @@ offers.  lib/tasklist.js draws them.
 import tasks
 
 LABELS = {"go-on": "Go on", "again": "Start again", "stop": "Stop", "mobile": "Go on over mobile data", "cancel": "Cancel",
-          "choose": "Choose the backup again"}
+          "choose": "Choose the backup again", "close": "Close"}
 
 
 def _resumable(t):
@@ -35,7 +41,8 @@ def _download(t):
 def say(t):
     """-> (sentence, [(do, label)])."""
     state = t.get("state")
-    again_label = t.get("again_label") or LABELS["again"]
+    # one name for one action: a record's own label (an older Parseh's "Install again") gives way to Start again
+    again_label = LABELS["again"]
     if _download(t) and state in tasks.LIVE and not (state == "waiting" and t.get("unmetered")):
         return ("Resumed after Parseh restarted" if t.get("resumed") else t.get("line") or ""), [("stop", LABELS["stop"])]
     if state == "waiting" and t.get("unmetered"):
@@ -54,7 +61,7 @@ def say(t):
             offers.append(("again", again_label))
         else:
             offers.append(("go-on", LABELS["again"] if _download(t) else LABELS["go-on"]))
-    offers.append(("cancel", LABELS["cancel"]))
+    offers.append(("cancel", LABELS["close"] if _download(t) else LABELS["cancel"]))
     return t.get("line") or "Stopped when Parseh closed", offers
 
 

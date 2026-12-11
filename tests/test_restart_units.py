@@ -423,7 +423,8 @@ class WordAnalyzers(Base):
         self.assertEqual((t["state"], t["line"]), ("stopped", getanalysis.STOPPED))
         self.assertEqual(tasks.pending()["pending"], 0)
         line, offers = tasksay.say(t)
-        self.assertEqual(offers, [("again", "Install again"), ("cancel", "Cancel")])
+        # one name for one action (a0.8.3 phase 2): an older record's "Install again" is said Start again
+        self.assertEqual(offers, [("again", "Start again"), ("cancel", "Cancel")])
         self.assertTrue(line.startswith("The word analyzers were not installed: Parseh closed"))
         self.assertEqual(tasksay.act(rec["id"], "again"), (200, {"ok": True}))
         self.until(lambda: tasks.get(rec["id"])["state"] == "done")

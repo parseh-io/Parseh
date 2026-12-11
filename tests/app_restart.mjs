@@ -22,7 +22,7 @@
         with Stop (a computer cannot tell the network: it never waits for Wi-Fi), and it ends whole; Settings →
         Network's Resume large downloads on mobile data turned on and off and kept; the word analyzers' install
         stopped by a kill on Settings → Linguistic analysis (a computer's page: a device installs none): the plain
-        sentence, Install again (a stand-in that installs nothing: APPTEST_FAKE_ANALYSIS), and Cancel on another */
+        sentence, Start again (a stand-in that installs nothing: APPTEST_FAKE_ANALYSIS), and Cancel on another */
 import { startDevice, freePort, ROOT, PY } from './applaunch.mjs';
 import { chromium } from 'npm:playwright-core@1.52.0';
 
@@ -463,15 +463,15 @@ try {
   await page.goto(base + '/settings/analysis/');
   const a = await until(async () => (await rows(page)).find(x => x.id === 'e0e0e0e0e0e0e0e0'), 'the stopped install', 20000)
     .catch(() => null);
-  check('computer: Linguistic analysis says it stopped, with Install again and Cancel',
-        a && a.say === STOPPED && JSON.stringify(a.offers) === '["Install again","Cancel"]', JSON.stringify(a));
+  check('computer: Linguistic analysis says it stopped, with Start again (one name for one action) and Cancel',
+        a && a.say === STOPPED && JSON.stringify(a.offers) === '["Start again","Cancel"]', JSON.stringify(a));
   await click(page, btn('f0f0f0f0f0f0f0f0', 'cancel'));
   await until(async () => !(await rows(page)).find(x => x.id === 'f0f0f0f0f0f0f0f0'), 'cancelled', 15000).catch(() => {});
   check('computer: Cancel takes the other one away', !(await rows(page)).find(x => x.id === 'f0f0f0f0f0f0f0f0'));
   await click(page, btn('e0e0e0e0e0e0e0e0', 'again'));
   await until(async () => JSON.parse(await Deno.readTextFile(ctree + '/config/tasks/e0e0e0e0e0e0e0e0.json')).state === 'done', 'done', 30000)
     .catch(() => {});
-  check('computer: Install again ran, and is over',
+  check('computer: Start again ran, and is over',
         JSON.parse(await Deno.readTextFile(ctree + '/config/tasks/e0e0e0e0e0e0e0e0.json')).state === 'done');
 } catch (e) {
   tally.failed++;

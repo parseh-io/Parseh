@@ -209,7 +209,9 @@ SCRIPT = r"""
     }
     if (r.withModel) return {cls: 'run', glyph: '↓', word: 'Comes first, with the model'};
     if (r.na) return {cls: 'na', glyph: '–', word: 'Not available'};
-    if (j && (j.error || j.stopped) && !r.have) return {cls: 'bad', glyph: '!', word: 'Stopped'};
+    // a failure is not a stop the person made (a0.8.3 phase 2, review-settings 19): each says which it was
+    if (j && j.error && !r.have) return {cls: 'bad', glyph: '!', word: 'Did not finish'};
+    if (j && j.stopped && !r.have) return {cls: 'bad', glyph: '!', word: 'Stopped'};
     if (r.have && OLD[r.state]) return {cls: r.state === 'broken' ? 'bad' : 'old', glyph: r.state === 'broken' ? '!' : '↻', word: OLD[r.state]};
     if (r.have) return {cls: 'ok', glyph: '✓', word: 'Installed'};
     return {cls: 'not', glyph: '○', word: 'Not yet'};
@@ -360,11 +362,12 @@ SCRIPT = r"""
         note = '<div class="note">It is installed by pip, which cannot carry on a half-fetched file: if you stop it, it starts again from the beginning.</div>';
       if (j.stopped) {
         note = '<div class="note bad">You stopped it' + (j.done ? ' at ' + GB(j.done) : '') + '. ' +
-          (r.noResume ? 'The program starts again from the beginning.' : 'Getting it again carries on from there.') + '</div>';
-        act = '<button class="go" type="button" data-get="' + esc(id) + '">' + (r.noResume ? 'Try again' : 'Carry on') + '</button>';
+          (r.noResume ? 'Start again begins from the beginning: pip cannot go on from a part.' : 'Start again goes on from there.') + '</div>';
+        // ONE NAME FOR ONE ACTION (review-settings 13): Start again, as on every download's piece (lib/tasksay.py)
+        act = '<button class="go" type="button" data-get="' + esc(id) + '">Start again</button>';
       } else if (j.error) {
         note = '<div class="note bad">' + esc(said(j.error)) + '</div>';
-        act = '<button class="go" type="button" data-get="' + esc(id) + '">Try again</button>';
+        act = '<button class="go" type="button" data-get="' + esc(id) + '">Start again</button>';
       } else {
         // (the name begins with the words the button shows: a voice that says "click Get it" finds it)
         act = '<button class="go" type="button" data-get="' + esc(id) + '" aria-label="Get it: ' + esc(lower(r.name)) + '">Get it</button>';
