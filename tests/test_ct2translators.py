@@ -624,7 +624,7 @@ class Said(unittest.TestCase):
         self.assertEqual(getquickmt.ENGINE_NAME.split()[-1], getstt.PIN["ctranslate2"])
         page = notices.fetched() if hasattr(notices, "fetched") else ""
         self.assertIn("mt/nllb/", page)
-        self.assertIn("One for every pair of languages it has", page)
+        self.assertIn("One for every pair of languages it translates", page)
         self.assertIn("On this computer, in a program of its own", page)
         guide = (REPO / "html-guide" / "markdown" / "reference" / "licences.md").read_text(encoding="utf-8")
         self.assertIn("translator-quickmt.md", guide)
@@ -643,7 +643,7 @@ class Said(unittest.TestCase):
         """The activity list and a get's answer name the pair and the translator, not the door's key."""
         import serve
         self.assertEqual(serve.reading_named("model", "fa-it~nllb"),
-                         "the Persian\u2013Italian (NLLB-200 distilled 1.3B) translation model")
+                         "the Persian\u2013Italian translation model of NLLB-200 distilled 1.3B")
         self.assertEqual(serve.reading_named("model", "fa-en"), "the Persian\u2013English translation model")
 
     def test_the_server_runs_them_and_the_page_does_not(self):

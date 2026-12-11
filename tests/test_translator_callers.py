@@ -75,7 +75,9 @@ class Two(unittest.TestCase):
             self.assertEqual([p for p, r in rows.items() if r["in_use"]], [pid])
             self.assertTrue(rows[pid]["chosen"])
             self.assertEqual(it["model_by"]["en"], pid, "what a get of the pair fetches is the one in use")
-            self.assertEqual(set(v["translators"]), {"mozilla", "fixedline", "pageline", "everypair"})
+            # the made-up ones beside the real ones of this machine (quickmt, NLLB: lane 1), and none of the app's here
+            self.assertLessEqual({"mozilla", "fixedline", "pageline", "everypair"}, set(v["translators"]))
+            self.assertNotIn("appline", v["translators"])
             self.assertTrue(v["translators"]["everypair"]["noncommercial"] and v["translators"]["everypair"]["shared"])
             self.assertFalse(v["translators"]["fixedline"]["noncommercial"])
             for p in ("mozilla", "fixedline", "pageline", "everypair"):
