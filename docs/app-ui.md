@@ -954,7 +954,8 @@ bar, built at once, the same control in the same words and place in every door t
   here and on the computer, under the bar (the Kind filter stands for the rows by kind); each row says its kind,
   state and size (the size never alone on a line) and keeps its buttons (Free, Where it is…, Take, Open); the rows
   stand apart, each under a rule.
-* **The finger**: every chip, heading and button 48 px or more; *Take all* keeps the gesture bar's inset below it.
+* **The finger**: every chip, heading and button 48 px or more, the Take all task's *Stop* and *Start again* under
+  the bar too (the bar's rule outweighs the download piece's 44 px floor); *Take all* keeps the gesture bar's inset below it.
 * **Decided with the owner (2026-12-11)**, his answers to the phase-2 review's questions (`TODOs/phase2/`):
   1. **The studio's own 🔍 stays** beside the bar's search field (T1): the bar finds titles and languages, the 🔍
      the studio's server search, *in the text too*.
@@ -1141,7 +1142,7 @@ Speech to text, Linguistic analysis, the computer's Reading help, this section, 
 *Try again* or *Install again*; a stopped download's other button is **Close** (the piece goes, what arrived stays),
 not *Cancel*. Stopped, failed or done, the piece's heading names the thing (*The ARASAAC pictograms*), not what it
 was doing (*Getting …*), and the Working… pill says *Done: the practice pack from …* on two lines at most. Its
-buttons are 44 px tall at least in the app's forms and on any touch screen; sizes are said in decimal units, as
+buttons are 44 px tall at least in the app's forms and on any touch screen (48 px under the take bar, its own rule); sizes are said in decimal units, as
 the buttons beside it say them. A failure is badged *Did not finish*, a stop *Stopped* (Speech to text).
 **Decided with the owner (2026-12-11)**, his answers to the phase-2 review's questions:
 1. **A stopped download's second button is *Close*, not *Cancel*** (S2): it dismisses the piece and keeps what came.
