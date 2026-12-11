@@ -596,9 +596,14 @@ def machine_state(code, gloss):
         return None
     cr = translators.credit(p)
     have = translators.serving(a, b) is not None
+    # WHICH TRANSLATOR (a0.8.3, more translators): the one in use, which "Remove" takes away -- that one alone,
+    # the others installed for the pair staying (`others`, their names); a shared one (one download for every
+    # pair) is said to go for every pair
     out = {"have": have, "name": cr["name"], "source": cr["source"], "licence": cr["licence"],
            "reliability": cr["reliability"], "reliability_card": cr["reliability_card"],
-           "size": translators.size(a, b) if have else 0, "plan": None}
+           "size": translators.size(a, b) if have else 0, "plan": None,
+           "provider": translators.pid(p), "shared": bool(p.PROVIDER.get("shared")),
+           "others": [x.PROVIDER["name"] for x in translators.installed_for(a, b) if x is not p]}
     if not have:
         try:
             out["plan"] = p.plan(a, b, probe=False)        # the shipped sizes only: a page looked at asks nobody

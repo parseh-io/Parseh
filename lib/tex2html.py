@@ -4883,6 +4883,24 @@ if (typeof ParsehMT !== 'undefined')
     preStart();
     if (cloudFor) { const sp = cloudFor; cloudFor = null; openCloud(sp); }
   }).catch(() => {});
+// ANOTHER TRANSLATOR CHOSEN, GOT OR REMOVED (Settings -> Reading help, lib/mt.js
+// ParsehMT.forget): the lines already read were another translator's, so they
+// are let go and the computer asked again who translates this pair
+if (typeof ParsehMT !== 'undefined')
+  window.addEventListener('parseh:mt-forget', e => {
+    const d = (e && e.detail) || {};
+    if (d.from && (d.from !== LANG.code || d.to !== GLOSS.code)) return;
+    MT.sent.clear(); MT.probe.clear(); MT.want = [];
+    ParsehMT.has(LANG.code, GLOSS.code).then(m => {
+      MT.ready = !!m; MT.about = m || null;
+      showHelp();
+    }).catch(() => {});
+  });
+// who made a line: the translator that answered last (it may have stood in for
+// the one in use, which failed), else the one in use
+function mtBy() {
+  return (typeof ParsehMT !== 'undefined' && ParsehMT.madeBy && ParsehMT.madeBy(LANG.code, GLOSS.code)) || MT.about;
+}
 
 // a word's own reading, to sit beside it: kana, or a romanisation (pinyin)
 // that is Latin letters and says so
@@ -5034,7 +5052,7 @@ function dictFill(box, j) {
     src.textContent = (j.source && j.source.source ? j.source.source : 'a dictionary') +
                       (j.source && j.source.licence ? ' · ' + j.source.licence : '') +
                       (defsTranslated() ? ' · the definitions put into ' + GLOSS.name + ' by ' +
-                                          ((MT.about && MT.about.source) || 'a model') : '');
+                                          ((mtBy() && mtBy().source) || 'a model') : '');
     dd.appendChild(src);
     box.appendChild(dd);
     defsInto(dd);
@@ -5222,8 +5240,9 @@ function mtShow(wrap, out, probe, words, whole) {
   }
   const srcline = document.createElement('div');
   srcline.className = 'dsrc';
-  srcline.textContent = (MT.about && MT.about.source ? MT.about.source : 'a model') +
-                        (MT.about && MT.about.engine ? ' \u00b7 ' + MT.about.engine : '');
+  const by = mtBy();
+  srcline.textContent = (by && by.source ? by.source : 'a model') +
+                        (by && by.engine ? ' \u00b7 ' + by.engine : '');
   wrap.appendChild(srcline);
 }
 

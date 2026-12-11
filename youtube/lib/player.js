@@ -411,6 +411,18 @@
       preStart();
       refillCloud();
     }).catch(function () {});
+  // ANOTHER TRANSLATOR CHOSEN, GOT OR REMOVED (Settings -> Reading help, lib/mt.js ParsehMT.forget): the lines
+  // already read were another translator's, so they are let go and the computer asked again who translates
+  if (typeof ParsehMT !== 'undefined')
+    window.addEventListener('parseh:mt-forget', function (e) {
+      var d = (e && e.detail) || {};
+      if (d.from && (d.from !== L.code || d.to !== G.code)) return;
+      MT.sent = {}; MT.probe = {};
+      ParsehMT.has(L.code, G.code).then(function (m) {
+        MT.ready = !!m; MT.about = m || null;
+        showHelp();
+      }).catch(function () {});
+    });
   paintButtons();
 
   Parseh.CharacterDecomposition.mount({lang: L.code, toolbar: $('#typo').parentNode,
@@ -1321,7 +1333,7 @@
       if (j.source && j.source.licence) src += ' · ' + j.source.licence;
       if (defsTranslated())
         src += ' · the definitions put into ' + G.name + ' by ' +
-               ((MT.about && MT.about.source) || 'a model');
+               ((mtBy() && mtBy().source) || 'a model');
       h += '<div class="dsrc">' + esc(src) + '</div></div>';
     }
     box.innerHTML = h;
@@ -1392,9 +1404,15 @@
     while (keys.length > (keep || MT_KEEP)) delete map[keys.shift()];
   }
 
+  // who made a line: the translator that answered last (it may have stood in for the one in use, which failed),
+  // else the one in use
+  function mtBy() {
+    return (typeof ParsehMT !== 'undefined' && ParsehMT.madeBy && ParsehMT.madeBy(L.code, G.code)) || MT.about;
+  }
   function mtHTML(out, probe, words, whole) {
-    var src = (MT.about && MT.about.source) || 'a model';
-    if (MT.about && MT.about.engine) src += ' · ' + MT.about.engine;
+    var by = mtBy();
+    var src = (by && by.source) || 'a model';
+    if (by && by.engine) src += ' · ' + by.engine;
     var span = whole || !out ? null : ParsehMT.align(out, probe, words, G.code);
     var body;
     if (span) {
