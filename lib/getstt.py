@@ -95,7 +95,9 @@ PROBE = os.path.join(HERE, "sttprobe.py")
 #
 # `generation` is the number in the runtime's folder name.  Raise it whenever
 # the pin list changes: the folder a Parseh made under the old number is then
-# "installed by an older Parseh", with one button to make the new one.
+# "installed by an older Parseh", with one button to make the new one.  (One
+# exception: a package only the translators need, TRANSLATE_REQUIRED, is topped
+# up into the folder that is there.)
 RUNTIME_PYTHON = "3.12"                     # the wheels are cp312
 # WHAT A PERSON WITHOUT A TERMINAL DOES about a Python that cannot have the program: Parseh's own
 # environment (environment.yml) has the right Python and pip, and an installer makes it
@@ -111,6 +113,7 @@ PIN = {
     "tokenizers": "0.23.2",
     "huggingface-hub": "1.33.0",
     "onnxruntime": "1.30.0",                # ONNXRUNTIME_INTEL_MAC on an Intel Mac
+    "sentencepiece": "0.2.2",               # the translators' (TRANSLATE_REQUIRED), not speech's
 }
 ONNXRUNTIME_INTEL_MAC = "1.23.2"            # nothing newer is built for that kind of computer
 # what has to be in a finished program's folder: (distribution, exact version or
@@ -119,6 +122,13 @@ REQUIRED = (("faster_whisper", PIN["faster-whisper"]), ("ctranslate2", PIN["ctra
             ("av", PIN["av"]), ("tokenizers", PIN["tokenizers"]),
             ("huggingface_hub", PIN["huggingface-hub"]), ("onnxruntime", None),
             ("numpy", None), ("tqdm", None), ("pyyaml", None))
+# WHAT THE TRANSLATORS THAT RUN IN THIS PROGRAM NEED BEYOND IT (a0.8.3, lib/ct2translate.py): ONE PROGRAM, not
+# two -- CTranslate2 is speech's, and only SentencePiece is added.  It is in lib/stt-requirements.txt, so a
+# program installed now has it; a folder an earlier Parseh made has not, and is TOPPED UP by the first
+# translator's Get (get_translating) instead of being made again, so a person with speech installed fetches
+# one small wheel and not the whole program.  That is why the generation was not raised for it, and why it is
+# not in REQUIRED: speech runs without it.
+TRANSLATE_REQUIRED = (("sentencepiece", PIN["sentencepiece"]),)
 
 # WHAT THE GRAPHICS CARD NEEDS, for the pinned CTranslate2 (4.8.2).  This is
 # what a real GPU transcription needed on a machine with no cuDNN anywhere:
@@ -171,11 +181,23 @@ MODEL_INFO = speechmodels.MODEL_INFO
 # the wheels' own listings and scaled by what the real one grew (x1.0665), so
 # they are "about".  Read by plan(), so the page says how big before anybody
 # presses a button, and never asks a server.
+# SENTENCEPIECE, the translators' addition (TRANSLATE_REQUIRED), MEASURED on 2026-12-11: its wheel for each kind
+# of computer (PyPI's sizes, the files re-hashed), and what it occupies installed -- a real install on Linux x86_64
+# (3,005,935 bytes with the .pyc pip writes), the others its wheels' unpacked sizes scaled as that one grew
+# (x1.0171).  Counted into "runtime" and "runtime kept" below, and alone for a top-up.
+TRANSLATE_EXTRA = {
+    "download": {"linux x86_64": 1397736, "linux aarch64": 1325200, "macOS arm64": 1347176,
+                 "macOS x86_64": 1441553, "windows amd64": 1248030},
+    "kept": {"linux x86_64": 3005935, "linux aarch64": 2977600, "macOS arm64": 3571200,
+             "macOS x86_64": 3656800, "windows amd64": 2658800},
+}
 MEASURED = {
-    "runtime": {"linux x86_64": 127879938, "linux aarch64": 99698704, "macOS arm64": 63883459,
-                "macOS x86_64": 88689754, "windows amd64": 84461419},
-    "runtime kept": {"linux x86_64": 430842783, "linux aarch64": 332150000, "macOS arm64": 190416000,
-                     "macOS x86_64": 338444000, "windows amd64": 260996000},
+    "runtime": {k: v + TRANSLATE_EXTRA["download"][k] for k, v in {
+        "linux x86_64": 127879938, "linux aarch64": 99698704, "macOS arm64": 63883459,
+        "macOS x86_64": 88689754, "windows amd64": 84461419}.items()},
+    "runtime kept": {k: v + TRANSLATE_EXTRA["kept"][k] for k, v in {
+        "linux x86_64": 430842783, "linux aarch64": 332150000, "macOS arm64": 190416000,
+        "macOS x86_64": 338444000, "windows amd64": 260996000}.items()},
     "large-v3-turbo": sum(s for _h, s in MODEL_PINS["large-v3-turbo"]["files"].values()),
     "large-v3": sum(s for _h, s in MODEL_PINS["large-v3"]["files"].values()),
 }
@@ -561,6 +583,48 @@ def runtime_dir():
     """The folder that goes on a child's PYTHONPATH, or None while the program
     is not there (ready means complete for this Parseh's pin and Python)."""
     return runtime_folder() if runtime()["ready"] else None
+
+
+# ------------------------------------------------- the translators' share of it
+def translating_missing():
+    """The translators' packages (TRANSLATE_REQUIRED) this Parseh's program folder lacks: all of them while there
+    is no program, [] where it has them."""
+    folder = runtime_folder()
+    got = _dists(folder) if os.path.isdir(folder) else {}
+    return [d for d, v in TRANSLATE_REQUIRED if got.get(d) != v]
+
+
+def translating_ready():
+    """Can a translator that runs in this program run now: the program is ready and has their packages?"""
+    return runtime_ready() and not translating_missing()
+
+
+def translating_plan():
+    """(download, kept) of what the translators still need of the program: the whole of it where it is not
+    ready, their addition where it is ready without it, (0, 0) where nothing is missing, (None, None) where
+    there is no program for this kind of computer."""
+    if translating_ready():
+        return 0, 0
+    if not runtime_ready():
+        return _runtime_plan()
+    key = platform_key()
+    return TRANSLATE_EXTRA["download"].get(key), TRANSLATE_EXTRA["kept"].get(key)
+
+
+def _translate_requirements():
+    """lib/stt-requirements.txt's entries for TRANSLATE_REQUIRED alone, hashes and all: what a top-up installs."""
+    want = {d.replace("_", "-").lower() for d, _v in TRANSLATE_REQUIRED}
+    out, keep = [], False
+    with io.open(REQUIREMENTS, encoding="utf-8") as f:
+        for line in f:
+            if not line.strip() or line.lstrip().startswith("#"):
+                keep = False
+                continue
+            if not line[0].isspace():
+                keep = re.split(r"[=<>;\s]", line.strip(), 1)[0].lower() in want
+            if keep:
+                out.append(line)
+    return "".join(out)
 
 
 # -------------------------------------------------------------------- models
@@ -1293,9 +1357,13 @@ def _pip_words(lines):
     return "pip stopped without saying why (its last line: %s)" % ((lines[-1][:200]) if lines else "none")
 
 
-def _install_runtime(say, progress, cancel, base=0, whole=None):
+def _install_runtime(say, progress, cancel, base=0, whole=None, top_up=False):
     """Make stt/runtime/<generation>-<python>/, ONE PIP, its bytes counted on
     the bar `base` bytes in (a model's Get counts the program first).
+
+    `top_up`: not the program but the translators' addition (TRANSLATE_REQUIRED)
+    into the program's folder that is there -- the same pip, the same checks,
+    staged the same way, and its packages moved in when they are whole.
 
     Staged: pip installs into `runtime.part-<pid>` and the folder is renamed
     into place only when it is whole and holds what the pin names, so no
@@ -1304,6 +1372,8 @@ def _install_runtime(say, progress, cancel, base=0, whole=None):
     and removes the stage; pip cannot resume a wheel, so a stopped install
     starts its wheels again.  `whole` is the bar's total."""
     dl, _kept = _runtime_plan()
+    if top_up:
+        dl = TRANSLATE_EXTRA["download"].get(platform_key())
     whole = whole or dl
     stage = _stage_folder()
     scratch = _scratch_folder()
@@ -1316,10 +1386,17 @@ def _install_runtime(say, progress, cancel, base=0, whole=None):
             _rmtree(d)
         os.makedirs(scratch, exist_ok=True)
         os.makedirs(_runtimes_dir(), exist_ok=True)
-        say("  the speech program, every file checked against the list Parseh ships")
+        requirements = None
+        if top_up:
+            requirements = os.path.join(scratch, "translate-requirements.txt")
+            with io.open(requirements, "w", encoding="utf-8") as f:
+                f.write(_translate_requirements())
+            say("  what the translators add to the speech program, checked against the list Parseh ships")
+        else:
+            say("  the speech program, every file checked against the list Parseh ships")
         download.check(cancel)
         try:
-            proc = subprocess.Popen(pip_command(stage), stdin=subprocess.DEVNULL,
+            proc = subprocess.Popen(pip_command(stage, requirements), stdin=subprocess.DEVNULL,
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                     env=_pip_env(scratch), text=True, encoding="utf-8",
                                     errors="replace", **popen_kwargs())
@@ -1366,10 +1443,21 @@ def _install_runtime(say, progress, cancel, base=0, whole=None):
         if proc.returncode != 0:
             raise SystemExit("getstt: %s" % _pip_words(lines))
         got = _dists(stage)
-        missing = [d for d, v in REQUIRED if d not in got or (v and got[d] != v)]
+        missing = [d for d, v in (TRANSLATE_REQUIRED if top_up else REQUIRED)
+                   if d not in got or (v and got[d] != v)]
         if missing:
             raise SystemExit("getstt: the program installed but %s is not there, so it was not "
                              "kept. Try again." % missing[0].replace("_", "-"))
+        if top_up:
+            # into the program's folder, its packages before their *.dist-info, so that the record says
+            # "here" only once the package is whole
+            names = sorted(os.listdir(stage), key=lambda n: n.endswith(".dist-info"))
+            for n in names:
+                if os.path.exists(os.path.join(final, n)):
+                    _take_away(os.path.join(final, n))
+                os.replace(os.path.join(stage, n), os.path.join(final, n))
+            _SIZES.pop(final, None)
+            return
         if os.path.isdir(final):
             _take_away(final)
         os.replace(stage, final)
@@ -1636,6 +1724,28 @@ def build(key, say=print, progress=None, cancel=None):
         return model_info(key)["size"]
 
 
+def get_translating(say=print, progress=None, cancel=None, base=0, whole=None):
+    """What the translators need of the program, got (lib/ct2translate.py): the whole program where there is
+    none -- the speech program, without a speech model -- or, where it is there without their addition, the
+    addition alone.  Under the same turn as every install of the program; `base` and `whole` as the bar of the
+    translator's Get has them.  Returns the bytes now fetched for it."""
+    reason = unavailable_reason()
+    if reason:
+        raise SystemExit("getstt: %s" % reason)
+    with using("runtime"):
+        with _install_turn(say, cancel):
+            if translating_ready():
+                return 0
+            if not runtime_ready():
+                _install_runtime(say, progress, cancel, base=base, whole=whole)
+                if not translating_missing():
+                    return _runtime_plan()[0] or 0
+            _install_runtime(say, progress, cancel, base=base, whole=whole, top_up=True)
+            if translating_missing():
+                raise SystemExit("getstt: the translators' addition did not install. Try again.")
+            return TRANSLATE_EXTRA["download"].get(platform_key()) or 0
+
+
 def discard(key):
     """Throw away what a stopped download left (a model's .part folder).
     The installed part, if any, is untouched.  Returns the bytes freed."""
@@ -1661,6 +1771,11 @@ def remove(key):
         raise SpeechError("in-use", "It is being used right now: an install or a transcription "
                                     "is running. Stop that first.")
     if key == "runtime":
+        # the translators' program reads its files (lib/ct2translate.py): stopped first, as a transcription
+        # would be -- it holds no work of anybody's, only a model in memory, so it is not a refusal
+        ct2 = sys.modules.get("ct2translate")
+        if ct2 is not None:
+            ct2.stop()
         freed = _take_away(_runtimes_dir())
         _rmtree(_stage_folder())
         forget_hardware()
