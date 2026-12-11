@@ -2357,7 +2357,10 @@ def reading_check(kind, key):
         if key not in decomposition.PACKS:
             return "unknown decomposition source", 400
     elif kind in ("corpus", "model"):
-        code, _, gloss = (key or "").partition("-")
+        key, _, who = (key or "").partition("~")
+        if who and (kind != "model" or translators.get(who) is None):
+            return "no such translator here", 404
+        code, _, gloss = key.partition("-")
         # a variety's sentences (ar.egy-en: Arabic's dialects) are a corpus of their own; a model is not
         if kind == "corpus" and corpus.is_variety(code) and gloss in languages.LANGS:
             return "", 200
@@ -2366,6 +2369,8 @@ def reading_check(kind, key):
         if code == gloss:
             return (("a language translated into itself is a copy" if kind == "model" else
                      "a language glossed in itself has nothing to translate"), 400)
+        if who and not translators.get(who).can(code, gloss):
+            return "%s has no %s-to-%s model" % (translators.get(who).PROVIDER["name"], code, gloss), 400
     elif kind == "speech":
         # A part is a shared catalogue ID: nothing a browser sends becomes a path.
         if key not in getstt.PARTS:
@@ -2400,7 +2405,7 @@ def reading_plan(kind, key, fresh=False):
     if had and not fresh and now - had[0] < PLAN_FOR:
         return dict(had[1])
     mod = _reading_module(kind)
-    p = mod.plan(*_reading_args(kind, key), **lookuppage.kwargs_for(kind))
+    p = mod.plan(*_reading_args(kind, key), **lookuppage.kwargs_for(kind, key))
     PLANS[(kind, key)] = (now, dict(p))
     return dict(p)
 
@@ -2564,7 +2569,8 @@ def _reading_work(kind, key, state, cancel, heard=None):
         if kind == "synonyms":
             mod.get(say=say, force=True, progress=progress, cancel=cancel)
         else:
-            mod.build(*_reading_args(kind, key), say=say, progress=progress, cancel=cancel)
+            mod.build(*_reading_args(kind, key), say=say, progress=progress, cancel=cancel,
+                      **{k: v for k, v in lookuppage.kwargs_for(kind, key).items() if k == "provider_id"})
         state["say"] = "done"
     except download.Cancelled:
         state["stopped"] = True
@@ -5735,6 +5741,9 @@ class Handler(SimpleHTTPRequestHandler):
                     return kind, source if isinstance(source, str) else ""
                 if kind == "synonyms":
                     return kind, ""
+                who = body.get("provider") if kind == "model" else None
+                if isinstance(who, str) and re.fullmatch(r"[a-z0-9_]{1,40}", who):
+                    return kind, "%s-%s~%s" % (code, gloss, who)
                 return kind, "%s-%s" % (code, gloss)
         return None, None
 
@@ -5769,20 +5778,56 @@ class Handler(SimpleHTTPRequestHandler):
     def _mt_api(self, method, what):
         """The translators' seam (lib/translators.py):
 
-            GET  /mt/api/which?from=fa&to=en      {"translator": descriptor | null}
+            GET  /mt/api/which?from=fa&to=en      {"translator": descriptor | null}  (its `fallbacks` inside)
+            GET  /mt/api/rows?from=fa&to=en       {"rows": [...]}  every translator of this machine for the pair
+            POST /mt/api/prefer                   {from, to, provider} the person's choice ("" forgets it)
             GET  /mt/api/adapter/<provider>.js    that provider's page-side adapter
             POST /mt/api/translate                {provider, from, to, texts} -> {"texts": [...]}
+            POST /mt/api/cut                      {lang, texts} -> {"sentences": [[...], ...]}
+            POST /mt/api/fault                    {provider, from, to, error}: a translator failed in the page;
+                                                  one line in this run's log, never the text
 
-        Nothing here is stored and nothing leaves the machine: a translator that runs on this server
-        translates in it."""
+        Nothing here is stored but the choice, and nothing leaves the machine: a translator that runs on this
+        server translates in it."""
         q = lambda k: str((self.query.get(k) or [""])[0])
-        if what == "which":
+        pair_ok = lambda a, b: bool(re.fullmatch(r"[a-z]{2,3}(\.[a-z0-9_]{1,16})?", a)
+                                    and re.fullmatch(r"[a-z]{2,3}", b))
+        if what in ("which", "rows"):
             if method != "GET":
                 return self._method_not_allowed()
             a, b = q("from"), q("to")
-            if not (re.fullmatch(r"[a-z]{2,3}(\.[a-z0-9_]{1,16})?", a) and re.fullmatch(r"[a-z]{2,3}", b)):
+            if not pair_ok(a, b):
                 return self.send_json({"ok": False, "error": "from and to are language codes"}, 400)
+            if what == "rows":
+                return self.send_json({"ok": True, "rows": translators.rows(a, b)})
             return self.send_json({"ok": True, "translator": translators.describe(a, b)})
+        if what == "prefer":
+            if method != "POST":
+                return self._method_not_allowed()
+            body = self._json_body()
+            a, b, who = str(body.get("from") or ""), str(body.get("to") or ""), str(body.get("provider") or "")
+            if not pair_ok(a, b):
+                return self.send_json({"ok": False, "error": "from and to are language codes"}, 400)
+            try:
+                translators.set_prefer(a, b, who)
+            except ValueError as e:
+                return self.send_json({"ok": False, "error": str(e)}, 400)
+            return self.send_json({"ok": True, "rows": translators.rows(a, b)})
+        if what == "cut":
+            if method != "POST":
+                return self._method_not_allowed()
+            body = self._json_body()
+            texts = body.get("texts")
+            if not isinstance(texts, list) or not all(isinstance(t, str) for t in texts) or len(texts) > 500:
+                return self.send_json({"ok": False, "error": "texts must be a list of strings"}, 400)
+            return self.send_json({"ok": True, "sentences": translators.cut(str(body.get("lang") or ""), texts)})
+        if what == "fault":
+            if method != "POST":
+                return self._method_not_allowed()
+            body = self._json_body()
+            translators.fault(body.get("provider") or "", body.get("from") or "", body.get("to") or "",
+                              body.get("error") or "")
+            return self.send_json({"ok": True})
         m = re.fullmatch(r"adapter/([a-z][a-z0-9_]{0,31})\.js", what)
         if m:
             if method != "GET":
@@ -5795,11 +5840,14 @@ class Handler(SimpleHTTPRequestHandler):
             if method != "POST":
                 return self._method_not_allowed()
             body = self._json_body()
+            who, a, b = str(body.get("provider") or ""), str(body.get("from") or ""), str(body.get("to") or "")
             try:
-                texts = translators.translate(str(body.get("provider") or ""), str(body.get("from") or ""),
-                                              str(body.get("to") or ""), body.get("texts"))
+                texts = translators.translate(who, a, b, body.get("texts"))
             except ValueError as e:
                 return self.send_json({"ok": False, "error": str(e)}, 400)
+            except Exception as e:       # noqa: BLE001 -- its runtime gone, its model unreadable, no memory
+                translators.fault(who, a, b, e)
+                return self.send_json({"ok": False, "error": "the translator failed: %s" % e}, 502)
             return self.send_json({"ok": True, "texts": texts})
         return self._not_found()
 
@@ -5826,7 +5874,8 @@ class Handler(SimpleHTTPRequestHandler):
                 if os.path.isfile(p):
                     os.unlink(p)
             elif kind == "model":
-                translators.remove(*key.split("-", 1))
+                translators.remove(*lookuppage.args_for(kind, key),
+                                   **lookuppage.kwargs_for(kind, key))
             elif kind == "components":
                 decomposition.path_for(key).unlink(missing_ok=True)
             elif kind == "freq":

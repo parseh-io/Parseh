@@ -292,16 +292,25 @@ def module_for(kind):
 
 
 def args_for(kind, key):
-    if kind in ("corpus", "model"):
+    if kind == "model":
+        return tuple(key.partition("~")[0].split("-", 1))
+    if kind == "corpus":
         return tuple(key.split("-", 1))
     return () if kind == "synonyms" else (key,)
 
 
-def kwargs_for(kind):
+def kwargs_for(kind, key=""):
     """The keyword arguments beside them: the page's *get it* on the synonym
     table always fetches (getsyn.get(force=True)), and its plan must say
-    what that costs, not "nothing to do" because a table is already there."""
-    return {"force": True} if kind == "synonyms" else {}
+    what that costs, not "nothing to do" because a table is already there.
+    A model's key may name its translator ("it-en~quickmt", a0.8.3: more
+    than one translator may have a direction): the get, its plan and its
+    removal are that translator's."""
+    if kind == "synonyms":
+        return {"force": True}
+    if kind == "model" and "~" in (key or ""):
+        return {"provider_id": key.partition("~")[2]}
+    return {}
 
 
 def known_plan(kind, key):
@@ -310,7 +319,7 @@ def known_plan(kind, key):
     table of measured sizes and sends nothing anywhere.  A page that is only
     being looked at must not knock at kaikki.org."""
     try:
-        return module_for(kind).plan(*args_for(kind, key), probe=False, **kwargs_for(kind))
+        return module_for(kind).plan(*args_for(kind, key), probe=False, **kwargs_for(kind, key))
     except Exception as e:                    # a size is a courtesy, not a page
         return {"download": None, "measured": False, "disk_peak": None, "kept": None,
                 "have": 0, "error": "%s: %s" % (type(e).__name__, e)}

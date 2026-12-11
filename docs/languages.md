@@ -2692,9 +2692,9 @@ the same thing.
 
   **A translator is a provider of the registry**: its name as a person reads it,
   the engine it runs on, whose models and under which licence, the directions it
-  has, and how a model is sized, fetched, checked and removed. Today there is
-  one, `lib/getmt.py` (its module says whose models and engine they are, and
-  pins the engine's version and bytes). It runs **in the page**, as
+  has, and how a model is sized, fetched, checked and removed. The first,
+  `lib/getmt.py` (its module says whose models and engine they are, and
+  pins the engine's version and bytes), runs **in the page**, as
   WebAssembly in a worker (its adapter, `lib/getmt.js`, is loaded by
   `lib/mt.js` the first time a line is translated). Its quirks stay inside it:
   only to and from English, and the service's own spelling of a language
@@ -2702,13 +2702,38 @@ the same thing.
   inside its own module, never a second name in `lib/languages.json`, because a
   row holds what the language *is* and not one service's habit.
 
+  **Which translators a machine has** (a0.8.3): a provider may say it is not
+  `present()` on this machine -- one that runs a program of its own is not
+  there in the app mode, one the app runs is there only in it -- and is then
+  not listed, offered or credited there (`translators.providers()`;
+  `translators.every()` is all of them).
+
   **Which translator serves a direction** is `translators.serving(a, b)`: the
-  first in the registry's order (`ORDER`) that has it installed, unless a
-  preference for that direction (`translators.set_prefer`, written in
-  `mt/translators.json`) names another one that has it. There is no control for
-  the preference: with one provider there is nothing to choose. A get fetches
+  one the person chose for that direction on the Reading help page
+  (`translators.set_prefer`, `POST /mt/api/prefer`), where it has the direction
+  installed; else the one **got last** among those that have it (`translators.got`,
+  written when a get ends); else the first in the registry's order (`ORDER`).
+  Removing the one in use leaves the next serving. Both are written in
+  `mt/translators.json`. A get fetches from the translator the page names, else
   from `translators.offering(a, b)`; a direction no translator has is offered
   nowhere and said nowhere but in Settings' door (`translators.why_none`).
+  `translators.rows(a, b)` (`GET /mt/api/rows`) is what the Reading help page
+  draws: one row per translator of this machine, with what it can, whether it
+  is installed, its size, and which one is in use and chosen.
+
+  **A translator that fails gives way.** The descriptor of the one in use
+  names every other installed one as `fallbacks`; `lib/mt.js` asks them in
+  that order when one fails (its runtime gone, its model unreadable, no
+  memory), writes the failure in this run's log (`POST /mt/api/fault`, or
+  `translators.fault` on the server: the log the fault report is made from),
+  and credits the translator that made the line.
+
+  **Sentences.** A translator that takes one sentence at a time says so
+  (`PROVIDER["sentences"]`): the seam cuts each text with the cutter the books
+  are cut with (`lib/draft.py` `sentences`, `translators.cut`; the page asks
+  `POST /mt/api/cut`), translates the sentences as a list, and joins each
+  text's answers again (with a space, or with none in a language written
+  without spaces). A list of texts is always translated as a list.
 
   **Who goes through it**: the readers' translation of a chunk (`ParsehMT.has`,
   `ParsehMT.translate`: a reader built before the seam keeps working), Settings'
@@ -2717,11 +2742,13 @@ the same thing.
   (`notices.translator_credits`), the fault log, `install.sh`'s report, the
   language page (`lib/langfeatures.py`), the Words door's machine's reading
   (`docs/words.md`), and the offline worker (`lib/sw.js` refuses `/mt/` at
-  once: a translation is the computer's). The pages ask the computer three
-  things: `GET /mt/api/which?from=&to=` (the descriptor of the translator that
-  serves the direction, or null), `GET /mt/api/adapter/<id>.js` (a page-run
-  translator's adapter) and `POST /mt/api/translate` (a line translated by a
-  translator that runs on the computer).
+  once: a translation is the computer's). The pages ask the computer:
+  `GET /mt/api/which?from=&to=` (the descriptor of the translator that
+  serves the direction, or null), `GET /mt/api/rows` and `POST /mt/api/prefer`
+  (the Reading help page's rows and the choice), `GET /mt/api/adapter/<id>.js`
+  (a page-run translator's adapter), `POST /mt/api/translate` (a line
+  translated by a translator that runs on the computer), `POST /mt/api/cut`
+  (a text cut into sentences) and `POST /mt/api/fault` (a failure, for the log).
 
   **On disk.** `mt/` has shipped since a0.3.2 with the first translator's files
   at its root -- `mt/engine/` and `mt/<a>-<b>/` -- and they stay there, so an
@@ -2736,15 +2763,23 @@ the same thing.
      `"server"`, and `script` for a page-run one) and the functions
      `lib/translators.py`'s docstring lists: `can`, `installed`, `available`,
      `about`, `size`, `plan`, `build`, `discard`, `remove`, `engine`, `files`
-     (page-run) or `translate` (server-run), and `why_none` if it has a reason
-     to give. Its files go in `mt/<id>/`. Its quirks (a service's spelling of a
-     language, which directions exist) stay in it.
+     (page-run) or `translate` (server-run), `why_none` if it has a reason
+     to give, and `present()` if it does not exist on every machine. Say in
+     `PROVIDER` what the seam must know of it: `sentences` (it takes one
+     sentence at a time), `shared` (one download serves every direction it
+     has: it is listed under each pair as the same download, and removed
+     everywhere at once), `needs` (`"app"`: the page must have the app's own
+     translator, `docs/app.md`), `memory` (bytes it needs while it works, said
+     before a get). Its files go in `mt/<id>/`. Its quirks (a service's
+     spelling of a language, which directions exist) stay in it.
   2. Add its module's name to `translators.ORDER`, where it should be asked.
   3. If it runs in the page, write its adapter: a script that calls
      `ParsehMT.engine(<its engine id>, {translate(desc, texts), load(desc)})`;
      `desc.files` is what its `files()` answered. If it runs in a runtime of its
      own on the computer (as speech to text does), `translate(a, b, texts)` is
-     called by `POST /mt/api/translate` and nothing in the page is written.
+     called by `POST /mt/api/translate` and nothing in the page is written. If
+     the app runs it, its adapter calls `window.ParsehApp.translator`
+     (`docs/app.md`, *The app's translator*) and nothing else.
   4. Give its models and engine their licence entries: the licences page reads
      them from `PROVIDER` (`notices.translator_credits`); add the licence's link
      to `notices.LICENCE_URLS` if it is a new one, and a row to the guide's
@@ -2755,11 +2790,14 @@ the same thing.
      line of the translator that made a reading, under the reading, on the
      pair's card and on the ⓘ sheet; a translator that says nothing gets
      `translators.RELIABILITY_UNKNOWN`, which claims nothing of how often it
-     is wrong. Measure before you write it: the first translator's "often
+     is wrong. Say only what is known: the first translator's "often
      wrong" is the Words evaluation's figure for the models of 2026-12 (about
-     one reading in three misleads, `TODOs/words-evaluation/`, warning 24),
-     and no line may say a new translator is better until its readings have
-     been counted the same way.
+     one reading in three misleads, `TODOs/words-evaluation/`, warning 24);
+     a translator nobody measured says that a machine made the line, that no
+     person checked it, and that Parseh has not measured it. **No page, guide
+     or changelog line says one translator is better, more accurate or more
+     reliable than another**: they are described by size, by where they run,
+     by their languages and by their licence.
   6. **The Words door, by itself.** A sentence nobody translated gets **Show a
      machine's reading**, the reading's line is made through `ParsehMT.reading`,
      its credit goes on the ⓘ sheet, and the pair's card offers, names and

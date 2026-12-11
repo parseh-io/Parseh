@@ -25,6 +25,17 @@ asked.  A provider is a module of lib/ that has
                                                   line under a machine's reading); measured, not hoped for
       "reliability_card": "...",                  optional: the same said as a sentence, on the Words pair's card
       "reliability_credit": "...",                optional: the same, beside its name on the Words ⓘ sheet
+      "sentences": True,                          optional: it translates one sentence at a time, so the seam
+                                                  cuts a text into sentences before it and joins them after
+                                                  (draft.sentences, the cutter the books are cut with)
+      "shared": True,                             optional: ONE download serves every direction it can (a
+                                                  multilingual model): got once, listed under each pair as the
+                                                  same download, removed everywhere at once
+      "needs": "app",                             optional: what the PAGE must have to run it -- "app": the app's
+                                                  translator (window.ParsehApp.translator, docs/app.md); a page
+                                                  without it passes this translator by
+      "memory": 0,                                optional: bytes of memory it needs while it works, said on
+                                                  the page before a get
     }
 
 A provider that says nothing of its reliability is not refused: the page shows RELIABILITY_UNKNOWN, a line that
@@ -45,15 +56,28 @@ and the functions
     files(a, b)            {"model": url, "engine": url} the page-side adapter reads (runs == "page")
     translate(a, b, texts) [str]  (runs == "server")
     why_none(a, b)         the sentence a page shows where can() is False (optional)
+    present()              does this translator exist on this machine at all (optional, default True): one
+                           that runs a program of its own is not there in the app mode, one the app runs is
+                           there only in it.  A provider that is not present is not listed, not offered, not
+                           credited on this machine
 
-Today there is one, lib/getmt.py.  ADDING ONE is docs/languages.md's "Adding a
+The first one, lib/getmt.py, has shipped since a0.3.2.  ADDING ONE is docs/languages.md's "Adding a
 translator": its module, its line in ORDER, its adapter if it runs in the page,
 its licence entry (lib/notices.py reads credits() here) -- and nothing else.
 
-WHICH PROVIDER SERVES A DIRECTION: the first in ORDER that has it installed --
-unless a preference for that direction names another one that has it
-(prefer()).  There is no control for the preference: with one provider there is
-nothing to choose.  It is written in mt/translators.json.
+WHICH PROVIDER SERVES A DIRECTION (a0.8.3: more than one, and a choice): the one
+the person chose for that direction on the Reading help page (prefer(),
+set_prefer()), where it has the direction installed; else the one got LAST
+among those that have it installed (got(), written when a get ends); else the
+first in ORDER that has it.  Removing the one in use leaves the next of that
+order serving.  Both the choice and the order of getting are written in
+mt/translators.json.
+
+A TRANSLATOR THAT FAILS gives way: describe() names, after the one that serves,
+every other installed one for the direction (`fallbacks`), and the page's seam
+(lib/mt.js) asks them in that order when one fails; the line names the one that
+made it, and the failure is written in this run's log (POST /mt/api/fault, and
+translate() here) -- the fault log a person can report from.
 
 MORE PROVIDERS FROM OUTSIDE lib/: the environment variable PARSEH_TRANSLATORS
 names provider modules by path (os.pathsep between them), registered after
@@ -84,7 +108,7 @@ ORDER = ("getmt",)
 ENV = "PARSEH_TRANSLATORS"
 
 MT_DIR = os.path.join(ROOT, "mt")
-PREFS = "translators.json"          # in MT_DIR: {"prefer": {"<a>-<b>": "<provider id>"}}
+PREFS = "translators.json"          # in MT_DIR: {"prefer": {"<a>-<b>": "<provider id>"}, "got": {"<provider id>": n}}
 URL = "/mt/"                        # where mt/ is served (serve.py STATIC_PREFIXES)
 
 _EXTRA = {}                         # path -> module, loaded once
@@ -109,13 +133,30 @@ def _extra():
     return out
 
 
-def providers():
-    """Every provider, in the registry's order: ORDER's, then PARSEH_TRANSLATORS's."""
+def every():
+    """Every provider Parseh knows, present on this machine or not, in the registry's order: ORDER's, then
+    PARSEH_TRANSLATORS's."""
     return [importlib.import_module(n) for n in ORDER] + _extra()
 
 
+def present(p):
+    """Does this provider exist on this machine (its `present()`, True where it has none)?"""
+    f = getattr(p, "present", None)
+    if f is None:
+        return True
+    try:
+        return bool(f())
+    except Exception:
+        return False
+
+
+def providers():
+    """The providers this machine has, in the registry's order."""
+    return [p for p in every() if present(p)]
+
+
 def get(pid):
-    """The provider of this id, or None."""
+    """The provider of this id on this machine, or None."""
     for p in providers():
         if p.PROVIDER["id"] == pid:
             return p
@@ -132,14 +173,49 @@ def _prefs_path():
     return os.path.join(MT_DIR, PREFS)
 
 
-def preferences():
-    """{"<a>-<b>": provider id}: the direction's chosen provider, where one was chosen."""
+def _read_prefs():
     try:
         with io.open(_prefs_path(), encoding="utf-8") as f:
-            got = json.load(f).get("prefer") or {}
-        return {k: v for k, v in got.items() if isinstance(k, str) and isinstance(v, str)}
-    except (OSError, ValueError, AttributeError):
+            got = json.load(f)
+        return got if isinstance(got, dict) else {}
+    except (OSError, ValueError):
         return {}
+
+
+def _write_prefs(data):
+    """Written whole and moved into place."""
+    os.makedirs(MT_DIR, exist_ok=True)
+    tmp = _prefs_path() + ".part"
+    with io.open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=1, sort_keys=True)
+    os.replace(tmp, _prefs_path())
+
+
+def preferences():
+    """{"<a>-<b>": provider id}: the direction's chosen provider, where one was chosen."""
+    got = _read_prefs().get("prefer") or {}
+    if not isinstance(got, dict):
+        return {}
+    return {k: v for k, v in got.items() if isinstance(k, str) and isinstance(v, str)}
+
+
+def got():
+    """{provider id: n}: the order the providers' gets ended in, the higher the later (n counts up)."""
+    out = _read_prefs().get("got") or {}
+    if not isinstance(out, dict):
+        return {}
+    return {k: v for k, v in out.items() if isinstance(k, str) and isinstance(v, int)}
+
+
+def note_got(provider_id):
+    """A get of this provider ended: it becomes the last got, and so the one in use for the directions it has
+    where nobody chose (the brief's default 2)."""
+    data = _read_prefs()
+    g = got()
+    g[provider_id] = max(g.values(), default=0) + 1
+    data["got"] = g
+    data.setdefault("prefer", preferences())
+    _write_prefs(data)
 
 
 def prefer(a, b):
@@ -148,28 +224,31 @@ def prefer(a, b):
 
 
 def set_prefer(a, b, provider_id):
-    """Choose a provider for a -> b ("" forgets the choice).  No page calls it yet: with one provider there is
-    nothing to choose.  Written whole and moved into place."""
-    got = preferences()
+    """Choose a provider for a -> b ("" forgets the choice): the Reading help page's choice.  Refused
+    (ValueError) for a provider this machine does not have, or that cannot have the direction."""
+    data = _read_prefs()
+    chosen = preferences()
     key = "%s-%s" % (a, b)
     if provider_id:
-        if get(provider_id) is None:
-            raise ValueError("no translator %r" % provider_id)
-        got[key] = provider_id
+        p = get(provider_id)
+        if p is None:
+            raise ValueError("no translator %r here" % provider_id)
+        if not _safe(p.can, a, b):
+            raise ValueError("%s has no %s-to-%s model" % (p.PROVIDER["name"], a, b))
+        chosen[key] = provider_id
     else:
-        got.pop(key, None)
-    os.makedirs(MT_DIR, exist_ok=True)
-    tmp = _prefs_path() + ".part"
-    with io.open(tmp, "w", encoding="utf-8") as f:
-        json.dump({"prefer": got}, f, indent=1, sort_keys=True)
-    os.replace(tmp, _prefs_path())
+        chosen.pop(key, None)
+    data["prefer"] = chosen
+    _write_prefs(data)
 
 
 def _ordered(a, b):
-    """The providers in the order they are asked for a -> b: the preferred one first, then the registry's."""
+    """The providers in the order they are asked for a -> b: the chosen one first, then the ones got later
+    before the ones got earlier, then the registry's order (a provider never got: after every one got)."""
     ps = providers()
     want = prefer(a, b)
-    return sorted(ps, key=lambda p: 0 if pid(p) == want else 1)      # stable: the registry's order otherwise
+    when = got()
+    return sorted(ps, key=lambda p: (0 if pid(p) == want else 1, -when.get(pid(p), 0)))     # stable otherwise
 
 
 def _safe(fn, *args, default=False):
@@ -255,23 +334,40 @@ def credit(p):
                  "engine": P.get("engine_name", ""), "engine_licence": P.get("engine_licence", "")}, **reliability(p))
 
 
+def _descriptor(p, a, b):
+    P = p.PROVIDER
+    m = _safe(p.about, a, b, default={}) or {}
+    out = dict(credit(p), runs=P.get("runs", "page"), engine_id=P.get("engine", ""), **{"from": a, "to": b})
+    out["model"] = "%s-%s%s" % (a, b, (" " + str(m["version"])) if m.get("version") else "")
+    out["built"] = m.get("built", "")
+    out["sentences"] = bool(P.get("sentences"))
+    out["needs"] = str(P.get("needs") or "")
+    out["join"] = ("" if join(b, ["a", "b"]) == "ab" else " ")
+    if out["runs"] == "page":
+        out["script"] = URL + "api/adapter/" + P["id"] + ".js"
+        out["files"] = _safe(p.files, a, b, default={}) or {}
+    return out
+
+
+def installed_for(a, b):
+    """Every provider here that has a -> b installed, in the order they are asked (the one in use first)."""
+    if not a or not b or a == b:
+        return []
+    return [p for p in _ordered(a, b) if _safe(p.can, a, b) and _safe(p.available, a, b)]
+
+
 def describe(a, b):
     """What the page's seam needs to translate a -> b, or None where nothing here does: who (provider, name,
     model, source, licence, engine) and how (runs: "page" with its adapter's address and files, or "server").
     `source` and `engine` are the very keys a model's meta.json gave the readers before a0.8.0 (lib/tex2html.py
     and youtube/lib/player.js draw "source · engine" under a machine's reading), so a reader built before the
     seam draws the provider's name too."""
-    p = serving(a, b)
-    if p is None:
+    ps = installed_for(a, b)
+    if not ps:
         return None
-    P = p.PROVIDER
-    m = _safe(p.about, a, b, default={}) or {}
-    out = dict(credit(p), runs=P.get("runs", "page"), engine_id=P.get("engine", ""), **{"from": a, "to": b})
-    out["model"] = "%s-%s%s" % (a, b, (" " + str(m["version"])) if m.get("version") else "")
-    out["built"] = m.get("built", "")
-    if out["runs"] == "page":
-        out["script"] = URL + "api/adapter/" + P["id"] + ".js"
-        out["files"] = _safe(p.files, a, b, default={}) or {}
+    out = _descriptor(ps[0], a, b)
+    # the ones that make the reading when this one fails (lib/mt.js), in the order they are asked
+    out["fallbacks"] = [_descriptor(p, a, b) for p in ps[1:]]
     return out
 
 
@@ -296,38 +392,114 @@ def translate(provider_id, a, b, texts):
         raise ValueError("texts must be a list of strings")
     if not (p.can(a, b) and p.available(a, b)):
         raise ValueError("%s has no %s-%s model here" % (p.PROVIDER["name"], a, b))
-    out = p.translate(a, b, texts)
-    return [str(x or "") for x in out]
+    if not p.PROVIDER.get("sentences"):
+        out = p.translate(a, b, texts)
+        return [str(x or "") for x in out]
+    pieces = cut(a, texts)
+    flat = [s for ps in pieces for s in ps]
+    said = [str(x or "") for x in (p.translate(a, b, flat) if flat else [])]
+    out, at = [], 0
+    for ps in pieces:
+        out.append(join(b, said[at:at + len(ps)]))
+        at += len(ps)
+    return out
+
+
+# ---------------------------------------------------------------- sentences, and what failed
+
+def cut(lang, texts):
+    """[[sentence, ...] per text]: each text cut into sentences by the cutter the books are cut with
+    (lib/draft.py `sentences`, the same for every script), for a translator that takes one sentence at a time.
+    A text with nothing in it is no sentence."""
+    import draft
+    return [draft.sentences(t or "") for t in texts]
+
+
+def join(lang, sentences):
+    """The translations of one text's sentences, as one line again."""
+    try:
+        import languages
+        spaced = languages.get_or_default(lang).spaced
+    except Exception:
+        spaced = True
+    return ("" if spaced is False else " ").join(s.strip() for s in sentences if s.strip())
+
+
+def fault(provider_id, a, b, error):
+    """A translator failed: one line in this run's log (lib/faultlog.py reads it into the report a person sends).
+    Never the text that was being translated."""
+    sys.stderr.write("[translators] %s failed on %s-%s: %s\n" % (
+        str(provider_id)[:40], str(a)[:12], str(b)[:12], " ".join(str(error).split())[:300]))
+    sys.stderr.flush()
 
 
 # ---------------------------------------------------------------- the reading help's door (Settings)
 
-def plan(a, b, probe=True):
+def _which(a, b, provider_id=None):
+    """The provider a get, a plan or a discard is for: the one named (refused where it cannot have a -> b
+    here), else offering()."""
+    if provider_id:
+        p = get(provider_id)
+        if p is None or not _safe(p.can, a, b):
+            raise SystemExit("no translator %r has a %s-to-%s model here" % (provider_id, a, b))
+        return p
     p = offering(a, b)
     if p is None:
         raise SystemExit("no translator has a %s-to-%s model" % (a, b))
-    return p.plan(a, b, probe=probe)
+    return p
 
 
-def build(a, b, say=print, progress=None, cancel=None):
-    p = offering(a, b)
-    if p is None:
-        raise SystemExit("no translator has a %s-to-%s model" % (a, b))
-    return p.build(a, b, say=say, progress=progress, cancel=cancel)
+def plan(a, b, probe=True, provider_id=None):
+    return _which(a, b, provider_id).plan(a, b, probe=probe)
 
 
-def discard(a, b):
-    p = offering(a, b)
-    return p.discard(a, b) if p is not None else 0
+def build(a, b, say=print, progress=None, cancel=None, provider_id=None):
+    p = _which(a, b, provider_id)
+    out = p.build(a, b, say=say, progress=progress, cancel=cancel)
+    if _safe(p.available, a, b):
+        note_got(pid(p))
+    return out
 
 
-def remove(a, b):
-    """Throw away every provider's a -> b: the door's Remove means "no model for this direction here"."""
+def discard(a, b, provider_id=None):
+    try:
+        p = _which(a, b, provider_id)
+    except SystemExit:
+        return 0
+    return p.discard(a, b) or 0
+
+
+def remove(a, b, provider_id=None):
+    """Throw away a -> b: the one translator named, or every one's ("no model for this direction here").  A
+    provider whose one download serves every direction (`shared`) throws it away everywhere."""
     freed = 0
     for p in providers():
+        if provider_id and pid(p) != provider_id:
+            continue
         if _safe(p.available, a, b):
             freed += p.remove(a, b) or 0
     return freed
+
+
+def rows(a, b):
+    """What the Reading help page shows for a -> b, one row per translator this machine has:
+    [{"provider", "name", "source", "licence", "runs", "needs", "shared", "memory", "can", "why_none",
+    "installed", "size", "in_use", "chosen", "reliability"...}], in the registry's order.  "in_use": the one that
+    makes the line today; "chosen": the person chose it for this direction."""
+    use = serving(a, b)
+    want = prefer(a, b)
+    out = []
+    for p in providers():
+        P = p.PROVIDER
+        ok = bool(a and b and a != b and _safe(p.can, a, b))
+        have = ok and _safe(p.available, a, b)
+        f = getattr(p, "why_none", None)
+        out.append(dict(credit(p), runs=P.get("runs", "page"), needs=str(P.get("needs") or ""),
+                        shared=bool(P.get("shared")), memory=int(P.get("memory") or 0), can=ok,
+                        why_none="" if ok else (_safe(f, a, b, default="") if f else ""),
+                        installed=bool(have), size=_safe(p.size, a, b, default=0) if have else 0,
+                        in_use=use is p, chosen=bool(want) and want == pid(p)))
+    return out
 
 
 def size(a, b):

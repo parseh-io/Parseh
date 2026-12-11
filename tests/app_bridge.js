@@ -29,6 +29,13 @@
      ParsehApp.setBackgroundSync(choice)        -> Promise<choice>        refused (rejects) for anything else
      ParsehApp.deviceId()                       -> string                 PARSEH_APP_DEVICE
      ParsehApp.version()                        -> "launcher"
+     ParsehApp.translator                       the app's translator (docs/app.md, "The app's translator"), there
+                                                ONLY when the test's config gives one: {table: {sentence: its
+                                                translation}, fail: "" | "memory" | "files" | "runtime"}.  about,
+                                                load, translate, unload answer from that table, in the page; a
+                                                sentence not in it answers "[<model>] <sentence>"; `fail` makes
+                                                load and translate reject with that code.  Every call is written
+                                                in window.__parsehTranslatorCalls
 
    `bytes` may be a Blob, an ArrayBuffer, a typed array, or a string (UTF-8 text). */
 (function () {
@@ -82,7 +89,41 @@
     });
   }
   var CHOICES = ['hourly-wifi', 'hourly-any', 'open-only'];
-  window.ParsehApp = Object.freeze({
+  function translatorOf(t) {
+    var calls = window.__parsehTranslatorCalls = [], loaded = '';
+    function refuse(code) {
+      var e = new Error(code === 'memory' ? 'There is not enough free memory on this device to load the translator.'
+                        : code === 'files' ? 'A file of the translator is missing or cannot be read.'
+                        : 'The translator stopped.');
+      e.code = code;
+      return Promise.reject(e);
+    }
+    function spec(s) { return s && typeof s === 'object' && s.kind ? null : 'a model\'s spec has a kind'; }
+    return Object.freeze({
+      about: function () { calls.push(['about']); return Promise.resolve({engine: 'onnxruntime', version: 'launcher', kinds: ['marian']}); },
+      load: function (model, s) {
+        calls.push(['load', model]);
+        if (spec(s)) return Promise.reject(new Error(spec(s)));
+        if (t.fail) return refuse(t.fail);
+        loaded = String(model);
+        return Promise.resolve(true);
+      },
+      translate: function (model, s, texts) {
+        calls.push(['translate', model, (texts || []).slice()]);
+        if (spec(s)) return Promise.reject(new Error(spec(s)));
+        if (!Array.isArray(texts)) return Promise.reject(new Error('texts is a list of strings'));
+        if (t.fail) return refuse(t.fail);
+        loaded = String(model);
+        var table = t.table || {};
+        return Promise.resolve(texts.map(function (x) {
+          x = String(x || '');
+          return !x ? '' : Object.prototype.hasOwnProperty.call(table, x) ? table[x] : '[' + model + '] ' + x;
+        }));
+      },
+      unload: function () { calls.push(['unload', loaded]); loaded = ''; return Promise.resolve(); }
+    });
+  }
+  var APP = {
     scanCode: function () { return call('scanCode', []); },
     pickFile: function (accept, multiple) {
       return call('pickFile', [accept || '', !!multiple]).then(function (got) {
@@ -119,7 +160,9 @@
     },
     deviceId: function () { call('deviceId', []); return String(cfg.deviceId || ''); },
     version: function () { call('version', []); return String(cfg.version || 'launcher'); }
-  });
+  };
+  if (cfg.translator) APP.translator = translatorOf(cfg.translator);
+  window.ParsehApp = Object.freeze(APP);
 
   /* WHAT ANDROID DOES TO A PAGE THAT THE PANEL STANDS IN FOR (tests/applaunch.mjs drives these): the app sent to the
      background and back -- document.visibilityState and visibilitychange as a WebView paused and resumed shows them,

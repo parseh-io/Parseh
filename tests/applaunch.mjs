@@ -234,7 +234,9 @@ export async function startDevice(opts = {}) {
                           {name: 'parseh_mode', value: 'mobile', url: dev.base}]);
     await ctx.exposeBinding('__parsehLauncher', (source, method, args) => bridgeCall(source, method, args, record));
     await ctx.addInitScript({content: 'window.__parsehLauncherConfig = ' + JSON.stringify(
-      {deviceId: dev.deviceId, version: 'launcher', headless: o.headless}) + ';\n' + bridge});
+      {deviceId: dev.deviceId, version: 'launcher', headless: o.headless,
+       // the app's translator, only where a suite asks for it (docs/app.md, "The app's translator")
+       translator: dev.translator || null}) + ';\n' + bridge});
     return ctx;
   };
   dev.newPage = async (form) => {

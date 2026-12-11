@@ -22,6 +22,9 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 //     sentence a person translated has no button; a meaning choice offers it only after the answer; the setting
 //     "lowest source" has its six sources and no machine's
 //  b) the same IN THE APP MODE (the real one: PARSEH_APP and its key) at a phone's width
+//  a2) two translators for Italian into English: the first in use whose engine fails (its bytes made up) gives way
+//     to the made-up one, whose line and words are shown and whose failure is in the log; then the made-up one
+//     preferred: every part of Words is its
 //  c) THE MODEL NOT HERE: no button and no line in the reader; the pair's page offers it with its size (the
 //     first translator's, Italian into English), its sheet the size and the room, and nothing is fetched
 //  d) AN INSTALL OF BEFORE THE SEAM: mt/ as a0.3.2 to a0.7.5 left it (mt/engine/, mt/it-en/): described at the
@@ -644,6 +647,24 @@ for (const preferred of [false, true]) {
     assert(credit.includes(NAME) && credit.includes(OWN_LINE) && !credit.includes(MOZ_NAME) && !credit.includes(MOZ_CREDIT),
            'the ⓘ sheet names the preferred translator and its own line: ' + credit);
     await st.keyboard.press('Escape');
+    await st.close();
+  } else {
+    // A TRANSLATOR THAT FAILS GIVES WAY (a0.8.3, more translators 5.1): the first translator is in use, and its
+    // engine -- bytes made up -- cannot start; the next installed one makes the line, the credit names that one, and
+    // the failure is in this run's log, without the sentence
+    const st = await open(ctx, '/words/it-en/study?topic=noun.artifact', 'study forno, the first fails');
+    const r = await studied(st);
+    eq(r.unit, 'forno', 'forno');
+    const go = st.locator('[data-wd-machine-go]');
+    await go.waitFor({timeout: 10000});
+    await go.click();
+    const line = st.locator('[data-wd-machine-line]');
+    await line.waitFor({timeout: 60000});
+    eq(await line.locator('bdi').innerText(), LINE, 'the first fails: the next installed translator makes the line');
+    eq(await line.locator('[data-wd-machine-warn]').innerText(), OWN_LINE, 'and its own words on its reliability are said');
+    const logged = log.join('');
+    assert(/\[translators\] mozilla failed on it-en: /.test(logged), 'the failure is in this run\'s log');
+    assert(!logged.includes(r.machine.text), 'and the sentence is not');
     await st.close();
   }
   await ctx.close();

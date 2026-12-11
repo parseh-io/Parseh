@@ -298,6 +298,123 @@ class Preference(Tree):
         self.assertEqual(translators.serving("it", "en").PROVIDER["id"], "mozilla")
 
 
+class MoreThanOne(Tree):
+    """a0.8.3, more translators (the brief's 5.1): which a machine has, the one got last in use when nobody chose,
+    removing the one in use, a translator that fails, sentences, and the Reading help page's rows."""
+
+    def test_a_provider_not_present_here_is_not_listed_offered_or_credited(self):
+        self.fake()
+        p = translators.every()[-1]
+        self.assertEqual(p.PROVIDER["id"], "fixedline")
+        with mock.patch.object(p, "present", lambda: False, create=True):
+            self.assertEqual([translators.pid(x) for x in translators.providers()], ["mozilla"])
+            self.assertIsNone(translators.describe("it", "en"))
+            self.assertIsNone(translators.get("fixedline"))
+            self.assertEqual([r["provider"] for r in translators.rows("it", "en")], ["mozilla"])
+            import notices
+            self.assertNotIn("model:fixedline", notices.credits())
+            with self.assertRaises(ValueError):
+                translators.set_prefer("it", "en", "fixedline")
+
+    def test_the_one_got_last_serves_where_nobody_chose(self):
+        old_install(self.mt)
+        self.fake()
+        self.assertEqual(translators.serving("it", "en").PROVIDER["id"], "mozilla", "nothing got: the registry's order")
+        translators.note_got("fixedline")
+        self.assertEqual(translators.serving("it", "en").PROVIDER["id"], "fixedline", "got last")
+        translators.note_got("mozilla")
+        self.assertEqual(translators.serving("it", "en").PROVIDER["id"], "mozilla")
+        translators.set_prefer("it", "en", "fixedline")
+        self.assertEqual(translators.serving("it", "en").PROVIDER["id"], "fixedline", "the person's choice first")
+        data = json.loads((self.mt / translators.PREFS).read_text(encoding="utf-8"))
+        self.assertEqual(data["prefer"], {"it-en": "fixedline"})
+        self.assertEqual(set(data["got"]), {"fixedline", "mozilla"})
+        translators.note_got("fixedline")
+        self.assertEqual(translators.preferences(), {"it-en": "fixedline"}, "a get keeps the choice")
+
+    def test_a_build_ends_with_the_provider_got_last(self):
+        old_install(self.mt)
+        self.fake()
+        translators.note_got("mozilla")
+        translators.build("it", "en", say=lambda *_: None, provider_id="fixedline")
+        self.assertEqual(translators.serving("it", "en").PROVIDER["id"], "fixedline")
+        with self.assertRaises(SystemExit):
+            translators.build("fa", "en", say=lambda *_: None, provider_id="fixedline")
+
+    def test_removing_the_one_in_use_leaves_the_next(self):
+        old_install(self.mt)
+        self.fake()
+        translators.set_prefer("it", "en", "mozilla")
+        self.assertEqual(translators.serving("it", "en").PROVIDER["id"], "mozilla")
+        translators.remove("it", "en", provider_id="mozilla")
+        self.assertFalse((self.mt / "it-en").exists(), "only the named one's files went")
+        self.assertEqual(translators.serving("it", "en").PROVIDER["id"], "fixedline")
+        self.assertEqual(translators.describe("it", "en")["fallbacks"], [])
+
+    def test_the_others_installed_are_named_to_fall_back_on(self):
+        old_install(self.mt)
+        self.fake()
+        d = translators.describe("it", "en")
+        self.assertEqual(d["provider"], "mozilla")
+        self.assertEqual([f["provider"] for f in d["fallbacks"]], ["fixedline"])
+        self.assertEqual(d["fallbacks"][0]["runs"], "server")
+        self.assertEqual(d["fallbacks"][0]["reliability"], "THE MADE-UP TRANSLATOR'S OWN LINE ON ITS RELIABILITY.")
+
+    def test_a_failure_is_written_in_the_log_without_the_text(self):
+        err = io.StringIO()
+        with mock.patch.object(sys, "stderr", err):
+            translators.fault("fixedline", "it", "en", RuntimeError("its runtime\nwent away"))
+        line = err.getvalue()
+        self.assertEqual(line, "[translators] fixedline failed on it-en: its runtime went away\n")
+
+    def test_a_sentence_translator_gets_sentences_and_its_answers_joined(self):
+        self.fake()
+        p = translators.get("fixedline")
+        asked = []
+        with mock.patch.dict(p.PROVIDER, {"sentences": True}), \
+                mock.patch.object(p, "translate", lambda a, b, t: asked.append(list(t)) or ["<%s>" % x for x in t]):
+            out = translators.translate("fixedline", "it", "en", ["Il forno è caldo. Ciao! Sì.", "", "Una frase"])
+            self.assertTrue(translators.describe("it", "en")["sentences"])
+        self.assertEqual(asked, [["Il forno è caldo.", "Ciao!", "Sì.", "Una frase"]], "one list, every sentence")
+        self.assertEqual(out, ["<Il forno è caldo.> <Ciao!> <Sì.>", "", "<Una frase>"])
+        self.assertEqual(translators.join("ja", ["犬です。", "猫です。"]), "犬です。猫です。", "no space where none is written")
+        self.assertEqual(translators.join("fa", ["یک.", "دو."]), "یک. دو.")
+        self.assertEqual(translators.cut("fa", ["سلام. خوبی؟"]), [["سلام.", "خوبی؟"]])
+
+    def test_a_get_or_a_removal_may_name_its_translator(self):
+        # the download doors' key (lib/lookuppage.py): "it-en" as before, "it-en~fixedline" for one translator's
+        import lookuppage
+        self.assertEqual((lookuppage.args_for("model", "it-en"), lookuppage.kwargs_for("model", "it-en")),
+                         (("it", "en"), {}))
+        self.assertEqual((lookuppage.args_for("model", "it-en~fixedline"),
+                          lookuppage.kwargs_for("model", "it-en~fixedline")),
+                         (("it", "en"), {"provider_id": "fixedline"}))
+        self.assertEqual(lookuppage.kwargs_for("corpus", "it-en"), {})
+        old_install(self.mt)
+        self.fake()
+        self.assertEqual(translators.plan("it", "en", probe=False, provider_id="fixedline")["download"], 0)
+        translators.remove("it", "en", provider_id="fixedline")
+        self.assertTrue((self.mt / "it-en").is_dir(), "the other translator's files stay")
+
+    def test_the_rows_of_the_reading_help_page(self):
+        old_install(self.mt)
+        self.fake()
+        rows = {r["provider"]: r for r in translators.rows("it", "en")}
+        self.assertEqual(list(rows), ["mozilla", "fixedline"], "the registry's order")
+        self.assertTrue(rows["mozilla"]["in_use"] and not rows["fixedline"]["in_use"])
+        self.assertTrue(all(r["installed"] and r["can"] and not r["chosen"] for r in rows.values()))
+        self.assertGreater(rows["mozilla"]["size"], 0)
+        translators.set_prefer("it", "en", "fixedline")
+        rows = {r["provider"]: r for r in translators.rows("it", "en")}
+        self.assertTrue(rows["fixedline"]["in_use"] and rows["fixedline"]["chosen"])
+        rows = {r["provider"]: r for r in translators.rows("fa", "en")}
+        self.assertFalse(rows["fixedline"]["can"])
+        self.assertFalse(any(r["in_use"] for r in rows.values()))
+        for r in rows.values():
+            for k in ("name", "source", "licence", "runs", "needs", "shared", "memory", "why_none", "reliability"):
+                self.assertIn(k, r)
+
+
 class MadeUp(Tree):
     """The made-up provider, registered by the environment alone."""
 

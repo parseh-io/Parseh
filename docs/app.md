@@ -130,6 +130,7 @@ launcher's door to a real phone) the page does what it does in a browser. Pages 
 | `backgroundSync()` | `Promise<"hourly-wifi" \| "hourly-any" \| "open-only">` | the person's choice (3A); the app always syncs at once when opened | `null` |
 | `setBackgroundSync(choice)` | `Promise<choice>` | stores the choice and schedules by it; anything else rejects | rejects: only the app syncs in the background |
 | `player` | an object, or absent | the video door's YouTube player in a WebView of the app's own (a0.8.3, *The video door's player*, below); absent in an app that does not offer it | absent: the door embeds YouTube in the page, as before |
+| `translator` | an object, or absent | the app's own translator: OPUS-MT's models run by ONNX Runtime inside the app (a0.8.3, *The app's translator*, below); absent in an app that does not offer it | absent: the translator is not listed and not used on that device |
 
 `bytes` is a `Blob`, an `ArrayBuffer`, a typed array or a string (UTF-8 text). The request/response calls except `deviceId()` and
 `version()` answer a Promise, because on Android each crosses to Kotlin and back (`@JavascriptInterface` plus a
@@ -283,6 +284,35 @@ be fetched* on `failed`, *YouTube's player has not arrived yet* after 25 s witho
 codes in the same words; **Try again** opens the player anew.
 
 The app's address never reaches the page, so nothing Parseh stores, syncs or exports holds it.
+
+### The app's translator (a0.8.3)
+
+**`ParsehApp.translator` is there only when the app can run it** (ONNX Runtime's Android library in the app, and
+the app's code for Marian models). Without it — an older app, a browser, the internal launcher without its
+stand-in — the translator that needs it (lib/translators.py `needs: "app"`) is not listed on the device's Reading
+help and is never asked: `lib/mt.js` passes it by, and the next installed translator for the direction, if any,
+makes the line. So a page newer than the app, or an app without the library, simply does not offer it.
+
+The page never names the engine: it calls `ParsehMT.reading` as everywhere, and the provider's page-side adapter
+calls these. **The page sends text and gets text**: cutting into sentences is done before (the computer's cutter,
+`POST /mt/api/cut`, on the device's own server), and the tokenising, the search for the best output and the
+memory are the app's.
+
+| call | answers | what it does |
+|---|---|---|
+| `about()` | `Promise<{engine, version, kinds}>` | what the app can run: `engine` `"onnxruntime"`, its `version`, `kinds` the model kinds it can decode (`["marian"]`) |
+| `load(model, spec)` | `Promise<true>` | loads one model ahead of its first sentence. `model` is the model's folder **relative to Parseh's home on the device** (`mt/opusmt/<id>`), which the app reads from disk itself (the files never cross the bridge); `spec` is the model's facts, from the `meta.json` in that folder: `kind` (`"marian"`), the file names of the encoder, the decoder, the SentencePiece models and the vocabulary, `pad_id`, `eos_id`, `decoder_start_id` (the pad token: it is barred from the output), the target-language token where the model is multilingual (`">>fas<<"`, else `""`), `max_ratio` (the output's length cap, in tokens per token of input, with `max_len` beside it), `beams`, `no_repeat_ngram`. **One model in memory at a time**: loading another lets the first go |
+| `translate(model, spec, texts)` | `Promise<string[]>` | translates each string of `texts` (each one sentence), loading the model first if it is not loaded; one answer per text, in order, `""` for an empty text. Never on the main thread; one call at a time (a second waits for the first). The same sentence gives the same answer every time (beam search, no sampling) |
+| `unload()` | `Promise` | lets the model go. The app also does on its own when the system asks for memory, and after `idle` minutes unused (10) |
+
+**When it fails** each call rejects with an `Error` whose `message` is a sentence a person can read and whose
+`code` says why: `"memory"` (not enough free memory to load it: the device's page says so, and nothing is
+loaded), `"files"` (a file missing or unreadable: the Reading help offers to get it again), `"runtime"`
+(anything else). The page's seam writes the failure in the log (`POST /mt/api/fault`) and asks the next installed
+translator.
+
+The launcher's stand-in (`tests/app_bridge.js`) offers `translator` only when its test asks for it, and answers
+from a table the test gives, so that the whole Parseh side is tested without the app.
 
 ### `window.ParsehPage`: what the app may ask of the page
 
