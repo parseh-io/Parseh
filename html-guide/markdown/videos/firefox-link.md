@@ -38,7 +38,8 @@ than the one installed, the same row says **Update the extension**.
 
 If you later take away the extension's access to YouTube's pages (Firefox's
 add-on page, **Permissions**), the video plays in Parseh's own player again
-and the **⚙** panel says why; the extension's own page (its **Preferences**
+and the **⚙** panel says why (it offers no choice of where they play until
+the access is back); the extension's own page (its **Preferences**
 in `about:addons`) has a button that allows it again.
 
 ## Playing a video
@@ -47,7 +48,8 @@ With the extension installed, the box where the video would be is a small
 panel:
 
 - **Play on YouTube ↗** opens the video's page on YouTube in a new tab, at
-  the place Parseh's page is at (click a line first to start there).
+  the place Parseh's page is at (click a line first to start there). Until
+  that tab answers, the panel says it is waiting for it.
 - Put the two tabs **side by side**: Firefox's split view, or the YouTube
   tab dragged out into a window of its own beside Parseh's.
 - **Press play on YouTube** the first time: Firefox starts a video only after
@@ -75,7 +77,9 @@ and Parseh waits; nothing Parseh asks is done to the YouTube tab meanwhile.
 After a reload, Parseh's page links again to the YouTube tab that is
 already open on the video. When the link is lost — the YouTube tab was
 closed, or went to another video — the panel says so and offers **Open it
-again ↗** and **Play here instead**; it never starts a player by itself.
+again ↗** (or, for a tab that went to another video and is still open, **Open
+this video on YouTube ↗**) and **Play here instead**; it never starts a player
+by itself.
 
 **Play here instead** pauses the YouTube tab and brings Parseh's own
 player back, in this page and the next ones. The **⚙** panel's

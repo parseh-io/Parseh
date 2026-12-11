@@ -684,6 +684,9 @@ def player_page(vid):
     # the header's credit links it, and the phone, whose header has no room for the credit, has it in the gear
     chan_url = "" if cfg["local"] else channel_url_ok(meta.get("channel_url"))
     cfg["channel_url"] = chan_url
+    # how long video.json says the video is, in seconds (0 where it does not say): the clock of a video playing in a
+    # YouTube tab shows it before that tab has answered, as every other clock of the door does (a0.8.3 review)
+    cfg["duration_s"] = _duration_s(meta.get("duration"))
     # inside a <script>, the one sequence that could end it early
     if not film:
         _streamed(cfg, meta)
@@ -715,6 +718,17 @@ def player_page(vid):
     return (page.replace("__YTFRANK__", cfg_js)
                 .replace("__BASE__", BASE).replace("__APP__", APP_NAME))
 
+
+
+def _duration_s(text):
+    """'0:48', '12:05' or '1:02:03' -> seconds; anything else -> 0."""
+    parts = str(text or "").strip().split(":")
+    if not 2 <= len(parts) <= 3 or not all(p.isdigit() for p in parts):
+        return 0
+    n = 0
+    for p in parts:
+        n = n * 60 + int(p)
+    return n
 
 
 def _streamed(cfg, meta):

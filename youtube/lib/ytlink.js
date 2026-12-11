@@ -85,6 +85,7 @@
 
   /* ---- the panel and the wire ---- */
   var mode = 'undecided', ctl = null, box = null, ui = {}, link = 'none', why = '', adOn = false, refused = false;
+  var opening = false;           // "Play on YouTube" pressed, and the tab has not answered yet
   var lastRate = null, lent = null;
 
   function fmt(t) {
@@ -119,6 +120,9 @@
     ['mousedown', 'focus', 'click'].forEach(function (n) {
       ui.open.addEventListener(n, function () { ui.open.href = watchUrl(); });
     });
+    // AND THE PRESS IS SEEN (a0.8.3 review): the panel stood as it was until the tab answered, as if nothing had
+    // happened.  From the press until the link (or a loss), it says what it is waiting for
+    ui.open.addEventListener('click', function () { if (link !== 'linked') { opening = true; paint(); } });
     ui.here = el('button', 'ytl-here', 'Play here instead');
     ui.here.type = 'button';
     ui.here.addEventListener('click', function () { playHere(); });
@@ -144,6 +148,8 @@
         : refused ? 'Press play on YouTube once'
         : 'Linked to YouTube · ' + fmt(h.getCurrentTime()) + (h.getDuration() ? ' / ' + fmt(h.getDuration()) : '') +
           ' · ' + (STATE_WORDS[h.getPlayerState()] || '');
+    } else if (opening) {
+      say = 'Opened on YouTube — waiting for that tab to answer…';
     } else if (link === 'lost') {
       say = why === 'moved' ? 'The YouTube tab went to another video, so Parseh no longer follows it.'
                             : 'The YouTube tab was closed, so Parseh no longer follows it.';
@@ -151,11 +157,14 @@
     if (ui.say.textContent !== say) ui.say.textContent = say;
     ui.say.hidden = !say;
     ui.open.hidden = linked;
-    ui.open.textContent = link === 'lost' ? 'Open it again ↗' : 'Play on YouTube ↗';
+    // the tab that went to another video is still open: what is offered is this video on YouTube, not "again"
+    ui.open.textContent = link === 'lost' ? (why === 'moved' ? 'Open this video on YouTube ↗' : 'Open it again ↗')
+                                          : 'Play on YouTube ↗';
     ui.hint.hidden = linked;
   }
   function onMessage(d) {
     if (mode !== 'tab' || !ctl) return;
+    if (d.kind === 'linked' || d.kind === 'lost') opening = false;
     if (d.kind === 'linked') {
       link = 'linked'; why = ''; refused = false;
       // the tab never saw what was asked of it before: the speed this page wants goes to it now
@@ -196,6 +205,8 @@
     // ready at once: the page can be moved about before the tab is there, and "Play on YouTube" opens it there
     var m = /^#t=(\d+(?:\.\d+)?)$/.exec(location.hash || '');
     if (m) c.push({t: parseFloat(m[1])});
+    // its length as video.json has it, until the tab reports YouTube's own
+    if (cfg().duration_s > 0) c.push({d: cfg().duration_s});
     c.ready();
   }) : null;
 
@@ -293,9 +304,12 @@
       {id: 'ytwhere', kind: 'choice', kept: 'device', label: 'YouTube videos play',
        help: 'In a YouTube tab: the video plays on YouTube’s own page beside Parseh, linked by the Parseh link ' +
              'extension, and the transcript follows it. Here: in YouTube’s player inside this page.',
-       when: function () { return !!hello && possible(); },
+       // offered only where a YouTube tab can be had: without its access to YouTube's pages the video plays here
+       // whatever was chosen, and the row said "in a YouTube tab" over a video playing here (a0.8.3 review) --
+       // the note below says why instead
+       when: function () { return !!hello && hello.access && possible(); },
        options: [{value: 'tab', label: 'in a YouTube tab'}, {value: 'here', label: 'here'}],
-       get: function () { return mode === 'tab' ? 'tab' : choice(); },
+       get: function () { return mode === 'tab' ? 'tab' : mode === 'here' ? 'here' : choice(); },
        set: setChoice},
       {id: 'ytaccess', kind: 'note', label: 'Parseh link',
        text: 'The Parseh link extension may not read YouTube’s pages, so the video plays here. Open the ' +
