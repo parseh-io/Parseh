@@ -518,8 +518,8 @@ async function bin() {
   check('the deck is gone from its place, into the bin', (await get('/exercises/api/decks/english/moved-here')).status === 404);
   await dev.open('/m/settings/holds/'); await settle(p, 1500);
   await waitFor(() => document.querySelector('[data-putback]'), null, 15000, 'Put back');
-  await measure('phone: Settings, Recently deleted decks');
-  await shot('phone--21-bin', 'Settings: Recently deleted decks, Put back');
+  await measure('phone: Settings, Recently deleted exercise decks');
+  await shot('phone--21-bin', 'Settings: Recently deleted exercise decks, Put back');
   await tap('[data-putback]');
   await waitFor(() => !document.querySelector('[data-putback]'), null, 10000, 'put back');
   check('decision 8: Put back brings the deck back whole', (await itemsOf('english/moved-here')).length === n, String(n));

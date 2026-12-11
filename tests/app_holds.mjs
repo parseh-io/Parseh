@@ -376,6 +376,13 @@ w.close(); print('1')`, Pt);
   await sleep(400);
   const order = await page.evaluate(() => [...document.querySelectorAll('.ah-holdlist .ah-thing:not(.tb-out):not(.tb-folded) .as-dim')].map(x => x.textContent));
   assert(order.length >= 2 && order.every(x => /^Book · /.test(x)), 'the books shown, each with its size and state: ' + order.join(' | '));
+  // T4 (the owner, 2026-12-11): one name for the kind, "Exercise decks", in the rows and the bin as in the Kind filter
+  await page.locator('select[data-tb-f="kind"]').selectOption('deck');
+  await sleep(400);
+  const deckRows = await page.evaluate(() => [...document.querySelectorAll('.ah-holdlist .ah-thing:not(.tb-out):not(.tb-folded) .as-dim')].map(x => x.textContent));
+  assert(st.kinds.some(k => /^Exercise decks · [1-9]/.test(k)) && deckRows.length >= 1 && deckRows.every(x => /^Exercise deck · /.test(x)),
+         'the decks\' rows say their kind "Exercise deck": ' + deckRows.slice(0, 3).join(' | ') + ' (kinds: ' + st.kinds.join(' | ') + ')');
+  eq(await page.evaluate(() => document.querySelector('[data-bin] h3').textContent), 'Recently deleted exercise decks', 'the decks\' bin says the kind\'s one name');
   await page.locator('select[data-tb-f="kind"]').selectOption('');
   await shot('settings-holds');
 

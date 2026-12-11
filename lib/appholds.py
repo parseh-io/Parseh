@@ -597,7 +597,7 @@ def new():
 
 def set_mode(mode):
     """The pairing's answer, or Settings' Change: nothing is taken away (decision 5); "chosen" for the first time
-    ticks the rule *Every language · Decks* (decision 8); what is on the computer now is not "new" (decision 9)."""
+    ticks the rule *Every language · Exercise decks* (decision 8); what is on the computer now is not "new" (decision 9)."""
     X = _X()
     h = X.holding()
     kw = {"mode": mode, "seen": time.time(), "offered": True}

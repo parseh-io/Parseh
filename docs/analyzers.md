@@ -125,6 +125,11 @@ piece above the page (`lib/tasklist.js`) never repeats the job the page draws it
 is in the first language here that has one (German *Wir essen zu Hause*, French, Italian, Spanish, English); a
 language with none says the example is English's.
 
+**Decided with the owner (2026-12-11).** *Start again* here begins the install from the start, since pip cannot
+resume, under the same name as the downloads that resume: one name for one action; its note says so (*an install
+cannot go on from where it was*, `getanalysis.STOPPED`), and what was finished before it is kept (S3). Chinese's word models (`lib/analyzer_native.py`) have *Remove* in the app
+only; a computer keeps them with this analyzer, by design (S1).
+
 LINDAT's old `/xmlui/bitstream/handle/...` addresses now answer an HTML page with status 200, which
 is why models are pinned by bitstream id, size and hash; the size and the hash catch that page.
 

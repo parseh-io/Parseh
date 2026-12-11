@@ -286,6 +286,9 @@ see-through box, so its words are read whatever the player shows under it; it sc
 picture; where YouTube's error says the video can still be watched on youtube.com (codes 5, 101, 150) it carries
 **Watch it on YouTube ↗** — the app shows no note under the player, so the box is the way there — and the line
 about Tailscale's DNS is in it, as on every device that is not the computer itself (a0.8.3 review).
+**Decided with the owner (2026-12-11)**: the app's ⚙ *This video* does not always offer *Watch it on YouTube*; his
+earlier decision keeps the note and its link out of the app, and the box of a refused video (codes 5, 101, 150)
+carries the link (V1).
 
 The app's address never reaches the page, so nothing Parseh stores, syncs or exports holds it.
 

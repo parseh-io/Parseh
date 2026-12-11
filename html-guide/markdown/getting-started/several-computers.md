@@ -336,9 +336,10 @@ computer stays: the sheet says *Only on this device*.
 
 **Rules.** With **What I choose**, Settings has a grid of languages and kinds:
 tick *Persian · Books* and every Persian book comes, now and when the computer
-gains one. Decks of every language are ticked to begin with. Unticking takes
-nothing away. A thing outside every rule is said, not sent: the shelf shows
-**1 new on Desk computer** and marks its card *New*.
+gains one. Exercise decks of every language are ticked to begin with. Unticking
+takes nothing away. A thing outside every rule is said, not sent: the shelf shows
+**1 new on Desk computer** and marks its card *New*. What the computer held when
+you paired is not new.
 
 **One list.** Settings → What this device holds lists every thing, here and on
 the computer, with its state and size, the total and the room free; what is
@@ -351,7 +352,7 @@ pairs and Settings → What this device holds — has the same bar at its head:
 - **Find by title or language.** Type: the list shows only what matches, as you
   type. A language’s name in English or in its own script finds its things.
 - **The chips.** **Every language ▾** picks one language; in Settings,
-  **Every kind ▾** picks books, videos, documents, decks or Words pairs. **On this
+  **Every kind ▾** picks books, videos, documents, exercise decks or Words pairs. **On this
   device**, **Without its recordings** (a video: *Without its film*) and **On Desk
   computer** show one state; tap the chip again to show them all. **3 new on Desk
   computer** shows what came onto the computer since you last looked. Each chip

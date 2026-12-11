@@ -580,6 +580,14 @@ Each browser warns once about the
 certificate; accept it. `../serve.sh cert` makes a fresh one if the
 machine's addresses change.
 
+## The header on a computer
+
+The player's header holds its buttons on one row; the title (in the video's language, then in Latin letters) and
+the channel, its link to YouTube in the accent, follow them. Below 1760 px the bar leaves the title under 300 px,
+so there the title and the channel are the header's last line, the whole width (`lib/style.css`, `@media
+(max-width:1759px)`), and the transcript gives up that line's height. **Decided with the owner (2026-12-11)**: the
+extra line below 1760 px is accepted, rather than fewer buttons in the bar (V2).
+
 ## Layout
 
 ```
