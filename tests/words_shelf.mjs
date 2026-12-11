@@ -75,9 +75,19 @@ async function study(ctx, query = '') {
 const fromIt = (got, name) => got.filter(x => x.ref.startsWith(`chunk:${name}:`));
 const shows = (got, texts) => got.filter(x => texts.some(t => x.text.includes(t)));
 
-async function buildAgain(page) {
+async function buildAgain(page, said = false) {
   const was = (await env.api('/words/api/build?code=it&gloss=en')).json.build || {};
   await page.locator('[data-wd-shelf-build]').click();
+  if (said) {
+    // WHILE IT BUILDS THE PAGE SAYS SO (the phase-2 review's A 5): not "Ready" nor "does not follow this choice yet"
+    // with a live Build it again -- the practice pack's card says it is building, the books card that it will follow
+    await until(() => page.locator('[data-pack-state="building"]').isVisible(), 20000, 'the card saying it builds');
+    eq(await page.locator('[data-pack-state="building"]').textContent(),
+       'Building the practice pack again. The pack here still works until the new one is ready.', 'building: the card says so');
+    eq(await page.locator('[data-pack-state="current"], [data-pack-state="behind"]').count(), 0, 'building: no "Ready", no "behind"');
+    await until(() => page.locator('[data-wd-shelf-rebuild][data-building]').isVisible(), 20000, 'the books card saying it follows');
+    eq(await page.locator('[data-wd-shelf-build]').count(), 0, 'building: no second Build it again');
+  }
   await until(async () => {
     const b = (await env.api('/words/api/build?code=it&gloss=en')).json.build || {};
     if (b.state === 'failed') throw Error('FAIL: the build failed: ' + (b.error || b.line));
@@ -98,6 +108,9 @@ try {
     'Un buon film video · 2 sentences in the pack', 'Un film tradotto male video · 5 sentences in the pack'],
      'each says what it gives');
   eq(await goneSaid(page, 'study'), 'Every word still has a sentence.', 'nothing left out yet');
+  // one label for one control (the phase-2 review's A 11): each part's Books only says when it acts
+  eq(await page.locator('[data-wd-shelf-videos="off"]').allTextContents(),
+     ['Books only: leave out every video now', 'Books only: leave out every video at the next build'], 'each Books only says when');
   assert(await page.locator('[data-wd-shelf-rebuild]').count() === 0, 'the pack follows the choice: no Build again');
   await shot(page, 'shelf-default');
   let got = await study(ctx, '?topic=video%3Avbad&only=1');
@@ -124,8 +137,9 @@ try {
   console.log('c)  at the build: the bad video unticked, Build again');
   await act(page, box('build', BAD), 'build', {[BOOK]: true, [GOOD]: true, [BAD]: false}, 'kept unticked');
   eq(await page.locator('[data-wd-shelf-rebuild] .wd-warn').textContent(), 'The pack does not follow this choice yet.', 'Build again offered');
+  eq(await page.locator('[data-wd-shelf-build]').textContent(), 'Build it again', 'named as the practice pack\'s own button (A 10)');
   await shot(page, 'shelf-build-untick');
-  await buildAgain(page);
+  await buildAgain(page, true);
   await page.close();
   page = await card(ctx, 'pair after the build');
   eq(await ticks(page, 'study'), {[BOOK]: true, [GOOD]: true}, 'the pack holds the book and the good video only');

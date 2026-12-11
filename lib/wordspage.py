@@ -260,6 +260,8 @@ def gloss_state(code, gloss, on_device=None):
         ps = wordjobs.pack_state(code, gloss).get("state")
     except Exception:                                          # noqa: BLE001 -- a state is a courtesy
         ps = "missing"
+    if ps == "behind":                                         # the phase-2 review's A 4: said wherever the pack is
+        return {"state": "pack", "say": "a pack is here, out of date" + ("" if dev else ": build it again")}
     if ps in ("current", "behind"):
         return {"state": "pack", "say": "a pack is here"}
     if dev:
@@ -745,17 +747,30 @@ def overview(glossed=None, now=None):
         row = dict(lang_view(L), glossed=g, pairs=pairs, due=sum(p["due"] for p in pairs))
         if dev:
             row["here"] = _here(L.key, g)
+        elif pairs:
+            # a computer's row says a pack built by older rules (the phase-2 review's A 4), as its pair page does;
+            # of a pack up to date it says nothing
+            behind = _here(L.key, g, offers=False)
+            if behind:
+                row["here"] = behind
         rows.append(row)
     return {"ok": True, "languages": rows, "due": stats["due"],
             "glosses": [lang_view(G) for G in languages.LANGS.values()]}
 
 
-def _here(code, gloss):
+def _here(code, gloss, offers=True):
     """On a device, what the hub's row of a language says (the UI review's finding 2): {"pack": its pack is here} or
-    {"offered": the paired computer that offers one, "size"}, or None."""
+    {"offered": the paired computer that offers one, "size"}, or None.  A pack that is behind says so, with what brings
+    it up to date (the phase-2 review's A 4): {"pack": True, "behind": "build" | "sync" | "maker"}.  On a computer
+    (`offers` False) only a pack that is behind is said."""
     try:
         import wordjobs
-        if wordjobs.pack_state(code, gloss).get("state") in ("current", "behind"):
+        ps = wordjobs.pack_state(code, gloss)
+        if ps.get("state") == "behind":
+            return {"pack": True, "behind": ps.get("action") or "build"}
+        if not offers:
+            return None
+        if ps.get("state") == "current":
             return {"pack": True}
         import syncpacks
         offers = syncpacks.offers(code, gloss)
@@ -1804,7 +1819,9 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
         # {"verdict", "spelling"} (a0.8.3, fixes.md 13 `fold`): `spelling` true is "right, mind the spelling" -- right
         # but for an accent, a hamza's seat, ة, the nukta or Turkish's dotless ı; the page says so with the answer
         d = wordgen.judge_detail(lang, [str(a) for a in accept], [str(n) for n in near], typed)
-        return h.send_json({"ok": True, "verdict": d["verdict"], "spelling": bool(d.get("spelling"))})
+        # `spoken` (the phase-2 review's A 2): a "near" that is the same word as it is said, not another word
+        return h.send_json({"ok": True, "verdict": d["verdict"], "spelling": bool(d.get("spelling")),
+                            "spoken": bool(d.get("spoken"))})
     code, gloss = pair_of(body)
     if what == "next":
         started()

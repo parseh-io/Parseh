@@ -1559,7 +1559,10 @@ but for the spelling, near but for the spelling (near), a spoken twin (near), ty
 `spoken_twin` -- Persian by the tables the reader's spoken pass reads (`spoken_formal`: a word's row of
 `lib/lang/fa.spoken.words.tsv`, a verb's forms through `lib/spokenverb.py`), both ways (کارخونه typed for
 کارخانه, یک typed for یه); Turkish by the rule for -yor (`_tr_spoken`: geliyom for geliyorum). No other
-language has such tables: nothing changes there.
+language has such tables: nothing changes there. The judge door answers it with `"spoken": true`
+(`judge_detail`), and the page says what it is -- "The same word, spelt as it is said or as it is written: type it
+as it is spelt here." -- never "another word"; a `near` of either kind is drawn as a second try (`.dk-result.near`,
+the text's colour), never in the error's red (the phase-2 review's A 2).
 The dictionary's own fold (`lookup._fold`) is unchanged: the pack's keys are made with it.
 
 As built (lane D):
@@ -1998,8 +2001,9 @@ As built (lane D). The module docstring lists the API; what a later lane needs t
   exercise's `data-hint-used` is touched, and a right answer after it is still Good. On forms 1, 2 and 5
   only (wordgen: build the sentence's pieces are the controls; the full sentence's target sentence is the
   answer), and the harder word is never one of the bank's or the choice's wrong answers.
-- **Sentences with no translation** (workstream 5): Settings' *lowest source* lists six (5 "… and sentences
-  with no translation, with the dictionary's meaning", 6 "… and the word alone: everything"). The pair's
+- **Sentences with no translation** (workstream 5): Settings' *lowest source* lists six (5 "Down to sentences
+  with no translation, with the dictionary's meaning", 6 "Everything, the word alone too": each says itself with
+  the list closed, the phase-2 review's B 33). The pair's
   page's *what the pack has* names them and how many words they help ("sentences with no translation, shown
   with the dictionary's meaning (N words had too few translated ones)", from `used.solo` and
   `has.solo_words`). A word's page shows such a sentence with "No translation: the exercise shows the
@@ -2196,7 +2200,7 @@ newer change wins); no new unit, no format raise (`PACK_FORMAT` stays 3).
   it gives no topic. Every build reads it, the automatic rebuild after the sentences are fetched again
   (`wordspage.rebuild_after_corpus`) included. The pack says what it left out: `meta.shelf_off` (JSON `{topic: title}`,
   additive; a pack built before has none, read as nothing left out). Changing the choice does not make the pack
-  behind (`wordjobs._behind` does not look at it): the page offers **Build again** ("The pack does not follow this
+  behind (`wordjobs._behind` does not look at it): the page offers **Build it again** ("The pack does not follow this
   choice yet.") while a book or video ticked is not in the pack or one unticked is (a video glossed later under Books
   only is out either way).
 - **Afterwards: `shelf_study`** (default the same). A filter at study time over the pack as it is, as the bad-sentence
@@ -2211,11 +2215,13 @@ newer change wins); no new unit, no format raise (`PACK_FORMAT` stays 3).
   brought in as new: `_new_candidates`). The page counts these words: "12 words have no sentence left".
 - **The page** (`words.js shelfCard`, a folded card "Your books and videos" after the topics on the pair's page; its
   data from `GET /words/api/shelf`, `wordspage.shelf_view`): **In the pack now** lists the books and videos the pack
-  holds, a box each (ticked = used), with the sentences it gives in the pack, **Books only: leave out every video** /
+  holds, a box each (ticked = used), with the sentences it gives in the pack, **Books only: leave out every video now** /
   **Use every video**, and the count of words with no sentence left; a change is saved at once (`settings`
   `shelf_study`) and counted again. On a computer, **At the next build** lists the glossed books and videos on the
   shelf in this pair (`wordpack.shelf_list`: each with its glossed chunks, and whether the pack holds it), a box each,
-  the same two buttons, saved at once (`shelf_build`), and **Build again** when the pack does not follow it. A device shows only the first part (it builds nothing). With Books only on, each part says "A video you
+  the same two buttons (its own **Books only: leave out every video at the next build**), saved at once
+  (`shelf_build`), and **Build it again** when the pack does not follow it; while a build runs, a line that it will
+  follow the choice instead. A device shows only the first part (it builds nothing). With Books only on, each part says "A video you
   gloss later is left out too."
 - Tests: `tests/test_wordshelf.py` (the choice, the build, the filter, the count, `pair.json` through the sync),
   `tests/words_shelf.mjs` (`tests/words_shelf_harness.py`: Italian–English built by the real builder with a book and
@@ -2619,6 +2625,41 @@ pack, opened against the rules-2 pack of the same pair) and, the other way, by `
 `test_progress_survives_the_meanings_that_come_back` (a store written against a pack assembled with rule B on,
 opened against one with it off: the meaning that comes back splits the word, each part takes the word's state, one
 live card per meaning, the history and its refs kept).
+
+### The phase-2 review's mends (a0.8.3, `TODOs/phase2/mend-words.md`)
+
+- **A press is never lost** (A 1): the answer is written by the server (`/words/api/answer`), which takes a moment on
+  a big pack (1.3 s, once 6 s, measured on the evaluation's Persian pack). Meanwhile **I was right** / **I meant this
+  one** is disabled and `aria-busy` (taken, not pressed twice), and a **Next** pressed before the answer is written
+  goes on once it is (`cur.nextAfter`); the line on when "I was right" applies goes once it was pressed.
+- **The verdict in view** (A 6, B 25): after Check the page scrolls so that the verdict and the lines after it (the
+  correction, the line on "I was right", the picture after the answer) end above the answer bar, fixed on a phone
+  (`verdictInView`), never so far that the verdict's first line leaves the top.
+- **One letter off says when "I was right" applies** (A 14), as a miss on a gap or a built sentence does.
+- **A pack that is behind is said on the hub** (A 4): `overview`'s row `here` on a computer too, only then:
+  `{"pack": true, "behind": "build" | "sync" | "maker"}` ("pack behind: build it again", "… the next sync brings it
+  up to date", "… its computer builds it again"); the pair chooser's state says "a pack is here, out of date".
+- **A build running says so** (A 5): with a build live the practice pack's card says "Building the practice pack
+  again. The pack here still works until the new one is ready." (`data-pack-state="building"`) instead of Ready or
+  behind, and the books card's "does not follow this choice yet" with its button is replaced by "The pack is being
+  built again, and follows this choice once it is ready." Its button is **Build it again**, the practice pack's name
+  for the same act (A 10), and each part's **Books only** says when it acts (A 11).
+- **A tap's fetch from a computer** (item 19; B 1, B 2, B 4, B 5, B 8): the line counts what arrived from its start
+  (`syncpacks._part_size`: Start again and a restart go on from the part, never "1 KB of 12 MB"); it says only
+  "Arriving" under its heading "Getting the practice pack from …"; with no piece for `SILENT_SAY` (6) seconds it says
+  "<computer> has not answered for N s: waiting for it, and what arrived is kept"; while a fetch of a computer is
+  stopped or failed, that computer's "Get it from …" is not offered beside its Start again.
+- **A machine's reading that could not be made is said under its button, and stays** (B 14): "The machine’s reading
+  could not be made: this browser cannot reach Parseh just now. Press the button again once it can." (offline), or
+  the translator's own reason (`data-wd-machine-failed`); a reading made later takes it away. The ⓘ sheet says a
+  reading of a translator that runs in the page was made "in this browser" (B 17; `ParsehMT`'s `by.runs`).
+- **The transliteration line whole after the answer** (B 20): `after.translit` (wordgen, forms 1 and 2), the line
+  with the answered word's sound in place of its gap; nothing of it before the answer. An unread "…" before a
+  full stop keeps a thin space (B 21).
+- **A letter's numeral is a letter** (B 19, `lookup._tier_of`): pos `symbol` goes last with `character` and
+  `letter` in a language written with spaces -- Arabic و read "wāw" (the numeral six) for the conjunction "wa".
+- **A quoted title in its own direction** (B 30): each “title” of a collection's credit on the ⓘ sheet is isolated
+  (`<bdi dir="auto">`), the quotation marks outside it.
 
 ### The rules of the build after the Words evaluation (a0.8.3)
 

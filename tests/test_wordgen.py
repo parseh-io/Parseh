@@ -863,6 +863,8 @@ class OtherLanguages(unittest.TestCase):
         ex = wordgen.make(p, "سگ", None, {"lang": "fa", "gloss": "en"}, set(), "s")
         self.assertIn("transliteration: ___ man dar xāne xāb ast.", ex["markdown"])
         self.assertNotIn("sag", ex["markdown"])
+        # the line whole comes after the answer, never before it (the phase-2 review's B 20)
+        self.assertEqual(ex["after"].get("translit"), "sag man dar xāne xāb ast.")
         self.assertEqual(errors_of(ex, "fa"), [])
         html = decks.render_item({"lang": "fa"}, {"markdown": ex["markdown"], "footnotes": ex["footnotes"]}, None)
         self.assertIn('<p class="ex-said ex-card-transliteration" dir="ltr">___ man dar xāne xāb ast.</p>', html)

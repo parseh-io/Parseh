@@ -593,6 +593,23 @@ class Served(unittest.TestCase):
         self.assertEqual(rows["de"], {"offered": "laptop", "size": 92000})
         self.assertIsNone(rows["fr"])
 
+    def test_the_hub_says_a_pack_that_is_behind(self):
+        # the phase-2 review's A 4: a pack built by older rules was said on its pair page only, never on the hub
+        import wordjobs
+        real = wordjobs.pack_state
+        behind = lambda code, gloss, *a, **k: dict(real(code, gloss, *a, **k), state="behind", action="build") \
+            if code == "it" else real(code, gloss, *a, **k)
+        with patch.object(wordjobs, "pack_state", behind):
+            rows = {L["code"]: L for L in self.ask("GET", "/words/api/overview")[1]["languages"]}
+            if rows["it"]["pairs"]:
+                self.assertEqual(rows["it"].get("here"), {"pack": True, "behind": "build"})
+            import wordspage
+            self.assertEqual(wordspage._here("it", "en", offers=False), {"pack": True, "behind": "build"})
+            self.assertEqual(wordspage.gloss_state("it", "en", on_device=False)["say"],
+                             "a pack is here, out of date: build it again")
+            self.assertEqual(wordspage.gloss_state("it", "en", on_device=True)["say"], "a pack is here, out of date")
+        self.assertEqual(wordspage._here("it", "en", offers=False), None, "an up-to-date pack is not said on a computer")
+
     def test_one_size_function_for_the_pair_page_and_the_reading_help(self):
         # finding 15: the pair's page and Settings -> Reading help draw a size with the same function
         import lookuppage
