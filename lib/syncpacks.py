@@ -51,6 +51,7 @@ _SHAS = {}                     # path -> ((mtime_ns, size), sha): a 30 MB pack i
 _GETTING = {}                  # pair -> task id of a tap's fetch running now
 _FETCHING = set()              # the shas whose part is being written now: never swept under the fetch (a0.8.3)
 RESUME_KIND = "words-pack-get" # a tap's fetch a restart cut goes on by itself, from its part (lib/tasks.py)
+SILENT_SAY = 6                 # s with no piece arriving before a tap's fetch says its computer is silent (B 5)
 
 
 # ------------------------------------------------------------------ which side
@@ -288,6 +289,17 @@ def _fetch(call, row, progress=None, cancel=None):
     finally:
         with _LOCK:
             _FETCHING.discard(sha)
+
+
+def _part_size(row):
+    """The bytes of the pack named by `row` already here (its part, from a fetch that was stopped or cut), or 0."""
+    sha = str((row or {}).get("sha") or "")
+    if len(sha) != 64:
+        return 0
+    try:
+        return os.path.getsize(os.path.join(_home(), PARTS, sha + ".part"))
+    except OSError:
+        return 0
 
 
 def _fetch_part(call, sha, part, final, progress, cancel):
@@ -575,12 +587,31 @@ def _get(t, code, gloss, partner, who):
     why = refusal(code, gloss, row.get("size"), pressed=True)
     if why:
         raise RuntimeError(why[:1].upper() + why[1:])
-    t("Fetching the practice pack from %s" % who, done=0, total=int(row.get("size") or 0))
+    # WHAT ARRIVED IS COUNTED FROM THE START (the phase-2 review's B 1): Start again, or a restart that cut the fetch,
+    # goes on from its part -- the line says what is kept, never "1 KB of 12 MB" until the next piece arrives
+    # (the line under its heading, "Getting the practice pack from …", says only what is new: B 8)
+    t("Arriving", done=_part_size(row), total=int(row.get("size") or 0))
+
+    # A COMPUTER THAT FALLS SILENT IS SAID (the phase-2 review's B 5): an unreachable computer answers nothing (it
+    # does not refuse), so with no piece for SILENT_SAY seconds the line says so, and what arrived stays; the next
+    # piece puts the ordinary line back
+    last, quiet = [time.time()], threading.Event()
 
     def progress(done, total):
-        t("Fetching the practice pack from %s" % who, done=done, total=total)
+        last[0] = time.time()
+        t("Arriving", done=done, total=total)
         t.check()                                       # Cancel on the page: the part stays for the next tap
-    path = _fetch(lambda op, payload: X._call(partner, op, payload), row, progress)
+
+    def watch():
+        while not quiet.wait(1):
+            waited = time.time() - last[0]
+            if waited >= SILENT_SAY and t.record.get("state") == "running":
+                t("%s has not answered for %d s: waiting for it, and what arrived is kept" % (who, waited))
+    threading.Thread(target=watch, name="pack-get-silent", daemon=True).start()
+    try:
+        path = _fetch(lambda op, payload: X._call(partner, op, payload), row, progress)
+    finally:
+        quiet.set()
     try:
         _install(path, code, gloss, partner, row)
     except wordjobs.WordsJobError as e:

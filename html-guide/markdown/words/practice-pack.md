@@ -137,10 +137,11 @@ untick it.
   the pair, each with its glossed chunks. Untick one and the next build
   leaves it out whole: no sentence, no topic. Every later build keeps to
   it, the one after the sentences are fetched again too. While the pack
-  does not follow the choice yet, the card offers **Build again**.
+  does not follow the choice yet, the card offers **Build it again**.
 
-Each list has **Books only: leave out every video**, and its opposite,
-**Use every video**. With Books only on, a video you gloss later is left
+Each list has its own **Books only** button (**Books only: leave out every
+video now**, **… at the next build**), and its opposite, **Use every
+video**. With Books only on, a video you gloss later is left
 out too.
 
 A word whose every sentence came from what you left out falls back on its

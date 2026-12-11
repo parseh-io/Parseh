@@ -217,7 +217,8 @@ async function stop() {
 }
 
 const errors = [], outside = [];
-const KNOWN = [/Failed to load resource: the server responded with a status of 404/];
+// (and the browser's own line for a request made while the page is offline: the offline press of B 14 is the test's)
+const KNOWN = [/Failed to load resource: the server responded with a status of 404/, /net::ERR_INTERNET_DISCONNECTED/];
 function watch(page, label) {
   page.on('pageerror', e => errors.push(`${label}: pageerror: ${e.message}`));
   page.on('console', m => { if (m.type() === 'error' && !KNOWN.some(k => k.test(m.text()))) errors.push(`${label}: console: ${m.text()}`); });
@@ -530,7 +531,19 @@ let desk = await ctxOf(false, false);
   eq([again.unit, again.form], ['forno', 1], 'opened again: the same word');
   await st.locator('[data-wd-machine-go]').waitFor();
   eq(await st.locator('[data-wd-machine-line]').count(), 0, 'its reading is not there until it is asked for again');
+  // OFFLINE, THE PRESS IS ANSWERED WHERE IT WAS MADE (the phase-2 review's B 14): a toast that was gone before it was
+  // read left the button as if it had never been pressed; a line under it says why, and stays
+  await st.context().setOffline(true);
+  await st.locator('[data-wd-machine-go]').click();
+  await st.locator('[data-wd-machine-failed]').waitFor({timeout: 20000});
+  await sleep(6000);
+  const off = await st.locator('[data-wd-machine-failed]').innerText();
+  assert(/^The machine’s reading could not be made: .+/.test(off) && await st.locator('[data-wd-machine-failed]').isVisible(),
+         'offline: the press is answered under the button, and the line stays: ' + off);
+  eq(await st.locator('[data-wd-machine-go]').innerText(), 'Show a machine’s reading', 'offline: the button may be pressed again');
+  await st.context().setOffline(false);
   await readMachine(st, 'asked again', LINE);
+  eq(await st.locator('[data-wd-machine-failed]').count(), 0, 'once read, the line of the failure is gone with the button');
   await st.keyboard.press('Escape');
   await until(async () => !(await st.locator('.wd-sheet').count()), 5000, 'the sheet closed');
   // THE ANSWER, AFTER THE READING (the cloze: the reading is "now", with the sentence), by the page's own controls

@@ -1213,7 +1213,9 @@ def _tier_of(form, g, e, is_word, other_is, folded, L):
             t = T_STEM
     # A LETTER OF THE ALPHABET GOES LAST, in a language written with spaces
     # (see _hits_for)
-    if L.spaced and (e["pos"] or "") in ("character", "letter"):
+    # (and the letter's numeral, pos symbol: Arabic و is wāw the letter, wāw the numeral six, then wa "and" --
+    # the phase-2 review's B 19, a line that read "wāw lā" for "and not")
+    if L.spaced and (e["pos"] or "") in ("character", "letter", "symbol"):
         t += T_LETTER
     return t
 

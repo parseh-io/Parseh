@@ -227,7 +227,7 @@ console.log('a) the pair\'s page names the source; the setting lists six');
          'the pack names the sentences with no translation and the words they help: ' + said);
   const opts = await pair.locator('.wd-settings [data-setting="lowest_source"] option').evaluateAll(os => os.map(o => [o.value, o.textContent]));
   eq(opts.map(o => o[0]), ['1', '2', '3', '4', '5', '6'], 'six choices');
-  assert(/no translation/.test(opts[4][1]) && /everything/.test(opts[5][1]), 'five is the sentences with no translation, six everything');
+  assert(/no translation/.test(opts[4][1]) && /everything/i.test(opts[5][1]), 'five is the sentences with no translation, six everything');
   eq(await pair.locator('.wd-settings [data-setting="lowest_source"] select').inputValue(), '6', 'everything by default');
   await setting(pair, 'direction', 'production');
   await shot(pair, 'a-pair-page');

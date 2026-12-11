@@ -92,6 +92,7 @@ html[data-mode=mobile] .wd-core > summary{padding:12px 0;min-height:48px;box-siz
    space between them is lost (the UI review's finding 2) */
 .wd-lang .wd-name{margin-inline-start:.45em}
 .wd-hubstate{font-weight:400;font-size:13.5px;color:var(--dim,#6b5f65);margin-inline-start:.6em}
+.wd-hubstate.wd-hubwarn{color:var(--danger,#a32a3c)}
 html[data-mode=mobile] .wd-lang{flex-wrap:wrap;column-gap:0}
 .wd-also{font-size:13.5px;color:var(--dim,#6b5f65);margin-left:6px}
 .wd-list{padding-left:20px}
@@ -268,7 +269,10 @@ body[data-page=words-study] .ex-fill.wd-sentence{font-size:inherit}
 body[data-page=words-study] .wd-gloss{display:block;margin:.25em 0 .35em;color:var(--graytx,#555)}
 body[data-page=words-study] .wd-gloss .ex-no-bold{font-weight:normal}
 body[data-page=words-study] .wd-sentence-after{margin:.6em 0 .3em}
-body[data-page=words-study] .wd-answer{display:block;margin-top:.2em;font-weight:600}
+body[data-page=words-study] .wd-answer{display:block;margin-top:.2em;font-weight:600;
+  /* beside its label, not flush with the far edge (the phase-2 review's A 7): a right-to-left answer on a wide page
+     ended 800-1000 px from "The answer:"; the block is as wide as the word, set where the page's lines begin */
+  width:fit-content;max-width:100%}
 /* the renderer's hover on a target run lit the whole sentence (and stayed lit after a tap on a touch screen): here a
    word is the control, and only the word tapped is marked */
 body[data-page=words-study] #study-stage .fa:hover{background:none}
@@ -325,8 +329,9 @@ html[data-mode=mobile] .wd-others .btn{min-height:48px}
 .wd-tp-toggle{font:inherit;color:inherit;background:none;border:0;padding:4px 0;margin:0;cursor:pointer;display:inline-flex;
   align-items:baseline;gap:6px;text-align:start;min-height:34px}
 .wd-tp-toggle .wd-h2{margin:0}
-.wd-tp-arrow::before{content:"\25B8";display:inline-block;width:1em;color:var(--dim,#6b5f65)}
-.wd-topics.wd-open .wd-tp-arrow::before{content:"\25BE"}
+/* the arrow the other folded cards draw (a summary's own ▶ / ▼, in the text's colour), not a smaller ▸ (B 34) */
+.wd-tp-arrow::before{content:"\25B6";display:inline-block;width:1em;font-size:.75em;color:inherit}
+.wd-topics.wd-open .wd-tp-arrow::before{content:"\25BC"}
 .wd-tp-n{color:var(--dim,#6b5f65)}
 .wd-tp-toggle:focus-visible{outline:2px solid var(--accent,#be3455);outline-offset:2px;border-radius:4px}
 .wd-tp-chosen{color:var(--dim,#6b5f65);font-size:14px}
@@ -348,3 +353,31 @@ select.wd-in{-webkit-appearance:none;appearance:none;padding-right:30px;
 
 /* a0.8.3: a word the transliteration line cannot read, one sign at its place, its title says so (words.js markUnread) */
 .wd-unread{cursor:help;text-decoration:underline dotted;text-underline-offset:.2em}
+
+/* "RIGHT, BUT ANOTHER WORD IS WANTED" AND THE SPOKEN TWIN ARE NO MISS (the phase-2 review's A 2): a second try, in the
+   text's own colour, never the error's red */
+.dk-result.near{color:var(--ink,#241e21)}
+/* A FINGER'S SIZE FOR THE EXERCISE'S OWN SMALL BUTTONS on touch (the phase-2 review's A 8, B 29): the renderer's Hint
+   and Hide transliterations were 20-23 px tall beside the 44 px copy buttons */
+html[data-mode=mobile] body[data-page=words-study] :is(.ex-hint,.ex-translit-switch),
+html[data-app] body[data-page=words-study] :is(.ex-hint,.ex-translit-switch){min-height:44px;min-width:44px;
+  padding-inline:12px;box-sizing:border-box}
+/* THE STUDY PAGE'S GREY IS THE STUDY PAGE'S OWN (the phase-2 review's A 18): the door's --dim is not set there, so its
+   dim lines ("The pack's other words of the same meaning…", the glosses of that list) fell back on the light theme's
+   grey, at about 2.5:1 on the dark page; --graytx is the sheet's secondary text in every palette (>= 4.5:1) */
+body[data-page=words-study]{--dim:var(--graytx,#6b5f65)}
+/* the match's empty place says what to do in a readable grey (B 27: the studio's .48 opacity gave 2.2:1) */
+body[data-page=words-study] .ex-match-drop:empty::after{opacity:1}
+/* "Reading it…" is a state, not a dead button (B 18): read at full strength while it works */
+[data-wd-machine-go][aria-busy=true]{opacity:1}
+/* the fetch's own Stop, Start again and Cancel a finger's size on touch (the phase-2 review's B 11; lib/tasklist.js
+   draws them at the kit's ~30 px) */
+html:is([data-app],[data-mode=mobile]) .wd-tasks .ptask-do .parseh-btn{min-height:44px;min-width:44px}
+/* two note marks side by side read as two, never as note twelve (the phase-2 review's A 20, B 23) */
+.wd-study .fn + .fn > .fnref::before{content:",";font-weight:400}
+/* a closed choice of the pair's settings is read whole on a phone (B 32: "… translated direct" cut at 390) */
+html:is([data-mode=mobile],[data-app]) .wd-settings .wd-set select.wd-in{flex:1 1 100%;width:100%;max-width:100%}
+/* the verdict's ✓ / ✕ a space apart from the word chosen, and the chosen dot of a right answer in its green
+   (the phase-2 review's B 26: "coffee✓" beside a red dot) */
+body[data-page=words-study] :is(.answer-correct,.answer-wrong)::after{margin-inline-start:.3em}
+body[data-page=words-study] .ex-option.selected.answer-correct::before{color:var(--ok)}

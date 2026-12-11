@@ -696,6 +696,11 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
     page = await studyFirst(ctx || desk, '/words/it-en/study', where + ' inner hint');
     const inner = page.locator('#study-stage .ex-hint');
     eq(await inner.count(), 1, where + ': the typed blank has its own Hint');
+    if (where === 'app') {
+      // A FINGER'S SIZE (the phase-2 review's A 8, B 29): the exercise's own Hint was 23 px tall on touch
+      const hb = await inner.boundingBox();
+      assert(hb && hb.height >= 44 && hb.width >= 44, where + ': the exercise\'s own Hint is a finger\'s size: ' + JSON.stringify(hb));
+    }
     // ONE HINT BUTTON FOR ONE HINT: the page's own Hint offers only what the exercise's does not (the meaning in the
     // translation, a pictogram not shown) -- shown with something to give, hidden with nothing; never the letter
     const hx = (await cur(page)).hint || {}, rx = await cur(page);
@@ -727,6 +732,89 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
     eq((await api('/words/api/word?code=it&gloss=en&key=cane')).json.units[0].state, 'review', where + ': and the store has it');
     await page.close();
     if (ctx) await ctx.close();
+  }
+
+  // A PRESS IS NEVER LOST (the phase-2 review's A 1): on a big pack the answer takes a moment to be written (1.3 s
+  // and once 6 s measured on the evaluation's Persian pack); "I was right" shows at once that it was taken, and a Next
+  // pressed before the answer is written goes on to the next exercise, the answer counted as right
+  {
+    r = await drawn('it-en', 'cane', x => x.form === 2, 0, learning);
+    page = await studyFirst(desk, '/words/it-en/study', 'a press while the answer is written');
+    const before = (await api('/words/api/word?code=it&gloss=en&key=cane')).json.units[0].answers;
+    await page.locator('#study-stage .ex-typed-input').fill('qqq');
+    await page.locator('#btn-check').click();
+    await verdict(page, /^Not quite\./);
+    // THE STUDY PAGE'S GREY (the phase-2 review's A 18): "The pack's other words…" and their glosses are drawn in
+    // the sheet's secondary grey of the palette (--graytx), not the light theme's grey the door's --dim fell back on
+    if (await page.locator('[data-wd-others-go]').count()) {
+      await page.locator('[data-wd-others-go]').click();
+      for (const t of ['light', 'dark']) {
+        await page.evaluate(t => { document.documentElement.setAttribute('data-theme', t); document.body.setAttribute('data-theme', t); }, t);
+        await page.emulateMedia({colorScheme: t});
+        const c = await page.evaluate(() => {
+          const probe = document.createElement('span');
+          probe.style.color = 'var(--graytx)';
+          document.querySelector('.dk-study-page, body').appendChild(probe);
+          const want = getComputedStyle(probe).color;
+          probe.remove();
+          return [getComputedStyle(document.querySelector('[data-wd-others-said]')).color, want];
+        });
+        eq(c[0], c[1], t + ': the other words\' line is in the study page\'s own grey');
+      }
+      await page.evaluate(() => { document.documentElement.removeAttribute('data-theme'); document.body.removeAttribute('data-theme'); });
+      await page.emulateMedia({colorScheme: 'light'});
+    } else console.log('     (no other words for this exercise: the grey not checked here)');
+    await page.route('**/words/api/answer', async route => { await sleep(1500); await route.continue(); });
+    const s0 = await seqOf(page);
+    await page.locator('#btn-override').click();
+    assert(await page.locator('#btn-override').isDisabled(), '"I was right" shows at once that it was taken (pressed, not pressed twice)');
+    await page.locator('#btn-next').click();
+    await until(async () => (await seqOf(page)) > s0 && await cur(page), 10000, 'Next, pressed while the answer was written, goes on');
+    assert(true, 'Next pressed while the answer is being written goes on once it is');
+    const after = (await api('/words/api/word?code=it&gloss=en&key=cane')).json.units[0];
+    eq([after.answers - before, after.state], [1, 'review'], 'and the answer was written once, counted as right');
+    await page.unroute('**/words/api/answer');
+    await page.close();
+  }
+
+  // THE SPOKEN TWIN IS THE SAME WORD (the phase-2 review's A 2): نون typed for نان is the word as it is said, never
+  // "another word is wanted", and it is no miss (not in the error's red); a second try, nothing written
+  {
+    await api('/words/api/settings', {code: 'fa', gloss: 'en', changes: {direction: 'production', typed: true, cards: 'typed'}});
+    r = await drawn('fa-en', 'نان', x => x.form === 6 && x.direction === 'production', 0, learning);
+    page = await studyFirst(desk, '/words/fa-en/study', 'the spoken twin');
+    await page.locator('#study-stage input').first().fill('نون');
+    await page.locator('#btn-check').click();
+    await verdict(page, /^The same word, spelt as it is said or as it is written: type it as it is spelt here\.$/);
+    assert(true, 'the spoken twin is said to be the same word, never "another word is wanted"');
+    eq(await page.locator('#study-result').getAttribute('class'), 'dk-result near', 'and it is drawn as a second try, not as a miss');
+    await page.close();
+    await Deno.remove(sched('fa-en', 'نان')).catch(() => {});   // the Persian checks below draw their own words
+  }
+
+  // THE VERDICT IN VIEW ON A PHONE (the phase-2 review's A 6, B 25): after Check the verdict, the answer and the line on
+  // "I was right" end above the fixed answer bar (they stayed under it: scrollIntoView left 170 px for a 205 px bar)
+  {
+    const was = await Deno.readTextFile(sched('it-en', 'cane')).catch(() => null);
+    r = await drawn('it-en', 'cane', x => x.form === 2, 0, learning);
+    const ctx = await ctxOf('phone', 'it');
+    page = await studyFirst(ctx, '/words/it-en/study', 'the verdict in view');
+    await page.locator('#study-stage .ex-typed-input').fill('qqq');
+    await page.locator('#btn-check').tap();
+    await verdict(page, /^Not quite\./);
+    await sleep(1200);
+    const m = await page.evaluate(() => {
+      const bar = document.querySelector('.dk-answerbar').getBoundingClientRect().top;
+      const last = document.querySelector('[data-wd-self-rate]') || document.querySelector('#study-result');
+      return {bar: Math.round(bar), res: Math.round(document.querySelector('#study-result').getBoundingClientRect().top),
+              end: Math.round(last.getBoundingClientRect().bottom)};
+    });
+    assert(m.end <= m.bar && m.res >= 0, 'phone: the verdict and the line under it end above the answer bar: ' + JSON.stringify(m));
+    await page.close();
+    await ctx.close();
+    // the miss left cane due again: put back what it was, the checks below draw their own words
+    if (was === null) await Deno.remove(sched('it-en', 'cane')).catch(() => {});
+    else await Deno.writeTextFile(sched('it-en', 'cane'), was);
   }
 
   // ADDING A WORD KEPT ON THE BANK BEFORE IT WAS EVER STUDIED (point 4a)

@@ -481,7 +481,7 @@ def judge(code, accept, near, typed):
 
 
 def judge_detail(code, accept, near, typed):
-    """{"verdict": "right"|"typo"|"near"|"wrong", "spelling": bool} for what the learner typed.
+    """{"verdict": "right"|"typo"|"near"|"wrong", "spelling": bool[, "spoken": True]} for what the learner typed.
 
     Both sides are folded as the dictionary folds a word, so Persian's joiner,
     Arabic's vowel marks, a capital at the start or Turkish's dotted capital do
@@ -493,7 +493,9 @@ def judge_detail(code, accept, near, typed):
 
     "spelling" (SPELLING, RULE_FOLD_SPELLING): right but for an accent, a hamza's seat, ة for ه, ى for ي, the nukta
     or Turkish's dotless ı -- spelling a course may want to teach.  The verdict is then "right" (it counts as right)
-    and `spelling` is true: the page says "right, mind the spelling" and shows the answer as written."""
+    and `spelling` is true: the page says "right, mind the spelling" and shows the answer as written.  A spoken twin
+    (spoken_twin) is "near" with `spoken` true: the same word as it is said, which the page asks to be typed as it is
+    written -- never "another word"."""
     out = {"verdict": "wrong", "spelling": False}
     t = judge_fold(typed, code)
     if not t:
@@ -515,7 +517,8 @@ def judge_detail(code, accept, near, typed):
             out["verdict"] = "near"
             return out
     if spoken_twin(typed, list(accept or ()), code):
-        out["verdict"] = "near"
+        # "spoken": the same word as it is said, not another word (the phase-2 review's A 2): the page says so
+        out.update(verdict="near", spoken=True)
         return out
     if any(len(a) >= 3 and _edits1(t, a) for a in acc):
         out["verdict"] = "typo"
@@ -2388,6 +2391,11 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
         said = {"reading": "", "translit": ""}
         if form in (1, 2, 5) and cfg.get("reading", "cards") != "off" and L.script != "latin":
             said = sentence_reading(code, src, gaps if form in (1, 2) else None, pack_readings(pack, src))
+            if form in (1, 2) and said["translit"]:
+                # THE LINE WHOLE ONCE IT IS ANSWERED (the phase-2 review's B 20): the gap's sound, never before
+                whole = sentence_reading(code, src, None, pack_readings(pack, src))["translit"]
+                if whole and whole != said["translit"]:
+                    ex["after"]["translit"] = whole
         read_fields = [("reading", said["reading"]), ("transliteration", said["translit"])]
         # THE WORD WRITTEN WITH OR WITHOUT ITS SPACE IS THE SAME ANSWER: a sentence writing می کنم (the verb
         # prefix apart, as much of the Web does) accepts میکنم and می‌کنم, and one writing the word joined
