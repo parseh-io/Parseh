@@ -151,6 +151,9 @@ try {
   const cells = await page.evaluate(() => [...document.querySelectorAll('[data-ah-rule]')].map(i => {
     const c = i.closest('label') || i; const b = c.getBoundingClientRect(); return Math.min(b.width, b.height); }));
   assert(cells.length > 0 && cells.every(v => v >= 48), 'every tick of the grid is a target of 48 px or more: ' + cells.join(','));
+  // T4 (the owner, 2026-12-11): the grid heads the decks' column with the kind's one name
+  eq(await page.evaluate(() => [...document.querySelectorAll('.ah-grid tr:first-child th')].map(t => t.textContent).filter(Boolean)),
+     ['Books', 'Videos', 'Documents', 'Exercise decks'], 'the rules grid\'s columns, "Exercise decks" the last');
   await tap('[data-ah-rule="persian:book"]');
   await until(() => page.evaluate(() => fetch('/m/holds/api/choices').then(r => r.json()).then(j => j.rules.some(r => r.lang === 'persian' && r.kind === 'book'))), 10000);
   await syncNow();

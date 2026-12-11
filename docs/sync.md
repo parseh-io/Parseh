@@ -2039,8 +2039,15 @@ nothing) and **froze** the things of that language already here (the computer's 
 7. **Unticking a rule freezes and removes nothing.** A thing here stays and is kept up to date until it is left
    on the computer (`holds = present or chosen`, below). This is the fix of the frozen language.
 8. **Decks are chosen like the rest**; choosing *What I choose* for the first time ticks *Every language · Decks*.
+   **Decided with the owner (2026-12-11)**: the grid heads that column *Exercise decks*, the kind's one name on
+   the app's pages (docs/app-ui.md, *Finding what is on <computer>*).
 9. **New things outside every rule are said, not sent**: *1 new on Desk computer* above the shelf, the card
    marked *New*; a tap scrolls to it; the mark goes once the shelf has been seen. No notification.
+   **Decided with the owner (2026-12-11)**: what the computer held at the pairing is not new, mended in a0.8.3.
+   A device's first pull from a computer (`_first`: never synced with it, or its first sync not yet complete)
+   records what it hears of as heard at time 0, before any *seen*, so the first look shows nothing new even when
+   the pairing's answer (which sets *seen*) came before that first sync. Things added on the computer later are
+   heard at the sync that brings them, and are new.
 10. **One set of states, the same words on every page and kind**: **On this device** · **On this device, without
     its recordings** (a video: *without its film*) · **On Desk computer**. *Made on this device* is a mark, never a
     state a choice can change.
@@ -2111,7 +2118,7 @@ touched by it, as a missing heavy file in a0.7.1.
 | place | what is true |
 |---|---|
 | `holder()` / `holds()` | present or chosen, over one reading of `holding.json` per run |
-| `Pull.run`, the partner's rows | a row not held: no take, no adopt, no case; it goes to `elsewhere` with both sizes, and `first_seen` gets its first sight (*N new* is `first_seen > seen`) |
+| `Pull.run`, the partner's rows | a row not held: no take, no adopt, no case; it goes to `elsewhere` with both sizes, and `first_seen` gets its first sight, 0 in the first pull from that partner (*N new* is `first_seen > seen`; what was there at the pairing is never new) |
 | `Pull.run`, the first sync's counts | count only what is held; the progress line says *what this device holds and what you chose* when the mode is not `"all"` |
 | `Pull.run`, a pull from a computer | the answer's `wishes` become `units[owner] = "take"` before the rows are read |
 | `comeback()` | takes `holds`: a deletion meeting an edit of a thing not here brings nothing |

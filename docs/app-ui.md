@@ -904,7 +904,10 @@ bar, built at once, the same control in the same words and place in every door t
   says how many it would show. The colours are the kit's (`--dk-*`, worked out on `<body>`), so the bar takes the
   palette chosen in Settings on every door, the studio's documents and decks too.
 * **New since the last look**: a door with the bar tells the device it was looked at 4 s after its list is drawn
-  (`POST /m/holds/api/seen`), so at the next look only what came since is *new* (decision 9).
+  (`POST /m/holds/api/seen`), so at the next look only what came since is *new* (decision 9). What the computer
+  held when the device first pulled from it was there at the pairing and is never *new*: that pull records its
+  things as heard at time 0 (`lib/syncexchange.py`, `first_seen`), so it does not matter whether the pairing's
+  answer (which sets *seen*) came before the first sync or after it.
 * **The computer away**: a door asks at once whether its computer answers (`/m/holds/api/reach`, one cheap ask, 4 s)
   and again every 20 s while it does not, and when the app comes back; while it does not, a line over the list says
   *<computer> cannot be reached now: what is on it can be taken when it answers again* with **Try again**, and every
@@ -952,7 +955,23 @@ bar, built at once, the same control in the same words and place in every door t
   state and size (the size never alone on a line) and keeps its buttons (Free, Where it is…, Take, Open); the rows
   stand apart, each under a rule.
 * **The finger**: every chip, heading and button 48 px or more; *Take all* keeps the gesture bar's inset below it.
-* **Seen** (`tests/app_takebar.mjs`): a computer holding 360 things in nine languages (`tests/app_device.py
+* **Decided with the owner (2026-12-11)**, his answers to the phase-2 review's questions (`TODOs/phase2/`):
+  1. **The studio's own 🔍 stays** beside the bar's search field (T1): the bar finds titles and languages, the 🔍
+     the studio's server search, *in the text too*.
+  2. **"Take all N shown" keeps his wording** (T2), with the count line beside it saying the same number (*14 of
+     110 documents shown: Persian · 12 on Desk computer*); the button does not name the computer.
+  3. **A thing taken under *On <computer>* stays in sight** there until a filter or the search changes (T3), as
+     *What is taken stays in sight* says above.
+  4. **One name, *Exercise decks*** (T4): wherever the app's pages name that kind among others it is *exercise
+     decks* -- the Exercises door's count, Settings' Kind filter, the rules grid's column (*Exercise decks*), a
+     row's kind in What this device holds (*Exercise deck*), the select bar and Delete box on the Exercises door,
+     Settings' *Recently deleted exercise decks*, the first sync's counts. A deck's own name, *this deck* on a
+     deck's own page and Anki's decks are other senses and keep their word.
+  5. **Not "new" after the pairing, mended in a0.8.3** (T5): what the computer held at the pairing is never *new*
+     at the first look, whichever came first, the pairing's answer or the first sync (*New since the last look*,
+     above).
+* **Seen** (`tests/app_takebar.mjs`): right after the pairing nothing is *new* (the answer posted before the first
+  sync, as the suite does); a computer holding 360 things in nine languages (`tests/app_device.py
   take-library`), at 390, 768 and 1133 px: in each door one thing found by search, narrowed by a filter, taken, and
   the place found again after going away and back; at 390 px, a fresh review of its pictures:
   new since the last look, a long title, Persian at the right, the room's figures,
@@ -1110,6 +1129,8 @@ names' capitals (*Get translated sentences · English–Italian*: only a first c
 or *· No model* never leaves its dot at the end of a line. Chinese's *Word models*, once here, have their **Remove**
 (`/lookup/api/dropwords`, `lib/getwords.py remove`, the app mode only: there the analyzer does nothing without them,
 so nothing fetches them back behind the person's back; its dialog says a chunk's words are then divided by hand).
+**Decided with the owner (2026-12-11)**: *Remove* for Chinese's word models is the app's only; a computer keeps them
+with its analyzer, by design (S1).
 The pictograms' fetch is drawn **in their own card**, where Get was tapped: the piece every download has (bar, count,
 **Stop**, **Start again**, `lib/tasklist.js`), and no Get beside it while it runs. The pack's own pictures are one
 button, worded as on the Words door: *Get the pictures for Words · 103 KB…*.
@@ -1122,6 +1143,13 @@ not *Cancel*. Stopped, failed or done, the piece's heading names the thing (*The
 was doing (*Getting …*), and the Working… pill says *Done: the practice pack from …* on two lines at most. Its
 buttons are 44 px tall at least in the app's forms and on any touch screen; sizes are said in decimal units, as
 the buttons beside it say them. A failure is badged *Did not finish*, a stop *Stopped* (Speech to text).
+**Decided with the owner (2026-12-11)**, his answers to the phase-2 review's questions:
+1. **A stopped download's second button is *Close*, not *Cancel*** (S2): it dismisses the piece and keeps what came.
+   A failed task, and a task that is not a download, keep *Cancel*.
+2. **Linguistic analysis's *Start again* begins from the start** (S3), under the same name as the downloads that
+   resume (one name for one action); pip cannot resume, and the note under it says so.
+3. **Retries that are not downloads keep *Try again*** (S4): the player, the offline page, the html export, the
+   decomposition.
 
 **The translators, as built (a0.8.3, more translators; no design stop, by the owner's word "Yes, pictures after").**
 Where there was one *Translation model* row for the pair picked there is one row per translator the device has, in
