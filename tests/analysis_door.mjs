@@ -114,6 +114,11 @@ async function fake(phone) {
     await page.waitForSelector('#an-stop');
     assert(await page.$eval('[data-tick="farahidi"]', b => b.disabled), 'the other ticks rest while it fetches');
     assert(await page.$('[role="progressbar"]'), 'a bar says it is going');
+    // a0.8.3 phase 2 (TODOs/phase2/review-settings.md 27): the choice just made stays on the page while it is fetched
+    assert(await page.$eval('[data-tick="udpipe:de"]', b => b.checked) && await page.$eval('[data-tick="udpipe:fr"]', b => b.checked),
+           'what is being fetched stays ticked');
+    const getting = await page.$eval('[data-an-getting]', e => e.textContent);
+    assert(/German/.test(getting) && /French/.test(getting), 'the bar says what it fetches, by name: ' + getting);
     await h.send({cmd: 'release'});
     await page.waitForSelector('[data-ask="udpipe:de"]');
     await page.waitForSelector('[data-ask="udpipe:fr"]');
@@ -125,6 +130,16 @@ async function fake(phone) {
     await get('udpipe:hi');
     await until(async () => (await text()).includes('a fake failure'), 'the failure is said');
     assert(await page.$('[data-tick="udpipe:hi"]'), 'and it can be asked again');
+    // review-settings 28: which one failed, in sentences, and the way on open -- its box ticked again, Start again live
+    const failedSaid = await page.$eval('[data-an-failed]', e => e.textContent);
+    assert(/Hindi/.test(failedSaid), 'the failure names what did not arrive: ' + failedSaid);
+    assert(!/[a-z] What came before/.test(failedSaid), 'and its two sentences are two: ' + failedSaid);
+    assert(await page.$eval('[data-tick="udpipe:hi"]', b => b.checked), 'the box of what failed is ticked again');
+    const again = await page.$eval('#an-get', b => ({t: b.textContent, off: b.disabled}));
+    assert(!again.off && /^Start again/.test(again.t), 'and Start again can be pressed: ' + JSON.stringify(again));
+    // review-settings 29: what this page draws in its own box is not said again by the banner above it
+    await sleep(2500);
+    eq(await page.$$eval('#an-left [data-task]', l => l.length), 0, 'no banner repeats the failure above the page');
     // d
     await page.selectOption('select[data-use="lookup"]', 'assist');
     await until(async () => (await h.send({cmd: 'choices'})).lookup === 'assist', 'the choice is written');
@@ -167,16 +182,21 @@ async function fake(phone) {
     await page.selectOption('select[data-use="lookup"]', 'show');
     await page.waitForSelector('.preview .dfits');
     has(await page.$eval('.preview', e => e.innerText), 'fits this sentence', 'the panel as the choice makes it is on the page');
-    const order = () => page.$$eval('.preview .dhit b', b => b.map(x => x.textContent));
-    await until(async () => (await order())[0] === 'ran', 'Show leaves the order');
+    // the fitting entry (the verb) is second under Show and first under the fuller choice
+    const order = () => page.$$eval('.preview .dhit', b => b.map(x => x.classList.contains('fits') ? 'fits' : 'other'));
+    await until(async () => (await order())[0] === 'other', 'Show leaves the order');
+    // review-settings 30: the example is in a language that is here (German), not English
+    has(await page.$eval('.preview .head', e => e.textContent), 'Wir essen zu Hause', 'the example is German, a language that is here');
     await page.selectOption('select[data-use="lookup"]', 'assist');
-    await until(async () => (await order())[0] === 'run', 'and the fuller choice puts it first');
+    await until(async () => (await order())[0] === 'fits', 'and the fuller choice puts it first');
     await page.selectOption('select[data-use="lookup"]', 'off');
     await until(async () => !(await page.$('.preview')), 'off shows none');
     // the keyboard stays where it was through a redraw, and a sentence half typed stays
     await page.focus('#an-text');
     await page.keyboard.type('xy');
     await h.send({cmd: 'hold'});
+    // (Hindi, whose fetch failed in c, stays ticked for Start again: left out here, as a person who wants Spanish alone)
+    if (await page.$eval('[data-tick="udpipe:hi"]', b => b.checked)) await page.uncheck('[data-tick="udpipe:hi"]');
     await page.check('[data-tick="udpipe:es"]');
     await page.click('#an-get');
     await page.waitForSelector('#an-stop');
@@ -215,6 +235,19 @@ async function fake(phone) {
       eq(wide.over, 0, `${w} ${scheme}: nothing wider than the screen`);
     }
     await page.setViewportSize({width: 1280, height: 900});
+    if (phone) {
+      // a finger's target on a device let in (a touch screen at 390; a0.8.3 phase 2, review-settings 32): every button,
+      // choice and box's line 44 px at least
+      const touch = await browser.newContext({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true});
+      const tp = await touch.newPage();
+      await tp.goto(url + '/settings/analysis/');
+      await tp.waitForSelector('#an select');
+      const small = await tp.evaluate(() => [...document.querySelectorAll('#an button, #an select, #an .pick')]
+        .filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height < 43.5; })
+        .map(e => (e.textContent || '').trim().slice(0, 24) + ' ' + Math.round(e.getBoundingClientRect().height)));
+      eq(small.join(' | '), '', 'touch, 390: every button, choice and box\'s line is 44 px at least');
+      await touch.close();
+    }
     // h
     await page.goto(url + '/settings/');
     has(await page.$eval('a[href="/settings/analysis/"]', e => e.innerText), 'Linguistic analysis', 'the hub has the door');

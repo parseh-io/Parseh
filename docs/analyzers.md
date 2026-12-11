@@ -116,6 +116,15 @@ compiles in order, each package against the one before it (`STARLANG_ORDER`), wi
 imports `pkg_resources` at run time). Its modules are called `Math`, `Util`, `Dictionary`: one more
 reason they live in their own process.
 
+**The page while it fetches, and after (a0.8.3 phase 2).** What is being fetched stays ticked (resting) and says
+*Being fetched now*, and the bar names it (*Getting German and French · … · 0 of 2 done*). A fetch that failed names
+what did not arrive, its error a sentence of its own, and ticks that box again, so **Start again** -- the one name
+every download gives it (`lib/tasksay.py`), never *Try again* or *Install again* -- can be pressed at once. A new
+fetch replaces the record of an earlier one that ended (`same="analysis-install"`, `tasks._replace_ended`), and the
+piece above the page (`lib/tasklist.js`) never repeats the job the page draws itself. The dictionary panel's example
+is in the first language here that has one (German *Wir essen zu Hause*, French, Italian, Spanish, English); a
+language with none says the example is English's.
+
 LINDAT's old `/xmlui/bitstream/handle/...` addresses now answer an HTML page with status 200, which
 is why models are pinned by bitstream id, size and hash; the size and the hash catch that page.
 
