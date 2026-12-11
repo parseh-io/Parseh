@@ -55,9 +55,10 @@ header .ttl .fa-ttl{min-width:min(5em,30%);padding-inline:3px}
 header .ttl .chan a.chanyt{color:var(--accent);text-decoration:none}
 header .ttl .chan a.chanyt:hover,header .ttl .chan a.chanyt:focus-visible{text-decoration:underline}
 /* THE TITLE ON A LINE OF ITS OWN where the bar has no room for it (a0.8.3 review): at 1280px the buttons left it
-   some 160px -- two words of a Persian title, and the channel's link off the end.  Under 1700px the title and
-   the channel are the header's last line, the whole width; the transcript gives up that line's height */
-@media (max-width:1699px){
+   some 160px -- two words of a Persian title, and the channel's link off the end; at 1600px, with «move text»,
+   under 300px.  Under 1760px the title and the channel are the header's last line, the whole width; the
+   transcript gives up that line's height */
+@media (max-width:1759px){
   html:not([data-mode=mobile]) header .ttl{order:90;flex:1 1 70%;min-width:70%}
   /* ...and offline, the chip and ↻ (lib/keep.js) end that line, after the title, where they cost the bar no line
      of its own (a0.8.3 review: they pushed a button down, and the taller bar cut the top of the player) */

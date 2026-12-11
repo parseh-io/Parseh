@@ -590,7 +590,13 @@ const wordOf = (i, k) => {
   assert(await page.evaluate(() => !!document.getElementById('reflow').getClientRects().length), 'at 1600px the bar draws «move text»');
   await page.click('#reflow');
   await page.waitForFunction(() => document.body.classList.contains('reflowing'));
-  assert(await page.evaluate(() => document.querySelector('header').getBoundingClientRect().height < 60), 'and the header is one row');
+  // the bar's buttons are one row; the title has a line of its own under them below 1760px (a0.8.3 review: the bar
+  // left it under 300px here)
+  assert(await page.evaluate(() => {
+    const tops = [...document.querySelector('header').children].filter(e => e.getClientRects().length && !e.matches('.ttl, .kp-off, .kp-again, .kp-wait'))
+      .map(e => Math.round(e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2));
+    return Math.max(...tops) - Math.min(...tops) < 12 && document.querySelector('header').getBoundingClientRect().height < 100;
+  }), 'and the bar\'s buttons are one row, the title a line of its own under them');
   eq(await page.evaluate(() => document.querySelector('[data-pg-row="reflow"]') === null ||
                          document.getElementById('reflow').classList.contains('on')), true, 'the button is lit');
   await page.click('#rfdone');

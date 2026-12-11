@@ -176,7 +176,7 @@ watching; the rest is in the **⚙ page** panel, at the right end
 | **ش** | back to the hub |
 | **▤** | the channel's page: all its videos |
 | **⤓** | download the video as one zip another Parseh can install — its tooltip gives the size when the zip carries a film ([Taking videos away](downloads-and-backups.md)) |
-| the title | the title in the video's language, then in Latin letters, and the channel — in the accent when it opens the channel on YouTube. In a window narrower than 1700 pixels the title and the channel are a line of their own under the buttons |
+| the title | the title in the video's language, then in Latin letters, and the channel — in the accent when it opens the channel on YouTube. In a window narrower than 1760 pixels the title and the channel are a line of their own under the buttons |
 | **video info** | the title, the channel, the level and the blurb, edited ([Video info](video-info-and-drafts.md)) |
 | **the timings** | moves where each caption starts, opening at the caption you are on ([The timings](the-timings.md)) |
 | **move text** | moves words from one line to the line before or after it, so that lines end where sentences do ([Moving text between lines](moving-text.md)); drawn in a window 1480 pixels wide or more — below that it is the ⚙ panel's row and the **M** key; not on a phone |
