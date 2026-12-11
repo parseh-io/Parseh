@@ -209,6 +209,9 @@ try {
   // embedded Python starts no other program), so the browser's page has rows the app's has not: they are left out
   // of the comparison, and the app is held to drawing none of them below
   const COMPUTER_ONLY = /^model:.*~(quickmt|nllb)$/;
+  // ... and the other way round: where none of the app's translators has the pair, the app draws one row saying where
+  // to turn (a0.8.3 phase 2, the review's fault 18), a row the computer's page needs not, since it can always get one
+  const APP_ONLY = /^model:.*~none$/;
   function compare(app, web) {
     const diffs = [];
     const keys = new Set([...Object.keys(app), ...Object.keys(web)]);
@@ -217,6 +220,7 @@ try {
       if (!a || !w) { diffs.push(`${k}: app ${a ? 'drawn' : 'MISSING'}, browser ${w ? 'drawn' : 'MISSING'}`); continue; }
       for (const id of new Set([...Object.keys(a), ...Object.keys(w)]))
         if (COMPUTER_ONLY.test(id) && !a[id] && w[id]) continue;
+        else if (APP_ONLY.test(id) && a[id] === 'na+why' && !w[id]) continue;
         else if (a[id] !== w[id]) diffs.push(`${k} ${id}: app ${a[id] || 'absent'}, browser ${w[id] || 'absent'}`);
     }
     return diffs;
