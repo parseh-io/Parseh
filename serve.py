@@ -2455,6 +2455,11 @@ def reading_named(kind, key):
         return "the %s frequency list" % languages.get_or_default(key).name
     what = {"dict": "dictionary", "corpus": "translated sentences",
             "model": "translation model"}[kind]
+    if kind == "model" and "~" in str(key):
+        # one translator's model (a0.8.3, "it-en~<provider id>"): named by its translator
+        key, _, who = str(key).partition("~")
+        p = translators.get(who)
+        return "the %s %s%s" % (_lang_pair(key), what, (" of " + p.PROVIDER["name"]) if p else "")
     return "the %s %s" % (_lang_pair(key), what)
 
 

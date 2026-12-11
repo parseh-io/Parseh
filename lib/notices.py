@@ -328,16 +328,25 @@ def _translator_works(who):
     """The licences page's rows for every translator: its models, and its engine where it has one."""
     import translators
     out = []
+    many = len(translators.providers()) > 1
     for p in translators.providers():
         P = p.PROVIDER
-        many = len(translators.providers()) > 1
-        where = "<code>mt/</code>" if not many else "<code>mt/</code>, from %s" % esc(P["name"])
-        out.append(work("Translation models" + (" &middot; %s" % esc(P["name"]) if many else ""),
-                        "One per pair of languages, in %s: what translates a chunk, or a sentence "
-                        "of the Words door nobody translated, when you ask." % where, *who["model:" + P["id"]]))
+        # ON DISK (lib/translators.py): the first provider's files at mt/'s root, as since a0.3.2; every other one's
+        # in a folder of its own
+        first = bool(translators.ORDER) and p.__name__ == translators.ORDER[0]
+        folder = "<code>mt/</code>" if first else "<code>mt/%s/</code>" % esc(P["id"])
+        each = ("One for every pair of languages it translates" if P.get("shared")
+                else "One per pair of languages")
+        runs = ("in the Parseh app" if P.get("needs") == "app" else
+                "on the computer Parseh runs on" if P.get("runs") == "server" else "inside the page")
+        # the title is escaped by work(): the name goes in as it is written (it was escaped twice, and read
+        # "&middot;" and an escaped apostrophe on the page, once there were two translators)
+        out.append(work("Translation models" + (" \u00b7 %s" % P["name"] if many else ""),
+                        "%s, in %s: what translates a chunk, or a sentence of the Words door nobody "
+                        "translated, when you ask." % (each, folder), *who["model:" + P["id"]]))
         if "engine:" + P["id"] in who:
-            out.append(work("The translation engine" + (" &middot; %s" % esc(P["name"]) if many else ""),
-                            "In <code>mt/</code>: what runs the models, inside the page.", *who["engine:" + P["id"]]))
+            out.append(work("The translation engine" + (" \u00b7 %s" % P["name"] if many else ""),
+                            "In %s: what runs the models, %s." % (folder, runs), *who["engine:" + P["id"]]))
     return out
 
 

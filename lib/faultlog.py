@@ -324,8 +324,10 @@ def optional_parts(root):
         return ", ".join(have) if have else "none"
 
     def translation():
+        # each direction with the translators installed for it, the one in use first (a0.8.3: more than one)
         import translators
-        have = ["%s-%s" % p for p in translators.installed()]
+        have = ["%s-%s (%s)" % (a, b, ", ".join(translators.pid(p) for p in translators.installed_for(a, b)))
+                for a, b in translators.installed()]
         return ", ".join(have) if have else "none"
 
     def corpora():

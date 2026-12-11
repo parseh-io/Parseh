@@ -783,6 +783,7 @@ TEMPLATE = """<!doctype html>
 </div>
 </main>
 %(lastknown)s
+<script src="/lib/mt.js"></script>
 <script src="/lib/appsettings.js"></script>
 </body></html>
 """

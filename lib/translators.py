@@ -96,6 +96,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -484,8 +485,9 @@ def remove(a, b, provider_id=None):
 def rows(a, b):
     """What the Reading help page shows for a -> b, one row per translator this machine has:
     [{"provider", "name", "source", "licence", "runs", "needs", "shared", "memory", "can", "why_none",
-    "installed", "size", "in_use", "chosen", "reliability"...}], in the registry's order.  "in_use": the one that
-    makes the line today; "chosen": the person chose it for this direction."""
+    "installed", "size", "in_use", "chosen", "noncommercial", "reliability"...}], in the registry's order.
+    "in_use": the one that makes the line today; "chosen": the person chose it for this direction;
+    "noncommercial": its licence allows non-commercial use only (said plainly on the row)."""
     use = serving(a, b)
     want = prefer(a, b)
     out = []
@@ -498,8 +500,28 @@ def rows(a, b):
                         shared=bool(P.get("shared")), memory=int(P.get("memory") or 0), can=ok,
                         why_none="" if ok else (_safe(f, a, b, default="") if f else ""),
                         installed=bool(have), size=_safe(p.size, a, b, default=0) if have else 0,
-                        in_use=use is p, chosen=bool(want) and want == pid(p)))
+                        in_use=use is p, chosen=bool(want) and want == pid(p),
+                        noncommercial=noncommercial(P.get("licence", ""))))
     return out
+
+
+# A LICENCE THAT ALLOWS NON-COMMERCIAL USE ONLY (CC BY-NC and its kin): the Reading help says so plainly on the row,
+# as the pictograms' page does for ARASAAC.  Read from the licence's own name, so a provider declares nothing more
+_NC = re.compile(r"(?<![A-Za-z])NC(?![A-Za-z])|non-?commercial", re.I)
+
+
+def noncommercial(licence):
+    return bool(_NC.search(str(licence or "")))
+
+
+def kept():
+    """Bytes every translator keeps here, each download counted once: a provider whose one download serves every
+    direction (`shared`) is counted once however many directions it has, the others direction by direction."""
+    total = 0
+    for p in providers():
+        sizes = [_safe(p.size, a, b, default=0) or 0 for a, b in _safe(p.installed, default=[])]
+        total += (max(sizes) if sizes else 0) if p.PROVIDER.get("shared") else sum(sizes)
+    return total
 
 
 def size(a, b):

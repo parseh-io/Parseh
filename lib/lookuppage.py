@@ -210,6 +210,11 @@ def models():
         # only the glosses a model could exist for, each with the translator a get fetches from: a choice that can
         # only fail is worse than no choice, so a gloss no translator has is said so, in its words (why)
         can, by, why = [], {}, {}
+        # EVERY TRANSLATOR OF THIS MACHINE, PAIR BY PAIR (a0.8.3, more translators): the rows the Reading help draws
+        # for the pair picked -- one per translator, installed or not, or why it has no model -- and the pairs
+        # beside it that keep a translator's download of their own (a shared one, one download for every pair, is
+        # shown under the pair picked only: it is not a download of the others')
+        per, more = {}, []
         for g in languages.LANGS.values():
             p = translators.offering(L.code, g.code)
             if p is not None:
@@ -217,8 +222,31 @@ def models():
                 by[g.code] = p.PROVIDER["id"]
             elif g.code != L.code:
                 why[g.code] = translators.why_none(L.code, g.code)
+            if g.code == L.code:
+                continue
+            full = translators.rows(L.code, g.code)
+            per[g.code] = [{k: r[k] for k in ROW_KEYS} for r in full]
+            if any(r["installed"] and not r["shared"] for r in full):
+                more.append(g.code)
         out.append({"code": L.code, "name": L.name, "native": L.native,
-                    "have": rows, "can": can, "by": by, "why": why})
+                    "have": rows, "can": can, "by": by, "why": why, "translators": per, "more": more})
+    return out
+
+
+# what a page is told of each translator for a pair (lib/translators.py rows) -- what changes from pair to pair;
+# what does not is said once per translator (translator_facts).  No reliability lines: the Reading help does not
+# draw them (it compares nothing)
+ROW_KEYS = ("provider", "can", "why_none", "installed", "size", "in_use", "chosen")
+FACT_KEYS = ("provider", "name", "source", "licence", "runs", "needs", "shared", "memory", "noncommercial")
+
+
+def translator_facts():
+    """{provider id: what the Reading help says of it whatever the pair}: its name, whose models, the licence (and
+    whether it allows non-commercial use only), where it runs, what the page must have, a shared download, the
+    memory it needs."""
+    out = {}
+    for r in translators.rows("", ""):
+        out[r["provider"]] = {k: r[k] for k in FACT_KEYS}
     return out
 
 
@@ -343,6 +371,11 @@ def sizes():
             out["corpus:%s-%s" % (code, gloss)] = known_plan("corpus", "%s-%s" % (code, gloss))
             if translators.can(code, gloss):
                 out["model:%s-%s" % (code, gloss)] = known_plan("model", "%s-%s" % (code, gloss))
+                # each translator's own, for its row (a0.8.3): "model:it-en~<provider id>"
+                for p in translators.providers():
+                    if translators._safe(p.can, code, gloss):
+                        k = "%s-%s~%s" % (code, gloss, translators.pid(p))
+                        out["model:" + k] = known_plan("model", k)
     for pack in decomposition.PACKS:
         out["components:" + pack] = known_plan("components", pack)
     for code in __import__("getwords").languages():
@@ -438,6 +471,7 @@ def view(state=None, jobs=None, queues=None):
             "needs_dict": corp[L.code]["needs_dict"],
             "models": mods[L.code]["have"], "can_model": mods[L.code]["can"],
             "model_by": mods[L.code]["by"], "model_why": mods[L.code]["why"],
+            "translators": mods[L.code]["translators"], "model_more": mods[L.code]["more"],
             "pack": decomposition.PREFERRED.get(L.code),
             "word_models": wm.get(L.code),
             # the Words door's ranks (a0.8.0): a frequency list, where its source has one for the language
@@ -445,7 +479,7 @@ def view(state=None, jobs=None, queues=None):
     kept = sum(d["size"] + sum(v["size"] for v in d.get("varieties") or []) for d in dicts.values())
     kept += sum(r["size"] for c in corp.values() for r in c["have"])
     kept += sum(r["size"] for c in corp.values() for v in c["varieties"] for r in v["have"])
-    kept += sum(r["size"] for m in mods.values() for r in m["have"])
+    kept += translators.kept()          # every translator's downloads, a shared one counted once
     kept += sum(p.get("size") or 0 for p in packs.values())
     kept += (syn.get("size") or 0) + sum(e.get("size") or 0 for e in engs)
     kept += sum((L["freq"] or {}).get("size") or 0 for L in langs)
@@ -454,7 +488,7 @@ def view(state=None, jobs=None, queues=None):
     except OSError:
         free = None
     who = notices.credits()
-    return {"languages": langs, "packs": packs, "syn": syn, "engines": engs,
+    return {"languages": langs, "packs": packs, "syn": syn, "engines": engs, "translators": translator_facts(),
             "speech": getstt.status(),
             "glosses": glosses(), "examples": examples(),
             "parts": PARTS, "synonym": SYNONYM,
@@ -489,7 +523,8 @@ def page(state=None, jobs=None, queues=None):
             '</main>'
             % (settingspage.settings_doors("/settings/reading-help/"),
                settingspage.NAME, settingspage.NAME, GUIDE + "#how-the-reading-help-works"))
-    script = ('<script id="rh-state" type="application/json">%s</script>\n<script>%s</script>\n'
+    script = ('<script src="/lib/mt.js"></script>\n'
+              '<script id="rh-state" type="application/json">%s</script>\n<script>%s</script>\n'
               '<script src="/lib/tasklist.js"></script>\n'
               '<script>ParsehTasks.mount(document.getElementById("rh-left"), ["reading", "reading-queue"]);</script>'
               % (json.dumps(v, ensure_ascii=False).replace("</", "<\\/"), SCRIPT))
@@ -812,27 +847,95 @@ SCRIPT = r"""
       }
       rows.push(r);
     });
+    // THE TRANSLATORS (a0.8.3, more translators): for the pair picked -- and every pair beside it that keeps a
+    // translator's download of its own, to remove -- one row per translator this machine has, in the registry's
+    // order (lib/translators.py rows): what it is, whose models, where it runs, its size before anything is
+    // fetched and the memory it needs, its licence; Get and Remove through the same doors, naming the translator
+    // ("it-en~<id>").  One that cannot have the pair says why, with no button.  Where two or more are here for a
+    // direction, the one in use says so and each other one offers "Use this one".  Nothing compares them.
     var mpairs = [g];
-    L.models.forEach(function (m) { if (mpairs.indexOf(m.gloss) < 0) mpairs.push(m.gloss); });
+    (L.model_more || []).forEach(function (gl) { if (mpairs.indexOf(gl) < 0) mpairs.push(gl); });
     mpairs.forEach(function (gl) {
-      var m = L.models.filter(function (x) { return x.gloss === gl; })[0];
       var arrow = nameOf(L.code) + ' → ' + nameOf(gl);
-      var r = {kind: 'model', key: L.code + '-' + gl, name: 'Translation model', lang: L.code,
-               'for': 'The whole sentence read by a machine, inside the reader. Nothing leaves this computer.',
-               have: !!m, credit: lic['model:' + (m ? m.provider : (L.model_by || {})[gl])] || lic.model,
-               pair: arrow, norebuild: true,
-               facts: m ? arrow + ' · ' + MB(m.size) + ' · a fixed version: nothing to rebuild' : '',
-               kept: m ? m.size : 0, get: 'getmodel', drop: 'dropmodel', body: {code: L.code, gloss: gl},
-               ex: 'model'};
-      if (!m && L.can_model.indexOf(gl) < 0) {
-        r.na = true; r.naWord = 'No model';
-        r.why = gl === L.code ? 'A translation is between two languages.'
-          : ((L.model_why || {})[gl] || 'No translator Parseh knows has a model for ' + arrow + '.');
+      if (gl === L.code) {
+        rows.push({kind: 'model', key: L.code + '-' + gl, name: 'Translation model', lang: L.code, pair: arrow,
+                   'for': 'The whole sentence read by a machine.', na: true, naWord: 'No model',
+                   why: 'A translation is between two languages.'});
+        return;
       }
-      rows.push(r);
+      // a pair beside the one picked is there for what it keeps: its installed translators alone, to remove
+      translatorRows(L, gl, arrow).forEach(function (r) { if (gl === g || r.have) rows.push(r); });
     });
-    rows.forEach(function (r) { r.job = job(r.kind, r.key); });
+    rows.forEach(function (r) { r.job = r.kind === 'model' && r.provider ? modelJob(r) : job(r.kind, r.key); });
     return rows;
+  }
+
+  /* ---- the translators of a pair, one row each (shared by the device's page: lib/appsettings.js draws the same
+     rows from the same answer, tests/app_reading_pairs.mjs compares the two) */
+  function runnable(t) {
+    if (t.needs === 'app') {
+      var app = window.ParsehBridge && ParsehBridge.app ? ParsehBridge.app() : window.ParsehApp;
+      return !!(app && app.translator);
+    }
+    return !t.needs;
+  }
+  // a translator's row for a pair: what it is (said once per translator) and how it stands for the pair
+  function translatorsOf(L, gl) {
+    return (((L.translators || {})[gl]) || []).map(function (x) {
+      var t = {}, f = (S.translators || {})[x.provider] || {}, k;
+      for (k in f) t[k] = f[k];
+      for (k in x) t[k] = x[k];
+      return t;
+    }).filter(runnable);
+  }
+  function translatorRows(L, gl, arrow) {
+    var lic = S.credits, by = (L.model_by || {})[gl] || '';
+    var ts = translatorsOf(L, gl);
+    var here = ts.filter(function (t) { return t.can && t.installed; });
+    if (!ts.length) {
+      return [{kind: 'model', key: L.code + '-' + gl, name: 'Translation model', lang: L.code, pair: arrow,
+               'for': 'The whole sentence read by a machine.', na: true, naWord: 'No model',
+               why: (L.model_why || {})[gl] || 'No translator Parseh knows has a model for ' + arrow + '.'}];
+    }
+    return ts.map(function (t) {
+      var where = t.needs === 'app' ? 'Runs in the Parseh app, on this device: nothing leaves it.'
+        : t.runs === 'server' ? 'Runs on the computer Parseh runs on: nothing leaves it.'
+        : 'Runs inside the reader itself: nothing leaves the machine.';
+      var r = {kind: 'model', key: L.code + '-' + gl + '~' + t.provider, name: t.name, lang: L.code, pair: arrow,
+               provider: t.provider, code: L.code, gloss: gl, shared: !!t.shared, nc: !!t.noncommercial,
+               'for': 'The whole sentence read by a machine. ' + where,
+               have: !!(t.can && t.installed), credit: lic['model:' + t.provider] || null, norebuild: true,
+               kept: t.installed ? t.size : 0, get: 'getmodel', drop: 'dropmodel',
+               body: {code: L.code, gloss: gl, provider: t.provider}, ex: 'model',
+               // not the one a "get everything" fetches for the pair: counted apart from the card's own (counts)
+               alt: t.provider !== by,
+               inUse: here.length > 1 && t.in_use, chosen: !!t.chosen,
+               choose: here.length > 1 && t.installed && !t.in_use};
+      var bits = [];
+      if (t.shared) bits.push('one download for every pair it translates');
+      if (t.memory) bits.push('needs about ' + MB(t.memory) + ' of memory while it works');
+      r.extra = bits.join(' · ');
+      if (r.have) r.facts = esc(arrow) + ' · ' + MB(t.size) + (r.extra ? ' · ' + r.extra : '') +
+        ' · a fixed version: nothing to rebuild';
+      if (!t.can) {
+        r.na = true; r.naWord = 'No model';
+        r.why = t.why_none || t.name + ' has no model for ' + arrow + '.';
+      }
+      return r;
+    });
+  }
+  // a row's job: its own key, or -- for the translator a "get everything" or the Words door fetches, which name
+  // none -- the pair's; a shared translator's, wherever it was started
+  function modelJob(r) {
+    var js = (S.jobs || {}).model || {}, k = r.key;
+    if (!js[k] && !r.alt && js[r.code + '-' + r.gloss]) k = r.code + '-' + r.gloss;
+    if (!js[k] && r.shared) {
+      k = Object.keys(js).filter(function (x) {
+        return x.slice(-(r.provider.length + 1)) === '~' + r.provider && (js[x].running || js[x].waiting);
+      })[0] || r.key;
+    }
+    r.jobKey = k;               // what Stop names: the job as it was started
+    return js[k] || null;
   }
 
   /* ---- what a row not yet installed would add, drawn the reader's way */
@@ -897,6 +1000,7 @@ SCRIPT = r"""
       bits.push('<span class="q">size not measured: Parseh says how big before it starts</span>');
     }
     if (p.have) bits.push(MB(p.have) + ' of it already here, from a download that was stopped');
+    if (r.extra) bits.push(r.extra);
     return bits.join(' · ');
   }
 
@@ -953,6 +1057,13 @@ SCRIPT = r"""
       }
       if (!may('reading.get')) act = '';
     }
+    // THE TRANSLATOR IN USE, AND THE CHOICE (a0.8.3): only where two or more are here for the direction
+    if (r.inUse) note += '<div class="note" data-in-use>In use for ' + esc(r.pair) + (r.chosen ? ', as you chose.' : '.') + '</div>';
+    if (r.choose && !j.running && !j.waiting) {
+      note += '<div class="note" data-not-in-use>Here, not in use for ' + esc(r.pair) + '.</div>';
+      if (may('reading.get')) act = '<button class="go" type="button" data-prefer="' + esc(id) + '">Use this one</button>' + act;
+    }
+    if (r.nc) note += '<div class="note" data-nc>Its licence allows non-commercial use only.</div>';
     if (q) note += ask(q, id);
     var fig = (!r.have && !r.na && !j.running && !j.waiting) ? vignette(r) : '';
     var credit = r.credit ? '<div class="it-lic">' + r.credit.who + ' · ' + r.credit.licence + '</div>' : '';
@@ -960,7 +1071,7 @@ SCRIPT = r"""
       (r.anchor && r.lang && r.key !== 'cjkvi' ? ' id="character-components-' + r.lang + '"' : '') + '>' +
       (anchorRow === id ? '<span id="character-components"></span>' : '') +
       '<div class="it-main"><div class="it-head"><span class="it-name">' + esc(r.name) + '</span>' +
-      pill(st.cls, st.glyph, st.word) + '</div>' +
+      pill(st.cls, st.glyph, st.word) + (r.inUse ? pill('run', '●', 'In use') : '') + '</div>' +
       '<div class="it-for">' + esc(r['for']) + '</div>' +
       (facts ? '<div class="it-facts">' + facts + '</div>' : '') + note + credit + '</div>' +
       (fig || '<span></span>') + '<div class="it-act">' + (q ? '' : act) + '</div></div>';
@@ -980,7 +1091,8 @@ SCRIPT = r"""
 
   /* ---- a language's card */
   function counts(rows) {
-    var can = rows.filter(function (r) { return !r.na; });
+    // a translator other than the one the pair's "get everything" fetches is an alternative: not counted
+    var can = rows.filter(function (r) { return !r.na && !r.alt; });
     var have = can.filter(function (r) { return r.have; }).length;
     var busy = can.filter(function (r) { return r.job && (r.job.running || r.job.waiting); }).length;
     return {all: can.length, have: have, busy: busy,
@@ -996,9 +1108,18 @@ SCRIPT = r"""
     if (!dl) return unknown ? 'Parseh says how big before it starts' : '';
     return (unknown ? 'at least ' : '') + '<b>' + MB(dl) + '</b> to download' + (kept ? ' · about ' + MB(kept) + ' kept' : '');
   }
+  // what a card's rows keep, each download once: a shared translator's under two pairs is one download
+  function keptOf(rows) {
+    var seen = {};
+    return rows.reduce(function (t, r) {
+      if (!r.have) return t;
+      if (r.shared) { if (seen[r.provider]) return t; seen[r.provider] = true; }
+      return t + (r.kept || 0);
+    }, 0);
+  }
   function card(L, closable) {
     var rows = rowsOf(L), c = counts(rows), g = gloss[L.code] || L.gloss;
-    var kept = rows.reduce(function (t, r) { return t + (r.have ? r.kept || 0 : 0); }, 0);
+    var kept = keptOf(rows);
     var qq = (S.queues || {})[L.code], queued = qq && qq.running;
     var st = c.have === c.all ? pill('ok', '✓', 'Everything ' + L.name + ' can have')
       : c.have || c.busy ? pill('part', '◐', 'Partly: ' + c.have + ' of ' + c.all + (c.busy ? ', ' + c.busy + ' on its way' : ''))
@@ -1152,6 +1273,8 @@ SCRIPT = r"""
       if (!j || !j.ok) return;
       var was = busy();
       S = j;
+      // a download ended (a translator got, perhaps): every page asks again who translates
+      if (was && !busy()) forget(null);
       draw();
       if (busy() || was) schedule(busy() ? 1000 : 0);
       if (was && !busy() && window.ParsehActivity) ParsehActivity.poke(200);
@@ -1203,11 +1326,34 @@ SCRIPT = r"""
     var r = ROWS[id];
     if (!r) return;
     var p = size(r.kind, r.key), what = r.kind === 'dict' ? 'the ' + nameOf(r.key) + ' dictionary'
-      : r.kind === 'corpus' ? 'the ' + r.pair + ' sentences' : r.kind === 'model' ? 'the ' + r.pair + ' model' : r.name;
+      : r.kind === 'corpus' ? 'the ' + r.pair + ' sentences'
+      : r.kind === 'model' && r.shared ? r.name
+      : r.kind === 'model' && r.provider ? 'the ' + r.pair + ' model of ' + r.name
+      : r.kind === 'model' ? 'the ' + r.pair + ' model' : r.name;
     var back = p.download != null && p.measured ? 'getting it back is a ' + MB(p.download) + ' download'
       : 'getting it back means downloading it again';
-    asking[id] = {kind: 'remove', said: 'Remove ' + esc(what) + '? It frees ' + (MB(r.kept) || 'a little room') + '; ' + back + '.'};
+    // A SHARED TRANSLATOR is one download for every pair: said before it is removed, since it goes for them all
+    var all = r.kind === 'model' && r.shared ? ' It is one download for every pair it translates: removing it here removes it for every pair.' : '';
+    asking[id] = {kind: 'remove', said: 'Remove ' + esc(what) + '?' + all + ' It frees ' + (MB(r.kept) || 'a little room') + '; ' + back + '.'};
     draw();
+  }
+  /* ---- the choice of a translator for a direction (POST /mt/api/prefer), and every page told to ask again who
+     translates it (lib/mt.js ParsehMT.forget: this page's answer, and every other page's open in this browser) */
+  function forget(r) {
+    if (!window.ParsehMT) return;
+    if (r && r.code && !r.shared) ParsehMT.forget(r.code, r.gloss); else ParsehMT.forget();
+  }
+  function prefer(id) {
+    var r = ROWS[id];
+    if (!r) return;
+    fetch('/mt/api/prefer', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                             body: JSON.stringify({from: r.code, to: r.gloss, provider: r.provider})})
+      .then(function (x) { return x.json(); })
+      .then(function (j) {
+        if (!j.ok) { asking[id] = {kind: 'bad', said: j.error || 'That was refused.'}; draw(); return; }
+        forget(r);
+        refresh();
+      }, function () { asking[id] = {kind: 'bad', said: 'The server did not answer.'}; draw(); });
   }
   function getAll(code) {
     var L = langOf(code), g = gloss[code] || L.gloss, id = 'all:' + code;
@@ -1239,12 +1385,13 @@ SCRIPT = r"""
     if ((id = b.getAttribute('data-close'))) { delete opened[id]; draw(); return; }
     if ((id = b.getAttribute('data-get'))) { b.disabled = true; getRow(id); return; }
     if ((id = b.getAttribute('data-remove'))) { removeRow(id); return; }
+    if ((id = b.getAttribute('data-prefer'))) { b.disabled = true; prefer(id); return; }
     if ((id = b.getAttribute('data-all'))) { getAll(id); return; }
     if ((id = b.getAttribute('data-cancel'))) { delete asking[id]; draw(); return; }
     if ((id = b.getAttribute('data-stop'))) {
       var r = ROWS[id] || {kind: id.split(':')[0], key: id.split(':').slice(1).join(':')};
       b.disabled = true;
-      post('stop', {kind: r.kind, key: r.key}).then(kick);
+      post('stop', {kind: r.kind, key: r.jobKey || r.key}).then(kick);
       return;
     }
     if ((id = b.getAttribute('data-stopall'))) { b.disabled = true; post('stop', {all: id}).then(kick); return; }
@@ -1265,6 +1412,7 @@ SCRIPT = r"""
         delete asking[id];
         post(r2.drop, r2.body).then(function (j) {
           if (!j.ok) { asking[id] = {kind: 'bad', said: j.error || 'That was refused.'}; draw(); return; }
+          if (r2.kind === 'model') forget(r2);
           refresh();
         });
         return;
