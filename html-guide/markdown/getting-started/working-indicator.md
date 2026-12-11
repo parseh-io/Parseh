@@ -147,7 +147,7 @@ download goes on when you leave its page.
 
 **Choose the backup again** asks for the same file and loads only the parts
 that are missing. An install of the linguistic analyzers cannot go on from
-the middle: it says so, with **Install again**. Once the work is over its
+the middle: it says so, with **Start again**, which begins it anew. Once the work is over its
 line says *Done — it went on after Parseh restarted* for an hour.
 
 ### On mobile data {#mobile-data}

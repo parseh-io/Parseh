@@ -139,8 +139,8 @@ politely, and again only for what has changed.
 While it runs the page shows a **bar** — the word list in megabytes, then the
 pictures by number — with the time left, and **Stop**; the choices are shut.
 The same job is on the **Working** list on every page of Parseh. **Stopping is
-not failing**: what came is kept, the page says so, and the button says
-**Carry on**. A download that was cut by a dropped line, a closed laptop or a
+not failing**: what came is kept, the page says so once, with its count, and the button says
+**Start again** — the name every download gives it; **Close** puts the note away and keeps what came. A download that was cut by a dropped line, a closed laptop or a
 Parseh that was stopped carries on the same way, and **no picture is fetched
 twice**.
 
@@ -228,10 +228,10 @@ If you share a document that holds pictograms, give the credit with it:
 
 ## If something goes wrong
 
-- **You stopped it.** The page says so, and says what is kept. **Carry on.**
+- **You stopped it.** The page says so, and says what is kept. **Start again.**
 - **ARASAAC's host did not answer, or said it was busy.** Parseh waits and
   tries again, four times; then it stops and says so in a sentence, with what
-  came kept. **Try again** carries on from there.
+  came kept. **Start again** goes on from there.
 - **There is not enough room.** It does not start, and says how much it needs
   and how much is free. Make room, or choose fewer languages or the smaller
   pictures.

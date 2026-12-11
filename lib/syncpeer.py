@@ -898,8 +898,20 @@ def call(partner_id, op, payload, *, body=None, timeout):
         _saw(partner_id, True)
         raise Refused(str(out.get("error") or "%s answered %d" % (who, st)))
     _saw(partner_id, False)
-    raise Unreachable("%s did not answer within %.0f s (%s)"
-                      % (who, float(timeout), "; ".join(tried) or "no address to try"))
+    # WHAT HAPPENED, IN WORDS THAT AGREE WITH THE ADDRESSES' (a0.8.3 phase 2, review-settings 20): "did not answer
+    # within 30 s" only when every address was silent; refused everywhere is nothing listening; a mix is said as
+    # one.  The addresses tried stay in the brackets, for the log: the pages leave them out
+    silent = [t for t in tried if t.endswith(": no answer")]
+    if not tried:
+        said = "%s has no address to try" % who
+    elif len(silent) == len(tried):
+        said = "%s did not answer within %.0f s" % (who, float(timeout))
+    elif not silent:
+        said = "%s could not be reached: none of its addresses answered (is Parseh running there?)" % who
+    else:
+        said = ("%s could not be reached: it did not answer within %.0f s, and its other addresses refused"
+                % (who, float(timeout)))
+    raise Unreachable("%s (%s)" % (said, "; ".join(tried) or "no address to try"))
 
 
 # ------------------------------------------------------------- pairing, both sides

@@ -278,7 +278,10 @@ def offered(locale):
         return False, "ARASAAC has no words in this language."
     got = MEASURED["locales"].get(locale)
     if got and got["covered"] < MIN_COVERAGE * MEASURED["pictograms"]:
-        return False, "ARASAAC has almost no words in this language yet (%d)." % got["entries"]
+        # said in words, never a bare "(1)" (a0.8.3 phase 2, review-settings 33)
+        n = got["entries"]
+        return False, ("ARASAAC has almost no words in this language yet: %s, too few to be offered."
+                       % ("only one" if n == 1 else "none" if not n else "only %d" % n))
     return True, ""
 
 
@@ -617,7 +620,7 @@ def _fetch_picture(session, pid, resolution, cancel):
             os.utime(part, (when, when))
         os.replace(part, dest)
         return "new"
-    raise OSError("%s, after %d tries. What was fetched is kept: press it again to carry on." % (last, len(RETRIES) + 1))
+    raise OSError("%s, after %d tries. What was fetched is kept: Start again goes on from there." % (last, len(RETRIES) + 1))
 
 
 # ------------------------------------------------------------------- the plan
@@ -681,7 +684,7 @@ def room(answer, folder_=None):
     if free >= need:
         return ""
     return ("There is not enough room on this computer: the pictograms need about %s free while they are "
-            "fetched, and %s %s free. Make room and press it again."
+            "fetched, and %s %s free. Make room first."
             % (download.size_text(need), download.size_text(free), "is" if free < 2e6 else "are"))
 
 
@@ -1180,7 +1183,7 @@ def _fetch_record(session, loc, pid, cancel):
         if got is None or got[0] != pid:
             raise ArasaacError("bad-list", "ARASAAC's answer for pictogram %d was not its record." % pid)
         return got
-    raise OSError("%s, after %d tries. What was fetched is kept: press it again to carry on." % (last, len(RETRIES) + 1))
+    raise OSError("%s, after %d tries. What was fetched is kept: Start again goes on from there." % (last, len(RETRIES) + 1))
 
 
 def _wants(pid, rec):

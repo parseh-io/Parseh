@@ -736,8 +736,10 @@ STYLE = r"""
 .dv-q .side .go{width:100%;margin:.4rem 0}
 .dv-q .units{margin:.3rem 0 .8rem;padding-inline-start:1.2rem}
 .dv-q .done{border:1px solid var(--accent);border-radius:10px;padding:.8rem .9rem;margin:1rem 0}
-.dv-page .foot a{color:var(--accent,#be3455);text-decoration:underline}
-.dv-page [data-new-identity]{white-space:normal;text-align:start}
+.dv-page .foot a,.dv-page p a,.dv-page .why a{color:var(--accent,#be3455);text-decoration:underline}
+/* a long button wraps inside its card at 390 (a0.8.3 phase 2, review-settings 23): stronger than settingspage's
+   ".settings :is(button, a).plain {white-space: nowrap}", which this rule lost to */
+main.dv-page button[data-new-identity]{white-space:normal;text-align:start;max-width:100%}
 .dv-page .dv-list>li[data-removed-you] .what{color:var(--danger,#b3261e)}
 @media (max-width:40rem){.dv-q .sides{grid-template-columns:1fr}.dv-page .dv-list>li .acts{width:100%}
 .dv-page .dv-list>li .acts>*{flex:1 1 auto}.dv-page .dv-offer .qr svg{width:160px;height:160px}}
@@ -869,7 +871,10 @@ SCRIPT = r"""
     var ok = typeof s.last_ok === 'number' ? s.last_ok : null;
     var badAt = typeof s.last_error_at === 'number' ? s.last_error_at : null;
     if (s.last_error && (!ok || !badAt || badAt >= ok)) {
-      return ['the last sync failed' + (badAt ? ' ' + short(badAt) : '') + ': ' + String(s.last_error).replace(/ \(.*\)$/, '').replace(/\.$/, ''),
+      // the reason in words, without its kind ("Unreachable: ") nor the list of every address tried
+      // (a0.8.3 phase 2, review-settings 20)
+      return ['the last sync failed' + (badAt ? ' ' + short(badAt) : '') + ': ' +
+              String(s.last_error).replace(/^(Unreachable|Refused|Away): /, '').replace(/ \(.*\)$/, '').replace(/\.$/, ''),
               ok ? 'the one before succeeded ' + short(ok) : 'none has succeeded yet'];
     }
     if (!ok) return ['not synced yet'];
@@ -894,7 +899,8 @@ SCRIPT = r"""
         // a partner that only calls is never called: its silence is "away", never "does not answer"
         li.setAttribute('data-calls-only', '');
         if (p.away) li.setAttribute('data-away', '');
-        reach = (p.away ? 'away: it last called ' : 'it called ') + when(p.last_seen) +
+        // one style of time on a line (review-settings 25): "today 15:44", as the sync's own
+        reach = (p.away ? 'away: it last called ' : 'it called ') + (typeof p.last_seen === 'number' ? short(p.last_seen) : when(p.last_seen)) +
                 ' · it only calls: it syncs when it calls this computer';
       }
       var bits = [reach].concat(ended(s));
@@ -904,7 +910,13 @@ SCRIPT = r"""
       if (dv.holds_little) bits.push('holds little: it leaves things out unless asked');
       // a0.8.1: what the device said it holds at its last call, and what waits for its next one
       var dh = (ov.device_holds || {})[p.id] || {};
-      if (dh.n != null) bits.push('holds ' + dh.n + ' of ' + (ov.whole_n || dh.n) + ' · ' + size(dh.bytes || 0));
+      // said as a sentence a person reads (review-settings 25): never "holds 0 of 0 · 1 KB"
+      if (dh.n != null) {
+        var whole = ov.whole_n || dh.n;
+        bits.push(!whole ? 'it holds nothing of this computer’s yet'
+                  : 'it holds ' + dh.n + ' of the ' + whole + ' thing' + (whole === 1 ? '' : 's') + ' here' +
+                    (dh.bytes ? ', ' + size(dh.bytes) : ''));
+      }
       if ((dh.wishes || []).length) bits.push(dh.wishes.length + ' to take at its next call');
       if (p.removed_you) {
         li.setAttribute('data-removed-you', '');
@@ -926,7 +938,7 @@ SCRIPT = r"""
         // a0.8.1: "Also on <device>…" -- what this computer puts on it, taken at its next call
         a.appendChild(btn('Also on ' + p.name + '…', 'plain', function () { alsoOn(p, li); }, ['data-also-on', p.id]));
         // nothing here calls it: no "Sync now", no "make identical" (both ask it first)
-        a.appendChild(btn('Remove', 'danger', function () {
+        a.appendChild(btn('Remove…', 'danger', function () {
           if (!confirm('Remove ' + p.name + '? It can no longer sync with this computer until you pair them again. ' +
                        'It only calls, so it learns it at its next call.')) return;
           post('remove', {id: p.id}).then(function () { say(p.name + ' was removed; it learns it at its next call.'); load(); })
@@ -939,7 +951,8 @@ SCRIPT = r"""
           .catch(function (e) { say(e.message, true); }).then(function () { b.disabled = !may; });
       }, ['data-sync', p.id]));
       a.appendChild(btn('Make this computer identical to ' + p.name + '…', 'plain', function () { identical(p); }, ['data-identical-ask', p.id]));
-      a.appendChild(btn('Remove', 'danger', function () {
+      // "Remove…": it asks first, and the device's Your computers says the same word (review-settings 24)
+      a.appendChild(btn('Remove…', 'danger', function () {
         if (!confirm('Remove ' + p.name + '? It can no longer sync with this computer until you pair them again. ' +
                      p.name + ' is told, if it answers.')) return;
         say('Removing ' + p.name + '…');
@@ -953,12 +966,17 @@ SCRIPT = r"""
     });
     var first = $('[data-first]');
     first.innerHTML = '';
-    first.hidden = !(ov.holds_nothing && (st.partners || []).length);
+    // the first sync's offer goes once a sync with a computer went through (review-settings 22): a page that says
+    // "synced today · all received" never also says the first sync is still to come
+    var status_ = (ov.status || {}).partners || {};
+    var computers = (st.partners || []).filter(function (p) { return !(p.device || {}).calls_only && !p.removed_you; });
+    var synced = computers.some(function (p) { return typeof (status_[p.id] || {}).last_ok === 'number'; });
+    first.hidden = !(ov.holds_nothing && computers.length && !synced);
     if (!first.hidden) {
       var box = el('div', 'dv-sum');
       box.appendChild(el('p', '', 'This computer holds nothing yet. Its first sync can make it identical to a partner:'));
       var row = el('div', 'actions');
-      st.partners.forEach(function (p) {
+      computers.forEach(function (p) {
         row.appendChild(btn('Make it identical to ' + p.name + '…', 'go', function () { identical(p); }, ['data-first-identical', p.id]));
       });
       box.appendChild(row); first.appendChild(box);

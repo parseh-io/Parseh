@@ -22,7 +22,7 @@ that says plainly it is **not a gloss**.
    language, from kaikki.org, and builds a database out of it, with a bar
    and the time left. The download is 30 MB for a small language and over
    a gigabyte for the largest; a minute or two on a fast line, longer for
-   the large ones. **Stop** keeps what has come, and **Carry on** fetches
+   the large ones. **Stop** keeps what has come, and **Start again** fetches
    the rest.
 
 When it is done the row says how many entries it holds, its size, where it

@@ -1025,7 +1025,14 @@ Sheets and dialogs are the kit's. The QR scanner is **the app's own screen**, fu
   the identity (`PARSEH_APP_DEVICE`).
 * **Each partner**: a card with its state (*reachable*, *cannot be reached*, *away since …*), how its last sync
   ended (*synced 5 min ago*, or *the last sync failed 2 min ago: <why> · the one before succeeded 1 h ago*),
-  what it holds that this device leaves out; *Sync now*, and *Forget…* (a dialog: nothing is deleted on either).
+  what it holds that this device leaves out; *Sync now*, and *Remove…* (a dialog: nothing is deleted on either).
+  **As a person reads it (a0.8.3 phase 2):** the *why* is the reason in words, without its kind (*Unreachable:*) and
+  without the addresses tried, and it is said once: the line under the card (`lib/syncprogress.js`) shows what a
+  sync moved (*3 received · 0 waiting*), never a failure, which is the card's own line. Whether a computer answers is
+  this launch's verdict: the faded first drawing (the last launch's) says nothing of it, and a computer synced with
+  is never *not tried yet*. Unpairing is **Remove…** here and on the computer's Settings → Devices (it was *Forget…*
+  here, *Remove* there). On two panes (tablet sideways) the bar says *Settings*, the list's own heading kept for a
+  screen reader; unticked boxes and rounds take the palette's colours (`color-scheme: dark` in dark).
   *Sync now with every computer* when there are several.
 * **Syncing in the background**: drawn **only when `ParsehApp.backgroundSync` is there and a partner is paired**.
   Three rows of 56 px: *Every hour, on Wi-Fi only*; *Every hour, on any network* (saying it may use mobile data);
@@ -1097,6 +1104,24 @@ here has its *Remove*; Japanese and Hindi say why they are not offered), and bot
 for what is ticked. Before a0.8.3 the fold had one pair (English studied gave English glossed in English: nothing)
 and the pictograms were English only. `tests/app_reading_pairs.mjs` compares the two pages' lists, every language
 by every gloss, and the pictograms' languages and sizes.
+
+**As a person reads it (a0.8.3 phase 2, `TODOs/phase2/review-settings.md`).** A sheet's or a dialog's title keeps the
+names' capitals (*Get translated sentences · English–Italian*: only a first common word is lowered). A row's *· 55 MB*
+or *· No model* never leaves its dot at the end of a line. Chinese's *Word models*, once here, have their **Remove**
+(`/lookup/api/dropwords`, `lib/getwords.py remove`, the app mode only: there the analyzer does nothing without them,
+so nothing fetches them back behind the person's back; its dialog says a chunk's words are then divided by hand).
+The pictograms' fetch is drawn **in their own card**, where Get was tapped: the piece every download has (bar, count,
+**Stop**, **Start again**, `lib/tasklist.js`), and no Get beside it while it runs. The pack's own pictures are one
+button, worded as on the Words door: *Get the pictures for Words · 103 KB…*.
+
+**Every download's piece, one name per action (a0.8.3 phase 2; `lib/tasklist.js`, `lib/tasksay.py`).** Whatever goes
+on with an unfinished download or install is **Start again** on every page -- the piece, Settings → Pictograms,
+Speech to text, Linguistic analysis, the computer's Reading help, this section, the Words door -- never *Carry on*,
+*Try again* or *Install again*; a stopped download's other button is **Close** (the piece goes, what arrived stays),
+not *Cancel*. Stopped, failed or done, the piece's heading names the thing (*The ARASAAC pictograms*), not what it
+was doing (*Getting …*), and the Working… pill says *Done: the practice pack from …* on two lines at most. Its
+buttons are 44 px tall at least in the app's forms and on any touch screen; sizes are said in decimal units, as
+the buttons beside it say them. A failure is badged *Did not finish*, a stop *Stopped* (Speech to text).
 
 **The translators, as built (a0.8.3, more translators; no design stop, by the owner's word "Yes, pictures after").**
 Where there was one *Translation model* row for the pair picked there is one row per translator the device has, in

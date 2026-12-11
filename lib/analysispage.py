@@ -173,11 +173,13 @@ backups, books and exports. It runs on this computer and asks nobody else anythi
 also on the <a href="/licences/">licences</a> page. <a href="%(guide)s" data-guide>What the analyzers do</a>, in the
 guide.</p>
 </main>""" % {"doors": settingspage.settings_doors(PAGE), "gate": settingspage.gate(KEYS), "guide": esc(GUIDE)}
-    # a0.7.5 (P4.4): an install a kill stopped says so here, with **Install again** (lib/tasklist.js)
+    # a0.7.5 (P4.4): an install a kill stopped says so here, with **Start again** (lib/tasklist.js)
     script = ('<script id="an-state" type="application/json">%s</script>\n<script>%s</script>\n'
               '<script src="/lib/tasklist.js"></script>\n'
               '<script>ParsehTasks.mount(document.getElementById("an-left"), ["analysis-install"], '
-              '{acted: function () { location.reload(); }});</script>'
+              # the job this page draws in its own box is not said a second time above it (review-settings 29)
+              '{only: function (t) { var j = (window.AnalysisPage && AnalysisPage.job()) || {}; return t.id !== j.task; }, '
+              'acted: function () { location.reload(); }});</script>'
               % (settingspage._in_script(v), SCRIPT))
     return settingspage.frame("Linguistic analysis &mdash; %s settings" % settingspage.NAME,
                               '<a href="/settings/">settings</a> &middot; linguistic analysis',
@@ -243,6 +245,13 @@ STYLE = r"""
   .an .tok{grid-template-columns:minmax(0,1fr) auto}
   .an .tok .sub{grid-column:1/-1}
 }
+/* a finger's target on a touch screen (a0.8.3 phase 2, review-settings 32): every button and every box's line 44 px */
+@media (pointer:coarse),(max-width:640px){
+  /* as strong as the rules they raise (.an .use select; .settings :is(button,a).go / .plain) */
+  main.an button,main.an select,main.an .use select,main.an :is(button,a).go,main.an :is(button,a).plain{min-height:44px}
+  .an .pick{min-height:44px}
+  .an .pick input{width:24px;height:24px}
+}
 """
 
 SCRIPT = r"""
@@ -291,6 +300,19 @@ SCRIPT = r"""
   function listed(names) {
     return names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names.join('');
   }
+  function nameOf(item) {
+    var i = st.items.filter(function (x) { return x.item === item; })[0];
+    return i ? i.name + (i.part ? ' (' + i.part + ')' : '') : item === 'udpipe' ? 'the UDPipe program' : item;
+  }
+  function sentence(t) { t = String(t || '').trim(); return t && !/[.!?。]$/.test(t) ? t + '.' : t; }
+  // what a job that ended asked for and did not bring (the program fetched for them is not a choice of the page)
+  function unfinished(job) {
+    var done = job.done || [];
+    return (job.items || []).filter(function (x) {
+      return done.indexOf(x) < 0 && st.items.some(function (i) { return i.item === x && !i.have; });
+    });
+  }
+  var reticked = null;
   function tickedItems() { return st.items.filter(function (i) { return ticked[i.item] && !i.have; }); }
   function cost() {
     var chosen = tickedItems(), mb = 0, program = false;
@@ -306,10 +328,13 @@ SCRIPT = r"""
       if (remove && asking !== i.item) h += '<span class="act"><button class="plain" type="button" data-ask="' + esc(i.item) +
         '" aria-label="Remove ' + esc(i.name + (i.part ? ', ' + i.part : '')) + '">Remove\u2026</button></span>';
     } else {
-      h += '<label class="pick"><input type="checkbox" data-tick="' + esc(i.item) + '"' + (ticked[i.item] ? ' checked' : '') +
+      // WHAT IS BEING FETCHED STAYS TICKED (a0.8.3 phase 2, review-settings 27): the choice just made does not
+      // vanish while it is fetched -- its box stays ticked, resting, and says so
+      var fetching = busy && (a.job.items || []).indexOf(i.item) >= 0;
+      h += '<label class="pick"><input type="checkbox" data-tick="' + esc(i.item) + '"' + (ticked[i.item] || fetching ? ' checked' : '') +
            (busy || i.cannot || !st.may['analysis.get'] ? ' disabled' : '') + '><span>' + label + '</span></label>';
     }
-    h += '<span class="facts">' + i.mb + ' MB \u00b7 ' + esc(i.note) + (i.loaded ? ' In memory now.' : '') +
+    h += '<span class="facts">' + (fetching ? '<b>Being fetched now.</b> ' : '') + i.mb + ' MB \u00b7 ' + esc(i.note) + (i.loaded ? ' In memory now.' : '') +
          (i.cannot ? ' <b>' + esc(i.cannot) + '</b>' : '') + '</span>';
     if (asking === i.item) h += '<div class="ask"><span class="said">Remove it? You can get it again, and your books and videos do ' +
       'not change.</span><button class="danger" type="button" data-remove="' + esc(i.item) + '">Remove</button>' +
@@ -325,18 +350,25 @@ SCRIPT = r"""
     st.items.forEach(function (i) { h += row(i, a, busy); });
     if (busy) {
       var all = (job.items || []).length, done = (job.done || []).length;
-      h += '<div class="go-row"><div style="flex:1 1 14rem"><div>' + esc(job.now || 'Starting') + (all > 1 ? ' \u00b7 ' + done + ' of ' + all + ' done' : '') + '</div>' +
+      // the bar says what it fetches, by name (review-settings 27), then where it is
+      h += '<div class="go-row"><div style="flex:1 1 14rem"><div data-an-getting>Getting ' + esc(listed((job.items || []).map(nameOf))) +
+           ' \u00b7 ' + esc(job.now || 'starting') + (all > 1 ? ' \u00b7 ' + done + ' of ' + all + ' done' : '') + '</div>' +
            '<div class="bar' + (done ? '' : ' loose') + '" role="progressbar" aria-label="fetching the analyzers"' + (done ? ' aria-valuenow="' + Math.round(100 * done / all) + '"' : '') + '><i' +
            (done ? ' style="width:' + Math.round(100 * done / all) + '%"' : '') + '></i></div></div>' +
            '<button class="plain" type="button" id="an-stop">Stop</button></div>';
     } else {
       var c = cost();
-      if (job.state === 'failed') h += '<p class="err">' + esc(job.error) + ' What came before it is kept, so asking again goes on from there.</p>';
+      // A FAILURE SAYS WHICH ONE, IN SENTENCES, AND LEAVES THE WAY ON OPEN (review-settings 28): the one that did not
+      // arrive by name, the error as its own sentence, and its box ticked again so that Start again can be pressed
+      var left = unfinished(job);
+      if (job.state === 'failed') h += '<p class="err" data-an-failed>' + (left.length ? esc(listed(left.map(nameOf))) + ' did not arrive: ' : '') +
+        esc(sentence(job.error)) + ' What came before it is kept, so Start again goes on from there.</p>';
       if (job.state === 'stopped') h += '<p class="lead" style="margin-top:.6rem">Stopped. What was finished is kept.</p>';
       // with everything here there is nothing to press
       if (st.items.some(function (i) { return !i.have; }))
         h += '<div class="go-row"><button class="go" type="button" id="an-get"' + (c.n && !a.cannot ? '' : ' disabled') + '>' +
-             (job.state === 'failed' ? 'Try again' : 'Get it') + (c.n ? ': ' + c.n + (c.n > 1 ? ' items' : ' item') + ', about ' + c.mb + ' MB' : '') + '</button></div>';
+             (job.state === 'failed' || job.state === 'stopped' ? 'Start again' : 'Get it') +
+             (c.n ? ': ' + c.n + (c.n > 1 ? ' items' : ' item') + ', about ' + c.mb + ' MB' : '') + '</button></div>';
     }
     return h + '</section>';
   }
@@ -351,11 +383,25 @@ SCRIPT = r"""
     return h;
   }
   // the dictionary panel as the choice makes it: the real classes, on a real sentence's word, so that it shows what you get
+  // THE EXAMPLE IS IN A LANGUAGE THAT IS HERE (a0.8.3 phase 2, review-settings 30): a word that is a verb and a noun
+  // alike, in a sentence of the first language here that has one; a language with none says the example is English's
+  var EXAMPLES = {
+    en: ['They ran home', 'ran', 'run', 'ran'],
+    de: ['Wir essen zu Hause', 'essen', 'essen', 'Essen'],
+    fr: ['Il marche vite', 'marche', 'marcher', 'marche'],
+    it: ['Io ballo bene', 'ballo', 'ballare', 'ballo'],
+    es: ['Yo camino a casa', 'camino', 'caminar', 'camino']
+  };
   function preview(how) {
     if (how === 'off') return '';
-    var verb = '<div class="dhit fits"><b>run</b> <span class="dpos">verb</span><span class="dfits">fits this sentence</span></div>';
-    var noun = '<div class="dhit"><b>ran</b> <span class="dpos">noun</span></div>';
-    return '<div class="preview" aria-hidden="true"><div class="head">In <i>They ran home</i>:</div><div class="dwd">ran<span class="dposhere">verb</span></div>' +
+    var here = st.here || [], m = here.filter(function (x) { return EXAMPLES[x.code]; })[0];
+    var code = m ? m.code : 'en', ex = EXAMPLES[code];
+    var verb = '<div class="dhit fits"><b lang="' + code + '">' + esc(ex[2]) + '</b> <span class="dpos">verb</span><span class="dfits">fits this sentence</span></div>';
+    var noun = '<div class="dhit"><b lang="' + code + '">' + esc(ex[3]) + '</b> <span class="dpos">noun</span></div>';
+    var whose = m || !here.length ? '' : ' (an English example: ' + esc(listed(here.map(function (x) { return x.name; }))) +
+      (here.length > 1 ? ' have' : ' has') + ' none here)';
+    return '<div class="preview" aria-hidden="true"><div class="head">In <i lang="' + code + '">' + esc(ex[0]) + '</i>' + whose + ':</div>' +
+           '<div class="dwd" lang="' + code + '">' + esc(ex[1]) + '<span class="dposhere">verb</span></div>' +
            (how === 'assist' ? verb + noun : noun + verb) + '</div>';
   }
   function uses() {
@@ -392,6 +438,11 @@ SCRIPT = r"""
   }
   function draw() {
     var a = st.analysis, job = a.job || {}, busy = job.state === 'running';
+    // a job that ended without bringing all it was asked for: its boxes ticked again, once, so Start again is ready
+    if ((job.state === 'failed' || job.state === 'stopped') && reticked !== job.started) {
+      reticked = job.started;
+      unfinished(job).forEach(function (x) { ticked[x] = true; });
+    }
     var keep = {lang: (document.getElementById('an-lang') || {}).value, text: (document.getElementById('an-text') || {}).value,
                 open: !!(box.querySelector(':scope > details') || {}).open, focus: focusKey()};
     var h = a.cannot ? '<section class="box"><p class="err">' + esc(a.cannot) + '</p></section>' : '';
@@ -470,6 +521,7 @@ SCRIPT = r"""
     if (k) { var c = {}; c[k] = e.target.value; act('use', {choices: c}); }
     if (item) { ticked[item] = e.target.checked; draw(); }
   });
+  window.AnalysisPage = {job: function () { return st.analysis.job || {}; }};
   draw();
   if ((st.analysis.job || {}).state === 'running') timer = setTimeout(refresh, 1500);
 })();

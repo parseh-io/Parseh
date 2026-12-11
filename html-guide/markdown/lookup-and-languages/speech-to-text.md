@@ -94,7 +94,7 @@ Choose **Get it** to download a model. Persian fast, Persian accuracy/slower,
 Arabic dialectal, Italian, Hindi fast and Spanish are hosted separately in the
 Parseh organisation on Hugging Face. Other choices use their pinned upstream
 packages. Parseh checks every file before installation; **Stop** cancels the
-download and **Carry on** resumes it. Models are optional downloads and are
+download and **Start again** resumes it. Models are optional downloads and are
 not included in the Parseh release. Once installed, every model works offline.
 
 These prepared packages already contain CTranslate2 weights and matching
@@ -138,7 +138,7 @@ under `stt/aligners/<language>/`.
 | **! Incomplete** | the folder is there and something the list names is not. **Install it again**. |
 | **↓ Downloading · 62%**, then **↻ Installing** | on its way. A model's bar counts every file of it together; the program's counts the packages' bytes, and then puts them in place. |
 | **○ Not yet** | not here, with what it would cost. |
-| **! Stopped** | you pressed **Stop**, or the line dropped, and why is in words. A model carries on from where it stopped (**Carry on**). The program starts again from the beginning: pip, which installs it, cannot carry on a half-fetched file, and the row says so before you start. |
+| **! Stopped** / **! Did not finish** | you pressed **Stop** (*Stopped*), or it failed — the line dropped, a server refused — and why is in words (*Did not finish*). A model goes on from where it stopped (**Start again**). The program starts again from the beginning: pip, which installs it, cannot carry on a half-fetched file, and the row says so before you start. |
 | **– Not available** | this computer cannot have it, and why (below). No button is offered that could not work. |
 
 A model that is here while the program is not says so under it — it cannot be

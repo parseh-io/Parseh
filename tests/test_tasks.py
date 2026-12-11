@@ -304,7 +304,8 @@ class StopAndStartAgain(Base):
         self.assertEqual(thrown, [], "Stop throws nothing away")
         self.assertRegex(t["line"], r"^Stopped: [\d.]+ kB of 50 kB arrived and are kept$")
         line, offers = tasksay.say(t)
-        self.assertEqual(offers, [("go-on", "Start again"), ("cancel", "Cancel")])
+        # a stopped download's other button is Close: what arrived stays (a0.8.3 phase 2, review-settings 13)
+        self.assertEqual(offers, [("go-on", "Start again"), ("cancel", "Close")])
         self.assertEqual([x["id"] for x in tasksay.view(["fetch-file"])], [tid], "shown, for Start again")
         at = got["n"]
         self.assertEqual(tasksay.act(tid, "go-on")[0], 200)
@@ -323,7 +324,7 @@ class StopAndStartAgain(Base):
         t = self.until(tid, "failed")
         v = tasksay.view(["fetch-file"])
         self.assertEqual((v[0]["say"], v[0]["failed"]), ("the host did not answer", True))
-        self.assertEqual([o["label"] for o in v[0]["offers"]], ["Start again", "Cancel"])
+        self.assertEqual([o["label"] for o in v[0]["offers"]], ["Start again", "Close"])
         tid2 = tasks.start("fetch", "Fetching", lambda t: {}, resume={"kind": "fetch-file", "url": "u"}, unit="bytes")
         self.until(tid2, "done")
         self.assertTrue(tasks.get(tid)["dismissed"], "the same work started anew: the failed record leaves the page")

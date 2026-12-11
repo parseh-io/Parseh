@@ -9,9 +9,9 @@
 //   b) the size line follows a tick and a size, from the server's plan
 //   c) fetching: Get it -> a bar that moves (the word list, then the pictures by number), Stop, the
 //      controls shut while it runs, then Installed with its counts, Update and Remove…
-//   d) Stop keeps the promise: stopped, not failed, kept, and Carry on fetches only the rest; the piece every
+//   d) Stop keeps the promise: stopped, not failed, kept, and Start again fetches only the rest; the piece every
 //      download has (a0.8.3) shows it stopped, with its bar, and its Start again fetches only the rest
-//   e) a host that fails is said in a sentence and Try again works
+//   e) a host that fails is said in a sentence and Start again works
 //   f) installed: Remove… asks first; Keep it keeps; one language's words go and the pictures stay;
 //      everything goes and the page is as it was
 //   g) adding a language fetches its list and no picture; a change of size asks first and replaces them all
@@ -169,7 +169,8 @@ async function suite(phone) {
         assert(langs.some(l => l.code === code && !l.no), `${code} is offered`);
       const ja = langs.find(l => l.code === 'ja'), hi = langs.find(l => l.code === 'hi');
       assert(ja.no && ja.text.includes('ARASAAC has no words in this language'), 'Japanese is said not to be offered, and why');
-      assert(hi.no && hi.text.includes('ARASAAC has almost no words in this language yet (1)'), 'Hindi too: it has one word');
+      assert(hi.no && hi.text.includes('ARASAAC has almost no words in this language yet: only one, too few to be offered'),
+             'Hindi too: it has one word, said in words and not as a bare "(1)" (a0.8.3 phase 2, review-settings 33)');
       has(langs[0].text, '26,578 words, naming every pictogram', 'English says how many words, and that they name every pictogram');
       has(langs[0].text, '7.6 MB to fetch', 'and what its list costs');
       has(langs.find(l => l.code === 'tr').text, '2,783 words, naming 2,656 of 13,829 pictograms', 'Turkish is honest about how few it has');
@@ -249,21 +250,40 @@ async function suite(phone) {
       await page.click('#ar [data-get]');
       await until(async () => /\b[1-9]\d* of 80 pictures/.test(await text('[data-row="job"]')), 'some pictures are in');
       await page.click('[data-row="job"] [data-stop]');
-      await until(async () => (await main()).includes('You stopped it'), 'it says it was stopped');
-      has(await main(), 'what came is kept, and pressing it again carries on from there', 'and what that means');
-      lacks(await main(), 'The last try stopped', 'it is not called a failure');
-      has(await text('[data-row="whole"]'), 'Part of it is here', 'the state says part of it is here');
-      assert((await stats()).files > 0, 'files are on the disk');
-      const kept = (await stats()).files;
-      eq(await page.locator('#ar [data-get]').textContent(), 'Carry on', 'the button says Carry on');
       // EVERY DOWNLOAD'S PIECE (a0.8.3 item 6, lib/tasklist.js): the stopped fetch is a task kept for Start again,
       // which goes on from the pictures here (a restart that cut it goes on by itself the same way)
       await until(async () => (await page.locator('#ar-left [data-task-state="stopped"]').count()) === 1, 'the piece has the stopped fetch', 20000);
       const said = /Stopped: (\d+) of 80 are here and are kept/.exec(await text('#ar-left .ptask-say'));
       assert(said && +said[1] > 0, 'it says what is kept: ' + (said && said[0]));
       const here = +said[1];                       // the pictures (the files count the word list and the manifest too)
+      lacks(await text('#ar-left [data-task-state="stopped"]'), 'The last try stopped', 'it is not called a failure');
+      has(await text('[data-row="whole"]'), 'Part of it is here', 'the state says part of it is here');
+      assert((await stats()).files > 0, 'files are on the disk');
       eq(await page.locator('#ar-left progress.ptask-bar').count(), 1, 'with its bar');
       eq(await page.locator('#ar-left [data-task-do="go-on"]').textContent(), 'Start again', 'and Start again');
+      // a0.8.3 phase 2 (TODOs/phase2/review-settings.md 11, 12, 13): said once, in one place, by one name
+      eq(await text('#ar-left .ptask-name'), 'The ARASAAC pictograms', 'the heading names it, and no longer says "Getting"');
+      eq(await page.locator('#ar-left [data-task-do="cancel"]').textContent(), 'Close', 'its other button is Close (what came stays), not Cancel');
+      await until(async () => !(await main()).includes('You stopped it'), 'the page\'s own note gives way to the piece');
+      eq(await page.locator('#ar [data-get]').count(), 0, 'no second "Carry on" or "Start again" under the languages');
+      lacks(await main(), 'Carry on', 'and no "Carry on" anywhere');
+      has(await text('[data-row="whole"]'), here + ' of 80 pictures', 'the state counts what the piece counts');
+      const plan = await text('#ar .plan').catch(() => '');
+      assert(!/of the pictures are here already/.test(plan) && (!/here already/.test(plan) || plan.includes(here + ' pictures are here already')),
+             'the plan counts the pictures here as the piece does: ' + plan.slice(0, 160));
+      if (phone) {
+        // a finger's target on a device let in (a touch screen at 390, review-settings 32): Start again, Close, Remove…,
+        // the boxes' lines, 44 px at least
+        const touch = await browser.newContext({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true});
+        const tp = await touch.newPage();
+        await tp.goto(origin + '/settings/arasaac/');
+        await tp.waitForSelector('#ar-left [data-task-state="stopped"]', {timeout: 20000});
+        const small = await tp.evaluate(() => Array.from(document.querySelectorAll('#ar-left button, #ar button, #ar .pickline'))
+          .filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height < 43.5; })
+          .map(e => (e.textContent || '').trim().slice(0, 24) + ' ' + Math.round(e.getBoundingClientRect().height)));
+        eq(small.join(' | '), '', 'touch, 390: every button and every box\'s line is 44 px at least');
+        await touch.close();
+      }
       await shot('d-stopped-piece');
       await h.send({cmd: 'reset_stats'});
       await page.click('#ar-left [data-task-do="go-on"]');
@@ -279,15 +299,20 @@ async function suite(phone) {
       await h.send({cmd: 'fail', pattern: '/pictograms/\\d+/', how: '500', times: 999});
       await door();
       await page.click('#ar [data-get]');
-      await until(async () => (await main()).includes('The last try stopped'), 'the failure is said', 30000);
-      has(await main(), 'after 4 tries', 'in a sentence that says what happened');
-      has(await main(), 'press it again to carry on', 'and what to do');
-      eq(await page.locator('#ar [data-get]').textContent(), 'Try again', 'the button says Try again');
-      lacks(await main(), 'Traceback', 'never a traceback');
+      // said once, where every download says it (the piece, lib/tasklist.js; review-settings 12, 13)
+      await until(async () => (await page.locator('#ar-left [data-task-state="failed"]').count()) === 1, 'the failure is said', 30000);
+      const why = await text('#ar-left [data-task-state="failed"]');
+      has(why, 'after 4 tries', 'in a sentence that says what happened');
+      has(why, 'Start again goes on from there', 'and what to do, by the button\'s own name');
+      lacks(why, 'Traceback', 'never a traceback');
+      eq(await page.locator('#ar-left [data-task-do="go-on"]').textContent(), 'Start again', 'the button says Start again (one name for one action)');
+      await until(async () => !(await main()).includes('The last try stopped'), 'and the page does not say it a second time');
+      const own = await page.locator('#ar [data-get]').allTextContents();
+      assert(!own.some(t => /Start again|Try again|Carry on/.test(t)), 'with no second Start again for it: ' + own.join(', '));
       await h.send({cmd: 'unfail'});
-      await page.click('#ar [data-get]');
+      await page.click('#ar-left [data-task-do="go-on"]');
       await installed();
-      eq((await state()).arasaac.pending, 0, 'and Try again finished it');
+      eq((await state()).arasaac.pending, 0, 'and Start again finished it');
     });
 
     await section('f) removing', async () => {

@@ -9,6 +9,12 @@
    (c) B back (SIGCONT), "Sync now" again: "synced … · all received", and no word of the old failure;
    (d) the device's own "Your computers" card: A stopped, Sync now -> "the last sync failed …", A back, Sync now ->
        "synced just now", the failure gone; and A's row of the device (a partner that only calls) says it synced.
+   (e) a0.8.3 phase 2 (TODOs/phase2/review-settings.md 20-26, 10, 21, 34): the reason of a failure said once, in words
+       that agree with what happened, never the list of addresses under the row; the first sync's offer gone once
+       a sync went through; one word for unpairing (Remove…) on both sides; one style of time on a row and no
+       "holds 0 of 0"; the page's links in its accent; the copy's button inside its card at 390; on the device no
+       "not tried yet" beside "synced", unticked rounds in the dark palette's colours, and the bar's title on two
+       panes.
 
    Run: CHROME_BIN=… PARSEH_PYTHON=… deno run --allow-all tests/devices_sync_outcome.mjs
    SHOTS=<dir> keeps a screenshot of each row's state. */
@@ -35,6 +41,9 @@ async function until(fn, what, seconds = 120) {
   throw Error('timed out: ' + what);
 }
 const norm = s => String(s || '').replace(/\s+/g, ' ').trim();
+// the reason of a failure said once: one "failed", one of each of its phrases, no "Unreachable:" dump under it
+const once = t => (t.match(/the last sync failed/g) || []).length === 1 && (t.match(/did not answer within/g) || []).length <= 1 &&
+                  (t.match(/could not be reached/g) || []).length <= 1 && !/Unreachable/.test(t);
 
 const dev = await startDevice({tree: 'empty', partner: true, form: 'phone'});
 let B, browser;
@@ -103,6 +112,20 @@ try {
   let t = await readRow(new RegExp('synced ' + HM), 'the row says it synced');
   console.log('  row:', t);
   check(new RegExp('synced ' + HM + ' · all received').test(t), '(a) a good sync: "synced today hh:mm · all received"');
+  check(await page.locator('[data-first]').isHidden(), '(e) synced with a partner: no "holds nothing yet, its first sync…" offer');
+  check(norm(await rowB().locator('[data-remove]').textContent()) === 'Remove…', '(e) Remove… (it asks first)');
+  // the link to Network in "Pair a computer or a device" is the page's accent, not the browser's blue
+  const blue = await page.evaluate(() => [...document.querySelectorAll('main a[href="/settings/network/"]')]
+    .filter(a => a.offsetParent).map(a => getComputedStyle(a).color));
+  check(blue.length && blue.every(c => c !== 'rgb(0, 0, 238)'), '(e) the Network link in the accent: ' + blue.join(' '));
+  // at 390 the copy's button stays inside its section
+  await page.setViewportSize({width: 390, height: 844});
+  const over = await page.evaluate(() => {
+    const b = document.querySelector('[data-new-identity]'), r = b.getBoundingClientRect();
+    return {right: r.right, w: document.documentElement.clientWidth, sw: document.documentElement.scrollWidth};
+  });
+  check(over.right <= over.w + 0.5 && over.sw <= over.w, '(e) at 390 the button "This is a copy…" stays on the screen: ' + JSON.stringify(over));
+  await page.setViewportSize({width: 1100, height: 900});
   check(!/sync failed|error/.test(t), '(a) and no failure');
   await shot('a-good', rowB());
 
@@ -113,7 +136,13 @@ try {
   console.log('  row:', t);
   check(new RegExp('the last sync failed ' + HM + ': .+ · the one before succeeded ' + HM).test(t),
         '(b) a failed sync: "the last sync failed today hh:mm: <why> · the one before succeeded today hh:mm"');
-  check(/failed [^·]*: Unreachable: [^(·]+ · the one before/.test(t), '(b) the why in plain words, without the list of addresses');
+  check(/failed [^·]*: [^(·]+ · the one before/.test(t) && !/Unreachable:/.test(t), '(b) the why in plain words, without the list of addresses');
+  // (e) the row as a person reads it, the meter under it included: no address, the reason once
+  check(!/Connection refused|127\.0\.0\.1:|no answer;/.test(t), '(e) no list of addresses under the row: ' + t.slice(0, 160));
+  check(once(t), '(e) the reason said once');
+  // what it says agrees with what happened: silent everywhere, refused everywhere, or one silent and the others refusing
+  check(/(did not answer within \d+ s( ·|$)|none of its addresses answered|did not answer within \d+ s, and its other addresses refused)/.test(t),
+        '(e) the reason agrees with the addresses (never "did not answer within 30 s" over "Connection refused")');
   check(!/last error/.test(t), '(b) no "last error:" left');
   await shot('b-failed', rowB());
 
@@ -147,12 +176,36 @@ try {
   console.log('  card:', t);
   check(/the last sync failed (just now|\d+ min ago): .+ · the one before succeeded/.test(t),
         "(d) the device's card: the last sync failed …: <why> · the one before succeeded …");
+  check(!/Connection refused|127\.0\.0\.1:|Unreachable:/.test(t), "(e) the device's card: no list of addresses, no \"Unreachable:\"");
+  check(once(t), "(e) the device's card: the reason said once");
+  check(norm(await card().locator('[data-forget]').textContent()) === 'Remove…', "(e) the device's card says Remove…, as the computer");
   await shot('d-device-failed', card());
   dev.partnerBack();
   await deviceSync();
   t = await deviceCard(/synced (just now|\d+ min ago)/, "the device's card says it synced");
   console.log('  card:', t);
   check(!/sync failed|Unreachable/.test(t), "(d) the device's card after a good sync: no failure left");
+  check(!/not tried yet/.test(t), "(e) the device's card after a sync: never \"not tried yet\" beside \"synced\"");
+  // the first drawing (the last launch's, faded) says nothing of whether the computer answers
+  await dev.page.reload({waitUntil: 'domcontentloaded'});
+  const first = norm(await card().textContent({timeout: 20000}).catch(() => ''));
+  check(!/not tried yet/.test(first), "(e) the first drawing of the card: no \"not tried yet\": " + first.slice(0, 120));
+  // the dark palette: an unticked round of Background sync is drawn dark, as the ticked one is
+  await dev.page.evaluate(() => window.Parseh && Parseh.theme && Parseh.theme.set('dark'));
+  await dev.page.waitForSelector('input[name=as-bg]');
+  const scheme = await dev.page.evaluate(() => [...document.querySelectorAll('input[name=as-bg]')]
+    .filter(i => !i.checked).map(i => getComputedStyle(i).colorScheme));
+  check(scheme.length && scheme.every(c => /dark/.test(c)), '(e) dark: the unticked rounds follow the palette: ' + scheme.join(' '));
+  await dev.page.evaluate(() => window.Parseh && Parseh.theme && Parseh.theme.set('auto'));
+  // a tablet sideways (two panes): the bar says where this is
+  await dev.turn('tablet-sideways');
+  await sleep(800);
+  const barTitle = await dev.page.evaluate(() => {
+    const t = document.querySelector('.dk-bar-title'), b = t && t.closest('.dk-bar-quiet');
+    return t && !b && t.getBoundingClientRect().width > 0 ? t.textContent.trim() : '';
+  });
+  check(barTitle === 'Settings', '(e) tablet sideways: the bar\'s title is drawn ("' + barTitle + '")');
+  await dev.turn('phone');
   await shot('d-device-good', card());
   // A's row of the device (a partner that only calls)
   await page.goto(aBase + '/settings/devices/');
@@ -160,6 +213,8 @@ try {
   t = norm(await page.locator('li[data-kind="device"]').first().textContent());
   console.log('  row:', t);
   check(new RegExp('synced ' + HM).test(t) && !/sync failed|error/.test(t), "(d) A's row of the device says it synced, no failure");
+  check(new RegExp('it called ' + HM).test(t) && !/\d{4}, \d\d:\d\d/.test(t), "(e) A's row of the device: one style of time: " + t.slice(0, 140));
+  check(!/holds \d+ of \d+ ·/.test(t), "(e) A's row of the device: no bare \"holds 0 of 0 · 1 KB\"");
   await shot('d-device-row-on-A', page.locator('li[data-kind="device"]').first());
   check(errors.length === 0, 'no error in the pages: ' + errors.join(' / '));
 } catch (e) {

@@ -825,6 +825,14 @@ pull makes the whole sync a failure: its `last_ok` goes back to the one before. 
 (`runs`) carries `ok_before`, so after a restart the page still says when the one before succeeded. Settings →
 Devices and the app's *Your computers* draw it as one phrase: *synced today 10:42 · all received*, or *the last
 sync failed today 10:40: <why> · the one before succeeded …* (the why without its list of addresses).
+**Said once, in words that agree (a0.8.3 phase 2).** `syncpeer.call`'s `Unreachable` says what happened by the
+addresses' answers -- *did not answer within 30 s* when all were silent, *none of its addresses answered (is Parseh
+running there?)* when all refused, *it did not answer within 30 s, and its other addresses refused* for a mix -- the
+list of addresses tried kept in brackets for the log; the pages leave out the brackets and the kind (*Unreachable:*),
+and the line under a row (`lib/syncprogress.js`) shows only what a sync moved, never the error a second time. A
+device's row on the computer says its times as the sync's (*it called today 15:44*) and what it holds as a sentence
+(*it holds 3 of the 40 things here, 12 MB*). The first sync's offer (*This computer holds nothing yet…*) is gone once
+a sync with a computer went through, and names computers only. Unpairing is **Remove…** on both sides.
 
 A summary is `{"partner", "taken", "adopted", "held", "waiting", "elsewhere",
 "failed" {uid: reason}, "complete", "error", "blobs" {"chunks", "bytes",

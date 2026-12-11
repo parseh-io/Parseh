@@ -399,7 +399,7 @@ try {
     await until(async () => (await shown()).some(t => /\b[1-9]\d* received\b/.test(t)), 30000,
                 'the card showing the line of the sync that brought it').catch(async e => {
       throw Error(e.message + ': ' + JSON.stringify(await shown())); });
-    const rline = (await shown()).filter(t => /\breceived\b/.test(t)).find(t => !/\b0 received\b/.test(t)).replace(/^.*Forget… /, '');
+    const rline = (await shown()).filter(t => /\breceived\b/.test(t)).find(t => !/\b0 received\b/.test(t)).replace(/^.*(?:Forget|Remove)… /, '');
     check(/\b1 received\b/.test(rline), 'the computer\'s card counts the pack the sync brought: ' + rline);
     await look.context().close();
   }

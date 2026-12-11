@@ -360,11 +360,11 @@ def start(items):
         _JOB.update(state="running", items=items, done=[], now="", error="", started=time.time())
     _cancel.clear()
     # A TASK ON DISK (a0.7.5 P4.4, lib/tasks.py): pip cannot go on from where it was, so a kill leaves it `stopped`
-    # with a plain sentence, and its page offers **Install again** (tasks.again -> _again below), never by itself
+    # with a plain sentence, and its page offers **Start again** (tasks.again -> _again below), never by itself
     import tasks
     tid = tasks.start("analysis", "Getting the word analyzers", lambda t: _task(t, items), act=None,
                       label="Getting the word analyzers", total=len(items), fresh_only=True,
-                      again_label="Install again", shown_as="analyzers@%.3f" % _JOB["started"],
+                      again_label="Start again", same="analysis-install", shown_as="analyzers@%.3f" % _JOB["started"],
                       closing_line=STOPPED,
                       resume={"kind": "analysis-install", "items": items, "manual": True})
     _note(task=tid)
@@ -390,7 +390,7 @@ def _task(t, items):
 
 
 def _again(t):
-    """**Install again** on the record a kill left (lib/tasks.py again())."""
+    """**Start again** on the record a kill left (lib/tasks.py again())."""
     items = check_items(t.args.get("items") or [])
     with _JOB_LOCK:
         if _JOB.get("state") == "running":

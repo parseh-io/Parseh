@@ -2684,7 +2684,7 @@ tasks.resumer("words-pack-get", lambda t: __import__("syncpacks").resume_get(t))
 tasks.resumer("take-all", lambda t: __import__("appholds").take_all_work(t))      # a0.8.3 item 5: the studio's Take all
 # the ARASAAC pictograms a restart cut go on from the pictures here; Stop then Start again too (a0.8.3 item 6)
 tasks.resumer("arasaac", lambda t: __import__("getarasaac").resume(t))
-# **Install again** on the word analyzers a kill stopped (lib/getanalysis.py, imported only when it is pressed)
+# **Start again** on the word analyzers a kill stopped (lib/getanalysis.py, imported only when it is pressed)
 tasks.resumer("analysis-install", lambda t: __import__("getanalysis")._again(t))
 # a film a device sent for its words is let go when its job ends (lib/jobsdoors.py, a0.7.5 P4.2)
 syncjobs.ON_ENDED.append(lambda rec: __import__("jobsdoors").film_job_ended(rec)
@@ -5709,6 +5709,16 @@ class Handler(SimpleHTTPRequestHandler):
             # removed from here -- they live in the analyzer's own folder
             answer, status = reading_start("words", str(body.get("code") or "").strip())
             return self.send_json(answer, status)
+        if what == "dropwords":
+            # the app's Remove (a0.8.3 phase 2, review-settings 8): only in the app mode (lib/getwords.py remove)
+            import getwords
+            if WORDS_JOBS.get(str(body.get("code") or "")) and WORDS_JOBS[str(body.get("code"))].get("running"):
+                return self.send_json({"ok": False, "error": "They are being fetched: stop that first."}, 409)
+            try:
+                freed = getwords.remove(str(body.get("code") or "").strip())
+            except ValueError as e:
+                return self.send_json({"ok": False, "error": str(e)}, 400)
+            return self.send_json({"ok": True, "freed": freed})
         # getting and removing: the same five kinds, each named by the body
         # its page has always sent
         kind, key = self._reading_key(what, body)

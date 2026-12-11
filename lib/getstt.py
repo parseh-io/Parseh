@@ -1344,7 +1344,7 @@ def _pip_words(lines):
     if re.search(r"(Connection|Temporary failure|Network is unreachable|Name or service|"
                  r"timed out|Max retries|SSLError|ProxyError|Could not fetch URL)", text):
         return ("Parseh could not reach the package server (pypi.org). Check the connection "
-                "and press it again; nothing was installed.")
+                "and press Start again; nothing was installed.")
     if "No module named pip" in text:
         return "This Python has no pip, which is what installs the speech program."
     if re.search(r"(No space left|OSError: \[Errno 28\])", text):
