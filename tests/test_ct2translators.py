@@ -122,6 +122,11 @@ def make_model(folder, files):
 REAL = {"why_not": ct2translate.why_not, "app_mode": ct2translate.app_mode}     # before Tree replaces them
 
 
+def make_file(path, size):
+    with open(path, "wb") as f:
+        f.truncate(size)
+
+
 def _no_network(*_a, **_k):
     raise AssertionError("a test of the CTranslate2 translators asked the network")
 
@@ -400,7 +405,7 @@ class Files(Tree):
                                   lambda say, progress, cancel, base=0, whole=None: order.append(("program", whole))), \
                 mock.patch.object(download, "fetch",
                                   lambda url, dest, size=None, **k: order.append(("file", os.path.basename(dest))) or
-                                  open(dest, "wb").truncate(size)), \
+                                  make_file(dest, size)), \
                 mock.patch.object(download, "digest", lambda _p: "0"):
             getnllb.build("fa", "it", say=lambda *_: None)
         self.assertEqual(order[0], ("program", ct2translate.files_size(getnllb.FILES) + 100))
@@ -633,6 +638,13 @@ class Said(unittest.TestCase):
             self.assertTrue(text.startswith("---\ntitle: "), name)
             for w in words:
                 self.assertIn(w, text, name)
+
+    def test_a_get_is_named_with_its_translator(self):
+        """The activity list and a get's answer name the pair and the translator, not the door's key."""
+        import serve
+        self.assertEqual(serve.reading_named("model", "fa-it~nllb"),
+                         "the Persian\u2013Italian (NLLB-200 distilled 1.3B) translation model")
+        self.assertEqual(serve.reading_named("model", "fa-en"), "the Persian\u2013English translation model")
 
     def test_the_server_runs_them_and_the_page_does_not(self):
         for p in (getquickmt, getnllb):
