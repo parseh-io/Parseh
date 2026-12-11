@@ -221,6 +221,66 @@ class TypedMeaning(Tmp):
             self.assertEqual(wordgen.judge("it", ex["accept"], ex["near"], "pomo"), "wrong")
 
 
+class JudgeBound(Tmp):
+    """THE MARKER'S BOUND (a0.8.3, after the second measurement): no exercise make() draws holds more in `accept` and
+    `near` -- or recall in its `forms` -- than the doors take (wordgen.JUDGE_MAX_*, judge_fits).  Rule (A) above put
+    every form and synonym of a word in a typed card's `accept`: 125 and more in the measured packs, past the 50 the
+    judge door took, so the card could not be marked.  Under the bound nothing is cut; past it the exercise is cut to
+    fit, its answer first."""
+
+    def setUp(self):
+        super().setUp()
+        self.p = self.pack(F.italian, "it.db")
+        self.cfg = {"lang": "it", "gloss": "en"}
+
+    def forms(self, key, n, stem):
+        self.p.executemany("INSERT INTO form (form, key) VALUES (?, ?)", [("%s%04d" % (stem, i), key) for i in range(n)])
+        self.p.commit()
+
+    def drawn(self, key, form, direction="production", sched=LEARNING, cfg=None):
+        for i in range(200):
+            ex = wordgen.make(self.p, key, sched, dict(self.cfg, **(cfg or {})), set(), "b%d" % i, direction=direction)
+            if ex and ex["form"] == form:
+                return ex
+        self.fail("form %d never drawn for %s" % (form, key))
+
+    def fits(self, ex):
+        self.assertTrue(wordgen.judge_fits(ex["accept"], ex["near"]),
+                        "form %d: %d accepted, %d near" % (ex["form"], len(ex["accept"]), len(ex["near"])))
+        if ex.get("recall"):
+            self.assertLessEqual(len(ex["recall"]["forms"]), wordgen.JUDGE_MAX_ANSWERS)
+
+    def test_a_word_card_with_125_forms_keeps_them_all_and_fits(self):
+        self.forms("cavallo", 125, "cavall")
+        ex = self.drawn("cavallo", 6)
+        self.assertGreater(len(ex["accept"]), 125)                                 # every form: none cut
+        self.fits(ex)
+        self.assertEqual(wordgen.judge("it", ex["accept"], ex["near"], "cavall0124"), "right")
+
+    def test_past_the_bound_every_typed_exercise_is_cut_to_fit_its_answer_first(self):
+        n = wordgen.JUDGE_MAX_ANSWERS
+        # past it: a word card's own forms (mela), a gap's word and its synonym's forms (`near`), recall's forms (cane)
+        self.forms("mela", n + 300, "melax")
+        self.forms("cane", n + 300, "canex")
+        self.forms("cagnolino", n // 2, "cagnolinx")
+        for key, form, sched, cfg in (("mela", 6, LEARNING, None), ("mela", 7, LEARNING, None),
+                                      ("cane", 2, LEARNING, None), ("cane", 9, MATURE, {"practice": "recall"})):
+            ex = self.drawn(key, form, "production", sched, cfg)
+            self.assertGreater(len(ex["accept"]) + len(ex["near"]) + len((ex.get("recall") or {}).get("forms") or ()),
+                               n // 2, form)                                       # the lists were long indeed
+            self.fits(ex)
+            if form != 9:
+                self.assertEqual(ex["accept"][0], wordgen.fold(ex["answer"], "it"), form)
+                self.assertEqual(wordgen.judge("it", ex["accept"], ex["near"], ex["answer"]), "right", form)
+        # by bytes as well as by count: a few long forms
+        self.p.execute("DELETE FROM form WHERE key = 'mela' AND form LIKE 'melax%'")
+        self.forms("mela", 200, "m" * 1000)
+        ex = self.drawn("mela", 6)
+        self.assertGreater(sum(len(x) for x in ex["accept"]), 0)
+        self.fits(ex)
+        self.assertEqual(wordgen.judge("it", ex["accept"], ex["near"], "mela"), "right")
+
+
 # ---------------------------------------------------------------- 15 spoken-near
 
 class SpokenNear(unittest.TestCase):

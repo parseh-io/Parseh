@@ -276,6 +276,39 @@ class Served(unittest.TestCase):
         st, v, _l = self.ask("POST", "/words/api/judge", {"lang": "it", "accept": ["città"], "near": [], "typed": "città"})
         self.assertEqual((st, v["verdict"], v.get("spelling")), (200, "right", False))
 
+    def test_the_judge_takes_every_answer_an_exercise_holds(self):
+        """a0.8.3, after the second measurement of the Words fixes: a typed word card holds every form and synonym of
+        its word in `accept` (fixes.md 12 (A)), often more than the 50 the door took, so the card could not be marked.
+        126 accepted and 300 near are marked now; the door's bound is wordgen's (JUDGE_MAX_*), the same make() keeps
+        to, and a request past it is still refused -- by count, by bytes, and a typed answer too long."""
+        import wordgen
+        accept = ["cane"] + ["cane%d" % i for i in range(125)]
+        near = ["cani%d" % i for i in range(300)]
+        for typed, want in (("cane124", "right"), ("cani299", "near"), ("gatto", "wrong")):
+            st, v, _l = self.ask("POST", "/words/api/judge", {"lang": "it", "accept": accept, "near": near,
+                                                              "typed": typed})
+            self.assertEqual((st, v.get("verdict")), (200, want), typed)            # a0.8.3 as merged: 400
+        n = wordgen.JUDGE_MAX_ANSWERS
+        st, v, _l = self.ask("POST", "/words/api/judge", {"lang": "it", "accept": ["cane"] + ["c%d" % i for i in range(n - 1)],
+                                                          "near": [], "typed": "c%d" % (n - 2)})
+        self.assertEqual((st, v.get("verdict")), (200, "right"))                    # at the bound: taken
+        for accept, near, typed in (
+                (["cane"] + ["c%d" % i for i in range(n)], [], "cane"),             # one answer more
+                (["cane"], ["c%d" % i for i in range(n)], "cane"),                  # counted with `near`
+                (["cane", "x" * wordgen.JUDGE_MAX_BYTES], [], "cane"),              # past the bytes
+                (["cane"], [], "c" * (wordgen.JUDGE_MAX_TYPED + 1))):               # typed too long
+            st, v, _l = self.ask("POST", "/words/api/judge", {"lang": "it", "accept": accept, "near": near, "typed": typed})
+            self.assertEqual(st, 400, (len(accept), len(near), len(typed)))
+
+    def test_recall_looks_for_every_form_an_exercise_holds(self):
+        """The same bound for recall's door: a Turkish verb has up to 941 forms in a measured pack, and the door read the
+        first 200 of the list (the longest first), so a short form typed was "not in what you wrote"."""
+        import wordgen
+        forms = ["parola%03d" % i for i in range(600)] + ["cane"]
+        st, v, _l = self.post("found", forms=forms, typed="il cane dorme")
+        self.assertEqual((st, v.get("found")), (200, "cane"))                       # a0.8.3 as merged: None
+        self.assertLessEqual(len(forms), wordgen.JUDGE_MAX_ANSWERS)
+
     def test_a_word_added_by_hand_and_added_again(self):
         st, r, _l = self.post("add", text="uva")
         self.assertEqual(st, 200)

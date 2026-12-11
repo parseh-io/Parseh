@@ -1785,9 +1785,14 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
             raise PageError("which language?")
         accept, near = body.get("accept"), body.get("near") or []
         typed = body.get("typed")
-        if not isinstance(accept, list) or not isinstance(near, list) or not isinstance(typed, str) \
-                or len(typed) > 500 or len(accept) > 50 or len(near) > 200:
+        # the marker's bound is wordgen's (JUDGE_MAX_*), the one make() keeps every exercise within: an exercise it
+        # drew is always marked here (a0.8.3: this door took 50 accepted, and a typed word card holds more)
+        if not isinstance(accept, list) or not isinstance(near, list) or not isinstance(typed, str):
             raise PageError("judge needs accept, near and typed")
+        if not wordgen.judge_fits(accept, near, typed):
+            raise PageError("the answer is too long to be marked" if len(typed) > wordgen.JUDGE_MAX_TYPED else
+                            "judge takes at most %d answers, %d KB" % (wordgen.JUDGE_MAX_ANSWERS,
+                                                                       wordgen.JUDGE_MAX_BYTES // 1024))
         # {"verdict", "spelling"} (a0.8.3, fixes.md 13 `fold`): `spelling` true is "right, mind the spelling" -- right
         # but for an accent, a hamza's seat, ة, the nukta or Turkish's dotless ı; the page says so with the answer
         d = wordgen.judge_detail(lang, [str(a) for a in accept], [str(n) for n in near], typed)
@@ -1814,7 +1819,9 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
         forms, typed = body.get("forms"), body.get("typed")
         if not isinstance(forms, list) or not all(isinstance(f, str) for f in forms) or not isinstance(typed, str):
             raise PageError("forms must be a list of words and typed a sentence")
-        return h.send_json({"ok": True, "found": wordgen.found_in(typed[:2000], forms[:200], code)})
+        # every form an exercise holds (wordgen.JUDGE_MAX_ANSWERS, the bound make() keeps): it read the first 200, the
+        # longest, and a Turkish verb has 941 in a measured pack -- a short form typed was "not in what you wrote"
+        return h.send_json({"ok": True, "found": wordgen.found_in(typed[:2000], forms[:wordgen.JUDGE_MAX_ANSWERS], code)})
     if what == "types-check":
         off = body.get("off")
         if not isinstance(off, list) or any(x not in wordgen.TYPE_IDS for x in off):

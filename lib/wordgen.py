@@ -412,6 +412,56 @@ def _edits1(a, b):
     return a[i:] == b[i + 1:]
 
 
+# THE MARKER'S BOUND (a0.8.3, after the second measurement of the Words fixes): what one request to the doors that mark
+# an exercise carries -- /words/api/judge's `accept` and `near` together, and recall's `forms` (/words/api/found).  The
+# doors refuse more (lib/wordspage.py, through judge_fits); make() never puts more in an exercise (judge_bound).  That
+# is the one invariant, tested in tests/test_wordgen_a083.py (JudgeBound) and tests/test_wordspage.py.  It was 50
+# accepted and 200 near at the door, which rule (A) of fixes.md 12 outgrew (a typed word card takes every form and
+# synonym).  Sized from the a0.8.3 packs of the fifteen measured pairs: the longest lists were Turkish word cards
+# (1,362 answers with a synonym's forms, 27.8 KB) and a Turkish verb's own 941 forms -- the bound is about twice the
+# count and four times the bytes.  Marking an answer against 3,000 takes 14 to 42 ms on this computer (Persian the
+# slowest: its spoken twins are looked up for each), so the bound stays a bound.
+JUDGE_MAX_ANSWERS = 3000        # entries of `accept` and `near` together; recall's `forms`
+JUDGE_MAX_BYTES = 128 * 1024    # their UTF-8 bytes, together
+JUDGE_MAX_TYPED = 500           # characters of the typed answer (as in a0.8.2)
+
+
+def _utf8(s):
+    return len(str(s).encode("utf-8"))
+
+
+def judge_fits(accept, near, typed=""):
+    """Whether one request to the judge door is within the marker's bound (JUDGE_MAX_*): what the door takes."""
+    if len(typed) > JUDGE_MAX_TYPED or len(accept) + len(near) > JUDGE_MAX_ANSWERS:
+        return False
+    return sum(_utf8(x) for x in accept) + sum(_utf8(x) for x in near) <= JUDGE_MAX_BYTES
+
+
+def judge_bound(ex):
+    """The exercise, its `accept`, `near` and recall's `forms` within the marker's bound (judge_fits).  What is right
+    comes first: `accept` keeps its order and its first (the answer) whatever it weighs, and `near` has what room is
+    left -- a word cut from it is "wrong" instead of "try again".  No measured pack comes near the bound: the cut is the
+    guarantee that a card is always marked, never a rule that shapes an exercise."""
+    if not ex:
+        return ex
+    acc, nr = list(ex.get("accept") or []), list(ex.get("near") or [])
+    if not judge_fits(acc, nr):
+        kept, used = {"accept": [], "near": []}, 0
+        for name, items in (("accept", acc), ("near", nr)):
+            for x in items:
+                b = _utf8(x)
+                if (kept["accept"] or name == "near") and (len(kept["accept"]) + len(kept["near"]) >= JUDGE_MAX_ANSWERS
+                                                           or used + b > JUDGE_MAX_BYTES):
+                    break
+                kept[name].append(x)
+                used += b
+        ex["accept"], ex["near"] = kept["accept"], kept["near"]
+    rc = ex.get("recall")
+    if isinstance(rc, dict) and len(rc.get("forms") or ()) > JUDGE_MAX_ANSWERS:
+        rc["forms"] = rc["forms"][:JUDGE_MAX_ANSWERS]
+    return ex
+
+
 def judge(code, accept, near, typed):
     """right | typo | near | wrong for what the learner typed (judge_detail's verdict: an answer right but for its
     spelling is "right" here, as the a0.8.2 study page reads it)."""
@@ -2136,7 +2186,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
         m = _match(pack, word, cfg, direction, off, here, code, gloss,
                    random.Random("%s|%s|match" % (seed, u["key"])), added)
         if m is not None:
-            return m
+            return judge_bound(m)
     hinted = form == 1 or (form == 2 and st != "mature") or (form == 5 and st != "mature")
     # THE CLOZE OF A MATURE WORD KEEPS THE MARKED WORD AND THE FIRST LETTER (fixes.md 14, RULE_MATURE_CLOZE_HINT): a
     # gap has several fillers, and without them a blind solver's own right answer was refused in 27.5 % (8 to 9 % with
@@ -2481,4 +2531,5 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
         ex["markdown"] = ex["markdown"].replace(footref, footref + "[^p]", 1)
         ex["origin"]["pictogram"] = {"id": picture_used, "credit": CREDIT_SHORT,
                                      "licence": "CC BY-NC-SA 4.0"}
-    return ex
+    # what the doors that mark it take, and no more (JUDGE_MAX_*): a card is always marked
+    return judge_bound(ex)
