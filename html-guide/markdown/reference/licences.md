@@ -87,6 +87,33 @@ The optional exact-word-time networks are likewise fetched only when asked,
 from Parseh's hash-pinned per-language Hugging Face repositories; their own
 Apache-2.0 notices travel with them (Hindi is MIT and Turkish CC-BY-4.0).
 
+**OPUS-MT's large translation models**, which the Parseh app runs on a
+device ([OPUS-MT in the app](../lookup-and-languages/opus-mt.md)), are
+fetched the same way, from Parseh's hash-pinned Hugging Face repositories,
+only on a device and only when asked. They are Helsinki-NLP's OPUS-MT
+models, converted to ONNX and quantised to 8 bits by Parseh, each with its
+source's licence, its `LICENSE` and a `NOTICE` of the changes:
+
+| Model | Directions | Licence |
+|---|---|---|
+| `parseh/opus-mt-ira-deu_eng_fra_por_spa` | Persian → English | Apache-2.0 |
+| `parseh/opus-mt-deu_eng_fra_por_spa-iir` | English → Persian | Apache-2.0 |
+| `parseh/opus-mt-ar-en` | Arabic → English | CC-BY-4.0 |
+| `parseh/opus-mt-en-ar` | English → Arabic | CC-BY-4.0 |
+| `parseh/opus-mt-roa-en` | French, Italian, Catalan → English | Apache-2.0 |
+| `parseh/opus-mt-deu_eng_fra_por_spa-itc` | English → Italian, Catalan | Apache-2.0 |
+| `parseh/opus-mt-en-fr` | English → French | CC-BY-4.0 |
+| `parseh/opus-mt-gmw-en` | German → English | Apache-2.0 |
+| `parseh/opus-mt-en-de` | English → German | CC-BY-4.0 |
+| `parseh/opus-mt-cat_oci_spa-en` | Spanish → English | CC-BY-4.0 |
+| `parseh/opus-mt-en-es` | English → Spanish | CC-BY-4.0 |
+| `parseh/opus-mt-tr-en` | Turkish → English | CC-BY-4.0 |
+| `parseh/opus-mt-en-tr` | English → Turkish | CC-BY-4.0 |
+| `parseh/opus-mt-inc-en` | Hindi → English | Apache-2.0 |
+| `parseh/opus-mt-deu_eng_fra_por_spa-inc` | English → Hindi, if published | Apache-2.0 |
+| `parseh/opus-mt-zhx-en` | Chinese → English | Apache-2.0 |
+| `parseh/opus-mt-en-zh` | English → Chinese | CC-BY-4.0 |
+
 **The ARASAAC pictograms**, which also have a page of their own,
 [Settings → Pictograms (ARASAAC)](../studio/pictograms.md#whose-pictures-these-are),
 are fetched from ARASAAC's own hosts, and are under a licence that asks

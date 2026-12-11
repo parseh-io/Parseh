@@ -2722,7 +2722,26 @@ the same thing.
   is installed, its size, which one is in use and chosen, and whether its
   licence allows non-commercial use only (`translators.noncommercial`, read
   from the licence's name). `translators.kept()` is what every translator
-  keeps, a `shared` one counted once. **The page learns of a change**: after a
+  keeps, a `shared` one counted once.
+
+  **One download for SOME of a translator's directions** (a0.8.3, OPUS-MT in
+  the app, `lib/getopusmt.py`): a multilingual model that serves several
+  directions but not every one (French, Italian and Catalan into English) is
+  not `shared`. Its provider says what it keeps with `kept()` (each download
+  once; the seam's `kept()` takes it in place of adding up direction by
+  direction), and which other installed directions a download serves with
+  `shares(a, b)` (the row's `keeps_for`). The choice, written down: **removing
+  one direction removes only that direction** -- the files stay while another
+  direction got on this machine still uses them (the device's Remove dialog
+  says so first: *Its files stay on this device for French → English, which
+  the same model translates.*), and go with the last one; getting a second
+  direction of a model already here fetches nothing (its plan's `download` is
+  0, and the device's sheet says *nothing to download*). Which directions were
+  got is the provider's own list (`mt/opusmt/directions.json`). A provider
+  whose models are under different licences gives one licences-page entry per
+  model with `licences()`.
+
+  **The page learns of a change**: after a
   choice, a get or a removal the Reading help (the computer's and the
   device's) calls `ParsehMT.forget(from, to)` (no direction: every one), which
   drops the page's answer and tells every other page of the browser that
@@ -2762,6 +2781,24 @@ the same thing.
   (a page-run translator's adapter), `POST /mt/api/translate` (a line
   translated by a translator that runs on the computer), `POST /mt/api/cut`
   (a text cut into sentences) and `POST /mt/api/fault` (a failure, for the log).
+
+  **The app's translator** (a0.8.3, `lib/getopusmt.py`, `lib/getopusmt.js`):
+  OPUS-MT's large models, converted once to 8-bit ONNX and published by the
+  owner as `parseh/<model>` on Hugging Face (`lib/opusmtpins.py` pins every
+  file by its SHA-256 and bytes; each repository's `revision` stays empty
+  until he has uploaded, and a model without one is not offered: *not
+  published for Parseh yet*). `present()` only in the app mode, `needs:
+  "app"`, `sentences`; the device's server gets, lists and removes the files
+  (`mt/opusmt/<model>/`), and the adapter hands the app the model's folder and
+  its `spec` (`docs/app.md`, *The app's translator*). Only to and from
+  English, never Japanese; English to Hindi only if its model is published
+  (`optional` in the pins). Before the upload, `PARSEH_OPUSMT_FROM=<folder>`
+  names a local folder of `<model>/` folders laid out as the repositories
+  will be: the files are got from there through the same `lib/download.py`
+  path (file:// addresses) and the same hash checks. Tests:
+  `tests/test_opusmt.py`, `tests/app_opusmt.mjs` (`OPUSMT_REAL=<folder>` for
+  one real model, `tests/fixtures/translators/opusmt_tiny.py` for tiny
+  stand-ins).
 
   **On disk.** `mt/` has shipped since a0.3.2 with the first translator's files
   at its root -- `mt/engine/` and `mt/<a>-<b>/` -- and they stay there, so an
