@@ -1,5 +1,6 @@
 ## [a0.8.3] - unreleased
 ### Added
+- Reading help: more translators, quickmt and NLLB-200 on a computer, OPUS-MT's large models in the app, and the choice per pair
 - Videos: Watch it on YouTube under the player, with why a play in Parseh most likely earns its maker nothing
 - Words: choose which books and videos a pack is built from
 - Words: switch a book or video off at study time, no rebuild; Books only
