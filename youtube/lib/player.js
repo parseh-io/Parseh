@@ -8228,7 +8228,8 @@
     // gear is its door; a group of its own, since the app shows no Interface group
     // (its caption says what the group holds and not that everything in it syncs: the note under the video is this
     // browser's, and a link changes nothing -- each row says where it holds; a0.8.3 review)
-    var thisVideo = {id: 'thisvideo', title: 'This video', caption: 'Its language, its channel and the note under it.',
+    var thisVideo = {id: 'thisvideo', title: 'This video',
+      caption: ytNoticeWanted() ? 'Its language, its channel and the note under it.' : 'Its language and its channel.',
       summary: function () { return L.name || L.code; },
       rows: [{id: 'language', kind: 'action', label: 'Language: ' + (L.name || L.code) + ' — change…',
         help: 'Move this video to another language’s videos, if it was filed under the wrong one: changed on ' +
