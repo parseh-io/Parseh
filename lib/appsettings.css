@@ -48,6 +48,7 @@ html[data-theme=dark] .as-page{--as-amber:#e8b25e;--as-ok:#6fc98a}
 .as-acts{display:flex;flex-direction:column;gap:8px;align-items:stretch}
 .as-list [data-lic] a{color:inherit;text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
 .as-list>li.as-beside{padding-top:14px}
+.as-nw{white-space:nowrap}
 .as-ok{color:var(--as-ok)}
 .as-away{color:var(--as-amber)}
 .as-list{list-style:none;margin:0;padding:0}
