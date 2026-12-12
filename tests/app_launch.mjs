@@ -58,7 +58,13 @@ const PAGES = [
   }},
   {name: 'the Words door', path: '/words/?all', content: () => {
     const r = document.querySelector('[data-words-page] .wd-langs');
-    return r ? r.textContent.replace(/\s+/g, ' ').trim() : null;
+    if (!r) return null;
+    // the list as the Words door's own answer draws it: the take bar's lines ("no pack here or on <computer>", a
+    // pack's Take; lib/appholds.js wordsBar, a0.8.3 phase 2) come from the computer's answer, a request of their own
+    // that is held too, and are added when it comes
+    const c = r.cloneNode(true);
+    c.querySelectorAll('[data-tb-none], .tb-wtake').forEach(e => e.remove());
+    return c.textContent.replace(/\s+/g, ' ').trim();
   }},
   {name: 'a Words pair', path: '/words/it-en/', inert: true, content: () => {
     const p = document.querySelector('[data-words-page] [data-pack-state]');
