@@ -23,7 +23,7 @@
 - Words: a machine's reading is said to be often wrong
 - Words: the transliteration line reads more Persian and Arabic words; the gap says what it is
 ### Fixed
-- A long video's transcript sent to another computer: its review is kept, its film plays to the end, a looping or cut-short result is said
+- A long video's transcript sent to another computer: its review is kept, its film plays to the end, a looping result is heard again with other settings before it is refused, a cut-short one is said
 - Words: the study page keeps clear of the answer column when held sideways
 - A practice pack fetched from a computer finishes when its page is left, and a cut one goes on from what arrived
 - App: Chinese word models can be got on a device
