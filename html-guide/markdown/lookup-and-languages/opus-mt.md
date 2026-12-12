@@ -51,7 +51,7 @@ says so in one sentence and has no button.
 | Hindi → English: `parseh/opus-mt-inc-en` | 376 MB, Apache‑2.0 |
 | English → Hindi: `parseh/opus-mt-deu_eng_fra_por_spa-inc` | 375 MB, Apache‑2.0 |
 | Chinese → English: `parseh/opus-mt-zhx-en` | 364 MB, Apache‑2.0 |
-| English → Chinese: `parseh/opus-mt-en-zh` | 365 MB, CC‑BY‑4.0 |
+| English → Chinese: `parseh/opus-mt-en-zh` | 150 MB, CC‑BY‑4.0 |
 
 ## Getting and removing it
 
@@ -85,7 +85,8 @@ listed in `mt/opusmt/directions.json`.
 
 The models are Helsinki-NLP's OPUS-MT models: the ones released in 2024
 (their names have `tc-bible`) under the **Apache-2.0** licence, the others
-under **CC-BY-4.0**. Parseh converted each to ONNX with its weights quantised
+under **CC-BY-4.0**. English → Chinese is a smaller model of 2020, also
+under CC-BY-4.0. Parseh converted each to ONNX with its weights quantised
 to 8 bits, changing nothing else, and publishes it on Hugging Face as
 `parseh/<model>` with its licence, a `NOTICE` of the changes, and the
 citations Helsinki-NLP asks for. The Parseh app's own **Licences** page lists

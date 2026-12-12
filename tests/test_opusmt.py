@@ -79,8 +79,10 @@ class Pins(unittest.TestCase):
             for f, (sha, size) in pin["files"].items():
                 self.assertRegex(sha, r"^[0-9a-f]{64}$", f)
                 self.assertGreater(size, 0)
-            self.assertGreater(pin["files"]["encoder_model.int8.onnx"][1], 100_000_000)
-            self.assertGreater(pin["files"]["decoder_model_merged.int8.onnx"][1], 150_000_000)
+            # transformer-big models; en->zh is the smaller transformer-base model of 2020 (the owner, 2026-12-12)
+            small = folder == "opus-mt-en-zh"
+            self.assertGreater(pin["files"]["encoder_model.int8.onnx"][1], 40_000_000 if small else 100_000_000)
+            self.assertGreater(pin["files"]["decoder_model_merged.int8.onnx"][1], 80_000_000 if small else 150_000_000)
             for d, tok in pin["directions"].items():
                 a, _, b = d.partition("-")
                 self.assertIn(a, languages.LANGS)

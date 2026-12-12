@@ -341,7 +341,11 @@ if (REAL) {
     check(`b2 the real files are got and every hash holds (${secs} s)`, end.job && !end.job.error, JSON.stringify(end.job));
     const here = `${mt}/opusmt/${REAL_MODEL}`;
     const bytes = await folderBytes(here).catch(() => 0);
-    check(`b2 the folder holds the pinned bytes (${bytes})`, bytes > 300e6, String(bytes));
+    // the eight files the app reads, at the sizes the converted folder has (en-zh's 2020 model is 150 MB, the others 320-385 MB)
+    const FETCHED = ['encoder_model.int8.onnx', 'decoder_model_merged.int8.onnx', 'source.spm', 'target.spm', 'vocab.json', 'meta.json', 'LICENSE', 'NOTICE'];
+    let pinned = 0;
+    for (const f of FETCHED) pinned += (await Deno.stat(`${REAL}/${REAL_MODEL}/${f}`)).size;
+    check(`b2 the folder holds the pinned bytes (${bytes})`, bytes === pinned && bytes > 100e6, `${bytes} of ${pinned}`);
     console.log('       from: ' + (FROM_HF ? 'Hugging Face, parseh/' + REAL_MODEL + ' at its pinned revision' : REAL));
     const r = await page.evaluate(([a, b]) => ParsehMT.reading(a, b, 'One. Two. Three.').then(r => [r.text, r.by.provider]), [a, b]);
     check('b3 the line comes through the adapter from the app', r[1] === 'opusmt' && /One\./.test(r[0]), JSON.stringify(r));

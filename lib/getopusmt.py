@@ -6,7 +6,7 @@
     python3 lib/getopusmt.py it en           Italian to English (in the app mode, or with PARSEH_OPUSMT_FROM)
 
 WHAT THIS IS.  One provider of lib/translators.py: Helsinki-NLP's OPUS-MT "transformer-big" models (the Tatoeba
-translation challenge's, 2021-2024), exported to ONNX and quantised to 8 bits for ONNX Runtime once, and hosted
+translation challenge's, 2021-2024; English to Chinese a "transformer-base" one of 2020, the owner's choice of 2026-12-12), exported to ONNX and quantised to 8 bits for ONNX Runtime once, and hosted
 by Parseh on Hugging Face as `parseh/<folder>` (lib/opusmtpins.py pins every file by its SHA-256).  A model is a
 TRANSLATION model, as the first provider's are: one job, no prompt, the same answer every time.
 
@@ -29,7 +29,7 @@ files stay while another direction got on this device still uses them, and go wi
 Italian to English never takes French to English away (the choice, written down: docs/languages.md).
 
 WHERE THE FILES COME FROM.  Hugging Face, `parseh/<folder>` at the pinned revision (the owner's upload of
-2026-12-11, every pin proven from the public address that day).  A model with no revision would not be offered:
+2026-12-11, every pin proven from the public address that day; en->zh's new revision of 2026-12-12 likewise).  A model with no revision would not be offered:
 can() is False, and why_none() says that it is not published yet -- it is not listed as broken.  As a DEVELOPMENT
 OVERRIDE only, the environment variable PARSEH_OPUSMT_FROM names a local folder holding `<folder>/` subfolders laid
 out as the repositories are (../Parseh-translator-models/dist/): the files are then got from there, through the
@@ -74,7 +74,8 @@ MAX_EXTRA = 10
 NO_REPEAT_NGRAM = 0
 
 # WHAT IT NEEDS WHILE IT WORKS: lane 3 measured the peak memory of one model loaded and translating at 630-746 MB
-# on a computer (ONNX Runtime 1.32, ../Parseh-translator-models/PUBLISH.md); the largest, rounded up.  A phone's is
+# on a computer (ONNX Runtime 1.32, ../Parseh-translator-models/PUBLISH.md), 363 MB for the smaller en->zh of 2020;
+# the largest, rounded up.  A phone's is
 # the app's to measure.
 MEMORY = 750_000_000
 
@@ -424,7 +425,7 @@ def spec(folder, direction):
         "eos_id": int(gen["eos_token_id"]),
         "unk_id": int(tok["unk_token_id"]),
         "decoder_start_id": int(gen["decoder_start_token_id"]),
-        # never chosen: the pad (chosen, it loops) and the UNKNOWN (a0.8.3 phase 4: en→zh wrote it on plain sentences,
+        # never chosen: the pad (chosen, it loops) and the UNKNOWN (a0.8.3 phase 4: the 2022 en→zh wrote it on plain sentences,
         # every en→X model of 2022 for €, emoji and other characters it has no piece for, and the page showed " ⁇ ")
         "bar_ids": _barred(gen.get("bar_from_output") or [gen["pad_token_id"]], tok["unk_token_id"]),
         "target_token": d.get("target_token") or "",

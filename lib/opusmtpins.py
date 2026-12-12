@@ -5,10 +5,11 @@
 One row per repository `parseh/<folder>` on Hugging Face: the directions it serves (Parseh's codes) and the
 target-language token each needs (None: the model has one target language), its licence (the source model's:
 Apache-2.0 for Helsinki-NLP's 2024 "tc-bible" models, CC-BY-4.0 for the others), and each file the app reads with its SHA-256 and bytes, as
-converted on 2026-12-11 (../Parseh-translator-models/pins.json, PUBLISH.md).
+converted on 2026-12-11, en->zh's on 2026-12-12 (../Parseh-translator-models/pins.json, PUBLISH.md).
 
 `revision` is the commit of the repository: the owner uploaded all 17 on 2026-12-11, and each pin was proven from
-its public address (no token) the same day -- the revision exists, the repository is public and ungated, and every
+its public address (no token) the same day; on 2026-12-12 he replaced en->zh (`opus-mt-en-zh`) by a new revision
+converted from Helsinki-NLP's 2020 model, proven the same way that day -- the revision exists, the repository is public and ungated, and every
 file the app fetches has the size and SHA-256 below.  The files come from Hugging Face at that revision.  A model
 whose revision is empty would not be offered (lib/getopusmt.py says so in words); PARSEH_OPUSMT_FROM, a local folder
 holding the files, is a development override only (building and testing without the network).
@@ -138,17 +139,17 @@ PINS = {
    'NOTICE': ('fcc49044f302c3dddcff0deb89cf640809a5e59ceb0c3a54ef0c377334893839', 1062),
   }},
  'opus-mt-en-zh': {
-  "revision": "f5d2b92b56e7df785ffb5b7ab796b44687b7e3bd", "licence": 'cc-by-4.0',
+  "revision": "ee03dd8092eb8aedd8c31567cb6ad606aaf0ee09", "licence": 'cc-by-4.0',
   "directions": {'en-zh': '>>cmn_Hans<<'},
   "files": {
-   'encoder_model.int8.onnx': ('b4e2a69cbcf73a499347ca1a71aa005e6fb9e39f7cfa91494c628834a95ffac6', 137516386),
-   'decoder_model_merged.int8.onnx': ('c2b11a075901a9deea5afbd67ca30afbc173a13af0967dfaab2f9c2a990bcdf2', 224246797),
-   'source.spm': ('ec0c5a65127f8bc2117c7696f7dca7d3bbff2b5ce33affda1dca77f2c2c030d8', 785836),
-   'target.spm': ('53d910022663e0c9c8ec5aae82fe86cff6503b01a6acd04828472f8e69bc1bf5', 721059),
-   'vocab.json': ('6e3847ce9539b3a1a65459a480e4f28fa59248192b7b40d577b318ead9d68eb7', 1430528),
-   'meta.json': ('40736e602e56f5f01cdb65806f62e28d7e4a16fa9a3e245a70e26d8078afa8a6', 19946),
+   'encoder_model.int8.onnx': ('b7ccc711b59cd3e88427831e5d7b88eb1aaf2afd9c31664f97daf9bbba860194', 52873876),
+   'decoder_model_merged.int8.onnx': ('bec16d13066218d9e051b498a57aec00765d4fb7f6c594044032ec4d1e84ea01', 93744979),
+   'source.spm': ('5775ddc9e3ff2fae91554da56468ad35ff56edaba870fea74447bc7234bfdaa8', 806435),
+   'target.spm': ('81dc94efa84e4025ef38d25d5d07429fe41e3eb29d44003f1db6fe98487b0052', 804600),
+   'vocab.json': ('f1832ca38f7aa158b9a944ff583e4901e6b37d9d4ad9241f03838e636e9cfb03', 1617791),
+   'meta.json': ('5844ab3b5299f0f3c5624f5fadf64f6f54cee935d1b97ca093f183a6a97106db', 18706),
    'LICENSE': ('d557539df68e771cc1eedcc91d13f70fca930e508d11eedcafa4b15db49e3744', 17023),
-   'NOTICE': ('04dcd4c2124917df22943c9546cc7224e7a541518b37a1ee49b59ef2821788dd', 1086),
+   'NOTICE': ('7ea4d7472ff330ad142bca5613b88f04d14913ee20e3239f6d90c93946756ba9', 1025),
   }},
  'opus-mt-gmw-en': {
   "revision": "7354af3b94844caf10ce2e6c4f344631856f0612", "licence": 'apache-2.0',

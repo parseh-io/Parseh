@@ -2800,7 +2800,9 @@ the same thing.
   OPUS-MT's large models, converted once to 8-bit ONNX and published by the
   owner as `parseh/<model>` on Hugging Face (`lib/opusmtpins.py` pins every
   file by its SHA-256 and bytes, and each repository's `revision`: all 17
-  uploaded on 2026-12-11 and proven from the public address that day; a
+  uploaded on 2026-12-11 and proven from the public address that day;
+  English to Chinese replaced on 2026-12-12 by a new revision converted
+  from Helsinki-NLP's smaller 2020 model, proven the same way; a
   model without a revision would not be offered: *not published for Parseh
   yet*). The files come from Hugging Face at that revision. `present()` only in the app mode, `needs:
   "app"`, `sentences`; the device's server gets, lists and removes the files
