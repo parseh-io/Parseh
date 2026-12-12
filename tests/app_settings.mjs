@@ -317,8 +317,10 @@ async function pairing() {
   const after = (await api('/settings/api/devices/state', {})).body.partners;
   const wants = await dev.page.evaluate(() => window.__wants);
   check('pairing tells the shell that notifications start to matter (parseh:wants-notifications, with its reason)',
-        wants.length >= 1 && wants[0].reason === 'pairing' && /notification/.test(wants[0].text) &&
-        wants[0].why === wants[0].text, JSON.stringify(wants));
+        // the first sync may tell it first (lib/syncprogress.js, reason 'sync'): its record can come before the pairing's
+        // answer does, so the pairing's own word is looked for among them, not at their head
+        (w => w && /notification/.test(w.text) && w.why === w.text)(wants.find(w => w.reason === 'pairing')),
+        JSON.stringify(wants.map(w => w.reason)));
   check('pairing by a pasted payload really pairs: the partner is listed by the server and drawn',
         paired && before === 0 && after.length === 1,
         JSON.stringify({before, after: after.length, said: await dev.page.evaluate(() => document.querySelector('#as-devices .as-said').textContent)}));
