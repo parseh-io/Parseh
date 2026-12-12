@@ -819,13 +819,17 @@ class BlockList(Tmp):
                 self.assertEqual(wordgen.trans_ok(unread), th != "any", th)
         with mock.patch.object(wordgen, "RULE_TRANS_OWN_SENSE", False), mock.patch.object(wordgen, "TRANS_TAGGED_SENSES", "any"):
             self.assertFalse(wordgen.trans_ok(good))                    # as built before his answer
-        # TRANS_OWN_SENSE_ALSO "every": a clean own line's row is still hidden where its gloss word is tagged on every
-        # sense (scopare "fuck"), and "good" is not
+        # TRANS_OWN_SENSE_ALSO, "every" since 2026-12-12: a clean own line's row is still hidden where its gloss word
+        # is tagged on every sense (scopare "fuck"), and "good" is not; at "half" also on 6 of 7 (مزخرف "bullshit");
+        # with None, never
+        self.assertEqual(wordgen.TRANS_OWN_SENSE_ALSO, "every")
         fuck = dict(good, trans="fuck", register=("vulgar", 1), tagged_share=1.0)
-        self.assertTrue(wordgen.trans_ok(fuck))
-        with mock.patch.object(wordgen, "TRANS_OWN_SENSE_ALSO", "every"):
-            self.assertFalse(wordgen.trans_ok(fuck))
-            self.assertTrue(wordgen.trans_ok(good))
+        bull = dict(good, trans="bullshit", register=("vulgar", 0), tagged_share=6 / 7)
+        self.assertEqual((wordgen.trans_ok(fuck), wordgen.trans_ok(bull), wordgen.trans_ok(good)), (False, True, True))
+        with mock.patch.object(wordgen, "TRANS_OWN_SENSE_ALSO", "half"):
+            self.assertEqual((wordgen.trans_ok(fuck), wordgen.trans_ok(bull), wordgen.trans_ok(good)), (False, False, True))
+        with mock.patch.object(wordgen, "TRANS_OWN_SENSE_ALSO", None):
+            self.assertEqual((wordgen.trans_ok(fuck), wordgen.trans_ok(bull), wordgen.trans_ok(good)), (True, True, True))
 
     def test_the_sentences_of_a_hidden_pairing_go_with_it(self):
         c = self.pack(F.italian, "it.db")
