@@ -1808,7 +1808,30 @@ As built (lane D):
   absent in a0.8.2's packs, where nothing changes): a translation row whose word the gloss language's dictionary tags
   so in any sense (`register.trans` = the row's), and a word's own gloss where its dictionary tags every sense
   (`trans` '', `every` 1), are never a meaning, a cue, an option, a match card or an answer (`gloss_ok`,
-  `trans_ok`). And ARASAAC's categories of violence and sex (`SENSITIVE_CATEGORIES`, `RULE_SENSITIVE_CATEGORIES`)
+  `trans_ok`).
+  - **The owner's decision of 12 December 2026:** "hide vulgar meanings, if possible", knowing some will fall between
+    the cracks. The word stays, with its clean senses; the dictionaries' tags are the only signal (no word list of
+    Parseh's own, no filter on sentences), and nothing costs a pack much time.
+  - **The gloss the pack writes** (wordpack `RULE_GLOSS_ITEM_TAGS`, on; below under the builder) loses its tagged
+    items, and a word left with none has gloss '', which the page reads exactly as a gloss `gloss_ok` withholds: the
+    word keeps its sentences and pictures and is asked with no meaning (no meaning choice, word card or match by
+    meaning; a gap with no cue). A translation row from a tagged line of the word's own dictionary is written with
+    `every` 1 and `share` 1, so `trans_ok` hides it.
+  - **`trans_ok`'s threshold, `TRANS_TAGGED_SENSES`:** how many senses of the row's word the gloss language's
+    dictionary must tag vulgar, offensive or a slur (the pack's `register.share`): `"any"` (as built: one is enough;
+    it also hides "good" for buono, bello and bravo), `"half"` (at least half: those come back, "bullshit" for مزخرف
+    stays hidden) or `"every"`. The owner is asked which (12 December 2026); his answer changes this one constant and
+    needs no rebuild. A pack built before `share` is hidden at `"any"`, else only where `every` is 1.
+  - **Where it is hidden:** every exercise form; the tap cloud (`wordspage.look_word`); the add box
+    (`wordstore.add_word`: `gloss` and `meanings`); the word's page (`wordstore.word_page`, so `wordspage.word_page`:
+    its gloss and its senses, a hidden meaning not listed at all); and the placement test (`placement_items`: its
+    answer). Each reads `gloss_ok` and `trans_ok` as the exercises do.
+  - **The known cracks:** a pictogram (the dictionaries tag no picture: bum's 2730 is shown); a wrong option or a
+    bank word that is another pack word's form ("faggot" beside fag); a sentence that uses a slur itself (no filter on
+    sentences); a gloss item tagged on only some of its senses (کون in butt's gloss); a tap help on another word's
+    sentence where that word's gloss is empty and the help falls back to its commonest translation; a dictionary that
+    tags nothing.
+- And ARASAAC's categories of violence and sex (`SENSITIVE_CATEGORIES`, `RULE_SENSITIVE_CATEGORIES`)
   join its violence and sex flags: the builder sets the flags for three of them (wordpack `_CATEGORY_FLAGS`); the
   generator also checks the
   categories ARASAAC gave this computer. Measured on the a0.8.2 packs: 37 to 183 pictured words a pair lose a
@@ -2758,10 +2781,23 @@ The block list (29) always removes.
   rules peel it (`spoken_entry`, `RULE_SPOKEN_CANDIDATE`; see "The builder uses no analyzer" below).
 - **A word with no meaning** (28): a word with no gloss, no translation and fewer than three sentences is left out
   (`RULE_NO_MEANING_FEW`).
-- **Register** (29): the table `register (key, trans, tags, every)` carries the dictionary's tags vulgar,
+- **Register** (29): the table `register (key, trans, tags, every, share)` carries the dictionary's tags vulgar,
   offensive, slur and derogatory (`REGISTER_TAGS`): for the word itself (`trans` '') from its own language's
   dictionary, for a translation row from the gloss language's; `every` is 1 where every sense has one
-  (`register_of`, `RULE_REGISTER_TAGS`). It hides nothing; the study page says it.
+  (`register_of`, `RULE_REGISTER_TAGS`), and `share` is the share of the senses tagged vulgar, offensive or a slur
+  (`blocked_share`), which the generator's `TRANS_TAGGED_SENSES` reads. It hides nothing; the study page says it.
+- **Vulgar gloss items** (29, the owner's decision of 12 December 2026; `RULE_GLOSS_ITEM_TAGS`, on): the gloss
+  written to `word.gloss` loses an item (cut at "," and ";") when (a) every line of the word's own dictionary it was
+  read from is tagged vulgar, offensive or a slur (`GLOSS_BLOCKED_TAGS`; "derogatory" is not one: it takes in
+  ordinary words) -- the sense line for a language glossed in English, the line a translation table stands under, a
+  table under the page's heading where every line of its entry is tagged, the gloss language's line the backward
+  reading took it from (`own_tagged_lines`, `backward_blocked`); or (b) the gloss language's dictionary tags it so
+  on as many senses as `GLOSS_ITEM_TAGGED_SENSES` says (`"every"`, the owner's choice for the gloss; read by the same
+  `wordgen.senses_tagged_enough` as `TRANS_TAGGED_SENSES`, but not that constant, as `"any"` would take "venire" from
+  be), as written and, for English, without "to " (`gloss_kept`). The kept items are joined as before; none kept
+  writes ''. A translation row from such an own line gets `every` 1 and `share` 1. Every earlier decision (pictures,
+  topics, `RULE_NO_MEANING_FEW`, `lead_with_gloss`, the sorting) reads the
+  whole gloss. `PACK_RULES` stays 3: a0.8.3 raises it already.
 
 **Sentences with no translation** (source 5).
 
