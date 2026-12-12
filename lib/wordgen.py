@@ -122,9 +122,11 @@ BLOCKED_TAGS = frozenset(("vulgar", "offensive", "slur", "ethnic slur"))
 # RULE_TRANS_OWN_SENSE.  A row only the sentences gave, or one whose line cannot be read (own -1, a pack built
 # before), is judged by the gloss word's tags:
 RULE_TRANS_OWN_SENSE = True
-# ...and, beside it, the gloss word's tags that still hide a row of a clean own line: None (never, as the owner's rule
-# reads), or a threshold as below ("every": scopare's "fuck", whose Italian line says only "informal")
-TRANS_OWN_SENSE_ALSO = None
+# ...and, beside it, the gloss word's tags that still hide a row of a clean own line: None (never), or a threshold as
+# below.  "every" since 2026-12-12: scopare's "fuck" and cock's "cazzo", whose own lines say only "informal", are
+# hidden, and buono keeps "good"; "half" would also hide مزخرف's "bullshit" (6 of 7 senses tagged) but takes back a
+# clean meaning from 3 to 24 words a pair (docs/words.md)
+TRANS_OWN_SENSE_ALSO = "every"
 # ON HOW MANY OF ITS SENSES the gloss language's dictionary must tag that row's word for trans_ok to hide it (the
 # pack's register.share): "any" (one is enough: before the owner's answer, it hid "good" for buono, bello and bravo),
 # "half" (at least half of them) or "every" (senses_tagged_enough)

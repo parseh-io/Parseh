@@ -1824,12 +1824,19 @@ As built (lane D):
     its whole entry is tagged) is hidden only where THAT line is tagged; the gloss word's tags in its other senses
     are not read, so buono keeps "good", arrivare "arrive" and asino "donkey". A row only the sentences gave
     (`dict_sense` -1), or one whose line could not be read (`own` -1), is judged by the gloss word's own tags.
-    `TRANS_OWN_SENSE_ALSO` (None as built, his rule as read) may add the gloss word's tags back for a row of a clean
-    own line, at a threshold: at `"every"` scopare's "fuck" is hidden (its Italian line says only "informal") and
-    buono's "good" is not; at `"half"` مزخرف's "bullshit" is hidden too. Measured on the packs of 12 December 2026:
-    with None, an own dictionary that says only "informal" or "slang" lets a few vulgar pairings through (cock
-    "cazzo", scopare "fuck", مزخرف "bullshit", whose Persian line "silly, absurd, foolish, nonsensical, bullshit" is
-    untagged); the choice is the owner's.
+    **`TRANS_OWN_SENSE_ALSO`, `"every"` since 12 December 2026**, adds the gloss word's tags back for a row of a
+    clean own line: one whose gloss word the gloss language's dictionary tags on every sense is hidden all the same
+    (an own dictionary that says only "informal" or "slang": scopare "fuck", cock "cazzo"), and buono keeps "good",
+    arrivare "arrive", bambino "boy". It may be None (never) or `"half"`. Measured by drawing on the packs of
+    12 December 2026: at `"every"` مزخرف still shows "bullshit" in 3 of its 81 exercises (the typed word card, form
+    6) and on the tap cloud, the add box and the word's page, since its Persian line "silly, absurd, foolish,
+    nonsensical, bullshit" is untagged and "bullshit" is tagged on 6 of its 7 English senses; at `"half"` it shows
+    in none of them. The cost of `"half"`, measured on the same packs: it hides beside it every row of a clean own
+    line whose gloss word is tagged on half its senses or more but not all, fa-en 1 word (5 sentences), it-en 13
+    (41), en-it 9 (57), en-de 13 (66), en-fa none; most of them clean meanings (coconut for cocco,
+    sauerkraut for crauto, natural selection, pesce for fish, salsiccia for sausage, feucht for damp and moist,
+    Dosenöffner for can opener, behindert for disabled), the rest vulgar or a slur (crap, slut, Sambo, Schlampe,
+    Kotze, bullshit).
   - **`TRANS_TAGGED_SENSES`, that second rule's threshold:** how many senses of the row's word the gloss language's
     dictionary must tag vulgar, offensive or a slur (the pack's `register.share`): `"any"`, `"half"` (the default
     since the owner's answer) or `"every"`. One constant; changing it needs no
