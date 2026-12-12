@@ -1,38 +1,22 @@
 ## [a0.8.3] - unreleased
 ### Added
-- Reading help: more translators, quickmt and NLLB-200 on a computer, OPUS-MT's large models in the app, and the choice per pair
-- Videos: Watch it on YouTube under the player, with why a play in Parseh most likely earns its maker nothing
-- Words: choose which books and videos a pack is built from
-- Words: switch a book or video off at study time, no rebuild; Books only
-- App: one search and filter bar over what a device can take, in every door
-- Videos: in Firefox on this computer, a YouTube video plays on YouTube's own page in a tab beside Parseh, followed and driven from the transcript, with the Parseh link extension
-- App: Take all N shown, in the studio
-- Every download: a bar, Stop and Start again, ARASAAC included
-- Videos: the channel's name opens the channel on YouTube
-- Words: Right, mind the spelling; keyboard variants of a letter and spoken twins no longer wrong
-- Words: after a miss on a typed gap or a built sentence, the page says when I was right applies
-- Words: a pack built by older rules says so, and is built again from the page
-- Words: Other words that fit, after a typed gap is answered
-- Words: a pack assembled on a computer carries its machine readings, so a device shows them without a translator
+- Reading help: more translators, quickmt and NLLB-200 on a computer and OPUS-MT in the app, chosen per pair
 - Words: after the answer, the readers' dictionary and a sentence translated now, here or by a paired computer
+- Words: a pack carries the computer's machine readings, so a device shows them without a translator
+- Words: choose which books and videos a pack is built from, and switch one off at study time
+- Words: Other words that fit, Right but mind the spelling, and when I was right applies after a miss
+- App: one search and filter bar over what a device can take, in every door, and Take all in the studio
+- Videos: Watch it on YouTube, the channel's page, and in Firefox a video played on YouTube's page beside Parseh
+- Every download: a bar, Stop and Start again
 ### Changed
-- App: the reading help offers every pair, with a Glossed in picker, and pictograms in every language
-- Devices: each partner says how its last sync ended
-- In the Android app, a video plays in a player of its own that tells YouTube which app it is in
-- Words: the fixes of the Words evaluation: stricter meanings, pictures and sentences, a pack rebuilt by them
-- Words: Choose the meaning shows its picture after the answer; a word of several meanings has no hint picture
-- Words: a match names no topic; the credit line names the answer only after it
-- Words: a machine's reading is said to be often wrong
-- Words: the transliteration line reads more Persian and Arabic words; the gap says what it is
+- Words: the Words evaluation's fixes, stricter meanings, pictures and sentences, and a pack built again by them
+- Words: a meaning the dictionary tags vulgar, offensive or a slur is hidden; the word stays
+- App: the reading help offers every pair, and pictograms in every language; a video plays in a player of its own
+- Devices: each partner says how its last sync ended, and a page no longer waits behind a sync
 ### Fixed
-- A long video's transcript sent to another computer: its review is kept, its film plays to the end, a looping result is heard again with other settings before it is refused, a cut-short one is said
-- Words: the study page keeps clear of the answer column when held sideways
-- A practice pack fetched from a computer finishes when its page is left, and a cut one goes on from what arrived
-- App: Chinese word models can be got on a device
-- Words: a pack builds when a word has no forms
-- Settings → Linguistic analyzers: two choices in a row no longer show the older one
-- Words: the lowest sentences the door may use, the CoVoST and Global Voices credits, said truly
-- Words: a meaning the dictionary tags vulgar, offensive or a slur is hidden wherever a word is shown; the word stays
+- A long video's transcript sent to another computer: kept, played to the end, a looping result heard again
+- A practice pack fetched from a computer finishes when its page is left, and a cut one goes on
+- Words: the study page held sideways, a word with no forms, Chinese word models in the app, the credits said truly
 
 ## [a0.8.2] - 2026-12-07
 ### Added
