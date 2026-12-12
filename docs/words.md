@@ -1826,10 +1826,13 @@ As built (lane D):
     (`dict_sense` -1), or one whose line could not be read (`own` -1), is judged by the gloss word's own tags.
     `TRANS_OWN_SENSE_ALSO` (None as built, his rule as read) may add the gloss word's tags back for a row of a clean
     own line, at a threshold: at `"every"` scopare's "fuck" is hidden (its Italian line says only "informal") and
-    buono's "good" is not.
+    buono's "good" is not; at `"half"` مزخرف's "bullshit" is hidden too. Measured on the packs of 12 December 2026:
+    with None, an own dictionary that says only "informal" or "slang" lets a few vulgar pairings through (cock
+    "cazzo", scopare "fuck", مزخرف "bullshit", whose Persian line "silly, absurd, foolish, nonsensical, bullshit" is
+    untagged); the choice is the owner's.
   - **`TRANS_TAGGED_SENSES`, that second rule's threshold:** how many senses of the row's word the gloss language's
     dictionary must tag vulgar, offensive or a slur (the pack's `register.share`): `"any"`, `"half"` (the default
-    since the owner's answer: "bullshit" for مزخرف stays hidden) or `"every"`. One constant; changing it needs no
+    since the owner's answer) or `"every"`. One constant; changing it needs no
     rebuild. A row with no share (a pack built before it) is hidden.
   - **The sentences filed under a hidden row go with it** ("hide only that sentence"): `make` never asks one, and the
     word's page does not list it; the word's other meanings and sentences stay, and a hidden row is no split of its

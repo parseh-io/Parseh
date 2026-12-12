@@ -127,7 +127,7 @@ RULE_TRANS_OWN_SENSE = True
 TRANS_OWN_SENSE_ALSO = None
 # ON HOW MANY OF ITS SENSES the gloss language's dictionary must tag that row's word for trans_ok to hide it (the
 # pack's register.share): "any" (one is enough: before the owner's answer, it hid "good" for buono, bello and bravo),
-# "half" (at least half: "bullshit" for مزخرف stays hidden) or "every" (senses_tagged_enough)
+# "half" (at least half of them) or "every" (senses_tagged_enough)
 TRANS_TAGGED_SENSES = "half"
 # fixes.md 29 block-list: ARASAAC's categories of violence and sex join its violence and sex flags (SENSITIVE)
 RULE_SENSITIVE_CATEGORIES = True
