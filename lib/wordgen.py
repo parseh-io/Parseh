@@ -122,6 +122,9 @@ BLOCKED_TAGS = frozenset(("vulgar", "offensive", "slur", "ethnic slur"))
 # RULE_TRANS_OWN_SENSE.  A row only the sentences gave, or one whose line cannot be read (own -1, a pack built
 # before), is judged by the gloss word's tags:
 RULE_TRANS_OWN_SENSE = True
+# ...and, beside it, the gloss word's tags that still hide a row of a clean own line: None (never, as the owner's rule
+# reads), or a threshold as below ("every": scopare's "fuck", whose Italian line says only "informal")
+TRANS_OWN_SENSE_ALSO = None
 # ON HOW MANY OF ITS SENSES the gloss language's dictionary must tag that row's word for trans_ok to hide it (the
 # pack's register.share): "any" (one is enough: before the owner's answer, it hid "good" for buono, bello and bravo),
 # "half" (at least half: "bullshit" for مزخرف stays hidden) or "every" (senses_tagged_enough)
@@ -1504,9 +1507,13 @@ def trans_ok(t):
     if not RULE_BLOCK_TAGGED_GLOSS:
         return True
     ds = t.get("dict_sense")
-    if RULE_TRANS_OWN_SENSE and t.get("own_sense") in (0, 1) and ds is not None and ds >= 0:
-        return t["own_sense"] == 0           # the studied word's own sense line says (the owner, 2026-12-12)
     tags, every = t.get("register") or ("", 0)
+    if RULE_TRANS_OWN_SENSE and t.get("own_sense") in (0, 1) and ds is not None and ds >= 0:
+        # the studied word's own sense line says (the owner, 2026-12-12)
+        if t["own_sense"] == 1:
+            return False
+        return not (TRANS_OWN_SENSE_ALSO and _tagged(tags) and t.get("tagged_share")
+                    and senses_tagged_enough(t["tagged_share"], TRANS_OWN_SENSE_ALSO))
     if not _tagged(tags):
         return True
     share = t.get("tagged_share")

@@ -1805,8 +1805,8 @@ As built (lane D):
   is passed over for another met word.
 - **Never a word the dictionary tags vulgar, offensive or a slur** (a0.8.3, fixes.md 29 `block-list`,
   `RULE_BLOCK_TAGGED_GLOSS`, `BLOCKED_TAGS`): read from the pack's table `register` (wordpack `RULE_REGISTER_TAGS`;
-  absent in a0.8.2's packs, where nothing changes): a translation row whose word the gloss language's dictionary tags
-  so in any sense (`register.trans` = the row's), and a word's own gloss where its dictionary tags every sense
+  absent in a0.8.2's packs, where nothing changes): a translation row so tagged by the rules below (`register.trans` =
+  the row's), and a word's own gloss where its dictionary tags every sense
   (`trans` '', `every` 1), are never a meaning, a cue, an option, a match card or an answer (`gloss_ok`,
   `trans_ok`).
   - **The owner's decision of 12 December 2026:** "hide vulgar meanings, if possible", knowing some will fall between
@@ -1816,12 +1816,25 @@ As built (lane D):
     items, and a word left with none has gloss '', which the page reads exactly as a gloss `gloss_ok` withholds: the
     word keeps its sentences and pictures and is asked with no meaning (no meaning choice, word card or match by
     meaning; a gap with no cue). A translation row from a tagged line of the word's own dictionary is written with
-    `every` 1 and `share` 1, so `trans_ok` hides it.
-  - **`trans_ok`'s threshold, `TRANS_TAGGED_SENSES`:** how many senses of the row's word the gloss language's
-    dictionary must tag vulgar, offensive or a slur (the pack's `register.share`): `"any"` (as built: one is enough;
-    it also hides "good" for buono, bello and bravo), `"half"` (at least half: those come back, "bullshit" for مزخرف
-    stays hidden) or `"every"`. The owner is asked which (12 December 2026); his answer changes this one constant and
-    needs no rebuild. A pack built before `share` is hidden at `"any"`, else only where `every` is 1.
+    `every` 1, `share` 1 and `own` 1, so `trans_ok` hides it.
+  - **A translation row is judged by the studied word's own sense** (the owner, 12 December 2026: "isn't it possible
+    to hide only the vulgar associations instead of hiding the whole word?"; `RULE_TRANS_OWN_SENSE`, on): a row that
+    is a sense of the word's own dictionary (`dict_sense` 0 or more) whose line the pack could read (`register.own`
+    0 or 1: a sense line, a table under one, the backward reading's line, a table under the page's heading only where
+    its whole entry is tagged) is hidden only where THAT line is tagged; the gloss word's tags in its other senses
+    are not read, so buono keeps "good", arrivare "arrive" and asino "donkey". A row only the sentences gave
+    (`dict_sense` -1), or one whose line could not be read (`own` -1), is judged by the gloss word's own tags.
+    `TRANS_OWN_SENSE_ALSO` (None as built, his rule as read) may add the gloss word's tags back for a row of a clean
+    own line, at a threshold: at `"every"` scopare's "fuck" is hidden (its Italian line says only "informal") and
+    buono's "good" is not.
+  - **`TRANS_TAGGED_SENSES`, that second rule's threshold:** how many senses of the row's word the gloss language's
+    dictionary must tag vulgar, offensive or a slur (the pack's `register.share`): `"any"`, `"half"` (the default
+    since the owner's answer: "bullshit" for مزخرف stays hidden) or `"every"`. One constant; changing it needs no
+    rebuild. A row with no share (a pack built before it) is hidden.
+  - **The sentences filed under a hidden row go with it** ("hide only that sentence"): `make` never asks one, and the
+    word's page does not list it; the word's other meanings and sentences stay, and a hidden row is no split of its
+    own (`wordstore` split units). A sentence with no person's translation, or one left unsorted, follows the word's
+    remaining meanings (an accepted crack).
   - **Where it is hidden:** every exercise form; the tap cloud (`wordspage.look_word`); the add box
     (`wordstore.add_word`: `gloss` and `meanings`); the word's page (`wordstore.word_page`, so `wordspage.word_page`:
     its gloss and its senses, a hidden meaning not listed at all); and the placement test (`placement_items`: its
@@ -2781,11 +2794,14 @@ The block list (29) always removes.
   rules peel it (`spoken_entry`, `RULE_SPOKEN_CANDIDATE`; see "The builder uses no analyzer" below).
 - **A word with no meaning** (28): a word with no gloss, no translation and fewer than three sentences is left out
   (`RULE_NO_MEANING_FEW`).
-- **Register** (29): the table `register (key, trans, tags, every, share)` carries the dictionary's tags vulgar,
+- **Register** (29): the table `register (key, trans, tags, every, share, own)` carries the dictionary's tags vulgar,
   offensive, slur and derogatory (`REGISTER_TAGS`): for the word itself (`trans` '') from its own language's
   dictionary, for a translation row from the gloss language's; `every` is 1 where every sense has one
   (`register_of`, `RULE_REGISTER_TAGS`), and `share` is the share of the senses tagged vulgar, offensive or a slur
-  (`blocked_share`), which the generator's `TRANS_TAGGED_SENSES` reads. It hides nothing; the study page says it.
+  (`blocked_share`), which the generator's `TRANS_TAGGED_SENSES` reads, and `own` for a row that is a sense of the
+  word's own dictionary: 1 where that line is tagged vulgar, offensive or a slur, 0 where it is read and not, -1
+  where it cannot be read (`own_lines_read`), which `RULE_TRANS_OWN_SENSE` reads. It hides nothing; the study page
+  says it.
 - **Vulgar gloss items** (29, the owner's decision of 12 December 2026; `RULE_GLOSS_ITEM_TAGS`, on): the gloss
   written to `word.gloss` loses an item (cut at "," and ";") when (a) every line of the word's own dictionary it was
   read from is tagged vulgar, offensive or a slur (`GLOSS_BLOCKED_TAGS`; "derogatory" is not one: it takes in
@@ -2795,7 +2811,7 @@ The block list (29) always removes.
   on as many senses as `GLOSS_ITEM_TAGGED_SENSES` says (`"every"`, the owner's choice for the gloss; read by the same
   `wordgen.senses_tagged_enough` as `TRANS_TAGGED_SENSES`, but not that constant, as `"any"` would take "venire" from
   be), as written and, for English, without "to " (`gloss_kept`). The kept items are joined as before; none kept
-  writes ''. A translation row from such an own line gets `every` 1 and `share` 1. Every earlier decision (pictures,
+  writes ''. A translation row from such an own line gets `every` 1, `share` 1 and `own` 1. Every earlier decision (pictures,
   topics, `RULE_NO_MEANING_FEW`, `lead_with_gloss`, the sorting) reads the
   whole gloss. `PACK_RULES` stays 3: a0.8.3 raises it already.
 
