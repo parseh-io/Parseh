@@ -2058,8 +2058,8 @@ computer or device when asked, through the translators' seam (`lib/translators.p
   readings were written: `wordjobs.assembled` gives it to `_behind`, so writing them never hides a corpus or a
   dictionary fetched again after the build.
 - **Which translator**: `translators.serving(lang, gloss)`, the one a tap gets, no second choice; it must run on the
-  computer (`runs: "server"`: quickmt, NLLB-200). One that runs in a page (Mozilla's in the browser, OPUS-MT in the
-  app) cannot serve it, and the pair's page says so, pointing to Settings → Reading help. Every pair it can serve,
+  computer (`runs: "server"`). One that runs in a page (`runs: "page"`, in the browser or in the app) cannot serve
+  it, and the pair's page says so, pointing to Settings → Reading help. Every pair it can serve,
   not only the ones studied. Never on a device, never on a pack fetched from another computer (it follows its
   maker: `fetched_from_id`).
 - **The work** is a task, resume kind `wordmachine` (`wordmachine.start`, `resume`; serve.py registers it), counting

@@ -20,8 +20,8 @@ reliability, the model's version and date from its about()): {"provider", "name"
 
 WHICH TRANSLATOR.  The one in use on this computer for studied language -> gloss language, as a tap gets it
 (translators.serving: the person's choice on the Reading help page, else the one got last).  No second choice.  It
-must run on this computer (`runs: "server"`: quickmt, NLLB-200); one that runs in a page (Mozilla's, OPUS-MT in the
-app) cannot serve a build, and the pair's page says so.  A pack fetched from another computer follows its maker and
+must run on this computer (`runs: "server"`); one that runs in a page (`runs: "page"`, in the browser or the app)
+cannot serve a build, and the pair's page says so.  A pack fetched from another computer follows its maker and
 is never given readings here; a device makes none.
 
 THE WORK is a task (lib/tasks.py, resume kind TASK_KIND): it counts the sentences, says how far it is, stops on
