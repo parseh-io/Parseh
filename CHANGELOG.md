@@ -1,4 +1,4 @@
-## [a0.8.3] - unreleased
+## [a0.8.3] - 2026-12-12
 ### Added
 - Reading help: more translators, quickmt and NLLB-200 on a computer and OPUS-MT in the app, chosen per pair
 - Words: after the answer, the readers' dictionary and a sentence translated now, here or by a paired computer
