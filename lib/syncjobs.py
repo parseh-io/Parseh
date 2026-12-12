@@ -79,6 +79,12 @@ CAPS_TTL = 60.0         # how long a partner's capabilities are trusted before t
 KEEP_DONE = 24 * 3600   # a finished job stays on the list for a day
 CHUNK = 1 << 20         # one piece of an output file
 MAX_DOING = 1           # jobs this computer works on for others at once
+# A JOB THAT IS A BUTTON (a0.8.3, the Words door's sentence read by a linked computer's translator): followed every
+# QUICK_TICK while one is open, never counted against MAX_DOING, never on the activity list, Settings -> Jobs or
+# the device's notifications -- the page that asked says it, and nothing else does
+QUICK = ("translate",)
+QUICK_TICK = 0.2
+TRANSLATE_MAX = 2000    # the longest text a translate job carries (an exercise's sentence is far shorter)
 
 STATES = ("waiting", "taken", "done", "failed", "cancelled")
 OPEN = ("waiting", "taken")
@@ -294,6 +300,7 @@ def _caps_here():
         # transcript's model and exact times as the device's send sheet shows them
         import jobsrecord
         caps["recorder"] = bool(jobsrecord.find_chrome())
+    caps["translate"] = _translate_dirs()
     caps.update(CAPS_FORCE.get("*") or {})
     caps.update(CAPS_FORCE.get(syncid.install_id()) or {})
     caps["accepts"] = switches()["accept"]
@@ -940,7 +947,7 @@ def news():
     yet -> [{"id", "title", "text", "link"}] (GET /__jobs/news)."""
     with _LOCK:
         return [_news_of(r) for r in sorted(_doc()["asked"].values(), key=lambda r: r.get("at") or 0)
-                if r["state"] in ("done", "failed") and r.get("news") and not r.get("seen")]
+                if r["state"] in ("done", "failed") and r.get("news") and not r.get("seen") and r["kind"] not in QUICK]
 
 
 def news_seen(ids):
@@ -969,6 +976,86 @@ def remove(jid):
         _save()
     return {"ok": True}
 
+
+# ------------------------------------------------------------------ a sentence read by this computer's translator (a0.8.3)
+def _server_translators(a, b):
+    """The translators of a -> b installed here that run ON THIS COMPUTER (lib/translators.py `runs: "server"`), in
+    the order they are asked: the one chosen for the direction on Settings -> Reading help first.  A translator that
+    runs in a page (Mozilla's, in WebAssembly) cannot serve a job: no page is open on the computer that takes it."""
+    import translators
+    return [p for p in translators.installed_for(a, b) if p.PROVIDER.get("runs", "page") == "server"]
+
+
+def _translate_dirs():
+    """["<a>-<b>"]: every direction a translator that runs on this computer has installed (capabilities' "translate")."""
+    out = set()
+    with contextlib.suppress(Exception):
+        import translators
+        for p in translators.providers():
+            if p.PROVIDER.get("runs", "page") != "server":
+                continue
+            for d in translators._safe(p.installed, default=[]) or []:
+                a, b = d[0], d[1]
+                if translators._safe(p.can, a, b) and translators._safe(p.available, a, b):
+                    out.add("%s-%s" % (a, b))
+    return sorted(out)
+
+
+def _translate_args(args):
+    a, b, text = args.get("from"), args.get("to"), args.get("text")
+    if not (isinstance(a, str) and isinstance(b, str) and isinstance(text, str)) or not a or not b or a == b:
+        return None
+    return a, b, text
+
+
+def _lang_name(code):
+    with contextlib.suppress(Exception):
+        import languages
+        return languages.get_or_default(code).name
+    return code
+
+
+def _need_translate(caps, args):
+    got = _translate_args(args)
+    return bool(got) and "%s-%s" % got[:2] in (caps.get("translate") or [])
+
+
+def _here_translate(args):
+    got = _translate_args(args)
+    if not got:
+        return False, "not a sentence to translate"
+    a, b, text = got
+    if len(text) > TRANSLATE_MAX:
+        return False, "the text is longer than one sentence"
+    if not _server_translators(a, b):
+        return False, "%s has no translator for %s into %s" % (syncid.name(), _lang_name(a), _lang_name(b))
+    return True, ""
+
+
+def _run_translate(rec, say):
+    """One sentence, read by the translator in use here for its direction (Settings -> Reading help), the next one
+    where it fails, as the page's seam does (lib/mt.js) -> {"text", "by": that translator's credit and its own caution
+    sentence}.  Nothing of it is kept here: the record goes when the asker drops it."""
+    import translators
+    a, b, text = _translate_args(rec.get("args") or {}) or (None, None, None)
+    ps = _server_translators(a, b) if a else []
+    if not ps:
+        raise JobFailed("%s has no translator for %s into %s any more" % (syncid.name(), _lang_name(a), _lang_name(b)))
+    say("translating…")
+    why = ""
+    for p in ps:
+        pid = p.PROVIDER["id"]
+        try:
+            out = translators.translate(pid, a, b, [text])
+        except Exception as e:                        # noqa: BLE001 -- the next one makes it, as in the page
+            translators.fault(pid, a, b, e)
+            why = str(e)
+            continue
+        by = translators.credit(p)
+        by["runs"] = "server"
+        return {"result": {"text": (out or [""])[0], "by": by, "from": a, "to": b}}
+    raise JobFailed("the translator failed on %s: %s" % (syncid.name(), why or "no answer"))
+
 APPLY = {"latex-draw": _apply_draw}   # kind -> fn(rec, staged files, result): outputs that are not a unit's
 
 
@@ -985,6 +1072,8 @@ KINDS = {
     "word-align": {"title": "Exact word times", "need": _need_words, "here": _here_words, "run": _run_words},
     "doc-build": {"title": "Build a document's PDF", "need": _need_doc, "here": _here_doc, "run": _run_doc},
     "latex-draw": {"title": "Make LaTeX drawings", "need": _need_draw, "here": _here_draw, "run": _run_draw},
+    "translate": {"title": "Translate a sentence", "need": _need_translate, "here": _here_translate,
+                  "run": _run_translate},
 }
 RUNNERS = {k: v["run"] for k, v in KINDS.items()}      # a test may put a fake runner here
 
@@ -1188,8 +1277,8 @@ def jobs():
     newest first."""
     with _LOCK:
         d = _doc()
-        out = [_public(r, True) for r in d["asked"].values()]
-        out += [_public(r, False) for r in d["doing"].values()]
+        out = [_public(r, True) for r in d["asked"].values() if r.get("kind") not in QUICK]
+        out += [_public(r, False) for r in d["doing"].values() if r.get("kind") not in QUICK]
     return sorted(out, key=lambda r: -(r.get("at") or 0))
 
 
@@ -1252,7 +1341,12 @@ def _caller_name(pid):
 
 
 def op_caps(partner, payload, body):
-    return {"ok": True, "caps": capabilities(), "name": syncid.name(), "install": syncid.install_id()}, None
+    caps = capabilities()
+    # the directions it translates, worked out NOW (a model got a moment ago is offered at once, not CAPS_TTL later)
+    caps["translate"] = _translate_dirs()
+    caps.update({k: v for k, v in (CAPS_FORCE.get("*") or {}).items() if k == "translate"})
+    caps.update({k: v for k, v in (CAPS_FORCE.get(syncid.install_id()) or {}).items() if k == "translate"})
+    return {"ok": True, "caps": caps, "name": syncid.name(), "install": syncid.install_id()}, None
 
 
 def op_offer(partner, payload, body):
@@ -1275,8 +1369,9 @@ def op_offer(partner, payload, body):
         ok, why = can_here(kind, job.get("args") or {})
         if not ok:
             return {"ok": True, "taken": False, "why": why}, None
-        busy = sum(1 for r in d["doing"].values() if r["state"] == "taken" and r.get("waits") != "person")
-        if busy >= MAX_DOING:
+        busy = sum(1 for r in d["doing"].values() if r["state"] == "taken" and r.get("waits") != "person"
+                   and r.get("kind") not in QUICK)
+        if busy >= MAX_DOING and kind not in QUICK:
             return {"ok": True, "taken": False, "why": "%s is busy with another job" % syncid.name()}, None
     uid = job.get("unit")
     if uid:
@@ -1523,6 +1618,8 @@ def _work(jid):
             _save()
     if gone:                                          # dropped while it ran: its files go too
         shutil.rmtree(_files_dir(jid), ignore_errors=True)
+    if rec.get("kind") in QUICK:
+        return                                        # no unit: nothing for a sync to bring
     with contextlib.suppress(Exception):
         import syncexchange
         syncexchange.request(rec["asked_by"], "a job's result")
@@ -1664,10 +1761,11 @@ def wake():
     _LOOP["wake"].set()
 
 
-def step():
-    """One look at every job asked here (the loop calls it every TICK; tests call it)."""
+def step(kinds=None):
+    """One look at every job asked here (the loop calls it every TICK; tests call it); `kinds`: at those only (the
+    loop's quick look, every QUICK_TICK while a QUICK job is open)."""
     with _LOCK:
-        ids = list(_doc()["asked"])
+        ids = [j for j, r in _doc()["asked"].items() if kinds is None or r.get("kind") in kinds]
     for jid in ids:
         with _LOCK:
             rec = _doc()["asked"].get(jid)
@@ -1792,6 +1890,11 @@ def _place(rec):
             syncexchange.push(pid, only=syncexchange.owner_of(rec["unit"]), why="a job's unit")
         if ans.get("retry"):
             return
+    if rec["kind"] in QUICK and rec.get("note"):
+        # A BUTTON IS ANSWERED, NOT QUEUED: refused (it does not accept jobs, it has no translator for the
+        # direction), the job ends with the computer's own words, which the page shows at once
+        _set(rec, state="failed", reason=rec["note"], say=rec["note"], at=time.time())
+        return
     with _LOCK:
         rec["say"] = "waiting for a computer" + (": " + rec["note"] if rec.get("note") else "")
         if rec.get("stage") == "wifi":
@@ -1998,20 +2101,46 @@ def start(tick=None):
     home = synclog.home()
 
     def run():
+        full = 0.0
         while not stop_ev.is_set():
             if synclog.home() != home:
                 break
             try:
-                step()
+                if _LOOP["wake"].is_set() or time.time() - full >= tick or not _quick_open():
+                    _LOOP["wake"].clear()
+                    full = time.time()
+                    step()
+                else:
+                    step(QUICK)                       # a button's job, looked at often; the others every TICK
             except Exception as e:                    # noqa: BLE001 -- never stops Parseh
                 print("!! jobs: %s" % e, flush=True)
-            _LOOP["wake"].wait(timeout=tick)
-            _LOOP["wake"].clear()
+            _LOOP["wake"].wait(timeout=min(tick, QUICK_TICK) if _quick_open() else tick)
 
     t = threading.Thread(target=run, name="syncjobs", daemon=True)
     _LOOP.update(thread=t, stop=stop_ev)
     t.start()
     return t
+
+
+def _quick_open():
+    with _LOCK:
+        return any(r.get("kind") in QUICK and r["state"] in OPEN for r in _doc()["asked"].values())
+
+
+def forget_result(job_id):
+    """The page that asked a QUICK job has its answer: the sentence and its reading go from the record (never stored,
+    docs/words.md), which stays only until the computer that made it is told to drop it, and is pruned as any."""
+    with _LOCK:
+        rec = _doc()["asked"].get(job_id)
+        if rec is None or rec.get("kind") not in QUICK:
+            return {"ok": False, "error": "no such job"}
+        if rec["state"] in OPEN:
+            return cancel(job_id)
+        rec["args"] = {k: v for k, v in (rec.get("args") or {}).items() if k != "text"}
+        rec["result"] = None
+        rec["hidden"] = True
+        _save()
+    return {"ok": True}
 
 
 def stop(timeout=10):

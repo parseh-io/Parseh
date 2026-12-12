@@ -1611,6 +1611,7 @@ STUDY = """<!DOCTYPE html>
 <link rel="stylesheet" href="%(studio)s/static/langs.css">
 <link rel="stylesheet" href="%(studio)s/static/mobile.css">
 <link rel="stylesheet" href="/lib/words.css">
+<link rel="stylesheet" href="/lib/wordsafter.css">
 <script src="/lib/prefs.js"></script>
 <script src="/lib/keep.js" defer></script>
 </head>
@@ -1694,6 +1695,7 @@ STUDY = """<!DOCTYPE html>
 <script src="/lib/mt.js"></script>
 <script src="/lib/roundtrip.js"></script>
 <script src="/lib/words.js"></script>
+<script src="/lib/wordsafter.js"></script>
 </body>
 </html>
 """
@@ -1767,6 +1769,14 @@ POSTS = ("next", "judge", "answer", "add", "add-confirm", "bring-forward", "form
 
 
 def _api(h, method, what, studio_base, glossed, may_get, started):
+    import wordsafter
+    if what in wordsafter.DOORS:
+        # AFTER THE ANSWER (a0.8.3): the readers' dictionary door and a sentence's live reading -- lib/wordsafter.py
+        try:
+            body = h._json_body() if method == "POST" else {}
+        except ValueError as e:
+            raise PageError("the request is not JSON: %s" % e)
+        return wordsafter.api(h, method, what, _q(h), body if isinstance(body, dict) else {})
     if method == "GET" and what in GETS:
         q = _q(h)
         import lastknown

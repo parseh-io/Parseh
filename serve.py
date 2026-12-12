@@ -541,6 +541,7 @@ STATIC_PREFIXES = ("/lib/fonts/", "/lib/mathjax/", "/audiobook/", "/books/",
                    # reader's own worker, never written through the server
                    "/mt/")
 STATIC_FILES = {"/lib/words.js", "/lib/words.css",  # the Words door's pages (lib/wordspage.py, a0.8.0)
+                "/lib/wordsafter.js", "/lib/wordsafter.css",  # and its help after the answer (a0.8.3)
                 "/lib/lmlikelihoodsettings.js", "/youtube/lib/asrreview.js", "/youtube/lib/asrwalk.js", "/lib/parseh.css", "/lib/parseh.js", "/lib/llm.js", "/lib/mt.js",
                 # the form and navigation styles of the Settings pages that hold
                 # forms: speech to text, LM likelihood, About
@@ -5443,6 +5444,11 @@ class Handler(SimpleHTTPRequestHandler):
         """
         if body is None:
             body = self._json_body()
+        return self.send_json(self._lookup_answer(code, body, gloss, variety))
+
+    def _lookup_answer(self, code, body, gloss="en", variety=None):
+        """_lookup's answer as a dict: the readers' door, which the Words study page asks too once an exercise
+        is answered (lib/wordsafter.py), for a word its practice pack has no entry for."""
         have = lookup.available(code)
         # A TEXT IN A VARIETY (Arabic's dialects) reads the variety's own translated sentences first, then the
         # standard language's; `corpus_variety` says what the variety has, for the panel's plain line
@@ -5560,7 +5566,7 @@ class Handler(SimpleHTTPRequestHandler):
                 out["pairs"] = m.get("pairs") or []
                 out["pairs_more"] = bool(m.get("more"))
                 out["pairs_offset"] = offset
-        return self.send_json(out)
+        return out
 
     # ---- a word line proposed, for a chunk that has none
     def _words_propose(self, code, body=None):
