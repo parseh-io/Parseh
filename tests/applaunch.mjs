@@ -117,6 +117,7 @@ export class Server {
      form      'phone' | 'phone-sideways' | 'tablet' | 'tablet-sideways' | 'split'   (default 'phone')
      tree      'empty' | 'seeded' | 'copy:<path>'                                     (default 'seeded')
      partner   true: a second install beside it as a computer                         (default false)
+     partnerEnv more of the computer's environment (tests/words_machine_pack.mjs: its translator)
      limits    true: the device's limits (PATH shims, no Python subprocess)            (default true)
      headless  true for suites; false opens a window                                   (default true)
      run       the run's folder (default ~/.cache/parseh-tests-tmp/applauncher/run-<random>)
@@ -194,6 +195,7 @@ export async function startDevice(opts = {}) {
     const penv = {...Deno.env.toObject()};
     for (const k of Object.keys(penv)) if (/^(PARSEH_APP|APPDEV_)/.test(k)) delete penv[k];
     delete penv.PARSEH_LAUNCHER;
+    if (o.partnerEnv) Object.assign(penv, o.partnerEnv);   // the computer's own environment, as a suite needs it
     dev.partnerPort = freePort();
     dev.partner = new Server('the partner', ['tests/app_device.py', 'partner', run + '/partner',
                              String(dev.partnerPort)], penv, run + '/partner.log',

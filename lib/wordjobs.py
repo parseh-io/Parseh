@@ -99,6 +99,15 @@ def _mtime(path):
         return None
 
 
+def assembled(meta, path):
+    """When the pack was assembled: its file's time, or -- once its machine readings were written into it, which
+    changes that time (lib/wordmachine.py) -- the time kept in its meta `assembled_at` before they were."""
+    try:
+        return float((meta or {}).get("assembled_at") or "") or _mtime(path)
+    except (TypeError, ValueError):
+        return _mtime(path)
+
+
 def _behind(code, gloss, meta, pack_time):
     """Why a pack built HERE is behind what is installed here now, or ""."""
     import corpus
@@ -221,7 +230,7 @@ def pack_state(code, gloss):
             # a computer that fetched it can build it again here, from its own sentences
             why, action = old, "build"
     else:
-        why, action = _behind(code, gloss, meta, _mtime(path)), "build"
+        why, action = _behind(code, gloss, meta, assembled(meta, path)), "build"
     out.update(state="behind" if why else "current", why=why, action=action if why else "")
     return out
 
@@ -269,7 +278,9 @@ def delete(code, gloss):
     import tasks
     import wordstore
     pair = wordstore.pair_name(code, gloss)
-    for t in tasks.find(kind="words", pair=pair):
+    for t in tasks.find(kind="words", pair=pair) + tasks.find(kind="wordmachine", pair=pair):
+        if t.get("state") in ("running", "waiting") and t.get("kind") == "wordmachine":
+            raise WordsJobError("the pack's machine readings are being made: stop them, then delete it")
         if t.get("state") in ("running", "waiting"):
             raise WordsJobError("the pack is being %s: wait for it to end, or cancel it, then delete it"
                                 % ("fetched" if t.get("get_from") else "built"))

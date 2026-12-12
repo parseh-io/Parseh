@@ -140,7 +140,10 @@ A sentence that a person wrote but nobody translated can be read by the same
 model in the [Words](../words/_index.md) door, on a tap: **Show a machine's
 reading** ([A machine's reading](../words/origin.md#a-machines-reading)).
 The pair's page there gets and removes the model too, on another device as
-well. The practice packs hold no machine translation.
+well. A practice pack assembled on a computer with quickmt or NLLB-200 also
+carries their readings of those sentences, made when it is assembled, so a
+device shows them with no translator of its own
+([The pack's readings](../words/origin.md#pack-readings)).
 
 ### Which translator reads it
 

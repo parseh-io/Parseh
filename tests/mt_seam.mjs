@@ -486,7 +486,10 @@ let desk = await ctxOf(false, false);
   const card = pair.locator('[data-wd-machine-card]');
   eq(await card.locator('[data-wd-mach-said]').getAttribute('data-mach'), 'here', 'the pair\'s page: the model is here');
   assert((await card.innerText()).includes(NAME) && (await card.innerText()).includes('CC0 (a test fixture)'), 'named, with its licence');
-  assert(/packs hold no machine translation/.test(await card.innerText()), 'and it says the packs hold none');
+  assert(/Where the practice pack carries no reading of a sentence, one is made on this computer when you ask for it, and kept nowhere/
+           .test(await card.innerText()), 'and it says a reading the pack does not carry is made when asked, and kept nowhere');
+  eq(await card.locator('[data-wd-pack-machine]').getAttribute('data-wd-pack-machine'), 'none',
+     'and that this pack carries none (a0.8.3: the computer\'s readings, made when a pack is assembled)');
   eq(await card.locator('[data-wd-machine-warn]').innerText(), OWN_LINE, 'and what the translator says of its reliability, in its own words (fixes.md 24, D)');
   // IT IS NO RANK OF "LOWEST SOURCE" (S1 5.2): the setting's six sources, none of them a machine's, as before
   await pair.locator('.wd-settings summary').click();

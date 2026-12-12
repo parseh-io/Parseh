@@ -579,6 +579,8 @@ def state(code, gloss, now=None, where=None):
             out["corpus_plan"] = None
     out["pictures"] = pictures_for_pack(ps)
     out["machine"] = machine_state(code, gloss)
+    import wordmachine
+    out["pack_machine"] = wordmachine.state(code, gloss)
     return out
 
 
@@ -829,7 +831,14 @@ def _build_work(t, code, gloss, resumed=False):
     import getfreq
     got = getfreq.fetch_for_pack(code, gloss, say=say, progress=progress, cancel=cancel,
                                  hold=hold if resumed else None)
+    import wordmachine
+    # THE READINGS OF THE PACK BEING REPLACED are kept beside it, under the translator that made them: the new
+    # pack's are then read only for the sentences it adds (lib/wordmachine.py)
+    wordmachine.keep_old(code, gloss)
     path = wordpack.build(code, gloss, say=say, progress=progress, cancel=cancel)
+    # MADE WHEN THE PACK IS ASSEMBLED (the owner, 2026-12-12): its machine readings next, as a task of their own --
+    # the pack is usable at once, and whole without them where no translator on this computer can make them
+    wordmachine.after_build(code, gloss)
     out = {"line": "The practice pack is ready", "path": os.path.relpath(path or wordpack.path_for(code, gloss),
                                                                         ROOT)}
     L = languages.get_or_default(code)
@@ -1763,7 +1772,7 @@ def _route(h, method, path, studio_base, glossed, may_get, started):
 
 GETS = ("state", "overview", "pairs", "word", "decks", "build", "reach", "shelf")
 POSTS = ("next", "judge", "answer", "add", "add-confirm", "bring-forward", "form1", "block", "keep", "settings",
-         "placement", "placement-done", "build", "pack-get", "pack-delete", "cefr-import", "cefr-remove", "look", "types-check", "found")
+         "placement", "placement-done", "build", "pack-get", "pack-delete", "machine-make", "cefr-import", "cefr-remove", "look", "types-check", "found")
 
 
 def _api(h, method, what, studio_base, glossed, may_get, started):
@@ -1917,6 +1926,20 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
             if not ok:
                 return h.send_json({"ok": False, "error": why}, 403)
         return h.send_json({"ok": True, "task": build_start(code, gloss)})
+    if what == "machine-make":
+        # THE PACK'S MACHINE READINGS (a0.8.3, lib/wordmachine.py): made or made again on this computer, as a task of
+        # their own (the pair's page draws it with every download's piece: its bar, Stop, Start again).  Under the same
+        # gate as a build, which writes the same file
+        if may_get is not None:
+            ok, why = may_get()
+            if not ok:
+                return h.send_json({"ok": False, "error": why}, 403)
+        import wordmachine
+        try:
+            tid = wordmachine.start(code, gloss)
+        except wordmachine.MachineError as e:
+            raise PageError(str(e), e.status)
+        return h.send_json({"ok": True, "task": tid, "pack_machine": wordmachine.state(code, gloss)})
     if what == "pack-delete":
         # DELETING THE PACK (a0.8.2, the owner): only the pack goes; progress, settings and sentences stay.  Under
         # the same gate as building one, which writes the same file

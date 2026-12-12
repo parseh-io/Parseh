@@ -73,5 +73,21 @@ def engine():
 
 
 def translate(a, b, texts):
+    # A SLOW OR REFUSING TRANSLATOR, on a suite's word (tests/words_machine_pack.mjs: a pack's readings stopped, cut by a
+    # restart, refused for memory): PARSEH_FIXEDLINE_CONTROL names a folder whose `delay` holds the seconds each line
+    # takes and whose `short` makes it refuse as the translation program does when memory is short
+    ctl = os.environ.get("PARSEH_FIXEDLINE_CONTROL")
+    if ctl:
+        if os.path.isfile(os.path.join(ctl, "short")):
+            import ct2translate
+            raise ct2translate.Refused("The made-up translator of the tests needs about 3.0 GB of memory while it "
+                                       "works, and this computer has 1.0 GB free now. Close a program or two and ask "
+                                       "again, or use another translator for this pair.")
+        try:
+            with open(os.path.join(ctl, "delay"), encoding="utf-8") as f:
+                import time
+                time.sleep(float(f.read().strip() or 0) * len(texts))
+        except (OSError, ValueError):
+            pass
     ASKED.append(list(texts))
     return [LINE for _t in texts]

@@ -108,11 +108,14 @@ up* stays *give up*.
 
 ## A machine's reading of a sentence nobody translated {#a-machines-reading}
 
-The packs hold no machine translation. A machine's reading is made on
-your own computer or device when you ask for it, and kept nowhere. **It is
-often wrong**: a small model's guess, which no person checked — Parseh's
-own evaluation faulted more than half of them — and the page says so under
-every reading it shows, on the pair's card and on the ⓘ sheet. What it says
+A pack assembled on a computer carries a machine's reading of each
+sentence nobody translated, made then by the translator that runs on that
+computer (quickmt or NLLB-200, got from Settings → Reading help), so a
+phone or another device shows it with no translator of its own. Where the
+pack carries none, a reading is made on your own computer or device when
+you ask for it, and kept nowhere. Either way **it is a machine's**, which
+no person checked, and the page says so under every reading it shows, on
+the pair's card and on the ⓘ sheet. What it says
 there is the translator's own: a translation model added to Parseh later
 says what is known of its own readings, and the page shows that.
 
@@ -121,8 +124,9 @@ translated, never on the word alone — **Show a machine's reading** puts
 the translation model's reading of the sentence under it, marked *A
 machine's reading*, with *Often wrong: a small model made it, and no
 person checked it* under it. While the model loads, the button says *Reading it…*.
-The page remembers the reading until you close it; nothing else changes:
-not the cue, not the answer, not your record.
+Where the pack carries the reading, the press draws it at once, with no
+model to load. The page remembers a reading made on a tap until you close
+it; nothing else changes: not the cue, not the answer, not your record.
 
 - **A blank, from a bank or typed.** The button is there from the start,
   where a person's translation would be.
@@ -130,10 +134,40 @@ not the cue, not the answer, not your record.
   reading would give the answer away.
 
 The ⓘ sheet then names the translator and its licence above the
-sentence's own credit.
+sentence's own credit, and says where the reading was made: on the
+computer that assembled the pack, or on yours when you asked.
 
-The button is offered only when the model from the language you learn
-into your gloss language is installed. The pair's page has a card, **A
+### The pack's readings, on the pair's page {#pack-readings}
+
+The card **A machine's reading** on the pair's page says whether the
+practice pack carries readings: of how many of its sentences nobody
+translated, made by which translator, on which day and computer, and how
+much room they take in the pack. On the computer that assembled the pack:
+
+- **Make the machine's readings with *translator* · *n* sentences**
+  makes them when they are missing. A build makes them by itself once the
+  pack is ready, where the computer has a translator that can; the pack is
+  studied as it is meanwhile.
+- **Make them again with *translator*** is offered when the readings were
+  made by another translator than the one now in use for the pair. They
+  are never made again by themselves.
+- Their progress is drawn under the card, with **Stop**: what was read is
+  kept, and **Start again** goes on from there, as it does after Parseh
+  restarts. When the computer has too little memory free for the
+  translator, the line says so, and **Start again** tries again.
+- Where no translator on the computer can make them (none is got for the
+  pair, or the one in use runs in the browser), the card says so and points
+  to Settings → Reading help.
+
+The readings go to your devices with the pack, at the next sync. On a
+device, and on a computer that got its pack from another, the card says
+the same facts and offers nothing.
+
+### A reading made on a tap
+
+Where the pack carries no reading of a sentence, the button is offered
+only when the model from the language you learn into your gloss language
+is installed. The pair's page has a card, **A
 machine's reading**, that says whether it is here: **Get the translation
 model · *size*…** first says what it weighs and the room left, and
 **Remove the translation model** takes it away again; on another device

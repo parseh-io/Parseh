@@ -36,7 +36,7 @@ tests/cardkit_harness.py serve_it), never the checkout's config/.
         the COMPUTER beside it: tests/sync_harness.py's whole install over TLS
         on 127.0.0.1:<port>, both job switches on (send and accept), Whisper
         and LaTeX as this machine has them.
-    python3 tests/app_device.py words-pack <path> <n> [under|over]
+    python3 tests/app_device.py words-pack <path> <n> [under|over|solo]
     python3 tests/app_device.py words-pack-padded <path> <n> <MB>   (the same, <MB> of random bytes beside it)
         a Words practice pack of Italian glossed in English at <path> (tests/words_fixture.py's, with <n> words
         more), written beside it and put in place with one rename, as a computer's build does; `under` or `over`:
@@ -414,6 +414,23 @@ def serve_device(tmp, port):
 def serve_partner(tmp, port):
     tmp = Path(tmp)
     bare(tmp)
+    if os.environ.get("PARSEH_TEST_STT_DIR"):
+        # THE TRANSLATION PROGRAM in a folder of the suite's (a real translator driven on this computer, never the
+        # checkout's stt/): tests/words_machine_pack.mjs with WMP_REAL
+        import getstt
+        getstt.STT_DIR = os.environ["PARSEH_TEST_STT_DIR"]
+    if os.environ.get("PARSEH_TEST_FREE_MEMORY"):
+        # THE MEMORY THIS COMPUTER SAYS IT HAS FREE, while the file named holds a number of bytes: the translation
+        # program's memory rule (lib/ct2translate.py memory_refusal) refuses as it would on a computer that short
+        import ct2translate
+        real_free, said = ct2translate.free_memory, os.environ["PARSEH_TEST_FREE_MEMORY"]
+
+        def free_memory():
+            try:
+                return int(Path(said).read_text().strip())
+            except (OSError, ValueError):
+                return real_free()
+        ct2translate.free_memory = free_memory
     import serve
     import sync_harness
     real_main = serve.main
@@ -481,7 +498,9 @@ BANDS = {"under": [{"level": 1, "words": 8, "usable": 8}, {"level": 2, "words": 
 
 def words_pack(path, n, bands=None, pad_mb=0):
     import words_fixture as F
-    extra = [F.W("parola" + "abcdefghij"[i], 400 + i, [("word", "word", 2)], pos="noun", gloss="word",
+    solo = bands == "solo"                  # with the fixture's sentences nobody translated (a machine's readings)
+    bands = None if solo else bands
+    extra = (F.solo_words() if solo else []) + [F.W("parola" + "abcdefghij"[i], 400 + i, [("word", "word", 2)], pos="noun", gloss="word",
                  sents=[F.S("Una parola%s nuova." % "abcdefghij"[i], "A new word.", "parola" + "abcdefghij"[i],
                             "word")]) for i in range(n)]
     os.makedirs(os.path.dirname(path), exist_ok=True)
