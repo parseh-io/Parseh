@@ -95,6 +95,17 @@ try {
   const tall = await page.locator('[data-wd-get-task] [data-task-do="stop"]').evaluate(b => b.getBoundingClientRect().height);
   check(tall >= 44, 'Stop is 44 px tall at least: ' + tall);
   check(await page.locator('[data-wd-get-task] [data-task-do="stop"]').textContent() === 'Stop', 'and offers Stop');
+  // the box is asked again every two seconds while it runs: Stop stays the same element, and keeps the focus
+  // (a0.8.3 phase 3: drawn anew each time, a press across a drawing was lost)
+  await slow(2);                                     // the rest at two seconds a chunk while this looks
+  await page.locator('[data-wd-get-task] [data-task-do="stop"]').evaluate(b => { b.__same = 1; b.focus(); });
+  const sayThen = await page.locator('[data-wd-get-task] .ptask-say').textContent();
+  await page.waitForTimeout(4500);
+  const same = await page.locator('[data-wd-get-task] [data-task-do="stop"]').evaluate(b => [b.__same === 1, document.activeElement === b]);
+  const sayNow = await page.locator('[data-wd-get-task] .ptask-say').textContent();
+  check(same[0] && same[1] && sayNow !== sayThen, 'two askings later Stop is the same button, still focused, and the words moved on: ' +
+    JSON.stringify([same, sayThen, sayNow]));
+  await slow(0.5);
   await page.screenshot({path: SHOTS + '/7-fetching-phone.png'});
   // the Working… indicator draws the same bar (lib/activity.js, unit "bytes")
   const act = await (await fetch(dev.base + '/__activity', {headers: {Cookie: 'parseh_app_key=' + dev.key}})).json();
