@@ -838,7 +838,7 @@ class BlockList(Built):
             d.commit()
             d.close()
         c = self.build()
-        got = {(k, t): (tags, every) for k, t, tags, every in c.execute("SELECT * FROM register")}
+        got = {(k, t): (tags, every) for k, t, tags, every in c.execute("SELECT key, trans, tags, every FROM register")}
         self.assertEqual(got.get(("piano", "")), ("vulgar", 0))
         self.assertEqual(got.get(("piano", "plan")), ("derogatory,vulgar", 0))
         with patch.object(wordpack, "RULE_REGISTER_TAGS", False):
@@ -854,6 +854,168 @@ class BlockList(Built):
         with patch.object(wordpack, "RULE_PICT_CATEGORY_FLAGS", False):
             self.assertEqual(b.flags_of(4714), 24)
 
+
+
+class VulgarGloss(Built):
+    """fixes.md 29, the owner's answer of 2026-12-12 ("hide vulgar meanings", the word kept): the gloss the pack writes
+    loses the items its own dictionary took from a line tagged vulgar, offensive or a slur, and those the gloss
+    language's dictionary so tags on every sense (RULE_GLOSS_ITEM_TAGS); a row from such a line is hidden by trans_ok."""
+
+    def tag(self, code, rows):
+        """sense_tags per entry id: {id: "tags of line 0\ntags of line 1 ..."}."""
+        import sqlite3
+        import lookup
+        d = sqlite3.connect(lookup.path_for(code))
+        d.executemany("UPDATE entry SET sense_tags = ? WHERE id = ?", [(t, i) for i, t in rows.items()])
+        d.commit()
+        d.close()
+
+    def gloss(self, c, key):
+        r = c.execute("SELECT gloss FROM word WHERE key = ?", (key,)).fetchone()
+        return r[0] if r else None
+
+    def both(self, key, code, gloss):
+        """(gloss with the rule, gloss without it, the pack with it)."""
+        on = self.build(code, gloss)
+        got = self.gloss(on, key)
+        with patch.object(wordpack, "RULE_GLOSS_ITEM_TAGS", False):
+            off = self.gloss(self.build(code, gloss), key)
+        return got, off, self.build(code, gloss)
+
+    COCK = [("The cock is big and strong today.", "Il cazzo è grande e forte oggi."),
+            ("He showed his cock to everyone.", "Ha mostrato il suo cazzo a tutti."),
+            ("What a cock he has there.", "Che cazzo ha lì."),
+            ("The children run quickly to the school.", "I bambini corrono veloci a scuola."),
+            ("We walk every morning in the park.", "Camminiamo ogni mattina nel parco.")]
+
+    def test_a_table_under_a_vulgar_line_loses_its_items_one_also_under_a_plain_line_stays(self):
+        from test_wordpack import add_tables
+        import lookup
+        self.corpus("en", "it", self.COCK)
+        self.dictionary("en", [(3, "cock", "noun", "A male chicken\nA penis\nA bird", ["cocks"])])
+        self.tag("en", {3: "\nvulgar\n"})
+        add_tables(lookup.path_for("en"), [(3, 0, 0, "chicken", "it", "gallo"),
+                                           (3, 1, 1, "penis", "it", "cazzo"), (3, 1, 1, "penis", "it", "uccello"),
+                                           (3, 2, 2, "bird", "it", "uccello")])
+        got, off, c = self.both("cock", "en", "it")
+        self.assertEqual(off, "cazzo, uccello")
+        self.assertEqual(got, "uccello")
+        # the row the sentences give from the vulgar line: hidden by trans_ok, whatever its threshold
+        rows = {t: (tags, every, share) for t, tags, every, share in
+                c.execute("SELECT trans, tags, every, share FROM register WHERE key = 'cock'")}
+        self.assertEqual(rows.get("cazzo"), ("vulgar", 1, 1.0))
+        import wordgen
+        cazzo = [t for t in wordgen._trans(c, "cock") if t["trans"] == "cazzo"]
+        self.assertTrue(cazzo)
+        for th in ("any", "half", "every"):
+            with patch.object(wordgen, "TRANS_TAGGED_SENSES", th):
+                self.assertFalse(wordgen.trans_ok(cazzo[0]), th)
+
+    def test_a_table_under_the_pages_heading_whose_entry_is_tagged_on_every_line_goes_and_the_word_stays(self):
+        from test_wordpack import add_tables
+        import lookup
+        rows = [("He called him a fag yesterday.", "Lo ha chiamato frocio ieri."),
+                ("Do not say fag to anyone.", "Non dire frocio a nessuno."),
+                ("That fag is my neighbour.", "Quel frocio è il mio vicino."),
+                ("The children run quickly to the school.", "I bambini corrono veloci a scuola.")]
+        self.corpus("en", "it", rows)
+        self.dictionary("en", [(5, "fag", "noun", "A cigarette", ["fags"]),
+                               (6, "fag", "noun", "A homosexual man\nAn effeminate man", [])])
+        self.tag("en", {6: "offensive\nvulgar,offensive"})
+        add_tables(lookup.path_for("en"), [(5, 0, 0, "cigarette", "it", "sigaretta"),
+                                           (6, -1, 1, "homosexual man", "it", "frocio")])
+        got, off, c = self.both("fag", "en", "it")
+        self.assertEqual(off, "frocio")
+        self.assertEqual(got, "")
+        # the word stays, with its sentences: asked as a word whose gloss is withheld
+        self.assertEqual(len(self.sents(c, "fag")), 3)
+        # an entry tagged on SOME lines only does not hide its heading's table
+        self.tag("en", {6: "offensive\n"})
+        self.assertEqual(self.gloss(self.build("en", "it"), "fag"), "frocio")
+
+    def test_a_gloss_item_the_gloss_dictionary_tags_on_every_sense_goes_one_on_some_stays(self):
+        rows = [("Questo fottuto computer non va.", "This bloody computer does not work."),
+                ("Il fottuto treno è in ritardo.", "The bloody train is late."),
+                ("Quel fottuto cane abbaia sempre.", "That bloody dog always barks.")]
+        self.corpus("it", "en", rows + FILLER_IT)
+        self.dictionary("it", [(1, "fottuto", "adj", "bloody, fucking", ["fottuta"])])
+        self.dictionary("en", [(1, "fucking", "adj", "Used as an intensifier\nCopulating", []),
+                               (2, "bloody", "adj", "Covered in blood\nUsed as an intensifier", [])])
+        self.tag("en", {1: "vulgar\nvulgar", 2: "\nvulgar"})
+        got, off, _c = self.both("fottuto", "it", "en")
+        self.assertEqual(off, "bloody, fucking")
+        self.assertEqual(got, "bloody")
+        # (b)'s threshold is GLOSS_ITEM_TAGGED_SENSES: at "half", bloody (one sense of two) goes too
+        with patch.object(wordpack, "GLOSS_ITEM_TAGGED_SENSES", "half"):
+            self.assertEqual(self.gloss(self.build("it", "en"), "fottuto"), "")
+
+    def test_an_x_en_gloss_from_a_line_its_own_dictionary_tags_goes(self):
+        rows = [("La puttana ride sempre.", "The whore always laughs."),
+                ("Quella puttana è qui.", "That whore is here."),
+                ("La puttana dorme ora.", "The whore sleeps now.")]
+        self.corpus("it", "en", rows + FILLER_IT)
+        self.dictionary("it", [(1, "puttana", "noun", "whore, slut\nbitch", [])])
+        self.tag("it", {1: "vulgar\nvulgar"})
+        got, off, c = self.both("puttana", "it", "en")
+        self.assertEqual(off, "whore, slut")
+        self.assertEqual(got, "")
+        self.assertEqual(len(self.sents(c, "puttana")), 3)
+
+    PRICK = [("He felt the prick of a needle.", "او سوزش سوزن را حس کرد."),
+             ("The prick hurt a little.", "سوزن کمی درد داشت."),
+             ("A small prick on the finger.", "یک سوزن کوچک روی انگشت."),
+             ("The dog is big.", "سگ بزرگ است.")]
+
+    def test_a_backward_reading_from_a_tagged_line_goes(self):
+        from test_wordpack import add_tables
+        import lookup
+        self.corpus("en", "fa", self.PRICK)
+        self.dictionary("en", [(1, "prick", "noun", "A small hole made by a point", ["pricks"]),
+                               (4, "dog", "noun", "A mammal", [])])
+        add_tables(lookup.path_for("en"), [(4, 0, 0, "animal", "fa", "سگ")])
+        self.dictionary("fa", [(1, "کیر", "noun", "penis, cock, prick", []),
+                               (2, "سوزن", "noun", "needle\nprick", [])])
+        self.tag("fa", {1: "vulgar"})
+        got, off, _c = self.both("prick", "en", "fa")
+        self.assertEqual(set(off.split(", ")), {"کیر", "سوزن"})
+        self.assertEqual(got, "سوزن")
+        self.tag("fa", {1: "vulgar", 2: "\nvulgar"})
+        self.assertEqual(self.gloss(self.build("en", "fa"), "prick"), "")
+
+    def test_a_harder_word_whose_gloss_went_helps_with_nothing_tagged(self):
+        # a sentence with one harder word taps it for its meaning (help_glosses): a word whose gloss lost items helps
+        # with the gloss written, else with a translation trans_ok shows, never with its early (whole) gloss
+        b = object.__new__(wordpack._Builder)
+        b.out = wordpack.create(os.path.join(self.tmp.name, "help.db"))
+        self.addCleanup(b.out.close)
+        b.solo_need, b.has, b.lost = {}, {}, lambda *_a, **_k: None
+        b._early = {"zep": "zeppelin, airship", "bum": "ass", "nut": "nut, ball"}
+        b.gloss_cut = {"zep": "", "nut": "nut"}
+        o = b.out
+        o.executemany("INSERT INTO word VALUES (?,?,'noun',?,?,0,?,1)", [("piano", "piano", 1, 1, "plan"),
+                                                                         ("zep", "zep", 9, 2, ""),
+                                                                         ("nut", "nut", 9, 2, "nut")])
+        o.executemany("INSERT INTO trans (key, trans, shown, n, dict_sense, split) VALUES (?,?,?,?,0,0)",
+                      [("zep", "airship", "airship", 5), ("zep", "blimp", "blimp", 2)])
+        o.execute("INSERT INTO register VALUES ('zep', 'airship', 'vulgar', 1, 1.0)")
+        for i, k in enumerate(("zep", "nut"), 1):
+            o.execute("INSERT INTO sent (id, key, trans, source, src, dst, form, at, len, hit, level, words, whole, ref, "
+                      "origin, others, help) VALUES (?, 'piano', 'plan', 2, 'x', 'y', 'piano', 0, 5, 'plan', 1, 1, 1, "
+                      "?, '{}', '[]', ?)", (i, "r%d" % i, json.dumps([{"key": k, "at": 0, "len": 3}])))
+        b.help_glosses()
+        got = {r[0]: json.loads(r[1])[0]["gloss"] for r in o.execute("SELECT id, help FROM sent WHERE help != ''")}
+        self.assertEqual(got, {1: "blimp", 2: "nut"})
+
+    def test_the_switch_off_writes_the_whole_gloss_and_no_new_register_row(self):
+        rows = [("La puttana ride sempre.", "The whore always laughs."),
+                ("Quella puttana è qui.", "That whore is here."),
+                ("La puttana dorme ora.", "The whore sleeps now.")]
+        self.corpus("it", "en", rows + FILLER_IT)
+        self.dictionary("it", [(1, "puttana", "noun", "whore, slut", [])])
+        with patch.object(wordpack, "RULE_GLOSS_ITEM_TAGS", False):
+            self.tag("it", {1: "vulgar"})
+            c = self.build("it", "en")
+        self.assertEqual(self.gloss(c, "puttana"), "whore, slut")
 
 
 class SpokenCandidate(Built):

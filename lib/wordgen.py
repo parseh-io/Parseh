@@ -115,6 +115,11 @@ RULE_RECALL_USUAL_FIRST = True
 # translation row on any sense so tagged, the word's own gloss only where every sense is)
 RULE_BLOCK_TAGGED_GLOSS = True
 BLOCKED_TAGS = frozenset(("vulgar", "offensive", "slur", "ethnic slur"))
+# ON HOW MANY OF ITS SENSES the gloss language's dictionary must tag a translation row's word so for trans_ok to hide
+# the row (the pack's register.share, wordpack RULE_GLOSS_ITEM_TAGS): "any" (one is enough: as built, and it also
+# hides "good" for buono, bello and bravo), "half" (at least half of them: those come back, "bullshit" stays hidden)
+# or "every".  The owner's question of 2026-12-12; his answer is this one line (senses_tagged_enough)
+TRANS_TAGGED_SENSES = "any"
 # fixes.md 29 block-list: ARASAAC's categories of violence and sex join its violence and sex flags (SENSITIVE)
 RULE_SENSITIVE_CATEGORIES = True
 SENSITIVE_CATEGORIES = frozenset(("gender violence", "sexual crime", "sexual practice", "crime", "war", "weapon"))
@@ -856,8 +861,19 @@ def _register(pack, key):
     """{trans: (tags, every)} of a word from the pack's table `register` (fixes.md 29; wordpack RULE_REGISTER_TAGS:
     trans '' is the word itself, from its own language's dictionary; a translation row's, from the gloss language's;
     `every` 1 where every sense is tagged).  {} for a pack without the table (a0.8.2's)."""
+    return {t: v[:2] for t, v in _register_shares(pack, key).items()}
+
+
+def _register_shares(pack, key):
+    """{trans: (tags, every, share)}: _register's, with the share of the senses tagged BLOCKED_TAGS (`share`; None
+    for a pack built before the column)."""
     try:
-        return {t: (tags or "", every or 0) for t, tags, every in
+        return {t: (tags or "", every or 0, float(share or 0)) for t, tags, every, share in
+                pack.execute("SELECT trans, tags, every, share FROM register WHERE key = ?", (key,))}
+    except Exception:                                          # noqa: BLE001 -- no column, or no table
+        pass
+    try:
+        return {t: (tags or "", every or 0, None) for t, tags, every in
                 pack.execute("SELECT trans, tags, every FROM register WHERE key = ?", (key,))}
     except Exception:                                          # noqa: BLE001 -- no table: today's behaviour
         return {}
@@ -879,8 +895,9 @@ def _trans(pack, key):
     # translations by its wider sample and puts a common word's dictionary gloss first (wordpack
     # lead_with_gloss: und is "and" though fewer kept sentences say "and" than "between").
     # `register` (fixes.md 29): the gloss language's dictionary's tags of the row's word, and whether every sense has
-    reg = _register(pack, key)
-    return [dict(zip(("trans", "shown", "n", "dict_sense", "split"), r), register=reg.get(r[0], ("", 0)))
+    reg = _register_shares(pack, key)
+    return [dict(zip(("trans", "shown", "n", "dict_sense", "split"), r), register=reg.get(r[0], ("", 0, None))[:2],
+                 tagged_share=reg.get(r[0], ("", 0, None))[2])
             for r in pack.execute(
                 "SELECT trans, shown, n, dict_sense, split FROM trans WHERE key = ? ORDER BY rowid", (key,))]
 
@@ -1453,12 +1470,31 @@ def gloss_ok(word):
     return not (RULE_BLOCK_TAGGED_GLOSS and every and _tagged(tags))
 
 
+def senses_tagged_enough(share, threshold):
+    """Is a word whose senses are tagged vulgar, offensive or a slur in this share (0..1) tagged enough for
+    `threshold` ("any", "half", "every": TRANS_TAGGED_SENSES, wordpack's GLOSS_ITEM_TAGGED_SENSES)?"""
+    share = float(share or 0)
+    if threshold == "every":
+        return share >= 1.0 - 1e-9
+    if threshold == "half":
+        return share >= 0.5 - 1e-9
+    return share > 0
+
+
 def trans_ok(t):
     """May this translation row be shown as a meaning, a cue, an option or an answer (fixes.md 29)?  Not where the
-    gloss language's dictionary tags the row's word so in ANY sense: it is also the wrong option of other words, where
-    nothing says which sense is meant.  True for a pack without the table."""
-    tags, _every = (t or {}).get("register") or ("", 0)
-    return not (RULE_BLOCK_TAGGED_GLOSS and _tagged(tags))
+    gloss language's dictionary tags the row's word so on the senses TRANS_TAGGED_SENSES says ("any": it is also the
+    wrong option of other words, where nothing says which sense is meant), nor where the row came from a line its own
+    dictionary so tags (wordpack RULE_GLOSS_ITEM_TAGS writes it with share 1).  True for a pack without the table; a
+    row with no share (a pack built before it, or 0 beside such tags) is hidden at "any", else only where `every` is
+    1."""
+    tags, every = (t or {}).get("register") or ("", 0)
+    if not (RULE_BLOCK_TAGGED_GLOSS and _tagged(tags)):
+        return True
+    share = (t or {}).get("tagged_share")
+    if not share:
+        return not (TRANS_TAGGED_SENSES == "any" or every)
+    return not senses_tagged_enough(share, TRANS_TAGGED_SENSES)
 
 
 def _raw_origin(s):

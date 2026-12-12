@@ -727,7 +727,7 @@ class BlockList(Tmp):
         c.execute(self.REGISTER)
         c.execute("INSERT INTO trans (key, trans, shown, n, dict_sense, split) VALUES ('gatto', 'brute', 'brute', 9, 0, 0)")
         c.execute("UPDATE trans SET rowid = -rowid WHERE key = 'gatto' AND trans = 'brute'")
-        c.execute("INSERT INTO register VALUES ('gatto', 'brute', 'offensive,vulgar', 0)")
+        c.execute("INSERT INTO register (key, trans, tags, every) VALUES ('gatto', 'brute', 'offensive,vulgar', 0)")
         c.commit()
         self.assertEqual(wordgen._trans(c, "gatto")[0]["shown"], "brute")
         cfg = {"lang": "it", "gloss": "en"}
@@ -740,7 +740,7 @@ class BlockList(Tmp):
     def test_the_gloss_only_where_every_sense_is_tagged(self):
         c = self.pack(lambda path: F.italian(path, F.solo_words()), "it.db")
         c.execute(self.REGISTER)
-        c.execute("INSERT INTO register VALUES ('riva', '', 'vulgar', 0)")
+        c.execute("INSERT INTO register (key, trans, tags, every) VALUES ('riva', '', 'vulgar', 0)")
         c.commit()
         cfg = {"lang": "it", "gloss": "en"}
         self.assertEqual(wordgen.make(c, "riva", LEARNING, cfg, set(), "l")["cue"], ["shore"])     # one sense: kept
@@ -753,6 +753,54 @@ class BlockList(Tmp):
         self.assertTrue(wordgen.trans_ok({"trans": "x"}))
         self.assertFalse(wordgen.trans_ok({"register": ("derogatory,ethnic slur", 0)}))
         self.assertTrue(wordgen.trans_ok({"register": ("informal", 1)}))
+
+    def test_a_gloss_the_builder_emptied_draws_what_a_withheld_gloss_draws(self):
+        # the owner's answer of 2026-12-12 (wordpack RULE_GLOSS_ITEM_TAGS): a word whose every gloss item is tagged is
+        # written with gloss ''; no new state: seed for seed, it is asked as the word whose gloss gloss_ok withholds
+        def drawn(c):
+            out = []
+            for st in (None, LEARNING, MATURE):
+                for direction in (None, "comprehension", "production"):
+                    for i in range(6):
+                        kw = {"direction": direction} if direction else {}
+                        try:
+                            ex = wordgen.make(c, "riva", st, cfg, set(), "s%d" % i, **kw)
+                        except Exception as e:                         # noqa: BLE001 -- the same either way
+                            ex = repr(e)
+                        out.append(json.dumps(ex, sort_keys=True, ensure_ascii=False, default=str))
+            return out
+        cfg = {"lang": "it", "gloss": "en"}
+        withheld = self.pack(lambda path: F.italian(path, F.solo_words()), "w.db")
+        withheld.execute("INSERT INTO register (key, trans, tags, every) VALUES ('riva', '', 'vulgar', 1)")
+        withheld.commit()
+        emptied = self.pack(lambda path: F.italian(path, F.solo_words()), "e.db")
+        emptied.execute("UPDATE word SET gloss = '' WHERE key = 'riva'")
+        emptied.commit()
+        a, b = drawn(withheld), drawn(emptied)
+        self.assertEqual(a, b)
+        # (and the gloss did count: the same word with its gloss shown draws otherwise)
+        self.assertNotEqual(drawn(self.pack(lambda path: F.italian(path, F.solo_words()), "p.db")), b)
+
+    def test_the_threshold_on_the_senses_any_half_every(self):
+        # TRANS_TAGGED_SENSES (the owner's question of 2026-12-12): a row whose word is tagged on a quarter, half and
+        # all of its senses (the pack's register.share)
+        c = self.pack(F.italian, "it.db")
+        for trans, share in (("dog", 0.25), ("cat", 0.5), ("mouse", 1.0)):
+            key = {"dog": "cane", "cat": "gatto", "mouse": "topo"}[trans]
+            c.execute("INSERT INTO register VALUES (?, ?, 'vulgar', ?, ?)", (key, trans, int(share == 1), share))
+        c.commit()
+        rows = {k: wordgen._trans(c, k)[0] for k in ("cane", "gatto", "topo")}
+        want = {"any": (False, False, False), "half": (True, False, False), "every": (True, True, False)}
+        for th, ok in want.items():
+            with mock.patch.object(wordgen, "TRANS_TAGGED_SENSES", th):
+                self.assertEqual(tuple(wordgen.trans_ok(rows[k]) for k in ("cane", "gatto", "topo")), ok, th)
+        # a row tagged only "derogatory" is never hidden; a pack without the share hides at "any", else by `every`
+        self.assertTrue(wordgen.trans_ok({"register": ("derogatory", 1), "tagged_share": 0.0}))
+        for th, ok in (("any", (False, False)), ("half", (True, False)), ("every", (True, False))):
+            with mock.patch.object(wordgen, "TRANS_TAGGED_SENSES", th):
+                self.assertEqual((wordgen.trans_ok({"register": ("vulgar", 0)}),
+                                  wordgen.trans_ok({"register": ("vulgar", 1)})), ok, th)
+        self.assertEqual([wordgen.senses_tagged_enough(x, "half") for x in (0, 0.49, 0.5, 1)], [False, False, True, True])
 
     def test_a_category_of_violence_is_left_out(self):
         c = self.pack(F.italian, "it.db")

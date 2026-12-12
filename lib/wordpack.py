@@ -145,6 +145,22 @@ def blocked_sentences(code):
 # RULE_REGISTER_TAGS; it hides nothing itself
 RULE_REGISTER_TAGS = True
 REGISTER_TAGS = frozenset(("vulgar", "offensive", "slur", "derogatory", "ethnic slur"))
+# fixes.md 29, the owner's answer of 2026-12-12 ("hide vulgar meanings, if possible", the word kept with its clean
+# senses, best effort, the dictionaries' tags the only signal): the gloss WRITTEN to the pack (word.gloss) loses an
+# item (the gloss cut at "," and ";") that (a) its own dictionary's sense line tags vulgar, offensive or a slur
+# (GLOSS_BLOCKED_TAGS: "derogatory" is not one, it takes in ordinary words) -- the line the item was read from, a
+# translation table under such a line, a table under the page's heading whose entry is so tagged on every line, the
+# line of the gloss language's dictionary the backward reading took it from; an item every line holding it so tagged
+# -- or (b) that the gloss language's dictionary so tags on its senses as GLOSS_ITEM_TAGGED_SENSES says (with and
+# without an English "to ").  A word left with no item is written with gloss '', which the study page reads as it
+# reads a gloss gloss_ok withholds.  A translation row from such an own line gets a register row with every 1 and
+# share 1, which wordgen's trans_ok hides.  Every earlier decision of the builder (pictures, topics, RULE_NO_MEANING_FEW,
+# lead_with_gloss, the sorting) reads the whole gloss (gloss_kept, own_tagged_lines) -- RULE_GLOSS_ITEM_TAGS
+RULE_GLOSS_ITEM_TAGS = True
+GLOSS_BLOCKED_TAGS = REGISTER_TAGS - {"derogatory"}              # wordgen.BLOCKED_TAGS
+# (b)'s threshold, read by wordgen.senses_tagged_enough as trans_ok's TRANS_TAGGED_SENSES is: "every" as the owner
+# chose for the gloss.  Not that constant: at "any" it would take "venire" from be and "palla" from ball
+GLOSS_ITEM_TAGGED_SENSES = "every"
 # and ARASAAC's categories joined to its violence and sex flags (getarasaac.FLAGS bits 5 and 6), measured on the
 # list of 2026-12: "gender violence" gives 13 pictograms the violence flag, "sexual practice" 1 the sex flag
 # (flags_of) -- RULE_PICT_CATEGORY_FLAGS
@@ -463,8 +479,11 @@ CREATE TABLE alt (dst TEXT NOT NULL, src TEXT NOT NULL);
 CREATE TABLE span (sent INTEGER NOT NULL, at INTEGER NOT NULL, len INTEGER NOT NULL);
 -- fixes.md 29: what the dictionary says of a word's register (vulgar, offensive, slur, derogatory), for the word
 -- itself (trans '') from its own language's dictionary, and for a translation row (trans = trans.trans) from the
--- gloss language's: `tags` the tags met on any of its senses, comma-joined, `every` 1 where every sense has one
-CREATE TABLE register (key TEXT NOT NULL, trans TEXT NOT NULL DEFAULT '', tags TEXT NOT NULL, every INTEGER NOT NULL DEFAULT 0);
+-- gloss language's: `tags` the tags met on any of its senses, comma-joined, `every` 1 where every sense has one,
+-- `share` the share of its senses tagged vulgar, offensive or a slur (wordgen.BLOCKED_TAGS; 1 for a row whose own
+-- dictionary line is so tagged, RULE_GLOSS_ITEM_TAGS), which wordgen's TRANS_TAGGED_SENSES reads
+CREATE TABLE register (key TEXT NOT NULL, trans TEXT NOT NULL DEFAULT '', tags TEXT NOT NULL, every INTEGER NOT NULL DEFAULT 0,
+                       share REAL NOT NULL DEFAULT 0);
 -- a0.8.3 (the transliteration line of a Persian or Arabic pack): per sentence (`src_h`, wordgen.sentence_hash of its
 -- src: the text itself would make an Arabic pack a sixth larger), each word the dictionary and the table of affix
 -- sounds leave unread (`at`, `len` in src), with the analyzer's reading of it in `sound`, '' where the analyzer was
@@ -869,6 +888,18 @@ _KANA = re.compile(r"^[\u3040-\u30ff]+$")
 # explained(): the commonest words name everything ("a", "essere") and explain nothing away
 EXPLAIN_RANK = 100
 _PAREN_RE = re.compile(r"\([^()]*\)")
+
+
+def _tagset(line_tags):
+    """A sense line's tags (entry.sense_tags, one line of it) as a set, lower case."""
+    return {x.strip().lower() for x in (line_tags or "").split(",") if x.strip()}
+
+
+def _gloss_items(text):
+    """The items of a gloss or a sense line as the vulgar check compares them: cut at "," and ";", brackets out,
+    lower case, without the marks around them."""
+    return [x for x in (" ".join(p.strip(" .:").split()).lower()
+                        for p in re.split(r"[,;]", _PAREN_RE.sub(" ", text or ""))) if x]
 # "compound of the infinitive inviare with le", "compound of date, the second-person plural imperative
 # form of dare, with mi": the base word, whose meaning the compound has (wiktextract's Italian clitics)
 _COMPOUND = re.compile(r"^compound of .*?(?:infinitive|form of|gerund|participle)\s+([^\s,]+)", re.I)
@@ -2953,6 +2984,7 @@ class _Builder:
         ids = ",".join("?" * len(entries))
         offset, total = {}, 0
         self.line_pos, self.line_tier = {}, {}
+        self.line_src = {}                  # line -> (entry id, its line there or None under the page's heading)
         for eid, sense, pos in self.dict.execute(
                 "SELECT id, sense, pos FROM entry WHERE id IN (%s) ORDER BY id" % ids, entries):
             offset[eid] = (total, pos or "")
@@ -2980,6 +3012,7 @@ class _Builder:
             else:
                 n, past = past, past + 1
             self.line_pos[n] = pos
+            self.line_src[n] = (k[0], k[1])
             out.append((n, ", ".join(groups[k][:6])))
         return out
 
@@ -3040,11 +3073,15 @@ class _Builder:
             heads.add(w.head or "")
         c = _ro(p)
         got = {}
+        # (word, head, pos) the backward reading took from a line tagged GLOSS_BLOCKED_TAGS / from one that is not
+        self.backward_tagged, self.backward_clean = {}, set()
+        st = "sense_tags" if "sense_tags" in _cols(c, "entry") else "''"
         try:
-            for head, pos, sense in c.execute("SELECT headword, pos, sense FROM entry"):
+            for head, pos, sense, stags in c.execute("SELECT headword, pos, sense, %s FROM entry" % st):
                 if pos in _NOT_WORDS or pos == "name" or not sense:
                     continue
-                for line in sense.split("\n"):
+                tls = (stags or "").split("\n")
+                for li, line in enumerate(sense.split("\n")):
                     t = _PAREN_RE.sub(" ", line)
                     parts = re.split(r"[,;]", t)
                     m = _AFTER_COLON.match(t.strip())
@@ -3063,6 +3100,11 @@ class _Builder:
                             lst = got.setdefault(part, [])
                             if (head, pos) not in lst:
                                 lst.append((head, pos))
+                            bt = _tagset(tls[li] if li < len(tls) else "") & GLOSS_BLOCKED_TAGS
+                            if bt:
+                                self.backward_tagged.setdefault((part, head, pos), set()).update(bt)
+                            else:
+                                self.backward_clean.add((part, head, pos))
         finally:
             c.close()
         rank = {}
@@ -3096,11 +3138,20 @@ class _Builder:
         if base:
             keys.append(self.entries[base[0]][0].lower())
             pos_own |= {self.entries[e][1] for e in base}
-        heads = []
+        heads, clean, met = [], set(), {}
+        tagged, untagged = getattr(self, "backward_tagged", None) or {}, getattr(self, "backward_clean", ())
         for k in keys:
             for head, pos in self.backward.get(k, ()):
-                if (not pos_own or pos in pos_own) and head not in heads:
+                if pos_own and pos not in pos_own:
+                    continue
+                if head not in heads:
                     heads.append(head)
+                if (k, head, pos) in untagged or (k, head, pos) not in tagged:
+                    clean.add(head)
+                else:
+                    met.setdefault(head, set()).update(tagged[(k, head, pos)])
+        # {head: tags} of the heads that only lines tagged GLOSS_BLOCKED_TAGS gave (fixes.md 29, gloss_kept)
+        self.backward_blocked = {h: met[h] for h in heads if h not in clean and h in met}
         if not heads:
             return []
         self.line_pos[BACKWARD_LINE] = next(iter(pos_own), "") if len(pos_own) == 1 else ""
@@ -3179,6 +3230,7 @@ class _Builder:
         # each line's part of speech and tier, for grammatical() and first_gloss()
         self.line_pos, self.line_tier = {}, {}
         self.aux_here = set()
+        self.line_src = {}                  # line -> (entry id, its line there), for own_tagged_lines
         q = "SELECT id, sense, %s, pos FROM entry WHERE id IN (%s) ORDER BY id" % (
             "sense_tags" if "sense_tags" in self._entry_cols() else "''",
             ",".join("?" * len(w.entries)))
@@ -3200,6 +3252,7 @@ class _Builder:
                 if tier == 0 and _MARKED_HERE.search(t):
                     tier = 1
                 self.line_pos[line + i] = pos or ""
+                self.line_src[line + i] = (_eid, i)
                 text = _social_tail(text)
                 if tier < 2 and text.strip():
                     self.line_tier[text.strip()] = tier
@@ -3414,6 +3467,109 @@ class _Builder:
             p = self.lookup.path_for(self.G.code)
             db = self._gdict = _ro(p) if self.G.code != self.L.code and os.path.isfile(p) else None
         return db
+
+    def blocked_share(self, db, written, english=False):
+        """The share of a headword's senses in `db` (a name's pages aside) tagged GLOSS_BLOCKED_TAGS (fixes.md 29,
+        RULE_GLOSS_ITEM_TAGS), 0.0 for none or a dictionary without the column; with `english`, a "to ..." the
+        verb's headword where it has no page of its own.  Cached per database."""
+        cache = self.__dict__.setdefault("_blocked_share", {})
+        w = (written or "").strip()
+        k = (id(db), w, english)
+        if k in cache:
+            return cache[k]
+        got = 0.0
+        if db is not None and w:
+            try:
+                rows = db.execute("SELECT sense_tags, sense FROM entry WHERE headword = ? AND pos != 'name'",
+                                  (w,)).fetchall()
+            except sqlite3.Error:
+                rows = []
+            if not rows and english and w.lower().startswith("to "):
+                cache[k] = got = self.blocked_share(db, w[3:])
+                return got
+            lines = tagged = 0
+            for tags, sense in rows:
+                tls = (tags or "").split("\n")
+                for i, _line in enumerate((sense or "").split("\n")):
+                    lines += 1
+                    tagged += bool(_tagset(tls[i] if i < len(tls) else "") & GLOSS_BLOCKED_TAGS)
+            got = tagged / lines if lines else 0.0
+        cache[k] = got
+        return got
+
+    def _line_tags(self, eid):
+        """[tags of each sense line] of an entry of the word's own dictionary (sets of GLOSS_BLOCKED_TAGS)."""
+        cache = self.__dict__.setdefault("_entry_line_tags", {})
+        if eid not in cache:
+            got = []
+            if self.dict is not None and "sense_tags" in self._entry_cols():
+                r = self.dict.execute("SELECT sense, sense_tags FROM entry WHERE id = ?", (eid,)).fetchone()
+                if r:
+                    tls = (r[1] or "").split("\n")
+                    got = [_tagset(tls[i] if i < len(tls) else "") & GLOSS_BLOCKED_TAGS
+                           for i in range(len((r[0] or "").split("\n")))]
+            cache[eid] = got
+        return cache[eid]
+
+    def own_tagged_lines(self, senses):
+        """{line: its tags} of the word's senses (senses_of's or table_senses' lines, as they are numbered there)
+        that its own dictionary tags GLOSS_BLOCKED_TAGS (fixes.md 29, RULE_GLOSS_ITEM_TAGS): a sense line by its own
+        tags, a table by the line it stands under, a table under the page's heading where every line of its entry
+        is tagged.  Read at once after the senses, as later steps read other words' senses over them."""
+        out = {}
+        if not RULE_GLOSS_ITEM_TAGS:
+            return out
+        src = getattr(self, "line_src", None) or {}
+        for n, _text in senses:
+            if n == BACKWARD_LINE or n not in src:
+                continue
+            eid, i = src[n]
+            ls = self._line_tags(eid)
+            if i is None:
+                t = set().union(*ls) if ls and all(ls) else set()
+            else:
+                t = ls[i] if 0 <= i < len(ls) else set()
+            if t:
+                out[n] = t
+        return out
+
+    def gloss_kept(self, gloss, senses, tagged, backward_blocked=frozenset()):
+        """The gloss as the pack writes it (fixes.md 29, RULE_GLOSS_ITEM_TAGS): without the items its own dictionary
+        took from tagged lines only (`tagged`, own_tagged_lines; `backward_blocked` for the backward reading's line)
+        and those the gloss language's dictionary tags on enough of their senses (GLOSS_ITEM_TAGGED_SENSES); the
+        gloss unchanged where none goes, '' where all go."""
+        if not RULE_GLOSS_ITEM_TAGS or not gloss:
+            return gloss
+        import wordgen                                                    # noqa: E402 -- (it never imports this)
+        holders = {}
+        for n, text in senses:
+            if n == BACKWARD_LINE:
+                continue
+            for it in _gloss_items(text):
+                holders.setdefault(it, set()).add(n)
+        bb = {h.strip().lower() for h in backward_blocked}
+        gdb = self.gloss_db()
+        english = self.G.code == "en"
+        pieces = re.split(r"\s*([,;])\s*", gloss)
+        kept, gone = [], False
+        for j in range(0, len(pieces), 2):
+            item, sep = pieces[j], (pieces[j - 1] if j else "")
+            k = " ".join(_PAREN_RE.sub(" ", item).strip(" .:").split()).lower()
+            lines = holders.get(k)
+            own = bool(lines) and all(n in tagged for n in lines) or (k in bb and not lines)
+            dict_says = gdb is not None and k and wordgen.senses_tagged_enough(
+                self.blocked_share(gdb, item.strip(" .:"), english), GLOSS_ITEM_TAGGED_SENSES)
+            if k and (own or dict_says):
+                gone = True
+                self.rule_counts["gloss item tagged: left out"] += 1
+                continue
+            kept.append((sep, item))
+        if not gone:
+            return gloss
+        if not kept:
+            self.rule_counts["gloss with every item tagged: written empty"] += 1
+            return ""
+        return kept[0][1] + "".join("%s %s" % (sep or ",", item) for sep, item in kept[1:])
 
     def gloss_verb(self, written, whole=True):
         """The verb of the gloss language's own dictionary that `written` is a form of (fixes.md 10): with `whole`,
@@ -4414,8 +4570,11 @@ class _Builder:
             if not w.multi and self.gloss_name(w, cands):
                 continue
             self.line_pos, self.line_tier, self.aux_here = {}, {}, set()
+            self.line_src, self.backward_blocked = {}, {}
             senses = (self.senses_of(w) if self.dict_gloss
                       else self.table_senses(w) if self.en_senses else [])
+            # fixes.md 29 (RULE_GLOSS_ITEM_TAGS): the own lines tagged vulgar, offensive or a slur, read now
+            own_tagged, back_blocked = self.own_tagged_lines(senses), dict(self.backward_blocked)
             sample = self.sample(w)
             leads = self.gloss_leads(w)
             gloss = self.first_gloss(senses, [s["dst"] for s in cands] + sample, closed=leads) if senses else ""
@@ -4538,18 +4697,32 @@ class _Builder:
                 if len(s.get("span") or ()) >= 2:
                     rows_span.extend((sid, a, n) for a, n in s["span"])
                     self.spanned += 1
-            rows_word.append((w.key, w.head, w.pos, w.rank, w.level, w.multi, gloss, len(kept)))
+            written = self.gloss_kept(gloss, senses, own_tagged, back_blocked)
+            if written != gloss:
+                self.__dict__.setdefault("gloss_cut", {})[w.key] = written     # (help_glosses)
+            rows_word.append((w.key, w.head, w.pos, w.rank, w.level, w.multi, written, len(kept)))
             if RULE_REGISTER_TAGS:
                 tags, every = self.register_of(self.dict, w.head)
                 if tags:
-                    rows_register.append((w.key, "", tags, every))
+                    rows_register.append((w.key, "", tags, every, self.blocked_share(self.dict, w.head)))
                 gdb = self.gloss_db()
                 for t in trs:
                     if t.n == 0 and t is not lead:
                         continue
-                    tags, every = self.register_of(gdb, t.shown or t.trans) if gdb is not None else ("", 0)
+                    written = t.shown or t.trans
+                    tags, every = self.register_of(gdb, written) if gdb is not None else ("", 0)
+                    share = self.blocked_share(gdb, written) if tags else 0.0
+                    line = own_tagged.get(t.dict_sense) if t.dict_sense is not None and t.dict_sense >= 0 else None
+                    if RULE_GLOSS_ITEM_TAGS and t.dict_sense == BACKWARD_LINE:
+                        line = next((v for h, v in back_blocked.items()
+                                     if h.strip().lower() == (t.shown or t.trans or "").strip().lower()), None)
+                    if line:
+                        # A ROW FROM A TAGGED LINE OF ITS OWN DICTIONARY (RULE_GLOSS_ITEM_TAGS): hidden by trans_ok
+                        tags = ",".join(sorted(_tagset(tags) | line))
+                        every, share = 1, 1.0
+                        self.rule_counts["translation from a tagged line: hidden"] += 1
                     if tags:
-                        rows_register.append((w.key, t.trans, tags, every))
+                        rows_register.append((w.key, t.trans, tags, every, share))
             if self.tr_senses and gloss:
                 self.table_glossed.add(w.key)
             if gloss and senses and senses[0][0] == BACKWARD_LINE:
@@ -4575,7 +4748,7 @@ class _Builder:
                 rows_pict.append((w.key, pid, names, self.flags_of(pid), sp, fi, fr))
         self.flush(rows_word, rows_form, rows_trans, rows_sent, rows_topic, rows_pict, rows_span)
         if rows_register:
-            self.out.executemany("INSERT INTO register VALUES (?,?,?,?)", rows_register)
+            self.out.executemany("INSERT INTO register VALUES (?,?,?,?,?)", rows_register)
         self.has["used"], self.has["topics_by"] = used, topics_by
         self.has["solo_words"] = solo_words
         at(1.0)
@@ -5409,10 +5582,27 @@ class _Builder:
                 meaning[key] = g
             return meaning[key]
         gone, fixed, kept = [], [], 0
+        cut = getattr(self, "gloss_cut", None) or {}
+        cut_meaning = {}
+
+        def meaning_cut(key):
+            # A WORD WHOSE GLOSS LOST TAGGED ITEMS (fixes.md 29, RULE_GLOSS_ITEM_TAGS) helps with what it shows: the
+            # gloss written, else its commonest translation trans_ok shows, else nothing
+            if key not in cut_meaning:
+                import wordgen                                            # noqa: E402
+                g = cut[key]
+                if not g:
+                    ts = sorted((t for t in wordgen._trans(o, key) if wordgen.trans_ok(t)),
+                                key=lambda t: (-(t["n"] or 0), t["trans"]))
+                    g = (ts[0]["shown"] or ts[0]["trans"]) if ts else ""
+                cut_meaning[key] = g
+            return cut_meaning[key]
         for sid, key, source, help_ in o.execute(
                 "SELECT id, key, source, help FROM sent WHERE help != ''").fetchall():
             hs = json.loads(help_)
             for h in hs:
+                if h.get("key") in cut:
+                    h["gloss"] = meaning_cut(h["key"])
                 # (a word only the dictionary knows came with its gloss: a sentence with no translation's)
                 h["gloss"] = h.get("gloss") or meaning_of(h["key"])
             if source == SOURCE_SOLO:

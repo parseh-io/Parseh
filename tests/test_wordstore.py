@@ -543,6 +543,51 @@ class Queue(Base):
         self.assertEqual(sum(s["blocked"] for s in page["sentences"]), len(refs) - 1)
 
 
+class HiddenMeanings(Base):
+    """fixes.md 29, the owner's answer of 2026-12-12: a meaning the exercises never show (trans_ok, gloss_ok) is not
+    shown by the readers that skipped the checks either -- the add box, the word's page, the placement test and the
+    tap cloud (wordspage.look_word)."""
+
+    def hide(self):
+        def edit(c):
+            c.executemany("INSERT INTO register VALUES (?,?,?,?,?)", [("gatto", "cat", "vulgar", 1, 1.0),
+                                                                        ("gatto", "", "vulgar", 1, 1.0),
+                                                                        ("banca", "bench", "offensive", 0, 0.5)])
+        self.rebuild(edit)
+
+    def readers(self):
+        import wordspage
+        f = {x["key"]: x for x in wordstore.add_word(*self.pair, "gatto")["found"]}["gatto"]
+        page = wordstore.word_page(*self.pair, "gatto")
+        bank = wordstore.word_page(*self.pair, "banca")
+        look = wordspage.look_word(*self.pair, "gatto")
+        html = wordspage.word_page(*self.pair, "gatto")
+        items = [i for seed in "abcdefgh" for i in wordstore.placement_items(*self.pair, seed, n=20)["items"]]
+        return {"add": (f["gloss"], [m["shown"] for m in f["meanings"]]),
+                "page": (page["gloss"], [s["shown"] for s in page["senses"]]),
+                "bank": [s["shown"] for s in bank["senses"]],
+                "look": [m for e in look["entries"] if e.get("key") == "gatto" for m in e["meanings"]],
+                "html": ("&ldquo;cat&rdquo;" in html, "<b>cat</b>" in html),
+                "placed": any(i["key"] == "gatto" for i in items),
+                "answers": {i["options"][i["answer"]] for i in items}}
+
+    def test_a_hidden_meaning_is_in_no_reader(self):
+        before = self.readers()
+        self.assertEqual(before["add"], ("cat", ["cat"]))
+        self.assertIn("bench", before["bank"])
+        self.hide()
+        got = self.readers()
+        self.assertEqual(got["add"], ("", []))
+        self.assertEqual(got["page"], ("", []))
+        self.assertEqual(got["bank"], ["bank"])
+        self.assertEqual(got["look"], [])
+        self.assertEqual(got["html"], (False, False))
+        self.assertEqual(before["html"], (True, True))
+        self.assertFalse(got["placed"])
+        self.assertNotIn("cat", got["answers"])
+        self.assertNotIn("bench", got["answers"])
+
+
 class Splits(Base):
     def test_split_by_the_pack_then_merged_back(self):
         wordstore.answer(*self.pair, "banca", {"form": 1, "result": "right", "trans": "bank"}, T0)

@@ -1519,10 +1519,11 @@ def add_word(code, gloss, text):
                 seen.add(k2)
                 w = wordgen._word(c, k2)
                 st = _studying(scheds, k2)
+                # (fixes.md 29: a meaning the exercises would not show is not shown here either)
                 found.append({"key": k2, "head": w["head"], "level": w["level"], "rank": w["rank"],
-                              "gloss": w["gloss"], "sentences": w["nsent"], "by": by,
+                              "gloss": w["gloss"] if wordgen.gloss_ok(w) else "", "sentences": w["nsent"], "by": by,
                               "meanings": [{"trans": t["trans"], "shown": t["shown"], "n": t["n"]}
-                                           for t in wordgen._trans(c, k2)],
+                                           for t in wordgen._trans(c, k2) if wordgen.trans_ok(t)],
                               "studying": st is not None, "unit": (st or {}).get("key"),
                               "waiting": bool((st or {}).get("waiting"))})
     finally:
@@ -1719,8 +1720,8 @@ def placement_items(code, gloss, seed="", n=PLACEMENT_ITEMS):
                 if key in used:
                     continue
                 w = wordgen._word(c, key)
-                t = wordgen._trans(c, key)
-                right = (t[0]["shown"] if t else "") or w["gloss"]
+                t = [x for x in wordgen._trans(c, key) if wordgen.trans_ok(x)]       # (fixes.md 29)
+                right = (t[0]["shown"] if t else "") or (w["gloss"] if wordgen.gloss_ok(w) else "")
                 if not right:
                     continue
                 others = wordgen._distractors(c, w, wordgen.OPTIONS - 1, rng, want="gloss",
@@ -1815,8 +1816,9 @@ def word_page(code, gloss, key):
         held = shelf_held(c)
         off = {t.partition(":")[2]: held[t] for t in shelf_off(c, settings(code, gloss))}
         active = {u["key"] for u in units if not u["retired"]}
+        # (fixes.md 29: the page shows what the exercises may show: no hidden meaning, no withheld gloss)
         senses = [dict(t, unit=("%s|%s" % (word, t["trans"])) if "%s|%s" % (word, t["trans"]) in active
-                       else word) for t in wordgen._trans(c, word)]
+                       else word) for t in wordgen._trans(c, word) if wordgen.trans_ok(t)]
         sents = [{"ref": s["ref"], "src": s["src"], "dst": s["dst"], "trans": s["trans"],
                   "source": s["source"], "origin": wordgen.origin_of(s), "blocked": s["ref"] in bl,
                   # from a book or a video switched off (a0.8.3, item 8): its title, and never asked
@@ -1827,6 +1829,8 @@ def word_page(code, gloss, key):
                                 if not (t.startswith(("book:", "video:")) and t.partition(":")[2] in off)),
                "pictograms": [p for p, _n in wordgen._pictures(c, word)]}
         out.update({k: (w or {}).get(k) for k in ("head", "pos", "rank", "level", "gloss")})
+        if w is not None and not wordgen.gloss_ok(w):
+            out["gloss"] = ""
         if w is None:
             out["head"] = units[0]["key"]
         return out

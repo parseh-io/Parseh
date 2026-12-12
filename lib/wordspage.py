@@ -1134,7 +1134,9 @@ def look_word(code, gloss, text, closed="", key=""):
         if not w or k in keys:
             return
         keys.add(k)
-        meanings = [t["shown"] for t in wordgen._trans(c, k)] or ([w["gloss"]] if w.get("gloss") else [])
+        # (fixes.md 29: never a meaning the exercises would not show, trans_ok's and gloss_ok's)
+        meanings = [t["shown"] for t in wordgen._trans(c, k) if wordgen.trans_ok(t)] or (
+            [w["gloss"]] if w.get("gloss") and wordgen.gloss_ok(w) else [])
         entries.append({"head": w["head"], "translit": "", "pos": w.get("pos") or "", "key": k,
                         "meanings": meanings[:LOOK_MEANINGS], "from": "pack", "in": G.code})
 
