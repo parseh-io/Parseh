@@ -982,7 +982,7 @@ def remove(jid):
 def _server_translators(a, b):
     """The translators of a -> b installed here that run ON THIS COMPUTER (lib/translators.py `runs: "server"`), in
     the order they are asked: the one chosen for the direction on Settings -> Reading help first.  A translator that
-    runs in a page (Mozilla's, in WebAssembly) cannot serve a job: no page is open on the computer that takes it."""
+    runs in a page (in WebAssembly) cannot serve a job: no page is open on the computer that takes it."""
     import translators
     return [p for p in translators.installed_for(a, b) if p.PROVIDER.get("runs", "page") == "server"]
 

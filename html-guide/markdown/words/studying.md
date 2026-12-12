@@ -186,8 +186,8 @@ has no translator for the pair, the page says so and links to
 [Reading help](../lookup-and-languages/reading-help.md#the-translators).
 
 **On another device**, a computer paired with it that accepts jobs, and
-has a translator for the pair that runs on it (quickmt or NLLB, not
-Mozilla's), gets a button of its own: **Translate it on** *the computer's
+has a translator for the pair that runs on the computer itself (the
+Reading help says where each one runs), gets a button of its own: **Translate it on** *the computer's
 name*. You choose at each press; nothing is remembered. The line comes
 back in about a second. If the computer does not answer in 30 seconds —
 off, asleep, or out of reach of the device — the page says so, takes the
