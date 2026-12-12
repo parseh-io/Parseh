@@ -1112,7 +1112,33 @@ answer (an estimate's times) comes back in `result`.
 | `word-align` | `lang`, `audio` (the input's name); the recording (`audio.pcm`, or the film) and Whisper's `segments.json` as inputs | `aligners` holds the language | `lib/ctcalign.py` in the speech runtime, as the worker runs it; the aligned segments come back as `segments.json` (lane G) |
 | `doc-build` | `scale`, `size`, `mono` (the page's PDF options); the unit is the document | `compilers` holds `xelatex` | the studio's `build_pdf` (`studio.build_lent`, handed in as `DOC_BUILD`), under the document's lock; `build/*.pdf|.tex|.html` come back as files, `meta.json` (which says it was built) through sync, and the asker records the PDF's source (lane J) |
 | `latex-draw` | `blocks`: `[{tex, theme, inline, ck, compiler}]`, every drawing of one page this computer cannot make, ONE job | `compilers` holds a block's compiler | `latexdraw.draw` for each block whose content key the partner resolves to the same `ck`; each drawing's svg/pdf/json/tex/log come back as `<ck>/<name>` and are written by `syncbuilds.put_drawing` -- filed by their content key, as lane G files a drawing sync brought (lane J) |
+| `translate` | `from`, `to`, `text` (one sentence, at most `TRANSLATE_MAX` = 2000 characters); no unit, no file | `translate` lists `"from-to"`: a translator that runs on the server is installed for it (`translators.installed_for`, `runs == "server"`; one that runs in the page, Mozilla's, needs an open page and serves no job) | `translators.translate` for each such translator in the seam's order; the result is `{"text", "by": the translator's credit with `runs: "server"`, "from", "to"}` in `jobs.state`; no file (a0.8.3, the Words page after the answer: `docs/words.md`, *After the answer*) |
 
+
+### A button's job: `translate` (a0.8.3)
+
+The one kind a person waits for with the page open, so it is **quick** (`QUICK = ("translate",)`) and is
+handled apart from the rest:
+
+- **It never makes a computer busy.** `op_offer` counts busy without the quick kinds and takes one even while it
+  works on `MAX_DOING` others; it runs inline in the offer's own request's place (`_work` returns before
+  `syncexchange.request`: nothing to fetch, nothing to bring back but the line).
+- **It is followed fast.** While one is open, the asker's loop runs `step(QUICK)` every `QUICK_TICK` (0.2 s) between
+  its full steps (`TICK`); the page follows `/words/api/live-job` every 250 ms.  Measured on two installs over the
+  real pairing on this computer (`tests/app_words_after.mjs`): the tap to the line in 0.4 to 0.8 s with the made-up
+  translator; see the hand-over for quickmt's.
+- **It is refused at once, in words.** Where the chosen computer said it cannot (`_need` false, or its offer
+  refused: does not accept jobs; has no translator for X into Y), `_place` fails the job with that reason instead
+  of waiting for it, so the page says it at once.  The page's own deadline (`wordsafter.DEADLINE`, 30 s) covers the
+  silence of another device's computer that is off or out of reach -- silence, not refusal: the job is cancelled
+  then, and the page says so and how long it waited.
+- **It is announced nowhere.** No notification, no line in the activity, no row in Settings → Devices' Jobs list
+  (`jobs()` and `news()` leave the quick kinds out): the page that asked shows it.
+- **It is kept no longer than it is read.** `forget_result(job_id)` -- called by the page's door once the line is
+  read, or when it gives up -- strips the sentence and the reading from the asker's record, and the partner drops
+  its copy (`jobs.drop`); an ended quick job goes from the record after `QUICK_KEEP` (10 minutes), not `KEEP_DONE`.
+- Who may ask: an install whose **send** switch is on -- always on a device in the app mode, off by default on a
+  computer, as for every kind.  Only computers already linked are offered (`_partners()`): the page pairs nothing.
 
 ### The ops (registered through `syncroutes.register`)
 
@@ -1140,7 +1166,8 @@ set_switches(send=None, accept=None) -> switches()
 capabilities(partner_id=None) -> {"whisper": [models], "latex": bool, "aligners": [langs],
         "analyzers": [langs], "gpu": bool, "accepts": bool,
         "reader", "estimate", "ffmpeg", "narration", "compilers": [the TeX compilers latexdraw finds],
-        "send_only": bool, "known": bool}
+        "send_only": bool, "known": bool,
+        "translate": ["it-en", ...]}   # the directions a translator that runs on it reads (a0.8.3)
         # None = this computer, worked out from what Settings has installed; a partner's = what it last said
 jobs() -> [{"id", "kind", "title", "state", "asked_by", "asked_by_name", "taken_by",
             "taken_by_name", "reason", "at", "unit", "say", "mine"}]   # newest first; mine=False: done here for another

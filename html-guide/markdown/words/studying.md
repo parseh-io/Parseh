@@ -161,6 +161,41 @@ translation shows none: its meaning stays the dictionary's, and a
 machine's reading, if you ask for one, stays marked as a machine's, with a
 line that says it is often wrong.
 
+### After the answer: what a book's reader offers {#after-the-answer}
+
+Once an exercise is answered, right or wrong, the page helps with its
+sentence as a book's reader and a video's player do. None of it is in the
+page before the answer.
+
+**Tap a word the practice pack does not teach** and the cloud shows what
+a book's reader shows for it: **The dictionary — not a gloss**, each entry
+with its sound, its part of speech, a note such as *colloquial*, a verb's
+parts and where the dictionary comes from; then **a sentence somebody
+translated — not this one**: other sentences that hold the word, with
+their translations and **Load more**. A word the pack teaches opens the
+pack's own entry, as before.
+
+**Translate it on this computer** (or **on this device**) has a
+translation model read the whole sentence at that moment, also a sentence
+a person translated: it is not the decks' machine translation, and it is
+not the sentence's stored reading (**Show a machine's reading**, which
+stays where it was). The line is marked as a machine's reading, names the
+translator and where it was made, and carries the translator's own
+sentence on how far to trust it. It is kept nowhere. Where this computer
+has no translator for the pair, the page says so and links to
+[Reading help](../lookup-and-languages/reading-help.md#the-translators).
+
+**On another device**, a computer paired with it that accepts jobs, and
+has a translator for the pair that runs on it (quickmt or NLLB, not
+Mozilla's), gets a button of its own: **Translate it on** *the computer's
+name*. You choose at each press; nothing is remembered. The line comes
+back in about a second. If the computer does not answer in 30 seconds —
+off, asleep, or out of reach of the device — the page says so, takes the
+job back and offers the device's own translator. A computer that does not
+accept jobs, or has no such translator, says so in place of its button.
+Only computers already paired are offered:
+[Several computers](../getting-started/several-computers.md) pairs them.
+
 ## Typed answers
 
 A field you type in has the keyboard's **autocorrect, capitals, spell check

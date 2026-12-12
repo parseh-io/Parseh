@@ -206,7 +206,7 @@ class Doors(Base):
             J.set_switches(send=False)
             wordsafter.api(h, "POST", "live-ask", {}, {"code": "it", "gloss": "en", "text": SENTENCE, "to": self.A.id})
             self.assertEqual(h.sent[-1][0], 409)
-            self.assertIn("Settings → Jobs", h.sent[-1][1]["error"])
+            self.assertIn("Settings → Devices turns it on, under Jobs", h.sent[-1][1]["error"])
 
 
 if __name__ == "__main__":

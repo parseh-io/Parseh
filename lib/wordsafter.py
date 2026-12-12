@@ -128,7 +128,7 @@ def _why_not(name, caps, a, b):
     if caps is None:
         return "%s does not answer just now" % name
     if not caps.get("accepts"):
-        return "%s does not accept jobs: turn on “Accept jobs from paired devices” in its Settings → Jobs" % name
+        return "%s does not accept jobs: turn on “Accept jobs from paired devices” in its Settings → Devices, under Jobs" % name
     if "%s-%s" % (a, b) not in (caps.get("translate") or []):
         return ("%s has no translator for %s into %s that runs on it: get one in its Settings → Reading help"
                 % (name, languages.get_or_default(a).name, languages.get_or_default(b).name))
@@ -168,7 +168,7 @@ def ask(q):
     if len(text) > syncjobs.TRANSLATE_MAX:
         raise DoorError("That is longer than one sentence.")
     if not syncjobs.switches()["send"]:
-        raise DoorError("Sending jobs to paired computers is off on this computer: Settings → Jobs turns it on.", 409)
+        raise DoorError("Sending jobs to paired computers is off on this computer: Settings → Devices turns it on, under Jobs.", 409)
     pid = str(q.get("to") or "")
     p = [x for x in _computers() if x["id"] == pid]
     if not p:

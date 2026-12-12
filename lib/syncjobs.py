@@ -84,6 +84,7 @@ MAX_DOING = 1           # jobs this computer works on for others at once
 # the device's notifications -- the page that asked says it, and nothing else does
 QUICK = ("translate",)
 QUICK_TICK = 0.2
+QUICK_KEEP = 600
 TRANSLATE_MAX = 2000    # the longest text a translate job carries (an exercise's sentence is far shorter)
 
 STATES = ("waiting", "taken", "done", "failed", "cancelled")
@@ -2065,9 +2066,12 @@ def _prune():
     now = time.time()
     with _LOCK:
         d = _doc()
+        # a button's job (QUICK) is kept ten minutes once ended, not KEEP_DONE: nobody looks it up afterwards
+        def keep(r):
+            return QUICK_KEEP if r.get("kind") in QUICK else KEEP_DONE
         gone = [j for j, r in d["asked"].items()
-                if r["state"] not in OPEN and not r.get("drops") and now - r["at"] > KEEP_DONE]
-        gone_doing = [j for j, r in d["doing"].items() if r["state"] != "taken" and now - r["at"] > KEEP_DONE]
+                if r["state"] not in OPEN and not r.get("drops") and now - r["at"] > keep(r)]
+        gone_doing = [j for j, r in d["doing"].items() if r["state"] != "taken" and now - r["at"] > keep(r)]
         for j in gone:
             d["asked"].pop(j)
         for j in gone_doing:

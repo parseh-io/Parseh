@@ -2127,6 +2127,65 @@ nowhere: the page remembers it in `MACH` until it is closed.
   Japanese, dictionaries with the short words), `tests/app_words_sentence.mjs` (a device whose computer is
   SIGSTOPped: the cloud from the device's dictionary, the copy, the translation).
 
+### After the answer: the readers' help (a0.8.3)
+
+The owner: for a sentence a person translated, keep the choice to ask a translation model, and everything the
+books and the videos allow, such as looking up a word that is not glossed -- on a computer with its own
+translator, on another device with its own or a linked computer's through a job; not the machine translation of
+the decks' making, and only after the answer.  Files: `lib/wordsafter.py` (the doors), `lib/wordsafter.js` and
+`lib/wordsafter.css` (the page's part), one block each in `lib/wordspage.py` (`_api` hands the doors over; the
+study page loads the two files) and `lib/words.js` (`afterAnswer` hands the answered exercise over, `openCloud`
+hands over a tap the pack has no entry for, `stageText` leaves the live line out of the list of bad sentences;
+`afterCtx` and `afterCloud` are the seam).
+
+- **The gate is the answer.** Nothing of this is drawn, fetched or asked before the check, right or wrong, in any
+  form: `ParsehWordsAfter` is handed nothing until `afterAnswer`.  Before it a tap on a word opens the tap's short
+  entry as before; the asked word stays closed (`closed`, the dictionary's door refuses it too).
+- **The word, as a reader shows it.** After the answer a tap on a word the pack has no entry for (the pack's entry
+  stays first and unchanged) POSTs `/words/api/dict {code, gloss, text, sentence, closed}` ->
+  `wordsafter.dictionary` -> `serve.Handler._lookup_answer` (the code behind a book's `__lookup` and the player's
+  `/youtube/api/lookup`, now a method that returns its answer): **The dictionary — not a gloss**
+  (`data-wd-dict`), up to four entries with the headword, its sound, part of speech, the analyzer's chip
+  (`data-wd-dict-here`) where one is chosen, the source's register note (`data-wd-dict-note`), a verb's parts
+  (`data-wd-dict-vb`), the meanings in the gloss language (`_dictionary_meanings`, as the tap's), how the word was
+  reached and the dictionary's source and licence (`data-wd-dict-src`); then **A sentence somebody translated —
+  not this one** (`data-wd-pairs`): the corpus's sentences that share the word, the exercise's own left out, the
+  corpus credited (`data-wd-pairs-src`), **Load more** (`data-wd-pairs-more`); then *From the dictionary on this
+  computer|device, as a book's reader shows it.* and **Add to my words…**.  Nothing found: the tap's own words.
+- **The sentence, read by a machine now.** One action of its own on every answered sentence, beside the stored
+  reading's **Show a machine's reading** (source 5): **Translate it on this computer** (or *this device*;
+  `data-wd-live-go="here"`) where `ParsehMT.has` names a translator, through the page's seam; and **Translate it on
+  <computer>** (`data-wd-live-go=<its id>`) for each linked computer that said it accepts jobs and has a translator
+  for the direction that runs on it (`GET /words/api/live-where`: `send`, `computers [{id, name, can, why}]`).  A
+  linked computer that cannot says why in words where its button would be (`data-wd-live-why`); a computer with no
+  translator of its own says *No translator reads X into Y on this computer: Settings → Reading help gets one.*
+  (`data-wd-live-none`); a device with neither draws nothing.  The choice is made at each press and remembered
+  nowhere.
+- **Through a job** (`docs/sync.md`, *A button's job*): `POST /words/api/live-ask {code, gloss, text, to}` ->
+  `syncjobs.ask("translate", ...)` offered to that computer first; the page follows `GET /words/api/live-job?id`
+  every 250 ms, saying *Asking <computer> to translate it… N s. You can leave this page: nothing waits for it.*  At
+  the page's deadline (`wordsafter.DEADLINE`, 30 s) it cancels the job and says *<computer> did not answer in 30
+  seconds: it may be off, asleep or out of reach of this device, so the job was taken back.*; a failure says
+  *<computer> could not translate it: <why>.*; both then offer the own translator's button (*... instead, if you
+  like.*).  Leaving the page cancels the job (`pagehide`, `sendBeacon` to `live-cancel`).  Refused at once, in words
+  (409): send off, a computer not linked, one that said it cannot.
+- **The line** (`data-wd-live-line`): tagged *A machine's reading*, the reading in a `<bdi lang>`, *Made by <the
+  translator's name> on <this computer|this device|the computer's name>, when you asked.* (`data-wd-live-by`),
+  and the translator's own caution sentence (`data-wd-live-warn`, its `reliability`).  Kept nowhere: not in the
+  store, not synced, not in the list of bad sentences; the job's record loses the sentence and the reading once the
+  page has read them (`syncjobs.forget_result`).
+- **What the readers have that this leaves out**: the chunk's share marked in the reading (`ParsehMT.align`: a
+  second call, and a second job through a computer; the exercise's sentence is the whole of what is read); the
+  definitions switch (the meanings are in the gloss language already); the variety note (the pair's variety is the
+  pack's, said on the pair's page); the chatbot's prompt (an editing source of the studio); Anki and Review later
+  (the copy buttons and Add to my words do that here).
+- Tests: `tests/test_words_after.py` (the kind and the doors, two installs through `tests/syncfake.py`),
+  `tests/words_after.mjs` (the gate, the line, the readers' entries, the list of bad sentences, a pair with no
+  translator: a computer at 1280 px and a finger at 390 px), `tests/app_words_after.mjs` (a device in the app mode
+  and a computer over the real pairing: both buttons, the job's round trip timed, the record, accept off, a
+  SIGSTOPped computer given up within the deadline; `WAFTER_REAL=1` gets quickmt through the computer's own
+  Settings → Reading help from Hugging Face).
+
 ### A compound on the study page (a0.8.1, lane F: workstream 3's page side)
 
 The builder's contract above (`span`) read by the study page, one rule for every language:
