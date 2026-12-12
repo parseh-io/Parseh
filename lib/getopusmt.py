@@ -191,8 +191,8 @@ PROVIDER = {
     # the line claims nothing (the owner, 2026-12-11: no measuring of quality; and, phase 2: "remove the "and
     # Parseh has not measured how often is wrong" as well as "Parseh has not measured this translator"")
     "reliability": "A machine made it, and no person checked it.",
-    "reliability_card": "A machine made this reading, and no person checked it.",
-    "reliability_credit": "A machine made it; no person checked it.",
+    # ONE sentence, as quickmt and NLLB say it: no card or credit wording of its own (lib/translators.py reliability
+    # gives this line on the pair's card and the ⓘ sheet too)
 }
 
 

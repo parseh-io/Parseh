@@ -292,6 +292,14 @@ class Preference(Tree):
                          ["THE MADE-UP TRANSLATOR'S OWN LINE ON ITS RELIABILITY."] * 3,
                          "its one line, which the card and the sheet fall back to")
 
+    def test_the_new_translators_say_one_sentence_everywhere(self):
+        """quickmt, NLLB and OPUS-MT say the same one sentence on the reading, the pair's card and the ⓘ sheet."""
+        import getquickmt, getnllb, getopusmt
+        for m in (getquickmt, getnllb, getopusmt):
+            got = translators.reliability(m)
+            self.assertEqual([got[k] for k in ("reliability", "reliability_card", "reliability_credit")],
+                             ["A machine made it, and no person checked it."] * 3, m.__name__)
+
     def test_a_provider_that_says_nothing_of_its_reliability_claims_nothing(self):
         self.fake()
         p = translators.get("fixedline")
