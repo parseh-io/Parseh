@@ -130,8 +130,21 @@ async function suite(phone) {
     // INSTALLED is what the folder is; the page's controls open when it has also been told the job is over, which it
     // learns from its next look (once a second) -- so both, before a button is counted
     const installed = async () => {
-      await until(async () => (await text('[data-row="whole"]')).includes('Installed') && (await page.locator('#ar input:disabled').count()) === 0,
-                  'the pictograms are installed', 40000);
+      try {
+        await until(async () => (await text('[data-row="whole"]')).includes('Installed') && (await page.locator('#ar input:disabled').count()) === 0,
+                    'the pictograms are installed', 40000);
+      } catch (e) {
+        // what it saw, so that a red here says which half did not come (a0.8.3 phase 3: red once, as a device, in d)
+        const saw = await (async () => {
+          const whole = await text('[data-row="whole"]').catch(() => '?');
+          const off = await page.locator('#ar input:disabled').count().catch(() => '?');
+          const piece = await text('#ar-left').catch(() => '');
+          const st = await state().catch(() => ({}));
+          return JSON.stringify({whole, disabledInputs: off, piece, server: st.arasaac && {state: st.arasaac.state, files: st.arasaac.files},
+                                 job: st.job || (st.arasaac || {}).job || null});
+        })();
+        throw Error(e.message + ' -- saw ' + saw);
+      }
     };
 
     await section('a) not installed', async () => {
