@@ -104,10 +104,16 @@ def clock(seconds):
 
 def say(found, again=False):
     """The person's sentence.  `again`: the worker heard that part a second time,
-    with other settings, and it looped still."""
-    line = found["text"] if len(found["text"]) <= 80 else found["text"][:77].rstrip() + "…"
-    return ("From %s to %s the transcript is the same line again and again (“%s”, %d times)%s: "
+    with other settings, and it looped still (kept within the 300 characters a
+    partner's sentence may travel in, lib/syncjobs.py)."""
+    most = 60 if again else 80
+    line = found["text"] if len(found["text"]) <= most else found["text"][:most - 3].rstrip() + "…"
+    if again:
+        return ("From %s to %s the transcript is the same line again and again (\u201c%s\u201d, %d times), "
+                "even when heard a second time with other settings, so it was not kept. Check that the "
+                "video plays to its end with its sound, or try another model."
+                % (clock(found["start"]), clock(found["end"]), line, found["times"]))
+    return ("From %s to %s the transcript is the same line again and again (\u201c%s\u201d, %d times): "
             "that is not a transcript of the sound, so it was not kept. Check that the video plays to its "
             "end with its sound, then transcribe it again, if need be with another model."
-            % (clock(found["start"]), clock(found["end"]), line, found["times"],
-               ", even when that part was transcribed a second time with other settings" if again else ""))
+            % (clock(found["start"]), clock(found["end"]), line, found["times"]))

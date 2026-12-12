@@ -244,6 +244,9 @@ class LentTranscription(Lent):
         st = self.status(tok)
         self.assertEqual(st["state"], "failed", st)
         self.assertIn("the same line again and again", st["error"])
+        # a0.8.3: the partner heard it a second time with other settings first, and says so whole
+        self.assertIn("even when heard a second time with other settings", st["error"])
+        self.assertTrue(st["error"].endswith("or try another model."), st["error"])
 
     def test_a_film_whose_sound_stops_short_is_said_by_the_partner_in_words(self):
         film = stt_fakes.write_wav(os.path.join(self.w.B.root, "talk.wav"), 60)

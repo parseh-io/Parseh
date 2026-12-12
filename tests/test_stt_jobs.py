@@ -674,7 +674,10 @@ class Films(Base):
         self.assertIn("From 0:12 to", s["error"])
         self.assertIn("the transcript is the same line again and again", s["error"])
         self.assertIn("Thank you for watching.", s["error"])
-        self.assertIn("even when that part was transcribed a second time with other settings", s["error"])
+        self.assertIn("even when heard a second time with other settings", s["error"])
+        long = dict(sttjobs.looping([{"start": a, "end": b, "text": t} for a, b, t in self.LOOP], 220),
+                    start=4000, end=6014, text="x" * 200)
+        self.assertLessEqual(len(sttjobs.looprule.say(long, again=True)), 300, "it travels whole to the asker")
         first, again = self.transcribed()
         self.assertIs(again["options"]["condition_on_previous_text"], False)
         self.assertEqual(len(self.records("construct")), 1, "one model, heard twice; not the CPU again")
