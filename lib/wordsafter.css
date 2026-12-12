@@ -1,0 +1,21 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* After the answer, what the readers offer (a0.8.3, lib/wordsafter.js; docs/words.md "After the answer") */
+/* the cloud with the readers' entries and sentences: scrolled inside past most of the screen */
+.wd-cloud[data-wd-dict-cloud]{max-height:min(70vh,560px);overflow:auto;overscroll-behavior:contain}
+.wd-dict-head{margin:0 0 4px;font-size:.78em;text-transform:uppercase;letter-spacing:.04em;color:var(--graytx,#666)}
+.wd-dict+.wd-pairs{border-top:1px solid var(--rulec,#ddd);margin-top:6px;padding-top:6px}
+.wd-cloud .wd-dict-note,.wd-cloud .wd-dict-vb{margin:0 0 2px;font-size:.88em;color:var(--graytx,#666)}
+.wd-dict-here{margin-inline-start:6px;font-size:.78em;border:1px solid currentColor;border-radius:4px;padding:0 4px;color:var(--graytx,#666)}
+.wd-cloud .wd-dict-src,.wd-cloud .wd-dict-via,.wd-cloud .wd-dict-machine,.wd-cloud .wd-pair-why{font-size:.82em}
+.wd-pair{margin:0 0 6px}
+.wd-cloud .wd-pair p{margin:0}
+.wd-pair-dst{color:var(--graytx,#666)}
+html:is([data-mode=mobile],[data-app]) .wd-cloud [data-wd-pairs-more]{min-height:44px}
+/* the sentence read by a machine now: its buttons, each saying where, and the line it makes */
+.wd-live{margin:10px 0 0}
+.wd-live-acts{display:flex;flex-wrap:wrap;gap:8px}
+.wd-live .btn{min-height:40px}
+html:is([data-mode=mobile],[data-app]) .wd-live .btn{min-height:48px}
+.wd-live .btn[aria-busy=true]{opacity:1}
+.wd-live-status{margin:6px 0 0;font-size:.9em}
+.wd-live-line{margin-top:8px}

@@ -451,6 +451,16 @@ def serve_partner(tmp, port):
     syncexchange.op_blob = slow_blob
     syncexchange.OPS["sync.blob"] = slow_blob
 
+    # THE SPEECH PROGRAM'S FOLDER (stt/), where a run gets the CTranslate2 program through this computer's own
+    # Settings page (tests/app_words_after.mjs with WAFTER_REAL): a disposable folder the run names, never the
+    # checkout's stt/ (the program quickmt runs on, got with its first model through this computer's Reading help
+    # page, from Hugging Face), and the translators' mt/ then this computer's own root/mt, never the checkout's
+    if os.environ.get("PARSEH_TEST_STT_DIR"):
+        import getstt
+        import cardkit_harness
+        getstt.STT_DIR = os.environ["PARSEH_TEST_STT_DIR"]
+        cardkit_harness.point_mt(tmp)
+
     def main():
         import syncjobs
         syncjobs.set_switches(send=True, accept=True)
