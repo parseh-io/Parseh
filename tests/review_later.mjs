@@ -692,13 +692,21 @@ await scene('d) a phone: the held finger, the door, the list as a sheet, the fir
 });
 
 /* ====== e) the video, with a mouse and with a finger ====== */
+// the bar's buttons are one row; below 1760px the title and the channel are a line of their own under them (a0.8.3
+// phase 2, bec2500f, accepted by the owner as V2), measured as tests/player_lines.mjs measures it
+const barOneRow = () => {
+  const h = document.querySelector('header');
+  const tops = [...h.children].filter(e => e.getClientRects().length && !e.matches('.ttl, .kp-off, .kp-again, .kp-wait'))
+    .map(e => Math.round(e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2));
+  return Math.max(...tops) - Math.min(...tops) < 12 && h.getBoundingClientRect().height < 100;
+};
 const seg = (i, j = 0) => `#segs .seg[data-i="${i}"] .w[data-j="${j}"]`;
 await scene('e) the video, with a mouse: the four ways, the dotted line, the list, going there, the cards', async () => {
   const ctx = await ctxOf('desk');
   const page = await openVideo(ctx);
   eq(await page.evaluate(() => document.querySelector('header .ttl').nextElementSibling === document.querySelector('.later-btn')), true, 'the door «⚑ later» stands right after the title, in the header');
   eq(await doorText(page), '⚑', 'in a window of 1280px it is the compact «⚑», the word «later» being for a window with room (below), and no count while nothing is flagged');
-  assert(await page.evaluate(() => document.querySelector('header').getBoundingClientRect().height < 60), 'and the header is still one row: the door did not send the gear down a line');
+  assert(await page.evaluate(barOneRow), 'and the bar\'s buttons are still one row: the door did not send the gear down a line');
   await shot(page, 'e1-header');
   await page.hover(seg(1, 0));
   await page.waitForFunction(() => !document.getElementById('cloud').hidden);
@@ -1048,7 +1056,8 @@ await scene('h) the three themes, and nothing sideways from 320 to 1280', async 
     if (w >= 1280) {
       const door = (await doorText(v)).replace(/\s+/g, ' ');
       const rowHeight = await v.evaluate(() => Math.round(document.querySelector('header').getBoundingClientRect().height));
-      eq([door, rowHeight < 60], [w >= 1480 ? '⚑ later 1' : '⚑ 1', true], `${w}px: the video's door reads «${door}», with a flag, and the header is one row (${rowHeight}px)`);
+      const oneRow = await v.evaluate(barOneRow);
+      eq([door, oneRow], [w >= 1480 ? '⚑ later 1' : '⚑ 1', true], `${w}px: the video's door reads «${door}», with a flag, and the bar's buttons are one row (header ${rowHeight}px)`);
     }
     await c.close();
   }
