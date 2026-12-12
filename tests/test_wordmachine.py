@@ -259,6 +259,46 @@ class Machine(unittest.TestCase):
         self.assertIn("memory", rec["line"])
         self.assertIn("Start again", rec["line"])
 
+    def test_a_translation_program_that_stops_is_asked_once_more(self):
+        # driven 2026-12-12 with NLLB-200: a restart of Parseh took the translation program down first, and the
+        # readings ended as failed instead of going on at the next start
+        import tasks
+        import wordmachine
+        real, calls = self.fixed.translate, []
+
+        def once(a, b, texts):
+            calls.append(len(texts))
+            if len(calls) == 1:
+                raise RuntimeError("it stopped")
+            return real(a, b, texts)
+        self.fixed.translate = once
+        self.addCleanup(setattr, self.fixed, "translate", real)
+        self.addCleanup(setattr, wordmachine, "WAIT_AGAIN", wordmachine.WAIT_AGAIN)
+        wordmachine.WAIT_AGAIN = 0
+        got = wordmachine.make("it", "en", say=lambda *_: None)
+        self.assertEqual(got["count"], 3)
+        self.assertEqual(len(calls), 2)
+
+        def never(a, b, texts):
+            raise RuntimeError("it stopped")
+        self.fixed.translate = never
+        os.utime(self.path)
+        import sqlite3
+        c = sqlite3.connect(self.path)
+        c.execute("DROP TABLE machine")
+        c.commit()
+        c.close()
+        go = tasks._thread
+        tasks._thread = lambda t, fn: tasks._run(t, fn)
+        try:
+            tid = wordmachine.start("it", "en")
+        finally:
+            tasks._thread = go
+        rec = tasks.get(tid)
+        self.assertEqual(rec["state"], "stopped")
+        self.assertIn("stopped twice (it stopped)", rec["line"])
+        self.assertIn("Start again goes on from there", rec["line"])
+
     def test_a_rebuild_keeps_the_readings_of_the_sentences_it_keeps(self):
         import wordmachine
         wordmachine.make("it", "en", say=lambda *_: None)

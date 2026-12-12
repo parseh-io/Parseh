@@ -370,7 +370,7 @@ def make(code, gloss, say=print, progress=None, cancel=None):
                     import tasks
                     raise tasks.Cancelled("Cancelled")
                 batch = todo[i:i + BATCH]
-                said = translators.translate(p.PROVIDER["id"], code, gloss, [wordgen._clean(s) for _h, s in batch])
+                said = _translate(p.PROVIDER["id"], code, gloss, [wordgen._clean(s) for _h, s in batch])
                 asked += len(batch)
                 # an empty answer is no reading: kept as '' so that it is not asked again, never written into the
                 # pack, and that sentence keeps the reading on a tap
@@ -396,6 +396,40 @@ def make(code, gloss, say=print, progress=None, cancel=None):
         return {"count": len(keep), "of": len(srcs), "bytes": got, "seconds": round(time.time() - t0, 1),
                 "asked": asked}
     raise MachineError("The practice pack kept changing while its machine readings were made: make them again.")
+
+
+def _translate(pid, code, gloss, texts, wait=None):
+    """translators.translate, once more if the translation program stopped under it.  A RESTART OF PARSEH takes the
+    program down a moment before Parseh itself (driven 2026-12-12 with NLLB-200: "it stopped", and the task ended as
+    failed instead of going on by itself at the next start).  So the work waits a moment and asks again: on a restart
+    Parseh is gone by then and the task, still running in its record, goes on when Parseh starts; on a program that
+    died alone a new one is started and the work goes on.  A second failure is said in words, what was read kept."""
+    import translators
+    try:
+        return translators.translate(pid, code, gloss, texts)
+    except Exception as e:                                       # noqa: BLE001 -- sorted just below
+        if _refusal(e):
+            raise
+        first = e
+    time.sleep(WAIT_AGAIN if wait is None else wait)
+    try:
+        return translators.translate(pid, code, gloss, texts)
+    except Exception as e:                                       # noqa: BLE001
+        if _refusal(e):
+            raise
+        raise MachineError("The translation program stopped twice (%s). What was read is kept: Start again goes on "
+                           "from there." % (str(e) or str(first) or "no answer"))
+
+
+def _refusal(e):
+    try:
+        import ct2translate
+    except Exception:                                            # noqa: BLE001
+        return False
+    return isinstance(e, ct2translate.Refused)
+
+
+WAIT_AGAIN = float(os.environ.get("PARSEH_WORDMACHINE_WAIT") or 5)
 
 
 def _write(path, rows, credit, meta):
