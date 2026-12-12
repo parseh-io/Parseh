@@ -64,8 +64,8 @@ try {
     console.log('the computer gets quickmt (Italian -> English) through its own Settings -> Reading help');
     const pc = await dev.browser.newContext({ignoreHTTPSErrors: true, viewport: {width: 1280, height: 900}});
     const rh = await pc.newPage();
-    await rh.goto(PB + '/settings/reading-help/');
-    await rh.waitForSelector('select[data-gloss]', {timeout: 30000});
+    await rh.goto('http://localhost:' + dev.partnerPort + '/settings/reading-help/');   // this computer's own address
+    await rh.waitForSelector('#lang-it, [data-open="it"]', {timeout: 30000});
     // a language not on the shelf is one line until opened; then glossed in English
     if (!(await rh.locator('#lang-it').count())) {
       await rh.locator('[data-open="it"]').click();
