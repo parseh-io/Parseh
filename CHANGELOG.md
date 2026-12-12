@@ -31,6 +31,7 @@
 - Words: a pack builds when a word has no forms
 - Settings → Linguistic analyzers: two choices in a row no longer show the older one
 - Words: the lowest sentences the door may use, the CoVoST and Global Voices credits, said truly
+- Words: a meaning the dictionary tags vulgar, offensive or a slur is hidden wherever a word is shown; the word stays
 
 ## [a0.8.2] - 2026-12-07
 ### Added
