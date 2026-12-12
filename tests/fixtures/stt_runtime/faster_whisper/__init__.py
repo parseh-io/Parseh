@@ -20,6 +20,11 @@ faithful to the parts the worker uses as the pinned 1.2.1 is:
     as the generator is consumed, with `info.duration` known up front.
   * the segments come from $STT_FAKE["segments"] ([[start, end, text], ...])
     or are made up, two seconds apart, with `delay` seconds between them.
+  * a decode with a temperature LADDER (a list: the worker's second hearing of
+    a transcript that loops, lib/sttworker.py RETRY) is of the rest of the
+    sound only: it says the segments of $STT_FAKE["retry"] (else the first
+    ones) that start where that rest starts, on the rest's own clock -- times
+    are written on the whole recording's clock, as the first decode's are.
 """
 import json
 import os
@@ -93,6 +98,7 @@ class WhisperModel:
             raise RuntimeError(CONFIG["cpu_load_error"])
         self.device = device
         self.second_calls = 0
+        self.heard = None                          # the whole recording's seconds
 
     def transcribe(self, audio, language=None, beam_size=5, vad_filter=False,
                    task="transcribe", **rest):
@@ -109,7 +115,15 @@ class WhisperModel:
              peak=float(max(abs(float(audio.max())), abs(float(audio.min())))) if len(audio)
              else 0.0)
         duration = len(audio) / 16000.0
+        offset = 0.0
+        if isinstance(rest.get("temperature"), (list, tuple)) and self.heard:
+            offset = max(0.0, self.heard - duration)
+            config = dict(config, **(CONFIG.get("retry") or {}))
+        elif self.heard is None:
+            self.heard = duration
         made = config.get("segments")
+        if made is not None and offset:
+            made = [[float(a) - offset, float(b) - offset, t] for a, b, t in made if float(a) >= offset - 1e-6]
         if made is None:
             made = []
             t = 0.0
