@@ -196,6 +196,15 @@ PROVIDER = {
 }
 
 
+def _barred(ids, unk):
+    """The ids a reading never holds: the model's own, then its unknown token, once each."""
+    out = []
+    for x in list(ids) + [unk]:
+        if int(x) not in out:
+            out.append(int(x))
+    return out
+
+
 def present():
     """There only in the app mode: the app runs the models, a computer has nothing to run them with."""
     try:
@@ -415,7 +424,9 @@ def spec(folder, direction):
         "eos_id": int(gen["eos_token_id"]),
         "unk_id": int(tok["unk_token_id"]),
         "decoder_start_id": int(gen["decoder_start_token_id"]),
-        "bar_ids": [int(x) for x in gen.get("bar_from_output") or [gen["pad_token_id"]]],
+        # never chosen: the pad (chosen, it loops) and the UNKNOWN (a0.8.3 phase 4: en→zh wrote it on plain sentences,
+        # every en→X model of 2022 for €, emoji and other characters it has no piece for, and the page showed " ⁇ ")
+        "bar_ids": _barred(gen.get("bar_from_output") or [gen["pad_token_id"]], tok["unk_token_id"]),
         "target_token": d.get("target_token") or "",
         "target_token_id": d.get("target_token_id") if d.get("target_token") else None,
         "layers": int(mod["decoder_layers"]),

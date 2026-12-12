@@ -334,7 +334,8 @@ class Spec(Base):
         meta = made_up_meta("opus-mt-deu_eng_fra_por_spa-itc")
         self.assertEqual((spec["target_token"], spec["target_token_id"]),
                          (">>ita<<", meta["directions"]["en-it"]["target_token_id"]))
-        self.assertEqual((spec["pad_id"], spec["decoder_start_id"], spec["bar_ids"]), (999, 999, [999]))
+        self.assertEqual((spec["pad_id"], spec["decoder_start_id"], spec["bar_ids"]), (999, 999, [999, 1]),
+                         "the pad and the unknown id are never chosen")
         self.assertEqual(spec["beams"], 1)
         # docs/app.md's table lists exactly these keys, and the launcher's stand-in checks exactly these
         doc = (REPO / "docs" / "app.md").read_text(encoding="utf-8")

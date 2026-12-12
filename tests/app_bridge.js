@@ -111,6 +111,7 @@
       if (missing.length) return 'a model\'s spec lacks ' + missing.join(', ');
       if (s.decoder_form !== 'merged') return 'the decoder is the merged one';
       if (!Array.isArray(s.bar_ids) || s.bar_ids.indexOf(s.pad_id) < 0) return 'the pad id is barred from the output';
+      if (s.bar_ids.indexOf(s.unk_id) < 0) return 'the unknown id is barred from the output';
       if ((s.target_token === '') !== (s.target_token_id === null)) return 'a target token comes with its id';
       return null;
     }

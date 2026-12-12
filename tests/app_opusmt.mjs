@@ -199,7 +199,7 @@ try {
     sp.unk_id === roa.tokenizer.unk_token_id && sp.decoder_start_id === roa.generation.decoder_start_token_id &&
     sp.vocab_size === roa.tokenizer.vocab_size && sp.layers === roa.model.decoder_layers && sp.heads === roa.model.attention_heads &&
     sp.head_dim === roa.model.head_dim && sp.encoder === roa.model.files.encoder && sp.decoder === roa.model.files.decoder &&
-    sp.decoder_form === 'merged' && JSON.stringify(sp.bar_ids) === JSON.stringify([roa.generation.pad_token_id]) &&
+    sp.decoder_form === 'merged' && JSON.stringify(sp.bar_ids) === JSON.stringify([roa.generation.pad_token_id, roa.tokenizer.unk_token_id]) &&
     sp.target_token === '' && sp.target_token_id === null && sp.max_len === roa.generation.max_length, JSON.stringify(sp));
   const r2 = await page.evaluate(() => ParsehMT.reading('it', 'en', ['Ciao.', '']).then(r => r.text));
   check('a3 a list keeps its order and an empty text stays empty', JSON.stringify(r2) === '["Hello.",""]', JSON.stringify(r2));

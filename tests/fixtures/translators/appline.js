@@ -7,7 +7,7 @@
   var SPEC = {kind: 'marian', format: 1, direction: 'it-en', encoder: 'encoder_model.int8.onnx',
               decoder: 'decoder_model_merged.int8.onnx', decoder_form: 'merged', source_spm: 'source.spm',
               target_spm: 'target.spm', vocab: 'vocab.json', vocab_size: 10, pad_id: 9, eos_id: 0, unk_id: 1,
-              decoder_start_id: 9, bar_ids: [9], target_token: '', target_token_id: null, layers: 1, heads: 1,
+              decoder_start_id: 9, bar_ids: [9, 1], target_token: '', target_token_id: null, layers: 1, heads: 1,
               head_dim: 4, d_model: 4, max_len: 16, max_ratio: 2, max_extra: 10, beams: 1, no_repeat_ngram: 0};
   root.ParsehMT.engine('appline', {
     translate: function (desc, texts) {

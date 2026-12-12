@@ -329,7 +329,7 @@ target token. Every key is always there:
 | `vocab_size` | `45448` | the logits' last dimension |
 | `pad_id`, `eos_id`, `unk_id` | `45447`, `458`, `716` | the pad, end and unknown ids |
 | `decoder_start_id` | `45447` | the decoder's first input: Marian's is the pad id |
-| `bar_ids` | `[45447]` | ids never chosen: set their logits to -inf at every step (the pad: chosen, it loops) |
+| `bar_ids` | `[45447, 716]` | ids never chosen: set their logits to -inf at every step: the pad (chosen, it loops) and the unknown id (chosen, the page shows " ⁇ ": en→zh did on plain sentences, the en→X models of 2022 for € and emoji) |
 | `target_token`, `target_token_id` | `">>ita<<"`, `754` | the target-language token a multilingual model needs, put FIRST in the input; `""` and `null` where the model has one target language |
 | `layers`, `heads`, `head_dim`, `d_model` | `6`, `16`, `64`, `1024` | the decoder's layers, attention heads, size of a head, and the model's width: the past key values' shapes |
 | `max_len` | `512` | the model's longest output, in tokens |
