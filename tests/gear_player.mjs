@@ -366,8 +366,12 @@ const store = (page, k) => page.evaluate(k => localStorage.getItem(k), k);
 const NOTE_LEAD = "Plays here most likely earn this video’s maker nothing.";
 const NOTE_WHY = "YouTube pays a video’s maker from the ads it shows. In its player outside YouTube, it shows ads only on sites " +
   'it has reviewed, and in Parseh, which runs on your own computer, it showed none when we tested (December 2026). So a ' +
-  'play here most likely earns the maker nothing, while a viewing on YouTube itself can. We think that is wrong, and we ' +
-  'are still looking for a way around it inside Parseh.';
+  'play here most likely earns the maker nothing, while a viewing on YouTube itself can. ' +
+  // the tail where this Parseh carries the signed Parseh link extension, as every Parseh does since a0.8.3
+  // (9f425f92; youtube/lib/player.js YT_NOTICE_LINK_TAIL, held for both cases by tests/youtube_tab_door.mjs f)
+  'We think that is wrong. The best way around it is Firefox on your own computer with the Parseh link extension: the ' +
+  'video then plays on YouTube’s own page, in a tab beside Parseh, and Parseh still follows it. Everywhere else we ' +
+  'are still looking for a way.';
 const note = page => page.evaluate(() => {
   const n = document.getElementById('ytnote');
   if (!n) return null;
