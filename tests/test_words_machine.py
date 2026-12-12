@@ -209,19 +209,23 @@ class PairPage(unittest.TestCase):
 
 
 class Guide(unittest.TestCase):
-    """S1 5.2: "The guide's Words pages say it as built: the packs hold no machine translation; a machine's reading
-    is made on your own computer or device when you ask for it, and kept nowhere."  Read from the guide's source
+    """S1 5.2, as changed on 2026-12-12: the guide's Words pages say it as built -- the pack carries the computer's
+    readings, made when it is assembled; where it carries none, a reading is made when asked, and kept nowhere.  Read from the guide's source
     (html-guide/markdown/words), the page that tells a machine's reading, and the door's first page."""
 
     def test_the_words_pages_say_it(self):
         words = REPO / "html-guide" / "markdown" / "words"
         origin = " ".join((words / "origin.md").read_text(encoding="utf-8").split())
-        self.assertIn("The packs hold no machine translation. A machine's reading is made on your own computer or "
-                      "device when you ask for it, and kept nowhere.", origin)
+        # a0.8.3 (the owner, 2026-12-12): the pack carries the computer's readings, made when it is assembled
+        self.assertIn("A pack assembled on a computer carries a machine's reading of each sentence nobody translated",
+                      origin)
+        self.assertIn("Where the pack carries none, a reading is made on your own computer or device when you ask for "
+                      "it, and kept nowhere.", origin)
+        self.assertIn("Make the machine's readings with", origin)
         self.assertIn("never on a sentence a person translated, never on the word alone", origin)
         self.assertIn("Show a machine's reading", origin)
         first = " ".join((words / "_index.md").read_text(encoding="utf-8").split())
-        self.assertIn("the packs hold none", first)
+        self.assertIn("the pack carries the reading the computer made when it assembled the pack", first)
 
 if __name__ == "__main__":
     unittest.main()

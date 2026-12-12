@@ -2681,6 +2681,7 @@ tasks.resumer("reading", _reading_resume)
 tasks.resumer("wordpack", lambda t: wordspage.build_resume(t))
 # a pack fetched from a computer on a tap goes on from its part after a restart, and on Start again (a0.8.3 item 7)
 tasks.resumer("words-pack-get", lambda t: __import__("syncpacks").resume_get(t))
+tasks.resumer("wordmachine", lambda t: __import__("wordmachine").resume(t))   # a0.8.3: the pack's machine readings
 tasks.resumer("take-all", lambda t: __import__("appholds").take_all_work(t))      # a0.8.3 item 5: the studio's Take all
 # the ARASAAC pictograms a restart cut go on from the pictures here; Stop then Start again too (a0.8.3 item 6)
 tasks.resumer("arasaac", lambda t: __import__("getarasaac").resume(t))

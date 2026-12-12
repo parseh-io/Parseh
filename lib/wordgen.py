@@ -62,6 +62,7 @@ import unicodedata
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, HERE)
 import languages                                              # noqa: E402
+import wordmachine                                            # noqa: E402  the pack's machine readings (a0.8.3)
 
 FORMS = {1: "bank cloze", 2: "typed cloze", 3: "build the sentence", 4: "full sentence",
          5: "meaning choice", 6: "gloss card", 7: "picture card", 8: "picture choice",
@@ -2411,7 +2412,10 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
             # sentence -- and after the answer where it would give the answer away: the meaning choice asks
             # what the word means.  Never for the word alone (forms 6 to 8 have no sentence), never on a sentence
             # a person translated, and building and the whole sentence never take a sentence with no translation.
-            ex["machine"] = {"text": _clean(src), "when": "now" if form in (1, 2) else "after"}
+            # Where the pack carries the computer's reading of it (a0.8.3, the owner's decision of 2026-12-12: made
+            # when the pack is assembled, lib/wordmachine.py), "stored" and "by" carry it and its credit, and the page
+            # draws it on the press with no translator; else the tap asks the device's own, as before.
+            ex["machine"] = wordmachine.offer(pack, src, _clean(src), "now" if form in (1, 2) else "after")
         if form in (1, 2):
             # one blank a place: the card's own `w`, and `w2`, `w3` for a piece standing apart (the renderer reads each
             # as a blank, and the typed ones are joined in their order: "rufe an")

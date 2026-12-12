@@ -13,6 +13,7 @@
 - Words: after a miss on a typed gap or a built sentence, the page says when I was right applies
 - Words: a pack built by older rules says so, and is built again from the page
 - Words: Other words that fit, after a typed gap is answered
+- Words: a pack assembled on a computer carries its machine readings, so a device shows them without a translator
 ### Changed
 - App: the reading help offers every pair, with a Glossed in picker, and pictograms in every language
 - Devices: each partner says how its last sync ended

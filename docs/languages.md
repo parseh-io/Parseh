@@ -2787,7 +2787,10 @@ the same thing.
   row per translator with files of its own), the licences page
   (`notices.translator_credits`), the fault log, `install.sh`'s report, the
   language page (`lib/langfeatures.py`), the Words door's machine's reading
-  (`docs/words.md`), and the offline worker (`lib/sw.js` refuses `/mt/` at
+  (`docs/words.md`) -- on a tap, and since a0.8.3 when a pack is assembled: `lib/wordmachine.py` asks
+  `translators.serving` for the direction and `translators.translate` on the computer, so only a translator
+  that runs there (`runs: "server"`) serves it, and the pack keeps the line with the translator's `credit` --,
+  and the offline worker (`lib/sw.js` refuses `/mt/` at
   once: a translation is the computer's). The pages ask the computer:
   `GET /mt/api/which?from=&to=` (the descriptor of the translator that
   serves the direction, or null), `GET /mt/api/rows` and `POST /mt/api/prefer`

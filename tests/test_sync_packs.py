@@ -236,6 +236,42 @@ class Packs(unittest.TestCase):
         # the same again: nothing to do
         self.assertEqual(self.pull(self.B, self.A).get("packs"), [])
 
+    def test_the_computers_machine_readings_come_with_its_pack(self):
+        """a0.8.3 (the owner, 2026-12-12): the readings the computer made into its pack travel with it, and the
+        device's exercise carries them and their credit, though the device has no translator."""
+        import translators
+        import wordgen
+        import wordmachine
+        self.pack(self.A, extra=F.solo_words(), when=time.time() - 600)
+        self.pull(self.B, self.A)
+        self.assertEqual(self.tap(self.A)["state"], "done")
+        fixed = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "translators", "fixedline.py")
+        was = os.environ.get(translators.ENV)
+        os.environ[translators.ENV] = fixed
+        try:
+            with self.w.on(self.A):
+                got = wordmachine.make("it", "en", say=lambda *_: None)
+        finally:
+            if was is None:
+                os.environ.pop(translators.ENV, None)
+            else:
+                os.environ[translators.ENV] = was
+        self.assertEqual(got["count"], 3)
+        self.assertEqual([p["what"] for p in self.pull(self.B, self.A)["packs"]], ["replaced"],
+                         "the file's time moved: the next sync carries it")
+        with self.w.on(self.B):
+            self.assertIsNone(translators.serving("it", "en"), "no translator on the device")
+            st = wordmachine.state("it", "en")
+            self.assertEqual((st["count"], st["of"], st["can"], st["by"]["provider"]), (3, 3, False, "fixedline"))
+            pack = sqlite3.connect("file:%s?mode=ro" % wordpack.path_for("it", "en"), uri=True)
+            try:
+                ex = wordgen.make(pack, "forno", None, {"lang": "it", "gloss": "en"}, set(), "a")
+            finally:
+                pack.close()
+            self.assertEqual(ex["machine"]["stored"], "THE FIXED LINE OF THE MADE-UP TRANSLATOR")
+            self.assertEqual(ex["machine"]["by"]["reliability"], "THE MADE-UP TRANSLATOR'S OWN LINE ON ITS RELIABILITY.")
+            self.assertEqual(wordjobs.pack_state("it", "en")["state"], "current")
+
     def test_a_pair_with_few_sentences_says_so_on_the_device_its_pack_came_to(self):
         # the brief's W4, "and on a device that got the pack from a computer": the line is the pack's own (its meta
         # `bands`, written by the computer's builder), so it travels with the pack the sync brings -- under the line

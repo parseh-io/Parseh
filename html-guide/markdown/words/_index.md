@@ -1,7 +1,7 @@
 ---
 title: Words
 weight: 65
-description: The Words door — vocabulary by level and topic, from sentences people translated; each word comes back when it is due. No chatbot and no machine translation.
+description: The Words door — vocabulary by level and topic, from sentences people translated; each word comes back when it is due. No chatbot; a machine's reading is always marked as one.
 ---
 
 **Words** is the hub's newest door, between **Exercises** and **Review later**. It teaches
@@ -15,15 +15,16 @@ meaning to choose, a sentence to translate — and shows it with the same
 exercises the studio and the decks use. What it keeps is your record of
 each word, and nothing else.
 
-**No chatbot takes part, and no machine translation.** Every sentence
+**No chatbot takes part.** Every sentence
 pair the door shows was written or checked by a person: on
 [Tatoeba](https://tatoeba.org), in Wiktionary, or by you, in a book or a
 video you glossed. Every exercise can say where it came from, so you know
 how far to trust it ([Where an exercise came from](origin.md)). A
-sentence nobody translated can be read by a translation model on your own
-computer or device, when you ask
-([A machine's reading](origin.md#a-machines-reading)); the packs hold none,
-and the page says the reading is often wrong.
+sentence nobody translated can be read by a translation model: the pack
+carries the reading the computer made when it assembled the pack, or one
+is made on your own computer or device when you ask
+([A machine's reading](origin.md#a-machines-reading)); either way it is
+marked as a machine's, which no person checked.
 
 ![The hub's Words door, with its count of words due](shots/hub-words.png){width=45 align=center}
 

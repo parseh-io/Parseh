@@ -68,6 +68,7 @@ freezing cold!".
 | `lib/getarasaac.py`, `lib/arasaacsearch.py` | categories kept (`c`); pictures fetched for a list of ids |
 | `lib/getsyn.py` | `mt/lexnames.en.json`, WordNet's coarse classes |
 | `lib/wordpack.py` | the practice pack `corpus/<key>-<gloss>.words.db`: schema and builder |
+| `lib/wordmachine.py` | the pack's machine readings (a0.8.3): made by the computer's translator, kept by the sentence's hash, offered to the exercise |
 | `lib/wordsense.py` | translations of a word from the corpus (and the dictionary); sentences to senses |
 | `lib/wordalign.py` | word alignment (IBM Model 1, both directions): which gloss words are which word's |
 | `lib/wordgen.py` | a unit and its state in, an `:::exercise` block and its origin out; typed-answer judging |
@@ -2039,11 +2040,63 @@ brought, under the line and then over it).
 
 ### A machine's reading of a source 5 sentence (lane C, 4 December 2026; brief 5.2)
 
-The packs hold no machine translation. A reading is made on the computer or device when asked, through the
-translators' seam (`lib/translators.py`, `lib/mt.js`; `docs/languages.md`, *Adding a translator*), and kept
-nowhere: the page remembers it in `MACH` until it is closed.
+**Decided with the owner, 2026-12-12: the packs carry the computer's readings, made when the pack is assembled**
+("yes let's change it and let's do it in a0.8.3 version"). This reverses, for these readings, his decision after the
+second evaluation (brief 5.2: a reading made on a tap and stored nowhere, "not in the sync"), so that a phone shows
+the computer's readings without a translator of its own. Where the pack carries none, a reading is made on the
+computer or device when asked, through the translators' seam (`lib/translators.py`, `lib/mt.js`;
+`docs/languages.md`, *Adding a translator*), and kept nowhere: the page remembers it in `MACH` until it is closed.
 
-- **Which exercises** (`wordgen.py`): `ex["machine"] = {"text": the sentence, "when": "now" | "after"}` on a
+- **In the pack** (`lib/wordmachine.py`; no format nor rules raise: a pack without them is whole, and its sentences
+  keep the tap): `CREATE TABLE machine (src_h INTEGER PRIMARY KEY, text TEXT NOT NULL)`, keyed by
+  `wordgen.sentence_hash(src)` as the transliteration line's `reading` table is, so the pack does not grow by the
+  sentences' text; and meta `machine`, the credit read from the translator at assembly: `provider`, `name`,
+  `source`, `licence`, `licence_note`, `engine`, `engine_licence`, `reliability`, `reliability_card`,
+  `reliability_credit` (`translators.credit`), `from`, `to`, `model` and `model_built` (its `about()`), `made`
+  (the day), `made_on` (this computer's name), `count`, `of`, `empty` (answers that were empty: no reading, so the
+  tap), `bytes` (what the table takes in the pack). Meta `assembled_at` keeps the pack's file time from before the
+  readings were written: `wordjobs.assembled` gives it to `_behind`, so writing them never hides a corpus or a
+  dictionary fetched again after the build.
+- **Which translator**: `translators.serving(lang, gloss)`, the one a tap gets, no second choice; it must run on the
+  computer (`runs: "server"`: quickmt, NLLB-200). One that runs in a page (Mozilla's in the browser, OPUS-MT in the
+  app) cannot serve it, and the pair's page says so, pointing to Settings → Reading help. Every pair it can serve,
+  not only the ones studied. Never on a device, never on a pack fetched from another computer (it follows its
+  maker: `fetched_from_id`).
+- **The work** is a task, resume kind `wordmachine` (`wordmachine.start`, `resume`; serve.py registers it), counting
+  sentences (`unit: "items"`), `BATCH` (8) at a time through `translators.translate`. **A build starts it** when it
+  ends well (`wordspage._build_work` -> `wordmachine.after_build`), where a translator can; before the build,
+  `keep_old` puts the old pack's readings into the part, so a rebuild reads only the sentences it adds. What was read
+  is kept in `<pack>.machine.part` (the same table and the translator's `ident`; emptied for another translator), so
+  **Stop** keeps it, **Start again** and a restart go on from there, and the memory rule's refusal
+  (`ct2translate.Refused`) ends the task `stopped` with its sentence and "What was read is kept: Start again goes on
+  from there." At the end the pack is copied, the table written into the copy (an old table dropped and the copy
+  vacuumed first), and the copy put in place with one `os.replace`; the file's time moves, so the next sync carries
+  it to every device that has it (`syncpacks.offered`'s `made_at`). A build replacing the pack meanwhile is seen (its
+  time and size) and its new sentences are read in another round.
+- **The exercise** (`wordgen.py`): `ex["machine"] = wordmachine.offer(pack, src, text, when)` -- where the pack holds
+  the sentence's reading, also `"stored"` (the line) and `"by"` (the credit's `CREDIT_KEYS`, `made`, `made_on`, and
+  `runs: "pack"`; never the model's id).
+- **The study page** (`words.js` `machineOffer`/`machineDraw`): a `stored` reading is offered on the same press, in
+  the same forms and at the same moment, whatever the device has, and drawn with no translator asked (section 7,
+  choice 2: no second button for the device's own); its line, *Made by …* and caution are the stored credit's; its
+  title and the ⓘ sheet say *Made on <computer> when the pack was assembled, and kept in the pack.* Without one, the
+  tap below, as before. `stageText()` still strips `[data-wd-machine]`, so a stored reading never reaches the list of
+  bad sentences.
+- **The pair's page**: `state()["pack_machine"]` = `wordmachine.state(code, gloss)` = `{count, of, by, bytes,
+  current, can, again, translator, why, fetched_from, task, kept}` or null without a pack. The card
+  `data-wd-machine-card` is drawn where `machine` or `pack_machine` is, and says first (`data-wd-pack-machine`:
+  `here` | `none` | `none-needed`) whether the pack carries readings, of how many sentences, by whom, on which day
+  and computer, and the room they take; where they are made (`data-wd-pack-machine-where`, a device or a fetched
+  pack); why none can be made here (`data-wd-pack-machine-why`, with Settings → Reading help); that another
+  translator is in use now (`data-wd-pack-machine-other`). **Make the machine's readings with <name> · N sentences**,
+  **Make the readings it lacks with <name>**, or **Make them again with <name>** (`data-wd-machine-make`, `POST
+  /words/api/machine-make {code, gloss}` -> `{task, pack_machine}`, 409 in words when it cannot) is its own button;
+  readings by another translator are offered again, never remade by themselves (choice 4). The work is drawn with
+  every download's piece in `data-wd-machine-tasks` (lib/tasklist.js: its bar, Stop, Start again, Close).
+  `wordjobs.delete` refuses while the readings are made.
+
+- **Which exercises** (`wordgen.py`): `ex["machine"] = {"text": the sentence, "when": "now" | "after"}` (and the
+  pack's `stored`, `by`, above) on a
   source 5 sentence (`SOLO`, no `dst`) only. Forms 1 and 2 (the blanks) are `now`: the reading sits where a
   person's translation would be. Form 5 (the meaning choice) is `after`: shown once answered, since it would
   give the answer away. Forms 3 and 4 never take a source 5 sentence; 6, 7 and 8 have no sentence. The block
@@ -2075,7 +2128,11 @@ nowhere: the page remembers it in `MACH` until it is closed.
   says the same; one that says nothing gets
   `translators.RELIABILITY_UNKNOWN`, which claims nothing of its size. The reading stays as it is, so that better
   translators serve it the day they are added: `docs/languages.md`, *Adding a translator*, step 6.
-- Tests: `tests/test_words_machine.py`, `tests/test_translators.py` (`Preference`), `tests/mt_seam.mjs` (the
+- Tests: `tests/test_wordmachine.py` (the pack's readings: made, keyed, credited, offered, Stop and Start again, the
+  memory rule, a rebuild, a copy), `tests/test_sync_packs.py` (`test_the_computers_machine_readings_come_with_its_pack`),
+  `tests/words_machine_pack.mjs` (a real computer and a real app-mode device with no translator: the card, the memory
+  refusal, Stop, a restart, the next sync, the press and the ⓘ sheet there), `tests/test_words_machine.py`,
+  `tests/test_translators.py` (`Preference`), `tests/mt_seam.mjs` (the
   made-up translator of `tests/fixtures/translators/fixedline.py`, also preferred over the first one for the same
   direction (part a2), in the app mode at 390 px; with `PARSEH_MT_FROM=<an mt/>` also a real model, never
   fetched), `tests/mt_choice.mjs` (two made-up translators for Italian into English, one run in the page and one on
@@ -2542,7 +2599,8 @@ as builds are** (docs/sync.md "Practice packs ride the pull"), not as a unit and
 - **Follows the computer it came from** (the brief's chosen 1): another computer's newer pack of the pair is
   offered on the page (**Take <computer>'s pack instead · size**) and replaces it only on that tap.
 - **A sync starts no build**: the computer's pack is sent as it is, even one it calls behind; building is the
-  computer's own affair. A device's pack goes to nobody (a device offers none).
+  computer's own affair. A device's pack goes to nobody (a device offers none). A pack whose machine readings were made after it
+  was assembled (`lib/wordmachine.py`, a0.8.3) has a newer file time, and is carried as a rebuilt one is.
 - **Removed on the device** is a pair the device does not have: not sent again by itself, offered again on a tap.
 - **While studying**: `wordstore` reads the pack per request and keeps what it built of a pack by the file's
   time and size, so a pack swapped in under an open study page is read at the next exercise; a word's schedule

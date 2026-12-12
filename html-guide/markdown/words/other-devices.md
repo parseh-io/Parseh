@@ -28,6 +28,8 @@ the sync keeps it up to date.
   or close the app; **Stop** keeps what arrived, and **Start again** goes
   on from there. The device keeps only the
   pack, a few tens of megabytes, never the sentences it was made from.
+  It brings the machine readings the computer made of the sentences
+  nobody translated ([The pack's readings](origin.md#pack-readings)).
   A computer is listed once it has synced with the device. Until the pack
   is here, the pair's page shows only its card **The practice pack**: the
   levels, the CEFR list, a machine's reading, the topics, the placement
