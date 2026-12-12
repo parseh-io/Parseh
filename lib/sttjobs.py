@@ -79,6 +79,7 @@ for _p in (HERE, os.path.join(ROOT, "youtube", "lib")):
         sys.path.insert(0, _p)
 
 # ------------------------------------------------------------------ the limits
+import looprule
 import speechmodels
 MODELS = speechmodels.MODELS
 MODES = ("auto", "cpu", "cuda")             # and the only three ways to process
@@ -94,8 +95,8 @@ KEEP = 900.0                                # a finished job's answer, in second
                                             # could not be kept is never forgotten while Parseh runs)
 KEEP_CANCELLED = 300.0                      # the token of a cancelled one
 MAX_LINE = 64 << 20                         # a line of the worker's, at most
-LOOP_RUN = 5                                # the same line this many times in a row is a loop
-LOOP_SHARE = 0.5                            # and loops over this share of the recording are no transcript
+LOOP_RUN = looprule.RUN                     # the same line this many times in a row is a loop
+LOOP_SHARE = looprule.SHARE                 # and loops over this share of the recording are no transcript
 FELL_BACK = "The graphics card could not start this model, so Parseh continued on the CPU."
 PAGE = "/youtube/add/"
 
@@ -1732,6 +1733,7 @@ def _spec(gs, job, recheck=False):
             "compute": {"cpu": "int8", "cuda": ["int8_float16", "float16"]},
             "mode": job["mode"], "film": job["film"], "parent": os.getpid(),
             "second_pass": False if recheck else job.get('automatic_second_pass', True),
+            "loop": [LOOP_RUN, LOOP_SHARE],     # the rule the worker hears a loop again by
             "aligner_path": (gs.aligner_path(job["aligner"]) if job.get("aligner") and not recheck else None)}
 
 
@@ -2086,51 +2088,14 @@ def _second_pass_incomplete(job):
 def looping(segments, total=None):
     """A transcript that is one line said over and over -> where it loops, or None.
 
-    THE RULE (a0.8.3, docs/sync.md "Jobs"): LOOP_RUN or more segments in a row
-    with the same words (case, spaces and punctuation aside) make a run; when the
-    runs together cover LOOP_SHARE or more of the recording, the result is not a
-    transcript of the sound -- Whisper given a sound that stops, noise or silence
-    repeats itself -- and it is never offered as one.  `segments`: dicts with
-    start, end, text; `total`: the recording's seconds (else the last end)."""
-    rows = []
-    for s in segments or []:
-        if not isinstance(s, dict) or not isinstance(s.get("text"), str):
-            continue
-        a, b = _num(s.get("start")), _num(s.get("end"))
-        if a is None:
-            continue
-        rows.append((a, b if b is not None else a, s["text"]))
-    if not rows:
-        return None
-    length = max(_num(total) or 0.0, max(r[1] for r in rows))
-    if length <= 0:
-        return None
-
-    def key(text):
-        return " ".join(re.findall(r"\w+", text.casefold()))
-
-    runs, i = [], 0
-    while i < len(rows):
-        k, j = key(rows[i][2]), i + 1
-        while j < len(rows) and k and key(rows[j][2]) == k:
-            j += 1
-        if k and j - i >= LOOP_RUN:
-            runs.append((rows[i][0], rows[j - 1][1], rows[i][2].strip(), j - i))
-        i = j
-    covered = sum(max(0.0, b - a) for a, b, _t, _n in runs)
-    if not runs or covered < LOOP_SHARE * length:
-        return None
-    longest = max(runs, key=lambda r: r[3])
-    return {"start": runs[0][0], "end": runs[-1][1], "text": longest[2], "times": sum(r[3] for r in runs),
-            "covered": covered, "length": length}
+    THE RULE (a0.8.3, docs/sync.md "Jobs") is lib/looprule.py's, with this
+    module's LOOP_RUN and LOOP_SHARE: the worker that tries a loop again
+    (lib/sttworker.py) applies the same one as Whisper speaks."""
+    return looprule.looping(segments, total, LOOP_RUN, LOOP_SHARE)
 
 
 def loop_say(found):
-    line = found["text"] if len(found["text"]) <= 80 else found["text"][:77].rstrip() + "…"
-    return ("From %s to %s the transcript is the same line again and again (\u201c%s\u201d, %d times): "
-            "that is not a transcript of the sound, so it was not kept. Check that the video plays to its "
-            "end with its sound, then transcribe it again, if need be with another model."
-            % (_clock(found["start"]), _clock(found["end"]), line, found["times"]))
+    return looprule.say(found)
 
 
 def _finish(job, msg):

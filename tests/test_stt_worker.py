@@ -481,6 +481,9 @@ class Hostile(Worker):
             ("lang", "../fa"), ("lang", "fa\0"), ("lang", "fa\n"), ("lang", "FA"), ("lang", "persian"),
             ("lang", ""), ("lang", None), ("lang", 5), ("lang", "f"), ("lang", "x" * 5000),
             ("film", "x"), ("film", [1, 2]), ("film", [1, 2, "3"]),
+            ("loop", [5]), ("loop", [1, 0.5]), ("loop", [5.0, 0.5]), ("loop", [True, 0.5]),
+            ("loop", [5, 0]), ("loop", [5, 1.5]), ("loop", [5, True]), ("loop", "5,0.5"),
+            ("loop", None),
         ]
         for key, value in table:
             with self.subTest(key=key, value=repr(value)[:40]):

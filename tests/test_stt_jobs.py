@@ -630,18 +630,76 @@ class Films(Base):
         s = self.done(self.start_film(seconds=12)["job"])
         self.assertEqual(s["state"], "done")
 
-    def test_a_transcript_that_is_one_line_over_and_over_is_not_offered(self):
-        # a0.8.3: the owner's 1 h 40 min film came back as real speech for twelve
-        # minutes and then the same line for the rest of the hour
-        segs = [[0.9, 6.0, " inspiring change to deliver a better water future"],
-                [7.0, 12.0, " good morning everyone good evening"]]
-        segs += [[12.0 + 5 * i, 16.0 + 5 * i, " Thank you for watching."] for i in range(40)]
-        self.fake(segments=segs)
+    # a0.8.3: the owner's 1 h 40 min film came back as real speech for twelve
+    # minutes and then the same line for the rest of the hour
+    HEAD = [[0.9, 6.0, " inspiring change to deliver a better water future"],
+            [7.0, 12.0, " good morning everyone good evening"]]
+    LOOP = [[12.0 + 5 * i, 16.0 + 5 * i, " Thank you for watching."] for i in range(40)]
+    REST = [[12.0 + 5 * i, 16.0 + 5 * i, " the river line number %d" % i] for i in range(40)]
+
+    def transcribed(self):
+        return [r for r in self.records("transcribe")]
+
+    def test_a_loop_heard_again_with_other_settings_ends_in_a_whole_transcript(self):
+        # the first settings loop, the second (no previous text, a temperature ladder) do not
+        self.fake(segments=self.HEAD + self.LOOP, retry={"segments": self.HEAD + self.REST})
+        got = self.start_film(seconds=220)["job"]
+        s = self.done(got)
+        self.assertEqual(s["state"], "done", s)
+        text = sttjobs.result(got)["text"]
+        self.assertNotIn("Thank you for watching", text)
+        for line in ("inspiring change", "good morning everyone", "the river line number 0",
+                     "the river line number 39"):
+            self.assertIn(line, text)
+        first, again = self.transcribed()
+        self.assertEqual(first["samples"], 220 * 16000)
+        self.assertEqual(again["samples"], (220 - 12) * 16000, "heard again from where the loop began")
+        self.assertIs(first["options"]["condition_on_previous_text"], True)
+        self.assertEqual(first["options"]["temperature"], 0)
+        self.assertIs(again["options"]["condition_on_previous_text"], False)
+        self.assertEqual(again["options"]["temperature"], [0.0, 0.2, 0.4, 0.6, 0.8, 1.0])
+        self.assertEqual(again["options"]["compression_ratio_threshold"], 2.4)
+        self.assertEqual(again["options"]["log_prob_threshold"], -1.0)
+        self.assertEqual(again["beam_size"], first["beam_size"])
+        caps = ytpages.parse_transcript_text(ytpages.as_transcript(text), "fa")
+        starts = [c["start"] for c in caps]
+        self.assertEqual(starts[:3], [0.9, 7.0, 12.0], "the second part is on the whole film's clock")
+        self.assertEqual(starts[-1], 207.0)
+        self.assertEqual(len(caps), 42)
+
+    def test_a_loop_that_loops_again_is_not_offered(self):
+        self.fake(segments=self.HEAD + self.LOOP)
         s = self.done(self.start_film(seconds=220)["job"])
         self.assertEqual((s["state"], s["code"]), ("failed", "transcript-loops"), s)
-        self.assertIn("From 0:12 to 3:31 the transcript is the same line again and again", s["error"])
+        self.assertIn("From 0:12 to", s["error"])
+        self.assertIn("the transcript is the same line again and again", s["error"])
         self.assertIn("Thank you for watching.", s["error"])
-        self.assertIn("40 times", s["error"])
+        self.assertIn("even when heard a second time with other settings", s["error"])
+        long = dict(sttjobs.looping([{"start": a, "end": b, "text": t} for a, b, t in self.LOOP], 220),
+                    start=4000, end=6014, text="x" * 200)
+        self.assertLessEqual(len(sttjobs.looprule.say(long, again=True)), 300, "it travels whole to the asker")
+        first, again = self.transcribed()
+        self.assertIs(again["options"]["condition_on_previous_text"], False)
+        self.assertEqual(len(self.records("construct")), 1, "one model, heard twice; not the CPU again")
+
+    def test_a_transcript_that_never_loops_is_heard_once(self):
+        self.fake(segments=self.HEAD + self.REST)
+        s = self.done(self.start_film(seconds=220)["job"])
+        self.assertEqual(s["state"], "done", s)
+        (once,) = self.transcribed()
+        self.assertEqual(once["options"]["temperature"], 0)
+
+    def test_a_refrain_at_the_start_is_heard_again_and_kept(self):
+        # five times "yes" in the first ten seconds hold the rule over what was heard
+        # so far: it is heard again, and the whole is a transcript, as it always was
+        segs = [[2.0 * i, 2.0 * i + 1.9, " yes"] for i in range(5)] \
+            + [[10.0 + 2 * i, 11.9 + 2 * i, " and something else %d" % i] for i in range(25)]
+        self.fake(segments=segs)
+        got = self.start_film(seconds=60)["job"]
+        s = self.done(got)
+        self.assertEqual(s["state"], "done", s)
+        self.assertEqual(len(self.transcribed()), 2)
+        self.assertEqual(sttjobs.result(got)["text"].count("yes"), 5)
 
     def test_a_line_said_a_few_times_is_still_a_transcript(self):
         segs = [[0, 2, " hello there"]] + [[2 + 2 * i, 4 + 2 * i, " yes"] for i in range(6)] \

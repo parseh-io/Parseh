@@ -1228,12 +1228,31 @@ always and the RECORDING TRAVELS:
   than `SHORT_SLACK` (5 s) and `SHORT_SHARE` (2 %) fails `film-short`, "The
   film's sound is 1:40:14 long, but only 0:12:03 of it could be read: …".
   A result whose segments are one line over and over is not a transcript
-  (`sttjobs.looping`): `LOOP_RUN` (5) or more segments in a row with the same
-  words make a run, and runs covering `LOOP_SHARE` (half) of the recording or
-  more fail `transcript-loops`, "From 0:12:03 to 1:40:14 the transcript is the
-  same line again and again (“…”, N times): …". The rule runs where Whisper
-  ends (`_finish`) AND where a lent result arrives (`_adopt`), since a partner
-  of an older Parseh does not apply it.
+  (`sttjobs.looping`, the rule itself in `lib/looprule.py`): `LOOP_RUN` (5) or
+  more segments in a row with the same words make a run, and runs covering
+  `LOOP_SHARE` (half) of the recording or more fail `transcript-loops`, "From
+  0:12:03 to 1:40:14 the transcript is the same line again and again (“…”, N
+  times): …". The rule runs where Whisper ends (`_finish`) AND where a lent
+  result arrives (`_adopt`), since a partner of an older Parseh does not apply it.
+- **A loop is heard again before it is refused (a0.8.3).** The worker
+  (`sttworker.listen`) keeps the same rule (`looprule.Watch`, the numbers sent
+  in the spec's `loop`) as Whisper's segments come. The first time it holds
+  over the part heard so far, that decode stops; the segments from the loop's
+  first one on are dropped, and the rest of the sound, from that segment's
+  start, is decoded again by the same model with `RETRY`: no
+  `condition_on_previous_text`, the temperature ladder 0.0–1.0 with
+  `compression_ratio_threshold` 2.4, `log_prob_threshold` −1.0 and
+  `no_speech_threshold` 0.6 (faster-whisper's own defaults; beam, language and
+  VAD as before). Its segments, moved onto the whole recording's clock, follow
+  the ones before. Once, never more. If the rule then holds over the whole
+  recording, the worker stops at once and fails `transcript-loops`, "… (“…”, N
+  times), even when heard a second time with other settings, so it was not
+  kept. …" (at most 300 characters, so it reaches the asker whole); the CPU is
+  not tried after a card for it. The worker says `{"t":"retry","from":s}`,
+  which the server passes over; its progress then goes back to that point.
+  **The retry needs the WORKER at a0.8.3**, as the cut-film check does: a
+  partner left at a0.8.2 hears a loop once, and the asker still refuses the
+  looping result where it arrives, whatever the worker's version.
 - **The review of a long video is kept (a0.8.3).** A pending review
   (`lib/asrpending.py`) may weigh `LIMIT` 256 MiB (the twelve-hour longest
   recording; a 1 h 40 min film's is about 17 MiB, over the 16 MiB of before),

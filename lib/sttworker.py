@@ -61,6 +61,13 @@ CPU_COMPUTE = "int8"
 GPU_COMPUTE = ("int8_float16", "float16")       # in this order: the lighter first
 SAMPLE_RATE = 16000
 BEAM_SIZE = 5
+# a0.8.3: the settings a loop is decoded with the second time (faster-whisper's own
+# defaults, which Parseh's profiles narrow): no conditioning on the text before, so
+# the repeated line is not fed back as the prompt, and a temperature ladder that
+# decodes a window again, hotter, when its text compresses too well (a repetition)
+# or is too unlikely
+RETRY = {"condition_on_previous_text": False, "temperature": (0.0, 0.2, 0.4, 0.6, 0.8, 1.0),
+         "compression_ratio_threshold": 2.4, "log_prob_threshold": -1.0, "no_speech_threshold": 0.6}
 TICK = 0.25                                     # seconds between progress lines, at most
 # \Z and not $: `$` also matches before a trailing newline, which is no letter
 LANG_RE = re.compile(r"^[a-z]{2,3}\Z")
@@ -112,6 +119,21 @@ def log(where, exc=None):
 
 # ------------------------------------------------------------------- the spec
 _CATALOGUE = None
+
+
+_LOOPRULE = None
+
+
+def rules_loop():
+    """lib/looprule.py, by its path (lib/ is off this child's import path)."""
+    global _LOOPRULE
+    if _LOOPRULE is None:
+        import importlib.util
+        path = os.path.join(os.path.dirname(os.path.realpath(__file__)), "looprule.py")
+        module_spec = importlib.util.spec_from_file_location("parseh_looprule", path)
+        _LOOPRULE = importlib.util.module_from_spec(module_spec)
+        module_spec.loader.exec_module(_LOOPRULE)
+    return _LOOPRULE
 
 
 def catalogue():
@@ -168,6 +190,13 @@ def read_spec(path):
     if type(raw.get("second_pass", False)) is not bool:
         raise Refused("bad-spec")
     spec["second_pass"] = raw.get("second_pass", False)
+    # the loop rule's two numbers, the server's (lib/sttjobs.py LOOP_RUN, LOOP_SHARE)
+    loop = raw.get("loop", [rules_loop().RUN, rules_loop().SHARE])
+    if (not isinstance(loop, list) or len(loop) != 2 or type(loop[0]) is not int
+            or not 2 <= loop[0] <= 10 ** 6 or isinstance(loop[1], bool)
+            or not isinstance(loop[1], (int, float)) or not 0 < loop[1] <= 1):
+        raise Refused("bad-spec")
+    spec["loop"] = (loop[0], float(loop[1]))
     recheck = raw.get('recheck')
     if recheck is not None:
         if (not isinstance(recheck, dict) or set(recheck) != {'segments', 'word_ids'}
@@ -435,37 +464,73 @@ def listen(WhisperModel, spec, audio, device, fell_back, after_first=None):
                 word_times, word_warning = False, "Word timestamps were not available from this speech runtime."
             total = float(getattr(info, "duration", 0) or 0) or seconds
             out, last = [], 0.0
-            for s in found:
-                row = {"start": round(float(s.start), 3), "end": round(float(s.end), 3),
-                       "text": str(s.text)}
-                if word_times:
-                    words = []
-                    for w in (getattr(s, "words", None) or []):
-                        try:
-                            text = str(getattr(w, "word", "")).strip()
-                            start, end = float(getattr(w, "start")), float(getattr(w, "end"))
-                        except (TypeError, ValueError):
-                            continue
-                        score = getattr(w, "probability", None)
-                        if isinstance(score, Real) and not isinstance(score, bool) and math.isfinite(score) and 0 <= score <= 1:
-                            score = round(float(score), 6)
+            watch = rules_loop().Watch(*spec["loop"])
+
+            def take(found, shift, stop):
+                """Consume one decode into `out` (times `shift` seconds on) -> the loop
+                that `stop` found, at once, or None at its end."""
+                nonlocal word_warning, last
+                for s in found:
+                    row = {"start": round(float(s.start) + shift, 3), "end": round(float(s.end) + shift, 3),
+                           "text": str(s.text)}
+                    if word_times:
+                        words = []
+                        for w in (getattr(s, "words", None) or []):
+                            try:
+                                text = str(getattr(w, "word", "")).strip()
+                                start, end = float(getattr(w, "start")) + shift, float(getattr(w, "end")) + shift
+                            except (TypeError, ValueError):
+                                continue
+                            score = getattr(w, "probability", None)
+                            if isinstance(score, Real) and not isinstance(score, bool) and math.isfinite(score) and 0 <= score <= 1:
+                                score = round(float(score), 6)
+                            else:
+                                score = None
+                            if text and math.isfinite(start) and math.isfinite(end):
+                                words.append({"start": round(max(0.0, start), 3),
+                                              "end": round(max(start, end), 3), "text": text,
+                                              "score": score, **word_alternatives(w)})
+                        if words:
+                            row["words"] = words
                         else:
-                            score = None
-                        if text and math.isfinite(start) and math.isfinite(end):
-                            words.append({"start": round(max(0.0, start), 3),
-                                          "end": round(max(start, end), 3), "text": text,
-                                          "score": score, **word_alternatives(w)})
-                    if words:
-                        row["words"] = words
-                    else:
-                        if row['text'].strip() and spec.get('model_id', catalogue().DEFAULT_MODEL) not in catalogue().STANDARD_MODELS:
-                            raise Refused('word-timestamps')
-                        word_warning = "Word timestamps were not returned for this transcription."
-                out.append(row)
-                now = time.time()
-                if now - last >= TICK:
-                    last = now
-                    send({"t": "progress", "done": min(float(s.end), total), "total": total})
+                            if row['text'].strip() and spec.get('model_id', catalogue().DEFAULT_MODEL) not in catalogue().STANDARD_MODELS:
+                                raise Refused('word-timestamps')
+                            word_warning = "Word timestamps were not returned for this transcription."
+                    out.append(row)
+                    if watch.add(row["start"], row["end"], row["text"]):
+                        loop = stop()
+                        if loop:
+                            close = getattr(found, "close", None)
+                            if close:
+                                close()
+                            return loop
+                    now = time.time()
+                    if now - last >= TICK:
+                        last = now
+                        send({"t": "progress", "done": min(float(s.end) + shift, total), "total": total})
+                return None
+
+            # a0.8.3: A LOOP IS HEARD AGAIN BEFORE IT IS REFUSED.  The first time the
+            # loop rule holds over the part heard so far, this decode stops; from the
+            # loop's first segment on, the rest of the sound is decoded again with
+            # RETRY's settings and joined after what came before.  If the rule then
+            # holds over the whole recording, it is refused here, said as tried twice.
+            loop = take(found, 0.0, lambda: watch.found(None))
+            if loop:
+                offset = loop["start"]
+                del out[loop["row"]:]
+                found = None
+                log("the transcript loops from %.1f s: decoding the rest again" % offset)
+                send({"t": "retry", "from": round(offset, 3), "total": total})
+                watch = rules_loop().Watch(*spec["loop"])
+                for row in out:
+                    watch.add(row["start"], row["end"], row["text"])
+                again = dict(decode, **RETRY, **({"word_timestamps": True} if word_times else {}))
+                found, _info = model.transcribe(audio[int(offset * SAMPLE_RATE):], **again)
+                _info = None
+                loop = take(found, offset, lambda: watch.found(seconds))
+                if loop:
+                    raise Refused("transcript-loops", rules_loop().say(loop, again=True))
         except Refused:
             raise
         except Exception as e:                               # noqa: BLE001
@@ -678,8 +743,9 @@ def run(spec):
         segments, language, word_warning = listen(WhisperModel, spec, audio, first, False, callback)
     except Refused as e:
         # ONE fall back, and only for `auto` on a card: an explicit choice of
-        # the card is answered with the card's own error and not hidden
-        if first != "cuda" or mode != "auto":
+        # the card is answered with the card's own error and not hidden; a
+        # transcript that loops is the sound's, and the CPU would hear it the same
+        if first != "cuda" or mode != "auto" or e.code == "transcript-loops":
             raise
         fell = e.code
     if fell:
