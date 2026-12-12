@@ -550,9 +550,9 @@ class HiddenMeanings(Base):
 
     def hide(self):
         def edit(c):
-            c.executemany("INSERT INTO register VALUES (?,?,?,?,?)", [("gatto", "cat", "vulgar", 1, 1.0),
-                                                                        ("gatto", "", "vulgar", 1, 1.0),
-                                                                        ("banca", "bench", "offensive", 0, 0.5)])
+            c.executemany("INSERT INTO register VALUES (?,?,?,?,?,?)", [("gatto", "cat", "vulgar", 1, 1.0, -1),
+                                                                          ("gatto", "", "vulgar", 1, 1.0, -1),
+                                                                          ("banca", "bench", "offensive", 0, 0.5, -1)])
         self.rebuild(edit)
 
     def readers(self):

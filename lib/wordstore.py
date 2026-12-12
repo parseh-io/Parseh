@@ -797,7 +797,8 @@ def _reconcile(d, c, word, now):
     kids = _children(scheds, word)
     if parent is None and not kids:
         return False
-    rows = c.execute("SELECT trans, split FROM trans WHERE key = ?", (word,)).fetchall()
+    # (a row trans_ok hides is no part of its own: fixes.md 29)
+    rows = [(t["trans"], t["split"]) for t in wordgen._trans(c, word) if wordgen.trans_ok(t)]
     have = {t for t, _s in rows}
     marked = {t for t, s in rows if s}
     if len(marked) < 2:
@@ -1817,13 +1818,15 @@ def word_page(code, gloss, key):
         off = {t.partition(":")[2]: held[t] for t in shelf_off(c, settings(code, gloss))}
         active = {u["key"] for u in units if not u["retired"]}
         # (fixes.md 29: the page shows what the exercises may show: no hidden meaning, no withheld gloss)
+        rows = wordgen._trans(c, word)
+        hidden = {t["trans"] for t in rows if not wordgen.trans_ok(t)}
         senses = [dict(t, unit=("%s|%s" % (word, t["trans"])) if "%s|%s" % (word, t["trans"]) in active
-                       else word) for t in wordgen._trans(c, word) if wordgen.trans_ok(t)]
+                       else word) for t in rows if t["trans"] not in hidden]
         sents = [{"ref": s["ref"], "src": s["src"], "dst": s["dst"], "trans": s["trans"],
                   "source": s["source"], "origin": wordgen.origin_of(s), "blocked": s["ref"] in bl,
                   # from a book or a video switched off (a0.8.3, item 8): its title, and never asked
                   "left_out": off.get(_chunk_name(s["ref"])) or ""}
-                 for s in wordgen._sentences(c, word)]
+                 for s in wordgen._sentences(c, word) if not (s["trans"] and s["trans"] in hidden)]
         out = {"state": "ok", "key": word, "units": units, "senses": senses, "sentences": sents,
                "topics": sorted(t for t in wordgen._topics(c, word)
                                 if not (t.startswith(("book:", "video:")) and t.partition(":")[2] in off)),

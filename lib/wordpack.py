@@ -481,9 +481,12 @@ CREATE TABLE span (sent INTEGER NOT NULL, at INTEGER NOT NULL, len INTEGER NOT N
 -- itself (trans '') from its own language's dictionary, and for a translation row (trans = trans.trans) from the
 -- gloss language's: `tags` the tags met on any of its senses, comma-joined, `every` 1 where every sense has one,
 -- `share` the share of its senses tagged vulgar, offensive or a slur (wordgen.BLOCKED_TAGS; 1 for a row whose own
--- dictionary line is so tagged, RULE_GLOSS_ITEM_TAGS), which wordgen's TRANS_TAGGED_SENSES reads
+-- dictionary line is so tagged, RULE_GLOSS_ITEM_TAGS), which wordgen's TRANS_TAGGED_SENSES reads; and `own`, for a
+-- translation row that is a sense of the word's own dictionary (trans.dict_sense >= 0): 1 where that line is so tagged,
+-- 0 where it is not, -1 where the row's line cannot be read (no line tags, a table under the page's heading whose
+-- entry is not tagged on every line) and for the word's own row
 CREATE TABLE register (key TEXT NOT NULL, trans TEXT NOT NULL DEFAULT '', tags TEXT NOT NULL, every INTEGER NOT NULL DEFAULT 0,
-                       share REAL NOT NULL DEFAULT 0);
+                       share REAL NOT NULL DEFAULT 0, own INTEGER NOT NULL DEFAULT -1);
 -- a0.8.3 (the transliteration line of a Persian or Arabic pack): per sentence (`src_h`, wordgen.sentence_hash of its
 -- src: the text itself would make an Arabic pack a sixth larger), each word the dictionary and the table of affix
 -- sounds leave unread (`at`, `len` in src), with the analyzer's reading of it in `sound`, '' where the analyzer was
@@ -3533,6 +3536,22 @@ class _Builder:
                 out[n] = t
         return out
 
+    def own_lines_read(self, senses):
+        """The lines of the word's senses whose own tags can be read (own_tagged_lines' lines, tagged or not): a sense
+        line or a table under one, where the dictionary has sense_tags; a table under the page's heading only where
+        its entry is tagged on every line (otherwise it names no one line).  Read at once, as own_tagged_lines."""
+        out = set()
+        if not RULE_GLOSS_ITEM_TAGS or "sense_tags" not in self._entry_cols():
+            return out
+        src = getattr(self, "line_src", None) or {}
+        for n, _text in senses:
+            if n in src:
+                eid, i = src[n]
+                ls = self._line_tags(eid)
+                if (i is None and ls and all(ls)) or (i is not None and 0 <= i < len(ls)):
+                    out.add(n)
+        return out
+
     def gloss_kept(self, gloss, senses, tagged, backward_blocked=frozenset()):
         """The gloss as the pack writes it (fixes.md 29, RULE_GLOSS_ITEM_TAGS): without the items its own dictionary
         took from tagged lines only (`tagged`, own_tagged_lines; `backward_blocked` for the backward reading's line)
@@ -4575,6 +4594,7 @@ class _Builder:
                       else self.table_senses(w) if self.en_senses else [])
             # fixes.md 29 (RULE_GLOSS_ITEM_TAGS): the own lines tagged vulgar, offensive or a slur, read now
             own_tagged, back_blocked = self.own_tagged_lines(senses), dict(self.backward_blocked)
+            own_read = self.own_lines_read(senses)
             sample = self.sample(w)
             leads = self.gloss_leads(w)
             gloss = self.first_gloss(senses, [s["dst"] for s in cands] + sample, closed=leads) if senses else ""
@@ -4704,7 +4724,7 @@ class _Builder:
             if RULE_REGISTER_TAGS:
                 tags, every = self.register_of(self.dict, w.head)
                 if tags:
-                    rows_register.append((w.key, "", tags, every, self.blocked_share(self.dict, w.head)))
+                    rows_register.append((w.key, "", tags, every, self.blocked_share(self.dict, w.head), -1))
                 gdb = self.gloss_db()
                 for t in trs:
                     if t.n == 0 and t is not lead:
@@ -4712,17 +4732,21 @@ class _Builder:
                     written = t.shown or t.trans
                     tags, every = self.register_of(gdb, written) if gdb is not None else ("", 0)
                     share = self.blocked_share(gdb, written) if tags else 0.0
-                    line = own_tagged.get(t.dict_sense) if t.dict_sense is not None and t.dict_sense >= 0 else None
-                    if RULE_GLOSS_ITEM_TAGS and t.dict_sense == BACKWARD_LINE:
+                    ds = t.dict_sense if t.dict_sense is not None else -1
+                    line = own_tagged.get(ds) if ds >= 0 else None
+                    # the row's own sense: 1 tagged, 0 read and not tagged, -1 not known (wordgen RULE_TRANS_OWN_SENSE)
+                    own = -1 if ds < 0 or not RULE_GLOSS_ITEM_TAGS else 1 if line else 0 if ds in own_read else -1
+                    if RULE_GLOSS_ITEM_TAGS and ds == BACKWARD_LINE:
                         line = next((v for h, v in back_blocked.items()
                                      if h.strip().lower() == (t.shown or t.trans or "").strip().lower()), None)
+                        own = 1 if line else 0
                     if line:
                         # A ROW FROM A TAGGED LINE OF ITS OWN DICTIONARY (RULE_GLOSS_ITEM_TAGS): hidden by trans_ok
                         tags = ",".join(sorted(_tagset(tags) | line))
                         every, share = 1, 1.0
                         self.rule_counts["translation from a tagged line: hidden"] += 1
                     if tags:
-                        rows_register.append((w.key, t.trans, tags, every, share))
+                        rows_register.append((w.key, t.trans, tags, every, share, own))
             if self.tr_senses and gloss:
                 self.table_glossed.add(w.key)
             if gloss and senses and senses[0][0] == BACKWARD_LINE:
@@ -4748,7 +4772,7 @@ class _Builder:
                 rows_pict.append((w.key, pid, names, self.flags_of(pid), sp, fi, fr))
         self.flush(rows_word, rows_form, rows_trans, rows_sent, rows_topic, rows_pict, rows_span)
         if rows_register:
-            self.out.executemany("INSERT INTO register VALUES (?,?,?,?,?)", rows_register)
+            self.out.executemany("INSERT INTO register VALUES (?,?,?,?,?,?)", rows_register)
         self.has["used"], self.has["topics_by"] = used, topics_by
         self.has["solo_words"] = solo_words
         at(1.0)

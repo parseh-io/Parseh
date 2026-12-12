@@ -115,11 +115,17 @@ RULE_RECALL_USUAL_FIRST = True
 # translation row on any sense so tagged, the word's own gloss only where every sense is)
 RULE_BLOCK_TAGGED_GLOSS = True
 BLOCKED_TAGS = frozenset(("vulgar", "offensive", "slur", "ethnic slur"))
-# ON HOW MANY OF ITS SENSES the gloss language's dictionary must tag a translation row's word so for trans_ok to hide
-# the row (the pack's register.share, wordpack RULE_GLOSS_ITEM_TAGS): "any" (one is enough: as built, and it also
-# hides "good" for buono, bello and bravo), "half" (at least half of them: those come back, "bullshit" stays hidden)
-# or "every".  The owner's question of 2026-12-12; his answer is this one line (senses_tagged_enough)
-TRANS_TAGGED_SENSES = "any"
+# A TRANSLATION ROW IS JUDGED BY THE STUDIED WORD'S OWN SENSE (the owner, 2026-12-12: "hide only the vulgar
+# associations instead of hiding the whole word"): a row that is a sense of the word's own dictionary (dict_sense >= 0)
+# is hidden only where THAT line is tagged vulgar, offensive or a slur (the pack's register.own, wordpack
+# RULE_GLOSS_ITEM_TAGS); the gloss word's own tags are not read for it, so buono keeps "good" and asino "ass" --
+# RULE_TRANS_OWN_SENSE.  A row only the sentences gave, or one whose line cannot be read (own -1, a pack built
+# before), is judged by the gloss word's tags:
+RULE_TRANS_OWN_SENSE = True
+# ON HOW MANY OF ITS SENSES the gloss language's dictionary must tag that row's word for trans_ok to hide it (the
+# pack's register.share): "any" (one is enough: before the owner's answer, it hid "good" for buono, bello and bravo),
+# "half" (at least half: "bullshit" for مزخرف stays hidden) or "every" (senses_tagged_enough)
+TRANS_TAGGED_SENSES = "half"
 # fixes.md 29 block-list: ARASAAC's categories of violence and sex join its violence and sex flags (SENSITIVE)
 RULE_SENSITIVE_CATEGORIES = True
 SENSITIVE_CATEGORIES = frozenset(("gender violence", "sexual crime", "sexual practice", "crime", "war", "weapon"))
@@ -865,15 +871,21 @@ def _register(pack, key):
 
 
 def _register_shares(pack, key):
-    """{trans: (tags, every, share)}: _register's, with the share of the senses tagged BLOCKED_TAGS (`share`; None
-    for a pack built before the column)."""
+    """{trans: (tags, every, share, own)}: _register's, with the share of the senses tagged BLOCKED_TAGS (`share`)
+    and whether the row's own sense line is so tagged (`own`: 1, 0, -1 not known); None for both in a pack built
+    before the columns."""
     try:
-        return {t: (tags or "", every or 0, float(share or 0)) for t, tags, every, share in
+        return {t: (tags or "", every or 0, float(share or 0), own) for t, tags, every, share, own in
+                pack.execute("SELECT trans, tags, every, share, own FROM register WHERE key = ?", (key,))}
+    except Exception:                                          # noqa: BLE001 -- no column, or no table
+        pass
+    try:
+        return {t: (tags or "", every or 0, float(share or 0), None) for t, tags, every, share in
                 pack.execute("SELECT trans, tags, every, share FROM register WHERE key = ?", (key,))}
     except Exception:                                          # noqa: BLE001 -- no column, or no table
         pass
     try:
-        return {t: (tags or "", every or 0, None) for t, tags, every in
+        return {t: (tags or "", every or 0, None, None) for t, tags, every in
                 pack.execute("SELECT trans, tags, every FROM register WHERE key = ?", (key,))}
     except Exception:                                          # noqa: BLE001 -- no table: today's behaviour
         return {}
@@ -896,8 +908,8 @@ def _trans(pack, key):
     # lead_with_gloss: und is "and" though fewer kept sentences say "and" than "between").
     # `register` (fixes.md 29): the gloss language's dictionary's tags of the row's word, and whether every sense has
     reg = _register_shares(pack, key)
-    return [dict(zip(("trans", "shown", "n", "dict_sense", "split"), r), register=reg.get(r[0], ("", 0, None))[:2],
-                 tagged_share=reg.get(r[0], ("", 0, None))[2])
+    return [dict(zip(("trans", "shown", "n", "dict_sense", "split"), r), register=reg.get(r[0], ("", 0, None, 0))[:2],
+                 tagged_share=reg.get(r[0], ("", 0, None, 0))[2], own_sense=reg.get(r[0], ("", 0, None, 0))[3])
             for r in pack.execute(
                 "SELECT trans, shown, n, dict_sense, split FROM trans WHERE key = ? ORDER BY rowid", (key,))]
 
@@ -1482,18 +1494,24 @@ def senses_tagged_enough(share, threshold):
 
 
 def trans_ok(t):
-    """May this translation row be shown as a meaning, a cue, an option or an answer (fixes.md 29)?  Not where the
-    gloss language's dictionary tags the row's word so on the senses TRANS_TAGGED_SENSES says ("any": it is also the
-    wrong option of other words, where nothing says which sense is meant), nor where the row came from a line its own
-    dictionary so tags (wordpack RULE_GLOSS_ITEM_TAGS writes it with share 1).  True for a pack without the table; a
-    row with no share (a pack built before it, or 0 beside such tags) is hidden at "any", else only where `every` is
-    1."""
-    tags, every = (t or {}).get("register") or ("", 0)
-    if not (RULE_BLOCK_TAGGED_GLOSS and _tagged(tags)):
+    """May this translation row be shown as a meaning, a cue, an option or an answer (fixes.md 29)?  A row that is a
+    sense of the studied word's own dictionary whose line the pack read (`own_sense` 0 or 1, RULE_TRANS_OWN_SENSE): only
+    where that line is tagged vulgar, offensive or a slur.  Any other row: not where the gloss language's dictionary
+    tags the row's word so on the senses TRANS_TAGGED_SENSES says.  True for a pack without the table; a row with no
+    share (a pack built before it, or 0 beside such tags) is hidden, whatever the threshold.  The
+    sentences filed under a hidden row go with it (make, wordstore.word_page)."""
+    t = t or {}
+    if not RULE_BLOCK_TAGGED_GLOSS:
         return True
-    share = (t or {}).get("tagged_share")
+    ds = t.get("dict_sense")
+    if RULE_TRANS_OWN_SENSE and t.get("own_sense") in (0, 1) and ds is not None and ds >= 0:
+        return t["own_sense"] == 0           # the studied word's own sense line says (the owner, 2026-12-12)
+    tags, every = t.get("register") or ("", 0)
+    if not _tagged(tags):
+        return True
+    share = t.get("tagged_share")
     if not share:
-        return not (TRANS_TAGGED_SENSES == "any" or every)
+        return False
     return not senses_tagged_enough(share, TRANS_TAGGED_SENSES)
 
 
@@ -2194,7 +2212,11 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
                 "nsent": 0}
     G = languages.get_or_default(gloss)
     L = languages.get_or_default(code)
-    trans = [t for t in _trans(pack, word["key"]) if trans_ok(t)] if pack is not None else []
+    every_row = _trans(pack, word["key"]) if pack is not None else []
+    trans = [t for t in every_row if trans_ok(t)]
+    # THE SENTENCES OF A HIDDEN PAIRING GO WITH IT (the owner, 2026-12-12: "hide only that sentence"): a sentence filed
+    # under a row trans_ok hides is never asked; the word's other sentences still are
+    hidden_rows = {t["trans"] for t in every_row if not trans_ok(t)}
     own = own_meaning(added, trans, door_gloss, gloss)
     want_trans = u["trans"] or (fold(added["meaning"], gloss) if added and added.get("meaning") else "")
     meanings = [t["shown"] for t in trans if not u["trans"] or t["trans"] == u["trans"]]
@@ -2223,6 +2245,8 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
                 continue
             if s["trans"] and s["trans"] in u["exclude"]:
                 continue
+            if s["trans"] and s["trans"] in hidden_rows:
+                continue           # filed under a hidden pairing (fixes.md 29)
             if not s["trans"] and st == "new" and not _one_sense(s):
                 continue           # unsorted: may review a word, never introduce one
             cands.append(s)

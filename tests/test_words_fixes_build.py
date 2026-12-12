@@ -901,15 +901,37 @@ class VulgarGloss(Built):
         self.assertEqual(off, "cazzo, uccello")
         self.assertEqual(got, "uccello")
         # the row the sentences give from the vulgar line: hidden by trans_ok, whatever its threshold
-        rows = {t: (tags, every, share) for t, tags, every, share in
-                c.execute("SELECT trans, tags, every, share FROM register WHERE key = 'cock'")}
-        self.assertEqual(rows.get("cazzo"), ("vulgar", 1, 1.0))
+        rows = {t: (tags, every, share, own) for t, tags, every, share, own in
+                c.execute("SELECT trans, tags, every, share, own FROM register WHERE key = 'cock'")}
+        self.assertEqual(rows.get("cazzo"), ("vulgar", 1, 1.0, 1))
         import wordgen
         cazzo = [t for t in wordgen._trans(c, "cock") if t["trans"] == "cazzo"]
         self.assertTrue(cazzo)
         for th in ("any", "half", "every"):
             with patch.object(wordgen, "TRANS_TAGGED_SENSES", th):
                 self.assertFalse(wordgen.trans_ok(cazzo[0]), th)
+
+    def test_a_row_of_a_clean_own_line_is_kept_whatever_the_gloss_word_says_elsewhere(self):
+        # the owner, 2026-12-12: buono keeps "good" though English "good" has a tagged sense; the pack says which
+        # own line each row is (register.own: 0 read and clean, 1 tagged), and trans_ok reads that alone
+        import wordgen
+        rows = [("Il pane è buono oggi.", "The bread is good today."), ("Un buono amico aiuta.", "A good friend helps."),
+                ("Questo vino è buono davvero.", "This wine is really good.")]
+        self.corpus("it", "en", rows + FILLER_IT)
+        self.dictionary("it", [(1, "buono", "adj", "good\nkind", [])])
+        self.dictionary("en", [(1, "good", "adj", "Of high quality\nA slur, in one place\nUseful\nKind", [])])
+        self.tag("en", {1: "\nslur,offensive\n\n"})
+        c = self.build("it", "en")
+        reg = {t: (share, own) for t, share, own in c.execute("SELECT trans, share, own FROM register WHERE key='buono'")}
+        self.assertEqual(reg.get("good"), (0.25, 0))
+        good = [t for t in wordgen._trans(c, "buono") if t["shown"] == "good"][0]
+        self.assertGreaterEqual(good["dict_sense"], 0)
+        for th in ("any", "half", "every"):
+            with patch.object(wordgen, "TRANS_TAGGED_SENSES", th):
+                self.assertTrue(wordgen.trans_ok(good), th)
+        with patch.object(wordgen, "RULE_TRANS_OWN_SENSE", False), patch.object(wordgen, "TRANS_TAGGED_SENSES", "any"):
+            self.assertFalse(wordgen.trans_ok(good))                        # the rule before his answer
+        self.assertEqual(self.gloss(c, "buono"), "good")
 
     def test_a_table_under_the_pages_heading_whose_entry_is_tagged_on_every_line_goes_and_the_word_stays(self):
         from test_wordpack import add_tables
@@ -997,7 +1019,7 @@ class VulgarGloss(Built):
                                                                          ("nut", "nut", 9, 2, "nut")])
         o.executemany("INSERT INTO trans (key, trans, shown, n, dict_sense, split) VALUES (?,?,?,?,0,0)",
                       [("zep", "airship", "airship", 5), ("zep", "blimp", "blimp", 2)])
-        o.execute("INSERT INTO register VALUES ('zep', 'airship', 'vulgar', 1, 1.0)")
+        o.execute("INSERT INTO register VALUES ('zep', 'airship', 'vulgar', 1, 1.0, 1)")
         for i, k in enumerate(("zep", "nut"), 1):
             o.execute("INSERT INTO sent (id, key, trans, source, src, dst, form, at, len, hit, level, words, whole, ref, "
                       "origin, others, help) VALUES (?, 'piano', 'plan', 2, 'x', 'y', 'piano', 0, 5, 'plan', 1, 1, 1, "
