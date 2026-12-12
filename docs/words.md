@@ -2069,7 +2069,9 @@ computer or device when asked, through the translators' seam (`lib/translators.p
   is kept in `<pack>.machine.part` (the same table and the translator's `ident`; emptied for another translator), so
   **Stop** keeps it, **Start again** and a restart go on from there, and the memory rule's refusal
   (`ct2translate.Refused`) ends the task `stopped` with its sentence and "What was read is kept: Start again goes on
-  from there." At the end the pack is copied, the table written into the copy (an old table dropped and the copy
+  from there." A translation program that stops under the work (a restart takes it down a moment before Parseh) is
+  asked once more after `WAIT_AGAIN` (5 s), so a restart leaves the task running in its record and it goes on at the
+  next start; a second stop ends it `stopped`, said in words. At the end the pack is copied, the table written into the copy (an old table dropped and the copy
   vacuumed first), and the copy put in place with one `os.replace`; the file's time moves, so the next sync carries
   it to every device that has it (`syncpacks.offered`'s `made_at`). A build replacing the pack meanwhile is seen (its
   time and size) and its new sentences are read in another round.
