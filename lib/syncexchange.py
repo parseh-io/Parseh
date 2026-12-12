@@ -181,6 +181,13 @@ def _db():
                 pass
         os.makedirs(os.path.dirname(path), exist_ok=True)
         conn = sqlite3.connect(path, check_same_thread=False, isolation_level=None, timeout=30)
+        # as synclog's log.sqlite: a commit is written to the WAL and returns without waiting for the disk.  In the
+        # default journal every commit waited for it (see _one_write), and under _LOCK -- so a page's request that
+        # reads this file (status, agreed, new_on_partners, elsewhere) waited behind a pull's commits, over a
+        # second on a busy spinning disk (tests/app_latency.mjs).  The file stays whole; a power cut (not a crash of
+        # Parseh) may lose the last moments' writes, as in log.sqlite, and most of them the next sync writes again
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA synchronous=NORMAL")
         conn.executescript("""
 CREATE TABLE IF NOT EXISTS pending (unit TEXT, partner TEXT, situation TEXT, mine TEXT,
   theirs TEXT, at REAL, PRIMARY KEY (unit, partner));
@@ -634,8 +641,9 @@ def agreed(uid, hsh=None):
 @contextlib.contextmanager
 def _one_write():
     """Several writes to exchange.sqlite as one transaction -> the connection.  It commits each statement by itself
-    (isolation_level=None) and every commit waits for the disk: ~0.3 s on a spinning one, so a pull that noted two
-    dozen units agreed spent 5-7 s in commits, and Remove from this device, which syncs first, took 10-20 s."""
+    (isolation_level=None) and, before the WAL (see _db), every commit waited for the disk: ~0.3 s on a spinning
+    one, so a pull that noted two dozen units agreed spent 5-7 s in commits, and Remove from this device, which syncs
+    first, took 10-20 s.  One transaction is still fewer writes to the WAL."""
     with _LOCK:
         conn = _db()
         if conn.in_transaction:
