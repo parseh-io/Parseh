@@ -99,3 +99,6 @@ html:not([data-form=narrow]) .af-two{grid-template-columns:1fr 1fr}
 .af-or{font-size:15px;margin:6px 0 4px;color:var(--dk-dim);font-weight:600}
 .af-or[hidden]{display:none}
 #s-tr .af-bigfield textarea:placeholder-shown{min-height:7.5em}
+/* the Working pill (lib/activity.js) stands clear of the steps' bar, never on Next (lib/addflow.js liftAbove) */
+.af-page #parseh-activity{bottom:calc(14px + var(--af-nav-b,0px) + env(safe-area-inset-bottom,0px));
+  right:calc(14px + var(--af-nav-r,0px))}
