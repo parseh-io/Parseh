@@ -39,8 +39,11 @@ MODELS = {
     "zh": (
         {"name": "spacy_ontonotes", "what": "the word model", "size_mb": 35,
          "files": ("features.msgpack", "weights.npz")},
+        # not in the app (a0.8.3 phase 4): the APK carries the word model and never this one, whose weights have no
+        # grant of their own to be carried (Parseh-android docs/native-sources.md "Chinese models"); counted there,
+        # the row could never say it had them, so neither offered Remove (S1) nor its true size
         {"name": "postag", "what": "the part-of-speech model", "size_mb": 41,
-         "files": ("features.pkl", "weights.npz")},
+         "files": ("features.pkl", "weights.npz"), "computer_only": True},
     ),
 }
 
@@ -51,10 +54,13 @@ def pkuseg_home():
 
 def models(code):
     """[{name, what, size_mb, path, have}] for the models `code`'s analyzer
-    downloads for itself, and [] for an analyzer that downloads nothing."""
+    downloads for itself, and [] for an analyzer that downloads nothing.  In
+    the app mode, without those a computer alone keeps (`computer_only`)."""
     home = pkuseg_home()
     out = []
     for m in MODELS.get(code, ()):
+        if m.get("computer_only") and appmode.on():
+            continue
         d = os.path.join(home, m["name"])
         # spacy_pkuseg downloads whenever the zip is missing and unpacks it
         # beside itself: both must be there, or asking for the model fetches

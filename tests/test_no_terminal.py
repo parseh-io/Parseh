@@ -274,6 +274,28 @@ class WordModels(unittest.TestCase):
         self.assertIn("get: 'getwords'", lookuppage.SCRIPT)
         self.assertEqual(lookuppage.sizes()["words:zh"]["download"], 76_000_000)
 
+    def test_in_the_app_the_row_counts_the_word_model_alone(self):
+        """The APK carries the word model and never the part-of-speech one: with the word model there, the row has
+        it (so Remove is offered, S1) and says its own 35 MB; Get never asks for the other."""
+        import os
+        from unittest import mock
+        import appmode
+        import getwords
+        import lookuppage
+        import segmenter
+        d = os.path.join(self.tmp.name, "spacy_ontonotes")
+        os.makedirs(d)
+        open(d + ".zip", "wb").close()
+        for f in ("features.msgpack", "weights.npz"):
+            open(os.path.join(d, f), "wb").close()
+        with mock.patch.dict(appmode._STATE, {"platform": "android"}):
+            self.assertEqual([m["name"] for m in segmenter.models("zh")], ["spacy_ontonotes"])
+            wm = lookuppage.word_models()["zh"]
+            self.assertTrue(wm["have"], wm)
+            self.assertEqual(wm["size"], 35_000_000)
+            self.assertEqual(getwords.plan("zh", probe=False)["download"], 35_000_000, "a Get asks for the word model alone")
+        self.assertFalse(lookuppage.word_models()["zh"]["have"], "a computer still wants both")
+
     def test_get_it_runs_the_job_and_the_models_are_there(self):
         from unittest import mock
         import segmenter

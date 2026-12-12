@@ -128,7 +128,8 @@ language with none says the example is English's.
 **Decided with the owner (2026-12-11).** *Start again* here begins the install from the start, since pip cannot
 resume, under the same name as the downloads that resume: one name for one action; its note says so (*an install
 cannot go on from where it was*, `getanalysis.STOPPED`), and what was finished before it is kept (S3). Chinese's word models (`lib/analyzer_native.py`) have *Remove* in the app
-only; a computer keeps them with this analyzer, by design (S1).
+only; a computer keeps them with this analyzer, by design (S1). In the app the row counts the word model alone (35 MB): the APK never carries the
+part-of-speech model, so it is not one of the app's (`lib/segmenter.py` `computer_only`) and Get never asks for it.
 
 LINDAT's old `/xmlui/bitstream/handle/...` addresses now answer an HTML page with status 200, which
 is why models are pinned by bitstream id, size and hash; the size and the hash catch that page.

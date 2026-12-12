@@ -564,7 +564,9 @@ def fetch_models(code, say=print):
     try:
         with _LOCK:
             if R.get("analyzer") == "spacy_pkuseg":
-                _pkuseg(R.get("model") or "spacy_ontonotes", True)
+                # the part-of-speech model too, where it is one of this Parseh's (never in the app)
+                _pkuseg(R.get("model") or "spacy_ontonotes",
+                        any(m["name"] == "postag" for m in segmenter.models(code)))
     except Exception as e:                      # the network, most likely
         say("could not fetch them: %s" % e)
         return False
