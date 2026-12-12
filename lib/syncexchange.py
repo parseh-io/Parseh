@@ -2420,6 +2420,9 @@ START_WAIT = 60.0          # seconds a session asked for waits for its first ste
 SESSION_WAIT = workstate.REMOTE_LAPSE   # seconds a session waits for the partner's next call
 ALIVE_EVERY = 10.0         # seconds a session may call nothing before the partner is told it goes on (0: never)
 _SESSIONS = {}
+# sessions.json is written (fsync'd, storeguard) under this lock of its own, never under _LOCK: a request that reads
+# the exchange's state (status() for the hub's sync line) must not wait for the disk behind a session's start or end
+_SESSIONS_FILE = threading.Lock()
 _CUR = threading.local()
 
 
@@ -2449,14 +2452,18 @@ def _saved_sessions(home):
         return {}
 
 
-def _save_session(home, partner, sid):
-    with _LOCK:
+def _save_session(s, ended=False):
+    """Session `s`'s id kept in sessions.json while it is open, dropped once it `ended` (a later session's id for the
+    same partner is left).  Called without _LOCK: by the session's own clock as it starts, by _close as it ends; a
+    session that ended before its clock kept its id is not kept (_close sets `closed` before it drops it)."""
+    home, partner, sid = s.home, s.partner, s.sid
+    with _SESSIONS_FILE:
         doc = _saved_sessions(home)
-        if doc.get(partner) == sid:
-            return
-        if sid:
+        if not ended:
+            if s.closed or doc.get(partner) == sid:
+                return
             doc[partner] = sid
-        elif partner in doc:
+        elif doc.get(partner) == sid:
             del doc[partner]
         else:
             return
@@ -2517,14 +2524,15 @@ def _open(partner, why="", sid=None, phase="starting", borrowed=False, started=N
             # a session a kill cut, open again: the partner knows it, and hears at once that it goes on
             s.called, s.last_call = True, 0.0
         _SESSIONS[key] = s
-        _save_session(s.home, partner, s.sid)
     workstate.forget_remote(s.sid)              # the partner's record of it: this side's own shows now
     threading.Thread(target=_watch, args=(s,), name="sync-session-%s" % partner[:8], daemon=True).start()
     return s
 
 
 def _watch(s):
-    """A session's clock: it ends when no step runs past its deadline; it tells the partner it goes on."""
+    """A session's clock: it ends when no step runs past its deadline; it tells the partner it goes on.  It first
+    keeps the session's id on disk, out of _LOCK (request() and _open hold it)."""
+    _save_session(s)
     while not s.stop.wait(1.0):
         now = time.monotonic()
         with _LOCK:
@@ -2602,7 +2610,7 @@ def _close(s, tell=True):
                 break
     s.work.close()
     workstate.forget_remote(s.sid)
-    _save_session(s.home, s.partner, None)
+    _save_session(s, ended=True)
 
 
 def close_sessions():
