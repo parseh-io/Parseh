@@ -167,9 +167,15 @@ A suite that is red only when four run at once still has a cause: find it as *Fl
 
 ## The known-red baseline
 
-**There is none: every suite is green** (a0.5.4, 2026-10-26), **and none is
-accepted as flaky.** A red suite in step 1 is new breakage and stops the
-release. One that is red and then green when it is run again alone is not
+**One, set aside by the owner on 2026-12-12 (a0.8.3), and none accepted as
+flaky.** `tests/test_sync_one_record.py`'s `test_1_pairing_and_the_first_sync`
+may fail with *"B went idle once, at the end"* (2 != 1) when the computer is
+heavily loaded (6 of 20 runs in four copies at once on a0.8.3; once in a plain
+unit run). Its cause is `_settle` forgetting the wait for a queued pull back
+(since a0.7.5); a partial mend is on the unmerged branch `sessid`, whose last
+commit breaks two other sync suites. That red, with that assertion, is reported
+and does not stop a release; any other red in that suite, or anywhere else, is
+new breakage and stops the release. One that is red and then green when it is run again alone is not
 "flaky, accepted": it has a cause nobody has found yet (*Flaky tests*, below).
 
 It was not always so. Three suites were red from a0.3.0 to a0.4.3 —
