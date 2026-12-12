@@ -81,9 +81,17 @@ assert(after.secs['2'] && !after.secs['1'],
        'the section opens at the paragraph it was asked for, not the one before it');
 
 await py(`
-import subprocess, sys
+import os, pathlib, subprocess, sys
 subprocess.run([sys.executable, 'lib/tex2html.py', '--book', sys.argv[1]], check=True,
                stdout=subprocess.DEVNULL)
+# the reader climbs out of its own folder to the repository's lib/; where the temporary folder and the checkout share
+# the first folders of their paths (a worktree under ~/.cache, TMPDIR there too) the climb stops short of the root and
+# lands on an address none of the bases below serves, so the page has no Parseh. Written as the server's own /lib/,
+# as tests/mobile_harness.py's built_reader does
+out = pathlib.Path(sys.argv[1]) / 'reader'
+climb = os.path.relpath(os.getcwd(), str(out)).replace(os.sep, '/') + '/'
+for page in out.glob('*.html'):
+    page.write_text(page.read_text(encoding='utf-8').replace(climb, '/'), encoding='utf-8')
 `, BOOK);
 
 /* ---------------- served the way serve.py serves it ---------------------- */
