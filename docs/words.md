@@ -2414,6 +2414,62 @@ log:
 The pack card's line (lane 2, F2) reads `over` and the numbers: "509 of 875 meanings are words like "non" or
 "il"", with an action where the pack's `bridge` names a missing piece.
 
+### Compounds found in every sentence (a0.8.4, rules 4; the builder's side of D, B, C and E)
+
+How the builder writes the three sections above (`lib/wordpack.py`; every rule on its own constant).
+
+- **Which compounds (D1, `cpd_build`).** The dictionary's expressions (`expression_list`: multi-word headwords and
+  the separable verbs) that are words of the pack, indexed by their first piece. A sentence's words (`sent_toks`)
+  are matched longest first, the pieces together preferred to the pieces apart (`MULTI_GAP` words between them at
+  most, a separable verb's particle after its verb), no word in two finds (`cpd_finds`). Every spaced language reads
+  the same way; an unspaced one has its compounds as one token already.
+- **Is it there? (`cpd_carried`)** A find is the compound only where the sentence carries it: a sentence nobody
+  translated where its pieces stand together; a translated one where the translation holds a word naming one of the
+  compound's meanings (its dictionary gloss, or English's tables for a pair without English: `cpd_named`), a form of
+  it counting (`kin`: the first `KIN_SHARE` 0.6 of the shorter word's letters, four at least: rinunciare and
+  rinuncerà); where nothing names its meanings, where the alignment links the compound to a content word. Elsewhere
+  the pieces are words of their own in that sentence (*he gave the order* is دادن and سفارش).
+- **The compound's own sentences (D2).** `multis` looks for each expression in the pivoted pairs too
+  (`pivot_finds`), and `pivoted` gives a compound pivot sentences as a single word gets them, so a compound of a thin
+  pair (fa-it: 271 direct pairs) has sentences. A compound word is created where its pool or its pivots hold it.
+- **No card of a piece (D3, `piece_here`).** A word's card does not take a sentence where every occurrence of the word
+  is inside a carried compound ("inside an expression" in `has.left_to_meaning`); its solo sentences likewise.
+- **The table and the word list (D6, `compounds_pass`).** At the end of the build every sentence is read again: a
+  `compound` row per piece of each carried compound that is a word of the pack, `others` with the compound's key in
+  place of its pieces, and a help that stood on a piece becomes the compound's (`at`/`len`/`pieces`).
+- **The help's meaning (E3, `help_meaning`, RULE_HELP_FROM_SENTENCE).** The word's senses, its dictionary gloss's
+  first, then its translations (the dictionary's first, most sentences first): the first whose word the alignment
+  links to the help in this sentence (a form of it counting, `kin`), else the linked words as the translation writes
+  them; without links, the first sense the translation holds; else none, and the help is not given.
+
+**Through English (B, RULE_ALIGN_THROUGH_ENGLISH).** A pair without English whose xx-en and en-yy are here
+(`bridge_pieces`) trains two English models in `bridge_pass` -- xx→en on the pivots' first legs, the direct pairs'
+English found by Tatoeba's numbers (`en_by_src`, `en_by_dst`) and `BRIDGE_PER_WORD` (24) pairs of each pack word;
+en→yy on the pivots' second legs and the pairs of the English words met -- `BRIDGE_PAIRS` (110 000) each at most,
+English's function words left out of the middle sentence (`mid_keys`), each seeded by English's tables
+(`bridge_table_seeds`: سفارش دادن to order, order to ordinare). A sentence pair with an English sentence between its
+sides (a pivot through English, a direct pair found by number) is aligned leg by leg, a link kept where the two
+chain (`wordalign.Bridge.chain`); any other by the pair's own model, trained on its direct pairs and its pivots
+(`TRAIN_PIVOTS` 50 000, RULE_ALIGN_PIVOTS: both count against `ALIGN_MIN_PAIRS`) and seeded through English
+(`Bridge.seed`, the composed table) and by English's tables (C4). A compound is one token in both models.
+
+**English's tables name the senses (C, RULE_TABLES_BRIDGED).** For a pair without English whose dictionary does not
+gloss in the gloss language, two words in one table of an English entry translate each other (`bridged_senses_of`):
+سفارش is ordine, ordinazione; دادن dare; سفارش دادن ordinare. They are the word's senses (`has.translation_tables`
+"bridged", `has.senses_by` "tables+corpus"), named as a dictionary's senses are; the sentences add what they
+plainly agree on.
+
+**The gloss language's function words (E1, RULE_FUNCTION_WORDS_WIDE).** They are counted on the largest corpus here
+that holds the gloss language (`FUNCTION_SAMPLE` 60 000 of its sentences), where it is larger than the pair's own:
+fa-it's Italian on en-it. Else on the pair's own sentences where they reach `STOP_MIN_CORPUS`; else `_GLUE` (the
+prepositions and articles; not the frequency list, whose commonest words are pronouns and verbs a small pair's
+sentences rightly give: English "he" is Persian او). `has.function_words` names the source ("en-it", "corpus",
+"glue").
+The pair's own index counts its pivots' sentences too. **No meaning is a function word (E2, RULE_FUNCTION_NAMED)**
+unless the dictionary or English's tables name it (`dict_sense` ≥ 0) or it is a phrase; a word that is a function
+word itself (its part of speech a pronoun, preposition, conjunction, determiner, particle, adverb or interjection:
+English "he" is Persian او) keeps what its sentences say.
+
 ### A level inside a topic; a book's or a video's sentences as the questions (a0.8.1, lane F: workstream 10)
 
 - **The filter.** `wordspage._filter_of` reads `levels` as a range ("2-3", as before), the levels ticked ("1,3") or a

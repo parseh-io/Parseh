@@ -281,6 +281,9 @@ class GlossIndex:
         self.df = {}
         self.n = 0
         self._stop = None
+        # a0.8.4 (E1): the gloss language's function words counted on a larger source than this corpus (the
+        # builder's: the largest corpus here that holds the language, its frequency list, wordpack._GLUE)
+        self.wide = None
         self._cache = {}
         self._lk = _lookup()
         if self.english:
@@ -390,8 +393,19 @@ class GlossIndex:
             self._closed = frozenset(got)
         return self._closed
 
+    def set_function_words(self, words):
+        """The gloss language's function words from a larger source (a0.8.4, E1): their keys stand for this
+        corpus's commonest from now on."""
+        self.wide = frozenset(k for k in (self.fold(w) for w in words) if k)
+        self._stop = None
+        self.__dict__.pop("_closed", None)
+
     def stop(self):
-        """The commonest keys: the gloss language's function words."""
+        """The commonest keys: the gloss language's function words.  Counted on a larger source where the builder
+        gave one (set_function_words); else on this corpus, where it is large enough; else English's noise (the
+        builder gives another gloss language its frequency list's or wordpack._GLUE's, function_words_wide)."""
+        if self._stop is None and self.wide:
+            self._stop = self.wide | (frozenset(self.fold(w) for w in _EN_NOISE) if self.english else frozenset())
         if self._stop is None and self.n < STOP_MIN_CORPUS:
             # a corpus this small cannot tell its function words from the rest
             self._stop = self.noise()

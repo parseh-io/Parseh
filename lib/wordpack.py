@@ -62,7 +62,14 @@ PACK_FORMAT = 3
 # `reading` table, the words of its sentences the transliteration line leaves unread, with the analyzer's reading
 # of them where the analyzer was installed (RULE_READINGS).  A pack of rules 2 has no such table and is read as it
 # is: its line has the table of affix sounds and no analyzer's readings.
-PACK_RULES = 3
+# 4 (a0.8.4, TODOs/PROMPT-a0.8.4-words-alignment-and-compounds.md): a meaning comes from its sentence and a compound is
+# one word wherever it stands -- every translated pair trains the alignment, a pair without English is aligned and
+# given its senses through English, the gloss language's function words come from a large source, a help shows the
+# meaning its sentence gives, and each sentence's compounds are written in `compound`, named in `others` and never
+# asked as pieces; the pack measures itself (meta `check`, and `bridge` for a pair without English).  Nothing is
+# taken away: a pack of rules 3 is read as it is (no `compound` table: its pieces are words of their own), and called
+# behind.
+PACK_RULES = 4
 # WHAT A PACK BUILT BY OLDER RULES LACKS, in the learner's words: one sentence per rules number it is below
 # (wordjobs.pack_state's "why").  Joined when it lacks more than one.
 RULES_LACKED = {
@@ -70,6 +77,7 @@ RULES_LACKED = {
     2: "before Parseh's a0.8.3 rules for meanings, sentences and pictures",
     3: "before Parseh gave back the meanings that only the sentences show and read more of the words in the "
        "transliteration line",
+    4: "before Parseh took each meaning from its sentence and read compound verbs as one word",
 }
 
 # THE SOURCES OF A SENTENCE, `sent.source`, most trusted first (wordgen.SOURCES names them, the learner's
@@ -321,6 +329,38 @@ ALIGN_MIN_FREE_MB = 1000
 # a translation model learns nothing from a handful of sentences
 ALIGN_MIN_PAIRS = 2000
 
+# a0.8.4: A MEANING COMES FROM ITS SENTENCE, AND A COMPOUND IS ONE WORD WHEREVER IT STANDS
+# (TODOs/PROMPT-a0.8.4-words-alignment-and-compounds.md; docs/words.md "A compound in a sentence", "Which word went
+# where", "The pack checks itself").  Each rule on its own constant, its default beside it.
+# D: a compound of the pack (a word of several words, or a separable verb) is found in every sentence the pack keeps,
+# its pieces in order (seq_at), and is one word there: one key for the aligner, one key in the sentence's word list,
+# no card of a piece on that sentence, the harder word the compound and never a piece (default on)
+RULE_COMPOUND_IN_SENTENCE = True
+# B1: the pivot pairs' two ends train the model too, and count with the rest against ALIGN_MIN_PAIRS (default on)
+RULE_ALIGN_PIVOTS = True
+TRAIN_PIVOTS = 50000         # the pivot pairs taken at most (Persian-Italian has 7,759)
+# B2: a pair without English is aligned through English where xx-en's and en-yy's sentences are here (default on)
+RULE_ALIGN_THROUGH_ENGLISH = True
+BRIDGE_PER_WORD = 24         # each pack word's pairs (each English word's) read from the English corpora ...
+BRIDGE_PAIRS = 110000        # ... and a corpus's pairs at most (the investigation trained on 92,663 and 110,000)
+# C: a pair without English takes its senses from English Wiktionary's translation tables where they name both of
+# its languages (default on)
+RULE_TABLES_BRIDGED = True
+# E1: the gloss language's function words are counted on the largest corpus here that holds that language, else its
+# frequency list, else _GLUE; the gloss pass reads every translated sentence the pack draws from (default on)
+RULE_FUNCTION_WORDS_WIDE = True
+FUNCTION_SAMPLE = 60000      # the sentences of that corpus they are counted on
+# E2: a function word of the gloss language is a meaning only where a dictionary or a table names it (default on)
+RULE_FUNCTION_NAMED = True
+# E3: a help's meaning is the one its sentence gives; none, and the sentence takes no help (default on)
+RULE_HELP_FROM_SENTENCE = True
+# F: the limits over which the pack card says the pack's meanings or helps are not to be trusted
+CHECK_LIMITS = {"meanings": 0.05, "helps": 0.05}
+CHECK_EXAMPLES = 3
+# two gloss keys are one word's forms where they share this much of the shorter one's letters (cpd_carried, the
+# help's meaning): Italian's rinunciare and rinuncerà share 6 of 9
+KIN_SHARE = 0.6
+
 
 # THE MEASURE'S HOOK (tests/words_eval, the brief's workstream 0.2): a measurement sets TRACE to a
 # {key: Counter} before a build, and each step that turns a sentence away from a word counts it there under
@@ -492,6 +532,11 @@ CREATE TABLE register (key TEXT NOT NULL, trans TEXT NOT NULL DEFAULT '', tags T
 -- sounds leave unread (`at`, `len` in src), with the analyzer's reading of it in `sound`, '' where the analyzer was
 -- not installed or did not read it (wordgen.pack_readings; RULE_READINGS)
 CREATE TABLE reading (src_h INTEGER NOT NULL, at INTEGER NOT NULL, len INTEGER NOT NULL, sound TEXT NOT NULL DEFAULT '');
+-- a0.8.4 (rules 4): every compound of the pack standing in a sentence, a row per piece (docs/words.md "A compound in a
+-- sentence"); a pack built before has none, and its pieces are words of their own
+CREATE TABLE compound (sent INTEGER NOT NULL, key TEXT NOT NULL, nth INTEGER NOT NULL DEFAULT 0,
+                       at INTEGER NOT NULL, len INTEGER NOT NULL);
+CREATE INDEX compound_ix ON compound(sent);
 CREATE INDEX form_ix ON form(form);
 CREATE INDEX form_key_ix ON form(key);
 CREATE INDEX trans_ix ON trans(key);
@@ -763,7 +808,7 @@ def about(code, gloss):
 class _Word:
     """One word while the pack is being built."""
     __slots__ = ("key", "head", "pos", "entries", "count", "rank", "level", "multi",
-                 "forms", "pool", "in_pool", "freq")
+                 "forms", "pool", "in_pool", "freq", "pivot_finds")
 
     def __init__(self, key, head):
         self.key, self.head = key, head
@@ -776,6 +821,7 @@ class _Word:
         self.pool = []
         self.in_pool = set()        # the `dup` of each sentence in the pool (push)
         self.freq = None
+        self.pivot_finds = 0        # a compound's finds in the pivoted pairs (multis, a0.8.4)
 
 
 # What a form table's note says about a form nobody writes today: such a
@@ -963,6 +1009,12 @@ class _Builder:
         self.lens = lengths_from({})          # Italian's, until the corpus's own are read
         self._early = {}
         self.why = TRACE
+        # a0.8.4: the compounds of the pack (cpd_build), the alignment through English (bridge_pass) and what it
+        # had (meta `bridge`), the pieces the caller could not get ({id: why}, build's `missing`)
+        self._cpd_first, self._cpd_seqs, self._cpd_named, self._apart_rev = {}, {}, {}, {}
+        self.cpd_seen = set()
+        self.bridge, self.gx_en, self.en_by_src, self.en_by_dst = None, None, {}, {}
+        self.bridge_meta, self.missing, self.bridged, self.bridged_sentences = {}, None, False, 0
 
     def lost(self, key, step, n=1):
         """A sentence of `key`'s turned away by `step` (one of STEPS): counted for a measurement only."""
@@ -1123,6 +1175,7 @@ class _Builder:
             self.say("  words of several words (%.0fs)" % (time.time() - t0))
             self.multis(step[3])
         self.load_helps()
+        self.cpd_build()
         free = _available_mb()
         if free is not None and free < ALIGN_MIN_FREE_MB:
             # the model's tables take a few hundred megabytes: a device short of memory
@@ -1286,13 +1339,84 @@ class _Builder:
 
     def gloss_pass(self, at):
         """The gloss language's counts, for telling a translation from a word
-        that is everywhere: one pass, no text kept."""
+        that is everywhere: one pass, no text kept.  Every translated sentence the pack
+        draws from (E1, a0.8.4): the direct pairs, the outside collections' and the pivots'
+        far ends; and the gloss language's function words from the largest corpus here
+        that holds it (function_words)."""
         self.gx = self.ws.GlossIndex(self.G.code)
         total = self.c.execute("SELECT COUNT(*) FROM pair").fetchone()[0] or 1
-        for i, (dst,) in enumerate(self.c.execute("SELECT dst FROM pair")):
+        if RULE_FUNCTION_WORDS_WIDE and self.pivots:
+            total += self.c.execute("SELECT COUNT(*) FROM pivot").fetchone()[0] or 0
+        q = "SELECT dst FROM pair" + (" UNION ALL SELECT dst FROM pivot"
+                                      if RULE_FUNCTION_WORDS_WIDE and self.pivots else "")
+        for i, (dst,) in enumerate(self.c.execute(q)):
             if i % 5000 == 0:
                 at(i / float(total))
             self.gx.add(dst)
+        if RULE_FUNCTION_WORDS_WIDE:
+            self.function_words_wide()
+
+    def function_words_wide(self):
+        """E1: the gloss language's FUNCTION_WORDS commonest words, counted on the largest corpus here that holds
+        the language (on FUNCTION_SAMPLE of its sentences), where it is larger than this pair's; else this pair's
+        own, where it is large enough (STOP_MIN_CORPUS); else wordpack._GLUE.  `has.function_words` says which."""
+        G = self.G
+        own = self.gx.n
+        best, size = None, own
+        try:
+            names = os.listdir(self.corpus.CORPUS_DIR)
+        except OSError:
+            names = []
+        for name in sorted(names):
+            if not name.endswith(".db") or name.endswith(".words.db"):
+                continue
+            pair = name[:-3].split("-")
+            if len(pair) != 2 or G.code not in (pair[0].split(".")[0], pair[1]):
+                continue
+            path = os.path.join(self.corpus.CORPUS_DIR, name)
+            if os.path.abspath(path) == os.path.abspath(self.corpus.path_for(self.L.key, G.code)):
+                continue
+            try:
+                c = _ro(path)
+                n = int(dict(c.execute("SELECT key, value FROM meta")).get("pairs") or 0) or \
+                    c.execute("SELECT COUNT(*) FROM pair").fetchone()[0]
+                c.close()
+            except (sqlite3.Error, ValueError):
+                continue
+            if n > size:
+                best, size = (path, "src" if pair[0].split(".")[0] == G.code else "dst", name[:-3]), n
+        words = None
+        if best is not None:
+            gx = self.ws.GlossIndex(G.code)
+            c = _ro(best[0])
+            try:
+                for (t,) in c.execute("SELECT %s FROM pair LIMIT ?" % best[1], (FUNCTION_SAMPLE,)):
+                    gx.add(t)
+            finally:
+                c.close()
+            top = sorted(gx.df.items(), key=lambda kv: (-kv[1], kv[0]))[:self.ws.FUNCTION_WORDS]
+            self.gx.wide = frozenset(k for k, _n in top)
+            self.gx._stop = None
+            self.has["function_words"] = best[2]
+            return
+        if own >= self.ws.STOP_MIN_CORPUS:
+            self.has["function_words"] = "corpus"
+            return
+        # (not the language's frequency list: its commonest words are pronouns and verbs too, which a small pair's
+        # sentences give as meanings -- English "he" is Persian او -- and nothing else here would)
+        if _GLUE.get(G.code):
+            words = sorted(_GLUE[G.code])
+            self.has["function_words"] = "glue"
+        if words:
+            self.gx.set_function_words(words)
+
+    def function_words(self):
+        """The gloss language's function words: stop() and _GLUE's (E2)."""
+        got = self.__dict__.get("_fw")
+        if got is None:
+            got = self._fw = self.gx.stop() | frozenset(
+                k for k in (self.gx.fold(x) for x in _GLUE.get(self.G.code, ())) if k)
+        return got
 
     def load_words(self, at):
         L, lk = self.L, self.lookup
@@ -2705,6 +2829,220 @@ class _Builder:
                 out.append((ek, idx))
         return out
 
+    # -- a compound is one word wherever it stands (a0.8.4, D) ----------
+    def cpd_build(self):
+        """The compounds of the pack, indexed by their first piece's key (D1): every expression of the dictionary
+        (expression_list) that is a word of the pack once `multis` has run -- a word of several words, or a
+        separable verb (anrufen) whose pieces stand apart.  {first piece: [(compound key, piece keys, apart ok)]};
+        empty where RULE_COMPOUND_IN_SENTENCE is off, for an unspaced language (its segmenter cuts a word whole) and
+        without a dictionary."""
+        self._cpd_first, self._cpd_seqs, self._cpd_named = {}, {}, {}
+        self._apart_rev = {sp: j for j, sps in self.apart.items() for sp in sps}
+        self.cpd_seen = set()
+        if not RULE_COMPOUND_IN_SENTENCE or self.dict is None or not self.L.spaced:
+            return
+        for ek, head, ids, multi, seqs, spellings in self.expression_list():
+            if ek not in self.words:
+                continue
+            verb = not multi or not RULE_EXPRESSION_ADJACENT or any(
+                self.entries.get(x, ("", ""))[1] == "verb" for x in ids)
+            for seq in seqs:
+                if len(seq) < 2:
+                    continue
+                self._cpd_seqs.setdefault(ek, []).append(seq)
+                self._cpd_first.setdefault(seq[0], []).append((ek, seq, verb))
+
+    def sent_toks(self, src):
+        """A sentence's folded words in order, each place it has one (the corpus's `tok` keeps each word once): the
+        text's words as the builder folds them, with the joins the reader makes (`apart`: می کنم is میکنم)."""
+        if not self.L.spaced:
+            return [x for x in self.words_of(src) if x]
+        lk, L = self.lookup, self.L
+        fs = [x for x in (self.fold(lk._bare(t, L)) for t in L.split_words(src)) if x]
+        rev = self._apart_rev
+        if not rev:
+            return fs
+        out, i = [], 0
+        while i < len(fs):
+            j = rev.get(fs[i] + " " + fs[i + 1]) if i + 1 < len(fs) else None
+            if j:
+                out.append(j)
+                i += 2
+            else:
+                out.append(fs[i])
+                i += 1
+        return out
+
+    def _seq_from(self, toks, i, seq, gap=MULTI_GAP):
+        """seq_at anchored at word i: the indexes of the pieces, or None."""
+        pk = self.part_key
+        idx = [i]
+        for want in seq[1:]:
+            j = idx[-1]
+            nxt = next((x for x in range(j + 1, min(j + 2 + gap, len(toks)))
+                        if toks[x] == want or pk(toks[x]) == want), None)
+            if nxt is None:
+                return None
+            idx.append(nxt)
+        return idx
+
+    def cpd_finds(self, toks):
+        """[(compound key, [indexes into toks])], in the order they stand: the compounds of the pack whose pieces
+        stand in this sentence in order, together, or apart (MULTI_GAP words between two at most) for a verb.  The
+        longer first, then the one together; no word is a piece of two."""
+        first = self._cpd_first
+        if not first or len(toks) < 2:
+            return []
+        pk = self.part_key
+        cands = []
+        for i, t in enumerate(toks):
+            for k in {t, pk(t)}:
+                for ek, seq, verb in first.get(k, ()):
+                    idx = self._seq_from(toks, i, seq)
+                    if idx is None:
+                        continue
+                    together = idx[-1] - idx[0] == len(idx) - 1
+                    if together or verb:
+                        cands.append((-len(seq), not together, i, ek, idx))
+        out, used = [], set()
+        for _n, _apart, _i, ek, idx in sorted(cands):
+            if used & set(idx):
+                continue
+            used |= set(idx)
+            out.append((ek, idx))
+        out.sort(key=lambda x: x[1][0])
+        return out
+
+    def cpd_named(self, ek):
+        """The gloss keys that name the compound's meanings, function words off: its dictionary senses where they
+        are in the gloss language, and English's translation tables in the gloss language (C).  Cached."""
+        got = self._cpd_named.get(ek)
+        if got is None:
+            ks = set()
+            if self.dict_gloss:
+                ks |= set(self.expr_keys_of(ek))
+            if self.tables is not None and self.G.code != "en":
+                for _n, text in self.bridged_senses_of([ek]) if self.bridged else self.tables_by_entries(ek):
+                    ks |= self.gx.keys(text)
+            got = self._cpd_named[ek] = frozenset(ks - self.gx.stop())
+        return got
+
+    def tables_by_entries(self, ek):
+        """An English compound's tables in the gloss language (en-it's "give up": rinunciare): [(line, text)]."""
+        ids = (getattr(self, "_expr_ids", None) or {}).get(ek)
+        if not ids or not self.tr_senses:
+            return []
+        keep = self.line_pos, self.line_tier, getattr(self, "line_src", {})
+        try:
+            return self._tables_of(list(ids))
+        finally:
+            self.line_pos, self.line_tier, self.line_src = keep
+
+    @staticmethod
+    def kin(a, b):
+        """Two gloss keys that are one word's forms: equal, or (an unstemmed gloss language) sharing the first
+        KIN_SHARE of the shorter's letters, four at least (ordinare and ordinato, rinunciare and rinuncerà)."""
+        if a == b:
+            return True
+        n = min(len(a), len(b))
+        if n < 5:
+            return False
+        p = 0
+        while p < n and a[p] == b[p]:
+            p += 1
+        return p >= max(4, math.ceil(KIN_SHARE * n))
+
+    def cpd_carried(self, ek, dst, together, linked=None):
+        """Does a sentence carry the compound found in it (D1)?  One nobody translated: where its pieces stand
+        together.  A translated one: where its translation holds a word that names one of the compound's meanings
+        (cpd_named), or, where nothing names them, where the alignment links the compound (one token) to a word of
+        the translation that is no function word (`linked`, those words' keys).  Else its pieces are words of
+        their own there."""
+        if not dst:
+            return together
+        named = self.cpd_named(ek)
+        if named:
+            dk = self.gx.keys(dst)
+            return any(self.kin(a, b) for a in named for b in dk)
+        if linked:
+            return bool(set(linked) - self.gx.stop())
+        return False
+
+    def toks_finds(self, src):
+        """(sent_toks, cpd_finds) of a sentence, kept for the build (a sentence is read by each of its words)."""
+        memo = self.__dict__.setdefault("_tf_memo", {})
+        got = memo.get(src)
+        if got is None:
+            toks = self.sent_toks(src)
+            got = (toks, self.cpd_finds(toks))
+            if len(memo) < 200000:
+                memo[src] = got
+        return got
+
+    def piece_here(self, s, w):
+        """The compound a word stands inside in this sentence, where every place it has there is a piece of one the
+        sentence carries (D3: no card asks a piece of a compound in its sentence); None.  Never for the compound's
+        own card."""
+        if not self._cpd_first or not s.get("src"):
+            return None
+        toks, finds = self.toks_finds(s["src"])
+        if not finds:
+            return None
+        mine = [i for i, t in enumerate(toks) if t in w.forms or t == w.key or self.part_key(t) == w.key]
+        if not mine:
+            return None
+        inside = {}
+        for ek, idx in finds:
+            if ek == w.key:
+                return None
+            for i in idx:
+                inside[i] = (ek, idx)
+        if not all(i in inside for i in mine):
+            return None
+        dst = s.get("dst") or ""
+        links = None
+        for i in mine:
+            ek, idx = inside[i]
+            together = idx[-1] - idx[0] == len(idx) - 1
+            linked = None
+            if dst and not self.cpd_named(ek):
+                if links is None:
+                    links = self.links_of(toks, dst, self.english_of(s), finds) or ()
+                linked = links[1].get(ek) if links else None
+            if not self.cpd_carried(ek, dst, together, linked):
+                return None
+        return inside[mine[0]][0]
+
+    def cpd_in(self, src, dst, en=None):
+        """[(compound key, [(at, len)] of its pieces in src, together)] that this sentence carries (D1)."""
+        if not self._cpd_first:
+            return []
+        toks, finds = self.toks_finds(src)
+        if not finds:
+            return []
+        out = []
+        links = None
+        for ek, idx in finds:
+            together = idx[-1] - idx[0] == len(idx) - 1
+            linked = None
+            if dst and not self.cpd_named(ek):
+                if links is None:
+                    links = self.links_of(toks, dst, en, finds) or ()
+                linked = links[1].get(ek) if links else None
+            if not self.cpd_carried(ek, dst, together, linked):
+                continue
+            places, start = [], 0
+            for i in idx:
+                got = self.locate(src, toks[i], None, start=start)
+                if got is None:
+                    places = None
+                    break
+                places.append(got)
+                start = got[0] + got[1]
+            if places:
+                out.append((ek, places, together))
+        return out
+
     def multis(self, at):
         """The dictionary's expressions, found in the sentences (give up, دوست داشتن, anrufen's pieces).
         Bounded per expression, never for all of them together: each is looked for in at most MULTI_SAMPLE
@@ -2782,8 +3120,40 @@ class _Builder:
                         seen_pairs[pid] = (src, toks, " ".join(parts) if together else parts, set(parts), True)
                     if len(seen_pairs) >= enough:
                         break
-            self.multi_read[ek] = checked
-            if not seen_pairs:
+            # D1 (a0.8.4): THE PIVOTED PAIRS TOO.  Persian-Italian has 271 direct pairs and 7,759 pivoted ones: an
+            # expression looked for in the direct ones only was found 17 times and kept once.  Its pivoted finds
+            # are counted (`pivot_finds`); its sentences come from them in per_word (pivoted)
+            pivot_finds, p_checked = 0, 0
+            if RULE_COMPOUND_IN_SENTENCE and self.pivots and len(seen_pairs) < enough:
+                p_read = set()
+                for seq in seqs:
+                    if len(seen_pairs) + pivot_finds >= enough or p_checked >= MULTI_SAMPLE:
+                        break
+                    rare = min(seq, key=lambda k: sum(df.get(f, 0) for f in forms_of(k)))
+                    fs = forms_of(rare)
+                    if not fs:
+                        continue
+                    for pvid, src in self.c.execute(
+                            "SELECT p.id, p.src FROM ptok t JOIN pivot p ON p.id = t.pivot_id WHERE t.word IN (%s) "
+                            "LIMIT ?" % ",".join("?" * len(fs)), fs + [MULTI_SAMPLE - p_checked]):
+                        if pvid in p_read:
+                            continue
+                        p_read.add(pvid)
+                        p_checked += 1
+                        toks = [x for x in (self.fold(t) for t in src.split()) if x]
+                        joined = " ".join(toks)
+                        if not any(p.search(joined) for p in pats):
+                            idx = self.seq_at(toks, seq)
+                            if idx is None:
+                                continue
+                            if idx[-1] - idx[0] != len(idx) - 1 and RULE_EXPRESSION_ADJACENT and multi and not any(
+                                    self.entries.get(x, ("", ""))[1] == "verb" for x in ids):
+                                continue
+                        pivot_finds += 1
+                        if len(seen_pairs) + pivot_finds >= enough:
+                            break
+            self.multi_read[ek] = checked + p_checked
+            if not seen_pairs and not pivot_finds:
                 continue
             w = self.words.get(ek) if not multi else None
             if w is None:
@@ -2793,7 +3163,8 @@ class _Builder:
                 w.entries = sorted(ids)
                 w.pos = self.entries[w.entries[0]][1]
                 w.forms = set(spellings) if multi else {ek}
-                w.count = max(1, int(round(len(seen_pairs) * bound / float(max(checked, 1)))))
+                w.count = max(1, int(round((len(seen_pairs) + pivot_finds) * bound
+                                           / float(max(checked + p_checked, 1)))))
                 w.rank = len(self.counts) - bisect.bisect_right(self.counts, w.count) + 1
                 w.level = level_of(w.rank)
             for pid, (src, toks, v, vparts, by_keys) in seen_pairs.items():
@@ -2805,7 +3176,8 @@ class _Builder:
                     continue
                 s = self.score([frank.get(t, 1 << 20) for t in rest], n)
                 self.push(w, (-s, pid, BY_KEYS if by_keys else -1, n, hash(frozenset(toks)), v, ()))
-            if w.pool and ek not in self.words:
+            w.pivot_finds = pivot_finds
+            if (w.pool or pivot_finds) and ek not in self.words:
                 self.words[ek] = w
                 found += 1
         self.has["multi"] = found
@@ -2828,7 +3200,7 @@ class _Builder:
         self.has["senses_by"] = "dictionary+corpus" if self.dict_gloss else "corpus"
         self.load_tables()
         # the tables until load_helps reads the gloss language's dictionary backwards (core_moves asks first)
-        self.en_senses = self.tr_senses
+        self.en_senses = self.tr_senses or self.bridged
 
     def load_helps(self):
         G = self.G
@@ -2859,7 +3231,7 @@ class _Builder:
         self.load_pictograms()
         self.load_backward()
         # an English word's senses in the gloss language: the tables, else the backward reading
-        self.en_senses = self.tr_senses or bool(self.backward)
+        self.en_senses = self.tr_senses or self.bridged or bool(self.backward)
         self.load_chunks()
 
     def load_pictograms(self):
@@ -2955,9 +3327,23 @@ class _Builder:
                     self.tables = c
                 else:
                     c.close()
+        elif RULE_TABLES_BRIDGED and L.code != "en" and not self.dict_gloss:
+            # C (a0.8.4): A PAIR WITHOUT ENGLISH.  English's tables list words of many languages under one English
+            # sense, so two words in the same table translate each other (سفارش دادن and ordinare under "order":
+            # to request some product or service); a table that names the word and words of the gloss language is
+            # a sense of the word (bridged_senses_of)
+            p = self.lookup.path_for("en")
+            if os.path.isfile(p):
+                c = _ro(p)
+                if has_lang(c, L.code) and has_lang(c, G.code):
+                    self.tables, self.bridged = c, True
+                else:
+                    c.close()
         if self.tables is not None:
-            self.has["translation_tables"] = "senses" if self.tr_senses else "confirm"
-            self.has["senses_by"] = "tables+corpus" if self.tr_senses else self.has["senses_by"]
+            self.has["translation_tables"] = ("bridged" if self.bridged else "senses" if self.tr_senses
+                                              else "confirm")
+            self.has["senses_by"] = ("tables+corpus" if (self.tr_senses or self.bridged)
+                                     else self.has["senses_by"])
 
     def table_senses(self, w):
         """[(line, text)] for an English word glossed in another language: per table, its words
@@ -2972,6 +3358,12 @@ class _Builder:
         form of are read (base_entries), as base_gloss reads a dictionary's base word.  Where neither
         has one, the gloss language's own dictionary is read backwards (backward_senses)."""
         self.line_pos, self.line_tier = {}, {}
+        if self.bridged:
+            keys = [w.key]
+            if w.entries and not w.multi:
+                # A FORM TAKES ITS BASE WORD'S TABLES, here through its own dictionary's form rows
+                keys += [self.fold_head(self.entries[e][0]) for e in self.base_entries(w) if e in self.entries]
+            return self.bridged_senses_of(keys)
         if not w.entries:
             return []
         out = self._tables_of(w.entries) if self.tr_senses else []
@@ -2982,6 +3374,61 @@ class _Builder:
         if not out:
             out = self.backward_senses(w)
         return out
+
+    def bridged_senses_of(self, keys):
+        """[(line, text)] of a word of a pair without English (C, RULE_TABLES_BRIDGED): each table of English's
+        dictionary (one sense of an English entry, or the table under its heading) that names the word (any of
+        `keys`, folded as the tables fold) and words of the gloss language, those words its text ("ordinare").  The
+        lines are numbered in the tables' order, the English entries' in id order; the English sense each stands
+        under is kept as its origin (`line_origin`).  Cached per word."""
+        keys = [k for k in dict.fromkeys(keys) if k]
+        memo = self.__dict__.setdefault("_bridged_memo", {})
+        mk = tuple(keys)
+        if mk in memo:
+            got, pos, origin = memo[mk]
+            self.line_pos, self.line_tier, self.line_src = dict(pos), {}, {}
+            self.line_origin = dict(origin)
+            return list(got)
+        self.line_pos, self.line_tier, self.line_src, self.line_origin = {}, {}, {}, {}
+        out, pos, origin = [], {}, {}
+        if self.tables is not None and keys:
+            lk = self.lookup
+            forms = set(keys)
+            for k in keys:
+                f = lk._fold(k, self.L)
+                if f:
+                    forms.add(f)
+            groups, order = {}, []
+            for eid, line, heading, sense in self.tables.execute(
+                    "SELECT DISTINCT entry_id, line, heading, sense FROM translation WHERE lang = ? AND folded IN (%s) "
+                    "ORDER BY entry_id, line, heading" % ",".join("?" * len(forms)), [self.L.code] + sorted(forms)):
+                k = (eid, line, heading)
+                if k not in groups:
+                    groups[k] = [sense, []]
+                    order.append(k)
+            if order:
+                eids = sorted({k[0] for k in order})
+                epos = dict(self.tables.execute("SELECT id, pos FROM entry WHERE id IN (%s)" % ",".join(
+                    "?" * len(eids)), eids))
+                for eid, line, heading, word in self.tables.execute(
+                        "SELECT entry_id, line, heading, word FROM translation WHERE +lang = ? AND entry_id IN (%s) "
+                        "ORDER BY entry_id, rowid" % ",".join("?" * len(eids)), [self.G.code] + eids):
+                    g = groups.get((eid, line, heading))
+                    if g is None or word.count(" ") > 2 or _TABLE_NOT_A_WORD.search(word) or word in g[1]:
+                        continue
+                    g[1].append(word)
+                n = 0
+                for k in order:
+                    sense, words = groups[k]
+                    if not words:
+                        continue
+                    out.append((n, ", ".join(words[:6])))
+                    pos[n] = epos.get(k[0]) or ""
+                    origin[n] = sense
+                    n += 1
+        memo[mk] = (out, pos, origin)
+        self.line_pos, self.line_origin = dict(pos), dict(origin)
+        return list(out)
 
     def _tables_of(self, entries):
         ids = ",".join("?" * len(entries))
@@ -3164,7 +3611,7 @@ class _Builder:
         """The gloss keys of the English entries whose translation table names this word (an
         English headword of one word: "dog" for cane)."""
         forms = sorted({w.key, self.fold(w.head)} - {""})
-        if self.tables is None or self.tr_senses or not forms:
+        if self.tables is None or self.tr_senses or self.bridged or not forms:
             return frozenset()
         out = set()
         for (hw,) in self.tables.execute(
@@ -3303,44 +3750,127 @@ class _Builder:
                     return t[:120]
         return ""
 
+    def align_keys(self, toks, finds=None):
+        """The sentence's keys for the aligner, in order: each word's key, a compound found in it (cpd_finds) one
+        key in its first piece's place (B3: سفارش دادم is سفارش دادن)."""
+        fk = self.form_key
+        if finds is None:
+            finds = self.cpd_finds(toks)
+        if not finds:
+            return [fk.get(t, t) for t in toks]
+        head = {idx[0]: ek for ek, idx in finds}
+        inner = {i for _ek, idx in finds for i in idx[1:]}
+        return [head[i] if i in head else fk.get(t, t) for i, t in enumerate(toks) if i not in inner]
+
+    def through_english(self):
+        """Is this a pair without English, aligned through English's sentences where they are here (B2)?"""
+        return RULE_ALIGN_THROUGH_ENGLISH and self.L.code != "en" and self.G.code != "en"
+
+    def english_of(self, s):
+        """The English sentence between a sentence pair's two sides, where there is one (B2): a pivot's middle
+        sentence through English, or the English translation Tatoeba's numbers find of a direct pair's either side."""
+        if self.bridge is None:
+            return None
+        o = s.get("origin") or {}
+        if isinstance(o, str):
+            try:
+                o = json.loads(o or "{}")
+            except ValueError:
+                o = {}
+        if o.get("mid") and (o.get("via") or "") in ("eng", "en"):
+            return o["mid"]
+        m = re.match(r"tatoeba:(\d+)-(\d+)$", s.get("ref") or "")
+        if m:
+            return self.en_by_src.get(int(m.group(1))) or self.en_by_dst.get(int(m.group(2)))
+        return None
+
+    def align_sentence(self, toks, dst, en=None, finds=None, joined=True):
+        """One sentence pair aligned (B): (keys, dt, links), keys the sentence's keys (align_keys; with `joined`
+        False each word its own), dt the translation's [(surface, key)], links {(i, j)}.  Through English where
+        there is an English sentence between them and the pair is bridged, else by the pair's own model; None where
+        neither can."""
+        if self.model is None and self.bridge is None:
+            return None
+        keys = self.align_keys(toks, finds) if joined else [self.form_key.get(t, t) for t in toks]
+        dt = self.gx.tokens(dst)
+        if not keys or not dt:
+            return None
+        ts = [k for _s, k in dt]
+        if self.bridge is not None and en:
+            ms = self.mid_keys(en)
+            self.bridged_sentences += 1
+            return keys, dt, self.bridge.chain(keys, ms, ts)
+        if self.model is None:
+            return None
+        return keys, dt, self.model.align(keys, ts)
+
+    def links_of(self, toks, dst, en=None, finds=None):
+        """(the alignment, {key: the translation's keys linked to it}) of a sentence, or None."""
+        got = self.align_sentence(toks, dst, en, finds)
+        if got is None:
+            return None
+        keys, dt, links = got
+        by = {}
+        for i, j in links:
+            by.setdefault(keys[i], set()).add(dt[j][1])
+        return got, by
+
     def align_pass(self):
         """Train word alignment on the pairs the pack draws from (lib/wordalign.py).
 
-        Each word's best TRAIN_PER_WORD pairs of its pool, read once: the
-        target side off `tok` (already folded, then to the word's key), the
-        gloss side as GlossIndex keys, kept only as arrays of ids while the
-        model trains (aligned_for reads a pair again when it is aligned).  The dictionary seeds it where its senses
-        are in the gloss language."""
+        Each word's best TRAIN_PER_WORD pairs of its pool, and (B1, RULE_ALIGN_PIVOTS) the pivot pairs' two ends, up
+        to TRAIN_PIVOTS: the language learned as its keys, a compound found in a sentence one key (B3), the gloss
+        side as GlossIndex keys, kept only as arrays of ids while the model trains (aligned_for reads a pair again
+        when it is aligned).  They all count against ALIGN_MIN_PAIRS.  The dictionary seeds it where its senses are
+        in the gloss language; for a pair without English, English's translation tables and the table composed
+        through English's two models seed it too (C4, B2)."""
         import wordalign                                      # noqa: E402
         self.model, self.al = None, {}
+        if self.through_english():
+            self.bridge_pass()
         chosen = {}
         for w in self.words.values():
             for item in heapq.nsmallest(TRAIN_PER_WORD, w.pool):
                 chosen[item[1]] = (item[2], item[3])
-        if not chosen:
-            return
         fk = self.form_key
-        self.model = model = wordalign.Model(check=self.check)
+        model = wordalign.Model(check=self.check)
         ids = list(chosen)
+        spaced = self.L.spaced
         for k in range(0, len(ids), 900):
             self.check()
             chunk = ids[k:k + 900]
-            for pid, dst in self.c.execute("SELECT id, dst FROM pair WHERE id IN (%s)" % (
+            for pid, src, dst in self.c.execute("SELECT id, src, dst FROM pair WHERE id IN (%s)" % (
                     ",".join("?" * len(chunk))), chunk):
-                first, cnt = chosen[pid]
-                src = [fk.get(f, f) for f in self.joined(pid, [f for (f,) in self.c.execute(
-                    "SELECT word FROM tok WHERE rowid >= ? AND rowid < ?", (first, first + cnt))])]
-                model.add(src, [key for _s, key in self.gx.tokens(dst)])
+                if spaced:
+                    keys = list(dict.fromkeys(self.align_keys(self.sent_toks(src))))
+                else:
+                    first, cnt = chosen[pid]
+                    keys = [fk.get(f, f) for f in self.joined(pid, [f for (f,) in self.c.execute(
+                        "SELECT word FROM tok WHERE pair_id = ?", (pid,))])]
+                model.add(keys, [key for _s, key in self.gx.tokens(dst)])
+        direct = len(model.pairs)
+        if RULE_ALIGN_PIVOTS and self.pivots:
+            for n, (src, dst) in enumerate(self.c.execute("SELECT src, dst FROM pivot ORDER BY id LIMIT ?",
+                                                          (TRAIN_PIVOTS,))):
+                if n % 5000 == 0:
+                    self.check()
+                keys = (self.align_keys(self.sent_toks(src)) if spaced else
+                        [fk.get(f, f) for f in self.words_of(src)])
+                model.add(list(dict.fromkeys(keys)), [key for _s, key in self.gx.tokens(dst)])
         n_pairs = len(model.pairs)
+        self.has["aligned_pivots"] = n_pairs - direct
         chosen = ids = None
+        if self.bridge is not None:
+            self.has["aligned_through"] = "en"
         if n_pairs < ALIGN_MIN_PAIRS:
-            # too few sentences to learn which word is which: as before alignment
+            # too few sentences to learn which word is which: as before alignment (through English still, where
+            # the pair is bridged: those sentences have an English one between them)
             self.model = None
             self.has["aligned"] = 0
             return
         seed = {}
+        stop = self.gx.stop()
         if self.dict_gloss and self.dict is not None:
-            stop = self.gx.stop()
             for w in self.words.values():
                 if not w.entries or w.multi:
                     continue
@@ -3358,31 +3888,246 @@ class _Builder:
                             ks |= {k for k in self.gx.keys(self.base_gloss(b)) if k not in stop}
                 if ks:
                     seed[w.key] = ks
+        if self.bridged:
+            # C4: English's tables name the word's words in the gloss language
+            for w in self.words.values():
+                ks = set()
+                for _n, text in self.bridged_senses_of([w.key]):
+                    ks |= {k for k in self.gx.keys(text) if k not in stop}
+                if ks:
+                    seed.setdefault(w.key, set()).update(ks)
+        if self.bridge is not None:
+            # B2: the table composed through English's two models, for every word the pair's model has
+            n0 = len(seed)
+            for k, ks in self.bridge.seed(list(model.vf.ids)).items():
+                ks = {x for x in ks if x not in stop}
+                if ks:
+                    seed.setdefault(k, set()).update(ks)
+            self.has["bridge_seeded"] = len(seed) - n0
         model.fit(seed=seed)
+        self.model = model
         self.has["aligned"] = n_pairs
+
+    def bridge_record(self):
+        """meta `bridge` for a pair without English: each piece of English's material (bridge_pieces) with its own
+        built date, or why the build had to do without it (the caller's `missing`, else "not on this computer")."""
+        if self.bridge_meta or not self.through_english():
+            return bridge_pieces(self.L.key, self.G.code) if self.through_english() else []
+        pieces = bridge_pieces(self.L.key, self.G.code)
+        missing = self.missing or {}
+        for p in pieces:
+            if os.path.isfile(p["path"]):
+                try:
+                    c = _ro(p["path"])
+                    built = dict(c.execute("SELECT key, value FROM meta")).get("built", "")
+                    c.close()
+                except sqlite3.Error:
+                    built = ""
+                self.bridge_meta[p["id"]] = {"built": built}
+            else:
+                self.bridge_meta[p["id"]] = {"missing": missing.get(p["id"]) or "not on this computer"}
+        return pieces
+
+    def bridge_pass(self):
+        """B2: the two English models of a pair without English, from xx-en's and en-yy's sentences where they are
+        here (bridge_pieces), and the English sentences Tatoeba's numbers find of the pair's direct pairs.  What it
+        had goes in meta `bridge` (bridge_meta).  Each model is trained on a sample that covers the words the pack
+        needs: BRIDGE_PER_WORD pairs of each pack word (of each English word the first model met), BRIDGE_PAIRS of a
+        corpus at most, the pair's own pivots through English and its direct pairs' English sentences first."""
+        import wordalign                                      # noqa: E402
+        self.bridge, self.en_by_src, self.en_by_dst = None, {}, {}
+        pieces = self.bridge_record()
+        xe = next((p for p in pieces if p["id"].startswith("sentences:") and p["pair"][1] == "en"), None)
+        ey = next((p for p in pieces if p["id"].startswith("sentences:") and p["pair"][0] == "en"), None)
+        if not xe or not ey or "missing" in self.bridge_meta[xe["id"]] or "missing" in self.bridge_meta[ey["id"]]:
+            return
+        free = _available_mb()
+        if free is not None and free < ALIGN_MIN_FREE_MB:
+            for p in (xe, ey):
+                self.bridge_meta[p["id"]]["used"] = "not used: %d MB free" % free
+            return
+        self.say("  English's sentences for which word went where")
+        self.gx_en = gxe = self.ws.GlossIndex("en")
+        corpus = self.corpus
+        a, b = _ro(xe["path"]), _ro(ey["path"])
+        try:
+            # the English of this corpus's direct pairs, found by Tatoeba's numbers
+            if self.numbers:
+                want_s, want_d = set(), set()
+                for sno, dno in self.c.execute("SELECT src_no, dst_no FROM main.pair"):
+                    if sno is not None:
+                        want_s.add(sno)
+                    if dno is not None:
+                        want_d.add(dno)
+                if {"src_no"} <= _cols(a, "pair"):
+                    for sno, en in a.execute("SELECT src_no, dst FROM pair"):
+                        if sno in want_s:
+                            self.en_by_src.setdefault(sno, en)
+                if {"dst_no"} <= _cols(b, "pair"):
+                    for dno, en in b.execute("SELECT dst_no, src FROM pair"):
+                        if dno in want_d:
+                            self.en_by_dst.setdefault(dno, en)
+            fk = self.form_key
+            # xx -> en: the pack's words' pairs, its pivots' first legs, its direct pairs' English
+            first = wordalign.Model(check=self.check)
+            english, seen = {}, set()
+
+            def add_first(src, en):
+                first.add(list(dict.fromkeys(self.align_keys(self.sent_toks(src)) if self.L.spaced else
+                                             [fk.get(f, f) for f in self.words_of(src)])),
+                          self.mid_keys(en))
+                for f in corpus.words_of("en", en):
+                    english[f] = english.get(f, 0) + 1
+            mids = []
+            if self.pivots:
+                for src, mid, dst, via in self.c.execute("SELECT src, mid, dst, via FROM pivot"):
+                    if (via or "") in ("eng", "en") and mid:
+                        mids.append((src, mid, dst))
+            for src, mid, _dst in mids:
+                add_first(src, mid)
+            for sno, dno, src, dst in (self.c.execute("SELECT src_no, dst_no, src, dst FROM main.pair")
+                                       if self.numbers else ()):
+                en = self.en_by_src.get(sno) or self.en_by_dst.get(dno)
+                if en:
+                    add_first(src, en)
+            tabs = _tables(a)
+            xq = {"xpair", "xtok"} <= tabs
+            for w in sorted(self.words.values(), key=lambda w: w.rank):
+                if len(first.pairs) >= BRIDGE_PAIRS:
+                    break
+                forms = sorted(f for f in (w.forms | {w.key}) if " " not in f)
+                if not forms:
+                    continue
+                q = ",".join("?" * len(forms))
+                got = a.execute("SELECT p.id, p.src, p.dst FROM tok t JOIN pair p ON p.id = t.pair_id "
+                                "WHERE t.word IN (%s) LIMIT %d" % (q, BRIDGE_PER_WORD), forms).fetchall()
+                if len(got) < BRIDGE_PER_WORD and xq:
+                    got += [(-pid, s, d) for pid, s, d in a.execute(
+                        "SELECT p.id, p.src, p.dst FROM xtok t JOIN xpair p ON p.id = t.xpair_id "
+                        "WHERE t.word IN (%s) AND p.piv = 0 LIMIT %d" % (q, BRIDGE_PER_WORD - len(got)), forms)]
+                for pid, src, en in got:
+                    if pid not in seen:
+                        seen.add(pid)
+                        add_first(src, en)
+            self.check()
+            n_first = len(first.pairs)
+            seed_first, seed_second = self.bridge_table_seeds(gxe)
+            first.fit(seed=seed_first)
+            # en -> yy: the pivots' second legs, then the pairs of the English words met, commonest first
+            second = wordalign.Model(check=self.check)
+            seen = set()
+            for _src, mid, dst in mids:
+                second.add(list(dict.fromkeys(self.mid_keys(mid))),
+                           [k for _s, k in self.gx.tokens(dst)])
+            for f in sorted(english, key=lambda f: (-english[f], f)):
+                if len(second.pairs) >= BRIDGE_PAIRS:
+                    break
+                for pid, en, dst in b.execute("SELECT p.id, p.src, p.dst FROM tok t JOIN pair p ON p.id = t.pair_id "
+                                              "WHERE t.word = ? LIMIT %d" % BRIDGE_PER_WORD, (f,)):
+                    if pid not in seen:
+                        seen.add(pid)
+                        second.add(list(dict.fromkeys(self.mid_keys(en))),
+                                   [k for _s, k in self.gx.tokens(dst)])
+            self.check()
+            n_second = len(second.pairs)
+            second.fit(seed=seed_second)
+            self.has["bridge_table_seeded"] = len(seed_first) + len(seed_second)
+        finally:
+            a.close()
+            b.close()
+        if n_first < ALIGN_MIN_PAIRS or n_second < ALIGN_MIN_PAIRS:
+            for p, n in ((xe, n_first), (ey, n_second)):
+                self.bridge_meta[p["id"]]["used"] = "not used: %d pairs" % n
+            return
+        self.bridge_meta[xe["id"]]["pairs"] = n_first
+        self.bridge_meta[ey["id"]]["pairs"] = n_second
+        self.bridge = wordalign.Bridge(first, second)
+
+    def mid_keys(self, en):
+        """The keys of an English middle sentence both English models read: its words but English's function
+        words, through which a chain links anything to anything ("to order": سفارش دادن to "to", "to" to
+        ordinare)."""
+        stop = self.gx_en.stop()
+        return [k for _s, k in self.gx_en.tokens(en) if k not in stop]
+
+    def bridge_table_seeds(self, gxe):
+        """B2 with C: English's tables seed both English models where they name a pack word: the word to its
+        table's English headword ({key: {English keys}}: سفارش دادن to order), and that headword to the gloss
+        language's words of the same table ({English key: {keys}}: order to ordinare).  Empty without the
+        tables (RULE_TABLES_BRIDGED off, or English's dictionary has neither language)."""
+        first, second = {}, {}
+        if not self.bridged or self.tables is None:
+            return first, second
+        lk, stop, stop_en = self.lookup, self.gx.stop(), gxe.stop()
+        of = {}
+        for w in self.words.values():
+            for f in {w.key, lk._fold(w.key, self.L)} - {""}:
+                of.setdefault(f, w.key)
+        groups = {}
+        folded = sorted(of)
+        for i in range(0, len(folded), 500):
+            part = folded[i:i + 500]
+            for eid, line, heading, f in self.tables.execute(
+                    "SELECT entry_id, line, heading, folded FROM translation WHERE lang = ? AND folded IN (%s)" % (
+                        ",".join("?" * len(part))), [self.L.code] + part):
+                groups.setdefault((eid, line, heading), set()).add(of[f])
+        if not groups:
+            return first, second
+        eids = sorted({g[0] for g in groups})
+        head = {}
+        for i in range(0, len(eids), 500):
+            part = eids[i:i + 500]
+            head.update(self.tables.execute("SELECT id, headword FROM entry WHERE id IN (%s)" % (
+                ",".join("?" * len(part))), part))
+            for eid, line, heading, word in self.tables.execute(
+                    "SELECT entry_id, line, heading, word FROM translation WHERE +lang = ? AND entry_id IN (%s)" % (
+                        ",".join("?" * len(part))), [self.G.code] + part):
+                keys = groups.get((eid, line, heading))
+                en = {k for k in gxe.keys(head.get(eid) or "") if k not in stop_en}
+                if not keys or not en or word.count(" ") > 2 or _TABLE_NOT_A_WORD.search(word):
+                    continue
+                to = {k for k in self.gx.keys(word) if k not in stop}
+                if not to:
+                    continue
+                for k in keys:
+                    first.setdefault(k, set()).update(en)
+                for e in en:
+                    second.setdefault(e, set()).update(to)
+        return first, second
 
     def aligned_for(self, s, w):
         """(gloss keys, phrases, {key or phrase: as written}) the alignment gives the word
         in this sentence (trained on or not); None for a sentence from elsewhere (a
-        dictionary's example) or where the word is linked to nothing (a sentence that says nothing about it)."""
-        if self.model is None:
+        dictionary's example) or where the word is linked to nothing (a sentence that says nothing about it).
+        A compound found in the sentence is one key there (B3); a word that is one of its pieces is aligned on the
+        sentence's words one by one.  Through English where the sentence has an English one between its sides."""
+        bridge = getattr(self, "bridge", None)
+        if self.model is None and bridge is None:
             return None
-        got = self.al.get(s.get("pid"))
-        if got is None and s.get("pid") is not None and s.get("first") is not None:
-            # a pair the model was not trained on is aligned all the same: its word
-            # pairs are the model's from the other sentences that hold them
-            fk = self.form_key
-            got = ([fk.get(f, f) for f in self.joined(s["pid"], [f for (f,) in self.c.execute(
-                "SELECT word FROM tok WHERE rowid >= ? AND rowid < ?", (s["first"], s["first"] + s["n"]))])],
-                self.gx.tokens(s["dst"]))
-        if not got or not got[1]:
+        held = (getattr(self, "al", None) or {}).get(s.get("pid"))
+        if held is not None and self.model is not None:
+            # a pair whose keys and translation are held already (as before rules 4)
+            got = (held[0], held[1], self.model.align(held[0], [k for _s, k in held[1]])) if held[1] else None
+        elif not s.get("dst") or not s.get("src") or s.get("source") not in (SOURCE_DIRECT, SOURCE_PIVOT):
             return None
-        src, dt = got
-        parts = set(w.key.split()) if w.multi else {w.key}
+        elif not self.L.spaced and s.get("pid") is not None and s.get("first") is not None and s["first"] >= 0:
+            toks = self.joined(s["pid"], [f for (f,) in self.c.execute(
+                "SELECT word FROM tok WHERE rowid >= ? AND rowid < ?", (s["first"], s["first"] + s["n"]))])
+            got = self.align_sentence(toks, s["dst"], self.english_of(s), finds=[])
+        else:
+            toks, finds = self.toks_finds(s["src"])
+            got = self.align_sentence(toks, s["dst"], self.english_of(s), finds)
+            if got is not None and w.key not in got[0] and finds:
+                # a piece of a compound the sentence holds: the words one by one
+                got = self.align_sentence(toks, s["dst"], self.english_of(s), finds=[])
+        if got is None:
+            return None
+        src, dt, links = got
+        parts = ({w.key} | set(w.key.split())) if w.multi else {w.key}
         mine = {i for i, k in enumerate(src) if k in parts}
         if not mine:
             return None
-        js = sorted(j for i, j in self.model.align(src, [k for _s, k in dt]) if i in mine)
+        js = sorted({j for i, j in links if i in mine})
         noise, closed = self.gx.noise(), self.gx.closed()
         js = [j for j in js if dt[j][1] not in noise]
         if not js:
@@ -4121,6 +4866,9 @@ class _Builder:
         pair may hold (HELP_WORDS), glossed on a tap and scored after, as a direct pair's is."""
         if not self.pivots:
             return []
+        seqs = self._cpd_seqs.get(w.key)
+        if seqs and w.multi:
+            return self.pivoted_compound(w, seqs)
         forms = sorted(w.forms)
         rows = self.c.execute(
             "SELECT DISTINCT p.id, p.src, p.dst, p.src_no, p.dst_no, p.src_by, p.dst_by, p.via, "
@@ -4163,6 +4911,72 @@ class _Builder:
                         "dup": hash(frozenset(ws)), "source": 4, "whole": 0, "words": ws, "hard": hard,
                         "ref": self.ref_of("pivot", (sno, mno, dno), src, dst),
                         "origin": origin})
+        if seqs:
+            # a separable verb (anrufen) has its pieces apart too: "ruft ... an"
+            have = {x["ref"] for x in out}
+            out += [x for x in self.pivoted_compound(w, seqs) if x["ref"] not in have]
+        return out
+
+    def pivoted_compound(self, w, seqs):
+        """A compound's pivoted pairs (D1, a0.8.4): the sentences of its rarest piece's word in which the compound
+        stands (cpd_finds) and which carry it (cpd_carried: the translation or the alignment gives it a meaning),
+        each one as pivoted() makes a sentence, its form the pieces (together: one place; apart: a tuple)."""
+        df = self.df
+
+        def forms_of(k):
+            x = self.words.get(k)
+            return sorted((x.forms | {k}) & set(df)) if x is not None else ([k] if k in df else [])
+        out, seen = [], set()
+        for seq in seqs:
+            rare = min(seq, key=lambda k: sum(df.get(f, 0) for f in forms_of(k)))
+            fs = forms_of(rare)
+            if not fs:
+                continue
+            rows = self.c.execute(
+                "SELECT DISTINCT p.id, p.src, p.dst, p.src_no, p.dst_no, p.src_by, p.dst_by, p.via, "
+                "p.mid, p.mid_no, p.routes, %s FROM ptok t JOIN pivot p ON p.id = t.pivot_id "
+                "WHERE t.word IN (%s) LIMIT 200" % ("p.mid_by" if self.mid_by else "NULL", ",".join("?" * len(fs))),
+                fs).fetchall()
+            for (pid, src, dst, sno, dno, sby, dby, via, mid, mno, routes, mby) in rows:
+                if pid in seen:
+                    continue
+                seen.add(pid)
+                toks = self.sent_toks(src)
+                finds = self.cpd_finds(toks)
+                idx = next((ix for ek, ix in finds if ek == w.key), None)
+                if idx is None:
+                    continue
+                together = idx[-1] - idx[0] == len(idx) - 1
+                en = mid if (via or "") in ("eng", "en") else None
+                linked = None
+                if not self.cpd_named(w.key):
+                    got = self.links_of(toks, dst, en if self.bridge is not None else None, finds)
+                    linked = got[1].get(w.key) if got else None
+                if not self.cpd_carried(w.key, dst, together, linked):
+                    self.lost(w.key, "expression not in the translation")
+                    continue
+                parts = [toks[i] for i in idx]
+                rest = [t for i, t in enumerate(toks) if i not in idx]
+                n = len(rest) + 1
+                if not (self.lens["short"] <= n <= self.lens["max"]):
+                    continue
+                lv, ranks, _keys = self.level_of_words(rest, w)
+                hard = self.harder(rest, w) if lv != w.level else ()
+                if lv != w.level and not hard:
+                    self.lost(w.key, "pivot of another band")
+                    continue
+                sc = (self.score(ranks, n) - (1.5 if (routes or 0) >= 2 else 0.0)
+                      + (RAREST_FIRST if any(r > w.rank for r in ranks) else 0.0) + HELP_COST * len(hard))
+                origin = {"source": "pivot", "licence": TATOEBA_LICENCE, "via": via or "",
+                          "mid": mid or "", "routes": routes or 1}
+                if sno is not None:
+                    origin["tatoeba"] = [{"no": sno, "by": sby or "", "lang": self.L.code},
+                                         {"no": mno, "by": (mby or "") if self.mid_by else None, "lang": via or ""},
+                                         {"no": dno, "by": dby or "", "lang": self.G.code}]
+                out.append({"src": src, "dst": dst, "form_f": " ".join(parts) if together else tuple(parts),
+                            "score": sc, "n": n, "dup": hash(frozenset(toks)), "source": 4, "whole": 0,
+                            "words": toks, "hard": hard, "ref": self.ref_of("pivot", (sno, mno, dno), src, dst),
+                            "origin": origin})
         return out
 
     @staticmethod
@@ -4408,8 +5222,8 @@ class _Builder:
         forms = sorted(w.forms)
         want = set(sample)
         out, seen = [], set()
-        for rid, pid, dst in self.c.execute(
-                "SELECT t.rowid, p.id, p.dst FROM tok t JOIN pair p ON p.id = t.pair_id "
+        for rid, pid, dst, src in self.c.execute(
+                "SELECT t.rowid, p.id, p.dst, p.src FROM tok t JOIN pair p ON p.id = t.pair_id "
                 "WHERE t.word IN (%s) LIMIT %d" % (",".join("?" * len(forms)), SAMPLE), forms):
             if dst not in want or pid in seen:
                 continue
@@ -4417,7 +5231,8 @@ class _Builder:
             rows = [r for (r,) in self.c.execute(
                 "SELECT rowid FROM tok WHERE rowid >= ? AND rowid < ? AND pair_id = ?",
                 (rid - 64, rid + 64, pid))]
-            out.append({"dst": dst, "pid": pid, "first": min(rows), "n": max(rows) - min(rows) + 1})
+            out.append({"dst": dst, "src": src, "source": SOURCE_DIRECT, "pid": pid, "first": min(rows),
+                        "n": max(rows) - min(rows) + 1})
         return out
 
     def others_of(self, s, w):
@@ -4626,6 +5441,12 @@ class _Builder:
             trs = ws_mod.find([s["dst"] for s in cands], gx, named or None, self.synonyms, sample,
                               explained=self.explained(cands, w) if named else None, base_keys=base_keys,
                               aligned=aligned or None, confirmed=confirmed or None)
+            if RULE_FUNCTION_NAMED and w.pos not in _PICT_FUNCTION:
+                # E2: a function word of the gloss language is a meaning only where a dictionary line or a table
+                # names it for the word (dict_sense): سفارش is never "non".  A word that is one itself (a pronoun,
+                # a preposition: English "he" is Persian او) keeps what its sentences say
+                fw = self.function_words()
+                trs = [t for t in trs if t.dict_sense >= 0 or " " in t.trans or t.trans not in fw]
             hits = []
             for s in cands:
                 s["trans"], s["hit"] = ws_mod.assign(s["dst"], trs, gx, aligned.get(s["dst"]))
@@ -4671,6 +5492,13 @@ class _Builder:
             # SENTENCES NOBODY TRANSLATED (source 5), for a word the translated ones leave short of
             # three: read now that the word's meanings are known, since the sense rule needs them
             solos = self.solo_of(w, trs, named) if (self.solo and short and not w.multi) else []
+            if solos and self._cpd_first:
+                kept_solos = [x for x in solos if not self.piece_here(x, w)]
+                for _x in range(len(solos) - len(kept_solos)):
+                    self.lost(w.key, "inside an expression")
+                    self.left_to_meaning["inside an expression"] = self.left_to_meaning.get(
+                        "inside an expression", 0) + 1
+                solos = kept_solos
             if solos and self.is_name(w, cands + solos):
                 continue
             cands = self.helpable(cands + solos, w.key)
@@ -4747,7 +5575,7 @@ class _Builder:
                         self.rule_counts["translation from a tagged line: hidden"] += 1
                     if tags:
                         rows_register.append((w.key, t.trans, tags, every, share, own))
-            if self.tr_senses and gloss:
+            if (self.tr_senses or self.bridged) and gloss:
                 self.table_glossed.add(w.key)
             if gloss and senses and senses[0][0] == BACKWARD_LINE:
                 self.backward_glossed += 1
@@ -4816,7 +5644,10 @@ class _Builder:
             dst = s.get("dst") or ""
             why = None
             apart = isinstance(s.get("form_f"), tuple) or s.get("first") == BY_KEYS
-            if not dst:
+            if not w.multi and self.piece_here(s, w):
+                # D3 (a0.8.4): the sentence is the compound's; the piece's card takes another
+                why = "inside an expression"
+            elif not dst:
                 pass                    # a sentence nobody translated: its own rules (solo_of)
             elif apart:
                 if not s["trans"]:
@@ -5584,6 +6415,176 @@ class _Builder:
             out.append(s)
         return out
 
+    def compounds_pass(self):
+        """D2, D4, D6 (a0.8.4): each kept sentence's compounds, once every word is built.  For every compound of the
+        pack (a word of it) standing in a sentence and carried by it (cpd_in): a `compound` row per piece; its key in
+        the sentence's word list (`others`) in place of its pieces'; and a harder word (`help`) that is one of its
+        pieces becomes the compound, its `pieces` written.  Counted in `has.compounds_in_sentences`."""
+        o = self.out
+        if not self._cpd_first:
+            return
+        kept = {k for (k,) in o.execute("SELECT key FROM word")}
+        mine = {k for k in self._cpd_seqs if k in kept}
+        if not mine:
+            return
+        rows_c, fix, n_sent = [], [], 0
+        lk_key = self.form_key
+        for sid, key, src, dst, ref, origin, others, help_ in o.execute(
+                "SELECT id, key, src, dst, ref, origin, others, help FROM sent").fetchall():
+            self.cpd_seen.update(ek for ek, _ix in self.toks_finds(src)[1])
+            got = [x for x in self.cpd_in(src, dst, self.english_of({"ref": ref, "origin": origin}))
+                   if x[0] in mine]
+            if not got:
+                continue
+            nth = {}
+            for ek, places, _together in got:
+                k = nth.get(ek, 0)
+                nth[ek] = k + 1
+                rows_c.extend((sid, ek, k, a, n) for a, n in places)
+            # the word list: the compound's key, not its pieces' (a piece standing elsewhere in it alone stays)
+            toks, finds = self.toks_finds(src)
+            inside = {i for ek, idx in finds if ek in {g[0] for g in got} for i in idx}
+            alone = {lk_key.get(t, t) for i, t in enumerate(toks) if i not in inside}
+            pieces = {lk_key.get(toks[i], toks[i]) for i in inside} - alone
+            try:
+                ol = json.loads(others or "[]")
+            except ValueError:
+                ol = []
+            nl = [k for k in ol if k not in pieces]
+            for ek, _p, _t in got:
+                if ek != key and ek not in nl:
+                    nl.append(ek)
+            changed = nl != ol
+            # the harder word is never a piece: the compound it stands in is the help
+            hs = json.loads(help_) if help_ else []
+            nh, done = [], set()
+            for h in hs:
+                hit = next((g for g in got if g[0] != key and any(
+                    a < h["at"] + h["len"] and h["at"] < a + n for a, n in g[1])), None)
+                if hit is None:
+                    nh.append(h)
+                    continue
+                ek, places, together = hit
+                changed = True
+                if ek in done:
+                    continue
+                done.add(ek)
+                first, last = places[0], places[-1]
+                at, ln = (first[0], last[0] + last[1] - first[0]) if together else first
+                nh.append({"key": ek, "at": at, "len": ln, "pieces": [list(x) for x in places]})
+            n_sent += 1
+            if changed:
+                fix.append((json.dumps(nl, ensure_ascii=False, separators=(",", ":")),
+                            json.dumps(nh, ensure_ascii=False, separators=(",", ":")) if nh else "", sid))
+        o.executemany("INSERT INTO compound VALUES (?,?,?,?,?)", rows_c)
+        o.executemany("UPDATE sent SET others = ?, help = ? WHERE id = ?", fix)
+        self.has["compounds_in_sentences"] = n_sent
+
+    def help_meaning(self, key, row, general):
+        """E3 (a0.8.4): the meaning THIS sentence gives a harder word: the word's sense (a translation row of the
+        pack, or an item of its gloss) whose words the alignment links it to in the translation -- or, without an
+        alignment of it, that the translation holds; where none names the linked words, those words as the
+        translation writes them; "" where the sentence gives it none.  `row` (src, dst, ref, origin)."""
+        src, dst, ref, origin = row
+        o, gx = self.out, self.gx
+        stop = self.function_words()
+        # the meaning as the dictionary or the table writes it first ("to order", "ordinare"), then the translations
+        # the sentences gave, the dictionary's first
+        senses = []
+        g = general or ""
+        for item in re.split(r"[,;]", _PAREN_RE.sub(" ", g)):
+            ks = gx.keys(item) - stop
+            if item.strip() and ks:
+                senses.append((item.strip(), ks))
+        for trans, shown in o.execute("SELECT trans, shown FROM trans WHERE key = ? ORDER BY dict_sense < 0, n DESC, "
+                                      "trans", (key,)):
+            senses.append((shown or trans, {trans} if " " not in trans else set(trans.split()) - stop))
+        toks, finds = self.toks_finds(src)
+        linked, written = set(), {}
+        got = self.align_sentence(toks, dst, self.english_of({"ref": ref, "origin": origin}), finds)
+        if got is not None:
+            keys, dt, links = got
+            mine = {i for i, k in enumerate(keys) if k == key}
+            if not mine and " " not in key:
+                got = self.align_sentence(toks, dst, self.english_of({"ref": ref, "origin": origin}), finds=[])
+                if got is not None:
+                    keys, dt, links = got
+                    mine = {i for i, k in enumerate(keys) if k == key}
+            if got is not None:
+                js = sorted({j for i, j in links if i in mine})
+                linked = {dt[j][1] for j in js} - stop - gx.noise()
+                written = {dt[j][1]: dt[j][0] for j in js}
+        kin = self.kin
+        if linked:
+            for text, ks in senses:
+                if any(kin(a, b) for a in ks for b in linked):
+                    return text
+            # no sense names what the sentence gives it: the words themselves, as the translation writes them
+            return " ".join(written[k] for k in sorted(linked, key=lambda k: dst.find(written[k])))[:60]
+        dk = gx.keys(dst)
+        for text, ks in senses:
+            if ks and any(kin(a, b) for a in ks for b in dk):
+                return text
+        return ""
+
+    def check_pass(self):
+        """F1 (a0.8.4): the pack measures itself, into meta `check` and the build's log (docs/words.md "The pack
+        checks itself")."""
+        o, gx = self.out, self.gx
+        fw = self.function_words()
+        stop = gx.stop()
+        words = fn = 0
+        examples = collections.Counter()
+        for key, gloss in o.execute("SELECT key, gloss FROM word").fetchall():
+            top = o.execute("SELECT trans, shown, dict_sense FROM trans WHERE key = ? ORDER BY n DESC, dict_sense, "
+                            "trans LIMIT 1", (key,)).fetchone()
+            if not gloss and not top:
+                continue
+            words += 1
+            if not gloss and top and top[2] < 0 and top[0] in fw:
+                fn += 1
+                examples[top[1] or top[0]] += 1
+        helps = unsaid = 0
+        for dst, help_ in o.execute("SELECT dst, help FROM sent WHERE help != '' AND dst != ''"):
+            dk = None
+            for h in json.loads(help_):
+                g = h.get("gloss") or ""
+                if not g:
+                    continue
+                helps += 1
+                ks = gx.keys(g) - stop
+                dk = gx.keys(dst) if dk is None else dk
+                if not any(self.kin(a, b) for a in ks for b in dk):
+                    unsaid += 1
+        kept = o.execute("SELECT COUNT(*) FROM word WHERE multi = 1").fetchone()[0] + sum(
+            1 for k in self._cpd_seqs if " " not in k and o.execute("SELECT 1 FROM word WHERE key = ?",
+                                                                       (k,)).fetchone())
+        piece_cards = o.execute(
+            "SELECT COUNT(DISTINCT s.id) FROM sent s JOIN compound c ON c.sent = s.id AND c.key != s.key "
+            "WHERE c.at < s.at + s.len AND s.at < c.at + c.len").fetchone()[0]
+        out = {"meanings": {"words": words, "function": fn,
+                            "examples": [k for k, _n in examples.most_common(CHECK_EXAMPLES)]},
+               "helps": {"helps": helps, "unsaid": unsaid},
+               "aligned": self.has.get("aligned") or 0, "through_english": self.bridge is not None,
+               "compounds": {"found": max(len(self.cpd_seen), self.has.get("multi") or 0), "kept": kept,
+                             "sentences": self.has.get("compounds_in_sentences") or 0},
+               "piece_cards": piece_cards}
+        over = []
+        if words and fn / float(words) > CHECK_LIMITS["meanings"]:
+            over.append("meanings")
+        if helps and unsaid / float(helps) > CHECK_LIMITS["helps"]:
+            over.append("helps")
+        out["over"] = over
+        self.check_result = out
+        self.say("  the pack's check: %d of %d meanings are function words%s, %d of %d helps not in their "
+                 "sentence's translation, %s, %d compounds found and %d kept (in %d sentences), %d cards ask a piece "
+                 "of a compound%s" % (
+                     fn, words, (" (%s)" % ", ".join(out["meanings"]["examples"])) if fn else "", unsaid, helps,
+                     ("aligned on %d pairs" % out["aligned"]) if out["aligned"] else "not aligned",
+                     out["compounds"]["found"], kept, out["compounds"]["sentences"], piece_cards,
+                     (", over the limit: " + ", ".join(over)) if over else ""))
+        return out
+
     def help_glosses(self):
         """Each harder word's meaning, now that every word has its own: the word's gloss,
         else its commonest translation.  A sentence kept only because its harder word
@@ -5621,14 +6622,19 @@ class _Builder:
                     g = (ts[0]["shown"] or ts[0]["trans"]) if ts else ""
                 cut_meaning[key] = g
             return cut_meaning[key]
-        for sid, key, source, help_ in o.execute(
-                "SELECT id, key, source, help FROM sent WHERE help != ''").fetchall():
+        here = RULE_HELP_FROM_SENTENCE
+        self.help_unsaid = [0, 0]
+        for sid, key, source, help_, src, dst, ref, origin in o.execute(
+                "SELECT id, key, source, help, src, dst, ref, origin FROM sent WHERE help != ''").fetchall():
             hs = json.loads(help_)
             for h in hs:
                 if h.get("key") in cut:
                     h["gloss"] = meaning_cut(h["key"])
                 # (a word only the dictionary knows came with its gloss: a sentence with no translation's)
                 h["gloss"] = h.get("gloss") or meaning_of(h["key"])
+                if here and dst and source != SOURCE_SOLO and h.get("key") in getattr(self, "words", ()):
+                    # E3: the meaning this sentence gives it, never the word's commonest where it does not hold it
+                    h["gloss"] = self.help_meaning(h["key"], (src, dst, ref, origin), h["gloss"])
             if source == SOURCE_SOLO:
                 # every word that has a meaning is tapped for it; a sentence goes only where its harder
                 # word (the one it may hold above the word's band) has none
@@ -5750,7 +6756,10 @@ class _Builder:
                         if a != b:
                             rows.append((a, b))
         o.executemany("INSERT INTO syn VALUES (?,?)", sorted(set(rows)))
+        self.compounds_pass()
         self.help_glosses()
+        check = self.check_pass()
+        self.bridge_record()
         # what keeping each sentence to its own meaning left out, by reason, and the sentences whose card is
         # more than one piece (a0.8.1): for the evaluation and the pair's page
         self.has["left_to_meaning"] = dict(sorted(self.left_to_meaning.items()))
@@ -5793,18 +6802,57 @@ class _Builder:
                      ("has", json.dumps(self.has, sort_keys=True)),
                      ("core", json.dumps(core, ensure_ascii=False, sort_keys=True) if core else ""),
                      ("shelf", json.dumps(self.shelf_titles, ensure_ascii=False, sort_keys=True)),
-                     ("shelf_off", json.dumps(getattr(self, "shelf_off", {}), ensure_ascii=False, sort_keys=True))):
+                     ("shelf_off", json.dumps(getattr(self, "shelf_off", {}), ensure_ascii=False, sort_keys=True)),
+                     ("check", json.dumps(check, ensure_ascii=False, sort_keys=True))) + (
+                (("bridge", json.dumps(self.bridge_meta, ensure_ascii=False, sort_keys=True)),)
+                if self.through_english() else ()):
             o.execute("INSERT OR REPLACE INTO meta VALUES (?,?)", (k, v))
 
 
-def build(code, gloss="en", say=print, progress=None, cancel=None):
+def build(code, gloss="en", say=print, progress=None, cancel=None, missing=None):
     """Build corpus/<key>-<gloss>.words.db from the corpus and whatever else
     is installed (the dictionary, ARASAAC, WordNet's tables, the shelf).
     Returns its path.  `progress(done, total, phase)` and `cancel` as every
     getter's build takes them (lib/download.Meter); a stopped build leaves
-    the pack that was there before."""
+    the pack that was there before.  `missing` {piece id: why}: the pieces of
+    English's material (bridge_pieces) the caller could not get, and why, in
+    the learner's words (meta `bridge`)."""
     path = path_for(code, gloss)
-    return _Builder(code, gloss, say, progress, cancel).run(path)
+    b = _Builder(code, gloss, say, progress, cancel)
+    b.missing = dict(missing or {})
+    return b.run(path)
+
+
+def bridge_pieces(code, gloss):
+    """English's material a pair without English is built with (a0.8.4, the brief's A; docs/words.md "A pair without
+    English"): [] for a pair with English on a side; else, in the order a build gets them, the sentences of xx-en, those
+    of en-yy, and the English dictionary (its translation tables): [{"id", "piece": "sentences"|"dictionary",
+    "pair": [code, gloss] | "lang": "en", "path"}].  A variety's half is its own corpus (ar.egy-en)."""
+    import corpus                                          # noqa: E402
+    import lookup                                          # noqa: E402
+    L, G = languages.get_or_default(code), languages.get_or_default(gloss)
+    if L.code == "en" or G.code == "en":
+        return []
+    return [{"id": "sentences:%s-en" % L.key, "piece": "sentences", "pair": [L.key, "en"],
+             "path": corpus.path_for(L.key, "en")},
+            {"id": "sentences:en-%s" % G.code, "piece": "sentences", "pair": ["en", G.code],
+             "path": corpus.path_for("en", G.code)},
+            {"id": "dictionary:en", "piece": "dictionary", "lang": "en", "path": lookup.path_for("en")}]
+
+
+def bridge_behind(meta):
+    """The ids of the pieces of English's material a pack was built without (meta `bridge`, `missing`) whose file is
+    here now: the pack is behind.  A piece fetched again (newer than the one the pack had) does not count."""
+    try:
+        got = json.loads((meta or {}).get("bridge") or "{}")
+    except (TypeError, ValueError):
+        return []
+    if not isinstance(got, dict) or not got:
+        return []
+    code, gloss = (meta or {}).get("lang") or "", (meta or {}).get("gloss") or ""
+    paths = {p["id"]: p["path"] for p in bridge_pieces(code, gloss)} if code and gloss else {}
+    return [k for k, v in got.items() if isinstance(v, dict) and v.get("missing") and paths.get(k)
+            and os.path.isfile(paths[k])]
 
 
 def _cli(argv):
