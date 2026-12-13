@@ -2914,17 +2914,23 @@ class _Builder:
         return out
 
     def cpd_named(self, ek):
-        """The gloss keys that name the compound's meanings, function words off: its dictionary senses where they
-        are in the gloss language, and English's translation tables in the gloss language (C).  Cached."""
+        """The compound's meanings, each as its gloss keys, function words off ({(key, ...)}): its dictionary
+        senses where they are in the gloss language, and English's translation tables in the gloss language (C),
+        one meaning per item of a table ("buona giornata" is one meaning of two keys, both to be in a sentence).
+        Cached."""
         got = self._cpd_named.get(ek)
         if got is None:
+            stop = self.gx.stop()
             ks = set()
             if self.dict_gloss:
-                ks |= set(self.expr_keys_of(ek))
+                ks |= {(k,) for k in self.expr_keys_of(ek) if k not in stop}
             if self.tables is not None and self.G.code != "en":
                 for _n, text in self.bridged_senses_of([ek]) if self.bridged else self.tables_by_entries(ek):
-                    ks |= self.gx.keys(text)
-            got = self._cpd_named[ek] = frozenset(ks - self.gx.stop())
+                    for item in text.split(","):
+                        item = tuple(sorted(set(self.gx.keys(item)) - stop))
+                        if item:
+                            ks.add(item)
+            got = self._cpd_named[ek] = frozenset(ks)
         return got
 
     def tables_by_entries(self, ek):
@@ -2963,7 +2969,7 @@ class _Builder:
         named = self.cpd_named(ek)
         if named:
             dk = self.gx.keys(dst)
-            return any(self.kin(a, b) for a in named for b in dk)
+            return any(all(any(self.kin(a, b) for b in dk) for a in item) for item in named)
         if linked:
             return bool(set(linked) - self.gx.stop())
         return False
@@ -2988,7 +2994,10 @@ class _Builder:
         toks, finds = self.toks_finds(s["src"])
         if not finds:
             return None
-        mine = [i for i, t in enumerate(toks) if t in w.forms or t == w.key or self.part_key(t) == w.key]
+        def its(t):
+            return t in w.forms or t == w.key or self.part_key(t) == w.key
+        # a token written in two (می کنم, read as one: sent_toks) holds the word where one of its parts is it
+        mine = [i for i, t in enumerate(toks) if its(t) or (" " in t and any(its(x) for x in t.split()))]
         if not mine:
             return None
         inside = {}

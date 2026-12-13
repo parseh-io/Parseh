@@ -138,3 +138,35 @@ class CompoundInASentence(Tree):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CarriedWhole(unittest.TestCase):
+    """Two mends found on the rebuilt fa-it pack (its meta check said 3 cards asked a piece): a meaning of several
+    words carries the compound only whole ("buona giornata", روز بخیر, is not in "giorno dopo giorno"), and a word
+    inside a piece written in two (می of می کنم, which sent_toks reads as one) is inside the compound."""
+
+    def bare(self):
+        import wordsense
+        b = object.__new__(wordpack._Builder)
+        b.gx, b.ws = wordsense.GlossIndex("it"), wordsense
+        b.G, b.dict_gloss, b.bridged, b.tables = type("G", (), {"code": "it"})(), False, True, object()
+        b._cpd_named, b._cpd_first, b.form_key = {}, {"x": []}, {}
+        b.bridged_senses_of = lambda keys: [(0, "buona giornata, buongiorno")]
+        return b
+
+    def test_a_meaning_of_several_words_carries_the_compound_only_whole(self):
+        b = self.bare()
+        self.assertFalse(b.cpd_carried("روز بخیر", "La situazione peggiora giorno dopo giorno.", False))
+        self.assertTrue(b.cpd_carried("روز بخیر", "Buona giornata a tutti!", True))
+        self.assertTrue(b.cpd_carried("روز بخیر", "Buongiorno, signora.", True))
+
+    def test_a_word_inside_a_piece_written_in_two_is_inside_the_compound(self):
+        b = self.bare()
+        b.bridged_senses_of = lambda keys: [(0, "pensare, credere")]
+        src = "من فکر می کنم که او درست است."
+        toks = ["من", "فکر", "می کنم", "که", "او", "درست", "است"]
+        b._tf_memo = {src: (toks, [("فکر کردن", [1, 2])])}
+        b.part_key = lambda t: t
+        w = type("W", (), {"key": "می", "forms": {"می"}, "multi": 0})()
+        got = b.piece_here({"src": src, "dst": "Io penso che lui abbia ragione."}, w)
+        self.assertEqual(got, "فکر کردن")
