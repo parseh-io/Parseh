@@ -1004,6 +1004,43 @@ class ArabicStandIn(FakeAnalyzer):
                                sentences=(("s0", 0, len(text)),), tokens=tuple(tokens))
 
 
+class PersianSyntaxStandIn(FakeAnalyzer):
+    """A stand-in for UDPipe's Persian parse with dependencies: خوب and بزرگ are adjectives (amod) of the word
+    before them, کتاب and میز nouns, روی an adposition (case) of the word after it; every other word hangs on the
+    last word of the sentence."""
+
+    ADJ, NOUN = {"خوب", "بزرگ"}, {"کتاب", "میز", "اتاق", "کتابخانه"}
+
+    def __init__(self):
+        super().__init__(("fa",), {})
+
+    def analyze(self, code, text, syntax=False, context=""):
+        spans = analyzer.source_tokens(text)
+        last = len(spans)
+        tokens = []
+        for i, (a, b) in enumerate(spans):
+            surface = text[a:b]
+            if not syntax:
+                head = rel = None
+            elif surface in self.ADJ:
+                head, rel = "s0.w%d" % i, "amod"
+            elif surface == "روی":
+                head, rel = "s0.w%d" % (i + 2), "case"
+            elif i + 1 == last:
+                head, rel = None, "root"
+            else:
+                head, rel = "s0.w%d" % last, "dep"
+            upos = "ADJ" if surface in self.ADJ else "NOUN" if surface in self.NOUN else \
+                "PUNCT" if not surface.strip(".") else "X"
+            word = analyzer.Word(id="s0.w%d" % (i + 1), token="t%d" % i, source="udpipe",
+                                 status=analyzer.CONTEXTUAL, lemma=surface, upos=upos, start=a, end=b,
+                                 surface=surface, head=head, relation=rel)
+            tokens.append(analyzer.Token(id="t%d" % i, start=a, end=b, surface=surface, sentence="s0",
+                                         words=(word,)))
+        return analyzer.Result(language=code, text=text, outcome=analyzer.OK, backend="udpipe",
+                               sentences=(("s0", 0, len(text)),), tokens=tuple(tokens))
+
+
 class NoAnalyzer(Tree):
     """The after-second-evaluation brief, workstream 1, as the owner's answers of 2026-12-11 changed it
     (TODOs/PROMPT-a0.8.3-words-readings-and-other-answers.md §3.3): the builder asks the analyzer for nothing but the
@@ -1068,9 +1105,9 @@ class NoAnalyzer(Tree):
         self.doCleanups()
         self.assertEqual((dict(analyzer._BACKENDS), analyzer._defaults_loaded), was)
 
-    def same_with_and_without(self, code, rules, keys, backend=None):
+    def same_with_and_without(self, code, rules, keys, backend=None, other=()):
         """Build the pack with no analyzer, then with one made available for `code`: every table equal but
-        `reading` -> (its rows without, its rows with)."""
+        `reading` (and the tables named in `other`) -> (its rows without, its rows with)."""
         self.analyzer_put_back_after()
         analyzer.reset(())
         with patch.object(wordpack, "EXPLAIN_RANK", 0):
@@ -1085,9 +1122,11 @@ class NoAnalyzer(Tree):
         self.assertTrue(without["sent"])
         self.assertEqual(sorted(without), sorted(with_one))
         for t in sorted(without):
-            if t != "reading":
+            if t != "reading" and t not in other:
                 self.assertEqual(without[t], with_one[t], "table %s differs" % t)
         self.assertNotIn("analysis", json.loads(dict(without["meta"])["has"]))
+        self.tables_with = with_one
+        self.tables_without = without
         return without["reading"], with_one["reading"]
 
     def test_an_italian_pack_is_the_same_with_an_analyzer_installed(self):
@@ -1127,6 +1166,26 @@ class NoAnalyzer(Tree):
         without, with_one = self.same_with_and_without("fa", {}, ("پدر",))
         self.assertTrue(without)
         self.assertEqual(without, with_one)
+
+    def test_a_persian_pack_keeps_the_parse_s_ezafe(self):
+        # a0.8.4 (TODOs/PROMPT-a0.8.4-words-persian-ezafe.md, B): where the Persian analyzer is installed, the builder
+        # parses each sentence and keeps where a word takes the ezafe (`ezafe`: the sentence's hash, the end of the
+        # word); nothing else of the pack changes, and a pack built without the analyzer has the table, empty
+        self.corpus("fa", "en", FA + [("او دیروز کار را کرد.", "He did the work yesterday.")] * 3)
+        self.dictionary("fa", FA_DICT)
+        _r0, _r1 = self.same_with_and_without("fa", {}, ("کتاب",), PersianSyntaxStandIn(), other=("ezafe",))
+        self.assertEqual(self.tables_without["ezafe"], [])
+        import wordgen
+        srcs = {wordgen.sentence_hash(a): a for a, _b in FA}
+        got = sorted((srcs[h][:at].split()[-1], srcs[h]) for h, at in self.tables_with["ezafe"])
+        self.assertEqual(got, sorted([("کتاب", "دیروز در کتابخانه یک کتاب خوب خواندم."),
+                                      ("میز", "کتاب‌ها روی میز بزرگ اتاق هستند.")]))
+        old = wordgen.RULE_TRANSLIT_EZAFE_PARSED
+        self.addCleanup(setattr, wordgen, "RULE_TRANSLIT_EZAFE_PARSED", old)
+        wordgen.RULE_TRANSLIT_EZAFE_PARSED = False
+        with patch.object(wordpack, "EXPLAIN_RANK", 0):
+            self.build("fa", "en")
+        self.assertEqual(self.tables("fa")["ezafe"], [])
 
     def test_a_german_pack_is_the_same_with_an_analyzer_installed(self):
         # 2.2's noun split from a verb form: a sentence's first Macht went by the analyzer's part of speech
@@ -1200,7 +1259,8 @@ class NoAnalyzer(Tree):
         # and read: no module the build runs names it, not even in a branch the fixtures do not reach -- but where the
         # owner's answers of 2026-12-11 let it in: the readings of the line's unread words (wordpack's `readings`,
         # which asks only a language whose analyzer reads the line, and lib/wordsound.py's reading of an answer)
-        allowed = {"wordpack": {"readings"}, "wordsound": {"taken", "analyzer_readings"}}
+        # (a0.8.4: and the Persian ezafe's parse, wordpack's `ezafes`, which imports it only where it may be there)
+        allowed = {"wordpack": {"readings", "ezafes"}, "wordsound": {"taken", "analyzer_readings"}}
         for mod in ("wordpack", "wordsense", "wordalign", "wordgen", "corpus", "wordsound"):
             with open(os.path.join(ROOT, "lib", mod + ".py"), encoding="utf-8") as fh:
                 tree = ast.parse(fh.read())

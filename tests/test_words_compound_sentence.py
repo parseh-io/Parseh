@@ -170,3 +170,51 @@ class CarriedWhole(unittest.TestCase):
         w = type("W", (), {"key": "می", "forms": {"می"}, "multi": 0})()
         got = b.piece_here({"src": src, "dst": "Io penso che lui abbia ragione."}, w)
         self.assertEqual(got, "فکر کردن")
+
+
+INSIDE_COMMON = [("من", "pron", "I", []), ("او", "pron", "he, she", []), ("ما", "pron", "we", []),
+                 ("دیروز", "adv", "yesterday", []), ("امروز", "adv", "today", []), ("آن", "pron", "that, it", []),
+                 ("را", "postp", "(marks the direct object)", []), ("برای", "prep", "for", []),
+                 ("خیلی", "adv", "very", []), ("زود", "adv", "early", []), ("هم", "adv", "also", []),
+                 ("با", "prep", "with", []), ("از", "prep", "from", []), ("به", "prep", "to", [])]
+LOSE = [("من دیروز آن را از دست دادم.", "Yesterday I lose it."),
+        ("ما امروز خیلی زود آن را از دست دادیم.", "Today we lose it very early."),
+        ("او دیروز هم آن را از دست داد.", "Yesterday he also lose it."),
+        ("من امروز هم آن را برای او از دست دادم.", "Today I also lose it for him.")]
+SHAKE = [("من دیروز با او دست دادم.", "Yesterday I shake hands with him."),
+         ("ما امروز با او دست دادیم.", "Today we shake hands with him."),
+         ("او دیروز هم با من دست داد.", "Yesterday he also shake hands with me."),
+         ("من امروز خیلی زود با او دست دادم.", "Today I shake hands with him very early.")]
+GIVE = [("من دیروز آن را به او دادم.", "Yesterday I gave it to him."),
+        ("او امروز آن را به من داد.", "Today he gave it to me."),
+        ("ما دیروز آن را خیلی زود دادیم.", "Yesterday we gave it very early.")]
+
+
+class InsideALongerCompound(Tree):
+    """The coordinator's follow-up (a) to D3: "no card asks a piece that stands inside a compound in its sentence"
+    holds for a compound's own card too.  The sentence goes to the longest compound (از دست دادن, to lose); the
+    shorter compound (دست دادن, to shake hands) takes its own sentences.  fa-en had 122 such cards, it-en 362."""
+
+    def test_a_compound_inside_a_longer_one_takes_another_sentence(self):
+        fx = {"COMMON": INSIDE_COMMON}
+        self.corpus("fa", "en", LOSE + SHAKE + GIVE + F.fillers(fx))
+        ents, eid = [], 100
+        for h, pos, g, forms in INSIDE_COMMON:
+            ents.append((eid, h, pos, g, forms))
+            eid += 1
+        ents += [(eid, "دادن", "verb", "to give", ["دادم", "داد", "دادیم"]), (eid + 1, "دست", "noun", "hand", []),
+                 (eid + 2, "دست دادن", "verb", "to shake hands", ["دست دادم", "دست داد", "دست دادیم"]),
+                 (eid + 3, "از دست دادن", "verb", "to lose", ["از دست دادم", "از دست داد", "از دست دادیم"])]
+        self.dictionary("fa", ents, meta={"senses_lang": "en"})
+        with mock.patch.object(wordpack, "RULE_NO_MEANING_FEW", False):
+            c = self.build("fa", "en")
+        keys = {k for (k,) in c.execute("SELECT key FROM word")}
+        self.assertIn("از دست دادن", keys)
+        self.assertIn("دست دادن", keys)
+        lose = {s for s, _d in LOSE}
+        on = [r[0] for r in c.execute("SELECT src FROM sent WHERE key = 'دست دادن'")]
+        self.assertTrue(on, "دست دادن keeps sentences of its own")
+        self.assertEqual([s for s in on if s in lose], [], "دست دادن's card asks it inside از دست دادن")
+        self.assertTrue(set(on) <= {s for s, _d in SHAKE}, on)
+        chk = json.loads(dict(c.execute("SELECT key, value FROM meta"))["check"])
+        self.assertEqual(chk["piece_cards"], 0, chk)

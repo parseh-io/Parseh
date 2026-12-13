@@ -352,6 +352,9 @@ RULE_FUNCTION_WORDS_WIDE = True
 FUNCTION_SAMPLE = 60000      # the sentences of that corpus they are counted on
 # E2: a function word of the gloss language is a meaning only where a dictionary or a table names it (default on)
 RULE_FUNCTION_NAMED = True
+# C2 for a pair without English (a0.8.4): where English's tables or a dictionary name senses of the word, a meaning
+# from the alignment alone that none of them names is no sense (دادن is never "posso") (default on)
+RULE_BRIDGED_NAMED_ONLY = True
 # E3: a help's meaning is the one its sentence gives; none, and the sentence takes no help (default on)
 RULE_HELP_FROM_SENTENCE = True
 # F: the limits over which the pack card says the pack's meanings or helps are not to be trusted
@@ -532,6 +535,7 @@ CREATE TABLE register (key TEXT NOT NULL, trans TEXT NOT NULL DEFAULT '', tags T
 -- sounds leave unread (`at`, `len` in src), with the analyzer's reading of it in `sound`, '' where the analyzer was
 -- not installed or did not read it (wordgen.pack_readings; RULE_READINGS)
 CREATE TABLE reading (src_h INTEGER NOT NULL, at INTEGER NOT NULL, len INTEGER NOT NULL, sound TEXT NOT NULL DEFAULT '');
+CREATE TABLE ezafe (src_h INTEGER NOT NULL, at INTEGER NOT NULL);
 -- a0.8.4 (rules 4): every compound of the pack standing in a sentence, a row per piece (docs/words.md "A compound in a
 -- sentence"); a pack built before has none, and its pieces are words of their own
 CREATE TABLE compound (sent INTEGER NOT NULL, key TEXT NOT NULL, nth INTEGER NOT NULL DEFAULT 0,
@@ -550,6 +554,7 @@ CREATE INDEX alt_ix ON alt(dst);
 CREATE INDEX span_ix ON span(sent);
 CREATE INDEX word_level_ix ON word(level, rank);
 CREATE INDEX reading_ix ON reading(src_h);
+CREATE INDEX ezafe_ix ON ezafe(src_h);
 """
 
 
@@ -2994,6 +2999,8 @@ class _Builder:
         toks, finds = self.toks_finds(s["src"])
         if not finds:
             return None
+        if w.multi:
+            return self.compound_inside(s, w, toks, finds)
         def its(t):
             return t in w.forms or t == w.key or self.part_key(t) == w.key
         # a token written in two (می کنم, read as one: sent_toks) holds the word where one of its parts is it
@@ -3021,6 +3028,40 @@ class _Builder:
             if not self.cpd_carried(ek, dst, together, linked):
                 return None
         return inside[mine[0]][0]
+
+    def compound_inside(self, s, w, toks, finds):
+        """The longer compound a compound's every place in this sentence stands inside (از دست دادن over دست
+        دادن), where the sentence carries it: the sentence is the longest compound's (cpd_finds), and the shorter
+        compound's card takes another (D3 for a compound's own card, a0.8.4); None."""
+        if any(ek == w.key for ek, _idx in finds):
+            return None
+        pk, mine = self.part_key, []
+        for i, t in enumerate(toks):
+            for k in {t, pk(t)}:
+                for ek, seq, _verb in self._cpd_first.get(k, ()):
+                    if ek == w.key:
+                        idx = self._seq_from(toks, i, seq)
+                        if idx is not None and idx not in mine:
+                            mine.append(idx)
+        if not mine:
+            return None
+        over = []
+        for idx in mine:
+            got = next(((ek, ix) for ek, ix in finds if len(ix) > len(idx) and set(idx) <= set(ix)), None)
+            if got is None:
+                return None
+            over.append(got)
+        dst = s.get("dst") or ""
+        links = None
+        for ek, ix in over:
+            linked = None
+            if dst and not self.cpd_named(ek):
+                if links is None:
+                    links = self.links_of(toks, dst, self.english_of(s), finds) or ()
+                linked = links[1].get(ek) if links else None
+            if not self.cpd_carried(ek, dst, ix[-1] - ix[0] == len(ix) - 1, linked):
+                return None
+        return over[0][0]
 
     def cpd_in(self, src, dst, en=None):
         """[(compound key, [(at, len)] of its pieces in src, together)] that this sentence carries (D1)."""
@@ -5456,6 +5497,21 @@ class _Builder:
                 # a preposition: English "he" is Persian او) keeps what its sentences say
                 fw = self.function_words()
                 trs = [t for t in trs if t.dict_sense >= 0 or " " in t.trans or t.trans not in fw]
+            if RULE_BRIDGED_NAMED_ONLY and getattr(self, "bridged", False):
+                # C2 (a0.8.4): the sentences choose among the senses the tables or a dictionary name; one the
+                # alignment alone gives, no form of any of them, is not added (نمی‌توانم … بدهم made دادن "posso";
+                # سفارش دادن keeps "ordinato", a form of ordinare)
+                named = self.cpd_named(w.key)
+                if named:
+                    nk = {a for item in named for a in item}
+                    stop = gx.stop()
+                    keep = []
+                    for t in trs:
+                        if t.dict_sense >= 0 or any(self.kin(a, b) for b in gx.keys(t.trans) - stop for a in nk):
+                            keep.append(t)
+                        else:
+                            self.__dict__.setdefault("unnamed_dropped", []).append((w.key, t.trans))
+                    trs = keep
             hits = []
             for s in cands:
                 s["trans"], s["hit"] = ws_mod.assign(s["dst"], trs, gx, aligned.get(s["dst"]))
@@ -5653,7 +5709,7 @@ class _Builder:
             dst = s.get("dst") or ""
             why = None
             apart = isinstance(s.get("form_f"), tuple) or s.get("first") == BY_KEYS
-            if not w.multi and self.piece_here(s, w):
+            if self.piece_here(s, w):
                 # D3 (a0.8.4): the sentence is the compound's; the piece's card takes another
                 why = "inside an expression"
             elif not dst:
@@ -6576,7 +6632,8 @@ class _Builder:
                "aligned": self.has.get("aligned") or 0, "through_english": self.bridge is not None,
                "compounds": {"found": len(self.cpd_seen), "kept": kept,
                              "sentences": self.has.get("compounds_in_sentences") or 0},
-               "piece_cards": piece_cards}
+               "piece_cards": piece_cards,
+               "unnamed": len(getattr(self, "unnamed_dropped", ()))}
         over = []
         if words and fn / float(words) > CHECK_LIMITS["meanings"]:
             over.append("meanings")
@@ -6586,10 +6643,11 @@ class _Builder:
         self.check_result = out
         self.say("  the pack's check: %d of %d meanings are function words%s, %d of %d helps not in their "
                  "sentence's translation, %s, %d compounds found and %d kept (in %d sentences), %d cards ask a piece "
-                 "of a compound%s" % (
+                 "of a compound%s%s" % (
                      fn, words, (" (%s)" % ", ".join(out["meanings"]["examples"])) if fn else "", unsaid, helps,
                      ("aligned on %d pairs" % out["aligned"]) if out["aligned"] else "not aligned",
                      out["compounds"]["found"], kept, out["compounds"]["sentences"], piece_cards,
+                     (", %d meanings only the alignment gave left out" % out["unnamed"]) if out["unnamed"] else "",
                      (", over the limit: " + ", ".join(over)) if over else ""))
         return out
 
@@ -6752,6 +6810,52 @@ class _Builder:
         o.executemany("INSERT INTO reading VALUES (?,?,?,?)", rows)
         self.rule_counts["readings: seconds"] = round(time.time() - t0, 1)
 
+    def ezafes(self):
+        """THE PERSIAN EZAFE BY THE PARSE (a0.8.4, TODOs/PROMPT-a0.8.4-words-persian-ezafe.md, B;
+        wordgen.RULE_TRANSLIT_EZAFE_PARSED): where the Persian analyzer is installed with its parser, each sentence of
+        the pack is parsed once and the places where a word takes the ezafe (lib/wordezafe.py ezafe_ends: the end of
+        the word in the sentence) are kept in `ezafe`, so every device draws the same line with no analyzer of its own.
+        Additive: no rules number moves, a pack without it is drawn without it.  Persian and its varieties only; the
+        parse changes nothing else of the pack."""
+        import wordgen                                           # noqa: E402
+        import wordezafe                                         # noqa: E402
+        code = self.L.key
+        if not (wordgen.RULE_TRANSLIT_EZAFE_PARSED and wordezafe.takes_parse(code)):
+            return
+        # the analyzer is loaded only where it may be there: already loaded in this program, or its folder
+        # (lib/getanalysis.py FOLDER) holds something; a build where it was never installed never imports it
+        ga = sys.modules.get("getanalysis")
+        folder = getattr(ga, "FOLDER", None) or os.path.join(ROOT, "analysis")
+        if "analyzer" not in sys.modules and not (os.path.isdir(folder) and os.listdir(folder)):
+            return
+        try:
+            import analyzer                                      # noqa: E402
+            if not analyzer.available(code, syntax=True):
+                return
+        except Exception:
+            return
+        o = self.out
+        t0 = time.time()
+        srcs = [r[0] for r in o.execute("SELECT DISTINCT src FROM sent ORDER BY src")]
+        self.say("  the ezafe, by the analyzer's parse, %d sentences" % len(srcs))
+        rows, sents = [], 0
+        for n, src in enumerate(srcs):
+            if n % 500 == 0:
+                self.download.check(self.cancel)
+            ends = wordezafe.parsed_ezafe(code, src)
+            if not ends:
+                continue
+            sents += 1
+            h = wordgen.sentence_hash(src)
+            rows += [(h, at) for at in ends]
+            if len(rows) >= 5000:
+                o.executemany("INSERT INTO ezafe VALUES (?,?)", rows)
+                rows = []
+        o.executemany("INSERT INTO ezafe VALUES (?,?)", rows)
+        self.rule_counts["ezafe: sentences"] = sents
+        self.rule_counts["ezafe: words"] = o.execute("SELECT COUNT(*) FROM ezafe").fetchone()[0]
+        self.rule_counts["ezafe: seconds"] = round(time.time() - t0, 1)
+
     def finish(self, cmeta):
         o = self.out
         # target words sharing a translation: "another word", never a distractor
@@ -6773,6 +6877,7 @@ class _Builder:
         self.has["left_to_meaning"] = dict(sorted(self.left_to_meaning.items()))
         self.has["spans"] = o.execute("SELECT COUNT(DISTINCT sent) FROM span").fetchone()[0]
         self.readings()
+        self.ezafes()
         self.collections_used()
         if self.interjections_by_translation:
             self.has["interjections_by_translation"] = self.interjections_by_translation
