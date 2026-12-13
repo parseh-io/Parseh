@@ -33,6 +33,25 @@ async function until(test, ms, what) {
     await sleep(300);
   }
 }
+// ANY EXERCISE ANSWERED as a person who does not know the word would: "Show answer" where the exercise has it; else a
+// guess typed or the first choice taken, then Check; then Next (the study page's own buttons, as words_door.mjs drives)
+async function answerAny(page, how) {
+  const vis = sel => page.locator(sel).first().isVisible().catch(() => false);
+  const press = sel => how === 'tap' ? page.locator(sel).first().tap() : page.locator(sel).first().click();
+  if (await vis('#btn-show')) await press('#btn-show');
+  else {
+    if (await vis('#study-stage input[type=text], #study-stage textarea')) await page.locator('#study-stage input[type=text], #study-stage textarea').first().fill('xyz');
+    else if (await vis('#study-stage .ex-choice, #study-stage button.ex-opt, #study-stage [data-choice]')) await press('#study-stage .ex-choice, #study-stage button.ex-opt, #study-stage [data-choice]');
+    if (await vis('#btn-check')) await press('#btn-check');
+  }
+  try { await page.locator('#btn-next').waitFor({state: 'visible', timeout: 8000}); }
+  catch (_) {
+    throw Error('FAIL: an exercise this suite cannot answer: ' + JSON.stringify(await page.evaluate(() => ({
+      r: window.ParsehWords.study.current(), buttons: [...document.querySelectorAll('#study-stage button, .dk-answerbar button')]
+        .filter(b => b.getClientRects().length).map(b => b.id || b.className + ':' + b.textContent.trim().slice(0, 20))}))));
+  }
+  await press('#btn-next');
+}
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
 async function py(args) {
   const out = await new Deno.Command(PY, {args, stdout: 'piped', stderr: 'piped'}).output();
@@ -68,7 +87,13 @@ try {
     }, 120000, 'a sync to its end');
   }
   await syncNow();
-  const pcSets = async () => (await dev.partnerPost('/words/api/sets?' + P)).body;
+  // the computer's GET doors, read from its own page in a browser (tests/app_device.py post only POSTs)
+  desk = await (await dev.browser.newContext({ignoreHTTPSErrors: true, viewport: {width: 1280, height: 800}})).newPage();
+  desk.errors = [];
+  desk.on('pageerror', e => desk.errors.push(e.message));
+  await desk.goto(PB + '/words/it-en/');
+  const pcGet = path => desk.evaluate(u => fetch(u).then(r => r.json()), path);
+  const pcSets = () => pcGet('/words/api/sets?' + P);
 
   /* ---------------- 1: a set made and filled on the device ---------------- */
   console.log('1 a set made and filled on the device');
@@ -116,12 +141,9 @@ try {
   await syncNow();
   let pc = await pcSets();
   eq(pc.sets.map(s => [s.id, s.name, s.words]), [[SID, 'Colours', 4]], PC + ' has the set after a sync');
-  eq((await dev.partnerPost(`/words/api/sets?${P}&id=${SID}`)).body.set.words.map(w => w.key),
+  eq((await pcGet(`/words/api/sets?${P}&id=${SID}`)).set.words.map(w => w.key),
     [...pick.slice(0, 3).map(w => w.key), 'arancione'], 'its words in the order put in');
-  desk = await (await dev.browser.newContext({ignoreHTTPSErrors: true, viewport: {width: 1280, height: 800}})).newPage();
-  desk.errors = [];
-  desk.on('pageerror', e => desk.errors.push(e.message));
-  await desk.goto(PB + '/words/it-en/');
+  await desk.reload();
   await desk.waitForSelector('[data-wl-set]');
   eq(await desk.locator('[data-wl-set] .wl-set-name').textContent(), 'Colours', PC + '\'s pair\'s page lists it');
   check((await dev.partnerPost('/words/api/set-put', {code: 'it', gloss: 'en', id: SID, word: pick[3].key})).body.ok,
@@ -143,12 +165,11 @@ try {
   for (let i = 0; i < 40; i++) {
     const x = await cur();
     if (!x) break;
+    if (x.kind === 'ahead') break;                       // the set's own words done: the session offers to study ahead
     const k = x.unit.split('|')[0];
     if (!met.includes(k)) met.push(k);
     const s = await seq();
-    await page.locator('#btn-show').tap();
-    await page.locator('#btn-next').waitFor({state: 'visible'});
-    await page.locator('#btn-next').tap();
+    await answerAny(page, 'tap');
     await until(async () => (await seq()) > s || !(await cur()), 8000, 'the next exercise');
   }
   eq(met, order, 'the set\'s words came in the order put in, every one');

@@ -1273,6 +1273,8 @@ def _next_once(c, code, gloss, flt, now, skip):
                 typed = [(order[_base(k)], 0, k) for k, s in scheds.items()
                          if _waits_in_set(s) and s["added"].get("set") == sid and _base(k) in order and k not in skip]
                 cands = sorted([(order[k], rank, k) for _l, rank, k in cands if k in order] + typed)
+                # the words added by hand outside the set wait for an ordinary session: the learner chose the set
+                added = [k for k in added if _base(k) in order]
             room = max(0, cfg["new_per_day"] - done["new"])
             counts = {"review": q["counts"]["review"], "learning": q["counts"]["learning"],
                       "new": min(room, len(cands)), "added": len(added)}

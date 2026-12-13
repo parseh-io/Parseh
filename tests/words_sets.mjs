@@ -58,10 +58,16 @@ for (const t = Date.now();;) {
   await sleep(250);
 }
 const KNOWN = [/\/mt\/(en-en|engine)\/meta\.json/, /Failed to load resource: the server responded with a status of 404/];
+// the second "colours" is refused on purpose (a): the browser logs the door's 400 as a failed resource
+let REFUSED = 0;
 const errors = [];
 function watch(page, label) {
   page.on('pageerror', e => errors.push(`${label}: pageerror: ${e.message}`));
-  page.on('console', m => { if (m.type() === 'error' && !KNOWN.some(k => k.test(m.text()))) errors.push(`${label}: console: ${m.text()}`); });
+  page.on('console', m => {
+    if (m.type() !== 'error' || KNOWN.some(k => k.test(m.text()))) return;
+    if (REFUSED > 0 && /status of 400/.test(m.text())) { REFUSED--; return; }
+    errors.push(`${label}: console: ${m.text()}`);
+  });
 }
 async function shot(page, name, full = false) {
   if (!SHOTS) return;
@@ -96,6 +102,25 @@ const P = 'code=it&gloss=en';
 const toast = (page, re) => until(() => page.locator('.wd-toast').textContent().then(t => re.test(t)).catch(() => false), 8000, 'the line ' + re);
 const cur = page => page.evaluate(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current());
 const seqOf = page => page.evaluate(() => window.ParsehWords && ParsehWords.study ? ParsehWords.study.seq() : 0);
+// ANY EXERCISE ANSWERED as a person who does not know the word would: "Show answer" where the exercise has it; else a
+// guess typed or the first choice taken, then Check; then Next (the study page's own buttons, as words_door.mjs drives)
+async function answerAny(page, how) {
+  const vis = sel => page.locator(sel).first().isVisible().catch(() => false);
+  const press = sel => how === 'tap' ? page.locator(sel).first().tap() : page.locator(sel).first().click();
+  if (await vis('#btn-show')) await press('#btn-show');
+  else {
+    if (await vis('#study-stage input[type=text], #study-stage textarea')) await page.locator('#study-stage input[type=text], #study-stage textarea').first().fill('xyz');
+    else if (await vis('#study-stage .ex-choice, #study-stage button.ex-opt, #study-stage [data-choice]')) await press('#study-stage .ex-choice, #study-stage button.ex-opt, #study-stage [data-choice]');
+    if (await vis('#btn-check')) await press('#btn-check');
+  }
+  try { await page.locator('#btn-next').waitFor({state: 'visible', timeout: 8000}); }
+  catch (_) {
+    throw Error('FAIL: an exercise this suite cannot answer: ' + JSON.stringify(await page.evaluate(() => ({
+      r: window.ParsehWords.study.current(), buttons: [...document.querySelectorAll('#study-stage button, .dk-answerbar button')]
+        .filter(b => b.getClientRects().length).map(b => b.id || b.className + ':' + b.textContent.trim().slice(0, 20))}))));
+  }
+  await press('#btn-next');
+}
 async function settled(page) {
   await page.waitForFunction(() => !document.querySelector('#wl-root[aria-busy]') && document.querySelector('[data-wl-said]') &&
     document.querySelector('[data-wl-said]').textContent !== 'Loading…');
@@ -134,6 +159,7 @@ async function computer() {
   // a second one of the same name, case aside, is refused in the sheet
   await page.click('[data-wl-set-new]');
   await page.fill('[data-wl-set-new-name]', 'colours');
+  REFUSED = 1;
   await page.click('[data-wl-set-new-go]');
   await until(() => page.locator('.wl-sheet-said').textContent().then(t => /already/i.test(t)).catch(() => false), 5000, 'the refusal');
   assert(true, 'a second "colours" is refused in the sheet: ' + await page.locator('.wl-sheet-said').textContent());
@@ -231,15 +257,11 @@ async function computer() {
   for (let i = 0; i < 40; i++) {
     const x = await cur(page);
     if (!x) break;
+    if (x.kind === 'ahead') break;                       // the set's own words done: the session offers to study ahead
     if (!met.includes(x.unit.split('|')[0])) met.push(x.unit.split('|')[0]);
     const s = await seqOf(page);
-    await page.locator('#btn-show').click();
-    await page.locator('#btn-next').waitFor({state: 'visible'});
-    await page.locator('#btn-next').click();
-    const ok = await until(async () => (await seqOf(page)) > s || !(await cur(page)) ||
-      await page.evaluate(() => /done|no more|nothing/i.test(document.querySelector('#study-stage')?.textContent || '')), 8000, 'the next');
-    if (!ok) break;
-    if (!(await cur(page)) || (await seqOf(page)) === s) break;
+    await answerAny(page, 'click');
+    await until(async () => (await seqOf(page)) > s || !(await cur(page)), 8000, 'the next');
   }
   eq(met, [W1, W2, W3, 'arancione', W4], 'the set\'s words came in the order put in, every one');
   const after = (await api(`/words/api/sets?${P}`)).sets[0];

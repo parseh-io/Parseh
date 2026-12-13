@@ -173,6 +173,13 @@ class Studying(Base):
             self.assertNotEqual(r["kind"], "new", "only the set's words")
         self.assertEqual(r["filter"]["name"], "Colours")
 
+    def test_a_word_added_by_hand_outside_the_set_waits_for_an_ordinary_session(self):
+        wordstore.add_confirm(*P, "pane", "bread", now=T0)
+        sid = self.colours("topo")
+        self.assertEqual(self.study({"topic": "set:" + sid}, n=1), [("topo", "new")])
+        self.assertEqual(wordstore.next(*P, {}, now=T0 + timedelta(minutes=1))["unit"], "pane",
+                         "still first in the next ordinary session")
+
     def test_a_set_word_below_the_placement_marker_still_comes_in_its_set(self):
         pj = os.path.join(self.d(), "pair.json")
         wordstore._write_json(pj, {"placement": {"rank": 10 ** 6, "at": T0.isoformat()}})
