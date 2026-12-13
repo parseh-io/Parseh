@@ -14,6 +14,15 @@ either back (a0.8.4; docs/words.md "Your words, forgetting a word, resetting a p
     POST /words/api/bring-back      {id}: a copy made by a reset or a forgetting, on this device
     POST /words/api/study-it        {key}: a word the placement test counted as known becomes one to learn
 
+    SETS OF YOUR OWN (a0.8.4, the second brief; docs/words.md "Sets of your own"):
+    GET  /words/api/sets            the pair's sets with their counts; ?key: also the sets that word is in
+    GET  /words/api/set-plan        what deleting a set does, and where it can be done (?id)
+    POST /words/api/set-make        {name}
+    POST /words/api/set-rename      {id, name}
+    POST /words/api/set-delete      {id, where: everywhere | here}
+    POST /words/api/set-put         {id, word, meaning?, sentence?, own?}: the Words door only
+    POST /words/api/set-remove      {id, key}
+
 WHAT LIVES WHERE.  The store's files are lib/wordstore.py's (word_list, forget, reset, bring_back); "on this device
 only" is the sync's (syncexchange.quiet_ok, change_quietly; docs/sync.md "On this device only, for a word").  This
 module turns a request into those calls, says the choice each deletion has, and draws the page; lib/wordspage.py
@@ -25,8 +34,8 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, HERE)
 import wordstore                                             # noqa: E402
 
-GETS = ("list", "mine", "forget-plan", "reset-plan")
-POSTS = ("forget", "reset", "bring-back", "study-it")
+GETS = ("list", "mine", "forget-plan", "reset-plan", "sets", "set-plan")
+POSTS = ("forget", "reset", "bring-back", "study-it", "set-make", "set-rename", "set-delete", "set-put", "set-remove")
 DOORS = GETS + POSTS
 STATIC = {"/words/lib/wordlist.js": ("wordlist.js", "text/javascript; charset=utf-8"),
           "/words/lib/wordlist.css": ("wordlist.css", "text/css; charset=utf-8")}
@@ -127,7 +136,19 @@ def api(h, method, what, q, body, pair_of):
             got = wordstore.word_list(code, gloss, limit=1, sounds=False)
             return h.send_json({"ok": True, "count": got["counts"]["all"], "counts": got["counts"],
                                 "forgotten": len(got["forgotten"]), "resets": wordstore.resets(code, gloss),
-                                "undo_days": wordstore.UNDO_DAYS})
+                                "undo_days": wordstore.UNDO_DAYS, "sets": wordstore.sets(code, gloss)})
+        if what == "sets":
+            out = {"ok": True, "sets": wordstore.sets(code, gloss)}
+            if q.get("key"):
+                out["in"] = wordstore.sets_of(code, gloss, str(q["key"]))
+            if q.get("id"):
+                out["set"] = wordstore.set_words(code, gloss, str(q["id"]))
+            return h.send_json(out)
+        if what == "set-plan":
+            plan = wordstore.delete_set_plan(code, gloss, str(q.get("id") or ""))
+            out = {k: plan[k] for k in ("id", "name", "words", "typed")}
+            out["choice"] = choice(plan["uids"])
+            return h.send_json(dict(out, ok=True))
         if what == "forget-plan":
             unit = q.get("unit") or None
             plan = wordstore.forget_plan(code, gloss, q.get("key") or "", unit)
@@ -159,6 +180,25 @@ def api(h, method, what, q, body, pair_of):
         return h.send_json(dict(got, ok=True, here_only=quiet is not None))
     if what == "bring-back":
         return h.send_json(dict(wordstore.bring_back(code, gloss, str(body.get("id") or "")), ok=True))
+    if what == "set-make":
+        return h.send_json(dict(wordstore.make_set(code, gloss, body.get("name")), ok=True))
+    if what == "set-rename":
+        return h.send_json(dict(wordstore.rename_set(code, gloss, str(body.get("id") or ""), body.get("name")),
+                                ok=True))
+    if what == "set-delete":
+        plan = wordstore.delete_set_plan(code, gloss, str(body.get("id") or ""))
+        quiet = _quiet(str(body.get("where") or "everywhere"), plan["uids"])
+        got = wordstore.delete_set(code, gloss, plan["id"], quiet=quiet)
+        return h.send_json(dict(got, ok=True, here_only=quiet is not None))
+    if what == "set-put":
+        own = body.get("own")
+        return h.send_json(dict(wordstore.put_in_set(code, gloss, str(body.get("id") or ""),
+                                                     str(body.get("word") or ""), str(body.get("meaning") or ""),
+                                                     str(body.get("sentence") or ""),
+                                                     own=bool(own) if own is not None else None), ok=True))
+    if what == "set-remove":
+        return h.send_json(dict(wordstore.remove_from_set(code, gloss, str(body.get("id") or ""),
+                                                          str(body.get("key") or "")), ok=True))
     # study-it: a word the placement test counted as known, made a word to learn: added by hand, first in the next
     # session, with its first meaning (wordstore.add_confirm, the door's own adding)
     key = str(body.get("key") or "")
@@ -176,11 +216,13 @@ def facets(code, gloss):
     import wordspage
     lv = wordstore.levels(code, gloss)
     tp = wordstore.topics(code, gloss)
-    tops = [{"topic": t["topic"], "name": wordspage.topic_name(t["topic"])} for t in (tp.get("topics") or [])
+    tops = [{"topic": t["topic"], "name": t["name"] if t.get("own_set") else wordspage.topic_name(t["topic"]),
+             "own_set": bool(t.get("own_set"))} for t in (tp.get("topics") or [])
             if isinstance(t, dict) and t.get("topic")]
     if not any(t["topic"] == "added" for t in tops):
         tops.append({"topic": "added", "name": "Added by me"})
-    return {"levels": [r["level"] for r in (lv.get("levels") or []) if r.get("level")], "topics": tops}
+    return {"levels": [r["level"] for r in (lv.get("levels") or []) if r.get("level")], "topics": tops,
+            "sets": wordstore.sets(code, gloss)}
 
 
 def static(h, path):

@@ -2736,6 +2736,48 @@ placement_rank(code, gloss)
 GET  /words/api/list | mine | forget-plan | reset-plan       POST /words/api/forget | reset | bring-back | study-it
 ```
 
+## Sets of your own (a0.8.4)
+
+The owner asked for sets of his own, filled with Add a word and studied as a topic (brief
+`TODOs/PROMPT-a0.8.4-words-own-sets.md`). His two answers: a word put in a set comes first **"Only when I study the
+set"**, and words are put in from **the Words door only** (Add a word's chooser, the word's page, Your words). As
+built: `lib/wordstore.py` (the files, the topic, the session's order), `lib/wordlist.py` (the doors),
+`lib/wordlist.js` and `lib/wordlist.css` (the pair's page's card, the word page's line, the sheets), the sync's
+`lib/syncunits.py`, `lib/syncrules.py`, `lib/syncexchange.py`.
+
+- **A set.** A name (60 characters at most, one name a pair, case ignored) and words in the order they were put
+  in, per pair: `words/<pair>/sets/<id>.json` `{name, made}` and one file a word,
+  `words/<pair>/sets/<id>/<file>.json` `{key, head, at, meaning?, own?}` (the file is the key percent-encoded, as a
+  schedule's). The id is eight hex digits. Never in the practice pack: a set survives a rebuild, and a word the
+  rebuilt pack no longer has stays in the set.
+- **What a set holds.** Pack words, words already studied, and words of one's own typed with their meaning. A pack
+  word or a studied word gets only its line in the set: its schedule, if any, is not touched. A word the pack does
+  not have gets a schedule as Add a word writes one, marked `added.set = <id>`: it **waits in the set**, not in the
+  session. Such a word is not counted as waiting (the hub's count, "Added by me"), and is not first in an ordinary
+  session; its first answer outside the set is not counted against the day's new words either.
+- **A set is a topic.** `wordstore.topics` lists each set right after "Added by me", with `own_set: true` and its
+  name; no `TOPIC_MIN`. Its filter is `{"topic": "set:<id>"}` (the Topics card's Study, "Study these", the pair's
+  page's Study, `/words/<pair>/study?topic=set:<id>`). In a set's session the new words come **in the order put
+  in** (the curriculum is not asked), the typed words waiting in it among them, the placement marker aside (a word
+  counted as known is one to learn there). Day limits hold. Outside its sessions a set's word is an ordinary word.
+- **Your words.** A row carries `sets` (the names of the sets it is in); a set's word not studied yet is
+  `kind: "set"`, said "in Colours, not studied yet" and "when you study the set", and counted as such (`counts.set`).
+  `?topic=set:<id>` lists a set's words only (the pair's page's **See its words** opens the list so); the Topic
+  filter names a set "Colours (your set)". A row's **Add to a set…** on a computer; on a phone, on the word's page.
+- **The pair's page.** A card **Your sets** under Your words (`[data-wl-sets-card]`): each set with its counts and
+  **Study**, **See its words**, **Rename…**, **Delete…**, and **New set…**.
+- **A word's page.** "Your sets": the sets the word is in, each with **Remove from this set**, and **Add to a set…**
+  (a sheet with the sets and "New set…"). Taking out a typed word that waited only in that set and was never
+  answered deletes its schedule too: nothing of it was learned.
+- **Deleting a set** takes away the grouping only: every schedule stays; a typed word that waited in it loses the
+  mark and waits for the next session as any word added by hand. No undo (the brief's default). With a partner the
+  sheet offers **on every device** and **on this device only**, as forgetting a word does (docs/sync.md).
+- **The doors** (`lib/wordlist.py`): `GET /words/api/sets` (`?key` also the sets that word is in, `?id` the set's
+  words), `GET /words/api/set-plan?id`, `POST set-make {name}`, `set-rename {id, name}`, `set-delete {id, where}`,
+  `set-put {id, word, meaning?, sentence?, own?}`, `set-remove {id, key}`. `GET /words/api/mine` carries `sets`.
+- **Tests.** `tests/test_words_sets.py` (the store), `tests/test_sync_words_sets.py` (two installs),
+  `tests/words_sets.mjs` (the pages, a computer and a phone).
+
 ## Sync
 
 `words/<pair>/schedule/<file>.json` is a `progress` unit (`wordprog:`), newest answer wins, never asked;

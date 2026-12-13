@@ -140,11 +140,24 @@ and an untouched one is deleted there too.
 | `schedule/<file>.json` (one word or one sense; the file is the key percent-encoded, `cane%7Cdog.json`) | `lib/wordstore.py` (every answer at once, a split, a merge, adding by hand) | **a word's progress in Words** · `wordprog:<pair>/<file>` | progress (the newest answer; between equal answers the newer rest, split or bring-forward) |
 | `pair.json` (the pair's settings, the placement marker) | `wordstore.set_settings`, `placement_done` | **a pair's settings in Words** · `wordpair:<pair>` | choice |
 | `blocked.json` (the sentences flagged as bad) | `wordstore.block` | **the sentences flagged as bad in Words** · `wordblock:<pair>` | additions, a union never asked (not even a deletion) |
+| `sets/<id>.json` (a set of your own: its name; a0.8.4) | `wordstore.make_set`, `rename_set`, `delete_set` | **a set of your own in Words** · `wordset:<pair>/<id>` | choice (the newest name wins); its deletion against a word put in it on the other side brings the set back whole |
+| `sets/<id>/<file>.json` (a word in a set, the order it was put in) | `wordstore.put_in_set`, `remove_from_set` | **a word in a set of your own in Words** · `wordsetword:<pair>/<id>/<file>` | choice; a removal is a deletion every partner takes; owned by its set (`owner_of`) |
 | anything else in a pair's folder | — | — | never |
 | `corpus/<pair>.words.db` (the practice pack) | `lib/wordpack.py` on a computer only | no unit | carried from a computer to a device or another computer beside the change log, as builds are ("Practice packs ride the pull", below) |
 
 Titles name the word, never the file: "Words, Italian–English: cane (dog)". docs/words.md "Sync" says why a
 word rested by a split on one device and answered on another loses nothing.
+
+#### Sets of your own (a0.8.4)
+
+docs/words.md "Sets of your own" says what the person sees. A set's name is its `wordset` unit, each word put in
+it a `wordsetword` unit: words put in on either side are additions of new units, so both sides' words meet; a word
+taken out is a tombstone the partner takes; a rename is a change of the set's unit, the newest wins; a deletion of
+the set deletes its units, an ordinary change the partner takes. A set deleted on one side while a word was put in
+on the other comes back whole on both (`wordset` is one of `COME_BACK_ROOTS`, its words owned by it), its name
+with it. "On this device only" for a deletion is `change_quietly`, as for a forgotten word. A typed word that waits
+in a set travels as any schedule (`added.set`). Tested through the real exchange in
+`tests/test_sync_words_sets.py`.
 
 #### A reset, a forgotten word, and bringing them back (a0.8.4)
 

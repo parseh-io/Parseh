@@ -1530,6 +1530,9 @@ def word_page(code, gloss, key):
         parts.append('<p class="wd-line"><button type="button" class="wd-btn wl-danger" data-wl-forget="%s">'
                      'Forget this word</button></p>' % esc(w["key"]))
     parts.append(form1_line(w.get("key") or "", any(u.get("form1") for u in units if not u.get("retired"))))
+    # SETS OF YOUR OWN (a0.8.4): the sets the word is in, "Remove from this set", "Add to a set…" (lib/wordlist.js)
+    parts.append('<h2 class="wd-h2">Your sets</h2><div class="wl-word-sets" data-wl-sets data-key="%s" data-head="%s">'
+                 '<p class="wd-dim">Loading&hellip;</p></div>' % (esc(w.get("key") or ""), esc(w.get("head") or "")))
     sents = w.get("sentences") or []
     parts.append('<h2 class="wd-h2">Sentences</h2>')
     if not sents:

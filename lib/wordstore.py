@@ -2039,8 +2039,11 @@ def _rows(code, gloss, now):
     for word in placed:
         pw = packw.get(word)
         rank, lvl, _n = info.words[word]
+        # a word the placement test counted as known and the learner put in a set: one to learn in that set
+        in_one = word in in_sets
         rows.append({"key": word, "file": file_of(word)[:-5], "head": pw[0] if pw else word,
-                     "meanings": list(pw[1]) if pw else [], "kind": "known", "stage": "known", "step": None,
+                     "meanings": list(pw[1]) if pw else [], "kind": "set" if in_one else "known",
+                     "stage": "new" if in_one else "known", "step": None,
                      "due": None, "due_in": None, "last": None, "level": lvl or 0, "rank": rank or 0, "answers": 0,
                      "senses": [], "units": [], "sets": in_sets.get(word, [])})
     for word in only_set:

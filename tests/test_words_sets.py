@@ -199,6 +199,14 @@ class TheList(Base):
         self.assertEqual(sorted(r["key"] for r in only["rows"]), ["cane", "gatto"])
 
 
+    def test_a_word_counted_as_known_put_in_a_set_is_one_to_learn_there(self):
+        wordstore._write_json(os.path.join(self.d(), "pair.json"), {"placement": {"rank": 10 ** 6, "at": T0.isoformat()}})
+        self.colours("topo")
+        by = {r["key"]: r for r in wordstore.word_list(*P, now=T0, limit=500)["rows"]}
+        self.assertEqual((by["topo"]["kind"], by["topo"]["stage"]), ("set", "new"))
+        self.assertEqual(by["gatto"]["kind"], "known")
+
+
 class ThePack(Base):
     def test_a_set_survives_a_pack_rebuild(self):
         sid = self.colours("cane", "gatto")

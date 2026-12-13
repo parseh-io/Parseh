@@ -152,7 +152,7 @@ class Rows(Base):
         self.assertEqual({k: (r["kind"], r["stage"]) for k, r in by.items()}, {
             "cane": ("studied", "young"), "gatto": ("studied", "mature"), "città": ("studied", "learning"),
             "banca": ("studied", "learning"), "pane": ("added", "new"), "ingenuo": ("known", "known")})
-        self.assertEqual(got["counts"], {"all": 6, "studied": 4, "added": 1, "known": 1, "new": 1, "learning": 2,
+        self.assertEqual(got["counts"], {"all": 6, "studied": 4, "added": 1, "set": 0, "known": 1, "new": 1, "learning": 2,
                                          "young": 1, "mature": 1})
         self.assertEqual(got["total"], 6)
         # a word split into senses is ONE row, its senses named; its due the soonest of them

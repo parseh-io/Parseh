@@ -93,3 +93,23 @@ html[data-mode=mobile] .wl-sheet-back .wd-sheet-acts .wd-btn,html[data-app] .wl-
 .wl-mine-btn{font-weight:600}
 .wl-reset-line{margin:4px 0 8px;padding:6px 10px;background:var(--boxbg,#f7f1f3);border-left:3px solid var(--accent,#be3455);border-radius:4px}
 html[data-mode=mobile] .wl-mine-btn,html[data-app] .wl-mine-btn{min-height:48px}
+
+/* ---- sets of your own (a0.8.4): the pair's page card, a word's page line, the chooser */
+.wl-sets { margin: .6em 0 0; padding: .55em .8em; border: 1px solid var(--rule,#e3d9dd); border-radius: 8px; }
+.wl-sets-head { display: flex; align-items: center; gap: .6em; margin: 0 0 .3em; }
+.wl-sets-title { font-weight: 600; }
+.wl-sets-list { list-style: none; margin: 0; padding: 0; }
+.wl-set { display: flex; flex-wrap: wrap; align-items: center; gap: .2em .4em; padding: .3em 0; border-top: 1px solid var(--rule,#e3d9dd); }
+.wl-set-acts { margin-inline-start: auto; display: inline-flex; flex-wrap: wrap; gap: .3em; }
+.wl-sets-none { margin: .2em 0 0; }
+.wl-in-set { display: inline-flex; align-items: center; gap: .3em; margin-inline-end: .6em; }
+.wl-set-chooser { display: flex; flex-direction: column; gap: .4em; margin: .4em 0; }
+.wl-set-chooser .wl-sel, .wl-sheet-back .wl-sel { display: flex; flex-direction: column; gap: .2em; }
+.wl-set-chooser [hidden] { display: none; }
+@media (max-width: 640px) {
+  .wl-set-acts { margin-inline-start: 0; width: 100%; }
+  .wl-set-acts .wd-btn { min-height: 40px; }
+}
+:root[data-mode="mobile"] .wl-set-acts, :root[data-app] .wl-set-acts { margin-inline-start: 0; width: 100%; }
+.wl-sel input{font:inherit;font-size:14px;min-height:40px;padding:4px 8px;border:1px solid var(--rule,#e3d9dd);border-radius:8px;background:var(--card,#fff);color:var(--ink,#241e21)}
+.wl-sheet-back .wl-sel input{min-height:48px}
