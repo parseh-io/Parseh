@@ -1,0 +1,109 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""A compound in the sentence of another word's card, as the study page draws it (a0.8.4, the Words alignment brief's
+D4-D5, the pages' side; docs/words.md "A compound in a sentence").
+
+The builder writes, per sentence, the table `compound` (sent, key, nth, at, len: a row per piece) and, in a help that
+is a compound, `pieces` [[at, len], ...].  The page finds a word as lib/wordgen.py help_of finds a harder word: by
+what is written, the side of the word asked it stands on ("before" / "after"), and which occurrence of it on that side
+("nth"), so that neither offsets nor the renderer's spacing have to agree.  This module turns the pack's offsets into
+that:
+
+- helps(s, pieces): the sentence's helps for the page, a compound's with every piece:
+  [{"key", "word", "gloss", "side", "nth", "pieces": [{"word", "side", "nth"}, ...]}] -- "word"/"side"/"nth" the
+  first piece (what the page marked before), "pieces" every piece, the first included, only for a compound.  A help
+  one of whose pieces is the word asked, or overlaps it, is left out, as help_of leaves out a word that does.
+- compounds(pack, s, pieces): the compounds standing in the sentence other than the card's own word, for the tap
+  after the answer: [{"key", "pieces": [{"word", "side", "nth"}, ...]}].  A pack without the table (built before
+  a0.8.4) gives [] and the pieces open as words of their own, as before.
+
+wordgen's exercise (wordgen.py, not this lane's file) calls these in place of help_of where the pack has them:
+    ex["help"] = wordpieces.page_helps(wordpieces.helps(s, pieces))
+    ex["compounds"] = wordpieces.compounds(pack, s, pieces)
+"""
+import json
+
+
+def _side(s, at, ln, own):
+    """(side, nth) of the text src[at:at+ln] as the page counts it, or None where it touches the word asked (its
+    first piece or whole, s["at"]/s["len"], or any of `own`, the card's pieces)."""
+    src = s["src"]
+    for a, n in [(s["at"], s["len"])] + [tuple(p) for p in own or ()]:
+        if at < a + n and at + ln > a:
+            return None
+    word = src[at:at + ln]
+    end = s["at"] + s["len"]
+    if at + ln <= s["at"]:
+        return "before", src[:at].count(word)
+    if at >= end:
+        return "after", src[end:at].count(word)
+    return None
+
+
+def _piece(s, at, ln, own):
+    got = _side(s, at, ln, own)
+    if got is None:
+        return None
+    word = s["src"][at:at + ln]
+    if not word.strip():
+        return None
+    return {"word": word, "side": got[0], "nth": got[1]}
+
+
+def helps(s, pieces=()):
+    """The sentence's helps for the page (module docstring).  `pieces`: the card's own word's pieces [(at, len)]."""
+    try:
+        hs = json.loads(s.get("help") or "[]")
+    except ValueError:
+        return []
+    out = []
+    for h in hs:
+        if not h.get("gloss"):
+            continue
+        first = _piece(s, h["at"], h["len"], pieces)
+        if first is None:
+            continue
+        row = {"key": h["key"], "word": first["word"], "gloss": h["gloss"], "side": first["side"], "nth": first["nth"]}
+        if h.get("pieces"):
+            ps = [_piece(s, a, n, pieces) for a, n in h["pieces"]]
+            if any(p is None for p in ps):
+                continue                  # a piece of it is the word asked: never shown, as a word that overlaps it
+            row["pieces"] = ps
+            # the first piece is what `word` names (where the pieces stand together, at/len is the whole: the page
+            # marks each piece, so it names the first)
+            row.update(word=ps[0]["word"], side=ps[0]["side"], nth=ps[0]["nth"])
+        out.append(row)
+    return out
+
+
+def page_helps(hs):
+    """What the exercise sends the page: a one-word help's key stays on the server (help_keys), as before; a compound's
+    goes as `compound`, since after the answer a tap on any of its pieces opens its entry by that key (D5)."""
+    return [dict({k: h[k] for k in ("word", "gloss", "side", "nth")},
+                 **({"pieces": h["pieces"], "compound": h["key"]} if h.get("pieces") else {})) for h in hs]
+
+
+def has_table(pack):
+    try:
+        return bool(pack.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'compound'").fetchone())
+    except Exception:                                          # noqa: BLE001
+        return False
+
+
+def compounds(pack, s, pieces=()):
+    """The compounds standing in the sentence, the card's own word left out (module docstring)."""
+    if not s.get("id") or not has_table(pack):
+        return []
+    rows = pack.execute("SELECT key, nth, at, len FROM compound WHERE sent = ? ORDER BY key, nth, at",
+                        (s["id"],)).fetchall()
+    found = {}
+    for key, nth, at, ln in rows:
+        if key == s.get("key"):
+            continue
+        found.setdefault((key, nth), []).append((at, ln))
+    out = []
+    for (key, _nth), spans in sorted(found.items(), key=lambda kv: min(a for a, _n in kv[1])):
+        ps = [_piece(s, a, n, pieces) for a, n in sorted(spans)]
+        if any(p is None for p in ps):
+            continue                      # it overlaps the word asked: never offered (the builder keeps none such)
+        out.append({"key": key, "pieces": ps})
+    return out

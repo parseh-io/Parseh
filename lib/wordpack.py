@@ -532,6 +532,7 @@ CREATE TABLE register (key TEXT NOT NULL, trans TEXT NOT NULL DEFAULT '', tags T
 -- sounds leave unread (`at`, `len` in src), with the analyzer's reading of it in `sound`, '' where the analyzer was
 -- not installed or did not read it (wordgen.pack_readings; RULE_READINGS)
 CREATE TABLE reading (src_h INTEGER NOT NULL, at INTEGER NOT NULL, len INTEGER NOT NULL, sound TEXT NOT NULL DEFAULT '');
+CREATE TABLE ezafe (src_h INTEGER NOT NULL, at INTEGER NOT NULL);
 -- a0.8.4 (rules 4): every compound of the pack standing in a sentence, a row per piece (docs/words.md "A compound in a
 -- sentence"); a pack built before has none, and its pieces are words of their own
 CREATE TABLE compound (sent INTEGER NOT NULL, key TEXT NOT NULL, nth INTEGER NOT NULL DEFAULT 0,
@@ -550,6 +551,7 @@ CREATE INDEX alt_ix ON alt(dst);
 CREATE INDEX span_ix ON span(sent);
 CREATE INDEX word_level_ix ON word(level, rank);
 CREATE INDEX reading_ix ON reading(src_h);
+CREATE INDEX ezafe_ix ON ezafe(src_h);
 """
 
 
@@ -6752,6 +6754,52 @@ class _Builder:
         o.executemany("INSERT INTO reading VALUES (?,?,?,?)", rows)
         self.rule_counts["readings: seconds"] = round(time.time() - t0, 1)
 
+    def ezafes(self):
+        """THE PERSIAN EZAFE BY THE PARSE (a0.8.4, TODOs/PROMPT-a0.8.4-words-persian-ezafe.md, B;
+        wordgen.RULE_TRANSLIT_EZAFE_PARSED): where the Persian analyzer is installed with its parser, each sentence of
+        the pack is parsed once and the places where a word takes the ezafe (lib/wordezafe.py ezafe_ends: the end of
+        the word in the sentence) are kept in `ezafe`, so every device draws the same line with no analyzer of its own.
+        Additive: no rules number moves, a pack without it is drawn without it.  Persian and its varieties only; the
+        parse changes nothing else of the pack."""
+        import wordgen                                           # noqa: E402
+        import wordezafe                                         # noqa: E402
+        code = self.L.key
+        if not (wordgen.RULE_TRANSLIT_EZAFE_PARSED and wordezafe.takes_parse(code)):
+            return
+        # the analyzer is loaded only where it may be there: already loaded in this program, or its folder
+        # (lib/getanalysis.py FOLDER) holds something; a build where it was never installed never imports it
+        ga = sys.modules.get("getanalysis")
+        folder = getattr(ga, "FOLDER", None) or os.path.join(ROOT, "analysis")
+        if "analyzer" not in sys.modules and not (os.path.isdir(folder) and os.listdir(folder)):
+            return
+        try:
+            import analyzer                                      # noqa: E402
+            if not analyzer.available(code, syntax=True):
+                return
+        except Exception:
+            return
+        o = self.out
+        t0 = time.time()
+        srcs = [r[0] for r in o.execute("SELECT DISTINCT src FROM sent ORDER BY src")]
+        self.say("  the ezafe, by the analyzer's parse, %d sentences" % len(srcs))
+        rows, sents = [], 0
+        for n, src in enumerate(srcs):
+            if n % 500 == 0:
+                self.download.check(self.cancel)
+            ends = wordezafe.parsed_ezafe(code, src)
+            if not ends:
+                continue
+            sents += 1
+            h = wordgen.sentence_hash(src)
+            rows += [(h, at) for at in ends]
+            if len(rows) >= 5000:
+                o.executemany("INSERT INTO ezafe VALUES (?,?)", rows)
+                rows = []
+        o.executemany("INSERT INTO ezafe VALUES (?,?)", rows)
+        self.rule_counts["ezafe: sentences"] = sents
+        self.rule_counts["ezafe: words"] = o.execute("SELECT COUNT(*) FROM ezafe").fetchone()[0]
+        self.rule_counts["ezafe: seconds"] = round(time.time() - t0, 1)
+
     def finish(self, cmeta):
         o = self.out
         # target words sharing a translation: "another word", never a distractor
@@ -6773,6 +6821,7 @@ class _Builder:
         self.has["left_to_meaning"] = dict(sorted(self.left_to_meaning.items()))
         self.has["spans"] = o.execute("SELECT COUNT(DISTINCT sent) FROM span").fetchone()[0]
         self.readings()
+        self.ezafes()
         self.collections_used()
         if self.interjections_by_translation:
             self.has["interjections_by_translation"] = self.interjections_by_translation

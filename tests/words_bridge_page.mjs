@@ -1,0 +1,210 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/words_bridge_page.mjs
+//      WORDS_SHOTS=<dir> saves the screenshots
+//
+// A PAIR WITHOUT ENGLISH, AND A COMPOUND IN A SENTENCE, ON THE PAGES (a0.8.4, the Words alignment brief's A, D4-D5 and
+// F2, the pages' side), DRIVEN on the real hub over tests/words_bridge_harness.py's tree:
+//
+//  a) Persian-Italian's card, on a computer (wide and narrow) and in the phone form: before the press, English's
+//     material piece by piece (Persian-English and English-Italian sentences, the English dictionary) with source,
+//     licence and sizes (the dictionary 3.43 GB to download, 437 MB kept), and the total on the button
+//  b) a build that fetches, stopped while it gets the second piece: the first piece is kept, the card then lists
+//     only the two left
+//  c) a build where the dictionary fails (no network): the pack is built, the card says the dictionary is missing and
+//     why, once, and the pack's own check says its line with "Build it again once online"
+//  d) everything here: the build again, and the card says nothing extra (its check's numbers alone)
+//  e) the help that is a compound, on دیروز's card: «سفارش دادم» both pieces marked, one line "سفارش دادم — to order";
+//     after the answer a tap on either piece opens the compound's entry (سفارش دادن), on a computer and on a phone
+//  f) nothing went wrong: no page error, the checkout's config/ as it was
+import { assert, eq, counter, run, PY, hubUp, browserUp, ctxOf, shot, cur, verdict, until, SCHED, fileOf, sleep }
+  from './words_f_common.mjs';
+
+const HARNESS = 'tests/words_bridge_harness.py';
+const env = await hubUp('parseh-wbridge-', HARNESS);
+const {B, TMP} = env;
+let browser, failure;
+
+const exists = p => Deno.stat(p).then(() => true, () => false);
+const text = (page, sel) => page.locator(sel).first().textContent().then(t => (t || '').replace(/\s+/g, ' ').trim());
+async function pairPage(ctx, pair, label) {
+  const page = await ctx.newPage();
+  env.watch(page, label);
+  await page.goto(`${B}/words/${pair}/`);
+  await page.waitForSelector('[data-wd-build], [data-levels] li, [data-wd-build-line]', {timeout: 15000});
+  return page;
+}
+const lineOf = page => page.locator('[data-wd-build-line] span').textContent().catch(() => '');
+
+try {
+  browser = await browserUp();
+
+  /* ---------------- a) the card before the press ---------------- */
+  console.log('a)  Persian-Italian: English\'s material said before the press');
+  for (const kind of ['desk', 'narrow', 'phone']) {
+    const ctx = await ctxOf(browser, B, kind);
+    const page = await pairPage(ctx, 'fa-it', 'fa-it card ' + kind);
+    const card = await text(page, '[data-wd-build-bridge]');
+    assert(/^Neither language is English, so the build first gets English's material/.test(card), `${kind}: the card says why: “${card.slice(0, 90)}…”`);
+    const items = await page.locator('[data-wd-build-bridge] li').allTextContents();
+    eq(items.length, 3, `${kind}: three pieces`);
+    assert(/^Persian–English sentences \(Tatoeba, CC BY 2\.0 FR;.*\): \d+ MB to download, \d+ MB kept$/.test(items[0]), `${kind}: ${items[0]}`);
+    assert(/^English–Italian sentences \(Tatoeba, CC BY 2\.0 FR;.*\): \d+ MB to download, \d+ MB kept$/.test(items[1]), `${kind}: ${items[1]}`);
+    eq(items[2], 'The English dictionary (Wiktionary via kaikki.org, CC BY-SA 4.0): 3.43 GB to download, 437 MB kept', `${kind}: the dictionary's line`);
+    const bl = await text(page, '[data-wd-build]');
+    assert(/^Build the practice pack · 3\.9 GB$/.test(bl), `${kind}: the button carries the total: “${bl}”`);
+    await shot(page, `bridge-a-card-${kind}`);
+    await ctx.close();
+  }
+
+  /* ---------------- b) a build that fetches, stopped ---------------- */
+  console.log('b)  the build fetches English\'s material, and Stop stops it');
+  const desk = await ctxOf(browser, B, 'desk');
+  {
+    const page = await pairPage(desk, 'fa-it', 'fa-it stop');
+    await page.locator('[data-wd-build]').click();
+    await until(async () => /Getting English's material, 1 of 3: Persian–English sentences/.test(await lineOf(page)), 10000, 'the first piece\'s line');
+    assert(true, 'pressed: the build\'s line says it gets the first piece: ' + await lineOf(page));
+    await shot(page, 'bridge-b-fetching');
+    await until(async () => /2 of 3: English–Italian/.test(await lineOf(page)), 15000, 'the second piece\'s line');
+    const stop = page.locator('[data-wd-build-stop]');
+    await until(() => stop.isVisible(), 5000, 'a Stop');
+    await stop.click();
+    await until(async () => !(await page.locator('[data-wd-build-line]').count()), 15000, 'the build to stop');
+    eq([await exists(`${TMP}/corpus/fa-en.db`), await exists(`${TMP}/corpus/en-it.db`), await exists(`${TMP}/dict/en.db`)],
+       [true, false, false], 'stopped during the second piece: the first is kept, the rest not fetched');
+    eq(await exists(`${TMP}/corpus/fa-it.words.db`), false, 'and no pack was built');
+    await page.reload();
+    await page.waitForSelector('[data-wd-build]');
+    const items = await page.locator('[data-wd-build-bridge] li').allTextContents();
+    eq(items.map(x => x.split(' (')[0]), ['English–Italian sentences', 'The English dictionary'], 'the card now lists the two left');
+    await shot(page, 'bridge-b-stopped');
+    await page.close();
+  }
+
+  /* ---------------- c) a piece that fails ---------------- */
+  console.log('c)  the dictionary fails: the pack is built without it, and says so once');
+  await Deno.writeTextFile(`${TMP}/fail-dictionary-en`, '');
+  {
+    const page = await pairPage(desk, 'fa-it', 'fa-it fail');
+    // what stopped is cleared from the task panel first, so the build's button is the card's
+    for (const x of await page.locator('[data-wd-tasks] [data-cancel], [data-wd-tasks] [data-dismiss]').all()) await x.click().catch(() => {});
+    await page.locator('[data-wd-build]').click();
+    await page.waitForSelector('[data-levels] li', {timeout: 60000});
+    eq(await exists(`${TMP}/corpus/en-it.db`), true, 'the English-Italian sentences came');
+    eq(await exists(`${TMP}/dict/en.db`), false, 'the dictionary did not');
+    const missed = await text(page, '[data-wd-build-bridge-missed="dictionary:en"]');
+    eq(missed, 'The last build went without the English dictionary (no network). The next build tries again.', 'the card says which piece and why');
+    const status = (await page.locator('#wd-root').textContent()).replace(/\s+/g, ' ');
+    eq((status.match(/without the English dictionary \(no network\)/g) || []).length, 1, 'once');
+    const check = await text(page, '[data-wd-check]');
+    eq(check, '509 of 875 meanings are words like "non" or "il"; it was built without the English dictionary: Build it again once online.',
+       'the pack\'s check: the numbers in plain words, and the action');
+    const bl = await text(page, '[data-wd-build]');
+    assert(/^Build it again · 3\.4 GB$/.test(bl), 'the button says what the next build gets: ' + bl);
+    await shot(page, 'bridge-c-without-dictionary');
+    await page.close();
+  }
+
+  /* ---------------- c2) the piece got another way: the pack is behind ---------------- */
+  console.log('c2) the dictionary got from Settings: the pack built without it is behind');
+  await Deno.remove(`${TMP}/fail-dictionary-en`);
+  await run(PY, ['-c', `import sqlite3; c = sqlite3.connect(${JSON.stringify(TMP + '/dict/en.db')}); ` +
+                 `c.execute("CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT)"); ` +
+                 `c.execute("INSERT INTO meta VALUES ('built', '2026-12-13')"); c.commit()`]);
+  {
+    const page = await pairPage(desk, 'fa-it', 'fa-it behind');
+    const behind = await text(page, '[data-pack-state="behind"]');
+    eq(behind, 'The pack is behind: it was built without the English dictionary, which is on this computer now. It still works; build it again to bring it up to date.',
+       'behind, in words');
+    eq(await text(page, '[data-wd-check]'), '509 of 875 meanings are words like "non" or "il"; it was built without the English dictionary: Build it again.',
+       'the check\'s action has nothing to wait for now');
+    eq(await page.locator('[data-wd-build-bridge]').count(), 0, 'nothing more to get');
+    await shot(page, 'bridge-c2-behind');
+    await page.close();
+  }
+
+  /* ---------------- d) everything here: nothing extra said ---------------- */
+  console.log('d)  everything here: the card says nothing extra');
+  {
+    const page = await pairPage(desk, 'fa-it', 'fa-it all');
+    await page.locator('[data-wd-build]').click();
+    await until(async () => (await page.locator('[data-wd-build-line]').count()) > 0, 10000, 'the build\'s line');
+    await until(async () => !(await page.locator('[data-wd-build-line]').count()), 60000, 'the build to end');
+    await page.waitForSelector('[data-levels] li', {timeout: 20000});
+    await sleep(500);
+    eq(await exists(`${TMP}/dict/en.db`), true, 'the dictionary is here');
+    eq([await page.locator('[data-wd-build-bridge]').count(), await page.locator('[data-wd-build-bridge-missed]').count()], [0, 0],
+       'no line of English\'s material: everything is here');
+    eq(await text(page, '[data-wd-build]'), 'Build it again', 'and no size on the button');
+    eq(await text(page, '[data-wd-check]'), '509 of 875 meanings are words like "non" or "il".', 'the check\'s numbers alone: nothing to do');
+    await shot(page, 'bridge-d-all-here');
+    await page.close();
+    for (const kind of ['phone']) {
+      const ctx = await ctxOf(browser, B, kind);
+      const p2 = await pairPage(ctx, 'fa-it', 'fa-it all ' + kind);
+      eq(await p2.locator('[data-wd-build-bridge]').count(), 0, `${kind}: nothing extra said`);
+      await shot(p2, `bridge-d-all-here-${kind}`);
+      await ctx.close();
+    }
+  }
+
+  /* ---------------- e) the help that is a compound ---------------- */
+  console.log('e)  «سفارش دادم» on دیروز\'s card: both pieces marked, the tap after the answer opens the compound');
+  const meta = JSON.parse((await run(PY, [HARNESS, 'sents', TMP, 'fa', 'en', 'دیروز'])).out);
+  const TARGET = 'من دیروز آن را برای او سفارش دادم.';
+  assert(meta.some(s => s.src === TARGET), 'دیروز\'s card has the sentence');
+  await env.api('/words/api/settings', {code: 'fa', gloss: 'en', changes: {direction: 'comprehension'}});
+  const dir = `${TMP}/words/fa-en`;
+  const refs = {};
+  for (const s of meta) if (s.src !== TARGET) refs[s.ref] = {at: '2026-12-01T00:00:00+00:00', src: s.src};
+  await Deno.mkdir(`${dir}/schedule`, {recursive: true});
+  await Deno.writeTextFile(`${dir}/blocked.json`, JSON.stringify({refs}));
+  for (const kind of ['desk', 'phone']) {
+    const touch = kind !== 'desk';
+    let r = null;
+    for (let k = 0; k < 60 && !r; k++) {
+      await Deno.writeTextFile(`${dir}/schedule/${fileOf('دیروز')}`, JSON.stringify(SCHED.mature('دیروز', k)));
+      const got = (await env.api('/words/api/next', {code: 'fa', gloss: 'en', filter: {}})).json;
+      if (got && got.unit === 'دیروز' && got.form === 5 && (got.help || []).length) r = got;
+    }
+    assert(r, `${kind}: the meaning choice of دیروز on its sentence, with a help, was drawn`);
+    eq(r.help[0].pieces.map(p => p.word), ['سفارش', 'دادم'], `${kind}: the help is the compound, both pieces`);
+    const ctx = await ctxOf(browser, B, kind);
+    const page = await ctx.newPage();
+    env.watch(page, 'fa help ' + kind);
+    await page.goto(`${B}/words/fa-en/study`);
+    await until(() => cur(page), 10000, 'the exercise');
+    const helps = page.locator('#study-stage .wd-help');
+    eq(await helps.allTextContents(), ['سفارش', 'دادم'], `${kind}: every piece is marked`);
+    eq(await helps.evaluateAll(xs => xs.map(x => x.getAttribute('data-wd-compound'))), ['سفارش دادن', 'سفارش دادن'], `${kind}: each the compound's`);
+    await (touch ? helps.nth(1).tap() : helps.nth(1).click());
+    await until(() => page.locator('.wd-help-says').first().isVisible(), 5000, 'the help\'s line');
+    eq(await text(page, '.wd-help-says'), 'سفارش دادم — to order', `${kind}: one line for the compound, its meaning the sentence's`);
+    eq(await helps.evaluateAll(xs => xs.map(x => x.getAttribute('aria-expanded'))), ['true', 'true'], `${kind}: both pieces open together`);
+    await shot(page, `bridge-e-help-${kind}`);
+    await (touch ? page.locator('#study-stage .ex-option[data-correct="1"]').tap() : page.locator('#study-stage .ex-option[data-correct="1"]').click());
+    await (touch ? page.locator('#btn-check').tap() : page.locator('#btn-check').click());
+    await verdict(page, /^Right/);
+    for (const n of [0, 1]) {
+      await page.keyboard.press('Escape');
+      await (touch ? helps.nth(n).tap() : helps.nth(n).click());
+      const head = await until(() => page.locator('[data-wd-cloud] .wd-cloud-word').first().textContent().catch(() => ''), 8000, 'the cloud');
+      eq(head, 'سفارش دادن', `${kind}: after the answer a tap on ${n ? 'دادم' : 'سفارش'} opens the compound's entry`);
+      eq(await helps.evaluateAll(xs => xs.map(x => x.getAttribute('aria-expanded'))), ['true', 'true'], `${kind}: its pieces marked`);
+    }
+    await shot(page, `bridge-e-tap-after-${kind}`);
+    await ctx.close();
+  }
+
+  /* ---------------- f) nothing went wrong ---------------- */
+  eq(env.errors, [], 'no page error');
+  assert(await env.configSame(), 'the checkout\'s config/ is untouched');
+} catch (e) {
+  failure = e;
+} finally {
+  try { await browser?.close(); } catch (_) {}
+  if (failure) console.log(env.log.join('').slice(-4000));
+  await env.close();
+}
+if (failure) { console.log(String(failure.stack || failure)); console.log(`words_bridge_page: ${counter.passed} passed, 1 failed`); Deno.exit(1); }
+console.log(`words_bridge_page: ${counter.passed} passed, 0 failed`);

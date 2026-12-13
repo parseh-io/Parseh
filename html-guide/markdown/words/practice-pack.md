@@ -217,19 +217,53 @@ from …** when a paired computer has one. A sync never brings a deleted
 pack back by itself. While the pack is being built or fetched it cannot be
 deleted: wait for it, or cancel it.
 
-## A pair glossed in a language other than English
+## A pair without English {#without-english}
 
-The dictionaries Parseh fetches are Wiktionary's English edition. So a
-pair glossed in another language — Persian glossed in Italian, say — goes
-without what names its meanings in English, and its card says so:
+The dictionaries Parseh fetches are Wiktionary's English edition, and
+Tatoeba has few sentences translated straight between two languages that
+are not English: about 270 for Persian–Italian. So **a pair in which
+neither language is English is always built with English's help**. Before
+it builds, the build gets:
 
-- no senses taken from the dictionary (the door still splits a word by the
-  translations its sentences use);
-- no Wiktionary example sentences.
+- **The sentences of each language with English.** For Persian glossed in Italian, Persian–English and
+  English–Italian, got as **Get the sentences** gets them on those pairs' own pages: a collection you left out there
+  is left out here too.
+- **The English dictionary.** Its translation tables list the words of many languages under one English meaning
+  (*سفارش دادن* and *ordinare* under *to order*), so they name a word's meanings in the other language.
 
-Sentences, levels, topics, pictograms and your own words work the same:
-WordNet's topics, and the pictograms of a language ARASAAC has no list
-for, come through the dictionary's English meanings whatever the gloss.
+A sentence is then matched word by word through its English translation,
+and a word's meanings come from those tables.
+
+The card says what this weighs before you press the button: each piece
+with where it comes from, its licence, and its download and kept sizes,
+and the total on the button. For Persian glossed in Italian it is about
+3.9 GB to download, of which the English dictionary alone is 3.43 GB
+(437 MB kept), and about 875 MB kept. A computer that has them already
+says nothing more. They are the reading help's ordinary files, listed under
+[Settings → Reading help](../lookup-and-languages/reading-help.md), and they
+serve those pairs' reading help too. Removing one there says which
+practice packs are built with it; their next build gets it again.
+
+Without a network, or without room on the disk, the pack is built without
+that piece, and the card says which piece and why. **Build it again** brings
+it in once it can be had. An Arabic dialect with too few sentences
+translated into English goes without that half, and the card says so once.
+Another device builds nothing, so it fetches none of this.
+
+Sentences, levels, topics, pictograms and your own words work as for any
+pair: WordNet's topics, and the pictograms of a language ARASAAC has no
+list for, come through the dictionary's English meanings whatever the
+gloss.
+
+## The pack checks itself {#the-check}
+
+At the end of each build the pack measures itself. When too many of its
+meanings are small words of the gloss language (*509 of 875 meanings are
+words like "non" or "il"*), or too many of the meanings a sentence shows on
+a tap are not in that sentence's translation, the card says so in one line,
+with the numbers. Where the build went without English's material, the line
+adds **Build it again**, and when that waits for something it says what:
+*once online*, *once there is room*. A pack within the limits says nothing.
 
 ## English glossed in another language
 

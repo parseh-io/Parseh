@@ -209,7 +209,8 @@ def state(code, gloss):
     {"count", "of", "by": the credit kept (None: no readings), "bytes", "current": made by the translator in use now,
     "can": the action is offered here, "again": it would make them again with another, "translator": {"provider",
     "name"} of the one that would make them (None), "why": why nothing is offered (""), "fetched_from": a pack made
-    elsewhere, "task": task()}."""
+    elsewhere, "task": task(), "before": built before a0.8.3's rules (rules below 3), when its readings were not made
+    at assembly}."""
     path = wordpack.path_for(code, gloss)
     if not os.path.isfile(path):
         return None
@@ -238,7 +239,11 @@ def state(code, gloss):
                                             if cr else None),
            "bytes": int(cr.get("bytes") or 0) if cr else 0, "current": False, "can": False, "again": False,
            "translator": None, "why": "", "fetched_from": meta.get("fetched_from", "") if meta.get("fetched_from_id") else "",
-           "task": task(code, gloss), "kept": 0}
+           "task": task(code, gloss), "kept": 0,
+           # ASSEMBLED BEFORE THE READINGS WERE MADE WITH THE PACK (a0.8.4, the card's wording): built by rules below 3,
+           # before a0.8.3 -- its readings come only from the button on its computer (the owner, 2026-12-12: "Keep the
+           # button"); said on every install, a device and a fetched pack included
+           "before": wordpack.rules_of(meta) < 3}
     if _device():
         return out
     if out["fetched_from"]:

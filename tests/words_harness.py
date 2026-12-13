@@ -136,13 +136,16 @@ def build(tmp):
     print(json.dumps({"pack": wordpack.path_for("it", "en")}))
 
 
+AFTER_BUILD = None
+
+
 def serve_it(tmp, port):
     point(tmp)
     import wordpack
     import words_fixture
 
     # the builder's stand-in: four steps a second apart, then the fixture's Japanese pack
-    def build_pack(code, gloss, say=print, progress=None, cancel=None):
+    def build_pack(code, gloss, say=print, progress=None, cancel=None, missing=None):
         for k in range(4):
             if cancel and cancel():
                 raise RuntimeError("cancelled")
@@ -171,6 +174,10 @@ def serve_it(tmp, port):
                 {"n": 56, "concept": "leaf", "status": "deeper", "word": "foglia", "level": 3}]}),))
         c.commit()
         c.close()
+        # a harness built on this one writes what a real build would record (tests/words_bridge_harness.py: meta
+        # `bridge` and `check`)
+        if AFTER_BUILD:
+            AFTER_BUILD(path, code, gloss, missing or {})
         return path
     wordpack.build = build_pack
 

@@ -1,0 +1,332 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""a0.8.4, the Persian ezafe in the Words transliteration line (TODOs/PROMPT-a0.8.4-words-persian-ezafe.md).
+
+A: the written signs (kasra, ۀ, ه with the hamza above), drawn where the line is made, with no analyzer.  B: the
+parse's ezafe (lib/wordezafe.py), a pure rule over a parse -- here hand-made CoNLL-U in the shape UDPipe's
+persian-seraji model prints, read by analyzer_udpipe.from_conllu: no UDPipe is needed -- kept in the pack's table
+`ezafe` and read by the line (wordgen.pack_ezafe).  C: the answer's gap never carries one.  Dictionaries are made
+by lookup.create and INSERTs (as tests/test_wordgen_a083.py); no test reads a real pack or the network."""
+import os
+import shutil
+import sqlite3
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import words_fixture as F                                      # noqa: E402
+import analyzer_udpipe                                         # noqa: E402
+import lookup                                                  # noqa: E402
+import wordgen                                                 # noqa: E402
+
+ZW = "‌"
+KASRA = "ِ"
+
+
+def dictionary(path, entries):
+    """entries = [(headword, translit, pos, sense[, [(form, note, roman)]])]: each its own form, and the forms given."""
+    c = lookup.create(path)
+    for i, (head, tr, pos, sense, *more) in enumerate(entries, 1):
+        c.execute("INSERT INTO entry (id, headword, translit, pos, sense) VALUES (?,?,?,?,?)", (i, head, tr, pos, sense))
+        c.execute("INSERT INTO form (form, entry_id, note, roman) VALUES (?,?,?,?)", (head, i, "", ""))
+        for form, note, roman in (more[0] if more else ()):
+            c.execute("INSERT INTO form (form, entry_id, note, roman) VALUES (?,?,?,?)", (form, i, note, roman))
+    c.commit()
+    c.close()
+
+
+FA = [("کتاب", "ketāb", "noun", "book"), ("خانه", "xāne", "noun", "house"), ("خوب", "xub", "adj", "good"),
+      ("بزرگ", "bozorg", "adj", "big"), ("من", "man", "pron", "I"), ("صدا", "sedā", "noun", "voice"),
+      ("مرد", "mard", "noun", "man"), ("نیرو", "niru", "noun", "force"), ("ما", "mā", "pron", "we"),
+      ("دانشجو", "dānešju", "noun", "student"), ("را", "rā", "part", "object marker"),
+      ("است", "ast", "verb", "is"), ("زیبا", "zibā", "adj", "beautiful"), ("مزه", "maze", "noun", "taste"),
+      # as the real fa.db has them (Parseh-mine, 2026-12-07): درباره's own sound holds the ezafe, جای is جا's
+      # form with its own `jây`
+      ("درباره", "darbâre-ye", "prep", "about", [("دربارهٔ", "canonical", "")]), ("مردن", "mordan", "verb", "to die"),
+      ("جا", "jā", "noun", "place", [("جای", "alternative", "jây")]), ("آن", "ān", "pron", "that"),
+      ("به", "be", "prep", "to"), ("دنبال", "dombāl", "noun", "behind")]
+
+
+class Tmp(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="wordezafe-", dir=os.environ.get("TMPDIR"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+
+    def constant(self, mod, name, value):
+        old = getattr(mod, name)
+        self.addCleanup(setattr, mod, name, old)
+        setattr(mod, name, value)
+
+
+class Line(Tmp):
+    """A and the line: the written signs, the glide ی with and without the parse, a gap word, the answer's gap."""
+
+    def setUp(self):
+        super().setUp()
+        p = mock.patch.object(lookup, "DICT_DIR", self.tmp)
+        p.start()
+        self.addCleanup(p.stop)
+        self.addCleanup(lookup._CONNS.__dict__.clear)
+        lookup._CONNS.__dict__.clear()
+        dictionary(lookup.path_for("fa"), FA)
+        d = sqlite3.connect(lookup.path_for("fa"))
+        d.execute("UPDATE entry SET ipa = ? WHERE headword = 'درباره'", ("[d̪æɹ bɒː.ɹé.je]",))   # as the real fa.db
+        d.execute("UPDATE entry SET ipa = ? WHERE headword = 'جا'", ("[d͡ʒɒː(j)]",))            # the same: jāy
+        d.commit()
+        d.close()
+
+    def line(self, text, blank=None, ezafe=None):
+        return wordgen.sentence_reading("fa", text, blank, None, ezafe)["translit"]
+
+    def ends(self, text, *words):
+        """{end offset} of each word (its first place in `text`), as the pack's table keeps them."""
+        return {text.index(w) + len(w) for w in words}
+
+    def test_a_kasra_writes_the_ezafe(self):
+        self.assertEqual(self.line("کتاب" + KASRA + " خوب را"), "ketāb-e xub rā")
+        self.assertEqual(self.line("خانه" + KASRA + " من"), "xāne-ye man")                # -ye after a vowel
+        self.constant(wordgen, "RULE_TRANSLIT_EZAFE_WRITTEN", False)
+        self.assertEqual(self.line("کتاب" + KASRA + " خوب را"), "ketāb xub rā")
+
+    def test_heh_with_the_ezafe_written_on_it(self):
+        self.assertEqual(self.line("خانۀ بزرگ"), "xāne-ye bozorg")                         # ۀ, one letter
+        self.assertEqual(self.line("خانهٔ بزرگ"), "xāne-ye bozorg")                   # ه + the hamza above
+        self.constant(wordgen, "RULE_TRANSLIT_EZAFE_WRITTEN", False)
+        self.assertEqual(self.line("خانۀ بزرگ را"), "… bozorg rā")
+
+    def test_the_glide_is_an_ezafe_only_where_the_parse_says_so(self):
+        text = "صدای مرد را"
+        self.assertEqual(self.line(text), "… mard rā")                                    # as before: a gap
+        self.assertEqual(self.line(text, None, self.ends(text, "صدای")), "sedā-ye mard rā")
+        text = "نیروهای ما را"
+        self.assertEqual(self.line(text, None, self.ends(text, "نیروهای")), "niruhā-ye mā rā")
+        text = "دانشجوی خوب را"
+        self.assertEqual(self.line(text, None, self.ends(text, "دانشجوی")), "dānešju-ye xub rā")
+        # ه‌ای is the indefinite: never the glide, whatever a parse says
+        text = "مزه" + ZW + "ای خوب را"
+        self.assertEqual(self.line(text, None, self.ends(text, "مزه" + ZW + "ای")), "… xub rā")
+        self.constant(wordgen, "RULE_TRANSLIT_EZAFE_PARSED", False)
+        text = "صدای مرد را"
+        self.assertEqual(self.line(text, None, self.ends(text, "صدای")), "… mard rā")
+
+    def test_the_parse_on_a_plain_word_and_no_ezafe_twice(self):
+        text = "کتاب خوب من را"
+        self.assertEqual(self.line(text, None, self.ends(text, "کتاب", "خوب")), "ketāb-e xub-e man rā")
+        text = "کتاب" + KASRA + " خوب را"                                                   # written and parsed: once
+        self.assertEqual(self.line(text, None, self.ends(text, "کتاب" + KASRA)), "ketāb-e xub rā")
+
+    def test_a_gap_word_stays_a_gap(self):
+        # زرد is not in the dictionary: its ezafe, written or parsed, is never `…-e`
+        text = "زرد" + KASRA + " کتاب خوب را"
+        self.assertEqual(self.line(text), "… ketāb xub rā")
+        text = "زرد کتاب خوب را"
+        self.assertEqual(self.line(text, None, self.ends(text, "زرد")), "… ketāb xub rā")
+
+    def test_the_answer_s_gap_never_carries_one(self):
+        text = "کتاب خوب من را"
+        ez = self.ends(text, "کتاب", "خوب")
+        self.assertEqual(self.line(text, (0, 4), ez), "___ xub-e man rā")                  # the answer: no -e on it
+        self.assertEqual(self.line(text, (5, 3), ez), "ketāb-e ___ man rā")                # the word before keeps its own
+        text = "کتاب" + KASRA + " خوب من را"
+        self.assertEqual(self.line(text, (0, 5)), "___ xub man rā")
+
+    def test_a_two_piece_word_said_again(self):
+        # the dictionary answers a word once: مرغ های the second time is read again, not two gaps (cell 1521)
+        old = wordgen.sentence_tokens
+        self.addCleanup(setattr, wordgen, "sentence_tokens", old)
+        text = "مرغ های من و مرغ های ما"
+        wordgen.sentence_tokens = lambda code, t: [(0, 7, "", "morq-hā"), (8, 10, "", "man"), (11, 12, "", "o"),
+                                                    (21, 23, "", "mā")]
+        self.assertEqual(self.line(text), "morq-hā man o morq-hā mā")
+        # the parse's glide: the dictionary's sound of the word without its ی (morq-hā), and -ye
+        self.assertEqual(self.line(text, None, {7, 20}), "morq-hā-ye man o morq-hā-ye mā")
+
+    def test_a_dictionary_sound_that_holds_the_ezafe_is_not_given_it_twice(self):
+        # دربارهٔ: the dictionary's درباره is `darbâre-ye`; the line said darbāreye-ye (found on the real fa.db)
+        self.assertEqual(self.line("دربارهٔ مردن را"), "darbāre-ye mordan rā")
+        self.assertEqual(self.line("دربارۀ مردن را"), "darbāre-ye mordan rā")
+
+    def test_a_kasra_on_the_glide(self):
+        # جایِ: the kasra written on the glide ی is the ezafe, sure: jā-ye, not the form's jây with -e
+        self.assertEqual(self.line("به جای" + KASRA + " آن"), "be jā-ye ān")
+        self.constant(wordgen, "RULE_TRANSLIT_EZAFE_WRITTEN", False)
+        self.assertEqual(self.line("به جای" + KASRA + " آن"), "be jāy ān")
+
+    def test_a_kasra_written_apart(self):
+        # «دنبال ِ منی»: the kasra after a space is the word before's ezafe, and is not printed in the line
+        self.assertEqual(self.line("دنبال " + KASRA + " من را"), "dombāl-e man rā")
+        self.assertEqual(self.line("کتاب " + KASRA + " خوب را", (0, 4)), "___ xub rā")          # the answer: no -e
+        self.constant(wordgen, "RULE_TRANSLIT_EZAFE_WRITTEN", False)
+        self.assertEqual(self.line("دنبال " + KASRA + " من را"), "dombāl man rā")
+
+    def test_other_languages_have_none(self):
+        self.assertEqual(wordgen.ezafe_sound("ar", "كتابِ", "kitāb", True), "kitāb")
+        self.assertEqual(wordgen.ezafe_sound("fa", "کتاب", "ketāb", True), "ketāb-e")
+
+
+def conllu(rows, text=None):
+    """Hand-made CoNLL-U as UDPipe prints it with tokenizer=ranges: rows = (form, upos, head, relation), or
+    ("A+B", [(form, upos, head, relation), ...]) for a token the parser splits (پدرم = پدر + م).  The words are
+    joined by one space; TokenRange is filled in."""
+    out, at, wid, parts = [], 0, 1, []
+    for r in rows:
+        form = r[0].replace("+", "")
+        parts.append(form)
+        rng = "TokenRange=%d:%d" % (at, at + len(form))
+        if isinstance(r[1], list):
+            out.append("%d-%d\t%s\t_\t_\t_\t_\t_\t_\t_\t%s" % (wid, wid + len(r[1]) - 1, form, rng))
+            for f, u, h, rel in r[1]:
+                out.append("%d\t%s\t%s\t%s\t_\t_\t%d\t%s\t_\t_" % (wid, f, f, u, h, rel))
+                wid += 1
+        else:
+            out.append("%d\t%s\t%s\t%s\t_\t_\t%d\t%s\t_\t%s" % (wid, form, form, r[1], r[2], r[3], rng))
+            wid += 1
+        at += len(form) + 1
+    built = " ".join(parts)
+    return "\n".join(out) + "\n\n", text or built
+
+
+class Rule(unittest.TestCase):
+    """B: the chain rule over hand-made parses (the Seraji treebank's relations, as its model prints them)."""
+
+    def ez(self, rows):
+        import wordezafe
+        c, text = conllu(rows)
+        res = analyzer_udpipe.from_conllu(c, "fa", text, True)
+        ends = wordezafe.ezafe_ends(res)
+        words, out = text.split(" "), []
+        at = 0
+        for w in words:
+            at += len(w)
+            out.append(w + ("·e" if at in ends else ""))
+            at += 1
+        return " ".join(out)
+
+    def test_an_adjective_and_a_possessor(self):
+        self.assertEqual(self.ez([("صدای", "NOUN", 3, "nsubj"), ("مرد", "NOUN", 1, "nmod:poss"),
+                                  ("بلند", "ADJ", 0, "root"), ("بود", "AUX", 3, "cop")]),
+                         "صدای·e مرد بلند بود")
+
+    def test_the_chain(self):
+        # خانه بزرگ پدرم: xāne-ye bozorg-e pedaram; the clitic م is not given one
+        self.assertEqual(self.ez([("خانه", "NOUN", 5, "nsubj"), ("بزرگ", "ADJ", 1, "amod"),
+                                  ("پدر+م", [("پدر", "NOUN", 1, "nmod:poss"), ("م", "PRON", 3, "nmod:poss")]),
+                                  ("در", "ADP", 5, "case"), ("تهران", "NOUN", 7, "obl"), ("است", "VERB", 0, "root")]),
+                         "خانه·e بزرگ·e پدرم در تهران است")
+
+    def test_cell_1521(self):
+        # the evaluation's sentence, as the model parses it: های written apart is its noun's; مینا read as an
+        # adposition makes هندی a prepositional phrase (no ezafe: missing, not wrong); رایج before the copula is
+        # the predicate, not an adjective of نوروزی
+        self.assertEqual(self.ez([("مرغ", "NOUN", 2, "nsubj"), ("های", "NOUN", 0, "root"), ("مینا", "ADP", 4, "case"),
+                                  ("هندی", "NOUN", 2, "nmod"), ("و", "CCONJ", 6, "cc"), ("مرغ", "NOUN", 4, "conj"),
+                                  ("های", "NOUN", 6, "nmod:poss"), ("نوروزی", "NOUN", 7, "nmod:poss"),
+                                  ("رایج", "ADJ", 8, "amod"), ("هستند", "AUX", 2, "cop")]),
+                         "مرغ های مینا هندی و مرغ های·e نوروزی رایج هستند")
+
+    def test_no_ezafe_where_none_is_said(self):
+        # a name (flat), a light verb's noun, a prepositional phrase, the indefinite, a superlative, a comma
+        self.assertEqual(self.ez([("علی", "NOUN", 4, "nsubj"), ("رضایی", "NOUN", 1, "flat"),
+                                  ("کتاب", "NOUN", 4, "obj"), ("خرید", "VERB", 0, "root")]), "علی رضایی کتاب خرید")
+        self.assertEqual(self.ez([("به", "ADP", 2, "case"), ("پلیس", "NOUN", 4, "obl"),
+                                  ("گزارش", "NOUN", 2, "nmod"), ("کرد", "VERB", 0, "root")]), "به پلیس گزارش کرد")
+        self.assertEqual(self.ez([("دانشجو", "NOUN", 4, "nsubj"), ("در", "ADP", 3, "case"), ("تهران", "NOUN", 1, "nmod"),
+                                  ("است", "AUX", 0, "root")]), "دانشجو در تهران است")
+        self.assertEqual(self.ez([("یک", "NUM", 2, "nummod"), ("مزه" + ZW + "ای", "NOUN", 4, "obj"),
+                                  ("خوب", "ADJ", 2, "amod"), ("داشت", "VERB", 0, "root")]),
+                         "یک مزه" + ZW + "ای خوب داشت")
+        self.assertEqual(self.ez([("نزدیک", "ADJ", 2, "amod"), ("ترین", "ADJ", 3, "amod"), ("پمپ", "NOUN", 0, "root"),
+                                  ("بنزین", "NOUN", 3, "nmod:poss")]), "نزدیک ترین پمپ·e بنزین")
+        self.assertEqual(self.ez([("کتاب", "NOUN", 0, "root"), ("،", "PUNCT", 3, "punct"), ("خوب", "ADJ", 1, "amod")]),
+                         "کتاب ، خوب")
+        self.assertEqual(self.ez([("کتاب", "NOUN", 2, "nsubj"), ("خوب", "ADJ", 0, "root"), ("است", "AUX", 2, "cop")]),
+                         "کتاب خوب است")
+        self.assertEqual(self.ez([("کتاب", "NOUN", 0, "root")]), "کتاب")                   # the last word: nothing
+
+    def test_no_dependencies_no_ezafe(self):
+        import wordezafe
+        c, text = conllu([("کتاب", "NOUN", 2, "nsubj"), ("خوب", "ADJ", 1, "amod")])
+        res = analyzer_udpipe.from_conllu(c, "fa", text, False)                              # parsed without syntax
+        self.assertEqual(wordezafe.ezafe_ends(res), [])
+        self.assertFalse(wordezafe.takes_parse("ar"))
+        self.assertTrue(wordezafe.takes_parse("fa"))
+
+
+class Pack(Tmp):
+    """The pack's table `ezafe` read by the line, an older pack without it, and the exercise's two lines."""
+
+    def test_pack_ezafe_and_an_older_pack(self):
+        c = sqlite3.connect(os.path.join(self.tmp, "p.db"))
+        self.addCleanup(c.close)
+        self.assertEqual(wordgen.pack_ezafe(c, "x"), set())                                  # before a0.8.4
+        c.execute("CREATE TABLE ezafe (src_h INTEGER NOT NULL, at INTEGER NOT NULL)")
+        c.executemany("INSERT INTO ezafe VALUES (?,?)", [(wordgen.sentence_hash("s"), 4), (wordgen.sentence_hash("s"), 9),
+                                                         (wordgen.sentence_hash("t"), 2)])
+        self.assertEqual(wordgen.pack_ezafe(c, "s"), {4, 9})
+        self.constant(wordgen, "RULE_TRANSLIT_EZAFE_PARSED", False)
+        self.assertEqual(wordgen.pack_ezafe(c, "s"), set())
+
+    def test_the_exercise_blanks_the_answer_and_says_it_after(self):
+        old = wordgen.sentence_tokens
+        self.addCleanup(setattr, wordgen, "sentence_tokens", old)
+
+        def fa(code, text):
+            sounds = {"سگ": "sag", "من": "man", "در": "dar", "خانه": "xāne", "خواب": "xāb", "است.": "ast"}
+            out, at = [], 0
+            for w in text.split():
+                i = text.find(w, at)
+                out.append((i, i + len(w), "", sounds.get(w, "")))
+                at = i + len(w)
+            return out
+        wordgen.sentence_tokens = fa
+        p = F.persian(os.path.join(self.tmp, "fa.db"))
+        self.addCleanup(p.close)
+        p.execute("CREATE TABLE IF NOT EXISTS ezafe (src_h INTEGER NOT NULL, at INTEGER NOT NULL)")
+        p.execute("INSERT INTO ezafe VALUES (?,?)", (wordgen.sentence_hash("سگ من در خانه خواب است."), 2))
+        p.commit()
+        ex = wordgen.make(p, "سگ", None, {"lang": "fa", "gloss": "en"}, set(), "s")
+        self.assertIn("transliteration: ___ man dar xāne xāb ast.", ex["markdown"])
+        self.assertNotIn("sag", ex["markdown"])
+        self.assertEqual(ex["after"].get("translit"), "sag-e man dar xāne xāb ast.")
+
+    def test_the_table_travels_with_the_pack_to_a_computer_with_no_analyzer(self):
+        # the pack assembled where the analyzer is installed, with its `ezafe`, fetched by another computer
+        # (wordjobs.install: what sync calls, lib/syncpacks.py) that has no analyzer: its line says the same
+        import analyzer
+        import wordjobs
+        import wordpack
+        old = wordgen.sentence_tokens
+        self.addCleanup(setattr, wordgen, "sentence_tokens", old)
+
+        def fa(code, text):
+            sounds = {"سگ": "sag", "من": "man", "در": "dar", "خانه": "xāne", "خواب": "xāb", "است.": "ast"}
+            out, at = [], 0
+            for w in text.split():
+                i = text.find(w, at)
+                out.append((i, i + len(w), "", sounds.get(w, "")))
+                at = i + len(w)
+            return out
+        wordgen.sentence_tokens = fa
+        src = os.path.join(self.tmp, "made-elsewhere.db")
+        c = F.persian(src)
+        c.execute("CREATE TABLE IF NOT EXISTS ezafe (src_h INTEGER NOT NULL, at INTEGER NOT NULL)")
+        c.execute("INSERT INTO ezafe VALUES (?,?)", (wordgen.sentence_hash("سگ من در خانه خواب است."), 2))
+        c.commit()
+        c.close()
+        p = mock.patch.object(wordpack, "CORPUS_DIR", os.path.join(self.tmp, "corpus"))
+        p.start()
+        self.addCleanup(p.stop)
+        with mock.patch.object(analyzer, "available", lambda *a, **k: False), \
+                mock.patch.object(analyzer, "analyze", side_effect=AssertionError("the line never parses")):
+            dest = wordjobs.install(src, "fa", "en", built_on="the office")
+            here = sqlite3.connect("file:%s?mode=ro" % dest, uri=True)
+            self.addCleanup(here.close)
+            self.assertEqual(wordgen.pack_ezafe(here, "سگ من در خانه خواب است."), {2})
+            ex = wordgen.make(here, "سگ", None, {"lang": "fa", "gloss": "en"}, set(), "s")
+        self.assertIn("transliteration: ___ man dar xāne xāb ast.", ex["markdown"])
+        self.assertEqual(ex["after"].get("translit"), "sag-e man dar xāne xāb ast.")
+
+
+if __name__ == "__main__":
+    unittest.main()

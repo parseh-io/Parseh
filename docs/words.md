@@ -1699,9 +1699,9 @@ As built (lane D):
   می‌دهد `mi-dahad`, نیروها `niruhā`, بيتها `bayt-hā`, والشمس `wa-š-šams`. Only through an entry the lookup found
   the word under, where it found one (پست, a word with no sound, is not پس `pas` with -at put back); two sounds at
   that depth, or a sound the table cannot say there (an enclitic after a vowel; a ی after a vowel, the ezafe's
-  glide or the indefinite, written alike), leave the gap. Persian has no ezafe in the line (a word written with
-  its glide, نیروهای, keeps its gap: a sound without the ی is a word whose last letter is not said, and the
-  evaluation's check counts it so); Arabic has no case endings (a hyphen stands where the case vowel before a
+  glide or the indefinite, written alike), leave the gap. Persian's ezafe is said only where it is sure
+  ("The ezafe", below; a0.8.4); without it a word written with its glide, نیروهای, keeps its gap (a sound
+  without the ی is a word whose last letter is not said, and the evaluation's check counts it so); Arabic has no case endings (a hyphen stands where the case vowel before a
   pronoun is not said: bayt-hā; Arabic's -ī and -ka/-ki are not in the table, being too often no pronoun or
   unvowelled). (3) Otherwise one gap `…` at the word's place, distinct from the answer's `＿＿`/`___`; the study page
   puts a title on it (`words.js` `markUnread`, `[data-wd-unread]`: "A word not read: neither the dictionary nor the
@@ -1732,6 +1732,46 @@ As built (lane D):
 - "Mature" is Anki's: a review interval of 21 days or more. `reading`: `cards` (on the cards), `always`
   (also after a meaning choice), `off`.
 - `judge`'s `near` holds the synonyms (`syn`) and the word's other forms: right, but another word is wanted.
+- **The ezafe** (a0.8.4; TODOs/PROMPT-a0.8.4-words-persian-ezafe.md; `wordgen.ezafe_sound`, lib/wordezafe.py). Persian
+  only, and its varieties. The line writes it after the word's own sound as the books' romanisation does (docs/lang/fa.md):
+  `-e` after a consonant, `-ye` after a vowel (ketāb-e xub, xāne-ye man, sedā-ye mard). It has two sources, and the
+  line's rule holds for both: a wrong sound is worse than a gap.
+  - **Written signs** (`RULE_TRANSLIT_EZAFE_WRITTEN`, on): a kasra (U+0650) at the end of a word or on its own after
+    it (دنبال ِ منی: the lone kasra is not printed), ۀ (U+06C0), or ه with the hamza above (U+0654). Sure; in the
+    owner's fa-en pack 1,538 sentences carry one. Drawn where the line is made, with no analyzer, so every pack on
+    every install has them, the app's included once it pins a0.8.4. A ۀ word is read through its ه (خانۀ: خانه
+    `xāne`, then -ye), and where the dictionary's own sound of it already runs the ezafe on (درباره `darbāreye`,
+    from its IPA) it is said once: darbāre-ye. A kasra on a ی after ا or و is the glide, sure: جایِ jā-ye (the
+    dictionary's جا `jāy`, its IPA's optional glide, loses its y there).
+  - **The parse** (`RULE_TRANSLIT_EZAFE_PARSED`, on): where the Persian analyzer (UDPipe, `persian-seraji`) is
+    installed on the computer that assembles the pack, the builder parses each sentence once (`wordezafe.parsed_ezafe`)
+    and keeps the places where a word takes the ezafe in the table `ezafe (src_h, at)`: `src_h` is
+    `wordgen.sentence_hash(src)` as for `reading`, `at` the offset in `src` of the END of the word that takes it.
+    The line reads them (`wordgen.pack_ezafe`) and a word whose end in the sentence is one of them takes it; a word the
+    dictionary reads as one with the next (a fixed phrase, آب انبار) is not split by it. Additive: no rise of
+    `PACK_RULES` or of the format; a pack without the table is drawn without it, and an older Parseh ignores it. Old
+    packs get it when they are assembled again; nothing starts by itself.
+  - **The rule over the parse** (`wordezafe.ezafe_ends`, checked against the model's own parses of the corpus): a
+    NOUN, PROPN, ADJ or PRON takes the ezafe when a word after it depends on it as `amod`, `nmod:poss` or `nmod`, that
+    word a NOUN, PROPN, ADJ, PRON or NUM with no `case` of its own (an nmod with an adposition is a prepositional
+    phrase). The chain: the head and its modifiers, each with its own dependents, follow one another without a gap,
+    and the last word of every piece but the last takes it (xāne-ye bozorg-e pedaram); the chain stops at the first
+    piece that does not follow on. Never across a punctuation mark; never on a word whose last part is a clitic the
+    parser split off (پدرم); never on the indefinite (ه‌ای, ـیی, a ی after a consonant its lemma has not); never on a
+    superlative (ـترین), which stands before its noun; never before an adjective that is the last word before a copula
+    (کتاب خوب است, "the book is good", which the model often parses as amod), nor a noun or adjective that is the last
+    word before a verb (به پلیس گزارش کرد: a light verb's noun the model parses as nmod); never through بعد, قبل, پیش
+    (یک سال بعد). `flat` makes none: the model gives it to a name (علی رضایی, said without it) as well as to شهر تهران
+    (said with it), so it is missed rather than guessed. ها or های written apart after its noun (مرغ های) is that
+    noun's: the model makes it a word of its own.
+  - **The ی after ا or و** (صدای, نیروهای, مرغ های, دانشجوی, خانه‌ی) is the ezafe's glide or the indefinite -i,
+    written alike: it is taken for the ezafe only where the parse says so, and then the word is said without it, with
+    -ye (sedā-ye, niru-hā-ye). Without the parse it stays what it was (a gap, or the dictionary's sound of the word).
+  - **A gap stays a gap** (never `…-e`), and **the answer's gap** (`___`) never carries one: the word before it keeps
+    its own. A word with both a written sign and the parse takes it once, and a sound that already ends in it (the
+    dictionary's خانهٔ `xāne-ye`) is not given it twice. Forms 3 and 4 have no line.
+  - **The check by reading** (D): a low-effort reader counted right, wrong and missing ezafe on 100 lines of a real
+    pack: TODOs/IMPLEMENTED-words-persian-ezafe.md.
 - **A word on its own shows the dictionary's gloss first** (a0.8.3, fixes.md 7 `gloss-first`,
   `RULE_GLOSS_FIRST`, on): forms 6 to 8 and a match's meaning (`word_alone_meanings`): `word.gloss` (never a
   usage note), then the translations that are a dictionary line's (`trans.dict_sense` >= 0) and not already a
@@ -2142,7 +2182,8 @@ computer or device when asked, through the translators' seam (`lib/translators.p
   tap below, as before. `stageText()` still strips `[data-wd-machine]`, so a stored reading never reaches the list of
   bad sentences.
 - **The pair's page**: `state()["pack_machine"]` = `wordmachine.state(code, gloss)` = `{count, of, by, bytes,
-  current, can, again, translator, why, fetched_from, task, kept}` or null without a pack. The card
+  current, can, again, translator, why, fetched_from, task, kept, before}` or null without a pack (`before`, a0.8.4:
+  the pack's `rules` below 3, assembled before a0.8.3 made the readings with it; said on every install). The card
   `data-wd-machine-card` is drawn where `machine` or `pack_machine` is, and says first (`data-wd-pack-machine`:
   `here` | `none` | `none-needed`) whether the pack carries readings, of how many sentences, by whom, on which day
   and computer, and the room they take; where they are made (`data-wd-pack-machine-where`, a device or a fetched
@@ -2421,6 +2462,38 @@ dictionary's translation tables. What fetches them, and what the pack card says,
   "en" where the pair was aligned through English, else absent; `translation_tables` "bridged" where English's tables
   named the senses (C).
 
+**The pages' side** (`lib/wordbridge.py`; lane `pages`):
+
+- **Always.** Every pair in which neither side is English (`wordbridge.needs`): no tick box, no threshold on its
+  direct pairs, so a richly linked pair (es-pt) gets it too. The packs of xx-en and en-yy are not built.
+- **`wordbridge.plan(code, gloss)`**, for the pack card (wordspage `state`, beside `dict_plan` and `pack_plan`):
+  each piece of `bridge_pieces` with its name, `have`, its credits (Tatoeba, CC BY 2.0 FR, and each outside
+  collection that pair has ticked with its own licence; Wiktionary via kaikki.org, CC BY-SA 4.0) and its
+  `download`/`kept`/`peak` from the getters' own plans with `probe=False` (getcorpus.MEASURED and its collections,
+  getdict.MEASURED): **a page looked at sends no request**. `get` lists the ids a build fetches, in order; the totals
+  are theirs (the peak is the dictionary's on top of what the corpora before it keep). `get` empty: the card says
+  nothing extra. `wordbridge.said(plan)` is the card's words and the button's total (`· 3.90 GB` for fa-it on a
+  computer with nothing: 255 MB + 213 MB + 3.43 GB to download, 875 MB kept).
+- **A variety's half not offered** (`getcorpus.offered`: ar.gulf has 81 pairs with English) is `skipped` with why,
+  said once on the card, and goes to `missing` with that why; F2's line offers no action for it.
+- **`wordbridge.fetch(...)`**, first in `_build_work`, before the thin pair's dictionary and frequency list: each
+  missing piece in order, the sentences first (`getcorpus.build(xx, "en")` with `collections=None`, the person's
+  choice on that pair's page) and the dictionary last (`getdict.build("en")`), on the build's bar, with its Stop
+  (`download.Cancelled` goes up; what came is kept) and its Wi-Fi hold for a resumed build. A piece whose peak is
+  more than the disk has is not started ("too little disk: 3.87 GB needed"); a getter that fails is "no network"
+  where it could not download, and **after a "no network" the next pieces are not tried** (offline is silence: each
+  would wait out its own timeout) and are missing for the same reason. -> `{"fetched", "missing"}`; `missing` goes
+  to `wordpack.build(missing=...)` and the task's result, so the pair's page says it once.
+- **Behind:** `wordbridge.behind(code, gloss)` is `wordpack.bridge_behind` on the pack's meta: a piece built
+  without and here now. A piece fetched again does not make a pack behind.
+- **Get the sentences** of such a pair says under its button `wordbridge.corpus_note`: "Building the practice pack
+  will also get English's material: …, 3.90 GB to download."
+- **Settings → Reading help** (the computer's `lib/lookuppage.py` and the app's `lib/appsettings.js`): `/lookup/api/
+  status` carries `pack_uses` (`wordbridge.uses()`: `{"corpus:fa-en" | "dict:en": ["Persian glossed in Italian",
+  …]}`, every pack here without English, `{}` on a device), and Remove adds "The practice pack of Persian glossed in
+  Italian is built with it; its next build gets it again."
+- **A device builds nothing**, so it never fetches any of this, and its card says none of it.
+
 ### The pack checks itself (a0.8.4, rules 4; the brief's F)
 
 At the end of every build the pack measures itself, into meta `check` (JSON; absent before a0.8.4) and the build's
@@ -2442,8 +2515,14 @@ log:
      -- the measures over their limit (wordpack.CHECK_LIMITS: meanings 0.05, helps 0.05)
 ```
 
-The pack card's line (lane 2, F2) reads `over` and the numbers: "509 of 875 meanings are words like "non" or
-"il"", with an action where the pack's `bridge` names a missing piece.
+The pack card's line (lane 2, F2; `wordbridge.check_line(meta)` -> `{"line", "action"}` or None) reads `over` and
+the numbers, nothing when `over` is empty:
+- meanings: "509 of 875 meanings are words like "non" or "il"" (the first two `examples`; "function words" with
+  none); helps: "300 of 1,204 helps show a meaning their sentence does not give"; both joined by "; ".
+- the action, only where the pack's `bridge` names a missing piece that building again could bring: "; it was built
+  without English's sentences: Build it again once online" (every why "no network"), "… once there is room" (every
+  why the disk), "… Build it again" (the piece is here now, or another why), `action` "rebuild". A half never
+  offered (a variety) gives no action. With nothing to do, the numbers alone.
 
 ### Compounds found in every sentence (a0.8.4, rules 4; the builder's side of D, B, C and E)
 

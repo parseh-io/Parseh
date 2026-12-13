@@ -150,6 +150,12 @@ it. **Add to my words…** in the cloud opens [Adding a word](adding-a-word.md)
 on that word. A tap elsewhere, or Esc, closes it. A tap is never an answer,
 a hint or a mistake.
 
+**A word of several pieces is one word wherever it stands**: a Persian
+compound verb (*سفارش دادم*), a German separable verb, an English phrasal
+verb. When the sentence marks it for its meaning, every piece is marked
+and the meaning is the one this sentence gives it, and after the answer a
+tap on any piece opens the whole word.
+
 Nothing opens that would give the answer away. Before you answer:
 
 | Exercise | What opens before the answer | After |
@@ -162,8 +168,12 @@ Nothing opens that would give the answer away. Before you answer:
 [Settings](settings.md)) says each word's own sound, from the dictionary,
 with a prefix or an ending put back where the dictionary holds the word
 without it (*nakard*, *mi-dahad*, *wa-bayt-hā*). Arabic is said as at a
-pause, without case endings, and Persian without the ezafe. A word whose
-sound nothing gives keeps a gap, **…**, at its place: hover or long-press
+pause, without case endings. Persian says the ezafe (*ketāb-e xub*,
+*xāne-ye man*) where the sentence writes it, with a kasra or ۀ, and where
+the Persian analyzer of [Linguistic analysis](../lookup-and-languages/linguistic-analysis.md)
+found it when the pack was assembled on a computer; every device that gets
+that pack says the same. The analyzer is a machine and is sometimes wrong.
+A word whose sound nothing gives keeps a gap, **…**, at its place: hover or long-press
 it and it says so. It is never the answer's gap (**___**), and a line that
 would know fewer than two words in three is not shown.
 
