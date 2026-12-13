@@ -37,7 +37,12 @@ its makers call it a research model.
 - **Its memory.** About 2.6 GB while it loads, 1.6 GB once loaded. Before
   it is loaded Parseh looks at what the computer has free, and where it
   will not fit it says so in a sentence and loads nothing; the reading then
-  comes from another translator of the pair, if one is installed.
+  comes from another translator of the pair, if one is installed. Where
+  none is, the reader, the video player and the Words door show that
+  sentence where the reading would be, with how much is free now, the
+  translators of the pair that need less (quickmt needs about 650 MB) and a
+  link to the pair's translators on the reading-help page, where each row
+  says the memory it needs beside what is free.
 - **One sentence at a time.** A line of several sentences is cut into
   sentences, each is translated, and the answers are joined again.
 - **The same answer every time** for the same sentence.

@@ -2142,6 +2142,20 @@ computer or device when asked, through the translators' seam (`lib/translators.p
   readings by another translator are offered again, never remade by themselves (choice 4). The work is drawn with
   every download's piece in `data-wd-machine-tasks` (lib/tasklist.js: its bar, Stop, Start again, Close).
   `wordjobs.delete` refuses while the readings are made.
+- **When a reading is made, on the card** (a0.8.4, the owner's question of 2026-12-12: the paragraph said the
+  exception as the rule). The card's paragraph under the translator (`data-wd-mach-how`, drawn where `machine` is;
+  `words.js` `machineStage`/`machineHow`) says, in this order: the readings are made when the pack is assembled, by
+  the assembling computer's translator, and kept in the pack (who made them is `packMachine`'s, not repeated); this
+  computer's or device's translator (name, licence) reads a sentence here only where the pack has none, and keeps
+  that reading nowhere, naming the case that applies; after the answer it can also translate any sentence, a
+  person's included (**Translate it on this computer**); then the translator's own caution (`data-wd-machine-warn`).
+  The case is `data-wd-mach-stage`: `nopack`, `none-needed`, `running` (the task runs), `here` (the pack carries
+  readings: all of them, or the number it lacks), `fetched` (a pack made elsewhere, or any pack on a device, with
+  none), `none-here` (`why`: no translator here can make them), `stopped` (an ended task, or `kept` readings beside
+  the pack), `old` (`pack_machine.before`: assembled before a0.8.3, its readings made by the button -- the owner,
+  2026-12-12: "Keep the button"), `not-made` (none, no task, nothing kept, `before` not said: an old pack or a step
+  stopped and closed, said for both). The line's title and the ⓘ sheet of a reading made on a press say *when you
+  asked, the practice pack having no reading of this sentence, and kept nowhere*.
 
 - **Which exercises** (`wordgen.py`): `ex["machine"] = {"text": the sentence, "when": "now" | "after"}` (and the
   pack's `stored`, `by`, above) on a
@@ -2284,6 +2298,23 @@ hands over a tap the pack has no entry for, `stageText` leaves the live line out
   definitions switch (the meanings are in the gloss language already); the variety note (the pair's variety is the
   pack's, said on the pair's page); the chatbot's prompt (an editing source of the studio); Anki and Review later
   (the copy buttons and Add to my words do that here).
+- **The words of a picture card** (a0.8.4, the owner: "a pictogram-only word should allow the user once it has
+  answered to see the word from the dictionary"). The four types with pictograms and no sentence --
+  `picture_choice`, `picture_name`, `picture_word` and `match_pictures` -- have no `sentence_view`, so nothing on
+  them opened. After the answer every word on them is a control as a sentence's asked word is (`wd-w-open`,
+  `data-wd-pic`, `data-wd-asked-open`, a button role, a focus ring, Enter and Space, Android's back closes the
+  cloud): `picture_choice` the word of its question; `picture_name` the four words of its options
+  (`r.after.words`, `[{text, key}]`, wordgen); `picture_word` the typed field, the verdict's answer and a flip card's
+  back; `match_pictures` each word of the match (`r.match.rows`, in the order of its items), once the whole match is
+  answered. Each opens BY ITS KEY (`/words/api/look` `key`: a compound its own entry): the pack's entry first, then
+  `ParsehWordsAfter.more` adds under it the readers' dictionary entries and the sentences somebody translated that
+  hold it, with Load more (`/words/api/dict`, no sentence left out). Before the answer the word of a
+  `picture_choice` question says "This is the word the exercise asks: it opens after the answer."; the options and
+  the match's words stay plain. The options and items that hold the words are no buttons once answered (`role
+  group`, out of the tab order), the body's presses but on a word stopped before the renderer, so the answer stays
+  as it was. Nothing is drawn by itself. `words.js` `pictureClosed`, `pictureOpen`; tests
+  `tests/words_picture_open.mjs` (`tests/words_picture_harness.py`: a Persian pack with pictograms and its
+  dictionary, the Spanish one; a computer at 1280 px and the app mode at 390 px).
 - Tests: `tests/test_words_after.py` (the kind and the doors, two installs through `tests/syncfake.py`),
   `tests/words_after.mjs` (the gate, the line, the readers' entries, the list of bad sentences, a pair with no
   translator: a computer at 1280 px and a finger at 390 px), `tests/app_words_after.mjs` (a device in the app mode

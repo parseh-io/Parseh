@@ -193,12 +193,17 @@ with its sound, its part of speech, a note such as *colloquial*, a verb's
 parts and where the dictionary comes from; then **a sentence somebody
 translated — not this one**: other sentences that hold the word, with
 their translations and **Load more**. A word the pack teaches opens the
-pack's own entry, as before.
+pack's own entry, as before. On a card with pictures and no sentence —
+choose the picture, choose the word, the word for a picture, match with
+pictures — every word on it opens the same way once you have answered:
+the pack's entry first, then the dictionary's entries and the sentences
+that hold it.
 
 **Translate it on this computer** (or **on this device**) has a
 translation model read the whole sentence at that moment, also a sentence
-a person translated: it is not the decks' machine translation, and it is
-not the sentence's stored reading (**Show a machine's reading**, which
+a person translated, whether or not the pack carries a reading of it: it
+is not the decks' machine translation, and it is not the sentence's stored
+reading (**Show a machine's reading**, which
 stays where it was). The line is marked as a machine's reading, names the
 translator and where it was made, and carries the translator's own
 sentence on how far to trust it. It is kept nowhere. Where this computer

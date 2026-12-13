@@ -224,6 +224,14 @@ class Guide(unittest.TestCase):
         self.assertIn("Make the machine's readings with", origin)
         self.assertIn("never on a sentence a person translated, never on the word alone", origin)
         self.assertIn("Show a machine's reading", origin)
+        # a0.8.4 (the owner's question of 2026-12-12): the card's paragraph, told in the guide in the card's order
+        self.assertIn("the readings are made when the pack is assembled and kept in it; this computer's or device's "
+                      "translator reads a sentence itself only where the pack has none", origin)
+        self.assertIn("in a pack assembled before a0.8.3 (until **Make the machine's readings with** is pressed)", origin)
+        self.assertIn("and after you answer it can also translate any sentence (**Translate it on this computer**)",
+                      origin)
+        studying = " ".join((words / "studying.md").read_text(encoding="utf-8").split())
+        self.assertIn("a person translated, whether or not the pack carries a reading of it", studying)
         first = " ".join((words / "_index.md").read_text(encoding="utf-8").split())
         self.assertIn("the pack carries the reading the computer made when it assembled the pack", first)
 

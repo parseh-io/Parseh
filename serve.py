@@ -5874,6 +5874,11 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json({"ok": False, "error": str(e)}, 400)
             except Exception as e:       # noqa: BLE001 -- its runtime gone, its model unreadable, no memory
                 translators.fault(who, a, b, e)
+                # A TRANSLATOR THAT CANNOT RUN HERE NOW (lib/ct2translate.py Refused, a0.8.4): its sentence alone, and
+                # its facts beside it ({kind: "memory", need, free}), which the page acts on (lib/mt.js failure)
+                facts = getattr(e, "facts", None)
+                if isinstance(facts, dict) and facts:
+                    return self.send_json({"ok": False, "error": str(e), "refusal": facts}, 502)
                 return self.send_json({"ok": False, "error": "the translator failed: %s" % e}, 502)
             return self.send_json({"ok": True, "texts": texts})
         return self._not_found()

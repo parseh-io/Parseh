@@ -1043,7 +1043,7 @@ def _run_translate(rec, say):
     if not ps:
         raise JobFailed("%s has no translator for %s into %s any more" % (syncid.name(), _lang_name(a), _lang_name(b)))
     say("translating…")
-    why = ""
+    why = memory = ""
     for p in ps:
         pid = p.PROVIDER["id"]
         try:
@@ -1051,10 +1051,19 @@ def _run_translate(rec, say):
         except Exception as e:                        # noqa: BLE001 -- the next one makes it, as in the page
             translators.fault(pid, a, b, e)
             why = str(e)
+            # A TRANSLATOR THAT REFUSED FOR MEMORY (a0.8.4) is said as it is, naming the computer it ran on: the
+            # asker reads it on another device, where "this computer" would be the wrong one
+            facts = getattr(e, "facts", None) or {}
+            if not memory and facts.get("kind") == "memory":
+                import ct2translate
+                memory = ct2translate.memory_sentence(p.PROVIDER.get("name") or pid, facts.get("need") or 0,
+                                                      facts.get("free") or 0, where=syncid.name())
             continue
         by = translators.credit(p)
         by["runs"] = "server"
         return {"result": {"text": (out or [""])[0], "by": by, "from": a, "to": b}}
+    if memory:
+        raise JobFailed(memory)
     raise JobFailed("the translator failed on %s: %s" % (syncid.name(), why or "no answer"))
 
 APPLY = {"latex-draw": _apply_draw}   # kind -> fn(rec, staged files, result): outputs that are not a unit's
