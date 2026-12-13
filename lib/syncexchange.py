@@ -582,6 +582,8 @@ def owner_of(uid):
         return "deck:%s/%s" % (p[0], p[1])
     if kind in ("card", "ankimedia") and len(p) >= 2:
         return "ankideck:%s/%s" % (p[0], p[1])
+    if kind == "wordsetword" and len(p) >= 2:
+        return "wordset:%s/%s" % (p[0], p[1])          # a word of a set of your own -> the set (a0.8.4)
     return uid
 
 
@@ -1948,7 +1950,7 @@ def decide(mine, theirs):
 # tombstone's side lacks (a later or concurrent version, or one it never had).  Both computers judge it from the
 # same two lists of rows, so whichever pulls first, they agree: the side that kept it puts its versions ahead of the
 # tombstones (synclog.chosen), the side that deleted it takes the other's versions back.
-COME_BACK_ROOTS = ("book", "video", "doc", "deck", "ankideck")
+COME_BACK_ROOTS = ("book", "video", "doc", "deck", "ankideck", "wordset")   # wordset: a set of your own (a0.8.4)
 # callbacks(partner, entry) for what sync settled by itself, for the line on Settings -> Devices (lane C keeps them):
 # {"what": "back", "unit" (the group), "units", "deleted_here"} from here; {"what": "newer", ...} from the rules
 ON_SETTLED = []
