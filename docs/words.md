@@ -2470,6 +2470,16 @@ unless the dictionary or English's tables name it (`dict_sense` ≥ 0) or it is 
 word itself (its part of speech a pronoun, preposition, conjunction, determiner, particle, adverb or interjection:
 English "he" is Persian او) keeps what its sentences say.
 
+**Measured (2026-12-13, the owner's data, copies; `--alone` on this computer).** Before (2cb0b6c2) and after:
+fa-it 164 s / 117 MB → 96 s / 537 MB (English's two models: 44,151 fa-en and 110,000 en-it pairs), fa-en
+1,614 s / 777 MB → 1,322 s / 798 MB, it-en 849 s / 557 MB → 140 s / 677 MB (the expressions' pass no longer copies
+the corpus's words for each form it counts: it-en's took 675 s, now 7 s). fa-it: function-word first meanings 348
+→ 0 of 2,455; aligned 0 → 7,924 pairs, through English; compounds kept 1 → 270, standing in 1,844 sentences; the
+owner's screenshot sentence's help سفارش "non" → سفارش دادم "ordinare", and no card of دادن on it. The pack's check
+still counts cards that ask a piece: fa-it 2, fa-en 122, it-en 362 -- nearly all a compound inside or beside a
+longer one (دست دادن in از دست دادن), which D3 does not cover yet. The first compound verb a learner meets on fa-en
+(the owner's progress, every answer right): new word 110, before 188.
+
 ### A level inside a topic; a book's or a video's sentences as the questions (a0.8.1, lane F: workstream 10)
 
 - **The filter.** `wordspage._filter_of` reads `levels` as a range ("2-3", as before), the levels ticked ("1,3") or a
