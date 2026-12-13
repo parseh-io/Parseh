@@ -2268,7 +2268,7 @@ def forget(code, gloss, key, unit=None, now=None, quiet=None):
     return {"state": "ok", "key": word, "forgot": units, "copy": copy["id"], "until": copy["until"]}
 
 
-def reset_plan(code, gloss):
+def reset_plan(code, gloss, now=None):
     """What "Reset this pair…" would do, in numbers -> {"words": studied words forgotten, "units", "added": words
     added by hand that go back to waiting, "waiting": added words still waiting (they stay), "placement": the marker
     is taken away, "uids": the sync units the reset changes}."""
@@ -2289,6 +2289,7 @@ def reset_plan(code, gloss):
     gone -= back
     return {"words": len(gone), "added": len(back), "waiting": len(waiting - back - gone), "units": len(units),
             "placement": bool(placement_rank(code, gloss)),
+            "known": sum(1 for r in _rows(code, gloss, _clock(now))[0] if r["kind"] == "known"),
             "uids": sorted(_uid(code, gloss, k) for k in units)}
 
 
@@ -2311,7 +2312,7 @@ def reset(code, gloss, now=None, quiet=None, by=""):
     d = pair_dir(code, gloss)
     with _lock(d):
         every = _schedules(d)
-        plan = reset_plan(code, gloss)
+        plan = reset_plan(code, gloss, now)
         units = [k for k, s in every.items() if _uid(code, gloss, k) in set(plan["uids"])]
         files = {file_of(k): _raw(d, k) for k in units}
         files = {n: v for n, v in files.items() if v is not None}

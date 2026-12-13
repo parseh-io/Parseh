@@ -147,7 +147,7 @@ try {
   await page.evaluate(() => window.ParsehWordList.resetSheet('it', 'en'));
   await page.waitForSelector('[data-wl-reset-sheet] [data-wl-where=everywhere]');
   const nums = await page.textContent('[data-wl-reset-sheet] .wl-numbers');
-  check(/^Forget \d+ words you have studied; .*the placement test is taken again\.$/.test(nums), 'the sheet in numbers: ' + nums);
+  check(/^Forget \d+ words you have studied; .*the placement test is offered again, and the \d+ words it counted as known are new again\.$/.test(nums), 'the sheet in numbers: ' + nums);
   await page.locator('[data-wl-reset-sheet] [data-wl-where=everywhere]').tap();
   const yes = page.locator('[data-wl-reset-confirm]');
   await yes.waitFor();

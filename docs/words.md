@@ -2691,7 +2691,8 @@ comes back, with a search bar and a reset for one word, worked out for the compu
   placement test included. Kept: the practice pack, the pair's other settings, the sentences flagged as bad, a
   word's choice of form 1, the words added and still waiting.
 - The sheet says it in numbers first (`reset_plan`: "Forget 313 words you have studied; 17 words added by hand go
-  back to waiting; the placement test is taken again"), then asks a second press ("Yes, reset on every device"),
+  back to waiting; the placement test is offered again, and the 10 words it counted as known are new again"; `known`
+  counts them), then asks a second press ("Yes, reset on every device"),
   and with a partner offers the two choices.
 - On every device, `pair.json` keeps a mark `reset: {id, at, until, by}` (`by` this device's name), so another
   device's pair's page says "Reset on <device> on 13 Dec; it can be undone there" until the copy expires.

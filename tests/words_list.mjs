@@ -344,7 +344,7 @@ async function pairPage() {
     const t = await page.textContent('[data-wl-reset-sheet] .wl-numbers');
     // (the words added by hand here have no answer yet: nothing of theirs goes, and the sheet does not name them)
     eq(plan.added, 0, 'the fixture\'s words added by hand are unanswered');
-    eq(t, `Forget ${plan.words} words you have studied; the placement test is taken again.`,
+    eq(t, `Forget ${plan.words} words you have studied; the placement test is offered again, and the ${plan.known} words it counted as known are new again.`,
       'the reset says it in numbers before anything happens');
     await shot(page, 'computer-reset-sheet');
     await page.click('[data-wl-where=plain]');

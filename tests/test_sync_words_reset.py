@@ -202,7 +202,7 @@ class ResetBetweenDevices(unittest.TestCase):
     def test_a_reset_on_this_device_only(self):
         A, B = self.A, self.B
         with self.w.on(A):
-            plan = wordstore.reset_plan(*P)
+            plan = wordstore.reset_plan(*P, now=T0)
             got = wordstore.reset(*P, now=T0, quiet=wordlist._quiet("here", plan["uids"]))
         for _ in range(2):
             self.both()

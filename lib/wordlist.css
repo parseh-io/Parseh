@@ -25,7 +25,10 @@ body[data-page=words-list] .wd-main{max-width:1120px}
 .wl-more-line{text-align:center;margin:14px 0}
 
 /* the table */
-.wl-table{width:100%;border-collapse:collapse;font-size:14.5px}
+.wl-table{width:100%;border-collapse:collapse;font-size:14.5px;table-layout:fixed}
+.wl-table .wl-c-word{width:16%}.wl-table .wl-c-sound{width:11%}.wl-table .wl-c-how-far{width:22%}
+.wl-table .wl-c-comes-back{width:12%}.wl-table .wl-c-last-answer{width:12%}.wl-table .wl-c-acts{width:110px}
+.wl-table td{overflow-wrap:anywhere}
 .wl-table th{text-align:start;font-weight:600;font-size:13px;color:var(--dim,#6b5f65);padding:6px 8px;
   border-bottom:1px solid var(--rule,#e3d9dd);white-space:nowrap}
 .wl-table td{padding:7px 8px;border-bottom:1px solid var(--rule,#e3d9dd);vertical-align:top}

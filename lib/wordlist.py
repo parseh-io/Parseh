@@ -135,7 +135,7 @@ def api(h, method, what, q, body, pair_of):
             out["choice"] = choice(plan["uids"]) if plan["units"] else {"partners": []}
             return h.send_json(dict(out, ok=True, undo_days=wordstore.UNDO_DAYS))
         plan = wordstore.reset_plan(code, gloss)
-        out = {k: plan[k] for k in ("words", "added", "waiting", "units", "placement")}
+        out = {k: plan[k] for k in ("words", "added", "waiting", "units", "placement", "known")}
         out["choice"] = choice(plan["uids"]) if plan["units"] else {"partners": [p.get("name") or p["id"][:8]
                                                                                 for p in _partners()],
                                                                    "here": {"ok": True}}
@@ -203,7 +203,7 @@ def page(code, gloss, W):
  data-gloss-name="%(gname)s" data-pair-url="%(pair)s" data-undo-days="%(days)d">
 <div class="wl-bar" role="search">
   <label class="wl-search"><span class="wl-sr">Search your words</span>
-    <input type="search" id="wl-q" data-wl-q autocomplete="off" autocapitalize="off" spellcheck="false"
+    <input type="search" id="wl-q" data-wl-q dir="auto" autocomplete="off" autocapitalize="off" spellcheck="false"
      placeholder="Search your words" aria-keyshortcuts="/"></label>
   <span class="wl-filters" data-wl-filters></span>
   <button type="button" class="wd-btn wl-filter-btn" data-wl-filter-open aria-haspopup="dialog">Filters</button>

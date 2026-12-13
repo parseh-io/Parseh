@@ -21,10 +21,11 @@ the placement test counted as known. Open it from the pair's page:
   several senses names each.
 - **How far.** *new*, *learning*, *young* (in review, coming back within
   three weeks), *mature* (coming back three weeks or more apart), *added,
-  waiting*, or *known from the placement test*; then the last kind of
-  exercise you answered it in, which says how far up the ladder it is.
+  waiting*, or *known from the placement test*; then *last asked:* and the
+  kind of exercise you last answered it in, which says how far up the
+  ladder it is.
 - **Comes back.** *next session*, *tomorrow*, *in 12 days*.
-- **Last answer.** When you last answered it.
+- **Last answer.** When you last answered it, or *not yet*.
 
 A word is a link to [its own page](word-page.md).
 
@@ -63,12 +64,13 @@ A word the placement test counted as known has nothing to forget: it has
 
 **Reset this pair…** is in the pair's settings. It starts the pair again:
 every word's schedule goes, the words you added by hand go back to
-waiting, and the placement test is taken again. The practice pack, the
+waiting, and the placement test is offered again: the words it counted as
+known are new again until you take it. The practice pack, the
 pair's other settings and the sentences you marked as bad stay.
 
 The box says first what will go, in numbers — *Forget 313 words you have
 studied; 17 words added by hand go back to waiting; the placement test is
-taken again* — and asks for a second press before it does it.
+offered again, and the 10 words it counted as known are new again* — and asks for a second press before it does it.
 
 ## Bringing them back
 

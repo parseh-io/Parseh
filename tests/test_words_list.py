@@ -394,10 +394,13 @@ class Reset(Base):
                                  now=T0 - timedelta(days=5))
 
     def test_the_plan_in_numbers(self):
-        p = wordstore.reset_plan(*self.pair)
+        p = wordstore.reset_plan(*self.pair, now=T0)
         self.assertEqual({k: p[k] for k in ("words", "added", "waiting", "units", "placement")},
                          {"words": 2, "added": 1, "waiting": 1, "units": 3, "placement": True})
         self.assertEqual(p["uids"], ["wordprog:it-en/cane", "wordprog:it-en/gatto", "wordprog:it-en/pane"])
+        known = [r for r in wordstore.word_list(*self.pair, limit=200, now=T0, sounds=False)["rows"] if r["kind"] == "known"]
+        self.assertTrue(known)
+        self.assertEqual(p["known"], len(known), "the words the placement test counted as known, named by the sheet")
 
     def test_what_goes_and_what_stays(self):
         pack = open(wordpack.path_for(*self.pair), "rb").read()
@@ -473,7 +476,7 @@ class Reset(Base):
 
     def test_nothing_studied_nothing_to_reset_but_the_marker(self):
         wordstore.reset(*self.pair, now=T0)
-        p = wordstore.reset_plan(*self.pair)
+        p = wordstore.reset_plan(*self.pair, now=T0)
         self.assertEqual((p["words"], p["added"], p["units"], p["placement"]), (0, 0, 0, False))
 
 
