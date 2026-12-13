@@ -19,7 +19,6 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "lib"))
 import test_words_compound_sentence as TC                        # noqa: E402
 from test_wordpack import Tree                                   # noqa: E402
-import words_compound_fixture as F                               # noqa: E402
 import wordpieces                                                # noqa: E402
 
 
@@ -97,6 +96,10 @@ class PiecesOnThePage(Tree):
         for h in old:
             h.pop("pieces", None)
         s["help"] = json.dumps(old)
+        import sqlite3
+        mem = sqlite3.connect(":memory:")                     # the built pack is opened read-only: a copy to change
+        c.backup(mem)
+        c = mem
         c.execute("DROP TABLE compound")
         self.assertEqual(wordpieces.compounds(c, s), [])
         for h in wordpieces.helps(s):

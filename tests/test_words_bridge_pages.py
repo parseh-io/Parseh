@@ -56,6 +56,27 @@ class Tree(unittest.TestCase):
         c.commit()
         c.close()
 
+    def no_fetch(self, *_a, **_k):
+        raise AssertionError("nothing was to be fetched")
+
+    def maker(self, calls=None, fail=None, stop=None):
+        """A getter that writes the file the real build writes, reporting progress; or fails or stops on cue."""
+        def get(*args, progress=None, cancel=None, **_k):
+            key = "-".join(args) if len(args) == 2 else args[0]
+            if calls is not None:
+                calls.append(key)
+            if stop == key:
+                raise download.Cancelled()
+            if fail and key in fail:
+                raise fail[key]
+            if progress:
+                progress(1, 2, "download")
+                progress(2, 2, "download")
+            path = corpus.path_for(*args) if len(args) == 2 else lookup.path_for(args[0])
+            self.touch(path)
+            return 1
+        return get
+
     def fa_en(self):
         return corpus.path_for("fa", "en")
 
@@ -111,8 +132,8 @@ class Plan(Tree):
         self.assertEqual((pl["download"], pl["kept"]), (0, 0))
         self.assertEqual(wordbridge.said(pl), {"lines": [], "button": ""})
         self.assertEqual(wordbridge.corpus_note("fa", "it"), "")
-        got = wordbridge.fetch("fa", "it", say=lambda *_: None, getters={"sentences": self.fail,
-                                                                          "dictionary": self.fail})
+        got = wordbridge.fetch("fa", "it", say=lambda *_: None, getters={"sentences": self.no_fetch,
+                                                                          "dictionary": self.no_fetch})
         self.assertEqual(got, {"fetched": [], "missing": {}})
 
     def test_only_the_missing_pieces_are_counted(self):
@@ -126,7 +147,7 @@ class Plan(Tree):
         for code, gloss in (("fa", "en"), ("en", "it"), ("ar.egy", "en")):
             self.assertIsNone(wordbridge.plan(code, gloss))
             self.assertEqual(wordbridge.corpus_note(code, gloss), "")
-            self.assertEqual(wordbridge.fetch(code, gloss, getters={"sentences": self.fail}),
+            self.assertEqual(wordbridge.fetch(code, gloss, getters={"sentences": self.no_fetch}),
                              {"fetched": [], "missing": {}})
 
     def test_every_pair_without_english(self):
@@ -156,29 +177,7 @@ class Plan(Tree):
                                         "the English dictionary, "), note)
         self.assertTrue(note.endswith(" to download."), note)
 
-    def fail(self, *_a, **_k):
-        raise AssertionError("nothing was to be fetched")
-
-    def maker(self, calls=None, fail=None, stop=None):
-        """A getter that writes the file the real build writes, reporting progress; or fails or stops on cue."""
-        def get(*args, progress=None, cancel=None, **_k):
-            key = "-".join(args) if len(args) == 2 else args[0]
-            if calls is not None:
-                calls.append(key)
-            if stop == key:
-                raise download.Cancelled()
-            if fail and key in fail:
-                raise fail[key]
-            if progress:
-                progress(1, 2, "download")
-                progress(2, 2, "download")
-            path = corpus.path_for(*args) if len(args) == 2 else lookup.path_for(args[0])
-            self.touch(path)
-            return 1
-        return get
-
-
-class Fetch(Plan):
+class Fetch(Tree):
     def test_the_sentences_first_the_dictionary_last_on_the_builds_bar(self):
         calls, said, bar = [], [], []
         get = self.maker(calls)
@@ -186,8 +185,8 @@ class Fetch(Plan):
                                getters={"sentences": get, "dictionary": get})
         self.assertEqual(calls, ["fa-en", "en-it", "en"])
         self.assertEqual(got, {"fetched": ["sentences:fa-en", "sentences:en-it", "dictionary:en"], "missing": {}})
-        self.assertEqual([x for x in said if x.startswith("Getting")][0][:58],
-                         "Getting English's material, 1 of 3: Persian–English sente")
+        self.assertTrue(said[0].startswith("Getting English's material, 1 of 3: Persian–English sentences ("), said)
+        self.assertTrue(said[1].startswith("Getting English's material, 2 of 3: English–Italian sentences ("), said)
         self.assertTrue(said[2].startswith("Getting English's material, 3 of 3: the English dictionary (3.43 GB)"))
         self.assertEqual(len(bar), 6)
         self.assertEqual(wordbridge.plan("fa", "it")["get"], [])
@@ -248,7 +247,7 @@ class Fetch(Plan):
         old_outside = getcorpus.OUTSIDE
         getcorpus.OUTSIDE = False
         self.addCleanup(setattr, getcorpus, "OUTSIDE", old_outside)
-        got = wordbridge.fetch("fa", "it", say=lambda *_: None, getters={"dictionary": self.fail})
+        got = wordbridge.fetch("fa", "it", say=lambda *_: None, getters={"dictionary": self.no_fetch})
         self.assertEqual(got, {"fetched": [], "missing": {"sentences:fa-en": "no network",
                                                           "sentences:en-it": "no network",
                                                           "dictionary:en": "no network"}})
@@ -295,7 +294,7 @@ class Behind(Tree):
         self.assertEqual(lookuppage.pack_uses(), u)
 
 
-class CheckLine(Behind):
+class CheckLine(Tree):
     CHECK = {"meanings": {"words": 875, "function": 509, "examples": ["non", "il", "di"]},
              "helps": {"helps": 1204, "unsaid": 3}, "aligned": 0, "through_english": False,
              "compounds": {"found": 17, "kept": 1, "sentences": 2}, "piece_cards": 0, "over": ["meanings"]}
