@@ -260,6 +260,43 @@ class Pack(Tmp):
         self.assertNotIn("sag", ex["markdown"])
         self.assertEqual(ex["after"].get("translit"), "sag-e man dar xāne xāb ast.")
 
+    def test_the_table_travels_with_the_pack_to_a_computer_with_no_analyzer(self):
+        # the pack assembled where the analyzer is installed, with its `ezafe`, fetched by another computer
+        # (wordjobs.install: what sync calls, lib/syncpacks.py) that has no analyzer: its line says the same
+        import analyzer
+        import wordjobs
+        import wordpack
+        old = wordgen.sentence_tokens
+        self.addCleanup(setattr, wordgen, "sentence_tokens", old)
+
+        def fa(code, text):
+            sounds = {"سگ": "sag", "من": "man", "در": "dar", "خانه": "xāne", "خواب": "xāb", "است.": "ast"}
+            out, at = [], 0
+            for w in text.split():
+                i = text.find(w, at)
+                out.append((i, i + len(w), "", sounds.get(w, "")))
+                at = i + len(w)
+            return out
+        wordgen.sentence_tokens = fa
+        src = os.path.join(self.tmp, "made-elsewhere.db")
+        c = F.persian(src)
+        c.execute("CREATE TABLE IF NOT EXISTS ezafe (src_h INTEGER NOT NULL, at INTEGER NOT NULL)")
+        c.execute("INSERT INTO ezafe VALUES (?,?)", (wordgen.sentence_hash("سگ من در خانه خواب است."), 2))
+        c.commit()
+        c.close()
+        p = mock.patch.object(wordpack, "CORPUS_DIR", os.path.join(self.tmp, "corpus"))
+        p.start()
+        self.addCleanup(p.stop)
+        with mock.patch.object(analyzer, "available", lambda *a, **k: False), \
+                mock.patch.object(analyzer, "analyze", side_effect=AssertionError("the line never parses")):
+            dest = wordjobs.install(src, "fa", "en", built_on="the office")
+            here = sqlite3.connect("file:%s?mode=ro" % dest, uri=True)
+            self.addCleanup(here.close)
+            self.assertEqual(wordgen.pack_ezafe(here, "سگ من در خانه خواب است."), {2})
+            ex = wordgen.make(here, "سگ", None, {"lang": "fa", "gloss": "en"}, set(), "s")
+        self.assertIn("transliteration: ___ man dar xāne xāb ast.", ex["markdown"])
+        self.assertEqual(ex["after"].get("translit"), "sag-e man dar xāne xāb ast.")
+
 
 if __name__ == "__main__":
     unittest.main()
