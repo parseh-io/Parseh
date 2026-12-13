@@ -99,8 +99,9 @@ html[data-mode=mobile] .wl-mine-btn,html[data-app] .wl-mine-btn{min-height:48px}
 .wl-sets-head { display: flex; align-items: center; gap: .6em; margin: 0 0 .3em; }
 .wl-sets-title { font-weight: 600; }
 .wl-sets-list { list-style: none; margin: 0; padding: 0; }
-.wl-set { display: flex; flex-wrap: wrap; align-items: center; gap: .2em .4em; padding: .3em 0; border-top: 1px solid var(--rule,#e3d9dd); }
-.wl-set-acts { margin-inline-start: auto; display: inline-flex; flex-wrap: wrap; gap: .3em; }
+.wl-setrow { display: flex; flex-wrap: wrap; align-items: center; gap: .2em .4em; padding: .3em 0; border-top: 1px solid var(--rule,#e3d9dd); }
+.wl-set-acts { margin-inline-start: auto; display: inline-flex; flex-wrap: wrap; gap: .4em; }
+.wl-set-acts .wl-danger { margin-inline-start: .8em; }
 .wl-sets-none { margin: .2em 0 0; }
 .wl-in-set { display: inline-flex; align-items: center; gap: .3em; margin-inline-end: .6em; }
 .wl-set-chooser { display: flex; flex-direction: column; gap: .4em; margin: .4em 0; }

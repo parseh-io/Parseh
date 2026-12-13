@@ -156,6 +156,7 @@ async function computer() {
   SID = await page.getAttribute('[data-wl-set]', 'data-wl-set');
   assert(/^[0-9a-f]{8}$/.test(SID), 'the set is listed: ' + SID);
   eq(await page.locator('[data-wl-set] .wl-set-name').textContent(), 'Colours', 'by its name');
+  assert(await page.locator('[data-wl-set-study]').isDisabled(), 'an empty set\'s Study is not offered yet');
   // a second one of the same name, case aside, is refused in the sheet
   await page.click('[data-wl-set-new]');
   await page.fill('[data-wl-set-new-name]', 'colours');
@@ -226,6 +227,13 @@ async function computer() {
   eq(await page.$eval('select[data-wl-topic]', s => s.options[s.selectedIndex].textContent), 'Colours (your set)', 'the Topic filter names the set as yours');
   const far = await page.$$eval('[data-wl-row] .wl-far', a => [...new Set(a.map(x => x.textContent))]);
   eq(far, ['in Colours, not studied yet'], 'each says "in Colours, not studied yet"');
+  // A SET'S ROW IS A TABLE ROW: its cells side by side under their headings (a row's class is wl-<kind>, and the
+  // fresh read of the pictures found wl-set clashing with the sets card's own rows, every cell stacked in Word)
+  const cells = await page.$$eval('[data-wl-table] tbody tr', trs => trs.map(tr => {
+    const xs = [...tr.children].map(td => Math.round(td.getBoundingClientRect().left));
+    return {display: getComputedStyle(tr).display, rising: xs.every((x, i) => !i || x > xs[i - 1])};
+  }));
+  assert(cells.every(c => c.display === 'table-row' && c.rising), 'each set row\'s cells side by side in their columns: ' + JSON.stringify(cells[0]));
   await shot(page, 'computer-list-by-set');
   // the fifth from the list filtered by the set: clear the filter, search, the row's button
   await page.selectOption('select[data-wl-topic]', '');
@@ -248,7 +256,7 @@ async function computer() {
   assert(![W1, W2, W3, W4, 'arancione'].includes(first.unit), 'the ordinary session does not start with the set\'s words (' + first.unit + ')');
   await page.close();
   page = await open(ctx, '/words/it-en/', 'pair computer 3');
-  await page.waitForSelector('[data-wl-set-study]');
+  await page.waitForSelector('a[data-wl-set-study]');
   await page.click('[data-wl-set-study]');
   await page.waitForURL(/\/study\?topic=set%3A/);
   await until(() => cur(page), 10000, 'the set\'s first exercise');
@@ -281,7 +289,7 @@ async function computer() {
   await page.click('[data-wl-set-delete]');
   await page.waitForSelector('[data-wl-set-delete-sheet]');
   const text = await page.textContent('[data-wl-set-delete-sheet] .wd-sheet-body');
-  assert(/its 5 words stay as they are/.test(text), 'the sheet says the words stay: ' + text.trim());
+  assert(/The set Colori is deleted. Its 5 words stay as they are/.test(text), 'the sheet says the words stay: ' + text.trim());
   eq(await page.$$eval('[data-wl-set-delete-sheet] .wd-sheet-acts button', b => b.map(x => x.textContent)), ['Delete the set', 'Cancel'],
     'no partner: one button');
   await shot(page, 'computer-delete-set');
@@ -325,6 +333,8 @@ async function phone() {
   await page.keyboard.press('Escape');
   await settled(page);
   eq(await rowsShown(page), [W1], 'the list by the set on the phone');
+  assert(/in Animals/.test(await page.textContent(`[data-wl-row="${W1}"]`)), 'and its row says it is in Animals: ' +
+    (await page.textContent(`[data-wl-row="${W1}"]`)).replace(/\s+/g, ' '));
   await shot(page, 'phone-list-by-set');
   await ctx.close();
 }
