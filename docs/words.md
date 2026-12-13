@@ -1764,6 +1764,13 @@ As built (lane D):
     (یک سال بعد). `flat` makes none: the model gives it to a name (علی رضایی, said without it) as well as to شهر تهران
     (said with it), so it is missed rather than guessed. ها or های written apart after its noun (مرغ های) is that
     noun's: the model makes it a word of its own.
+  - **The guards from the first check** (a0.8.4; each from a line the first reader counted wrong, on the model's own
+    parse in tests/fixtures/ezafe_sample_parses.json). None before: an adverb said twice (دوان دوان); an adjective
+    after به نظر; a suffix written apart (لعاب دار, نفت خیز, کج کاران); a piece holding a verb the model read as a
+    noun (طول می کشد, بهبود نیافت); a comparative with از (بالاتر از); a time with بعد / قبل / پیش (سال بعد); a
+    noun after a counted unit (چندین جلد سفرنامه). None on: a number (صد دانشجو); a verb read as a noun, or the
+    stem after می written apart; an adverbial phrase (`advcl`, `advmod`: در آخر); a plural in -ات with the
+    indefinite (حرکاتی). Each turns a wrong ezafe into a missing one; none adds one.
   - **The ی after ا or و** (صدای, نیروهای, مرغ های, دانشجوی, خانه‌ی) is the ezafe's glide or the indefinite -i,
     written alike: it is taken for the ezafe only where the parse says so, and then the word is said without it, with
     -ye (sedā-ye, niru-hā-ye). Without the parse it stays what it was (a gap, or the dictionary's sound of the word).

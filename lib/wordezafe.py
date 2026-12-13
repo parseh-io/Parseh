@@ -30,6 +30,16 @@ THE RULE, over the Seraji treebank's relations (checked on the model's own parse
   with it: missed rather than guessed), `compound`, `compound:lvc` (a light verb), `acl`, `appos`, `det`, `nummod`
   never make one.
 - ها or های written apart after a noun (مرغ های) is part of that noun: the parser makes it a word of its own.
+- GUARDS added after the first reader's check (a0.8.4: 32 wrong of 192 added), each from a line it counted wrong,
+  on the model's own parse (tests/fixtures/ezafe_sample_parses.json):
+  - an indefinite or an adverb: a plural in -ات with the indefinite (حرکاتی); a word said twice (دوان دوان);
+    به نظر before an adjective; a head that is an adverbial phrase (`advcl`, `advmod`: در آخر);
+  - a word and its suffix written apart (لعاب دار, نفت خیز, کج کاران): no ezafe before the suffix;
+  - across a clause or a predicate: a verb the model read as a noun, in the piece or as the head (طول می کشد,
+    بهبود نیافت, می تواند); a comparative with از (بالاتر از); a time said with بعد / قبل / پیش (سال بعد);
+  - after a number or a counter: a number is no head (صد دانشجو); a unit counted (چندین جلد سفرنامه) takes none
+    before a noun.
+  Each turns a wrong ezafe into a missing one; none adds one.
 
 The parse is a machine's, and wrong at times: what the builder keeps is its guess, which a reader checks
 (TODOs/PROMPT-a0.8.4-words-persian-ezafe.md, D).  Persian and its varieties only; Arabic's construct state has no
@@ -44,6 +54,21 @@ PLURAL_APART = {"ها", "های"}                  # the plural written as a wor
 COPULAS = {"است", "هست", "هستند", "هستم", "هستی", "هستیم", "هستید", "بود", "بودند", "بودم", "بودی", "بودیم",
            "بودید", "نیست", "نیستند", "نبود", "نبودند", "شد", "شده", "باشد"}
 NOT_MODIFIERS = {"بعد", "قبل", "پیش", "می", "نمی"}     # یک سال بعد: a year later, said without it
+TIME_AFTER = {"بعد", "قبل", "پیش"}             # سال بعد: a time said with them is no modifier of the word before
+VERB_PREFIXES = {"می", "نمی"}                  # a verb written apart (می تواند), which the model may read as nouns
+# numbers the model may read as nouns, and the words that count (چند صد, چندین جلد): no ezafe after them
+NUMBER_WORDS = {"صد", "دویست", "سیصد", "چهارصد", "پانصد", "ششصد", "هفتصد", "هشتصد", "نهصد", "هزار", "میلیون",
+                "میلیارد", "دو", "سه", "چهار", "پنج", "شش", "هفت", "هشت", "نه", "ده", "بیست", "سی", "چهل", "پنجاه",
+                "شصت", "هفتاد", "هشتاد", "نود"}
+COUNTERS = {"چند", "چندین"}
+# the words that count (چندین جلد سفرنامه, several volumes of travels): counted, they take no ezafe before a noun
+UNITS = {"جلد", "عدد", "نفر", "تا", "دستگاه", "رأس", "راس", "قطعه", "فوت", "متر", "کیلومتر", "کیلوگرم", "کیلو",
+         "گرم", "تن", "لیتر", "سانتیمتر", "میلیمتر", "اینچ", "مایل", "درصد", "دلار", "تومان", "ریال", "یورو", "جفت",
+         "بسته", "فقره", "برگ", "شاخه", "دانه", "تخته", "باب"}
+# a suffix written apart from its word (لعاب دار, نفت خیز, کج کاران): the word and it are one, no ezafe between
+SUFFIXES_APART = {"دار", "داران", "خیز", "کاران", "گر", "گران", "ساز", "سازان", "آمیز", "پذیر", "ناک", "وار",
+                  "مند", "مندان", "نشین", "شناس", "شناسان", "گذار", "گزار", "پرداز", "زا"}
+IDIOMS = {("به", "نظر")}                       # به نظر before an adjective: "it seems", no ezafe
 _ZWNJ = "‌"
 
 
@@ -66,6 +91,8 @@ def indefinite(surface, lemma=None):
         return True
     if s[:-1].endswith(_YEH):
         return True
+    if s[:-1].endswith("ات") and len(s) > 4:
+        return True                                  # حرکاتی: a plural in -ات with the indefinite
     if len(s) >= 2 and s[-2] not in "اوؤ":
         return bool(lemma) and not lemma.endswith(_YEH) and lemma != s
     return False
@@ -143,6 +170,33 @@ def _sentence_ends(text, toks):
     def punct(u):
         return upos(u) == "PUNCT"
 
+    def surface(u):
+        return units[u]["toks"][0].surface
+
+    def verb_like(u):
+        """A word the model lemmatises as a verb (بهبود#باش), or a verb's prefix written apart (می)."""
+        return own[u] is not None and ("#" in (own[u].lemma or "") or surface(u) in VERB_PREFIXES)
+
+    def misread_verb(lo, hi):
+        """A verb in the piece that the model read as a noun (طول می کشد: می; بهبود نیافت), with no verb of its
+        own in it (a relative clause, ابرهای صورتی که ... می کنند, is a piece that holds a verb rightly)."""
+        if any(upos(x) in ("VERB", "AUX") for x in range(lo, hi + 1)):
+            return False
+        return any(verb_like(x) for x in range(lo, hi + 1))
+
+    def number(u):
+        return upos(u) == "NUM" or surface(u) in NUMBER_WORDS or surface(u).isdigit()
+
+    def counted(h):
+        """A word that counts, counted (چندین جلد, چهار فوت): a number or a counter depends on it."""
+        return surface(h) in UNITS and any((r == "nummod" and surface(d) != "یک") or (r in ("amod", "det") and surface(d) in COUNTERS)
+                   for d, r, _w in deps[h] if d < h)
+
+    def comparative_than(lo, hi):
+        """A comparative with از in the piece (بالاتر از سطح زمین): said of the subject, not a modifier."""
+        return any(upos(x) == "ADJ" and surface(x).endswith("تر") and x + 1 <= hi and surface(x + 1) == "از"
+                   for x in range(lo, hi + 1))
+
     span = {}
 
     def subtree(u, seen=()):
@@ -185,12 +239,21 @@ def _sentence_ends(text, toks):
     for h in range(n):
         if upos(h) not in HEADS or units[h]["toks"][-1].surface.endswith("ترین"):
             continue                                 # نزدیک‌ترین پمپ: a superlative stands before its noun
+        if verb_like(h) or (h > 0 and surface(h - 1) in VERB_PREFIXES) or number(h):
+            continue                                 # می تواند, a verb; صد دانشجو, a number
+        if own[h] is not None and _rel(own[h].relation) in ("advcl", "advmod"):
+            continue                                 # در آخر: in the end, an adverbial phrase
+        idiom = any((surface(d), surface(h)) in IDIOMS for d, r, _w in deps[h] if r == "case")
         mods = []
         for d, r, w in deps[h]:
             if d <= h or r not in RELATIONS or upos(d) not in MODIFIERS:
                 continue
             if units[d]["toks"][0].surface in NOT_MODIFIERS:
                 continue
+            if idiom and upos(d) == "ADJ":
+                continue                             # به نظر کم‌ارزش: it seemed of little worth
+            if counted(h) and upos(d) == "NOUN":
+                continue                             # چندین جلد سفرنامه: several volumes of travels
             if any(rr == "case" for _x, rr, _y in deps[d]):
                 continue                             # a prepositional phrase: no ezafe in front of it
             mods.append(d)
@@ -210,6 +273,14 @@ def _sentence_ends(text, toks):
                 break                                # کتاب خوب است: the book is good
             if upos(m) in ("NOUN", "ADJ") and hi == m and verb_after(m) and m == mods[-1]:
                 break                                # به پلیس گزارش کرد: the noun of a light verb
+            if m + 1 < n and surface(m) == surface(m + 1):
+                break                                # دوان دوان: an adverb said twice
+            if surface(lo) in SUFFIXES_APART:
+                break                                # لعاب دار: a suffix written apart
+            if verb_like(m) or misread_verb(lo, hi) or comparative_than(lo, hi):
+                break                                # طول می کشد: a verb in the piece; بالاتر از: a comparative
+            if hi + 1 < n and surface(hi + 1) in TIME_AFTER and hi == m:
+                break                                # سال بعد: the next year
             if not can_end(prev_end):
                 break
             ends.add(units[prev_end]["end"])
