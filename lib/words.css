@@ -386,3 +386,8 @@ html:is([data-mode=mobile],[data-app]) .wd-settings .wd-set select.wd-in{flex:1 
    (the phase-2 review's B 26: "coffee✓" beside a red dot) */
 body[data-page=words-study] :is(.answer-correct,.answer-wrong)::after{margin-inline-start:.3em}
 body[data-page=words-study] .ex-option.selected.answer-correct::before{color:var(--ok)}
+/* the typed field of "the word for a picture", once answered: its wrapper is wider than the field, so the field itself
+   is lit when its word is open, not the wrapper (seen sticking out at a phone's width) */
+body[data-page=words-study] .ex-typed[data-wd-pic]:hover,body[data-page=words-study] .ex-typed[data-wd-pic][aria-expanded=true]{background:none}
+body[data-page=words-study] .ex-typed[data-wd-pic]:hover input{box-shadow:0 0 0 3px color-mix(in srgb,var(--accentlt,#d77) 18%,transparent)}
+body[data-page=words-study] .ex-typed[data-wd-pic][aria-expanded=true] input{box-shadow:0 0 0 3px color-mix(in srgb,var(--accentlt,#d77) 30%,transparent)}
