@@ -7,7 +7,7 @@ TODOs/PROMPT-a0.8.4-translator-refusal-in-the-reader.md).
 
   * the memory rule (lib/ct2translate.py): its refusal carries, beside its sentence (whose words are unchanged), the
     facts a page acts on -- kind "memory", what it needs with the margin, what is free -- and the other refusals say
-    their kind; POST /mt/api/translate hands those facts to the page (serve.py);
+    their kind (POST /mt/api/translate hands those facts to the page: driven in tests/mt_refusal.mjs);
   * the Mac check's switch: with mt/memory-rule-off.txt the rule says in the log what it would have refused, loads
     the model all the same, and says how long the load and the first answer took; without it, refused as before;
   * the job between computers (lib/syncjobs.py `translate`): a computer that refuses for memory says it in the rule's
@@ -55,7 +55,7 @@ class Rule(Tree):
         self.nllb()
         with mock.patch.object(ct2translate, "runtime_path", lambda: None):
             with self.assertRaises(ct2translate.Refused) as e:
-                translators.translate("nllb", "fa", "en", ["salam"])
+                ct2translate.translate(getnllb.folder(), "tokenizer", getnllb.MEMORY, "NLLB-200", ["salam"])
         self.assertEqual(e.exception.facts, {"kind": "program"})
         with mock.patch.object(ct2translate, "app_mode", lambda: True):
             with self.assertRaises(ct2translate.Refused) as e:
@@ -98,17 +98,6 @@ class Rule(Tree):
                 if n.endswith((".js", ".css", ".html")) or (n.endswith(".py") and n != "ct2translate.py"):
                     with io.open(os.path.join(top, n), encoding="utf-8", errors="replace") as fh:
                         self.assertNotIn("memory-rule-off", fh.read(), n)
-
-
-class Server(Tree):
-    """POST /mt/api/translate: the refusal's facts beside its sentence, for the page (lib/mt.js failure)."""
-
-    def test_the_seam_s_answer_carries_the_facts(self):
-        text = io.open(os.path.join(os.path.dirname(HERE), "serve.py"), encoding="utf-8").read()
-        at = text.index('if what == "translate":')
-        part = text[at:at + 1600]
-        self.assertIn('getattr(e, "facts", None)', part)
-        self.assertIn('"refusal"', part)
 
 
 try:

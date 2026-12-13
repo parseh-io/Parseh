@@ -2,6 +2,8 @@
 import { chromium } from 'npm:playwright-core@1.52.0';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/mt_refusal.mjs
 //      REFUSAL_SHOTS=<dir> saves the pictures of every place driven
+//      REFUSAL_FROM=b starts at the side column (the reader opened, a's checks passed by): to see b red on a Parseh
+//      before a0.8.4, whose cloud already fails a
 //
 // A TRANSLATOR THAT REFUSES FOR MEMORY, SAID WHERE IT WAS ASKED (a0.8.4,
 // TODOs/PROMPT-a0.8.4-translator-refusal-in-the-reader.md).  On the owner's laptop NLLB-200 refused Persian into
@@ -44,6 +46,7 @@ const NEXT = 'Other translators for this pair: Mozilla’s translation models, w
              'quickmt, which needs about 650 MB while it works. Settings → Reading help offers them, with their ' +
              'download sizes.';
 const KEY = 'k'.repeat(40);
+const FROM = Deno.env.get('REFUSAL_FROM') || 'a';
 const FREE = `${TMP}/free-memory`;
 let passed = 0;
 const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
@@ -217,7 +220,12 @@ async function open(ctx, path, label) {
 // what a failed machine's reading says, read raw: its sentence, its next step, the link
 async function failed(page, scope) {
   const f = page.locator(`${scope} [data-mt-failed]`).first();
-  await f.waitFor({timeout: 20000});
+  await f.waitFor({timeout: 20000}).catch(async () => {
+    // what it said instead, read raw (a Parseh before a0.8.4: "the model could not be run")
+    const said = await page.locator(scope === 'body' ? '#cloud, #chside' : scope).evaluateAll(
+      els => els.map(e => e.innerText.replace(/\s+/g, ' ').trim()).filter(Boolean).join(' | ')).catch(() => '');
+    throw Error(`FAIL: no refusal drawn in ${scope}; it says: ${said}`);
+  });
   await until(async () => (await f.getAttribute('data-mt-failed')) === 'memory' ||
                            !/of memory while it works/.test(await f.innerText()), 10000, 'the rest of what it says');
   return f.evaluate(d => ({
@@ -270,11 +278,18 @@ try {
   console.log('a) the book reader\'s cloud, 1 GB free');
   const desk = await ctxOf(false, false);
   let reader = await readerCloud(desk, 'reader');
+  if (FROM === 'a') {
   await says('the reader\'s cloud', await failed(reader, '#cloud'), DESK_HREF);
   await shot(reader, 'a-reader-cloud');
   assert(/\[translators\] shortline failed on fa-en: The made-up translator that needs much memory needs about 2\.9 GB/.test(log.join('')),
          'the computer\'s log says it too, as on the laptop');
 
+  // what the computer answers the page, read raw: the sentence alone, and the facts beside it (serve.py)
+  const raw = await reader.evaluate(() => fetch('/mt/api/translate', {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({provider: 'shortline', from: 'fa', to: 'en', texts: ['سگ می‌خوابد.']})}).then(r => r.json().then(j => [r.status, j])));
+  eq(raw, [502, {ok: false, error: SAID, refusal: {kind: 'memory', need: 2_856_000_000, free: 1_000_000_000}}],
+     'POST /mt/api/translate: the sentence alone, its facts beside it');
+  }
   console.log('b) the chunk sheet\'s side column');
   await reader.evaluate(() => {
     closeCloud();
