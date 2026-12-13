@@ -140,11 +140,69 @@ and an untouched one is deleted there too.
 | `schedule/<file>.json` (one word or one sense; the file is the key percent-encoded, `cane%7Cdog.json`) | `lib/wordstore.py` (every answer at once, a split, a merge, adding by hand) | **a word's progress in Words** · `wordprog:<pair>/<file>` | progress (the newest answer; between equal answers the newer rest, split or bring-forward) |
 | `pair.json` (the pair's settings, the placement marker) | `wordstore.set_settings`, `placement_done` | **a pair's settings in Words** · `wordpair:<pair>` | choice |
 | `blocked.json` (the sentences flagged as bad) | `wordstore.block` | **the sentences flagged as bad in Words** · `wordblock:<pair>` | additions, a union never asked (not even a deletion) |
+| `sets/<id>.json` (a set of your own: its name; a0.8.4) | `wordstore.make_set`, `rename_set`, `delete_set` | **a set of your own in Words** · `wordset:<pair>/<id>` | choice (the newest name wins); its deletion against a word put in it on the other side brings the set back whole |
+| `sets/<id>/<file>.json` (a word in a set, the order it was put in) | `wordstore.put_in_set`, `remove_from_set` | **a word in a set of your own in Words** · `wordsetword:<pair>/<id>/<file>` | choice; a removal is a deletion every partner takes; owned by its set (`owner_of`) |
 | anything else in a pair's folder | — | — | never |
 | `corpus/<pair>.words.db` (the practice pack) | `lib/wordpack.py` on a computer only | no unit | carried from a computer to a device or another computer beside the change log, as builds are ("Practice packs ride the pull", below) |
 
 Titles name the word, never the file: "Words, Italian–English: cane (dog)". docs/words.md "Sync" says why a
 word rested by a split on one device and answered on another loses nothing.
+
+#### Sets of your own (a0.8.4)
+
+docs/words.md "Sets of your own" says what the person sees. A set's name is its `wordset` unit, each word put in
+it a `wordsetword` unit: words put in on either side are additions of new units, so both sides' words meet; a word
+taken out is a tombstone the partner takes; a rename is a change of the set's unit, the newest wins; a deletion of
+the set deletes its units, an ordinary change the partner takes. A set deleted on one side while a word was put in
+on the other comes back whole on both (`wordset` is one of `COME_BACK_ROOTS`, its words owned by it), its name
+with it. "On this device only" for a deletion is `change_quietly`, as for a forgotten word. A typed word that waits
+in a set travels as any schedule (`added.set`). Tested through the real exchange in
+`tests/test_sync_words_sets.py`.
+
+#### A reset, a forgotten word, and bringing them back (a0.8.4)
+
+docs/words.md "Your words, forgetting a word, resetting a pair" says what the person sees; here, what travels.
+Tested through the real exchange between two installs in `tests/test_sync_words_reset.py`.
+
+- **A reset or a forgotten word, on every device, is deletions.** `wordstore.reset` and `wordstore.forget` delete
+  schedule files (a word added by hand and waiting is rewritten, its answers gone), each an ordinary change of its
+  `wordprog` unit: the partner takes the tombstone as it takes any deletion of a unit it has not changed since. A
+  reset also takes the placement marker out of `pair.json` and writes there `reset: {id, at, until, by}`, a
+  change of the `wordpair` unit like any setting, so the partner's pair's page can say "Reset on <device> on
+  13 Dec; it can be undone there". `blocked.json` is not touched.
+- **A word studied after the reset comes back.** A word answered on the partner after the reset is a change that
+  is ahead of the deletion, so it travels back to the device that reset; answered there before the deletion
+  arrived, it is an edit meeting a deletion, and the edit wins (`syncexchange.comeback`).
+- **The copy for bringing back never travels.** It is `words/<pair>/undo/<id>.json`, "anything else in a pair's
+  folder", on the device where the reset or the forgetting was done; it expires by itself after
+  `wordstore.UNDO_DAYS` (30) days.
+- **Bringing back wins over the tombstones on every device.** `wordstore.bring_back` writes the files as they were,
+  each a new change on top of the deletion its unit's log already holds, so every partner, which took the
+  deletion, takes the file back as the newer version. A word that has a schedule with an answer now (studied again
+  here or on a partner since) is left as it is. The placement marker comes back, and the `reset` mark goes, as a
+  change of `pair.json`, unless a placement test was taken since.
+
+#### On this device only, for a word or a pair (a0.8.4)
+
+The person may forget a word, or reset the pair, here only, with the partners keeping theirs
+(`syncexchange.change_quietly(uids, do)`). It is the one write of the door that is meant not to travel, and it
+does so without a rule of its own:
+
+- **Settled quietly.** Under every unit's write lock, `do()` deletes (or rewrites) the files, then
+  `synclog.settle_quietly(uid)` records the new state with the unit's **existing** version vector, unbumped (op
+  `quiet`). A partner compares vectors: the same vector is nothing to do, both ways, so the partner keeps its
+  version and this device keeps its deletion.
+- **A later change travels.** Studied on a partner later, the word's vector is ahead of this one's: it comes back
+  here. Studied again here, this device's new start is ahead of the partner's: it travels as any change does (the
+  newest answer, the progress rule).
+- **Only when everything is agreed** (`syncexchange.quiet_ok`). Settling quietly is right only for a unit every
+  partner holds at the very vector this device has; a change made here that has not reached a partner yet would be
+  lost to it. So the box first syncs with the partners that answer, then offers "on this device only" only if no
+  unit is pending or agreed at an older hash; otherwise it says why ("a change made here has not reached Laptop
+  yet: sync first") and offers "on every device" alone.
+- **A pair reset here only** leaves `pair.json` alone (rewriting it would travel) and hides the placement marker
+  here instead: `words/<pair>/here.json` (never a unit) holds `reset_at`, and `wordstore.placement_rank` counts no
+  marker placed before it. A placement test taken later counts here, and travels.
 
 ### Settings: `config/*.json`, key by key
 

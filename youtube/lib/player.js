@@ -1293,9 +1293,8 @@
       if (after) after();
     }).catch(function (err) {
       if (!box.isConnected) return;
-      box.querySelectorAll('.dtr.dwaiting').forEach(function (t) {
-        t.textContent = (err && err.message) || 'the model could not be run';
-      });
+      var why = mtWhy(err);
+      box.querySelectorAll('.dtr.dwaiting').forEach(function (t) { t.textContent = why; });
       if (after) after();
     });
   }
@@ -1387,10 +1386,21 @@
       settleCloud();
     }).catch(function (err) {
       if (!wrap.isConnected) return;
-      wrap.innerHTML = '<div class="dwait">' +
-        esc((err && err.message) || 'the model could not be run') + '</div>';
+      // the translator's own reason and, where it refused for memory, the way to another translator (a0.8.4)
+      wrap.textContent = '';
+      if (ParsehMT.failNode) {
+        var d = ParsehMT.failNode(err, L.code, G.code, 'dwait mtfail');
+        if (window.MutationObserver) new MutationObserver(function () { settleCloud(); }).observe(d, {childList: true});
+        wrap.appendChild(d);
+      } else wrap.innerHTML = '<div class="dwait">' + esc(mtWhy(err)) + '</div>';
       settleCloud();
     });
+  }
+  /* A MACHINE'S READING THAT FAILED (a0.8.4): the translator's own sentence, the fixed one only where none came
+     back -- the book reader's mtWhy/mtFailed (lib/tex2html.py), through the seam's failNode (lib/mt.js). */
+  function mtWhy(err) {
+    var t = String((err && err.message) || '').replace(/^the translator failed:\s*/, '');
+    return t || 'the model could not be run';
   }
 
   /* Each map bounded on its own, as the book reader bounds its two Maps --

@@ -1,0 +1,116 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Parseh — Your words (a0.8.4, lib/wordlist.js): the list, its two layouts, and the lines and buttons it puts on the
+   pair's page and on a word's page.  On top of lib/words.css (its tokens, buttons and sheet).
+
+   TWO LAYOUTS OVER ONE PAGE (#wl-root[data-wl-layout]): "table" on a computer -- the search bar and the filters in
+   one row above a table with sortable columns, a row's buttons at its end; "rows" on a phone, in the app and in a
+   narrow window -- one row a word in two lines, the search bar fixed at the top while the list scrolls (below the
+   app bar while it shows: --wl-top, set by the script), the filters in a sheet, a row's actions on its own page. */
+body[data-page=words-list] .wd-main{max-width:1120px}
+.wl-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+.wl-bar{position:sticky;top:var(--wl-top,0px);z-index:40;display:flex;flex-wrap:wrap;gap:8px 10px;align-items:flex-end;
+  padding:8px 0 10px;margin:0 0 4px;background:var(--bg,#f3eff1);border-bottom:1px solid var(--rule,#e3d9dd)}
+.wl-search{flex:1 1 18rem;min-width:0;display:block}
+.wl-search input{font:inherit;font-size:16px;width:100%;box-sizing:border-box;padding:8px 12px;min-height:40px;
+  border:1px solid var(--rule,#e3d9dd);border-radius:10px;background:var(--card,#fff);color:var(--ink,#241e21)}
+.wl-search input:focus{outline:2px solid var(--accent,#be3455);outline-offset:1px}
+.wl-filters{display:contents}
+.wl-sel-wrap{display:contents}
+.wl-sel{display:flex;flex-direction:column;gap:2px;font-size:12.5px;color:var(--dim,#6b5f65)}
+.wl-sel select{font:inherit;font-size:14px;min-height:40px;padding:4px 8px;border:1px solid var(--rule,#e3d9dd);
+  border-radius:8px;background:var(--card,#fff);color:var(--ink,#241e21);max-width:15rem}
+.wl-filter-btn{display:none}
+.wl-said{color:var(--dim,#6b5f65);margin:8px 0}
+.wl-more-line{text-align:center;margin:14px 0}
+
+/* the table */
+.wl-table{width:100%;border-collapse:collapse;font-size:14.5px;table-layout:fixed}
+.wl-table .wl-c-word{width:16%}.wl-table .wl-c-sound{width:11%}.wl-table .wl-c-how-far{width:22%}
+.wl-table .wl-c-comes-back{width:12%}.wl-table .wl-c-last-answer{width:12%}.wl-table .wl-c-acts{width:110px}
+.wl-table td{overflow-wrap:anywhere}
+.wl-table th{text-align:start;font-weight:600;font-size:13px;color:var(--dim,#6b5f65);padding:6px 8px;
+  border-bottom:1px solid var(--rule,#e3d9dd);white-space:nowrap}
+.wl-table td{padding:7px 8px;border-bottom:1px solid var(--rule,#e3d9dd);vertical-align:top}
+.wl-table tbody tr:hover{background:var(--boxbg,#f7f1f3)}
+.wl-sort{font:inherit;background:none;border:0;padding:4px 2px;color:inherit;cursor:pointer;text-decoration:underline dotted}
+.wl-sort.wl-on{color:var(--ink,#241e21);text-decoration:none}
+.wl-sort.wl-on::after{content:" \2193"}
+.wl-word a{color:var(--ink,#241e21);font-weight:600;font-size:16px;text-decoration:none}
+.wl-word a:hover,.wl-word a:focus{text-decoration:underline}
+.wl-sound{color:var(--dim,#6b5f65);font-style:italic}
+.wl-far,.wl-due,.wl-last{white-space:nowrap}
+.wl-actcell{text-align:end;white-space:nowrap}
+.wd-btn.wd-small{font-size:13px;padding:3px 10px;min-height:30px}
+.wl-st-mature{color:var(--ok,#2e7d4f)}
+.wl-st-known{color:var(--dim,#6b5f65)}
+.wl-st-learning{color:var(--accent,#be3455)}
+.wl-danger{color:var(--danger,#a32a3c);border-color:var(--danger,#a32a3c)}
+.wl-danger:disabled{color:var(--dim,#6b5f65);border-color:var(--rule,#e3d9dd)}
+
+/* the rows (phone, app, narrow window) */
+#wl-root[data-wl-layout=rows] .wl-filters{display:none}
+#wl-root[data-wl-layout=rows] .wl-filter-btn{display:inline-flex;min-height:48px}
+#wl-root[data-wl-layout=rows] .wl-search input{min-height:48px}
+#wl-root[data-wl-layout=rows] .wl-bar{flex-wrap:nowrap;align-items:center}
+.wl-rows{list-style:none;margin:0;padding:0}
+.wl-rows li{border-bottom:1px solid var(--rule,#e3d9dd)}
+.wl-row{display:flex;flex-direction:column;gap:2px;padding:10px 2px;min-height:48px;box-sizing:border-box;
+  color:var(--ink,#241e21);text-decoration:none;-webkit-tap-highlight-color:transparent}
+.wl-row:focus{outline:2px solid var(--accent,#be3455);outline-offset:-2px}
+.wl-one{display:flex;align-items:baseline;gap:8px;min-width:0}
+.wl-one .wl-w{font-weight:600;font-size:18px;flex:none}
+.wl-one .wl-snd{color:var(--dim,#6b5f65);font-style:italic;font-size:13.5px;flex:none}
+.wl-one .wl-m{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink,#241e21)}
+/* A RIGHT-TO-LEFT WORD IS SET RIGHT: its line runs from the right, the meaning at its left */
+.wl-row.wl-rtl .wl-one{flex-direction:row-reverse}
+.wl-row.wl-rtl .wl-one .wl-m{text-align:left}
+.wl-two{display:flex;gap:10px;font-size:13.5px;color:var(--dim,#6b5f65)}
+.wl-two .wl-due{margin-inline-start:auto}
+.wl-known .wl-one .wl-w{font-weight:500}
+
+/* forgotten recently */
+.wl-forgotten{margin-top:22px}
+.wl-forgot{padding:6px 0;border-top:1px solid var(--rule,#e3d9dd)}
+.wl-forgot .wl-w{font-size:16px}
+html[data-mode=mobile] .wl-forgot .wd-btn,html[data-app] .wl-forgot .wd-btn{min-height:48px;margin-top:4px}
+
+/* the sheets: a choice and the note under it */
+.wl-act{display:flex;flex-direction:column;gap:2px;align-items:stretch}
+.wl-act-note{margin:0 2px 4px;font-size:12.5px;color:var(--dim,#6b5f65);max-width:22rem}
+.wl-act-note.wl-off{color:var(--danger,#a32a3c)}
+.wl-sheet-said{margin:0 16px 4px;padding:6px 10px;background:var(--boxbg,#f7f1f3);border-left:3px solid var(--accent,#be3455);border-radius:4px}
+.wl-sheet-said:empty{display:none}
+.wl-sheet-said.wd-bad{color:var(--danger,#a32a3c);border-left-color:var(--danger,#a32a3c)}
+.wl-numbers{font-weight:600}
+.wl-sheet-back .wl-sel-wrap{display:flex;flex-direction:column;gap:10px}
+.wl-sheet-back .wl-sel select{max-width:none;min-height:48px}
+html[data-mode=mobile] .wl-sheet-back .wd-sheet-acts .wd-btn,html[data-app] .wl-sheet-back .wd-sheet-acts .wd-btn{min-height:48px}
+
+/* the pair's page: Your words, and the reset's line */
+.wl-mine{margin:-4px 0 12px}
+.wl-mine-row{margin:0 0 6px}
+.wl-mine-btn{font-weight:600}
+.wl-reset-line{margin:4px 0 8px;padding:6px 10px;background:var(--boxbg,#f7f1f3);border-left:3px solid var(--accent,#be3455);border-radius:4px}
+html[data-mode=mobile] .wl-mine-btn,html[data-app] .wl-mine-btn{min-height:48px}
+
+/* ---- sets of your own (a0.8.4): the pair's page card, a word's page line, the chooser */
+.wl-sets { margin: .6em 0 0; padding: .55em .8em; border: 1px solid var(--rule,#e3d9dd); border-radius: 8px; }
+.wl-sets-head { display: flex; align-items: center; gap: .6em; margin: 0 0 .3em; }
+.wl-sets-title { font-weight: 600; }
+.wl-sets-list { list-style: none; margin: 0; padding: 0; }
+.wl-setrow { display: flex; flex-wrap: wrap; align-items: center; gap: .2em .4em; padding: .3em 0; border-top: 1px solid var(--rule,#e3d9dd); }
+.wl-set-acts { margin-inline-start: auto; display: inline-flex; flex-wrap: wrap; gap: .4em; }
+.wl-set-acts .wl-danger { margin-inline-start: .8em; }
+.wl-sets-none { margin: .2em 0 0; }
+.wl-in-set { display: inline-flex; align-items: center; gap: .3em; margin-inline-end: .6em; }
+.wl-set-chooser { display: flex; flex-direction: column; gap: .4em; margin: .4em 0; }
+.wl-set-chooser .wl-sel, .wl-sheet-back .wl-sel { display: flex; flex-direction: column; gap: .2em; }
+.wl-set-chooser [hidden] { display: none; }
+@media (max-width: 640px) {
+  .wl-set-acts { margin-inline-start: 0; width: 100%; }
+  .wl-set-acts .wd-btn { min-height: 40px; }
+}
+:root[data-mode="mobile"] .wl-set-acts, :root[data-app] .wl-set-acts { margin-inline-start: 0; width: 100%; }
+.wl-sel input{font:inherit;font-size:14px;min-height:40px;padding:4px 8px;border:1px solid var(--rule,#e3d9dd);border-radius:8px;background:var(--card,#fff);color:var(--ink,#241e21)}
+.wl-sheet-back .wl-sel input{min-height:48px}

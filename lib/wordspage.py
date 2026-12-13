@@ -559,8 +559,7 @@ def state(code, gloss, now=None, where=None):
         out["topics"] = tp.get("topics") or []
         out["topics_hidden"] = tp.get("hidden") or 0
         out["topic_min"] = tp.get("min_words") or wordstore.TOPIC_MIN
-    pair = wordstore._pair(code, gloss)
-    out["placement"] = (pair.get("placement") or {}).get("rank")
+    out["placement"] = wordstore.placement_rank(code, gloss) or None   # as this device counts it (a0.8.4)
     out.update(level_sources(code, gloss, studyable(ps)))
     # what only serves a build is not said on a device (its sentences serve the reading help alone)
     out["pack_plan"] = pack_plan(code, gloss) if cs.get("installed") and not out["device"] else None
@@ -1373,7 +1372,7 @@ def exercise_for_sentence(code, gloss, unit, ref):
 
 # ---------------------------------------------------------------- the pages
 
-def _shell(title, where, body, script=True, attrs=""):
+def _shell(title, where, body, script=True, attrs="", extra=""):
     import mobile
     return """<!doctype html>
 <html lang="en"><head>
@@ -1388,6 +1387,7 @@ def _shell(title, where, body, script=True, attrs=""):
 <script src="/lib/parseh.js"></script>
 <script>%(sizejs)s</script>
 %(script)s
+%(extra)s
 </head><body class="index wd-page" data-mobile-page%(attrs)s>
 <div class="parseh-bar" data-layout="browser">
   <a class="home" href="/"><span class="glyph" lang="fa">&#x67E;</span><span class="word">%(app)s</span></a>
@@ -1410,7 +1410,8 @@ def _shell(title, where, body, script=True, attrs=""):
 </body></html>
 """ % {"title": esc(title), "app": APP, "apphead": mobile.app_head(), "modes": mobile.mode_switch(),
        "where": esc(where), "mwhere": esc(title), "body": body, "attrs": attrs,
-       "script": '<script src="/lib/words.js" defer></script>' if script else "", "sizejs": _size_js()}
+       "script": '<script src="/lib/words.js" defer></script>' if script else "", "sizejs": _size_js(),
+       "extra": extra}
 
 
 def _size_js():
@@ -1446,6 +1447,7 @@ def pair_page(code, gloss):
     # up to the list of every language (?all): /words/ alone sends the hub's chosen language straight back here
     return _shell(title, "words", """<h1 class="idx"><a href="%(base)s/?all" class="wd-up">words</a> &middot;
 <span lang="%(code)s" dir="%(dir)s">%(native)s</span> %(name)s</h1>
+<div class="wl-mine" data-wl-mine data-code="%(key)s" data-gloss="%(gloss)s" hidden></div>
 <div id="wd-root" data-words-page="pair" data-code="%(key)s" data-gloss="%(gloss)s" data-lang-name="%(name)s"
  data-gloss-name="%(gname)s"><p class="wd-dim">Loading&hellip;</p></div>
 <div class="wd-tasks" data-wd-tasks hidden></div>
@@ -1455,7 +1457,13 @@ def pair_page(code, gloss):
         "key": esc(L.key), "gloss": esc(G.code), "gname": esc(G.name),
         # the pair as the last launch knew it, drawn before the fresh state comes (lib/lastknown.py; app mode only)
         "lastknown": _last_known("words-state:" + wordstore.pair_name(code, gloss)),
-        "langs": json.dumps(languages.chips(), ensure_ascii=False).replace("<", "\\u003c")})
+        "langs": json.dumps(languages.chips(), ensure_ascii=False).replace("<", "\\u003c")},
+        extra=_wordlist_tags())
+
+
+def _wordlist_tags():
+    import wordlist
+    return wordlist.TAGS
 
 
 def word_page(code, gloss, key):
@@ -1492,7 +1500,14 @@ def word_page(code, gloss, key):
     parts.append('<h2 class="wd-h2">Schedule</h2>')
     units = w.get("units") or []
     if not units:
-        parts.append('<p class="wd-dim">Not studied yet.</p>')
+        rank = wordstore.placement_rank(code, gloss)
+        if rank and w.get("rank") and w["rank"] <= rank:
+            # COUNTED AS KNOWN by the placement test (a0.8.4, lib/wordlist.py): no schedule to forget; "Study it"
+            parts.append('<p class="wd-line" data-wl-known>Counted as known by the placement test: never asked. '
+                         '<button type="button" class="wd-btn" data-wl-study="%s">Study it</button></p>'
+                         % esc(w["key"]))
+        else:
+            parts.append('<p class="wd-dim">Not studied yet.</p>')
     else:
         parts.append('<ul class="wd-list">')
         for u in units:
@@ -1507,9 +1522,17 @@ def word_page(code, gloss, key):
             if isinstance(u.get("added"), dict):
                 bits.append("added by you on %s" % esc((u["added"].get("at") or "")[:10]))
             name = u["key"].partition("|")[2]
-            parts.append("<li>%s%s</li>" % ("<b>%s</b>: " % esc(name) if name else "", " &middot; ".join(bits)))
+            # a sense of its own is forgotten alone from here (a0.8.4); the whole word by the button below
+            one = (' <button type="button" class="wd-btn wd-small" data-wl-forget="%s" data-unit="%s">Forget this '
+                   'sense</button>' % (esc(w["key"]), esc(u["key"]))) if name and len(units) > 1 else ""
+            parts.append("<li>%s%s%s</li>" % ("<b>%s</b>: " % esc(name) if name else "", " &middot; ".join(bits), one))
         parts.append("</ul>")
+        parts.append('<p class="wd-line"><button type="button" class="wd-btn wl-danger" data-wl-forget="%s">'
+                     'Forget this word</button></p>' % esc(w["key"]))
     parts.append(form1_line(w.get("key") or "", any(u.get("form1") for u in units if not u.get("retired"))))
+    # SETS OF YOUR OWN (a0.8.4): the sets the word is in, "Remove from this set", "Add to a set…" (lib/wordlist.js)
+    parts.append('<h2 class="wd-h2">Your sets</h2><div class="wl-word-sets" data-wl-sets data-key="%s" data-head="%s">'
+                 '<p class="wd-dim">Loading&hellip;</p></div>' % (esc(w.get("key") or ""), esc(w.get("head") or "")))
     sents = w.get("sentences") or []
     parts.append('<h2 class="wd-h2">Sentences</h2>')
     if not sents:
@@ -1537,7 +1560,9 @@ def word_page(code, gloss, key):
     body = "\n".join(parts)
     return _shell("%s · %s" % (w.get("head") or w["key"], L.name), "words",
                   '<div id="wd-root" data-words-page="word" data-code="%s" data-gloss="%s" data-lang-name="%s" '
-                  'data-gloss-name="%s">%s</div>' % (esc(L.key), esc(G.code), esc(L.name), esc(G.name), body))
+                  'data-gloss-name="%s" data-pair-url="%s">%s</div>' % (esc(L.key), esc(G.code), esc(L.name),
+                                                                        esc(G.name), esc(pair_url(code, gloss)), body),
+                  extra=_wordlist_tags())
 
 
 def form1_line(word, on):
@@ -1744,6 +1769,9 @@ def _route(h, method, path, studio_base, glossed, may_get, started):
         return _api(h, method, path[len(BASE) + 5:], studio_base, glossed, may_get, started)
     if method != "GET":
         return h._method_not_allowed()
+    import wordlist
+    if path in wordlist.STATIC:
+        return wordlist.static(h, path)        # Your words' script and style (a0.8.4, lib/wordlist.py)
     if path in (BASE + "/", BASE + "/index.html"):
         return h.send_html(door_page())
     m = PAGE_RE.match(path)
@@ -1762,6 +1790,8 @@ def _route(h, method, path, studio_base, glossed, may_get, started):
         return h._redirect(pair_url(code, gloss))
     if rest == "/":
         return h.send_html(pair_page(code, gloss))
+    if rest in ("/list", "/list/"):
+        return h.send_html(wordlist.page(code, gloss, sys.modules[__name__]))   # Your words (a0.8.4)
     if rest in ("/study", "/study/"):
         started()
         return h.send_html(study_page(code, gloss, studio_base))
@@ -1780,6 +1810,14 @@ POSTS = ("next", "judge", "answer", "add", "add-confirm", "bring-forward", "form
 
 
 def _api(h, method, what, studio_base, glossed, may_get, started):
+    import wordlist
+    if what in wordlist.DOORS:
+        # YOUR WORDS (a0.8.4): the list, forgetting a word, resetting the pair, bringing back -- lib/wordlist.py
+        try:
+            body = h._json_body() if method == "POST" else {}
+        except ValueError as e:
+            raise PageError("the request is not JSON: %s" % e)
+        return wordlist.api(h, method, what, _q(h), body if isinstance(body, dict) else {}, pair_of)
     import wordsafter
     if what in wordsafter.DOORS:
         # AFTER THE ANSWER (a0.8.3): the readers' dictionary door and a sentence's live reading -- lib/wordsafter.py

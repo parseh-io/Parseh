@@ -24,6 +24,26 @@ learning, added by you, new.
 When nothing is left, the page says **Nothing more to study now**, and when
 the next word is due.
 
+## Sets of your own {#sets}
+
+A set is a topic you fill yourself: a name, such as Colours, and the words
+you put in it, in that order. **Your sets**, on the pair's page under Your
+words, lists them; **New set…** makes one.
+
+- **Putting a word in.** From **+ Add a word** (its chooser **Put it in a
+  set**), from a word's page (**Add to a set…**), or from a row of Your words.
+  A word you type with its meaning can go in a set too.
+- **When it comes.** A word put in a set comes when you study the set, not
+  first in your next session: the sheet says "It comes when you study
+  Colours". In your other sessions it is an ordinary word.
+- **Studying a set.** **Study** beside the set, or the set on the Topics
+  card and in **Study these**. Its new words come in the order you put them
+  in; the day's limits hold.
+- **Taking out, renaming, deleting.** **Remove from this set** on the word's
+  page; **Rename…** and **Delete…** beside the set. Deleting a set takes away
+  the grouping only: every word stays as you learned it. With another device,
+  you choose to delete it on every device or on this device only.
+
 ## The kinds of exercise
 
 The door draws its exercises with the studio's own: the same blanks,
@@ -173,12 +193,17 @@ with its sound, its part of speech, a note such as *colloquial*, a verb's
 parts and where the dictionary comes from; then **a sentence somebody
 translated — not this one**: other sentences that hold the word, with
 their translations and **Load more**. A word the pack teaches opens the
-pack's own entry, as before.
+pack's own entry, as before. On a card with pictures and no sentence —
+choose the picture, choose the word, the word for a picture, match with
+pictures — every word on it opens the same way once you have answered:
+the pack's entry first, then the dictionary's entries and the sentences
+that hold it.
 
 **Translate it on this computer** (or **on this device**) has a
 translation model read the whole sentence at that moment, also a sentence
-a person translated: it is not the decks' machine translation, and it is
-not the sentence's stored reading (**Show a machine's reading**, which
+a person translated, whether or not the pack carries a reading of it: it
+is not the decks' machine translation, and it is not the sentence's stored
+reading (**Show a machine's reading**, which
 stays where it was). The line is marked as a machine's reading, names the
 translator and where it was made, and carries the translator's own
 sentence on how far to trust it. It is kept nowhere. Where this computer

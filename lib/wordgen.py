@@ -2730,6 +2730,10 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
                 ["- [%s] %s" % ("x" if ok else " ", _tl(v)) for v, ok in opts])
             ex["answer"] = head
             ex["accept"] = [fold(head, code)]
+            # THE OPTIONS' WORDS AND KEYS, FOR AFTER THE ANSWER (a0.8.4): each opens its own entry (lib/words.js
+            # pictureOpen), by its key -- a compound its own, never its first piece
+            ex.setdefault("after", {})["words"] = [{"text": t, "key": k} for t, k in
+                                                   zip(said, [word["key"]] + [k for _v, k in others])]
         picture_used = pic
     if own and s is not None and ex["origin"].get("source") != "added" \
             and _clean(added["meaning"]) in ex["markdown"]:

@@ -69,7 +69,16 @@ SENTENCE_SECONDS = 60       # default 60: and each sentence of an ask, at most, 
 
 
 class Refused(Exception):
-    """A translator that cannot run here now, in a sentence a person can read (no memory, no program)."""
+    """A translator that cannot run here now, in a sentence a person can read (no memory, no program).
+
+    `facts` says the same for a page to act on (a0.8.4, the refusal in the reader): {"kind": "memory", "need":
+    bytes it needs with the margin, "free": bytes free now} for the memory rule, {"kind": "program"} for a program
+    that is not there or cannot start, {"kind": "app"} in the app mode.  The page links the memory one to the
+    pair's row of Settings -> Reading help and names a smaller translator for the pair (lib/mt.js failure)."""
+
+    def __init__(self, sentence, **facts):
+        super().__init__(sentence)
+        self.facts = facts
 
 
 def _mb(n):
@@ -134,15 +143,48 @@ def free_memory():
     return None
 
 
+# THE MAC CHECK'S SWITCH (a0.8.4, TODOs/PROMPT-a0.8.4-translator-refusal-in-the-reader.md 3.3): while a file of
+# this name is in Parseh's mt/ folder, the memory rule says in the log what it would have refused, and loads the
+# model all the same.  For the owner's one check on macOS (is vm_stat's count too low where the system would make
+# room?), made by hand in the folder; never offered on a page, and nothing in Parseh makes it.  Removed, the rule is
+# back at the next sentence.
+TRY_ANYWAY = "memory-rule-off.txt"
+
+
+def _try_anyway():
+    try:
+        import translators
+        return os.path.isfile(os.path.join(translators.MT_DIR, TRY_ANYWAY))
+    except Exception:                                          # noqa: BLE001
+        return False
+
+
+def memory_sentence(name, need, free, where=""):
+    """The memory rule's sentence: `need` with the margin, `free` now; `where` names another computer (a job
+    between computers: "bruno-mac"), "" this one."""
+    if where:
+        return ("On %s, %s needs about %s of memory while it works, and %s has %s free now. Close a program or two "
+                "there and ask again, or use another translator for this pair." % (where, name, _mb(need), where,
+                                                                                     _mb(free)))
+    return ("%s needs about %s of memory while it works, and this computer has %s free now. Close a program "
+            "or two and ask again, or use another translator for this pair." % (name, _mb(need), _mb(free)))
+
+
+def memory_check(need, name):
+    """None where a model that needs `need` bytes fits (or where the system does not say what is free: it is
+    tried), else Refused(sentence, kind="memory", need=need with the margin, free=free now)."""
+    free = free_memory()
+    if not need or free is None or free >= need + MEMORY_MARGIN:
+        return None
+    return Refused(memory_sentence(name, need + MEMORY_MARGIN, free), kind="memory", need=need + MEMORY_MARGIN,
+                   free=free)
+
+
 def memory_refusal(need, name):
     """The sentence refusing to load a model that needs `need` bytes, or "" where it fits (or where the
     system does not say what is free: it is tried)."""
-    free = free_memory()
-    if not need or free is None or free >= need + MEMORY_MARGIN:
-        return ""
-    return ("%s needs about %s of memory while it works, and this computer has %s free now. Close a program "
-            "or two and ask again, or use another translator for this pair."
-            % (name, _mb(need + MEMORY_MARGIN), _mb(free)))
+    e = memory_check(need, name)
+    return str(e) if e else ""
 
 
 # ---------------------------------------------------------------- the program it runs in
@@ -225,6 +267,7 @@ class _Worker:
         self.last = 0.0
         self.timer = None
         self.loads = 0              # how many times a model was loaded (the tests count them)
+        self.timing = None          # (name, seconds to load) while the first answer of a rule set aside is due
 
     def alive(self):
         return self.process is not None and self.process.poll() is None
@@ -251,14 +294,21 @@ class _Worker:
 
     def _start(self, folder, style, need, name):
         if app_mode():
-            raise Refused("%s runs a program of its own, which the app does not." % name)
+            raise Refused("%s runs a program of its own, which the app does not." % name, kind="app")
         where = runtime_path()
         if not where:
             raise Refused("The program %s runs in is not installed: get it again from Settings, Reading help."
-                          % name)
-        said = memory_refusal(need, name)
-        if said:
-            raise Refused(said)
+                          % name, kind="program")
+        said = memory_check(need, name)
+        anyway = bool(said) and _try_anyway()
+        if said and not anyway:
+            raise said
+        if anyway:
+            # the Mac check: what was refused, said, and the model loaded all the same (TRY_ANYWAY)
+            sys.stderr.write("[translators] the memory rule is set aside (%s in mt/): it would have said: %s\n"
+                             % (TRY_ANYWAY, said))
+            sys.stderr.flush()
+        started = time.monotonic()
         g = _getstt()
         try:
             proc = subprocess.Popen([sys.executable, "-B", "-u", WORKER], stdin=subprocess.PIPE,
@@ -266,7 +316,7 @@ class _Worker:
                                     text=True, encoding="utf-8", errors="replace", bufsize=1,
                                     cwd=HERE, **_popen_kwargs())
         except OSError as e:
-            raise Refused("The translators' program could not start (%s)." % e)
+            raise Refused("The translators' program could not start (%s)." % e, kind="program")
         g.track(proc)
         self.process, self.folder = proc, folder
         try:
@@ -277,8 +327,15 @@ class _Worker:
         got = self._read(proc, LOAD_SECONDS)
         if not got.get("ok"):
             self._stop()
+            if anyway:
+                sys.stderr.write("[translators] %s did not load with the memory rule set aside: %s\n"
+                                 % (name, got.get("error") or "no answer"))
+                sys.stderr.flush()
             raise RuntimeError("the model could not be loaded: %s" % (got.get("error") or "no answer"))
         self.loads += 1
+        # how long the load took, said where the rule was set aside (the Mac check reads it in the log); the first
+        # sentence's time is said after it is answered
+        self.timing = (name, time.monotonic() - started) if anyway else None
 
     def translate(self, folder, style, need, name, sentences, source_prefix=(), target_prefix=()):
         with self.lock:
@@ -288,6 +345,7 @@ class _Worker:
                 self._stop()
                 self._start(folder, style, need, name)
             proc = self.process
+            asked = time.monotonic()
             try:
                 self._send(proc, {"sentences": list(sentences), "source_prefix": list(source_prefix),
                                   "target_prefix": list(target_prefix)})
@@ -299,6 +357,13 @@ class _Worker:
                 self._stop()
             self.last = time.monotonic()
             self._arm()
+            if self.timing:
+                sys.stderr.write("[translators] %s loaded in %.1f s with the memory rule set aside; its first "
+                                 "answer (%d sentence%s) took %.1f s more: %s\n"
+                                 % (self.timing[0], self.timing[1], len(sentences), "" if len(sentences) == 1
+                                    else "s", self.last - asked, "answered" if got.get("ok") else "failed"))
+                sys.stderr.flush()
+                self.timing = None
         if not got.get("ok"):
             raise RuntimeError(got.get("error") or "no answer")
         texts = got.get("texts")
