@@ -3067,7 +3067,7 @@ class _Builder:
 
         def forms_of(k):
             w = self.words.get(k)
-            return sorted((w.forms | {k}) & set(df)) if w is not None else ([k] if k in df else [])
+            return sorted(f for f in w.forms | {k} if f in df) if w is not None else ([k] if k in df else [])
 
         def bound_of(e):
             return max(min(sum(df.get(f, 0) for f in forms_of(k)) for k in seq) for seq in e[4])
@@ -6565,9 +6565,8 @@ class _Builder:
                 dk = gx.keys(dst) if dk is None else dk
                 if not any(self.kin(a, b) for a in ks for b in dk):
                     unsaid += 1
-        kept = o.execute("SELECT COUNT(*) FROM word WHERE multi = 1").fetchone()[0] + sum(
-            1 for k in self._cpd_seqs if " " not in k and o.execute("SELECT 1 FROM word WHERE key = ?",
-                                                                       (k,)).fetchone())
+        # the compounds found in the sentences that are words of the pack
+        kept = sum(1 for k in self.cpd_seen if o.execute("SELECT 1 FROM word WHERE key = ?", (k,)).fetchone())
         piece_cards = o.execute(
             "SELECT COUNT(DISTINCT s.id) FROM sent s JOIN compound c ON c.sent = s.id AND c.key != s.key "
             "WHERE c.at < s.at + s.len AND s.at < c.at + c.len").fetchone()[0]
@@ -6575,7 +6574,7 @@ class _Builder:
                             "examples": [k for k, _n in examples.most_common(CHECK_EXAMPLES)]},
                "helps": {"helps": helps, "unsaid": unsaid},
                "aligned": self.has.get("aligned") or 0, "through_english": self.bridge is not None,
-               "compounds": {"found": max(len(self.cpd_seen), self.has.get("multi") or 0), "kept": kept,
+               "compounds": {"found": len(self.cpd_seen), "kept": kept,
                              "sentences": self.has.get("compounds_in_sentences") or 0},
                "piece_cards": piece_cards}
         over = []

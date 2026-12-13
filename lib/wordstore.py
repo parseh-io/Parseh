@@ -100,6 +100,7 @@ _BOOLS = ("build_sentence", "full_sentence", "typed", "pictures")
 RESULTS = ("right", "hint", "wrong", "typo", "near", "self")
 TOPIC_MIN = 20                 # words with sentences for a topic to be offered
 CURRICULUM_WINDOW = 40         # new words weighed against each other by the curriculum rule
+COMPOUND_EVERY = 10            # D7 (a0.8.4): a compound of the learner's level once in every this many new words
 CURRICULUM_SCAN = 2000         # sentences of one word looked at when weighing it
 PLACEMENT_ITEMS = 12
 EVIDENCE = 3                   # failed answers on one translation that split it off
@@ -434,6 +435,7 @@ class _Pack:
         self.topic_sources = {}       # topic -> the sources that tagged it (wiktionary, arasaac, wordnet, book:…)
         self.sources = {}             # lowest source -> the keys with a sentence that high (with_source)
         self.index = None             # the curriculum's sentence index, built on first need
+        self.compounds = None         # the pack's compounds (D7): words of several words and separable verbs
         self.lock = threading.Lock()
 
     def topic_map(self, c):
@@ -730,12 +732,49 @@ def _new_candidates(info, c, flt, scheds, placement, skip, lowest=wordgen.ALONE,
     return out
 
 
-def _curriculum(info, c, cands, known):
+def _compound_keys(info, c):
+    """The pack's compounds: its words of several words (word.multi) and the keys its `compound` table names (a
+    separable verb's one-word key, a0.8.4); cached with the pack."""
+    if info.compounds is None:
+        got = {k for (k,) in c.execute("SELECT key FROM word WHERE multi = 1")}
+        try:
+            got |= {k for (k,) in c.execute("SELECT DISTINCT key FROM compound")}
+        except sqlite3.Error:
+            pass                    # a pack built before a0.8.4
+        info.compounds = frozenset(got)
+    return info.compounds
+
+
+def _since_compound(scheds, compounds):
+    """New words brought in since the last compound, newest first (all of them where none was)."""
+    order = sorted((s.get("introduced") or "", _base(k)) for k, s in scheds.items()
+                   if isinstance(s, dict) and s.get("introduced"))
+    n, seen = 0, set()
+    for _at, k in reversed(order):
+        if k in seen:
+            continue
+        seen.add(k)
+        if k in compounds:
+            return n
+        n += 1
+    return n
+
+
+def _curriculum(info, c, cands, known, scheds=None):
     """The new word to teach next among the first candidates: the one whose
-    learning makes the most pack sentences fully readable, the commonest on a tie."""
+    learning makes the most pack sentences fully readable, the commonest on a tie.
+    D7 (a0.8.4): where COMPOUND_EVERY - 1 new words came since the last compound, the commonest compound of the
+    first candidates' level comes now -- a compound makes no sentence readable before its pieces would (its
+    sentences list it, not them), so by readability alone the owner's first compound verb came at new word 188."""
     if not cands:
         return None
     first = cands[0][0]
+    if scheds is not None and COMPOUND_EVERY:
+        compounds = _compound_keys(info, c)
+        if compounds and _since_compound(scheds, compounds) >= COMPOUND_EVERY - 1:
+            mine = [x for x in cands if x[0] == first and x[2] in compounds]
+            if mine:
+                return min(mine, key=lambda x: x[1])[2]
     window = [x for x in cands if x[0] == first][:CURRICULUM_WINDOW]
     with info.lock:
         if info.index is None:
@@ -1292,7 +1331,7 @@ def _next_once(c, code, gloss, flt, now, skip):
             elif room and cands and flt.get("set_keys") is not None:
                 pick, kind = cands[0][2], "new"
             elif room and cands:
-                pick, kind = _curriculum(info, c, cands, known), "new"
+                pick, kind = _curriculum(info, c, cands, known, scheds), "new"
             elif q["next"] is not None:
                 pick, kind = q["next"], "ahead"
             if pick is None:
