@@ -413,8 +413,12 @@ def pack_state(code, gloss, corpus_built=""):
         # THE PACK'S OWN CHECK (a0.8.4, F2): its one line when a measure is over its limit; the action is a
         # computer's only (a device builds nothing)
         cl = wordbridge.check_line(meta)
+        if cl:
+            # its numbers apart: the card says the build's story once, in a missed piece's line or the behind line
+            # when it draws one, and the check then gives its numbers alone
+            cl["numbers"] = cl["line"].split("; it was built without")[0]
         if cl and device():
-            cl = {"line": cl["line"].split("; it was built without")[0], "action": None}
+            cl = {"line": cl["numbers"], "numbers": cl["numbers"], "action": None}
         out["check"] = cl
     out["few_sentences"] = few_sentences(out["bands"])
     return out

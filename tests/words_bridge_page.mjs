@@ -11,7 +11,7 @@
 //  b) a build that fetches, stopped while it gets the second piece: the first piece is kept, the card then lists
 //     only the two left
 //  c) a build where the dictionary fails (no network): the pack is built, the card says the dictionary is missing and
-//     why, once, and the pack's own check says its line with "Build it again once online"
+//     why, once, and the pack's own check gives its numbers alone (the missed piece's line says the rest)
 //  d) everything here: the build again, and the card says nothing extra (its check's numbers alone)
 //  e) the help that is a compound, on دیروز's card: «سفارش دادم» both pieces marked, one line "سفارش دادم — to order";
 //     after the answer a tap on either piece opens the compound's entry (سفارش دادن), on a computer and on a phone
@@ -77,6 +77,8 @@ try {
     await page.waitForSelector('[data-wd-build]');
     const items = await page.locator('[data-wd-build-bridge] li').allTextContents();
     eq(items.map(x => x.split(' (')[0]), ['English–Italian sentences', 'The English dictionary'], 'the card now lists the two left');
+    eq(await text(page, '[data-wd-build-stopped]'), 'The last build was stopped.', 'a Stop is said as stopped');
+    eq(await page.locator('.wd-warn', {hasText: 'failed'}).count(), 0, 'not as a failure');
     await shot(page, 'bridge-b-stopped');
     await page.close();
   }
@@ -90,6 +92,7 @@ try {
     for (const x of await page.locator('[data-wd-tasks] [data-cancel], [data-wd-tasks] [data-dismiss]').all()) await x.click().catch(() => {});
     await page.locator('[data-wd-build]').click();
     await page.waitForSelector('[data-levels] li', {timeout: 60000});
+    await until(async () => !(await page.locator('[data-wd-build-line]').count()), 15000, 'the build\'s line to go');
     eq(await exists(`${TMP}/corpus/en-it.db`), true, 'the English-Italian sentences came');
     eq(await exists(`${TMP}/dict/en.db`), false, 'the dictionary did not');
     const missed = await text(page, '[data-wd-build-bridge-missed="dictionary:en"]');
@@ -97,8 +100,8 @@ try {
     const status = (await page.locator('#wd-root').textContent()).replace(/\s+/g, ' ');
     eq((status.match(/without the English dictionary \(no network\)/g) || []).length, 1, 'once');
     const check = await text(page, '[data-wd-check]');
-    eq(check, '509 of 875 meanings are words like "non" or "il"; it was built without the English dictionary: Build it again once online.',
-       'the pack\'s check: the numbers in plain words, and the action');
+    eq(check, '509 of 875 meanings are words like "non" or "il".',
+       'the pack\'s check: the numbers in plain words, its action left to the missed piece\'s line');
     const bl = await text(page, '[data-wd-build]');
     assert(/^Build it again · 3\.4 GB$/.test(bl), 'the button says what the next build gets: ' + bl);
     await shot(page, 'bridge-c-without-dictionary');
@@ -116,8 +119,14 @@ try {
     const behind = await text(page, '[data-pack-state="behind"]');
     eq(behind, 'The pack is behind: it was built without the English dictionary, which is on this computer now. It still works; build it again to bring it up to date.',
        'behind, in words');
-    eq(await text(page, '[data-wd-check]'), '509 of 875 meanings are words like "non" or "il"; it was built without the English dictionary: Build it again.',
-       'the check\'s action has nothing to wait for now');
+    eq(await text(page, '[data-wd-check]'), '509 of 875 meanings are words like "non" or "il".', 'the check: its numbers alone');
+    eq(await text(page, '[data-wd-build-bridge-missed="dictionary:en"]'),
+       'The last build went without the English dictionary (no network), which is here now.', 'the missed piece: here now');
+    // the practice pack's card alone (the pair chooser above says other pairs' states)
+    const card = (await page.evaluate(() => [...document.querySelectorAll('h2')].find(x => x.textContent === 'The practice pack')
+      .parentElement.textContent)).replace(/\s+/g, ' ');
+    const said = [...card.matchAll(/build it again/gi)].map(m => card.slice(Math.max(0, m.index - 60), m.index + 40));
+    eq(said.length, 2, 'Build it again said once, besides its button: ' + JSON.stringify(said));
     eq(await page.locator('[data-wd-build-bridge]').count(), 0, 'nothing more to get');
     await shot(page, 'bridge-c2-behind');
     await page.close();

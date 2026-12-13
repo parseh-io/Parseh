@@ -2520,6 +2520,9 @@ the numbers, nothing when `over` is empty:
   without English's sentences: Build it again once online" (every why "no network"), "… once there is room" (every
   why the disk), "… Build it again" (the piece is here now, or another why), `action` "rebuild". A half never
   offered (a variety) gives no action. With nothing to do, the numbers alone.
+- the card says the build's story once (pack_state adds `numbers`, the line without its action): where the card
+  already draws the missed piece's own line ("The last build went without X (why). The next build tries again." /
+  "…, which is here now.") or the pack is behind, the check gives its numbers alone; a device always does.
 
 ### Compounds found in every sentence (a0.8.4, rules 4; the builder's side of D, B, C and E)
 
