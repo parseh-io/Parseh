@@ -28,6 +28,10 @@ import { gearSwitch } from './gear_driver.mjs';
 //  f) 8 GB free: the rule lets it run, and the reader makes its line (the refusal was the rule's, not a fault)
 //  g) IN THE APP MODE at a phone's width: the reader and the player say the sentence, the link is the device's own
 //     Settings and lands at the pair's translators, the refused one's row saying its memory beside what is free
+//  w) WORDS (Italian into English, the same translator): the study page's "Show a machine's reading" under forno's
+//     sentence nobody translated, and, once the exercise is answered, "Translate it on this computer": each the
+//     sentence, the smaller translators and the link to Settings -> Reading help at the pair's translators -- on the
+//     computer, at 390 px, and in the app mode
 //  h) nothing went wrong: no page error, no traceback, the checkout's config/ as it was, no request outside
 //
 // The hub refuses every address but this machine's, and a try at one fails the suite.
@@ -84,6 +88,12 @@ sys.path[:0] = ["tests", "lib", "youtube/lib", "markdown/exlex", "markdown/app"]
 import words_harness
 words_harness.point(tmp)
 import texwrite
+# the Italian pack with forno, whose only sentences nobody translated (tests/mt_choice.mjs's tree)
+import wordpack, words_fixture as F
+os.unlink(wordpack.path_for("it", "en"))
+it = F.italian(wordpack.path_for("it", "en"), extra=F.solo_words())
+it.execute("INSERT OR REPLACE INTO meta VALUES ('dict_built', '2026-11-20')")
+it.commit(); it.close()
 rel = "persian/mini-fa"
 b = tmp / "root" / "books" / rel
 shutil.copytree(str(REPO / "tests/fixtures/books" / rel), str(b), ignore=shutil.ignore_patterns("reader", ".reader-key", "source"))
@@ -254,6 +264,47 @@ async function says(where, f, href, next = NEXT, smaller = 'mozilla quickmt') {
   assert(!/could not be run/.test(f.all), `${where}: no "the model could not be run"`);
 }
 
+// WORDS: forno's exercise, its machine's reading pressed, then the exercise answered and "Translate it on …" pressed
+const cur = page => page.evaluate(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current());
+const press = (page, loc, phone) => phone ? loc.tap() : loc.click();
+async function answer(page, r, phone) {
+  // a wrong answer: the help after the answer comes either way
+  if (r.form === 5) await press(page, page.locator('#study-stage .ex-option[data-correct="0"]').first(), phone);
+  else if (r.form === 2) await page.locator('#study-stage .ex-typed-input').fill('zzz');
+  else if (r.form === 1) await press(page, page.locator('#study-stage .ex-bank .ex-item, #study-stage .ex-bank button').first(), phone);
+  await press(page, page.locator('#btn-check'), phone);
+  await until(() => page.locator('#study-result').textContent().then(t => /^(Not quite|One letter off|Right)/.test(t)).catch(() => false),
+              8000, 'the verdict');
+}
+async function wordsRefusal(ctx, label, phone, href, next, smaller) {
+  for await (const e of Deno.readDir(`${TMP}/words`)) if (e.isDirectory)
+    await Deno.remove(`${TMP}/words/${e.name}/schedule`, {recursive: true}).catch(() => {});
+  const st = await open(ctx, '/words/it-en/study?topic=noun.artifact', label);
+  await until(async () => (await cur(st)) || await st.locator('#study-done').isVisible(), 10000, 'an exercise');
+  const r = await cur(st);
+  eq(r && r.unit, 'forno', `${label}: forno, from a sentence nobody translated`);
+  // offered with the sentence in a cloze, after the answer in the meaning choice (r.machine.when)
+  const go = st.locator('[data-wd-machine-go]');
+  let done = false;
+  if (!(await go.waitFor({timeout: 4000}).then(() => true, () => false))) {
+    eq(r.machine && r.machine.when, 'after', `${label}: no button before the answer, as the meaning choice has it`);
+    await answer(st, r, phone);
+    done = true;
+    await go.waitFor({timeout: 10000});
+  }
+  await press(st, go, phone);
+  await says(`${label}: Show a machine's reading`, await failed(st, '[data-wd-machine-failed]'), href, next, smaller);
+  await shot(st, `w-machine-${label.replace(/\W+/g, '-')}`);
+  if (!done) await answer(st, r, phone);
+  const here = st.locator('[data-wd-live-go="here"]');
+  await here.waitFor({timeout: 15000});
+  await press(st, here, phone);
+  await says(`${label}: after the answer, Translate it on this ${phone && href.startsWith('/m/') ? 'device' : 'computer'}`,
+             await failed(st, '[data-wd-live-failed]'), href, next, smaller);
+  await shot(st, `w-after-${label.replace(/\W+/g, '-')}`);
+  await st.close();
+}
+
 // the reader: the reading help on, the unglossed chunk's cloud
 async function readerCloud(ctx, label, phone) {
   const reader = await open(ctx, `/books/${BOOK}/reader/`, label);
@@ -406,6 +457,15 @@ try {
   await desk.close();
   await setFree(1_000_000_000);
 
+  console.log('w) Words: the machine\'s reading and the help after the answer, computer and phone form');
+  const IT_HREF = '/settings/reading-help/#translators-it-en';
+  const wdesk = await ctxOf(false, false);
+  await wordsRefusal(wdesk, 'Words, computer', false, IT_HREF);
+  await wdesk.close();
+  const wphone = await ctxOf(true, false);
+  await wordsRefusal(wphone, 'Words, 390 px', true, IT_HREF);
+  await wphone.close();
+
   console.log('g) in the app mode at a phone\'s width');
   await start({PARSEH_APP: 'android', PARSEH_APP_KEY: KEY});
   const app = await ctxOf(true, true);
@@ -433,6 +493,9 @@ try {
              'Settings → Reading help offers it, with its download size.', 'mozilla');
   await shot(player, 'g-player-app');
   await player.close();
+  await wordsRefusal(app, 'Words, app', true, '/m/settings/reading/#translators-it-en',
+                     'Another translator for this pair: Mozilla’s translation models, which runs inside the reader itself. ' +
+                     'Settings → Reading help offers it, with its download size.', 'mozilla');
   await app.close();
 
   await stop();
