@@ -305,3 +305,51 @@ class Bridged(Tree):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NamedForms(Tree):
+    """The coordinator's mend to (b): a meaning the alignment alone gave is kept where it is a form of a word a table
+    or a dictionary names -- the gloss language's articles, elisions and articled prepositions peeled (l'acqua,
+    dell'acqua, sul), its inflections read from its own dictionary's forms, else from a pack of that language's
+    forms (it-en's) -- most of the 115 right meanings fa-it lost (mani, devo, so, libri)."""
+
+    def bare(self, senses):
+        import wordsense
+        b = object.__new__(wordpack._Builder)
+        b.gx, b.ws = wordsense.GlossIndex("it"), wordsense
+        b.G, b.L = type("G", (), {"code": "it"})(), type("L", (), {"code": "fa"})()
+        b.dict_gloss, b.bridged, b.tables, b.has, b.lookup = False, True, object(), {}, lookup
+        b._cpd_named, b._cpd_first, b.form_key = {}, {"x": []}, {}
+        b.bridged_senses_of = lambda keys: [(0, senses[keys[0]])]
+        return b
+
+    SENSES = {"دست": "mano", "باید": "dovere", "آب": "acqua", "روی": "su, sopra", "دادن": "dare"}
+
+    def test_forms_through_the_gloss_languages_own_dictionary(self):
+        self.dictionary("it", [(1, "mano", "noun", "hand", ["mani"]), (2, "dovere", "verb", "must", ["devo", "dobbiamo"]),
+                               (3, "potere", "verb", "can", ["posso"])])
+        b = self.bare(self.SENSES)
+        self.assertTrue(b.named_form("دست", "mani"))
+        self.assertTrue(b.named_form("باید", "dobbiamo"))
+        self.assertFalse(b.named_form("دادن", "posso"))
+        self.assertEqual(b.has.get("gloss_forms"), "dictionary")
+
+    def test_forms_through_a_pack_of_the_gloss_language_where_its_dictionary_is_not_here(self):
+        c = sqlite3.connect(os.path.join(self.dirs["corpus"], "it-en.words.db"))
+        c.execute("CREATE TABLE form (form TEXT NOT NULL, key TEXT NOT NULL)")
+        c.executemany("INSERT INTO form VALUES (?, ?)", [("devo", "dovere"), ("mani", "mano"), ("posso", "potere")])
+        c.commit()
+        c.close()
+        b = self.bare(self.SENSES)
+        self.assertTrue(b.named_form("باید", "devo"))
+        self.assertTrue(b.named_form("دست", "mani"))
+        self.assertFalse(b.named_form("دادن", "posso"))
+        self.assertEqual(b.has.get("gloss_forms"), "pack:it-en")
+
+    def test_articles_elisions_and_articled_prepositions_peeled(self):
+        b = self.bare(self.SENSES)
+        self.assertTrue(b.named_form("آب", "l'acqua"))
+        self.assertTrue(b.named_form("آب", "dell’acqua"))
+        self.assertTrue(b.named_form("روی", "sul"))
+        self.assertFalse(b.named_form("آب", "l'amore"))
+        self.assertIsNone(b.has.get("gloss_forms"))

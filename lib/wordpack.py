@@ -355,6 +355,23 @@ RULE_FUNCTION_NAMED = True
 # C2 for a pair without English (a0.8.4): where English's tables or a dictionary name senses of the word, a meaning
 # from the alignment alone that none of them names is no sense (دادن is never "posso") (default on)
 RULE_BRIDGED_NAMED_ONLY = True
+# ... a meaning kept where it is a FORM of a named word: the gloss language's elided articles (l'acqua; the registry
+# says nothing of them, so the languages that write them are listed here) and articled prepositions (sul is su)
+# peeled, and its inflections read from its own dictionary's forms, else a pack of that language's (it-en's)
+_ELIDING = frozenset(("it", "fr", "ca"))
+_ELIDED_MAX = 5              # the letters before the apostrophe of an elided article or preposition (dell', quell')
+_ARTICLED = {
+    "it": dict([(f, "a") for f in ("al", "allo", "alla", "ai", "agli", "alle")] +
+               [(f, "di") for f in ("del", "dello", "della", "dei", "degli", "delle")] +
+               [(f, "da") for f in ("dal", "dallo", "dalla", "dai", "dagli", "dalle")] +
+               [(f, "in") for f in ("nel", "nello", "nella", "nei", "negli", "nelle")] +
+               [(f, "su") for f in ("sul", "sullo", "sulla", "sui", "sugli", "sulle")] + [("col", "con"), ("coi", "con")]),
+    "fr": {"au": "à", "aux": "à", "du": "de", "des": "de"},
+    "es": {"al": "a", "del": "de"},
+    "ca": {"al": "a", "als": "a", "del": "de", "dels": "de", "pel": "per", "pels": "per"},
+    "de": {"am": "an", "ans": "an", "im": "in", "ins": "in", "zum": "zu", "zur": "zu", "vom": "von", "beim": "bei",
+           "aufs": "auf"},
+}
 # E3: a help's meaning is the one its sentence gives; none, and the sentence takes no help (default on)
 RULE_HELP_FROM_SENTENCE = True
 # F: the limits over which the pack card says the pack's meanings or helps are not to be trusted
@@ -2938,6 +2955,86 @@ class _Builder:
             got = self._cpd_named[ek] = frozenset(ks)
         return got
 
+    def senses_keys(self, key):
+        """Every gloss key of the senses a table or a dictionary names for the word, function words too (روی "su,
+        sopra": sul is su).  Cached."""
+        memo = self.__dict__.setdefault("_senses_keys", {})
+        got = memo.get(key)
+        if got is None:
+            ks = set()
+            if self.dict_gloss:
+                ks |= set(self.expr_keys_of(key))
+            if self.tables is not None and self.G.code != "en":
+                for _n, text in self.bridged_senses_of([key]) if self.bridged else self.tables_by_entries(key):
+                    ks |= self.gx.keys(text)
+            got = memo[key] = frozenset(ks)
+        return got
+
+    def gloss_forms_db(self):
+        """Where the gloss language's inflections are read: its own dictionary (form -> entry), else a pack of that
+        language (G-xx.words.db: form -> key, it-en's for Italian); ("dictionary" | "pack:<pair>", connection,
+        query) or None.  Said in has["gloss_forms"].  Cached."""
+        got = self.__dict__.get("_gforms_db", False)
+        if got is not False:
+            return got
+        got = None
+        db = self.gloss_db()
+        if db is not None:
+            got = ("dictionary", db, "SELECT DISTINCT e.headword FROM form f JOIN entry e ON e.id = f.entry_id "
+                                     "WHERE f.form = ? LIMIT 50")
+        else:
+            d = CORPUS_DIR
+            for name in sorted(os.listdir(d)) if os.path.isdir(d) else ():
+                if name.startswith(self.G.code + "-") and name.endswith(".words.db"):
+                    try:
+                        c = _ro(os.path.join(d, name))
+                        c.execute("SELECT 1 FROM form LIMIT 1")
+                    except sqlite3.Error:
+                        continue
+                    got = ("pack:" + name[:-len(".words.db")], c, "SELECT DISTINCT key FROM form WHERE form = ? LIMIT 50")
+                    break
+        self._gforms_db = got
+        if got:
+            self.has["gloss_forms"] = got[0]
+        return got
+
+    def gloss_heads(self, tok):
+        """The gloss words a token of a translation may be: itself, with an elided article or an articled
+        preposition peeled (l'acqua acqua, sul su), and the headwords whose form each is.  Cached."""
+        memo = self.__dict__.setdefault("_gheads", {})
+        got = memo.get(tok)
+        if got is not None:
+            return got
+        bare = {tok}
+        code = self.G.code
+        if code in _ELIDING:
+            for ap in "'\u2019":
+                head, sep, rest = tok.rpartition(ap)
+                if sep and rest and 0 < len(head) <= _ELIDED_MAX:
+                    bare.add(rest)
+        art = _ARTICLED.get(code, {})
+        bare |= {art[x] for x in list(bare) if x in art}
+        out = set(bare)
+        src = self.gloss_forms_db()
+        if src is not None:
+            for x in bare:
+                for spelt in dict.fromkeys((x, x.lower())):
+                    out |= {r[0] for r in src[1].execute(src[2], (spelt,))}
+        got = memo[tok] = frozenset(k for x in out for k in self.gx.keys(x))
+        return got
+
+    def named_form(self, key, trans):
+        """Is this translation a form of a word a table or a dictionary names for the word (C2, a0.8.4): one of its
+        words, its articles peeled and through the gloss language's forms, the named word or KIN of it?"""
+        nk = self.senses_keys(key)
+        if not nk:
+            return False
+        for _s, tok in self.gx.tokens(trans):
+            for b in self.gloss_heads(tok):
+                if any(self.kin(a, b) for a in nk):
+                    return True
+        return False
+
     def tables_by_entries(self, ek):
         """An English compound's tables in the gloss language (en-it's "give up": rinunciare): [(line, text)]."""
         ids = (getattr(self, "_expr_ids", None) or {}).get(ek)
@@ -5503,11 +5600,9 @@ class _Builder:
                 # سفارش دادن keeps "ordinato", a form of ordinare)
                 named = self.cpd_named(w.key)
                 if named:
-                    nk = {a for item in named for a in item}
-                    stop = gx.stop()
                     keep = []
                     for t in trs:
-                        if t.dict_sense >= 0 or any(self.kin(a, b) for b in gx.keys(t.trans) - stop for a in nk):
+                        if t.dict_sense >= 0 or self.named_form(w.key, t.trans):
                             keep.append(t)
                         else:
                             self.__dict__.setdefault("unnamed_dropped", []).append((w.key, t.trans))
