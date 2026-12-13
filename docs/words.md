@@ -2298,6 +2298,23 @@ hands over a tap the pack has no entry for, `stageText` leaves the live line out
   definitions switch (the meanings are in the gloss language already); the variety note (the pair's variety is the
   pack's, said on the pair's page); the chatbot's prompt (an editing source of the studio); Anki and Review later
   (the copy buttons and Add to my words do that here).
+- **The words of a picture card** (a0.8.4, the owner: "a pictogram-only word should allow the user once it has
+  answered to see the word from the dictionary"). The four types with pictograms and no sentence --
+  `picture_choice`, `picture_name`, `picture_word` and `match_pictures` -- have no `sentence_view`, so nothing on
+  them opened. After the answer every word on them is a control as a sentence's asked word is (`wd-w-open`,
+  `data-wd-pic`, `data-wd-asked-open`, a button role, a focus ring, Enter and Space, Android's back closes the
+  cloud): `picture_choice` the word of its question; `picture_name` the four words of its options
+  (`r.after.words`, `[{text, key}]`, wordgen); `picture_word` the typed field, the verdict's answer and a flip card's
+  back; `match_pictures` each word of the match (`r.match.rows`, in the order of its items), once the whole match is
+  answered. Each opens BY ITS KEY (`/words/api/look` `key`: a compound its own entry): the pack's entry first, then
+  `ParsehWordsAfter.more` adds under it the readers' dictionary entries and the sentences somebody translated that
+  hold it, with Load more (`/words/api/dict`, no sentence left out). Before the answer the word of a
+  `picture_choice` question says "This is the word the exercise asks: it opens after the answer."; the options and
+  the match's words stay plain. The options and items that hold the words are no buttons once answered (`role
+  group`, out of the tab order), the body's presses but on a word stopped before the renderer, so the answer stays
+  as it was. Nothing is drawn by itself. `words.js` `pictureClosed`, `pictureOpen`; tests
+  `tests/words_picture_open.mjs` (`tests/words_picture_harness.py`: a Persian pack with pictograms and its
+  dictionary, the Spanish one; a computer at 1280 px and the app mode at 390 px).
 - Tests: `tests/test_words_after.py` (the kind and the doors, two installs through `tests/syncfake.py`),
   `tests/words_after.mjs` (the gate, the line, the readers' entries, the list of bad sentences, a pair with no
   translator: a computer at 1280 px and a finger at 390 px), `tests/app_words_after.mjs` (a device in the app mode
