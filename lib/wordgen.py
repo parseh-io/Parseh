@@ -2549,6 +2549,8 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
         # pack built before has none, so it reads as it did)
         helps = __import__("wordpieces").helps(s, pieces) if form in (1, 2, 5) else []
         ex["help"] = __import__("wordpieces").page_helps(helps)
+        # every compound standing in the sentence, for a tap on any of its pieces after the answer (D5)
+        ex["compounds"] = __import__("wordpieces").compounds(pack, s, pieces) if pack is not None else []
         help_keys = [h["key"] for h in helps]
         before, after = src[:s["at"]], src[s["at"] + s["len"]:]
         show_pic = hint_pic if hinted and form in (1, 2, 5) else None

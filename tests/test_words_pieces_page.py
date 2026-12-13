@@ -129,15 +129,20 @@ class TheExercise(Tree):
                 continue
             seen.append(ex["help"])
             if ex.get("sentence_id") == row["id"] or target.split()[-1].strip(".") in ex["markdown"]:
-                return row, ex
+                return row, ex, c
         self.fail("%s: no exercise of %s's card on %s with a help (helps seen: %r, the row's: %s)"
                   % (code, row["key"], target, seen[:3], row["help"]))
 
     def check(self, code):
-        row, ex = self.sent(code)
+        import wordgen
+        row, ex, c = self.sent(code)
         want = wordpieces.page_helps(wordpieces.helps(row))
         self.assertEqual(ex["help"], want, code)
         self.assertEqual(len(ex["help"][0]["pieces"]), 2, (code, ex["help"]))
+        # D5: every compound standing in the sentence, for the tap after the answer on any of its pieces
+        self.assertEqual(ex.get("compounds"), wordpieces.compounds(c, row, wordgen.pieces_of(c, row)), code)
+        self.assertTrue(ex["compounds"], (code, "the sentence's compound is sent"))
+        self.assertEqual(len(ex["compounds"][0]["pieces"]), 2, (code, ex["compounds"]))
 
     def test_persian(self):
         self.check("fa")
