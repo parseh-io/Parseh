@@ -35,7 +35,7 @@ const PAIRS = [
    met: ['داخل', 'بیرون', 'بالا', 'پایین', 'کنار', 'جلو', 'پشت', 'میان']},
   {code: 'es', gloss: 'en', word: 'mama', meaning: 'meaning 1', wrong: 'zzz', dict: false,
    met: ['mama', 'mape', 'malo', 'masi', 'maru', 'mata', 'mano', 'mave']}];
-const KEY = 'picture-open-app-key';
+const KEY = 'picture-open-app-key-of-the-tests-0123456789';
 let browser;
 
 async function part(name, f) {
@@ -53,7 +53,7 @@ async function run(env, kind, app) {
 
   // only the type asked, the rest unticked; the schedules emptied (every word new again)
   async function only(P, type, extra = {}) {
-    const r = await env.api('/words/api/settings', {code: P.code, gloss: P.gloss, changes: {types_off: ALL.filter(t => t !== type),
+    const r = await env.api('/words/api/settings', {code: P.code, gloss: P.gloss, changes: {types_off: ALL.filter(t => ![].concat(type).includes(t)),
                                                                                              direction: 'production', ...extra}});
     if (r.status !== 200) throw Error('the settings were refused: ' + JSON.stringify(r.json));
     const dir = `${TMP}/words/${P.code}-${P.gloss}/schedule`;
@@ -141,8 +141,10 @@ async function run(env, kind, app) {
         console.log(`    [${tag}] under it: ${(await more.innerText()).replace(/\s+/g, ' ')}`);
         check(dd >= 1 && /inside, within/.test(await more.innerText()), `${tag}: under it the dictionary's entry (The dictionary — not a gloss)`);
         check(pairs.length === 2 && pairs.every(t => t.includes(P.word)), `${tag}: and the sentences somebody translated that hold it: ${pairs.length}`);
-        check((await clouds(page).innerText()).indexOf(P.meaning) < (await clouds(page).innerText()).indexOf('The dictionary — not a gloss'),
-              `${tag}: the pack's entry first`);
+        check(await clouds(page).evaluate(c => {
+          const e = c.querySelector('[data-wd-entry]:not([data-wd-dict-entry])'), m = c.querySelector('[data-wd-more]');
+          return !!(e && m && (e.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING) && !m.contains(e));
+        }), `${tag}: the pack's entry first, the dictionary's under it`);
       }
       await shot(page, `${P.code}-picture-choice-${kind}-after`);
       await closeIt(page, `${tag} after`);
@@ -235,7 +237,8 @@ async function run(env, kind, app) {
     });
 
     await part(`d) ${tag}: match_pictures`, async () => {
-      const dir = await only(P, 'match_pictures');
+      // a match is never the one type ticked (the door asks a word's first exercise of another): the word for a picture beside it
+      const dir = await only(P, ['match_pictures', 'picture_word']);
       const later = '2027-06-01T09:00:00+00:00';
       for (const k of P.met.slice(1)) {
         const s = SCHED.mature(k, 2);
@@ -276,17 +279,48 @@ async function run(env, kind, app) {
   await ctx.close();
 }
 
+/* THE HUB IN THE APP MODE (PARSEH_APP): every door answers only with the launch key (the cookie the app's shell
+   sets), so the hub is waited for, and asked, with it -- tests/words_f_common.mjs hubUp's way otherwise. */
+async function appHubUp() {
+  const {root, PY} = await import('./words_f_common.mjs');
+  const TMP = await Deno.makeTempDir({prefix: 'parseh-wpic-app-'});
+  const td = new TextDecoder();
+  const b = await new Deno.Command(PY, {args: ['tests/words_picture_harness.py', 'build', TMP], cwd: root, stdout: 'piped', stderr: 'piped'}).output();
+  if (!b.success) throw Error('the tree could not be built:\n' + td.decode(b.stderr));
+  const l = Deno.listen({hostname: '127.0.0.1', port: 0}), PORT = l.addr.port;
+  l.close();
+  const hub = new Deno.Command(PY, {args: ['tests/words_picture_harness.py', 'serve', TMP, String(PORT)], cwd: root,
+    env: {PARSEH_APP: 'android', PARSEH_APP_KEY: KEY}, stdout: 'null', stderr: 'null'}).spawn();
+  const B = `http://127.0.0.1:${PORT}`, cookie = {Cookie: 'parseh_app_key=' + KEY};
+  for (const t = Date.now();;) {
+    try { const r = await fetch(B + '/__activity', {headers: cookie}); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
+    if (Date.now() - t > 90000) throw Error('the hub in the app mode did not start');
+    await new Promise(r => setTimeout(r, 250));
+  }
+  const errors = [];
+  return {TMP, B, errors,
+    watch(page, label) {
+      page.on('pageerror', e => errors.push(`${label}: pageerror: ${e.message}`));
+      page.on('response', r => { if (r.status() >= 400 && r.status() !== 404) errors.push(`${label}: ${r.status()} ${r.request().method()} ${r.url()}`); });
+    },
+    async api(path, body) {
+      const r = await fetch(B + path, body ? {method: 'POST', headers: {'Content-Type': 'application/json', ...cookie}, body: JSON.stringify(body)}
+                                           : {headers: cookie});
+      return {status: r.status, json: await r.json().catch(() => null)};
+    },
+    async close() {
+      try { hub.kill('SIGTERM'); await hub.status; } catch (_) {}
+      try { await Deno.remove(TMP, {recursive: true}); } catch (_) {}
+    }};
+}
+
 let desk = null, app = null;
 try {
   browser = await browserUp();
   desk = await hubUp('parseh-wpic-', 'tests/words_picture_harness.py');
   await run(desk, 'desk', false);
   // THE APP MODE: the same page, served by an install that is the app (PARSEH_APP), at a phone's width
-  Deno.env.set('PARSEH_APP', 'android');
-  Deno.env.set('PARSEH_APP_KEY', KEY);
-  app = await hubUp('parseh-wpic-app-', 'tests/words_picture_harness.py');
-  Deno.env.delete('PARSEH_APP');
-  Deno.env.delete('PARSEH_APP_KEY');
+  app = await appHubUp();
   await run(app, 'phone', true);
   await part('f) nothing went wrong', async () => {
     const errs = desk.errors.concat(app.errors);
