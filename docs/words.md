@@ -2587,10 +2587,14 @@ fa-it 164 s / 117 MB → 96 s / 537 MB (English's two models: 44,151 fa-en and 1
 1,614 s / 777 MB → 1,322 s / 798 MB, it-en 849 s / 557 MB → 140 s / 677 MB (the expressions' pass no longer copies
 the corpus's words for each form it counts: it-en's took 675 s, now 7 s). fa-it: function-word first meanings 348
 → 0 of 2,455; aligned 0 → 7,924 pairs, through English; compounds kept 1 → 270, standing in 1,844 sentences; the
-owner's screenshot sentence's help سفارش "non" → سفارش دادم "ordinare", and no card of دادن on it. The pack's check
-still counts cards that ask a piece: fa-it 2, fa-en 122, it-en 362 -- nearly all a compound inside or beside a
-longer one (دست دادن in از دست دادن), which D3 does not cover yet. The first compound verb a learner meets on fa-en
-(the owner's progress, every answer right): new word 110, before 188.
+owner's screenshot sentence's help سفارش "non" → سفارش دادم "ordinare", and no card of دادن on it. After D3 for
+a compound's own card and C2's named senses (same day, ordinary slots): cards that ask a piece fa-it 2, fa-en 99,
+it-en 217 (from 122 and 362) -- what is left is two spellings or forms of one compound overlapping (یکبار دیگر and
+یک بار دیگر, a ogni costo and ad ogni costo) and one-word compounds inside one another (باستانشناس in
+باستانشناسی); fa-it leaves out 341 meanings only its alignment gave (a reader of the list: 168 wrong, 115 right,
+58 unsure -- دادن "posso" and پول "verde" go, but so do صبر "aspettare" and مردم "persone"). The first compound
+verb a learner meets on fa-en (the owner's progress, every answer right): new word 60 with COMPOUND_EVERY (110
+without it, 188 before a0.8.4), then one in every ten new words until level 1 has none left (new word 362).
 
 ### A level inside a topic; a book's or a video's sentences as the questions (a0.8.1, lane F: workstream 10)
 
