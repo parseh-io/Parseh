@@ -211,12 +211,38 @@ async function computer() {
   await page.click('[data-wl-set-add]');
   await toast(page, /is in Colours/);
   await page.close();
-  // a word of one's own, typed with its meaning, through the door Add a word's chooser calls
-  console.log('d) a word of your own, typed with its meaning');
-  const own = await api('/words/api/set-put', {code: 'it', gloss: 'en', id: SID, word: 'arancione', meaning: 'orange', own: true});
-  eq([own.ok, own.state, own.name], [true, 'ok', 'Colours'], 'arancione (orange) is put in Colours');
-  // the fourth from the pair's page's link to the list
+  // a word of one's own, typed with its meaning, from + Add a word and its chooser
+  console.log('d) + Add a word: a word of your own, typed with its meaning, put in the set');
   page = await open(ctx, '/words/it-en/', 'pair computer 2');
+  await page.waitForSelector('[data-wd-add-here]');
+  await page.click('[data-wd-add-here]');
+  await page.waitForSelector('[data-add-set] select[data-wl-set-choose]');
+  eq(await page.$eval('[data-add-set] select[data-wl-set-choose]', s => [...s.options].map(o => o.textContent)), ['none', 'Colours', 'New set…'],
+    'Add a word offers "Put it in a set": none, Colours, New set…');
+  eq(await page.textContent('[data-add-set-says]'), 'It comes first in your next session.', 'with none: first in the next session');
+  await page.selectOption('[data-add-set] select[data-wl-set-choose]', SID);
+  eq(await page.textContent('[data-add-set-says]'), 'It comes when you study Colours.', 'with Colours: "It comes when you study Colours."');
+  await page.fill('[data-add-q]', 'arancione');
+  await page.click('[data-add-look]');
+  await page.waitForSelector('.wd-cand [data-own]');
+  await page.fill('.wd-cand [data-own]', 'orange');
+  await shot(page, 'computer-add-a-word-set');
+  await page.click('.wd-cand [data-add-go]');
+  await toast(page, /Put in Colours: arancione comes when you study Colours/);
+  await page.click('.wd-sheet-acts .wd-btn');                    // Done
+  const waiting = (await api(`/words/api/sets?${P}&id=${SID}`)).set.words.map(w => w.key);
+  assert(waiting.includes('arancione'), 'arancione (orange) is in Colours');
+  const row = (await api(`/words/api/list?${P}&q=arancione&limit=5`)).rows.find(r => r.key === 'arancione');
+  eq([row.kind, row.sets], ['set', ['Colours']], 'it waits in the set, not among the words added and waiting');
+  // THE TOPICS CARD AND STUDY THESE: the set right after "Added by me", named as yours
+  await page.reload();
+  await page.waitForSelector('[data-wd-topics-card]');
+  await page.click('[data-wd-tp-toggle]');
+  const tops = await page.$$eval('[data-topics] li[data-topic]', ls => ls.slice(0, 2).map(l => [l.getAttribute('data-topic'), l.querySelector('.wd-rname').textContent]));
+  eq(tops, [['added', 'Added by me'], ['set:' + SID, 'Colours (your set)']], 'the Topics card: the set right after "Added by me", named as yours');
+  const opt = await page.$eval('select[data-topic]', (s, v) => { const o = [...s.options].find(x => x.value === v); return o && o.textContent; }, 'set:' + SID);
+  eq(opt, 'Colours (your set)', 'and in Study these\' Topic');
+  // the fourth from the pair's page's link to the list
   await page.waitForSelector('[data-wl-set]');
   assert(/4 words · 4 not studied yet/.test(await page.textContent('[data-wl-set]')), 'the card counts 4 words, 4 not studied yet');
   await page.click('[data-wl-set-see]');

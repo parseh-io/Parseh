@@ -7,7 +7,8 @@
    computer's words were studied BY A SCRIPT and come to the device with the first sync.
 
      1  on the device: "New set…" on the pair's page makes Colours; three words put in from their pages (the sheet
-        from the foot); a word of one's own typed with its meaning; the card counts them;
+        from the foot); a word of one's own typed with its meaning in + Add a word, its chooser on Colours; the card
+        counts them;
      2  a sync: the computer has the set, its words in the order put in, and its pair's page lists it; a fifth word
         put in ON THE COMPUTER comes to the device with the next sync;
      3  the set STUDIED ON THE DEVICE to its end, its new words in the order put in; after a sync the computer counts
@@ -130,8 +131,20 @@ try {
     await page.waitForSelector('[data-wl-in-set]');
     check(true, w.head + ' put in Colours from its page');
   }
-  const own = (await dev.devicePost('/words/api/set-put', {code: 'it', gloss: 'en', id: SID, word: 'arancione', meaning: 'orange', own: true})).body;
-  eq([own.ok, own.state], [true, 'ok'], 'arancione (orange), a word of one\'s own, put in with its meaning');
+  // + Add a word, its chooser "Put it in a set"
+  await dev.open('/words/it-en/');
+  await page.waitForSelector('[data-wd-add-here]');
+  await page.locator('[data-wd-add-here]').tap();
+  await page.waitForSelector('[data-add-set] select[data-wl-set-choose]');
+  await page.selectOption('[data-add-set] select[data-wl-set-choose]', SID);
+  eq(await page.textContent('[data-add-set-says]'), 'It comes when you study Colours.', 'Add a word: "It comes when you study Colours."');
+  await page.fill('[data-add-q]', 'arancione');
+  await page.locator('[data-add-look]').tap();
+  await page.waitForSelector('.wd-cand [data-own]');
+  await page.fill('.wd-cand [data-own]', 'orange');
+  await page.locator('.wd-cand [data-add-go]').tap();
+  await until(async () => (await devGet(`/words/api/sets?${P}&id=${SID}`)).set.words.some(w => w.key === 'arancione'), 8000, 'arancione in Colours');
+  check(true, 'arancione (orange), a word of one\'s own, put in Colours from Add a word');
   await dev.open('/words/it-en/');
   await page.waitForSelector('[data-wl-set]');
   check(/4 words · 4 not studied yet/.test(await page.textContent('[data-wl-set]')), 'the card counts 4 words, 4 not studied yet');

@@ -144,7 +144,8 @@ try {
   await dev.open('/words/it-en/');
   await page.waitForSelector('[data-wl-open]');
   // "Reset this pair…" lives in the pair's settings (lib/words.js); the sheet it opens is this one
-  await page.evaluate(() => window.ParsehWordList.resetSheet('it', 'en'));
+  await page.locator('details.wd-settings > summary').tap();
+  await page.locator('[data-wd-reset]').tap();
   await page.waitForSelector('[data-wl-reset-sheet] [data-wl-where=everywhere]');
   const nums = await page.textContent('[data-wl-reset-sheet] .wl-numbers');
   check(/^Forget \d+ words you have studied; .*the placement test is offered again, and the \d+ words it counted as known are new again\.$/.test(nums), 'the sheet in numbers: ' + nums);

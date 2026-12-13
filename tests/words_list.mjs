@@ -19,8 +19,8 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 //     while the list scrolls; more rows come at the foot by themselves; the filters in a sheet that Escape closes;
 //     a Persian word set right of its row
 //  e) A WORD'S PAGE: "Forget this word" (the sheet, then "Not studied yet."); a known word offers "Study it"
-//  f) THE PAIR'S PAGE: "Your words (N)" opens the list; "Reset this pair…" (window.ParsehWordList.resetSheet, the hook
-//     lib/words.js calls from the pair's settings) says it in numbers, asks a second press, resets; the pair's page
+//  f) THE PAIR'S PAGE: "Your words (N)" opens the list; "Reset this pair…" in the pair's settings (lib/words.js,
+//     opening window.ParsehWordList.resetSheet) says it in numbers, asks a second press, resets; the pair's page
 //     then offers "Bring back N words", which brings them back
 //  i) NOTHING WENT WRONG: no page error, no traceback, the checkout's config/ as it was
 const root = await Deno.realPath(new URL('..', import.meta.url));
@@ -339,7 +339,9 @@ async function pairPage() {
     await page.goBack();
     await page.waitForSelector('[data-wl-open]');
     const plan = await api('/words/api/reset-plan?code=it&gloss=en');
-    await page.evaluate(() => window.ParsehWordList.resetSheet('it', 'en'));
+    // "Reset this pair…" in the pair's settings (lib/words.js), opening this lane's sheet
+    await page.click('details.wd-settings > summary');
+    await page.click('[data-wd-reset]');
     await page.waitForSelector('[data-wl-reset-sheet]');
     const t = await page.textContent('[data-wl-reset-sheet] .wl-numbers');
     // (the words added by hand here have no answer yet: nothing of theirs goes, and the sheet does not name them)
