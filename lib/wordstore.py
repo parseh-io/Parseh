@@ -209,6 +209,54 @@ def _write_json(path, obj):
         synctouch.touch(path)
 
 
+def _write_many(items):
+    """MANY FILES AT ONCE, each as atomic as _write_json: every temp file written, all flushed to the disk at once
+    (_flush_all), then each put in place.  An fsync a file cost 30 to 90 ms on this computer's ext4 disk, batched or
+    not (bringing back a reset of 313 words: 15 to 30 s, and the pair's page gave up waiting); one flush of the
+    filesystem, under a second.  `items`: [(path, obj)]."""
+    done = []
+    try:
+        for path, obj in items:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            tmp = os.path.join(os.path.dirname(path), ".%s.%s.tmp" % (os.path.basename(path), secrets.token_hex(4)))
+            done.append((path, tmp))
+            with open(tmp, "w", encoding="utf-8") as fh:
+                fh.write(json.dumps(obj, ensure_ascii=False, indent=1) + "\n")
+        if done:
+            _flush_all([tmp for _path, tmp in done])
+        for path, tmp in done:
+            os.replace(tmp, path)
+    finally:
+        for _path, tmp in done:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
+    if synctouch is not None:
+        for path, _tmp in done:
+            synctouch.touch(path)
+
+
+def _flush_all(paths):
+    """Put the data of every file in `paths` on the disk: Linux's syncfs of their filesystem once, else os.sync once,
+    else (Windows) an fsync each."""
+    try:
+        import ctypes
+        libc = ctypes.CDLL(None, use_errno=True)
+        fd = os.open(os.path.dirname(paths[0]) or ".", os.O_RDONLY)
+        try:
+            if libc.syncfs(fd) == 0:
+                return
+        finally:
+            os.close(fd)
+    except (OSError, AttributeError, TypeError):
+        pass
+    if hasattr(os, "sync"):
+        os.sync()
+        return
+    for p in paths:
+        with open(p, "rb+") as fh:
+            os.fsync(fh.fileno())
+
+
 def _read_json(path):
     try:
         with open(path, encoding="utf-8") as fh:
@@ -2458,7 +2506,7 @@ def bring_back(code, gloss, copy_id, now=None):
         if doc is None:
             raise WordsError("there is nothing to bring back: a copy is kept %d days on the device where it was "
                              "made" % UNDO_DAYS)
-        back, left = set(), set()
+        back, left, writes = set(), set(), []
         for name, sched in sorted((doc.get("files") or {}).items()):
             key = key_of(name)
             if key is None or not isinstance(sched, dict):
@@ -2468,8 +2516,9 @@ def bring_back(code, gloss, copy_id, now=None):
                                                                not in (None, "new"))):
                 left.add(_base(key))
                 continue
-            _write_json(os.path.join(d, "schedule", name), sched)
+            writes.append((os.path.join(d, "schedule", name), sched))
             back.add(_base(key))
+        _write_many(writes)                     # every schedule in one batch (_write_many says why)
         back -= left
         placed = False
         if doc.get("kind") == "reset":

@@ -434,6 +434,23 @@ class Reset(Base):
         self.assertNotIn("reset", self.pairjson())
         self.assertEqual(wordstore.resets(*self.pair, now=T0)["here"], None)
 
+    def test_bringing_back_many_words_flushes_the_disk_once_not_a_file_at_a_time(self):
+        # 313 words brought back took 15 to 30 s on this computer's disk, an fsync a file (~90 ms each), and the pair's
+        # page gave up waiting for its line to go (tests/words_list.mjs, seen red by the pages lane)
+        for i in range(120):
+            self.put("parola%03d" % i, sched(T0 - timedelta(days=1)))
+        before = {n: open(os.path.join(self.d(), "schedule", n), "rb").read() for n in self.files()}
+        got = wordstore.reset(*self.pair, now=T0)
+        calls = []
+        real = os.fsync
+        with mock.patch.object(os, "fsync", side_effect=lambda fd: (calls.append(fd), real(fd))[1]):
+            back = wordstore.bring_back(*self.pair, got["copy"], now=T0 + timedelta(minutes=5))
+        self.assertEqual(back["back"], 123)
+        self.assertLess(len(calls), 5, "an fsync a file brought back: %d" % len(calls))
+        after = {n: open(os.path.join(self.d(), "schedule", n), "rb").read() for n in self.files()}
+        self.assertEqual(after, before, "every schedule back as it was")
+        self.assertEqual([n for n in os.listdir(os.path.join(self.d(), "schedule")) if n.endswith(".tmp")], [])
+
     def test_a_placement_test_taken_since_is_kept(self):
         got = wordstore.reset(*self.pair, now=T0)
         wordstore.placement_done(*self.pair, [{"rank": 10, "right": True}, {"rank": 20, "right": False},
