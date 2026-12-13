@@ -84,6 +84,9 @@ KINDS = collections.OrderedDict([
     ("wordprog",      (PROGRESS,  "a word's progress in Words", "")),
     ("wordpair",      (CHOICE,    "a pair's settings in Words", "")),
     ("wordblock",     (ADDITIONS, "the sentences flagged as bad in Words", "")),
+    # a set of the learner's own (a0.8.4): its name, and each word put in it (docs/sync.md "The Words door")
+    ("wordset",       (CHOICE,    "a set of your own in Words", "")),
+    ("wordsetword",   (CHOICE,    "a word in a set of your own in Words", "")),
 ])
 
 # A unit: its id, its kind, the rule it follows, where it lives on THIS disk
@@ -351,6 +354,7 @@ def _anki(within=None):
 # here at all: it lives beside the corpus and is never carried.
 _WORD_PAIR = re.compile(r"[a-z][a-z0-9.\-]{0,40}-[a-z][a-z0-9]{1,8}")   # it-en, ar.egy-en, a personal xx-yy-en
 _WORD_STEM = re.compile(r"(?:[A-Za-z0-9]|%[0-9A-Fa-f]{2}){1,600}")
+_WORD_SET = re.compile(r"[0-9a-f]{8}")                  # a set's id (lib/wordstore.py make_set)
 
 
 def word_pair_ok(pair):
@@ -392,6 +396,17 @@ def _words(within=None):
         for f in _names(os.path.join(d, "schedule")):
             if f.endswith(".json") and _word_stem_ok(f[:-5]):
                 yield unit("wordprog:%s/%s" % (pair, f[:-5]), d)
+        # sets of the learner's own (a0.8.4): sets/<id>.json and sets/<id>/<stem>.json
+        sets = os.path.join(d, "sets")
+        for f in _names(sets):
+            if f.endswith(".json") and _WORD_SET.fullmatch(f[:-5]):
+                yield unit("wordset:%s/%s" % (pair, f[:-5]), d)
+        for sid in _dirs(sets):
+            if not _WORD_SET.fullmatch(sid):
+                continue
+            for f in _names(os.path.join(sets, sid)):
+                if f.endswith(".json") and _word_stem_ok(f[:-5]):
+                    yield unit("wordsetword:%s/%s/%s" % (pair, sid, f[:-5]), d)
 
 
 # ---- the personal keys of config/ (docs/sync.md labels every key of every file)
@@ -533,6 +548,11 @@ def files_of(u):
     if k == "progress":
         p = os.path.join(u.where, "schedule", name.rsplit("/", 1)[1] + ".json")
         return {"schedule/%s" % os.path.basename(p): p} if os.path.isfile(p) else {}
+    if k in ("wordset", "wordsetword"):
+        rest = name.split("/", 1)[1]
+        inner = "sets/%s.json" % rest
+        p = os.path.join(u.where, *inner.split("/"))
+        return {inner: p} if os.path.isfile(p) else {}
     if k in ("wordprog", "wordpair", "wordblock"):
         inner = ("schedule/%s.json" % name.split("/", 1)[1] if k == "wordprog"
                  else "pair.json" if k == "wordpair" else "blocked.json")
@@ -735,6 +755,11 @@ def locate(uid):
     if kind in ("wordpair", "wordblock") and len(parts) == 1 and word_pair_ok(parts[0]):
         return unit(uid, os.path.join(S["words"], parts[0]))
     if kind == "wordprog" and len(parts) == 2 and word_pair_ok(parts[0]) and _word_stem_ok(parts[1]):
+        return unit(uid, os.path.join(S["words"], parts[0]))
+    if kind == "wordset" and len(parts) == 2 and word_pair_ok(parts[0]) and _WORD_SET.fullmatch(parts[1]):
+        return unit(uid, os.path.join(S["words"], parts[0]))
+    if kind == "wordsetword" and len(parts) == 3 and word_pair_ok(parts[0]) and _WORD_SET.fullmatch(parts[1]) \
+            and _word_stem_ok(parts[2]):
         return unit(uid, os.path.join(S["words"], parts[0]))
     files = config_files()
     if kind == "setting":

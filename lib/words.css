@@ -14,6 +14,9 @@
 .wd-line{color:var(--dim,#6b5f65);margin:-4px 0 14px}
 .wd-dim{color:var(--dim,#6b5f65)}
 .wd-warn{color:var(--danger,#a32a3c)}
+/* a machine's reading that failed: the translator's own reason runs on from "could not be made:", its next step
+   (a smaller translator, the link to Settings -> Reading help) on a line of its own (a0.8.4, lib/mt.js failNode) */
+.wd-mt-failed{display:inline}
 .wd-note{background:var(--boxbg,#f7f1f3);border-left:3px solid var(--accent,#be3455);padding:6px 10px;border-radius:4px}
 .wd-h2{font-size:16px;font-weight:600;margin:0 0 6px}
 .wd-card{background:var(--card,#fff);border:1px solid var(--rule,#e3d9dd);border-radius:12px;padding:14px 16px;margin:0 0 12px}

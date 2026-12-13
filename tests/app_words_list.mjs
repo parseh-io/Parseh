@@ -1,0 +1,202 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/* YOUR WORDS ON A DEVICE, WITH A PAIRED COMPUTER (a0.8.4; docs/words.md "Your words, forgetting a word, resetting a
+   pair", docs/sync.md "A reset, a forgotten word, and bringing them back" and "On this device only").
+
+   Two REAL installs (tests/applaunch.mjs): a DEVICE in the app mode at a phone's width, and a COMPUTER beside it over
+   TLS, paired through Settings -> Devices.  The practice pack is tests/words_fixture.py's (app_device.py words-pack),
+   put on both; the computer's words were studied BY A SCRIPT (tests/words_list_harness.py studied: schedules in every
+   stage, a placement marker), and come to the device with the first sync.
+
+     1  the list on the device: the phone's two-line rows, every word the sync brought; the filters in a sheet that
+        Android's back closes, the page staying where it was;
+     2  a word forgotten ON THIS DEVICE ONLY from its page: gone here, the computer keeps it after a sync, and it
+        stays forgotten here after another; studied on the computer later, it comes back here;
+     3  a word forgotten ON EVERY DEVICE: gone on the computer after a sync;
+     4  the pair RESET ON EVERY DEVICE from the sheet the pair's settings open (two presses): after a sync the
+        computer has no schedule and no placement marker, and its pair's page says where it can be undone;
+     5  BRING BACK on the device: after a sync the computer has every word again, as it was.
+
+     deno run --allow-all tests/app_words_list.mjs */
+import { startDevice } from './applaunch.mjs';
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let n = 0;
+function check(value, words) { if (!value) throw Error('FAIL: ' + words); n++; console.log('ok - ' + words); }
+async function until(test, ms, what) {
+  const end = Date.now() + ms;
+  for (;;) {
+    const got = await test().catch(() => null);
+    if (got) return got;
+    if (Date.now() > end) throw Error('FAIL: waited ' + ms + ' ms for ' + what);
+    await sleep(300);
+  }
+}
+const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
+async function py(args) {
+  const out = await new Deno.Command(PY, {args, stdout: 'piped', stderr: 'piped'}).output();
+  if (!out.success) throw Error(new TextDecoder().decode(out.stderr));
+  return JSON.parse(new TextDecoder().decode(out.stdout).trim().split('\n').pop());
+}
+const read = async p => { try { return await Deno.readTextFile(p); } catch (_) { return null; } };
+const json = async p => { const t = await read(p); return t == null ? null : JSON.parse(t); };
+// a word's schedule files: the key's own file, or its senses' (tests: plain ASCII keys, as lib/wordstore.py file_of has them)
+const holds = (files, key) => files.some(x => x === key + '.json' || x.startsWith(key + '%7C'));
+async function names(dir) {
+  const out = [];
+  try { for await (const e of Deno.readDir(dir)) if (e.name.endsWith('.json')) out.push(e.name); } catch (_) { /* none */ }
+  return out.sort();
+}
+
+const dev = await startDevice({tree: 'empty', partner: true, form: 'phone', keep: !!Deno.env.get('KEEP_RUN')});
+const PT = dev.run + '/partner', DT = dev.tree;
+const PACK = '/corpus/it-en.words.db', SCHED = '/words/it-en/schedule/', PAIRJ = '/words/it-en/pair.json';
+let desk;
+try {
+  for (const root of [DT, PT]) await py(['tests/words_list_harness.py', 'pack', root + PACK]);
+  const made = await py(['tests/words_list_harness.py', 'studied', PT + '/words', PT + PACK, 'it', 'en', '60']);
+  const onPC = await names(PT + SCHED);
+  check(onPC.length === made.learning + made.young + made.mature + made.added && onPC.length > 20,
+    'the computer\'s words, studied by a script: ' + JSON.stringify(made));
+  check((await dev.pair()).body.ok, 'paired the device with the computer');
+  const PC = (await dev.partnerPost('/settings/api/devices/state')).body.this.name;
+  const PB = 'https://127.0.0.1:' + dev.partnerPort;
+  const devGet = async path => (await fetch(dev.base + path, {headers: {Cookie: 'parseh_app_key=' + dev.key}})).json();
+
+  // ONE SYNC, started by the device as "Sync now" does, waited for to its end
+  async function syncNow() {
+    const before = Date.now() / 1000;
+    const r = await dev.devicePost('/settings/api/devices/sync-now', {});
+    if (r.status !== 200) throw Error('sync-now: ' + JSON.stringify(r));
+    return await until(async () => {
+      const st = (await dev.devicePost('/settings/api/devices/overview')).body.status;
+      const ps = Object.values((st && st.partners) || {});
+      return ps.length && ps.every(p => p.state !== 'running' && (p.last_ok || 0) >= before) ? ps[0] : null;
+    }, 120000, 'a sync to its end');
+  }
+  await syncNow();
+  eq(await names(DT + SCHED), onPC, 'the first sync brought every word to the device');
+
+  /* ---------------- 1: the list on the device ---------------- */
+  console.log('1 the list on the device');
+  const page = dev.page || await dev.newPage('phone');
+  dev.page = page;
+  await dev.open('/words/it-en/');
+  await page.waitForSelector('[data-wl-open]');
+  const all = (await devGet('/words/api/list?code=it&gloss=en&limit=1')).counts.all;
+  check(await page.textContent('[data-wl-open]') === `Your words (${all})`, 'the pair\'s page: "Your words (' + all + ')"');
+  await page.locator('[data-wl-open]').tap();
+  await page.waitForURL(/\/words\/it-en\/list$/);
+  await page.waitForSelector('ul.wl-rows [data-wl-row]');
+  check(await page.getAttribute('#wl-root', 'data-wl-layout') === 'rows', 'the app gets the rows');
+  check(await page.evaluate(() => document.scrollingElement.scrollWidth - innerWidth) === 0, 'nothing sideways');
+  await page.locator('[data-wl-filter-open]').tap();
+  await page.waitForSelector('[data-wl-filter-sheet]');
+  check(true, 'Filters opens its sheet');
+  await dev.back();
+  await page.waitForSelector('[data-wl-filter-sheet]', {state: 'detached', timeout: 5000});
+  check(/\/words\/it-en\/list$/.test(page.url()), 'Android\'s back closes the sheet, and the list stays: ' + page.url());
+
+  /* ---------------- 2: forgotten on this device only ---------------- */
+  console.log('2 forget on this device only');
+  const studiedRows = (await devGet('/words/api/list?code=it&gloss=en&order=alpha&limit=200')).rows.filter(r => r.kind === 'studied');
+  const [w1, w2] = [studiedRows[0], studiedRows[1]];
+  await page.fill('[data-wl-q]', w1.head);
+  await until(async () => (await page.$$eval('[data-wl-row]', as => as.map(a => a.getAttribute('data-wl-row')))).join() === w1.key,
+    8000, 'the search to find ' + w1.head);
+  await page.locator(`[data-wl-row="${w1.key}"]`).tap();
+  await page.waitForSelector('[data-wl-forget]');
+  await page.locator('#wd-root [data-wl-forget]').last().tap();
+  await page.waitForSelector('[data-wl-forget-sheet] [data-wl-where=here]');
+  const here = page.locator('[data-wl-forget-sheet] [data-wl-where=here]');
+  check(!(await here.isDisabled()), '"Forget on this device only" is offered, the computer having every change: ' +
+    (await page.textContent('[data-wl-forget-sheet]')).replace(/\s+/g, ' ').slice(0, 200));
+  check((await page.textContent('[data-wl-forget-sheet]')).includes(PC + ' keeps it'), 'and says ' + PC + ' keeps it');
+  await here.tap();
+  await page.waitForFunction(() => document.body && /Not studied yet\./.test(document.body.textContent), null, {timeout: 10000});
+  check(true, 'the word\'s page then says "Not studied yet."');
+  check(!holds(await names(DT + SCHED), w1.key), 'gone from the device: ' + w1.key);
+  await syncNow();
+  check(holds(await names(PT + SCHED), w1.key), PC + ' keeps it after a sync');
+  check(!holds(await names(DT + SCHED), w1.key), 'and it stays forgotten here');
+  await syncNow();
+  check(!holds(await names(DT + SCHED), w1.key), 'after another sync too');
+  // studied on the computer later: it comes back here
+  const ans = await dev.partnerPost('/words/api/answer', {code: 'it', gloss: 'en', unit: (w1.units && w1.units[0]) || w1.key, outcome: {form: 2, result: 'right'}});
+  check(ans.body && ans.body.ok && ans.body.state === 'ok', 'answered on ' + PC + ' (its answer door): ' + JSON.stringify(ans.body).slice(0, 120));
+  await syncNow();
+  check(holds(await names(DT + SCHED), w1.key), 'studied on ' + PC + ' later, it comes back here');
+
+  /* ---------------- 3: forgotten on every device ---------------- */
+  console.log('3 forget on every device');
+  await dev.open('/words/it-en/word/' + encodeURIComponent(w2.key));
+  await page.waitForSelector('#wd-root [data-wl-forget]');
+  await page.locator('#wd-root [data-wl-forget]').last().tap();
+  await page.locator('[data-wl-forget-sheet] [data-wl-where=everywhere]').tap();
+  await page.waitForFunction(() => document.body && /Not studied yet\./.test(document.body.textContent), null, {timeout: 10000});
+  await syncNow();
+  check(!holds(await names(PT + SCHED), w2.key), 'gone on ' + PC + ' after a sync: ' + w2.key);
+
+  /* ---------------- 4: the pair reset on every device ---------------- */
+  console.log('4 reset on every device');
+  const before = {};
+  for (const x of await names(PT + SCHED)) before[x] = await read(PT + SCHED + x);
+  check(((await json(PT + PAIRJ)) || {}).placement, PC + ' holds a placement marker before the reset');
+  await dev.open('/words/it-en/');
+  await page.waitForSelector('[data-wl-open]');
+  // "Reset this pair…" lives in the pair's settings (lib/words.js); the sheet it opens is this one
+  await page.locator('details.wd-settings > summary').tap();
+  await page.locator('[data-wd-reset]').tap();
+  await page.waitForSelector('[data-wl-reset-sheet] [data-wl-where=everywhere]');
+  const nums = await page.textContent('[data-wl-reset-sheet] .wl-numbers');
+  check(/^Forget \d+ words you have studied; .*the placement test is offered again, and the \d+ words it counted as known are new again\.$/.test(nums), 'the sheet in numbers: ' + nums);
+  await page.locator('[data-wl-reset-sheet] [data-wl-where=everywhere]').tap();
+  const yes = page.locator('[data-wl-reset-confirm]');
+  await yes.waitFor();
+  check(await yes.textContent() === 'Yes, reset on every device', 'a second press is asked: ' + await yes.textContent());
+  check((await names(DT + SCHED)).length > 0, 'nothing has gone before it');
+  await yes.tap();
+  await page.waitForSelector('[data-wl-reset-line] [data-wl-bring-back]', {timeout: 15000});
+  const line = await page.textContent('[data-wl-reset-line]');
+  check(/Reset on \d+ \w+/.test(line), 'the pair\'s page: ' + line.replace(/\s+/g, ' '));
+  await syncNow();
+  const left = [];
+  for (const x of await names(PT + SCHED)) if (JSON.parse(await read(PT + SCHED + x)).history.length) left.push(x);
+  check(left.length === 0, PC + ' after a sync: no word keeps an answer (' + left.join(' ') + ')');
+  const pj = await json(PT + PAIRJ);
+  check(pj && !pj.placement && pj.reset && pj.reset.by, PC + '\'s pair.json: no placement marker, the reset said by ' + (pj && pj.reset && pj.reset.by));
+  desk = await (await dev.browser.newContext({ignoreHTTPSErrors: true, viewport: {width: 1280, height: 800}})).newPage();
+  desk.errors = [];
+  desk.on('pageerror', e => desk.errors.push(e.message));
+  await desk.goto(PB + '/words/it-en/');
+  const there = await desk.waitForSelector('[data-wl-reset-elsewhere]', {timeout: 15000}).then(e => e.textContent());
+  check(/it can be undone there/.test(there) && there.includes(pj.reset.by), PC + '\'s pair\'s page: ' + there.replace(/\s+/g, ' '));
+
+  /* ---------------- 5: bring back on the device ---------------- */
+  console.log('5 bring back');
+  await page.locator('[data-wl-bring-back]').tap();
+  await page.waitForSelector('[data-wl-reset-line]', {state: 'detached', timeout: 15000});
+  await syncNow();
+  const after = await names(PT + SCHED);
+  const lost = Object.keys(before).filter(x => !after.includes(x));
+  check(lost.length === 0, PC + ' has every word again after a sync (' + Object.keys(before).length + ')');
+  const changed = [];
+  for (const x of Object.keys(before)) if (await read(PT + SCHED + x) !== before[x]) changed.push(x);
+  check(changed.length === 0, 'each as it was before the reset (' + changed.join(' ') + ')');
+  const pj2 = await json(PT + PAIRJ);
+  check(pj2.placement && !pj2.reset, PC + '\'s placement marker is back, and the reset\'s mark gone');
+  await desk.reload();
+  await desk.waitForSelector('[data-wl-open]');
+  check(await desk.locator('[data-wl-reset-elsewhere]').count() === 0, PC + '\'s pair\'s page no longer speaks of the reset');
+
+  check((page.errors || []).length === 0, 'no page error on the device: ' + JSON.stringify(page.errors || []));
+  check(desk.errors.length === 0, 'no page error on the computer: ' + JSON.stringify(desk.errors));
+  console.log(`\nall ${n} checks passed`);
+} finally {
+  if (desk) await desk.context().close().catch(() => {});
+  await dev.close();
+}
+
+function eq(got, want, words) {
+  check(JSON.stringify(got) === JSON.stringify(want), words + (JSON.stringify(got) === JSON.stringify(want) ? '' :
+    '\n   got  ' + JSON.stringify(got) + '\n   want ' + JSON.stringify(want)));
+}

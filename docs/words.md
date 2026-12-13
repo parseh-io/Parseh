@@ -2873,6 +2873,166 @@ a video's title included), case and accents folded (`topicFold`: NFD less the ma
 half-space, ı = i, Arabic and Persian kaf and yeh as one); "No topic matches “…”." when none does; Esc empties the box.
 The list scrolls inside itself (24 em, 26 em on a phone). The smaller topics stay a line under the list, as before.
 
+## Your words, forgetting a word, resetting a pair (a0.8.4)
+
+The owner asked for a reset of a pair, and for a list of the words learned, how far each is learned and when it
+comes back, with a search bar and a reset for one word, worked out for the computer and the app alike (brief
+`TODOs/PROMPT-a0.8.4-words-reset-and-word-list.md`). As built: `lib/wordstore.py` (the files), `lib/wordlist.py`
+(the doors and the page), `lib/wordlist.js` and `lib/wordlist.css` (the page's two layouts and the sheets),
+`lib/syncexchange.py` and `lib/synclog.py` ("on this device only").
+
+### The list
+
+- **Where.** `/words/<pair>/list`, reached from the pair's page by **Your words (N)** (a line of its own under the
+  title, drawn into `[data-wl-mine]` by `wordlist.js`: the pair's page is otherwise `words.js`'s).
+- **What it lists**, one row a word (`wordstore.word_list`): the words studied (a schedule file with an answer),
+  the words added by hand and waiting, and the words below the placement marker with no schedule (**known**). A
+  file that holds only a choice of form 1 (`_choice_only`) is not a word met. A word split into senses is one row
+  that names its senses. A row: `key`, `file` (the word page's address), `head`, `sound`, `meanings` (as the
+  exercises show them: no meaning `trans_ok` hides), `kind` (`studied` | `added` | `known`), `stage` (`new`,
+  `learning`, `young`, `mature` -- review under or over `wordgen.MATURE_DAYS` -- or `known`; the least advanced of
+  its active units), `step` (the type of its last answer, `FORM_SAID`: the step of the ladder it reached), `due`,
+  `due_in` (days from today, the door's own day), `last` (the last answer), `level`, `rank`, `answers`, `senses`,
+  `units`.
+- **The sound** is the word's reading or transliteration from the dictionary (`wordgen.reading_of`), for a
+  language whose line has one (`reading`, or a transliteration it requires), asked once per word and kept in
+  memory; a device without a dictionary has none, and the column is left out where the language has no line.
+- **The search** (`q`) matches a part of the word as written, its key, its sound, or any of its meanings, as the
+  person types. Both sides are folded by `wordstore.search_fold`: the door's spelling fold (`wordgen.spelling_fold`:
+  case, the language's marks, the hamza's seats, ة, ى, the nukta, ı, the accents of the accented languages, the
+  keyboards' letters), then for every language the marks on a Latin, Greek or Cyrillic letter, and the letters a
+  Persian or an Arabic keyboard writes differently (ي ى ی, ك ک, ة ه ۀ, the alef's seats, the tatweel, the
+  zero-width joiners). `città` is found by `CITTA`, `کتاب` by `كتاب`, `كِتَاب` by `کتاب`, `مدرسة` by `مدرسه`,
+  `ingenuo` by its meaning `naive`.
+- **Filters and order**: `stage` (one or several), `level` (the pack's levels), `topic` (the pair's page's topics,
+  and "Added by me"), and `order`: `due` (the words added and waiting first, then by the due, the known ones last),
+  `alpha`, `last` (the newest answer first). `counts` are the whole list's, before the search.
+- **Pages of rows.** The server answers `LIST_PAGE` (50) rows at a time, at most `LIST_PAGE_MAX` (200), with the
+  `total` the search matched: a search over 3,000 words, its schedules read for the first time, took 0.4 s here
+  (`tests/test_words_list.py`). The words' sounds are asked of the dictionary in the background once the list
+  opens (`_warm_sounds`): a real Persian pack of 410 words made the first search wait 1.3 s without it, 0.09 s with it.
+- **Offline on a device**: the device's own server answers from its own schedules and pack.
+
+### The two layouts (`#wl-root[data-wl-layout]`)
+
+- **Computer** (`table`): the search bar and the filters in one row above a table -- Word, Sound (where the language
+  has a line), Meaning, How far, Comes back, Last answer, and the row's button (**Forget…**, or **Study it** for a
+  known word). Word, Comes back and Last answer sort it (`aria-sort` said). A narrow window gets the rows.
+- **Phone and the app** (`rows`; `html[data-mode=mobile]`, `html[data-app]` or a window under 640 px): one row a word
+  in two lines -- the word, its sound and its meaning; how far and when it comes back. A right-to-left word is set
+  right, its meaning at its left. The row is a link to the word's own page, where its actions are. The filters are
+  a sheet behind **Filters (n)**; the next rows come by themselves at the foot (and by **Show more**).
+- **Both**: the search bar is sticky at the top, below the phone's own bar while that shows (`--wl-top`); `/` puts
+  the focus in it; Escape empties it; every row's link is reached by Tab and named to a screen reader ("cane, dog:
+  young · Type the missing word, comes back in 3 days, last answered yesterday"). Every sheet closes with Escape,
+  its backdrop, its ×, and the Android app's back (`ParsehPage.pushBack`).
+
+### Forgetting a word
+
+- **Forget this word** on the word's page (and **Forget this sense** beside a sense of its own), **Forget…** on the
+  computer's row. `wordstore.forget` deletes the word's schedule files (every sense, or the one unit), so the word
+  is new again. The sheet says what goes (its answers and its schedule) and that it can be brought back on this
+  device for `UNDO_DAYS` days; with a partner it offers **Forget on every device** and **Forget on this device
+  only** (below), the second greyed with the reason when it cannot be done.
+- **A word the placement test counted as known** has no schedule to forget: its row and its page offer **Study it**,
+  which adds it by hand with its first meaning (`add_confirm`, `own: false`): first in the next session, in "Added
+  by me".
+
+### Resetting the pair
+
+- **Reset this pair…** in the pair's settings (`ParsehWordList.resetSheet(code, gloss)`, which `words.js` calls).
+  `wordstore.reset`: every schedule goes, a word added by hand goes back to waiting (its `added`, head and choice
+  of form 1 kept, its answers gone), and the placement marker goes, so the pair starts from the beginning, the
+  placement test included. Kept: the practice pack, the pair's other settings, the sentences flagged as bad, a
+  word's choice of form 1, the words added and still waiting.
+- The sheet says it in numbers first (`reset_plan`: "Forget 313 words you have studied; 17 words added by hand go
+  back to waiting; the placement test is offered again, and the 10 words it counted as known are new again"; `known`
+  counts them), then asks a second press ("Yes, reset on every device"),
+  and with a partner offers the two choices.
+- On every device, `pair.json` keeps a mark `reset: {id, at, until, by}` (`by` this device's name), so another
+  device's pair's page says "Reset on <device> on 13 Dec; it can be undone there" until the copy expires.
+
+### Bringing back (the owner's answer of 2026-12-13: "Yes, undoable")
+
+- **A copy, kept for a while.** A reset or a forgetting first writes what it deletes (the schedule files as they
+  were, and for a reset the placement marker) into `words/<pair>/undo/<id>.json` -- written before anything is
+  deleted -- on the device where it was done. Sync never carries it (anything else in a pair's folder is no
+  unit). `UNDO_DAYS` = 30: a copy past its `until` is thrown away by itself the next time the pair's copies are
+  read. Removing the pair's folder takes its copies with it.
+- **Where.** A reset leaves **Reset on 13 Dec: Bring back 330 words** on the pair's page until its copy expires;
+  forgotten words are listed under **Forgotten recently** at the foot of Your words, each with **Bring it back**.
+- **A word studied since wins.** `bring_back` leaves a word that has a schedule with an answer now (studied again
+  here, or through sync) as it is, and says how many were left so; the placement marker comes back unless a
+  placement test was taken since. The copy is then thrown away.
+- **Across sync**, see docs/sync.md "The Words door": the files brought back are ordinary changes, ahead of the
+  deletions that went out, so every partner takes them back.
+
+### On this device only
+
+With a partner, "on this device only" forgets (or resets) here while the partners keep their versions
+(`syncexchange.change_quietly`, docs/sync.md "On this device only, for a word"). Offered only where every partner
+that holds those words agreed with them as they are here (`quiet_ok`); otherwise the box syncs first with a partner
+that answers and says what is true then ("a change made here has not reached Laptop yet: sync first"). A reset on
+this device only leaves `pair.json` untouched (it would travel) and hides the placement marker here instead:
+`words/<pair>/here.json` `reset_at` (never a unit) makes `wordstore.placement_rank` count no marker set before it;
+a placement test taken since counts. The word comes back here when it is studied on a partner; studied again here,
+this device's new start travels as any change does.
+
+### The API
+
+```
+word_list(code, gloss, q, stage, level, topic, order, offset, limit, now) -> {"rows", "total", "counts", "forgotten", "sound_line", ...}
+search_fold(text, code)
+forget_plan(code, gloss, key, unit) / forget(code, gloss, key, unit, now, quiet)
+reset_plan(code, gloss) / reset(code, gloss, now, quiet, by)
+bring_back(code, gloss, copy_id, now) -> {"kind", "back", "left", "placement"}
+forgotten(code, gloss, now), resets(code, gloss, now) -> {"here", "elsewhere"}
+placement_rank(code, gloss)
+GET  /words/api/list | mine | forget-plan | reset-plan       POST /words/api/forget | reset | bring-back | study-it
+```
+
+## Sets of your own (a0.8.4)
+
+The owner asked for sets of his own, filled with Add a word and studied as a topic (brief
+`TODOs/PROMPT-a0.8.4-words-own-sets.md`). His two answers: a word put in a set comes first **"Only when I study the
+set"**, and words are put in from **the Words door only** (Add a word's chooser, the word's page, Your words). As
+built: `lib/wordstore.py` (the files, the topic, the session's order), `lib/wordlist.py` (the doors),
+`lib/wordlist.js` and `lib/wordlist.css` (the pair's page's card, the word page's line, the sheets), the sync's
+`lib/syncunits.py`, `lib/syncrules.py`, `lib/syncexchange.py`.
+
+- **A set.** A name (60 characters at most, one name a pair, case ignored) and words in the order they were put
+  in, per pair: `words/<pair>/sets/<id>.json` `{name, made}` and one file a word,
+  `words/<pair>/sets/<id>/<file>.json` `{key, head, at, meaning?, own?}` (the file is the key percent-encoded, as a
+  schedule's). The id is eight hex digits. Never in the practice pack: a set survives a rebuild, and a word the
+  rebuilt pack no longer has stays in the set.
+- **What a set holds.** Pack words, words already studied, and words of one's own typed with their meaning. A pack
+  word or a studied word gets only its line in the set: its schedule, if any, is not touched. A word the pack does
+  not have gets a schedule as Add a word writes one, marked `added.set = <id>`: it **waits in the set**, not in the
+  session. Such a word is not counted as waiting (the hub's count, "Added by me"), and is not first in an ordinary
+  session; its first answer outside the set is not counted against the day's new words either.
+- **A set is a topic.** `wordstore.topics` lists each set right after "Added by me", with `own_set: true` and its
+  name; no `TOPIC_MIN`. Its filter is `{"topic": "set:<id>"}` (the Topics card's Study, "Study these", the pair's
+  page's Study, `/words/<pair>/study?topic=set:<id>`). In a set's session the new words come **in the order put
+  in** (the curriculum is not asked), the typed words waiting in it among them, the placement marker aside (a word
+  counted as known is one to learn there). Day limits hold. Outside its sessions a set's word is an ordinary word.
+- **Your words.** A row carries `sets` (the names of the sets it is in); a set's word not studied yet is
+  `kind: "set"`, said "in Colours, not studied yet" and, for when it comes back, "with the set"; counted as such (`counts.set`).
+  `?topic=set:<id>` lists a set's words only (the pair's page's **See its words** opens the list so); the Topic
+  filter names a set "Colours (your set)". A row's **Add to a set…** on a computer; on a phone, on the word's page.
+- **The pair's page.** A card **Your sets** under Your words (`[data-wl-sets-card]`): each set with its counts and
+  **Study**, **See its words**, **Rename…**, **Delete…**, and **New set…**.
+- **A word's page.** "Your sets": the sets the word is in, each with **Remove from this set**, and **Add to a set…**
+  (a sheet with the sets and "New set…"). Taking out a typed word that waited only in that set and was never
+  answered deletes its schedule too: nothing of it was learned.
+- **Deleting a set** takes away the grouping only: every schedule stays; a typed word that waited in it loses the
+  mark and waits for the next session as any word added by hand. No undo (the brief's default). With a partner the
+  sheet offers **on every device** and **on this device only**, as forgetting a word does (docs/sync.md).
+- **The doors** (`lib/wordlist.py`): `GET /words/api/sets` (`?key` also the sets that word is in, `?id` the set's
+  words), `GET /words/api/set-plan?id`, `POST set-make {name}`, `set-rename {id, name}`, `set-delete {id, where}`,
+  `set-put {id, word, meaning?, sentence?, own?}`, `set-remove {id, key}`. `GET /words/api/mine` carries `sets`.
+- **Tests.** `tests/test_words_sets.py` (the store), `tests/test_sync_words_sets.py` (two installs),
+  `tests/words_sets.mjs` (the pages, a computer and a phone).
+
 ## Sync
 
 `words/<pair>/schedule/<file>.json` is a `progress` unit (`wordprog:`), newest answer wins, never asked;

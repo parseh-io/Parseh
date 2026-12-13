@@ -501,10 +501,16 @@ def rows(a, b):
     "in_use": the one that makes the line today; "chosen": the person chose it for this direction;
     "keeps_for": the other directions got here whose model is this direction's too (its `shares(a, b)`), for which
     a removal keeps the files;
-    "noncommercial": its licence allows non-commercial use only (said plainly on the row)."""
+    "noncommercial": its licence allows non-commercial use only (said plainly on the row);
+    "asks": the bytes it asks to find free before it starts (its memory and the rule's margin: the figure its
+    refusal names, lib/ct2translate.py memory_check), for the same ones, else None;
+    "free": for one that runs on this server and says the memory it needs, the bytes this computer has free now
+    (lib/ct2translate.py free_memory, what its memory rule compares), else None -- the row says it beside the need, so
+    the choice is made before the press and not after a refusal (a0.8.4)."""
     use = serving(a, b)
     want = prefer(a, b)
     out = []
+    free = []                         # asked once, and only where a row needs it
     for p in providers():
         P = p.PROVIDER
         ok = bool(a and b and a != b and _safe(p.can, a, b))
@@ -517,8 +523,30 @@ def rows(a, b):
                         why_none="" if ok else (_safe(f, a, b, default="") if f else ""),
                         installed=bool(have), size=_safe(p.size, a, b, default=0) if have else 0,
                         in_use=use is p, chosen=bool(want) and want == pid(p),
-                        noncommercial=noncommercial(P.get("licence", ""))))
+                        noncommercial=noncommercial(P.get("licence", "")),
+                        free=_free(free) if (P.get("memory") and P.get("runs", "page") == "server") else None,
+                        asks=_asks(P)))
     return out
+
+
+def _asks(P):
+    if not (P.get("memory") and P.get("runs", "page") == "server"):
+        return None
+    try:
+        import ct2translate
+        return int(P["memory"]) + int(ct2translate.MEMORY_MARGIN)
+    except Exception:                                          # noqa: BLE001
+        return None
+
+
+def _free(cache):
+    if not cache:
+        try:
+            import ct2translate
+            cache.append(ct2translate.free_memory())
+        except Exception:                                      # noqa: BLE001 -- not said, never a failure
+            cache.append(None)
+    return cache[0]
 
 
 # A LICENCE THAT ALLOWS NON-COMMERCIAL USE ONLY (CC BY-NC and its kin): the Reading help says so plainly on the row,
