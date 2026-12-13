@@ -236,7 +236,7 @@ def models():
 # what a page is told of each translator for a pair (lib/translators.py rows) -- what changes from pair to pair;
 # what does not is said once per translator (translator_facts).  No reliability lines: the Reading help does not
 # draw them (it compares nothing)
-ROW_KEYS = ("provider", "can", "why_none", "installed", "size", "in_use", "chosen", "keeps_for", "free")
+ROW_KEYS = ("provider", "can", "why_none", "installed", "size", "in_use", "chosen", "keeps_for", "free", "asks")
 FACT_KEYS = ("provider", "name", "source", "licence", "runs", "needs", "shared", "memory", "noncommercial")
 
 
@@ -935,8 +935,10 @@ SCRIPT = r"""
       var bits = [];
       if (t.shared) bits.push('one download for every pair it translates');
       // the memory it needs, and beside it what this computer has free now (a0.8.4): the choice made before the press
+      // (and the figure its refusal names: what it asks to find free before it starts, its need and a margin)
       if (t.memory) bits.push('needs about ' + MB(t.memory) + ' of memory while it works' +
-                              (t.free != null ? ' (this computer has ' + MB(t.free) + ' free now)' : ''));
+                              (t.asks ? ', and asks for ' + MB(t.asks) + ' free before it starts' : '') +
+                              (t.free != null ? ' (this computer has ' + MB(t.free) + ' of memory free now)' : ''));
       r.extra = bits.join(' · ');
       if (r.have) r.facts = esc(arrow) + ' · ' + MB(t.size) + (r.extra ? ' · ' + r.extra : '') +
         ' · a fixed version: nothing to rebuild';

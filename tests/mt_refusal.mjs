@@ -320,6 +320,11 @@ try {
   let reader = await readerCloud(desk, 'reader');
   if (FROM === 'a') {
   await says('the reader\'s cloud', await failed(reader, '#cloud'), DESK_HREF);
+  // the cloud is drawn again when its lookup comes back: the picture once it is whole again, the next step in it
+  await reader.waitForFunction(() => { const d = document.querySelector('#cloud [data-mt-failed]');
+    return d && d.getAttribute('data-mt-failed') === 'memory' && d.querySelector('.mtnext'); });
+  await sleep(300);
+  await says('the reader\'s cloud, drawn again', await failed(reader, '#cloud'), DESK_HREF);
   await shot(reader, 'a-reader-cloud');
   assert(/\[translators\] shortline failed on fa-en: The made-up translator that needs much memory needs about 2\.9 GB/.test(log.join('')),
          'the computer\'s log says it too, as on the laptop');
@@ -383,8 +388,10 @@ try {
     .map(r => [r.dataset.row.split('~')[1], r.textContent.replace(/\s+/g, ' ').trim()])));
   assert(/needs about 650 MB of memory while it works/.test(rows.quickmt || ''), 'quickmt\'s row: its memory: ' + rows.quickmt);
   assert(/needs about 2\.6 GB of memory while it works/.test(rows.nllb || ''), 'NLLB\'s row: its memory: ' + rows.nllb);
-  assert(/needs about 2\.6 GB of memory while it works \(this computer has 1\.0 GB free now\)/.test(rows.nllb || ''),
-         'beside it, what is free now: ' + rows.nllb);
+  assert(/needs about 2\.6 GB of memory while it works, and asks for 2\.9 GB free before it starts \(this computer has 1\.0 GB of memory free now\)/.test(rows.nllb || ''),
+         'beside it, the figure its refusal names and what is free now: ' + rows.nllb);
+  assert(/asks for 2\.9 GB free before it starts/.test(rows.shortline || ''),
+         'the refused one\'s row names the refusal\'s own 2.9 GB: ' + rows.shortline);
   await shot(rh, 'e-reading-help');
   await rh.close();
 
@@ -416,7 +423,7 @@ try {
               5000, 'the device\'s Reading help at the pair\'s translators');
   passed++; console.log('  ok', 'the link lands on the device\'s Reading help, at the pair\'s translators');
   const mine = await reader.locator('[data-item="model:fa-en~shortline"]').innerText();
-  assert(/Needs about 2\.6 GB of memory while it works \(1\.0 GB free now\)\./.test(mine),
+  assert(/Needs about 2\.6 GB of memory while it works, and asks for 2\.9 GB free before it starts \(1\.0 GB of memory free now\)\./.test(mine),
          'the refused one\'s row: the memory it needs, and what is free now: ' + mine);
   await shot(reader, 'g-reading-help-app');
   await reader.close();

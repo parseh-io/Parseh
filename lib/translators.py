@@ -502,6 +502,8 @@ def rows(a, b):
     "keeps_for": the other directions got here whose model is this direction's too (its `shares(a, b)`), for which
     a removal keeps the files;
     "noncommercial": its licence allows non-commercial use only (said plainly on the row);
+    "asks": the bytes it asks to find free before it starts (its memory and the rule's margin: the figure its
+    refusal names, lib/ct2translate.py memory_check), for the same ones, else None;
     "free": for one that runs on this server and says the memory it needs, the bytes this computer has free now
     (lib/ct2translate.py free_memory, what its memory rule compares), else None -- the row says it beside the need, so
     the choice is made before the press and not after a refusal (a0.8.4)."""
@@ -522,8 +524,19 @@ def rows(a, b):
                         installed=bool(have), size=_safe(p.size, a, b, default=0) if have else 0,
                         in_use=use is p, chosen=bool(want) and want == pid(p),
                         noncommercial=noncommercial(P.get("licence", "")),
-                        free=_free(free) if (P.get("memory") and P.get("runs", "page") == "server") else None))
+                        free=_free(free) if (P.get("memory") and P.get("runs", "page") == "server") else None,
+                        asks=_asks(P)))
     return out
+
+
+def _asks(P):
+    if not (P.get("memory") and P.get("runs", "page") == "server"):
+        return None
+    try:
+        import ct2translate
+        return int(P["memory"]) + int(ct2translate.MEMORY_MARGIN)
+    except Exception:                                          # noqa: BLE001
+        return None
 
 
 def _free(cache):
