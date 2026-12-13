@@ -885,7 +885,10 @@ def _build_work(t, code, gloss, resumed=False):
     # THE READINGS OF THE PACK BEING REPLACED are kept beside it, under the translator that made them: the new
     # pack's are then read only for the sentences it adds (lib/wordmachine.py)
     wordmachine.keep_old(code, gloss)
-    path = wordpack.build(code, gloss, say=say, progress=progress, cancel=cancel, missing=bridge["missing"])
+    # `missing` only when a piece is missing: wordpack.build reads none and {} alike, and a builder without the
+    # keyword (one stood in by a test) is called as before
+    path = wordpack.build(code, gloss, say=say, progress=progress, cancel=cancel,
+                          **({"missing": bridge["missing"]} if bridge["missing"] else {}))
     # MADE WHEN THE PACK IS ASSEMBLED (the owner, 2026-12-12): its machine readings next, as a task of their own --
     # the pack is usable at once, and whole without them where no translator on this computer can make them
     wordmachine.after_build(code, gloss)
