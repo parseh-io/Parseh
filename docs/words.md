@@ -2510,7 +2510,9 @@ log:
  "compounds": {"found": 120, "kept": 44, "sentences": 310},
      -- the compounds found in the sentences, those that are words of the pack, the sentences whose word list names one
  "piece_cards": 0,
-     -- cards whose own word stands inside a compound in their sentence
+     -- cards whose own word stands inside a compound in their sentence (a compound's card counts, inside a longer one)
+ "unnamed": 52,
+     -- meanings of a pair without English that only the alignment gave, left out (RULE_BRIDGED_NAMED_ONLY)
  "over": ["meanings"]}
      -- the measures over their limit (wordpack.CHECK_LIMITS: meanings 0.05, helps 0.05)
 ```

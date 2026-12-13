@@ -61,6 +61,9 @@ SEEN = [("من %s را دیروز دیدم." % fa, "Ieri ho visto il %s." % it) 
        [("او %s را دیروز آورد." % fa, "Ieri ha portato il %s." % it) for fa, _en, it in NOUNS] + \
        [("شما %s را فردا می‌آورید." % fa, "Domani portate il %s." % it) for fa, _en, it in NOUNS]
 
+# (b): a modal with its subjunctive, as نمی‌توانم … بدهم in the owner's pack: the alignment alone gives دادن "posso"
+CANNOT = [("من نمی‌توانم %s را به تو بدهم." % fa, "Non posso darti il %s." % it) for fa, _en, it in NOUNS]
+
 
 def templates():
     """[(fa, en, it)] of every noun with every verb, said and denied: 'من کتاب را سفارش دادم.' 'I ordered the book.'
@@ -76,7 +79,7 @@ def templates():
 
 
 FA_DICT = [(1, "سفارش", "noun", "order, request", []),
-           (2, "دادن", "verb", "to give", ["دادم", "داد", "ندادم", "نداد", "دادیم"]),
+           (2, "دادن", "verb", "to give", ["دادم", "داد", "ندادم", "نداد", "دادیم", "بدهم"]),
            (3, "سفارش دادن", "verb", "to order", ["سفارش دادم", "سفارش داد", "سفارش ندادم", "سفارش نداد"]),
            (4, "خواستن", "verb", "to want", ["خواستم", "نخواستم"]),
            (5, "من", "pron", "I", []), (6, "را", "postp", "(marks the direct object)", []),
@@ -107,7 +110,7 @@ class Bridged(Tree):
         direct = [(fa, it, 1000 + i, 5000 + i, "ann", "bob") for i, (fa, _en, it) in enumerate(tpl[:10])]
         direct.append(SCREENSHOT + (730816, 835407, "ann", "bob"))
         direct.append(NO_ENGLISH + (999, 9999, "ann", "bob"))
-        direct += [(fa, it, 7000 + i, 8000 + i, "ann", "bob") for i, (fa, it) in enumerate(DENIED + SEEN)]
+        direct += [(fa, it, 7000 + i, 8000 + i, "ann", "bob") for i, (fa, it) in enumerate(DENIED + SEEN + CANNOT)]
         pivots = [(fa, it, 2000 + i, 6000 + i, "eng", en, 3000 + i, 1) for i, (fa, en, it) in enumerate(tpl[10:20])]
         pivots.append((PIVOT[0], PIVOT[1], 2100, 6100, "eng", PIVOT[2], 3100, 1))
         make_corpus(corpus.path_for("fa", "it"), "fa", direct, numbers=True, pivots=pivots)
@@ -207,6 +210,20 @@ class Bridged(Tree):
         self.assertIn("dare", ", ".join(meanings("دادن")), meanings("دادن"))
         self.assertIn("ordinare", ", ".join(meanings("سفارش دادن")), meanings("سفارش دادن"))
         self.assertIn("pronto", ", ".join(meanings("آماده")), meanings("آماده"))
+
+    # -- C2 for a pair without English (the coordinator's follow-up b): fa-it's دادن had "posso" from نمی‌توانم …
+    # بدهم, 23 sentences; where English's tables or a dictionary name senses, one only the alignment gave is none
+    def test_a_meaning_only_the_alignment_gave_is_no_sense_where_tables_name_some(self):
+        b, c = self.builder()
+        trans = lambda k: [t for (t,) in c.execute("SELECT trans FROM trans WHERE key = ?", (k,))]
+        # Non posso darti il libro: the alignment alone gave دادن "darti", which no table names (dare is named)
+        self.assertNotIn("darti", trans("دادن"))
+        self.assertIn(("دادن", "darti"), getattr(b, "unnamed_dropped", []))
+        # a form of a named sense stays: سفارش دادن "ordinato" (ordinare)
+        self.assertIn("ordinato", trans("سفارش دادن"))
+        chk = json.loads(dict(c.execute("SELECT key, value FROM meta"))["check"])
+        self.assertEqual(chk["unnamed"], len(b.unnamed_dropped), chk)
+        self.assertTrue(wordpack.RULE_BRIDGED_NAMED_ONLY)
 
     # -- E ------------------------------------------------------------------------------------------------------
     def test_e_no_meaning_is_an_italian_function_word(self):

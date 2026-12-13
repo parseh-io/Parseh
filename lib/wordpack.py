@@ -352,6 +352,9 @@ RULE_FUNCTION_WORDS_WIDE = True
 FUNCTION_SAMPLE = 60000      # the sentences of that corpus they are counted on
 # E2: a function word of the gloss language is a meaning only where a dictionary or a table names it (default on)
 RULE_FUNCTION_NAMED = True
+# C2 for a pair without English (a0.8.4): where English's tables or a dictionary name senses of the word, a meaning
+# from the alignment alone that none of them names is no sense (دادن is never "posso") (default on)
+RULE_BRIDGED_NAMED_ONLY = True
 # E3: a help's meaning is the one its sentence gives; none, and the sentence takes no help (default on)
 RULE_HELP_FROM_SENTENCE = True
 # F: the limits over which the pack card says the pack's meanings or helps are not to be trusted
@@ -5494,6 +5497,21 @@ class _Builder:
                 # a preposition: English "he" is Persian او) keeps what its sentences say
                 fw = self.function_words()
                 trs = [t for t in trs if t.dict_sense >= 0 or " " in t.trans or t.trans not in fw]
+            if RULE_BRIDGED_NAMED_ONLY and getattr(self, "bridged", False):
+                # C2 (a0.8.4): the sentences choose among the senses the tables or a dictionary name; one the
+                # alignment alone gives, no form of any of them, is not added (نمی‌توانم … بدهم made دادن "posso";
+                # سفارش دادن keeps "ordinato", a form of ordinare)
+                named = self.cpd_named(w.key)
+                if named:
+                    nk = {a for item in named for a in item}
+                    stop = gx.stop()
+                    keep = []
+                    for t in trs:
+                        if t.dict_sense >= 0 or any(self.kin(a, b) for b in gx.keys(t.trans) - stop for a in nk):
+                            keep.append(t)
+                        else:
+                            self.__dict__.setdefault("unnamed_dropped", []).append((w.key, t.trans))
+                    trs = keep
             hits = []
             for s in cands:
                 s["trans"], s["hit"] = ws_mod.assign(s["dst"], trs, gx, aligned.get(s["dst"]))
@@ -6614,7 +6632,8 @@ class _Builder:
                "aligned": self.has.get("aligned") or 0, "through_english": self.bridge is not None,
                "compounds": {"found": len(self.cpd_seen), "kept": kept,
                              "sentences": self.has.get("compounds_in_sentences") or 0},
-               "piece_cards": piece_cards}
+               "piece_cards": piece_cards,
+               "unnamed": len(getattr(self, "unnamed_dropped", ()))}
         over = []
         if words and fn / float(words) > CHECK_LIMITS["meanings"]:
             over.append("meanings")
@@ -6624,10 +6643,11 @@ class _Builder:
         self.check_result = out
         self.say("  the pack's check: %d of %d meanings are function words%s, %d of %d helps not in their "
                  "sentence's translation, %s, %d compounds found and %d kept (in %d sentences), %d cards ask a piece "
-                 "of a compound%s" % (
+                 "of a compound%s%s" % (
                      fn, words, (" (%s)" % ", ".join(out["meanings"]["examples"])) if fn else "", unsaid, helps,
                      ("aligned on %d pairs" % out["aligned"]) if out["aligned"] else "not aligned",
                      out["compounds"]["found"], kept, out["compounds"]["sentences"], piece_cards,
+                     (", %d meanings only the alignment gave left out" % out["unnamed"]) if out["unnamed"] else "",
                      (", over the limit: " + ", ".join(over)) if over else ""))
         return out
 
