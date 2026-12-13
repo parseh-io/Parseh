@@ -2996,6 +2996,8 @@ class _Builder:
         toks, finds = self.toks_finds(s["src"])
         if not finds:
             return None
+        if w.multi:
+            return self.compound_inside(s, w, toks, finds)
         def its(t):
             return t in w.forms or t == w.key or self.part_key(t) == w.key
         # a token written in two (می کنم, read as one: sent_toks) holds the word where one of its parts is it
@@ -3023,6 +3025,40 @@ class _Builder:
             if not self.cpd_carried(ek, dst, together, linked):
                 return None
         return inside[mine[0]][0]
+
+    def compound_inside(self, s, w, toks, finds):
+        """The longer compound a compound's every place in this sentence stands inside (از دست دادن over دست
+        دادن), where the sentence carries it: the sentence is the longest compound's (cpd_finds), and the shorter
+        compound's card takes another (D3 for a compound's own card, a0.8.4); None."""
+        if any(ek == w.key for ek, _idx in finds):
+            return None
+        pk, mine = self.part_key, []
+        for i, t in enumerate(toks):
+            for k in {t, pk(t)}:
+                for ek, seq, _verb in self._cpd_first.get(k, ()):
+                    if ek == w.key:
+                        idx = self._seq_from(toks, i, seq)
+                        if idx is not None and idx not in mine:
+                            mine.append(idx)
+        if not mine:
+            return None
+        over = []
+        for idx in mine:
+            got = next(((ek, ix) for ek, ix in finds if len(ix) > len(idx) and set(idx) <= set(ix)), None)
+            if got is None:
+                return None
+            over.append(got)
+        dst = s.get("dst") or ""
+        links = None
+        for ek, ix in over:
+            linked = None
+            if dst and not self.cpd_named(ek):
+                if links is None:
+                    links = self.links_of(toks, dst, self.english_of(s), finds) or ()
+                linked = links[1].get(ek) if links else None
+            if not self.cpd_carried(ek, dst, ix[-1] - ix[0] == len(ix) - 1, linked):
+                return None
+        return over[0][0]
 
     def cpd_in(self, src, dst, en=None):
         """[(compound key, [(at, len)] of its pieces in src, together)] that this sentence carries (D1)."""
@@ -5655,7 +5691,7 @@ class _Builder:
             dst = s.get("dst") or ""
             why = None
             apart = isinstance(s.get("form_f"), tuple) or s.get("first") == BY_KEYS
-            if not w.multi and self.piece_here(s, w):
+            if self.piece_here(s, w):
                 # D3 (a0.8.4): the sentence is the compound's; the piece's card takes another
                 why = "inside an expression"
             elif not dst:
