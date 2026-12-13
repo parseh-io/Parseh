@@ -31,6 +31,12 @@ async function py(args) {
 
 const RUN = `${Deno.env.get('HOME')}/.cache/parseh-tests-tmp/applauncher/run-wezafe-${crypto.randomUUID().slice(0, 8)}`;
 const SHOTS = Deno.env.get('WORDS_SHOTS') || RUN;
+// B (a pack assembled with the analyzer): another word and sentence, and the two lines wanted, by the environment
+const E = k => Deno.env.get('PARSEH_EZAFE_' + k);
+const WORD = E('WORD') || 'حرف', SENT = E('SENT') || 'این کلمه با حرفِ بزرگ شروع می‌کند.';
+const BEFORE = E('BEFORE') || 'in kaleme bā ___ bozorg šoru\' mi-konad.';
+const AFTER = E('AFTER') || 'in kaleme bā harf-e bozorg šoru\' mi-konad.';
+const TAG = E('TAG') || 'app-ezafe';
 await py(['tests/words_ezafe_device.py', 'device', RUN + '/device']);
 const dev = await startDevice({tree: 'empty', partner: false, form: 'phone', run: RUN, keep: !!Deno.env.get('KEEP_RUN')});
 try {
@@ -42,23 +48,24 @@ try {
   check(set === 200, 'the pair studies from the meaning to the word');
   await dev.open('/words/fa-en/study');
   const r = await until(() => page.evaluate(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current()), 20000, 'an exercise');
+  console.log('the exercise: form ' + r.form + ', word ' + JSON.stringify(r.word || r.key || '') + ', sentence ' + JSON.stringify(r.sentence_view && r.sentence_view.text));
   check(r.form === 1 && r.sentence_view, 'a cloze with its sentence: ' + (r.sentence_view && r.sentence_view.text));
-  check(r.sentence_view.text === 'این کلمه با حرفِ بزرگ شروع می‌کند.', 'the sentence whose ezafe is written');
+  check(r.sentence_view.text === SENT, 'the sentence wanted');
   const tl = page.locator('#study-stage .ex-said.ex-card-transliteration');
   const before = (await tl.textContent()).trim();
   console.log('RAW line before the answer: ' + JSON.stringify(before));
-  check(before === 'in kaleme bā ___ bozorg šoru\' mi-konad.', 'the answer\'s gap carries no ezafe');
-  await page.screenshot({path: SHOTS + '/app-ezafe-before.png', fullPage: true});
+  check(before === BEFORE, 'the answer\'s gap carries no ezafe: ' + BEFORE);
+  await page.screenshot({path: SHOTS + '/' + TAG + '-before.png', fullPage: true});
   // answered on the bank, as a person taps it: its word, then Check
   const bank = page.locator('#study-stage .ex-bank .ex-item, #study-stage .ex-bank button');
-  const right = bank.filter({hasText: 'حرف'});
+  const right = bank.filter({hasText: WORD});
   await ((await right.count()) ? right.first() : bank.first()).tap();
   await page.locator('#btn-check').tap();
   await until(() => tl.getAttribute('data-wd-translit-after').then(v => v !== null), 10000, 'the line whole');
   const after = (await tl.textContent()).trim();
   console.log('RAW line after the answer: ' + JSON.stringify(after));
-  check(after === 'in kaleme bā harf-e bozorg šoru\' mi-konad.', 'once answered: harf-e, the ezafe the kasra writes');
-  await page.screenshot({path: SHOTS + '/app-ezafe-after.png', fullPage: true});
+  check(after === AFTER, 'once answered, the line whole: ' + AFTER);
+  await page.screenshot({path: SHOTS + '/' + TAG + '-after.png', fullPage: true});
   console.log(`# ${n} passed`);
 } finally {
   await dev.close();
