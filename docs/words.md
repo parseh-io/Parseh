@@ -320,9 +320,12 @@ sent(id INTEGER PRIMARY KEY, key TEXT, trans TEXT /* '' = unsorted */, source IN
                  wiktionary:<headword>:<sense>:<n> | chunk:<book or video>:<chunk> | text:<sha1 of src+tab+dst, 12 hex> |
                  solo:<number> (a sentence with no translation; lane E's collections their own kind) */,
      origin TEXT /* JSON: what the origin sheet says, see wordgen */,
-     others TEXT /* JSON: the folded word keys of the sentence's other words */,
+     others TEXT /* JSON: the folded word keys of the sentence's other words; a0.8.4 (rules 4): a compound
+                    standing in it is one key, "سفارش دادن", never its pieces */,
      help TEXT /* '' or JSON [{key, at, len, gloss}]: the sentence's words harder than the word's band,
-                  where they stand in src (characters) and the meaning the study page shows on a tap */)
+                  where they stand in src (characters) and the meaning the study page shows on a tap;
+                  a0.8.4 (rules 4): `gloss` is the meaning THIS sentence gives the word, and a help that is a
+                  compound also has `pieces` [[at, len], ...]: see "A compound in a sentence" below */)
 pict(key TEXT, pid INTEGER, names INTEGER /* how many pictograms the word names */, flags INTEGER,
      spelled INTEGER /* 1: the keyword met is the word as written, no fold of accents or hamza */,
      fits INTEGER /* 1: the pictogram's ARASAAC type fits the word's part of speech */,
@@ -339,6 +342,14 @@ reading(src_h INTEGER /* a sentence of the pack: wordgen.sentence_hash(src), 64 
         sound TEXT /* the analyzer's reading of it at assembly, '' where none */)
                              -- index reading_ix; a0.8.3, rules 3 (no format raise): a Persian or Arabic pack
                              -- only; see "The transliteration line reads more words" below
+compound(sent INTEGER /* sent.id */, key TEXT /* the compound's word key: word.key, "سفارش دادن" */,
+         nth INTEGER /* which of its finds in this sentence, 0 for the first (a sentence may hold one twice) */,
+         at INTEGER, len INTEGER /* one piece of it in src, characters */)
+                             -- index compound_ix ON (sent); a0.8.4, rules 4 (no format raise): every compound
+                             -- of the pack standing in the sentence, a row per piece; see "A compound in a
+                             -- sentence" below
+   -- meta gains `bridge` and `check` (a0.8.4, rules 4; JSON; absent in a pack built before): see "A pair without
+   -- English: English's material" and "The pack checks itself" below
 ```
 
 `alt` holds **every known human translation** the full sentence (form 4) accepts (the specification's table:
@@ -2321,6 +2332,87 @@ Tests: `tests/test_wordgen_compound.py` (packs built from fixtures: دوستت �
 its six failed on 39960c32), `tests/words_compound.mjs` (the study page driven: the marks, the closed and opened
 taps, the two fields, the copy, the bank's one gap; Chromium on a computer and a phone, WebKit on a phone and a
 tablet; failed on 39960c32).
+
+### A compound in a sentence (a0.8.4, rules 4; `TODOs/PROMPT-a0.8.4-words-alignment-and-compounds.md` D)
+
+One rule for every language: **a compound is one word wherever it stands**, not only on its own card (above). Here
+is the contract the builder writes and the pages read; how the builder finds them is "Compounds found in every
+sentence" below.
+
+- **`compound`**, a table of its own, additive as `span` and `reading` were: for each sentence (`sent.id`), every
+  compound that is a word of the pack (`word.key`, a key with a space, or a separable verb's one-word key) standing in
+  that sentence, **a row per piece**: `(sent, key, nth, at, len)`, `at`/`len` in `src` as `span`'s, `nth` 0 for the
+  first find of that compound in the sentence and 1, 2 … for another. The card's own word is listed too where it is
+  a compound (its pieces are also its `span`). A pack without the table (built before a0.8.4) reads as before: the
+  pieces are words of their own.
+- **`sent.others` names the compound, never its pieces**: `["آن","چیزی","نیست","من","سفارش دادن"]`. A sentence is
+  readable for the curriculum only once its compound is known.
+- **No card asks a piece of a compound standing in its sentence.** A sentence holding سفارش دادم is no sentence of
+  دادن's or سفارش's card: the piece's card takes another sentence. (Where the translation and the alignment carry
+  none of the compound's meanings, the pieces are words of their own in that sentence, and the sentence has no
+  `compound` row for it.)
+- **The harder word is never a piece.** When the word a sentence glosses on a tap (`help`) stands inside a
+  compound, the help is the compound: `{"key": "سفارش دادن", "at", "len", "gloss": "ordinare", "pieces": [[at, len],
+  [at, len]]}`. `at`/`len` are the whole where the pieces stand together and the first piece where they stand apart,
+  as a card's `at`/`len` are; `pieces` lists every piece, the first included, in order. A help with no `pieces` is
+  one word, as before.
+- **A help's `gloss` is the meaning its sentence gives** (E3): the word's sense whose translation the sentence's
+  translation carries, as the alignment chooses it; where no sense names the aligned words, those words as the
+  translation writes them. A harder word whose sentence gives it no meaning takes no help there (and a pair kept only
+  for that help is not kept, as before).
+- **On the page** (lane 2, the pages): every piece of a help that is a compound is marked; after the answer a tap on
+  any piece of a compound in the sentence (a `compound` row) opens the compound's entry, its pieces marked, as on its
+  own card (`/words/api/look` with the compound's `key`); before the answer a piece of the card's own compound is
+  the word asked, as now.
+
+### A pair without English: English's material (a0.8.4, rules 4; the brief's A, the owner's rule of 2026-12-13)
+
+The builder's side of the contract. A pair in which neither side is English (fa-it, it-fa, ja-it, de-fa, ar.egy-it)
+is built with English's material when it is on the computer: the sentences of xx-en and en-yy and the English
+dictionary's translation tables. What fetches them, and what the pack card says, is the pages lane's (`_build_work`).
+
+- **`wordpack.bridge_pieces(code, gloss)`**: `[]` for a pair with English on a side; else, in the order a build gets
+  them, `[{"id": "sentences:fa-en", "piece": "sentences", "pair": ["fa", "en"], "path": corpus/fa-en.db},
+  {"id": "sentences:en-it", "piece": "sentences", "pair": ["en", "it"], "path": corpus/en-it.db},
+  {"id": "dictionary:en", "piece": "dictionary", "lang": "en", "path": dict/en.db}]`. A variety's half is its own
+  corpus (`ar.egy-en`).
+- **`wordpack.build(code, gloss, ..., missing={id: why})`**: the pieces the caller could not get, with why in the
+  learner's words ("no network", "too little disk: 3.9 GB needed"). A piece with no file and no reason given is
+  "not on this computer".
+- **meta `bridge`** (JSON; absent in a pack with English on a side and in a pack built before a0.8.4):
+  `{"sentences:fa-en": {"built": "2026-12-07", "pairs": 92663}, "sentences:en-it": {"built": "2026-12-07",
+  "pairs": 110000}, "dictionary:en": {"built": "2026-12-07"}}`; a piece built without is `{"missing": "<why>"}`.
+  `built` is the piece's own meta `built` (its date); `pairs` the sentence pairs the build trained on from it.
+- **`wordpack.bridge_behind(meta)`**: the ids of the pieces the pack was built without (`missing`) whose file is here
+  now: the pack is behind, and the page offers "Build it again". A piece fetched again (a newer `built` than the
+  pack's) does not make it behind.
+- **meta `has`**: `aligned` the training pairs (every translated pair together, `ALIGN_MIN_PAIRS`), `aligned_through`
+  "en" where the pair was aligned through English, else absent; `translation_tables` "bridged" where English's tables
+  named the senses (C).
+
+### The pack checks itself (a0.8.4, rules 4; the brief's F)
+
+At the end of every build the pack measures itself, into meta `check` (JSON; absent before a0.8.4) and the build's
+log:
+
+```
+{"meanings": {"words": 875, "function": 509, "examples": ["non", "il"]},
+     -- words with a meaning; those whose first meaning is a function word of the gloss language that no dictionary or
+     -- table names for the word; the commonest such words, most words first (at most three)
+ "helps": {"helps": 1204, "unsaid": 3},
+     -- helps, and those whose meaning is not in their sentence's translation
+ "aligned": 8030, "through_english": true,
+     -- the training pairs (0: not aligned), and whether the pair was aligned through English
+ "compounds": {"found": 120, "kept": 44, "sentences": 310},
+     -- the compounds found in the sentences, those that are words of the pack, the sentences whose word list names one
+ "piece_cards": 0,
+     -- cards whose own word stands inside a compound in their sentence
+ "over": ["meanings"]}
+     -- the measures over their limit (wordpack.CHECK_LIMITS: meanings 0.05, helps 0.05)
+```
+
+The pack card's line (lane 2, F2) reads `over` and the numbers: "509 of 875 meanings are words like "non" or
+"il"", with an action where the pack's `bridge` names a missing piece.
 
 ### A level inside a topic; a book's or a video's sentences as the questions (a0.8.1, lane F: workstream 10)
 
