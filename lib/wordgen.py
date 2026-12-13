@@ -1981,29 +1981,43 @@ def word_sound(code, word):
         return ""
 
 
-def ezafe_sound(code, word, sound, parsed=False):
+def ezafe_sound(code, word, sound, parsed=False, apart=False):
     """THE WORD'S SOUND WITH THE EZAFE where it takes one, else `sound` as it is (Persian only).  `word` is the word as
     the sentence writes it (its trailing punctuation off), `sound` the line's sound of it ("" is a gap, and stays
-    one: never `…-e`), `parsed` whether the pack's parse found it taking the ezafe (B).  Written signs (A): a kasra
-    at its end, ۀ, ه with the hamza above.  A ی after ا or و is the ezafe's glide only where the parse says so: the
-    sound is then the word's without it (صدا sedā), and the glide is said as -ye.  -e after a consonant, -ye after
-    a vowel, as the books' romanisation writes it; a sound that already ends in it (the dictionary's خانهٔ
-    xāne-ye) is not given it twice."""
+    one: never `…-e`), `parsed` whether the pack's parse found it taking the ezafe (B), `apart` whether the sentence
+    writes a kasra on its own after it («دنبال ِ منی»).  Written signs (A): a kasra at its end or apart after it,
+    ۀ, ه with the hamza above.  A ی after ا or و is the ezafe's glide: sure under a kasra (جایِ), else only where the
+    parse says so; the sound is then the word's without it (جا jā, صدا sedā), and the glide is said as -ye.  -e
+    after a consonant, -ye after a vowel, as the books' romanisation writes it; a sound that already ends in it (the
+    dictionary's خانهٔ xāne-ye, or درباره's `darbāreye`, its IPA's -je run on) is not given it twice."""
     if languages.get_or_default(code).code != "fa":
         return sound
     w = (word or "").rstrip()
-    sign = RULE_TRANSLIT_EZAFE_WRITTEN and (w.endswith((_KASRA, _HEH_HAMZA)) or w.endswith("ه" + _HAMZA_ABOVE))
+    kasra = w.endswith(_KASRA) or bool(apart)
+    heh = w.endswith(_HEH_HAMZA) or w.endswith("ه" + _HAMZA_ABOVE)
+    sign = RULE_TRANSLIT_EZAFE_WRITTEN and (kasra or heh)
     parsed = RULE_TRANSLIT_EZAFE_PARSED and bool(parsed)
     if not (sign or parsed):
         return sound
     import wordsound                                             # noqa: E402
-    if not sign and _glide(w):
+    bare = w[:-1] if w.endswith(_KASRA) else w
+    if (parsed or (sign and kasra)) and _glide(bare):
         # the word's sound without its ی: the dictionary's of the word before it, or the line's own where that
-        # already leaves the ی unsaid (مرغ های morq-hā)
+        # already leaves the ی unsaid (مرغ های morq-hā), or says it as a y after its vowel (جای jāy)
         own = sound if sound and wordsound._ends_in_vowel(sound) and not sound.endswith("i") else ""
-        sound = word_sound(code, w[:-1].rstrip("\u200c ")) or own
-    elif sign and not sound and not w.endswith(_KASRA):
-        sound = word_sound(code, w[:-1] + "ه" if w.endswith(_HEH_HAMZA) else w[:-1])
+        if not own and len(sound) > 1 and sound.endswith("y") and wordsound._ends_in_vowel(sound[:-1]):
+            own = sound[:-1]
+        base = bare[:-1].rstrip("\u200c ")
+        sound = word_sound(code, base) or own
+        if len(sound) > 1 and sound.endswith("y") and wordsound._ends_in_vowel(sound[:-1]) \
+                and not base.endswith(("ی", "ي")):
+            sound = sound[:-1]                                   # جا `jāy` (its IPA's optional glide): the glide is the ezafe's
+    elif heh:
+        # ۀ: the word is its ه-word, whose own sound may hold the ezafe already, run on (darbāreye)
+        base = word_sound(code, w[:-1] + "ه" if w.endswith(_HEH_HAMZA) else w[:-1]) or sound
+        if base.endswith("eye") and not base.endswith("-ye"):
+            base = base[:-2]
+        sound = base
     if not sound or not sound.strip():
         return sound
     if sound.endswith(_EZAFE_SAID):
@@ -2039,6 +2053,12 @@ def sentence_reading(code, text, blank=None, readings=None, ezafe=None):
     pack's parse found taking the Persian ezafe (pack_ezafe); the written ones need none
     (ezafe_sound)."""
     ez = ezafe or ()
+    # a kasra written on its own after a word («دنبال ِ منی»): that word's ezafe, and nothing of the line itself
+    apart = {m.start() for m in re.finditer("(?<=\\S)\\s+\u0650(?=\\s|$|[.,;:!?،؛؟])", text)} \
+        if languages.get_or_default(code).code == "fa" else set()
+
+    def lone_kasra(piece):
+        return bool(apart) and piece.strip() == "\u0650"
     toks = (sentence_tokens(code, text, readings) if readings else sentence_tokens(code, text)) or []
     if not toks:
         return {"reading": "", "translit": ""}
@@ -2069,6 +2089,8 @@ def sentence_reading(code, text, blank=None, readings=None, ezafe=None):
                 span_end = m.end()
             k += 1
             piece = text[lo_at + m.start():lo_at + span_end]
+            if lone_kasra(piece):
+                continue
             if blanks and blanked(lo_at + m.start(), lo_at + span_end):
                 if not gap:
                     reading.append(BLANK_READING)
@@ -2081,7 +2103,8 @@ def sentence_reading(code, text, blank=None, readings=None, ezafe=None):
                 # the dictionary answers a word once: the same word again says the same
                 core = piece.rstrip("".join(ch for ch in piece if unicodedata.category(ch)[0] not in "LNM"))
                 rd, tr = said_as.get(core, ("", ""))
-                tr = ezafe_sound(code, core, tr, lo_at + m.start() + len(core) in ez)
+                tr = ezafe_sound(code, core, tr, lo_at + m.start() + len(core) in ez,
+                                 lo_at + m.start() + len(core) in apart)
                 tail = piece[len(core):]
                 reading.append((rd or core) + tail)
                 if tr:
@@ -2098,6 +2121,8 @@ def sentence_reading(code, text, blank=None, readings=None, ezafe=None):
     for start, end, rd, tr in toks:
         between(prev, start)
         prev = end
+        if lone_kasra(text[start:end]):
+            continue
         if blanks and blanked(start, end):
             if not gap:
                 reading.append(BLANK_READING)
@@ -2116,7 +2141,7 @@ def sentence_reading(code, text, blank=None, readings=None, ezafe=None):
         while core and unicodedata.category(core[-1])[0] not in "LNM":
             trail, core = core[-1] + trail, core[:-1]
         reading.append(_clean(rd) + (trail if not rd.endswith(trail) else ""))
-        tr = ezafe_sound(code, core, tr, start + len(core) in ez)
+        tr = ezafe_sound(code, core, tr, start + len(core) in ez, start + len(core) in apart)
         if tr:
             known += 1
             translit.append(_clean(tr) + trail.translate(_LATIN_PUNCT))

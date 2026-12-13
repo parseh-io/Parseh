@@ -25,11 +25,13 @@ KASRA = "ِ"
 
 
 def dictionary(path, entries):
-    """entries = [(headword, translit, pos, sense)]: each its own form."""
+    """entries = [(headword, translit, pos, sense[, [(form, note, roman)]])]: each its own form, and the forms given."""
     c = lookup.create(path)
-    for i, (head, tr, pos, sense) in enumerate(entries, 1):
+    for i, (head, tr, pos, sense, *more) in enumerate(entries, 1):
         c.execute("INSERT INTO entry (id, headword, translit, pos, sense) VALUES (?,?,?,?,?)", (i, head, tr, pos, sense))
         c.execute("INSERT INTO form (form, entry_id, note, roman) VALUES (?,?,?,?)", (head, i, "", ""))
+        for form, note, roman in (more[0] if more else ()):
+            c.execute("INSERT INTO form (form, entry_id, note, roman) VALUES (?,?,?,?)", (form, i, note, roman))
     c.commit()
     c.close()
 
@@ -38,7 +40,12 @@ FA = [("کتاب", "ketāb", "noun", "book"), ("خانه", "xāne", "noun", "hou
       ("بزرگ", "bozorg", "adj", "big"), ("من", "man", "pron", "I"), ("صدا", "sedā", "noun", "voice"),
       ("مرد", "mard", "noun", "man"), ("نیرو", "niru", "noun", "force"), ("ما", "mā", "pron", "we"),
       ("دانشجو", "dānešju", "noun", "student"), ("را", "rā", "part", "object marker"),
-      ("است", "ast", "verb", "is"), ("زیبا", "zibā", "adj", "beautiful"), ("مزه", "maze", "noun", "taste")]
+      ("است", "ast", "verb", "is"), ("زیبا", "zibā", "adj", "beautiful"), ("مزه", "maze", "noun", "taste"),
+      # as the real fa.db has them (Parseh-mine, 2026-12-07): درباره's own sound holds the ezafe, جای is جا's
+      # form with its own `jây`
+      ("درباره", "darbâre-ye", "prep", "about", [("دربارهٔ", "canonical", "")]), ("مردن", "mordan", "verb", "to die"),
+      ("جا", "jā", "noun", "place", [("جای", "alternative", "jây")]), ("آن", "ān", "pron", "that"),
+      ("به", "be", "prep", "to"), ("دنبال", "dombāl", "noun", "behind")]
 
 
 class Tmp(unittest.TestCase):
@@ -63,6 +70,11 @@ class Line(Tmp):
         self.addCleanup(lookup._CONNS.__dict__.clear)
         lookup._CONNS.__dict__.clear()
         dictionary(lookup.path_for("fa"), FA)
+        d = sqlite3.connect(lookup.path_for("fa"))
+        d.execute("UPDATE entry SET ipa = ? WHERE headword = 'درباره'", ("[d̪æɹ bɒː.ɹé.je]",))   # as the real fa.db
+        d.execute("UPDATE entry SET ipa = ? WHERE headword = 'جا'", ("[d͡ʒɒː(j)]",))            # the same: jāy
+        d.commit()
+        d.close()
 
     def line(self, text, blank=None, ezafe=None):
         return wordgen.sentence_reading("fa", text, blank, None, ezafe)["translit"]
@@ -129,6 +141,24 @@ class Line(Tmp):
         self.assertEqual(self.line(text), "morq-hā man o morq-hā mā")
         # the parse's glide: the dictionary's sound of the word without its ی (morq-hā), and -ye
         self.assertEqual(self.line(text, None, {7, 20}), "morq-hā-ye man o morq-hā-ye mā")
+
+    def test_a_dictionary_sound_that_holds_the_ezafe_is_not_given_it_twice(self):
+        # دربارهٔ: the dictionary's درباره is `darbâre-ye`; the line said darbāreye-ye (found on the real fa.db)
+        self.assertEqual(self.line("دربارهٔ مردن را"), "darbāre-ye mordan rā")
+        self.assertEqual(self.line("دربارۀ مردن را"), "darbāre-ye mordan rā")
+
+    def test_a_kasra_on_the_glide(self):
+        # جایِ: the kasra written on the glide ی is the ezafe, sure: jā-ye, not the form's jây with -e
+        self.assertEqual(self.line("به جای" + KASRA + " آن"), "be jā-ye ān")
+        self.constant(wordgen, "RULE_TRANSLIT_EZAFE_WRITTEN", False)
+        self.assertEqual(self.line("به جای" + KASRA + " آن"), "be jāy ān")
+
+    def test_a_kasra_written_apart(self):
+        # «دنبال ِ منی»: the kasra after a space is the word before's ezafe, and is not printed in the line
+        self.assertEqual(self.line("دنبال " + KASRA + " من را"), "dombāl-e man rā")
+        self.assertEqual(self.line("کتاب " + KASRA + " خوب را", (0, 4)), "___ xub rā")          # the answer: no -e
+        self.constant(wordgen, "RULE_TRANSLIT_EZAFE_WRITTEN", False)
+        self.assertEqual(self.line("دنبال " + KASRA + " من را"), "dombāl man rā")
 
     def test_other_languages_have_none(self):
         self.assertEqual(wordgen.ezafe_sound("ar", "كتابِ", "kitāb", True), "kitāb")

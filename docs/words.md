@@ -1736,10 +1736,13 @@ As built (lane D):
   only, and its varieties. The line writes it after the word's own sound as the books' romanisation does (docs/lang/fa.md):
   `-e` after a consonant, `-ye` after a vowel (ketāb-e xub, xāne-ye man, sedā-ye mard). It has two sources, and the
   line's rule holds for both: a wrong sound is worse than a gap.
-  - **Written signs** (`RULE_TRANSLIT_EZAFE_WRITTEN`, on): a kasra (U+0650) at the end of a word, ۀ (U+06C0), or ه
-    with the hamza above (U+0654). Sure, and rare in the corpora. Drawn where the line is made, with no analyzer, so
-    every pack on every install has them, the app's included once it pins a0.8.4. A ۀ word the dictionary does not
-    hold as written is read through its ه (خانۀ: خانه `xāne`, then -ye).
+  - **Written signs** (`RULE_TRANSLIT_EZAFE_WRITTEN`, on): a kasra (U+0650) at the end of a word or on its own after
+    it (دنبال ِ منی: the lone kasra is not printed), ۀ (U+06C0), or ه with the hamza above (U+0654). Sure; in the
+    owner's fa-en pack 1,538 sentences carry one. Drawn where the line is made, with no analyzer, so every pack on
+    every install has them, the app's included once it pins a0.8.4. A ۀ word is read through its ه (خانۀ: خانه
+    `xāne`, then -ye), and where the dictionary's own sound of it already runs the ezafe on (درباره `darbāreye`,
+    from its IPA) it is said once: darbāre-ye. A kasra on a ی after ا or و is the glide, sure: جایِ jā-ye (the
+    dictionary's جا `jāy`, its IPA's optional glide, loses its y there).
   - **The parse** (`RULE_TRANSLIT_EZAFE_PARSED`, on): where the Persian analyzer (UDPipe, `persian-seraji`) is
     installed on the computer that assembles the pack, the builder parses each sentence once (`wordezafe.parsed_ezafe`)
     and keeps the places where a word takes the ezafe in the table `ezafe (src_h, at)`: `src_h` is
