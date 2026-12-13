@@ -2142,6 +2142,20 @@ computer or device when asked, through the translators' seam (`lib/translators.p
   readings by another translator are offered again, never remade by themselves (choice 4). The work is drawn with
   every download's piece in `data-wd-machine-tasks` (lib/tasklist.js: its bar, Stop, Start again, Close).
   `wordjobs.delete` refuses while the readings are made.
+- **When a reading is made, on the card** (a0.8.4, the owner's question of 2026-12-12: the paragraph said the
+  exception as the rule). The card's paragraph under the translator (`data-wd-mach-how`, drawn where `machine` is;
+  `words.js` `machineStage`/`machineHow`) says, in this order: the readings are made when the pack is assembled, by
+  the assembling computer's translator, and kept in the pack (who made them is `packMachine`'s, not repeated); this
+  computer's or device's translator (name, licence) reads a sentence here only where the pack has none, and keeps
+  that reading nowhere, naming the case that applies; after the answer it can also translate any sentence, a
+  person's included (**Translate it on this computer**); then the translator's own caution (`data-wd-machine-warn`).
+  The case is `data-wd-mach-stage`: `nopack`, `none-needed`, `running` (the task runs), `here` (the pack carries
+  readings: all of them, or the number it lacks), `fetched` (a pack made elsewhere, or any pack on a device, with
+  none), `none-here` (`why`: no translator here can make them), `stopped` (an ended task, or `kept` readings beside
+  the pack), `old` (`pack_machine.before`: assembled before a0.8.3, its readings made by the button -- the owner,
+  2026-12-12: "Keep the button"), `not-made` (none, no task, nothing kept, `before` not said: an old pack or a step
+  stopped and closed, said for both). The line's title and the ⓘ sheet of a reading made on a press say *when you
+  asked, the practice pack having no reading of this sentence, and kept nowhere*.
 
 - **Which exercises** (`wordgen.py`): `ex["machine"] = {"text": the sentence, "when": "now" | "after"}` (and the
   pack's `stored`, `by`, above) on a

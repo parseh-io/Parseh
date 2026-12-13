@@ -177,8 +177,9 @@ pack's own entry, as before.
 
 **Translate it on this computer** (or **on this device**) has a
 translation model read the whole sentence at that moment, also a sentence
-a person translated: it is not the decks' machine translation, and it is
-not the sentence's stored reading (**Show a machine's reading**, which
+a person translated, whether or not the pack carries a reading of it: it
+is not the decks' machine translation, and it is not the sentence's stored
+reading (**Show a machine's reading**, which
 stays where it was). The line is marked as a machine's reading, names the
 translator and where it was made, and carries the translator's own
 sentence on how far to trust it. It is kept nowhere. Where this computer

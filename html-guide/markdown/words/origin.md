@@ -163,6 +163,15 @@ The readings go to your devices with the pack, at the next sync. On a
 device, and on a computer that got its pack from another, the card says
 the same facts and offers nothing.
 
+Under them, where this computer or device has a translator for the pair,
+the card says it in the same order: the readings are made when the pack
+is assembled and kept in it; this computer's or device's translator reads
+a sentence itself only where the pack has none — while they are still
+being made, in a pack assembled before a0.8.3 (until **Make the machine's
+readings with** is pressed), or where the step was stopped — and keeps
+that reading nowhere; and after you answer it can also translate any
+sentence (**Translate it on this computer**).
+
 ### A reading made on a tap
 
 Where the pack carries no reading of a sentence, the button is offered
