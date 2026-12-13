@@ -2591,8 +2591,11 @@ owner's screenshot sentence's help سفارش "non" → سفارش دادم "ord
 a compound's own card and C2's named senses (same day, ordinary slots): cards that ask a piece fa-it 2, fa-en 99,
 it-en 217 (from 122 and 362) -- what is left is two spellings or forms of one compound overlapping (یکبار دیگر and
 یک بار دیگر, a ogni costo and ad ogni costo) and one-word compounds inside one another (باستانشناس in
-باستانشناسی); fa-it leaves out 341 meanings only its alignment gave (a reader of the list: 168 wrong, 115 right,
-58 unsure -- دادن "posso" and پول "verde" go, but so do صبر "aspettare" and مردم "persone"). The first compound
+باستانشناسی); fa-it leaves out the meanings only its alignment gave that are no form of a named word
+(articles peeled, inflections through the gloss language's dictionary or a pack of it): 317 on the owner's
+material, which has no Italian dictionary (a fresh reader: 199 wrong, 52 right, 66 unsure -- دادن "posso" and
+پول "verde" go, but so do مردم "persone" and باید "devo"), 301 with Italian's dictionary on the disk (38 right
+among them: the forms come back, the other words do not). The first compound
 verb a learner meets on fa-en (the owner's progress, every answer right): new word 60 with COMPOUND_EVERY (110
 without it, 188 before a0.8.4), then one in every ten new words until level 1 has none left (new word 362).
 
