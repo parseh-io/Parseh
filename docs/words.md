@@ -1743,7 +1743,8 @@ As built (lane D):
     `xāne`, then -ye), and where the dictionary's own sound of it already runs the ezafe on (درباره `darbāreye`,
     from its IPA) it is said once: darbāre-ye. A kasra on a ی after ا or و is the glide, sure: جایِ jā-ye (the
     dictionary's جا `jāy`, its IPA's optional glide, loses its y there).
-  - **The parse** (`RULE_TRANSLIT_EZAFE_PARSED`, on): where the Persian analyzer (UDPipe, `persian-seraji`) is
+  - **The parse** (`RULE_TRANSLIT_EZAFE_PARSED`, on: the builder fills the table; `RULE_TRANSLIT_EZAFE_SAID`, OFF in
+    a0.8.4: the line does not read it, see the check by reading below): where the Persian analyzer (UDPipe, `persian-seraji`) is
     installed on the computer that assembles the pack, the builder parses each sentence once (`wordezafe.parsed_ezafe`)
     and keeps the places where a word takes the ezafe in the table `ezafe (src_h, at)`: `src_h` is
     `wordgen.sentence_hash(src)` as for `reading`, `at` the offset in `src` of the END of the word that takes it.
@@ -1778,7 +1779,10 @@ As built (lane D):
     its own. A word with both a written sign and the parse takes it once, and a sound that already ends in it (the
     dictionary's خانهٔ `xāne-ye`) is not given it twice. Forms 3 and 4 have no line.
   - **The check by reading** (D): a low-effort reader counted right, wrong and missing ezafe on 100 lines of a real
-    pack: TODOs/IMPLEMENTED-words-persian-ezafe.md.
+    pack: 160 right, 32 wrong, 31 missing (16.7 % of what the parse adds wrong). After the guards a fresh reader
+    read 100 new lines of a pack assembled again: 158 right, 28 wrong, 31 missing (15.1 %). Over one in ten both
+    times, so a0.8.4 ships the line without it (`RULE_TRANSLIT_EZAFE_SAID = False`); the table is still made and
+    travels in the pack. TODOs/IMPLEMENTED-words-persian-ezafe.md.
 - **A word on its own shows the dictionary's gloss first** (a0.8.3, fixes.md 7 `gloss-first`,
   `RULE_GLOSS_FIRST`, on): forms 6 to 8 and a match's meaning (`word_alone_meanings`): `word.gloss` (never a
   usage note), then the translations that are a dictionary line's (`trans.dict_sense` >= 0) and not already a

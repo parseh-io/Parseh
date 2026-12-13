@@ -60,8 +60,16 @@ class Tmp(unittest.TestCase):
         setattr(mod, name, value)
 
 
-class Line(Tmp):
-    """A and the line: the written signs, the glide ی with and without the parse, a gap word, the answer's gap."""
+class TestedOn(Tmp):
+    """The tests of B as the line would draw it: the line's switch on (a0.8.4 ships it off, `Off` below)."""
+
+    def setUp(self):
+        super().setUp()
+        self.constant(wordgen, "RULE_TRANSLIT_EZAFE_SAID", True)
+
+
+class Dict(TestedOn):
+    """The fixture dictionary and the line drawn over it."""
 
     def setUp(self):
         super().setUp()
@@ -83,6 +91,10 @@ class Line(Tmp):
     def ends(self, text, *words):
         """{end offset} of each word (its first place in `text`), as the pack's table keeps them."""
         return {text.index(w) + len(w) for w in words}
+
+
+class Line(Dict):
+    """A and the line: the written signs, the glide ی with and without the parse, a gap word, the answer's gap."""
 
     def test_a_kasra_writes_the_ezafe(self):
         self.assertEqual(self.line("کتاب" + KASRA + " خوب را"), "ketāb-e xub rā")
@@ -191,6 +203,34 @@ def conllu(rows, text=None):
         at += len(form) + 1
     built = " ".join(parts)
     return "\n".join(out) + "\n\n", text or built
+
+
+class Off(Dict):
+    """a0.8.4 ships B off in the line: two fresh readers found more than one in ten of what it adds wrong (16.7 %,
+    then 15.1 % with the guards). The pack keeps the parse's table all the same; the written signs stay on."""
+
+    def setUp(self):
+        super().setUp()
+        self.constant(wordgen, "RULE_TRANSLIT_EZAFE_SAID", False)
+
+    def test_b_is_off_in_the_line_and_the_pack_keeps_the_table(self):
+        self.assertTrue(wordgen.RULE_TRANSLIT_EZAFE_WRITTEN)
+        self.assertTrue(wordgen.RULE_TRANSLIT_EZAFE_PARSED)                 # the builder still fills `ezafe`
+        text = "صدای مرد را"
+        self.assertEqual(self.line(text, None, self.ends(text, "صدای")), "… mard rā")
+        text = "کتاب خوب من را"
+        self.assertEqual(self.line(text, None, self.ends(text, "کتاب")), "ketāb xub man rā")
+        self.assertEqual(self.line("کتابِ خوب را"), "ketāb-e xub rā")      # A: a kasra, as before
+        c = sqlite3.connect(os.path.join(self.tmp, "p.db"))
+        self.addCleanup(c.close)
+        c.execute("CREATE TABLE ezafe (src_h INTEGER NOT NULL, at INTEGER NOT NULL)")
+        c.execute("INSERT INTO ezafe VALUES (?,?)", (wordgen.sentence_hash("s"), 4))
+        self.assertEqual(wordgen.pack_ezafe(c, "s"), set())
+
+    def test_shipped_off(self):
+        # the constant as written in lib/wordgen.py, whatever a test has set it to since
+        with open(wordgen.__file__, encoding="utf-8") as f:
+            self.assertIn("\nRULE_TRANSLIT_EZAFE_SAID = False\n", f.read())
 
 
 class Rule(unittest.TestCase):
@@ -317,7 +357,7 @@ class Rule(unittest.TestCase):
         self.assertTrue(wordezafe.takes_parse("fa"))
 
 
-class Pack(Tmp):
+class Pack(TestedOn):
     """The pack's table `ezafe` read by the line, an older pack without it, and the exercise's two lines."""
 
     def test_pack_ezafe_and_an_older_pack(self):

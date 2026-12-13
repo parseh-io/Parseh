@@ -40,6 +40,8 @@ THE RULE, over the Seraji treebank's relations (checked on the model's own parse
   - after a number or a counter: a number is no head (صد دانشجو); a unit counted (چندین جلد سفرنامه) takes none
     before a noun.
   Each turns a wrong ezafe into a missing one; none adds one.
+  A fresh reader then found 28 wrong of 186 on 100 new lines: still over one in ten, so a0.8.4 keeps the table in
+  the pack and the line does not say it (wordgen.RULE_TRANSLIT_EZAFE_SAID = False).
 
 The parse is a machine's, and wrong at times: what the builder keeps is its guess, which a reader checks
 (TODOs/PROMPT-a0.8.4-words-persian-ezafe.md, D).  Persian and its varieties only; Arabic's construct state has no

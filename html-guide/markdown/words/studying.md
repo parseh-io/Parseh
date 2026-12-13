@@ -169,10 +169,10 @@ Nothing opens that would give the answer away. Before you answer:
 with a prefix or an ending put back where the dictionary holds the word
 without it (*nakard*, *mi-dahad*, *wa-bayt-hā*). Arabic is said as at a
 pause, without case endings. Persian says the ezafe (*ketāb-e xub*,
-*xāne-ye man*) where the sentence writes it, with a kasra or ۀ, and where
-the Persian analyzer of [Linguistic analysis](../lookup-and-languages/linguistic-analysis.md)
-found it when the pack was assembled on a computer; every device that gets
-that pack says the same. The analyzer is a machine and is sometimes wrong.
+*xāne-ye man*) where the sentence writes it, with a kasra or ۀ. Where the
+sentence does not write it, the line does not say it yet: the Persian
+analyzer of [Linguistic analysis](../lookup-and-languages/linguistic-analysis.md)
+finds it when a pack is assembled, but it was wrong too often to be said.
 A word whose sound nothing gives keeps a gap, **…**, at its place: hover or long-press
 it and it says so. It is never the answer's gap (**___**), and a line that
 would know fewer than two words in three is not shown.
