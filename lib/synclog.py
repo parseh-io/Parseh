@@ -712,6 +712,33 @@ def drop(uid):
         return cur.rowcount > 0
 
 
+def settle_quietly(uid):
+    """ON THIS DEVICE ONLY (a0.8.4, Words' forgetting and reset; docs/sync.md "On this device only, for a word"):
+    record the unit as it is now -- deleted, or rewritten -- with the vector it HAD, no count of this install's
+    added.  A partner that agreed with that vector then sees "the same vector" both ways and nothing moves
+    (syncexchange.decide); its own next change is ahead and comes here, as a study after a deletion does.  Called by
+    syncexchange.change_quietly inside synclock.sync_write(uid), right after the files changed.  -> True when a row
+    was written (a unit this log never saw has none, and the next scan records it as any new one)."""
+    with _LOCK:
+        conn = _db()
+        row = _row(conn, uid)
+        if row is None:
+            return False
+        u = _unit(row)
+        snap = _snapshot(u)
+        if snap is None:
+            if row["deleted"]:
+                return False
+            _write(conn, uid, row["kind"], row["place"], "quiet", None, None, row["vv"], True, _me(), key=row["key"])
+        else:
+            if not row["deleted"] and row["hash"] == snap["hash"]:
+                return False
+            _write(conn, uid, row["kind"], u.where, "quiet", snap["hash"], snap.get("files"), row["vv"], False, _me(),
+                   key=u.key)
+        _save_filehashes(conn)
+        return True
+
+
 # ------------------------------------------------------------------ running in the server
 _RUN = {"thread": None, "stop": None}
 

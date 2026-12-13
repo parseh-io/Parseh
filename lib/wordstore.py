@@ -52,7 +52,7 @@ import secrets
 import sqlite3
 import sys
 import threading
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -1080,7 +1080,7 @@ def levels(code, gloss, now=None):
     d = pair_dir(code, gloss)
     with _lock(d):
         scheds = _active(_schedules(d))
-    placement = (_pair(code, gloss).get("placement") or {}).get("rank") or 0
+    placement = placement_rank(code, gloss)
     rows = {}
     for key, (rank, lvl, nsent) in info.words.items():
         r = rows.setdefault(lvl, {"level": lvl, "words": 0, "with_sentences": 0, "new": 0, "learning": 0,
@@ -1229,8 +1229,7 @@ def _next_once(c, code, gloss, flt, now, skip):
     cfg = settings(code, gloss)
     scfg = _srs_cfg(cfg)
     info = _pack_info(c, code, gloss)
-    pair = _pair(code, gloss)
-    placement = (pair.get("placement") or {}).get("rank") or 0
+    placement = placement_rank(code, gloss)
     with _lock(d):
         for _turn in range(3):
             every = _schedules(d)
@@ -1780,6 +1779,593 @@ def _first(it):
     for x in it:
         return x
     return None
+
+
+# ---------------------------------------------------------------- your words: the list, forgetting, the reset (a0.8.4)
+#
+# docs/words.md "Your words, forgetting a word, resetting a pair".  The list is every word of the pair the person
+# has met: the words studied (a schedule file), the words added by hand and waiting, and the words the placement
+# test counted as known (below the marker, no file).  Forgetting a word deletes its schedule files; resetting the
+# pair deletes every schedule, sends the words added by hand back to waiting and takes the placement marker away.
+# Both first copy what they delete into words/<pair>/undo/ (never a unit of sync: docs/sync.md "anything else in a
+# pair's folder"), kept UNDO_DAYS days, so they can be brought back where they were done.  "On this device only"
+# is the sync's business (lib/wordlist.py hands `quiet` in: syncexchange.change_quietly); this module only writes
+# the files, with the one mark a reset on this device alone needs: here.json's `reset_at`, which hides a placement
+# marker older than it on this device and travels nowhere.
+
+UNDO_DAYS = 30                 # how long a reset or a forgotten word can be brought back (the owner: "Yes, undoable")
+UNDO_DIR = "undo"              # words/<pair>/undo/<id>.json: the copies; never synced
+HERE_FILE = "here.json"        # words/<pair>/here.json: this device's own marks about the pair; never synced
+LIST_PAGE = 50                 # rows of the list the server answers at a time
+LIST_PAGE_MAX = 200
+LIST_STAGES = ("new", "learning", "young", "mature", "known")
+LIST_ORDERS = ("due", "alpha", "last")
+# the step of the exercise ladder a word last reached: the type of its last answer (wordgen.TYPES' names; forms 6
+# and 8 are two types each, and the history keeps the form only)
+FORM_SAID = {1: "Choose the missing word", 2: "Type the missing word", 3: "Build the sentence",
+             4: "Translate the whole sentence", 5: "Choose the meaning", 6: "A card: the word or its meaning",
+             7: "The word for a picture", 8: "A picture to choose"}
+_UNDO_ID = __import__("re").compile(r"^[0-9]{8}T[0-9]{6}-[0-9a-f]{8}$")
+
+
+def _here(d):
+    return _read_json(os.path.join(d, HERE_FILE)) or {}
+
+
+def placement_rank(code, gloss):
+    """The placement marker's rank as this device counts it, 0 for none: a marker set before a reset made on this
+    device only (here.json `reset_at`) is not counted here; a placement test taken since (a newer `at`, here or on
+    another device) is."""
+    d = pair_dir(code, gloss)
+    p = _pair(code, gloss).get("placement") or {}
+    rank = p.get("rank") or 0
+    cut = _parse(_here(d).get("reset_at")) if _here(d).get("reset_at") else None
+    if rank and cut is not None:
+        at = _parse(p.get("at")) if p.get("at") else None
+        if at is None or at <= cut:
+            return 0
+    return rank
+
+
+def search_fold(text, code):
+    """A search typed in the list, and what it is matched against, folded alike (docs/words.md "Your words"): the
+    door's spelling fold (the dictionary's fold: case and the language's marks; the spelling table: hamza seats, ة,
+    ى, the nukta, ı; the accents of the accented languages; the keyboards' letters), then for every language the
+    marks on a Latin, Greek or Cyrillic letter, and the Arabic and Persian letters that are one letter to a person
+    searching (ي ى ی, ك ک, ة ه ۀ, the alef's seats).  Not a judge of answers: only what is found."""
+    import unicodedata
+    t = wordgen.spelling_fold(text or "", code)
+    out = []
+    for ch in unicodedata.normalize("NFD", t):
+        if unicodedata.category(ch).startswith("M") and out and (ord(out[-1]) < 0x0590 or 0x1E00 <= ord(out[-1]) < 0x2000):
+            continue
+        out.append(ch)
+    t = unicodedata.normalize("NFC", "".join(out))
+    return t.translate(_ONE_LETTER).casefold()
+
+
+_ONE_LETTER = str.maketrans({"ي": "ی", "ى": "ی", "ك": "ک", "ة": "ه",
+                             "ۀ": "ه", "أ": "ا", "إ": "ا", "آ": "ا",
+                             "ٱ": "ا", "ـ": None, "‌": None, "‍": None})
+
+
+def _uid(code, gloss, key):
+    """The sync unit of a schedule (lib/syncunits.py `wordprog:<pair>/<file>`)."""
+    return "wordprog:%s/%s" % (pair_name(code, gloss), file_of(key)[:-5])
+
+
+def _unit_stage(s):
+    st = (s.get("state") or {}).get("state")
+    if st in ("learning", "relearning"):
+        return "learning"
+    if st == "review":
+        return "mature" if wordgen.stage(s) == "mature" else "young"
+    return "new"
+
+
+def _step_of(units):
+    rows = [(h.get("at") or "", h.get("form")) for _k, s in units for h in s.get("history") or []
+            if isinstance(h, dict) and h.get("form")]
+    if not rows:
+        return None
+    form = max(rows)[1]
+    return {"form": form, "said": FORM_SAID.get(form, "")}
+
+
+_MEANINGS = {}                 # pack path -> (mark, {key: (head, [meanings])}): what the list shows of a pack's word
+_SOUNDS = {}                   # (code, head) -> the word's sound from the dictionary, or ""
+
+
+def _pack_words(c, code, gloss, keys):
+    """{key: (head, [meanings shown])} of these pack words, as the exercises would show them (fixes.md 29: no meaning
+    the door hides), kept per pack file."""
+    path = wordpack.path_for(code, gloss)
+    st = os.stat(path)
+    mark = (st.st_mtime_ns, st.st_size)
+    got = _MEANINGS.get(path)
+    if got is None or got[0] != mark:
+        got = _MEANINGS[path] = (mark, {})
+    cache = got[1]
+    for k in keys:
+        if k in cache:
+            continue
+        w = wordgen._word(c, k)
+        if w is None:
+            cache[k] = None
+            continue
+        means = [t["shown"] for t in wordgen._trans(c, k) if wordgen.trans_ok(t) and t.get("shown")]
+        if not means and w.get("gloss") and wordgen.gloss_ok(w):
+            means = [w["gloss"]]
+        cache[k] = (w["head"], means)
+    return {k: cache.get(k) for k in keys}
+
+
+def _sound(code, head):
+    """The word's sound where the language's line has one (the reading, else the transliteration the dictionary
+    gives), or "".  Asked of the dictionary once per word and kept: a device without one has none."""
+    L = languages.get_or_default(code)
+    if not (L.reading or L.require_tr):
+        return ""
+    k = (L.key, head)
+    if k not in _SOUNDS:
+        r = wordgen.reading_of(code, head) or {}
+        _SOUNDS[k] = (r.get("reading") or r.get("translit") or "").strip()
+    return _SOUNDS[k]
+
+
+def _rows(code, gloss, now):
+    """Every word of the pair the person has met, one row a word (docs/words.md "Your words": the row's fields)."""
+    d = pair_dir(code, gloss)
+    cfg = settings(code, gloss)
+    scfg = _srs_cfg(cfg)
+    today = srs.day_number(now, scfg)
+    with _lock(d):
+        every = _schedules(d)
+    by = {}
+    for k, s in every.items():
+        if _choice_only(s):
+            continue                    # a choice about a word never studied (keep_on_form1): not met
+        by.setdefault(_base(k), []).append((k, s))
+    c = _open_pack(code, gloss)
+    try:
+        info = _pack_info(c, code, gloss) if c is not None else None
+        placed = info.placed(placement_rank(code, gloss)) - set(by) if info is not None else set()
+        packw = _pack_words(c, code, gloss, sorted(set(by) | placed)) if c is not None else {}
+    finally:
+        if c is not None:
+            c.close()
+    rows = []
+    for word, units in by.items():
+        active = [(k, s) for k, s in units if not s.get("retired")] or units
+        stages = [_unit_stage(s) for _k, s in active]
+        going = [x for x in stages if x != "new"]
+        waiting = not going and all(isinstance(s.get("added"), dict) and not s.get("history") for _k, s in active)
+        order = ("learning", "young", "mature")
+        stage = min(going, key=order.index) if going else "new"
+        dues = [srs.due_at(s["state"]) for _k, s in active if _unit_stage(s) != "new"]
+        dues = [x for x in dues if x is not None]
+        due = min(dues) if dues else None
+        last = [t for t in (_answered(s) for _k, s in units) if t is not None]
+        pw = packw.get(word)
+        heads = [s.get("head") for k, s in units if "|" not in k and s.get("head")] + \
+                [s.get("head") for _k, s in units if s.get("head")]
+        head = (pw[0] if pw else None) or (heads[0] if heads else word)
+        means = []
+        for _k, s in units:
+            if isinstance(s.get("added"), dict) and s["added"].get("meaning"):
+                means.append(s["added"]["meaning"])
+        means += list(pw[1]) if pw else []
+        senses = sorted(k.partition("|")[2] for k, _s in active if "|" in k)
+        lvl = next_of(s.get("level") for _k, s in units if s.get("level")) or (info.words.get(word, (0, 0, 0))[1]
+                                                                                  if info is not None else 0)
+        rows.append({"key": word, "file": file_of(word)[:-5], "head": head, "meanings": _uniq(means),
+                     "kind": "added" if waiting else "studied", "stage": "new" if waiting else stage,
+                     "step": _step_of(units), "due": due.isoformat() if due else None,
+                     "due_in": (srs.day_number(due.astimezone(now.tzinfo), scfg) - today) if due else None,
+                     "last": max(last).isoformat() if last else None, "level": lvl or 0,
+                     "rank": (info.words.get(word, (0, 0, 0))[0] if info is not None else 0) or 0,
+                     "answers": sum(len(s.get("history") or []) for _k, s in units),
+                     "senses": senses, "units": sorted(k for k, _s in units)})
+    for word in placed:
+        pw = packw.get(word)
+        rank, lvl, _n = info.words[word]
+        rows.append({"key": word, "file": file_of(word)[:-5], "head": pw[0] if pw else word,
+                     "meanings": list(pw[1]) if pw else [], "kind": "known", "stage": "known", "step": None,
+                     "due": None, "due_in": None, "last": None, "level": lvl or 0, "rank": rank or 0, "answers": 0,
+                     "senses": [], "units": []})
+    return rows, info
+
+
+def next_of(it):
+    """The first true item of an iterable, or None (the module's own next() is the door's)."""
+    for x in it:
+        if x:
+            return x
+    return None
+
+
+def _uniq(items):
+    seen, out = set(), []
+    for x in items:
+        f = (x or "").casefold()
+        if f and f not in seen:
+            seen.add(f)
+            out.append(x)
+    return out
+
+
+def word_list(code, gloss, q="", stage=None, level=None, topic=None, order="due", offset=0, limit=LIST_PAGE,
+              now=None, sounds=True):
+    """YOUR WORDS: a page of the pair's list -> {"state": "ok", "rows": [row], "total" (the rows the search and the
+    filters match), "offset", "limit", "order", "counts": {"all", "studied", "added", "known", "new", "learning",
+    "young", "mature"} (of the whole list, before the search), "forgotten": [the words forgotten recently that
+    can be brought back here], "pack": bool}.
+
+    q       matched, as typed, with the language's folding (search_fold), against the word as written, its key, its
+            sound and its meanings in the gloss language: a part of any of them
+    stage   one of LIST_STAGES or a list of them; level: a number or a list; topic: a pack topic (`added`: the words
+            added by hand)
+    order   due (when it comes back: the words added and waiting first, then by the due, the known ones last),
+            alpha (the word, folded), last (the last answer, newest first)"""
+    now = _clock(now)
+    if order not in LIST_ORDERS:
+        raise WordsError("order must be one of %s" % ", ".join(LIST_ORDERS))
+    try:
+        offset = max(0, int(offset or 0))
+        limit = max(1, min(LIST_PAGE_MAX, int(limit or LIST_PAGE)))
+    except (TypeError, ValueError):
+        raise WordsError("offset and limit are whole numbers")
+    q = (q or "").strip()
+    if len(q) > 200:
+        raise WordsError("the search is too long")
+    stages = None
+    if stage:
+        stages = set(stage if isinstance(stage, (list, tuple)) else [stage])
+        bad = stages - set(LIST_STAGES)
+        if bad:
+            raise WordsError("stage must be one of %s" % ", ".join(LIST_STAGES))
+    levels_ = None
+    if level not in (None, "", []):
+        try:
+            levels_ = {int(x) for x in (level if isinstance(level, (list, tuple)) else [level])}
+        except (TypeError, ValueError):
+            raise WordsError("level must be a number")
+    rows, info = _rows(code, gloss, now)
+    counts = {"all": len(rows), "studied": 0, "added": 0, "known": 0, "new": 0, "learning": 0, "young": 0,
+              "mature": 0}
+    for r in rows:
+        counts[r["kind"]] += 1
+        if r["stage"] in counts and r["kind"] != "known":
+            counts[r["stage"]] += 1
+    keys = None
+    if topic:
+        if topic == "added":
+            d = pair_dir(code, gloss)
+            with _lock(d):
+                every = _schedules(d)
+            keys = {_base(k) for k, s in every.items() if isinstance(s.get("added"), dict)}
+        elif info is not None:
+            c = _open_pack(code, gloss)
+            try:
+                keys = set(info.topic_map(c).get(topic, set())) if c is not None else set()
+            finally:
+                if c is not None:
+                    c.close()
+        else:
+            keys = set()
+    fq = (search_fold(q, code), search_fold(q, gloss)) if q else None
+    out = []
+    for r in rows:
+        if stages is not None and r["stage"] not in stages:
+            continue
+        if levels_ is not None and r["level"] not in levels_:
+            continue
+        if keys is not None and r["key"] not in keys:
+            continue
+        if fq is not None:
+            mine = [search_fold(r["head"], code), search_fold(r["key"], code)]
+            if sounds:
+                snd = _sound(code, r["head"])
+                if snd:
+                    mine.append(search_fold(snd, code))
+            theirs = [search_fold(m, gloss) for m in r["meanings"]]
+            if not ((fq[0] and any(fq[0] in x for x in mine)) or (fq[1] and any(fq[1] in x for x in theirs))):
+                continue
+        out.append(r)
+    if order == "alpha":
+        out.sort(key=lambda r: (search_fold(r["head"], code), r["key"]))
+    elif order == "last":
+        out.sort(key=lambda r: (r["last"] is None, -(_parse(r["last"]).timestamp() if r["last"] else 0), r["key"]))
+    else:
+        group = {"added": 0, "studied": 1, "known": 2}
+        out.sort(key=lambda r: (group[r["kind"]], _parse(r["due"]).timestamp() if r["due"] else 0,
+                                r["rank"] or 10 ** 9, r["key"]))
+    page = out[offset:offset + limit]
+    if sounds:
+        for r in page:
+            r["sound"] = _sound(code, r["head"])
+    return {"state": "ok", "rows": page, "total": len(out), "offset": offset, "limit": limit, "order": order,
+            "counts": counts, "forgotten": forgotten(code, gloss, now), "pack": info is not None}
+
+
+# ---- the copies kept for bringing back
+
+def _undo_dir(d):
+    return os.path.join(d, UNDO_DIR)
+
+
+def _copies(d, now):
+    """The copies kept, newest first; one past its time is thrown away here, by itself."""
+    out = []
+    try:
+        names = sorted(os.listdir(_undo_dir(d)))
+    except OSError:
+        return out
+    for name in names:
+        if not name.endswith(".json") or not _UNDO_ID.match(name[:-5]):
+            continue
+        p = os.path.join(_undo_dir(d), name)
+        doc = _read_json(p)
+        until = _parse(doc.get("until")) if doc and doc.get("until") else None
+        if doc is None or until is None or until <= now:
+            try:
+                os.unlink(p)
+            except OSError:
+                pass
+            continue
+        out.append(doc)
+    out.sort(key=lambda x: x.get("at") or "", reverse=True)
+    return out
+
+
+def _new_copy(d, kind, now, files, **extra):
+    """Write the copy BEFORE anything is deleted -> its id."""
+    cid = "%s-%s" % (now.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%S"), secrets.token_hex(4))
+    doc = dict({"id": cid, "kind": kind, "at": _stamp(now), "until": _stamp(now + timedelta(days=UNDO_DAYS)),
+                "files": files}, **extra)
+    _write_json(os.path.join(_undo_dir(d), cid + ".json"), doc)
+    return doc
+
+
+def _raw(d, key):
+    return _read_json(os.path.join(d, "schedule", file_of(key)))
+
+
+def forgotten(code, gloss, now=None):
+    """The words forgotten recently that can be brought back on this device: [{"id", "at", "until", "key", "head",
+    "meaning", "units", "since": a schedule of the word is here again (studied since: bringing back leaves it),
+    "here_only"}], newest first."""
+    now = _clock(now)
+    d = pair_dir(code, gloss)
+    out = []
+    with _lock(d):
+        for doc in _copies(d, now):
+            if doc.get("kind") != "forget":
+                continue
+            names = list((doc.get("files") or {}))
+            since = any(os.path.isfile(os.path.join(d, "schedule", n)) for n in names)
+            out.append({"id": doc["id"], "at": doc.get("at"), "until": doc.get("until"), "key": doc.get("key"),
+                        "head": doc.get("head") or doc.get("key"), "meaning": doc.get("meaning") or "",
+                        "units": len(names), "since": since, "here_only": bool(doc.get("here_only"))})
+    return out
+
+
+def resets(code, gloss, now=None):
+    """What the pair's page says of resets -> {"here": the newest reset made on this device that can be brought back
+    ({"id", "at", "until", "words", "here_only"}) or None, "elsewhere": a reset made on another device, which can
+    be undone there ({"at", "by"}) or None}."""
+    now = _clock(now)
+    d = pair_dir(code, gloss)
+    with _lock(d):
+        mine = [x for x in _copies(d, now) if x.get("kind") == "reset"]
+    here = None
+    if mine:
+        x = mine[0]
+        here = {"id": x["id"], "at": x.get("at"), "until": x.get("until"), "words": int(x.get("words") or 0),
+                "added": int(x.get("added") or 0), "here_only": bool(x.get("here_only"))}
+    mark = _pair(code, gloss).get("reset")
+    elsewhere = None
+    if isinstance(mark, dict) and mark.get("id") and not any(x["id"] == mark["id"] for x in mine):
+        until = _parse(mark.get("until")) if mark.get("until") else None
+        if until is not None and until > now:
+            elsewhere = {"at": mark.get("at"), "by": mark.get("by") or "another device"}
+    return {"here": here, "elsewhere": elsewhere}
+
+
+def forget_plan(code, gloss, key, unit=None):
+    """What "Forget this word" would delete -> {"key", "head", "units": [keys], "answers", "uids", "known": a word the
+    placement test counted as known, with nothing to forget}."""
+    word = _base(key or "")
+    d = pair_dir(code, gloss)
+    with _lock(d):
+        every = _schedules(d)
+    units = sorted(k for k in every if _base(k) == word and (unit is None or k == unit))
+    heads = [every[k].get("head") for k in units if every[k].get("head")]
+    return {"key": word, "head": heads[0] if heads else word, "units": units,
+            "answers": sum(len(every[k].get("history") or []) for k in units),
+            "uids": [_uid(code, gloss, k) for k in units]}
+
+
+def forget(code, gloss, key, unit=None, now=None, quiet=None):
+    """FORGET ONE WORD: delete its schedule files (every sense of it, or the one `unit`), so the word is new again.
+    A copy goes first into undo/ (bring_back, for UNDO_DAYS days).  `quiet(uids, do)`: on this device only -- the
+    sync records the deletion with no change of this install's (syncexchange.change_quietly); None: the deletion
+    is an ordinary one, a tombstone every partner takes.  -> {"state": "ok", "key", "forgot": units, "copy",
+    "until"}"""
+    now = _clock(now)
+    word = _base((key or "").strip())
+    if not word:
+        raise WordsError("which word?")
+    d = pair_dir(code, gloss)
+    with _lock(d):
+        every = _schedules(d)
+        units = sorted(k for k in every if _base(k) == word and (unit is None or k == unit))
+        if not units:
+            raise WordsError("that word has no schedule to forget")
+        files = {file_of(k): _raw(d, k) for k in units}
+        files = {n: v for n, v in files.items() if v is not None}
+        head = next_of(every[k].get("head") for k in units) or word
+        c = _open_pack(code, gloss)
+        try:
+            pw = _pack_words(c, code, gloss, [word]).get(word) if c is not None else None
+        finally:
+            if c is not None:
+                c.close()
+        meaning = next_of(((every[k].get("added") or {}).get("meaning") if isinstance(every[k].get("added"), dict)
+                           else None) for k in units) or (pw[1][0] if pw and pw[1] else "")
+        copy = _new_copy(d, "forget", now, files, key=word, head=(pw[0] if pw else head), meaning=meaning,
+                         here_only=quiet is not None)
+        paths = [os.path.join(d, "schedule", n) for n in files]
+
+        def do():
+            for p in paths:
+                try:
+                    os.unlink(p)
+                except FileNotFoundError:
+                    pass
+                if synctouch is not None:
+                    synctouch.touch(p)
+        if quiet is not None:
+            quiet([_uid(code, gloss, k) for k in units], do)
+        else:
+            do()
+    return {"state": "ok", "key": word, "forgot": units, "copy": copy["id"], "until": copy["until"]}
+
+
+def reset_plan(code, gloss):
+    """What "Reset this pair…" would do, in numbers -> {"words": studied words forgotten, "units", "added": words
+    added by hand that go back to waiting, "waiting": added words still waiting (they stay), "placement": the marker
+    is taken away, "uids": the sync units the reset changes}."""
+    d = pair_dir(code, gloss)
+    with _lock(d):
+        every = _schedules(d)
+    gone, back, waiting = set(), set(), set()
+    units = []
+    for k, s in every.items():
+        if _choice_only(s):
+            continue
+        added = isinstance(s.get("added"), dict)
+        if added and not s.get("history") and (s.get("state") or {}).get("state", "new") == "new":
+            waiting.add(_base(k))
+            continue
+        units.append(k)
+        (back if added else gone).add(_base(k))
+    gone -= back
+    return {"words": len(gone), "added": len(back), "waiting": len(waiting - back - gone), "units": len(units),
+            "placement": bool(placement_rank(code, gloss)),
+            "uids": sorted(_uid(code, gloss, k) for k in units)}
+
+
+def _waiting_again(s):
+    """A word added by hand, sent back to waiting by a reset: its own mark, head and choice kept, its schedule
+    new and its answers gone."""
+    keep = {k: s[k] for k in ("key", "head", "trans", "added", "form1") if k in s}
+    return dict(keep, level=None, rank=None, introduced=None, state=srs.new_state(), history=[])
+
+
+def reset(code, gloss, now=None, quiet=None, by=""):
+    """RESET THE PAIR: every schedule goes (the words added by hand go back to waiting) and the placement marker is
+    taken away, so the pair starts from the beginning, the placement test included.  Kept: the practice pack, the
+    pair's other settings, the sentences flagged as bad, a word's choice of form 1.  The copy goes first (undo/).
+    `quiet` as forget's: on this device only -- the placement marker is then hidden here (here.json) instead of
+    taken out of pair.json, which would travel.  `by`: this device's name, written with the reset into pair.json so
+    another device can say where it can be undone.  -> {"state": "ok", "words", "added", "placement", "copy",
+    "until"}"""
+    now = _clock(now)
+    d = pair_dir(code, gloss)
+    with _lock(d):
+        every = _schedules(d)
+        plan = reset_plan(code, gloss)
+        units = [k for k, s in every.items() if _uid(code, gloss, k) in set(plan["uids"])]
+        files = {file_of(k): _raw(d, k) for k in units}
+        files = {n: v for n, v in files.items() if v is not None}
+        pair = _pair(code, gloss)
+        placement = pair.get("placement") if plan["placement"] else None
+        copy = _new_copy(d, "reset", now, files, words=plan["words"], added=plan["added"], placement=placement,
+                         here_only=quiet is not None)
+
+        def do():
+            for k in units:
+                p = os.path.join(d, "schedule", file_of(k))
+                s = files.get(file_of(k))
+                if s is not None and isinstance(s.get("added"), dict):
+                    _write_json(p, _waiting_again(s))
+                    continue
+                try:
+                    os.unlink(p)
+                except FileNotFoundError:
+                    pass
+                if synctouch is not None:
+                    synctouch.touch(p)
+        if quiet is not None:
+            quiet([_uid(code, gloss, k) for k in units], do)
+            here = _here(d)
+            here["reset_at"] = _stamp(now)
+            _write_json(os.path.join(d, HERE_FILE), here)
+        else:
+            do()
+            pair.pop("placement", None)
+            pair["reset"] = {"id": copy["id"], "at": copy["at"], "until": copy["until"], "by": by or ""}
+            _write_json(os.path.join(d, "pair.json"), pair)
+    return {"state": "ok", "words": plan["words"], "added": plan["added"], "placement": plan["placement"],
+            "copy": copy["id"], "until": copy["until"]}
+
+
+def bring_back(code, gloss, copy_id, now=None):
+    """BRING BACK a reset or a forgotten word from its copy, on the device where it was done.  A word studied again
+    since (a schedule with an answer is here now, from this device or through sync) is left as it is now, and
+    counted; a word added by hand that the reset sent back to waiting gets its schedule back.  The placement
+    marker comes back unless a placement test was taken since.  The files are written as any change is, so sync
+    carries them over the deletions that went out (docs/sync.md "Bringing back a reset").  The copy is then
+    thrown away.  -> {"state": "ok", "kind", "back": words, "left": words studied since, "placement": bool}"""
+    now = _clock(now)
+    if not isinstance(copy_id, str) or not _UNDO_ID.match(copy_id):
+        raise WordsError("which copy?")
+    d = pair_dir(code, gloss)
+    with _lock(d):
+        doc = next_of(x for x in _copies(d, now) if x.get("id") == copy_id)
+        if doc is None:
+            raise WordsError("there is nothing to bring back: a copy is kept %d days on the device where it was "
+                             "made" % UNDO_DAYS)
+        back, left = set(), set()
+        for name, sched in sorted((doc.get("files") or {}).items()):
+            key = key_of(name)
+            if key is None or not isinstance(sched, dict):
+                continue
+            now_s = _raw(d, key)
+            if now_s is not None and (now_s.get("history") or ((now_s.get("state") or {}).get("state")
+                                                               not in (None, "new"))):
+                left.add(_base(key))
+                continue
+            _write_json(os.path.join(d, "schedule", name), sched)
+            back.add(_base(key))
+        back -= left
+        placed = False
+        if doc.get("kind") == "reset":
+            pair = _pair(code, gloss)
+            cur = pair.get("placement") or {}
+            cur_at = _parse(cur.get("at")) if cur.get("at") else None
+            since = cur_at is not None and cur_at > _parse(doc["at"])
+            if doc.get("here_only"):
+                here = _here(d)
+                if here.pop("reset_at", None) is not None:
+                    _write_json(os.path.join(d, HERE_FILE), here)
+                placed = bool(doc.get("placement")) and not since
+            else:
+                changed = False
+                if isinstance(doc.get("placement"), dict) and not since:
+                    pair["placement"] = doc["placement"]
+                    placed = changed = True
+                if isinstance(pair.get("reset"), dict) and pair["reset"].get("id") == doc["id"]:
+                    pair.pop("reset")
+                    changed = True
+                if changed:
+                    _write_json(os.path.join(d, "pair.json"), pair)
+        try:
+            os.unlink(os.path.join(_undo_dir(d), doc["id"] + ".json"))
+        except OSError:
+            pass
+    return {"state": "ok", "kind": doc.get("kind"), "back": len(back), "left": len(left), "placement": placed}
 
 
 # ---------------------------------------------------------------- a word's page
