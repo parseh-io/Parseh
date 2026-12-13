@@ -194,14 +194,88 @@ try {
     await (touch ? page.locator('#study-stage .ex-option[data-correct="1"]').tap() : page.locator('#study-stage .ex-option[data-correct="1"]').click());
     await (touch ? page.locator('#btn-check').tap() : page.locator('#btn-check').click());
     await verdict(page, /^Right/);
+    if (touch) {
+      // where the verdict stands after Check on a longer page: just above the bar (lib/words.js verdictInView)
+      await sleep(800);
+      await page.evaluate(() => {
+        const last = document.querySelector('[data-wd-self-rate]') || document.querySelector('#study-result');
+        scrollBy(0, last.getBoundingClientRect().bottom - (document.querySelector('.dk-answerbar').getBoundingClientRect().top - 12));
+      });
+    }
     for (const n of [0, 1]) {
       await page.keyboard.press('Escape');
       await (touch ? helps.nth(n).tap() : helps.nth(n).click());
       const head = await until(() => page.locator('[data-wd-cloud] .wd-cloud-word').first().textContent().catch(() => ''), 8000, 'the cloud');
       eq(head, 'سفارش دادن', `${kind}: after the answer a tap on ${n ? 'دادم' : 'سفارش'} opens the compound's entry`);
       eq(await helps.evaluateAll(xs => xs.map(x => x.getAttribute('aria-expanded'))), ['true', 'true'], `${kind}: its pieces marked`);
+      if (touch) {
+        // the tap opens or closes the help's line above the verdict: the verdict and the line under it still end above
+        // the fixed answer bar (tests/words_door.mjs "the verdict in view"; the builder's app picture had the bar
+        // cutting "Not quite. The answer:" in half after a help was tapped)
+        await sleep(1200);
+        const m = await page.evaluate(() => {
+          const bar = document.querySelector('.dk-answerbar').getBoundingClientRect().top;
+          const last = document.querySelector('[data-wd-self-rate]') || document.querySelector('#study-result');
+          const top = Math.max(0, ...[...document.querySelectorAll('.m-topbar, .topbar')].map(b => b.getBoundingClientRect().bottom));
+          return {bar: Math.round(bar), end: Math.round(last.getBoundingClientRect().bottom),
+                  piece: Math.round(document.querySelectorAll('#study-stage .wd-help')[0].getBoundingClientRect().top), top: Math.round(top)};
+        });
+        assert(m.end <= m.bar && m.piece >= m.top, `${kind}: after the tap the verdict ends above the answer bar, the piece below the top bar: ` + JSON.stringify(m));
+      }
     }
     await shot(page, `bridge-e-tap-after-${kind}`);
+    await ctx.close();
+  }
+
+  /* ---------------- e2) a one-word help tapped after the answer, on a phone ---------------- */
+  console.log('e2) a help of one word, tapped after the answer: its line opens above the verdict, the verdict stays above the bar');
+  {
+    let r = null;
+    for (let k = 0; k < 60 && !r; k++) {
+      await Deno.writeTextFile(`${dir}/schedule/${fileOf('دیروز')}`, JSON.stringify(SCHED.mature('دیروز', k)));
+      const got = (await env.api('/words/api/next', {code: 'fa', gloss: 'en', filter: {}})).json;
+      if (got && got.unit === 'دیروز' && got.form === 5 && (got.help || []).length) r = got;
+    }
+    assert(r, 'the meaning choice of دیروز with its help drawn again');
+    const ctx = await ctxOf(browser, B, 'phone');
+    const page = await ctx.newPage();
+    env.watch(page, 'fa one-word help');
+    // the same sentence's help as a help of one word (its first piece): what a word that is no compound has
+    await page.route('**/words/api/next', async route => {
+      const resp = await route.fetch();
+      const j = await resp.json();
+      for (const h of j.help || []) { delete h.pieces; delete h.compound; }
+      await route.fulfill({response: resp, json: j});
+    });
+    await page.goto(`${B}/words/fa-en/study`);
+    await until(() => cur(page), 10000, 'the exercise');
+    const help = page.locator('#study-stage .wd-help');
+    eq(await help.allTextContents(), ['سفارش'], 'one word marked');
+    await page.locator('#study-stage .ex-option[data-correct="1"]').tap();
+    await page.locator('#btn-check').tap();
+    await verdict(page, /^Right/);
+    await sleep(800);
+    await page.evaluate(() => {
+      const last = document.querySelector('[data-wd-self-rate]') || document.querySelector('#study-result');
+      scrollBy(0, last.getBoundingClientRect().bottom - (document.querySelector('.dk-answerbar').getBoundingClientRect().top - 12));
+    });
+    await help.tap();
+    await until(() => page.locator('.wd-help-says').first().isVisible(), 5000, 'the help\'s line');
+    await sleep(1200);
+    const m = await page.evaluate(() => {
+      const bar = document.querySelector('.dk-answerbar').getBoundingClientRect().top;
+      const last = document.querySelector('[data-wd-self-rate]') || document.querySelector('#study-result');
+      const top = Math.max(0, ...[...document.querySelectorAll('.m-topbar, .topbar')].map(b => b.getBoundingClientRect().bottom));
+      return {bar: Math.round(bar), end: Math.round(last.getBoundingClientRect().bottom),
+              word: Math.round(document.querySelector('#study-stage .wd-help').getBoundingClientRect().top), top: Math.round(top),
+              res: Math.round(document.querySelector('#study-result').getBoundingClientRect().top), y: Math.round(scrollY),
+              said: document.querySelector('#study-result').textContent.trim().slice(0, 30), vh: innerHeight};
+    });
+    assert(m.end <= m.bar && m.res >= m.top && m.word >= m.top, 'phone: the line opened, the verdict still ends above the answer bar and the word stays in view: ' + JSON.stringify(m));
+    // the screen as the learner sees it (a full-page capture lays the fixed bar where the first screen had it)
+    if (Deno.env.get('WORDS_SHOTS')) await page.screenshot({path: `${Deno.env.get('WORDS_SHOTS')}/chromium-bridge-e2-one-word-after-screen.png`});
+    // (taken first: the full-page capture leaves the page at its top)
+    await shot(page, 'bridge-e2-one-word-after');
     await ctx.close();
   }
 
