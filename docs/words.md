@@ -2131,7 +2131,8 @@ computer or device when asked, through the translators' seam (`lib/translators.p
   tap below, as before. `stageText()` still strips `[data-wd-machine]`, so a stored reading never reaches the list of
   bad sentences.
 - **The pair's page**: `state()["pack_machine"]` = `wordmachine.state(code, gloss)` = `{count, of, by, bytes,
-  current, can, again, translator, why, fetched_from, task, kept}` or null without a pack. The card
+  current, can, again, translator, why, fetched_from, task, kept, before}` or null without a pack (`before`, a0.8.4:
+  the pack's `rules` below 3, assembled before a0.8.3 made the readings with it; said on every install). The card
   `data-wd-machine-card` is drawn where `machine` or `pack_machine` is, and says first (`data-wd-pack-machine`:
   `here` | `none` | `none-needed`) whether the pack carries readings, of how many sentences, by whom, on which day
   and computer, and the room they take; where they are made (`data-wd-pack-machine-where`, a device or a fetched

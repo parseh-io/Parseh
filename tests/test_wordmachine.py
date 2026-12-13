@@ -176,6 +176,39 @@ class Machine(unittest.TestCase):
         with self.assertRaises(wordmachine.MachineError):
             wordmachine.make("it", "en", say=lambda *_: None)
 
+    def test_a_pack_assembled_before_the_readings_says_so(self):
+        """a0.8.4 (the machine card's wording): `before` -- the pack was built by rules below 3, before a0.8.3 made its
+        readings at assembly, so the pair's card says they come from the button (the owner: "Keep the button") -- on
+        this computer, on a pack fetched from another, and on a device."""
+        import syncpacks
+        import wordmachine
+        import wordpack
+
+        def rules(n):
+            c = sqlite3.connect(self.path)
+            if n is None:
+                c.execute("DELETE FROM meta WHERE key = 'rules'")
+            else:
+                c.execute("INSERT OR REPLACE INTO meta VALUES ('rules', ?)", (str(n),))
+            c.commit()
+            c.close()
+        rules(wordpack.PACK_RULES)
+        self.assertIs(wordmachine.state("it", "en")["before"], False)
+        rules(3)
+        self.assertIs(wordmachine.state("it", "en")["before"], False, "a0.8.3's rules made the readings at assembly")
+        rules(2)
+        self.assertIs(wordmachine.state("it", "en")["before"], True)
+        rules(None)
+        self.assertIs(wordmachine.state("it", "en")["before"], True, "a pack built before the rules were counted")
+        c = sqlite3.connect(self.path)
+        c.execute("INSERT OR REPLACE INTO meta VALUES ('fetched_from', 'the office')")
+        c.execute("INSERT OR REPLACE INTO meta VALUES ('fetched_from_id', 'abc')")
+        c.commit()
+        c.close()
+        self.assertIs(wordmachine.state("it", "en")["before"], True, "a fetched pack says it too")
+        syncpacks.is_device = lambda: True
+        self.assertIs(wordmachine.state("it", "en")["before"], True, "and so does a device")
+
     def test_none_on_a_device_nor_on_a_pack_made_elsewhere(self):
         import syncpacks
         import wordmachine
