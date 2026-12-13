@@ -29,7 +29,8 @@ A reading is taken only when it is the sound of that very form, and by default o
 the word BY THE SENTENCE (CONTEXTUAL) and every candidate left for it sounds the same
 (`READING_FIRST_CANDIDATE` relaxes it to the first candidate).  The line keeps the dictionary's conventions:
 Arabic without case endings (the pausal form: the stem as Farahidi gives it, without its case vowel), Persian
-without the ezafe, the letters of lib/translit.py.
+without the ezafe (the line adds it after the word's sound where it is sure: lib/wordezafe.py, a0.8.4), the letters
+of lib/translit.py.
 """
 import re
 import unicodedata

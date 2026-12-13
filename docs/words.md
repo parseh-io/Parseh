@@ -1688,9 +1688,9 @@ As built (lane D):
   می‌دهد `mi-dahad`, نیروها `niruhā`, بيتها `bayt-hā`, والشمس `wa-š-šams`. Only through an entry the lookup found
   the word under, where it found one (پست, a word with no sound, is not پس `pas` with -at put back); two sounds at
   that depth, or a sound the table cannot say there (an enclitic after a vowel; a ی after a vowel, the ezafe's
-  glide or the indefinite, written alike), leave the gap. Persian has no ezafe in the line (a word written with
-  its glide, نیروهای, keeps its gap: a sound without the ی is a word whose last letter is not said, and the
-  evaluation's check counts it so); Arabic has no case endings (a hyphen stands where the case vowel before a
+  glide or the indefinite, written alike), leave the gap. Persian's ezafe is said only where it is sure
+  ("The ezafe", below; a0.8.4); without it a word written with its glide, نیروهای, keeps its gap (a sound
+  without the ی is a word whose last letter is not said, and the evaluation's check counts it so); Arabic has no case endings (a hyphen stands where the case vowel before a
   pronoun is not said: bayt-hā; Arabic's -ī and -ka/-ki are not in the table, being too often no pronoun or
   unvowelled). (3) Otherwise one gap `…` at the word's place, distinct from the answer's `＿＿`/`___`; the study page
   puts a title on it (`words.js` `markUnread`, `[data-wd-unread]`: "A word not read: neither the dictionary nor the
@@ -1721,6 +1721,43 @@ As built (lane D):
 - "Mature" is Anki's: a review interval of 21 days or more. `reading`: `cards` (on the cards), `always`
   (also after a meaning choice), `off`.
 - `judge`'s `near` holds the synonyms (`syn`) and the word's other forms: right, but another word is wanted.
+- **The ezafe** (a0.8.4; TODOs/PROMPT-a0.8.4-words-persian-ezafe.md; `wordgen.ezafe_sound`, lib/wordezafe.py). Persian
+  only, and its varieties. The line writes it after the word's own sound as the books' romanisation does (docs/lang/fa.md):
+  `-e` after a consonant, `-ye` after a vowel (ketāb-e xub, xāne-ye man, sedā-ye mard). It has two sources, and the
+  line's rule holds for both: a wrong sound is worse than a gap.
+  - **Written signs** (`RULE_TRANSLIT_EZAFE_WRITTEN`, on): a kasra (U+0650) at the end of a word, ۀ (U+06C0), or ه
+    with the hamza above (U+0654). Sure, and rare in the corpora. Drawn where the line is made, with no analyzer, so
+    every pack on every install has them, the app's included once it pins a0.8.4. A ۀ word the dictionary does not
+    hold as written is read through its ه (خانۀ: خانه `xāne`, then -ye).
+  - **The parse** (`RULE_TRANSLIT_EZAFE_PARSED`, on): where the Persian analyzer (UDPipe, `persian-seraji`) is
+    installed on the computer that assembles the pack, the builder parses each sentence once (`wordezafe.parsed_ezafe`)
+    and keeps the places where a word takes the ezafe in the table `ezafe (src_h, at)`: `src_h` is
+    `wordgen.sentence_hash(src)` as for `reading`, `at` the offset in `src` of the END of the word that takes it.
+    The line reads them (`wordgen.pack_ezafe`) and a word whose end in the sentence is one of them takes it; a word the
+    dictionary reads as one with the next (a fixed phrase, آب انبار) is not split by it. Additive: no rise of
+    `PACK_RULES` or of the format; a pack without the table is drawn without it, and an older Parseh ignores it. Old
+    packs get it when they are assembled again; nothing starts by itself.
+  - **The rule over the parse** (`wordezafe.ezafe_ends`, checked against the model's own parses of the corpus): a
+    NOUN, PROPN, ADJ or PRON takes the ezafe when a word after it depends on it as `amod`, `nmod:poss` or `nmod`, that
+    word a NOUN, PROPN, ADJ, PRON or NUM with no `case` of its own (an nmod with an adposition is a prepositional
+    phrase). The chain: the head and its modifiers, each with its own dependents, follow one another without a gap,
+    and the last word of every piece but the last takes it (xāne-ye bozorg-e pedaram); the chain stops at the first
+    piece that does not follow on. Never across a punctuation mark; never on a word whose last part is a clitic the
+    parser split off (پدرم); never on the indefinite (ه‌ای, ـیی, a ی after a consonant its lemma has not); never on a
+    superlative (ـترین), which stands before its noun; never before an adjective that is the last word before a copula
+    (کتاب خوب است, "the book is good", which the model often parses as amod), nor a noun or adjective that is the last
+    word before a verb (به پلیس گزارش کرد: a light verb's noun the model parses as nmod); never through بعد, قبل, پیش
+    (یک سال بعد). `flat` makes none: the model gives it to a name (علی رضایی, said without it) as well as to شهر تهران
+    (said with it), so it is missed rather than guessed. ها or های written apart after its noun (مرغ های) is that
+    noun's: the model makes it a word of its own.
+  - **The ی after ا or و** (صدای, نیروهای, مرغ های, دانشجوی, خانه‌ی) is the ezafe's glide or the indefinite -i,
+    written alike: it is taken for the ezafe only where the parse says so, and then the word is said without it, with
+    -ye (sedā-ye, niru-hā-ye). Without the parse it stays what it was (a gap, or the dictionary's sound of the word).
+  - **A gap stays a gap** (never `…-e`), and **the answer's gap** (`___`) never carries one: the word before it keeps
+    its own. A word with both a written sign and the parse takes it once, and a sound that already ends in it (the
+    dictionary's خانهٔ `xāne-ye`) is not given it twice. Forms 3 and 4 have no line.
+  - **The check by reading** (D): a low-effort reader counted right, wrong and missing ezafe on 100 lines of a real
+    pack: TODOs/IMPLEMENTED-words-persian-ezafe.md.
 - **A word on its own shows the dictionary's gloss first** (a0.8.3, fixes.md 7 `gloss-first`,
   `RULE_GLOSS_FIRST`, on): forms 6 to 8 and a match's meaning (`word_alone_meanings`): `word.gloss` (never a
   usage note), then the translations that are a dictionary line's (`trans.dict_sense` >= 0) and not already a
