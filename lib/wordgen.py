@@ -181,6 +181,12 @@ RULE_TRANSLIT_LEMMA_GAP = True
 RULE_TRANSLIT_AFFIX_SOUNDS = True
 # ... and, before the table, by the reading the analyzer gave it when the pack was assembled (the pack's `reading`)
 RULE_TRANSLIT_PACK_READINGS = True
+# a0.8.4 the Persian ezafe (TODOs/PROMPT-a0.8.4-words-persian-ezafe.md, A): where the sentence writes it -- a kasra at
+# a word's end, ۀ, ه with the hamza above -- the line writes it after the word's own sound, -e, or -ye after a vowel
+RULE_TRANSLIT_EZAFE_WRITTEN = True
+# ... (B): and where the parser found it when the pack was assembled (the pack's `ezafe`; lib/wordezafe.py), the ی
+# written after ا or و (صدای) taken for the ezafe's glide only there
+RULE_TRANSLIT_EZAFE_PARSED = True
 MARK_COLOUR = "crimson"        # the word asked about in a meaning choice (a segmented colour run)
 
 
@@ -1924,6 +1930,87 @@ def pack_readings(pack, src):
         return {}
 
 
+def pack_ezafe(pack, src):
+    """{end offset} of the words of sentence `src` the parser found taking the ezafe when the pack was assembled (the
+    pack's `ezafe` table, lib/wordezafe.py); empty for a pack assembled without the Persian analyzer, or before
+    a0.8.4."""
+    if pack is None or not RULE_TRANSLIT_EZAFE_PARSED:
+        return set()
+    try:
+        return {at for (at,) in pack.execute("SELECT at FROM ezafe WHERE src_h = ?", (sentence_hash(src),))}
+    except Exception:                                            # an older pack has no such table
+        return set()
+
+
+_KASRA, _HAMZA_ABOVE, _HEH_HAMZA = "\u0650", "\u0654", "\u06c0"
+_EZAFE_SAID = ("-e", "-ye")
+
+
+def _glide(word):
+    """Does `word` end in a ی after a vowel (صدای, نیروهای, مرغ های, دانشجوی, خانه‌ی): the ezafe's glide, or the
+    indefinite -i, written alike?  ه‌ای (خانه‌ای) and ـیی (صدایی) are the indefinite's alone."""
+    w = (word or "").rstrip()
+    if len(w) < 2 or not w.endswith(("ی", "ي")):
+        return False
+    before = w[:-1]
+    if before.endswith("\u200c"):
+        return before[:-1].endswith("ه")                         # خانه‌ی
+    if before.endswith("ا"):
+        return not before[:-1].endswith(("ه\u200c", "ه "))      # not خانه‌ای
+    return before.endswith("و")
+
+
+def word_sound(code, word):
+    """The sound of one word alone, as the line reads it (its own from the dictionary, else the table of affix
+    sounds), or "": for the word an ezafe is written on (خانه of خانۀ, صدا of صدای)."""
+    L = languages.get_or_default(code)
+    try:
+        import lookup                                            # noqa: E402
+        if not word or not lookup.available(L.code):
+            return ""
+        res = lookup.look_up(L.code, word) or {}
+        ws = [w for w in res.get("words") or () if (w.get("word") or "").strip()]
+        if len(ws) != 1 or lookup._bare(ws[0]["word"], L) != lookup._bare(word, L):
+            return ""
+        hits = ws[0].get("hits") or ()
+        sound = own_sound(ws[0], hits[0] if hits else {}, code)
+        if any(L.has_script(ch) for ch in sound):
+            sound = ""
+        return sound or unread_sound(code, word, 0, ws[0])
+    except Exception:                                            # a reading is a help, never a fault
+        return ""
+
+
+def ezafe_sound(code, word, sound, parsed=False):
+    """THE WORD'S SOUND WITH THE EZAFE where it takes one, else `sound` as it is (Persian only).  `word` is the word as
+    the sentence writes it (its trailing punctuation off), `sound` the line's sound of it ("" is a gap, and stays
+    one: never `…-e`), `parsed` whether the pack's parse found it taking the ezafe (B).  Written signs (A): a kasra
+    at its end, ۀ, ه with the hamza above.  A ی after ا or و is the ezafe's glide only where the parse says so: the
+    sound is then the word's without it (صدا sedā), and the glide is said as -ye.  -e after a consonant, -ye after
+    a vowel, as the books' romanisation writes it; a sound that already ends in it (the dictionary's خانهٔ
+    xāne-ye) is not given it twice."""
+    if languages.get_or_default(code).code != "fa":
+        return sound
+    w = (word or "").rstrip()
+    sign = RULE_TRANSLIT_EZAFE_WRITTEN and (w.endswith((_KASRA, _HEH_HAMZA)) or w.endswith("ه" + _HAMZA_ABOVE))
+    parsed = RULE_TRANSLIT_EZAFE_PARSED and bool(parsed)
+    if not (sign or parsed):
+        return sound
+    import wordsound                                             # noqa: E402
+    if not sign and _glide(w):
+        # the word's sound without its ی: the dictionary's of the word before it, or the line's own where that
+        # already leaves the ی unsaid (مرغ های morq-hā)
+        own = sound if sound and wordsound._ends_in_vowel(sound) and not sound.endswith("i") else ""
+        sound = word_sound(code, w[:-1].rstrip("\u200c ")) or own
+    elif sign and not sound and not w.endswith(_KASRA):
+        sound = word_sound(code, w[:-1] + "ه" if w.endswith(_HEH_HAMZA) else w[:-1])
+    if not sound or not sound.strip():
+        return sound
+    if sound.endswith(_EZAFE_SAID):
+        return sound
+    return sound + ("-ye" if wordsound._ends_in_vowel(sound) else "-e")
+
+
 def own_sound(w, h, code):
     """THE SOUND OF THE WORD AS WRITTEN IN THE SENTENCE, from lookup's answer for it (`w`, one of look_up's words, and
     `h`, its first hit), or "" -- a gap in the line -- where the dictionary says only another form's sound
@@ -1942,13 +2029,16 @@ def own_sound(w, h, code):
     return h.get("translit") or ""
 
 
-def sentence_reading(code, text, blank=None, readings=None):
+def sentence_reading(code, text, blank=None, readings=None, ezafe=None):
     """{"reading", "translit"} of a target sentence, each one line or "": the words'
     readings (kana) and transliterations, the punctuation of the sentence kept between
     them.  `blank` = (at, len), or a list of them (every piece of a compound a cloze
     blanks): the words that overlap a blank are one gap instead, so a cloze's line
-    never says the answer.  A transliteration that knows fewer than
-    two words in three is no help and is not given."""
+    never says the answer, nor an ezafe on it.  A transliteration that knows fewer than
+    two words in three is no help and is not given.  `ezafe`, {end offset}: the words the
+    pack's parse found taking the Persian ezafe (pack_ezafe); the written ones need none
+    (ezafe_sound)."""
+    ez = ezafe or ()
     toks = (sentence_tokens(code, text, readings) if readings else sentence_tokens(code, text)) or []
     if not toks:
         return {"reading": "", "translit": ""}
@@ -1962,9 +2052,24 @@ def sentence_reading(code, text, blank=None, readings=None):
         """What lies between two words the reader gave: punctuation as written, and a word nobody
         read (a dictionary that skipped it) as itself in the reading and a "…" in the line."""
         nonlocal words_n, known, gap
-        for m in re.finditer(r"\S+", text[lo_at:hi_at]):
-            piece = m.group(0)
-            if blanks and blanked(lo_at + m.start(), lo_at + m.end()):
+        pieces = list(re.finditer(r"\S+", text[lo_at:hi_at]))
+        k = 0
+        while k < len(pieces):
+            m = pieces[k]
+            # a word of two pieces the dictionary answered once (مرغ های): said again as itself
+            for j in (2, 1):
+                if k + j < len(pieces):
+                    two = text[lo_at + m.start():lo_at + pieces[k + j].end()]
+                    if two.rstrip(".,;:!?،؛؟。、") in said_as and not (
+                            blanks and blanked(lo_at + m.start(), lo_at + pieces[k + j].end())):
+                        span_end = pieces[k + j].end()
+                        k += j
+                        break
+            else:
+                span_end = m.end()
+            k += 1
+            piece = text[lo_at + m.start():lo_at + span_end]
+            if blanks and blanked(lo_at + m.start(), lo_at + span_end):
                 if not gap:
                     reading.append(BLANK_READING)
                     translit.append(BLANK_TRANSLIT)
@@ -1976,6 +2081,7 @@ def sentence_reading(code, text, blank=None, readings=None):
                 # the dictionary answers a word once: the same word again says the same
                 core = piece.rstrip("".join(ch for ch in piece if unicodedata.category(ch)[0] not in "LNM"))
                 rd, tr = said_as.get(core, ("", ""))
+                tr = ezafe_sound(code, core, tr, lo_at + m.start() + len(core) in ez)
                 tail = piece[len(core):]
                 reading.append((rd or core) + tail)
                 if tr:
@@ -2010,6 +2116,7 @@ def sentence_reading(code, text, blank=None, readings=None):
         while core and unicodedata.category(core[-1])[0] not in "LNM":
             trail, core = core[-1] + trail, core[:-1]
         reading.append(_clean(rd) + (trail if not rd.endswith(trail) else ""))
+        tr = ezafe_sound(code, core, tr, start + len(core) in ez)
         if tr:
             known += 1
             translit.append(_clean(tr) + trail.translate(_LATIN_PUNCT))
@@ -2460,10 +2567,11 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
         # whole sentence have none (it would give the order, or the answer, away).
         said = {"reading": "", "translit": ""}
         if form in (1, 2, 5) and cfg.get("reading", "cards") != "off" and L.script != "latin":
-            said = sentence_reading(code, src, gaps if form in (1, 2) else None, pack_readings(pack, src))
+            said = sentence_reading(code, src, gaps if form in (1, 2) else None, pack_readings(pack, src),
+                                    pack_ezafe(pack, src))
             if form in (1, 2) and said["translit"]:
                 # THE LINE WHOLE ONCE IT IS ANSWERED (the phase-2 review's B 20): the gap's sound, never before
-                whole = sentence_reading(code, src, None, pack_readings(pack, src))["translit"]
+                whole = sentence_reading(code, src, None, pack_readings(pack, src), pack_ezafe(pack, src))["translit"]
                 if whole and whole != said["translit"]:
                     ex["after"]["translit"] = whole
         read_fields = [("reading", said["reading"]), ("transliteration", said["translit"])]
@@ -2730,6 +2838,10 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
                 ["- [%s] %s" % ("x" if ok else " ", _tl(v)) for v, ok in opts])
             ex["answer"] = head
             ex["accept"] = [fold(head, code)]
+            # THE OPTIONS' WORDS AND KEYS, FOR AFTER THE ANSWER (a0.8.4): each opens its own entry (lib/words.js
+            # pictureOpen), by its key -- a compound its own, never its first piece
+            ex.setdefault("after", {})["words"] = [{"text": t, "key": k} for t, k in
+                                                   zip(said, [word["key"]] + [k for _v, k in others])]
         picture_used = pic
     if own and s is not None and ex["origin"].get("source") != "added" \
             and _clean(added["meaning"]) in ex["markdown"]:

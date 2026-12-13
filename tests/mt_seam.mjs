@@ -486,8 +486,13 @@ let desk = await ctxOf(false, false);
   const card = pair.locator('[data-wd-machine-card]');
   eq(await card.locator('[data-wd-mach-said]').getAttribute('data-mach'), 'here', 'the pair\'s page: the model is here');
   assert((await card.innerText()).includes(NAME) && (await card.innerText()).includes('CC0 (a test fixture)'), 'named, with its licence');
-  assert(/Where the practice pack carries no reading of a sentence, one is made on this computer when you ask for it, and kept nowhere/
-           .test(await card.innerText()), 'and it says a reading the pack does not carry is made when asked, and kept nowhere');
+  // a0.8.4 (the owner's question of 2026-12-12): the rule first -- made when the pack is assembled, kept in it -- then
+  // the exception, a reading made here on a press where the pack has none, kept nowhere; then the help after the answer
+  const how = await card.locator('[data-wd-mach-how]').innerText();
+  assert(how.startsWith('A practice pack’s machine readings are made when the pack is assembled, by the translator of the computer that assembles it, and kept in the pack.')
+         && /reads a sentence on this computer when you ask for it, and keeps that reading nowhere\./.test(how)
+         && how.includes('After you answer, it can also translate any sentence of the exercise, a person’s translation included: “Translate it on this computer”'),
+         'and it says the readings are made at assembly, a reading the pack does not carry is made when asked and kept nowhere, and the help after the answer: ' + how);
   eq(await card.locator('[data-wd-pack-machine]').getAttribute('data-wd-pack-machine'), 'none',
      'and that this pack carries none (a0.8.3: the computer\'s readings, made when a pack is assembled)');
   eq(await card.locator('[data-wd-machine-warn]').innerText(), OWN_LINE, 'and what the translator says of its reliability, in its own words (fixes.md 24, D)');
