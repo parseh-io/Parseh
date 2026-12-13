@@ -2545,9 +2545,10 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
         # full sentence, whose target sentence is the answer: a word of it would be given away.
         # The harder word is never one of the bank's or the choice's wrong answers either: a tap
         # would name that option.
-        helps = help_of(s, pieces) if form in (1, 2, 5) else []
-        ex["help"] = [{"word": h["word"], "gloss": h["gloss"], "side": h["side"], "nth": h["nth"]}
-                      for h in helps]
+        # A HELP THAT IS A COMPOUND (a0.8.4, D4) carries every piece (lib/wordpieces.py: help_of's way, and a
+        # pack built before has none, so it reads as it did)
+        helps = __import__("wordpieces").helps(s, pieces) if form in (1, 2, 5) else []
+        ex["help"] = __import__("wordpieces").page_helps(helps)
         help_keys = [h["key"] for h in helps]
         before, after = src[:s["at"]], src[s["at"] + s["len"]:]
         show_pic = hint_pic if hinted and form in (1, 2, 5) else None

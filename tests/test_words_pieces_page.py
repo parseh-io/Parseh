@@ -107,6 +107,44 @@ class PiecesOnThePage(Tree):
         self.assertNotIn("pieces", json.dumps(wordpieces.page_helps(wordpieces.helps(s))))
 
 
+class TheExercise(Tree):
+    """The study page's exercise (wordgen.make) sends a help that is a compound with every piece (D4)."""
+    built = TC.CompoundInASentence.built
+
+    def sent(self, code):
+        import wordgen
+        fx, c = self.built(code)
+        head = fx["COMPOUND"][0]
+        ck = c.execute("SELECT key FROM word WHERE head = ?", (head,)).fetchone()[0]
+        target = fx["TARGET"][0]
+        row = [dict(r) for r in c.execute("SELECT * FROM sent WHERE src = ? AND key != ? ORDER BY key = ? DESC, id",
+                                          (target, ck, fx["CARD"]))][0]
+        self.assertIn('"pieces"', row["help"] or "", (code, row))
+        cfg = {"lang": code, "gloss": fx["GLOSS"]}
+        seen = []
+        for i in range(300):
+            ex = wordgen.make(c, row["key"], None, cfg, set(), "p%d" % i)
+            if not ex or not ex.get("help"):
+                continue
+            seen.append(ex["help"])
+            if ex.get("sentence_id") == row["id"] or target.split()[-1].strip(".") in ex["markdown"]:
+                return row, ex
+        self.fail("%s: no exercise of %s's card on %s with a help (helps seen: %r, the row's: %s)"
+                  % (code, row["key"], target, seen[:3], row["help"]))
+
+    def check(self, code):
+        row, ex = self.sent(code)
+        want = wordpieces.page_helps(wordpieces.helps(row))
+        self.assertEqual(ex["help"], want, code)
+        self.assertEqual(len(ex["help"][0]["pieces"]), 2, (code, ex["help"]))
+
+    def test_persian(self):
+        self.check("fa")
+
+    def test_german_apart(self):
+        self.check("de")
+
+
 class Offsets(unittest.TestCase):
     def test_a_piece_that_is_the_word_asked_leaves_the_help_out(self):
         s = {"src": "a b c b d", "at": 2, "len": 1, "key": "b",
