@@ -204,7 +204,7 @@ def page(code, gloss, W):
 <div class="wl-bar" role="search">
   <label class="wl-search"><span class="wl-sr">Search your words</span>
     <input type="search" id="wl-q" data-wl-q autocomplete="off" autocapitalize="off" spellcheck="false"
-     placeholder="Search: the word, its sound or its meaning" aria-keyshortcuts="/"></label>
+     placeholder="Search your words" aria-keyshortcuts="/"></label>
   <span class="wl-filters" data-wl-filters></span>
   <button type="button" class="wd-btn wl-filter-btn" data-wl-filter-open aria-haspopup="dialog">Filters</button>
 </div>

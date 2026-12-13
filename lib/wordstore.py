@@ -6,6 +6,8 @@
         pair.json              {"settings": {sparse}, "placement": {"rank": N, "at": iso}}
         blocked.json           {"refs": {ref: {"at": iso, "src": "..."}}}
         schedule/<file>.json   one word or one sense of it (docs/words.md "The store")
+        undo/<id>.json         a0.8.4: what a reset or a forgetting deleted, kept UNDO_DAYS here (never synced)
+        here.json              a0.8.4: {"reset_at": iso} after a reset on this device only (never synced)
 
 THE DOOR STORES ONE SCHEDULE PER WORD AND NOTHING ELSE.  Exercises are drawn
 fresh from the practice pack every time (lib/wordgen.py); what a learner has
@@ -27,6 +29,10 @@ clock except _clock() when a caller passes None, as decks.py does):
     placement_items(code, gloss, seed), placement_done(code, gloss, answers, now)
     word_page(code, gloss, key)                    a word's page
     settings(code, gloss), set_settings(code, gloss, changes)
+    word_list(code, gloss, q, stage, level, topic, order, offset, limit, now)   Your words (a0.8.4)
+    forget(code, gloss, key, unit, now, quiet), reset(code, gloss, now, quiet, by)   and their *_plan
+    bring_back(code, gloss, copy_id, now), forgotten(...), resets(...)   undoing them, on this device
+    placement_rank(code, gloss)                    the placement marker as this device counts it
 
 `filter` (next, and the counts of a level or topic) is a dict:
     {}                       every level, the commonest first
@@ -2084,8 +2090,10 @@ def word_list(code, gloss, q="", stage=None, level=None, topic=None, order="due"
     if sounds:
         for r in page:
             r["sound"] = _sound(code, r["head"])
+    L = languages.get_or_default(code)
     return {"state": "ok", "rows": page, "total": len(out), "offset": offset, "limit": limit, "order": order,
-            "counts": counts, "forgotten": forgotten(code, gloss, now), "pack": info is not None}
+            "counts": counts, "forgotten": forgotten(code, gloss, now), "pack": info is not None,
+            "sound_line": bool(L.reading or L.require_tr)}
 
 
 # ---- the copies kept for bringing back

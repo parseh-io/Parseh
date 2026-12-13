@@ -70,6 +70,8 @@ door shows the choice with a line saying why, and nothing of it is kept.
 
 From the top:
 
+- **Your words (340)**: every word you have met in this pair, with a
+  search bar ([Your words](your-words.md)).
 - **Sentences**, or **The practice pack**: what the door studies from, and
   the button that gets or builds it
   ([The sentences and the practice pack](practice-pack.md)).

@@ -1,0 +1,102 @@
+---
+title: Your words, forgetting a word, resetting a pair
+linkTitle: Your words
+weight: 10
+description: Your words — every word you have met in a pair, how far you know it and when it comes back, with a search bar; forget one word, or start the whole pair again, and bring them back within 30 days.
+---
+
+**Your words** lists every word you have met in a pair: the words you
+have studied, the words you added by hand and are waiting, and the words
+the placement test counted as known. Open it from the pair's page:
+**Your words (340)** is under the pair's title.
+
+![Your words on a computer: the search bar and the filters in one row, then a table of the words](shots/words-list.png){width=80 align=center}
+
+## What each word says
+
+- **Word.** As it is written, and, for a language with a reading or a
+  transliteration (Persian, Arabic, Russian, Greek and the rest), how it
+  sounds.
+- **Meaning.** The meanings the exercises ask for; a word studied in
+  several senses names each.
+- **How far.** *new*, *learning*, *young* (in review, coming back within
+  three weeks), *mature* (coming back three weeks or more apart), *added,
+  waiting*, or *known from the placement test*; then the last kind of
+  exercise you answered it in, which says how far up the ladder it is.
+- **Comes back.** *next session*, *tomorrow*, *in 12 days*.
+- **Last answer.** When you last answered it.
+
+A word is a link to [its own page](word-page.md).
+
+## Finding a word
+
+Type in the search bar: a part of the word, its sound or one of its
+meanings, and the list follows as you type. Accents, case and the letters
+keyboards write differently do not matter: *citta* finds *città*, *كتاب*
+finds *کتاب*, *dog* finds *cane*. `/` puts the cursor in the search bar,
+and Escape empties it.
+
+The filters choose **How far**, a **Level** or a **Topic** (*Added by me*
+is one); the last one orders the list: **by when it comes back** (the
+words added and waiting first), **alphabetically**, or **by the last
+answer**. On a computer, the headings Word, Comes back and Last answer
+order it too.
+
+![Your words on a phone: the search bar at the top, then two lines a word](shots/words-list-phone.png){width=35 align=center}
+
+On a phone and in the app, each word takes two lines: the word, its sound
+and its meaning, then how far it is and when it comes back. A right-to-left
+word is set on the right. The filters are behind **Filters**, and more
+words come as you scroll. The actions for a word are on its page.
+
+## Forgetting a word
+
+**Forget this word** is on the word's page (on a computer, **Forget…** is
+also at the end of its row). It deletes the word's answers and its
+schedule: the word is new again, and comes as a new word. A word studied
+in several senses also has **Forget this sense** beside each sense.
+
+A word the placement test counted as known has nothing to forget: it has
+**Study it** instead, which puts it into your next session.
+
+## Resetting the pair
+
+**Reset this pair…** is in the pair's settings. It starts the pair again:
+every word's schedule goes, the words you added by hand go back to
+waiting, and the placement test is taken again. The practice pack, the
+pair's other settings and the sentences you marked as bad stay.
+
+The box says first what will go, in numbers — *Forget 313 words you have
+studied; 17 words added by hand go back to waiting; the placement test is
+taken again* — and asks for a second press before it does it.
+
+## Bringing them back
+
+For 30 days, what you forgot or reset can be brought back on the
+computer or device where you did it:
+
+- **After a reset.** The pair's page says *Reset on 13 Dec* with **Bring
+  back 330 words**.
+- **After forgetting a word.** It is under **Forgotten recently**, at the
+  foot of Your words, with **Bring it back**.
+
+A word you studied again since keeps what you did since; the box says how
+many were left so. After 30 days, the copy is thrown away by itself.
+
+## With another device
+
+When this Parseh syncs with another computer or device, forgetting and
+resetting ask where:
+
+- **On every device.** The other devices forget the word, or reset the
+  pair, at their next sync. Their pair's page says where it was done and
+  that it can be undone there; bringing it back there brings it back on
+  every device.
+- **On this device only.** The other devices keep the word as it was. If a
+  word you studied here has not reached one of them yet, Parseh syncs
+  first; if that device does not answer, it says so and offers only *on
+  every device*.
+
+A word you forgot here only comes back here if you study it on another
+device later; once you study it here again, your new start is the one the
+others take.

@@ -146,6 +146,51 @@ and an untouched one is deleted there too.
 Titles name the word, never the file: "Words, Italian–English: cane (dog)". docs/words.md "Sync" says why a
 word rested by a split on one device and answered on another loses nothing.
 
+#### A reset, a forgotten word, and bringing them back (a0.8.4)
+
+docs/words.md "Your words, forgetting a word, resetting a pair" says what the person sees; here, what travels.
+Tested through the real exchange between two installs in `tests/test_sync_words_reset.py`.
+
+- **A reset or a forgotten word, on every device, is deletions.** `wordstore.reset` and `wordstore.forget` delete
+  schedule files (a word added by hand and waiting is rewritten, its answers gone), each an ordinary change of its
+  `wordprog` unit: the partner takes the tombstone as it takes any deletion of a unit it has not changed since. A
+  reset also takes the placement marker out of `pair.json` and writes there `reset: {id, at, until, by}`, a
+  change of the `wordpair` unit like any setting, so the partner's pair's page can say "Reset on <device> on
+  13 Dec; it can be undone there". `blocked.json` is not touched.
+- **A word studied after the reset comes back.** A word answered on the partner after the reset is a change that
+  is ahead of the deletion, so it travels back to the device that reset; answered there before the deletion
+  arrived, it is an edit meeting a deletion, and the edit wins (`syncexchange.comeback`).
+- **The copy for bringing back never travels.** It is `words/<pair>/undo/<id>.json`, "anything else in a pair's
+  folder", on the device where the reset or the forgetting was done; it expires by itself after
+  `wordstore.UNDO_DAYS` (30) days.
+- **Bringing back wins over the tombstones on every device.** `wordstore.bring_back` writes the files as they were,
+  each a new change on top of the deletion its unit's log already holds, so every partner, which took the
+  deletion, takes the file back as the newer version. A word that has a schedule with an answer now (studied again
+  here or on a partner since) is left as it is. The placement marker comes back, and the `reset` mark goes, as a
+  change of `pair.json`, unless a placement test was taken since.
+
+#### On this device only, for a word or a pair (a0.8.4)
+
+The person may forget a word, or reset the pair, here only, with the partners keeping theirs
+(`syncexchange.change_quietly(uids, do)`). It is the one write of the door that is meant not to travel, and it
+does so without a rule of its own:
+
+- **Settled quietly.** Under every unit's write lock, `do()` deletes (or rewrites) the files, then
+  `synclog.settle_quietly(uid)` records the new state with the unit's **existing** version vector, unbumped (op
+  `quiet`). A partner compares vectors: the same vector is nothing to do, both ways, so the partner keeps its
+  version and this device keeps its deletion.
+- **A later change travels.** Studied on a partner later, the word's vector is ahead of this one's: it comes back
+  here. Studied again here, this device's new start is ahead of the partner's: it travels as any change does (the
+  newest answer, the progress rule).
+- **Only when everything is agreed** (`syncexchange.quiet_ok`). Settling quietly is right only for a unit every
+  partner holds at the very vector this device has; a change made here that has not reached a partner yet would be
+  lost to it. So the box first syncs with the partners that answer, then offers "on this device only" only if no
+  unit is pending or agreed at an older hash; otherwise it says why ("a change made here has not reached Laptop
+  yet: sync first") and offers "on every device" alone.
+- **A pair reset here only** leaves `pair.json` alone (rewriting it would travel) and hides the placement marker
+  here instead: `words/<pair>/here.json` (never a unit) holds `reset_at`, and `wordstore.placement_rank` counts no
+  marker placed before it. A placement test taken later counts here, and travels.
+
 ### Settings: `config/*.json`, key by key
 
 **Personal** settings follow the person, one key at a time, as units. **This
