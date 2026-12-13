@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { gearSwitch } from './gear_driver.mjs';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/mt_refusal.mjs
 //      REFUSAL_SHOTS=<dir> saves the pictures of every place driven
 //      REFUSAL_FROM=b starts at the side column (the reader opened, a's checks passed by): to see b red on a Parseh
@@ -25,7 +26,8 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 //  e) THE LINK LANDS: the Reading help opens on Persian, at the pair English, its translators' rows in view, each
 //     with the memory it needs while it works and, beside it, what is free now
 //  f) 8 GB free: the rule lets it run, and the reader makes its line (the refusal was the rule's, not a fault)
-//  g) IN THE APP MODE at a phone's width: the reader says the sentence, and the link is the device's own Settings
+//  g) IN THE APP MODE at a phone's width: the reader and the player say the sentence, the link is the device's own
+//     Settings and lands at the pair's translators, the refused one's row saying its memory beside what is free
 //  h) nothing went wrong: no page error, no traceback, the checkout's config/ as it was, no request outside
 //
 // The hub refuses every address but this machine's, and a try at one fails the suite.
@@ -167,7 +169,11 @@ async function start(env) {
   drain(hub.stdout, log); drain(hub.stderr, log);
   B = `http://127.0.0.1:${port}`;
   for (const t = Date.now();;) {
-    try { const r = await fetch(B + '/__ready'); await r.body?.cancel(); if (r.ok) break; } catch (_) {}
+    try {
+      const r = await fetch(B + '/__ready', {headers: env.PARSEH_APP ? {cookie: 'parseh_app_key=' + KEY} : {}});
+      await r.body?.cancel();
+      if (r.ok) break;
+    } catch (_) {}
     if (Date.now() - t > 90000) throw Error('the hub did not start:\n' + log.join(''));
     await sleep(250);
   }
@@ -217,31 +223,33 @@ async function open(ctx, path, label) {
   return page;
 }
 
-// what a failed machine's reading says, read raw: its sentence, its next step, the link
+// what a failed machine's reading says, read raw: its sentence, its next step, the link -- read in one step from a
+// node that is whole (a cloud is drawn again when its lookup comes back: a node read in two steps may be two nodes)
 async function failed(page, scope) {
-  const f = page.locator(`${scope} [data-mt-failed]`).first();
-  await f.waitFor({timeout: 20000}).catch(async () => {
+  const h = await page.waitForFunction(scope => {
+    for (const d of document.querySelectorAll(scope.split(',').map(x => x.trim() + ' [data-mt-failed]').join(','))) {
+      const k = d.getAttribute('data-mt-failed');
+      if (k !== 'memory' && /of memory while it works/.test(d.textContent)) continue;     // the rest still to come
+      return {kind: k, why: (d.querySelector('.mtwhy') || {}).textContent || '',
+              next: ((d.querySelector('.mtnext') || {}).textContent || '').trim(),
+              href: (d.querySelector('a[data-mt-settings]') || {getAttribute: () => ''}).getAttribute('href') || '',
+              smaller: (d.querySelector('[data-mt-smaller]') || {getAttribute: () => ''}).getAttribute('data-mt-smaller') || '',
+              all: d.textContent};
+    }
+    return null;
+  }, scope, {timeout: 20000}).catch(async () => {
     // what it said instead, read raw (a Parseh before a0.8.4: "the model could not be run")
-    const said = await page.locator(scope === 'body' ? '#cloud, #chside' : scope).evaluateAll(
+    const said = await page.locator(scope === 'body' ? '#cloud, #chside, .m-dsheet' : scope).evaluateAll(
       els => els.map(e => e.innerText.replace(/\s+/g, ' ').trim()).filter(Boolean).join(' | ')).catch(() => '');
     throw Error(`FAIL: no refusal drawn in ${scope}; it says: ${said}`);
   });
-  await until(async () => (await f.getAttribute('data-mt-failed')) === 'memory' ||
-                           !/of memory while it works/.test(await f.innerText()), 10000, 'the rest of what it says');
-  return f.evaluate(d => ({
-    kind: d.getAttribute('data-mt-failed'),
-    why: (d.querySelector('.mtwhy') || {}).textContent || '',
-    next: ((d.querySelector('.mtnext') || {}).textContent || '').trim(),
-    href: (d.querySelector('a[data-mt-settings]') || {}).getAttribute?.('href') || '',
-    smaller: (d.querySelector('[data-mt-smaller]') || {}).getAttribute?.('data-mt-smaller') || '',
-    all: d.textContent,
-  }));
+  return h.jsonValue();
 }
-async function says(where, f, href) {
+async function says(where, f, href, next = NEXT, smaller = 'mozilla quickmt') {
   eq(f.why, SAID, `${where}: the translator's own sentence, the rule's figures in it`);
   eq(f.kind, 'memory', `${where}: known as a refusal for memory`);
-  eq(f.next, NEXT, `${where}: the smaller translators for the pair named, NLLB not (it needs as much)`);
-  eq(f.smaller, 'mozilla quickmt', `${where}: Mozilla's and quickmt, in the registry's order`);
+  eq(f.next, next, `${where}: the smaller translators for the pair named, NLLB not (it needs as much)`);
+  eq(f.smaller, smaller, `${where}: those not got here, in the registry's order`);
   eq(f.href, href, `${where}: the link to the pair's translators in Settings → Reading help`);
   assert(!/could not be run/.test(f.all), `${where}: no "the model could not be run"`);
 }
@@ -254,8 +262,26 @@ async function readerCloud(ctx, label, phone) {
   await reader.waitForFunction(() => MT.ready, null, {timeout: 10000});
   await reader.evaluate(() => { setHover(true); dictSwitch(DICT, dictBtn, 'dict', true); });
   const c = reader.locator('.p1 [data-c="0"]').first();
-  if (phone) await c.tap(); else await c.hover();
-  await reader.waitForFunction(() => cloudC === 0 && !document.querySelector('#cloud').hidden);
+  if (!phone) {
+    await c.hover();
+    await reader.waitForFunction(() => cloudC === 0 && !document.querySelector('#cloud').hidden);
+    return reader;
+  }
+  // a finger: the tap opens the cloud (or the sheet at once), and the cloud's dictionary button its sheet
+  // (lib/mobilereader.js), where the reading help is drawn
+  if (await reader.$('.pf-bar')) await reader.locator('.pf-stay').tap();
+  await c.evaluate(e => e.scrollIntoView({block: 'center'}));
+  await c.tap();
+  await reader.waitForFunction(() => !document.getElementById('cloud').hidden || !!document.querySelector('.m-dsheet'),
+                               null, {timeout: 10000});
+  if (!(await reader.$('.m-dsheet')) && await reader.locator('#cloud .mkdict').count())
+    await reader.locator('#cloud .mkdict').first().tap();
+  await reader.waitForSelector('.m-dsheet .dmt, #cloud .dmt', {timeout: 15000}).catch(async () => {
+    throw Error('FAIL: no reading help opened at 390 px; the page has: ' + await reader.evaluate(() => JSON.stringify({
+      cloud: document.getElementById('cloud').hidden ? '(hidden)' : document.getElementById('cloud').innerText.slice(0, 300),
+      sheet: (document.querySelector('.m-dsheet') || {}).innerHTML?.slice(0, 600), mkdict: document.querySelectorAll('.mkdict').length,
+      hover: document.body.classList.contains('hovermode'), dict: DICT.on})));
+  });
   return reader;
 }
 // the video player: its reading help on, the unglossed phrase's cloud
@@ -263,10 +289,24 @@ async function playerCloud(ctx, label, phone) {
   const p = await open(ctx, '/youtube/v/fa-refusal-a1b2c3/', label);
   await p.waitForFunction(() => window.ParsehPlayer && document.querySelectorAll('#segs .seg').length === 1, null, {timeout: 20000});
   await p.evaluate(() => ParsehMT.has('fa', 'en').catch(() => null));
-  await until(async () => !(await p.locator('#dictmode').isHidden()), 10000, 'the reading help\'s switch offered');
-  if (!(await p.locator('#dictmode').evaluate(b => b.classList.contains('on')))) await p.locator('#dictmode').click();
+  if (phone) {
+    // on a phone the switch is in the ⚙ sheet (lib/pagesettings.js), pressed as a finger presses it
+    p.touch = true;
+    await gearSwitch(p, 'dict', true);
+  } else {
+    await until(async () => !(await p.locator('#dictmode').isHidden()), 10000, 'the reading help\'s switch offered');
+    if (!(await p.locator('#dictmode').evaluate(b => b.classList.contains('on')))) await p.locator('#dictmode').click();
+  }
+  eq(await p.locator('#dictmode').evaluate(b => b.classList.contains('on')), true, label + ': the reading help on');
   const phrase = p.locator('#segs .seg .fa [data-c], #segs .seg .fa .w, #segs .seg .fa span').first();
-  if (phone) await phrase.tap(); else await phrase.hover();
+  if (!phone) { await phrase.hover(); return p; }
+  await phrase.tap();
+  await p.waitForSelector('#cloud:not([hidden]), .m-dsheet', {timeout: 10000}).catch(async () => {
+    throw Error('FAIL: nothing opened on the tap at 390 px; the page has: ' + await p.evaluate(() => JSON.stringify({
+      tapped: (document.querySelector('#segs .seg .fa') || {}).innerHTML?.slice(0, 300),
+      cloud: !!document.getElementById('cloud'), sheets: [...document.querySelectorAll('[class*=sheet]')].map(e => e.className).slice(0, 8)})));
+  });
+  if (await p.locator('#cloud .mkdict').count()) await p.locator('#cloud .mkdict').first().tap();
   return p;
 }
 
@@ -299,6 +339,12 @@ try {
   });
   await says('the side column', await failed(reader, '#chside'), DESK_HREF);
   await shot(reader, 'b-reader-side');
+  // a narrow window of the computer (the browser form, the column stacked under the fields)
+  await reader.setViewportSize({width: 700, height: 900});
+  await sleep(300);
+  await says('the side column, 700 px wide', await failed(reader, '#chside'), DESK_HREF);
+  await reader.locator('#chside [data-mt-failed]').first().scrollIntoViewIfNeeded();
+  await shot(reader, 'b-reader-side-narrow');
   await reader.close();
 
   console.log('c) the video player\'s cloud');
@@ -320,6 +366,12 @@ try {
   await phone.close();
 
   console.log('e) the link lands on the pair\'s translators');
+  // pressed in the reader, as a person does
+  reader = await readerCloud(desk, 'reader, the link');
+  await failed(reader, '#cloud');
+  await reader.locator('#cloud a[data-mt-settings]').click();
+  await reader.waitForURL(u => u.pathname === '/settings/reading-help/' && u.hash === '#translators-fa-en');
+  await reader.close();
   const rh = await open(desk, DESK_HREF, 'reading help');
   const pairRows = rh.locator('#translators-fa-en');
   await pairRows.waitFor({timeout: 15000});
@@ -331,7 +383,8 @@ try {
     .map(r => [r.dataset.row.split('~')[1], r.textContent.replace(/\s+/g, ' ').trim()])));
   assert(/needs about 650 MB of memory while it works/.test(rows.quickmt || ''), 'quickmt\'s row: its memory: ' + rows.quickmt);
   assert(/needs about 2\.6 GB of memory while it works/.test(rows.nllb || ''), 'NLLB\'s row: its memory: ' + rows.nllb);
-  assert(/1\.0 GB free now/.test(await rh.locator('#lang-fa').innerText()), 'beside it, what is free now');
+  assert(/needs about 2\.6 GB of memory while it works \(this computer has 1\.0 GB free now\)/.test(rows.nllb || ''),
+         'beside it, what is free now: ' + rows.nllb);
   await shot(rh, 'e-reading-help');
   await rh.close();
 
@@ -350,9 +403,29 @@ try {
   await start({PARSEH_APP: 'android', PARSEH_APP_KEY: KEY});
   const app = await ctxOf(true, true);
   reader = await readerCloud(app, 'reader, app', true);
-  await says('the reader in the app', await failed(reader, 'body'), '/m/settings/reading/#translators-fa-en');
+  // the computer's own translators do not exist in the app: Mozilla's alone is named
+  await says('the reader in the app', await failed(reader, 'body'), '/m/settings/reading/#translators-fa-en',
+             'Another translator for this pair: Mozilla’s translation models, which runs inside the reader itself. ' +
+             'Settings → Reading help offers it, with its download size.', 'mozilla');
   await shot(reader, 'g-reader-app');
+  await reader.locator('.m-dsheet a[data-mt-settings], #cloud a[data-mt-settings]').first().tap();
+  await reader.waitForURL(u => u.pathname === '/m/settings/reading/', {timeout: 15000});
+  const land = reader.locator('#translators-fa-en');
+  await land.waitFor({timeout: 15000});
+  await until(() => land.evaluate(el => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight; }),
+              5000, 'the device\'s Reading help at the pair\'s translators');
+  passed++; console.log('  ok', 'the link lands on the device\'s Reading help, at the pair\'s translators');
+  const mine = await reader.locator('[data-item="model:fa-en~shortline"]').innerText();
+  assert(/Needs about 2\.6 GB of memory while it works \(1\.0 GB free now\)\./.test(mine),
+         'the refused one\'s row: the memory it needs, and what is free now: ' + mine);
+  await shot(reader, 'g-reading-help-app');
   await reader.close();
+  player = await playerCloud(app, 'player, app', true);
+  await says('the player in the app', await failed(player, 'body'), '/m/settings/reading/#translators-fa-en',
+             'Another translator for this pair: Mozilla’s translation models, which runs inside the reader itself. ' +
+             'Settings → Reading help offers it, with its download size.', 'mozilla');
+  await shot(player, 'g-player-app');
+  await player.close();
   await app.close();
 
   await stop();
